@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { BOT_DIFFICULTIES, FLING_PATHS, defaultTuning, getChampion, playableChampions, rules, surfaces, type BotDifficulty, type FlingPath, type SurfaceKind, type Tuning } from "@smash/content";
+import { BOT_DIFFICULTIES, defaultTuning, playableChampions, rules, surfaces, type BotDifficulty, type SurfaceKind, type Tuning } from "@smash/content";
 import type { TrainingCommand } from "@smash/sim";
 import type { TrainingStats } from "../game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "../game/render/feel.ts";
@@ -164,24 +164,6 @@ const COMMANDS: { key: number; label: string; hint: string; cmd: TrainingCommand
   { key: 5, label: tKey("Reset arena"), hint: tKey("Put the arena back as it was: crates, barrels, walls"), cmd: "resetArena" },
   { key: 6, label: tKey("Lab"), hint: tKey("The mechanics lab (floor surfaces, bumpers, portals) or the arena"), cmd: "toggleLab", on: (s) => s.lab },
 ];
-
-/** The ways a ripped-out companion can fly (Haul's Anchor), to try side by side; the kit's own is marked. */
-const FLING_LABELS: Record<FlingPath, { label: string; hint: string }> = {
-  line: { label: tKey("Line"), hint: tKey("Low and straight from where it lay toward the cursor, its full range; ends in the first enemy or wall") },
-  lob: { label: tKey("Lob"), hint: tKey("Over everything to the cursor's point (its range at most); shoves everyone round where it lands") },
-  sling: { label: tKey("Sling"), hint: tKey("Yanked to Haul first, then flung on past him toward the cursor") },
-  swing: { label: tKey("Swing"), hint: tKey("Round Haul on the chain, from where it lay to the cursor's side, sweeping the arc") },
-  pull: { label: tKey("Pull"), hint: tKey("The rule before: the harpoon drags Haul to his Anchor at once, nothing flies") },
-};
-
-/** The fling a kit's shot makes of its companion (ProjectileAbility.throughCompanion), if one does. */
-const kitFling = (id: string | undefined): FlingPath | null => {
-  if (!id) return null;
-  for (const a of Object.values(getChampion(id).abilities)) {
-    if (a?.kind === "projectile" && a.throughCompanion?.kind === "fling") return a.throughCompanion.path;
-  }
-  return null;
-};
 
 /** The panel's own layout (open tab, folded), remembered in this browser. The values themselves are not. */
 const LAYOUT_KEY = "smash.trainingPanel";
@@ -427,29 +409,6 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
               </div>
             )}
           </div>
-          {(() => {
-            const own = kitFling(champion) ?? kitFling(sparring?.champion);
-            if (!own) return null;
-            const now = stats.fling ?? own;
-            return (
-              <div className="tp-foe" title={t("Which way the Anchor flies when the Harpoon rips it out: try each on the dummy")}>
-                <span className="tp-label">{t("Flight")}</span>
-                <div className="tp-seg">
-                  {FLING_PATHS.map((p) => (
-                    <button
-                      key={p}
-                      aria-pressed={now === p}
-                      title={t(FLING_LABELS[p].hint) + (p === own ? ` (${t("the kit's own")})` : "")}
-                      onClick={(e) => (onCommand({ t: "setFling", path: p === own ? null : p }), blur(e))}
-                    >
-                      {t(FLING_LABELS[p].label)}
-                      {p === own ? "*" : ""}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
           <nav className="tp-tabs" role="tablist">
             {[...TABS, { id: "kit" as const, label: tKey("Kit") }, ...(stats.lab ? [{ id: "lab" as const, label: tKey("Lab") }] : [])].map((tb) => (
               <button key={tb.id} role="tab" aria-selected={tab === tb.id} onClick={(e) => (setLayout({ ...layout, tab: tb.id }), blur(e))}>

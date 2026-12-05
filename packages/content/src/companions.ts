@@ -429,9 +429,9 @@ export const tuningFork: CompanionDef = {
 };
 
 /**
- * Haul's Anchor: an iron anchor on a length of chain. Thrown to a point, it lies there as solid cover: something to
- * stand behind, the thing his Harpoon drags him to, and the thing an enemy he drags or throws is slammed into. It
- * has no blow of its own and cannot be sent off.
+ * Haul's Anchor: an iron anchor on a length of chain. Thrown along the ground, it stuns the first enemy it hits and is
+ * gone; thrown past everyone, it lies as solid cover: something to stand behind, the thing his Harpoon hooks and
+ * swings round him, and the thing an enemy he drags or throws is slammed into.
  */
 export const anchor: CompanionDef = {
   id: "anchor",
@@ -445,8 +445,8 @@ export const anchor: CompanionDef = {
   flying: false,
   follow: { angleDeg: 0, distance: 0.9 },
   attack: { kind: "none" },
-  // Spun overhead, then thrown along the ground: it ends in the first enemy it hits, and lies there (4 December 2026; it
-  // was thrown over anything to a point, a post with no blow).
+  // Spun overhead, then thrown along the ground: it ends in the first enemy it hits and is gone (5 December 2026; it lay
+  // there until then); one that hits nobody lies as cover (4 December 2026; it was thrown over anything to a point).
   command: {
     kind: "roll",
     windup: 0.3,
@@ -458,6 +458,7 @@ export const anchor: CompanionDef = {
     cratePush: 9,
     coverTime: 6,
     stopsOnHit: true,
+    leavesOnHit: true,
   },
   // Iron: while it lies it is as hard as the arena's own walls.
   cover: { body: "hard" },

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { defaultTuning, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type FlingPath, type Tuning } from "@smash/content";
+import { defaultTuning, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { MENU_MUSIC } from "./audio/manifest.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
@@ -38,7 +38,7 @@ const freshLoad = (run: number): MatchLoad => ({ run, share: 0, lineup: null, be
 const LEAVE_MS = 650;
 /** Who says the champion select's lines, for the voice director. */
 const MENU_SPEAKER = "menu";
-const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, taken: 0, dummyMoves: false, suddenDeath: false, lab: false, freeCooldowns: false, freeEnergy: false, fling: null };
+const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, taken: 0, dummyMoves: false, suddenDeath: false, lab: false, freeCooldowns: false, freeEnergy: false };
 
 const defaultChampion = (): ChampionId => {
   const id = playableChampions[0]!.id;
@@ -79,7 +79,7 @@ export function App() {
   // The range's opponent: the dummy (null) or a bot to spar with. Kept like the tuning; changing it restarts the range.
   const [sparring, setSparring] = useState<{ champion: string; difficulty: BotDifficulty } | null>(null);
   // The range's free buttons and energy, as last switched: the next training match starts with them the same way.
-  const freeRange = useRef<{ freeCooldowns: boolean; freeEnergy: boolean; fling: FlingPath | null }>({ freeCooldowns: false, freeEnergy: false, fling: null });
+  const freeRange = useRef({ freeCooldowns: false, freeEnergy: false });
   // Bumping the run number gives the next match a fresh canvas (and WebGL context).
   const [run, setRun] = useState(0);
   // Every match (not the demo behind the menu) starts behind its loading screen. Kept by run: a new run starts fresh.
@@ -230,7 +230,7 @@ export function App() {
       },
       onPause: setPaused,
       onTrainingStats: (s) => {
-        if (game.current === g && g) freeRange.current = { freeCooldowns: s.freeCooldowns, freeEnergy: s.freeEnergy, fling: s.fling };
+        if (game.current === g && g) freeRange.current = { freeCooldowns: s.freeCooldowns, freeEnergy: s.freeEnergy };
         setStats(s);
       },
       onLoadProgress: (share) => loadOf(r, { share }),
@@ -248,7 +248,6 @@ export function App() {
         made.setFeel(feel);
         if (free.freeCooldowns) made.command({ t: "toggleFreeCooldowns" });
         if (free.freeEnergy) made.command({ t: "toggleFreeEnergy" });
-        if (free.fling) made.command({ t: "setFling", path: free.fling });
       }
       if (gameMode !== "demo") loadOf(r, { lineup: made.lineup });
       // Handle for Playwright smoke tests and console debugging.

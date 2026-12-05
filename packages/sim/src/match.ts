@@ -1,6 +1,6 @@
 // The tick: phases, input, systems in a fixed order, round and match flow.
 
-import { ABILITY_SLOTS, rules, training, type AbilitySlot, type FlingPath, type Tuning } from "@smash/content";
+import { ABILITY_SLOTS, rules, training, type AbilitySlot, type Tuning } from "@smash/content";
 import { arenaShape, labFits } from "./floor.ts";
 import { cancelAction, pressDenial, tryCast } from "./abilities.ts";
 import { hurt } from "./combat.ts";
@@ -238,9 +238,7 @@ export type TrainingCommand =
   | { t: "resetArena" }
   /** Switches between the arena's own layout and the mechanics lab (surfaces, bumpers, barrels, portals, pads). */
   | { t: "toggleLab" }
-  | { t: "setTuning"; tuning: Partial<Tuning> }
-  /** The way a companion ripped out by its owner's line flies here (CompanionInteraction `fling`); null: its content's own. */
-  | { t: "setFling"; path: FlingPath | null };
+  | { t: "setTuning"; tuning: Partial<Tuning> };
 
 /** Every button ready again, and a drum full and not being reloaded (the range's commands). */
 function readyAgain(ctx: Ctx, u: ChampionUnit): void {
@@ -313,18 +311,15 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
         state.obstacles = buildObstacles(layoutObstacles(layoutIdOf(state)), () => state.nextId++);
       }
       const tuning = state.tuning;
-      const { dummyMoves, freeCooldowns, freeEnergy, fling } = state.training;
+      const { dummyMoves, freeCooldowns, freeEnergy } = state.training;
       startRound(state);
       state.tuning = tuning;
-      Object.assign(state.training, { dummyMoves, freeCooldowns, freeEnergy, fling });
+      Object.assign(state.training, { dummyMoves, freeCooldowns, freeEnergy });
       for (const u of state.units) if (u.kind === "companion") resetCompanion(u, champs.find((c) => c.id === u.owner)!, true);
       break;
     }
     case "setTuning":
       Object.assign(state.tuning, cmd.tuning);
-      break;
-    case "setFling":
-      state.training.fling = cmd.path;
       break;
   }
   state.rng = ctx.rng.state();

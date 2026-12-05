@@ -1,5 +1,5 @@
 import { anchor } from "../companions.ts";
-import type { Champion, ProjectileAbility } from "../types.ts";
+import type { Champion, CompanionInteraction, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
 // Placeholder colours, not approved (the palette wheel is nearly full: docs/ART_STYLE.md §3).
@@ -8,9 +8,28 @@ const TUSK = "#f1ead6";
 const IRON = "#4d5d6b";
 
 /**
+ * The Harpoon into his own Anchor (CompanionInteraction `fling`): held 0.7 s on the line, then swung round him at
+ * 30 m/s (22 until 5 December 2026), as far round as the cursor's direction, half a circle at most; Keelhaul's goes the
+ * full circle. The swing's radius may bend 2.5 m in toward him, 0.6 m out. A crate is sent on faster than it swings.
+ */
+const FLING = {
+  kind: "fling",
+  latch: 0.7,
+  latchMoveMultiplier: 0.4,
+  sweep: 180,
+  range: 9,
+  speed: 30,
+  bendIn: 2.5,
+  bendOut: 0.6,
+  onHit: { damage: 24, knockback: { distance: 4, duration: 0.25 } },
+  cratePush: 34,
+  stopDistance: 1.3,
+} as const satisfies CompanionInteraction;
+
+/**
  * A walrus harpooner. Lands the harpoon and you are his; misses, and he is a fat man with a gaff. Three rules, and
  * almost all of the kit is kinds that existed: the Harpoon drags the enemy to him; the Harpoon into his own Anchor
- * hooks it, and he rips it out at the cursor; and an enemy dragged into the Anchor is slammed into it. The EX throws the catch over him
+ * hooks it, and he swings it round him; and an enemy dragged into the Anchor is slammed into it. The EX throws the catch over him
  * instead, into whatever is behind him, and the ultimate carries it overhead and throws it where he likes. Weak to
  * whoever stays out of the Harpoon's line (cover, a sidestep in its half second of wind-up) and keeps him at range for
  * its seven seconds of cooldown: his slide only nudges and his guard stops no shove.
@@ -55,7 +74,7 @@ export const haul: Champion = {
         kind: "projectile",
         id: "haul.harpoon",
         name: "Harpoon",
-        description: "A harpoon ({long range}): {10 damage}, a fading {40%} [slow], the enemy dragged to him. Into his *Anchor*: {0.7 s} on, he rips it out at the cursor, {22 damage} and a {heavy} *Knockback*.",
+        description: "A harpoon ({long range}): {10 damage}, a fading {40%} [slow], the enemy dragged to him. Into his *Anchor*: {0.7 s} on, he swings it round to the cursor, {24 damage}, a {heavy} *Knockback*.",
         icon: "harpoon",
         // Battlerite's Claw of the Wicked: 0.5 s and 7 s (was 0.6 and 8; December 2026).
         cooldown: 7,
@@ -68,35 +87,30 @@ export const haul: Champion = {
         // The slow outlasts the 0.3 s drag by about a second: the catch is still in the Gaff's reach when it lands.
         onHit: { damage: 10, status: [{ id: "slow", duration: 1.3, amount: 0.4, fading: true }], pull: { stopDistance: 1.5, duration: 0.3, slamsIntoCompanion: true } },
         hook: true,
-        // Rule 2 (5 December 2026; it dragged him to the Anchor): into his own Anchor, it hooks it, and 0.7 s on he rips
-        // it out and it flies at the cursor, 22 damage and a strong shove (a slam into what is hard). Which way it flies
-        // is open: the training range plays all four (FlingPath) and the old drag; `line` until the owner picks.
+        // Rule 2 (5 December 2026; it dragged him to the Anchor): into his own Anchor, it hooks it, and 0.7 s on he
+        // swings it round himself on the line toward the cursor, half a circle at most (the owner's pick of four ways
+        // tried on the range), 24 damage and a strong shove to the first enemy on the arc; then it is gone. The arc's
+        // radius bends a little toward the cursor's distance, freely inward, hardly outward: a correction of the aim.
         // Standing at the Anchor already, there is nothing to hook: it flies on over it, and the catch is dragged into
         // the Anchor in front of him (rule 3's plain set-up).
-        throughCompanion: {
-          kind: "fling",
-          latch: 0.7,
-          latchMoveMultiplier: 0.4,
-          path: "line",
-          range: 9,
-          speed: 22,
-          landRadius: 1.9,
-          onHit: { damage: 22, knockback: { distance: 4, duration: 0.25 } },
-          cratePush: 26,
-          stopDistance: 1.3,
-        },
+        throughCompanion: FLING,
         // The harpoon in his fist, cut from his model (extract_prop.py), flying point first: 1.83 m as built, drawn ×1.22
         // and at the size it swells to in his fist over the wind-up (×1.3, haul_clips.py), so it does not shrink as it goes.
         visual: { core: TUSK, glow: ICE, size: 2.85, shape: "prop", prop: "haul_harpoon", spin: false },
+        // A chain of iron links from his fist to the harpoon in flight, to whoever it drags and to his Anchor while he
+        // holds and swings it (vfx/haul/HarpoonChain.ts, Grakk's chain in his colours).
+        vfx: { code: "haul_harpoon" },
         color: ICE,
         sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
       },
       {
         id: "haul.harpoon.ex",
         name: "Keelhaul",
-        description: "The same harpoon, but the enemy is thrown over him to land behind him: anything hard on the way is a *Wall slam*. A crate or the orb is swung past his side.",
+        description: "The same harpoon, but the enemy is thrown over him to land behind him: a *Wall slam* into anything hard on the way. His *Anchor* swings a full circle round him.",
         // Thrown over him, as Gochu's Pinch Toss lands: no pull, the throw is the whole of it.
         onHit: { damage: 10, knockback: { distance: 0, duration: 0.4, over: 4 } },
+        // Into his Anchor: the whole way round him, the cursor's side choosing the way.
+        throughCompanion: { ...FLING, sweep: 360 },
       },
     ),
     mobility: {
@@ -159,7 +173,7 @@ export const haul: Champion = {
       kind: "companionCommand",
       id: "haul.anchor",
       name: "Anchor",
-      description: "Companion. Spins his anchor {0.3 s} and throws it {a fair way}: the first enemy hit takes {14 damage}, [stun] {0.8 s}, *Knockback*. Then solid cover for {6 s}.",
+      description: "Companion. Spins his anchor {0.3 s} and throws it {a fair way}: the first enemy hit takes {14 damage}, [stun] {0.8 s}, *Knockback*, and it is gone. A miss lies as cover for {6 s}.",
       icon: "anchor",
       cooldown: 12,
       energyCost: 25,

@@ -10,7 +10,7 @@ import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
 import { companionDef, detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
-import { flingPath, slotOfAbility, startYank } from "./fling.ts";
+import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { anchorOf, reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
@@ -155,7 +155,7 @@ function haulPast(owner: Unit, x: number, z: number, radius: number, over: numbe
 
 /**
  * A hook that would drag its caster to its companion finds him standing at it already (CompanionInteraction
- * `pullCaster` with `passesWhenThere`), or would hook it to rip it out (`fling`) where he stands: there is nowhere to
+ * `pullCaster` with `passesWhenThere`), or would hook it to swing it round (`fling`) where he stands: there is nowhere to
  * drag him and nothing to rip, and the hook flies on over it.
  */
 export function casterIsThere(owner: Unit, pet: Unit, inter: CompanionInteraction): boolean {
@@ -367,13 +367,13 @@ export function updateProjectiles(ctx: Ctx): void {
             // A kindled shot splits into kindled shards.
             if (p.kindled && shard.kindle) kindle(ctx, shard, false);
           }
-        } else if (inter.kind === "pullCaster" || (inter.kind === "fling" && flingPath(state, inter) === "pull")) {
+        } else if (inter.kind === "pullCaster") {
           pull(ctx, owner, pet.x, pet.z, inter.stopDistance, cfg.pullCasterDuration);
           endProjectile(ctx, i, "hook");
         } else if (inter.kind === "fling") {
-          // Hooked where it lies: the line holds it, and he rips it out when it has held long enough (fling.ts).
-          const slot = slotOfAbility(owner, p.abilityId);
-          if (slot && liesAsCover(pet) && !owner.yank) startYank(ctx, owner, pet, slot, inter);
+          // Hooked where it lies: the line holds it, and he swings it round when it has held long enough (fling.ts).
+          const by = slotOfAbility(owner, p.abilityId);
+          if (by && liesAsCover(pet) && !owner.yank) startYank(ctx, owner, pet, by.slot, by.ex, inter);
           endProjectile(ctx, i, "hook");
         }
         continue;

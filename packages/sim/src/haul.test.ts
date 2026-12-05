@@ -1,9 +1,9 @@
 // Haul, the walrus harpooner (GAME_DESIGN §3). Three rules: the Harpoon drags the enemy to him; the Harpoon into his
-// own Anchor drags him to the Anchor; an enemy dragged into the Anchor is slammed into it. Then the EX that throws the
+// own Anchor hooks it, and he swings it round him; an enemy dragged into the Anchor is slammed into it. Then the EX that throws the
 // catch over him, the line that grounds, the guard that stops no shove, and the grab that carries and throws.
 import { describe, expect, it } from "vitest";
 import { anchor, arena, haul, testGround, rules, type AbilitySlot } from "@smash/content";
-import { TICK_DT, buildObstacles, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, step, trainingCommand, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, buildObstacles, flightLength, flightPoint, planFlight, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
@@ -80,8 +80,11 @@ const drag = harpoon.onHit.pull!;
 const toss = keelhaul.onHit.knockback!;
 const thrown = heave.onHit.knockback!;
 const through = harpoon.throughCompanion!;
-if (through.kind !== "fling" || toss.over === undefined) throw new Error("The Harpoon rips his Anchor out, and Keelhaul throws over him");
+if (through.kind !== "fling" || toss.over === undefined) throw new Error("The Harpoon swings his Anchor round him, and Keelhaul throws over him");
 const fling = through;
+const exThrough = keelhaul.throughCompanion;
+if (exThrough?.kind !== "fling" || exThrough.sweep < 360 || fling.sweep > 180) throw new Error("The Harpoon swings the Anchor a half circle at most, Keelhaul a full one");
+const exFling = exThrough;
 const COVER_TIME = post.coverTime;
 
 /** Puts the Anchor down at (x, z), lying as cover, as if it had been thrown there. */
@@ -201,7 +204,7 @@ describe("Harpoon, rule 1: it drags the enemy to him", () => {
   });
 });
 
-describe("Anchor (R): thrown along the ground, then cover", () => {
+describe("Anchor (R): thrown along the ground, then cover if it missed", () => {
   it("the Anchor is spun, thrown along the ground to the point, and lies there as cover", () => {
     const s = scene("grakk", true);
     place(s.a, -6, 4.5);
@@ -224,7 +227,7 @@ describe("Anchor (R): thrown along the ground, then cover", () => {
     expect(s.pet.dead).toBe(true);
   });
 
-  it("the first enemy it hits takes its blow, stunned and thrown on, and it lies where it hit", () => {
+  it("the first enemy it hits takes its blow, stunned and thrown on, and it is gone", () => {
     const s = scene("grakk", true);
     place(s.a, -6, 4.5);
     place(s.b, -1, 4.5);
@@ -233,9 +236,9 @@ describe("Anchor (R): thrown along the ground, then cover", () => {
     expect(damageTo(ev, s.b)).toBe(post.onHit.damage);
     expect(stunned(ev, s.b)).toBe(true);
     expect(s.b.x).toBeCloseTo(-1 + post.onHit.knockback!.distance, 0);
-    // It stopped at the hit: short of the point it was thrown at.
-    expect(s.pet.mode).toBe("cover");
-    expect(s.pet.x).toBeLessThan(0);
+    // It stopped at the hit, and leaves there: it lies as cover only after a miss.
+    expect(s.pet.dead).toBe(true);
+    expect(of(ev, "companionLeave").map((e) => e.unit)).toEqual([s.pet.id]);
   });
 
   it("thrown into a wall, the blow is a slam", () => {
@@ -259,19 +262,32 @@ describe("Anchor (R): thrown along the ground, then cover", () => {
 
 });
 
-describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he rips it out at the cursor", () => {
-  /** Haul at (-6, 4.5), the Anchor lying at (ax, az), the harpoon thrown at it; the cursor then held at (cx, cz). */
-  const hook = (s: Scene, ax: number, az: number, cx: number, cz: number) => {
+describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it round him to the cursor", () => {
+  /** Haul at (-6, 4.5), the Anchor lying at (ax, az), the harpoon (or Keelhaul) thrown at it; the cursor then held at (cx, cz). */
+  const hook = (s: Scene, ax: number, az: number, cx: number, cz: number, ex = false) => {
     place(s.a, -6, 4.5);
     layAnchor(s, ax, az);
-    s.press(0, "secondary", ax, az);
-    // The cursor where the Anchor is to fly, held there from the throw on.
+    if (ex) s.a.energy = rules.energy.max;
+    s.press(0, "secondary", ax, az, ex);
     const ev = s.run(harpoon.castTime! + 0.02);
+    // The cursor where it is to swing, held there from the throw on.
     s.inputs[0]!.aim = { x: cx, z: cz };
     return ev;
   };
-  /** Until the harpoon reaches it, the line has held, and the Anchor has flown and come down. */
-  const throughFlight = (s: Scene) => s.run(1.2 + fling.latch + 1);
+  /** Until the swing is over and the Anchor gone (at most 5 s), and what it shoved has landed. */
+  const throughSwing = (s: Scene) => {
+    const out: SimEvent[] = [];
+    let swung = false;
+    for (let i = 0; i < Math.round(5 / TICK_DT); i++) {
+      out.push(...s.run(TICK_DT));
+      swung ||= s.pet.mode === "fling";
+      if (swung && s.pet.dead) break;
+    }
+    out.push(...s.run(0.6));
+    return out;
+  };
+  /** Where on a circle of radius r round Haul's (-6, 4.5) the angle a is (0 = +z, π/2 = +x). */
+  const on = (a: number, r: number) => ({ x: -6 + Math.sin(a) * r, z: 4.5 + Math.cos(a) * r });
 
   it("hooks it where it lies: he is not dragged, the enemy behind it is not touched, and the line holds for its latch", () => {
     const s = scene("grakk", true);
@@ -282,144 +298,183 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he rips it out 
     expect(s.a.yank?.pet).toBe(s.pet.id);
     expect(s.a.x).toBeLessThan(-5.5);
     expect(damageTo(ev, s.b)).toBe(0);
-    // Still lying while the line holds; he can start nothing else and walks slowly.
+    // Still lying while the line holds, and its cover time does not run meanwhile; he can start nothing else and walks slowly.
     expect(s.pet.mode).toBe("cover");
+    const left = s.pet.modeTime;
     s.a.cooldowns.e = 0;
     s.press(0, "e", 6, 4.5);
     s.inputs[0]!.move = { x: 0, z: -1 };
     const z0 = s.a.z;
     s.run(0.25);
     expect(s.a.cast).toBeNull();
+    expect(s.pet.modeTime).toBe(left);
     expect(z0 - s.a.z).toBeLessThan(rules.movement.speed * 0.25 * fling.latchMoveMultiplier + 0.05);
     s.inputs[0]!.move = { x: 0, z: 0 };
     const rip = s.run(fling.latch);
     expect(of(rip, "yank").map((e) => e.phase)).toEqual(["rip"]);
-    expect(of(rip, "companionFling").map((e) => e.path)).toEqual(["line"]);
+    expect(of(rip, "companionFling").map((e) => e.full)).toEqual([false]);
   });
 
-  it("line (the content's own): flies low from where it lay toward the cursor, and the first enemy takes the blow along its flight", () => {
-    expect(fling.path).toBe("line");
+  it("cannot run out of its cover time while it is held: hooked with a moment left, it is still swung", () => {
     const s = scene("grakk", true);
-    place(s.b, 0, 8.5);
-    hook(s, 0, 4.5, 0, 14);
-    const ev = throughFlight(s);
-    expect(damageTo(ev, s.b)).toBe(fling.onHit.damage);
-    // Shoved on the way it flew (+z), a strong shove.
-    expect(s.b.z - 8.5).toBeGreaterThan(fling.onHit.knockback!.distance * 0.8);
-    expect(Math.abs(s.b.x)).toBeLessThan(0.3);
-    // It ended in him, and lies there as cover for what its cover time had left.
-    expect(s.pet.mode).toBe("cover");
-    expect(s.pet.z).toBeGreaterThan(6.5);
-    expect(s.pet.z).toBeLessThan(8.5);
-    expect(s.pet.modeTime).toBeLessThan(COVER_TIME - fling.latch);
+    place(s.b, 14, -14);
+    hook(s, -1, 4.5, -6, 12);
+    s.run(0.25);
+    expect(s.a.yank).not.toBeNull();
+    s.pet.modeTime = 0.1;
+    const ev = throughSwing(s);
+    expect(of(ev, "companionFling")).toHaveLength(1);
   });
 
-  it("line: the enemy shoved into a wall is slammed", () => {
+  it("swings round him the short way to the cursor's side, its blow on the first enemy on the arc, and is gone", () => {
+    const s = scene("grakk", true);
+    // The Anchor 5 m to his +x, the cursor straight to his -z: a quarter turn through +x/-z.
+    const r = 5;
+    const mid = on((Math.PI * 3) / 4, r);
+    place(s.b, mid.x, mid.z);
+    hook(s, -1, 4.5, -6, -3);
+    const ev = throughSwing(s);
+    expect(damageTo(ev, s.b)).toBe(fling.onHit.damage);
+    // Shoved along the arc (from +x round toward -z: toward -x and -z), not away from him.
+    expect(s.b.x).toBeLessThan(mid.x - 1);
+    expect(s.b.z).toBeLessThan(mid.z - 2);
+    expect(s.pet.dead).toBe(true);
+    expect(s.a.yank).toBeNull();
+  });
+
+  it("goes no further than the cursor's side: an enemy past it, the other way round, is not touched, and it is gone all the same", () => {
+    const s = scene("grakk", true);
+    const far = on(-Math.PI / 2, 5);
+    place(s.b, far.x, far.z);
+    hook(s, -1, 4.5, -6, 12);
+    const ev = throughSwing(s);
+    expect(damageTo(ev, s.b)).toBe(0);
+    expect(of(ev, "companionLeave").map((e) => e.unit)).toEqual([s.pet.id]);
+    // It ended at the cursor's side: straight to his +z.
+    const leave = of(ev, "companionLeave")[0]!;
+    expect(Math.abs(leave.x + 6)).toBeLessThan(0.6);
+    expect(leave.z).toBeGreaterThan(4.5 + 4);
+  });
+
+  it("Keelhaul swings it a full circle, the cursor's side picking the way round: the enemy behind him takes it", () => {
+    const s = scene("grakk", true);
+    // Behind him from the Anchor; the cursor a quarter to his +z, so it goes round through +z first.
+    const back = on(-Math.PI / 2, 5);
+    place(s.b, back.x, back.z);
+    hook(s, -1, 4.5, -6, 12, true);
+    const ev = throughSwing(s);
+    expect(of(ev, "companionFling").map((e) => e.full)).toEqual([true]);
+    expect(damageTo(ev, s.b)).toBe(fling.onHit.damage);
+    // Round through +z: going toward -x at the top, then -z at his back.
+    expect(s.b.z).toBeLessThan(back.z);
+  });
+
+  it("the arc bends toward the cursor's distance, read at the end of the latch: freely in toward him, hardly out", () => {
+    const owner = { x: 0, z: 0, face: 0 };
+    const pet = { x: 6, z: 0, radius: anchor.radius };
+    const end = (aim: { x: number; z: number }, ex = false) => {
+      const f = planFlight(owner, pet, fling, "secondary", ex, aim);
+      const p = flightPoint(f, 1);
+      return { f, r: Math.hypot(p.x, p.z) };
+    };
+    expect(end({ x: 0, z: 6 }).r).toBeCloseTo(6, 5);
+    expect(end({ x: 0, z: 4.5 }).r).toBeCloseTo(4.5, 5);
+    expect(end({ x: 0, z: 1 }).r).toBeCloseTo(6 - fling.bendIn, 5);
+    expect(end({ x: 0, z: 6.3 }).r).toBeCloseTo(6.3, 5);
+    expect(end({ x: 0, z: 12 }).r).toBeCloseTo(6 + fling.bendOut, 5);
+    // Never in onto him: from close by it holds its least.
+    const near = planFlight(owner, { x: 2, z: 0, radius: anchor.radius }, fling, "secondary", false, { x: 0, z: 0.3 });
+    expect(Math.hypot(flightPoint(near, 1).x, flightPoint(near, 1).z)).toBeCloseTo(fling.stopDistance + anchor.radius, 5);
+    // A full circle reaches the cursor's distance at the cursor's side, then holds it the rest of the way.
+    const full = planFlight(owner, pet, exFling, "secondary", true, { x: 0, z: 4 });
+    expect(full.a1 - full.a0).toBeCloseTo(-2 * Math.PI, 5);
+    const at = flightPoint(full, full.bendAt);
+    expect(Math.hypot(at.x, at.z)).toBeCloseTo(4, 5);
+    expect(at.x).toBeCloseTo(0, 5);
+    expect(flightLength(full) / fling.speed).toBeCloseTo(full.duration, 5);
+  });
+
+  it("an enemy inside the circle it lay on, at the cursor, is reached by the bend", () => {
+    const s = scene("grakk", true);
+    // The Anchor 6 m out; the enemy 4 m out at the cursor: a plain circle would pass behind them.
+    const at = on(0, 4);
+    place(s.b, at.x, at.z);
+    hook(s, 0, 4.5, at.x, at.z);
+    const ev = throughSwing(s);
+    expect(damageTo(ev, s.b)).toBe(fling.onHit.damage);
+  });
+
+  it("while it swings he is busy and slow, and it goes round him where he walks", () => {
+    const s = scene("grakk", true);
+    place(s.b, 14, -14);
+    hook(s, -1, 4.5, -6, -3, true);
+    for (let i = 0; i < Math.round(3 / TICK_DT) && s.pet.mode !== "fling"; i++) s.run(TICK_DT);
+    expect(s.a.yank?.spin).toBe(true);
+    s.a.cooldowns.e = 0;
+    s.press(0, "e", 6, 4.5);
+    s.inputs[0]!.move = { x: 0, z: 1 };
+    const z0 = s.a.z;
+    s.run(0.3);
+    expect(s.a.cast).toBeNull();
+    expect(s.a.z - z0).toBeGreaterThan(0.1);
+    expect(s.a.z - z0).toBeLessThan(rules.movement.speed * 0.3 * fling.latchMoveMultiplier + 0.05);
+    expect(s.pet.flight?.px).toBeCloseTo(s.a.x, 5);
+    expect(s.pet.flight?.pz).toBeCloseTo(s.a.z, 5);
+    s.inputs[0]!.move = { x: 0, z: 0 };
+  });
+
+  it("the enemy shoved into a wall is slammed", () => {
     const s = scene();
-    // Only the wall: a crate on the way would be shoved into him first.
     s.state.obstacles = s.state.obstacles.filter((o) => o.kind === "concrete" && o.x === 8 && o.z === 0);
-    place(s.b, WALL_FACE - s.b.radius - 2, 0);
-    // The Anchor lies left of the enemy, the cursor at the wall beyond him.
-    layAnchor(s, s.b.x - 4, 0);
-    place(s.a, s.b.x - 4, -5);
-    s.press(0, "secondary", s.pet.x, s.pet.z);
+    // Haul at (2, 0) with the Anchor 4 m to his -z; the cursor to his +x: it comes round at the enemy, who has the wall at their back.
+    place(s.a, 2, 0);
+    layAnchor(s, 2, -4);
+    place(s.b, 2 + Math.sin(Math.PI * 0.75) * 4, Math.cos(Math.PI * 0.75) * 4);
+    s.press(0, "secondary", 2, -4);
     s.run(harpoon.castTime! + 0.02);
-    s.inputs[0]!.aim = { x: WALL_FACE + 2, z: 0 };
-    const ev = s.run(1.2 + fling.latch + 1);
+    s.inputs[0]!.aim = { x: 6, z: 0 };
+    const ev = throughSwing(s);
     expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
     expect(damageTo(ev, s.b)).toBe(fling.onHit.damage + rules.slam.damage);
   });
 
-  it("line: a wall in its way ends it in front of the wall; the orb and a crate are shoved on without stopping it", () => {
+  it("a wall in its way ends it against the wall, short of the cursor", () => {
     const s = scene();
+    s.state.obstacles = s.state.obstacles.filter((o) => o.kind === "concrete" && o.x === 8 && o.z === 0);
     place(s.b, 14, -14);
-    const crate = buildObstacles([{ kind: "crate", x: 3, z: 1.5, radius: 0.75, hp: 1e6 }], () => s.state.nextId++)[0]!;
-    s.state.obstacles = [...s.state.obstacles.filter((o) => o.kind === "concrete" && o.x === 8 && o.z === 0), crate];
-    Object.assign(s.state.orb, { alive: true, x: 5, z: 1.5, vx: 0, vz: 0, hp: 1e6, maxHp: 1e6, nextAt: 1e9 });
-    layAnchor(s, 0, 1.5);
-    place(s.a, 0, -4);
-    s.press(0, "secondary", 0, 1.5);
+    // Haul at (5, 0), the Anchor 4 m to his +z, the cursor round past +x: the arc runs into the wall's face.
+    place(s.a, 5, 0);
+    layAnchor(s, 5, 4);
+    s.press(0, "secondary", 5, 4);
     s.run(harpoon.castTime! + 0.02);
-    s.inputs[0]!.aim = { x: 12, z: 1.5 };
-    s.run(1.2 + fling.latch + 0.8);
-    expect(Math.hypot(crate.vx, crate.vz) + Math.abs(crate.x - 3)).toBeGreaterThan(0.5);
+    s.inputs[0]!.aim = { x: 6, z: -4 };
+    let most = -Infinity;
+    for (let i = 0; i < Math.round(4 / TICK_DT) && !(s.pet.mode === "fling" && s.pet.dead); i++) {
+      s.run(TICK_DT);
+      if (!s.pet.dead) most = Math.max(most, s.pet.x);
+    }
+    expect(s.pet.dead).toBe(true);
+    expect(most).toBeLessThan(WALL_FACE);
+  });
+
+  it("a crate and the orb on the arc are struck and sent on, and do not stop it", () => {
+    const s = scene("grakk", true);
+    const at = on((Math.PI * 3) / 4, 5);
+    const orb = on(Math.PI * 0.6, 5);
+    Object.assign(s.state.orb, { alive: true, x: orb.x, z: orb.z, vx: 0, vz: 0, hp: 1e6, maxHp: 1e6, nextAt: 1e9 });
+    const crate = buildObstacles([{ kind: "crate", x: at.x, z: at.z, radius: 0.75, hp: 1e6 }], () => s.state.nextId++)[0]!;
+    s.state.obstacles = [crate];
+    const far = on(Math.PI * 0.98, 5);
+    place(s.b, far.x, far.z);
+    hook(s, -1, 4.5, -6, -3);
+    const ev = throughSwing(s);
     expect(crate.hp).toBe(1e6 - fling.onHit.damage);
-    expect(s.state.orb.x).toBeGreaterThan(5.5);
-    expect(s.pet.mode).toBe("cover");
-    expect(s.pet.x).toBeCloseTo(WALL_FACE - s.pet.radius, 0);
-  });
-
-  it("lob: over the wall, to the cursor's point, and everyone round where it lands is shoved away from it", () => {
-    const s = scene();
-    s.state.training.fling = "lob";
-    // The enemy beyond the concrete wall, a little past where it will land.
-    place(s.b, 10.4, 0);
-    layAnchor(s, 5, 0);
-    place(s.a, 5, -5);
-    s.press(0, "secondary", 5, 0);
-    s.run(harpoon.castTime! + 0.02);
-    s.inputs[0]!.aim = { x: 9.8, z: 0 };
-    const ev = s.run(1.2 + fling.latch + 1);
-    expect(of(ev, "companionFling").map((e) => e.path)).toEqual(["lob"]);
+    expect(Math.hypot(crate.vx, crate.vz) + Math.hypot(crate.x - at.x, crate.z - at.z)).toBeGreaterThan(0.5);
+    expect(Math.hypot(s.state.orb.x - orb.x, s.state.orb.z - orb.z)).toBeGreaterThan(0.5);
     expect(damageTo(ev, s.b)).toBe(fling.onHit.damage);
-    expect(s.b.x).toBeGreaterThan(10.4 + 2);
-    expect(s.pet.x).toBeGreaterThan(8 + wall.halfDepth);
-    expect(s.pet.mode).toBe("cover");
   });
 
-  it("lob: no further than its range from where it lay", () => {
-    const s = scene("grakk", true);
-    s.state.training.fling = "lob";
-    place(s.b, 14, -14);
-    hook(s, -3, 4.5, 16, 4.5);
-    throughFlight(s);
-    expect(s.pet.x).toBeCloseTo(-3 + fling.range, 0);
-  });
-
-  it("sling: yanked to him, then flung on past him toward the cursor: an enemy beyond him takes it", () => {
-    const s = scene("grakk", true);
-    s.state.training.fling = "sling";
-    place(s.b, 0, 4.5);
-    // The Anchor behind him: it comes to him, then goes on along the cursor (+x) from where he stands.
-    hook(s, -6, 10.5, 6, 4.5);
-    const ev = throughFlight(s);
-    expect(of(ev, "companionFling").map((e) => e.path)).toEqual(["sling"]);
-    expect(damageTo(ev, s.b)).toBe(fling.onHit.damage);
-    expect(s.b.x).toBeGreaterThan(fling.onHit.knockback!.distance * 0.8);
-    // He was not hit by his own Anchor.
-    expect(damageTo(ev, s.a)).toBe(0);
-  });
-
-  it("swing: round him on the chain, from where it lay to the cursor's side, and the first enemy on the arc takes it", () => {
-    const s = scene("grakk", true);
-    s.state.training.fling = "swing";
-    // Haul at (-6, 4.5), the Anchor 5 m to his +x; the cursor straight to his +z: a quarter turn.
-    const r = 5;
-    const a = Math.PI / 4;
-    place(s.b, -6 + Math.sin(a) * r, 4.5 + Math.cos(a) * r);
-    hook(s, -6 + r, 4.5, -6, 12);
-    const ev = throughFlight(s);
-    expect(of(ev, "companionFling").map((e) => e.path)).toEqual(["swing"]);
-    expect(damageTo(ev, s.b)).toBe(fling.onHit.damage);
-    // Shoved along the arc (from +x round to +z: toward -x and +z), not away from him.
-    expect(s.b.x).toBeLessThan(-6 + Math.sin(a) * r - 1);
-    expect(Math.hypot(s.pet.x + 6, s.pet.z - 4.5)).toBeCloseTo(r, 0);
-  });
-
-  it("pull (the rule before, on the training range): drags him to the Anchor at once, and nothing flies", () => {
-    const s = scene();
-    s.state.training.fling = "pull";
-    place(s.a, -6, 4.5);
-    place(s.b, 4, 4.5);
-    layAnchor(s, 0, 4.5);
-    s.press(0, "secondary", s.b.x, s.b.z);
-    const ev = s.run(1.2);
-    expect(of(ev, "yank")).toHaveLength(0);
-    expect(gap(s.a, s.pet)).toBeCloseTo(fling.stopDistance, 1);
-    expect(damageTo(ev, s.b)).toBe(0);
-  });
-
-  it("a stun on him lets go of the line: the Anchor stays where it lay", () => {
+  it("a stun on him during the latch lets go of the line: the Anchor stays where it lay", () => {
     const s = scene("grakk", true);
     place(s.b, 0, 8.5);
     hook(s, 0, 4.5, 0, 14);
@@ -434,16 +489,16 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he rips it out 
     expect(damageTo(ev, s.b)).toBe(0);
   });
 
-  it("the training range picks the way by its command; a match plays the content's own", () => {
-    const state = createMatch({ testGround: true, seed: 5, mode: "training", players: [{ champion: "haul", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
-    expect(state.training.fling).toBeNull();
-    trainingCommand(state, { t: "setFling", path: "swing" });
-    expect(state.training.fling).toBe("swing");
-    trainingCommand(state, { t: "resetArena" });
-    expect(state.training.fling).toBe("swing");
-    const duel = scene();
-    trainingCommand(duel.state, { t: "setFling", path: "lob" });
-    expect(duel.state.training.fling).toBeNull();
+  it("a stun on him while it swings lets go of it: it goes on round where he stood", () => {
+    const s = scene("grakk", true);
+    const mid = on(Math.PI * 0.9, 5);
+    place(s.b, mid.x, mid.z);
+    hook(s, -1, 4.5, -6, -3);
+    for (let i = 0; i < Math.round(3 / TICK_DT) && s.pet.mode !== "fling"; i++) s.run(TICK_DT);
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 });
+    const ev = throughSwing(s);
+    expect(of(ev, "yank").map((e) => e.phase)).toEqual(["lost"]);
+    expect(damageTo(ev, s.b)).toBe(fling.onHit.damage);
   });
 });
 
@@ -944,7 +999,7 @@ describe("Haul's bot", () => {
     expect(pressed).toBe(true);
   });
 
-  it("hooks its anchor lying as cover with the enemy in reach of it, holds the harpoon on it through the wind-up, and rips it out at them", () => {
+  it("hooks its anchor lying as cover with the enemy in reach of its swing, holds the harpoon on it through the wind-up, and swings it at them", () => {
     const state = createMatch({ testGround: true, seed: 2, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: "grakk", controller: "human" }] });
     const inputs = [null, emptyInput()];
     for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
@@ -952,7 +1007,8 @@ describe("Haul's bot", () => {
     const bot = championOfTeam(state, 0);
     const foe = championOfTeam(state, 1);
     place(bot, -6, 4.5);
-    place(foe, 4, 4.5);
+    // The enemy a quarter round from the anchor, as far from the bot as it is: on the circle it would be swung on.
+    place(foe, -6, 9.5);
     Object.assign(companionOf(state, bot)!, { dead: false, respawn: 0, mode: "cover", modeTime: COVER_TIME, x: -1, z: 4.5, tx: -1, tz: 4.5, hp: anchor.hp });
     bot.energy = 0;
     // Its other buttons spent: the hook is what is asked of it.
@@ -960,7 +1016,7 @@ describe("Haul's bot", () => {
     const ev: SimEvent[] = [];
     for (let i = 0; i < Math.round(4 / TICK_DT) && !of(ev, "companionFling").length; i++) ev.push(...step(state, inputs));
     expect(of(ev, "yank").filter((e) => e.unit === bot.id).map((e) => e.phase)).toEqual(["start", "rip"]);
-    // Ripped out at the enemy (who stands still): it flies into them.
+    // Swung round at the enemy (who stands still): it comes round into them.
     const after: SimEvent[] = [];
     for (let i = 0; i < Math.round(1 / TICK_DT); i++) after.push(...step(state, inputs));
     expect(of(after, "damage").some((e) => e.target === foe.id && e.amount === fling.onHit.damage)).toBe(true);

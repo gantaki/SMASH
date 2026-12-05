@@ -15,7 +15,6 @@ import {
   type ArenaId,
   type BotDifficulty,
   type CompanionInteraction,
-  type FlingPath,
   type MagazineSpec,
   type ObstacleDef,
   type ObstacleKind,
@@ -293,10 +292,11 @@ export interface ChampionUnit extends UnitBase {
   /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
   burst: { slot: AbilitySlot; left: number; timer: number } | null;
   /**
-   * Its line holding its own companion before it rips it out (CompanionInteraction `fling`): the slot of the shot that
-   * hooked it, the companion, and the seconds left of `total`. Control on it, or the companion leaving the field, lets go.
+   * Its line on its own companion (CompanionInteraction `fling`): the slot of the shot that hooked it (`ex`: its EX
+   * version), the companion, and the seconds left of `total`: holding it before the swing, then (`spin`) swinging it
+   * round. Control on it, or the companion leaving the field, lets go.
    */
-  yank: { slot: AbilitySlot; pet: number; time: number; total: number } | null;
+  yank: { slot: AbilitySlot; ex: boolean; pet: number; time: number; total: number; spin: boolean } | null;
   /** Holding a catch overhead (HeaveAbility): the unit carried (its `forced` is a `carry`) and the seconds until it is thrown. */
   heave: { slot: AbilitySlot; target: number; time: number } | null;
   /**
@@ -475,29 +475,27 @@ export interface CompanionUnit extends UnitBase {
   ringed: number[];
   /** A fork (the `fork` command): the seconds before it can be rung again (its pulse's `cooldown`). */
   ringLock: number;
-  /** Ripped out by its owner's line and in the air (mode `fling`, CompanionInteraction `fling`), or null. */
+  /** Swung round its owner on his line (mode `fling`, CompanionInteraction `fling`), or null. */
   flight: Flight | null;
 }
 
 /**
- * A companion's flight after its owner's line ripped it out (fling.ts): its way, laid out at the rip, and how far
- * along it is. `x0, z0` where it lay; `x1, z1` where its way ends (a `lob` lands there; a `line` and a `sling` go no
- * further); `px, pz` the turn of a `sling` (its owner, as he stood) and the middle of a `swing`, whose angles (facing
- * convention) run from `a0` to `a1` at `r`. `t` runs from 0 to 1 over `duration` seconds. `slot`: the owner's shot it
- * flies for (its numbers). `hit`: the units (and the orb, -1) it has struck.
+ * A companion's swing round its owner on his line (fling.ts): laid out at the end of the latch. `px, pz` its middle
+ * (its owner, followed while he swings it); its angle (facing convention) runs from `a0` to `a1`, its radius from `r0`
+ * where it lay to `r1` by `bendAt` of the way (the cursor's direction), then holds. `t` runs from 0 to 1 over
+ * `duration` seconds. `slot` and `ex`: the owner's shot it swings for (its numbers). `hit`: the units (and the orb, -1)
+ * it has struck.
  */
 export interface Flight {
-  path: Exclude<FlingPath, "pull">;
   slot: AbilitySlot;
-  x0: number;
-  z0: number;
-  x1: number;
-  z1: number;
+  ex: boolean;
   px: number;
   pz: number;
   a0: number;
   a1: number;
-  r: number;
+  r0: number;
+  r1: number;
+  bendAt: number;
   t: number;
   duration: number;
   hit: number[];
@@ -922,11 +920,7 @@ export interface MatchState {
    * basic attack is ready again at the start of every tick (the basic attack keeps its cooldown and its drum);
    * `freeEnergy`: the energy bar is always full.
    */
-  /**
-   * The training range's own: the dummy, the lab, the free buttons; `fling`, the way a companion ripped out by its
-   * owner's line flies here in place of its content's own (CompanionInteraction `fling`), to try them side by side.
-   */
-  training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number; lab: boolean; freeCooldowns: boolean; freeEnergy: boolean; fling: FlingPath | null };
+  training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number; lab: boolean; freeCooldowns: boolean; freeEnergy: boolean };
   nextId: number;
   rng: number;
 }
@@ -1195,7 +1189,7 @@ export function createMatch(config: MatchConfig): MatchState {
     domes: [],
     bots: config.players.map(() => newBotState()),
     stats: createStats({ units }),
-    training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false, fling: null },
+    training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
     nextId: id + 1,
     rng: config.seed >>> 0,
   };

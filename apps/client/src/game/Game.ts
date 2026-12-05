@@ -2,7 +2,7 @@
 // 2v2 with bots, online rooms (a duel, or both players against two bots), the training range and the bot-vs-bot
 // demo behind the menu.
 
-import type { ArenaId, BotDifficulty, FlingPath, Tuning } from "@smash/content";
+import type { ArenaId, BotDifficulty, Tuning } from "@smash/content";
 import {
   championOfSlot,
   champions,
@@ -49,8 +49,6 @@ export interface TrainingStats {
   /** Buttons with no cooldown, and an energy bar always full. */
   freeCooldowns: boolean;
   freeEnergy: boolean;
-  /** The way a ripped-out companion flies on this range (MatchState.training.fling), or null for its kit's own. */
-  fling: FlingPath | null;
 }
 
 /** The match score as the end screen shows it (GAME_DESIGN §2 "Match score"). */
@@ -475,7 +473,6 @@ export class Game {
       lab: this.state.training.lab,
       freeCooldowns: this.state.training.freeCooldowns,
       freeEnergy: this.state.training.freeEnergy,
-      fling: this.state.training.fling,
     });
   }
 

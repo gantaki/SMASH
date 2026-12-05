@@ -301,39 +301,34 @@ export type CompanionInteraction =
   | { kind: "ring" }
   /**
    * The shot hooks the companion lying as cover (Haul's Harpoon into his Anchor): the line holds it for `latch` seconds,
-   * while its caster can do nothing else and walks at `latchMoveMultiplier`; then he rips it out and it flies along
-   * `path` (FlingPath) toward the cursor as it is at that moment, `range` meters at most, at `speed` m/s. What it meets
-   * takes `onHit` (its shove along the flight; a `lob` shoves away from where it lands, everyone within `landRadius`),
-   * a crate is sent on at `cratePush` m/s (faster than it flies, so the crate goes on ahead), and it comes down where it ends as cover, for what its cover time has left.
-   * Control on the caster (a stun, a shove, a swallow), or the companion leaving the field, lets go of the line.
+   * while its caster can do nothing else and walks at `latchMoveMultiplier`; then he swings it round himself on the
+   * line, at `speed` m/s, and it is gone once the swing ends. The swing starts where it lay, at the distance it lay
+   * (no nearer than `stopDistance` and its body, no further than `range`), and goes round toward the cursor as it is
+   * at the end of the latch: the shorter way to the cursor's direction, `sweep` degrees at most; a `sweep` of 360 goes
+   * the full circle, the cursor's side choosing the way round. Its radius bends toward the cursor's distance by the
+   * time it reaches the cursor's direction, by `bendIn` meters at most toward him and `bendOut` meters at most away
+   * (a small correction of the aim, not a second throw). The middle of the swing is the caster, as he walks
+   * (`latchMoveMultiplier`, nothing else started) for as long as it lasts. What it meets takes `onHit` (its shove
+   * along the swing): the first enemy ends it, the orb is struck and a crate is sent on at `cratePush` m/s (faster
+   * than it swings, so the crate goes on ahead) without ending it, and anything else solid ends it. Control on the
+   * caster (a stun, a shove, a swallow), or the companion leaving the field, lets go of the line while it holds; in the
+   * swing, the companion goes on round where he stood. The companion cannot run out of its time while the line holds.
    * A caster already standing at it (within `stopDistance` and a touch) has nothing to hook: the shot flies on over it
-   * (rule 3's set-up). Path `pull` is the old rule 2 (as `pullCaster`): the caster is dragged to `stopDistance` from it.
+   * (rule 3's set-up).
    */
   | {
       kind: "fling";
       latch: number;
       latchMoveMultiplier: number;
-      path: FlingPath;
+      sweep: number;
       range: number;
       speed: number;
-      landRadius: number;
+      bendIn: number;
+      bendOut: number;
       onHit: OnHit;
       cratePush: number;
       stopDistance: number;
     };
-
-/**
- * How a companion ripped out by its owner's line flies (CompanionInteraction `fling`), toward the cursor:
- * - `line`: low along the ground from where it lay, straight toward the cursor; it ends in the first enemy it hits or
- *   against anything hard, and a crate or the orb is shoved on without stopping it;
- * - `lob`: over everything, to the cursor's point, and lands there: everyone within `landRadius` is shoved away from it;
- * - `sling`: yanked to its owner along the line, then flung on past him toward the cursor (hits on both legs);
- * - `swing`: round its owner on the chain, from where it lay toward the cursor's side, hitting the first on the arc;
- * - `pull`: not thrown at all: its owner is dragged to it (the rule before; kept to compare on the training range).
- * The training range can play any of them in place of the content's own (MatchState.training.fling).
- */
-export type FlingPath = "line" | "lob" | "sling" | "swing" | "pull";
-export const FLING_PATHS: readonly FlingPath[] = ["line", "lob", "sling", "swing", "pull"];
 
 /**
  * A drum: the ability fires `rounds` times, then its champion reloads for `reload` seconds (status `reload`: no basic
@@ -1168,6 +1163,8 @@ export type CompanionCommand =
       charge?: ChargeSpec;
       /** It stops at the first enemy it runs into (a thrown anchor), instead of rolling on over them. */
       stopsOnHit?: boolean;
+      /** Stopped by an enemy it hit (`stopsOnHit`), it is gone instead of lying there as cover. */
+      leavesOnHit?: boolean;
       /**
        * Broken while it stands as cover by its owner's shot (CompanionInteraction "spill") or by a body slammed into it,
        * it leaves this zone where it stood, credited to its owner. Broken by enemy damage, it spills nothing.

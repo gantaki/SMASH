@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, flightPoint, flingOf, flingPath, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { INTERRUPT, TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
 
@@ -126,16 +126,15 @@ interface AreaView {
   fill?: THREE.Mesh;
 }
 
-/** A companion held on its owner's line: the line to it, the legs of the way it will fly, where a lob comes down. */
+/** A companion held on its owner's line: the line to it (unless the ability's code effect draws a chain), the legs of the swing it will make. */
 interface YankView {
   group: THREE.Group;
   chain: THREE.Line;
   legs: StripView[];
-  land: AreaView;
 }
 
-/** The way a ripped-out companion will fly is drawn in this many legs (an arc is cut into them; a line uses one). */
-const YANK_LEGS = 12;
+/** A full circle of a swing is drawn in this many legs (a shorter one in its share of them, two at least). */
+const YANK_LEGS = 24;
 
 interface ZoneView {
   group: THREE.Group;
@@ -496,7 +495,7 @@ export class Fx {
       heavy: !!p.visual.heavy,
     };
     // (A line that reels its caster in is drawn as a thread back to him, like a hook's chain.)
-    if (p.hook || p.tether) {
+    if ((p.hook || p.tether) && !codeOn(this.shotCode(p, state), "chain")) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
       view.chain = new THREE.Line(geo, chainMat);
@@ -812,18 +811,17 @@ export class Fx {
     return { group, stretch, fill };
   }
 
-  private makeYank(team: 0 | 1, color: string, width: number, landRadius: number): YankView {
+  private makeYank(team: 0 | 1, color: string, width: number): YankView {
     const group = new THREE.Group();
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
     const chain = new THREE.Line(geo, chainMat);
     chain.frustumCulled = false;
     const legs = Array.from({ length: YANK_LEGS }, () => this.makeStrip(team, color, width));
-    const land = this.makeArea(landRadius, team, color, true);
-    // Built in this.group by makeStrip and makeArea: moved under the view's own group, so pruning it takes them all.
-    group.add(chain, ...legs.map((l) => l.group), land.group);
+    // Built in this.group by makeStrip: moved under the view's own group, so pruning it takes them all.
+    group.add(chain, ...legs.map((l) => l.group));
     this.group.add(group);
-    return { group, chain, legs, land };
+    return { group, chain, legs };
   }
 
   private makeArea(radius: number, team: 0 | 1, color: string, withFill: boolean): AreaView {
@@ -1371,30 +1369,30 @@ export class Fx {
     }
     this.prune(this.heaves, seen);
 
-    // A companion held on its owner's line (Haul's Harpoon in his Anchor): the line, and the way it will fly if he
-    // rips it out now, toward his aim, laid out by the sim's own planFlight; it fills as the latch runs out.
+    // A companion held on its owner's line (Haul's Harpoon in his Anchor): the line, and the swing he will give it if
+    // the latch ends now, toward his aim, laid out by the sim's own planFlight; it fills as the latch runs out. Once
+    // he swings it, the companion itself is the telegraph.
     seen.clear();
     for (const u of state.units) {
-      if (u.kind !== "champion" || u.dead || !u.yank) continue;
-      const spec = flingOf(u, u.yank.slot);
+      if (u.kind !== "champion" || u.dead || !u.yank || u.yank.spin) continue;
+      const spec = flingOf(u, u.yank.slot, u.yank.ex);
       const pet = state.units.find((c) => c.id === u.yank!.pet);
-      const path = spec ? flingPath(state, spec) : "pull";
-      if (!spec || !pet || path === "pull") continue;
+      if (!spec || !pet) continue;
       seen.add(u.id);
       const a = abilityOf(u, u.yank.slot);
       let v = this.yanks.get(u.id);
-      if (!v) this.yanks.set(u.id, (v = this.makeYank(u.team, a?.color ?? "#d9b25a", pet.radius * 2, spec.landRadius)));
+      if (!v) this.yanks.set(u.id, (v = this.makeYank(u.team, a?.color ?? "#d9b25a", pet.radius * 2)));
       const o = pos(u);
       const q = pos(pet);
+      v.chain.visible = !codeOn(a?.vfx?.code, "chain");
       const at = v.chain.geometry.attributes.position as THREE.BufferAttribute;
       at.setXYZ(0, o.x, 1.25, o.z);
       at.setXYZ(1, q.x, 0.5, q.z);
       at.needsUpdate = true;
-      const f = planFlight({ ...u, x: o.x, z: o.z }, { x: q.x, z: q.z, radius: pet.radius }, spec, path, u.yank.slot, u.aim);
+      const f = planFlight({ ...u, x: o.x, z: o.z }, { x: q.x, z: q.z, radius: pet.radius }, spec, u.yank.slot, u.yank.ex, u.aim);
       const k = Math.max(0.01, 1 - u.yank.time / u.yank.total);
-      // A line, a lob and a sling are straight legs (one, one, two); a swing is an arc cut into all of them.
-      const cuts = f.path === "swing" ? v.legs.length : f.path === "sling" ? 2 : 1;
-      const points = f.path === "sling" ? [{ x: f.x0, z: f.z0 }, { x: f.px, z: f.pz }, { x: f.x1, z: f.z1 }] : Array.from({ length: cuts + 1 }, (_, i) => flightPoint(f, i / cuts));
+      const cuts = Math.min(v.legs.length, Math.max(2, Math.ceil((Math.abs(f.a1 - f.a0) / (2 * Math.PI)) * v.legs.length)));
+      const points = Array.from({ length: cuts + 1 }, (_, i) => flightPoint(f, i / cuts));
       v.legs.forEach((leg, i) => {
         const from = points[i];
         const to = points[i + 1];
@@ -1405,9 +1403,6 @@ export class Fx {
         leg.stretch.scale.z = Math.max(0.01, Math.hypot(to!.x - from!.x, to!.z - from!.z));
         leg.fill.scale.z = k;
       });
-      v.land.group.visible = f.path === "lob";
-      v.land.group.position.set(f.x1, 0.035, f.z1);
-      v.land.fill?.scale.setScalar(Math.max(0.01, spec.landRadius * k));
     }
     this.prune(this.yanks, seen);
 

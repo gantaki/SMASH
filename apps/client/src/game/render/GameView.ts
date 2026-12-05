@@ -578,6 +578,18 @@ export class GameView {
   };
 
   /**
+   * A champion's pose, turned to face what it holds on its line (Haul's Anchor, hooked and then swung round him): he
+   * hauls on it through the latch and turns with it as it goes round, a spin as fast as the swing.
+   */
+  private heldPose(state: MatchState, u: ChampionUnit): Pose {
+    const p = this.pose(u);
+    const pet = u.yank ? state.units.find((c) => c.id === u.yank!.pet) : undefined;
+    if (!pet || pet.dead) return p;
+    const q = this.pose(pet);
+    return Math.hypot(q.x - p.x, q.z - p.z) > 0.3 ? { ...p, face: Math.atan2(q.x - p.x, q.z - p.z) } : p;
+  }
+
+  /**
    * Online guest: a snapshot replaced the predicted state `before` with `after`. Units, crates and projectiles that
    * moved by a small amount keep being drawn where they were and glide to their new spot over a few frames. Larger
    * moves are real teleports (a blink, a new round) and are shown as they are.
@@ -736,7 +748,7 @@ export class GameView {
         if (u.dead && Math.hypot(u.x, u.z) > this.hazards.voidDrawn - VOID_DEATH_PAD) champ.meltIntoVoid();
         champ.setVeil(this.veilLook(u));
         // A fake-out is a stance the other team is not shown.
-        champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.pose(u), time, dt);
+        champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.heldPose(state, u), time, dt);
       } else if (twin) this.drawDouble(state, u, twin, time, dt);
       else {
         (view as CompanionView).update(u, this.pose(u), time, dt);

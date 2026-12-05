@@ -58,7 +58,7 @@ function speedMultiplier(u: ChampionUnit): number {
     const a = abilityOf(u, u.heave.slot);
     if (a?.kind === "heave") m *= a.moveMultiplier;
   }
-  if (u.yank) m *= flingOf(u, u.yank.slot)?.latchMoveMultiplier ?? 1;
+  if (u.yank) m *= flingOf(u, u.yank.slot, u.yank.ex)?.latchMoveMultiplier ?? 1;
   return m;
 }
 
@@ -548,8 +548,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   // A fake-out that nothing struck runs out.
   if (u.fakeOut && (u.fakeOut.time -= dt) <= 0) u.fakeOut = null;
   runDownStatuses(ctx, u);
-  // A line holding its own companion: let go of, or ripped out (CompanionInteraction `fling`).
-  updateYank(ctx, u, (owner, pet, spec, slot) => ripCompanion(ctx, owner, pet, spec, slot));
+  // A line on its own companion: let go of, or swung round at the end of the latch (CompanionInteraction `fling`).
+  updateYank(ctx, u, (owner, pet, spec, slot, ex) => ripCompanion(ctx, owner, pet, spec, slot, ex));
   if (!u.dead && state.phase === "fight") magazine(ctx, u);
   if (!u.dead && state.phase === "fight") weapon(ctx, u);
   if (u.dead) {
