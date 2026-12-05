@@ -139,7 +139,8 @@ export class Hud {
         const a = champ.abilities[s]!;
         const icon = iconOf(s);
         const tier = s === "ultimate" ? " ult" : s === "companion" ? " pet" : "";
-        // A slot with an EX version carries its mark; it lights up when the EX can be paid for.
+        // A slot with an EX version carries its mark, shown only while the EX modifier is held (.ex-armed, .ex-short);
+        // it is gold when the EX can be paid for.
         const ex = a.ex ? `<b class="exm">EX</b>` : "";
         // What it does is the card over the slot (abilityTipHtml); a screen reader gets the same in words.
         const exLabel = a.ex ? `. ${EX_KEY_LABEL} + ${keyLabel(s)}: ${a.ex.name}: ${richToPlain(abilityDescription(a.ex))}` : "";
@@ -222,13 +223,16 @@ export class Hud {
     motes.innerHTML = MOTES.map(([x, y, dx, size, time, delay]) => `<i style="--x:${x}%;--y:${y}%;--dx:${dx}px;--s:${size}px;--t:${time}s;--dl:${delay}s"></i>`).join("");
     const ult = this.slots.get("ultimate")?.el;
     if (ult) {
-      // The Crown (styles.css): the sheen lies over the icon, under the cooldown's veil; the rim runs round the edge.
+      // The Crown (styles.css): the sheen lies over the icon, under the cooldown's veil; the rim runs round the edge,
+      // under the key's plate (it is put before the kbd, so the plate is drawn over it).
       const sheen = document.createElement("span");
       sheen.className = "sheen";
       ult.querySelector(".cdv")?.before(sheen);
       const rim = document.createElement("span");
       rim.className = "rim";
-      ult.append(motes, rim);
+      const key = ult.querySelector("kbd");
+      if (key) key.before(motes, rim);
+      else ult.append(motes, rim);
     }
   }
 

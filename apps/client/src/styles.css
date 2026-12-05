@@ -972,6 +972,7 @@ body:has(.training.wide) .hud.spar .team.foe {
     0 0 6px rgba(255, 201, 60, 0.7);
 }
 .slot .exm {
+  display: none;
   position: absolute;
   top: -7px;
   right: -7px;
@@ -982,6 +983,12 @@ body:has(.training.wide) .hud.spar .team.foe {
   color: var(--mut);
   background: #21150e;
   box-shadow: 0 0 0 1.5px var(--line);
+}
+/* The EX mark is shown only while the modifier is held: gold over a button whose EX can be paid for, dim over one
+   that cannot. */
+.slot.ex-armed .exm,
+.slot.ex-short .exm {
+  display: block;
 }
 .slot.ex-ready .exm {
   color: #21150e;
