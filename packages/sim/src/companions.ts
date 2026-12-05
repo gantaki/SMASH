@@ -1,15 +1,17 @@
 // Companions. A companion is not on the field until its owner commands it: it appears beside the owner, carries the
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
-import { arena, getChampion, rules, type Ability, type CompanionDef, type OnHit } from "@smash/content";
-import { applyOnHit, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, targetPos } from "./combat.ts";
+import { arena, getChampion, rules, type Ability, type AbilitySlot, type CompanionDef, type OnHit } from "@smash/content";
+import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, targetPos } from "./combat.ts";
+import { flightPoint, flingOf, heldOnLine, planFlight, type FlingSpec } from "./fling.ts";
+import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
-import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "./state.ts";
+import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -676,6 +678,96 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   if (stop) rest(ctx, c, cmd.coverTime);
 }
 
+/**
+ * Its owner swings it round himself on his line (CompanionInteraction `fling`, fling.ts): it leaves its cover for the
+ * swing laid out toward his cursor as it is now. Its cover time runs on through the swing (`modeTime`, never below 0).
+ */
+export function ripCompanion(ctx: Ctx, owner: ChampionUnit, c: CompanionUnit, spec: FlingSpec, slot: AbilitySlot, ex: boolean): void {
+  c.mode = "fling";
+  c.modeTime = Math.max(0, c.modeTime);
+  c.flight = planFlight(owner, c, spec, slot, ex, owner.aim);
+  const p = flightPoint(c.flight, 0);
+  c.face = Math.atan2(p.dx, p.dz);
+  ctx.events.push({ t: "companionFling", unit: c.id, owner: owner.id, full: Math.abs(c.flight.a1 - c.flight.a0) > Math.PI + 1e-6, x: c.x, z: c.z });
+}
+
+/**
+ * The swing is over (its end, something solid, its owner letting go): it lies where it stopped as cover for the time it has left, or is
+ * gone if that ran out on the line. Its owner gone mid-swing, it is gone.
+ */
+function endSwing(ctx: Ctx, c: CompanionUnit, ownerGone = false): void {
+  c.flight = null;
+  // Nothing could take hold of it on the line: a shove set on it meanwhile is not played out after.
+  c.forced = null;
+  if (ownerGone || c.modeTime <= 0) return leave(ctx, c);
+  c.mode = "cover";
+  c.vx = c.vz = 0;
+}
+
+/** What a swung companion does to something it meets: the fling's onHit, the shove along (dx, dz) from (ox, oz). */
+function flingHit(ctx: Ctx, c: CompanionUnit, spec: FlingSpec, t: Unit | "orb", ox: number, oz: number): void {
+  applyOnHit(ctx, t, spec.onHit, c, ox, oz);
+  if (t !== "orb") ctx.events.push({ t: "companionAttack", unit: c.id, target: t.id, heavy: true, x: t.x, z: t.z });
+}
+
+/** A crate it meets: sent on along (dx, dz) and struck for the fling's damage, once a swing. */
+function flingCrate(ctx: Ctx, c: CompanionUnit, f: Flight, spec: FlingSpec, o: Obstacle, dx: number, dz: number): void {
+  if (f.hit.includes(o.id)) return;
+  f.hit.push(o.id);
+  o.vx = dx * spec.cratePush;
+  o.vz = dz * spec.cratePush;
+  o.pusher = c.owner;
+  o.pusherTeam = c.team;
+  damageObstacle(ctx, o, spec.onHit.damage);
+}
+
+/**
+ * One tick of a swing (fling.ts): round its owner as he stands now while he swings it; broken off where it is once he
+ * lets go of it. Every enemy on its way takes the blow once and does not stop it, nor do the orb and a crate; anything else
+ * solid it runs into ends it there. Its cover time runs on meanwhile but cannot end it before the swing does.
+ */
+function fly(ctx: Ctx, c: CompanionUnit, enemies: Unit[]): void {
+  const f = c.flight;
+  const owner = championById(ctx.state, c.owner);
+  const spec = owner ? flingOf(owner, f?.slot ?? "secondary", f?.ex) : undefined;
+  if (!f || !spec) return endSwing(ctx, c, true);
+  // Swung round him as he stands now; let go of (control on him: a stun, a silence, a shove; a portal), the swing is
+  // broken off where it is, and it lies there.
+  if (!owner || owner.yank?.pet !== c.id || !owner.yank.spin || !onField(owner)) return endSwing(ctx, c);
+  f.px = owner.x;
+  f.pz = owner.z;
+  c.modeTime = Math.max(0, c.modeTime - ctx.dt);
+  f.t = Math.min(1, f.t + ctx.dt / f.duration);
+  const p = flightPoint(f, f.t);
+  c.x = p.x;
+  c.z = p.z;
+  c.face = Math.atan2(p.dx, p.dz);
+  if (ctx.state.phase === "fight") {
+    for (const e of enemies) {
+      if (f.hit.includes(e.id) || (e.kind === "champion" && e.leap)) continue;
+      if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
+      f.hit.push(e.id);
+      flingHit(ctx, c, spec, e, e.x - p.dx, e.z - p.dz);
+    }
+    const orb = ctx.state.orb;
+    if (orb.alive && !f.hit.includes(ORB_MARK) && Math.hypot(orb.x - c.x, orb.z - c.z) < c.radius + orb.radius + ROLL_PAD) {
+      f.hit.push(ORB_MARK);
+      flingHit(ctx, c, spec, "orb", orb.x - p.dx, orb.z - p.dz);
+    }
+    for (const o of ctx.state.obstacles) {
+      if (o.kind === "crate" && o.alive && obstaclePenetration(o, c.x, c.z, c.radius + ROLL_PAD)) flingCrate(ctx, c, f, spec, o, p.dx, p.dz);
+    }
+  }
+  // Anything else solid it runs into (not what it is leaving behind it) ends it against it.
+  const hard = contactAt(ctx.state, c.x, c.z, c.radius, { skipUnitId: c.id, skipMovable: true });
+  if (hard && hard.nx * p.dx + hard.nz * p.dz < 0) {
+    c.x += hard.nx * hard.depth;
+    c.z += hard.nz * hard.depth;
+    return endSwing(ctx, c);
+  }
+  if (f.t >= 1) endSwing(ctx, c);
+}
+
 /** One tick of a gravity well: enemies drift toward it, crates are flung at it. */
 function well(ctx: Ctx, c: CompanionUnit, def: CompanionDef, owner: ChampionUnit, enemies: Unit[]): void {
   const cmd = def.command;
@@ -746,6 +838,12 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
 
   if (c.mode === "ride") {
     ride(ctx, c);
+    finish();
+    return;
+  }
+  // Swung round its owner on his line: nothing that takes hold of a unit takes hold of it until the swing ends.
+  if (c.mode === "fling") {
+    fly(ctx, c, enemiesOf(state, c.team));
     finish();
     return;
   }
@@ -909,8 +1007,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       finish();
       return;
     case "cover":
-      c.modeTime -= dt;
-      if (c.modeTime <= 0) return leave(ctx, c);
+      // Held on its owner's line, its time runs on but cannot end it (CompanionInteraction `fling`): that is up to the
+      // swing, when it ends.
+      c.modeTime = heldOnLine(state, c) ? Math.max(0, c.modeTime - dt) : c.modeTime - dt;
+      if (c.modeTime <= 0 && !heldOnLine(state, c)) return leave(ctx, c);
       pushOut(ctx, c, def.flying);
       finish();
       return;

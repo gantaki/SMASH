@@ -19,6 +19,7 @@ import type { Ability, Champion } from "./types.ts";
 export * from "./types.ts";
 export * from "./statuses.ts";
 export * from "./rich.ts";
+export * from "./links.ts";
 export { score } from "./score.ts";
 export { ARENA_WALL, BODY_IMPACT, HEALTH_BLOCK, OBSTACLES, arena, healthBlocks, rules, defaultTuning } from "./arena.ts";
 export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";

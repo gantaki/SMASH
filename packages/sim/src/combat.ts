@@ -6,6 +6,7 @@ import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { nearestRepeater, popDouble, riderOf, sicCompanion } from "./companions.ts";
+import { onLine } from "./fling.ts";
 import { shoveImpact } from "./impact.ts";
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
 import { leavePerch, vault } from "./perch.ts";
@@ -88,7 +89,7 @@ export const movable = (u: Unit): boolean =>
 
 /**
  * Whatever is carrying a champion ends, with no landing and no payoff: a shove or a drag, a leap, a charge, a scurry,
- * a roll, its own line reeling it in, a perch, a ricochet. For what puts it somewhere else all at once (swallowed,
+ * a roll, its own line reeling it in, a perch, a ricochet; and its line holding its companion before a fling. For what puts it somewhere else all at once (swallowed,
  * rewound): it must not arrive there still in the middle of going somewhere.
  */
 export function endMovement(ctx: Ctx, u: ChampionUnit): void {
@@ -100,6 +101,8 @@ export function endMovement(ctx: Ctx, u: ChampionUnit): void {
   u.reel = null;
   u.recast = null;
   u.ricochet = null;
+  // A line holding its own companion lets go (CompanionInteraction `fling`).
+  u.yank = null;
   // A chain of swings is broken by it too (ConeAbility.combo).
   u.weapon.chain = 0;
   leavePerch(ctx, u);
@@ -195,8 +198,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   const until = state.roundTime + rules.vision.revealTime;
   if (!dot) for (const who of [source, credit]) if (who) who.revealUntil = until;
 
-  // Invulnerable (or braced): nothing gets through.
-  if (target.kind === "companion" && isInvulnerable(target)) return false;
+  // Invulnerable (or braced): nothing gets through. Nor to a companion on its owner's line for a fling (fling.ts).
+  if (target.kind === "companion" && (isInvulnerable(target) || onLine(state, target))) return false;
 
   // Damage reduction (a guard, a bristling back): what is left of the hit is what everything below works with.
   const full = damage;

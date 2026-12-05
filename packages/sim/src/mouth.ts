@@ -125,6 +125,7 @@ function takeIn(ctx: Ctx, holder: ChampionUnit, t: ChampionUnit): void {
   if (t.melt) endMeltStatuses(ctx, t, t.melt.slot, "consumed");
   t.melt = null;
   t.fakeOut = null;
+  t.yank = null;
   t.buffer = [];
   t.inside = holder.id;
   t.x = holder.x;

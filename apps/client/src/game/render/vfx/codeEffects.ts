@@ -22,8 +22,10 @@ import { TALLY_CODES } from "./tally/codes.ts";
  * inside while it stands, a slam inside. `roll`: a companion's roll command (called out, rolling, a bounce, curling up).
  * `kit`: drawn by its champion's module (kits.ts): every event and frame of the ability, the events it claims in place
  * of the view's plain particles. List `flight` beside it for a projectile whose head the module draws (no core).
+ * `chain`: the module draws the line of a hook (to the shot, the catch, a companion held on it) in place of the view's
+ * plain thread.
  */
-export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "guard" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll" | "kit";
+export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "guard" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll" | "kit" | "chain";
 
 export const CODE_VFX = {
   // The champions with a module of their own (kits.ts) list theirs beside it.

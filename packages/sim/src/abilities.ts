@@ -67,7 +67,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.ricochet || u.heave) return false;
+  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.ricochet || u.heave || u.yank) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -207,7 +207,7 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
 
 /** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
 const ownAction = (u: ChampionUnit): boolean =>
-  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.ricochet || u.heave) || u.recovery > 0;
+  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.ricochet || u.heave || u.yank) || u.recovery > 0;
 
 /**
  * Whom an effigy raised now would stand for (EffigyAbility): of the enemy champions the caster's side sees within the
@@ -804,13 +804,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   scurry(ctx, u, a, slot) {
-    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration);
+    // Held to slide: the cursor gives the direction only, the key let go of gives where it ends (units.ts).
+    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration, a.held ? a.maxRange : undefined);
     let dropped = 0;
     if (a.trail && a.trail.count > 0) {
       spawnZone(ctx, u.id, u.team, u.x, u.z, a.trail.zone, a.id);
       dropped = 1;
     }
-    u.scurry = { slot, vx, vz, time: total, total, dropped };
+    u.scurry = { slot, vx, vz, time: total, total, dropped, ...(a.held ? { least: (a.minRange / a.maxRange) * a.duration } : {}) };
     u.mvx = u.mvz = 0;
   },
 
