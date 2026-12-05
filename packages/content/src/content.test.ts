@@ -483,9 +483,10 @@ describe("champion content", () => {
           const kit = ABILITY_SLOTS.map((slot) => c.abilities[slot]!);
           const needed = kit.reduce((n, a) => n + (a.kind === "switch" ? 1 : a.kind === "mirrors" ? a.count - 1 : 0), 0);
           expect(cmd.spares, c.companion!.id).toBeGreaterThanOrEqual(needed);
-          // It passes for its owner: the same body, the same run.
+          // It passes for its owner: the same body. It may run faster than she does (Jana's since December 2026,
+          // so it is out before it can be read), never slower.
           expect(c.companion!.radius, c.companion!.id).toBe(c.stats.radius);
-          expect(c.companion!.commandSpeed, c.companion!.id).toBe(rules.movement.speed);
+          expect(c.companion!.commandSpeed, c.companion!.id).toBeGreaterThanOrEqual(rules.movement.speed);
         }
         // A lantern's light is put on again before it runs out, so standing in it heals without a gap; it grows from
         // its base to its most by feeding, and it heals no more than the heal cap would let through anyway.

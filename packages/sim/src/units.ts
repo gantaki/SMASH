@@ -280,7 +280,8 @@ function slideBlocked(ctx: Ctx, u: ChampionUnit): boolean {
 function scurry(ctx: Ctx, u: ChampionUnit): void {
   const S = u.scurry!;
   const a = abilityOf(u, S.slot);
-  if (a?.kind !== "scurry" && a?.kind !== "recoil") {
+  // (A split double's owner slides on its command's key: the same motion, without a trail.)
+  if (a?.kind !== "scurry" && a?.kind !== "recoil" && a?.kind !== "companionCommand") {
     u.scurry = null;
     return;
   }
