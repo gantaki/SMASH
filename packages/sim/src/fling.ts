@@ -42,8 +42,6 @@ const wrap = (a: number): number => {
   return d;
 };
 
-/** The radius of a swing `k` (0..1) of its turn round: it bends from `r0` to `r1` by `bendAt`, then holds. */
-const radiusAt = (f: Flight, k: number): number => f.r0 + (f.r1 - f.r0) * Math.min(1, k / Math.max(1e-6, f.bendAt));
 
 /** The length of a swing's two parts, in metres: the bending part (a spiral, as round and as far in or out as it goes) and the rest (round at `r1`). */
 function parts(f: Flight): { bend: number; rest: number } {
@@ -52,12 +50,20 @@ function parts(f: Flight): { bend: number; rest: number } {
   return { bend: Math.hypot(round, f.r1 - f.r0), rest: turn * (1 - f.bendAt) * f.r1 };
 }
 
-/** How far round its turn (`k`, 0..1) a swing is `t` (0..1) of its time in: at one pace over its whole length. */
-function turnAt(f: Flight, t: number): number {
+/**
+ * How far round its turn (`k`, 0..1) a swing is `t` (0..1) of its time in, and how far through its bend (`bent`, 0..1:
+ * its radius is that share of the way from `r0` to `r1`): at one pace over its whole length. The bend is timed by its
+ * own length, not by its share of the turn, so one with no turn to speak of (the cursor on the line from him through
+ * it, a full circle) still goes in or out at that pace, at the start, rather than jumping.
+ */
+function progressAt(f: Flight, t: number): { k: number; bent: number } {
   const { bend, rest } = parts(f);
   const share = bend + rest > 1e-9 ? bend / (bend + rest) : 1;
-  if (t <= share) return share > 1e-9 ? f.bendAt * (t / share) : f.bendAt;
-  return f.bendAt + (1 - f.bendAt) * ((t - share) / Math.max(1e-9, 1 - share));
+  if (t <= share) {
+    const bent = share > 1e-9 ? t / share : 1;
+    return { k: f.bendAt * bent, bent };
+  }
+  return { k: f.bendAt + (1 - f.bendAt) * ((t - share) / Math.max(1e-9, 1 - share)), bent: 1 };
 }
 
 /**
@@ -98,13 +104,13 @@ export function flightLength(f: Flight): number {
  * vector). It goes at one pace along its whole way, the bend included.
  */
 export function flightPoint(f: Flight, t: number): { x: number; z: number; dx: number; dz: number } {
-  const k = turnAt(f, Math.max(0, Math.min(1, t)));
+  const { k, bent } = progressAt(f, Math.max(0, Math.min(1, t)));
   const turn = f.a1 - f.a0;
   const a = f.a0 + turn * k;
-  const r = radiusAt(f, k);
+  const r = f.r0 + (f.r1 - f.r0) * bent;
   const s = Math.sign(turn) || 1;
   // Round the circle (by its radius a radian), and out or in by as much as its radius grows a radian while it bends.
-  const bending = k < f.bendAt && f.bendAt > 1e-9;
+  const bending = bent < 1;
   const roundBy = Math.abs(turn) * f.bendAt;
   let dx: number;
   let dz: number;

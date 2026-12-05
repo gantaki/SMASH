@@ -520,13 +520,16 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
     expect(flightLength(full) / fling.speed).toBeCloseTo(full.duration, 5);
   });
 
-  it("goes at one pace along its whole way, the bend included: a short turn with a long bend, a full circle that bends at once", () => {
+  it("goes at one pace along its whole way, the bend included: a short turn with a long bend, a full circle that bends at once, a bend with no turn", () => {
     const owner = { x: 0, z: 0, face: 0 };
     const pet = { x: 6, z: 0, radius: anchor.radius };
     const cases = [
       planFlight(owner, pet, fling, "secondary", false, { x: Math.sin(Math.PI / 2 - 0.17) * 3.5, z: Math.cos(Math.PI / 2 - 0.17) * 3.5 }),
       planFlight(owner, pet, fling, "secondary", false, { x: Math.sin(Math.PI / 2 - 0.03) * 3.5, z: Math.cos(Math.PI / 2 - 0.03) * 3.5 }),
       planFlight(owner, pet, exFling, "secondary", true, { x: Math.sin(Math.PI / 2 - 0.03) * 3.5, z: Math.cos(Math.PI / 2 - 0.03) * 3.5 }),
+      // The cursor on the very line from him through it, nearer: no turn to bend over (a full circle, and none at all).
+      planFlight(owner, pet, exFling, "secondary", true, { x: 3.5, z: 0 }),
+      planFlight(owner, pet, fling, "secondary", false, { x: 3.5, z: 0 }),
     ];
     for (const f of cases) {
       const n = 400;
