@@ -21,8 +21,8 @@ const DRUM: MagazineSpec = { rounds: 6, reload: 0.8, idle: 1, damage: [3, 4, 5, 
 const NUDGE: CompanionInteraction = { kind: "nudge", distance: 1.5, speed: 14 };
 
 /**
- * One revolver bullet: fast and narrow, and it does not slow. Her way of keeping a distance is the Kickback, not the
- * basic attack: six snares in a row would never let go of whoever they hit.
+ * One revolver bullet: fast and narrow, and like every basic attack it does not slow. Her way of keeping a distance is
+ * the Kickback.
  */
 const BULLET: ProjectileSpec = {
   speed: 36,
@@ -64,7 +64,7 @@ export const tally: Champion = {
         // A shot every 0.18 s: the drum is out in about a second.
         cooldown: 0.1,
         castTime: 0.08,
-        castMoveMultiplier: 0.5,
+        castMoveMultiplier: 0.2,
         ...BULLET,
         magazine: DRUM,
         throughCompanion: NUDGE,
@@ -78,7 +78,7 @@ export const tally: Champion = {
         description: "Fans the hammer: every bullet left at once, {6°} apart ({mid range}), one hit a foe: {8 damage} and *Knockback*, {heavy} point-blank, {light} at full reach. Empties the drum.",
         // A beat longer than a single shot: the whole drum is a blow worth seeing coming.
         castTime: 0.25,
-        castMoveMultiplier: 0.5,
+        castMoveMultiplier: 0,
         // The drum is full again 0.8 s later: without a timer of its own, every reload would be another blast.
         exCooldown: 6,
         // One blast, however many bullets of it touch a target: it is a shove, not six hits. The more rounds were
@@ -160,7 +160,7 @@ export const tally: Champion = {
       icon: "net",
       cooldown: 9.5,
       castTime: 0.25,
-      castMoveMultiplier: 0.4,
+      castMoveMultiplier: 0.1,
       // Fast and narrow, out to the revolver's range: a short root from a quick shot (the control budget's rule 1).
       speed: 34,
       range: 9,
@@ -193,7 +193,7 @@ export const tally: Champion = {
       cooldown: 0,
       energyCost: 100,
       castTime: 0.4,
-      castMoveMultiplier: 0.3,
+      castMoveMultiplier: 0,
       speed: 34,
       range: 14,
       radius: 0.3,

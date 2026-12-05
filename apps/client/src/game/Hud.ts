@@ -5,7 +5,7 @@
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml } from "../ui/abilityText.ts";
-import { abilityBlocker, centerIncome, championOfTeam, mouthBlocks, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { abilityBlocker, centerIncome, championOfTeam, hasStatus, mouthBlocks, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -147,7 +147,13 @@ export class Hud {
         const cost = a.energyCost || a.ex?.energyCost ? `<span class="cost" hidden></span>` : "";
         // A drum shows its rounds in the slot, as over the champion's head.
         const mag = a.kind === "projectile" ? a.magazine : undefined;
-        const ammo = mag ? `<span class="ammo">${Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>` : "";
+        // A chain shows the swings made toward its last one, the same way: all lit, the next swing is the chain's blow.
+        const chain = a.kind === "cone" ? a.combo : undefined;
+        const ammo = mag
+          ? `<span class="ammo">${Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>`
+          : chain
+            ? `<span class="ammo">${Array.from({ length: chain.every - 1 }, () => `<i class="hot"></i>`).join("")}</span>`
+            : "";
         return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" aria-label="${esc(`${keyLabel(s)}: ${a.name}: ${richToPlain(abilityDescription(a))}${exLabel}`)}">
           ${icon}<i class="cdv"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${keyLabel(s)}</kbd></div>`;
       })
@@ -363,6 +369,9 @@ export class Hud {
       view.el.classList.toggle("ready", slot === "ultimate" && full);
       view.el.classList.toggle("broke", !paid);
       view.el.classList.toggle("casting", me.cast?.slot === slot);
+      // The next blow is the empowered one (after a counter, a landing, a veil, a charge): the slot glows for it.
+      const strong = (a.kind === "cone" || a.kind === "smash") && !!a.empoweredOnHit;
+      view.el.classList.toggle("primed", strong && !me.dead && hasStatus(me, "empowered"));
       // A status forbids the button (a silence, a disarm, a ground, a stance): struck through in that status's colour,
       // so a press that does nothing is explained before it is made.
       // A buff paid for with the drum cannot start on an empty one: struck through like the basic attack beside it.
@@ -406,9 +415,11 @@ export class Hud {
         view.text.textContent = text;
         view.last = text;
       }
-      if (view.ammo.length && view.ammoShown !== me.ammo) {
-        view.ammo.forEach((pip, i) => pip.classList.toggle("on", i < me.ammo));
-        view.ammoShown = me.ammo;
+      // Rounds in the drum, or swings of a chain (the slot has one or the other).
+      const pips = a.kind === "cone" && a.combo ? me.weapon.chain : me.ammo;
+      if (view.ammo.length && view.ammoShown !== pips) {
+        view.ammo.forEach((pip, i) => pip.classList.toggle("on", i < pips));
+        view.ammoShown = pips;
       }
     }
 

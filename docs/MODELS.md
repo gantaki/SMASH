@@ -19,6 +19,22 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
 | Champions | all but Quill and Feint | Quill, Feint |
 
+**A body without legs** (Haul, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
+leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
+§3) on the same 24 bones by name, the leg chains laid in his side flippers, with weights set from his shells, his
+colour map and capsules round the limbs instead of an auto-rig, then collapsed to about 18 k triangles; its header
+says how. Every clip of such a body is keyed (no humanoid locomotion carries over): `tools/blender/haul_clips.py` keys
+his idle, walk (a waddle on one side flipper at a time), run (a galumphing bound on both) and hit as functions of time,
+as the Hound's are, locks a planted flipper's nail to the floor and prints both gaits measured on it. His ability clips
+(the Gaff's thrust, the Harpoon's throw and the yank on its line, Tangle's flick, the Belly Slide, Blubber's swell,
+the Anchor's whirl and sling, Heave-Ho's grab, hoist and hurl) set the hands by a two-bone IK from offsets off the
+shoulder, and the harpoon's own orientation in the world; the harpoon rides a helper bone (`Harpoon`, a copy of
+RightHand) that the throw swells to ×1.3 over the wind-up (a telegraph, with the arm drawn far back and the body
+twisted away), scales to 0 from the release until the line is reeled in, and that `extract_prop.py --whole` cuts the
+flying harpoon from (drawn at the swollen size, so it does not shrink as it leaves his fist). Blubber swells him by the
+Hips and Spine bones' scale; every bone a clip scales is keyed in every clip, so the next clip puts it back.
+`clip_review.py` judges them as any build's.
+
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted
 to the ability's wind-up, reads from above, and can do what the kit says (both paws at once, a javelin throw out of
@@ -52,6 +68,11 @@ auto-rig takes a fist against a thigh for part of the leg, and a maul's head low
 - **1024 px on the longer side** (`texture` in the config), JPEG inside the `.glb`. Faces and paws must read at the
   game camera, not up close: check there before raising it.
 - **Detail is painted, not modelled** (`docs/PERFORMANCE.md` §3): a seam, a buckle, a scar.
+- **A flat colour map gets its shade painted in** by `tools/blender/paint_shade.py` (`-- <id> <in.glb> <out.glb>`,
+  config at its top): image-to-3D can return a body in one fill (Haul's blubber). It bakes, on the same UVs,
+  occlusion in creases and at contacts, a darker back, underside and floor line, and optionally ink lines of folds
+  the mesh lacks, into the colour map only; no light, which is the toon material's. Only the image in the `.glb` is
+  replaced, so it runs on Tripo's raw export or on a rigged one. `PAINT_PREVIEW=1` bakes small and fast to tune by.
 - No KTX2 or WebP yet (ADR 0039 §4).
 
 ## 4. The rig: `tools/blender/tripo_rig.py`

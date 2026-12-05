@@ -3,10 +3,11 @@
 import type { ChampionFxFactory } from "./kits.ts";
 import { feintFx } from "./feint/index.ts";
 import { gochuFx } from "./gochu/index.ts";
+import { haulFx } from "./haul/index.ts";
 import { grakkFx } from "./grakk/index.ts";
 import { hushFx } from "./hush/index.ts";
 import { luneFx } from "./lune/index.ts";
 import { quillFx } from "./quill/index.ts";
 import { tallyFx } from "./tally/index.ts";
 
-export const CHAMPION_FX: readonly ChampionFxFactory[] = [grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx];
+export const CHAMPION_FX: readonly ChampionFxFactory[] = [grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx, haulFx];

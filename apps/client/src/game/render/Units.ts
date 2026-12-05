@@ -1205,6 +1205,8 @@ export class ChampionView {
   private lastAction: object | null = null;
   /** The ability whose held pose went up with its wind-up (a bristle stance) and is still held. */
   private stanceClip: string | null = null;
+  /** A heave's catch is held overhead in its `carry` pose. */
+  private hoisting = false;
   private moving = false;
   private readonly bubble: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly stars = new THREE.Group();
@@ -1258,9 +1260,12 @@ export class ChampionView {
 
   /** Its kit draws its own shield in code (vfx/FlameShield.ts). */
   private readonly shieldDrawn: boolean;
+  /** A guard its own code effect draws (Blubber's water) gets no bubble either. */
+  private readonly guardDrawn: boolean;
 
   constructor(u: ChampionUnit, ally: boolean, private readonly particles: Particles) {
     this.shieldDrawn = Object.values(getChampion(u.champion).abilities).some((a) => codeOn(a.vfx?.code, "shield"));
+    this.guardDrawn = Object.values(getChampion(u.champion).abilities).some((a) => codeOn(a.vfx?.code, "guard"));
     this.champion = getChampion(u.champion);
     this.pcol = [rgb(this.champion.particles[0]), rgb(this.champion.particles[1])];
     const team = ally ? ALLY : FOE;
@@ -1378,6 +1383,14 @@ export class ChampionView {
     this.playClip(a);
   }
 
+  /** A heave threw its catch: its `toss` clip, or the attack motion where it has none. */
+  hurl(a: Ability): void {
+    const toss = abilityClip(this.rig.anim?.setup, a.id)?.toss;
+    if (!toss || !this.animator) return this.attack(a);
+    this.hoisting = false;
+    this.playClip(a, CLIP_INSTANT, false, toss);
+  }
+
   /**
    * Plays an ability's clip (animated models), fitted to last `duration`; `hold` keeps its last pose until released.
    * `clip` names another of its clips to play (a charged shot's wind-up).
@@ -1386,6 +1399,12 @@ export class ChampionView {
     const entry = abilityClip(this.rig.anim?.setup, a.id);
     if (!this.animator || !entry) return;
     this.animator.play(clip ?? entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)), hold });
+  }
+
+  /** A scurry the model draws as a slide on its body (Haul's Belly Slide, `slide` in characters.ts). */
+  private slidingScurry(u: ChampionUnit): boolean {
+    const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
+    return !!a && !!abilityClip(this.rig.anim?.setup, a.id)?.slide;
   }
 
   /** A scurry the model draws as a clip of its own (Quill's Recoil, a jump back) rather than run on the legs. */
@@ -1505,7 +1524,9 @@ export class ChampionView {
         } else {
           // A charge held to go further can wind up for as long as its full charge: the clip is fitted to the longer.
           const windUp = u.cast ? Math.max(u.cast.total, a.kind === "dash" && a.charge ? a.charge.time : 0) : 0;
-          const duration = u.cast ? windUp / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
+          // A slide on the body is fitted so the scurry ends where its clip has him getting up.
+          const slide = action === u.scurry && entry.slide ? u.scurry.total / entry.slide : 0;
+          const duration = u.cast ? windUp / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : slide || ("duration" in a ? a.duration : CLIP_INSTANT);
           this.playClip(a, duration);
           this.clipFor = a.id;
         }
@@ -1515,6 +1536,17 @@ export class ChampionView {
     // A wind-up that goes straight into the state it was holding its pose for (a bristle stance) is not let go of.
     if ((!held && this.lastHeld) || (!u.cast && this.lastCast && !held)) animator.release();
     if (!held && !u.cast) this.stanceClip = null;
+    // A heave's catch held overhead: its carry pose is reached over the hold and kept (the throw plays its toss, hurl);
+    // a catch lost from his hands lets it go.
+    const carry = u.heave ? abilityOf(u, u.heave.slot) : undefined;
+    const carryClip = carry && abilityClip(this.rig.anim?.setup, carry.id)?.carry;
+    if (u.heave && carry && carryClip && !this.hoisting) {
+      this.playClip(carry, u.heave.time, true, carryClip);
+      this.hoisting = true;
+    } else if (!u.heave && this.hoisting) {
+      this.hoisting = false;
+      animator.release();
+    }
     this.lastHeld = held;
     this.lastCast = u.cast;
     this.lastAction = action;
@@ -1590,7 +1622,10 @@ export class ChampionView {
         const rest = Math.round(this.curlSpin / TAU) * TAU;
         this.curlSpin += (rest - this.curlSpin) * Math.min(1, dt * CURL_RATE * 0.6);
       }
-      body.rotation.y = pose.face + this.spin + this.about + this.curlSpin;
+      // A slide on the body faces the way it goes, wherever the cursor is.
+      const sliding = this.slidingScurry(u);
+      const face = sliding && u.scurry ? Math.atan2(u.scurry.vx, u.scurry.vz) : pose.face;
+      body.rotation.y = face + this.spin + this.about + this.curlSpin;
       const speed = Math.hypot(u.vx, u.vz);
       const moving = speed > 0.6 && !u.leap && !charge && !jumping && !u.roll;
       this.moving = moving;
@@ -1695,7 +1730,7 @@ export class ChampionView {
     const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn;
     // A bubble closed on it (status `bubble`) is drawn as one, in that status's colour.
     const bubbled = hasStatus(u, "bubble");
-    const guarded = (shielded || statusStrength(u, "guard") > 0 || countering || invulnerable || bubbled) && !u.dead;
+    const guarded = (shielded || (statusStrength(u, "guard") > 0 && !this.guardDrawn) || countering || invulnerable || bubbled) && !u.dead;
     this.bubble.visible = guarded;
     if (guarded) {
       this.bubble.material.color.set(bubbled ? STATUSES.bubble.color : this.champion.color);
@@ -1791,7 +1826,8 @@ export class ChampionView {
       // Dust from under the ball.
       particles.emit(pose.x, 0.2, pose.z, { spd: 1.6, vy: 0.8, col: DUST_A, col2: DUST_B, life: 0.4, size: 0.4, jit: 0.5 });
     }
-    if (u.scurry && Math.random() < dt * 50) {
+    // A slide on the body leaves its own wet streak and spray (Haul's module, vfx/haul/BellySlide.ts).
+    if (u.scurry && !this.slidingScurry(u) && Math.random() < dt * 50) {
       particles.emit(pose.x, 0.35, pose.z, { spd: 1.4, vy: 0.9, col: this.pcol[0], col2: this.pcol[1], life: 0.35, size: 0.34, jit: 0.4 });
     }
     if (u.channel) {

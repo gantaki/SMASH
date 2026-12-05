@@ -5,6 +5,7 @@
 import { FEINT_CODES } from "./feint/codes.ts";
 import { GOCHU_CODES } from "./gochu/codes.ts";
 import { GRAKK_CODES } from "./grakk/codes.ts";
+import { HAUL_CODES } from "./haul/codes.ts";
 import { HUSH_CODES } from "./hush/codes.ts";
 import { LUNE_CODES } from "./lune/codes.ts";
 import { QUILL_CODES } from "./quill/codes.ts";
@@ -13,7 +14,8 @@ import { TALLY_CODES } from "./tally/codes.ts";
 /**
  * Where a code effect is drawn. `cast`: a champion winding the ability up. `flight` and `hit`: its projectile in the
  * air and where it lands. `blink`: the jump. `nova`: a blast around a point (the ability's own, or the blast a blink
- * arrives in). `shield`: while the champion holds a shield. `companion`: the companion's own body.
+ * arrives in). `shield`: while the champion holds a shield. `guard`: while it holds a guard
+ * (drawn by its module, `kit`). `companion`: the companion's own body.
  * Cairn's kinds: `smash`: a blow into the ground. `wall`: a raised wall, as it comes up, while it stands and when it
  * goes. `dash`: every frame of a charge and its catch. `brace`: every frame of a brace and its burst. `fault`: a fault
  * line's shock and the furrow it leaves (in place of the furrow's model). `ring`: a ring of walls rising, the ground
@@ -21,7 +23,7 @@ import { TALLY_CODES } from "./tally/codes.ts";
  * `kit`: drawn by its champion's module (kits.ts): every event and frame of the ability, the events it claims in place
  * of the view's plain particles. List `flight` beside it for a projectile whose head the module draws (no core).
  */
-export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll" | "kit";
+export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "guard" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll" | "kit";
 
 export const CODE_VFX = {
   // The champions with a module of their own (kits.ts) list theirs beside it.
@@ -32,6 +34,7 @@ export const CODE_VFX = {
   ...TALLY_CODES,
   ...HUSH_CODES,
   ...FEINT_CODES,
+  ...HAUL_CODES,
   /** Three ribbons of fire braided along the jump; Flash Fire's blast is a ring of flames (BlinkTrail.ts, light.ts). */
   pyra_blink: { on: ["blink", "nova"], module: "BlinkTrail.ts" },
   /** A small ball of fire with a ribbon of flame behind it (FireShots.ts). */

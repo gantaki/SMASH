@@ -30,8 +30,8 @@ distance as it is: turn it into a multiple of the run speed, or into seconds of 
 | Friction | 30/s: a stop in **125 ms** | `decelTime` 0.125 |
 | The champion turns to | the cursor (`RotateTowardsAim`) | the same |
 | Camera pitch | **66°** | 66° (`GameView.ts` `CAMERA`) |
-| Camera follow | `PositionLerpLambda` **6** | `feel.ts` follow 6 |
-| Lean toward the cursor | `HorizontalFloatiness` **0.43** of the way | lookAhead 0.43, held to 2.5 m (uncapped it feeds back on itself) |
+| Camera follow | `PositionLerpLambda` **6** | `feel.ts` follow 4.5 (6 until 4 December 2026: a softer follow, the owner's pick) |
+| Lean toward the cursor | `HorizontalFloatiness` **0.43** of the way | lookAhead 0.3, held to 5 m (0.43 and 2.5 m until 4 December 2026: a smaller share reaching further; uncapped it feeds back on itself) |
 | Second team | `FlipCameraForTeam2`: the view is turned half round | `turnedView.ts`; never on an arena drawn to be seen from one side |
 
 ## 3. Wind-ups, by button
@@ -50,6 +50,9 @@ R (a second skill), F (the ultimate). Ranges are min / median / max over its 28 
 | E, projectile | 0.2 / **0.6** / 0.8 | 0.2 | **≈0** | 6 / **8.5** / 10 |
 | E, thrown (lands at a point) | 0.1 / **0.3** / 1.0 | 0.2 | 0.25 | 6 / **8** / 12 |
 | F (ultimate) | 0.1 / **0.5** / 2.0 | 0.2 | 0 (mostly) | energy |
+
+Here (December 2026; the rule is `GAME_DESIGN.md` §3 "Walking while winding up"): a ranged basic shot keeps 0.2 of
+the run, 0.1 from 10 damage, 0 from 14 or a shove; a melee basic attack 0.75–0.85; an E shot 0.1–0.2; an ultimate 0.
 
 Global, from the `Ability` and `AbilityStateSystem` templates:
 

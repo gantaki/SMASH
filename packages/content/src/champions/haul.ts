@@ -13,7 +13,7 @@ const IRON = "#4d5d6b";
  * drags him to the Anchor; and an enemy dragged into the Anchor is slammed into it. The EX throws the catch over him
  * instead, into whatever is behind him, and the ultimate carries it overhead and throws it where he likes. Weak to
  * whoever stays out of the Harpoon's line (cover, a sidestep in its half second of wind-up) and keeps him at range for
- * its seven seconds of cooldown: his slide is short and his guard stops no shove.
+ * its seven seconds of cooldown: his slide only nudges and his guard stops no shove.
  */
 export const haul: Champion = {
   id: "haul",
@@ -21,7 +21,7 @@ export const haul: Champion = {
   role: "Walrus harpooner · melee",
   blurb: "A walrus with a harpoon: land it and they are his, dragged in, thrown over him or spun overhead. Miss, and he is a fat man with a gaff.",
   playable: true,
-  stats: { hp: 215, radius: 0.7 },
+  stats: { hp: 220, radius: 0.7 },
   color: ICE,
   particles: [TUSK, IRON],
   companion: anchor,
@@ -31,14 +31,21 @@ export const haul: Champion = {
       kind: "cone",
       id: "haul.gaff",
       name: "Gaff",
-      description: "A swing of the gaff in front of him: {14 damage} and a fading {25%} [slow].",
+      description: "A thrust of the gaff straight ahead: {14 damage}. The {3}rd thrust in a row hooks: {16 damage}, a fading {30%} [slow] for {1 s}, and the enemy is dragged in to him.",
       icon: "gaff",
       cooldown: 0.4,
-      castTime: 0.3,
-      castMoveMultiplier: 0.8,
-      range: 3,
-      halfAngleDeg: 30,
-      onHit: { damage: 14, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
+      castTime: 0.35,
+      castMoveMultiplier: 0.7,
+      range: 4,
+      halfAngleDeg: 22,
+      onHit: { damage: 14 },
+      // A gaff is a hook on a pole (Battlerite's Thorn: every third blow pulls). Without the Harpoon he had nothing
+      // that keeps a foe in his reach; this is it, earned by staying there for two thrusts.
+      combo: {
+        every: 3,
+        window: 1.5,
+        onHit: { damage: 16, status: [{ id: "slow", amount: 0.3, duration: 1, fading: true }], pull: { stopDistance: 1.5, duration: 0.2 } },
+      },
       color: ICE,
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },
@@ -53,7 +60,7 @@ export const haul: Champion = {
         cooldown: 7,
         castTime: 0.5,
         castMoveMultiplier: 0.3,
-        speed: 36,
+        speed: 26,
         range: 11,
         radius: 0.45,
         // Rule 1 and rule 3: dragged to him, and slammed into his Anchor if the drag runs into it.
@@ -63,7 +70,9 @@ export const haul: Champion = {
         // Rule 2: into his own Anchor, it drags him. Standing at the Anchor already, there is nowhere to drag him: it
         // flies on over it, and the catch is dragged into the Anchor in front of him (rule 3's plain set-up).
         throughCompanion: { kind: "pullCaster", stopDistance: 1.3, passesWhenThere: true },
-        visual: { core: TUSK, glow: ICE, size: 0.26 },
+        // The harpoon in his fist, cut from his model (extract_prop.py), flying point first: 1.83 m as built, drawn ×1.22
+        // and at the size it swells to in his fist over the wind-up (×1.3, haul_clips.py), so it does not shrink as it goes.
+        visual: { core: TUSK, glow: ICE, size: 2.85, shape: "prop", prop: "haul_harpoon", spin: false },
         color: ICE,
         sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
       },
@@ -72,23 +81,26 @@ export const haul: Champion = {
         name: "Keelhaul",
         description: "The same harpoon, but the enemy is thrown over him to land behind him: anything hard on the way is a *Wall slam*. A crate or the orb is swung past his side.",
         // Thrown over him, as Gochu's Pinch Toss lands: no pull, the throw is the whole of it.
-        onHit: { damage: 10, knockback: { distance: 0, duration: 0.4, over: 2.5 } },
+        onHit: { damage: 10, knockback: { distance: 0, duration: 0.4, over: 4 } },
       },
     ),
     mobility: {
       kind: "scurry",
       id: "haul.bellySlide",
       name: "Belly Slide",
-      description: "Drops on his belly and slides {a short way}, shoving enemies ({6 damage}), crates and the orb aside on the way. It stops at anything else solid.",
+      description: "Drops on his belly and slides {a fair way}, shoving enemies, crates and the orb aside on the way. It stops at anything else solid.",
       icon: "bellyslide",
-      // A slide with no blow is cheaper than a leap that lands one (Grakk's, 8 s): 6 s (was 8; December 2026).
-      cooldown: 6,
-      recovery: 0.1,
-      minRange: 2.5,
-      maxRange: 6,
-      duration: 0.3,
-      // Nothing on the way stops him: it is thrown aside (the owner's pick, 4 December 2026).
-      shoves: { onHit: { damage: 6, knockback: { distance: 2.5, duration: 0.2 } }, cratePush: 9 },
+      // A slide with no blow is cheaper than a leap that lands one (Grakk's, 8 s): 7 s (was 8, then 6; December 2026).
+      cooldown: 7,
+      recovery: 0.3,
+      minRange: 3,
+      maxRange: 8.5,
+      duration: 0.45,
+      // Nothing on the way stops him: it is thrown aside (the owner's pick, 4 December 2026). No damage, and a light
+      // shove (under rules.impact.minShove): it clears his path, it slams nobody.
+      shoves: { onHit: { damage: 0, knockback: { distance: 2, duration: 0.2 } }, cratePush: 10 },
+      // A faint wet streak left by his belly, drying away, and spray off his sides (vfx/haul/BellySlide.ts).
+      vfx: { code: "haul_belly_slide" },
       color: ICE,
       sfx: { fire: "leap" },
     },
@@ -96,13 +108,15 @@ export const haul: Champion = {
       kind: "buff",
       id: "haul.blubber",
       name: "Blubber",
-      description: "Tenses his blubber: [guard] for {2 s}, every hit takes {50%} less off him, and [regen] {6} a second for {3 s}. It stops no shove, no pull and no control.",
+      description: "Tenses his blubber: [guard] for {2 s}, every hit takes {50%} less off him, and [regen] {6} a second for {4 s}. It stops no shove, no pull and no control.",
       icon: "blubber",
       cooldown: 10,
       radius: 0,
       // The regen: a fat man lives off his fat (Battlerite's Rook eats to heal; December 2026).
-      status: [{ id: "guard", duration: 2, amount: 0.5 }, { id: "regen", duration: 3, amount: 6 }],
+      status: [{ id: "guard", duration: 2, amount: 0.5 }, { id: "regen", duration: 4, amount: 6 }],
       color: TUSK,
+      // He shakes the sea off himself; drips run off him while the guard holds (vfx/haul/Blubber.ts).
+      vfx: { code: "haul_blubber" },
       sfx: { fire: "counter_stance" },
     },
     e: {
@@ -113,8 +127,8 @@ export const haul: Champion = {
       icon: "tangle",
       cooldown: 9,
       castTime: 0.35,
-      castMoveMultiplier: 0.4,
-      speed: 34,
+      castMoveMultiplier: 0.2,
+      speed: 28,
       range: 7,
       radius: 0.35,
       onHit: { damage: 10, status: [{ id: "ground", duration: 2.5 }, { id: "slow", duration: 1.5, amount: 0.4, fading: true }] },
@@ -138,17 +152,17 @@ export const haul: Champion = {
       kind: "heave",
       id: "haul.heaveHo",
       name: "Heave-Ho",
-      description: "Ultimate. Grabs an enemy {nearby}, spins it overhead {0.8 s} (nothing stops him) and throws it where he aims, a {heavy} *Knockback*: {24 damage}, a *Wall slam* into anything hard.",
+      description: "Ultimate. Grabs an enemy {nearby}, spins it overhead {0.9 s} (nothing stops him) and throws it where he aims, a {heavy} *Knockback*: {24 damage}, a *Wall slam* into anything hard.",
       icon: "heave",
       cooldown: 0,
       energyCost: 100,
       castTime: 0.4,
-      castMoveMultiplier: 0.5,
+      castMoveMultiplier: 0,
       range: 3.5,
-      halfAngleDeg: 35,
-      hold: 0.8,
-      moveMultiplier: 0.6,
-      onHit: { damage: 24, knockback: { distance: 7.5, duration: 0.35 } },
+      halfAngleDeg: 40,
+      hold: 0.9,
+      moveMultiplier: 0.4,
+      onHit: { damage: 24, knockback: { distance: 8, duration: 0.35 } },
       cratePush: 9,
       color: TUSK,
       sfx: { cast: "ult_cast", fire: "shield_bash", hit: "heavy_hit" },

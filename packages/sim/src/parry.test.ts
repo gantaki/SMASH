@@ -70,8 +70,9 @@ describe("a bot against a parry", () => {
       // Close enough that the slide is the way in.
       b.z = 2;
       setStatus(a, "counter", { time: 2, slot: "q" });
+      // Seen and held from the first tick: the Gaff reaches 4 m, so a bot that has not seen it yet swings at once.
+      ai.parrySeen = ai.parryHold = true;
       step(state, inputs);
-      ai.parryHold = true;
       const ev: SimEvent[] = [];
       for (let i = 0; i < 1.8 / TICK_DT; i++) ev.push(...step(state, inputs));
       expect(of(ev, "counter")).toEqual([]);
