@@ -55,7 +55,9 @@ export type StatusId =
   | "frog"
   // cooldowns: a buff that runs them faster, a debuff that runs them slower
   | "tempo"
-  | "lento";
+  | "lento"
+  // a buff that is also a price: every strike heavy, every other button shut (Atrax's Frenzy)
+  | "frenzy";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -152,6 +154,11 @@ export interface StatusDef {
   breaksAfterDamage?: boolean;
   /** What happens when its time runs out, and only then (not when it is cleansed): `amount` damage, credited to its source. */
   onExpire?: "damage";
+  /**
+   * While it is on, it keeps this other status on its unit too: put back the tick after it is spent or ends, for the
+   * time this one has left (Atrax's Frenzy keeps `empowered` on: every strike of his is the heavy one).
+   */
+  keeps?: StatusId;
   /**
    * The unit walks by itself while under it, at its own speed, whatever its player wants: away from the champion that
    * put it on, or toward it ("toward": to that champion's double, if one is out; it stops when it gets there).
@@ -297,6 +304,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   tempo: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "more" }, blocks: {}, mote: "head", label: "tempo", color: "#b06bff", rank: 1 },
   /** Every cooldown of the champion runs `amount` (a fraction) slower. It holds nobody; a cleanse takes it off. */
   lento: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "less" }, blocks: {}, mote: "body", label: "lento", color: "#5c7a99", rank: 2 },
+  /**
+   * A frenzy (Atrax's ultimate): it walks `amount` (a fraction) faster and every strike of its basic attack is the
+   * heavy one (it keeps `empowered` on), but no other button of its works, the companion command included: a buff that
+   * is also a price. Not control, so an unstoppable does not shed it and a cleanse does not take it off. Champions only.
+   */
+  frenzy: { category: "buff", stacking: "longest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: { abilities: true }, keeps: "empowered", mote: "head", label: "frenzy", color: "#c8322f", rank: 3 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

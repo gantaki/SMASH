@@ -26,7 +26,7 @@ const which = asked === "new" || asked === "all" ? asked : playableChampions.fin
 if (!which) throw new Error(`Unknown champion: ${asked} (ids: ${ids.join(", ")})`);
 
 /** The longest a champion may stay in one of these states before it counts as stuck (seconds; far above any kit's own time). */
-const STUCK: Record<string, number> = { inside: 8, forced: 4, perch: 4, reel: 2, melt: 3, heave: 3, ricochet: 4, leap: 3, brace: 4, cast: 6, channel: 6 };
+const STUCK: Record<string, number> = { inside: 8, forced: 4, perch: 4, reel: 2, melt: 3, heave: 3, leap: 3, brace: 4, cast: 6, channel: 6 };
 /** Events of the new mechanics: a count at or near zero means the bots never got there, so the run says nothing about it. */
 const WATCHED = [
   ...["swallow", "spit", "mawBlock", "companionRide"],
@@ -34,7 +34,7 @@ const WATCHED = [
   ...["doomBurst", "doomFed", "fizzle", "rise", "circleBreak", "effigy"],
   ...["doublePop", "swap", "fakeOut", "mirrors"],
   ...["gateOpen", "wellReturn", "foldBurst", "foldMove"],
-  ...["tether", "perch", "vault", "ricochetBounce", "ricochetPass"],
+  ...["tether", "perch", "vault", "webSpin", "stick"],
   ...["heaveGrab", "heaveThrow", "slam"],
 ];
 
@@ -61,7 +61,7 @@ const stateOf = (u: Unit): string[] => {
   if (u.inside >= 0) s.push("inside");
   if (u.forced) s.push("forced");
   if (u.kind !== "champion") return s;
-  for (const k of ["perch", "reel", "melt", "heave", "ricochet", "leap", "brace", "cast", "channel"] as const) if (u[k]) s.push(k);
+  for (const k of ["perch", "reel", "melt", "heave", "leap", "brace", "cast", "channel"] as const) if (u[k]) s.push(k);
   return s;
 };
 

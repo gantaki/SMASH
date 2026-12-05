@@ -354,26 +354,27 @@ export const snuffer: CompanionDef = {
 };
 
 /**
- * Atrax's Kite: a spiderling on a balloon of silk. It flies to a point and hangs there, and does nothing else: it is
- * the wall he brings to open ground. His Dragline sticks to it and he perches on it; a Pounce from it is off a wall.
- * To everybody else it is not a wall and not cover: it stops no body and no shot (a shot that touches it hits it and
- * flies on), unlike every other companion.
+ * Atrax's Web: a ball of silk thrown to a point, spun there into a web across the throw. What stands on the field is
+ * the web, an obstacle (OBSTACLES `web`): it stops bodies, not shots or sight, holds a body thrown into it, and is a
+ * wall to perch on and leap off, for him and for any other line or leap that asks for one. The ball is gone as the web
+ * goes up.
  */
-export const kite: CompanionDef = {
-  id: "kite",
-  name: "Kite",
-  // The Dragline sticks to it, and a Pounce from it is off a wall.
+export const web: CompanionDef = {
+  id: "web",
+  name: "Web",
+  // The Dragline sticks to it, and a Pounce from it is off a wall (perch.ts: it is tall).
   links: ["secondary", "mobility"],
-  hp: 30,
-  radius: 0.4,
+  hp: 20,
+  radius: 0.35,
   moveSpeed: 7,
-  commandSpeed: 13,
-  flying: true,
-  follow: { angleDeg: 150, distance: 1.5 },
+  // Thrown: over in about half a second at its longest.
+  commandSpeed: 18,
+  flying: false,
+  follow: { angleDeg: 150, distance: 1.2 },
   attack: { kind: "none" },
-  command: { kind: "hang", maxRange: 10, duration: 6 },
-  shotsPass: true,
-  color: "#c7a36a",
+  // 40 health: three or four shots through it tear it down; one web at a time.
+  command: { kind: "web", maxRange: 9, duration: 5, width: 4, thickness: 0.3, hp: 40, maxActive: 1 },
+  color: "#e9dcb8",
 };
 
 /**

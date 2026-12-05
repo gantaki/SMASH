@@ -13,17 +13,10 @@ import { applyStatus, applyStatuses, blocked, hasStatus, removeStatus } from "./
 type LeapAbility = Extract<Ability, { kind: "leap" }>;
 type CounterAbility = Extract<Ability, { kind: "counter" }>;
 
-/** The caster's own companion while it hangs as a wall for it (the `hang` command), or undefined. */
-export function anchorOf(state: MatchState, u: ChampionUnit): CompanionUnit | undefined {
-  const pet = companionOf(state, u);
-  return pet && !pet.dead && pet.mode === "sentry" && getChampion(u.champion).companion?.command.kind === "hang" ? pet : undefined;
-}
-
 /**
  * What he can perch on and leap off (December 2026): only what stands taller than he does (OBSTACLES `tall`: stone,
- * concrete, a raised wall, a hedge), the arena wall, and his own hanging companion. A crate, a wood barrier, a bumper,
- * a spiked wall and a companion lying as cover are low: the line does not take hold on them, and a leap beside them is
- * a plain leap.
+ * concrete, a raised wall, a hedge, a web) and the arena wall. A crate, a wood barrier, a bumper, a spiked wall and a
+ * companion lying as cover are low: the line does not take hold on them, and a leap beside them is a plain leap.
  */
 export const perchable = (o: Obstacle): boolean => o.alive && tall(o);
 
@@ -36,14 +29,11 @@ function tetherOf(u: ChampionUnit, slot: AbilitySlot): TetherSpec | undefined {
 /** What the champion perches on is still there to perch on. */
 function stands(state: MatchState, on: PerchOn): boolean {
   if (on.kind === "wall") return true;
-  if (on.kind === "obstacle") return state.obstacles.some((o) => o.id === on.id && o.alive);
-  const c = unitById(state, on.id);
-  // His own companion is a perch while it hangs.
-  return !!c && c.kind === "companion" && !c.dead && c.mode === "sentry";
+  return state.obstacles.some((o) => o.id === on.id && o.alive);
 }
 
 /**
- * The champion comes down: the statuses its landing gives it (`landed` on a leap, a line, a ricochet; the strike a
+ * The champion comes down: the statuses its landing gives it (`landed` on a leap, a line; the strike a
  * vault empowers), and the event presentation draws a landing from.
  */
 export function touchDown(ctx: Ctx, u: ChampionUnit, statuses: readonly StatusSpec[] | undefined, abilityId: string): void {
@@ -91,14 +81,12 @@ export function stickLine(ctx: Ctx, p: Projectile, on: PerchOn): void {
   const { state } = ctx;
   const u = unitById(state, p.owner);
   if (!p.tether || u?.kind !== "champion" || u.dead || !stands(state, on)) return;
-  // Only something tall takes the line (`perchable`), and of the units only his own hanging companion.
+  // Only something tall takes the line (`perchable`).
   if (on.kind === "obstacle" && !state.obstacles.some((o) => o.id === on.id && perchable(o))) return;
-  if (on.kind === "unit" && on.id !== anchorOf(state, u)?.id) return;
   const slot = ABILITY_SLOTS.find((s) => abilityOf(u, s)?.id === p.abilityId);
   if (!slot) return;
-  // A companion that hangs blocks no body: he hangs on it, where it is. Anything else: the free spot beside it.
-  const hung = on.kind === "unit" ? unitById(state, on.id) : undefined;
-  const at = hung && hung.kind === "companion" && hung.mode === "sentry" ? { x: hung.x, z: hung.z } : resolveSolid(state, p.x, p.z, u.radius, { skipUnitId: u.id });
+  // The free spot beside what it stuck to.
+  const at = resolveSolid(state, p.x, p.z, u.radius, { skipUnitId: u.id });
   if (reel(ctx, u, slot, at.x, at.z, 0, on)) ctx.events.push({ t: "tether", unit: u.id, x: p.x, z: p.z, perch: true, abilityId: p.abilityId ?? "" });
 }
 
@@ -197,15 +185,13 @@ function nearestWall(state: MatchState, u: ChampionUnit): { gap: number; nx: num
       consider(gap, o.x + lx * co - lz * si, o.z + lx * si + lz * co);
     }
   }
-  // Its own hanging companion is a wall to its owner alone. A companion lying as cover is low: no wall to him.
-  const anchor = anchorOf(state, u);
-  if (anchor) consider(Math.hypot(u.x - anchor.x, u.z - anchor.z) - anchor.radius - u.radius, anchor.x, anchor.z);
+  // (A companion lying as cover is low: no wall to him.)
   return best;
 }
 
 /**
  * Whether a leap started now, toward the aim, is off a wall (LeapAbility.offWall): from a perch, or from within its
- * `within` of something tall (`perchable`, the arena wall, its own hanging companion) and aimed away from it (anywhere at all, for one that `always` is). `second`: the second
+ * `within` of something tall (`perchable`, the arena wall) and aimed away from it (anywhere at all, for one that `always` is). `second`: the second
  * leap of a recast, which is off a wall only when the leap always is.
  */
 export function leapsOffWall(state: MatchState, u: ChampionUnit, a: LeapAbility, second = false): boolean {

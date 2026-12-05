@@ -5,7 +5,7 @@
 // Only what the rest of the picture does not already say is drawn. A slow comes with many hits, a burn
 // ticks for seconds: either would tint the screen for the whole fight. A disarm, a ground, a reload show on the buttons
 // they lock; stacks, haste, regen and shields show on the model and the health bar; an immunity is the tag over the bar.
-// A tempo or a lento shows on the cooldowns it speeds or slows; a perch is its champion's own doing, up on a wall.
+// A tempo or a lento shows on the cooldowns it speeds or slows; a perch is its champion's own doing, up on a wall, and so is a frenzy (the buttons it locks say it).
 // What is left: being unable to act at all (stun, sleep, fear, a lure, a bubble), being held in place or carried
 // (root, adrift), what changes what you can do or see (blind, silence, weaken, a frog, a jinx waiting for the next
 // press), a doom counting down, and being hidden in a veil.

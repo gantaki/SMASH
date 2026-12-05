@@ -14,6 +14,7 @@ import { buildAnvilWall, buildIceWall } from "./ArenaWalls.ts";
 import { buildGardenColumn } from "./GardenColumn.ts";
 import { buildIvyWall } from "./IvyWall.ts";
 import { buildHedge } from "./Hedge.ts";
+import { buildWeb } from "./WebModel.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
 import { PressWalls } from "./PressWalls.ts";
@@ -47,6 +48,8 @@ interface ObstacleView {
   regrow: number;
   /** Its dust has been thrown up (when the rise begins, after its wait). */
   dusted: boolean;
+  /** A web's silk: thinned as it is torn. */
+  silk?: THREE.MeshBasicMaterial;
 }
 
 // The arena's palette (docs/ART_STYLE.md §8): quiet, greyed stone and wood, so the champions' colours carry the scene.
@@ -90,6 +93,9 @@ const SNOW_B = rgb("#cfe6f7");
 const CONCRETE_HEIGHT = 3;
 /** Seconds a raised wall takes to come up out of the floor. */
 const WALL_RISE = 0.2;
+/** A web spins open from its middle in this long; torn down to nothing, its silk is this opaque. */
+const WEB_SPIN = 0.18;
+const WEB_TORN = 0.35;
 /**
  * A new round (World.rebuild): what was broken or moved in the last one comes back up out of the floor, the middle
  * first: `time` seconds to rise, each waiting up to `stagger` more by how far out it stands; `moved` meters off its
@@ -520,6 +526,14 @@ export class World {
         lip.position.z = side * (o.halfDepth + 0.04);
       }
       g.rotation.y = -o.rot;
+    } else if (o.kind === "web") {
+      // Silk across the throw (WebModel.ts): spun open from its middle, thinned as it is torn.
+      const web = buildWeb(o.halfWidth);
+      g.add(web);
+      const silk = (web.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+      view.silk = silk;
+      g.rotation.y = -o.rot;
+      view.rise = WEB_SPIN;
     } else if (o.kind === "bumper") {
       // A squat drum with a bright rubber band: reads as "bounces", not as cover.
       const band = glowing(0xff5fa8, 0xd1407a, 0.5);
@@ -725,6 +739,15 @@ export class World {
         continue;
       }
       v.age += dt;
+      if (o.kind === "web") {
+        v.rise = Math.max(0, v.rise - dt);
+        const open = 1 - v.rise / WEB_SPIN;
+        v.group.scale.set(open, 1, 1);
+        if (v.silk) v.silk.opacity = 0.92 * (WEB_TORN + (1 - WEB_TORN) * k);
+        const sway = v.hit > 0 ? rand(-0.05, 0.05) : 0;
+        v.group.position.set(o.x + sway, 0, o.z + sway);
+        continue;
+      }
       if (o.kind === "wall" && v.mat) {
         v.mat.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
         v.mat.emissiveIntensity = WALL_GLOW.rest + WALL_GLOW.flare * Math.exp(-v.age * WALL_GLOW.decay);

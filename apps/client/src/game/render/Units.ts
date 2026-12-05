@@ -1654,8 +1654,7 @@ export class ChampionView {
       const splitting = !!u.scurry && abilityOf(u, u.scurry.slot)?.kind === "companionCommand";
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
       body.rotation.z = u.scurry && !jumping && !splitting ? 0.32 : 0;
-      // (A ricochet spins as it flies.)
-      const spinning = !!u.channel || !!u.ricochet;
+      const spinning = !!u.channel;
       this.spin = spinning ? this.spin + dt * 16 : 0;
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
       const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
@@ -2218,18 +2217,14 @@ export class CompanionView {
       this.halo.scale.setScalar(0.68);
       this.halo.position.y = 0.55;
       body.add(this.halo);
-    } else if (kind === "kite") {
-      // A placeholder: a spiderling hanging under a balloon of silk, on a thread. Its ring on the ground is where the
-      // wall is, for the one champion it is a wall to.
+    } else if (kind === "web") {
+      // A placeholder: a wound ball of silk with a loose thread trailing, thrown and gone; what stays is the web.
       const { M, add } = builder(body, this.mats);
       const silk = M(0xf0dcae);
-      const bark = M(0x6b4f2a);
-      add(G.sphere, silk, 0, 0.5, 0, [0.34, 0.4, 0.34]);
-      add(G.sphere, M(0xc7a36a), 0, 0.14, 0, [0.12, 0.1, 0.12]);
-      add(new THREE.CylinderGeometry(0.01, 0.01, 0.5, 4), silk, 0, -0.16, 0);
-      add(G.sphere, bark, 0, -0.46, 0, [0.12, 0.1, 0.14]);
-      for (const sx of [-1, 1]) for (const z of [-0.08, 0, 0.08]) add(G.box, bark, sx * 0.16, -0.46, z, [0.16, 0.02, 0.02]).rotation.z = sx * 0.5;
-      body.position.y = 1.8;
+      add(G.sphere, silk, 0, 0, 0, [0.3, 0.28, 0.3]);
+      add(new THREE.TorusGeometry(0.29, 0.03, 6, 16), M(0xd9c492), 0, 0, 0).rotation.x = 0.6;
+      add(new THREE.TorusGeometry(0.29, 0.03, 6, 16), M(0xd9c492), 0, 0, 0).rotation.y = 1.2;
+      body.position.y = 1;
     } else if (kind === "crane") {
       // A paper crane (a placeholder): a folded diamond of a body, a long neck with a bent beak, a pointed tail and two
       // flat wings that beat slowly. It hangs over its gate; the gate itself is drawn on the floor (Fx.ts).
@@ -2631,15 +2626,10 @@ export class CompanionView {
       }
       return;
     }
-    if (this.kind === "kite") {
-      // Swaying on its balloon; it turns slowly on its thread while it hangs.
-      this.body.position.y = 1.8 + Math.sin(time * 2 + this.seed) * 0.08;
-      if (c.mode === "sentry") this.body.rotation.y = pose.face + Math.sin(time * 0.9 + this.seed) * 0.6;
-      if (this.flashT > 0 || this.flashOn) {
-        const f = (this.flashT / FLASH_TIME) * 0.9;
-        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
-        this.flashOn = this.flashT > 0;
-      }
+    if (this.kind === "web") {
+      // Tumbling as it flies.
+      this.body.rotation.x += dt * 9;
+      this.body.rotation.z += dt * 5;
       return;
     }
     if (this.kind === "crane") {

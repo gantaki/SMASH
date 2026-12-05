@@ -9,7 +9,8 @@ import { hasStatus, sightRange, veilOf } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
 /** True for what cuts a line of sight: what is tall (OBSTACLES: concrete, pillars), and (rules.vision) walls raised by abilities. */
-export const blocksSight = (o: Obstacle): boolean => o.alive && OBSTACLES[o.kind].tall && (o.kind !== "wall" || rules.vision.raisedWallsBlock);
+// A web is tall but seen through (OBSTACLES `sieve`).
+export const blocksSight = (o: Obstacle): boolean => o.alive && OBSTACLES[o.kind].tall && !OBSTACLES[o.kind].sieve && (o.kind !== "wall" || rules.vision.raisedWallsBlock);
 
 /** A straight line of sight between two points: nothing opaque on it. `over`: obstacle ids that do not cut it (a perch). */
 export function sightLine(state: MatchState, a: Vec2, b: Vec2, over: readonly number[] = []): boolean {

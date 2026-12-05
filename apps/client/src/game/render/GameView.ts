@@ -88,7 +88,7 @@ const CORRECTION_SMOOTH_TIME = 0.1;
 /** Below this many meters a leftover correction is dropped. */
 const CORRECTION_EPSILON = 0.001;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
-const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, hedge: HEDGE_HEIGHT, bumper: 1.2, spikes: 1.3, furrow: 0 } as const;
+const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, hedge: HEDGE_HEIGHT, bumper: 1.2, spikes: 1.3, furrow: 0, web: 1.9 } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
@@ -96,6 +96,9 @@ const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
 /** Leaves knocked off a hedge. */
 const LEAVES: [RGB, RGB] = [rgb("#8aa860"), rgb("#3d5733")];
+/** Silk off a web (Atrax's `web` obstacle): spun, torn, stuck to. */
+const SILK: [RGB, RGB] = [rgb("#f6efdc"), rgb("#bfae86")];
+const SILK_HEX = 0xf0dcae;
 /** Wading: how fast a model steps down into the water (1/s), spray a second (how far up the leg: WADE_KNEE, Water.ts). */
 const WADE_EASE = 12;
 const WADE_SPRAY = 14;
@@ -1616,6 +1619,23 @@ export class GameView {
           this.sound("slam", e.x, e.z);
           quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
+        case "stick":
+          // Thrown into a web (BODY_IMPACT "stick"): held, no stun, no "Wall slam!". The ROOT tag says the rest.
+          p.emit(e.x, 1, e.z, { n: 26, spd: 3.2, up: 0.6, col: SILK[0], col2: SILK[1], life: 0.55, size: 0.4, drag: 3, grav: 2, jit: 0.5 });
+          fx.wave(e.x, e.z, 1.4, SILK_HEX, 0.3, true);
+          this.shakeAt(e.x, e.z, 0.2);
+          this.sound("heavy_hit", e.x, e.z, 0.5);
+          quillsDriven(fx, p, e.x, e.z, e.stacks);
+          break;
+        case "webSpin": {
+          // The ball bursts into the web: silk thrown out along its width, a ring where it hangs.
+          const ux = Math.cos(e.rot);
+          const uz = Math.sin(e.rot);
+          for (const s of [-0.66, 0, 0.66]) p.emit(e.x + ux * e.halfWidth * s, 1, e.z + uz * e.halfWidth * s, { n: 10, spd: 2, up: 0.5, col: SILK[0], col2: SILK[1], life: 0.5, size: 0.3, drag: 3, jit: 0.4 });
+          fx.wave(e.x, e.z, e.halfWidth, SILK_HEX, 0.3, true);
+          this.sound("hook_hit", e.x, e.z, 0.6);
+          break;
+        }
         case "bump":
           // What is soft gives (rules.bump; wood, today): a smaller blow than a slam, no stun and no "Wall slam!". An
           // obstacle's own splinters and knock come with its obstacleHit; the SLOW tag over the health bar says the
@@ -2000,6 +2020,11 @@ export class GameView {
         case "obstacleHit": {
           this.world.obstacleHit(e.id);
           const stone = e.kind === "stone" || e.kind === "wall" || e.kind === "concrete";
+          if (e.kind === "web") {
+            // A shot tearing through: a few threads where it passed.
+            p.emit(e.x, 1, e.z, { n: 7, spd: 2, up: 0.4, col: SILK[0], col2: SILK[1], life: 0.45, size: 0.25, grav: 2, jit: 1.2 });
+            break;
+          }
           const col = stone ? STONE : e.kind === "hedge" ? LEAVES : WOOD;
           p.emit(e.x, e.kind === "stone" || e.kind === "concrete" ? 1.5 : 0.9, e.z, { n: 9, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.35, grav: 6, jit: 1.2 });
           this.sound(stone ? "stone_hit" : "wood_hit", e.x, e.z);
@@ -2011,6 +2036,13 @@ export class GameView {
           p.emit(e.x, 0.6, e.z, { n: 14, spd: 0.6, vy: 1.2, col: VOID_SPARK[0], col2: VOID_SPARK[1], life: 1.2, size: 0.16, jit: 0.8 });
           break;
         case "obstacleBreak": {
+          if (e.kind === "web") {
+            // Torn down: shreds of silk drifting off its whole width.
+            p.emit(e.x, 1, e.z, { n: 40, spd: 3, up: 0.6, col: SILK[0], col2: SILK[1], life: 0.8, size: 0.35, grav: 1.5, drag: 2, jit: 2 });
+            fx.wave(e.x, e.z, 2, SILK_HEX, 0.3, true);
+            this.sound("blade_hit", e.x, e.z, 0.6);
+            break;
+          }
           if (e.kind === "stone" || e.kind === "wall" || e.kind === "concrete") {
             for (const y of e.kind === "wall" ? [0.5, 1.2] : [0.6, 1.6, 2.8]) {
               p.emit(e.x, y, e.z, { n: 34, spd: 5, up: 0.7, vy: 1, col: STONE[0], col2: STONE[1], life: 1, size: 0.6, grav: 9, drag: 1, jit: 1.6 });
@@ -2037,6 +2069,11 @@ export class GameView {
           break;
         }
         case "wallExpire":
+          if (e.kind === "web") {
+            // Its time up, the silk sags and drifts off.
+            p.emit(e.x, 1, e.z, { n: 20, spd: 1, vy: -0.4, col: SILK[0], col2: SILK[1], life: 0.9, size: 0.3, drag: 2, jit: 1.6 });
+            break;
+          }
           // A wall drawn in code crumbles in its own effect (RaiseWall.retain).
           if (!fx.raiseWall.has(e.id)) p.emit(e.x, 0.8, e.z, { n: 26, spd: 2, up: 0.3, col: STONE[0], col2: STONE[1], life: 0.7, size: 0.45, grav: 7, jit: 1.2 });
           this.sound("stone_hit", e.x, e.z, 0.5);
@@ -2365,7 +2402,7 @@ export class GameView {
           this.shakeAt(e.x, e.z, 0.8);
           this.sound("fire_explosion", e.x, e.z);
           break;
-        // ---------- a line that reels its caster in, a perch, a ricochet (placeholders: plain rings and dust) ----------
+        // ---------- a line that reels its caster in, a perch, a landing (placeholders: plain rings and dust) ----------
         case "tether": {
           // The thread from him to where it stuck, for the moment he is reeled in along it.
           const u = unit(e.unit);
@@ -2394,24 +2431,6 @@ export class GameView {
           const col = this.palette(u, state);
           p.emit(e.x, 1, e.z, { n: 16, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.35 });
           this.sound("leap", e.x, e.z, 0.8);
-          break;
-        }
-        case "ricochetBounce": {
-          const u = unit(e.unit);
-          if (!u || this.unseen(state, u)) break;
-          const col = this.palette(u, state);
-          fx.wave(e.x, e.z, 1.6, 0xf0dcae, 0.3, true);
-          p.emit(e.x, 1, e.z, { n: 22, spd: 5, dx: e.dx, dz: e.dz, cone: 0.9, col: col[0], col2: DUST[1], life: 0.4, size: 0.42 });
-          this.shakeAt(e.x, e.z, 0.25);
-          this.sound("shield_block", e.x, e.z, 0.9);
-          break;
-        }
-        case "ricochetPass": {
-          const u = unit(e.unit);
-          if (!u || this.unseen(state, u)) break;
-          const col = this.palette(u, state);
-          p.emit(e.x, 1.1, e.z, { n: 18, spd: 6, up: 0.4, col: col[0], col2: col[1], life: 0.3, size: 0.4 });
-          this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
           break;
         }
         case "encore": {

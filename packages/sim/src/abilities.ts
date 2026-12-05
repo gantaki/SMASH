@@ -25,6 +25,7 @@ import {
   hittables,
   movable,
   pushCrates,
+  raiseWall,
   removeObstacle,
   targetPos,
 } from "./combat.ts";
@@ -36,7 +37,6 @@ import { arenaShape, wallDistance } from "./floor.ts";
 import { hitsSolid, obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen } from "./perch.ts";
-import { startRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
@@ -67,7 +67,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.ricochet || u.heave || u.yank) return false;
+  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -217,7 +217,7 @@ function splitSummon(state: MatchState, u: ChampionUnit): boolean {
 
 /** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
 const ownAction = (u: ChampionUnit): boolean =>
-  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.ricochet || u.heave || u.yank) || u.recovery > 0;
+  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.heave || u.yank) || u.recovery > 0;
 
 /**
  * Whom an effigy raised now would stand for (EffigyAbility): of the enemy champions the caster's side sees within the
@@ -654,7 +654,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // The oldest one crumbles when there are too many.
     const mine = ctx.state.obstacles.filter((o) => o.kind === "wall" && o.owner === u.id && o.source === a.id);
     for (const old of mine.slice(0, Math.max(0, mine.length - a.maxActive))) {
-      ctx.events.push({ t: "wallExpire", id: old.id, x: old.x, z: old.z });
+      ctx.events.push({ t: "wallExpire", id: old.id, kind: old.kind, x: old.x, z: old.z });
       removeObstacle(ctx, old);
     }
   },
@@ -1008,11 +1008,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     raiseEffigy(ctx, u, a, victim);
   },
 
-  ricochet(ctx, u, a, slot) {
-    const aim = aimDir(u);
-    startRicochet(ctx, u, a, slot, aim.x, aim.z);
-  },
-
   encore(ctx, u, a, slot) {
     // It flies as a shot does; what it is caught by, and what that gives back, is in projectiles.ts.
     // One that hits enemies too carries what it does to them (EncoreAbility.onEnemy).
@@ -1198,49 +1193,3 @@ export function castProgress(state: MatchState, u: ChampionUnit): number {
   return c.total > 0 ? Math.max(0, Math.min(1, 1 - c.time / c.total)) : 1;
 }
 
-/** Stands a wall up at (x, z), its long side across the direction `facing` (radians). */
-function raiseWall(
-  ctx: Ctx,
-  u: ChampionUnit,
-  source: string,
-  x: number,
-  z: number,
-  facing: number,
-  halfWidth: number,
-  halfDepth: number,
-  hp: number,
-  duration: number,
-  kind: "wall" | "furrow" = "wall",
-): Obstacle {
-  const o: Obstacle = {
-    id: ctx.state.nextId++,
-    kind,
-    shape: "box",
-    x,
-    z,
-    radius: Math.hypot(halfWidth, halfDepth),
-    halfWidth,
-    halfDepth,
-    // The box's long axis is (cos rot, sin rot); across the facing direction (sin f, cos f) that is rot = -f.
-    rot: -facing,
-    alive: true,
-    hp,
-    maxHp: hp,
-    homeX: x,
-    homeZ: z,
-    vx: 0,
-    vz: 0,
-    pusher: -1,
-    pusherTeam: -1,
-    spin: 0,
-    temp: duration,
-    owner: u.id,
-    source,
-    explosive: false,
-    fuse: -1,
-    inPortal: false,
-  };
-  ctx.state.obstacles.push(o);
-  if (kind === "wall") ctx.events.push({ t: "wallRaise", id: o.id, x, z });
-  return o;
-}

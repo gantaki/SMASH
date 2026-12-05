@@ -344,11 +344,6 @@ export interface ChampionUnit extends UnitBase {
   /** A leap's second press is open (LeapAbility.recast): the slot, and the seconds left of its window. */
   recast: { slot: AbilitySlot; time: number } | null;
   /**
-   * A ricochet in flight (RicochetAbility): its direction, the meters it has left, the bounces made, the targets it
-   * has passed through (a unit id once for every pass; -1 the orb) and the ones it is inside right now.
-   */
-  ricochet: { slot: AbilitySlot; dx: number; dz: number; left: number; bounces: number; passed: number[]; inside: number[] } | null;
-  /**
    * The cooldown buttons (COOLDOWN_SLOTS) in the order they were last used, the latest first: what an Encore gives
    * back is the first of them still on cooldown (EncoreAbility).
    */
@@ -360,9 +355,9 @@ export interface ChampionUnit extends UnitBase {
   past: PastSample[];
 }
 
-/** What a champion perches on: the arena wall, an obstacle or a unit (a companion), by id (-1 for the wall). */
+/** What a champion perches on: the arena wall or an obstacle (a web among them), by id (-1 for the wall). */
 export interface PerchOn {
-  kind: "wall" | "obstacle" | "unit";
+  kind: "wall" | "obstacle";
   id: number;
 }
 
@@ -680,10 +675,14 @@ export interface Obstacle {
  * A furrow cut by a fault line (FaultLineAbility): solid to bodies (walking, dashing, rolling, a slam), not to shots or
  * sight, and passed over by what flies or leaps. It cannot be broken.
  */
-export const isFurrow = (o: Obstacle): boolean => o.kind === "furrow";
+/** What an ability put on the field (a raised wall, a furrow, a web): it stands for its time, and goes for good. */
+export const raised = (o: Obstacle): boolean => o.source !== "";
 
 /** Solid to what is on the ground only (OBSTACLES: `groundOnly`, a furrow): shots, lines and flights pass over it. */
 export const groundOnly = (o: Obstacle): boolean => !!OBSTACLES[o.kind].groundOnly;
+
+/** Stops bodies, not shots or sight (OBSTACLES: `sieve`, a web): a shot flies through it, a line sticks to it. */
+export const sieve = (o: Obstacle): boolean => !!OBSTACLES[o.kind].sieve;
 
 /** A push for shots (NovaAbility.deflect): around its owner, for `time`, enemy shots that come within `radius` are turned away. */
 export interface Deflector {
@@ -1039,7 +1038,6 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     perch: null,
     reel: null,
     recast: null,
-    ricochet: null,
     recent: [],
     past: [],
   } satisfies Partial<ChampionUnit>);
@@ -1252,7 +1250,7 @@ export function startRound(state: MatchState): void {
     resetCompanion(u, owner, true);
   }
   // Walls raised during the round are gone.
-  state.obstacles = state.obstacles.filter((o) => o.kind !== "wall" && !isFurrow(o));
+  state.obstacles = state.obstacles.filter((o) => !raised(o));
   state.arenas = [];
   state.wells = [];
   state.firewalls = [];

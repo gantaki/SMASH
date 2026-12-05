@@ -36,17 +36,10 @@ const validOnHit = (h: OnHit, where = "onHit") => {
   }
 };
 
-/**
- * A throw to the wall behind the target (OnHit.wallThrow) is a knockback in everything but its condition: of up to its
- * reach, when something solid stands there. What it leaves on the target otherwise is the same hit's other face.
- */
-const asShove = (h: OnHit): OnHit =>
-  h.wallThrow ? { ...h, knockback: { distance: h.wallThrow.reach, duration: h.wallThrow.reach / h.wallThrow.speed }, status: [...(h.status ?? []), ...(h.wallThrow.otherwise ?? [])] } : h;
-
 const onHits = (a: Ability): OnHit[] => {
   switch (a.kind) {
     case "projectile":
-      return (a.burst?.last ? [a.onHit, a.burst.last] : [a.onHit]).map(asShove);
+      return a.burst?.last ? [a.onHit, a.burst.last] : [a.onHit];
     case "nova":
     case "brace":
     case "smash":
@@ -79,8 +72,6 @@ const onHits = (a: Ability): OnHit[] => {
     case "firewall":
       return [a.onTick];
     case "faultLine":
-      return [a.onHit];
-    case "ricochet":
       return [a.onHit];
     case "gulp":
       // What those it held take when they are let out, thrown along the aim.
@@ -177,7 +168,11 @@ describe("champion content", () => {
       it("can move an enemy: an ability or the companion knocks back or pulls (§2.3)", () => {
         // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
         // then hold an enemy in place for someone else's wall (design guide, §3).
-        const NO_SHOVE: Record<string, string> = {};
+        const NO_SHOVE: Record<string, string> = {
+          // His one shove went with the Snag (December 2026, the owner's call): his Web holds whoever an ally or an
+          // enemy throws into it, his Silk Spray slows, and his Pounce off a wall stuns.
+          latch: "throws himself, not the enemy",
+        };
         // (A doom that throws its bearer when it burns down is a shove too: Tenebra's Hex Candle.)
         const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined || !!h.status?.some((s) => s.throws);
         const cmd = c.companion!.command;
@@ -354,7 +349,7 @@ describe("champion content", () => {
           // A tongue brings things into a mouth: the champion has one.
           if (a.kind === "projectile" && a.tongue) expect(c.mouth, a.id).toBeDefined();
           // What a landing gives the caster is a buff, like anything a kit puts on its own side.
-          for (const st of a.kind === "leap" ? [...(a.landed ?? []), ...(a.recast?.landed ?? [])] : a.kind === "ricochet" ? (a.landed ?? []) : a.kind === "projectile" ? (a.tether?.landed ?? []) : []) {
+          for (const st of a.kind === "leap" ? [...(a.landed ?? []), ...(a.recast?.landed ?? [])] : a.kind === "projectile" ? (a.tether?.landed ?? []) : []) {
             validStatus(st, `${a.id} landed`);
             expect(STATUSES[st.id].category, a.id).toBe("buff");
           }
@@ -381,22 +376,6 @@ describe("champion content", () => {
             expect(a.vault.reach, a.id).toBeGreaterThan(a.vault.behind);
             expect(a.vault.duration, a.id).toBeGreaterThan(0);
             expect(a.vault.duration, a.id).toBeLessThan(a.duration);
-          }
-          if (a.kind === "ricochet") {
-            expect(a.speed, a.id).toBeGreaterThan(0);
-            expect(a.bounces, a.id).toBeGreaterThan(0);
-            expect(a.steerDeg, a.id).toBeLessThan(90);
-            // It must not skip over a champion between two ticks, and a later pass still hurts less, never heals.
-            expect(a.speed / rules.tickRate, a.id).toBeLessThan(c.stats.radius * 2);
-            expect(a.passLoss, a.id).toBeGreaterThanOrEqual(0);
-            expect(a.passLoss, a.id).toBeLessThan(a.onHit.damage);
-          }
-          for (const h of onHits(a)) {
-            if (!h.wallThrow) continue;
-            expect(h.wallThrow.reach, a.id).toBeGreaterThan(0);
-            expect(h.wallThrow.speed, a.id).toBeGreaterThan(0);
-            // Either a throw or what it leaves otherwise: an ordinary shove beside it would move the target twice.
-            expect("knockback" in (a.kind === "projectile" ? a.onHit : {}), a.id).toBe(false);
           }
           if (a.kind === "bristle") {
             expect(a.reduction, a.id).toBeGreaterThan(0);
@@ -497,10 +476,15 @@ describe("champion content", () => {
           expect(cmd.feed.heal, c.companion!.id).toBeLessThanOrEqual(c.companion!.hp);
           expect(cmd.light.base * cmd.duration, c.companion!.id).toBeLessThanOrEqual(rules.healCap.margin);
         }
-        // A companion that only hangs is a wall for its owner's line: the kit has to have the line.
-        if (cmd.kind === "hang") {
+        // A web stands longer than the line perches on it, is wide enough to catch a body, and comes down when another
+        // goes up; a body is held by it no longer than free hard control lasts.
+        if (cmd.kind === "web") {
           expect(cmd.duration, c.companion!.id).toBeGreaterThan(0);
-          expect(ABILITY_SLOTS.some((s) => c.abilities[s]!.kind === "projectile" && !!(c.abilities[s] as { tether?: unknown }).tether), c.companion!.id).toBe(true);
+          expect(cmd.width, c.companion!.id).toBeGreaterThan(c.stats.radius * 2);
+          expect(cmd.thickness, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.hp, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.maxActive, c.companion!.id).toBeGreaterThanOrEqual(1);
+          for (const st of rules.stick.status) if (st.id === "root") expect(st.duration).toBeLessThanOrEqual(1.2);
         }
         // A mine lies in plain sight before it wakes, for longer than the shortest wind-up of a shove, and its reach
         // is no more than a champion walks in that time: whoever walks away at once is out of it. Its blast
@@ -561,10 +545,10 @@ const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
 
 /**
  * The distances an ability has, in metres, for a {… m} of its description to stand for one of them: its reaches
- * and radii, a wall's length, its shoves and how far a shove's strength falls off, a companion command's companion, a
+ * and radii, a wall's length (a web's width), its shoves and how far a shove's strength falls off, a companion command's companion, a
  * status counted in metres (blind's sight). Not its EX version's: that is described on its own.
  */
-const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise"]);
+const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise", "width"]);
 const distancesIn = (v: unknown, out: number[] = []): number[] => {
   if (Array.isArray(v)) {
     for (const x of v) distancesIn(x, out);
@@ -794,9 +778,21 @@ describe("the wall slam is one rule (§2.3)", () => {
 });
 
 describe("what is solid says what it is to a body thrown into it (Body, §2.3)", () => {
-  it("what is hard slams, what is soft bumps, what is springy bounces", () => {
-    expect(BODY_IMPACT).toEqual({ hard: "slam", soft: "bump", springy: "bounce" });
+  it("what is hard slams, what is soft bumps, what is springy bounces, what is sticky holds", () => {
+    expect(BODY_IMPACT).toEqual({ hard: "slam", soft: "bump", springy: "bounce", sticky: "stick" });
     expect(ARENA_WALL.body).toBe("hard");
+    // A web holds a body without a stun of its own, and hurts less than a slam.
+    expect(rules.stick.damage).toBeLessThan(rules.slam.damage);
+    expect(rules.stick.status.some((x) => x.id === "stun")).toBe(false);
+  });
+
+  it("what lets shots through stops bodies only: a sieve is no low obstacle, no furrow, and is never stone", () => {
+    for (const [kind, traits] of Object.entries(OBSTACLES)) {
+      if (!traits.sieve) continue;
+      expect(traits.groundOnly, kind).toBeFalsy();
+      expect(traits.breaks, kind).toBe(true);
+      expect(traits.body, kind).not.toBe("hard");
+    }
   });
 
   it("what a body sends off is soft, and breaks: nothing hard is thrown about the arena", () => {
@@ -1092,8 +1088,16 @@ describe("arena", () => {
       }
       // A status that walks its unit is for champions: a companion goes where its owner sends it.
       if (def.walks) expect(def.companions, id).toBeFalsy();
-      // A friendly status never takes anything away from its own unit, except a stance (floating cannot cast).
-      if (def.category === "buff") expect(Object.values(def.blocks).some(Boolean), id).toBe(false);
+      // A friendly status never takes anything away from its own unit, except a stance (floating cannot cast) and a
+      // buff that is its own price, put on by an ultimate alone (a frenzy: every strike heavy, no other button).
+      const PRICED_BUFFS = new Set<StatusId>(["frenzy"]);
+      if (def.category === "buff" && !PRICED_BUFFS.has(id)) expect(Object.values(def.blocks).some(Boolean), id).toBe(false);
+      if (PRICED_BUFFS.has(id)) {
+        expect(def.blocks.basic, id).toBeFalsy();
+        for (const c of championList)
+          for (const [slot, a] of Object.entries(c.abilities))
+            if (a && JSON.stringify(a).includes(`"id":"${id}"`)) expect(slot, `${a.id} puts on ${id}`).toBe("ultimate");
+      }
     }
     for (const s of rules.rifts.status ?? []) validStatus(s, "rifts");
     validOnHit(rules.obstacles.crateHit, "crateHit");

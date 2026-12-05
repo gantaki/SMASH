@@ -1,7 +1,7 @@
 // Damage, status effects and forced movement. Every hit in the game goes through hurt(). What a shove ends in when it
 // runs into something solid is impact.ts.
 
-import { OBSTACLES, arena, rules, type OnHit } from "@smash/content";
+import { OBSTACLES, arena, rules, type ObstacleKind, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
@@ -12,7 +12,7 @@ import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
 import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
 import { contactAt, coverContact, shoveImpacts } from "./solids.ts";
-import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -89,7 +89,7 @@ export const movable = (u: Unit): boolean =>
 
 /**
  * Whatever is carrying a champion ends, with no landing and no payoff: a shove or a drag, a leap, a charge, a scurry,
- * a roll, its own line reeling it in, a perch, a ricochet; and its line holding its companion before a fling. For what puts it somewhere else all at once (swallowed,
+ * a roll, its own line reeling it in, a perch; and its line holding its companion before a fling. For what puts it somewhere else all at once (swallowed,
  * rewound): it must not arrive there still in the middle of going somewhere.
  */
 export function endMovement(ctx: Ctx, u: ChampionUnit): void {
@@ -100,7 +100,6 @@ export function endMovement(ctx: Ctx, u: ChampionUnit): void {
   u.scurry = null;
   u.reel = null;
   u.recast = null;
-  u.ricochet = null;
   // A line holding its own companion lets go (CompanionInteraction `fling`).
   u.yank = null;
   // A chain of swings is broken by it too (ConeAbility.combo).
@@ -392,7 +391,7 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.fakeOut = null;
   u.mirrors = 0;
   u.melt = null;
-  u.perch = u.reel = u.recast = u.ricochet = null;
+  u.perch = u.reel = u.recast = null;
   dropCarried(ctx, u);
   clearStatuses(u);
   u.buffer = [];
@@ -782,15 +781,6 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   }
   // The blow points its champion's hunter at whoever it hit.
   if (onHit.sendsCompanion && source?.kind === "champion" && !target.dead) sicCompanion(ctx, source, target);
-  if (onHit.wallThrow) {
-    // A shove that needs a wall: thrown to what is solid behind it along the blow, or not moved at all.
-    const w = onHit.wallThrow;
-    const dx = target.x - ox;
-    const dz = target.z - oz;
-    const d = Math.hypot(dx, dz) || 1;
-    if (movable(target) && shoveOutcome(ctx.state, target, dx / d, dz / d, w.reach, true).slam) knock(ctx, target, dx / d, dz / d, w.reach, w.reach / w.speed, source, 0, 0, true);
-    else applyStatuses(ctx, target, w.otherwise, { source });
-  }
   return true;
 }
 
@@ -819,13 +809,60 @@ export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
     o.hp = 0;
     o.vx = o.vz = 0;
     ctx.events.push({ t: "obstacleBreak", id: o.id, kind: o.kind, x: o.x, z: o.z });
-    if (o.kind === "wall") removeObstacle(ctx, o);
+    if (raised(o)) removeObstacle(ctx, o);
   } else {
     ctx.events.push({ t: "obstacleHit", id: o.id, kind: o.kind, x: o.x, z: o.z });
   }
 }
 
-/** Takes a raised wall off the field for good. */
+/** Stands a wall (a furrow, a web) up at (x, z), its long side across the direction `facing` (radians). */
+export function raiseWall(
+  ctx: Ctx,
+  u: ChampionUnit,
+  source: string,
+  x: number,
+  z: number,
+  facing: number,
+  halfWidth: number,
+  halfDepth: number,
+  hp: number,
+  duration: number,
+  kind: Extract<ObstacleKind, "wall" | "furrow" | "web"> = "wall",
+): Obstacle {
+  const o: Obstacle = {
+    id: ctx.state.nextId++,
+    kind,
+    shape: "box",
+    x,
+    z,
+    radius: Math.hypot(halfWidth, halfDepth),
+    halfWidth,
+    halfDepth,
+    // The box's long axis is (cos rot, sin rot); across the facing direction (sin f, cos f) that is rot = -f.
+    rot: -facing,
+    alive: true,
+    hp,
+    maxHp: hp,
+    homeX: x,
+    homeZ: z,
+    vx: 0,
+    vz: 0,
+    pusher: -1,
+    pusherTeam: -1,
+    spin: 0,
+    temp: duration,
+    owner: u.id,
+    source,
+    explosive: false,
+    fuse: -1,
+    inPortal: false,
+  };
+  ctx.state.obstacles.push(o);
+  if (kind === "wall") ctx.events.push({ t: "wallRaise", id: o.id, x, z });
+  return o;
+}
+
+/** Takes what an ability raised (a wall, a furrow, a web) off the field for good. */
 export function removeObstacle(ctx: Ctx, o: Obstacle): void {
   o.alive = false;
   ctx.state.obstacles = ctx.state.obstacles.filter((q) => q !== o);

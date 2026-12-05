@@ -127,8 +127,6 @@ export function veilOf(u: Unit): { revealRange: number; moveMultiplier: number }
 
 /** A channel that cannot be stopped is running, or a charge that cannot be: from the start of its wind-up to its end. */
 function unstoppableAction(u: ChampionUnit): boolean {
-  // A ricochet in flight (RicochetAbility).
-  if (u.ricochet) return true;
   if (u.channel) {
     const a = abilityOf(u, u.channel.slot);
     if (a?.kind === "channel" && a.unstoppable) return true;
@@ -220,7 +218,7 @@ export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
  * that carries it faster than it walks (Tenebra's Smoke); one it only crawls in (her Melt) is a guard, not a way out.
  */
 export const isMobility = (a: Ability): boolean =>
-  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll" || a.kind === "hover" || a.kind === "recoil" || a.kind === "switch" || a.kind === "ricochet" || (a.kind === "melt" && a.moveMultiplier > 1);
+  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll" || a.kind === "hover" || a.kind === "recoil" || a.kind === "switch" || (a.kind === "melt" && a.moveMultiplier > 1);
 
 /** Statuses forbid using this ability right now (cooldowns, costs and what the champion is busy with aside). */
 export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {
@@ -515,6 +513,13 @@ export function runDownStatuses(ctx: Ctx, u: Unit): void {
     removeStatus(ctx, u, id, "expired");
     // What its time running out does (a doom): after it is off, so a blow that kills finds nothing left to clear.
     if (STATUSES[id].onExpire === "damage") burstDoom(ctx, u, s, false);
+  }
+  // What a status keeps on (a frenzy, an empowered strike): put back once spent, for the time the keeper has left.
+  if (u.dead) return;
+  for (const id of STATUS_IDS) {
+    const kept = STATUSES[id].keeps;
+    const s = u.status[id];
+    if (kept && s && !u.status[kept]) applyStatus(ctx, u, { id: kept, duration: s.time }, { source: unitById(ctx.state, s.source) ?? null });
   }
 }
 

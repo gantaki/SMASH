@@ -13,7 +13,6 @@ import { contactAt } from "./solids.ts";
 import { TICK_DT } from "./tick.ts";
 import { angleDiff } from "./math.ts";
 import { touchDown, updatePerch } from "./perch.ts";
-import { flyRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, companionOf, enemiesOf, holdCharge, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
@@ -596,9 +595,6 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   } else if (u.roll) {
     u.mvx = u.mvz = 0;
     roll(ctx, u);
-  } else if (u.ricochet) {
-    u.mvx = u.mvz = 0;
-    flyRicochet(ctx, u);
   } else if (!blocked(u, "move") && fight && !u.brace) {
     walk(ctx, u);
   } else if (state.phase === "countdown") {
@@ -707,8 +703,8 @@ export function pushOut(ctx: Ctx, t: Unit): void {
 
 /** Champions push each other apart and everybody is kept out of solid things. Airborne champions are skipped. */
 export function collide(ctx: Ctx): void {
-  // (Nor one up on a perch, which stays where its line took it, nor one in a ricochet, which bounces by itself.)
-  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && u.inside < 0 && !u.leap && !u.perch && !u.ricochet);
+  // (Nor one up on a perch, which stays where its line took it.)
+  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && u.inside < 0 && !u.leap && !u.perch);
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i]!;

@@ -11,7 +11,7 @@ import { arenaOf, spikedWall } from "./floor.ts";
 import { pressStrike } from "./impact.ts";
 import { dropFromPerch } from "./perch.ts";
 import type { Contact } from "./solids.ts";
-import { isAirborne, isFurrow, onField, type MatchState, type Obstacle } from "./state.ts";
+import { isAirborne, raised, onField, type MatchState, type Obstacle } from "./state.ts";
 
 /** A warning this close to its end is over, a wall this close to where it goes is there (numerical). */
 const WARN_EPS = 1e-9;
@@ -72,7 +72,7 @@ function reachAlong(o: Obstacle, axis: "x" | "z"): number {
 function crush(ctx: Ctx, axis: "x" | "z", half: number): void {
   for (const o of [...ctx.state.obstacles]) {
     if (!o.alive || reachAlong(o, axis) <= half) continue;
-    if (o.kind === "wall" || isFurrow(o)) removeObstacle(ctx, o);
+    if (raised(o)) removeObstacle(ctx, o);
     else {
       o.alive = false;
       o.voided = true;

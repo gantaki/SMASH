@@ -105,6 +105,11 @@ export type SimEvent =
    * none).
    */
   | { t: "bump"; unit: number; into: SolidId; x: number; z: number; stacks: number }
+  /**
+   * A body thrown into something sticky (BODY_IMPACT "stick", a web): rules.stick, held where it hit, no stun of its
+   * own. (x, z): the point of contact; `into`: what caught it; `stacks`: quills of the thrower's it drove in (0 when none).
+   */
+  | { t: "stick"; unit: number; into: SolidId; x: number; z: number; stacks: number }
   | { t: "blink"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }
@@ -172,12 +177,14 @@ export type SimEvent =
   | { t: "obstacleVoid"; id: number; kind: ObstacleKind; x: number; z: number }
   /** A wall was raised by an ability. */
   | { t: "wallRaise"; id: number; x: number; z: number }
+  /** A web was spun (the `web` command): obstacle `id`, across the throw (`rot`, the box's), for `duration` seconds. */
+  | { t: "webSpin"; id: number; unit: number; x: number; z: number; rot: number; halfWidth: number; duration: number }
   /** The Press's walls warn of their next step (press.ts): they will close in to `half` meters from the centre. */
   | { t: "pressWarn"; half: number }
   /** The Press's walls start moving in. */
   | { t: "pressMove"; half: number }
-  /** A raised wall's time was up and it crumbled. */
-  | { t: "wallExpire"; id: number; x: number; z: number }
+  /** What an ability raised (a wall, a furrow, a web) was taken down: its time was up, or a newer one replaced it. */
+  | { t: "wallExpire"; id: number; kind: ObstacleKind; x: number; z: number }
   /** A gravity well opened at (x, z). */
   | { t: "wellOpen"; id: number; unit: number; x: number; z: number; radius: number; duration: number; abilityId: string }
   /** A ring of walls went up around (x, z). */
@@ -287,15 +294,11 @@ export type SimEvent =
   | { t: "perch"; unit: number; x: number; z: number }
   /**
    * A champion came down: off a perch, out of the pull of its line, from a leap that gives it something for landing
-   * (LeapAbility.landed), out of a vault or a ricochet. Its landing statuses are on.
+   * (LeapAbility.landed), out of a vault. Its landing statuses are on.
    */
   | { t: "touchDown"; unit: number; x: number; z: number; abilityId: string }
   /** A struck counter vaults its champion to (toX, toZ) (CounterAbility.vault). */
   | { t: "vault"; unit: number; x: number; z: number; toX: number; toZ: number; abilityId: string }
-  /** A ricochet (RicochetAbility) bounced at (x, z) and flies on along (dx, dz); `bounces` made so far. */
-  | { t: "ricochetBounce"; unit: number; x: number; z: number; dx: number; dz: number; bounces: number }
-  /** A ricochet passed through `target` (a unit id, -1 the orb): its `pass`-th time through that one, from 1. */
-  | { t: "ricochetPass"; unit: number; target: number; pass: number; x: number; z: number; abilityId: string }
   // ---------- Senba (a first draft) ----------
   /** A gate pair opened (the `gate` command): its companion hangs over the ring at (ax, az); the other is at (bx, bz). */
   | { t: "gateOpen"; id: number; ax: number; az: number; bx: number; bz: number; radius: number }

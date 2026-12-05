@@ -5,7 +5,7 @@ import { hurt, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { arenaOf, arenaOutline, restingPress, wallReach } from "./floor.ts";
 import { obstacleDistance, polylineDistance } from "./geometry.ts";
-import { isAirborne, isFurrow, resetOrbMotion, type MatchState, type Rift } from "./state.ts";
+import { isAirborne, raised, resetOrbMotion, type MatchState, type Rift } from "./state.ts";
 import { applyStatuses } from "./status.ts";
 import { updatePress } from "./press.ts";
 
@@ -135,7 +135,7 @@ function swallowObstacles(ctx: Ctx, voidRadius: number): void {
   for (const o of [...ctx.state.obstacles]) {
     if (!o.alive && o.opens === undefined) continue;
     if (obstacleDistance(o, 0, 0) <= voidRadius) continue;
-    if (o.kind === "wall" || isFurrow(o)) {
+    if (raised(o)) {
       removeObstacle(ctx, o);
     } else {
       o.alive = false;

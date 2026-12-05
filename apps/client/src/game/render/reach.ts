@@ -18,8 +18,6 @@ export interface Reach {
 const AREA_AT_POINT = new Set<Ability["kind"]>(["groundAoe", "ring", "mirrors", "slowDome", "smash", "gravityWell"]);
 /** Kinds whose `radius` is an area round the champion. */
 const AREA_ROUND_SELF = new Set<Ability["kind"]>(["nova", "brace", "channel", "melt", "buff", "rewind"]);
-/** Kinds with a reach that is not a distance the floor can show: a flight bouncing off walls. */
-const NO_REACH = new Set<Ability["kind"]>(["ricochet"]);
 
 const num = (o: unknown, key: string): number | undefined => {
   const v = (o as Record<string, unknown> | undefined)?.[key];
@@ -36,7 +34,7 @@ export function reachOf(a: Ability, champ: Champion): Reach | null {
     // radius is its own size, not an area anything is struck in.
     const r = cmd?.kind === "gate" ? undefined : (num(cmd, "radius") ?? (cmd?.kind === "sentry" ? num(cmd, "range") : undefined));
     if (r) out.area = { radius: r, at: "edge" };
-  } else if (!NO_REACH.has(a.kind)) {
+  } else {
     // A point it is cast at (smash, a pleat) stands its `distance` ahead; a kick back (recoil) carries her that far.
     const ahead = a.kind === "smash" || a.kind === "gravityWell" || a.kind === "recoil" ? num(a, "distance") : undefined;
     out.reach = num(a, "range") ?? num(a, "maxRange") ?? num(a, "punishRange") ?? ahead;

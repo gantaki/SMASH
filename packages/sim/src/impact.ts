@@ -1,8 +1,8 @@
 // What a body gets from the solid thing it meets (GAME_DESIGN §2.3): a slam against what is hard, a bump against what
-// is soft, a bounce off what is springy. One outcome for every way a body comes to something solid: thrown into it by
+// is soft, a bounce off what is springy, a hold in what is sticky. One outcome for every way a body comes to something solid: thrown into it by
 // a shove (combat.ts: moveForced), dragged into its puller's companion, or set down inside it (Fold Over). What the
 // thing is made of is the contact's `body` (solids.ts); what each body does is BODY_IMPACT; the numbers are rules.slam,
-// rules.bump, rules.spikes, rules.impact and rules.bumper.
+// rules.bump, rules.stick, rules.spikes, rules.impact and rules.bumper.
 
 import { BODY_IMPACT, OBSTACLES, getChampion, rules } from "@smash/content";
 import { damageObstacle, hurt, knock, stun } from "./combat.ts";
@@ -38,6 +38,14 @@ export function shoveImpact(ctx: Ctx, t: Unit, c: Contact): void {
   // The thrower's quills stuck in the body are driven in, by wood as by stone: a harder blow, a longer stun.
   const barbs = barbsDriven(ctx, t, f.source);
   strike(ctx, c, f, source);
+  if (impact === "stick") {
+    // A web holds: the body stays where it hit, rooted, and takes a little. No stun of its own: the quills' is the only one.
+    ctx.events.push({ t: "stick", unit: t.id, into: solidId(c.solid), x, z, stacks: barbs.stacks });
+    applyStatuses(ctx, t, rules.stick.status, { source });
+    if (barbs.stun > 0) stun(ctx, t, barbs.stun * ctx.state.tuning.slamStun, source);
+    hurt(ctx, t, rules.stick.damage + barbs.damage, source, { dot: true, blow: true });
+    return;
+  }
   if (impact === "bump") {
     // Wood gives: the body stumbles (a fading slow and a little damage) and is not stunned by the bump. One rule for
     // every shove: an ability's own slam numbers, spikes and a Colosseum are for a slam. The quills' stun is then the
@@ -60,11 +68,12 @@ export function shoveImpact(ctx: Ctx, t: Unit, c: Contact): void {
 /**
  * A body set down where something solid stands (FoldOverAbility: its mirror place was inside it), already put beside
  * it: it gets what a shove into that thing would end in, the rule's alone. Hard: the slam's damage, and its stun on
- * top of whatever stun already holds the body. Soft: the bump's slow and damage. Springy: nothing. Credited to
+ * top of whatever stun already holds the body. Soft: the bump's slow and damage. Sticky: the hold's root and damage.
+ * Springy: nothing. Credited to
  * `source`. Not a shove: no quills are driven in, spikes and a Colosseum add nothing, and what it was put beside takes
  * nothing and is not sent off. Returns what it was.
  */
-export function setDownImpact(ctx: Ctx, t: Unit, c: Contact, source: Unit | null): "slam" | "bump" | null {
+export function setDownImpact(ctx: Ctx, t: Unit, c: Contact, source: Unit | null): "slam" | "bump" | "stick" | null {
   const impact = BODY_IMPACT[c.body];
   if (impact === "bounce") return null;
   ctx.events.push({ t: impact, unit: t.id, into: solidId(c.solid), x: t.x, z: t.z, stacks: 0 });
@@ -72,8 +81,9 @@ export function setDownImpact(ctx: Ctx, t: Unit, c: Contact, source: Unit | null
     stun(ctx, t, statusTime(t, "stun") + rules.slam.stun * ctx.state.tuning.slamStun, source);
     hurt(ctx, t, rules.slam.damage, source, { dot: true, blow: true });
   } else {
-    applyStatuses(ctx, t, rules.bump.status, { source });
-    hurt(ctx, t, rules.bump.damage, source, { dot: true, blow: true });
+    const r = impact === "stick" ? rules.stick : rules.bump;
+    applyStatuses(ctx, t, r.status, { source });
+    hurt(ctx, t, r.damage, source, { dot: true, blow: true });
   }
   return impact;
 }

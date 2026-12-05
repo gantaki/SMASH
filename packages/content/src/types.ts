@@ -104,13 +104,6 @@ export interface OnHit {
    * and its throw if it has one), instead of when it burns down.
    */
   snuffsDoom?: boolean;
-  /**
-   * A shove that needs a wall: if something solid (an obstacle, a companion lying as cover, the arena wall) stands
-   * within `reach` meters behind the target along the blow, the target is thrown to it at `speed` m/s, as far as it
-   * takes and no further (a throw: light, adrift and the floor do not change it), and that is a slam. With nothing
-   * solid there it is not moved at all, and gets the `otherwise` statuses instead (Snag).
-   */
-  wallThrow?: { reach: number; speed: number; otherwise?: readonly StatusSpec[] };
 }
 
 /** How a projectile looks; the client turns this into meshes and particles. */
@@ -351,8 +344,7 @@ export interface MagazineSpec {
 
 /**
  * A line that sticks to the first thing it meets and reels its caster in (Dragline), beside the hook, which reels the
- * target in. Something solid (an obstacle, the arena wall, a companion lying as cover, the caster's own companion
- * hanging on a `hang` command): the caster is pulled to it (in rules.projectile.pullCasterDuration) and perches there
+ * target in. Something tall (a tall obstacle, a web among them, or the arena wall): the caster is pulled to it (in rules.projectile.pullCasterDuration) and perches there
  * for up to `perch` seconds (status `perch`): off the ground, it cannot walk, and no shove, pull or drag takes hold.
  * The basic attack's button lets go (it drops beside the wall), a leap leaves from it, and so does the time running
  * out. An enemy unit: it takes the shot's onHit and the caster is pulled to it, stopping `stopDistance` short.
@@ -498,9 +490,8 @@ export interface LeapAbility extends AbilityCommon {
    */
   recast?: { window: number; maxRange: number; blow?: boolean; landed?: readonly StatusSpec[] };
   /**
-   * Off a wall: a leap started from a perch (status `perch`), or from within `within` meters of something solid (an
-   * obstacle, the arena wall, a companion lying as cover, the caster's own hanging companion) and aimed away from
-   * it, reaches `reach` meters further, and its landing also puts `status` on whoever it hits. Only the first leap of
+   * Off a wall: a leap started from a perch (status `perch`), or from within `within` meters of something tall (a tall
+   * obstacle, a web included, or the arena wall) and aimed away from it, reaches `reach` meters further, and its landing also puts `status` on whoever it hits. Only the first leap of
    * a recast can be, unless `always`: then both leaps are, wherever they start.
    */
   offWall?: { within: number; reach: number; status: readonly StatusSpec[]; always?: boolean };
@@ -1014,26 +1005,6 @@ export interface MouthSpec {
 }
 
 /**
- * The caster flies along its aim at `speed` m/s, for `distance` meters in all at most, and no control stops it. It
- * passes through units and bounces off what is solid (obstacles, the arena wall, a companion lying as cover; a crate
- * is thrown aside at `cratePush`, a furrow flown over), up to `bounces` times: the next thing solid ends the flight.
- * At each bounce the mirror direction may be turned toward the cursor by up to `steerDeg`. Every enemy it passes
- * through takes `onHit`, `passLoss` less damage on each later pass through the same one. `landed`: statuses the
- * caster puts on itself where the flight ends.
- */
-export interface RicochetAbility extends AbilityCommon {
-  kind: "ricochet";
-  speed: number;
-  distance: number;
-  bounces: number;
-  steerDeg: number;
-  onHit: OnHit;
-  passLoss: number;
-  cratePush?: number;
-  landed?: readonly StatusSpec[];
-}
-
-/**
  * A shot only allies catch. It flies like a projectile (anything solid stops it) and ignores enemies. The first
  * allied champion it reaches gets a button back: of that ally's buttons in COOLDOWN_SLOTS that are on cooldown, the
  * one it used last is ready again. Its caster's own fork on the field (the `fork` command) catches it too, and then
@@ -1134,7 +1105,6 @@ export type Ability =
   | SpitAbility
   | MeltAbility
   | EffigyAbility
-  | RicochetAbility
   | FoldOverAbility
   | EncoreAbility
   | SlowDomeAbility
@@ -1278,11 +1248,15 @@ export type CompanionCommand =
    */
   | { kind: "circle"; maxRange: number; radius: number; closeTime: number; duration: number; onCross: OnHit }
   /**
-   * Flies to the point and hangs there for `duration`, doing nothing by itself. While it hangs it is a wall for its
-   * owner's own buttons, and for nobody else: its owner's line (TetherSpec) sticks to it and the owner perches on it,
-   * and a leap from beside it is off a wall (LeapAbility.offWall).
+   * A web. Thrown to the point (it flies there over anything, at the companion's commandSpeed) and spun there across
+   * the throw: an obstacle of kind "web" (OBSTACLES), `width` long across the throw through the point and `thickness` thick, that
+   * stands for `duration` seconds with `hp`. The thrown ball is gone as the web goes up: what stays on the field is the
+   * web. It stops bodies, not shots or sight (OBSTACLES `sieve`): a shot of the other side flies through and tears it
+   * (its damage off the web's health), a line (TetherSpec) sticks to it. A body thrown into it is held (`sticky`,
+   * rules.stick). It is tall: its owner perches on it and leaps off it as off a wall. One more than `maxActive` webs of
+   * the same champion makes its oldest come down.
    */
-  | { kind: "hang"; maxRange: number; duration: number }
+  | { kind: "web"; maxRange: number; duration: number; width: number; thickness: number; hp: number; maxActive: number }
   /**
    * A gate pair. Flies to the point and hangs there for `duration`: a gate (a ring of `radius`) opens under it and a
    * second where its owner stood when it was sent. The pair is a two-way portal for as long as it hangs (the rules of
@@ -1340,11 +1314,6 @@ export interface CompanionDef {
    * sentry shoots every `interval` seconds, with `projectile` in place of its attack's.
    */
   charged?: { interval: number; projectile: ProjectileSpec };
-  /**
-   * It is no cover: an enemy shot that touches it hits it and flies on. Every other companion stops the shot that
-   * hits it (a summon is also a shield).
-   */
-  shotsPass?: boolean;
   color: string;
   vfx?: CompanionVfx;
 }
@@ -1419,22 +1388,22 @@ export interface Vec2Data {
  * Every kind of obstacle on the field: those a layout places (ObstacleDef), plus "wall" (raised by an ability) and
  * "furrow" (cut by a fault line).
  */
-export type ObstacleKind = ObstacleDef["kind"] | "wall" | "furrow";
+export type ObstacleKind = ObstacleDef["kind"] | "wall" | "furrow" | "web";
 
 /**
  * What something solid is to a body thrown into it (GAME_DESIGN §2.3), the one question every solid thing on the
  * field answers: `hard` (stone, concrete, iron: it stands, and the body is slammed), `soft` (wood and what else gives:
- * the body is bumped) or `springy` (a bumper: the body is thrown back out). Declared once per thing: an obstacle kind
+ * the body is bumped), `springy` (a bumper: the body is thrown back out) or `sticky` (a web: the body is held). Declared once per thing: an obstacle kind
  * in OBSTACLES, the arena wall in ARENA_WALL, what an R puts on the field in `CompanionDef.cover`, an effigy in
  * `EffigyAbility.cover`. What each body does to a shove is BODY_IMPACT.
  */
-export type Body = "hard" | "soft" | "springy";
+export type Body = "hard" | "soft" | "springy" | "sticky";
 
 /**
  * How a shove that runs into something ends (GAME_DESIGN §2.3): a `slam` (rules.slam: a stun), a `bump` (rules.bump: a
- * slow, no stun) or a `bounce` (rules.bumper). Which one is what the thing is (its Body): BODY_IMPACT.
+ * slow, no stun), a `bounce` (rules.bumper) or a `stick` (rules.stick: held where it hit, a root, no stun). Which one is what the thing is (its Body): BODY_IMPACT.
  */
-export type Impact = "slam" | "bump" | "bounce";
+export type Impact = "slam" | "bump" | "bounce" | "stick";
 
 /** What a solid thing is to a body thrown into it. */
 export interface SolidTraits {
@@ -1456,6 +1425,11 @@ export interface ObstacleTraits extends SolidTraits {
   movable: boolean;
   /** Solid to what is on the ground only: shots, sight and whatever flies or leaps pass over it (a furrow). */
   groundOnly?: boolean;
+  /**
+   * Stops bodies, not shots or sight (a web): it is seen through, a shot flies through it and, fired by the other side
+   * than its owner's, tears it (its damage off the obstacle's health), and a line (TetherSpec) sticks to it.
+   */
+  sieve?: boolean;
 }
 
 export type ObstacleDef =
@@ -1797,6 +1771,8 @@ export interface MatchRules {
    * for a slam only. Hystrix's quills are driven in by a bump as by a slam (BarbsSpec).
    */
   bump: { damage: number; status: readonly StatusSpec[] };
+  /** A body thrown into something sticky (a web, BODY_IMPACT "stick"): held where it hit, no stun of its own. */
+  stick: { damage: number; status: readonly StatusSpec[] };
   /**
    * What a body thrown into something does to it, slam or bump: `structureDamage` to what can be broken (a crate, a
    * wooden barrier, a raised wall, a companion lying as cover), and a crate is sent off at `crateImpulse` m/s.
