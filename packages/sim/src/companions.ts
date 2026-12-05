@@ -692,7 +692,7 @@ export function ripCompanion(ctx: Ctx, owner: ChampionUnit, c: CompanionUnit, sp
 }
 
 /**
- * The swing is over (its end, or something solid): it lies where it stopped as cover for the time it has left, or is
+ * The swing is over (its end, something solid, its owner letting go): it lies where it stopped as cover for the time it has left, or is
  * gone if that ran out on the line. Its owner gone mid-swing, it is gone.
  */
 function endSwing(ctx: Ctx, c: CompanionUnit, ownerGone = false): void {
@@ -720,8 +720,8 @@ function flingCrate(ctx: Ctx, c: CompanionUnit, f: Flight, spec: FlingSpec, o: O
 }
 
 /**
- * One tick of a swing (fling.ts): round its owner as he stands now while he swings it (where he last stood once he has
- * let go). Every enemy on its way takes the blow once and does not stop it, nor do the orb and a crate; anything else
+ * One tick of a swing (fling.ts): round its owner as he stands now while he swings it; broken off where it is once he
+ * lets go of it. Every enemy on its way takes the blow once and does not stop it, nor do the orb and a crate; anything else
  * solid it runs into ends it there. Its cover time runs on meanwhile but cannot end it before the swing does.
  */
 function fly(ctx: Ctx, c: CompanionUnit, enemies: Unit[]): void {
@@ -729,10 +729,11 @@ function fly(ctx: Ctx, c: CompanionUnit, enemies: Unit[]): void {
   const owner = championById(ctx.state, c.owner);
   const spec = owner ? flingOf(owner, f?.slot ?? "secondary", f?.ex) : undefined;
   if (!f || !spec) return endSwing(ctx, c, true);
-  if (owner && owner.yank?.pet === c.id && owner.yank.spin && onField(owner)) {
-    f.px = owner.x;
-    f.pz = owner.z;
-  }
+  // Swung round him as he stands now; let go of (control on him: a stun, a silence, a shove; a portal), the swing is
+  // broken off where it is, and it lies there.
+  if (!owner || owner.yank?.pet !== c.id || !owner.yank.spin || !onField(owner)) return endSwing(ctx, c);
+  f.px = owner.x;
+  f.pz = owner.z;
   c.modeTime = Math.max(0, c.modeTime - ctx.dt);
   f.t = Math.min(1, f.t + ctx.dt / f.duration);
   const p = flightPoint(f, f.t);

@@ -616,37 +616,49 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
     expect(damageTo(ev, s.b)).toBe(fling.onHit.damage);
   });
 
-  it("a stun on him during the latch lets go of the line: the Anchor stays where it lay", () => {
-    const s = scene("grakk", true);
-    place(s.b, 0, 8.5);
-    hook(s, 0, 4.5, 0, 14);
-    s.run(0.5);
-    expect(s.a.yank).not.toBeNull();
-    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 });
-    const ev = s.run(fling.latch + 1);
-    expect(of(ev, "yank").map((e) => e.phase)).toEqual(["lost"]);
-    expect(of(ev, "companionFling")).toHaveLength(0);
-    expect(s.pet.mode).toBe("cover");
-    expect(Math.hypot(s.pet.x, s.pet.z - 4.5)).toBeLessThan(0.01);
-    expect(damageTo(ev, s.b)).toBe(0);
-  });
+  /** What takes the swing out of his hands: a stun, a silence, a shove (each from the enemy). */
+  const controls: Record<string, (s: Scene) => void> = {
+    stun: (s) => applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 }, { source: s.b }),
+    silence: (s) => applyStatus(ctxOf(s.state), s.a, { id: "silence", duration: 0.5 }, { source: s.b }),
+    knockback: (s) => void applyOnHit(ctxOf(s.state), s.a, { damage: 0, knockback: { distance: 3, duration: 0.2 } }, s.b, s.a.x, s.a.z + 1),
+  };
 
-  it("a stun on him while it swings lets go of it: it goes on round where he stood", () => {
-    const s = scene("grakk", true);
-    const mid = on(Math.PI * 0.9, 5);
-    place(s.b, mid.x, mid.z);
-    hook(s, -1, 4.5, -6, -3);
-    toSwing(s);
-    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 });
-    const early = s.run(TICK_DT);
-    // Taken off where he stood (as a shove would): the middle of the swing stays where he was let go of it.
-    const px = s.pet.flight!.px;
-    place(s.a, s.a.x - 3, s.a.z);
-    const ev = [...early, ...throughSwing(s)];
-    expect(of(ev, "yank").map((e) => e.phase)).toEqual(["lost"]);
-    expect(damageTo(ev, s.b)).toBe(fling.onHit.damage);
-    expect(px).toBeCloseTo(-6, 5);
-  });
+  for (const [name, control] of Object.entries(controls)) {
+    it(`a ${name} on him during the latch lets go of the line: nothing is swung, and the Anchor stays where it lay`, () => {
+      const s = scene("grakk", true);
+      const at = on(0, 6);
+      place(s.b, at.x, at.z);
+      hook(s, 0, 4.5, at.x, at.z);
+      s.run(0.4);
+      expect(s.a.yank?.spin).toBe(false);
+      control(s);
+      const ev = s.run(fling.latch + 1);
+      expect(of(ev, "yank").map((e) => e.phase)).toEqual(["lost"]);
+      expect(of(ev, "companionFling")).toHaveLength(0);
+      expect(s.a.yank).toBeNull();
+      expect(s.pet.mode).toBe("cover");
+      expect(Math.hypot(s.pet.x, s.pet.z - 4.5)).toBeLessThan(0.01);
+      expect(damageTo(ev, s.b)).toBe(0);
+    });
+
+    it(`a ${name} on him while it swings breaks the swing off: it stops where it is and lies there, and the enemy further on is not struck`, () => {
+      const s = scene("grakk", true);
+      const later = on(Math.PI * 0.9, 5);
+      place(s.b, later.x, later.z);
+      hook(s, -1, 4.5, -6, -3);
+      toSwing(s);
+      expect(s.a.yank?.spin).toBe(true);
+      const where = { x: s.pet.x, z: s.pet.z };
+      control(s);
+      const ev = s.run(1);
+      expect(of(ev, "yank").map((e) => e.phase)).toEqual(["lost"]);
+      expect(s.a.yank).toBeNull();
+      expect(s.pet.mode).toBe("cover");
+      expect(gap(s.pet, where)).toBeLessThan(fling.speed * TICK_DT * 2);
+      expect(damageTo(ev, s.b)).toBe(0);
+      expect(of(ev, "companionAttack")).toHaveLength(0);
+    });
+  }
 
   describe("with portals (the lab's)", () => {
     const portal = lab.portals[0]!;

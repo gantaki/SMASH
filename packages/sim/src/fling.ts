@@ -128,7 +128,7 @@ export function startYank(ctx: Ctx, owner: ChampionUnit, pet: CompanionUnit, slo
   ctx.events.push({ t: "yank", unit: owner.id, pet: pet.id, phase: "start" });
 }
 
-/** Lets go of a line at once (its owner was taken somewhere else: a portal): a companion still swinging goes on round where he was. */
+/** Lets go of a line at once (its owner was taken somewhere else: a portal): a companion swinging stops where it is. */
 export function letGo(ctx: Ctx, u: ChampionUnit): void {
   if (!u.yank) return;
   ctx.events.push({ t: "yank", unit: u.id, pet: u.yank.pet, phase: "lost" });
@@ -169,7 +169,8 @@ export function updateYank(ctx: Ctx, u: ChampionUnit, rip: (u: ChampionUnit, pet
   const pet = found?.kind === "companion" ? found : undefined;
   const spec = flingOf(u, y.slot, y.ex);
   if (y.spin) {
-    // Swinging it: done when it is (it lies as cover again, or is gone); let go of under control, and it goes on round where he stood.
+    // Swinging it: done when it is (it lies as cover again, or is gone); let go of under control (a stun, a silence,
+    // a shove), and it stops where it is (companions.ts `fly`).
     if (!pet || pet.mode !== "fling" || !onField(pet)) u.yank = null;
     else if (!spec || yankLost(u, pet, true)) {
       u.yank = null;

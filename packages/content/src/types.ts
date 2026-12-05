@@ -313,8 +313,8 @@ export type CompanionInteraction =
    * along the swing): every enemy on its way, once each, without ending it; the orb is struck and a crate is sent on at
    * `cratePush` m/s (faster than it swings, so the crate goes on ahead), and anything else solid ends it. Nothing
    * hurts it while it is on the line (held or swung). Control on the
-   * caster (a stun, a shove, a swallow), or the companion leaving the field, lets go of the line while it holds; in the
-   * swing, the companion goes on round where he stood.
+   * caster (a stun, a silence, a shove, a swallow), or the companion leaving the field, lets go of the line: held, the
+   * companion stays where it lay; swung, the swing is broken off where it is and it lies there.
    * A caster already standing at it (within `stopDistance` and a touch) has nothing to hook: the shot flies on over it
    * (rule 3's set-up).
    */
