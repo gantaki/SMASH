@@ -969,10 +969,13 @@ export class GameView {
     return u.team === this.viewerTeam ? "ghost" : "shimmer";
   }
 
-  /** A double comes apart at (x, z): feathers, a ring, a soft thud (`loud`: 1 for one that was hit). */
-  private popDouble(x: number, z: number, loud: number): void {
-    this.particles.emit(x, 1.1, z, { n: Math.round(36 * loud), spd: 4, up: 0.7, vy: 0.6, col: FEATHERS[0], col2: FEATHERS[1], life: 0.6, size: 0.42, drag: 2.5, grav: 2, jit: 0.5 });
-    this.fx.wave(x, z, 1.3, 0xe9eef5, 0.3);
+  /**
+   * A double comes apart at (x, z): feathers, a ring, a soft thud (`loud`: 1 for one that was hit). `fx` and `p` are the
+   * event's (muted when a champion's module draws the pop itself: its sound stays).
+   */
+  private popDouble(fx: Pick<Fx, "wave">, p: Pick<Particles, "emit">, x: number, z: number, loud: number): void {
+    p.emit(x, 1.1, z, { n: Math.round(36 * loud), spd: 4, up: 0.7, vy: 0.6, col: FEATHERS[0], col2: FEATHERS[1], life: 0.6, size: 0.42, drag: 2.5, grav: 2, jit: 0.5 });
+    fx.wave(x, z, 1.3, 0xe9eef5, 0.3);
     this.sound("companion_death", x, z, 0.5 * loud);
   }
 
@@ -1699,7 +1702,7 @@ export class GameView {
           if (!c) break;
           if (this.doubles.has(c.id)) {
             // A double whose time is up comes apart like one that was hit, quietly.
-            if (!this.hidden.has(c.id)) this.popDouble(e.x, e.z, 0.5);
+            if (!this.hidden.has(c.id)) this.popDouble(fx, p, e.x, e.z, 0.5);
             break;
           }
           const col = this.palette(c, state);
@@ -1741,7 +1744,7 @@ export class GameView {
         case "doublePop": {
           // A double was hit (or spent by a fake-out): a burst of feathers where it stood. No number: it had no health.
           if (this.hidden.has(e.unit)) break;
-          this.popDouble(e.x, e.z, 1);
+          this.popDouble(fx, p, e.x, e.z, 1);
           const c = unit(e.unit);
           if (c && e.by >= 0) overlay.floatText(e.x, 2.6, e.z, t("pop"), c.team === this.viewerTeam ? "#ff9d8f" : "#ffe2b8");
           break;
@@ -1765,7 +1768,7 @@ export class GameView {
           // The one that was hit pops (with a double out, its own pop says so); he stands somewhere else.
           const u = unit(e.unit);
           if (!u) break;
-          if (e.double < 0) this.popDouble(e.x, e.z, 1);
+          if (e.double < 0) this.popDouble(fx, p, e.x, e.z, 1);
           this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
           if (u.team === this.viewerTeam) overlay.floatText(e.toX, 2.9, e.toZ, t("Fake out!"), "#e9eef5", true);
           break;
