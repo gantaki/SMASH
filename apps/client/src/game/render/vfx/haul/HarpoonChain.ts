@@ -1,17 +1,106 @@
-// Haul's Harpoon and Keelhaul (code `haul_harpoon`): a chain of links from his fist to the harpoon, Grakk's chain of
-// links (grakk/parts.ts `beam`) in his colours, tusk-white links over a cold iron glow. It pays out behind the harpoon
-// in flight (the links ride with it), stays on whoever it drags or throws over him for as long as they are moved, and
-// on his Anchor while the line holds it and while he swings it round; then it is reeled back into his fist. Driven
-// from the state every frame (index.ts): nothing is spent on a Haul who throws no harpoon.
+// Haul's Harpoon and Keelhaul (code `haul_harpoon`): a heavy chain of iron links from his fist to the harpoon, the iron
+// of his Anchor (his dark tone) with a worn pale shine along each link, so it reads on a dark floor, and a soft dark
+// shadow round it, so it reads on a pale one. Links alternate face-on (an oval ring) and edge-on (a bar), as Grakk's chain
+// does, but solid: normal blend, shaded round like a bar of metal (no bands, no outline). It pays out behind the
+// harpoon in flight (the links ride with it), stays on whoever it drags or throws over him for as long as they are
+// moved, and on his Anchor while the line holds it and while he swings it round; then it is reeled back into his
+// fist. Driven from the state every frame (index.ts): nothing is spent on a Haul who throws no harpoon.
 
 import * as THREE from "three";
 import type { RGB } from "../../gfx.ts";
 import type { Kit } from "../kit.ts";
-import { earthPalette } from "../earth.ts";
-import { aimLine, beam, type Strip } from "../grakk/parts.ts";
 
 /** The chain: width (m), link length (m), how fast it is reeled back in once let go (m/s), its least length before it goes (m). */
-const CHAIN = { width: 0.2, link: 0.3, reel: 30, gone: 0.15 };
+const CHAIN = { width: 0.42, link: 0.5, reel: 30, gone: 0.15 };
+/** How dark the shadowed side of a link is (of his iron), how pale its shine (toward his light colour and signature), how dark and strong the shadow round it. */
+const IRON = { deep: 0.38, shine: 0.45, halo: 0.25, haloA: 0.35 };
+
+/** A strip from its tail (v = 0, his fist) to its head (v = 1), turned to face the camera. */
+const CHAIN_VERT = /* glsl */ `
+uniform vec3 uHead, uDir; uniform float uLen, uW;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec3 c = uHead - uDir * (1.0 - uv.y) * uLen;
+  vec3 side = normalize(cross(uDir, normalize(cameraPosition - c)));
+  gl_Position = projectionMatrix * viewMatrix * vec4(c + side * (uv.x - 0.5) * uW, 1.0);
+}`;
+
+/**
+ * Links uLink m long counted from his fist (uScroll slides them), alternately an oval ring seen face-on, as wide as the
+ * chain, and a bar seen edge-on that runs into the rings on either side. Each is a round bar of iron: dark at its
+ * sides, its own iron across, a pale worn shine along its crown. Round them, a soft dark shadow, so they stand off a
+ * pale floor (no outline: it fades out from them).
+ */
+const CHAIN_FRAG = /* glsl */ `
+uniform vec3 uIron, uDeep, uShine, uHalo; uniform float uLink, uScroll, uLen, uFade, uHaloA;
+varying vec2 vUv;
+void main() {
+  float x = (vUv.x - 0.5) * 2.0;
+  float a = abs(x);
+  float k = (vUv.y * uLen + uScroll) / uLink;
+  float f = fract(k) - 0.5;
+  float aa = max(fwidth(k), 1e-4);
+  float q;
+  float cover;
+  float near;
+  if (mod(floor(k), 2.0) < 1.0) {
+    float d = length(vec2(f / 0.66, x / 0.9));
+    q = abs(d - 0.68) / 0.3;
+    cover = 1.0 - smoothstep(1.0 - aa * 8.0, 1.0, q);
+    near = abs(d - 0.68) - 0.3;
+  } else {
+    q = a / 0.4;
+    float len = abs(f) - 0.62;
+    cover = (1.0 - smoothstep(1.0 - aa * 6.0, 1.0, q)) * (1.0 - smoothstep(-aa * 2.0, 0.0, len));
+    near = max(a - 0.4, len * 0.6);
+  }
+  float rim = sqrt(max(0.0, 1.0 - q * q));
+  vec3 iron = mix(uDeep, uIron, rim);
+  iron = mix(iron, uShine, pow(rim, 10.0) * 0.7);
+  float halo = (1.0 - smoothstep(0.0, 0.32, near)) * uHaloA;
+  gl_FragColor = vec4(mix(uHalo, iron, cover), max(cover, halo) * uFade);
+  #include <colorspace_fragment>
+}`;
+
+/** One quad: the shaders lay it out. */
+const QUAD = new THREE.PlaneGeometry(1, 1, 1, 1);
+
+type Strip = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+
+/** A chain in the colours of `col` (his light colour, his dark one: the iron) and `hex` (his signature, in its shine). */
+function chainStrip(col: [RGB, RGB], hex: THREE.ColorRepresentation): Strip {
+  const iron = new THREE.Color(col[1][0], col[1][1], col[1][2]);
+  const light = new THREE.Color(col[0][0], col[0][1], col[0][2]);
+  const sign = new THREE.Color(hex);
+  const m = new THREE.Mesh(
+    QUAD,
+    new THREE.ShaderMaterial({
+      vertexShader: CHAIN_VERT,
+      fragmentShader: CHAIN_FRAG,
+      uniforms: {
+        uHead: { value: new THREE.Vector3() },
+        uDir: { value: new THREE.Vector3(0, 0, 1) },
+        uLen: { value: 0.01 },
+        uW: { value: CHAIN.width },
+        uLink: { value: CHAIN.link },
+        uScroll: { value: 0 },
+        uFade: { value: 1 },
+        uIron: { value: iron },
+        uDeep: { value: iron.clone().multiplyScalar(IRON.deep) },
+        uShine: { value: iron.clone().lerp(light.clone().lerp(sign, 0.4), IRON.shine) },
+        uHalo: { value: iron.clone().multiplyScalar(IRON.halo) },
+        uHaloA: { value: IRON.haloA },
+      },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  m.frustumCulled = false;
+  m.renderOrder = 3;
+  return m;
+}
 /** Heights (m): his fist, the harpoon in flight (the view's 1.15), a body held on it, his Anchor. */
 const FIST_Y = 1.35;
 const SHOT_Y = 1.15;
@@ -46,8 +135,7 @@ export class HarpoonChain {
   hold(owner: number, x: number, z: number, end: ChainEnd, col: [RGB, RGB], hex: THREE.ColorRepresentation, time: number): void {
     let l = this.lines.get(owner);
     if (!l) {
-      const strip = beam(earthPalette(col, hex), CHAIN.width, { chain: true, link: CHAIN.link, taper: 0, gain: 1.1 });
-      strip.frustumCulled = false;
+      const strip = chainStrip(col, hex);
       this.kit.group.add(strip);
       this.lines.set(owner, (l = { strip, end: new THREE.Vector3(end.x, end.y, end.z), len: 0, scroll: 0, held: true }));
     }
@@ -90,8 +178,9 @@ export class HarpoonChain {
     l.scroll -= l.len - was;
     const head = this.fist.clone().addScaledVector(this.dir, l.len);
     if (len >= 0) l.end.copy(head);
-    aimLine(l.strip, head, this.dir, l.len, 0, time);
     const u = l.strip.material.uniforms;
+    (u.uHead!.value as THREE.Vector3).copy(head);
+    (u.uDir!.value as THREE.Vector3).copy(this.dir);
     u.uLen!.value = Math.max(0.01, l.len);
     u.uScroll!.value = l.scroll;
     u.uFade!.value = 1;

@@ -100,7 +100,7 @@ export const haul: Champion = {
         // and at the size it swells to in his fist over the wind-up (×1.3, haul_clips.py), so it does not shrink as it goes.
         visual: { core: TUSK, glow: ICE, size: 2.85, shape: "prop", prop: "haul_harpoon", spin: false },
         // A chain of iron links from his fist to the harpoon in flight, to whoever it drags and to his Anchor while he
-        // holds and swings it (vfx/haul/HarpoonChain.ts, Grakk's chain in his colours).
+        // holds and swings it (vfx/haul/HarpoonChain.ts, heavy links of his Anchor's iron).
         vfx: { code: "haul_harpoon" },
         color: ICE,
         sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
