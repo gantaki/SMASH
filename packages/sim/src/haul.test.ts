@@ -512,15 +512,16 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
     // A full circle reaches the cursor's distance at the cursor's side, then holds it the rest of the way.
     const full = planFlight(owner, pet, exFling, "secondary", true, { x: 0, z: 4 });
     expect(full.a1 - full.a0).toBeCloseTo(-2 * Math.PI, 5);
-    // The bend is over this share of its time in (it goes at one pace: its bending spiral's share of its length).
-    const turned = Math.abs(full.a1 - full.a0) * full.bendAt * (full.r0 + full.r1) / 2;
-    const at = flightPoint(full, Math.hypot(turned, full.r1 - full.r0) / flightLength(full));
+    // The bend is over this share of its time in (it goes at one pace: its bending spiral's share of its length, which
+    // is all but the round at r1 after it).
+    const rest = Math.abs(full.a1 - full.a0) * (1 - full.bendAt) * full.r1;
+    const at = flightPoint(full, (flightLength(full) - rest) / flightLength(full));
     expect(Math.hypot(at.x, at.z)).toBeCloseTo(4, 5);
     expect(at.x).toBeCloseTo(0, 5);
     expect(flightLength(full) / fling.speed).toBeCloseTo(full.duration, 5);
   });
 
-  it("goes at one pace along its whole way, the bend included: a short turn with a long bend, a full circle that bends at once, a bend with no turn", () => {
+  it("goes at one pace along its whole way, the bend included: a short turn with a long bend, a full circle that bends at once, a bend with no turn, a bend that turns far", () => {
     const owner = { x: 0, z: 0, face: 0 };
     const pet = { x: 6, z: 0, radius: anchor.radius };
     const cases = [
@@ -530,6 +531,8 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
       // The cursor on the very line from him through it, nearer: no turn to bend over (a full circle, and none at all).
       planFlight(owner, pet, exFling, "secondary", true, { x: 3.5, z: 0 }),
       planFlight(owner, pet, fling, "secondary", false, { x: 3.5, z: 0 }),
+      // A quarter round that bends all the way in as it goes: its radius changes the pace an angle is gone at.
+      planFlight(owner, pet, fling, "secondary", false, { x: 0, z: 3.5 }),
     ];
     for (const f of cases) {
       const n = 400;
@@ -544,8 +547,15 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
       }
       // As long as it says it is, and never faster than its pace in any stretch of it.
       expect(walked).toBeCloseTo(flightLength(f), 1);
-      expect(most).toBeLessThan((flightLength(f) / n) * 1.25);
+      expect(most).toBeLessThan((flightLength(f) / n) * 1.05);
       expect(f.duration).toBeCloseTo(flightLength(f) / fling.speed, 5);
+    }
+    // All bend and no turn: straight in, and its last blow is struck straight in too, not round.
+    const straight = cases[4]!;
+    for (const t of [0.5, 0.99, 1]) {
+      const p = flightPoint(straight, t);
+      expect(p.dx).toBeCloseTo(-1, 5);
+      expect(p.dz).toBeCloseTo(0, 5);
     }
   });
 

@@ -43,24 +43,51 @@ const wrap = (a: number): number => {
 };
 
 
+/** Steps the bend (a spiral) is measured in, to go along it at one pace (numerical). */
+const BEND_STEPS = 32;
+
+/** How fast the bend's way grows with `u`, how far through the bend it is (0..1): its radius grows as its angle turns. */
+function bendRate(f: Flight, u: number): number {
+  const round = Math.abs(f.a1 - f.a0) * f.bendAt;
+  return Math.hypot((f.r0 + (f.r1 - f.r0) * u) * round, f.r1 - f.r0);
+}
+
+/** The length of the bend's way, in metres, measured in BEND_STEPS. */
+function bendLength(f: Flight): number {
+  let len = 0;
+  for (let i = 0; i < BEND_STEPS; i++) len += (bendRate(f, i / BEND_STEPS) + bendRate(f, (i + 1) / BEND_STEPS)) / (2 * BEND_STEPS);
+  return len;
+}
+
+/** How far through the bend (`u`, 0..1) it is once it has gone `s` metres along it, measured as bendLength measures. */
+function bentAfter(f: Flight, s: number): number {
+  let gone = 0;
+  for (let i = 0; i < BEND_STEPS; i++) {
+    const step = (bendRate(f, i / BEND_STEPS) + bendRate(f, (i + 1) / BEND_STEPS)) / (2 * BEND_STEPS);
+    if (gone + step >= s) return (i + (step > 1e-12 ? (s - gone) / step : 1)) / BEND_STEPS;
+    gone += step;
+  }
+  return 1;
+}
+
 /** The length of a swing's two parts, in metres: the bending part (a spiral, as round and as far in or out as it goes) and the rest (round at `r1`). */
 function parts(f: Flight): { bend: number; rest: number } {
-  const turn = Math.abs(f.a1 - f.a0);
-  const round = turn * f.bendAt * (f.r0 + f.r1) / 2;
-  return { bend: Math.hypot(round, f.r1 - f.r0), rest: turn * (1 - f.bendAt) * f.r1 };
+  return { bend: bendLength(f), rest: Math.abs(f.a1 - f.a0) * (1 - f.bendAt) * f.r1 };
 }
 
 /**
  * How far round its turn (`k`, 0..1) a swing is `t` (0..1) of its time in, and how far through its bend (`bent`, 0..1:
  * its radius is that share of the way from `r0` to `r1`): at one pace over its whole length. The bend is timed by its
- * own length, not by its share of the turn, so one with no turn to speak of (the cursor on the line from him through
- * it, a full circle) still goes in or out at that pace, at the start, rather than jumping.
+ * own length and gone along by the way covered, so one with no turn to speak of (the cursor on the line from him
+ * through it, a full circle) still goes in or out at that pace, at the start, rather than jumping, and one that turns
+ * far while it bends keeps the pace too.
  */
 function progressAt(f: Flight, t: number): { k: number; bent: number } {
   const { bend, rest } = parts(f);
   const share = bend + rest > 1e-9 ? bend / (bend + rest) : 1;
   if (t <= share) {
-    const bent = share > 1e-9 ? t / share : 1;
+    // Along the spiral by the way gone, not by its angle: its radius changes the pace an angle is gone at.
+    const bent = share > 1e-9 ? bentAfter(f, (t / share) * bend) : 1;
     return { k: f.bendAt * bent, bent };
   }
   return { k: f.bendAt + (1 - f.bendAt) * ((t - share) / Math.max(1e-9, 1 - share)), bent: 1 };
@@ -110,7 +137,8 @@ export function flightPoint(f: Flight, t: number): { x: number; z: number; dx: n
   const r = f.r0 + (f.r1 - f.r0) * bent;
   const s = Math.sign(turn) || 1;
   // Round the circle (by its radius a radian), and out or in by as much as its radius grows a radian while it bends.
-  const bending = bent < 1;
+  // (A swing that is all bend ends going the way the bend goes, not round: its last blow is struck that way.)
+  const bending = bent < 1 || f.bendAt >= 1 - 1e-9;
   const roundBy = Math.abs(turn) * f.bendAt;
   let dx: number;
   let dz: number;
