@@ -697,6 +697,8 @@ export function ripCompanion(ctx: Ctx, owner: ChampionUnit, c: CompanionUnit, sp
  */
 function endSwing(ctx: Ctx, c: CompanionUnit, ownerGone = false): void {
   c.flight = null;
+  // Nothing could take hold of it on the line: a shove set on it meanwhile is not played out after.
+  c.forced = null;
   if (ownerGone || c.modeTime <= 0) return leave(ctx, c);
   c.mode = "cover";
   c.vx = c.vz = 0;

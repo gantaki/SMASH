@@ -321,6 +321,19 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
     expect(of(rip, "companionFling").map((e) => e.full)).toEqual([false]);
   });
 
+  it("only while it lies as cover: through one still being thrown (R's wind-up), the harpoon flies on to the enemy behind it", () => {
+    const s = scene("grakk", true);
+    place(s.a, -6, 4.5);
+    place(s.b, 4, 4.5);
+    layAnchor(s, -1, 4.5);
+    Object.assign(s.pet, { mode: "roll", modeTime: 5, rollX: 0, rollZ: 1, travel: 5 });
+    s.press(0, "secondary", 4, 4.5);
+    const ev = s.run(1.2);
+    expect(of(ev, "yank")).toHaveLength(0);
+    expect(of(ev, "companionInteract")).toHaveLength(0);
+    expect(damageTo(ev, s.b)).toBe(harpoon.onHit.damage);
+  });
+
   it("cannot run out of its cover time on the line: hooked with a moment left, it is still swung, and gone only once the swing is over", () => {
     const s = scene("grakk", true);
     const far = on(0, 5);
@@ -361,6 +374,25 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
     // ...and it runs out there like any cover.
     s.run(s.pet.modeTime + 0.1);
     expect(s.pet.dead).toBe(true);
+  });
+
+  it("a shove set on it while it swings is not played out after: it lies where the swing ended", () => {
+    const s = scene("grakk", true);
+    place(s.b, 14, -14);
+    hook(s, -1, 4.5, -6, 12);
+    toSwing(s);
+    // Whatever moves a body, set on it mid-swing (nothing takes hold of it there).
+    place(s.b, 0, -10);
+    applyOnHit(ctxOf(s.state), s.b, { damage: 0, knockback: toss }, s.a, s.b.x - 1, s.b.z);
+    expect(s.b.forced).not.toBeNull();
+    s.pet.forced = { ...s.b.forced! };
+    s.b.forced = null;
+    for (let i = 0; i < Math.round(3 / TICK_DT) && s.pet.mode === "fling"; i++) s.run(TICK_DT);
+    expect(s.pet.mode).toBe("cover");
+    const at = { x: s.pet.x, z: s.pet.z };
+    s.run(0.5);
+    expect(s.pet.forced).toBeNull();
+    expect(gap(s.pet, at)).toBeLessThan(0.05);
   });
 
   it("nothing hurts it on the line: not while it is held, nor while it swings", () => {

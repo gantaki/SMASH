@@ -163,6 +163,15 @@ export function casterIsThere(owner: Unit, pet: Unit, inter: CompanionInteractio
   return passes && Math.hypot(owner.x - pet.x, owner.z - pet.z) <= inter.stopDistance + rules.projectile.companionTouchPad;
 }
 
+/**
+ * Whether a shot can take hold of its caster's companion as its interaction would: a fling only hooks it lying as cover,
+ * on a free line (fling.ts); otherwise the shot flies on past it (one still being thrown, or swung).
+ */
+function canHook(owner: Unit, pet: Unit, inter: CompanionInteraction): boolean {
+  if (inter.kind !== "fling") return true;
+  return pet.kind === "companion" && liesAsCover(pet) && !(owner.kind === "champion" && owner.yank);
+}
+
 /** What a champion's companion is commanded to do. */
 const petCommand = (owner: { champion: string }) => getChampion(owner.champion).companion?.command;
 
@@ -355,7 +364,7 @@ export function updateProjectiles(ctx: Ctx): void {
           endProjectile(ctx, i, "hit");
           continue;
         }
-      } else if (pet && !pet.dead && !flyOn && !casterIsThere(owner, pet, inter) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
+      } else if (pet && !pet.dead && !flyOn && !casterIsThere(owner, pet, inter) && canHook(owner, pet, inter) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
         if (inter.kind === "split") {
           const base = Math.atan2(p.vx, p.vz);
@@ -373,7 +382,7 @@ export function updateProjectiles(ctx: Ctx): void {
         } else if (inter.kind === "fling") {
           // Hooked where it lies: the line holds it, and he swings it round when it has held long enough (fling.ts).
           const by = slotOfAbility(owner, p.abilityId);
-          if (by && liesAsCover(pet) && !owner.yank) startYank(ctx, owner, pet, by.slot, by.ex, inter);
+          if (by) startYank(ctx, owner, pet, by.slot, by.ex, inter);
           endProjectile(ctx, i, "hook");
         }
         continue;

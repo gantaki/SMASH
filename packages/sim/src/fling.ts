@@ -142,8 +142,9 @@ function yankLost(u: ChampionUnit, pet: CompanionUnit | undefined, spinning: boo
 }
 
 /**
- * Whether `c` is on its owner's line for a fling: held through the latch or swung round (let go of mid-swing too, while
- * it goes on round). Nothing hurts it meanwhile (combat.ts `hurt`): the swing is not cut short by a stray shot.
+ * Whether `c` is on its owner's line for a fling: held through the latch or swung round (let go of mid-swing, until its
+ * next tick lays it down where it is). Nothing hurts it meanwhile (combat.ts `hurt`): the swing is not cut short by a
+ * stray shot.
  */
 export function onLine(state: MatchState, c: CompanionUnit): boolean {
   if (c.dead) return false;

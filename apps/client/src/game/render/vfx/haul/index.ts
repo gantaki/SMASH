@@ -4,7 +4,7 @@
 // Each part answers to its ability's `vfx.code` (codes.ts), not to his name: whoever carries the code gets the effect.
 // What is drawn on a unit hides with it in the fog.
 
-import { abilityById, getChampion } from "@smash/content";
+import { abilityById, anchor, getChampion } from "@smash/content";
 import { abilityOf, statusStrength, type ChampionUnit, type SimEvent } from "@smash/sim";
 import type { ChampionFxFactory, FxCtx } from "../kits.ts";
 import { BellySlide } from "./BellySlide.ts";
@@ -59,7 +59,7 @@ export const haulFx: ChampionFxFactory = (kit) => {
       if (pet && !pet.dead && !c.hidden.has(pet.id)) {
         const q = c.pos(pet);
         // Made fast to its eye, where the model has it (anchorLay.ts): pulled over, then swung by it.
-        if (pet.kind === "companion") return anchorEye(anchorLay(pet, q.x, q.z, pet.face, anchorLine(c.state.units, pet, c.pos)));
+        if (pet.kind === "companion" && getChampion(u.champion).companion?.id === anchor.id) return anchorEye(anchorLay(pet, q.x, q.z, pet.face, anchorLine(c.state.units, pet, c.pos)));
         return { x: q.x, y: CHAIN_HEIGHTS.pet, z: q.z };
       }
       return null;
@@ -116,7 +116,7 @@ export const haulFx: ChampionFxFactory = (kit) => {
           if (end) {
             const p = c.pos(u);
             const { col, hex } = c.palette(u.id);
-            chain.hold(u.id, p.x, p.z, end, col, hex, c.time);
+            chain.hold(u.id, p.x, p.z, end, col, hex);
           }
         }
         if (hasCode(u.champion, "haul_blubber")) {
@@ -128,7 +128,7 @@ export const haulFx: ChampionFxFactory = (kit) => {
       chain.frame((id) => {
         const u = c.state.units.find((o) => o.id === id);
         return u && !u.dead && !c.hidden.has(id) ? c.pos(u) : null;
-      }, c.time, dt);
+      }, dt);
       slide.retain(sliding);
       blubber.retain(seen);
       spray.step(dt);

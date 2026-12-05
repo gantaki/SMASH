@@ -17,7 +17,7 @@ const EYE_Y = 1.54;
 /** From its middle to its eye, scaled (m). */
 const MID_TO_EYE = (EYE_Y - MID_Y) * ANCHOR_SCALE;
 /** Its middle's height standing on its crown, and flying (hip high), and whirled overhead (m). */
-const STAND_Y = MID_Y * ANCHOR_SCALE;
+export const STAND_Y = MID_Y * ANCHOR_SCALE;
 const FLY_Y = 0.5;
 const WHIRL_Y = 2;
 /** Laid flat, crown ahead of where it points (radians about its own x). */

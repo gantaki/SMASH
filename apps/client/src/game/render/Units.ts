@@ -18,7 +18,7 @@ import { Ragdoll, collapse, type DeadBody, type Impulse, type RagdollWorld } fro
 import { installShedMask, type ShedMask } from "./quillShed.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { WispBody } from "./vfx/Wisp.ts";
-import { ANCHOR_SCALE, anchorLay, anchorOrigin, type AnchorLine } from "./anchorLay.ts";
+import { ANCHOR_SCALE, STAND_Y, anchorLay, anchorOrigin, type AnchorLine } from "./anchorLay.ts";
 
 export interface Pose {
   x: number;
@@ -1904,7 +1904,7 @@ export class CompanionView {
   /** The Anchor: the links lying beside it (hidden once it is off its crown), how far it is tipped, its middle's height. */
   private readonly loose: THREE.Object3D[] = [];
   private tip = 0;
-  private lift = 0.84 * ANCHOR_SCALE;
+  private lift = STAND_Y;
   private readonly seed: number;
   /** Clip playback when the companion has an animated model (the Hound, the Owl), else null. */
   private animator: Animator | null = null;

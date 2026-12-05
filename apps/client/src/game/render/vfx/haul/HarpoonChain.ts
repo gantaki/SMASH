@@ -133,11 +133,12 @@ export class HarpoonChain {
   private readonly lines = new Map<number, Line>();
   private readonly fist = new THREE.Vector3();
   private readonly dir = new THREE.Vector3();
+  private readonly head = new THREE.Vector3();
 
   constructor(private readonly kit: Kit) {}
 
   /** Haul `owner` drawn at (x, z) holds the chain on `end` this frame. */
-  hold(owner: number, x: number, z: number, end: ChainEnd, col: [RGB, RGB], hex: THREE.ColorRepresentation, time: number): void {
+  hold(owner: number, x: number, z: number, end: ChainEnd, col: [RGB, RGB], hex: THREE.ColorRepresentation): void {
     let l = this.lines.get(owner);
     if (!l) {
       const strip = chainStrip(col, hex);
@@ -146,11 +147,11 @@ export class HarpoonChain {
     }
     l.end.set(end.x, end.y, end.z);
     l.held = true;
-    this.draw(l, x, z, Math.hypot(end.x - x, end.z - z) < 1e-3 ? 0 : Math.atan2(end.x - x, end.z - z), -1, time);
+    this.draw(l, x, z, Math.hypot(end.x - x, end.z - z) < 1e-3 ? 0 : Math.atan2(end.x - x, end.z - z), -1);
   }
 
   /** Every frame, after the holds: a chain not held this frame is reeled into the fist of `at(owner)` and goes. */
-  frame(at: (id: number) => { x: number; z: number } | null, time: number, dt: number): void {
+  frame(at: (id: number) => { x: number; z: number } | null, dt: number): void {
     for (const [owner, l] of this.lines) {
       if (l.held) {
         l.held = false;
@@ -163,13 +164,13 @@ export class HarpoonChain {
       }
       // Reeled in: the far end comes back along the chain to his fist.
       const face = Math.atan2(l.end.x - o.x, l.end.z - o.z);
-      this.draw(l, o.x, o.z, face, Math.max(0, l.len - CHAIN.reel * dt), time);
+      this.draw(l, o.x, o.z, face, Math.max(0, l.len - CHAIN.reel * dt));
       if (l.len <= CHAIN.gone) this.drop(owner);
     }
   }
 
   /** Lays the chain from his fist (at x, z, facing `face`) to its end, or `len` metres toward it (−1: all the way). */
-  private draw(l: Line, x: number, z: number, face: number, len: number, time: number): void {
+  private draw(l: Line, x: number, z: number, face: number, len: number): void {
     const fx = Math.sin(face);
     const fz = Math.cos(face);
     // His right fist, a little ahead of him and to his side.
@@ -181,7 +182,7 @@ export class HarpoonChain {
     l.len = len < 0 ? full : Math.min(full, len);
     // Its links ride with the far end: paid out, they go out with it; reeled in, they come back.
     l.scroll -= l.len - was;
-    const head = this.fist.clone().addScaledVector(this.dir, l.len);
+    const head = this.head.copy(this.fist).addScaledVector(this.dir, l.len);
     if (len >= 0) l.end.copy(head);
     const u = l.strip.material.uniforms;
     (u.uHead!.value as THREE.Vector3).copy(head);
@@ -206,7 +207,7 @@ export class HarpoonChain {
 
   /** Made up, for vfx/warm.ts: one chain held, so its shader compiles. */
   warm(col: [RGB, RGB], hex: THREE.ColorRepresentation): void {
-    this.hold(-1, 0, 0, { x: 0, y: SHOT_Y, z: 4 }, col, hex, 0);
+    this.hold(-1, 0, 0, { x: 0, y: SHOT_Y, z: 4 }, col, hex);
   }
 }
 
