@@ -1,4 +1,4 @@
-// In-match text chat, bottom left. Enter opens it, Shift+Enter opens it to your team only, Tab switches the channel,
+// In-match text chat, bottom left. Enter opens it to your team, Shift+Enter to everyone, Tab switches the channel,
 // Enter sends, Esc closes. Closed, it shows the last few messages for a few seconds; open, the whole log.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -18,12 +18,11 @@ const focusIsFree = (): boolean => {
 
 export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; enabled: boolean; onSend(channel: ChatChannel, text: string): void }) {
   const [open, setOpen] = useState(false);
-  const [channel, setChannel] = useState<ChatChannel>("all");
+  const [channel, setChannel] = useState<ChatChannel>("team");
   const [draft, setDraft] = useState("");
   const [now, setNow] = useState(() => performance.now());
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
-  const lastChannel = useRef<ChatChannel>("all");
   // The same flood guard the other side applies: a message it would drop is not sent, and stays in the field.
   const limiter = useRef(createChatLimiter());
 
@@ -37,7 +36,7 @@ export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; e
       if (e.code !== "Enter" && e.code !== "NumpadEnter") return;
       if (!focusIsFree()) return;
       e.preventDefault();
-      setChannel(e.shiftKey ? "team" : lastChannel.current);
+      setChannel(e.shiftKey ? "all" : "team");
       setOpen(true);
     };
     window.addEventListener("keydown", onKey);
@@ -80,7 +79,6 @@ export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; e
       const text = sanitizeChatText(draft);
       if (text) {
         if (!limiter.current.take(performance.now())) return;
-        lastChannel.current = channel;
         onSend(channel, text);
       }
       close();

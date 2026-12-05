@@ -169,7 +169,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "held: what every button does (with Shift: the EX versions); or rest the pointer on a button":
     "удерживать: что делает каждая кнопка (с Shift — EX-версии); или наведите курсор на кнопку",
   pause: "пауза",
-  "chat: Shift+Enter for your team only, Tab switches the channel": "чат: Shift+Enter — только для команды, Tab меняет канал",
+  "chat to your team; Shift+Enter: to everyone, Tab switches the channel": "чат команды; Shift+Enter — чат для всех, Tab меняет канал",
   sound: "звук",
   music: "музыка",
   "How to play": "Как играть",
