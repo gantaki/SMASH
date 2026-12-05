@@ -315,6 +315,8 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
       ctx.events.push({ t: "companionCarry", unit: u.id, x: u.x, z: u.z });
     }
   }
+  // A slide held to go on ends when its key is let go of, once its shortest slide is over (ScurryAbility.held).
+  if (S.least !== undefined && S.total - S.time >= S.least - 1e-9 && !u.held.includes(S.slot)) S.time = 0;
   if (S.time <= 0) u.scurry = null;
 }
 
@@ -522,7 +524,8 @@ function magazine(ctx: Ctx, u: ChampionUnit): void {
 function weapon(ctx: Ctx, u: ChampionUnit): void {
   const a = abilityOf(u, "primary");
   const w = u.weapon;
-  if (a?.kind === "cone" && a.combo && w.chain > 0 && (w.idle += ctx.dt) > a.combo.window) w.chain = 0;
+  // (Not during a swing's own wind-up: a swing started inside the window lands the chain's blow, as its weapon showed.)
+  if (a?.kind === "cone" && a.combo && w.chain > 0 && u.cast?.slot !== "primary" && (w.idle += ctx.dt) > a.combo.window) w.chain = 0;
   // (Not during its own wind-up: a blow started plain lands plain, and what its telegraph showed.)
   if (a?.kind !== "smash" || !a.charges || hasStatus(u, "empowered") || u.cast?.slot === "primary") return;
   w.charge = Math.min(a.charges.every, w.charge + ctx.dt);

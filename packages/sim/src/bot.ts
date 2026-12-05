@@ -36,6 +36,8 @@ import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, o
 const EDGE_MARGIN = 3.5;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
 const ROLL_OVERSHOOT = 1.5;
+/** How near the point a held slide was aimed at the bot lets go (numerical: it moves a step a tick). */
+const SLIDE_SLACK = 0.4;
 /** Slack on a charge's planned share (numerical: the hold grows a tick at a time). */
 const CHARGE_SLACK = 0.02;
 const OBSTACLE_MARGIN = 1.1;
@@ -460,6 +462,15 @@ function holdCharges(state: MatchState, b: ChampionUnit, input: PlayerInput): vo
   if (c && a?.kind === "dash" && a.charge) {
     const want = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(input.aim.x - b.x, input.aim.z - b.z)));
     if (chargedLength(a.minRange, a.maxRange, castChargeShare(state, b)) < want - CHARGE_SLACK * (a.maxRange - a.minRange)) held.add(c.slot);
+  }
+  // A slide held to go on (ScurryAbility.held): pressed, then held while the point it was aimed at is still ahead.
+  for (const slot of input.press) if (kitAbility(b, slot, input.ex.includes(slot))?.kind === "scurry") held.add(slot);
+  const S = b.scurry;
+  const slide = S ? abilityOf(b, S.slot) : undefined;
+  if (S && slide?.kind === "scurry" && slide.held) {
+    const speed = Math.hypot(S.vx, S.vz);
+    const ahead = speed > 1e-6 ? ((input.aim.x - b.x) * S.vx + (input.aim.z - b.z) * S.vz) / speed : 0;
+    if (ahead > SLIDE_SLACK) held.add(S.slot);
   }
   // Its boulder curling up: held until its roll reaches past the nearest enemy.
   const pet = companionOf(state, b);

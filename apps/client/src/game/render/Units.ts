@@ -9,6 +9,7 @@ import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
+import { WeaponGlow } from "./weaponGlow.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
 import type { Particles } from "./Particles.ts";
@@ -48,6 +49,8 @@ const HELD_HEIGHT = 2.75;
 const HELD_SIZE = 0.2;
 const HELD_COLOR = { crate: 0xb5803c, ally: 0xffffff, companion: 0xaeeaff } as const;
 const SWING_TIME = 0.22;
+/** The weapon's glow (render/weaponGlow.ts) is its basic attack's colour, this much of the way to white. */
+const GLOW_WHITE = new THREE.Color(0xffffff);
 /** A roll tumbles the body about this height (the middle of it), and how fast: slower while it spins up, then with the ground. */
 const TUMBLE_HEIGHT = 0.95;
 const TUMBLE_SPIN = 14;
@@ -1195,6 +1198,10 @@ export class ChampionView {
   private readonly rig: Rig;
   /** Clip playback for an animated model, or null for pivots driven in code. */
   private readonly animator: Animator | null;
+  /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
+  private readonly weaponGlow: WeaponGlow | null;
+  /** A slide clip playing (`slide` in characters.ts): its name and the share of it where he gets up. */
+  private slideClip: { clip: string; at: number } | null = null;
   /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
   private clipFor: string | null = null;
   /** The channel, dash or brace seen last frame, to let its held pose go when it ends. */
@@ -1324,6 +1331,10 @@ export class ChampionView {
       this.root.add(this.held);
     }
     addInk(this.body, inkMaterial());
+    // After the outline: a glow has none.
+    const glowBone = this.rig.anim?.setup.glow;
+    const primary = this.champion.abilities.primary;
+    this.weaponGlow = glowBone && primary ? WeaponGlow.build(this.rig.anim!.root, glowBone, new THREE.Color(primary.color).lerp(GLOW_WHITE, 0.55)) : null;
     // After the outline: a quill this thin is not lined.
     this.stuck = buildStuck(this.body);
     const ult = this.champion.abilities.ultimate;
@@ -1399,6 +1410,30 @@ export class ChampionView {
     const entry = abilityClip(this.rig.anim?.setup, a.id);
     if (!this.animator || !entry) return;
     this.animator.play(clip ?? entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)), hold });
+  }
+
+  /**
+   * The weapon in hand lit while the basic attack's chain has its last swing ready (ConeAbility.combo): charged up with
+   * sparks drawn into the fist, then a steady glow until the swing (it flashes out) or the chain running out (it fades).
+   */
+  private glowWeapon(u: ChampionUnit, glow: WeaponGlow, dt: number): void {
+    const a = abilityOf(u, "primary");
+    const combo = a?.kind === "cone" ? a.combo : undefined;
+    glow.update(!!combo && !u.dead && u.weapon.chain === combo.every - 1, !!combo && u.weapon.idle <= combo.window, dt);
+    if (glow.charging < 0 || Math.random() > dt * 70) return;
+    this.rig.arm.getWorldPosition(this.tmp);
+    const ang = Math.random() * TAU;
+    const r = 0.7;
+    this.particles.emit(this.tmp.x + Math.cos(ang) * r, this.tmp.y + rand(-0.2, 0.4), this.tmp.z + Math.sin(ang) * r, {
+      spd: 3.4,
+      dx: -Math.cos(ang),
+      dz: -Math.sin(ang),
+      cone: 0,
+      col: this.pcol[0],
+      col2: this.pcol[1],
+      life: 0.18,
+      size: 0.26,
+    });
   }
 
   /** A scurry the model draws as a slide on its body (Haul's Belly Slide, `slide` in characters.ts). */
@@ -1526,11 +1561,18 @@ export class ChampionView {
           const windUp = u.cast ? Math.max(u.cast.total, a.kind === "dash" && a.charge ? a.charge.time : 0) : 0;
           // A slide on the body is fitted so the scurry ends where its clip has him getting up.
           const slide = action === u.scurry && entry.slide ? u.scurry.total / entry.slide : 0;
+          this.slideClip = slide ? { clip: entry.clip, at: entry.slide! } : null;
           const duration = u.cast ? windUp / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : slide || ("duration" in a ? a.duration : CLIP_INSTANT);
           this.playClip(a, duration);
           this.clipFor = a.id;
         }
       }
+    }
+    // A slide that ended before its clip has him getting up (one held to go on, let go of early, or stopped by a wall)
+    // goes on to the getting up.
+    if (this.slideClip && !u.scurry) {
+      animator.skipTo(this.slideClip.clip, this.slideClip.at);
+      this.slideClip = null;
     }
     // A held pose ends with its state, or with its charge let go of or cancelled (a shot plays its own clip).
     // A wind-up that goes straight into the state it was holding its pose for (a bristle stance) is not let go of.
@@ -1789,6 +1831,7 @@ export class ChampionView {
     }
     this.empower.visible = hasStatus(u, "empowered") && !u.dead;
     if (this.empower.visible) this.empower.scale.setScalar(0.5 + Math.sin(time * 14) * 0.08);
+    if (this.weaponGlow) this.glowWeapon(u, this.weaponGlow, dt);
     if (this.held) {
       // What the mouth holds, for everyone to see: a crate as a box, a caught shot in its own glow, a friend, his companion.
       const c = u.dead ? undefined : u.mouth?.content;

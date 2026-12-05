@@ -993,6 +993,35 @@ body:has(.training.wide) .hud.spar .team.foe {
     0 0 0 2.5px var(--gold),
     0 0 16px var(--gold);
 }
+/* The next swing is a chain's last (ConeAbility.combo): the slot charges up in its own colour, then glows steadily
+   until the swing is made or the chain runs out, as the weapon in the champion's hand does. Gold stays the EX's. */
+.slot.primed {
+  box-shadow:
+    0 0 0 2.5px var(--c),
+    0 0 14px var(--c);
+  animation: slot-prime 0.25s ease-out;
+}
+.slot.primed img,
+.slot.primed svg {
+  filter: brightness(1.25) drop-shadow(0 0 4px var(--c));
+}
+@keyframes slot-prime {
+  from {
+    box-shadow:
+      0 0 0 1px var(--c),
+      0 0 0 var(--c);
+  }
+  60% {
+    box-shadow:
+      0 0 0 3.5px #fff,
+      0 0 24px var(--c);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot.primed {
+    animation: none;
+  }
+}
 .slot.ex-short img,
 .slot.ex-short svg {
   filter: saturate(0.4) brightness(0.65);

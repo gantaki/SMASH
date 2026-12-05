@@ -31,7 +31,7 @@ export const haul: Champion = {
       kind: "cone",
       id: "haul.gaff",
       name: "Gaff",
-      description: "A thrust of the gaff straight ahead: {14 damage}. The {3}rd thrust in a row hooks: {16 damage}, a fading {30%} [slow] for {1 s}, and the enemy is dragged in to him.",
+      description: "A thrust of the gaff straight ahead: {14 damage}. The {4}th thrust in a row hooks: {16 damage}, a fading {30%} [slow] for {1 s}, and the enemy is dragged in to him.",
       icon: "gaff",
       cooldown: 0.4,
       castTime: 0.35,
@@ -40,10 +40,11 @@ export const haul: Champion = {
       halfAngleDeg: 22,
       onHit: { damage: 14 },
       // A gaff is a hook on a pole (Battlerite's Thorn: every third blow pulls). Without the Harpoon he had nothing
-      // that keeps a foe in his reach; this is it, earned by staying there for two thrusts.
+      // that keeps a foe in his reach; this is it, earned by staying there for three thrusts (every 4th, and a window of
+      // 2.5 s, since 5 December 2026: it was every 3rd in 1.5 s). The harpoon in his fist glows while the next is it.
       combo: {
-        every: 3,
-        window: 1.5,
+        every: 4,
+        window: 2.5,
         onHit: { damage: 16, status: [{ id: "slow", amount: 0.3, duration: 1, fading: true }], pull: { stopDistance: 1.5, duration: 0.2 } },
       },
       color: ICE,
@@ -88,14 +89,17 @@ export const haul: Champion = {
       kind: "scurry",
       id: "haul.bellySlide",
       name: "Belly Slide",
-      description: "Drops on his belly and slides {a fair way}, shoving enemies, crates and the orb aside on the way. It stops at anything else solid.",
+      description: "Slides on his belly while the key is held, {a short way} at least, {a fair way} at most, shoving enemies, crates and the orb aside. Anything else solid stops him.",
       icon: "bellyslide",
       // A slide with no blow is cheaper than a leap that lands one (Grakk's, 8 s): 7 s (was 8, then 6; December 2026).
       cooldown: 7,
       recovery: 0.3,
+      // Held (5 December 2026: it went to the cursor, 3 to 8.5 m in 0.45 s): he slides while the key is down, at least
+      // 3 m and at most 8 m, at about twice his run (8 m in 0.6 s), so that letting go is a choice and not a twitch.
       minRange: 3,
-      maxRange: 8.5,
-      duration: 0.45,
+      maxRange: 8,
+      duration: 0.6,
+      held: true,
       // Nothing on the way stops him: it is thrown aside (the owner's pick, 4 December 2026). No damage, and a light
       // shove (under rules.impact.minShove): it clears his path, it slams nobody.
       shoves: { onHit: { damage: 0, knockback: { distance: 2, duration: 0.2 } }, cratePush: 10 },

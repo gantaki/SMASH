@@ -417,6 +417,8 @@ export class Hud {
       }
       // Rounds in the drum, or swings of a chain (the slot has one or the other).
       const pips = a.kind === "cone" && a.combo ? me.weapon.chain : me.ammo;
+      // The next swing is a chain's last (ConeAbility.combo): the slot glows, as the weapon does on the model.
+      view.el.classList.toggle("primed", a.kind === "cone" && !!a.combo && me.weapon.chain === a.combo.every - 1);
       if (view.ammo.length && view.ammoShown !== pips) {
         view.ammo.forEach((pip, i) => pip.classList.toggle("on", i < pips));
         view.ammoShown = pips;

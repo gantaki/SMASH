@@ -413,7 +413,8 @@ export interface ConeAbility extends AbilityCommon {
   empoweredOnHit?: OnHit;
   /**
    * A chain (Battlerite's Freya, Thorn): every `every`-th swing in a row, hit or miss, lands `onHit` in place of the
-   * cone's own and starts the chain over; more than `window` seconds without a swing starts it over too. An empowered
+   * cone's own and starts the chain over; more than `window` seconds without a swing started (a wind-up does not count)
+   * starts it over too. An empowered
    * strike is not part of it. A basic attack's only (the chain is the champion's: ChampionUnit.weapon).
    */
   combo?: { every: number; window: number; onHit: OnHit };
@@ -682,6 +683,12 @@ export interface ScurryAbility extends AbilityCommon {
    * Neither stops the slide.
    */
   shoves?: { onHit: OnHit; cratePush: number };
+  /**
+   * Held to slide (Haul's Belly Slide): the cursor at the press gives only the direction, and the slide goes on for as
+   * long as its key is held, at `maxRange / duration` m/s, to `maxRange` at most. Let go sooner, it ends, but never
+   * before `minRange`: the key let go of early is read when the shortest slide is over.
+   */
+  held?: boolean;
 }
 
 /**

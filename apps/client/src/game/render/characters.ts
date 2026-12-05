@@ -38,6 +38,11 @@ import type { Gait } from "./animator.ts";
  */
 export interface ModelAnim {
   weapon: string;
+  /**
+   * The bone the weapon in hand rides alone, lit while the basic attack's chain has its last swing ready
+   * (ConeAbility.combo; render/weaponGlow.ts). Haul's harpoon.
+   */
+  glow?: string;
   gait: Gait;
   abilities: Record<string, string | AbilityClip>;
 }
@@ -233,6 +238,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // rides his right fist. Clips keyed as functions of time (haul_clips.py): idle, a waddle, a galumphing bound and
       // a flinch; the gaits are the planted flippers' speed the script prints.
       weapon: "RightHand",
+      // The harpoon glows while his next thrust of the Gaff hooks.
+      glow: "Harpoon",
       gait: { walk: 1.63, run: 6.49 },
       abilities: {
         // Keyed with IK arms (haul_clips.py), measured with clip_review.py. The Gaff: a level thrust straight ahead,

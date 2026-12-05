@@ -11,6 +11,7 @@ export const RU_DISTANCE: Readonly<Record<string, DistanceWord>> = {
   "ближнюю дистанцию": "short range",
   недалеко: "a short way",
   "короткий рывок": "a short way",
+  "небольшое расстояние": "a short way",
   "средняя дистанция": "mid range",
   "средней дистанции": "mid range",
   "среднюю дистанцию": "mid range",

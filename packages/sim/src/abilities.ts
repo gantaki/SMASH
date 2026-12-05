@@ -796,13 +796,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   scurry(ctx, u, a, slot) {
-    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration);
+    // Held to slide: the cursor gives the direction only, the key let go of gives where it ends (units.ts).
+    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration, a.held ? a.maxRange : undefined);
     let dropped = 0;
     if (a.trail && a.trail.count > 0) {
       spawnZone(ctx, u.id, u.team, u.x, u.z, a.trail.zone, a.id);
       dropped = 1;
     }
-    u.scurry = { slot, vx, vz, time: total, total, dropped };
+    u.scurry = { slot, vx, vz, time: total, total, dropped, ...(a.held ? { least: (a.minRange / a.maxRange) * a.duration } : {}) };
     u.mvx = u.mvz = 0;
   },
 

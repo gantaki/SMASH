@@ -120,11 +120,17 @@ describe("Gaff: the chain (ConeAbility.combo)", () => {
     place(s.b, -6 + gaff.range - 0.4, 4.5);
   };
 
-  it("the 3rd swing in a row hooks: its own damage, a fading slow, and the enemy dragged in to him", () => {
+  it("the 4th swing in a row hooks: its own damage, a fading slow, and the enemy dragged in to him", () => {
+    expect(chain.every).toBe(4);
     const s = scene();
     stand(s);
-    const first = [...swing(s, s.b.x, s.b.z), ...swing(s, s.b.x, s.b.z)];
-    expect(damageTo(first, s.b)).toBe(2 * gaff.onHit.damage);
+    const first: SimEvent[] = [];
+    for (let i = 0; i < chain.every - 1; i++) {
+      stand(s);
+      first.push(...swing(s, s.b.x, s.b.z));
+    }
+    stand(s);
+    expect(damageTo(first, s.b)).toBe((chain.every - 1) * gaff.onHit.damage);
     expect(hasStatus(s.b, "slow")).toBe(false);
     expect(s.a.weapon.chain).toBe(chain.every - 1);
     const before = gap(s.a, s.b);
@@ -140,19 +146,26 @@ describe("Gaff: the chain (ConeAbility.combo)", () => {
     expect(damageTo(swing(s, s.b.x, s.b.z), s.b)).toBe(gaff.onHit.damage);
   });
 
-  it("counts a swing that misses: two at the air, and the next one at the enemy hooks", () => {
+  it("counts a swing that misses: three at the air, and the next one at the enemy hooks", () => {
     const s = scene();
     stand(s);
-    swing(s, -12, 4.5);
-    swing(s, -12, 4.5);
+    for (let i = 0; i < chain.every - 1; i++) swing(s, -12, 4.5);
+    expect(damageTo(swing(s, s.b.x, s.b.z), s.b)).toBe(chain.onHit.damage);
+  });
+
+  it("waits out a pause shorter than its window: the hook is still ready 2 s after the 3rd swing", () => {
+    const s = scene();
+    stand(s);
+    for (let i = 0; i < chain.every - 1; i++) swing(s, -12, 4.5);
+    s.run(chain.window - 0.5);
+    expect(s.a.weapon.chain).toBe(chain.every - 1);
     expect(damageTo(swing(s, s.b.x, s.b.z), s.b)).toBe(chain.onHit.damage);
   });
 
   it("starts over after a pause longer than its window", () => {
     const s = scene();
     stand(s);
-    swing(s, s.b.x, s.b.z);
-    swing(s, s.b.x, s.b.z);
+    for (let i = 0; i < chain.every - 1; i++) swing(s, -12, 4.5);
     s.run(chain.window + 0.1);
     expect(s.a.weapon.chain).toBe(0);
     expect(damageTo(swing(s, s.b.x, s.b.z), s.b)).toBe(gaff.onHit.damage);
@@ -378,11 +391,56 @@ describe("Keelhaul (EX Harpoon): thrown over him", () => {
 });
 
 describe("Belly Slide", () => {
-  it("slides to the aim point, shoving a champion in the way aside", () => {
+  /** Haul's slide pressed toward (x, z) and its key held down until `let go` is called (ScurryAbility.held). */
+  const slideHeld = (s: Scene, x: number, z: number) => {
+    s.inputs[0]!.held = ["mobility"];
+    s.press(0, "mobility", x, z);
+  };
+  const letGo = (s: Scene) => {
+    s.inputs[0]!.held = [];
+  };
+  const speed = slide.maxRange / slide.duration;
+
+  it("held, slides on to its longest, wherever the cursor is: the cursor gives only the way", () => {
+    expect(slide.held).toBe(true);
+    const s = scene("grakk", true);
+    place(s.a, -6, 4.5);
+    place(s.b, 14, -14);
+    // The cursor a step ahead of him: held, he slides the whole way all the same.
+    slideHeld(s, -5, 4.5);
+    s.run(slide.duration + 0.5);
+    expect(s.a.x).toBeCloseTo(-6 + slide.maxRange, 1);
+    expect(s.a.z).toBeCloseTo(4.5, 3);
+    expect(s.a.scurry).toBeNull();
+  });
+
+  it("let go, stops where he is; let go at once, still slides its shortest", () => {
+    const s = scene("grakk", true);
+    place(s.a, -6, 4.5);
+    place(s.b, 14, -14);
+    // Pressed and let go in the same moment: the shortest slide.
+    s.press(0, "mobility", 6, 4.5);
+    s.run(slide.duration + 0.5);
+    expect(s.a.x).toBeCloseTo(-6 + slide.minRange, 0);
+    expect(s.a.x - -6).toBeGreaterThanOrEqual(slide.minRange - 0.05);
+    // Held for 0.4 s, then let go: as far as he got in that time, between the shortest and the longest.
+    place(s.a, -6, 4.5);
+    s.a.cooldowns.mobility = 0;
+    s.run(0.5);
+    slideHeld(s, 6, 4.5);
+    s.run(0.4);
+    letGo(s);
+    s.run(slide.duration);
+    expect(s.a.x - -6).toBeCloseTo(speed * 0.4, 0);
+    expect(s.a.x - -6).toBeGreaterThan(slide.minRange + 0.5);
+    expect(s.a.x - -6).toBeLessThan(slide.maxRange - 0.5);
+  });
+
+  it("slides to its longest, shoving a champion in the way aside", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, -4, 4.6);
-    s.press(0, "mobility", -6 + slide.maxRange, 4.5);
+    slideHeld(s, -6 + slide.maxRange, 4.5);
     const ev = s.run(slide.duration + 0.4);
     expect(s.a.x).toBeCloseTo(-6 + slide.maxRange, 0);
     expect(damageTo(ev, s.b)).toBe(slide.shoves!.onHit.damage);
@@ -398,7 +456,7 @@ describe("Belly Slide", () => {
     const lane = WALL_FACE - 1.6;
     place(s.a, lane, -3);
     place(s.b, lane + 0.5, 0);
-    s.press(0, "mobility", lane, -3 + slide.maxRange);
+    slideHeld(s, lane, -3 + slide.maxRange);
     const ev = s.run(slide.duration + 0.6);
     expect(s.b.x).toBeCloseTo(WALL_FACE - s.b.radius, 1);
     expect(of(ev, "slam")).toEqual([]);
@@ -411,7 +469,7 @@ describe("Belly Slide", () => {
     place(s.a, -6, 4.5);
     place(s.b, 14, -14);
     Object.assign(s.state.orb, { alive: true, x: -4, z: 4.5, vx: 0, vz: 0, hp: 1e6, maxHp: 1e6, nextAt: 1e9 });
-    s.press(0, "mobility", -6 + slide.maxRange, 4.5);
+    slideHeld(s, -6 + slide.maxRange, 4.5);
     s.run(slide.duration + 0.4);
     expect(s.a.x).toBeCloseTo(-6 + slide.maxRange, 0);
     expect(Math.abs(s.state.orb.z - 4.5)).toBeGreaterThan(1);
@@ -424,7 +482,7 @@ describe("Belly Slide", () => {
     const crate = scene().state.obstacles.find((o) => o.kind === "crate")!;
     Object.assign(crate, { x: -3.5, z: 4.8, vx: 0, vz: 0 });
     s.state.obstacles = [crate];
-    s.press(0, "mobility", -6 + slide.maxRange, 4.5);
+    slideHeld(s, -6 + slide.maxRange, 4.5);
     s.run(slide.duration + 0.4);
     expect(s.a.x).toBeCloseTo(-6 + slide.maxRange, 0);
     expect(s.state.obstacles[0]!.z).toBeGreaterThan(5.3);
