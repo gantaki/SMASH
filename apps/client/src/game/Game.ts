@@ -199,6 +199,7 @@ export class Game {
       mode === "demo" ? null : opts.voice,
     );
     this.view.orbit = mode === "demo";
+    if (this.hud) this.hud.onPreview = (id) => this.view.previewReach(id);
     this.aim = { x: me.x, z: me.z + (this.viewerTeam === 0 ? -6 : 6) };
     this.begun = mode === "demo";
     if (mode !== "demo") this.bindInput();

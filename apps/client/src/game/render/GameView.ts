@@ -11,6 +11,7 @@ import {
   visibleTo,
   hasStatus,
   championOfSlot,
+  onField,
   champions,
   kitAbility,
   teamOfSlot,
@@ -51,6 +52,7 @@ import { codeOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
 import { finishPrograms, keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
 import { keptPrograms, stageRenderer } from "./stage.ts";
+import { ReachPreview } from "./ReachPreview.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { characterModelStatus, preloadMatchCharacters } from "./characters.ts";
@@ -181,6 +183,8 @@ export class GameView {
   /** Online guest: how far each unit is still drawn from its simulated spot after a correction (see correct()). */
   private readonly drift = new Map<number, { x: number; z: number }>();
   private readonly reticle = new THREE.Group();
+  /** What a button covers, on the floor while the pointer rests on its slot (ReachPreview.ts). */
+  private readonly reachPreview: ReachPreview;
   private readonly camTarget = { x: 0, z: 7 };
   private readonly raycaster = new THREE.Raycaster();
   private readonly ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -366,6 +370,8 @@ export class GameView {
     this.resize();
     this.snapshot(state);
     const me = championOfSlot(state, viewerSlot);
+    this.reachPreview = new ReachPreview(me.champion);
+    scene.add(this.reachPreview.root);
     this.camTarget.x = me.x;
     this.camTarget.z = me.z + (viewerTeam === 0 ? -3 : 3);
     // The champions' lines load with the match; they are spoken from `begin`, when the fight starts.
@@ -529,6 +535,7 @@ export class GameView {
 
   dispose(): void {
     this.disposed = true;
+    this.reachPreview.dispose();
     // The zone's uniforms and the void's variants are module-wide: the next match must not start in this one's void.
     resetZone();
     // Whoever waits for a frame is let go: prepare() ends, and sees the view is gone.
@@ -699,6 +706,11 @@ export class GameView {
   };
 
   /** A mouse wheel turn over the arena: zooms toward the viewer's champion, outside the fight only. */
+  /** Shows on the floor what the viewer's button with this ability id covers, or nothing (Hud.onPreview). */
+  previewReach(abilityId: string | null): void {
+    this.reachPreview.show(abilityId);
+  }
+
   wheel(deltaY: number, deltaMode: number): void {
     if (this.orbit || !zoomAllowed(this.latest.phase)) return;
     this.zoomGoal = wheelZoom(this.zoomGoal, deltaY, deltaMode);
@@ -850,6 +862,10 @@ export class GameView {
     const closeUp = !this.orbit && this.zoom > ZOOM_CAM.hideOverlay;
     this.reticle.visible = !this.orbit && !closeUp && (state.phase === "fight" || state.phase === "countdown");
     this.reticle.position.set(aim.x, 0.05, aim.z);
+    // While the pointer is on the HUD the aim is down there too: an area cast at a point is shown up the screen,
+    // the way the camera looks, where nothing covers it.
+    this.reachPreview.root.visible = this.reticle.visible && onField(me);
+    if (this.reachPreview.showing) this.reachPreview.update(mePose.x, mePose.z, this.camTarget.x - this.camera.position.x, this.camTarget.z - this.camera.position.z);
 
     this.spine.update(this.camera, dt);
     // The off-screen arrow points at the nearest enemy still standing (or at what passes for one: a double).
