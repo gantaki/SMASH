@@ -321,7 +321,7 @@ export class GameView {
       if (u.kind === "champion") {
         this.addUnitView(u);
         const bot = u.controller === "bot" ? ` · ${t("bot")}` : "";
-        this.overlay.addChampion(u, getChampion(u.champion).name + bot, ally);
+        this.overlay.addChampion(u, getChampion(u.champion).name + bot, ally, u.id === championOfSlot(state, viewerSlot).id);
       } else if (isDouble(state, u)) {
         // A double has the bar of the champion it passes for, for the other team; its own team sees a ghost, no bar.
         const view = this.addUnitView(u) as ChampionView;

@@ -6,9 +6,9 @@ import { ABILITY_SLOTS, arena, getChampion, rules, type Ability, type AbilitySlo
 import { cancelCast, movable, pull, type Target } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallDistance, arenaShape } from "./floor.ts";
-import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
-import { abilityOf, companionOf, groundOnly, liesAsCover, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type PerchOn, type Projectile, type Unit } from "./state.ts";
-import { applyStatus, applyStatuses, hasStatus, removeStatus } from "./status.ts";
+import { obstacleDistance, reach, resolveSolid, tall } from "./geometry.ts";
+import { abilityOf, companionOf, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PerchOn, type Projectile, type Unit } from "./state.ts";
+import { applyStatus, applyStatuses, blocked, hasStatus, removeStatus } from "./status.ts";
 
 type LeapAbility = Extract<Ability, { kind: "leap" }>;
 type CounterAbility = Extract<Ability, { kind: "counter" }>;
@@ -18,6 +18,14 @@ export function anchorOf(state: MatchState, u: ChampionUnit): CompanionUnit | un
   const pet = companionOf(state, u);
   return pet && !pet.dead && pet.mode === "sentry" && getChampion(u.champion).companion?.command.kind === "hang" ? pet : undefined;
 }
+
+/**
+ * What he can perch on and leap off (December 2026): only what stands taller than he does (OBSTACLES `tall`: stone,
+ * concrete, a raised wall, a hedge), the arena wall, and his own hanging companion. A crate, a wood barrier, a bumper,
+ * a spiked wall and a companion lying as cover are low: the line does not take hold on them, and a leap beside them is
+ * a plain leap.
+ */
+export const perchable = (o: Obstacle): boolean => o.alive && tall(o);
 
 /** The line of the ability in `slot`, as it is in play (the tether of a projectile ability). */
 function tetherOf(u: ChampionUnit, slot: AbilitySlot): TetherSpec | undefined {
@@ -30,8 +38,8 @@ function stands(state: MatchState, on: PerchOn): boolean {
   if (on.kind === "wall") return true;
   if (on.kind === "obstacle") return state.obstacles.some((o) => o.id === on.id && o.alive);
   const c = unitById(state, on.id);
-  // A companion is a perch while it stays put: lying as cover, or hanging.
-  return !!c && (liesAsCover(c) || (c.kind === "companion" && !c.dead && c.mode === "sentry"));
+  // His own companion is a perch while it hangs.
+  return !!c && c.kind === "companion" && !c.dead && c.mode === "sentry";
 }
 
 /**
@@ -48,6 +56,18 @@ export function leavePerch(ctx: Ctx, u: ChampionUnit): void {
   if (!u.perch) return;
   u.perch = null;
   removeStatus(ctx, u, "perch", "consumed");
+}
+
+/** Knocked off the perch (held by hard control): down beside it, and no landing to arm anything. */
+function fallFromPerch(ctx: Ctx, u: ChampionUnit): void {
+  if (!u.perch) return;
+  const a = abilityOf(u, u.perch.slot);
+  u.perch = null;
+  removeStatus(ctx, u, "perch", "broken");
+  const p = resolveSolid(ctx.state, u.x, u.z, u.radius, { skipUnitId: u.id });
+  u.x = p.x;
+  u.z = p.z;
+  touchDown(ctx, u, undefined, a?.id ?? "");
 }
 
 /** Drops from the perch to the floor beside it: a landing. */
@@ -71,6 +91,9 @@ export function stickLine(ctx: Ctx, p: Projectile, on: PerchOn): void {
   const { state } = ctx;
   const u = unitById(state, p.owner);
   if (!p.tether || u?.kind !== "champion" || u.dead || !stands(state, on)) return;
+  // Only something tall takes the line (`perchable`), and of the units only his own hanging companion.
+  if (on.kind === "obstacle" && !state.obstacles.some((o) => o.id === on.id && perchable(o))) return;
+  if (on.kind === "unit" && on.id !== anchorOf(state, u)?.id) return;
   const slot = ABILITY_SLOTS.find((s) => abilityOf(u, s)?.id === p.abilityId);
   if (!slot) return;
   // A companion that hangs blocks no body: he hangs on it, where it is. Anything else: the free spot beside it.
@@ -81,7 +104,7 @@ export function stickLine(ctx: Ctx, p: Projectile, on: PerchOn): void {
 
 /**
  * The line hit an enemy (its onHit has landed): the caster is reeled in to it, stopping short. A companion lying as
- * cover is a wall like any other: he perches on it.
+ * cover is low, no wall to perch on: he is reeled to it as to any enemy.
  */
 export function reelToTarget(ctx: Ctx, p: Projectile, t: Target): void {
   const { state } = ctx;
@@ -89,7 +112,6 @@ export function reelToTarget(ctx: Ctx, p: Projectile, t: Target): void {
   if (!p.tether || u?.kind !== "champion" || u.dead) return;
   const slot = ABILITY_SLOTS.find((s) => abilityOf(u, s)?.id === p.abilityId);
   if (!slot) return;
-  if (t !== "orb" && liesAsCover(t)) return stickLine(ctx, p, { kind: "unit", id: t.id });
   const pos = t === "orb" ? state.orb : t;
   if (reel(ctx, u, slot, pos.x, pos.z, p.tether.stopDistance, null)) ctx.events.push({ t: "tether", unit: u.id, x: pos.x, z: pos.z, perch: false, abilityId: p.abilityId ?? "" });
 }
@@ -139,6 +161,9 @@ export function updatePerch(ctx: Ctx, u: ChampionUnit): void {
     if (u.recast.time <= 0) u.recast = null;
   }
   if (!u.perch) return;
+  // Held by hard control, which takes away his buttons and his strike alike (a stun, a sleep, a fear, a frog): knocked
+  // off at once, and no landing. A root or a ground holds him where he is; a silence or a disarm alone leaves him one way down.
+  if (blocked(u, "abilities") && blocked(u, "basic")) return fallFromPerch(ctx, u);
   // Its time ran out (the status is off), or what it sat on broke, crumbled or left.
   if (!hasStatus(u, "perch") || !stands(ctx.state, u.perch)) dropFromPerch(ctx, u);
 }
@@ -158,8 +183,8 @@ function nearestWall(state: MatchState, u: ChampionUnit): { gap: number; nx: num
     best = { gap, nx: d > 1e-6 ? dx / d : Math.sin(u.face), nz: d > 1e-6 ? dz / d : Math.cos(u.face) };
   };
   for (const o of state.obstacles) {
-    // A furrow is a crack in the floor: nothing to push off from.
-    if (!o.alive || groundOnly(o)) continue;
+    // Only what is tall is a wall to push off from (`perchable`): not a crate, a barrier or a furrow in the floor.
+    if (!perchable(o)) continue;
     const gap = obstacleDistance(o, u.x, u.z) - u.radius;
     if (gap >= best.gap) continue;
     if (o.shape === "circle") consider(gap, o.x, o.z);
@@ -172,17 +197,15 @@ function nearestWall(state: MatchState, u: ChampionUnit): { gap: number; nx: num
       consider(gap, o.x + lx * co - lz * si, o.z + lx * si + lz * co);
     }
   }
-  for (const c of state.units) {
-    // A companion lying as cover is a wall to anybody; its own hanging one is a wall to its owner alone.
-    if (!liesAsCover(c) && c !== anchorOf(state, u)) continue;
-    consider(Math.hypot(u.x - c.x, u.z - c.z) - c.radius - u.radius, c.x, c.z);
-  }
+  // Its own hanging companion is a wall to its owner alone. A companion lying as cover is low: no wall to him.
+  const anchor = anchorOf(state, u);
+  if (anchor) consider(Math.hypot(u.x - anchor.x, u.z - anchor.z) - anchor.radius - u.radius, anchor.x, anchor.z);
   return best;
 }
 
 /**
  * Whether a leap started now, toward the aim, is off a wall (LeapAbility.offWall): from a perch, or from within its
- * `within` of something solid and aimed away from it (anywhere at all, for one that `always` is). `second`: the second
+ * `within` of something tall (`perchable`, the arena wall, its own hanging companion) and aimed away from it (anywhere at all, for one that `always` is). `second`: the second
  * leap of a recast, which is off a wall only when the leap always is.
  */
 export function leapsOffWall(state: MatchState, u: ChampionUnit, a: LeapAbility, second = false): boolean {

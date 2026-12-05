@@ -2,14 +2,15 @@
 // second press that is better off a wall, a counter that vaults, a shot that throws to the wall behind, a companion
 // that is a wall for him alone, and a ricochet. Every landing of his makes the next bite the heavy one.
 import { describe, expect, it } from "vitest";
-import { gochu, kite, latch, rules, type AbilitySlot } from "@smash/content";
+import { anchor, gochu, kite, latch, rules, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, leapsOffWall, ricochetPath, step, visibleTo, wallThrowPreview, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
 import { hurt, knock } from "./combat.ts";
 import { spawnZone } from "./projectiles.ts";
-import { applyStatus, statusOf, statusTime } from "./status.ts";
+import { applyStatus, removeStatus, statusOf, statusTime } from "./status.ts";
+import { secondPressOf } from "./secondPress.ts";
 
 interface Scene {
   state: MatchState;
@@ -298,16 +299,70 @@ describe("Dragline: a line that reels him in", () => {
 
   it("perched on something that breaks, he comes down with it", () => {
     const s = scene();
-    // The crate at (4, 0): thrown at from (0, 0).
-    place(s.a, 0, 0);
-    s.press(0, "secondary", 4, 0);
-    s.until("perch");
-    const crate = s.state.obstacles.find((o) => o.id === s.a.perch!.id)!;
-    expect(crate.kind).toBe("crate");
-    crate.alive = false;
+    perchOnWall(s);
+    // What he hangs on goes (as a raised wall crumbles): the concrete wall at x = 8 taken away.
+    const wall = s.state.obstacles.find((o) => o.id === s.a.perch!.id)!;
+    expect(wall.kind).toBe("concrete");
+    wall.alive = false;
     const ev = s.run(0.1);
     expect(s.a.perch).toBeNull();
     expect(of(ev, "touchDown")).toHaveLength(1);
+  });
+
+  it("a crate is low: the line does not take hold on it, and he stays where he was", () => {
+    const s = scene();
+    // The crate at (4, 0): thrown at from (0, 0).
+    place(s.a, 0, 0);
+    s.press(0, "secondary", 4, 0);
+    const ev = s.run(dragline.castTime! + 0.5);
+    expect(of(ev, "perch")).toEqual([]);
+    expect(of(ev, "touchDown")).toEqual([]);
+    expect(s.a.perch).toBeNull();
+    expect(s.a.x).toBeCloseTo(0, 1);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+  });
+
+  it("an enemy companion lying as cover is low: no perch on it, no leap off it; the line pulls him to it as to any enemy", () => {
+    const s = scene("haul");
+    const post = companionOf(s.state, s.b)!;
+    // Rosmar's Anchor lying as cover at (4, 2), as if thrown there.
+    if (anchor.command.kind !== "roll") throw new Error("the Anchor is thrown and lies");
+    Object.assign(post, { dead: false, respawn: 0, mode: "cover", modeTime: anchor.command.coverTime, x: 4, z: 2, tx: 4, tz: 2, hp: anchor.hp });
+    place(s.a, -2, 2);
+    s.press(0, "secondary", 4, 2);
+    const ev = s.until("tether");
+    s.run(0.4);
+    expect(of(ev, "perch")).toEqual([]);
+    expect(s.a.perch).toBeNull();
+    // Pulled to it, stopping short, and down beside it.
+    expect(4 - s.a.x).toBeCloseTo(dragline.tether!.stopDistance, 0);
+    // Beside it and aimed away from it, a leap is a plain one.
+    s.inputs[0]!.aim = { x: -10, z: 2 };
+    s.run(TICK_DT);
+    expect(leapsOffWall(s.state, s.a, pounce)).toBe(false);
+  });
+
+  it("held by a stun on the perch, he is knocked off at once, and the fall is no landing", () => {
+    const s = scene();
+    perchOnWall(s);
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 1 }, { source: s.b });
+    const ev = s.run(TICK_DT * 2);
+    expect(s.a.perch).toBeNull();
+    expect(hasStatus(s.a, "perch")).toBe(false);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+    // Down beside the wall, where he hung.
+    expect(s.a.x).toBeCloseTo(AT_WALL, 0);
+    expect(of(ev, "touchDown")).toHaveLength(1);
+  });
+
+  it("a root or a silence alone does not knock him off: only hard control does", () => {
+    for (const id of ["root", "silence"] as const) {
+      const s = scene();
+      perchOnWall(s);
+      applyStatus(ctxOf(s.state), s.a, { id, duration: 0.5 }, { source: s.b });
+      s.run(TICK_DT * 2);
+      expect(s.a.perch, id).not.toBeNull();
+    }
   });
 });
 
@@ -331,6 +386,47 @@ describe("Pounce: a leap with a second press", () => {
     // No third leap.
     s.press(0, "mobility", 20, 4.5);
     expect(fired(s.run(0.3), pounce.id)).toBe(0);
+  });
+
+  it("the second leap is a way out: its landing does not empower the next bite, the first leap's still does", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    s.press(0, "mobility", 10, 4.5);
+    s.run(pounce.duration + 0.2);
+    expect(hasStatus(s.a, "empowered")).toBe(true);
+    // The first landing's strike spent (or let go): the second leap does not arm another.
+    removeStatus(ctxOf(s.state), s.a, "empowered", "consumed");
+    s.press(0, "mobility", 20, 4.5);
+    const ev = s.run(pounce.duration + 0.2);
+    expect(of(ev, "touchDown")).toHaveLength(1);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+    // Nor Wallrunner's, which lands with a blow.
+    const t = scene();
+    place(t.a, -6, 4.5);
+    t.a.energy = rules.energy.exCost;
+    t.press(0, "mobility", 20, 4.5, true);
+    t.run(wallrunner.duration + 0.2);
+    expect(hasStatus(t.a, "empowered")).toBe(true);
+    removeStatus(ctxOf(t.state), t.a, "empowered", "consumed");
+    t.press(0, "mobility", 20, 4.5);
+    const second = t.run(wallrunner.duration + 0.2);
+    expect(of(second, "leapLand")).toHaveLength(1);
+    expect(hasStatus(t.a, "empowered")).toBe(false);
+  });
+
+  it("the window of the second press is read as a second press of Space, counting down from its start", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    expect(secondPressOf(s.a)).toBeNull();
+    s.press(0, "mobility", 10, 4.5);
+    s.run(0.5);
+    const open = secondPressOf(s.a)!;
+    expect(open.slot).toBe("mobility");
+    expect(open.open).toBe(true);
+    expect(open.window).toBe(recast.window);
+    expect(open.left).toBeCloseTo(recast.window - 0.5, 1);
+    s.run(recast.window);
+    expect(secondPressOf(s.a)).toBeNull();
   });
 
   it("pressed during the first leap, the second follows the landing", () => {
@@ -382,6 +478,15 @@ describe("Pounce: a leap with a second press", () => {
     t.press(0, "mobility", -10, 2);
     t.run(pounce.duration + 0.1);
     expect(t.a.x).toBeCloseTo(AT_WALL - offWall.within - 0.3 - pounce.maxRange, 1);
+  });
+
+  it("beside a crate, aimed away from it, is a plain leap: a crate is low, no wall to leap off", () => {
+    const s = scene();
+    // The crate at (4, 0), radius 0.75: his body touching it from the west.
+    place(s.a, 4 - 0.75 - latch.stats.radius - 0.05, 0);
+    s.inputs[0]!.aim = { x: -10, z: 0 };
+    s.run(TICK_DT);
+    expect(leapsOffWall(s.state, s.a, pounce)).toBe(false);
   });
 
   it("from a perch it is off a wall, and leaves the perch without landing first", () => {

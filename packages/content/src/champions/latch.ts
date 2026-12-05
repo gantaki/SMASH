@@ -51,7 +51,7 @@ export const latch: Champion = {
       kind: "projectile",
       id: "latch.dragline",
       name: "Dragline",
-      description: "A silk line ({10 m}) sticks to what it hits first. A wall or his *Kite*: he is pulled up to [perch] on it for {1.5 s}. An enemy: {8 damage}; he lands beside it, [empowered] for {3 s}.",
+      description: "A silk line ({10 m}) sticks to what it hits first. A tall wall or his *Kite*: he is pulled up to [perch] on it for {1.5 s}. An enemy: {8 damage}; he lands beside it, [empowered] for {3 s}.",
       icon: "dragline",
       cooldown: 6,
       castTime: 0.4,
@@ -60,7 +60,8 @@ export const latch: Champion = {
       range: 10,
       radius: 0.3,
       onHit: { damage: 8 },
-      // Up to 1.5 s on the wall; pulled to an enemy he stops 1.2 m short of it.
+      // Up to 1.5 s on the wall (only a tall one, `perchable` in the sim: not a crate); pulled to an enemy he stops
+      // 1.2 m short of it. A stun on the perch knocks him off with no landing.
       tether: { perch: 1.5, stopDistance: 1.2, landed: LANDED },
       visual: { core: PALE, glow: SILK, size: 0.12 },
       color: SILK,
@@ -71,14 +72,15 @@ export const latch: Champion = {
         kind: "leap",
         id: "latch.pounce",
         name: "Pounce",
-        description: "Leaps up to {6 m}: {10 damage} and a fading {30%} [slow] within {2 m}. A second press in {1.5 s}: one more leap of {4 m}, no blow. Off a wall: {3 m} further, and [stun] for {0.7 s}.",
+        description: "Leaps up to {6 m}: {10 damage} and a fading {30%} [slow] within {2 m}. A second press in {1.5 s}: a {4 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, and [stun] for {0.7 s}.",
         icon: "pounce",
         cooldown: 8,
         maxRange: 6,
         duration: 0.4,
         landing: { radius: 1.8, onHit: { damage: 10, status: [{ id: "slow", duration: 0.8, amount: 0.3, fading: true }] }, cratePush: 6 },
         landed: LANDED,
-        // A way out: the second leap is shorter and lands on nobody. The cooldown runs from the first.
+        // A way out: the second leap is shorter, lands on nobody and does not arm the next Fang (December 2026: an escape
+        // that left him empowered paid him for running). The cooldown runs from the first.
         recast: { window: 1.5, maxRange: 4 },
         // From a perch, or from beside a wall and aimed away from it.
         offWall: { within: 1.2, reach: 3, status: [{ id: "stun", duration: 0.7 }] },

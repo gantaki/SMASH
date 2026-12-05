@@ -3,11 +3,17 @@
 //
 // Status tag: one short word in the status's colour with its countdown under it, in the place of the unit's name
 // while it lasts. Which status gets the slot is decided in statusTags.ts.
+//
+// Second press: while a button of a champion can be pressed again (secondPressOf: a leap's second leap, a smoke cut
+// short), its icon hangs over the bar with a ring that runs out with the window, and, over the viewer's own champion,
+// the key it is pressed with. Every kind with a second press is drawn by this one marker.
 
 import * as THREE from "three";
 import { getChampion, healthBlocks, rules } from "@smash/content";
-import { abilityOf, castProgress, centerIncome, magazineOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { abilityBlocked, abilityOf, castProgress, centerIncome, magazineOf, secondPressOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { keyLabel } from "../../i18n/content.ts";
 import { BlockBar } from "./blockBar.ts";
+import { denialIcon } from "./denial.ts";
 import { damageText, mergeTarget, type Tally } from "./floatMerge.ts";
 import { unitTag } from "./statusTags.ts";
 import { INTERRUPT, drawsWindUp } from "./telegraph.ts";
@@ -32,6 +38,19 @@ interface TagSlot {
   shown: string;
 }
 
+/** The second-press marker of one champion: what is in the DOM now, so a frame writes only what changed. */
+interface AgainSlot {
+  el: HTMLElement;
+  icon: HTMLElement;
+  /** The key, over the viewer's own champion only: an enemy's key means nothing to the viewer. */
+  key?: HTMLElement;
+  /** Slot and icon shown, "" for none. */
+  shown: string;
+}
+
+/** The last part of a second press's window, in seconds, in which its ring turns warm: about to close. */
+export const AGAIN_CLOSING = 0.4;
+
 interface Bar {
   el: HTMLElement;
   /** The health, in equal blocks (healthBlocks); a champion's also shows its shield after the health. */
@@ -49,6 +68,8 @@ interface Bar {
   /** The rounds of a champion's drum (ProjectileAbility.magazine), one pip each, and how many are lit now. */
   ammo?: HTMLElement[];
   ammoShown?: number;
+  /** A second press open (secondPressOf): the button's icon over the bar, a ring running out with its window. */
+  again?: AgainSlot;
   /** A refused press (pressDenied): the button's icon and why, beside the bar, for a moment. The viewer's own only. */
   deny?: { el: HTMLElement; icon: HTMLElement; text: HTMLElement; t: number };
 }
@@ -116,9 +137,16 @@ export class Overlay {
     return bar;
   }
 
-  addChampion(u: ChampionUnit, name: string, ally: boolean): void {
+  /** `viewer`: the viewer's own champion, whose second press also names its key. */
+  addChampion(u: ChampionUnit, name: string, ally: boolean, viewer = false): void {
     const bar = this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true, ally);
     this.bars.set(u.id, bar);
+    const again = document.createElement("div");
+    again.className = "again";
+    again.hidden = true;
+    again.innerHTML = `<div class="ic"></div>${viewer ? "<kbd></kbd>" : ""}`;
+    bar.el.appendChild(again);
+    bar.again = { el: again, icon: again.querySelector<HTMLElement>(".ic")!, key: again.querySelector<HTMLElement>("kbd") ?? undefined, shown: "" };
     // A drum is counted by everyone: its rounds sit over the health bar, for the enemy as for its owner.
     const mag = magazineOf(u.champion);
     if (mag) {
@@ -190,6 +218,26 @@ export class Overlay {
       slot.shown = shown;
     }
     if (tag) slot.fill.style.width = `${tag.left * 100}%`;
+  }
+
+  /** The second-press marker: the icon and key written when the button changes, the ring every frame. */
+  private drawAgain(slot: AgainSlot, u: ChampionUnit): void {
+    const sp = secondPressOf(u);
+    const a = sp ? abilityOf(u, sp.slot) : undefined;
+    const shown = sp && a ? `${sp.slot}|${a.icon}` : "";
+    if (shown !== slot.shown) {
+      slot.el.hidden = !shown;
+      if (sp && a) {
+        slot.icon.innerHTML = denialIcon(a);
+        if (slot.key) slot.key.textContent = keyLabel(sp.slot);
+      }
+      slot.shown = shown;
+    }
+    if (!sp) return;
+    slot.el.style.setProperty("--left", (sp.window > 0 ? Math.max(0, Math.min(1, sp.left / sp.window)) : 0).toFixed(3));
+    // Not open yet, or open but held back (a stun, a silence): dim, as a press now would not be taken.
+    slot.el.classList.toggle("shut", !sp.open || (!!a && abilityBlocked(u, sp.slot, a)));
+    slot.el.classList.toggle("closing", !slot.el.classList.contains("shut") && sp.left < AGAIN_CLOSING);
   }
 
   toScreen(x: number, y: number, z: number): ScreenPoint {
@@ -264,6 +312,7 @@ export class Overlay {
       bar.health.update(u.hp, u.kind === "champion" ? statusStrength(u, "shield") : 0, u.maxHp, healthBlocks(u.maxHp));
       if (bar.tag) this.drawTag(bar, bar.tag, u);
       if (u.kind !== "champion") continue;
+      if (bar.again) this.drawAgain(bar.again, u);
       if (bar.energy && bar.energyEl) {
         bar.energy.update(u.energy, 0, rules.energy.max, rules.energy.max / rules.energy.commandCost);
         const charged = u.energy >= rules.energy.max;

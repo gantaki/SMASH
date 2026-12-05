@@ -120,8 +120,10 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   // A vault out of a struck counter (CounterAbility.vault) comes down without a blow, its strike empowered.
   if (a?.kind === "counter" && a.vault) return touchDown(ctx, u, [{ id: "empowered", duration: a.empowerDuration }], a.id);
   if (a?.kind !== "leap") return;
-  // The second leap of a recast is a way out: no blow, unless the leap says so. It is a landing all the same.
-  if (leap.second && !a.recast?.blow) return touchDown(ctx, u, a.landed, a.id);
+  // The second leap of a recast is a way out: no blow, unless the leap says so. It is a landing all the same, and gives
+  // what the recast says it does (by default nothing: Atrax's way out does not arm his next strike).
+  const landed = leap.second ? a.recast?.landed : a.landed;
+  if (leap.second && !a.recast?.blow) return touchDown(ctx, u, landed, a.id);
   const { radius, cratePush } = a.landing;
   // Off a wall, the landing also leaves what the leap says (LeapAbility.offWall).
   const onHit = leap.offWall && a.offWall ? { ...a.landing.onHit, status: [...(a.landing.onHit.status ?? []), ...a.offWall.status] } : a.landing.onHit;
@@ -137,7 +139,7 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
     if (beside.length) for (const t of [u, ...beside]) applyStatuses(ctx, t, a.landing.allies, { source: u });
   }
   ctx.events.push({ t: "leapLand", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
-  if (a.landed) touchDown(ctx, u, a.landed, a.id);
+  if (a.landed) touchDown(ctx, u, landed, a.id);
 }
 
 /** Where a sample of a champion's history is kept to: the centimetre (it travels in every snapshot). */
