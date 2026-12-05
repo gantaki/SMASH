@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { INTERRUPT, TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
 
@@ -1116,6 +1116,7 @@ export class Fx {
     seen.clear();
     const leaping = new Set<number>();
     const channelling = new Set<number>();
+    const charging = new Set<number>();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead) continue;
       const champ = getChampion(u.champion);
@@ -1142,6 +1143,15 @@ export class Fx {
           if (ad > 0) for (const m of this.kits) m.cast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k, this.ctx, dt);
           // The ball in her hand is on her, hidden by the fog with her; the wind-up's telegraph is not (a danger).
           if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
+          // A charged blow's wind-up: runes round its wider circle, pebbles lifting, sparks drawn to the maul (on him,
+          // hidden by the fog with him; the circle's telegraph is not).
+          if (ad > 0 && a.kind === "smash" && a.empoweredOnHit && hasStatus(u, "empowered") && codeOn(a.vfx?.code, "smash") && !this.hidden.has(u.id)) {
+            const pal = this.paletteOf(state, u.id, a.color);
+            const dx = ax / ad;
+            const dz = az / ad;
+            this.maul.windUp(u.id, p.x, p.z, dx, dz, p.x + dx * a.distance, p.z + dz * a.distance, smashRadius(u, a), k, pal.col, pal.hex, dt);
+            charging.add(u.id);
+          }
         }
         if (v && a) {
           seen.add(u.id);
@@ -1320,6 +1330,7 @@ export class Fx {
       }
     }
     this.prune(this.casts, seen);
+    this.maul.retain(charging);
     this.prune(this.leaps, leaping);
     this.prune(this.channels, channelling);
 
@@ -1789,7 +1800,7 @@ export class Fx {
     });
     this.prune(this.grounds, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
+    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.maul, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);

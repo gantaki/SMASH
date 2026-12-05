@@ -5,7 +5,7 @@
 // Additive light alone burns white on the pale floor: every floor layer of light has a dark pass under it (earth.ts
 // `under`), and the grey dust is drawn in normal blend.
 // Built once and shared: the geometries, the wing pictures, the two sprite pools; materials are made when an effect
-// starts and disposed when it ends (their programs are kept for the match: vfx/warm.ts).
+// starts and disposed when it ends (their programs are kept for the session: vfx/warm.ts).
 
 import * as THREE from "three";
 import { TAU, rand, type RGB } from "../../gfx.ts";

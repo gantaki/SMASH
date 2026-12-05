@@ -1,7 +1,9 @@
 // The loading screen before a fight (ADR 0028): how long it shows, and who stands on it. Pure: Game.ts does the
 // loading, ui/MatchLoading.tsx draws it.
 
-import { championOfSlot, champions, teamOfSlot, type MatchState } from "@smash/sim";
+import type { BotDifficulty } from "@smash/content";
+import { teamOfSlot, type PlayerSetup } from "@smash/sim";
+import type { GameMode } from "./Game.ts";
 
 /** Shown at least this long, so that the line-up reads and does not flash by. Seconds. */
 export const MATCH_LOAD_MIN_S = 1.6;
@@ -9,6 +11,11 @@ export const MATCH_LOAD_MIN_S = 1.6;
 export const MATCH_LOAD_MAX_S = 25;
 /** Online host: how long it waits for the guest to load once it has itself, before starting without it. Seconds. */
 export const PEER_LOAD_WAIT_S = 20;
+/**
+ * How long a match waits, its loading screen up, for the portraits of its line-up before it is built: building it
+ * holds the page, and a portrait that has not arrived by then is drawn only once it lets go. Seconds.
+ */
+export const MATCH_PORTRAIT_WAIT_S = 1.2;
 /** Online guest: how often it says again that it has loaded, until the host starts the fight. Seconds. */
 export const LOADED_RESEND_S = 1;
 /** The fade from the loading screen to the fight; matches `match-loading-out` in styles.css. Seconds. */
@@ -20,14 +27,50 @@ export interface Lineup {
   foes: string[];
 }
 
-export function lineupOf(state: MatchState, viewerSlot: number): Lineup {
-  const me = championOfSlot(state, viewerSlot);
+/** What decides who plays a match: Game.ts's options, without what draws it. */
+export interface MatchPlayers {
+  mode: GameMode;
+  champion: string;
+  opponent: string;
+  ally?: string;
+  opponent2?: string;
+  difficulty: BotDifficulty;
+  sparring?: { champion: string; difficulty: BotDifficulty };
+  /** Online: the champions by slot, and the viewer's slot. */
+  online?: { champions: readonly string[]; localSlot: number };
+}
+
+/**
+ * Who plays an offline match, by slot. Slots alternate teams: the player, an opponent (the range's dummy or sparring
+ * bot), then (2v2) the player's ally and the second opponent.
+ */
+export function offlinePlayers(o: MatchPlayers): PlayerSetup[] {
+  const bot = (champion: string): PlayerSetup => ({ champion, controller: "bot", difficulty: o.difficulty });
+  return [
+    { champion: o.champion, controller: o.mode === "demo" ? "bot" : "human", difficulty: o.difficulty },
+    o.mode !== "training"
+      ? bot(o.opponent)
+      : o.sparring
+        ? { champion: o.sparring.champion, controller: "bot", difficulty: o.sparring.difficulty }
+        : { champion: "dummy", controller: "dummy" },
+    ...(o.mode === "duel2" ? [bot(o.ally ?? o.champion), bot(o.opponent2 ?? o.opponent)] : []),
+  ];
+}
+
+/** The line-up of champions given by slot. */
+export function lineupOfSlots(bySlot: readonly string[], viewerSlot: number): Lineup {
   const team = teamOfSlot(viewerSlot);
-  const all = champions(state);
+  const others = bySlot.map((champion, slot) => ({ champion, slot })).filter((p) => p.slot !== viewerSlot);
   return {
-    allies: [me.champion, ...all.filter((u) => u.team === team && u.id !== me.id).map((u) => u.champion)],
-    foes: all.filter((u) => u.team !== team).map((u) => u.champion),
+    allies: [bySlot[viewerSlot]!, ...others.filter((p) => teamOfSlot(p.slot) === team).map((p) => p.champion)],
+    foes: others.filter((p) => teamOfSlot(p.slot) !== team).map((p) => p.champion),
   };
+}
+
+/** The line-up of a match before it is built, so that the loading screen shows it, faces loaded, from its first frame. */
+export function lineupFor(o: MatchPlayers): Lineup {
+  if (o.mode === "online" && o.online) return lineupOfSlots(o.online.champions, o.online.localSlot);
+  return lineupOfSlots(offlinePlayers(o).map((p) => p.champion), 0);
 }
 
 /**

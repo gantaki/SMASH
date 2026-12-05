@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import type { ShardKind } from "@smash/content";
-import { canvasTexture, share } from "./gfx.ts";
+import { canvasTexture, share, shareTexture } from "./gfx.ts";
 import { NOISE } from "./vfx/kit.ts";
 
 /** Per kind: light and dark of the inside, the rim, and the halo's colour. */
@@ -73,7 +73,7 @@ export function haloTexture(color: string): THREE.CanvasTexture {
     g.fillStyle = grad;
     g.fillRect(0, 0, w, w);
   });
-  haloTextures.set(color, t);
+  haloTextures.set(color, shareTexture(t));
   return t;
 }
 

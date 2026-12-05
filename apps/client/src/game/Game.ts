@@ -29,7 +29,7 @@ import { Hud } from "./Hud.ts";
 import { GameView } from "./render/GameView.ts";
 import { DEFAULT_FEEL, DeathSlowMo, type ViewFeel } from "./render/feel.ts";
 import { applyKitPatch, type KitPatch } from "./kitTuning.ts";
-import { LOADED_RESEND_S, MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, PEER_LOAD_WAIT_S, lineupOf, type Lineup } from "./matchLoading.ts";
+import { LOADED_RESEND_S, MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, PEER_LOAD_WAIT_S, offlinePlayers } from "./matchLoading.ts";
 import { t } from "../i18n/t.ts";
 
 /** "duel2": 2v2, the player with a bot ally against two bots. */
@@ -164,20 +164,10 @@ export class Game {
         this.state = this.guestSession.state;
       }
     } else {
-      const bot = (champion: string) => ({ champion, controller: "bot" as const, difficulty: opts.difficulty });
       this.state = createMatch({
         seed: (Math.random() * 0xffffffff) >>> 0,
         mode: mode === "training" ? "training" : "duel",
-        // Slots alternate teams: the player, an opponent, then (2v2) the player's ally and the second opponent.
-        players: [
-          { champion: opts.champion, controller: mode === "demo" ? "bot" : "human", difficulty: opts.difficulty },
-          mode !== "training"
-            ? bot(opts.opponent)
-            : opts.sparring
-              ? { champion: opts.sparring.champion, controller: "bot" as const, difficulty: opts.sparring.difficulty }
-              : { champion: "dummy", controller: "dummy" as const },
-          ...(mode === "duel2" ? [bot(opts.ally ?? opts.champion), bot(opts.opponent2 ?? opts.opponent)] : []),
-        ],
+        players: offlinePlayers(opts),
         // The training range opens on the mechanics lab; 6 switches back to the arena's own layout.
         lab: mode === "training",
         arena: opts.arena,
@@ -208,11 +198,6 @@ export class Game {
     if (mode === "online" && opts.online) this.bindOnline(opts.online);
     this.raf = requestAnimationFrame(this.frame);
     if (!this.begun) void this.load();
-  }
-
-  /** Who fights, as the loading screen shows them. */
-  get lineup(): Lineup {
-    return lineupOf(this.state, this.viewerSlot);
   }
 
   /**
@@ -543,6 +528,16 @@ export class Game {
       this.pushStats();
     }
   };
+
+  /** When the match's own models are in (or failed): the arenas' warm-up waits for the menu demo's (App.tsx). */
+  modelsReady(): Promise<void> {
+    return this.view.modelsReady;
+  }
+
+  /** The picture as it is now, on a canvas of its own (the menu's cross-fade to the next demo, App.tsx). */
+  still(): HTMLCanvasElement {
+    return this.view.still();
+  }
 
   dispose(): void {
     this.disposed = true;

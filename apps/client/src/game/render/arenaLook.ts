@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import type { ArenaId } from "@smash/content";
 import type { MatchState } from "@smash/sim";
+import { shareTexture } from "./gfx.ts";
 
 /** The drawings in assets/art/arena/ (recipe: assets/art/README.md, "Arena"); arenaLook.test.ts checks each is there. */
 export const ARENA_ART = ["floor-garden", "floor-forge", "floor-frost", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry", "basalt", "ice-wall", "quay-atlas", "roof-tiles", "cobbles", "ripples", "tree", "hedge"] as const;
@@ -195,7 +196,7 @@ const textures = new Map<ArenaArtId, THREE.Texture>();
 export function arenaTexture(id: ArenaArtId, wrap: THREE.Wrapping = THREE.ClampToEdgeWrapping): THREE.Texture {
   let t = textures.get(id);
   if (!t) {
-    t = new THREE.TextureLoader().load(arenaArtUrl(id));
+    t = shareTexture(new THREE.TextureLoader().load(arenaArtUrl(id)));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
     t.wrapS = wrap;

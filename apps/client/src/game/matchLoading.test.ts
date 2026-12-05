@@ -1,17 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { createMatch } from "@smash/sim";
-import { MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, PEER_LOAD_WAIT_S, lineupOf, matchLoadProgress } from "./matchLoading.ts";
-
-const bot = (champion: string) => ({ champion, controller: "bot" as const, difficulty: "normal" as const });
+import { championOfSlot, createMatch } from "@smash/sim";
+import { MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, MATCH_PORTRAIT_WAIT_S, PEER_LOAD_WAIT_S, lineupFor, lineupOfSlots, matchLoadProgress, offlinePlayers } from "./matchLoading.ts";
 
 describe("match loading screen", () => {
   it("shows the viewer's side first, the viewer first on it", () => {
     // Slots alternate teams: 0 and 2 against 1 and 3.
-    const state = createMatch({ seed: 1, mode: "duel", players: [bot("pyra"), bot("grakk"), bot("lune"), bot("cairn")] });
-    expect(lineupOf(state, 0)).toEqual({ allies: ["pyra", "lune"], foes: ["grakk", "cairn"] });
-    expect(lineupOf(state, 1)).toEqual({ allies: ["grakk", "cairn"], foes: ["pyra", "lune"] });
-    const duel = createMatch({ seed: 1, mode: "duel", players: [bot("tally"), bot("hush")] });
-    expect(lineupOf(duel, 0)).toEqual({ allies: ["tally"], foes: ["hush"] });
+    expect(lineupOfSlots(["pyra", "grakk", "lune", "cairn"], 0)).toEqual({ allies: ["pyra", "lune"], foes: ["grakk", "cairn"] });
+    expect(lineupOfSlots(["pyra", "grakk", "lune", "cairn"], 1)).toEqual({ allies: ["grakk", "cairn"], foes: ["pyra", "lune"] });
+    expect(lineupOfSlots(["tally", "hush"], 0)).toEqual({ allies: ["tally"], foes: ["hush"] });
+  });
+
+  it("knows the line-up before the match is built, as the match then places it", () => {
+    const base = { champion: "pyra", opponent: "grakk", ally: "lune", opponent2: "cairn", difficulty: "normal" as const };
+    expect(lineupFor({ ...base, mode: "duel" })).toEqual({ allies: ["pyra"], foes: ["grakk"] });
+    expect(lineupFor({ ...base, mode: "duel2" })).toEqual({ allies: ["pyra", "lune"], foes: ["grakk", "cairn"] });
+    expect(lineupFor({ ...base, mode: "training" })).toEqual({ allies: ["pyra"], foes: ["dummy"] });
+    expect(lineupFor({ ...base, mode: "training", sparring: { champion: "hush", difficulty: "hard" } })).toEqual({ allies: ["pyra"], foes: ["hush"] });
+    // Online: the room's champions by slot, seen from the guest's slot.
+    expect(lineupFor({ ...base, mode: "online", online: { champions: ["tally", "wick"], localSlot: 1 } })).toEqual({ allies: ["wick"], foes: ["tally"] });
+    // The match Game.ts builds from the same players puts each where the line-up said.
+    const players = offlinePlayers({ ...base, mode: "duel2" });
+    const state = createMatch({ seed: 1, mode: "duel", players });
+    players.forEach((p, slot) => expect(championOfSlot(state, slot).champion).toBe(p.champion));
   });
 
   it("fills the bar no faster than its minimum allows, never to the end before the fight, and full once it starts", () => {
@@ -26,5 +36,7 @@ describe("match loading screen", () => {
     expect(MATCH_LOAD_MIN_S).toBeLessThan(3);
     expect(PEER_LOAD_WAIT_S).toBeLessThanOrEqual(MATCH_LOAD_MAX_S);
     expect(MATCH_LOAD_MAX_S).toBeLessThanOrEqual(30);
+    // The portraits hold the build only a moment: they are what the screen shows, not what the fight needs.
+    expect(MATCH_PORTRAIT_WAIT_S).toBeLessThan(MATCH_LOAD_MIN_S);
   });
 });

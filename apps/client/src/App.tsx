@@ -5,7 +5,9 @@ import { MENU_MUSIC } from "./audio/manifest.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
 import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
-import type { Lineup } from "./game/matchLoading.ts";
+import { warmArenas, type ArenaWarmup } from "./game/render/arenaWarmup.ts";
+import { dropStage } from "./game/render/stage.ts";
+import { MATCH_PORTRAIT_WAIT_S, lineupFor, type Lineup } from "./game/matchLoading.ts";
 import type { KitPatch } from "./game/kitTuning.ts";
 import { arenaName } from "./i18n/content.ts";
 import { useLang } from "./i18n/locale.ts";
@@ -14,7 +16,9 @@ import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import type { ChatChannel } from "@smash/protocol";
 import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
+import { PORTRAITS } from "./ui/art.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
+import { loadImages } from "./ui/images.ts";
 import { LoadingScreen } from "./ui/LoadingScreen.tsx";
 import { MatchLoading } from "./ui/MatchLoading.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
@@ -34,7 +38,7 @@ interface MatchLoad {
 }
 const freshLoad = (run: number): MatchLoad => ({ run, share: 0, lineup: null, begun: false, gone: false });
 
-/** How long the old demo fight keeps playing over the new one while it fades out; matches `stage-leave` in styles.css. */
+/** How long the old demo fight's last picture stays over the new one while it fades out; matches `stage-leave` in styles.css. */
 const LEAVE_MS = 650;
 /** Who says the champion select's lines, for the voice director. */
 const MENU_SPEAKER = "menu";
@@ -62,6 +66,10 @@ export function App() {
   // The title card over the menu on first load (ui/LoadingScreen.tsx); the menu is mounted under it from the start.
   const [loading, setLoading] = useState(true);
   const endLoading = useCallback(() => setLoading(false), []);
+  // The title card hides the canvas until it starts to fade: the arenas' warm-up may draw on it until then.
+  const covered = useRef(true);
+  const reveal = useCallback(() => (covered.current = false), []);
+  const [warmup, setWarmup] = useState<ArenaWarmup | null>(null);
   const [champion, setChampion] = useState<ChampionId>(defaultChampion);
   const [mode, setMode] = useState<PlayMode>(() => (location.pathname.startsWith("/r/") ? "online" : "duel"));
   const [difficulty, setDifficulty] = useState<BotDifficulty>("normal");
@@ -80,8 +88,20 @@ export function App() {
   const [sparring, setSparring] = useState<{ champion: string; difficulty: BotDifficulty } | null>(null);
   // The range's free buttons and energy, as last switched: the next training match starts with them the same way.
   const freeRange = useRef({ freeCooldowns: false, freeEnergy: false });
-  // Bumping the run number gives the next match a fresh canvas (and WebGL context).
+  // Each run (a demo fight, a match) is a new game on the page's one canvas, drawn by the session's renderer
+  // (render/stage.ts, ADR 0045).
   const [run, setRun] = useState(0);
+  // The canvas gets a fresh one (and a fresh renderer) only when its WebGL context was lost and not given back.
+  const [stageGen, setStageGen] = useState(0);
+  const stageLost = useRef(false);
+  const nextRun = useCallback(() => {
+    if (stageLost.current && canvas.current) {
+      stageLost.current = false;
+      dropStage(canvas.current);
+      setStageGen((n) => n + 1);
+    }
+    setRun((n) => n + 1);
+  }, []);
   // Every match (not the demo behind the menu) starts behind its loading screen. Kept by run: a new run starts fresh.
   const [matchLoad, setMatchLoad] = useState<MatchLoad>(() => freshLoad(-1));
   const load = matchLoad.run === run ? matchLoad : freshLoad(run);
@@ -93,12 +113,9 @@ export function App() {
     if (r === runNow.current) setMatchLoad((now) => ({ ...(now.run === r ? now : freshLoad(r)), ...change }));
   }, []);
   const loadGone = useCallback(() => loadOf(run, { gone: true }), [loadOf, run]);
-  // A champion swap is a cross-fade, not a cut: the old demo fight keeps playing on its own canvas, laid over the new
-  // one, until it has faded out. `leaving` is the run number of that old fight, `leavingGame` the game still driving it.
-  const [leaving, setLeaving] = useState<number | null>(null);
-  const leavingGame = useRef<Game | null>(null);
-  // Set just before a swap so that the effect cleanup hands the old game over instead of disposing it.
-  const handOver = useRef(false);
+  // A champion or arena swap is a cross-fade, not a cut: the old demo fight's last picture, copied off the canvas, lies
+  // over the new fight (which draws on the same canvas) until it has faded out. `leaving` is that old run and its picture.
+  const [leaving, setLeaving] = useState<{ run: number; frame: HTMLCanvasElement } | null>(null);
   // The demo fades in from the background only when there is nothing to cross-fade from (first load, back from a match).
   const [fadeIn, setFadeIn] = useState(true);
   const swap = useRef(0);
@@ -131,10 +148,42 @@ export function App() {
 
   const dropLeaving = useCallback(() => {
     window.clearTimeout(swap.current);
-    leavingGame.current?.dispose();
-    leavingGame.current = null;
     setLeaving(null);
   }, []);
+
+  // The session's renderer warms every arena while the title card is up (render/arenaWarmup.ts): the menu's arena
+  // switch and the first match on each then compile and upload nothing. It starts once the first demo's own models
+  // are in (they come first), warms the featured champion first, and stops when a match starts loading.
+  const warmStarted = useRef(false);
+  const startWarmup = useCallback((first: Game, lead: string) => {
+    if (warmStarted.current) return;
+    warmStarted.current = true;
+    void first.modelsReady().then(() => {
+      const el = canvas.current;
+      if (!el) return;
+      const roster = [lead, ...playableChampions.map((c) => c.id).filter((id) => id !== lead)];
+      setWarmup(warmArenas(el, roster, () => covered.current, () => covered.current || inMenu.current));
+    });
+  }, []);
+
+  // A lost WebGL context is given back by the browser in most cases (three.js takes it up again); one that is not
+  // gets the next run a fresh canvas.
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const lost = () => {
+      stageLost.current = true;
+      // Behind the menu nothing is lost by starting over at once.
+      if (inMenu.current) nextRun();
+    };
+    const restored = () => (stageLost.current = false);
+    el.addEventListener("webglcontextlost", lost);
+    el.addEventListener("webglcontextrestored", restored);
+    return () => {
+      el.removeEventListener("webglcontextlost", lost);
+      el.removeEventListener("webglcontextrestored", restored);
+    };
+  }, [stageGen, nextRun]);
 
   // Browsers only allow audio after a user gesture: a click or a key anywhere lets it out (the loading screen asks for
   // one, ui/LoadingScreen.tsx). Listened for until the sound runs: a key that is no gesture to the browser (Escape)
@@ -170,7 +219,7 @@ export function App() {
     setResult(null);
     setLastOnlineRole(online.activeMatch.role);
     setScreen("game");
-    setRun((n) => n + 1);
+    nextRun();
   }, [online.activeMatch]);
 
   useEffect(() => {
@@ -201,7 +250,7 @@ export function App() {
     const overlayEl = overlay.current;
     const hudEl = hud.current;
     let g: Game | null = null;
-    const build = (): Game => new Game({
+    const players = {
       mode: gameMode,
       champion,
       opponent: pick(0),
@@ -209,6 +258,10 @@ export function App() {
       opponent2: pick(1),
       difficulty,
       sparring: sparring ?? undefined,
+      online: active ?? undefined,
+    };
+    const build = (): Game => new Game({
+      ...players,
       kit,
       // The demo fight behind the menu shows the arena that is picked.
       arena: arenaId,
@@ -217,11 +270,10 @@ export function App() {
       hud: hudEl,
       audio,
       voice,
-      online: active ?? undefined,
       onMatchEnd: (won, score, summary) => {
-        // A demo that is fading out may still finish its match: only the current one restarts the loop.
+        // The demo loops: the next fight comes in under the last picture of this one.
         if (gameMode === "demo") {
-          if (game.current === g && g) setRun((n) => n + 1);
+          if (game.current === g && g) crossFadeRef.current();
         }
         else {
           setResult({ won, score, summary });
@@ -249,23 +301,32 @@ export function App() {
         if (free.freeCooldowns) made.command({ t: "toggleFreeCooldowns" });
         if (free.freeEnergy) made.command({ t: "toggleFreeEnergy" });
       }
-      if (gameMode !== "demo") loadOf(r, { lineup: made.lineup });
+      if (gameMode === "demo") startWarmup(made, champion);
       // Handle for Playwright smoke tests and console debugging.
       if (import.meta.env.DEV) (window as unknown as { __smash?: Game }).__smash = made;
     };
-    // The demo starts at once. A match is built once its loading screen is on screen: building it (the warm-ups
-    // start there) holds the page for a moment, and the screen should already show by then.
+    // The demo starts at once. A match is built once its loading screen is on screen with the line-up's portraits
+    // drawn: building it (the warm-ups start there) holds the page for a moment, and a portrait still on its way then
+    // would show only after, the models it starts loading competing for the line.
     let frame = 0;
     let later = 0;
+    let gone = false;
     if (gameMode === "demo") setUp();
-    else frame = requestAnimationFrame(() => (later = window.setTimeout(setUp, 0)));
+    else {
+      const lineup = lineupFor(players);
+      loadOf(r, { lineup });
+      const faces = [...lineup.allies, ...lineup.foes].flatMap((id) => PORTRAITS[id] ?? []);
+      void loadImages(faces, MATCH_PORTRAIT_WAIT_S).then(() => {
+        if (!gone) frame = requestAnimationFrame(() => (later = window.setTimeout(setUp, 0)));
+      });
+    }
     return () => {
+      gone = true;
       cancelAnimationFrame(frame);
       window.clearTimeout(later);
       const made = g as Game | null;
       if (!made) return;
-      if (handOver.current) handOver.current = false;
-      else made.dispose();
+      made.dispose();
       if (game.current === made) game.current = null;
     };
     // A run owns its game until the run changes or the opponent disconnects.
@@ -281,8 +342,8 @@ export function App() {
     setResult(null);
     setStats(EMPTY_STATS);
     setScreen("game");
-    setRun((n) => n + 1);
-  }, [audio, dropLeaving]);
+    nextRun();
+  }, [audio, dropLeaving, nextRun]);
 
   const toMenu = useCallback(() => {
     if (online.activeMatch || lastOnlineRole) {
@@ -294,20 +355,23 @@ export function App() {
     setScreen("menu");
     setChat([]);
     setFadeIn(true);
-    setRun((n) => n + 1);
-  }, [lastOnlineRole, online]);
+    nextRun();
+  }, [lastOnlineRole, online, nextRun]);
 
-  // The new demo fight starts at once; the old one plays on above it and fades away.
+  // The new demo fight starts at once; the old one's last picture lies above it and fades away.
   const crossFade = () => {
     if (screen !== "menu") return;
     dropLeaving();
-    leavingGame.current = game.current;
-    handOver.current = game.current !== null;
-    setLeaving(run);
+    const frame = game.current?.still();
+    if (frame) {
+      setLeaving({ run, frame });
+      swap.current = window.setTimeout(dropLeaving, LEAVE_MS);
+    }
     setFadeIn(false);
-    setRun((n) => n + 1);
-    swap.current = window.setTimeout(dropLeaving, LEAVE_MS);
+    nextRun();
   };
+  const crossFadeRef = useRef(crossFade);
+  crossFadeRef.current = crossFade;
 
   const pick = (id: string) => {
     if (!isChampionId(id)) return;
@@ -347,15 +411,23 @@ export function App() {
 
   return (
     <>
-      <canvas key={`stage-${run}`} ref={canvas} className={screen === "menu" && fadeIn ? "stage demo" : "stage"} tabIndex={0} aria-label={t("Arena")} />
+      <canvas key={`stage-${stageGen}`} ref={canvas} className={screen === "menu" && fadeIn ? "stage demo" : "stage"} tabIndex={0} aria-label={t("Arena")} />
       <div key={`ov-${run}`} ref={overlay} className="ov" />
-      {leaving !== null && <canvas key={`stage-${leaving}`} className="stage leaving" aria-hidden="true" />}
-      {leaving !== null && <div key={`ov-${leaving}`} className="ov leaving" />}
+      {leaving !== null && (
+        <div
+          key={`still-${leaving.run}`}
+          className="stage leaving"
+          aria-hidden="true"
+          ref={(el) => {
+            if (el && el.firstChild !== leaving.frame) el.replaceChildren(leaving.frame);
+          }}
+        />
+      )}
       <div ref={hud} className="hud" hidden={!inGame || screen === "end"} />
 
       {screen !== "menu" && load.gone && <Chat lines={chat} enabled={!paused && !(isOnlineMatch && opponentLeft)} onSend={sendChat} />}
 
-      {loading && <LoadingScreen champion={champion} audio={audio} onDone={endLoading} />}
+      {loading && <LoadingScreen champion={champion} audio={audio} warmup={warmup} onReveal={reveal} onDone={endLoading} />}
 
       {screen === "game" && !load.gone && !(isOnlineMatch && opponentLeft) && (
         <MatchLoading
@@ -399,7 +471,7 @@ export function App() {
           onSparring={(next) => {
             setSparring(next);
             setStats(EMPTY_STATS);
-            setRun((n) => n + 1);
+            nextRun();
           }}
           onCommand={(c) => game.current?.command(c)}
           onTuning={(t) => {

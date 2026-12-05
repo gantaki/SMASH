@@ -38,7 +38,7 @@ import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
 import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
-import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, rgb, type RGB } from "./gfx.ts";
+import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, releaseOwned, rgb, type RGB } from "./gfx.ts";
 import { setInkAmbient, setInkViewport } from "./toon.ts";
 import { resetZone, setVoid, voidIsOn } from "./zone.ts";
 import { Hazards } from "./Hazards.ts";
@@ -50,12 +50,13 @@ import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld
 import { SpineFx } from "./SpineFx.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
-import { keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
+import { finishPrograms, keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
+import { keptPrograms, stageRenderer } from "./stage.ts";
 import { ReachPreview } from "./ReachPreview.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { anchorLine } from "./anchorLay.ts";
-import { characterModelStatus, preloadMatchCharacters } from "./characters.ts";
+import { characterModelStatus, loadCharacters, preloadMatchCharacters } from "./characters.ts";
 import { loadsSettled } from "./loadTracker.ts";
 import { settings } from "../../settings/settings.ts";
 import { lookOf } from "./arenaLook.ts";
@@ -142,8 +143,10 @@ export class GameView {
     }));
   }
   private mutedFxCache: Fx | null = null;
-  /** Programs this view's renderer keeps for the match (keepPrograms). */
-  private readonly keptPrograms = new WeakSet<object>();
+  /** Programs the renderer keeps (keepPrograms): the session's, for every view on it (stage.ts). */
+  private readonly keptPrograms: WeakSet<object>;
+  /** The arena's sky light: the toon materials' ambient (setInkAmbient) is set from it before each frame. */
+  private readonly hemi: THREE.HemisphereLight;
   /** The scene's hidden objects are to be warmed after the next frame (warmHidden). */
   private hiddenWarm = true;
   /** Shader compiles started for this match (the warm-ups): the loading screen before a fight waits for them all. */
@@ -151,7 +154,7 @@ export class GameView {
   /** The Spine sheets loaded and warmed (or failed). */
   private readonly spineReady: Promise<unknown>;
   /** The glTF models loaded and swapped in for the placeholders (or failed). */
-  private readonly modelsReady: Promise<void>;
+  readonly modelsReady: Promise<void>;
   /** Frames drawn so far, and who waits for the next one. */
   private framesDrawn = 0;
   private frameWaiters: (() => void)[] = [];
@@ -220,6 +223,7 @@ export class GameView {
   private zoneHit = false;
   private readonly scratch = new THREE.Vector3();
   private readonly scratchSide = new THREE.Vector3();
+  private readonly scratchSize = new THREE.Vector2();
   private timer: GpuTimer | null = null;
   private readonly unsubscribe: () => void;
   /** Where the point the camera looks at may go, on an arena whose look keeps the camera to it (`cameraKeep`). */
@@ -233,6 +237,11 @@ export class GameView {
   private disposed = false;
   /** Orbiting camera with no HUD: used behind the menu. */
   orbit = false;
+  /**
+   * Whether a frame is put on the canvas. The warm-up of the arenas (arenaWarmup.ts) builds and prepares its views
+   * without drawing once the title screen no longer hides the canvas: the menu's demo draws on it.
+   */
+  drawn = true;
   /** Playback rate for positional sounds (lowered while a death slows time). */
   private soundRate = 1;
   /** The champions' voice lines (audio/voice/); none behind the menu. */
@@ -249,18 +258,17 @@ export class GameView {
     private readonly audio: AudioEngine | null,
     private readonly cb: ViewCallbacks,
     voice: VoiceDirector | null = null,
+    /** A view of the arenas' warm-up (arenaWarmup.ts): its models load without taking the match's place. */
+    warmup = false,
   ) {
-    const { ready } = preloadMatchCharacters(
-      state.config.players.map((p) => p.champion),
-      state.units.filter((u) => u.kind === "companion").map((u) => u.def),
-    );
+    const heroes = state.config.players.map((p) => p.champion);
+    const pets = state.units.filter((u) => u.kind === "companion").map((u) => u.def);
+    const ready = warmup ? loadCharacters(heroes, pets) : preloadMatchCharacters(heroes, pets).ready;
     const viewerTeam = teamOfSlot(viewerSlot);
     this.viewerTeam = viewerTeam;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.92;
+    // The session's renderer (stage.ts): what an earlier view compiled and uploaded is ready for this one.
+    this.renderer = stageRenderer(canvas);
+    this.keptPrograms = keptPrograms(this.renderer);
 
     const scene = this.scene;
     // The light is the arena's own (arenaLook.ts): warm dusk on the Stone Arena, firelight in the Forge, cold day on ice.
@@ -274,6 +282,7 @@ export class GameView {
     scene.fog = new THREE.Fog(air.background, 40, 78);
     const hemi = new THREE.HemisphereLight(air.sky, air.ground, air.skyIntensity);
     scene.add(hemi);
+    this.hemi = hemi;
     setInkAmbient(hemi);
     const sun = new THREE.DirectionalLight(air.sun, air.sunIntensity);
     sun.position.set(-14, 30, 12);
@@ -297,7 +306,7 @@ export class GameView {
     this.objectives = new ObjectivesView(viewerTeam);
     this.spawnZone = new SpawnZoneView(viewerTeam, this.particles);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.spawnZone.group, this.fx.group, this.particles.points);
-    // Every code effect's shaders compiled in the background now, and kept for the match: a cast must not compile
+    // Every code effect's shaders compiled in the background now, and kept for the session: a cast must not compile
     // (or recompile) a shader mid-frame (vfx/warm.ts).
     const warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state));
     this.warm = warm.root;
@@ -356,7 +365,6 @@ export class GameView {
       // What loaded compiles and uploads now, not on the first effect played.
       .then(() => (this.disposed ? undefined : this.spine.warm(this.renderer, this.camera, scene)));
 
-    this.renderer.info.autoReset = false;
     this.applySettings();
     this.unsubscribe = settings.subscribe(() => this.applySettings());
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -404,6 +412,9 @@ export class GameView {
     keepPrograms(this.renderer, this.keptPrograms);
     setVoid(was);
     await Promise.all(voided);
+    if (this.disposed) return;
+    // Every program checked and its uniforms looked up now, not on the frame that first draws with it (vfx/warm.ts).
+    finishPrograms(this.renderer);
     await this.nextFrames(1);
     tick();
   }
@@ -541,21 +552,32 @@ export class GameView {
     this.overlay.dispose();
     this.particles.dispose();
     this.fog.dispose();
-    this.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      m.geometry?.dispose?.();
-      const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-      for (const one of mat ? (Array.isArray(mat) ? mat : [mat]) : []) one.dispose();
-    });
-    this.renderer.dispose();
-    // Each match gets its own canvas; release the GPU context so they do not pile up.
-    this.renderer.forceContextLoss();
+    // What this view made goes; the renderer is the session's (stage.ts) and keeps its programs and shared textures.
+    // The effects' warm-up kit was never in the scene, and an effect holds what it made for its next cast (a meteor's
+    // rock) off the scene between casts: both are reached through what owns them.
+    releaseOwned({ scene: this.scene, warm: this.warm, fx: this.fx });
+  }
+
+  /**
+   * The picture as it is now, on a canvas of its own: the menu fades it out over the next demo, which draws on the
+   * same canvas (App.tsx). Drawn again and copied at once, before the browser may clear the canvas.
+   */
+  still(): HTMLCanvasElement {
+    const copy = document.createElement("canvas");
+    copy.width = this.canvas.width;
+    copy.height = this.canvas.height;
+    this.present();
+    copy.getContext("2d")?.drawImage(this.canvas, 0, 0);
+    return copy;
   }
 
   private resize(): void {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
-    this.renderer.setSize(w, h, false);
+    // Setting a canvas's size clears and reallocates its picture, even to the same size: the session's canvas is
+    // already sized when a view comes in after another.
+    const size = this.renderer.getSize(this.scratchSize);
+    if (size.x !== w || size.y !== h) this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.particles.setViewport(h * this.renderer.getPixelRatio(), this.camera.fov);
@@ -927,6 +949,12 @@ export class GameView {
   /** Draws the frame, and what the player's settings lay over it. */
   private present(): void {
     const { renderer, timer } = this;
+    if (!this.drawn) {
+      keepPrograms(renderer, this.keptPrograms);
+      return;
+    }
+    // The ambient is shared by every toon material: another view on the renderer may have set it since.
+    setInkAmbient(this.hemi);
     // Counted over the whole frame, the bloom's passes included.
     renderer.info.reset();
     timer?.poll();
@@ -939,7 +967,7 @@ export class GameView {
       timer?.end();
     }
     this.perf?.frame(renderer.info, timer, this.bloom ? ["scene", "bloom"] : ["scene"]);
-    // Every program compiled so far stays for the match (vfx/warm.ts).
+    // Every program compiled so far stays for the session (vfx/warm.ts, stage.ts).
     keepPrograms(renderer, this.keptPrograms);
   }
 
@@ -1662,7 +1690,13 @@ export class GameView {
         case "smash": {
           // A blow into the ground: the circle it landed on, dust thrown up from it, a thud.
           const a = abilityById(e.abilityId);
-          if (codeOn(a?.vfx?.code, "smash")) fx.maul.play(e.x, e.z, e.radius, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, a?.color ?? 0x8fc46b));
+          if (codeOn(a?.vfx?.code, "smash")) {
+            // A charged blow closes stone round the feet of each foe it rooted, for as long as the root holds.
+            const caster = unit(e.unit);
+            const root = e.empowered && a?.kind === "smash" ? a.empoweredOnHit?.status?.find((s) => s.id === "root") : undefined;
+            const rooted = root && caster ? state.units.filter((o) => o.team !== caster.team && onField(o) && hasStatus(o, "root") && Math.hypot(o.x - e.x, o.z - e.z) <= e.radius + o.radius) : [];
+            fx.maul.play(e.unit, e.x, e.z, e.radius, this.palette(caster, state), this.hexOf(caster, state, a?.color ?? 0x8fc46b), e.empowered, rooted, root?.duration ?? 0);
+          }
           else {
             fx.disc(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.26, 0.5);
             fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.3);

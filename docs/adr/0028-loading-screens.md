@@ -1,6 +1,8 @@
 # ADR 0028: A loading screen before every fight, and music from the first screen
 
-Status: accepted and built on 2 December 2026, on the owner's request.
+Status: accepted and built on 2 December 2026, on the owner's request. The fresh canvas and context per match are
+gone since [ADR 0045](0045-one-renderer-for-the-session.md): one renderer serves the session, and the title screen
+warms every arena on it.
 
 ## Context
 
