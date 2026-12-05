@@ -32,8 +32,8 @@ const MOTES: readonly [x: number, y: number, dx: number, size: number, time: num
 /** The edge of the screen goes red while the viewer's champion is at or below this share of its health: there is no health bar at the bottom to catch the eye. */
 const LOW_HEALTH = 0.25;
 /** Sparks thrown out of the slot the moment the bar fills, and how long they live (ms; `spark` in styles.css). */
-const BURST_SPARKS = 14;
-const BURST_MS = 700;
+const BURST_SPARKS = 22;
+const BURST_MS = 900;
 /** The slot's card: how far over the slot it stands, and how close to the screen's edge it may come (px). */
 const TIP_GAP = 14;
 const TIP_EDGE = 12;
@@ -220,7 +220,16 @@ export class Hud {
     const motes = document.createElement("span");
     motes.className = "motes";
     motes.innerHTML = MOTES.map(([x, y, dx, size, time, delay]) => `<i style="--x:${x}%;--y:${y}%;--dx:${dx}px;--s:${size}px;--t:${time}s;--dl:${delay}s"></i>`).join("");
-    this.slots.get("ultimate")?.el.append(motes);
+    const ult = this.slots.get("ultimate")?.el;
+    if (ult) {
+      // The Crown (styles.css): the sheen lies over the icon, under the cooldown's veil; the rim runs round the edge.
+      const sheen = document.createElement("span");
+      sheen.className = "sheen";
+      ult.querySelector(".cdv")?.before(sheen);
+      const rim = document.createElement("span");
+      rim.className = "rim";
+      ult.append(motes, rim);
+    }
   }
 
   private showTip(slot: HTMLElement, id: AbilitySlot, html: string): void {
@@ -262,10 +271,15 @@ export class Hud {
     // Presentation-only randomness: no two bursts look the same.
     burst.innerHTML = Array.from({ length: BURST_SPARKS }, (_, i) => {
       const angle = (i + Math.random() * 0.7) * (360 / BURST_SPARKS);
-      return `<i style="--a:${angle.toFixed(1)}deg;--d:${(26 + Math.random() * 22).toFixed(0)}px;--s:${(6 + Math.random() * 5).toFixed(1)}px;--dl:${(Math.random() * 0.08).toFixed(2)}s"></i>`;
+      return `<i style="--a:${angle.toFixed(1)}deg;--d:${(34 + Math.random() * 22).toFixed(0)}px;--s:${(7 + Math.random() * 5).toFixed(1)}px;--dl:${(Math.random() * 0.08).toFixed(2)}s"></i>`;
     }).join("");
-    slot.append(burst);
-    setTimeout(() => burst.remove(), BURST_MS);
+    const flash = document.createElement("span");
+    flash.className = "flash";
+    slot.append(burst, flash);
+    setTimeout(() => {
+      burst.remove();
+      flash.remove();
+    }, BURST_MS);
   }
 
   setPing(ms: number | null): void {
