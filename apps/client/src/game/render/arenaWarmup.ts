@@ -1,0 +1,63 @@
+// The arenas warmed on the title screen (ADR 0045): each is built once as a view of its own on the page's renderer
+// (stage.ts), with four champions of the roster, and prepared the way the loading screen prepares a match
+// (GameView.prepare: models in, programs compiled and used once, textures up). The views go; what they compiled and
+// uploaded stays on the renderer, so the menu's demo on any arena, and a match on it, finds it ready.
+
+import { ARENA_IDS } from "@smash/content";
+import { createMatch } from "@smash/sim";
+import { GameView } from "./GameView.ts";
+
+/** Champions in each arena's view: the roster is spread over the arenas, so that every model is warmed too. */
+const PLAYERS = 4;
+
+/** Where the warm-up stands: how much is done (0..1), and when it is all done. */
+export interface ArenaWarmup {
+  share(): number;
+  readonly done: Promise<void>;
+}
+
+let warmup: ArenaWarmup | null = null;
+
+/**
+ * Warms every arena on the canvas's renderer, one after another; started once a session, every later call gets the
+ * same warm-up. `roster` is in the order the champions are to be warmed (the featured one first). A view draws on the
+ * canvas only while `covered` says the title screen hides it; after that it still prepares, but draws nothing, so the
+ * menu's demo is never drawn over.
+ */
+export function warmArenas(canvas: HTMLCanvasElement, roster: readonly string[], covered: () => boolean): ArenaWarmup {
+  if (warmup) return warmup;
+  let share = 0;
+  const done = (async () => {
+    for (const [i, arena] of ARENA_IDS.entries()) {
+      const champions = Array.from({ length: PLAYERS }, (_, k) => roster[(i * PLAYERS + k) % Math.max(1, roster.length)]!);
+      const state = createMatch({
+        seed: i + 1,
+        mode: "duel",
+        players: champions.map((champion) => ({ champion, controller: "bot" as const, difficulty: "normal" as const })),
+        arena,
+      });
+      const view = new GameView(canvas, document.createElement("div"), state, 0, null, { message() {} }, null);
+      view.orbit = true;
+      // prepare() counts frames drawn: the first ones build what the scene shows from the start.
+      let raf = 0;
+      let time = 0;
+      const frame = (): void => {
+        view.drawn = covered();
+        view.render(state, 1, 0, (time += 1 / 60), { x: 0, z: 0 }, 1 / 60);
+        raf = requestAnimationFrame(frame);
+      };
+      raf = requestAnimationFrame(frame);
+      try {
+        await view.prepare((p) => (share = (i + p) / ARENA_IDS.length));
+      } catch (e) {
+        console.warn(`[arena warm-up] ${arena}`, e);
+      } finally {
+        cancelAnimationFrame(raf);
+        view.dispose();
+      }
+      share = (i + 1) / ARENA_IDS.length;
+    }
+  })();
+  warmup = { share: () => share, done };
+  return warmup;
+}

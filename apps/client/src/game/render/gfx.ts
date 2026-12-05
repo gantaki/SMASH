@@ -97,6 +97,41 @@ export const share = <T extends THREE.BufferGeometry>(g: T): T => {
 };
 export const isShared = (g: THREE.BufferGeometry): boolean => shared.has(g);
 
+/** The session's renderer (stage.ts), whose shader cache the anchors below hold. */
+let anchorRenderer: THREE.WebGLRenderer | null = null;
+/** The material kept for each source (vertex and fragment), never disposed. */
+const anchors = new Map<string, THREE.Material>();
+
+/** The renderer the shader anchors are for (stage.ts); a new one (after a lost context) starts with none. */
+export function anchorShadersOn(renderer: THREE.WebGLRenderer): void {
+  if (renderer === anchorRenderer) return;
+  anchorRenderer = renderer;
+  anchors.clear();
+}
+
+/**
+ * Whether a shader material about to be disposed is kept instead, as its source's anchor. three.js keys a shader
+ * material's program by a number it gives each distinct source, and gives a new number once the last material with
+ * that source is disposed: the program kept for the session (vfx/warm.ts `keepPrograms`) is then never found again,
+ * and the next material with the same source compiles it once more. One material a source, compiled and kept for the
+ * session, holds the number: a bounded set, one a shader the game has.
+ */
+function anchored(m: THREE.Material): boolean {
+  const s = m as THREE.ShaderMaterial;
+  if (!s.isShaderMaterial || !anchorRenderer) return false;
+  const key = `${s.vertexShader}\0${s.fragmentShader}`;
+  const anchor = anchors.get(key);
+  if (anchor) return anchor === m;
+  if (!(anchorRenderer.properties.get(m) as { currentProgram?: unknown }).currentProgram) return false;
+  anchors.set(key, m);
+  return true;
+}
+
+/** Frees a material of a view going away, unless it is shared (`keep`) or its shader's anchor. */
+export function freeMaterial(m: THREE.Material): void {
+  if (!m.userData.keep && !anchored(m)) m.dispose();
+}
+
 /** Removes an object and frees what it owns (shared geometries are kept). */
 export function discard(parent: THREE.Object3D, o: THREE.Object3D): void {
   parent.remove(o);
@@ -105,7 +140,7 @@ export function discard(parent: THREE.Object3D, o: THREE.Object3D): void {
     if (mesh.geometry && !shared.has(mesh.geometry) && ![...sectorCache.values()].includes(mesh.geometry)) mesh.geometry.dispose();
     const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
     if (!mat) return;
-    for (const one of Array.isArray(mat) ? mat : [mat]) if (!one.userData.keep) one.dispose();
+    for (const one of Array.isArray(mat) ? mat : [mat]) if (!one.userData.keep && !anchored(one)) one.dispose();
   });
 }
 
@@ -114,6 +149,47 @@ export const keep = <T extends THREE.Material>(m: T): T => {
   m.userData.keep = true;
   return m;
 };
+
+/**
+ * Marks a texture as a module's own, made once for the session (a cache): a view going away leaves it on the
+ * renderer (`release`). One not marked is freed with the view that drew it, and uploaded again by the next one.
+ */
+export const shareTexture = <T extends THREE.Texture>(t: T): T => {
+  t.userData.shared = true;
+  return t;
+};
+
+/** The textures a material draws with: its maps, and those in its uniforms. */
+export function texturesOf(mat: THREE.Material, into: Set<THREE.Texture>): void {
+  for (const v of Object.values(mat)) if (v instanceof THREE.Texture) into.add(v);
+  const u = (mat as THREE.ShaderMaterial).uniforms;
+  if (u) for (const x of Object.values(u)) if (x?.value instanceof THREE.Texture) into.add(x.value);
+}
+
+/**
+ * Frees on the GPU what a view made, everything under `root` but what is shared (`share`, `keep`, `shareTexture`)
+ * and a shader's anchor: geometries, materials, the textures of those materials, a skeleton's bone texture, an
+ * instanced mesh's buffers, a light's shadow map. The renderer is the session's (stage.ts) and outlives the view:
+ * nothing is freed with it.
+ */
+export function release(root: THREE.Object3D): void {
+  const textures = new Set<THREE.Texture>();
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.geometry && !shared.has(mesh.geometry) && ![...sectorCache.values()].includes(mesh.geometry)) mesh.geometry.dispose();
+    const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
+    for (const one of mat ? (Array.isArray(mat) ? mat : [mat]) : []) {
+      if (one.userData.keep) continue;
+      // (An anchor's own pictures go: it is never drawn again.)
+      texturesOf(one, textures);
+      if (!anchored(one)) one.dispose();
+    }
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.dispose();
+    if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+    if ((o as THREE.Light).isLight) (o as THREE.Light).dispose();
+  });
+  for (const t of textures) if (!t.userData.shared) t.dispose();
+}
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 export const rand = (a: number, b: number): number => a + Math.random() * (b - a);

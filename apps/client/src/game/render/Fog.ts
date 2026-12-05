@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import type { ArenaShape } from "@smash/content";
 import { blocksSight, sightRange, wallReach, watchers, type MatchState } from "@smash/sim";
-import { FOE, G, basic, discard } from "./gfx.ts";
+import { FOE, G, basic, discard, freeMaterial } from "./gfx.ts";
 
 const MAX_EYES = 6;
 // Enough for the arena's walls and everything four Cairns can have standing at once (a Colosseum is ten pieces, plus
@@ -356,8 +356,8 @@ export class Fog {
   dispose(): void {
     this.maskA.dispose();
     this.maskB.dispose();
-    this.maskMat.dispose();
-    this.blurMat.dispose();
+    freeMaterial(this.maskMat);
+    freeMaterial(this.blurMat);
     this.quad.geometry.dispose();
   }
 }

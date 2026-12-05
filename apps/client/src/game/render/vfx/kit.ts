@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import type { Particles } from "../Particles.ts";
-import { G, TAU, rand, type RGB } from "../gfx.ts";
+import { G, TAU, rand, shareTexture, type RGB } from "../gfx.ts";
 
 /** The ink of the character outlines (toon.ts), so effects read as part of the same drawing. */
 export const INK = 0x2e1519;
@@ -268,7 +268,7 @@ export function tex(): Textures {
     g.fillStyle = r;
     g.fillRect(0, 0, s, s);
   });
-  return (textures = { glow, puff, cracks });
+  return (textures = { glow: shareTexture(glow), puff: shareTexture(puff), cracks: shareTexture(cracks) });
 }
 
 interface Fade {

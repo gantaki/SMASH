@@ -543,6 +543,11 @@ export class Game {
     }
   };
 
+  /** The picture as it is now, on a canvas of its own (the menu's cross-fade to the next demo, App.tsx). */
+  still(): HTMLCanvasElement {
+    return this.view.still();
+  }
+
   dispose(): void {
     this.disposed = true;
     this.opts.audio.stopMusic(this);
