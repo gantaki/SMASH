@@ -177,6 +177,29 @@ describe("the Double (the `double` command)", () => {
     expect(s.pet.mode).toBe("double");
   });
 
+  it("split: a stun on the Double does not stop its slide, and a Fake Out struck mid-split ends hers where it stood", () => {
+    const s = scene();
+    s.press(0, "companion", 30, 6);
+    s.run(0.2);
+    applyStatus(ctxOf(s.state), s.pet, { id: "stun", duration: 2 }, { source: s.b });
+    s.run(1);
+    expect(s.pet.x).toBeCloseTo(-cmd.maxRange, 1);
+    expect(s.pet.x).toBeCloseTo(-s.a.x, 1);
+
+    const f = scene();
+    f.press(0, "q", 30, 6);
+    f.run(TICK_DT);
+    f.press(0, "companion", 30, 6);
+    f.run(0.3);
+    expect(f.a.scurry).not.toBeNull();
+    const at = { x: f.pet.x, z: f.pet.z };
+    hurt(ctxOf(f.state), f.a, 10, f.b);
+    expect(f.a.x).toBeCloseTo(at.x, 5);
+    expect(f.a.scurry).toBeNull();
+    f.run(0.5);
+    expect(f.a.x).toBeCloseTo(at.x, 5);
+  });
+
   it("split: a press during her own wind-up waits it out, and one while she is rooted is refused", () => {
     const s = scene();
     s.press(0, "secondary", 0, 0);

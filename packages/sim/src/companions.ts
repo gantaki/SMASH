@@ -905,7 +905,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     finish();
     return;
   }
-  if (blocked(c, "move") && blocked(c, "basic")) {
+  // (A split's slide goes on as its owner's does: started, neither stops for a status.)
+  if (blocked(c, "move") && blocked(c, "basic") && c.mode !== "split") {
     // Can neither move nor attack (a stun): it does nothing at all. Rooted, it still bites what is in reach (below).
     // A command that holds a point for a time (a sentry, a lantern, a fork) loses that time all the same.
     if (c.mode === "sentry" || c.mode === "lantern" || c.mode === "stand" || c.mode === "gate") {

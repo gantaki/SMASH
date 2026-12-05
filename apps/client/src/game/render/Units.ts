@@ -1446,7 +1446,8 @@ export class ChampionView {
   /** A scurry the model draws as a clip of its own (Hystrix's Recoil, a jump back) rather than run on the legs. */
   private jumpingScurry(u: ChampionUnit): boolean {
     const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
-    return !!a && !!abilityClip(this.rig.anim?.setup, a.id);
+    // (A split run apart from a double is run on the legs, as the double runs: its command's clip is not a jump.)
+    return !!a && a.kind !== "companionCommand" && !!abilityClip(this.rig.anim?.setup, a.id);
   }
 
   /**
