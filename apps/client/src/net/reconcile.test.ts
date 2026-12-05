@@ -68,6 +68,8 @@ describe("netcode reconciliation", () => {
     for (let t = 0; t < INPUT_GRACE_TICKS + 3 || !snap; t++) snap = tick(2);
     expect(snap.inputAcks.map((ack) => ack?.seq)).toEqual([undefined, snap.tick, lastHeard, snap.tick, snap.tick, snap.tick]);
     expect(championOfSlot(host.state, 2).move.x).toBe(0);
+    expect(host.inputStats(2)!.starved).toBeGreaterThan(host.inputStats(4)!.starved);
+    expect(host.inputStats(0)).toBeNull();
     expect(championOfSlot(host.state, 4).move.x).toBe(1);
     expect(championOfSlot(host.state, 5).move.x).toBe(-1);
     expect(guests[1]!.pendingCount).toBe(snap.tick - lastHeard);
@@ -362,6 +364,7 @@ describe("snapshot bandwidth and remote prediction", () => {
     // A snapshot held while due goes the first tick the link is clear, not up to three ticks later: every clear tick
     // but the very first (nothing was due yet) sends one.
     expect(sent).toBe(600 / 5 - 1);
+    expect(host.heldTicks).toBeGreaterThan(0);
     expect(guest.pendingCount).toBeLessThanOrEqual(5);
     // The events of held ticks are not lost: each reaches the guest once, with the next snapshot that goes.
     for (;;) {

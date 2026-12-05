@@ -86,6 +86,8 @@ export class HostSession {
   private lastSentTick = -1;
   /** A snapshot fell due while the link was busy: the next tick it is clear sends one. */
   private snapshotOwed = false;
+  /** Ticks so far that held back a snapshot due (NetMeter.ts). */
+  heldTicks = 0;
 
   constructor(private readonly cfg: OnlineMatchConfig) {
     this.state = buildOnlineMatch(cfg);
@@ -98,6 +100,12 @@ export class HostSession {
   /** A guest missed a snapshot (it asked with `resync`): the next one is full. */
   requestFull(): void {
     this.lastSent = null;
+  }
+
+  /** A remote player's commands as the host plays them: how many wait, and the ticks so far that found none (NetMeter.ts). */
+  inputStats(slot: number): { queue: number; starved: number } | null {
+    const buffer = this.remoteInputs[slot];
+    return buffer ? { queue: buffer.acknowledgement.queueDepth, starved: buffer.starved } : null;
   }
 
   pushInput(slot: number, raw: unknown): void {
@@ -120,6 +128,7 @@ export class HostSession {
 
     let snapshot: GameSnapshot | null = null;
     this.snapshotOwed = shouldSnap && !canSend;
+    if (this.snapshotOwed) this.heldTicks++;
     if (shouldSnap && canSend) {
       // The bots' memory goes too (co-op): the guest steps them in its prediction and must decide as the host does.
       const full = this.lastSent === null;
@@ -161,6 +170,8 @@ export class GuestSession {
   private emaQueue = TARGET_GUEST_QUEUE;
   private remoteStill: TickInputs = [];
   private missedSnapshot = false;
+  /** Snapshots so far that could not be applied: one before them was missed (NetMeter.ts). */
+  missedCount = 0;
 
   constructor(private readonly cfg: OnlineMatchConfig, private readonly localSlot: number) {
     this.state = buildOnlineMatch(cfg);
@@ -223,6 +234,7 @@ export class GuestSession {
     const full = snap.base === -1;
     if (!full && snap.base !== this.lastSnapTick) {
       this.missedSnapshot = true;
+      this.missedCount++;
       return null;
     }
     this.missedSnapshot = false;

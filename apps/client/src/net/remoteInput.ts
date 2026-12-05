@@ -33,6 +33,8 @@ export class RemoteInputBuffer {
   private lastReceived = 0;
   private consumed = 0;
   private missingTicks = 0;
+  /** Ticks so far that found no command waiting and played the last one held (NetMeter.ts). */
+  starved = 0;
   private held: PlayerInput;
 
   constructor(private readonly matchId: number, aim: PlayerInput["aim"]) {
@@ -74,6 +76,7 @@ export class RemoteInputBuffer {
       this.held = { ...input, press: [], ex: [], cancel: false };
       return input;
     }
+    this.starved++;
     if (++this.missingTicks === INPUT_GRACE_TICKS + 1) {
       this.held = { ...emptyInput(), aim: this.held.aim };
     }

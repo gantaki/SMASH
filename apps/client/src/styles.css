@@ -3811,3 +3811,19 @@ input.tp-value {
     transition: none;
   }
 }
+
+/* The network readout of an online fight (the "Network stats" setting, game/NetMeter.ts): on the right under the
+   enemy's card, clear of the dock, the chat and the frame-time readout. */
+.netstats {
+  position: absolute;
+  right: 10px;
+  top: 128px;
+  z-index: 5;
+  padding: 3px 8px;
+  font: 500 11px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: #f7ebd9;
+  background: rgba(20, 12, 10, 0.72);
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: pre;
+}
