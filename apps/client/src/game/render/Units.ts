@@ -9,6 +9,7 @@ import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
+import { WeaponGlow } from "./weaponGlow.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
 import type { Particles } from "./Particles.ts";
@@ -17,6 +18,7 @@ import { Ragdoll, collapse, type DeadBody, type Impulse, type RagdollWorld } fro
 import { installShedMask, type ShedMask } from "./quillShed.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { WispBody } from "./vfx/Wisp.ts";
+import { ANCHOR_SCALE, STAND_Y, anchorLay, anchorOrigin, type AnchorLine } from "./anchorLay.ts";
 
 export interface Pose {
   x: number;
@@ -48,6 +50,8 @@ const HELD_HEIGHT = 2.75;
 const HELD_SIZE = 0.2;
 const HELD_COLOR = { crate: 0xb5803c, ally: 0xffffff, companion: 0xaeeaff } as const;
 const SWING_TIME = 0.22;
+/** The weapon's glow (render/weaponGlow.ts) is its basic attack's colour, this much of the way to white. */
+const GLOW_WHITE = new THREE.Color(0xffffff);
 /** A roll tumbles the body about this height (the middle of it), and how fast: slower while it spins up, then with the ground. */
 const TUMBLE_HEIGHT = 0.95;
 const TUMBLE_SPIN = 14;
@@ -1195,6 +1199,10 @@ export class ChampionView {
   private readonly rig: Rig;
   /** Clip playback for an animated model, or null for pivots driven in code. */
   private readonly animator: Animator | null;
+  /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
+  private readonly weaponGlow: WeaponGlow | null;
+  /** A slide clip playing (`slide` in characters.ts): its name and the share of it where he gets up. */
+  private slideClip: { clip: string; at: number } | null = null;
   /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
   private clipFor: string | null = null;
   /** The channel, dash or brace seen last frame, to let its held pose go when it ends. */
@@ -1324,6 +1332,10 @@ export class ChampionView {
       this.root.add(this.held);
     }
     addInk(this.body, inkMaterial());
+    // After the outline: a glow has none.
+    const glowBone = this.rig.anim?.setup.glow;
+    const primary = this.champion.abilities.primary;
+    this.weaponGlow = glowBone && primary ? WeaponGlow.build(this.rig.anim!.root, glowBone, new THREE.Color(primary.color).lerp(GLOW_WHITE, 0.55)) : null;
     // After the outline: a quill this thin is not lined.
     this.stuck = buildStuck(this.body);
     const ult = this.champion.abilities.ultimate;
@@ -1399,6 +1411,30 @@ export class ChampionView {
     const entry = abilityClip(this.rig.anim?.setup, a.id);
     if (!this.animator || !entry) return;
     this.animator.play(clip ?? entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)), hold });
+  }
+
+  /**
+   * The weapon in hand lit while the basic attack's chain has its last swing ready (ConeAbility.combo): charged up with
+   * sparks drawn into the fist, then a steady glow until the swing (it flashes out) or the chain running out (it fades).
+   */
+  private glowWeapon(u: ChampionUnit, glow: WeaponGlow, dt: number): void {
+    const a = abilityOf(u, "primary");
+    const combo = a?.kind === "cone" ? a.combo : undefined;
+    glow.update(!!combo && !u.dead && u.weapon.chain === combo.every - 1, !!combo && u.weapon.idle <= combo.window, dt);
+    if (glow.charging < 0 || Math.random() > dt * 70) return;
+    this.rig.arm.getWorldPosition(this.tmp);
+    const ang = Math.random() * TAU;
+    const r = 0.7;
+    this.particles.emit(this.tmp.x + Math.cos(ang) * r, this.tmp.y + rand(-0.2, 0.4), this.tmp.z + Math.sin(ang) * r, {
+      spd: 3.4,
+      dx: -Math.cos(ang),
+      dz: -Math.sin(ang),
+      cone: 0,
+      col: this.pcol[0],
+      col2: this.pcol[1],
+      life: 0.18,
+      size: 0.26,
+    });
   }
 
   /** A scurry the model draws as a slide on its body (Rosmar's Belly Slide, `slide` in characters.ts). */
@@ -1526,11 +1562,18 @@ export class ChampionView {
           const windUp = u.cast ? Math.max(u.cast.total, a.kind === "dash" && a.charge ? a.charge.time : 0) : 0;
           // A slide on the body is fitted so the scurry ends where its clip has him getting up.
           const slide = action === u.scurry && entry.slide ? u.scurry.total / entry.slide : 0;
+          this.slideClip = slide ? { clip: entry.clip, at: entry.slide! } : null;
           const duration = u.cast ? windUp / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : slide || ("duration" in a ? a.duration : CLIP_INSTANT);
           this.playClip(a, duration);
           this.clipFor = a.id;
         }
       }
+    }
+    // A slide that ended before its clip has him getting up (one held to go on, let go of early, or stopped by a wall)
+    // goes on to the getting up.
+    if (this.slideClip && !u.scurry) {
+      animator.skipTo(this.slideClip.clip, this.slideClip.at);
+      this.slideClip = null;
     }
     // A held pose ends with its state, or with its charge let go of or cancelled (a shot plays its own clip).
     // A wind-up that goes straight into the state it was holding its pose for (a bristle stance) is not let go of.
@@ -1789,6 +1832,7 @@ export class ChampionView {
     }
     this.empower.visible = hasStatus(u, "empowered") && !u.dead;
     if (this.empower.visible) this.empower.scale.setScalar(0.5 + Math.sin(time * 14) * 0.08);
+    if (this.weaponGlow) this.glowWeapon(u, this.weaponGlow, dt);
     if (this.held) {
       // What the mouth holds, for everyone to see: a crate as a box, a caught shot in its own glow, a friend, his companion.
       const c = u.dead ? undefined : u.mouth?.content;
@@ -1841,6 +1885,9 @@ export class ChampionView {
   }
 }
 
+/** How fast the Anchor settles into a new lay (1/s). */
+const ANCHOR_SETTLE = 16;
+
 export class CompanionView {
   readonly root = new THREE.Group();
   private readonly body = new THREE.Group();
@@ -1854,6 +1901,10 @@ export class CompanionView {
   private bite = 0;
   /** How far a rolling companion has turned over. */
   private spin = 0;
+  /** The Anchor: the links lying beside it (hidden once it is off its crown), how far it is tipped, its middle's height. */
+  private readonly loose: THREE.Object3D[] = [];
+  private tip = 0;
+  private lift = STAND_Y;
   private readonly seed: number;
   /** Clip playback when the companion has an animated model (the Hound, the Owl), else null. */
   private animator: Animator | null = null;
@@ -2116,7 +2167,7 @@ export class CompanionView {
       body.add(this.halo);
     } else if (kind === "anchor") {
       // A placeholder: an iron anchor stood on its arms where it came down, the stock across the top under its ring,
-      // a few links of chain on the floor beside it. Spun overhead, then thrown low along the ground, turning over.
+      // a few links of chain on the floor beside it. Whirled on its chain, then thrown crown first (anchorLay.ts).
       const { M, add } = builder(body, this.mats);
       const iron = M(0x4d5d6b);
       const worn = M(0x8fb3c9);
@@ -2131,9 +2182,11 @@ export class CompanionView {
         const link = add(new THREE.TorusGeometry(0.09, 0.03, 5, 8), iron, 0.3 + i * 0.15, 0.06, -0.34 - i * 0.07);
         link.rotation.x = Math.PI / 2;
         link.rotation.y = i % 2 ? 0.5 : 0;
+        this.loose.push(link);
       }
-      // Big enough to read as cover from above.
-      body.scale.setScalar(1.25);
+      // Big enough to read as cover from above. Turned first about the vertical, then tipped (anchorLay.ts).
+      body.scale.setScalar(ANCHOR_SCALE);
+      body.rotation.order = "YXZ";
     } else if (kind === "boulder") {
       // A rock that walks: plates on a round back, curled up when it rolls.
       const { M, add } = builder(body, this.mats);
@@ -2305,7 +2358,8 @@ export class CompanionView {
     this.wisp?.dispose();
   }
 
-  update(c: CompanionUnit, pose: Pose, time: number, dt: number): void {
+  /** `line`: who holds it on his line, for Rosmar's Anchor (anchorLay.ts). */
+  update(c: CompanionUnit, pose: Pose, time: number, dt: number, line?: AnchorLine | null): void {
     this.root.visible = !c.dead;
     if (c.dead) return;
     this.flashT = Math.max(0, this.flashT - dt);
@@ -2508,14 +2562,20 @@ export class CompanionView {
       return;
     }
     if (this.kind === "anchor") {
-      // Spun overhead through the wind-up (its roll's curl-up), then flying low along the aim, turning over. Lying:
-      // still, where it stopped.
-      const spun = c.mode === "roll" && c.modeTime > 0;
-      const flying = c.mode === "roll" && !spun;
-      this.spin = spun ? this.spin + dt * 22 : flying ? this.spin + dt * 14 : 0;
-      this.body.rotation.x = flying ? this.spin : spun ? Math.PI / 2 : 0;
-      this.body.rotation.y = spun ? this.spin : 0;
-      this.body.position.y = spun ? 2 : flying ? 0.5 : 0;
+      // Whirled on its chain by the eye through the wind-up, then flying crown first along the aim; caught on Rosmar's
+      // line, pulled over toward him by the eye, then swung round him crown outward. Lying: stood on its crown where it
+      // stopped. Never spun about its own shank. It settles quickly into each lay rather than jumping.
+      const lay = anchorLay(c, pose.x, pose.z, pose.face, line ?? null);
+      // (On a line it follows its lay exactly: the chain is made fast to the eye of that lay.)
+      const k = line ? 1 : Math.min(1, dt * ANCHOR_SETTLE);
+      this.tip += (lay.tip - this.tip) * k;
+      this.lift += (lay.y - this.lift) * k;
+      lay.tip = this.tip;
+      lay.y = this.lift;
+      const o = anchorOrigin(lay);
+      this.body.rotation.set(lay.tip, lay.yaw, 0);
+      this.body.position.set(o.x - pose.x, o.y, o.z - pose.z);
+      for (const link of this.loose) link.visible = lay.tip > -0.2;
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

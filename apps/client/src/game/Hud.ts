@@ -4,7 +4,7 @@
 // no bar at the bottom of the screen. Plain DOM, updated every frame.
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
-import { abilityTipHtml, kitRowHtml } from "../ui/abilityText.ts";
+import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
 import { abilityBlocker, centerIncome, championOfTeam, hasStatus, kitAbility, mouthBlocks, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
@@ -187,7 +187,7 @@ export class Hud {
         <div class="hint">${hint}</div>
       </div>
       <div class="tip" hidden></div>
-      <div class="kit-sheet" hidden><h4><span>${esc(champ.name)}</span><span>${esc(t("{{ex}}: EX versions", { ex: EX_KEY_LABEL }))}</span></h4>${kit.map((s) => kitRowHtml(champ.abilities[s]!, keyLabel(s), iconOf(s))).join("")}</div>`;
+      <div class="kit-sheet" hidden><h4><span>${esc(champ.name)}</span><span>${esc(t("{{ex}}: EX versions", { ex: EX_KEY_LABEL }))}</span></h4>${kit.map((s) => kitRowHtml(champ.abilities[s]!, keyLabel(s), iconOf(s), worksWithNames(champ, s))).join("")}</div>`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     this.tip = this.q(".tip");
     this.sheet = this.q(".kit-sheet");
@@ -223,7 +223,7 @@ export class Hud {
       const a = champ.abilities[slot]!;
       el.addEventListener("pointerenter", () => {
         this.hovered = slot;
-        this.showTip(el, slot, abilityTipHtml(a, keyLabel(slot)));
+        this.showTip(el, slot, abilityTipHtml(a, keyLabel(slot), worksWithNames(champ, slot)));
       });
       el.addEventListener("pointerleave", () => {
         if (this.hovered === slot) this.hovered = null;
@@ -457,6 +457,8 @@ export class Hud {
       }
       // Rounds in the drum, or swings of a chain (the slot has one or the other).
       const pips = a.kind === "cone" && a.combo ? me.weapon.chain : me.ammo;
+      // The next swing is a chain's last (ConeAbility.combo): the slot glows, as the weapon does on the model.
+      view.el.classList.toggle("primed", a.kind === "cone" && !!a.combo && me.weapon.chain === a.combo.every - 1);
       if (view.ammo.length && view.ammoShown !== pips) {
         view.ammo.forEach((pip, i) => pip.classList.toggle("on", i < pips));
         view.ammoShown = pips;

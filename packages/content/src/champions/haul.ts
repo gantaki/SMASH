@@ -1,5 +1,5 @@
 import { anchor } from "../companions.ts";
-import type { Champion, ProjectileAbility } from "../types.ts";
+import type { Champion, CompanionInteraction, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
 // Placeholder colours, not approved (the palette wheel is nearly full: docs/ART_STYLE.md §3).
@@ -8,9 +8,29 @@ const TUSK = "#f1ead6";
 const IRON = "#4d5d6b";
 
 /**
+ * The Harpoon into his own Anchor (CompanionInteraction `fling`): held 0.7 s on the line, then swung round him at
+ * 30 m/s (22 until 5 December 2026), as far round as the cursor's direction, half a circle at most; Keelhaul's goes the
+ * full circle. It strikes every enemy on its way (the first only, and gone after, until the owner played it). The
+ * swing's radius may bend 2.5 m in toward him, 0.6 m out. A crate is sent on faster than it swings.
+ */
+const FLING = {
+  kind: "fling",
+  latch: 0.7,
+  latchMoveMultiplier: 0.4,
+  sweep: 180,
+  range: 9,
+  speed: 30,
+  bendIn: 2.5,
+  bendOut: 0.6,
+  onHit: { damage: 24, knockback: { distance: 4, duration: 0.25 } },
+  cratePush: 34,
+  stopDistance: 1.3,
+} as const satisfies CompanionInteraction;
+
+/**
  * A walrus harpooner. Lands the harpoon and you are his; misses, and he is a fat man with a gaff. Three rules, and
  * almost all of the kit is kinds that existed: the Harpoon drags the enemy to him; the Harpoon into his own Anchor
- * drags him to the Anchor; and an enemy dragged into the Anchor is slammed into it. The EX throws the catch over him
+ * hooks it, and he swings it round him; and an enemy dragged into the Anchor is slammed into it. The EX throws the catch over him
  * instead, into whatever is behind him, and the ultimate carries it overhead and throws it where he likes. Weak to
  * whoever stays out of the Harpoon's line (cover, a sidestep in its half second of wind-up) and keeps him at range for
  * its seven seconds of cooldown: his slide only nudges and his guard stops no shove.
@@ -31,7 +51,7 @@ export const haul: Champion = {
       kind: "cone",
       id: "haul.gaff",
       name: "Gaff",
-      description: "A gaff thrust straight ahead ({4 m}): {14 damage}. The {3}rd thrust in a row hooks: {16 damage}, a fading {30%} [slow] for {1 s}, and pulls the enemy to him.",
+      description: "A gaff thrust straight ahead ({4 m}): {14 damage}. The {4}th thrust in a row hooks: {16 damage}, a fading {30%} [slow] for {1 s}, and pulls the enemy to him.",
       icon: "gaff",
       cooldown: 0.4,
       castTime: 0.35,
@@ -40,10 +60,11 @@ export const haul: Champion = {
       halfAngleDeg: 22,
       onHit: { damage: 14 },
       // A gaff is a hook on a pole (Battlerite's Thorn: every third blow pulls). Without the Harpoon he had nothing
-      // that keeps a foe in his reach; this is it, earned by staying there for two thrusts.
+      // that keeps a foe in his reach; this is it, earned by staying there for three thrusts (every 4th, and a window of
+      // 2.5 s, since 5 December 2026: it was every 3rd in 1.5 s). The harpoon in his fist glows while the next is it.
       combo: {
-        every: 3,
-        window: 1.5,
+        every: 4,
+        window: 2.5,
         onHit: { damage: 16, status: [{ id: "slow", amount: 0.3, duration: 1, fading: true }], pull: { stopDistance: 1.5, duration: 0.2 } },
       },
       color: ICE,
@@ -54,7 +75,7 @@ export const haul: Champion = {
         kind: "projectile",
         id: "haul.harpoon",
         name: "Harpoon",
-        description: "A harpoon ({11 m}): {10 damage}, a fading {40%} [slow], and pulls the enemy to him; pulled into his *Anchor*, a *Wall slam*. A harpoon that hits the *Anchor* pulls him to it.",
+        description: "A harpoon ({11 m}): {10 damage}, a fading {40%} [slow], and pulls the enemy to him. Into his *Anchor*: {0.7 s} later he swings it to the cursor: {24 damage}, *Knockback* {4 m} to all hit.",
         icon: "harpoon",
         // Battlerite's Claw of the Wicked: 0.5 s and 7 s (was 0.6 and 8; December 2026).
         cooldown: 7,
@@ -67,35 +88,48 @@ export const haul: Champion = {
         // The slow outlasts the 0.3 s drag by about a second: the catch is still in the Gaff's reach when it lands.
         onHit: { damage: 10, status: [{ id: "slow", duration: 1.3, amount: 0.4, fading: true }], pull: { stopDistance: 1.5, duration: 0.3, slamsIntoCompanion: true } },
         hook: true,
-        // Rule 2: into his own Anchor, it drags him. Standing at the Anchor already, there is nowhere to drag him: it
-        // flies on over it, and the catch is dragged into the Anchor in front of him (rule 3's plain set-up).
-        throughCompanion: { kind: "pullCaster", stopDistance: 1.3, passesWhenThere: true },
+        // Rule 2 (5 December 2026; it dragged him to the Anchor): into his own Anchor, it hooks it, and 0.7 s on he
+        // swings it round himself on the line toward the cursor, half a circle at most (the owner's pick of four ways
+        // tried on the range), 24 damage and a strong shove to every enemy on the arc; then it lies where it stopped
+        // for what its cover time has left (gone if that ran out on the line). The arc's
+        // radius bends a little toward the cursor's distance, freely inward, hardly outward: a correction of the aim.
+        // Standing at the Anchor already, there is nothing to hook: it flies on over it, and the catch is dragged into
+        // the Anchor in front of him (rule 3's plain set-up).
+        throughCompanion: FLING,
         // The harpoon in his fist, cut from his model (extract_prop.py), flying point first: 1.83 m as built, drawn ×1.22
         // and at the size it swells to in his fist over the wind-up (×1.3, haul_clips.py), so it does not shrink as it goes.
         visual: { core: TUSK, glow: ICE, size: 2.85, shape: "prop", prop: "haul_harpoon", spin: false },
+        // A chain of iron links from his fist to the harpoon in flight, to whoever it drags and to his Anchor while he
+        // holds and swings it (vfx/haul/HarpoonChain.ts, heavy links of his Anchor's iron).
+        vfx: { code: "haul_harpoon" },
         color: ICE,
         sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
       },
       {
         id: "haul.harpoon.ex",
         name: "Keelhaul",
-        description: "As *Harpoon*, but the enemy is thrown over him and lands behind him: anything hard on the way is a *Wall slam*. A crate or the orb is swung past his side.",
+        description: "As *Harpoon*, but the enemy is thrown over him and lands behind him: anything hard on the way is a *Wall slam*. His *Anchor* swings a full circle round him.",
         // Thrown over him, as Gochu's Pinch Toss lands: no pull, the throw is the whole of it.
         onHit: { damage: 10, knockback: { distance: 0, duration: 0.4, over: 4 } },
+        // Into his Anchor: the whole way round him, the cursor's side choosing the way.
+        throughCompanion: { ...FLING, sweep: 360 },
       },
     ),
     mobility: {
       kind: "scurry",
       id: "haul.bellySlide",
       name: "Belly Slide",
-      description: "Slides on his belly up to {8.5 m}. Enemies on the way get a {light} *Knockback* {2 m} aside; crates and the orb are pushed aside too. Anything else solid stops him.",
+      description: "Slides on his belly while the key is held, {3 m} to {8 m}. Enemies on the way get a {light} *Knockback* {2 m} aside, crates and the orb too. Anything else solid stops him.",
       icon: "bellyslide",
       // A slide with no blow is cheaper than a leap that lands one (Grakk's, 8 s): 7 s (was 8, then 6; December 2026).
       cooldown: 7,
       recovery: 0.3,
+      // Held (5 December 2026: it went to the cursor, 3 to 8.5 m in 0.45 s): he slides while the key is down, at least
+      // 3 m and at most 8 m, at about twice his run (8 m in 0.6 s), so that letting go is a choice and not a twitch.
       minRange: 3,
-      maxRange: 8.5,
-      duration: 0.45,
+      maxRange: 8,
+      duration: 0.6,
+      held: true,
       // Nothing on the way stops him: it is thrown aside (the owner's pick, 4 December 2026). No damage, and a light
       // shove (under rules.impact.minShove): it clears his path, it slams nobody.
       shoves: { onHit: { damage: 0, knockback: { distance: 2, duration: 0.2 } }, cratePush: 10 },

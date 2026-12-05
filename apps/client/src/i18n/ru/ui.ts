@@ -414,6 +414,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Back to the default": "Вернуть по умолчанию",
 
   // ui/abilityText.ts
+  "Works with:": "Работает с:",
   "full energy bar": "вся шкала энергии",
   "{{n}} energy": "{{n}} энергии",
   "{{n}} s cooldown": "перезарядка {{n}} с",

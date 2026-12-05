@@ -39,6 +39,10 @@ const EDGE_MARGIN = 3.5;
 const PRESS_MARGIN = 0.8;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
 const ROLL_OVERSHOOT = 1.5;
+/** How near the point a held slide was aimed at the bot lets go (numerical: it moves a step a tick). */
+const SLIDE_SLACK = 0.4;
+/** How far off the circle its companion would be swung round on (bent as far as it bends) the enemy may stand for the bot to hook it (metres: their bodies). */
+const FLING_SLACK = 1;
 /** Slack on a charge's planned share (numerical: the hold grows a tick at a time). */
 const CHARGE_SLACK = 0.02;
 const OBSTACLE_MARGIN = 1.1;
@@ -463,6 +467,15 @@ function holdCharges(state: MatchState, b: ChampionUnit, input: PlayerInput): vo
   if (c && a?.kind === "dash" && a.charge) {
     const want = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(input.aim.x - b.x, input.aim.z - b.z)));
     if (chargedLength(a.minRange, a.maxRange, castChargeShare(state, b)) < want - CHARGE_SLACK * (a.maxRange - a.minRange)) held.add(c.slot);
+  }
+  // A slide held to go on (ScurryAbility.held): pressed, then held while the point it was aimed at is still ahead.
+  for (const slot of input.press) if (kitAbility(b, slot, input.ex.includes(slot))?.kind === "scurry") held.add(slot);
+  const S = b.scurry;
+  const slide = S ? abilityOf(b, S.slot) : undefined;
+  if (S && slide?.kind === "scurry" && slide.held) {
+    const speed = Math.hypot(S.vx, S.vz);
+    const ahead = speed > 1e-6 ? ((input.aim.x - b.x) * S.vx + (input.aim.z - b.z) * S.vz) / speed : 0;
+    if (ahead > SLIDE_SLACK) held.add(S.slot);
   }
   // Its boulder curling up: held until its roll reaches past the nearest enemy.
   const pet = companionOf(state, b);
@@ -1060,6 +1073,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       input.aim = { x: b.castAt.x + Math.sin(angle) * a.radius, z: b.castAt.z + Math.cos(angle) * a.radius };
       return input;
     }
+    const own = companionOf(state, b);
+    if (a?.kind === "projectile" && a.throughCompanion && own && onField(own) && Math.hypot(b.castAt.x - own.x, b.castAt.z - own.z) < own.radius + 0.5) {
+      // A shot pressed at its own companion (to go through it, or to hook it) stays on it, not on the enemy.
+      input.aim = { ...b.aim };
+      return input;
+    }
     if (a?.kind === "spit" && b.mouth?.content.kind === "ally") {
       // A friend is spat out where the press said (away from the enemy), not at the target.
       input.aim = { ...b.aim };
@@ -1212,6 +1231,21 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const hookSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "pullCaster");
     if (hookSlot && acting && !sleeper && !pet.dead && pet.mode === "engage" && pet.target === p.id && d > 6 && clearLine(state, b, pet) && rng.next() < dt * 2.5) {
       return press(hookSlot, { x: pet.x, z: pet.z });
+    }
+    // Its companion lying as cover with the enemy near the circle it would be swung round on (its distance from the
+    // bot, bent as far as the swing bends): hooked, to be swung at them (the bot's aim, on the enemy, is the cursor at
+    // the end of the latch).
+    const flingSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "fling");
+    const flingA = flingSlot ? kitAbility(b, flingSlot, false) : undefined;
+    const flung = flingA?.kind === "projectile" && flingA.throughCompanion?.kind === "fling" ? flingA.throughCompanion : undefined;
+    if (flingSlot && flingA?.kind === "projectile" && flung && acting && sees && !b.yank && liesAsCover(pet)) {
+      const pd = Math.hypot(pet.x - b.x, pet.z - b.z);
+      // The radius the swing can end on (planFlight): bent from where it lies, held to the fling's reach.
+      const minR = flung.stopDistance + pet.radius;
+      const lo = Math.max(minR, Math.min(flung.range, pd - flung.bendIn));
+      const hi = Math.max(minR, Math.min(flung.range, pd + flung.bendOut));
+      const reach = d > lo - FLING_SLACK && d < hi + FLING_SLACK;
+      if (reach && pd > flung.stopDistance + 1 && pd < flingA.range - 0.5 && clearLine(state, b, pet) && rng.next() < dt * 3 * D.rate) return press(flingSlot, { x: pet.x, z: pet.z });
     }
     // Its companion over a circle with the enemy inside: the shot that is stamped through it is fired at the companion.
     const stampSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "stamp");

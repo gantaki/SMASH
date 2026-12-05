@@ -33,6 +33,9 @@ function makes(a: Ability, hook: CodeHook): boolean {
       return a.kind === "ring";
     case "kit":
       return true;
+    // A line to draw: a hook's or a tether's.
+    case "chain":
+      return a.kind === "projectile" && (!!a.hook || !!a.tether);
     case "companion":
     case "roll":
       return false;

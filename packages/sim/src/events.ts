@@ -139,7 +139,11 @@ export type SimEvent =
   | { t: "companionWell"; unit: number; x: number; z: number; radius: number; duration: number }
   | { t: "companionCommand"; unit: number; x: number; z: number }
   | { t: "companionAttack"; unit: number; target: number; heavy: boolean; x: number; z: number }
-  | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill" | "stamp" | "ring"; unit: number; x: number; z: number }
+  | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill" | "stamp" | "ring" | "fling"; unit: number; x: number; z: number }
+  /** A line on its owner's companion (CompanionInteraction `fling`): hooked, swung at the end of the latch, or let go of. */
+  | { t: "yank"; unit: number; pet: number; phase: "start" | "rip" | "lost" }
+  /** A companion is swung round its owner on his line (fling.ts); `full`: the whole circle (the EX's). */
+  | { t: "companionFling"; unit: number; owner: number; full: boolean; x: number; z: number }
   /** A firewall goes up (FirewallAbility): its middle, the unit vector along it and its half length. */
   | { t: "firewallSpawn"; id: number; x: number; z: number; ux: number; uz: number; halfLength: number; abilityId: string }
   /** A shot crossed its owner's firewall and is kindled (ProjectileSpec.kindled). */
