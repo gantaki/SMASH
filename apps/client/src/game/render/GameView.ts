@@ -55,7 +55,7 @@ import { keptPrograms, stageRenderer } from "./stage.ts";
 import { ReachPreview } from "./ReachPreview.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
-import { characterModelStatus, preloadMatchCharacters } from "./characters.ts";
+import { characterModelStatus, loadCharacters, preloadMatchCharacters } from "./characters.ts";
 import { loadsSettled } from "./loadTracker.ts";
 import { settings } from "../../settings/settings.ts";
 import { lookOf } from "./arenaLook.ts";
@@ -153,7 +153,7 @@ export class GameView {
   /** The Spine sheets loaded and warmed (or failed). */
   private readonly spineReady: Promise<unknown>;
   /** The glTF models loaded and swapped in for the placeholders (or failed). */
-  private readonly modelsReady: Promise<void>;
+  readonly modelsReady: Promise<void>;
   /** Frames drawn so far, and who waits for the next one. */
   private framesDrawn = 0;
   private frameWaiters: (() => void)[] = [];
@@ -257,11 +257,12 @@ export class GameView {
     private readonly audio: AudioEngine | null,
     private readonly cb: ViewCallbacks,
     voice: VoiceDirector | null = null,
+    /** A view of the arenas' warm-up (arenaWarmup.ts): its models load without taking the match's place. */
+    warmup = false,
   ) {
-    const { ready } = preloadMatchCharacters(
-      state.config.players.map((p) => p.champion),
-      state.units.filter((u) => u.kind === "companion").map((u) => u.def),
-    );
+    const heroes = state.config.players.map((p) => p.champion);
+    const pets = state.units.filter((u) => u.kind === "companion").map((u) => u.def);
+    const ready = warmup ? loadCharacters(heroes, pets) : preloadMatchCharacters(heroes, pets).ready;
     const viewerTeam = teamOfSlot(viewerSlot);
     this.viewerTeam = viewerTeam;
     // The session's renderer (stage.ts): what an earlier view compiled and uploaded is ready for this one.

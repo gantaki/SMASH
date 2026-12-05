@@ -395,6 +395,15 @@ export function preloadMatchCharacters(heroes: readonly string[], companions: re
   return { ready, background };
 }
 
+/**
+ * Loads models without making them the roster of the match being loaded (the arenas' warm-up, arenaWarmup.ts): a
+ * match's own models, and what it loads after them, keep their place.
+ */
+export function loadCharacters(heroes: readonly string[], companions: readonly string[]): Promise<void> {
+  const props = Object.keys(PROP_OWNERS).filter((id) => heroes.includes(PROP_OWNERS[id]!));
+  return Promise.all([...heroes, ...companions, ...props].map(loadCharacter)).then(() => undefined);
+}
+
 /** A copy of a prop scaled to `length` meters (its long axis), or null when it is not loaded (yet). */
 export function propModel(id: string, length: number): THREE.Object3D | null {
   const src = props.get(id);

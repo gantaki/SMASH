@@ -22,13 +22,15 @@ let warmup: ArenaWarmup | null = null;
  * Warms every arena on the canvas's renderer, one after another; started once a session, every later call gets the
  * same warm-up. `roster` is in the order the champions are to be warmed (the featured one first). A view draws on the
  * canvas only while `covered` says the title screen hides it; after that it still prepares, but draws nothing, so the
- * menu's demo is never drawn over.
+ * menu's demo is never drawn over. Its models load without taking a match's place (GameView `warmup`), and no arena
+ * is begun once `allowed` says no (a match is loading: what is left is not worth its bandwidth and GPU).
  */
-export function warmArenas(canvas: HTMLCanvasElement, roster: readonly string[], covered: () => boolean): ArenaWarmup {
+export function warmArenas(canvas: HTMLCanvasElement, roster: readonly string[], covered: () => boolean, allowed: () => boolean): ArenaWarmup {
   if (warmup) return warmup;
   let share = 0;
   const done = (async () => {
     for (const [i, arena] of ARENA_IDS.entries()) {
+      if (!allowed()) break;
       const champions = Array.from({ length: PLAYERS }, (_, k) => roster[(i * PLAYERS + k) % Math.max(1, roster.length)]!);
       const state = createMatch({
         seed: i + 1,
@@ -36,7 +38,7 @@ export function warmArenas(canvas: HTMLCanvasElement, roster: readonly string[],
         players: champions.map((champion) => ({ champion, controller: "bot" as const, difficulty: "normal" as const })),
         arena,
       });
-      const view = new GameView(canvas, document.createElement("div"), state, 0, null, { message() {} }, null);
+      const view = new GameView(canvas, document.createElement("div"), state, 0, null, { message() {} }, null, true);
       view.orbit = true;
       // prepare() counts frames drawn: the first ones build what the scene shows from the start.
       let raf = 0;
@@ -57,6 +59,8 @@ export function warmArenas(canvas: HTMLCanvasElement, roster: readonly string[],
       }
       share = (i + 1) / ARENA_IDS.length;
     }
+    // Stopped early: the title screen is not held for it.
+    share = 1;
   })();
   warmup = { share: () => share, done };
   return warmup;

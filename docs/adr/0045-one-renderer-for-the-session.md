@@ -37,7 +37,10 @@ all of them at once (about 150 ms in software).
    own, with four champions of the roster (so the whole roster's models load and compile across the arenas), and
    prepared as a match's loading screen prepares it; then it goes. The title screen counts it in its bar
    (`LOADING_WEIGHT.arenas`) and still leaves at `LOADING_MAX_S` (15 s): what is not warmed by then goes on behind the
-   menu, preparing without drawing, so it never draws over the demo.
+   menu, preparing without drawing, so it never draws over the demo. It starts once the first demo's models are in
+   (they come first), loads its models without taking the roster that `preloadMatchCharacters` gives a match
+   (`loadCharacters`), and stops for good, between arenas, as soon as a match starts: a match's own loading screen
+   prepares what it needs.
 6. **Every program is finished on the loading screen** (`finishPrograms` in `vfx/warm.ts`, at the end of
    `GameView.prepare`): its check and its uniforms are done there, not on the first frame that draws with it.
 7. **The menu's cross-fade lays the old fight's last picture over the new one** (`GameView.still`), instead of the old

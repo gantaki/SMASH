@@ -150,14 +150,18 @@ export function App() {
   }, []);
 
   // The session's renderer warms every arena while the title card is up (render/arenaWarmup.ts): the menu's arena
-  // switch and the first match on each then compile and upload nothing. The featured champion is warmed first.
-  useEffect(() => {
-    const el = canvas.current;
-    if (!el) return;
-    const roster = [champion, ...playableChampions.map((c) => c.id).filter((id) => id !== champion)];
-    setWarmup(warmArenas(el, roster, () => covered.current));
-    // Once, with the page.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // switch and the first match on each then compile and upload nothing. It starts once the first demo's own models
+  // are in (they come first), warms the featured champion first, and stops when a match starts loading.
+  const warmStarted = useRef(false);
+  const startWarmup = useCallback((first: Game, lead: string) => {
+    if (warmStarted.current) return;
+    warmStarted.current = true;
+    void first.modelsReady().then(() => {
+      const el = canvas.current;
+      if (!el) return;
+      const roster = [lead, ...playableChampions.map((c) => c.id).filter((id) => id !== lead)];
+      setWarmup(warmArenas(el, roster, () => covered.current, () => covered.current || inMenu.current));
+    });
   }, []);
 
   // A lost WebGL context is given back by the browser in most cases (three.js takes it up again); one that is not
@@ -293,6 +297,7 @@ export function App() {
         if (free.freeEnergy) made.command({ t: "toggleFreeEnergy" });
       }
       if (gameMode !== "demo") loadOf(r, { lineup: made.lineup });
+      else startWarmup(made, champion);
       // Handle for Playwright smoke tests and console debugging.
       if (import.meta.env.DEV) (window as unknown as { __smash?: Game }).__smash = made;
     };
