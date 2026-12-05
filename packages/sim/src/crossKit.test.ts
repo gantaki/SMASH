@@ -1,4 +1,4 @@
-// Where the kits of December 2026 meet each other (Chanchu, Trill, Wick, Feint, Senba, Atrax, Rosmar were built side by side,
+// Where the kits of December 2026 meet each other (Chanchu, Trill, Tenebra, Feint, Senba, Atrax, Rosmar were built side by side,
 // each tested alone): what one kit's button does to a champion in the middle of another kit's action. One scenario for
 // every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
@@ -313,7 +313,7 @@ describe("the shots of one press, a champion's and its Double's", () => {
 
 describe("what one kit's control does to a champion in the middle of another kit's action (the review of the pull request)", () => {
   describe("an enemy held in its ally's mouth is not on the field: what looks for a champion looks past it", () => {
-    /** Wick and an ally against a Grakk and the Chanchu that has just swallowed him at the tip of its tongue. */
+    /** Tenebra and an ally against a Grakk and the Chanchu that has just swallowed him at the tip of its tongue. */
     function heldAlly(): { s: Scene; w: ChampionUnit; held: ChampionUnit; g: ChampionUnit } {
       const s = scene("wick", "grakk", "cairn", "gulp");
       const [w, held, far, g] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
@@ -329,7 +329,7 @@ describe("what one kit's control does to a champion in the middle of another kit
 
     it("an Effigy is raised of the Chanchu, not of the champion in its mouth, who stands in the same place", () => {
       const { s, w, held, g } = heldAlly();
-      if (effigy.kind !== "effigy") throw new Error("Wick's ultimate is no longer an effigy");
+      if (effigy.kind !== "effigy") throw new Error("Tenebra's ultimate is no longer an effigy");
       expect(Math.hypot(held.x - g.x, held.z - g.z)).toBeLessThan(0.01);
       expect(effigyVictim(s.state, w, effigy, { x: g.x, z: g.z })?.id).toBe(g.id);
       w.energy = rules.energy.max;
@@ -416,7 +416,7 @@ describe("what one kit's control does to a champion in the middle of another kit
     for (let i = 0; i < 120 && !(l.recast && !l.leap); i++) s.run(TICK_DT);
     expect(l.recast).not.toBeNull();
     expect(l.leap).toBeNull();
-    // Wick's Jinx lands on him inside the window.
+    // Tenebra's Jinx lands on him inside the window.
     applyStatuses(ctxOf(s.state), l, jinx.onHit.status!.filter((st) => st.id === "jinx"), { source: w });
     expect(hasStatus(l, "jinx")).toBe(true);
     const at = { x: l.x, z: l.z };

@@ -19,7 +19,7 @@ The owner asked for a clear line between what is hard (a wall slam) and what is 
    - an obstacle kind: a row of `OBSTACLES` (`arena.ts`), which holds everything else the rules ask of a kind as well (`breaks`, `tall`, `movable`, `spiked`, `groundOnly`);
    - the arena wall: `ARENA_WALL` (whether it is spiked stays the layout's);
    - what an R leaves lying: `CompanionDef.cover`. The Anchor, the Boulder and the Kimchi Jar are hard, the Hoglet hard and spiked (`spiked` moved in here);
-   - an effigy: `EffigyAbility.cover` (Wick's is hard, the owner's call: wax, but it stands like a wall).
+   - an effigy: `EffigyAbility.cover` (Tenebra's is hard, the owner's call: wax, but it stands like a wall).
    `content.test.ts` holds that every companion that lies as cover says what it is and no other does.
 2. **`BODY_IMPACT` turns a body into an outcome**: hard is a slam, soft a bump, springy a bounce. The numbers stay where they were (`rules.slam`, `rules.bump`, `rules.spikes`, `rules.bumper`, `rules.impact`).
 3. **One query asks what is solid**: `contactAt` in `packages/sim/src/solids.ts` gives what a body at a point touches (an obstacle, a unit lying as cover, the arena wall), how to set it back, and what that thing is made of. A unit is solid only while it lies as cover, and `liesAsCover` (`state.ts`) is the one place that is read. The shove, its forecast, the bots' `wallBehind` (now the forecast with a little slack, in `bot.ts`; it is told when what it asks about is a carry or a throw), Fold Over and a slide's "what stops me" all ask it.

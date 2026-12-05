@@ -246,7 +246,7 @@ export type SimEvent =
   | { t: "mawBlock"; unit: number; attacker: number }
   /** A rider (the `ride` command) settled on `host`. */
   | { t: "companionRide"; unit: number; host: number; x: number; z: number }
-  // ---------- Wick's hexes ----------
+  // ---------- Tenebra's hexes ----------
   /** A jinxed champion started an ability and lost it (status `jinx`): the button is on the jinx's cooldown instead. */
   | { t: "fizzle"; unit: number; slot: AbilitySlot; abilityId: string }
   /** A doom on `unit` was fed by the champion that put it on (OnHit.feedsDoom): fed `fed` times, it will deal `amount`. */

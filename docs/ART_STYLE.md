@@ -38,7 +38,7 @@ accents) all come from it.
 | Phalena | ash grey, soot charcoal; foxfire sulphur-lime (lantern light, eye-spots) | pewter | dark soot-olive `#191b10` | `#d4e35a` |
 | Chanchu | cobalt blue with black blotches, cream belly | nickel | deep cobalt `#17307a` | `#4d7dff` |
 | Trill | royal violet velvet, ivory cream; glossy black chitin | rose gold | deep violet `#3b1a6e` | `#9b5cff` |
-| Wick | tallow ivory wax, oxblood wine cloth; pale ivory flames | old dark tin | dark tallow brown `#3d3420` | `#f3e3b3` |
+| Tenebra | tallow ivory wax, oxblood wine cloth; pale ivory flames | old dark tin | dark tallow brown `#3d3420` | `#f3e3b3` |
 | Feint | black and white in bold blocks, a deep-violet sheen on the black | chrome (a mirror) | dark charcoal `#2a2a31` | `#e9eef5` |
 | Senba | peach-salmon paper, cream paper, charcoal ink grey | none: black lacquer clasps | dark terracotta `#5a2a22` | `#ffb6a3` |
 | Atrax | tawny sand fur with soot-black bands, bone white; pale silk | none: bone hooks | dark ochre brown `#4a3a1c` | `#c7a36a` |
@@ -58,8 +58,8 @@ Rules for a new palette:
   `art-source/characters/<id>/concept_{a,b}_portrait.webp`), after the wheel was full. They are told apart by value and
   by what they are made of more than by hue, and several break the rule above knowingly, to be looked at on screen
   before any icon is drawn: Trill's violet and the violet sheen on Feint sit beside Lune's lilac; Chanchu's cobalt sits
-  between Grakk's navy and the ally cyan; Wick's ivory and Feint's white are both near-white signature colours (one
-  warm, one cold); Wick's oxblood cloth is next to Pyra's crimson; Atrax's tawny fur is next to Hystrix's umber. Their
+  between Grakk's navy and the ally cyan; Tenebra's ivory and Feint's white are both near-white signature colours (one
+  warm, one cold); Tenebra's oxblood cloth is next to Pyra's crimson; Atrax's tawny fur is next to Hystrix's umber. Their
   tile backgrounds are a notch lighter than the first eight's, each the dark tone of its champion's own colour, so that
   none repeats an older one. Senba and Atrax carry no metal.
 - Phalena's foxfire sits in the last gap on the wheel, between Grakk's gold and Cairn's moss. It is the only saturated
@@ -101,7 +101,7 @@ the tier must be readable before the picture is.
 | Tier | Slots | Background | Colour | Shape in the UI |
 |---|---|---|---|---|
 | **Plain** | LMB, RMB, Space, Q | The palette's dark flat background, empty | Three colours plus ink | Square |
-| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose; Hystrix: tawny ochre; Clementine: canvas cream; Phalena: bright foxfire lime; Chanchu: azure blue; Trill: peach; Wick: dusky rose; Feint: silver-white; Senba: light peach; Atrax: warm sand; Rosmar: sea-slate blue) | Full colour, four or five | **Round** |
+| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose; Hystrix: tawny ochre; Clementine: canvas cream; Phalena: bright foxfire lime; Chanchu: azure blue; Trill: peach; Tenebra: dusky rose; Feint: silver-white; Senba: light peach; Atrax: warm sand; Rosmar: sea-slate blue) | Full colour, four or five | **Round** |
 | **Ultimate** | R | **Bright sunburst** of wide inked rays in the palette's hot colours | Full colour plus a white-hot highlight | **Bigger square in a gold frame** |
 
 Rules for every tier:

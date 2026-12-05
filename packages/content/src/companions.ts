@@ -315,7 +315,7 @@ export const tadpole: CompanionDef = {
 };
 
 /**
- * Wick's Snuffer: a candle snuffer on moth wings. It flies where it is sent and draws a circle of wax on the floor
+ * Tenebra's Snuffer: a candle snuffer on moth wings. It flies where it is sent and draws a circle of wax on the floor
  * under itself; once the circle has closed, the first enemy champion to cross its line is stunned, and the circle
  * breaks. It blocks nothing and has no blow of its own: what it does is make standing still, or leaving, a decision.
  * Her Hex Candle shot at it is stamped on everyone the circle holds, and she rises from her Melt beside it.

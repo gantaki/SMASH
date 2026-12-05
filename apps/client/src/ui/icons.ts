@@ -113,7 +113,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   biggulp: '<path d="M3 9c0 7 4 11 9 11s9-4 9-11z"/><path d="M3 9c3-3 15-3 18 0"/><circle cx="9" cy="13" r="1.6"/><circle cx="15" cy="13" r="1.6"/>',
   // Out of the mouth and away.
   spitout: '<path d="M10 4a8 8 0 1 0 0 16"/><path d="M9 12h12M17 8l4 4-4 4"/>',
-  // Wick
+  // Tenebra
   // A drop of wax, a glint in it.
   drip: '<path d="M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/>',
   // A candle: its flame, and a run of wax down its side.

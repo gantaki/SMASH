@@ -8,7 +8,7 @@ Since ADR 0005 every champion has had "a unique companion" on R, and the documen
 read that word literally: a creature with a face that is sent somewhere. The first eight kits fit it (a hound, a
 wisp, a moth), or nearly (a boulder, a jar, a mine with eyes).
 
-Seven kits were drafted in December 2026, and three of their R's are things: Trill's tuning fork, Wick's snuffer over
+Seven kits were drafted in December 2026, and three of their R's are things: Trill's tuning fork, Tenebra's snuffer over
 a wax circle, Rosmar's anchor; two more are hardly creatures (Feint's double of herself, Senba's paper crane that is one
 end of a gate). Drawn by the companion recipe, the fork and the snuffer came out with faces and wings: characters made
 of objects, which the owner turned down. The slot's meaning, not the drawings, was what was off.
@@ -33,7 +33,7 @@ of objects, which the owner turned down. The slot's meaning, not the drawings, w
 ## Consequences
 
 - A new kit's R is designed from the kit's sentence, not from "which animal": the design guide (GAME_DESIGN §3) says so.
-- Trill's Fork and Wick's Snuffer were redrawn as objects. The Snuffer's placeholder model still has wings; nothing
+- Trill's Fork and Tenebra's Snuffer were redrawn as objects. The Snuffer's placeholder model still has wings; nothing
   else that is a thing does.
 - Ability descriptions still open an R with "Companion." as they open an ultimate with "Ultimate.": the word names the
   slot there. If it reads wrong on a fork or an anchor in play, it is one word to change on fifteen descriptions.

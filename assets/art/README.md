@@ -146,8 +146,8 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   (`lullaby`; drawn in fur it reads as a hat), a moth in flight over a dotted trail of dust (`flit`), one wing spread
   like a fan with one gust arc (`wingbeat`), and her pewter lantern with a moth's shadow in the light (`vigil`).
 
-- The seven drafts of December 2026 (Chanchu, Trill, Wick, Feint, Senba, Atrax, Rosmar): each portrait is the owner's pick of
-  two concepts (`art-source/characters/<id>/concept_{a,b}_portrait.webp`: Chanchu A, Trill A, Wick B, Feint B, Senba B,
+- The seven drafts of December 2026 (Chanchu, Trill, Tenebra, Feint, Senba, Atrax, Rosmar): each portrait is the owner's pick of
+  two concepts (`art-source/characters/<id>/concept_{a,b}_portrait.webp`: Chanchu A, Trill A, Tenebra B, Feint B, Senba B,
   Atrax B, Rosmar A), drawn with Lune's portrait as the style reference (and Phalena's as a second one for the creatures) and
   the design written out in full; a first Chanchu A raised one finger and read as a rude gesture ("with all four fingers
   spread wide open, palm to the viewer" fixed it). Each tile was drawn from its own portrait by the tile prompt, with
@@ -156,7 +156,7 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   references: the style guide of its tier (Lune's `shard` for a plain icon, Phalena's `lanternMoth` for a companion,
   Pyra's `meteor` for an ultimate) and its own champion's portrait, "only for the look and colours of their gear; do
   not draw the character unless the subject says so". Colour lines: Chanchu "cobalt blue, pale cream and nickel grey …
-  Background: flat deep cobalt blue (#17307a)"; Trill "royal violet, ivory cream and rose gold … (#3b1a6e)"; Wick
+  Background: flat deep cobalt blue (#17307a)"; Trill "royal violet, ivory cream and rose gold … (#3b1a6e)"; Tenebra
   "tallow ivory, oxblood wine and dark tin grey … (#3d3420)"; Feint "black, white and chrome silver … (#2a2a31)"; Senba
   "peach-salmon paper, cream paper and charcoal ink grey. Everything is folded paper: flat facets and sharp creases …
   (#5a2a22)"; Atrax "tawny sand, bone white and soot black … (#4a3a1c)"; Rosmar "slate blue-grey, ivory and rusted iron
@@ -166,11 +166,11 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
     TREATMENT: one flat, bright, light colour edge to edge", then the colour as hex and "It is NOT dark, NOT navy, NOT
     brown, NOT charcoal". Trill's Fork needed the colour in its subject line as well.
   - **Sunburst rays that are not Grakk's.** "Ivory and pale tallow yellow" and "sand yellow" both came out as his bright
-    yellow; "pale ivory (#f5ecd2) and dusky rose (#d98a9a); no yellow at all" (Wick) and "tawny sand (#e0bd7c) and pale
+    yellow; "pale ivory (#f5ecd2) and dusky rose (#d98a9a); no yellow at all" (Tenebra) and "tawny sand (#e0bd7c) and pale
     bone white; no bright yellow" (Atrax) did not.
-  - Wick's Jinx was asked for as two crossed pins tied with thread and came out as a pair of shears tied shut, which
+  - Tenebra's Jinx was asked for as two crossed pins tied with thread and came out as a pair of shears tied shut, which
     says the button better and was kept.
-  - **A thing on R is not a character** (`docs/ART_STYLE.md` §6). The companion prompt gave Trill's Fork and Wick's
+  - **A thing on R is not a character** (`docs/ART_STYLE.md` §6). The companion prompt gave Trill's Fork and Tenebra's
     Snuffer a face and wings; the owner had them redrawn. For a thing the prompt is its own: "Square icon of the THING a
     hero's ability puts on the arena. It is an object, not a creature and not a character: NO face, NO eyes, NO mouth,
     NO arms, NO legs, NO clothes on it. One object, centred, filling about 85% of the frame, with a thick black ink

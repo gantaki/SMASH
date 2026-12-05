@@ -16,7 +16,7 @@ const HEX = "#9dff00";
  */
 export const wick: Champion = {
   id: "wick",
-  name: "Wick",
+  name: "Tenebra",
   role: "Candle witch · hexer",
   blurb: "Puts a clock on you: a candle that bursts and throws, a circle you must not cross, a jinx on your next button. Then she waits for the mistake.",
   playable: true,

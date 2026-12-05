@@ -2199,7 +2199,7 @@ export class GameView {
           p.emit(e.x, 1.2, e.z, { n: 16, spd: 2, vy: 2, col: rgb("#ffe08a"), col2: rgb("#ff5a1f"), life: 0.4, size: 0.35 });
           this.sound("fire_charge", e.x, e.z, 0.7);
           break;
-        // ---------- Wick's hexes: placeholders (plain particles and rings, borrowed sounds) ----------
+        // ---------- Tenebra's hexes: placeholders (plain particles and rings, borrowed sounds) ----------
         case "fizzle": {
           const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
@@ -2393,9 +2393,9 @@ export class GameView {
   }
 }
 
-/** Wick's placeholder particles: wax, its flame, and the green of a jinx. */
+/** Tenebra's placeholder particles: wax, its flame, and the green of a jinx. */
 const WAX: [RGB, RGB] = [rgb("#f3e3b3"), rgb("#8a6f4a")];
-/** Wick's Smoke: a melt drawn as smoke, not wax (its colour is the ability's). */
+/** Tenebra's Smoke: a melt drawn as smoke, not wax (its colour is the ability's). */
 const SMOKE_ID = "wick.smoke";
 const SMOKE: [RGB, RGB] = [rgb("#cfc6b4"), rgb("#5d5850")];
 const FLAME: [RGB, RGB] = [rgb("#ffd27a"), rgb("#b3421a")];

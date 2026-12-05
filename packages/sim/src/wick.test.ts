@@ -1,4 +1,4 @@
-// Wick, the candle witch (GAME_DESIGN §3): a drip that feeds her candle, a candle that bursts and throws when it burns
+// Tenebra, the candle witch (GAME_DESIGN §3): a drip that feeds her candle, a candle that bursts and throws when it burns
 // down, a glide nothing shoves, a puddle nothing reaches, a jinx on the enemy's next button, a circle that must not be
 // crossed, and an effigy through which her side strikes its victim.
 import { describe, expect, it } from "vitest";
@@ -30,11 +30,11 @@ import { applyStatus, setStatus } from "./status.ts";
 
 interface Scene {
   state: MatchState;
-  /** Wick (team 0). */
+  /** Tenebra (team 0). */
   a: ChampionUnit;
   /** The enemy (team 1). */
   b: ChampionUnit;
-  /** Wick's ally (team 0) and the second enemy (team 1), in a 2v2. */
+  /** Tenebra's ally (team 0) and the second enemy (team 1), in a 2v2. */
   ally?: ChampionUnit;
   b2?: ChampionUnit;
   pet: CompanionUnit;
@@ -46,7 +46,7 @@ interface Scene {
   until(done: (ev: SimEvent[]) => boolean, max?: number): SimEvent[];
 }
 
-/** Wick (slot 0) against `foe`, with `ally` beside her and Cairn as the second enemy in a 2v2; everyone human and standing still. */
+/** Tenebra (slot 0) against `foe`, with `ally` beside her and Cairn as the second enemy in a 2v2; everyone human and standing still. */
 function scene(foe = "grakk", ally?: string): Scene {
   const players = [
     { champion: "wick", controller: "human" as const },
@@ -126,7 +126,7 @@ const jinx = wick.abilities.e!;
 const effigy = wick.abilities.ultimate!;
 const command = snuffer.command;
 if (drip.kind !== "projectile" || candle.kind !== "projectile" || shortWick.kind !== "projectile" || smoke.kind !== "melt" || melt.kind !== "melt" || jinx.kind !== "projectile" || effigy.kind !== "effigy" || command.kind !== "circle") {
-  throw new Error("Wick's kit changed shape: these tests are written for three shots, two melts (Smoke and Melt), an effigy and a circle");
+  throw new Error("Tenebra's kit changed shape: these tests are written for three shots, two melts (Smoke and Melt), an effigy and a circle");
 }
 const ring = command;
 const doom = candle.onHit.status!.find((st) => st.id === "doom")!;
@@ -136,9 +136,9 @@ const feed = drip.onHit.feedsDoom!;
 const burst = doom.amount!;
 const thrown = doom.throws!.distance;
 
-/** Lights Wick's candle over the enemy as her Hex Candle would, without the shot. */
+/** Lights Tenebra's candle over the enemy as her Hex Candle would, without the shot. */
 const light = (s: Scene, on: ChampionUnit = s.b, spec = doom) => applyStatus(ctxOf(s.state), on, spec, { source: s.a });
-/** Puts Wick's jinx on a champion as her Jinx would, without the shot. */
+/** Puts Tenebra's jinx on a champion as her Jinx would, without the shot. */
 const curse = (s: Scene, on: ChampionUnit = s.b) => applyStatus(ctxOf(s.state), on, hex, { source: s.a });
 
 /** Sends the Snuffer to (x, z) and waits until its circle has closed. */
@@ -164,7 +164,7 @@ function raise(s: Scene, x = s.b.x, z = s.b.z): CompanionUnit {
 // The classic arena: a concrete wall stands at x = 8 for z in [-3, 3] (its face at x = 7.65: a champion thrown at it
 // stops at x = 6.95); the line z = 4.5 from x = -9 to x = 6 is clear, and so is z = 1.5 from x = -2 to the wall.
 
-describe("Wick's numbers", () => {
+describe("Tenebra's numbers", () => {
   it("leave room to walk out of the circle while it closes, and hold the jinx's silence to the control budget", () => {
     // Whoever walks out at once is out before it closes.
     expect(ring.radius).toBeLessThan(ring.closeTime * rules.movement.speed);
@@ -177,7 +177,7 @@ describe("Wick's numbers", () => {
 });
 
 describe("Hex Candle: a clock over the head", () => {
-  it("burns down and bursts: its damage, and the bearer is thrown straight away from where Wick stands at that moment", () => {
+  it("burns down and bursts: its damage, and the bearer is thrown straight away from where Tenebra stands at that moment", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);
@@ -208,7 +208,7 @@ describe("Hex Candle: a clock over the head", () => {
     expect(s.b.x).toBeLessThan(7);
   });
 
-  it("only burns when Wick cannot cast at that moment: stunned or silenced, there is no throw", () => {
+  it("only burns when Tenebra cannot cast at that moment: stunned or silenced, there is no throw", () => {
     for (const held of ["stun", "silence"] as const) {
       const s = scene();
       place(s.a, -6, 4.5);
@@ -863,7 +863,7 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     expect(doll.hp).toBe(effigy.hp - rules.impact.structureDamage);
   });
 
-  it("burns down after its time, and ends when the victim dies, or Wick", () => {
+  it("burns down after its time, and ends when the victim dies, or Tenebra", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 4, 4.5);
@@ -900,7 +900,7 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
   });
 });
 
-describe("Wick in a match", () => {
+describe("Tenebra in a match", () => {
   it("continues identically from a JSON copy while her hexes are running", () => {
     const s = scene("pyra");
     place(s.a, -6, 4.5);
@@ -952,7 +952,7 @@ describe("Wick in a match", () => {
     expect(ai.jinxSeen).toBe(false);
   });
 
-  it("Wick's bot plays her kit in whole matches: the candle, the drip that feeds it, the jinx, the circle, the puddle", () => {
+  it("Tenebra's bot plays her kit in whole matches: the candle, the drip that feeds it, the jinx, the circle, the puddle", () => {
     const seen = new Set<string>();
     let fed = 0;
     let bursts = 0;

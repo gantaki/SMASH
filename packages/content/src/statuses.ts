@@ -47,7 +47,7 @@ export type StatusId =
   | "reload"
   // control, again: a bubble closed on the unit (the `ride` command's `bubble`)
   | "bubble"
-  // a debuff that is a trap for its bearer's own press: the next ability it starts is lost (Wick's Jinx)
+  // a debuff that is a trap for its bearer's own press: the next ability it starts is lost (Tenebra's Jinx)
   | "jinx"
   // ...and one that comes with a line (ProjectileAbility.tether)
   | "perch"

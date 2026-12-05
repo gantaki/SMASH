@@ -134,7 +134,7 @@ describe("champion content", () => {
         // A shot only allies catch, which gives one of their buttons back, is a support's signature (Trill's Encore).
         expect(["projectile", "cone", "wall", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
         // (A switch trades places with the champion's double, or blinks and leaves a still image: Feint's. A melt that
-        // carries its champion faster than a walk, under the floor or as smoke, is Battlerite's Burrow: Wick's.)
+        // carries its champion faster than a walk, under the floor or as smoke, is Battlerite's Burrow: Tenebra's.)
         expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt"], mobility!.id).toContain(mobility!.kind);
         if (mobility!.kind === "melt") expect(mobility!.moveMultiplier, mobility!.id).toBeGreaterThan(1);
         // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
@@ -146,7 +146,7 @@ describe("champion content", () => {
         // A stance that turns the next direct hit into a popped double defends as a counter does (Feint's Fake Out).
         // A mouth held open swallows the shot or the blow that comes at it from in front (Chanchu's Open Wide).
         const maw = q!.kind === "maw";
-        // Sinking out of reach for a moment, untouchable, defends as a brace does (Wick's Melt).
+        // Sinking out of reach for a moment, untouchable, defends as a brace does (Tenebra's Melt).
         const melt = q!.kind === "melt";
         // A buff that guards (a share off every hit for a moment) defends too, as long as it is only that: it stops no
         // shove and no control, so the answer to it is to move him (Rosmar's Blubber).
@@ -178,7 +178,7 @@ describe("champion content", () => {
         // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
         // then hold an enemy in place for someone else's wall (design guide, §3).
         const NO_SHOVE: Record<string, string> = {};
-        // (A doom that throws its bearer when it burns down is a shove too: Wick's Hex Candle.)
+        // (A doom that throws its bearer when it burns down is a shove too: Tenebra's Hex Candle.)
         const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined || !!h.status?.some((s) => s.throws);
         const cmd = c.companion!.command;
         // (A fork shoves when its owner's shot rings it.)
