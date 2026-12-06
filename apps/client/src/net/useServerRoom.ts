@@ -8,10 +8,11 @@ import { isBotDifficulty, isRoomCode, sanitizeChatPacket, type ChatPacket, type 
 import { tKey } from "../i18n/t.ts";
 import type { ActiveOnlineMatch } from "./p2p.ts";
 import { EMPTY_REMATCH, isPlayableChampionId, type RematchState } from "./rematch.ts";
+import { runningTimeout } from "./runningTimeout.ts";
 import { SERVER_PEER_ID, ServerConnection, gameServerUrl } from "./serverLink.ts";
 import { codeFromUrl, type OnlineRoomHandle, type OnlinePlayer, type OnlineStatus, type RoomError } from "./useOnlineRoom.ts";
 
-/** Waiting longer than this for the server's welcome counts as not reaching it. */
+/** Waiting longer than this for the server's welcome, in time the page ran, counts as not reaching it. */
 const CONNECT_TIMEOUT_MS = 8000;
 
 function resolveServerUrl(): string {
@@ -184,10 +185,12 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
       setStatus("waiting");
       setCode(pendingCode);
       let welcomed = false;
+      let cancelTimeout = () => {};
       const conn: ServerConnection = new ServerConnection(resolveServerUrl(), meRef.current.name, {
         welcome: (playerId) => {
           if (connRef.current !== conn) return;
           welcomed = true;
+          cancelTimeout();
           playerIdRef.current = playerId;
           first(conn);
         },
@@ -212,13 +215,15 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
         },
       });
       connRef.current = conn;
-      window.setTimeout(() => {
+      // Running time, not the wall clock: a page still loading on a slow device must not give up on a server that
+      // answered while its main thread was busy (runningTimeout.ts).
+      cancelTimeout = runningTimeout(CONNECT_TIMEOUT_MS, () => {
         if (connRef.current !== conn || welcomed) return;
         connRef.current = null;
         conn.close();
         resetRoom();
         setError({ text: tKey("Could not reach the game server. Try again in a minute.") });
-      }, CONNECT_TIMEOUT_MS);
+      });
     },
     [clearPing, onMessage, resetRoom, teardown],
   );
