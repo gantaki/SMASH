@@ -1451,7 +1451,7 @@ export class ChampionView {
   /** A scurry the model draws as a clip of its own (Hystrix's Recoil, a jump back) rather than run on the legs. */
   private jumpingScurry(u: ChampionUnit): boolean {
     const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
-    // (A split run apart from a double is run on the legs, as the double runs: its command's clip is not a jump.)
+    // (A split's step apart from a double is walked on the legs, as the double's is: its command's clip is not a jump.)
     return !!a && a.kind !== "companionCommand" && !!abilityClip(this.rig.anim?.setup, a.id);
   }
 
@@ -1655,7 +1655,8 @@ export class ChampionView {
       // a clip of its own (Hystrix's Recoil, a jump back) is drawn by it, neither banked nor run on the legs.
       const charge = !!u.dash && !!this.animator && !!abilityClip(this.rig.anim?.setup, abilityOf(u, u.dash.slot)?.id ?? "");
       const jumping = this.jumpingScurry(u);
-      // Running apart from her Double (the `double` command's `split`): run as it runs, not banked, so neither stands out.
+      // Stepping apart from her Double (the `double` command's `split`): stepped as it steps, not banked and still
+      // facing her aim, so neither stands out.
       const splitting = !!u.scurry && abilityOf(u, u.scurry.slot)?.kind === "companionCommand";
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
       body.rotation.z = u.scurry && !jumping && !splitting ? 0.32 : 0;
@@ -1678,7 +1679,7 @@ export class ChampionView {
       }
       // A slide on the body faces the way it goes, wherever the cursor is.
       const sliding = this.slidingScurry(u);
-      const face = (sliding || splitting) && u.scurry ? Math.atan2(u.scurry.vx, u.scurry.vz) : pose.face;
+      const face = sliding && !splitting && u.scurry ? Math.atan2(u.scurry.vx, u.scurry.vz) : pose.face;
       body.rotation.y = face + this.spin + this.about + this.curlSpin;
       const speed = Math.hypot(u.vx, u.vz);
       const moving = speed > 0.6 && !u.leap && !charge && !jumping && !u.roll;

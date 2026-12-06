@@ -31,7 +31,8 @@ export function reachOf(a: Ability, champ: Champion): Reach | null {
   const out: Reach = {};
   if (a.kind === "companionCommand") {
     const cmd = champ.companion?.command;
-    out.reach = num(cmd, "maxRange");
+    // A split double is no throw: the two step apart where she stands.
+    out.reach = cmd?.kind === "double" && cmd.split ? undefined : num(cmd, "maxRange");
     // What the thing does where it lands: a well's pull, a light, a chase, a circle; a sentry's shots. A gate's
     // radius is its own size, not an area anything is struck in.
     const r = cmd?.kind === "gate" ? undefined : (num(cmd, "radius") ?? (cmd?.kind === "sentry" ? num(cmd, "range") : undefined));

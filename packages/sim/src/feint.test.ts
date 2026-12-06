@@ -16,6 +16,7 @@ import {
   emptyInput,
   hasStatus,
   isDouble,
+  isImmaterial,
   resetCompanion,
   runBotMatch,
   seemsChampion,
@@ -29,7 +30,7 @@ import {
 } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
-import { applyOnHit, hurt } from "./combat.ts";
+import { applyOnHit, hittables, hurt } from "./combat.ts";
 import { applyStatus, statusOf } from "./status.ts";
 
 const kit = feint.abilities;
@@ -68,12 +69,12 @@ const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter(
  * Jana (slot 0) at (0, 6) against `foe` at (0, 0), both human and standing still, on a bare floor (no obstacles, no
  * orb) unless `bare` is false.
  */
-function scene(foe = "grakk", bare = true): Scene {
+function scene(foe = "grakk", bare = true, seed = 5): Scene {
   const players = [
     { champion: "feint", controller: "human" as const },
     { champion: foe, controller: "human" as const },
   ];
-  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players });
+  const state = createMatch({ testGround: true, seed, mode: "duel", players });
   const inputs = players.map(() => emptyInput());
   const a = championOfTeam(state, 0);
   const s: Scene = {
@@ -118,12 +119,14 @@ function stand(s: Scene, x: number, z: number, time = cmd.kind === "double" ? cm
 }
 
 describe("the Double (the `double` command)", () => {
-  it("summoned, she and it run apart from where she stands, as far and as fast, then it stands for its time and is gone", () => {
+  it("summoned, she splits in two: she and it step to either side of where she stood, then it stands for its time and is gone", () => {
     const s = scene();
     expect(s.pet.dead).toBe(true);
     // Six units behind her: the Double, and one for every other double the kit can have out at once.
     expect(s.state.units.filter((u) => u.kind === "companion" && u.owner === s.a.id)).toHaveLength(1 + cmd.spares);
-    expect(cmd.split).toBe(true);
+    const split = cmd.split!;
+    expect(split).toBeDefined();
+    // She aims along +x: the two step apart along z.
     s.press(0, "companion", 30, 6);
     const summoned = s.run(TICK_DT);
     expect(s.pet.dead).toBe(false);
@@ -132,28 +135,26 @@ describe("the Double (the `double` command)", () => {
     expect(seemsChampion(s.state, s.pet)).toBe(true);
     // It comes out of her, not beside her.
     expect(of(summoned, "companionSummon")[0]).toMatchObject({ x: 0, z: 6 });
-    // On the way: mirror images of each other round where she stood, she toward the cursor, it the other way.
-    const speed = double.commandSpeed;
-    for (let i = 0; i < 5; i++) {
-      s.run(0.1);
-      expect(s.a.x, `${i}`).toBeGreaterThan(0);
-      expect(s.pet.x, `${i}`).toBeCloseTo(-s.a.x, 1);
-      expect(s.pet.z).toBeCloseTo(6, 1);
-      expect(s.a.z).toBeCloseTo(6, 1);
-    }
-    expect(s.a.x).toBeCloseTo(speed * (0.5 + TICK_DT), 0);
-    s.run(1);
-    // Both as far as its reach, and no further.
-    expect(s.a.x).toBeCloseTo(cmd.maxRange, 1);
-    expect(s.pet.x).toBeCloseTo(-cmd.maxRange, 1);
+    // On the way: mirror images of each other round where she stood, across her aim.
+    s.run(split.time / 2);
+    expect(Math.abs(s.a.z - 6)).toBeGreaterThan(0.2);
+    expect(s.pet.z - 6).toBeCloseTo(-(s.a.z - 6), 1);
+    expect(s.a.x).toBeCloseTo(0, 5);
+    expect(s.pet.x).toBeCloseTo(0, 5);
+    s.run(split.time / 2 + 0.1);
+    // Each a step to its side, and no further.
+    expect(Math.abs(s.a.z - 6)).toBeCloseTo(split.distance, 1);
+    expect(s.pet.z - 6).toBeCloseTo(-(s.a.z - 6), 5);
     expect(s.pet.mode).toBe("double");
     expect(s.a.scurry).toBeNull();
+    // Both faced her aim all along.
+    expect(Math.sin(s.pet.face)).toBeGreaterThan(0.95);
     // It stands turned to her aim.
     s.inputs[0]!.aim = { x: -20, z: 6 };
     s.run(1);
     expect(Math.sin(s.pet.face)).toBeLessThan(-0.95);
-    // Its run (its reach at its speed), then its time standing: about 2.5 s have gone by.
-    s.run(cmd.maxRange / speed + cmd.duration - 2.5 - 0.2);
+    // Its step, then its time standing: about 1.3 s have gone by.
+    s.run(split.time + cmd.duration - 1.3 - 0.2);
     expect(s.pet.dead).toBe(false);
     const gone = s.run(0.4);
     expect(s.pet.dead).toBe(true);
@@ -162,42 +163,57 @@ describe("the Double (the `double` command)", () => {
     expect(s.pet.respawn).toBe(0);
   });
 
-  it("split: both run the shorter of the two clear runs, so neither stops before the other", () => {
-    const s = scene();
-    // The arena's wall a few metres behind her: her own way is clear, the Double's is not.
-    place(s.a, -13, 0);
-    place(s.b, 10, 10);
-    s.press(0, "companion", 0, 0);
-    s.run(1.5);
-    const mine = s.a.x + 13;
-    const its = -13 - s.pet.x;
-    expect(mine).toBeGreaterThan(1);
-    expect(mine).toBeLessThan(cmd.maxRange - 1);
-    expect(its).toBeCloseTo(mine, 1);
-    expect(s.pet.mode).toBe("double");
+  it("split: which side she takes is drawn by lot, so the step does not tell which one is real", () => {
+    const sides = new Set<number>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = scene("grakk", true, seed);
+      s.press(0, "companion", 30, 6);
+      s.run(0.5);
+      sides.add(Math.sign(s.a.z - 6));
+      expect(Math.sign(s.pet.z - 6)).toBe(-Math.sign(s.a.z - 6));
+    }
+    expect([...sides].sort()).toEqual([-1, 1]);
   });
 
-  it("split: a stun on the Double does not stop its slide, and a Fake Out struck mid-split ends hers where it stood", () => {
+  it("split: both are immaterial through the step, its first and last moment aside", () => {
     const s = scene();
+    const frames = kit.companion!.kind === "companionCommand" ? kit.companion!.immaterial! : null;
+    expect(frames).not.toBeNull();
     s.press(0, "companion", 30, 6);
-    s.run(0.2);
-    applyStatus(ctxOf(s.state), s.pet, { id: "stun", duration: 2 }, { source: s.b });
-    s.run(1);
-    expect(s.pet.x).toBeCloseTo(-cmd.maxRange, 1);
-    expect(s.pet.x).toBeCloseTo(-s.a.x, 1);
+    s.run(TICK_DT);
+    s.run(cmd.split!.time / 2 - TICK_DT);
+    expect(isImmaterial(s.a)).toBe(true);
+    expect(isImmaterial(s.pet)).toBe(true);
+    // A shot or a blow meanwhile finds neither: nothing hurts either, nor stuns the copy.
+    const ctx = ctxOf(s.state);
+    expect(hittables(ctx, 1)).not.toContain(s.a);
+    expect(hittables(ctx, 1)).not.toContain(s.pet);
+    hurt(ctx, s.a, 10, s.b);
+    hurt(ctx, s.pet, 10, s.b);
+    applyStatus(ctx, s.pet, { id: "stun", duration: 2 }, { source: s.b });
+    expect(s.a.hp).toBe(s.a.maxHp);
+    expect(s.pet.dead).toBe(false);
+    expect(hasStatus(s.pet, "stun")).toBe(false);
+    s.run(cmd.split!.time);
+    // Standing apart: both can be hit again, and the copy pops on a touch.
+    expect(isImmaterial(s.a)).toBe(false);
+    expect(isImmaterial(s.pet)).toBe(false);
+    hurt(ctxOf(s.state), s.pet, 1, s.b);
+    expect(s.pet.dead).toBe(true);
+  });
 
-    const f = scene();
-    f.press(0, "q", 30, 6);
-    f.run(TICK_DT);
-    f.press(0, "companion", 30, 6);
-    f.run(0.3);
-    expect(f.a.scurry).not.toBeNull();
-    const at = { x: f.pet.x, z: f.pet.z };
-    hurt(ctxOf(f.state), f.a, 10, f.b);
-    expect(f.a.x).toBeCloseTo(at.x, 5);
-    expect(f.a.scurry).toBeNull();
-    f.run(0.5);
-    expect(f.a.x).toBeCloseTo(at.x, 5);
+  it("split: both step the shorter of the two clear steps, so neither stops before the other", () => {
+    const s = scene();
+    // A stone a little way off one side: one step has 0.4 m of room, the other a full step.
+    s.state.obstacles = buildObstacles([{ kind: "stone", x: 0, z: 6 + s.a.radius + 0.4 + 1, radius: 1 }], () => s.state.nextId++);
+    s.press(0, "companion", 30, 6);
+    s.run(0.5);
+    const mine = Math.abs(s.a.z - 6);
+    const its = Math.abs(s.pet.z - 6);
+    expect(mine).toBeGreaterThan(0.2);
+    expect(mine).toBeLessThan(cmd.split!.distance - 0.3);
+    expect(its).toBeCloseTo(mine, 5);
+    expect(s.pet.mode).toBe("double");
   });
 
   it("split: a press during her own wind-up waits it out, and one while she is rooted is refused", () => {
@@ -213,7 +229,7 @@ describe("the Double (the `double` command)", () => {
     expect(s.pet.dead).toBe(true);
     s.run(0.4);
     expect(s.pet.dead).toBe(false);
-    expect(s.a.x).toBeGreaterThan(0.5);
+    expect(Math.abs(s.a.z - 6)).toBeGreaterThan(0.5);
 
     const r = scene();
     applyStatus(ctxOf(r.state), r.a, { id: "root", duration: 2 }, { source: r.b });

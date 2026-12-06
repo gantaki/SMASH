@@ -943,7 +943,8 @@ export class GameView {
       brace: null,
       channel: null,
     };
-    view.setVeil(own ? "ghost" : "none");
+    // Stepping out of her (the `double` command's `split`), it fades as she does in her immaterial frames.
+    view.setVeil(own ? "ghost" : c.mode === "split" ? this.veilLook(owner) : "none");
     view.update(as, this.pose(c), time, dt);
   }
 

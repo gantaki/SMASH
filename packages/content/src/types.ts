@@ -979,6 +979,8 @@ export interface FoldOverAbility extends AbilityCommon {
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
+  /** Immaterial frames (ADR 0047) cut from the step of a split double (the `double` command's `split`). */
+  immaterial?: ImmaterialSpec;
 }
 
 /**
@@ -1301,12 +1303,14 @@ export type CompanionCommand =
    * same moment, for `damage` of the shot's damage (statuses and shoves in full; of the shots of one press, only the
    * first to reach a target shoves it). `spares`: units kept ready for the other doubles the kit makes (a `switch`'s
    * still image, the copies of a `mirrors`).
-   * `split`: summoned, the two run apart from where the owner stands, at the companion's commandSpeed: the owner toward
-   * the point, the double as far the other way, both the same distance (the shorter of the two clear runs), so nothing
-   * tells which one came out of the other. The owner's run is a slide (its `scurry`): no other action meanwhile, and a
-   * press of the command waits out the owner's own action, as any button does.
+   * `split`: summoned, the owner splits in two where it stands: it and the double each step `distance` meters to
+   * either side of that spot, across its aim, in `time` seconds (the shorter of the two clear steps, so both end
+   * together), and which side the owner takes is drawn by lot, so nothing tells which one is real. The aim point only
+   * turns the line they split along. The owner's step is a slide (its `scurry`): no other action meanwhile, and a
+   * press of the command waits out the owner's own action, as any button does. Immaterial frames on the command
+   * (CompanionCommandAbility.immaterial) are cut from that step, and the double, stepping, has the same.
    */
-  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number; split?: true }
+  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number; split?: { distance: number; time: number } }
   /**
    * A rider. Goes to the allied champion nearest the point, among those within `maxRange` of its owner (the owner
    * itself when there is none), and rides on it for `duration`, inside it as far as the field goes (it is not a

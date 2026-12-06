@@ -71,8 +71,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   if (cmd.kind === "lantern" && c.light <= 0) c.light = cmd.light.base;
   // A double repeats its owner from the moment it is sent, on the run as well as standing.
   if (cmd.kind === "double") c.echo = cmd.damage;
-  // A split double just summoned: the two run apart from where the owner stands.
-  if (cmd.kind === "double" && cmd.split && summoned) return splitRun(ctx, c, owner, aim, cmd.maxRange, def.commandSpeed);
+  // A split double just summoned: the owner splits in two where it stands.
+  if (cmd.kind === "double" && cmd.split && summoned) return splitRun(ctx, c, owner, aim, cmd.split);
   let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
   // A new command may pin, and be sent at somebody, again.
@@ -135,31 +135,34 @@ function clearRun(state: MatchState, from: Vec2, dx: number, dz: number, max: nu
 }
 
 /**
- * The `split` of a double just summoned: the owner slides toward the aim point (up to `maxRange`), the double runs as
- * far the other way, at the same pace; the distance is the shorter of the two clear runs, so neither stops first.
+ * The `split` of a double just summoned: the owner and the double each step `distance` to either side of where the
+ * owner stands, across its aim, in `time`; which side the owner takes is drawn by lot. The step is the shorter of the
+ * two clear ones, so both end together, and both keep facing the aim.
  */
-function splitRun(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, aim: Vec2, maxRange: number, speed: number): void {
+function splitRun(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, aim: Vec2, split: { distance: number; time: number }): void {
   const { state } = ctx;
   const ax = aim.x - owner.x;
   const az = aim.z - owner.z;
   const d = Math.hypot(ax, az);
-  const nx = d > 0.05 ? ax / d : Math.sin(owner.face);
-  const nz = d > 0.05 ? az / d : Math.cos(owner.face);
-  const want = Math.min(d, maxRange);
-  const run = Math.min(clearRun(state, owner, nx, nz, want, owner.radius, owner.id), clearRun(state, owner, -nx, -nz, want, c.radius, owner.id));
+  const fx = d > 0.05 ? ax / d : Math.sin(owner.face);
+  const fz = d > 0.05 ? az / d : Math.cos(owner.face);
+  // Across the aim, to her right or her left: nobody can tell from the step which one she is.
+  const side = ctx.rng.next() < 0.5 ? 1 : -1;
+  const nx = fz * side;
+  const nz = -fx * side;
+  const run = Math.min(clearRun(state, owner, nx, nz, split.distance, owner.radius, owner.id), clearRun(state, owner, -nx, -nz, split.distance, c.radius, owner.id));
+  const speed = run / split.time;
   c.tx = owner.x - nx * run;
   c.tz = owner.z - nz * run;
-  c.face = Math.atan2(-nx, -nz);
-  // Both slide the same way (straight, at the same pace, through a portal as either would): mode `split`.
+  c.face = owner.face;
+  // Both step the same way (straight, at the same pace): mode `split`, toward (tx, tz).
   c.rollX = -nx;
   c.rollZ = -nz;
   c.mode = "split";
-  c.modeTime = run / speed;
-  if (run > 0.05) {
-    const time = run / speed;
-    owner.scurry = { slot: "companion", vx: nx * speed, vz: nz * speed, time, total: time, dropped: 0 };
-    owner.mvx = owner.mvz = 0;
-  }
+  c.modeTime = split.time;
+  // Her step is a slide, as long whether or not there is room for it: the immaterial frames are cut from it.
+  owner.scurry = { slot: "companion", vx: nx * speed, vz: nz * speed, time: split.time, total: split.time, dropped: 0 };
+  owner.mvx = owner.mvz = 0;
   ctx.events.push({ t: "companionCommand", unit: c.id, x: c.tx, z: c.tz });
 }
 
@@ -1138,13 +1141,13 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       break;
     }
     case "split": {
-      // Running apart from its owner (the `double` command's `split`): the slide its owner makes, the other way, for
-      // as long; then it stands. Anything solid in the way ends it there, as it ends hers.
+      // Stepping apart from its owner (the `double` command's `split`): the step its owner makes, the other way, for
+      // as long, to (tx, tz); then it stands. Anything solid in the way ends it there, as it ends hers.
       const cmd = def.command;
       if (cmd.kind !== "double") return leave(ctx, c);
-      const step = Math.min(dt, Math.max(0, c.modeTime));
-      c.x += c.rollX * def.commandSpeed * step;
-      c.z += c.rollZ * def.commandSpeed * step;
+      const k = c.modeTime > dt ? dt / c.modeTime : 1;
+      c.x += (c.tx - c.x) * k;
+      c.z += (c.tz - c.z) * k;
       c.modeTime -= dt;
       if (hitsSolid(state, c.x, c.z, c.radius, { skipUnitId: c.id })) {
         const p = resolveSolid(state, c.x, c.z, c.radius, { skipUnitId: c.id });

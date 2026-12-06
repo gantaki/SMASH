@@ -624,19 +624,19 @@ describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
   });
 
   it("leave the take-off and the landing within reach, and some frames between them", () => {
-    for (const { a } of framed) {
+    for (const { c, a } of framed) {
       const spec = immaterialOf(a)!;
       expect(spec.skipStart, `${a.id}: the first moment can be hit`).toBeGreaterThan(0);
       expect(spec.skipEnd, a.id).toBeGreaterThanOrEqual(0);
       // A way that ends on the ground in the open (a leap, a dash) is within reach as it comes down too; a blink's end
       // is its arrival, which is the next frame.
       if (spec.phase === "travel") expect(spec.skipEnd, `${a.id}: the landing can be hit`).toBeGreaterThan(0);
-      expect(immaterialTime(a), `${a.id}: frames left between both ends`).toBeGreaterThan(0);
+      expect(immaterialTime(a, c.companion), `${a.id}: frames left between both ends`).toBeGreaterThan(0);
     }
   });
 
   it("are short: a moment, never a stance (Battlerite's are 0.1–0.5 s)", () => {
-    for (const { a } of framed) expect(immaterialTime(a), a.id).toBeLessThanOrEqual(0.5);
+    for (const { c, a } of framed) expect(immaterialTime(a, c.companion), a.id).toBeLessThanOrEqual(0.5);
   });
 
   it("go to every leap, blink and switch", () => {
