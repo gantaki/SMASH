@@ -16,7 +16,7 @@ import { latchPal, silk } from "./parts.ts";
 /** The crescent sweeps a little past the wedge the strike hits (a share of its half angle). */
 const ARC_OVER = 1.1;
 /** The quick and the heavy strike: inner radius (share), seconds, alpha, how far the body trails its edge (radians), sparks. */
-const QUICK = { inner: 0.62, dur: 0.2, a: 0.7, trail: 0.35, sparks: 8, speed: 6 };
+const QUICK = { inner: 0.55, dur: 0.24, a: 0.95, trail: 0.45, sparks: 10, speed: 6 };
 const HEAVY = { inner: 0.42, dur: 0.34, a: 1.05, trail: 0.5, sparks: 22, speed: 9 };
 /** The crescent's dark pass on the pale floor. */
 const DARK = 0.4;

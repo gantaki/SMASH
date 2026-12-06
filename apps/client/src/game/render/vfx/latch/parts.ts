@@ -54,8 +54,8 @@ void main() {
   float da0 = abs(a - a0), da1 = abs(a1 - a);
   float spoke = line(min(da0, da1) * r, uW) * step(r, uOpen);
   // A ring is a straight chord from one spoke to the next: its distance from the middle along the chord's normal.
-  float mid = (a0 + a1) * 0.5, half = (a1 - a0) * 0.5;
-  float rp = r * cos(a - mid) / cos(half);
+  float mid = (a0 + a1) * 0.5, hw = (a1 - a0) * 0.5;
+  float rp = r * cos(a - mid) / cos(hw);
   float k = rp / uGap;
   float ring = line(abs(fract(k + 0.5) - 0.5) * uGap, uW * 0.8) * step(0.6, k) * step(rp, uOpen * 0.96);
   float hub = exp(-r * r * 260.0) * 0.9;
