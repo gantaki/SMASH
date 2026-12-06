@@ -24,7 +24,7 @@ const ABILITY_ICON_IDS = [
   ...["drip", "hexCandle", "smoke", "melt", "jinx", "snuffer", "effigy"],
   ...["quickFeather", "pincer", "switch", "fakeOut", "lure", "double", "mirrors"],
   ...["paperDart", "crease", "slip", "pleat", "paperFrog", "crane", "foldOver"],
-  ...["fang", "dragline", "pounce", "backflip", "snag", "kite", "ricochet"],
+  ...["fang", "dragline", "pounce", "backflip", "silkspray", "stake", "frenzy"],
   ...["gaff", "harpoon", "bellyslide", "blubber", "tangle", "anchor", "heave"],
 ] as const;
 // The seven drafts of December 2026 have a portrait and a tile (the owner's pick of two concepts each,

@@ -246,9 +246,13 @@ export class Overlay {
     return { x: ((this.v.x + 1) / 2) * r.width, y: ((1 - this.v.y) / 2) * r.height, visible: this.v.z < 1 && this.v.z > -1 };
   }
 
+  /** Whether a text floated up at a spot is shown (Frenzy shows only those on what he sees); all, when unset. */
+  floatShown: ((x: number, z: number) => boolean) | null = null;
+
   floatText(x: number, y: number, z: number, text: string, color: string, big = false): Float {
     const el = document.createElement("div");
     el.className = `ft${big ? " big" : ""}`;
+    if (this.floatShown && !this.floatShown(x, z)) el.style.display = "none";
     el.textContent = text;
     el.style.color = color;
     this.root.appendChild(el);

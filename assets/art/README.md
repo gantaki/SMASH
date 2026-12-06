@@ -178,6 +178,15 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
     first time.
   - Atrax's Pounce was first a jumping spider in a leap; he is a man in a spider's mask, so it is "a masked assassin
     leaping, seen from the side … A man, not a spider".
+  - Atrax's rework (5 December 2026) drew three in the same way and removed `snag`, `kite` and `ricochet`: Silk Spray
+    (`silkspray`, a fan of five sticky strands out of one point, each ending in a glob; Lune's `shard` as the style
+    guide), the Web (`web`, an orb web between two stakes, the thing prompt on bright sand #fbd28c; Phalena's
+    `lanternMoth`) and Frenzy (`frenzy`, his mask snarling, eight eyes blood red #c8322f, on the ultimate's sunburst;
+    Pyra's `meteor`), each with his portrait as the second reference.
+  - On 6 December 2026 the Web gave way to the Grapple Stake (`stake`, the thing prompt on the same bright sand
+    #fbd28c: a tall stake upright, a black lacquered shaft banded with iron and wrapped in bone-white silk, a faceted
+    iron foot driven into cracked flagstones, a flat hexagonal steel top with bone hooks curling down; the Web's icon as
+    the style reference, his portrait as the second), and `web` was removed.
 
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
 behind the blade (asked for)". Without that the model either drops the trail or adds three. Grakk's Axe Throw

@@ -9,10 +9,10 @@ import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
-import { companionDef, detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
+import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
-import { anchorOf, reelToTarget, stickLine } from "./perch.ts";
+import { reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
 import { companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
@@ -448,16 +448,6 @@ export function updateProjectiles(ctx: Ctx): void {
       }
     }
 
-    // A line sticks to its caster's own companion hanging as its wall (the `hang` command), which stops nothing else.
-    if (p.tether && owner?.kind === "champion" && p.dist > cfg.companionArmDistance) {
-      const anchor = anchorOf(state, owner);
-      if (anchor && Math.hypot(p.x - anchor.x, p.z - anchor.z) < p.radius + anchor.radius + cfg.companionTouchPad) {
-        stickLine(ctx, p, { kind: "unit", id: anchor.id });
-        endProjectile(ctx, i, "hook");
-        continue;
-      }
-    }
-
     // A shot only allies catch, caught by its thrower's own fork on the field: the button given back is the thrower's.
     if (p.encore && owner?.kind === "champion") {
       const pet = companionOf(state, owner);
@@ -586,11 +576,6 @@ export function updateProjectiles(ctx: Ctx): void {
       }
       // The rest of its volley flies through whoever this one hit.
       if (p.volley >= 0) for (const q of state.projectiles) if (q.volley === p.volley && q !== p) q.hits.push(key);
-      // A companion that is no cover (CompanionDef.shotsPass) takes the hit, and the shot flies on.
-      if (t !== "orb" && t.kind === "companion" && companionDef(state, t).shotsPass) {
-        p.passed.push(key);
-        continue;
-      }
       // A line that hit somebody reels its caster in to them.
       if (landed && p.tether) reelToTarget(ctx, p, t);
       // A piercing shot goes on through them; the next in its way is hit for less.

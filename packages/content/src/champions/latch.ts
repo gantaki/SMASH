@@ -1,4 +1,4 @@
-import { kite } from "../companions.ts";
+import { stake } from "../companions.ts";
 import type { StatusSpec } from "../statuses.ts";
 import type { Champion, LeapAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
@@ -11,39 +11,46 @@ const BARK = "#6b4f2a";
 const LANDED: readonly StatusSpec[] = [{ id: "empowered", duration: 3 }];
 
 /**
- * A wiry man in the mask and fur of a jumping spider, hooks on his forearms (his fangs). Everyone throws the enemy at a wall; he throws himself off one. The kit is played on walls and on
- * landings: any landing of his (from a Pounce, off a perch, out of the pull of his line, out of a Backflip, at the end
- * of a Ricochet) makes his next strike a heavy one, and a plain strike is weak. A wall, for him, is anything solid a body
- * can be slammed into, and his own Kite, which is a wall to nobody else.
+ * A wiry man in the mask and fur of a jumping spider, hooks on his forearms (his fangs). Everyone throws the enemy at a
+ * wall; he throws himself off one, and spins his own. The kit is played on walls and on landings: any landing of his
+ * (from a Pounce, off a perch, out of the pull of his line, out of a Backflip) makes his next strike a heavy one, and a
+ * plain strike is weak. A wall, for him, is something tall, and his Grapple Stake, which stands wherever he throws it. His
+ * Frenzy is the end of a hunt: every strike heavy, and nothing else to press, so it is for after the enemy has spent
+ * their way out (December 2026, the owner's call).
  * A first draft: no playtest and no bot batch yet (GAME_DESIGN §3).
  */
 export const latch: Champion = {
   id: "latch",
   name: "Atrax",
   role: "Spider-masked assassin · melee",
-  blurb: "Everyone throws you at a wall; he throws himself off one. Perches on his line, pounces off walls, and every landing makes his next strike heavy.",
+  blurb: "Everyone throws you at a wall; he drives his own. Perches on his line, pounces off walls and stakes, and every landing makes his next strike heavy.",
   playable: true,
   stats: { hp: 190, radius: 0.7 },
   color: SILK,
   particles: [PALE, BARK],
-  companion: kite,
+  companion: stake,
   bot: { style: "melee", keepRange: { min: 0, max: 2 } },
   abilities: {
     primary: {
       kind: "cone",
       id: "latch.fang",
       name: "Fang",
-      description: "After a {0.2 s} wind-up, a slash of his hooks: {11 damage}. [empowered] after any landing of his: {24 damage}, a {40%} [slow] for {1 s}, and he heals {8 health}.",
+      description: "After a {0.15 s} wind-up, a slash of one hook: {7 damage}. [empowered] after any landing: a {0.3 s} wind-up, both hooks for {18 damage}, a {40%} [slow] for {1 s}, and he heals {8 health}.",
       icon: "fang",
-      cooldown: 0.3,
-      castTime: 0.2,
+      // 0.15 in the owner's numbers of 6 December 2026, but a melee strike's moment after the cast (rules.afterCast) is
+      // 0.25 s: this is the pace it is played at. Faster than 0.15 would also let a Frenzy past its 100 damage.
+      cooldown: 0.25,
+      castTime: 0.15,
       castMoveMultiplier: 0.85,
       range: 2.6,
-      halfAngleDeg: 50,
-      // Weak by design: the strike that matters is the one after a landing.
-      onHit: { damage: 11 },
-      // The strike after a landing feeds him (December 2026): a diver with no way to win back what a shield took.
-      empoweredOnHit: { damage: 24, status: [{ id: "slow", duration: 1, amount: 0.4 }], healsCaster: 8 },
+      halfAngleDeg: 40,
+      // Weak and quick by design, one hook and then the other: the strike that matters is the one after a landing.
+      onHit: { damage: 7 },
+      // The strike after a landing feeds him (December 2026): a diver with no way to win back what a shield took. Both
+      // hooks, raised crossed and torn down apart, announced 0.3 s (6 December 2026, the owner's call): that wind-up paces
+      // a Frenzy, every strike of which is this one, to about 100 damage over its 3 s.
+      empoweredCastTime: 0.3,
+      empoweredOnHit: { damage: 18, status: [{ id: "slow", duration: 1, amount: 0.4 }], healsCaster: 8 },
       color: SILK,
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },
@@ -51,7 +58,7 @@ export const latch: Champion = {
       kind: "projectile",
       id: "latch.dragline",
       name: "Dragline",
-      description: "A silk line ({10 m}) sticks to what it hits first. A tall wall or his *Kite*: he is pulled up to [perch] on it for {1.5 s}. An enemy: {8 damage}; he lands beside it, [empowered] for {3 s}.",
+      description: "A silk line ({10 m}) sticks to what it hits first. A tall wall: he is pulled up to [perch] on it for {1.5 s}. An enemy: {8 damage}; he lands beside it, [empowered] for {3 s}.",
       icon: "dragline",
       cooldown: 6,
       castTime: 0.4,
@@ -60,7 +67,7 @@ export const latch: Champion = {
       range: 10,
       radius: 0.3,
       onHit: { damage: 8 },
-      // Up to 1.5 s on the wall (only a tall one, `perchable` in the sim: not a crate); pulled to an enemy he stops
+      // Up to 1.5 s on the wall (only a tall one, a stake included, `perchable` in the sim: not a crate); pulled to an enemy he stops
       // 1.2 m short of it. A stun on the perch knocks him off with no landing.
       tether: { perch: 1.5, stopDistance: 1.2, landed: LANDED },
       visual: { core: PALE, glow: SILK, size: 0.12 },
@@ -86,6 +93,8 @@ export const latch: Champion = {
         recast: { window: 1.5, maxRange: 4 },
         // From a perch, or from beside a wall and aimed away from it.
         offWall: { within: 1.2, reach: 3, status: [{ id: "stun", duration: 0.7 }] },
+        // Aimed at a stake, either leap comes down on its top (6 December 2026, the owner's call): an aim a metre off still finds it.
+        ontoTop: { snap: 1, perch: 1.5 },
         color: SILK,
         sfx: { fire: "leap", hit: "ground_slam" },
       },
@@ -115,56 +124,48 @@ export const latch: Champion = {
       sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },
     e: {
-      kind: "projectile",
-      id: "latch.snag",
-      name: "Snag",
-      description: "A barbed line ({9 m}): {8 damage}. If something hard stands within {5 m} behind the enemy, they are thrown into it: a *Wall slam*. Otherwise a fading {30%} [slow] for {1 s}.",
-      icon: "snag",
+      kind: "cone",
+      id: "latch.silkspray",
+      name: "Silk Spray",
+      description: "After a {0.3 s} wind-up, sprays silk in a cone ({8 m}) ahead: {8 damage} and a fading {50%} [slow] for {2 s}.",
+      icon: "silkspray",
       cooldown: 9,
-      castTime: 0.4,
-      castMoveMultiplier: 0.1,
-      speed: 34,
-      range: 9,
-      radius: 0.35,
-      // A shove that needs a wall: with none within reach behind them it only slows.
-      onHit: { damage: 8, wallThrow: { reach: 5, speed: 16, otherwise: [{ id: "slow", duration: 1, amount: 0.3, fading: true }] } },
-      visual: { core: PALE, glow: BARK, size: 0.16 },
-      cratePush: 6,
-      color: BARK,
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
+      castTime: 0.3,
+      castMoveMultiplier: 0.5,
+      range: 8,
+      halfAngleDeg: 25,
+      // Control that holds nobody (December 2026, the owner's call): it slows the runner down for the Pounce and the
+      // Frenzy to catch, and leaves the stun to the Pounce off a wall.
+      onHit: { damage: 8, status: [{ id: "slow", duration: 2, amount: 0.5, fading: true }] },
+      color: PALE,
+      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
     },
     companion: {
       kind: "companionCommand",
-      id: "latch.kite",
-      name: "Kite",
-      description: "Flies up to {10 m} and hangs there for {6 s}. It blocks no body and no shot, but to him it is a wall: *Dragline* sticks to it, and a *Pounce* from it is off a wall.",
-      icon: "kite",
+      id: "latch.stake",
+      name: "Grapple Stake",
+      description: "Throws an iron stake up to {9 m} in an arc. It is driven into the floor and stands for {5 s}, {50 health}: a wall that stops bodies and shots.",
+      icon: "stake",
       cooldown: 12,
       energyCost: 25,
       color: SILK,
       sfx: { fire: "companion_command" },
     },
     ultimate: {
-      kind: "ricochet",
-      id: "latch.ricochet",
-      name: "Ricochet",
-      description: "Flies {30 m} along his aim, *Unstoppable*, bouncing off walls up to {4} times. Each pass through an enemy: {20 damage}, {4} less each time. He lands [empowered].",
-      icon: "ricochet",
+      kind: "buff",
+      id: "latch.frenzy",
+      name: "Frenzy",
+      description: "For {3 s} he runs {20%} faster and every *Fang* is [empowered], but no other button of his works. He sees every enemy champion, even hidden, and little else.",
+      icon: "frenzy",
       cooldown: 0,
       energyCost: 100,
-      castTime: 0.5,
-      castMoveMultiplier: 0,
-      speed: 22,
-      distance: 30,
-      bounces: 4,
-      // At each bounce the mirror direction can be turned toward the cursor.
-      steerDeg: 60,
-      onHit: { damage: 20 },
-      passLoss: 4,
-      cratePush: 10,
-      landed: LANDED,
+      radius: 0,
+      // The end of a hunt (December 2026, the owner's call): every strike heavy, and nothing else to press, not even a
+      // leap away. It is for after the enemy has spent their way out. He smells them wherever they are, and sees little
+      // else (6 December 2026, the owner's call: 3 s, the screen dark but for the enemy champions; 20% faster, as before).
+      status: [{ id: "frenzy", duration: 3, amount: 0.2 }],
       color: SILK,
-      sfx: { cast: "ult_cast", fire: "leap", hit: "blade_hit" },
+      sfx: { fire: "ult_cast" },
     },
   },
 };

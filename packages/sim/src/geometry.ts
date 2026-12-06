@@ -112,14 +112,17 @@ export function segmentHitsObstacle(o: Obstacle, a: Vec2, b: Vec2, pad: number):
   return true;
 }
 
-/** First live obstacle on the segment a→b (nearest to a), or null. */
-/** `walking`: what blocks a walk rather than a shot (a furrow counts). */
+/**
+ * First live obstacle on the segment a→b (nearest to a), or null. `walking`: what blocks a walk rather than a shot (a
+ * furrow counts).
+ */
 export function blocker(state: MatchState, a: Vec2, b: Vec2, pad = 0.35, walking = false): Obstacle | null {
   let best: Obstacle | null = null;
   let bestD = Infinity;
   for (const o of state.obstacles) {
+    const t = OBSTACLES[o.kind];
     // A furrow is a crack in the floor: shots fly over it (FaultLineAbility).
-    if (!o.alive || (OBSTACLES[o.kind].groundOnly && !walking) || !segmentHitsObstacle(o, a, b, pad)) continue;
+    if (!o.alive || (t.groundOnly && !walking) || !segmentHitsObstacle(o, a, b, pad)) continue;
     const d = Math.hypot(o.x - a.x, o.z - a.z);
     if (d < bestD) {
       bestD = d;

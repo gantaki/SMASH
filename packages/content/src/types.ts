@@ -118,13 +118,6 @@ export interface OnHit {
    * and what goes with it), instead of when it burns down.
    */
   snuffsDoom?: boolean;
-  /**
-   * A shove that needs a wall: if something solid (an obstacle, a companion lying as cover, the arena wall) stands
-   * within `reach` meters behind the target along the blow, the target is thrown to it at `speed` m/s, as far as it
-   * takes and no further (a throw: light, adrift and the floor do not change it), and that is a slam. With nothing
-   * solid there it is not moved at all, and gets the `otherwise` statuses instead (Snag).
-   */
-  wallThrow?: { reach: number; speed: number; otherwise?: readonly StatusSpec[] };
 }
 
 /** How a projectile looks; the client turns this into meshes and particles. */
@@ -385,8 +378,7 @@ export interface MagazineSpec {
 
 /**
  * A line that sticks to the first thing it meets and reels its caster in (Dragline), beside the hook, which reels the
- * target in. Something solid (an obstacle, the arena wall, a companion lying as cover, the caster's own companion
- * hanging on a `hang` command): the caster is pulled to it (in rules.projectile.pullCasterDuration) and perches there
+ * target in. Something tall (a tall obstacle, a stake among them, or the arena wall): the caster is pulled to it (in rules.projectile.pullCasterDuration) and perches there
  * for up to `perch` seconds (status `perch`): off the ground, it cannot walk, and no shove, pull or drag takes hold.
  * The basic attack's button lets go (it drops beside the wall), a leap leaves from it, and so does the time running
  * out. An enemy unit: it takes the shot's onHit and the caster is pulled to it, stopping `stopDistance` short.
@@ -478,6 +470,11 @@ export interface ConeAbility extends AbilityCommon {
   /** Used instead of onHit while the caster is empowered (consumes the buff). */
   empoweredOnHit?: OnHit;
   /**
+   * The empowered strike's wind-up, in place of `castTime` (longer: a heavy blow is announced longer, and paces a run of
+   * them). Fixed at the press, as a smash's (SmashAbility.empoweredCastTime).
+   */
+  empoweredCastTime?: number;
+  /**
    * A chain (Battlerite's Freya, Thorn): every `every`-th swing in a row, hit or miss, lands `onHit` in place of the
    * cone's own and starts the chain over; more than `window` seconds without a swing started (a wind-up does not count)
    * starts it over too. An empowered
@@ -536,12 +533,17 @@ export interface LeapAbility extends AbilityCommon {
    */
   recast?: { window: number; maxRange: number; blow?: boolean; landed?: readonly StatusSpec[] };
   /**
-   * Off a wall: a leap started from a perch (status `perch`), or from within `within` meters of something solid (an
-   * obstacle, the arena wall, a companion lying as cover, the caster's own hanging companion) and aimed away from
-   * it, reaches `reach` meters further, and its landing also puts `status` on whoever it hits. Only the first leap of
+   * Off a wall: a leap started from a perch (status `perch`), or from within `within` meters of something tall (a tall
+   * obstacle, a stake included, or the arena wall) and aimed away from it, reaches `reach` meters further, and its landing also puts `status` on whoever it hits. Only the first leap of
    * a recast can be, unless `always`: then both leaps are, wherever they start.
    */
   offWall?: { within: number; reach: number; status: readonly StatusSpec[]; always?: boolean };
+  /**
+   * A leap (either press of a recast) that would come down within `snap` meters of something with a top (OBSTACLES
+   * `top`: a stake) comes down on it instead: no blow, and the caster perches there for `perch` seconds, as on a line
+   * (status `perch`). Dropping off it is a landing, and the first leap's `landed` is what it gives.
+   */
+  ontoTop?: { snap: number; perch: number };
 }
 
 export interface NovaAbility extends AbilityCommon {
@@ -985,6 +987,8 @@ export interface FoldOverAbility extends AbilityCommon {
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
+  /** Immaterial frames (ADR 0047) cut from the step of a split double (the `double` command's `split`). */
+  immaterial?: ImmaterialSpec;
 }
 
 /**
@@ -1057,26 +1061,6 @@ export interface MouthSpec {
   hold: number;
   allyHold: number;
   spit: SpitAbility;
-}
-
-/**
- * The caster flies along its aim at `speed` m/s, for `distance` meters in all at most, and no control stops it. It
- * passes through units and bounces off what is solid (obstacles, the arena wall, a companion lying as cover; a crate
- * is thrown aside at `cratePush`, a furrow flown over), up to `bounces` times: the next thing solid ends the flight.
- * At each bounce the mirror direction may be turned toward the cursor by up to `steerDeg`. Every enemy it passes
- * through takes `onHit`, `passLoss` less damage on each later pass through the same one. `landed`: statuses the
- * caster puts on itself where the flight ends.
- */
-export interface RicochetAbility extends AbilityCommon {
-  kind: "ricochet";
-  speed: number;
-  distance: number;
-  bounces: number;
-  steerDeg: number;
-  onHit: OnHit;
-  passLoss: number;
-  cratePush?: number;
-  landed?: readonly StatusSpec[];
 }
 
 /**
@@ -1180,7 +1164,6 @@ export type Ability =
   | SpitAbility
   | MeltAbility
   | EffigyAbility
-  | RicochetAbility
   | FoldOverAbility
   | EncoreAbility
   | SlowDomeAbility
@@ -1307,12 +1290,14 @@ export type CompanionCommand =
    * same moment, for `damage` of the shot's damage (statuses and shoves in full; of the shots of one press, only the
    * first to reach a target shoves it). `spares`: units kept ready for the other doubles the kit makes (a `switch`'s
    * still image, the copies of a `mirrors`).
-   * `split`: summoned, the two run apart from where the owner stands, at the companion's commandSpeed: the owner toward
-   * the point, the double as far the other way, both the same distance (the shorter of the two clear runs), so nothing
-   * tells which one came out of the other. The owner's run is a slide (its `scurry`): no other action meanwhile, and a
-   * press of the command waits out the owner's own action, as any button does.
+   * `split`: summoned, the owner splits in two where it stands: it and the double each step `distance` meters to
+   * either side of that spot, across its aim, in `time` seconds (the shorter of the two clear steps, so both end
+   * together), and which side the owner takes is drawn by lot, so nothing tells which one is real. The aim point only
+   * turns the line they split along. The owner's step is a slide (its `scurry`): no other action meanwhile, and a
+   * press of the command waits out the owner's own action, as any button does. Immaterial frames on the command
+   * (CompanionCommandAbility.immaterial) are cut from that step, and the double, stepping, has the same.
    */
-  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number; split?: true }
+  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number; split?: { distance: number; time: number } }
   /**
    * A rider. Goes to the allied champion nearest the point, among those within `maxRange` of its owner (the owner
    * itself when there is none), and rides on it for `duration`, inside it as far as the field goes (it is not a
@@ -1331,11 +1316,13 @@ export type CompanionCommand =
    */
   | { kind: "circle"; maxRange: number; radius: number; closeTime: number; duration: number; onCross: OnHit }
   /**
-   * Flies to the point and hangs there for `duration`, doing nothing by itself. While it hangs it is a wall for its
-   * owner's own buttons, and for nobody else: its owner's line (TetherSpec) sticks to it and the owner perches on it,
-   * and a leap from beside it is off a wall (LeapAbility.offWall).
+   * A stake. Thrown to the point (it flies there over anything, in an arc, at the companion's commandSpeed) and driven
+   * into the floor there: an obstacle of kind "stake" (OBSTACLES), a round post of `radius`, that stands for `duration`
+   * seconds with `hp`. The thrown companion is gone as it goes in: what stays on the field is the stake. It is iron:
+   * hard (a body thrown into it is slammed), tall (it stops shots and sight, and its owner perches on it and leaps off it
+   * as off a wall), and it breaks. One more than `maxActive` stakes of the same champion makes its oldest come down.
    */
-  | { kind: "hang"; maxRange: number; duration: number }
+  | { kind: "stake"; maxRange: number; duration: number; radius: number; hp: number; maxActive: number }
   /**
    * A gate pair. Flies to the point and hangs there for `duration`: a gate (a ring of `radius`) opens under it and a
    * second where its owner stood when it was sent. The pair is a two-way portal for as long as it hangs (the rules of
@@ -1393,11 +1380,6 @@ export interface CompanionDef {
    * sentry shoots every `interval` seconds, with `projectile` in place of its attack's.
    */
   charged?: { interval: number; projectile: ProjectileSpec };
-  /**
-   * It is no cover: an enemy shot that touches it hits it and flies on. Every other companion stops the shot that
-   * hits it (a summon is also a shield).
-   */
-  shotsPass?: boolean;
   color: string;
   vfx?: CompanionVfx;
 }
@@ -1472,7 +1454,7 @@ export interface Vec2Data {
  * Every kind of obstacle on the field: those a layout places (ObstacleDef), plus "wall" (raised by an ability) and
  * "furrow" (cut by a fault line).
  */
-export type ObstacleKind = ObstacleDef["kind"] | "wall" | "furrow";
+export type ObstacleKind = ObstacleDef["kind"] | "wall" | "furrow" | "stake";
 
 /**
  * What something solid is to a body thrown into it (GAME_DESIGN §2.3), the one question every solid thing on the
@@ -1509,6 +1491,8 @@ export interface ObstacleTraits extends SolidTraits {
   movable: boolean;
   /** Solid to what is on the ground only: shots, sight and whatever flies or leaps pass over it (a furrow). */
   groundOnly?: boolean;
+  /** A flat top a leaper can come down on and crouch (a stake): LeapAbility.ontoTop. Only what is tall has one. */
+  top?: boolean;
 }
 
 export type ObstacleDef =

@@ -4,7 +4,7 @@
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { describe, expect, it } from "vitest";
 import { feint, fold, gulp, haul, hush, latch, lune, rules, trill, wick, type AbilitySlot } from "@smash/content";
-import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, seenBy, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hurt, pull } from "./combat.ts";
@@ -61,11 +61,13 @@ const daCapo = trill.abilities.ultimate!;
 const paperFrog = fold.abilities.e!;
 const pounce = latch.abilities.mobility!;
 const jinx = wick.abilities.e!;
-const ricochet = latch.abilities.ultimate!;
+const frenzy = latch.abilities.ultimate!;
+const crease = fold.abilities.secondary!;
 const effigy = wick.abilities.ultimate!;
 const bigGulp = gulp.abilities.ultimate!;
 const flutter = trill.abilities.mobility!;
 const snuffer = wick.companion!.command;
+if (frenzy.kind !== "buff" || crease.kind !== "projectile" || !crease.onHit.knockback) throw new Error("A kit changed shape: these tests are written for a frenzy and a shot that shoves");
 if (bigGulp.kind !== "gulp" || flutter.kind !== "leap" || !hush.companion) throw new Error("A kit changed shape: these tests are written for a Big Gulp, a Flutter leap and Phalena's lantern");
 if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind") {
   throw new Error("A kit changed shape: these tests are written for a line that perches, a tongue, a shove shot, a melt, a slow dome and a rewind");
@@ -389,25 +391,56 @@ describe("what one kit's control does to a champion in the middle of another kit
     expect(hasStatus(l, "frog")).toBe(true);
   });
 
-  it("a root or a ground forbids the Ricochet as it forbids a leap: a flight is mobility", () => {
-    for (const id of ["root", "ground"] as const) {
-      const s = scene("haul", "latch");
-      const [h, l] = s.c as [ChampionUnit, ChampionUnit];
-      place(h, -10, 6);
-      place(l, -2, -2);
-      l.energy = rules.energy.max;
-      applyStatuses(ctxOf(s.state), l, [{ id, duration: 3 }], { source: h });
-      s.press(1, "ultimate", 4, -2);
-      const held = s.run(ricochet.castTime! + 0.3);
-      expect(held.some((e) => e.t === "castStart" && e.unit === l.id), id).toBe(false);
-      expect(l.ricochet, id).toBeNull();
-      expect(l.energy, id).toBe(rules.energy.max);
-      // Free of it, the same press flies.
-      s.run(3);
-      s.press(1, "ultimate", 4, -2);
-      s.run(ricochet.castTime! + 0.1);
-      expect(l.ricochet, id).not.toBeNull();
-    }
+  it("a jinx on him in a frenzy is not spent by the presses the frenzy refuses: it waits for his first button after", () => {
+    const s = scene("wick", "latch");
+    const [w, l] = s.c as [ChampionUnit, ChampionUnit];
+    place(w, -10, 6);
+    place(l, -2, -2);
+    l.energy = rules.energy.max;
+    s.press(1, "ultimate", 0, -2);
+    s.run(0.1);
+    expect(hasStatus(l, "frenzy")).toBe(true);
+    applyStatuses(ctxOf(s.state), l, jinx.onHit.status!.filter((st) => st.id === "jinx"), { source: w });
+    s.press(1, "e", 0, -2);
+    const ev = s.run(0.2);
+    expect(ev.some((e) => e.t === "fizzle" && e.unit === l.id)).toBe(false);
+    expect(hasStatus(l, "jinx")).toBe(true);
+    expect(l.cooldowns.e).toBe(0);
+  });
+
+  it("Gochu's Broth Steam does not hide her from his Frenzy: she is seen far off, veil and all", () => {
+    const s = scene("gochu", "latch");
+    const [g, l] = s.c as [ChampionUnit, ChampionUnit];
+    place(g, 6, 2);
+    place(l, -2, 2);
+    s.press(0, "q", 6, 4);
+    s.run(0.1);
+    expect(hasStatus(g, "veil")).toBe(true);
+    expect(visibleTo(s.state, 1, g)).toBe(false);
+    l.energy = rules.energy.max;
+    s.press(1, "ultimate", 6, 2);
+    s.run(0.1);
+    expect(seenBy(s.state, l, g)).toBe(true);
+    // His alone: to his side she is as veiled as before.
+    expect(veiledFrom(s.state, 1, g)).toBe(true);
+  });
+
+  it("Senba's Crease throws him into his own Grapple Stake: iron to him as to anyone, a slam", () => {
+    const s = scene("latch", "fold");
+    const [l, f] = s.c as [ChampionUnit, ChampionUnit];
+    place(f, 12, -8);
+    place(l, -7, 4.5);
+    l.energy = rules.energy.max;
+    s.press(0, "companion", -3, 4.5);
+    s.run(1);
+    expect(s.state.obstacles.some((o) => o.kind === "stake")).toBe(true);
+    place(l, -0.5, 4.5);
+    place(f, 5, 4.5);
+    s.press(1, "secondary", -10, 4.5);
+    const ev = s.run(crease.castTime! + 0.6);
+    expect(ev.some((e) => e.t === "slam" && e.unit === l.id)).toBe(true);
+    expect(hasStatus(l, "stun")).toBe(true);
+    expect(l.x).toBeGreaterThan(-3);
   });
 
   it("a jinx takes a leap's second press as it takes any start: no second leap, the window shut, the jinx spent", () => {

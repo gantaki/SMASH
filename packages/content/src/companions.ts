@@ -280,7 +280,7 @@ export const lanternMoth: CompanionDef = {
 };
 
 /**
- * Jana's Double: a copy of her. It runs where she sends it at her own pace (so the run does not give it away), stands
+ * Jana's Double: a copy of her. She splits into it and herself, a step to either side of where she stood, and it stands
  * there turned to her aim, and throws what she throws. To the other team it is her, with her health bar. Anything that
  * hurts it pops it: its health is a formality (the `double` command in types.ts).
  */
@@ -290,7 +290,7 @@ export const double: CompanionDef = {
   // It repeats Quick Feather and Pincer; Switch trades places with it, Fake Out makes her it, Lure walks the enemy to it.
   links: ["primary", "secondary", "mobility", "q", "e"],
   hp: 1,
-  // Her own body's hit radius. 10 m/s is the split's pace for both of them (`split`), faster than a walk.
+  // Her own body's hit radius. 10 m/s is the pace it is sent at once it is out (a split is a step of its own: `split`).
   radius: 0.7,
   moveSpeed: 10,
   commandSpeed: 10,
@@ -298,8 +298,10 @@ export const double: CompanionDef = {
   follow: { angleDeg: 90, distance: 1.5 },
   attack: { kind: "none" },
   // One Double from the command; five more units for a Switch's still image and the Hall of Mirrors' four copies.
-  // Summoned, she and it run apart from where she stands (December 2026): the one that ran off is no longer the copy.
-  command: { kind: "double", maxRange: 8, duration: 5, repeats: ["primary", "secondary"], damage: 0.5, spares: 5, split: true },
+  // Summoned, she splits in two where she stands (6 December 2026): she and it step 1.5 m to either side of the spot
+  // in 0.2 s (3 m between them), her side drawn by lot. Until then the two ran up to 8 m apart toward and away from the cursor, at 10 m/s:
+  // hard to steer, and it threw her across the arena.
+  command: { kind: "double", maxRange: 8, duration: 5, repeats: ["primary", "secondary"], damage: 0.5, spares: 5, split: { distance: 1.5, time: 0.2 } },
   color: "#e9eef5",
 };
 
@@ -357,26 +359,27 @@ export const snuffer: CompanionDef = {
 };
 
 /**
- * Atrax's Kite: a spiderling on a balloon of silk. It flies to a point and hangs there, and does nothing else: it is
- * the wall he brings to open ground. His Dragline sticks to it and he perches on it; a Pounce from it is off a wall.
- * To everybody else it is not a wall and not cover: it stops no body and no shot (a shot that touches it hits it and
- * flies on), unlike every other companion.
+ * Atrax's Grapple Stake (6 December 2026, the owner's call, in place of the Web): a tall iron post on a silk line,
+ * thrown in an arc and driven into the floor. What stands on the field is the stake, an obstacle (OBSTACLES `stake`):
+ * iron, so a body thrown into it is slammed, it stops shots, and it is a wall to perch on and leap off, for him and for
+ * any other line or leap that asks for one. The thrown stake is gone as it goes in: a man's tool, not a creature.
  */
-export const kite: CompanionDef = {
-  id: "kite",
-  name: "Kite",
-  // The Dragline sticks to it, and a Pounce from it is off a wall.
+export const stake: CompanionDef = {
+  id: "stake",
+  name: "Grapple Stake",
+  // The Dragline pulls him up onto it, and a Pounce from it is off a wall (perch.ts: it is tall).
   links: ["secondary", "mobility"],
   hp: 30,
-  radius: 0.4,
+  radius: 0.35,
   moveSpeed: 7,
-  commandSpeed: 13,
-  flying: true,
-  follow: { angleDeg: 150, distance: 1.5 },
+  // Thrown: over in about half a second at its longest.
+  commandSpeed: 18,
+  flying: false,
+  follow: { angleDeg: 150, distance: 1.2 },
   attack: { kind: "none" },
-  command: { kind: "hang", maxRange: 10, duration: 6 },
-  shotsPass: true,
-  color: "#c7a36a",
+  // A post a body is slammed into, cover for little more than a body: 50 health, a few shots bring it down; one at a time.
+  command: { kind: "stake", maxRange: 9, duration: 5, radius: 0.4, hp: 50, maxActive: 1 },
+  color: "#8c8a86",
 };
 
 /**

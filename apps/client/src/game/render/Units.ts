@@ -11,6 +11,7 @@ import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim 
 import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
+import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
 import type { Particles } from "./Particles.ts";
 import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
@@ -29,6 +30,8 @@ export interface Pose {
 const FLASH_TIME = 0.12;
 /** How high a floating champion hangs above the ground. */
 const HOVER_HEIGHT = 0.9;
+/** A thrown stake's arc: how high it goes over its middle, by how far it is thrown (m), at most. */
+const STAKE_ARC = { base: 0.6, perMeter: 0.3, max: 3 };
 /** How high a perched champion sits (status `perch`): about the top of a wall. */
 const PERCH_HEIGHT = 1.5;
 /** A champion held overhead by another (a grab): how high it is lifted, how fast it comes up, how fast it turns. */
@@ -1194,6 +1197,10 @@ export const fainterLook = (a: VeilLook, b: VeilLook): VeilLook => (VEIL_OPACITY
 
 export class ChampionView {
   readonly root = new THREE.Group();
+  /** Perched on something with a top of its own (a stake): how high that top is; null, a wall's PERCH_HEIGHT. Set by GameView. */
+  perchTop: number | null = null;
+  /** A leap coming down on a top (a stake: the sim's `leap.onto`): how high it is, rising to it over the leap. Set by GameView. */
+  leapTop: number | null = null;
   private veilLook: VeilLook = "none";
   /** Where the off-hand prop rests; it pushes forward from there on a bash or a counter. */
   private readonly shieldZ: number;
@@ -1451,7 +1458,7 @@ export class ChampionView {
   /** A scurry the model draws as a clip of its own (Hystrix's Recoil, a jump back) rather than run on the legs. */
   private jumpingScurry(u: ChampionUnit): boolean {
     const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
-    // (A split run apart from a double is run on the legs, as the double runs: its command's clip is not a jump.)
+    // (A split's step apart from a double is walked on the legs, as the double's is: its command's clip is not a jump.)
     return !!a && a.kind !== "companionCommand" && !!abilityClip(this.rig.anim?.setup, a.id);
   }
 
@@ -1633,13 +1640,16 @@ export class ChampionView {
     // Off the ground: the arc of a leap, or floating.
     const hoverLeft = statusTime(u, "hover");
     // (Up on a perch, status `perch`: lifted to the top of what the line stuck to, and still.)
-    const floating = hoverLeft > 0 ? HOVER_HEIGHT * Math.min(1, hoverLeft / 0.2) + Math.sin(time * 5) * 0.08 : hasStatus(u, "perch") ? PERCH_HEIGHT : 0;
+    const floating = hoverLeft > 0 ? HOVER_HEIGHT * Math.min(1, hoverLeft / 0.2) + Math.sin(time * 5) * 0.08 : hasStatus(u, "perch") ? (this.perchTop ?? PERCH_HEIGHT) : 0;
     this.lift += (floating - this.lift) * Math.min(1, dt * 14);
     // Held overhead by a champion who grabbed it: up over its carrier's head (its own state says so: `forced`).
     const carried = !u.dead && u.forced?.kind === "carry";
     this.carry += ((carried ? 1 : 0) - this.carry) * Math.min(1, dt * CARRY_RATE);
     if (!carried && this.carry < 0.01) this.carry = 0;
-    this.height = u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.duration) * Math.PI) * 2 : this.lift + CARRY_HEIGHT * this.carry;
+    const k = u.leap ? Math.min(1, u.leap.t / u.leap.duration) : 0;
+    // Coming down on a stake: the arc ends on its top, and the perch that follows starts there.
+    if (u.leap && this.leapTop !== null) this.lift = k * this.leapTop;
+    this.height = u.leap ? Math.sin(k * Math.PI) * 2 + (this.leapTop !== null ? this.lift : 0) : this.lift + CARRY_HEIGHT * this.carry;
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
     this.ring.position.y = 0.03 - (u.leap ? 0 : this.height);
@@ -1655,12 +1665,12 @@ export class ChampionView {
       // a clip of its own (Hystrix's Recoil, a jump back) is drawn by it, neither banked nor run on the legs.
       const charge = !!u.dash && !!this.animator && !!abilityClip(this.rig.anim?.setup, abilityOf(u, u.dash.slot)?.id ?? "");
       const jumping = this.jumpingScurry(u);
-      // Running apart from her Double (the `double` command's `split`): run as it runs, not banked, so neither stands out.
+      // Stepping apart from her Double (the `double` command's `split`): stepped as it steps, not banked and still
+      // facing her aim, so neither stands out.
       const splitting = !!u.scurry && abilityOf(u, u.scurry.slot)?.kind === "companionCommand";
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
       body.rotation.z = u.scurry && !jumping && !splitting ? 0.32 : 0;
-      // (A ricochet spins as it flies.)
-      const spinning = !!u.channel || !!u.ricochet;
+      const spinning = !!u.channel;
       this.spin = spinning ? this.spin + dt * 16 : 0;
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
       const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
@@ -1678,7 +1688,7 @@ export class ChampionView {
       }
       // A slide on the body faces the way it goes, wherever the cursor is.
       const sliding = this.slidingScurry(u);
-      const face = (sliding || splitting) && u.scurry ? Math.atan2(u.scurry.vx, u.scurry.vz) : pose.face;
+      const face = sliding && !splitting && u.scurry ? Math.atan2(u.scurry.vx, u.scurry.vz) : pose.face;
       body.rotation.y = face + this.spin + this.about + this.curlSpin;
       const speed = Math.hypot(u.vx, u.vz);
       const moving = speed > 0.6 && !u.leap && !charge && !jumping && !u.roll;
@@ -1929,6 +1939,9 @@ export class CompanionView {
   private circle?: { line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; floor: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; closing: THREE.Mesh };
   /** An effigy's thread along the floor to the champion it stands for (tether). */
   private thread?: THREE.Mesh;
+  /** A stake in flight: what turns it end over end, and where it was thrown from (seen first), for its arc. */
+  private spinner?: THREE.Group;
+  private thrownFrom: { x: number; z: number } | null = null;
 
   /** `kind` is the companion's id in content: it picks the model. */
   constructor(
@@ -2223,18 +2236,15 @@ export class CompanionView {
       this.halo.scale.setScalar(0.68);
       this.halo.position.y = 0.55;
       body.add(this.halo);
-    } else if (kind === "kite") {
-      // A placeholder: a spiderling hanging under a balloon of silk, on a thread. Its ring on the ground is where the
-      // wall is, for the one champion it is a wall to.
-      const { M, add } = builder(body, this.mats);
-      const silk = M(0xf0dcae);
-      const bark = M(0x6b4f2a);
-      add(G.sphere, silk, 0, 0.5, 0, [0.34, 0.4, 0.34]);
-      add(G.sphere, M(0xc7a36a), 0, 0.14, 0, [0.12, 0.1, 0.12]);
-      add(new THREE.CylinderGeometry(0.01, 0.01, 0.5, 4), silk, 0, -0.16, 0);
-      add(G.sphere, bark, 0, -0.46, 0, [0.12, 0.1, 0.14]);
-      for (const sx of [-1, 1]) for (const z of [-0.08, 0, 0.08]) add(G.box, bark, sx * 0.16, -0.46, z, [0.16, 0.02, 0.02]).rotation.z = sx * 0.5;
-      body.position.y = 1.8;
+    } else if (kind === "stake") {
+      // The stake in flight, the same one that will stand (StakeModel.ts): turned end over end about its middle, so
+      // that it comes down foot first. Thrown and gone; what stays is the obstacle.
+      const spinner = new THREE.Group();
+      const stake = buildStake();
+      stake.group.position.y = -STAKE_MIDDLE;
+      spinner.add(stake.group);
+      body.add(spinner);
+      this.spinner = spinner;
     } else if (kind === "crane") {
       // A paper crane (a placeholder): a folded diamond of a body, a long neck with a bent beak, a pointed tail and two
       // flat wings that beat slowly. It hangs over its gate; the gate itself is drawn on the floor (Fx.ts).
@@ -2372,7 +2382,10 @@ export class CompanionView {
   /** `line`: who holds it on his line, for Rosmar's Anchor (anchorLay.ts). */
   update(c: CompanionUnit, pose: Pose, time: number, dt: number, line?: AnchorLine | null): void {
     this.root.visible = !c.dead;
-    if (c.dead) return;
+    if (c.dead) {
+      this.thrownFrom = null;
+      return;
+    }
     this.flashT = Math.max(0, this.flashT - dt);
     this.bite = Math.max(0, this.bite - dt);
     this.root.position.set(pose.x, 0, pose.z);
@@ -2636,15 +2649,17 @@ export class CompanionView {
       }
       return;
     }
-    if (this.kind === "kite") {
-      // Swaying on its balloon; it turns slowly on its thread while it hangs.
-      this.body.position.y = 1.8 + Math.sin(time * 2 + this.seed) * 0.08;
-      if (c.mode === "sentry") this.body.rotation.y = pose.face + Math.sin(time * 0.9 + this.seed) * 0.6;
-      if (this.flashT > 0 || this.flashOn) {
-        const f = (this.flashT / FLASH_TIME) * 0.9;
-        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
-        this.flashOn = this.flashT > 0;
-      }
+    if (this.spinner) {
+      // An arc from where it was thrown to where it goes in, one turn end over end on the way: upright in his hand,
+      // upright as it lands, its foot on the floor.
+      const from = (this.thrownFrom ??= { x: pose.x, z: pose.z });
+      const total = Math.hypot(c.tx - from.x, c.tz - from.z);
+      const left = Math.hypot(c.tx - pose.x, c.tz - pose.z);
+      const p = total > 0.05 ? Math.min(1, Math.max(0, 1 - left / total)) : 1;
+      const high = Math.min(STAKE_ARC.max, STAKE_ARC.base + STAKE_ARC.perMeter * total);
+      this.body.position.y = STAKE_MIDDLE + 4 * high * p * (1 - p);
+      if (total > 0.05) this.body.rotation.y = Math.atan2(c.tx - from.x, c.tz - from.z);
+      this.spinner.rotation.x = (1 - p) * Math.PI * 2;
       return;
     }
     if (this.kind === "crane") {

@@ -20,6 +20,7 @@ export {
   currentSlow,
   damageDealt,
   hasStatus,
+  seesEnemies,
   isInvulnerable,
   isMobility,
   isUnstoppable,
@@ -36,14 +37,13 @@ export {
 } from "./status.ts";
 export { immaterialPhase, isImmaterial } from "./immaterial.ts";
 export { blocker, clearLine, hitsSolid, obstacleDistance, obstaclePenetration, polylineDistance, reach, resolveSolid, tall } from "./geometry.ts";
-export { blocksSight, eyeSees, hiddenInGrass, pointVisibleTo, sightLine, veiledFrom, visibleTo, watchers } from "./vision.ts";
+export { blocksSight, eyeSees, hiddenInGrass, pointVisibleTo, scented, seenBy, sightLine, veiledFrom, visibleTo, watchers } from "./vision.ts";
 export { arenaOf, arenaOutline, arenaShape, floorTiles, labFits, spawnsOf, spawnZoneOf, spikedWall, tileAt, wallAlong, wallCorners, wallDistance, wallInradius, wallReach, type FloorTile, type SpawnZone, type WallDistance } from "./floor.ts";
 export { daisRadius, flowAt, gateOf, labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { centerHold, centerIncome, shardUseful, type CenterHold } from "./objectives.ts";
-export { shoveOutcome, wallThrowPreview, type ShoveOutcome } from "./preview.ts";
+export { shoveOutcome, type ShoveOutcome } from "./preview.ts";
 export { contactAt, coverContact, coverTraits, type Contact, type Solid, type SolidsQuery } from "./solids.ts";
-export { anchorOf, leapReach, leapsOffWall, perchable, recastOpen } from "./perch.ts";
-export { ricochetPath } from "./ricochet.ts";
+export { leapReach, leapsOffWall, perchable, recastOpen } from "./perch.ts";
 export { secondPressOf, type SecondPress } from "./secondPress.ts";
 export { createStats, recordStats, scoreOf, summarizeLastRound, summarizeMatch, summarizeRounds, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";

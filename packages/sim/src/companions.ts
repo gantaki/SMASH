@@ -2,7 +2,7 @@
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
 import { arena, getChampion, rules, type Ability, type AbilitySlot, type CompanionDef, type OnHit } from "@smash/content";
-import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, targetPos } from "./combat.ts";
+import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, raisePost, removeObstacle, targetPos } from "./combat.ts";
 import { flightPoint, flingOf, heldOnLine, planFlight, type FlingSpec } from "./fling.ts";
 import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
@@ -52,6 +52,22 @@ function leave(ctx: Ctx, c: CompanionUnit): void {
   ctx.events.push({ t: "companionLeave", unit: c.id, x: c.x, z: c.z });
 }
 
+/**
+ * A stake is driven in where it came down (the `stake` command): a round iron post, standing for its time (OBSTACLES
+ * `stake`: hard, tall, it breaks). One more than `maxActive` of its owner's makes the oldest come down.
+ */
+function driveStake(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: Extract<CompanionDef["command"], { kind: "stake" }>): void {
+  // Credited to the command that threw it, as a raised wall is to its ability.
+  const source = getChampion(owner.champion).abilities.companion?.id ?? c.id.toString();
+  const o = raisePost(ctx, owner, source, c.x, c.z, cmd.radius, cmd.hp, cmd.duration, "stake");
+  ctx.events.push({ t: "stakeDrive", id: o.id, unit: owner.id, x: o.x, z: o.z, radius: o.radius, duration: cmd.duration });
+  const mine = ctx.state.obstacles.filter((w) => w.kind === "stake" && w.owner === owner.id);
+  for (const old of mine.slice(0, Math.max(0, mine.length - cmd.maxActive))) {
+    ctx.events.push({ t: "wallExpire", id: old.id, kind: old.kind, x: old.x, z: old.z });
+    removeObstacle(ctx, old);
+  }
+}
+
 /** Summons the companion if it is not out yet, and sends it to the aim point. */
 export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, aim: Vec2): void {
   const { state } = ctx;
@@ -71,8 +87,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   if (cmd.kind === "lantern" && c.light <= 0) c.light = cmd.light.base;
   // A double repeats its owner from the moment it is sent, on the run as well as standing.
   if (cmd.kind === "double") c.echo = cmd.damage;
-  // A split double just summoned: the two run apart from where the owner stands.
-  if (cmd.kind === "double" && cmd.split && summoned) return splitRun(ctx, c, owner, aim, cmd.maxRange, def.commandSpeed);
+  // A split double just summoned: the owner splits in two where it stands.
+  if (cmd.kind === "double" && cmd.split && summoned) return splitRun(ctx, c, owner, aim, cmd.split);
   let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
   // A new command may pin, and be sent at somebody, again.
@@ -103,8 +119,10 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
       c.target = host.id;
       t = { x: host.x, z: host.z };
     }
-    // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside (a fork too).
+    // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside (a fork too,
+    // and a stake, which is driven in beside what is solid, never into it).
     if (cmd.kind === "chase" || cmd.kind === "fork") t = resolveSolid(state, t.x, t.z, c.radius);
+    if (cmd.kind === "stake") t = resolveSolid(state, t.x, t.z, cmd.radius);
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
     if (def.flying) {
@@ -135,31 +153,34 @@ function clearRun(state: MatchState, from: Vec2, dx: number, dz: number, max: nu
 }
 
 /**
- * The `split` of a double just summoned: the owner slides toward the aim point (up to `maxRange`), the double runs as
- * far the other way, at the same pace; the distance is the shorter of the two clear runs, so neither stops first.
+ * The `split` of a double just summoned: the owner and the double each step `distance` to either side of where the
+ * owner stands, across its aim, in `time`; which side the owner takes is drawn by lot. The step is the shorter of the
+ * two clear ones, so both end together, and both keep facing the aim.
  */
-function splitRun(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, aim: Vec2, maxRange: number, speed: number): void {
+function splitRun(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, aim: Vec2, split: { distance: number; time: number }): void {
   const { state } = ctx;
   const ax = aim.x - owner.x;
   const az = aim.z - owner.z;
   const d = Math.hypot(ax, az);
-  const nx = d > 0.05 ? ax / d : Math.sin(owner.face);
-  const nz = d > 0.05 ? az / d : Math.cos(owner.face);
-  const want = Math.min(d, maxRange);
-  const run = Math.min(clearRun(state, owner, nx, nz, want, owner.radius, owner.id), clearRun(state, owner, -nx, -nz, want, c.radius, owner.id));
+  const fx = d > 0.05 ? ax / d : Math.sin(owner.face);
+  const fz = d > 0.05 ? az / d : Math.cos(owner.face);
+  // Across the aim, to her right or her left: nobody can tell from the step which one she is.
+  const side = ctx.rng.next() < 0.5 ? 1 : -1;
+  const nx = fz * side;
+  const nz = -fx * side;
+  const run = Math.min(clearRun(state, owner, nx, nz, split.distance, owner.radius, owner.id), clearRun(state, owner, -nx, -nz, split.distance, c.radius, owner.id));
+  const speed = run / split.time;
   c.tx = owner.x - nx * run;
   c.tz = owner.z - nz * run;
-  c.face = Math.atan2(-nx, -nz);
-  // Both slide the same way (straight, at the same pace, through a portal as either would): mode `split`.
+  c.face = owner.face;
+  // Both step the same way (straight, at the same pace): mode `split`, toward (tx, tz).
   c.rollX = -nx;
   c.rollZ = -nz;
   c.mode = "split";
-  c.modeTime = run / speed;
-  if (run > 0.05) {
-    const time = run / speed;
-    owner.scurry = { slot: "companion", vx: nx * speed, vz: nz * speed, time, total: time, dropped: 0 };
-    owner.mvx = owner.mvz = 0;
-  }
+  c.modeTime = split.time;
+  // Her step is a slide, as long whether or not there is room for it: the immaterial frames are cut from it.
+  owner.scurry = { slot: "companion", vx: nx * speed, vz: nz * speed, time: split.time, total: split.time, dropped: 0 };
+  owner.mvx = owner.mvz = 0;
   ctx.events.push({ t: "companionCommand", unit: c.id, x: c.tx, z: c.tz });
 }
 
@@ -924,8 +945,9 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   let gz = c.z;
   let speed = def.moveSpeed;
   let target: Unit | undefined;
-  // A mine on its way to the point was thrown: it passes over what a walker goes round. So was a fork.
-  const aloft = def.flying || ((def.command.kind === "chase" || def.command.kind === "fork") && c.mode === "go");
+  // A mine on its way to the point was thrown: it passes over what a walker goes round. So was a fork, and a stake.
+  const thrown = def.command.kind === "chase" || def.command.kind === "fork" || def.command.kind === "stake";
+  const aloft = def.flying || (thrown && c.mode === "go");
 
   switch (c.mode) {
     case "go": {
@@ -990,10 +1012,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.modeTime = cmd.closeTime + cmd.duration;
           c.ringed = circled(ctx, c, cmd.radius).map((e) => e.id);
           ctx.events.push({ t: "companionCircle", unit: c.id, x: c.tx, z: c.tz, radius: cmd.radius, closeTime: cmd.closeTime, duration: cmd.duration });
-        } else if (cmd.kind === "hang") {
-          // Where it was sent, it hangs for its time and does nothing else: a wall for its owner's buttons (perch.ts).
-          c.mode = "sentry";
-          c.modeTime = cmd.duration;
+        } else if (cmd.kind === "stake") {
+          // Where it was thrown, the stake is driven in, and the thrown one is gone: what stands is the post.
+          driveStake(ctx, c, owner, cmd);
+          return leave(ctx, c);
         } else if (cmd.kind === "gate") {
           // Where it was sent, it hangs: the pair opens under it (surfaces.ts, which follows this mode).
           c.mode = "gate";
@@ -1138,13 +1160,13 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       break;
     }
     case "split": {
-      // Running apart from its owner (the `double` command's `split`): the slide its owner makes, the other way, for
-      // as long; then it stands. Anything solid in the way ends it there, as it ends hers.
+      // Stepping apart from its owner (the `double` command's `split`): the step its owner makes, the other way, for
+      // as long, to (tx, tz); then it stands. Anything solid in the way ends it there, as it ends hers.
       const cmd = def.command;
       if (cmd.kind !== "double") return leave(ctx, c);
-      const step = Math.min(dt, Math.max(0, c.modeTime));
-      c.x += c.rollX * def.commandSpeed * step;
-      c.z += c.rollZ * def.commandSpeed * step;
+      const k = c.modeTime > dt ? dt / c.modeTime : 1;
+      c.x += (c.tx - c.x) * k;
+      c.z += (c.tz - c.z) * k;
       c.modeTime -= dt;
       if (hitsSolid(state, c.x, c.z, c.radius, { skipUnitId: c.id })) {
         const p = resolveSolid(state, c.x, c.z, c.radius, { skipUnitId: c.id });

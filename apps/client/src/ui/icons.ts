@@ -139,12 +139,12 @@ export const ABILITY_ICONS: Record<string, string> = {
   pounce: '<path d="M2 18c2-10 9-10 11 0"/><path d="M13 18c1-6 6-6 8 0"/><path d="M18.500 14.500l2.500 3.500 1.500-4"/>',
   // Over the attacker, to land behind it.
   backflip: '<circle cx="12" cy="18" r="2.5"/><path d="M4 18C4 6 20 6 20 14"/><path d="M17 11.500l3 3 3-3"/>',
-  // A barbed line that throws to the wall behind.
-  snag: '<path d="M3 12h13"/><path d="M12 8l4 4-4 4"/><path d="M20 4v16"/><path d="M7 9l-3 3 3 3"/>',
-  // A spiderling under its balloon.
-  kite: '<circle cx="12" cy="8" r="5"/><path d="M12 13v4.500"/><circle cx="12" cy="19" r="1.600"/><path d="M10.500 18.500l-2.500-1M13.500 18.500l2.500-1M10.500 19.800l-2.500 1.200M13.500 19.800l2.500 1.200"/>',
-  // From wall to wall.
-  ricochet: '<path d="M3 3v18M21 3v18"/><path d="M5 20 19 15 5 10l14-5"/><path d="M15 4.500l4 .500-1.500 3.500"/>',
+  // A fan of silk strands out of one point, each ending in a glob.
+  silkspray: '<path d="M3 21 9 4M3 21l9-13M3 21l13-8M3 21l17-3"/><circle cx="9.500" cy="3.500" r="1.500"/><circle cx="12.500" cy="7.500" r="1.500"/><circle cx="16.500" cy="12.500" r="1.500"/><circle cx="20.500" cy="17.500" r="1.500"/>',
+  // A tall stake: a flat top with hooks, a banded shaft, a cone driven into the floor.
+  stake: '<path d="M7 4h10M8 4l-1 2.500M16 4l1 2.500M12 4v13M10 9h4M10 13h4M9.500 17h5l1 4h-7z"/>',
+  // Two fangs bared.
+  frenzy: '<path d="M4 4c3 2 4 6 3 11l-2 5"/><path d="M20 4c-3 2-4 6-3 11l2 5"/><path d="M9 4h6"/><circle cx="10" cy="8" r="1"/><circle cx="14" cy="8" r="1"/>',
   // Senba (a first draft: line icons only)
   // A paper dart, nose up and to the right, its fold down the middle.
   paperDart: '<path d="M21 3 3 10l7 3 3 8z"/><path d="M21 3 10 13"/>',

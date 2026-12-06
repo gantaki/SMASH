@@ -20,7 +20,7 @@ const SETTLE = 3;
 /**
  * Raises the ring an on-hit asks for round `t`, its middle at `at` (the area's, or where `t` stands), if the hit put it
  * in `ringed` (an enemy champion: a companion or the orb is never ringed). A ring it already has is taken down first.
- * Whatever mobility was carrying it ends (a leap, a dash, a scurry, a roll, a ricochet: the ring blocks mobility, and
+ * Whatever mobility was carrying it ends (a leap, a dash, a scurry, a roll: the ring blocks mobility, and
  * what is under way does not carry it through the wall); one caught at the edge of an area (its body reaching in) is
  * drawn in at once to stand inside.
  */
@@ -42,7 +42,6 @@ function stopMobility(ctx: Ctx, t: ChampionUnit): void {
   t.leap = null;
   t.dash = null;
   t.scurry = null;
-  t.ricochet = null;
 }
 
 /** The ring holding `bodyId`, if one does. */

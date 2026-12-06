@@ -1,15 +1,15 @@
 // Atrax, the jumping spider (GAME_DESIGN §3): a line that reels him in and a perch on what it stuck to, a leap with a
-// second press that is better off a wall, a counter that vaults, a shot that throws to the wall behind, a companion
-// that is a wall for him alone, and a ricochet. Every landing of his makes the next bite the heavy one.
+// second press that is better off a wall, a counter that vaults, a cone of silk that slows, a stake he throws (an iron
+// post, a wall for everybody), and a frenzy. Every landing of his makes the next bite the heavy one.
 import { describe, expect, it } from "vitest";
-import { anchor, gochu, kite, latch, rules, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, leapsOffWall, ricochetPath, step, visibleTo, wallThrowPreview, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { anchor, gochu, latch, rules, stake, type AbilitySlot } from "@smash/content";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, leapsOffWall, seenBy, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
-import { hurt, knock } from "./combat.ts";
+import { damageObstacle, hurt, knock } from "./combat.ts";
 import { spawnZone } from "./projectiles.ts";
-import { applyStatus, removeStatus, statusOf, statusTime } from "./status.ts";
+import { applyStatus, removeStatus, statFactor, statusOf, statusTime } from "./status.ts";
 import { secondPressOf } from "./secondPress.ts";
 
 interface Scene {
@@ -86,19 +86,20 @@ const dragline = latch.abilities.secondary!;
 const pounce = latch.abilities.mobility!;
 const wallrunner = pounce.ex!;
 const backflip = latch.abilities.q!;
-const snag = latch.abilities.e!;
-const ricochet = latch.abilities.ultimate!;
+const spray = latch.abilities.e!;
+const frenzy = latch.abilities.ultimate!;
+const stakeCmd = stake.command;
 if (
   fang.kind !== "cone" || !fang.empoweredOnHit || dragline.kind !== "projectile" || !dragline.tether || pounce.kind !== "leap" || !pounce.recast || !pounce.offWall ||
-  wallrunner.kind !== "leap" || backflip.kind !== "counter" || !backflip.vault || snag.kind !== "projectile" || !snag.onHit.wallThrow || ricochet.kind !== "ricochet" || kite.command.kind !== "hang"
+  wallrunner.kind !== "leap" || backflip.kind !== "counter" || !backflip.vault || spray.kind !== "cone" || frenzy.kind !== "buff" || stakeCmd.kind !== "stake"
 ) {
-  throw new Error("Atrax's kit changed shape: these tests are written for a cone, a line, a leap with a recast, a counter that vaults, a wall throw, a hanging companion and a ricochet");
+  throw new Error("Atrax's kit changed shape: these tests are written for a cone, a line, a leap with a recast, a counter that vaults, a cone of silk, a stake and a frenzy");
 }
 const tether = dragline.tether;
 const recast = pounce.recast;
 const offWall = pounce.offWall;
 const vaultSpec = backflip.vault;
-const wallThrow = snag.onHit.wallThrow;
+const frenzySpec = frenzy.status.find((st) => st.id === "frenzy")!;
 const empowered = pounce.landed!.find((st) => st.id === "empowered")!;
 const stun = offWall.status.find((st) => st.id === "stun")!;
 
@@ -118,13 +119,20 @@ function perchOnWall(s: Scene): SimEvent[] {
   return ev;
 }
 
-/** Sends the Kite to (x, z) and waits until it hangs there. */
-function hangKite(s: Scene, x: number, z: number): void {
+// A stake thrown from (-7, 4.5) to (-3, 4.5) is driven in at (-3, 4.5), clear of the wooden barrier at (0, 6.5) and of
+// the crates.
+const STAKE_X = -3;
+const STAKE_Z = 4.5;
+
+/** Throws the Grapple Stake from (-7, 4.5) to (-3, 4.5) and waits until it stands; returns it. */
+function driveStake(s: Scene): Obstacle {
+  place(s.a, -7, STAKE_Z);
   s.a.energy = rules.energy.max;
-  s.press(0, "companion", x, z);
-  s.run(1.2);
-  expect(s.pet.dead).toBe(false);
-  expect(s.pet.mode).toBe("sentry");
+  s.press(0, "companion", STAKE_X, STAKE_Z);
+  s.until("stakeDrive");
+  const w = s.state.obstacles.find((o) => o.kind === "stake");
+  expect(w).toBeDefined();
+  return w!;
 }
 
 describe("Fang: weak, heavy after a landing", () => {
@@ -586,204 +594,234 @@ describe("Backflip: a counter that vaults", () => {
   });
 });
 
-describe("Snag: a shove that needs a wall", () => {
-  it("with something solid within its reach behind the enemy, they are thrown to it: a slam", () => {
+describe("Silk Spray: a cone of silk that slows", () => {
+  it("everyone in the cone takes its damage and the fading slow, and nobody is moved; behind him nobody is touched", () => {
     const s = scene();
-    place(s.a, -1, 2);
-    place(s.b, 5, 2);
-    expect(wallThrowPreview(s.state, { ...s.a, aim: { x: 5, z: 2 } }, snag.range, snag.radius, wallThrow.reach)?.slam).toBe(true);
-    s.press(0, "e", 5, 2);
-    const ev = s.run(1.2);
-    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
-    expect(damageTo(ev, s.b)).toBe(snag.onHit.damage + rules.slam.damage);
-    expect(s.b.x).toBeCloseTo(FACE - s.b.radius, 1);
-    // A throw, not what it leaves otherwise.
-    expect(of(ev, "status").filter((e) => e.unit === s.b.id).map((e) => e.status)).toEqual(["stun"]);
-  });
-
-  it("with the wall further than its reach, or none at all, they are not moved: a slow instead", () => {
-    const s = scene();
-    place(s.a, -5, 2);
-    // More than the reach of open floor between them and the wall.
-    place(s.b, AT_WALL - wallThrow.reach - 0.5, 2);
-    const from = s.b.x;
-    expect(wallThrowPreview(s.state, { ...s.a, aim: { x: s.b.x, z: 2 } }, snag.range, snag.radius, wallThrow.reach)?.slam).toBe(false);
-    s.press(0, "e", s.b.x, 2);
-    const ev = s.run(1.2);
-    expect(of(ev, "slam")).toEqual([]);
-    expect(damageTo(ev, s.b)).toBe(snag.onHit.damage);
-    expect(s.b.x).toBeCloseTo(from);
-    expect(of(ev, "status").filter((e) => e.unit === s.b.id).map((e) => e.status)).toEqual(["slow"]);
+    place(s.a, -6, 4.5);
+    place(s.b, -6 + spray.range - 1, 4.5);
+    const from = { x: s.b.x, z: s.b.z };
+    s.press(0, "e", 10, 4.5);
+    const ev = s.run(spray.castTime! + 0.1);
+    expect(damageTo(ev, s.b)).toBe(spray.onHit.damage);
+    const slow = statusOf(s.b, "slow");
+    expect(slow?.fading).toBe(true);
+    expect(slow?.amount).toBe(spray.onHit.status![0]!.amount);
+    expect(Math.hypot(s.b.x - from.x, s.b.z - from.z)).toBeLessThan(0.05);
+    // The same press aimed away from them.
+    const t = scene();
+    place(t.a, -6, 4.5);
+    place(t.b, -4, 4.5);
+    t.press(0, "e", -20, 4.5);
+    expect(damageTo(t.run(spray.castTime! + 0.1), t.b)).toBe(0);
   });
 });
 
-describe("Kite: a wall for him alone", () => {
-  it("flies to the point and hangs there for its time, then leaves", () => {
+describe("Grapple Stake: a wall he throws", () => {
+  it("is thrown to the point and driven in for its time, a round iron post; the thrown one is gone, the stake stands, then goes", () => {
     const s = scene();
-    place(s.a, -6, 4.5);
-    hangKite(s, -2, 4.5);
-    expect(s.pet.x).toBeCloseTo(-2, 0);
+    const w = driveStake(s);
     expect(s.a.energy).toBe(rules.energy.max - rules.energy.commandCost);
-    s.run(kite.command.kind === "hang" ? kite.command.duration : 0);
+    expect(w.x).toBeCloseTo(STAKE_X, 0);
+    expect(w.z).toBeCloseTo(STAKE_Z, 0);
+    expect(w.shape).toBe("circle");
+    expect(w.radius).toBeCloseTo(stakeCmd.radius);
+    expect(w.hp).toBe(stakeCmd.hp);
     expect(s.pet.dead).toBe(true);
     expect(s.pet.respawn).toBe(0);
+    const ev = s.run(stakeCmd.duration + 0.1);
+    expect(s.state.obstacles.some((o) => o.kind === "stake")).toBe(false);
+    expect(of(ev, "wallExpire").map((e) => e.id)).toEqual([w.id]);
   });
 
-  it("stops no shot: a bolt hits it and flies on to whoever is behind", () => {
+  it("one at a time: a second stake takes the first one down", () => {
+    const s = scene();
+    const first = driveStake(s);
+    s.a.cooldowns.companion = 0;
+    s.a.energy = rules.energy.max;
+    s.press(0, "companion", STAKE_X, STAKE_Z - 6);
+    s.until("stakeDrive");
+    const stakes = s.state.obstacles.filter((o) => o.kind === "stake");
+    expect(stakes).toHaveLength(stakeCmd.maxActive);
+    expect(stakes.some((o) => o.id === first.id)).toBe(false);
+  });
+
+  it("stops shots: an enemy bolt at him behind it strikes the stake instead", () => {
     const s = scene("pyra");
-    place(s.a, -6, 4.5);
-    place(s.b, 4, 4.5);
-    hangKite(s, -2, 4.5);
-    s.press(1, "primary", -6, 4.5);
-    const ev = s.run(1.5);
-    expect(s.pet.hp).toBeLessThan(kite.hp);
-    expect(damageTo(ev, s.a)).toBeGreaterThan(0);
+    const w = driveStake(s);
+    place(s.b, 1, STAKE_Z);
+    s.press(1, "primary", -7, STAKE_Z);
+    const ev = s.run(1.2);
+    expect(damageTo(ev, s.a)).toBe(0);
+    expect(w.hp).toBeLessThan(stakeCmd.hp);
   });
 
-  it("stops no body: an enemy thrown through it does not slam", () => {
+  it("is iron: a body thrown into it is slammed, as into stone", () => {
     const s = scene();
-    place(s.a, -6, 4.5);
-    hangKite(s, -2, 4.5);
-    place(s.b, -3.5, 4.5);
-    knock(ctxOf(s.state), s.b, 1, 0, 3, 0.2, s.a);
-    const ev = s.run(0.5);
-    expect(of(ev, "slam")).toEqual([]);
-    expect(s.b.x).toBeCloseTo(-0.5, 1);
+    driveStake(s);
+    place(s.a, -10, -4);
+    place(s.b, -1.2, STAKE_Z);
+    knock(ctxOf(s.state), s.b, -1, 0, 3.5, 0.2, s.a);
+    const ev = s.run(0.4);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(hasStatus(s.b, "stun")).toBe(true);
+    expect(s.b.x).toBeGreaterThan(STAKE_X);
   });
 
-  it("takes the Dragline: he is pulled to it and perches on it, and comes down when it leaves", () => {
+  it("takes the Dragline: he perches on it, and comes down when it goes (a landing)", () => {
     const s = scene();
-    place(s.a, -8, 4.5);
-    hangKite(s, -2, 4.5);
-    s.press(0, "secondary", 0, 4.5);
+    const w = driveStake(s);
+    place(s.a, -9, STAKE_Z);
+    s.press(0, "secondary", 0, STAKE_Z);
     s.until("perch");
-    expect(s.a.perch).toMatchObject({ kind: "unit", id: s.pet.id });
-    expect(Math.hypot(s.a.x - s.pet.x, s.a.z - s.pet.z)).toBeLessThan(0.2);
-    // The Kite is taken away under him.
-    s.pet.dead = true;
+    expect(s.a.perch).toMatchObject({ kind: "obstacle", id: w.id });
+    expect(s.a.x).toBeLessThan(STAKE_X);
+    // Broken under him.
+    damageObstacle(ctxOf(s.state), w, stakeCmd.hp);
     const ev = s.run(0.1);
     expect(s.a.perch).toBeNull();
     expect(of(ev, "touchDown")).toHaveLength(1);
+    expect(hasStatus(s.a, "empowered")).toBe(true);
   });
 
-  it("a Pounce from beside it is off a wall, for him and nobody else", () => {
+  it("a Pounce from beside it, aimed away, is off a wall", () => {
     const s = scene();
-    place(s.a, -8, 4.5);
-    hangKite(s, -4, 4.5);
-    place(s.a, -3.1, 4.5);
-    s.press(0, "mobility", 20, 4.5);
+    driveStake(s);
+    place(s.a, STAKE_X - stakeCmd.radius - latch.stats.radius - 0.2, STAKE_Z);
+    expect(leapsOffWall(s.state, { ...s.a, aim: { x: -20, z: STAKE_Z } }, pounce)).toBe(true);
+    expect(leapsOffWall(s.state, { ...s.a, aim: { x: 20, z: STAKE_Z } }, pounce)).toBe(false);
+  });
+
+  it("a Pounce aimed a little off it comes down on its top: a perch, no blow; coming off it is the landing", () => {
+    const s = scene();
+    const w = driveStake(s);
+    place(s.a, -7, STAKE_Z);
+    place(s.b, STAKE_X + 1.6, STAKE_Z);
+    const off = pounce.ontoTop!.snap - 0.2;
+    s.press(0, "mobility", STAKE_X, STAKE_Z + stakeCmd.radius + off);
+    const ev = s.run(pounce.duration + 0.1);
+    expect(s.a.perch).toMatchObject({ kind: "obstacle", id: w.id, slot: "mobility" });
+    expect(hasStatus(s.a, "perch")).toBe(true);
+    expect(of(ev, "leapLand")).toEqual([]);
+    expect(damageTo(ev, s.b)).toBe(0);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+    // Set beside it on the side he came from, where the sim holds a perch.
+    expect(s.a.x).toBeLessThan(STAKE_X);
+    // The perch runs out: down, a landing, armed.
+    const down = s.run(pounce.ontoTop!.perch + 0.1);
+    expect(s.a.perch).toBeNull();
+    expect(of(down, "touchDown")).toHaveLength(1);
+    expect(hasStatus(s.a, "empowered")).toBe(true);
+  });
+
+  it("the second press finds it too, and an aim further off is a plain leap", () => {
+    const s = scene();
+    const w = driveStake(s);
+    place(s.a, -12, STAKE_Z);
+    s.press(0, "mobility", -7.5, STAKE_Z);
     s.run(pounce.duration + 0.1);
-    expect(s.a.x).toBeCloseTo(-3.1 + pounce.maxRange + offWall.reach, 1);
-    // The enemy's own leap beside it is a leap in open ground: the Kite is no wall to them.
-    expect(leapsOffWall(s.state, { ...s.b, x: -4.9, z: 4.5, aim: { x: -10, z: 4.5 } }, pounce)).toBe(false);
-    expect(leapsOffWall(s.state, { ...s.a, x: -4.9, z: 4.5, aim: { x: -10, z: 4.5 } }, pounce)).toBe(true);
+    expect(s.a.perch).toBeNull();
+    // Out of the second leap's reach by half a metre: it stops short, inside the snap.
+    s.press(0, "mobility", STAKE_X, STAKE_Z);
+    s.run(pounce.duration + 0.1);
+    expect(s.a.perch).toMatchObject({ kind: "obstacle", id: w.id });
+    // Missed by more than the snap.
+    const t = scene();
+    driveStake(t);
+    place(t.a, -7, STAKE_Z);
+    t.press(0, "mobility", STAKE_X, STAKE_Z + stakeCmd.radius + pounce.ontoTop!.snap + 0.4);
+    const ev = t.run(pounce.duration + 0.1);
+    expect(t.a.perch).toBeNull();
+    expect(of(ev, "leapLand")).toHaveLength(1);
   });
 });
 
-describe("Ricochet: he throws himself off the walls", () => {
-  /** Winds the Ricochet up at (0, 2) along +x, toward the concrete wall. */
-  function launch(s: Scene): void {
-    place(s.a, 0, 2);
+describe("Frenzy: every bite heavy, nothing else", () => {
+  /** Atrax at (-3, 4.5) on top of the enemy at (-1, 4.5), in a frenzy. */
+  function frenzied(): Scene {
+    const s = scene();
+    place(s.a, -3, 4.5);
+    place(s.b, -1, 4.5);
     s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", 20, 2);
-    s.run(ricochet.castTime! + 0.02);
-    expect(s.a.ricochet).not.toBeNull();
-    // (He flies over the dais, which gives a little back.)
-    expect(s.a.energy).toBeLessThan(1);
+    s.press(0, "ultimate", -1, 4.5);
+    s.run(0.1);
+    expect(statusTime(s.a, "frenzy")).toBeGreaterThan(frenzySpec.duration - 0.2);
+    expect(s.a.energy).toBe(0);
+    return s;
   }
 
-  it("bounces off walls, hits whoever he passes through for less each pass, and lands empowered", () => {
-    const s = scene();
-    place(s.b, 3, 2);
-    launch(s);
-    const ev: SimEvent[] = [];
-    // The cursor is kept on his line, where each bounce will send him, so that no bounce is steered.
-    s.inputs[0]!.aim = { x: -20, z: 2 };
-    ev.push(...s.until("ricochetBounce"));
-    s.inputs[0]!.aim = { x: 20, z: 2 };
-    ev.push(...s.until("ricochetBounce"));
-    ev.push(...s.until("touchDown"));
-    const passes = of(ev, "ricochetPass").filter((e) => e.target === s.b.id);
-    expect(passes.map((e) => e.pass)).toEqual([1, 2, 3]);
-    const hits = of(ev, "damage").filter((e) => e.target === s.b.id).map((e) => e.amount);
-    expect(hits).toEqual([ricochet.onHit.damage, ricochet.onHit.damage - ricochet.passLoss, ricochet.onHit.damage - 2 * ricochet.passLoss]);
-    expect(of(ev, "ricochetBounce").map((e) => e.bounces)).toEqual([1, 2]);
-    expect(s.a.ricochet).toBeNull();
-    expect(hasStatus(s.a, "empowered")).toBe(true);
-    // 30 m in all: to the wall, across to the other, and back toward the middle.
-    const flown = AT_WALL + 2 * AT_WALL + (s.a.x + AT_WALL);
-    expect(flown).toBeCloseTo(ricochet.distance, 0);
-  });
-
-  it("cannot be stopped in flight: no stun, no shove", () => {
-    const s = scene();
-    launch(s);
-    const ctx = ctxOf(s.state);
-    expect(applyStatus(ctx, s.a, { id: "stun", duration: 1 }, { source: s.b })).toBe(false);
-    knock(ctx, s.a, 0, 1, 4, 0.2, s.b);
-    expect(s.a.forced).toBeNull();
-    s.run(0.2);
-    expect(s.a.ricochet).not.toBeNull();
-    expect(s.a.z).toBeCloseTo(2);
-  });
-
-  it("the wind-up can be stopped like any other", () => {
-    const s = scene();
-    place(s.a, 0, 2);
-    s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", 20, 2);
-    s.run(0.2);
-    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 }, { source: s.b });
-    s.run(1);
-    expect(s.a.ricochet).toBeNull();
-    expect(s.a.energy).toBe(rules.energy.max);
-  });
-
-  it("at a bounce the mirror direction is turned toward the cursor, by no more than its steer", () => {
-    const s = scene();
-    launch(s);
-    // Straight back would be -x; the cursor is far off to the side of that.
-    s.inputs[0]!.aim = { x: AT_WALL, z: 30 };
-    const bounce = of(s.until("ricochetBounce"), "ricochetBounce")[0]!;
-    const turned = Math.abs(Math.atan2(bounce.dz, -bounce.dx)) * (180 / Math.PI);
-    expect(turned).toBeCloseTo(ricochet.steerDeg, 3);
-    expect(bounce.dz).toBeGreaterThan(0);
-  });
-
-  it("the wall after its last bounce ends the flight", () => {
-    const s = scene();
-    place(s.a, 0, 2);
-    // A flight with distance to spare, straight between the two walls.
-    s.a.ricochet = { slot: "ultimate", dx: 1, dz: 0, left: 500, bounces: 0, passed: [], inside: [] };
-    const ev: SimEvent[] = [];
-    for (let k = 0; k < ricochet.bounces; k++) {
-      // The cursor where this bounce will send him: no steering.
-      s.inputs[0]!.aim = { x: k % 2 ? 20 : -20, z: 2 };
-      ev.push(...s.until("ricochetBounce"));
+  it("every bite is the heavy one, one after another, and he runs faster", () => {
+    const s = frenzied();
+    expect(statFactor(s.a, "moveSpeed")).toBeCloseTo(1 + frenzySpec.amount!);
+    for (let k = 0; k < 3; k++) {
+      s.press(0, "primary", s.b.x, s.b.z);
+      const ev = s.run(0.8);
+      expect(damageTo(ev, s.b), `bite ${k + 1}`).toBe(fang.empoweredOnHit!.damage);
     }
-    ev.push(...s.until("touchDown", 5));
-    expect(of(ev, "ricochetBounce")).toHaveLength(ricochet.bounces);
-    expect(Math.abs(s.a.x)).toBeCloseTo(AT_WALL, 1);
   });
 
-  it("the path drawn during the wind-up is the path he flies when nothing steers him", () => {
+  it("struck back to back for the whole of it, the bites deal at most 100: the heavy bite's longer wind-up paces it", () => {
+    const s = frenzied();
+    let dealt = 0;
+    let bites = 0;
+    for (let t = 0; t < frenzySpec.duration; t += TICK_DT) {
+      place(s.b, s.a.x + 2, s.a.z);
+      s.b.hp = s.b.maxHp;
+      if (!s.a.cast) s.press(0, "primary", s.b.x, s.b.z);
+      const ev = s.run(TICK_DT);
+      dealt += damageTo(ev, s.b);
+      bites += fired(ev, fang.id);
+    }
+    expect(fang.empoweredCastTime).toBe(0.3);
+    expect(bites).toBeGreaterThan(4);
+    expect(dealt).toBeLessThanOrEqual(100);
+    expect(dealt).toBeGreaterThanOrEqual(80);
+  });
+
+  it("no other button works while it lasts, the command included; after it they do, and the bite is plain again", () => {
+    const s = frenzied();
+    for (const slot of ["secondary", "mobility", "q", "e", "companion"] as const) {
+      s.press(0, slot, s.b.x, s.b.z);
+      const ev = s.run(0.1);
+      expect(of(ev, "abilityFire").filter((e) => e.unit === s.a.id), slot).toEqual([]);
+    }
+    s.run(frenzySpec.duration);
+    expect(hasStatus(s.a, "frenzy")).toBe(false);
+    // What it kept on ends with it.
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+    s.press(0, "primary", s.b.x, s.b.z);
+    expect(damageTo(s.run(0.8), s.b)).toBe(fang.onHit.damage);
+    s.press(0, "e", s.b.x, s.b.z);
+    expect(fired(s.run(spray.castTime! + 0.1), spray.id)).toBe(1);
+  });
+
+  it("he sees every enemy champion wherever it is, behind a wall that cuts sight too, by himself: not his side, not they him; only while it lasts", () => {
     const s = scene();
-    place(s.a, 0, 2);
-    s.a.aim = { x: 20, z: 2 };
-    const path = ricochetPath(s.state, s.a, ricochet);
-    expect(path).toHaveLength(4);
-    expect(path[1]!.x).toBeCloseTo(AT_WALL, 1);
-    expect(path[2]!.x).toBeCloseTo(-AT_WALL, 1);
-    expect(path[3]!.x).toBeCloseTo(ricochet.distance - 3 * AT_WALL - AT_WALL, 0);
-    // The telegraph's: two bounces and a short tail.
-    const drawn = ricochetPath(s.state, s.a, ricochet, 2, 3);
-    expect(drawn).toHaveLength(4);
-    expect(drawn[3]!.x).toBeCloseTo(-AT_WALL + 3, 0);
+    place(s.b, 11, 1);
+    place(s.a, 1, 2);
+    expect(seenBy(s.state, s.a, s.b)).toBe(false);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", s.b.x, s.b.z);
+    s.run(0.1);
+    expect(hasStatus(s.a, "frenzy")).toBe(true);
+    expect(seenBy(s.state, s.a, s.b)).toBe(true);
+    // His own nose, not his side's eyes: an ally is shown nothing more.
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    // A hunter's sense, not a light: he is no easier to see for it.
+    expect(visibleTo(s.state, 1, s.a)).toBe(false);
+    s.run(frenzySpec.duration);
+    expect(seenBy(s.state, s.a, s.b)).toBe(false);
+  });
+
+  it("is no shield: a stun still takes hold, and the frenzy runs on under it", () => {
+    const s = frenzied();
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 }, { source: s.b });
+    expect(hasStatus(s.a, "stun")).toBe(true);
+    expect(hasStatus(s.a, "frenzy")).toBe(true);
   });
 });
 
 describe("snapshots", () => {
-  it("continues identically from a JSON copy taken on the perch, in a leap's recast window and in mid-ricochet", () => {
+  it("continues identically from a JSON copy taken on the perch, in a leap's recast window and in a frenzy beside a stake", () => {
     const moments: ((s: Scene) => void)[] = [
       (s) => void perchOnWall(s),
       (s) => {
@@ -792,12 +830,12 @@ describe("snapshots", () => {
         s.run(0.2);
       },
       (s) => {
-        place(s.a, 0, 2);
-        place(s.b, 3, 2);
+        driveStake(s);
+        place(s.b, -1, STAKE_Z);
         s.a.energy = rules.energy.max;
-        s.press(0, "ultimate", 20, 2);
-        s.run(ricochet.castTime! + 0.3);
-        expect(s.a.ricochet).not.toBeNull();
+        s.press(0, "ultimate", -1, STAKE_Z);
+        s.run(0.3);
+        expect(hasStatus(s.a, "frenzy")).toBe(true);
       },
     ];
     for (const reach of moments) {
@@ -829,7 +867,7 @@ describe("Atrax's bot", () => {
     expect(input.press).toEqual(["mobility"]);
   });
 
-  it("plays the kit in a match: the line, the leap, the bite, the snag and the Kite all get used", () => {
+  it("plays the kit in a match: the line, the leap, the bite, the spray and the stake all get used", () => {
     const seen = new Set<string>();
     for (const foe of ["pyra", "grakk"]) {
       const state = createMatch({ testGround: true, seed: 4, mode: "duel", players: [{ champion: "latch", controller: "bot" }, { champion: foe, controller: "bot" }] });
@@ -838,6 +876,6 @@ describe("Atrax's bot", () => {
         for (const e of step(state, [null, null])) if (e.t === "abilityFire" && e.unit === me.id) seen.add(e.abilityId);
       }
     }
-    for (const a of [fang, dragline, pounce, snag, latch.abilities.companion!]) expect(seen.has(a.id), a.id).toBe(true);
+    for (const a of [fang, dragline, pounce, spray, latch.abilities.companion!]) expect(seen.has(a.id), a.id).toBe(true);
   }, 30_000);
 });

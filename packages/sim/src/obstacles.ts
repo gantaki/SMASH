@@ -6,7 +6,7 @@ import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { isImmaterial } from "./immaterial.ts";
-import { championById, companionOf, isAirborne, isFurrow, offGround, unitById, type Obstacle } from "./state.ts";
+import { championById, companionOf, isAirborne, raised, offGround, unitById, type Obstacle } from "./state.ts";
 import { firewallDistance, returnShots } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 
@@ -134,11 +134,11 @@ export function updateObstacles(ctx: Ctx): void {
       if (o.opens <= 0) openFurrow(ctx, o);
       continue;
     }
-    // What an ability put on the table (a raised wall, a furrow) stands for its time, then goes.
-    if (o.kind === "wall" || isFurrow(o)) {
+    // What an ability put on the table (a raised wall, a furrow, a stake) stands for its time, then goes.
+    if (raised(o)) {
       o.temp -= dt;
       if (o.temp <= 0) {
-        ctx.events.push({ t: "wallExpire", id: o.id, x: o.x, z: o.z });
+        ctx.events.push({ t: "wallExpire", id: o.id, kind: o.kind, x: o.x, z: o.z });
         removeObstacle(ctx, o);
       }
       continue;

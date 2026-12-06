@@ -8,7 +8,7 @@ import {
   abilityOf,
   pointVisibleTo,
   veiledFrom,
-  visibleTo,
+  seenBy,
   hasStatus,
   immaterialPhase,
   championOfSlot,
@@ -75,6 +75,8 @@ import { t } from "../../i18n/t.ts";
 import { StatusScreen } from "./StatusScreen.ts";
 import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./screenLooks.ts";
 import { HEDGE_HEIGHT } from "./Hedge.ts";
+import { STAKE_TOP } from "./StakeModel.ts";
+import { FrenzySight } from "./FrenzySight.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
@@ -89,7 +91,7 @@ const CORRECTION_SMOOTH_TIME = 0.1;
 /** Below this many meters a leftover correction is dropped. */
 const CORRECTION_EPSILON = 0.001;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
-const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, hedge: HEDGE_HEIGHT, bumper: 1.2, spikes: 1.3, furrow: 0 } as const;
+const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, hedge: HEDGE_HEIGHT, bumper: 1.2, spikes: 1.3, furrow: 0, stake: STAKE_TOP } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
@@ -97,6 +99,9 @@ const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
 /** Leaves knocked off a hedge. */
 const LEAVES: [RGB, RGB] = [rgb("#8aa860"), rgb("#3d5733")];
+/** Sparks and flakes off Atrax's stake (the `stake` obstacle): iron struck, driven in, broken. */
+const IRON_SPARK: [RGB, RGB] = [rgb("#fff1cf"), rgb("#8a8378")];
+const IRON_BITS: [RGB, RGB] = [rgb("#6c6a66"), rgb("#1c1b1d")];
 /** Wading: how fast a model steps down into the water (1/s), spray a second (how far up the leg: WADE_KNEE, Water.ts). */
 const WADE_EASE = 12;
 const WADE_SPRAY = 14;
@@ -168,6 +173,10 @@ export class GameView {
   private readonly fog: Fog;
   /** Enemy units the fog of war hides from the viewer right now. */
   private readonly hidden = new Set<number>();
+  /** Atrax's Frenzy on the viewer's own champion: the screen dark but for the enemy champions (FrenzySight.ts). */
+  private readonly frenzy = new FrenzySight();
+  /** The units whose bars are hidden while it is on (the fog's and everything it does not show). */
+  private readonly frenzyHidden = new Set<number>();
   private readonly overlay: Overlay;
   /** Spine effects (BoneGyre exports), played by the ids in ability data (`vfx`). */
   private readonly spine: SpineFx;
@@ -313,6 +322,7 @@ export class GameView {
     this.warm = warm.root;
     this.compiling.push(warm.compiled);
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
+    this.overlay.floatShown = (x, z) => this.frenzy.shows(x, z);
 
     for (const u of state.units) {
       const ally = u.team === viewerTeam;
@@ -414,6 +424,12 @@ export class GameView {
     setVoid(was);
     await Promise.all(voided);
     if (this.disposed) return;
+    // Frenzy's passes drawn once over the frame (FrenzySight.ts): their programs, and the red one for every champion's
+    // model, compiled now and not on the frame it is cast.
+    if (this.drawn) {
+      this.frenzy.warm(this.renderer, this.camera, [...this.champs.values(), ...this.doubles.values()]);
+      keepPrograms(this.renderer, this.keptPrograms);
+    }
     // Every program checked and its uniforms looked up now, not on the frame that first draws with it (vfx/warm.ts).
     finishPrograms(this.renderer);
     await this.nextFrames(1);
@@ -548,6 +564,7 @@ export class GameView {
     this.perf?.dispose();
     this.timer?.dispose();
     this.statusScreen?.dispose();
+    this.frenzy.dispose();
     this.voice?.dispose();
     this.resizeObserver.disconnect();
     this.overlay.dispose();
@@ -615,6 +632,19 @@ export class GameView {
    */
   private heldPose(state: MatchState, u: ChampionUnit): Pose {
     const p = this.pose(u);
+    // Perched on a stake: drawn crouched on its flat top, not hanging at its side where the sim holds him.
+    const on = u.perch?.kind === "obstacle" ? state.obstacles.find((o) => o.id === u.perch!.id) : undefined;
+    const champ = this.champs.get(u.id);
+    if (champ) champ.perchTop = on?.kind === "stake" ? STAKE_TOP : null;
+    if (on?.kind === "stake") return { ...p, x: on.x, z: on.z };
+    // A leap coming down on a stake (the sim's `leap.onto`): the sim sets him beside it; drawn, it ends on its top.
+    const L = u.leap;
+    const onto = L?.onto !== undefined ? state.obstacles.find((o) => o.id === L.onto && o.alive) : undefined;
+    if (champ) champ.leapTop = onto ? OBSTACLE_HEIGHT[onto.kind] : null;
+    if (L && onto) {
+      const k = Math.min(1, L.t / L.duration);
+      return { ...p, x: p.x + (onto.x - L.x1) * k, z: p.z + (onto.z - L.z1) * k };
+    }
     const pet = u.yank ? state.units.find((c) => c.id === u.yank!.pet) : undefined;
     if (!pet || pet.dead) return p;
     const q = this.pose(pet);
@@ -766,7 +796,8 @@ export class GameView {
         view.root.visible = false;
         continue;
       }
-      const hide = fogTeam !== null && !u.dead && !visibleTo(state, fogTeam, u);
+      // What the viewer's own champion sees: its side's sight, and what it smells by itself (Frenzy: `seenBy`).
+      const hide = fogTeam !== null && !u.dead && !seenBy(state, me, u);
       if (hide) {
         if (!this.hidden.has(u.id)) {
           this.hidden.add(u.id);
@@ -793,7 +824,7 @@ export class GameView {
         if (isEffigy(u)) {
           // Its thread, to the champion it stands for: not into the fog, which would give that champion away.
           const victim = u.dead ? undefined : state.units.find((o) => o.id === u.target);
-          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !visibleTo(state, fogTeam, victim)) ? this.pose(victim) : null);
+          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !seenBy(state, me, victim)) ? this.pose(victim) : null);
         }
       }
       this.wade(state, u, view.root, dt);
@@ -806,6 +837,7 @@ export class GameView {
     this.spawnZone.update(state, dt, !this.orbit);
     this.fx.sync(state, time, dt, this.pose);
     this.particles.update(dt);
+    this.frenzy.update(state, me, !this.orbit && state.phase === "fight", this.viewerTeam, (u) => this.huntedView(u), this.pose, dt);
 
     // A status on the viewer's own champion, laid over the picture: in the fight, while the champion stands.
     const fighting = !this.orbit && (state.phase === "fight" || state.phase === "countdown");
@@ -897,7 +929,7 @@ export class GameView {
         return c ? 3.1 + c.height : (this.pets.get(id)?.barHeight ?? 2);
       },
       enemy,
-      this.hidden,
+      this.frenzy.hiddenBars(state, me, (u) => !!this.huntedView(u), this.hidden, this.frenzyHidden),
     );
     this.present();
     // After the first frame (the views of objectives and the like are built in it) and again once the models are in:
@@ -943,8 +975,15 @@ export class GameView {
       brace: null,
       channel: null,
     };
-    view.setVeil(own ? "ghost" : "none");
+    // Stepping out of her (the `double` command's `split`), it fades as she does in her immaterial frames.
+    view.setVeil(own ? "ghost" : c.mode === "split" ? this.veilLook(owner) : "none");
     view.update(as, this.pose(c), time, dt);
+  }
+
+  /** The view Frenzy draws red for a unit: an enemy champion's, or an enemy double's (what passes for one). */
+  private huntedView(u: Unit): ChampionView | undefined {
+    if (u.team === this.viewerTeam || u.dead) return undefined;
+    return u.kind === "champion" ? this.champs.get(u.id) : this.doubles.get(u.id);
   }
 
   /** Draws the frame, and what the player's settings lay over it. */
@@ -961,6 +1000,7 @@ export class GameView {
     timer?.poll();
     timer?.begin("scene");
     renderer.render(this.scene, this.camera);
+    this.frenzy.draw(renderer, this.camera);
     timer?.end();
     if (this.bloom) {
       timer?.begin("bloom");
@@ -1020,7 +1060,7 @@ export class GameView {
   }
 
   private unseen(state: MatchState, u: Unit): boolean {
-    return this.fogOn(state) && u.kind === "champion" && !u.dead && !visibleTo(state, this.viewerTeam, u);
+    return this.fogOn(state) && u.kind === "champion" && !u.dead && !seenBy(state, championOfSlot(state, this.viewerSlot), u);
   }
 
   /**
@@ -1624,6 +1664,15 @@ export class GameView {
           this.sound("slam", e.x, e.z);
           quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
+        case "stakeDrive":
+          // Driven into the stone: a ring of dust and chips thrown out low round its foot, cracks in the floor, a thud.
+          p.emit(e.x, 0.15, e.z, { n: 34, spd: 3.4, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2.5, grav: 4, jit: 0.5 });
+          p.emit(e.x, 0.2, e.z, { n: 12, spd: 4, up: 1.1, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.22, grav: 9, jit: 0.3 });
+          fx.wave(e.x, e.z, 1.6, 0xd9b48a, 0.35, true);
+          fx.scorch(e.x, e.z, 0.75, 2.5);
+          this.shakeAt(e.x, e.z, 0.2);
+          this.sound("ground_slam", e.x, e.z, 0.6);
+          break;
         case "bump":
           // What is soft gives (rules.bump; wood, today): a smaller blow than a slam, no stun and no "Wall slam!". An
           // obstacle's own splinters and knock come with its obstacleHit; the SLOW tag over the health bar says the
@@ -2008,6 +2057,12 @@ export class GameView {
         case "obstacleHit": {
           this.world.obstacleHit(e.id);
           const stone = e.kind === "stone" || e.kind === "wall" || e.kind === "concrete";
+          if (e.kind === "stake") {
+            // Iron struck: a spray of sparks off the shaft, and a clang.
+            p.emit(e.x, 1.2, e.z, { n: 10, spd: 4, up: 0.6, col: IRON_SPARK[0], col2: IRON_SPARK[1], life: 0.3, size: 0.18, grav: 6, jit: 0.4 });
+            this.sound("shield_block", e.x, e.z, 0.5);
+            break;
+          }
           const col = stone ? STONE : e.kind === "hedge" ? LEAVES : WOOD;
           p.emit(e.x, e.kind === "stone" || e.kind === "concrete" ? 1.5 : 0.9, e.z, { n: 9, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.35, grav: 6, jit: 1.2 });
           this.sound(stone ? "stone_hit" : "wood_hit", e.x, e.z);
@@ -2019,6 +2074,14 @@ export class GameView {
           p.emit(e.x, 0.6, e.z, { n: 14, spd: 0.6, vy: 1.2, col: VOID_SPARK[0], col2: VOID_SPARK[1], life: 1.2, size: 0.16, jit: 0.8 });
           break;
         case "obstacleBreak": {
+          if (e.kind === "stake") {
+            // Broken: iron flakes and splinters of the shaft thrown off its whole height.
+            for (const y of [0.4, 1.1, 1.8]) p.emit(e.x, y, e.z, { n: 14, spd: 4, up: 0.7, vy: 1, col: IRON_BITS[0], col2: IRON_BITS[1], life: 0.8, size: 0.3, grav: 9, jit: 0.4 });
+            fx.wave(e.x, e.z, 1.6, 0x8c8a86, 0.35, true);
+            this.shakeAt(e.x, e.z, 0.2);
+            this.sound("stone_break", e.x, e.z, 0.6);
+            break;
+          }
           if (e.kind === "stone" || e.kind === "wall" || e.kind === "concrete") {
             for (const y of e.kind === "wall" ? [0.5, 1.2] : [0.6, 1.6, 2.8]) {
               p.emit(e.x, y, e.z, { n: 34, spd: 5, up: 0.7, vy: 1, col: STONE[0], col2: STONE[1], life: 1, size: 0.6, grav: 9, drag: 1, jit: 1.6 });
@@ -2045,6 +2108,12 @@ export class GameView {
           break;
         }
         case "wallExpire":
+          if (e.kind === "stake") {
+            // Its time up, he has pulled it back on its line: a puff of dust where it stood.
+            p.emit(e.x, 0.2, e.z, { n: 16, spd: 1.6, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.4, drag: 2, grav: 3, jit: 0.4 });
+            this.sound("hook_hit", e.x, e.z, 0.5);
+            break;
+          }
           // A wall drawn in code crumbles in its own effect (RaiseWall.retain).
           if (!fx.raiseWall.has(e.id)) p.emit(e.x, 0.8, e.z, { n: 26, spd: 2, up: 0.3, col: STONE[0], col2: STONE[1], life: 0.7, size: 0.45, grav: 7, jit: 1.2 });
           this.sound("stone_hit", e.x, e.z, 0.5);
@@ -2376,7 +2445,7 @@ export class GameView {
           this.shakeAt(e.x, e.z, 0.8);
           this.sound("fire_explosion", e.x, e.z);
           break;
-        // ---------- a line that reels its caster in, a perch, a ricochet (placeholders: plain rings and dust) ----------
+        // ---------- a line that reels its caster in, a perch, a landing (placeholders: plain rings and dust) ----------
         case "tether": {
           // The thread from him to where it stuck, for the moment he is reeled in along it.
           const u = unit(e.unit);
@@ -2405,24 +2474,6 @@ export class GameView {
           const col = this.palette(u, state);
           p.emit(e.x, 1, e.z, { n: 16, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.35 });
           this.sound("leap", e.x, e.z, 0.8);
-          break;
-        }
-        case "ricochetBounce": {
-          const u = unit(e.unit);
-          if (!u || this.unseen(state, u)) break;
-          const col = this.palette(u, state);
-          fx.wave(e.x, e.z, 1.6, 0xf0dcae, 0.3, true);
-          p.emit(e.x, 1, e.z, { n: 22, spd: 5, dx: e.dx, dz: e.dz, cone: 0.9, col: col[0], col2: DUST[1], life: 0.4, size: 0.42 });
-          this.shakeAt(e.x, e.z, 0.25);
-          this.sound("shield_block", e.x, e.z, 0.9);
-          break;
-        }
-        case "ricochetPass": {
-          const u = unit(e.unit);
-          if (!u || this.unseen(state, u)) break;
-          const col = this.palette(u, state);
-          p.emit(e.x, 1.1, e.z, { n: 18, spd: 6, up: 0.4, col: col[0], col2: col[1], life: 0.3, size: 0.4 });
-          this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
           break;
         }
         case "encore": {

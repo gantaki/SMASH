@@ -269,7 +269,7 @@ export interface ChampionUnit extends UnitBase {
    * In the air: a leap ability, or (`pad`) thrown by a jump pad, which lands without a blow. `second`: the second leap
    * of a recast (LeapAbility.recast); `offWall`: a leap off a wall (LeapAbility.offWall).
    */
-  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean } | null;
+  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean; onto?: number } | null;
   /**
    * A charge along the ground in progress: its velocity, the seconds it has left of `total`. `hit`: it has already
    * caught someone; `orb`: it has shoved the orb (once a charge, and that is no catch).
@@ -348,11 +348,6 @@ export interface ChampionUnit extends UnitBase {
   /** A leap's second press is open (LeapAbility.recast): the slot, and the seconds left of its window. */
   recast: { slot: AbilitySlot; time: number } | null;
   /**
-   * A ricochet in flight (RicochetAbility): its direction, the meters it has left, the bounces made, the targets it
-   * has passed through (a unit id once for every pass; -1 the orb) and the ones it is inside right now.
-   */
-  ricochet: { slot: AbilitySlot; dx: number; dz: number; left: number; bounces: number; passed: number[]; inside: number[] } | null;
-  /**
    * The cooldown buttons (COOLDOWN_SLOTS) in the order they were last used, the latest first: what an Encore gives
    * back is the first of them still on cooldown (EncoreAbility).
    */
@@ -364,9 +359,9 @@ export interface ChampionUnit extends UnitBase {
   past: PastSample[];
 }
 
-/** What a champion perches on: the arena wall, an obstacle or a unit (a companion), by id (-1 for the wall). */
+/** What a champion perches on: the arena wall or an obstacle (a stake among them), by id (-1 for the wall). */
 export interface PerchOn {
-  kind: "wall" | "obstacle" | "unit";
+  kind: "wall" | "obstacle";
   id: number;
 }
 
@@ -689,10 +684,12 @@ export interface Obstacle {
  * A furrow cut by a fault line (FaultLineAbility): solid to bodies (walking, dashing, rolling, a slam), not to shots or
  * sight, and passed over by what flies or leaps. It cannot be broken.
  */
-export const isFurrow = (o: Obstacle): boolean => o.kind === "furrow";
+/** What an ability put on the field (a raised wall, a furrow, a stake): it stands for its time, and goes for good. */
+export const raised = (o: Obstacle): boolean => o.source !== "";
 
 /** Solid to what is on the ground only (OBSTACLES: `groundOnly`, a furrow): shots, lines and flights pass over it. */
 export const groundOnly = (o: Obstacle): boolean => !!OBSTACLES[o.kind].groundOnly;
+
 
 /** A push for shots (NovaAbility.deflect): around its owner, for `time`, enemy shots that come within `radius` are turned away. */
 export interface Deflector {
@@ -1065,7 +1062,6 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     perch: null,
     reel: null,
     recast: null,
-    ricochet: null,
     recent: [],
     past: [],
   } satisfies Partial<ChampionUnit>);
@@ -1279,7 +1275,7 @@ export function startRound(state: MatchState): void {
     resetCompanion(u, owner, true);
   }
   // Walls raised during the round are gone.
-  state.obstacles = state.obstacles.filter((o) => o.kind !== "wall" && !isFurrow(o));
+  state.obstacles = state.obstacles.filter((o) => !raised(o));
   state.arenas = [];
   state.wells = [];
   state.firewalls = [];

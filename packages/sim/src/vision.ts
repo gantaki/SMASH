@@ -4,8 +4,8 @@
 import { OBSTACLES, getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
-import { championById, isAirborne, onField, unitById, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
-import { hasStatus, sightRange, veilOf } from "./status.ts";
+import { championById, isAirborne, onField, seemsChampion, unitById, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
+import { hasStatus, seesEnemies, sightRange, veilOf } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
 /** True for what cuts a line of sight: what is tall (OBSTACLES: concrete, pillars), and (rules.vision) walls raised by abilities. */
@@ -51,6 +51,21 @@ export function veiledFrom(state: MatchState, team: Team, u: Unit): boolean {
   const a = veilOf(u);
   if (!a) return false;
   return !closeEye(state, team, u, a.revealRange);
+}
+
+/**
+ * An enemy champion (or a double, which passes for one) that `who` sees wherever it is, by itself: it is on the field
+ * under a status that sees enemies (`seesEnemies`: Atrax's Frenzy). Fog, grass and a veil do not hide it from `who`;
+ * its side is not told (this is not `visibleTo`, which is a side's).
+ */
+export function scented(state: MatchState, who: Unit, u: Unit): boolean {
+  if (u.team === who.team || u.dead || !seemsChampion(state, u)) return false;
+  return onField(who) && seesEnemies(who);
+}
+
+/** Whether `who` sees `u`: what its side sees, and what it smells by itself (`scented`). For one unit's eyes, a bot's or the viewer's. */
+export function seenBy(state: MatchState, who: Unit, u: Unit): boolean {
+  return scented(state, who, u) || visibleTo(state, who.team, u);
 }
 
 /** Standing in tall grass (mechanics lab): unseen by every eye further than the grass's hide range. */

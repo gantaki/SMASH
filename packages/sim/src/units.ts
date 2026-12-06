@@ -12,8 +12,7 @@ import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { contactAt } from "./solids.ts";
 import { TICK_DT } from "./tick.ts";
 import { angleDiff } from "./math.ts";
-import { touchDown, updatePerch } from "./perch.ts";
-import { flyRicochet } from "./ricochet.ts";
+import { landOnTop, touchDown, updatePerch } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, companionOf, enemiesOf, holdCharge, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
@@ -120,6 +119,8 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   // A vault out of a struck counter (CounterAbility.vault) comes down without a blow, its strike empowered.
   if (a?.kind === "counter" && a.vault) return touchDown(ctx, u, [{ id: "empowered", duration: a.empowerDuration }], a.id);
   if (a?.kind !== "leap") return;
+  // Down on a stake's top (LeapAbility.ontoTop): he perches there, no blow; the landing is when he comes off it.
+  if (landOnTop(ctx, u, leap, a)) return;
   // The second leap of a recast is a way out: no blow, unless the leap says so. It is a landing all the same, and gives
   // what the recast says it does (by default nothing: Atrax's way out does not arm his next strike).
   const landed = leap.second ? a.recast?.landed : a.landed;
@@ -596,9 +597,6 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   } else if (u.roll) {
     u.mvx = u.mvz = 0;
     roll(ctx, u);
-  } else if (u.ricochet) {
-    u.mvx = u.mvz = 0;
-    flyRicochet(ctx, u);
   } else if (!blocked(u, "move") && fight && !u.brace) {
     walk(ctx, u);
   } else if (state.phase === "countdown") {
@@ -707,8 +705,8 @@ export function pushOut(ctx: Ctx, t: Unit): void {
 
 /** Champions push each other apart and everybody is kept out of solid things. Airborne champions are skipped. */
 export function collide(ctx: Ctx): void {
-  // (Nor one up on a perch, which stays where its line took it, nor one in a ricochet, which bounces by itself.)
-  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && u.inside < 0 && !u.leap && !u.perch && !u.ricochet);
+  // (Nor one up on a perch, which stays where its line took it.)
+  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && u.inside < 0 && !u.leap && !u.perch);
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i]!;

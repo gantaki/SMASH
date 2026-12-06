@@ -61,7 +61,8 @@ export function shoveImpact(ctx: Ctx, t: Unit, c: Contact): void {
 /**
  * A body set down where something solid stands (FoldOverAbility: its mirror place was inside it), already put beside
  * it: it gets what a shove into that thing would end in, the rule's alone. Hard: the slam's damage, and its stun on
- * top of whatever stun already holds the body. Soft: the bump's slow and damage. Springy: nothing. Credited to
+ * top of whatever stun already holds the body. Soft: the bump's slow and damage.
+ * Springy: nothing. Credited to
  * `source`. Not a shove: no quills are driven in, spikes and a Colosseum add nothing, and what it was put beside takes
  * nothing and is not sent off. Returns what it was.
  */
