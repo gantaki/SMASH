@@ -142,8 +142,8 @@ export interface StatusState {
   slot: AbilitySlot | null;
   /** Seconds to the next tick, for a status that acts on a clock (burn, regen). */
   tick: number;
-  /** A doom that throws its bearer when it goes off (StatusSpec.throws), and how many times it has been fed (OnHit.feedsDoom). */
-  throws?: { distance: number; duration: number };
+  /** A doom that heals its owner when it goes off (StatusSpec.drain), and how many times it has been fed (OnHit.feedsDoom). */
+  drain?: number;
   fed?: number;
   /** A jinx: what the ability it fizzles costs its bearer (StatusSpec.fizzle). */
   fizzle?: { cooldown: number; silence: number };

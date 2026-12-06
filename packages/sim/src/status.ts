@@ -299,9 +299,9 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   } else {
     setStatus(u, id, { time: duration, amount, fading, source, slot });
   }
-  // What a spec adds for its one status (a doom that throws, a jinx's price) is kept with the status it put on.
+  // What a spec adds for its one status (a doom that heals, a jinx's price) is kept with the status it put on.
   const on = u.status[id];
-  if (on && spec.throws) on.throws = spec.throws;
+  if (on && spec.drain) on.drain = spec.drain;
   if (on && spec.fizzle) on.fizzle = spec.fizzle;
   if (def.interrupts) interrupt(ctx, u, id);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration, source });
@@ -440,12 +440,14 @@ export function holdStatus(u: Unit, id: StatusId, seconds: number): void {
  * A hit feeds the doom its own champion put on the unit (OnHit.feedsDoom): `damage` more when it goes off, at most
  * `times` times a doom. Returns whether there was one to feed, with room.
  */
-export function feedDoom(ctx: Ctx, u: Unit, feed: { damage: number; times: number }, source: Unit | null): boolean {
+export function feedDoom(ctx: Ctx, u: Unit, feed: { damage: number; times: number }, source: Unit | null, full = false): boolean {
   const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
   const s = owner >= 0 ? doomOf(u, owner) : undefined;
   if (!s || (s.fed ?? 0) >= feed.times) return false;
-  s.fed = (s.fed ?? 0) + 1;
-  s.amount += feed.damage;
+  // Filled (OnHit.fillsDoom): every feed it has room for, at once.
+  const feeds = full ? feed.times - (s.fed ?? 0) : 1;
+  s.fed = (s.fed ?? 0) + feeds;
+  s.amount += feed.damage * feeds;
   ctx.events.push({ t: "doomFed", unit: u.id, source: owner, fed: s.fed, amount: s.amount });
   return true;
 }

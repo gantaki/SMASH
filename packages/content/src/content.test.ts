@@ -14,11 +14,11 @@ const validStatus = (s: StatusSpec, where: string) => {
   // Damage reduction is never immunity: that is what `invulnerable` is for.
   if (s.id === "guard") expect(s.amount!, `${where}: a guard below 100%`).toBeLessThan(1);
   if (s.fading) expect(def.stacking, `${where}: only a "strongest" status can fade`).toBe("strongest");
-  // What a spec may add belongs to one status each: a doom that throws when it goes off, a jinx's price.
-  if (s.throws) {
-    expect(s.id, `${where}: only a doom throws`).toBe("doom");
-    expect(s.throws.distance, where).toBeGreaterThan(0);
-    expect(s.throws.duration, where).toBeGreaterThan(0);
+  // What a spec may add belongs to one status each: a doom that heals its owner when it goes off, a jinx's price.
+  if (s.drain !== undefined) {
+    expect(s.id, `${where}: only a doom drains`).toBe("doom");
+    expect(s.drain, where).toBeGreaterThan(0);
+    expect(s.drain, `${where}: a drain heals less than it deals`).toBeLessThan(1);
   }
   expect(!!s.fizzle, `${where}: a jinx, and only a jinx, names what it costs`).toBe(s.id === "jinx");
 };
@@ -177,9 +177,12 @@ describe("champion content", () => {
       it("can move an enemy: an ability or the companion knocks back or pulls (§2.3)", () => {
         // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
         // then hold an enemy in place for someone else's wall (design guide, §3).
-        const NO_SHOVE: Record<string, string> = {};
-        // (A doom that throws its bearer when it burns down is a shove too: Tenebra's Hex Candle.)
-        const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined || !!h.status?.some((s) => s.throws);
+        const NO_SHOVE: Record<string, string> = {
+          // The owner's call (6 December 2026): a candle that threw its bearer did not fit her. She holds instead (the
+          // root of her rise, the stun of her circle, a jinx's silence), and an ally's shove gets the wall.
+          wick: "a hexer who moves nobody: she holds them for someone else's wall",
+        };
+        const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined;
         const cmd = c.companion!.command;
         // (A fork shoves when its owner's shot rings it.)
         const companion =
@@ -459,7 +462,7 @@ describe("champion content", () => {
           if (a.kind === "dash") expect(a.castTime ?? 0, a.id).toBeGreaterThan(0);
           // A roll spins up on the spot first: that is its warning.
           if (a.kind === "roll") expect(a.windup, a.id).toBeGreaterThan(REACTION_TO_SHOVE);
-          const shoves = onHits(a).some((h) => h.knockback !== undefined || h.pull !== undefined || !!h.status?.some((s) => s.throws));
+          const shoves = onHits(a).some((h) => h.knockback !== undefined || h.pull !== undefined);
           // A veil's ambush is landed by the basic attack, which has its own wind-up (checked below).
           const warned = (a.castTime ?? 0) > 0 || a.kind === "brace" || a.kind === "leap" || a.kind === "counter" || a.kind === "roll" || a.kind === "veil";
           if (a.kind === "veil" && a.ambush) expect(c.abilities.primary!.castTime ?? 0, a.id).toBeGreaterThanOrEqual(REACTION_TO_SHOVE);

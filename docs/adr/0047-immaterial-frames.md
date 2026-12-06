@@ -54,3 +54,6 @@ Melt) outlived a doom, and nothing said so on the screen.
 - A new way out decides its frames when it is made (`GAME_DESIGN.md` §3 "Immaterial frames"); `content.test.ts` refuses
   a leap, a blink or a switch without them.
 - `BATTLERITE_REFERENCE.md` §7 no longer lists immaterial frames among what we do not take.
+- 6 December 2026: Tenebra's Smoke gave way to her Melt on Space (Battlerite's Burrow). Its 1.2 s under the floor is too
+  long for frames by this ADR's own measure (a moment, 0.5 s at most), so it is an invulnerability (IMMUNE), as the
+  Melt was on Q, and a shot that reaches the puddle is spent on it.

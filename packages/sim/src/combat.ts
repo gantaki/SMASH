@@ -27,6 +27,7 @@ import {
   damageDealt,
   damageTaken,
   endRoll,
+  doomOf,
   feedDoom,
   hasStatus,
   inBristleArc,
@@ -308,7 +309,8 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   if (!a) return;
   // A counter that vaults (CounterAbility.vault) punishes nobody: it is over the attacker, and empowered when it lands.
   if (a.vault && slot) return vault(ctx, t, source, a, slot);
-  applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
+  // (A counter with nothing to empower, Wax Seal, has an empowerDuration of 0.)
+  if (a.empowerDuration > 0) applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
   if (!source.dead && Math.hypot(source.x - t.x, source.z - t.z) < a.punishRange) {
     applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
     // Its hunter, if out, is set on whoever struck the stance from within reach (the champion behind a companion's blow).
@@ -478,31 +480,21 @@ function hitEffigy(ctx: Ctx, e: CompanionUnit, onHit: OnHit, source: Unit | null
 
 /**
  * A doom goes off on `u` (its time ran out, or it was `snuffed`): its damage, credited to the champion that put it on
- * (a blow that is not an attack: it cannot be countered). A doom that throws (StatusSpec.throws) also throws its
- * bearer straight away from where that champion stands at this moment, a slam as any shove; the throw needs the
- * champion alive and able to use its abilities then (not stunned, asleep, in fear or silenced): otherwise the doom
- * only burns.
+ * (a blow that is not an attack: it cannot be countered). A doom that drains (StatusSpec.drain) heals that champion a
+ * share of it, if it is alive and the damage landed.
  */
 export function burstDoom(ctx: Ctx, u: Unit, s: StatusState, snuffed: boolean): void {
   const source = unitById(ctx.state, s.source) ?? null;
   if (!hurt(ctx, u, s.amount, source, { dot: true, blow: true })) {
-    // Outlived: invulnerable, braced or immaterial (a leap, a blink) as it went off, its bearer takes nothing and is
-    // not thrown, and both sides are shown the candle go out (ADR 0047).
+    // Outlived: invulnerable, braced or immaterial (a leap, a blink, a melt) as it went off, its bearer takes nothing,
+    // nobody is healed, and both sides are shown the candle go out (ADR 0047).
     if (fighting(ctx) && !u.dead && u.inside < 0 && isInvulnerable(u)) {
-      ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, thrown: false, fromX: source?.x ?? u.x, fromZ: source?.z ?? u.z, outlived: true });
+      ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, outlived: true });
     }
     return;
   }
-  const throws = s.throws && !u.dead && source && !source.dead && !blocked(source, "abilities") && movable(u) ? s.throws : undefined;
-  ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, thrown: !!throws, fromX: source?.x ?? u.x, fromZ: source?.z ?? u.z });
-  if (!throws || !source) return;
-  const dx = u.x - source.x;
-  const dz = u.z - source.z;
-  const d = Math.hypot(dx, dz);
-  // Standing right on her there is no "away": thrown the way she faces.
-  const nx = d > 1e-6 ? dx / d : Math.sin(source.face);
-  const nz = d > 1e-6 ? dz / d : Math.cos(source.face);
-  knock(ctx, u, nx, nz, throws.distance, throws.duration, source);
+  ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed });
+  if (s.drain && source && source.kind === "champion") heal(ctx, source, s.amount * s.drain, source);
 }
 
 /** A champion holding a catch overhead (HeaveAbility) lets go of it without a throw: it stands where it was held. */
@@ -745,7 +737,10 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   }
   // Before what it puts on: a burn it keeps going is the one that ran, not one it lights.
   if (onHit.prolongs) prolongStatus(target, onHit.prolongs.id, onHit.prolongs.seconds);
-  applyStatuses(ctx, target, onHit.status, { source });
+  // A candle filled by this hit is one that was burning before it (OnHit.fillsDoom), not one it lights.
+  // The doom it carries is not put on again over the one it fills (that would start its clock over).
+  const filled = onHit.fillsDoom && doomOf(target, creditOf(ctx.state, source ?? undefined)?.id ?? -1) ? onHit.fillsDoom : undefined;
+  applyStatuses(ctx, target, filled ? onHit.status?.filter((st) => st.id !== "doom") : onHit.status, { source });
   // A ring round the area's middle (or where it stands, for a blow that is no area's), held as long as the status it
   // was just given (rings.ts).
   if (onHit.ring) raiseRing(ctx, target, onHit.ring, source, opts.ground ? { x: ox, z: oz } : { x: target.x, z: target.z });
@@ -761,8 +756,9 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const on = addStacks(ctx, target, "light", 1, onHit.light.maxStacks, onHit.light.duration, source);
     if (on) ctx.events.push({ t: "lighten", unit: target.id, source: on.owner, stacks: on.stacks });
   }
-  // A doom its own champion put on the target: fed by this hit, or snuffed (it goes off now, and may throw).
+  // A doom its own champion put on the target: fed by this hit (or filled), or snuffed (it goes off now).
   if (onHit.feedsDoom) feedDoom(ctx, target, onHit.feedsDoom, source);
+  if (filled) feedDoom(ctx, target, filled, source, true);
   if (onHit.snuffsDoom) snuffDoom(ctx, target, source);
   if (onHit.pull) {
     const puller = creditOf(ctx.state, source ?? undefined);

@@ -171,7 +171,6 @@ describe("immaterial frames (ADR 0047)", () => {
     const burst = of(ev, "doomBurst").filter((e) => e.unit === g!.id);
     expect(burst).toHaveLength(1);
     expect(burst[0]!.outlived).toBe(true);
-    expect(burst[0]!.thrown).toBe(false);
   });
 
   it("but not a doom that goes off as it lands", () => {

@@ -122,6 +122,8 @@ export const ABILITY_ICONS: Record<string, string> = {
   smoke: '<path d="M4 18c3-2 3-5 6-5s3 3 6 1 3-6 5-8"/><path d="M3 12c2-2 4-2 6-1M13 20c2 0 4-1 6-3"/>',
   // A puddle, and what is left of her sinking into it.
   melt: '<ellipse cx="12" cy="17" rx="9" ry="3.5"/><path d="M8 16c0-4 2-7 4-7s4 3 4 7"/><path d="M12 4v2M7 6l1 1.5M17 6l-1 1.5"/>',
+  // A seal of wax pressed with a flame.
+  waxSeal: '<path d="M12 3l2 2.2 3-.4.4 3L20 10l-1.6 2.6L20 15l-2.6 1.2-.4 3-3-.4L12 21l-2-2.2-3 .4-.4-3L4 15l1.6-2.4L4 10l2.6-1.2.4-3 3 .4z"/><path d="M12 8.5c1.6 1.8 2 3.2 0 5-2-1.8-1.6-3.2 0-5z"/><path d="M10 15.5h4"/>',
   // A button struck through.
   jinx: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/><path d="M12 7.5v2M12 14.5v2M7.5 12h2M14.5 12h2"/>',
   // A candle snuffer: the bell on its hooked handle.

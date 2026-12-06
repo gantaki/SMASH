@@ -323,11 +323,11 @@ export interface StatusSpec {
   /** Wears off linearly from `amount` to nothing over the duration (slow, haste, guard). */
   fading?: boolean;
   /**
-   * A `doom` only: when it goes off (its time runs out, or it is snuffed: OnHit.snuffsDoom) its bearer is also thrown
-   * `distance` meters straight away from where the champion that put it on stands at that moment, a slam as any shove.
-   * Not if that champion is dead or cannot use abilities then (stunned, asleep, in fear, silenced): the damage only.
+   * A `doom` only: when it goes off (its time runs out, or it is snuffed: OnHit.snuffsDoom) and its damage lands, the
+   * champion that put it on heals this share of that damage (what it was fed included). Not if that champion is dead,
+   * nor when the bearer outlives it (invulnerable, immaterial) or is cleansed of it.
    */
-  throws?: { distance: number; duration: number };
+  drain?: number;
   /** A `jinx` only: what the ability it fizzles costs its bearer: that button's cooldown, and a silence, in seconds. */
   fizzle?: { cooldown: number; silence: number };
 }

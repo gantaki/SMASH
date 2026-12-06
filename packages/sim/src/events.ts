@@ -267,11 +267,10 @@ export type SimEvent =
   /** A doom on `unit` was fed by the champion that put it on (OnHit.feedsDoom): fed `fed` times, it will deal `amount`. */
   | { t: "doomFed"; unit: number; source: number; fed: number; amount: number }
   /**
-   * A doom went off on `unit` at (x, z): its time ran out, or it was `snuffed` early (OnHit.snuffsDoom). `thrown`: its
-   * bearer was thrown as well, away from (fromX, fromZ), where the champion that put it on stood. `outlived`: its
+   * A doom went off on `unit` at (x, z): its time ran out, or it was `snuffed` early (OnHit.snuffsDoom). `outlived`: its
    * bearer was invulnerable or immaterial then (ADR 0047): the candle went out, and it took nothing.
    */
-  | { t: "doomBurst"; unit: number; source: number; x: number; z: number; snuffed: boolean; thrown: boolean; fromX: number; fromZ: number; outlived?: boolean }
+  | { t: "doomBurst"; unit: number; source: number; x: number; z: number; snuffed: boolean; outlived?: boolean }
   /** A champion sank into a puddle (MeltAbility) for `duration`. */
   | { t: "melt"; unit: number; x: number; z: number; duration: number; abilityId: string }
   /** A melted champion rose at (x, z), touching what stood within `radius`; `atCompanion`: beside its companion, not where it sank to. */

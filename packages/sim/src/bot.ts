@@ -147,11 +147,12 @@ const BUBBLE_RANGE = 8;
 /** Full of a Big Gulp: the ways out tried all round for one that ends in something solid, and how long it holds them first (ticks of damage). */
 const GULP_DIRECTIONS = 16;
 const GULP_HOLD_TICKS = 2;
-/** Its candle over the enemy: how far round them (radians) the bot looks for a line that throws them into something solid. */
-const CANDLE_TURN = 0.6;
+/** Its own candle over the enemy is set off at once (a jinx, OnHit.snuffsDoom) when it is fed this many times, or the bot is this hurt. */
+const CANDLE_FED = 3;
+const CANDLE_HURT = 0.5;
 /** A jinx is thrown at an enemy this close whose escape is ready: the button it is most likely to press next. */
 const JINX_RANGE = 5.5;
-/** A short-fused candle is worth its quarter of the bar from this close without a wall lined up: little time to walk out from under it. */
+/** A short-fused candle is worth its quarter of the bar from this close: little time to find a cleanse before it goes off. */
 const SHORT_FUSE_RANGE = 6;
 /** A melee bot goes for an effigy from this close. */
 const EFFIGY_MELEE_REACH = 4;
@@ -611,7 +612,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const uz = wl > 0.2 ? wz / wl : -Math.cos(b.face);
       return press(slot, { x: b.x - ux * 3, z: b.z - uz * 3 });
     }
-    // A melt that runs (Tenebra's Smoke) goes nowhere by its aim: the bot walks on from under it, where it was going.
+    // A melt that runs (Tenebra's Melt) goes nowhere by its aim: the bot walks on from under it, where it was going.
     const runs = a?.kind === "melt" && a.moveMultiplier > 1;
     if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry" && a?.kind !== "switch" && !runs) return null;
     return press(slot, aim);
@@ -667,21 +668,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const s = walled ? 1.4 : d > 4 ? 0.45 : 0.9;
     fx += -nz * ai.strafe * s;
     fz += nx * ai.strafe * s;
-  }
-  // Its candle burns over the enemy (a doom of the bot's that throws): the burst will throw them straight away from
-  // where the bot stands then. On a line that ends in something solid it stops strafing; otherwise it walks round them
-  // the way that brings one behind them.
-  const candle = sees ? doomOf(p, b.id) : undefined;
-  if (candle?.throws) {
-    const reach = candle.throws.distance;
-    const slamFrom = (turn: number) => shoveOutcome(state, p, nx * Math.cos(turn) - nz * Math.sin(turn), nx * Math.sin(turn) + nz * Math.cos(turn), reach).slam;
-    // (Walking to the side `-nz, nx` turns the line from the bot through the enemy the other way.)
-    const side = slamFrom(0) ? 0 : slamFrom(CANDLE_TURN) ? -1 : slamFrom(-CANDLE_TURN) ? 1 : null;
-    if (side !== null) {
-      const tang = fx * -nz + fz * nx;
-      fx += -nz * (side * 1.5 - tang);
-      fz += nx * (side * 1.5 - tang);
-    }
   }
   // Stay away from the wall / the closing zone.
   const bc = Math.hypot(b.x, b.z) || 0.001;
@@ -799,7 +785,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     return press(slot, p, ex?.kind === "fakeOut" && !!ex.cloud && (comes || d < ex.cloud.radius + p.radius));
   };
   // (A switch trades places with the bot's double, or blinks: either way it is somewhere else.)
-  // (A melt that carries the bot faster than it walks is a way out as well: Tenebra's Smoke. It walks on away from them.)
+  // (A melt that carries the bot faster than it walks is a way out as well: Tenebra's Melt. It walks on away from them.)
   const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil" || a.kind === "switch" || (a.kind === "melt" && a.moveMultiplier > 1));
   // A buff that guards (a share off every hit for a moment): raised against a blow it sees coming, like a counter.
   const guardSlot = findSlot(b, (a) => a.kind === "buff" && a.status.some((st) => st.id === "guard"));
@@ -818,7 +804,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const mawSlot = mawFound && !abilityBlocked(b, mawFound, kitAbility(b, mawFound)!) ? mawFound : null;
   const volley = state.projectiles.filter((q) => q.team !== b.team && Math.hypot(q.x - b.x, q.z - b.z) < MAW_VOLLEY_RANGE).length >= MAW_VOLLEY;
   const mawEx = !!mawSlot && !!exOf(mawSlot) && (volley || b.energy < EX_ENERGY_CAP);
-  // The melt that nothing reaches (Tenebra's Melt), sunk into under a blow; a melt to run in (her Smoke) is a way out.
+  // The melt that nothing reaches (Tenebra's Melt), sunk into under a blow, as well as a way out.
   const meltSlot = findSlot(b, (a) => a.kind === "melt" && a.invulnerable !== false);
   // The EX well gives the shots back: paid for while the bar is not being kept for the ultimate.
   const wellEx = !!wellSlot && !!exOf(wellSlot) && b.energy < EX_ENERGY_CAP;
@@ -1355,14 +1341,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             if (rng.next() < dt * 10 * D.rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
-          // A doom on a shorter fuse (it throws its bearer when it goes off): when the throw would end in something
-          // solid from where the bot stands now, or (below the cap) from close, where there is little time to walk
-          // out from under it.
-          const doom = a.onHit.status?.find((st) => st.id === "doom" && st.throws)?.throws;
-          if (doom) {
-            if (block || d > a.range - 1 || hasStatus(p, "doom")) break;
-            const lined = shoveOutcome(state, p, nx, nz, doom.distance).slam;
-            const chance = lined ? dt * 4 * D.rate : b.energy < EX_ENERGY_CAP && d < SHORT_FUSE_RANGE && !sleeper ? dt * 0.8 * D.rate : 0;
+          // A doom on a shorter fuse: below the cap, from close (where there is little time to find a cleanse), or
+          // eagerly when the bot is hurt and wants the health it drains back sooner.
+          if (a.onHit.status?.some((st) => st.id === "doom")) {
+            if (block || d > a.range - 1 || hasStatus(p, "doom") || sleeper) break;
+            const hurt = b.hp < b.maxHp * CANDLE_HURT;
+            const chance = hurt ? dt * 3 * D.rate : b.energy < EX_ENERGY_CAP && d < SHORT_FUSE_RANGE ? dt * 0.8 * D.rate : 0;
             if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
@@ -1507,11 +1491,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (slot === "primary") {
           if ((clear || shootable) && td < a.range + 0.5) return press(slot, lead(td));
         } else if (a.onHit.snuffsDoom || a.onHit.status?.some((st) => st.id === "jinx")) {
-          // A jinx. To snuff the bot's own candle over the enemy when the burst would throw them into something solid
-          // right now; otherwise at an enemy close by whose escape is ready, the button they are about to want.
+          // A jinx. To set off the bot's own candle over the enemy once it is fed full, or when the bot wants its health
+          // now; otherwise at an enemy close by whose escape is ready, the button they are about to want.
           if (!targetIsEnemy || !clear || d > a.range - 0.5) break;
           const lit = a.onHit.snuffsDoom ? doomOf(p, b.id) : undefined;
-          const lined = !!lit?.throws && shoveOutcome(state, p, nx, nz, lit.throws.distance).slam;
+          const lined = !!lit && ((lit.fed ?? 0) >= CANDLE_FED || b.hp < b.maxHp * CANDLE_HURT);
           const escape = d < JINX_RANGE && p.cooldowns.mobility <= 0 && !hasStatus(p, "jinx");
           if (rng.next() < (lined ? dt * 10 : escape ? dt * 1.5 * D.rate : 0)) return press(slot, lead(d));
         } else if (a.fan && a.fan.count * a.fan.spreadDeg >= 360) {

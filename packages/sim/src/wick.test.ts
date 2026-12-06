@@ -1,6 +1,6 @@
-// Tenebra, the candle witch (GAME_DESIGN §3): a drip that feeds her candle, a candle that bursts and throws when it burns
-// down, a glide nothing shoves, a puddle nothing reaches, a jinx on the enemy's next button, a circle that must not be
-// crossed, and an effigy through which her side strikes its victim.
+// Tenebra, the candle witch (GAME_DESIGN §3): a drip that feeds her candle, a candle that burns out and heals her, a
+// puddle that runs under the floor and roots where it rises, a seal that lights a candle on whoever strikes it, a jinx
+// on the enemy's next button, a circle that must not be crossed, and an effigy through which her side strikes its victim.
 import { describe, expect, it } from "vitest";
 import { secondPressOf } from "./secondPress.ts";
 import { rules, snuffer, wick, type AbilitySlot, type OnHit } from "@smash/content";
@@ -121,13 +121,13 @@ const fired = (ev: SimEvent[], u: { id: number }) => of(ev, "abilityFire").filte
 const drip = wick.abilities.primary!;
 const candle = wick.abilities.secondary!;
 const shortWick = candle.ex!;
-const smoke = wick.abilities.mobility!;
-const melt = wick.abilities.q!;
+const melt = wick.abilities.mobility!;
+const seal = wick.abilities.q!;
 const jinx = wick.abilities.e!;
 const effigy = wick.abilities.ultimate!;
 const command = snuffer.command;
-if (drip.kind !== "projectile" || candle.kind !== "projectile" || shortWick.kind !== "projectile" || smoke.kind !== "melt" || melt.kind !== "melt" || jinx.kind !== "projectile" || effigy.kind !== "effigy" || command.kind !== "circle") {
-  throw new Error("Tenebra's kit changed shape: these tests are written for three shots, two melts (Smoke and Melt), an effigy and a circle");
+if (drip.kind !== "projectile" || candle.kind !== "projectile" || shortWick.kind !== "projectile" || melt.kind !== "melt" || seal.kind !== "counter" || jinx.kind !== "projectile" || effigy.kind !== "effigy" || command.kind !== "circle") {
+  throw new Error("Tenebra's kit changed shape: these tests are written for three shots, a melt, a counter, an effigy and a circle");
 }
 const ring = command;
 const doom = candle.onHit.status!.find((st) => st.id === "doom")!;
@@ -135,7 +135,7 @@ const shortDoom = shortWick.onHit.status!.find((st) => st.id === "doom")!;
 const hex = jinx.onHit.status!.find((st) => st.id === "jinx")!;
 const feed = drip.onHit.feedsDoom!;
 const burst = doom.amount!;
-const thrown = doom.throws!.distance;
+const drain = doom.drain!;
 
 /** Lights Tenebra's candle over the enemy as her Hex Candle would, without the shot. */
 const light = (s: Scene, on: ChampionUnit = s.b, spec = doom) => applyStatus(ctxOf(s.state), on, spec, { source: s.a });
@@ -172,13 +172,17 @@ describe("Tenebra's numbers", () => {
     expect(hex.fizzle!.silence).toBeLessThanOrEqual(1.2);
     expect(shortDoom.duration).toBeLessThan(doom.duration);
     expect(shortDoom.amount).toBe(doom.amount);
-    // The glide is covered from end to end.
-    expect(smoke.self!.find((st) => st.id === "unstoppable")!.duration).toBeGreaterThanOrEqual(smoke.duration);
+    expect(shortDoom.drain).toBe(doom.drain);
+    // Whoever lights it, it is the same candle: the seal's is the Hex Candle's, and fills it as the drips feed it.
+    expect(seal.punish.status).toEqual([doom]);
+    expect(seal.punish.fillsDoom).toEqual(feed);
+    // Nothing reaches the puddle: it is no wisp to be hit on the way.
+    expect(melt.invulnerable).not.toBe(false);
   });
 });
 
 describe("Hex Candle: a clock over the head", () => {
-  it("burns down and bursts: its damage, and the bearer is thrown straight away from where Tenebra stands at that moment", () => {
+  it("burns out: its damage on the bearer, half of it back to Tenebra as health, and nobody is moved", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);
@@ -186,43 +190,41 @@ describe("Hex Candle: a clock over the head", () => {
     const hit = s.until(() => hasStatus(s.b, "doom"));
     expect(damageTo(hit, s.b)).toBeCloseTo(candle.onHit.damage);
     expect(statusOf(s.b, "doom")!.source).toBe(s.a.id);
-    // She walks round her victim while it burns: the throw comes from where she is when it goes off, not from where she shot.
-    place(s.a, 0, 9);
+    // Hurt, with room under her heal cap.
+    s.a.hp = s.a.maxHp - 40;
+    s.a.healCap = s.a.maxHp;
     const ev = s.until((e) => of(e, "doomBurst").length > 0, doom.duration + 0.2);
-    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, source: s.a.id, snuffed: false, thrown: true });
+    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, source: s.a.id, snuffed: false });
     expect(damageTo(ev, s.b)).toBeCloseTo(burst);
+    expect(of(ev, "heal").filter((e) => e.unit === s.a.id).map((e) => e.amount)).toEqual([burst * drain]);
     expect(hasStatus(s.b, "doom")).toBe(false);
-    s.run(doom.throws!.duration + 0.1);
-    expect(s.b.x).toBeCloseTo(0, 1);
-    expect(s.b.z).toBeCloseTo(4.5 - thrown, 1);
+    s.run(0.3);
+    expect(s.b.forced).toBeNull();
+    expect(s.b.x).toBeCloseTo(0, 5);
   });
 
-  it("the throw is a shove like any other: into a wall it is a slam", () => {
+  it("a fed candle heals her as much more as it hurts more", () => {
     const s = scene();
-    place(s.a, -1, 1.5);
-    place(s.b, 5.5, 1.5);
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
     light(s);
-    const ev = s.run(doom.duration + 0.5);
-    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
-    expect(damageTo(ev, s.b)).toBeCloseTo(burst + rules.slam.damage);
-    expect(of(ev, "status").some((e) => e.unit === s.b.id && e.status === "stun")).toBe(true);
-    expect(s.b.x).toBeLessThan(7);
+    statusOf(s.b, "doom")!.amount = burst + feed.times * feed.damage;
+    s.a.hp = s.a.maxHp - 40;
+    s.a.healCap = s.a.maxHp;
+    const ev = s.run(doom.duration + 0.2);
+    expect(of(ev, "heal").filter((e) => e.unit === s.a.id).map((e) => e.amount)).toEqual([(burst + feed.times * feed.damage) * drain]);
   });
 
-  it("only burns when Tenebra cannot cast at that moment: stunned or silenced, there is no throw", () => {
-    for (const held of ["stun", "silence"] as const) {
-      const s = scene();
-      place(s.a, -6, 4.5);
-      place(s.b, 0, 4.5);
-      light(s);
-      s.run(doom.duration - 0.2);
-      setStatus(s.a, held, { time: 1 });
-      const ev = s.run(0.5);
-      expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, thrown: false });
-      expect(damageTo(ev, s.b)).toBeCloseTo(burst);
-      expect(s.b.forced).toBeNull();
-      expect(s.b.x).toBeCloseTo(0, 5);
-    }
+  it("heals nobody when Tenebra is dead as it goes off", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    light(s);
+    s.run(doom.duration - 0.2);
+    hurt(ctxOf(s.state), s.a, s.a.hp + 50, s.b);
+    expect(s.a.dead).toBe(true);
+    const ev = s.run(0.5);
+    expect(of(ev, "heal").filter((e) => e.unit === s.a.id)).toEqual([]);
   });
 
   it("a cleanse snuffs it for nothing: Tala's Overwind", () => {
@@ -232,25 +234,28 @@ describe("Hex Candle: a clock over the head", () => {
     s.press(0, "secondary", 0, 4.5);
     s.until(() => hasStatus(s.b, "doom"));
     const hp = s.b.hp;
+    s.a.hp = s.a.maxHp - 40;
     s.press(1, "q", 0, 9);
     const ev = s.run(doom.duration + 0.5);
     expect(fired(ev, s.b)).toEqual(["tally.overwind"]);
     expect(of(ev, "doomBurst")).toEqual([]);
     expect(s.b.hp).toBe(hp);
-    expect(s.b.forced).toBeNull();
+    expect(of(ev, "heal").filter((e) => e.unit === s.a.id)).toEqual([]);
   });
 
-  it("an invulnerable bearer is not burnt, and not thrown: the candle only goes out (ADR 0047)", () => {
+  it("an invulnerable bearer is not burnt, and she is not healed: the candle only goes out (ADR 0047)", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);
     light(s);
+    s.a.hp = s.a.maxHp - 40;
+    s.a.healCap = s.a.maxHp;
     s.run(doom.duration - 0.2);
     setStatus(s.b, "invulnerable", { time: 1 });
     const ev = s.run(0.5);
-    expect(of(ev, "doomBurst").map((e) => ({ unit: e.unit, outlived: e.outlived, thrown: e.thrown }))).toEqual([{ unit: s.b.id, outlived: true, thrown: false }]);
+    expect(of(ev, "doomBurst").map((e) => ({ unit: e.unit, outlived: e.outlived }))).toEqual([{ unit: s.b.id, outlived: true }]);
     expect(damageTo(ev, s.b)).toBe(0);
-    expect(s.b.x).toBeCloseTo(0, 5);
+    expect(of(ev, "heal").filter((e) => e.unit === s.a.id)).toEqual([]);
   });
 
   it("Short Wick: the same candle burns down in half the time, for a quarter of the bar", () => {
@@ -265,7 +270,7 @@ describe("Hex Candle: a clock over the head", () => {
     expect(statusOf(s.b, "doom")!.total).toBe(shortDoom.duration);
     expect(of(s.run(shortDoom.duration - 0.2), "doomBurst")).toEqual([]);
     const ev = s.run(0.4);
-    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, thrown: true });
+    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, snuffed: false });
     expect(damageTo(ev, s.b)).toBeCloseTo(burst);
   });
 });
@@ -316,43 +321,88 @@ describe("Drip: wax on the candle", () => {
   });
 });
 
-describe("Smoke: Battlerite's Burrow", () => {
-  it("throws off a slow, runs twice as fast, nothing shoves it, but it can be hit", () => {
+describe("Melt: Battlerite's Burrow, in wax", () => {
+  it("sinks: invulnerable (nothing hurts, holds or shoves it), throws off a slow, and runs", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 12, -12);
     applyStatus(ctxOf(s.state), s.a, { id: "slow", duration: 3, amount: 0.4 }, { source: s.b });
     s.press(0, "mobility", 0, 4.5);
     s.run(TICK_DT * 2);
-    expect(s.a.melt).not.toBeNull();
+    expect(s.a.melt?.slot).toBe("mobility");
     expect(hasStatus(s.a, "slow")).toBe(false);
-    expect(hasStatus(s.a, "unstoppable")).toBe(true);
-    expect(hasStatus(s.a, "invulnerable")).toBe(false);
+    expect(hasStatus(s.a, "invulnerable")).toBe(true);
+    const hp = s.a.hp;
+    expect(hurt(ctxOf(s.state), s.a, 10, s.b)).toBe(false);
+    expect(s.a.hp).toBe(hp);
     knock(ctxOf(s.state), s.a, 0, 1, 3, 0.2, s.b);
     expect(s.a.forced).toBeNull();
-    const hp = s.a.hp;
-    hurt(ctxOf(s.state), s.a, 10, s.b);
-    expect(s.a.hp).toBe(hp - 10);
-    // A second of running: about twice a walk.
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 1 }, { source: s.b });
+    expect(hasStatus(s.a, "stun")).toBe(false);
+    // Half a second of running: faster than a walk, by its multiplier.
     const x = s.a.x;
     s.inputs[0]!.move = { x: 1, z: 0 };
-    s.run(1);
-    expect(s.a.x - x).toBeGreaterThan(rules.movement.speed * smoke.moveMultiplier * 0.85);
+    s.run(0.5);
+    expect(s.a.x - x).toBeGreaterThan(0.5 * rules.movement.speed * melt.moveMultiplier * 0.85);
     expect(s.a.melt).not.toBeNull();
   });
 
-  it("re-forms when its time is up: its blow and a short stun on who stands close", () => {
+  it("runs as far as its time and multiplier say, past a champion in her way", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 1.5, 4.5);
+    s.press(0, "mobility", 20, 4.5);
+    s.inputs[0]!.move = { x: 1, z: 0 };
+    s.run(melt.duration);
+    const walked = s.a.x;
+    expect(walked).toBeGreaterThan(melt.duration * rules.movement.speed * melt.moveMultiplier - 0.8);
+    expect(walked).toBeLessThan(melt.duration * rules.movement.speed * melt.moveMultiplier + 0.1);
+    expect(walked).toBeGreaterThan(s.b.x);
+    expect(s.b.x).toBeCloseTo(1.5, 5);
+  });
+
+  it("can do nothing under the floor: a button pressed there does not start", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 12, -12);
+    s.press(0, "mobility", 0, 4.5);
+    s.run(TICK_DT * 2);
+    s.press(0, "primary", 5, 4.5);
+    const ev = s.run(0.3);
+    expect(started(ev, s.a)).toEqual([]);
+    expect(s.a.melt).not.toBeNull();
+  });
+
+  it("rises: roots who stands near, hurts nobody, and sets off her candle on them", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, -4.5, 4.5);
+    light(s);
     s.press(0, "mobility", 0, 4.5);
-    const ev = s.run(smoke.duration + 0.1);
+    const ev = s.run(melt.duration + 0.1);
     expect(s.a.melt).toBeNull();
-    expect(of(ev, "damage").filter((e) => e.target === s.b.id).reduce((n, e) => n + e.amount, 0)).toBe(smoke.onRise.damage);
-    expect(of(ev, "status").some((e) => e.unit === s.b.id && e.status === "stun")).toBe(true);
+    expect(of(ev, "rise")[0]).toMatchObject({ unit: s.a.id, radius: melt.radius });
+    expect(statusTime(s.b, "root")).toBeGreaterThan(0.6);
+    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, snuffed: true });
+    // The candle's burst is the only damage: the rise itself is a touch.
+    expect(damageTo(ev, s.b)).toBeCloseTo(burst);
+    expect(hasStatus(s.b, "doom")).toBe(false);
   });
 
-  it("its button again re-forms at once, but not in the first moment", () => {
+  it("leaves a candle burning on whoever is out of the rise's reach", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 6, 4.5);
+    light(s);
+    s.press(0, "mobility", 0, 4.5);
+    const ev = s.run(melt.duration + 0.1);
+    expect(of(ev, "rise")).toHaveLength(1);
+    expect(of(ev, "doomBurst")).toEqual([]);
+    expect(hasStatus(s.b, "doom")).toBe(true);
+    expect(hasStatus(s.b, "root")).toBe(false);
+  });
+
+  it("its button again rises at once, but not in the first moment, and the invulnerability goes with it", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 12, -12);
@@ -362,97 +412,27 @@ describe("Smoke: Battlerite's Burrow", () => {
     s.run(TICK_DT * 2);
     expect(s.a.melt).not.toBeNull();
     // Read as a second press of her Space: there, and not open yet.
-    expect(secondPressOf(s.a)).toMatchObject({ slot: "mobility", window: smoke.duration, open: false });
-    s.run(smoke.recastAfter!);
+    expect(secondPressOf(s.a)).toMatchObject({ slot: "mobility", window: melt.duration, open: false });
+    // (The early press may be held and played as soon as it is taken: one rise either way.)
+    const ev = s.run(melt.recastAfter!);
     s.press(0, "mobility", 0, 4.5);
-    s.run(TICK_DT * 2);
+    ev.push(...s.run(TICK_DT * 2));
     expect(s.a.melt).toBeNull();
-    // Out of the smoke, out of what the smoke gave her: she can be shoved again at once.
-    expect(hasStatus(s.a, "unstoppable")).toBe(false);
+    expect(of(ev, "rise")).toHaveLength(1);
+    expect(hasStatus(s.a, "invulnerable")).toBe(false);
   });
 
-  it("the time she can still re-form sooner is read as a second press of her Space, open after its first moment", () => {
+  it("the time she can still rise sooner is read as a second press of her Space, open after its first moment", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 12, -12);
     s.press(0, "mobility", 0, 4.5);
     s.run(TICK_DT * 2);
     expect(secondPressOf(s.a)?.open).toBe(false);
-    s.run(smoke.recastAfter!);
+    s.run(melt.recastAfter!);
     const again = secondPressOf(s.a)!;
     expect(again.open).toBe(true);
-    expect(again.left).toBeCloseTo(smoke.duration - smoke.recastAfter! - TICK_DT * 2, 1);
-  });
-
-  it("is played by her bot: a match against a diver sees it", () => {
-    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "wick", controller: "bot" }, { champion: "grakk", controller: "bot" }] });
-    const me = state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 0)!;
-    let used = false;
-    for (let t = 0; t < 90 / TICK_DT && state.phase !== "matchEnd" && !used; t++) {
-      used = step(state, [null, null]).some((e) => e.t === "abilityFire" && e.unit === me.id && e.abilityId === smoke.id);
-    }
-    expect(used).toBe(true);
-  }, 30_000);
-
-  it("is a way out: a root holds it back, as it does any mobility, and Melt is still free", () => {
-    const s = scene();
-    place(s.a, -6, 4.5);
-    place(s.b, 12, -12);
-    applyStatus(ctxOf(s.state), s.a, { id: "root", duration: 2 }, { source: s.b });
-    s.press(0, "mobility", 0, 4.5);
-    s.run(TICK_DT * 2);
-    expect(s.a.melt).toBeNull();
-    s.press(0, "q", 0, 4.5);
-    s.run(TICK_DT * 2);
-    expect(s.a.melt?.slot).toBe("q");
-  });
-});
-
-describe("Melt: a puddle nothing reaches", () => {
-  it("is invulnerable and can do nothing for its time, then rises: who stands near is disarmed and slowed, and not hurt", () => {
-    const s = scene();
-    place(s.a, 0, 4.5);
-    place(s.b, 1.6, 4.5);
-    const hp = { a: s.a.hp, b: s.b.hp };
-    s.press(0, "q", 5, 4.5);
-    let ev = s.run(TICK_DT * 2);
-    expect(of(ev, "melt")).toHaveLength(1);
-    expect(s.a.melt).not.toBeNull();
-    expect(hasStatus(s.a, "invulnerable")).toBe(true);
-    expect(hurt(ctxOf(s.state), s.a, 30, s.b, { from: s.b })).toBe(false);
-    knock(ctxOf(s.state), s.a, 1, 0, 3, 0.2, s.b);
-    expect(s.a.forced).toBeNull();
-    // A button pressed in the puddle does not start there.
-    s.press(0, "primary", 5, 4.5);
-    ev = s.run(melt.duration - 0.2);
-    expect(started(ev, s.a)).toEqual([]);
-    expect(of(ev, "rise")).toEqual([]);
-    ev = s.run(0.3);
-    expect(of(ev, "rise")[0]).toMatchObject({ unit: s.a.id, atCompanion: false, radius: melt.radius });
-    expect(s.a.melt).toBeNull();
-    expect(hasStatus(s.a, "invulnerable")).toBe(false);
-    expect(s.a.hp).toBe(hp.a);
-    expect(s.b.hp).toBe(hp.b);
-    expect(statusTime(s.b, "disarm")).toBeGreaterThan(1.3);
-    expect(hasStatus(s.b, "slow")).toBe(true);
-    // Disarmed: his basic attack does not start.
-    s.press(1, "primary", 0, 4.5);
-    expect(started(s.run(0.2), s.b)).toEqual([]);
-  });
-
-  it("crawls at a share of her walk and slips past a champion in her way", () => {
-    const s = scene();
-    place(s.a, 0, 4.5);
-    place(s.b, 1.5, 4.5);
-    s.press(0, "q", 5, 4.5);
-    s.inputs[0]!.move = { x: 1, z: 0 };
-    s.run(melt.duration);
-    const walked = s.a.x;
-    expect(walked).toBeGreaterThan(melt.duration * rules.movement.speed * melt.moveMultiplier - 0.6);
-    expect(walked).toBeLessThan(melt.duration * rules.movement.speed * melt.moveMultiplier + 0.1);
-    // Past him, and he was not pushed.
-    expect(walked).toBeGreaterThan(s.b.x);
-    expect(s.b.x).toBeCloseTo(1.5, 5);
+    expect(again.left).toBeCloseTo(melt.duration - melt.recastAfter! - TICK_DT * 2, 1);
   });
 
   it("rises at her Snuffer when it is out within reach, and where she is when it is too far", () => {
@@ -460,21 +440,105 @@ describe("Melt: a puddle nothing reaches", () => {
     place(s.a, -4, 4.5);
     place(s.b, 0, -12);
     drawCircle(s, 3, 4.5);
-    s.press(0, "q", 0, 0);
+    s.press(0, "mobility", 0, 0);
     const ev = s.run(melt.duration + 0.1);
     expect(of(ev, "rise")[0]).toMatchObject({ atCompanion: true });
-    expect(s.a.x).toBeCloseTo(s.pet.x, 5);
-    expect(s.a.z).toBeCloseTo(s.pet.z, 5);
     expect(Math.hypot(s.a.x - 3, s.a.z - 4.5)).toBeLessThan(0.1);
 
     const far = scene();
     place(far.a, -4, 4.5);
     place(far.b, 0, -12);
     drawCircle(far, 3, 4.5);
-    place(far.a, -9, 4.5);
-    far.press(0, "q", 0, 0);
+    place(far.a, -12, 4.5);
+    far.press(0, "mobility", 0, 0);
     expect(of(far.run(melt.duration + 0.1), "rise")[0]).toMatchObject({ atCompanion: false });
-    expect(far.a.x).toBeCloseTo(-9, 5);
+  });
+
+  it("is a way out: a root holds it back, as it does any mobility", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 12, -12);
+    applyStatus(ctxOf(s.state), s.a, { id: "root", duration: 2 }, { source: s.b });
+    s.press(0, "mobility", 0, 4.5);
+    s.run(TICK_DT * 2);
+    expect(s.a.melt).toBeNull();
+  });
+
+  it("is played by her bot: a match against a diver sees it", () => {
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "wick", controller: "bot" }, { champion: "grakk", controller: "bot" }] });
+    const me = state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 0)!;
+    let used = false;
+    for (let t = 0; t < 90 / TICK_DT && state.phase !== "matchEnd" && !used; t++) {
+      used = step(state, [null, null]).some((e) => e.t === "abilityFire" && e.unit === me.id && e.abilityId === melt.id);
+    }
+    expect(used).toBe(true);
+  }, 30_000);
+});
+
+describe("Wax Seal: whoever strikes it gets a candle", () => {
+  /** Tenebra raises her seal and stands in it. */
+  const raiseSeal = (s: Scene) => {
+    s.press(0, "q", 0, 0);
+    s.run(TICK_DT * 2);
+    expect(hasStatus(s.a, "counter")).toBe(true);
+  };
+
+  it("holds her in place for its time", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 12, -12);
+    raiseSeal(s);
+    s.inputs[0]!.move = { x: 1, z: 0 };
+    s.run(seal.duration - 0.1);
+    expect(s.a.x).toBeCloseTo(-6, 1);
+    expect(hasStatus(s.a, "counter")).toBe(true);
+    s.run(0.3);
+    expect(hasStatus(s.a, "counter")).toBe(false);
+  });
+
+  it("blocks the next direct hit, and lights her candle on the attacker, however far away it stood", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 6, 4.5);
+    raiseSeal(s);
+    const hp = s.a.hp;
+    const ctx = ctxOf(s.state);
+    expect(hurt(ctx, s.a, 20, s.b, { from: s.b })).toBe(false);
+    expect(s.a.hp).toBe(hp);
+    expect(of(ctx.events, "counter")[0]).toMatchObject({ unit: s.a.id, attacker: s.b.id });
+    expect(statusOf(s.b, "doom")).toMatchObject({ amount: burst, source: s.a.id });
+    expect(statusOf(s.b, "doom")!.fed ?? 0).toBe(0);
+    // Spent: the next blow lands. Nothing of hers is empowered.
+    expect(hasStatus(s.a, "counter")).toBe(false);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+  });
+
+  it("fills a candle already burning on the attacker: every feed left at once, and its clock runs on", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    light(s);
+    applyOnHit(ctxOf(s.state), s.b, drip.onHit, s.a, s.b.x - 1, s.b.z);
+    s.run(1);
+    const left = statusOf(s.b, "doom")!.time;
+    raiseSeal(s);
+    const ctx = ctxOf(s.state);
+    hurt(ctx, s.a, 10, s.b, { from: s.b });
+    const lit = statusOf(s.b, "doom")!;
+    expect(lit.fed).toBe(feed.times);
+    expect(lit.amount).toBe(burst + feed.times * feed.damage);
+    expect(lit.time).toBeLessThanOrEqual(left);
+    expect(of(ctx.events, "doomFed").map((e) => e.fed)).toEqual([feed.times]);
+  });
+
+  it("a ground strike comes from below it: no candle", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    raiseSeal(s);
+    const ctx = ctxOf(s.state);
+    expect(hurt(ctx, s.a, 10, s.b, { from: s.b, ground: true })).toBe(true);
+    expect(hasStatus(s.b, "doom")).toBe(false);
   });
 });
 
@@ -565,19 +629,20 @@ describe("Jinx: a trap for the next button", () => {
     expect(s.b.cooldowns.companion).toBeCloseTo(hex.fizzle!.cooldown, 1);
   });
 
-  it("snuffs her candle on its bearer at once: the burst and the throw, now", () => {
+  it("snuffs her candle on its bearer at once: the burst and its heal, now", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);
     light(s);
+    s.a.hp = s.a.maxHp - 40;
+    s.a.healCap = s.a.maxHp;
     s.press(0, "e", 0, 4.5);
     const ev = s.until((e) => of(e, "doomBurst").length > 0, 1);
-    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, snuffed: true, thrown: true });
+    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, snuffed: true });
     expect(damageTo(ev, s.b)).toBeCloseTo(jinx.onHit.damage + burst);
+    expect(of(ev, "heal").filter((e) => e.unit === s.a.id).map((e) => e.amount)).toEqual([burst * drain]);
     expect(hasStatus(s.b, "doom")).toBe(false);
     expect(hasStatus(s.b, "jinx")).toBe(true);
-    s.run(doom.throws!.duration + 0.1);
-    expect(s.b.x).toBeCloseTo(thrown, 1);
     // It went off once: nothing is left to burn down.
     expect(of(s.run(doom.duration), "doomBurst")).toEqual([]);
   });
@@ -925,7 +990,7 @@ describe("Tenebra in a match", () => {
     raise(s);
     light(s);
     curse(s);
-    s.press(0, "q", 0, 0);
+    s.press(0, "mobility", 0, 0);
     s.run(0.2);
     const copy = JSON.parse(JSON.stringify(s.state)) as MatchState;
     const inputs = s.inputs.map(() => emptyInput());
@@ -968,11 +1033,10 @@ describe("Tenebra in a match", () => {
     expect(ai.jinxSeen).toBe(false);
   });
 
-  it("Tenebra's bot plays her kit in whole matches: the candle, the drip that feeds it, the jinx, the circle, the puddle", () => {
+  it("Tenebra's bot plays her kit in whole matches: the candle, the drip that feeds it, the jinx, the circle, the melt", () => {
     const seen = new Set<string>();
     let fed = 0;
     let bursts = 0;
-    let thrownOnce = false;
     for (const foe of ["grakk", "pyra", "cairn"]) {
       const state = createMatch({ testGround: true, seed: 11, mode: "duel", players: [{ champion: "wick", controller: "bot" }, { champion: foe, controller: "bot" }] });
       const me = championOfTeam(state, 0);
@@ -980,16 +1044,12 @@ describe("Tenebra in a match", () => {
         for (const e of step(state, [null, null])) {
           if (e.t === "abilityFire" && e.unit === me.id) seen.add(e.abilityId);
           if (e.t === "doomFed" && e.source === me.id) fed++;
-          if (e.t === "doomBurst" && e.source === me.id) {
-            bursts++;
-            thrownOnce ||= e.thrown;
-          }
+          if (e.t === "doomBurst" && e.source === me.id) bursts++;
         }
       }
     }
     for (const id of [drip.id, candle.id, jinx.id, melt.id, wick.abilities.companion!.id]) expect(seen.has(id), id).toBe(true);
     expect(fed).toBeGreaterThan(0);
     expect(bursts).toBeGreaterThan(0);
-    expect(thrownOnce).toBe(true);
   }, 60_000);
 });

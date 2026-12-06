@@ -1,4 +1,5 @@
 import { snuffer } from "../companions.ts";
+import type { StatusSpec } from "../statuses.ts";
 import type { Champion, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
@@ -8,17 +9,26 @@ const SOOT = "#5b4a3a";
 const HEX = "#9dff00";
 
 /**
- * A candle witch, a hexer. She puts a clock on the enemy: a candle over their head that bursts and throws them when it
- * burns down, a circle round their feet they must not cross, a jinx on their next button; then she waits for the
- * mistake. Her damage is low and comes late: the candle's burst (fed by her drips, snuffed early by her jinx) and
- * whatever wall she has lined up behind its bearer. Weak to whoever is on top of her: her one defence takes her out of
- * the fight for a second and hurts nobody, her escape is short, and a cleanse puts her candle out.
+ * Her candle, whoever lights it (Hex Candle, Wax Seal): three seconds over the head, then it burns out for 16 damage
+ * (more if it was fed), and half of what it deals comes back to her as health. It moves nobody (the owner's call, 6
+ * December 2026: a candle that threw its bearer did not fit her).
+ */
+const CANDLE = { id: "doom", duration: 3, amount: 16, drain: 0.5 } as const satisfies StatusSpec;
+/** What one drop of wax adds to her candle, and how many it takes: Drip feeds it a drop at a time, Wax Seal all at once. */
+const FEED = { damage: 4, times: 3 } as const;
+
+/**
+ * A candle witch, a hexer. She puts a clock on the enemy: a candle over their head that burns their health into hers, a
+ * circle round their feet they must not cross, a jinx on their next button; then she waits for the mistake. Her damage
+ * is low and comes late: the candle's burst (fed by her drips, filled by her seal, set off early by her jinx or her
+ * rise). She moves nobody. Weak to whoever is on top of her once her melt is spent: her seal holds her in place and
+ * only lights a candle, and a cleanse puts the candle out.
  */
 export const wick: Champion = {
   id: "wick",
   name: "Tenebra",
   role: "Candle witch · hexer",
-  blurb: "Puts a clock on you: a candle that bursts and throws, a circle you must not cross, a jinx on your next button. Then she waits for the mistake.",
+  blurb: "Puts a clock on you: a candle that burns your health into hers, a circle you must not cross, a jinx on your next button. Then she waits.",
   playable: true,
   stats: { hp: 175, radius: 0.7 },
   color: WAX,
@@ -40,7 +50,7 @@ export const wick: Champion = {
       range: 10.5,
       // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
       radius: 0.4,
-      onHit: { damage: 10, feedsDoom: { damage: 4, times: 3 } },
+      onHit: { damage: 10, feedsDoom: FEED },
       visual: { core: "#fff6dc", glow: WAX, size: 0.14 },
       cratePush: 1,
       color: WAX,
@@ -51,7 +61,7 @@ export const wick: Champion = {
         kind: "projectile",
         id: "wick.hexCandle",
         name: "Hex Candle",
-        description: "Lights a candle over the enemy it hits ({12 m}): {6 damage} and [doom] for {3 s}. Then it bursts: {16 damage}; if she can cast then, they are thrown {3.5 m} away from her.",
+        description: "Lights a candle over the enemy it hits ({12 m}): {6 damage} and [doom] for {3 s}. Then it burns out: {16 damage}, and she heals {50%} of it.",
         icon: "hexCandle",
         cooldown: 7.5,
         castTime: 0.6,
@@ -59,9 +69,8 @@ export const wick: Champion = {
         speed: 36,
         range: 12,
         radius: 0.4,
-        // The clock: three seconds for both of them to walk. Where she stands when it runs out is where it throws from,
-        // and if she cannot cast then (stunned, silenced, dead) it only burns.
-        onHit: { damage: 6, status: [{ id: "doom", duration: 3, amount: 16, throws: { distance: 3.5, duration: 0.25 } }] },
+        // The clock: three seconds to feed it, fill it or set it off early, while its bearer looks for a cleanse.
+        onHit: { damage: 6, status: [CANDLE] },
         visual: { core: "#fff6dc", glow: FLAME, size: 0.24, heavy: true },
         cratePush: 2,
         // Shot at her Snuffer, it is stamped on everyone the circle holds.
@@ -73,44 +82,47 @@ export const wick: Champion = {
         id: "wick.hexCandle.ex",
         name: "Short Wick",
         description: "As *Hex Candle*, but [doom] lasts {1.5 s}.",
-        onHit: { damage: 6, status: [{ id: "doom", duration: 1.5, amount: 16, throws: { distance: 3.5, duration: 0.25 } }] },
+        onHit: { damage: 6, status: [{ ...CANDLE, duration: 1.5 }] },
       },
     ),
     mobility: {
       kind: "melt",
-      id: "wick.smoke",
-      name: "Smoke",
-      description: "Turns to smoke for {1.75 s}: twice as fast, [unstoppable], cannot cast; slows and roots come off. Re-forming: {14 damage}, [stun] {0.25 s} within {2.5 m}. Press again to re-form sooner.",
-      icon: "smoke",
-      // Battlerite's Burrow, the owner's pick (4 December 2026): a long way out, not a hop. It was a 0.35 s glide on 7 s.
-      cooldown: 8,
-      duration: 1.75,
-      moveMultiplier: 2,
+      id: "wick.melt",
+      name: "Melt",
+      description: "Sinks into a puddle of wax for {1.2 s}: [invulnerable], runs under the floor; slows and roots come off. Rising: [root] {0.8 s} within {2.5 m}, and her *Hex Candle* on them bursts.",
+      icon: "melt",
+      // Battlerite's Burrow (Thorn's), the owner's call of 6 December 2026: her Q's puddle moved to Space and took the
+      // run of the Smoke it replaced, shorter (13.5 m, where the Smoke ran 23 m) now that nothing reaches it.
+      // Invulnerable rather than immaterial: ADR 0047 holds immaterial frames to a moment (0.5 s at most), and this is
+      // the whole time under the floor.
+      cooldown: 9,
+      duration: 1.2,
+      moveMultiplier: 1.7,
       radius: 2.5,
-      onRise: { damage: 14, status: [{ id: "stun", duration: 0.25 }] },
-      // A wisp, not a puddle: it can be hit on the way, but nothing shoves, pulls or holds it.
-      invulnerable: false,
+      // A touch, not a blow: the wax sets on whoever stands over the puddle, and her candle on them goes off.
+      onRise: { damage: 0, status: [{ id: "root", duration: 0.8 }], snuffsDoom: true },
+      companionRise: 10,
       frees: true,
       recastAfter: 0.25,
-      self: [{ id: "unstoppable", duration: 1.75 }],
-      color: "#cfc6b4",
+      color: WAX,
       sfx: { fire: "blink" },
     },
     q: {
-      kind: "melt",
-      id: "wick.melt",
-      name: "Melt",
-      description: "Sinks into a puddle of wax for {0.9 s}: [invulnerable], crawls. Rising: enemies within {2.5 m} get [disarm] {1.6 s} and a fading {30%} [slow]. Rises at her *Snuffer* if it is within {10 m}.",
-      icon: "melt",
+      kind: "counter",
+      id: "wick.waxSeal",
+      name: "Wax Seal",
+      description: "Stands still in a [counter] stance for {1 s}. The next direct hit is blocked, and the attacker gets her *Hex Candle*; one already burning on them is fed {3} times at once.",
+      icon: "waxSeal",
       cooldown: 10,
-      duration: 0.9,
-      moveMultiplier: 0.6,
-      radius: 2.5,
-      // A touch, not a blow: it takes the next swing out of whoever stood over the puddle, and hurts nobody.
-      onRise: { damage: 0, status: [{ id: "disarm", duration: 1.6 }, { id: "slow", amount: 0.3, duration: 1, fading: true }] },
-      companionRise: 10,
+      duration: 1,
+      // She stands like a candle: nothing else holds her in place, and nothing else is so plain to see.
+      moveMultiplier: 0,
+      // Whoever broke the seal, from wherever they struck it: further than any shot in the game flies (17 m).
+      punishRange: 18,
+      punish: { damage: 0, status: [CANDLE], fillsDoom: FEED },
+      empowerDuration: 0,
       color: WAX,
-      sfx: { fire: "counter_stance" },
+      sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },
     e: {
       kind: "projectile",

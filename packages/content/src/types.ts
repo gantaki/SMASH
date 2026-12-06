@@ -108,8 +108,14 @@ export interface OnHit {
    */
   feedsDoom?: { damage: number; times: number };
   /**
+   * Feeds a `doom` the same champion had on the target before this hit to the full at once: every feed of `damage`
+   * left of its `times` (as if that many shots with `feedsDoom` had landed). A doom this same hit puts on is not fed:
+   * on a target without one, only the hit's own statuses land (Wax Seal lights a candle, or fills the one burning).
+   */
+  fillsDoom?: { damage: number; times: number };
+  /**
    * Snuffs a `doom` the same champion put on the target: it goes off at once, as if its time had run out (its damage,
-   * and its throw if it has one), instead of when it burns down.
+   * and what goes with it), instead of when it burns down.
    */
   snuffsDoom?: boolean;
   /**
@@ -928,7 +934,7 @@ export interface MeltAbility extends AbilityCommon {
   radius: number;
   onRise: OnHit;
   companionRise?: number;
-  /** False: it can be hit on the way (a wisp of smoke, not a puddle under the floor). Invulnerable when left out. */
+  /** False: it can be hit on the way (a wisp, not a puddle under the floor). Invulnerable when left out. */
   invulnerable?: boolean;
   /** Going under throws off what holds back its walk (a slow, a root, a ground, adrift): Battlerite's Burrow. */
   frees?: boolean;

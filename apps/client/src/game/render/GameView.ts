@@ -2322,11 +2322,9 @@ export class GameView {
             this.sound("cast_cancel", e.x, e.z, 0.5);
             break;
           }
-          // The candle goes off over the head; thrown, a ring runs out from where the witch stood, the way it throws.
+          // The candle goes off over the head (the health it drains back to the witch is the heal event's to show).
           p.emit(e.x, 2.6, e.z, { n: 46, spd: 6, up: 0.5, col: WAX[0], col2: FLAME[1], life: 0.55, size: 0.5, drag: 2.5, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.6, 0xffb347, 0.3, true);
-          const away = Math.hypot(e.x - e.fromX, e.z - e.fromZ);
-          if (e.thrown && away > 1e-6) p.emit(e.x, 1, e.z, { n: 16, spd: 7, dx: (e.x - e.fromX) / away, dz: (e.z - e.fromZ) / away, cone: 0.5, col: FLAME[0], col2: FLAME[1], life: 0.35, size: 0.4, drag: 2 });
           this.sound("fire_explosion", e.x, e.z, 0.6);
           this.shakeAt(e.x, e.z, 0.25);
           break;
@@ -2334,11 +2332,9 @@ export class GameView {
         case "melt": {
           const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
-          // Into wax (Melt) or into smoke (Smoke, a melt she runs in): the smoke goes up instead of down.
-          const smoke = e.abilityId === SMOKE_ID;
-          const [c1, c2] = smoke ? SMOKE : WAX;
-          p.emit(e.x, 0.9, e.z, { n: 24, spd: 1.5, vy: smoke ? 2 : -2, col: c1, col2: c2, life: smoke ? 0.7 : 0.4, size: 0.4, jit: 0.5 });
-          fx.wave(e.x, e.z, 1.1, smoke ? 0xcfc6b4 : 0xf3e3b3, 0.3);
+          // Into wax: it runs down into the floor.
+          p.emit(e.x, 0.9, e.z, { n: 24, spd: 1.5, vy: -2, col: WAX[0], col2: WAX[1], life: 0.4, size: 0.4, jit: 0.5 });
+          fx.wave(e.x, e.z, 1.1, 0xf3e3b3, 0.3);
           break;
         }
         case "rise": {
@@ -2497,9 +2493,6 @@ export class GameView {
 
 /** Tenebra's placeholder particles: wax, its flame, and the green of a jinx. */
 const WAX: [RGB, RGB] = [rgb("#f3e3b3"), rgb("#8a6f4a")];
-/** Tenebra's Smoke: a melt drawn as smoke, not wax (its colour is the ability's). */
-const SMOKE_ID = "wick.smoke";
-const SMOKE: [RGB, RGB] = [rgb("#cfc6b4"), rgb("#5d5850")];
 const FLAME: [RGB, RGB] = [rgb("#ffd27a"), rgb("#b3421a")];
 const HEX_GREEN: [RGB, RGB] = [rgb("#d8ff7a"), rgb("#3a6b00")];
 
