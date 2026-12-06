@@ -54,35 +54,13 @@ One rule: **stone, concrete and the hedges do not break; wood does, and so does 
 and a long round does not run out of things to slam into. The material is the rule a player sees, "wood breaks, stone
 stands", with no exceptions; and the barriers are cover a round should be able to open.
 
-**Slam.** A strong shove into something **hard** stuns for **0.6 s** and deals **10 damage**, whoever shoves: one rule,
-not a number on each ability (`rules.slam`). An ability changes it only where a stronger slam is its own mechanic (the Long
-Quill, which nails), and Hystrix's quills add to any slam he causes; `content.test.ts` holds the list. Pulls do not
-slam, except one that asks for it: a body Rosmar's Harpoon drags into his own Anchor (`pull.slamsIntoCompanion`).
-
-**Bump** ([ADR 0029](adr/0029-wood-gives.md)): **wood gives**. A strong shove into something **soft** stops the target
-with a **fading 60% slow over 0.6 s** and **5 damage**, **no stun** (`rules.bump`): enough to land the next shot, not
-to chain a combo. Hystrix's quills are driven in by a bump too, and their stun is then the only one.
-
-**Bounce.** Into something **springy** (a bumper): thrown back 4.5 m, no stun, no damage, credited to the shover.
-
-Slam, bump or bounce, the body deals **20 damage to what it was thrown into**, if that can break (a crate, a wooden
-barrier, a raised wall, a companion), and sends a crate off the way it was going (`rules.impact`).
-
-**Only a strong shove makes an impact** (ADR 0041). A shove of **fewer than 2.25 m** (`rules.impact.minShove`) is
-weak: what it runs into **only stops it**, takes nothing and is not sent off. The distance is the one its ability gives
-(after a `falloff`), not what Lune's light, adrift or the floor make of it, and it is where `{light}` ends in a
-description ([WRITING.md](WRITING.md)). **What carries or throws a body is always strong** (a charge's carry, Pinch
-Toss, Keelhaul). The weak shoves today: Rosmar's Belly Slide (2 m), a bumper's kick (2.2 m), the far end of Tala's
-Fanfire. A distance on the button can be known before pressing; the speed at the wall could not be read in a fight.
-
-**What is solid says what it is made of** (ADR 0041): besides the obstacle rows, the arena wall in `ARENA_WALL`, what
-an R leaves lying in its `CompanionDef.cover` (the Anchor, the Boulder, the Kimchi Jar hard; the Hoglet hard and
-spiked), an effigy in its ability; `BODY_IMPACT` turns a body into a slam, a bump or a bounce. A unit is solid only
-while it lies as cover. Of two things touched at once, the one the body is deepest into decides.
+What a shove into each body ends in (a slam into what is hard, a bump into what is soft, a bounce off a bumper;
+a weak shove under 2.25 m is only stopped) is one rule for every arena: [MECHANICS.md](MECHANICS.md) "Knockback and the
+slam".
 
 Every obstacle answers one question, **"what happens when a body is thrown into me?"**: a wall stuns, wood and hedges
 give, spikes hurt more, a bumper bounces, a crate flies on, a rift burns. A new arena object is a new answer to it, not
-a new system. How shoves play in a fight: [MECHANICS.md](MECHANICS.md) "Knockback and the slam".
+a new system.
 
 ## Fog of war
 
