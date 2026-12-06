@@ -10,6 +10,7 @@ import {
   veiledFrom,
   visibleTo,
   hasStatus,
+  immaterialPhase,
   championOfSlot,
   onField,
   champions,
@@ -54,7 +55,7 @@ import { finishPrograms, keepPrograms, warmEffects, warmHidden } from "./vfx/war
 import { keptPrograms, stageRenderer } from "./stage.ts";
 import { ReachPreview } from "./ReachPreview.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
-import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
+import { ChampionView, CompanionView, fainterLook, type Pose, type VeilLook } from "./Units.ts";
 import { anchorLine } from "./anchorLay.ts";
 import { characterModelStatus, loadCharacters, preloadMatchCharacters } from "./characters.ts";
 import { loadsSettled } from "./loadTracker.ts";
@@ -1022,10 +1023,17 @@ export class GameView {
     return this.fogOn(state) && u.kind === "champion" && !u.dead && !visibleTo(state, this.viewerTeam, u);
   }
 
-  /** A veiled champion that is drawn at all (the fog hides it when it is out of sight): see-through for its own side, a shimmer for an enemy close by. */
+  /**
+   * How see-through a champion that is drawn at all is (the fog hides it when it is out of sight): veiled, see-through
+   * for its own side and a shimmer for an enemy close by; in its immaterial frames (ADR 0046), faded out over a blink's
+   * wind-up and see-through on a dash, for both sides. A leap shows its frames by being up in the air.
+   */
   private veilLook(u: ChampionUnit): VeilLook {
-    if (!hasStatus(u, "veil") || u.dead) return "none";
-    return u.team === this.viewerTeam ? "ghost" : "shimmer";
+    if (u.dead) return "none";
+    const veil: VeilLook = !hasStatus(u, "veil") ? "none" : u.team === this.viewerTeam ? "ghost" : "shimmer";
+    const phase = immaterialPhase(u);
+    const frames: VeilLook = phase === "windup" ? "gone" : phase === "travel" && !u.leap ? "ghost" : "none";
+    return fainterLook(veil, frames);
   }
 
   /**
@@ -2307,6 +2315,13 @@ export class GameView {
         case "doomBurst": {
           const u = unit(e.unit);
           if (u && this.unseen(state, u)) break;
+          if (e.outlived) {
+            // Outlived (invulnerable, or immaterial in a leap or a blink: ADR 0046): the candle only goes out, a thread
+            // of wax smoke over where it hung, and a soft hiss instead of the blast.
+            p.emit(e.x, 2.8, e.z, { n: 14, spd: 1.2, up: 0.9, vy: 0.8, col: WAX[0], col2: WAX[1], life: 0.6, size: 0.35, drag: 2, jit: 0.25 });
+            this.sound("cast_cancel", e.x, e.z, 0.5);
+            break;
+          }
           // The candle goes off over the head; thrown, a ring runs out from where the witch stood, the way it throws.
           p.emit(e.x, 2.6, e.z, { n: 46, spd: 6, up: 0.5, col: WAX[0], col2: FLAME[1], life: 0.55, size: 0.5, drag: 2.5, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.6, 0xffb347, 0.3, true);

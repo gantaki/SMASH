@@ -218,6 +218,26 @@ export interface CompanionVfx {
   shotHit?: string;
 }
 
+/**
+ * Immaterial frames (ADR 0046), as Battlerite has them: for part of a way out, its champion is not there to be hit. A
+ * shot flies through it, a blow, a blast or a ground strike misses it, nothing hurts it (a burn's tick, a zone, a doom
+ * going off), and no debuff, control, shove, pull or catch takes hold. Its own side's help still lands.
+ *
+ * `phase`: what the frames are cut from. `travel`: the way itself (a leap's arc, a dash, a slide). `windup`: the
+ * wind-up, for a way that takes no time (a blink, a switch): the champion fades out over it and is gone until it
+ * reappears. The champion is still there for the first `skipStart` and the last `skipEnd` seconds of that phase: the
+ * take-off and the landing can be hit. A phase shorter than both gives no frames at all.
+ *
+ * Who gets them (GAME_DESIGN §3 "Immaterial frames"): a leap (high in the air), a blink or a switch (gone) and a dash
+ * that only gets away. A move whose body is the blow (a charge that catches, a roll into an enemy, a slide that
+ * shoves, a flight through enemies) keeps its body, and so does a long one with rules of its own (a flight, smoke).
+ */
+export interface ImmaterialSpec {
+  phase: "windup" | "travel";
+  skipStart: number;
+  skipEnd: number;
+}
+
 interface AbilityCommon {
   id: string;
   /** The ability's name as the interface shows it. */
@@ -460,6 +480,8 @@ export interface ConeAbility extends AbilityCommon {
 
 export interface BlinkAbility extends AbilityCommon {
   kind: "blink";
+  /** Immaterial frames (ADR 0046). */
+  immaterial?: ImmaterialSpec;
   maxRange: number;
   /** A blast where the caster arrives: everyone within `radius` of that point takes onHit, thrown away from it. */
   arrival?: { radius: number; onHit: OnHit; cratePush?: number };
@@ -477,6 +499,8 @@ export interface BlinkAbility extends AbilityCommon {
 
 export interface LeapAbility extends AbilityCommon {
   kind: "leap";
+  /** Immaterial frames (ADR 0046). */
+  immaterial?: ImmaterialSpec;
   maxRange: number;
   /** Air time in seconds. The caster cannot be hit by ground effects' collision while airborne, but can be damaged. */
   duration: number;
@@ -612,6 +636,8 @@ export interface ChargeSpec {
 
 export interface DashAbility extends AbilityCommon {
   kind: "dash";
+  /** Immaterial frames (ADR 0046). */
+  immaterial?: ImmaterialSpec;
   /**
    * The charge goes to the aim point: at least `minRange` (however close the cursor is), at most `maxRange`. With a
    * `charge`, the key held sets the distance between them instead (ChargeSpec).
@@ -713,6 +739,8 @@ export interface GravityWellAbility extends AbilityCommon {
  */
 export interface ScurryAbility extends AbilityCommon {
   kind: "scurry";
+  /** Immaterial frames (ADR 0046). */
+  immaterial?: ImmaterialSpec;
   minRange: number;
   maxRange: number;
   duration: number;
@@ -742,6 +770,8 @@ export interface ScurryAbility extends AbilityCommon {
  */
 export interface RecoilAbility extends AbilityCommon {
   kind: "recoil";
+  /** Immaterial frames (ADR 0046). */
+  immaterial?: ImmaterialSpec;
   distance: number;
   duration: number;
   cone: { range: number; halfAngleDeg: number; onHit: OnHit };
@@ -838,6 +868,8 @@ export interface BuffAbility extends AbilityCommon {
  */
 export interface SwitchAbility extends AbilityCommon {
   kind: "switch";
+  /** Immaterial frames (ADR 0046). */
+  immaterial?: ImmaterialSpec;
   maxRange: number;
   image: number;
 }

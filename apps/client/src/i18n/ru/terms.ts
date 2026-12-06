@@ -29,6 +29,13 @@ export const RU_TERMS: Readonly<Record<string, string>> = {
   неудержимы: "Unstoppable",
   неудержимым: "Unstoppable",
   неудержимой: "Unstoppable",
+  бесплотность: "Immaterial",
+  бесплотности: "Immaterial",
+  бесплотен: "Immaterial",
+  бесплотна: "Immaterial",
+  бесплотны: "Immaterial",
+  бесплотным: "Immaterial",
+  бесплотной: "Immaterial",
 };
 
 /** The word of a light shove (rich.ts: SHOVE_WORDS), declined. */

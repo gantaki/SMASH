@@ -240,7 +240,7 @@ describe("Hex Candle: a clock over the head", () => {
     expect(s.b.forced).toBeNull();
   });
 
-  it("an invulnerable bearer is not burnt, and not thrown", () => {
+  it("an invulnerable bearer is not burnt, and not thrown: the candle only goes out (ADR 0046)", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);
@@ -248,7 +248,7 @@ describe("Hex Candle: a clock over the head", () => {
     s.run(doom.duration - 0.2);
     setStatus(s.b, "invulnerable", { time: 1 });
     const ev = s.run(0.5);
-    expect(of(ev, "doomBurst")).toEqual([]);
+    expect(of(ev, "doomBurst").map((e) => ({ unit: e.unit, outlived: e.outlived, thrown: e.thrown }))).toEqual([{ unit: s.b.id, outlived: true, thrown: false }]);
     expect(damageTo(ev, s.b)).toBe(0);
     expect(s.b.x).toBeCloseTo(0, 5);
   });

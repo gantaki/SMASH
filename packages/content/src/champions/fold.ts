@@ -68,8 +68,10 @@ export const fold: Champion = {
     mobility: {
       kind: "blink",
       id: "fold.slip",
+      // Immaterial frames (ADR 0046): she folds away over the wind-up, gone after its first moment.
+      immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Slip",
-      description: "After a {0.2 s} wind-up, blinks up to {7 m}. With the *Crane* out within {14 m}, she blinks to it instead, landing beside its gate on the cursor's side.",
+      description: "After a {0.2 s} wind-up, blinks up to {7 m}, *Immaterial* as she fades out. With the *Crane* out within {14 m}, she blinks to it instead, beside its gate on the cursor's side.",
       icon: "slip",
       cooldown: 7.5,
       castTime: 0.2,

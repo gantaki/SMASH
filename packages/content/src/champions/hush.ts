@@ -87,8 +87,10 @@ export const hush: Champion = {
     mobility: {
       kind: "blink",
       id: "hush.flit",
+      // Immaterial frames (ADR 0046): she fades out over the wind-up, gone after its first moment.
+      immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Flit",
-      description: "After a {0.2 s} wind-up, blinks up to {7 m}. Where she was, a puff of dust: enemies within {2.5 m} get [blind] for {2 s} and see only {4 m}.",
+      description: "After a {0.2 s} wind-up, blinks up to {7 m}, *Immaterial* as she fades out. Where she was, a puff of dust: enemies within {2.5 m} get [blind] for {2 s} and see only {4 m}.",
       icon: "flit",
       cooldown: 7,
       castTime: 0.2,

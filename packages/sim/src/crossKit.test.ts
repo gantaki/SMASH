@@ -524,3 +524,25 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     expect(hasStatus(ally, "regen")).toBe(false);
   });
 });
+
+describe("immaterial frames meet a catch (ADR 0046)", () => {
+  it("Big Gulp does not swallow Gochu in the middle of his Side Scuttle, and does in its first moment", () => {
+    for (const [elapsed, caught] of [
+      [0.1, false],
+      [0, true],
+    ] as const) {
+      const s = scene("gulp", "gochu");
+      const [g, go] = s.c as [ChampionUnit, ChampionUnit];
+      place(g, 0, 0);
+      place(go, 1.5, 0);
+      g.face = Math.PI / 2;
+      g.energy = rules.energy.max;
+      s.press(0, "ultimate", go.x, go.z);
+      // Just before the gulp goes off: a scuttle on the spot, `elapsed` seconds into it.
+      s.run(bigGulp.castTime! - 2 * TICK_DT);
+      go.scurry = { slot: "mobility", vx: 0, vz: 0, time: 1 - elapsed, total: 1, dropped: 99 };
+      s.run(0.1);
+      expect(go.inside === g.id, `${elapsed} s into the scuttle`).toBe(caught);
+    }
+  });
+});

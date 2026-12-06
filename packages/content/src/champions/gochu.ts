@@ -65,8 +65,10 @@ export const gochu: Champion = {
     mobility: {
       kind: "scurry",
       id: "gochu.scuttle",
+      // Immaterial frames (ADR 0046): a scuttle that only gets away: out of reach in the middle of it.
+      immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Side Scuttle",
-      description: "Dashes {2.5 m} to {6.5 m}, slipping past fighters, with a [shield] of {20} for {2 s}. Leaves a chili trail for {3 s}: {5 damage} every {0.5 s}, [slow] and [burn].",
+      description: "Dashes {2.5 m} to {6.5 m}, slipping past fighters, *Immaterial* on the way, with a [shield] of {20} for {2 s}. Leaves a chili trail for {3 s}: {5 damage} every {0.5 s}, [slow] and [burn].",
       icon: "scuttle",
       cooldown: 5.5,
       recovery: 0.1,

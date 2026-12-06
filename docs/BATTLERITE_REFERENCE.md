@@ -12,7 +12,7 @@ Battlerite gives every champion seven buttons and up to three EX versions.
 |---|---|---|
 | LMB | Basic attack, the energy source | LMB: the same |
 | RMB | The heavy skill-shot, or the support's heal with charges | RMB: the signature skill |
-| Space | Mobility, almost always with a moment of being immaterial | Space: mobility |
+| Space | Mobility, almost always with a moment of being immaterial | Space: mobility, with immaterial frames on a leap, a blink and a dash that only gets away ([ADR 0046](adr/0046-immaterial-frames.md)) |
 | Q | Defence: a counter, a block, a cloak, a shield on an ally | Q: defence |
 | **E** | **Control**: 24 of the 28 E's stun, root, silence, petrify, panic, pull or shove (§2) | **E: control** |
 | R | A second utility on a 15 s cooldown: a team shield, a second escape, a wall, a heavy single blow | R: what the kit puts on the field: a companion, a spirit, a totem (25 energy, 10–15 s) |
@@ -151,6 +151,5 @@ The identity, and the one mechanic most worth remembering.
 
 - **Seven buttons plus three EX and loadout perks (Battlerites).** We keep one EX a champion and no perks: the game is picked up from a link.
 - **Supports built around charges of heals and ally shields.** Phalena is the one support; ally tools wait until team play matters more than the duel.
-- **Immaterial frames on most mobility.** Our dodge is getting out of the way (and Lune's Flight); every blink being a free dodge through any shot would blunt the skill-shot core.
 - **Damage over time that cannot kill** (Ignite, Toxin). Our burns can finish a round; the heal cap and the zone keep rounds short instead.
 - **Wall stuns on a few abilities only.** Here it is a rule of the arena: every strong shove (2.25 m and up) into anything hard is a slam, and into wood a bump; only a light one is merely stopped (`GAME_DESIGN.md` §2.2–§2.3). That is the point of difference.

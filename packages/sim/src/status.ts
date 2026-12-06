@@ -5,6 +5,7 @@
 import { STATUSES, STATUS_IDS, getChampion, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
 import { burstDoom, cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
+import { isImmaterial } from "./immaterial.ts";
 import { angleDiff } from "./math.ts";
 import { mouthBlocks } from "./mouth.ts";
 import { abilityOf, companionOf, creditOf, isDouble, isEffigy, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
@@ -178,10 +179,13 @@ export function endRoll(ctx: Ctx, u: Unit): void {
   ctx.events.push({ t: "rollEnd", unit: u.id, x: u.x, z: u.z });
 }
 
-/** Takes no damage right now: invulnerable, or braced. */
-export const isInvulnerable = (u: Unit): boolean => hasStatus(u, "invulnerable") || (u.kind === "champion" && !!u.brace);
+/**
+ * Takes no damage right now: invulnerable, braced, or in its immaterial frames (immaterial.ts, ADR 0046; what can be
+ * hit leaves those out as well, `hittables`, so a shot flies through instead of being spent).
+ */
+export const isInvulnerable = (u: Unit): boolean => hasStatus(u, "invulnerable") || (u.kind === "champion" && !!u.brace) || isImmaterial(u);
 
-/** Ignores control right now: unstoppable, invulnerable, braced, or in an unstoppable channel or charge. */
+/** Ignores control right now: unstoppable, invulnerable, braced, immaterial, or in an unstoppable channel or charge. */
 export const isUnstoppable = (u: Unit): boolean =>
   hasStatus(u, "unstoppable") || isInvulnerable(u) || (u.kind === "champion" && unstoppableAction(u));
 

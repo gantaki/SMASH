@@ -269,8 +269,11 @@ export interface ChampionUnit extends UnitBase {
    * of a recast (LeapAbility.recast); `offWall`: a leap off a wall (LeapAbility.offWall).
    */
   leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean } | null;
-  /** A charge along the ground in progress. `hit`: it has already caught someone; `orb`: it has shoved the orb (once a charge, and that is no catch). */
-  dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean; orb?: boolean } | null;
+  /**
+   * A charge along the ground in progress: its velocity, the seconds it has left of `total`. `hit`: it has already
+   * caught someone; `orb`: it has shoved the orb (once a charge, and that is no catch).
+   */
+  dash: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; hit: boolean; orb?: boolean } | null;
   /**
    * Agile ground dash that slips past champions and leaves a trail of hazard zones (and a recoil's slide back): its
    * velocity, the seconds it has left of `total`. `carried`: it has been carried on through its caster's companion's

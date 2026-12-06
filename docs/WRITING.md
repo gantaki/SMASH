@@ -76,7 +76,7 @@ kit is about it. The old scale of words ("mid range", "a wide circle", "неда
 
 ## 5. Terms
 
-A `*term*` is a mechanic (`*Knockback*`, `*Wall slam*`, `*Unstoppable*`), another button of the kit (`*Quick Feather*`),
+A `*term*` is a mechanic (`*Knockback*`, `*Wall slam*`, `*Unstoppable*`, `*Immaterial*`), another button of the kit (`*Quick Feather*`),
 or its companion (`*Double*`). Name a button exactly as its card is headed. Do not make a term of an ordinary word.
 
 ## 6. Length
@@ -93,7 +93,7 @@ precise, a rule card.
 - **Same substance.** The same numbers, metres, statuses and terms as the English (`i18n.test.ts` compares them).
   Word order and sentences may differ.
 - **Terms in Russian.** A mechanic is said in Russian: `*отбрасывание*` (Knockback), `*удар о стену*` (Wall slam),
-  `*неудержимость*` (Unstoppable): the forms are in `apps/client/src/i18n/ru/terms.ts`. **A companion is said as the
+  `*неудержимость*` (Unstoppable), `*бесплотен*` (Immaterial): the forms are in `apps/client/src/i18n/ru/terms.ts`. **A companion is said as the
   Russian noun it is**: `*двойник*` for Double, in the descriptions and the blurb; its forms go in the champion's file
   (`terms` in `ru/champions/<id>.ts`, lower case, every case the text uses). Its card is still headed by its English
   name, which is the button's name.
@@ -126,6 +126,7 @@ One word for one thing, in every kit. Add a row when a new mechanic needs one.
 | hold to charge | удерживайте, чтобы зарядить | |
 | channel | поддерживаемое умение | held for its time, ends if interrupted |
 | heals {8 health} | лечится на {8 здоровья} | healing always carries its unit |
+| *Immaterial* in the air / on the way / as she fades out | в воздухе *бесплотен* / на ходу *бесплотен* / пока исчезает, *бесплотна* | immaterial frames (ADR 0046): said once, where the frames are; an EX with the same frames does not repeat it |
 
 ## 9. What the tests hold
 

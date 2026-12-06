@@ -1180,12 +1180,17 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
 const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul };
 
 /**
- * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
- * close enough to make it out. When nobody on the viewer's side is that close, the fog hides it (sim `visibleTo`).
- * `none` when it is not veiled.
+ * How see-through a champion is drawn for this viewer. Veiled: `ghost` for its own side, `shimmer` for an enemy close
+ * enough to make it out (when nobody on the viewer's side is that close, the fog hides it: sim `visibleTo`). In its
+ * immaterial frames (ADR 0046), for both sides: `gone` as it fades out over a blink's wind-up, `ghost` on a dash that
+ * gets away (a leap needs nothing: it is up in the air). `none` otherwise. Every look but `none` is one program, warmed
+ * with the model (GameView.addUnitView): a look changes an opacity, never compiles.
  */
-export type VeilLook = "none" | "ghost" | "shimmer";
-const VEIL_OPACITY: Record<VeilLook, number> = { none: 1, ghost: 0.35, shimmer: 0.12 };
+export type VeilLook = "none" | "ghost" | "shimmer" | "gone";
+const VEIL_OPACITY: Record<VeilLook, number> = { none: 1, ghost: 0.35, shimmer: 0.12, gone: 0.1 };
+
+/** Of two looks, the one that shows less of the champion. */
+export const fainterLook = (a: VeilLook, b: VeilLook): VeilLook => (VEIL_OPACITY[b] < VEIL_OPACITY[a] ? b : a);
 
 export class ChampionView {
   readonly root = new THREE.Group();

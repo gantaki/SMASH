@@ -86,8 +86,10 @@ export const pyra: Champion = {
       {
         kind: "blink",
         id: "pyra.blink",
+        // Immaterial frames (ADR 0046): she fades out over the wind-up, gone after its first moment.
+        immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
         name: "Blink",
-        description: "After a {0.2 s} wind-up, blinks to the cursor, up to {8 m}.",
+        description: "After a {0.2 s} wind-up, blinks to the cursor, up to {8 m}, *Immaterial* as she fades out.",
         icon: "blink",
         cooldown: 7,
         // A beat to place the cursor (and, for the EX, for the enemy to see it coming): it can be interrupted.
