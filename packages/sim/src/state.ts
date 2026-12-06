@@ -701,10 +701,6 @@ export interface Deflector {
 }
 
 /**
- * A dome that slows what flies through it (SlowDomeAbility): enemy projectiles inside fly at `shotSpeed` of their
- * speed, and every `tickInterval` (`tick`: seconds to the next) it puts `status` on the enemy champions inside.
- */
-/**
  * A ring holding one champion in (OnHit.ring, rings.ts): (x, z) its middle, where the champion stood when hit. It
  * stands as long as `target` is `ringed`.
  */
@@ -719,6 +715,10 @@ export interface MoonRing {
   body: Body;
 }
 
+/**
+ * A dome that slows what flies through it (SlowDomeAbility): enemy projectiles inside fly at `shotSpeed` of their
+ * speed, and every `tickInterval` (`tick`: seconds to the next) it puts `status` on the enemy champions inside.
+ */
 export interface SlowDome {
   id: number;
   owner: number;

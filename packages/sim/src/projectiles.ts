@@ -247,9 +247,10 @@ export function updateDomes(ctx: Ctx): void {
  * A shot of the button its owner's companion's well holds in orbit (the `well` command's orbit): caught when it comes
  * inside the pull, it closes in to the orbit's radius and goes round the companion the way it was heading, at the
  * orbit's speed, its range held. When the well closes (or the shot is taken out of the pull, by a portal) it is let go
- * along its circle, with the range it had left. Returns whether it moved the shot this tick.
+ * along its circle, with the range it had left. An enemy dome slows it as it slows any shot (`pace`). Returns whether
+ * it moved the shot this tick.
  */
-function orbitStep(ctx: Ctx, p: Projectile): boolean {
+function orbitStep(ctx: Ctx, p: Projectile, pace: number): boolean {
   const { state, dt } = ctx;
   const credit = unitById(state, p.credit);
   if (credit?.kind !== "champion") return false;
@@ -278,8 +279,9 @@ function orbitStep(ctx: Ctx, p: Projectile): boolean {
     ctx.events.push({ t: "projectileOrbit", id: p.id, unit: pet.id });
   }
   // In (or out) to the orbit's radius at up to its speed, and round at its speed.
-  const r1 = r + Math.max(-orbit.speed * dt, Math.min(orbit.speed * dt, orbit.radius - r));
-  const a = Math.atan2(rx, rz) + (p.orbit.dir * orbit.speed * dt) / Math.max(r1, orbit.radius);
+  const step = orbit.speed * dt * pace;
+  const r1 = r + Math.max(-step, Math.min(step, orbit.radius - r));
+  const a = Math.atan2(rx, rz) + (p.orbit.dir * step) / Math.max(r1, orbit.radius);
   const nx = pet.x + Math.sin(a) * r1;
   const nz = pet.z + Math.cos(a) * r1;
   const mx = nx - p.x;
@@ -307,14 +309,16 @@ export function updateProjectiles(ctx: Ctx): void {
     // Inside a dome of the other team it flies slower (SlowDomeAbility): it covers less ground, and ages as ever.
     const pace = domePace(state, p);
     // Circling its owner's Moon it goes round it, its range held; otherwise straight on.
-    if (!orbitStep(ctx, p)) {
+    if (!orbitStep(ctx, p, pace)) {
       p.x += p.vx * dt * pace;
       p.z += p.vz * dt * pace;
       p.dist += p.speed * dt * pace;
     }
+    const xm = p.x;
+    const zm = p.z;
     portalProjectile(ctx, p);
     // A portal that took it elsewhere this tick: no line was crossed on the way.
-    const jumped = Math.hypot(p.x - x0, p.z - z0) > p.speed * dt + 1e-6;
+    const jumped = Math.hypot(p.x - xm, p.z - zm) > 1e-6;
     // A mouth (mouth.ts): a tongue swallows what it has reached, a rider lands on a friend, an enemy's open maw
     // swallows the shot. Asked first: a tongue's tip does its work on the last step of its flight.
     const mouth = mouthProjectile(ctx, p);

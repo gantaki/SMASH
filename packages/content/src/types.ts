@@ -1828,6 +1828,11 @@ export interface MatchRules {
    * than `cap` times the distance. It applies to shoves, tugs and drags, not to a charge that carries.
    */
   displacement: { lightPerStack: number; cap: number };
+  /**
+   * A champion held in a ring (OnHit.ring) further out of it than `letGo` meters was put there all at once (a portal, a
+   * Fold Over, a swap), not walked or dragged: the ring lets go, and its `ringed` with it.
+   */
+  ring: { letGo: number };
   /** Area effects reach a target's centre within their radius plus this fraction of the target's radius. */
   areaBodyFactor: number;
   projectile: {

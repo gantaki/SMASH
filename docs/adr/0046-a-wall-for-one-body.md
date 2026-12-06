@@ -25,8 +25,13 @@ through it) did not fit it.
    (`shoveOutcome`, the bots) pass the body, so a shove into the edge ends as a shove into anything of that body: a
    hard ring is a slam. The ring itself takes nothing (`strike`), as the arena wall.
 3. **Whatever else moves the prisoner is held at the edge**, without a slam: `holdInRings` runs after the units move
-   and again after the grounds' drags (`match.ts`). A walk, a drag, a pull, a well's drift are all clamped there.
-4. The ring is presentation-free in the sim; the client draws it from `state.rings` (`render/vfx/lune/Moonring.ts`).
+   and again after the grounds' drags (`match.ts`). A walk, a drag, a pull, a well's drift are all clamped there, and
+   never into an obstacle across the edge (back inside, then out of what is solid; what is solid wins). Its own
+   mobility under way when the ring closes (a leap, a dash, a scurry, a roll) ends there.
+4. **The ring and its status never outlive each other**: the status gone takes the ring down; the ring taken down (its
+   prisoner swallowed, or put further than `rules.ring.letGo` outside it all at once: a portal, a Fold Over) ends the
+   status.
+5. The ring is presentation-free in the sim; the client draws it from `state.rings` (`render/vfx/lune/Moonring.ts`).
 
 ## Consequences
 

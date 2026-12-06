@@ -30,7 +30,7 @@ import {
   type SimEvent,
 } from "./index.ts";
 import { wallBehind } from "./bot.ts";
-import { knock } from "./combat.ts";
+import { applyOnHit, knock } from "./combat.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { stopSuddenDeath } from "./hazards.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
@@ -2026,6 +2026,34 @@ describe("Lune", () => {
       expect(s.b.x).toBeCloseTo(-4.5 + 8, 1);
     });
 
+    it("never leaves its prisoner in a stone across its edge", () => {
+      const { s } = ringed();
+      // A stone straddling the ring's edge to the east, and Grakk walking into it, outward.
+      const [stone] = buildObstacles([{ kind: "stone", x: -4.5 + spec.radius, z: 6, radius: 0.8 }], () => s.state.nextId++);
+      s.state.obstacles.push(stone!);
+      s.inputs[1].move = { x: 1, z: 0.15 };
+      for (let i = 0; i < 60; i++) {
+        s.run(TICK_DT);
+        expect(obstaclePenetration(stone!, s.b.x, s.b.z, s.b.radius)?.depth ?? 0).toBeLessThan(0.02);
+      }
+      expect(Math.hypot(s.b.x + 4.5, s.b.z - 6)).toBeLessThanOrEqual(spec.radius - s.b.radius + 0.02);
+      s.inputs[1].move = { x: 0, z: 0 };
+    });
+
+    it("ends a leap under way when it closes, so the leap does not carry its prisoner through the wall", () => {
+      const s = scene("lune", "grakk");
+      place(s.a, -4.5, 12);
+      place(s.b, -4.5, 6);
+      s.press(1, "mobility", -4.5 + 8, 6);
+      s.run(0.15);
+      expect(s.b.leap).not.toBeNull();
+      applyOnHit(ctxOf(s.state), s.b, ring.onHit, s.a, s.b.x, s.b.z, { ground: true });
+      expect(s.b.leap).toBeNull();
+      s.run(0.6);
+      expect(hasStatus(s.b, "ringed")).toBe(true);
+      expect(s.state.rings).toHaveLength(1);
+    });
+
     it("comes down when its hold is over, and holds nobody else", () => {
       const { s } = ringed();
       // Lune walks through where the ring stands.
@@ -2262,6 +2290,25 @@ describe("Lune", () => {
       const out = s.state.projectiles.filter((p) => p.abilityId === shard.id && !p.orbit);
       expect(out.length).toBeGreaterThan(0);
       for (const p of out) expect(p.z).toBeGreaterThan(pet.z + 2);
+    });
+
+    it("are slowed by an enemy dome as any shot is", () => {
+      const { s, pet } = withMoon(10);
+      s.press(0, "primary", -6, 0);
+      s.run(volley + 0.6);
+      const p = circling(s)[0]!;
+      const arc = () => {
+        const a0 = Math.atan2(p.x - pet.x, p.z - pet.z);
+        s.run(TICK_DT);
+        let d = Math.atan2(p.x - pet.x, p.z - pet.z) - a0;
+        while (d > Math.PI) d -= 2 * Math.PI;
+        while (d < -Math.PI) d += 2 * Math.PI;
+        return Math.abs(d) * orbit.radius;
+      };
+      const free = arc();
+      expect(free).toBeCloseTo(orbit.speed * TICK_DT, 2);
+      s.state.domes.push({ id: s.state.nextId++, owner: s.b.id, team: s.b.team, x: pet.x, z: pet.z, radius: 5, time: 5, duration: 5, shotSpeed: 0.5, tickInterval: 1, tick: 1, status: [], abilityId: "test.dome" });
+      expect(arc()).toBeCloseTo(free * 0.5, 2);
     });
 
     it("hit an enemy the pull holds at its middle", () => {

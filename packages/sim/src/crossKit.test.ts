@@ -3,7 +3,7 @@
 // every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { describe, expect, it } from "vitest";
-import { feint, fold, gulp, haul, hush, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
+import { feint, fold, gulp, haul, hush, latch, lune, rules, trill, wick, type AbilitySlot } from "@smash/content";
 import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -463,6 +463,24 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     s.run(bigGulp.castTime! + 0.05);
     expect(v.inside).toBe(g.id);
   }
+
+  it("a Grakk Lune has ringed, swallowed by her allied Chanchu, loses the ring and its status together", () => {
+    const s = scene("lune", "grakk", "gulp", "pyra");
+    const [l, k, g, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(l, -9, 10);
+    place(g, -3, 4.5);
+    place(k, -1.5, 4.5);
+    const ring = lune.abilities.e!;
+    if (ring.kind !== "groundAoe") throw new Error("expected Moonring as an area");
+    applyOnHit(ctxOf(s.state), k, ring.onHit, l, k.x, k.z, { ground: true });
+    expect(hasStatus(k, "ringed")).toBe(true);
+    expect(s.state.rings).toHaveLength(1);
+    gulpDown(s, 2, 1);
+    s.run(TICK_DT);
+    expect(hasStatus(k, "ringed")).toBe(false);
+    expect(s.state.rings).toHaveLength(0);
+  });
 
   it("Flutter landing beside an enemy Chanchu holding Trill's ally gives no haste: no ally stands beside him", () => {
     const s = scene("trill", "gulp", "cairn", "pyra");
