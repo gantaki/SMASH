@@ -60,6 +60,18 @@ auto-rig takes a fist against a thigh for part of the leg, and a maul's head low
 4. **Export** as GLB with the rig and the texture (PBR off or on: only the colour map is kept).
 5. Save it as `art-source/characters/<id>/tripo/<id>_tripo.glb` (git-ignored, like every source mesh).
 
+**From a cloud session, without Tripo Studio.** The cloud environment holds two keys, injected by its proxy (no
+environment variable holds either; a script that wants one gets a placeholder):
+
+- **fal.run** makes the body: `tripo3d/h3.5/image-to-3d` (or `multiview-to-3d`) and `tripo3d/p2/image-to-3d` take the
+  reference by URL, with `face_limit`, `texture`, `model_seed`; `tripo3d/tripo/remesh` collapses a mesh to a face
+  count. Call them through `queue.fal.run`. fal has no rig.
+- **api.tripo3d.ai** (Tripo's API, `/v2/openapi/...`) rigs it with the Mixamo preset (step 3). Its balance is its own,
+  not the Studio subscription's: `GET /v2/openapi/user/balance` says what is left; at zero no task runs.
+
+Tripo's MCP server (`msapi.tripo3d.ai/mcp`) cannot be added as a claude.ai connector: its sign-in has no dynamic
+client registration. Use the two APIs above.
+
 ## 3. Texture
 
 - **The colour map only.** The toon material (`render/toon.ts`, `toonFrom`) lights it in bands; normal, roughness and
