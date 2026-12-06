@@ -52,6 +52,7 @@ export const latch: Champion = {
       empoweredCastTime: 0.3,
       empoweredOnHit: { damage: 18, status: [{ id: "slow", duration: 1, amount: 0.4 }], healsCaster: 8 },
       color: SILK,
+      vfx: { code: "latch_fang" },
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },
     secondary: {
@@ -72,6 +73,7 @@ export const latch: Champion = {
       tether: { perch: 1.5, stopDistance: 1.2, landed: LANDED },
       visual: { core: PALE, glow: SILK, size: 0.12 },
       color: SILK,
+      vfx: { code: "latch_dragline" },
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
     },
     mobility: withEx<LeapAbility>(
@@ -96,7 +98,8 @@ export const latch: Champion = {
         // Aimed at a stake, either leap comes down on its top (6 December 2026, the owner's call): an aim a metre off still finds it.
         ontoTop: { snap: 1, perch: 1.5 },
         color: SILK,
-        sfx: { fire: "leap", hit: "ground_slam" },
+        vfx: { code: "latch_pounce" },
+      sfx: { fire: "leap", hit: "ground_slam" },
       },
       {
         id: "latch.pounce.ex",
@@ -121,6 +124,7 @@ export const latch: Champion = {
       empowerDuration: 3,
       vault: { behind: 2, reach: 6, fallback: 3, duration: 0.3 },
       color: PALE,
+      vfx: { code: "latch_backflip" },
       sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },
     e: {
@@ -138,6 +142,7 @@ export const latch: Champion = {
       // Frenzy to catch, and leaves the stun to the Pounce off a wall.
       onHit: { damage: 8, status: [{ id: "slow", duration: 2, amount: 0.5, fading: true }] },
       color: PALE,
+      vfx: { code: "latch_silkspray" },
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
     },
     companion: {
@@ -165,6 +170,7 @@ export const latch: Champion = {
       // else (6 December 2026, the owner's call: 3 s, the screen dark but for the enemy champions; 20% faster, as before).
       status: [{ id: "frenzy", duration: 3, amount: 0.2 }],
       color: SILK,
+      vfx: { code: "latch_frenzy" },
       sfx: { fire: "ult_cast" },
     },
   },

@@ -46,6 +46,8 @@ export interface ModelAnim {
   glow?: string;
   gait: Gait;
   abilities: Record<string, string | AbilityClip>;
+  /** The clip played standing in place of the idle while the champion is up on a perch (status `perch`): Atrax's crouch. */
+  perch?: string;
 }
 
 export interface AbilityClip {
@@ -58,6 +60,10 @@ export interface AbilityClip {
   slide?: number;
   /** The clip of the empowered blow (a strike pressed while `empowered`: the charged Maul), with its own strike. */
   empowered?: { clip: string; strike: number };
+  /** Played instead of `clip` every other time the ability is pressed (one hook and then the other), with the same strike. */
+  alternate?: string;
+  /** The clip of a leap out of the ability (a counter's vault), fitted to the leap; `clip` stays the stance's. */
+  leap?: string;
 }
 
 /** The clip an ability plays on a model, if any. */
@@ -261,8 +267,35 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
-  haul: {
+  latch: {
     swingAxis: "x",
+    anim: {
+      // Made in Tripo (tripo_rig.py); idle, walk, run and hit retargeted from Grakk's build with the feet planted
+      // (retarget_clips.py --plant): a half-turned fighter's crouch. The rest keyed by hand (key_clips.py). The hooks
+      // ride his forearms; the right one swings first.
+      weapon: "RightHand",
+      gait: { walk: 2.21, run: 7.78 },
+      // Crouched on the wall's top, hands on it, while his perch lasts.
+      perch: "perch",
+      abilities: {
+        // Measured with clip_review.py. Fang: the hook swept flat across ahead on frame 4 of 12, the right and then
+        // the left; the heavy one torn down from the forearms crossed over his brow on frame 10 of 20. Dragline: the
+        // right arm flung straight out along the aim on frame 10 of 22. Silk Spray: both wrists thrust out low on
+        // frame 8 of 18. The Pounce is fitted to the leap (spring, tuck, the legs reaching, down in a crouch). The
+        // Backflip's guard (forearms crossed upright before the face) is held for the stance, and its vault is a
+        // tucked back somersault fitted to the 0.3 s in the air. The stake (no wind-up) is hurled overhand as the
+        // clip starts; the Frenzy is a hunch and a roar.
+        "latch.fang": { clip: "fang_r", alternate: "fang_l", strike: 0.33, empowered: { clip: "fang_heavy", strike: 0.5 } },
+        "latch.dragline": { clip: "dragline", strike: 0.45 },
+        "latch.pounce": "pounce",
+        "latch.backflip": { clip: "guard", hold: true, leap: "flip" },
+        "latch.silkspray": { clip: "spray", strike: 0.44 },
+        "latch.stake": "stake",
+        "latch.frenzy": "frenzy",
+      },
+    },
+  },
+  haul: {    swingAxis: "x",
     anim: {
       // Legless (haul_rig.py): the leg chains are his side flippers and the rear flippers ride the hips; the harpoon
       // rides his right fist. Clips keyed as functions of time (haul_clips.py): idle, a waddle, a galumphing bound and

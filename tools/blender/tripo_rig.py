@@ -79,6 +79,29 @@ CONFIGS = {
         },
         "head": {"up": 0.13, "ahead": 0.03, "radii": (0.17, 0.20, 0.20), "blend": 0.05},
     },
+    "latch": {
+        "height": 2.3,
+        "texture": 1024,
+        # Tripo's 31 k, collapsed to the budget; the bone mask and its eyes are spared.
+        "tris": 12000,
+        "keep_face": {"ahead": 0.06, "factor": 1.0},
+        "limbs": {
+            # The fur mantle sits on his shoulders 0.1-0.35 from the upper arm's line, and Tripo hung it on the
+            # shoulders and arms down to the middle of the chest. His bare arms are thin: the mantle goes to the chest.
+            "clavicle": (0.08, 0.13),
+            "upper_arm": (0.085, 0.12),
+            # The bone hooks curve out 0.21-0.24 from the forearm's line (outward, clear of the body at rest): all of
+            # them ride the forearm.
+            "forearm": (0.24, 0.28),
+            "hand": (0.08, 0.12),
+            # Tripo put the waist wrappings on the thighs up to the navel: a thigh keeps only the leg.
+            "thigh": (0.13, 0.19),
+            "shin": (0.11, 0.16),
+            "foot": (0.14, 0.18),
+        },
+        # The hood rides the head: the mask in front, the fur to the crown and down the nape to the mantle.
+        "head": {"up": 0.12, "ahead": 0.0, "radii": (0.21, 0.23, 0.24), "blend": 0.06},
+    },
 }
 
 RENAME = {

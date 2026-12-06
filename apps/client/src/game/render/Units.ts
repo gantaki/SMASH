@@ -1266,6 +1266,8 @@ export class ChampionView {
   private lastAction: ActionMark | null = null;
   /** The ability whose held pose went up with its wind-up (a bristle stance) and is still held. */
   private stanceClip: string | null = null;
+  /** Which clip an alternating strike swung last (Atrax's Fang, one hook and then the other). */
+  private alternated = false;
   /** A heave's catch is held overhead in its `carry` pose. */
   private hoisting = false;
   private moving = false;
@@ -1585,7 +1587,10 @@ export class ChampionView {
     // States with an end the clip waits for: a channel, a dash (the Ram), a brace (Stoneskin), a roll (the Tumble: its
     // spin is the time the pose is reached in) or a bristle stance.
     const timed = u.dash ?? u.brace ?? u.roll;
-    const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? null;
+    // A counter's stance is held only by a clip made to be held (Atrax's guard); one that is not plays as it fires.
+    const counter = statusOf(u, "counter");
+    const guard = counter && abilityClip(this.rig.anim?.setup, stanceAbility(u, "counter")?.id ?? "")?.hold ? counter : undefined;
+    const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? guard ?? null;
     const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
     // A slide that its own wind-up led into (Tala's Kickback: the blast, then thrown back) goes on with the clip the
     // wind-up started, fitted so the blast fell as it went off; it is not started again. Only while that clip still
@@ -1601,14 +1606,23 @@ export class ChampionView {
       const plain = a && abilityClip(this.rig.anim?.setup, a.id);
       // A strike pressed empowered (the charged Maul) swings its own clip, fitted to its own wind-up: the sim holds the
       // buff through the wind-up, so it is still on here.
-      const entry = plain?.empowered && u.cast && hasStatus(u, "empowered") ? { ...plain, ...plain.empowered } : plain;
+      let entry = plain?.empowered && u.cast && hasStatus(u, "empowered") ? { ...plain, ...plain.empowered } : plain;
+      // A strike that alternates (one hook and then the other) swings its other clip every other press.
+      if (entry === plain && plain?.alternate && u.cast) {
+        this.alternated = !this.alternated;
+        if (this.alternated) entry = { ...plain, clip: plain.alternate };
+      }
       if (a && entry) {
         // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
         // A held clip is kept on its last pose until the state ends: a channel's is reached quickly, a dash's or a
         // brace's is fitted to the state's length. It plays with its state only, not in the wind-up before it.
         // An ability with a `charge` clip reaches it over its whole wind-up and holds it; its own clip plays when it
         // goes (attack), so it is not marked as played here.
-        if (u.cast && entry.charge) this.playClip(a, u.cast.total, true, entry.charge);
+        // A leap out of the ability with a clip of its own (a counter's vault) plays it over the leap.
+        if (action === u.leap && entry.leap) {
+          this.playClip(a, u.leap.duration, false, entry.leap);
+          this.clipFor = a.id;
+        } else if (u.cast && entry.charge) this.playClip(a, u.cast.total, true, entry.charge);
         else if (entry.hold) {
           // A bristle stance's pose goes up with its wind-up and stays for the stance: the stance does not restart it.
           if (u.cast && a.kind === "bristle") {
@@ -1651,7 +1665,9 @@ export class ChampionView {
     this.lastHeld = !!held;
     this.lastCast = !!u.cast;
     this.lastAction = mark;
-    animator.locomote(speed);
+    // Up on a perch, a model that has a crouch for it stands in it instead of the idle.
+    const perch = this.rig.anim?.setup.perch;
+    animator.locomote(speed, perch && hasStatus(u, "perch") ? perch : "idle");
     animator.update(dt);
   }
 

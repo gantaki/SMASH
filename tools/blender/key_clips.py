@@ -44,6 +44,28 @@ from mathutils import Matrix, Vector
 # fingers: `MIRROR_UP` holds it upright, its face ahead (fingers back, palm out), whatever the arm does.
 MIRROR_UP = ({"F": -1}, {"O": 1})
 
+
+def FLIP(deg):
+    """A pose of Atrax's back somersault, `deg` degrees over: the hips turned back about S, and the tuck (knees to the
+    chest, forearms over the shins), laid out in the body's own frame, turned with it. Directions are in the
+    character's frame (aimed after the hips' turn), so each is turned by hand: (F, U) in the body to the world's."""
+    t = math.radians(deg)
+
+    def over(d):
+        f, u = d.get("F", 0), d.get("U", 0)
+        return {"F": f * math.cos(t) - u * math.sin(t), "U": f * math.sin(t) + u * math.cos(t), "O": d.get("O", 0)}
+
+    return {
+        "square": 1,
+        "hips": [("S", -deg)],
+        "thigh": over({"F": 0.9, "U": 0.35, "O": 0.2}),
+        "shin": over({"F": -0.25, "U": -0.95, "O": 0.1}),
+        "arm": over({"F": 0.8, "U": -0.35, "O": 0.45}),
+        "forearm": over({"F": 0.2, "U": -0.6, "O": -0.75}),
+        "curl": 60,
+    }
+
+
 CLIPS = {
     "feint": {
         # Lune's clips came over with her idle, walk, run and hit (retarget_clips.py --plant); her ability clips go.
@@ -471,6 +493,327 @@ CLIPS = {
                 "forearm": {"O": 1, "U": 0.35, "F": 0.1},
                 "hand": ({"O": 1, "U": 0.3}, {"F": 1}),
                 "spread": 12,
+            },
+        },
+    },
+    "latch": {
+        # Grakk's clips came over with his idle (a half-turned fighter's crouch), walk, run and hit (retarget_clips.py
+        # --plant); his ability clips go. Every clip of Atrax's own is keyed here.
+        "drop": ["attack", "bash", "cast", "leap", "spin"],
+        "clips": {
+            # Fang, the quick strike, one hook and then the other (characters.ts `alternate`): the arm drawn back out
+            # to its side and high, the hook up, the chest turned away; then swept flat across ahead, the hook leading,
+            # the chest turning through. It lands on frame 4 of 12: `strike` 0.33, so the 0.15 s wind-up plays the clip
+            # in 0.45 s.
+            "fang_r": {"base": "idle", "keys": [(0, "base"), (2, "fang_r_cock"), (4, "fang_r_cut"), (7, "fang_r_follow"), (12, "base")]},
+            "fang_l": {"base": "idle", "keys": [(0, "base"), (2, "fang_l_cock"), (4, "fang_l_cut"), (7, "fang_l_follow"), (12, "base")]},
+            # The heavy Fang (after a landing, every one in a Frenzy; GAME_DESIGN §3 "To animate"): both arms raised,
+            # the forearms crossed above the brow with the palms in, the body drawn up and back; then torn down and
+            # apart into a crouch, a cutting cross from above, both hooks ahead. Torn down on frame 10 of 20: `strike`
+            # 0.5 over the 0.3 s wind-up.
+            "fang_heavy": {"base": "idle", "keys": [(0, "base"), (4, "cross_raise"), (8, "cross_high"), (10, "cross_tear"), (13, "cross_tear_hold"), (20, "base")]},
+            # Dragline: the left hand points at the mark while the right is drawn back to the shoulder, palm ahead;
+            # then flung out straight along the aim, the wrist cocked up and the fingers spread, the line leaving the
+            # wrist. Out on frame 10 of 22: `strike` 0.45 over the 0.4 s wind-up.
+            "dragline": {"base": "idle", "keys": [(0, "base"), (5, "line_draw"), (10, "line_fling"), (13, "line_hold"), (22, "base")]},
+            # Pounce, fitted to the leap (characters.ts plays it over the flight): a spring off both feet, the arms
+            # swept back; tucked high with the hooks spread ahead like a jumping spider's forelegs; the legs reaching
+            # for the floor; down in a crouch, hands near the floor, which the idle fades back from.
+            "pounce": {"base": "idle", "keys": [(0, "base"), (2, "pounce_spring"), (6, "pounce_tuck"), (10, "pounce_reach"), (13, "pounce_land"), (15, "pounce_land")]},
+            # Backflip's stance: low, the forearms crossed upright before the face with the hooks out, weight on the
+            # toes. Reached quickly and held for the stance (`hold`).
+            "guard": {"base": "idle", "keys": [(0, "base"), (3, "guard")]},
+            # The vault out of it (characters.ts `leap`): a tucked back somersault, fitted to the 0.3 s in the air, the
+            # body turned over a quarter at a time about the hips, down into a crouch.
+            "flip": {"base": "idle", "keys": [(0, "base"), (2, "flip_60"), (4, "flip_150"), (6, "flip_240"), (8, "flip_330"), (10, "flip_land")]},
+            # Silk Spray: both hands drawn back to the hips, wrists together; then thrust out ahead low, wrists
+            # together and the palms open (the cone leaves the wrists), the body bowing into it. Out on frame 8 of 18:
+            # `strike` 0.44 over the 0.3 s wind-up.
+            "spray": {"base": "idle", "keys": [(0, "base"), (4, "spray_gather"), (8, "spray_out"), (12, "spray_hold"), (18, "base")]},
+            # Grapple Stake, no wind-up (it is thrown as the clip starts): cocked over the right shoulder at once and
+            # hurled overhand up ahead (the arc), the left arm swept back, the body bowing through.
+            "stake": {"base": "idle", "keys": [(0, "base"), (1, "stake_cock"), (3, "stake_throw"), (6, "stake_follow"), (13, "base")]},
+            # Frenzy, no wind-up: hunched over the hooks, then reared up, head back and arms flung wide and low, the
+            # fingers clawed: the hunt is on.
+            "frenzy": {"base": "idle", "keys": [(0, "base"), (3, "frenzy_hunch"), (7, "frenzy_roar"), (14, "frenzy_roar_hold"), (22, "base")]},
+            # The perch (status `perch`), played standing in place of the idle while he is up (characters.ts
+            # `perch`): crouched deep on the wall's top like a spider, hands on it between his feet, head up and
+            # looking ahead; a slow breath.
+            "perch": {"base": "idle", "keys": [(0, "perch"), (12, "perch_breathe"), (24, "perch")]},
+        },
+        "poses": {
+            **{
+                f"fang_{s.lower()}_cock": {
+                    "square": 0.7,
+                    "drop": 0.06,
+                    "lean": [("U", -24 if s == "R" else 24)],
+                    s: {"clav": -8, "arm": {"O": 1, "U": 0.3, "F": -0.25}, "forearm": {"O": 0.45, "U": 0.65, "F": -0.55}, "hand": ({"U": 1, "O": 0.2}, {"F": 1}), "curl": 30},
+                }
+                for s in ("R", "L")
+            },
+            **{
+                f"fang_{s.lower()}_cut": {
+                    "square": 0.7,
+                    "drop": 0.1,
+                    "lean": [("U", 24 if s == "R" else -24), ("S", 10)],
+                    s: {"clav": 16, "arm": {"F": 0.95, "O": -0.25, "U": 0.05}, "forearm": {"F": 0.45, "O": -0.9, "U": -0.05}, "hand": ({"O": -1, "F": 0.2}, {"U": -1}), "curl": 35},
+                }
+                for s in ("R", "L")
+            },
+            **{
+                f"fang_{s.lower()}_follow": {
+                    "square": 0.7,
+                    "drop": 0.08,
+                    "lean": [("U", 30 if s == "R" else -30), ("S", 12)],
+                    s: {"clav": 14, "arm": {"F": 0.65, "O": -0.7, "U": -0.25}, "forearm": {"F": 0.15, "O": -0.9, "U": -0.35}, "hand": ({"O": -1, "U": -0.3}, {"U": -1}), "curl": 35},
+                }
+                for s in ("R", "L")
+            },
+            "cross_raise": {
+                "square": 1,
+                "lean": [("S", -8)],
+                "head": [("S", -6)],
+                "arm": {"U": 0.6, "F": 0.55, "O": 0.45},
+                "forearm": {"O": -0.8, "U": 0.55, "F": 0.2},
+                "hand": ({"O": -0.7, "U": 0.7}, {"F": -1}),
+                "curl": 20,
+            },
+            "cross_high": {
+                "square": 1,
+                "lean": [("S", -14)],
+                "head": [("S", -10)],
+                "arm": {"U": 0.75, "F": 0.45, "O": 0.4},
+                "forearm": {"O": -0.75, "U": 0.6, "F": 0.15},
+                "hand": ({"O": -0.6, "U": 0.8}, {"F": -1}),
+                "curl": 25,
+            },
+            "cross_tear": {
+                "square": 1,
+                "drop": 0.2,
+                "lean": [("S", 30)],
+                "head": [("S", -22)],
+                "clav": 12,
+                "arm": {"F": 0.9, "O": 0.42, "U": -0.25},
+                "forearm": {"F": 0.75, "O": 0.5, "U": -0.45},
+                "hand": ({"F": 0.7, "O": 0.5, "U": -0.4}, {"U": -1}),
+                "curl": 40,
+            },
+            "cross_tear_hold": {
+                "square": 1,
+                "drop": 0.22,
+                "lean": [("S", 32)],
+                "head": [("S", -24)],
+                "clav": 10,
+                "arm": {"F": 0.8, "O": 0.5, "U": -0.4},
+                "forearm": {"F": 0.65, "O": 0.55, "U": -0.5},
+                "hand": ({"F": 0.6, "O": 0.55, "U": -0.5}, {"U": -1}),
+                "curl": 40,
+            },
+            "line_draw": {
+                "square": 1,
+                "drop": 0.06,
+                "lean": [("U", -28), ("S", -4)],
+                "R": {"clav": -10, "arm": {"F": -0.55, "O": 0.6, "U": -0.1}, "forearm": {"F": 0.4, "U": 0.75, "O": -0.4}, "hand": ({"U": 0.8, "F": 0.5}, {"F": 1}), "curl": 15},
+                "L": {"clav": 10, "arm": {"F": 1, "O": 0.15, "U": 0.12}, "forearm": {"F": 1, "O": 0.05, "U": 0.12}, "hand": ({"F": 1}, {"U": -1}), "curl": 50},
+            },
+            "line_fling": {
+                "square": 1,
+                "drop": 0.1,
+                "lean": [("U", 26), ("S", 12)],
+                "R": {"clav": 18, "arm": {"F": 1, "O": 0.05, "U": 0.12}, "forearm": {"F": 1, "O": -0.05, "U": 0.08}, "hand": ({"F": 0.6, "U": 0.8}, {"F": 1}), "spread": 22, "curl": 0},
+                "L": {"clav": -6, "arm": {"F": -0.35, "O": 0.6, "U": -0.6}, "forearm": {"F": 0.3, "O": 0.4, "U": -0.75}, "curl": 40},
+            },
+            "line_hold": {
+                "square": 1,
+                "drop": 0.09,
+                "lean": [("U", 24), ("S", 10)],
+                "R": {"clav": 16, "arm": {"F": 1, "O": 0.08, "U": 0.08}, "forearm": {"F": 1, "O": 0.0, "U": 0.05}, "hand": ({"F": 0.7, "U": 0.7}, {"F": 1}), "spread": 18, "curl": 5},
+                "L": {"clav": -6, "arm": {"F": -0.35, "O": 0.6, "U": -0.6}, "forearm": {"F": 0.3, "O": 0.4, "U": -0.75}, "curl": 40},
+            },
+            "pounce_spring": {
+                "square": 1,
+                "drop": 0.22,
+                "lean": [("S", 30)],
+                "head": [("S", -25)],
+                "arm": {"F": -0.6, "O": 0.35, "U": -0.7},
+                "forearm": {"F": -0.5, "O": 0.3, "U": -0.8},
+                "curl": 30,
+            },
+            "pounce_tuck": {
+                "square": 1,
+                "hips": [("S", 18)],
+                "thigh": {"F": 0.85, "U": 0.25, "O": 0.35},
+                "shin": {"F": -0.2, "U": -0.95, "O": 0.15},
+                "lean": [("S", 20)],
+                "head": [("S", -25)],
+                "clav": 12,
+                "arm": {"F": 0.75, "O": 0.6, "U": 0.25},
+                "forearm": {"F": 0.85, "O": 0.35, "U": -0.25},
+                "hand": ({"F": 0.7, "U": -0.6}, {"U": -1}),
+                "spread": 20,
+                "curl": 45,
+            },
+            "pounce_reach": {
+                "square": 1,
+                "hips": [("S", 8)],
+                "thigh": {"F": 0.35, "U": -0.9, "O": 0.25},
+                "shin": {"F": -0.1, "U": -1, "O": 0.1},
+                "lean": [("S", 15)],
+                "head": [("S", -15)],
+                "clav": 8,
+                "arm": {"F": 0.7, "O": 0.65, "U": -0.1},
+                "forearm": {"F": 0.75, "O": 0.3, "U": -0.55},
+                "spread": 20,
+                "curl": 40,
+            },
+            "pounce_land": {
+                "square": 1,
+                "drop": 0.42,
+                "lean": [("S", 38)],
+                "head": [("S", -32)],
+                "clav": 10,
+                "arm": {"F": 0.55, "O": 0.45, "U": -0.7},
+                "forearm": {"F": 0.4, "O": 0.15, "U": -0.9},
+                "hand": ({"F": 0.6, "U": -0.6}, {"U": -1}),
+                "spread": 18,
+                "curl": 30,
+            },
+            "guard": {
+                "square": 1,
+                "drop": 0.18,
+                "lean": [("S", 14)],
+                "head": [("S", -10)],
+                "clav": 10,
+                "arm": {"F": 0.6, "O": 0.5, "U": -0.6},
+                "forearm": {"U": 0.85, "O": -0.5, "F": 0.2},
+                "hand": ({"U": 1, "O": -0.2}, {"F": -1}),
+                "curl": 55,
+            },
+            **{f"flip_{d}": FLIP(d) for d in (60, 150, 240, 330)},
+            "flip_land": {
+                "square": 1,
+                "drop": 0.36,
+                "lean": [("S", 32)],
+                "head": [("S", -28)],
+                "arm": {"F": 0.45, "O": 0.6, "U": -0.65},
+                "forearm": {"F": 0.4, "O": 0.3, "U": -0.85},
+                "curl": 30,
+            },
+            "spray_gather": {
+                "square": 1,
+                "drop": 0.1,
+                "lean": [("S", -6)],
+                "clav": -8,
+                "arm": {"F": -0.55, "O": 0.35, "U": -0.75},
+                "forearm": {"F": 0.75, "O": -0.55, "U": -0.1},
+                "hand": ({"F": 0.6, "O": -0.6}, {"U": 1}),
+                "curl": 40,
+            },
+            "spray_out": {
+                "square": 1,
+                "drop": 0.16,
+                "lean": [("S", 22)],
+                "head": [("S", -16)],
+                "clav": 16,
+                "arm": {"F": 1, "O": 0.18, "U": -0.12},
+                "forearm": {"F": 1, "O": -0.12, "U": -0.05},
+                "hand": ({"F": 0.6, "U": 0.75}, {"F": 1}),
+                "spread": 24,
+                "curl": 0,
+            },
+            "spray_hold": {
+                "square": 1,
+                "drop": 0.15,
+                "lean": [("S", 20)],
+                "head": [("S", -15)],
+                "clav": 14,
+                "arm": {"F": 1, "O": 0.22, "U": -0.1},
+                "forearm": {"F": 1, "O": -0.05, "U": -0.02},
+                "hand": ({"F": 0.7, "U": 0.7}, {"F": 1}),
+                "spread": 20,
+                "curl": 5,
+            },
+            "stake_cock": {
+                "square": 1,
+                "lean": [("U", -30), ("S", -10)],
+                "head": [("U", 12)],
+                "R": {"clav": -8, "arm": {"U": 0.6, "O": 0.5, "F": -0.6}, "forearm": {"U": 0.9, "F": -0.35, "O": -0.1}, "hand": ({"U": 1}, {"F": 1}), "curl": 60},
+                "L": {"clav": 10, "arm": {"F": 0.9, "O": 0.3, "U": 0.3}, "forearm": {"F": 0.9, "U": 0.4}, "curl": 30},
+            },
+            "stake_throw": {
+                "square": 1,
+                "drop": 0.06,
+                "lean": [("U", 20), ("S", 18)],
+                "R": {"clav": 18, "arm": {"F": 0.9, "U": 0.4, "O": 0.05}, "forearm": {"F": 0.9, "U": 0.35, "O": -0.1}, "hand": ({"F": 1, "U": 0.2}, {"U": -1}), "spread": 15, "curl": 10},
+                "L": {"clav": -8, "arm": {"F": -0.4, "O": 0.6, "U": -0.55}, "forearm": {"F": 0.1, "O": 0.5, "U": -0.8}, "curl": 30},
+            },
+            "stake_follow": {
+                "square": 1,
+                "drop": 0.08,
+                "lean": [("U", 26), ("S", 22)],
+                "R": {"clav": 14, "arm": {"F": 0.75, "O": -0.45, "U": -0.45}, "forearm": {"F": 0.4, "O": -0.8, "U": -0.4}, "curl": 20},
+                "L": {"clav": -8, "arm": {"F": -0.45, "O": 0.6, "U": -0.6}, "forearm": {"F": 0.1, "O": 0.5, "U": -0.8}, "curl": 30},
+            },
+            "frenzy_hunch": {
+                "square": 1,
+                "drop": 0.12,
+                "lean": [("S", 28)],
+                "head": [("S", 10)],
+                "clav": 12,
+                "arm": {"F": 0.7, "O": 0.45, "U": -0.55},
+                "forearm": {"F": 0.3, "O": -0.7, "U": 0.6},
+                "hand": ({"U": 0.8, "O": -0.5}, {"F": -1}),
+                "curl": 70,
+            },
+            "frenzy_roar": {
+                "square": 1,
+                "drop": 0.08,
+                "lean": [("S", -16)],
+                "head": [("S", -28)],
+                "clav": -12,
+                "arm": {"O": 1, "U": -0.2, "F": 0.1},
+                "forearm": {"O": 0.85, "U": 0.4, "F": 0.25},
+                "hand": ({"O": 0.6, "U": 0.7}, {"F": 1}),
+                "spread": 26,
+                "curl": 55,
+            },
+            "frenzy_roar_hold": {
+                "square": 1,
+                "drop": 0.09,
+                "lean": [("S", -12)],
+                "head": [("S", -22)],
+                "clav": -10,
+                "arm": {"O": 1, "U": -0.25, "F": 0.15},
+                "forearm": {"O": 0.85, "U": 0.35, "F": 0.3},
+                "hand": ({"O": 0.6, "U": 0.7}, {"F": 1}),
+                "spread": 22,
+                "curl": 60,
+            },
+            "perch": {
+                "square": 1,
+                "hips": [("S", 20)],
+                "drop": 0.62,
+                "lean": [("S", 30)],
+                "head": [("S", -42)],
+                "clav": 6,
+                "arm": {"F": 0.55, "O": 0.3, "U": -0.8},
+                "forearm": {"F": 0.25, "O": -0.05, "U": -0.95},
+                "hand": ({"F": 1, "O": 0.15}, {"U": -1}),
+                "spread": 22,
+                "curl": 10,
+            },
+            "perch_breathe": {
+                "square": 1,
+                "hips": [("S", 18)],
+                "drop": 0.6,
+                "lean": [("S", 27)],
+                "head": [("S", -40)],
+                "clav": 4,
+                "arm": {"F": 0.55, "O": 0.32, "U": -0.8},
+                "forearm": {"F": 0.25, "O": -0.03, "U": -0.95},
+                "hand": ({"F": 1, "O": 0.15}, {"U": -1}),
+                "spread": 22,
+                "curl": 10,
             },
         },
     },
