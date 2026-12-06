@@ -228,7 +228,7 @@
       "id": 5,
       "type": "timeseries",
       "title": "Players by path",
-      "description": "",
+      "description": "In a running match over UDP or TCP, or not in a match (lobby).",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -646,7 +646,7 @@
       "id": 13,
       "type": "timeseries",
       "title": "Late commands per minute",
-      "description": "Ticks the server ran without a fresh command from a player (late or lost packets). Spikes are lag the players feel.",
+      "description": "Ticks the server ran without a fresh command from a player: late or lost packets, or a client that sends none (a hidden tab). Spikes in a match where both are playing are lag the players feel.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"

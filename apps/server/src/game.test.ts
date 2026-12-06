@@ -143,7 +143,9 @@ describe("game server", () => {
     expect(during.traffic.snapshotBytes.tcp).toBeGreaterThan(during.traffic.snapshots.tcp);
     expect(during.traffic.inputPackets.tcp).toBe(60);
     expect(during.traffic.snapshots.udp).toBe(0);
+    expect(server.playerPaths()).toEqual({ udp: 0, tcp: 2, lobby: 0 });
     b.leave();
+    expect(server.playerPaths()).toEqual({ udp: 0, tcp: 0, lobby: 1 });
     const after = server.totals();
     expect(after).toMatchObject({ abandoned: 1, played: 0 });
     expect(after.ticks).toBe(during.ticks);

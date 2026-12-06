@@ -76,7 +76,12 @@ class Player implements MatchPlayerLink {
     const json = JSON.stringify(snap);
     if (this.peer?.isOpen && this.peer.sendSnap(json)) return this.count("udp", json.length);
     this.count("tcp", json.length);
-    this.send({ t: "snap", snap });
+    // The snapshot is serialized once on either path: here it is wrapped as the `snap` message as it is.
+    try {
+      this.socket.send(`{"t":"snap","snap":${json}}`);
+    } catch {
+      // The socket is closing; its close handler cleans up.
+    }
   }
 
   private count(path: Path, bytes: number): void {
@@ -118,7 +123,7 @@ export class GameServer {
     this.rooms = new RoomRegistry(opts.randomInt);
   }
 
-  /** What the health check reports. */
+  /** What the health check reports: what is happening now. */
   stats() {
     let udp = 0;
     for (const p of this.players.values()) if (p.peer?.isOpen) udp++;
@@ -127,8 +132,21 @@ export class GameServer {
       onUdp: udp,
       rooms: this.rooms.roomCount,
       matches: this.matches.size,
-      droppedTicks: this.totals().droppedTicks,
+      // Of the matches running now (the total since the start is the metric smash_dropped_ticks_total).
+      droppedTicks: [...this.matches.values()].reduce((n, m) => n + m.droppedTicks, 0),
     };
+  }
+
+  /** Players by where they are: in a running match over UDP or over TCP, or not in one (a lobby, a menu). */
+  playerPaths(): Record<"udp" | "tcp" | "lobby", number> {
+    const out = { udp: 0, tcp: 0, lobby: 0 };
+    for (const p of this.players.values()) {
+      const room = this.rooms.roomOf(p.id);
+      const match = room && this.matches.get(room);
+      if (!match?.running) out.lobby++;
+      else out[p.peer?.isOpen ? "udp" : "tcp"]++;
+    }
+    return out;
   }
 
   /** Running totals since the server started, the matches in progress included: they only ever grow. */
@@ -244,9 +262,9 @@ export class GameServer {
         return this.inMatch(player, (match) => match.resync(player.id, msg.matchId));
       case "in": {
         if (!Array.isArray(msg.inputs)) return;
-        this.traffic.inputPackets[viaPeer ? "udp" : "tcp"]++;
         const inputs = msg.inputs.slice(-MAX_INPUTS_PER_PACKET);
         return this.inMatch(player, (match) => {
+          this.traffic.inputPackets[viaPeer ? "udp" : "tcp"]++;
           for (const input of inputs) match.pushInput(player.id, input);
         });
       }

@@ -88,9 +88,9 @@ const EVENT_LOOP_SAMPLE_MS = 10;
 const eventLoopDelay = monitorEventLoopDelay({ resolution: EVENT_LOOP_SAMPLE_MS });
 eventLoopDelay.enable();
 const byPath = (r: Record<"udp" | "tcp", number>) => (["udp", "tcp"] as const).map((path) => [{ path }, r[path]] as const);
-metrics.add(new Collected("smash_players", "Players connected, by what carries their match", () => {
-  const s = game.stats();
-  return [[{ path: "udp" }, s.onUdp], [{ path: "tcp" }, s.players - s.onUdp]];
+metrics.add(new Collected("smash_players", "Players connected: in a running match over udp or tcp, or not in one (lobby)", () => {
+  const p = game.playerPaths();
+  return [[{ path: "udp" }, p.udp], [{ path: "tcp" }, p.tcp], [{ path: "lobby" }, p.lobby]];
 }));
 metrics.add(new Collected("smash_rooms", "Open rooms", () => game.stats().rooms));
 metrics.add(new Collected("smash_matches", "Matches in progress", () => game.stats().matches));
@@ -101,7 +101,7 @@ metrics.add(new Collected("smash_matches_finished_total", "Matches over: played 
 }, "counter"));
 metrics.add(new Collected("smash_ticks_total", "Simulation ticks run", () => game.totals().ticks, "counter"));
 metrics.add(new Collected("smash_dropped_ticks_total", "Ticks of time dropped because the server fell behind", () => game.totals().droppedTicks, "counter"));
-metrics.add(new Collected("smash_input_starved_ticks_total", "Ticks run without a fresh command from a player (late or lost)", () => game.totals().inputStarved, "counter"));
+metrics.add(new Collected("smash_input_starved_ticks_total", "Ticks run without a fresh command from a player: late or lost packets, or a client sending none (a hidden tab)", () => game.totals().inputStarved, "counter"));
 metrics.add(new Collected("smash_snapshots_total", "Snapshots sent, by path", () => byPath(game.totals().traffic.snapshots), "counter"));
 metrics.add(new Collected("smash_snapshot_bytes_total", "Bytes of snapshots sent, by path", () => byPath(game.totals().traffic.snapshotBytes), "counter"));
 metrics.add(new Collected("smash_input_packets_total", "Packets of commands received, by path", () => byPath(game.totals().traffic.inputPackets), "counter"));
@@ -114,6 +114,8 @@ metrics.add(new Collected("smash_ws_connections", "Open WebSockets, by endpoint"
   [{ endpoint: PLAY_PATH }, playWss.clients.size],
   [{ endpoint: RELAY_PATH }, relayWss.clients.size],
 ]));
+// Reset on every read: Fly's scraper is meant to be its only reader (the port is internal), so each value covers one
+// scrape interval. Another reader would take a share of the samples.
 metrics.add(new Collected("nodejs_eventloop_delay_seconds", "Event loop delay since the last scrape", () => {
   // The sampler counts its own interval in each delay: what is left over is the loop's.
   const late = (ns: number) => Math.max(0, ns / 1e9 - EVENT_LOOP_SAMPLE_MS / 1000);
