@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { abilityById, arena, getChampion, rules } from "@smash/content";
-import { drawsWindUp } from "./telegraph.ts";
+import { drawsWindUp, isBasicAttack } from "./telegraph.ts";
 import {
   abilityOf,
   pointVisibleTo,
@@ -205,6 +205,8 @@ export class GameView {
   private shake = 0;
   /** How the camera answers the fight (feel.ts); the training range's panel changes it live. */
   private feel: ViewFeel = { ...DEFAULT_FEEL };
+  /** Basic attacks drawn on the floor too (setBasicTelegraphs): only the training range turns it on. */
+  private basicTelegraphs = false;
   /** The viewer's own hits knock the camera, and it springs back. */
   private readonly kick = new CameraKick();
   /** Close-up on the viewer's champion (zoomCam.ts): where the wheel asked for, and where the camera is now. */
@@ -1146,6 +1148,12 @@ export class GameView {
   }
 
   /** The training range's panel: changes how the camera answers the fight, from now on. */
+  /** The training range's switch: draw basic attacks' wind-ups and the flash of their reach on the floor. */
+  setBasicTelegraphs(on: boolean): void {
+    this.basicTelegraphs = on;
+    this.fx.basicTelegraphs = on;
+  }
+
   setFeel(feel: Partial<ViewFeel>): void {
     this.feel = { ...this.feel, ...feel };
   }
@@ -1313,6 +1321,9 @@ export class GameView {
           // Her doubles make the same move: for the other team every one of them, whatever she does; for her own, the
           // ones that repeat the shot, which throw it from where they stand.
           const twinCmd = u.kind === "champion" ? getChampion(u.champion).companion?.command : undefined;
+          // The flash of a swing's reach on the floor: not for a basic attack (telegraph.ts drawsWindUp), unless the
+          // training range's switch shows them.
+          const reach = this.basicTelegraphs || u.kind !== "champion" || !isBasicAttack(getChampion(u.champion), e.slot, a);
           if (twinCmd?.kind === "double") {
             for (const [id, view] of this.doubles) {
               const c = unit(id);
@@ -1325,7 +1336,7 @@ export class GameView {
             }
           }
           if (a.kind === "cone") {
-            fx.cone(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, e.empowered ? 0xfff0a0 : a.color, e.empowered ? 0.75 : 0.55);
+            if (reach) fx.cone(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, e.empowered ? 0xfff0a0 : a.color, e.empowered ? 0.75 : 0.55);
             // The swing itself: its own effect, or a sprinkle of sparks along the arc.
             if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz, { empowered: e.empowered })) {
               const half = a.halfAngleDeg * DEG;
@@ -1349,7 +1360,7 @@ export class GameView {
           } else if (a.kind === "bristle") {
             // Quills up on the side he has turned to the aim.
             const half = a.halfAngleDeg * DEG;
-            fx.cone(e.x, e.z, face, 2.4, half, a.color, 0.4);
+            if (reach) fx.cone(e.x, e.z, face, 2.4, half, a.color, 0.4);
             for (let i = 0; i < 14; i++) {
               const ang = face + rand(-half, half);
               p.emit(e.x + Math.sin(ang) * 0.6, 1.2, e.z + Math.cos(ang) * 0.6, { spd: 2.5, dx: Math.sin(ang), dz: Math.cos(ang), cone: 0.05, col: col[0], col2: col[1], life: 0.3, size: 0.3 });
@@ -1366,7 +1377,7 @@ export class GameView {
             // Both barrels: the cone flashes, and its own blast goes off over it; or powder smoke and sparks fly out of
             // it.
             const half = a.cone.halfAngleDeg * DEG;
-            fx.cone(e.x, e.z, face, a.cone.range, half, a.color, 0.7);
+            if (reach) fx.cone(e.x, e.z, face, a.cone.range, half, a.color, 0.7);
             if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz)) {
               for (let i = 0; i < 22; i++) {
                 const ang = face + rand(-half, half);
@@ -1379,7 +1390,7 @@ export class GameView {
             p.emit(e.x, 0.6, e.z, { n: 18, spd: 4, dx: -dx, dz: -dz, cone: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.4 });
           } else if (a.kind === "heave") {
             // The sweep of the grab: its cone flashes, as a melee swing's does.
-            fx.cone(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, a.color, 0.55);
+            if (reach) fx.cone(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, a.color, 0.55);
           }
           if (a.kind === "groundAoe" && a.falling === true && !a.leaveZone) fx.meteor.flare(e.x, e.z, col);
           if (a.energyCost) {

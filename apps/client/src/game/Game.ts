@@ -52,7 +52,12 @@ export interface TrainingStats {
   /** Buttons with no cooldown, and an energy bar always full. */
   freeCooldowns: boolean;
   freeEnergy: boolean;
+  /** Basic attacks drawn on the floor (their wind-up and the flash of their reach), as no other match draws them. */
+  basicTelegraphs: boolean;
 }
+
+/** A command of the training range: the sim's, or one of the view's own, which never reaches the sim. */
+export type RangeCommand = TrainingCommand | { t: "toggleBasicTelegraphs" };
 
 /** The match score as the end screen shows it (GAME_DESIGN §2 "Match score"). */
 export interface MatchSummary {
@@ -98,13 +103,14 @@ export interface GameOptions {
   onBegin?: () => void;
 }
 
-const TRAINING_KEYS: Record<string, TrainingCommand> = {
+const TRAINING_KEYS: Record<string, RangeCommand> = {
   Digit1: { t: "toggleFreeCooldowns" },
   Digit2: { t: "toggleFreeEnergy" },
   Digit3: { t: "toggleDummyMove" },
   Digit4: { t: "toggleSuddenDeath" },
   Digit5: { t: "resetArena" },
   Digit6: { t: "toggleLab" },
+  Digit7: { t: "toggleBasicTelegraphs" },
 };
 const DPS_WINDOW = 4;
 /** The online sim's ticker (simTicker.ts): twice a tick, so a due tick waits at most half a tick. */
@@ -140,6 +146,8 @@ export class Game {
   private readonly hits: { t: number; amount: number }[] = [];
   private totalDamage = 0;
   private taken = 0;
+  /** The range's switch: basic attacks drawn on the floor (GameView.setBasicTelegraphs). */
+  private basicTelegraphs = false;
   private lastHit = 0;
   private statsTimer = 0;
   private readonly cleanup: (() => void)[] = [];
@@ -450,8 +458,15 @@ export class Game {
     this.opts.audio.setMusicDim(this.isPaused ? MUSIC_MIX.paused : 1);
   }
 
-  /** Training range commands (cooldowns, energy, dummy, sudden death, tuning). */
-  command(cmd: TrainingCommand): void {
+  /** Training range commands (cooldowns, energy, dummy, sudden death, tuning; what the floor shows). */
+  command(cmd: RangeCommand): void {
+    if (cmd.t === "toggleBasicTelegraphs") {
+      if (this.opts.mode !== "training") return;
+      this.basicTelegraphs = !this.basicTelegraphs;
+      this.view.setBasicTelegraphs(this.basicTelegraphs);
+      this.pushStats();
+      return;
+    }
     this.view.handle(trainingCommand(this.state, cmd), this.state);
     if (cmd.t === "resetArena") this.view.reset(this.state);
     this.pushStats();
@@ -505,6 +520,7 @@ export class Game {
       lab: this.state.training.lab,
       freeCooldowns: this.state.training.freeCooldowns,
       freeEnergy: this.state.training.freeEnergy,
+      basicTelegraphs: this.basicTelegraphs,
     });
   }
 

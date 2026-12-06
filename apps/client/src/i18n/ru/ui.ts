@@ -392,6 +392,9 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Put the arena back as it was: crates, barrels, walls": "Вернуть арену как было: ящики, бочки, стены",
   Lab: "Лаборатория",
   "The mechanics lab (floor surfaces, bumpers, portals) or the arena": "Лаборатория механик (покрытия пола, отбойники, порталы) или арена",
+  "LMB reach": "Зона ЛКМ",
+  "Basic attacks drawn on the floor (the wind-up and the reach of the blow), as no fight draws them, on or off":
+    "Базовые атаки на полу (подготовка и зона удара), которых нет ни в одном бою; вкл/выкл",
   "Whose kit the table shows: yours, or the sparring bot's (or any other, for the next range)":
     "Чей набор показывает таблица: ваш, спарринг-бота (или любой другой — для следующего захода на полигон)",
   "Every number of the kit, live. Health counts from the next Reset arena (5). Copy changes gives them as path: before → after.":

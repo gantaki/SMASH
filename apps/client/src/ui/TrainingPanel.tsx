@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { BOT_DIFFICULTIES, defaultTuning, playableChampions, rules, surfaces, type BotDifficulty, type SurfaceKind, type Tuning } from "@smash/content";
 import type { TrainingCommand } from "@smash/sim";
-import type { TrainingStats } from "../game/Game.ts";
+import type { RangeCommand, TrainingStats } from "../game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "../game/render/feel.ts";
 import { surfaceDescription, surfaceName } from "../i18n/content.ts";
 import { fixed, t, tKey, type Vars } from "../i18n/t.ts";
@@ -17,7 +17,7 @@ interface Props {
   /** The range's opponent: the dummy (null) or a bot to spar with. Changing it restarts the range. */
   sparring: { champion: string; difficulty: BotDifficulty } | null;
   onSparring(next: { champion: string; difficulty: BotDifficulty } | null): void;
-  onCommand(cmd: TrainingCommand): void;
+  onCommand(cmd: RangeCommand): void;
   onTuning(t: Partial<Tuning>): void;
   onFeel(f: Partial<ViewFeel>): void;
   /** The kit table's changed numbers, by champion (kitTuning.ts). */
@@ -156,13 +156,14 @@ const LAB_OBJECTS: { name: string; color: string; text: string; vars?: Vars }[] 
   },
 ];
 
-const COMMANDS: { key: number; label: string; hint: string; cmd: TrainingCommand["t"]; on?: (s: TrainingStats) => boolean }[] = [
+const COMMANDS: { key: number; label: string; hint: string; cmd: RangeCommand["t"]; on?: (s: TrainingStats) => boolean }[] = [
   { key: 1, label: tKey("No CD"), hint: tKey("Every button but the basic attack ready again right away (LMB keeps its cooldown, and Tala's drum still reloads), on or off"), cmd: "toggleFreeCooldowns", on: (s) => s.freeCooldowns },
   { key: 2, label: tKey("Full energy"), hint: tKey("The energy bar always full: ultimates and EX whenever you like, on or off"), cmd: "toggleFreeEnergy", on: (s) => s.freeEnergy },
   { key: 3, label: tKey("Strafe"), hint: tKey("The dummy walks from side to side"), cmd: "toggleDummyMove", on: (s) => s.dummyMoves },
   { key: 4, label: tKey("Death zone"), hint: tKey("The sudden death zone, on or off"), cmd: "toggleSuddenDeath", on: (s) => s.suddenDeath },
   { key: 5, label: tKey("Reset arena"), hint: tKey("Put the arena back as it was: crates, barrels, walls"), cmd: "resetArena" },
   { key: 6, label: tKey("Lab"), hint: tKey("The mechanics lab (floor surfaces, bumpers, portals) or the arena"), cmd: "toggleLab", on: (s) => s.lab },
+  { key: 7, label: tKey("LMB reach"), hint: tKey("Basic attacks drawn on the floor (the wind-up and the reach of the blow), as no fight draws them, on or off"), cmd: "toggleBasicTelegraphs", on: (s) => s.basicTelegraphs },
 ];
 
 /** The panel's own layout (open tab, folded), remembered in this browser. The values themselves are not. */
@@ -375,7 +376,7 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
                 // Only the dummy strafes: a sparring bot walks where it likes.
                 disabled={c.cmd === "toggleDummyMove" && !!sparring}
                 aria-pressed={c.on ? c.on(stats) : undefined}
-                onClick={(e) => (onCommand({ t: c.cmd } as TrainingCommand), blur(e))}
+                onClick={(e) => (onCommand({ t: c.cmd } as RangeCommand), blur(e))}
               >
                 <kbd>{c.key}</kbd>
                 {t(c.label)}
