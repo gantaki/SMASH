@@ -16,9 +16,10 @@ async function openClient(browser, baseURL, errors, { webrtc = true } = {}) {
 async function openMenu(page, url) {
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => !document.querySelector(".loading") || document.querySelector(".loading.gate"), null, { timeout: 90_000 });
-  const gate = page.locator(".loading.gate");
-  if (await gate.count()) await gate.click();
-  await expect(page.locator(".loading")).toHaveCount(0);
+  // Any press opens the gate (a listener on the window): a press at a point, not a locator's click, which waits for
+  // the gate to hold still over two frames, and a busy runner drawing two browsers in software may not give it those.
+  if (await page.locator(".loading.gate").count()) await page.mouse.click(10, 10);
+  await expect(page.locator(".loading")).toHaveCount(0, { timeout: 60_000 });
 }
 
 async function waitForFight(page) {
