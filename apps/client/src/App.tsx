@@ -50,7 +50,7 @@ const freshLoad = (run: number): MatchLoad => ({ run, share: 0, lineup: null, be
 const LEAVE_MS = 650;
 /** Who says the champion select's lines, for the voice director. */
 const MENU_SPEAKER = "menu";
-const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, taken: 0, dummyMoves: false, suddenDeath: false, lab: false, freeCooldowns: false, freeEnergy: false };
+const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, taken: 0, dummyMoves: false, suddenDeath: false, lab: false, freeCooldowns: false, freeEnergy: false, basicTelegraphs: false };
 
 const defaultChampion = (): ChampionId => {
   const id = playableChampions[0]!.id;
@@ -96,7 +96,7 @@ export function App() {
   // The range's opponent: the dummy (null) or a bot to spar with. Kept like the tuning; changing it restarts the range.
   const [sparring, setSparring] = useState<{ champion: string; difficulty: BotDifficulty } | null>(null);
   // The range's free buttons and energy, as last switched: the next training match starts with them the same way.
-  const freeRange = useRef({ freeCooldowns: false, freeEnergy: false });
+  const freeRange = useRef({ freeCooldowns: false, freeEnergy: false, basicTelegraphs: false });
   // Each run (a demo fight, a match) is a new game on the page's one canvas, drawn by the session's renderer
   // (render/stage.ts, ADR 0054).
   const [run, setRun] = useState(0);
@@ -292,7 +292,7 @@ export function App() {
       },
       onPause: setPaused,
       onTrainingStats: (s) => {
-        if (game.current === g && g) freeRange.current = { freeCooldowns: s.freeCooldowns, freeEnergy: s.freeEnergy };
+        if (game.current === g && g) freeRange.current = { freeCooldowns: s.freeCooldowns, freeEnergy: s.freeEnergy, basicTelegraphs: s.basicTelegraphs };
         setStats(s);
       },
       onLoadProgress: (share) => loadOf(r, { share }),
@@ -310,6 +310,7 @@ export function App() {
         made.setFeel(feel);
         if (free.freeCooldowns) made.command({ t: "toggleFreeCooldowns" });
         if (free.freeEnergy) made.command({ t: "toggleFreeEnergy" });
+        if (free.basicTelegraphs) made.command({ t: "toggleBasicTelegraphs" });
       }
       if (gameMode === "demo") startWarmup(made, champion);
       // Handle for Playwright smoke tests and console debugging.

@@ -129,9 +129,11 @@ fallen champion stands up 2.5 s later where it fell (`training.respawn`).
   - the **dummy**: 300 HP, no abilities, not pickable as a champion; it stands still or strafes at 4.2 m/s.
   - a **sparring bot**: any champion, at any of the three skills. It fights back, so the panel counts damage taken beside
     damage dealt, and it plays by a match's rules: the range's switches are the player's only.
-- **Commands** (keys 1–6): **no cooldowns** (the basic attack keeps its own, so it plays as in a match) and **full
+- **Commands** (keys 1–7): **no cooldowns** (the basic attack keeps its own, so it plays as in a match) and **full
   energy**, both remembered for the next training match; dummy strafes; sudden death on or off; reset the arena; the
-  mechanics lab ([`ARENAS.md`](ARENAS.md) "Mechanics lab").
+  mechanics lab ([`ARENAS.md`](ARENAS.md) "Mechanics lab"); **LMB reach**: basic attacks drawn on the floor, their
+  wind-up and the flash of their reach, as no other match draws them (a switch of the view's alone, never sent to the
+  sim, remembered for the next training match).
 - **Live feel tuning** in the side panel (`ui/TrainingPanel.tsx`), beside damage per second: **Move** and **Combat**
   (the sim's `Tuning`, deterministic), **Camera** and **Death** (the client's `ViewFeel`, presentation only), **Kit**
   (every number of any champion's kit, written into the content objects for the offline range only) and **Lab** (the
@@ -235,7 +237,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 | Battlerite | Here |
 |---|---|
 | Movement independent of aim; the champion faces the cursor; near-instant acceleration | The same model and Battlerite's own numbers: full speed in 25 ms, a stop in 125 ms, the same speed in every direction |
-| Base speed 3.4–4.2 units/s; a ranged basic attack reaches about 2.1 s of walking | **6.6 m/s for every champion** ([ADR 0052@52-no-speed-or-weight-stats.md)); Fire Bolt reaches 11 m, about 1.7 s of walking |
+| Base speed 3.4–4.2 units/s; a ranged basic attack reaches about 2.1 s of walking | **6.6 m/s for every champion** ([ADR 0052](adr/0052-no-speed-or-weight-stats.md)); Fire Bolt reaches 11 m, about 1.7 s of walking |
 | Every attack has a wind-up, walked through slower | The same. Every attack has a cast bar, every one but the basic attack a ground telegraph. How much of the run each kind keeps: "Character design guide" |
 | Basic shots fly at about 5× walking speed, nukes 6–9× | The same ratios: basic shots 30–36 m/s, skill-shots 30–40, big ones 38–48. A shot moves at most 0.8 m a tick, which the thinnest wall and the smallest body still catch (`content.test.ts`) |
 | Space: about 0.1 s cast, 8.5 s cooldown, immaterial for part of it | Blink (0.2 s, 7 s), Leap (0.55 s in the air, 8 s), with immaterial frames ([`MECHANICS.md`](MECHANICS.md) "Immaterial frames") |
@@ -292,7 +294,8 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   health bars.
 - **Every cast or delayed ability has a telegraph**: an outline in the team colour, a fill in the ability's colour, the
   fill's progress the time left. The basic attack has none (as in Battlerite): it is read off the champion, its cast
-  bar and its sound; its EX and Spit Out keep theirs. Telegraphs are light (`render/telegraph.ts`), and a wind-up cut
+  bar and its sound; its EX and Spit Out keep theirs. Nor does a melee basic attack flash its reach on the floor when it
+  lands; the training range's **LMB reach** switch (key 7) draws both. Telegraphs are light (`render/telegraph.ts`), and a wind-up cut
   short (a stun, a shove, a silence; not a cancel) flashes red and fades. Numbers and reasons:
   [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
 - **Every wind-up shows on the caster**: a cast bar under the health bar (not for the basic attack), a charge glow on the
@@ -413,7 +416,7 @@ champion has a page in [`champions/`](champions/).
 | `radius` | Collision and hit radius | 0.7 m (Chanchu 0.75) |
 
 Every champion runs at `rules.movement.speed` (**6.6 m/s**; the stone arena is 36 m across) and is shoved the distance on
-the ability: speed and weight are not stats ([ADR 0052@52-no-speed-or-weight-stats.md)). A champion's mobility is
+the ability: speed and weight are not stats ([ADR 0052](adr/0052-no-speed-or-weight-stats.md)). A champion's mobility is
 its buttons, which the enemy sees and can play around. A tougher champion pays in reach, in its escape (shorter, or on a
 longer cooldown) or in damage, not in a slower walk.
 

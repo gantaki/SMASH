@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { gulp, playableChampions, pyra } from "@smash/content";
 import { G } from "./gfx.ts";
-import { TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
+import { TELEGRAPH, drawsWindUp, edgeRing, isBasicAttack, seenByEnemies, soften } from "./telegraph.ts";
 
 describe("telegraphs", () => {
   it("draw no basic attack, and draw every other button, its EX and what a full mouth spits", () => {
@@ -16,6 +16,16 @@ describe("telegraphs", () => {
       }
     }
     expect(drawsWindUp(gulp, "primary", gulp.mouth!.spit)).toBe(true);
+  });
+
+  it("draw a basic attack all the same while the range's switch is on", () => {
+    for (const c of playableChampions) {
+      const primary = c.abilities.primary!;
+      expect(isBasicAttack(c, "primary", primary), c.id).toBe(true);
+      expect(drawsWindUp(c, "primary", primary, true), c.id).toBe(true);
+      if (primary.ex) expect(isBasicAttack(c, "primary", primary.ex), c.id).toBe(false);
+    }
+    expect(isBasicAttack(gulp, "primary", gulp.mouth!.spit)).toBe(false);
   });
 
   it("show a shot's line to its caster's side only, and where a blow lands to everyone", () => {

@@ -9,7 +9,7 @@ part of the client and the server lives. The rules that hold it together are the
 | Area | Choice | Notes |
 |---|---|---|
 | Language | **TypeScript** (strict) | Client, server and simulation. |
-| Renderer | **Three.js**, WebGL2 | One renderer for the session ([ADR 0054@54-one-renderer-for-the-session.md)). |
+| Renderer | **Three.js**, WebGL2 | One renderer for the session ([ADR 0054](adr/0054-one-renderer-for-the-session.md)). |
 | Build | **Vite** | Workspace packages are consumed as source. |
 | UI | **React** for menus and the lobby | The in-fight HUD is plain DOM written per frame. |
 | Characters | **glTF 2.0** built in Blender | Pipeline: [`MODELS.md`](MODELS.md); meshopt-packed ([ADR 0039](adr/0039-packed-models.md)). |

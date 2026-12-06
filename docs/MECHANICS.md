@@ -25,7 +25,7 @@ wind-up also shows on the caster ([GAME_DESIGN.md "Readability rules"](GAME_DESI
 |---|---|---|---|---|
 | `projectile` | A skill-shot: the first thing it touches takes `onHit`. Pillars, walls, barriers, crates, the arena wall and the orb stop it; it damages what breaks and the orb. It ignores allies unless told otherwise. | A line as wide as its hitbox | `speed`, `range`, `radius`, `visual`, `cratePush`; the options below | Fire Bolt, Axe Throw, Long Quill |
 | `groundAoe` | A delayed strike on a circle up to `maxRange` away, going off after `delay`. A ground strike: no stance turns it. `drag` pulls enemies inside toward the middle while it waits; `leaveZone` leaves a puddle that ticks. | The circle, filling, with a ring closing in on its edge | `radius`, `onHit`, `falling` | Meteor, Collapse (drag), Crab Ramen (zone), Moonring |
-| `cone` | A melee arc in front of the caster. | The cone (none for a basic attack) | `range`, `halfAngleDeg`, `onHit`, `empoweredOnHit`, `empoweredCastTime`, `combo`, `blowsCompanion` | Cleave, Shield Bash, Wingbeat |
+| `cone` | A melee arc in front of the caster. | The cone (none for a basic attack), then a cone flash, except on a basic attack (its swing's own effect is all; the range's **LMB reach** draws it) | `range`, `halfAngleDeg`, `onHit`, `empoweredOnHit`, `empoweredCastTime`, `combo`, `blowsCompanion` | Cleave, Shield Bash, Wingbeat |
 | `smash` | A blow into the ground: a circle whose middle is `distance` ahead along the aim. Bats crates away from the caster. | The circle, filling | `radius`, `onHit`, `empoweredOnHit`, `empoweredRadius`, `empoweredCastTime`, `charges`, `companionPush` | Maul |
 | `blink` | A teleport up to `maxRange` after a short wind-up, over which the caster fades out. `arrival`: a blast where it lands. `departure`: statuses round where it left (not a hit). `toCompanion`: it lands beside its companion, if out within `range`. | Where it will arrive (the blast's reach, if any) | - | Blink, Flash Fire, Flit, Slip |
 | `leap` | An arc through the air for `duration`; the landing is a ground strike on `landing.radius`, and a landing knockback throws straight away from where it came down. | The landing circle, filling during the flight | `maxRange`, `landing` (`allies`), `landed`, `recast`, `offWall`, `ontoTop` | Leap, Belly Flop, Pounce, Flutter |
@@ -265,7 +265,7 @@ Rules that keep it fair:
 - **Shoves are telegraphed** like every attack: a wind-up, a shape on the ground, a sound. `content.test.ts` holds it:
   a charge has a wind-up, a roll spins up first, and the only shove allowed without warning is a short one (3.5 m at
   most) on the defensive Q.
-- **There is no weight** ([ADR 0052@52-no-speed-or-weight-stats.md)): a shove moves every champion the distance
+- **There is no weight** ([ADR 0052](adr/0052-no-speed-or-weight-stats.md)): a shove moves every champion the distance
   on the ability. Only `light`, `adrift` and the floor change it, and light and adrift together never carry it more
   than half as far again (`rules.displacement.cap`). `unstoppable` ignores knockback and pull.
 - **Forced movement cancels a cast in progress**, so a shove is also an interrupt.
