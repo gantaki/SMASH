@@ -26,7 +26,13 @@ export function immaterialPhase(u: Unit): ImmaterialSpec["phase"] | null {
   // A leap carries its own kind of ability only when it is one (a jump pad's, an ally's throw: `pad`).
   if (u.leap && !u.leap.pad && abilityOf(u, u.leap.slot)?.kind === "leap" && framed(u.leap.slot, "travel", u.leap.t, u.leap.duration)) return "travel";
   if (u.dash && framed(u.dash.slot, "travel", u.dash.total - u.dash.time, u.dash.total)) return "travel";
-  if (u.scurry && framed(u.scurry.slot, "travel", u.scurry.total - u.scurry.time, u.scurry.total)) return "travel";
+  if (u.scurry) {
+    // Carried on through its companion's well (ScurryAbility.companionCarry), a slide has more time left than its
+    // `total` held: its start is behind it, and its end is `time` away.
+    const S = u.scurry;
+    const elapsed = S.carried ? S.total : S.total - S.time;
+    if (framed(S.slot, "travel", elapsed, elapsed + S.time)) return "travel";
+  }
   return null;
 }
 

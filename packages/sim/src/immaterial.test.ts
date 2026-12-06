@@ -15,7 +15,8 @@ interface Scene {
   units: ChampionUnit[];
   inputs: PlayerInput[];
   press(who: number, slot: AbilitySlot, x: number, z: number): void;
-  run(seconds: number): SimEvent[];
+  /** Runs for `seconds`; `each` is done before every tick (to hold a champion in its frames). */
+  run(seconds: number, each?: () => void): SimEvent[];
 }
 
 /** The champions in order (team 0, team 1, team 0, team 1), everyone human and standing still, the fight on. */
@@ -36,9 +37,12 @@ function scene(...champions: string[]): Scene {
       inputs[who]!.press = [slot];
       inputs[who]!.aim = { x, z };
     },
-    run(seconds) {
+    run(seconds, each) {
       const out: SimEvent[] = [];
-      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) out.push(...tick());
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) {
+        each?.();
+        out.push(...tick());
+      }
       return out;
     },
   };
@@ -63,6 +67,11 @@ const scuttle = gochu.abilities.mobility!;
 const kickback = tally.abilities.mobility!;
 if (leap.kind !== "leap" || !leap.immaterial || blink.kind !== "blink" || !blink.immaterial || scuttle.kind !== "scurry" || !scuttle.immaterial || kickback.kind !== "recoil" || !kickback.immaterial) {
   throw new Error("these tests are written for Grakk's Leap, Pyra's Blink, Gochu's Side Scuttle and Tala's Kickback, each with frames");
+}
+
+/** Holds Gochu in the middle of a Side Scuttle on the spot: in its frames, going nowhere, leaving no trail. */
+function midScuttle(u: ChampionUnit): void {
+  u.scurry = { slot: "mobility", vx: 0, vz: 0, time: 1, total: 2, dropped: 99 };
 }
 
 /** Holds a champion in the air in the middle of a leap of its own Space (standing over one point), `t` seconds into it. */
@@ -246,5 +255,59 @@ describe("immaterial frames (ADR 0046)", () => {
     const [g] = s2.units;
     g!.leap = { slot: "mobility", x0: 0, z0: 0, x1: 0, z1: 0, t: 1, duration: 2, pad: true };
     expect(isImmaterial(g!)).toBe(false);
+  });
+
+  it("hold through a slide carried on by the companion's well: its start is behind it", () => {
+    const s = scene("gochu", "pyra");
+    const [g] = s.units;
+    // Carried on with more time left than the slide had (ScurryAbility.companionCarry).
+    g!.scurry = { slot: "mobility", vx: 0, vz: 0, time: 0.3, total: scuttle.duration, dropped: 99, carried: true };
+    expect(immaterialPhase(g!)).toBe("travel");
+    g!.scurry.time = scuttle.immaterial!.skipEnd / 2;
+    expect(isImmaterial(g!), "its last moment").toBe(false);
+  });
+
+  it("are rolled through by a companion's roll and not pounced on by a hound: neither is spent on it", () => {
+    // Cairn's Boulder rolls at a Gochu held in his frames: it reaches him and goes on, and he is not marked as rolled over.
+    const s = scene("cairn", "gochu");
+    const [c, g] = s.units;
+    place(c!, 0, -4);
+    place(g!, 0, 0);
+    c!.energy = rules.energy.max;
+    s.press(0, "companion", 0, 6);
+    const ev = s.run(1.5, () => midScuttle(g!));
+    expect(damageTo(ev, g!)).toBe(0);
+    expect(of(ev, "companionAttack").filter((e) => e.target === g!.id)).toEqual([]);
+    const boulder = s.state.units.find((u) => u.kind === "companion" && u.owner === c!.id)!;
+    expect(boulder.kind === "companion" && boulder.rolledOver.includes(g!.id)).toBe(false);
+    // Grakk's Hound pounces at him: it finds nobody to pin.
+    const s2 = scene("grakk", "gochu");
+    const [k, g2] = s2.units;
+    place(k!, 0, -4);
+    place(g2!, 0, 0);
+    k!.energy = rules.energy.max;
+    s2.press(0, "companion", 0, 0);
+    const ev2 = s2.run(1, () => midScuttle(g2!));
+    expect(of(ev2, "companionAttack").filter((e) => e.target === g2!.id)).toEqual([]);
+    expect(damageTo(ev2, g2!)).toBe(0);
+  });
+
+  it("let a sliding crate pass through, as one that strikes is slowed", () => {
+    for (const framed of [true, false]) {
+      const s = scene("gochu", "pyra");
+      const [g, p] = s.units;
+      place(g!, -12, -9);
+      const crate = s.state.obstacles.find((o) => o.kind === "crate" && o.alive)!;
+      place(p!, crate.x + 2, crate.z);
+      crate.vx = rules.obstacles.crateHitSpeed * 3;
+      crate.vz = 0;
+      crate.pusher = g!.id;
+      crate.pusherTeam = g!.team;
+      // Pyra held fading out over her Blink's wind-up (a slide would end against the crate itself).
+      const ev = s.run(0.2, () => {
+        if (framed) p!.cast = { slot: "mobility", time: 0.1, total: 0.2 };
+      });
+      expect(of(ev, "crateHit").some((e) => e.target === p!.id), `framed: ${framed}`).toBe(!framed);
+    }
   });
 });

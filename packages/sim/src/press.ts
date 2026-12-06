@@ -8,6 +8,7 @@ import { ARENA_WALL, arena, rules } from "@smash/content";
 import { removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { arenaOf, spikedWall } from "./floor.ts";
+import { isImmaterial } from "./immaterial.ts";
 import { pressStrike } from "./impact.ts";
 import { dropFromPerch } from "./perch.ts";
 import type { Contact } from "./solids.ts";
@@ -100,7 +101,8 @@ function strike(ctx: Ctx, axis: "x" | "z", half: number, struck: number[]): void
     const sign = Math.sign(along) || 1;
     if (axis === "x") u.x = sign * limit;
     else u.z = sign * limit;
-    if (struck.includes(u.id)) continue;
+    // Immaterial (ADR 0046): the wall moves it in, but strikes it only once its frames are over, if it is still there.
+    if (struck.includes(u.id) || isImmaterial(u)) continue;
     struck.push(u.id);
     // Slammed already this tick (a shove into this very wall): one slam, not two.
     if (ctx.events.some((e) => e.t === "slam" && e.unit === u.id)) continue;

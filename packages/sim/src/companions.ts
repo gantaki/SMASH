@@ -11,6 +11,7 @@ import { clearLine, hitsSolid, obstaclePenetration, reach, resolveSolid } from "
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
+import { isImmaterial } from "./immaterial.ts";
 import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
@@ -443,7 +444,7 @@ function circle(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"]
     const at = e.leap ? { x: e.leap.x1, z: e.leap.z1 } : e;
     const isIn = Math.hypot(at.x - c.tx, at.z - c.tz) < cmd.radius;
     if (isIn) inside.push(e.id);
-    if (!closed || crossed || isIn === c.ringed.includes(e.id) || offGround(e)) continue;
+    if (!closed || crossed || isIn === c.ringed.includes(e.id) || offGround(e) || isImmaterial(e)) continue;
     // A blink this tick took it from one side to the other without touching the line.
     if (ctx.events.some((ev) => ev.t === "blink" && ev.unit === e.id)) continue;
     crossed = e;
@@ -525,7 +526,7 @@ export function ringCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
 
 /** The enemy a mine has run into, if any: whoever is on the ground within its touch. */
 function touched(c: CompanionUnit, enemies: Unit[]): Unit | undefined {
-  return enemies.find((e) => !(e.kind === "champion" && e.leap) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + MINE_PAD);
+  return enemies.find((e) => !(e.kind === "champion" && e.leap) && !isImmaterial(e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + MINE_PAD);
 }
 
 /**
@@ -679,7 +680,8 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   c.travel -= step;
   if (ctx.state.phase === "fight") {
     for (const e of enemies) {
-      if (c.rolledOver.includes(e.id) || (e.kind === "champion" && e.leap)) continue;
+      // (Nor one in its immaterial frames, ADR 0046: it rolls through, and meets it again if it is still there after.)
+      if (c.rolledOver.includes(e.id) || (e.kind === "champion" && e.leap) || isImmaterial(e)) continue;
       if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
       c.rolledOver.push(e.id);
       // Thrown the way the boulder rolls.
@@ -796,7 +798,7 @@ function fly(ctx: Ctx, c: CompanionUnit, enemies: Unit[]): void {
   c.face = Math.atan2(p.dx, p.dz);
   if (ctx.state.phase === "fight") {
     for (const e of enemies) {
-      if (f.hit.includes(e.id) || (e.kind === "champion" && e.leap)) continue;
+      if (f.hit.includes(e.id) || (e.kind === "champion" && e.leap) || isImmaterial(e)) continue;
       if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
       f.hit.push(e.id);
       flingHit(ctx, c, spec, e, e.x - p.dx, e.z - p.dz);
@@ -935,7 +937,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       if (c.modeTime <= 0) return leave(ctx, c);
       if (cmd.kind === "pounce" && fight) {
         // (What passes for a champion, a double, is pounced on as one.)
-        const t = enemies.find((e) => seemsChampion(state, e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
+        const t = enemies.find((e) => seemsChampion(state, e) && !isImmaterial(e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
         if (t) {
           applyOnHit(ctx, t, pounceOnHit(c, cmd.onHit), c, c.x, c.z);
           c.pinned = true;
@@ -1052,7 +1054,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       gx = target.x;
       gz = target.z;
       speed = def.moveSpeed * rules.companion.engageSpeedFactor;
-      if (fight && def.attack.kind === "melee" && c.attackTimer <= 0 && !blocked(c, "basic") && Math.hypot(target.x - c.x, target.z - c.z) < c.radius + target.radius + rules.companion.bitePad) {
+      // (A target in its immaterial frames, ADR 0046, is not bitten: the bite waits for it.)
+      if (fight && def.attack.kind === "melee" && c.attackTimer <= 0 && !blocked(c, "basic") && !isImmaterial(target) && Math.hypot(target.x - c.x, target.z - c.z) < c.radius + target.radius + rules.companion.bitePad) {
         hurt(ctx, target, def.attack.damage, c, { from: { x: c.x, z: c.z } });
         ctx.events.push({ t: "companionAttack", unit: c.id, target: target.id, heavy: false, x: target.x, z: target.z });
         c.attackTimer = def.attack.interval;
