@@ -2,7 +2,7 @@
 // With a champion (its id or its name) only its pairings are played (one kit under work), and the 2v2 table is skipped.
 // `arena` is an id from `arenas` (classic by default): `pnpm sim:batch 20 normal all classic`.
 // Slow: run it only when the user asks for one (CLAUDE.md rule 6), then report the table.
-// People play nothing like the bots: only strong skews in the table mean anything (docs/GAME_DESIGN.md §8).
+// People play nothing like the bots: only strong skews in the table mean anything (docs/OPEN_QUESTIONS.md).
 import { isArenaId, playableChampions, type BotDifficulty } from "@smash/content";
 import { runBotMatch } from "@smash/sim";
 
@@ -74,7 +74,7 @@ for (let i = 0; i < ids.length; i++) {
   }
 }
 console.table(rows);
-console.log("Bots are not people: only strong skews mean anything (docs/GAME_DESIGN.md §8, \"How to read a bot batch\").\n");
+console.log("Bots are not people: only strong skews mean anything (docs/OPEN_QUESTIONS.md, \"How to read a bot batch\").\n");
 
 type Duo = readonly [string, string];
 

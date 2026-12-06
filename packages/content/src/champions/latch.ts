@@ -17,7 +17,7 @@ const LANDED: readonly StatusSpec[] = [{ id: "empowered", duration: 3 }];
  * plain strike is weak. A wall, for him, is something tall, and his Grapple Stake, which stands wherever he throws it. His
  * Frenzy is the end of a hunt: every strike heavy, and nothing else to press, so it is for after the enemy has spent
  * their way out (December 2026, the owner's call).
- * A first draft: no playtest and no bot batch yet (GAME_DESIGN §3).
+ * A first draft: no playtest and no bot batch yet (docs/champions/atrax.md).
  */
 export const latch: Champion = {
   id: "latch",

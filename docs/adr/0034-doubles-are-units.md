@@ -1,6 +1,6 @@
 # ADR 0034: A double is a unit of the sim; telling it from its champion is denied by the client
 
-Status: accepted and built on 2 December 2026, as a first draft with Jana (GAME_DESIGN §3). No playtest yet.
+Status: accepted and built on 2 December 2026, as a first draft with Jana (docs/champions/jana.md). No playtest yet.
 
 ## Context
 
@@ -43,7 +43,7 @@ means when a champion can have several things of its own on the field.
   `mirrors`, the `double` command) and one status (`lure`, `walks: "toward"`).
 - A champion with doubles costs six more units in the state and six more model views on the client for the whole
   match, used or not.
-- The bluff holds only as far as the client hides it. What still gives a double away is listed in GAME_DESIGN §3
+- The bluff holds only as far as the client hides it. What still gives a double away is listed in docs/champions/jana.md
   (Jana), and a cheating client reads it from the state.
 - "One companion per champion" is no longer true of the state. Code that walks `state.units` for companions already
   filtered by what the companion is doing (its mode, its command's kind), which is why nothing else had to change.

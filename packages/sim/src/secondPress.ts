@@ -2,7 +2,7 @@
 // (LeapAbility.recast), a smoke cut short (MeltAbility.recastAfter). Every such window is read here in one shape, so
 // presentation draws all of them alike (the marker over the champion's head, the ring on its button) without knowing
 // the kind behind it. A new kind with a second press adds one reading to `secondPressOf` and nothing else
-// (GAME_DESIGN §3 "Adding content").
+// (docs/ADDING_CONTENT.md).
 
 import type { AbilitySlot } from "@smash/content";
 import { abilityOf, type ChampionUnit } from "./state.ts";

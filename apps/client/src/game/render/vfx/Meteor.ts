@@ -1,4 +1,4 @@
-// Pyra's Meteor: any falling ground AoE that does not leave a zone behind. Drawn as light (GAME_DESIGN §6).
+// Pyra's Meteor: any falling ground AoE that does not leave a zone behind. Drawn as light (docs/VFX_GUIDE.md §0).
 // Fall: a rock of dark crust with lava glowing in its cracks, lit like an object (no ink), wrapped in a ray-marched
 // comet head with a ribbon of flame behind it, diving in from the upper right so the whole fall stays in frame. The
 // floor under it warms and its cracks begin to glow, and rings of light close in on the point, faster as it comes.

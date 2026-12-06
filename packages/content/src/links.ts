@@ -1,4 +1,4 @@
-// Which of a champion's buttons work with what its R puts on the field (ADR 0036, docs/GAME_DESIGN.md §2.1): read
+// Which of a champion's buttons work with what its R puts on the field (ADR 0036, docs/GAME_DESIGN.md §5 "R"): read
 // off the data, so the interface can say it under a button's description ("Works with: Anchor") without a word of it
 // in the description itself, and it cannot go stale. A link is a field of a button (or of its EX version) that does
 // something with its caster's own companion; one the data cannot show (a status the companion leaves that a button

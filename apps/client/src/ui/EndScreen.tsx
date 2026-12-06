@@ -240,7 +240,7 @@ const CROWN = (
   </svg>
 );
 
-/** The match score (or one round's): one compact row a champion, the viewer's team first, the MVP marked (GAME_DESIGN §2 "Match score"). */
+/** The match score (or one round's): one compact row a champion, the viewer's team first, the MVP marked (docs/GAME_DESIGN.md §2 "Match score"). */
 function ScoreTable({ rows, viewerSlot, viewerTeam }: { rows: readonly SummaryRow[]; viewerSlot: number; viewerTeam: 0 | 1 }) {
   if (!rows.length) return null;
   const teams = [rows.filter((r) => r.team === viewerTeam), rows.filter((r) => r.team !== viewerTeam)];

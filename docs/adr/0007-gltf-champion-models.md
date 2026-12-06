@@ -4,7 +4,7 @@ Status: accepted
 
 ## Context
 
-Champions are drawn from Three.js primitives (`apps/client/src/game/render/Units.ts`). GAME_DESIGN §7 plans glTF
+Champions are drawn from Three.js primitives (`apps/client/src/game/render/Units.ts`). GAME_DESIGN.md §6 "Roadmap" plans glTF
 characters for M3 (shared skeleton, animation state machine). The placeholders read as a prototype next to the
 painted portraits, and we want to move to real models one champion at a time without waiting for the whole M3
 pipeline. A model built from primitives in a Blender script (tried first for Gochu) hits the same ceiling; sculpted

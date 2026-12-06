@@ -710,7 +710,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 .msg.show {
   opacity: 1;
 }
-/* Between rounds (GAME_DESIGN §2 "Match flow", Hud.roundEnd / Hud.roundTitle): the round's title, the round card
+/* Between rounds (docs/GAME_DESIGN.md §2 "Match flow", Hud.roundEnd / Hud.roundTitle): the round's title, the round card
    under it once the death slow motion is over, and over the countdown's digits the round's number and its stake. */
 .pip.new {
   margin: 0 5px;

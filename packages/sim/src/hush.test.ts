@@ -1,4 +1,4 @@
-// Phalena, the moth of the lantern (GAME_DESIGN §3): dust that passes through friends and feeds her lantern, a lantern
+// Phalena, the moth of the lantern (docs/champions/phalena.md): dust that passes through friends and feeds her lantern, a lantern
 // that heals whoever stands in its light, a lullaby any damage breaks, a blink that blinds, a gust that weakens, and a
 // vigil that heals. Every heal is held back by the heal cap.
 import { describe, expect, it } from "vitest";

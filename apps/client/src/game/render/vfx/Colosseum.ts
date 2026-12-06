@@ -1,5 +1,5 @@
 // Cairn's Colosseum: a ring of walls (World's, his stone texture on plain blocks) with a slam bonus inside. Drawn as
-// light (GAME_DESIGN §6): as it rises, a ring of his light rushes out to the walls and another past them, dust and grit
+// light (docs/VFX_GUIDE.md §0): as it rises, a ring of his light rushes out to the walls and another past them, dust and grit
 // burst out both ways along the ring; the ground inside stays whole (no split). While it stands, a ring of carved runes
 // inside the walls fades in and turns slowly, motes drift up at the walls; over its last second the runes fade out (no
 // flicker). A slam inside: a double ring, a small crack in the floor, motes, a flash. When it goes,

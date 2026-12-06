@@ -1,4 +1,4 @@
-// Jana, the magpie with a double (GAME_DESIGN §3): a Double that repeats her shots and pops on any hit, a Pincer
+// Jana, the magpie with a double (docs/champions/jana.md): a Double that repeats her shots and pops on any hit, a Pincer
 // that shoves along each feather's own flight, a Switch that trades places, a Fake Out that turns a hit into a popped
 // double, a Lure that walks the enemy to the Double, and a Hall of Mirrors. A double is a unit of the sim (a companion
 // that passes for its champion); telling them apart is what the kit denies the other side, not the sim.

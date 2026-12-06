@@ -18,4 +18,4 @@ ADR 0048 gave Atrax's R a web: a 4 m wall of silk across the throw that stopped 
 - One fewer body and one fewer trait for players and for the code: every obstacle is again hard, soft or springy, and shots pass only what is low (`groundOnly`).
 - The stake is a wall an ally slams enemies into (a stun), which the web avoided on purpose. It is one small post (0.8 m across), not a 4 m fence, so the shove has to be aimed; whether that is too generous is for play to say.
 - It blocks shots, so it is also a little cover for him. 50 health and 5 s bound it.
-- A new obstacle that holds without stunning would need its body back: a value of `Body` and an ADR, as `GAME_DESIGN.md` §3 says.
+- A new obstacle that holds without stunning would need its body back: a value of `Body` and an ADR, as `ADDING_CONTENT.md` says.

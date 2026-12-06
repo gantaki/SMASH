@@ -1,5 +1,5 @@
 // The match score: a short summary shown when a match ends, to name the MVP and compare who played well
-// (GAME_DESIGN §2 "Match score"). Counted by packages/sim/src/stats.ts.
+// (docs/GAME_DESIGN.md §2 "Match score"). Counted by packages/sim/src/stats.ts.
 
 import type { StatusId } from "./statuses.ts";
 

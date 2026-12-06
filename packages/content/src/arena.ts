@@ -152,7 +152,7 @@ export const rules: MatchRules = {
 };
 
 /**
- * What a shove that runs into each kind of body ends in (GAME_DESIGN §2.3): what is hard slams (rules.slam), what is
+ * What a shove that runs into each kind of body ends in (docs/MECHANICS.md "Knockback and the slam"): what is hard slams (rules.slam), what is
  * soft bumps (rules.bump), what is springy bounces (rules.bumper). The one place that says so.
  */
 export const BODY_IMPACT: Readonly<Record<Body, Impact>> = { hard: "slam", soft: "bump", springy: "bounce" };

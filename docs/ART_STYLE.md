@@ -1,7 +1,7 @@
 # Art Style Guide
 
 The approved look for champions, portraits, ability icons and the arena. What a champion *is* (kit, slot roles, stats) is in
-[`GAME_DESIGN.md`](GAME_DESIGN.md) §3; how the files are produced is in [`assets/art/README.md`](../assets/art/README.md).
+[`GAME_DESIGN.md`](GAME_DESIGN.md) §5 and [`champions/`](champions/); how the files are produced is in [`assets/art/README.md`](../assets/art/README.md).
 
 ## 1. Principles
 
@@ -113,7 +113,7 @@ Rules for every tier:
   sunburst is its background, not an effect, and it is the only one.
 - **One trail is allowed when motion is the meaning** of the ability (a swing arc, a leap arc, a spin). One, and it
   is part of the silhouette.
-- The **companion** icon shows what the kit's R puts on the field (`GAME_DESIGN.md` §2.1), large. A creature is a
+- The **companion** icon shows what the kit's R puts on the field (`GAME_DESIGN.md` §5 "R"), large. A creature is a
   portrait: its head and shoulders, looking at the viewer, with an expression. A thing (a totem, a fork, an anchor, a
   snuffer) is drawn as the object itself, with weight and presence: no face, eyes, mouth or limbs are added to make a
   character of it.

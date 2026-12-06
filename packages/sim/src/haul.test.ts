@@ -1,4 +1,4 @@
-// Rosmar, the walrus harpooner (GAME_DESIGN §3). Three rules: the Harpoon drags the enemy to him; the Harpoon into his
+// Rosmar, the walrus harpooner (docs/champions/rosmar.md). Three rules: the Harpoon drags the enemy to him; the Harpoon into his
 // own Anchor hooks it, and he swings it round him; an enemy dragged into the Anchor is slammed into it. Then the EX that throws the
 // catch over him, the line that grounds, the guard that stops no shove, and the grab that carries and throws.
 import { describe, expect, it } from "vitest";

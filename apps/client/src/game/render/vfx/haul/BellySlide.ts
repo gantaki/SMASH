@@ -1,7 +1,7 @@
 // Belly Slide: a wet walrus sliding on his belly over the floor. Under where his belly has been, a streak of wet floor,
 // soft and faint, with a pale sheen along its edge (water.ts); it dries from its edges inward over a few seconds,
 // breaking into puddles. A splash where he flops down, and a bow spray of drops thrown off both sides of his chest as
-// he goes, each splashing where it lands. Normal blend throughout: nothing glows (docs/GAME_DESIGN.md §6).
+// he goes, each splashing where it lands. Normal blend throughout: nothing glows (docs/VFX_GUIDE.md §0).
 
 import { rand } from "../../gfx.ts";
 import type { Kit } from "../kit.ts";

@@ -1,4 +1,4 @@
-// The training range's mechanics lab (GAME_DESIGN §2.6): floor surfaces and interactive objects, one scenario each.
+// The training range's mechanics lab (docs/ARENAS.md "Mechanics lab"): floor surfaces and interactive objects, one scenario each.
 import { describe, expect, it, onTestFinished } from "vitest";
 import { arena, lab, pyra, rules, surfaces, testGround } from "@smash/content";
 import { knock } from "./combat.ts";

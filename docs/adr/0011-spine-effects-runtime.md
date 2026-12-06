@@ -42,7 +42,7 @@ Options:
    no handle to leak and a rewind (kill cam) or a round reset cannot leave one behind. A projectile's trail is held
    the same way (`Fx.onProjectile`), turned along its flight and scaled to its core; the core itself is a 3D mesh
    with a shader (`render/vfx/projectileCore.ts`), because it is the part that needs depth.
-5. **Authoring contract** (GAME_DESIGN §6): 175 px = 1 m, the blow toward +X, something visible on frame 0, one
+5. **Authoring contract** (VFX_GUIDE.md §0): 175 px = 1 m, the blow toward +X, something visible on frame 0, one
    atlas page per file. `SpineFx.test.ts` checks the shipped files against it.
 
 ## Consequences

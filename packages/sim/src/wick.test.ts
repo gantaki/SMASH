@@ -1,4 +1,4 @@
-// Tenebra, the candle witch (GAME_DESIGN §3): a drip that feeds her candle, a candle that burns out and heals her, a
+// Tenebra, the candle witch (docs/champions/tenebra.md): a drip that feeds her candle, a candle that burns out and heals her, a
 // puddle that runs under the floor and roots where it rises, a seal that lights a candle on whoever strikes it, a jinx
 // on the enemy's next button, a circle that must not be crossed, and an effigy through which her side strikes its victim.
 import { describe, expect, it } from "vitest";

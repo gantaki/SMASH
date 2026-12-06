@@ -235,7 +235,7 @@ export interface CompanionVfx {
  * reappears. The champion is still there for the first `skipStart` and the last `skipEnd` seconds of that phase: the
  * take-off and the landing can be hit. A phase shorter than both gives no frames at all.
  *
- * Who gets them (GAME_DESIGN §3 "Immaterial frames"): a leap (high in the air), a blink or a switch (gone) and a dash
+ * Who gets them (docs/MECHANICS.md "Immaterial frames"): a leap (high in the air), a blink or a switch (gone) and a dash
  * that only gets away. A move whose body is the blow (a charge that catches, a roll into an enemy, a slide that
  * shoves, a flight through enemies) keeps its body, and so does a long one with rules of its own (a flight, smoke).
  */
@@ -529,7 +529,7 @@ export interface LeapAbility extends AbilityCommon {
    * A second press within `window` seconds of the first leap's start: a second leap of up to `maxRange`, on the
    * cooldown the first one started. It lands without a blow (a way out) unless `blow`: then with the landing's own.
    * `landed`: what its landing gives the caster (none when left out: a way out does not arm the next strike). The
-   * window is shown over the champion's head and on its button (`secondPressOf` in the sim, GAME_DESIGN §3).
+   * window is shown over the champion's head and on its button (`secondPressOf` in the sim, docs/ADDING_CONTENT.md).
    */
   recast?: { window: number; maxRange: number; blow?: boolean; landed?: readonly StatusSpec[] };
   /**
@@ -1457,7 +1457,7 @@ export interface Vec2Data {
 export type ObstacleKind = ObstacleDef["kind"] | "wall" | "furrow" | "stake";
 
 /**
- * What something solid is to a body thrown into it (GAME_DESIGN §2.3), the one question every solid thing on the
+ * What something solid is to a body thrown into it (docs/MECHANICS.md "Knockback and the slam"), the one question every solid thing on the
  * field answers: `hard` (stone, concrete, iron: it stands, and the body is slammed), `soft` (wood and what else gives:
  * the body is bumped) or `springy` (a bumper: the body is thrown back out). Declared once per thing: an obstacle kind
  * in OBSTACLES, the arena wall in ARENA_WALL, what an R puts on the field in `CompanionDef.cover`, an effigy in
@@ -1466,7 +1466,7 @@ export type ObstacleKind = ObstacleDef["kind"] | "wall" | "furrow" | "stake";
 export type Body = "hard" | "soft" | "springy";
 
 /**
- * How a shove that runs into something ends (GAME_DESIGN §2.3): a `slam` (rules.slam: a stun), a `bump` (rules.bump: a
+ * How a shove that runs into something ends (docs/MECHANICS.md "Knockback and the slam"): a `slam` (rules.slam: a stun), a `bump` (rules.bump: a
  * slow, no stun) or a `bounce` (rules.bumper). Which one is what the thing is (its Body): BODY_IMPACT.
  */
 export type Impact = "slam" | "bump" | "bounce";
@@ -1525,7 +1525,7 @@ export type ObstacleDef =
 
 /**
  * What a floor tile is made of. Stone is the default everywhere; the others are laid out by patches (the training
- * range's mechanics lab for now, GAME_DESIGN §2.6). Effects apply to whatever has its centre over the tile and is on the ground.
+ * range's mechanics lab for now, docs/ARENAS.md "Mechanics lab"). Effects apply to whatever has its centre over the tile and is on the ground.
  */
 export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "hot" | "conveyor" | "grass" | "canal";
 
@@ -1636,7 +1636,7 @@ export interface ShardDef {
 
 export type ShardKind = "health" | "energy";
 
-/** The training range's mechanics lab (GAME_DESIGN §2.6). */
+/** The training range's mechanics lab (docs/ARENAS.md "Mechanics lab"). */
 export type LabConfig = LayoutConfig;
 
 /**
@@ -1646,7 +1646,7 @@ export type LabConfig = LayoutConfig;
  */
 export type ArenaShape = { kind: "circle"; radius: number } | { kind: "polygon"; sides: number; apothem: number } | { kind: "rect"; halfWidth: number; halfDepth: number };
 
-/** An arena a match can be played on (GAME_DESIGN §2.7): a name for the menu and a layout. */
+/** An arena a match can be played on (docs/ARENAS.md "Arenas"): a name for the menu and a layout. */
 export interface ArenaLayout extends LayoutConfig {
   name: string;
   description: string;
@@ -1763,7 +1763,7 @@ export interface MatchRules {
   countdown: number;
   roundEndDelay: number;
   /**
-   * Where a team may walk in the countdown (GAME_DESIGN §2 "Match flow"): a disc centred where the line from the
+   * Where a team may walk in the countdown (docs/GAME_DESIGN.md §2 "Match flow"): a disc centred where the line from the
    * middle through its spawn meets the wall behind it, so the arena's wall cuts it to a half disc. Its radius reaches
    * `ahead` meters past the spawn. Walking and aiming only: no button starts before the fight.
    */

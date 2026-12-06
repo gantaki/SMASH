@@ -217,7 +217,7 @@ An entry under the champion's id with `anim`:
   until the ability goes, when `clip` plays. An EX version plays its base ability's clip unless given its own.
 
 Write in a comment over the abilities which frame each strike is, so the next change to a pose keeps them in step.
-Then update the champion's art paragraph in `docs/GAME_DESIGN.md` (what each clip does) and the triangle count in
+Then update the "Look" section of the champion's page in `docs/champions/` (what each clip does) and the triangle count in
 `docs/PERFORMANCE.md` §4 if it is off the budget.
 
 ## 8. Rebuilding

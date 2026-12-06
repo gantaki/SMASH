@@ -1,4 +1,4 @@
-// Guards the rules from docs/GAME_DESIGN.md §9: shared packages stay pure and deterministic.
+// Guards the rules from CLAUDE.md "Architecture rules": shared packages stay pure and deterministic.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";

@@ -17,7 +17,7 @@ of objects, which the owner turned down. The slot's meaning, not the drawings, w
 
 1. **R is the ability that puts something on the field.** Not necessarily a companion in the literal sense. As a rule
    it sets something down in the arena: a spirit, a wisp, a totem, a living creature, a thing.
-2. **What makes it an R** is what made a companion more than one more ability (GAME_DESIGN §2.1), said without the
+2. **What makes it an R** is what made a companion more than one more ability (GAME_DESIGN.md §5 "R"), said without the
    creature: it has **a physical presence on the field** (it stands, hangs or lies somewhere, both sides see it, and
    as a rule it has health, so it can be answered by killing it or by walking round it), and it has **properties of
    its own that some of the champion's other buttons combine with** (at least two of them, counted as the audit of
@@ -32,7 +32,7 @@ of objects, which the owner turned down. The slot's meaning, not the drawings, w
 
 ## Consequences
 
-- A new kit's R is designed from the kit's sentence, not from "which animal": the design guide (GAME_DESIGN §3) says so.
+- A new kit's R is designed from the kit's sentence, not from "which animal": the design guide (GAME_DESIGN §5) says so.
 - Trill's Fork and Tenebra's Snuffer were redrawn as objects. The Snuffer's placeholder model still has wings; nothing
   else that is a thing does.
 - Ability descriptions still open an R with "Companion." as they open an ultimate with "Ultimate.": the word names the

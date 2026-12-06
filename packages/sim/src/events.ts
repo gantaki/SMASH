@@ -225,7 +225,7 @@ export type SimEvent =
   | { t: "suddenDeath" }
   | { t: "riftWarn"; id: number }
   | { t: "riftErupt"; id: number }
-  // ---------- the mechanics lab (GAME_DESIGN §2.6) ----------
+  // ---------- the mechanics lab (docs/ARENAS.md "Mechanics lab") ----------
   /** A bumper kicked a unit away (it touched it, or was thrown into it). (x, z): the point of contact. */
   | { t: "bumper"; id: number; unit: number; x: number; z: number }
   /** Something went through a portal. `unit`: the unit, or -1 for a crate or a projectile. */

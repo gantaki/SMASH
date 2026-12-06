@@ -2,7 +2,7 @@
 
 What Battlerite's own game data says about how it moves, aims and hits, and what to do with it when an ability, a
 champion or a rule is made or retuned here. Read with `docs/BATTLERITE_REFERENCE.md` (what its champions do) and
-`docs/GAME_DESIGN.md` §2 (the table of what we took and what we did not).
+`docs/GAME_DESIGN.md` §3 "Movement and pacing" (the table of what we took and what we did not).
 
 The numbers were read in December 2026 from two files of the shipped game the owner supplied (`Gameplay.go.bin`, the
 gameplay object database, and `AbilityCastSettings.sjson`), by field name. They are read, not measured in play: a field
@@ -51,7 +51,7 @@ R (a second skill), F (the ultimate). Ranges are min / median / max over its 28 
 | E, thrown (lands at a point) | 0.1 / **0.3** / 1.0 | 0.2 | 0.25 | 6 / **8** / 12 |
 | F (ultimate) | 0.1 / **0.5** / 2.0 | 0.2 | 0 (mostly) | energy |
 
-Here (December 2026; the rule is `GAME_DESIGN.md` §3 "Walking while winding up"): a ranged basic shot keeps 0.2 of
+Here (December 2026; the rule is `GAME_DESIGN.md` §5 "Character design guide"): a ranged basic shot keeps 0.2 of
 the run, 0.1 from 10 damage, 0 from 14 or a shove; a melee basic attack 0.75–0.85; an E shot 0.1–0.2; an ultimate 0.
 
 Global, from the `Ability` and `AbilityStateSystem` templates:
@@ -96,11 +96,11 @@ running to step out of a basic shot's line.
 - **Distances**: most of Battlerite's are short, 0.5–1.2 units (0.9–2 m here) in 0.15–0.25 s; the big ones 3–7 units in
   0.25–0.45 s. Ours are longer (3 m in 0.25 s is common) on purpose: walls and slams are what this game is about.
 - **Their short ones are our light ones**: a shove under **2.25 m** (`rules.impact.minShove`) is only stopped by what
-  it runs into, with no slam and no bump, and its description says `{light}` (`GAME_DESIGN.md` §2.2, ADR 0041). So
+  it runs into, with no slam and no bump, and its description says `{light}` (`MECHANICS.md` "Knockback and the slam", ADR 0041). So
   Battlerite's 0.9–2 m nudges can be carried over as they are, as shoves that make room; a shove meant to use a wall
   starts at 2.25 m and is usually 3 m or more.
 - **A kill slows the game**: 1 s at ≈8% speed, back in the last 0.2 s; the round's last kill 1.8 s at ≈2%. Ours is
-  the same since December 2026 (`DEFAULT_FEEL` in `render/feel.ts`; `GAME_DESIGN.md` §6 "Death slow motion"), and
+  the same since December 2026 (`DEFAULT_FEEL` in `render/feel.ts`; `GAME_DESIGN.md` §3 "Death slow motion"), and
   there is no kill cam (ADR 0038).
 
 ## 6. What the floor shows
@@ -130,7 +130,7 @@ the floor for anyone. Here (`render/telegraph.ts`):
 2. **Start from the median**, converted by §1. Move from it for a reason you can write down (readability, a counter,
    the kit's one trait), and write it next to the number.
 3. **The heavier the effect, the longer and stiller the wind-up**: a shot that shoves or holds for long is 0.45 s or
-   more at 40% speed or less; a big one 0.75 s or more, nearly rooted (`GAME_DESIGN.md` §3 "E is control" rule 3).
+   more at 40% speed or less; a big one 0.75 s or more, nearly rooted (`GAME_DESIGN.md` §5 "E is control" rule 3).
 4. **A basic attack keeps its rate**: when its wind-up changes, its cooldown moves the other way, so the shots a second
    (and the description's damage a second) stay what they were.
 5. **A faster shot needs a longer warning**, not a brighter line: the warning is the wind-up, the animation and the

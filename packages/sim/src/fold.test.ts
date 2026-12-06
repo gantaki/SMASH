@@ -1,4 +1,4 @@
-// Senba, the origami sorceress (GAME_DESIGN §3): a gate pair her Crane holds open (the lab's portal rules, owned by a
+// Senba, the origami sorceress (docs/champions/senba.md): a gate pair her Crane holds open (the lab's portal rules, owned by a
 // champion and timed), a blink that goes to the Crane, a fold in the air that swallows shots and gives them back, a
 // polymorph that a set amount of damage breaks, and a crease that puts enemies at their mirror image.
 import { describe, expect, it } from "vitest";

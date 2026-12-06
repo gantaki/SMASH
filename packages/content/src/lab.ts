@@ -1,5 +1,5 @@
 // The mechanics lab: a layout of the training range that tries out floor surfaces and interactive objects
-// before any arena is built around them (GAME_DESIGN §2.6). Turned on from the training panel.
+// before any arena is built around them (docs/ARENAS.md "Mechanics lab"). Turned on from the training panel.
 
 import type { LabConfig, SurfaceDef, SurfaceKind } from "./types.ts";
 

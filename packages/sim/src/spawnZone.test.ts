@@ -1,4 +1,4 @@
-// The countdown's spawn zone (rules.spawnZone, GAME_DESIGN §2 "Match flow"): a team walks and aims in a half disc
+// The countdown's spawn zone (rules.spawnZone, docs/GAME_DESIGN.md §2 "Match flow"): a team walks and aims in a half disc
 // against its own wall before the fight, and starts nothing.
 import { describe, expect, it } from "vitest";
 import { ARENA_IDS, arenas, rules, type ArenaId } from "@smash/content";

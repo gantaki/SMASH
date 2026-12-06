@@ -1,4 +1,4 @@
-// The shove rule (GAME_DESIGN §2.3): whatever can shove an enemy champion shoves the orb and the crates too. Every
+// The shove rule (docs/MECHANICS.md "Knockback and the slam"): whatever can shove an enemy champion shoves the orb and the crates too. Every
 // ability (and EX version) whose data holds a knockback is cast at the orb, then at a crate, and has to move it.
 import { describe, expect, it } from "vitest";
 import { ABILITY_SLOTS, playableChampions, rules, type Ability, type AbilitySlot, type Champion } from "@smash/content";

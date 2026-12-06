@@ -30,4 +30,4 @@ The arenas are level design: they will keep changing. A kit's tests should not.
   keep (point symmetry, clear spawns, room between structures, every kind of cover, a bare dais).
 - One more layout to keep: it is data only, and frozen.
 - A test that passes on the test ground says nothing about how a kit plays on the arenas; that is what a bot batch and
-  playing are for (`docs/GAME_DESIGN.md` §8).
+  playing are for (`docs/OPEN_QUESTIONS.md`).

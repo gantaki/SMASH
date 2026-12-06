@@ -54,7 +54,7 @@ export interface TrainingStats {
   freeEnergy: boolean;
 }
 
-/** The match score as the end screen shows it (GAME_DESIGN §2 "Match score"). */
+/** The match score as the end screen shows it (docs/GAME_DESIGN.md §2 "Match score"). */
 export interface MatchSummary {
   rows: SummaryRow[];
   /** Who won each round, in order (a team, or -1 for a replayed round). */

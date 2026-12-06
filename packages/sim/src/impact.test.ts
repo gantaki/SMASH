@@ -1,4 +1,4 @@
-// What a shoved body gets from what it runs into (GAME_DESIGN §2.3, ADR 0029): a slam against what is hard, a bump
+// What a shoved body gets from what it runs into (docs/MECHANICS.md "Knockback and the slam", ADR 0029): a slam against what is hard, a bump
 // against what is soft (wood), a bounce off a bumper. What each obstacle is is OBSTACLES, what that makes of a shove
 // BODY_IMPACT; the rules are rules.slam and rules.bump.
 import { describe, expect, it } from "vitest";

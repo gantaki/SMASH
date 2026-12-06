@@ -146,7 +146,7 @@ describe("champion content", () => {
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
-      it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §3)", () => {
+      it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §5)", () => {
         const e = c.abilities.e!;
         // (A jinx shuts down the enemy's next button and ends in a silence: control earned by their own press.)
         const CONTROL = new Set(["stun", "root", "adrift", "ringed", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog"]);
@@ -206,7 +206,7 @@ describe("champion content", () => {
         }
       });
 
-      it("has one EX ability: a version of one of its buttons for a quarter of the bar, on that button's cooldown (GAME_DESIGN §2, EX abilities)", () => {
+      it("has one EX ability: a version of one of its buttons for a quarter of the bar, on that button's cooldown (docs/GAME_DESIGN.md §4, EX abilities)", () => {
         const withEx = ABILITY_SLOTS.filter((slot) => c.abilities[slot]!.ex);
         // An EX's own timer belongs to the EX.
         for (const slot of ABILITY_SLOTS) expect(c.abilities[slot]!.exCooldown, c.abilities[slot]!.id).toBeUndefined();
@@ -711,7 +711,7 @@ describe("a basic attack", () => {
 });
 
 /**
- * Walking while winding up (`castMoveMultiplier`, GAME_DESIGN.md §3 "Walking while winding up"): a shot costs a ranged
+ * Walking while winding up (`castMoveMultiplier`, docs/GAME_DESIGN.md §5 "Character design guide"): a shot costs a ranged
  * champion ground, more the harder it hits, as in Battlerite (its ranged M1 keeps 0.2 of the run, its E shots ≈0).
  */
 describe("walking while winding up", () => {

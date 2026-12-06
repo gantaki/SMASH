@@ -2,7 +2,7 @@
 
 How a button's text is written: an ability's `description` (and its EX version's), a champion's `role` and `blurb`, in
 English and in every translation. The markup itself is in `packages/content/src/rich.ts`; the rules of what a
-description must hold to the data are in `docs/GAME_DESIGN.md` §3 "Descriptions". This guide is about the words.
+description must hold to the data are in `docs/GAME_DESIGN.md` §5 "Descriptions". This guide is about the words.
 Decided in [ADR 0045](adr/0045-plain-descriptions-in-metres.md).
 
 The tests hold most of it (§9). What they cannot hold, the voice, is the first section, and the most important.

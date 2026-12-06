@@ -39,12 +39,12 @@ shoves *and* for other ideas, with one EX a champion to start with.
 
 - The kit is six buttons and one modifier: seven abilities to learn again, but the seventh is a known button with a
   twist, and it competes for energy with the companion command and the ultimate. Whether the command survives that
-  competition is an open question (`GAME_DESIGN.md` §8).
+  competition is an open question (`OPEN_QUESTIONS.md`).
 - New optional fields: `OnHit.knockback.toward`, `BlinkAbility.arrival`, `DashAbility.unstoppable`, `VeilAbility.ambush`;
   `BristleAbility.retaliate.fan` became optional. `isUnstoppable` now covers an unstoppable charge from its wind-up on.
 - **Shift + right click opens Firefox's context menu.** Firefox shows its menu on a right click with Shift held whatever
   the page does (`contextmenu` is not sent to it), and two of the six EX abilities are on RMB (Felling Axe, Undertow).
-  Not solved: it needs another modifier, a rebindable one, or a second key for the same thing (`GAME_DESIGN.md` §8).
+  Not solved: it needs another modifier, a rebindable one, or a second key for the same thing (`OPEN_QUESTIONS.md`).
   Chromium is unaffected.
 - Pyra's Blink got a 0.2 s wind-up in both versions (the owner's call: a beat to aim). It can now be interrupted.
 - Events carry the EX ability's own id, so effects, sounds and clips can differ; until they do, an EX uses its base

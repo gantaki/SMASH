@@ -1,4 +1,4 @@
-// Chanchu, the toad swallower (GAME_DESIGN §3): a mouth that holds one thing at a time (a shot, a crate, an ally, his
+// Chanchu, the toad swallower (docs/champions/chanchu.md): a mouth that holds one thing at a time (a shot, a crate, an ally, his
 // Tadpole), a tongue that fills it, a stance that swallows what comes at him, a rider whose bubble takes its host's
 // damage, and a Big Gulp that takes everybody in front of him inside. Everything about "inside" is in mouth.ts.
 import { describe, expect, it } from "vitest";

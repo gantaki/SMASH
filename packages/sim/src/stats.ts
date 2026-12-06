@@ -1,4 +1,4 @@
-// The match score (GAME_DESIGN §2 "Match score"): what each champion did over the match. Damage, protection and kills
+// The match score (docs/GAME_DESIGN.md §2 "Match score"): what each champion did over the match. Damage, protection and kills
 // are counted from the events of every tick, control by looking at who is under it at every tick of a fight. It lives
 // in MatchState so it is deterministic and reaches an online guest with the host's snapshots. The weights are content
 // (`score` in packages/content/src/score.ts).
@@ -224,7 +224,7 @@ export function summarizeRounds(state: MatchState): SummaryRow[][] {
 }
 
 /**
- * The round that has just been decided, while its closing delay runs (the round card, GAME_DESIGN §2 "Match flow"):
+ * The round that has just been decided, while its closing delay runs (the round card, docs/GAME_DESIGN.md §2 "Match flow"):
  * its table so far, the MVP on the team that won it. Null outside that delay.
  */
 export function summarizeLastRound(state: MatchState): SummaryRow[] | null {

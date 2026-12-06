@@ -1,4 +1,4 @@
-// Where a shove would end (GAME_DESIGN §2.3): the forecast bots go by has to be what happens.
+// Where a shove would end (docs/MECHANICS.md "Knockback and the slam"): the forecast bots go by has to be what happens.
 import { describe, expect, it } from "vitest";
 import { arena, grakk, rules, type ArenaId } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, shoveOutcome, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
