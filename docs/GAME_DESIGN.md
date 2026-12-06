@@ -1,378 +1,702 @@
-# Arena — Game Design & Tech Stack
+# SMASH — Game Design
 
-> Working title. Living document: update it when a decision changes.
-> Numbers below mirror `packages/content` (the source of truth for balance) and are **starting values, not final balance**.
-> When a number here and the data disagree, the data wins: fix the doc.
+> A living document: what the game is and why, as it stands now. Update it when a decision changes.
+> `packages/content` is the source of truth for every number. The numbers here are the ones the design reasons about;
+> when one disagrees with the data, the data wins: fix the doc.
+
+Where things are written:
+
+| File | What it holds |
+|---|---|
+| `GAME_DESIGN.md` (this file) | Vision, the match, controls and feel, resources, what a kit is made of, the roster, the roadmap |
+| [`MECHANICS.md`](MECHANICS.md) | Ability kinds, status effects, knockback and the slam, immaterial frames |
+| [`ARENAS.md`](ARENAS.md) | The stone arena, obstacles, fog of war, the mechanics lab, the other arenas, sudden death |
+| [`champions/`](champions/) | One page per champion: its kit, its numbers, its R, its open points |
+| [`ADDING_CONTENT.md`](ADDING_CONTENT.md) | Recipes: a champion, an ability kind, a companion, a shove, an obstacle kind |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Tech stack, simulation core, content as data, netcode, client, server, bots, repository layout |
+| [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md) | Open design questions, how to read a bot batch, the cross-kit smoke run |
+| [`WRITING.md`](WRITING.md) | How an ability's text is written, in English and in Russian |
+| [`ART_STYLE.md`](ART_STYLE.md) | The approved art style for champions, portraits, icons and arenas |
+| [`VFX_GUIDE.md`](VFX_GUIDE.md) | How an ability effect is made (Spine or code) and brought into the game |
+| [`MODELS.md`](MODELS.md) | How a champion's 3D model, rig and clips are made |
+| [`PERFORMANCE.md`](PERFORMANCE.md) | The performance contract for effects, textures and models |
+| [`BATTLERITE_REFERENCE.md`](BATTLERITE_REFERENCE.md) | What Battlerite's champions do; its E button and what keeps control fair |
+| [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) | Battlerite's numbers for moving, wind-ups, shots, shoves and telegraphs, as ratios to carry over |
+| [`adr/`](adr/) | Recorded decisions |
 
 ---
 
 ## 1. Vision
 
 A fast, top-down **arena brawler** in the spirit of Battlerite, built for **quick PvP sessions with friends**.
-Send a link → friend joins in seconds → first-to-three fight in a few minutes. No install, no farming, no levels: pure skill-shot combat.
+Send a link, a friend joins in seconds, and a first-to-three fight takes a few minutes. No install, no farming, no
+levels: skill-shot combat.
 
-In one sentence: **Battlerite from a link in the browser, where every fighter is two: a champion and the thing it puts on the field (a companion, a spirit, a totem).**
+In one sentence: **Battlerite from a link in the browser, where every fighter is two: a champion and the thing it puts
+on the field (a companion, a spirit, a totem).**
 
 ### Pillars
 
 1. **Skill over stats.** Aim, dodge, timing. Every dangerous ability is readable and dodgeable.
 2. **Instant access.** Link to fight in under 15 seconds. Runs in the browser.
-3. **Short and intense.** Rounds of ~30–90 s, matches of a few minutes.
-4. **Readable from above.** Silhouettes, telegraphs, VFX all designed for a top-down camera.
+3. **Short and intense.** Rounds of about 30–90 s, matches of a few minutes.
+4. **Readable from above.** Silhouettes, telegraphs and effects are designed for a top-down camera.
 
-### Non-goals (for now)
+### Non-goals
 
-- Public matchmaking, ranked ladder, monetization.
-- Mobile / touch controls (WASD + mouse only).
-- Anti-cheat beyond server authority (friends-only rooms).
+- Public matchmaking, a ranked ladder, monetization.
+- Mobile and touch controls (WASD and mouse only).
+- Anti-cheat beyond server authority (rooms are for friends).
+
+### Direction
+
+Keep Battlerite's skill-shot core, with fewer buttons: seven a champion and one EX, not seven and three (the seventh is
+control on E: "E is control"). Build the identity on what Battlerite does not have: **what R puts on the field** (each
+champion is two: a fighter and the thing its kit plays off, "R"). Around it sit several mechanics, none of which is the
+centre of the game on its own: the fight for the middle and the rim ("Objectives"), EX abilities, the arena's obstacles
+and surfaces ([`ARENAS.md`](ARENAS.md)), fog of war and the **slam**: a strong shove into anything solid stuns
+([`MECHANICS.md`](MECHANICS.md) "Knockback and the slam"). The arena itself is solid
+([ADR 0012](adr/0012-solid-arena-six-buttons.md)); wood breaks ([ADR 0016](adr/0016-wood-breaks.md)).
 
 ---
 
-## 2. Core Gameplay
+## 2. The match
 
 ### Match flow
 
 | Phase | Details |
 |---|---|
-| Lobby | Room by code/link, pick champion, ready up. Empty slots can be filled by bots. |
-| Countdown | 3 s. Each team may walk and aim (no button starts) inside its **spawn zone**: a half disc against its own wall, centred where the line from the middle through its spawn meets the wall, reaching 3 m past the spawn (`rules.spawnZone`, `spawnZoneOf` in `floor.ts`); each is closed by a barrier of light in its side's colour (the viewer's ally, the other foe) that rises with the countdown, breathes on each second and sinks into the floor on "Fight!" (`render/SpawnZone.ts`, presentation only). Over the digits, the round's number and its stake: **Match point** in the colour of the side a round from the match, **Final round** in fire when both are (`Hud.roundTitle`). What broke or moved in the last round comes back up out of the floor, the middle first (`World.rebuild`, presentation only). |
+| Lobby | A room by code or link; pick a champion, ready up. Empty slots can be filled by bots. |
+| Countdown | 3 s. Each team may walk and aim, but start no button, inside its **spawn zone** (below). Over the digits: the round's number, or its stake. |
 | Round | Fight until one team is dead. |
-| Round end | The final blow slows the game to ≈2% for 1.8 s (§6 "Death slow motion"), then 3 s (`rules.roundEndDelay`), then the next round. **Round won** or **Round lost** from the moment it ends, and once the slow motion is over the **round card** under it (`Hud.roundEnd`): its damage, protection and control in that round (`summarizeLastRound`), of the round's MVP in a team fight, of the winner in a duel (no badge: it is always the best of its side). Kills and the health left are not on it: a kill is what ends a round, the health is on the bar. The round's new pip is ringed in gold until the fight starts again. A draw only says it is replayed. No replay: the kill cam was removed in December 2026 ([ADR 0038](adr/0038-battlerite-cast-rhythm.md)). |
-| Match | **First to 3 round wins** (best of 5; `rules.roundsToWin`; it was first to 2 until November 2026). |
-| Match end | The **match score** (below), then rematch or menu. |
+| Round end | The final blow sets off the death slow motion ("Death slow motion"), then 3 s (`rules.roundEndDelay`), then the next round. "Round won" or "Round lost" shows at once, the **round card** once the slow motion is over. |
+| Match | **First to 3 round wins** (best of 5; `rules.roundsToWin`). |
+| Match end | The **match score** ("Match score"), then rematch or menu. |
 
-**Round card: numbers set aside (December 2026).** For now the card shows only what the match score counts. Ideas for later, if the three ever read as too little: **wall slams** (enemies driven into something hard, the game's own mechanic, ADR 0029; the `slam` event, credited to the shover), **interrupts** (enemy wind-ups and channels broken: `castCancel` with `interrupted`, credited to whoever put on the control), **best burst** (the most damage dealt within 2 s), **skill-shot accuracy** (casts that hit an enemy champion over casts; counted by cast, or a fan of five always misses four, and volleys, piercing and areas need rules of their own), **objectives** (the orb's last hit, seconds on the dais: often zero). One way to show them: damage always, plus the two numbers the champion did best in that round, never a zero.
+- **The spawn zone** is a half disc against the team's own wall, reaching 3 m past its spawn (`rules.spawnZone`), closed
+  by a barrier of light in the side's colour that sinks into the floor on "Fight!".
+- **The stake** over the countdown: **Match point** in the colour of the side one round from the match, **Final round**
+  when both sides are.
+- **Between rounds** what broke or moved comes back up out of the floor, the middle first.
+- **The round card** shows the damage, protection and control of that round: of the round's MVP in a team fight, of the
+  winner in a duel. Kills and health left are not on it: a kill is what ends a round, and health is on the bar. The
+  round's new pip is ringed in gold until the fight starts again. A draw only says that the round is replayed.
+- There is no kill cam replay ([ADR 0038](adr/0038-battlerite-cast-rhythm.md)).
 
-**Match score.** A short summary on the end screen, to name the MVP and to compare who played well, not a statistics sheet. One row a champion, the viewer's team first: **K/D**, **Damage** (dealt to enemy champions, including what a shield took), **Protection** (health healed on yourself or an ally, plus what your shields and guards took off a hit, and your own damage-reducing stance), **Control** (seconds of control on enemy champions, by the time it actually held: every tick of a fight, a champion under control credits the tick to whoever put on the strongest control it is under, so a cleanse or a death ends the count and two at once count once) and **Score** = damage + protection + 20 a second of control + 50 a kill. A kill goes to the last enemy champion that hurt the one who died. Control is weighted: stun, sleep, fear and silence count a full second, root, ground and disarm 0.6, a slow 0.6 times its strength (a 50% slow, 0.3). The **MVP** is the best score on the winning team. The screen opens on the whole match; the chips under the score (**Match**, then one a round, coloured won, lost or replayed) switch the table to that round alone, its MVP the best score on the team that won the round (`summarizeRounds`, from the totals kept as each round closes, `MatchStats.roundTotals`; a blow during a round's closing delay is still that round's). Weights in `score` (`packages/content/src/score.ts`); counted by `packages/sim/src/stats.ts` from every tick's events into `MatchState.stats`, so an online guest gets the host's numbers with the snapshots. Why these columns: in Battlerite the per-round stats were damage done and received, healing, disables, energy, kills and deaths, and a player's analysis of its data found that a team's damage taken and protection decided rounds more than damage dealt.
+### Match score
 
-Modes: **1v1 duel** (vs a bot, or online) and **2v2 with bots** (the player and a bot ally against two bots, or online two friends together against two bots; the round goes on while anyone of a team stands). 3v3 and online 2v2 between people later. Bots come in three difficulties, and play a champion drawn from the rest of the roster.
+A short summary on the end screen, to name the MVP and to compare who played well; not a statistics sheet. One row a
+champion, the viewer's team first:
 
-**Training range**: no countdown and no round end. The opponent is a **dummy** (300 HP, heals to full 3 s after the last hit, can be told to strafe at 4.2 m/s), or a **sparring bot**: any champion, at any of the three skills, picked in the panel (**Opponent**; the range restarts with it, and keeps it for the session). The bot fights back, so the range is for taking damage too: the panel counts the damage taken beside the damage dealt. The range's switches (no cooldowns, full energy) are the player's only: the bot plays by a match's rules. Both sides heal to full 3 s after their last hit and stand up where they fell (`training.respawn`); the dummy's frame is left out of the HUD, a sparring bot's stands beside the panel. A compact side panel (`ui/TrainingPanel.tsx`, foldable) shows damage per second and exposes range commands (keys 1–6: **no cooldowns** and **full energy**, switches that keep every button but the basic attack ready (the basic attack keeps its cooldown and Tala's drum still reloads, so it plays as in a match) and the energy bar full until switched off, and remembered for the next training match; dummy strafes, sudden death on/off, reset arena, mechanics lab) and **live feel tuning** in tabs: **Move** (run speed, acceleration, deceleration, turn rate walking and winding up), **Combat** (wind-up, cooldown, projectile speed, damage, knockback, slam stun) **Camera** (the hit kick, shake, follow, look-ahead, distance) and **Death** (the death slow motion, with a button that strikes the opponent down to see it again); a **Kit** tab is the table of every number in a champion's kit (its stats, each button, its EX, its companion; looks and sounds left out), for the player's own champion or any other picked there, typed in and played with at once (health from the next reset of the arena); a **Lab** tab holds the legend of the mechanics lab while it is laid out. Move and Combat are the sim's `Tuning` (in `MatchState`, so they stay deterministic), Camera and Death are the client's `ViewFeel` (`render/feel.ts`, presentation only). Kit is a dev tool that writes into the content objects themselves (`game/kitTuning.ts`), since the sim reads its numbers from them: it is laid on for the offline range only, and every other match puts the kits back as loaded before it starts. The values last for the browser session (a pause, a restart, another champion) and apply to training only; a changed value is marked, each one resets on its own (or by double-clicking its slider), a click on a value types an exact one, and **Copy changes** copies the changed values as JSON, to write the ones worth keeping into `packages/content` (Move, Combat; Kit as `"path": "before → after"` by champion) or `DEFAULT_FEEL` (Camera, Death).
+- **K/D.** A kill goes to the last enemy champion that hurt the one who died.
+- **Damage**: dealt to enemy champions, including what a shield took.
+- **Protection**: health healed on oneself or an ally, plus what one's shields and guards took off a hit, and one's own
+  damage-reducing stance.
+- **Control**: seconds of control on enemy champions, by the time it actually held. Each tick, a champion under control
+  credits the tick to whoever put on the strongest control it is under, so a cleanse or a death ends the count and two
+  at once count once. Control is weighted: stun, sleep, fear and silence count a full second; root, ground and disarm
+  0.6; a slow 0.6 times its strength (a 50% slow, 0.3).
+- **Score** = damage + protection + 20 a second of control + 50 a kill. The **MVP** is the best score on the winning team.
 
-Direction: keep Battlerite's skill-shot core, with fewer buttons (seven a champion and one EX, not seven and three; the seventh is control on E: §3 "E is control"), and build the identity on what Battlerite does not have: **companions** (each champion is two: a fighter and the companion its kit plays off, §2.1). Around them sit several mechanics, none of which is the centre of the game on its own: the fight for the middle and the rim (§2 "Objectives"), EX abilities, the arena's obstacles and surfaces (§2.2, §2.6, §2.7), fog of war (§2.5) and the **slam** (a shove into anything solid stuns, §2.3). The arena itself is solid: an earlier version had a floor that broke apart over an abyss, taken out in November 2026 (§2.4, [ADR 0012](adr/0012-solid-arena-six-buttons.md)).
+The screen opens on the whole match. The chips under it (**Match**, then one a round, coloured won, lost or replayed)
+switch the table to that round alone; its MVP is the best score on the team that won the round. A blow during a round's
+closing delay still counts for that round.
 
-### Objectives: the middle and the rim
+Weights in `packages/content/src/score.ts`; counted by `packages/sim/src/stats.ts` into the match state, so an online
+player gets the server's numbers with the snapshots.
 
-A round is fought over three things, and they pull in opposite directions. Since November 2026.
+Why these columns: in Battlerite the per-round stats were damage done and received, healing, disables, energy, kills and
+deaths, and an analysis of its data found that a team's damage taken and protection decided rounds more than damage
+dealt.
+
+### Modes
+
+- **1v1 duel**: against a bot, or online.
+- **2v2 with bots**: the player and a bot ally against two bots, or online two friends together against two bots. The
+  round goes on while anyone of a team stands.
+- **Training range** (below).
+
+Bots come in three difficulties and play a champion drawn from the rest of the roster. Online matches run on an
+authoritative server ([ADR 0051](adr/0051-authoritative-server.md); [`ARCHITECTURE.md`](ARCHITECTURE.md) "Netcode",
+"Server").
+
+### Training range
+
+No countdown and no round end. Both sides heal to full 3 s after their last hit (`training.dummy.regenDelay`), and a
+fallen champion stands up 2.5 s later where it fell (`training.respawn`).
+
+- **The opponent** is picked in the panel (**Opponent**; the range restarts with it and keeps it for the session):
+  - the **dummy**: 300 HP, no abilities, not pickable as a champion; it stands still or strafes at 4.2 m/s.
+  - a **sparring bot**: any champion, at any of the three skills. It fights back, so the panel counts damage taken beside
+    damage dealt, and it plays by a match's rules: the range's switches are the player's only.
+- **Commands** (keys 1–6): **no cooldowns** (the basic attack keeps its own, so it plays as in a match) and **full
+  energy**, both remembered for the next training match; dummy strafes; sudden death on or off; reset the arena; the
+  mechanics lab ([`ARENAS.md`](ARENAS.md) "Mechanics lab").
+- **Live feel tuning** in the side panel (`ui/TrainingPanel.tsx`), beside damage per second: **Move** and **Combat**
+  (the sim's `Tuning`, deterministic), **Camera** and **Death** (the client's `ViewFeel`, presentation only), **Kit**
+  (every number of any champion's kit, written into the content objects for the offline range only) and **Lab** (the
+  lab's legend). Values last for the browser session and apply to training only; **Copy changes** copies them as JSON,
+  to write the ones worth keeping into `packages/content` or `DEFAULT_FEEL`.
+
+### Objectives
+
+A round is fought over three things, and they pull in opposite directions.
 
 | Objective | Where | What it gives | To whom |
 |---|---|---|---|
-| **The dais** | The middle, all round long | **3 energy a second** (`rules.energy.center`) | The team that stands on it **alone**, shared equally between its champions there (1.5 each for two, 1 each for three). With champions of both teams on it, nobody |
-| **The orb** | The middle, from 15 s, back 20 s after it is broken. **40 health in a duel, 50 in 2v2, 60 in 3v3** (`arena.orb.hpPerTeammate`, December 2026: more hands broke it before a fight round it began) | +20 health, +25 energy | Whoever lands the last hit |
-| **Shards** | Out by the rim, from 10 s, each back 20 s after it is taken | +10 health (green) or +10 energy (gold) (`rules.shards`) | Whoever walks over it and can use all of it |
+| **The dais** | The middle, all round long | **3 energy a second** (`rules.energy.center`) | The team that stands on it **alone**, shared equally between its champions there. With champions of both teams on it, nobody |
+| **The orb** | The middle, from 15 s; back 20 s after it is broken. 40 health in a duel, 50 in 2v2, 60 in 3v3 (`arena.orb`: more hands break it faster) | +20 health, +25 energy | Whoever lands the last hit |
+| **Shards** | Out by the rim, from 10 s; each back 20 s after it is taken | +10 health (green) or +10 energy (amber) (`rules.shards`) | Whoever walks over it and can use all of it |
 
-- **Energy no longer comes with time.** It used to trickle in at 1.2 a second wherever a champion stood. Now time gives energy only on the dais; everywhere else it comes from hits (0.55 per point of damage), healing a champion of one's own team (0.55 per point healed, December 2026), the orb, a companion kill and the gold shards. Holding the middle is paid; hiding is not.
-- **Holding is being there alone.** Living champions count, by where their centre is; a companion does not hold and does not contest (a summon is not a way to block a charge), and neither does the training dummy. One enemy champion on the dais stops the whole team's charge. The team's rate is the same however many of it stand there, so nothing is gained by stacking.
-- **It is seen.** The edge of the dais is lit in the holder's team colour (cyan for the viewer's team, red for the enemy), breathing slowly; contested, it flickers pale; with nobody on it, it is a faint line. For the viewer's team, the energy bar over a charging champion's head and in its frame at the side of the screen is lit and a sheen runs along it for as long as the charge lasts (an enemy's energy is not shown at all; that it is charging is read off the dais). The lit edge shows through the fog: that somebody is charging is known to everyone, like the orb's clock.
-- **Shards are the rim's answer to the middle.** They lie **against the back of a wall**, on the side away from the middle: a step behind each diagonal concrete wall on the stone arena, a step behind each pillar on the Forge, two of each kind, point-symmetric. Never on the middle's side of a wall, where the team that holds the dais would take them on the way: to get one from the dais a champion has to go round the wall (on the Forge, across the rift and round the stone), and is out of the middle's sight while it does. A champion on the ground takes one by walking over it, **if it can use the whole of it**: a champion missing less than the shard gives (less than 10 health for a green one, less than 10 energy for a gold one) **leaves it lying** (`shardUseful`). So the side that is ahead cannot walk a health shard away from the side that needs it, not even after one scratch, and none of a shard is wasted. (At first only a champion at exactly full health left one lying, which a leader never is.) A shard is drawn as a small ball of light hovering over its spot, with a pool of its light and a faint ring on the floor under it marking where it is taken (the tilted camera shows the ball a little up the screen from its spot); while away only the ring stays, so the spots are learned once. It used to lie flat on the floor as a disc with a sign; the owner swapped it for the ball in December 2026, which reads as something to take rather than as a mark on the floor. Sudden death passes over them: the zone has closed past them from about 40 s on the stone arena and about 54 s on the Forge, and from then the fight is over the middle only; 20 s later its void reaches them and they are gone (none comes back there while it lasts).
-- **Why both.** The dais and the orb reward the side that controls the middle, which is usually the side that is winning. Alone they would only make a lead bigger. The shards pay the side that gave the middle up: a walk out to the rim costs the charge, and brings back health that the heal cap does not hold back ("Resources") or 10 energy.
-- Bots lean toward the dais while they fight. A bot goes for a shard it can use when it is within 8 m and the bot is out of the fight (the enemy out of sight, or beyond the bot's own reach), or, badly hurt, for a health shard once the enemy is 5 m away. It walks round the wall or the pillar the shard lies behind (`wayTo` in `bot.ts`).
-- **On the training range's lab**, which has no dais, the whole floor charges the player's champion at the dais's rate, so that what costs energy can be tried without the Full energy command.
+- **Energy does not come with time.** Time gives energy only on the dais. Everywhere else it comes from hits, healing,
+  the orb, a companion kill and the energy shards ("Resources"). Holding the middle is paid; hiding is not.
+- **Holding is being there alone.** Living champions count, by where their centre is. A companion and the training dummy
+  neither hold nor contest (a summon is not a way to block a charge). One enemy champion on the dais stops the whole
+  team's charge. The team's rate is the same however many of it stand there, so nothing is gained by stacking.
+- **It is seen.** The dais's edge is lit in the holder's team colour, flickers pale when contested, and is a faint line
+  with nobody on it. It shows through the fog: that somebody is charging is known to everyone. A charging ally's energy
+  bar is lit.
+- **Shards are the rim's answer to the middle.** They lie against the back of a wall, on the side away from the middle,
+  two of each kind, point-symmetric (where on each arena: [`ARENAS.md`](ARENAS.md)). To get one from the dais a champion
+  has to go round the wall, out of the middle's sight. A champion on the ground takes one by walking over it **only if
+  it can use the whole of it**: one missing less than 10 health (or 10 energy) leaves it lying. So the side that is
+  ahead cannot walk a health shard away from the side that needs it, and none of a shard is wasted.
+- **How a shard looks**: a small ball of light hovering over its spot, green for health, amber for energy, with a ring
+  on the floor where it is taken. While it is away only the ring stays, so the spots are learned once.
+- **Sudden death passes over the shards**: once its zone has closed past them the fight is over the middle only, and
+  when its void reaches them they are gone for the rest of the round ([`ARENAS.md`](ARENAS.md) "Sudden death").
+- **Why both.** The dais and the orb reward the side that controls the middle, which is usually the side that is
+  winning; alone they would only make a lead bigger. The shards pay the side that gave the middle up: a walk out to the
+  rim costs the charge, and brings back health the heal cap does not hold back, or energy.
+- **On the training range's lab**, which has no dais, the whole floor charges the player's champion at the dais's rate,
+  so what costs energy can be tried without the full-energy switch.
 
-Rules in `packages/sim/src/objectives.ts`, scenarios in `objectives.test.ts`, the view in `render/Objectives.ts`.
+Rules in `packages/sim/src/objectives.ts`, scenarios in `objectives.test.ts`, the view in `render/Objectives.ts`. How
+bots play the objectives: [`ARCHITECTURE.md`](ARCHITECTURE.md) "Bots".
+
+Open:
+- More numbers on the round card, if damage, protection and control ever read as too little: wall slams (credited to the
+  shover), interrupts (credited to whoever put on the control), best burst (most damage within 2 s), skill-shot accuracy
+  (needs rules for fans, volleys, piercing and areas), objectives. One way to show them: damage always, plus the two
+  numbers the champion did best in that round, never a zero.
+- 3v3, and online 2v2 between people.
+
+---
+
+## 3. Controls and feel
 
 ### Controls
 
 | Input | Action |
 |---|---|
 | WASD | Move (camera-relative) |
-| Mouse | Aim (ground point under cursor) |
+| Mouse | Aim (the ground point under the cursor) |
 | LMB | Basic attack (hold to repeat) |
 | RMB | Signature skill |
 | Space | Mobility |
 | Q | Defence |
-| E | **Control**: holds, moves or shuts down the enemy (ADR 0021) |
-| R / middle mouse | Put the kit's own thing on the field at the cursor (a companion, a spirit, a totem: §2.1); costs 25 energy |
-| X | Ultimate (costs 100 energy) |
-| Shift + a button | That button's **EX version**, where it has one (costs 25 energy; "EX abilities" below) |
+| E | **Control**: holds, moves or shuts down the enemy ([ADR 0021](adr/0021-e-is-control.md)) |
+| R / middle mouse | Puts the kit's own thing on the field at the cursor ("R"); 25 energy |
+| X | Ultimate (100 energy) |
+| Shift + a button | That button's **EX version**, where it has one (25 energy; "EX abilities") |
 | C | Cancel your own wind-up or channel; drops a bristle stance |
-| Tab (held) | The whole kit over the slots, what each button does; with Shift, the EX versions. Resting the pointer on a slot shows that button's card ("What a button does, in a fight", §5) |
+| Tab (held) | The whole kit over the slots; with Shift, the EX versions. Resting the pointer on a slot shows that button's card |
 | Esc / P | Pause (local) / menu |
-| M | Sound on/off (effects, cues, voices; not the music) |
-| N | Music on/off |
-| Enter | Text chat to your team; Shift+Enter opens it to everyone, Tab switches the channel, Esc closes. With no team-mate (a duel, the range) there is no team channel: both open the chat to everyone |
+| M | Sound on or off (effects, cues, voices; not the music) |
+| N | Music on or off |
+| Enter | Chat to your team; Shift+Enter to everyone; Tab switches the channel, Esc closes. With no team-mate both open the chat to everyone |
 | 1–6 | Training range commands |
 
-**There is no input buffer** ([ADR 0023](adr/0023-no-input-buffer.md)): a press that meets a cooldown, a short bar, a status that forbids the button (stun, silence, disarm, ground) or an empty drum is dropped at once, and the player is told, as in Battlerite: a muted "nope" (`denied`, `tools/sfx/synth.mjs`) and the button's icon beside the champion's health bar with the seconds left on its cooldown (rounded up, never 0), or `energy` / `reload` (a status says nothing more: its tag over the bar already does). The sim reports it (`pressDenied`, `pressDenial` in `abilities.ts`); the client shows only the viewer's own (`render/denial.ts`, `Overlay.deny`), and an online guest from its own prediction, at once. Two waits are left. A press that meets the last **0.1 s** of a cooldown (`rules.pressGrace`, six ticks: Battlerite's `QueueMinCooldown`) is kept and fires the moment the button is ready, shown nothing: it absorbs the few ticks an online guest's prediction and the host can disagree by, and a press made a frame early; with more cooldown left, the refusal is at once. And the champion's own action: a press made during its wind-up, volley, recovery (the moment after a cast included, below), channel, dash or leap, or while a shove carries it, fires when that action is over (or is refused then), and wins over a held LMB. A kept press is for the ability its button had when it was made: if the button has become something else meanwhile (a full mouth's Spit Out in place of the basic attack), the press is dropped.
+**There is no input buffer** ([ADR 0023](adr/0023-no-input-buffer.md)). A press that meets a cooldown, a short energy
+bar, a status that forbids the button (stun, silence, disarm, ground) or an empty drum is dropped at once, and the player
+is told, as in Battlerite: a muted "nope" and the button's icon beside the champion's health bar, with the seconds left
+on its cooldown or `energy` / `reload` (a status says nothing more: its tag over the bar already does).
 
-**The moment after a cast** (`rules.afterCast`, December 2026, Battlerite's `PostCastTime` and global cooldown; [ADR 0038](adr/0038-battlerite-cast-rhythm.md)): when an ability fires, the champion starts no other for **0.2 s**, after a basic attack **0.1 s** (a shot) or **0.25 s** (a melee blow, a cone or a smash). Walking is free; a press made meanwhile waits it out. An ability with its own `recovery` keeps that instead. No two abilities go off in the same instant, and a combo has a rhythm the other side can see. All the presses of one tick are kept, in order (two buttons in one frame, or several guest inputs the host folds into one tick): one that is refused does not hold back the ones after it, and a press in a later tick replaces whatever was still waiting. Mouse buttons are read from the change in `PointerEvent.buttons` on every pointer event (`Game.ts`): a second button pressed or let go while another is held comes as a `pointermove`, not as a `pointerdown`/`pointerup`.
+Two waits are left:
+- A press that meets the last **0.1 s** of a cooldown (`rules.pressGrace`, Battlerite's `QueueMinCooldown`) is kept and
+  fires the moment the button is ready. It absorbs the few ticks an online prediction and the server can disagree by,
+  and a press made a frame early.
+- A press made during the champion's own action (its wind-up, volley, recovery, the moment after a cast, a channel, a
+  dash or a leap, or while a shove carries it) fires when that action is over, or is refused then, and wins over a held
+  LMB. A kept press is for the ability its button had when it was made: if the button has become something else
+  meanwhile (a full mouth's Spit Out in place of the basic attack), the press is dropped.
 
-### Movement and pacing (the Battlerite reference)
+**The moment after a cast** (`rules.afterCast`, Battlerite's `PostCastTime` and global cooldown;
+[ADR 0038](adr/0038-battlerite-cast-rhythm.md)): when an ability fires, the champion starts no other for **0.2 s**;
+after a basic attack, **0.1 s** (a shot) or **0.25 s** (a melee blow, a cone or a smash). Walking is free; a press made
+meanwhile waits it out. An ability with its own `recovery` keeps that instead. No two abilities go off in the same
+instant, and a combo has a rhythm the other side can see.
 
-What makes Battlerite feel the way it does, from Stunlock patch notes, the official data dump and dev blogs, and how we map it:
+### Movement and pacing
+
+What makes Battlerite feel the way it does, and how it maps here. The detailed numbers, the ratios and the checklist
+for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 
 | Battlerite | Here |
 |---|---|
-| WASD movement independent of aim; the champion faces the cursor; near-instant acceleration ("all movement has to feel responsive") | Same model, **Battlerite's own numbers** (game data, December 2026): **full speed in 25 ms** (150 units/s² to 3.75 units/s), **a stop in 125 ms** (friction 30). Earlier 150 ms each, playtested as weightier (40–60 ms then felt weightless); changed at the owner's request to play as Battlerite does. A full reversal takes as long as a start. The same speed in every direction. |
-| Base speed 3.4–4.2 units/s; a ranged basic attack reaches 7.2–8.5 units, i.e. **≈2.1 s of walking** | **6.6 m/s, the same for every champion** (playtested; [ADR 0022](adr/0022-no-speed-or-weight-stats.md)). Fire Bolt reaches 11 m: **≈1.7 s of walking**. Same proportions, different unit. |
-| **Every attack has a wind-up**: melee M1 ≈0.35 s, ranged M1 0.07–0.45 s, M2 ≈0.55 s. You keep moving while winding up, slower (melee M1 80%, ranged M1 20–60%). This is the "fighting game" rhythm. | Every attack has a wind-up with a cast bar, and every one but the basic attack a ground telegraph, **brought to Battlerite's in December 2026**: a basic shot 0.3–0.35 s at 10–20% speed (Fire Bolt 0.35 s at 10%; 45–50% until December 2026), a melee chop 0.3 s at 75–80% (Cleave), a skill-shot 0.45–0.6 s at 30–40%, a big one 0.75–0.9 s at 0–25% (Fireball, Longshot), an ultimate standing still (§3 "Walking while winding up"). Aim stays free during the wind-up. |
-| Basic projectiles fly at ≈5× walking speed (16–20 units/s), nukes 6–9× | **The same ratios since December 2026** (the owner's call; before, shots were deliberately slow, 2.4–3×): a basic shot 26–36 m/s (4–5.5×: Fire Bolt 30, the slow supports' 26–28), a skill-shot 30–40 m/s, a big one 38–48 m/s (Fireball 38, Longshot 48). A shot moves at most 0.8 m a tick, which the thinnest wall and the smallest body still catch (`content.test.ts`: "projectiles do not pass through what they should hit"). The longer wind-ups are what keeps a fast shot readable: the line on the ground is up longer. |
-| Space ability: ≈0.1 s cast, ≈8.5 s cooldown, 0.3–0.95 s air time, almost always with a moment of being immaterial | Blink (instant, 7 s), Leap (0.55 s air, 8 s). **Immaterial frames as Battlerite's** since 6 December 2026 ([ADR 0047](adr/0047-immaterial-frames.md), §3 "Immaterial frames"): a leap in the air, a blink as it fades out, a dash that only gets away; before, our dodge was only getting out of the way. |
-| Stuns ≈0.6 s, snares 15–50% for 0.5–2 s | Stuns 0.5–1.2 s, slows 30–50% for 0.6–1.5 s. |
-| A knockback eases out: it leaves at 2.5× its average speed and slows to a stop (the knockback curve in the game data) | **The same curve** (`rules.shove.launch` 2.5, `shoveProgress` in `combat.ts`): four fifths of the distance in the first half of its time, so a slam lands sooner. A pull and a carry keep one pace. |
-| A kill slows the game (game data): 1 s at ≈8% speed, back to full in the last 0.2 s; the round's last kill 1.8 s at ≈2% | **The same** since December 2026 (§6 "Death slow motion"; it was softer, and the round's last kill was a kill cam replay, now gone). |
-| `PostCastTime` 0.1–0.25 s after an ability and a 0.2 s global cooldown | **The same** (`rules.afterCast`): 0.2 s after an ability, 0.1 s after a basic shot, 0.25 s after a melee basic attack. |
-| An ability queue (game data, read from its fields, not tried): a press is kept while the cast in progress has at most 0.25 s left or the cooldown at most 0.1 s, for 0.25 s | [ADR 0023](adr/0023-no-input-buffer.md): **0.1 s of grace on a cooldown, as Battlerite**; the champion's own action is waited out whatever its length, which is more forgiving than Battlerite's 0.25 s and kept on purpose (a second button pressed during a long wind-up would otherwise vanish). |
-| Sudden death at 1:30–2:00, orb at 20 s | Sudden death at 0:30 (rounds are short here), orb at 15 s. |
-| Seven abilities and two EX versions a champion | **Seven buttons**: basic attack, signature skill, mobility, defence, control, companion, ultimate. Fewer buttons, more between them: the depth is in what the companion and the walls add to each one. |
+| Movement independent of aim; the champion faces the cursor; near-instant acceleration | The same model and Battlerite's own numbers: full speed in 25 ms, a stop in 125 ms, the same speed in every direction |
+| Base speed 3.4–4.2 units/s; a ranged basic attack reaches about 2.1 s of walking | **6.6 m/s for every champion** ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)); Fire Bolt reaches 11 m, about 1.7 s of walking |
+| Every attack has a wind-up, walked through slower | The same. Every attack has a cast bar, every one but the basic attack a ground telegraph. How much of the run each kind keeps: "Character design guide" |
+| Basic shots fly at about 5× walking speed, nukes 6–9× | The same ratios: basic shots 30–36 m/s, skill-shots 30–40, big ones 38–48. A shot moves at most 0.8 m a tick, which the thinnest wall and the smallest body still catch (`content.test.ts`) |
+| Space: about 0.1 s cast, 8.5 s cooldown, immaterial for part of it | Blink (0.2 s, 7 s), Leap (0.55 s in the air, 8 s), with immaterial frames ([`MECHANICS.md`](MECHANICS.md) "Immaterial frames") |
+| A knockback leaves at 2.5× its average speed and eases to a stop | The same curve (`rules.shove.launch`): four fifths of the distance in the first half of its time, so a slam lands sooner. A pull and a carry keep one pace |
+| A kill slows the game | The same ("Death slow motion") |
+| `PostCastTime` and a 0.2 s global cooldown | The same ("The moment after a cast", above) |
+| A press is queued within 0.25 s of the end of a cast, 0.1 s of a cooldown | 0.1 s of grace on a cooldown; the champion's own action is waited out whatever its length, so a second button pressed during a long wind-up is not lost ([ADR 0023](adr/0023-no-input-buffer.md)) |
+| Sudden death at 1:30–2:00, orb at 20 s | Sudden death at 0:30 (rounds are short here), orb at 15 s |
+| Seven abilities and two EX versions | Seven buttons and one EX: fewer buttons, more between them |
 
 Rules that follow from this:
 
-- **Cooldown and energy are paid when the ability fires**, not when the wind-up starts. An interrupted wind-up (stun, knockback, pull) costs nothing but the time.
-- Tick rate is **60 Hz** and rendering interpolates between ticks, so input never waits more than one frame.
-- **Cast cancelling (C)**, as in Battlerite: aborts your own wind-up or channel. A cancelled wind-up costs nothing (see above), a cancelled channel is not refunded. The cancel itself has a 1 s cooldown, so it is a feint, not a stutter-step. Bots cancel a wind-up that can no longer connect.
-- **Fading snare**: a slow that starts at full strength and wears off linearly. Slows do not stack: the stronger one at the moment of the hit wins. **A basic attack carries none** (December 2026, as in Battlerite, where no basic attack slows by default): until then every one did (25% over 0.5–0.7 s), which made them all the same attack with a twist on top. A slow on a basic attack is a reward: an empowered hit (Cleave after Counter, the Ambush pinch, Fang after a landing) or a chain's last swing (Gaff's hook). Sticking to a target is the work of the kit's buttons, keeping a distance too; held by `content.test.ts`.
-- **Sound follows the key press**: every wind-up starts a quiet cue immediately and the release sound plays when it fires. A cancelled or interrupted wind-up cuts its cue short.
-- **Your own big hit kicks the camera**: a blow you land of at least `bigHit` damage (18, the same line as the shake below; with a direction: not a burn, a zone or a slam, which shakes on its own) jolts the picture against the way the blow went (the camera steps with it; `kickDirection` −1), by 0.05 m whatever the damage above it (`kickPerDamage` 0), at most 0.6 m, and a damped spring brings it back (5 Hz, damping 0.55); a smaller hit (any plain basic attack) leaves the camera still. A big blow shakes the camera, without a direction: one of at least `bigHit` damage (18; no basic attack reaches it), dealt or taken by you; an ordinary hit does not, nor does a burn's tick. Slams into walls, falling ultimates, breaking obstacles, explosions and deaths shake it whoever they belong to. Presentation only (`apps/client/src/game/render/feel.ts`), tuned on the training range's Camera tab; off with `prefers-reduced-motion`.
-- Copied since: EX abilities, recovery health (the heal cap, "Resources" below), the small orbs by the walls (shards, "Objectives" above). Not copied (yet): mounts.
+- **Cooldown and energy are paid when the ability fires**, not when the wind-up starts. An interrupted wind-up (stun,
+  knockback, pull) costs nothing but the time.
+- The tick rate is **60 Hz** and rendering interpolates between ticks, so input never waits more than one frame.
+- **Cast cancelling (C)** aborts your own wind-up or channel. A cancelled wind-up costs nothing; a cancelled channel is
+  not refunded. The cancel has a 1 s cooldown, so it is a feint, not a stutter-step.
+- **A slow fades**: it starts at full strength and wears off linearly. Slows do not stack: the stronger one at the
+  moment of the hit wins.
+- **A basic attack carries no slow** (as in Battlerite). A slow on a basic attack is a reward: an empowered hit or a
+  chain's last swing. Sticking to a target, and keeping a distance, is the work of the kit's buttons
+  (`content.test.ts`).
+- **Sound follows the key press**: every wind-up starts a quiet cue at once and the release sound plays when it fires.
+  A cancelled or interrupted wind-up cuts its cue short.
+- **Your own big hit kicks the camera**: a blow you land of at least 18 damage, with a direction, jolts the picture a
+  little against the way it went; a smaller hit leaves the camera still. A blow of 18 or more dealt or taken by you
+  shakes it, and so do slams, falling ultimates, breaking obstacles, explosions and deaths, whoever they belong to.
+  Presentation only (`render/feel.ts`, the training range's Camera tab), off with `prefers-reduced-motion`.
+- Copied from Battlerite besides: EX abilities, recovery health (the heal cap), the small orbs by the walls (shards).
 
-### Resources
+Open:
+- Mounts are not copied.
+- Space wind-ups: a blink is 0.2 s at 0.8 of the run, Battlerite's 0.1 s at 0; to match it, both numbers move together.
+- An E thrown to a point keeps 0.2–0.6 of the run while winding up; Battlerite's keeps about 0.25.
 
-- **HP**: per champion (170–220 in the prototype).
-- **The heal cap** (Battlerite's "recovery health"; `rules.healCap`, since November 2026): damage takes the most a champion can be healed back to down with it. A heal (an ability's, a `regen`) restores health only up to **the lowest health the champion has had this round plus 40**; the rest of the bar is gone until the next round. So a scratch can be healed off whole, a beating cannot: a healer buys time, not a second health bar, and a long round still ends. **What the arena gives is not held back**: the orb's 20 health and a shard's 10 raise the cap by as much as they heal ("true healing" in Battlerite), which is what makes them worth walking for. **It is not drawn**: a bar shows health out of max health, and the part no heal would bring back looks like any other empty part (a striped end was tried and taken out at the owner's call: with no heal in any kit it marked a difference nothing in a fight acts on). Phalena (§3) is the first kit that heals, and every heal of hers is held back by it; the healable part now needs a quiet tint of its own, or the cap cannot be seen at all (not built yet). Champions only; a companion has no heals, with one exception: Phalena's Lantern Moth gets health back when her dust feeds it, up to its own maximum.
-- **Energy (0–100)**: +0.55 per point of damage dealt; +0.55 per point of health given back to a champion of one's own team, oneself included (`rules.energy.perHeal`: a healer fills her bar by healing, not only by hitting); +3 a second to the team alone on the dais, and +10 for a gold shard ("Objectives" above). No energy comes with time anywhere else. Every round starts at **25** (`rules.energy.start`): one companion command from the first second, so the companion is part of the opening and not a reward for the first exchanges. The bar is cut into **four quarters**: a **companion command costs one quarter (25)**, an **EX ability costs one quarter (25)**, the **ultimate costs the whole bar (100)**. So the bar is a choice: four commands or EX abilities, or one ultimate, or something in between. A command also keeps its own cooldown, and an EX runs on its button's. The bar over a champion's head shows the quarters as four separate plates. **Only the viewer's team's energy is shown** (over the head and in the frame): how much an enemy has is not drawn anywhere, so whether their ultimate is up is something to keep count of, as in Battlerite. **What a button costs is drawn over its slot** as plates of the same bar: one over the companion's slot, four over the ultimate's, one over a slot with an EX while Shift is held; they fill as the energy comes in and light up when the cost can be paid. The ultimate's four are the whole bar, so they are also where energy is read among the buttons. The HUD also dims a slot that cannot be paid for, and draws the companion's slot round and the ultimate's bigger and framed.
+### Death slow motion
 
-### EX abilities
+When any champion dies, in any mode, the whole game runs at **8%** of its speed for 0.8 s and eases back to full speed
+over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s back (Battlerite's numbers:
+[`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §5). Sounds that start meanwhile are pitched down.
 
-As in Battlerite, a button can have an **EX version**: an enhanced or changed version of the same ability, played with **Shift** held and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25). They are how the shoves that were cut with the seventh slot came back without a seventh button, and where further ideas go. Since November 2026 ([ADR 0013](adr/0013-ex-abilities.md)).
-
-- **One EX per champion for now.** It can sit on any of the four cooldown buttons (LMB included: an EX is not always a shove), never on the command or the ultimate, which are paid with energy already.
-- **Same button, same cooldown.** Whichever version is played, the button goes on its cooldown; the energy is paid when the ability fires, like any cost (a cancelled or interrupted wind-up costs nothing). Where the button's cooldown is too short to hold the EX back (a basic attack's), the EX has **a timer of its own** beside it (`exCooldown`, `ChampionUnit.exCooldowns`): the base version goes on as its cooldown allows, and the EX waits the timer out. Fanfire is the one (6 s), since December 2026; with Shift held its slot counts the timer down.
-- **An EX that cannot be paid for does not start**, and the base version is not played in its place: the player asked for the other one. A button without an EX plays as ever with Shift held. A held LMB repeats the base version.
-- **Energy that a wind-up is about to take is spoken for**: a companion command cannot spend it meanwhile (this holds for the ultimate too).
-- **In the interface**: in a fight, a slot with an EX carries an EX mark, dim until the EX can be paid for; with Shift held the slot is lit and its icon powered up (or dimmed, if it cannot be paid for). In the menu, a button with an EX has a faint gold glow around its tile, and its description is followed by one quiet line ("Hold Shift for its EX version: …"); with Shift held the tile becomes the EX version (a bright gold frame, its icon lit up, its name, cost and description in the panel), as it does in a fight. An EX has no icon of its own: it is its button's icon made brighter, with a hot rim and a sheen.
-- **In data** an EX is a whole ability under its base one (`ability.ex`, built with `withEx(base, changes)`): its own id (`grakk.axeThrow.ex`), name and description, and whatever numbers or fields it changes. The sim keeps, per champion, which slots are playing their EX version (`ChampionUnit.ex`), and everything a started ability goes on to do reads its numbers through `abilityOf`. The input says which of a tick's presses were made with the modifier held (`PlayerInput.ex`), so a press keeps its own modifier in the buffer and through the netcode.
-
-| Champion | Button | EX | What it changes |
-|---|---|---|---|
-| Pyra | Shift + Space | **Flash Fire** | The Blink arrives in a blast: r 2.5 m, 6 dmg + knockback 3 m away from where she arrives. Her slam, at the price of her escape |
-| Grakk | Shift + RMB | **Hooked Axe** | The same throw, and the target is **dragged 3 m back toward him** (no further than his reach); the Hound goes for them as for the plain throw. Was the Felling Axe, a shove, until Shield Bash came back on E |
-| Cairn | Shift + Space | **Landslide** | The same held charge reaches 11 m instead of 7, and **no control stops it** from the start of the wind-up to its end |
-| Lune | Shift + RMB | **Undertow** | The Ebb **pulls** the target 3 m back along its flight (toward her, never past her) instead of pushing. The one pull in the roster |
-| Gochu | Shift + Q | **Pepper Ambush** | The same veil, but the pinch out of it throws chili in the eyes: 18 dmg + **`blind` 2.5 s** (they see 4 m) instead of 26 dmg + slow. Was the Crab Ambush, a shove, until Pinch Toss came on E |
-| Tala | Shift + LMB | **Fanfire** | Every round left in the drum at once, as a fan 6° apart, and it is one blast: 8 dmg and a **knockback that is strongest at the muzzle** (4.5 m within 2 m, down to 1.5 m at 9 m), one hit a target. Beyond about 6.9 m it is under 2.25 m, a weak shove: it nudges and slams nobody (§2.2). The first EX on a basic attack |
-| Hystrix | Shift + Q | **Barbed Bristle** | The same stance, but a hit in the back is answered with one **Long Quill** (11 m, 14 dmg, knockback 3 m, nails to a wall), at most once per 0.6 s, instead of a Quill Spray |
-| Jana | Shift + Q | **Double Bluff** | The same Fake Out, and the one that pops leaves a cloud of feathers, r 3 m: enemies in it are **`blind` 2 s** (they see 4 m). Not a hit. A first draft, no playtest and no bot batch yet |
-| Chanchu | Shift + Q | **Wide Open** | The mouth stays open 1.2 s instead of 0.8, and **every enemy shot that comes into it is swallowed** (the first one does not end the stance); Spit Out sends them all back at once as a fan 10° apart. A first draft, no playtest |
-| Tenebra | Shift + RMB | **Short Wick** | The same Hex Candle burns down in 1.5 s instead of 3: the same burst (16 dmg) and the same heal, with half the time to find a cleanse |
-| Atrax | Shift + Space | **Wallrunner** | Both leaps of the Pounce count as off a wall, wherever he is: each reaches 3 m further and lands with a blow (10 dmg + the fading slow + stun 0.7 s), the second leap included (which, like the plain second leap, does not empower the Fang). A first draft, not played yet |
-| Senba (a first draft) | Shift + Q | **Return to Sender** | The same Pleat, and when it closes the shots it swallowed fly back out the way they came, from where each went in, as hers (`GravityWellAbility.returns`) |
-| Trill | Shift + Q | **Presto** | The same purge and haste for him and allies within 5 m, and everyone it touches also gets **`tempo` 30% for 3 s**: their cooldowns run faster |
-| Rosmar | Shift + RMB | **Keelhaul** | The same harpoon, but the catch is not dragged to his feet: it is **thrown over him to land 4 m behind him** (`knockback.over`, as Pinch Toss lands), a slam into anything solid on the way, his Anchor included. A crate or the orb is swung past his side to rest as far behind him |
-
-### 2.1 R: what a kit puts on the field (companions; prototype, under playtest)
-
-**R puts something on the field** ([ADR 0036](adr/0036-r-puts-something-on-the-field.md), the owner's call in December 2026). Each champion has one thing of its own on **R** (and the middle mouse button; more per champion later). It is **not necessarily a companion in the literal sense**. As a rule it is an ability that sets something down in the arena: a spirit, a wisp, a totem, a living creature. Whatever it is, it has **a physical presence on the field** (it stands, hangs or lies somewhere, is seen by both sides, and as a rule can be hit) and **a few properties of its own that some of the champion's other buttons combine with**. A hound that pins, a moon that pulls, a tuning fork that hums and a wax circle with its snuffer are the same slot. This section, the tables and the code go on calling it *the companion* for short: the slot is `companion`, its data a `CompanionDef`, its ability kind `companionCommand`.
-
-It is half of the game's identity: a champion is two, a fighter and the thing its kit plays off. Design rule: it is an **extension of the player's kit, not a second fighter**, so the duel stays a duel. What makes it more than one more ability with a model is that it **leaves something on the field that the champion's other buttons use**: a wall to slam into (Boulder, Kimchi Jar, Hoglet), a ball to knock on (Boulder, Hoglet), a lens (Wisp), a pin (Hound), a pull (Moon), a mine that hunts (Ticker). A new kit should have **at least two buttons that do something with its companion**.
-
-- **A companion is not on the field until it is summoned.** The command key (R / middle mouse) makes it appear beside its owner, it carries out its one command at the cursor, and it leaves. Nothing follows the champion around: what is on the field is what somebody chose to put there. (Earlier builds had it follow, guard and auto-attack for free; that made the arena crowded, more so in 2v2, and gave free damage and free cover.)
-- A command costs **25 energy** (a quarter of the bar) and has a cooldown of **10–15 s** (design guide, §3). A round starts with 25, so the first command is free to make at the first second. A companion that is already out can be given the command again: it goes on from where it is.
-- **Vulnerable while out**: it has HP and can be killed; then it cannot be summoned for **15 s**, and the killer gains **+20 energy**. Enemy companions are valid targets for every ability, and they **block enemy projectiles**, so a summon is also a shield (all but Atrax's Kite, which a shot hits and flies on through).
-- **Synergies** with its owner's abilities are where the depth comes from.
-- Budget: companions should deal at most ~20–25% of a champion's total damage.
-
-| Companion | Owner | HP | Command | Synergy |
-|---|---|---|---|---|
-| **Wisp**, flies | Pyra | 30 | Flies to a point (max 11 m) and holds it for 6 s as a sentry, shooting sparks (4 dmg every 0.8 s at 18 m/s, flying 6 m, at enemies within 6 m). cd 11 s | **Fireball through the Wisp splits into 3** (12 dmg + burn 3/s for 2 s each). **Through her Firewall it is charged**: a 5-dmg spark every 0.7 s at 14.5 m/s for the rest of its time out; a spark that crosses the wall burns 2/s |
-| **Hound** | Grakk | 40 | Sprints to a point (max 11 m); on contact bites 8 dmg, **pins (root) 1 s** and has the scent (**`revealed` 4 s**: seen through fog and through a veil for as long as it bites), then fights for 4 s (7 dmg/s; 4 s too when it found nobody at the point and searched). cd 11 s | **The pin holds the enemy in Grakk's narrow Cleave and in the Axe Throw's path**: a pinned enemy cannot step out of either. **The Axe Throw points it** at whoever it hits, and **a struck Counter sets it on the attacker**: it breaks off, runs there and bites (8 dmg + scent), without a second pin, once a command |
-| **Boulder** | Cairn | 55 | Curls up where it appears for at least 0.2 s and **for as long as R is held** (0.8 s held: the full roll; [ADR 0027](adr/0027-hold-to-charge.md)), turned to the cursor, its path drawn on the ground and growing, then rolls at 10 m/s in a straight line, 4 m on a tap up to 12 m, bouncing off walls up to twice (each bounce adds 4 m): 14 dmg and a 3 m knockback (slam) to whoever it runs over; then lies there as solid cover for 5 s (blocks movement, enemy projectiles, and triggers slams). **While it lies, Cairn can knock it on**: the Maul sends it 6 m away from him, the Ram 8 m along the charge (and the charge ends there); it rolls as before (14 dmg, 3 m knockback, two bounces), without curling up, and the 5 s keep running: it lies for what is left, or is gone if the time ran out on the way. cd 12 s | **Billiards**: a wall raised at an angle sends it round a corner into the enemy, and the enemy into something solid; a Boulder that has stopped is a ball waiting for the cue |
-| **Moon**, flies | Lune | 45 | Flies to a point (max 11 m) and is a gravity well for 4 s, r 5 m: enemies drift toward it at 2.6 m/s, crates are flung at it at 10 m/s and hit who is in the way. cd 12 s | Drags the enemy off the spot they chose (faster when light or adrift), toward a wall, under a Collapse, or into the path of the crates it pulls. **Her Moonshards that head into its pull are caught in orbit** (6 December 2026): they close in to 1.8 m from it and go round it at 16 m/s, the way they were heading, their range held, up to 8 at once, hitting what they meet (1.8 m reaches whoever the pull holds at its middle); when the well closes they fly off along their circle with the range they had left. A shard she fires out of the pull from inside it goes out. **Her other shots inside its pull curve toward it** (90° a second), and **so do the shots her Repulse turns** (they are hers, but never orbit). (A Drift through it carried her 4 m further while Drift was her Space; with the Flight back that link is gone.) |
-| **Hoglet** | Hystrix | 40 | Runs to a point (max 9 m) and curls up there for 5 s as **spiked cover**: blocks movement and enemy projectiles, and a body thrown into it is a slam that hurts **15 more** (like a spiked wall). cd 13 s | A wall where there is none: a Long Quill, a Tumble or the Quillburst drives the enemy into it. **Tumbled into, it goes off as a spiked ball**: 8 m straight at 24 m/s (faster than the roll behind it), 14 dmg + knockback 3.5 m + a quill to everyone it runs over, then lies for the cover time it had left. **With the Quillburst it fires a ring of its own**: 18 quills 20° apart, 8 m, 14 dmg + knockback 3.5 m, a second centre for the ultimate |
-| **Kimchi Jar** | Gochu | 65 | Curls for 0.3 s, then rolls up to 12 m bouncing off walls up to twice: 16 dmg + knockback 3 m; then stands as solid cover for 5 s (blocks movement, enemy projectiles, and triggers slams). cd 12 s | Rolled at an enemy with a wall behind them it is a slam, and where it stops it is cover to duck behind after a Side Scuttle. **Broken by his side it spills**: his Tteokbokki through it, or a body his Pinch Toss throws into it, leaves brine (r 2.5 m, 3 s: burn 3/s + slow 30%) where it stood; broken by enemy damage, nothing |
-
-| **Ticker** | Tala | 30 | A wind-up mine. **Thrown** to a point (max 9 m; it flies there over anything, in under half a second), it **lies for 0.5 s** in plain sight, its reach drawn on the ground. Then it is awake for **3 s**: it runs (6.5 m/s: a little under a champion's walk) at the nearest enemy champion that is, or comes, within **3 m** of it, and does not let go of the one it picked. It **blows up when it touches an enemy, or when the 3 s are over**, wherever it is: r 2.2 m, 16 dmg + knockback 3 m away from it (slam), to enemies only. Killed first (30 HP), it does not blow up, and the usual 15 s apply. cd 10 s | **Her bullets knock it on**: a bullet of the Six-Shooter sends it 1.5 m along the shot, a Drumfire slug 2.5 m, the Fanfire once for the whole blast, and the shot flies on; a drum walks it 9 m to where she wants it. This does not wake it: one still lying goes on lying where it stops. **The Kickback kicks it** 6 m at 22 m/s, awake, and it goes off on the first enemy in its way. **The Longshot sets it off** at once, asleep or awake, and flies on through the blast |
-| **Lantern Moth**, flies | Phalena | 40 | Flies to a point (max 10 m) and **hangs there for 6 s**. Its light, r 3.5 m: Phalena and her ally inside get `regen` at its strength, put on again every 0.5 s for 0.75 s, so stepping out ends it at once. The light starts at **3/s** and **every Mothdust that passes through it feeds it**: +1/s (up to 7/s) and +5 HP. No attack. cd 12 s | The only companion that heals, and the only one that is healed. **Her dust feeds it on its way to the enemy**, a Swarm through it feeds it with every dust, Vigil's ticks feed it, and **Wingbeat blows it 5 m on** after a retreating ally. Every heal it gives is held back by the heal cap |
-| **Double** | Jana | 1 (any damage pops it) | **She splits in two where she stands** (`split`, 6 December 2026): she and the copy **each step 1.5 m to either side of the spot (3 m between them), across her aim, in 0.2 s**, **which side is hers drawn by lot**, the same distance (the shorter of the two clear steps), so nothing tells which one is real; **both are immaterial through the step** (its first and last 0.02 s aside, ADR 0047: the copy has her frames, so a shot passing through one and popping the other gives nothing away); then the copy **stands for 5 s**. The cursor only turns the line they split along. (From 5 to 6 December 2026 the two ran apart up to 8 m toward and away from the cursor at 10 m/s: hard to steer, and it threw her across the arena. Until 5 December the copy alone ran to the point at her pace, 9 m, and stood 6 s: the one that ran off was always the copy.) Her step is an action (no other button meanwhile; a press of R waits out her wind-up, and is refused while she is rooted), facing her aim. To the other team it is her: her model, her name, her health bar. A pop is not a kill: no energy for it and no 15 s wait. cd 12 s. A first draft | **It repeats her Quick Feather and Pincer** from where it stands, at her cursor, for 50% of the damage (statuses and the shove in full, one shove a target a press); **Switch** trades places with it; **Fake Out** makes her the one who was the Double; **Lure** walks the enemy to it. Five more units of it stand ready for Switch's still image and the Hall of Mirrors' copies ([ADR 0034](adr/0034-doubles-are-units.md)) |
-| **Tadpole**, flies | Chanchu | 35 | Drifts (12 m/s) to the champion of his side nearest the cursor within 10 m of him, himself included, and **rides on it for 5 s** inside a bubble: it is inside its host (not a target of its own), and **what would hurt the host hurts the Tadpole instead** (statuses and shoves still land on the host). Burst, it is dead like any companion (15 s, +20 energy to the killer). cd 13 s. A first draft, no playtest | **The Tongue takes it off its host** into his mouth (riding him: aim the Tongue at his own feet). **Spat at an enemy champion** (16 m/s, 9 m, r 0.4) its bubble closes on them: `bubble` 1.8 s with a shield of the health it had left, at most 20, and it is spent without the penalty of a death; **spat past an ally** it rides that ally for the time it had left. Left in the mouth for 4 s, it rides him |
-| **Snuffer**, flies | Tenebra | 30 | Flies to a point (max 10 m) and **draws a wax circle, r 2.8 m**, on the floor under itself: 0.6 s to close (whoever walks out meanwhile is free), then it stands **3 s**. The first enemy champion to **cross its line on the ground, either way** (walking, dashing, thrown; a leap, a flight or a blink over it does not count) is **stunned 1 s**, **her candle on them goes off at once** (`onCross.snuffsDoom`; the burst and the heal), and the circle breaks. Blocks nothing, hides nothing, no attack; killed, the circle is gone. cd 12 s (a first draft, no playtest) | **A Hex Candle shot at the Snuffer is stamped on every enemy champion inside the circle** (`throughCompanion: stamp`), and **she rises from her Melt beside it** when it is within 10 m. A body thrown across its line by anyone counts |
-| **Grapple Stake** | Atrax | 30 (in flight; the stake: 50) | An iron stake **thrown in an arc** to a point (max 9 m; it flies over anything), **driven into the floor** where it lands: a post 0.8 m across and 2 m tall, for **5 s**, 50 HP. One at a time. It is an ordinary hard wall: it **stops bodies and shots, cuts sight**, and a body thrown into it is **slammed** ([ADR 0049](adr/0049-a-grapple-stake.md)). A thing, not a creature: no face (spider eyes engraved on its top are a mark, not a face). cd 12 s | **A wall for him**, the one he brings to open ground: **his Dragline perches him on it**, drawn crouched on its flat top, and **so does a Pounce aimed within 1 m of it** (either leap), and **a Pounce from beside it is off a wall** (3 m further, a stun on landing). It is a post an ally throws into too. Replaced the Web on 6 December 2026; not played yet |
-
-| **Crane**, flies (a first draft) | Senba | 30 | Flies to a point (max 11 m, 14 m/s) and **hangs there for 5 s: a gate opens under it and a second where Senba stood when she sent it** (rings of r 1.1 m). The pair is a two-way portal with the lab's rules (§2.6) for as long as it hangs; killed or gone, both close. Sent again while out, its own ring moves and hers stays (the pair is shut on the way). No attack. cd 13 s | **Her darts and her Crease fly through the pair**, a body the Crease throws passes it too (the wall beyond the far ring is the slam), and **Slip takes her beside it** |
-| **Fork** | Trill | 35 | A tuning fork **thrown** to a point (max 9 m; it flies there over anything, in under half a second) that **stands for 6 s**. Its hum, r 4 m: Trill and his ally inside get `tempo` 30% (their cooldowns run faster), put on again every 0.5 s for 0.75 s, so stepping out ends it at once. No blow of its own. cd 13 s | **A Note through it rings it**: a pulse, r 3 m round the Fork: 6 dmg + knockback 2.5 m away from it (a slam as any shove), **at most once per 1.5 s**, and the note flies on; the pulse's reach is drawn on the ground while the Fork stands and refills after each ring. **It catches his Encore**: the button given back is then his own. A first draft, no playtest and no bot batch yet |
-| **Anchor** | Rosmar | 60 | **Spun overhead for 0.3 s, then thrown along the ground** toward the point (3–9 m, 20 m/s; a `roll` with `stopsOnHit` and no bounce, since 4 December 2026: it was thrown over anything, with no blow). **The first enemy it hits: 14 dmg, `stun` 0.8 s and knockback 3 m** (into something hard, a slam), and it stops there. Where it stops it lies for **6 s** as solid cover: blocks movement and enemy projectiles, and a body thrown into it is a slam. cd 12 s | **The Harpoon into it hooks it, and 0.7 s on he swings it round him to the cursor, half a circle at most (Keelhaul: the full circle): 24 dmg and a 4 m knockback to every enemy on the arc; then it lies where the swing ended for what its time has left** (5 December 2026; it dragged him to it until then); standing at it, his Harpoon flies on over it. **An enemy his Harpoon drags into it is slammed into it** (the one pull that slams), and **Keelhaul throws the catch into it** when it lies behind him. Heave-Ho throws into it as into any wall |
-
-The Ticker is the one companion that is not something to slam into or to knock a ball off: it is a second shove, set down ahead of time and then moved or set off by her guns. What keeps it fair is the half second it lies: **whoever walks away at once is out of its reach when it wakes** (`content.test.ts` holds the reach to what a champion walks in the arming time), and a bullet that knocks it on does not cut that half second short. Two things do: the Kickback (0.2 s of wind-up, with the cone drawn) and the Longshot (0.8 s, with a line across the arena): each is announced longer than a mine thrown on top of somebody would be. At 6.5 m/s, a little under a champion's 6.6, it catches nobody who simply walks, so by itself it makes its prey keep walking until the fuse is out, and the blast at the end reaches whoever did not get more than its radius away. It was 7.5 m/s and 16 damage at first; a playtest found it running people down too surely.
-
-The links counted here are what the interface shows as "Works with" under both buttons (§3 "Descriptions", `links.ts`).
-
-**Audit of the companions against their kits** (1 December 2026, with the E drafts of §3 counted). The rule is that at least two of a champion's other buttons do something *with* the companion: a mechanic in the data that reads it (`throughCompanion`, `companionPush`, `launchCompanion`, `kicksCompanion`, `blowsCompanion`, `feedsCompanion`, the Quillburst's echo), not a combo that any root or any wall would give. Counted that way:
-
-| Companion | Buttons that act on it now | With the E drafts | What a quarter of the bar buys | Verdict |
-|---|---|---|---|---|
-| Wisp (Pyra) | 1: the Fireball splits through it | 2: + the Firewall charges it and kindles its sparks | Up to 30 dmg over 6 s from a sentry (5/s), a lens | Good with the Firewall |
-| Hound (Grakk) | **0**: the pin helps the Cleave and the Axe Throw as any root would; the one link it had (the Harpoon pulling him to it) left with the Harpoon | **0**: Shield Bash and the Hooked Axe do nothing with it | 8 dmg + root 1 s + scent 4 s, then up to 28 dmg | **Below the rule**: two links proposed below |
-| Boulder (Cairn) | 3: the Maul and the Ram knock it on, Raise Wall banks it | 4: + it banks off the Fault Line | 14 dmg + a 3 m shove, cover 5 s, more shoves when knocked on | The richest; leave it |
-| Moon (Lune) | **0** in the kit as it is (it flings crates, which no button of hers owns) | 2 since the Flight came back (December 2026): it curves her shots (and the ones Repulse turns for her), Undertow drags into it; Drift's carry went with Drift | A 4 s drift toward it, no damage of its own | Below the rule today; the rework fixes it |
-| Kimchi Jar (Gochu) | **0**: a roll and cover, which is the Boulder without being knocked on | 1: Pinch Toss throws into it (any shove would) | 16 dmg + a 3 m shove, cover 5 s | **Below the rule, and a weaker Boulder**: a link of his own proposed below |
-| Hoglet (Hystrix) | 2: the Tumble launches it, the Quillburst echoes from it (the Long Quill drives into it, as into any cover) | 2 | Spiked cover 5 s (+15 to a slam into it), the launched ball, the echo | The strongest per quarter; watch it (below) |
-| Ticker (Tala) | 4: bullets and Drumfire knock it on, the Kickback kicks it, the Longshot sets it off | 4, and the Wire Net holds a target for it | 16 dmg + a 3 m shove, set ahead of time | Enough links; what is missing is a bot that plays them (§8) |
-| Lantern Moth (Phalena) | 4: Mothdust and Swarm feed it, Wingbeat blows it on, Vigil feeds it | 4 | Regen 3 → 7/s for 6 s on whoever stands in it | Good |
-
-**Built for the Hound** (the "catches up and doesn't let go" of his sentence, given to the dog): one mechanic, *the Hound is sent at a unit*, used by two buttons, **once a command** (so an axe every 6 s cannot keep it out on and on).
-
-- **Axe Throw (and the Hooked Axe) points the Hound**: an enemy the axe hits becomes the Hound's target if it is out: it breaks off and sprints to them, bites (8 dmg) and puts its scent on again (`revealed` 4 s). **It does not pin a second time** in the same command, so the hard control stays where it was (one root of 0.8 s a command; the control budget's rule 1).
-- **Counter sics the Hound**: a counter that is struck while the Hound is out sends it at the attacker the same way (a bite and the scent, no second pin). The stance's punish already stuns the attacker 0.75 s; the dog adds damage and the scent, not more hold.
-- Nothing changes in its numbers. What it adds: a Hound that is not wasted when the enemy blinks away from it, and a reason to throw the axe at a target the Hound has lost. Built as `throughCompanion`'s sibling on the hit, not on the flight: an `onHit.sendsCompanion` read by the companion code.
-
-**Built for the Kimchi Jar** (his kit's language is chili and broth on the floor, so the jar spills rather than rolls on):
-
-- **A broken jar spills**: when the jar is broken while it stands as cover, by **his Spicy Tteokbokki** or by a **body slammed into it** (his Pinch Toss throws the enemy into it; the Kimchi Jar's own roll and the Crab Ambush's shove count too), it breaks and leaves a **puddle of brine, r 2.5 m, 3 s: `burn` 3/s + `slow` 30%**, put on again every 0.5 s (his sauce's numbers). The cover is gone: he trades a wall for a zone.
-- Two buttons act on it (RMB, E) and what it is differs from the Boulder: the Boulder is a ball he plays billiards with, the jar is a wall he chooses to break. An enemy that breaks it (by damage) gets no puddle, so it is his decision, not a trap anybody springs.
-- Budget: a zone that slows and burns, like his trail; no hard control. With the slam's stun (0.6 s) the enemy lands in the brine and stands up in it: about 6 more damage and a slower walk out.
-
-**The Hoglet, watched, not changed**: the most a quarter of the bar buys in the roster (cover with a slam bonus of 15, a launched ball, a second ring for the ultimate). The history (§8) says Hystrix was too strong against light champions when Back Drop and the bowled Hoglet threw them into holes; the holes are gone, and Back Drop with them (Quill Rain does not shove). No number moves before people play it; if it proves too much, the first lever is the spiked slam bonus (15 → 10, the default), then the ball's knockback (3.5 → 3 m).
-
-**The Moon** needs nothing beyond Lune's rework. If the rework is not taken, it is the one companion that does nothing with its kit and deals no damage, and it needs a link of its own (the curving of her shots toward it is the one to keep).
-
-The **Owl**, Hystrix's first companion, has no champion right now: a flying sentry (40 HP, 7 s, feathers for 3 dmg and a light snare) that **sees veiled champions within 6 m**. Its definition and model are kept, and the reveal is tested.
+- It paces the ticks (fewer of them a second) and changes none of them, so the sim stays deterministic. Why it paces the
+  ticks rather than the picture: [ADR 0020](adr/0020-death-slow-motion.md).
+- It is read from the state (a champion newly dead; the round's last death is told apart by the phase, since the sim ends
+  the round on the tick of the death). Whoever runs the match (the server, a P2P host, an offline client) paces its
+  ticks by it; an online player slows from the snapshots, not from its own prediction, which runs ahead and could
+  mispredict a death.
+- The numbers live in `packages/netcode/src/pacing.ts` (`DEFAULT_DEATH_PACING`); they are tuned on the training range's
+  Death tab, and every other match uses the defaults.
 
 ### Readability rules
 
-- Team colors: **ally = cyan `#39d0ff`**, **enemy = red `#ff4d3d`**. Used for the ring under the feet, telegraph outlines and health bars.
-- Every cast or delayed ability has a telegraph: outline in team color, fill in the ability color, fill progress = time left. **Except the basic attack** (December 2026, as in Battlerite): it is read off the champion, its cast bar and its sound; its EX and Spit Out keep theirs. Telegraphs are light (`render/telegraph.ts`): every one is drawn at 60% of the opacity it is made with, and a circle's edge is about 8 cm wide at any radius. The ring and the facing arrow under a champion are at half strength. A wind-up cut short (a stun, a shove, a silence; not a cancel with C) flashes: its telegraph and its cast bar turn red and fade over 0.2 s (`INTERRUPT`). Numbers and reasons: `docs/BATTLERITE_FEEL.md` §6.
-- Every wind-up is also visible **on the caster**: a cast bar under the health bar (not for the basic attack, as Battlerite's quick blows: it is read off the champion and its sound), a charge glow growing on the weapon, the ability's HUD slot lit.
-- **A dock button is drawn in fixed layers** (`.slot` in `styles.css`), bottom to top: the icon; light on it (the Crown's sheen, the full bar's flash, the EX's glow); the cooldown's shade and a status's strike-through; what runs round the edge (the second press's ring, the Crown's rim, its motes and burst); the seconds left and a drum's rounds; and on top, always readable, the key, the energy plates and the EX mark. Every part names its layer (`z-index: var(--z-ring)`), never a number and never its place in the markup (`hudLayers.test.ts`): the second press's ring was once drawn over the key, as the Crown's rim had been until it was moved before the key in the markup.
-- **A second press is shown while it is open** (December 2026): a button that can be pressed again for a while after its first press (Atrax's second leap, Tenebra's Melt cut short; more kits will have one) hangs its icon over the champion's health bar, framed by a light ring that runs out clockwise with the window and turns warm in its last 0.4 s (`AGAIN_CLOSING`); over the viewer's own champion the key it is played with sits under the icon. Everyone sees the marker (the enemy reads that the way out is still there), only the owner sees the key. A window that has not opened yet (the Melt's first moment) is drawn dim. In the dock the same button reads as ready, its cooldown hidden behind it, ringed by the same window, under its key. One marker draws every kind: the sim answers `secondPressOf(u)` (`packages/sim/src/secondPress.ts`: the slot, the seconds left, the whole window, whether a press is taken now), `Overlay.drawAgain` and `Hud.ts` read only that. The owner's pick of three drafts (5 December 2026; the others: the key over a draining bar, the icon and the seconds left).
-- Projectiles carry a ground marker in the owner's team color, the size of their hitbox.
-- Area hits flash the exact area that was hit; ultimates announce themselves with a ring, the ability name and a sound.
-- Every gameplay event has a sound (`assets/sfx`), panned and attenuated by position. Round-flow cues (countdown, fight, round won or lost) and the knockout play on their own bus and duck the rest of the mix, music included.
-- The dais says who is charging on it: its edge is lit in the holder's team colour, flickers pale when contested, and a charging ally's energy bar is lit ("Objectives"). A shard is a small ball of light hovering over its spot, told apart by its colour: **green for health, amber for energy**, with a pool of its light and a ring on the floor under it; taken, it leaves the ring.
-- **Health and energy are read on the champion, not at the bottom of the screen** (as in Battlerite; since November 2026). Over every champion: its name or status tag, the health in blocks, the cast bar; over the viewer's team also the energy in four plates (5 px, thicker than it was). There is no health or energy bar in the dock: the dock is the six buttons.
-- **The teams' frames** (`Hud.ts`, `.team` / `.frame` in `styles.css`): down the left edge the viewer's team, the viewer first and ringed in white; down the right edge the enemies. A frame is a round portrait (the champion's select tile, or its emblem) in the team's colour, the name, the health in the same blocks as over the head with the number on it, and **for an ally only** the energy. A fallen champion's portrait goes dark; **an ally whose ultimate is ready gets a gold ring** round its portrait. An enemy's frame shows its health even while the fog hides the enemy: the frame says how the round stands, not where anyone is. The scoreboard at the top is the round wins (three pips a side) and the clock; the names are in the frames. The training dummy has no frame (the range's panel stands there). In a team fight (2v2) the scoreboard also shows **each team's health as a whole**, in percent, beside its round wins, and a team-mate's frame carries its **status tag** under the portrait (the tag it has over its head: a mate is often off the screen).
-- **Nearly dead, the edge of the screen goes red** (the viewer's champion at a quarter of its health or less, `LOW_HEALTH` in `Hud.ts`; pulsing, still with `prefers-reduced-motion`): with no bar at the bottom, the player's own health is over the champion while the eyes are on the cursor.
-- A full energy bar is announced four ways at once: a quick level-up chime (`energy_full`); the ultimate's slot flashing white-gold and throwing a ring of light and sparks, then wearing **the Crown** for as long as it is ready: a double glow in the energy's gold that breathes, set off by a dark ring so it reads on the pale sand, two lights running round its rim, a sheen crossing the icon, the icon lit and its key glowing, motes of light rising around it (`Hud.ts`, `.motes` / `.burst` / `.flash` / `.rim` / `.sheen` in `styles.css`; no motion with `prefers-reduced-motion`); on the field, **a column of swirling energy** in the bar's gold around the champion, once (energy drawn in along the floor to its feet, then a narrow twister bursting up and widening like a funnel to about 3.6 m, dissolving as it rises past its top, about 1.1 s, no blast at its end; `vfx/EnergyPillar.ts`), drawn for the viewer's own team only, since an enemy's energy is shown nowhere; and the champion's own line a moment later. Both looks were picked by the owner from a mockup (December 2026).
-- **Champions speak** ([ADR 0015](adr/0015-voice-lines.md); a test voiceover: only Pyra so far). A champion has lines for the moments in `audio/voice/events.ts`: picked in the menu, the match begins, starting the ultimate, a full energy bar, a kill, death, a match won, a slam they caused, sending the companion, and being nearly dead and well behind (20% health or less, not hurt for 3 s, an enemy at half health or more: a line of defiance in a lull, not a cry on the hit). Each has at least three lines and the same one is never said twice in a row. A champion says one line at a time: a more important line cuts in, a lesser one is dropped; frequent moments are voiced by chance and on a cooldown. The player's own champion is heard in the middle; the others quieter and from where they stand. A full bar and the intro are said by the player's champion only.
-- **The announcer** ([ADR 0042](adr/0042-announcer.md); test voices) calls the match in a flat, measured voice, male or female (the player's pick in the settings, **Announcer**: Male, Female or Off; the owner keeps one once both have been heard), in the same words for everyone on a team: the round over its countdown ("Round two", or "Match point" / "Final round" in its place), "Fight!", sudden death, who broke the orb, a fall that does not end the round ("Enemy down", "Ally down", "You stand alone" when the player is the last of the team), a draw, victory or defeat. It holds the floor: a champion's line that comes due while it speaks waits for it, and the champions' intro follows the first "Fight!". Nothing is called on the training range.
-- Battle music: an energetic rock loop (`assets/music`), one picked at random per match; it sits lower under cues and on pause, fades out at match end, and N toggles it.
-- Off-screen enemies get an edge arrow.
-- Floating damage numbers: white = dealt by you, red = taken by you. Blows from one attacker on one target within 0.12 s show as one number, their sum (the quills of one volley); a burn, a zone or a slam keeps a number of its own (`render/floatMerge.ts`).
+- **Team colours**: ally cyan `#39d0ff`, enemy red `#ff4d3d`, used for the ring under the feet, telegraph outlines and
+  health bars.
+- **Every cast or delayed ability has a telegraph**: an outline in the team colour, a fill in the ability's colour, the
+  fill's progress the time left. The basic attack has none (as in Battlerite): it is read off the champion, its cast
+  bar and its sound; its EX and Spit Out keep theirs. Telegraphs are light (`render/telegraph.ts`), and a wind-up cut
+  short (a stun, a shove, a silence; not a cancel) flashes red and fades. Numbers and reasons:
+  [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
+- **Every wind-up shows on the caster**: a cast bar under the health bar (not for the basic attack), a charge glow on the
+  weapon, the ability's slot lit.
+- **The dock's buttons are drawn in named layers**, so the key, the energy plates and the EX mark always read on top
+  (CLAUDE.md, `.slot` in `styles.css`, `hudLayers.test.ts`).
+- **A second press is shown while it is open** (Atrax's second leap, Tenebra's Melt cut short): the button's icon hangs
+  over the champion's health bar in a ring that runs out with the window. Everyone sees it (the enemy reads that the way
+  out is still there); only the owner sees the key under it (CLAUDE.md, `secondPressOf`).
+- **Projectiles** carry a ground marker in the owner's team colour, the size of their hitbox.
+- **Area hits** flash the exact area that was hit; ultimates announce themselves with a ring, the ability's name and a
+  sound.
+- **Every gameplay event has a sound**, panned and attenuated by position; round-flow cues duck the rest of the mix.
+- **Health and energy are read on the champion**, not at the bottom of the screen (as in Battlerite). Over every
+  champion: its name or status tag, its health in blocks, the cast bar; over the viewer's team also the energy in four
+  plates. The dock is only the buttons.
+- **The teams' frames**: the viewer's team down the left edge, the enemies down the right; a portrait, the name, the
+  health in blocks, and for an ally the energy and a gold ring when its ultimate is ready. An enemy's frame shows its
+  health even in the fog: it says how the round stands, not where anyone is. The scoreboard at the top is the round wins
+  and the clock (in 2v2 also each team's health as a whole).
+- **Only the viewer's team's energy is shown.** How much an enemy has is drawn nowhere, so whether their ultimate is up
+  is something to keep count of, as in Battlerite.
+- **Nearly dead, the edge of the screen goes red** (at a quarter of health or less; still with
+  `prefers-reduced-motion`): the player's eyes are on the cursor, not on the champion.
+- **A full energy bar is announced four ways**: a chime, the ultimate's slot wearing a gold **Crown** while it is ready,
+  a column of swirling energy round the champion (the viewer's team only), and the champion's own line.
+- **Champions speak** ([ADR 0015](adr/0015-voice-lines.md); a test voiceover for Pyra so far) and **an announcer calls
+  the match** ([ADR 0042](adr/0042-announcer.md); the player picks a voice or none in the settings). Rules for both are in
+  CLAUDE.md and the ADRs.
+- **Battle music**: a rock loop picked at random per match, lower under cues and on pause.
+- **Off-screen enemies** get an edge arrow.
+- **Floating damage numbers**: white for damage you deal, red for damage you take. Blows from one attacker on one target
+  within 0.12 s show as one number, their sum; a burn, a zone or a slam keeps a number of its own.
+- The dais and the shards: "Objectives". Status tags: [`MECHANICS.md`](MECHANICS.md) "Status effects".
 
 ---
 
-## 3. Champions
+## 4. Resources
 
-A champion is **four core stats plus a kit**. Data lives in `packages/content/src/champions/<id>.ts`.
+### Resources
 
-**Names.** A champion's name is the name of a person, not a word for what the champion does (Pyra, Grakk, Gochu, Lune). A name that is a common word reads as a button, and a roster of them reads as a list of verbs: nine champions were renamed for it in December 2026 (Fold → Senba, Hush → Phalena, Latch → Atrax, Gulp → Chanchu, Haul → Rosmar, Quill → Hystrix, Tally → Tala, Wick → Tenebra, Feint → Jana; their ids, files and assets keep the old names). The whole interface is English.
+- **Health**: per champion, 170–240 ("Stats").
+- **The heal cap** (Battlerite's recovery health; `rules.healCap`). A heal restores health only up to **the lowest health
+  the champion has had this round plus 40**; the rest of the bar is gone until the next round. So a scratch can be healed
+  off whole, a beating cannot: a healer buys time, not a second health bar, and a long round still ends.
+  - **What the arena gives is not held back**: the orb's 20 health and a shard's 10 raise the cap by as much as they heal
+    (Battlerite's true healing), which is what makes them worth walking for.
+  - Champions only. A companion has no heals, except the Lantern Moth, which gets health back when Phalena's dust feeds
+    it, up to its own maximum.
+- **Energy, 0–100.** Every round starts at **25** (`rules.energy.start`): one command of R from the first second, so what
+  R puts on the field is part of the opening and not a reward for the first exchanges. Energy comes from:
+  - damage dealt: 0.55 a point to a champion, 0.3 a point to a companion;
+  - health given back to a champion of one's own team, oneself included: 0.55 a point (a healer fills her bar by
+    healing, not only by hitting);
+  - the dais: 3 a second to the team alone on it; the orb: 25; a gold shard: 10; a companion kill: 20.
+  - Nothing else: no energy comes with time.
+- **The bar is cut into four quarters.** A command of R costs a quarter (25), an EX costs a quarter (25), the ultimate
+  costs the whole bar (100). So the bar is a choice: four commands or EX abilities, one ultimate, or something in between.
+  A command also keeps its own cooldown, and an EX runs on its button's.
+- **What a button costs is drawn over its slot** as plates of the same bar: one over R, four over the ultimate, one over a
+  slot with an EX while Shift is held. They fill as energy comes in and light up when the cost can be paid. The HUD dims a
+  slot that cannot be paid for, draws R's slot round and the ultimate's bigger and framed.
 
-- **Not a common English word, and no word of its own kit**: not the name or part of the name of one of its abilities or its R (a champion named Quill beside its Quill Spray, or Gulp beside its Big Gulp, was the mistake).
-- **Rooted in what the champion is drawn from**: borrowed or bent from a word of its creature, craft or culture, so that it has a story behind it but no meaning a player reads off it. Gochu is the Korean for chili pepper; a paper sorceress whose R is a Crane is Senba, from senbazuru, the thousand paper cranes. Prefer a root the rest of the roster does not already draw on.
-- **Told apart by ear**: no two champions share both their first sound and their number of syllables, and no two rhyme. **The roster mixes lengths**: one to three syllables, and a few champions (no more than about one in five) carry a title before the name (a Mother, a Sheriff), where the title is part of who they are. At most 13 characters with the space, so it fits the team frame and the line over the health bar.
-- **Read one way, by an English and a Russian player alike**: no sound either language lacks, no spelling with two obvious readings. A name stays English in every language (ADR 0037).
-- **Renaming a champion changes its `name` only**: the id (`fold`) is a key for files, assets and saves and stays as it was.
+Open:
+- The heal cap is not drawn: a bar shows health out of max health, and the part no heal would bring back looks like any
+  other empty part. With Phalena healing, the healable part needs a quiet tint of its own, or the cap cannot be seen.
 
-**Descriptions.** An ability's `description` says exactly what it does, in the rich-text markup of `packages/content/src/rich.ts`: every number is a `{value}` with its unit (`{0.8 s}`, `{11 damage}`, `{25%}`; the tone follows the unit: damage, time, healing), a status is `[stun]` and is drawn as the tag the unit gets over its health bar, a mechanic or another ability or companion is a `*term*`. Values come from the ability's own data (`content.test.ts` checks every one against the champion's numbers, the default wall slam and spikes), so a balance change that forgets its description fails the tests. A description fits four lines of the menu's ability panel (`DESCRIPTION_MAX_LENGTH`); the panel is always that high, so the menu does not jump between abilities. The same text is what a player reads in a fight: the card over a hovered slot and the kit sheet on Tab draw it from the same markup (`ui/abilityText.ts`), so a description is written once, for both. Lead with what the player does and what it does to the enemy, then the conditions (wall slam, the companion, the floor).
+### EX abilities
 
-**What works with R is not written, it is shown** (December 2026). Under a button's description the interface says what it works with (`Works with: Anchor` under the Harpoon, `Works with: Harpoon` under the Anchor): R and the buttons that do something with what it puts on the field (§2.1), both ways, in the menu's panel (a second quiet line under it), the fight's card over a slot and the kit sheet. It is read off the data (`packages/content/src/links.ts`: a button, or its EX, with a field that reads its caster's own companion, `COMPANION_LINK_FIELDS`); a link the data cannot show (a status the thing leaves that a button reads in code, a mechanic in the sim like the Moon's curving of her shots) is named once in the companion's `CompanionDef.links`, which `content.test.ts` holds to buttons the kit has and to none the data already shows. So a description spends none of its four lines on "works with": it says *what* the button does to the thing ("Into his *Anchor*: … he swings it round him"), and a new link in the data shows up by itself. A new field that reads the companion goes in `COMPANION_LINK_FIELDS`.
+As in Battlerite, a button can have an **EX version**: an enhanced or changed version of the same ability, played with
+**Shift** held and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25;
+[ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
 
-**Distances in metres** ([ADR 0045](adr/0045-plain-descriptions-in-metres.md), December 2026; until then a word of a scale, `{mid range}`). A distance is a value in metres, `{8 m}` (`{8 м}` in Russian), held by `content.test.ts` to the ability's own distances as numbers are held to its numbers: a reach, a radius, a wall's length, a shove, a blink, blind's sight (an EX on its own, a companion command with its companion), exactly or rounded to the half metre. A description that names its *Knockback* gives how far it throws; a shove of fewer than 2.25 m says `{light}` before it (it cannot slam: §2.2), the one word a value may be (`SHOVE_WORDS`). A shot whose range goes from 9 to 12 m fails until its `{9 m}` says `{12 m}`. What to give and how to word it (a shot's range in brackets, an area "within", a blink "how far"), the plain voice and the Russian: [`WRITING.md`](WRITING.md).
+- **One EX per champion for now**, on any of the four cooldown buttons (LMB included), never on R or the ultimate, which
+  are paid with energy already.
+- **Same button, same cooldown.** Whichever version is played, the button goes on its cooldown. The energy is paid when
+  the ability fires (a cancelled or interrupted wind-up costs nothing). Where the button's cooldown is too short to hold
+  the EX back (a basic attack's), the EX has a timer of its own (`exCooldown`): Fanfire's 6 s. With Shift held its slot
+  counts the timer down.
+- **An EX that cannot be paid for does not start**, and the base version is not played in its place: the player asked
+  for the other one. A button without an EX plays as ever with Shift held. A held LMB repeats the base version.
+- **Energy a wind-up is about to take (an EX's, the ultimate's) is spoken for**: a command of R cannot spend it meanwhile.
+- **In the interface** a slot with an EX carries an EX mark, dim until it can be paid for; with Shift held the slot, in a
+  fight or in the menu, shows the EX version. An EX has no icon of its own: its button's icon lit up.
+- **In data** an EX is a whole ability under its base one (`ability.ex`, built with `withEx`), with its own id, name and
+  description and whatever it changes. Recipe: [`ADDING_CONTENT.md`](ADDING_CONTENT.md).
 
-| Stat | Meaning | Reference range |
+| Champion | Button | EX | What it changes |
+|---|---|---|---|
+| Pyra | Shift + Space | **Flash Fire** | The Blink lands in a blast: 6 damage and a 3 m knockback within 2.5 m |
+| Grakk | Shift + RMB | **Hooked Axe** | The axe also drags whoever it hits 3 m toward him |
+| Cairn | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
+| Lune | Shift + RMB | **Undertow** | The Ebb pulls the target 3 m back toward her instead of pushing |
+| Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
+| Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back is answered with a Long Quill (14 damage, 3 m knockback), at most once per 0.6 s |
+| Tala | Shift + LMB | **Fanfire** | The whole drum at once, 6° apart, as one blast: 8 damage, knockback 4.5 m point-blank down to 1.5 m at 8.5 m |
+| Phalena | Shift + LMB | **Swarm** | Five dusts at once, 8° apart; an ally they pass gets regen 6 a second for 2 s |
+| Jana | Shift + Q | **Double Bluff** | The Fake Out's hit also leaves a cloud that blinds enemies within 3 m for 2 s |
+| Chanchu | Shift + Q | **Wide Open** | The mouth stays open 1.2 s and swallows every enemy shot, spat back together as a fan |
+| Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
+| Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage, the slow and a 0.7 s stun |
+| Senba | Shift + Q | **Return to Sender** | When the Pleat closes, the shots it swallowed fly back out as hers |
+| Trill | Shift + Q | **Presto** | The Allegro also gives tempo 30% for 3 s |
+| Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
+
+---
+
+## 5. Kits
+
+A champion is **its health plus a kit of seven buttons**. Data lives in `packages/content/src/champions/<id>.ts`; each
+champion has a page in [`champions/`](champions/).
+
+### Stats
+
+| Stat | Meaning | Range |
 |---|---|---|
-| `hp` | Health pool | 170 squishy · 195 average · 220 tank |
-| `radius` | Collision and hit radius | 0.7 m |
+| `hp` | Health pool | 170–240: 170 the frailest (Pyra, Lune), about 190 average, 220–240 the toughest (Rosmar, Cairn) |
+| `radius` | Collision and hit radius | 0.7 m (Chanchu 0.75) |
 
-Every champion runs at `rules.movement.speed` (**6.6 m/s**; the arena is 36 m across) and is shoved the distance on the ability: speed and weight are not stats ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)). A champion's mobility is its buttons, which the enemy sees and can play around.
+Every champion runs at `rules.movement.speed` (**6.6 m/s**; the stone arena is 36 m across) and is shoved the distance on
+the ability: speed and weight are not stats ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)). A champion's mobility is
+its buttons, which the enemy sees and can play around. A tougher champion pays in reach, in its escape (shorter, or on a
+longer cooldown) or in damage, not in a slower walk.
 
-Every kit fills the same **seven slots**, and a slot means the same thing on every champion, so a player who knows one champion knows where the escape and the answer are on all of them, and an opponent knows what to expect. These are strong defaults ("almost always"), not laws: break one only when the kit still has an escape, a defensive answer and a way to move an enemy.
+No hidden stats (armour, crit, attack speed): the same hit always takes the same number off. Damage reduction exists
+only as a visible, timed status (`guard`, a bristle stance; [`MECHANICS.md`](MECHANICS.md) "Status effects").
+
+A health bar is cut into equal blocks of about 50 health (`healthBlocks`), so an amount is read off it by counting.
+
+### Names
+
+A champion's name is the name of a person, not a word for what the champion does (Pyra, Grakk, Gochu, Lune). A name that
+is a common word reads as a button, and a roster of them reads as a list of verbs.
+
+- **Not a common English word, and no word of its own kit**: not the name or part of the name of one of its abilities or
+  its R (a champion named Quill beside its Quill Spray is the mistake).
+- **Rooted in what the champion is drawn from**: borrowed or bent from a word of its creature, craft or culture, so it has
+  a story behind it but no meaning a player reads off it. Gochu is the Korean for chili pepper; a paper sorceress whose R
+  is a Crane is Senba, from senbazuru, the thousand paper cranes. Prefer a root the roster does not already draw on.
+- **Told apart by ear**: no two champions share both their first sound and their number of syllables, and no two rhyme.
+  The roster mixes lengths, one to three syllables; a few champions (about one in five at most) carry a title before the
+  name, where the title is part of who they are. At most 13 characters with the space, to fit the team frame and the line
+  over the health bar.
+- **Read one way by an English and a Russian player alike**: no sound either language lacks, no spelling with two obvious
+  readings. A name stays English in every language ([ADR 0037](adr/0037-interface-languages.md)).
+- **Renaming a champion changes its `name` only.** The id is a key for files, assets and saves and stays as it was, so
+  several ids are older names: `fold` (Senba), `hush` (Phalena), `latch` (Atrax), `gulp` (Chanchu), `haul` (Rosmar),
+  `quill` (Hystrix), `tally` (Tala), `wick` (Tenebra), `feint` (Jana).
+
+### Slots
+
+Every kit fills the same **seven slots**, and a slot means the same thing on every champion: a player who knows one
+champion knows where the escape and the answer are on all of them, and an opponent knows what to expect. These are strong
+defaults, not laws: break one only when the kit still has an escape, a defensive answer and a way to move an enemy.
 
 | Slot | Key | Role | Usual forms | Typical cooldown |
 |---|---|---|---|---|
-| primary | LMB | Basic attack: spammable, the main energy source | projectile, melee cone, ground smash | 0.3–0.5 s after a 0.2–0.4 s wind-up |
-| secondary | RMB | **The signature skill**: what the kit is known for; usually its shove | heavy projectile, shove shot, bash, raised wall | 4.5–8 s |
-| mobility | Space | Escape or repositioning | blink, leap, charge, scurry, roll, flight, recoil | 5.5–8 s |
-| q | Q | **Defence**: the answer to the enemy's move | counter, shield with a shove, brace, veil, a stance that guards one side, a well that eats shots, a purge with a sprint | 9–9.5 s |
-| e | E | **Control**: holds, moves or shuts down the enemy ("E is control" below) | delayed area with a status, control shot, shove or throw, a stripe or a furrow | 8–10 s |
-| companion | R | Puts the kit's own thing on the field (a creature, a spirit, a totem: §2.1) with one command; costs a quarter of the energy bar (25) | sentry, pounce, roll, post, well, mine, lantern, fork, circle, gate, rider, double | 10–15 s |
-| ultimate | X | Costs the whole energy bar (100) | big AoE, channel, ring of walls, ring of quills | none |
+| primary | LMB | Basic attack: spammable, the main energy source | projectile, melee cone, ground smash | 0.2–0.7 s, after a 0.15–0.4 s wind-up |
+| secondary | RMB | **The signature skill**: what the kit is known for; often its shove | heavy projectile, shove shot, bash, raised wall | 4–8 s |
+| mobility | Space | Escape or repositioning | blink, leap, charge, scurry, roll, recoil | 5.5–9 s |
+| q | Q | **Defence**: the answer to the enemy's move | counter, shield with a shove, brace, veil, a stance that guards one side, a well that eats shots, a purge with a sprint | 9–10 s |
+| e | E | **Control**: holds, moves or shuts down the enemy ("E is control") | delayed area with a status, control shot, grab or shove, zone or wall that leaves a status | 7–10 s |
+| companion | R / middle mouse | Puts the kit's own thing on the field with one command ("R"); 25 energy | sentry, pounce, roll, post, well, mine, lantern, fork, circle, gate, rider, double, stake | 10–15 s |
+| ultimate | X | The whole energy bar (100) | big area, channel, ring of walls, ring of quills | none |
 
-There were seven slots until November 2026: a second cooldown ability on E ("strike or area skill"), with the companion on R and the ultimate on X. The ability on E was cut from every kit ([ADR 0012](adr/0012-solid-arena-six-buttons.md)): Ring of Fire (Pyra), Shield Bash (Grakk), Shatter (Cairn), Surge (Lune), Spicy Crab (Gochu), Back Drop (Hystrix). (A first version cut by role instead, taking Axe Throw and Spicy Tteokbokki so that Grakk and Gochu kept their shoves on RMB; it was reversed the next day: both kept their ranged attack, and the cost is that Grakk has no shove at all and Gochu's only one is the Kimchi Jar.) Why six: a kit of six with a companion its other buttons play off has more to do between cooldowns than a kit of seven where two buttons do the same job; and the game is meant to be picked up from a link in fifteen seconds.
+Why seven and not more: a kit whose buttons, and the thing on R, play off each other has more to do between cooldowns
+than a kit where two buttons do the same job; and the game is meant to be picked up from a link in fifteen seconds.
 
-Where the knockback sits is a choice: on RMB (Ebb, Long Quill), on the defensive Q as a "get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback) or on the companion (Boulder, Kimchi Jar, Hoglet, Ticker). Every kit has one (§2.3). For Grakk it is his EX (the Felling Axe); Gochu has the jar, and a second one in his EX (the Crab Ambush).
+**Where the knockback sits** is a choice, and every kit can move an enemy ([`MECHANICS.md`](MECHANICS.md) "Knockback and
+the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Ebb, Long Quill), on the defensive Q as a
+"get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
+R (Boulder, Kimchi Jar, Ticker, Anchor) or on the EX (Flash Fire, Fanfire).
 
-### E is control: the seventh button comes back
+### Descriptions
 
-**Decided and built on 1 December 2026** ([ADR 0021](adr/0021-e-is-control.md)). The drafts below are what was built, with the numbers each champion's table in this section carries; the batch it was checked with is in §8. The layout:
+An ability's `description` says exactly what it does, in the rich-text markup of `packages/content/src/rich.ts`, plain,
+as a referee would say it. How it is written, the word list and the Russian: [`WRITING.md`](WRITING.md),
+[ADR 0045](adr/0045-plain-descriptions-in-metres.md).
 
-| Slot | Key | Role | Usual forms | Typical cooldown |
-|---|---|---|---|---|
-| primary | LMB | Basic attack | (as above) | |
-| secondary | RMB | Signature skill | (as above) | |
-| mobility | Space | Mobility | (as above) | |
-| q | Q | Defence | (as above) | |
-| **e** | **E** | **Control**: holds, moves or shuts down the enemy | delayed ground AoE with a status, control skill-shot, grab or shove, zone or wall that leaves a status, trap | 7–10 s |
-| companion | R / middle mouse | Puts the kit's own thing on the field; 25 energy | (as above) | |
-| ultimate | X | 100 energy | (as above) | |
+- **Every number is a `{value}`** with its unit (`{0.8 s}`, `{11 damage}`, `{25%}`), a status is `[stun]` (drawn as its
+  tag), a mechanic or another ability or companion is a `*term*`. `content.test.ts` checks every value against the
+  champion's data, so a balance change that forgets its description fails the tests.
+- **A distance is a value in metres**, `{8 m}`, held to the ability's own distances (exactly or to the half metre). A
+  description that names its *Knockback* gives how far it throws; a shove under 2.25 m says `{light}` before it (it
+  cannot slam).
+- **It fits four lines** of the menu's ability panel (`DESCRIPTION_MAX_LENGTH`), so the menu does not jump between
+  abilities. The same text is the card over a hovered slot in a fight and the kit sheet on Tab: written once, for both.
+- **Lead with what the player does and what it does to the enemy**, then the conditions (a wall, the thing on R, the
+  floor).
+- **What works with R is shown, not written.** Under a button's description the interface says what it works with
+  (`Works with: Anchor` under the Harpoon, `Works with: Harpoon` under the Anchor), both ways, read off the data
+  (`packages/content/src/links.ts`, `COMPANION_LINK_FIELDS`); a link only the code knows is named once in the
+  companion's `CompanionDef.links`. So a description says *what* the button does to the thing ("Into his *Anchor*: …")
+  and spends none of its lines on "works with". A new data field that reads the companion goes in
+  `COMPANION_LINK_FIELDS`.
 
-Why it comes back, and why as control: the old E was "strike or area skill", which let it be a second copy of another button, and it was cut for that. Without it, two kits paid energy for every shove (Grakk, Gochu) and the roster's hard control was the slam, Counter, Lullaby and the ultimates. Battlerite, the reference, gives every champion seven buttons, and its E holds, moves or shuts down the enemy in 24 of 28 kits (all of them, with what they teach: [`BATTLERITE_REFERENCE.md`](BATTLERITE_REFERENCE.md)).
+### E is control
 
-**What an E is.** Anything that takes control of the enemy or of where they stand: a `stun`, `root`, `silence`, `fear`, `sleep`, a petrify, a knockback or a pull, a debuff (`weaken`, `blind`), a delayed area that leaves a status, a zone or a wall that slows or bends what crosses it. Not a second poke, not a second escape, not a second defence.
+E holds, moves or shuts down the enemy ([ADR 0021](adr/0021-e-is-control.md); held by `content.test.ts`). In the layout
+of "Slots" it is the seventh button: on a cooldown of 7–10 s, never on energy, always with a wind-up the enemy can see.
 
-**The control budget** (read out of what keeps Battlerite's control fair, `BATTLERITE_REFERENCE.md` §4):
+Why control: a button whose job is "strike or area skill" becomes a second copy of another button. Without control on a
+button, kits pay energy for every shove and the roster's hard control is only the slam, the counters and the ultimates.
+Battlerite gives every champion seven buttons, and its E holds, moves or shuts down the enemy in 24 of 28 kits
+([`BATTLERITE_REFERENCE.md`](BATTLERITE_REFERENCE.md)).
 
-1. **Unconditional hard control is short**: a `stun`, `silence` or `root` that lands for free holds for at most about 1.2 s.
-2. **Long control breaks.** Anything that holds for 1.5–3 s ends early: on damage (`sleep`), after a set amount of damage, or when a shield on the victim breaks (petrify). The attacker chooses between damage now and position for the whole time; that choice is the play.
-3. **The longer it holds, the longer it is announced**: control of 1.5 s or more comes out of a delayed area of at least 0.7 s, or a skill-shot with a wind-up of at least 0.5 s. A quick shot carries short control.
-4. **Hard control is best earned by a condition**: a wall (the slam already does this for every shove), a status already on the target (a slow that turns into a freeze; Lune's marks; Hystrix's quills), or the enemy's own mistake (a press it punishes, an area it stuns whoever walks out of). A silence the enemy presses into (a jinx's) may hold up to 2 s (`content.test.ts`; the owner's call, 6 December 2026, on Tenebra's Jinx).
-5. **One button, two steps** is welcome: a small circle that roots and then a wider one that silences; a seed that nudges on hit and stuns when it blooms.
-6. **Control of shots counts**: a zone that slows, turns or swallows enemy projectiles controls a ranged kit as a root controls a melee one.
-7. **Its shape is its own in the kit**: not a second shove of the RMB's shape, not a second delayed circle beside the ultimate's. It plays with the companion or the arena where it can (it throws into the companion's cover, it detonates what the kit left).
+**What an E is.** Anything that takes control of the enemy or of where they stand: a `stun`, `root`, `silence`, `fear`,
+`sleep`, a petrify, a knockback or a pull, a debuff (`weaken`, `blind`), a delayed area that leaves a status, a zone or a
+wall that slows or bends what crosses it. Not a second poke, not a second escape, not a second defence.
 
-**The E of each kit** (1 December 2026). "Owner" is the owner's own direction; "recommended" is what the owner left to the recommendation, to be read and changed as freely. Each is drafted below with starting values.
+**The control budget** (read out of what keeps Battlerite's control fair, [`BATTLERITE_REFERENCE.md`](BATTLERITE_REFERENCE.md) §4):
 
-| Champion | Old E | E | Control | Source |
-|---|---|---|---|---|
-| Pyra | Ring of Fire (a second delayed circle beside the Meteor) | **Firewall**: a stripe that slows and burns whoever crosses it and **kindles what of hers flies through it**, her shots and her Wisp | zone: `burn` + `slow` | owner |
-| Grakk | Shield Bash | **Shield Bash**, back without its own stun: knockback 3 m, slam stun 1 s. His EX becomes the **Hooked Axe** (a pull) | knockback | recommended |
-| Cairn | Shatter | **Fault Line**: a shock that throws enemies out to both sides of its line and leaves a furrow no body crosses and shots fly over | knockback to the sides + a fence for bodies | owner |
-| Lune | Surge (a second shove beside Ebb) | **Adrift**, inside a rework of her whole kit around pull and push (below); **Moonring** since 6 December 2026 | `adrift`: no walking, moved further; then `ringed`: walled in, a shove into the ring's edge is a slam | taken; Adrift replaced by Moonring at the owner's call |
-| Gochu | Spicy Crab (the same lunge as his Crab Ambush EX) | **Pinch Toss**: grabs at arm's length and throws the enemy over himself, behind him. His EX becomes the **Pepper Ambush** (a blind instead of a shove) | knockback backward | recommended |
-| Hystrix | Back Drop (his fifth shove) | **Quill Rain**: turns his back and fires a sheaf of quills up out of it; they come down on a circle and nail whoever is in it | delayed area: `root` | owner |
-| Tala | — | **Wire Net**: a fast shot whose net opens on the first enemy it hits | `root` 1 s | owner |
-| Phalena | — | **Eyespots**: a dust that flares into the eye-spots of her wings; the enemy it hits flees | `fear` | recommended |
+1. **Unconditional hard control is short**: a `stun`, `silence` or `root` that lands for free holds for at most about
+   1.2 s.
+2. **Long control breaks.** Anything that holds for 1.5–3 s ends early: on damage (`sleep`), after a set amount of damage,
+   or when a shield on the victim breaks (petrify). The attacker chooses between damage now and position for the whole
+   time; that choice is the play.
+3. **The longer it holds, the longer it is announced**: control of 1.5 s or more comes out of a delayed area of at least
+   0.7 s, or a skill-shot with a wind-up of at least 0.5 s. A quick shot carries short control.
+4. **Hard control is best earned by a condition**: a wall (the slam does this for every shove), a status already on the
+   target, or the enemy's own mistake (a press it punishes, an area that stuns whoever walks out of it). A silence the
+   enemy presses into (a jinx's) may hold up to 2 s (`content.test.ts`).
+5. **One button, two steps** is welcome: a small circle that roots and then a wider one that silences; a seed that nudges
+   on hit and stuns when it blooms.
+6. **Control of shots counts**: a zone that slows, turns or swallows enemy projectiles controls a ranged kit as a root
+   controls a melee one.
+7. **Its shape is its own in the kit**: not a second shove of the RMB's shape, not a second delayed circle beside the
+   ultimate's. It plays with the thing on R or the arena where it can.
 
-### Dummy
+**The E of each kit** (details on the champion pages):
 
-Training target: 300 HP, no abilities, not pickable.
+| Champion | E | Control |
+|---|---|---|
+| Pyra | Firewall | a stripe that burns and slows whoever crosses it; kindles her shots and her Wisp |
+| Grakk | Shield Bash | knockback 3 m |
+| Cairn | Fault Line | knockback 2.5 m out to both sides, and a furrow no body crosses |
+| Lune | Moonring | `ringed`: walled in; a shove into the ring's edge is a slam |
+| Gochu | Pinch Toss | a throw over himself, 2.5 m behind him |
+| Hystrix | Quill Rain | a delayed area: `root` 1 s |
+| Tala | Wire Net | a shot: `root` 1 s |
+| Phalena | Eyespots | a shot: `fear` 1.1 s |
+| Jana | Lure | a shot: `lure` 1.2 s, toward her Double |
+| Chanchu | Bog | a delayed area: `slow` and `ground` |
+| Tenebra | Jinx | a shot: `jinx`, ending in a `silence` if they press |
+| Atrax | Silk Spray | a cone: a fading 50% `slow` |
+| Senba | Paper Frog | a delayed area: `frog` 2 s, broken by 20 damage |
+| Trill | Fermata | a dome that slows enemy shots and their cooldowns (`lento`) |
+| Rosmar | Tangle | a shot: `ground` 2.5 s and a fading slow |
+
+### R
+
+**R puts something on the field** ([ADR 0036](adr/0036-r-puts-something-on-the-field.md)). It is not necessarily a
+companion in the literal sense. As a rule it sets something down in the arena: a creature, a spirit, a wisp, a totem, a
+thing. Whatever it is, it has **a body on the field** (it stands, hangs or lies somewhere, both sides see it, and as a
+rule it can be hit) and **properties of its own that the champion's other buttons combine with**. A hound that pins, a
+moon that pulls, a tuning fork that hums and a wax circle with its snuffer are the same slot. The code calls it *the
+companion*: the slot is `companion`, its data a `CompanionDef`, its ability kind `companionCommand`.
+
+It is half of the game's identity. It is **an extension of the player's kit, not a second fighter**, so a duel stays a
+duel. What makes it more than one more ability with a model is that it **leaves something on the field the other
+buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through, a pin, a pull, a mine, a gate.
+
+- **It is not on the field until it is summoned** ([ADR 0005](adr/0005-player-slots-and-summoned-companions.md)). R
+  makes it appear by its owner; it carries out its one command at the cursor, and it leaves. Nothing follows the champion
+  around: what is on the field is what somebody chose to put there.
+- **A command costs 25 energy** (a quarter of the bar) and has a cooldown of **10–15 s** ("Character design guide"). A
+  round starts with 25, so the first command can be made at the first second. One already out can be given the command
+  again: it goes on from where it is.
+- **It is vulnerable while out**: it has health and can be killed. Then it cannot be summoned for **15 s**, and the killer
+  gains **20 energy**. Enemy companions are valid targets for every ability, and they block enemy shots, so a summon is
+  also a shield.
+- **At least two of the champion's other buttons do something with it**, counted by what the data makes them do (a
+  split, a push, a launch, a feed, a hook), not by a combo any root or any wall would give. The interface shows these
+  links as "Works with" ("Descriptions").
+- **Budget**: what R puts on the field deals at most about 20–25% of a champion's total damage.
+- **If it lies there as something solid, it says what it is made of** (`CompanionDef.cover`;
+  [ADR 0041](adr/0041-solid-bodies-and-strong-shoves.md)): hard (a slam), soft (a bump), springy; spiked or not.
+
+| Companion | Owner | Command |
+|---|---|---|
+| Wisp (flies) | [Pyra](champions/pyra.md) | holds a point 6 s as a sentry, shooting sparks |
+| Hound | [Grakk](champions/grakk.md) | sprints to a point, bites, pins 1 s and marks with its scent, then fights 4 s |
+| Boulder | [Cairn](champions/cairn.md) | curls up while R is held, then rolls, bouncing off walls; lies as cover 5 s |
+| Moon (flies) | [Lune](champions/lune.md) | a gravity well 4 s: pulls enemies and crates, bends and orbits her shots |
+| Kimchi Jar | [Gochu](champions/gochu.md) | rolls, bouncing off walls; stands as cover 5 s; broken by his side, it spills brine |
+| Hoglet | [Hystrix](champions/hystrix.md) | curls up at a point 5 s as spiked cover |
+| Ticker | [Tala](champions/tala.md) | a thrown mine: lies 0.5 s, then runs at the nearest enemy and blows up |
+| Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; its light gives regen, fed by her dust |
+| Double | [Jana](champions/jana.md) | she splits in two where she stands; the copy stands 5 s |
+| Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 5 s in a bubble that takes their damage |
+| Snuffer (flies) | [Tenebra](champions/tenebra.md) | draws a wax circle 3 s: the first enemy to cross its line is stunned |
+| Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
+| Crane (flies) | [Senba](champions/senba.md) | hangs 5 s; a gate under it and a gate where she stood |
+| Fork | [Trill](champions/trill.md) | stands 6 s; its hum gives tempo, a Note through it rings a pulse |
+| Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
+
+The **Owl** has no champion: a flying sentry that sees veiled champions within 6 m, kept in
+`packages/content/src/companions.ts` with its model and a test.
+
+Open:
+- The Hoglet buys the most a quarter of the bar buys in the roster (spiked cover, a launched ball, a second ring for the
+  ultimate). Nothing moves before people play it; if it proves too much, the first lever is the spike bonus of a slam
+  into it (15), then the ball's knockback (3.5 m → 3 m).
 
 ### Character design guide
 
-Rules for inventing a champion. How one is drawn (line, palettes, portraits, icons) is in [`ART_STYLE.md`](ART_STYLE.md).
+Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYLE.md); the steps to add one are in
+[`ADDING_CONTENT.md`](ADDING_CONTENT.md).
 
-- **Anyone can be a champion.** Humans are not the default: beasts, constructs, spirits, undead, things with too many arms are all welcome, as long as the silhouette reads from the top-down camera and the kit fills the six slots. (Pyra and Grakk happen to be human and stay human.)
-- **Start from one sentence**: what this champion does to the enemy's position. "Keeps them away and punishes where they stand" (Pyra), "catches up and doesn't let go" (Grakk). The kit, the companion and the look follow from it.
-- **Fill the slots by their roles** (table above): LMB attacks, RMB is the signature skill, Space escapes, Q defends, E controls, R is the companion, X the ultimate. A new champion should feel familiar under the fingers in the first ten seconds.
-- **No two buttons that do the same job.** A second delayed blast, a second shove of the same shape, a second poke: that is the button that was cut from every kit in November 2026. Every slot has a named job, and the seventh's is control. Depth comes from what the buttons do to each other and to the companion, not from their number.
-- **E is control, inside the budget** ("E is control" above): short when it is free, breakable when it is long, announced in proportion to how long it holds, best earned by a wall, a status or the enemy's mistake. Look at how Battlerite's E's do it before inventing one ([`BATTLERITE_REFERENCE.md`](BATTLERITE_REFERENCE.md) §2).
-- **No button that depends on a resource that runs out.** Crates break and do not come back; a skill that does nothing without one is a dead slot for the rest of the round (Lune's Lift). Let objects *add* to a skill (Ebb sends a crate on), never *gate* it.
-- **Give the kit a way to move an enemy** and decide what it combines with: a wall (slam), the companion lying as cover, a rift, the zone, a delayed AoE (§2.3). A knockback with nothing to push into is a wasted button, so the kit should also have a way to get the enemy near a wall, or to bring one (the Boulder, the Jar, the Hoglet, a raised wall).
-- **Decide whether a shove is strong or light, and say it.** A shove of 2.25 m or more (§2.2) slams into what is hard and bumps into wood; a shorter one is only stopped there, and its description says `{light}` (with its metres). Light is for a shove that makes room and nothing else (a peel on a short cooldown, a nudge on a basic attack, a blow that only answers being struck); strong is for the one the kit's wall play is built on, and it is paid for like one: a wind-up, a cooldown, a telegraph (§2.3). Do not set a distance just under or just over the line to dodge the rule: pick the job first, then a distance well inside its band. A shove with a `falloff` is strong only as far as its distance holds (Fanfire), which is a property worth designing on purpose.
-- **Decide the escape's immaterial frames** ("Immaterial frames" above): a leap, a blink or a switch has them (`content.test.ts` refuses one without), a dash that only gets away should; a move whose body is the blow does not. Cut them to the way, never to a stance: half a second at most, the ends left within reach.
-- **One hard defensive tool, not two, unless defence is what the champion is.** A kit with a counter and a shield and an escape has no weakness to play around. A veil (stealth) counts as the defensive tool. A champion whose concept is defence may have two defensive buttons (Hystrix: a stance and a guarded roll), on one condition: the kit names what its defence does *not* cover, and the rest of the kit does not cover it either (Hystrix's cut damage and never stop a shove, a ground strike or a kiter).
-- **Walking while winding up** (`castMoveMultiplier`, the share of the run kept during the wind-up; December 2026, from Battlerite's `MoveSpeedFractionCasting`: [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §3). **The harder a button hits, the stiller it is thrown**, so a shot costs ground and a heavy one can be seen coming and punished. Held by `content.test.ts` ("walking while winding up"):
-  - **A ranged champion's basic shot** (its EX and Chanchu's Spit Out included) keeps **0.2** of the run; **0.1** from **10 damage** landed on one target by one press; **0** from **14 damage**, or for any shove (Fanfire) or what can be one (Spit Out). "At once" counts a fan's shots together, a volley's shards one by one (Moonshard: 4 a shard, 0.2). No ranged basic shot hits 14 yet: a new one that does is thrown standing. A melee champion's basic attack keeps 0.75–0.85 (Battlerite's 0.8): it has to stay on its target; Hystrix's spray, a melee kit's, keeps 0.6.
-  - **An E shot** keeps **0.1** when what it does takes the enemy's walking (root, adrift, fear, lure, a throw into a wall), **0.2** when it is soft (a slow, ground, a jinx): Battlerite throws its control standing still.
-  - **An ultimate** with a wind-up is wound up standing still (**0**), as nearly all of Battlerite's are: it is the hardest thing a kit does.
-  - Left as they were (looked at in December 2026): Space (a blink's 0.2 s at 0.8: Battlerite's is 0.1 s at 0; to match it, both numbers move together, not the speed alone), RMB (0–0.4, Battlerite's median 0.3), and an E thrown to a point (0.2–0.6; Battlerite's 0.25: an open question).
-- **Build control from the status table** (§2 "Status effects") before inventing a status. Hard control (`stun`, `silence`) on anything but a telegraphed or punishing ability makes a kit oppressive; a basic attack carries no slow of its own (§2 "Fading snare"); a fading `slow` on one is the reward of an empowered hit. A genuinely new status is a design decision: it must read on the screen: a tag of at most 6 letters with a colour of its own (§2 "Status effects"), and a visual on the model, because another status can take the one slot over the health bar from it.
-- **R is something on the field, and it need not be a creature** (§2.1, ADR 0036). Decide what it is from the kit's sentence: a beast that hunts, a spirit or a wisp that hangs where it is sent, a totem or a thing that stands (a fork, an anchor, a jar), a mark on the floor with its keeper. Two things make it an R and not one more ability: it has **a body on the field** (a place, something both sides see, as a rule health, so it can be answered by killing it or walking round it) and **properties of its own** that other buttons read. A thing stays a thing: it is not given a face, a voice or a will to make it a pet (the same goes for its icon and its model).
-- **If what R puts on the field lies there as something solid, say what it is made of** (§2.2, ADR 0041): hard (stone, iron, a jar: a wall the kit brings, and a slam for both sides), soft (wood, straw, cloth: a bump) and, on a hard one, spiked or not. It is a design choice, not a detail: a hard thing gives the owner's shoves their stun anywhere on the arena, so it lies for seconds, can be broken (a body thrown into it deals it 20) and is the enemy's wall too. What only hangs, hums or hunts (a moon, a fork, a hound) is not solid at all and declares nothing.
-- **What R puts on the field extends the kit** (§2.1; "the companion" below, whatever it is); it never covers the kit's weakness for free. At least two of the champion's other buttons should do something with it (a ball to knock on, a wall to slam into, a lens to shoot through): that is where a kit gets its depth. Count only what the data makes the companion do (a split, a push, a launch, a feed), not a combo that any root or any wall would give; the audit in §2.1 counts every kit that way.
-- **The companion command (R) is on a 10–15 s cooldown.** It is an expensive button: a quarter of the energy bar, and the companion stays on the field for seconds after the cast. So it comes back no sooner than 10 s and no later than 15 s (`content.test.ts`), and what a command buys is measured against that: a companion that does too little for a summon every 12 s gets more time on the field or a harder blow, not a shorter cooldown. Starting points (2 December 2026, to be played): Ticker 10 s (one blast), Wisp and Hound 11 s, Boulder, Moon and Kimchi Jar 12 s, Hoglet 13 s (the strongest per quarter), Lantern Moth 14 s (the one heal). Moved from 6 s with them: the Hound bites 4 s (scent 4 s), the Boulder and the Jar lie 5 s, the Moon pulls 4 s, the Jar and the Ticker hit for 16.
-- **Pick a palette nobody else owns** before any art is made; it also sets the signature `color` in content (telegraphs, VFX, UI).
-- **Stats**: the one number the player sees is `hp`, within the reference range above; every champion runs as fast and is shoved as far ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)). A tougher champion pays in reach, in its escape (shorter, or on a longer cooldown) or in damage, not in a slower walk.
-- **Every basic attack gives the kit something to do between cooldowns.** If it is weak by design, it should set up the rest of the kit (Lune's marks are spent by her other blows), so the player is never only waiting. No hidden stats (armour, crit, attack speed): the same hit always takes the same number off. Damage reduction exists only as a visible, timed status (`guard`, a bristle stance; §2 "Status effects"), never as a number on the champion.
+- **Anyone can be a champion**: beasts, constructs, spirits, undead, things with too many arms, as long as the
+  silhouette reads from the top-down camera.
+- **Start from one sentence**: what this champion does to the enemy's position. "Keeps them away and punishes where they
+  stand" (Pyra), "catches up and doesn't let go" (Grakk). The kit, the thing on R and the look follow from it.
+- **Fill the slots by their roles** ("Slots"): a new champion should feel familiar under the fingers in the first ten
+  seconds.
+- **No two buttons that do the same job.** A second delayed blast, a second shove of the same shape, a second poke:
+  every slot has a named job. Depth comes from what the buttons do to each other and to the thing on R, not from their
+  number.
+- **E is control, inside the budget** ("E is control"): short when it is free, breakable when it is long, announced in
+  proportion to how long it holds, best earned by a wall, a status or the enemy's mistake. Look at how Battlerite's E's
+  do it first ([`BATTLERITE_REFERENCE.md`](BATTLERITE_REFERENCE.md) §2).
+- **No button that depends on a resource that runs out.** Crates break and do not come back; a skill that does nothing
+  without one is a dead slot for the rest of the round. Let objects *add* to a skill (the Ebb sends a crate on), never
+  *gate* it.
+- **Give the kit a way to move an enemy** and decide what it combines with: a wall (the slam), something R leaves lying,
+  a rift, the zone, a delayed area ([`MECHANICS.md`](MECHANICS.md) "Knockback and the slam"). A knockback with nothing to
+  push into is a wasted button, so the kit should also have a way to get the enemy near a wall, or to bring one.
+- **Decide whether a shove is strong or light, and say it.** A shove of 2.25 m or more slams into what is hard and bumps
+  into wood; a shorter one is only stopped there, and its description says `{light}`. Light is for a shove that makes
+  room and nothing else (a peel on a short cooldown, a nudge on a basic attack, a blow that only answers being struck);
+  strong is for the one the kit's wall play is built on, and it is paid for like one: a wind-up, a cooldown, a telegraph.
+  Pick the job first, then a distance well inside its band, never just over or under the line. A shove with a `falloff`
+  is strong only as far as its distance holds (Fanfire), which is worth designing on purpose.
+- **Decide the escape's immaterial frames** ([`MECHANICS.md`](MECHANICS.md) "Immaterial frames"): a leap, a blink or a
+  switch has them, a dash that only gets away should, a move whose body is the blow does not.
+- **One hard defensive tool, not two, unless defence is what the champion is.** A kit with a counter and a shield and an
+  escape has no weakness to play around. A veil counts as the defensive tool. A champion whose concept is defence may
+  have two defensive buttons (Hystrix: a stance and a guarded roll), if the kit names what its defence does *not* cover
+  and the rest of the kit does not cover it either.
+- **Walking while winding up** (`castMoveMultiplier`, the share of the run kept during the wind-up, from Battlerite's
+  `MoveSpeedFractionCasting`: [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §3). **The harder a button hits, the stiller it
+  is thrown**, so a shot costs ground and a heavy one can be seen coming and punished. Held by `content.test.ts`:
+  - **A ranged basic shot** (its EX and Chanchu's Spit Out included) keeps **0.2** of the run; **0.1** from 10 damage
+    landed on one target by one press; **0** from 14 damage, or for any shove or what can be one. A fan's shots count
+    together, a volley's shards one by one. A melee basic attack keeps 0.75–0.85 (Battlerite's 0.8): it has to stay on
+    its target; Hystrix's spray keeps 0.6.
+  - **An E shot** keeps **0.1** when it takes the enemy's walking (root, fear, lure, a throw into a wall), **0.2** when it
+    is soft (a slow, ground, a jinx): Battlerite throws its control standing still.
+  - **An ultimate** with a wind-up is wound up standing still (**0**): it is the hardest thing a kit does.
+- **Build control from the status table** ([`MECHANICS.md`](MECHANICS.md) "Status effects") before inventing a status.
+  Hard control (`stun`, `silence`) on anything but a telegraphed or punishing ability makes a kit oppressive. A genuinely
+  new status is a design decision: it must read on the screen, with a tag of at most 6 letters, a colour of its own and a
+  visual on the model, since another status can take the one slot over the health bar from it.
+- **R is something on the field, and it need not be a creature** ("R"). Decide what it is from the kit's sentence: a
+  beast that hunts, a spirit that hangs where it is sent, a thing that stands (a fork, an anchor, a jar), a mark on the
+  floor with its keeper. It extends the kit and never covers the kit's weakness for free. A thing stays a thing: no face,
+  voice or will to make it a pet, on its icon or its model.
+- **If it lies there as something solid, say what it is made of**
+  ([ADR 0041](adr/0041-solid-bodies-and-strong-shoves.md)): hard (stone, iron, a jar: a wall the kit brings, and a slam
+  for both sides), soft (wood, straw, cloth: a bump), and on a hard one, spiked or not. A hard thing gives the owner's
+  shoves their stun anywhere on the arena, so it lies for seconds, can be broken (a body thrown into it deals it 20) and
+  is the enemy's wall too.
+- **The command of R is on a 10–15 s cooldown** (`content.test.ts`): it costs a quarter of the bar and the thing stays out
+  for seconds. One that does too little for a summon every 12 s gets more time on the field or a harder blow, not a
+  shorter cooldown.
+- **Pick a palette nobody else owns** before any art is made; it also sets the signature `color` in content.
+- **Health** within the range of "Stats"; toughness is paid for in reach, escape or damage.
+- **Every basic attack gives the kit something to do between cooldowns.** If it is weak by design, it sets up the rest of
+  the kit, so the player is never only waiting.
 
-## 7. Roadmap
+### Roster
 
-| Milestone | Goal | Done when |
-|---|---|---|
-| **M0** Skeleton ✅ | Monorepo, typed content, lobby server, client with static arena, CI, Vitest, architecture guards | `pnpm check` and `pnpm dev` work; two tabs meet in a lobby by link. |
-| **M1** Sim port ✅ | Port prototype rules into `packages/sim` with tests; client renders it; offline vs bots; training range; sounds; wind-ups and sudden death rework | Prototype feel reproduced; bot-vs-bot matches finish without errors. |
-| **M2** Online 1v1 | Rooms by link, prediction, reconciliation, interpolation | Two people in different places play a full match and it feels responsive. **Key risk check.** |
-| **M3** Real assets | 3D characters on a shared skeleton, animation state machine, Spine VFX through the official Spine runtime | Both champions fully animated with final-style VFX. |
-| **M4** Teams & lobby | 2v2 / 3v3, lobby, menus, reconnect | 3v3 with friends + bots. |
-| **M5** Content & polish | More champions, sound, settings, optional desktop build | — |
+Fifteen champions. "Art" is a portrait, a select tile, drawn ability icons and an animated model. A first draft has a
+portrait, a tile and drawn icons, starting values, and no playtest or bot batch yet.
+
+| Champion | Role | R | Status | Page |
+|---|---|---|---|---|
+| Pyra | Fire mage · ranged | Wisp | Art; voice lines (test) | [pyra](champions/pyra.md) |
+| Grakk | Warrior · melee | Hound | Art | [grakk](champions/grakk.md) |
+| Cairn | Mason · melee | Boulder | Art | [cairn](champions/cairn.md) |
+| Lune | Moon priestess · controller | Moon | Art | [lune](champions/lune.md) |
+| Gochu | Crab infiltrator · melee | Kimchi Jar | Art | [gochu](champions/gochu.md) |
+| Hystrix | Porcupine bruiser · melee | Hoglet | Art | [hystrix](champions/hystrix.md) |
+| Tala | Clockwork sheriff · ranged | Ticker | Art | [tala](champions/tala.md) |
+| Phalena | Moth of the lantern · support | Lantern Moth | Art | [phalena](champions/phalena.md) |
+| Jana | Magpie harlequin · skirmisher | Double | First draft; animated model | [jana](champions/jana.md) |
+| Chanchu | Toad swallower · support | Tadpole | First draft; placeholder model | [chanchu](champions/chanchu.md) |
+| Tenebra | Candle witch · hexer | Snuffer | First draft; placeholder model | [tenebra](champions/tenebra.md) |
+| Atrax | Spider-masked assassin · melee | Grapple Stake | First draft; placeholder model | [atrax](champions/atrax.md) |
+| Senba | Origami sorceress · control of space | Crane | First draft; placeholder model | [senba](champions/senba.md) |
+| Trill | Cricket fiddler · tempo support | Fork | First draft; placeholder model | [trill](champions/trill.md) |
+| Rosmar | Walrus harpooner · melee | Anchor | First draft; animated model | [rosmar](champions/rosmar.md) |
 
 ---
+
+## 6. Roadmap
+
+The current state is in [`README.md`](../README.md) (Status).
+
+| Milestone | Goal | Done when | State |
+|---|---|---|---|
+| **M0** Skeleton | Monorepo, typed content, lobby server, client with a static arena, CI, Vitest, architecture guards | `pnpm check` and `pnpm dev` work; two tabs meet in a lobby by link | Done |
+| **M1** Sim port | Prototype rules in `packages/sim` with tests; the client renders it; offline against bots; training range; sounds; wind-ups; sudden death | The prototype's feel reproduced; bot-vs-bot matches finish without errors | Done |
+| **M2** Online | Rooms by link on an authoritative server, prediction, reconciliation, interpolation ([ADR 0051](adr/0051-authoritative-server.md)) | Two people in different places play a full match and it feels responsive | In: create or join `/r/CODE`, the server runs the sim, each player predicts its own champion; rematch, ping, chat. Next: reconnecting to a match in progress |
+| **M3** Real assets | 3D characters, an animation state machine, Spine and code effects | Champions fully animated with final-style effects | In progress: eight champions with art, two first drafts with animated models |
+| **M4** Teams and lobby | 2v2 and 3v3, lobby, menus, reconnect | 3v3 with friends and bots | In progress: 2v2 with bots offline and online, menus; 3v3 and reconnect to come |
+| **M5** Content and polish | More champions, sound, settings, an optional desktop build | — | In progress: fifteen champions, five arenas, voice lines, an announcer, settings, two interface languages |
