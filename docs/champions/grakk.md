@@ -1,24 +1,49 @@
 # Grakk — Warrior, melee
 
-HP 205 (212 until 4 December 2026, when the lift of the other kits still left his bot winning 91–95%). Was 220 HP and 6.4 m/s (when speed was still a stat, before ADR 0022): the toughest-but-one and the fastest-but-one at once broke the "tougher is slower" rule, and bots won 85–90% of Grakk–Gochu games. Second pass (November 2026): HP 220 → 212, Counter stun 1 → 0.75 s, empowered Cleave 26 → 24; his bot average went from 64% to about 50% (100 matches a pairing: 42% against Pyra, 33% against Cairn, 53% against Lune, 74% against Gochu). Third pass (November 2026): Cleave narrowed to a chop (±60° → ±25°, 2.9 → 3.2 m) and the Harpoon replaced by Axe Throw (12 dmg + fading slow 40% over 1.5 s; no pull). A first try at 16 dmg + 50% over 2 s took his bot average from about 51% to 57% (40 matches a pairing); at the final numbers, 100 matches a pairing: 42% against Pyra, 31% against Cairn, 50% against Lune, 87% against Gochu, 49% against Hystrix. Bots aim the narrow cone almost perfectly, so its cost shows in human play, not in this table. Fourth pass (November 2026, six buttons): Shield Bash (E), his only shove and one of his two stuns, was cut; Axe Throw stays on RMB. No base button of his shoves: his control is the Hound's pin, the Counter's stun and three slows, and his shove is the Felling Axe, the EX version of the Axe Throw (a quarter of the bar). Closes distance, slows, doesn't let go.
+> id `grakk` · data [`packages/content/src/champions/grakk.ts`](../../packages/content/src/champions/grakk.ts),
+> the Hound in [`packages/content/src/companions.ts`](../../packages/content/src/companions.ts) · tests
+> `packages/sim/src/eSkills.test.ts` ("Grakk: Shield Bash and the Hound's links"), `packages/sim/src/scenario.test.ts`
+> (Cleave and the axe) · status: art and playtested, HP 205
 
-| Slot | Ability | Behaviour | Starting values |
+He closes the gap, slows, and doesn't let go. His control is the Hound's pin, the Counter's stun, three slows (the
+empowered Cleave, the Axe Throw, the Leap) and one shove, Shield Bash. High health.
+
+## Kit
+
+| Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Cleave | Melee cone (a chop) | Wind-up 0.3 s (move ×0.8), range 3 m, **±25°**, 13 dmg, cd 0.35 s; **every chop that lands takes 0.5 s off Axe Throw** (`OnHit.cutsCooldown`, December 2026; Battlerite's Bakko), the empowered one too: staying on a foe is how he throws again (14 and 24 until 4 December 2026). Empowered: 22 dmg + slow 50% 1.5 s. Spine VFX: `grakk_cleave_slash` on the swing, `grakk_cleave_hit` on a hit (×1.3 empowered) |
-| RMB | Axe Throw | Projectile skill-shot | Wind-up 0.45 s (move ×0.4), 34 m/s, range 11 m, hitbox r 0.45 m, 12 dmg + **fading slow 40% over 1.5 s**, pushes crates (7 m/s), cd 6 s. No pull. Drawn as his own axe, cut from his model (`assets/characters/grakk_axe.glb`, `tools/characters/extract_prop.py`; `visual.shape: "prop"`), twice its size in his hand, spinning flat, with no trail. The axe stays in his hand while the thrown one flies (the model is one skinned mesh). Spine VFX: `grakk_axe_throw`, `grakk_axe_hit` (for now the Harpoon's two animations) |
-| Shift + RMB | **Hooked Axe** (EX Axe Throw) | Projectile, pulls | 25 energy. The same throw: 12 dmg, the fading slow, and the target is **dragged 3 m back toward him** (no further than up against him); the Hound goes for them as for the plain throw. Was the Felling Axe, a shove, until Shield Bash came back |
-| Space | Leap | Arc jump | Up to 8 m in 0.55 s, landing marker shown. Landing r 2.4 m: 14 dmg + slow 40% 1.5 s, cd 8 s. Spine VFX: `grakk_leap_land` |
-| Q | Counter | Stance | 1 s, move ×0.8. Negates a hit; attacker within 8 m: stun 0.75 s + 12 dmg; empowers next LMB for 3 s, cd 9.5 s. Spine VFX: `grakk_counter_stance`, `grakk_counter_hit` when it is struck |
-| E | **Shield Bash** | Cone, shoves | Wind-up 0.25 s (move ×0.6), range 3 m, ±25°, 12 dmg + **knockback 3 m** (0.25 s), cd 8 s. Back from the cut without the 0.5 s stun it had of its own: his free shove |
-| R | Hound | Companion command | See §2.1. Spine VFX on its blows: `grakk_hound_bite`, `grakk_hound_pin` |
-| X | Whirlwind | Channel | 100 energy, 2.4 s, move ×1.15, unstoppable, 7 dmg every 0.3 s in r 3.2 m. Spine VFX: `grakk_whirlwind_loop` around him while he spins, `grakk_whirlwind_tick` on every tick, `grakk_whirlwind_end` |
+| LMB | Cleave | A chop straight ahead, a narrow wedge. Every chop that lands takes 0.5 s off Axe Throw's cooldown, the empowered one too. Empowered after Counter: harder and slows | Wind-up 0.3 s (move ×0.8), 3 m, ±25°, 13 dmg, cd 0.35 s. Empowered: 22 dmg + slow 50% for 1.5 s |
+| RMB | Axe Throw | Throws his axe. Points the Hound, if it is out, at whoever it hits | Wind-up 0.45 s (move ×0.4), 34 m/s, 11 m, hitbox 0.45 m, 12 dmg + fading slow 40% over 1.5 s, cd 6 s |
+| Shift+RMB | Hooked Axe (EX) | The same throw, and the target is dragged toward him, no further than up against him | 25 energy. 12 dmg, the slow, pull 3 m |
+| Space | Leap | An arc jump with its landing marker shown; *Immaterial* in the air but for take-off and landing. The landing hits around him | Up to 8 m in 0.55 s. Landing r 2.4 m: 14 dmg + slow 40% for 1.5 s. cd 8 s |
+| Q | Counter | A stance. The next direct hit is blocked: the attacker is punished, the Hound goes for it, and Cleave is empowered | 1 s, move ×0.8. Attacker within 8 m: 12 dmg + stun 0.75 s. Cleave empowered for 3 s. cd 9.5 s |
+| E | Shield Bash | A shield blow straight ahead; his free shove | Wind-up 0.25 s (move ×0.6), 3 m, ±25°, 12 dmg + knockback 3 m (0.25 s), cd 8 s |
+| R | Hound | Companion, 40 HP. Sprints to a point and pounces on the nearest enemy within 5 m: a pin and the scent (seen through fog and veils). Then fights | 25 energy, up to 11 m. Pounce: 8 dmg + root 1 s + revealed 4 s; then 7 dmg/s for 4 s (4 s of searching if it found nobody). cd 11 s |
+| X | Whirlwind | A spin he walks with; *Unstoppable* | 100 energy, 2.4 s, move ×1.15, 7 dmg every 0.3 s within 3.2 m |
 
-## R (row moved from the companion table in GAME_DESIGN.md)
+## How it plays
 
-| Companion | Owner | HP | Command | Synergy |
-|---|---|---|---|---|
-| **Hound** | Grakk | 40 | Sprints to a point (max 11 m); on contact bites 8 dmg, **pins (root) 1 s** and has the scent (**`revealed` 4 s**: seen through fog and through a veil for as long as it bites), then fights for 4 s (7 dmg/s; 4 s too when it found nobody at the point and searched). cd 11 s | **The pin holds the enemy in Grakk's narrow Cleave and in the Axe Throw's path**: a pinned enemy cannot step out of either. **The Axe Throw points it** at whoever it hits, and **a struck Counter sets it on the attacker**: it breaks off, runs there and bites (8 dmg + scent), without a second pin, once a command |
+- **Staying on a foe is how he throws again.** Each Cleave that lands brings the axe 0.5 s sooner (as Battlerite's
+  Bakko does), so the 6 s Axe Throw comes back faster the longer he chops.
+- **The chop is narrow** (±25°): it rewards aim and costs him in human play more than against bots, which aim it almost
+  perfectly.
+- **The Hound holds the enemy where his narrow blows land.** A pinned enemy cannot step out of the Cleave's wedge or
+  the Axe Throw's path.
+- **The axe and the Counter point the Hound.** The Axe Throw (or the Hooked Axe) sets it on whoever it hits; a struck
+  Counter sets it on the attacker. It breaks off, runs there and bites again (8 dmg and the scent), without a second
+  pin, once a command.
+- **Shield Bash has no stun of its own**: he already holds with the Hound's pin and the Counter's stun. A shove into a
+  wall still ends in the rule's slam ([MECHANICS.md "Knockback and the slam"](../MECHANICS.md#knockback-and-the-slam)).
+- **The Hooked Axe pulls instead of shoving**: with Shield Bash on E, the EX is "catches up and doesn't let go". It
+  makes Lune's Undertow no longer the one pull in the roster.
+- **Against him**: hold fire through the Counter's stance (the hit is blocked, and from within 8 m it stuns), and hit him once it is spent; kill the Hound (40 HP, +20
+  energy for the killer) or dodge the axe that sends it.
 
-## E draft (moved from GAME_DESIGN.md "E is control")
+## Look
 
-**Grakk's Shield Bash, back** (recommended). A cone: wind-up **0.25 s** (move ×0.6), range **3 m**, ±25°, **12 dmg + knockback 3 m (0.25 s); slam: stun 1 s, +10 dmg**; cd **8 s**. Without the 0.5 s stun it had of its own (he already has the Hound's pin and Counter's stun). His free shove: the exception `content.test.ts` names for him goes. **EX: Hooked Axe** instead of the Felling Axe, which existed only to bring this shove back: the same throw, and the target is **dragged 2.5 m toward him** (stopping at his reach): "catches up and doesn't let go". The cost: Lune's Undertow is no longer the one pull in the roster. With the Hound: the axe points it and Counter sics it (§2.1, the audit of the companions).
+Model `assets/characters/grakk.glb`; the Hound is `assets/characters/hound.glb`. The thrown axe is his own, cut from his
+model (`assets/characters/grakk_axe.glb`, a projectile with `visual.shape: "prop"`), drawn twice its size and spinning
+flat. Spine: the Cleave's slash and hit, the axe's throw and hit, the Leap's landing, the Counter's stance and answer,
+the Hound's bite and pin, the Whirlwind's loop, tick and end. In code (`render/vfx/grakk/`): a crescent on the floor and
+gold dripping from his hand while empowered, a streak of air behind the axe and the Hooked Axe's chain, a wall of air
+over Shield Bash, a ward of gold plates for Counter, and a low wall of wind round the Whirlwind.
