@@ -4,7 +4,7 @@
 // effects: these replace the view's placeholders for his line, perch and landings (plain rings and dust).
 
 import { abilityById, getChampion, type Ability } from "@smash/content";
-import { abilityOf, type MatchState, type Unit } from "@smash/sim";
+import { abilityOf, hasStatus, type MatchState, type Unit } from "@smash/sim";
 import * as THREE from "three";
 import type { RGB } from "../../gfx.ts";
 import type { ChampionFxFactory } from "../kits.ts";
@@ -93,7 +93,7 @@ export const latchFx: ChampionFxFactory = (kit) => {
               h = nextHand.get(e.unit) ?? -1;
               nextHand.set(e.unit, h === 1 ? -1 : 1);
             }
-            fang.strike(e.x, e.z, dx / d, dz / d, a.range, a.halfAngleDeg * DEG, e.empowered, h, col, hex);
+            fang.strike(e.x, e.z, dx / d, dz / d, a.range, e.empowered, h);
           } else if (is(a, "latch_silkspray")) spray.fire(e.x, e.z, dx / d, dz / d, a.range, a.halfAngleDeg * DEG, col, hex);
           return;
         }
@@ -156,15 +156,22 @@ export const latchFx: ChampionFxFactory = (kit) => {
     },
 
     cast(unit, x, z, dx, dz, a, k, c, dt) {
-      if (c.hidden.has(unit) || !is(a, "latch_silkspray")) return;
-      spray.windUp(x, z, dx, dz, k, c.palette(unit).col, dt);
+      if (c.hidden.has(unit)) return;
+      if (is(a, "latch_silkspray")) spray.windUp(x, z, dx, dz, k, c.palette(unit).col, dt);
+      else if (is(a, "latch_fang")) {
+        // The heavy strike's wind-up (the sim holds the charge through it): both hooks raised and crossed, red.
+        const u = unitOf(c.state, unit);
+        if (u?.kind === "champion" && hasStatus(u, "empowered")) fang.windUp(x, z, dx, dz, k, dt);
+      }
     },
 
-    frame(c) {
+    frame(c, dt) {
       for (const u of c.state.units) {
         if (u.kind !== "champion" || u.dead) continue;
         const hidden = c.hidden.has(u.id);
         const p = c.pos(u);
+        // Armed (any landing, a Frenzy): a steady red glow on his hooks, until the heavy strike's wind-up takes over.
+        if (!hidden && hasStatus(u, "empowered") && !(u.cast && is(abilityOf(u, u.cast.slot), "latch_fang")) && kitHas(u.champion, "latch_fang")) fang.armed(u.id, p.x, p.z, u.face);
         // Reeled in along his line: the thread held taut from his hand to where it stuck.
         const at = stuck.get(u.id);
         if (u.reel && at && is(abilityOf(u, u.reel.slot), "latch_dragline")) {
@@ -185,10 +192,12 @@ export const latchFx: ChampionFxFactory = (kit) => {
         }
       }
       silk.frame();
+      fang.frame(dt);
     },
 
     clear() {
       silk.clear();
+      fang.clear();
       nextHand.clear();
       stuck.clear();
       offWall.clear();
@@ -196,16 +205,14 @@ export const latchFx: ChampionFxFactory = (kit) => {
 
     warm() {
       // Every part once, with made-up input, on this module's own kit (the warm-up's, never drawn): each shader and
-      // texture compiles and uploads before the fight (docs/PERFORMANCE.md §1), the mirrored crescent among them.
+      // texture compiles and uploads before the fight (docs/PERFORMANCE.md §1).
       const col: [RGB, RGB] = [
         [0.94, 0.86, 0.68],
         [0.42, 0.31, 0.16],
       ];
       const hex = "#c7a36a";
       const dt = 0.3;
-      fang.strike(0, 0, 0, 1, 2.6, 0.7, false, 1, col, hex);
-      fang.strike(0, 0, 0, 1, 2.6, 0.7, false, -1, col, hex);
-      fang.strike(0, 0, 0, 1, 2.6, 0.7, true, 1, col, hex);
+      fang.warm();
       silk.line(1, new THREE.Vector3(0, 1.3, 0), new THREE.Vector3(5, 1.15, 0), col, hex);
       silk.stick(5, 0, true, col);
       silk.fly(1, 0, 0, 4, 0, 0.5, false, col, hex, 0);

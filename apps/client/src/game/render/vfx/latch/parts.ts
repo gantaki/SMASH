@@ -84,3 +84,136 @@ export function setThread(t: Thread, a: THREE.Vector3, b: THREE.Vector3, sag = 0
   (u.uB!.value as THREE.Vector3).copy(b);
   u.uSag!.value = sag;
 }
+
+// ---------- his fixed light: silk, and red for the strike that matters ----------
+// The approved preview (tools/vfx-preview/kits/latch.js, take Fang A «Когти в воздухе», 6 December 2026): pale silk and
+// sand gold for every strike, red for the heavy one and the glow on his hooks while it is armed.
+
+/** A palette's four tones: white-hot, main, deep (where the light dies), the dark of the passes under it. */
+export interface Tones {
+  hot: string;
+  main: string;
+  deep: string;
+  dark: string;
+}
+export const SILK: Tones = { hot: "#fff6e2", main: "#e3c07e", deep: "#8a6534", dark: "#22180b" };
+export const RED: Tones = { hot: "#ffe6dc", main: "#ff4a2c", deep: "#a3141a", dark: "#260705" };
+
+/** Tones as uniforms for palCol (HEAD in grakk/parts.ts). A material owns its uniforms: a fresh record each call. */
+export function palOf(t: Tones): Pal {
+  const hot = new THREE.Color(t.hot);
+  return {
+    uCore: { value: hot.clone().lerp(new THREE.Color(1, 1, 1), 0.35) },
+    uYel: { value: hot.clone().lerp(new THREE.Color(t.main), 0.45) },
+    uMid: { value: new THREE.Color(t.main) },
+    uEdge: { value: new THREE.Color(t.deep) },
+    uDark: { value: new THREE.Color(t.dark) },
+    uUnder: { value: 0 },
+  };
+}
+
+/** Tones as particle colours: hot, main, deep. */
+export const rgbOf = (t: Tones): { hot: RGB; main: RGB; deep: RGB } => {
+  const c = (s: string): RGB => {
+    const k = new THREE.Color(s);
+    return [k.r, k.g, k.b];
+  };
+  return { hot: c(t.hot), main: c(t.main), deep: c(t.deep) };
+};
+
+// ---------- sparks, shards and filaments: one instanced quad each ----------
+
+/**
+ * A quad along its instance's z axis (as long as the z column), as wide as its x column, turned about that axis to
+ * face the camera. instanceColor: r alpha, g heat (toward white).
+ */
+const AX_VERT = /* glsl */ `
+varying vec2 vUv; varying float vA; varying float vT;
+void main() {
+  vUv = uv; vA = instanceColor.r; vT = instanceColor.g;
+  mat4 M = modelMatrix * instanceMatrix; vec3 c = M[3].xyz; vec3 ax = M[2].xyz; float L = length(ax); vec3 d = ax / max(L, 1e-5);
+  float W = length(M[0].xyz); vec3 side = normalize(cross(d, normalize(cameraPosition - c)));
+  vec3 p = c + d * (uv.y - 0.5) * L + side * (uv.x - 0.5) * W;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+/** A spark or a shard of chitin: a lens, pointed at both ends, a white-hot thread down its middle in a soft halo. */
+const LENS_FRAG = /* glsl */ `
+uniform float uGain;
+varying vec2 vUv; varying float vA; varying float vT;
+${HEAD}
+void main() {
+  vec2 q = (vUv - 0.5) * 2.0; float w = sqrt(max(1.0 - q.y * q.y, 0.0)); float x = q.x / max(w, 0.05);
+  float v = (exp(-x * x * 22.0) * w * (0.9 + vT) + exp(-x * x * 2.4) * w * w * 0.45) * vA;
+  gl_FragColor = vec4(palCol(v * 1.4 + vT * 0.45) * v * uGain, 1.0);
+  #include <colorspace_fragment>
+}`;
+/** A filament (a hook raised in a wind-up): even along its length, its ends soft, a hot core in a soft halo. */
+const FILAMENT_FRAG = /* glsl */ `
+uniform float uGain;
+varying vec2 vUv; varying float vA; varying float vT;
+${HEAD}
+void main() {
+  vec2 q = (vUv - 0.5) * 2.0; float ends = smoothstep(1.0, 0.94, abs(q.y));
+  float v = (exp(-q.x * q.x * 18.0) * (1.0 + vT) + exp(-q.x * q.x * 2.0) * 0.3) * vA * ends;
+  gl_FragColor = vec4(palCol(v * 1.4 + vT * 0.5) * v * uGain, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+const QUAD = new THREE.PlaneGeometry(1, 1);
+const ZZ = new THREE.Vector3(0, 0, 1);
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _s = new THREE.Vector3();
+const _d = new THREE.Vector3();
+
+/** Every quad of one kind and palette this frame: begin(), put(…) for each, end(). One draw call whatever their number. */
+export class LensSet {
+  private readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly tint: THREE.InstancedBufferAttribute;
+  private n = 0;
+
+  constructor(
+    group: THREE.Object3D,
+    kind: "lens" | "filament",
+    t: Tones,
+    private readonly max: number,
+  ) {
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: AX_VERT,
+      fragmentShader: kind === "lens" ? LENS_FRAG : FILAMENT_FRAG,
+      uniforms: { ...palOf(t), uGain: { value: kind === "lens" ? 1.9 : 1.5 } },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    this.mesh = new THREE.InstancedMesh(QUAD, mat, max);
+    this.tint = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
+    this.mesh.instanceColor = this.tint;
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+    this.mesh.renderOrder = kind === "lens" ? 8 : 6;
+    group.add(this.mesh);
+  }
+
+  begin(): void {
+    this.n = 0;
+  }
+
+  /** A quad centred at c along dir, len long and w wide, at alpha a, heat t (toward white). */
+  put(c: THREE.Vector3, dir: THREE.Vector3, len: number, w: number, a = 1, t = 0): void {
+    if (this.n >= this.max || len < 0.004 || a < 0.004) return;
+    if (_d.copy(dir).lengthSq() < 1e-8) _d.copy(ZZ);
+    _q.setFromUnitVectors(ZZ, _d.normalize());
+    _m.compose(c, _q, _s.set(w, 1, len));
+    this.mesh.setMatrixAt(this.n, _m);
+    this.tint.setXYZ(this.n, a, t, 0);
+    this.n++;
+  }
+
+  end(): void {
+    this.mesh.count = this.n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.tint.needsUpdate = true;
+  }
+}

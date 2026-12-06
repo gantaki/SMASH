@@ -4,7 +4,7 @@
 import type { CodeHook } from "../codeEffects.ts";
 
 export const LATCH_CODES = {
-  /** A thin crescent of silk swept the way the hook goes, one hand then the other; the heavy strike two halves torn apart, a flash (Fang.ts). */
+  /** Two thin arcs of silk in the air the way the hook goes, one hand then the other; armed, red on the hooks; the heavy strike a red X in the air and on the floor (Fang.ts). */
   latch_fang: { on: ["kit"], module: "latch/Fang.ts" },
   /** A thread of silk from his wrist to the line in flight and to where it stuck while he is reeled in; a burst of silk where it sticks (Silk.ts). */
   latch_dragline: { on: ["kit", "chain"], module: "latch/Silk.ts" },
