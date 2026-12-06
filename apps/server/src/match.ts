@@ -77,6 +77,18 @@ export class ServerMatch {
     return this.clock.dropped;
   }
 
+  /** Ticks the server ran without a fresh command from a player (a late or lost packet), all players together. */
+  get inputStarved(): number {
+    let n = 0;
+    for (const seat of this.seats.values()) n += this.host.inputStats(seat.slot)?.starved ?? 0;
+    return n;
+  }
+
+  /** The match was played out (a side won), not stopped halfway (a player left). */
+  get decided(): boolean {
+    return this.host.state.phase === "matchEnd";
+  }
+
   slotOf(playerId: string): number | undefined {
     return this.seats.get(playerId)?.slot;
   }

@@ -14,6 +14,7 @@ primary_region = "fra"
   # The app's dedicated IPv4 (`fly ips list`): the address players' WebRTC reaches the UDP port at. Named here, not
   # looked up, because the app also keeps a shared IPv4 that UDP does not reach. Change it if the IP is reallocated.
   PUBLIC_IP = "137.66.26.185"
+  METRICS_PORT = "9091"
 
 [http_service]
   internal_port = 8080
@@ -46,6 +47,12 @@ primary_region = "fra"
 
   [[services.ports]]
     port = 3478
+
+# Prometheus metrics (index.ts), scraped by Fly into the Grafana at fly-metrics.net; a dashboard to import is
+# tools/grafana/smash-server.json. The port is not a service: it is reached only over Fly's private network.
+[metrics]
+  port = 9091
+  path = "/metrics"
 
 [[vm]]
   size = "shared-cpu-1x"

@@ -132,6 +132,23 @@ describe("game server", () => {
     }
   });
 
+  it("keeps totals that only grow: matches, ticks, the snapshots and commands of each path", () => {
+    const { server, a, b } = startDuel();
+    for (const c of [a, b]) c.say({ t: "loaded", matchId: c.matchId });
+    play(server, [a, b], 30);
+    const during = server.totals();
+    expect(during.started).toBe(1);
+    expect(during.ticks).toBeGreaterThan(0);
+    expect(during.traffic.snapshots.tcp).toBeGreaterThan(0);
+    expect(during.traffic.snapshotBytes.tcp).toBeGreaterThan(during.traffic.snapshots.tcp);
+    expect(during.traffic.inputPackets.tcp).toBe(60);
+    expect(during.traffic.snapshots.udp).toBe(0);
+    b.leave();
+    const after = server.totals();
+    expect(after).toMatchObject({ abandoned: 1, played: 0 });
+    expect(after.ticks).toBe(during.ticks);
+  });
+
   it("sends a full snapshot to a player that asks for one", () => {
     const { server, a, b } = startDuel();
     for (const c of [a, b]) c.say({ t: "loaded", matchId: c.matchId });

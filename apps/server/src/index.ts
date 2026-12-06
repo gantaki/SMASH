@@ -3,13 +3,17 @@
 //   channels over one UDP port (peer.ts), or on the WebSocket where UDP does not get through (game.ts).
 // - `/nostr`: the signaling relay of the P2P rooms (relay.ts, ADR 0050), still the fallback way to play.
 // - `/health`: the platform's health check, and what the server is doing.
+// - `/metrics` on METRICS_PORT (an internal port, not the public one): Prometheus metrics, scraped by Fly.io into its
+//   Grafana (fly.toml's [metrics]; the dashboard is tools/grafana/smash-server.json).
 
 import { randomInt } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { createServer } from "node:http";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import { WebSocket, WebSocketServer } from "ws";
 import { DEFAULT_SERVER_PORT, PLAY_PATH } from "@smash/protocol";
 import { GameServer } from "./game.ts";
+import { Collected, Histogram, METRICS_CONTENT_TYPE, Registry } from "./metrics.ts";
 import { ServerPeer, closeAllPeers, type UdpConfig } from "./peer.ts";
 import { RELAY_LIMITS, RelayHub } from "./relay.ts";
 
@@ -68,9 +72,66 @@ function beat(): void {
   const now = performance.now();
   game.advance((now - lastBeat) / 1000);
   lastBeat = now;
+  loopSeconds.observe((performance.now() - now) / 1000);
 }
 
 const relay = new RelayHub(() => Math.floor(Date.now() / 1000));
+
+// What Grafana shows (tools/grafana/smash-server.json). Totals only grow, so Prometheus can take rates of them.
+const metrics = new Registry();
+const loopSeconds = metrics.add(
+  new Histogram("smash_loop_seconds", "Time one beat of the match loop takes, every match's due ticks together", [
+    0.0005, 0.001, 0.002, 0.004, 0.008, 0.016, 0.033, 0.066,
+  ]),
+);
+const EVENT_LOOP_SAMPLE_MS = 10;
+const eventLoopDelay = monitorEventLoopDelay({ resolution: EVENT_LOOP_SAMPLE_MS });
+eventLoopDelay.enable();
+const byPath = (r: Record<"udp" | "tcp", number>) => (["udp", "tcp"] as const).map((path) => [{ path }, r[path]] as const);
+metrics.add(new Collected("smash_players", "Players connected, by what carries their match", () => {
+  const s = game.stats();
+  return [[{ path: "udp" }, s.onUdp], [{ path: "tcp" }, s.players - s.onUdp]];
+}));
+metrics.add(new Collected("smash_rooms", "Open rooms", () => game.stats().rooms));
+metrics.add(new Collected("smash_matches", "Matches in progress", () => game.stats().matches));
+metrics.add(new Collected("smash_matches_started_total", "Matches started", () => game.totals().started, "counter"));
+metrics.add(new Collected("smash_matches_finished_total", "Matches over: played to the end, or stopped by a player leaving", () => {
+  const t = game.totals();
+  return [[{ reason: "played" }, t.played], [{ reason: "abandoned" }, t.abandoned]];
+}, "counter"));
+metrics.add(new Collected("smash_ticks_total", "Simulation ticks run", () => game.totals().ticks, "counter"));
+metrics.add(new Collected("smash_dropped_ticks_total", "Ticks of time dropped because the server fell behind", () => game.totals().droppedTicks, "counter"));
+metrics.add(new Collected("smash_input_starved_ticks_total", "Ticks run without a fresh command from a player (late or lost)", () => game.totals().inputStarved, "counter"));
+metrics.add(new Collected("smash_snapshots_total", "Snapshots sent, by path", () => byPath(game.totals().traffic.snapshots), "counter"));
+metrics.add(new Collected("smash_snapshot_bytes_total", "Bytes of snapshots sent, by path", () => byPath(game.totals().traffic.snapshotBytes), "counter"));
+metrics.add(new Collected("smash_input_packets_total", "Packets of commands received, by path", () => byPath(game.totals().traffic.inputPackets), "counter"));
+metrics.add(new Collected("smash_peer_rtt_seconds", "Round trip of the players on UDP: the mean and the worst", () => {
+  const rtts = game.peerRtts();
+  if (rtts.length === 0) return [];
+  return [[{ stat: "mean" }, rtts.reduce((a, b) => a + b, 0) / rtts.length / 1000], [{ stat: "max" }, Math.max(...rtts) / 1000]];
+}));
+metrics.add(new Collected("smash_ws_connections", "Open WebSockets, by endpoint", () => [
+  [{ endpoint: PLAY_PATH }, playWss.clients.size],
+  [{ endpoint: RELAY_PATH }, relayWss.clients.size],
+]));
+metrics.add(new Collected("nodejs_eventloop_delay_seconds", "Event loop delay since the last scrape", () => {
+  // The sampler counts its own interval in each delay: what is left over is the loop's.
+  const late = (ns: number) => Math.max(0, ns / 1e9 - EVENT_LOOP_SAMPLE_MS / 1000);
+  const q = [
+    [{ quantile: "0.5" }, late(eventLoopDelay.percentile(50))],
+    [{ quantile: "0.99" }, late(eventLoopDelay.percentile(99))],
+    [{ quantile: "1" }, late(eventLoopDelay.max)],
+  ] as const;
+  eventLoopDelay.reset();
+  return q;
+}));
+metrics.add(new Collected("process_resident_memory_bytes", "Resident memory", () => process.memoryUsage().rss));
+metrics.add(new Collected("nodejs_heap_used_bytes", "V8 heap in use", () => process.memoryUsage().heapUsed));
+metrics.add(new Collected("process_cpu_seconds_total", "CPU time, user and system", () => {
+  const c = process.cpuUsage();
+  return (c.user + c.system) / 1e6;
+}, "counter"));
+
 const relayWss = new WebSocketServer({ noServer: true, maxPayload: RELAY_LIMITS.maxMessageChars * 4 });
 const playWss = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 });
 
@@ -161,11 +222,29 @@ playWss.on("connection", (ws) => {
 
 http.listen(port, () => console.log(`SMASH server listening on :${port} (game at ${PLAY_PATH}, relay at ${RELAY_PATH})`));
 
+// Prometheus metrics on a port of their own, which fly.toml does not open to the internet: Fly's scraper reaches it
+// over the private network (IPv6), so it listens on every address (Node takes `::` where there is IPv6, as on Fly,
+// and 0.0.0.0 where there is not). Off unless METRICS_PORT is set.
+const metricsPort = Number(process.env.METRICS_PORT ?? 0);
+const metricsHttp = metricsPort
+  ? createServer((req, res) => {
+      if ((req.url ?? "/").split("?")[0] !== "/metrics") {
+        res.writeHead(404).end();
+        return;
+      }
+      res.writeHead(200, { "content-type": METRICS_CONTENT_TYPE, "cache-control": "no-store" });
+      res.end(metrics.render());
+    })
+  : null;
+metricsHttp?.on("error", (err) => console.warn(`Metrics are off: port ${metricsPort}`, err.message));
+metricsHttp?.listen(metricsPort, () => console.log(`Metrics at :${metricsPort}/metrics`));
+
 // Fly stops a machine with SIGINT or SIGTERM: close the sockets so clients see it at once instead of timing out.
 const shutdown = () => {
   clearInterval(heartbeat);
   if (loop) clearInterval(loop);
   for (const server of [relayWss, playWss]) for (const ws of server.clients) ws.close(1001, "server restarting");
+  metricsHttp?.close();
   http.close(() => {
     closeAllPeers();
     process.exit(0);

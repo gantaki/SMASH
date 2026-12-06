@@ -54,5 +54,8 @@ on an unreliable, unordered WebRTC data channel for this reason.
 - Messages are JSON on every path; a binary codec (§5.6's "binary codecs in M2") is still open and would cut the
   snapshots' size, not their latency.
 - No lag compensation: a shot is decided where the target is on the server. Prediction hides the shooter's own delay.
+- The server reports Prometheus metrics on an internal port (`metrics.ts`), which Fly scrapes into the Grafana every
+  app gets at no cost; `tools/grafana/smash-server.json` is the dashboard. Late commands and dropped ticks are what
+  to look at when players say it lagged.
 - The e2e suite runs the server too (`tests/e2e/server.spec.mjs`: a duel over UDP, one over the WebSocket, a wrong
   code); the P2P suite opens its rooms with `?p2p=1`.

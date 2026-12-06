@@ -26,7 +26,18 @@ export interface PlayerPeer {
   canSendSnap(): boolean;
   sendSnap(json: string): boolean;
   sendInputChannel(json: string): boolean;
+  /** Round trip on the data path in milliseconds, once measured. */
+  rtt?(): number | null;
   close(): void;
+}
+
+export type Path = "udp" | "tcp";
+
+/** What has gone over each path since the server started (the metrics, metrics.ts). */
+export interface Traffic {
+  snapshots: Record<Path, number>;
+  snapshotBytes: Record<Path, number>;
+  inputPackets: Record<Path, number>;
 }
 
 export type PeerFactory = (playerId: string, signals: PeerSignals) => PlayerPeer | null;
@@ -50,11 +61,8 @@ class Player implements MatchPlayerLink {
   greeted = false;
   peer: PlayerPeer | null = null;
   readonly chat = createChatLimiter();
-  /** Snapshots sent so far over each path (the health check reports them). */
-  udpSnaps = 0;
-  wsSnaps = 0;
 
-  constructor(readonly id: PlayerId, private readonly socket: PlayerSocket) {}
+  constructor(readonly id: PlayerId, private readonly socket: PlayerSocket, private readonly traffic: Traffic) {}
 
   send(msg: ServerMessage): void {
     try {
@@ -65,12 +73,15 @@ class Player implements MatchPlayerLink {
   }
 
   sendSnapshot(snap: GameSnapshot): void {
-    if (this.peer?.isOpen && this.peer.sendSnap(JSON.stringify(snap))) {
-      this.udpSnaps++;
-      return;
-    }
-    this.wsSnaps++;
+    const json = JSON.stringify(snap);
+    if (this.peer?.isOpen && this.peer.sendSnap(json)) return this.count("udp", json.length);
+    this.count("tcp", json.length);
     this.send({ t: "snap", snap });
+  }
+
+  private count(path: Path, bytes: number): void {
+    this.traffic.snapshots[path]++;
+    this.traffic.snapshotBytes[path] += bytes;
   }
 
   canSendSnapshot(): boolean {
@@ -94,11 +105,20 @@ export class GameServer {
   private readonly players = new Map<PlayerId, Player>();
   private readonly matches = new Map<Room, ServerMatch>();
   private nextId = 1;
+  private readonly traffic: Traffic = {
+    snapshots: { udp: 0, tcp: 0 },
+    snapshotBytes: { udp: 0, tcp: 0 },
+    inputPackets: { udp: 0, tcp: 0 },
+  };
+  /** Totals of the matches that are over; the running ones are added when asked (stats). */
+  private readonly finished = { played: 0, abandoned: 0, ticks: 0, droppedTicks: 0, inputStarved: 0 };
+  private matchesStarted = 0;
 
   constructor(private readonly opts: GameServerOptions) {
     this.rooms = new RoomRegistry(opts.randomInt);
   }
 
+  /** What the health check reports. */
   stats() {
     let udp = 0;
     for (const p of this.players.values()) if (p.peer?.isOpen) udp++;
@@ -107,8 +127,29 @@ export class GameServer {
       onUdp: udp,
       rooms: this.rooms.roomCount,
       matches: this.matches.size,
-      droppedTicks: [...this.matches.values()].reduce((n, m) => n + m.droppedTicks, 0),
+      droppedTicks: this.totals().droppedTicks,
     };
+  }
+
+  /** Running totals since the server started, the matches in progress included: they only ever grow. */
+  totals() {
+    const t = { ...this.finished, started: this.matchesStarted, traffic: this.traffic };
+    for (const m of this.matches.values()) {
+      t.ticks += m.ticks;
+      t.droppedTicks += m.droppedTicks;
+      t.inputStarved += m.inputStarved;
+    }
+    return t;
+  }
+
+  /** The round trip of each player whose data channels are open, in milliseconds. */
+  peerRtts(): number[] {
+    const out: number[] = [];
+    for (const p of this.players.values()) {
+      const ms = p.peer?.isOpen ? p.peer.rtt?.() : null;
+      if (typeof ms === "number") out.push(ms);
+    }
+    return out;
   }
 
   get matchCount(): number {
@@ -118,7 +159,7 @@ export class GameServer {
   /** A player connected: returns what its socket hands on (messages, close). */
   connect(socket: PlayerSocket): { receive(text: string): void; close(): void } {
     const id = `p${this.nextId++}-${this.opts.randomInt(1e9).toString(36)}`;
-    const player = new Player(id, socket);
+    const player = new Player(id, socket, this.traffic);
     this.players.set(id, player);
     player.send({ t: "welcome", playerId: id, version: PROTOCOL_VERSION });
     return {
@@ -203,6 +244,7 @@ export class GameServer {
         return this.inMatch(player, (match) => match.resync(player.id, msg.matchId));
       case "in": {
         if (!Array.isArray(msg.inputs)) return;
+        this.traffic.inputPackets[viaPeer ? "udp" : "tcp"]++;
         const inputs = msg.inputs.slice(-MAX_INPUTS_PER_PACKET);
         return this.inMatch(player, (match) => {
           for (const input of inputs) match.pushInput(player.id, input);
@@ -250,11 +292,16 @@ export class GameServer {
     const match = new ServerMatch(plan.config, seats, () => {
       if (this.matches.get(room) !== match) return;
       this.matches.delete(room);
+      this.finished[match.decided ? "played" : "abandoned"]++;
+      this.finished.ticks += match.ticks;
+      this.finished.droppedTicks += match.droppedTicks;
+      this.finished.inputStarved += match.inputStarved;
       room.endMatch();
       this.broadcast(room);
       this.opts.onMatchesChanged?.(this.matches.size);
     });
     this.matches.set(room, match);
+    this.matchesStarted++;
     this.broadcast(room);
     this.opts.onMatchesChanged?.(this.matches.size);
   }
