@@ -15,6 +15,7 @@ export type StatusId =
   | "stun"
   | "root"
   | "adrift"
+  | "ringed"
   | "silence"
   | "disarm"
   | "slow"
@@ -202,6 +203,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * fraction more; under rules.displacement.cap). Lune's Adrift.
    */
   adrift: { category: "control", stacking: "longest", amount: "fraction", modifies: { displacement: "more" }, blocks: { move: true, mobility: true }, companions: true, mote: "feet", label: "adrift", color: "#7f6bff", rank: 3 },
+  /**
+   * Held in a ring (OnHit.ring, packages/sim/src/rings.ts): walks, attacks and casts, but cannot use mobility, and the
+   * ring round it is a wall to it alone: it cannot walk out, and a shove into the ring's edge is a slam. The ring stands
+   * as long as this status. Lune's Moonring.
+   */
+  ringed: { category: "control", stacking: "longest", blocks: { mobility: true }, mote: "feet", label: "ring", color: "#a9c0ff", rank: 3 },
   /** Cannot use mobility (blink, leap, dash, scurry, roll, flight); walks, attacks and casts as ever. What has started finishes. */
   ground: { category: "control", stacking: "longest", blocks: { mobility: true }, mote: "feet", label: "ground", color: "#d2a679", rank: 3 },
   /** A stun that any damage ends: nothing can be done under it, and the first hit (or a burn's tick) wakes the unit. */

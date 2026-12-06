@@ -76,6 +76,11 @@ export const RU_UI: Readonly<Record<string, string>> = {
     "Оглушение, сон, ослепление и подобное на вашем чемпионе, а также пребывание вне зоны внезапной смерти подкрашивают края экрана; оглушение его покачивает.",
   "Frame time": "Время кадра",
   "Shows frames a second and what a frame costs, in a corner of the fight.": "Показывает в углу боя кадры в секунду и цену кадра.",
+  "Network stats": "Сетевая статистика",
+  "Copy log": "Копировать лог",
+  "Could not copy": "Не удалось скопировать",
+  "In an online fight, shows the ping and how the updates and commands between the two players are doing, in a corner.":
+    "В онлайн-бою показывает в углу пинг и то, как идут обновления и команды между игроками.",
   Sound: "Звук",
   "Hits, spells, cues and voices. The music has a switch of its own. Key: M.":
     "Удары, заклинания, сигналы и голоса. У музыки свой переключатель. Клавиша: M.",
@@ -267,6 +272,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   // ui/Settings.tsx
   Graphics: "Графика",
   Audio: "Звук",
+  Network: "Сеть",
   "Set by this page's address (?{{query}}) for this visit.": "На этот визит задано адресом страницы (?{{query}}).",
   On: "Вкл",
   Off: "Выкл",

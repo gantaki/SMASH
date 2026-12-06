@@ -39,7 +39,8 @@ export const fold: Champion = {
       castMoveMultiplier: 0.1,
       speed: 30,
       range: 11,
-      radius: 0.3,
+      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      radius: 0.4,
       onHit: { damage: 10 },
       visual: { core: SHEET, glow: PAPER, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 1,
@@ -67,8 +68,10 @@ export const fold: Champion = {
     mobility: {
       kind: "blink",
       id: "fold.slip",
+      // Immaterial frames (ADR 0047): she folds away over the wind-up, gone after its first moment.
+      immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Slip",
-      description: "After a {0.2 s} wind-up, blinks up to {7 m}. With the *Crane* out within {14 m}, she blinks to it instead, landing beside its gate on the cursor's side.",
+      description: "After a {0.2 s} wind-up, blinks up to {7 m}, *Immaterial* as she fades out. With the *Crane* out within {14 m}, she blinks to it instead, beside its gate on the cursor's side.",
       icon: "slip",
       cooldown: 7.5,
       castTime: 0.2,

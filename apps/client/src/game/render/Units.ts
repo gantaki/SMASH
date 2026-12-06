@@ -1183,12 +1183,17 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
 const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul };
 
 /**
- * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
- * close enough to make it out. When nobody on the viewer's side is that close, the fog hides it (sim `visibleTo`).
- * `none` when it is not veiled.
+ * How see-through a champion is drawn for this viewer. Veiled: `ghost` for its own side, `shimmer` for an enemy close
+ * enough to make it out (when nobody on the viewer's side is that close, the fog hides it: sim `visibleTo`). In its
+ * immaterial frames (ADR 0047), for both sides: `gone` as it fades out over a blink's wind-up, `ghost` on a dash that
+ * gets away (a leap needs nothing: it is up in the air). `none` otherwise. Every look but `none` is one program, warmed
+ * with the model (GameView.addUnitView): a look changes an opacity, never compiles.
  */
-export type VeilLook = "none" | "ghost" | "shimmer";
-const VEIL_OPACITY: Record<VeilLook, number> = { none: 1, ghost: 0.35, shimmer: 0.12 };
+export type VeilLook = "none" | "ghost" | "shimmer" | "gone";
+const VEIL_OPACITY: Record<VeilLook, number> = { none: 1, ghost: 0.35, shimmer: 0.12, gone: 0.1 };
+
+/** Of two looks, the one that shows less of the champion. */
+export const fainterLook = (a: VeilLook, b: VeilLook): VeilLook => (VEIL_OPACITY[b] < VEIL_OPACITY[a] ? b : a);
 
 export class ChampionView {
   readonly root = new THREE.Group();
@@ -1453,7 +1458,7 @@ export class ChampionView {
   /** A scurry the model draws as a clip of its own (Hystrix's Recoil, a jump back) rather than run on the legs. */
   private jumpingScurry(u: ChampionUnit): boolean {
     const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
-    // (A split run apart from a double is run on the legs, as the double runs: its command's clip is not a jump.)
+    // (A split's step apart from a double is walked on the legs, as the double's is: its command's clip is not a jump.)
     return !!a && a.kind !== "companionCommand" && !!abilityClip(this.rig.anim?.setup, a.id);
   }
 
@@ -1660,7 +1665,8 @@ export class ChampionView {
       // a clip of its own (Hystrix's Recoil, a jump back) is drawn by it, neither banked nor run on the legs.
       const charge = !!u.dash && !!this.animator && !!abilityClip(this.rig.anim?.setup, abilityOf(u, u.dash.slot)?.id ?? "");
       const jumping = this.jumpingScurry(u);
-      // Running apart from her Double (the `double` command's `split`): run as it runs, not banked, so neither stands out.
+      // Stepping apart from her Double (the `double` command's `split`): stepped as it steps, not banked and still
+      // facing her aim, so neither stands out.
       const splitting = !!u.scurry && abilityOf(u, u.scurry.slot)?.kind === "companionCommand";
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
       body.rotation.z = u.scurry && !jumping && !splitting ? 0.32 : 0;
@@ -1682,7 +1688,7 @@ export class ChampionView {
       }
       // A slide on the body faces the way it goes, wherever the cursor is.
       const sliding = this.slidingScurry(u);
-      const face = (sliding || splitting) && u.scurry ? Math.atan2(u.scurry.vx, u.scurry.vz) : pose.face;
+      const face = sliding && !splitting && u.scurry ? Math.atan2(u.scurry.vx, u.scurry.vz) : pose.face;
       body.rotation.y = face + this.spin + this.about + this.curlSpin;
       const speed = Math.hypot(u.vx, u.vz);
       const moving = speed > 0.6 && !u.leap && !charge && !jumping && !u.roll;

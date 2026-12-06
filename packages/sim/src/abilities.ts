@@ -667,7 +667,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // Charged: as far as the key was held, toward the cursor (ChargeSpec); otherwise to the cursor.
     const length = a.charge ? chargedLength(a.minRange, a.maxRange, u.chargeShare) : undefined;
     const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration, length);
-    u.dash = { slot, vx, vz, time: total, hit: false };
+    u.dash = { slot, vx, vz, time: total, total, hit: false };
     u.mvx = u.mvz = 0;
   },
 

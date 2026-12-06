@@ -23,7 +23,10 @@ import { MUSIC_IDS, MUSIC_MIX } from "../audio/manifest.ts";
 import type { VoiceDirector } from "../audio/voice/VoiceDirector.ts";
 import type { ActiveOnlineMatch } from "../net/p2p.ts";
 import { GuestSession, HostSession } from "../net/reconcile.ts";
+import { settings } from "../settings/settings.ts";
 import { MatchClock } from "./MatchClock.ts";
+import { NetMeter, type NetSample } from "./NetMeter.ts";
+import { startSimTicker } from "./simTicker.ts";
 import { MatchInput } from "./MatchInput.ts";
 import { Hud } from "./Hud.ts";
 import { GameView } from "./render/GameView.ts";
@@ -104,6 +107,8 @@ const TRAINING_KEYS: Record<string, TrainingCommand> = {
   Digit6: { t: "toggleLab" },
 };
 const DPS_WINDOW = 4;
+/** The online sim's ticker (simTicker.ts): twice a tick, so a due tick waits at most half a tick. */
+const SIM_TICKER_MS = 1000 / 120;
 /** How often a guest that missed a snapshot asks the host again for a full one, in milliseconds. */
 const RESYNC_ASK_EVERY_MS = 250;
 
@@ -143,6 +148,15 @@ export class Game {
   /** The last round trip measured to the other peer (online), in milliseconds. */
   private pingMs: number | null = null;
   private resyncAskedAt = -Infinity;
+  private resyncsAsked = 0;
+  /** The network readout (the "Network stats" setting), online only. */
+  private netMeter: NetMeter | null = null;
+  /** Guest: when the last snapshot came, and the longest wait between two in the readout's window. */
+  private lastSnapAt: number | null = null;
+  private worstSnapGapMs = 0;
+  /** Ticks the sim has run, and the time scale of the last advance (the death slow motion, the guest's clock). */
+  private ticksRun = 0;
+  private simScale = 1;
   /** How the picture answers the fight; the training range's panel changes it, every other match keeps the defaults. */
   private feel: ViewFeel = { ...DEFAULT_FEEL };
   /** The fight has started: before it, the loading screen is up (ADR 0028). The demo behind the menu never waits. */
@@ -198,7 +212,20 @@ export class Game {
     if (mode !== "demo") this.bindInput();
     // Presentation-only randomness: which battle track plays never reaches the sim. It starts on the loading screen.
     if (mode !== "demo" && MUSIC_IDS.length > 0) opts.audio.playMusic(MUSIC_IDS[Math.floor(Math.random() * MUSIC_IDS.length)]!, this);
-    if (mode === "online" && opts.online) this.bindOnline(opts.online);
+    if (mode === "online" && opts.online) {
+      this.bindOnline(opts.online);
+      this.cleanup.push(startSimTicker(() => this.pump(performance.now()), SIM_TICKER_MS));
+      const applyNet = () => {
+        const on = settings.get().netStats;
+        if (on && !this.netMeter) this.netMeter = new NetMeter(opts.canvas.parentElement ?? document.body);
+        else if (!on && this.netMeter) {
+          this.netMeter.dispose();
+          this.netMeter = null;
+        }
+      };
+      applyNet();
+      this.cleanup.push(settings.subscribe(applyNet), () => this.netMeter?.dispose());
+    }
     this.raf = requestAnimationFrame(this.frame);
     if (!this.begun) void this.load();
   }
@@ -268,6 +295,9 @@ export class Game {
         room.onSnap((snap, fromId) => {
           if (fromId !== peerIds[0]) return;
           const before = this.state;
+          const arrived = performance.now();
+          if (this.lastSnapAt !== null) this.worstSnapGapMs = Math.max(this.worstSnapGapMs, arrived - this.lastSnapAt);
+          this.lastSnapAt = arrived;
           const res = this.guestSession!.applySnapshot(snap);
           if (!res) {
             // A missed snapshot: the deltas after it cannot be applied until the host sends a full one. Asked again
@@ -275,6 +305,7 @@ export class Game {
             const now = performance.now();
             if (this.guestSession!.needsFull && now - this.resyncAskedAt > RESYNC_ASK_EVERY_MS) {
               this.resyncAskedAt = now;
+              this.resyncsAsked++;
               room.sendControl({ t: "resync", matchId: online.matchId });
             }
             return;
@@ -285,9 +316,11 @@ export class Game {
           // would stop sending inputs while the host still runs at full speed), and never for a death it mispredicted.
           // The host has been slowing for the snapshot's trip already: the guest starts that far into it, in step.
           if (this.deathSlow.observe(res.authState) && this.pingMs) this.deathSlow.advance(this.pingMs / 2000);
-          this.view.correct(before, this.state);
           this.track(res.events, res.authState);
-          this.view.handle(res.events, res.authState);
+          if (!document.hidden) {
+            this.view.correct(before, this.state);
+            this.view.handle(res.events, res.authState);
+          }
         }),
       );
     }
@@ -478,22 +511,54 @@ export class Game {
   private frame = (now: number): void => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
-    const paused = !this.begun || (this.isPaused && this.opts.mode !== "online");
-    const { elapsed, visualDt: dt, ticks, alpha, scale } = this.clock.advance(now, paused, (realDt) => {
+    const aim = this.view.aimAt(this.mouse.x, this.mouse.y);
+    if (aim && this.opts.mode !== "demo") this.aim = aim;
+    // performance.now(), not the frame's own time stamp, which can be older than the ticker's last beat.
+    this.pump(performance.now());
+    const paused = this.simPaused;
+    const { elapsed, visualDt: dt } = this.clock.advanceFrame(now, paused);
+    this.time += this.opts.mode === "online" ? elapsed : dt;
+    if (this.opts.mode !== "demo") this.view.setTimeSoundRate(this.deathSlow.soundRate(this.feel));
+    const simDt = dt * this.simScale;
+    // The demo behind the menu loops forever.
+    if (this.opts.mode === "demo" && this.state.phase === "matchEnd") {
+      this.opts.onMatchEnd?.(false, [0, 0], { rows: [], rounds: [], roundRows: [], viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
+      return;
+    }
+    const me = championOfSlot(this.state, this.viewerSlot);
+    this.view.render(this.state, paused ? 1 : this.clock.alpha, simDt, this.time, this.aim, dt);
+    this.hud?.update(this.state, me, dt, !this.controls.menuOpen && this.exHeld);
+    this.statsTimer -= dt;
+    if (this.statsTimer <= 0) {
+      this.statsTimer = 0.25;
+      this.pushStats();
+    }
+    if (this.netMeter?.update(now, this.netSample())) this.worstSnapGapMs = 0;
+  };
+
+  private get simPaused(): boolean {
+    return !this.begun || (this.isPaused && this.opts.mode !== "online");
+  }
+
+  /**
+   * Runs the ticks that are due: from every frame and, online, from the sim's own ticker between frames
+   * (simTicker.ts), so a hidden tab or slow frames do not hold the match up for the other player. While the tab is
+   * hidden nothing is drawn, so the fight's effects and sounds are not started either: they would pile up undrawn.
+   */
+  private pump(now: number): void {
+    if (this.disposed) return;
+    const { ticks, scale } = this.clock.advanceSim(now, this.simPaused, (realDt) => {
       // Real time, not the clamped frame: on slow frames the slow motion would last many times its length.
       this.deathSlow.advance(realDt);
       const deathScale = this.opts.mode === "demo" ? 1 : this.deathSlow.scale(this.feel);
       return (this.guestSession?.clockScale ?? 1) * deathScale;
     });
-    this.time += this.opts.mode === "online" ? elapsed : dt;
-    if (this.opts.mode !== "demo") this.view.setTimeSoundRate(this.deathSlow.soundRate(this.feel));
-    const simDt = dt * scale;
-
-    const aim = this.view.aimAt(this.mouse.x, this.mouse.y);
-    if (aim && this.opts.mode !== "demo") this.aim = aim;
-
-    // Key presses are edges: they go into the first tick of the frame only.
-    const input = ticks > 0 && this.opts.mode !== "demo" ? this.controls.read(this.aim, this.view.turned) : null;
+    this.simScale = scale;
+    if (ticks === 0) return;
+    this.ticksRun += ticks;
+    const shown = !document.hidden;
+    // Key presses are edges: they go into the first tick of the batch only.
+    const input = this.opts.mode !== "demo" ? this.controls.read(this.aim, this.view.turned) : null;
     for (let i = 0; i < ticks; i++) {
       const tickInput = input && i > 0 ? { ...input, press: [], cancel: false, ex: [] } : input;
       if (this.hostSession) {
@@ -501,9 +566,9 @@ export class Game {
         const { events, snapshot } = this.hostSession.stepTick(tickInput ?? emptyInput(), this.opts.online!.room.canSendSnap());
         this.deathSlow.observe(this.state);
         this.track(events);
-        this.view.denied(events, this.state);
+        if (shown) this.view.denied(events, this.state);
         if (snapshot) this.opts.online!.room.sendSnap(snapshot);
-        this.view.handle(events, this.state);
+        if (shown) this.view.handle(events, this.state);
         continue;
       }
       if (this.guestSession) {
@@ -512,7 +577,7 @@ export class Game {
         const net = this.guestSession.stepLocal(tickInput ?? emptyInput());
         this.state = this.guestSession.state;
         // A refused press is answered at once from the prediction; the host's report of it comes too late to matter.
-        this.view.denied(this.guestSession.localEvents, this.state);
+        if (shown) this.view.denied(this.guestSession.localEvents, this.state);
         if (net) {
           const online = this.opts.online!;
           online.room.sendInput(net, online.peerIds[0]!);
@@ -527,20 +592,27 @@ export class Game {
       this.view.denied(events, this.state);
       this.view.handle(events, this.state);
     }
-    // The demo behind the menu loops forever.
-    if (this.opts.mode === "demo" && this.state.phase === "matchEnd") {
-      this.opts.onMatchEnd?.(false, [0, 0], { rows: [], rounds: [], roundRows: [], viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
-      return;
-    }
-    const me = championOfSlot(this.state, this.viewerSlot);
-    this.view.render(this.state, paused ? 1 : alpha, simDt, this.time, this.aim, dt);
-    this.hud?.update(this.state, me, dt, !this.controls.menuOpen && this.exHeld);
-    this.statsTimer -= dt;
-    if (this.statsTimer <= 0) {
-      this.statsTimer = 0.25;
-      this.pushStats();
-    }
-  };
+  }
+
+  private netSample(): NetSample {
+    const online = this.opts.online!;
+    const c = online.room.netCounters();
+    const input = this.hostSession?.inputStats(online.peerIds.findIndex((id, slot) => slot > 0 && id !== null));
+    return {
+      role: online.role,
+      pingMs: this.pingMs,
+      ...c,
+      heldTicks: this.hostSession?.heldTicks ?? 0,
+      inputQueue: input?.queue ?? 0,
+      inputStarved: input?.starved ?? 0,
+      worstGapMs: Math.max(this.worstSnapGapMs, this.lastSnapAt === null ? 0 : performance.now() - this.lastSnapAt),
+      pending: this.guestSession?.pendingCount ?? 0,
+      missed: this.guestSession?.missedCount ?? 0,
+      resyncs: this.resyncsAsked,
+      ticks: this.ticksRun,
+      droppedTicks: this.clock.dropped,
+    };
+  }
 
   /** When the match's own models are in (or failed): the arenas' warm-up waits for the menu demo's (App.tsx). */
   modelsReady(): Promise<void> {

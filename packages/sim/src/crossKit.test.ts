@@ -3,7 +3,7 @@
 // every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { describe, expect, it } from "vitest";
-import { feint, fold, gulp, haul, hush, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
+import { feint, fold, gulp, haul, hush, latch, lune, rules, trill, wick, type AbilitySlot } from "@smash/content";
 import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, seenBy, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -497,6 +497,24 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     expect(v.inside).toBe(g.id);
   }
 
+  it("a Grakk Lune has ringed, swallowed by her allied Chanchu, loses the ring and its status together", () => {
+    const s = scene("lune", "grakk", "gulp", "pyra");
+    const [l, k, g, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(l, -9, 10);
+    place(g, -3, 4.5);
+    place(k, -1.5, 4.5);
+    const ring = lune.abilities.e!;
+    if (ring.kind !== "groundAoe") throw new Error("expected Moonring as an area");
+    applyOnHit(ctxOf(s.state), k, ring.onHit, l, k.x, k.z, { ground: true });
+    expect(hasStatus(k, "ringed")).toBe(true);
+    expect(s.state.rings).toHaveLength(1);
+    gulpDown(s, 2, 1);
+    s.run(TICK_DT);
+    expect(hasStatus(k, "ringed")).toBe(false);
+    expect(s.state.rings).toHaveLength(0);
+  });
+
   it("Flutter landing beside an enemy Chanchu holding Trill's ally gives no haste: no ally stands beside him", () => {
     const s = scene("trill", "gulp", "cairn", "pyra");
     const [t, g, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
@@ -555,5 +573,27 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     expect(hasStatus(h, "regen")).toBe(true);
     // (Big Gulp heals only the holder's own side: the regen would be the lantern's.)
     expect(hasStatus(ally, "regen")).toBe(false);
+  });
+});
+
+describe("immaterial frames meet a catch (ADR 0047)", () => {
+  it("Big Gulp does not swallow Gochu in the middle of his Side Scuttle, and does in its first moment", () => {
+    for (const [elapsed, caught] of [
+      [0.1, false],
+      [0, true],
+    ] as const) {
+      const s = scene("gulp", "gochu");
+      const [g, go] = s.c as [ChampionUnit, ChampionUnit];
+      place(g, 0, 0);
+      place(go, 1.5, 0);
+      g.face = Math.PI / 2;
+      g.energy = rules.energy.max;
+      s.press(0, "ultimate", go.x, go.z);
+      // Just before the gulp goes off: a scuttle on the spot, `elapsed` seconds into it.
+      s.run(bigGulp.castTime! - 2 * TICK_DT);
+      go.scurry = { slot: "mobility", vx: 0, vz: 0, time: 1 - elapsed, total: 1, dropped: 99 };
+      s.run(0.1);
+      expect(go.inside === g.id, `${elapsed} s into the scuttle`).toBe(caught);
+    }
   });
 });

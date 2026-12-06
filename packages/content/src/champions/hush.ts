@@ -43,7 +43,8 @@ export const hush: Champion = {
         castMoveMultiplier: 0.2,
         speed: 30,
         range: 11,
-        radius: 0.3,
+        // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+        radius: 0.4,
         // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
         onHit: { damage: 8, healsCaster: 2 },
         throughAlly: [DUST_REGEN],
@@ -86,8 +87,10 @@ export const hush: Champion = {
     mobility: {
       kind: "blink",
       id: "hush.flit",
+      // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
+      immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Flit",
-      description: "After a {0.2 s} wind-up, blinks up to {7 m}. Where she was, a puff of dust: enemies within {2.5 m} get [blind] for {2 s} and see only {4 m}.",
+      description: "After a {0.2 s} wind-up, blinks up to {7 m}, *Immaterial* as she fades out. Where she was, a puff of dust: enemies within {2.5 m} get [blind] for {2 s} and see only {4 m}.",
       icon: "flit",
       cooldown: 7,
       castTime: 0.2,

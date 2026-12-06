@@ -95,6 +95,14 @@ export interface OnHit {
   /** Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`). */
   light?: { maxStacks: number; duration: number };
   /**
+   * Raises a ring of `radius` meters round an enemy champion it lands on, for as long as the hit's `ringed` status
+   * holds it (put it in `status`): round the middle of the area when the blow is an area's (a groundAoe: one ring
+   * there, held by everyone it caught), round where the champion stands otherwise. A wall to that champion alone, made
+   * of `body` (what a shove into its edge ends in: a slam into a hard one). It cannot walk out of it; anything that
+   * moves it is stopped at the edge (packages/sim/src/rings.ts). One ring a champion: a new one takes the old one's place.
+   */
+  ring?: { radius: number; body: Body };
+  /**
    * Feeds a `doom` the same champion put on the target: its damage grows by `damage`, at most `times` times a doom
    * (a candle that is fed burns down to a bigger burst). Nothing on a target without one.
    */
@@ -209,6 +217,26 @@ export interface CompanionVfx {
   command?: string;
   shot?: string;
   shotHit?: string;
+}
+
+/**
+ * Immaterial frames (ADR 0047), as Battlerite has them: for part of a way out, its champion is not there to be hit. A
+ * shot flies through it, a blow, a blast or a ground strike misses it, nothing hurts it (a burn's tick, a zone, a doom
+ * going off), and no debuff, control, shove, pull or catch takes hold. Its own side's help still lands.
+ *
+ * `phase`: what the frames are cut from. `travel`: the way itself (a leap's arc, a dash, a slide). `windup`: the
+ * wind-up, for a way that takes no time (a blink, a switch): the champion fades out over it and is gone until it
+ * reappears. The champion is still there for the first `skipStart` and the last `skipEnd` seconds of that phase: the
+ * take-off and the landing can be hit. A phase shorter than both gives no frames at all.
+ *
+ * Who gets them (GAME_DESIGN §3 "Immaterial frames"): a leap (high in the air), a blink or a switch (gone) and a dash
+ * that only gets away. A move whose body is the blow (a charge that catches, a roll into an enemy, a slide that
+ * shoves, a flight through enemies) keeps its body, and so does a long one with rules of its own (a flight, smoke).
+ */
+export interface ImmaterialSpec {
+  phase: "windup" | "travel";
+  skipStart: number;
+  skipEnd: number;
 }
 
 interface AbilityCommon {
@@ -457,6 +485,8 @@ export interface ConeAbility extends AbilityCommon {
 
 export interface BlinkAbility extends AbilityCommon {
   kind: "blink";
+  /** Immaterial frames (ADR 0047). */
+  immaterial?: ImmaterialSpec;
   maxRange: number;
   /** A blast where the caster arrives: everyone within `radius` of that point takes onHit, thrown away from it. */
   arrival?: { radius: number; onHit: OnHit; cratePush?: number };
@@ -474,6 +504,8 @@ export interface BlinkAbility extends AbilityCommon {
 
 export interface LeapAbility extends AbilityCommon {
   kind: "leap";
+  /** Immaterial frames (ADR 0047). */
+  immaterial?: ImmaterialSpec;
   maxRange: number;
   /** Air time in seconds. The caster cannot be hit by ground effects' collision while airborne, but can be damaged. */
   duration: number;
@@ -614,6 +646,8 @@ export interface ChargeSpec {
 
 export interface DashAbility extends AbilityCommon {
   kind: "dash";
+  /** Immaterial frames (ADR 0047). */
+  immaterial?: ImmaterialSpec;
   /**
    * The charge goes to the aim point: at least `minRange` (however close the cursor is), at most `maxRange`. With a
    * `charge`, the key held sets the distance between them instead (ChargeSpec).
@@ -715,6 +749,8 @@ export interface GravityWellAbility extends AbilityCommon {
  */
 export interface ScurryAbility extends AbilityCommon {
   kind: "scurry";
+  /** Immaterial frames (ADR 0047). */
+  immaterial?: ImmaterialSpec;
   minRange: number;
   maxRange: number;
   duration: number;
@@ -744,6 +780,8 @@ export interface ScurryAbility extends AbilityCommon {
  */
 export interface RecoilAbility extends AbilityCommon {
   kind: "recoil";
+  /** Immaterial frames (ADR 0047). */
+  immaterial?: ImmaterialSpec;
   distance: number;
   duration: number;
   cone: { range: number; halfAngleDeg: number; onHit: OnHit };
@@ -840,6 +878,8 @@ export interface BuffAbility extends AbilityCommon {
  */
 export interface SwitchAbility extends AbilityCommon {
   kind: "switch";
+  /** Immaterial frames (ADR 0047). */
+  immaterial?: ImmaterialSpec;
   maxRange: number;
   image: number;
 }
@@ -941,6 +981,8 @@ export interface FoldOverAbility extends AbilityCommon {
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
+  /** Immaterial frames (ADR 0047) cut from the step of a split double (the `double` command's `split`). */
+  immaterial?: ImmaterialSpec;
 }
 
 /**
@@ -1178,6 +1220,13 @@ export type CompanionCommand =
       cratePull: number;
       /** Its owner's shots inside its radius curve toward its middle at up to this many degrees a second. */
       bendDeg?: number;
+      /**
+       * The shots of its owner's `slot` button that come inside its radius are caught in orbit instead of bent: they
+       * close in to `radius` meters from its middle and go round it at `speed` m/s, the way they were heading, hitting
+       * what they meet, their range held while they circle; at most `maxShots` at once (the rest fly on, bent). When
+       * the well closes they fly off along their circle with the range they had left.
+       */
+      orbit?: { slot: AbilitySlot; radius: number; speed: number; maxShots: number };
     }
   /**
    * Runs to the point and curls up there as solid cover for `coverTime` (it blocks movement and enemy shots, and a body
@@ -1235,12 +1284,14 @@ export type CompanionCommand =
    * same moment, for `damage` of the shot's damage (statuses and shoves in full; of the shots of one press, only the
    * first to reach a target shoves it). `spares`: units kept ready for the other doubles the kit makes (a `switch`'s
    * still image, the copies of a `mirrors`).
-   * `split`: summoned, the two run apart from where the owner stands, at the companion's commandSpeed: the owner toward
-   * the point, the double as far the other way, both the same distance (the shorter of the two clear runs), so nothing
-   * tells which one came out of the other. The owner's run is a slide (its `scurry`): no other action meanwhile, and a
-   * press of the command waits out the owner's own action, as any button does.
+   * `split`: summoned, the owner splits in two where it stands: it and the double each step `distance` meters to
+   * either side of that spot, across its aim, in `time` seconds (the shorter of the two clear steps, so both end
+   * together), and which side the owner takes is drawn by lot, so nothing tells which one is real. The aim point only
+   * turns the line they split along. The owner's step is a slide (its `scurry`): no other action meanwhile, and a
+   * press of the command waits out the owner's own action, as any button does. Immaterial frames on the command
+   * (CompanionCommandAbility.immaterial) are cut from that step, and the double, stepping, has the same.
    */
-  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number; split?: true }
+  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number; split?: { distance: number; time: number } }
   /**
    * A rider. Goes to the allied champion nearest the point, among those within `maxRange` of its owner (the owner
    * itself when there is none), and rides on it for `duration`, inside it as far as the field goes (it is not a
@@ -1793,6 +1844,11 @@ export interface MatchRules {
    * than `cap` times the distance. It applies to shoves, tugs and drags, not to a charge that carries.
    */
   displacement: { lightPerStack: number; cap: number };
+  /**
+   * A champion held in a ring (OnHit.ring) further out of it than `letGo` meters was put there all at once (a portal, a
+   * Fold Over, a swap), not walked or dragged: the ring lets go, and its `ringed` with it.
+   */
+  ring: { letGo: number };
   /** Area effects reach a target's centre within their radius plus this fraction of the target's radius. */
   areaBodyFactor: number;
   projectile: {

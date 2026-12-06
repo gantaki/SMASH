@@ -39,7 +39,8 @@ export const trill: Champion = {
       castMoveMultiplier: 0.2,
       speed: 30,
       range: 11,
-      radius: 0.3,
+      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      radius: 0.4,
       onHit: { damage: 9 },
       // An ally in the line of fire plays a little faster: every note takes half a second off what they are waiting for.
       allyCooldown: 0.5,
@@ -72,8 +73,10 @@ export const trill: Champion = {
     mobility: {
       kind: "leap",
       id: "trill.flutter",
+      // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
+      immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Flutter",
-      description: "Leaps up to {7 m}. Landing within {2 m} of an ally, both get [haste] {25%} for {1.5 s}.",
+      description: "Leaps up to {7 m}, *Immaterial* in the air. Landing within {2 m} of an ally, both get [haste] {25%} for {1.5 s}.",
       icon: "flutter",
       cooldown: 7.5,
       maxRange: 7,

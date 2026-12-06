@@ -27,7 +27,8 @@ const NUDGE: CompanionInteraction = { kind: "nudge", distance: 1.5, speed: 14 };
 const BULLET: ProjectileSpec = {
   speed: 36,
   range: 8.5,
-  radius: 0.2,
+  // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+  radius: 0.3,
   // The first round of the drum; the rest are in DRUM.damage.
   onHit: { damage: 3 },
   // A bullet, not a ball of light: a bright point and a short tracer.
@@ -118,8 +119,10 @@ export const tally: Champion = {
     mobility: {
       kind: "recoil",
       id: "tally.kickback",
+      // Immaterial frames (ADR 0047): thrown back out of reach in the middle of the slide (the blast ahead is before it).
+      immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Kickback",
-      description: "After a {0.2 s} wind-up, both barrels in a cone ahead ({3.5 m}): {8 damage}, *Knockback* {3 m}. She is thrown {5 m} back, the drum refills and a *Ticker* in the cone is kicked ahead.",
+      description: "After a {0.2 s} wind-up, both barrels ahead ({3.5 m}): {8 damage}, *Knockback* {3 m}. She is thrown {5 m} back, *Immaterial* on the way; she reloads and a *Ticker* hit is kicked ahead.",
       icon: "kickback",
       cooldown: 8,
       // A beat to read: the cone and her way back are drawn on the ground, and it can be interrupted.

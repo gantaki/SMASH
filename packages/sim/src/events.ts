@@ -19,7 +19,7 @@ export type TargetKind = "champion" | "companion" | "orb";
  * wall (`id` -1).
  */
 export interface SolidId {
-  kind: "obstacle" | "unit" | "wall";
+  kind: "obstacle" | "unit" | "wall" | "ring";
   id: number;
 }
 
@@ -51,6 +51,12 @@ export type SimEvent =
   /** A later shot of a volley (ProjectileAbility.burst); the first one is the abilityFire. */
   | { t: "burstShot"; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
+  /** A ring went up round a champion (OnHit.ring) to hold it in: `id` the ring, (x, z) its middle. Not a Colosseum's `ringRaise`. */
+  | { t: "ringHold"; id: number; unit: number; x: number; z: number; radius: number }
+  /** A ring came down (its hold over, its champion down or off the field). */
+  | { t: "ringHoldEnd"; id: number; unit: number }
+  /** A shot was caught in orbit round its owner's companion's well (the `well` command's orbit). */
+  | { t: "projectileOrbit"; id: number; unit: number }
   | { t: "projectileEnd"; id: number; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; abilityId: string | null; team: 0 | 1 }
   /** A piercing projectile went through something at (x, z) (a unit, a crate, a wood barrier) and flies on. */
   | { t: "projectilePierce"; id: number; x: number; z: number; abilityId: string | null; team: 0 | 1 }
@@ -264,9 +270,10 @@ export type SimEvent =
   | { t: "doomFed"; unit: number; source: number; fed: number; amount: number }
   /**
    * A doom went off on `unit` at (x, z): its time ran out, or it was `snuffed` early (OnHit.snuffsDoom). `thrown`: its
-   * bearer was thrown as well, away from (fromX, fromZ), where the champion that put it on stood.
+   * bearer was thrown as well, away from (fromX, fromZ), where the champion that put it on stood. `outlived`: its
+   * bearer was invulnerable or immaterial then (ADR 0047): the candle went out, and it took nothing.
    */
-  | { t: "doomBurst"; unit: number; source: number; x: number; z: number; snuffed: boolean; thrown: boolean; fromX: number; fromZ: number }
+  | { t: "doomBurst"; unit: number; source: number; x: number; z: number; snuffed: boolean; thrown: boolean; fromX: number; fromZ: number; outlived?: boolean }
   /** A champion sank into a puddle (MeltAbility) for `duration`. */
   | { t: "melt"; unit: number; x: number; z: number; duration: number; abilityId: string }
   /** A melted champion rose at (x, z), touching what stood within `radius`; `atCompanion`: beside its companion, not where it sank to. */

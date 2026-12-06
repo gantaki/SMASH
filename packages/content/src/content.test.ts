@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, ARENA_WALL, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_LIGHT, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, ARENA_WALL, IMMATERIAL_PHASES, immaterialOf, immaterialTime, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_LIGHT, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -149,7 +149,7 @@ describe("champion content", () => {
       it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §3)", () => {
         const e = c.abilities.e!;
         // (A jinx shuts down the enemy's next button and ends in a silence: control earned by their own press.)
-        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog"]);
+        const CONTROL = new Set(["stun", "root", "adrift", "ringed", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog"]);
         const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
         // A dome that slows the enemy's shots is control of a ranged kit (the control budget's rule 6: Trill's Fermata).
@@ -544,7 +544,7 @@ const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
 
 /**
  * The distances an ability has, in metres, for a {… m} of its description to stand for one of them: its reaches
- * and radii, a wall's length (a web's width), its shoves and how far a shove's strength falls off, a companion command's companion, a
+ * and radii, a wall's length, its shoves and how far a shove's strength falls off, a companion command's companion, a
  * status counted in metres (blind's sight). Not its EX version's: that is described on its own.
  */
 const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise", "width"]);
@@ -593,6 +593,51 @@ const weakestShovesIn = (v: unknown, out: number[] = []): number[] => {
 const abilityDistances = (c: Champion, a: Ability): number[] => distancesIn(a.kind === "companionCommand" ? [a, c.companion] : a);
 /** The words of the old distance scale (short range, a wide circle…): a distance is said in metres now (docs/WRITING.md). */
 const OLD_DISTANCE_WORDS = /\b(short|mid|long) range\b|\ba (short|fair) way\b|\b(wide|small) circle\b/i;
+
+describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
+  const every = championList.flatMap((c) => Object.values(c.abilities).flatMap((b) => (b ? versions(b) : [])).map((a) => ({ c, a })));
+  const framed = every.filter(({ a }) => immaterialOf(a));
+
+  it("are cut from the phase the kind has: a blink's or a switch's wind-up, a leap's, a dash's or a slide's way", () => {
+    for (const { a } of framed) {
+      const phase = IMMATERIAL_PHASES[a.kind as keyof typeof IMMATERIAL_PHASES];
+      expect(phase, `${a.id}: a ${a.kind} has no frames to cut`).toBeDefined();
+      expect(immaterialOf(a)!.phase, a.id).toBe(phase);
+    }
+  });
+
+  it("leave the take-off and the landing within reach, and some frames between them", () => {
+    for (const { c, a } of framed) {
+      const spec = immaterialOf(a)!;
+      expect(spec.skipStart, `${a.id}: the first moment can be hit`).toBeGreaterThan(0);
+      expect(spec.skipEnd, a.id).toBeGreaterThanOrEqual(0);
+      // A way that ends on the ground in the open (a leap, a dash) is within reach as it comes down too; a blink's end
+      // is its arrival, which is the next frame.
+      if (spec.phase === "travel") expect(spec.skipEnd, `${a.id}: the landing can be hit`).toBeGreaterThan(0);
+      expect(immaterialTime(a, c.companion), `${a.id}: frames left between both ends`).toBeGreaterThan(0);
+    }
+  });
+
+  it("are short: a moment, never a stance (Battlerite's are 0.1–0.5 s)", () => {
+    for (const { c, a } of framed) expect(immaterialTime(a, c.companion), a.id).toBeLessThanOrEqual(0.5);
+  });
+
+  it("go to every leap, blink and switch", () => {
+    for (const { a } of every) if (a.kind === "leap" || a.kind === "blink" || a.kind === "switch") expect(immaterialOf(a), `${a.id}: a ${a.kind} without frames`).toBeDefined();
+  });
+
+  it("are said in the description, and only where there are some (an EX says them only if they are not its button's)", () => {
+    for (const { a } of every) {
+      const says = a.description.includes("*Immaterial*");
+      const base = exBaseOf(a.id);
+      if (base && base !== a && JSON.stringify(immaterialOf(base)) === JSON.stringify(immaterialOf(a))) {
+        expect(says, `${a.id}: an EX says only what is different (docs/WRITING.md §2)`).toBe(false);
+        continue;
+      }
+      expect(says, `${a.id}: says *Immaterial* exactly when it has frames`).toBe(!!immaterialOf(a));
+    }
+  });
+});
 
 describe("what works with R (links.ts)", () => {
   it("a companion's own links name buttons its owner has, not R, and none its data already shows", () => {

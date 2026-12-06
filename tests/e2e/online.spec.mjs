@@ -77,6 +77,31 @@ async function checkControls(actor, observer, slot) {
   await observer.waitForFunction((id) => window.__smash.state.units.find((u) => u.slot === id).cooldowns.q > 0, slot);
 }
 
+/**
+ * A hidden tab gets no animation frames: the host's sim runs on its own ticker (simTicker.ts), so the match goes on
+ * for the guest. The frames are held here by keeping requestAnimationFrame's callbacks, then given back.
+ */
+async function holdHostFrames(host, guest) {
+  await host.evaluate(() => {
+    window.testHeldFrames = [];
+    window.testRaf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (cb) => (window.testHeldFrames.push(cb), 0);
+  });
+  try {
+    const [hostStart, guestStart] = [await host.evaluate(() => window.__smash.state.tick), await guest.evaluate(() => window.__smash.state.tick)];
+    await host.waitForTimeout(2000);
+    const hostTicks = (await host.evaluate(() => window.__smash.state.tick)) - hostStart;
+    // Two seconds are 120 ticks; a slow runner and the ticker's own jitter leave some short of it.
+    expect(hostTicks).toBeGreaterThan(60);
+    await guest.waitForFunction((start) => window.__smash.state.tick > start + 60, guestStart);
+  } finally {
+    await host.evaluate(() => {
+      window.requestAnimationFrame = window.testRaf;
+      for (const cb of window.testHeldFrames.splice(0)) window.requestAnimationFrame(cb);
+    });
+  }
+}
+
 async function suspendMovingGuest(guest, host) {
   const cdp = await guest.context().newCDPSession(guest);
   await cdp.send("Debugger.enable");
@@ -127,6 +152,7 @@ test("two players join by link, play, finish a duel and control their champions 
     await guest.waitForFunction(() => window.testSnapsReceived > 20);
     await checkControls(host, guest, 0);
     await checkControls(guest, host, 1);
+    await holdHostFrames(host, guest);
     await suspendMovingGuest(guest, host);
 
     // Shorten the rounds with the dev console handle. The sim awards the points, records

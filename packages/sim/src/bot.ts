@@ -124,8 +124,8 @@ const LANTERN_FRESH_FEED = 0.8;
 const VIGIL_WORTH = 20;
 /** A double is sent this far out to the side of the enemy. */
 const DOUBLE_FLANK = 4;
-/** A split double (the two run apart): the bot slides this far across the line to the enemy, the double the other way. */
-const DOUBLE_SPLIT = 5;
+/** A split double (a step to either side, across the aim): the bot splits facing the enemy, once it is this close. */
+const DOUBLE_SPLIT_RANGE = 10;
 /**
  * A mouth (Champion.mouth). An open maw is turned to a shot this many seconds before it lands (it is up at once), and
  * to a swing this long before it falls; the EX that takes a whole volley when this many enemy shots are near.
@@ -1214,9 +1214,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         return press(cmdSlot, ally ? { x: (b.x + ally.x) / 2, z: (b.z + ally.z) / 2 } : { x: b.x - nx * LANTERN_BEHIND, z: b.z - nz * LANTERN_BEHIND });
       }
       // A double goes out to the enemy's side: a second line of fire at them, and somebody else to be shot at.
-      // Split, the bot runs out across the line to the enemy and the double the other way: two lines of fire either side.
-      if (cmd.kind === "double" && cmd.split && d < cmd.maxRange + DOUBLE_FLANK) return press(cmdSlot, { x: b.x - nz * DOUBLE_SPLIT * ai.strafe, z: b.z + nx * DOUBLE_SPLIT * ai.strafe });
-      if (cmd.kind === "double" && d < cmd.maxRange + DOUBLE_FLANK) return press(cmdSlot, { x: p.x - nz * DOUBLE_FLANK * ai.strafe, z: p.z + nx * DOUBLE_FLANK * ai.strafe });
+      // Split, the bot faces the enemy: the two step apart across the line to it, two lines of fire side by side.
+      if (cmd.kind === "double" && cmd.split) {
+        if (d < DOUBLE_SPLIT_RANGE) return press(cmdSlot, { x: p.x, z: p.z });
+      } else if (cmd.kind === "double" && d < cmd.maxRange + DOUBLE_FLANK) return press(cmdSlot, { x: p.x - nz * DOUBLE_FLANK * ai.strafe, z: p.z + nx * DOUBLE_FLANK * ai.strafe });
       // A fork stands where the bot's side fights: on an ally close by, or in front of the bot toward the enemy, near
       // enough that the bot stands in its hum and an enemy who comes in is inside its pulse.
       if (cmd.kind === "fork" && d < 12) {

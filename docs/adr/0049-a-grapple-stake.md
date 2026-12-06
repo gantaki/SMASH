@@ -1,10 +1,10 @@
-# ADR 0047: A grapple stake in place of the web
+# ADR 0049: A grapple stake in place of the web
 
-Status: accepted and built on 6 December 2026 (the owner's call, after seeing the web in play). Supersedes [ADR 0046](0046-a-web-sticky-and-sieve.md). Builds on [ADR 0041](0041-solid-bodies-and-strong-shoves.md).
+Status: accepted and built on 6 December 2026 (numbered 0047 on its branch; renumbered when merged beside ADR 0046 and 0047 of main) (the owner's call, after seeing the web in play). Supersedes [ADR 0048](0048-a-web-sticky-and-sieve.md). Builds on [ADR 0041](0041-solid-bodies-and-strong-shoves.md).
 
 ## Context
 
-ADR 0046 gave Atrax's R a web: a 4 m wall of silk across the throw that stopped bodies but not shots or sight (`sieve`), torn by enemy shots, and held a body thrown into it (a fourth `Body`, `sticky`, its `Impact` `stick`: a root, no stun). In play it looked poor and read worse: a flat silk sheet nobody took for a wall, a body rule found nowhere else in the arena, and a second way through an obstacle for shots to learn. The owner's direction: Atrax is a man first, an assassin, and his R should be a tool: a tall iron stake he throws in an arc and perches on, with a flat top to crouch on.
+ADR 0048 gave Atrax's R a web: a 4 m wall of silk across the throw that stopped bodies but not shots or sight (`sieve`), torn by enemy shots, and held a body thrown into it (a fourth `Body`, `sticky`, its `Impact` `stick`: a root, no stun). In play it looked poor and read worse: a flat silk sheet nobody took for a wall, a body rule found nowhere else in the arena, and a second way through an obstacle for shots to learn. The owner's direction: Atrax is a man first, an assassin, and his R should be a tool: a tall iron stake he throws in an arc and perches on, with a flat top to crouch on.
 
 ## Decision
 

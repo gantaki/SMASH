@@ -5,6 +5,7 @@ import { applyOnHit, explodeBarrel, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration, resolveSolid } from "./geometry.ts";
+import { isImmaterial } from "./immaterial.ts";
 import { championById, companionOf, isAirborne, raised, offGround, unitById, type Obstacle } from "./state.ts";
 import { firewallDistance, returnShots } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
@@ -51,7 +52,8 @@ export function updateOrbMotion(ctx: Ctx): void {
   }
   if (next <= cfg.hitSpeed || state.phase !== "fight") return;
   for (const t of state.units) {
-    if (t.dead || (orb.pusherTeam !== -1 && t.team === orb.pusherTeam) || offGround(t)) continue;
+    // (One in its immaterial frames is not there to run over, ADR 0047: the orb rolls on through it.)
+    if (t.dead || (orb.pusherTeam !== -1 && t.team === orb.pusherTeam) || offGround(t) || isImmaterial(t)) continue;
     if (Math.hypot(t.x - orb.x, t.z - orb.z) >= orb.radius + t.radius) continue;
     const pusher = orb.pusher >= 0 ? (unitById(state, orb.pusher) ?? null) : null;
     // Thrown along the orb's direction of travel.
@@ -197,7 +199,7 @@ export function updateObstacles(ctx: Ctx): void {
     if (speed > cfg.crateHitSpeed && fight) {
       for (const t of state.units) {
         if (t.dead || (o.pusherTeam !== -1 && t.team === o.pusherTeam)) continue;
-        if (offGround(t)) continue;
+        if (offGround(t) || isImmaterial(t)) continue;
         if (Math.hypot(t.x - o.x, t.z - o.z) >= o.radius + t.radius) continue;
         const pusher = o.pusher >= 0 ? (unitById(state, o.pusher) ?? null) : null;
         // Knock the target along the crate's direction of travel.

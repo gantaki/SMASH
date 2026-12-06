@@ -166,6 +166,26 @@ describe("the Press", () => {
     expect(of(ev, "slam").filter((e) => e.unit === s.a.id)).toHaveLength(0);
   });
 
+  it("moves in one immaterial as it reaches it, and strikes it once its frames are over, while it still moves (ADR 0047)", () => {
+    const s = scene();
+    place(s.a, 0, 2);
+    place(s.b, 13, -2);
+    s.toSuddenDeath();
+    // Pyra held fading out over her Blink's wind-up while the wall reaches her and moves her in.
+    const held: SimEvent[] = [];
+    for (let i = 0; i < Math.round((stepTime(0) + 0.1) / TICK_DT) && s.b.x > 12.6; i++) {
+      s.b.cast = { slot: "mobility", time: 0.1, total: 0.2 };
+      held.push(...s.run(TICK_DT));
+    }
+    expect(s.b.x, "moved in").toBeLessThanOrEqual(12.6);
+    expect(of(held, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(0);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    // There again, and the wall still moving: struck once.
+    s.b.cast = null;
+    const ev = s.run(stepTime(0));
+    expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
+  });
+
   it("strikes nobody who walks out of the band in the warning", () => {
     const s = scene();
     place(s.a, 13, 2);

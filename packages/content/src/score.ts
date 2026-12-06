@@ -27,6 +27,8 @@ export const score = {
     // A root that also carries every shove further; counted by its strength (50%), as a slow is.
     adrift: 1,
     ground: 0.6,
+    // A ground with a wall round it: it walks, but only inside, and every shove ends in a slam.
+    ringed: 0.6,
     disarm: 0.6,
     slow: 0.6,
     lure: 1,

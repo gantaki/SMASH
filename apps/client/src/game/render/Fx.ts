@@ -8,7 +8,6 @@ import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, bl
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { INTERRUPT, TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
 
-/** Where a web will stand, marked while its ball flies: how wide the line is drawn. */
 /** Where a thrown stake will go in: a ring this much wider than the post, filling as it gets there. */
 const STAKE_MARK = 0.35;
 /** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */

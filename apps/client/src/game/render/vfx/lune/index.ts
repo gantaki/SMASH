@@ -2,7 +2,7 @@
 // (tools/vfx-preview/kits/lune.js): moonlight and tide, one file per effect, her parts in parts.ts.
 
 import type { ChampionFx, ChampionFxFactory, FxCtx } from "../kits.ts";
-import { Adrift } from "./Adrift.ts";
+import { Moonring } from "./Moonring.ts";
 import { Collapse } from "./Collapse.ts";
 import { Drift } from "./Drift.ts";
 import { Ebb } from "./Ebb.ts";
@@ -12,7 +12,7 @@ import type { Part } from "./own.ts";
 import { Repulse } from "./Repulse.ts";
 
 export const luneFx: ChampionFxFactory = (kit) => {
-  const parts: Part[] = [new Moonshard(kit), new Ebb(kit), new Drift(kit), new Repulse(kit), new Adrift(kit), new Moon(kit), new Collapse(kit)];
+  const parts: Part[] = [new Moonshard(kit), new Ebb(kit), new Drift(kit), new Repulse(kit), new Moonring(kit), new Moon(kit), new Collapse(kit)];
   const fx: ChampionFx = {
     claims: (e, c) => parts.some((p) => p.claims?.(e, c) ?? false),
     event(e, c) {

@@ -9,3 +9,6 @@
 # cleaned rig.
 !characters/*/build/*.glb
 !characters/*/tripo/rig.glb
+# Atrax's raw Tripo export (8 MB, rigged with the Mixamo preset, textured) is kept too: it was handed over in a cloud
+# session, which has nowhere else to back it up, and his rig and clips are made in another one.
+!characters/latch/tripo/latch_tripo.glb

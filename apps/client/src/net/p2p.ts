@@ -48,6 +48,16 @@ function resolveIceServers(): RTCIceServer[] {
   return DEFAULT_ICE_SERVERS;
 }
 
+/** Running totals of the snapshot traffic since the room opened, and what is waiting to go now (NetMeter.ts). */
+export interface NetCounters {
+  snapsOut: number;
+  snapBytesOut: number;
+  snapsIn: number;
+  snapBytesIn: number;
+  /** Bytes of snapshots handed to the channel and not yet sent. */
+  snapBuffered: number;
+}
+
 export interface P2PRoom {
   readonly code: string;
   readonly ready: Promise<string>;
@@ -58,6 +68,7 @@ export interface P2PRoom {
   sendSnap(snap: GameSnapshot): void;
   /** False while earlier snapshots are still waiting to go: the host holds the next one (HostSession.stepTick). */
   canSendSnap(): boolean;
+  netCounters(): NetCounters;
   onSnap(fn: (snap: GameSnapshot, fromId: string) => void): () => void;
   /** In-match chat. Untrusted on arrival: check with sanitizeChatPacket(). */
   sendChat(packet: ChatPacket): void;
@@ -81,10 +92,11 @@ export interface ActiveOnlineMatch extends OnlineMatchConfig {
   room: P2PRoom;
 }
 
-function makeChannel<T>(room: Room, name: string) {
+function makeChannel<T>(room: Room, name: string, onArrive?: (data: T) => void) {
   const action = room.makeAction<JsonValue>(name);
   const listeners = new Set<(data: T, fromId: string) => void>();
   const unsub = action.onMessage((data, ctx) => {
+    onArrive?.(data as unknown as T);
     for (const fn of [...listeners]) fn(data as unknown as T, ctx.peerId);
   });
   return {
@@ -122,7 +134,13 @@ export function createP2PRoom(code: string): P2PRoom {
 
   const control = makeChannel<PeerControlMessage>(room, "ctrl");
   const input = makeChannel<NetInput>(room, "inp");
-  const snap = makeChannel<GameSnapshot>(room, "snap");
+  const counters: NetCounters = { snapsOut: 0, snapBytesOut: 0, snapsIn: 0, snapBytesIn: 0, snapBuffered: 0 };
+  const countIn = (bytes: number) => {
+    counters.snapsIn++;
+    counters.snapBytesIn += bytes;
+  };
+  // Trystero's channel: only when ours is not open (a rare fallback), so measuring its size costs little.
+  const snap = makeChannel<GameSnapshot>(room, "snap", (data) => countIn(JSON.stringify(data)?.length ?? 0));
   const chat = makeChannel<ChatPacket>(room, "chat");
   const ping = makeChannel<PingPacket>(room, "ping");
   const pong = makeChannel<PingPacket>(room, "pong");
@@ -149,6 +167,7 @@ export function createP2PRoom(code: string): P2PRoom {
       const dc = pc.createDataChannel("snap", { ordered: true, negotiated: true, id: SNAP_CHANNEL_ID });
       dc.onmessage = (ev) => {
         if (typeof ev.data !== "string" || ev.data.length > MAX_SNAP_CHARS) return;
+        countIn(ev.data.length);
         try {
           snap.emit(JSON.parse(ev.data) as GameSnapshot, peerId);
         } catch {
@@ -243,6 +262,8 @@ export function createP2PRoom(code: string): P2PRoom {
     sendSnap(data: GameSnapshot) {
       const wire = JSON.stringify(data);
       for (const peerId of Object.keys(room.getPeers())) {
+        counters.snapsOut++;
+        counters.snapBytesOut += wire.length;
         const dc = snapChannels.get(peerId);
         const maxSize = room.getPeers()[peerId]?.connection?.sctp?.maxMessageSize ?? 0;
         if (dc?.readyState === "open" && (maxSize === 0 || wire.length <= maxSize)) {
@@ -255,6 +276,11 @@ export function createP2PRoom(code: string): P2PRoom {
         }
         snap.send(data, peerId);
       }
+    },
+    netCounters() {
+      let buffered = 0;
+      for (const dc of snapChannels.values()) if (dc.readyState === "open") buffered += dc.bufferedAmount;
+      return { ...counters, snapBuffered: buffered };
     },
     canSendSnap() {
       for (const dc of snapChannels.values()) {

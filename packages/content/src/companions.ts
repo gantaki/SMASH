@@ -113,9 +113,11 @@ export const moon: CompanionDef = {
   flying: true,
   follow: { angleDeg: 137, distance: 1.7 },
   attack: { kind: "none" },
-  // Her shots inside its pull curve toward it (90° a second): round cover, at what it holds.
+  // Her shots inside its pull curve toward it (90° a second): round cover, at what it holds. Her Moonshards are caught
+  // in orbit (6 December 2026, the owner's call): a ring of shards round it, 1.8 m out so that it reaches whoever the pull
+  // holds at its middle (0.8 m off it), that she feeds by shooting into it.
   // 4 s since the command went to 12 s (it was 3 at 6 s).
-  command: { kind: "well", maxRange: 11, duration: 4, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90 },
+  command: { kind: "well", maxRange: 11, duration: 4, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90, orbit: { slot: "primary", radius: 1.8, speed: 16, maxShots: 8 } },
   color: "#b9a4ff",
   // A half-lit moon over its body; its pull drawn as tide flowing inward on the floor (render/vfx/lune/Moon.ts).
   vfx: { code: "lune_moon" },
@@ -278,7 +280,7 @@ export const lanternMoth: CompanionDef = {
 };
 
 /**
- * Jana's Double: a copy of her. It runs where she sends it at her own pace (so the run does not give it away), stands
+ * Jana's Double: a copy of her. She splits into it and herself, a step to either side of where she stood, and it stands
  * there turned to her aim, and throws what she throws. To the other team it is her, with her health bar. Anything that
  * hurts it pops it: its health is a formality (the `double` command in types.ts).
  */
@@ -288,7 +290,7 @@ export const double: CompanionDef = {
   // It repeats Quick Feather and Pincer; Switch trades places with it, Fake Out makes her it, Lure walks the enemy to it.
   links: ["primary", "secondary", "mobility", "q", "e"],
   hp: 1,
-  // Her own body's hit radius. 10 m/s is the split's pace for both of them (`split`), faster than a walk.
+  // Her own body's hit radius. 10 m/s is the pace it is sent at once it is out (a split is a step of its own: `split`).
   radius: 0.7,
   moveSpeed: 10,
   commandSpeed: 10,
@@ -296,8 +298,10 @@ export const double: CompanionDef = {
   follow: { angleDeg: 90, distance: 1.5 },
   attack: { kind: "none" },
   // One Double from the command; five more units for a Switch's still image and the Hall of Mirrors' four copies.
-  // Summoned, she and it run apart from where she stands (December 2026): the one that ran off is no longer the copy.
-  command: { kind: "double", maxRange: 8, duration: 5, repeats: ["primary", "secondary"], damage: 0.5, spares: 5, split: true },
+  // Summoned, she splits in two where she stands (6 December 2026): she and it step 1.5 m to either side of the spot
+  // in 0.2 s (3 m between them), her side drawn by lot. Until then the two ran up to 8 m apart toward and away from the cursor, at 10 m/s:
+  // hard to steer, and it threw her across the arena.
+  command: { kind: "double", maxRange: 8, duration: 5, repeats: ["primary", "secondary"], damage: 0.5, spares: 5, split: { distance: 1.5, time: 0.2 } },
   color: "#e9eef5",
 };
 

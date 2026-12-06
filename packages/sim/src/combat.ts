@@ -8,9 +8,11 @@ import { surfaceAt } from "./surfaces.ts";
 import { nearestRepeater, popDouble, riderOf, sicCompanion } from "./companions.ts";
 import { onLine } from "./fling.ts";
 import { shoveImpact } from "./impact.ts";
+import { raiseRing } from "./rings.ts";
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
 import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
+import { isImmaterial } from "./immaterial.ts";
 import { contactAt, coverContact, shoveImpacts } from "./solids.ts";
 import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
@@ -482,7 +484,14 @@ function hitEffigy(ctx: Ctx, e: CompanionUnit, onHit: OnHit, source: Unit | null
  */
 export function burstDoom(ctx: Ctx, u: Unit, s: StatusState, snuffed: boolean): void {
   const source = unitById(ctx.state, s.source) ?? null;
-  if (!hurt(ctx, u, s.amount, source, { dot: true, blow: true })) return;
+  if (!hurt(ctx, u, s.amount, source, { dot: true, blow: true })) {
+    // Outlived: invulnerable, braced or immaterial (a leap, a blink) as it went off, its bearer takes nothing and is
+    // not thrown, and both sides are shown the candle go out (ADR 0047).
+    if (fighting(ctx) && !u.dead && u.inside < 0 && isInvulnerable(u)) {
+      ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, thrown: false, fromX: source?.x ?? u.x, fromZ: source?.z ?? u.z, outlived: true });
+    }
+    return;
+  }
   const throws = s.throws && !u.dead && source && !source.dead && !blocked(source, "abilities") && movable(u) ? s.throws : undefined;
   ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, thrown: !!throws, fromX: source?.x ?? u.x, fromZ: source?.z ?? u.z });
   if (!throws || !source) return;
@@ -674,7 +683,7 @@ export function moveForced(ctx: Ctx, t: Unit): void {
   // (OnHit.pull.slamsIntoCompanion), the body is slammed there as a shove into it would be.
   const anchor = f.kind === "pull" && f.anchor !== undefined ? unitById(ctx.state, f.anchor) : undefined;
   const contact =
-    f.kind === "knock" ? contactAt(ctx.state, t.x, t.z, t.radius, { skipUnitId: t.id }) : anchor && anchor !== t ? coverContact(ctx.state, anchor, t.x, t.z, t.radius) : null;
+    f.kind === "knock" ? contactAt(ctx.state, t.x, t.z, t.radius, { skipUnitId: t.id, bodyId: t.id }) : anchor && anchor !== t ? coverContact(ctx.state, anchor, t.x, t.z, t.radius) : null;
   if (contact) {
     t.x += contact.nx * contact.depth;
     t.z += contact.nz * contact.depth;
@@ -736,6 +745,9 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   // Before what it puts on: a burn it keeps going is the one that ran, not one it lights.
   if (onHit.prolongs) prolongStatus(target, onHit.prolongs.id, onHit.prolongs.seconds);
   applyStatuses(ctx, target, onHit.status, { source });
+  // A ring round the area's middle (or where it stands, for a blow that is no area's), held as long as the status it
+  // was just given (rings.ts).
+  if (onHit.ring) raiseRing(ctx, target, onHit.ring, source, opts.ground ? { x: ox, z: oz } : { x: target.x, z: target.z });
   // A blow that heals whoever dealt it (OnHit.healsCaster): only off an enemy champion.
   if (onHit.healsCaster && target.kind === "champion") {
     const dealer = creditOf(ctx.state, source ?? undefined);
@@ -892,7 +904,8 @@ export function removeObstacle(ctx: Ctx, o: Obstacle): void {
  * the team does to that is done to the enemy it stands for (hitEffigy).
  */
 export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
-  const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || isEffigy(u)));
+  // A champion in its immaterial frames is not there to be hit (ADR 0047): a shot flies on through it.
+  const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || isEffigy(u)) && !isImmaterial(u));
   if (ctx.state.orb.alive) list.push("orb");
   return list;
 }

@@ -75,8 +75,10 @@ export const grakk: Champion = {
     mobility: {
       kind: "leap",
       id: "grakk.leap",
+      // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
+      immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Leap",
-      description: "Leaps up to {8 m}. The landing hits every enemy within {2.5 m}: {14 damage} and a {40%} [slow] for {1.5 s}.",
+      description: "Leaps up to {8 m}, *Immaterial* in the air. The landing hits every enemy within {2.5 m}: {14 damage} and a {40%} [slow] for {1.5 s}.",
       icon: "leap",
       cooldown: 8,
       maxRange: 8,

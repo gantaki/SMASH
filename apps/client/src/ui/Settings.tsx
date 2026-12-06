@@ -6,7 +6,7 @@ import { SETTINGS, isLevel, settings, type SettingRow } from "../settings/settin
 import { t, tKey } from "../i18n/t.ts";
 
 const SECTIONS = [...new Set(SETTINGS.map((r) => r.section))];
-const SECTION_NAMES: Record<SettingRow["section"], string> = { Graphics: tKey("Graphics"), Audio: tKey("Audio") };
+const SECTION_NAMES: Record<SettingRow["section"], string> = { Graphics: tKey("Graphics"), Audio: tKey("Audio"), Network: tKey("Network") };
 
 function Toggle({ row }: { row: SettingRow }) {
   const on = useSyncExternalStore(settings.subscribe, () => settings.get()[row.key]) as boolean;

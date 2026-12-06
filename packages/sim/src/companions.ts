@@ -11,6 +11,7 @@ import { clearLine, hitsSolid, obstaclePenetration, reach, resolveSolid } from "
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
+import { isImmaterial } from "./immaterial.ts";
 import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
@@ -86,8 +87,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   if (cmd.kind === "lantern" && c.light <= 0) c.light = cmd.light.base;
   // A double repeats its owner from the moment it is sent, on the run as well as standing.
   if (cmd.kind === "double") c.echo = cmd.damage;
-  // A split double just summoned: the two run apart from where the owner stands.
-  if (cmd.kind === "double" && cmd.split && summoned) return splitRun(ctx, c, owner, aim, cmd.maxRange, def.commandSpeed);
+  // A split double just summoned: the owner splits in two where it stands.
+  if (cmd.kind === "double" && cmd.split && summoned) return splitRun(ctx, c, owner, aim, cmd.split);
   let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
   // A new command may pin, and be sent at somebody, again.
@@ -152,31 +153,34 @@ function clearRun(state: MatchState, from: Vec2, dx: number, dz: number, max: nu
 }
 
 /**
- * The `split` of a double just summoned: the owner slides toward the aim point (up to `maxRange`), the double runs as
- * far the other way, at the same pace; the distance is the shorter of the two clear runs, so neither stops first.
+ * The `split` of a double just summoned: the owner and the double each step `distance` to either side of where the
+ * owner stands, across its aim, in `time`; which side the owner takes is drawn by lot. The step is the shorter of the
+ * two clear ones, so both end together, and both keep facing the aim.
  */
-function splitRun(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, aim: Vec2, maxRange: number, speed: number): void {
+function splitRun(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, aim: Vec2, split: { distance: number; time: number }): void {
   const { state } = ctx;
   const ax = aim.x - owner.x;
   const az = aim.z - owner.z;
   const d = Math.hypot(ax, az);
-  const nx = d > 0.05 ? ax / d : Math.sin(owner.face);
-  const nz = d > 0.05 ? az / d : Math.cos(owner.face);
-  const want = Math.min(d, maxRange);
-  const run = Math.min(clearRun(state, owner, nx, nz, want, owner.radius, owner.id), clearRun(state, owner, -nx, -nz, want, c.radius, owner.id));
+  const fx = d > 0.05 ? ax / d : Math.sin(owner.face);
+  const fz = d > 0.05 ? az / d : Math.cos(owner.face);
+  // Across the aim, to her right or her left: nobody can tell from the step which one she is.
+  const side = ctx.rng.next() < 0.5 ? 1 : -1;
+  const nx = fz * side;
+  const nz = -fx * side;
+  const run = Math.min(clearRun(state, owner, nx, nz, split.distance, owner.radius, owner.id), clearRun(state, owner, -nx, -nz, split.distance, c.radius, owner.id));
+  const speed = run / split.time;
   c.tx = owner.x - nx * run;
   c.tz = owner.z - nz * run;
-  c.face = Math.atan2(-nx, -nz);
-  // Both slide the same way (straight, at the same pace, through a portal as either would): mode `split`.
+  c.face = owner.face;
+  // Both step the same way (straight, at the same pace): mode `split`, toward (tx, tz).
   c.rollX = -nx;
   c.rollZ = -nz;
   c.mode = "split";
-  c.modeTime = run / speed;
-  if (run > 0.05) {
-    const time = run / speed;
-    owner.scurry = { slot: "companion", vx: nx * speed, vz: nz * speed, time, total: time, dropped: 0 };
-    owner.mvx = owner.mvz = 0;
-  }
+  c.modeTime = split.time;
+  // Her step is a slide, as long whether or not there is room for it: the immaterial frames are cut from it.
+  owner.scurry = { slot: "companion", vx: nx * speed, vz: nz * speed, time: split.time, total: split.time, dropped: 0 };
+  owner.mvx = owner.mvz = 0;
   ctx.events.push({ t: "companionCommand", unit: c.id, x: c.tx, z: c.tz });
 }
 
@@ -461,7 +465,7 @@ function circle(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"]
     const at = e.leap ? { x: e.leap.x1, z: e.leap.z1 } : e;
     const isIn = Math.hypot(at.x - c.tx, at.z - c.tz) < cmd.radius;
     if (isIn) inside.push(e.id);
-    if (!closed || crossed || isIn === c.ringed.includes(e.id) || offGround(e)) continue;
+    if (!closed || crossed || isIn === c.ringed.includes(e.id) || offGround(e) || isImmaterial(e)) continue;
     // A blink this tick took it from one side to the other without touching the line.
     if (ctx.events.some((ev) => ev.t === "blink" && ev.unit === e.id)) continue;
     crossed = e;
@@ -543,7 +547,7 @@ export function ringCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
 
 /** The enemy a mine has run into, if any: whoever is on the ground within its touch. */
 function touched(c: CompanionUnit, enemies: Unit[]): Unit | undefined {
-  return enemies.find((e) => !(e.kind === "champion" && e.leap) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + MINE_PAD);
+  return enemies.find((e) => !(e.kind === "champion" && e.leap) && !isImmaterial(e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + MINE_PAD);
 }
 
 /**
@@ -697,7 +701,8 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   c.travel -= step;
   if (ctx.state.phase === "fight") {
     for (const e of enemies) {
-      if (c.rolledOver.includes(e.id) || (e.kind === "champion" && e.leap)) continue;
+      // (Nor one in its immaterial frames, ADR 0047: it rolls through, and meets it again if it is still there after.)
+      if (c.rolledOver.includes(e.id) || (e.kind === "champion" && e.leap) || isImmaterial(e)) continue;
       if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
       c.rolledOver.push(e.id);
       // Thrown the way the boulder rolls.
@@ -814,7 +819,7 @@ function fly(ctx: Ctx, c: CompanionUnit, enemies: Unit[]): void {
   c.face = Math.atan2(p.dx, p.dz);
   if (ctx.state.phase === "fight") {
     for (const e of enemies) {
-      if (f.hit.includes(e.id) || (e.kind === "champion" && e.leap)) continue;
+      if (f.hit.includes(e.id) || (e.kind === "champion" && e.leap) || isImmaterial(e)) continue;
       if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
       f.hit.push(e.id);
       flingHit(ctx, c, spec, e, e.x - p.dx, e.z - p.dz);
@@ -954,7 +959,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       if (c.modeTime <= 0) return leave(ctx, c);
       if (cmd.kind === "pounce" && fight) {
         // (What passes for a champion, a double, is pounced on as one.)
-        const t = enemies.find((e) => seemsChampion(state, e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
+        const t = enemies.find((e) => seemsChampion(state, e) && !isImmaterial(e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
         if (t) {
           applyOnHit(ctx, t, pounceOnHit(c, cmd.onHit), c, c.x, c.z);
           c.pinned = true;
@@ -1071,7 +1076,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       gx = target.x;
       gz = target.z;
       speed = def.moveSpeed * rules.companion.engageSpeedFactor;
-      if (fight && def.attack.kind === "melee" && c.attackTimer <= 0 && !blocked(c, "basic") && Math.hypot(target.x - c.x, target.z - c.z) < c.radius + target.radius + rules.companion.bitePad) {
+      // (A target in its immaterial frames, ADR 0047, is not bitten: the bite waits for it.)
+      if (fight && def.attack.kind === "melee" && c.attackTimer <= 0 && !blocked(c, "basic") && !isImmaterial(target) && Math.hypot(target.x - c.x, target.z - c.z) < c.radius + target.radius + rules.companion.bitePad) {
         hurt(ctx, target, def.attack.damage, c, { from: { x: c.x, z: c.z } });
         ctx.events.push({ t: "companionAttack", unit: c.id, target: target.id, heavy: false, x: target.x, z: target.z });
         c.attackTimer = def.attack.interval;
@@ -1154,13 +1160,13 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       break;
     }
     case "split": {
-      // Running apart from its owner (the `double` command's `split`): the slide its owner makes, the other way, for
-      // as long; then it stands. Anything solid in the way ends it there, as it ends hers.
+      // Stepping apart from its owner (the `double` command's `split`): the step its owner makes, the other way, for
+      // as long, to (tx, tz); then it stands. Anything solid in the way ends it there, as it ends hers.
       const cmd = def.command;
       if (cmd.kind !== "double") return leave(ctx, c);
-      const step = Math.min(dt, Math.max(0, c.modeTime));
-      c.x += c.rollX * def.commandSpeed * step;
-      c.z += c.rollZ * def.commandSpeed * step;
+      const k = c.modeTime > dt ? dt / c.modeTime : 1;
+      c.x += (c.tx - c.x) * k;
+      c.z += (c.tz - c.z) * k;
       c.modeTime -= dt;
       if (hitsSolid(state, c.x, c.z, c.radius, { skipUnitId: c.id })) {
         const p = resolveSolid(state, c.x, c.z, c.radius, { skipUnitId: c.id });

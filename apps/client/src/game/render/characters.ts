@@ -153,9 +153,9 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Measured with clip_review.py: the right hand reaches ahead (shard), both hands meet ahead in the lunge
         // (push), both hands hit the floor (maelstrom). Repulse goes off at once: its thrust comes early.
         "lune.moonshard": { clip: "shard", strike: 0.5 },
-        // Ebb is a shove at range: a two-handed push. Adrift is a shot of moonlight: the reaching hand.
+        // Ebb is a shove at range: a two-handed push. Moonring is a shot of moonlight: the reaching hand.
         "lune.ebb": { clip: "push", strike: 0.52 },
-        "lune.adrift": { clip: "shard", strike: 0.5 },
+        "lune.moonring": { clip: "shard", strike: 0.5 },
         "lune.repulse": "well",
         // The Collapse is drawn as the Maelstrom was: both hands on the floor.
         "lune.collapse": { clip: "maelstrom", strike: 0.52 },

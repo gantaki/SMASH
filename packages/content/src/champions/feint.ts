@@ -41,7 +41,8 @@ export const feint: Champion = {
       castMoveMultiplier: 0.1,
       speed: 32,
       range: 9,
-      radius: 0.25,
+      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      radius: 0.35,
       onHit: { damage: 10 },
       visual: { core: WHITE, glow: INK, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 2,
@@ -75,8 +76,10 @@ export const feint: Champion = {
     mobility: {
       kind: "switch",
       id: "feint.switch",
+      // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
+      immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Switch",
-      description: "After {0.15 s}, a [shield] of {20} for {2 s}, and she trades places with her *Double*. With none out: blinks {6 m}, leaving an image for {1 s} that breaks when hit.",
+      description: "Fades out for {0.15 s}, *Immaterial*, then trades places with her *Double* and gets a [shield] of {20} for {2 s}. With none out: blinks {6 m}, leaving an image for {1 s} a hit breaks.",
       icon: "switch",
       cooldown: 6.5,
       castTime: 0.15,
@@ -140,7 +143,9 @@ export const feint: Champion = {
       kind: "companionCommand",
       id: "feint.double",
       name: "Double",
-      description: "She and a copy run apart: she up to {8 m} toward the point, it as far the other way. It stands {5 s}, repeating her *Quick Feather* and *Pincer* at {50%} damage. Any hit breaks it.",
+      // Immaterial frames (ADR 0047) through the split's step, its first and last moment aside; the copy has the same.
+      immaterial: { phase: "travel", skipStart: 0.02, skipEnd: 0.02 },
+      description: "Splits for {0.2 s}, *Immaterial*: she and a copy each step {1.5 m} aside, sides at random. It stands {5 s}, repeating *Quick Feather* and *Pincer* at {50%} damage. Any hit breaks it.",
       icon: "double",
       cooldown: 12,
       energyCost: 25,

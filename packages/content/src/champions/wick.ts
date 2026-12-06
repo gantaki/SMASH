@@ -38,7 +38,8 @@ export const wick: Champion = {
       castMoveMultiplier: 0.1,
       speed: 30,
       range: 10.5,
-      radius: 0.3,
+      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      radius: 0.4,
       onHit: { damage: 10, feedsDoom: { damage: 4, times: 3 } },
       visual: { core: "#fff6dc", glow: WAX, size: 0.14 },
       cratePush: 1,

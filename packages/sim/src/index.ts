@@ -35,6 +35,7 @@ export {
   statusTime,
   type StatusEndReason,
 } from "./status.ts";
+export { immaterialPhase, isImmaterial } from "./immaterial.ts";
 export { blocker, clearLine, hitsSolid, obstacleDistance, obstaclePenetration, polylineDistance, reach, resolveSolid, tall } from "./geometry.ts";
 export { blocksSight, eyeSees, hiddenInGrass, pointVisibleTo, scented, seenBy, sightLine, veiledFrom, visibleTo, watchers } from "./vision.ts";
 export { arenaOf, arenaOutline, arenaShape, floorTiles, labFits, spawnsOf, spawnZoneOf, spikedWall, tileAt, wallAlong, wallCorners, wallDistance, wallInradius, wallReach, type FloorTile, type SpawnZone, type WallDistance } from "./floor.ts";
