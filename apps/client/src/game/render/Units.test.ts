@@ -149,4 +149,18 @@ describe("an action's clip across snapshots (online, ADR 0051)", () => {
     expect(sameAction(spin, go)).toBe(true);
     expect(sameAction(go, spin)).toBe(false);
   });
+
+  it("marks a melt and a counter stance as their own actions", () => {
+    const { unit } = setup();
+    unit.melt = { slot: "mobility", time: 1.2 };
+    const melt = actionMark(unit, unit.melt);
+    expect(melt?.field).toBe("melt");
+    unit.melt = { slot: "mobility", time: 1.2 - 1 / 60 };
+    expect(sameAction(melt, actionMark(unit, unit.melt))).toBe(true);
+    unit.melt = null;
+    unit.status.counter = { time: 1, total: 1, amount: 0, fading: false, source: -1, slot: "q", tick: 0 };
+    const counter = actionMark(unit, unit.status.counter);
+    expect(counter).toMatchObject({ field: "counter", slot: "q" });
+    expect(sameAction(melt, counter)).toBe(false);
+  });
 });

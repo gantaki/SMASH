@@ -49,7 +49,12 @@ crown and its hooked tip, weighted by the distance over the cloth from the band)
 (`CandleHatL`, `CandleHatR`, `CandleShoulderL`, `CandleShoulderR`, pointing up) for the flames, which are effects, not
 mesh. It collapses her to 14 k triangles, sparing the face, the hands, the candles and the rivets. Keyed clips must not
 scale a bone unevenly where a child turns (the child shears: the hat smears); her Melt is the torso moved down into the
-heap and the heap scaled evenly, the view's own squash (`Units.ts`, `MELT_FLAT`) on top.
+heap and the heap scaled evenly, the view's own squash (`Units.ts`, `MELT_FLAT`) on top. Her clips are keyed as
+functions of time by `tools/blender/wick_clips.py` (as Rosmar's by `haul_clips.py`): an idle, a glide whose lobes ooze
+ahead in turn (nothing is planted, so its gait in `characters.ts` is set in the script, not measured), a flinch, and a
+clip for each button. The Wax Seal's and the Melt's are held for the stance and the time under the floor (`hold` on a
+counter or a melt; a model whose counter has no held clip plays its attack motion), and the Melt's `rise` is played as
+she comes up.
 
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted

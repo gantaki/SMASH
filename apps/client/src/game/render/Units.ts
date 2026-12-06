@@ -93,7 +93,7 @@ export function slideCarriesOn(clip: string | undefined, fromWindup: boolean, an
 }
 
 /** Which of a champion's actions `ChampionView.animate` is drawing a clip for. */
-export type ActionField = "cast" | "leap" | "channel" | "dash" | "brace" | "roll" | "bristle" | "scurry";
+export type ActionField = "cast" | "leap" | "channel" | "dash" | "brace" | "roll" | "bristle" | "scurry" | "counter" | "melt";
 
 /**
  * An action as the clip sees it from frame to frame. An online match rebuilds the whole state from every snapshot
@@ -121,6 +121,9 @@ export function actionMark(u: ChampionUnit, action: object | null): ActionMark |
   if (action === u.brace) return { field: "brace", slot: u.brace.slot, phase: null, left: u.brace.time };
   if (action === u.roll) return { field: "roll", slot: u.roll.slot, phase: u.roll.phase, left: u.roll.time };
   if (action === u.scurry) return { field: "scurry", slot: u.scurry.slot, phase: null, left: u.scurry.time };
+  if (action === u.melt) return { field: "melt", slot: u.melt.slot, phase: null, left: u.melt.time };
+  const counter = statusOf(u, "counter");
+  if (counter && action === counter) return { field: "counter", slot: counter.slot, phase: null, left: counter.time };
   const s = action as { time: number; slot: AbilitySlot | null };
   return { field: "bristle", slot: s.slot, phase: null, left: s.time };
 }
@@ -1266,6 +1269,8 @@ export class ChampionView {
   private lastAction: ActionMark | null = null;
   /** The ability whose held pose went up with its wind-up (a bristle stance) and is still held. */
   private stanceClip: string | null = null;
+  /** Under the floor in a melt whose clip is held: the melt, to rise in its `rise` clip when it ends. */
+  private melted: Ability | null = null;
   /** A heave's catch is held overhead in its `carry` pose. */
   private hoisting = false;
   private moving = false;
@@ -1448,6 +1453,16 @@ export class ChampionView {
     this.playClip(a);
   }
 
+  /**
+   * A melt or a counter stance whose clip this model holds for it (`hold`); null on a model that has none, whose
+   * counter goes on playing its attack motion.
+   */
+  private heldStance(u: ChampionUnit): { time: number; slot: AbilitySlot | null } | null {
+    const stance = u.melt ?? statusOf(u, "counter");
+    const a = stance?.slot ? abilityOf(u, stance.slot) : undefined;
+    return stance && a && abilityClip(this.rig.anim?.setup, a.id)?.hold ? stance : null;
+  }
+
   /** A heave threw its catch: its `toss` clip, or the attack motion where it has none. */
   hurl(a: Ability): void {
     const toss = abilityClip(this.rig.anim?.setup, a.id)?.toss;
@@ -1585,7 +1600,8 @@ export class ChampionView {
     // States with an end the clip waits for: a channel, a dash (the Ram), a brace (Stoneskin), a roll (the Tumble: its
     // spin is the time the pose is reached in) or a bristle stance.
     const timed = u.dash ?? u.brace ?? u.roll;
-    const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? null;
+    const stance = this.heldStance(u);
+    const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? stance ?? null;
     const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
     // A slide that its own wind-up led into (Tala's Kickback: the blast, then thrown back) goes on with the clip the
     // wind-up started, fitted so the blast fell as it went off; it is not started again. Only while that clip still
@@ -1633,6 +1649,12 @@ export class ChampionView {
       animator.skipTo(this.slideClip.clip, this.slideClip.at);
       this.slideClip = null;
     }
+    // Out of the floor: a melt with a `rise` clip comes up in it (it takes over from the held pose).
+    if (this.melted && !u.melt) {
+      const rise = abilityClip(this.rig.anim?.setup, this.melted.id)?.rise;
+      if (rise && !u.dead) this.playClip(this.melted, CLIP_INSTANT, false, rise);
+    }
+    this.melted = u.melt && stance === u.melt ? (abilityOf(u, u.melt.slot) ?? null) : null;
     // A held pose ends with its state, or with its charge let go of or cancelled (a shot plays its own clip).
     // A wind-up that goes straight into the state it was holding its pose for (a bristle stance) is not let go of.
     if ((!held && this.lastHeld) || (!u.cast && this.lastCast && !held)) animator.release();
