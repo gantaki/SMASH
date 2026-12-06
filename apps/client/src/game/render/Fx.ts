@@ -189,6 +189,8 @@ export class Fx {
   readonly blinkTrail: BlinkTrail;
   /** Units the fog of war hides from the viewer this frame (GameView's): what is drawn on a unit is hidden with it. */
   hidden: ReadonlySet<number> = new Set();
+  /** The training range's switch: basic attacks' wind-ups are drawn on the ground too (telegraph.ts drawsWindUp). */
+  basicTelegraphs = false;
   /** Whether the viewer sees (x, z) as unit `id` would be seen there, by `state` now (set by GameView: fog of war). */
   seenAt?: (state: MatchState, id: number, x: number, z: number) => boolean;
   readonly fireShots: FireShots;
@@ -1106,7 +1108,7 @@ export class Fx {
           this.casts.delete(u.id);
           v = undefined;
         }
-        if (!v && a && drawsWindUp(champ, u.cast.slot, a) && (u.team === this.viewerTeam || seenByEnemies(a))) {
+        if (!v && a && drawsWindUp(champ, u.cast.slot, a, this.basicTelegraphs) && (u.team === this.viewerTeam || seenByEnemies(a))) {
           const made = this.makeCast(u, a);
           if (made) this.casts.set(u.id, (v = made));
         }
@@ -1233,7 +1235,7 @@ export class Fx {
       // as long as he winds the shot up. Drawn to whoever sees her own (telegraph.ts seenByEnemies: her side only).
       const twins = champ.companion?.command;
       const shot = u.cast ? abilityOf(u, u.cast.slot) : undefined;
-      if (u.cast && shot?.kind === "projectile" && !shot.fan && twins?.kind === "double" && twins.repeats.includes(u.cast.slot) && drawsWindUp(champ, u.cast.slot, shot) && (u.team === this.viewerTeam || seenByEnemies(shot))) {
+      if (u.cast && shot?.kind === "projectile" && !shot.fan && twins?.kind === "double" && twins.repeats.includes(u.cast.slot) && drawsWindUp(champ, u.cast.slot, shot, this.basicTelegraphs) && (u.team === this.viewerTeam || seenByEnemies(shot))) {
         for (const c of state.units) {
           if (c.kind !== "companion" || c.owner !== u.id || c.dead || c.echo <= 0) continue;
           let w = this.casts.get(c.id);

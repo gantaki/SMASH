@@ -27,12 +27,21 @@ export const INTERRUPT = { color: 0xff2a1a, css: "#ff2a1a", time: 0.2 };
 export const HERO_MARK = { ring: 0.5, arrow: 0.45 };
 
 /**
- * Whether a wind-up is drawn on the ground. A basic attack is not (Battlerite draws none: it is read off the champion,
- * its cast bar and its sound), so the floor shows what is worth stepping out of. What the button is while something
- * else holds it is drawn: an EX version (heavier, paid with energy) and what a full mouth spits.
+ * Whether a press is the champion's basic attack: its own LMB, not what the button is while something else holds it
+ * (an EX version, heavier and paid with energy, or what a full mouth spits).
  */
-export function drawsWindUp(champion: Pick<Champion, "abilities">, slot: AbilitySlot, ability: Ability): boolean {
-  return !(slot === "primary" && ability === champion.abilities.primary);
+export function isBasicAttack(champion: Pick<Champion, "abilities">, slot: AbilitySlot, ability: Ability): boolean {
+  return slot === "primary" && ability === champion.abilities.primary;
+}
+
+/**
+ * Whether a wind-up is drawn on the ground. A basic attack is not (Battlerite draws none: it is read off the champion,
+ * its cast bar and its sound), so the floor shows what is worth stepping out of; nor is the flash of its reach when it
+ * lands (GameView, abilityFire). `basic`: the training range's switch that draws them all the same, to see a basic
+ * attack's reach (GameView.setBasicTelegraphs); no other match turns it on.
+ */
+export function drawsWindUp(champion: Pick<Champion, "abilities">, slot: AbilitySlot, ability: Ability, basic = false): boolean {
+  return basic || !isBasicAttack(champion, slot, ability);
 }
 
 /**

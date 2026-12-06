@@ -116,7 +116,9 @@ The preview is the aimer's own: the other side does not see where a shot is aime
 the floor for anyone. Here (`render/telegraph.ts`):
 
 - No telegraph and no cast bar for a basic attack (its EX and a Spit Out keep a telegraph): it is read off the
-  champion, its swing and its sound.
+  champion, its swing and its sound. Nor a flash of its reach on the floor when a melee one lands (December 2026): the
+  swing's own effect stays. The training range can draw both (key 7, **LMB reach**), to see how far a basic attack
+  reaches; no other match does.
 - A shot's line (a skill-shot, a fan, a tongue, a spit, an Encore) is drawn for the caster's team only
   (`seenByEnemies`); what lands on a place (a circle, a cone, a wall, a charge's path) for everyone.
 - A wind-up cut short (a stun, a shove, a silence; not a cancel) turns its telegraph and its cast bar red and fades
