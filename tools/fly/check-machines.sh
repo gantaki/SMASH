@@ -18,8 +18,11 @@ if [ -z "${FLY_API_TOKEN:-}" ]; then
   echo "::error::FLY_API_TOKEN is not set: add a read-only Fly token (fly tokens create readonly) as a repository secret"
   exit 1
 fi
+# A token from `fly tokens create` (a macaroon, fm1_/fm2_) goes under the FlyV1 scheme, printed with it or not; a
+# personal token from `fly auth token` goes under Bearer.
 case "$FLY_API_TOKEN" in
   FlyV1\ *) auth="$FLY_API_TOKEN" ;;
+  fm1_* | fm2_*) auth="FlyV1 $FLY_API_TOKEN" ;;
   *) auth="Bearer $FLY_API_TOKEN" ;;
 esac
 
