@@ -145,7 +145,7 @@ export const feint: Champion = {
       name: "Double",
       // Immaterial frames (ADR 0047) through the split's step, its first and last moment aside; the copy has the same.
       immaterial: { phase: "travel", skipStart: 0.02, skipEnd: 0.02 },
-      description: "Splits for {0.2 s}, *Immaterial*: she and a copy each step {1 m} aside, sides at random. It stands {5 s}, repeating her *Quick Feather* and *Pincer* at {50%} damage. Any hit breaks it.",
+      description: "Splits for {0.2 s}, *Immaterial*: she and a copy each step {1.5 m} aside, sides at random. It stands {5 s}, repeating *Quick Feather* and *Pincer* at {50%} damage. Any hit breaks it.",
       icon: "double",
       cooldown: 12,
       energyCost: 25,

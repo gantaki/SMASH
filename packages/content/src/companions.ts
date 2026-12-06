@@ -298,10 +298,10 @@ export const double: CompanionDef = {
   follow: { angleDeg: 90, distance: 1.5 },
   attack: { kind: "none" },
   // One Double from the command; five more units for a Switch's still image and the Hall of Mirrors' four copies.
-  // Summoned, she splits in two where she stands (6 December 2026): she and it step 1 m to either side of the spot in
-  // 0.2 s, her side drawn by lot. Until then the two ran up to 8 m apart toward and away from the cursor, at 10 m/s:
+  // Summoned, she splits in two where she stands (6 December 2026): she and it step 1.5 m to either side of the spot
+  // in 0.2 s (3 m between them), her side drawn by lot. Until then the two ran up to 8 m apart toward and away from the cursor, at 10 m/s:
   // hard to steer, and it threw her across the arena.
-  command: { kind: "double", maxRange: 8, duration: 5, repeats: ["primary", "secondary"], damage: 0.5, spares: 5, split: { distance: 1, time: 0.2 } },
+  command: { kind: "double", maxRange: 8, duration: 5, repeats: ["primary", "secondary"], damage: 0.5, spares: 5, split: { distance: 1.5, time: 0.2 } },
   color: "#e9eef5",
 };
 
