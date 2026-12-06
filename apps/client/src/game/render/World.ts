@@ -14,7 +14,7 @@ import { buildAnvilWall, buildIceWall } from "./ArenaWalls.ts";
 import { buildGardenColumn } from "./GardenColumn.ts";
 import { buildIvyWall } from "./IvyWall.ts";
 import { buildHedge } from "./Hedge.ts";
-import { buildWeb } from "./WebModel.ts";
+import { buildWeb, faceWeb, type WebView } from "./WebModel.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
 import { PressWalls } from "./PressWalls.ts";
@@ -48,8 +48,8 @@ interface ObstacleView {
   regrow: number;
   /** Its dust has been thrown up (when the rise begins, after its wait). */
   dusted: boolean;
-  /** A web's silk: thinned as it is torn. */
-  silk?: THREE.MeshBasicMaterial;
+  /** A web: turned to the camera every frame, thinned as it is torn. */
+  web?: WebView;
 }
 
 // The arena's palette (docs/ART_STYLE.md §8): quiet, greyed stone and wood, so the champions' colours carry the scene.
@@ -402,6 +402,12 @@ export class World {
     }
   }
 
+  /** Where the camera is (its live position), for what is drawn turned to it: a web. */
+  private eye: THREE.Vector3 | null = null;
+  setEye(eye: THREE.Vector3): void {
+    this.eye = eye;
+  }
+
   /** Builds the model of an obstacle: the arena's own at the start, a raised wall when it appears. */
   private addObstacle(o: Obstacle): ObstacleView {
     const { dark, metal, coalMat } = this;
@@ -529,9 +535,8 @@ export class World {
     } else if (o.kind === "web") {
       // Silk across the throw (WebModel.ts): spun open from its middle, thinned as it is torn.
       const web = buildWeb(o.halfWidth);
-      g.add(web);
-      const silk = (web.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
-      view.silk = silk;
+      g.add(web.group);
+      view.web = web;
       g.rotation.y = -o.rot;
       view.rise = WEB_SPIN;
     } else if (o.kind === "bumper") {
@@ -743,9 +748,12 @@ export class World {
         v.rise = Math.max(0, v.rise - dt);
         const open = 1 - v.rise / WEB_SPIN;
         v.group.scale.set(open, 1, 1);
-        if (v.silk) v.silk.opacity = 0.92 * (WEB_TORN + (1 - WEB_TORN) * k);
         const sway = v.hit > 0 ? rand(-0.05, 0.05) : 0;
         v.group.position.set(o.x + sway, 0, o.z + sway);
+        if (v.web) {
+          for (const f of v.web.fades) f.mat.opacity = f.full * (WEB_TORN + (1 - WEB_TORN) * k);
+          if (this.eye) faceWeb(v.web, this.eye);
+        }
         continue;
       }
       if (o.kind === "wall" && v.mat) {
