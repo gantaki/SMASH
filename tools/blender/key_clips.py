@@ -502,16 +502,17 @@ CLIPS = {
         "drop": ["attack", "bash", "cast", "leap", "spin"],
         "clips": {
             # Fang, the quick strike, one hook and then the other (characters.ts `alternate`): the arm drawn back out
-            # to its side and high, the hook up, the chest turned away; then swept flat across ahead, the hook leading,
-            # the chest turning through. It lands on frame 4 of 12: `strike` 0.33, so the 0.15 s wind-up plays the clip
-            # in 0.45 s.
-            "fang_r": {"base": "idle", "keys": [(0, "base"), (2, "fang_r_cock"), (4, "fang_r_cut"), (7, "fang_r_follow"), (12, "base")]},
-            "fang_l": {"base": "idle", "keys": [(0, "base"), (2, "fang_l_cock"), (4, "fang_l_cut"), (7, "fang_l_follow"), (12, "base")]},
+            # to its side and high, the hook up, the chest turned away; then swept flat across ahead in a single frame,
+            # the hook leading, the chest turning through, and straight back. Lightning (6 December 2026, the owner's
+            # call): drawn back late, cut on frame 4 of 8, back by frame 8: `strike` 0.5, so the 0.15 s wind-up plays
+            # the clip in 0.3 s (characters.ts `min`, shorter than the usual shortest).
+            "fang_r": {"base": "idle", "keys": [(0, "base"), (3, "fang_r_cock"), (4, "fang_r_cut"), (5, "fang_r_follow"), (8, "base")]},
+            "fang_l": {"base": "idle", "keys": [(0, "base"), (3, "fang_l_cock"), (4, "fang_l_cut"), (5, "fang_l_follow"), (8, "base")]},
             # The heavy Fang (after a landing, every one in a Frenzy; GAME_DESIGN §3 "To animate"): both arms raised,
             # the forearms crossed above the brow with the palms in, the body drawn up and back; then torn down and
-            # apart into a crouch, a cutting cross from above, both hooks ahead. Torn down on frame 10 of 20: `strike`
-            # 0.5 over the 0.3 s wind-up.
-            "fang_heavy": {"base": "idle", "keys": [(0, "base"), (4, "cross_raise"), (8, "cross_high"), (10, "cross_tear"), (13, "cross_tear_hold"), (20, "base")]},
+            # apart into a crouch in a single frame, a cutting cross from above, both hooks ahead. Torn down on frame
+            # 7 of 12: `strike` 0.58 over the 0.3 s wind-up, the clip in 0.51 s.
+            "fang_heavy": {"base": "idle", "keys": [(0, "base"), (3, "cross_raise"), (6, "cross_high"), (7, "cross_tear"), (8, "cross_tear_hold"), (12, "base")]},
             # Dragline: the left hand points at the mark while the right is drawn back to the shoulder, palm ahead;
             # then flung out straight along the aim, the wrist cocked up and the fingers spread, the line leaving the
             # wrist. Out on frame 10 of 22: `strike` 0.45 over the 0.4 s wind-up.

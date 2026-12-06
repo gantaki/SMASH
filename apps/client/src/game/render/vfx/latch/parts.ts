@@ -1,16 +1,11 @@
 // Atrax's own parts (docs/VFX_GUIDE.md §9): his palette as uniforms (pale silk light, his sand gold, bark brown, the
-// dark ochre of ART_STYLE §3 for the dark passes) and a web: spokes from a middle and the rings strung between them, laid
-// on the floor or stood up facing a line. The rest of what his effects draw (a crescent, a gust, a streak along an arc,
-// a thread) is Grakk's parts (grakk/parts.ts), which take any palette.
-// Effects are light (GAME_DESIGN §6): additive glow with a dark pass under what lies on the pale floor, no ink, no bands;
-// the web's threads are a metre-wide line antialiased to a pixel (fwidth), so they stay thin at any zoom and do not
-// shimmer; nothing varies in brightness frame to frame.
+// dark ochre of ART_STYLE §3 for the dark passes) and a thread of silk between two points. The rest of what his effects
+// draw (a crescent, a gust, a streak along an arc) is Grakk's parts (grakk/parts.ts), which take any palette.
+// Effects are light (GAME_DESIGN §6): additive glow, no ink, no bands; nothing varies in brightness frame to frame.
 
 import * as THREE from "three";
 import type { RGB } from "../../gfx.ts";
-import { rand } from "../../gfx.ts";
-import { earthPalette, under, type FloorMesh } from "../earth.ts";
-import { LOCAL_VERT } from "../light.ts";
+import { earthPalette } from "../earth.ts";
 import { HEAD, type Pal } from "../grakk/parts.ts";
 
 /** His dark tone (docs/ART_STYLE.md §3, dark ochre brown): the dark passes under his light. */
@@ -25,79 +20,6 @@ export function latchPal(col: [RGB, RGB], hex: THREE.ColorRepresentation): Pal {
 
 /** Pale silk: his light particle colour lifted toward white, the head of a strand of silk thrown out. */
 export const silk = (col: [RGB, RGB]): RGB => [col[0][0] * 0.4 + 0.6, col[0][1] * 0.4 + 0.6, col[0][2] * 0.4 + 0.6];
-
-// ---------- a web ----------
-
-/**
- * A web round the mesh's origin in its local xz (the mesh scaled to its radius, so lengths are shares of it): uSpokes
- * spokes, a little uneven, and rings strung straight from spoke to spoke every uGap, out to uOpen (0 to 1, the web
- * spun out); uA its alpha; uW a thread's width in shares. A hub at the middle; the threads fade toward the rim.
- */
-const WEB_FRAG = /* glsl */ `
-uniform float uSpokes, uGap, uOpen, uA, uW, uSeed;
-varying vec3 vL;
-${HEAD}
-float line(float d, float w) {
-  float aa = max(fwidth(d), 1e-4) * 1.2;
-  return 1.0 - smoothstep(w, w + aa, d);
-}
-void main() {
-  vec2 p = vL.xz;
-  float r = length(p);
-  float a = atan(p.x, p.y) + 3.14159265;
-  float sector = 6.2831853 / uSpokes;
-  float i = floor(a / sector);
-  // Each spoke a little off its even place (fixed by its index: nothing moves).
-  float j0 = (noise(vec3(i, uSeed, 0.0)) - 0.5) * 0.35;
-  float j1 = (noise(vec3(i + 1.0, uSeed, 0.0)) - 0.5) * 0.35;
-  float a0 = (i + j0) * sector, a1 = (i + 1.0 + j1) * sector;
-  float da0 = abs(a - a0), da1 = abs(a1 - a);
-  float spoke = line(min(da0, da1) * r, uW) * step(r, uOpen);
-  // A ring is a straight chord from one spoke to the next: its distance from the middle along the chord's normal.
-  float mid = (a0 + a1) * 0.5, hw = (a1 - a0) * 0.5;
-  float rp = r * cos(a - mid) / cos(hw);
-  float k = rp / uGap;
-  float ring = line(abs(fract(k + 0.5) - 0.5) * uGap, uW * 0.8) * step(0.6, k) * step(rp, uOpen * 0.96);
-  float hub = exp(-r * r * 260.0) * 0.9;
-  float fade = 1.0 - smoothstep(0.55, 1.0, r / max(uOpen, 0.01));
-  float v = (max(spoke, ring * 0.85) * (0.55 + 0.45 * fade) + hub) * uA;
-  if (uUnder > 0.0) gl_FragColor = vec4(uDark, clamp(v, 0.0, 1.0) * uUnder);
-  else gl_FragColor = vec4(palCol(v * 1.25) * smoothstep(0.02, 0.2, v), 1.0);
-  #include <colorspace_fragment>
-}`;
-
-/** A flat square, 2 × 2 (−1 to 1 in x and z): scaled to the radius. Shared, never disposed. */
-const SQUARE = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-
-export interface WebOpts {
-  /** Spokes round it. */
-  spokes?: number;
-  /** Metres between its rings. */
-  gap?: number;
-  /** A thread's width (m). */
-  width?: number;
-  /** The dark pass under it (0: none, for a web stood up on a wall). */
-  darkPass?: number;
-}
-
-/** A web of radius `r` (m) lying on the floor (stand it up by turning the mesh): set uOpen and uA. */
-export function web(pal: Pal, r: number, o: WebOpts = {}): FloorMesh {
-  const m = new THREE.Mesh(
-    SQUARE,
-    new THREE.ShaderMaterial({
-      vertexShader: LOCAL_VERT,
-      fragmentShader: WEB_FRAG,
-      uniforms: { ...pal, uSeed: { value: rand(0, 40) }, uSpokes: { value: o.spokes ?? 9 }, uGap: { value: (o.gap ?? 0.35) / r }, uW: { value: (o.width ?? 0.03) / r }, uOpen: { value: 0 }, uA: { value: 0 } },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    }),
-  );
-  m.scale.setScalar(r);
-  m.renderOrder = 2;
-  return o.darkPass ? under(m, o.darkPass) : m;
-}
 
 // ---------- a thread of silk between two points ----------
 

@@ -4,7 +4,7 @@
 // effects: these replace the view's placeholders for his line, perch and landings (plain rings and dust).
 
 import { abilityById, getChampion, type Ability } from "@smash/content";
-import { abilityOf, statusOf, type MatchState, type Unit } from "@smash/sim";
+import { abilityOf, type MatchState, type Unit } from "@smash/sim";
 import * as THREE from "three";
 import type { RGB } from "../../gfx.ts";
 import type { ChampionFxFactory } from "../kits.ts";
@@ -109,9 +109,8 @@ export const latchFx: ChampionFxFactory = (kit) => {
           if (!u) return;
           stuck.set(u.id, new THREE.Vector3(e.x, e.perch ? STUCK_Y.wall : STUCK_Y.body, e.z));
           if (!c.seen(u.id, e.x, e.z)) return;
-          const { col, hex } = c.palette(u.id);
-          const p = c.pos(u);
-          silk.stick(e.x, e.z, p.x, p.z, e.perch, col, hex);
+          const { col } = c.palette(u.id);
+          silk.stick(e.x, e.z, e.perch, col);
           return;
         }
         case "perch":
@@ -129,8 +128,7 @@ export const latchFx: ChampionFxFactory = (kit) => {
         case "touchDown": {
           stuck.delete(e.unit);
           if (!isAny(e.abilityId, "latch_dragline", "latch_pounce", "latch_backflip") || c.hidden.has(e.unit)) return;
-          const { col, hex } = c.palette(e.unit);
-          silk.touch(e.x, e.z, col, hex);
+          silk.touch(e.x, e.z);
           return;
         }
         case "counter": {
@@ -139,7 +137,7 @@ export const latchFx: ChampionFxFactory = (kit) => {
           const by = unitOf(s, e.attacker);
           const p = c.pos(u);
           const b = by ? c.pos(by) : { x: p.x, z: p.z - 3 };
-          silk.tear(u.id, p.x, p.z, b.x, b.z, c.palette(u.id).col);
+          silk.tear(p.x, p.z, b.x, b.z, c.palette(u.id).col);
           return;
         }
         default:
@@ -162,7 +160,7 @@ export const latchFx: ChampionFxFactory = (kit) => {
       spray.windUp(x, z, dx, dz, k, c.palette(unit).col, dt);
     },
 
-    frame(c, dt) {
+    frame(c) {
       for (const u of c.state.units) {
         if (u.kind !== "champion" || u.dead) continue;
         const hidden = c.hidden.has(u.id);
@@ -184,12 +182,6 @@ export const latchFx: ChampionFxFactory = (kit) => {
             const l = u.leap;
             silk.fly(u.id, l.x0, l.z0, l.x1, l.z1, Math.min(1, l.t / l.duration), hidden, col, hex, c.time);
           }
-        }
-        // The Backflip's stance.
-        const st = statusOf(u, "counter");
-        if (st && !hidden && is(st.slot ? abilityOf(u, st.slot) : undefined, "latch_backflip")) {
-          const { col, hex } = c.palette(u.id);
-          silk.guard(u.id, p.x, p.z, col, hex, dt);
         }
       }
       silk.frame();
@@ -215,19 +207,16 @@ export const latchFx: ChampionFxFactory = (kit) => {
       fang.strike(0, 0, 0, 1, 2.6, 0.7, false, -1, col, hex);
       fang.strike(0, 0, 0, 1, 2.6, 0.7, true, 1, col, hex);
       silk.line(1, new THREE.Vector3(0, 1.3, 0), new THREE.Vector3(5, 1.15, 0), col, hex);
-      silk.stick(5, 0, 0, 0, true, col, hex);
-      silk.stick(5, 0, 0, 0, false, col, hex);
+      silk.stick(5, 0, true, col);
       silk.fly(1, 0, 0, 4, 0, 0.5, false, col, hex, 0);
       silk.land(4, 0, 1.8, false, col, hex);
       silk.land(4, 0, 1.8, true, col, hex);
-      silk.touch(4, 0, col, hex);
-      silk.guard(1, 0, 0, col, hex, dt);
-      silk.tear(1, 0, 0, 3, 0, col);
-      silk.guard(2, 0, 0, col, hex, dt);
+      silk.touch(4, 0);
+      silk.tear(0, 0, 3, 0, col);
       spray.windUp(0, 0, 0, 1, 0.5, col, dt);
       spray.fire(0, 0, 0, 1, 8, 0.44, col, hex);
       spray.frenzy(0, 0, col, hex);
-      // Let go of what is held: a line going slack, a strand and a guard fading (the same materials, kept by the fade).
+      // Let go of what is held: a line going slack, a strand fading (the same materials, kept by the fade).
       silk.frame();
       silk.frame();
     },
