@@ -16,6 +16,7 @@ import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
 import { buildObstacles, emptyInput, kitAbility, magazineOf, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
 import { hasStatus, removeStatus } from "./status.ts";
+import { holdInRings } from "./rings.ts";
 import { recordStats } from "./stats.ts";
 import { TICK_DT } from "./tick.ts";
 import { collide, updateChampion } from "./units.ts";
@@ -193,6 +194,8 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   updateBumpers(ctx);
   updatePortalsAndPads(ctx);
   updateObstacles(ctx);
+  // Whoever a ring holds stays inside it, however it moved this tick (rings.ts).
+  holdInRings(ctx);
   state.units.forEach((u, i) => {
     if (u.kind !== "champion") return;
     u.vx = (u.x - before[i]!.x) / dt;
@@ -200,6 +203,8 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   });
   updateProjectiles(ctx);
   updateGrounds(ctx);
+  // A whirl's drag happens in updateGrounds: inside the ring all the same.
+  holdInRings(ctx);
   updateZones(ctx);
   updateDomes(ctx);
   if (state.phase === "fight") {

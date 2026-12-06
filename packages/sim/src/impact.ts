@@ -14,7 +14,8 @@ import { championById, companionOf, unitById, type Forced, type Unit } from "./s
 import { applyStatuses, barbStacks, removeStatus, statusTime } from "./status.ts";
 
 /** A solid thing as an event names it. */
-export const solidId = (s: Solid): SolidId => (s.what === "obstacle" ? { kind: "obstacle", id: s.obstacle.id } : s.what === "unit" ? { kind: "unit", id: s.unit.id } : { kind: "wall", id: -1 });
+export const solidId = (s: Solid): SolidId =>
+  s.what === "obstacle" ? { kind: "obstacle", id: s.obstacle.id } : s.what === "unit" ? { kind: "unit", id: s.unit.id } : s.what === "ring" ? { kind: "ring", id: s.ring.id } : { kind: "wall", id: -1 };
 
 /**
  * A shove (or a drag that slams) has run `t` into something solid: `c`, with `t` already set back beside it. The shove
@@ -94,11 +95,11 @@ export function pressStrike(ctx: Ctx, t: Unit, c: Contact): void {
  * What a thrown body does to what it is thrown into, slam or bump (rules.impact). An obstacle is hurt if it can break
  * (a crate, a wooden barrier, a raised wall), and one that moves is sent off the way the body was going, credited to
  * the shover. A unit lying as cover takes the same blow, as a wall that can break does; a jar that spills, thrown into
- * by its own side, breaks and spills instead (the roll command's `spill`). The arena wall takes nothing.
+ * by its own side, breaks and spills instead (the roll command's `spill`). The arena wall and a ring take nothing.
  */
 function strike(ctx: Ctx, c: Contact, f: Forced, source: Unit | null): void {
   const s = c.solid;
-  if (s.what === "wall") return;
+  if (s.what === "wall" || s.what === "ring") return;
   if (s.what === "unit") {
     const owner = championById(ctx.state, s.unit.owner);
     // Its own side's throw into its own companion (not into an effigy the same champion raised).

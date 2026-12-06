@@ -1,28 +1,28 @@
-// Adrift: a small moon swells in her hand through the wind-up. The shot is a soft ball of light trailed by a few wisps
-// that sway as in water, nearly transparent, dust rising behind it. The adrift hang in a bubble of moonlight over a
-// halo on the floor whose one bright crescent turns slowly, dust rising from the floor to their feet: they do not
-// stand, they float. When it ends the bubble pops softly.
+// Moonring: a small moon swells in her hand through the wind-up. The shot is a soft ball of light trailed by a few
+// wisps that sway as in water, nearly transparent, dust rising behind it. Where it lands a low wall of moonlight rises
+// in a ring round the enemy (state.rings): what holds them in, drawn where it stands, dust rising along its foot. It
+// sinks away when the hold is over.
 
 import * as THREE from "three";
 import type { Ability, AbilitySlot } from "@smash/content";
-import { hasStatus, statusTime, type Projectile, type SimEvent } from "@smash/sim";
+import { statusTime, unitById, type Projectile, type SimEvent } from "@smash/sim";
 import { TAU, rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
-import { MoonGlow, SILVER, WHITE, P0, aim, drop, dust, flare, flowTrail, gather, halo, mats, set, shell, stain, under, wave, easeOut, type Fm, type Strip } from "./parts.ts";
+import { GLOWS, MoonGlow, SILVER, WHITE, P0, aim, drop, dust, flare, flowTrail, gather, ringWall, setRing, stain, wave, type RingWall, type Strip } from "./parts.ts";
 import { aimDir, codeOf, count, hand, kitHas, unitOf, type Kit, type Part } from "./own.ts";
 
-const CODE = "lune_adrift";
+const CODE = "lune_moonring";
 const SLOT: AbilitySlot = "e";
 const SHOT_Y = 1.15;
 /** The ball: its glow (m) in flight, in her hand from `hand0` to `hand1` over the wind-up. */
 const BALL = { size: 1.0, core: 0.35, hand0: 0.3, hand1: 0.9 };
 /** Its wisps: width (m), gain, longest (m), the sway (m) and its frequency along the tail. */
 const TAIL = { width: 0.45, gain: 0.35, len: 2.6, wave: 0.12, waveF: 2.6 };
-/** The bubble: radius (m), stretched up, its middle's height, strength, fade in (s); the pop (s, growth). */
-const BUBBLE = { r: 1.0, tall: 1.3, y: 1.05, a: 0.26, in: 0.1, pop: 0.12, grow: 0.36 };
-/** The halo on the floor: radius (m), strength, its dark pass, fade in and out (s), turn (rad/s). */
-/** The halo's ring stands `out` m outside the body, clear of its team ring (the ring is at 0.78 of the halo's radius). */
-const HALO = { out: 0.45, ring: 0.78, a: 0.5, under: 0.9, in: 0.12, fade: 0.2, spin: 1.6 };
+/**
+ * The ring's wall: how far out its box reaches past the ring (m), how high (m), steps marched (Collapse's: one program
+ * for both), its width (m), gain, roughness and rise; how long it takes to rise and to sink (s).
+ */
+const WALL = { pad: 0.5, h: 0.8, steps: 28, w: 0.35, gain: 0.26, rough: 0.35, rise: 0.8, up: 0.15, down: 0.2 };
 
 interface Shot {
   head: MoonGlow;
@@ -30,18 +30,19 @@ interface Shot {
   seen: boolean;
 }
 
-interface Float {
-  bubble: Fm;
-  halo: Fm;
+interface Held {
+  wall: RingWall;
   t: number;
   x: number;
   z: number;
+  r: number;
+  seen: boolean;
 }
 
-export class Adrift implements Part {
+export class Moonring implements Part {
   private readonly shots = new Map<number, Shot>();
   private readonly hands = new Map<number, { g: MoonGlow; seen: boolean }>();
-  private readonly floats = new Map<number, Float>();
+  private readonly rings = new Map<number, Held>();
   private readonly v = new THREE.Vector3();
   private readonly d = new THREE.Vector3();
 
@@ -121,55 +122,41 @@ export class Adrift implements Part {
         this.hands.delete(id);
       } else h.seen = false;
     }
-    // The adrift: a bubble, a halo turning under them, dust rising to their feet.
-    const on = new Set<number>();
-    for (const u of c.state.units) {
-      if (u.dead || !hasStatus(u, "adrift")) continue;
-      on.add(u.id);
-      let f = this.floats.get(u.id);
-      if (!f) {
-        f = { bubble: shell(), halo: under(halo((u.radius + HALO.out) / HALO.ring), HALO.under), t: 0, x: u.x, z: u.z };
-        f.bubble.scale.set(BUBBLE.r, BUBBLE.r * BUBBLE.tall, BUBBLE.r);
-        kit.group.add(f.bubble, f.halo);
-        this.floats.set(u.id, f);
+    // The rings: a wall of moonlight round where each stands, rising, held, sinking as the hold runs out.
+    for (const ring of c.state.rings) {
+      let h = this.rings.get(ring.id);
+      if (!h) {
+        const wall = ringWall(ring.radius + WALL.pad, WALL.h, WALL.steps, { rough: WALL.rough, rise: WALL.rise, pal: GLOWS });
+        wall.position.set(ring.x, 0, ring.z);
+        kit.group.add(wall);
+        h = { wall, t: 0, x: ring.x, z: ring.z, r: ring.radius, seen: true };
+        this.rings.set(ring.id, h);
+        wave(kit, ring.x, ring.z, ring.radius * 0.4, ring.radius, 0.3, 0.3, 0.6);
       }
-      f.t += dt;
-      const p = c.pos(u);
-      f.x = p.x;
-      f.z = p.z;
-      const seen = !c.hidden.has(u.id);
-      f.bubble.visible = f.halo.visible = seen;
-      if (!seen) continue;
-      const left = statusTime(u, "adrift");
-      f.bubble.position.set(p.x, BUBBLE.y, p.z);
-      set(f.bubble, "uA", BUBBLE.a * Math.min(1, f.t / BUBBLE.in));
-      f.halo.position.set(p.x, 0.05, p.z);
-      set(f.halo, "uA", HALO.a * Math.min(1, f.t / HALO.in) * Math.min(1, left / HALO.fade));
-      set(f.halo, "uRot", f.t * HALO.spin);
-      if (dt > 0 && count(42, dt)) {
+      h.seen = true;
+      h.t += dt;
+      const t = unitById(c.state, ring.target);
+      const left = t ? statusTime(t, "ringed") : 0;
+      setRing(h.wall, ring.radius, Math.min(1, h.t / WALL.up) * Math.min(1, left / WALL.down), WALL.w, WALL.gain, c.time);
+      if (dt > 0 && count(36, dt)) {
         const a = rand(0, TAU);
-        dust(kit, p.x + Math.cos(a) * 0.75, 0.08, p.z + Math.sin(a) * 0.75, { spd: 0, vy: 0.7, drag: 0.5, life: 0.7, size: 0.13, col: SILVER });
+        dust(kit, ring.x + Math.cos(a) * ring.radius, 0.08, ring.z + Math.sin(a) * ring.radius, { spd: 0, vy: 0.8, drag: 0.5, life: 0.6, size: 0.13, col: SILVER });
       }
     }
-    for (const [id, f] of this.floats) {
-      if (on.has(id)) continue;
-      const seen = f.bubble.visible;
-      drop(f.halo);
-      this.floats.delete(id);
-      if (!seen) {
-        drop(f.bubble);
+    for (const [id, h] of this.rings) {
+      if (h.seen) {
+        h.seen = false;
         continue;
       }
-      // The bubble pops softly; they settle.
-      const b = f.bubble;
-      kit.fade(b, mats(b), BUBBLE.pop, (k) => {
-        const s = 1 + BUBBLE.grow * easeOut(k);
-        b.scale.set(BUBBLE.r * s, BUBBLE.r * BUBBLE.tall * s, BUBBLE.r * s);
-        set(b, "uA", 0.45 * (1 - k));
-      });
-      wave(kit, f.x, f.z, 0.5, 1.6, 0.3, 0.2, 0.4);
-      dust(kit, f.x, 1.2, f.z, { n: 18, spd: 2.5, vy: 0.4, life: 0.6, col: WHITE });
+      this.dropRing(id, h);
+      dust(kit, h.x, 0.3, h.z, { n: 12, spd: 1.8, vy: 0.4, life: 0.5, col: WHITE });
     }
+  }
+
+  private dropRing(id: number, h: Held): void {
+    drop(h.wall);
+    h.wall.geometry.dispose();
+    this.rings.delete(id);
   }
 
   private dropShot(id: number, s: Shot): void {
@@ -182,16 +169,12 @@ export class Adrift implements Part {
     for (const [id, s] of this.shots) this.dropShot(id, s);
     for (const h of this.hands.values()) h.g.dispose();
     this.hands.clear();
-    for (const f of this.floats.values()) {
-      drop(f.bubble);
-      drop(f.halo);
-    }
-    this.floats.clear();
+    for (const [id, h] of this.rings) this.dropRing(id, h);
   }
 
   warm(): void {
     const kit = this.kit;
-    kit.group.add(new MoonGlow(BALL.size, BALL.core).group, flowTrail(TAIL.width, TAIL.gain, 0.25), shell(), under(halo(1), HALO.under));
+    kit.group.add(new MoonGlow(BALL.size, BALL.core).group, flowTrail(TAIL.width, TAIL.gain, 0.25), ringWall(1, WALL.h, WALL.steps, { rough: WALL.rough, rise: WALL.rise, pal: GLOWS }));
     stain(kit, 0, 0, 0.75, 1.25, 0.22);
   }
 }

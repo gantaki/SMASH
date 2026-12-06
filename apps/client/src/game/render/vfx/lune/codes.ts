@@ -13,8 +13,8 @@ export const LUNE_CODES = {
   lune_drift: { on: ["kit"], module: "lune/Drift.ts" },
   /** A low smooth wall of tide rushing out, a dome of moonlight that turns shots away (lune/Repulse.ts). */
   lune_repulse: { on: ["kit"], module: "lune/Repulse.ts" },
-  /** A soft ball of light with a tail of drifting wisps; the adrift float in a bubble over a halo, dust rising to their feet (lune/Adrift.ts). */
-  lune_adrift: { on: ["kit"], module: "lune/Adrift.ts" },
+  /** A soft ball of light with a tail of drifting wisps; a low wall of moonlight rises in a ring round the enemy it holds (lune/Moonring.ts). */
+  lune_moonring: { on: ["kit"], module: "lune/Moonring.ts" },
   /** A pale half-lit moon; its pull drawn on the floor as tide flowing inward, rings closing, dust and crates drawn in (lune/Moon.ts). */
   lune_moon: { on: ["kit"], module: "lune/Moon.ts" },
   /** A spiral of moonlight, a wall of tide closing in, a column rising; the collapse throws the wall out (lune/Collapse.ts). */

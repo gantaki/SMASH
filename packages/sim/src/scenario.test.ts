@@ -1824,9 +1824,9 @@ describe("Lune", () => {
   const repulse = lune.abilities.q!;
   const fly = lune.abilities.mobility!;
   if (fly.kind !== "hover") throw new Error("expected Lune's Flight");
-  const adrift = lune.abilities.e!;
+  const ring = lune.abilities.e!;
   const collapse = lune.abilities.ultimate!;
-  if (ebb.kind !== "projectile" || repulse.kind !== "nova" || adrift.kind !== "projectile" || collapse.kind !== "groundAoe") throw new Error("unexpected Lune kit");
+  if (ebb.kind !== "projectile" || repulse.kind !== "nova" || ring.kind !== "projectile" || collapse.kind !== "groundAoe") throw new Error("unexpected Lune kit");
   const crateAt = (s: Scene, x: number, z: number) => {
     const c = s.state.obstacles.find((o) => o.kind === "crate")!;
     c.x = x;
@@ -1965,21 +1965,68 @@ describe("Lune", () => {
     expect(crate!.pusherTeam).toBe(s.a.team);
   });
 
-  it("Adrift holds the enemy where it is, and the next shove carries it half as far again", () => {
-    const s = scene("lune", "grakk");
-    place(s.a, -4.5, 12);
-    place(s.b, -4.5, 6);
-    s.press(0, "e", -4.5, 6);
-    s.run(adrift.castTime! + 0.4);
-    expect(hasStatus(s.b, "adrift")).toBe(true);
-    s.inputs[1].move = { x: 1, z: 0 };
-    s.run(0.2);
-    expect(s.b.x).toBeCloseTo(-4.5, 1);
-    s.inputs[1].move = { x: 0, z: 0 };
-    const z0 = s.b.z;
-    knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a);
-    s.run(0.3);
-    expect(z0 - s.b.z).toBeCloseTo((2 * 1.5), 1);
+  describe("Moonring", () => {
+    if (!ring.onHit.ring) throw new Error("expected Moonring to raise a ring");
+    const spec = ring.onHit.ring;
+    const held = ring.onHit.status!.find((x) => x.id === "ringed")!;
+    /** Lune at (-4.5, 12) rings Grakk at (-4.5, 6). */
+    const ringed = () => {
+      const s = scene("lune", "grakk");
+      place(s.a, -4.5, 12);
+      place(s.b, -4.5, 6);
+      s.press(0, "e", -4.5, 6);
+      const ev = s.run(ring.castTime! + 0.3);
+      return { s, ev };
+    };
+
+    it("rings the enemy where it stands: it walks inside, but not out", () => {
+      const { s, ev } = ringed();
+      expect(hasStatus(s.b, "ringed")).toBe(true);
+      const up = of(ev, "ringHold")[0]!;
+      expect(up.unit).toBe(s.b.id);
+      expect(up.radius).toBe(spec.radius);
+      s.inputs[1].move = { x: 1, z: 0 };
+      s.run(0.6);
+      // Walked to the edge and held there.
+      expect(Math.hypot(s.b.x - up.x, s.b.z - up.z)).toBeCloseTo(spec.radius - s.b.radius, 2);
+      s.inputs[1].move = { x: 0, z: 0 };
+    });
+
+    it("turns a shove into its edge into a slam, in the open", () => {
+      const { s } = ringed();
+      const ev = (() => {
+        knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.a);
+        return s.run(0.3);
+      })();
+      const slam = of(ev, "slam")[0];
+      expect(slam?.into.kind).toBe("ring");
+      expect(hasStatus(s.b, "stun")).toBe(true);
+    });
+
+    it("lets go of one put far outside it all at once (a portal, a Fold Over), rather than pulling it back", () => {
+      const { s } = ringed();
+      place(s.b, -4.5 + 8, 6);
+      const ev = s.run(TICK_DT * 2);
+      expect(hasStatus(s.b, "ringed")).toBe(false);
+      expect(of(ev, "ringHoldEnd")).toHaveLength(1);
+      expect(s.b.x).toBeCloseTo(-4.5 + 8, 1);
+    });
+
+    it("comes down when its hold is over, and holds nobody else", () => {
+      const { s } = ringed();
+      // Lune walks through where the ring stands.
+      place(s.a, -4.5, 6 + spec.radius + 1);
+      s.inputs[0].move = { x: 0, z: -1 };
+      s.run(0.5);
+      expect(s.a.z).toBeLessThan(6 + spec.radius - 1);
+      s.inputs[0].move = { x: 0, z: 0 };
+      const ev = s.run(held.duration);
+      expect(of(ev, "ringHoldEnd")).toHaveLength(1);
+      expect(s.state.rings).toHaveLength(0);
+      s.inputs[1].move = { x: 1, z: 0 };
+      s.run(0.8);
+      expect(s.b.x).toBeGreaterThan(-4.5 + spec.radius);
+    });
   });
 
   it("light from her shards carries any shove further, up to the cap", () => {
@@ -2144,6 +2191,76 @@ describe("Lune", () => {
     s.run(ebb.castTime! + 6.5 / ebb.speed);
     const shot = s.state.projectiles.find((p) => p.abilityId === ebb.id)!;
     expect(shot.vx).toBeGreaterThan(0.5);
+  });
+
+  describe("Moonshards caught in the Moon's orbit", () => {
+    const shard = lune.abilities.primary!;
+    if (moon.command.kind !== "well" || !moon.command.orbit) throw new Error("expected a well that holds shots in orbit");
+    if (shard.kind !== "projectile" || !shard.burst) throw new Error("unexpected Moonshard");
+    const well = moon.command;
+    const orbit = moon.command.orbit;
+    const volley = (shard.castTime ?? 0) + (shard.burst.count - 1) * shard.burst.interval;
+    /** Lune at (-4.5, 13), her Moon holding its well at (-4.5, 6) for `time` seconds. */
+    const withMoon = (time: number) => {
+      const s = scene("lune", "grakk", { companions: true });
+      const pet = companionOf(s.state, s.a)!;
+      place(s.a, -4.5, 13);
+      place(s.b, 10, -10);
+      pet.dead = false;
+      pet.respawn = 0;
+      pet.mode = "well";
+      pet.modeTime = time;
+      place(pet, -4.5, 6);
+      return { s, pet };
+    };
+    const circling = (s: Scene) => s.state.projectiles.filter((p) => p.abilityId === shard.id && p.orbit);
+
+    it("go round it at the orbit's radius, long past their range, and fly off when the well closes", () => {
+      const { s, pet } = withMoon(3);
+      s.press(0, "primary", -6, 0);
+      // Well past the time a shard takes to fly its range straight.
+      s.run(volley + 2 * (shard.range / shard.speed) + 0.5);
+      const held = circling(s);
+      expect(held).toHaveLength(shard.burst!.count);
+      for (const p of held) {
+        expect(Math.hypot(p.x - pet.x, p.z - pet.z)).toBeCloseTo(orbit.radius, 1);
+        expect(p.dist).toBeLessThan(p.range);
+      }
+      // The well closes: let go, they fly out their range and are gone.
+      const ev = s.run(3 + shard.range / shard.speed + 0.2);
+      expect(circling(s)).toHaveLength(0);
+      expect(s.state.projectiles.filter((p) => p.abilityId === shard.id)).toHaveLength(0);
+      expect(of(ev, "projectileEnd").filter((e) => e.reason === "expired").length).toBeGreaterThan(0);
+    });
+
+    it("hold no more than the orbit's count; one she fires out of the pull from inside it goes out", () => {
+      // Held open past its own time: three volleys take longer than a well lasts.
+      const { s, pet } = withMoon(10);
+      for (let i = 0; i < 3; i++) {
+        s.press(0, "primary", -6, 0);
+        s.run(shard.cooldown + volley + 0.1);
+      }
+      expect(circling(s)).toHaveLength(orbit.maxShots);
+      // From beside the Moon, shooting away from it.
+      place(s.a, -4.5, 8);
+      s.press(0, "primary", -4.5, 20);
+      s.run(volley + 0.05);
+      const out = s.state.projectiles.filter((p) => p.abilityId === shard.id && !p.orbit);
+      expect(out.length).toBeGreaterThan(0);
+      for (const p of out) expect(p.z).toBeGreaterThan(pet.z + 2);
+    });
+
+    it("hit an enemy the pull holds at its middle", () => {
+      const { s } = withMoon(well.duration);
+      place(s.b, -4.5 + 0.8, 6);
+      // Down the line x = -7.5: 3 m wide of the Moon, nowhere near the enemy, until the orbit takes it round.
+      s.press(0, "primary", -7.5, 0);
+      const ev = s.run(volley + 1.5);
+      expect(of(ev, "projectileOrbit").length).toBeGreaterThan(0);
+      expect(of(ev, "projectileEnd").filter((e) => e.reason === "hit").length).toBeGreaterThan(0);
+      expect(s.b.hp).toBeLessThan(s.b.maxHp);
+      expect(statusOf(s.b, "light")).toBeDefined();
+    });
   });
 
   it("Collapse drags enemies to its middle, then throws them out from it", () => {

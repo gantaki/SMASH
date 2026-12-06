@@ -243,6 +243,58 @@ export function updateDomes(ctx: Ctx): void {
   }
 }
 
+/**
+ * A shot of the button its owner's companion's well holds in orbit (the `well` command's orbit): caught when it comes
+ * inside the pull, it closes in to the orbit's radius and goes round the companion the way it was heading, at the
+ * orbit's speed, its range held. When the well closes (or the shot is taken out of the pull, by a portal) it is let go
+ * along its circle, with the range it had left. Returns whether it moved the shot this tick.
+ */
+function orbitStep(ctx: Ctx, p: Projectile): boolean {
+  const { state, dt } = ctx;
+  const credit = unitById(state, p.credit);
+  if (credit?.kind !== "champion") return false;
+  const pet = companionOf(state, credit);
+  const cmd = pet && !pet.dead && pet.mode === "well" ? petCommand(credit) : undefined;
+  const orbit = cmd?.kind === "well" ? cmd.orbit : undefined;
+  if (!pet || cmd?.kind !== "well" || !orbit) {
+    p.orbit = undefined;
+    return false;
+  }
+  const rx = p.x - pet.x;
+  const rz = p.z - pet.z;
+  const r = Math.hypot(rx, rz);
+  if (p.orbit && (p.orbit.around !== pet.id || r >= cmd.radius + p.radius)) p.orbit = undefined;
+  if (!p.orbit) {
+    // Caught: one of the button's own shots, fired by its owner (not one turned to her side), inside the pull and
+    // heading in (one she fires out of it from inside goes out), room left.
+    if (p.owner !== credit.id || p.abilityId == null || r >= cmd.radius || r < 1e-6 || p.vx * rx + p.vz * rz >= 0) return false;
+    const button = getChampion(credit.champion).abilities[orbit.slot];
+    if (!button || (p.abilityId !== button.id && p.abilityId !== button.ex?.id)) return false;
+    let held = 0;
+    for (const q of state.projectiles) if (q.orbit?.around === pet.id) held++;
+    if (held >= orbit.maxShots) return false;
+    // The way round it was heading: the sign of its velocity along the circle's tangent.
+    p.orbit = { around: pet.id, dir: p.vx * rz - p.vz * rx >= 0 ? 1 : -1 };
+    ctx.events.push({ t: "projectileOrbit", id: p.id, unit: pet.id });
+  }
+  // In (or out) to the orbit's radius at up to its speed, and round at its speed.
+  const r1 = r + Math.max(-orbit.speed * dt, Math.min(orbit.speed * dt, orbit.radius - r));
+  const a = Math.atan2(rx, rz) + (p.orbit.dir * orbit.speed * dt) / Math.max(r1, orbit.radius);
+  const nx = pet.x + Math.sin(a) * r1;
+  const nz = pet.z + Math.cos(a) * r1;
+  const mx = nx - p.x;
+  const mz = nz - p.z;
+  const m = Math.hypot(mx, mz);
+  // Heading where it went (what it is let go along, what a shove it carries goes along), at its own speed.
+  if (m > 1e-9) {
+    p.vx = (mx / m) * p.speed;
+    p.vz = (mz / m) * p.speed;
+  }
+  p.x = nx;
+  p.z = nz;
+  return true;
+}
+
 export function updateProjectiles(ctx: Ctx): void {
   const { state, dt } = ctx;
   const cfg = rules.projectile;
@@ -254,9 +306,12 @@ export function updateProjectiles(ctx: Ctx): void {
     const z0 = p.z;
     // Inside a dome of the other team it flies slower (SlowDomeAbility): it covers less ground, and ages as ever.
     const pace = domePace(state, p);
-    p.x += p.vx * dt * pace;
-    p.z += p.vz * dt * pace;
-    p.dist += p.speed * dt * pace;
+    // Circling its owner's Moon it goes round it, its range held; otherwise straight on.
+    if (!orbitStep(ctx, p)) {
+      p.x += p.vx * dt * pace;
+      p.z += p.vz * dt * pace;
+      p.dist += p.speed * dt * pace;
+    }
     portalProjectile(ctx, p);
     // A portal that took it elsewhere this tick: no line was crossed on the way.
     const jumped = Math.hypot(p.x - x0, p.z - z0) > p.speed * dt + 1e-6;
@@ -309,7 +364,7 @@ export function updateProjectiles(ctx: Ctx): void {
     const owner = unitById(state, p.owner);
     const credit = unitById(state, p.credit);
     // Inside its owner's companion's well, the shot curves toward its middle (the `well` command's bendDeg).
-    if (credit?.kind === "champion" && owner?.kind === "champion") {
+    if (!p.orbit && credit?.kind === "champion" && owner?.kind === "champion") {
       const pet = companionOf(state, credit);
       const cmd = pet && !pet.dead && pet.mode === "well" ? petCommand(credit) : undefined;
       if (pet && cmd?.kind === "well" && cmd.bendDeg) {
