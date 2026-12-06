@@ -543,7 +543,7 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
   });
 });
 
-describe("immaterial frames meet a catch (ADR 0046)", () => {
+describe("immaterial frames meet a catch (ADR 0047)", () => {
   it("Big Gulp does not swallow Gochu in the middle of his Side Scuttle, and does in its first moment", () => {
     for (const [elapsed, caught] of [
       [0.1, false],

@@ -36,6 +36,7 @@ import { stopSuddenDeath } from "./hazards.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
+import { isImmaterial } from "./immaterial.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
 import { drift, gravityWell, lend } from "./testKinds.ts";
 import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
@@ -2045,8 +2046,10 @@ describe("Lune", () => {
       place(s.a, -4.5, 12);
       place(s.b, -4.5, 6);
       s.press(1, "mobility", -4.5 + 8, 6);
-      s.run(0.15);
+      // In the take-off, before its immaterial frames (ADR 0047): later in the arc nothing takes hold of it.
+      for (let i = 0; i < 60 && !s.b.leap; i++) s.run(TICK_DT);
       expect(s.b.leap).not.toBeNull();
+      expect(isImmaterial(s.b)).toBe(false);
       applyOnHit(ctxOf(s.state), s.b, ring.onHit, s.a, s.b.x, s.b.z, { ground: true });
       expect(s.b.leap).toBeNull();
       s.run(0.6);

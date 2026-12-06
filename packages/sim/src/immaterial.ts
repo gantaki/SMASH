@@ -1,4 +1,4 @@
-// Immaterial frames (ADR 0046): for part of a way out, a champion is not there to be hit. Not a status: they are read
+// Immaterial frames (ADR 0047): for part of a way out, a champion is not there to be hit. Not a status: they are read
 // off the action it is in the middle of (a wind-up, a leap, a dash, a slide) and the ability's ImmaterialSpec, so they
 // begin and end with that action, whatever ends it, and snapshots carry them for free.
 //
@@ -36,5 +36,5 @@ export function immaterialPhase(u: Unit): ImmaterialSpec["phase"] | null {
   return null;
 }
 
-/** Not there to be hit right now (ADR 0046). */
+/** Not there to be hit right now (ADR 0047). */
 export const isImmaterial = (u: Unit): boolean => immaterialPhase(u) !== null;

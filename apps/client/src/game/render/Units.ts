@@ -1182,7 +1182,7 @@ const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: 
 /**
  * How see-through a champion is drawn for this viewer. Veiled: `ghost` for its own side, `shimmer` for an enemy close
  * enough to make it out (when nobody on the viewer's side is that close, the fog hides it: sim `visibleTo`). In its
- * immaterial frames (ADR 0046), for both sides: `gone` as it fades out over a blink's wind-up, `ghost` on a dash that
+ * immaterial frames (ADR 0047), for both sides: `gone` as it fades out over a blink's wind-up, `ghost` on a dash that
  * gets away (a leap needs nothing: it is up in the air). `none` otherwise. Every look but `none` is one program, warmed
  * with the model (GameView.addUnitView): a look changes an opacity, never compiles.
  */

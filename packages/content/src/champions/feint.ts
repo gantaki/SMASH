@@ -76,7 +76,7 @@ export const feint: Champion = {
     mobility: {
       kind: "switch",
       id: "feint.switch",
-      // Immaterial frames (ADR 0046): she fades out over the wind-up, gone after its first moment.
+      // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Switch",
       description: "Fades out for {0.15 s}, *Immaterial*, then trades places with her *Double* and gets a [shield] of {20} for {2 s}. With none out: blinks {6 m}, leaving an image for {1 s} a hit breaks.",

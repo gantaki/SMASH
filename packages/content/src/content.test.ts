@@ -611,7 +611,7 @@ const abilityDistances = (c: Champion, a: Ability): number[] => distancesIn(a.ki
 /** The words of the old distance scale (short range, a wide circle…): a distance is said in metres now (docs/WRITING.md). */
 const OLD_DISTANCE_WORDS = /\b(short|mid|long) range\b|\ba (short|fair) way\b|\b(wide|small) circle\b/i;
 
-describe("immaterial frames (ImmaterialSpec, ADR 0046)", () => {
+describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
   const every = championList.flatMap((c) => Object.values(c.abilities).flatMap((b) => (b ? versions(b) : [])).map((a) => ({ c, a })));
   const framed = every.filter(({ a }) => immaterialOf(a));
 

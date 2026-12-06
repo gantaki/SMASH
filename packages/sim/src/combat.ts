@@ -487,7 +487,7 @@ export function burstDoom(ctx: Ctx, u: Unit, s: StatusState, snuffed: boolean): 
   const source = unitById(ctx.state, s.source) ?? null;
   if (!hurt(ctx, u, s.amount, source, { dot: true, blow: true })) {
     // Outlived: invulnerable, braced or immaterial (a leap, a blink) as it went off, its bearer takes nothing and is
-    // not thrown, and both sides are shown the candle go out (ADR 0046).
+    // not thrown, and both sides are shown the candle go out (ADR 0047).
     if (fighting(ctx) && !u.dead && u.inside < 0 && isInvulnerable(u)) {
       ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, thrown: false, fromX: source?.x ?? u.x, fromZ: source?.z ?? u.z, outlived: true });
     }
@@ -850,7 +850,7 @@ export function removeObstacle(ctx: Ctx, o: Obstacle): void {
  * the team does to that is done to the enemy it stands for (hitEffigy).
  */
 export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
-  // A champion in its immaterial frames is not there to be hit (ADR 0046): a shot flies on through it.
+  // A champion in its immaterial frames is not there to be hit (ADR 0047): a shot flies on through it.
   const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || isEffigy(u)) && !isImmaterial(u));
   if (ctx.state.orb.alive) list.push("orb");
   return list;

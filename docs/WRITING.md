@@ -126,7 +126,7 @@ One word for one thing, in every kit. Add a row when a new mechanic needs one.
 | hold to charge | удерживайте, чтобы зарядить | |
 | channel | поддерживаемое умение | held for its time, ends if interrupted |
 | heals {8 health} | лечится на {8 здоровья} | healing always carries its unit |
-| *Immaterial* in the air / on the way / as she fades out | в воздухе *бесплотен* / на ходу *бесплотен* / пока исчезает, *бесплотна* | immaterial frames (ADR 0046): said once, where the frames are; an EX with the same frames does not repeat it |
+| *Immaterial* in the air / on the way / as she fades out | в воздухе *бесплотен* / на ходу *бесплотен* / пока исчезает, *бесплотна* | immaterial frames (ADR 0047): said once, where the frames are; an EX with the same frames does not repeat it |
 
 ## 9. What the tests hold
 

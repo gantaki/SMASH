@@ -1,4 +1,4 @@
-# ADR 0046: Immaterial frames
+# ADR 0047: Immaterial frames
 
 Status: accepted (6 December 2026, the owner's call: "we make the game for Battlerite's players").
 

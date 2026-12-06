@@ -73,7 +73,7 @@ export const trill: Champion = {
     mobility: {
       kind: "leap",
       id: "trill.flutter",
-      // Immaterial frames (ADR 0046): high in the air: out of reach but for the take-off and the landing.
+      // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
       immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Flutter",
       description: "Leaps up to {7 m}, *Immaterial* in the air. Landing within {2 m} of an ally, both get [haste] {25%} for {1.5 s}.",

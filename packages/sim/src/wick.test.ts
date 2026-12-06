@@ -240,7 +240,7 @@ describe("Hex Candle: a clock over the head", () => {
     expect(s.b.forced).toBeNull();
   });
 
-  it("an invulnerable bearer is not burnt, and not thrown: the candle only goes out (ADR 0046)", () => {
+  it("an invulnerable bearer is not burnt, and not thrown: the candle only goes out (ADR 0047)", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);

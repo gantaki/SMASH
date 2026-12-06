@@ -1025,7 +1025,7 @@ export class GameView {
 
   /**
    * How see-through a champion that is drawn at all is (the fog hides it when it is out of sight): veiled, see-through
-   * for its own side and a shimmer for an enemy close by; in its immaterial frames (ADR 0046), faded out over a blink's
+   * for its own side and a shimmer for an enemy close by; in its immaterial frames (ADR 0047), faded out over a blink's
    * wind-up and see-through on a dash, for both sides. A leap shows its frames by being up in the air.
    */
   private veilLook(u: ChampionUnit): VeilLook {
@@ -2316,7 +2316,7 @@ export class GameView {
           const u = unit(e.unit);
           if (u && this.unseen(state, u)) break;
           if (e.outlived) {
-            // Outlived (invulnerable, or immaterial in a leap or a blink: ADR 0046): the candle only goes out, a thread
+            // Outlived (invulnerable, or immaterial in a leap or a blink: ADR 0047): the candle only goes out, a thread
             // of wax smoke over where it hung, and a soft hiss instead of the blast.
             p.emit(e.x, 2.8, e.z, { n: 14, spd: 1.2, up: 0.9, vy: 0.8, col: WAX[0], col2: WAX[1], life: 0.6, size: 0.35, drag: 2, jit: 0.25 });
             this.sound("cast_cancel", e.x, e.z, 0.5);

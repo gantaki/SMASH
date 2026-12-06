@@ -1,4 +1,4 @@
-// Immaterial frames (ADR 0046): for part of a way out (a leap's arc, a blink's wind-up, a dash that only gets away) a
+// Immaterial frames (ADR 0047): for part of a way out (a leap's arc, a blink's wind-up, a dash that only gets away) a
 // champion is not there to be hit. A shot flies through it, a blast and a ground strike miss it, nothing hurts it (a
 // doom going off included), and no debuff, control or shove takes hold; the take-off and the landing can be hit.
 import { describe, expect, it } from "vitest";
@@ -79,7 +79,7 @@ function midLeap(u: ChampionUnit, t = 1, duration = 2): void {
   u.leap = { slot: "mobility", x0: u.x, z0: u.z, x1: u.x, z1: u.z, t, duration };
 }
 
-describe("immaterial frames (ADR 0046)", () => {
+describe("immaterial frames (ADR 0047)", () => {
   it("cut a leap's arc: the take-off and the landing can be hit, the middle cannot", () => {
     const s = scene("grakk", "pyra");
     const [g] = s.units;

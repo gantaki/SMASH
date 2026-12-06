@@ -227,7 +227,7 @@ export interface CompanionVfx {
 }
 
 /**
- * Immaterial frames (ADR 0046), as Battlerite has them: for part of a way out, its champion is not there to be hit. A
+ * Immaterial frames (ADR 0047), as Battlerite has them: for part of a way out, its champion is not there to be hit. A
  * shot flies through it, a blow, a blast or a ground strike misses it, nothing hurts it (a burn's tick, a zone, a doom
  * going off), and no debuff, control, shove, pull or catch takes hold. Its own side's help still lands.
  *
@@ -488,7 +488,7 @@ export interface ConeAbility extends AbilityCommon {
 
 export interface BlinkAbility extends AbilityCommon {
   kind: "blink";
-  /** Immaterial frames (ADR 0046). */
+  /** Immaterial frames (ADR 0047). */
   immaterial?: ImmaterialSpec;
   maxRange: number;
   /** A blast where the caster arrives: everyone within `radius` of that point takes onHit, thrown away from it. */
@@ -507,7 +507,7 @@ export interface BlinkAbility extends AbilityCommon {
 
 export interface LeapAbility extends AbilityCommon {
   kind: "leap";
-  /** Immaterial frames (ADR 0046). */
+  /** Immaterial frames (ADR 0047). */
   immaterial?: ImmaterialSpec;
   maxRange: number;
   /** Air time in seconds. The caster cannot be hit by ground effects' collision while airborne, but can be damaged. */
@@ -644,7 +644,7 @@ export interface ChargeSpec {
 
 export interface DashAbility extends AbilityCommon {
   kind: "dash";
-  /** Immaterial frames (ADR 0046). */
+  /** Immaterial frames (ADR 0047). */
   immaterial?: ImmaterialSpec;
   /**
    * The charge goes to the aim point: at least `minRange` (however close the cursor is), at most `maxRange`. With a
@@ -747,7 +747,7 @@ export interface GravityWellAbility extends AbilityCommon {
  */
 export interface ScurryAbility extends AbilityCommon {
   kind: "scurry";
-  /** Immaterial frames (ADR 0046). */
+  /** Immaterial frames (ADR 0047). */
   immaterial?: ImmaterialSpec;
   minRange: number;
   maxRange: number;
@@ -778,7 +778,7 @@ export interface ScurryAbility extends AbilityCommon {
  */
 export interface RecoilAbility extends AbilityCommon {
   kind: "recoil";
-  /** Immaterial frames (ADR 0046). */
+  /** Immaterial frames (ADR 0047). */
   immaterial?: ImmaterialSpec;
   distance: number;
   duration: number;
@@ -876,7 +876,7 @@ export interface BuffAbility extends AbilityCommon {
  */
 export interface SwitchAbility extends AbilityCommon {
   kind: "switch";
-  /** Immaterial frames (ADR 0046). */
+  /** Immaterial frames (ADR 0047). */
   immaterial?: ImmaterialSpec;
   maxRange: number;
   image: number;

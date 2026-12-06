@@ -166,7 +166,7 @@ describe("the Press", () => {
     expect(of(ev, "slam").filter((e) => e.unit === s.a.id)).toHaveLength(0);
   });
 
-  it("moves in one immaterial as it reaches it, and strikes it once its frames are over, while it still moves (ADR 0046)", () => {
+  it("moves in one immaterial as it reaches it, and strikes it once its frames are over, while it still moves (ADR 0047)", () => {
     const s = scene();
     place(s.a, 0, 2);
     place(s.b, 13, -2);

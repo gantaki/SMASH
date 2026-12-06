@@ -100,7 +100,7 @@ export const gulp: Champion = {
     mobility: {
       kind: "leap",
       id: "gulp.bellyFlop",
-      // Immaterial frames (ADR 0046): high in the air: out of reach but for the take-off and the landing.
+      // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
       immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Belly Flop",
       description: "Leaps up to {7 m}, mouth full or not, *Immaterial* in the air. The landing hits every enemy within {2.5 m}: {10 damage} and *Knockback* {3 m} away from where he lands.",

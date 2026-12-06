@@ -101,7 +101,7 @@ function strike(ctx: Ctx, axis: "x" | "z", half: number, struck: number[]): void
     const sign = Math.sign(along) || 1;
     if (axis === "x") u.x = sign * limit;
     else u.z = sign * limit;
-    // Immaterial (ADR 0046): the wall moves it in, but strikes it only once its frames are over, if it is still there.
+    // Immaterial (ADR 0047): the wall moves it in, but strikes it only once its frames are over, if it is still there.
     if (struck.includes(u.id) || isImmaterial(u)) continue;
     struck.push(u.id);
     // Slammed already this tick (a shove into this very wall): one slam, not two.

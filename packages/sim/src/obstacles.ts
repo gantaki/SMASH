@@ -52,7 +52,7 @@ export function updateOrbMotion(ctx: Ctx): void {
   }
   if (next <= cfg.hitSpeed || state.phase !== "fight") return;
   for (const t of state.units) {
-    // (One in its immaterial frames is not there to run over, ADR 0046: the orb rolls on through it.)
+    // (One in its immaterial frames is not there to run over, ADR 0047: the orb rolls on through it.)
     if (t.dead || (orb.pusherTeam !== -1 && t.team === orb.pusherTeam) || offGround(t) || isImmaterial(t)) continue;
     if (Math.hypot(t.x - orb.x, t.z - orb.z) >= orb.radius + t.radius) continue;
     const pusher = orb.pusher >= 0 ? (unitById(state, orb.pusher) ?? null) : null;

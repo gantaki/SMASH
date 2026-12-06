@@ -12,7 +12,7 @@ Battlerite gives every champion seven buttons and up to three EX versions.
 |---|---|---|
 | LMB | Basic attack, the energy source | LMB: the same |
 | RMB | The heavy skill-shot, or the support's heal with charges | RMB: the signature skill |
-| Space | Mobility, almost always with a moment of being immaterial | Space: mobility, with immaterial frames on a leap, a blink and a dash that only gets away ([ADR 0046](adr/0046-immaterial-frames.md)) |
+| Space | Mobility, almost always with a moment of being immaterial | Space: mobility, with immaterial frames on a leap, a blink and a dash that only gets away ([ADR 0047](adr/0047-immaterial-frames.md)) |
 | Q | Defence: a counter, a block, a cloak, a shield on an ally | Q: defence |
 | **E** | **Control**: 24 of the 28 E's stun, root, silence, petrify, panic, pull or shove (§2) | **E: control** |
 | R | A second utility on a 15 s cooldown: a team shield, a second escape, a wall, a heavy single blow | R: what the kit puts on the field: a companion, a spirit, a totem (25 energy, 10–15 s) |

@@ -180,7 +180,7 @@ export function endRoll(ctx: Ctx, u: Unit): void {
 }
 
 /**
- * Takes no damage right now: invulnerable, braced, or in its immaterial frames (immaterial.ts, ADR 0046; what can be
+ * Takes no damage right now: invulnerable, braced, or in its immaterial frames (immaterial.ts, ADR 0047; what can be
  * hit leaves those out as well, `hittables`, so a shot flies through instead of being spent).
  */
 export const isInvulnerable = (u: Unit): boolean => hasStatus(u, "invulnerable") || (u.kind === "champion" && !!u.brace) || isImmaterial(u);

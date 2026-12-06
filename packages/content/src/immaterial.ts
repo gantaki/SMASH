@@ -1,6 +1,6 @@
 import type { Ability, ImmaterialSpec } from "./types.ts";
 
-/** The ability kinds that can have immaterial frames (ImmaterialSpec, ADR 0046), by the phase they are cut from. */
+/** The ability kinds that can have immaterial frames (ImmaterialSpec, ADR 0047), by the phase they are cut from. */
 export const IMMATERIAL_PHASES = {
   blink: "windup",
   switch: "windup",

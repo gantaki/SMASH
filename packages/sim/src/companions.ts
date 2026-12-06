@@ -680,7 +680,7 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   c.travel -= step;
   if (ctx.state.phase === "fight") {
     for (const e of enemies) {
-      // (Nor one in its immaterial frames, ADR 0046: it rolls through, and meets it again if it is still there after.)
+      // (Nor one in its immaterial frames, ADR 0047: it rolls through, and meets it again if it is still there after.)
       if (c.rolledOver.includes(e.id) || (e.kind === "champion" && e.leap) || isImmaterial(e)) continue;
       if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
       c.rolledOver.push(e.id);
@@ -1054,7 +1054,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       gx = target.x;
       gz = target.z;
       speed = def.moveSpeed * rules.companion.engageSpeedFactor;
-      // (A target in its immaterial frames, ADR 0046, is not bitten: the bite waits for it.)
+      // (A target in its immaterial frames, ADR 0047, is not bitten: the bite waits for it.)
       if (fight && def.attack.kind === "melee" && c.attackTimer <= 0 && !blocked(c, "basic") && !isImmaterial(target) && Math.hypot(target.x - c.x, target.z - c.z) < c.radius + target.radius + rules.companion.bitePad) {
         hurt(ctx, target, def.attack.damage, c, { from: { x: c.x, z: c.z } });
         ctx.events.push({ t: "companionAttack", unit: c.id, target: target.id, heavy: false, x: target.x, z: target.z });
