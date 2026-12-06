@@ -14,7 +14,7 @@ import { buildAnvilWall, buildIceWall } from "./ArenaWalls.ts";
 import { buildGardenColumn } from "./GardenColumn.ts";
 import { buildIvyWall } from "./IvyWall.ts";
 import { buildHedge } from "./Hedge.ts";
-import { buildWeb, faceWeb, type WebView } from "./WebModel.ts";
+import { buildStake } from "./StakeModel.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
 import { PressWalls } from "./PressWalls.ts";
@@ -48,8 +48,6 @@ interface ObstacleView {
   regrow: number;
   /** Its dust has been thrown up (when the rise begins, after its wait). */
   dusted: boolean;
-  /** A web: turned to the camera every frame, thinned as it is torn. */
-  web?: WebView;
 }
 
 // The arena's palette (docs/ART_STYLE.md §8): quiet, greyed stone and wood, so the champions' colours carry the scene.
@@ -93,9 +91,11 @@ const SNOW_B = rgb("#cfe6f7");
 const CONCRETE_HEIGHT = 3;
 /** Seconds a raised wall takes to come up out of the floor. */
 const WALL_RISE = 0.2;
-/** A web spins open from its middle in this long; torn down to nothing, its silk is this opaque. */
-const WEB_SPIN = 0.18;
-const WEB_TORN = 0.35;
+/** A stake is driven the last of this far into the floor over STAKE_DRIVE seconds as it lands; battered, its iron darkens to this. */
+const STAKE_SINK = 0.35;
+const STAKE_DRIVE = 0.08;
+const STAKE_FRESH = new THREE.Color(0x34343a);
+const STAKE_WORN = new THREE.Color(0x141416);
 /**
  * A new round (World.rebuild): what was broken or moved in the last one comes back up out of the floor, the middle
  * first: `time` seconds to rise, each waiting up to `stagger` more by how far out it stands; `moved` meters off its
@@ -402,12 +402,6 @@ export class World {
     }
   }
 
-  /** Where the camera is (its live position), for what is drawn turned to it: a web. */
-  private eye: THREE.Vector3 | null = null;
-  setEye(eye: THREE.Vector3): void {
-    this.eye = eye;
-  }
-
   /** Builds the model of an obstacle: the arena's own at the start, a raised wall when it appears. */
   private addObstacle(o: Obstacle): ObstacleView {
     const { dark, metal, coalMat } = this;
@@ -532,13 +526,12 @@ export class World {
         lip.position.z = side * (o.halfDepth + 0.04);
       }
       g.rotation.y = -o.rot;
-    } else if (o.kind === "web") {
-      // Silk across the throw (WebModel.ts): spun open from its middle, thinned as it is torn.
-      const web = buildWeb(o.halfWidth);
-      g.add(web.group);
-      view.web = web;
-      g.rotation.y = -o.rot;
-      view.rise = WEB_SPIN;
+    } else if (o.kind === "stake") {
+      // An iron post driven into the floor (StakeModel.ts): its last few centimetres go in as it lands.
+      const stake = buildStake();
+      g.add(stake.group);
+      view.mat = stake.iron;
+      view.rise = STAKE_DRIVE;
     } else if (o.kind === "bumper") {
       // A squat drum with a bright rubber band: reads as "bounces", not as cover.
       const band = glowing(0xff5fa8, 0xd1407a, 0.5);
@@ -744,16 +737,12 @@ export class World {
         continue;
       }
       v.age += dt;
-      if (o.kind === "web") {
+      if (o.kind === "stake") {
         v.rise = Math.max(0, v.rise - dt);
-        const open = 1 - v.rise / WEB_SPIN;
-        v.group.scale.set(open, 1, 1);
-        const sway = v.hit > 0 ? rand(-0.05, 0.05) : 0;
-        v.group.position.set(o.x + sway, 0, o.z + sway);
-        if (v.web) {
-          for (const f of v.web.fades) f.mat.opacity = f.full * (WEB_TORN + (1 - WEB_TORN) * k);
-          if (this.eye) faceWeb(v.web, this.eye);
-        }
+        v.mat?.color.copy(STAKE_FRESH).lerp(STAKE_WORN, 1 - k);
+        // A blow rings it: a shiver at the top, not a slide along the floor.
+        v.group.rotation.set(v.hit > 0 ? rand(-0.03, 0.03) : 0, 0, v.hit > 0 ? rand(-0.03, 0.03) : 0);
+        v.group.position.set(o.x, STAKE_SINK * (v.rise / STAKE_DRIVE), o.z);
         continue;
       }
       if (o.kind === "wall" && v.mat) {

@@ -11,6 +11,7 @@ import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim 
 import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
+import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
 import type { Particles } from "./Particles.ts";
 import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
@@ -29,6 +30,8 @@ export interface Pose {
 const FLASH_TIME = 0.12;
 /** How high a floating champion hangs above the ground. */
 const HOVER_HEIGHT = 0.9;
+/** A thrown stake's arc: how high it goes over its middle, by how far it is thrown (m), at most. */
+const STAKE_ARC = { base: 0.6, perMeter: 0.3, max: 3 };
 /** How high a perched champion sits (status `perch`): about the top of a wall. */
 const PERCH_HEIGHT = 1.5;
 /** A champion held overhead by another (a grab): how high it is lifted, how fast it comes up, how fast it turns. */
@@ -1189,6 +1192,8 @@ const VEIL_OPACITY: Record<VeilLook, number> = { none: 1, ghost: 0.35, shimmer: 
 
 export class ChampionView {
   readonly root = new THREE.Group();
+  /** Perched on something with a top of its own (a stake): how high that top is; null, a wall's PERCH_HEIGHT. Set by GameView. */
+  perchTop: number | null = null;
   private veilLook: VeilLook = "none";
   /** Where the off-hand prop rests; it pushes forward from there on a bash or a counter. */
   private readonly shieldZ: number;
@@ -1628,7 +1633,7 @@ export class ChampionView {
     // Off the ground: the arc of a leap, or floating.
     const hoverLeft = statusTime(u, "hover");
     // (Up on a perch, status `perch`: lifted to the top of what the line stuck to, and still.)
-    const floating = hoverLeft > 0 ? HOVER_HEIGHT * Math.min(1, hoverLeft / 0.2) + Math.sin(time * 5) * 0.08 : hasStatus(u, "perch") ? PERCH_HEIGHT : 0;
+    const floating = hoverLeft > 0 ? HOVER_HEIGHT * Math.min(1, hoverLeft / 0.2) + Math.sin(time * 5) * 0.08 : hasStatus(u, "perch") ? (this.perchTop ?? PERCH_HEIGHT) : 0;
     this.lift += (floating - this.lift) * Math.min(1, dt * 14);
     // Held overhead by a champion who grabbed it: up over its carrier's head (its own state says so: `forced`).
     const carried = !u.dead && u.forced?.kind === "carry";
@@ -1923,6 +1928,9 @@ export class CompanionView {
   private circle?: { line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; floor: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; closing: THREE.Mesh };
   /** An effigy's thread along the floor to the champion it stands for (tether). */
   private thread?: THREE.Mesh;
+  /** A stake in flight: what turns it end over end, and where it was thrown from (seen first), for its arc. */
+  private spinner?: THREE.Group;
+  private thrownFrom: { x: number; z: number } | null = null;
 
   /** `kind` is the companion's id in content: it picks the model. */
   constructor(
@@ -2217,14 +2225,15 @@ export class CompanionView {
       this.halo.scale.setScalar(0.68);
       this.halo.position.y = 0.55;
       body.add(this.halo);
-    } else if (kind === "web") {
-      // A placeholder: a wound ball of silk with a loose thread trailing, thrown and gone; what stays is the web.
-      const { M, add } = builder(body, this.mats);
-      const silk = M(0xf0dcae);
-      add(G.sphere, silk, 0, 0, 0, [0.3, 0.28, 0.3]);
-      add(new THREE.TorusGeometry(0.29, 0.03, 6, 16), M(0xd9c492), 0, 0, 0).rotation.x = 0.6;
-      add(new THREE.TorusGeometry(0.29, 0.03, 6, 16), M(0xd9c492), 0, 0, 0).rotation.y = 1.2;
-      body.position.y = 1;
+    } else if (kind === "stake") {
+      // The stake in flight, the same one that will stand (StakeModel.ts): turned end over end about its middle, so
+      // that it comes down foot first. Thrown and gone; what stays is the obstacle.
+      const spinner = new THREE.Group();
+      const stake = buildStake();
+      stake.group.position.y = -STAKE_MIDDLE;
+      spinner.add(stake.group);
+      body.add(spinner);
+      this.spinner = spinner;
     } else if (kind === "crane") {
       // A paper crane (a placeholder): a folded diamond of a body, a long neck with a bent beak, a pointed tail and two
       // flat wings that beat slowly. It hangs over its gate; the gate itself is drawn on the floor (Fx.ts).
@@ -2362,7 +2371,10 @@ export class CompanionView {
   /** `line`: who holds it on his line, for Rosmar's Anchor (anchorLay.ts). */
   update(c: CompanionUnit, pose: Pose, time: number, dt: number, line?: AnchorLine | null): void {
     this.root.visible = !c.dead;
-    if (c.dead) return;
+    if (c.dead) {
+      this.thrownFrom = null;
+      return;
+    }
     this.flashT = Math.max(0, this.flashT - dt);
     this.bite = Math.max(0, this.bite - dt);
     this.root.position.set(pose.x, 0, pose.z);
@@ -2626,10 +2638,17 @@ export class CompanionView {
       }
       return;
     }
-    if (this.kind === "web") {
-      // Tumbling as it flies.
-      this.body.rotation.x += dt * 9;
-      this.body.rotation.z += dt * 5;
+    if (this.spinner) {
+      // An arc from where it was thrown to where it goes in, one turn end over end on the way: upright in his hand,
+      // upright as it lands, its foot on the floor.
+      const from = (this.thrownFrom ??= { x: pose.x, z: pose.z });
+      const total = Math.hypot(c.tx - from.x, c.tz - from.z);
+      const left = Math.hypot(c.tx - pose.x, c.tz - pose.z);
+      const p = total > 0.05 ? Math.min(1, Math.max(0, 1 - left / total)) : 1;
+      const high = Math.min(STAKE_ARC.max, STAKE_ARC.base + STAKE_ARC.perMeter * total);
+      this.body.position.y = STAKE_MIDDLE + 4 * high * p * (1 - p);
+      if (total > 0.05) this.body.rotation.y = Math.atan2(c.tx - from.x, c.tz - from.z);
+      this.spinner.rotation.x = (1 - p) * Math.PI * 2;
       return;
     }
     if (this.kind === "crane") {

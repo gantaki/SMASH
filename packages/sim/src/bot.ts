@@ -160,8 +160,8 @@ const MELT_REACH = 3.5;
 const LINE_MIN = 5;
 /** A leap's second press is kept for the way out until this little of its window is left, while the landing's strike is unspent. */
 const RECAST_LAST = 0.4;
-/** A web is thrown this far behind the enemy: a wall at their back for the line and the leap, and in their way out. */
-const WEB_BEHIND = 1.5;
+/** A stake is thrown this far behind the enemy: a wall at their back for the line and the leap, and in their way out. */
+const STAKE_BEHIND = 1.5;
 /** A frenzy (a buff that shuts every other button) is started this close to the enemy, and no further. */
 const FRENZY_REACH = 4;
 /**
@@ -307,7 +307,7 @@ function throughGate(state: MatchState, b: ChampionUnit, t: Target, pair: Gate, 
 
 /**
  * Where to throw a line that reels the bot in (ProjectileAbility.tether) so that a leap from the perch reaches the
- * enemy: the nearest point of a tall obstacle (a web among them) the line would meet first, within
+ * enemy: the nearest point of a tall obstacle (a stake among them) the line would meet first, within
  * `jump` meters of the enemy and nearer to them than the bot is. Null when there is no such wall.
  */
 function lineSpot(state: MatchState, b: ChampionUnit, p: Vec2, range: number, jump: number): Vec2 | null {
@@ -332,7 +332,7 @@ function lineSpot(state: MatchState, b: ChampionUnit, p: Vec2, range: number, ju
       const lz = Math.max(-o.halfDepth, Math.min(o.halfDepth, -(p.x - o.x) * si + (p.z - o.z) * co));
       at = { x: o.x + lx * co - lz * si, z: o.z + lx * si + lz * co };
     }
-    consider(at, blocker(state, b, at, undefined, false, true) === o);
+    consider(at, blocker(state, b, at) === o);
   }
   return pick.at;
 }
@@ -1194,8 +1194,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (d < MELT_REACH) return press(cmdSlot, { x: b.x, z: b.z });
         if (d < cmd.maxRange && (blocked(p, "move") || !!p.cast || Math.hypot(p.vx, p.vz) < 1)) return press(cmdSlot, { x: p.x, z: p.z });
       }
-      // A web goes just behind the enemy: in their way out, and a wall at their back for the line and the leap off it.
-      if (cmd.kind === "web" && d > 3 && d + WEB_BEHIND < cmd.maxRange) return press(cmdSlot, { x: p.x + nx * WEB_BEHIND, z: p.z + nz * WEB_BEHIND });
+      // A stake goes just behind the enemy: in their way out, and a wall at their back for the line and the leap off it.
+      if (cmd.kind === "stake" && d > 3 && d + STAKE_BEHIND < cmd.maxRange) return press(cmdSlot, { x: p.x + nx * STAKE_BEHIND, z: p.z + nz * STAKE_BEHIND });
       // A gate pair: the far ring beside the enemy, sent from far enough that the ring left behind is not in the fight.
       if (cmd.kind === "gate" && d > GATE_APART && d < cmd.maxRange) {
         const off = cmd.radius + p.radius + GATE_BESIDE;
@@ -1314,7 +1314,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const controlled = blocked(p, "move") || !!p.forced || !!p.cast;
   // Asleep for a while yet: any damage would wake it. Only a shove into something solid is worth that.
   const asleep = targetIsEnemy && sleeper;
-  // A line that reels the bot in: thrown at a wall (its own web too) a leap away from an enemy who is
+  // A line that reels the bot in: thrown at a wall (its own stake too) a leap away from an enemy who is
   // out of reach. From the perch the leap goes further, and its landing stuns.
   const lineSlot = findSlot(b, (a) => a.kind === "projectile" && !!a.tether);
   const line = lineSlot ? kitAbility(b, lineSlot) : undefined;

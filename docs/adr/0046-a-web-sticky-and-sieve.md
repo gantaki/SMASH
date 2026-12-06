@@ -1,6 +1,6 @@
 # ADR 0046: A web: a body that holds, an obstacle shots pass
 
-Status: accepted and built on 5 December 2026, with Atrax's rework (the owner's call: Web on R, Silk Spray on E, Frenzy on X). Builds on [ADR 0041](0041-solid-bodies-and-strong-shoves.md) (what is solid says what it is made of) and adds to it a fourth `Body`, which `GAME_DESIGN.md` §3 "Adding content" says needs an ADR.
+Status: superseded on 6 December 2026 by [ADR 0047](0047-a-grapple-stake.md) (the web, the `sticky` body and the `sieve` trait are gone). Was accepted and built on 5 December 2026, with Atrax's rework (the owner's call: Web on R, Silk Spray on E, Frenzy on X). Builds on [ADR 0041](0041-solid-bodies-and-strong-shoves.md) (what is solid says what it is made of) and adds to it a fourth `Body`, which `GAME_DESIGN.md` §3 "Adding content" says needs an ADR.
 
 ## Context
 

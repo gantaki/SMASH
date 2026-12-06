@@ -355,7 +355,7 @@ export interface ChampionUnit extends UnitBase {
   past: PastSample[];
 }
 
-/** What a champion perches on: the arena wall or an obstacle (a web among them), by id (-1 for the wall). */
+/** What a champion perches on: the arena wall or an obstacle (a stake among them), by id (-1 for the wall). */
 export interface PerchOn {
   kind: "wall" | "obstacle";
   id: number;
@@ -675,14 +675,12 @@ export interface Obstacle {
  * A furrow cut by a fault line (FaultLineAbility): solid to bodies (walking, dashing, rolling, a slam), not to shots or
  * sight, and passed over by what flies or leaps. It cannot be broken.
  */
-/** What an ability put on the field (a raised wall, a furrow, a web): it stands for its time, and goes for good. */
+/** What an ability put on the field (a raised wall, a furrow, a stake): it stands for its time, and goes for good. */
 export const raised = (o: Obstacle): boolean => o.source !== "";
 
 /** Solid to what is on the ground only (OBSTACLES: `groundOnly`, a furrow): shots, lines and flights pass over it. */
 export const groundOnly = (o: Obstacle): boolean => !!OBSTACLES[o.kind].groundOnly;
 
-/** Stops bodies, not shots or sight (OBSTACLES: `sieve`, a web): a shot flies through it, a line sticks to it. */
-export const sieve = (o: Obstacle): boolean => !!OBSTACLES[o.kind].sieve;
 
 /** A push for shots (NovaAbility.deflect): around its owner, for `time`, enemy shots that come within `radius` are turned away. */
 export interface Deflector {

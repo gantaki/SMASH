@@ -14,7 +14,7 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { companionOf, creditOf, groundOnly, isAirborne, sieve, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
+import { companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -405,12 +405,6 @@ export function updateProjectiles(ctx: Ctx): void {
       if (p.passed.includes(o.id) || groundOnly(o)) continue;
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
-      // A web lets a shot through (a line sticks to it, below): one of the other side tears it as it passes, once.
-      if (sieve(o) && !p.tether) {
-        p.passed.push(o.id);
-        if (!p.encore && unitById(state, o.owner)?.team !== p.team) damageObstacle(ctx, o, damageNow(p));
-        continue;
-      }
       // (A shot only allies catch is stopped by what is solid, and does nothing to it.)
       if (!p.encore) damageObstacle(ctx, o, damageNow(p));
       if (o.kind === "crate" && o.alive && !p.encore) {

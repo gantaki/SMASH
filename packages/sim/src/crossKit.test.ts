@@ -443,7 +443,7 @@ describe("what one kit's control does to a champion in the middle of another kit
     expect(veiledFrom(s.state, 1, g)).toBe(true);
   });
 
-  it("Senba's Crease throws him into his own Web: it holds him as it holds anyone, a root and no stun", () => {
+  it("Senba's Crease throws him into his own Grapple Stake: iron to him as to anyone, a slam", () => {
     const s = scene("latch", "fold");
     const [l, f] = s.c as [ChampionUnit, ChampionUnit];
     place(f, 12, -8);
@@ -451,15 +451,13 @@ describe("what one kit's control does to a champion in the middle of another kit
     l.energy = rules.energy.max;
     s.press(0, "companion", -3, 4.5);
     s.run(1);
-    expect(s.state.obstacles.some((o) => o.kind === "web")).toBe(true);
+    expect(s.state.obstacles.some((o) => o.kind === "stake")).toBe(true);
     place(l, -0.5, 4.5);
     place(f, 5, 4.5);
     s.press(1, "secondary", -10, 4.5);
     const ev = s.run(crease.castTime! + 0.6);
-    expect(ev.some((e) => e.t === "stick" && e.unit === l.id)).toBe(true);
-    expect(ev.some((e) => e.t === "slam" && e.unit === l.id)).toBe(false);
-    expect(hasStatus(l, "root")).toBe(true);
-    expect(hasStatus(l, "stun")).toBe(false);
+    expect(ev.some((e) => e.t === "slam" && e.unit === l.id)).toBe(true);
+    expect(hasStatus(l, "stun")).toBe(true);
     expect(l.x).toBeGreaterThan(-3);
   });
 

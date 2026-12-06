@@ -1,8 +1,8 @@
 // Atrax, the jumping spider (GAME_DESIGN §3): a line that reels him in and a perch on what it stuck to, a leap with a
-// second press that is better off a wall, a counter that vaults, a cone of silk that slows, a web he throws (a wall
-// for everybody, which holds a body thrown into it), and a frenzy. Every landing of his makes the next bite the heavy one.
+// second press that is better off a wall, a counter that vaults, a cone of silk that slows, a stake he throws (an iron
+// post, a wall for everybody), and a frenzy. Every landing of his makes the next bite the heavy one.
 import { describe, expect, it } from "vitest";
-import { anchor, gochu, latch, rules, web, type AbilitySlot } from "@smash/content";
+import { anchor, gochu, latch, rules, stake, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, leapsOffWall, seenBy, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -88,12 +88,12 @@ const wallrunner = pounce.ex!;
 const backflip = latch.abilities.q!;
 const spray = latch.abilities.e!;
 const frenzy = latch.abilities.ultimate!;
-const webCmd = web.command;
+const stakeCmd = stake.command;
 if (
   fang.kind !== "cone" || !fang.empoweredOnHit || dragline.kind !== "projectile" || !dragline.tether || pounce.kind !== "leap" || !pounce.recast || !pounce.offWall ||
-  wallrunner.kind !== "leap" || backflip.kind !== "counter" || !backflip.vault || spray.kind !== "cone" || frenzy.kind !== "buff" || webCmd.kind !== "web"
+  wallrunner.kind !== "leap" || backflip.kind !== "counter" || !backflip.vault || spray.kind !== "cone" || frenzy.kind !== "buff" || stakeCmd.kind !== "stake"
 ) {
-  throw new Error("Atrax's kit changed shape: these tests are written for a cone, a line, a leap with a recast, a counter that vaults, a cone of silk, a web and a frenzy");
+  throw new Error("Atrax's kit changed shape: these tests are written for a cone, a line, a leap with a recast, a counter that vaults, a cone of silk, a stake and a frenzy");
 }
 const tether = dragline.tether;
 const recast = pounce.recast;
@@ -119,18 +119,18 @@ function perchOnWall(s: Scene): SimEvent[] {
   return ev;
 }
 
-// A web thrown from (-7, 4.5) to (-3, 4.5) is spun across the throw: a strip along z through x = -3, clear of the
-// wooden barrier at (0, 6.5) and of the crates.
-const WEB_X = -3;
-const WEB_Z = 4.5;
+// A stake thrown from (-7, 4.5) to (-3, 4.5) is driven in at (-3, 4.5), clear of the wooden barrier at (0, 6.5) and of
+// the crates.
+const STAKE_X = -3;
+const STAKE_Z = 4.5;
 
-/** Throws the Web from (-7, 4.5) to (-3, 4.5) and waits until it stands; returns it. */
-function spinWeb(s: Scene): Obstacle {
-  place(s.a, -7, WEB_Z);
+/** Throws the Grapple Stake from (-7, 4.5) to (-3, 4.5) and waits until it stands; returns it. */
+function driveStake(s: Scene): Obstacle {
+  place(s.a, -7, STAKE_Z);
   s.a.energy = rules.energy.max;
-  s.press(0, "companion", WEB_X, WEB_Z);
-  s.until("webSpin");
-  const w = s.state.obstacles.find((o) => o.kind === "web");
+  s.press(0, "companion", STAKE_X, STAKE_Z);
+  s.until("stakeDrive");
+  const w = s.state.obstacles.find((o) => o.kind === "stake");
   expect(w).toBeDefined();
   return w!;
 }
@@ -616,82 +616,67 @@ describe("Silk Spray: a cone of silk that slows", () => {
   });
 });
 
-describe("Web: a wall he throws", () => {
-  it("is thrown to the point and spun across the throw for its time; the ball is gone, the web stands, then goes", () => {
+describe("Grapple Stake: a wall he throws", () => {
+  it("is thrown to the point and driven in for its time, a round iron post; the thrown one is gone, the stake stands, then goes", () => {
     const s = scene();
-    const w = spinWeb(s);
+    const w = driveStake(s);
     expect(s.a.energy).toBe(rules.energy.max - rules.energy.commandCost);
-    expect(w.x).toBeCloseTo(WEB_X, 0);
-    expect(w.z).toBeCloseTo(WEB_Z, 0);
-    // Across the throw (+x): its long side runs along z.
-    expect(w.halfWidth * 2).toBeCloseTo(webCmd.width);
-    expect(Math.abs(Math.sin(w.rot))).toBeCloseTo(1);
+    expect(w.x).toBeCloseTo(STAKE_X, 0);
+    expect(w.z).toBeCloseTo(STAKE_Z, 0);
+    expect(w.shape).toBe("circle");
+    expect(w.radius).toBeCloseTo(stakeCmd.radius);
+    expect(w.hp).toBe(stakeCmd.hp);
     expect(s.pet.dead).toBe(true);
     expect(s.pet.respawn).toBe(0);
-    const ev = s.run(webCmd.duration + 0.1);
-    expect(s.state.obstacles.some((o) => o.kind === "web")).toBe(false);
+    const ev = s.run(stakeCmd.duration + 0.1);
+    expect(s.state.obstacles.some((o) => o.kind === "stake")).toBe(false);
     expect(of(ev, "wallExpire").map((e) => e.id)).toEqual([w.id]);
   });
 
-  it("one at a time: a second web takes the first one down", () => {
+  it("one at a time: a second stake takes the first one down", () => {
     const s = scene();
-    const first = spinWeb(s);
+    const first = driveStake(s);
     s.a.cooldowns.companion = 0;
     s.a.energy = rules.energy.max;
-    s.press(0, "companion", WEB_X, WEB_Z - 6);
-    s.until("webSpin");
-    const webs = s.state.obstacles.filter((o) => o.kind === "web");
-    expect(webs).toHaveLength(webCmd.maxActive);
-    expect(webs.some((o) => o.id === first.id)).toBe(false);
+    s.press(0, "companion", STAKE_X, STAKE_Z - 6);
+    s.until("stakeDrive");
+    const stakes = s.state.obstacles.filter((o) => o.kind === "stake");
+    expect(stakes).toHaveLength(stakeCmd.maxActive);
+    expect(stakes.some((o) => o.id === first.id)).toBe(false);
   });
 
-  it("lets shots through and is seen through: an enemy bolt flies on to him, and tears the web as it passes", () => {
+  it("stops shots: an enemy bolt at him behind it strikes the stake instead", () => {
     const s = scene("pyra");
-    const w = spinWeb(s);
-    place(s.b, 1, WEB_Z);
-    expect(visibleTo(s.state, 1, s.a)).toBe(true);
-    s.press(1, "primary", -7, WEB_Z);
+    const w = driveStake(s);
+    place(s.b, 1, STAKE_Z);
+    s.press(1, "primary", -7, STAKE_Z);
     const ev = s.run(1.2);
-    expect(damageTo(ev, s.a)).toBeGreaterThan(0);
-    expect(w.hp).toBeLessThan(webCmd.hp);
+    expect(damageTo(ev, s.a)).toBe(0);
+    expect(w.hp).toBeLessThan(stakeCmd.hp);
   });
 
-  it("stops a walker: the enemy cannot walk through it", () => {
+  it("is iron: a body thrown into it is slammed, as into stone", () => {
     const s = scene();
-    spinWeb(s);
+    driveStake(s);
     place(s.a, -10, -4);
-    place(s.b, -1, WEB_Z);
-    s.inputs[1]!.move = { x: -1, z: 0 };
-    s.run(1.5);
-    s.inputs[1]!.move = { x: 0, z: 0 };
-    expect(s.b.x).toBeGreaterThan(WEB_X);
-  });
-
-  it("holds a body thrown into it: a root and a little damage, no stun", () => {
-    const s = scene();
-    spinWeb(s);
-    place(s.a, -10, -4);
-    place(s.b, -0.5, WEB_Z);
+    place(s.b, -1.2, STAKE_Z);
     knock(ctxOf(s.state), s.b, -1, 0, 3.5, 0.2, s.a);
     const ev = s.run(0.4);
-    expect(of(ev, "stick").map((e) => e.unit)).toEqual([s.b.id]);
-    expect(of(ev, "slam")).toEqual([]);
-    expect(hasStatus(s.b, "root")).toBe(true);
-    expect(hasStatus(s.b, "stun")).toBe(false);
-    expect(damageTo(ev, s.b)).toBe(rules.stick.damage);
-    expect(s.b.x).toBeGreaterThan(WEB_X);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(hasStatus(s.b, "stun")).toBe(true);
+    expect(s.b.x).toBeGreaterThan(STAKE_X);
   });
 
   it("takes the Dragline: he perches on it, and comes down when it goes (a landing)", () => {
     const s = scene();
-    const w = spinWeb(s);
-    place(s.a, -9, WEB_Z);
-    s.press(0, "secondary", 0, WEB_Z);
+    const w = driveStake(s);
+    place(s.a, -9, STAKE_Z);
+    s.press(0, "secondary", 0, STAKE_Z);
     s.until("perch");
     expect(s.a.perch).toMatchObject({ kind: "obstacle", id: w.id });
-    expect(s.a.x).toBeLessThan(WEB_X);
-    // Torn down under him.
-    damageObstacle(ctxOf(s.state), w, webCmd.hp);
+    expect(s.a.x).toBeLessThan(STAKE_X);
+    // Broken under him.
+    damageObstacle(ctxOf(s.state), w, stakeCmd.hp);
     const ev = s.run(0.1);
     expect(s.a.perch).toBeNull();
     expect(of(ev, "touchDown")).toHaveLength(1);
@@ -700,10 +685,10 @@ describe("Web: a wall he throws", () => {
 
   it("a Pounce from beside it, aimed away, is off a wall", () => {
     const s = scene();
-    spinWeb(s);
-    place(s.a, WEB_X - 0.15 - latch.stats.radius - 0.2, WEB_Z);
-    expect(leapsOffWall(s.state, { ...s.a, aim: { x: -20, z: WEB_Z } }, pounce)).toBe(true);
-    expect(leapsOffWall(s.state, { ...s.a, aim: { x: 20, z: WEB_Z } }, pounce)).toBe(false);
+    driveStake(s);
+    place(s.a, STAKE_X - stakeCmd.radius - latch.stats.radius - 0.2, STAKE_Z);
+    expect(leapsOffWall(s.state, { ...s.a, aim: { x: -20, z: STAKE_Z } }, pounce)).toBe(true);
+    expect(leapsOffWall(s.state, { ...s.a, aim: { x: 20, z: STAKE_Z } }, pounce)).toBe(false);
   });
 });
 
@@ -775,7 +760,7 @@ describe("Frenzy: every bite heavy, nothing else", () => {
 });
 
 describe("snapshots", () => {
-  it("continues identically from a JSON copy taken on the perch, in a leap's recast window and in a frenzy beside a web", () => {
+  it("continues identically from a JSON copy taken on the perch, in a leap's recast window and in a frenzy beside a stake", () => {
     const moments: ((s: Scene) => void)[] = [
       (s) => void perchOnWall(s),
       (s) => {
@@ -784,10 +769,10 @@ describe("snapshots", () => {
         s.run(0.2);
       },
       (s) => {
-        spinWeb(s);
-        place(s.b, -1, WEB_Z);
+        driveStake(s);
+        place(s.b, -1, STAKE_Z);
         s.a.energy = rules.energy.max;
-        s.press(0, "ultimate", -1, WEB_Z);
+        s.press(0, "ultimate", -1, STAKE_Z);
         s.run(0.3);
         expect(hasStatus(s.a, "frenzy")).toBe(true);
       },
@@ -821,7 +806,7 @@ describe("Atrax's bot", () => {
     expect(input.press).toEqual(["mobility"]);
   });
 
-  it("plays the kit in a match: the line, the leap, the bite, the spray and the web all get used", () => {
+  it("plays the kit in a match: the line, the leap, the bite, the spray and the stake all get used", () => {
     const seen = new Set<string>();
     for (const foe of ["pyra", "grakk"]) {
       const state = createMatch({ testGround: true, seed: 4, mode: "duel", players: [{ champion: "latch", controller: "bot" }, { champion: foe, controller: "bot" }] });

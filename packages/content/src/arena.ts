@@ -81,9 +81,6 @@ export const rules: MatchRules = {
   // Wood gives: a body thrown into a barrier or a crate stumbles off it instead of being stunned. Half a slam's damage,
   // and a slow that is gone by the time a slam's stun would be: enough to land the next shot, not to chain a combo.
   bump: { damage: 5, status: [{ id: "slow", amount: 0.6, duration: 0.6, fading: true }] },
-  // A web holds whoever is thrown into it (December 2026): a root, longer than a slam's stun because it holds less (the
-  // body still casts and strikes, it only cannot walk or leap away), and half a slam's damage.
-  stick: { damage: 5, status: [{ id: "root", duration: 1 }] },
   // minShove: the top of `light` in a description (rich.ts). Every shove a kit has today is 2.5 m or more but Rosmar's
   // Belly Slide (2 m); what is weak is that, a bumper's kick and the far end of Tala's Fanfire.
   impact: { structureDamage: 20, crateImpulse: 4, minShove: 2.25 },
@@ -153,9 +150,9 @@ export const rules: MatchRules = {
 
 /**
  * What a shove that runs into each kind of body ends in (GAME_DESIGN §2.3): what is hard slams (rules.slam), what is
- * soft bumps (rules.bump), what is springy bounces (rules.bumper), what is sticky holds (rules.stick). The one place that says so.
+ * soft bumps (rules.bump), what is springy bounces (rules.bumper). The one place that says so.
  */
-export const BODY_IMPACT: Readonly<Record<Body, Impact>> = { hard: "slam", soft: "bump", springy: "bounce", sticky: "stick" };
+export const BODY_IMPACT: Readonly<Record<Body, Impact>> = { hard: "slam", soft: "bump", springy: "bounce" };
 
 /**
  * What every kind of obstacle is, one row each (ObstacleTraits): what a body thrown into it meets (its Body: stone and
@@ -176,9 +173,9 @@ export const OBSTACLES: Readonly<Record<ObstacleKind, ObstacleTraits>> = {
   hedge: { body: "soft", breaks: false, tall: true, movable: false },
   crate: { body: "soft", breaks: true, tall: false, movable: true },
   bumper: { body: "springy", breaks: false, tall: false, movable: false },
-  // Spun by an ability (Atrax's Web): it holds a body thrown into it, stops walkers and lets shots and sight through
-  // (and is torn by the other side's shots); tall enough to perch on and leap off.
-  web: { body: "sticky", breaks: true, tall: true, movable: false, sieve: true },
+  // Driven in by an ability (Atrax's Grapple Stake): an iron post, slammed into like stone, tall enough to stop shots
+  // and to perch on and leap off; it breaks, as everything an ability puts up does.
+  stake: { body: "hard", breaks: true, tall: true, movable: false },
 };
 
 /** The arena wall, to a body thrown into it. Whether it is spiked is the layout's to say (LayoutConfig.spikedWall). */

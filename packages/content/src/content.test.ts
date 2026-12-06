@@ -476,15 +476,14 @@ describe("champion content", () => {
           expect(cmd.feed.heal, c.companion!.id).toBeLessThanOrEqual(c.companion!.hp);
           expect(cmd.light.base * cmd.duration, c.companion!.id).toBeLessThanOrEqual(rules.healCap.margin);
         }
-        // A web stands longer than the line perches on it, is wide enough to catch a body, and comes down when another
-        // goes up; a body is held by it no longer than free hard control lasts.
-        if (cmd.kind === "web") {
+        // A stake stands, breaks, and comes down when another goes in; it is a post, not a wall: no wider than a body,
+        // so it is cover for little more than one.
+        if (cmd.kind === "stake") {
           expect(cmd.duration, c.companion!.id).toBeGreaterThan(0);
-          expect(cmd.width, c.companion!.id).toBeGreaterThan(c.stats.radius * 2);
-          expect(cmd.thickness, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.radius, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.radius, c.companion!.id).toBeLessThanOrEqual(c.stats.radius);
           expect(cmd.hp, c.companion!.id).toBeGreaterThan(0);
           expect(cmd.maxActive, c.companion!.id).toBeGreaterThanOrEqual(1);
-          for (const st of rules.stick.status) if (st.id === "root") expect(st.duration).toBeLessThanOrEqual(1.2);
         }
         // A mine lies in plain sight before it wakes, for longer than the shortest wind-up of a shove, and its reach
         // is no more than a champion walks in that time: whoever walks away at once is out of it. Its blast
@@ -778,21 +777,9 @@ describe("the wall slam is one rule (§2.3)", () => {
 });
 
 describe("what is solid says what it is to a body thrown into it (Body, §2.3)", () => {
-  it("what is hard slams, what is soft bumps, what is springy bounces, what is sticky holds", () => {
-    expect(BODY_IMPACT).toEqual({ hard: "slam", soft: "bump", springy: "bounce", sticky: "stick" });
+  it("what is hard slams, what is soft bumps, what is springy bounces", () => {
+    expect(BODY_IMPACT).toEqual({ hard: "slam", soft: "bump", springy: "bounce" });
     expect(ARENA_WALL.body).toBe("hard");
-    // A web holds a body without a stun of its own, and hurts less than a slam.
-    expect(rules.stick.damage).toBeLessThan(rules.slam.damage);
-    expect(rules.stick.status.some((x) => x.id === "stun")).toBe(false);
-  });
-
-  it("what lets shots through stops bodies only: a sieve is no low obstacle, no furrow, and is never stone", () => {
-    for (const [kind, traits] of Object.entries(OBSTACLES)) {
-      if (!traits.sieve) continue;
-      expect(traits.groundOnly, kind).toBeFalsy();
-      expect(traits.breaks, kind).toBe(true);
-      expect(traits.body, kind).not.toBe("hard");
-    }
   });
 
   it("what a body sends off is soft, and breaks: nothing hard is thrown about the arena", () => {

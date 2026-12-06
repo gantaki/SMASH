@@ -2,7 +2,7 @@
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
 import { arena, getChampion, rules, type Ability, type AbilitySlot, type CompanionDef, type OnHit } from "@smash/content";
-import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, raiseWall, removeObstacle, targetPos } from "./combat.ts";
+import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, raisePost, removeObstacle, targetPos } from "./combat.ts";
 import { flightPoint, flingOf, heldOnLine, planFlight, type FlingSpec } from "./fling.ts";
 import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
@@ -52,17 +52,15 @@ function leave(ctx: Ctx, c: CompanionUnit): void {
 }
 
 /**
- * A web is spun where its ball came down (the `web` command): an obstacle across the throw, standing for its time
- * (OBSTACLES `web`: it holds a body thrown into it, stops walkers, lets shots through and is torn by the other side's).
- * One more than `maxActive` of its owner's makes the oldest come down.
+ * A stake is driven in where it came down (the `stake` command): a round iron post, standing for its time (OBSTACLES
+ * `stake`: hard, tall, it breaks). One more than `maxActive` of its owner's makes the oldest come down.
  */
-function spinWeb(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: Extract<CompanionDef["command"], { kind: "web" }>): void {
-  const facing = Math.atan2(c.rollX, c.rollZ);
+function driveStake(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: Extract<CompanionDef["command"], { kind: "stake" }>): void {
   // Credited to the command that threw it, as a raised wall is to its ability.
   const source = getChampion(owner.champion).abilities.companion?.id ?? c.id.toString();
-  const o = raiseWall(ctx, owner, source, c.x, c.z, facing, cmd.width / 2, cmd.thickness / 2, cmd.hp, cmd.duration, "web");
-  ctx.events.push({ t: "webSpin", id: o.id, unit: owner.id, x: o.x, z: o.z, rot: o.rot, halfWidth: o.halfWidth, duration: cmd.duration });
-  const mine = ctx.state.obstacles.filter((w) => w.kind === "web" && w.owner === owner.id);
+  const o = raisePost(ctx, owner, source, c.x, c.z, cmd.radius, cmd.hp, cmd.duration, "stake");
+  ctx.events.push({ t: "stakeDrive", id: o.id, unit: owner.id, x: o.x, z: o.z, radius: o.radius, duration: cmd.duration });
+  const mine = ctx.state.obstacles.filter((w) => w.kind === "stake" && w.owner === owner.id);
   for (const old of mine.slice(0, Math.max(0, mine.length - cmd.maxActive))) {
     ctx.events.push({ t: "wallExpire", id: old.id, kind: old.kind, x: old.x, z: old.z });
     removeObstacle(ctx, old);
@@ -121,15 +119,9 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
       t = { x: host.x, z: host.z };
     }
     // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside (a fork too,
-    // and a web, which is spun across the throw: the way from its owner to the point, kept in the roll's direction).
-    if (cmd.kind === "chase" || cmd.kind === "fork" || cmd.kind === "web") t = resolveSolid(state, t.x, t.z, c.radius);
-    if (cmd.kind === "web") {
-      const dx = t.x - owner.x;
-      const dz = t.z - owner.z;
-      const d = Math.hypot(dx, dz);
-      c.rollX = d > 0.05 ? dx / d : Math.sin(owner.face);
-      c.rollZ = d > 0.05 ? dz / d : Math.cos(owner.face);
-    }
+    // and a stake, which is driven in beside what is solid, never into it).
+    if (cmd.kind === "chase" || cmd.kind === "fork") t = resolveSolid(state, t.x, t.z, c.radius);
+    if (cmd.kind === "stake") t = resolveSolid(state, t.x, t.z, cmd.radius);
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
     if (def.flying) {
@@ -948,8 +940,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   let gz = c.z;
   let speed = def.moveSpeed;
   let target: Unit | undefined;
-  // A mine on its way to the point was thrown: it passes over what a walker goes round. So was a fork, and a web.
-  const thrown = def.command.kind === "chase" || def.command.kind === "fork" || def.command.kind === "web";
+  // A mine on its way to the point was thrown: it passes over what a walker goes round. So was a fork, and a stake.
+  const thrown = def.command.kind === "chase" || def.command.kind === "fork" || def.command.kind === "stake";
   const aloft = def.flying || (thrown && c.mode === "go");
 
   switch (c.mode) {
@@ -1015,9 +1007,9 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.modeTime = cmd.closeTime + cmd.duration;
           c.ringed = circled(ctx, c, cmd.radius).map((e) => e.id);
           ctx.events.push({ t: "companionCircle", unit: c.id, x: c.tx, z: c.tz, radius: cmd.radius, closeTime: cmd.closeTime, duration: cmd.duration });
-        } else if (cmd.kind === "web") {
-          // Where it was thrown, the ball is spun into the web, and is gone: what stands is the web.
-          spinWeb(ctx, c, owner, cmd);
+        } else if (cmd.kind === "stake") {
+          // Where it was thrown, the stake is driven in, and the thrown one is gone: what stands is the post.
+          driveStake(ctx, c, owner, cmd);
           return leave(ctx, c);
         } else if (cmd.kind === "gate") {
           // Where it was sent, it hangs: the pair opens under it (surfaces.ts, which follows this mode).

@@ -49,8 +49,8 @@ export function coverTraits(state: MatchState, c: CompanionUnit): SolidTraits {
   return getChampion(owner.champion).companion?.cover ?? UNDECLARED;
 }
 
-/** Hard before sticky before soft before springy: which of two things touched at once a body is taken to have hit. */
-const HARDNESS: Readonly<Record<Body, number>> = { hard: 3, sticky: 2, soft: 1, springy: 0 };
+/** Hard before soft before springy: which of two things touched at once a body is taken to have hit. */
+const HARDNESS: Readonly<Record<Body, number>> = { hard: 2, soft: 1, springy: 0 };
 
 /** Two depths this close are the same depth (numerical). */
 const SAME_DEPTH = 1e-6;

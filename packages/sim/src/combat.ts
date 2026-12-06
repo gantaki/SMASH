@@ -815,7 +815,7 @@ export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
   }
 }
 
-/** Stands a wall (a furrow, a web) up at (x, z), its long side across the direction `facing` (radians). */
+/** Stands a wall (a furrow) up at (x, z), its long side across the direction `facing` (radians). */
 export function raiseWall(
   ctx: Ctx,
   u: ChampionUnit,
@@ -827,19 +827,37 @@ export function raiseWall(
   halfDepth: number,
   hp: number,
   duration: number,
-  kind: Extract<ObstacleKind, "wall" | "furrow" | "web"> = "wall",
+  kind: Extract<ObstacleKind, "wall" | "furrow"> = "wall",
+): Obstacle {
+  // The box's long axis is (cos rot, sin rot); across the facing direction (sin f, cos f) that is rot = -f.
+  const o = putUp(ctx, u, source, kind, x, z, hp, duration, { shape: "box", radius: Math.hypot(halfWidth, halfDepth), halfWidth, halfDepth, rot: -facing });
+  if (kind === "wall") ctx.events.push({ t: "wallRaise", id: o.id, x, z });
+  return o;
+}
+
+/** Drives a round post (a stake) into the floor at (x, z). */
+export function raisePost(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: number, radius: number, hp: number, duration: number, kind: Extract<ObstacleKind, "stake">): Obstacle {
+  return putUp(ctx, u, source, kind, x, z, hp, duration, { shape: "circle", radius, halfWidth: radius, halfDepth: radius, rot: 0 });
+}
+
+/** What an ability puts up on the field (ADR 0016: it breaks, and stands for its time): one obstacle, of its owner's. */
+function putUp(
+  ctx: Ctx,
+  u: ChampionUnit,
+  source: string,
+  kind: ObstacleKind,
+  x: number,
+  z: number,
+  hp: number,
+  duration: number,
+  shape: Pick<Obstacle, "shape" | "radius" | "halfWidth" | "halfDepth" | "rot">,
 ): Obstacle {
   const o: Obstacle = {
     id: ctx.state.nextId++,
     kind,
-    shape: "box",
+    ...shape,
     x,
     z,
-    radius: Math.hypot(halfWidth, halfDepth),
-    halfWidth,
-    halfDepth,
-    // The box's long axis is (cos rot, sin rot); across the facing direction (sin f, cos f) that is rot = -f.
-    rot: -facing,
     alive: true,
     hp,
     maxHp: hp,
@@ -858,11 +876,10 @@ export function raiseWall(
     inPortal: false,
   };
   ctx.state.obstacles.push(o);
-  if (kind === "wall") ctx.events.push({ t: "wallRaise", id: o.id, x, z });
   return o;
 }
 
-/** Takes what an ability raised (a wall, a furrow, a web) off the field for good. */
+/** Takes what an ability raised (a wall, a furrow, a stake) off the field for good. */
 export function removeObstacle(ctx: Ctx, o: Obstacle): void {
   o.alive = false;
   ctx.state.obstacles = ctx.state.obstacles.filter((q) => q !== o);

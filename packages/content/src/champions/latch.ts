@@ -1,4 +1,4 @@
-import { web } from "../companions.ts";
+import { stake } from "../companions.ts";
 import type { StatusSpec } from "../statuses.ts";
 import type { Champion, LeapAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
@@ -14,7 +14,7 @@ const LANDED: readonly StatusSpec[] = [{ id: "empowered", duration: 3 }];
  * A wiry man in the mask and fur of a jumping spider, hooks on his forearms (his fangs). Everyone throws the enemy at a
  * wall; he throws himself off one, and spins his own. The kit is played on walls and on landings: any landing of his
  * (from a Pounce, off a perch, out of the pull of his line, out of a Backflip) makes his next strike a heavy one, and a
- * plain strike is weak. A wall, for him, is something tall, and his Web, which stands wherever he throws it. His
+ * plain strike is weak. A wall, for him, is something tall, and his Grapple Stake, which stands wherever he throws it. His
  * Frenzy is the end of a hunt: every strike heavy, and nothing else to press, so it is for after the enemy has spent
  * their way out (December 2026, the owner's call).
  * A first draft: no playtest and no bot batch yet (GAME_DESIGN §3).
@@ -23,12 +23,12 @@ export const latch: Champion = {
   id: "latch",
   name: "Atrax",
   role: "Spider-masked assassin · melee",
-  blurb: "Everyone throws you at a wall; he spins his own. Perches on his line, pounces off walls and webs, and every landing makes his next strike heavy.",
+  blurb: "Everyone throws you at a wall; he drives his own. Perches on his line, pounces off walls and stakes, and every landing makes his next strike heavy.",
   playable: true,
   stats: { hp: 190, radius: 0.7 },
   color: SILK,
   particles: [PALE, BARK],
-  companion: web,
+  companion: stake,
   bot: { style: "melee", keepRange: { min: 0, max: 2 } },
   abilities: {
     primary: {
@@ -53,7 +53,7 @@ export const latch: Champion = {
       kind: "projectile",
       id: "latch.dragline",
       name: "Dragline",
-      description: "A silk line ({10 m}) sticks to what it hits first. A tall wall or his *Web*: he is pulled up to [perch] on it for {1.5 s}. An enemy: {8 damage}; he lands beside it, [empowered] for {3 s}.",
+      description: "A silk line ({10 m}) sticks to what it hits first. A tall wall: he is pulled up to [perch] on it for {1.5 s}. An enemy: {8 damage}; he lands beside it, [empowered] for {3 s}.",
       icon: "dragline",
       cooldown: 6,
       castTime: 0.4,
@@ -62,7 +62,7 @@ export const latch: Champion = {
       range: 10,
       radius: 0.3,
       onHit: { damage: 8 },
-      // Up to 1.5 s on the wall (only a tall one, a web included, `perchable` in the sim: not a crate); pulled to an enemy he stops
+      // Up to 1.5 s on the wall (only a tall one, a stake included, `perchable` in the sim: not a crate); pulled to an enemy he stops
       // 1.2 m short of it. A stun on the perch knocks him off with no landing.
       tether: { perch: 1.5, stopDistance: 1.2, landed: LANDED },
       visual: { core: PALE, glow: SILK, size: 0.12 },
@@ -133,10 +133,10 @@ export const latch: Champion = {
     },
     companion: {
       kind: "companionCommand",
-      id: "latch.web",
-      name: "Web",
-      description: "Throws a web up to {9 m} that stands {4 m} wide across the throw for {5 s}. It stops bodies, not shots, and enemy shots tear it. Whoever is thrown into it is held: [root].",
-      icon: "web",
+      id: "latch.stake",
+      name: "Grapple Stake",
+      description: "Throws an iron stake up to {9 m} in an arc. It is driven into the floor and stands for {5 s}, {50 health}: a wall that stops bodies and shots.",
+      icon: "stake",
       cooldown: 12,
       energyCost: 25,
       color: SILK,

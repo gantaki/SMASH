@@ -132,7 +132,7 @@ export function updateObstacles(ctx: Ctx): void {
       if (o.opens <= 0) openFurrow(ctx, o);
       continue;
     }
-    // What an ability put on the table (a raised wall, a furrow, a web) stands for its time, then goes.
+    // What an ability put on the table (a raised wall, a furrow, a stake) stands for its time, then goes.
     if (raised(o)) {
       o.temp -= dt;
       if (o.temp <= 0) {

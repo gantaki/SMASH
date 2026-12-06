@@ -105,11 +105,6 @@ export type SimEvent =
    * none).
    */
   | { t: "bump"; unit: number; into: SolidId; x: number; z: number; stacks: number }
-  /**
-   * A body thrown into something sticky (BODY_IMPACT "stick", a web): rules.stick, held where it hit, no stun of its
-   * own. (x, z): the point of contact; `into`: what caught it; `stacks`: quills of the thrower's it drove in (0 when none).
-   */
-  | { t: "stick"; unit: number; into: SolidId; x: number; z: number; stacks: number }
   | { t: "blink"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }
@@ -177,13 +172,13 @@ export type SimEvent =
   | { t: "obstacleVoid"; id: number; kind: ObstacleKind; x: number; z: number }
   /** A wall was raised by an ability. */
   | { t: "wallRaise"; id: number; x: number; z: number }
-  /** A web was spun (the `web` command): obstacle `id`, across the throw (`rot`, the box's), for `duration` seconds. */
-  | { t: "webSpin"; id: number; unit: number; x: number; z: number; rot: number; halfWidth: number; duration: number }
+  /** A stake was driven in (the `stake` command): obstacle `id`, a post of `radius`, for `duration` seconds. */
+  | { t: "stakeDrive"; id: number; unit: number; x: number; z: number; radius: number; duration: number }
   /** The Press's walls warn of their next step (press.ts): they will close in to `half` meters from the centre. */
   | { t: "pressWarn"; half: number }
   /** The Press's walls start moving in. */
   | { t: "pressMove"; half: number }
-  /** What an ability raised (a wall, a furrow, a web) was taken down: its time was up, or a newer one replaced it. */
+  /** What an ability raised (a wall, a furrow, a stake) was taken down: its time was up, or a newer one replaced it. */
   | { t: "wallExpire"; id: number; kind: ObstacleKind; x: number; z: number }
   /** A gravity well opened at (x, z). */
   | { t: "wellOpen"; id: number; unit: number; x: number; z: number; radius: number; duration: number; abilityId: string }

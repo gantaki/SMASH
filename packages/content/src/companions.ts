@@ -354,15 +354,15 @@ export const snuffer: CompanionDef = {
 };
 
 /**
- * Atrax's Web: a ball of silk thrown to a point, spun there into a web across the throw. What stands on the field is
- * the web, an obstacle (OBSTACLES `web`): it stops bodies, not shots or sight, holds a body thrown into it, and is a
- * wall to perch on and leap off, for him and for any other line or leap that asks for one. The ball is gone as the web
- * goes up.
+ * Atrax's Grapple Stake (6 December 2026, the owner's call, in place of the Web): a tall iron post on a silk line,
+ * thrown in an arc and driven into the floor. What stands on the field is the stake, an obstacle (OBSTACLES `stake`):
+ * iron, so a body thrown into it is slammed, it stops shots, and it is a wall to perch on and leap off, for him and for
+ * any other line or leap that asks for one. The thrown stake is gone as it goes in: a man's tool, not a creature.
  */
-export const web: CompanionDef = {
-  id: "web",
-  name: "Web",
-  // The Dragline sticks to it, and a Pounce from it is off a wall (perch.ts: it is tall).
+export const stake: CompanionDef = {
+  id: "stake",
+  name: "Grapple Stake",
+  // The Dragline pulls him up onto it, and a Pounce from it is off a wall (perch.ts: it is tall).
   links: ["secondary", "mobility"],
   hp: 20,
   radius: 0.35,
@@ -372,9 +372,9 @@ export const web: CompanionDef = {
   flying: false,
   follow: { angleDeg: 150, distance: 1.2 },
   attack: { kind: "none" },
-  // 40 health: three or four shots through it tear it down; one web at a time.
-  command: { kind: "web", maxRange: 9, duration: 5, width: 4, thickness: 0.3, hp: 40, maxActive: 1 },
-  color: "#e9dcb8",
+  // A post a body is slammed into, cover for little more than a body: 50 health, a few shots bring it down; one at a time.
+  command: { kind: "stake", maxRange: 9, duration: 5, radius: 0.4, hp: 50, maxActive: 1 },
+  color: "#8c8a86",
 };
 
 /**

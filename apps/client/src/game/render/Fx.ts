@@ -9,7 +9,8 @@ import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "
 import { INTERRUPT, TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
 
 /** Where a web will stand, marked while its ball flies: how wide the line is drawn. */
-const WEB_MARK = 0.5;
+/** Where a thrown stake will go in: a ring this much wider than the post, filling as it gets there. */
+const STAKE_MARK = 0.35;
 /** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */
 const REWIND_LINE = 0.35;
 import { propModel } from "./characters.ts";
@@ -247,6 +248,7 @@ export class Fx {
   private readonly sinks = new Map<number, AreaView>();
   /** Where a commanded companion is about to go: the Boulder's roll, the Hound's pounce. */
   private readonly paths = new Map<number, StripView>();
+  private readonly stakeMarks = new Map<number, AreaView>();
   /** Domes that slow shots (SlowDomeAbility), by dome id. */
   private readonly domes = new Map<number, AreaView>();
   /** Standing forks (the `fork` command), by companion id: the reach of the pulse, and the hum's ring round it. */
@@ -1659,15 +1661,14 @@ export class Fx {
     this.prune(this.rewinds, seen);
 
     // Commanded companions announce where they are going: the Boulder's path while it curls up and while it rolls,
-    // the line of the Hound's pounce, the line a web will stand on where its ball comes down.
+    // the line of the Hound's pounce. (A stake's is a ring where it goes in: below.)
     seen.clear();
     for (const c of state.units) {
       if (c.kind !== "companion" || c.dead || (c.mode !== "roll" && c.mode !== "go" && c.mode !== "cover")) continue;
       const owner = state.units.find((u) => u.id === c.owner);
       const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
       const cmd = def?.command;
-      if (!def || (cmd?.kind !== "roll" && cmd?.kind !== "pounce" && cmd?.kind !== "web")) continue;
-      if (cmd.kind === "web" && c.mode !== "go") continue;
+      if (!def || (cmd?.kind !== "roll" && cmd?.kind !== "pounce")) continue;
       // Lying as cover: its owner winding up a blow that will knock it on shows where it will roll.
       const winding = c.mode === "cover" && owner?.kind === "champion" && owner.cast ? owner : null;
       const blow = winding ? abilityOf(winding, winding.cast!.slot) : undefined;
@@ -1675,7 +1676,7 @@ export class Fx {
       if (c.mode === "cover" && !push) continue;
       seen.add(c.id);
       let v = this.paths.get(c.id);
-      if (!v) this.paths.set(c.id, (v = this.makeStrip(c.team, def.color, cmd.kind === "web" ? WEB_MARK : c.radius * 2)));
+      if (!v) this.paths.set(c.id, (v = this.makeStrip(c.team, def.color, c.radius * 2)));
       const q = pos(c);
       v.group.position.set(q.x, 0.04, q.z);
       if (push && winding) {
@@ -1683,17 +1684,6 @@ export class Fx {
         v.stretch.scale.z = Math.max(0.01, push.distance);
         // (Clamped: a charged wind-up runs on past its time while its key is held.)
         v.fill.scale.z = Math.max(0.01, Math.min(1, winding.cast!.total > 0 ? 1 - winding.cast!.time / winding.cast!.total : 1));
-      } else if (cmd.kind === "web") {
-        // Across the throw at the point, its whole width, filling as the ball gets there.
-        const l = Math.hypot(c.rollX, c.rollZ) || 1;
-        const sx = c.rollZ / l;
-        const sz = -c.rollX / l;
-        const hw = cmd.width / 2;
-        v.group.position.set(c.tx - sx * hw, 0.04, c.tz - sz * hw);
-        v.group.rotation.y = Math.atan2(sx, sz);
-        v.stretch.scale.z = cmd.width;
-        const left = Math.hypot(c.tx - q.x, c.tz - q.z);
-        v.fill.scale.z = Math.max(0.01, Math.min(1, 1 - left / cmd.maxRange));
       } else if (cmd.kind === "roll") {
         v.group.rotation.y = Math.atan2(c.rollX, c.rollZ);
         v.stretch.scale.z = Math.max(0.01, c.travel);
@@ -1707,6 +1697,25 @@ export class Fx {
       }
     }
     this.prune(this.paths, seen);
+
+    // A thrown stake: a ring on the floor where it will go in, filling as it comes down.
+    seen.clear();
+    for (const c of state.units) {
+      if (c.kind !== "companion" || c.dead || c.mode !== "go") continue;
+      const owner = state.units.find((u) => u.id === c.owner);
+      const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
+      const cmd = def?.command;
+      if (!def || cmd?.kind !== "stake") continue;
+      seen.add(c.id);
+      const r = cmd.radius + STAKE_MARK;
+      let v = this.stakeMarks.get(c.id);
+      if (!v) this.stakeMarks.set(c.id, (v = this.makeArea(r, c.team, def.color, true)));
+      v.group.position.set(c.tx, 0.035, c.tz);
+      const q = pos(c);
+      const left = Math.hypot(c.tx - q.x, c.tz - q.z);
+      v.fill?.scale.setScalar(Math.max(0.01, r * Math.min(1, 1 - left / cmd.maxRange)));
+    }
+    this.prune(this.stakeMarks, seen);
 
     // A shield a code effect draws (Flame Shield): its shell around the champion while it holds.
     for (const u of state.units) {
@@ -1778,6 +1787,7 @@ export class Fx {
     this.prune(this.mineBlasts, none);
     this.prune(this.sinks, none);
     this.prune(this.paths, none);
+    this.prune(this.stakeMarks, none);
     this.prune(this.gates, none);
     this.prune(this.folds, none);
     this.prune(this.domes, none);

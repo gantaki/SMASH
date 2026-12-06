@@ -139,8 +139,8 @@ export const ABILITY_ICONS: Record<string, string> = {
   backflip: '<circle cx="12" cy="18" r="2.5"/><path d="M4 18C4 6 20 6 20 14"/><path d="M17 11.500l3 3 3-3"/>',
   // A fan of silk strands out of one point, each ending in a glob.
   silkspray: '<path d="M3 21 9 4M3 21l9-13M3 21l13-8M3 21l17-3"/><circle cx="9.500" cy="3.500" r="1.500"/><circle cx="12.500" cy="7.500" r="1.500"/><circle cx="16.500" cy="12.500" r="1.500"/><circle cx="20.500" cy="17.500" r="1.500"/>',
-  // An orb web: spokes and a ring.
-  web: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><path d="M12 3v18M3 12h18M5.600 5.600l12.800 12.800M18.400 5.600 5.600 18.400"/>',
+  // A tall stake: a flat top with hooks, a banded shaft, a cone driven into the floor.
+  stake: '<path d="M7 4h10M8 4l-1 2.500M16 4l1 2.500M12 4v13M10 9h4M10 13h4M9.500 17h5l1 4h-7z"/>',
   // Two fangs bared.
   frenzy: '<path d="M4 4c3 2 4 6 3 11l-2 5"/><path d="M20 4c-3 2-4 6-3 11l2 5"/><path d="M9 4h6"/><circle cx="10" cy="8" r="1"/><circle cx="14" cy="8" r="1"/>',
   // Senba (a first draft: line icons only)

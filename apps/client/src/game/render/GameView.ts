@@ -74,6 +74,7 @@ import { t } from "../../i18n/t.ts";
 import { StatusScreen } from "./StatusScreen.ts";
 import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./screenLooks.ts";
 import { HEDGE_HEIGHT } from "./Hedge.ts";
+import { STAKE_TOP } from "./StakeModel.ts";
 import { FrenzySight } from "./FrenzySight.ts";
 
 const DEG = Math.PI / 180;
@@ -89,7 +90,7 @@ const CORRECTION_SMOOTH_TIME = 0.1;
 /** Below this many meters a leftover correction is dropped. */
 const CORRECTION_EPSILON = 0.001;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
-const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, hedge: HEDGE_HEIGHT, bumper: 1.2, spikes: 1.3, furrow: 0, web: 1.2 } as const;
+const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, hedge: HEDGE_HEIGHT, bumper: 1.2, spikes: 1.3, furrow: 0, stake: STAKE_TOP } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
@@ -97,9 +98,9 @@ const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
 /** Leaves knocked off a hedge. */
 const LEAVES: [RGB, RGB] = [rgb("#8aa860"), rgb("#3d5733")];
-/** Silk off a web (Atrax's `web` obstacle): spun, torn, stuck to. */
-const SILK: [RGB, RGB] = [rgb("#f6efdc"), rgb("#bfae86")];
-const SILK_HEX = 0xf0dcae;
+/** Sparks and flakes off Atrax's stake (the `stake` obstacle): iron struck, driven in, broken. */
+const IRON_SPARK: [RGB, RGB] = [rgb("#fff1cf"), rgb("#8a8378")];
+const IRON_BITS: [RGB, RGB] = [rgb("#6c6a66"), rgb("#1c1b1d")];
 /** Wading: how fast a model steps down into the water (1/s), spray a second (how far up the leg: WADE_KNEE, Water.ts). */
 const WADE_EASE = 12;
 const WADE_SPRAY = 14;
@@ -303,7 +304,6 @@ export class GameView {
 
     this.latest = state;
     this.world = new World(state, this.particles);
-    this.world.setEye(this.camera.position);
     this.fog = new Fog(arenaOutline(state), this.renderer);
     this.fx = new Fx(this.particles, viewerTeam);
     this.fx.hidden = this.hidden;
@@ -631,6 +631,11 @@ export class GameView {
    */
   private heldPose(state: MatchState, u: ChampionUnit): Pose {
     const p = this.pose(u);
+    // Perched on a stake: drawn crouched on its flat top, not hanging at its side where the sim holds him.
+    const on = u.perch?.kind === "obstacle" ? state.obstacles.find((o) => o.id === u.perch!.id) : undefined;
+    const champ = this.champs.get(u.id);
+    if (champ) champ.perchTop = on?.kind === "stake" ? STAKE_TOP : null;
+    if (on?.kind === "stake") return { ...p, x: on.x, z: on.z };
     const pet = u.yank ? state.units.find((c) => c.id === u.yank!.pet) : undefined;
     if (!pet || pet.dead) return p;
     const q = this.pose(pet);
@@ -1642,23 +1647,15 @@ export class GameView {
           this.sound("slam", e.x, e.z);
           quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
-        case "stick":
-          // Thrown into a web (BODY_IMPACT "stick"): held, no stun, no "Wall slam!". The ROOT tag says the rest.
-          p.emit(e.x, 1, e.z, { n: 26, spd: 3.2, up: 0.6, col: SILK[0], col2: SILK[1], life: 0.55, size: 0.4, drag: 3, grav: 2, jit: 0.5 });
-          fx.wave(e.x, e.z, 1.4, SILK_HEX, 0.3, true);
+        case "stakeDrive":
+          // Driven into the stone: a ring of dust and chips thrown out low round its foot, cracks in the floor, a thud.
+          p.emit(e.x, 0.15, e.z, { n: 34, spd: 3.4, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2.5, grav: 4, jit: 0.5 });
+          p.emit(e.x, 0.2, e.z, { n: 12, spd: 4, up: 1.1, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.22, grav: 9, jit: 0.3 });
+          fx.wave(e.x, e.z, 1.6, 0xd9b48a, 0.35, true);
+          fx.scorch(e.x, e.z, 0.75, 2.5);
           this.shakeAt(e.x, e.z, 0.2);
-          this.sound("heavy_hit", e.x, e.z, 0.5);
-          quillsDriven(fx, p, e.x, e.z, e.stacks);
+          this.sound("ground_slam", e.x, e.z, 0.6);
           break;
-        case "webSpin": {
-          // The ball bursts into the web: silk thrown out along its width, a ring where it hangs.
-          const ux = Math.cos(e.rot);
-          const uz = Math.sin(e.rot);
-          for (const s of [-0.66, 0, 0.66]) p.emit(e.x + ux * e.halfWidth * s, 1, e.z + uz * e.halfWidth * s, { n: 10, spd: 2, up: 0.5, col: SILK[0], col2: SILK[1], life: 0.5, size: 0.3, drag: 3, jit: 0.4 });
-          fx.wave(e.x, e.z, e.halfWidth, SILK_HEX, 0.3, true);
-          this.sound("hook_hit", e.x, e.z, 0.6);
-          break;
-        }
         case "bump":
           // What is soft gives (rules.bump; wood, today): a smaller blow than a slam, no stun and no "Wall slam!". An
           // obstacle's own splinters and knock come with its obstacleHit; the SLOW tag over the health bar says the
@@ -2043,9 +2040,10 @@ export class GameView {
         case "obstacleHit": {
           this.world.obstacleHit(e.id);
           const stone = e.kind === "stone" || e.kind === "wall" || e.kind === "concrete";
-          if (e.kind === "web") {
-            // A shot tearing through: a few threads where it passed.
-            p.emit(e.x, 1, e.z, { n: 7, spd: 2, up: 0.4, col: SILK[0], col2: SILK[1], life: 0.45, size: 0.25, grav: 2, jit: 1.2 });
+          if (e.kind === "stake") {
+            // Iron struck: a spray of sparks off the shaft, and a clang.
+            p.emit(e.x, 1.2, e.z, { n: 10, spd: 4, up: 0.6, col: IRON_SPARK[0], col2: IRON_SPARK[1], life: 0.3, size: 0.18, grav: 6, jit: 0.4 });
+            this.sound("shield_block", e.x, e.z, 0.5);
             break;
           }
           const col = stone ? STONE : e.kind === "hedge" ? LEAVES : WOOD;
@@ -2059,11 +2057,12 @@ export class GameView {
           p.emit(e.x, 0.6, e.z, { n: 14, spd: 0.6, vy: 1.2, col: VOID_SPARK[0], col2: VOID_SPARK[1], life: 1.2, size: 0.16, jit: 0.8 });
           break;
         case "obstacleBreak": {
-          if (e.kind === "web") {
-            // Torn down: shreds of silk drifting off its whole width.
-            p.emit(e.x, 1, e.z, { n: 40, spd: 3, up: 0.6, col: SILK[0], col2: SILK[1], life: 0.8, size: 0.35, grav: 1.5, drag: 2, jit: 2 });
-            fx.wave(e.x, e.z, 2, SILK_HEX, 0.3, true);
-            this.sound("blade_hit", e.x, e.z, 0.6);
+          if (e.kind === "stake") {
+            // Broken: iron flakes and splinters of the shaft thrown off its whole height.
+            for (const y of [0.4, 1.1, 1.8]) p.emit(e.x, y, e.z, { n: 14, spd: 4, up: 0.7, vy: 1, col: IRON_BITS[0], col2: IRON_BITS[1], life: 0.8, size: 0.3, grav: 9, jit: 0.4 });
+            fx.wave(e.x, e.z, 1.6, 0x8c8a86, 0.35, true);
+            this.shakeAt(e.x, e.z, 0.2);
+            this.sound("stone_break", e.x, e.z, 0.6);
             break;
           }
           if (e.kind === "stone" || e.kind === "wall" || e.kind === "concrete") {
@@ -2092,9 +2091,10 @@ export class GameView {
           break;
         }
         case "wallExpire":
-          if (e.kind === "web") {
-            // Its time up, the silk sags and drifts off.
-            p.emit(e.x, 1, e.z, { n: 20, spd: 1, vy: -0.4, col: SILK[0], col2: SILK[1], life: 0.9, size: 0.3, drag: 2, jit: 1.6 });
+          if (e.kind === "stake") {
+            // Its time up, he has pulled it back on its line: a puff of dust where it stood.
+            p.emit(e.x, 0.2, e.z, { n: 16, spd: 1.6, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.4, drag: 2, grav: 3, jit: 0.4 });
+            this.sound("hook_hit", e.x, e.z, 0.5);
             break;
           }
           // A wall drawn in code crumbles in its own effect (RaiseWall.retain).
