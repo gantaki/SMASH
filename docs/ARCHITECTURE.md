@@ -1,144 +1,217 @@
 # Architecture
 
-> Moved out of GAME_DESIGN.md §4–§5.
+How the game is built: the stack, the deterministic simulation, content as data, the online model, and where each
+part of the client and the server lives. The rules that hold it together are the architecture rules in
+[`CLAUDE.md`](../CLAUDE.md) (enforced by `tests/architecture.test.ts` where possible); decisions are in [`adr/`](adr/).
 
-## Bots
-
-Same rules as players, no cheating: a bot produces the same per-tick input a human does (move, aim, pressed slots) and waits out the same wind-ups. Ability usage is decided per ability kind, so a champion built from existing kinds gets a working bot. Difficulty scales reaction time, aim error, target leading, dodge chance and ability use rate. Behaviours: keep preferred range, strafe, dodge projectiles and AoEs, use mobility/counter defensively, contest the orb, lean toward the dais, pick up a shard that would help when it is close and the enemy is not, avoid the zone and erupting rifts, command the companion, attack the player's companion when it is close, shoot a crate or a raised wall that is in the way, look for slams (a shove shot or Flame Shield with a wall behind the target). (Grakk's bot combo *Hound pins → Harpoon to the Hound* sleeps with the Harpoon gone: it fires for any projectile with `throughCompanion: pullCaster`.)
-
-Per kind: a fan is fired like any basic projectile, a ring only from where no gap between two of its shots is wide enough to stand in, and at an enemy who is held (stunned, slowed, winding up) or point-blank, eagerly with a wall behind them; a bristle stance goes up at the first sight of a blow that has a side (eagerly against a melee swing from within reach, never against a ground strike), toward a shot that will land after the stance is up, and against a channel grinding next to the bot; a roll is started at an enemy who cannot step aside, or from further than 4.5 m as a way in; a post companion is sent just behind the enemy, as a wall is; a projectile that shoves is fired eagerly at an enemy within 4 m or with a wall behind them.
-
-A gravity well is opened toward a shot that is about to hit, or in front of a heavy shot being wound up (as a wall is); a wall goes behind the enemy (something to slam them into) or in front of a heavy shot being wound up; a charge is started only from close or at an enemy who cannot step aside, is kept on the enemy through its wind-up, and is used eagerly when the carry would end in a wall; a brace answers a hit it sees coming or a Leap landing on it; a ground smash is used like a melee arc, and aimed at the bot's own resting Boulder when the enemy stands further along the same line, within its roll; a float answers a shove or a hook being wound up. In 2v2 a bot fights the nearest enemy still standing.
-
-For Tala's mechanics: a recoil is a mobility skill aimed at the mirror point of where the bot wants to go; as a blow it is used at an enemy inside its cone, eagerly when the shove would end in something solid (`shoveOutcome`), and at the bot's own mine when it lies between the bot and the enemy, within its kick; a mine is thrown at the enemy's feet, for certain at one who is held or close; a buff paid for with the drum is pressed to throw off what holds the bot, or with an enemy on top of it and a drum worth spending, never just on the way into a fight; a shot that is slow to line up (a wind-up of 0.7 s or more), or a volley whose last shot throws, is fired eagerly at an enemy who cannot step aside, and a shot that pierces is fired through a crate or a wood barrier in its way; a drum is unloaded at once (the EX) when the blast would end in something solid, or below the cap to get an enemy within a few meters off the bot; the shot that sets a mine off is fired at the bot's own mine when the enemy is inside its blast and there is a line to it. A bot does not press a button a status forbids (a drum being reloaded, a silence): it goes on to the next thing it can do.
-
-Bots and EX abilities: a bot holds the modifier with a press when the EX version buys a slam (a shove shot with something hard behind the enemy (wood only bumps, and does not count), or on the bot's side of them for one that pulls; a blink that would arrive just short of an enemy who has a wall behind them; an ambush veil when the enemy stands in front of something), or, below 60 energy, where the bar is not being kept for the ultimate, what the base version cannot do (the longer charge from where the short one does not reach; the stance whose answer reaches a ranged attacker).
-
-Bots and the arena: a bot walks round what it cannot shoot down: stone and concrete always, and what breaks too (a crate, a wooden barrier, a raised wall) unless its basic attack is a shot, in which case it shoots it down, steps off a rift that is warning or erupting, stays inside the sudden-death zone, and looks for slams: it shoves when the enemy has a wall, a pillar or a cover companion behind them within the shove's reach (`wallBehind`). It does not yet shove an enemy *onto* a rift on purpose.
-
-For Tenebra's mechanics (a first draft): a jinx is thrown at an enemy within 5.5 m whose escape is ready (a shot that snuffs a candle would be thrown once the candle is fed full or the bot is below half health; none of hers does since 6 December 2026); her bot does not yet steer a candle's bearer across her circle or rise beside it on purpose; the short-fused candle (the EX) eagerly below half health, or from close below the cap; the seal is raised like any counter; a melt answers a blow from arm's length about to land (a swing, a smash, a blast, a charge) and a dive on its way (a charge, a roll, a leap coming down); a circle goes round the bot when the enemy is on top of it, or round an enemy standing still, and the candle is then shot at the Snuffer while the enemy is inside; an effigy is raised when the enemy is in sight but cannot be reached (something in the way, or out of the basic attack's range), now and then in the open. **Every bot**: breaks an enemy effigy within its reach, strikes its own side's effigy while the enemy itself cannot be reached, and, jinxed, keeps to its basic attack until the jinx is off if it notices (rolled once a jinx against the difficulty's dodge chance: 20%, 50%, 82%).
-
----
-
-## 4. Tech Stack
+## Tech stack
 
 | Area | Choice | Notes |
 |---|---|---|
-| Language | **TypeScript** (strict) everywhere | One language for client, server and simulation. |
-| Client renderer | **Three.js** (latest, from npm) | WebGL2. WebGPU renderer as a later option. |
-| Build | **Vite** | |
-| UI: menus, lobby, HUD | **React** | Per-frame HUD values (bars, cooldowns) are updated through refs/DOM, not React state. |
-| Characters | **glTF 2.0** from Blender | All humanoids share **one skeleton** (Mixamo-compatible rig) so animations are reused without retargeting. meshopt geometry and clips (`pnpm models:pack`, ADR 0039); KTX2 textures not yet (JPEG inside the `.glb`). |
-| Animation | `THREE.AnimationMixer` + own state machine | Locomotion blend + upper-body action layer (attack while running). |
-| VFX | Own GPU particle system + **Spine effects** posed by the official `spine-core` runtime and drawn by our own Three.js batcher (ADR 0011) | Effects authored in BoneGyre, exported to Spine 4.2. |
-| Server | **Node.js** (LTS), authoritative rooms | Starting point: custom room server on `ws` / uWebSockets.js. Colyseus is an option (see open questions). |
-| Transport | WebSocket, binary messages | Upgrade path: WebRTC DataChannels (unreliable) or WebTransport if packet loss hurts. |
-| Serialization | Binary (DataView codecs or msgpack) | Shared in `packages/protocol`. |
-| Monorepo | pnpm workspaces | See layout below. |
-| Audio | Web Audio API: one-shot samples (`assets/sfx`: ElevenLabs sound effects, Kenney CC0 packs, cues synthesized by `tools/sfx/synth.mjs`) and streamed music loops (`assets/music`, CC0); champion voice lines (`assets/voice`: ElevenLabs text to speech, generated by `tools/voice/generate.ts`) | Engine in `apps/client/src/audio`; sound ids are referenced from ability data. Voice lines: `apps/client/src/audio/voice` (ADR 0015). |
-| Tests | **Vitest** (simulation scenarios), headless bot-vs-bot batches (`pnpm sim:batch`) and the cross-kit smoke run (`pnpm sim:smoke`, §8), Playwright smoke + screenshot tests | |
-| Hosting | Client: **Vercel** (static, auto-deploy from `main`, previews per PR). Server (`apps/server`, the authoritative game server and the P2P rooms' signaling relay): **Fly.io**, one small machine in Frankfurt that sleeps between games, its matches on UDP (ADR 0050, ADR 0051) | |
-| Desktop (later) | Tauri or Electron wrapper | Only if Steam becomes a goal. |
+| Language | **TypeScript** (strict) | Client, server and simulation. |
+| Renderer | **Three.js**, WebGL2 | One renderer for the session ([ADR 0045](adr/0045-one-renderer-for-the-session.md)). |
+| Build | **Vite** | Workspace packages are consumed as source. |
+| UI | **React** for menus and the lobby | The in-fight HUD is plain DOM written per frame. |
+| Characters | **glTF 2.0** built in Blender | Pipeline: [`MODELS.md`](MODELS.md); meshopt-packed ([ADR 0039](adr/0039-packed-models.md)). |
+| Animation | `THREE.AnimationMixer` + own clip player | `render/animator.ts` ([ADR 0008](adr/0008-animated-champion-models.md)). |
+| VFX | Spine 4.2 effects, code effects, one particle cloud | [ADR 0011](adr/0011-spine-effects-runtime.md), [ADR 0022](adr/0022-effects-in-code-spine-or-both.md), [`VFX_GUIDE.md`](VFX_GUIDE.md). |
+| Server | **Node.js**, `ws` + `node-datachannel` | `apps/server`. |
+| Transport | WebRTC data channels on UDP, WebSocket fallback | [ADR 0051](adr/0051-authoritative-server.md). |
+| Serialization | JSON, state deltas | A binary codec is still open. |
+| Audio | Web Audio API | Effects, music, voice lines, announcer ([ADR 0015](adr/0015-voice-lines.md), [ADR 0042](adr/0042-announcer.md)). |
+| Tests | **Vitest**, **Playwright** | Sim scenarios and unit tests; online e2e (`tests/e2e`); bot batches and the smoke run only on request. |
+| Hosting | **Vercel** (client), **Fly.io** (server) | Vercel deploys `main` and a preview per PR; Fly runs one machine in Frankfurt that sleeps between games ([ADR 0050](adr/0050-signaling-relay-on-fly.md)). |
+| Desktop (later) | Tauri or Electron | Only if Steam becomes a goal. |
 
-## 5. Architecture
+## Simulation core
 
-### 5.1 Simulation core (`packages/sim`)
+`packages/sim` ([ADR 0002](adr/0002-simulation-architecture.md)):
 
-- Pure TypeScript. **No Three.js, no DOM, no `Date.now()`, no `Math.random()`** (seeded RNG only).
-- **Fixed tick, 60 Hz** (`rules.tickRate`). `createMatch(config) → state`, `step(state, inputs) → events` (mutates the state in place).
-- **Players are slots.** The sim accepts two, four or six players. Even slots play team 0 and odd slots play team 1. Inputs, bot state, network acknowledgements and replay frames use this slot order. The current online lobby admits two players.
-- The state is **plain serializable data**: no classes, no functions, entities refer to each other by id. `JSON.parse(JSON.stringify(state))` continues identically (tested), which is what snapshots and rollback need in M2.
-- Owns all gameplay: movement, collisions (circles vs circles, obstacles and the arena wall), abilities, projectiles, ground effects, statuses, orb, zone, rifts, rounds.
-- Emits **gameplay events**: `abilityFire`, `projectileSpawn`, `damage`, `status`, `slam`, `death`, `orbBreak`, `shardTake`, `riftErupt`, `roundEnd`, …
-- Runs identically on the server (authoritative) and on the client (prediction, bots, offline practice).
+- Pure TypeScript: no Three.js, no DOM, no clock, no `Math.random()` (seeded RNG, `rng.ts`).
+- **Fixed tick, 60 Hz** (`rules.tickRate`). `createMatch(config) → state`; `step(state, inputs) → events` mutates the
+  state in place.
+- **Players are slots**: two, four or six; even slots play team 0, odd slots team 1. Inputs, bot state, network
+  acknowledgements and replays use this order.
+- The state is **plain serializable data**, entities refer to each other by id. `JSON.parse(JSON.stringify(state))`
+  continues identically (tested): that is what snapshots need. What only match state can hold is in `MatchState`
+  ([ADR 0032](adr/0032-history-in-match-state.md)).
+- It owns all gameplay and emits **events** (`events.ts`) that carry positions, so presentation never diffs state.
+- It runs identically on the server (authoritative) and in the browser (prediction, bots, offline play).
 
 | Module | Owns |
 |---|---|
-| `state.ts` | State types, `createMatch`, round reset |
-| `match.ts` | `step`: phases, input, system order, round/match flow, training commands |
+| `state.ts` | State types, `createMatch`, round reset, `onField`, `liesAsCover` |
+| `match.ts` | `step`: phases, input, the systems in a fixed order, round and match flow |
 | `abilities.ts` | `tryCast → wind-up → fire`, one behaviour per ability kind |
-| `vision.ts` | Fog of war: `visibleTo(state, team, unit)`, a pure query used by bots and the client (ADR 0006) |
-| `combat.ts` | `hurt`, `heal` (up to the heal cap), `restore` (the arena's own healing, past it), knockback/pull (`knock`, `pull`, `moveForced`), `applyOnHit`; damage to what can break (crates, barrels, raised walls) |
-| `solids.ts` | What is solid to a body, asked in one way: `contactAt` (obstacles, units lying as cover, the arena wall; each with its `Body` from content), `coverTraits`. The one place a unit's being solid is read from is `liesAsCover` (`state.ts`) |
-| `impact.ts` | What a body gets from the solid thing it meets (`BODY_IMPACT`): `shoveImpact` (a slam, a bump, a bounce; quills driven in, the thing struck), `setDownImpact` (a body put down inside something: Fold Over) |
-| `status.ts` | Status effects: `applyStatus` (immunity, stacking, interrupts), ticking, expiry, cleanse, stacks (`addStacks`), and the queries (`hasStatus`, `blocked`, `abilityBlocker`, `isUnstoppable`, `statFactor`, `sightRange`, `drivenWalk`…) |
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
-| `projectiles.ts` | Projectiles, delayed ground effects, lingering hazard zones |
-| `companions.ts` | Companions: summoning, their commands (sentry, pounce, roll, gravity well), leaving |
-| `obstacles.ts` | Raised walls and Colosseums running out, crates |
-| `floor.ts` | The floor's tile grid (what surfaces are painted on) and the arena wall as geometry |
-| `surfaces.ts` | A layout's surfaces, bumpers, portals and jump pads; which layout is on |
-| `hazards.ts` | Orb, sudden death (the zone), a layout's rifts |
-| `objectives.ts` | The dais (who holds it, the energy it charges) and the shards |
-| `preview.ts` | Read-only forecast of where a shove would end: `shoveOutcome` (bots go by it, through `wallBehind` in `bot.ts`, §2.3). It asks `solids.ts` what is in the way, as the shove itself does; it walks in steps where the shove moves in ticks, so the two can differ on a graze (about 1 shove in 100) |
-| `bot.ts` | Bot AI |
-| `stats.ts` | The match score (§2 "Match score"): `recordStats` folds each tick's events into `MatchState.stats` and counts the tick's control, `summarizeMatch` makes the end screen's rows and picks the MVP, `summarizeRounds` the same for each round |
-| `headless.ts` | `runBotMatch` for batches and tests |
+| `combat.ts` | `hurt`, `heal`, knockback and pulls, on-hit effects, damage to what breaks |
+| `solids.ts`, `impact.ts` | What is solid (`contactAt`); what a body gets from it (`shoveImpact`, `setDownImpact`) |
+| `status.ts` | Statuses; the only module that touches `unit.status` |
+| `immaterial.ts`, `secondPress.ts` | Immaterial frames ([ADR 0047](adr/0047-immaterial-frames.md)); every second-press window (`secondPressOf`) |
+| `projectiles.ts`, `companions.ts`, `obstacles.ts` | Shots and ground effects; companions; raised walls and crates |
+| `mouth.ts`, `perch.ts`, `fling.ts`, `rings.ts` | One kit's mechanic each that other kits meet |
+| `floor.ts`, `surfaces.ts`, `geometry.ts` | Floor tiles and the arena wall; a layout's surfaces and fixtures; collision queries |
+| `hazards.ts`, `press.ts`, `objectives.ts` | Orb, sudden death, rifts; the Press's walls; the dais and shards |
+| `vision.ts` | Fog of war, a pure query for bots and the client ([ADR 0006](adr/0006-fog-of-war.md)) |
+| `preview.ts` | Where a shove would end (`shoveOutcome`), for bots |
+| `stats.ts` | The match score |
+| `bot.ts`, `headless.ts` | Bot AI; `runBotMatch` for batches and tests |
 
-### 5.2 Content as data (`packages/content`)
+## Content as data
 
-- Champions and abilities are typed data: numbers, shapes, timings, statuses, VFX/SFX ids.
-- Ability **behaviour** is a small set of reusable building blocks (projectile, cone, ground AoE, dash, stance, channel) plus hooks for special cases.
-- Balance changes touch data only, never sim logic.
+`packages/content` holds every gameplay number (architecture rule 3). Champions and abilities are typed data
+(`types.ts`, `champions/<id>.ts`, registered in `index.ts`). Ability **behaviour** is a set of reusable kinds, one
+behaviour each in `packages/sim/src/abilities.ts`; a new kind is a recipe in [`ADDING_CONTENT.md`](ADDING_CONTENT.md).
+Balance changes touch data only. `content.test.ts` holds the data to its rules.
 
-### 5.3 Netcode model
+| File | Holds |
+|---|---|
+| `arena.ts` | Match rules (`rules`), the orb, `OBSTACLES`, `BODY_IMPACT` ([ADR 0041](adr/0041-solid-bodies-and-strong-shoves.md)) |
+| `arenas.ts`, `lab.ts`, `testGround.ts` | Arena layouts; the mechanics lab and surfaces; the frozen test layout ([ADR 0043](adr/0043-test-ground.md)) |
+| `statuses.ts` | Every status as a row ([ADR 0009](adr/0009-status-system.md), [ADR 0014](adr/0014-status-modifiers-and-hooks.md)) |
+| `companions.ts`, `immaterial.ts` | Companion definitions; which phase of a moving kind can be immaterial |
+| `bots.ts`, `score.ts` | Bot difficulties and the dummy; the match score's weights |
+| `rich.ts`, `links.ts` | Description markup and limits; what each button works with on R |
 
-> Online play runs on the authoritative server (§5.5, [ADR 0051](adr/0051-authoritative-server.md)): every player predicts its own champion against the server's 20 Hz snapshots. The first WebRTC P2P implementation (host-authoritative Team 0 + Guest prediction/reconciliation) is still played with `?p2p=1` — see [`docs/adr/0003-webrtc-p2p-prototype.md`](adr/0003-webrtc-p2p-prototype.md); a room can also play co-op, both players against two bots ([`docs/adr/0017-online-coop-vs-bots.md`](adr/0017-online-coop-vs-bots.md)).
+## Netcode
 
-1. Client sends **inputs** every tick: move vector, aim point, pressed buttons, sequence number.
-2. Server simulates authoritatively and sends **snapshots** (positions, HP, statuses, cooldowns) plus events.
-3. Client **predicts its own champion** (movement, cast starts) and **reconciles**: on a snapshot, rewind to the server state and replay unacknowledged inputs.
-   The host assigns each connection a slot and a separate input buffer. It holds movement and primary fire for up to nine missing ticks (150 ms), then keeps only the aim until fresh input arrives. Each new match in a room has its own ID, including rematches with the same champions or seed.
-4. Other entities are rendered **interpolated** ~100 ms in the past.
-5. Own projectiles may be spawned predictively for responsiveness and matched to server ids.
-6. **Hits and damage are decided only by the server.** Lag compensation (rewinding targets on hit checks) comes later, if needed.
+Online play runs on the authoritative server ([ADR 0051](adr/0051-authoritative-server.md)). The engine is
+`packages/netcode`, pure like the sim; the server and the browser's P2P host are both built from it.
 
-### 5.4 Client (`apps/client`)
+1. **Commands.** Each player sends its input every tick (move, aim, pressed and held buttons, EX, cancel, a sequence
+   number, the match id). On UDP each packet repeats the last four commands; nothing is resent.
+2. **The authoritative side** runs the sim at 60 Hz. `MatchHost` keeps a `RemoteInputBuffer` per remote slot: through
+   a gap it holds the last movement and held buttons for nine ticks (150 ms), then keeps only the aim. Each player's
+   clock is nudged so its buffer stays about two commands deep.
+3. **Snapshots** go out every third tick (20 Hz, `NET_SNAPSHOT_EVERY_TICKS`), and at once on a phase change, a round's
+   or match's end and a death. They are deltas against the last one sent (`statePatch.ts`); a receiver that missed
+   one asks for a full one (`resync`). Each receiver has its own `SnapshotStream`, so a slow link delays only its own
+   player.
+4. **Prediction** (`GuestSession`). Each player runs its own champion ahead and, on a snapshot, rewinds to the
+   server's state and replays its unacknowledged commands. Other champions are carried on with their last commands
+   for about a round trip, then held still.
+5. **Hits and damage are decided only by the authoritative side.** No lag compensation.
+6. Each match in a room has its own id, rematches included.
+7. The death slow motion paces the ticks (`pacing.ts`): the server slows its loop, each player slows from the
+   snapshots, which carry a death at once ([ADR 0020](adr/0020-death-slow-motion.md)).
 
-- Reads sim state, interpolates and drives meshes, animations, VFX, audio and HUD. **Never mutates sim state.**
-- `game/Game.ts` runs the loop (fixed ticks + render interpolation) and input; `game/render/GameView.ts` owns the scene and maps events to effects and sounds; `render/Fx.ts` draws telegraphs, `render/Hazards.ts` the zone and rifts, `render/Objectives.ts` the dais's lit edge and the shards, `render/Floor.ts` the floor and the arena wall, `render/Overlay.ts` health and cast bars, status tags and the second-press marker; `game/Hud.ts` the HUD; `ui/` the React menu and training panel.
-- **The floor** (`render/Floor.ts`) is one mesh with one painted texture: the paving, the layout's surfaces laid over it tile by tile, and the orb's dais. It is repainted only when the layout changes (the training range switching between the lab and the arena). The wall is a ring of stone blocks. An arena's **look** (`render/arenaLook.ts`, presentation only, ART_STYLE §8, [ADR 0024](adr/0024-arena-looks.md)) says what these are drawn as: a painting of the whole floor laid under the surfaces, what stands on the wall (an iron fence between stone piers on the Stone Arena, `render/Rim.ts`; toothed basalt with a brazier on each corner in the Forge; blocks under snow with an ice crystal on each corner on the Frost Gates), what a concrete wall is built of (masonry under ivy, `render/IvyWall.ts`; an anvil wall or a wall of ice, `render/ArenaWalls.ts`), and the light, the stands, the chasm and what drifts in the air (embers, snow). A look may instead be **a scene of its own** (`render/sets/`: the Mill Quay's street, houses, gates, courts, canals and the lower town whose roofs lie under its near wall, `sets/Quay.ts`, `sets/houses.ts`), which brings its ground, its surroundings and the walls its layout lists as concrete with it. **Whatever is walked on lies exactly on y = 0**: telegraphs are drawn 5 mm over the floor, and a plate raised a centimeter covers them (the quay's dais did, and the orb's drum on every arena did until December 2026: it is now a flat plate). Two flat pieces that overlap on the floor (paving and a kerb, the dais and the orb's plate) are never at one height with nothing between them, which flickers as the camera moves: the one on top wins by a constant `polygonOffsetUnits`, never by `polygonOffsetFactor`, which comes to a centimeter at this camera's tilt. Floor markings that are see-through (portals, rifts, a shard's spot, the zone, the orb's ring) take `FLOOR_MARK_ORDER` (`gfx.ts`, -0.5): after the fog of war (-1) and before the telegraphs (0), so neither order flips with the camera's distance. The quay's water lies a quarter of a meter under its paving (the canal's `depth` 0.7 less the 0.45 m the water stands up a leg, `WADE_KNEE` in `render/Water.ts`). **Scenery is built to be cheap** ([ADR 0025](adr/0025-streets-and-scenery.md)): simple shapes from `render/kit/lowpoly.ts` (a house is some forty boxes and quads: storeys, a jetty, sills, shutters, a roof, a dormer) under hand-inked drawings, and everything that stands still welded by material into a few meshes (`render/kit/StaticSet.ts`: `StaticSet` for a scene, `weld` for an obstacle or a wall built mesh by mesh). The quay, a whole quarter of a town, is about 110 draw calls a frame; welding the older arenas' walls, pillars, spikes, rim and ivy took the Stone Arena from 399 to 155. **Player settings** ([ADR 0026](adr/0026-settings-and-bloom.md)) are a table in `settings/settings.ts` (stored in the browser, overridable for a visit from the address: `?bloom=1&perf=1`), set in a panel in the menu and the pause menu, and presentation only. The first two: **bloom** (`render/post/Bloom.ts`: laid over the finished frame, off by default) and a **frame-time readout** (`render/post/PerfMeter.ts`: fps, frame interval, the graphics card's time for the scene and the bloom where the browser measures it, draw calls). Audio has the **Sound** and **Music** switches (keys M and N), four **levels** drawn as sliders (master, effects, voices, music; each a gain of its own in `AudioEngine`, heard squared so the middle sounds like half) and the **Announcer** choice (Male, Female, Off). Running water is `render/Water.ts`: one opaque mesh, one small texture read twice, the current and the distance to the bank baked into its vertices, one number a frame.
-- The main menu (`ui/Menu.tsx`) has no panel over the scene: the bot-vs-bot demo fight is the backdrop and stays visible in the middle. Left: the champion picker (a row of portrait tiles that wraps as the roster grows) and the picked champion (name, role, a blurb of exactly three lines (`BLURB_MIN_LENGTH`–`BLURB_MAX_LENGTH` characters, held by `content.test.ts`), the kit as an icon row that mirrors the HUD slots; the stats are left out for now). Right: the champion's portrait. Bottom centre: the play bar, no plate behind it (mode tabs; the arena picker, stepped with arrows, beside the bots' difficulty as skull pips, or the online lobby; the start button). The menu plays its own track (`MENU_MUSIC`, fading in over its first 2 s each time round), from the loading screen until a match starts. On first load a loading screen (the logo, whose swoosh fills as the bar, "Loading" and a random tip; `ui/LoadingScreen.tsx`, drawn by `index.html` before the script arrives) covers the menu while the game loads (`ui/loading.ts`): the menu track first of all, then the logo, the tiles, the mode and ability icons, the first champion's portrait, the fonts, every sound and the champions' models, and every arena built and compiled once on the session's renderer, so that switching the arena or the champion in the menu loads nothing ([ADR 0045](adr/0045-one-renderer-for-the-session.md)); at least 2 s, at most 15 s from the page's opening, whatever is still loading then goes on behind the menu. When the browser holds sound back until the player does something, it then waits for a click or a key ("Click to start"), so that the menu opens with its music playing (ADR 0028). Every fight (not the demo) starts behind its own loading screen (`ui/MatchLoading.tsx`: the arena, the two sides face to face, a bar and a tip) while the match loads and compiles everything it can show; online, until both players have (ADR 0028). Switching champions is never a cut: the portrait and the text cross-fade, the outgoing portrait leaves first and the new one follows, and the demo fight cross-fades: the old fight's last picture lies above the restarted one while it fades away, so the screen never goes dark. Reference text never goes on the front page: ability descriptions show one at a time under the icon row, controls and arena rules live in the "How to play" dialog (`ui/HowToPlay.tsx`).
-- **What a button does, in a fight** (`game/Hud.ts`, `ui/abilityText.ts`): resting the pointer on a slot shows a card over it (the name, the key, the cost, the description and, under it, the EX version with its keys); holding **Tab** shows the whole kit over the slots, one row per button, and with Shift held too each button that has an EX version shows that one. The slots are the only part of the HUD that takes the pointer, and a click on one is no press (the game counts mouse buttons over the arena only), so the card never costs a stray shot. Hovering is for a quiet moment (the cursor is the aim); Tab is what can be read mid-fight without moving it. The texts are the same as the menu's, drawn from the same markup.
-- **Text chat** (`ui/Chat.tsx`, bottom left, see-through): Enter opens it on the team channel, Shift+Enter on the channel to everyone ("all"), Tab switches "all"/"team"; with no team-mate (a duel, the range) there is no team channel: both open "all" and Tab does nothing. Closed, it shows new lines for 10 s and fades them out. Online the text goes as `ChatPacket` (`packages/protocol/src/chat.ts`) through the game server, which cleans it up, names the sender and passes it only to whom its channel reaches; in a P2P room over its own channel (`chat`), with no name: the receiver labels a line by the peer it came from; the sender never sends a team message to a peer on the other team, and the receiver drops one anyway. Text and the peer's name are cleaned up (one line, no control or invisible characters, 200 / 24 characters); a flood guard (a burst of 5, then one message per 0.8 s) holds back sending and drops excess on arrival. In a duel room the other player is on the other team, so team messages stay local; in a co-op room (ADR 0017) they reach the team-mate.
-- Maps gameplay events to presentation through data: an ability names its sounds (`sfx`) and its Spine effects (`vfx: { fire, hit }`, `mark` for a delayed area's warning, `loop` for what is held on a channelling caster or on a projectile in flight, `cast` for what is held along the aim through a wind-up, `lastHit` for the last shot of a volley, `tick` / `end` for a channel, e.g. `grakk.cleave` → `grakk_cleave_slash` / `grakk_cleave_hit`; a companion names the effects of its own blows the same way); the ids are resolved by `audio/manifest.ts` and `render/vfx/spineManifest.ts`. `render/SpineFx.ts` plays them; an ability without one gets plain particles.
-- **Voice lines** (`audio/voice/`, ADR 0015): `matchCues.ts` turns the simulation's events into cues (who has reason to speak, pure and tested), `VoiceDirector.ts` decides which are said by the rules in `events.ts`, `MatchVoice.ts` ties the two to a match (the view feeds it every batch of events), `packs/` holds each champion's lines. The menu and the match share one director, so a match starting cuts the menu's line.
-- Camera: perspective, FOV 45°, pitched 66° as Battlerite's top-down camera (height ~26.4 m, ~11.7 m back), follows the player a little slower than Battlerite (`follow` 4.5/s; its `PositionLerpLambda` is 6, ours was until 4 December 2026) with look-ahead toward the cursor (30% of the way, clamped to 5 m; it was Battlerite's 43% held to 2.5 m: unclamped it would lean ~13 m toward a cursor at the screen's edge). **Each team sees its own side at the bottom**, as in Battlerite (its `FlipCameraForTeam2`): a viewer on team 1 sees the arena turned half round, and its keys (W toward the top of the screen), the stereo side of its sounds and its camera turn with it (`render/turnedView.ts`, `MatchInput.read`). An arena that is a scene built to be seen from one side (its look's `cameraKeep`: the Quay) is never turned.
-- **Death slow motion** (`game/render/feel.ts`, `DeathSlowMo`): when any champion dies, in any mode, the whole game runs at 8% for 0.8 s and eases back to full speed over 0.2 s; the death that ends the round, at 2% for 1.6 s and 0.2 s back (Battlerite's numbers, December 2026; before, a 0.05 s stop, 45% for 0.5 s, 0.8 s back, and a kill cam for the round's last death). Sounds that start meanwhile are pitched down. It paces the ticks (fewer of them a second) and changes none of them, so the sim stays deterministic. It is read from the state (a champion newly dead), online the host from its own ticks and the guest from the host's snapshots (sent on the tick of every death; the guest starts half a ping in, as far as the host has slowed while the snapshot travelled; not its prediction: ticks ahead of the host, it would stop sending inputs while the host still ran at full speed, and it would slow alone for a death it mispredicted). The round's last death is told apart by the phase: the sim ends the round on the tick of the death. Its numbers are tuned on the training range's Death tab; every other match uses the defaults. Why it paces the ticks rather than the picture: [`docs/adr/0020-death-slow-motion.md`](adr/0020-death-slow-motion.md).
-- **Ragdolls** (`render/Ragdoll.ts`, `render/BoneRagdoll.ts`): a champion that dies is thrown by the killing blow (speed grows with the blow's damage: a Cleave tosses the body a few meters, a Meteor across the arena), goes over backwards, tumbles with its limbs flailing, bounces off the floor and slams into walls, pillars and crates. An animated model goes limp on its own skeleton: a point on each main joint, a rigid torso, a soft neck, knees and elbows that fold only their own way, every bone turned each frame to point at the next joint (quills stuck in it ride the chest). A placeholder is taken apart over a four-point chain and its weapon and shield fly off on their own. The body also keeps some of the speed it had as of the tick before (`RAGDOLL.carry`, never more than the hardest launch, and none after a gate or a blink): cut down at a run, it tumbles on; shoved into spikes, it slides on into them. The body flies away from where the hit physically came from (the attacker or its companion, a projectile's path, the centre of a blast), which the damage event reports separately from who gets the credit. Only a blow that landed within the last 0.4 s throws the body (the hit itself, or the wall slam right after it); when burn, the zone or a rift finishes the job later, the body just crumples. Both are solved with position-based dynamics on the client: cosmetic only, the sim knows nothing about it. A champion found dead without its death having been handled (a view rebuilt while it lay dead) crumples where it is; the death's own blow, when it comes, lands on the body where it lies. A view rebuilt while a body flew (the models finished loading) throws it again with the blow it died of. A body thrown over the wall drops into the chasm round the arena. The model is put back together when the champion is alive again.
+The WebRTC P2P rooms (a browser hosts, `HostSession`; [ADR 0003](adr/0003-webrtc-p2p-prototype.md)) still play with
+`?p2p=1`. A room plays a duel or co-op, both players against two bots ([ADR 0017](adr/0017-online-coop-vs-bots.md)).
 
-### 5.5 Server (`apps/server`)
+## Client
 
-The **authoritative game server** ([ADR 0051](adr/0051-authoritative-server.md)), hosted on Fly.io, and the signaling relay of the P2P rooms (`/nostr`, [ADR 0050](adr/0050-signaling-relay-on-fly.md)).
+`apps/client` reads the sim's state and events and draws them; it **never mutates sim state** (architecture rule 4).
+Paths are under `apps/client/src/`.
 
-- **Rooms** (`room.ts`): create one → a 4-character code → the link `/r/ABCD`; two players, their picks and ready flags, the host (who made it) picks the mode, the arena and the bots' level; a match starts when both are ready, a rematch when both ask for one; the room closes when empty, and the host's part passes on if it leaves.
-- **One match per room** (`match.ts`): the sim at the fixed 60 Hz tick on a real-time clock, the inputs of each player's slot buffered (`MatchHost`, `packages/netcode`), a snapshot stream per player (deltas, a full one on `resync`), the loading handshake (the fight starts when both have loaded, or after 30 s), the death slow motion pacing the ticks. A player leaving stops the match. The loop runs only while a match does.
-- **Transport** (`game.ts`, `peer.ts`): a WebSocket per player at `/play` for the room and the control messages (`packages/protocol/src/server.ts`); the match's commands and snapshots over WebRTC data channels on one UDP port (3478), or over the WebSocket until they open or if they never do. The client side is `net/serverLink.ts` and `net/useServerRoom.ts`; `?p2p=1` plays the older P2P room (`net/useOnlineRoom.ts`) instead.
-- **Metrics** (`metrics.ts`, `/metrics` on the internal port 9091): players by path, rooms, matches started and finished, the loop's time, the event loop's delay, dropped ticks, ticks run without a fresh command, snapshot bytes by path, the players' round trips, memory, CPU. Fly scrapes them into its Grafana (fly-metrics.net); the dashboard is `tools/grafana/smash-server.json`.
+- **`game/`**: `Game.ts` runs one match (vs bots, online, training range, the menu's demo): the fixed-tick loop, input
+  (`KEY_SLOTS`), loading. `MatchInput.ts` turns keys and mouse into a `PlayerInput`; `MatchClock.ts` and
+  `simTicker.ts` keep the clocks (an online sim keeps ticking in a hidden tab). `Hud.ts` is the HUD: a card over the
+  slot the pointer rests on, the whole kit while Tab is held; the slots are the only part that takes the pointer,
+  and a click on one is never a press. `NetMeter.ts`: network readout; `kitTuning.ts`: the range's live kit table.
+- **`game/render/`**: `GameView.ts` owns a match's scene and maps events to effects and sounds; `stage.ts` is the one
+  renderer, `arenaWarmup.ts` compiles every arena on the title screen ([`PERFORMANCE.md`](PERFORMANCE.md)).
+  - Arena: `World.ts`, `Floor.ts`, `arenaLook.ts` ([ADR 0024](adr/0024-arena-looks.md)), `sets/` and `kit/`
+    ([ADR 0025](adr/0025-streets-and-scenery.md)), the walls and dressing (`IvyWall.ts`, `ArenaWalls.ts`, `Rim.ts`,
+    `Hedge.ts`, `PressWalls.ts`), `Water.ts`.
+  - Models: `Units.ts` (placeholders built in code), `characters.ts` (glTF), `animator.ts`, `toon.ts` (inked cel look).
+  - On the ground: `Fx.ts`, `telegraph.ts`, `ReachPreview.ts`, `Hazards.ts`, `ZoneFloor.ts`, `zone.ts`,
+    `Objectives.ts`, `OrbClock.ts`, `Lab.ts`, `Fog.ts`.
+  - Over the canvas: `Overlay.ts` (bars, status tags, numbers, the second-press marker), `statusTags.ts`,
+    `blockBar.ts`, `denial.ts`, `StatusScreen.ts`, `screenLooks.ts`, `statusMotes.ts`.
+  - Effects: `SpineFx.ts`, `Particles.ts`, `vfx/` (`codeEffects.ts`, `warm.ts`).
+  - Camera and feel: `feel.ts`, `turnedView.ts`, `zoomCam.ts`. Ragdolls: `Ragdoll.ts`, `BoneRagdoll.ts`
+    (client only, the sim knows nothing of them). Post effects: `post/`.
+- **`ui/`**: `Menu.tsx` (over the demo fight), `HowToPlay.tsx`, `LoadingScreen.tsx`, `MatchLoading.tsx`
+  ([ADR 0028](adr/0028-loading-screens.md)), `Lobby.tsx`, `EndScreen.tsx`, `PauseMenu.tsx`, `TrainingPanel.tsx`,
+  `Settings.tsx`, `LangPicker.tsx`, `Chat.tsx` (team and all channels, as `ChatPacket` from
+  `packages/protocol/src/chat.ts`), `RichText.tsx`, `abilityText.ts`, `icons.ts`, `art.ts`.
+- **`net/`**: `serverLink.ts`, `useServerRoom.ts` (the game server); `p2p.ts`, `useOnlineRoom.ts`, `signalRelays.ts`
+  (P2P rooms). **`audio/`**: `AudioEngine.ts`, `manifest.ts`, `voice/`. **`settings/`**
+  ([ADR 0026](adr/0026-settings-and-bloom.md)). **`i18n/`** ([ADR 0037](adr/0037-interface-languages.md)).
+
+Rules the client keeps:
+
+- **Whatever is walked on lies exactly on y = 0.** Telegraphs are drawn 5 mm over the floor; a plate raised a
+  centimetre would cover them.
+- Two flat pieces overlapping on the floor are never at one height with nothing between them (it flickers): the one
+  on top wins by a constant `polygonOffsetUnits`, never `polygonOffsetFactor`. See-through floor markings take
+  `FLOOR_MARK_ORDER` (`gfx.ts`): after the fog of war, before the telegraphs.
+- The camera is perspective, FOV 45°, pitched 66° (`CAMERA` in `GameView.ts`), following with a look-ahead toward the
+  cursor (`feel.ts`). **Each team sees its own side at the bottom**: team 1 sees the arena turned half round, keys,
+  stereo and camera with it (`turnedView.ts`), unless the arena is a scene built for one side (`cameraKeep`).
+- Death slow motion: [`GAME_DESIGN.md`](GAME_DESIGN.md) "Death slow motion" and `render/feel.ts`.
+- Reference text never goes on the menu's front page: descriptions show one at a time, the rest is in "How to play".
+- An ability names its effects and sounds in its data (`vfx`, `sfx`); one without effects gets plain particles.
+- The dev client exposes the running `Game` as `window.__smash` for Playwright checks.
+
+## Server
+
+`apps/server` is the **authoritative game server** ([ADR 0051](adr/0051-authoritative-server.md)) and the P2P
+rooms' signaling relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)), on Fly.io (`fly.toml`, `Dockerfile`).
+
+- **Rooms** (`room.ts`): a 4-character code and the link `/r/ABCD`; two players, picks, ready flags; the host picks
+  mode, arena and bots' level. A match starts when both are ready, a rematch when both ask. An empty room closes; the
+  host's part passes on.
+- **One match per room** (`match.ts`): the sim at 60 Hz on a real-time clock, a snapshot stream per player, the
+  loading handshake (the fight starts when both have loaded, or after 30 s). A player leaving stops the match. The
+  loop runs only while a match does, so an idle machine sleeps.
+- **Transport** (`game.ts`, `peer.ts`): a WebSocket per player at `/play` for the room and control
+  (`packages/protocol/src/server.ts`); commands and snapshots on two WebRTC data channels over one UDP port (3478),
+  or on the WebSocket until they open or where they never do. The HUD tags the path (UDP, TCP, P2P).
+- **Relay** (`relay.ts`) at `/nostr`; `/health` for the platform.
+- **Metrics** (`metrics.ts`): Prometheus at `/metrics` on `METRICS_PORT` (9091 on Fly), into Fly's Grafana; dashboard
+  `tools/grafana/smash-server.json`.
 - Not yet: reconnecting to a match in progress, a second region, a binary codec.
 
-### 5.6 Repository layout
+## Bots
+
+A bot plays by a player's rules: it produces the same per-tick `PlayerInput`, waits out the same wind-ups and
+cooldowns, does not press what a status forbids, and sees only what its team sees (`vision.ts`).
+
+How a bot moves comes from the champion's `BotProfile` (`style`, `keepRange`). What it presses is decided **per
+ability kind**, not per champion, so a champion built from existing kinds gets a working bot with no new code; a new
+kind gets its rule in `packages/sim/src/bot.ts`. A bot keeps its range, strafes, dodges, contests the orb and the
+dais, picks up shards, avoids sudden death and rifts, commands its companion, and looks for slams by asking
+`shoveOutcome` whether a shove would end in something solid. In 2v2 it fights the nearest enemy still standing.
+
+Difficulty (`packages/content/src/bots.ts`: easy, normal, hard) scales reaction time, aim error, target leading,
+dodge chance, thinking interval, ability use rate and the delay before a basic attack. The heuristics are not
+balance (architecture rule 3).
+
+Bot batches and the smoke run are run only on the user's request (CLAUDE.md rule 6); how to read them:
+[`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md).
+
+## Repository layout
 
 ```
 apps/
   client/        Vite + React + Three.js
-  server/        authoritative game server + signaling relay
+  server/        authoritative game server + signaling relay (Fly.io)
 packages/
   sim/           deterministic game simulation (shared)
-  netcode/       prediction, reconciliation, snapshots, input buffers (shared)
-  content/       champions, abilities, arena, match rules (data)
-  protocol/      message types (+ binary codecs in M2)
+  netcode/       authoritative match, snapshots, prediction, input buffers (shared)
+  content/       champions, abilities, arenas, statuses, match rules (data)
+  protocol/      messages between client and server, and between P2P peers
 assets/
-  art/           champion portraits, select tiles, ability and interface icons (WebP) + the generation recipe
-  sfx/           sound effects (mp3)
-  voice/         champion voice lines (mp3, generated from the voice packs)
-  music/         battle music loops (ogg)
-  vfx/           Spine exports (.json/.skel + .atlas + .png)
-  characters/    glTF + textures (M3)
+  art/           portraits, tiles, ability and interface icons, arena drawings (WebP) + recipe
+  characters/    champion and companion models (packed .glb)
+  props/         prop models
+  vfx/           Spine exports
+  sfx/ music/ voice/   sound effects, music loops, voice lines and announcer calls
+art-source/      reference images and raw meshes (meshes git-ignored)
 docs/
-  GAME_DESIGN.md this file
-  ART_STYLE.md   approved art style: line, palettes, portraits, icons, interface
-  adr/           architecture decision records
+  GAME_DESIGN.md       vision, the match, controls, resources, kits, roadmap
+  MECHANICS.md         ability kinds, statuses, knockback, immaterial frames
+  ARENAS.md            arenas, obstacles, fog of war, the lab, sudden death
+  ARCHITECTURE.md      this file
+  ADDING_CONTENT.md    recipes for new content
+  OPEN_QUESTIONS.md    reading bot runs, the last batch, open questions
+  champions/           one file per champion
+  ART_STYLE.md MODELS.md VFX_GUIDE.md PERFORMANCE.md WRITING.md
+  BATTLERITE_REFERENCE.md BATTLERITE_FEEL.md
+  adr/                 architecture decision records
 prototype/       single-file prototype (reference for feel and numbers)
-tests/           repo-wide guards (architecture rules)
+scripts/         bot batch, smoke run, static copy, prototype server
+tools/           Blender, model packing, perf, sfx, voice, i18n, Grafana, VFX preview
+tests/           repo-wide guards (architecture, assets, bot batch) and e2e tests
 ```
