@@ -11,6 +11,9 @@ primary_region = "fra"
 [env]
   PORT = "8080"
   UDP_PORT = "3478"
+  # The app's dedicated IPv4 (`fly ips list`): the address players' WebRTC reaches the UDP port at. Named here, not
+  # looked up, because the app also keeps a shared IPv4 that UDP does not reach. Change it if the IP is reallocated.
+  PUBLIC_IP = "137.66.26.185"
 
 [http_service]
   internal_port = 8080
