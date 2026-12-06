@@ -15,7 +15,9 @@ through it) did not fit it.
 
 ## Decision
 
-1. **`OnHit.ring`** (`radius`, `body`) raises a ring round an enemy champion where it stands, for as long as the hit's
+1. **`OnHit.ring`** (`radius`, `body`) raises a ring round an enemy champion, round the area's middle when the blow is
+   an area's (Moonring is a delayed area: everyone it caught holds a ring there) and round where it stands otherwise
+   (one caught at an area's edge is drawn inside at once), for as long as the hit's
    `ringed` status holds it (`MatchState.rings`, `packages/sim/src/rings.ts`). The status carries what a player sees
    and what can end it (a cleanse ends the ring); the ring carries where it stands. One ring a champion.
 2. **`contactAt` takes the body it is asked about** (`SolidsQuery.bodyId`): a ring holding that body is solid to it,

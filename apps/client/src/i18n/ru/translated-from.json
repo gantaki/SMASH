@@ -36,7 +36,7 @@
   "ability:lune.ebb.ex": "As *Ebb*, but the wave pulls: {14 damage}, and the target is dragged {3 m} back toward Lune along its flight, never past her.",
   "ability:lune.flight": "[hover] for {2 s} at {125%} speed: passes over crates and wooden barriers, and can't be knocked back or pulled. Tall walls still block. No casting; C lands at once.",
   "ability:lune.repulse": "Enemies within {4 m}: {4 damage} and *Knockback* {3.5 m}. She gets a [shield] of {20} for {2.5 s}. For {0.4 s}, enemy shots that come within {3.5 m} turn away and become hers.",
-  "ability:lune.moonring": "A shot of moonlight ({10 m}): {8 damage} and a ring {2.5 m} round the enemy for {1.5 s}: [ringed], they cannot leave it, and a *Knockback* into its edge is a *Wall slam*.",
+  "ability:lune.moonring": "After {0.5 s}, enemies within {2.5 m} of a point up to {10 m} away take {8 damage} and are [ringed] in it for {1.5 s}: they cannot leave, and a *Knockback* into its edge is a *Wall slam*.",
   "ability:lune.moon": "Flies up to {11 m} away and for {4 s} pulls all within {5 m} in, enemies slowly, crates fast. Her shards in its pull circle it, up to {8}; her other shots curve to it.",
   "ability:lune.collapse": "At a point up to {11 m} away, drags enemies within {4 m} to its middle for {0.9 s}, faster than they can walk, then goes off: {34 damage} and *Knockback* {4 m} outward.",
   "champion:gochu.role": "Crab infiltrator · melee",

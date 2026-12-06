@@ -738,8 +738,9 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   // Before what it puts on: a burn it keeps going is the one that ran, not one it lights.
   if (onHit.prolongs) prolongStatus(target, onHit.prolongs.id, onHit.prolongs.seconds);
   applyStatuses(ctx, target, onHit.status, { source });
-  // A ring round where it stands, held as long as the status it was just given (rings.ts).
-  if (onHit.ring) raiseRing(ctx, target, onHit.ring, source);
+  // A ring round the area's middle (or where it stands, for a blow that is no area's), held as long as the status it
+  // was just given (rings.ts).
+  if (onHit.ring) raiseRing(ctx, target, onHit.ring, source, opts.ground ? { x: ox, z: oz } : { x: target.x, z: target.z });
   // A blow that heals whoever dealt it (OnHit.healsCaster): only off an enemy champion.
   if (onHit.healsCaster && target.kind === "champion") {
     const dealer = creditOf(ctx.state, source ?? undefined);

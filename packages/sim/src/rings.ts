@@ -20,16 +20,22 @@ const EPS = 1e-4;
 const PUT_ELSEWHERE = 1;
 
 /**
- * Raises the ring an on-hit asks for round `t`, where it stands, if the hit put it in `ringed` (an enemy champion: a
- * companion or the orb is never ringed). A ring it already has is taken down first.
+ * Raises the ring an on-hit asks for round `t`, its middle at `at` (the area's, or where `t` stands), if the hit put it
+ * in `ringed` (an enemy champion: a companion or the orb is never ringed). A ring it already has is taken down first.
+ * One caught at the edge of an area (its body reaching in) is drawn in at once to stand inside.
  */
-export function raiseRing(ctx: Ctx, t: Unit, spec: NonNullable<OnHit["ring"]>, source: Unit | null): void {
+export function raiseRing(ctx: Ctx, t: Unit, spec: NonNullable<OnHit["ring"]>, source: Unit | null, at: { x: number; z: number }): void {
   if (t.kind !== "champion" || !hasStatus(t, "ringed")) return;
   const { state } = ctx;
   state.rings = state.rings.filter((r) => r.target !== t.id);
   const id = state.nextId++;
-  state.rings.push({ id, owner: source?.id ?? -1, team: source ? source.team : t.team === 0 ? 1 : 0, target: t.id, x: t.x, z: t.z, radius: spec.radius, body: spec.body });
-  ctx.events.push({ t: "ringHold", id, unit: t.id, x: t.x, z: t.z, radius: spec.radius });
+  state.rings.push({ id, owner: source?.id ?? -1, team: source ? source.team : t.team === 0 ? 1 : 0, target: t.id, x: at.x, z: at.z, radius: spec.radius, body: spec.body });
+  ctx.events.push({ t: "ringHold", id, unit: t.id, x: at.x, z: at.z, radius: spec.radius });
+  const c = ringContact(state, t.id, t.x, t.z, t.radius);
+  if (c) {
+    t.x += c.nx * c.depth;
+    t.z += c.nz * c.depth;
+  }
 }
 
 /** The ring holding `bodyId`, if one does. */

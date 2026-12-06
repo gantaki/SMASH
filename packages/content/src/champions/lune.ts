@@ -113,25 +113,24 @@ export const lune: Champion = {
       vfx: { code: "lune_repulse" },
     },
     e: {
-      kind: "projectile",
+      kind: "groundAoe",
       id: "lune.moonring",
       name: "Moonring",
-      description: "A shot of moonlight ({10 m}): {8 damage} and a ring {2.5 m} round the enemy for {1.5 s}: [ringed], they cannot leave it, and a *Knockback* into its edge is a *Wall slam*.",
+      description: "After {0.5 s}, enemies within {2.5 m} of a point up to {10 m} away take {8 damage} and are [ringed] in it for {1.5 s}: they cannot leave, and a *Knockback* into its edge is a *Wall slam*.",
       // Instead of Adrift (6 December 2026, the owner's call: no walking and a longer shove was the RMB again). She
       // brings her own wall: every throw of hers needed one near, and now Ebb, Repulse and the Collapse slam anywhere.
+      // An area, not a shot (the owner's call, the same day): the circle is drawn for its delay, the ring closes on it.
       icon: "lift",
       cooldown: 9,
-      castTime: 0.4,
-      castMoveMultiplier: 0.1,
-      speed: 34,
-      range: 10,
-      radius: 0.35,
+      castTime: 0.3,
+      castMoveMultiplier: 0.3,
+      maxRange: 10,
+      radius: 2.5,
+      delay: 0.5,
       onHit: { damage: 8, status: [{ id: "ringed", duration: 1.5 }], ring: { radius: 2.5, body: "hard" } },
-      visual: { core: "#f1ecff", glow: "#7f6bff", size: 0.24 },
-      cratePush: 2,
       color: LILAC,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "hook_throw" },
-      // A soft ball with drifting wisps; the ring a wall of moonlight on the floor round the ringed (render/vfx/lune).
+      sfx: { cast: "windup_fire", fire: "aoe_mark", hit: "hook_throw" },
+      // A small moon in her hand; the ring a wall of moonlight on the floor where the circle closed (render/vfx/lune).
       vfx: { code: "lune_moonring" },
     },
     companion: {

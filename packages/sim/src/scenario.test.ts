@@ -1826,7 +1826,7 @@ describe("Lune", () => {
   if (fly.kind !== "hover") throw new Error("expected Lune's Flight");
   const ring = lune.abilities.e!;
   const collapse = lune.abilities.ultimate!;
-  if (ebb.kind !== "projectile" || repulse.kind !== "nova" || ring.kind !== "projectile" || collapse.kind !== "groundAoe") throw new Error("unexpected Lune kit");
+  if (ebb.kind !== "projectile" || repulse.kind !== "nova" || ring.kind !== "groundAoe" || collapse.kind !== "groundAoe") throw new Error("unexpected Lune kit");
   const crateAt = (s: Scene, x: number, z: number) => {
     const c = s.state.obstacles.find((o) => o.kind === "crate")!;
     c.x = x;
@@ -1975,7 +1975,7 @@ describe("Lune", () => {
       place(s.a, -4.5, 12);
       place(s.b, -4.5, 6);
       s.press(0, "e", -4.5, 6);
-      const ev = s.run(ring.castTime! + 0.3);
+      const ev = s.run(ring.castTime! + ring.delay + 0.1);
       return { s, ev };
     };
 
@@ -2001,6 +2001,20 @@ describe("Lune", () => {
       const slam = of(ev, "slam")[0];
       expect(slam?.into.kind).toBe("ring");
       expect(hasStatus(s.b, "stun")).toBe(true);
+    });
+
+    it("closes round the circle's middle, and draws in one caught at its edge", () => {
+      const s = scene("lune", "grakk");
+      place(s.a, -4.5, 12);
+      // Its body reaching into the circle from just outside it.
+      place(s.b, -4.5 - spec.radius - 0.3, 6);
+      s.press(0, "e", -4.5, 6);
+      const ev = s.run(ring.castTime! + ring.delay + 0.1);
+      const up = of(ev, "ringHold")[0]!;
+      expect(up.x).toBeCloseTo(-4.5);
+      expect(up.z).toBeCloseTo(6);
+      expect(Math.hypot(s.b.x + 4.5, s.b.z - 6)).toBeLessThanOrEqual(spec.radius - s.b.radius + 1e-6);
+      expect(hasStatus(s.b, "ringed")).toBe(true);
     });
 
     it("lets go of one put far outside it all at once (a portal, a Fold Over), rather than pulling it back", () => {
