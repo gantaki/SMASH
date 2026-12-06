@@ -1,41 +1,74 @@
 # Trill — Cricket fiddler, tempo support
 
-**A first draft in the game since 2 December 2026** (`packages/content/src/champions/trill.ts`, `packages/sim/src/trill.test.ts`): the starting values of the approved mock-up, a placeholder model built in code, line icons; **no playtest and no bot batch yet**. HP 175. One sentence: **his ally's best moment happens twice, and their worst three seconds never happened.**
+> id `trill` · data [`packages/content/src/champions/trill.ts`](../../packages/content/src/champions/trill.ts)
+> · tests `packages/sim/src/trill.test.ts` · status: first draft: no playtest and no bot batch yet, HP 175
 
-**The kit is played on cooldowns.** He speeds his side's (`tempo`: the Fork's hum, Presto), slows the enemy's (`lento`, inside Fermata), hurries an ally's along with every Note that passes through them, and gives one button back with an Encore. Both statuses are new (§2 "Status effects") and change one number, how fast cooldowns run down (`modifies: cooldownRate`), on every button of the champion, the basic attack's rhythm and the command included; both show as a tag and as motes, like any status.
+**His ally's best moment happens twice, and their worst two seconds never happened.**
 
-| Slot | Ability | Behaviour | Starting values |
+The kit is played on cooldowns. He speeds his side's (`tempo`: the Fork's hum, Presto), slows the enemy's (`lento`,
+inside Fermata), hurries an ally's along with every Note that passes through them, and gives one button back with an
+Encore. `tempo` and `lento` are statuses ([MECHANICS.md "Status effects"](../MECHANICS.md#status-effects)) that change
+one number, how fast cooldowns run down (`modifies: cooldownRate`), on every button of the champion: the basic attack's
+rhythm and the companion command included. Both show as a tag and as motes, like any status.
+
+His damage is low, his one shove is the Fork's pulse, and he has no hard control at all.
+
+## Kit
+
+| Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Note | Projectile that hurries friends | Wind-up 0.3 s (move ×0.2), 30 m/s, range 11 m, hitbox r 0.4 m, **9 dmg**, cd 0.25 s (16.4 dmg/s). **Through his ally**: their running cooldowns on RMB, Space, Q and E jump **0.5 s** forward, once a note, and it flies on. **Through his standing Fork**: rings it (below) and flies on |
-| RMB | **Encore** | A shot allies catch (`encore`) | Wind-up 0.3 s (move ×0.6), 32 m/s, range 12 m, hitbox r 0.4 m; walls stop it. **The first enemy it reaches: 12 dmg + fading slow 30% over 1 s, and its cooldown is 5 s** (`onEnemy`, December 2026: in a duel it is his blow, as Battlerite's Ulric turns his heal into one). The first allied champion it reaches: **the button they used last (RMB, Space, Q or E; of those still on cooldown) is ready again**. Nothing of theirs on cooldown: his Encore's cooldown is **3 s** instead. **Caught by his own Fork**: his own last button (never the Encore) is ready again, the duel version. cd 11 s |
-| Space | Flutter | Leap | Up to 7 m in 0.5 s, no landing damage. **Landing within 2 m of an ally: both get `haste` 25% for 1.5 s.** cd 7.5 s |
-| Q | Allegro | Buff, cleanse | Instant. He and allies within 5 m throw off control and debuffs and get `haste` 30% and **`shield` 20** for 2 s. cd 9.5 s |
-| Shift + Q | **Presto** (EX Allegro) | The same, with tempo | 25 energy. The same (the shield too), and everyone it touches also gets `tempo` 30% for 3 s |
-| E | **Fermata** | Dome that slows shots (`slowDome`) | Wind-up 0.3 s (move ×0.6), up to 8 m away, r 3.5 m, 3.5 s. **Enemy projectiles inside fly at 35% of their speed**; enemy champions inside are under `lento` 50%, put on again every 0.5 s for 0.75 s (stepping out ends it). No damage. cd 10 s. Control of shots (the control budget's rule 6) |
-| R | Fork | Companion command | See §2.1 |
-| X | **Da Capo** | Undo (`rewind`) | 100 energy. Wind-up 0.4 s (move ×0), a stun or a shove stops it and the bar is kept. He and every living ally within 7 m **go back to where they stood and the health they had 2 s ago** (3 s until 4 December 2026), with their heal cap as it was, and control and debuffs fall off them. The dead stay dead |
+| LMB | Note | Projectile. Through an ally, their running cooldowns on RMB, Space, Q and E jump 0.5 s forward (once a note) and it flies on. Through his standing Fork, it rings it and flies on | Wind-up 0.3 s (move ×0.2), 30 m/s, 11 m, r 0.4 m, 9 dmg, cd 0.25 s (16.4 dmg/s) |
+| RMB | Encore | A shot allies catch (`encore`); walls stop it. The first allied champion it reaches gets back the button they used last, of RMB, Space, Q, E still on cooldown. Nothing to give back: its cooldown is 3 s. Caught by his own Fork: his own last button (never the Encore). The first enemy it reaches: 12 dmg + fading slow 30% over 1 s, and its cooldown is 5 s (`onEnemy`) | Wind-up 0.3 s (move ×0.6), 32 m/s, 12 m, r 0.4 m, cd 11 s |
+| Space | Flutter | Leap, `immaterial` in the air. Landing within 2 m of an ally, both get `haste` 25% for 1.5 s. No landing damage | Up to 7 m in 0.5 s, cd 7.5 s |
+| Q | Allegro | Instant. He and allies within 5 m throw off control and debuffs and get `haste` 30% and `shield` 20 for 2 s | cd 9.5 s |
+| Shift+Q | Presto (EX) | Allegro, and everyone it touches also gets `tempo` 30% for 3 s | 25 energy |
+| E | Fermata | Dome at a point (`slowDome`). Enemy projectiles inside fly at 35% of their speed; enemy champions inside get `lento` 50%, put on again every 0.5 s for 0.75 s, so stepping out ends it. No damage. Control of shots ([GAME_DESIGN.md "E is control"](../GAME_DESIGN.md#e-is-control)) | Wind-up 0.3 s (move ×0.6), up to 8 m away, r 3.5 m, 3.5 s, cd 10 s |
+| R | Fork | Companion, HP 35, thrown to a point (over anything, in under half a second), stands 6 s. Hum, r 4 m: `tempo` 30% on him and his ally inside, put on again every 0.5 s for 0.75 s. Rung by a Note (`throughCompanion: ring`): a pulse, r 3 m, 6 dmg + knockback 2.5 m away from the Fork, at most once per 1.5 s | Max 9 m, 6 s, cd 13 s, 25 energy |
+| X | Da Capo | Undo (`rewind`). He and every living ally within 7 m go back to where they stood and the health they had 2 s ago, if it was higher, with their heal cap as it was; control and debuffs fall off them. The dead stay dead | 100 energy, wind-up 0.4 s (move ×0) |
 
-**Fork** (companion). HP 35. Thrown to a point (max 9 m), stands 6 s. Hum, r 4 m: `tempo` 30% on him and his ally inside, put on again every 0.5 s for 0.75 s. **Rung by a Note** (`throughCompanion: ring`): a pulse, r 3 m: 6 dmg + knockback 2.5 m away from the Fork, a slam as any shove, at most once per 1.5 s. cd 13 s, 25 energy. **This pulse is his kit's one shove**; its warning is its reach on the ground (it empties when rung and fills again) and the Note's wind-up (`content.test.ts`).
+## How it plays
 
-Three buttons act on the Fork (the Note rings it, the Encore is caught by it, and standing in its hum is where he plays from), and it is his only way to move an enemy. How he is beaten: kill the Fork (35 HP, +20 energy); dive him while Flutter and Allegro are down (no hard control, no shield, 14.5 dmg/s); stun or shove Da Capo's wind-up; stand outside the dome and walk round it; do not line up with the Fork.
+**The Fork is the centre.** Three buttons act on it: the Note rings it, the Encore is caught by it, and its hum is
+where he plays from. Its pulse is his kit's one shove and his only way to move an enemy: 2.5 m, a slam into something
+hard as any shove ([MECHANICS.md "Knockback and the slam"](../MECHANICS.md#knockback-and-the-slam)). Its warning is its
+reach drawn on the ground (it empties when rung and fills again) and the Note's wind-up (`content.test.ts`). The pulse
+is a ground strike, like a mine's blast: no parry or bristle turns it.
 
-**Simplified against the mock-up, or decided while building** (to be read by the owner):
+**Encore.** It gives back the latest button still on cooldown, not strictly the last one pressed: a button that came
+back by itself is passed over, so the shot is not wasted on it. "Nothing to give back" is exactly "none of RMB, Space,
+Q, E on cooldown". The Fork catches the Encore, standing or still in the air, and it ends there: one Encore, one button.
+In a duel there is nobody to give to, so it is his blow, as Battlerite's Ulric turns his heal into one.
 
-- **Encore gives back the latest button still on cooldown**, not strictly the last one pressed: a button that has come back by itself is passed over, so the shot is not wasted on it. "Nothing to give back" is then exactly "none of RMB, Space, Q, E on cooldown".
-- **The Fork catches the Encore and it ends there**: it does not fly on through the Fork to an ally behind it (one Encore, one button). The Fork catches it standing or still in the air.
-- **Da Capo never takes health away**: a champion that has more health now than 2 s ago keeps it (the heal cap too). **It cleanses everything**, not only what was put on in those 2 s. It goes back to the oldest sample kept, 2.0 to 2.1 s old (the history is sampled every 0.1 s, positions to the centimetre; [ADR 0032](../adr/0032-history-in-match-state.md)); in the first 2 s of a round, to the start of the round. Energy, cooldowns and what is on the field (his Fork, a dome) are not undone. Whatever was carrying the champion (a shove, a leap, a charge) ends.
-- **`tempo` and `lento` change every cooldown** of the champion, the basic attack's and the companion command's too: one rule, read in one place. A Note's jump is only for RMB, Space, Q and E, as the mock-up says.
-- **Fermata slows every enemy projectile**, a companion's shots and an enemy Encore too; it does not slow a rolling companion or a thrown mine (they are units, not projectiles).
-- **Flutter gives nothing in a duel** (there is no ally to land beside): as in the mock-up. Its landing is a touch of 0 damage in the leap's circle.
-- **The pulse is a ground strike**, like a mine's blast: no parry or bristle turns it.
-- **Bots**: Encore at an ally with more than 3 s left on a button (alone: at its own Fork, when the bot itself waits on one); the Fork on an ally within 7 m, else a few meters in front of the bot toward the enemy; a Note at the Fork when the enemy stands in the pulse and it can be rung; Fermata half way to a ranged enemy, or over a melee one; Allegro when the bot or an ally in reach is under control or a debuff; Presto below 60 energy when its side waits on two buttons; Da Capo when it would give its side back 45 health in all (`BotProfile.rewindWorth`). The bot does not leap to an ally on purpose and does not aim Notes through an ally on purpose.
+**`tempo` and `lento`** change every cooldown of the champion; a Note's jump is only for RMB, Space, Q and E. Fermata
+slows every enemy projectile, a companion's shots and an enemy Encore too, but not a rolling companion or a thrown mine
+(they are units, not projectiles).
 
-Open questions: is giving back an ultimate-adjacent button (a Counter, a Stoneskin, a Blink) every 11 s too much in 2v2, and should some buttons be exempt? Is `lento` 50% on basic attacks too strong against kits that live on their LMB (it halves their rate of fire inside the dome)? Should the Fork's hum reach his own Encore's cooldown (it does: its 6 s in the hum take 7.8 s off every button he is waiting on)? Does a 3 s undo of 100+ health across two champions need a cap? The undo's line telegraph shows the enemy where he will stand: fair, or too much? Signature colour `#9b5cff` and the status colours are placeholders (the palette wheel is nearly full; `ART_STYLE.md` §3 is not edited).
+**Flutter** gives nothing in a duel: there is no ally to land beside.
 
-Art: none yet. The placeholder (`buildTrill` in `render/Units.ts`) is a violet cricket upright with long antennae, wing cases, jumping legs and a fiddle with its bow; the Fork is a steel tuning fork on a foot with a bead of light that swells when it can be rung. No portrait, painted icons, Spine or code effects, sounds or voice of his own (he borrows other champions' sounds).
+**Da Capo** is an undo, not a heal: a champion with more health now than 2 s ago keeps it (the heal cap too). It
+cleanses everything, not only what was put on in those 2 s. In the first 2 s of a round it goes back to the start of
+the round. Energy, cooldowns and what is on the field (his Fork, a dome) are not undone; whatever was carrying the
+champion (a shove, a leap, a charge) ends. Its wind-up is long enough to be stopped: a stun or a shove stops it and the
+bar is kept. The history it reads is kept in match state ([ADR 0032](../adr/0032-history-in-match-state.md)).
 
-## R (row moved from the companion table in GAME_DESIGN.md)
+**How he is beaten:** kill the Fork (35 HP, +20 energy); dive him while Flutter and Allegro are down (no hard control,
+no shield, 16.4 dmg/s); stun or shove Da Capo's wind-up; stand outside the dome and walk round it; do not line up with
+the Fork.
 
-| Companion | Owner | HP | Command | Synergy |
-|---|---|---|---|---|
-| **Fork** | Trill | 35 | A tuning fork **thrown** to a point (max 9 m; it flies there over anything, in under half a second) that **stands for 6 s**. Its hum, r 4 m: Trill and his ally inside get `tempo` 30% (their cooldowns run faster), put on again every 0.5 s for 0.75 s, so stepping out ends it at once. No blow of its own. cd 13 s | **A Note through it rings it**: a pulse, r 3 m round the Fork: 6 dmg + knockback 2.5 m away from it (a slam as any shove), **at most once per 1.5 s**, and the note flies on; the pulse's reach is drawn on the ground while the Fork stands and refills after each ring. **It catches his Encore**: the button given back is then his own. A first draft, no playtest and no bot batch yet |
+## Open
+
+- Is giving back a button next to an ultimate in weight (a Counter, a Stoneskin, a Blink) every 11 s too much in 2v2,
+  and should some buttons be exempt?
+- Is `lento` 50% on basic attacks too strong against kits that live on their LMB (it halves their rate of fire inside
+  the dome)?
+- Should the Fork's hum reach his own Encore's cooldown? It does: its 6 s in the hum take 7.8 s off every button he
+  is waiting on.
+- Does an undo of 100+ health across two champions need a cap?
+- The undo's line telegraph shows the enemy where he will stand: fair, or too much?
+
+## Look
+
+No model of his own yet: a placeholder built in code (`render/Units.ts`), a violet cricket upright with long antennae,
+wing cases, jumping legs and a fiddle with its bow. The Fork is a steel tuning fork on a foot with a bead of light that
+swells when it can be rung. He has a portrait, a tile and painted ability icons; no Spine or code effects, sounds
+(he borrows other champions') or voice of his own. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).

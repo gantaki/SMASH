@@ -1,52 +1,82 @@
 # Jana — Magpie harlequin, skirmisher
 
-**A first draft in the game since 2 December 2026** (`packages/content/src/champions/feint.ts`, `packages/sim/src/feint.test.ts`): the starting values below, an animated model (since 4 December 2026), line icons and an emblem; no playtest and no bot batch yet. HP 190 (185 until 4 December 2026). One sentence: **there are two of her, and you only learn which is real when one of them hits you.** The kit is played on her Double: built on the fog of war (§2.5) and on "every fighter is two". How a double is held in the sim, and who knows which is real: [ADR 0034](../adr/0034-doubles-are-units.md).
+> id `feint` · data [`packages/content/src/champions/feint.ts`](../../packages/content/src/champions/feint.ts),
+> [`companions.ts`](../../packages/content/src/companions.ts) (`double`) · tests `packages/sim/src/feint.test.ts`
+> · status: first draft: no playtest and no bot batch yet · HP 190
 
-| Slot | Ability | Behaviour | Starting values |
+**There are two of her, and you only learn which is real when one of them hits you.** The kit is played on her Double:
+to the other team it is her (her model, her name, her health bar), it throws what she throws, and she trades places with
+it at will. It is built on the fog of war ([`ARENAS.md`](../ARENAS.md) "Fog of war") and on "every fighter is two". How
+a double is held in the sim, and who knows which is real: [ADR 0034](../adr/0034-doubles-are-units.md).
+
+## Kit
+
+| Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Quick Feather | Projectile, repeated | Wind-up 0.3 s (move ×0.1: ×0.2 until it dealt 10), 32 m/s, range 9 m, hitbox r 0.35 m, 10 dmg, cd 0.2 s (20 dmg/s alone; 9 dmg and cd 0.25 s until 5 December 2026), crate push 2 m/s. **The Double throws the same one** from where it stands, at her cursor, for 5 dmg |
-| RMB | Pincer | Shove shot, repeated | Wind-up 0.55 s (move ×0.35), 34 m/s, range 10 m, hitbox r 0.4 m: 14 dmg (12 until 5 December 2026) + **knockback 3 m along its flight** (slam as any shove). **The Double's copy (7 dmg) shoves along its own flight**, so a Double behind the enemy throws them toward her. One shove a target a press: the first feather to arrive shoves, the other only hits. cd 7 s |
-| Space | Switch | Trade places | Wind-up 0.15 s (move ×0.8). **Double out: she and it trade places at once.** None: a blink of up to 6 m (5 until 5 December 2026) that leaves a **still image** of her where she was for 1 s (it pops on any hit and does not shoot). Either way she gets a **`shield` 20 for 2 s** (`self`, December 2026: the divers came back). cd 6.5 s |
-| Q | Fake Out | Stance nobody sees | Instant, 1.2 s (0.8 until 5 December 2026), move ×0.8. **The next direct hit pops "her"**: no damage, no status, no shove. Double out: she was the Double: she stands where it stood, and it pops where the hit was (it is spent). None: she is `veil`ed 2 s (unseen unless an enemy eye is within 2 m, as Gochu's steam; 1.5 s and 2.5 m until 5 December 2026) and steps 3 m toward her aim. Ground strikes, burns, zones and slams are not turned, as with Counter. cd 10 s |
-| Shift + Q | **Double Bluff** (EX Fake Out) | The same, with a cloud | 25 energy. The one that pops leaves a cloud of feathers, r 3 m: enemies in it are `blind` 2 s (they see 4 m) |
-| E | Lure | Projectile, `lure` | Wind-up 0.35 s (move ×0.1), 34 m/s, range 9 m, hitbox r 0.35 m: 10 dmg + **`lure` 1.2 s** (1.1 until 5 December 2026): the victim walks toward the Double (toward Jana when none is out) and can do nothing else. cd 10 s. Budget: rule 1, at the top of it, as Eyespots' fear |
-| R | Double | Companion command | 25 energy, cd 12 s. See §2.1 |
-| X | Hall of Mirrors | Five of her on a ring | 100 energy. Wind-up 0.5 s (move ×0). A ring of r 5 m round the point where the cursor was at the press (up to 9 m): **five places, evenly; she is moved to the one nearest her cursor when the wind-up ends, the other four are copies** for 4 s (each pops on a hit and repeats her LMB and RMB at 25% damage, shoves in full, one shove a target a press). A place inside something solid is skipped. While it stands, Switch is back after 1 s and trades with the copy nearest the cursor |
+| LMB | Quick Feather | Fast feather. The Double throws the same one from where it stands, at her cursor | Wind-up 0.3 s (move ×0.1), 32 m/s, 9 m, r 0.35. 10 dmg (Double 5). cd 0.2 s (a shot every 0.5 s: 20 dmg/s alone, 30 with the Double) |
+| RMB | Pincer | Weighted feather that shoves along its flight. The Double's copy shoves along its own flight, so a Double behind the enemy throws them toward her. One shove a target a press | Wind-up 0.55 s (move ×0.35), 34 m/s, 10 m, r 0.4. 14 dmg (Double 7), knockback 3 m. cd 7 s |
+| Space | Switch | Fades out, *Immaterial*, then trades places with her Double. With none out: a blink that leaves a still image of her (pops on any hit, does not shoot). Either way she gets a shield | Wind-up 0.15 s (move ×0.8). Blink 6 m, image 1 s. `shield` 20 for 2 s. cd 6.5 s |
+| Q | Fake Out | A stance the other team is not shown. The next direct hit pops "her": no damage, no status, no shove. Double out: she was the Double, stands where it stood, and it pops where the hit was. None out: she steps aside under `veil` | 1.2 s, move ×0.8. Step 3 m; `veil` 2 s (seen only by an enemy eye within 2 m). cd 10 s |
+| Shift+Q | Double Bluff (EX) | As Fake Out; the one that pops leaves a cloud of feathers that blinds | 25 energy. Cloud r 3 m: `blind` 2 s (they see 4 m) |
+| E | Lure | Glinting feather: the enemy walks toward her Double (toward her with none out) and can do nothing else | Wind-up 0.35 s (move ×0.1), 34 m/s, 9 m, r 0.35. 10 dmg, `lure` 1.2 s. cd 10 s |
+| R | Double | Companion, HP 1 (any damage pops it). She splits where she stands: she and the copy step apart across her aim, sides drawn by lot, both *Immaterial* through the step. The copy stands turned to her aim and repeats Quick Feather and Pincer | 25 energy, cd 12 s. Step 1.5 m each side (3 m apart) in 0.2 s; stands 5 s. Repeats at 50% damage, statuses and shoves in full |
+| X | Hall of Mirrors | Five of her on a ring round a point. She is moved to the place nearest her cursor when the wind-up ends; the other four are copies that pop on a hit and repeat her LMB and RMB. A place inside something solid is skipped. While it stands, Switch trades with the copy nearest the cursor | 100 energy. Wind-up 0.5 s (move ×0), point up to 9 m, ring r 5 m, 5 places, 4 s. Copies 25% damage, shoves in full. Switch cd 1 s meanwhile |
 
-**What the other team sees** is the point of the kit, and the part that is only half built. A double is a unit of the sim (a companion); the client draws it, for the other team, with Jana's own model, team ring, name and health bar (her health, her shield, her status tag, the bar and the glow of whatever she winds up, the arm swing of whatever she fires), and for her own team see-through, as a veiled ally. A popped double shows "pop" and feathers, never a number. Her Fake Out and her Switch are not presented to the other team at all (no stance bubble, no flash, no sound). Bots pick between her and the doubles they see by lot, and draw again when a double appears or is gone; a harder bot is no wiser. A Hound, a Ticker and a sentry take a double for a champion.
+The Hall reads the cursor twice (the point at the press, her place when the wind-up ends): with one reading there would
+be nothing to choose between five places at the same distance.
 
-**What still gives a double away** (to be closed, or decided to be fair, before this is more than a draft):
+## How it plays
 
-- **Online, the host sends the truth to the guest** (the state holds which unit is a companion): the same prototype limitation as the fog. A modified client reads it.
-- ~~**The Double is the one that runs off**~~: closed in December 2026 by the split (both step apart from one point, at the same pace, as far, the side drawn by lot; neither is banked; both are immaterial alike; the "Double!" floats over the point both leave from). What is left: a surface under only one of the two steps (a conveyor) carries that one differently, as it would any two bodies.
-- **A wind-up it does not repeat is drawn from her alone**: the Lure's line starts at the real one (a line from a double that will not shoot would be a telegraph that lies). Her Switch's 0.15 s shows the glow on all of them, then nothing.
-- **Bodies**: champions push each other apart, a double does not: an enemy walks through it. A double stands still; it does not strafe, dodge or walk when she does.
-- **Sound** comes from where she stands (her shots', her steps'); a double is silent but for its pop.
-- **Things on her the copy does not get**: floating damage numbers and heals appear over the real one only (by then one of them has been hit, which is the kit's sentence); a burn's flames are mirrored, a shield's shell of a code effect would not be.
-- **The round's end** lifts the fog and shows the state as it is. The frame at the side of the screen shows one Jana, as it should.
-- **Ground strikes and blasts pop every double they reach** and pass her Fake Out: the kit's counter, by design.
+**The split hides which one is real.** Both step apart from one point, at the same pace and as far (the shorter of the
+two clear steps), neither is banked, both are immaterial alike (the copy has her frames, so a shot passing through one
+and popping the other gives nothing away), and the "Double!" floats over the point both leave from. The cursor only
+turns the line they split along. Her step is an action: no other button meanwhile.
 
-Decided for the draft:
+**What the other team sees.** A double is drawn, for the other team, with her model, team ring, name and health bar
+(her health, shield and status tag, the glow of whatever she winds up, the swing of whatever she fires); for her own
+team it is see-through, as a veiled ally. A popped double shows "pop" and feathers, never a number. Her Fake Out and her
+Switch are not presented to the other team at all (no stance bubble, no flash, no sound). A wind-up the double does not
+repeat is drawn from her alone: a Lure line from a double that will not shoot would be a telegraph that lies. Bots pick
+between her and the doubles they see by lot; a harder bot is no wiser. A Hound, a Ticker and a sentry take a double for
+a champion. The edge-of-screen arrow points at the nearest enemy champion or double.
 
-- **A popped double pays nothing**: no +20 energy for its killer and no energy for the hit (the lead's recommendation): otherwise every Double is a quarter of a bar handed to the enemy. No 15 s wait either: the command's own 12 s is the price.
-- **A double is not a champion for the rules**: it does not hold or contest the dais, takes no shard, is not healed, does not count for the round's end.
-- **It is an eye of her team**, like any companion (§2.5), and blocks enemy shots (by popping).
-- **Fake Out with several doubles out** (the Hall): she becomes the Double if it is out, else the copy nearest her cursor.
-- **Lure with only copies out** (no Double): the victim walks toward her.
+**Rules for a double:**
 
-What was simplified against the brief, and what is left out:
+- **A popped double pays nothing**: no +20 energy for its killer, no energy for the hit, no 15 s wait. Otherwise every
+  Double would be a quarter of a bar handed to the enemy; the command's 12 s is the price.
+- **It is not a champion for the rules**: it does not hold or contest the dais, takes no shard, is not healed, does not
+  count for the round's end.
+- **It is an eye of her team**, like any companion, and blocks enemy shots (by popping).
+- **Fake Out with several doubles out** (the Hall): she becomes the Double if it is out, else the copy nearest her
+  cursor. **Lure with only copies out**: the victim walks toward her.
 
-- Nothing of the brief's kit was cut. The Hall of Mirrors' "point" is the cursor at the press and "her cursor" is the cursor when the wind-up ends: with one cursor for both there would be nothing to choose between five places at the same distance.
-- **Edge-of-screen arrow**: points at the nearest enemy champion or double. **Damage numbers**: none on a double.
-- The Double does not act like her between shots (it stands; see "bodies").
-- Bots: the Double is split facing the enemy within 10 m (two lines of fire side by side), Switch is an escape (as a blink), Fake Out is raised as a counter is (its EX with the attacker close enough to stand in the cloud), the Hall is cast round the enemy with a place drawn by lot. A bot does not yet place the Double behind the enemy for the Pincer, lure into a wall or a hazard, or Switch to dodge a shot at the last moment.
+**Combos.** Double behind the enemy, then Pincer: its feather shoves them toward her (the first feather to arrive
+shoves, the other only hits). Lure toward a Double standing by a wall, then Pincer. Switch trades her out of a dive
+and leaves the diver on the copy; the shield meets whoever dives the one that turns out to be her.
 
-Open questions: is a second line of fire at 50% for a quarter of the bar too much damage (LMB 16.4 → 24.5 dmg/s while both land) or the right price for a body that pops on a touch? Should a double be solid to enemy bodies, so that walking into it does not test it? Should the copy draw a fake line for the Lure (a bluff, or a lie the readability rules forbid)? Does the Hall lose too many places on a cluttered arena (a crate or a barrier under a place skips it; pushing the copy out beside it would be kinder)? Is 1.1 s of `lure` toward a Double she can stand behind a wall too strong with Pincer waiting (it is her only hard control, on a 10 s cooldown)? The palette (white and blue-black) and the `lure` tag's colour are placeholders: not approved, [`ART_STYLE.md`](../ART_STYLE.md) untouched.
+**How she is beaten.** Hit both: anything that hurts a double pops it. Ground strikes and blasts pop every double they
+reach and pass her Fake Out, as they pass a Counter (burns, zones and slams are not turned either). Press her in the
+seconds her Double is down.
 
-Art, as it stands. Her portrait and select tile (`assets/art/portraits/feint.webp`) are the design. **Her animated model** (`assets/characters/feint.glb`, ADR 0040) was made in Tripo from four drawn views (`art-source/characters/feint/views/wingcape/`: front, both sides, back, in an A-pose with the arms clear of the body): the feathers are not modelled one by one but painted on a few solid shapes, a short mantle over the shoulders and a cape that splits below the waist into two panels cut like a magpie's folded wings, so the rig needs no cloth bones. Rigged in Tripo with the Mixamo preset and cleaned by `tools/blender/tripo_rig.py`: the mantle follows the chest, not the arms; the cape panels share their weight with the thighs, so a stride swings them a little without tearing them; the hand mirror rides her left hand. Decimated from 32 k to 12 k triangles with the face kept whole (`keep_face`), since up to six of her stand on the field. Idle, walk, run and flinch are Lune's, retargeted with the feet planted (`retarget_clips.py --plant`: each ankle off its own hip joint as Lune's is off hers, the feet pointing where the hips face, the knees bent as Lune's); her ability clips are keyed by hand (`key_clips.py`, mapped in `render/characters.ts`): a backhand flick for the Quick Feather, an overhand dart for the Pincer, an underhand toss with the mirror flashed for the Lure, the cape wrapped round her for the Switch, both arms flung up for the Hall of Mirrors, the mirror snapped up before her face and the other hand flourished for the Fake Out (shown to her own team only, as the stance is), the hand swept out ahead, palm up, as the Double steps out. Her doubles play every clip she plays, wind-up included, for the other team. **Effects** (code, `render/vfx/feint/`, approved from the preview `tools/vfx-preview/kits/feint.js`, December 2026): her light is violet (`#9a7cff`, a white with violet in it, a deep blue-violet, the magenta of her pin), feathers and tricks of the eye. The Quick Feather is a real feather (a drawing, `assets/vfx/feint_fx/feather.webp`) turned toward the aim in her hand through the wind-up, thrown with a star glint and diamond sparks, flying ahead of a white-hot streak in a violet ribbon that sheds small feathers; where it lands a star with a magenta one, a flare, diamond sparks, feathers fluttering down and a diamond opening on the floor, and the snare a thin ring drawing in at the feet. A double's shot and wind-up are drawn exactly as hers. Her other buttons have no effects yet, and she has no sounds or voice of her own.
+## Open
 
-## R (row moved from the companion table in GAME_DESIGN.md)
+- Is a second line of fire at 50% (LMB 20 → 30 dmg/s while both land) too much for a quarter of the bar, or the right
+  price for a body that pops on a touch?
+- Should a double be solid to enemy bodies, so walking into it does not test it?
+- Should the copy draw a fake line for the Lure (a bluff, or a lie the readability rules forbid)?
+- Does the Hall lose too many places on a cluttered arena (pushing a copy out beside the crate would be kinder)?
+- Is 1.2 s of `lure` toward a Double she can stand behind a wall too strong with Pincer waiting?
+- What still gives a double away: online, the host sends the truth to the guest (a modified client reads it); a double
+  does not push or get pushed by bodies, and stands still (no strafe, dodge or walk); sound comes from where she stands;
+  damage numbers and heals appear over the real one only; a surface under only one of the two steps (a conveyor)
+  carries that one differently; the round's end lifts the fog.
+- The palette (white and blue-black) and the `lure` tag's colour are placeholders, not approved
+  ([`ART_STYLE.md`](../ART_STYLE.md) untouched).
 
-| Companion | Owner | HP | Command | Synergy |
-|---|---|---|---|---|
-| **Double** | Jana | 1 (any damage pops it) | **She splits in two where she stands** (`split`, 6 December 2026): she and the copy **each step 1.5 m to either side of the spot (3 m between them), across her aim, in 0.2 s**, **which side is hers drawn by lot**, the same distance (the shorter of the two clear steps), so nothing tells which one is real; **both are immaterial through the step** (its first and last 0.02 s aside, ADR 0047: the copy has her frames, so a shot passing through one and popping the other gives nothing away); then the copy **stands for 5 s**. The cursor only turns the line they split along. (From 5 to 6 December 2026 the two ran apart up to 8 m toward and away from the cursor at 10 m/s: hard to steer, and it threw her across the arena. Until 5 December the copy alone ran to the point at her pace, 9 m, and stood 6 s: the one that ran off was always the copy.) Her step is an action (no other button meanwhile; a press of R waits out her wind-up, and is refused while she is rooted), facing her aim. To the other team it is her: her model, her name, her health bar. A pop is not a kill: no energy for it and no 15 s wait. cd 12 s. A first draft | **It repeats her Quick Feather and Pincer** from where it stands, at her cursor, for 50% of the damage (statuses and the shove in full, one shove a target a press); **Switch** trades places with it; **Fake Out** makes her the one who was the Double; **Lure** walks the enemy to it. Five more units of it stand ready for Switch's still image and the Hall of Mirrors' copies ([ADR 0034](../adr/0034-doubles-are-units.md)) |
+## Look
+
+A harlequin in a cape of magpie feathers with a hand mirror. Animated model `assets/characters/feint.glb`
+([ADR 0040](../adr/0040-tripo-bodies-hand-keyed-clips.md)), made in Tripo from four drawn views in `art-source/characters/feint/`; her
+doubles play every clip she plays, wind-up included, for the other team. Portrait, tile and drawn ability icons. Code
+effects in `apps/client/src/game/render/vfx/feint/`: violet light, feathers and panes of mirror light; a double's shot
+and wind-up are drawn exactly as hers. Shared sounds, no voice of her own.
