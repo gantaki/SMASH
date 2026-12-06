@@ -19,7 +19,7 @@ const ROOM_MODES: readonly { id: OnlineMode; label: string; title: string }[] = 
 ];
 
 /**
- * WebRTC P2P room lobby: pick what the room plays (a duel, or both players against two bots), create or join by
+ * Online room lobby (on the game server, or a P2P room with ?p2p=1): pick what the room plays (a duel, or both players against two bots), create or join by
  * 4-char /r/CODE link, pick champion, ready up. Lives in the menu's play bar.
  */
 export function Lobby({ champion, online, difficulty, onDifficulty, difficultyLabels }: LobbyProps) {
@@ -50,7 +50,8 @@ export function Lobby({ champion, online, difficulty, onDifficulty, difficultyLa
     </>
   );
 
-  const shareUrl = online.code ? `${location.origin}/r/${online.code}` : "";
+  // A P2P room's link keeps the friend on P2P too (App.tsx: the server is the default).
+  const shareUrl = online.code ? `${location.origin}/r/${online.code}${online.transport === "p2p" ? "?p2p=1" : ""}` : "";
 
   const copyLink = () => {
     if (!shareUrl || !navigator.clipboard) return;

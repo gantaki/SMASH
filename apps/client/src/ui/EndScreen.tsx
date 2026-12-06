@@ -68,8 +68,8 @@ export function EndScreen({
   const level = t(DIFFICULTY_NAMES[difficulty]);
   const modeLabel = onlineRole
     ? onlineCoop
-      ? t("online 2v2 vs bots (P2P)")
-      : t("online 1v1 (P2P)")
+      ? t("online 2v2 vs bots")
+      : t("online 1v1")
     : mode === "duel2"
       ? t("2v2 · bot ({{level}})", { level })
       : t("bot ({{level}})", { level });

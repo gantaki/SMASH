@@ -12,6 +12,7 @@
   "dependencies": {
     "@esotericsoftware/spine-core": "4.2.120",
     "@smash/content": "workspace:*",
+    "@smash/netcode": "workspace:*",
     "@smash/protocol": "workspace:*",
     "@smash/sim": "workspace:*",
     "react": "^19.3.1",

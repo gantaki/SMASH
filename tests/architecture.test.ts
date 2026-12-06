@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "..");
-const PURE_PACKAGES = ["packages/sim/src", "packages/content/src", "packages/protocol/src"];
+const PURE_PACKAGES = ["packages/sim/src", "packages/content/src", "packages/protocol/src", "packages/netcode/src"];
 
 const FORBIDDEN: [RegExp, string][] = [
   [/from\s+["']three["']/, "imports three"],

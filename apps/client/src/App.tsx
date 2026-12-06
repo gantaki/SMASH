@@ -3,6 +3,7 @@ import { defaultTuning, isChampionId, playableChampions, type ArenaId, type BotD
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { MENU_MUSIC } from "./audio/manifest.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
+import { teamOfSlot } from "@smash/sim";
 import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
 import { warmArenas, type ArenaWarmup } from "./game/render/arenaWarmup.ts";
@@ -13,6 +14,7 @@ import { arenaName } from "./i18n/content.ts";
 import { useLang } from "./i18n/locale.ts";
 import { t } from "./i18n/t.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
+import { useServerRoom } from "./net/useServerRoom.ts";
 import type { ChatChannel } from "@smash/protocol";
 import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
@@ -24,6 +26,12 @@ import { MatchLoading } from "./ui/MatchLoading.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
 import { PauseMenu } from "./ui/PauseMenu.tsx";
 import { TrainingPanel } from "./ui/TrainingPanel.tsx";
+
+/**
+ * Online play goes through the authoritative game server (ADR 0051); `?p2p=1` plays the older direct WebRTC room
+ * instead (ADR 0050). Read once per page, so the hook below is the same one on every render.
+ */
+const useRoom = new URLSearchParams(location.search).get("p2p") === "1" ? useOnlineRoom : useServerRoom;
 
 type Screen = "menu" | "game" | "end";
 
@@ -76,6 +84,7 @@ export function App() {
   const [arenaId, setArenaId] = useState<ArenaId>("classic");
   const [paused, setPaused] = useState(false);
   const [lastOnlineRole, setLastOnlineRole] = useState<"host" | "guest" | null>(null);
+  const [lastOnlineSlot, setLastOnlineSlot] = useState(0);
   const [result, setResult] = useState<{ won: boolean; score: [number, number]; summary: MatchSummary } | null>(null);
   const [stats, setStats] = useState<TrainingStats>(EMPTY_STATS);
   // The training range's tuning (its panel): kept here so that it outlives the panel (a pause) and the match (a
@@ -120,7 +129,7 @@ export function App() {
   const [fadeIn, setFadeIn] = useState(true);
   const swap = useRef(0);
 
-  const online = useOnlineRoom(champion, arenaId, difficulty);
+  const online = useRoom(champion, arenaId, difficulty);
 
   const [chat, setChat] = useState<ChatLine[]>([]);
   const chatId = useRef(0);
@@ -218,6 +227,7 @@ export function App() {
     setPaused(false);
     setResult(null);
     setLastOnlineRole(online.activeMatch.role);
+    setLastOnlineSlot(online.activeMatch.localSlot);
     setScreen("game");
     nextRun();
   }, [online.activeMatch]);
@@ -401,10 +411,10 @@ export function App() {
   }, [audio, online]);
 
   const inGame = screen !== "menu";
-  // The score reads "us : them": a duel's guest is team 1, a co-op guest is on the host's team.
+  // The score reads "us : them": the online player's team is that of its slot (a duel's second player is team 1).
   const coop = online.activeMatch?.mode === "coop";
   const displayScore: [number, number] | null = result
-    ? lastOnlineRole === "guest" && !coop
+    ? lastOnlineRole && teamOfSlot(lastOnlineSlot) === 1
       ? [result.score[1], result.score[0]]
       : result.score
     : null;
@@ -496,7 +506,7 @@ export function App() {
         <div className="screen">
           <div className="panel small">
             <h1>{coop ? t("Team-mate disconnected") : t("Opponent disconnected")}</h1>
-            <p className="sub">{coop ? t("The P2P connection to the team-mate was lost.") : t("The P2P connection to the opponent was lost.")}</p>
+            <p className="sub">{coop ? t("The connection to the team-mate was lost.") : t("The connection to the opponent was lost.")}</p>
             <div className="row">
               <button className="go" onClick={toMenu}>
                 {t("Back to menu")}

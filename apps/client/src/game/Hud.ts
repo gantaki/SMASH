@@ -166,7 +166,7 @@ export class Hud {
       })
       .join("");
     const hint = online
-      ? `${esc(t("{{ex}} + key EX · Tab kit · C cancel wind-up · Esc or P menu · M sound · Enter chat", { ex: EX_KEY_LABEL }))} · <span class="net-ping">P2P</span>`
+      ? `${esc(t("{{ex}} + key EX · Tab kit · C cancel wind-up · Esc or P menu · M sound · Enter chat", { ex: EX_KEY_LABEL }))} · <span class="net-ping"></span>`
       : esc(t("{{ex}} + key EX · Tab kit · C cancel wind-up · Esc or P pause · M sound · Enter chat", { ex: EX_KEY_LABEL }));
     root.innerHTML = `
       <div class="hurt"></div>
@@ -300,10 +300,12 @@ export class Hud {
     }, BURST_MS);
   }
 
-  setPing(ms: number | null): void {
+  /** `path`: what carries the match ("p2p", or the game server over "udp" or "tcp"), shown as a bare tag. */
+  setPing(ms: number | null, path: string): void {
     if (!this.online) return;
     const el = this.root.querySelector<HTMLElement>(".net-ping");
-    if (el) el.textContent = ms === null ? "P2P" : `P2P · ${t("{{ms}} ms", { ms })}`;
+    const tag = path.toUpperCase();
+    if (el) el.textContent = ms === null ? tag : `${tag} · ${t("{{ms}} ms", { ms })}`;
   }
 
   message(text: string, seconds: number, big = false): void {

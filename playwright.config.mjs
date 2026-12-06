@@ -1,6 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:4187";
+// The game server of server.spec.mjs: ports of its own, beside a `pnpm dev` that may be running.
+const gameServerPort = 4188;
+const gameServerUdpPort = 34793;
 const iceServers = [{ urls: "turn:127.0.0.1:34792?transport=tcp", username: "smash", credential: "local-match" }];
 
 export default defineConfig({
@@ -17,10 +20,20 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: "pnpm --filter @smash/server start",
+      url: `http://127.0.0.1:${gameServerPort}/health`,
+      env: { PORT: String(gameServerPort), UDP_PORT: String(gameServerUdpPort) },
+      gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
+    },
+    {
       command: "pnpm --filter @smash/client dev --host 127.0.0.1 --port 4187 --strictPort --bypass-lock",
       url: baseURL,
       // No relay of our own: the tests route the public (wss://) relays to their own discovery relay (e2e/discovery.mjs).
-      env: { VITE_ICE_SERVERS: JSON.stringify(iceServers), VITE_SIGNAL_RELAYS: "" },
+      env: {
+        VITE_ICE_SERVERS: JSON.stringify(iceServers),
+        VITE_SIGNAL_RELAYS: "",
+        VITE_GAME_SERVER: `ws://127.0.0.1:${gameServerPort}/play`,
+      },
       gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
     },
     {

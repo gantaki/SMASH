@@ -1,10 +1,7 @@
+import { ONLINE_CATCH_UP_TICKS } from "@smash/netcode";
 import { createTickClock } from "@smash/sim";
 
-/**
- * How far an online sim catches up at once after the page was held up (a long frame, a busy main thread), in ticks:
- * half a second. Time beyond it is dropped rather than run in one burst that would hold the page up again.
- */
-export const ONLINE_CATCH_UP_TICKS = 30;
+export { ONLINE_CATCH_UP_TICKS } from "@smash/netcode";
 /** The longest frame the picture moves by: a longer one is drawn as this, so a hitch is not a jump. */
 const MAX_VISUAL_DT = 0.05;
 

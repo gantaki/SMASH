@@ -18,7 +18,7 @@ import {
   type OnlineMatchConfig,
 } from "@smash/protocol";
 import { tKey, type Vars } from "../i18n/t.ts";
-import { guestSlotOf, pickCoopBots } from "./reconcile.ts";
+import { guestSlotOf, pickCoopBots } from "@smash/netcode";
 import { bindRoomControl } from "./roomControl.ts";
 import { createP2PRoom, type ActiveOnlineMatch, type P2PRoom } from "./p2p.ts";
 import {
@@ -101,7 +101,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     const seed = (Math.random() * 0xffffffff) >>> 0;
     const mode = modeRef.current;
     const human = meRef.current.champion;
-    const bots = mode === "coop" ? pickCoopBots([human, opp.champion]) : [];
+    const bots = mode === "coop" ? pickCoopBots([human, opp.champion], Math.random) : [];
     const match = {
       matchId: ++lastMatchId.current,
       seed,
@@ -486,6 +486,8 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     setPingListener,
     setChatListener,
     sendChat,
+    /** What carries the room: a direct WebRTC connection between the players, or the game server (useServerRoom.ts). */
+    transport: "p2p" as "p2p" | "server",
   };
 }
 

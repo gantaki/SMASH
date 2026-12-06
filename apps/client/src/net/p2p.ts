@@ -4,7 +4,7 @@
 import { defaultRelayUrls, joinRoom, type JsonValue, type Room } from "trystero";
 import type { ArenaId } from "@smash/content";
 import type { ChatPacket, NetInput, OnlineMatchConfig, PeerControlMessage, PingPacket } from "@smash/protocol";
-import type { GameSnapshot } from "./reconcile.ts";
+import type { GameSnapshot } from "@smash/netcode";
 import { signalRelays } from "./signalRelays.ts";
 
 // Incompatible gameplay packets must use separate rooms, including cached clients from before a deploy.
@@ -59,9 +59,11 @@ export interface NetCounters {
   snapBuffered: number;
 }
 
-export interface P2PRoom {
-  readonly code: string;
-  readonly ready: Promise<string>;
+/**
+ * What a running match (Game.ts) needs of its connection: a P2P room (here) or the authoritative server
+ * (serverLink.ts), where the server plays the host's part and every player is a guest.
+ */
+export interface MatchLink {
   sendControl(msg: PeerControlMessage): void;
   onControl(fn: (msg: PeerControlMessage, fromId: string) => void): () => void;
   sendInput(input: NetInput, hostId: string): void;
@@ -71,6 +73,13 @@ export interface P2PRoom {
   canSendSnap(): boolean;
   netCounters(): NetCounters;
   onSnap(fn: (snap: GameSnapshot, fromId: string) => void): () => void;
+  /** What carries the match now, for the network readout: "p2p", or the server over "udp" or "tcp". */
+  path(): string;
+}
+
+export interface P2PRoom extends MatchLink {
+  readonly code: string;
+  readonly ready: Promise<string>;
   /** In-match chat. Untrusted on arrival: check with sanitizeChatPacket(). */
   sendChat(packet: ChatPacket): void;
   onChat(fn: (packet: unknown, fromId: string) => void): () => void;
@@ -88,9 +97,9 @@ export interface ActiveOnlineMatch extends OnlineMatchConfig {
   arena: ArenaId;
   role: "host" | "guest";
   localSlot: number;
-  /** The room owns these assignments. The local slot has no remote peer. */
+  /** The room owns these assignments. The local slot has no remote peer (a server match: the server, every slot). */
   peerIds: readonly (string | null)[];
-  room: P2PRoom;
+  room: MatchLink;
 }
 
 function makeChannel<T>(room: Room, name: string, onArrive?: (data: T) => void) {
@@ -304,6 +313,7 @@ export function createP2PRoom(code: string): P2PRoom {
       return true;
     },
     onSnap: snap.on,
+    path: () => "p2p",
     sendChat: chat.send,
     onChat: chat.on,
     sendPing: ping.send,

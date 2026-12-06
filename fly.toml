@@ -1,5 +1,6 @@
-# Fly.io: the SMASH server (apps/server), built from the Dockerfile beside this file (ADR 0050).
+# Fly.io: the SMASH server (apps/server), built from the Dockerfile beside this file (ADR 0050, ADR 0051).
 # One small machine that sleeps when nobody is connected: it wakes on the first connection in well under a second.
+# It runs the online matches: their rooms over WebSockets (http_service), their traffic over WebRTC on UDP (services).
 
 app = "smash-chr4pg"
 primary_region = "fra"
@@ -9,6 +10,7 @@ primary_region = "fra"
 
 [env]
   PORT = "8080"
+  UDP_PORT = "3478"
 
 [http_service]
   internal_port = 8080
@@ -18,7 +20,7 @@ primary_region = "fra"
   auto_start_machines = true
   min_machines_running = 0
 
-  # The relay keeps its subscriptions in memory, so every player must reach the same machine. With a soft limit
+  # The rooms and the relay are kept in memory, so every player must reach the same machine. With a soft limit
   # far above what friends make, the proxy keeps sending connections to the running machine and never wakes a second.
   [http_service.concurrency]
     type = "connections"
@@ -31,6 +33,16 @@ primary_region = "fra"
     method = "GET"
     path = "/health"
     timeout = "3s"
+
+# The matches' WebRTC data channels: one UDP port for every player (peer.ts). Fly passes UDP only to an app with a
+# dedicated IPv4 (`fly ips allocate-v4`), and only to a socket bound to fly-global-services (index.ts). Without one,
+# the matches go over the WebSocket instead. A player's open WebSocket keeps the machine awake through a match.
+[[services]]
+  internal_port = 3478
+  protocol = "udp"
+
+  [[services.ports]]
+    port = 3478
 
 [[vm]]
   size = "shared-cpu-1x"

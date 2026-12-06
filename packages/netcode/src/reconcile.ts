@@ -1,5 +1,9 @@
-// Host-authoritative netcode engine: Host runs the sim at 60 Hz and emits 20 Hz snapshots;
-// Guest predicts its own champion locally and reconciles against authoritative snapshots.
+// Authoritative netcode engine: whoever runs the match (the server, ADR 0051, or a P2P host, ADR 0003) runs the sim
+// at 60 Hz and emits 20 Hz snapshots; each player predicts its own champion and reconciles against the snapshots.
+//
+// MatchHost runs the match from the players' commands; a SnapshotStream turns its ticks into snapshots for one
+// recipient (the server keeps one per player, so a slow link holds back only its own player's snapshots).
+// HostSession is the P2P host: a MatchHost that also plays slot 0 itself, with one stream to its guest.
 //
 // Snapshots are deltas: a patch of what changed since the previous snapshot, down to the field of a unit
 // (statePatch.ts; the obstacles and the floor are most of the state and rarely change). Each names the snapshot it
@@ -22,6 +26,12 @@ const UNSENT_FIELDS: ReadonlySet<string> = new Set(["config", "training"]);
 
 /** What each player slot held during one tick (null for bots, which decide for themselves). */
 type TickInputs = (PlayerInput | null)[];
+
+/**
+ * How far an online sim catches up at once after it was held up (a long frame, a busy thread), in ticks: half a
+ * second. Time beyond it is dropped rather than run in one burst that would hold everything up again.
+ */
+export const ONLINE_CATCH_UP_TICKS = 30;
 
 /** The host's player slot. */
 export const HOST_SLOT = 0;
@@ -63,7 +73,7 @@ function buildOnlineMatch(cfg: OnlineMatchConfig): MatchState {
  * Co-op: the bots play two champions neither player picked (any two when fewer are free). Randomness outside
  * the sim, on the host only; the picks travel in matchStart.
  */
-export function pickCoopBots(taken: readonly ChampionId[], random: () => number = Math.random): ChampionId[] {
+export function pickCoopBots(taken: readonly ChampionId[], random: () => number): ChampionId[] {
   const roster = playableChampions.map((c) => c.id as ChampionId);
   const free = roster.filter((id) => !taken.includes(id));
   const pool = free.length >= 2 ? free : roster;
@@ -76,33 +86,25 @@ export function pickCoopBots(taken: readonly ChampionId[], random: () => number 
   return out;
 }
 
-/** Authoritative host session (Team 0). */
-export class HostSession {
+/** Runs an online match from the players' commands: the slots in `localSlots` are played by the caller's input. */
+export class MatchHost {
   readonly state: MatchState;
   private readonly remoteInputs: (RemoteInputBuffer | null)[];
-  private readonly pendingEvents: SimEvent[] = [];
-  /** The state as last sent, and its tick: the next snapshot is a patch from it. Null: the next one is full. */
-  private lastSent: MatchState | null = null;
-  private lastSentTick = -1;
-  /** A snapshot fell due while the link was busy: the next tick it is clear sends one. */
-  private snapshotOwed = false;
-  /** Ticks so far that held back a snapshot due (NetMeter.ts). */
-  heldTicks = 0;
 
-  constructor(private readonly cfg: OnlineMatchConfig) {
+  constructor(readonly cfg: OnlineMatchConfig, private readonly localSlots: readonly number[] = []) {
     this.state = buildOnlineMatch(cfg);
     this.remoteInputs = cfg.champions.map((_, slot) => {
-      if (slot === HOST_SLOT || this.state.config.players[slot]!.controller === "bot") return null;
+      if (localSlots.includes(slot) || this.state.config.players[slot]!.controller === "bot") return null;
       return new RemoteInputBuffer(cfg.matchId, { ...championOfSlot(this.state, slot).aim });
     });
   }
 
-  /** A guest missed a snapshot (it asked with `resync`): the next one is full. */
-  requestFull(): void {
-    this.lastSent = null;
+  /** The slots whose commands come over the network. */
+  get remoteSlots(): number[] {
+    return this.remoteInputs.flatMap((buffer, slot) => (buffer ? [slot] : []));
   }
 
-  /** A remote player's commands as the host plays them: how many wait, and the ticks so far that found none (NetMeter.ts). */
+  /** A remote player's commands as the match plays them: how many wait, and the ticks so far that found none. */
   inputStats(slot: number): { queue: number; starved: number } | null {
     const buffer = this.remoteInputs[slot];
     return buffer ? { queue: buffer.acknowledgement.queueDepth, starved: buffer.starved } : null;
@@ -112,49 +114,122 @@ export class HostSession {
     this.remoteInputs[slot]?.push(raw);
   }
 
-  /**
-   * `canSend`: false while the link to the guests is still carrying earlier snapshots. A snapshot due then is held, not
-   * queued behind them: the next tick the link is clear sends one with everything since the last that went (the fields
-   * that changed and every event), so a link slower than the snapshots costs a lower snapshot rate, never a delay
-   * that grows for the rest of the match.
-   */
-  stepTick(hostInput: PlayerInput, canSend = true): { events: SimEvent[]; snapshot: GameSnapshot | null } {
-    const inputs = this.remoteInputs.map((buffer, slot) => slot === HOST_SLOT ? hostInput : buffer?.next() ?? null);
-    const events = step(this.state, inputs);
-    this.pendingEvents.push(...events);
-
-    const shouldSnap = this.snapshotOwed ||
-      this.state.tick % NET_SNAPSHOT_EVERY_TICKS === 0 || events.some((e) => CRITICAL_EVENTS.has(e.t));
-
-    let snapshot: GameSnapshot | null = null;
-    this.snapshotOwed = shouldSnap && !canSend;
-    if (this.snapshotOwed) this.heldTicks++;
-    if (shouldSnap && canSend) {
-      // The bots' memory goes too (co-op): the guest steps them in its prediction and must decide as the host does.
-      const full = this.lastSent === null;
-      const state = full ? this.allFields() : structuredClone(diffState(this.lastSent!, this.state, UNSENT_FIELDS));
-      snapshot = {
-        matchId: this.cfg.matchId,
-        tick: this.state.tick,
-        base: full ? -1 : this.lastSentTick,
-        inputAcks: this.remoteInputs.map((buffer) => buffer?.acknowledgement ?? null),
-        state,
-        events: this.pendingEvents.splice(0),
-      };
-      this.lastSent = structuredClone(this.state);
-      this.lastSentTick = this.state.tick;
-    }
-    return { events, snapshot };
+  /** The last command played and those waiting, by slot (null where no command comes over the network). */
+  acks(): GameSnapshot["inputAcks"] {
+    return this.remoteInputs.map((buffer) => buffer?.acknowledgement ?? null);
   }
 
-  private allFields(): Partial<MatchState> {
-    const out: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(this.state)) if (!UNSENT_FIELDS.has(key)) out[key] = structuredClone(value);
-    return out as Partial<MatchState>;
+  /** One tick. `local`: the input of each local slot, by slot. */
+  step(local: Readonly<Record<number, PlayerInput>> = {}): SimEvent[] {
+    const inputs = this.remoteInputs.map((buffer, slot) =>
+      this.localSlots.includes(slot) ? (local[slot] ?? emptyInput()) : (buffer?.next() ?? null));
+    return step(this.state, inputs);
   }
 }
 
-/** A client predicts its assigned slot and extrapolates all other champions from the last snapshot. */
+/**
+ * The snapshots of one match for one recipient. Each is a patch from the last one sent to it; a recipient that missed
+ * one asks for a full one (`requestFull`).
+ */
+export class SnapshotStream {
+  private readonly pendingEvents: SimEvent[] = [];
+  /** The state as last sent, and its tick: the next snapshot is a patch from it. Null: the next one is full. */
+  private lastSent: MatchState | null = null;
+  private lastSentTick = -1;
+  /** A snapshot fell due while the link was busy: the next tick it is clear sends one. */
+  private snapshotOwed = false;
+  /** Ticks so far that held back a snapshot due (NetMeter.ts). */
+  heldTicks = 0;
+
+  constructor(private readonly matchId: number) {}
+
+  /** The recipient missed a snapshot (it asked with `resync`): the next one is full. */
+  requestFull(): void {
+    this.lastSent = null;
+  }
+
+  /**
+   * After each tick. `canSend`: false while the link to the recipient is still carrying earlier snapshots. A snapshot
+   * due then is held, not queued behind them: the next tick the link is clear sends one with everything since the last
+   * that went (the fields that changed and every event), so a link slower than the snapshots costs a lower snapshot
+   * rate, never a delay that grows for the rest of the match. `sent`: the state as it is now, cloned (a caller with
+   * several streams clones it once a tick for all of them).
+   */
+  afterTick(
+    state: MatchState,
+    events: readonly SimEvent[],
+    inputAcks: GameSnapshot["inputAcks"],
+    canSend = true,
+    sent: () => MatchState = () => structuredClone(state),
+  ): GameSnapshot | null {
+    this.pendingEvents.push(...events);
+    const shouldSnap = this.snapshotOwed ||
+      state.tick % NET_SNAPSHOT_EVERY_TICKS === 0 || events.some((e) => CRITICAL_EVENTS.has(e.t));
+    this.snapshotOwed = shouldSnap && !canSend;
+    if (this.snapshotOwed) this.heldTicks++;
+    if (!shouldSnap || !canSend) return null;
+    // The bots' memory goes too (co-op): the players step them in their prediction and must decide as the host does.
+    const full = this.lastSent === null;
+    const snapshot: GameSnapshot = {
+      matchId: this.matchId,
+      tick: state.tick,
+      base: full ? -1 : this.lastSentTick,
+      inputAcks,
+      state: full ? allFields(state) : structuredClone(diffState(this.lastSent!, state, UNSENT_FIELDS)),
+      events: this.pendingEvents.splice(0),
+    };
+    this.lastSent = sent();
+    this.lastSentTick = state.tick;
+    return snapshot;
+  }
+}
+
+function allFields(state: MatchState): Partial<MatchState> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(state)) if (!UNSENT_FIELDS.has(key)) out[key] = structuredClone(value);
+  return out as Partial<MatchState>;
+}
+
+/** The P2P host (ADR 0003): plays slot 0 itself and sends one stream of snapshots to its guest. */
+export class HostSession {
+  private readonly host: MatchHost;
+  private readonly stream: SnapshotStream;
+
+  constructor(cfg: OnlineMatchConfig) {
+    this.host = new MatchHost(cfg, [HOST_SLOT]);
+    this.stream = new SnapshotStream(cfg.matchId);
+  }
+
+  get state(): MatchState {
+    return this.host.state;
+  }
+
+  /** Ticks so far that held back a snapshot due (NetMeter.ts). */
+  get heldTicks(): number {
+    return this.stream.heldTicks;
+  }
+
+  /** A guest missed a snapshot (it asked with `resync`): the next one is full. */
+  requestFull(): void {
+    this.stream.requestFull();
+  }
+
+  inputStats(slot: number): { queue: number; starved: number } | null {
+    return this.host.inputStats(slot);
+  }
+
+  pushInput(slot: number, raw: unknown): void {
+    this.host.pushInput(slot, raw);
+  }
+
+  /** `canSend`: SnapshotStream.afterTick. */
+  stepTick(hostInput: PlayerInput, canSend = true): { events: SimEvent[]; snapshot: GameSnapshot | null } {
+    const events = this.host.step({ [HOST_SLOT]: hostInput });
+    return { events, snapshot: this.stream.afterTick(this.host.state, events, this.host.acks(), canSend) };
+  }
+}
+
+/** A player predicts its own slot and extrapolates all other champions from the last snapshot. */
 export class GuestSession {
   state: MatchState;
   private lastSnapTick = -1;
@@ -175,8 +250,8 @@ export class GuestSession {
 
   constructor(private readonly cfg: OnlineMatchConfig, private readonly localSlot: number) {
     this.state = buildOnlineMatch(cfg);
-    if (!Number.isInteger(localSlot) || localSlot <= 0 || localSlot >= cfg.champions.length || this.state.config.players[localSlot]?.controller !== "human") {
-      throw new RangeError("The guest needs an assigned remote player slot");
+    if (!Number.isInteger(localSlot) || localSlot < 0 || localSlot >= cfg.champions.length || this.state.config.players[localSlot]?.controller !== "human") {
+      throw new RangeError("The player needs a human slot of the match");
     }
     this.lastAuth = structuredClone(this.state);
     this.updateRemoteInputs(this.state);

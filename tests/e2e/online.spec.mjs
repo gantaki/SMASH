@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createDiscoveryRelay } from "./discovery.mjs";
 
+// The direct WebRTC rooms (ADR 0050), still played with ?p2p=1; the game server's rooms are server.spec.mjs.
+
 async function openClient(browser, discovery, baseURL, errors) {
   const context = await browser.newContext({ baseURL, reducedMotion: "reduce", deviceScaleFactor: 0.5, viewport: { width: 800, height: 600 } });
   await context.routeWebSocket(/^wss:\/\//, discovery);
@@ -139,11 +141,11 @@ test("two players join by link, play, finish a duel and control their champions 
     const host = await openClient(browser, discovery, baseURL, errors);
     const guest = await openClient(secondBrowser, discovery, baseURL, errors);
     clients.push(host, guest);
-    await openMenu(host, "/");
+    await openMenu(host, "/?p2p=1");
     await host.getByRole("button", { name: "Online", exact: true }).click();
     await host.getByRole("button", { name: "Create room" }).click();
     await expect(host).toHaveURL(/\/r\/[A-Z2-9]{4}$/);
-    await openMenu(guest, host.url());
+    await openMenu(guest, `${host.url()}?p2p=1`);
     for (const page of [host, guest]) await page.getByRole("button", { name: "Ready", exact: true }).click();
     const firstId = await waitForFight(host, 0);
     expect(await waitForFight(guest, 0)).toBe(firstId);
@@ -216,7 +218,7 @@ test("co-op loads its roster first and assigns the guest its allied slot", async
       if (delaying && !allowed.has(id)) await new Promise((resolve) => held.set(id, resolve));
       await route.continue();
     });
-    await host.goto("/", { waitUntil: "domcontentloaded" });
+    await host.goto("/?p2p=1", { waitUntil: "domcontentloaded" });
     await host.waitForFunction(() => window.__smash?.opts.mode === "demo");
     const demo = await host.evaluate(() => window.__smash.state.config.players.map((p) => p.champion));
     await expect.poll(() => requested.slice().sort()).toEqual((await withModel(host, [...new Set(demo)])).sort());
@@ -232,7 +234,7 @@ test("co-op loads its roster first and assigns the guest its allied slot", async
     await host.getByRole("button", { name: "2v2 vs bots", exact: true }).click();
     await host.getByRole("button", { name: "Create room" }).click();
     await expect(host).toHaveURL(/\/r\/[A-Z2-9]{4}$/);
-    await openMenu(guest, host.url());
+    await openMenu(guest, `${host.url()}?p2p=1`);
     await guest.getByRole("button", { name: "Grakk", exact: true }).click();
     await expect(guest.getByRole("button", { name: "2v2 vs bots" })).toHaveAttribute("aria-pressed", "true");
     for (const page of [host, guest]) await page.getByRole("button", { name: "Ready", exact: true }).click();

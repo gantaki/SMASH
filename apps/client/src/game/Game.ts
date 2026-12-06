@@ -22,7 +22,7 @@ import type { AudioEngine } from "../audio/AudioEngine.ts";
 import { MUSIC_IDS, MUSIC_MIX } from "../audio/manifest.ts";
 import type { VoiceDirector } from "../audio/voice/VoiceDirector.ts";
 import type { ActiveOnlineMatch } from "../net/p2p.ts";
-import { GuestSession, HostSession } from "../net/reconcile.ts";
+import { GuestSession, HostSession } from "@smash/netcode";
 import { settings } from "../settings/settings.ts";
 import { MatchClock } from "./MatchClock.ts";
 import { NetMeter, type NetSample } from "./NetMeter.ts";
@@ -341,7 +341,7 @@ export class Game {
 
   setPing(ms: number | null): void {
     this.pingMs = ms;
-    this.hud?.setPing(ms);
+    this.hud?.setPing(ms, this.opts.online?.room.path() ?? "p2p");
   }
 
   private listen<K extends keyof WindowEventMap>(target: Window | HTMLElement, type: K, fn: (e: WindowEventMap[K]) => void): void {

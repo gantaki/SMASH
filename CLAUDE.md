@@ -29,7 +29,7 @@ pnpm sim:smoke   # headless cross-kit smoke run (crashes, NaN, stuck states, sna
 
 ## Architecture rules (enforced by tests/architecture.test.ts where possible)
 
-1. `packages/sim`, `packages/content`, `packages/protocol` are pure TypeScript: no Three.js, React or DOM. Their tsconfig has no DOM lib.
+1. `packages/sim`, `packages/content`, `packages/protocol`, `packages/netcode` are pure TypeScript: no Three.js, React or DOM. Their tsconfig has no DOM lib.
 2. The simulation is deterministic for a given seed and input stream: no `Math.random()`, `Date.now()` or `performance.now()`. Use `createRng` and the fixed tick (`TICK_DT`).
 3. All gameplay numbers live in `packages/content`. No magic numbers in sim or client code. (Bot heuristics in `packages/sim/src/bot.ts` and numerical tolerances are the exception: they are not balance.)
 4. The server decides hits and damage. The client predicts and presents; it never mutates sim state from rendering code.
