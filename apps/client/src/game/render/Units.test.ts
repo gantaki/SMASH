@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { championOfTeam, createMatch } from "@smash/sim";
 import { Particles } from "./Particles.ts";
 import { launchFor, type RagdollWorld } from "./Ragdoll.ts";
-import { ChampionView, slideCarriesOn } from "./Units.ts";
+import { ChampionView, actionMark, sameAction, slideCarriesOn } from "./Units.ts";
 
 const world: RagdollWorld = { collide: () => null, impact: () => undefined };
 
@@ -109,5 +109,44 @@ describe("champion view", () => {
     // Not led into by its own wind-up, or the slide has no clip of its own.
     expect(slideCarriesOn("kickback", false, playing("kickback", true))).toBe(false);
     expect(slideCarriesOn(undefined, true, playing("kickback", true))).toBe(false);
+  });
+});
+
+describe("an action's clip across snapshots (online, ADR 0051)", () => {
+  it("is the same wind-up in a state rebuilt from a snapshot, not a new one", () => {
+    const { unit } = setup();
+    unit.cast = { slot: "primary", time: 0.3, total: 0.3 };
+    const before = actionMark(unit, unit.cast);
+    // The next frame's state is a copy (structuredClone of the snapshot, inputs replayed): a tick further on.
+    const rebuilt = structuredClone(unit);
+    rebuilt.cast!.time -= 1 / 60;
+    expect(rebuilt.cast).not.toBe(unit.cast);
+    expect(sameAction(before, actionMark(rebuilt, rebuilt.cast))).toBe(true);
+    // A correction of a few ticks back is still the same wind-up.
+    rebuilt.cast!.time = 0.3 + 3 / 60;
+    expect(sameAction(before, actionMark(rebuilt, rebuilt.cast))).toBe(true);
+  });
+
+  it("is a new one when the button is pressed again, or another starts", () => {
+    const { unit } = setup();
+    unit.cast = { slot: "primary", time: 0.02, total: 0.3 };
+    const ending = actionMark(unit, unit.cast);
+    // The next shot's wind-up, begun before a frame saw the first one end.
+    unit.cast = { slot: "primary", time: 0.3, total: 0.3 };
+    expect(sameAction(ending, actionMark(unit, unit.cast))).toBe(false);
+    unit.cast = { slot: "secondary", time: 0.02, total: 0.3 };
+    expect(sameAction(ending, actionMark(unit, unit.cast))).toBe(false);
+    expect(sameAction(ending, null)).toBe(false);
+    expect(sameAction(null, null)).toBe(true);
+  });
+
+  it("keeps a roll one action from its spin to its run, not the other way", () => {
+    const { unit } = setup();
+    unit.roll = { slot: "mobility", phase: "spin", time: 0.01, vx: 0, vz: 0 };
+    const spin = actionMark(unit, unit.roll);
+    unit.roll = { slot: "mobility", phase: "go", time: 0.5, vx: 1, vz: 0 };
+    const go = actionMark(unit, unit.roll);
+    expect(sameAction(spin, go)).toBe(true);
+    expect(sameAction(go, spin)).toBe(false);
   });
 });

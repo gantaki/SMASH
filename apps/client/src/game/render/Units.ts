@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { STATUSES, getChampion, lanternMoth, moon, snuffer, type Ability, type Champion } from "@smash/content";
+import { STATUSES, getChampion, lanternMoth, moon, snuffer, type Ability, type AbilitySlot, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
@@ -90,6 +90,47 @@ const CLIP_MAX = 1.3;
  */
 export function slideCarriesOn(clip: string | undefined, fromWindup: boolean, animator: { current: string | null; full: boolean }): boolean {
   return !!clip && fromWindup && animator.current === clip && animator.full;
+}
+
+/** Which of a champion's actions `ChampionView.animate` is drawing a clip for. */
+export type ActionField = "cast" | "leap" | "channel" | "dash" | "brace" | "roll" | "bristle" | "scurry";
+
+/**
+ * An action as the clip sees it from frame to frame. An online match rebuilds the whole state from every snapshot
+ * (ADR 0051), so the same wind-up is a new object twenty times a second: it is told apart from the next one by what
+ * it is and by its clock, never by the object.
+ */
+export interface ActionMark {
+  readonly field: ActionField;
+  readonly slot: AbilitySlot | null;
+  /** A roll's spin and then its run are one action; its clock starts again between them. */
+  readonly phase: "spin" | "go" | null;
+  /** Seconds left (a leap counts up: its time gone, negated), so it only runs down while the action lasts. */
+  readonly left: number;
+}
+
+/** How far an action's clock may move back and still be the same action: a snapshot's correction of a few ticks. */
+const RESTART_SLACK = 0.1;
+
+export function actionMark(u: ChampionUnit, action: object | null): ActionMark | null {
+  if (!action) return null;
+  if (action === u.cast) return { field: "cast", slot: u.cast.slot, phase: null, left: u.cast.time };
+  if (action === u.leap) return { field: "leap", slot: u.leap.slot, phase: null, left: -u.leap.t };
+  if (action === u.channel) return { field: "channel", slot: u.channel.slot, phase: null, left: u.channel.time };
+  if (action === u.dash) return { field: "dash", slot: u.dash.slot, phase: null, left: u.dash.time };
+  if (action === u.brace) return { field: "brace", slot: u.brace.slot, phase: null, left: u.brace.time };
+  if (action === u.roll) return { field: "roll", slot: u.roll.slot, phase: u.roll.phase, left: u.roll.time };
+  if (action === u.scurry) return { field: "scurry", slot: u.scurry.slot, phase: null, left: u.scurry.time };
+  const s = action as { time: number; slot: AbilitySlot | null };
+  return { field: "bristle", slot: s.slot, phase: null, left: s.time };
+}
+
+/** `next` goes on from `prev` (seen the frame before): the same kind of action on the same button, not begun again. */
+export function sameAction(prev: ActionMark | null, next: ActionMark | null): boolean {
+  if (!prev || !next) return prev === next;
+  if (prev.field !== next.field || prev.slot !== next.slot) return false;
+  if (prev.phase === "spin" && next.phase === "go") return true;
+  return prev.phase === next.phase && next.left <= prev.left + RESTART_SLACK;
 }
 /** The Tadpole: how high it drifts, its own bubble, and the bubble closed round its host while it rides. */
 const TADPOLE_HEIGHT = 1.25;
@@ -1217,12 +1258,12 @@ export class ChampionView {
   private slideClip: { clip: string; at: number } | null = null;
   /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
   private clipFor: string | null = null;
-  /** The channel, dash or brace seen last frame, to let its held pose go when it ends. */
-  private lastHeld: object | null = null;
-  /** The cast seen last frame: a charged shot's held wind-up goes when its charge ends. */
-  private lastCast: ChampionUnit["cast"] = null;
+  /** A channel, dash or brace was on last frame, to let its held pose go when it ends. */
+  private lastHeld = false;
+  /** A cast was on last frame: a charged shot's held wind-up goes when its charge ends. */
+  private lastCast = false;
   /** The cast, leap, channel, dash, brace or jumping scurry seen last frame, to notice when a new one starts. */
-  private lastAction: object | null = null;
+  private lastAction: ActionMark | null = null;
   /** The ability whose held pose went up with its wind-up (a bristle stance) and is still held. */
   private stanceClip: string | null = null;
   /** A heave's catch is held overhead in its `carry` pose. */
@@ -1553,8 +1594,9 @@ export class ChampionView {
     // it afresh, full body.
     const scurryAbility = action && action === u.scurry ? abilityOf(u, u.scurry.slot) : undefined;
     const scurryClip = scurryAbility && abilityClip(this.rig.anim?.setup, scurryAbility.id)?.clip;
-    const carriesOn = slideCarriesOn(scurryClip, this.lastAction === this.lastCast && this.lastCast?.slot === u.scurry?.slot, animator);
-    if (action && action !== this.lastAction && !carriesOn) {
+    const carriesOn = slideCarriesOn(scurryClip, this.lastAction?.field === "cast" && this.lastAction.slot === u.scurry?.slot, animator);
+    const mark = actionMark(u, action);
+    if (action && !sameAction(this.lastAction, mark) && !carriesOn) {
       const a = action.slot ? abilityOf(u, action.slot) : undefined;
       const plain = a && abilityClip(this.rig.anim?.setup, a.id);
       // A strike pressed empowered (the charged Maul) swings its own clip, fitted to its own wind-up: the sim holds the
@@ -1606,9 +1648,9 @@ export class ChampionView {
       this.hoisting = false;
       animator.release();
     }
-    this.lastHeld = held;
-    this.lastCast = u.cast;
-    this.lastAction = action;
+    this.lastHeld = !!held;
+    this.lastCast = !!u.cast;
+    this.lastAction = mark;
     animator.locomote(speed);
     animator.update(dt);
   }
