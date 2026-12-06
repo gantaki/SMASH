@@ -28,7 +28,7 @@ import { TAU, segmentDistance, type Vec2 } from "./math.ts";
 import { shardUseful } from "./objectives.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
-import { visibleTo } from "./vision.ts";
+import { seenBy, visibleTo } from "./vision.ts";
 import { leapReach, perchable } from "./perch.ts";
 import { pressTarget } from "./press.ts";
 import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Shard, type Unit } from "./state.ts";
@@ -414,7 +414,7 @@ function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
   const ai = ctx.state.bots[b.slot];
   if (!ai) return;
   const foe = champions(ctx.state)
-    .filter((c) => c.team !== b.team && onField(c) && visibleTo(ctx.state, b.team, c))
+    .filter((c) => c.team !== b.team && onField(c) && seenBy(ctx.state, b, c))
     .reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
   if (!foe || !(hasStatus(foe, "counter") || foe.maw)) {
     ai.parrySeen = ai.parryHold = false;
@@ -551,14 +551,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // Fog of war: one it can see, if there is one.
   // (Not one inside another unit: swallowed, it is not on the field.)
   const standing = champions(state).filter((c) => c.team !== b.team && onField(c));
-  const inSight = standing.filter((c) => visibleTo(state, b.team, c));
+  const inSight = standing.filter((c) => seenBy(state, b, c));
   const foes = inSight.length ? inSight : standing;
   const foe = foes.reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
   if (state.phase !== "fight" || b.dead || !foe) return input;
   const ai = state.bots[b.slot]!;
   // An enemy with doubles out (the `double` command): the bot cannot tell which of them is the champion. Of those it
   // sees it takes one for it, by lot, and draws again whenever a double appears or is gone. A harder bot is no wiser.
-  const looks = doublesOf(state, foe).filter((c) => visibleTo(state, b.team, c));
+  const looks = doublesOf(state, foe).filter((c) => seenBy(state, b, c));
   const faces = [...(inSight.includes(foe) ? [foe] : []), ...looks];
   const key = looks.length ? faces.map((u) => u.id).join(",") : "";
   if (key !== ai.doubleKey) {

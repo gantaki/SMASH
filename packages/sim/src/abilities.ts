@@ -40,7 +40,7 @@ import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOp
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
-import { visibleTo } from "./vision.ts";
+import { seenBy } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
 
 export { abilityOf, kitAbility };
@@ -228,7 +228,7 @@ export function effigyVictim(state: MatchState, u: ChampionUnit, a: AbilityOf<"e
   let bestD = Infinity;
   for (const c of champions(state)) {
     // (On the field: one held in a mouth is seen through its holder, and stands where the holder does.)
-    if (c.team === u.team || !onField(c) || Math.hypot(c.x - u.x, c.z - u.z) > a.range || !visibleTo(state, u.team, c)) continue;
+    if (c.team === u.team || !onField(c) || Math.hypot(c.x - u.x, c.z - u.z) > a.range || !seenBy(state, u, c)) continue;
     const d = Math.hypot(c.x - aim.x, c.z - aim.z);
     if (d < bestD) {
       bestD = d;

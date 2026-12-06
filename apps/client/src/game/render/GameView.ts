@@ -8,7 +8,7 @@ import {
   abilityOf,
   pointVisibleTo,
   veiledFrom,
-  visibleTo,
+  seenBy,
   hasStatus,
   championOfSlot,
   onField,
@@ -782,7 +782,8 @@ export class GameView {
         view.root.visible = false;
         continue;
       }
-      const hide = fogTeam !== null && !u.dead && !visibleTo(state, fogTeam, u);
+      // What the viewer's own champion sees: its side's sight, and what it smells by itself (Frenzy: `seenBy`).
+      const hide = fogTeam !== null && !u.dead && !seenBy(state, me, u);
       if (hide) {
         if (!this.hidden.has(u.id)) {
           this.hidden.add(u.id);
@@ -809,7 +810,7 @@ export class GameView {
         if (isEffigy(u)) {
           // Its thread, to the champion it stands for: not into the fog, which would give that champion away.
           const victim = u.dead ? undefined : state.units.find((o) => o.id === u.target);
-          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !visibleTo(state, fogTeam, victim)) ? this.pose(victim) : null);
+          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !seenBy(state, me, victim)) ? this.pose(victim) : null);
         }
       }
       this.wade(state, u, view.root, dt);
@@ -1044,7 +1045,7 @@ export class GameView {
   }
 
   private unseen(state: MatchState, u: Unit): boolean {
-    return this.fogOn(state) && u.kind === "champion" && !u.dead && !visibleTo(state, this.viewerTeam, u);
+    return this.fogOn(state) && u.kind === "champion" && !u.dead && !seenBy(state, championOfSlot(state, this.viewerSlot), u);
   }
 
   /** A veiled champion that is drawn at all (the fog hides it when it is out of sight): see-through for its own side, a shimmer for an enemy close by. */

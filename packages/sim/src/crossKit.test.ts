@@ -4,7 +4,7 @@
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { describe, expect, it } from "vitest";
 import { feint, fold, gulp, haul, hush, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
-import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, seenBy, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hurt, pull } from "./combat.ts";
@@ -438,8 +438,9 @@ describe("what one kit's control does to a champion in the middle of another kit
     l.energy = rules.energy.max;
     s.press(1, "ultimate", 6, 2);
     s.run(0.1);
-    expect(visibleTo(s.state, 1, g)).toBe(true);
-    expect(veiledFrom(s.state, 1, g)).toBe(false);
+    expect(seenBy(s.state, l, g)).toBe(true);
+    // His alone: to his side she is as veiled as before.
+    expect(veiledFrom(s.state, 1, g)).toBe(true);
   });
 
   it("Senba's Crease throws him into his own Web: it holds him as it holds anyone, a root and no stun", () => {

@@ -119,7 +119,7 @@
   "ability:latch.backflip": "A [counter] stance for {0.7 s}. The next direct hit is blocked: he vaults over the attacker to land behind it, [empowered] for {3 s}. If it is past {6 m}, he hops toward his aim.",
   "ability:latch.silkspray": "After a {0.35 s} wind-up, sprays silk in a cone ({5 m}) ahead: {10 damage} and a fading {50%} [slow] for {2 s}.",
   "ability:latch.web": "Throws a web up to {9 m} that stands {4 m} wide across the throw for {5 s}. It stops bodies, not shots, and enemy shots tear it. Whoever is thrown into it is held: [root].",
-  "ability:latch.frenzy": "For {3.5 s} he runs {30%} faster and every *Fang* is [empowered], but no other button of his works. He sees every enemy champion, even hidden, and little else.",
+  "ability:latch.frenzy": "For {3.5 s} he runs {20%} faster and every *Fang* is [empowered], but no other button of his works. He sees every enemy champion, even hidden, and little else.",
   "champion:fold.role": "Origami sorceress · control of space",
   "champion:fold.blurb": "Folds the arena: her Crane opens a pair of gates that shots, bodies and she herself pass through. Thin as paper: 185 health.",
   "ability:fold.paperDart": "A paper dart ({11 m}): {10 damage}. Shot into one gate of the *Crane*, it flies on out of the other with the range it has left.",

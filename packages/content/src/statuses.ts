@@ -160,7 +160,7 @@ export interface StatusDef {
    */
   keeps?: StatusId;
   /**
-   * While its unit is on the field with it, that unit's side sees every enemy champion (and what passes for one, a
+   * While its unit is on the field with it, that unit (itself, not its side: `seenBy`) sees every enemy champion (and what passes for one, a
    * double), wherever it is: through the fog, in tall grass, under a veil. Atrax's Frenzy: the hunter smells his prey.
    */
   seesEnemies?: boolean;
@@ -312,8 +312,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /**
    * A frenzy (Atrax's ultimate): it walks `amount` (a fraction) faster and every strike of its basic attack is the
    * heavy one (it keeps `empowered` on), but no other button of its works, the companion command included: a buff that
-   * is also a price. Not control, so an unstoppable does not shed it and a cleanse does not take it off. Its side sees
-   * every enemy champion wherever it is (`seesEnemies`); its own player sees little else (render/FrenzySight.ts).
+   * is also a price. Not control, so an unstoppable does not shed it and a cleanse does not take it off. It sees, by
+   * itself, every enemy champion wherever it is (`seesEnemies`); its own player sees little else (render/FrenzySight.ts).
    * Champions only.
    */
   frenzy: { category: "buff", stacking: "longest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: { abilities: true }, keeps: "empowered", seesEnemies: true, mote: "head", label: "frenzy", color: "#c8322f", rank: 3 },

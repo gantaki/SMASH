@@ -3,7 +3,7 @@
 // for everybody, which holds a body thrown into it), and a frenzy. Every landing of his makes the next bite the heavy one.
 import { describe, expect, it } from "vitest";
 import { anchor, gochu, latch, rules, web, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, leapsOffWall, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, leapsOffWall, seenBy, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
@@ -748,20 +748,22 @@ describe("Frenzy: every bite heavy, nothing else", () => {
     expect(fired(s.run(spray.castTime! + 0.1), spray.id)).toBe(1);
   });
 
-  it("he sees every enemy champion wherever it is, behind a wall that cuts sight too; not they him; and only while it lasts", () => {
+  it("he sees every enemy champion wherever it is, behind a wall that cuts sight too, by himself: not his side, not they him; only while it lasts", () => {
     const s = scene();
     place(s.b, 11, 1);
     place(s.a, 1, 2);
-    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    expect(seenBy(s.state, s.a, s.b)).toBe(false);
     s.a.energy = rules.energy.max;
     s.press(0, "ultimate", s.b.x, s.b.z);
     s.run(0.1);
     expect(hasStatus(s.a, "frenzy")).toBe(true);
-    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+    expect(seenBy(s.state, s.a, s.b)).toBe(true);
+    // His own nose, not his side's eyes: an ally is shown nothing more.
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
     // A hunter's sense, not a light: he is no easier to see for it.
     expect(visibleTo(s.state, 1, s.a)).toBe(false);
     s.run(frenzySpec.duration);
-    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    expect(seenBy(s.state, s.a, s.b)).toBe(false);
   });
 
   it("is no shield: a stun still takes hold, and the frenzy runs on under it", () => {

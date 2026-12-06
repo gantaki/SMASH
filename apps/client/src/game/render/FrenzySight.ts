@@ -1,7 +1,7 @@
 // Atrax's Frenzy, on the screen of the player under it (a status with `seesEnemies`: render it for the viewer's own
 // champion): the blood haze. The arena goes red-black but for a dim 2 m round him; its walls are left as faint red
 // contours; the enemy champions (and what passes for one, a double) burn red, pulsing, wherever they are, fog and veil
-// or not (the sim's `scented` lets them through the fog); enemy shots are red streaks. No telegraph, no ally, no
+// or not (the sim's `seenBy`: his own eyes, not his side's); enemy shots are red streaks. No telegraph, no ally, no
 // companion is shown. Drawn over the finished frame (before the bloom), so that it costs nothing while off.
 // Presentation only: what he sees is the sim's (vision.ts), this only hides the rest.
 

@@ -146,15 +146,15 @@ export const latch: Champion = {
       kind: "buff",
       id: "latch.frenzy",
       name: "Frenzy",
-      description: "For {3.5 s} he runs {30%} faster and every *Fang* is [empowered], but no other button of his works. He sees every enemy champion, even hidden, and little else.",
+      description: "For {3.5 s} he runs {20%} faster and every *Fang* is [empowered], but no other button of his works. He sees every enemy champion, even hidden, and little else.",
       icon: "frenzy",
       cooldown: 0,
       energyCost: 100,
       radius: 0,
       // The end of a hunt (December 2026, the owner's call): every strike heavy, and nothing else to press, not even a
       // leap away. It is for after the enemy has spent their way out. He smells them wherever they are, and sees little
-      // else (6 December 2026, the owner's call: 3.5 s, 30% faster, the screen dark but for the enemy champions).
-      status: [{ id: "frenzy", duration: 3.5, amount: 0.3 }],
+      // else (6 December 2026, the owner's call: 3.5 s, the screen dark but for the enemy champions; 20% faster, as before).
+      status: [{ id: "frenzy", duration: 3.5, amount: 0.2 }],
       color: SILK,
       sfx: { fire: "ult_cast" },
     },
