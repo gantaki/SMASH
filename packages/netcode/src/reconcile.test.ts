@@ -1,7 +1,8 @@
 import { NET_SNAPSHOT_EVERY_TICKS, type OnlineMatchConfig } from "@smash/protocol";
 import { INPUT_GRACE_TICKS, toNetInput } from "./remoteInput.ts";
 import { describe, expect, it } from "vitest";
-import { championOfSlot, championOfTeam, champions, emptyInput, setStatus, type PlayerInput } from "@smash/sim";
+import { rules } from "@smash/content";
+import { championOfSlot, championOfTeam, champions, createRng, emptyInput, setStatus, type PlayerInput } from "@smash/sim";
 import {
   GuestSession,
   HostSession,
@@ -429,6 +430,42 @@ describe("snapshot bandwidth and remote prediction", () => {
     }
     expect(backSteps).toBe(0);
     expect(stallTicks).toBe(0);
+  });
+
+  // A server's snapshots reach every player late by a varying amount, in order (a reliable channel holds a late one
+  // and lets the next one out right behind it). A champion running steadily must stay running in the prediction
+  // meanwhile: if it stops between two snapshots, its run is drawn as a stutter.
+  it.each([
+    { name: "50-150 ms", base: 3, jitter: 6 },
+    { name: "a 400 ms round trip, 200-300 ms each way", base: 12, jitter: 6 },
+  ])("keeps the host's champion running when snapshots come with the jitter of a real network ($name)", ({ base, jitter }) => {
+    const host = new HostSession(CFG);
+    const guest = new GuestSession(CFG, 1);
+    const rng = createRng(9);
+    const wire: { at: number; run: () => void }[] = [];
+    let lastArrival = 0;
+    let slowTicks = 0;
+    let fightTicks = 0;
+    for (let t = 0; t < 900; t++) {
+      const due = wire.filter((p) => p.at <= t);
+      for (const p of due) wire.splice(wire.indexOf(p), 1);
+      for (const p of due) p.run();
+      const net = guest.stepLocal(emptyInput());
+      wire.push({ at: t + base + rng.int(jitter), run: () => host.pushInput(1, net) });
+      const { snapshot } = host.stepTick(moveInput(t % 240 < 120 ? 1 : -1, 0));
+      if (snapshot) {
+        lastArrival = Math.max(lastArrival, t + base + rng.int(jitter));
+        wire.push({ at: lastArrival, run: () => guest.applySnapshot(snapshot) });
+      }
+      const mine = championOfTeam(guest.state, 0);
+      // Away from the turns (and from when the guest learns of them), where the speed really drops.
+      if (guest.state.phase === "fight" && (t - base * 2) % 120 > 40) {
+        fightTicks++;
+        if (Math.hypot(mine.vx, mine.vz) < rules.movement.speed * 0.5) slowTicks++;
+      }
+    }
+    expect(fightTicks).toBeGreaterThan(300);
+    expect(slowTicks).toBe(0);
   });
 
   it("adjusts guest clockScale toward target host queue depth", () => {

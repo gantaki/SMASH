@@ -46,11 +46,16 @@ const CRITICAL_EVENTS = new Set<SimEvent["t"]>(["phase", "roundEnd", "matchEnd",
 const MAX_PENDING_INPUTS = 60;
 /**
  * The guest predicts remote champions past the latest snapshot, holding their last moves, then keeps them still.
- * The cap adapts to round-trip time so steady movement neither stalls between snapshots nor steps back on arrival.
+ * The cap adapts to round-trip time so steady movement neither stalls between snapshots nor steps back on arrival:
+ * the ticks it replays (the round trip) plus the wait for the next snapshot and a late one's jitter (150 ms). Too
+ * tight, a champion running steadily stops in the prediction whenever a snapshot is a little late, and its run is
+ * drawn as a stutter (walk, idle, run again); it was 4 ticks over the replay, at most 14, until December 2026, which
+ * at a round trip over 230 ms stopped every remote champion between every two snapshots. The ceiling only bounds how
+ * far a champion is carried on through a real stall of the link (two thirds of a second).
  */
 const REMOTE_EXTRAPOLATION_TICKS = 4;
-const REMOTE_STEP_SLACK = 4;
-const MAX_REMOTE_EXTRAPOLATION_TICKS = 14;
+const REMOTE_STEP_SLACK = NET_SNAPSHOT_EVERY_TICKS + 6;
+const MAX_REMOTE_EXTRAPOLATION_TICKS = 40;
 /** Target buffered guest inputs on the host and gentle guest clock sync parameters. */
 const TARGET_GUEST_QUEUE = 2;
 const QUEUE_EMA_ALPHA = 0.25;
