@@ -349,8 +349,9 @@ export const snuffer: CompanionDef = {
     // Drawn filling: whoever walks out while it closes is free (a champion walks further than its radius in that time).
     closeTime: 0.6,
     duration: 3,
-    // A touch that holds: the stun is earned by the enemy's own step over the line.
-    onCross: { damage: 0, status: [{ id: "stun", duration: 0.8 }] },
+    // A touch that holds: the stun is earned by the enemy's own step over the line, and her candle on them goes off
+    // with it (the owner's call, 6 December 2026; 1 s of stun from the lab).
+    onCross: { damage: 0, status: [{ id: "stun", duration: 1 }], snuffsDoom: true },
   },
   color: "#f3e3b3",
 };

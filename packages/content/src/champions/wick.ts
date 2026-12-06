@@ -45,7 +45,8 @@ export const wick: Champion = {
       // A shot every 0.7 s: 14.3 damage a second; what it is for is the candle it feeds.
       cooldown: 0.4,
       castTime: 0.3,
-      castMoveMultiplier: 0.1,
+      // The owner's tuning in the lab (6 December 2026): she keeps a fifth of her walk, as a lighter shot does.
+      castMoveMultiplier: 0.2,
       speed: 30,
       range: 10.5,
       // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
@@ -65,7 +66,7 @@ export const wick: Champion = {
         icon: "hexCandle",
         cooldown: 7.5,
         castTime: 0.6,
-        castMoveMultiplier: 0.3,
+        castMoveMultiplier: 0.2,
         speed: 36,
         range: 12,
         radius: 0.4,
@@ -89,18 +90,19 @@ export const wick: Champion = {
       kind: "melt",
       id: "wick.melt",
       name: "Melt",
-      description: "Sinks into a puddle of wax for {1.2 s}: [invulnerable], runs under the floor; slows and roots come off. Rising: [root] {0.8 s} within {2.5 m}, and her *Hex Candle* on them bursts.",
+      description: "Sinks into wax for {1.2 s}: [invulnerable], runs under the floor; slows and roots come off. Rising: {10 damage} and [root] {1 s} within {2.5 m}; her *Hex Candle* on them bursts.",
       icon: "melt",
       // Battlerite's Burrow (Thorn's), the owner's call of 6 December 2026: her Q's puddle moved to Space and took the
-      // run of the Smoke it replaced, shorter (13.5 m, where the Smoke ran 23 m) now that nothing reaches it.
+      // run of the Smoke it replaced, shorter (10.3 m, where the Smoke ran 23 m) now that nothing reaches it: the
+      // owner's tuning in the lab (×1.3, a root of 1 s and 10 damage on the rise).
       // Invulnerable rather than immaterial: ADR 0047 holds immaterial frames to a moment (0.5 s at most), and this is
       // the whole time under the floor.
       cooldown: 9,
       duration: 1.2,
-      moveMultiplier: 1.7,
+      moveMultiplier: 1.3,
       radius: 2.5,
-      // A touch, not a blow: the wax sets on whoever stands over the puddle, and her candle on them goes off.
-      onRise: { damage: 0, status: [{ id: "root", duration: 0.8 }], snuffsDoom: true },
+      // The wax sets on whoever stands over the puddle, and her candle on them goes off.
+      onRise: { damage: 10, status: [{ id: "root", duration: 1 }], snuffsDoom: true },
       companionRise: 10,
       frees: true,
       recastAfter: 0.25,
@@ -128,7 +130,7 @@ export const wick: Champion = {
       kind: "projectile",
       id: "wick.jinx",
       name: "Jinx",
-      description: "A hex ({9 m}): {10 damage} and [jinx] for {0.8 s}: the next ability they start fails, its cooldown is {3 s}, and they get [silence] {1.2 s}. Bursts her *Hex Candle* on them at once.",
+      description: "A hex ({9 m}): {10 damage} and [jinx] for {1.5 s}: the next ability they start other than the basic attack fails, its cooldown is {3 s}, and they get [silence] {2 s}.",
       icon: "jinx",
       cooldown: 9,
       castTime: 0.3,
@@ -137,7 +139,8 @@ export const wick: Champion = {
       range: 9,
       radius: 0.35,
       // The enemy's own mistake is what silences (the control budget's rule 4): a jinx nobody presses into does nothing.
-      onHit: { damage: 10, status: [{ id: "jinx", duration: 0.8, fizzle: { cooldown: 3, silence: 1.2 } }], snuffsDoom: true },
+      // The owner's call (6 December 2026): longer (1.5 s, 2 s of silence), and it no longer sets off her candle.
+      onHit: { damage: 10, status: [{ id: "jinx", duration: 1.5, fizzle: { cooldown: 3, silence: 2 } }] },
       visual: { core: "#f4ffd0", glow: HEX, size: 0.2 },
       cratePush: 1,
       color: HEX,
@@ -147,7 +150,7 @@ export const wick: Champion = {
       kind: "companionCommand",
       id: "wick.snuffer",
       name: "Snuffer",
-      description: "The *Snuffer* flies up to {10 m} and draws a wax circle within {3 m}, closed in {0.6 s}, for {3 s}. First enemy across it: [stun] {0.8 s}. *Hex Candle* on it hits all inside.",
+      description: "The *Snuffer* flies {10 m} and draws a {3 m} circle, closed in {0.6 s}, for {3 s}. First enemy across: [stun] {1 s}; her *Hex Candle* on them bursts. *Hex Candle* on it hits all inside.",
       icon: "snuffer",
       cooldown: 12,
       energyCost: 25,

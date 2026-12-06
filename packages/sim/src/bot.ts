@@ -147,7 +147,7 @@ const BUBBLE_RANGE = 8;
 /** Full of a Big Gulp: the ways out tried all round for one that ends in something solid, and how long it holds them first (ticks of damage). */
 const GULP_DIRECTIONS = 16;
 const GULP_HOLD_TICKS = 2;
-/** Its own candle over the enemy is set off at once (a jinx, OnHit.snuffsDoom) when it is fed this many times, or the bot is this hurt. */
+/** Its own candle over the enemy is set off at once by a shot that snuffs it (OnHit.snuffsDoom) when it is fed this many times, or the bot is this hurt. */
 const CANDLE_FED = 3;
 const CANDLE_HURT = 0.5;
 /** A jinx is thrown at an enemy this close whose escape is ready: the button it is most likely to press next. */

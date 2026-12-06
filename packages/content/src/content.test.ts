@@ -170,8 +170,9 @@ describe("champion content", () => {
         expect(e.castTime ?? 0, e.id).toBeGreaterThan(0);
         // Free hard control is short (the control budget's rule 1): what holds outright lasts at most 1.2 s.
         for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
-        // The silence a jinx ends in is held to the same.
-        for (const h of onHits(e)) for (const st of h.status ?? []) if (st.fizzle) expect(st.fizzle.silence, e.id).toBeLessThanOrEqual(1.2);
+        // The silence a jinx ends in is the enemy's own press (rule 4), so it may hold longer: 2 s at most (the owner's
+        // call, 6 December 2026, on Tenebra's Jinx).
+        for (const h of onHits(e)) for (const st of h.status ?? []) if (st.fizzle) expect(st.fizzle.silence, e.id).toBeLessThanOrEqual(2);
       });
 
       it("can move an enemy: an ability or the companion knocks back or pulls (§2.3)", () => {
@@ -748,12 +749,16 @@ describe("walking while winding up", () => {
   };
   const ranged = playableChampions.filter((c) => !/melee/.test(c.role));
 
+  /** Basic shots the owner tuned past the rule in the lab, and why. */
+  const WALK_EXCEPTIONS: Record<string, string> = {
+    "wick.drip": "the owner's lab tuning (6 December 2026): a fifth of the walk at 10 damage, for a kit that moves nobody",
+  };
   it("a ranged champion's basic shot keeps at most a fifth of the run, a tenth from 10 damage, nothing from 14 or a shove", () => {
     for (const c of ranged) {
       const a = c.abilities.primary!;
       for (const v of [a, ...(a.ex ? [a.ex] : []), ...(c.mouth ? [c.mouth.spit as Ability] : [])]) {
         const { damage, shove } = atOnce(v);
-        const most = shove || damage >= HEAVY ? 0 : damage >= SOLID ? 0.1 : 0.2;
+        const most = shove || damage >= HEAVY ? 0 : damage >= SOLID && !WALK_EXCEPTIONS[v.id] ? 0.1 : 0.2;
         expect(v.castMoveMultiplier ?? 1, `${v.id}: ${damage} damage${shove ? ", a shove" : ""}`).toBeLessThanOrEqual(most + 1e-9);
       }
     }

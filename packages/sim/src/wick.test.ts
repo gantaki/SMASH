@@ -166,10 +166,15 @@ function raise(s: Scene, x = s.b.x, z = s.b.z): CompanionUnit {
 // stops at x = 6.95); the line z = 4.5 from x = -9 to x = 6 is clear, and so is z = 1.5 from x = -2 to the wall.
 
 describe("Tenebra's numbers", () => {
-  it("leave room to walk out of the circle while it closes, and hold the jinx's silence to the control budget", () => {
+  it("leave room to walk out of the circle while it closes, and hold the jinx's silence to its budget", () => {
     // Whoever walks out at once is out before it closes.
     expect(ring.radius).toBeLessThan(ring.closeTime * rules.movement.speed);
-    expect(hex.fizzle!.silence).toBeLessThanOrEqual(1.2);
+    // A silence the enemy presses into: 2 s at most (the owner's call, 6 December 2026).
+    expect(hex.fizzle!.silence).toBeLessThanOrEqual(2);
+    // Her candle goes off on her rise and across her circle; the jinx leaves it be.
+    expect(jinx.onHit.snuffsDoom).toBeFalsy();
+    expect(melt.onRise.snuffsDoom).toBe(true);
+    expect(ring.onCross.snuffsDoom).toBe(true);
     expect(shortDoom.duration).toBeLessThan(doom.duration);
     expect(shortDoom.amount).toBe(doom.amount);
     expect(shortDoom.drain).toBe(doom.drain);
@@ -373,7 +378,7 @@ describe("Melt: Battlerite's Burrow, in wax", () => {
     expect(s.a.melt).not.toBeNull();
   });
 
-  it("rises: roots who stands near, hurts nobody, and sets off her candle on them", () => {
+  it("rises: hurts and roots who stands near, and sets off her candle on them", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, -4.5, 4.5);
@@ -382,10 +387,11 @@ describe("Melt: Battlerite's Burrow, in wax", () => {
     const ev = s.run(melt.duration + 0.1);
     expect(s.a.melt).toBeNull();
     expect(of(ev, "rise")[0]).toMatchObject({ unit: s.a.id, radius: melt.radius });
-    expect(statusTime(s.b, "root")).toBeGreaterThan(0.6);
+    expect(statusTime(s.b, "root")).toBeGreaterThan(melt.onRise.status![0]!.duration - 0.2);
     expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, snuffed: true });
-    // The candle's burst is the only damage: the rise itself is a touch.
-    expect(damageTo(ev, s.b)).toBeCloseTo(burst);
+    // The rise's own blow and the candle's burst.
+    expect(melt.onRise.damage).toBeGreaterThan(0);
+    expect(damageTo(ev, s.b)).toBeCloseTo(melt.onRise.damage + burst);
     expect(hasStatus(s.b, "doom")).toBe(false);
   });
 
@@ -629,33 +635,48 @@ describe("Jinx: a trap for the next button", () => {
     expect(s.b.cooldowns.companion).toBeCloseTo(hex.fizzle!.cooldown, 1);
   });
 
-  it("snuffs her candle on its bearer at once: the burst and its heal, now", () => {
+  it("leaves her candle burning on its bearer: it is the rise and the circle that set it off", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);
     light(s);
-    s.a.hp = s.a.maxHp - 40;
-    s.a.healCap = s.a.maxHp;
     s.press(0, "e", 0, 4.5);
-    const ev = s.until((e) => of(e, "doomBurst").length > 0, 1);
-    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, snuffed: true });
-    expect(damageTo(ev, s.b)).toBeCloseTo(jinx.onHit.damage + burst);
-    expect(of(ev, "heal").filter((e) => e.unit === s.a.id).map((e) => e.amount)).toEqual([burst * drain]);
-    expect(hasStatus(s.b, "doom")).toBe(false);
-    expect(hasStatus(s.b, "jinx")).toBe(true);
-    // It went off once: nothing is left to burn down.
-    expect(of(s.run(doom.duration), "doomBurst")).toEqual([]);
-  });
-
-  it("does not snuff a doom that is not hers", () => {
-    const s = scene();
-    place(s.a, -6, 4.5);
-    place(s.b, 0, 4.5);
-    setStatus(s.b, "doom", { time: 5, amount: 9, source: s.b.id });
-    s.press(0, "e", 0, 4.5);
-    const ev = s.run(1);
+    const ev = s.until(() => hasStatus(s.b, "jinx"), 1);
     expect(of(ev, "doomBurst")).toEqual([]);
     expect(hasStatus(s.b, "doom")).toBe(true);
+    expect(damageTo(ev, s.b)).toBeCloseTo(jinx.onHit.damage);
+  });
+
+  it("a silence, whoever put it on, leaves the basic attack free and spends no jinx: a press it blocks is no start", () => {
+    const s = scene("pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    curse(s);
+    applyStatus(ctxOf(s.state), s.b, { id: "silence", duration: 1 }, { source: s.a });
+    s.press(1, "secondary", -6, 4.5);
+    const blocked = s.run(TICK_DT * 2);
+    expect(started(blocked, s.b)).toEqual([]);
+    expect(of(blocked, "fizzle")).toEqual([]);
+    expect(hasStatus(s.b, "jinx")).toBe(true);
+    s.press(1, "primary", -6, 4.5);
+    const shot = s.run(TICK_DT * 2);
+    expect(started(shot, s.b)).toEqual(["pyra.fireBolt"]);
+    expect(of(shot, "fizzle")).toEqual([]);
+    expect(hasStatus(s.b, "jinx")).toBe(true);
+  });
+
+  it("the silence it ends in leaves the basic attack free", () => {
+    const s = scene("pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    curse(s);
+    s.press(1, "secondary", -6, 4.5);
+    s.run(TICK_DT * 2);
+    expect(statusTime(s.b, "silence")).toBeCloseTo(hex.fizzle!.silence, 1);
+    s.run(0.3);
+    s.press(1, "primary", -6, 4.5);
+    expect(started(s.run(TICK_DT * 2), s.b)).toEqual(["pyra.fireBolt"]);
+    expect(hasStatus(s.b, "silence")).toBe(true);
   });
 });
 
@@ -689,6 +710,37 @@ describe("Snuffer: a circle that must not be crossed", () => {
     const ev = s.until((e) => of(e, "circleBreak").length > 0, 1);
     expect(of(ev, "circleBreak")[0]).toMatchObject({ target: s.b.id });
     expect(hasStatus(s.b, "stun")).toBe(true);
+  });
+
+  it("sets off her candle on whoever crosses it: the burst and its heal, now", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    drawCircle(s, 0, 4.5);
+    light(s);
+    s.a.hp = s.a.maxHp - 40;
+    s.a.healCap = s.a.maxHp;
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const ev = s.until((e) => of(e, "circleBreak").length > 0, 1);
+    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, snuffed: true });
+    expect(damageTo(ev, s.b)).toBeCloseTo(burst);
+    expect(of(ev, "heal").filter((e) => e.unit === s.a.id).map((e) => e.amount)).toEqual([burst * drain]);
+    expect(hasStatus(s.b, "doom")).toBe(false);
+    expect(hasStatus(s.b, "stun")).toBe(true);
+    // It went off once: nothing is left to burn down.
+    expect(of(s.run(doom.duration), "doomBurst")).toEqual([]);
+  });
+
+  it("a candle that is not hers stays lit across it", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    drawCircle(s, 0, 4.5);
+    setStatus(s.b, "doom", { time: 5, amount: 9, source: s.b.id });
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const ev = s.until((e) => of(e, "circleBreak").length > 0, 1);
+    expect(of(ev, "doomBurst")).toEqual([]);
+    expect(hasStatus(s.b, "doom")).toBe(true);
   });
 
   it("is free to leave while it closes", () => {
