@@ -25,6 +25,7 @@ import {
   type StatusId,
   type StatusSpec,
   type TetherSpec,
+  type Body,
   type Tuning,
   type ZoneSpec,
 } from "@smash/content";
@@ -602,6 +603,11 @@ export interface Projectile {
    * enemies too (EncoreAbility.onEnemy), and one that lands puts the slot on this cooldown.
    */
   encore: { slot: AbilitySlot; emptyCooldown: number; enemyCooldown?: number } | null;
+  /**
+   * Caught in orbit round its owner's companion's well (the `well` command's orbit): the companion's id and the way
+   * round it goes (1: the way its angle grows, -1 the other). Absent: it flies straight.
+   */
+  orbit?: { around: number; dir: 1 | -1 };
 }
 
 export interface GroundEffect {
@@ -695,6 +701,21 @@ export interface Deflector {
   team: Team;
   radius: number;
   time: number;
+}
+
+/**
+ * A ring holding one champion in (OnHit.ring, rings.ts): (x, z) its middle, where the champion stood when hit. It
+ * stands as long as `target` is `ringed`.
+ */
+export interface MoonRing {
+  id: number;
+  owner: number;
+  team: Team;
+  target: number;
+  x: number;
+  z: number;
+  radius: number;
+  body: Body;
 }
 
 /**
@@ -933,6 +954,8 @@ export interface MatchState {
   gates: Gate[];
   folds: FoldLine[];
   domes: SlowDome[];
+  /** Rings holding a champion in (OnHit.ring). */
+  rings: MoonRing[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /** The match score, counted from every tick's events (stats.ts). */
@@ -1210,6 +1233,7 @@ export function createMatch(config: MatchConfig): MatchState {
     gates: [],
     folds: [],
     domes: [],
+    rings: [],
     bots: config.players.map(() => newBotState()),
     stats: createStats({ units }),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
@@ -1263,6 +1287,7 @@ export function startRound(state: MatchState): void {
   state.gates = [];
   state.folds = [];
   state.domes = [];
+  state.rings = [];
   for (const o of state.obstacles) {
     o.alive = true;
     o.voided = false;

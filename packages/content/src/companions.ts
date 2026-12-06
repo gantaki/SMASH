@@ -113,9 +113,11 @@ export const moon: CompanionDef = {
   flying: true,
   follow: { angleDeg: 137, distance: 1.7 },
   attack: { kind: "none" },
-  // Her shots inside its pull curve toward it (90° a second): round cover, at what it holds.
+  // Her shots inside its pull curve toward it (90° a second): round cover, at what it holds. Her Moonshards are caught
+  // in orbit (6 December 2026, the owner's call): a ring of shards round it, 1.8 m out so that it reaches whoever the pull
+  // holds at its middle (0.8 m off it), that she feeds by shooting into it.
   // 4 s since the command went to 12 s (it was 3 at 6 s).
-  command: { kind: "well", maxRange: 11, duration: 4, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90 },
+  command: { kind: "well", maxRange: 11, duration: 4, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90, orbit: { slot: "primary", radius: 1.8, speed: 16, maxShots: 8 } },
   color: "#b9a4ff",
   // A half-lit moon over its body; its pull drawn as tide flowing inward on the floor (render/vfx/lune/Moon.ts).
   vfx: { code: "lune_moon" },

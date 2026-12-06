@@ -95,6 +95,14 @@ export interface OnHit {
   /** Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`). */
   light?: { maxStacks: number; duration: number };
   /**
+   * Raises a ring of `radius` meters round an enemy champion it lands on, for as long as the hit's `ringed` status
+   * holds it (put it in `status`): round the middle of the area when the blow is an area's (a groundAoe: one ring
+   * there, held by everyone it caught), round where the champion stands otherwise. A wall to that champion alone, made
+   * of `body` (what a shove into its edge ends in: a slam into a hard one). It cannot walk out of it; anything that
+   * moves it is stopped at the edge (packages/sim/src/rings.ts). One ring a champion: a new one takes the old one's place.
+   */
+  ring?: { radius: number; body: Body };
+  /**
    * Feeds a `doom` the same champion put on the target: its damage grows by `damage`, at most `times` times a doom
    * (a candle that is fed burns down to a bigger burst). Nothing on a target without one.
    */
@@ -1229,6 +1237,13 @@ export type CompanionCommand =
       cratePull: number;
       /** Its owner's shots inside its radius curve toward its middle at up to this many degrees a second. */
       bendDeg?: number;
+      /**
+       * The shots of its owner's `slot` button that come inside its radius are caught in orbit instead of bent: they
+       * close in to `radius` meters from its middle and go round it at `speed` m/s, the way they were heading, hitting
+       * what they meet, their range held while they circle; at most `maxShots` at once (the rest fly on, bent). When
+       * the well closes they fly off along their circle with the range they had left.
+       */
+      orbit?: { slot: AbilitySlot; radius: number; speed: number; maxShots: number };
     }
   /**
    * Runs to the point and curls up there as solid cover for `coverTime` (it blocks movement and enemy shots, and a body
@@ -1845,6 +1860,11 @@ export interface MatchRules {
    * than `cap` times the distance. It applies to shoves, tugs and drags, not to a charge that carries.
    */
   displacement: { lightPerStack: number; cap: number };
+  /**
+   * A champion held in a ring (OnHit.ring) further out of it than `letGo` meters was put there all at once (a portal, a
+   * Fold Over, a swap), not walked or dragged: the ring lets go, and its `ringed` with it.
+   */
+  ring: { letGo: number };
   /** Area effects reach a target's centre within their radius plus this fraction of the target's radius. */
   areaBodyFactor: number;
   projectile: {

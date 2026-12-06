@@ -6,7 +6,7 @@ const LILAC = "#b9a4ff";
 
 /**
  * Moon priestess, built on pull and push: she decides which way things fall. Her shards make the enemy light (anybody's
- * shove carries them further), her wave throws them, Adrift leaves them hanging, her Moon draws them in and curves her
+ * shove carries them further), her wave throws them, Moonring walls them in, her Moon draws them in and curves her
  * shots toward itself, and the Collapse pulls everything in and throws it out at once. Weak to whoever gets past
  * Repulse and stays on her: her health and her damage are low.
  */
@@ -14,7 +14,7 @@ export const lune: Champion = {
   id: "lune",
   name: "Lune",
   role: "Moon priestess · controller",
-  blurb: "Decides which way things fall: makes her foe light, throws them, leaves them adrift and draws them into her Moon. The most fragile.",
+  blurb: "Decides which way things fall: makes her foe light, walls them in a ring of moonlight, throws them into it, draws them to her Moon. The most fragile.",
   playable: true,
   stats: { hp: 170, radius: 0.7 },
   color: LILAC,
@@ -26,7 +26,7 @@ export const lune: Champion = {
       kind: "projectile",
       id: "lune.moonshard",
       name: "Moonshard",
-      description: "A volley of {4} shards ({9 m}), {4 damage} each; every hit leaves a stack of [light] (up to {5}, for {2 s}): each stack carries anybody's shove {10%} further.",
+      description: "A volley of {4} shards ({10 m}), {4 damage} each; every hit leaves a stack of [light] (up to {5}, for {2 s}): each stack carries anybody's shove {10%} further.",
       icon: "shard",
       // Cooldown runs from the first shot: wind-up 0.3 + cooldown 0.7 = one volley a second.
       cooldown: 0.7,
@@ -34,7 +34,8 @@ export const lune: Champion = {
       castMoveMultiplier: 0.2,
       burst: { count: 4, interval: 0.12 },
       speed: 34,
-      range: 9,
+      // 10 m since 6 December 2026 (it was 9): a playtest found her outranged by every other ranged kit.
+      range: 10,
       // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
       radius: 0.38,
       // Little damage on its own (16 a volley): what it is for is the light, which carries every shove further.
@@ -112,30 +113,31 @@ export const lune: Champion = {
       vfx: { code: "lune_repulse" },
     },
     e: {
-      kind: "projectile",
-      id: "lune.adrift",
-      name: "Adrift",
-      description: "A shot of moonlight ({10 m}): {10 damage} and [adrift] for {1 s}: the enemy cannot walk, and every shove, pull or drag carries them {50%} further.",
+      kind: "groundAoe",
+      id: "lune.moonring",
+      name: "Moonring",
+      description: "After {0.5 s}, enemies within {2.5 m} of a point up to {10 m} away take {8 damage} and are [ringed] in it for {1.5 s}: they cannot leave, and a *Knockback* into its edge is a *Wall slam*.",
+      // Instead of Adrift (6 December 2026, the owner's call: no walking and a longer shove was the RMB again). She
+      // brings her own wall: every throw of hers needed one near, and now Ebb, Repulse and the Collapse slam anywhere.
+      // An area, not a shot (the owner's call, the same day): the circle is drawn for its delay, the ring closes on it.
       icon: "lift",
       cooldown: 9,
-      castTime: 0.4,
-      castMoveMultiplier: 0.1,
-      speed: 34,
-      range: 10,
-      radius: 0.35,
-      onHit: { damage: 10, status: [{ id: "adrift", duration: 1, amount: 0.5 }] },
-      visual: { core: "#f1ecff", glow: "#7f6bff", size: 0.24 },
-      cratePush: 2,
+      castTime: 0.3,
+      castMoveMultiplier: 0.3,
+      maxRange: 10,
+      radius: 2.5,
+      delay: 0.5,
+      onHit: { damage: 8, status: [{ id: "ringed", duration: 1.5 }], ring: { radius: 2.5, body: "hard" } },
       color: LILAC,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "hook_throw" },
-      // A soft ball with drifting wisps; the adrift float in a bubble over a halo (render/vfx/lune).
-      vfx: { code: "lune_adrift" },
+      sfx: { cast: "windup_fire", fire: "aoe_mark", hit: "hook_throw" },
+      // A small moon in her hand; the ring a wall of moonlight on the floor where the circle closed (render/vfx/lune).
+      vfx: { code: "lune_moonring" },
     },
     companion: {
       kind: "companionCommand",
       id: "lune.moon",
       name: "Moon",
-      description: "Flies to a point up to {11 m} away and for {4 s} pulls everything within {5 m} toward itself, enemies slowly, crates fast. Her shots in its pull curve toward it.",
+      description: "Flies up to {11 m} away and for {4 s} pulls all within {5 m} in, enemies slowly, crates fast. Her shards in its pull circle it, up to {8}; her other shots curve to it.",
       icon: "moon",
       cooldown: 12,
       energyCost: 25,
@@ -146,18 +148,19 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.collapse",
       name: "Collapse",
-      description: "At a point up to {11 m} away, drags enemies within {3.5 m} to its middle for {0.9 s}, then goes off: {24 damage} and *Knockback* {4 m} outward.",
+      description: "At a point up to {11 m} away, drags enemies within {4 m} to its middle for {0.9 s}, faster than they can walk, then goes off: {34 damage} and *Knockback* {4 m} outward.",
       icon: "maelstrom",
       cooldown: 0,
       energyCost: 100,
       castTime: 0.3,
       castMoveMultiplier: 0,
       maxRange: 11,
-      radius: 3.5,
+      // 6 December 2026: r 3.5 → 4, drag 4.5 → 8 m/s (it was slower than a walk, 6.6, and people walked out of it), damage 24 → 34.
+      radius: 4,
       delay: 0.9,
-      drag: 4.5,
+      drag: 8,
       // In, then out: the tide pulls them together and throws them all ways at once, into whatever stands around.
-      onHit: { damage: 24, knockback: { distance: 4, duration: 0.25 } },
+      onHit: { damage: 34, knockback: { distance: 4, duration: 0.25 } },
       cratePush: 10,
       color: "#8f73ff",
       sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "meteor_impact" },
