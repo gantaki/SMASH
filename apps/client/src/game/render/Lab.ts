@@ -1,5 +1,5 @@
 // A layout's fixtures: portal rings and jump pads with their landing marks, the mechanics lab's (docs/ARENAS.md "Mechanics lab")
-// or an arena's own (the Frost Gates' corner gates, §2.7). Drawn from content, one set per layout the match can show,
+// or an arena's own (the Frost Gates' corner gates, docs/ARENAS.md). Drawn from content, one set per layout the match can show,
 // and only the set of the layout that is on is visible; they never move, so only the glow animates.
 
 import * as THREE from "three";

@@ -235,7 +235,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 | Battlerite | Here |
 |---|---|
 | Movement independent of aim; the champion faces the cursor; near-instant acceleration | The same model and Battlerite's own numbers: full speed in 25 ms, a stop in 125 ms, the same speed in every direction |
-| Base speed 3.4–4.2 units/s; a ranged basic attack reaches about 2.1 s of walking | **6.6 m/s for every champion** ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)); Fire Bolt reaches 11 m, about 1.7 s of walking |
+| Base speed 3.4–4.2 units/s; a ranged basic attack reaches about 2.1 s of walking | **6.6 m/s for every champion** ([ADR 0052@52-no-speed-or-weight-stats.md)); Fire Bolt reaches 11 m, about 1.7 s of walking |
 | Every attack has a wind-up, walked through slower | The same. Every attack has a cast bar, every one but the basic attack a ground telegraph. How much of the run each kind keeps: "Character design guide" |
 | Basic shots fly at about 5× walking speed, nukes 6–9× | The same ratios: basic shots 30–36 m/s, skill-shots 30–40, big ones 38–48. A shot moves at most 0.8 m a tick, which the thinnest wall and the smallest body still catch (`content.test.ts`) |
 | Space: about 0.1 s cast, 8.5 s cooldown, immaterial for part of it | Blink (0.2 s, 7 s), Leap (0.55 s in the air, 8 s), with immaterial frames ([`MECHANICS.md`](MECHANICS.md) "Immaterial frames") |
@@ -413,7 +413,7 @@ champion has a page in [`champions/`](champions/).
 | `radius` | Collision and hit radius | 0.7 m (Chanchu 0.75) |
 
 Every champion runs at `rules.movement.speed` (**6.6 m/s**; the stone arena is 36 m across) and is shoved the distance on
-the ability: speed and weight are not stats ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)). A champion's mobility is
+the ability: speed and weight are not stats ([ADR 0052@52-no-speed-or-weight-stats.md)). A champion's mobility is
 its buttons, which the enemy sees and can play around. A tougher champion pays in reach, in its escape (shorter, or on a
 longer cooldown) or in damage, not in a slower walk.
 

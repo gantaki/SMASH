@@ -1,5 +1,5 @@
 // What the floor is made of, and the interactive objects of a layout: an arena's own (docs/ARENAS.md "Arenas") or the
-// mechanics lab of the training range (§2.6). Surfaces never change during a match, so they are derived from content,
+// mechanics lab of the training range (docs/ARENAS.md "Mechanics lab"). Surfaces never change during a match, so they are derived from content,
 // not stored in the state; only which layout is on is (state.config.arena, state.training.lab). A layout is painted in
 // tiles (a query is O(1)), or, with `exactSurfaces`, its patches are their own shapes (a query walks its few patches).
 

@@ -265,7 +265,7 @@ Rules that keep it fair:
 - **Shoves are telegraphed** like every attack: a wind-up, a shape on the ground, a sound. `content.test.ts` holds it:
   a charge has a wind-up, a roll spins up first, and the only shove allowed without warning is a short one (3.5 m at
   most) on the defensive Q.
-- **There is no weight** ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)): a shove moves every champion the distance
+- **There is no weight** ([ADR 0052@52-no-speed-or-weight-stats.md)): a shove moves every champion the distance
   on the ability. Only `light`, `adrift` and the floor change it, and light and adrift together never carry it more
   than half as far again (`rules.displacement.cap`). `unstoppable` ignores knockback and pull.
 - **Forced movement cancels a cast in progress**, so a shove is also an interrupt.

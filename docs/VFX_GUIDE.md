@@ -288,7 +288,7 @@ trails and were removed everywhere else. Draw fire as light: a core flash, a rin
 - A comic star with blunt points read as a sheriff's badge. A hit is a core, rays and a ring.
 - A ring and a flash on the same frame at full alpha: one white disc. Start the ring's alpha low.
 - A point light flashed at a shot or a hit (`Fx.light`, the kit's lamp `kit.flash` / `kit.glow`): on the toon floor a
-  hard white disc at every attack of nearly every champion. Removed everywhere in December 2026, with the lamp in the
+  hard white disc at every attack of nearly every champion. Removed everywhere, with the lamp in the
   preview (`tools/vfx-preview`); no effect may bring one back (§0).
 - Additive gold on the arena's light floor burns to white. Keep the dark partner under a slash; check in the game.
 
@@ -429,7 +429,7 @@ Build from `light.ts` first. A part of your own goes there too once a second eff
 - `Math.random` is fine here: effects are cosmetic and never feed back into the sim.
 - **No shader compiles during a fight.** three.js compiles a material's program the first time it is drawn, on the
   main thread, and drops it when the last material using it is disposed; an effect that makes and disposes its
-  materials on every use would compile its shaders mid-frame on every cast (the freezes seen in December 2026).
+  materials on every use would compile its shaders mid-frame on every cast (that was the freeze on casting code effects).
   `vfx/warm.ts` plays every effect once at the start of a match on a kit that is never drawn, compiles it in the
   background (`compileAsync`) and keeps it, and `keepPrograms` keeps every program the renderer has compiled until the
   match ends. **A new effect, or a new variant of a material (another ray-march step count, a map, `side`, fog), gets a

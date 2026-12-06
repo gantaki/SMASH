@@ -1399,7 +1399,7 @@ export interface BarbsSpec {
 /**
  * The core numbers that define a champion's body. Everything else about a champion is its abilities.
  * Keep this list short: a new stat must be read by the sim and be visible to players. Speed and weight are not stats:
- * every champion runs at rules.movement.speed and is shoved the distance on the ability (ADR 0022).
+ * every champion runs at rules.movement.speed and is shoved the distance on the ability (ADR 0052).
  */
 export interface ChampionStats {
   /** Health pool. Reference: squishy 170, average 195, tank 220. */
@@ -1743,7 +1743,7 @@ export interface SuddenDeathConfig {
 
 export interface MovementConfig {
   /**
-   * Every champion's top speed, m/s: one for the whole roster (ADR 0022), so mobility is a kit's buttons, not a stat.
+   * Every champion's top speed, m/s: one for the whole roster (ADR 0052), so mobility is a kit's buttons, not a stat.
    * The arena is 36 m across.
    */
   speed: number;

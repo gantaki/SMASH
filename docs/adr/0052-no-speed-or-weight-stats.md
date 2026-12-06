@@ -1,6 +1,7 @@
-# ADR 0022: No speed or weight stats: one run speed, and a shove moves everyone as far
+# ADR 0052: No speed or weight stats: one run speed, and a shove moves everyone as far
 
 Status: accepted and built on 1 December 2026.
+Numbered 0022 when written, beside another ADR 0022; renumbered in the docs audit of December 2026.
 
 ## Context
 

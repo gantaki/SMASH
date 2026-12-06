@@ -98,7 +98,7 @@ export function App() {
   // The range's free buttons and energy, as last switched: the next training match starts with them the same way.
   const freeRange = useRef({ freeCooldowns: false, freeEnergy: false });
   // Each run (a demo fight, a match) is a new game on the page's one canvas, drawn by the session's renderer
-  // (render/stage.ts, ADR 0045).
+  // (render/stage.ts, ADR 0054).
   const [run, setRun] = useState(0);
   // The canvas gets a fresh one (and a fresh renderer) only when its WebGL context was lost and not given back.
   const [stageGen, setStageGen] = useState(0);

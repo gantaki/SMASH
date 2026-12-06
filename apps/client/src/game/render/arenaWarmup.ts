@@ -1,4 +1,4 @@
-// The arenas warmed on the title screen (ADR 0045): each is built once as a view of its own on the page's renderer
+// The arenas warmed on the title screen (ADR 0054): each is built once as a view of its own on the page's renderer
 // (stage.ts), with four champions of the roster, and prepared the way the loading screen prepares a match
 // (GameView.prepare: models in, programs compiled and used once, textures up). The views go; what they compiled and
 // uploaded stays on the renderer, so the menu's demo on any arena, and a match on it, finds it ready.

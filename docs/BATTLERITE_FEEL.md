@@ -25,7 +25,7 @@ distance as it is: turn it into a multiple of the run speed, or into seconds of 
 
 | Field | Battlerite | Here |
 |---|---|---|
-| Run speed | 3.75 units/s, every champion close to it | 6.6 m/s, every champion the same (ADR 0022) |
+| Run speed | 3.75 units/s, every champion close to it | 6.6 m/s, every champion the same (ADR 0052) |
 | Acceleration | 150 units/s²: full speed in **25 ms** | `accelTime` 0.025 |
 | Friction | 30/s: a stop in **125 ms** | `decelTime` 0.125 |
 | The champion turns to | the cursor (`RotateTowardsAim`) | the same |

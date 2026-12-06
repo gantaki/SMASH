@@ -360,7 +360,7 @@ leaves nowhere safe: whoever is ahead on health wins the last seconds. No arena 
 void's last circle: by then every wall has gone into the void, and the fight is in the open. The Press closes its walls
 instead of opening a void ("The Press").
 
-**The look** ([ADR 0037](adr/0037-sudden-death-in-the-toon-patch.md)):
+**The look** ([ADR 0053@53-sudden-death-in-the-toon-patch.md)):
 
 - **Limbo.** Outside the safe zone whatever is drawn toon (the floor, walls, crates, champions) loses its colour to a
   cold blue-violet monochrome, darker the further out, under a dark mist that drifts over the ground. The zone's edge

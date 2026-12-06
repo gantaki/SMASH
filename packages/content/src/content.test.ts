@@ -93,7 +93,7 @@ const onHits = (a: Ability): OnHit[] => {
 };
 
 /** A slot's ability and, when it has one, its EX version: every rule about an ability holds for both. */
-/** A companion command's cooldown, in seconds (design guide, §3): the summon is a quarter of the bar and stays out. */
+/** A companion command's cooldown, in seconds (GAME_DESIGN §5 "Character design guide"): the summon is a quarter of the bar and stays out. */
 const COMMAND_COOLDOWN = { min: 10, max: 15 };
 
 const versions = (a: Ability): Ability[] => (a.ex ? [a, a.ex] : [a]);
@@ -117,7 +117,7 @@ describe("champion content", () => {
         expect(c.companion).toBeDefined();
       });
 
-      it("follows the slot roles: LMB attacks, RMB is the signature skill, Space moves, Q protects the caster (design guide, §3)", () => {
+      it("follows the slot roles: LMB attacks, RMB is the signature skill, Space moves, Q protects the caster (GAME_DESIGN §5, Character design guide)", () => {
         const { primary, secondary, mobility, q } = c.abilities;
         // New ability kinds get added to these lists together with the kind.
         expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
@@ -166,9 +166,9 @@ describe("champion content", () => {
         for (const h of onHits(e)) for (const st of h.status ?? []) if (st.fizzle) expect(st.fizzle.silence, e.id).toBeLessThanOrEqual(2);
       });
 
-      it("can move an enemy: an ability or the companion knocks back or pulls (§2.3)", () => {
+      it("can move an enemy: an ability or the companion knocks back or pulls (MECHANICS.md)", () => {
         // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
-        // then hold an enemy in place for someone else's wall (design guide, §3).
+        // then hold an enemy in place for someone else's wall (GAME_DESIGN §5 "Character design guide").
         const NO_SHOVE: Record<string, string> = {
           // His one shove went with the Snag (December 2026, the owner's call): his Web holds whoever an ally or an
           // enemy throws into it, his Silk Spray slows, and his Pounce off a wall stuns.
@@ -195,7 +195,7 @@ describe("champion content", () => {
             expect(a.cooldown).toBe(0);
           } else if (slot === "companion") {
             // A command costs a quarter of the bar, and its companion stays out for seconds after it: a cooldown of
-            // 10 to 15 s (design guide, §3).
+            // 10 to 15 s (GAME_DESIGN §5 "Character design guide").
             expect(a.energyCost).toBe(rules.energy.commandCost);
             expect(a.cooldown, a.id).toBeGreaterThanOrEqual(COMMAND_COOLDOWN.min);
             expect(a.cooldown, a.id).toBeLessThanOrEqual(COMMAND_COOLDOWN.max);
@@ -782,7 +782,7 @@ describe("the pace of a shove (rules.shove)", () => {
   });
 });
 
-describe("the wall slam is one rule (§2.3)", () => {
+describe("the wall slam is one rule (MECHANICS.md)", () => {
   // A slam stuns for rules.slam.stun and hurts for rules.slam.damage, whoever shoves. An ability sets its own only where
   // a stronger slam is the ability's own mechanic, with the reason here. (Hystrix's quills, driven in by any slam he
   // causes, are his champion's `barbs`, not an ability's numbers.)
@@ -828,7 +828,7 @@ describe("the wall slam is one rule (§2.3)", () => {
   }
 });
 
-describe("what is solid says what it is to a body thrown into it (Body, §2.3)", () => {
+describe("what is solid says what it is to a body thrown into it (Body, MECHANICS.md)", () => {
   it("what is hard slams, what is soft bumps, what is springy bounces", () => {
     expect(BODY_IMPACT).toEqual({ hard: "slam", soft: "bump", springy: "bounce" });
     expect(ARENA_WALL.body).toBe("hard");

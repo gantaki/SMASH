@@ -1,4 +1,4 @@
-// Sudden death's mark on the world, drawn inside the toon materials themselves (ADR 0037): no pass over the frame, no
+// Sudden death's mark on the world, drawn inside the toon materials themselves (ADR 0053): no pass over the frame, no
 // mesh per object. Every toon material (and every outline) carries this patch:
 //
 // - Outside the safe zone a fragment is drained to a cold monochrome, darkened the further out it is, under a dark
