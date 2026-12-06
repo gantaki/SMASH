@@ -59,7 +59,7 @@ Open the client, pick a champion from the tiles on the left, pick a mode in the 
 
 - **Client + prototype → Vercel.** Linked to this repo: every push to `main` deploys production, every branch/PR gets a preview URL. Config in [`vercel.json`](vercel.json). `pnpm build:web` builds the client and lays out the site: `/` = client, `/prototype/` = the old prototype, `/r/CODE` → client.
 - Vercel project settings: **Root Directory must stay empty** (repo root); build settings come from `vercel.json`.
-- **Game server → optional for the P2P prototype.** Vercel does not run long-lived WebSocket servers, so the **Online** 1v1 prototype runs P2P over WebRTC (`trystero` public Nostr signaling) directly from the static Vercel site. Optionally set `VITE_ICE_SERVERS` (JSON array of `RTCIceServer`) if you want a custom TURN relay for strict NATs. When hosting `apps/server` separately later, set `VITE_SERVER_URL=wss://…` in Vercel and redeploy.
+- **Server → Fly.io**, app `smash-chr4pg`: `apps/server`, the signaling relay the online rooms find each other through (`wss://smash-chr4pg.fly.dev/nostr`, health at `/health`), built from [`Dockerfile`](Dockerfile) by [`fly.toml`](fly.toml); one small machine that sleeps between games ([ADR 0050](docs/adr/0050-signaling-relay-on-fly.md)). The match itself stays peer to peer over WebRTC (ADR 0003); public Nostr relays stay beside ours as a fallback. Deploy from the Fly dashboard (the app is linked to this repository) or `fly deploy`; keep the app at **one machine** (`fly scale count 1`). Overrides at build time on Vercel: `VITE_SIGNAL_RELAYS` (comma-separated relay URLs in place of ours), `VITE_ICE_SERVERS` (JSON array of `RTCIceServer`, for a TURN relay for strict NATs).
 
 ## Layout
 

@@ -1,0 +1,37 @@
+# Fly.io: the SMASH server (apps/server), built from the Dockerfile beside this file (ADR 0050).
+# One small machine that sleeps when nobody is connected: it wakes on the first connection in well under a second.
+
+app = "smash-chr4pg"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Suspended, not stopped: a suspended machine resumes in a few hundred milliseconds.
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  # The relay keeps its subscriptions in memory, so every player must reach the same machine. With a soft limit
+  # far above what friends make, the proxy keeps sending connections to the running machine and never wakes a second.
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 800
+    hard_limit = 1000
+
+  [[http_service.checks]]
+    grace_period = "5s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "3s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

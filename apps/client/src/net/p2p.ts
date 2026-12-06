@@ -1,10 +1,11 @@
-// WebRTC P2P room transport via trystero (public Nostr signaling).
+// WebRTC P2P room transport via trystero (Nostr signaling: our relay on Fly.io first, public relays beside it, ADR 0050).
 // Exposes typed channels matching packages/protocol so the transport can be swapped later.
 
-import { joinRoom, type JsonValue, type Room } from "trystero";
+import { defaultRelayUrls, joinRoom, type JsonValue, type Room } from "trystero";
 import type { ArenaId } from "@smash/content";
 import type { ChatPacket, NetInput, OnlineMatchConfig, PeerControlMessage, PingPacket } from "@smash/protocol";
 import type { GameSnapshot } from "./reconcile.ts";
+import { signalRelays } from "./signalRelays.ts";
 
 // Incompatible gameplay packets must use separate rooms, including cached clients from before a deploy.
 // Bumped when peers of two builds could not play together (v6: snapshots are patches down to a unit's fields).
@@ -119,6 +120,18 @@ function makeChannel<T>(room: Room, name: string, onArrive?: (data: T) => void) 
   };
 }
 
+function resolveSignalRelays(): string[] {
+  return signalRelays(
+    APP_ID,
+    {
+      configured: import.meta.env.VITE_SIGNAL_RELAYS as string | undefined,
+      production: import.meta.env.PROD,
+      hostname: location.hostname,
+    },
+    defaultRelayUrls,
+  );
+}
+
 export function createP2PRoom(code: string): P2PRoom {
   const room = joinRoom(
     {
@@ -126,6 +139,8 @@ export function createP2PRoom(code: string): P2PRoom {
       identity: "none",
       maxUsers: 2,
       rtcConfig: { iceServers: resolveIceServers() },
+      // A relay that is down (ours asleep or redeploying) is retried quietly; the others carry the room meanwhile.
+      relayConfig: { urls: resolveSignalRelays(), warnOnRelayFailure: false },
     },
     code,
   );

@@ -19,7 +19,8 @@ export default defineConfig({
     {
       command: "pnpm --filter @smash/client dev --host 127.0.0.1 --port 4187 --strictPort --bypass-lock",
       url: baseURL,
-      env: { VITE_ICE_SERVERS: JSON.stringify(iceServers) },
+      // No relay of our own: the tests route the public (wss://) relays to their own discovery relay (e2e/discovery.mjs).
+      env: { VITE_ICE_SERVERS: JSON.stringify(iceServers), VITE_SIGNAL_RELAYS: "" },
       gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
     },
     {

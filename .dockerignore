@@ -1,0 +1,12 @@
+# Only what the server image is built from (Dockerfile).
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!apps/server
+!apps/client/package.json
+!packages
+**/node_modules
+**/dist
+**/*.test.ts
