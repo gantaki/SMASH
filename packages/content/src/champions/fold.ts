@@ -2,7 +2,7 @@ import { crane } from "../companions.ts";
 import type { Champion, GravityWellAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
-// Placeholder colours: the owner has not approved a palette for her yet.
+// Her palette: docs/ART_STYLE.md §3.
 const PAPER = "#ffb6a3";
 const SHEET = "#fff4ec";
 const CREASE = "#c9655a";
@@ -39,7 +39,7 @@ export const fold: Champion = {
       castMoveMultiplier: 0.1,
       speed: 30,
       range: 11,
-      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.4,
       onHit: { damage: 10 },
       visual: { core: SHEET, glow: PAPER, size: 0.12, shape: "quill", length: 0.7 },
@@ -92,7 +92,7 @@ export const fold: Champion = {
         distance: 2,
         radius: 2,
         duration: 2,
-        // A fold stops no blade: what she has against a diver is a shield as long as the fold (December 2026).
+        // A fold stops no blade: what she has against a diver is a shield as long as the fold.
         self: [{ id: "shield", duration: 2, amount: 30 }],
         color: PAPER,
         sfx: { fire: "counter_stance" },

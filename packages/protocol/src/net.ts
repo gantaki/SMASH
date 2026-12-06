@@ -1,5 +1,5 @@
 // Transport-agnostic online gameplay & P2P room messages (1v1, or the two players together against two bots).
-// Shared across WebRTC P2P now and the WebSocket room server later.
+// Shared by the authoritative server (ADR 0051) and the P2P rooms (`?p2p=1`).
 
 import { ABILITY_SLOTS, BOT_DIFFICULTIES, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from "./index.ts";

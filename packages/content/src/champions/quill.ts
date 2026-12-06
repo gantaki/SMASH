@@ -148,7 +148,7 @@ export const quill: Champion = {
       name: "Quill Rain",
       description: "Fires a sheaf of quills into the air; {0.9 s} later they fall within {2.5 m} of a point up to {8 m} away: {14 damage}, [root] for {1 s} and a [quills].",
       icon: "quillrain",
-      // 9 s at first: the batch of 1 December 2026 had Cairn and Grakk winning 83–85% against him on both arenas.
+      // At 9 s, Cairn and Grakk won 83–85% against him in a bot batch on both arenas.
       cooldown: 8,
       castTime: 0.35,
       castMoveMultiplier: 0.4,

@@ -169,7 +169,7 @@ describe("Tenebra's numbers", () => {
   it("leave room to walk out of the circle while it closes, and hold the jinx's silence to its budget", () => {
     // Whoever walks out at once is out before it closes.
     expect(ring.radius).toBeLessThan(ring.closeTime * rules.movement.speed);
-    // A silence the enemy presses into: 2 s at most (the owner's call, 6 December 2026).
+    // A silence the enemy presses into: 2 s at most (the owner's call).
     expect(hex.fizzle!.silence).toBeLessThanOrEqual(2);
     // Her candle goes off on her rise and across her circle; the jinx leaves it be.
     expect(jinx.onHit.snuffsDoom).toBeFalsy();

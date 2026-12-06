@@ -72,7 +72,7 @@ export const gochu: Champion = {
       icon: "scuttle",
       cooldown: 5.5,
       recovery: 0.1,
-      // His shell: what he dives in with is a shield, not health (December 2026).
+      // His shell: what he dives in with is a shield, not health.
       self: [{ id: "shield", duration: 2, amount: 20 }],
       minRange: 2.5,
       maxRange: 6.5,
@@ -124,7 +124,7 @@ export const gochu: Champion = {
       name: "Pinch Toss",
       description: "Grabs an enemy ahead ({2.5 m}): {14 damage}, and throws them over himself to land {2.5 m} behind him. Into the *Kimchi Jar*, it is a *Wall slam*, and the jar breaks.",
       icon: "spicycrab",
-      // 12 damage on 8 s at first: he still lost to almost everyone in the batch of 1 December 2026.
+      // At 12 damage on 8 s he lost to almost everyone in a bot batch.
       cooldown: 7,
       castTime: 0.3,
       castMoveMultiplier: 0.6,

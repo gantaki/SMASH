@@ -14,7 +14,7 @@ type LeapAbility = Extract<Ability, { kind: "leap" }>;
 type CounterAbility = Extract<Ability, { kind: "counter" }>;
 
 /**
- * What he can perch on and leap off (December 2026): only what stands taller than he does (OBSTACLES `tall`: stone,
+ * What he can perch on and leap off: only what stands taller than he does (OBSTACLES `tall`: stone,
  * concrete, a raised wall, a hedge, a stake) and the arena wall. A crate, a wood barrier, a bumper, a spiked wall and a
  * companion lying as cover are low: the line does not take hold on them, and a leap beside them is a plain leap.
  */

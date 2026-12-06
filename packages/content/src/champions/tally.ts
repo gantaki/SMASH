@@ -27,7 +27,7 @@ const NUDGE: CompanionInteraction = { kind: "nudge", distance: 1.5, speed: 14 };
 const BULLET: ProjectileSpec = {
   speed: 36,
   range: 8.5,
-  // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+  // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
   radius: 0.3,
   // The first round of the drum; the rest are in DRUM.damage.
   onHit: { damage: 3 },

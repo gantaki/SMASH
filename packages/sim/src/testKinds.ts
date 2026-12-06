@@ -1,7 +1,6 @@
 // Test data only, imported by the sim's tests. Kinds and mechanics that no champion plays right now stay in the game and
 // are tested with these specs: the Gravity Well (`gravityWell`) and Drift (a scurry the companion's well carries on,
-// `companionCarry`), Lune's last numbers for them; and a Flight (`hover`) of her first numbers, which her own (back
-// since December 2026) has since outgrown.
+// `companionCarry`), Lune's last numbers for them; and a Flight (`hover`) of her first numbers, which her own has since outgrown.
 import { getChampion, type Ability, type AbilitySlot } from "@smash/content";
 
 export const flight = {

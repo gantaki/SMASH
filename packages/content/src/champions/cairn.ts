@@ -115,7 +115,7 @@ export const cairn: Champion = {
       cooldown: 10,
       duration: 1.2,
       radius: 3,
-      // The stone stays on him after the stance: a shield for the second after it (December 2026); and the Maul is charged.
+      // The stone stays on him after the stance: a shield for the second after it; and the Maul is charged.
       self: [{ id: "shield", duration: 3.5, amount: 25 }, { id: "empowered", duration: CHARGE_HOLD }],
       onHit: { damage: 6, knockback: { distance: 3, duration: 0.18 } },
       cratePush: 8,
@@ -171,7 +171,7 @@ export const cairn: Champion = {
       halfDepth: 0.4,
       hp: 40,
       duration: 4.5,
-      // 1: the ring's own slams are a wall's, no harder (was 2).
+      // 1: the ring's own slams are a wall's, no harder.
       slamMultiplier: 1,
       color: "#b6e07f",
       // In code (vfx/Colosseum.ts): rings and dust as the walls rise, runes inside; the walls are his stone texture.

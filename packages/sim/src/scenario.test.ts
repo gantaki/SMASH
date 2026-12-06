@@ -2093,7 +2093,7 @@ describe("Lune", () => {
   });
 
   it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
-    // Her own Flight (back on Space since December 2026).
+    // Her own Flight, on Space.
     // Hystrix's Long Quill would throw her 3 m.
     const s = scene("lune", "quill");
     place(s.a, -4.5, 8);
@@ -2146,7 +2146,7 @@ describe("Lune", () => {
   });
 
   it("flies over crates and wood barriers, but not over a concrete wall", () => {
-    // Her own Flight (back on Space since December 2026).
+    // Her own Flight, on Space.
     // Over the wood barrier in front of the spawn, from one side to the other.
     const s = scene("lune", "grakk");
     const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;

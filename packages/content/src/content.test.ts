@@ -162,7 +162,7 @@ describe("champion content", () => {
         // Free hard control is short (the control budget's rule 1): what holds outright lasts at most 1.2 s.
         for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
         // The silence a jinx ends in is the enemy's own press (rule 4), so it may hold longer: 2 s at most (the owner's
-        // call, 6 December 2026, on Tenebra's Jinx).
+        // call, on Tenebra's Jinx).
         for (const h of onHits(e)) for (const st of h.status ?? []) if (st.fizzle) expect(st.fizzle.silence, e.id).toBeLessThanOrEqual(2);
       });
 
@@ -170,10 +170,10 @@ describe("champion content", () => {
         // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
         // then hold an enemy in place for someone else's wall (GAME_DESIGN §5 "Character design guide").
         const NO_SHOVE: Record<string, string> = {
-          // His one shove went with the Snag (December 2026, the owner's call): his Web holds whoever an ally or an
-          // enemy throws into it, his Silk Spray slows, and his Pounce off a wall stuns.
+          // He throws himself at the enemy, not the enemy away: his Grapple Stake is a wall for an ally's shove, his Silk
+          // Spray slows, and his Pounce off a wall stuns.
           latch: "throws himself, not the enemy",
-          // The owner's call (6 December 2026): a candle that threw its bearer did not fit her. She holds instead (the
+          // The owner's call: a candle that threw its bearer did not fit her. She holds instead (the
           // root of her rise, the stun of her circle, a jinx's silence), and an ally's shove gets the wall.
           wick: "a hexer who moves nobody: she holds them for someone else's wall",
         };
@@ -433,7 +433,7 @@ describe("champion content", () => {
 
       it("announces every shove: a wind-up, or a short shove from the defensive slot", () => {
         // A shove that comes with no warning is allowed only on Q, the defensive answer, and only a short one.
-        // 3.5 since Lune's Repulse went to 3.5 m (2 December 2026, the owner's number; it was 3).
+        // 3.5: Lune's Repulse (the owner's number).
         const UNANNOUNCED_SHOVE = 3.5;
         /** The shortest wind-up a shove is announced with anywhere else in the game (a charge). */
         const REACTION_TO_SHOVE = 0.2;
@@ -465,7 +465,7 @@ describe("champion content", () => {
           const kit = ABILITY_SLOTS.map((slot) => c.abilities[slot]!);
           const needed = kit.reduce((n, a) => n + (a.kind === "switch" ? 1 : a.kind === "mirrors" ? a.count - 1 : 0), 0);
           expect(cmd.spares, c.companion!.id).toBeGreaterThanOrEqual(needed);
-          // It passes for its owner: the same body. It may run faster than she does (Jana's since December 2026,
+          // It passes for its owner: the same body. It may run faster than she does (Jana's does,
           // so it is out before it can be read), never slower.
           expect(c.companion!.radius, c.companion!.id).toBe(c.stats.radius);
           expect(c.companion!.commandSpeed, c.companion!.id).toBeGreaterThanOrEqual(rules.movement.speed);
@@ -677,7 +677,7 @@ describe("rules a description names", () => {
 describe("projectiles do not pass through what they should hit", () => {
   // A projectile is moved a tick's flight at a time and tested where it lands, so a step longer than the thinnest thing
   // it can meet (a wall's depth and its own breadth on both sides) could carry it through. Battlerite-fast shots
-  // (December 2026) are held to it here.
+  // are held to it here.
   const thinnest = Math.min(
     ...Object.values(arenas).flatMap((l) => (l.obstacles ?? []).map((o) => Math.min(("halfWidth" in o ? o.halfWidth : Infinity) ?? Infinity, ("halfDepth" in o ? o.halfDepth : Infinity) ?? Infinity))),
   );
@@ -733,7 +733,7 @@ describe("walking while winding up", () => {
 
   /** Basic shots the owner tuned past the rule in the lab, and why. */
   const WALK_EXCEPTIONS: Record<string, string> = {
-    "wick.drip": "the owner's lab tuning (6 December 2026): a fifth of the walk at 10 damage, for a kit that moves nobody",
+    "wick.drip": "the owner's lab tuning: a fifth of the walk at 10 damage, for a kit that moves nobody",
   };
   it("a ranged champion's basic shot keeps at most a fifth of the run, a tenth from 10 damage, nothing from 14 or a shove", () => {
     for (const c of ranged) {

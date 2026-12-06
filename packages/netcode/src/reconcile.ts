@@ -49,8 +49,8 @@ const MAX_PENDING_INPUTS = 60;
  * The cap adapts to round-trip time so steady movement neither stalls between snapshots nor steps back on arrival:
  * the ticks it replays (the round trip) plus the wait for the next snapshot and a late one's jitter (150 ms). Too
  * tight, a champion running steadily stops in the prediction whenever a snapshot is a little late, and its run is
- * drawn as a stutter (walk, idle, run again); it was 4 ticks over the replay, at most 14, until December 2026, which
- * at a round trip over 230 ms stopped every remote champion between every two snapshots. The ceiling only bounds how
+ * drawn as a stutter (walk, idle, run again): a ceiling of 4 ticks over the replay, at most 14, stopped every remote
+ * champion between every two snapshots at a round trip over 230 ms. The ceiling only bounds how
  * far a champion is carried on through a real stall of the link (two thirds of a second).
  */
 const REMOTE_EXTRAPOLATION_TICKS = 4;

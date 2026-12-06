@@ -36,14 +36,14 @@ export const hush: Champion = {
         name: "Mothdust",
         description: "A dust bolt ({11 m}): {8 damage}, and she heals {2 health}. It passes through her ally, who gets [regen] {4} a second for {1.5 s}, and through the *Lantern Moth*, which it feeds.",
         icon: "mothdust",
-        // A shot every 0.55 s: 14.5 damage a second, as Trill's note (7 was 12.7, the lowest in the roster: a support
-        // has to be able to duel, as Battlerite's did; December 2026).
+        // A shot every 0.55 s: 14.5 damage a second, as Trill's note (a support
+        // has to be able to duel, as Battlerite's did).
         cooldown: 0.25,
         castTime: 0.3,
         castMoveMultiplier: 0.2,
         speed: 30,
         range: 11,
-        // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+        // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
         radius: 0.4,
         // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
         onHit: { damage: 8, healsCaster: 2 },

@@ -1,4 +1,4 @@
-// Champion and companion models: primitive placeholders until glTF characters arrive (M3).
+// Champion and companion models: the glTF model where characters.ts lists one, a placeholder of primitives otherwise.
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";

@@ -11,7 +11,7 @@ const HEX = "#9dff00";
 /**
  * Her candle, whoever lights it (Hex Candle, Wax Seal): three seconds over the head, then it burns out for 16 damage
  * (more if it was fed), and half of what it deals comes back to her as health. It moves nobody (the owner's call, 6
- * December 2026: a candle that threw its bearer did not fit her).
+ * a candle that threw its bearer did not fit her).
  */
 const CANDLE = { id: "doom", duration: 3, amount: 16, drain: 0.5 } as const satisfies StatusSpec;
 /** What one drop of wax adds to her candle, and how many it takes: Drip feeds it a drop at a time, Wax Seal all at once. */
@@ -45,11 +45,11 @@ export const wick: Champion = {
       // A shot every 0.7 s: 14.3 damage a second; what it is for is the candle it feeds.
       cooldown: 0.4,
       castTime: 0.3,
-      // The owner's tuning in the lab (6 December 2026): she keeps a fifth of her walk, as a lighter shot does.
+      // The owner's tuning in the lab: she keeps a fifth of her walk, as a lighter shot does.
       castMoveMultiplier: 0.2,
       speed: 30,
       range: 10.5,
-      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.4,
       onHit: { damage: 10, feedsDoom: FEED },
       visual: { core: "#fff6dc", glow: WAX, size: 0.14 },
@@ -92,9 +92,8 @@ export const wick: Champion = {
       name: "Melt",
       description: "Sinks into wax for {1.2 s}: [invulnerable], runs under the floor; slows and roots come off. Rising: {10 damage} and [root] {1 s} within {2.5 m}; her *Hex Candle* on them bursts.",
       icon: "melt",
-      // Battlerite's Burrow (Thorn's), the owner's call of 6 December 2026: her Q's puddle moved to Space and took the
-      // run of the Smoke it replaced, shorter (10.3 m, where the Smoke ran 23 m) now that nothing reaches it: the
-      // owner's tuning in the lab (×1.3, a root of 1 s and 10 damage on the rise).
+      // Battlerite's Burrow (Thorn's), the owner's call: a run of 10.3 m under the floor, where nothing reaches her
+      // (the owner's tuning in the lab: ×1.3, a root of 1 s and 10 damage on the rise).
       // Invulnerable rather than immaterial: ADR 0047 holds immaterial frames to a moment (0.5 s at most), and this is
       // the whole time under the floor.
       cooldown: 9,
@@ -139,7 +138,7 @@ export const wick: Champion = {
       range: 9,
       radius: 0.35,
       // The enemy's own mistake is what silences (the control budget's rule 4): a jinx nobody presses into does nothing.
-      // The owner's call (6 December 2026): longer (1.5 s, 2 s of silence), and it no longer sets off her candle.
+      // The owner's call: 1.5 s, 2 s of silence, and it does not set off her candle.
       onHit: { damage: 10, status: [{ id: "jinx", duration: 1.5, fizzle: { cooldown: 3, silence: 2 } }] },
       visual: { core: "#f4ffd0", glow: HEX, size: 0.2 },
       cratePush: 1,
@@ -173,7 +172,7 @@ export const wick: Champion = {
       hp: 50,
       radius: 0.7,
       share: 0.75,
-      // Wax, but it stands like a wall: a body thrown into it is slammed (the owner's call, 4 December 2026).
+      // Wax, but it stands like a wall: a body thrown into it is slammed (the owner's call).
       cover: { body: "hard" },
       color: WAX,
       sfx: { cast: "ult_cast", fire: "counter_trigger" },

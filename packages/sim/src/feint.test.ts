@@ -750,7 +750,7 @@ describe("bots", () => {
   it("play her: a bot sends the Double, throws both feathers and the Lure, and a match runs to its end", () => {
     const fired = new Set<string>();
     let pops = 0;
-    // Two matches: in one the bot may play only the EX of a button (seed 3 since December 2026: Fake Out only as EX).
+    // Two matches: in one the bot may play only the EX of a button (seed 3: Fake Out only as EX).
     for (const seed of [3, 4]) {
       const result = runBotMatch({
         seed,

@@ -60,7 +60,7 @@ export const hound: CompanionDef = {
     maxRange: 11,
     // It has the scent: whoever it pinned is seen through fog and steam for as long as it would go on biting.
     onHit: { damage: 8, status: [{ id: "root", duration: 1 }, { id: "revealed", duration: 4 }] },
-    // 4 s since the command went to 12 s (it was 3 at 6 s): a summon every 12 s has to stay longer to be worth the bar.
+    // 4 s: a summon on a long cooldown has to stay a while to be worth the bar.
     engageTime: 4,
     searchRange: 5,
     searchEngageTime: 4,
@@ -92,7 +92,7 @@ export const boulder: CompanionDef = {
     bounceExtra: 4,
     onHit: { damage: 14, knockback: { distance: 3, duration: 0.18 } },
     cratePush: 9,
-    // 5 s since the command went to 12 s (it was 4 at 6 s): longer to knock it on, as it comes half as often.
+    // 5 s: time to knock it on more than once.
     coverTime: 5,
   },
   cover: { body: "hard" },
@@ -114,9 +114,9 @@ export const moon: CompanionDef = {
   follow: { angleDeg: 137, distance: 1.7 },
   attack: { kind: "none" },
   // Her shots inside its pull curve toward it (90° a second): round cover, at what it holds. Her Moonshards are caught
-  // in orbit (6 December 2026, the owner's call): a ring of shards round it, 1.8 m out so that it reaches whoever the pull
+  // in orbit (the owner's call): a ring of shards round it, 1.8 m out so that it reaches whoever the pull
   // holds at its middle (0.8 m off it), that she feeds by shooting into it.
-  // 4 s since the command went to 12 s (it was 3 at 6 s).
+  // 4 s: a summon on a long cooldown has to stay a while to be worth the bar.
   command: { kind: "well", maxRange: 11, duration: 4, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90, orbit: { slot: "primary", radius: 1.8, speed: 16, maxShots: 8 } },
   color: "#b9a4ff",
   // A half-lit moon over its body; its pull drawn as tide flowing inward on the floor (render/vfx/lune/Moon.ts).
@@ -140,8 +140,7 @@ export const kimchiJar: CompanionDef = {
     maxRange: 12,
     bounces: 2,
     bounceExtra: 4,
-    // 16 damage and 5 s of cover since the command went to 12 s (14 and 4 at 6 s): the jar had less going for it than
-    // the Boulder (nothing knocks it on), and comes half as often now.
+    // 16 damage and 5 s of cover: nothing knocks the jar on, as the Boulder is knocked on, so it hits harder alone.
     onHit: { damage: 16, knockback: { distance: 3, duration: 0.18 } },
     cratePush: 9,
     coverTime: 5,
@@ -234,7 +233,7 @@ export const ticker: CompanionDef = {
     acquireRadius: 3,
     fuse: 3,
     radius: 2.2,
-    // 16 since the command went to 10 s (12 at 6 s): one blast is all a command buys.
+    // 16: one blast is all a command buys.
     onHit: { damage: 16, knockback: { distance: 3, duration: 0.2 } },
     structureDamage: 40,
     cratePush: 10,
@@ -298,7 +297,7 @@ export const double: CompanionDef = {
   follow: { angleDeg: 90, distance: 1.5 },
   attack: { kind: "none" },
   // One Double from the command; five more units for a Switch's still image and the Hall of Mirrors' four copies.
-  // Summoned, she splits in two where she stands (6 December 2026): she and it step 1.5 m to either side of the spot
+  // Summoned, she splits in two where she stands: she and it step 1.5 m to either side of the spot
   // in 0.2 s (3 m between them), her side drawn by lot. Until then the two ran up to 8 m apart toward and away from the cursor, at 10 m/s:
   // hard to steer, and it threw her across the arena.
   command: { kind: "double", maxRange: 8, duration: 5, repeats: ["primary", "secondary"], damage: 0.5, spares: 5, split: { distance: 1.5, time: 0.2 } },
@@ -352,14 +351,14 @@ export const snuffer: CompanionDef = {
     closeTime: 0.6,
     duration: 3,
     // A touch that holds: the stun is earned by the enemy's own step over the line, and her candle on them goes off
-    // with it (the owner's call, 6 December 2026; 1 s of stun from the lab).
+    // with it (the owner's call; 1 s of stun from the lab).
     onCross: { damage: 0, status: [{ id: "stun", duration: 1 }], snuffsDoom: true },
   },
   color: "#f3e3b3",
 };
 
 /**
- * Atrax's Grapple Stake (6 December 2026, the owner's call, in place of the Web): a tall iron post on a silk line,
+ * Atrax's Grapple Stake (the owner's call): a tall iron post on a silk line,
  * thrown in an arc and driven into the floor. What stands on the field is the stake, an obstacle (OBSTACLES `stake`):
  * iron, so a body thrown into it is slammed, it stops shots, and it is a wall to perch on and leap off, for him and for
  * any other line or leap that asks for one. The thrown stake is gone as it goes in: a man's tool, not a creature.
@@ -429,7 +428,7 @@ export const tuningFork: CompanionDef = {
     duration: 6,
     // Put on again every half second, for a little longer than that: step out of the hum and it is soon over.
     aura: { radius: 4, interval: 0.5, status: [{ id: "tempo", amount: 0.3, duration: 0.75 }] },
-    // Her kit's one shove: small, and never twice in a row.
+    // His kit's one shove: small, and never twice in a row.
     pulse: { radius: 3, onHit: { damage: 6, knockback: { distance: 2.5, duration: 0.2 } }, cooldown: 1.5, cratePush: 7 },
   },
   color: "#c9a8ff",
@@ -452,8 +451,7 @@ export const anchor: CompanionDef = {
   flying: false,
   follow: { angleDeg: 0, distance: 0.9 },
   attack: { kind: "none" },
-  // Spun overhead, then thrown along the ground: it ends in the first enemy it hits, and lies there (4 December 2026; it
-  // was thrown over anything to a point, a post with no blow).
+  // Spun overhead, then thrown along the ground: it ends in the first enemy it hits, and lies there.
   command: {
     kind: "roll",
     windup: 0.3,

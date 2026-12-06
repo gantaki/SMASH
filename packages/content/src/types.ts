@@ -237,7 +237,7 @@ export interface CompanionVfx {
  *
  * Who gets them (docs/MECHANICS.md "Immaterial frames"): a leap (high in the air), a blink or a switch (gone) and a dash
  * that only gets away. A move whose body is the blow (a charge that catches, a roll into an enemy, a slide that
- * shoves, a flight through enemies) keeps its body, and so does a long one with rules of its own (a flight, smoke).
+ * shoves) keeps its body, and so does a long one with rules of its own (a flight).
  */
 export interface ImmaterialSpec {
   phase: "windup" | "travel";

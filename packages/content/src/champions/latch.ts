@@ -16,7 +16,7 @@ const LANDED: readonly StatusSpec[] = [{ id: "empowered", duration: 3 }];
  * (from a Pounce, off a perch, out of the pull of his line, out of a Backflip) makes his next strike a heavy one, and a
  * plain strike is weak. A wall, for him, is something tall, and his Grapple Stake, which stands wherever he throws it. His
  * Frenzy is the end of a hunt: every strike heavy, and nothing else to press, so it is for after the enemy has spent
- * their way out (December 2026, the owner's call).
+ * their way out (the owner's call).
  * A first draft: no playtest and no bot batch yet (docs/champions/atrax.md).
  */
 export const latch: Champion = {
@@ -37,8 +37,8 @@ export const latch: Champion = {
       name: "Fang",
       description: "After a {0.15 s} wind-up, a slash of one hook: {7 damage}. [empowered] after any landing: a {0.3 s} wind-up, both hooks for {18 damage}, a {40%} [slow] for {1 s}, and he heals {8 health}.",
       icon: "fang",
-      // 0.15 in the owner's numbers of 6 December 2026, but a melee strike's moment after the cast (rules.afterCast) is
-      // 0.25 s: this is the pace it is played at. Faster than 0.15 would also let a Frenzy past its 100 damage.
+      // The owner asked for 0.15, but a melee strike's moment after the cast (rules.afterCast) is 0.25 s: this is the
+      // pace it is played at. Faster than 0.15 would also let a Frenzy past its 100 damage.
       cooldown: 0.25,
       castTime: 0.15,
       castMoveMultiplier: 0.85,
@@ -46,8 +46,8 @@ export const latch: Champion = {
       halfAngleDeg: 40,
       // Weak and quick by design, one hook and then the other: the strike that matters is the one after a landing.
       onHit: { damage: 7 },
-      // The strike after a landing feeds him (December 2026): a diver with no way to win back what a shield took. Both
-      // hooks, raised crossed and torn down apart, announced 0.3 s (6 December 2026, the owner's call): that wind-up paces
+      // The strike after a landing feeds him: a diver with no way to win back what a shield took. Both
+      // hooks, raised crossed and torn down apart, announced 0.3 s (the owner's call): that wind-up paces
       // a Frenzy, every strike of which is this one, to about 100 damage over its 3 s.
       empoweredCastTime: 0.3,
       empoweredOnHit: { damage: 18, status: [{ id: "slow", duration: 1, amount: 0.4 }], healsCaster: 8 },
@@ -88,12 +88,12 @@ export const latch: Champion = {
         duration: 0.4,
         landing: { radius: 1.8, onHit: { damage: 10, status: [{ id: "slow", duration: 0.8, amount: 0.3, fading: true }] }, cratePush: 6 },
         landed: LANDED,
-        // A way out: the second leap is shorter, lands on nobody and does not arm the next Fang (December 2026: an escape
-        // that left him empowered paid him for running). The cooldown runs from the first.
+        // A way out: the second leap is shorter, lands on nobody and does not arm the next Fang (an escape
+        // that left him empowered would pay him for running). The cooldown runs from the first.
         recast: { window: 1.5, maxRange: 4 },
         // From a perch, or from beside a wall and aimed away from it.
         offWall: { within: 1.2, reach: 3, status: [{ id: "stun", duration: 0.7 }] },
-        // Aimed at a stake, either leap comes down on its top (6 December 2026, the owner's call): an aim a metre off still finds it.
+        // Aimed at a stake, either leap comes down on its top (the owner's call): an aim a metre off still finds it.
         ontoTop: { snap: 1, perch: 1.5 },
         color: SILK,
         sfx: { fire: "leap", hit: "ground_slam" },
@@ -134,7 +134,7 @@ export const latch: Champion = {
       castMoveMultiplier: 0.5,
       range: 8,
       halfAngleDeg: 25,
-      // Control that holds nobody (December 2026, the owner's call): it slows the runner down for the Pounce and the
+      // Control that holds nobody (the owner's call): it slows the runner down for the Pounce and the
       // Frenzy to catch, and leaves the stun to the Pounce off a wall.
       onHit: { damage: 8, status: [{ id: "slow", duration: 2, amount: 0.5, fading: true }] },
       color: PALE,
@@ -160,9 +160,9 @@ export const latch: Champion = {
       cooldown: 0,
       energyCost: 100,
       radius: 0,
-      // The end of a hunt (December 2026, the owner's call): every strike heavy, and nothing else to press, not even a
+      // The end of a hunt (the owner's call): every strike heavy, and nothing else to press, not even a
       // leap away. It is for after the enemy has spent their way out. He smells them wherever they are, and sees little
-      // else (6 December 2026, the owner's call: 3 s, the screen dark but for the enemy champions; 20% faster, as before).
+      // else (the owner's call: 3 s, the screen dark but for the enemy champions; 20% faster).
       status: [{ id: "frenzy", duration: 3, amount: 0.2 }],
       color: SILK,
       sfx: { fire: "ult_cast" },

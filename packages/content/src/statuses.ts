@@ -96,7 +96,7 @@ export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt" | "displace
  * How much a status matters to whoever is looking at the unit. There is one slot for a status over a health bar
  * (apps/client/src/game/render/statusTags.ts): it shows the status of the highest rank, and among equals the one that
  * ends soonest, so a short status cuts in ahead of a long one and gives the slot back when it is over.
- * - 4: the unit can do nothing of its own (stun, sleep, fear).
+ * - 4: the unit can do nothing of its own (stun, sleep, fear, lure, bubble).
  * - 3: what the unit can do, or what hitting it does, is different right now (silence, root, disarm, ground, blind,
  *   weaken; invulnerable, unstoppable, a guard, a counter, a bristle).
  * - 2: worth knowing while nothing of rank 3 is going on (a mark and its stacks, an empowered strike, a veil, a float,

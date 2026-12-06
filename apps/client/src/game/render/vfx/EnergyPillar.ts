@@ -5,7 +5,7 @@
 //
 // Drawn only for the viewer's own team (Fx.ts): how much energy an enemy has is shown nowhere, and this would say it.
 // It follows its champion as it moves, and is hidden with it by the fog of war. Approved from the "B · Twister" take
-// of the energy mockup (tools/vfx-preview, December 2026).
+// of the energy mockup (tools/vfx-preview).
 
 import * as THREE from "three";
 import { TAU, rand, type RGB } from "../gfx.ts";
