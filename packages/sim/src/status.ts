@@ -25,6 +25,8 @@ export const statusOf = (u: Unit, id: StatusId): StatusState | undefined => {
 };
 
 export const hasStatus = (u: Unit, id: StatusId): boolean => !!statusOf(u, id);
+/** Under a status that sees every enemy champion (`seesEnemies`: Atrax's Frenzy). */
+export const seesEnemies = (u: Unit): boolean => STATUS_IDS.some((id) => STATUSES[id].seesEnemies === true && !!statusOf(u, id));
 
 /** Seconds left, 0 when the unit is not under it. */
 export const statusTime = (u: Unit, id: StatusId): number => statusOf(u, id)?.time ?? 0;

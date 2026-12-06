@@ -160,6 +160,11 @@ export interface StatusDef {
    */
   keeps?: StatusId;
   /**
+   * While its unit is on the field with it, that unit's side sees every enemy champion (and what passes for one, a
+   * double), wherever it is: through the fog, in tall grass, under a veil. Atrax's Frenzy: the hunter smells his prey.
+   */
+  seesEnemies?: boolean;
+  /**
    * The unit walks by itself while under it, at its own speed, whatever its player wants: away from the champion that
    * put it on, or toward it ("toward": to that champion's double, if one is out; it stops when it gets there).
    * Only for champions (a companion goes where its owner sends it).
@@ -307,9 +312,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /**
    * A frenzy (Atrax's ultimate): it walks `amount` (a fraction) faster and every strike of its basic attack is the
    * heavy one (it keeps `empowered` on), but no other button of its works, the companion command included: a buff that
-   * is also a price. Not control, so an unstoppable does not shed it and a cleanse does not take it off. Champions only.
+   * is also a price. Not control, so an unstoppable does not shed it and a cleanse does not take it off. Its side sees
+   * every enemy champion wherever it is (`seesEnemies`); its own player sees little else (render/FrenzySight.ts).
+   * Champions only.
    */
-  frenzy: { category: "buff", stacking: "longest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: { abilities: true }, keeps: "empowered", mote: "head", label: "frenzy", color: "#c8322f", rank: 3 },
+  frenzy: { category: "buff", stacking: "longest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: { abilities: true }, keeps: "empowered", seesEnemies: true, mote: "head", label: "frenzy", color: "#c8322f", rank: 3 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

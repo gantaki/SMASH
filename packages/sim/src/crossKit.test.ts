@@ -4,7 +4,7 @@
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { describe, expect, it } from "vitest";
 import { feint, fold, gulp, haul, hush, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
-import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hurt, pull } from "./combat.ts";
@@ -424,6 +424,22 @@ describe("what one kit's control does to a champion in the middle of another kit
     expect(ev.some((e) => e.t === "fizzle" && e.unit === l.id)).toBe(false);
     expect(hasStatus(l, "jinx")).toBe(true);
     expect(l.cooldowns.e).toBe(0);
+  });
+
+  it("Gochu's Broth Steam does not hide her from his Frenzy: she is seen far off, veil and all", () => {
+    const s = scene("gochu", "latch");
+    const [g, l] = s.c as [ChampionUnit, ChampionUnit];
+    place(g, 6, 2);
+    place(l, -2, 2);
+    s.press(0, "q", 6, 4);
+    s.run(0.1);
+    expect(hasStatus(g, "veil")).toBe(true);
+    expect(visibleTo(s.state, 1, g)).toBe(false);
+    l.energy = rules.energy.max;
+    s.press(1, "ultimate", 6, 2);
+    s.run(0.1);
+    expect(visibleTo(s.state, 1, g)).toBe(true);
+    expect(veiledFrom(s.state, 1, g)).toBe(false);
   });
 
   it("Senba's Crease throws him into his own Web: it holds him as it holds anyone, a root and no stun", () => {

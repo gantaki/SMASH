@@ -748,6 +748,22 @@ describe("Frenzy: every bite heavy, nothing else", () => {
     expect(fired(s.run(spray.castTime! + 0.1), spray.id)).toBe(1);
   });
 
+  it("he sees every enemy champion wherever it is, behind a wall that cuts sight too; not they him; and only while it lasts", () => {
+    const s = scene();
+    place(s.b, 11, 1);
+    place(s.a, 1, 2);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", s.b.x, s.b.z);
+    s.run(0.1);
+    expect(hasStatus(s.a, "frenzy")).toBe(true);
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+    // A hunter's sense, not a light: he is no easier to see for it.
+    expect(visibleTo(s.state, 1, s.a)).toBe(false);
+    s.run(frenzySpec.duration);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+  });
+
   it("is no shield: a stun still takes hold, and the frenzy runs on under it", () => {
     const s = frenzied();
     applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 }, { source: s.b });

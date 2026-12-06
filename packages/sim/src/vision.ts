@@ -4,8 +4,8 @@
 import { OBSTACLES, getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
-import { championById, isAirborne, onField, unitById, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
-import { hasStatus, sightRange, veilOf } from "./status.ts";
+import { championById, isAirborne, onField, seemsChampion, unitById, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
+import { hasStatus, seesEnemies, sightRange, veilOf } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
 /** True for what cuts a line of sight: what is tall (OBSTACLES: concrete, pillars), and (rules.vision) walls raised by abilities. */
@@ -48,10 +48,19 @@ const closeEye = (state: MatchState, team: Team, p: Vec2, range: number): boolea
  * not. Its own team always sees it. A `revealed` status cuts through the veil.
  */
 export function veiledFrom(state: MatchState, team: Team, u: Unit): boolean {
-  if (u.team === team || u.dead || hasStatus(u, "revealed")) return false;
+  if (u.team === team || u.dead || hasStatus(u, "revealed") || scented(state, team, u)) return false;
   const a = veilOf(u);
   if (!a) return false;
   return !closeEye(state, team, u, a.revealRange);
+}
+
+/**
+ * An enemy champion (or a double, which passes for one) that `team` sees wherever it is: a champion of `team` on the
+ * field is under a status that sees enemies (`seesEnemies`: Atrax's Frenzy). Fog, grass and a veil do not hide it.
+ */
+export function scented(state: MatchState, team: Team, u: Unit): boolean {
+  if (u.team === team || u.dead || !seemsChampion(state, u)) return false;
+  return state.units.some((w) => w.kind === "champion" && w.team === team && onField(w) && seesEnemies(w));
 }
 
 /** Standing in tall grass (mechanics lab): unseen by every eye further than the grass's hide range. */
@@ -75,6 +84,7 @@ export function visibleTo(state: MatchState, team: Team, u: Unit): boolean {
   if (holder) return visibleTo(state, team, holder);
   const eyes = watchers(state, team);
   if (eyes.length === 0) return true;
+  if (scented(state, team, u)) return true;
   if (veiledFrom(state, team, u)) return false;
   if (state.roundTime < u.revealUntil || hasStatus(u, "revealed")) return true;
   if (hiddenInGrass(state, team, u)) return false;

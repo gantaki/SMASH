@@ -74,6 +74,7 @@ import { t } from "../../i18n/t.ts";
 import { StatusScreen } from "./StatusScreen.ts";
 import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./screenLooks.ts";
 import { HEDGE_HEIGHT } from "./Hedge.ts";
+import { FrenzySight } from "./FrenzySight.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
@@ -170,6 +171,10 @@ export class GameView {
   private readonly fog: Fog;
   /** Enemy units the fog of war hides from the viewer right now. */
   private readonly hidden = new Set<number>();
+  /** Atrax's Frenzy on the viewer's own champion: the screen dark but for the enemy champions (FrenzySight.ts). */
+  private readonly frenzy = new FrenzySight();
+  /** The units whose bars are hidden while it is on (the fog's and everything it does not show). */
+  private readonly frenzyHidden = new Set<number>();
   private readonly overlay: Overlay;
   /** Spine effects (BoneGyre exports), played by the ids in ability data (`vfx`). */
   private readonly spine: SpineFx;
@@ -316,6 +321,7 @@ export class GameView {
     this.warm = warm.root;
     this.compiling.push(warm.compiled);
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
+    this.overlay.floatShown = (x, z) => this.frenzy.shows(x, z);
 
     for (const u of state.units) {
       const ally = u.team === viewerTeam;
@@ -417,6 +423,12 @@ export class GameView {
     setVoid(was);
     await Promise.all(voided);
     if (this.disposed) return;
+    // Frenzy's passes drawn once over the frame (FrenzySight.ts): their programs, and the red one for every champion's
+    // model, compiled now and not on the frame it is cast.
+    if (this.drawn) {
+      this.frenzy.warm(this.renderer, this.camera, [...this.champs.values(), ...this.doubles.values()]);
+      keepPrograms(this.renderer, this.keptPrograms);
+    }
     // Every program checked and its uniforms looked up now, not on the frame that first draws with it (vfx/warm.ts).
     finishPrograms(this.renderer);
     await this.nextFrames(1);
@@ -551,6 +563,7 @@ export class GameView {
     this.perf?.dispose();
     this.timer?.dispose();
     this.statusScreen?.dispose();
+    this.frenzy.dispose();
     this.voice?.dispose();
     this.resizeObserver.disconnect();
     this.overlay.dispose();
@@ -809,6 +822,7 @@ export class GameView {
     this.spawnZone.update(state, dt, !this.orbit);
     this.fx.sync(state, time, dt, this.pose);
     this.particles.update(dt);
+    this.frenzy.update(state, me, !this.orbit && state.phase === "fight", this.viewerTeam, (u) => this.huntedView(u), this.pose, dt);
 
     // A status on the viewer's own champion, laid over the picture: in the fight, while the champion stands.
     const fighting = !this.orbit && (state.phase === "fight" || state.phase === "countdown");
@@ -900,7 +914,7 @@ export class GameView {
         return c ? 3.1 + c.height : (this.pets.get(id)?.barHeight ?? 2);
       },
       enemy,
-      this.hidden,
+      this.frenzy.hiddenBars(state, me, (u) => !!this.huntedView(u), this.hidden, this.frenzyHidden),
     );
     this.present();
     // After the first frame (the views of objectives and the like are built in it) and again once the models are in:
@@ -950,6 +964,12 @@ export class GameView {
     view.update(as, this.pose(c), time, dt);
   }
 
+  /** The view Frenzy draws red for a unit: an enemy champion's, or an enemy double's (what passes for one). */
+  private huntedView(u: Unit): ChampionView | undefined {
+    if (u.team === this.viewerTeam || u.dead) return undefined;
+    return u.kind === "champion" ? this.champs.get(u.id) : this.doubles.get(u.id);
+  }
+
   /** Draws the frame, and what the player's settings lay over it. */
   private present(): void {
     const { renderer, timer } = this;
@@ -964,6 +984,7 @@ export class GameView {
     timer?.poll();
     timer?.begin("scene");
     renderer.render(this.scene, this.camera);
+    this.frenzy.draw(renderer, this.camera);
     timer?.end();
     if (this.bloom) {
       timer?.begin("bloom");
