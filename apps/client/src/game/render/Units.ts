@@ -1194,6 +1194,8 @@ export class ChampionView {
   readonly root = new THREE.Group();
   /** Perched on something with a top of its own (a stake): how high that top is; null, a wall's PERCH_HEIGHT. Set by GameView. */
   perchTop: number | null = null;
+  /** A leap coming down on a top (a stake: the sim's `leap.onto`): how high it is, rising to it over the leap. Set by GameView. */
+  leapTop: number | null = null;
   private veilLook: VeilLook = "none";
   /** Where the off-hand prop rests; it pushes forward from there on a bash or a counter. */
   private readonly shieldZ: number;
@@ -1639,7 +1641,10 @@ export class ChampionView {
     const carried = !u.dead && u.forced?.kind === "carry";
     this.carry += ((carried ? 1 : 0) - this.carry) * Math.min(1, dt * CARRY_RATE);
     if (!carried && this.carry < 0.01) this.carry = 0;
-    this.height = u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.duration) * Math.PI) * 2 : this.lift + CARRY_HEIGHT * this.carry;
+    const k = u.leap ? Math.min(1, u.leap.t / u.leap.duration) : 0;
+    // Coming down on a stake: the arc ends on its top, and the perch that follows starts there.
+    if (u.leap && this.leapTop !== null) this.lift = k * this.leapTop;
+    this.height = u.leap ? Math.sin(k * Math.PI) * 2 + (this.leapTop !== null ? this.lift : 0) : this.lift + CARRY_HEIGHT * this.carry;
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
     this.ring.position.y = 0.03 - (u.leap ? 0 : this.height);

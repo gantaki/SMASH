@@ -35,17 +35,22 @@ export const latch: Champion = {
       kind: "cone",
       id: "latch.fang",
       name: "Fang",
-      description: "After a {0.2 s} wind-up, a slash of his hooks: {11 damage}. [empowered] after any landing of his: {24 damage}, a {40%} [slow] for {1 s}, and he heals {8 health}.",
+      description: "After a {0.15 s} wind-up, a slash of one hook: {7 damage}. [empowered] after any landing: a {0.3 s} wind-up, both hooks for {18 damage}, a {40%} [slow] for {1 s}, and he heals {8 health}.",
       icon: "fang",
-      cooldown: 0.3,
-      castTime: 0.2,
+      // 0.15 in the owner's numbers of 6 December 2026, but a melee strike's moment after the cast (rules.afterCast) is
+      // 0.25 s: this is the pace it is played at. Faster than 0.15 would also let a Frenzy past its 100 damage.
+      cooldown: 0.25,
+      castTime: 0.15,
       castMoveMultiplier: 0.85,
       range: 2.6,
-      halfAngleDeg: 50,
-      // Weak by design: the strike that matters is the one after a landing.
-      onHit: { damage: 11 },
-      // The strike after a landing feeds him (December 2026): a diver with no way to win back what a shield took.
-      empoweredOnHit: { damage: 24, status: [{ id: "slow", duration: 1, amount: 0.4 }], healsCaster: 8 },
+      halfAngleDeg: 40,
+      // Weak and quick by design, one hook and then the other: the strike that matters is the one after a landing.
+      onHit: { damage: 7 },
+      // The strike after a landing feeds him (December 2026): a diver with no way to win back what a shield took. Both
+      // hooks, raised crossed and torn down apart, announced 0.3 s (6 December 2026, the owner's call): that wind-up paces
+      // a Frenzy, every strike of which is this one, to about 100 damage over its 3 s.
+      empoweredCastTime: 0.3,
+      empoweredOnHit: { damage: 18, status: [{ id: "slow", duration: 1, amount: 0.4 }], healsCaster: 8 },
       color: SILK,
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },
@@ -86,6 +91,8 @@ export const latch: Champion = {
         recast: { window: 1.5, maxRange: 4 },
         // From a perch, or from beside a wall and aimed away from it.
         offWall: { within: 1.2, reach: 3, status: [{ id: "stun", duration: 0.7 }] },
+        // Aimed at a stake, either leap comes down on its top (6 December 2026, the owner's call): an aim a metre off still finds it.
+        ontoTop: { snap: 1, perch: 1.5 },
         color: SILK,
         sfx: { fire: "leap", hit: "ground_slam" },
       },
@@ -118,16 +125,16 @@ export const latch: Champion = {
       kind: "cone",
       id: "latch.silkspray",
       name: "Silk Spray",
-      description: "After a {0.35 s} wind-up, sprays silk in a cone ({5 m}) ahead: {10 damage} and a fading {50%} [slow] for {2 s}.",
+      description: "After a {0.3 s} wind-up, sprays silk in a cone ({8 m}) ahead: {8 damage} and a fading {50%} [slow] for {2 s}.",
       icon: "silkspray",
       cooldown: 9,
-      castTime: 0.35,
+      castTime: 0.3,
       castMoveMultiplier: 0.5,
-      range: 5,
-      halfAngleDeg: 35,
+      range: 8,
+      halfAngleDeg: 25,
       // Control that holds nobody (December 2026, the owner's call): it slows the runner down for the Pounce and the
       // Frenzy to catch, and leaves the stun to the Pounce off a wall.
-      onHit: { damage: 10, status: [{ id: "slow", duration: 2, amount: 0.5, fading: true }] },
+      onHit: { damage: 8, status: [{ id: "slow", duration: 2, amount: 0.5, fading: true }] },
       color: PALE,
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
     },
@@ -146,15 +153,15 @@ export const latch: Champion = {
       kind: "buff",
       id: "latch.frenzy",
       name: "Frenzy",
-      description: "For {3.5 s} he runs {20%} faster and every *Fang* is [empowered], but no other button of his works. He sees every enemy champion, even hidden, and little else.",
+      description: "For {3 s} he runs {20%} faster and every *Fang* is [empowered], but no other button of his works. He sees every enemy champion, even hidden, and little else.",
       icon: "frenzy",
       cooldown: 0,
       energyCost: 100,
       radius: 0,
       // The end of a hunt (December 2026, the owner's call): every strike heavy, and nothing else to press, not even a
       // leap away. It is for after the enemy has spent their way out. He smells them wherever they are, and sees little
-      // else (6 December 2026, the owner's call: 3.5 s, the screen dark but for the enemy champions; 20% faster, as before).
-      status: [{ id: "frenzy", duration: 3.5, amount: 0.2 }],
+      // else (6 December 2026, the owner's call: 3 s, the screen dark but for the enemy champions; 20% faster, as before).
+      status: [{ id: "frenzy", duration: 3, amount: 0.2 }],
       color: SILK,
       sfx: { fire: "ult_cast" },
     },

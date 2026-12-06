@@ -175,7 +175,7 @@ export const OBSTACLES: Readonly<Record<ObstacleKind, ObstacleTraits>> = {
   bumper: { body: "springy", breaks: false, tall: false, movable: false },
   // Driven in by an ability (Atrax's Grapple Stake): an iron post, slammed into like stone, tall enough to stop shots
   // and to perch on and leap off; it breaks, as everything an ability puts up does.
-  stake: { body: "hard", breaks: true, tall: true, movable: false },
+  stake: { body: "hard", breaks: true, tall: true, movable: false, top: true },
 };
 
 /** The arena wall, to a body thrown into it. Whether it is spiked is the layout's to say (LayoutConfig.spikedWall). */

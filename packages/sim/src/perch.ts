@@ -2,7 +2,7 @@
 // (status `perch`), what counts as a wall to leap off (LeapAbility.offWall), a leap's second press (LeapAbility.recast),
 // the vault out of a struck counter (CounterAbility.vault), and the landing all of them end in.
 
-import { ABILITY_SLOTS, arena, getChampion, rules, type Ability, type AbilitySlot, type StatusSpec, type TetherSpec } from "@smash/content";
+import { ABILITY_SLOTS, OBSTACLES, arena, getChampion, rules, type Ability, type AbilitySlot, type StatusSpec, type TetherSpec } from "@smash/content";
 import { cancelCast, movable, pull, type Target } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallDistance, arenaShape } from "./floor.ts";
@@ -60,11 +60,11 @@ function fallFromPerch(ctx: Ctx, u: ChampionUnit): void {
   touchDown(ctx, u, undefined, a?.id ?? "");
 }
 
-/** Drops from the perch to the floor beside it: a landing. */
+/** Drops from the perch to the floor beside it: a landing (the line's `landed`, or the leap's that put him up there). */
 export function dropFromPerch(ctx: Ctx, u: ChampionUnit): void {
   if (!u.perch) return;
-  const spec = tetherOf(u, u.perch.slot);
   const a = abilityOf(u, u.perch.slot);
+  const spec = tetherOf(u, u.perch.slot) ?? (a?.kind === "leap" ? a : undefined);
   u.perch = null;
   removeStatus(ctx, u, "perch", "broken");
   const p = resolveSolid(ctx.state, u.x, u.z, u.radius, { skipUnitId: u.id });
@@ -211,6 +211,50 @@ export function leapsOffWall(state: MatchState, u: ChampionUnit, a: LeapAbility,
 export const leapReach = (a: LeapAbility, offWall: boolean, second = false): number =>
   (second && a.recast ? a.recast.maxRange : a.maxRange) + (offWall && a.offWall ? a.offWall.reach : 0);
 
+/**
+ * Where a leap aimed at `p` comes down when it is to land on a top (LeapAbility.ontoTop): the nearest thing with a top
+ * (OBSTACLES `top`, a stake) whose edge is within `snap` of `p`. He is set beside it, on the side he leapt from (the sim
+ * holds a perch beside what it is on; the client draws him on its top), and perches there when he comes down (`land`).
+ */
+export function topLanding(state: MatchState, u: ChampionUnit, a: LeapAbility, p: { x: number; z: number }): { x: number; z: number; id: number } | null {
+  const spec = a.ontoTop;
+  if (!spec) return null;
+  let best: Obstacle | null = null;
+  let bestGap = spec.snap;
+  for (const o of state.obstacles) {
+    if (!perchable(o) || !OBSTACLES[o.kind].top || o.id === (u.perch?.kind === "obstacle" ? u.perch.id : -1)) continue;
+    const gap = obstacleDistance(o, p.x, p.z);
+    if (gap <= bestGap) {
+      best = o;
+      bestGap = gap;
+    }
+  }
+  if (!best) return null;
+  const dx = u.x - best.x;
+  const dz = u.z - best.z;
+  const d = Math.hypot(dx, dz);
+  const nx = d > 1e-6 ? dx / d : -Math.sin(u.face);
+  const nz = d > 1e-6 ? dz / d : -Math.cos(u.face);
+  const out = best.radius + u.radius + 0.05;
+  const at = resolveSolid(state, best.x + nx * out, best.z + nz * out, u.radius, { skipUnitId: u.id });
+  return { x: at.x, z: at.z, id: best.id };
+}
+
+/**
+ * A leap that was to come down on a top (`topLanding`), now down: he perches on it, no blow. False (a plain landing)
+ * when what it was to come down on is gone meanwhile, or the perch cannot take hold.
+ */
+export function landOnTop(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>, a: LeapAbility): boolean {
+  const id = leap.onto;
+  if (id === undefined || !a.ontoTop) return false;
+  const on: PerchOn = { kind: "obstacle", id };
+  if (!stands(ctx.state, on) || !applyStatus(ctx, u, { id: "perch", duration: a.ontoTop.perch }, { slot: leap.slot })) return false;
+  u.perch = { ...on, slot: leap.slot };
+  u.mvx = u.mvz = 0;
+  ctx.events.push({ t: "perch", unit: u.id, x: u.x, z: u.z });
+  return true;
+}
+
 /** The second press of a leap with a recast is open on this slot right now. */
 export function recastOpen(u: ChampionUnit, slot: AbilitySlot): LeapAbility | null {
   if (u.recast?.slot !== slot) return null;
@@ -223,10 +267,12 @@ export function leapAgain(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, a: LeapA
   u.recast = null;
   // From the perch (the line thrown between the two presses), as the first leap does: it reaches further, then it is let go.
   const off = leapsOffWall(ctx.state, u, a, true);
-  leavePerch(ctx, u);
-  const p = reach(ctx.state, u, u.aim, leapReach(a, off, true));
+  const aimed = reach(ctx.state, u, u.aim, leapReach(a, off, true));
+  const top = topLanding(ctx.state, u, a, aimed);
+  const p = top ?? aimed;
   if (Math.hypot(p.x - u.x, p.z - u.z) > 0.01) u.face = Math.atan2(p.x - u.x, p.z - u.z);
-  u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, second: true, ...(off ? { offWall: true } : {}) };
+  leavePerch(ctx, u);
+  u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, second: true, ...(off ? { offWall: true } : {}), ...(top ? { onto: top.id } : {}) };
   u.mvx = u.mvz = 0;
   ctx.events.push({ t: "abilityFire", unit: u.id, slot, abilityId: a.id, x: u.x, z: u.z, aimX: u.aim.x, aimZ: u.aim.z, empowered: false });
 }

@@ -364,7 +364,7 @@ export const stake: CompanionDef = {
   name: "Grapple Stake",
   // The Dragline pulls him up onto it, and a Pounce from it is off a wall (perch.ts: it is tall).
   links: ["secondary", "mobility"],
-  hp: 20,
+  hp: 30,
   radius: 0.35,
   moveSpeed: 7,
   // Thrown: over in about half a second at its longest.

@@ -36,7 +36,7 @@ import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { hitsSolid, obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
-import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen } from "./perch.ts";
+import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen, topLanding } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
@@ -163,10 +163,11 @@ export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit
 }
 
 /**
- * The wind-up a press of `a` would start now: an empowered smash has its own, longer one (SmashAbility.empoweredCastTime).
+ * The wind-up a press of `a` would start now: an empowered smash or cone strike has its own, longer one
+ * (SmashAbility.empoweredCastTime, ConeAbility.empoweredCastTime).
  */
 export function windUpOf(u: ChampionUnit, a: Ability): number {
-  if (a.kind === "smash" && a.empoweredOnHit && a.empoweredCastTime !== undefined && hasStatus(u, "empowered")) return a.empoweredCastTime;
+  if ((a.kind === "smash" || a.kind === "cone") && a.empoweredOnHit && a.empoweredCastTime !== undefined && hasStatus(u, "empowered")) return a.empoweredCastTime;
   return a.castTime ?? 0;
 }
 
@@ -618,9 +619,12 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   leap(ctx, u, a, slot) {
     // Off a wall (LeapAbility.offWall), from a perch or from beside something solid, it reaches further.
     const off = leapsOffWall(ctx.state, u, a);
+    // Aimed at a stake (LeapAbility.ontoTop), it comes down on its top: asked before he lets go of the one he is on.
+    const aimed = reach(ctx.state, u, u.aim, leapReach(a, off));
+    const top = topLanding(ctx.state, u, a, aimed);
+    const p = top ?? aimed;
     leavePerch(ctx, u);
-    const p = reach(ctx.state, u, u.aim, leapReach(a, off));
-    u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, ...(off ? { offWall: true } : {}) };
+    u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, ...(off ? { offWall: true } : {}), ...(top ? { onto: top.id } : {}) };
     u.mvx = u.mvz = 0;
     // A second press is open from now (LeapAbility.recast).
     if (a.recast) u.recast = { slot, time: a.recast.window };

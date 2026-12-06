@@ -636,6 +636,14 @@ export class GameView {
     const champ = this.champs.get(u.id);
     if (champ) champ.perchTop = on?.kind === "stake" ? STAKE_TOP : null;
     if (on?.kind === "stake") return { ...p, x: on.x, z: on.z };
+    // A leap coming down on a stake (the sim's `leap.onto`): the sim sets him beside it; drawn, it ends on its top.
+    const L = u.leap;
+    const onto = L?.onto !== undefined ? state.obstacles.find((o) => o.id === L.onto && o.alive) : undefined;
+    if (champ) champ.leapTop = onto ? OBSTACLE_HEIGHT[onto.kind] : null;
+    if (L && onto) {
+      const k = Math.min(1, L.t / L.duration);
+      return { ...p, x: p.x + (onto.x - L.x1) * k, z: p.z + (onto.z - L.z1) * k };
+    }
     const pet = u.yank ? state.units.find((c) => c.id === u.yank!.pet) : undefined;
     if (!pet || pet.dead) return p;
     const q = this.pose(pet);

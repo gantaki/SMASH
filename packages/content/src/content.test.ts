@@ -801,6 +801,8 @@ describe("what is solid says what it is to a body thrown into it (Body, §2.3)",
 
   it("spikes are for a slam: only something hard is spiked", () => {
     for (const [kind, traits] of Object.entries(OBSTACLES)) if (traits.spiked) expect(traits.body, kind).toBe("hard");
+    // A top (LeapAbility.ontoTop) is something to come down on: only what is tall and round has one.
+    for (const [kind, traits] of Object.entries(OBSTACLES)) if (traits.top) expect(traits.tall, kind).toBe(true);
     for (const c of championList) if (c.companion?.cover?.spiked) expect(c.companion.cover.body, c.companion.id).toBe("hard");
   });
 

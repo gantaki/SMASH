@@ -436,6 +436,11 @@ export interface ConeAbility extends AbilityCommon {
   /** Used instead of onHit while the caster is empowered (consumes the buff). */
   empoweredOnHit?: OnHit;
   /**
+   * The empowered strike's wind-up, in place of `castTime` (longer: a heavy blow is announced longer, and paces a run of
+   * them). Fixed at the press, as a smash's (SmashAbility.empoweredCastTime).
+   */
+  empoweredCastTime?: number;
+  /**
    * A chain (Battlerite's Freya, Thorn): every `every`-th swing in a row, hit or miss, lands `onHit` in place of the
    * cone's own and starts the chain over; more than `window` seconds without a swing started (a wind-up does not count)
    * starts it over too. An empowered
@@ -495,6 +500,12 @@ export interface LeapAbility extends AbilityCommon {
    * a recast can be, unless `always`: then both leaps are, wherever they start.
    */
   offWall?: { within: number; reach: number; status: readonly StatusSpec[]; always?: boolean };
+  /**
+   * A leap (either press of a recast) that would come down within `snap` meters of something with a top (OBSTACLES
+   * `top`: a stake) comes down on it instead: no blow, and the caster perches there for `perch` seconds, as on a line
+   * (status `perch`). Dropping off it is a landing, and the first leap's `landed` is what it gives.
+   */
+  ontoTop?: { snap: number; perch: number };
 }
 
 export interface NovaAbility extends AbilityCommon {
@@ -1423,6 +1434,8 @@ export interface ObstacleTraits extends SolidTraits {
   movable: boolean;
   /** Solid to what is on the ground only: shots, sight and whatever flies or leaps pass over it (a furrow). */
   groundOnly?: boolean;
+  /** A flat top a leaper can come down on and crouch (a stake): LeapAbility.ontoTop. Only what is tall has one. */
+  top?: boolean;
 }
 
 export type ObstacleDef =

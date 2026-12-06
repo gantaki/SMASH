@@ -690,6 +690,49 @@ describe("Grapple Stake: a wall he throws", () => {
     expect(leapsOffWall(s.state, { ...s.a, aim: { x: -20, z: STAKE_Z } }, pounce)).toBe(true);
     expect(leapsOffWall(s.state, { ...s.a, aim: { x: 20, z: STAKE_Z } }, pounce)).toBe(false);
   });
+
+  it("a Pounce aimed a little off it comes down on its top: a perch, no blow; coming off it is the landing", () => {
+    const s = scene();
+    const w = driveStake(s);
+    place(s.a, -7, STAKE_Z);
+    place(s.b, STAKE_X + 1.6, STAKE_Z);
+    const off = pounce.ontoTop!.snap - 0.2;
+    s.press(0, "mobility", STAKE_X, STAKE_Z + stakeCmd.radius + off);
+    const ev = s.run(pounce.duration + 0.1);
+    expect(s.a.perch).toMatchObject({ kind: "obstacle", id: w.id, slot: "mobility" });
+    expect(hasStatus(s.a, "perch")).toBe(true);
+    expect(of(ev, "leapLand")).toEqual([]);
+    expect(damageTo(ev, s.b)).toBe(0);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+    // Set beside it on the side he came from, where the sim holds a perch.
+    expect(s.a.x).toBeLessThan(STAKE_X);
+    // The perch runs out: down, a landing, armed.
+    const down = s.run(pounce.ontoTop!.perch + 0.1);
+    expect(s.a.perch).toBeNull();
+    expect(of(down, "touchDown")).toHaveLength(1);
+    expect(hasStatus(s.a, "empowered")).toBe(true);
+  });
+
+  it("the second press finds it too, and an aim further off is a plain leap", () => {
+    const s = scene();
+    const w = driveStake(s);
+    place(s.a, -12, STAKE_Z);
+    s.press(0, "mobility", -7.5, STAKE_Z);
+    s.run(pounce.duration + 0.1);
+    expect(s.a.perch).toBeNull();
+    // Out of the second leap's reach by half a metre: it stops short, inside the snap.
+    s.press(0, "mobility", STAKE_X, STAKE_Z);
+    s.run(pounce.duration + 0.1);
+    expect(s.a.perch).toMatchObject({ kind: "obstacle", id: w.id });
+    // Missed by more than the snap.
+    const t = scene();
+    driveStake(t);
+    place(t.a, -7, STAKE_Z);
+    t.press(0, "mobility", STAKE_X, STAKE_Z + stakeCmd.radius + pounce.ontoTop!.snap + 0.4);
+    const ev = t.run(pounce.duration + 0.1);
+    expect(t.a.perch).toBeNull();
+    expect(of(ev, "leapLand")).toHaveLength(1);
+  });
 });
 
 describe("Frenzy: every bite heavy, nothing else", () => {
@@ -714,6 +757,24 @@ describe("Frenzy: every bite heavy, nothing else", () => {
       const ev = s.run(0.8);
       expect(damageTo(ev, s.b), `bite ${k + 1}`).toBe(fang.empoweredOnHit!.damage);
     }
+  });
+
+  it("struck back to back for the whole of it, the bites deal at most 100: the heavy bite's longer wind-up paces it", () => {
+    const s = frenzied();
+    let dealt = 0;
+    let bites = 0;
+    for (let t = 0; t < frenzySpec.duration; t += TICK_DT) {
+      place(s.b, s.a.x + 2, s.a.z);
+      s.b.hp = s.b.maxHp;
+      if (!s.a.cast) s.press(0, "primary", s.b.x, s.b.z);
+      const ev = s.run(TICK_DT);
+      dealt += damageTo(ev, s.b);
+      bites += fired(ev, fang.id);
+    }
+    expect(fang.empoweredCastTime).toBe(0.3);
+    expect(bites).toBeGreaterThan(4);
+    expect(dealt).toBeLessThanOrEqual(100);
+    expect(dealt).toBeGreaterThanOrEqual(80);
   });
 
   it("no other button works while it lasts, the command included; after it they do, and the bite is plain again", () => {

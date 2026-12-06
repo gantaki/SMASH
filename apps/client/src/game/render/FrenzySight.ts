@@ -1,8 +1,11 @@
 // Atrax's Frenzy, on the screen of the player under it (a status with `seesEnemies`: render it for the viewer's own
 // champion): the blood haze. The arena goes red-black but for a dim 2 m round him; its walls are left as faint red
-// contours; the enemy champions (and what passes for one, a double) burn red, pulsing, wherever they are, fog and veil
+// contours smoking red (a noise map drifting up off them), and only within 8.5 m of him; a red vignette breathes at the
+// sides of the screen with the hunted's heartbeat; the enemy champions (and what passes for one, a double) burn red, pulsing, wherever they are, fog and veil
 // or not (the sim's `seenBy`: his own eyes, not his side's); enemy shots are red streaks. No telegraph, no ally, no
-// companion is shown. Drawn over the finished frame (before the bloom), so that it costs nothing while off.
+// companion is shown. Drawn over the finished frame (before the bloom), so that it costs nothing while off. The
+// contours are rebuilt only when what stands changes (a crate slides, a wall breaks, the Press closes in), not every
+// frame; their fade with distance and the smoke are the shader's.
 // Presentation only: what he sees is the sim's (vision.ts), this only hides the rest.
 
 import * as THREE from "three";
@@ -25,6 +28,21 @@ const INSIDE = new THREE.Vector3(0.75 * 0.68, 0.42 * 0.68, 0.4 * 0.68);
 const CONTOUR = 0x5a0c0c;
 const CONTOUR_OPACITY = 0.45;
 const CONTOUR_HIGH = 1.2;
+/** How far from him the contours and their smoke are seen, meters, and over how much they fade out before it. */
+const SEE = 8.5;
+const SEE_FADE = 1.5;
+/** The smoke off the contours: how high it rises (m), how fast its noise drifts up (in noise tiles a second), how bright. */
+const SMOKE_HIGH = 1.9;
+const SMOKE_RISE = 0.3;
+const SMOKE_OPACITY = 0.95;
+const SMOKE = 0xd0160f;
+const MAX_SMOKE_QUADS = 4000;
+/** The vignette at the sides: its colour, how strong at rest and how much the heartbeat adds. */
+const VIGNETTE = new THREE.Vector3(0.42, 0.015, 0.02);
+const VIGNETTE_ALPHA = 0.5;
+const VIGNETTE_BEAT = 0.16;
+/** The noise map's size (pixels, tiling). */
+const NOISE_SIZE = 128;
 /** The hunted: the pulse's period (a heartbeat), the halo round each, meters. */
 const PULSE = 0.6;
 const HALO = 3.4;
@@ -95,6 +113,61 @@ function streakTexture(): THREE.CanvasTexture {
   });
 }
 
+/**
+ * A tiling value-noise map (four octaves), for the smoke and the vignette's edge: deterministic, made once. Data, not
+ * a colour: no colour space.
+ */
+function noiseTexture(): THREE.DataTexture {
+  const n = NOISE_SIZE;
+  const hash = (x: number, y: number, o: number): number => {
+    let h = (x * 374761393 + y * 668265263 + o * 2147483647) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  };
+  const data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      let v = 0;
+      let amp = 0.5;
+      for (let o = 0; o < 4; o++) {
+        const cells = 4 << o;
+        const fx = (x / n) * cells;
+        const fy = (y / n) * cells;
+        const x0 = Math.floor(fx);
+        const y0 = Math.floor(fy);
+        const tx = fx - x0;
+        const ty = fy - y0;
+        const sx = tx * tx * (3 - 2 * tx);
+        const sy = ty * ty * (3 - 2 * ty);
+        const g = (i: number, j: number) => hash(((i % cells) + cells) % cells, ((j % cells) + cells) % cells, o);
+        const top = g(x0, y0) + (g(x0 + 1, y0) - g(x0, y0)) * sx;
+        const bottom = g(x0, y0 + 1) + (g(x0 + 1, y0 + 1) - g(x0, y0 + 1)) * sx;
+        v += (top + (bottom - top) * sy) * amp;
+        amp *= 0.5;
+      }
+      const b = Math.round(Math.min(1, v / 0.9375) * 255);
+      const k = (y * n + x) * 4;
+      data[k] = data[k + 1] = data[k + 2] = b;
+      data[k + 3] = 255;
+    }
+  }
+  const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** A contour's world position, and how far it is seen: faded out past `uFar` from him. */
+const FADE_VERT = /* glsl */ `
+uniform vec2 uHero;
+uniform float uFar;
+uniform float uFade;
+varying float vFade;
+float fadeAt(vec4 w) {
+  return 1.0 - smoothstep(uFar - uFade, uFar, length(w.xz - uHero));
+}`;
+
 const QUAD_VERT = /* glsl */ `
 varying vec2 vNdc;
 void main() {
@@ -130,8 +203,11 @@ export class FrenzySight {
   private time = 0;
   private readonly hero = new THREE.Vector2();
   private readonly hunted: HuntedView[] = [];
-  /** Where the hunted stand this frame. */
+  /** Where the hunted stand this frame (pooled: the first `huntedN`). */
   private readonly huntedAt: { x: number; z: number }[] = [];
+  private huntedN = 0;
+  /** Enemy shots drawn last frame: their buffer is sent again only while there are some, or were. */
+  private shotsShown = 0;
   private readonly uniforms = {
     uInv: { value: new THREE.Matrix4() },
     uHero: { value: this.hero },
@@ -140,12 +216,24 @@ export class FrenzySight {
     uK: { value: 0 },
     uInside: { value: INSIDE },
     uHaze: { value: HAZE },
+    uFar: { value: SEE },
+    uFade: { value: SEE_FADE },
+    uTime: { value: 0 },
+    uBeat: { value: 0 },
+    uNoise: { value: null as THREE.Texture | null },
+    uVignette: { value: VIGNETTE },
   };
   private readonly quadScene = new THREE.Scene();
   private readonly quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly marks = new THREE.Scene();
   private readonly contours: THREE.LineSegments;
   private readonly contourPos: Float32Array;
+  /** The smoke: a ribbon standing on each contour's footprint, `aSmoke` = (meters along it, 0..1 up it). */
+  private readonly smoke: THREE.Mesh;
+  private readonly smokePos: Float32Array;
+  private readonly smokeUv: Float32Array;
+  /** What the contours were built from (a hash of what stands and where, and the wall), so they are rebuilt on a change only. */
+  private built = Number.NaN;
   private readonly shots: THREE.InstancedMesh;
   private readonly halos: THREE.Sprite[] = [];
   private readonly haloMat: THREE.SpriteMaterial;
@@ -154,7 +242,9 @@ export class FrenzySight {
   private readonly redRigid: THREE.MeshMatcapMaterial;
   private readonly none = new THREE.MeshBasicMaterial({ visible: false });
   private readonly textures: THREE.Texture[];
-  private readonly swapped: { o: THREE.Object3D; material?: THREE.Material | THREE.Material[]; visible?: boolean }[] = [];
+  /** What a pass swapped on the hunted, to put back: pooled, so a frame makes no garbage. */
+  private readonly swapped: { o: THREE.Object3D; material: THREE.Material | THREE.Material[] | null; visible: boolean }[] = [];
+  private swaps = 0;
   private readonly m4 = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
@@ -195,25 +285,118 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
       depthTest: false,
       depthWrite: false,
     });
+    // ...and a red vignette breathing at the sides, its edge torn by the noise drifting along it.
+    const vignette = new THREE.ShaderMaterial({
+      uniforms: this.uniforms,
+      vertexShader: QUAD_VERT,
+      fragmentShader: `
+uniform float uK;
+uniform float uTime;
+uniform float uBeat;
+uniform vec3 uVignette;
+uniform sampler2D uNoise;
+varying vec2 vNdc;
+void main() {
+  float r = length(vec2(vNdc.x, vNdc.y * 0.55));
+  float n = texture2D(uNoise, vec2(vNdc.y * 0.3 + uTime * 0.02, abs(vNdc.x) * 0.4 - uTime * 0.05)).r;
+  float edge = smoothstep(0.6, 1.2, r + (n - 0.5) * 0.4);
+  gl_FragColor = vec4(uVignette, edge * (${VIGNETTE_ALPHA.toFixed(3)} + ${VIGNETTE_BEAT.toFixed(3)} * uBeat) * uK);
+}`,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
     const dimMesh = new THREE.Mesh(quad, dim);
     const hazeMesh = new THREE.Mesh(quad, haze);
-    dimMesh.frustumCulled = hazeMesh.frustumCulled = false;
+    const vignetteMesh = new THREE.Mesh(quad, vignette);
+    dimMesh.frustumCulled = hazeMesh.frustumCulled = vignetteMesh.frustumCulled = false;
     hazeMesh.renderOrder = 1;
-    this.quadScene.add(dimMesh, hazeMesh);
+    vignetteMesh.renderOrder = 2;
+    this.quadScene.add(dimMesh, hazeMesh, vignetteMesh);
 
+    const noise = noiseTexture();
+    this.uniforms.uNoise.value = noise;
     this.contourPos = new Float32Array(MAX_CONTOUR_VERTS * 3);
     const cg = new THREE.BufferGeometry();
     cg.setAttribute("position", new THREE.BufferAttribute(this.contourPos, 3).setUsage(THREE.DynamicDrawUsage));
     this.contours = new THREE.LineSegments(
       cg,
-      new THREE.LineBasicMaterial({ color: CONTOUR, transparent: true, opacity: CONTOUR_OPACITY, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, toneMapped: false }),
+      new THREE.ShaderMaterial({
+        uniforms: { ...this.uniforms, uColor: { value: new THREE.Color(CONTOUR) }, uOpacity: { value: CONTOUR_OPACITY } },
+        vertexShader: `${FADE_VERT}
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vFade = fadeAt(w);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`,
+        fragmentShader: `
+uniform vec3 uColor;
+uniform float uOpacity;
+uniform float uK;
+varying float vFade;
+void main() { gl_FragColor = vec4(uColor, uOpacity * uK * vFade); }`,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthTest: false,
+        depthWrite: false,
+      }),
     );
     this.contours.frustumCulled = false;
+
+    // The smoke: two octaves of the noise drifting up each ribbon, thinning as it rises.
+    this.smokePos = new Float32Array(MAX_SMOKE_QUADS * 4 * 3);
+    this.smokeUv = new Float32Array(MAX_SMOKE_QUADS * 4 * 2);
+    const index = new Uint16Array(MAX_SMOKE_QUADS * 6);
+    for (let q = 0; q < MAX_SMOKE_QUADS; q++) {
+      const v = q * 4;
+      index.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], q * 6);
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute("position", new THREE.BufferAttribute(this.smokePos, 3).setUsage(THREE.DynamicDrawUsage));
+    sg.setAttribute("aSmoke", new THREE.BufferAttribute(this.smokeUv, 2).setUsage(THREE.DynamicDrawUsage));
+    sg.setIndex(new THREE.BufferAttribute(index, 1));
+    this.smoke = new THREE.Mesh(
+      sg,
+      new THREE.ShaderMaterial({
+        uniforms: { ...this.uniforms, uColor: { value: new THREE.Color(SMOKE) }, uOpacity: { value: SMOKE_OPACITY } },
+        vertexShader: `${FADE_VERT}
+attribute vec2 aSmoke;
+varying vec2 vSmoke;
+void main() {
+  vSmoke = aSmoke;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vFade = fadeAt(w);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`,
+        fragmentShader: `
+uniform vec3 uColor;
+uniform float uOpacity;
+uniform float uK;
+uniform float uTime;
+uniform sampler2D uNoise;
+varying vec2 vSmoke;
+varying float vFade;
+void main() {
+  float h = vSmoke.y;
+  float a = texture2D(uNoise, vec2(vSmoke.x * 0.22, h * 0.45 - uTime * ${SMOKE_RISE.toFixed(3)})).r;
+  float b = texture2D(uNoise, vec2(vSmoke.x * 0.6 + 0.37, h * 0.9 - uTime * ${(SMOKE_RISE * 1.7).toFixed(3)})).r;
+  float wisp = smoothstep(0.36, 0.8, a * 0.62 + b * 0.5);
+  float rise = (1.0 - h) * (1.0 - h) * smoothstep(0.0, 0.08, h);
+  gl_FragColor = vec4(uColor, wisp * rise * uOpacity * uK * vFade);
+}`,
+        transparent: true,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    this.smoke.frustumCulled = false;
 
     const matcap = redMatcap();
     const halo = haloTexture();
     const streak = streakTexture();
-    this.textures = [matcap, halo, streak];
+    this.textures = [matcap, halo, streak, noise];
     const shotGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     // The picture's +y (the head) along the quad's -z once laid down: turned so that it leads along +z.
     shotGeo.rotateY(Math.PI);
@@ -232,7 +415,7 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
       this.halos.push(h);
       this.marks.add(h);
     }
-    this.marks.add(this.contours, this.shots);
+    this.marks.add(this.smoke, this.contours, this.shots);
     this.red = new THREE.MeshMatcapMaterial({ matcap, fog: false, toneMapped: false });
     this.redRigid = this.red.clone();
   }
@@ -254,7 +437,7 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
     if (on) this.close = Math.min(1, this.close + dt / CLOSE_TIME);
     this.time += dt;
     this.hunted.length = 0;
-    this.huntedAt.length = 0;
+    this.huntedN = 0;
     if (this.k <= 0) return;
     const at = pose(me);
     this.hero.set(at.x, at.z);
@@ -269,7 +452,11 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
       if (!view || !view.root.visible) continue;
       this.hunted.push(view);
       const p = pose(u);
-      this.huntedAt.push({ x: p.x, z: p.z });
+      const spot = this.huntedAt[this.huntedN++];
+      if (spot) {
+        spot.x = p.x;
+        spot.z = p.z;
+      } else this.huntedAt.push({ x: p.x, z: p.z });
       const halo = this.halos[h++];
       if (!halo) continue;
       halo.visible = true;
@@ -278,6 +465,8 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
     }
     for (; h < this.halos.length; h++) this.halos[h]!.visible = false;
     this.haloMat.opacity = this.k * (0.45 + 0.55 * beat);
+    this.uniforms.uTime.value = this.time;
+    this.uniforms.uBeat.value = beat;
     const glow = 0.85 + 0.4 * beat;
     this.red.color.setScalar(glow);
     this.redRigid.color.setScalar(glow);
@@ -294,16 +483,47 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
       this.shots.setMatrixAt(n++, this.m4);
     }
     this.shots.count = n;
-    this.shots.instanceMatrix.needsUpdate = true;
+    if (n > 0 || this.shotsShown > 0) this.shots.instanceMatrix.needsUpdate = true;
+    this.shotsShown = n;
     (this.shots.material as THREE.MeshBasicMaterial).opacity = this.k;
-    (this.contours.material as THREE.LineBasicMaterial).opacity = CONTOUR_OPACITY * this.k;
-    this.buildContours(state);
+    const key = this.standing(state);
+    if (key !== this.built) {
+      this.built = key;
+      this.buildContours(state);
+    }
+  }
+
+  /** A hash of what the contours are built from: what stands and where, and the wall as it stands. No garbage. */
+  private standing(state: MatchState): number {
+    let h = 17;
+    for (const o of state.obstacles) {
+      if (!o.alive) continue;
+      h = (Math.imul(h, 31) + o.id) | 0;
+      h = (Math.imul(h, 31) + Math.round(o.x * 50)) | 0;
+      h = (Math.imul(h, 31) + Math.round(o.z * 50)) | 0;
+    }
+    const wall = arenaShape(state);
+    const size = wall.kind === "circle" ? wall.radius : wall.kind === "polygon" ? wall.apothem * 7 + wall.sides : wall.halfWidth * 1000 + wall.halfDepth;
+    return (Math.imul(h, 31) + Math.round(size * 100)) | 0;
   }
 
   /** The obstacles still standing and the arena wall, as faint lines: a footprint, and the top of what is tall. */
   private buildContours(state: MatchState): void {
     const out = this.contourPos;
     let i = 0;
+    const sp = this.smokePos;
+    const su = this.smokeUv;
+    let quads = 0;
+    // A ribbon on the footprint from a to b, its noise running on from `along` meters.
+    const ribbon = (ax: number, az: number, bx: number, bz: number, along: number) => {
+      if (quads >= MAX_SMOKE_QUADS) return;
+      const len = Math.hypot(bx - ax, bz - az);
+      const p = quads * 12;
+      const u = quads * 8;
+      sp.set([ax, 0, az, bx, 0, bz, ax, SMOKE_HIGH, az, bx, SMOKE_HIGH, bz], p);
+      su.set([along, 0, along + len, 0, along, 1, along + len, 1], u);
+      quads++;
+    };
     const seg = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => {
       if (i + 6 > out.length) return;
       out[i++] = ax;
@@ -314,11 +534,14 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
       out[i++] = bz;
     };
     const ring = (pts: [number, number][], high: number) => {
+      let along = 0;
       for (let j = 0; j < pts.length; j++) {
         const [ax, az] = pts[j]!;
         const [bx, bz] = pts[(j + 1) % pts.length]!;
         seg(ax, 0.02, az, bx, 0.02, bz);
         if (high > 0) seg(ax, high, az, bx, high, bz);
+        ribbon(ax, az, bx, bz, along);
+        along += Math.hypot(bx - ax, bz - az);
       }
     };
     for (const o of state.obstacles) {
@@ -354,7 +577,18 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
     ring(pts, CONTOUR_HIGH);
     const geo = this.contours.geometry;
     geo.setDrawRange(0, i / 3);
-    (geo.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+    const pos = geo.getAttribute("position") as THREE.BufferAttribute;
+    pos.clearUpdateRanges();
+    pos.addUpdateRange(0, i);
+    pos.needsUpdate = true;
+    const sg = this.smoke.geometry;
+    sg.setDrawRange(0, quads * 6);
+    for (const [name, n] of [["position", 12], ["aSmoke", 8]] as const) {
+      const a = sg.getAttribute(name) as THREE.BufferAttribute;
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, quads * n);
+      a.needsUpdate = true;
+    }
   }
 
   /**
@@ -373,7 +607,8 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
   shows(x: number, z: number): boolean {
     if (!this.on) return true;
     if (Math.hypot(x - this.hero.x, z - this.hero.y) <= SIGHT + TEXT_PAD) return true;
-    return this.huntedAt.some((p) => Math.hypot(x - p.x, z - p.z) <= TEXT_PAD * 2);
+    for (let i = 0; i < this.huntedN; i++) if (Math.hypot(x - this.huntedAt[i]!.x, z - this.huntedAt[i]!.z) <= TEXT_PAD * 2) return true;
+    return false;
   }
 
   /** Over the finished frame (`renderer.render(scene, camera)` done), before the bloom. */
@@ -393,6 +628,14 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
     this.shots.setMatrixAt(0, this.m4.identity());
     for (const h of this.halos) h.visible = false;
     this.halos[0]!.visible = true;
+    // A line and a ribbon to draw, whatever stands yet: their programs compile now. Built for real on the next update.
+    this.contourPos.fill(0, 0, 6);
+    this.contourPos[3] = 1;
+    this.contours.geometry.setDrawRange(0, 2);
+    this.smokePos.set([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0], 0);
+    this.smoke.geometry.setDrawRange(0, 6);
+    for (const g of [this.contours.geometry, this.smoke.geometry]) for (const a of Object.values(g.attributes)) (a as THREE.BufferAttribute).needsUpdate = true;
+    this.built = Number.NaN;
     this.pass(renderer, camera, roots.filter((r) => r.root.visible));
     this.halos[0]!.visible = false;
     this.shots.count = 0;
@@ -417,27 +660,40 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
     renderer.autoClear = auto;
   }
 
+  private readonly swapOne = (o: THREE.Object3D): void => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh) {
+      const m = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      const red = m instanceof THREE.MeshToonMaterial && m.side !== THREE.BackSide && m.visible;
+      this.keep(o, mesh.material, true);
+      mesh.material = red ? ((mesh as THREE.SkinnedMesh).isSkinnedMesh ? this.red : this.redRigid) : this.none;
+    } else if ((o as THREE.Sprite).isSprite || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) {
+      this.keep(o, null, o.visible);
+      o.visible = false;
+    }
+  };
+
+  private keep(o: THREE.Object3D, material: THREE.Material | THREE.Material[] | null, visible: boolean): void {
+    const s = this.swapped[this.swaps];
+    if (s) {
+      s.o = o;
+      s.material = material;
+      s.visible = visible;
+    } else this.swapped.push({ o, material, visible });
+    this.swaps++;
+  }
+
   private swapIn(root: THREE.Object3D): void {
-    root.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (mesh.isMesh) {
-        const m = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-        const red = m instanceof THREE.MeshToonMaterial && m.side !== THREE.BackSide && m.visible;
-        this.swapped.push({ o, material: mesh.material });
-        mesh.material = red ? ((mesh as THREE.SkinnedMesh).isSkinnedMesh ? this.red : this.redRigid) : this.none;
-      } else if ((o as THREE.Sprite).isSprite || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) {
-        this.swapped.push({ o, visible: o.visible });
-        o.visible = false;
-      }
-    });
+    root.traverse(this.swapOne);
   }
 
   private swapOut(): void {
-    for (const s of this.swapped) {
+    for (let i = 0; i < this.swaps; i++) {
+      const s = this.swapped[i]!;
       if (s.material) (s.o as THREE.Mesh).material = s.material;
-      else s.o.visible = s.visible!;
+      else s.o.visible = s.visible;
     }
-    this.swapped.length = 0;
+    this.swaps = 0;
   }
 
   dispose(): void {
@@ -448,6 +704,8 @@ void main() { gl_FragColor = vec4(uHaze * (1.0 - lightAt()) * uK, 1.0); }`,
     });
     this.quadScene.children[0] && (this.quadScene.children[0] as THREE.Mesh).geometry.dispose();
     this.contours.geometry.dispose();
+    this.smoke.geometry.dispose();
+    (this.smoke.material as THREE.Material).dispose();
     (this.contours.material as THREE.Material).dispose();
     this.shots.geometry.dispose();
     (this.shots.material as THREE.Material).dispose();

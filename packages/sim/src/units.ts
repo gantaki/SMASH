@@ -12,7 +12,7 @@ import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { contactAt } from "./solids.ts";
 import { TICK_DT } from "./tick.ts";
 import { angleDiff } from "./math.ts";
-import { touchDown, updatePerch } from "./perch.ts";
+import { landOnTop, touchDown, updatePerch } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, companionOf, enemiesOf, holdCharge, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
@@ -119,6 +119,8 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   // A vault out of a struck counter (CounterAbility.vault) comes down without a blow, its strike empowered.
   if (a?.kind === "counter" && a.vault) return touchDown(ctx, u, [{ id: "empowered", duration: a.empowerDuration }], a.id);
   if (a?.kind !== "leap") return;
+  // Down on a stake's top (LeapAbility.ontoTop): he perches there, no blow; the landing is when he comes off it.
+  if (landOnTop(ctx, u, leap, a)) return;
   // The second leap of a recast is a way out: no blow, unless the leap says so. It is a landing all the same, and gives
   // what the recast says it does (by default nothing: Atrax's way out does not arm his next strike).
   const landed = leap.second ? a.recast?.landed : a.landed;
