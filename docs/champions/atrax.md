@@ -1,58 +1,86 @@
 # Atrax — Spider-masked assassin (melee)
 
-**A first draft in the game since 2 December 2026** (`packages/content/src/champions/latch.ts`, `packages/sim/src/latch.test.ts`; the sim's `perch.ts`): the starting values below, a placeholder model built in code and drawn icons; **no playtest and no bot batch yet**. HP 190 (180 until 4 December 2026). One sentence: **everyone throws the enemy at a wall; he spins his own.**
+> id `latch` · data [`packages/content/src/champions/latch.ts`](../../packages/content/src/champions/latch.ts)
+> · tests `packages/sim/src/latch.test.ts` · status: first draft: no playtest and no bot batch yet, HP 190
 
-**Reworked on 5 December 2026, the owner's call**: the Kite (R), the Snag (E) and the Ricochet (X) are gone. The Kite was unclear (a wall to him alone, in the air), the Snag a dull skill shot, and the Ricochet read as Rosmar's throw. In their place: the **Web** (R), a wall he brings that holds whoever is thrown into it (replaced on 6 December 2026 by the **Grapple Stake**, an iron post he throws and perches on: [ADR 0049](../adr/0049-a-grapple-stake.md)); **Silk Spray** (E), a cone in place of a shot; and **Frenzy** (X), a state, not a move: the predator waits until the enemy has spent their escapes, then tears them apart with nothing but his strike.
+**Everyone throws the enemy at a wall; he drives his own.** The kit is played on walls and on landings.
 
-The kit is played on **walls** and on **landings**. Any landing of his (from a Pounce, off a perch, out of the pull of his line to an enemy, out of a Backflip) makes his next strike the heavy one (`empowered`, 3 s); a plain strike is weak. **The one landing that does not is the Pounce's second leap** (5 December 2026, the owner's call: it is the way out, and an escape that left him armed paid him for running; Wallrunner's second leap neither, though it lands with a blow; `LeapAbility.recast.landed`, none). **A wall, for him, is something tall** (5 December 2026, the owner's call: a hop off a crate that armed his strike read wrong): what `OBSTACLES` marks `tall` (stone, concrete, a pillar, a raised wall, a hedge, his stake), and the arena wall. That is what his line perches him on and what he leaps off (`perchable` in `perch.ts`, one predicate for the line, the leap and the bot). What is low is no wall to him: a crate, a wood barrier, a bumper, a spiked wall, a furrow, a companion lying as cover.
+1. **Any landing of his makes his next strike the heavy one** (`empowered`, 3 s): from a Pounce, off a perch, out of
+   the pull of his line to an enemy, out of a Backflip. A plain strike is weak. The one landing that does not is the
+   Pounce's second leap: it is the way out, and an escape that left him armed would pay him for running.
+2. **A wall, for him, is something tall**: what `OBSTACLES` marks `tall` (stone, concrete, a pillar, a raised wall, a
+   hedge, his stake) and the arena wall. That is what his line perches him on and what he leaps off. What is low is
+   no wall to him: a crate, a wood barrier, a bumper, a spiked wall, a furrow, a companion lying as cover.
+3. **He moves nobody** (`NO_SHOVE` in `content.test.ts`): his stake is the wall others throw into, and he throws
+   himself.
 
-| Slot | Ability | Behaviour | Starting values |
+## Kit
+
+| Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Fang | Melee cone | Wind-up 0.15 s (move ×0.85), range 2.6 m, ±40°, 7 dmg, cd 0.25 s (the owner's 0.15, held to a melee strike's 0.25 s after the cast, `rules.afterCast`: the pace it is played at, a strike every 0.4 s): quick slashes, one hook and then the other. **Empowered by a landing**: a wind-up of its own, **0.3 s** (`ConeAbility.empoweredCastTime`, like a smash's), both hooks for 18 dmg + slow 40% for 1 s, and **he heals 8** (`healsCaster`, December 2026). Retuned on 6 December 2026, the owner's numbers (11 → 7, 24 → 18, wind-up 0.2 → 0.15, ±50° → ±40°): the heavy strike's longer wind-up paces a Frenzy to **at most 5 strikes, 90 dmg** in its 3 s (`latch.test.ts` holds it to 80–100). **To animate** (on his real model, not the placeholder): the quick strike alternates the hands; the heavy one raises both arms, forearms crossed with the palms in (the wind-up), then tears them down and apart: a cutting cross from above |
-| RMB | Dragline | Line that reels him in (`tether`) | Wind-up 0.4 s (move ×0.4), 40 m/s, range 10 m, hitbox r 0.3 m; it sticks to the first thing it meets. **Something tall (a wall, a pillar, a hedge, the arena wall, his stake)**: he is pulled to it in 0.24 s and **perches for up to 1.5 s** (`perch`: cannot walk, cannot be shoved, pulled or dragged, out of reach of zones and ground strikes; shots and melee blows reach him; from a perch on concrete or stone he sees both sides). **LMB** lets go (a drop beside the wall: a landing), **Space** is a Pounce off the wall, and the time running out is a landing. **An enemy**: 8 dmg and he is pulled to them (stopping 1.2 m short): a landing. cd 6 s (7 until 4 December 2026) |
-| Space | Pounce | Leap with a second press | Up to 6 m in 0.4 s, landing r 1.8 m: 10 dmg + fading slow 30% over 0.8 s. **A second press within 1.5 s** of the first leap's start: a second leap of up to 4 m that lands on nobody and does not empower the Fang (a way out). The window is shown over his head and on Space (§2 "Readability rules"). The cooldown, 8 s, runs from the first leap. **Off a wall** (from a perch, or with at most 1.2 m between him and something tall and aimed away from it): 3 m further, and the landing also **stuns 0.7 s**. **Onto a stake** (6 December 2026, the owner's call; `LeapAbility.ontoTop`, `topLanding` in `perch.ts`): either leap whose landing point is within **1 m** of the edge of something with a top (OBSTACLES `top`: a stake) comes down on it instead, no blow, and **perches** there for 1.5 s as off his line; the sim sets him beside it on the side he leapt from (where it holds every perch), the client draws the arc ending on its top. Coming off it is a landing, and arms the Fang (the first leap's `landed`), whichever leap put him up there |
-| Shift + Space | **Wallrunner** (EX Pounce) | Leap, always off a wall | 25 energy. Both leaps count as off a wall wherever he is: each reaches 3 m further (9 m, then 7 m) and each lands with the blow (10 dmg + slow + stun 0.7 s); only the first empowers the Fang |
-| Q | Backflip | Counter that vaults | Stance 0.7 s (move ×0.8). The next direct hit is negated and he **vaults over the attacker to land 2 m behind it** (0.3 s in the air; an attacker further than 6 m: a 3 m vault toward his aim): a landing. Nothing is done to the attacker. Ground strikes are not turned. cd 10 s |
-| E | **Silk Spray** | Cone | Wind-up 0.3 s (move ×0.5), range 8 m, ±25° (6 December 2026, the owner's numbers: a longer, narrower cone): **8 dmg + a fading slow 50% over 2 s** to every enemy in it. cd 9 s. Control by the E rule (§3 "E is control"): a slow, no stun, telegraphed by its cone |
-| R | **Grapple Stake** | Companion command | See §2.1: a post he throws, 9 m, 5 s, 50 HP, cd 12 s |
-| X | **Frenzy** | Buff that prices itself | 100 energy, no wind-up. For **3 s** (3.5 until the owner's numbers of 6 December 2026): he runs **20% faster** and **every Fang is empowered** (the status `frenzy` keeps `empowered` on him, `StatusDef.keeps`), but **no other button of his works** (`blocks: { abilities: true }`: Dragline, Pounce, Backflip, the Spray and the Stake are refused; the strike is all he has). **He smells them** (`seesEnemies`): he sees every enemy champion (and double) wherever it is, through the fog, in tall grass, under a veil; he alone, not his side (`scented` and `seenBy` in `vision.ts`: one unit's eyes, not the side's `visibleTo`; his bot reads the same). **And sees little else**: on his own screen the arena goes red-black but for a dim 2 m round him, its walls left as faint red contours that **smoke** (a noise map drifting up ribbons on their footprints) and are seen **only within 8.5 m of him**; a red vignette breathes at the sides of the screen with the hunted's heartbeat; the enemy champions burn red and pulse wherever they are, and enemy shots are red streaks; no telegraph, no ally, no companion and no text away from him or them is shown (`render/FrenzySight.ts`, drawn over the frame; it closes in over 0.35 s. What it costs, measured on 6 December 2026: 40 draw calls, most of them the hunted drawn red; its contours are rebuilt only when what stands changes, 0.004 ms a frame; its programs are warmed with the rest, and `cast_programs.cjs Atrax` reads 0 on X). Control still lands on him: a stun takes the strike away too, and the frenzy runs on through it |
+| LMB | Fang | Melee cone: quick slashes, one hook and then the other. Empowered by a landing: a wind-up of its own (`empoweredCastTime`), both hooks, a slow, and he heals | Wind-up 0.15 s (move ×0.85), 2.6 m, ±40°, 7 dmg, cd 0.25 s. Empowered: wind-up 0.3 s, 18 dmg + `slow` 40% 1 s, heals 8 |
+| RMB | Dragline | Line that reels him in (`tether`); sticks to the first thing it meets. Something tall: he is pulled to it and **perches**. An enemy: he is pulled to them, a landing. Something low: it takes no hold | Wind-up 0.4 s (move ×0.4), 40 m/s, 10 m, r 0.3 m; pull 0.24 s; perch up to 1.5 s; on an enemy 8 dmg, stops 1.2 m short; cd 6 s |
+| Space | Pounce | Leap with a second press, *Immaterial* in the air. The second leap lands on nobody and does not arm the Fang. **Off a wall** (from a perch, or beside something tall and aimed away from it): further, and the landing stuns. **Onto a stake**: a landing point near it comes down on its top and perches there | Up to 6 m in 0.4 s; landing r 1.8 m: 10 dmg + fading `slow` 30% 0.8 s. Second press within 1.5 s: up to 4 m. Off a wall: +3 m, `stun` 0.7 s (wall within 1.2 m). Onto a stake within 1 m: perch 1.5 s. cd 8 s from the first leap |
+| Shift+Space | Wallrunner (EX) | Both leaps count as off a wall wherever he is: each reaches further and lands with the blow. Only the first arms the Fang | 25 energy; 9 m then 7 m; each 10 dmg + slow + `stun` 0.7 s |
+| Q | Backflip | `counter` stance. The next direct hit is negated and he vaults over the attacker to land behind it: a landing. Nothing is done to the attacker. Ground strikes are not turned | 0.7 s (move ×0.8); lands 2 m behind, 0.3 s in the air; attacker past 6 m: a 3 m hop toward his aim; cd 10 s |
+| E | Silk Spray | Cone. Control by the slow alone, telegraphed by its cone ("E is control" in [GAME_DESIGN.md](../GAME_DESIGN.md)) | Wind-up 0.3 s (move ×0.5), 8 m, ±25°, 8 dmg + fading `slow` 50% 2 s, cd 9 s |
+| R | Grapple Stake | Companion command (a thing, not a creature). An iron stake thrown in an arc over anything, a ring on the floor where it lands, then driven into the floor: a post 0.8 m across, about 2 m tall. One at a time; a second throw pulls the first out. An ordinary row of `OBSTACLES` (`stake`: hard, breaks, tall, top; [ADR 0049](../adr/0049-a-grapple-stake.md)) | 25 energy, cd 12 s; up to 9 m at 18 m/s; 30 HP in flight; the post 5 s, 50 HP |
+| X | Frenzy | Buff that prices itself (status `frenzy`). He runs faster and every Fang is empowered, but **no other button of his works**, the stake included. He sees every enemy champion (and double) wherever it is, through fog, grass or a veil; he alone, not his side. Control still lands on him | 100 energy, no wind-up, 3 s, +20% speed; at most 5 heavy strikes, 90 dmg (`latch.test.ts` holds it to 80–100) |
 
-**Grapple Stake** (R). An iron stake is **thrown** to a point (max 9 m, 18 m/s; it flies over anything, turning end over end on an arc, and a ring on the floor shows where it will land) and **driven into the floor** there: a post of radius 0.4 m (`radius`, kept no wider than a champion so it fits where it lands), 2 m tall, **5 s**, 50 HP. One at a time: a second throw pulls the first out. It is an ordinary row of `OBSTACLES` (`stake`: hard, breaks, tall), nothing of its own ([ADR 0049](../adr/0049-a-grapple-stake.md)):
+## How it plays
 
-- **It stops bodies and shots, and cuts sight**, either side's, as any tall wall does. Shots that hit it chip its 50 HP.
-- **A body thrown into it is slammed** (hard): a stun, whoever threw them. A light shove only stops on it (§2.3, "Only a strong shove makes an impact").
-- **It is a wall for him**: tall, so his Dragline perches him on it (drawn crouched on its flat top) and a Pounce from beside it is off a wall. Broken or gone while he sits on it, he drops (a landing, as off any wall that goes).
+**The stake** stops bodies and shots and cuts sight, either side's, as any tall wall does; shots that hit it chip its
+50 HP. A body thrown into it is slammed (a stun, whoever threw them); a light shove only stops on it ("Knockback and
+the slam" in [MECHANICS.md](../MECHANICS.md)). It is a wall for him: his Dragline perches him on it, a Pounce from
+beside it is off a wall, and a Pounce aimed within 1 m of it comes down on its top. Broken or gone while he sits on it,
+he drops (a landing).
 
-Combos the kit is built around: **Dragline to a wall near them, Pounce off it** (9 m, stun 0.7 s, and the landing's strike: 10 + 18); **a stake in the open, then the same**, or **a Pounce straight onto it** and off it again; **a stake behind them for an ally's shove** (a slam: a stun to leap on); **Silk Spray, then the leap** (a 50% slow over 8 m makes the second leap theirs to lose); **Dragline at an enemy** for a strike at once; **Backflip a blow** and strike from behind; **Frenzy once their escapes are spent**: every strike heavy (5 of them, 90 dmg at most), 20% faster to stay on them, the one hiding in the fog or under a veil found, and nothing to save him if they still have one.
+**The perch.** Up on a wall he cannot walk; shoves, pulls and drags do not take hold, and zones and ground strikes do
+not reach him. Shots and melee blows do, and from a perch on stone or concrete he sees both sides. He perches on the
+floor beside the wall, his body touching it, drawn lifted to its top: a wall still stops a shot fired at him from its
+far side. Every other button works up there (the Spray or a stake from the wall; a struck Backflip vaults off it), and
+LMB lets go instead of striking. He comes down when the 1.5 s run out, when he lets go (LMB) or leaps (each a landing),
+when what he sits on goes, and when hard control takes hold: anything that forbids both his buttons and his strike (a
+stun, a sleep, a fear, a lure, a frog) knocks him off beside the wall, and **that fall is no landing**. A root, a
+ground, a silence or a disarm alone does not knock him off. Damage does not end the perch.
 
-How he is beaten: away from walls he has a 6 m leap, a weak strike and a slow; a stake shows where he means to fight and 50 HP of shots break it; a perch lasts 1.5 s in plain sight, shots reach it and a stun knocks him off it with nothing to show for it; on an arena of crates and barriers he has fewer walls than it looks; a ground strike goes through the Backflip; the heavy strike is announced 0.3 s; **a Frenzy into an escape kept back is 100 energy for 3 s of a man with no leap and no counter, who cannot see the ground under his feet** (a zone, a mine, a telegraph: he does not see them); 190 health. (Both paragraphs were lost from this section with the stake on 6 December 2026 and put back the same day.)
+**Combos the kit is built around**: Dragline to a wall near them, Pounce off it (9 m, a stun, then the heavy strike);
+a stake in the open for the same, or a Pounce straight onto it and off again; a stake behind them for an ally's shove;
+Silk Spray, then the leap; Backflip a blow and strike from behind; Frenzy once their escapes are spent.
 
-What the kit added to the sim (all optional data on kinds that exist, one status, one command, one body):
+Rules worth knowing: a leap aimed into a wall does not bounce off it; "within 1.2 m of a wall" is the room between his
+body and the wall, not the distance from his centre; only the first leap of a plain Pounce can be off a wall; the
+stake is one post, not a fence, so a shove into it has to be aimed. A Frenzy refuses his other buttons, and a refused
+press does not spend a jinx (`crossKit.test.ts`). In a Frenzy, a stun takes the strike away too, and the frenzy runs on
+through it.
 
-- `ProjectileAbility.tether`, the status `perch` and the champion's `perch`, `reel` (`perch.ts`); `LeapAbility.recast`, `offWall`, `landed`; `CounterAbility.vault`; the companion command `stake` (an obstacle raised by `raisePost`, the kind `stake`); `LeapAbility.ontoTop` and the obstacle trait `top`; `ConeAbility.empoweredCastTime`; the status `frenzy`, `StatusDef.keeps` and `StatusDef.seesEnemies` (`scented`). Every landing emits `touchDown`; a stake driven in emits `stakeDrive`.
-- Bot rules: a line at a wall (or its own stake) from which the leap reaches an enemy more than 5 m away; from the perch it pounces when the leap reaches, or drops when they are within a strike; the second leap away when its health is lower than the enemy's and the strike is spent; the Spray at an enemy in its cone; the stake 1.5 m behind an enemy more than 3 m away; the Frenzy within 4 m of an enemy that is held or has no escape ready; Wallrunner from where the plain leap does not reach (below 60 energy). The Backflip is raised like any counter.
-- Gone with the rework (5 December 2026): the kind `ricochet`, `OnHit.wallThrow` and its forecast, the command `hang`, `CompanionDef.shotsPass`, and the perch on a unit. Gone with the stake (6 December 2026): the command `web`, the `Body` `sticky`, its `Impact` `stick` and `rules.stick`, and the obstacle trait `sieve` ([ADR 0049](../adr/0049-a-grapple-stake.md)).
+**How he is beaten**: away from walls he has a 6 m leap, a weak strike and a slow; a stake shows where he means to
+fight, and 50 HP of shots break it; a stun knocks him off a perch with nothing to show for it; an arena of crates and
+barriers has fewer walls than it looks; a ground strike goes through the Backflip; the heavy strike is announced 0.3 s;
+a Frenzy into an escape kept back is 100 energy for 3 s of a man with no leap who cannot see a zone, a mine or a
+telegraph under his feet.
 
-**Simplified against the mock-up, or decided in the building** (to be read by the owner):
+## Open
 
-- **A leap aimed into a wall does not bounce off it.**
-- **Where he perches**: on the floor beside what the line stuck to, his body touching it, drawn lifted to its top; not on top of it. So a wall (his stake too) still stops a shot fired at him from its far side.
-- **"Within 1.2 m of a wall"** is the room between his body and the wall, not the distance from his centre.
-- **On the perch every other button works** (the Spray or a stake from the wall; a struck Backflip vaults off it): the mock-up named only Space and LMB, as the ways down. LMB never strikes from the perch: it lets go.
-- **The pull takes 0.24 s whatever the distance** (the hook's rule, `rules.projectile.pullCasterDuration`), not a speed.
-- **What the line sticks to** is something tall (above). It still stops on whatever stops a shot and deals its 8 damage to what can break, but on something low (a crate, a wood barrier, a bumper, a spiked wall) it takes no hold: he is not pulled, and nothing is a landing. He comes down when his perch crumbles (a raised wall, a stake). A furrow is not a wall (shots fly over it). An enemy companion lying as cover is low: the line pulls him to it as to any enemy (8 dmg, a landing beside it), and so does the orb. (Until 5 December 2026 he perched on anything that stopped a shot, crates and companions lying as cover included.)
-- **Only the first leap of a plain Pounce can be off a wall**; the second is the way out.
-- **The vault's air time** (0.3 s) is a number the mock-up did not give.
-- **The stake is one post, not a fence**: 0.8 m across, so a shove into it has to be aimed; thrown past an enemy it is the post behind them.
-- **The kit has no shove** (`content.test.ts` lists him as the exception, `NO_SHOVE`): it went with the Snag. His stake is the wall others throw into, and he throws himself. The owner's call to confirm (§3, "a knockback in every kit").
-- **Frenzy blocks every button but the strike, the command included**: a stake cannot be thrown in a Frenzy. Pressing them is refused (and does not spend a jinx: `crossKit.test.ts`).
+- Can a perch of 1.5 s be read and answered (a tag, a lifted model and a ring on the floor for now)? His perch is drawn
+  beside the wall rather than on it: to look at with people.
+- Is Wallrunner (a 9 m leap with a stun for a quarter of the bar) too much reach for an assassin?
+- Does a 0.7 s stun on a Space with no wind-up break "hard control on telegraphed buttons" (it is earned by a wall,
+  and the perch announces it)?
+- Is a Frenzy that stops nothing (a stun still lands) worth 100 energy against a kite, or does it want a little damage
+  reduction, or the leap kept?
+- Is a hard stake that slams too generous a gift to an ally's shove, and too much cover for him (it stops shots)?
+- A kit with no shove of its own: the owner's call to confirm ("Character design guide" in
+  [GAME_DESIGN.md](../GAME_DESIGN.md)).
+- The colours of `perch` (`#a98b5d`) and `frenzy` (`#c8322f`) were assigned to be told apart, not approved.
 
-**What brings him down from a perch**: the perch ignores shoves, pulls and drags, and zones and ground strikes do not reach it; damage does not end it. He comes down when its 1.5 s run out, when he lets go (LMB) or leaps (each a landing), when what he sits on goes (a raised wall crumbling, a stake broken or gone), and **when hard control takes hold of him** (5 December 2026, the owner's call): anything that forbids both his buttons and his strike (a stun, a sleep, a fear, a lure, a frog) knocks him off at once, beside the wall, and **the fall is no landing**: it does not empower him. A root or a ground holds him where he is, and a silence or a disarm alone leaves him a way down, so none of them knocks him off. (Until then a stunned Atrax stayed up and dropped empowered when the perch ran out.)
+## Look
 
-Open questions: Can a perch of 1.5 s be read and answered (it is a tag, a lifted model and a ring on the floor for now)? Is Wallrunner (a 9 m leap with a stun for a quarter of the bar) too much reach for an assassin? Does a 0.7 s stun on a Space with no wind-up break "hard control on telegraphed buttons" (it is earned by a wall, and the perch announces it)? Is a Frenzy that stops nothing (a stun still lands) worth its 100 energy against a kite, or does it want a little damage reduction, or the leap kept? Its sight is his alone (the owner's call): an ally sees nothing more. The darkness is the client's, a price paid on his screen only. Is a hard stake that slams too generous a gift to an ally's shove, and is it too much cover for him (it stops shots)? His signature colour (`#c7a36a`) and `perch`'s (`#a98b5d`) are placeholders, not on the palette wheel yet; so is `frenzy`'s (`#c8322f`).
-
-## R (row moved from the companion table in GAME_DESIGN.md)
-
-| Companion | Owner | HP | Command | Synergy |
-|---|---|---|---|---|
-| **Grapple Stake** | Atrax | 30 (in flight; the stake: 50) | An iron stake **thrown in an arc** to a point (max 9 m; it flies over anything), **driven into the floor** where it lands: a post 0.8 m across and 2 m tall, for **5 s**, 50 HP. One at a time. It is an ordinary hard wall: it **stops bodies and shots, cuts sight**, and a body thrown into it is **slammed** ([ADR 0049](../adr/0049-a-grapple-stake.md)). A thing, not a creature: no face (spider eyes engraved on its top are a mark, not a face). cd 12 s | **A wall for him**, the one he brings to open ground: **his Dragline perches him on it**, drawn crouched on its flat top, and **so does a Pounce aimed within 1 m of it** (either leap), and **a Pounce from beside it is off a wall** (3 m further, a stun on landing). It is a post an ally throws into too. Replaced the Web on 6 December 2026; not played yet |
+Portrait and select tile in `assets/art/portraits/latch.webp` and `assets/art/tiles/latch.webp`; painted ability
+icons in `assets/art/abilities/`. The model is a placeholder built in code after the portrait: a wiry man in a hood
+and mantle of tawny fur with soot-black bands, a bone mask with a jumping spider's eyes, bone hooks on his forearms
+(a Tripo body is in `art-source/characters/latch/`, not in the game yet). To animate on the real model: the quick
+strike alternates the hands; the heavy one raises both arms crossed, then tears them down and apart. The stake is
+iron with spider eyes engraved on its top (a mark, not a face). In a Frenzy his own screen goes red-black but for a dim 2 m round him and smoking wall
+contours within 8.5 m; the hunted burn red wherever they are; no telegraph is shown (`render/FrenzySight.ts`).
+No effects, sounds or voice of his own (borrowed sounds).

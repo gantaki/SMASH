@@ -1,43 +1,81 @@
 # Tenebra — Candle witch, hexer (ranged control)
 
-**A first draft in the game since 2 December 2026** (`packages/content/src/champions/wick.ts`, `packages/sim/src/wick.test.ts`): the starting values below, a placeholder model, line icons, borrowed sounds; **no playtest and no bot batch yet**. HP 175. One sentence: **she puts a clock on you (a candle over your head, a circle round your feet, a jinx on your next button) and waits for you to make the mistake.** She takes statuses that had no user (`doom`, `silence`) and brings one new one, `jinx`.
+> id `wick` · data [`packages/content/src/champions/wick.ts`](../../packages/content/src/champions/wick.ts)
+> · tests `packages/sim/src/wick.test.ts` · status: first draft: no playtest and no bot batch yet, HP 175
 
-**Reworked on 6 December 2026, the owner's calls**: the candle no longer throws its bearer (a throw did not fit it): it heals her half of what it deals; her Q's puddle moved to Space as Battlerite's Burrow (Thorn's), replacing the Smoke, and roots where it rises and sets off her candle there; Q is a counter that lights a candle on whoever strikes it (a stand-in while Q is thought over); the Snuffer is to be thought over too, now that Lune's Moonring is a ring of its own. **The same day, the owner's lab tuning**: both shots wound up at ×0.2 of the walk (Drip past the rule for a 10-damage basic shot, `content.test.ts` `WALK_EXCEPTIONS`), the Melt slower (×1.3) with 10 damage and a root of 1 s on its rise, the circle's stun 1 s and its crossing sets off her candle, and the Jinx no longer does: it lasts 1.5 s and ends in a silence of 2 s.
+**She puts a clock on you (a candle over your head, a circle round your feet, a jinx on your next button) and waits
+for you to make the mistake.** She uses two statuses no other kit uses (`doom`, `silence`) and brings one of her own,
+`jinx`. Her damage is low and comes late: the candle's burst, which heals her.
 
-| Slot | Ability | Behaviour | Starting values |
+1. **The candle is three seconds of her health against theirs.** Lit, it can be fed by her drips (+12 at most),
+   filled at once by a blow into her seal, or set off early: by rising from the Melt beside its bearer, or when its
+   bearer crosses her circle. Every burst heals her half of what it deals.
+2. **She moves nobody** (`NO_SHOVE` in `content.test.ts`). She holds instead (the root of her rise, the stun of her
+   circle, a jinx's silence), for an ally's wall in 2v2 and for her own drips in the duel.
+
+## Kit
+
+| Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Drip | Projectile | Wind-up 0.3 s (move ×0.2: the owner's tuning, past the rule's ×0.1 for 10 dmg), 30 m/s, range 10.5 m, hitbox r 0.4 m, **10 dmg**, cd 0.4 s. **On a target under her candle it feeds it**: +4 to the burst, up to 3 times a candle (`OnHit.feedsDoom`) |
-| RMB | Hex Candle | Projectile, a doom that drains | Wind-up 0.6 s (move ×0.2), 36 m/s, range 12 m, hitbox r 0.4 m: **6 dmg + `doom` 3 s**, a candle burning down over the head. Burnt out: **16 dmg (+ what was fed), and she heals 50% of it** (`StatusSpec.drain`: 8, fed full 14; the heal cap holds it as any heal). Nobody is moved. A cleanse puts it out. cd 7.5 s. Shot at her Snuffer, it is stamped on everyone in the circle |
-| Shift + RMB | **Short Wick** (EX) | The same, on a short wick | 25 energy. The candle burns down in **1.5 s** |
-| Space | Melt | Melt that runs (`melt`, after Battlerite's Burrow) | Instant. A puddle of wax for **1.2 s**: **invulnerable** (IMMUNE), moves at ×1.3 (10.3 m at most; the Smoke it replaced ran 23 m), slips past champions, going under throws off a slow or a root (`frees`), and she can do nothing else. Rising: enemies within 2.5 m take **10 dmg and `root` 1 s**, and **her candle on them goes off at once** (`snuffsDoom`). Its button again after 0.25 s rises at once. **With her Snuffer out within 10 m she rises beside it.** A root or a ground holds it, as any mobility. cd 9 s |
-| Q | **Wax Seal** | Counter that lights a candle | Instant. A `counter` stance for **1 s**, standing still (move ×0). The next direct hit is blocked, and the attacker (within 18 m: further than any shot flies) gets **her candle** (the Hex Candle's: 16, 3 s, the drain); **one already burning on them is fed to the full at once** (every feed left of Drip's three: `OnHit.fillsDoom`; its clock is not started again). No damage, nothing empowered. Ground strikes come from below it. cd 10 s. A stand-in (the owner, 6 December 2026: Q is still to be thought over) |
-| E | Jinx | Projectile, control | Wind-up 0.3 s (move ×0.2), 34 m/s, range 9 m, hitbox r 0.35 m: **10 dmg + `jinx` 1.5 s**: the next ability the target starts (any but the basic attack) is lost, its button waits 3 s, and it is silenced **2 s** (its basic attack stays free). It leaves her candle be (it set it off until 6 December 2026). cd 9 s |
-| R | Snuffer | Companion command | See §2.1. 25 energy, cd 12 s |
-| X | Effigy | Effigy (new kind) | 100 energy. Wind-up 0.5 s (move ×0). Names the enemy champion nearest the cursor that her side sees within 14 m; its wax effigy rises 2.5 m in front of her for **4 s** (50 HP, solid, never moved). **What her side does to it is done to the victim**: 75% of the damage, every status, every shove and pull as the same displacement (a shove on the doll can slam the victim into what is behind the victim). The victim's side breaks it by hitting it. It ends when broken, burnt down, or when the victim or Tenebra dies |
+| LMB | Drip | Projectile. On a target under her candle it also feeds the candle: +4 to the burst, up to 3 times a candle (`OnHit.feedsDoom`) | Wind-up 0.3 s (move ×0.2), 30 m/s, 10.5 m, r 0.4 m, 10 dmg, cd 0.4 s |
+| RMB | Hex Candle | Projectile that lights `doom`, a candle burning down over the head. Burnt out: 16 dmg plus what was fed, and she heals 50% of it (`StatusSpec.drain`; the heal cap holds it). A cleanse puts it out. Shot at her Snuffer, it is stamped on every enemy in the circle | Wind-up 0.6 s (move ×0.2), 36 m/s, 12 m, r 0.4 m, 6 dmg + `doom` 3 s; burst 16 (fed full 28, heal 8 to 14), cd 7.5 s |
+| Shift+RMB | Short Wick (EX) | The same candle on a short wick: the same burst and heal, half the time to find a cleanse | 25 energy, `doom` 1.5 s |
+| Space | Melt | A puddle of wax under the floor (after Battlerite's Burrow): invulnerable, slips past champions, going under throws off a slow or a root (`frees`), nothing else can be done. Rising sets off her candle on whoever it touches. With her Snuffer within 10 m she rises beside it. Its button again rises at once. A root or a ground holds it | Instant, 1.2 s at move ×1.3 (10.3 m at most); rise r 2.5 m: 10 dmg + `root` 1 s; second press after 0.25 s; cd 9 s |
+| Q | Wax Seal | `counter` stance, standing still. The next direct hit is blocked and the attacker gets her candle. One already burning on them is fed to the full at once (`fillsDoom`; its clock is not restarted). No damage. Ground strikes come from below it | 1 s, move ×0, reach 18 m (further than any shot flies), cd 10 s |
+| E | Jinx | Projectile that lays `jinx`: the next ability the target starts (not the basic attack) is lost, its button waits 3 s (or its own cooldown if longer), and the target is silenced. A press that could not have started anyway spends no jinx | Wind-up 0.3 s (move ×0.2), 34 m/s, 9 m, r 0.35 m, 10 dmg + `jinx` 1.5 s; `silence` 2 s; cd 9 s |
+| R | Snuffer | Companion, flies (30 HP). Flies to a point and draws a wax circle under itself. Whoever walks out while it closes is free. The first enemy champion to cross its line on the ground, either way, is stunned, her candle on them goes off, and the circle breaks. Blocks nothing, no attack | 25 energy, cd 12 s; up to 10 m at 14 m/s; r 2.8 m, 0.6 s to close, stands 3 s; `stun` 1 s |
+| X | Effigy | Effigy of the enemy champion her side sees nearest the cursor, raised in front of her. What her side does to it is done to the victim: 75% of the damage, every status, every shove and pull as the same displacement. Solid and never moved; a body thrown into it is slammed. The victim's side breaks it by hitting it ([ADR 0033](../adr/0033-effigy-forwarded-hits.md)) | 100 energy, wind-up 0.5 s (move ×0), range 14 m, 2.5 m in front, 4 s, 50 HP |
 
-What the kit is played on: **the candle is three seconds of her health against theirs.** Lit, it can be fed by the drips (+12 at most), filled at once by a blow into her seal, set off early by rising from the Melt beside its bearer (with a root, which holds them for the next drop of wax) or when its bearer crosses her circle (with its stun), and every burst gives her half back. The bearer's answer is a cleanse, staying out of her reach, not striking her seal, and pressing nothing under a jinx.
+## How it plays
 
-**She moves nobody** (`content.test.ts`, `NO_SHOVE`): the one kit without a shove of its own since the candle stopped throwing. She holds instead (the root of her rise, the stun of her circle, a jinx's silence), for an ally's wall in 2v2 and for her own drips in the duel.
+The Melt's rise and the circle set the candle off early, each with a hold (a root, a stun) that keeps the bearer still
+for the next drop of wax. The Jinx leaves the candle alone: its price is the enemy's own press.
 
-How she is beaten: get on top of her once the Melt is spent (her seal holds her in place, hurts nobody and only lights a candle; a ground strike goes under it); cleanse the candle (Tala's Overwind); kill the Snuffer (30 HP) or simply stand still in its circle for 3 s; press nothing but the basic attack for 1.5 s under a jinx, or spend a cheap button on it; break the effigy (50 HP).
+- **The Snuffer and the Hex Candle**: a candle shot at the Snuffer is stamped on everyone inside the circle
+  (`throughCompanion: stamp`), and that crowd must then stand in the circle for 3 s or cross the line and be stunned
+  with the candle going off. A body thrown across the line by anyone counts. A leap, a flight or a blink over it does
+  not; a champion that cannot be stunned (unstoppable, invulnerable) still breaks it by crossing.
+- **The effigy** forwards what goes through an ability's hit: abilities, a companion's shots, a mine's blast. A zone,
+  a firewall or a companion that rolls over enemies passes it by, and a charge's carry stays with the doll. Her
+  side's shots stop on it, so it is also in her way. An area that covers both the doll and the victim hits the victim
+  twice. It ends when broken, burnt down, or when the victim or Tenebra dies.
+- **The Melt is invulnerable, not immaterial**: shots that reach the puddle are spent on it.
+  [ADR 0047](../adr/0047-immaterial-frames.md) holds immaterial frames to a moment, and 1.2 s under the floor is not
+  one.
+- **A jinxed press** of the command or the ultimate is lost like any other; nothing is paid for it.
+- **The drain** is half of the burst as dealt (fed included), not of what is left after a guard, and the heal cap
+  holds it back as any heal: a candle heals her little while she is barely hurt.
+- **Drip keeps ×0.2 of the walk**, past the rule for a 10-damage basic shot (`WALK_EXCEPTIONS` in `content.test.ts`).
 
-What it added to the sim: the `melt` and `effigy` kinds, the `circle` companion command, `throughCompanion: stamp`, `OnHit.feedsDoom`, `fillsDoom` and `snuffsDoom`, `StatusSpec.drain` and `fizzle`, the status `jinx`, and the effigy as a unit ([ADR 0033](../adr/0033-effigy-forwarded-hits.md)). "Ability archetypes" and "Status effects" in §2 have the rules.
+How she is beaten: get on top of her once the Melt is spent (her seal holds her in place, hurts nobody and only lights
+a candle; a ground strike goes under it); cleanse the candle (Tala's Overwind); kill the Snuffer (30 HP) or simply
+stand still in its circle for 3 s; under a jinx press nothing but the basic attack for 1.5 s, or spend a cheap button
+on it; break the effigy (50 HP).
 
-Simplified against the kit as it was approved (each a decision of the first build, to be read again):
+## Open
 
-- **A jinxed press**: the button goes on 3 s, or stays on its own cooldown where that is longer (it is not also put on the ability's full cooldown). The companion command and the ultimate are lost like any other button, and nothing is paid for a lost press. A press that could not have started anyway (cooldown, a short bar, a status) spends no jinx.
-- **The circle** looks once a tick at which side of its line each enemy champion is on. A blink over it does not count (as a leap and a flight do not); a champion that cannot be stunned at that moment (unstoppable, invulnerable) still breaks it by crossing. A candle is stamped through it while it is still closing, too.
-- **The effigy forwards what goes through an ability's hit**: abilities, a companion's shots, a mine's blast. A companion that rolls over enemies, a zone and a firewall of her side pass it by, and a charge's carry stays with the doll, which does not move. Her side's own shots stop on it (that is how it is hit), so it is also in her way. An area that covers both the doll and the victim hits the victim twice (once at 75%).
-- **The drain is half of the burst as dealt** (`amount`, fed included), not of what is left after a guard; the heal cap holds it back as it does any heal, so a candle heals her little while she is barely hurt.
-- **The Melt is invulnerable, not immaterial**: shots that reach the puddle are spent on it. ADR 0047 holds immaterial frames to a moment (0.5 s at most), and 1.2 s under the floor is not one.
-- The bot plays a simple version of the kit (§3 "Bots").
+- Q is a stand-in while it is thought over; the Snuffer is to be thought over too, now that Lune's Moonring is a ring
+  of its own.
+- Is a silence the victim walks into (2 s, with 1.5 s to see the tag) inside the control budget, or does a 9 s
+  cooldown make it a tax on every escape?
+- The circle stuns across its line either way: should only walking out set off her candle?
+- A stun that ends with the jinx still on (her circle's) leaves little time to read the tag: should the jinx wait out
+  a stun?
+- Is a root of 1 s and 10 damage on the Melt's rise too much for a mobility, with the candle going off in the same
+  moment?
+- Should the seal's candle reach an attacker 18 m away, or only one within a shot's reach of her?
+- Two candles of hers on one target: the heavier one stays, so a Short Wick does not shorten a candle already burning.
+  Should a second candle do anything?
+- Is the doll's 50 HP right against a ranged enemy who shoots it down in two seconds and a melee one who has to walk
+  to it?
+- The jinx's colour (`#9dff00`) was assigned to be told apart, not approved.
+- Three timers on one enemy: to read with people.
 
-Open questions: is a silence that the victim walks into (2 s, with 1.5 s to see the tag) inside the control budget, or does a 9 s cooldown make it a tax on every escape? Her circle stuns either way across its line, not only on the way out: should only walking out set off her candle? A stun that ends with the jinx still on (her circle's) leaves little time to read the tag: does the jinx need to wait out a stun? Is a root of 1 s and 10 damage on her way out (the Melt's rise) too much for a mobility, with the candle going off in the same moment? Should the seal's candle reach an attacker 18 m away, or only one within a shot's reach of her? Should two candles of hers on one target (a stamp after a shot) do anything (now the heavier one stays, a second of the same weight changes nothing, so a Short Wick does not shorten a candle already burning)? Is the doll's 50 HP right against a ranged enemy who shoots it down in two seconds and a melee one who has to walk to it? Her colour (`#f3e3b3`) and the jinx's (`#9dff00`) are placeholders the palette has not been checked against.
+## Look
 
-Art. Two concept portraits (`art-source/characters/wick/`), neither picked. The placeholder model is what the two share (`buildWick` in `render/Units.ts`): a body of cream wax in a wine-red robe, a wide wine hat with wax run down its brim and a candle burning on its crown, a pewter snuffer in her hand. The Snuffer is a pewter bell on moth wings with its circle on the floor (faint while it closes, a ring closing in on its line); the effigy a wax doll with a pin, a thread along the floor to its victim (not drawn into the fog); a doom is a candle over the bearer's head that shortens with its time, its flame bigger with every feed; a melted champion is flat on the floor, with the area the rise will touch filling up round it. Line icons (`ui/icons.ts`; the Wax Seal's is a line icon only); the Smoke's painted icon (`assets/art/abilities/smoke.webp`) is no longer used by any button. No effects, sounds or voice of her own.
-
-## R (row moved from the companion table in GAME_DESIGN.md)
-
-| Companion | Owner | HP | Command | Synergy |
-|---|---|---|---|---|
-| **Snuffer**, flies | Tenebra | 30 | Flies to a point (max 10 m) and **draws a wax circle, r 2.8 m**, on the floor under itself: 0.6 s to close (whoever walks out meanwhile is free), then it stands **3 s**. The first enemy champion to **cross its line on the ground, either way** (walking, dashing, thrown; a leap, a flight or a blink over it does not count) is **stunned 1 s**, **her candle on them goes off at once** (`onCross.snuffsDoom`; the burst and the heal), and the circle breaks. Blocks nothing, hides nothing, no attack; killed, the circle is gone. cd 12 s (a first draft, no playtest) | **A Hex Candle shot at the Snuffer is stamped on every enemy champion inside the circle** (`throughCompanion: stamp`), and **she rises from her Melt beside it** when it is within 10 m. A body thrown across its line by anyone counts |
+Portrait and select tile in `assets/art/portraits/wick.webp` and `assets/art/tiles/wick.webp`; painted ability icons
+in `assets/art/abilities/` (the Wax Seal has a line icon only). The model is a placeholder built in code after the
+portrait: a hunched heap of melted ivory candles under a tall crooked oxblood hat, flames on its brim and for eyes.
+The Snuffer is a pewter bell on moth wings with its circle on the floor; the effigy a wax doll with a pin and a thread
+along the floor to its victim; a `doom` is a candle over the bearer's head that shortens with its time, its flame
+bigger with every feed. No effects, sounds or voice of her own (borrowed sounds).
