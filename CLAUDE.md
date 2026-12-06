@@ -4,7 +4,11 @@ Instructions for agents working in this repository.
 
 ## Read first
 
-- `docs/GAME_DESIGN.md`: vision, rules, champion numbers, architecture, roadmap. It is the source of truth; update it when a decision changes.
+- `docs/GAME_DESIGN.md`: vision, the match, controls and feel, resources, what each slot is for (E is control, R), the character design guide, the roster, the roadmap. It is the source of truth for design; update it when a decision changes. It says what is true now and why: no change history (that is git and the ADRs), no code internals.
+- `docs/champions/<name>.md`: one page per champion: its sentence, its kit with the key numbers, how it plays, what is open, its look. Change it with the champion's data; `packages/content` wins when the two disagree.
+- `docs/MECHANICS.md`: the ability kinds, the status table, knockback and the slam, immaterial frames. `docs/ARENAS.md`: the stone arena, obstacles, fog of war, the mechanics lab, every arena, sudden death.
+- `docs/ADDING_CONTENT.md`: the recipes for a new champion, ability kind, status, shove, obstacle, companion, sound, voice line, translation.
+- `docs/ARCHITECTURE.md`: the stack, the sim, netcode, client, server, bots, the repository layout. `docs/OPEN_QUESTIONS.md`: how to read a bot batch and the smoke run, the last batch's skews, the open questions.
 - `docs/ART_STYLE.md`: the approved art style for champions, portraits and ability icons.
 - `docs/VFX_GUIDE.md`: how to make an ability effect, in Spine (BoneGyre through its MCP connector), in code (Three.js, `render/vfx/`) or both, and bring it into the game. Read it before making or changing any effect; §0 says which way to make it.
 - `docs/MODELS.md`: how a champion's 3D model is made, the body (Meshy or Tripo), its texture, its rig and its clips (library or keyed by hand), packed and checked in the game. Read it before making or changing a model or a clip.

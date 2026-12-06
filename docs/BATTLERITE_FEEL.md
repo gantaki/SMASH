@@ -30,8 +30,8 @@ distance as it is: turn it into a multiple of the run speed, or into seconds of 
 | Friction | 30/s: a stop in **125 ms** | `decelTime` 0.125 |
 | The champion turns to | the cursor (`RotateTowardsAim`) | the same |
 | Camera pitch | **66°** | 66° (`GameView.ts` `CAMERA`) |
-| Camera follow | `PositionLerpLambda` **6** | `feel.ts` follow 4.5 (6 until 4 December 2026: a softer follow, the owner's pick) |
-| Lean toward the cursor | `HorizontalFloatiness` **0.43** of the way | lookAhead 0.3, held to 5 m (0.43 and 2.5 m until 4 December 2026: a smaller share reaching further; uncapped it feeds back on itself) |
+| Camera follow | `PositionLerpLambda` **6** | `feel.ts` follow 4.5 (a softer follow, the owner's pick) |
+| Lean toward the cursor | `HorizontalFloatiness` **0.43** of the way | lookAhead 0.3, held to 5 m (a smaller share reaching further; uncapped it feeds back on itself) |
 | Second team | `FlipCameraForTeam2`: the view is turned half round | `turnedView.ts`; never on an arena drawn to be seen from one side |
 
 ## 3. Wind-ups, by button
@@ -51,7 +51,7 @@ R (a second skill), F (the ultimate). Ranges are min / median / max over its 28 
 | E, thrown (lands at a point) | 0.1 / **0.3** / 1.0 | 0.2 | 0.25 | 6 / **8** / 12 |
 | F (ultimate) | 0.1 / **0.5** / 2.0 | 0.2 | 0 (mostly) | energy |
 
-Here (December 2026; the rule is `GAME_DESIGN.md` §5 "Character design guide"): a ranged basic shot keeps 0.2 of
+Here (the rule is `GAME_DESIGN.md` §5 "Character design guide"): a ranged basic shot keeps 0.2 of
 the run, 0.1 from 10 damage, 0 from 14 or a shove; a melee basic attack 0.75–0.85; an E shot 0.1–0.2; an ultimate 0.
 
 Global, from the `Ability` and `AbilityStateSystem` templates:
@@ -80,13 +80,13 @@ it. Walking is free meanwhile; a press waits it out.
 
 Ranges: M1 6.3–10 units (median 7.6), M2 6–11.5 (9.5), E 7.5–10.5 (9).
 
-What we have (December 2026): a basic shot 26–36 m/s, a skill-shot 30–40, a big one 38–48. A step a tick is at most
+What we have: a basic shot 26–36 m/s, a skill-shot 30–40, a big one 38–48. A step a tick is at most
 0.8 m, which the thinnest wall and the smallest body still catch (`content.test.ts`); faster than ≈48 m/s would need a
 swept hit test first.
 
 Hit width: a shot hits a body when it passes within the body's radius (0.7 m) plus its own. Battlerite's radii are not
-carried over here (no data). A ranged basic shot is 0.3–0.44 m (0.2–0.34 until 5 December 2026: a playtest found
-basic shots too hard to land; +0.1 m on each, the fan of Quill Spray left as it was). A target needs ≈0.16 s of
+carried over here (no data). A ranged basic shot is 0.3–0.44 m (a playtest found
+thinner basic shots too hard to land; the fan of Quill Spray is thinner). A target needs ≈0.16 s of
 running to step out of a basic shot's line.
 
 ## 5. Shoves and kills
@@ -100,7 +100,7 @@ running to step out of a basic shot's line.
   Battlerite's 0.9–2 m nudges can be carried over as they are, as shoves that make room; a shove meant to use a wall
   starts at 2.25 m and is usually 3 m or more.
 - **A kill slows the game**: 1 s at ≈8% speed, back in the last 0.2 s; the round's last kill 1.8 s at ≈2%. Ours is
-  the same since December 2026 (`DEFAULT_FEEL` in `render/feel.ts`; `GAME_DESIGN.md` §3 "Death slow motion"), and
+  the same (`DEFAULT_FEEL` in `render/feel.ts`; `GAME_DESIGN.md` §3 "Death slow motion"), and
   there is no kill cam (ADR 0038).
 
 ## 6. What the floor shows
