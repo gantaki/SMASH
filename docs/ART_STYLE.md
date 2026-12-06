@@ -10,6 +10,7 @@ The approved look for champions, portraits, ability icons and the arena. What a 
 3. **Silhouette first.** A portrait is recognised by its outline; an icon is recognised by its outline at 52 px.
 4. **Heroic exaggeration.** Nobody is drawn with realistic proportions.
 5. **Less.** When in doubt, remove an element. Noise is the usual failure, emptiness almost never is.
+6. **Camera first.** In the game everything must read from the game camera (about 60° down) at gameplay zoom.
 
 ## 2. Line and colour
 
@@ -76,6 +77,8 @@ Rules for a new palette:
 - **Proportions are pushed.** Women are drawn as glamorous heroines: adult, with a pronounced feminine figure and a
   deep neckline. Men get the same treatment in their own key: broad, heavy, scarred.
 - **Expression carries the character**: a smirk, a grin, a glare. No neutral faces.
+- **In the game** a champion is a stylized 3D model with a strong silhouette from above, a team-coloured ring under
+  its feet and a facing arrow.
 - **The art is the design; the placeholder model follows it.** A champion is designed as a character first (who they
   are, what they wear, what they carry), with the clarity of a MOBA or arena-brawler hero: one archetype readable at
   a glance, one or two oversized signature pieces (Cairn's crenellated helmet and pauldrons, Lune's crescent and

@@ -8,7 +8,7 @@ How an agent makes an ability effect and brings it into the game. An effect is m
 - **Code**: Three.js meshes and shaders in `apps/client/src/game/render/vfx/` (§9).
 - **Both**: a hybrid, the two drawn together for one ability (§10).
 
-The rules behind all three are in §0 below and §11.
+The rules behind all three are in §0 below.
 
 ## 0. Which one
 
@@ -35,8 +35,11 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 
 ### Rules for every effect, whichever way it is made
 
-- **Light, not ink.** Soft gradients, additive glow, a white-hot core in the champion's colours. No toon shading, no
-  cel bands, no ink outlines: those belong to the characters and the world, and on effects they shout.
+- **Light, not ink.** Soft gradients, additive glow, a white-hot core in the champion's colours, smoke without an ink
+  edge. No toon shading, no cel bands, no ink outlines: those belong to the characters and the world (arena, props),
+  and on effects they shout; a fight full of them is noise. Something solid an effect throws or brings (a meteor's
+  rock, debris, a pot) is lit as an object, still without an ink hull. A wall an ability raises is a world object, toon
+  like the arena (Cairn's walls, §9 "What is in the game").
 - **No lights.** An effect never adds or flashes a `THREE.PointLight` (or a spot light), not even for a frame: on the
   toon floor and models (`MeshToonMaterial`'s bands) a point light is a hard-edged white disc, and every shot and hit
   that flashed one left a white circle under it. Glow is drawn: an additive sprite or flare, a floor shader with its
@@ -47,6 +50,8 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 - **The champion's palette** (§1, "The palette comes first"). Team cyan and red belong to telegraphs only.
 - **No longer than the ability's own rhythm**, and something visible on the event's own frame: the character's
   wind-up is the anticipation.
+- **It reads from the game camera** (about 60° down, gameplay zoom). Dark, small elements (an ink puff, a thin dark
+  line) get lost from above and on dark targets: check contrast and size at gameplay zoom before calling it done.
 - **The order of work:** show the effect first (a BoneGyre draft, or for code a live preview page), **stop for the
   owner's approval**, and only then wire it into the game, check it in the browser and commit.
 
@@ -352,6 +357,7 @@ given and ends by itself on the first frame it is not held. One skeleton file th
 others. Telegraphs that show a
 hit area (`fx.cone`, a landing marker) stay: they are gameplay, the Spine effect is drawn over them.
 
+A `billboard` faces the camera, mirrored when the blow goes left on screen and tilted with it (at most 0.55 rad).
 Heights that read: 1 m for a swing at axe height, 1.25 m for a hit on a chest with offset −0.35 m (toward the
 attacker, so the body does not hide it), 0.08 m for something that belongs to the ground.
 
@@ -453,6 +459,43 @@ the projectile's head); a companion through its own `vfx.code`. Spine ids stay b
 module checks the ability's or the companion's code to know what is its own; `c.palette(unitId)` gives the champion's
 colours, `c.pos(unit)` where a unit is drawn this frame, `c.hidden` what the fog hides.
 
+### What is in the game
+
+Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ability (or companion) through
+`vfx.code`; most are hybrids with the champion's Spine flashes (§10).
+
+- **Pyra** (`FireShots.ts`, `BlinkTrail.ts`, `FlameShield.ts`, `Wisp.ts`, `Firewall.ts`, `Meteor.ts`; wired in `Fx.ts`):
+  fire as light, from `light.ts`. Fire Bolt and Fireball as ray-marched balls with a ribbon of flame; Blink's braid of
+  three ribbons; Flame Shield's ring of flames and shell of heat; the Wisp, a living flame. The Firewall is a white-hot
+  fissure under a ray-marched wall of low flame that surges on each tick and cools to char. The Meteor is a rock in a
+  comet head diving in from the upper right, with rings closing in as a count-down and a ball of fire on impact.
+- **Cairn** (`Maul.ts`, `RaiseWall.ts`, `Ram.ts`, `Stoneskin.ts`, `FaultLine.ts`, `Boulder.ts`, `Colosseum.ts`; wired
+  in `Fx.ts`): earth from `earth.ts`, stone lit by the scene with his moss light in its seams and a dark pass under
+  every floor layer; thin cracks, small grit. His raised walls are world objects, toon like the arena: plain boxes
+  whose roughness is a texture (`stoneTextures()`), the cracks glowing in the ability's colour.
+- **Grakk** (`grakk/`, gold and navy): Cleave's crescent on the floor, the axe's streak and the Hooked Axe's chain,
+  Leap's cracked landing, Counter's dome of hex plates, Shield Bash's gusts, the Hound's pin ring, Whirlwind's
+  ray-marched wall of wind beside its Spine loop.
+- **Lune** (`lune/`, moonlight and tide, blue-violet so it does not go pink on the warm floor): Moonshard's needles,
+  Ebb's crest, Repulse's tide wall, Moonring, the Moon's half-lit body and the tide it pulls in, Collapse's spiral.
+- **Gochu** (`gochu/`, chili, broth and cast iron): Sear Claw's jaws, Pepper Ambush's cloud, Side Scuttle's sauce,
+  Broth Steam, Pinch Toss, the Kimchi Jar's brine, Crab Ramen's falling pot and pool.
+- **Hystrix** (`quill/`, venom): one instanced set draws every quill (tracers, stuck quills, Quill Rain); Spray's
+  floor fan, the Long Quill nailed into a wall, Tumble, Bristle's guarded arc, the Hoglet's cover ring, Quillburst.
+- **Tala** (`tally/`, patina and brass): halos along the bullets' real paths, the drum that counts a reload, Longshot's
+  cooling line, Overwind's spring, the Wire Net, the Ticker's fuse ring, Drumfire; her Spine shots on top.
+- **Phalena** (`hush/`, foxfire, moth dust and ash): Mothdust, Lullaby's pool, Flit's ray-marched cloud, Wingbeat's ash
+  wings, Eyespots, the Lantern Moth's cone, Vigil's wings of light.
+- **Jana** (`feint/`, feathers and tricks of the eye): a drawn feather in a violet halo, mirror glints and panes. Her
+  doubles throw and pop the same, so nothing in an effect tells the real one.
+- **Rosmar** (`haul/`, seawater and chain): Belly Slide's wet streak, Blubber's drips, the Harpoon's chain and catch.
+- **Chanchu, Tenebra, Atrax, Senba, Trill**: no effects of their own yet; the view's plain rings, discs and particles.
+
+Shared by every kit: `projectileCore.ts` (the core of a shot with no code flight), `EnergyPillar.ts` (a column of
+gold round a champion of the viewer's team whose energy bar fills). Two fallbacks draw a ground area no module claims:
+`Maelstrom.ts` (a whirlpool for an area that drags) and `Ramen.ts` (a falling pot for one that leaves a pool). These
+two, and `Kit.puff` unless it is given `smokeTexture()`, still carry ink and cel bands; a new effect does not copy them.
+
 ### Trails
 
 A sprite or a solid ribbon that follows a moving champion (a dash, a glide) reads as a static sticker: leave it out. If
@@ -547,37 +590,3 @@ To add one:
    The Spine fallback (`play` returned false) still stands for the Spine half; the code half does not depend on it.
 5. Keep the two from doing the same job. The Meteor's Spine warning was dropped when its code effect began to warm
    the floor and count down with rings: two warnings at once is noise.
-
-
-## 11. Art & VFX direction (moved from GAME_DESIGN.md §6, to be merged)
-
-
-- **Camera-first design**: everything must read from ~60° pitch at gameplay zoom.
-- Character look, palettes, portraits and ability icons: [`ART_STYLE.md`](ART_STYLE.md).
-- Stylized 3D characters with strong silhouettes from above. Team-colored ring under the feet and a facing arrow.
-- Arena look (prototype): sun-baked sandstone, warm dusk light, stone pillars with braziers. The arena is the top of a column of rock; the stands are across a chasm, and far below something glows. Bright orange on the floor is reserved for danger about to happen (rift warnings, telegraphs); pale gold lines are the viewer's own slam cue (§2.3).
-- **Three ways to make an effect** ([ADR 0022](adr/0022-effects-in-code-spine-or-both.md)): Spine for flat drawn moments of a fixed size, code (`render/vfx/`) for volume, shapes the fight sizes and motion that follows the sim, or both for one ability (a hybrid: an ability names its code effect in `vfx.code` beside its Spine ids). Which to pick, and how: [`VFX_GUIDE.md`](VFX_GUIDE.md) §0.
-- **Spine pipeline**: BoneGyre → Spine 4.2 export (the `bundle/` folder: `.skel` + `.json`, `.atlas`, one PNG page) → `assets/vfx/<file>/` → an entry in `render/vfx/spineManifest.ts` → the id in the ability's `vfx`. `spine-core` poses the skeleton; `render/SpineFx.ts` draws it on top of characters (ADR 0011). The procedure step by step, with the sprites and layer settings that worked: [`VFX_GUIDE.md`](VFX_GUIDE.md).
-  - Scale: **175 Spine px = 1 m**. An effect is authored with the blow going toward **+X** and shows on its **first frame**: the character's wind-up is the anticipation, so nothing in the effect waits for a later frame (a test checks it).
-  - Two placements. **`floor`**: laid flat at a height, +X turned to the aim: swings and releases seen from above, drawn around the caster (no gravity in the effect). **`billboard`**: facing the camera, mirrored when the blow goes left on screen and tilted with it (at most 0.55 rad): hits on a body, a little toward the attacker so that the body does not hide them.
-  - One skeleton file may hold several effects as animations (`grakk_fx`: `cleave_slash`, `cleave_hit`, `bash_hit` (not played right now: Shield Bash was cut), `harpoon_throw`, `harpoon_hit` (played by Axe Throw until its own are drawn); `grakk_skills_fx`: `leap_land`, `counter_stance`, `counter_hit`, `hound_bite`, `hound_pin`, `whirlwind_loop`, `whirlwind_tick`, `whirlwind_end`; `pyra_fx`: `bolt_loop`, `bolt_hit`, `fireball_loop`, `fireball_hit`, `cast`, `blink_out`, `blink_in`, `nova`, `ring_burst` (`bolt_loop`, `fireball_loop`, `fireball_hit`, `nova` and `ring_burst` not played right now: those parts of Pyra's kit are drawn in code); `pyra_meteor_fx`: `meteor_warn`, `meteor_sparks` (neither played right now: the Meteor is drawn in code); `tally_fx`: `six_fire`, `six_hit`, `fanfire`; `tally_skills_fx`: `kickback`, `overwind`, `ticker_blast`; `tally_rifle_fx`: `rifle_aim`, `longshot_fire`, `longshot_hit`, `longshot_loop`; `tally_drumfire_fx`: `drumfire_fire`, `drumfire_loop`, `drumfire_hit`, `drumfire_last_hit`); they share one atlas page and one draw call. One atlas page per file.
-  - **A loop** (`loop: true` in the manifest, a seamless loop in BoneGyre) is not played but *held*: `SpineFx.hold` is called every frame while it should show, it follows the position given and is gone on the first frame nobody held it. Grakk's Whirlwind is one: the blades turn around him for the whole channel (a 0.6 s loop, a damage tick every half loop), a `tick` one-shot flashes on each tick and an `end` one-shot throws the blades apart.
-  - **A projectile is a 3D core with a Spine loop held on it.** The core (`render/vfx/projectileCore.ts`) is a small boiling ball of light in the projectile's own colours (`visual.core`, `visual.glow`), longer along its flight, with a soft halo: the part that has volume. What trails behind it is the ability's `vfx.loop`, laid flat, turned along the flight and scaled to the core (`coreSize` in the manifest is the core radius the loop was drawn for, so a Fireball's three shards and the Wisp's sparks get the same loop smaller). The loop keeps its middle clear for the core. A projectile without a loop keeps its sparks.
-  - **A delayed area's warning** (`vfx.mark`) is a one-shot stretched to the area's delay, drawn over the team-coloured marker. (Meteor's warning used to be one; it is now part of its code effect.)
-  - **Fire** is drawn as light: flashes, rings, sparks, embers and a boiling fire puff. Flame-tongue sprites are kept to the two projectile trails; everywhere else they were tried they looked poor and were removed.
-  - Look: light, not ink. Soft gradient sprites, additive, a white-hot core in the champion's signature colour; no flat toon fills or outlines (they read as stickers over the 3D scene).
-  - **No toon shading and no ink on effects** (decided December 2026). Cel bands and ink outlines belong to the characters and the world (arena, props); an effect drawn with them is underlined like a character, and a fight full of them is noise. An effect is light: soft gradients, additive glow, smoke without an ink edge. Things an effect throws or brings that are solid (a meteor's rock, debris, Gochu's pot) are the exception only in being lit as objects, still without an ink hull. The older code effects below still carry ink and cel bands (Maelstrom's ribbons, the ramen pot, the inked smoke puff that `Kit.puff` draws unless given `smokeTexture()`): they are being redrawn, Pyra's first (Firewall, Meteor done), then Cairn's (Colosseum done).
-  - A ray-marched volume samples each step at its middle, not from a random offset per pixel: that offset hides the slices but leaves a grain that shimmers as the volume moves. Nothing on an effect flickers in time or runs in bands across it (a ring varies only around itself, cracks breathe as a whole).
-  - **Authored in code** when an effect is mostly volume and motion rather than a drawn frame sequence: Three.js meshes with small shaders (noise-driven light; a volume can be ray-marched in its own box so it reads from any side), the shared particle cloud and smoke sprites. They live in `apps/client/src/game/render/vfx/`, one module per effect on a shared kit (`kit.ts`: noise and cel shader chunks, the ribbon and burn shaders, textures, fades, puffs and debris; no light: an effect never adds or flashes one, `docs/VFX_GUIDE.md` §0). Every ultimate but Grakk's has one (his Whirlwind is a Spine loop, above), and so does Pyra's Firewall:
-    - **Firewall** (Pyra, not an ultimate): the ground splits along the line into a white-hot fissure with glowing side cracks, opening from the middle out as its telegraph filled; low flames burn over it, a ray-marched additive volume, so the wall reads whichever way it is turned. On every `tickInterval` a surge of flame runs along it, turning back each time: the rhythm of the burn. A shot kindled through it flashes a ring of flame in the wall's plane. At the end the flames sink and the fissure cools from white through orange to dark red and closes over its char.
-    - **Pyra's kit** (December 2026) is drawn in code from the parts in `light.ts`, mostly as hybrids with her Spine flashes: Fire Bolt and Fireball in flight (`FireShots.ts`: a ray-marched ball of fire and a ribbon of flame; the Fireball gathered in her hand and its blast), Blink's braid of three ribbons (`BlinkTrail.ts`), Flame Shield's ring of flames and shell of heat (`FlameShield.ts`, the ring shared with Flash Fire), the Wisp's body, a living flame (`Wisp.ts`), whose sparks fly as small fire bolts. Each is named by its ability through `vfx.code`.
-    - **Meteor** (Pyra, redrawn as light in December 2026): a rock of dark crust with lava in its cracks, lit like an object, wrapped in a ray-marched comet head with a ribbon of flame behind it, dives in from the upper right, so the whole fall stays in frame. The floor under it warms and its cracks begin to glow, and rings of light close in on the point, faster as it comes: a count-down. Impact: a flash, a ball of fire that grows, rises and cools to dark red, two soft shockwaves, cracks of fire in the floor that cool over their char, burning debris, soft smoke. The pieces it shares with the Firewall (fire volume, flame ribbon, cracks, rings, soft smoke) are in `render/vfx/light.ts`.
-    - **Maelstrom** (Lune): a whirlpool on the ground whose eye opens as the pull goes on, a ring of water at its rim; on the burst a spout, a breaking crown of water and falling droplets.
-    - **Cairn's kit** (December 2026, the owner's pick from the preview `tools/vfx-preview/kits/`) is drawn in code from the parts in `earth.ts`, the counterpart of `light.ts`: earth and stone are objects lit by the scene, his moss light lives in their seams, and every floor layer has a dark pass under it so the light does not burn white on the pale floor and a crack stays a dark line once its light has gone. Cracks are thin (widths in metres, antialiased to a pixel) and flying grit is small (the owner's notes). Maul (`Maul.ts`): the ground splits in cracks of his light, shards heave up round the edge, a ring, dust. The charged blow (from the preview's `cairn.maulCharged`, December 2026) is announced through its longer wind-up: a ring of runes fades in round its wider circle, pebbles in it lift and tremble, sparks of his light are drawn to the maul overhead; it lands with wider, longer cracks, a double ring, tall fangs round the edge, a column of dust, more grit, and stone fangs closed round the feet of each foe it roots for as long as the root holds. Raise Wall (`RaiseWall.ts`): a seam of light runs along its line, its foot cracks (dark while it stands), dust and grit; dust when it goes. Ram (`Ram.ts`): a bow wave of light under the charge, a scrape and dust behind; Landslide adds a ram of slabs in front, a crack along the path and shards heaving up behind. Stoneskin (`Stoneskin.ts`): seven slabs stand round him, a ring of runes fades in at his feet (a glyph circle never draws itself round: it fades in as a whole); the burst throws the slabs out. Fault Line (`FaultLine.ts`): a crack of light runs the line, slabs heave up on both sides and stand there for as long as the furrow is open; the furrow is drawn as a dark trench with a thin line of light on its floor (it replaces the furrow's model). The Boulder (`Boulder.ts`): rings and dust round its model, a scrape as it rolls, grit on a bounce. Each is named through `vfx.code` (the Boulder's by its companion).
-    - **Cairn's walls** (Raise Wall, the Colosseum's ring) are world objects, toon like the arena, but their roughness is a texture, not geometry: plain boxes with his stone (strata, a few forking cracks, moss along the foot; `stoneTextures()` in `earth.ts`), UVs in metres so every block shows it at one scale, the cracks glowing in the ability's colour through the emissive map, flaring as the wall comes up.
-    - **Colosseum** (Cairn, redrawn as light in December 2026): rings of his light rush out to the walls and past them, dust and grit burst along the ring; the ground inside stays whole; a ring of carved runes inside fades in and turns while it stands, and fades out over the last second (no flicker); a slam inside makes a double ring, a small crack and motes.
-    - **The other six kits** (December 2026, the owner's picks from the preview `tools/vfx-preview/kits/`) are each a module of their own, `vfx/<championId>/` (`ChampionFx` in `vfx/kits.ts`, listed in `vfx/champions.ts`): its codes carry the `kit` hook, it claims the events it draws (Fx then draws none of its plain flashes, discs or particles for them; Spine, sound and shake stay) and warms every material it makes. **Grakk** (gold and navy): Cleave's crescent of light on the floor, the axe's faint streak and the Hooked Axe's chain, Leap's push-off, flowing arc and cracked landing, Counter's dome of hex plates (whole: it catches a blow from any side), Shield Bash's two gusts and a crack star where a body hits a wall, the Hound's pin ring and scent column, Whirlwind's ray-marched wall of wind. **Lune** (moonlight and tide, blue-violet so it does not go pink on the warm floor): Moonshard's needles and the sparks that count her light, Ebb's crest of a wave (Undertow's runs back), Drift's tide on the floor and nothing that follows her body, Repulse's ray-marched tide wall and dome, Adrift's bubble, the Moon's half-lit body and the tide it pulls in, Collapse's spiral and closing wall. **Gochu** (chili, broth, cast iron): Sear Claw's jaws, Pepper Ambush's chili cloud, the glazed Tteokbokki, Side Scuttle's glossy strip of sauce, Broth Steam's cloud, Pinch Toss, the Kimchi Jar's brine and shards, Crab Ramen's falling pot and pool. **Hystrix** (venom): one instanced set draws every quill (tracers, the stuck quills, the falling Quill Rain), Spray's floor fan, the Long Quill nailed into a wall, Tumble's whirl and shell with no trail, Bristle's guarded arc, the Hoglet's cover ring, Quillburst's whirl and sixteen streaks. **Tala** (patina and brass): halos along the bullets' real paths, the drum that counts a reload chamber by chamber, Longshot's cooling line, Kickback's smoke and boot scuffs, Overwind's spring of brass light, the Wire Net in flight and on the floor, the Ticker's fuse ring burning down a dash a tick, Drumfire's drum of four. **Phalena** (foxfire, moth dust and ash): Mothdust's dust and tracer, Lullaby's pool filling from its rim, Flit's ray-marched cloud, Wingbeat's ash wings, Eyespots' eyes and the wings that open over the feared, the Lantern Moth's cone and pool, Vigil's wings of light. A zone a module draws keeps only its team edge from Fx; Pyra's fire ball (`flight`) is drawn only for the older codes.
-    - **Crab Ramen** (Gochu): an inked cast-iron pot of broth tumbles down steaming, lands with a crown splash, flung noodles and steam, then sinks into its puddle, where bubbles swell and pop.
-  - Lesson from the prototype: dark, small elements (ink puffs) get lost from the top-down camera and on dark targets. Check contrast and size at gameplay zoom before shipping an effect.
-
----
