@@ -74,9 +74,12 @@ His model is made in Tripo from the four views in `art-source/characters/trill/v
 `tripo_rig.py` (13 k triangles from Tripo's 30 k). The fork Tripo modelled in his left fist is cut away and his Fork,
 made on its own (`fork_tripo.glb`, 1 k triangles, its ball flattened to the prongs' depth), is put in its place on a
 bone of its own (`Fork`), its colour map in a strip under the body's (one material). The client hides it in his hand
-while the Fork stands on the field (`stow` in `characters.ts`). The Fork on the field is still the placeholder built
-in code (`render/Units.ts`): a steel tuning fork on a foot with a bead of light that swells when it can be rung; it is
-to be drawn as the same model. His right hand is empty (no fiddle, no bow).
+while the Fork stands on the field (`stow` in `characters.ts`). The Fork on the field is the same model, cut from his
+by `extract_prop.py` (`assets/characters/trill_fork.glb`) and drawn by `render/Units.ts`: stood on its ball, 1.7 m
+tall (half as tall again as in his hand) and 1.4 times as thick across (at its own proportions it read as a wire from
+above), the bead of light between its prongs swelling when it can be rung. Thrown, it flies an arc from his hand,
+turning once end over end, and lands upright on its ball, as a stake does. The code placeholder (a steel fork on a
+round foot) is drawn only while the model is not loaded. His right hand is empty (no fiddle, no bow).
 
 Clips: idle, walk, run and hit are Jana's (`retarget_clips.py --plant` from her build), the Fork stood upright in his
 hand in every frame (`key_clips.py` `carry`); every button's clip is keyed by hand (`key_clips.py`). The Note: the

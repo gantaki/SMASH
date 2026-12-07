@@ -7,11 +7,11 @@ import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTi
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
-import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
+import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { CandleFlames } from "./candleFlames.ts";
-import { addInk, inkMaterial, toon } from "./toon.ts";
+import { addInk, inkMaterial, toon, toonCopy } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
 import type { Particles } from "./Particles.ts";
@@ -33,6 +33,16 @@ const FLASH_TIME = 0.12;
 const HOVER_HEIGHT = 0.9;
 /** A thrown stake's arc: how high it goes over its middle, by how far it is thrown (m), at most. */
 const STAKE_ARC = { base: 0.6, perMeter: 0.3, max: 3 };
+/**
+ * Trill's Fork on the field: the model he holds (`trill_fork`, cut from his own by extract_prop.py), stood on its ball,
+ * this tall (half as tall again as in his hand, to read as a thing to shoot at from above). The bead of light sits
+ * between its prongs, this share of the way up.
+ */
+const FORK_PROP = "trill_fork";
+const FORK_HEIGHT = 1.7;
+/** And this much thicker across than it is long, prongs and stem: from above, at its full height, it read as a wire. */
+const FORK_GIRTH = 1.4;
+const FORK_BEAD = 0.72;
 /** How high a perched champion sits (status `perch`): about the top of a wall. */
 const PERCH_HEIGHT = 1.5;
 /** A champion held overhead by another (a grab): how high it is lifted, how fast it comes up, how fast it turns. */
@@ -1998,7 +2008,7 @@ export class CompanionView {
   readonly root = new THREE.Group();
   private readonly body = new THREE.Group();
   private readonly mats: Mats = [];
-  private readonly halo?: THREE.Mesh;
+  private halo?: THREE.Mesh;
   private readonly head?: THREE.Object3D;
   private readonly legs: THREE.Object3D[] = [];
   private readonly flying: boolean;
@@ -2260,9 +2270,12 @@ export class CompanionView {
       this.halo.scale.setScalar(TADPOLE_BUBBLE);
       body.add(this.halo);
       body.position.y = TADPOLE_HEIGHT;
+    } else if (kind === "tuningFork" && this.forkModel()) {
+      // His Fork (above), and a bead of light between its prongs that swells when it can be rung again. Its reach is
+      // drawn on the ground while it stands (Fx.ts).
     } else if (kind === "tuningFork") {
-      // A placeholder: a tuning fork standing on a round foot, two steel prongs on a stem, and a bead of light between
-      // them that swells when it can be rung again. Its reach is drawn on the ground while it stands (Fx.ts).
+      // A placeholder while his model is not loaded: a tuning fork standing on a round foot, two steel prongs on a stem,
+      // and the bead of light.
       const { M, add } = builder(body, this.mats);
       const steel = M(0xcfd3dc);
       const foot = M(0x4a2f8a);
@@ -2403,6 +2416,8 @@ export class CompanionView {
 
   /** Height of the health bar anchor. */
   get barHeight(): number {
+    // Over his Fork's prongs, not across them.
+    if (this.kind === "tuningFork" && this.spinner) return FORK_HEIGHT + 0.3;
     return this.flying ? 2.45 : 1.55;
   }
 
@@ -2449,6 +2464,43 @@ export class CompanionView {
   }
 
   /** Puts the companion's animated model in the body, if it has one loaded. */
+  /**
+   * Trill's Fork drawn as the model he holds, when it is loaded: stood on its ball, its prongs across, turned end over
+   * end about its middle in flight (`spinner`), the bead between its prongs. False while it is not, for the placeholder.
+   */
+  private forkModel(): boolean {
+    const model = propModel(FORK_PROP, FORK_HEIGHT);
+    if (!model) return false;
+    // Laid out for flight (the haft along +z, prongs forward, flat in XZ): thickened across, then stood up, prongs up,
+    // their faces to the camera.
+    model.scale.x *= FORK_GIRTH;
+    model.scale.y *= FORK_GIRTH;
+    model.rotation.x = -Math.PI / 2;
+    model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      // Its own copy: the hit flash lights this Fork, not every Fork.
+      const mat = toonCopy(mesh.material as THREE.Material) as THREE.MeshToonMaterial;
+      mesh.material = mat;
+      this.mats.push(mat);
+      mesh.castShadow = true;
+    });
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model);
+    const mid = (box.max.y - box.min.y) / 2;
+    model.position.y = -box.min.y - mid;
+    const spinner = new THREE.Group();
+    spinner.position.y = mid;
+    spinner.add(model);
+    this.halo = new THREE.Mesh(G.sphere, basic(0xd9c4ff, 0.9));
+    this.halo.scale.setScalar(0.07);
+    this.halo.position.y = (FORK_BEAD - 0.5) * 2 * mid;
+    spinner.add(this.halo);
+    this.body.add(spinner);
+    this.spinner = spinner;
+    return true;
+  }
+
   private animatedModel(kind: string): boolean {
     const setup = modelAnim(kind);
     const got = setup ? characterModel(kind) : null;
@@ -2651,13 +2703,26 @@ export class CompanionView {
       return;
     }
     if (this.kind === "tuningFork") {
-      // Thrown: end over end through the air, by how far it still has to go. Standing: still, the bead between its
-      // prongs big while it can be rung, small and growing back after a pulse (a smooth swell, nothing blinks).
+      // Thrown: end over end through the air. His model: an arc from his hand, one turn about its middle, upright as it
+      // lands on its ball (as a stake's). The placeholder: by how far it still has to go. Standing: still, the bead
+      // between its prongs big while it can be rung, small and growing back after a pulse (a smooth swell, nothing blinks).
       const thrown = c.mode === "go";
-      this.spin = thrown ? this.spin + dt * 12 : 0;
-      this.body.rotation.x = this.spin;
-      const left = Math.hypot(c.tx - c.x, c.tz - c.z);
-      this.body.position.y = thrown ? Math.min(1.6, 0.25 + left * 0.3) : 0;
+      if (this.spinner) {
+        const from = (this.thrownFrom ??= { x: pose.x, z: pose.z });
+        const total = Math.hypot(c.tx - from.x, c.tz - from.z);
+        const left = Math.hypot(c.tx - pose.x, c.tz - pose.z);
+        const p = thrown && total > 0.05 ? Math.min(1, Math.max(0, 1 - left / total)) : 1;
+        const high = Math.min(STAKE_ARC.max, STAKE_ARC.base + STAKE_ARC.perMeter * total);
+        this.body.position.y = 4 * high * p * (1 - p);
+        // It stands turned as it flew (it never turns of itself).
+        if (total > 0.05) this.body.rotation.y = Math.atan2(c.tx - from.x, c.tz - from.z);
+        this.spinner.rotation.x = (1 - p) * Math.PI * 2;
+      } else {
+        this.spin = thrown ? this.spin + dt * 12 : 0;
+        this.body.rotation.x = this.spin;
+        const left = Math.hypot(c.tx - c.x, c.tz - c.z);
+        this.body.position.y = thrown ? Math.min(1.6, 0.25 + left * 0.3) : 0;
+      }
       if (this.halo) {
         const ready = c.ringLock <= 0 ? 1 : 0.3;
         const want = (0.06 + 0.07 * ready) * (1 + Math.sin(time * 5 + this.seed) * 0.08);

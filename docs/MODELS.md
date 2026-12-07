@@ -283,7 +283,11 @@ An entry under the champion's id with `anim`:
 - `gait`: the stride of the walk and the run in m/s of ground speed at the clip's own pace, measured on the planted
   foot (the comment over `ModelAnim` says how; `tools/blender/gait.py` prints it for a built file). A short-legged
   body has a shorter stride.
-- `stow`: the bone of the R's thing in hand, hidden while that thing stands on the field (Trill's `Fork`).
+- `stow`: the bone of the R's thing in hand, hidden while that thing stands on the field (Trill's `Fork`). The thing
+  on the field is the same model, cut from the build by `tools/characters/extract_prop.py <id> <bone> <out> --whole`
+  into `assets/characters/<id>_<prop>.glb` (it reads `assets/characters/<id>.glb`, which must be the unpacked build:
+  copy `art-source/characters/<id>/build/<id>.glb` over it first and put the packed one back after), listed in
+  `PROP_OWNERS` and packed like any model.
 - `abilities`: ability id → clip, or `{ clip, strike }` with `strike` the blow's share of the clip; `hold: true` keeps
   the last pose to the state's end (a stance, a roll, a dash); `charge: "<clip>"` is reached over the wind-up and held
   until the ability goes, when `clip` plays. An EX version plays its base ability's clip unless given its own.

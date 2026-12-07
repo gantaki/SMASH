@@ -2,6 +2,7 @@
 
     python3 tools/characters/extract_prop.py grakk RightHand assets/characters/grakk_axe.glb
     python3 tools/characters/extract_prop.py haul Harpoon assets/characters/haul_harpoon.glb --whole
+    python3 tools/characters/extract_prop.py trill Fork assets/characters/trill_fork.glb --whole   (his R on the field)
 
 Takes assets/characters/<champion>.glb as tools/blender/anim_import.py built it (before `pnpm models:pack`: a packed
 model is refused), keeps the triangles whose three vertices are bound only to `bone` (weight > 0.98: a prop rides its
