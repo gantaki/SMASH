@@ -1,7 +1,7 @@
 # Moves every clip of a built game model onto another rig with the same bone names (a champion's model remade, e.g.
 # Hystrix's Tripo body rigged by tripo_rig.py, keeping the clips the old build had).
 #
-#   blender -b --factory-startup --python tools/blender/retarget_clips.py -- <old build.glb> <new rig.glb> <out.glb> [--plant]
+#   blender -b --factory-startup --python tools/blender/retarget_clips.py -- <old build.glb> <new rig.glb> <out.glb> [--plant] [--abduct DEG]
 #
 # The old build must be unpacked (Blender's importer reads no meshopt, ADR 0039): take assets/characters/<id>.glb from a
 # revision before it was packed. Pack the result with `pnpm models:pack`.
@@ -19,13 +19,19 @@
 # over the sole differs between bodies). Each foot pitches as the old one pitches from its rest, and points where the
 # hips face, toes a little out (`SPLAY`): a rest that splays the toes is not carried into every pose. The knee is solved by a two-bone IK, bent the way the old knee bends off its
 # hip-ankle line (toward the toes where the old leg is straight), and the hips come down where a leg would not reach.
+import math
 import sys
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 args = sys.argv[sys.argv.index("--") + 1 :]
 PLANT = "--plant" in args
+# --abduct DEG: the upper arms and forearms turned out from the body by this much in every frame, about where the hips
+# face: a donor's arms that hang close (Hystrix's) sink into a wider body (Chanchu's belly).
+ABDUCT = float(args[args.index("--abduct") + 1]) if "--abduct" in args else 0.0
+if "--abduct" in args:
+    del args[args.index("--abduct") : args.index("--abduct") + 2]
 src_path, dst_path, out = [a for a in args if not a.startswith("--")][:3]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -268,6 +274,10 @@ for act in actions:
                     rot = ik["yaw" + ("Left" if n.startswith("Left") else "Right")] @ d @ T_rest[n].to_quaternion()
                 if PLANT and n in LEG_IK:
                     rot = leg_ik(n, head, rot, ik, world)
+                if ABDUCT and n in ("LeftArm", "LeftForeArm", "RightArm", "RightForeArm"):
+                    facing = flat(S_pose["Hips"].to_quaternion() @ S_rest["Hips"].to_quaternion().inverted() @ AHEAD)
+                    out_deg = ABDUCT if n.startswith("Left") else -ABDUCT
+                    rot = Quaternion(facing, math.radians(out_deg)) @ rot
             else:
                 rot = (world[p.name] @ (T_rest[p.name].inverted() @ T_rest[n])).to_quaternion() if p else T_rest[n].to_quaternion()
             world[n] = Matrix.Translation(head) @ rot.to_matrix().to_4x4()

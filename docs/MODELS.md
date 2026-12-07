@@ -17,7 +17,7 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 | Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Hystrix and Jana | Hystrix, Jana |
+| Champions | all but Hystrix, Jana and Chanchu | Hystrix, Jana, Chanchu |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
@@ -161,6 +161,24 @@ The config (`CONFIG["<id>"]`):
   is still over the budget (Jana: 32 k to 12 k). The hair is where a Tripo head's faces are; collapsed evenly, the
   face's UV seams smear (the mouth's corners). `keep_face` spares the face (the head ellipsoid's front, ahead of the
   Head joint by more than `ahead`) by `factor` (1: kept whole, about 2.9 k of Jana's 12 k): look at it close up.
+  `collapse_first` collapses before weighting instead: collapsing after it moves vertices weighted to one part onto
+  another (Chanchu's belly onto his wrist bands, which spiked when the arms moved).
+
+For a body whose arms lie on a large trunk (Chanchu's hands on his belly), these narrow what an arm takes; each is off
+unless the config names it:
+
+- `fingers`: the hand's capsule is one per finger, wrist to fingertip, plus the palm (`palm` radii, the forearm's by
+  default), not one round the hand bone: a fist against the belly no longer takes the belly's flank.
+- `pass_on`: what a limb lets go goes to the neighbouring limb whose capsule holds the vertex (the hand's to the
+  forearm), not to the spine.
+- `free`: vertices of a colour (read off the texture, within `tol`) give up the listed limbs: the cream belly under the
+  hands. Keep `tol` tight; a loose one takes a band's highlights too.
+- `claim`: a vertex that was mostly on that limb takes the trunk's weight inside the limb's capsule to its own bone of
+  it (the fingers' undersides, which the spine had pulled out of the hand).
+- `split`: faces joining a limb's vertex to a vertex mostly on the trunk are cut, where Tripo fused the two (Chanchu's
+  thumb tip to his belly: 13 faces). It leaves a few tiny holes; look close.
+- `helpers`: a bone of its own under a parent, at a point, that takes everything inside an ellipsoid (`region`):
+  Chanchu's `Throat` under the Head, which the client swells while his mouth is full.
 
 What a cape or a held prop asks of the capsules (Jana): a mantle over the shoulders goes to the chest only if the
 arm's capsules are as thin as the arm, or it tears into spikes when the arms rise; a cape's panels behind the thighs
@@ -202,6 +220,10 @@ scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `
   plus the donor's travel straddles, and a rest that splays the toes would splay them in every pose.
   Use it whenever the soles of a clip from another champion read off the floor in `clip_review.py`; a remade champion
   taking its own clips does not need it.
+- **`--abduct DEG`** turns the upper arms and forearms out by that many degrees in every frame, for a body wider than
+  the donor's: Hystrix's arms swing through Chanchu's belly without it (`--abduct 18`).
+- A donor's idle is a stance of its own (Hystrix's half-turned marksman): a champion of another build keys its own
+  idle and flinch on the base `rest` (every bone at the rig's rest) and takes only walk and run (Chanchu).
 
 ### 5.2 Abilities: `tools/blender/key_clips.py`
 

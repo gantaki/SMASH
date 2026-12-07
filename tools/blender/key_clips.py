@@ -7,7 +7,8 @@
 # output of retarget_clips.py. Pack the result with `pnpm models:pack`.
 #
 # A clip is a few key poses at 24 fps (`keys`: frame and pose name, "base" for the base pose), each built on a base
-# pose (the first frame of a clip in the file, so the clip leaves and returns to the stance the game blends from) by
+# pose (the first frame of a clip in the file, so the clip leaves and returns to the stance the game blends from; "rest"
+# for the rig's rest pose, to key an idle from nothing) by
 # turning bones in the character's own frame: F ahead, U up, S the character's left, and O out to the side of a limb
 # (left for the left arm or leg, right for the right). Directions are mixes of these, e.g. {"F": 1, "O": 0.25}.
 # A pose may name, in the order they are done:
@@ -474,6 +475,277 @@ CLIPS = {
             },
         },
     },
+    "gulp": {
+        # Hystrix's walk and run came over (retarget_clips.py --plant --abduct 18: his arms hang close, and sank into
+        # the belly); his half-turned marksman's idle, his flinch and his ability clips go. Chanchu's idle and flinch
+        # are keyed here from the rest pose (`base` "rest"), first, so every clip after them leaves from his own idle.
+        "drop": ["bristle", "coil", "longquill", "rain", "release", "spray", "tuck"],
+        "clips": {
+            # Idle: square to the front, sunk a little on his short legs, the arms held out off the belly; a slow
+            # breath, the chest and the head rising and settling (1.67 s, a loop).
+            "idle": {"base": "rest", "keys": [(0, "idle_out"), (20, "idle_in"), (40, "idle_out")]},
+            # Flinch: jolted back, the arms flung up and the fingers splayed, then settling.
+            "hit": {"base": "idle", "keys": [(0, "base"), (3, "hit_jolt"), (9, "hit_settle"), (18, "base")]},
+            # Spitball: the head tips back as the throat fills, then snaps forward and down along the aim, the chest
+            # behind it. Spat at frame 8 of 18: `strike` 0.44 in characters.ts, over the 0.3 s wind-up.
+            "spit": {"base": "idle", "keys": [(0, "base"), (5, "spit_gather"), (8, "spit_out"), (11, "spit_follow"), (18, "base")]},
+            # Spit Out: hands pressed to the sides of the belly, he rears back and heaves (the wind-up is longer and stands still:
+            # what comes out can be a crate or a friend), then lurches forward with the head thrust out and the arms
+            # flung back. Out at frame 15 of 30: `strike` 0.5 over the 0.5 s wind-up.
+            "spitout": {"base": "idle", "keys": [(0, "base"), (7, "heave_gather"), (12, "heave_load"), (15, "heave_out"), (20, "heave_follow"), (30, "base")]},
+            # Tongue: hunched with the head pulled in and the arms braced out, then the head thrown forward along the
+            # aim, the chest after it. Out at frame 11 of 24: `strike` 0.46 over the 0.45 s wind-up.
+            "tongue": {"base": "idle", "keys": [(0, "base"), (6, "tongue_coil"), (11, "tongue_lash"), (15, "tongue_hold"), (24, "base")]},
+            # Belly Flop, fitted to the whole leap (0.55 s; the view carries him up and down): a crouch, the spring with
+            # the arms thrown up, the dive with the body tipped forward, the arms spread and the legs trailing, and the
+            # belly first onto the floor at the end, where the landing hits.
+            "flop": {"base": "idle", "keys": [(0, "base"), (2, "flop_crouch"), (5, "flop_launch"), (10, "flop_dive"), (15, "flop_splat")]},
+            # Open Wide: the head tipped back so the mouth gapes toward the aim, sunk down, the arms spread wide and
+            # forward like a goalkeeper's, palms out. Reached in 4 frames and held for the stance (`hold`).
+            "maw": {"base": "idle", "keys": [(0, "base"), (4, "maw_hold")]},
+            # Bog: his right foot raised out to the side, then stamped down with the body dropping onto it, the arms
+            # thrown out. The stamp at frame 8 of 20: `strike` 0.4 over the 0.3 s wind-up.
+            "bog": {"base": "idle", "keys": [(0, "base"), (5, "bog_lift"), (8, "bog_stamp"), (12, "bog_hold"), (20, "base")]},
+            # Tadpole: no wind-up; the right hand swept out ahead and up, palm up, sending it on (0.55 s).
+            "beckon": {"base": "idle", "keys": [(0, "base"), (4, "beckon_out"), (9, "beckon_hold"), (16, "base")]},
+            # Big Gulp: he rears back with the arms thrown wide and the head back, then lunges into the cone, the arms
+            # sweeping in round what he takes, and shuts on it, hands pressed to the belly's sides. The lunge at frame 12 of 26:
+            # `strike` 0.46 over the 0.5 s wind-up.
+            "gulp": {"base": "idle", "keys": [(0, "base"), (8, "gulp_rear"), (12, "gulp_lunge"), (16, "gulp_shut"), (26, "base")]},
+        },
+        "poses": {
+            "idle_out": {
+                "drop": 0.04,
+                "lean": [("S", 4)],
+                "arm": {"O": 0.72, "U": -0.66, "F": 0.12},
+                "forearm": {"O": 0.42, "U": -0.8, "F": 0.38},
+                "hand": ({"U": -0.55, "F": 0.55, "O": 0.35}, {"O": -1}),
+                "spread": 10,
+                "curl": 18,
+            },
+            "idle_in": {
+                "drop": 0.02,
+                "lean": [("S", -1)],
+                "head": [("S", -4)],
+                "arm": {"O": 0.76, "U": -0.62, "F": 0.1},
+                "forearm": {"O": 0.46, "U": -0.76, "F": 0.38},
+                "hand": ({"U": -0.5, "F": 0.55, "O": 0.4}, {"O": -1}),
+                "spread": 12,
+                "curl": 14,
+            },
+            "hit_jolt": {
+                "drop": 0.08,
+                "lean": [("S", -14)],
+                "head": [("S", -10)],
+                "arm": {"O": 0.9, "U": -0.15, "F": -0.2},
+                "forearm": {"O": 0.6, "U": 0.4, "F": 0.1},
+                "hand": ({"O": 0.6, "U": 0.6}, {"F": 1}),
+                "spread": 25,
+                "curl": 0,
+            },
+            "hit_settle": {
+                "drop": 0.06,
+                "lean": [("S", 6)],
+                "head": [("S", 4)],
+                "arm": {"O": 0.8, "U": -0.55, "F": 0.05},
+                "forearm": {"O": 0.5, "U": -0.6, "F": 0.4},
+            },
+            "spit_gather": {
+                "drop": 0.03,
+                "lean": [("S", -10)],
+                "head": [("S", -14)],
+                "arm": {"O": 0.72, "U": -0.6, "F": -0.25},
+                "forearm": {"O": 0.45, "U": -0.8, "F": 0.2},
+            },
+            "spit_out": {
+                "drop": 0.05,
+                "lean": [("S", 14)],
+                "head": [("S", 16)],
+                "arm": {"O": 0.7, "U": -0.55, "F": 0.3},
+                "forearm": {"O": 0.4, "U": -0.7, "F": 0.55},
+                "spread": 18,
+            },
+            "spit_follow": {
+                "drop": 0.04,
+                "lean": [("S", 8)],
+                "head": [("S", 8)],
+                "arm": {"O": 0.72, "U": -0.6, "F": 0.2},
+                "forearm": {"O": 0.42, "U": -0.75, "F": 0.45},
+            },
+            "heave_gather": {
+                "drop": 0.1,
+                "lean": [("S", -14)],
+                "head": [("S", -10)],
+                "arm": {"O": 0.7, "U": -0.55, "F": 0.4},
+                "forearm": {"F": 0.55, "O": -0.05, "U": -0.8},
+                "hand": ({"U": -0.7, "F": 0.5}, {"O": -1}),
+                "spread": 15,
+                "curl": 10,
+            },
+            "heave_load": {
+                "drop": 0.14,
+                "lean": [("S", -18)],
+                "head": [("S", -16)],
+                "arm": {"O": 0.7, "U": -0.55, "F": 0.4},
+                "forearm": {"F": 0.55, "O": -0.05, "U": -0.8},
+                "hand": ({"U": -0.7, "F": 0.5}, {"O": -1}),
+                "spread": 15,
+                "curl": 10,
+            },
+            "heave_out": {
+                "drop": 0.04,
+                "lean": [("S", 22)],
+                "head": [("S", 18)],
+                "arm": {"F": -0.6, "O": 0.6, "U": -0.5},
+                "forearm": {"F": -0.5, "O": 0.55, "U": -0.4},
+                "hand": ({"F": -0.6, "O": 0.5, "U": -0.4}, {"U": 1}),
+                "spread": 25,
+                "curl": 0,
+            },
+            "heave_follow": {
+                "drop": 0.05,
+                "lean": [("S", 14)],
+                "head": [("S", 10)],
+                "arm": {"F": -0.35, "O": 0.7, "U": -0.6},
+                "forearm": {"F": -0.1, "O": 0.55, "U": -0.7},
+            },
+            "tongue_coil": {
+                "drop": 0.08,
+                "lean": [("S", 10)],
+                "head": [("S", -8)],
+                "arm": {"O": 0.85, "U": -0.5, "F": 0.15},
+                "forearm": {"O": 0.4, "U": -0.8, "F": 0.4},
+                "spread": 20,
+            },
+            "tongue_lash": {
+                "drop": 0.06,
+                "lean": [("S", 20)],
+                "head": [("S", 14)],
+                "arm": {"O": 0.7, "U": -0.5, "F": -0.4},
+                "forearm": {"O": 0.45, "U": -0.75, "F": -0.1},
+                "spread": 22,
+            },
+            "tongue_hold": {
+                "drop": 0.06,
+                "lean": [("S", 15)],
+                "head": [("S", 10)],
+                "arm": {"O": 0.72, "U": -0.55, "F": -0.25},
+                "forearm": {"O": 0.45, "U": -0.8, "F": 0.05},
+            },
+            "flop_crouch": {
+                "drop": 0.16,
+                "lean": [("S", 12)],
+                "arm": {"F": -0.5, "O": 0.6, "U": -0.6},
+                "forearm": {"F": -0.45, "O": 0.5, "U": -0.7},
+            },
+            "flop_launch": {
+                "lean": [("S", -8)],
+                "head": [("S", -6)],
+                "thigh": {"U": -1, "O": 0.15},
+                "shin": {"U": -1, "O": 0.1, "F": -0.1},
+                "arm": {"U": 0.8, "O": 0.5, "F": 0.2},
+                "forearm": {"U": 0.9, "O": 0.3, "F": 0.2},
+                "hand": ({"U": 1, "O": 0.2}, {"F": 1}),
+                "spread": 25,
+                "curl": 0,
+            },
+            "flop_dive": {
+                "hips": [("S", 40)],
+                "head": [("S", -25)],
+                "thigh": {"F": -0.45, "U": -0.85, "O": 0.25},
+                "shin": {"F": -0.85, "U": -0.45, "O": 0.15},
+                "arm": {"O": 0.9, "F": 0.35, "U": 0.15},
+                "forearm": {"O": 0.8, "F": 0.55, "U": 0.05},
+                "hand": ({"O": 0.7, "F": 0.7}, {"U": -1}),
+                "spread": 28,
+                "curl": 0,
+            },
+            "flop_splat": {
+                "hips": [("S", 30)],
+                "drop": 0.1,
+                "head": [("S", -20)],
+                "thigh": {"F": -0.55, "U": -0.7, "O": 0.45},
+                "shin": {"F": -0.9, "U": -0.3, "O": 0.3},
+                "arm": {"O": 1, "F": 0.25, "U": -0.05},
+                "forearm": {"O": 0.85, "F": 0.5, "U": -0.1},
+                "hand": ({"O": 0.7, "F": 0.7}, {"U": -1}),
+                "spread": 30,
+                "curl": 0,
+            },
+            "maw_hold": {
+                "drop": 0.08,
+                "lean": [("S", -6)],
+                "head": [("S", -16)],
+                "arm": {"O": 0.72, "F": 0.6, "U": -0.1},
+                "forearm": {"F": 0.75, "O": 0.55, "U": 0.2},
+                "hand": ({"U": 0.6, "F": 0.4, "O": 0.5}, {"F": 1}),
+                "spread": 30,
+                "curl": 0,
+            },
+            "bog_lift": {
+                "drop": 0.02,
+                "lean": [("S", -6), ("U", 6)],
+                "arm": {"O": 0.9, "U": -0.3, "F": 0.1},
+                "forearm": {"O": 0.6, "U": -0.3, "F": 0.5},
+                "spread": 20,
+                "R": {"thigh": {"F": 0.6, "U": -0.35, "O": 0.5}, "shin": {"U": -1, "F": 0.05, "O": 0.1}},
+            },
+            "bog_stamp": {
+                "drop": 0.12,
+                "lean": [("S", 10)],
+                "head": [("S", 6)],
+                "arm": {"O": 0.85, "U": -0.45, "F": 0.15},
+                "forearm": {"O": 0.6, "U": -0.6, "F": 0.4},
+                "spread": 26,
+                "curl": 0,
+            },
+            "bog_hold": {
+                "drop": 0.09,
+                "lean": [("S", 8)],
+                "head": [("S", 4)],
+                "arm": {"O": 0.8, "U": -0.55, "F": 0.15},
+                "forearm": {"O": 0.5, "U": -0.7, "F": 0.4},
+            },
+            "beckon_out": {
+                "lean": [("U", 8)],
+                "head": [("S", -4)],
+                "R": {"arm": {"F": 0.75, "O": 0.45, "U": 0.1}, "forearm": {"F": 0.8, "O": 0.3, "U": 0.35}, "hand": ({"F": 0.8, "O": 0.3, "U": 0.3}, {"U": 1}), "spread": 22, "curl": 0},
+            },
+            "beckon_hold": {
+                "lean": [("U", 6)],
+                "R": {"arm": {"F": 0.7, "O": 0.55, "U": 0.05}, "forearm": {"F": 0.75, "O": 0.45, "U": 0.3}, "hand": ({"F": 0.7, "O": 0.5, "U": 0.3}, {"U": 1}), "spread": 18, "curl": 5},
+            },
+            "gulp_rear": {
+                "drop": 0.06,
+                "lean": [("S", -14)],
+                "head": [("S", -18)],
+                "arm": {"O": 0.9, "U": 0.3, "F": 0.2},
+                "forearm": {"O": 0.5, "U": 0.5, "F": 0.6},
+                "hand": ({"U": 0.5, "F": 0.6, "O": 0.3}, {"F": 1}),
+                "spread": 30,
+                "curl": 0,
+            },
+            "gulp_lunge": {
+                "drop": 0.12,
+                "lean": [("S", 24)],
+                "head": [("S", 16)],
+                "arm": {"F": 0.8, "O": 0.5, "U": 0.25},
+                "forearm": {"F": 0.75, "O": -0.35, "U": 0.1},
+                "hand": ({"F": 0.6, "O": -0.6}, {"O": -1}),
+                "spread": 20,
+                "curl": 20,
+            },
+            "gulp_shut": {
+                "drop": 0.08,
+                "lean": [("S", 8)],
+                "arm": {"O": 0.7, "U": -0.55, "F": 0.4},
+                "forearm": {"F": 0.55, "O": -0.05, "U": -0.8},
+                "hand": ({"U": -0.7, "F": 0.5}, {"O": -1}),
+                "spread": 15,
+                "curl": 10,
+            },
+        },
+    },
     "cairn": {
         # The maul rides his right hand (anim_import.py's `attach`); its head starts about two thirds of the way out.
         # Its head is a block with a face at each end, alike: every pose names the face a quarter turn ahead of the haft
@@ -837,6 +1109,9 @@ def set_grip(side, share, elbow):
 
 
 def base_pose(name):
+    # "rest": the rig's rest pose (a clip keyed from nothing, as Chanchu's idle).
+    if name == "rest":
+        return {pb.name: Matrix() for pb in P}
     arm.animation_data.action = actions[name]
     scene.frame_set(int(actions[name].frame_range[0]))
     basis = {pb.name: pb.matrix_basis.copy() for pb in P}

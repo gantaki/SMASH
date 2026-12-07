@@ -74,9 +74,15 @@ the Tadpole before it shields; 40 damage in 2 s coughs a Big Gulp up; once Belly
 
 ## Look
 
-A toad. Portrait, tile and drawn ability icons (Spit Out has its own); the model is a placeholder built in code
-(`apps/client/src/game/render/Units.ts`); four views for a Tripo model are in `art-source/characters/gulp/views/` (no
-bubble or Tadpole on his head, the tongue inside, short legs apart under the belly). The body made from them in Tripo
-is saved raw, not yet cleaned up, keyed or in the game: `art-source/characters/gulp/tripo/gulp_tripo.glb` (rigged
-there with the Mixamo preset, 65 bones with fingers, 26.7 k triangles, over the budget: for `tris`; exported with the
-colour map only). Its back lost most of the black blotches: plain cobalt with faint smudges. No code or Spine effects of his own, shared sounds, no voice.
+A toad. Portrait, tile and drawn ability icons (Spit Out has its own). Animated model `assets/characters/gulp.glb`
+([ADR 0008](../adr/0008-animated-champion-models.md); how it is built: [`MODELS.md`](../MODELS.md)), made from the four
+views in `art-source/characters/gulp/views/` in Tripo (Mixamo rig) and cleaned up by `tools/blender/tripo_rig.py`:
+14 k triangles, a 1024 colour map, 66 bones with the fingers. The rig adds a `Throat` bone under the jaw: the pouch
+swells while his mouth holds something (`THROAT_PUFF` in `Units.ts`); the mouth itself does not open, the model has no
+jaw. A Big Gulp still swells the whole body. Walk and run are Hystrix's, retargeted with the feet planted and the arms
+turned out round the belly; the rest is keyed by hand (`tools/blender/key_clips.py`): a slow breathing idle, the flinch,
+a spit thrown from the chest (Spitball, Spit Out), the tongue lashed out with a lunge of the head, a crouch and spring
+for Belly Flop, a wide-armed stance held while the maw is open, a stamp for the Bog, a beckon for the Tadpole, and the
+lunge and shut of a Big Gulp. His back lost most of the black blotches in Tripo: plain cobalt with faint smudges.
+Where the thumb was cut free of the belly a few tiny holes show up close. No code or Spine effects of his own, shared
+sounds, no voice.
