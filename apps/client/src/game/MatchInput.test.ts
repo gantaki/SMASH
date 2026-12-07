@@ -47,3 +47,17 @@ it("walks the way the screen shows when the view is turned for team 1: W toward 
   input.keyUp("KeyD");
   expect(Object.is(input.read(aim, true).move.x, 0)).toBe(true);
 });
+
+it("drops the presses made during a pause for a lost connection, and keeps walking with what is held", () => {
+  const input = new MatchInput();
+  input.keyDown("KeyD", false);
+  input.keyDown("KeyQ", false);
+  input.keyDown("KeyE", false);
+  input.keyDown("KeyC", false);
+  input.pointer(2, true, 2);
+  input.dropEdges();
+  const after = input.read(aim);
+  expect(after).toMatchObject({ press: [], ex: [], cancel: false, move: { x: 1, z: 0 } });
+  // What is still held stays held (a charge, the primary's hold).
+  expect(after.held).toEqual(expect.arrayContaining(["q", "e", "secondary"]));
+});
