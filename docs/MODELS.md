@@ -56,8 +56,10 @@ grey-blue `#CDD0D8`, 1024×1536 each:
 1. **Front** with `tools/characters/views_gen.py`: the portrait (flattened on white) as image 1, an existing front
    view (`latch/views/front.png`) as image 2 for the style and framing only. The prompt states the palette as strict,
    the A-pose above, and what is changed or left out for the model: a companion, flames, loose strands, a robe or gown
-   down to the floor (shortened to the knee, or trousers instead), anything that hides the gap between the legs. Look
-   at it before the other three: it is what they copy.
+   down to the floor (shortened to the knee, or trousers instead), anything that hides the gap between the legs. Flat
+   facets and hard creases (Senba's origami) come out as loose separate polygons, and small hard details (clasps,
+   buttons) take the face budget: draw folds as solid volumes and leave small details to the texture. Look at it
+   before the other three: it is what they copy.
 2. **Left, back, right** with the same script: the new front as image 1, the portrait as image 2 (for the back of the
    head and costume). Left faces the left edge of the image, right the right edge; what is in a hand stays in the
    same hand in every view (say which).
@@ -78,9 +80,9 @@ grey-blue `#CDD0D8`, 1024×1536 each:
    `*_tripo.glb` through), stripped first of the maps the build never reads:
    `python3 tools/characters/strip_pbr.py <export.glb> art-source/characters/<id>/tripo/<id>_tripo.glb` drops the
    metallic-roughness and normal maps (most of the file: Trill's 26 MB export keeps 7 MB) and copies the mesh, the
-   rig and the colour map byte for byte. Bodies are often handed over in a cloud session, which has nowhere else to
-   back them up, and rigged and keyed in another. A prop made on its own (Trill's Fork, unrigged) is saved beside it
-   as `<prop>_tripo.glb`.
+   rig and the colour map byte for byte; an export with the colour map alone (Chanchu's) is saved as it is. Bodies
+   are often handed over in a cloud session, which has nowhere else to back them up, and rigged and keyed in another.
+   A prop made on its own (Trill's Fork, unrigged) is saved beside it as `<prop>_tripo.glb`.
 
 **From a cloud session, without Tripo Studio.** The cloud environment holds two keys, injected by its proxy (no
 environment variable holds either; a script that wants one gets a placeholder):
