@@ -21,6 +21,9 @@ wind-up also shows on the caster ([GAME_DESIGN.md "Readability rules"](GAME_DESI
 
 ### The kinds
 
+An example marked "(shelved)" is a button no champion plays now, kept with its numbers and its tests in
+`packages/sim/src/testKinds.ts` (lent to a champion for a test with `lend`), for a future champion or a return.
+
 | Kind | What it does (a name in code is a field) | Telegraph | Other fields | Example |
 |---|---|---|---|---|
 | `projectile` | A skill-shot: the first thing it touches takes `onHit`. Pillars, walls, barriers, crates, the arena wall and the orb stop it; it damages what breaks and the orb. It ignores allies unless told otherwise. | A line as wide as its hitbox | `speed`, `range`, `radius`, `visual`, `cratePush`; the options below | Fire Bolt, Axe Throw, Long Quill |
@@ -33,7 +36,7 @@ wind-up also shows on the caster ([GAME_DESIGN.md "Readability rules"](GAME_DESI
 | `firewall` | A stripe across the aim that blocks nothing. Enemies in it take `onTick`. Its owner's shots that cross it are kindled once (`ProjectileSpec.kindled`); its owner's companion that touches it is charged (`CompanionDef.charged`). | The stripe, filling from one end | `maxRange`, `halfLength`, `halfWidth`, `duration`, `tickInterval` | Firewall |
 | `faultLine` | A shock `range` long: everyone within `hitHalfWidth` of the line takes `onHit`, thrown out to their side. Then a furrow opens on the line: solid to bodies on the ground, not to shots, sight, leaps or flight; it cannot be broken. | The line, and an arrow out to each side | `furrow` (`halfWidth`, `duration`, `opensAfter`) | Fault Line |
 | `counter` | A stance: the next direct hit is negated and the attacker within `punishRange` takes `punish`; the caster is then empowered. Ground strikes, burns, zones and slams are not turned. `vault`: it leaps over the attacker instead of punishing. | The PARRY tag | `duration`, `moveMultiplier`, `empowerDuration`, `sendsCompanion` | Counter, Wax Seal, Backflip |
-| `channel` | Pulses `onTick` round the caster while it lasts. Unless `unstoppable`, a stun, a silence or a shove ends it. `allyTick`: statuses on allies inside, the caster included. `feedsCompanion`: feeds its lantern inside. | Its circle round the caster | `duration`, `moveMultiplier`, `tickInterval`, `radius` | Whirlwind, Vigil |
+| `channel` | Pulses `onTick` round the caster while it lasts. Unless `unstoppable`, a stun, a silence or a shove ends it. `allyTick`: statuses on allies inside, the caster included. `feedsCompanion`: feeds its lantern inside. `finale`: what the enemies still inside take when it runs its whole length (nothing when it is stopped). | Its circle round the caster | `duration`, `moveMultiplier`, `tickInterval`, `radius` | Whirlwind, Vigil |
 | `wall` | Raises a wall across the aim for `duration`: blocks both sides, can be broken, is hard to a body thrown into it. One more than `maxActive` crumbles the oldest. | Its footprint, growing | `maxRange`, `halfWidth`, `halfDepth`, `hp` | Raise Wall |
 | `dash` | A charge after a wind-up. The first enemy touched takes `onHit` and is carried to the end and `carry.beyond` further: into something hard a slam, into wood a bump. `charge`: the key held sets the length ([ADR 0027](adr/0027-hold-to-charge.md)). | The path, as wide as the charger, growing with the hold | `minRange`, `maxRange`, `duration`, `carry`, `unstoppable`, `companionPush` | Ram, Landslide |
 | `brace` | Stands still taking nothing (no damage, no control; reads IMMUNE), then hits everyone in `radius`. Walking into it moves the walker. | The burst's area, filling | `duration`, `onHit` | Stoneskin |
@@ -56,9 +59,9 @@ wind-up also shows on the caster ([GAME_DESIGN.md "Readability rules"](GAME_DESI
 | `maw` | A stance with a side: an enemy shot from inside the arc is swallowed into the mouth (the first ends it; with `every`, all). A blow that is not a shot, from inside the arc, is negated and its dealer gets `punish`. No attack or cast; not while the mouth is full. | The arc, thinning out | `duration`, `moveMultiplier`, `halfAngleDeg`, `reach` | Open Wide, Wide Open |
 | `gulp` | Every champion in the cone, friend and foe, is inside the caster for up to `hold`; he swells, is unstoppable and cannot cast. Each tick enemies inside take `enemyTick`, allies get `allyTick`. The button again, or the time, throws the enemies out along the aim (`release`) and sets the allies down (`allyRelease`); `cough` damage taken lets everyone out with nothing more. | The cone | `range`, `halfAngleDeg`, `swell`, `moveMultiplier`, `tickInterval` | Big Gulp |
 | `spit` | The basic attack while the mouth is full (`Champion.mouth.spit`). A caught shot flies on as the spitter's (several: a fan); a crate is thrown; an ally is thrown and lands without a blow; the companion flies as a shot of its own. | A strip to its reach | `spreadDeg`, `crateSpeed`, `ally`, `companion` | Spit Out |
-| `encore` | A shot allies catch; anything solid stops it. The first allied champion it reaches, or its caster's own fork, gets back the button (RMB, Space, Q or E) it used last that is still on cooldown. `onEnemy`: the first enemy reached takes a hit instead. Nothing to give back: `emptyCooldown`. | A line | `speed`, `range`, `radius`, `visual` | Encore |
-| `slowDome` | A circle at the aim point: enemy shots inside fly at `shotSpeed` of their speed, and every `tickInterval` it puts `status` on the enemy champions inside (not a hit). It blocks nothing and hurts nobody. | Its circle | `maxRange`, `radius`, `duration` | Fermata |
-| `rewind` | The caster and every living ally within `radius` go back to where they stood `seconds` ago, and to the health and heal cap they had then if that was more; control and debuffs fall off. Energy and cooldowns are not given back. [ADR 0032](adr/0032-history-in-match-state.md). | Its circle, and a line from each champion to where it will stand | `sampleInterval` | Da Capo |
+| `encore` | A shot allies catch; anything solid stops it. The first allied champion it reaches, or its caster's own fork, gets back the button (RMB, Space, Q or E) it used last that is still on cooldown. `onEnemy`: the first enemy reached takes a hit instead. Nothing to give back: `emptyCooldown`. | A line | `speed`, `range`, `radius`, `visual` | Encore (shelved) |
+| `slowDome` | A circle at the aim point: enemy shots inside fly at `shotSpeed` of their speed, and every `tickInterval` it puts `status` on the enemy champions inside (not a hit). It blocks nothing and hurts nobody. | Its circle | `maxRange`, `radius`, `duration` | Fermata (shelved) |
+| `rewind` | The caster and every living ally within `radius` go back to where they stood `seconds` ago, and to the health and heal cap they had then if that was more; control and debuffs fall off. Energy and cooldowns are not given back. [ADR 0032](adr/0032-history-in-match-state.md). | Its circle, and a line from each champion to where it will stand | `sampleInterval` | Da Capo (shelved) |
 | `heave` | The nearest movable enemy champion in the cone is held overhead for `hold`, helpless, while the carrier is unstoppable. Then it is thrown along the carrier's aim as it is then (`onHit`'s knockback, a slam like any shove). The sweep bats the orb and crates; a miss still costs the energy. | The cone, then the throw's path, filling as the hold runs out | `range`, `halfAngleDeg`, `moveMultiplier` | Heave-Ho |
 
 ### Options on a kind
@@ -76,9 +79,11 @@ What a designer adds to a kind, rather than a kind of its own.
 | `kindled` | What the shot becomes after crossing its owner's firewall. | Fire Bolt, Fireball |
 | `hook` | With `OnHit.pull`: the first enemy hit is dragged to `stopDistance` in front of the caster; a crate is yanked to his feet, the orb pulled in. | Harpoon |
 | `throughCompanion` | What the shot does at its owner's companion: `split` (into shards), `spill`, `feed`, `stamp`, `ring`, `nudge`, `detonate`, `fling` (hooks it as cover and swings it round the caster), `pullCaster` (unused). | Fireball, Mothdust, Hex Candle, Note, Harpoon |
-| `throughAlly` | Passes through an allied champion and puts these statuses on it, once a shot. | Mothdust |
+| `throughAlly` | Passes through an allied champion and puts these statuses on it, once a shot. | none now (Mothdust's regen was) |
 | `allyCooldown` | Passes through an allied champion and moves its running cooldowns on RMB, Space, Q and E forward this many seconds. | Note |
-| `tongue` | Ends at the aim point with a line back to the mouth. An enemy takes its hit; a crate, its own companion or the ally nearest its tip (within `allyRadius`) is swallowed. Not while the mouth is full. | Tongue |
+| `allyHeal` | Passes through an allied champion and heals it this much at once, once a shot (once a volley for a fan with `onePerTarget`). | Mothdust |
+| `stopsOnAlly` | With `allyCooldown` or `throughAlly`: the shot ends on the first allied champion it reaches instead of flying on. | Note |
+| `tongue` | Ends at the aim point with a line back to the mouth. An enemy takes its hit; a crate, its own companion or the ally nearest its tip (within `allyRadius`) is swallowed. Not while the mouth is full. `allyHeal`: the ally it swallows is healed this much at once. | Tongue |
 | `tether` | Sticks to the first thing it meets. Something tall: the caster is pulled to it and perches for up to `perch`. An enemy: its hit, and the caster is pulled to it. `landed`: statuses when that brings it down. | Dragline |
 | `companionEcho` | Its companion, if it lies as cover, fires a volley of its own from there at the same moment. | Quillburst |
 
@@ -90,11 +95,23 @@ What a designer adds to a kind, rather than a kind of its own.
 | `pull` | Drags the target to `stopDistance` from the source. A pull does not slam, unless `slamsIntoCompanion`: a drag that runs into the puller's own companion lying as cover is a slam there. | Harpoon, Gaff's combo |
 | `prolongs` | A status the target already has runs longer, never past its first length. | Fire Bolt |
 | `cutsCooldown` | Off an enemy champion, the dealer waits less for one of its buttons. | Cleave |
+| `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
 | `healsCaster` | Off an enemy champion, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
 | `barbs`, `light` | Stacks of `quills` or `light` on the target. | Hystrix's hits, Moonshard |
 | `ring` | Raises a ring round the target for as long as its `ringed` lasts, a wall to it alone of the given `body`. | Moonring |
 | `sendsCompanion` | Points the champion's hunting companion at whoever it hits. | Axe Throw, Counter |
 | `feedsDoom`, `fillsDoom`, `snuffsDoom` | Feed the same champion's doom, fill it at once, or set it off now. | Drip, Wax Seal, Melt's rise |
+
+**On any kind and on the kinds that reach allies:**
+
+| Option | What it does | Example |
+|---|---|---|
+| `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | Aria |
+| `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside. | Aria, Moonpollen |
+| `target` (`BuffAbility`) | No area: the buff goes at once on the allied champion nearest the cursor within `range`, or on the caster when nobody is nearer (`allyNearCursor` in `state.ts`, the same pick as Rosmar's ride). | Allegro |
+| `takeoff` (`LeapAbility`) | A blow round where the leap starts, before the champion leaves the ground: `radius`, `onHit`, `cratePush`. | Sforzando |
+| `ringsCompanion` (`LeapAbility`) | Landing within this many metres of its own standing companion rings it, as a `ring` shot does. | Flutter |
+| `landing.allies` (`LeapAbility`) | Statuses for allies within the landing's radius, and always for the caster: a support is an ally of its own. | Flutter |
 
 A combo and a charge also live on a kind: `ConeAbility.combo` (every `every`-th swing in a row, hit or miss, lands the
 combo's on-hit; more than `window` seconds without a swing starts the count over: Rosmar's Gaff) and
@@ -131,8 +148,8 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | Status | Tag (rank) | Category | Stacking | What it does | Used by |
 |---|---|---|---|---|---|
 | `stun` | STUN (4) | control | longest | No walking, turning, abilities or basic attack; interrupts | Meteor, Counter's punish, Pounce off a wall, Fold Over, the Snuffer's circle, slams |
-| `sleep` | SLEEP (4) | control | longest | A stun that any damage ends, a burn's tick included; the hit that put it on does not | Lullaby |
-| `fear` | FEAR (4) | control | longest | Walks away from the champion that put it on; no abilities, basic attack or aiming. Champions only | Eyespots |
+| `sleep` | SLEEP (4) | control | longest | A stun that any damage ends, a burn's tick included; the hit that put it on does not | Lullaby, Vigil's end |
+| `fear` | FEAR (4) | control | longest | Walks away from the champion that put it on; no abilities, basic attack or aiming. Champions only | Eyespots (shelved) |
 | `lure` | LURE (4) | control | longest | Walks toward the champion that put it on (to its double, if one is out) and stops there; no abilities, basic attack or aiming. Champions only | Lure |
 | `bubble` | BUBBLE (4) | control | longest | A stun with a shield on the victim: the bubble takes the next `amount` damage. It ends when that is beaten off or its time is up. Champions only | the Tadpole spat at an enemy |
 | `root` | ROOT (3) | control | longest | No walking and no mobility; can still cast. Does not interrupt | the Hound, Maul's heavy blow, Quill Rain, Wire Net, Open Wide's punish, Melt's rise |
@@ -151,11 +168,11 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `weaken` | WEAK (3) | debuff | strongest | Its direct hits take `amount` less off | Wingbeat |
 | `doom` | DOOM (2) | debuff | strongest | When its time runs out, `amount` damage, credited to whoever put it on. Cleansed in time or outlived, nothing ("The candle" above). Champions only | Hex Candle, Short Wick, Wax Seal |
 | `jinx` | JINX (3) | debuff | replace | The next ability its bearer starts (not the basic attack) does not happen: the button goes on the jinx's cooldown, the bearer is silenced, the jinx is spent. Blocks nothing itself. Champions only | Jinx |
-| `lento` | LENTO (2) | debuff | strongest | Every cooldown runs `amount` slower. Holds nobody, so a cleanse takes it off. Champions only | Fermata |
-| `haste` | HASTE (1) | buff | strongest | Move speed × (1 + `amount`) | Overwind, Flutter, Allegro, Presto |
-| `regen` | REGEN (1) | buff | most | Heals `amount` a second in ticks, up to the heal cap. Champions only | Mothdust and Swarm through an ally, the Lantern Moth's light, Vigil, Big Gulp, Blubber |
-| `tempo` | TEMPO (1) | buff | strongest | Every cooldown runs `amount` faster, the basic attack's and the command's too. Champions only | the Fork's hum, Presto |
-| `shield` | none (0) | buff | replace | Absorbs `amount` damage. Not held back by the heal cap. Champions only | Flame Shield, Stoneskin, Repulse, Side Scuttle, Wingbeat, Switch, Pleat, Allegro, Presto, Spit Out, Big Gulp |
+| `lento` | LENTO (2) | debuff | strongest | Every cooldown runs `amount` slower. Holds nobody, so a cleanse takes it off. Champions only | Aria, Tacet, Ritardando |
+| `haste` | HASTE (1) | buff | strongest | Move speed × (1 + `amount`) | Overwind, Flutter, Allegro |
+| `regen` | REGEN (1) | buff | most | Heals `amount` a second in ticks, up to the heal cap. Champions only | the Lantern Moth's light, Vigil, Big Gulp, Blubber |
+| `tempo` | TEMPO (1) | buff | strongest | Every cooldown runs `amount` faster, the basic attack's and the command's too. Champions only | the Fork's hum, Aria |
+| `shield` | none (0) | buff | replace | Absorbs `amount` damage. Not held back by the heal cap. Champions only | Flame Shield, Stoneskin, Repulse, Side Scuttle, Wingbeat, Switch, Pleat, Allegro, Spit Out, Big Gulp |
 | `empowered` | POWER (2) | buff | replace | The next strike with `empoweredOnHit` uses it. Champions only | Counter, Backflip, Broth Steam, Stoneskin, Maul's charge, Dragline and Pounce landings, Frenzy |
 | `unstoppable` | STEADY (3) | buff | longest | Ignores all control, knockback and pull | Big Gulp, Heave-Ho; Whirlwind, Landslide and Stoneskin give the same as actions |
 | `invulnerable` | IMMUNE (3) | buff | longest | No damage, no control, no debuffs | Melt; a brace counts as it |

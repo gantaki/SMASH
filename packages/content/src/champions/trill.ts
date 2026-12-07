@@ -1,5 +1,5 @@
 import { tuningFork } from "../companions.ts";
-import type { BuffAbility, Champion } from "../types.ts";
+import type { Champion, LeapAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
 const VIOLET = "#9b5cff";
@@ -7,43 +7,47 @@ const LILAC = "#d9c4ff";
 const ROSIN = "#f3e2a8";
 
 /**
- * A cricket with a fiddle, a tempo support. His ally's best moment happens twice, and their worst two seconds never
- * happened. The kit is played on cooldowns: he speeds his side's (`tempo`: his Fork's hum, Presto), slows the
- * enemy's (`lento`, inside his Fermata), hurries an ally's along with every Note that passes through them, and gives
- * one button back with an Encore. His damage is low, his one shove is the Fork's pulse (small, and only when a Note
- * rings it), and he has no hard control at all: he is beaten by killing the Fork, by diving him while Flutter and
- * Allegro are down, and by a stun on Da Capo's wind-up.
+ * A cricket with a fiddle, a quick tempo support. He hurries his side along (haste on his leap and his shield, tempo
+ * from his heal and his Fork's hum, a Note that takes time off a friend's cooldowns) and holds the other side back
+ * (Notes and Tacet put time on the enemy's cooldowns, Ritardando stops them for three seconds). One heal, Aria, that has
+ * to be landed; one shield, Allegro, that the cursor puts on whoever it is nearest, himself included. His damage is low
+ * and his shoves are the Fork's pulse and his EX leap: he is beaten by killing the Fork, by diving him while Flutter
+ * and Allegro are down, and by walking out of Aria's circle.
+ *
+ * His first kit (an Encore that gave a button back, a Fermata dome that slowed shots, the Da Capo undo, a Note that
+ * flew on through friends) waits on the shelf, in packages/sim/src/testKinds.ts.
  */
 export const trill: Champion = {
   id: "trill",
   name: "Trill",
   role: "Cricket fiddler · tempo support",
-  blurb: "Speeds his side's cooldowns and slows the enemy's. Encore gives an ally's last button back; Da Capo undoes their last two seconds. 175 health.",
+  blurb: "Hurries his side along: haste, tempo, a shield the cursor puts on a friend, a heal he must land. Puts time on the enemy's cooldowns. 175 health.",
   playable: true,
   stats: { hp: 175, radius: 0.7 },
   color: VIOLET,
   particles: [LILAC, "#3d1f7a"],
   companion: tuningFork,
-  // What he would have to get back for the whole bar: about a health block for his side.
-  bot: { style: "ranged", keepRange: { min: 6, max: 9 }, rewindWorth: 45 },
+  bot: { style: "ranged", keepRange: { min: 6, max: 9 } },
   abilities: {
     primary: {
       kind: "projectile",
       id: "trill.note",
       name: "Note",
-      description: "A note ({11 m}): {9 damage}. Through an ally, it takes {0.5 s} off their running cooldowns. Through the *Fork*, it rings it.",
+      description: "A note ({11 m}): {10 damage}, and the enemy's running cooldowns are {0.25 s} longer. It stops on an ally and takes {0.25 s} off theirs. Through the *Fork*, it rings it.",
       icon: "note",
-      // A shot every 0.55 s: 16.4 damage a second, a little over Phalena's dust (8 was 14.5).
+      // A shot every 0.55 s: 18.2 damage a second, a little over Phalena's dust (14.5).
       cooldown: 0.25,
       castTime: 0.3,
-      castMoveMultiplier: 0.2,
+      castMoveMultiplier: 0.1,
       speed: 30,
       range: 11,
       // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.4,
-      onHit: { damage: 9 },
-      // An ally in the line of fire plays a little faster: every note takes half a second off what they are waiting for.
-      allyCooldown: 0.5,
+      // The tempo both ways: time on the enemy's buttons, time off a friend's (the owner's call: a quarter second each).
+      onHit: { damage: 10, delaysCooldowns: 0.25 },
+      allyCooldown: 0.25,
+      // It hits the friend, it does not pass through: a note for a friend is a note not fired at the enemy.
+      stopsOnAlly: true,
       throughCompanion: { kind: "ring" },
       visual: { core: ROSIN, glow: VIOLET, size: 0.14 },
       cratePush: 1,
@@ -51,92 +55,102 @@ export const trill: Champion = {
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
     },
     secondary: {
-      kind: "encore",
-      id: "trill.encore",
-      name: "Encore",
-      description: "A shot ({12 m}). An ally it reaches gets their last-used button back; the *Fork*, his. None to give: cooldown {3 s}. An enemy: {12 damage}, a fading {30%} [slow], cooldown {5 s}.",
+      kind: "groundAoe",
+      id: "trill.aria",
+      name: "Aria",
+      description: "A chord up to {9 m} away, {2} charges, bursts after {0.35 s} within {2 m}: allies and he heal {12 health} and get [tempo] {50%}; enemies take {8 damage} and [lento] {50%}. Both last {1.5 s}.",
+      // A placeholder until Aria has an icon of its own.
       icon: "encore",
-      cooldown: 11,
+      // Battlerite's support heal: a small circle on charges that has to be landed. A charge comes back in 6 s.
+      cooldown: 6,
+      uses: 2,
+      // With the delay, 0.65 s from the press to the burst: long enough to step out of (content.test.ts).
       castTime: 0.3,
       castMoveMultiplier: 0.6,
-      speed: 32,
-      range: 12,
-      // Wide: it is thrown to a friend, who wants to catch it.
-      radius: 0.4,
-      emptyCooldown: 3,
-      // In a duel there is nobody to give to: it is his blow (Battlerite's Ulric, whose heal turns into one).
-      onEnemy: { onHit: { damage: 12, status: [{ id: "slow", amount: 0.3, duration: 1, fading: true }] }, cooldown: 5 },
-      visual: { core: "#ffffff", glow: ROSIN, size: 0.2 },
+      maxRange: 9,
+      radius: 2,
+      delay: 0.35,
+      onHit: { damage: 8, status: [{ id: "lento", amount: 0.5, duration: 1.5 }] },
+      // "A little heal": 24 health from both charges, inside the heal cap's 40 (rules.healCap).
+      allies: { heal: 12, status: [{ id: "tempo", amount: 0.5, duration: 1.5 }] },
       color: ROSIN,
       sfx: { cast: "windup_fire", fire: "blink", hit: "counter_stance" },
     },
-    mobility: {
-      kind: "leap",
-      id: "trill.flutter",
-      // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
-      immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
-      name: "Flutter",
-      description: "Leaps up to {7 m}, *Immaterial* in the air. Landing within {2 m} of an ally, both get [haste] {25%} for {1.5 s}.",
-      icon: "flutter",
-      cooldown: 7.5,
-      maxRange: 7,
-      duration: 0.5,
-      // No blow where he lands: the circle is only how near an ally has to be.
-      landing: { radius: 2, onHit: { damage: 0 }, allies: [{ id: "haste", amount: 0.25, duration: 1.5 }] },
-      color: VIOLET,
-      sfx: { fire: "blink" },
-    },
-    q: withEx<BuffAbility>(
+    mobility: withEx<LeapAbility>(
       {
-        kind: "buff",
-        id: "trill.allegro",
-        name: "Allegro",
-        description: "Removes control and debuffs from him and allies within {5 m}; they get [haste] {30%} and a [shield] of {20} for {2 s}.",
-        icon: "allegro",
-        cooldown: 9.5,
-        radius: 5,
-        // The shield: a support's team defence, as Battlerite's.
-        status: [{ id: "haste", amount: 0.3, duration: 2 }, { id: "shield", amount: 20, duration: 2 }],
-        cleanse: true,
-        color: LILAC,
-        sfx: { fire: "counter_stance" },
+        kind: "leap",
+        id: "trill.flutter",
+        // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
+        immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
+        name: "Flutter",
+        description: "Leaps up to {7 m}, *Immaterial* in the air. Landing, he and allies within {2 m} get [haste] {25%} for {1.5 s}. Landing within {2 m} of the *Fork* rings it.",
+        icon: "flutter",
+        cooldown: 6,
+        maxRange: 7,
+        duration: 0.5,
+        // No blow where he lands; he is an ally of his own, so the haste is his wherever he comes down.
+        landing: { radius: 2, onHit: { damage: 0 }, allies: [{ id: "haste", amount: 0.25, duration: 1.5 }] },
+        ringsCompanion: 2,
+        color: VIOLET,
+        sfx: { fire: "blink" },
       },
       {
-        id: "trill.allegro.ex",
-        name: "Presto",
-        description: "As *Allegro*, plus [tempo] {30%} for {3 s}: their cooldowns run faster.",
-        status: [
-          { id: "haste", amount: 0.3, duration: 2 },
-          { id: "shield", amount: 20, duration: 2 },
-          { id: "tempo", amount: 0.3, duration: 3 },
-        ],
+        id: "trill.flutter.ex",
+        name: "Sforzando",
+        description: "After a {0.2 s} wind-up, as *Flutter*, but enemies within {2.5 m} of where he takes off take {8 damage} and *Knockback* {3 m}.",
+        // The shove comes as he leaves: the diver on him is thrown off and he is somewhere else. The wind-up is the
+        // shortest a shove is announced with (content.test.ts).
+        castTime: 0.2,
+        castMoveMultiplier: 0.5,
+        takeoff: { radius: 2.5, onHit: { damage: 8, knockback: { distance: 3, duration: 0.2 } }, cratePush: 7 },
+        sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
       },
     ),
+    q: {
+      kind: "buff",
+      id: "trill.allegro",
+      name: "Allegro",
+      description: "On the ally nearest the cursor within {8 m}, or on him: removes control and debuffs, then [haste] {25%} for {1.5 s} and a [shield] of {20} for {2 s}.",
+      icon: "allegro",
+      cooldown: 9.5,
+      radius: 0,
+      // Battlerite's ally shields: no aim to land, the cursor picks the friend (himself when nobody is nearer).
+      target: { range: 8 },
+      status: [{ id: "haste", amount: 0.25, duration: 1.5 }, { id: "shield", amount: 20, duration: 2 }],
+      cleanse: true,
+      color: LILAC,
+      sfx: { fire: "counter_stance" },
+    },
     e: {
-      kind: "slowDome",
-      id: "trill.fermata",
-      name: "Fermata",
-      description: "A dome at a point up to {8 m} away, for {3.5 s}: within {3.5 m}, enemy shots fly at {35%} of their speed and enemies get [lento] {50%}: slower cooldowns.",
+      kind: "projectile",
+      id: "trill.tacet",
+      name: "Tacet",
+      description: "A shot ({10 m}): {8 damage}, a {40%} [slow] for {2 s} and [lento] {50%} for {3 s}: their cooldowns run slower.",
+      // A placeholder until Tacet has an icon of its own.
       icon: "fermata",
-      cooldown: 10,
-      castTime: 0.3,
-      castMoveMultiplier: 0.6,
-      maxRange: 8,
-      radius: 3.5,
-      duration: 3.5,
-      // Control of shots (the control budget's rule 6): a bolt that takes three times as long to arrive is walked round.
-      shotSpeed: 0.35,
-      tickInterval: 0.5,
-      // Put on again every half second, for a little longer than that: step out of the dome and it is soon over.
-      status: [{ id: "lento", amount: 0.5, duration: 0.75 }],
+      cooldown: 9,
+      castTime: 0.35,
+      castMoveMultiplier: 0.2,
+      speed: 34,
+      range: 10,
+      radius: 0.4,
+      // Control without a hold: a slow for the legs and a lento for the buttons (the owner's call: no silence).
+      onHit: {
+        damage: 8,
+        status: [
+          { id: "slow", amount: 0.4, duration: 2 },
+          { id: "lento", amount: 0.5, duration: 3 },
+        ],
+      },
+      visual: { core: "#ffffff", glow: "#5c7a99", size: 0.18 },
       color: "#5c7a99",
-      sfx: { cast: "windup_fire", fire: "counter_stance" },
+      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "counter_stance" },
     },
     companion: {
       kind: "companionCommand",
       id: "trill.fork",
       name: "Fork",
-      description: "Throws the *Fork* up to {9 m}; it stands {6 s}: allies within {4 m} get [tempo] {30%}. A *Note* through it rings it: {6 damage} and *Knockback* {2.5 m} within {3 m}, once per {1.5 s}.",
+      description: "Throws the *Fork* up to {9 m}; it stands {6 s}: allies within {4 m} get [tempo] {30%}. Rung, it pulses: {8 damage} and *Knockback* {3 m} within {3 m}, once per {1.5 s}.",
       icon: "tuningFork",
       cooldown: 13,
       energyCost: 25,
@@ -144,21 +158,33 @@ export const trill: Champion = {
       sfx: { fire: "companion_command" },
     },
     ultimate: {
-      kind: "rewind",
-      id: "trill.daCapo",
-      name: "Da Capo",
-      description: "After a {0.4 s} wind-up, he and allies within {7 m} go back to where they stood {2 s} ago, and to their health then, if higher. Control and debuffs come off.",
+      kind: "projectile",
+      id: "trill.ritardando",
+      name: "Ritardando",
+      description: "After a {0.4 s} wind-up, a broad wave ({12 m}) passes through enemies: {20 damage}, [lento] {100%} for {3 s}, so their cooldowns stop, and a fading {30%} [slow] for {2 s}.",
+      // A placeholder until Ritardando has an icon of its own.
       icon: "daCapo",
       cooldown: 0,
       energyCost: 100,
-      // Long enough to be stopped: a stun or a shove on the wind-up, and the bar is still his.
+      // Long enough to be read and stepped out of: a wave as wide as a corridor, not a shot.
       castTime: 0.4,
       castMoveMultiplier: 0,
-      radius: 7,
-      seconds: 2,
-      sampleInterval: 0.1,
+      speed: 24,
+      range: 12,
+      radius: 1.5,
+      // Through every enemy on its way, the last as hard as the first.
+      pierce: { count: 6, damageLoss: 0 },
+      // His kit hurries his side; the ultimate stops theirs. What was ready stays ready.
+      onHit: {
+        damage: 20,
+        status: [
+          { id: "lento", amount: 1, duration: 3 },
+          { id: "slow", amount: 0.3, duration: 2, fading: true },
+        ],
+      },
+      visual: { core: ROSIN, glow: "#5c7a99", size: 0.5, heavy: true },
       color: ROSIN,
-      sfx: { cast: "ult_cast", fire: "counter_stance" },
+      sfx: { cast: "ult_cast", fire: "counter_stance", hit: "heavy_hit" },
     },
   },
 };

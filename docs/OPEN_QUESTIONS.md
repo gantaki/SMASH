@@ -108,6 +108,13 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
   it (Atrax). The colours of the newer statuses were assigned to be told apart, not approved.
 - **2v2**: a Colosseum or a Maelstrom catches two. Should allies' walls block allies?
 - **More companions per champion**: chosen before the match, or swapped mid-match?
+- **Supports that win a duel** (`GAME_DESIGN.md` §5, "A support heals"): Trill is rebuilt that way, and the last batch
+  predates it (it had him losing 98% to Atrax). Phalena is rebuilt as the healer (Moonpollen on charges, Vigil that
+  ends in a sleep); Chanchu heals through his Tongue and his Tadpole's leftover bubble, his one shove still his one
+  escape (he was at the bottom of the last batch).
+  Is a 12-health circle on two charges, inside the heal cap, enough for a support to outlast a diver?
+- **Time on the enemy's cooldowns** (Trill's Note and Ritardando): does a quarter second a note read at all, and is a
+  three-second freeze from the ultimate too much on a kit that also hastes and heals?
 
 ### Arenas
 

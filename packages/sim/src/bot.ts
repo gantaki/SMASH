@@ -122,6 +122,17 @@ const LANTERN_BEHIND = 1.5;
 const LANTERN_FRESH_FEED = 0.8;
 /** A channel that heals is worth the whole bar when someone of its side inside it could take back this much health (heal cap). */
 const VIGIL_WORTH = 20;
+/**
+ * A heal that has to be landed (GroundAoeAbility.allies) is thrown at a friend, the bot included, who could take back
+ * at least this share of it (heal cap): a charge is not spent on a scratch.
+ */
+const LANDED_HEAL_SHARE = 0.75;
+/** A channel that ends in a sleep is started with the enemy this many meters inside its edge. */
+const VIGIL_DEEP = 2.5;
+/** A shield the cursor puts on a friend (BuffAbility.target) goes on one with an enemy this close (meters), when it is hurt. */
+const SHIELD_THREAT = 3.5;
+/** ...and hurt means below this share of its health. */
+const SHIELD_HURT = 0.8;
 /** A double is sent this far out to the side of the enemy. */
 const DOUBLE_FLANK = 4;
 /** A split double (a step to either side, across the aim): the bot splits facing the enemy, once it is this close. */
@@ -1383,6 +1394,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         case "leap": {
+          // A leap that throws off whoever stands on the bot as it takes off: away from an enemy within its blow,
+          // eagerly when they would be thrown into something solid.
+          if (a.takeoff) {
+            if (blocked(b, "mobility") || d > a.takeoff.radius + p.radius * rules.areaBodyFactor - 0.2) break;
+            const kb = a.takeoff.onHit.knockback;
+            const slam = !!kb && wallBehind(state, b, p, kb.distance);
+            if (rng.next() < (slam ? dt * 8 : dt * 3 * D.rate)) return press(slot, { x: b.x - nx * a.maxRange, z: b.z - nz * a.maxRange }, true);
+            break;
+          }
           // A leap that is off a wall wherever it starts: from where the plain one does not reach, below the cap.
           const base = kitAbility(b, slot);
           if (base?.kind !== "leap" || !a.offWall?.always || ranged || blocked(b, "mobility") || sleeper) break;
@@ -1465,10 +1485,20 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       // channel does not touch it.
       const kb = "onHit" in a ? a.onHit.knockback : undefined;
       const slams = !!kb && (a.kind === "cone" || a.kind === "projectile") && wallBehind(state, b, p, kb.distance);
-      if (!slams && !(a.kind === "channel" && a.allyTick)) continue;
+      // Nor does a heal circle that deals nothing (Moonpollen).
+      const gentle = a.kind === "groundAoe" && !!a.allies && a.onHit.damage <= 0 && !a.onHit.status?.length;
+      if (!slams && !gentle && !(a.kind === "channel" && a.allyTick)) continue;
     }
     switch (a.kind) {
       case "groundAoe": {
+        if (a.allies) {
+          // A heal that has to be landed: at the friend in reach (the bot itself counts) with the most health it would
+          // bring back, led as a shot at them is. Never at the enemy for its little blow.
+          const friends = champions(state).filter((t) => t.team === b.team && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < a.maxRange);
+          const worth = friends.filter((t) => t.healCap - t.hp >= a.allies!.heal * LANDED_HEAL_SHARE).sort((x, y) => y.healCap - y.hp - (x.healCap - x.hp))[0];
+          if (worth && rng.next() < dt * 4 * D.rate) return press(slot, worth === b ? { x: b.x, z: b.z } : leadAim(b, ai, D, worth, timeToHit(a, 0, castScale, speedScale)));
+          break;
+        }
         if (!targetIsEnemy || d > a.maxRange - (slot === "ultimate" ? 0.5 : 0)) break;
         // Another sleep on one still asleep is wasted.
         if (hasStatus(p, "sleep") && a.onHit.status?.some((st) => st.id === "sleep")) break;
@@ -1616,6 +1646,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // A channel that heals: when someone of its side inside it has health a heal would still bring back.
           const worth = champions(state).some((t) => t.team === b.team && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < a.radius && t.healCap - t.hp >= VIGIL_WORTH);
           if (worth && rng.next() < dt * 3 * D.rate) return press(slot, p);
+          // One that ends in a sleep (ChannelAbility.finale): with the enemy well inside, so it cannot walk out in time.
+          if (a.finale && targetIsEnemy && d < a.radius - VIGIL_DEEP && rng.next() < dt * 1.5 * D.rate) return press(slot, p);
           break;
         }
         if (targetIsEnemy && d < a.radius + 0.3) return press(slot, p);
@@ -1679,6 +1711,17 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         }
         // A purge as soon as something holds the bot; any other buff on the way into a fight.
         const afflicted = (t: ChampionUnit) => STATUS_IDS.some((id) => STATUSES[id].category !== "buff" && STATUSES[id].category !== "stance" && hasStatus(t, id));
+        if (a.target) {
+          // On one friend the cursor picks (the bot included): one that is held, or a hurt one with an enemy on top of
+          // it. The aim goes on that friend, so it is the one nearest the cursor.
+          const range = a.target.range;
+          const friends = champions(state).filter((t) => t.team === b.team && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) <= range);
+          const pressed = (t: ChampionUnit) => t.hp < t.maxHp * SHIELD_HURT && champions(state).some((e) => e.team !== b.team && onField(e) && Math.hypot(e.x - t.x, e.z - t.z) < SHIELD_THREAT);
+          const held = a.cleanse ? friends.find(afflicted) : undefined;
+          const on = held ?? friends.find(pressed);
+          if (on && (held || rng.next() < dt * 3 * D.rate)) return press(slot, { x: on.x, z: on.z });
+          break;
+        }
         // (One that reaches its allies purges them too: an ally in its reach that is held counts.)
         const allyHeld = a.radius > 0 && champions(state).some((t) => t.team === b.team && t !== b && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < a.radius && afflicted(t));
         const held = !!a.cleanse && (afflicted(b) || allyHeld);

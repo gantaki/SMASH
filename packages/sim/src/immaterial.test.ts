@@ -125,7 +125,7 @@ describe("immaterial frames (ADR 0047)", () => {
     const ctx = ctxOf(s.state);
     expect(hittables(ctx, p!.team)).not.toContain(g);
     // A ground strike right under it: nothing.
-    s.state.grounds.push({ id: s.state.nextId++, owner: p!.id, team: p!.team, x: g!.x, z: g!.z, radius: 3, delay: 0, t: 0, onHit: { damage: 20, status: [{ id: "stun", duration: 1 }] }, drag: 0, cratePush: 0, falling: false, leaveZone: null, abilityId: "test.strike" });
+    s.state.grounds.push({ id: s.state.nextId++, owner: p!.id, team: p!.team, x: g!.x, z: g!.z, radius: 3, delay: 0, t: 0, onHit: { damage: 20, status: [{ id: "stun", duration: 1 }] }, drag: 0, cratePush: 0, falling: false, leaveZone: null, allies: null, abilityId: "test.strike" });
     const ev = s.run(TICK_DT * 2);
     expect(damageTo(ev, g!)).toBe(0);
     expect(hasStatus(g!, "stun")).toBe(false);

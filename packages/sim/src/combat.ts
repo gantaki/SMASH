@@ -1,7 +1,7 @@
 // Damage, status effects and forced movement. Every hit in the game goes through hurt(). What a shove ends in when it
 // runs into something solid is impact.ts.
 
-import { OBSTACLES, arena, rules, type ObstacleKind, type OnHit } from "@smash/content";
+import { COOLDOWN_SLOTS, OBSTACLES, arena, rules, type ObstacleKind, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
@@ -747,6 +747,10 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   if (onHit.healsCaster && target.kind === "champion") {
     const dealer = creditOf(ctx.state, source ?? undefined);
     if (dealer && dealer.team !== target.team) heal(ctx, dealer, onHit.healsCaster, dealer);
+  }
+  // What the champion it lands on is waiting for comes later (OnHit.delaysCooldowns); what is ready stays ready.
+  if (onHit.delaysCooldowns && target.kind === "champion") {
+    for (const s of COOLDOWN_SLOTS) if (target.cooldowns[s] > 0) target.cooldowns[s] += onHit.delaysCooldowns;
   }
   // Before the shove: a slam it ends in drives in the quill this hit just left, too.
   if (onHit.barbs && !opts.noBarbs) addBarbs(ctx, target, onHit.barbs, source);

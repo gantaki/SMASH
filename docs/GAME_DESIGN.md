@@ -392,13 +392,13 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
 | Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back is answered with a Long Quill (14 damage, 3 m knockback), at most once per 0.6 s |
 | Tala | Shift + LMB | **Fanfire** | The whole drum at once, 6° apart, as one blast: 8 damage, knockback 4.5 m point-blank down to 1.5 m at 8.5 m |
-| Phalena | Shift + LMB | **Swarm** | Five dusts at once, 8° apart; an ally they pass gets regen 6 a second for 2 s |
+| Phalena | Shift + LMB | **Swarm** | Five dusts at once, 8° apart; an ally they pass heals 6, once |
 | Jana | Shift + Q | **Double Bluff** | The Fake Out's hit also leaves a cloud that blinds enemies within 3 m for 2 s |
 | Chanchu | Shift + Q | **Wide Open** | The mouth stays open 1.2 s and swallows every enemy shot, spat back together as a fan |
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
 | Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage, the slow and a 0.7 s stun |
 | Senba | Shift + Q | **Return to Sender** | When the Pleat closes, the shots it swallowed fly back out as hers |
-| Trill | Shift + Q | **Presto** | The Allegro also gives tempo 30% for 3 s |
+| Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 2.5 m take 8 damage and a 3 m knockback |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---
@@ -536,13 +536,13 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Gochu | Pinch Toss | a throw over himself, 2.5 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
 | Tala | Wire Net | a shot: `root` 1 s |
-| Phalena | Eyespots | a shot: `fear` 1.1 s |
+| Phalena | Lullaby | a delayed area: `sleep` 1.8 s, broken by any damage |
 | Jana | Lure | a shot: `lure` 1.2 s, toward her Double |
 | Chanchu | Bog | a delayed area: `slow` and `ground` |
 | Tenebra | Jinx | a shot: `jinx`, ending in a `silence` if they press |
 | Atrax | Silk Spray | a cone: a fading 50% `slow` |
 | Senba | Paper Frog | a delayed area: `frog` 2 s, broken by 20 damage |
-| Trill | Fermata | a dome that slows enemy shots and their cooldowns (`lento`) |
+| Trill | Tacet | a shot: a 40% `slow` 2 s and `lento` 50% 3 s |
 | Rosmar | Tangle | a shot: `ground` 2.5 s and a fading slow |
 
 ### R
@@ -585,7 +585,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Ticker | [Tala](champions/tala.md) | a thrown mine: lies 0.5 s, then runs at the nearest enemy and blows up |
 | Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; its light gives regen, fed by her dust |
 | Double | [Jana](champions/jana.md) | she splits in two where she stands; the copy stands 5 s |
-| Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 5 s in a bubble that takes their damage |
+| Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 5 s in a bubble that takes their damage; what is left of it heals them |
 | Snuffer (flies) | [Tenebra](champions/tenebra.md) | draws a wax circle 3 s: the first enemy to cross its line is stunned |
 | Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
 | Crane (flies) | [Senba](champions/senba.md) | hangs 5 s; a gate under it and a gate where she stood |
@@ -663,6 +663,12 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
   shorter cooldown.
 - **Pick a palette nobody else owns** before any art is made; it also sets the signature `color` in content.
 - **Health** within the range of "Stats"; toughness is paid for in reach, escape or damage.
+- **A support heals, and is an ally of its own.** Every support has at least one button that heals allies, and
+  whatever a support gives "allies" it gives itself too (a heal, a shield, a haste on landing). As in Battlerite, a
+  support can win a duel: a heal on itself, blows of its own, control and its ultimate. Supports lean different ways
+  (heals, shields, control, a fighter's blows, a tank's body), each with its one heal. A heal is a skill shot to be
+  landed, mostly on LMB or RMB and often a small circle on charges (`uses`); a shield or a buff on one friend needs no
+  aim: it goes at once on the ally nearest the cursor, or on the caster when nobody is nearer (`BuffAbility.target`).
 - **Every basic attack gives the kit something to do between cooldowns.** If it is weak by design, it sets up the rest of
   the kit, so the player is never only waiting.
 

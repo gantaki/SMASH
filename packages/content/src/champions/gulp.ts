@@ -81,7 +81,7 @@ export const gulp: Champion = {
       kind: "projectile",
       id: "gulp.tongue",
       name: "Tongue",
-      description: "A tongue ({9 m}). An enemy: {12 damage}, pulled {3 m} toward him; he heals {12 health}. A crate, his *Tadpole* or an ally at its tip is swallowed for up to {4 s} (an ally: {1.5 s}).",
+      description: "A tongue ({9 m}). An enemy: {12 damage}, pulled {3 m} in; he heals {12 health}. An ally at its tip is swallowed for {1.5 s} and heals {15 health}; a crate or his *Tadpole*, for {4 s}.",
       icon: "tongue",
       cooldown: 6,
       castTime: 0.45,
@@ -92,7 +92,8 @@ export const gulp: Champion = {
       // A drag, not a throw: back along the tongue, never past him. (A tug in the sim: something solid on the way is a slam.)
       // It heals him for what it deals: Battlerite's Claw of the Wicked.
       onHit: { damage: 12, knockback: { distance: 3, duration: 0.25, toward: true }, healsCaster: 12 },
-      tongue: { allyRadius: 1.2 },
+      // Either way a heal: his own off an enemy, the ally's when it saves them (then a shield as they are spat out).
+      tongue: { allyRadius: 1.2, allyHeal: 15 },
       visual: { core: "#ff9aa8", glow: "#d9506a", size: 0.2 },
       color: "#ff8fa3",
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
@@ -160,7 +161,7 @@ export const gulp: Champion = {
       kind: "companionCommand",
       id: "gulp.tadpole",
       name: "Tadpole",
-      description: "Rides the ally nearest the cursor (or him) for {5 s}: its bubble, {35 health}, takes their damage. Spat at an enemy: [bubble] for {1.8 s}, a shield of up to {20}.",
+      description: "Rides the ally nearest the cursor, or him, for {5 s}: its {35 health} bubble takes the hits; what is left heals them, up to {15}. Spat at a foe: [bubble] {1.8 s}, shield up to {20}.",
       icon: "tadpole",
       cooldown: 13,
       energyCost: 25,

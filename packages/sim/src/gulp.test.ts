@@ -112,6 +112,7 @@ const place = (u: { x: number; z: number }, x: number, z: number) => {
   u.z = z;
 };
 const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
+const healOf = (ev: SimEvent[], u: { id: number }) => of(ev, "heal").filter((e) => e.unit === u.id).reduce((sum, e) => sum + e.amount, 0);
 const damageTo = (ev: SimEvent[], u: { id: number }) => of(ev, "damage").filter((e) => e.target === u.id).reduce((sum, e) => sum + e.amount, 0);
 
 const mouth = gulp.mouth!;
@@ -279,6 +280,18 @@ describe("Tongue", () => {
     // It can press nothing in there.
     s.press(2, "primary", s.b.x, s.b.z);
     expect(of(s.run(0.1), "castStart")).toHaveLength(0);
+  });
+
+  it("the ally it swallows is healed at once", () => {
+    const s = scene("grakk", "pyra");
+    const ally = s.ally!;
+    place(ally, 4, 4.5);
+    place(s.b, 4, 9);
+    hurt(s.ctx(), ally, 30, s.b);
+    s.press(0, "secondary", 4, 4.5);
+    const ev = s.run(lick(4));
+    expect(ally.inside).toBe(s.a.id);
+    expect(healOf(ev, ally)).toBe(tongue.tongue!.allyHeal);
   });
 
   it("an ally not near the aim point is left alone, however close the tongue passes", () => {
@@ -522,6 +535,34 @@ describe("the Tadpole", () => {
     expect(s.pet.dead).toBe(true);
     expect(s.pet.respawn).toBe(0);
     expect(riderOf(s.state, s.a)).toBeUndefined();
+  });
+
+  it("what is left of its bubble when its time is up heals the host, at most its leftover heal; burst, it heals nobody", () => {
+    const s = scene();
+    place(s.b, 6, -10);
+    hurt(s.ctx(), s.a, 40, s.b);
+    sendTadpole(s, s.a.x, s.a.z);
+    // A few blows the bubble takes for him: what is left (35 - 25) is less than the most it gives back.
+    hurt(s.ctx(), s.a, 25, s.b);
+    expect(s.pet.hp).toBe(tadpole.hp - 25);
+    const hp = s.a.hp;
+    const ev = s.run(ride.duration);
+    expect(riderOf(s.state, s.a)).toBeUndefined();
+    expect(healOf(ev, s.a)).toBe(Math.min(tadpole.hp - 25, ride.leftoverHeal!));
+    expect(s.a.hp).toBe(hp + Math.min(tadpole.hp - 25, ride.leftoverHeal!));
+    // Untouched, it gives back the most, not all its health.
+    s.pet.respawn = 0;
+    s.a.cooldowns.companion = 0;
+    hurt(s.ctx(), s.a, 40, s.b);
+    s.a.healCap = s.a.maxHp;
+    sendTadpole(s, s.a.x, s.a.z);
+    expect(healOf(s.run(ride.duration), s.a)).toBe(ride.leftoverHeal);
+    // Burst by a blow, it is gone with nothing to give.
+    s.a.cooldowns.companion = 0;
+    sendTadpole(s, s.a.x, s.a.z);
+    hurt(s.ctx(), s.a, tadpole.hp + 5, s.b);
+    expect(riderOf(s.state, s.a)).toBeUndefined();
+    expect(healOf(s.run(ride.duration), s.a)).toBe(0);
   });
 
   it("in a 2v2 it rides the ally the cursor is on, and follows it", () => {

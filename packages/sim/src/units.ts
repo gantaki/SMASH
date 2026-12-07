@@ -1,9 +1,9 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
-import { ABILITY_SLOTS, arena, getChampion, rules, type OnHit } from "@smash/content";
+import { ABILITY_SLOTS, arena, getChampion, rules, type AbilitySlot, type OnHit } from "@smash/content";
 import { abilityOf, chargeOf, dashVector, fire, rewindOf, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
-import { feedCompanion, launchCompanion, pushCompanion, ripCompanion } from "./companions.ts";
+import { feedCompanion, launchCompanion, pushCompanion, ringCompanion, ripCompanion } from "./companions.ts";
 import { flingOf, updateYank } from "./fling.ts";
 import { carried, mouthMoveFactor, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
@@ -15,7 +15,7 @@ import { angleDiff } from "./math.ts";
 import { landOnTop, touchDown, updatePerch } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { chargeShareOf, companionOf, enemiesOf, holdCharge, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
+import { chargeShareOf, companionOf, enemiesOf, holdCharge, kitAbility, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -134,10 +134,15 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   }
   damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
-  // Down beside an ally: the two of them (and any other ally in the circle) get what the landing carries for its side.
+  // What the landing carries for its side: the caster (an ally of its own) and every ally in the circle.
   if (a.landing.allies && ctx.state.phase === "fight") {
     const beside = ctx.state.units.filter((t) => t.kind === "champion" && t.team === u.team && t !== u && onField(t) && Math.hypot(t.x - u.x, t.z - u.z) < radius + t.radius * rules.areaBodyFactor);
-    if (beside.length) for (const t of [u, ...beside]) applyStatuses(ctx, t, a.landing.allies, { source: u });
+    for (const t of [u, ...beside]) applyStatuses(ctx, t, a.landing.allies, { source: u });
+  }
+  // Down beside its own standing fork: it rings (LeapAbility.ringsCompanion).
+  if (a.ringsCompanion) {
+    const pet = companionOf(ctx.state, u);
+    if (pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) < a.ringsCompanion + pet.radius) ringCompanion(ctx, u);
   }
   ctx.events.push({ t: "leapLand", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
   if (a.landed) touchDown(ctx, u, landed, a.id);
@@ -538,6 +543,17 @@ function weapon(ctx: Ctx, u: ChampionUnit): void {
   if (w.charge >= a.charges.every - 1e-9 && applyStatus(ctx, u, { id: "empowered", duration: a.charges.hold }, { slot: "primary" })) w.charge = 0;
 }
 
+/**
+ * A button with charges (AbilityCommon.uses) whose clock has run out gets one back, and the clock starts again for
+ * the next one while any is still spent. Whatever ran the clock out (its own time, a Note, a button given back) gives
+ * back one charge.
+ */
+function recharge(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
+  u.spent[slot] -= 1;
+  const a = kitAbility(u, slot);
+  if (u.spent[slot] > 0 && a) u.cooldowns[slot] = a.cooldown * ctx.state.tuning.cooldown;
+}
+
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const { state, dt } = ctx;
   // What changes how fast its cooldowns run (tempo, lento) changes all of them, an EX's own as well.
@@ -545,6 +561,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   for (const s of ABILITY_SLOTS) {
     u.cooldowns[s] = dec(u.cooldowns[s], pace);
     u.exCooldowns[s] = dec(u.exCooldowns[s], pace);
+    if (u.spent[s] > 0 && u.cooldowns[s] <= 0) recharge(ctx, u, s);
   }
   u.recovery = dec(u.recovery, dt);
   u.cancelLock = dec(u.cancelLock, dt);
@@ -664,6 +681,15 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
         ctx.events.push({ t: "channelTick", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
       }
       if (c.time <= 0) {
+        // Run its whole length: what is still inside takes its end (ChannelAbility.finale).
+        if (a.finale) {
+          for (const t of hittables(ctx, u.team)) {
+            const pos = targetPos(ctx, t);
+            if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.finale, u, u.x, u.z);
+          }
+          damageStructuresInArea(ctx, u.x, u.z, a.radius, a.finale.damage);
+          ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
+        }
         u.channel = null;
         ctx.events.push({ t: "channelEnd", unit: u.id });
       }
