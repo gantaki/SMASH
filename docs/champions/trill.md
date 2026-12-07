@@ -66,6 +66,15 @@ round Allegro with Presto (a purge for his whole side, with tempo). Any of them 
 
 No model of his own yet: a placeholder built in code (`render/Units.ts`), a violet cricket upright with long antennae,
 wing cases, jumping legs and a fiddle with its bow. The Fork is a steel tuning fork on a foot with a bead of light that
-swells when it can be rung. He has a portrait, a tile and painted icons for Note, Flutter, Allegro and the Fork; no Spine
-or code effects, sounds (he borrows other champions') or voice of his own. Palette:
-[`ART_STYLE.md` §3](../ART_STYLE.md).
+swells when it can be rung. His model has two arms (what `tripo_rig.py` rigs; the portrait's four
+were dropped) and the Fork in place of the fiddle, on the owner's call: four views in
+`art-source/characters/trill/views/` show it in his left hand, held by the stem with the prongs up, his right hand
+empty (no fiddle, no bow); `views/fork/` is the Fork alone in the same four views. Both are made in Tripo and saved
+raw, not yet cleaned up, keyed or in the game: `art-source/characters/trill/tripo/trill_tripo.glb` (rigged there with
+the Mixamo preset, 65 bones with fingers, 30 k triangles, over the budget: for `tris`) and `fork_tripo.glb` (the
+Fork alone, unrigged, 1 k triangles; its ball came out flattened to the prongs' depth). The body's fork is fused to
+his left hand, its right prong thinner: it is to be cut (`cut`) and the separate Fork put on a helper bone in that
+hand, hidden while the Fork is on the field, and the companion drawn as the same model. He has a
+portrait, a tile and painted icons for Note, Flutter, Allegro and the Fork (Aria, Tacet and Ritardando borrow
+placeholders); no Spine or code effects, sounds
+(he borrows other champions') or voice of his own. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).

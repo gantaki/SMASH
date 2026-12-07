@@ -9,6 +9,7 @@
 # cleaned rig.
 !characters/*/build/*.glb
 !characters/*/tripo/rig.glb
-# Atrax's raw Tripo export (8 MB, rigged with the Mixamo preset, textured) is kept too: it was handed over in a cloud
-# session, which has nowhere else to back it up, and his rig and clips are made in another one.
-!characters/latch/tripo/latch_tripo.glb
+# And a raw Tripo export (rigged with the Mixamo preset, textured; a prop made on its own beside it), stripped of the
+# maps the build never reads by tools/characters/strip_pbr.py (docs/MODELS.md §2): bodies are handed over in a cloud
+# session, which has nowhere else to back them up, and rigged and keyed in another one.
+!characters/*/tripo/*_tripo.glb

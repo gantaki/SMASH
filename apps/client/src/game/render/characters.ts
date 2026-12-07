@@ -10,7 +10,7 @@
 //   `leg_R` (stride, optional); a node named `focus` inside `arm` marks where wind-up glows sit.
 // - Animated (ADR 0008): Meshy's humanoid skeleton and named clips instead of pivots; see ModelAnim.
 
-import { exBaseOf } from "@smash/content";
+import { exBaseOf, type AbilitySlot } from "@smash/content";
 import * as THREE from "three";
 import { gltfLoader } from "./gltf.ts";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
@@ -34,7 +34,9 @@ import type { Gait } from "./animator.ts";
  *   `toss` the one played when it throws it; `clip` is then its wind-up's (the grab). A scurry's clip with `slide` is
  *   a slide on the body (Rosmar's Belly Slide): the model faces the way it goes, the scurry takes that share of the clip
  *   and the rest of it (getting up) plays after it. A strike's `empowered` is the clip its empowered blow swings
- *   instead, fitted to that blow's own wind-up.
+ *   instead, fitted to that blow's own wind-up. A counter's or a melt's clip with `hold` is held for its stance or its
+ *   time under the floor (a model whose counter has no held clip plays its attack motion, as before), and a melt's
+ *   `rise` is the clip played when it comes up.
  *   Abilities not listed play nothing of their own.
  */
 export interface ModelAnim {
@@ -46,6 +48,11 @@ export interface ModelAnim {
   glow?: string;
   gait: Gait;
   abilities: Record<string, string | AbilityClip>;
+  /**
+   * Candles on the model that burn (render/candleFlames.ts): the helper bones on their wicks, and the button whose
+   * ability's colour they are lit in. Tenebra's four, in her Hex Candle's flame.
+   */
+  flames?: { bones: readonly string[]; slot: AbilitySlot };
 }
 
 export interface AbilityClip {
@@ -56,6 +63,8 @@ export interface AbilityClip {
   carry?: string;
   toss?: string;
   slide?: number;
+  /** A melt's: the clip played as it rises out of the floor. */
+  rise?: string;
   /** The clip of the empowered blow (a strike pressed while `empowered`: the charged Maul), with its own strike. */
   empowered?: { clip: string; strike: number };
 }
@@ -297,6 +306,40 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Blubber: he tenses his fat, fists in to his belly and elbows wide, his whole body swelling with a wobble (the
         // hips' and spine's scale): the read from above is his silhouette growing.
         "haul.blubber": "blubber",
+      },
+    },
+  },
+  wick: {
+    swingAxis: "x",
+    anim: {
+      // Wax with no legs (wick_rig.py, Tripo's rig thrown away): the leg chains are two lobes of the puddle she stands
+      // in, the hat and the four candles ride bones of their own. Clips keyed as functions of time (wick_clips.py): an
+      // idle that sways and drips, a glide whose lobes ooze ahead in turn (the gaits are set, not measured: nothing is
+      // planted), a flinch. Her casting hand is the right.
+      weapon: "RightHand",
+      gait: { walk: 2.2, run: 6.6 },
+      // The candles on her hat and shoulders burn in her Hex Candle's flame (wick_rig.py's helper bones on the wicks).
+      flames: { bones: ["CandleHatL", "CandleHatR", "CandleShoulderL", "CandleShoulderR"], slot: "secondary" },
+      abilities: {
+        // Measured with clip_review.py. Drip: the right hand drawn up by her chest, pinched round the drop, flicked out
+        // ahead at 0.45, the fingers snapping open.
+        "wick.drip": { clip: "drip", strike: 0.45 },
+        // Hex Candle (and its EX): the right hand reaches up to the candle on her brim and pinches its flame, draws it
+        // back past her head with the body twisted away (the telegraph) and throws it overhand at 0.55.
+        "wick.hexCandle": { clip: "hex", strike: 0.55 },
+        // Jinx: the left hand drawn in by her shoulder, then jabbed out ahead at 0.45, one finger pointing.
+        "wick.jinx": { clip: "jinx", strike: 0.45 },
+        // Wax Seal: hands brought together before her chest and held for the stance, like a candle.
+        "wick.waxSeal": { clip: "seal", hold: true },
+        // Melt: slumps into the heap, arms laid out on it, held under the floor (the view flattens the body too); out
+        // of it she bursts up, arms wide, and settles.
+        "wick.melt": { clip: "melt", hold: true, rise: "rise" },
+        // Snuffer: no wind-up, so the clip plays in 0.55 s: the right hand swept open toward where it goes, then pinched
+        // shut as a candle is snuffed.
+        "wick.snuffer": "snuff",
+        // Effigy: both hands lifted high, fingers hooked like a puppeteer's (the wind-up), then thrust down ahead at
+        // 0.55 as the effigy rises before her.
+        "wick.effigy": { clip: "effigy", strike: 0.55 },
       },
     },
   },

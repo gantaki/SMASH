@@ -69,6 +69,14 @@ length, where the Pleat only shields; read the shaded side of a Fold Over and wa
 
 Portrait and select tile in `assets/art/portraits/fold.webp` and `assets/art/tiles/fold.webp`; painted ability icons
 in `assets/art/abilities/`. The model is a placeholder built in code after the portrait: a figure folded out of paper
-with no person inside, a crane's head on a long neck, a pleated peach and cream robe, sleeves that are folded wings.
+with no person inside, a crane's head on a long neck, a pleated peach and cream robe, sleeves that are folded wings. Her model is drawn in four views in `art-source/characters/fold/views/cloth/`, made
+after a first set (a faceted paper robe) came out of Tripo as loose separate polygons with its faces spent on the
+clasps: the origami is left to her head alone (a crane's head of about a dozen large planes), below it a soft peach
+kimono jacket to mid-thigh with fold lines printed on it, a charcoal obi, slim charcoal trousers, cream cloth shoes,
+smooth paper hands; no clasps, no ribbon loop behind the head, no crane in hand (a set kept all paper, in solid
+volumes of card, was drawn beside it and not used). The body made from it in Tripo is saved raw, not yet cleaned up,
+keyed or in the game: `art-source/characters/fold/tripo/fold_tripo.glb` (rigged there with the Mixamo preset, 65
+bones with fingers, 20.6 k triangles, over the budget: for `tris`). The printed cranes were mostly lost; the fold
+lines stayed.
 Plain ring telegraphs for the gates and the crease. A frog is shown by its tag and motes: the model is not turned into
 a frog. No effects, sounds or voice of her own (borrowed sounds).
