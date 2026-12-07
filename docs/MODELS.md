@@ -74,7 +74,13 @@ grey-blue `#CDD0D8`, 1024×1536 each:
 3. **Rig in Tripo with the Mixamo skeleton preset.** Any other preset has other bone names, which `tripo_rig.py`
    does not know. Generate no animations: none is used.
 4. **Export** as GLB with the rig and the texture (PBR off or on: only the colour map is kept).
-5. Save it as `art-source/characters/<id>/tripo/<id>_tripo.glb` (git-ignored, like every source mesh).
+5. Save it as `art-source/characters/<id>/tripo/<id>_tripo.glb`. It is kept in git (`art-source/.gitignore` lets
+   `*_tripo.glb` through), stripped first of the maps the build never reads:
+   `python3 tools/characters/strip_pbr.py <export.glb> art-source/characters/<id>/tripo/<id>_tripo.glb` drops the
+   metallic-roughness and normal maps (most of the file: Trill's 26 MB export keeps 7 MB) and copies the mesh, the
+   rig and the colour map byte for byte. Bodies are often handed over in a cloud session, which has nowhere else to
+   back them up, and rigged and keyed in another. A prop made on its own (Trill's Fork, unrigged) is saved beside it
+   as `<prop>_tripo.glb`.
 
 **From a cloud session, without Tripo Studio.** The cloud environment holds two keys, injected by its proxy (no
 environment variable holds either; a script that wants one gets a placeholder):
@@ -251,8 +257,8 @@ Then update the "Look" section of the champion's page in `docs/champions/` (what
 ## 8. Rebuilding
 
 The commands from the source in order, with the intermediate builds in a scratch folder (`$S`). The rig and the
-finished unpacked build are committed (`art-source/characters/<id>/tripo/rig.glb`, `.../build/<id>.glb`); the raw
-Tripo mesh is not (tens of megabytes), so the first command needs it from wherever it is backed up.
+finished unpacked build are committed (`art-source/characters/<id>/tripo/rig.glb`, `.../build/<id>.glb`), and so is
+the raw Tripo export, stripped (§2 step 5); a body made before that rule has its raw mesh wherever it is backed up.
 
 ```bash
 blender -b --factory-startup --python tools/blender/tripo_rig.py -- <id> art-source/characters/<id>/tripo/<id>_tripo.glb art-source/characters/<id>/tripo/rig.glb
