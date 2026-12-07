@@ -683,7 +683,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 | Phalena | Moth of the lantern · support | Lantern Moth | Art | [phalena](champions/phalena.md) |
 | Jana | Magpie harlequin · skirmisher | Double | First draft; animated model | [jana](champions/jana.md) |
 | Chanchu | Toad swallower · support | Tadpole | First draft; placeholder model | [chanchu](champions/chanchu.md) |
-| Tenebra | Candle witch · hexer | Snuffer | First draft; placeholder model | [tenebra](champions/tenebra.md) |
+| Tenebra | Candle witch · hexer | Snuffer | First draft; animated model | [tenebra](champions/tenebra.md) |
 | Atrax | Spider-masked assassin · melee | Grapple Stake | First draft; placeholder model | [atrax](champions/atrax.md) |
 | Senba | Origami sorceress · control of space | Crane | First draft; placeholder model | [senba](champions/senba.md) |
 | Trill | Cricket fiddler · tempo support | Fork | First draft; placeholder model | [trill](champions/trill.md) |
