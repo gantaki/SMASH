@@ -585,7 +585,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Ticker | [Tala](champions/tala.md) | a thrown mine: lies 0.5 s, then runs at the nearest enemy and blows up |
 | Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; its light gives regen, fed by her dust |
 | Double | [Jana](champions/jana.md) | she splits in two where she stands; the copy stands 5 s |
-| Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 5 s in a bubble that takes their damage |
+| Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 5 s in a bubble that takes their damage; what is left of it heals them |
 | Snuffer (flies) | [Tenebra](champions/tenebra.md) | draws a wax circle 3 s: the first enemy to cross its line is stunned |
 | Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
 | Crane (flies) | [Senba](champions/senba.md) | hangs 5 s; a gate under it and a gate where she stood |

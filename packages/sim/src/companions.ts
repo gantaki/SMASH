@@ -415,7 +415,12 @@ export const riderOf = (state: MatchState, host: ChampionUnit): CompanionUnit | 
 function ride(ctx: Ctx, c: CompanionUnit): void {
   const host = c.inside >= 0 ? unitById(ctx.state, c.inside) : undefined;
   c.modeTime -= ctx.dt;
-  if (!host || host.dead || c.modeTime <= 0) return leave(ctx, c);
+  if (!host || host.dead || c.modeTime <= 0) {
+    // Its time up on a host still standing: what is left of the bubble heals it (the ride command's leftoverHeal).
+    const cmd = companionDef(ctx.state, c).command;
+    if (host && !host.dead && c.modeTime <= 0 && cmd.kind === "ride" && cmd.leftoverHeal) heal(ctx, host, Math.min(c.hp, cmd.leftoverHeal), unitById(ctx.state, c.owner) ?? null);
+    return leave(ctx, c);
+  }
   c.x = host.x;
   c.z = host.z;
   c.face = host.face;

@@ -437,7 +437,11 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    * champion's own companion, is swallowed; so is the allied champion nearest the point it ends at, within
    * `allyRadius` of it. It cannot be started while the mouth is full.
    */
-  tongue?: { allyRadius: number };
+  tongue?: {
+    allyRadius: number;
+    /** The ally it swallows is healed this much at once (held back by the heal cap, rules.healCap). */
+    allyHeal?: number;
+  };
   /** The shot is a line that reels its caster in to what it sticks to (TetherSpec). */
   tether?: TetherSpec;
   /**
@@ -1355,7 +1359,17 @@ export type CompanionCommand =
    * for `bubble.duration`, with a shield of the health it had left, at most `bubble.maxShield`, and is spent (it
    * leaves the field without the penalty of a death). Spat at an ally, it rides that ally for the time it had left.
    */
-  | { kind: "ride"; maxRange: number; duration: number; bubble: { duration: number; maxShield: number } }
+  | {
+      kind: "ride";
+      maxRange: number;
+      duration: number;
+      bubble: { duration: number; maxShield: number };
+      /**
+       * When its time on a host is up (not when it is burst or taken off), what is left of its health heals the host,
+       * at most this much: a guard nobody broke is health back (Chanchu's Tadpole).
+       */
+      leftoverHeal?: number;
+    }
   /**
    * Flies to the point and draws a circle of `radius` on the floor under it: `closeTime` seconds to close (drawn
    * filling: whoever walks out meanwhile is free), then it stands for `duration`. The first enemy champion that crosses

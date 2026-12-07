@@ -322,7 +322,8 @@ export const tadpole: CompanionDef = {
   flying: true,
   follow: { angleDeg: 140, distance: 1.4 },
   attack: { kind: "none" },
-  command: { kind: "ride", maxRange: 10, duration: 5, bubble: { duration: 1.8, maxShield: 20 } },
+  // A ride that ran its whole time with health left gives up to 15 of it back to the host as health.
+  command: { kind: "ride", maxRange: 10, duration: 5, bubble: { duration: 1.8, maxShield: 20 }, leftoverHeal: 15 },
   color: "#aeeaff",
 };
 

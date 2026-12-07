@@ -588,7 +588,7 @@ export interface Projectile {
   shove: number;
   shoved: number[];
   /** A tongue (ProjectileAbility.tongue): what it swallows on its way and at its tip (mouth.ts). */
-  tongue?: { allyRadius: number };
+  tongue?: { allyRadius: number; allyHeal?: number };
   /**
    * A rider spat out by its owner (SpitAbility.companion): the health it has and the seconds it has left to ride.
    * Passing an allied champion, it settles on it; anything else that ends the shot spends it.
