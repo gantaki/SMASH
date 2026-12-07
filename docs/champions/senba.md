@@ -69,9 +69,11 @@ length, where the Pleat only shields; read the shaded side of a Fold Over and wa
 
 Portrait and select tile in `assets/art/portraits/fold.webp` and `assets/art/tiles/fold.webp`; painted ability icons
 in `assets/art/abilities/`. The model is a placeholder built in code after the portrait: a figure folded out of paper
-with no person inside, a crane's head on a long neck, a pleated peach and cream robe, sleeves that are folded wings. Four views for a Tripo model are in `art-source/characters/fold/views/`: the robe cut to
-the knee over slim folded paper legs, the sleeves to the elbow, no crane in hand. They are to be drawn again before a
-model is made: from her straight, flat-faceted forms Tripo built the robe as separate loose polygons and spent its
-face budget on the clasps.
+with no person inside, a crane's head on a long neck, a pleated peach and cream robe, sleeves that are folded wings. Four views for a Tripo model are in `art-source/characters/fold/views/`, drawn again
+after her first set (a faceted paper robe) came out of Tripo as loose separate polygons with its faces spent on the
+clasps, in two sets to choose between: `cloth/`, the origami left to her head alone (a crane's head of about a dozen
+large planes), a soft peach kimono jacket to mid-thigh with cranes and fold lines printed on it, a charcoal obi,
+slim trousers, cloth shoes; and `paper/`, still all paper but a few solid volumes of thick card, the creases only
+painted. Both: no clasps, no ribbon loop behind the head, the sleeves to the elbow, legs apart, no crane in hand.
 Plain ring telegraphs for the gates and the crease. A frog is shown by its tag and motes: the model is not turned into
 a frog. No effects, sounds or voice of her own (borrowed sounds).
