@@ -9,11 +9,13 @@ import {
   SERVER_CHANNELS,
   decode,
   type ClientMessage,
+  type DropReport,
   type NetInput,
   type PeerControlMessage,
   type ServerMessage,
 } from "@smash/protocol";
 import type { MatchLink, NetCounters } from "./p2p.ts";
+import { ATTEMPT_TIMEOUT_MS, CLIENT_CLOSE, SilenceWatch, reconnectDelay, withinGrace } from "./reconnect.ts";
 
 /** The game server of the production build: the Fly.io app `smash-chr4pg` (fly.toml). */
 export const HOSTED_GAME_SERVER = "wss://smash-chr4pg.fly.dev" + PLAY_PATH;
@@ -50,18 +52,39 @@ class Listeners<T> {
 }
 
 export interface ServerConnectionEvents {
-  /** The socket is open and the server said who we are. */
+  /** The socket is open and the server said who we are: a new player (a resume from storage that was refused too). */
   welcome(playerId: string): void;
+  /** The server gave this connection back its seat (after a drop, or from a page loaded again): we are `playerId`. */
+  resumed(playerId: string): void;
+  /** The connection was lost with a seat held: trying to take it back. `welcome`/`resumed` or `closed` follows. */
+  reconnecting(): void;
   /** Anything about the room (room, left, matchStart, chat, error). */
   message(msg: ServerMessage): void;
-  /** The socket closed (the server went away, or we left). */
+  /** The connection is gone for good (the server went away, the seat could not be taken back, or we left). */
   closed(): void;
   /** A round trip measured, in milliseconds. */
   ping(ms: number): void;
 }
 
+export interface ServerConnectionOptions {
+  /** Come back as the player of this token (kept by a page loaded again) instead of saying hello as a new one. */
+  resumeToken?: string;
+  /** Whether the player holds a seat (it is in a room): a lost connection is then taken back, else just closed. */
+  holdsSeat(): boolean;
+  /** The match the page has, 0 for none: said when the seat is taken back. */
+  matchId(): number;
+}
+
+type Phase = "connecting" | "open" | "reconnecting" | "closed";
+
+/**
+ * One player's connection to the game server. If it drops while the player holds a seat, it opens new sockets until
+ * the server gives the seat back (`resume`, ADR 0055) or holds it no longer, and the same `link` carries the match on:
+ * the game never sees the connection change, only a full snapshot after the gap.
+ */
 export class ServerConnection {
-  private readonly ws: WebSocket;
+  private ws: WebSocket | null = null;
+  private phase: Phase = "connecting";
   private pc: RTCPeerConnection | null = null;
   private inputDc: RTCDataChannel | null = null;
   private snapDc: RTCDataChannel | null = null;
@@ -71,20 +94,69 @@ export class ServerConnection {
   private readonly counters: NetCounters = { snapsOut: 0, snapBytesOut: 0, snapsIn: 0, snapBytesIn: 0, snapBuffered: 0 };
   private pingTimer = 0;
   private pingSeq = 0;
-  private closed = false;
+  /** The seat's token: from the first welcome, or the one kept by a page loaded again. */
+  private seatToken: string | null = null;
+  /** The token this connection is taking a seat back with, while it does. */
+  private resuming: { token: string; fromStorage: boolean } | null = null;
+  /** The id and token the server gave this socket in its welcome: this page's own if a resume from storage is refused. */
+  private freshId = "";
+  private freshToken: string | null = null;
+  /** What was seen of the drop, sent with the resume for the server's log. */
+  private report: DropReport = {};
+  private lostAt = 0;
+  private attempts = 0;
+  private retryTimer = 0;
+  private attemptTimer = 0;
+  private hiddenSince: number | null = null;
+  private readonly watch = new SilenceWatch(performance.now());
+  private watchTimer = 0;
+  /** The last match this page said it had loaded: said again on a resume, in case the first was lost with the socket. */
+  private loadedMatch = 0;
+  private readonly onVisibility = () => {
+    if (document.hidden) {
+      this.hiddenSince ??= performance.now();
+      return;
+    }
+    this.hiddenSince = null;
+    // Back on the tab: a connection lost meanwhile is tried at once, not at the throttled timer's next beat.
+    if (this.phase === "reconnecting") this.attemptNow();
+  };
+  private readonly onOnline = () => {
+    if (this.phase === "reconnecting") this.attemptNow();
+  };
+  private readonly onOffline = () => {
+    if (this.phase === "reconnecting") this.report.wentOffline = true;
+  };
   /** What a running match is given (Game.ts). */
   readonly link: MatchLink;
 
-  constructor(url: string, private readonly name: string, private readonly on: ServerConnectionEvents) {
-    this.ws = new WebSocket(url);
-    this.ws.onmessage = (ev) => typeof ev.data === "string" && this.receive(ev.data);
-    this.ws.onclose = () => this.shutdown(true);
-    this.ws.onerror = () => this.ws.close();
+  constructor(
+    private readonly url: string,
+    private readonly name: string,
+    private readonly on: ServerConnectionEvents,
+    private readonly opts: ServerConnectionOptions,
+  ) {
+    if (opts.resumeToken) {
+      this.seatToken = opts.resumeToken;
+      this.resuming = { token: opts.resumeToken, fromStorage: true };
+      this.report = { reloaded: true };
+    }
+    this.hiddenSince = document.hidden ? performance.now() : null;
+    document.addEventListener("visibilitychange", this.onVisibility);
+    window.addEventListener("online", this.onOnline);
+    window.addEventListener("offline", this.onOffline);
+    this.watchTimer = window.setInterval(() => this.checkSilence(), 1000);
     this.link = this.makeLink();
+    this.openSocket();
   }
 
   get open(): boolean {
-    return !this.closed && this.ws.readyState === WebSocket.OPEN;
+    return this.phase === "open" && this.ws?.readyState === WebSocket.OPEN;
+  }
+
+  /** The seat's token, once the server has given one: kept by the page so a reload can come back (reconnect.ts). */
+  get token(): string | null {
+    return this.seatToken;
   }
 
   /** The match goes over the data channels (UDP) now. */
@@ -92,27 +164,119 @@ export class ServerConnection {
     return this.inputDc?.readyState === "open" && this.snapDc?.readyState === "open";
   }
 
+  /** Sent only while the server knows this socket as the player: not while a seat is being taken back. */
   send(msg: ClientMessage): void {
-    if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+    if (this.phase === "open") this.sendRaw(msg);
   }
 
+  private sendRaw(msg: ClientMessage): void {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+  }
+
+  /** Leaves on purpose: the server frees the seat at once. */
   close(): void {
-    if (this.closed) return;
-    this.send({ t: "leave" });
+    if (this.phase === "closed") return;
+    if (this.phase === "open") this.send({ t: "leave" });
     this.shutdown(false);
-    this.ws.close();
   }
 
-  private shutdown(notify: boolean): void {
-    if (this.closed) return;
-    this.closed = true;
-    window.clearInterval(this.pingTimer);
-    for (const dc of [this.inputDc, this.snapDc]) dc?.close();
-    this.pc?.close();
-    this.pc = this.inputDc = this.snapDc = null;
+  /** The page goes away in a match: the socket closes without leaving, so the seat is held for a reload to take back. */
+  drop(): void {
+    this.shutdown(false, CLIENT_CLOSE.pageLeft);
+  }
+
+  private openSocket(): void {
+    const ws = new WebSocket(this.url);
+    this.ws = ws;
+    ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
+      this.watch.heard(performance.now());
+      if (typeof ev.data === "string") this.receive(ev.data);
+    };
+    ws.onclose = (ev) => {
+      if (this.ws === ws) this.socketLost(ev.code);
+    };
+    ws.onerror = () => ws.close();
+  }
+
+  /** The socket closed (or the watchdog gave up on it). */
+  private socketLost(code: number): void {
+    const ws = this.ws;
+    this.ws = null;
+    if (ws) {
+      ws.onmessage = ws.onclose = ws.onerror = null;
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) ws.close(CLIENT_CLOSE.silent);
+    }
+    window.clearTimeout(this.attemptTimer);
+    this.stopPing();
+    this.closePeer();
+    if (this.phase === "closed") return;
+    if (this.phase === "open" && this.seatToken && this.opts.holdsSeat()) {
+      const now = performance.now();
+      this.phase = "reconnecting";
+      this.lostAt = Date.now();
+      this.attempts = 0;
+      this.report = { closeCode: code, hidden: document.hidden, ...(this.hiddenSince !== null ? { hiddenMs: Math.round(now - this.hiddenSince) } : {}) };
+      this.resuming = { token: this.seatToken, fromStorage: false };
+      this.on.reconnecting();
+      this.scheduleAttempt();
+      return;
+    }
+    if (this.phase === "reconnecting") return this.scheduleAttempt();
+    this.shutdown(true);
+  }
+
+  private scheduleAttempt(): void {
+    // Wall clock: the server's wait goes on while this page is hidden and its timers are slowed.
+    if (!withinGrace(this.lostAt, Date.now())) return this.shutdown(true);
+    window.clearTimeout(this.retryTimer);
+    this.retryTimer = window.setTimeout(() => this.attemptNow(), reconnectDelay(this.attempts));
+  }
+
+  private attemptNow(): void {
+    window.clearTimeout(this.retryTimer);
+    if (this.phase !== "reconnecting" || this.ws) return;
+    if (!withinGrace(this.lostAt, Date.now())) return this.shutdown(true);
+    this.report.attempt = this.attempts++;
+    this.openSocket();
+    const ws = this.ws;
+    // A network that does not answer leaves a socket connecting for a long time: the next attempt goes instead.
+    this.attemptTimer = window.setTimeout(() => {
+      if (this.ws === ws && this.phase === "reconnecting") this.socketLost(CLIENT_CLOSE.silent);
+    }, ATTEMPT_TIMEOUT_MS);
+  }
+
+  private checkSilence(): void {
+    if (this.phase !== "open" || !this.ws) return;
+    if (this.watch.check(performance.now(), !document.hidden)) this.socketLost(CLIENT_CLOSE.silent);
+  }
+
+  private shutdown(notify: boolean, code = 1000): void {
+    if (this.phase === "closed") return;
+    this.phase = "closed";
+    window.clearInterval(this.watchTimer);
+    window.clearTimeout(this.retryTimer);
+    window.clearTimeout(this.attemptTimer);
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    window.removeEventListener("online", this.onOnline);
+    window.removeEventListener("offline", this.onOffline);
+    this.stopPing();
+    const ws = this.ws;
+    this.ws = null;
+    if (ws) {
+      ws.onmessage = ws.onclose = ws.onerror = null;
+      ws.close(code);
+    }
+    this.closePeer();
     this.control.clear();
     this.snaps.clear();
     if (notify) this.on.closed();
+  }
+
+  private closePeer(): void {
+    for (const dc of [this.inputDc, this.snapDc]) dc?.close();
+    this.pc?.close();
+    this.pc = this.inputDc = this.snapDc = null;
   }
 
   private receive(raw: string): void {
@@ -120,9 +284,38 @@ export class ServerConnection {
     if (!msg) return;
     switch (msg.t) {
       case "welcome":
-        this.send({ t: "hello", version: PROTOCOL_VERSION, name: this.name });
+        this.freshId = msg.playerId;
+        this.freshToken = typeof msg.token === "string" ? msg.token : null;
+        if (this.resuming) {
+          this.sendRaw({ t: "resume", version: PROTOCOL_VERSION, token: this.resuming.token, matchId: this.opts.matchId(), report: this.report });
+          return;
+        }
+        this.seatToken = this.freshToken;
+        return this.greet();
+      case "resumed":
+        if (!this.resuming) return;
+        window.clearTimeout(this.attemptTimer);
+        this.resuming = null;
+        this.phase = "open";
+        this.attempts = 0;
         this.startPing();
-        this.on.welcome(msg.playerId);
+        // The fight's start was said while the socket was down: said again (the server takes it once).
+        if (this.loadedMatch && this.loadedMatch === this.opts.matchId()) this.send({ t: "loaded", matchId: this.loadedMatch });
+        this.on.resumed(msg.playerId);
+        return;
+      case "error":
+        if (msg.code === "resume_failed" && this.resuming) {
+          const fromStorage = this.resuming.fromStorage;
+          this.resuming = null;
+          // A page loaded again whose seat is gone carries on as a new player (it joins its room afresh)…
+          if (fromStorage) {
+            this.seatToken = this.freshToken;
+            return this.greet();
+          }
+          // …a connection lost in a room whose seat is gone has nothing to come back to.
+          return this.shutdown(true);
+        }
+        this.on.message(msg);
         return;
       case "rtc":
         void this.rtc(msg);
@@ -141,8 +334,17 @@ export class ServerConnection {
     }
   }
 
+  /** Says hello as a new player. */
+  private greet(): void {
+    this.phase = "open";
+    this.send({ t: "hello", version: PROTOCOL_VERSION, name: this.name });
+    this.startPing();
+    this.on.welcome(this.freshId);
+  }
+
   /** The server offers a WebRTC connection; we answer. A browser that cannot keeps the match on the WebSocket. */
   private async rtc(msg: Extract<ServerMessage, { t: "rtc" }>): Promise<void> {
+    if (this.phase !== "open") return;
     try {
       if (msg.sdp && msg.type === "offer") {
         this.pc?.close();
@@ -156,10 +358,12 @@ export class ServerConnection {
         });
         this.snapDc = pc.createDataChannel(SERVER_CHANNELS.snap.label, { negotiated: true, id: SERVER_CHANNELS.snap.id, ordered: true });
         this.inputDc.onmessage = (ev) => {
+          this.watch.heard(performance.now());
           const m = typeof ev.data === "string" ? decode<ServerMessage>(ev.data) : null;
           if (m?.t === "pong") this.pong(m.sentAt);
         };
         this.snapDc.onmessage = (ev) => {
+          this.watch.heard(performance.now());
           if (typeof ev.data !== "string" || ev.data.length > MAX_SNAP_CHARS) return;
           try {
             this.snapArrived(JSON.parse(ev.data) as GameSnapshot, ev.data.length);
@@ -201,8 +405,14 @@ export class ServerConnection {
       }
       this.send(msg);
     };
+    this.stopPing();
     ping();
     this.pingTimer = window.setInterval(ping, 2000);
+  }
+
+  private stopPing(): void {
+    window.clearInterval(this.pingTimer);
+    this.pingTimer = 0;
   }
 
   private pong(sentAt: unknown): void {
@@ -213,6 +423,7 @@ export class ServerConnection {
   private makeLink(): MatchLink {
     return {
       sendControl: (msg) => {
+        if (msg.t === "loaded") this.loadedMatch = msg.matchId;
         if (msg.t === "loaded" || msg.t === "resync") this.send({ t: msg.t, matchId: msg.matchId });
       },
       onControl: (fn) => this.control.on(fn),

@@ -41,15 +41,21 @@ export class Room {
   private difficulty: BotDifficulty = "normal";
   matchId = 0;
   playing = false;
+  /** Players whose connection dropped, and when (on the server's clock, ms) their seat stops being held (ADR 0055). */
+  private readonly awayUntil = new Map<PlayerId, number>();
 
   constructor(readonly code: string, public hostId: PlayerId) {}
 
-  state(): RoomState {
+  /** `now`: the server's clock (ms), to say how long an away player's seat is still held. */
+  state(now = 0): RoomState {
     return {
       code: this.code,
       hostId: this.hostId,
       mode: this.mode,
-      players: this.players.map((p) => ({ ...p })),
+      players: this.players.map((p) => {
+        const until = this.awayUntil.get(p.id);
+        return until === undefined ? { ...p } : { ...p, away: Math.max(0, until - now) };
+      }),
       matchId: this.matchId,
       playing: this.playing,
     };
@@ -77,10 +83,26 @@ export class Room {
     return null;
   }
 
+  /** The player's connection dropped (`until`: when its seat stops being held), or it is back (null). */
+  setAway(id: PlayerId, until: number | null): void {
+    if (!this.has(id)) return;
+    if (until === null) this.awayUntil.delete(id);
+    else {
+      this.awayUntil.set(id, until);
+      // Nobody starts a match with a player who is not there.
+      for (const p of this.players) p.ready = p.rematch = false;
+    }
+  }
+
+  isAway(id: PlayerId): boolean {
+    return this.awayUntil.has(id);
+  }
+
   /** The player leaves; the next one in becomes the host. Everyone's ready is taken back. */
   remove(id: PlayerId): void {
     const at = this.players.findIndex((p) => p.id === id);
     if (at < 0) return;
+    this.awayUntil.delete(id);
     this.players.splice(at, 1);
     if (this.hostId === id && this.players[0]) this.hostId = this.players[0].id;
     for (const p of this.players) p.ready = p.rematch = false;
@@ -145,7 +167,7 @@ export class Room {
   }
 
   private canStart(flag: "ready" | "rematch"): boolean {
-    return !this.playing && this.players.length === ROOM_CAPACITY && this.players.every((p) => p[flag]);
+    return !this.playing && this.awayUntil.size === 0 && this.players.length === ROOM_CAPACITY && this.players.every((p) => p[flag]);
   }
 
   private applySettings(settings: RoomSettings): void {

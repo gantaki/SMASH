@@ -2942,6 +2942,22 @@ a,
 .net-status.disconnected {
   color: var(--fire);
 }
+/* Over the fight while a connection is being taken back (ui/NetBanner.tsx): clicks go through to the game. */
+.net-banner {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgba(20, 14, 10, 0.82);
+  border: 1px solid rgba(255, 201, 60, 0.45);
+  color: var(--gold);
+  font-size: 14px;
+  pointer-events: none;
+  white-space: nowrap;
+}
 .share {
   margin: 0;
   font-size: 12px;

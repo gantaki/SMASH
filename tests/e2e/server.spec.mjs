@@ -2,12 +2,19 @@ import { expect, test } from "@playwright/test";
 
 // Online play on the authoritative game server (ADR 0051): the server runs the match, each player predicts its own
 // champion and follows the server's snapshots, over WebRTC data channels on UDP, or over the WebSocket without them.
+// A connection that drops comes back to its seat (ADR 0055).
 
-async function openClient(browser, baseURL, errors, { webrtc = true } = {}) {
+/** A page's connections to the game server, routed through the test so it can cut them: `{ page, server }` sides. */
+const playSockets = new WeakMap();
+
+async function openClient(browser, baseURL, errors, { webrtc = true, routePlay = false } = {}) {
   const context = await browser.newContext({ baseURL, reducedMotion: "reduce", deviceScaleFactor: 0.5, viewport: { width: 800, height: 600 } });
   // A browser (or a network) where WebRTC does not get through: the match must go over the WebSocket.
   if (!webrtc) await context.addInitScript(() => (window.RTCPeerConnection = undefined));
+  const sockets = [];
+  if (routePlay) await context.routeWebSocket(/\/play$/, (ws) => void sockets.push({ page: ws, server: ws.connectToServer() }));
   const page = await context.newPage();
+  playSockets.set(page, sockets);
   page.on("pageerror", (error) => errors.push(error.stack ?? error.message));
   page.setDefaultTimeout(30_000);
   return page;
@@ -44,13 +51,37 @@ async function checkControls(actor, observer, slot) {
   await observer.waitForFunction((id) => window.__smash.state.units.find((u) => u.slot === id).cooldowns.q > 0, slot);
 }
 
+/**
+ * The guest's connection dies under it without the server hearing of it (a network gone): the guest opens a new one,
+ * takes its seat back, and plays on from a full snapshot. Then the guest's page is loaded again mid-fight: the other
+ * player is told it waits for it, and it comes back into the same match.
+ */
+async function dropAndReturn(host, guest) {
+  const sockets = playSockets.get(guest);
+  const before = sockets.length;
+  await sockets.at(-1).page.close({ code: 4999, reason: "test: the network dropped" });
+  await expect.poll(() => sockets.length).toBeGreaterThan(before);
+  await expect(guest.locator(".net-banner")).toHaveCount(0);
+  await guest.waitForFunction(() => window.__smash.state.phase === "fight");
+  await checkControls(guest, host, 1);
+
+  await guest.reload({ waitUntil: "domcontentloaded" });
+  await expect(host.locator(".net-banner")).toContainText("Opponent lost the connection");
+  await guest.waitForFunction(() => !document.querySelector(".loading") || document.querySelector(".loading.gate"), null, { timeout: 90_000 });
+  if (await guest.locator(".loading.gate").count()) await guest.mouse.click(10, 10);
+  await waitForFight(guest);
+  expect(await guest.evaluate(() => window.__smash.viewerSlot)).toBe(1);
+  await expect(host.locator(".net-banner")).toHaveCount(0);
+  await checkControls(guest, host, 1);
+}
+
 async function duel(browser, playwright, baseURL, testInfo, path) {
   const secondBrowser = await playwright.chromium.launch(testInfo.project.use.launchOptions);
   const errors = [];
   const webrtc = path === "udp";
   try {
     const host = await openClient(browser, baseURL, errors, { webrtc });
-    const guest = await openClient(secondBrowser, baseURL, errors, { webrtc });
+    const guest = await openClient(secondBrowser, baseURL, errors, { webrtc, routePlay: true });
     await openMenu(host, "/");
     await host.getByRole("button", { name: "Online", exact: true }).click();
     await host.getByRole("button", { name: "Create room" }).click();
@@ -66,6 +97,7 @@ async function duel(browser, playwright, baseURL, testInfo, path) {
     }
     await checkControls(host, guest, 0);
     await checkControls(guest, host, 1);
+    await dropAndReturn(host, guest);
 
     // The match is the server's: a tab that gets no frames holds nobody else up.
     await host.evaluate(() => {
@@ -75,9 +107,11 @@ async function duel(browser, playwright, baseURL, testInfo, path) {
     const start = await guest.evaluate(() => window.__smash.state.tick);
     await guest.waitForFunction((t) => window.__smash.state.tick > t + 60, start);
 
-    // A player that leaves ends the match for the other.
+    // A player whose tab is gone: the other is told it waits for it, and once the server gives the seat up
+    // (RESUME_GRACE_MS) the match is over for it.
     await host.context().close();
-    await expect(guest.getByRole("heading", { name: "Opponent disconnected" })).toBeVisible();
+    await expect(guest.locator(".net-banner")).toContainText("Opponent lost the connection");
+    await expect(guest.getByRole("heading", { name: "Opponent disconnected" })).toBeVisible({ timeout: 45_000 });
     expect(errors).toEqual([]);
   } finally {
     await secondBrowser.close();

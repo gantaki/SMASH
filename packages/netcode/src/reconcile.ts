@@ -119,6 +119,15 @@ export class MatchHost {
     this.remoteInputs[slot]?.push(raw);
   }
 
+  /**
+   * The player of a remote slot starts its commands over (a page loaded again counts them from 1): what came before
+   * is forgotten, and the champion stands still, aiming where it aimed, until the first new command.
+   */
+  resetInput(slot: number): void {
+    if (!this.remoteInputs[slot]) return;
+    this.remoteInputs[slot] = new RemoteInputBuffer(this.cfg.matchId, { ...championOfSlot(this.state, slot).aim });
+  }
+
   /** The last command played and those waiting, by slot (null where no command comes over the network). */
   acks(): GameSnapshot["inputAcks"] {
     return this.remoteInputs.map((buffer) => buffer?.acknowledgement ?? null);
@@ -151,6 +160,14 @@ export class SnapshotStream {
   /** The recipient missed a snapshot (it asked with `resync`): the next one is full. */
   requestFull(): void {
     this.lastSent = null;
+  }
+
+  /** A full snapshot of the state as it is, whatever the tick: for a player back after its match ended (ADR 0055). */
+  fullNow(state: MatchState, inputAcks: GameSnapshot["inputAcks"]): GameSnapshot {
+    this.pendingEvents.length = 0;
+    this.lastSent = structuredClone(state);
+    this.lastSentTick = state.tick;
+    return { matchId: this.matchId, tick: state.tick, base: -1, inputAcks, state: allFields(state), events: [] };
   }
 
   /**

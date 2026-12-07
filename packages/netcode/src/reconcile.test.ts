@@ -6,6 +6,7 @@ import { championOfSlot, championOfTeam, champions, createRng, emptyInput, setSt
 import {
   GuestSession,
   HostSession,
+  MatchHost,
   guestSlotOf,
   pickCoopBots,
   type GameSnapshot,
@@ -309,6 +310,26 @@ describe("netcode reconciliation", () => {
     }
 
     expect(guestEventCount).toBe(hostEventCount);
+  });
+});
+
+describe("a remote player starting its commands over", () => {
+  it("takes commands counted from 1 again after resetInput, and none before it", () => {
+    const host = new MatchHost(CFG);
+    let seq = 0;
+    for (let i = 0; i < 30; i++) {
+      host.pushInput(1, toNetInput(CFG.matchId, ++seq, moveInput(1, 0)));
+      host.step();
+    }
+    expect(host.acks()[1]?.seq).toBe(30);
+    // A page loaded again counts from 1: refused until the slot starts over.
+    host.pushInput(1, toNetInput(CFG.matchId, 1, moveInput(-1, 0)));
+    expect(host.acks()[1]?.queueDepth).toBe(0);
+    host.resetInput(1);
+    expect(host.acks()[1]).toEqual({ seq: 0, queueDepth: 0 });
+    host.pushInput(1, toNetInput(CFG.matchId, 1, moveInput(-1, 0)));
+    host.step();
+    expect(host.acks()[1]?.seq).toBe(1);
   });
 });
 

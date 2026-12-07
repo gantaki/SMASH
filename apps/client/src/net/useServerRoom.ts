@@ -8,6 +8,7 @@ import { isBotDifficulty, isRoomCode, sanitizeChatPacket, type ChatPacket, type 
 import { tKey } from "../i18n/t.ts";
 import type { ActiveOnlineMatch } from "./p2p.ts";
 import { EMPTY_REMATCH, isPlayableChampionId, type RematchState } from "./rematch.ts";
+import { forgetSeat, loadSeat, saveSeat } from "./reconnect.ts";
 import { runningTimeout } from "./runningTimeout.ts";
 import { SERVER_PEER_ID, ServerConnection, gameServerUrl } from "./serverLink.ts";
 import { codeFromUrl, type OnlineRoomHandle, type OnlinePlayer, type OnlineStatus, type RoomError } from "./useOnlineRoom.ts";
@@ -64,6 +65,8 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   const [activeMatch, setActiveMatch, activeMatchRef] = useRoomState<ActiveOnlineMatch | null>(null);
   const [rematchState, setRematchState, rematchRef] = useRoomState<RematchState>(EMPTY_REMATCH);
   const [error, setError] = useState<RoomError | null>(null);
+  /** Our connection dropped and is being taken back (ADR 0055): the match goes on meanwhile. */
+  const [reconnecting, setReconnecting] = useState(false);
 
   const connRef = useRef<ServerConnection | null>(null);
   const playerIdRef = useRef<string | null>(null);
@@ -94,6 +97,8 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
       connRef.current = null;
       playerIdRef.current = null;
       conn?.close();
+      forgetSeat();
+      setReconnecting(false);
       resetRoom();
       if (resetUrl && location.pathname.startsWith("/r/")) history.replaceState(null, "", "/");
     },
@@ -112,10 +117,20 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
       setCode(room.code);
       history.replaceState(null, "", `/r/${room.code}`);
     }
+    // Kept for a reload (or a tab the browser discarded) to take the seat back.
+    const token = connRef.current?.token;
+    if (token) saveSeat({ token, code: room.code });
     setRole(room.hostId === myId ? "host" : "guest");
     setModeState(room.mode);
     setMe({ ...meRef.current, champion: mine.champion, ready: mine.ready });
-    setOpponent(other && { id: other.id, name: other.name, champion: other.champion, ready: other.ready });
+    setOpponent(other && {
+      id: other.id,
+      name: other.name,
+      champion: other.champion,
+      ready: other.ready,
+      // The server holds its seat this much longer: counted down on our own clock.
+      ...(typeof other.away === "number" ? { awayUntil: performance.now() + other.away } : {}),
+    });
     if (other) setStatus("connected");
     else if (prev && prev.players.length > 1) {
       // The other player left: a match in progress cannot go on (the server has stopped it).
@@ -177,9 +192,12 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     [applyRoom, resetRoom, teardown],
   );
 
-  /** Opens a connection to the server and, once it has welcomed us, says what we came for. */
+  /**
+   * Opens a connection to the server and, once it has welcomed us, says what we came for. `resumeToken`: a seat kept
+   * by this tab before it was loaded again: taken back if the server still holds it (`first` is then not needed).
+   */
   const connect = useCallback(
-    (first: (conn: ServerConnection) => void, pendingCode: string | null) => {
+    (first: (conn: ServerConnection) => void, pendingCode: string | null, resumeToken?: string) => {
       teardown(false);
       setError(null);
       setStatus("waiting");
@@ -194,10 +212,25 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
           playerIdRef.current = playerId;
           first(conn);
         },
+        resumed: (playerId) => {
+          if (connRef.current !== conn) return;
+          welcomed = true;
+          cancelTimeout();
+          playerIdRef.current = playerId;
+          setReconnecting(false);
+          setError(null);
+        },
+        reconnecting: () => {
+          if (connRef.current !== conn) return;
+          setReconnecting(true);
+          clearPing();
+        },
         message: (msg) => onMessage(conn, msg),
         closed: () => {
           if (connRef.current !== conn) return;
           connRef.current = null;
+          forgetSeat();
+          setReconnecting(false);
           const hadMatch = activeMatchRef.current !== null;
           setError({ text: welcomed ? tKey("Lost the connection to the game server.") : tKey("Could not reach the game server. Try again in a minute.") });
           if (hadMatch) {
@@ -213,6 +246,10 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
           // During a match the HUD shows the ping itself, so <App /> does not re-render every two seconds.
           if (!activeMatchRef.current) setPingMs(ms);
         },
+      }, {
+        resumeToken,
+        holdsSeat: () => roomRef.current !== null,
+        matchId: () => activeMatchRef.current?.matchId ?? 0,
       });
       connRef.current = conn;
       // Running time, not the wall clock: a page still loading on a slow device must not give up on a server that
@@ -256,15 +293,26 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     if (autoJoined.current) return;
     autoJoined.current = true;
     const urlCode = codeFromUrl();
-    if (urlCode) joinRoom(urlCode, meRef.current.champion);
-  }, [joinRoom]);
+    if (!urlCode) return;
+    // This tab was in the room before it was loaded again (a reload, or a tab the browser discarded): its seat first.
+    const seat = loadSeat(urlCode);
+    if (seat) {
+      const champion = meRef.current.champion;
+      connect((conn) => conn.send({ t: "join", code: urlCode, champion }), urlCode, seat.token);
+    } else joinRoom(urlCode, meRef.current.champion);
+  }, [connect, joinRoom]);
 
-  // The socket closes with the tab (the server sees it at once and frees the room).
+  // The socket closes with the tab. Out of a match the room is left at once; in one, the seat is held for a reload
+  // to take back (ADR 0055), so a page reloaded mid-fight does not lose it.
   useEffect(() => {
     const onUnload = () => {
       const conn = connRef.current;
       connRef.current = null;
-      conn?.close();
+      if (activeMatchRef.current) conn?.drop();
+      else {
+        conn?.close();
+        forgetSeat();
+      }
     };
     window.addEventListener("beforeunload", onUnload);
     return () => {
@@ -357,6 +405,7 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     setPingListener,
     setChatListener,
     sendChat,
+    reconnecting,
     transport: "server",
   };
 }

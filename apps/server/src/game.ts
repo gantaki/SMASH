@@ -2,10 +2,14 @@
 // Each player also gets a WebRTC connection to the server (peer.ts) once it says hello: the match's traffic goes
 // over its data channels on UDP when they are open, and over the WebSocket when they are not.
 //
+// A dropped connection does not end the player's part (ADR 0055): its seat in the room and in the match is held for
+// RESUME_GRACE_MS, and a new connection that shows the player's secret token (`resume`) takes it back. Every drop,
+// return and seat given up is logged with what is known of why (the close code, the heartbeat, the client's report).
+//
 // Transport-free: a player's socket and peer come in as interfaces, so the tests drive it without a network.
 
-import { sanitizeChatPacket, chatReaches, createChatLimiter, decode, PROTOCOL_VERSION, sanitizePlayerName } from "@smash/protocol";
-import type { ClientMessage, PlayerId, ServerErrorCode, ServerMessage } from "@smash/protocol";
+import { sanitizeChatPacket, chatReaches, createChatLimiter, decode, PROTOCOL_VERSION, RESUME_GRACE_MS, sanitizePlayerName } from "@smash/protocol";
+import type { ClientMessage, DropReport, PlayerId, ServerErrorCode, ServerMessage } from "@smash/protocol";
 import type { GameSnapshot } from "@smash/netcode";
 import { ServerMatch, type MatchPlayerLink } from "./match.ts";
 import { RoomRegistry, type Room } from "./room.ts";
@@ -17,6 +21,20 @@ export interface PlayerSocket {
   /** Bytes handed to the socket and not yet sent. */
   bufferedAmount(): number;
   close(): void;
+}
+
+/** How a player's WebSocket closed, as far as the server can tell (index.ts). */
+export interface CloseInfo {
+  /** The close code (1000 normal, 1001 the page went away, 1006 no closing handshake: a network drop). */
+  code?: number;
+  /** The server's heartbeat gave up on it: no answer to a ping for a whole beat. */
+  heartbeat?: boolean;
+}
+
+/** What a player's connection hands on to the server: its messages, and its close. */
+export interface PlayerConnection {
+  receive(text: string): void;
+  close(info?: CloseInfo): void;
 }
 
 /** What the server needs of a player's WebRTC connection (peer.ts). */
@@ -54,6 +72,14 @@ export interface GameServerOptions {
   makePeer?: PeerFactory;
   /** A match started or ended: the caller runs the loop only while there are matches. */
   onMatchesChanged?: (count: number) => void;
+  /** The clock, in milliseconds (index.ts: the wall clock; the tests: their own). */
+  now?: () => number;
+  /** Runs `fn` after `ms` milliseconds unless the returned function is called first (index.ts: setTimeout). */
+  schedule?: (ms: number, fn: () => void) => () => void;
+  /** A player's secret resume token: unguessable (index.ts: crypto's random bytes). */
+  newToken?: () => string;
+  /** One line of the server's log: what happened, and what is known of it (index.ts writes it as JSON). */
+  log?: (event: string, fields: Record<string, unknown>) => void;
 }
 
 class Player implements MatchPlayerLink {
@@ -61,18 +87,30 @@ class Player implements MatchPlayerLink {
   greeted = false;
   peer: PlayerPeer | null = null;
   readonly chat = createChatLimiter();
+  /** Null while the player is away (its connection dropped, its seat held). */
+  socket: PlayerSocket | null;
+  connectedAt: number;
+  lastHeardAt: number;
+  /** When the connection dropped, while the player is away. */
+  awaySince: number | null = null;
+  /** Gives the seat up when the wait is over; called off when the player is back. */
+  cancelGrace: () => void = () => {};
 
-  constructor(readonly id: PlayerId, private readonly socket: PlayerSocket, private readonly traffic: Traffic) {}
+  constructor(readonly id: PlayerId, readonly token: string, socket: PlayerSocket, private readonly traffic: Traffic, now: number) {
+    this.socket = socket;
+    this.connectedAt = this.lastHeardAt = now;
+  }
 
   send(msg: ServerMessage): void {
     try {
-      this.socket.send(JSON.stringify(msg));
+      this.socket?.send(JSON.stringify(msg));
     } catch {
       // The socket is closing; its close handler cleans up.
     }
   }
 
   sendSnapshot(snap: GameSnapshot): void {
+    if (!this.socket) return;
     const json = JSON.stringify(snap);
     if (this.peer?.isOpen && this.peer.sendSnap(json)) return this.count("udp", json.length);
     this.count("tcp", json.length);
@@ -90,6 +128,7 @@ class Player implements MatchPlayerLink {
   }
 
   canSendSnapshot(): boolean {
+    if (!this.socket) return false;
     if (this.peer?.isOpen) return this.peer.canSendSnap();
     return this.socket.bufferedAmount() <= WS_SNAP_BACKLOG_BYTES;
   }
@@ -97,18 +136,37 @@ class Player implements MatchPlayerLink {
   sendGo(matchId: number): void {
     this.send({ t: "go", matchId });
   }
+}
 
-  close(): void {
-    this.peer?.close();
-    this.peer = null;
-    this.socket.close();
-  }
+/** A default resume token from `randomInt` (tests); the server passes crypto's. */
+const tokenFrom = (randomInt: (n: number) => number) => () => Array.from({ length: 4 }, () => randomInt(2 ** 30).toString(36)).join("");
+
+/** A client's drop report, cut to the fields the log takes and to sane values. */
+function cleanReport(raw: unknown): DropReport {
+  if (typeof raw !== "object" || raw === null) return {};
+  const r = raw as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(Math.round(v), 1e9)) : undefined);
+  const out: DropReport = {};
+  if (num(r.closeCode) !== undefined) out.closeCode = num(r.closeCode);
+  if (typeof r.hidden === "boolean") out.hidden = r.hidden;
+  if (num(r.hiddenMs) !== undefined) out.hiddenMs = num(r.hiddenMs);
+  if (typeof r.wentOffline === "boolean") out.wentOffline = r.wentOffline;
+  if (num(r.attempt) !== undefined) out.attempt = num(r.attempt);
+  if (typeof r.reloaded === "boolean") out.reloaded = r.reloaded;
+  return out;
 }
 
 export class GameServer {
   private readonly rooms: RoomRegistry;
   private readonly players = new Map<PlayerId, Player>();
+  private readonly byToken = new Map<string, Player>();
+  private readonly now: () => number;
+  private readonly schedule: (ms: number, fn: () => void) => () => void;
+  private readonly newToken: () => string;
+  private readonly log: (event: string, fields: Record<string, unknown>) => void;
   private readonly matches = new Map<Room, ServerMatch>();
+  /** Each room's last match once it was played out, until the next starts: shown to a player back after its end. */
+  private readonly ended = new Map<Room, ServerMatch>();
   private nextId = 1;
   private readonly traffic: Traffic = {
     snapshots: { udp: 0, tcp: 0 },
@@ -118,9 +176,18 @@ export class GameServer {
   /** Totals of the matches that are over; the running ones are added when asked (stats). */
   private readonly finished = { played: 0, abandoned: 0, ticks: 0, droppedTicks: 0, inputStarved: 0 };
   private matchesStarted = 0;
+  /** Connections lost and taken back since the server started (the metrics). */
+  private readonly returns = { dropped: 0, resumed: 0, expired: 0 };
 
   constructor(private readonly opts: GameServerOptions) {
     this.rooms = new RoomRegistry(opts.randomInt);
+    this.now = opts.now ?? (() => Date.now());
+    this.schedule = opts.schedule ?? ((ms, fn) => {
+      const id = setTimeout(fn, ms);
+      return () => clearTimeout(id);
+    });
+    this.newToken = opts.newToken ?? tokenFrom(opts.randomInt);
+    this.log = opts.log ?? (() => {});
   }
 
   /** What the health check reports: what is happening now. */
@@ -137,10 +204,14 @@ export class GameServer {
     };
   }
 
-  /** Players by where they are: in a running match over UDP or over TCP, or not in one (a lobby, a menu). */
-  playerPaths(): Record<"udp" | "tcp" | "lobby", number> {
-    const out = { udp: 0, tcp: 0, lobby: 0 };
+  /** Players by where they are: in a running match over UDP or over TCP, not in one (a lobby, a menu), or away. */
+  playerPaths(): Record<"udp" | "tcp" | "lobby" | "away", number> {
+    const out = { udp: 0, tcp: 0, lobby: 0, away: 0 };
     for (const p of this.players.values()) {
+      if (!p.socket) {
+        out.away++;
+        continue;
+      }
       const room = this.rooms.roomOf(p.id);
       const match = room && this.matches.get(room);
       if (!match?.running) out.lobby++;
@@ -151,7 +222,7 @@ export class GameServer {
 
   /** Running totals since the server started, the matches in progress included: they only ever grow. */
   totals() {
-    const t = { ...this.finished, started: this.matchesStarted, traffic: this.traffic };
+    const t = { ...this.finished, started: this.matchesStarted, traffic: this.traffic, returns: { ...this.returns } };
     for (const m of this.matches.values()) {
       t.ticks += m.ticks;
       t.droppedTicks += m.droppedTicks;
@@ -174,15 +245,27 @@ export class GameServer {
     return this.matches.size;
   }
 
-  /** A player connected: returns what its socket hands on (messages, close). */
-  connect(socket: PlayerSocket): { receive(text: string): void; close(): void } {
+  /**
+   * A player connected: returns what its socket hands on (messages, close). The connection starts as a new player;
+   * a `resume` on it makes it the connection of the player it names, so `conn.player` can change.
+   */
+  connect(socket: PlayerSocket): PlayerConnection {
     const id = `p${this.nextId++}-${this.opts.randomInt(1e9).toString(36)}`;
-    const player = new Player(id, socket, this.traffic);
+    const token = this.newToken();
+    const player = new Player(id, token, socket, this.traffic, this.now());
     this.players.set(id, player);
-    player.send({ t: "welcome", playerId: id, version: PROTOCOL_VERSION });
+    this.byToken.set(token, player);
+    player.send({ t: "welcome", playerId: id, version: PROTOCOL_VERSION, token });
+    const conn = { player, socket };
     return {
-      receive: (text) => this.receive(player, text),
-      close: () => this.disconnect(player),
+      receive: (text) => {
+        conn.player.lastHeardAt = this.now();
+        this.receive(conn.player, text, false, conn);
+      },
+      // A connection whose player has moved on to a newer one closes without a word.
+      close: (info) => {
+        if (conn.player.socket === socket) this.dropped(conn.player, info ?? {});
+      },
     };
   }
 
@@ -191,12 +274,13 @@ export class GameServer {
     for (const match of [...this.matches.values()]) match.advance(seconds);
   }
 
-  private receive(player: Player, text: string, viaPeer = false): void {
+  private receive(player: Player, text: string, viaPeer = false, conn?: { player: Player; socket: PlayerSocket }): void {
     if (text.length > MAX_MESSAGE_CHARS) return;
     const msg = decode<ClientMessage>(text);
     if (!msg) return this.error(player, "bad_message", "Unreadable message");
     // Only the match's own traffic may come over the data channel.
     if (viaPeer && msg.t !== "in" && msg.t !== "ping") return;
+    if (msg.t === "resume") return conn ? this.resume(conn, msg) : undefined;
     if (!player.greeted && msg.t !== "hello") return this.error(player, "bad_message", "Say hello first");
 
     switch (msg.t) {
@@ -207,11 +291,7 @@ export class GameServer {
         player.name = sanitizePlayerName(msg.name);
         if (!player.greeted) {
           player.greeted = true;
-          player.peer = this.opts.makePeer?.(player.id, {
-            signal: (s) => player.send({ t: "rtc", ...s }),
-            input: (t) => this.receive(player, t, true),
-            openChanged: () => {},
-          }) ?? null;
+          this.openPeer(player);
         }
         return;
       }
@@ -251,9 +331,12 @@ export class GameServer {
           this.broadcast(room);
           if (start) this.startMatch(room);
         });
-      case "leave":
+      case "leave": {
+        const room = this.rooms.roomOf(player.id);
+        if (room) this.log("leave", { player: player.id, room: room.code, ...this.matchFields(room) });
         this.leaveRoom(player);
         return player.send({ t: "left" });
+      }
       case "chat":
         return this.chat(player, msg);
       case "loaded":
@@ -278,6 +361,76 @@ export class GameServer {
       default:
         return this.error(player, "bad_message", "Unknown message type");
     }
+  }
+
+  private openPeer(player: Player): void {
+    player.peer = this.opts.makePeer?.(player.id, {
+      signal: (s) => player.send({ t: "rtc", ...s }),
+      input: (t) => this.receive(player, t, true),
+      openChanged: () => {},
+    }) ?? null;
+  }
+
+  /**
+   * A new connection shows a player's token: it becomes that player's connection, the player is back in its room and
+   * its match (the connection's own fresh player is dropped). A player whose old connection the server still thinks
+   * open (the client saw the drop first) is taken over all the same: that one is closed.
+   */
+  private resume(conn: { player: Player; socket: PlayerSocket }, msg: Extract<ClientMessage, { t: "resume" }>): void {
+    const fresh = conn.player;
+    if (msg.version !== PROTOCOL_VERSION) {
+      return this.error(fresh, "bad_version", `This server speaks protocol v${PROTOCOL_VERSION}; reload the page`);
+    }
+    // Only a connection that has not said hello yet can become another player's.
+    if (fresh.greeted) return this.error(fresh, "bad_message", "Resume on a new connection");
+    const report = cleanReport(msg.report);
+    const target = typeof msg.token === "string" ? this.byToken.get(msg.token) : undefined;
+    if (!target || target === fresh || !target.greeted) {
+      this.log("resume_failed", { report });
+      return this.error(fresh, "resume_failed", "That seat is no longer held");
+    }
+    // The connection's own player goes: it never said hello, so it holds nothing.
+    this.players.delete(fresh.id);
+    this.byToken.delete(fresh.token);
+    const now = this.now();
+    const old = target.socket;
+    const awayMs = target.awaySince === null ? 0 : now - target.awaySince;
+    target.cancelGrace();
+    target.cancelGrace = () => {};
+    target.awaySince = null;
+    target.socket = conn.socket;
+    target.connectedAt = target.lastHeardAt = now;
+    target.peer?.close();
+    target.peer = null;
+    conn.player = target;
+    if (old && old !== conn.socket) old.close();
+    this.returns.resumed++;
+    target.send({ t: "resumed", playerId: target.id });
+    this.openPeer(target);
+
+    const room = this.rooms.roomOf(target.id);
+    const match = room && this.matches.get(room);
+    this.log("resume", { player: target.id, room: room?.code ?? null, awayMs, tookOver: old !== null, ...(room ? this.matchFields(room) : {}), report });
+    if (!room) return;
+    room.setAway(target.id, null);
+    const last = this.ended.get(room);
+    if (!match && last && last.config.matchId === msg.matchId) last.sendFinal(target.id, target);
+    if (match && !match.over) {
+      const matchId = Number.isSafeInteger(msg.matchId) ? msg.matchId : 0;
+      // A page that no longer has the match (loaded again) is sent its start once more, and loads it.
+      if (!match.rejoin(target.id, target, matchId)) {
+        const slot = match.slotOf(target.id);
+        if (slot !== undefined) target.send({ t: "matchStart", slot, ...match.config });
+      }
+    }
+    this.broadcast(room);
+  }
+
+  /** What the log says of a room's match: which, how far in. */
+  private matchFields(room: Room): Record<string, unknown> {
+    const match = this.matches.get(room);
+    if (!match || match.over) return { inMatch: false };
+    return { inMatch: true, matchId: match.config.matchId, running: match.running, tick: match.state.tick };
   }
 
   private chat(player: Player, msg: Extract<ClientMessage, { t: "chat" }>): void {
@@ -307,9 +460,11 @@ export class GameServer {
       seats.set(id, { slot, link: player });
       player.send({ t: "matchStart", slot, ...plan.config });
     }
+    this.ended.delete(room);
     const match = new ServerMatch(plan.config, seats, () => {
       if (this.matches.get(room) !== match) return;
       this.matches.delete(room);
+      if (match.decided) this.ended.set(room, match);
       this.finished[match.decided ? "played" : "abandoned"]++;
       this.finished.ticks += match.ticks;
       this.finished.droppedTicks += match.droppedTicks;
@@ -333,12 +488,56 @@ export class GameServer {
   private afterLeave(room: Room): void {
     this.matches.get(room)?.stop();
     if (!room.isEmpty) this.broadcast(room);
+    else this.ended.delete(room);
   }
 
-  private disconnect(player: Player): void {
-    if (!this.players.has(player.id)) return;
+  /**
+   * A player's connection closed. In a room, its seat is held for RESUME_GRACE_MS (its match goes on, its champion
+   * standing still) and the others are told; out of one, the player is gone.
+   */
+  private dropped(player: Player, info: CloseInfo): void {
+    if (!this.players.has(player.id) || !player.socket) return;
+    const now = this.now();
+    player.socket = null;
+    const path = player.peer?.isOpen ? "udp" : "tcp";
+    player.peer?.close();
+    player.peer = null;
+    const room = this.rooms.roomOf(player.id);
+    const fields = {
+      player: player.id,
+      room: room?.code ?? null,
+      code: info.code ?? null,
+      heartbeat: info.heartbeat === true,
+      silentMs: now - player.lastHeardAt,
+      connectedMs: now - player.connectedAt,
+      path,
+      ...(room ? this.matchFields(room) : {}),
+    };
+    if (!room || !player.greeted) {
+      this.log("disconnect", fields);
+      return this.forget(player);
+    }
+    this.returns.dropped++;
+    this.log("drop", { ...fields, holdMs: RESUME_GRACE_MS });
+    player.awaySince = now;
+    room.setAway(player.id, now + RESUME_GRACE_MS);
+    this.matches.get(room)?.away(player.id);
+    this.broadcast(room);
+    player.cancelGrace = this.schedule(RESUME_GRACE_MS, () => {
+      if (player.socket || !this.players.has(player.id)) return;
+      this.returns.expired++;
+      const at = this.rooms.roomOf(player.id);
+      this.log("expire", { player: player.id, room: at?.code ?? null, awayMs: this.now() - (player.awaySince ?? now), ...(at ? this.matchFields(at) : {}) });
+      this.forget(player);
+    });
+  }
+
+  /** The player is gone for good: out of its room (its match stops), and its token is worth nothing. */
+  private forget(player: Player): void {
+    player.cancelGrace();
     this.leaveRoom(player);
     this.players.delete(player.id);
+    this.byToken.delete(player.token);
     player.peer?.close();
     player.peer = null;
   }
@@ -356,7 +555,7 @@ export class GameServer {
   }
 
   private broadcast(room: Room): void {
-    const state = room.state();
+    const state = room.state(this.now());
     for (const p of room.players) this.players.get(p.id)?.send({ t: "room", room: state });
   }
 
