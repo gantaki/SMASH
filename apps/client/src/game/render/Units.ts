@@ -10,6 +10,7 @@ import { emitStatusMotes } from "./statusMotes.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
+import { CandleFlames } from "./candleFlames.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
@@ -93,7 +94,7 @@ export function slideCarriesOn(clip: string | undefined, fromWindup: boolean, an
 }
 
 /** Which of a champion's actions `ChampionView.animate` is drawing a clip for. */
-export type ActionField = "cast" | "leap" | "channel" | "dash" | "brace" | "roll" | "bristle" | "scurry";
+export type ActionField = "cast" | "leap" | "channel" | "dash" | "brace" | "roll" | "bristle" | "scurry" | "counter" | "melt";
 
 /**
  * An action as the clip sees it from frame to frame. An online match rebuilds the whole state from every snapshot
@@ -121,6 +122,9 @@ export function actionMark(u: ChampionUnit, action: object | null): ActionMark |
   if (action === u.brace) return { field: "brace", slot: u.brace.slot, phase: null, left: u.brace.time };
   if (action === u.roll) return { field: "roll", slot: u.roll.slot, phase: u.roll.phase, left: u.roll.time };
   if (action === u.scurry) return { field: "scurry", slot: u.scurry.slot, phase: null, left: u.scurry.time };
+  if (action === u.melt) return { field: "melt", slot: u.melt.slot, phase: null, left: u.melt.time };
+  const counter = statusOf(u, "counter");
+  if (counter && action === counter) return { field: "counter", slot: counter.slot, phase: null, left: counter.time };
   const s = action as { time: number; slot: AbilitySlot | null };
   return { field: "bristle", slot: s.slot, phase: null, left: s.time };
 }
@@ -1254,6 +1258,8 @@ export class ChampionView {
   private readonly animator: Animator | null;
   /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
   private readonly weaponGlow: WeaponGlow | null;
+  /** The flames on the model's candles (render/candleFlames.ts), when it has any. */
+  private readonly flames: CandleFlames | null;
   /** A slide clip playing (`slide` in characters.ts): its name and the share of it where he gets up. */
   private slideClip: { clip: string; at: number } | null = null;
   /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
@@ -1266,6 +1272,8 @@ export class ChampionView {
   private lastAction: ActionMark | null = null;
   /** The ability whose held pose went up with its wind-up (a bristle stance) and is still held. */
   private stanceClip: string | null = null;
+  /** Under the floor in a melt whose clip is held: the melt, to rise in its `rise` clip when it ends. */
+  private melted: Ability | null = null;
   /** A heave's catch is held overhead in its `carry` pose. */
   private hoisting = false;
   private moving = false;
@@ -1389,6 +1397,10 @@ export class ChampionView {
     const glowBone = this.rig.anim?.setup.glow;
     const primary = this.champion.abilities.primary;
     this.weaponGlow = glowBone && primary ? WeaponGlow.build(this.rig.anim!.root, glowBone, new THREE.Color(primary.color).lerp(GLOW_WHITE, 0.55)) : null;
+    // Unlined too, and before the veil's list below: the flames fade with the model.
+    const flames = this.rig.anim?.setup.flames;
+    const flameColor = flames && this.champion.abilities[flames.slot]?.color;
+    this.flames = flames && flameColor ? CandleFlames.build(this.rig.anim!.root, flames.bones, flameColor, this.root, BODY_SCALE) : null;
     // After the outline: a quill this thin is not lined.
     this.stuck = buildStuck(this.body);
     const ult = this.champion.abilities.ultimate;
@@ -1446,6 +1458,16 @@ export class ChampionView {
     // A held clip belongs to the channel, dash or brace the ability starts: animate() plays it for as long as that lasts.
     if (abilityClip(this.rig.anim?.setup, a.id)?.hold) return;
     this.playClip(a);
+  }
+
+  /**
+   * A melt or a counter stance whose clip this model holds for it (`hold`); null on a model that has none, whose
+   * counter goes on playing its attack motion.
+   */
+  private heldStance(u: ChampionUnit): { time: number; slot: AbilitySlot | null } | null {
+    const stance = u.melt ?? statusOf(u, "counter");
+    const a = stance?.slot ? abilityOf(u, stance.slot) : undefined;
+    return stance && a && abilityClip(this.rig.anim?.setup, a.id)?.hold ? stance : null;
   }
 
   /** A heave threw its catch: its `toss` clip, or the attack motion where it has none. */
@@ -1585,7 +1607,8 @@ export class ChampionView {
     // States with an end the clip waits for: a channel, a dash (the Ram), a brace (Stoneskin), a roll (the Tumble: its
     // spin is the time the pose is reached in) or a bristle stance.
     const timed = u.dash ?? u.brace ?? u.roll;
-    const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? null;
+    const stance = this.heldStance(u);
+    const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? stance ?? null;
     const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
     // A slide that its own wind-up led into (Tala's Kickback: the blast, then thrown back) goes on with the clip the
     // wind-up started, fitted so the blast fell as it went off; it is not started again. Only while that clip still
@@ -1633,6 +1656,13 @@ export class ChampionView {
       animator.skipTo(this.slideClip.clip, this.slideClip.at);
       this.slideClip = null;
     }
+    // Out of the floor: a melt with a `rise` clip comes up in it (it takes over from the held pose), unless another
+    // action has begun since (ticks between frames, a snapshot past the melt's end): its clip, started above, stays.
+    if (this.melted && !u.melt) {
+      const rise = abilityClip(this.rig.anim?.setup, this.melted.id)?.rise;
+      if (rise && !u.dead && !action) this.playClip(this.melted, CLIP_INSTANT, false, rise);
+    }
+    this.melted = u.melt && stance === u.melt ? (abilityOf(u, u.melt.slot) ?? null) : null;
     // A held pose ends with its state, or with its charge let go of or cancelled (a shot plays its own clip).
     // A wind-up that goes straight into the state it was holding its pose for (a bristle stance) is not let go of.
     if ((!held && this.lastHeld) || (!u.cast && this.lastCast && !held)) animator.release();
@@ -1667,6 +1697,8 @@ export class ChampionView {
       }
       this.bubble.visible = this.stars.visible = this.charge.visible = this.empower.visible = false;
       if (this.held) this.held.visible = false;
+      // Its candles go out as it falls.
+      this.flames?.update(time, dt, false, VEIL_OPACITY[this.veilLook]);
       if (this.flashT > 0 || this.flashOn) {
         this.flashT = Math.max(0, this.flashT - dt);
         const f = (this.flashT / FLASH_TIME) * 0.9;
@@ -1896,6 +1928,8 @@ export class ChampionView {
     this.empower.visible = hasStatus(u, "empowered") && !u.dead;
     if (this.empower.visible) this.empower.scale.setScalar(0.5 + Math.sin(time * 14) * 0.08);
     if (this.weaponGlow) this.glowWeapon(u, this.weaponGlow, dt);
+    // Snuffed under the floor and in death; lit again as she rises. They fade with the veil (a see-through look).
+    if (this.flames) this.flames.update(time, dt, !u.dead && !u.melt, VEIL_OPACITY[this.veilLook]);
     if (this.held) {
       // What the mouth holds, for everyone to see: a crate as a box, a caught shot in its own glow, a friend, his companion.
       const c = u.dead ? undefined : u.mouth?.content;

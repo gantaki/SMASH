@@ -35,6 +35,29 @@ flying harpoon from (drawn at the swollen size, so it does not shrink as it leav
 Hips and Spine bones' scale; every bone a clip scales is keyed in every clip, so the next clip puts it back.
 `clip_review.py` judges them as any build's.
 
+**A body of wax** (Tenebra: a mound of melted tallow that spreads into a puddle, a torso and long-fingered arms rising
+out of it, a big witch's hat) is the same case, and worse: Tripo's auto-rig read her upside down and mirrored (the hips
+and legs in the hat, the head chain pointing down into the mound, which rode the Head bone). Look at the bones of any
+Tripo rig of a body that is not a person before using it. `tools/blender/wick_rig.py` throws its rig away and rigs the
+export on the 24 bones by name: the leg chains laid in two lobes of the mound, from inside it out to the puddle's lip at
+the front-left and front-right (a clip pushes a lobe ahead for a creep, or spreads both for the Melt), the rest of the
+heap on Hips and Spine02 by height, the arms in capsules as thin as the arms (the shawl stays on the chest when they
+rise), the belt and the candles rigid. Her fingers (a thumb and three, no pinky) are found on the mesh: the distance
+over the hand from the wrist, swept down from the fingertips, each tip a piece of its own until it runs into another;
+their rolls lie on the palm, so a turn about a finger's x curls it in. Beyond the 24 it adds `Hat` and `HatTip` (the
+crown and its hooked tip, weighted by the distance over the cloth from the band) and four helpers on the candles' wicks
+(`CandleHatL`, `CandleHatR`, `CandleShoulderL`, `CandleShoulderR`, pointing up) for the flames, which are effects, not
+mesh: `render/candleFlames.ts` draws them, every flame of a model one quad of one mesh (one draw call), named by the
+model's `flames` in `characters.ts`. Her wax is the plain toon material: a wax shader was tried (warm translucent
+shadows, a swelling heap, drips sliding down) and left out, as it hardly showed from the game's camera for its cost. It collapses her to 14 k triangles, sparing the face, the hands, the candles and the rivets. Keyed clips must not
+scale a bone unevenly where a child turns (the child shears: the hat smears); her Melt is the torso moved down into the
+heap and the heap scaled evenly, the view's own squash (`Units.ts`, `MELT_FLAT`) on top. Her clips are keyed as
+functions of time by `tools/blender/wick_clips.py` (as Rosmar's by `haul_clips.py`): an idle, a glide whose lobes ooze
+ahead in turn (nothing is planted, so its gait in `characters.ts` is set in the script, not measured), a flinch, and a
+clip for each button. The Wax Seal's and the Melt's are held for the stance and the time under the floor (`hold` on a
+counter or a melt; a model whose counter has no held clip plays its attack motion), and the Melt's `rise` is played as
+she comes up.
+
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted
 to the ability's wind-up, reads from above, and can do what the kit says (both paws at once, a javelin throw out of
