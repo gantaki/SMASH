@@ -15,7 +15,10 @@
 #          half-turned, so both arms leave from square shoulders;
 #   hips   [(axis, degrees)] turns of the pelvis (and all above it) about S (+ tips forward) or U (+ turns to the left);
 #   drop   metres the pelvis sinks (the feet stay planted: the legs bend to reach them, knees the way they bent);
-#   thigh, shin   directions the legs point along instead (a tuck, the feet off the floor);
+#   hips_at   the pelvis's height over the floor in metres, before `drop`: for a pose that replaces its own base (an
+#          idle keyed on the idle), so a run on its own output gives the same pose and does not move it again;
+#   thigh, shin   directions the legs point along instead (a tuck, the feet off the floor); with `level` the feet keep
+#          the base pose's turn in the world (a stance set anew on the floor: Senba's idle, `drop` negative to stand up);
 #   lean   [(axis, degrees)] turns of the spine (Spine02, Spine01, Spine sharing it) about S (+ bows forward) or U;
 #   head   [(axis, degrees)] turns of the neck and the head, sharing it, the same way;
 #   clav   degrees: the shoulder turned about U, + forward (the shoulders come round ahead when he pushes);
@@ -45,6 +48,263 @@ from mathutils import Matrix, Vector
 MIRROR_UP = ({"F": -1}, {"O": 1})
 
 CLIPS = {
+    "fold": {
+        # Jana's clips came over with her idle, walk, run and hit (retarget_clips.py --plant); her ability clips go.
+        "drop": ["bluff", "conjure", "dart", "flick", "lure", "mirrors", "switch"],
+        "clips": {
+            # Her own idle first, so every clip after it leaves from it: Jana's held the mirror up in her left hand. The
+            # chest squared, both arms down a little out from the body (the sleeves hang clear), a slow breath. Keyed on
+            # the idle it replaces, so every part of its pose is absolute (`hips_at`, the legs' directions, the arms'):
+            # a run on the committed build gives the same idle.
+            "idle": {"base": "idle", "keys": [(0, "idle_out"), (22, "idle_in"), (44, "idle_out")]},
+            # The flinch, keyed on her own idle (Jana's left from her mirror stance): thrown back, the arms jerked out,
+            # and gathered again.
+            "hit": {"base": "idle", "keys": [(0, "base"), (3, "hit_recoil"), (9, "hit_recover"), (22, "base")]},
+            # Paper Dart, thrown overhand from beside the ear, the left hand pointing at the mark: let go at frame 7 of
+            # 18 (`strike` 0.39 over the 0.3 s wind-up).
+            "dart": {"base": "idle", "keys": [(0, "base"), (4, "dart_cock"), (7, "dart_out"), (10, "dart_follow"), (18, "base")]},
+            # Crease: both hands drawn in together before the chest, weight back, then driven out ahead and apart, palms
+            # out, as the wide wave leaves: frame 13 of 28 (`strike` 0.46 over the 0.55 s wind-up).
+            "crease": {"base": "idle", "keys": [(0, "base"), (7, "crease_gather"), (13, "crease_sweep"), (17, "crease_hold"), (28, "base")]},
+            # Slip: she folds herself up, arms crossed over the chest, sunk, at the blink (frame 5 of 20, `strike` 0.25
+            # over the 0.2 s wind-up), and opens out again where she lands.
+            "slip": {"base": "idle", "keys": [(0, "base"), (4, "slip_wrap"), (6, "slip_hold"), (11, "slip_open"), (20, "base")]},
+            # Pleat: no wind-up; both palms thrown up before her at once, holding the fold in the air, then let down.
+            "pleat": {"base": "idle", "keys": [(0, "base"), (3, "pleat_raise"), (16, "pleat_hold"), (26, "base")]},
+            # Paper Frog: the left hand points at the circle while the right lobs the frog underhand, palm up: let go at
+            # frame 7 of 18 (`strike` 0.39 over the 0.3 s wind-up).
+            "frog": {"base": "idle", "keys": [(0, "base"), (4, "frog_gather"), (7, "frog_toss"), (10, "frog_hold"), (18, "base")]},
+            # Crane: no wind-up; the cupped hands lift the bird and the right arm sends it up and away, the eyes after it.
+            "crane": {"base": "idle", "keys": [(0, "base"), (4, "crane_cup"), (8, "crane_release"), (13, "crane_hold"), (24, "base")]},
+            # Fold Over: both arms raised high, palms ahead, then brought down over the front as the far side folds,
+            # bowed deep: frame 12 of 30 (`strike` 0.4 over the 0.5 s wind-up).
+            "foldover": {"base": "idle", "keys": [(0, "base"), (7, "fold_raise"), (12, "fold_down"), (17, "fold_hold"), (30, "base")]},
+        },
+        "poses": {
+            "idle_out": {
+                "square": 1,
+                "hips_at": 1.283,
+                "thigh": {"U": -1, "O": 0.07, "F": 0.04},
+                "shin": {"U": -1, "O": 0.03, "F": -0.04},
+                "level": True,
+                "arm": {"U": -1, "O": 0.24, "F": 0.06},
+                "forearm": {"U": -0.9, "F": 0.32, "O": 0.16},
+                "hand": ({"U": -1, "F": 0.25}, {"O": -1}),
+                "spread": 6,
+                "curl": 14,
+            },
+            "idle_in": {
+                "square": 1,
+                "hips_at": 1.279,
+                "thigh": {"U": -1, "O": 0.07, "F": 0.05},
+                "shin": {"U": -1, "O": 0.03, "F": -0.05},
+                "level": True,
+                "lean": [("S", 2)],
+                "head": [("S", -2)],
+                "arm": {"U": -1, "O": 0.27, "F": 0.08},
+                "forearm": {"U": -0.88, "F": 0.36, "O": 0.18},
+                "hand": ({"U": -1, "F": 0.3}, {"O": -1}),
+                "spread": 8,
+                "curl": 18,
+            },
+            "hit_recoil": {
+                "square": 1,
+                "drop": 0.04,
+                "lean": [("S", -16), ("U", 10)],
+                "head": [("S", -14), ("U", 8)],
+                "arm": {"O": 0.7, "U": -0.55, "F": -0.25},
+                "forearm": {"O": 0.5, "U": -0.35, "F": 0.4},
+                "hand": ({"O": 0.6, "U": -0.6}, {"F": 1}),
+                "spread": 25,
+                "curl": 0,
+            },
+            "hit_recover": {
+                "square": 1,
+                "drop": 0.05,
+                "lean": [("S", 7), ("U", -4)],
+                "head": [("S", 5)],
+                "arm": {"O": 0.35, "U": -0.85, "F": 0.15},
+                "forearm": {"U": -0.6, "F": 0.7, "O": 0.05},
+                "curl": 25,
+            },
+            "dart_cock": {
+                "square": 1,
+                "lean": [("U", -22)],
+                "R": {"arm": {"O": 0.8, "U": 0.35, "F": -0.2}, "forearm": {"U": 1, "F": 0.1, "O": -0.2}, "hand": ({"U": 1, "F": 0.3}, {"F": 1}), "curl": 35},
+                "L": {"arm": {"F": 0.85, "O": 0.2, "U": -0.3}, "forearm": {"F": 1, "O": -0.05, "U": 0.05}, "hand": ({"F": 1}, {"U": -1}), "spread": 5, "curl": 10},
+            },
+            "dart_out": {
+                "square": 1,
+                "lean": [("U", 16), ("S", 6)],
+                "R": {"clav": 12, "arm": {"F": 1, "U": 0.15, "O": 0.1}, "forearm": {"F": 1, "U": -0.05}, "hand": ({"F": 1}, {"U": -1}), "spread": 12, "curl": 0},
+                "L": {"arm": {"O": 0.6, "U": -0.6, "F": -0.2}, "forearm": {"U": -0.8, "O": 0.3}},
+            },
+            "dart_follow": {
+                "square": 1,
+                "lean": [("U", 22), ("S", 8)],
+                "R": {"arm": {"F": 0.8, "O": -0.3, "U": -0.3}, "forearm": {"F": 0.8, "O": -0.4, "U": -0.3}, "curl": 10},
+                "L": {"arm": {"O": 0.6, "U": -0.6, "F": -0.2}, "forearm": {"U": -0.8, "O": 0.3}},
+            },
+            "crease_gather": {
+                "square": 1,
+                "drop": 0.06,
+                "lean": [("S", -10)],
+                "clav": -8,
+                "arm": {"O": 0.55, "F": 0.2, "U": -0.1},
+                "forearm": {"F": 0.5, "O": -0.85, "U": 0.2},
+                "hand": ({"O": -1, "U": 0.3}, {"F": 1}),
+                "spread": 10,
+                "curl": 0,
+            },
+            "crease_sweep": {
+                "square": 1,
+                "drop": 0.08,
+                "lean": [("S", 18)],
+                "head": [("S", -10)],
+                "clav": 15,
+                "arm": {"F": 1, "O": 0.45, "U": 0.05},
+                "forearm": {"F": 1, "O": 0.55},
+                "hand": ({"U": 1, "O": 0.5}, {"F": 1}),
+                "spread": 20,
+                "curl": 0,
+            },
+            "crease_hold": {
+                "square": 1,
+                "drop": 0.075,
+                "lean": [("S", 16)],
+                "head": [("S", -9)],
+                "clav": 14,
+                "arm": {"F": 1, "O": 0.5, "U": 0.0},
+                "forearm": {"F": 1, "O": 0.6, "U": -0.05},
+                "hand": ({"U": 1, "O": 0.55}, {"F": 1}),
+                "spread": 18,
+                "curl": 5,
+            },
+            "slip_wrap": {
+                "square": 1,
+                "drop": 0.12,
+                "lean": [("S", 14)],
+                "head": [("S", 12)],
+                "arm": {"F": 0.7, "O": -0.4, "U": -0.1},
+                "forearm": {"F": 0.1, "O": -1, "U": 0.35},
+                "curl": 30,
+            },
+            "slip_hold": {
+                "square": 1,
+                "drop": 0.13,
+                "lean": [("S", 16)],
+                "head": [("S", 14)],
+                "arm": {"F": 0.7, "O": -0.45, "U": -0.05},
+                "forearm": {"F": 0.1, "O": -1, "U": 0.4},
+                "curl": 35,
+            },
+            "slip_open": {
+                "square": 1,
+                "drop": 0.04,
+                "lean": [("S", -4)],
+                "arm": {"O": 0.75, "U": -0.6, "F": 0.2},
+                "forearm": {"O": 0.8, "U": -0.45, "F": 0.35},
+                "hand": ({"O": 1, "U": -0.3}, {"U": -1}),
+                "spread": 15,
+                "curl": 0,
+            },
+            "pleat_raise": {
+                "square": 1,
+                "drop": 0.05,
+                "lean": [("S", 6)],
+                "arm": {"F": 1, "O": 0.3, "U": 0.25},
+                "forearm": {"F": 0.7, "U": 0.6, "O": 0.1},
+                "hand": ({"U": 1, "F": 0.2, "O": 0.2}, {"F": 1}),
+                "spread": 20,
+                "curl": 0,
+            },
+            "pleat_hold": {
+                "square": 1,
+                "drop": 0.06,
+                "lean": [("S", 8)],
+                "arm": {"F": 1, "O": 0.32, "U": 0.22},
+                "forearm": {"F": 0.72, "U": 0.58, "O": 0.12},
+                "hand": ({"U": 1, "F": 0.2, "O": 0.25}, {"F": 1}),
+                "spread": 22,
+                "curl": 5,
+            },
+            "frog_gather": {
+                "square": 1,
+                "lean": [("U", -15), ("S", -4)],
+                "R": {"arm": {"F": -0.45, "O": 0.35, "U": -0.8}, "forearm": {"F": -0.4, "U": -0.85, "O": 0.15}, "hand": ({"U": -1, "F": -0.3}, {"F": 1}), "curl": 30},
+                "L": {"arm": {"F": 0.6, "O": 0.45, "U": -0.15}, "forearm": {"F": 0.9, "U": 0.3}, "hand": ({"F": 1, "U": 0.3}, {"U": -1}), "spread": 5, "curl": 10},
+            },
+            "frog_toss": {
+                "square": 1,
+                "drop": 0.05,
+                "lean": [("U", 12), ("S", 8)],
+                "R": {"arm": {"F": 1, "U": 0.2, "O": 0.1}, "forearm": {"F": 1, "U": 0.45}, "hand": ({"F": 1, "U": 0.4}, {"U": 1}), "spread": 15, "curl": 0},
+                "L": {"arm": {"O": 0.7, "U": -0.6, "F": -0.1}, "forearm": {"U": -0.8, "O": 0.3, "F": 0.2}},
+            },
+            "frog_hold": {
+                "square": 1,
+                "drop": 0.05,
+                "lean": [("U", 14), ("S", 7)],
+                "R": {"arm": {"F": 1, "U": 0.15, "O": 0.15}, "forearm": {"F": 1, "U": 0.35}, "hand": ({"F": 1, "U": 0.3}, {"U": 1}), "spread": 12, "curl": 8},
+                "L": {"arm": {"O": 0.7, "U": -0.6, "F": -0.1}, "forearm": {"U": -0.8, "O": 0.3, "F": 0.2}},
+            },
+            "crane_cup": {
+                "square": 1,
+                "drop": 0.06,
+                "lean": [("S", 8)],
+                "arm": {"F": 0.4, "O": 0.2, "U": -0.6},
+                "forearm": {"F": 0.8, "O": -0.5, "U": 0.3},
+                "hand": ({"F": 0.5, "O": -0.5}, {"U": 1}),
+                "curl": 25,
+            },
+            "crane_release": {
+                "square": 1,
+                "lean": [("S", -12)],
+                "head": [("S", -15)],
+                "R": {"arm": {"F": 0.6, "U": 0.75, "O": 0.25}, "forearm": {"F": 0.4, "U": 0.9, "O": 0.1}, "hand": ({"U": 1, "F": 0.3}, {"F": 1}), "spread": 20, "curl": 0},
+                "L": {"arm": {"O": 0.8, "U": -0.1, "F": -0.4}, "forearm": {"O": 0.8, "F": -0.2, "U": 0.1}, "hand": ({"O": 1}, {"U": -1}), "spread": 15, "curl": 0},
+            },
+            "crane_hold": {
+                "square": 1,
+                "lean": [("S", -10)],
+                "head": [("S", -14)],
+                "R": {"arm": {"F": 0.6, "U": 0.72, "O": 0.3}, "forearm": {"F": 0.45, "U": 0.85, "O": 0.12}, "hand": ({"U": 1, "F": 0.35}, {"F": 1}), "spread": 18, "curl": 5},
+                "L": {"arm": {"O": 0.8, "U": -0.15, "F": -0.4}, "forearm": {"O": 0.8, "F": -0.2, "U": 0.05}, "hand": ({"O": 1}, {"U": -1}), "spread": 12, "curl": 5},
+            },
+            "fold_raise": {
+                "square": 1,
+                "lean": [("S", -14)],
+                "head": [("S", -10)],
+                "arm": {"U": 1, "F": 0.25, "O": 0.15},
+                "forearm": {"U": 1, "F": 0.15, "O": -0.25},
+                "hand": ({"U": 1, "O": -0.3}, {"F": 1}),
+                "spread": 0,
+                "curl": 0,
+            },
+            "fold_down": {
+                "square": 1,
+                "drop": 0.08,
+                "lean": [("S", 35)],
+                "head": [("S", -20)],
+                "arm": {"F": 1, "U": -0.25, "O": 0.15},
+                "forearm": {"F": 0.9, "U": -0.5},
+                "hand": ({"F": 0.6, "U": -0.8}, {"U": -1}),
+                "spread": 15,
+                "curl": 0,
+            },
+            "fold_hold": {
+                "square": 1,
+                "drop": 0.085,
+                "lean": [("S", 37)],
+                "head": [("S", -21)],
+                "arm": {"F": 1, "U": -0.3, "O": 0.17},
+                "forearm": {"F": 0.88, "U": -0.55},
+                "hand": ({"F": 0.6, "U": -0.8}, {"U": -1}),
+                "spread": 14,
+                "curl": 5,
+            },
+        },
+    },
     "feint": {
         # Lune's clips came over with her idle, walk, run and hit (retarget_clips.py --plant); her ability clips go.
         "drop": ["maelstrom", "push", "shard", "well"],
@@ -862,6 +1122,10 @@ def apply(basis, pose):
         square(pose["square"])
     for axis, deg in pose.get("hips", []):
         turn("Hips", rot(axis, deg))
+    if "hips_at" in pose:
+        w = world("Hips")
+        P["Hips"].matrix = MWi @ (Matrix.Translation(U * (pose["hips_at"] - w.translation.dot(U))) @ w)
+        bpy.context.view_layer.update()
     if pose.get("drop"):
         w = world("Hips")
         P["Hips"].matrix = MWi @ (Matrix.Translation(-U * pose["drop"]) @ w)
@@ -871,6 +1135,11 @@ def apply(basis, pose):
         if "thigh" in own:
             aim(side + "UpLeg", side + "Leg", vec(own["thigh"], side))
             aim(side + "Leg", side + "Foot", vec(own["shin"], side))
+            if own.get("level"):
+                m = feet[side]["matrix"].copy()
+                m.translation = head_of(side + "Foot")
+                P[side + "Foot"].matrix = MWi @ m
+                bpy.context.view_layer.update()
         elif "hips" in pose or "drop" in pose:
             plant(side, feet)
     for axis, deg in pose.get("lean", []):

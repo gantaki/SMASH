@@ -79,6 +79,28 @@ CONFIGS = {
         },
         "head": {"up": 0.13, "ahead": 0.03, "radii": (0.17, 0.20, 0.20), "blend": 0.05},
     },
+    "fold": {
+        "height": 2.3,
+        "texture": 1024,
+        # Tripo's 20.6 k, collapsed to the budget; her face is a dozen paper planes and the beak, spared.
+        "tris": 14000,
+        "keep_face": {"ahead": 0.06, "factor": 1.0},
+        "limbs": {
+            "clavicle": (0.07, 0.12),
+            # The kimono's wide sleeves hang 0.10-0.20 from the arm's line: they ride the arm. Her arms are thin
+            # (0.03-0.05) and the armpit is open in the A-pose, so the chest stays out of reach.
+            "upper_arm": (0.16, 0.21),
+            "forearm": (0.18, 0.23),
+            "hand": (0.12, 0.16),
+            # The jacket to mid-thigh: its skirt keeps part of the thigh, less the further out, as Jana's cape does.
+            "thigh": (0.11, 0.30),
+            "shin": (0.08, 0.13),
+            "foot": (0.09, 0.14),
+        },
+        # The crane's head: from the beak's tip, hanging ahead to the collar, up to the crest and back to its folded
+        # rear point; the neck under it is short and rides it, the collar does not.
+        "head": {"up": 0.12, "ahead": 0.06, "radii": (0.18, 0.30, 0.25), "blend": 0.04},
+    },
 }
 
 RENAME = {
@@ -436,6 +458,16 @@ for mat in bpy.data.materials:
         continue
     nt = mat.node_tree
     bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    # Some exports (Senba's) multiply the colour map by a base colour factor (a Mix node, 0.8): the map goes straight
+    # into Base Color instead, unscaled like every other body's, or it would be dropped below as unlinked.
+    if bsdf and bsdf.inputs["Base Color"].links:
+        mix = bsdf.inputs["Base Color"].links[0].from_node
+        if mix.type == "MIX" and mix.blend_type == "MULTIPLY":
+            tex = next((l.from_node for i in mix.inputs for l in i.links if l.from_node.type == "TEX_IMAGE"), None)
+            if tex:
+                nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+                nt.nodes.remove(mix)
+                print(f"[tripo] {mat.name}: the colour map's multiply by a base colour factor dropped")
     for n in list(nt.nodes):
         if n.type == "TEX_IMAGE" and bsdf and not any(l.to_socket == bsdf.inputs["Base Color"] for l in n.outputs[0].links):
             nt.nodes.remove(n)
