@@ -398,7 +398,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
 | Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage, the slow and a 0.7 s stun |
 | Senba | Shift + Q | **Return to Sender** | When the Pleat closes, the shots it swallowed fly back out as hers |
-| Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 2.5 m take 8 damage and a 3 m knockback |
+| Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---

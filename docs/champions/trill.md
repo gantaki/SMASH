@@ -17,14 +17,14 @@ champion runs down ([MECHANICS.md "Status effects"](../MECHANICS.md#status-effec
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Note | Projectile. An enemy: 10 dmg, and its running cooldowns on RMB, Space, Q and E are 0.25 s longer (`delaysCooldowns`; ready buttons stay ready). It stops on the first ally it reaches (`stopsOnAlly`) and takes 0.25 s off theirs, no damage. Through his standing Fork, it rings it | Wind-up 0.3 s (move ×0.1), 30 m/s, 11 m, r 0.4 m, cd 0.25 s |
-| RMB | Aria | Circle at a point, on **2 charges** (`uses`), a charge back every 6 s. Allies inside, him included: 12 health and `tempo` 50% for 1.5 s. Enemies inside: 8 dmg and `lento` 50% for 1.5 s | Wind-up 0.3 s (move ×0.6), up to 9 m, r 2 m, bursts 0.35 s after |
-| Space | Flutter | Leap, `immaterial` in the air. Landing: `haste` 25% for 1.5 s for him always, and for allies within 2 m. Landing within 2 m of his Fork rings it (`ringsCompanion`) | Up to 7 m in 0.5 s, cd 6 s |
-| Shift+Space | Sforzando (EX) | Flutter, but first a blow where he takes off (`takeoff`): enemies within 2.5 m take 8 dmg and a 3 m knockback (a slam into something hard). The diver on him is thrown off and he is gone | Wind-up 0.2 s (move ×0.5), 25 energy |
+| LMB | Note | Projectile. An enemy: 10 dmg, and its running cooldowns on RMB, Space, Q and E are 0.25 s longer (`delaysCooldowns`; ready buttons stay ready). It stops on the first ally it reaches (`stopsOnAlly`) and takes 0.25 s off theirs, no damage. Through his standing Fork, it rings it | Wind-up 0.4 s (move ×0.1), 30 m/s, 11 m, r 0.4 m, cd 0.3 s |
+| RMB | Aria | Circle at a point, on **2 charges** (`uses`), a charge back every 7 s. Allies inside, him included: 12 health and `tempo` 30% for 1.5 s. Enemies inside: 8 dmg and `lento` 30% for 1.5 s | Wind-up 0.3 s (move ×0.6), up to 9 m, r 2 m, bursts 0.35 s after |
+| Space | Flutter | Leap, `immaterial` in the air. Landing: `haste` 25% for 1.5 s for him always, and for allies within 3 m. Landing within 2 m of his Fork rings it (`ringsCompanion`) | Up to 7 m in 0.5 s, cd 6 s |
+| Shift+Space | Sforzando (EX) | Flutter, but first a blow where he takes off (`takeoff`): enemies within 3 m take 8 dmg and a 4 m knockback (a slam into something hard). The diver on him is thrown off and he is gone | Wind-up 0.1 s (move ×0.7), 25 energy |
 | Q | Allegro | Instant, no aim: on the ally nearest the cursor within 8 m, or on him (`target`). Removes control and debuffs, then `haste` 25% for 1.5 s and `shield` 20 for 2 s | cd 9.5 s |
 | E | Tacet | Shot. 8 dmg, `slow` 40% for 2 s and `lento` 50% for 3 s. Soft control: legs and buttons, no hold | Wind-up 0.35 s (move ×0.2), 34 m/s, 10 m, r 0.4 m, cd 9 s |
 | R | Fork | Companion, HP 35, thrown to a point, stands 6 s. Hum, r 4 m: `tempo` 30% on him and allies inside. Rung by a Note or a Flutter landing: a pulse, r 3 m, 8 dmg + knockback 3 m away from the Fork, at most once per 1.5 s | Max 9 m, 6 s, cd 13 s, 25 energy |
-| X | Ritardando | A broad wave through enemies (`pierce`, no loss). 20 dmg, `lento` 100% for 3 s (their cooldowns stop), fading `slow` 30% over 2 s | 100 energy, wind-up 0.4 s (move ×0), 24 m/s, 12 m, r 1.5 m (3 m wide) |
+| X | Ritardando | A broad wave through enemies (`pierce`, no loss). 20 dmg, `lento` 100% for 3 s (their cooldowns stop), fading `slow` 30% over 2 s | 100 energy, wind-up 0.6 s (move ×0), 20 m/s, 13 m, r 2 m (4 m wide) |
 
 ## How it plays
 
@@ -42,7 +42,7 @@ enemy's cooldown clock for three seconds.
 **The Fork is where he plays from.** Its hum is tempo for his side; rung by a Note or by landing beside it, its pulse is
 his kit's shove. Its warning is its reach drawn on the ground, the Note's wind-up and the leap's arc.
 
-**Shoves.** The Fork's pulse (3 m) and Sforzando (3 m) are both strong: a slam into a wall. Sforzando's comes as he
+**Shoves.** The Fork's pulse (3 m) and Sforzando (4 m) are both strong: a slam into a wall. Sforzando's comes as he
 leaves, so it answers a dive instead of starting one.
 
 **How he is beaten:** kill the Fork (35 HP); dive him while Flutter, Sforzando's energy and Allegro are down; walk out
@@ -60,7 +60,7 @@ round Allegro with Presto (a purge for his whole side, with tempo). Any of them 
 - Is 0.25 s a note readable, on either side, or only felt in sum?
 - Is a 3 s cooldown freeze on a piercing ultimate too much in 2v2, where it can catch both?
 - Aria, Tacet and Ritardando borrow the old icons (Encore, Fermata, Da Capo): icons of their own are owed.
-- Sforzando has a 0.2 s wind-up so its shove is announced: is it still quick enough to answer a dive?
+- Sforzando's wind-up is 0.1 s, its shove announced by the leap itself: is a 4 m shove that quick fair to the diver?
 
 ## Look
 

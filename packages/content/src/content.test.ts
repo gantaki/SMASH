@@ -547,7 +547,7 @@ const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
  * and radii, a wall's length, its shoves and how far a shove's strength falls off, a companion command's companion, a
  * status counted in metres (blind's sight). Not its EX version's: that is described on its own.
  */
-const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise", "width", "link"]);
+const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise", "width", "link", "ringsCompanion"]);
 const distancesIn = (v: unknown, out: number[] = []): number[] => {
   if (Array.isArray(v)) {
     for (const x of v) distancesIn(x, out);

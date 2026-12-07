@@ -35,9 +35,9 @@ export const trill: Champion = {
       name: "Note",
       description: "A note ({11 m}): {10 damage}, and the enemy's running cooldowns are {0.25 s} longer. It stops on an ally and takes {0.25 s} off theirs. Through the *Fork*, it rings it.",
       icon: "note",
-      // A shot every 0.55 s: 18.2 damage a second, a little over Phalena's dust (14.5).
-      cooldown: 0.25,
-      castTime: 0.3,
+      // A shot every 0.7 s: 14.3 damage a second, about Phalena's dust (14.5).
+      cooldown: 0.3,
+      castTime: 0.4,
       castMoveMultiplier: 0.1,
       speed: 30,
       range: 11,
@@ -58,11 +58,11 @@ export const trill: Champion = {
       kind: "groundAoe",
       id: "trill.aria",
       name: "Aria",
-      description: "A chord up to {9 m} away, {2} charges, bursts after {0.35 s} within {2 m}: allies and he heal {12 health} and get [tempo] {50%}; enemies take {8 damage} and [lento] {50%}. Both last {1.5 s}.",
+      description: "A chord up to {9 m} away, {2} charges, bursts after {0.35 s} within {2 m}: allies and he heal {12 health} and get [tempo] {30%}; enemies take {8 damage} and [lento] {30%}. Both last {1.5 s}.",
       // A placeholder until Aria has an icon of its own.
       icon: "encore",
-      // Battlerite's support heal: a small circle on charges that has to be landed. A charge comes back in 6 s.
-      cooldown: 6,
+      // Battlerite's support heal: a small circle on charges that has to be landed. A charge comes back in 7 s.
+      cooldown: 7,
       uses: 2,
       // With the delay, 0.65 s from the press to the burst: long enough to step out of (content.test.ts).
       castTime: 0.3,
@@ -70,9 +70,9 @@ export const trill: Champion = {
       maxRange: 9,
       radius: 2,
       delay: 0.35,
-      onHit: { damage: 8, status: [{ id: "lento", amount: 0.5, duration: 1.5 }] },
+      onHit: { damage: 8, status: [{ id: "lento", amount: 0.3, duration: 1.5 }] },
       // "A little heal": 24 health from both charges, inside the heal cap's 40 (rules.healCap).
-      allies: { heal: 12, status: [{ id: "tempo", amount: 0.5, duration: 1.5 }] },
+      allies: { heal: 12, status: [{ id: "tempo", amount: 0.3, duration: 1.5 }] },
       color: ROSIN,
       sfx: { cast: "windup_fire", fire: "blink", hit: "counter_stance" },
     },
@@ -83,13 +83,13 @@ export const trill: Champion = {
         // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
         immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
         name: "Flutter",
-        description: "Leaps up to {7 m}, *Immaterial* in the air. Landing, he and allies within {2 m} get [haste] {25%} for {1.5 s}. Landing within {2 m} of the *Fork* rings it.",
+        description: "Leaps up to {7 m}, *Immaterial* in the air. Landing, he and allies within {3 m} get [haste] {25%} for {1.5 s}. Landing within {2 m} of the *Fork* rings it.",
         icon: "flutter",
         cooldown: 6,
         maxRange: 7,
         duration: 0.5,
         // No blow where he lands; he is an ally of his own, so the haste is his wherever he comes down.
-        landing: { radius: 2, onHit: { damage: 0 }, allies: [{ id: "haste", amount: 0.25, duration: 1.5 }] },
+        landing: { radius: 3, onHit: { damage: 0 }, allies: [{ id: "haste", amount: 0.25, duration: 1.5 }] },
         ringsCompanion: 2,
         color: VIOLET,
         sfx: { fire: "blink" },
@@ -97,12 +97,12 @@ export const trill: Champion = {
       {
         id: "trill.flutter.ex",
         name: "Sforzando",
-        description: "After a {0.2 s} wind-up, as *Flutter*, but enemies within {2.5 m} of where he takes off take {8 damage} and *Knockback* {3 m}.",
+        description: "After a {0.1 s} wind-up, as *Flutter*, but enemies within {3 m} of where he takes off take {8 damage} and *Knockback* {4 m}.",
         // The shove comes as he leaves: the diver on him is thrown off and he is somewhere else. The wind-up is the
-        // shortest a shove is announced with (content.test.ts).
-        castTime: 0.2,
-        castMoveMultiplier: 0.5,
-        takeoff: { radius: 2.5, onHit: { damage: 8, knockback: { distance: 3, duration: 0.2 } }, cratePush: 7 },
+        // leap's own warning (content.test.ts), so it can be short.
+        castTime: 0.1,
+        castMoveMultiplier: 0.7,
+        takeoff: { radius: 3, onHit: { damage: 8, knockback: { distance: 4, duration: 0.2 } }, cratePush: 7 },
         sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
       },
     ),
@@ -161,17 +161,17 @@ export const trill: Champion = {
       kind: "projectile",
       id: "trill.ritardando",
       name: "Ritardando",
-      description: "After a {0.4 s} wind-up, a broad wave ({12 m}) passes through enemies: {20 damage}, [lento] {100%} for {3 s}, so their cooldowns stop, and a fading {30%} [slow] for {2 s}.",
+      description: "After a {0.6 s} wind-up, a broad wave ({13 m}) passes through enemies: {20 damage}, [lento] {100%} for {3 s}, so their cooldowns stop, and a fading {30%} [slow] for {2 s}.",
       // A placeholder until Ritardando has an icon of its own.
       icon: "daCapo",
       cooldown: 0,
       energyCost: 100,
       // Long enough to be read and stepped out of: a wave as wide as a corridor, not a shot.
-      castTime: 0.4,
+      castTime: 0.6,
       castMoveMultiplier: 0,
-      speed: 24,
-      range: 12,
-      radius: 1.5,
+      speed: 20,
+      range: 13,
+      radius: 2,
       // Through every enemy on its way, the last as hard as the first.
       pierce: { count: 6, damageLoss: 0 },
       // His kit hurries his side; the ultimate stops theirs. What was ready stays ready.

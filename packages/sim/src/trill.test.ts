@@ -201,7 +201,7 @@ describe("the Fork rung by a Note", () => {
     place(s.b, -3 + fork.pulse.radius + 1.5, 4.5);
     standFork(s, -3, 4.5);
     s.press(0, "primary", 0, 4.5);
-    const ev = s.run(0.5);
+    const ev = s.run(note.castTime! + 0.3);
     expect(of(ev, "companionPulse")).toHaveLength(1);
     expect(of(ev, "damage").filter((e) => e.target === s.b.id && e.amount === fork.pulse.onHit.damage)).toHaveLength(0);
     // Still in the air on its way somewhere (thrown again), it is not rung, whatever its pause says.
@@ -432,9 +432,9 @@ describe("Aria: a heal on charges that has to be landed", () => {
     expect(of(ev, "groundBurst")).toHaveLength(1);
     expect(s.a.hp).toBe(hpA + aria.allies!.heal);
     expect(s.ally!.hp).toBe(hpAlly + aria.allies!.heal);
-    for (const u of [s.a, s.ally!]) expect(statusOf(u, "tempo")?.amount).toBe(0.5);
+    for (const u of [s.a, s.ally!]) expect(statusOf(u, "tempo")?.amount).toBe(aria.allies!.status!.find((st) => st.id === "tempo")!.amount);
     expect(damageTo(ev, s.b)).toBe(aria.onHit.damage);
-    expect(statusOf(s.b, "lento")?.amount).toBe(0.5);
+    expect(statusOf(s.b, "lento")?.amount).toBe(aria.onHit.status!.find((st) => st.id === "lento")!.amount);
     expect(hasStatus(s.b, "tempo")).toBe(false);
     expect(hasStatus(s.a, "lento")).toBe(false);
     // The heal pays his bar as damage does.
@@ -614,13 +614,14 @@ describe("Ritardando: a wave that stops the enemy's cooldowns", () => {
   it("passes through every enemy on its way: its blow, a fading slow, and their running cooldowns stand still; what is ready stays ready", () => {
     const s = scene("grakk", "pyra");
     const second = s.state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 3)!;
-    place(s.a, -8, 4.5);
+    // A lane the wave runs down clear of the wall's end at (-8, 3) and the wooden wall at z 6.5.
+    place(s.a, -5, 4);
     place(s.ally!, -12, -8);
-    place(s.b, -4, 4.5);
-    place(second, -1, 5.2);
+    place(s.b, -2, 4);
+    place(second, 1, 4.7);
     Object.assign(s.b.cooldowns, { q: 5, e: 0 });
     s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", 0, 4.5);
+    s.press(0, "ultimate", 3, 4);
     const ev = s.run(ritardando.castTime! + 0.5);
     expect(damageTo(ev, s.b)).toBe(ritardando.onHit.damage);
     expect(damageTo(ev, second)).toBe(ritardando.onHit.damage);
@@ -907,9 +908,10 @@ describe("Da Capo: the last two seconds never happened (shelved)", () => {
 describe("snapshots", () => {
   it("continues identically from a JSON copy with an Aria on the ground, a charge spent, the Fork out and a Ritardando in flight", () => {
     const s = scene("pyra", "grakk");
-    place(s.a, -8, 4.5);
+    // Clear of the wall's end at (-8, 3), which the wave's edge would touch as it sets off.
+    place(s.a, -5, 4);
     place(s.ally!, -6, 6);
-    place(s.b, 5, 4.5);
+    place(s.b, 5, 4);
     standFork(s, -6, 6.5);
     s.press(0, "secondary", -6, 5.5);
     s.run(aria.castTime! + 0.1);
@@ -917,7 +919,7 @@ describe("snapshots", () => {
     expect(s.a.spent.secondary).toBe(1);
     s.run(rules.afterCast.other);
     s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", 5, 4.5);
+    s.press(0, "ultimate", 5, 4);
     s.run(ritardando.castTime! + 0.1);
     expect(s.state.projectiles.some((p) => p.abilityId === ritardando.id)).toBe(true);
     const copy = JSON.parse(JSON.stringify(s.state)) as MatchState;
