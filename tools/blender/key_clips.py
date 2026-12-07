@@ -14,10 +14,14 @@
 # A pose may name, in the order they are done:
 #   square share of the turn that brings the chest (and the head) round to face ahead, from a stance that stands
 #          half-turned, so both arms leave from square shoulders;
-#   hips   [(axis, degrees)] turns of the pelvis (and all above it) about S (+ tips forward) or U (+ turns to the left);
+#   hips   [(axis, degrees)] turns of the pelvis (and all above it) about S (+ tips forward), U (+ turns to the left)
+#          or "roll", about F (+ tips the top over to the left);
 #   drop   metres the pelvis sinks (the feet stay planted: the legs bend to reach them, knees the way they bent);
+#   shift  {"F", "U", "S"} metres the pelvis moves (S: to the left), the feet planted as with drop;
+#   feet   {"L": {"F", "U"}, "R": ...} metres each foot is moved off where it stood in the base pose, flat, the leg
+#          reaching it (a step);
 #   thigh, shin   directions the legs point along instead (a tuck, the feet off the floor);
-#   lean   [(axis, degrees)] turns of the spine (Spine02, Spine01, Spine sharing it) about S (+ bows forward) or U;
+#   lean   [(axis, degrees)] turns of the spine (Spine02, Spine01, Spine sharing it) about S (+ bows forward), U or roll;
 #   head   [(axis, degrees)] turns of the neck and the head, sharing it, the same way;
 #   clav   degrees: the shoulder turned about U, + forward (the shoulders come round ahead when he pushes);
 #   arm, forearm   directions the upper arm and the forearm point along;
@@ -34,6 +38,14 @@
 #   grip   the other hand on the haft, this share of the way from the hand to the head's middle, by the same reach
 #          ("grip_elbow" its elbow).
 # Bones a pose does not name keep the base pose.
+#
+# A walk or a run of the champion's own is not a few poses: its feet have to stay on the floor while they sweep back.
+# A clip with `gait` in place of `keys` is made a frame at a time (see `gait_keys`): each foot in turn planted and swept
+# back `stride` metres in `duty` of the cycle, then lifted `lift` and carried forward; the pelvis rocked over the
+# planted foot (`roll` degrees, `sway` metres to its side), rising over it (`bob`), turned with the stride (`yaw`), sunk
+# by `drop`; the spine bowed `lean` and turning part of the yaw back; the arms held as in the named `pose` and moved
+# with the stride (`swing`, a direction added as the leg on the other side comes forward; `flap`, added to the arm on
+# the side of the lifted foot). The loop's last frame is its first. The game's `gait` is read off the built clip.
 import math
 import re
 import sys
@@ -476,14 +488,24 @@ CLIPS = {
         },
     },
     "gulp": {
-        # Hystrix's walk and run came over (retarget_clips.py --plant --abduct 18: his arms hang close, and sank into
-        # the belly); his half-turned marksman's idle, his flinch and his ability clips go. Chanchu's idle and flinch
-        # are keyed here from the rest pose (`base` "rest"), first, so every clip after them leaves from his own idle.
-        "drop": ["bristle", "coil", "longquill", "rain", "release", "spray", "tuck"],
+        # Every clip is his own, keyed on the bare rig (art-source/characters/gulp/tripo/rig.glb, no retarget): the
+        # idle from the rest pose (`base` "rest"), first, so every clip after it leaves from his own idle; the walk
+        # and the run a waddle made a frame at a time (`gait`).
         "clips": {
             # Idle: square to the front, sunk a little on his short legs, the arms held out off the belly; a slow
             # breath, the chest and the head rising and settling (1.67 s, a loop).
             "idle": {"base": "rest", "keys": [(0, "idle_out"), (20, "idle_in"), (40, "idle_out")]},
+            # Walk: a waddle. Short legs set wide take short steps, and the whole body rocks over each planted foot,
+            # rising onto it, the hips turning with the stride and the chest turning some of it back; the arms held out
+            # off the belly as in the idle, the one over the lifted foot rising with it (1 s, two steps, a loop).
+            "walk": {"base": "rest", "gait": {"pose": "idle_out", "cycle": 16, "duty": 0.58, "stride": 0.5, "lift": 0.08,
+                                              "drop": 0.05, "sway": 0.05, "bob": 0.025, "roll": 15, "yaw": 9, "lean": 6,
+                                              "swing": {"F": 0.25}, "flap": {"U": 0.3, "O": 0.1}}},
+            # Run: the same waddle hurried, bowed forward with the arms flung further out, both feet off the floor
+            # between steps and the rock and the bounce bigger (0.67 s, a loop).
+            "run": {"base": "rest", "gait": {"pose": "run_body", "cycle": 12, "duty": 0.32, "stride": 0.7, "lift": 0.14,
+                                             "drop": 0.04, "sway": 0.05, "bob": 0.06, "roll": 16, "yaw": 11, "lean": 14,
+                                             "swing": {"F": 0.35}, "flap": {"U": 0.45, "O": 0.1}}},
             # Flinch: jolted back, the arms flung up and the fingers splayed, then settling.
             "hit": {"base": "idle", "keys": [(0, "base"), (3, "hit_jolt"), (9, "hit_settle"), (18, "base")]},
             # Spitball: the head tips back as the throat fills, then snaps forward and down along the aim, the chest
@@ -522,6 +544,13 @@ CLIPS = {
                 "hand": ({"U": -0.55, "F": 0.55, "O": 0.35}, {"O": -1}),
                 "spread": 10,
                 "curl": 18,
+            },
+            "run_body": {
+                "arm": {"O": 0.85, "U": -0.45, "F": 0.05},
+                "forearm": {"O": 0.55, "U": -0.6, "F": 0.45},
+                "hand": ({"U": -0.4, "F": 0.6, "O": 0.45}, {"O": -1}),
+                "spread": 14,
+                "curl": 12,
             },
             "idle_in": {
                 "drop": 0.02,
@@ -900,7 +929,8 @@ S = U.cross(F).normalized()
 if S.dot(MW.to_3x3() @ (B["LeftArm"].head_local - B["Hips"].head_local)) < 0:
     S = -S
 print("[keys] ahead", tuple(round(c, 2) for c in F), "left", tuple(round(c, 2) for c in S))
-AXES = {"S": S, "U": U}
+# About -F, so that a positive roll tips the top over to the left (S).
+AXES = {"S": S, "U": U, "roll": -F}
 
 
 def vec(d, side):
@@ -996,14 +1026,14 @@ def square(k):
     turn("neck", Matrix.Rotation(flat_angle(look, F) * k, 3, U))
 
 
-def plant(side, feet):
-    """Bends the leg so its foot is back where it stood (`feet`: the foot's world matrix in the base pose), the knee
-    toward where it bent then: a two-bone reach from the hip."""
+def plant(side, feet, off=None):
+    """Bends the leg so its foot is back where it stood (`feet`: the foot's world matrix in the base pose), or moved
+    from there by `off` ({F, U} metres), the knee toward where it bent then: a two-bone reach from the hip."""
     up, knee, foot = side + "UpLeg", side + "Leg", side + "Foot"
     a = (head_of(knee) - head_of(up)).length
     b = (head_of(foot) - head_of(knee)).length
     H = head_of(up)
-    T = feet[side]["at"]
+    T = feet[side]["at"] + (F * off.get("F", 0) + U * off.get("U", 0) if off else Vector())
     line = T - H
     d = min(max(line.length, 1e-4), (a + b) * 0.999)
     u = line.normalized()
@@ -1137,17 +1167,19 @@ def apply(basis, pose):
         square(pose["square"])
     for axis, deg in pose.get("hips", []):
         turn("Hips", rot(axis, deg))
-    if pose.get("drop"):
+    if pose.get("drop") or pose.get("shift"):
+        sh = pose.get("shift", {})
+        move = F * sh.get("F", 0) + U * (sh.get("U", 0) - pose.get("drop", 0)) + S * sh.get("S", 0)
         w = world("Hips")
-        P["Hips"].matrix = MWi @ (Matrix.Translation(-U * pose["drop"]) @ w)
+        P["Hips"].matrix = MWi @ (Matrix.Translation(move) @ w)
         bpy.context.view_layer.update()
     for side in ("Left", "Right"):
         own = {**pose, **pose.get(side[0], {})}
         if "thigh" in own:
             aim(side + "UpLeg", side + "Leg", vec(own["thigh"], side))
             aim(side + "Leg", side + "Foot", vec(own["shin"], side))
-        elif "hips" in pose or "drop" in pose:
-            plant(side, feet)
+        elif any(k in pose for k in ("hips", "drop", "shift", "feet")):
+            plant(side, feet, pose.get("feet", {}).get(side[0]))
     for axis, deg in pose.get("lean", []):
         for b in ("Spine02", "Spine01", "Spine"):
             turn(b, rot(axis, deg / 3))
@@ -1175,6 +1207,51 @@ def apply(basis, pose):
             set_grip(side, own["grip"], own.get("grip_elbow", {"U": -1}))
 
 
+def smoothstep(t):
+    return t * t * (3 - 2 * t)
+
+
+def plus(d, e, k):
+    """Direction d with k of direction e added."""
+    return {a: d.get(a, 0) + k * e.get(a, 0) for a in ("F", "U", "O")}
+
+
+def gait_keys(g):
+    """The frames of a walk or a run (`gait` in the header): one pose a frame, the last the same as the first."""
+    n, duty, stride = g["cycle"], g["duty"], g["stride"]
+    body = cfg["poses"][g["pose"]]
+    keys = []
+    for f in range(n + 1):
+        p = (f % n) / n
+        # c: 0 at the left foot's mid-stance, pi at the right's. L leans over the planted side (+1 left), Y turns with
+        # the stride (+ as the right leg comes through, its hip brought forward).
+        c = 2 * math.pi * (p - duty / 2)
+        L, Y = math.cos(c), math.sin(c)
+        feet = {}
+        for side, q in (("L", p), ("R", (p + 0.5) % 1)):
+            if q < duty:
+                feet[side] = {"F": stride / 2 - stride * q / duty, "U": 0}
+            else:
+                t = (q - duty) / (1 - duty)
+                feet[side] = {"F": -stride / 2 + stride * smoothstep(t), "U": g["lift"] * math.sin(math.pi * t)}
+        pose = {
+            "drop": g["drop"],
+            "shift": {"S": g["sway"] * L, "U": g["bob"] * math.cos(2 * c)},
+            "hips": [("U", g["yaw"] * Y), ("roll", g["roll"] * L)],
+            "feet": feet,
+            "lean": [("S", g["lean"]), ("U", -0.6 * g["yaw"] * Y), ("roll", -0.15 * g["roll"] * L)],
+            "head": [("S", -0.4 * g["lean"]), ("roll", -0.3 * g["roll"] * L)],
+        }
+        for k in ("forearm", "hand", "spread", "curl"):
+            if k in body:
+                pose[k] = body[k]
+        # The left arm comes forward with the right leg (Y > 0), and rises as the body tips onto the right foot.
+        pose["L"] = {"arm": plus(plus(body["arm"], g["swing"], Y), g["flap"], max(0.0, -L))}
+        pose["R"] = {"arm": plus(plus(body["arm"], g["swing"], -Y), g["flap"], max(0.0, L))}
+        keys.append((f, pose))
+    return keys
+
+
 for name in cfg.get("drop", []):
     # A clip dropped by an earlier run of this script is not in the model any more.
     act = actions.pop(name, None)
@@ -1194,8 +1271,9 @@ for name, clip in cfg["clips"].items():
     act = bpy.data.actions.new(name)
     arm.animation_data.action = act
     prev = {}
-    for f, key in clip["keys"]:
-        apply(basis, None if key == "base" else cfg["poses"][key])
+    keys = gait_keys(clip["gait"]) if "gait" in clip else clip["keys"]
+    for f, key in keys:
+        apply(basis, key if isinstance(key, dict) else None if key == "base" else cfg["poses"][key])
         for pb in P:
             pb.rotation_mode = "QUATERNION"
             q = pb.rotation_quaternion.copy()
@@ -1209,7 +1287,7 @@ for name, clip in cfg["clips"].items():
     act.use_fake_user = True
     actions[name] = act
     arm.animation_data.action = None
-    print(f"[keys] {name}: keys at {[f for f, _ in clip['keys']]}")
+    print(f"[keys] {name}: keys at {[f for f, _ in keys] if 'keys' in clip else f'every frame of {len(keys) - 1}'}")
 
 # Every clip on an NLA track of its own name, so the exporter takes them all under their game names.
 for t in list(arm.animation_data.nla_tracks):

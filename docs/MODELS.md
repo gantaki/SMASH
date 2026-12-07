@@ -16,7 +16,7 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 |---|---|---|
 | Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
-| Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
+| Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`), or keyed too (Chanchu); every ability's clip keyed by hand (`key_clips.py`) |
 | Champions | all but Hystrix, Jana and Chanchu | Hystrix, Jana, Chanchu |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
@@ -221,9 +221,11 @@ scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `
   Use it whenever the soles of a clip from another champion read off the floor in `clip_review.py`; a remade champion
   taking its own clips does not need it.
 - **`--abduct DEG`** turns the upper arms and forearms out by that many degrees in every frame, for a body wider than
-  the donor's: Hystrix's arms swing through Chanchu's belly without it (`--abduct 18`).
+  the donor's (Hystrix's arms swung through Chanchu's belly without it, `--abduct 18`, before he had a waddle of his
+  own).
 - A donor's idle is a stance of its own (Hystrix's half-turned marksman): a champion of another build keys its own
-  idle and flinch on the base `rest` (every bone at the rig's rest) and takes only walk and run (Chanchu).
+  idle and flinch on the base `rest` (every bone at the rig's rest), and a gait no donor has (a waddle) is keyed too
+  (§5.2, `gait`). Chanchu takes nothing from a donor: every clip is keyed on the bare `tripo/rig.glb`.
 
 ### 5.2 Abilities: `tools/blender/key_clips.py`
 
@@ -238,6 +240,14 @@ character's own frame**: F ahead, U up, S its left, O out to the side of a limb.
 `lean` (+S bows forward), `head`, `clav`, `arm`/`forearm` directions, `hand` (fingers and palm), `spread`, `curl`, and
 `L`/`R` for one side's own pose (a throwing arm). A run replaces clips of the same name, so it can be repeated on its
 own output while the poses are tuned.
+
+A walk or a run can be keyed too: a clip with `gait` instead of `keys` is made a frame at a time, each foot planted and
+swept back `stride` metres over `duty` of the cycle by the leg IK, then lifted and carried forward, the pelvis rocked
+over the planted foot (`roll`, `sway`), rising on it (`bob`), turned with the stride (`yaw`), the arms held in a named
+pose and moved with the stride (`swing`, `flap`); the header lists the fields. The soles stay on the floor by
+construction, and the game's `gait` is `stride / (duty × cycle)` × 1.22, which the measure of §7 confirms. Short legs
+need long, quick strides to keep up with the champions' 6.6 m/s: Chanchu's run bounds (`duty` 0.32, both feet off
+the floor between steps) to reach 5.3 m/s at its own pace.
 
 How to key an ability's clip:
 

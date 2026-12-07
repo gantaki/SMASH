@@ -79,8 +79,9 @@ A toad. Portrait, tile and drawn ability icons (Spit Out has its own). Animated 
 views in `art-source/characters/gulp/views/` in Tripo (Mixamo rig) and cleaned up by `tools/blender/tripo_rig.py`:
 14 k triangles, a 1024 colour map, 66 bones with the fingers. The rig adds a `Throat` bone under the jaw: the pouch
 swells while his mouth holds something (`THROAT_PUFF` in `Units.ts`); the mouth itself does not open, the model has no
-jaw. A Big Gulp still swells the whole body. Walk and run are Hystrix's, retargeted with the feet planted and the arms
-turned out round the belly; the rest is keyed by hand (`tools/blender/key_clips.py`): a slow breathing idle, the flinch,
+jaw. A Big Gulp still swells the whole body. Every clip is keyed by hand (`tools/blender/key_clips.py`): a waddle for
+the walk, short wide steps with the body rocking over each planted foot, and a bounding one for the run, both feet off
+the floor between steps; a slow breathing idle, the flinch,
 a spit thrown from the chest (Spitball, Spit Out), the tongue lashed out with a lunge of the head, a crouch and spring
 for Belly Flop, a wide-armed stance held while the maw is open, a stamp for the Bog, a beckon for the Tadpole, and the
 lunge and shut of a Big Gulp. His back lost most of the black blotches in Tripo: plain cobalt with faint smudges.

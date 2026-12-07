@@ -250,11 +250,12 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "x",
     anim: {
       // Made in Tripo (tripo_rig.py, a `Throat` bone of his own over the pouch under his mouth, which the view swells
-      // while the mouth is full); walk and run retargeted from Hystrix's build with the feet planted and the arms
-      // turned out off the belly (retarget_clips.py --plant --abduct 18), the idle, the flinch and every button keyed
-      // by hand (key_clips.py). He casts with his mouth: the wind-up glow sits at the front of his face.
+      // while the mouth is full); every clip keyed on it (key_clips.py), the walk and the run a waddle of his own made
+      // a frame at a time (`gait` there): short wide steps, the body rocking over each planted foot, the run bounding
+      // with both feet off the floor between steps. He casts with his mouth: the wind-up glow sits at the front of
+      // his face.
       weapon: "headfront",
-      gait: { walk: 1.25, run: 4.1 },
+      gait: { walk: 1.58, run: 5.34 },
       abilities: {
         // The strike is where the mouth lets go: the Spitball's head snapped forward (frame 8 of 18), Spit Out's
         // lurch after the heave, hands pressed to the belly (15 of 30), the Tongue's head thrown out (11 of 24), the
