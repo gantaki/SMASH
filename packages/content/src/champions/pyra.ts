@@ -134,7 +134,7 @@ export const pyra: Champion = {
       kind: "firewall",
       id: "pyra.firewall",
       name: "Firewall",
-      description: "A wall of fire {6 m} long across her aim, up to {4 m} away, for {3.5 s}: enemies in it [burn] and are slowed {30%}. Her shots through it burn harder; a *Wisp* in it shoots faster.",
+      description: "A wall of fire {6 m} long across her aim, up to {4 m} away, for {3.5 s}: enemies in it [burn] and are slowed {50%}. Her shots through it burn harder; a *Wisp* in it shoots faster.",
       icon: "ring",
       cooldown: 10,
       castTime: 0.3,
@@ -145,7 +145,7 @@ export const pyra: Champion = {
       duration: 3.5,
       tickInterval: 0.5,
       // Put on again every half second while they stand in it: stepping out ends the slow within a second.
-      onTick: { damage: 0, status: [{ id: "burn", duration: 2, amount: 3 }, { id: "slow", duration: 1, amount: 0.3, fading: true }] },
+      onTick: { damage: 0, status: [{ id: "burn", duration: 2, amount: 3 }, { id: "slow", duration: 1, amount: 0.5, fading: true }] },
       color: "#ff6a1a",
       sfx: { cast: "windup_fire", fire: "fireball", hit: "fire_hit" },
     },

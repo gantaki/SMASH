@@ -70,7 +70,7 @@ What the table says:
 | Stun | No moving, no abilities; 0.25–1.2 s | `stun` |
 | Root | No moving; casts | `root` |
 | Snare | A slow | `slow` |
-| Fading snare | Speed to 0%, back to full over 1–3 s | `slow` with `fading` (ours start at 25%, never at 0) |
+| Fading snare | Speed to 0%, back to full over 1–3 s | `slow` with `fading` (ours start at 50–80%, never at 0: `GAME_DESIGN.md` §3) |
 | Silence | No abilities | `silence` (MUTE) |
 | Incapacitate | A long stun (1.5–2.7 s) that **any damage ends** | `sleep` |
 | Panic | Runs away 1.5–2 s at a bonus speed; breaks after 20 damage | `fear` (does not break on damage) |

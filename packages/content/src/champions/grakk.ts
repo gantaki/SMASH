@@ -45,7 +45,7 @@ export const grakk: Champion = {
         kind: "projectile",
         id: "grakk.axeThrow",
         name: "Axe Throw",
-        description: "Throws his axe ({11 m}): {12 damage} and a fading {40%} [slow] for {1.5 s}. The *Hound*, if it is on the field, goes for whoever the axe hits.",
+        description: "Throws his axe ({11 m}): {12 damage} and a fading {60%} [slow] for {1.5 s}. The *Hound*, if it is on the field, goes for whoever the axe hits.",
         icon: "axethrow",
         cooldown: 6,
         castTime: 0.45,
@@ -54,7 +54,7 @@ export const grakk: Champion = {
         range: 11,
         radius: 0.45,
         // The axe points the Hound, if it is out, at whoever it hits (no second pin a command).
-        onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }], sendsCompanion: true },
+        onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.6, fading: true }], sendsCompanion: true },
         // Grakk's own axe, twice as large as in his hand (1.1 m drawn): seen from the tilted camera it lies flat and
         // looks shorter than it is, and it has to read at a glance as it spins.
         visual: { core: "#dfe6f0", glow: GOLD, size: 2.2, shape: "prop", prop: "grakk_axe" },
@@ -69,7 +69,7 @@ export const grakk: Champion = {
         name: "Hooked Axe",
         description: "As *Axe Throw*; the axe also pulls whoever it hits {3 m} toward him.",
         // "Catches up and doesn't let go": the shove came back on Shield Bash, so the EX pulls instead (ADR 0021).
-        onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }], knockback: { distance: 3, duration: 0.22, toward: true }, sendsCompanion: true },
+        onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.6, fading: true }], knockback: { distance: 3, duration: 0.22, toward: true }, sendsCompanion: true },
       },
     ),
     mobility: {

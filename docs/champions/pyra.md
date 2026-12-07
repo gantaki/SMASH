@@ -18,7 +18,7 @@ stun is the Meteor's. Low health; she punishes bad positioning.
 | Space | Blink | Teleport to the cursor. The arrival spot is drawn during the wind-up, which can be interrupted. *Immaterial* as she fades out | Wind-up 0.2 s (move ×0.8), up to 8 m, cd 7 s |
 | Shift+Space | Flash Fire (EX) | Blink, and a blast where she lands; its reach is drawn during the wind-up. Flings crates | 25 energy. Within 2.5 m: 6 dmg + knockback 3 m away from her |
 | Q | Flame Shield | Instant nova: a short shove and a shield. Pushes crates | Within 3.4 m: 6 dmg + knockback 3 m. Shield 25 for 2.5 s. cd 9.5 s |
-| E | Firewall | A stripe of fire across the aim. Blocks nothing: bodies, shots and sight pass. Kindles her shots and charges the Wisp (below) | Wind-up 0.3 s (move ×0.6), up to 4 m away, 6 m long, 0.8 m thick, 3.5 s, cd 10 s. In it: burn 3/s for 2 s + fading slow 30% over 1 s, put on again every 0.5 s |
+| E | Firewall | A stripe of fire across the aim. Blocks nothing: bodies, shots and sight pass. Kindles her shots and charges the Wisp (below) | Wind-up 0.3 s (move ×0.6), up to 4 m away, 6 m long, 0.8 m thick, 3.5 s, cd 10 s. In it: burn 3/s for 2 s + fading slow 50% over 1 s, put on again every 0.5 s |
 | R | Wisp | Flying companion, 30 HP. Flies to a point and holds it as a sentry, shooting sparks at enemies in reach | 25 energy, up to 11 m, 6 s. Spark: 4 dmg every 0.8 s, 18 m/s, 6 m. cd 11 s |
 | X | Meteor | A delayed strike at a point | 100 energy, wind-up 0.2 s (move ×0), up to 13 m, r 4 m, 1 s delay, 45 dmg + stun 0.8 s |
 

@@ -24,7 +24,7 @@ champion runs down ([MECHANICS.md "Status effects"](../MECHANICS.md#status-effec
 | Q | Allegro | Instant, no aim: on the ally nearest the cursor within 8 m, or on him (`target`). Removes control and debuffs, then `haste` 25% for 1.5 s and `shield` 20 for 2 s | cd 9.5 s |
 | E | Tacet | Shot. 8 dmg, `slow` 40% for 2 s and `lento` 50% for 3 s. Soft control: legs and buttons, no hold | Wind-up 0.35 s (move ×0.2), 34 m/s, 10 m, r 0.4 m, cd 9 s |
 | R | Fork | Companion, HP 35, thrown to a point, stands 6 s. Hum, r 4 m: `tempo` 30% on him and allies inside. Rung by a Note or a Flutter landing: a pulse, r 3 m, 8 dmg + knockback 3 m away from the Fork, at most once per 1.5 s | Max 9 m, 6 s, cd 13 s, 25 energy |
-| X | Ritardando | A broad wave through enemies (`pierce`, no loss). 20 dmg, `lento` 100% for 3 s (their cooldowns stop), fading `slow` 30% over 2 s | 100 energy, wind-up 0.6 s (move ×0), 20 m/s, 13 m, r 2 m (4 m wide) |
+| X | Ritardando | A broad wave through enemies (`pierce`, no loss). 20 dmg, `lento` 100% for 3 s (their cooldowns stop), fading `slow` 60% over 2 s | 100 energy, wind-up 0.6 s (move ×0), 20 m/s, 13 m, r 2 m (4 m wide) |
 
 ## How it plays
 

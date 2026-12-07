@@ -81,12 +81,12 @@ export const latch: Champion = {
         // Immaterial frames (ADR 0047): high in the air, the second leap too: out of reach but for the take-off and the landing.
         immaterial: { phase: "travel", skipStart: 0.08, skipEnd: 0.08 },
         name: "Pounce",
-        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {30%} [slow] within {2 m}. Again in {1.5 s}: a {4 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
+        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {50%} [slow] within {2 m}. Again in {1.5 s}: a {4 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
         icon: "pounce",
         cooldown: 8,
         maxRange: 6,
         duration: 0.4,
-        landing: { radius: 1.8, onHit: { damage: 10, status: [{ id: "slow", duration: 0.8, amount: 0.3, fading: true }] }, cratePush: 6 },
+        landing: { radius: 1.8, onHit: { damage: 10, status: [{ id: "slow", duration: 0.8, amount: 0.5, fading: true }] }, cratePush: 6 },
         landed: LANDED,
         // A way out: the second leap is shorter, lands on nobody and does not arm the next Fang (an escape
         // that left him empowered would pay him for running). The cooldown runs from the first.
@@ -127,7 +127,7 @@ export const latch: Champion = {
       kind: "cone",
       id: "latch.silkspray",
       name: "Silk Spray",
-      description: "After a {0.3 s} wind-up, sprays silk in a cone ({8 m}) ahead: {8 damage} and a fading {50%} [slow] for {2 s}.",
+      description: "After a {0.3 s} wind-up, sprays silk in a cone ({8 m}) ahead: {8 damage} and a fading {80%} [slow] for {2 s}.",
       icon: "silkspray",
       cooldown: 9,
       castTime: 0.3,
@@ -136,7 +136,7 @@ export const latch: Champion = {
       halfAngleDeg: 25,
       // Control that holds nobody (the owner's call): it slows the runner down for the Pounce and the
       // Frenzy to catch, and leaves the stun to the Pounce off a wall.
-      onHit: { damage: 8, status: [{ id: "slow", duration: 2, amount: 0.5, fading: true }] },
+      onHit: { damage: 8, status: [{ id: "slow", duration: 2, amount: 0.8, fading: true }] },
       color: PALE,
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
     },
