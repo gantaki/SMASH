@@ -10,10 +10,12 @@ import {
   floorTiles,
   flowAt,
   labFits,
+  obstacleDistance,
   polylineDistance,
   runBotMatch,
   shoveOutcome,
   sightLine,
+  spawnZoneOf,
   step,
   surfaceAt,
   surfaceOfTile,
@@ -27,7 +29,8 @@ import {
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
-import { knock } from "./combat.ts";
+import { damageObstacle, knock } from "./combat.ts";
+import type { Ctx } from "./context.ts";
 import { applyStatus, hasStatus } from "./status.ts";
 import { createRng } from "./rng.ts";
 import { harpoon, lendHarpoon } from "./testHarpoon.ts";
@@ -224,6 +227,54 @@ describe("every arena", () => {
           `${id}: ${o.kind} at ${o.x},${o.z}`,
         ).toBe(true);
       }
+    }
+  });
+
+  it("lays out four powder barrels, two mirrored pairs, standing free and blasting no spawn zone and not the dais", () => {
+    for (const id of ARENA_IDS) {
+      const s = scene("grakk", id);
+      const barrels = s.state.obstacles.filter((o) => o.explosive);
+      expect(barrels, id).toHaveLength(4);
+      // What a blast reaches: its radius and half of a champion's body (explodeBarrel: areaBodyFactor).
+      const blast = rules.barrel.radius + Math.max(s.a.radius, s.b.radius) * rules.areaBodyFactor;
+      const shape = arenaShape(s.state);
+      for (const o of barrels) {
+        const at = `${id}: barrel at ${o.x},${o.z}`;
+        expect(o.kind, at).toBe("crate");
+        // Clear of every other structure and of the arena wall: nothing starts wedged.
+        for (const q of s.state.obstacles) if (q !== o) expect(obstacleDistance(q, o.x, o.z) - o.radius, `${at} and ${q.kind} at ${q.x},${q.z}`).toBeGreaterThan(0.3);
+        expect(wallDistance(shape, o.x, o.z).distance - o.radius, at).toBeGreaterThan(rules.obstacles.crateWallMargin);
+        // The fight opens and the orb is fought over without one: a blast reaches neither a spawn zone nor the dais.
+        for (const team of [0, 1] as const) {
+          const zone = spawnZoneOf(s.state, team)!;
+          expect(Math.hypot(o.x - zone.x, o.z - zone.z) - zone.radius, at).toBeGreaterThan(blast);
+        }
+        expect(Math.hypot(o.x, o.z) - blast, at).toBeGreaterThan(arenas[id].orbDais!);
+      }
+    }
+  });
+
+  it("blows a barrel up on every arena: broken, it burns, then throws whoever stands by it", () => {
+    for (const id of ARENA_IDS) {
+      const s = scene("grakk", id);
+      const barrel = s.state.obstacles.find((o) => o.explosive)!;
+      // On the side of it toward the middle, and the shooter out of reach.
+      const d = Math.hypot(barrel.x, barrel.z);
+      place(s.b, barrel.x - (barrel.x / d) * 1.6, barrel.z - (barrel.z / d) * 1.6);
+      place(s.a, -barrel.x, -barrel.z);
+      const ctx: Ctx = { state: s.state, events: [], rng: createRng(1), dt: TICK_DT };
+      damageObstacle(ctx, barrel, barrel.hp);
+      expect(of(ctx.events, "barrelLit").map((e) => e.id), id).toEqual([barrel.id]);
+      const before = { x: s.b.x, z: s.b.z };
+      const boom = s.run(rules.barrel.fuse + 0.4);
+      expect(of(boom, "explosion").some((e) => e.id === barrel.id), id).toBe(true);
+      expect(barrel.alive, id).toBe(false);
+      expect(of(boom, "damage").some((e) => e.target === s.b.id && e.amount >= rules.barrel.onHit.damage), id).toBe(true);
+      // Thrown away from it: the whole shove, or into whatever stood in the way (a blast is laid where it throws a body into something).
+      const thrown = Math.hypot(s.b.x - barrel.x, s.b.z - barrel.z) - Math.hypot(before.x - barrel.x, before.z - barrel.z);
+      const stopped = [...of(boom, "slam"), ...of(boom, "bump")].some((e) => e.unit === s.b.id);
+      expect(stopped || thrown > rules.barrel.onHit.knockback!.distance * 0.8, `${id}: thrown ${thrown.toFixed(2)} m`).toBe(true);
+      expect(thrown, id).toBeGreaterThan(0.3);
     }
   });
 
@@ -631,7 +682,7 @@ describe("the Mill Quay", () => {
       expect(Math.abs(wall.x) - Math.abs(stall.x)).toBeLessThan(1);
       expect(stall.z).toBeCloseTo(wall.z, 6);
     }
-    expect(s.state.obstacles.filter((o) => o.kind === "crate")).toHaveLength(12);
+    expect(s.state.obstacles.filter((o) => o.kind === "crate" && !o.explosive)).toHaveLength(10);
   });
 
   it("carries whoever stands in a canal: east in the far one, west in the near one, and nobody on stone", () => {

@@ -25,6 +25,17 @@ const CLASSIC_HEDGE = { out: 7, halfWidth: 1.5, halfDepth: 0.5 } as const;
  */
 const CLASSIC_FLANK = { x: 10, column: 1.2, hedge: 4.5 } as const;
 
+/**
+ * A pair of powder barrels (an explosive crate: broken, its fuse burns, then it blows up, rules.barrel), one at (x, z)
+ * and its mirror image across the centre. Each arena has two pairs, where a blast throws a body into something: a
+ * wall, the fire, a gate, the water, the spikes. Never by a spawn or on the dais: the fight opens and the orb is fought
+ * over without them.
+ */
+const barrels = (x: number, z: number): ObstacleDef[] => [
+  { kind: "crate", x, z, radius: 0.75, hp: 20, explosive: true },
+  { kind: "crate", x: -x, z: -z, radius: 0.75, hp: 20, explosive: true },
+];
+
 const SQRT1_2 = Math.SQRT1_2;
 const D = CLASSIC_DIAGONAL;
 /** A piece of the breached wall on the diagonal through (sx·D, sz·D), `along` meters along it from its middle. */
@@ -59,7 +70,8 @@ const flankHedge = (sx: number, sz: number): ObstacleDef => ({
  *   - A line across each flank: a stone column (hard: slams) between two hedges, gaps to slip through.
  *   - A wall across each diagonal, a shard behind it: on the health diagonal a whole wall, 7 m; on the energy one a
  *     breached wall, two pieces with a 2 m gap, so the shard behind it is seen and contested.
- *   - A low wooden barrier before each spawn; six crates on the flanks and against the wall.
+ *   - A low wooden barrier before each spawn; four crates on the flanks and against the wall.
+ *   - Four powder barrels: by the inner face of each breached wall, and beside each flank's column.
  */
 const classic: ArenaLayout = {
   name: "Stone Arena",
@@ -92,13 +104,16 @@ const classic: ArenaLayout = {
     { kind: "hedge", x: H, z: -H, halfWidth: CLASSIC_HEDGE.halfWidth, halfDepth: CLASSIC_HEDGE.halfDepth, rotDeg: 45 },
     { kind: "wood", x: 0, z: 8, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
     { kind: "wood", x: 0, z: -8, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    // One beside each spawn, on the flank without a hedge; two on each flank against the wall.
+    // One beside each spawn, on the flank without a hedge; one on each flank against the wall.
     { kind: "crate", x: 6, z: 10.5, radius: 0.75, hp: 40 },
     { kind: "crate", x: -6, z: -10.5, radius: 0.75, hp: 40 },
     { kind: "crate", x: -14.5, z: 4.5, radius: 0.75, hp: 40 },
     { kind: "crate", x: 14.5, z: -4.5, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 17, z: 4, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -17, z: -4, radius: 0.75, hp: 40 },
+    // Powder barrels: one by the inner face of each breached wall, on its flank end (whoever goes through the gap
+    // passes it); one beside each flank's column on its wall side, so a blast there throws a body into the column.
+    // (Behind the whole walls one would close the way round them to the health shards.)
+    ...barrels(-11.46, 7.78),
+    ...barrels(13.6, 0),
   ],
   portals: [],
   pads: [],
@@ -167,7 +182,8 @@ const pillar = (deg: number, flip: boolean): ObstacleDef => {
  *     two pairs in turn. The ways to the orb straight from a spawn and straight from a flank are clear.
  *   - Four anvil walls (concrete: cover and the fog of war), one along each trough, a pinwheel.
  *   - A furnace pillar closes each trough's outer end; a shard lies behind it, against the wall.
- *   - A spiked wall deep in each flank pocket; a chevron of two low wood barriers before each spawn; four crates.
+ *   - A spiked wall deep in each flank pocket; a chevron of two low wood barriers before each spawn; two crates.
+ *   - Four powder barrels: one in each flank pocket, one by the outer end of a trough on each wide side.
  */
 const forge: ArenaLayout = {
   name: "The Forge",
@@ -193,8 +209,10 @@ const forge: ArenaLayout = {
     { kind: "wood", x: 2.7, z: -8.4, halfWidth: 1.5, halfDepth: 0.35, rotDeg: 20, hp: 60 },
     { kind: "crate", x: 12, z: 2.6, radius: 0.75, hp: 40 },
     { kind: "crate", x: -12, z: -2.6, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 5.5, z: 13.8, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -5.5, z: -13.8, radius: 0.75, hp: 40 },
+    // Powder barrels: one in each flank pocket, across the way to the spikes from its crate; one by the outer end of
+    // each trough on the wide side, a blast away from the fire.
+    ...barrels(12, -2.6),
+    ...barrels(-8.5, 9),
   ],
   portals: [],
   pads: [],
@@ -238,7 +256,8 @@ const FROST_SHARD = 8.5;
  *   - Two portal pairs: NE ↔ SW and NW ↔ SE, 1.5 m rings in the corners.
  *   - The whole outer wall is spiked (rules.spikes.slamDamage on a slam into it).
  *   - Two ice walls (concrete) beside the middle cut sight between the flanks; low wood barriers before the spawns;
- *     four crates that slide far on the ice.
+ *     two crates that slide far on the ice.
+ *   - Four powder barrels, which slide too: one behind each ice wall, one inside each energy shard.
  */
 const frost: ArenaLayout = {
   name: "Frost Gates",
@@ -263,8 +282,10 @@ const frost: ArenaLayout = {
     { kind: "wood", x: 0, z: -8.8, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
     { kind: "crate", x: 4.5, z: 5, radius: 0.75, hp: 40 },
     { kind: "crate", x: -4.5, z: -5, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -4.5, z: 5, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 4.5, z: -5, radius: 0.75, hp: 40 },
+    // Powder barrels: one behind each ice wall, toward the spiked side; one on each energy diagonal, inside its shard,
+    // so a blast there sends whoever takes it sliding into the gate behind.
+    ...barrels(12.5, 2.5),
+    ...barrels(-7.1, 7.1),
   ],
   portals: [
     { a: { x: FROST_GATE, z: FROST_GATE }, b: { x: -FROST_GATE, z: -FROST_GATE }, radius: FROST_GATE_RADIUS },
@@ -350,7 +371,8 @@ const crates = (x: number, z: number): ObstacleDef[] => [
  *     from gate to gate. A market stall leans on each wall's yard side; a health and an energy shard lie behind it.
  *   - A gate at each end: a wall across street and canals (concrete: it cuts sight) with a gateway 6 m wide. Behind
  *     it a court 7 m deep, closed in by buildings: the spawn, and a dead end.
- *   - Twelve crates on the street; the canals carry the ones that end up in them.
+ *   - Ten crates on the street; the canals carry the ones that end up in them.
+ *   - Four powder barrels: one behind each street wall, by its shards; one on the yard's rim over each canal.
  */
 const quay: ArenaLayout = {
   name: "Mill Quay",
@@ -381,8 +403,11 @@ const quay: ArenaLayout = {
     ...crates(-4.6, -7),
     ...crates(-19.2, 4.4),
     ...crates(-16.4, 1.6),
-    ...crates(-11.2, 2.6),
     ...crates(-5.8, 4.2),
+    // Powder barrels: one on the gate side of each pair of shards (clear of the gate's open door), its blast throws
+    // whoever takes them into the wall; one on the yard's rim over each canal, the water past it.
+    ...barrels(-16.8, -4.4),
+    ...barrels(-3, 7.5),
   ],
   portals: [],
   pads: [],
@@ -413,8 +438,10 @@ const PRESS_PILLAR = { x: 6.5, z: 4, radius: 0.7 } as const;
  *   - Rectangle, 14 m to each side wall, 18 m to each end (ADR 0018); spawns 13 m out toward the ends.
  *   - The whole wall is spiked. The side walls step in to 11.5, 9, 7, 5 and 3.5 m (a corridor 7 m wide).
  *   - Two concrete walls on the flanks cut sight between them (crushed by the second step); four stone pillars
- *     beside the middle (by the third); four crates by the side walls (by the second); a low wood barrier before
+ *     beside the middle (by the third); two crates by the side walls (by the second); a low wood barrier before
  *     each spawn, and the shards, inside what the press leaves.
+ *   - Four powder barrels in the flank lanes, by the spiked side walls, past the ends of the concrete walls (by the
+ *     first step).
  */
 const press: ArenaLayout = {
   name: "The Press",
@@ -446,10 +473,12 @@ const press: ArenaLayout = {
     { kind: "stone", x: PRESS_PILLAR.x, z: -PRESS_PILLAR.z, radius: PRESS_PILLAR.radius },
     { kind: "wood", x: 0, z: 9.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
     { kind: "wood", x: 0, z: -9.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "crate", x: 10.5, z: 9, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -10.5, z: -9, radius: 0.75, hp: 40 },
     { kind: "crate", x: -10.5, z: 9, radius: 0.75, hp: 40 },
     { kind: "crate", x: 10.5, z: -9, radius: 0.75, hp: 40 },
+    // Powder barrels: in the flank lanes by the spiked side walls, one past each end of a concrete wall (crushed by the
+    // first step).
+    ...barrels(11.8, 5.5),
+    ...barrels(-11.8, 5.5),
   ],
   portals: [],
   pads: [],

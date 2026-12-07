@@ -237,12 +237,14 @@ describe("the Press", () => {
     const ev = s.run(steps[1]!.after + stepTime(1) + 0.1);
     expect(s.state.press!.half).toBe(steps[1]!.half);
     const standing = (kind: string) => s.state.obstacles.filter((o) => o.kind === kind && o.alive).length;
-    // The crates by the side walls and the concrete on the flanks are gone; the pillars, the barriers stand.
+    // The crates and powder barrels by the side walls and the concrete on the flanks are gone; the pillars, the
+    // barriers stand. A barrel crushed is gone, not set off.
     expect(standing("crate")).toBe(0);
+    expect(of(ev, "explosion")).toHaveLength(0);
     expect(standing("concrete")).toBe(0);
     expect(standing("stone")).toBe(4);
     expect(standing("wood")).toBe(2);
-    expect(of(ev, "obstacleBreak").map((e) => e.kind).sort()).toEqual(["concrete", "concrete", "crate", "crate", "crate", "crate"]);
+    expect(of(ev, "obstacleBreak").map((e) => e.kind).sort()).toEqual(["concrete", "concrete", ...Array<string>(arenas.press.obstacles.filter((o) => o.kind === "crate").length).fill("crate")]);
     // The next step takes the pillars.
     place(s.a, 0, 2);
     place(s.b, 0, -2);
@@ -287,7 +289,7 @@ describe("the Press", () => {
     expect(state.obstacles.some((o) => o.kind === "crate" && o.alive)).toBe(false);
     trainingCommand(state, { t: "toggleSuddenDeath" });
     expect(state.press!.half).toBe(outline.halfWidth);
-    expect(state.obstacles.filter((o) => o.kind === "crate" && o.alive)).toHaveLength(4);
+    expect(state.obstacles.filter((o) => o.kind === "crate" && o.alive)).toHaveLength(arenas.press.obstacles.filter((o) => o.kind === "crate").length);
   });
 
   it("brings a champion up on its wall down and strikes him as it moves", () => {

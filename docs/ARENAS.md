@@ -46,6 +46,7 @@ One rule: **stone, concrete and the hedges do not break; wood does, and so does 
 | **Spiked** walls (low) | hard, spiked | An iron-bound beam: low like a barrier, but it does not break, and a slam into it deals **+15**. On the Forge and the lab. A layout can make the whole arena wall spiked (`spikedWall`: the Frost Gates, the Press). |
 | **Bumpers** | springy | Touching one kicks you **2.2 m** away (a weak shove, so a wall beside it stuns nobody); a body shoved into one bounces **4.5 m** instead of slamming. On the lab. |
 | **Crates** (**40 HP**) | soft | Pushed by a shove, pulled by a hook. Faster than 3.5 m/s, a crate hits an enemy for **12 damage and a 2.5 m knockback** (which can chain into a slam). Everything that hits one damages it; a broken crate is **gone for the round**: ammunition that runs out. |
+| **Powder barrels** (**20 HP**) | soft | A crate that blows up: broken, it burns for **0.9 s** (still pushed, thrown, lifted), then explodes, **2.6 m**: **15 damage and a 3.5 m knockback** to everyone, both teams, and 40 to crates, raised walls and other barrels. Credited to whoever last moved it. **Four on every arena**, two mirrored pairs, each laid where its blast throws a body into something (a wall, the fire, a gate, the water, the spikes), never by a spawn or on the dais. |
 | **Raised walls** (**40 HP**) | hard | Put up by an ability (Cairn's Raise Wall and Colosseum). Stand a few seconds, block both sides **and sight**, can be broken and slammed into, then come down. |
 | **Furrow** | hard, ground only | Opened by Cairn's Fault Line: solid to a body on the ground, passed over by shots, sight and what leaps or flies. |
 | **Stake** | hard, tall | Driven in by Atrax's Grapple Stake: slammed into like stone, stops shots, can be perched on; it breaks. |
@@ -186,8 +187,11 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
   aimed at.
 - **A wall across each diagonal** (15.8 m out), a shard a step behind it: on the health diagonal a whole wall of 7 m,
   on the energy one a **breached wall**, two pieces with a 2 m gap, so its shard is seen and fought over.
-- A low wooden barrier 8 m before each spawn; six crates, one beside each spawn on the flank without a hedge and two
+- A low wooden barrier 8 m before each spawn; four crates, one beside each spawn on the flank without a hedge and one
   on each flank against the wall.
+- **Four powder barrels**: one by the inner face of each breached wall, at its flank end, so whoever goes through the
+  gap passes it; one beside each flank's column on its wall side, so a blast there throws a body into the column. The flanks
+  are where the barrels are; the middle and the walks round the whole walls to the health shards are clear.
 
 ### The Forge
 
@@ -225,7 +229,9 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
 - **A furnace pillar** past each trough's far end (12.6 m out), and a **shard** behind it against the wall (14.6 m out):
   health behind the north-east and south-west pillars, energy behind the other two.
 - **A spiked wall deep in each flank pocket** (x = ±15). **A chevron of two low wood barriers** before each spawn, open
-  in the middle; four crates.
+  in the middle; two crates, one in each flank pocket.
+- **Four powder barrels**: one in each flank pocket, across the way to the spikes from its crate; one by the outer end
+  of a trough on each wide part, a blast away from the fire.
 - **The dais** is 4.2 m: the troughs begin two metres outside it.
 - At sudden death the void's last circle (6 m) leaves the fighters on the dais and the inner ends of the troughs.
 
@@ -257,7 +263,9 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
 - **The whole outer wall is spiked** (`spikedWall`): a slam into it anywhere deals +15 more (`rules.spikes`). The gates
   are the only stretch of the edge that does not hurt.
 - **Two ice walls** (concrete, x = ±8.5) beside the middle cut sight between the flanks; **low wood barriers** before
-  the spawns; **four crates**, which slide far on the ice.
+  the spawns; **two crates**, which slide far on the ice.
+- **Four powder barrels**, which slide as far: one behind each ice wall, toward the spiked side; one on each energy
+  diagonal, just inside its shard, so a blast there sends whoever takes it sliding toward the gate behind.
 - **Shards** on the diagonals in front of the gates, at (±8.5, ±8.5): whoever goes for one stands a shove from being
   sent across the arena.
 
@@ -271,7 +279,7 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
  ▓    █ ──h─▌║────────╱          ╲───────────── █    ▓     ▌  wall across half the street (concrete)
  ▓ A  ╎   e ▌║  c  S  │   (orb)   │  S  c  ║▌ e  ╎  B ▓     ║  market stall leaning on its yard side (wood)
  ▓    █ ──────────────╲          ╱────────║▌─h── █    ▓     h e  health and energy, behind the wall
- ▓▓▓▓▓█ ~~<~~~~~~~~<~~~`‾‾‾‾‾‾‾‾´~~~<~~~~~~~<~~ █▓▓▓▓▓     S  guardian (a statue: stone)    c  crate (twelve)
+ ▓▓▓▓▓█ ~~<~~~~~~~~<~~~`‾‾‾‾‾‾‾‾´~~~<~~~~~~~<~~ █▓▓▓▓▓     S  guardian (a statue: stone)    c  crate (ten)
  ░░░░░░░░░░░ low wall, the lower town's roofs ░░░░░░░░░     █ ╎  town gate and its gateway    A B  spawns
 ```
 
@@ -297,7 +305,9 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
   starts (nobody can move before then) and stay open until the next countdown.
 - **A dead-end court behind each gate**, about 7 m deep, closed in by buildings: **a team starts there** (x = ±26.5)
   and comes out through the gateway.
-- **Twelve crates** on the street.
+- **Ten crates** on the street.
+- **Four powder barrels**: one on the gate side of each pair of shards, so its blast throws whoever takes them into the
+  wall; one on the yard's rim over each canal, the water past it. The canals carry them as they carry crates.
 - **The camera keeps to the arena** (`cameraKeep` in the look), so the view does not slide off into the town.
 - **No mechanics lab**: the training range opens on the quay itself.
 - At sudden death the zone closes from the corners (32 m), and the last of a long round is fought on the yard.
@@ -338,7 +348,8 @@ and no sounds of its own (a rift's warning, a stone breaking).
   root, a wind-up. One up on the wall on a perch is brought down and struck; one in the air is passed over and lands
   inside.
 - **What stands where the walls pass is crushed** and gone for the round: the crates by the side walls and the
-  concrete on the flanks at the second step, the pillars at the third. The barriers before the spawns, the shards and
+  concrete on the flanks at the second step, the pillars at the third. Its four **powder barrels**, in the flank lanes
+  past the ends of the concrete walls, by the spiked side walls, are crushed by the first step (crushed, not set off). The barriers before the spawns, the shards and
   the dais are inside what the press leaves.
 - **The zone still closes**, from the corners, and still hurts outside it, but **no void follows it**: with the sides
   closed in, it eats the corridor from its two ends and ends the round.
