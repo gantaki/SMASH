@@ -49,7 +49,7 @@ auto-rig takes a fist against a thigh for part of the leg, and a maul's head low
 (Cairn's first model). Keep it in `art-source/characters/<id>/reference.png`.
 
 **Four views** (front, left, back, right) for Tripo's multiview, in `art-source/characters/<id>/views/` (a set per
-variant in a folder of its own when there is a question to settle, as Rosmar's legs and Trill's arms), with an
+variant in a folder of its own when there is a question to settle, as Rosmar's legs and Jana's capes), with an
 `overview.png` of the four side by side, a row per set. They are drawn after the portrait, flat cel colour on plain
 grey-blue `#CDD0D8`, 1024×1536 each:
 
