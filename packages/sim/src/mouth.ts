@@ -3,7 +3,7 @@
 // (UnitBase.inside: off the field, tied to the holder), and how a thing comes out (spat, dropped, coughed up).
 
 import { getChampion, rules, type Ability, type AbilitySlot, type CompanionCommand, type MouthSpec } from "@smash/content";
-import { applyOnHit, cancelCast, dropCarried, endMovement, hurt, movable } from "./combat.ts";
+import { applyOnHit, cancelCast, dropCarried, endMovement, heal, hurt, movable } from "./combat.ts";
 import { rideOn } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import type { MouthKind, ProjectileEndReason } from "./events.ts";
@@ -179,7 +179,7 @@ export function lash(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">): voi
   const length = Math.max(TONGUE_MIN, Math.hypot(tip.x - u.x, tip.z - u.z) - offset);
   // (`hook`: drawn with a line back to its mouth, as a hook is; what a hook does to a crate, the tongue does first.)
   const p = spawnProjectile(ctx, u, { ...a, range: length }, tip.x - u.x, tip.z - u.z, { offset, hook: true, abilityId: a.id });
-  p.tongue = { allyRadius: a.tongue.allyRadius };
+  p.tongue = { allyRadius: a.tongue.allyRadius, allyHeal: a.tongue.allyHeal };
 }
 
 /** What a tongue swallows where it is now: a crate it touches, its champion's companion, and at its tip the nearest ally. */
@@ -216,6 +216,8 @@ function tongueCatch(ctx: Ctx, p: Projectile): boolean {
   }
   if (!best) return false;
   const at = { x: best.x, z: best.z };
+  // Health for the ally it saves, given before it goes in (ProjectileAbility.tongue.allyHeal).
+  if (p.tongue.allyHeal) heal(ctx, best, p.tongue.allyHeal, owner);
   takeIn(ctx, owner, best);
   fill(ctx, owner, { kind: "ally", unit: best.id }, spec.allyHold, best.id, at.x, at.z);
   return true;

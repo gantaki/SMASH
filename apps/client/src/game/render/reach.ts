@@ -38,7 +38,9 @@ export function reachOf(a: Ability, champ: Champion): Reach | null {
   } else {
     // A point it is cast at (smash, a pleat) stands its `distance` ahead; a kick back (recoil) carries her that far.
     const ahead = a.kind === "smash" || a.kind === "gravityWell" || a.kind === "recoil" ? num(a, "distance") : undefined;
-    out.reach = num(a, "range") ?? num(a, "maxRange") ?? num(a, "punishRange") ?? ahead;
+    // A buff the cursor puts on a friend (BuffAbility.target) reaches as far as the friend it can pick.
+    const pick = a.kind === "buff" ? num(a.target, "range") : undefined;
+    out.reach = num(a, "range") ?? num(a, "maxRange") ?? num(a, "punishRange") ?? ahead ?? pick;
     // A leap that is always off a wall (Wallrunner) always reaches its wall's extra metres too (perch.ts: leapReach).
     if (a.kind === "leap" && a.offWall?.always && out.reach) out.reach += a.offWall.reach;
     const r = num(a, "radius");

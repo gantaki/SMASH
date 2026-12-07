@@ -93,8 +93,8 @@ export type SimEvent =
   | { t: "statusEnd"; unit: number; status: StatusId; reason: StatusEndReason }
   /** Health restored (regen). `source`: champion credited, or -1. */
   | { t: "heal"; unit: number; source: number; amount: number; x: number; z: number }
-  /** A buff ability went off around (x, z); radius 0 = the caster alone. */
-  | { t: "buff"; unit: number; x: number; z: number; radius: number; abilityId: string }
+  /** A buff ability went off around (x, z); radius 0 = the caster alone. `target`: the one friend it was put on (BuffAbility.target). */
+  | { t: "buff"; unit: number; x: number; z: number; radius: number; abilityId: string; target?: number }
   | { t: "counter"; unit: number; attacker: number }
   /** Quills stuck in the unit (OnHit.barbs): `stacks` of them now. */
   | { t: "barbs"; unit: number; source: number; stacks: number }

@@ -1,5 +1,4 @@
 import { lanternMoth } from "../companions.ts";
-import type { StatusSpec } from "../statuses.ts";
 import type { Champion, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
@@ -7,21 +6,21 @@ const FOXFIRE = "#d4e35a";
 const PALE = "#f2f7b8";
 const ASH = "#b9b6ae";
 
-/** What a Mothdust leaves on the ally it passes through: a little health over the next second and a half. */
-const DUST_REGEN: StatusSpec = { id: "regen", amount: 4, duration: 1.5 };
-
 /**
- * A giant night moth who keeps a lantern. Puts to sleep whoever presses, and keeps her ally on their feet. The kit is
- * played on the light: her dust passes through friends and through her Lantern Moth, so one shot can poke the enemy,
- * heal the ally and feed the lantern at once, and where she stands decides which. Every heal of hers is held back by
- * the heal cap (rules.healCap): she buys time, not a second health bar. Weak to whoever kills the lantern, baits her
- * one shove, or pins her against a wall: she is light, and her damage is the lowest in the roster.
+ * A giant night moth who keeps a lantern: the roster's healer, with sleep for control. The kit is played on the light:
+ * her dust passes through friends and through her Lantern Moth, so one shot can poke the enemy, heal the ally and feed
+ * the lantern at once, and where she stands decides which; her pollen is the heal she has to land, on her ally or under
+ * her own feet. Every heal of hers is held back by the heal cap (rules.healCap): she buys time, not a second health
+ * bar. Weak to whoever kills the lantern, baits her one shove, or pins her against a wall: she is light, and her damage
+ * is the lowest in the roster.
+ *
+ * Her Eyespots (a fear shot on E) waits on the shelf, in packages/sim/src/testKinds.ts.
  */
 export const hush: Champion = {
   id: "hush",
   name: "Phalena",
   role: "Moth of the lantern · support",
-  blurb: "Sings foes to sleep and keeps her ally on their feet. Her dust passes through friends and feeds a lantern that heals whoever stands in its light.",
+  blurb: "The healer: her dust heals the friends it passes, her pollen heals where it lands, her lantern heals in its light. Sings foes to sleep. 180 health.",
   playable: true,
   stats: { hp: 180, radius: 0.7 },
   color: FOXFIRE,
@@ -34,7 +33,7 @@ export const hush: Champion = {
         kind: "projectile",
         id: "hush.mothdust",
         name: "Mothdust",
-        description: "A dust bolt ({11 m}): {8 damage}, and she heals {2 health}. It passes through her ally, who gets [regen] {4} a second for {1.5 s}, and through the *Lantern Moth*, which it feeds.",
+        description: "A dust bolt ({11 m}): {8 damage}, and she heals {2 health}. It passes through her ally, who heals {4 health}, and through the *Lantern Moth*, which it feeds.",
         icon: "mothdust",
         // A shot every 0.55 s: 14.5 damage a second, as Trill's note (a support
         // has to be able to duel, as Battlerite's did).
@@ -47,7 +46,8 @@ export const hush: Champion = {
         radius: 0.4,
         // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
         onHit: { damage: 8, healsCaster: 2 },
-        throughAlly: [DUST_REGEN],
+        // A heal at once, every dust that passes (a regen did not add up: a stream of dust was 4 a second, no more).
+        allyHeal: 4,
         throughCompanion: { kind: "feed" },
         visual: { core: PALE, glow: FOXFIRE, size: 0.13 },
         cratePush: 1,
@@ -58,31 +58,35 @@ export const hush: Champion = {
       {
         id: "hush.mothdust.ex",
         name: "Swarm",
-        description: "As *Mothdust*, but {5} dusts at once, {8°} apart. An ally they pass gets [regen] {6} a second for {2 s}; each dust through the *Lantern Moth* feeds it.",
+        description: "As *Mothdust*, but {5} dusts at once, {8°} apart. An ally they pass heals {6 health}, once; each dust through the *Lantern Moth* feeds it.",
         castTime: 0.35,
         castMoveMultiplier: 0.2,
-        // A shotgun: what lands is the damage. One heal an ally, however many dusts pass it (regen does not add up).
+        // A shotgun: what lands is the damage. One heal an ally, however many dusts pass it (one volley).
         fan: { count: 5, spreadDeg: 8, onePerTarget: true },
-        throughAlly: [{ id: "regen", amount: 6, duration: 2 }],
+        allyHeal: 6,
       },
     ),
     secondary: {
       kind: "groundAoe",
-      id: "hush.lullaby",
-      name: "Lullaby",
-      description: "After {0.9 s}, enemies within {2.5 m} of a point up to {10 m} away get [sleep] for {1.8 s}. Any damage wakes them.",
-      icon: "lullaby",
+      id: "hush.moonpollen",
+      name: "Moonpollen",
+      description: "A cloud of pollen up to {10 m} away, {2} charges, settles after {0.4 s} within {2.5 m}: allies and she heal {18 health}.",
+      // A placeholder until Moonpollen has an icon of its own.
+      icon: "well",
+      // Battlerite's support heal: a circle on charges that has to be landed, on a friend or under her own feet. A charge
+      // comes back in 8 s; both are 36 health, inside the heal cap's 40 (rules.healCap). Nothing for the enemy: it
+      // wakes no sleeper, and Trill's Aria is the heal that cuts both ways.
       cooldown: 8,
-      castTime: 0.25,
+      uses: 2,
+      castTime: 0.3,
       castMoveMultiplier: 0.6,
       maxRange: 10,
-      radius: 2.4,
-      // The roster's longest control and the easiest to break: a filling circle to walk out of, and any damage wakes.
-      delay: 0.9,
-      onHit: { damage: 0, status: [{ id: "sleep", duration: 1.8 }] },
-      color: FOXFIRE,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "counter_stance" },
-      vfx: { code: "hush_lullaby" },
+      radius: 2.5,
+      delay: 0.4,
+      onHit: { damage: 0 },
+      allies: { heal: 18, feedsCompanion: true },
+      color: PALE,
+      sfx: { cast: "windup_fire", fire: "blink", hit: "counter_stance" },
     },
     mobility: {
       kind: "blink",
@@ -126,26 +130,22 @@ export const hush: Champion = {
       vfx: { code: "hush_wingbeat" },
     },
     e: {
-      kind: "projectile",
-      id: "hush.eyespots",
-      name: "Eyespots",
-      description: "A dust shot ({9 m}) that passes through her ally: the enemy it hits takes {12 damage} and gets [fear] of her for {1.1 s}.",
-      icon: "eyespots",
-      cooldown: 10,
-      castTime: 0.35,
-      castMoveMultiplier: 0.1,
-      speed: 34,
-      range: 9,
-      radius: 0.35,
-      // A threat sent away rather than brought in: a support on 180 health peels with it (ADR 0021). 12 damage, as
-      // Battlerite's Panic Flask: an E that holds does damage too (it was 3).
-      onHit: { damage: 12, status: [{ id: "fear", duration: 1.1 }] },
-      // Foxfire, not teal: a teal glow read as the ally cyan.
-      visual: { core: PALE, glow: FOXFIRE, size: 0.22 },
-      cratePush: 1,
+      kind: "groundAoe",
+      id: "hush.lullaby",
+      name: "Lullaby",
+      description: "After {0.9 s}, enemies within {2.5 m} of a point up to {10 m} away get [sleep] for {1.8 s}. Any damage wakes them.",
+      icon: "lullaby",
+      cooldown: 8,
+      castTime: 0.25,
+      castMoveMultiplier: 0.6,
+      maxRange: 10,
+      radius: 2.4,
+      // The roster's longest control and the easiest to break: a filling circle to walk out of, and any damage wakes.
+      delay: 0.9,
+      onHit: { damage: 0, status: [{ id: "sleep", duration: 1.8 }] },
       color: FOXFIRE,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
-      vfx: { code: "hush_eyespots" },
+      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "counter_stance" },
+      vfx: { code: "hush_lullaby" },
     },
     companion: {
       kind: "companionCommand",
@@ -163,7 +163,7 @@ export const hush: Champion = {
       kind: "channel",
       id: "hush.vigil",
       name: "Vigil",
-      description: "A {2.5 s} channel: allies within {5 m} of her get [regen] {10} a second, enemies a {30%} [slow]. Every tick feeds the *Lantern Moth*.",
+      description: "A {2.5 s} channel: allies within {5 m} get [regen] {10} a second, enemies a {40%} [slow]; enemies still inside at its end get [sleep] for {1.5 s}. Every tick feeds the *Lantern Moth*.",
       icon: "vigil",
       cooldown: 0,
       energyCost: 100,
@@ -173,7 +173,10 @@ export const hush: Champion = {
       radius: 5,
       // It can be stopped: a stun, a silence or a shove ends it.
       unstoppable: false,
-      onTick: { damage: 0, status: [{ id: "slow", amount: 0.3, duration: 0.75 }] },
+      onTick: { damage: 0, status: [{ id: "slow", amount: 0.4, duration: 0.75 }] },
+      // Against the enemy: walk out of the circle in time, slowed, or sleep where it ends (and any blow wakes them).
+      // Stopped early, it puts nobody to sleep.
+      finale: { damage: 0, status: [{ id: "sleep", duration: 1.5 }] },
       allyTick: [{ id: "regen", amount: 10, duration: 0.75 }],
       feedsCompanion: true,
       color: FOXFIRE,

@@ -601,8 +601,9 @@ CLIPS = {
     },
     "trill": {
         # Jana's clips came over with his idle, walk, run and hit (retarget_clips.py --plant from her build); her ability
-        # clips go. Her left hand held her mirror flat ahead: `carry` stands his Fork up in it in every frame of those.
-        "drop": ["bluff", "conjure", "dart", "flick", "lure", "mirrors", "switch"],
+        # clips go, and so do those of his first kit (Encore, Fermata, Da Capo). Her left hand held her mirror flat
+        # ahead: `carry` stands his Fork up in it in every frame of those.
+        "drop": ["bluff", "conjure", "dart", "flick", "lure", "mirrors", "switch", "encore", "fermata", "dacapo"],
         "carry": {"bone": "Fork", "clips": ["idle", "walk", "run", "hit"], "dir": {"U": 1, "F": 0.15, "O": 0.1}},
         # The Fork rides its own bone in his left fist (tripo_rig.py `props`); its prongs begin a little under halfway
         # out from the grip. Its "face" is the way across the two prongs: kept out to the side, or ahead when it is
@@ -613,24 +614,27 @@ CLIPS = {
             # it (a tap on the prongs), then thrust out ahead along the aim, prongs first, the right hand flicked out to
             # the side. Out at frame 7 of 16: `strike` 0.44 in characters.ts, over the 0.3 s wind-up.
             "note": {"base": "idle", "keys": [(0, "base"), (4, "note_draw"), (7, "note_out"), (10, "note_hold"), (16, "base")]},
-            # Encore, the shot an ally catches: the right hand gathered at the left hip, palm up, then swept out ahead,
-            # palm up, as a bow to the audience, the Fork held up beside him. Let go at frame 9 of 22: `strike` 0.41,
-            # over the 0.3 s wind-up.
-            "encore": {"base": "idle", "keys": [(0, "base"), (5, "encore_gather"), (9, "encore_toss"), (13, "encore_hold"), (22, "base")]},
+            # Aria, the chord put on the floor (a circle that heals his side): the conductor's hold, both arms rising
+            # ahead, then come down level at the point, the right palm flat down, the Fork pointing at it. Down at frame
+            # 9 of 22: `strike` 0.41, over the 0.3 s wind-up.
+            "aria": {"base": "idle", "keys": [(0, "base"), (5, "aria_lift"), (9, "aria_down"), (13, "aria_hold"), (22, "base")]},
             # Flutter, the leap: the knees tucked up under him and the arms spread back like wings, a beat in the air,
-            # landing in a crouch. Played over the leap (0.5 s).
+            # landing in a crouch. Played over the leap (0.5 s). Its EX, Sforzando, winds up 0.2 s first: `strike` 0.19
+            # on that one has the wind-up reach the tuck, and the leap plays the clip again from the top.
             "flutter": {"base": "idle", "keys": [(0, "base"), (3, "flutter_tuck"), (8, "flutter_air"), (12, "flutter_land"), (16, "base")]},
             # Allegro, instant: the Fork thrown up high overhead and the right arm flung wide, the back arched.
             "allegro": {"base": "idle", "keys": [(0, "base"), (4, "allegro_raise"), (8, "allegro_hold"), (14, "base")]},
-            # Fermata, the conductor's hold: both arms rise ahead, then come down level at the point, the right palm
-            # flat down, the Fork pointing at it. Down at frame 9 of 22: `strike` 0.41, over the 0.3 s wind-up.
-            "fermata": {"base": "idle", "keys": [(0, "base"), (5, "fermata_lift"), (9, "fermata_down"), (13, "fermata_hold"), (22, "base")]},
+            # Tacet, the shot that silences: the conductor's cut-off. The right hand gathered at the left hip, then
+            # thrust out ahead along the aim, fingers up and the palm square to the target (stop), the Fork held up
+            # beside him. Out at frame 9 of 22: `strike` 0.41, over the 0.35 s wind-up.
+            "tacet": {"base": "idle", "keys": [(0, "base"), (5, "tacet_gather"), (9, "tacet_cut"), (13, "tacet_hold"), (22, "base")]},
             # Fork, instant: the left arm whips over the top and out ahead, the Fork already gone from it (the client
             # hides it in the hand while it stands on the field), the right hand pointing where it goes.
             "fork": {"base": "idle", "keys": [(0, "base"), (2, "fork_cock"), (5, "fork_out"), (9, "fork_follow"), (17, "base")]},
-            # Da Capo, from the top: both arms raised high and wide, the head back, then swept down and back in a deep
-            # bow as everyone goes back. Down at frame 11 of 26: `strike` 0.42, over the 0.4 s wind-up.
-            "dacapo": {"base": "idle", "keys": [(0, "base"), (6, "dacapo_raise"), (11, "dacapo_sweep"), (15, "dacapo_hold"), (26, "base")]},
+            # Ritardando, the wave: both arms raised high and wide, the head back, then thrown out ahead and wide, both
+            # palms pushing at the aim and the Fork pointed along it, leaning into it, as the broad wave goes. Out at
+            # frame 11 of 26: `strike` 0.42, over the 0.4 s wind-up.
+            "ritardando": {"base": "idle", "keys": [(0, "base"), (6, "ritardando_raise"), (11, "ritardando_push"), (15, "ritardando_hold"), (26, "base")]},
         },
         "poses": {
             "note_draw": {
@@ -651,27 +655,27 @@ CLIPS = {
                 "L": {"clav": 8, "arm": {"F": 0.95, "O": 0.2, "U": -0.1}, "forearm": {"F": 1, "U": 0.2}, "prop": {"dir": {"F": 1, "U": 0.45}, "face": {"O": 1}}},
                 "R": {"arm": {"F": 0.15, "O": 0.75, "U": -0.6}, "forearm": {"F": 0.4, "O": 0.6, "U": -0.2}, "hand": ({"O": 1, "F": 0.3, "U": -0.3}, {"U": -1}), "spread": 10, "curl": 10},
             },
-            "encore_gather": {
+            "tacet_gather": {
                 "square": 1,
                 "drop": 0.03,
                 "lean": [("U", 25)],
                 "R": {"arm": {"F": 0.4, "O": -0.6, "U": -0.6}, "forearm": {"F": 0.3, "O": -0.8, "U": -0.4}, "hand": ({"O": -1, "U": -0.3}, {"U": 1}), "curl": 30},
                 "L": {"arm": {"O": 0.6, "U": -0.3, "F": 0.2}, "forearm": {"U": 1, "F": 0.2}, "prop": {"dir": {"U": 1}, "face": {"O": 1}}},
             },
-            "encore_toss": {
+            "tacet_cut": {
                 "square": 1,
                 "drop": 0.06,
                 "lean": [("U", -20), ("S", 8)],
                 "head": [("S", 5)],
-                "R": {"clav": 12, "arm": {"F": 1, "O": 0.3, "U": 0.1}, "forearm": {"F": 1, "O": 0.2, "U": 0.25}, "hand": ({"F": 1, "U": 0.3}, {"U": 1}), "spread": 20, "curl": 0},
+                "R": {"clav": 12, "arm": {"F": 1, "O": 0.2, "U": 0.0}, "forearm": {"F": 1, "O": 0.1, "U": 0.12}, "hand": ({"U": 1, "F": 0.25}, {"F": 1}), "spread": 22, "curl": 0},
                 "L": {"arm": {"O": 0.75, "U": 0.25, "F": 0.1}, "forearm": {"U": 1, "O": 0.2}, "prop": {"dir": {"U": 1, "O": 0.15}, "face": {"O": 1}}},
             },
-            "encore_hold": {
+            "tacet_hold": {
                 "square": 1,
                 "drop": 0.06,
                 "lean": [("U", -22), ("S", 10)],
                 "head": [("S", 6)],
-                "R": {"clav": 10, "arm": {"F": 0.95, "O": 0.35, "U": 0.05}, "forearm": {"F": 0.95, "O": 0.3, "U": 0.2}, "hand": ({"F": 1, "U": 0.2, "O": 0.2}, {"U": 1}), "spread": 18, "curl": 5},
+                "R": {"clav": 10, "arm": {"F": 0.95, "O": 0.25, "U": -0.03}, "forearm": {"F": 0.95, "O": 0.15, "U": 0.1}, "hand": ({"U": 1, "F": 0.3}, {"F": 1}), "spread": 20, "curl": 5},
                 "L": {"arm": {"O": 0.75, "U": 0.2, "F": 0.1}, "forearm": {"U": 1, "O": 0.2}, "prop": {"dir": {"U": 1, "O": 0.15}, "face": {"O": 1}}},
             },
             "flutter_tuck": {
@@ -718,7 +722,7 @@ CLIPS = {
                 "L": {"arm": {"U": 1, "O": 0.3, "F": 0.05}, "forearm": {"U": 1, "O": 0.05}, "prop": {"dir": {"U": 1, "F": 0.1}, "face": {"F": 1}}},
                 "R": {"arm": {"O": 1, "U": 0.55, "F": 0.15}, "forearm": {"O": 0.75, "U": 0.75}, "hand": ({"O": 0.5, "U": 1}, {"F": 1}), "spread": 28, "curl": 0},
             },
-            "fermata_lift": {
+            "aria_lift": {
                 "square": 1,
                 "lean": [("S", -6)],
                 "arm": {"F": 0.6, "U": 0.7, "O": 0.3},
@@ -726,7 +730,7 @@ CLIPS = {
                 "R": {"hand": ({"U": 1, "F": 0.3}, {"F": 1}), "spread": 20, "curl": 0},
                 "L": {"prop": {"dir": {"U": 1, "F": 0.3}, "face": {"O": 1}}},
             },
-            "fermata_down": {
+            "aria_down": {
                 "square": 1,
                 "drop": 0.05,
                 "lean": [("S", 14)],
@@ -735,7 +739,7 @@ CLIPS = {
                 "R": {"hand": ({"F": 1, "U": -0.1}, {"U": -1}), "spread": 25, "curl": 0},
                 "L": {"prop": {"dir": {"F": 1, "U": -0.3}, "face": {"O": 1}}},
             },
-            "fermata_hold": {
+            "aria_hold": {
                 "square": 1,
                 "drop": 0.05,
                 "lean": [("S", 12)],
@@ -764,7 +768,7 @@ CLIPS = {
                 "L": {"arm": {"F": 0.8, "O": -0.3, "U": -0.45}, "forearm": {"F": 0.7, "O": -0.5, "U": -0.45}, "hand": ({"F": 0.6, "O": -0.6, "U": -0.4}, {"U": -1}), "spread": 10, "curl": 10},
                 "R": {"arm": {"F": -0.2, "O": 0.8, "U": -0.55}, "forearm": {"O": 0.45, "U": -0.85}},
             },
-            "dacapo_raise": {
+            "ritardando_raise": {
                 "square": 1,
                 "lean": [("S", -14)],
                 "head": [("S", -12)],
@@ -773,25 +777,25 @@ CLIPS = {
                 "R": {"hand": ({"U": 1}, {"F": 1}), "spread": 25, "curl": 0},
                 "L": {"prop": {"dir": {"U": 1, "O": 0.2}, "face": {"F": 1}}},
             },
-            "dacapo_sweep": {
+            "ritardando_push": {
                 "square": 1,
-                "drop": 0.08,
-                "lean": [("S", 25)],
-                "head": [("S", 8)],
-                "arm": {"O": 0.8, "U": -0.4, "F": -0.45},
-                "forearm": {"O": 0.6, "U": -0.5, "F": -0.6},
-                "R": {"hand": ({"O": 0.6, "F": -0.8}, {"U": -1}), "spread": 20, "curl": 0},
-                "L": {"prop": {"dir": {"U": 0.4, "O": 0.5, "F": -0.8}, "face": {"U": 1}}},
+                "drop": 0.07,
+                "lean": [("S", 16)],
+                "head": [("S", 4)],
+                "arm": {"F": 1, "O": 0.5, "U": 0.05},
+                "forearm": {"F": 1, "O": 0.25, "U": 0.15},
+                "R": {"hand": ({"U": 1, "F": 0.35, "O": 0.15}, {"F": 1}), "spread": 28, "curl": 0},
+                "L": {"prop": {"dir": {"F": 1, "U": 0.15}, "face": {"O": 1}}},
             },
-            "dacapo_hold": {
+            "ritardando_hold": {
                 "square": 1,
-                "drop": 0.08,
-                "lean": [("S", 24)],
-                "head": [("S", 8)],
-                "arm": {"O": 0.8, "U": -0.45, "F": -0.4},
-                "forearm": {"O": 0.6, "U": -0.55, "F": -0.55},
-                "R": {"hand": ({"O": 0.6, "F": -0.8, "U": -0.2}, {"U": -1}), "spread": 18, "curl": 5},
-                "L": {"prop": {"dir": {"U": 0.4, "O": 0.5, "F": -0.8}, "face": {"U": 1}}},
+                "drop": 0.07,
+                "lean": [("S", 15)],
+                "head": [("S", 4)],
+                "arm": {"F": 1, "O": 0.55, "U": 0.0},
+                "forearm": {"F": 1, "O": 0.3, "U": 0.1},
+                "R": {"hand": ({"U": 1, "F": 0.4, "O": 0.15}, {"F": 1}), "spread": 25, "curl": 5},
+                "L": {"prop": {"dir": {"F": 1, "U": 0.1}, "face": {"O": 1}}},
             },
         },
     },

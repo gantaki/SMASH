@@ -110,7 +110,8 @@ These are what keep seven buttons of control fair there; they are written into t
 - **Removed from the fight**: Pearl's Jaws swallows enemies and spits them out where she picks; Oldur sends an ally out of time to land with a stun; Taya's Tornado lifts an ally out of danger and throws them on.
 - **Bounces off walls**: Destiny's Pinball (three bounces, less damage each), Taya's boomerangs that turn back off a wall. Ours: the Boulder and the Kimchi Jar.
 - **Damage that grows with distance travelled** (Rook's Rush, Ulric's Aegis): a charge that rewards starting far away.
-- **Ally tools for team play**: shields on a target ally (most supports' Q or R), Ice Block (stasis for an ally), Clarity Potion (shoves enemies, cleanses allies, purges enemies). Worth having once 2v2 matters more than the duel.
+- **Ally tools for team play**: shields on a target ally (most supports' Q or R), Ice Block (stasis for an ally), Clarity Potion (shoves enemies, cleanses allies, purges enemies).
+- **Supports that win a duel.** A Battlerite support beats a fighter one on one with a heal on itself, blows of its own, control and its ultimate. Taken: every support has at least one button that heals allies, and the support is an ally of its own (`GAME_DESIGN.md` §5 "Supports"). A heal is mostly a skill shot on LMB or RMB, often a small circle on charges, that has to be landed; a shield or a buff on a friend goes on the ally nearest the cursor, or on the caster, at once. Supports differ in what they lean on: heals, shields, control, a fighter's blows or a tank's body. Trill is the first built this way.
 
 ## 6. The champions in one line each
 
@@ -150,6 +151,5 @@ The identity, and the one mechanic most worth remembering.
 ## 7. What we do not take
 
 - **Seven buttons plus three EX and loadout perks (Battlerites).** We keep one EX a champion and no perks: the game is picked up from a link.
-- **Supports built around charges of heals and ally shields.** Phalena is the one support; ally tools wait until team play matters more than the duel.
 - **Damage over time that cannot kill** (Ignite, Toxin). Our burns can finish a round; the heal cap and the zone keep rounds short instead.
 - **Wall stuns on a few abilities only.** Here it is a rule of the arena: every strong shove (2.25 m and up) into anything hard is a slam, and into wood a bump; only a light one is merely stopped (`MECHANICS.md` "Knockback and the slam"). That is the point of difference.

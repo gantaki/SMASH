@@ -264,8 +264,9 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // the floor at frame 13.5 of 40, where she blinks; she lands in a crouch where she arrives. Wingbeat: both
         // hands meet ahead at frame 11 of 24.
         "hush.mothdust": { clip: "dust", strike: 0.36 },
-        "hush.eyespots": { clip: "dust", strike: 0.36 },
         "hush.lullaby": { clip: "lull", strike: 0.27 },
+        // Moonpollen is thrown as the Lullaby is: the lantern thrust toward the circle (its own clip is owed).
+        "hush.moonpollen": { clip: "lull", strike: 0.27 },
         "hush.flit": { clip: "flit", strike: 0.34 },
         "hush.wingbeat": { clip: "beat", strike: 0.46 },
         // No wind-up: the lantern sweeps across the front as the moth goes.
@@ -358,18 +359,20 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       gait: { walk: 2.15, run: 5.78 },
       stow: "Fork",
       abilities: {
-        // Measured with clip_review.py. Note: the Fork thrust out ahead, prongs first, at frame 7 of 16. Encore: the
-        // right hand swept out ahead, palm up, at 9 of 22. Fermata: both arms come down level at the point at 9 of
-        // 22. Da Capo: the arms raised high, then swept down and back into a bow at 11 of 26. Flutter is played over
-        // the leap (knees tucked, arms spread as wings); Allegro (the Fork flung up overhead) and the Fork's throw
-        // (the arm whipped over and out, the hand already empty) have no wind-up and play as they go.
+        // Measured with clip_review.py. Note: the Fork thrust out ahead, prongs first, at frame 7 of 16. Aria: both
+        // arms come down level at the point at 9 of 22. Tacet: the right hand thrust out at the aim, palm square to it
+        // (the cut-off), at 9 of 22. Ritardando: the arms raised high, then thrown out ahead and wide, palms pushing,
+        // at 11 of 26. Flutter is played over the leap (knees tucked, arms spread as wings); Sforzando, its EX, winds
+        // up to the tuck (frame 3 of 16) first, then the leap plays it again. Allegro (the Fork flung up overhead) and
+        // the Fork's throw (the arm whipped over and out, the hand already empty) have no wind-up and play as they go.
         "trill.note": { clip: "note", strike: 0.44 },
-        "trill.encore": { clip: "encore", strike: 0.41 },
+        "trill.aria": { clip: "aria", strike: 0.41 },
         "trill.flutter": "flutter",
+        "trill.flutter.ex": { clip: "flutter", strike: 0.19 },
         "trill.allegro": "allegro",
-        "trill.fermata": { clip: "fermata", strike: 0.41 },
+        "trill.tacet": { clip: "tacet", strike: 0.41 },
         "trill.fork": "fork",
-        "trill.daCapo": { clip: "dacapo", strike: 0.42 },
+        "trill.ritardando": { clip: "ritardando", strike: 0.42 },
       },
     },
   },

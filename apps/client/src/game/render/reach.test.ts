@@ -16,6 +16,8 @@ describe("what a button covers on the floor (reach.ts)", () => {
     expect(reachOf(ability("pyra", "pyra.meteor"), getChampion("pyra"))).toEqual({ reach: 13, area: { radius: 4, at: "edge" } });
     expect(reachOf(ability("pyra", "pyra.flameShield"), getChampion("pyra"))).toEqual({ area: { radius: 3.4, at: "self" } });
     expect(reachOf(ability("cairn", "cairn.ram"), getChampion("cairn"))).toEqual({ reach: 7 });
+    // A buff the cursor puts on a friend reaches as far as it can pick one.
+    expect(reachOf(ability("trill", "trill.allegro"), getChampion("trill"))).toEqual({ reach: 8 });
   });
 
   it("draws what a leap strikes where it comes down, a blink where it arrives, and a wall leap's extra reach", () => {

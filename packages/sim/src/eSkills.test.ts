@@ -1,9 +1,10 @@
 // The control skills on E (ADR 0021) and the companion links that came with them: one scripted scenario each.
 import { describe, expect, it } from "vitest";
-import { cairn, gochu, grakk, hush, pyra, quill, tally, wisp, type AbilitySlot } from "@smash/content";
+import { cairn, gochu, grakk, pyra, quill, tally, wisp, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, setStatus, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { rules } from "@smash/content";
 import { startRound } from "./state.ts";
+import { eyespots, lend } from "./testKinds.ts";
 
 interface Scene {
   state: MatchState;
@@ -381,17 +382,22 @@ describe("Tala's Wire Net, Phalena's Eyespots, Hystrix's Quill Rain", () => {
     expect(statusTime(s.b, "root")).toBeLessThanOrEqual(1);
   });
 
-  it("Eyespots puts the enemy in fear of her", () => {
-    const s = scene("hush", "grakk");
-    place(s.a, -10, 6);
-    place(s.b, -10, 0);
-    s.press(0, "e", -10, 0);
-    s.run(hush.abilities.e!.castTime! + 0.4);
-    expect(hasStatus(s.b, "fear")).toBe(true);
-    // It walks away from her.
-    const z = s.b.z;
-    s.run(0.5);
-    expect(s.b.z).toBeLessThan(z);
+  it("Eyespots (shelved) puts the enemy in fear of her", () => {
+    const back = lend("hush", "e", eyespots);
+    try {
+      const s = scene("hush", "grakk");
+      place(s.a, -10, 6);
+      place(s.b, -10, 0);
+      s.press(0, "e", -10, 0);
+      s.run(eyespots.castTime + 0.4);
+      expect(hasStatus(s.b, "fear")).toBe(true);
+      // It walks away from her.
+      const z = s.b.z;
+      s.run(0.5);
+      expect(s.b.z).toBeLessThan(z);
+    } finally {
+      back();
+    }
   });
 
   it("Quill Rain comes down after its delay: damage, a root and a quill", () => {

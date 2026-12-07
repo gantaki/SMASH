@@ -1,6 +1,7 @@
-// Phalena, the moth of the lantern (docs/champions/phalena.md): dust that passes through friends and feeds her lantern, a lantern
-// that heals whoever stands in its light, a lullaby any damage breaks, a blink that blinds, a gust that weakens, and a
-// vigil that heals. Every heal is held back by the heal cap.
+// Phalena, the moth of the lantern (docs/champions/phalena.md): dust that heals the friends it passes and feeds her
+// lantern, pollen that heals where it lands, a lantern that heals whoever stands in its light, a lullaby any damage
+// breaks, a blink that blinds, a gust that weakens, and a vigil that heals and puts to sleep whoever stays. Every heal
+// is held back by the heal cap.
 import { describe, expect, it } from "vitest";
 import { hush, lanternMoth, rules, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
@@ -84,15 +85,19 @@ const healOf = (ev: SimEvent[], u: { id: number }) => of(ev, "heal").filter((e) 
 
 const dust = hush.abilities.primary!;
 const swarm = dust.ex!;
-const lullaby = hush.abilities.secondary!;
+const pollen = hush.abilities.secondary!;
+const lullaby = hush.abilities.e!;
 const flit = hush.abilities.mobility!;
 const wingbeat = hush.abilities.q!;
 const vigil = hush.abilities.ultimate!;
 const lamp = lanternMoth.command;
-if (dust.kind !== "projectile" || swarm.kind !== "projectile" || lullaby.kind !== "groundAoe" || flit.kind !== "blink" || !flit.departure || wingbeat.kind !== "cone" || vigil.kind !== "channel" || lamp.kind !== "lantern") {
-  throw new Error("Phalena's kit changed shape: these tests are written for a shot, a fan, a delayed circle, a blink, a cone, a channel and a lantern");
+if (dust.kind !== "projectile" || swarm.kind !== "projectile" || lullaby.kind !== "groundAoe" || pollen.kind !== "groundAoe" || !pollen.allies || !pollen.uses || !vigil_finale() || flit.kind !== "blink" || !flit.departure || wingbeat.kind !== "cone" || vigil.kind !== "channel" || lamp.kind !== "lantern") {
+  throw new Error("Phalena's kit changed shape: these tests are written for a shot, a fan, a healing circle on charges, a delayed circle, a blink, a cone, a channel that ends in a sleep and a lantern");
 }
-const dustRegen = dust.throughAlly![0]!;
+function vigil_finale(): boolean {
+  return vigil.kind === "channel" && !!vigil.finale?.status?.some((st) => st.id === "sleep");
+}
+const finaleSleep = vigil.finale!.status!.find((st) => st.id === "sleep")!;
 const sleep = lullaby.onHit.status!.find((st) => st.id === "sleep")!;
 
 /** Sends the lantern to (x, z) and waits until it hangs there. */
@@ -108,7 +113,7 @@ function hangLantern(s: Scene, x: number, z: number): void {
 // x = -9 to x = 6 is clear.
 
 describe("Mothdust: through friends", () => {
-  it("passes through her ally, healing them over a second and a half, and hits the enemy behind", () => {
+  it("passes through her ally, healing them at once, and hits the enemy behind", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
     place(s.ally!, -3, 4.5);
@@ -119,7 +124,7 @@ describe("Mothdust: through friends", () => {
     const ev = s.run(2.5);
     expect(of(ev, "throughAlly").map((e) => e.unit)).toEqual([s.ally!.id]);
     expect(damageTo(ev, s.ally!)).toBe(0);
-    expect(s.ally!.hp - before).toBeCloseTo(dustRegen.amount! * dustRegen.duration, 5);
+    expect(s.ally!.hp - before).toBe(dust.allyHeal);
     expect(damageTo(ev, s.b)).toBeGreaterThan(0);
   });
 
@@ -188,12 +193,13 @@ describe("Lantern Moth: a light that heals", () => {
     place(s.ally!, -2, 4.5);
     place(s.b, 6, -10);
     hangLantern(s, -6.5, 4.5);
+    hurt(ctxOf(s.state), s.ally!, 30, s.b);
     s.a.energy = rules.energy.max;
     s.press(0, "primary", 4, 4.5, true);
     const ev = s.run(1.5);
     expect(of(ev, "companionFeed").length).toBeGreaterThan(1);
     expect(of(ev, "throughAlly").filter((e) => e.unit === s.ally!.id)).toHaveLength(1);
-    expect(statusOf(s.ally!, "regen")?.amount ?? 0).toBeGreaterThan(0);
+    expect(healOf(ev, s.ally!)).toBe(swarm.allyHeal);
   });
 
   it("stunned, it shines no more and its time runs on all the same", () => {
@@ -225,7 +231,7 @@ describe("Lullaby: sleep that any damage breaks", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 2, 4.5);
-    s.press(0, "secondary", 2, 4.5);
+    s.press(0, "e", 2, 4.5);
     s.run((lullaby.castTime ?? 0) + lullaby.delay - 0.1);
     expect(hasStatus(s.b, "sleep")).toBe(false);
     s.run(0.2);
@@ -241,7 +247,7 @@ describe("Lullaby: sleep that any damage breaks", () => {
     const s = scene("grakk");
     place(s.a, -6, 4.5);
     place(s.b, 2, 4.5);
-    s.press(0, "secondary", 2, 4.5);
+    s.press(0, "e", 2, 4.5);
     s.run((lullaby.castTime ?? 0) + lullaby.delay - 0.2);
     applyStatus(ctxOf(s.state), s.b, { id: "counter", duration: 1 }, { slot: "q" });
     const ev = s.run(0.4);
@@ -253,11 +259,60 @@ describe("Lullaby: sleep that any damage breaks", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 2, 4.5);
-    s.press(0, "secondary", 2, 4.5);
+    s.press(0, "e", 2, 4.5);
     s.run(0.3);
     place(s.b, 2 + lullaby.radius + 1.5, 4.5);
     s.run(lullaby.delay + 0.2);
     expect(hasStatus(s.b, "sleep")).toBe(false);
+  });
+});
+
+describe("Moonpollen: a heal she has to land, on charges", () => {
+  it("heals her and her ally inside when it settles, not the enemy, and wakes no sleeper", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.ally!, -5, 4.5);
+    place(s.b, -4.5, 6);
+    const ctx = ctxOf(s.state);
+    hurt(ctx, s.a, 30, s.b);
+    hurt(ctx, s.ally!, 30, s.b);
+    applyStatus(ctx, s.b, { id: "sleep", duration: 3 }, { source: s.a });
+    const enemyHp = s.b.hp;
+    s.press(0, "secondary", -5.5, 5);
+    const ev = s.run((pollen.castTime ?? 0) + pollen.delay + 0.1);
+    expect(healOf(ev, s.a)).toBe(pollen.allies!.heal);
+    expect(healOf(ev, s.ally!)).toBe(pollen.allies!.heal);
+    expect(s.b.hp).toBe(enemyHp);
+    expect(hasStatus(s.b, "sleep")).toBe(true);
+  });
+
+  it("holds two charges: two in a row, then the button waits for the first to come back", () => {
+    const s = scene("grakk");
+    place(s.a, -6, 4.5);
+    place(s.b, 6, -10);
+    s.press(0, "secondary", -4, 4.5);
+    s.run(0.8);
+    s.press(0, "secondary", -4, 4.5);
+    const second = s.run(0.8);
+    expect(of(second, "groundSpawn").filter((e) => e.abilityId === pollen.id)).toHaveLength(1);
+    expect(s.a.spent.secondary).toBe(pollen.uses);
+    s.press(0, "secondary", -4, 4.5);
+    const third = s.run(0.8);
+    expect(of(third, "groundSpawn").filter((e) => e.abilityId === pollen.id)).toHaveLength(0);
+    s.run(pollen.cooldown);
+    expect(s.a.spent.secondary).toBeLessThan(pollen.uses!);
+  });
+
+  it("feeds the lantern hanging inside", () => {
+    const s = scene("grakk");
+    place(s.a, -6, 4.5);
+    place(s.b, 6, -10);
+    hangLantern(s, -4, 4.5);
+    const light = s.pet.light;
+    s.press(0, "secondary", -4, 4.5);
+    const ev = s.run((pollen.castTime ?? 0) + pollen.delay + 0.1);
+    expect(of(ev, "companionFeed")).toHaveLength(1);
+    expect(s.pet.light).toBeGreaterThan(light);
   });
 });
 
@@ -349,6 +404,37 @@ describe("Vigil: a channel that heals", () => {
     expect(s.a.channel).not.toBeNull();
   });
 
+  it("run its whole length, it puts to sleep the enemies still inside, and spares whoever walked out", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.ally!, -12, 8);
+    place(s.b, -4, 4.5);
+    const far = s.state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 3)!;
+    place(far, -3, 2);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", -4, 4.5);
+    s.run(1);
+    // The second enemy walks out before it ends.
+    place(far, 4, -8);
+    const ev: SimEvent[] = [];
+    for (let i = 0; i < vigil.duration / TICK_DT && s.a.channel; i++) ev.push(...s.run(TICK_DT));
+    expect(of(ev, "channelEnd").some((e) => e.unit === s.a.id)).toBe(true);
+    expect(statusOf(s.b, "sleep")?.time ?? 0).toBeGreaterThan(finaleSleep.duration - 0.1);
+    expect(hasStatus(far, "sleep")).toBe(false);
+  });
+
+  it("stopped early, it puts nobody to sleep", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, -4, 4.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", -4, 4.5);
+    s.run(1);
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.3 }, { source: s.b });
+    s.run(vigil.duration);
+    expect(hasStatus(s.b, "sleep")).toBe(false);
+  });
+
   it("can be stopped: a stun ends it", () => {
     const s = scene();
     place(s.a, -6, 4.5);
@@ -409,6 +495,35 @@ describe("Bots and sleep", () => {
       if (press.includes("q") || press.includes("primary")) peeled = true;
     }
     expect(peeled).toBe(false);
+  });
+
+  it("Phalena's bot lands Moonpollen on a hurt ally, even beside a sleeping enemy, and Vigil with the enemy deep inside", () => {
+    const players = [{ champion: "hush", controller: "bot" as const }, ...["grakk", "pyra", "cairn"].map((champion) => ({ champion, controller: "human" as const }))];
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players });
+    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, emptyInput(), emptyInput(), emptyInput()]);
+    const [bot, foe, ally, far] = state.units.filter((u): u is ChampionUnit => u.kind === "champion") as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    const ctx = ctxOf(state);
+    place(bot, -8, 4.5);
+    place(ally, -3, 4.5);
+    place(foe, -1, 4.5);
+    place(far, -12, -8);
+    applyStatus(ctx, foe, { id: "sleep", duration: 5 }, { source: bot });
+    hurt(ctx, ally, 40, foe);
+    let aim: { x: number; z: number } | null = null;
+    for (let i = 0; i < 900 && !aim; i++) {
+      const input = botInput(ctx, bot);
+      if (input.press.includes("secondary")) aim = input.aim;
+    }
+    expect(aim).not.toBeNull();
+    expect(Math.hypot(aim!.x - ally.x, aim!.z - ally.z)).toBeLessThan(1);
+    // Nobody hurt, the enemy awake and well inside the circle: the Vigil is for the sleep.
+    removeStatus(ctx, foe, "sleep", "broken");
+    ally.hp = ally.healCap;
+    place(foe, -7, 4.5);
+    bot.energy = rules.energy.max;
+    let vigilPressed = false;
+    for (let i = 0; i < 900 && !vigilPressed; i++) vigilPressed = botInput(ctx, bot).press.includes("ultimate");
+    expect(vigilPressed).toBe(true);
   });
 
   it("Phalena's bot hangs its lantern, feeds it and heals with it in a whole match", () => {

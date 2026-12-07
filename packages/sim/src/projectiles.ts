@@ -1,7 +1,7 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
 import { BODY_IMPACT, COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
-import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, shoveOrb, targetPos } from "./combat.ts";
+import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, movable, pull, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { setDownImpact } from "./impact.ts";
 import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
@@ -14,7 +14,7 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
+import { champions, companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -41,6 +41,10 @@ export interface ProjectileOptions {
   tether?: TetherSpec;
   /** Seconds an allied champion's cooldowns jump forward when it passes through (ProjectileAbility.allyCooldown). */
   allyCooldown?: number;
+  /** Health an allied champion gets at once when it passes through (ProjectileAbility.allyHeal). */
+  allyHeal?: number;
+  /** It ends on the first allied champion it gives something to (ProjectileAbility.stopsOnAlly). */
+  stopsOnAlly?: boolean;
   /** A shot only allies catch (Projectile.encore). */
   encore?: { slot: AbilitySlot; emptyCooldown: number; enemyCooldown?: number };
 }
@@ -95,6 +99,8 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     shoved: [],
     tether: opts.tether ?? null,
     allyCooldown: opts.allyCooldown ?? 0,
+    allyHeal: opts.allyHeal ?? 0,
+    stopsOnAlly: !!opts.stopsOnAlly,
     encore: opts.encore ?? null,
   };
   state.projectiles.push(p);
@@ -508,17 +514,28 @@ export function updateProjectiles(ctx: Ctx): void {
       continue;
     }
 
-    // An allied champion in its way: the shot leaves what it carries for allies on it, once, and flies on through.
-    if (p.throughAlly || p.allyCooldown > 0) {
+    // An allied champion in its way: the shot leaves what it carries for allies on it, once, and flies on through
+    // (or ends there: Projectile.stopsOnAlly).
+    let stopped = false;
+    if (p.throughAlly || p.allyCooldown > 0 || p.allyHeal > 0) {
       for (const a of state.units) {
         if (a.kind !== "champion" || a.team !== p.team || a.dead || a.inside >= 0 || a.id === p.owner || a.id === p.credit || p.helped.includes(a.id)) continue;
         if (Math.hypot(p.x - a.x, p.z - a.z) >= p.radius + a.radius) continue;
         if (p.throughAlly) applyStatuses(ctx, a, p.throughAlly, { source: credit ?? owner ?? null });
+        if (p.allyHeal > 0 && state.phase === "fight") heal(ctx, a, p.allyHeal, credit ?? owner ?? null);
         // What the ally is waiting for comes that much sooner (ProjectileAbility.allyCooldown).
         if (p.allyCooldown > 0) for (const s of COOLDOWN_SLOTS) a.cooldowns[s] = Math.max(0, a.cooldowns[s] - p.allyCooldown);
         ctx.events.push({ t: "throughAlly", unit: a.id, x: a.x, z: a.z, abilityId: p.abilityId });
         for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.helped.push(a.id);
+        if (p.stopsOnAlly) {
+          stopped = true;
+          break;
+        }
       }
+    }
+    if (stopped) {
+      endProjectile(ctx, i, "hit");
+      continue;
     }
 
     // A shot only allies catch: the first allied champion it reaches takes it, and it touches nobody else.
@@ -608,6 +625,8 @@ export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.tether = null;
   p.throughAlly = null;
   p.allyCooldown = 0;
+  p.allyHeal = 0;
+  p.stopsOnAlly = false;
   p.encore = null;
   p.volley = -1;
   p.salvo = -1;
@@ -707,6 +726,19 @@ export function updateGrounds(ctx: Ctx): void {
     for (const t of hittables(ctx, g.team)) {
       const pos = targetPos(ctx, t);
       if (Math.hypot(pos.x - g.x, pos.z - g.z) < g.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, g.onHit, owner, g.x, g.z, { ground: true });
+    }
+    // Its own side inside, its caster too, gets what it carries for them (GroundAoeAbility.allies).
+    if (g.allies && state.phase === "fight") {
+      for (const t of champions(state)) {
+        if (t.team !== g.team || !onField(t) || Math.hypot(t.x - g.x, t.z - g.z) >= g.radius + t.radius * rules.areaBodyFactor) continue;
+        heal(ctx, t, g.allies.heal, owner);
+        applyStatuses(ctx, t, g.allies.status, { source: owner });
+      }
+      // Its caster's lantern hanging inside is fed (GroundAoeAbility.allies.feedsCompanion).
+      if (g.allies.feedsCompanion && owner?.kind === "champion") {
+        const pet = companionOf(state, owner);
+        if (pet && !pet.dead && Math.hypot(pet.x - g.x, pet.z - g.z) < g.radius + pet.radius) feedCompanion(ctx, owner);
+      }
     }
     damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage);
     if (g.cratePush && owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);

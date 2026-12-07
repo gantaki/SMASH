@@ -1640,8 +1640,12 @@ export class GameView {
           if (!u || this.unseen(state, u)) break;
           const a = abilityById(e.abilityId);
           const color = a ? parseInt(a.color.slice(1), 16) : GOLD;
-          // The fire sound already played on abilityFire. The buff's own effect around its caster, or a wave.
-          if (!this.spine.play(a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) fx.wave(e.x, e.z, Math.max(1.4, e.radius), color, 0.35);
+          // The fire sound already played on abilityFire. The buff's own effect around its caster, or a wave; a buff
+          // the cursor put on one friend (BuffAbility.target) shows on that friend.
+          const on = e.target !== undefined ? unit(e.target) : undefined;
+          const bx = on?.x ?? e.x;
+          const bz = on?.z ?? e.z;
+          if (!this.spine.play(a?.vfx?.fire, this.camera, bx, bz, 1, 0)) fx.wave(bx, bz, Math.max(1.4, e.radius), color, 0.35);
           break;
         }
         case "unveil": {

@@ -16,6 +16,7 @@ import {
   type ArenaId,
   type BotDifficulty,
   type CompanionInteraction,
+  type GroundAoeAbility,
   type MagazineSpec,
   type ObstacleDef,
   type ObstacleKind,
@@ -234,6 +235,11 @@ export interface ChampionUnit extends UnitBase {
   cooldowns: Record<AbilitySlot, number>;
   /** What is left of each slot's EX timer (AbilityCommon.exCooldown), beside the button's own cooldown. */
   exCooldowns: Record<AbilitySlot, number>;
+  /**
+   * Charges spent and not yet back, for a button with charges (AbilityCommon.uses); its cooldown is then the time
+   * until the next one comes back. 0 on every other button.
+   */
+  spent: Record<AbilitySlot, number>;
   /**
    * The slots whose EX version (AbilityCommon.ex) is the one in play: set when an EX is started, cleared when the
    * slot's base version is started next. Everything a started ability goes on to do reads its numbers through
@@ -582,7 +588,7 @@ export interface Projectile {
   shove: number;
   shoved: number[];
   /** A tongue (ProjectileAbility.tongue): what it swallows on its way and at its tip (mouth.ts). */
-  tongue?: { allyRadius: number };
+  tongue?: { allyRadius: number; allyHeal?: number };
   /**
    * A rider spat out by its owner (SpitAbility.companion): the health it has and the seconds it has left to ride.
    * Passing an allied champion, it settles on it; anything else that ends the shot spends it.
@@ -592,6 +598,10 @@ export interface Projectile {
   tether: TetherSpec | null;
   /** Seconds an allied champion's running cooldowns jump forward when the shot passes through it (ProjectileAbility.allyCooldown); 0: none. */
   allyCooldown: number;
+  /** Health an allied champion gets at once when the shot passes through it (ProjectileAbility.allyHeal); 0: none. */
+  allyHeal: number;
+  /** It ends on the first allied champion it gives something to, instead of flying on (ProjectileAbility.stopsOnAlly). */
+  stopsOnAlly: boolean;
   /**
    * A shot only allies catch (EncoreAbility), or null: the slot it was thrown from (never given back, and the one
    * whose cooldown is cut when there was nothing to give back) and that shorter cooldown. `enemyCooldown`: it hits
@@ -620,6 +630,8 @@ export interface GroundEffect {
   cratePush: number;
   falling: boolean;
   leaveZone: ZoneSpec | null;
+  /** What it gives its own side's champions inside when it goes off, the caster included (GroundAoeAbility.allies), or null. */
+  allies: GroundAoeAbility["allies"] | null;
   abilityId: string;
 }
 
@@ -1027,6 +1039,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     healCap: stats.hp,
     cooldowns: zeroCooldowns(),
     exCooldowns: zeroCooldowns(),
+    spent: zeroCooldowns(),
     ex: [],
     move: { x: 0, z: 0 },
     aim: { x: x + Math.sin(face), z: z + Math.cos(face) },
@@ -1327,6 +1340,25 @@ export const championById = (state: MatchState, id: number): ChampionUnit | unde
 };
 
 export const champions = (state: MatchState): ChampionUnit[] => state.units.filter((u): u is ChampionUnit => u.kind === "champion");
+
+/**
+ * Whom a button aimed at a friend picks (Battlerite's smart targeting): of the champions of the caster's side on the
+ * field within `range` of it, the caster included (it is an ally of its own), the one nearest `aim`. The caster when
+ * nobody else is nearer, so alone it is always the caster.
+ */
+export function allyNearCursor(state: MatchState, caster: ChampionUnit, aim: Vec2, range: number): ChampionUnit {
+  let best = caster;
+  let bestD = Math.hypot(caster.x - aim.x, caster.z - aim.z);
+  for (const t of champions(state)) {
+    if (t === caster || t.team !== caster.team || !onField(t) || Math.hypot(t.x - caster.x, t.z - caster.z) > range) continue;
+    const d = Math.hypot(t.x - aim.x, t.z - aim.z);
+    if (d < bestD) {
+      best = t;
+      bestD = d;
+    }
+  }
+  return best;
+}
 
 /** The first champion of a team: in a duel, the only one. */
 export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
