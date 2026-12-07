@@ -61,8 +61,8 @@ async function expectPaused(page) {
 /**
  * The guest's connection dies under it without the server hearing of it (a network gone): the guest opens a new one,
  * takes its seat back, and plays on from a full snapshot. Then the guest's page is loaded again mid-fight: the match is
- * paused for the other player, who is told why, and the guest comes back into it. Then the guest closes its tab and
- * opens the game again: the menu offers to go back, and it does. Returns the guest's page as it is at the end.
+ * paused for the other player, who is told why, and the guest comes back into it. Then the guest closes its tab: the
+ * game's menu open in another tab offers to go back, and it does. Returns the guest's page as it is at the end.
  */
 async function dropAndReturn(host, guest, errors) {
   const sockets = playSockets.get(guest);
@@ -83,13 +83,16 @@ async function dropAndReturn(host, guest, errors) {
   await expect(host.locator(".net-banner")).toHaveCount(0);
   await checkControls(guest, host, 1);
 
-  const context = guest.context();
-  await guest.close({ runBeforeUnload: true });
-  await expect(host.locator(".net-banner")).toContainText("Pause: the opponent lost the connection");
-  const back = await context.newPage();
+  // The game is open in another tab of the same browser, at the menu (loaded first: on a slow machine a page can take
+  // longer to load than the server holds the seat). It offers no seat a page still plays…
+  const back = await guest.context().newPage();
   back.on("pageerror", (error) => errors.push(error.stack ?? error.message));
   back.setDefaultTimeout(30_000);
   await openMenu(back, "/");
+  await expect(back.getByRole("button", { name: "Return to the match" })).toHaveCount(0);
+  // …and offers it the moment that page is closed.
+  await guest.close({ runBeforeUnload: true });
+  await expect(host.locator(".net-banner")).toContainText("Pause: the opponent lost the connection");
   await back.getByRole("button", { name: "Return to the match" }).click();
   await waitForFight(back);
   expect(await back.evaluate(() => window.__smash.viewerSlot)).toBe(1);

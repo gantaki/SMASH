@@ -211,6 +211,12 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     [applyRoom, resetRoom, teardown],
   );
 
+  /** Offers in the menu a seat this browser's page left mid-fight, for as long as the server may hold it. */
+  const offerSeat = useCallback(() => {
+    const seat = loadSeat();
+    setReturnSeat(seat?.left ? { code: seat.code, until: performance.now() + Math.max(0, seat.aliveAt + RESUME_GRACE_MS - Date.now()) } : null);
+  }, []);
+
   /**
    * Opens a connection to the server and, once it has welcomed us, says what we came for. `resume`: a seat kept in
    * storage (reconnect.ts), taken back if the server still holds it (`first` is then not needed; it runs if refused).
@@ -323,8 +329,7 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     const urlCode = codeFromUrl();
     if (!urlCode) {
       // Not sent to a room: the menu offers a seat this browser may still hold (a tab closed mid-match).
-      const seat = loadSeat();
-      if (seat?.left) setReturnSeat({ code: seat.code, until: performance.now() + Math.max(0, seat.aliveAt + RESUME_GRACE_MS - Date.now()) });
+      offerSeat();
       return;
     }
     // A seat this browser held in the room (a reload, a tab discarded, or closed and opened again): it first.
@@ -333,7 +338,16 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
       const champion = meRef.current.champion;
       connect((conn) => conn.send({ t: "join", code: urlCode, champion }), urlCode, { token: seat.token, otherTab: seat.otherTab, fallback: true });
     } else joinRoom(urlCode, meRef.current.champion);
-  }, [connect, joinRoom]);
+  }, [connect, joinRoom, offerSeat]);
+
+  // A menu already open in another tab is offered the seat the moment a tab playing a match goes away.
+  useEffect(() => {
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.storageArea === localStorage && !connRef.current) offerSeat();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [offerSeat]);
 
   // The offer to go back goes when the server would hold the seat no longer.
   useEffect(() => {

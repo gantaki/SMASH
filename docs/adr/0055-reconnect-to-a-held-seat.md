@@ -50,7 +50,8 @@ could not be explained after the fact.
    (said every 5 s and as it unloads) are kept in the tab's `sessionStorage` (a reload, a tab the browser discarded)
    and in `localStorage` (a tab closed and opened again). A page opened on `/r/CODE` with a seat for it tries
    `resume` first and joins afresh if it is refused; a page opened anywhere else shows "Return to the match" in the
-   menu for as long as the server may hold the seat, only for a page that went away while the fight was still going
+   menu for as long as the server may hold the seat (a menu already open in another tab, the moment the page goes:
+   a new tab can take longer to load than the seat is held), only for a page that went away while the fight was still going
    (never for a seat a page still plays, or one held in a lobby or after the match), and says so if it is refused
    instead of joining the room as someone new. A token from storage may be another page's (a tab duplicated copies
    its `sessionStorage`), so it is always sent with `ifAway`: the server gives it only a seat whose player is away,
