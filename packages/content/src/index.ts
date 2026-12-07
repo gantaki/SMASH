@@ -29,7 +29,7 @@ export { lab, surfaces } from "./lab.ts";
 export { arenas, ARENA_IDS, isArenaId, type ArenaId } from "./arenas.ts";
 export { testGround } from "./testGround.ts";
 export { wisp, hound, boulder, moon, kimchiJar, owl, hoglet, ticker, lanternMoth, double, tadpole, stake, crane, tuningFork, anchor } from "./companions.ts";
-export { snuffer } from "./companions.ts";
+export { votive } from "./companions.ts";
 export { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, latch, fold, trill, haul, dummy };
 export { wick };
 

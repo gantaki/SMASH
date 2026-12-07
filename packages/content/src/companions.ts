@@ -328,14 +328,14 @@ export const tadpole: CompanionDef = {
 };
 
 /**
- * Tenebra's Snuffer: a candle snuffer on moth wings. It flies where it is sent and draws a circle of wax on the floor
- * under itself; once the circle has closed, the first enemy champion to cross its line is stunned, and the circle
- * breaks. It blocks nothing and has no blow of its own: what it does is make standing still, or leaving, a decision.
+ * Tenebra's Votives: a cluster of votive candles, called up beside her. Sent, it flies to its point, sets down
+ * on the floor and draws a glyph of light round itself; once the circle has closed, the first enemy champion to cross
+ * its line is stunned, and the circle breaks. It blocks nothing and has no blow of its own: what it does is make standing still, or leaving, a decision.
  * Her Hex Candle shot at it is stamped on everyone the circle holds, and she rises from her Melt beside it.
  */
-export const snuffer: CompanionDef = {
-  id: "snuffer",
-  name: "Snuffer",
+export const votive: CompanionDef = {
+  id: "votive",
+  name: "Votives",
   hp: 30,
   radius: 0.4,
   moveSpeed: 7,

@@ -900,12 +900,13 @@ export function removeObstacle(ctx: Ctx, o: Obstacle): void {
 // ---------- area helpers ----------
 
 /**
- * Everything `team` can damage: living enemy champions and companions on the field (not inside another unit), plus the orb. And its own side's effigy: what
- * the team does to that is done to the enemy it stands for (hitEffigy).
+ * Everything `team` can damage: living enemy champions and companions on the field (not inside another unit), plus the orb. And its own side's effigy
+ * while it stands for somebody: what the team does to that is done to the enemy it stands for (hitEffigy). One that
+ * stands for nobody carries nothing: its own side's shots pass through it.
  */
 export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
   // A champion in its immaterial frames is not there to be hit (ADR 0047): a shot flies on through it.
-  const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || isEffigy(u)) && !isImmaterial(u));
+  const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || (isEffigy(u) && u.kind === "companion" && u.target >= 0)) && !isImmaterial(u));
   if (ctx.state.orb.alive) list.push("orb");
   return list;
 }

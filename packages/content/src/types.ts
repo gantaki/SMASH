@@ -1001,16 +1001,20 @@ export interface MeltAbility extends AbilityCommon {
 }
 
 /**
- * Names the enemy champion nearest the aim point among those the caster's side sees within `range`, and raises an
- * effigy of it `distance` meters in front of the caster: a solid body of `radius` with `hp` health that nothing moves,
- * standing for `duration`. What the caster's side does to the effigy is done to the victim where it stands: `share`
- * of the damage, every status, every shove and pull as the same displacement. The victim's side breaks the effigy by
- * hitting it, and the victim feels nothing of that. It ends with its time or its health, and when the victim or the
- * caster dies. With nobody to name it does not start (ADR 0033).
+ * Raises an effigy `distance` meters in front of the caster, toward the aim: a solid body of `radius` with `hp`
+ * health that nothing moves, standing for `duration`. It stands for one enemy champion at a time, its victim: the
+ * nearest one within `link` meters of it that the caster's side sees. Every tick it looks again: a victim that walks
+ * further off is free, one that walks back in is taken again, and a nearer enemy takes its place. A victim that goes
+ * under a veil within reach stays taken; one lost in the fog (out of sight, in tall grass) is let go. What the
+ * caster's side does to the effigy is done to the victim where it stands: `share` of the damage, every status, every
+ * shove and pull as the same displacement; with no victim it carries nothing, and its own side's shots pass through
+ * it. The victim's side breaks the effigy by hitting it, and the victim feels nothing of that. It ends with its time
+ * or its health, and when the caster dies. With nobody to take where it would rise, it does not start (ADR 0033).
  */
 export interface EffigyAbility extends AbilityCommon {
   kind: "effigy";
-  range: number;
+  /** How near the effigy an enemy champion has to be to be its victim (meters, from the effigy's middle to theirs). */
+  link: number;
   distance: number;
   duration: number;
   hp: number;

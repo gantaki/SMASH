@@ -1,4 +1,4 @@
-import { snuffer } from "../companions.ts";
+import { votive } from "../companions.ts";
 import type { StatusSpec } from "../statuses.ts";
 import type { Champion, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
@@ -9,20 +9,20 @@ const SOOT = "#5b4a3a";
 const HEX = "#9dff00";
 
 /**
- * Her candle, whoever lights it (Hex Candle, Wax Seal): three seconds over the head, then it burns out for 16 damage
+ * Her candle, whoever lights it (Hex Candle, Wax Seal): three seconds over the head, then it burns out for 14 damage
  * (more if it was fed), and half of what it deals comes back to her as health. It moves nobody (the owner's call, 6
  * a candle that threw its bearer did not fit her).
  */
-const CANDLE = { id: "doom", duration: 3, amount: 16, drain: 0.5 } as const satisfies StatusSpec;
+const CANDLE = { id: "doom", duration: 3, amount: 14, drain: 0.5 } as const satisfies StatusSpec;
 /** What one drop of wax adds to her candle, and how many it takes: Drip feeds it a drop at a time, Wax Seal all at once. */
 const FEED = { damage: 4, times: 3 } as const;
 
 /**
  * A candle witch, a hexer. She puts a clock on the enemy: a candle over their head that burns their health into hers, a
  * circle round their feet they must not cross, a jinx on their next button; then she waits for the mistake. Her damage
- * is low and comes late: the candle's burst (fed by her drips, filled by her seal, set off early by her jinx or her
- * rise). She moves nobody. Weak to whoever is on top of her once her melt is spent: her seal holds her in place and
- * only lights a candle, and a cleanse puts the candle out.
+ * is low and comes late: the candle's burst (fed by her drips, filled by her seal, set off early by her rise or her
+ * circle crossed). Only her EX shoves. Weak to whoever is on top of her once her melt is spent: her seal holds
+ * her in place and only lights a candle, and a cleanse puts the candle out.
  */
 export const wick: Champion = {
   id: "wick",
@@ -33,7 +33,7 @@ export const wick: Champion = {
   stats: { hp: 175, radius: 0.7 },
   color: WAX,
   particles: [WAX, SOOT],
-  companion: snuffer,
+  companion: votive,
   bot: { style: "ranged", keepRange: { min: 6, max: 9.5 } },
   abilities: {
     primary: {
@@ -62,7 +62,7 @@ export const wick: Champion = {
         kind: "projectile",
         id: "wick.hexCandle",
         name: "Hex Candle",
-        description: "Lights a candle over the enemy it hits ({12 m}): {6 damage} and [doom] for {3 s}. Then it burns out: {16 damage}, and she heals {50%} of it.",
+        description: "Lights a candle over the enemy it hits ({12 m}): {6 damage} and [doom] for {3 s}. Then it burns out: {14 damage}, and she heals {50%} of it.",
         icon: "hexCandle",
         cooldown: 7.5,
         castTime: 0.6,
@@ -74,7 +74,7 @@ export const wick: Champion = {
         onHit: { damage: 6, status: [CANDLE] },
         visual: { core: "#fff6dc", glow: FLAME, size: 0.24, heavy: true },
         cratePush: 2,
-        // Shot at her Snuffer, it is stamped on everyone the circle holds.
+        // Shot at her Votives, it is stamped on everyone their circle holds.
         throughCompanion: { kind: "stamp" },
         color: FLAME,
         sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_hit" },
@@ -82,8 +82,12 @@ export const wick: Champion = {
       {
         id: "wick.hexCandle.ex",
         name: "Short Wick",
-        description: "As *Hex Candle*, but [doom] lasts {1.5 s}.",
-        onHit: { damage: 6, status: [{ ...CANDLE, duration: 1.5 }] },
+        description: "As *Hex Candle*, but faster, with *Knockback* {3 m} along its flight; [doom] lasts {1.5 s}.",
+        // The owner's call: the EX shoves too, and flies a sixth faster, so a short wick can be put on a runner.
+        speed: 42,
+        onHit: { damage: 6, status: [{ ...CANDLE, duration: 1.5 }], knockback: { distance: 3, duration: 0.22 } },
+        // What shoves a champion sends a crate as far (the shove rule).
+        cratePush: 9,
       },
     ),
     mobility: {
@@ -147,10 +151,10 @@ export const wick: Champion = {
     },
     companion: {
       kind: "companionCommand",
-      id: "wick.snuffer",
-      name: "Snuffer",
-      description: "The *Snuffer* flies {10 m} and draws a {3 m} circle, closed in {0.6 s}, for {3 s}. First enemy across: [stun] {1 s}; her *Hex Candle* on them bursts. *Hex Candle* on it hits all inside.",
-      icon: "snuffer",
+      id: "wick.votives",
+      name: "Votives",
+      description: "Her *Votives* fly {10 m} and draw a {3 m} circle, closed in {0.6 s}, for {3 s}. First enemy across: [stun] {1 s}; her *Hex Candle* on them bursts. *Hex Candle* at them hits all inside.",
+      icon: "votives",
       cooldown: 12,
       energyCost: 25,
       color: WAX,
@@ -160,13 +164,15 @@ export const wick: Champion = {
       kind: "effigy",
       id: "wick.effigy",
       name: "Effigy",
-      description: "An effigy of the enemy nearest the cursor ({14 m}) for {4 s}. What her side does to it, they take: {75%} of the damage, every status and shove. Enemies can break it.",
+      description: "An effigy in front of her for {4 s}, of the nearest seen enemy within {6 m} of it. What her side does to it, they take: {75%} of damage, statuses, shoves. Enemies break it.",
       icon: "effigy",
       cooldown: 0,
       energyCost: 100,
       castTime: 0.5,
       castMoveMultiplier: 0,
-      range: 14,
+      // The owner's call: the wax holds only who stands near it. Further than this they are free, and back in they
+      // are taken again; the nearest enemy in reach is the one it stands for.
+      link: 6,
       distance: 2.5,
       duration: 4,
       hp: 50,

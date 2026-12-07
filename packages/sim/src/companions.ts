@@ -12,8 +12,9 @@ import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
 import { isImmaterial } from "./immaterial.ts";
-import { allyNearCursor, championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
+import { allyNearCursor, championById, champions, chargeShareOf, companionOf, effigyAbilityOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { visibleTo } from "./vision.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
 const SLIDE_TIME = 0.6;
@@ -472,31 +473,71 @@ function circle(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"]
   leave(ctx, c);
 }
 
+/** Where an effigy raised by `owner` now would stand (EffigyAbility): `distance` in front of it, toward `aim`, beside whatever solid stands there. */
+export function effigySpot(state: MatchState, owner: ChampionUnit, a: Extract<Ability, { kind: "effigy" }>, aim: Vec2 = owner.aim): Vec2 {
+  const dx = aim.x - owner.x;
+  const dz = aim.z - owner.z;
+  const d = Math.hypot(dx, dz);
+  const nx = d > 0.05 ? dx / d : Math.sin(owner.face);
+  const nz = d > 0.05 ? dz / d : Math.cos(owner.face);
+  return resolveSolid(state, owner.x + nx * a.distance, owner.z + nz * a.distance, a.radius);
+}
+
+/**
+ * The enemy champion an effigy at `at` takes (EffigyAbility.link): of those of the other side within `link` meters of
+ * it that its side sees, the nearest. `held`, the one it stands for now, is kept under a veil (not in the fog). Null
+ * when nobody is in reach.
+ */
+export function effigyTakes(state: MatchState, team: 0 | 1, at: Vec2, link: number, held = -1): ChampionUnit | null {
+  let best: ChampionUnit | null = null;
+  let bestD = Infinity;
+  for (const c of champions(state)) {
+    // (On the field: one held in a mouth is seen through its holder, and stands where the holder does.)
+    if (c.team === team || !onField(c)) continue;
+    const d = Math.hypot(c.x - at.x, c.z - at.z);
+    if (d > link || d >= bestD || !visibleTo(state, team, c, { throughVeil: c.id === held })) continue;
+    bestD = d;
+    best = c;
+  }
+  return best;
+}
+
 /**
  * An effigy rises (EffigyAbility): its owner's effigy unit comes onto the field `distance` meters in front of the
- * owner, standing for `victim`: solid like a companion lying as cover, with the ability's health, for its duration.
- * One that already stands is replaced.
+ * owner, toward its aim, standing for whoever it takes there: solid like a companion lying as cover, with the
+ * ability's health, for its duration. One that already stands is replaced.
  */
-export function raiseEffigy(ctx: Ctx, owner: ChampionUnit, a: Extract<Ability, { kind: "effigy" }>, victim: ChampionUnit): void {
+export function raiseEffigy(ctx: Ctx, owner: ChampionUnit, a: Extract<Ability, { kind: "effigy" }>): void {
   const { state } = ctx;
   const e = effigyOf(state, owner);
   if (!e) return;
   resetCompanion(e, owner, true);
-  // Beside whatever solid stands there, never inside it.
-  const p = resolveSolid(state, owner.x + Math.sin(owner.face) * a.distance, owner.z + Math.cos(owner.face) * a.distance, a.radius);
-  Object.assign(e, { x: p.x, z: p.z, tx: p.x, tz: p.z, hp: a.hp, maxHp: a.hp, radius: a.radius, dead: false, mode: "cover", modeTime: a.duration, target: victim.id, face: Math.atan2(victim.x - p.x, victim.z - p.z) } satisfies Partial<CompanionUnit>);
-  ctx.events.push({ t: "effigy", unit: e.id, victim: victim.id, x: e.x, z: e.z, phase: "rise" });
+  const p = effigySpot(state, owner, a);
+  const victim = effigyTakes(state, owner.team, p, a.link);
+  const face = victim ? Math.atan2(victim.x - p.x, victim.z - p.z) : owner.face;
+  Object.assign(e, { x: p.x, z: p.z, tx: p.x, tz: p.z, hp: a.hp, maxHp: a.hp, radius: a.radius, dead: false, mode: "cover", modeTime: a.duration, target: victim?.id ?? -1, face } satisfies Partial<CompanionUnit>);
+  ctx.events.push({ t: "effigy", unit: e.id, victim: e.target, x: e.x, z: e.z, phase: "rise" });
 }
 
-/** One tick of an effigy: it stands until its time is up, or until the champion it stands for is dead. */
-function effigy(ctx: Ctx, e: CompanionUnit): void {
+/**
+ * One tick of an effigy: it stands until its time is up, and looks again for whom it stands for (effigyTakes): the
+ * victim it lets go of, or the one it takes instead, is told (phase `link`, victim -1 for nobody).
+ */
+function effigy(ctx: Ctx, e: CompanionUnit, a: Extract<Ability, { kind: "effigy" }>): void {
   e.vx = e.vz = 0;
   e.forced = null;
   e.modeTime -= ctx.dt;
-  const victim = championById(ctx.state, e.target);
-  if (e.modeTime > 0 && victim && !victim.dead) return;
-  e.dead = true;
-  ctx.events.push({ t: "effigy", unit: e.id, victim: e.target, x: e.x, z: e.z, phase: "end" });
+  if (e.modeTime <= 0) {
+    e.dead = true;
+    ctx.events.push({ t: "effigy", unit: e.id, victim: e.target, x: e.x, z: e.z, phase: "end" });
+    return;
+  }
+  const next = effigyTakes(ctx.state, e.team as 0 | 1, e, a.link, e.target)?.id ?? -1;
+  if (next === e.target) return;
+  e.target = next;
+  const victim = championById(ctx.state, next);
+  if (victim) e.face = Math.atan2(victim.x - e.x, victim.z - e.z);
+  ctx.events.push({ t: "effigy", unit: e.id, victim: next, x: e.x, z: e.z, phase: "link" });
 }
 
 /** A lantern's light falls on its side: allied champions within its reach are healed at its strength for a moment. */
@@ -880,10 +921,11 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   }
   if (isEffigy(c)) {
     // Not a companion in anything but its kind: it stands, and ends with its owner (ADR 0033).
-    if (owner.dead) {
+    const a = effigyAbilityOf(owner.champion);
+    if (owner.dead || !a) {
       c.dead = true;
       ctx.events.push({ t: "effigy", unit: c.id, victim: c.target, x: c.x, z: c.z, phase: "end" });
-    } else effigy(ctx, c);
+    } else effigy(ctx, c, a);
     return;
   }
   if (owner.dead) return leave(ctx, c);

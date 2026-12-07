@@ -3,7 +3,7 @@
 // on the enemy's next button, a circle that must not be crossed, and an effigy through which her side strikes its victim.
 import { describe, expect, it } from "vitest";
 import { secondPressOf } from "./secondPress.ts";
-import { rules, snuffer, wick, type AbilitySlot, type OnHit } from "@smash/content";
+import { rules, votive, wick, type AbilitySlot, type OnHit } from "@smash/content";
 import {
   TICK_DT,
   championOfTeam,
@@ -17,6 +17,7 @@ import {
   statusOf,
   statusTime,
   step,
+  visibleTo,
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
@@ -125,7 +126,7 @@ const melt = wick.abilities.mobility!;
 const seal = wick.abilities.q!;
 const jinx = wick.abilities.e!;
 const effigy = wick.abilities.ultimate!;
-const command = snuffer.command;
+const command = votive.command;
 if (drip.kind !== "projectile" || candle.kind !== "projectile" || shortWick.kind !== "projectile" || melt.kind !== "melt" || seal.kind !== "counter" || jinx.kind !== "projectile" || effigy.kind !== "effigy" || command.kind !== "circle") {
   throw new Error("Tenebra's kit changed shape: these tests are written for three shots, a melt, a counter, an effigy and a circle");
 }
@@ -142,7 +143,7 @@ const light = (s: Scene, on: ChampionUnit = s.b, spec = doom) => applyStatus(ctx
 /** Puts Tenebra's jinx on a champion as her Jinx would, without the shot. */
 const curse = (s: Scene, on: ChampionUnit = s.b) => applyStatus(ctxOf(s.state), on, hex, { source: s.a });
 
-/** Sends the Snuffer to (x, z) and waits until its circle has closed. */
+/** Sends her Votives to (x, z) and waits until its circle has closed. */
 function drawCircle(s: Scene, x: number, z: number): void {
   s.a.energy = rules.energy.max;
   s.press(0, "companion", x, z);
@@ -277,6 +278,36 @@ describe("Hex Candle: a clock over the head", () => {
     const ev = s.run(0.4);
     expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, snuffed: false });
     expect(damageTo(ev, s.b)).toBeCloseTo(burst);
+  });
+});
+
+describe("Short Wick: the EX shoves", () => {
+  it("flies faster than the Hex Candle and throws its target back along its flight", () => {
+    expect(shortWick.speed).toBeGreaterThan(candle.speed);
+    expect(candle.onHit.knockback).toBeUndefined();
+    const kb = shortWick.onHit.knockback!;
+    expect(kb.distance).toBeGreaterThanOrEqual(rules.impact.minShove);
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "secondary", 0, 4.5, true);
+    s.until(() => hasStatus(s.b, "doom"));
+    expect(s.b.forced).not.toBeNull();
+    s.run(kb.duration + 0.2);
+    expect(s.b.x).toBeCloseTo(kb.distance, 0);
+    expect(s.b.z).toBeCloseTo(4.5, 1);
+  });
+
+  it("into a wall it is a slam: the concrete wall at x = 8", () => {
+    const s = scene();
+    const kb = shortWick.onHit.knockback!;
+    place(s.a, -2, 1.5);
+    place(s.b, 6.95 - kb.distance + 1, 1.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "secondary", s.b.x, 1.5, true);
+    const ev = s.until((e) => of(e, "slam").length > 0, 2);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
   });
 });
 
@@ -441,7 +472,7 @@ describe("Melt: Battlerite's Burrow, in wax", () => {
     expect(again.left).toBeCloseTo(melt.duration - melt.recastAfter! - TICK_DT * 2, 1);
   });
 
-  it("rises at her Snuffer when it is out within reach, and where she is when it is too far", () => {
+  it("rises at her Votives when they are out within reach, and where she is when they are too far", () => {
     const s = scene();
     place(s.a, -4, 4.5);
     place(s.b, 0, -12);
@@ -680,7 +711,7 @@ describe("Jinx: a trap for the next button", () => {
   });
 });
 
-describe("Snuffer: a circle that must not be crossed", () => {
+describe("Votives: a circle that must not be crossed", () => {
   it("stuns the enemy who walks out over its line, and breaks", () => {
     const s = scene();
     place(s.a, -6, 4.5);
@@ -808,7 +839,7 @@ describe("Snuffer: a circle that must not be crossed", () => {
     expect(t.pet.ringed).toEqual([]);
   });
 
-  it("is gone with the Snuffer: killed, or when its time is up", () => {
+  it("is gone with the Votives: broken, or when its time is up", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);
@@ -835,13 +866,13 @@ describe("Snuffer: a circle that must not be crossed", () => {
     place(s.a, -6, 9);
     place(s.b, 4.5, 4.5);
     drawCircle(s, 0, 4.5);
-    // Past the Snuffer in the middle (it is a companion, and stops a shot like any), across the circle.
+    // Past the Votives in the middle (it is a companion, and stops a shot like any), across the circle.
     s.press(1, "primary", -4.5, 2.5);
     const ev = s.run(1.2);
     expect(of(ev, "projectileEnd").map((e) => e.reason)).toEqual(["expired"]);
   });
 
-  it("a Hex Candle shot at the Snuffer is stamped on whoever the circle holds", () => {
+  it("a Hex Candle shot at the Votives is stamped on whoever the circle holds", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
     place(s.b, 1.6, 5.8);
@@ -854,21 +885,27 @@ describe("Snuffer: a circle that must not be crossed", () => {
     expect(statusOf(s.b, "doom")).toMatchObject({ amount: burst, source: s.a.id });
     expect(damageTo(ev, s.b)).toBeCloseTo(candle.onHit.damage);
     expect(hasStatus(s.b2!, "doom")).toBe(false);
-    // The shot ended on the Snuffer, which is unharmed and still holds its circle.
+    // The shot ended on the Votives, which are unharmed and still holds its circle.
     expect(s.state.projectiles).toEqual([]);
-    expect(s.pet.hp).toBe(snuffer.hp);
+    expect(s.pet.hp).toBe(votive.hp);
     expect(s.pet.mode).toBe("circle");
   });
 });
 
 describe("Effigy: what is done to the wax is done to the victim", () => {
-  it("names the enemy nearest the cursor that her side sees, and rises in front of her", () => {
+  // Tenebra at (-6, 4.5) raises it toward +x: it stands at (-3.5, 4.5), and takes whoever is within its link.
+  const near = -3.5 + effigy.link - 1;
+  const far = -3.5 + effigy.link + 1;
+
+  it("rises in front of her toward the aim, and takes the nearest enemy her side sees within its link", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
-    place(s.b, 4, 4.5);
-    place(s.b2!, -6, 12);
-    expect(effigyVictim(s.state, s.a, effigy, { x: 4, z: 4 })?.id).toBe(s.b.id);
-    expect(effigyVictim(s.state, s.a, effigy, { x: -6, z: 11 })?.id).toBe(s.b2!.id);
+    place(s.b, near, 4.5);
+    place(s.b2!, -3.5, 4.5 + effigy.link - 0.5);
+    expect(effigyVictim(s.state, s.a, effigy, { x: 4, z: 4.5 })?.id).toBe(s.b.id);
+    // Aimed the other way, it would rise where neither is in reach; aimed up, it would stand nearer the other one.
+    expect(effigyVictim(s.state, s.a, effigy, { x: -12, z: 4.5 })).toBeNull();
+    expect(effigyVictim(s.state, s.a, effigy, { x: -6, z: 12 })?.id).toBe(s.b2!.id);
     const doll = raise(s, 4, 4.5);
     expect(isEffigy(doll)).toBe(true);
     expect(doll.target).toBe(s.b.id);
@@ -880,10 +917,10 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     expect(hitsSolid(s.state, doll.x, doll.z, 0.2)).toBe(true);
   });
 
-  it("does not start with nobody in reach to name: the press is refused and the bar is kept", () => {
+  it("does not start with nobody in reach of where it would rise: the press is refused and the bar is kept", () => {
     const s = scene();
-    place(s.a, -9, 4.5);
-    place(s.b, 6, 4.5);
+    place(s.a, -6, 4.5);
+    place(s.b, far, 4.5);
     s.a.energy = rules.energy.max;
     s.press(0, "ultimate", 6, 4.5);
     const ev = s.run(effigy.castTime! + 0.2);
@@ -891,18 +928,18 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     expect(of(ev, "pressDenied").map((e) => e.reason)).toEqual(["blocked"]);
     expect(s.a.energy).toBe(rules.energy.max);
     expect(s.doll.dead).toBe(true);
-    // Nor with the only enemy behind a wall that hides it (the concrete wall at x = 8).
+    // Nor with the only enemy in reach behind a wall that hides it (the concrete wall at x = 8).
     const hidden = scene();
     place(hidden.a, 4, 0.5);
     place(hidden.b, 10.5, 0.5);
     hidden.run(rules.vision.revealTime + 0.1);
-    expect(effigyVictim(hidden.state, hidden.a, effigy)).toBeNull();
+    expect(effigyVictim(hidden.state, hidden.a, effigy, { x: 10.5, z: 0.5 })).toBeNull();
   });
 
   it("her side's hit on it lands on the victim: three quarters of the damage, and its statuses", () => {
     const s = scene();
     place(s.a, -6, 4.5);
-    place(s.b, 4, 4.5);
+    place(s.b, near, 4.5);
     const doll = raise(s);
     const hp = s.b.hp;
     s.press(0, "primary", doll.x, doll.z);
@@ -918,11 +955,86 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     expect(statusOf(s.b, "doom")).toMatchObject({ amount: burst, source: s.a.id });
   });
 
+  it("lets its victim go further than its link, and takes it again when it walks back in", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, near, 4.5);
+    const doll = raise(s);
+    expect(doll.target).toBe(s.b.id);
+    place(s.b, far, 4.5);
+    let ev = s.run(TICK_DT * 2);
+    expect(of(ev, "effigy").map((e) => [e.phase, e.victim])).toEqual([["link", -1]]);
+    expect(doll.target).toBe(-1);
+    // Let go, it carries nothing: her drip flies through the wax, and nobody is hurt by it.
+    const hp = s.b.hp;
+    place(s.b, far, 4.5 + 3);
+    s.press(0, "primary", doll.x, doll.z);
+    ev = s.run(1);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id || e.target === doll.id)).toEqual([]);
+    expect(of(ev, "projectileEnd").some((e) => e.reason === "hit" && Math.abs(e.x - doll.x) < 1)).toBe(false);
+    expect(s.b.hp).toBe(hp);
+    // Back in: taken again, for the time the effigy has left.
+    place(s.b, near, 4.5);
+    ev = s.run(TICK_DT * 2);
+    expect(of(ev, "effigy").map((e) => [e.phase, e.victim])).toEqual([["link", s.b.id]]);
+    s.press(0, "primary", doll.x, doll.z);
+    expect(damageTo(s.run(0.8), s.b)).toBeCloseTo(drip.onHit.damage * effigy.share);
+  });
+
+  it("stands for the nearest enemy in its link: one who comes nearer takes the victim's place", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, near, 4.5);
+    const doll = raise(s);
+    expect(doll.target).toBe(s.b.id);
+    place(s.b2!, -3.5, 4.5 + 2);
+    const ev = s.run(TICK_DT * 2);
+    expect(of(ev, "effigy").map((e) => [e.phase, e.victim])).toEqual([["link", s.b2!.id]]);
+    const hp = s.b.hp;
+    const hp2 = s.b2!.hp;
+    applyOnHit(ctxOf(s.state), doll, { damage: 8 }, s.a, doll.x - 1, doll.z);
+    expect(s.b.hp).toBe(hp);
+    expect(s.b2!.hp).toBeCloseTo(hp2 - 8 * effigy.share);
+    // The new victim dead, it goes back to the one that is left.
+    hurt(ctxOf(s.state), s.b2!, 1000, s.a, { exact: true });
+    expect(of(s.run(TICK_DT * 2), "effigy").map((e) => [e.phase, e.victim])).toEqual([["link", s.b.id]]);
+    expect(doll.dead).toBe(false);
+  });
+
+  it("holds on to a victim who goes under a veil within its link, but lets go of one lost in the fog", () => {
+    const veiled = scene("gochu");
+    place(veiled.a, -6, 4.5);
+    place(veiled.b, near, 4.5);
+    const doll = raise(veiled);
+    veiled.press(1, "q", near + 3, 4.5);
+    veiled.run(0.1);
+    expect(hasStatus(veiled.b, "veil")).toBe(true);
+    // (Out of her side's sight: further than the veil shows him from her and from the wax.)
+    expect(visibleTo(veiled.state, 0, veiled.b)).toBe(false);
+    expect(doll.target).toBe(veiled.b.id);
+    const hp = veiled.b.hp;
+    applyOnHit(ctxOf(veiled.state), doll, { damage: 8 }, veiled.a, doll.x - 1, doll.z);
+    expect(veiled.b.hp).toBeCloseTo(hp - 8 * effigy.share);
+
+    // Behind the concrete wall at x = 8, within its link but seen by nobody of hers: let go.
+    const fog = scene();
+    place(fog.a, 4, 0.5);
+    place(fog.b, 6, 0.5);
+    const wax = raise(fog, 6, 0.5);
+    expect(wax.target).toBe(fog.b.id);
+    place(fog.b, 10.5, 0.5);
+    expect(Math.hypot(fog.b.x - wax.x, fog.b.z - wax.z)).toBeLessThan(effigy.link);
+    fog.run(rules.vision.revealTime + 0.1);
+    expect(visibleTo(fog.state, 0, fog.b)).toBe(false);
+    expect(wax.target).toBe(-1);
+  });
+
   it("a shove on it is the same shove on the victim where it stands: into the wall behind the victim it is a slam", () => {
     const s = scene();
     place(s.a, -2, 1.5);
     place(s.b, 5.5, 1.5);
     const doll = raise(s);
+    expect(doll.target).toBe(s.b.id);
     const at = { x: doll.x, z: doll.z };
     const shove: OnHit = { damage: 8, knockback: { distance: 3.5, duration: 0.25 } };
     const ctx = ctxOf(s.state);
@@ -940,7 +1052,7 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
   it("her ally's hits go through it as well", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
-    place(s.b, 4, 4.5);
+    place(s.b, near, 4.5);
     place(s.ally!, -6, 7);
     const doll = raise(s);
     s.press(2, "primary", doll.x, doll.z);
@@ -952,7 +1064,7 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
   it("the victim's side breaks it by hitting it, and the victim feels nothing of that", () => {
     const s = scene("pyra");
     place(s.a, -6, 4.5);
-    place(s.b, 4, 4.5);
+    place(s.b, near, 4.5);
     const doll = raise(s);
     const hp = { a: s.a.hp, b: s.b.hp };
     s.press(1, "primary", doll.x, doll.z);
@@ -979,7 +1091,7 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
   it("is something to be slammed into: her side's throw into it hurts the victim only by the slam, the enemy's breaks wax", () => {
     const s = scene();
     place(s.a, -6, 4.5);
-    place(s.b, 4, 4.5);
+    place(s.b, near, 4.5);
     const doll = raise(s);
     place(s.b, doll.x - 2.2, doll.z);
     knock(ctxOf(s.state), s.b, 1, 0, 3, 0.2, s.a);
@@ -996,31 +1108,31 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     expect(doll.hp).toBe(effigy.hp - rules.impact.structureDamage);
   });
 
-  it("burns down after its time, and ends when the victim dies, or Tenebra", () => {
+  it("burns down after its time, and ends when Tenebra dies; the victim's death only leaves it standing for nobody", () => {
     const s = scene();
     place(s.a, -6, 4.5);
-    place(s.b, 4, 4.5);
+    place(s.b, near, 4.5);
     const doll = raise(s);
     expect(of(s.run(effigy.duration - 0.3), "effigy")).toEqual([]);
     expect(of(s.run(0.3), "effigy").map((e) => e.phase)).toEqual(["end"]);
     expect(doll.dead).toBe(true);
 
-    for (const who of ["a", "b"] as const) {
-      const t = scene("grakk", "pyra");
-      place(t.a, -6, 4.5);
-      place(t.b, 4, 4.5);
-      const wax = raise(t);
-      hurt(ctxOf(t.state), t[who], 1000, who === "a" ? t.b : t.a, { exact: true });
-      expect(t[who].dead).toBe(true);
-      expect(of(t.run(TICK_DT * 2), "effigy").map((e) => e.phase)).toEqual(["end"]);
-      expect(wax.dead).toBe(true);
-    }
+    const t = scene("grakk", "pyra");
+    place(t.a, -6, 4.5);
+    place(t.b, near, 4.5);
+    const wax = raise(t);
+    hurt(ctxOf(t.state), t.b, 1000, t.a, { exact: true });
+    expect(of(t.run(TICK_DT * 2), "effigy").map((e) => [e.phase, e.victim])).toEqual([["link", -1]]);
+    expect(wax.dead).toBe(false);
+    hurt(ctxOf(t.state), t.a, 1000, t.b2!, { exact: true });
+    expect(of(t.run(TICK_DT * 2), "effigy").map((e) => e.phase)).toEqual(["end"]);
+    expect(wax.dead).toBe(true);
   });
 
-  it("is no companion of hers: the Snuffer is still hers to send, and a broken effigy costs her nothing", () => {
+  it("is no companion of hers: her Votives are still hers to send, and a broken effigy costs her nothing", () => {
     const s = scene("pyra");
     place(s.a, -6, 4.5);
-    place(s.b, 4, 4.5);
+    place(s.b, near, 4.5);
     const doll = raise(s);
     expect(companionOf(s.state, s.a)).toBe(s.pet);
     const energy = s.b.energy;

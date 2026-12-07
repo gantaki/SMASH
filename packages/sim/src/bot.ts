@@ -16,7 +16,7 @@ import {
   type BotDifficultyConfig,
   type CompanionDef,
 } from "@smash/content";
-import { abilityOf, canAct, castChargeShare, castTimeLeft, chargeOf, chargedLength, companionPushOf, isReady, kitAbility } from "./abilities.ts";
+import { abilityOf, canAct, castChargeShare, castTimeLeft, chargeOf, chargedLength, companionPushOf, effigyVictim, isReady, kitAbility } from "./abilities.ts";
 import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
 import { shoveImpacts } from "./solids.ts";
@@ -1037,6 +1037,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const reach = ranged && basic?.kind === "projectile" ? basic.range - 1 : EFFIGY_MELEE_REACH;
   for (const e of state.units) {
     if (!isEffigy(e) || e.dead || Math.hypot(e.x - b.x, e.z - b.z) > reach || !clearLine(state, b, e)) continue;
+    // Its own side's that stands for nobody carries nothing.
+    if (e.team === b.team && e.kind === "companion" && e.target < 0) continue;
     if (e.team !== b.team ? visibleTo(state, b.team, e) : !sees || !!solid || d > reach) {
       tgt = e;
       targetIsEnemy = false;
@@ -1784,9 +1786,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         break;
       }
       case "effigy": {
-        // When the enemy is in sight and cannot be reached (something in the way, or further than the bot's basic
-        // attack): the effigy is then struck in its place. Now and then in the open too.
-        if (!targetIsEnemy || !sees || d > a.range) break;
+        // When the enemy is in sight, near enough for the effigy to take it where it would rise, and cannot be reached
+        // (something in the way, or further than the bot's basic attack): the effigy is then struck in its place. Now
+        // and then in the open too.
+        if (!targetIsEnemy || !sees || effigyVictim(state, b, a, { x: p.x, z: p.z })?.id !== p.id) break;
         const basic = kitAbility(b, "primary");
         const out = !clear || (basic?.kind === "projectile" && d > basic.range);
         if (rng.next() < dt * (out ? 3 : 0.3) * D.rate) return press(slot, { x: p.x, z: p.z });

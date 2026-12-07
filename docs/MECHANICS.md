@@ -147,7 +147,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 
 | Status | Tag (rank) | Category | Stacking | What it does | Used by |
 |---|---|---|---|---|---|
-| `stun` | STUN (4) | control | longest | No walking, turning, abilities or basic attack; interrupts | Meteor, Counter's punish, Pounce off a wall, Fold Over, the Snuffer's circle, slams |
+| `stun` | STUN (4) | control | longest | No walking, turning, abilities or basic attack; interrupts | Meteor, Counter's punish, Pounce off a wall, Fold Over, the Votives' circle, slams |
 | `sleep` | SLEEP (4) | control | longest | A stun that any damage ends, a burn's tick included; the hit that put it on does not | Lullaby, Vigil's end |
 | `fear` | FEAR (4) | control | longest | Walks away from the champion that put it on; no abilities, basic attack or aiming. Champions only | Eyespots (shelved) |
 | `lure` | LURE (4) | control | longest | Walks toward the champion that put it on (to its double, if one is out) and stops there; no abilities, basic attack or aiming. Champions only | Lure |
@@ -272,8 +272,8 @@ Rules that keep it fair:
 
 - **A kit can move an enemy** at least once (a knockback or a pull, its own or its companion's; an EX counts), and
   every kit has an answer: a mobility on Space and a defence on Q. `content.test.ts` checks the first half and names
-  the exceptions with their reason: Atrax (he throws himself, not the enemy) and Tenebra (a hexer who moves nobody: she
-  holds them for someone else's wall).
+  the exceptions with their reason: Atrax (he throws himself, not the enemy). Tenebra's one shove is her EX, Short
+  Wick.
 - **Whatever shoves a champion shoves the orb and the crates too**: every ability, EX and companion blow that can throw
   an enemy moves the orb and sends a crate it touches flying (`cratePush`). `packages/sim/src/shoveRule.test.ts` casts
   each at the orb and at a crate and names the exceptions: a blow that only answers being struck (Counter, Barbed
