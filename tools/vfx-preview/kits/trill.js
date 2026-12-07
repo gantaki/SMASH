@@ -308,9 +308,9 @@ function engine(style) {
   const bandGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.42, 32, 1, true);
   const bands = Object.fromEntries(["lento", "tempo"].map((k) => [k, objects(() => { const b = new THREE.Mesh(bandGeo,
     K.mat(K.GLSL.LOCAL_VERT, BAND_FRAG, { uA: { value: 0 } }, { side: THREE.DoubleSide, pal: PALS[k], additive: false })); b.material.uniforms.uGain.value = 0.95; b.renderOrder = 5; return b; }, 3)]));
-  e.tempo = (fig, up) => {
+  e.tempo = (fig, up, life = 0.7) => {
     const key = up ? "tempo" : "lento", x = bands[key].take(), y0 = up ? 0.35 : 1.75, y1 = up ? 1.85 : 0.3;
-    if (x) { const b = x.o; e.live(0.7, (k) => { b.position.set(fig.position.x, y0 + (y1 - y0) * easeOut(Math.min(1, k * 1.4)), fig.position.z); b.scale.set(1 - 0.12 * k, 1, 1 - 0.12 * k);
+    if (x) { const b = x.o; e.live(life, (k) => { b.position.set(fig.position.x, y0 + (y1 - y0) * easeOut(Math.min(1, k * 1.4)), fig.position.z); b.scale.set(1 - 0.12 * k, 1, 1 - 0.12 * k);
       b.material.uniforms.uA.value = (k < 0.12 ? k / 0.12 : 1) * tail(k, 0.3); }, 0, () => bands[key].give(x)); }
     const c0 = up ? RGB.tempoHot : RGB.lentoHot, c1 = up ? RGB.tempo : RGB.lento;
     e.stream(0.5, 70, () => { const a = rand(0, TAU), r = rand(0.45, 0.6);
@@ -325,17 +325,20 @@ function engine(style) {
   const aimAt = (s) => { const h = K.hand(s.fig, HAND_Y); return V(s.target.x - h.x, 0, s.target.z - h.z).normalize(); };
   e.aimDir = aimAt;
   e.reset = () => { for (const s of shots) for (const tr of s.trails ?? []) tr.pool.give(tr.m); shots = []; for (const l of lives) l.done?.(); lives = []; };
-  e.step = (t, dt) => {
-    for (const q of all) q.begin();
+  // began: the caller has already begun the frame (e.beginAll) and drawn into the sets itself before stepping.
+  e.beginAll = () => { for (const q of all) q.begin(); };
+  e.step = (t, dt, began = false) => {
+    if (!began) for (const q of all) q.begin();
     for (const s of shots) {
       if (s.done || t < s.t0) continue;
-      const tc = t - s.t0;
-      if (tc < NOTE.cast) { style.cast(e, s, tc / NOTE.cast, dt); continue; }
-      if (!s.p0) { s.p0 = K.hand(s.fig, HAND_Y); s.dir = aimAt(s); s.L = Math.min(NOTE.range, s.reach(s.p0, s.dir)); s.tr = s.t0 + NOTE.cast; s.trails = []; style.release(e, s); }
-      const d = (t - s.tr) * NOTE.spd;
+      // A shot may carry its own numbers and style (the kit's other shots: Tacet, Ritardando); the Note's by default.
+      const tc = t - s.t0, st = s.style ?? style, CAST = s.cast ?? NOTE.cast;
+      if (tc < CAST) { st.cast(e, s, tc / CAST, dt); continue; }
+      if (!s.p0) { s.p0 = K.hand(s.fig, s.handY ?? HAND_Y); s.dir = aimAt(s); s.L = Math.min(s.range ?? NOTE.range, s.reach(s.p0, s.dir)); s.tr = s.t0 + CAST; s.trails = []; st.release(e, s); }
+      const d = (t - s.tr) * (s.spd ?? NOTE.spd);
       if (s.tEnd === undefined) {
-        if (d < s.L) { style.fly(e, s, _head.copy(s.p0).addScaledVector(s.dir, d), d, dt); continue; }
-        s.tEnd = t; s.hit = s.p0.clone().addScaledVector(s.dir, s.L); style.end(e, s);
+        if (d < s.L) { st.fly(e, s, _head.copy(s.p0).addScaledVector(s.dir, d), d, dt); continue; }
+        s.tEnd = t; s.hit = s.p0.clone().addScaledVector(s.dir, s.L); st.end(e, s);
       }
       // Its trails drawn back into where it stopped.
       const k = (t - s.tEnd) / 0.13;
@@ -607,6 +610,11 @@ const take = (style, o) => (() => {
     frame(t, dt, ev) { fireAll(e, ev); e.step(t, dt); },
   };
 })();
+
+// The rest of his kit (trill_kit.js) is built from the same parts.
+K.trillLib = { quads, strip, engine, tail, chest, wallNormal, makeWall, VARY, AX_VERT, FLAT_VERT, BB_VERT, GLOW_FRAG, RING_FRAG, NOTE_FRAG, NOTE_GLOW_FRAG,
+  STREAK_FRAG, CHEV_FRAG, STRIP_VERT, STAFF_FRAG, STREAK_STRIP, BEAM_STRIP, SOUND_FRAG, BAND_FRAG, SHAPES, tinted,
+  PAL, ROSIN, LENTO, TEMPO, PALS, RGB, BODY, NOTE, HAND_Y, eighth };
 
 K.kit("trill", {
   name: "Trill", body: BODY, pal: PAL,

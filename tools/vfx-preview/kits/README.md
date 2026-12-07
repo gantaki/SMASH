@@ -7,9 +7,9 @@ anything goes into the game (`docs/VFX_GUIDE.md` §9 "Preview first").
 |---|---|
 | `index.html` | The page: champion tabs, ability tabs, camera, speed, the card, the overview table |
 | `core.js` | The game's camera, lights, floor, figures, particles, and the parts drawn as light (`window.K`) |
-| `<championId>.js` | One champion: palette, takes (one per button) |
+| `<championId>.js` | One champion: palette, takes (one per button); a long kit goes on in `<championId>_*.js` (Trill's `trill_kit.js`, built from what `trill.js` hands over in `K.trillLib`) |
 | `page.js` | The page's wiring |
-| `build.cjs` | Inlines everything into one HTML file for publishing: `node tools/vfx-preview/kits/build.cjs out.html` |
+| `build.cjs` | Inlines everything into one HTML file for publishing: `node tools/vfx-preview/kits/build.cjs out.html`; `… out.html trill` keeps one champion |
 | `shoot.cjs` | Screenshots: `node tools/vfx-preview/kits/shoot.cjs <out-dir> grakk.cleave:1.3:1.55 grakk.whirl:1:1.2:game` |
 
 ## A kit file
