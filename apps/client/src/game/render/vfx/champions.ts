@@ -6,9 +6,10 @@ import { gochuFx } from "./gochu/index.ts";
 import { haulFx } from "./haul/index.ts";
 import { grakkFx } from "./grakk/index.ts";
 import { hushFx } from "./hush/index.ts";
+import { latchFx } from "./latch/index.ts";
 import { luneFx } from "./lune/index.ts";
 import { quillFx } from "./quill/index.ts";
 import { tallyFx } from "./tally/index.ts";
 import { trillFx } from "./trill/index.ts";
 
-export const CHAMPION_FX: readonly ChampionFxFactory[] = [grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx, haulFx, trillFx];
+export const CHAMPION_FX: readonly ChampionFxFactory[] = [grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx, haulFx, latchFx, trillFx];
