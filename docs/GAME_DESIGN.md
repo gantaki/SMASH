@@ -257,6 +257,10 @@ Rules that follow from this:
   not refunded. The cancel has a 1 s cooldown, so it is a feint, not a stutter-step.
 - **A slow fades**: it starts at full strength and wears off linearly. Slows do not stack: the stronger one at the
   moment of the hit wins.
+- **A fading slow starts strong: 50–80%.** Fading linearly, it holds on average half its strength, so a fading 30% for
+  1 s takes about a metre off a walk and is not felt. Battlerite's fading snares start at a standstill; ours start at
+  50% (a mobility's landing, a chain's reward, a slow put on again and again: a zone's tick, a volley's shots), 60% (a
+  shot on RMB, an X), up to 80% where the slow is the E's control. A flat slow stays where it is (30–50%).
 - **A basic attack carries no slow** (as in Battlerite). A slow on a basic attack is a reward: an empowered hit or a
   chain's last swing. Sticking to a target, and keeping a distance, is the work of the kit's buttons
   (`content.test.ts`).
@@ -540,7 +544,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Jana | Lure | a shot: `lure` 1.2 s, toward her Double |
 | Chanchu | Bog | a delayed area: `slow` and `ground` |
 | Tenebra | Jinx | a shot: `jinx`, ending in a `silence` if they press |
-| Atrax | Silk Spray | a cone: a fading 50% `slow` |
+| Atrax | Silk Spray | a cone: a fading 80% `slow` |
 | Senba | Paper Frog | a delayed area: `frog` 2 s, broken by 20 damage |
 | Trill | Tacet | a shot: a 40% `slow` 2 s and `lento` 50% 3 s |
 | Rosmar | Tangle | a shot: `ground` 2.5 s and a fading slow |

@@ -191,7 +191,7 @@ export const tally: Champion = {
       kind: "projectile",
       id: "tally.drumfire",
       name: "Drumfire",
-      description: "After a {0.4 s} wind-up, {4} slugs ({14 m}) {0.35 s} apart, each aimed anew: {14 damage} and a fading {40%} [slow]. The last: {20 damage} and *Knockback* {4 m}.",
+      description: "After a {0.4 s} wind-up, {4} slugs ({14 m}) {0.35 s} apart, each aimed anew: {14 damage} and a fading {50%} [slow]. The last: {20 damage} and *Knockback* {4 m}.",
       icon: "drumfire",
       cooldown: 0,
       energyCost: 100,
@@ -202,7 +202,7 @@ export const tally: Champion = {
       radius: 0.3,
       // Three to pin, the fourth throws: one slam at the end, not four in a row against the same wall.
       burst: { count: 4, interval: 0.35, last: { damage: 20, knockback: { distance: 4, duration: 0.25 } } },
-      onHit: { damage: 14, status: [{ id: "slow", amount: 0.4, duration: 1, fading: true }] },
+      onHit: { damage: 14, status: [{ id: "slow", amount: 0.5, duration: 1, fading: true }] },
       visual: { core: POWDER, glow: BRASS, size: 0.075, heavy: true, shape: "bullet", length: 1.8 },
       cratePush: 8,
       // A slug sends her mine further than a bullet does.

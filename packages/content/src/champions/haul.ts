@@ -51,7 +51,7 @@ export const haul: Champion = {
       kind: "cone",
       id: "haul.gaff",
       name: "Gaff",
-      description: "A gaff thrust straight ahead ({4 m}): {14 damage}. The {4}th thrust in a row hooks: {16 damage}, a fading {30%} [slow] for {1 s}, and pulls the enemy to him.",
+      description: "A gaff thrust straight ahead ({4 m}): {14 damage}. The {4}th thrust in a row hooks: {16 damage}, a fading {50%} [slow] for {1 s}, and pulls the enemy to him.",
       icon: "gaff",
       cooldown: 0.4,
       castTime: 0.35,
@@ -65,7 +65,7 @@ export const haul: Champion = {
       combo: {
         every: 4,
         window: 2.5,
-        onHit: { damage: 16, status: [{ id: "slow", amount: 0.3, duration: 1, fading: true }], pull: { stopDistance: 1.5, duration: 0.2 } },
+        onHit: { damage: 16, status: [{ id: "slow", amount: 0.5, duration: 1, fading: true }], pull: { stopDistance: 1.5, duration: 0.2 } },
       },
       color: ICE,
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
@@ -75,7 +75,7 @@ export const haul: Champion = {
         kind: "projectile",
         id: "haul.harpoon",
         name: "Harpoon",
-        description: "A harpoon ({11 m}): {10 damage}, a fading {40%} [slow], and pulls the enemy to him. Into his *Anchor*: {0.7 s} later he swings it to the cursor: {24 damage}, *Knockback* {4 m} to all hit.",
+        description: "A harpoon ({11 m}): {10 damage}, a fading {60%} [slow], and pulls the enemy to him. Into his *Anchor*: {0.7 s} later he swings it to the cursor: {24 damage}, *Knockback* {4 m} to all hit.",
         icon: "harpoon",
         // Battlerite's Claw of the Wicked: 0.5 s and 7 s.
         cooldown: 7,
@@ -86,7 +86,7 @@ export const haul: Champion = {
         radius: 0.45,
         // Rule 1 and rule 3: dragged to him, and slammed into his Anchor if the drag runs into it.
         // The slow outlasts the 0.3 s drag by about a second: the catch is still in the Gaff's reach when it lands.
-        onHit: { damage: 10, status: [{ id: "slow", duration: 1.3, amount: 0.4, fading: true }], pull: { stopDistance: 1.5, duration: 0.3, slamsIntoCompanion: true } },
+        onHit: { damage: 10, status: [{ id: "slow", duration: 1.3, amount: 0.6, fading: true }], pull: { stopDistance: 1.5, duration: 0.3, slamsIntoCompanion: true } },
         hook: true,
         // Rule 2: into his own Anchor, it hooks it, and 0.7 s on he
         // swings it round himself on the line toward the cursor, half a circle at most (the owner's pick of four ways
@@ -157,7 +157,7 @@ export const haul: Champion = {
       kind: "projectile",
       id: "haul.tangle",
       name: "Tangle",
-      description: "Throws a coil of line ({7 m}): {10 damage}, [ground] for {2.5 s} (no blink, leap, dash or roll) and a fading {40%} [slow].",
+      description: "Throws a coil of line ({7 m}): {10 damage}, [ground] for {2.5 s} (no blink, leap, dash or roll) and a fading {70%} [slow].",
       icon: "tangle",
       cooldown: 9,
       castTime: 0.35,
@@ -165,7 +165,7 @@ export const haul: Champion = {
       speed: 28,
       range: 7,
       radius: 0.35,
-      onHit: { damage: 10, status: [{ id: "ground", duration: 2.5 }, { id: "slow", duration: 1.5, amount: 0.4, fading: true }] },
+      onHit: { damage: 10, status: [{ id: "ground", duration: 2.5 }, { id: "slow", duration: 1.5, amount: 0.7, fading: true }] },
       visual: { core: TUSK, glow: IRON, size: 0.2 },
       cratePush: 1,
       color: IRON,

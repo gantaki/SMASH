@@ -13,7 +13,7 @@ empowered Cleave, the Axe Throw, the Leap) and one shove, Shield Bash. High heal
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Cleave | A chop straight ahead, a narrow wedge. Every chop that lands takes 0.5 s off Axe Throw's cooldown, the empowered one too. Empowered after Counter: harder and slows | Wind-up 0.3 s (move ×0.8), 3 m, ±25°, 13 dmg, cd 0.35 s. Empowered: 22 dmg + slow 50% for 1.5 s |
-| RMB | Axe Throw | Throws his axe. Points the Hound, if it is out, at whoever it hits | Wind-up 0.45 s (move ×0.4), 34 m/s, 11 m, hitbox 0.45 m, 12 dmg + fading slow 40% over 1.5 s, cd 6 s |
+| RMB | Axe Throw | Throws his axe. Points the Hound, if it is out, at whoever it hits | Wind-up 0.45 s (move ×0.4), 34 m/s, 11 m, hitbox 0.45 m, 12 dmg + fading slow 60% over 1.5 s, cd 6 s |
 | Shift+RMB | Hooked Axe (EX) | The same throw, and the target is dragged toward him, no further than up against him | 25 energy. 12 dmg, the slow, pull 3 m |
 | Space | Leap | An arc jump with its landing marker shown; *Immaterial* in the air but for take-off and landing. The landing hits around him | Up to 8 m in 0.55 s. Landing r 2.4 m: 14 dmg + slow 40% for 1.5 s. cd 8 s |
 | Q | Counter | A stance. The next direct hit is blocked: the attacker is punished, the Hound goes for it, and Cleave is empowered | 1 s, move ×0.8. Attacker within 8 m: 12 dmg + stun 0.75 s. Cleave empowered for 3 s. cd 9.5 s |
