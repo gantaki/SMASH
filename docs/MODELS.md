@@ -48,6 +48,22 @@ clear of the body and of what it carries**, nothing between the legs, the weapon
 auto-rig takes a fist against a thigh for part of the leg, and a maul's head low in front of the feet for a knee
 (Cairn's first model). Keep it in `art-source/characters/<id>/reference.png`.
 
+**Four views** (front, left, back, right) for Tripo's multiview, in `art-source/characters/<id>/views/` (a set per
+variant in a folder of its own when there is a question to settle, as Rosmar's legs and Trill's arms), with an
+`overview.png` of the four side by side, a row per set. They are drawn after the portrait, flat cel colour on plain
+grey-blue `#CDD0D8`, 1024×1536 each:
+
+1. **Front** with `tools/characters/views_gen.py`: the portrait (flattened on white) as image 1, an existing front
+   view (`latch/views/front.png`) as image 2 for the style and framing only. The prompt states the palette as strict,
+   the A-pose above, and what is changed or left out for the model: a companion, flames, loose strands, a robe or gown
+   down to the floor (shortened to the knee, or trousers instead), anything that hides the gap between the legs. Look
+   at it before the other three: it is what they copy.
+2. **Left, back, right** with the same script: the new front as image 1, the portrait as image 2 (for the back of the
+   head and costume). Left faces the left edge of the image, right the right edge; what is in a hand stays in the
+   same hand in every view (say which).
+3. **Align** with `tools/characters/views_align.py <in> <out>`: each view is scaled to the front's height, set on its
+   ground line, centred, on its background; it writes the overview.
+
 ## 2. The body (Tripo)
 
 1. **Image to model.** Generate from the reference; try two or three seeds. Pick the face count by eye at the game

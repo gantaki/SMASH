@@ -75,4 +75,5 @@ the Tadpole before it shields; 40 damage in 2 s coughs a Big Gulp up; once Belly
 ## Look
 
 A toad. Portrait, tile and drawn ability icons (Spit Out has its own); the model is a placeholder built in code
-(`apps/client/src/game/render/Units.ts`). No code or Spine effects of his own, shared sounds, no voice.
+(`apps/client/src/game/render/Units.ts`); four views for a Tripo model are in `art-source/characters/gulp/views/` (no
+bubble or Tadpole on his head, the tongue inside, short legs apart under the belly). No code or Spine effects of his own, shared sounds, no voice.

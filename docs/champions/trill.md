@@ -70,5 +70,7 @@ the Fork.
 
 No model of his own yet: a placeholder built in code (`render/Units.ts`), a violet cricket upright with long antennae,
 wing cases, jumping legs and a fiddle with its bow. The Fork is a steel tuning fork on a foot with a bead of light that
-swells when it can be rung. He has a portrait, a tile and painted ability icons; no Spine or code effects, sounds
+swells when it can be rung. Four views for a Tripo model are in `art-source/characters/trill/views/`, in two sets: two arms (what
+`tripo_rig.py` can rig) and four arms as in the portrait (the lower pair would need bones of their own). He has a
+portrait, a tile and painted ability icons; no Spine or code effects, sounds
 (he borrows other champions') or voice of his own. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).
