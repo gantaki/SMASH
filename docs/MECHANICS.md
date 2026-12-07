@@ -27,7 +27,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | Kind | What it does (a name in code is a field) | Telegraph | Other fields | Example |
 |---|---|---|---|---|
 | `projectile` | A skill-shot: the first thing it touches takes `onHit`. Pillars, walls, barriers, crates, the arena wall and the orb stop it; it damages what breaks and the orb. It ignores allies unless told otherwise. | A line as wide as its hitbox | `speed`, `range`, `radius`, `visual`, `cratePush`; the options below | Fire Bolt, Axe Throw, Long Quill |
-| `groundAoe` | A delayed strike on a circle up to `maxRange` away, going off after `delay`. A ground strike: no stance turns it. `drag` pulls enemies inside toward the middle while it waits; `leaveZone` leaves a puddle that ticks. | The circle, filling, with a ring closing in on its edge | `radius`, `onHit`, `falling` | Meteor, Collapse (drag), Crab Ramen (zone), Moonring |
+| `groundAoe` | A delayed strike on a circle up to `maxRange` away, going off after `delay`. A ground strike: no stance turns it. `drag` pulls enemies inside toward the middle while it waits; `leaveZone` leaves a puddle that ticks. | The circle, filling, with a ring closing in on its edge | `radius`, `onHit`, `falling` | Meteor, Collapse (drag), Crab Ramen (zone), Moonring (zone) |
 | `cone` | A melee arc in front of the caster. | The cone (none for a basic attack), then a cone flash, except on a basic attack (its swing's own effect is all; the range's **LMB reach** draws it) | `range`, `halfAngleDeg`, `onHit`, `empoweredOnHit`, `empoweredCastTime`, `combo`, `blowsCompanion` | Cleave, Shield Bash, Wingbeat |
 | `smash` | A blow into the ground: a circle whose middle is `distance` ahead along the aim. Bats crates away from the caster. | The circle, filling | `radius`, `onHit`, `empoweredOnHit`, `empoweredRadius`, `empoweredCastTime`, `charges`, `companionPush` | Maul |
 | `blink` | A teleport up to `maxRange` after a short wind-up, over which the caster fades out. `arrival`: a blast where it lands. `departure`: statuses round where it left (not a hit). `toCompanion`: it lands beside its companion, if out within `range`. | Where it will arrive (the blast's reach, if any) | - | Blink, Flash Fire, Flit, Slip |
@@ -98,7 +98,6 @@ What a designer adds to a kind, rather than a kind of its own.
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
 | `healsCaster` | Off an enemy champion, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
 | `barbs`, `light` | Stacks of `quills` or `light` on the target. | Hystrix's hits, Moonshard |
-| `ring` | Raises a ring round the target for as long as its `ringed` lasts, a wall to it alone of the given `body`. | Moonring |
 | `sendsCompanion` | Points the champion's hunting companion at whoever it hits. | Axe Throw, Counter |
 | `feedsDoom`, `fillsDoom`, `snuffsDoom` | Feed the same champion's doom, fill it at once, or set it off now. | Drip, Wax Seal, Melt's rise |
 
@@ -157,7 +156,6 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `disarm` | DISARM (3) | control | longest | No basic attack (a companion cannot bite or shoot); interrupts a basic attack's wind-up | unused |
 | `ground` | GROUND (3) | control | longest | No mobility; walks, attacks and casts. Does not interrupt. Champions only | Bog, Tangle |
 | `adrift` | ADRIFT (3) | control | longest | No walking and no mobility; every shove, tug and drag carries it `amount` further | unused |
-| `ringed` | RING (3) | control | longest | No mobility, and held in the ring its hit raised: a wall to it alone. A drag stops at the edge; a shove into the edge ends as a shove into that body. Champions only | Moonring |
 | `frog` | FROG (3) | control | replace | A polymorph: no abilities and no basic attack; it walks. Interrupts. Ends once its bearer has taken `amount` damage, or with its time. Champions only | Paper Frog |
 | `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, zones, rifts, a bump |
 | `burn` | BURN (1) | debuff | most | `amount` damage a second in 0.5 s ticks; does not give a veil away. Champions only | Pyra's shots, Firewall and Wisp; Gochu's Tteokbokki, trail, Crab Ramen and Kimchi Jar; hot stone |

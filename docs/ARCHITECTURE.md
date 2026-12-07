@@ -49,7 +49,7 @@ part of the client and the server lives. The rules that hold it together are the
 | `status.ts` | Statuses; the only module that touches `unit.status` |
 | `immaterial.ts`, `secondPress.ts` | Immaterial frames ([ADR 0047](adr/0047-immaterial-frames.md)); every second-press window (`secondPressOf`) |
 | `projectiles.ts`, `companions.ts`, `obstacles.ts` | Shots and ground effects; companions; raised walls and crates |
-| `mouth.ts`, `perch.ts`, `fling.ts`, `rings.ts` | One kit's mechanic each that other kits meet |
+| `mouth.ts`, `perch.ts`, `fling.ts` | One kit's mechanic each that other kits meet |
 | `floor.ts`, `surfaces.ts`, `geometry.ts` | Floor tiles and the arena wall; a layout's surfaces and fixtures; collision queries |
 | `hazards.ts`, `press.ts`, `objectives.ts` | Orb, sudden death, rifts; the Press's walls; the dais and shards |
 | `vision.ts` | Fog of war, a pure query for bots and the client ([ADR 0006](adr/0006-fog-of-war.md)) |

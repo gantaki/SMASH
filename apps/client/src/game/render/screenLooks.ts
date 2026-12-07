@@ -41,8 +41,6 @@ export const SCREEN_LOOKS: Readonly<Partial<Record<StatusId, ScreenLook>>> = {
   fear: { vignette: 0.3, inner: 0.48, saturate: 0.8, motion: "heartbeat" },
   root: { vignette: 0.1, inner: 0.6, edge: { alpha: 0.4, height: 0.26 }, motion: "jolt" },
   adrift: { vignette: 0.26, inner: 0.55, motion: "drift" },
-  // Walled in: a root's edge without its jolt (it walks, only not out).
-  ringed: { vignette: 0.12, inner: 0.6, edge: { alpha: 0.35, height: 0.22 } },
   silence: { vignette: 0.22, inner: 0.58, kick: 0.25 },
   weaken: { vignette: 0.2, inner: 0.58, saturate: 0.85 },
   doom: { vignette: 0.14, inner: 0.62, motion: "countdown" },
