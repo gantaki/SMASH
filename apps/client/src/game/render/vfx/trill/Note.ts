@@ -27,8 +27,23 @@ const GATHER = 36;
 const TRAIL = { staff: 2.8, halo: 2.0, back: 0.12, retract: 0.13 };
 /** A note let go along the path every `every` m: its size range (m), life (s), alpha range. */
 const WAKE = { every: 1.5, size: [0.14, 0.27], life: 0.9, alpha: [0.35, 0.55] } as const;
-/** How far from where a shot ended a unit counts as what it struck, beyond its radius (m). */
-const REACH = 1.0;
+/**
+ * How far from where a shot ended a unit counts as what it struck, beyond its radius (m): the Note's radius (0.4) and
+ * a little more, so a crate hit beside an enemy stays a crate.
+ */
+const REACH = 0.5;
+/** The release: the flash (m, s, alpha), the ring (m, m, s), the two notes thrown off (size range, life, alpha range), motes forward, rosin dust. */
+const RELEASE = { flash: 1.3, flashLife: 0.2, flashA: 0.85, ring: [0.12, 0.45, 0.2], notes: [0.15, 0.26], noteLife: 0.8, noteA: [0.4, 0.6], motes: 14, dust: 12 } as const;
+/** An enemy struck: his flash, lento's glow and ring (m, s), its notes thrown off (count, size range, life range), motes. */
+const FOE = { flash: 1.6, flashLife: 0.22, glow: 2.3, glowLife: 0.4, glowA: 0.35, ring: [0.2, 1.15, 0.2], notes: 7, size: [0.3, 0.44], life: [0.9, 1.15], motes: 16 } as const;
+/** A friend struck: tempo's glow and ring drawing in (m, s), its notes rising (count, size, life, a beat between them). */
+const FRIEND = { glow: 1.6, glowLife: 0.45, glowA: 0.6, ring: [0.95, 0.2, 0.22], notes: 3, size: 0.32, life: 1.25, beat: 0.07 } as const;
+/** A wall struck: the flash, the print (m, s), notes falling and bouncing (count, size range, life range), motes and dust. */
+const WALL = { flash: 1.8, flashLife: 0.22, print: { r0: 0.2, r1: 0.95, life: 0.9, grow: 0.22 }, notes: 4, size: [0.28, 0.38], life: [1.05, 1.3], motes: 10, dust: 8 } as const;
+/** Out of range: a small flash, the note let go (size, life). */
+const SPENT = { flash: 0.9, note: 0.6, life: 0.6 } as const;
+/** How near the friend a note stopped on must be to where it ended (m): its radius and the Note's, and a little more. */
+const FRIEND_NEAR = 1.5;
 /** How near a wall's face a shot that was stopped must be for the print to lie flat on it (m), else it faces back. */
 const WALL_NEAR = 1.2;
 
@@ -55,8 +70,8 @@ export class Note {
   private readonly trails: Trails;
   private readonly flying = new Map<number, Flying>();
   private readonly ending: Ending[] = [];
-  /** Motes owed to each hand winding up (a steady number a second). */
-  private readonly gather = new Map<number, number>();
+  /** Motes owed to each hand winding up (a steady number a second), and whether it wound up this frame. */
+  private readonly gather = new Map<number, { acc: number; seen: boolean }>();
   /** Friends a note stopped on in this frame's events (the throughAlly comes before its projectileEnd). */
   private readonly friends: { unit: number; x: number; z: number }[] = [];
 
@@ -74,15 +89,17 @@ export class Note {
     const ee = easeOut(k);
     e.note(_b.copy(hand).addScaledVector(UP, 0.18 * (1 - ee)), NOTE.hand * (0.35 + 0.65 * ee), Math.min(1, k * 3), 0.5 * (1 - ee), -0.25 * ee);
     e.glow.own.bb(hand, 1.3 * ee, 0.5, 0.2);
-    let acc = (this.gather.get(unit) ?? 0) + GATHER * dt;
-    while (acc >= 1) {
-      acc -= 1;
+    let g = this.gather.get(unit);
+    if (!g) this.gather.set(unit, (g = { acc: 0, seen: true }));
+    g.seen = true;
+    g.acc += GATHER * dt;
+    while (g.acc >= 1) {
+      g.acc -= 1;
       const o = V(rand(-1, 1), rand(-0.4, 1), rand(-1, 1)).normalize().multiplyScalar(rand(0.6, 0.9));
       const v = o.clone().multiplyScalar(-1 / 0.2);
       const s = v.length();
       e.motes(_b.copy(hand).add(o), { spd: s, dx: v.x / s, dz: v.z / s, cone: 0, vy: v.y, life: 0.2, drag: 0 });
     }
-    this.gather.set(unit, acc);
   }
 
   // ---------- in flight ----------
@@ -117,13 +134,14 @@ export class Note {
   /** The release, on a note's first frame. */
   private release(at: THREE.Vector3, dir: THREE.Vector3): void {
     const { e } = this;
-    e.pop(at, 1.3, 0.2, { rosin: true, a: 0.85 });
-    e.ring(at, 0.12, 0.45, 0.2, { w: 0.035, a: 0.7 });
+    const R = RELEASE;
+    e.pop(at, R.flash, R.flashLife, { rosin: true, a: R.flashA });
+    e.ring(at, R.ring[0], R.ring[1], R.ring[2], { w: 0.035, a: 0.7 });
     const side = V(dir.z, 0, -dir.x);
-    for (const sg of [-1, 1]) e.loosen(at, side.clone().multiplyScalar(sg * rand(1.5, 2.2)).addScaledVector(dir, -0.8).add(V(0, 1.2, 0)), rand(0.15, 0.26), 0.8, { g: -0.2, alpha: rand(0.4, 0.6) });
-    e.motes(at, { n: 14, spd: 7, dx: dir.x, dz: dir.z, cone: 0.4, vy: 0.4, life: 0.45 });
+    for (const sg of [-1, 1]) e.loosen(at, side.clone().multiplyScalar(sg * rand(1.5, 2.2)).addScaledVector(dir, -0.8).add(V(0, 1.2, 0)), rand(R.notes[0], R.notes[1]), R.noteLife, { g: -0.2, alpha: rand(R.noteA[0], R.noteA[1]) });
+    e.motes(at, { n: R.motes, spd: 7, dx: dir.x, dz: dir.z, cone: 0.4, vy: 0.4, life: 0.45 });
     // Rosin dust shaken off as it is thrust out: it drifts down.
-    e.motes(at, { n: 12, spd: 2.2, dx: dir.x, dz: dir.z, cone: 1.2, vy: 0.6, up: 0.3, size: 0.1, life: 0.9, drag: 2, grav: 2.5, jit: 0.3 });
+    e.motes(at, { n: R.dust, spd: 2.2, dx: dir.x, dz: dir.z, cone: 1.2, vy: 0.6, up: 0.3, size: 0.1, life: 0.9, drag: 2, grav: 2.5, jit: 0.3 });
   }
 
   // ---------- where it lands ----------
@@ -145,31 +163,32 @@ export class Note {
     // Taken in by a mouth or a well: it is gone, not broken on anything.
     if (ev.reason === "swallowed") return;
     if (ev.reason === "hit") {
-      const fr = this.friends.find((x) => Math.hypot(x.x - ev.x, x.z - ev.z) < 2.5);
-      const friend = fr ? c.state.units.find((u) => u.id === fr.unit) : undefined;
+      // Its own throughAlly comes just before its end: the last friend recorded, if it is where this note stopped.
+      const fr = this.friends.pop();
+      const friend = fr && Math.hypot(fr.x - ev.x, fr.z - ev.z) < FRIEND_NEAR ? c.state.units.find((u) => u.id === fr.unit) : undefined;
       if (friend) return this.onFriend(c, friend);
       const foe = struck(c.state, ev.x, ev.z, ev.team);
       if (foe) return this.onFoe(c, foe, h, dir);
     }
     if (ev.reason === "hit" || ev.reason === "blocked") return this.onWall(h, normalAt(c.state, ev.x, ev.z, dir));
     // Out of range: the note fades where it is, let go.
-    this.e.pop(h, 0.9, 0.2, { rosin: true, a: 0.5 });
-    this.e.loosen(h, V(dir.x, 0.8, dir.z), 0.6, 0.6, { g: -0.4, kind: 0, rot: 0, spin: 0, alpha: 0.8 });
+    this.e.pop(h, SPENT.flash, 0.2, { rosin: true, a: 0.5 });
+    this.e.loosen(h, V(dir.x, 0.8, dir.z), SPENT.note, SPENT.life, { g: -0.4, kind: 0, rot: 0, spin: 0, alpha: 0.8 });
   }
 
   private onFoe(c: FxCtx, foe: Unit, h: THREE.Vector3, dir: THREE.Vector3): void {
     const { e } = this;
     // His own light where it strikes; what stays round the enemy is lento's.
-    e.pop(h, 1.6, 0.22, { rosin: true, a: 0.85 });
+    e.pop(h, FOE.flash, FOE.flashLife, { rosin: true, a: 0.85 });
     e.blast(h, 1, dir);
-    e.motes(h, { n: 16, spd: 6, vy: 1, up: 0.6, life: 0.6, grav: 2 });
+    e.motes(h, { n: FOE.motes, spd: 6, vy: 1, up: 0.6, life: 0.6, grav: 2 });
     if (c.hidden.has(foe.id)) return;
-    e.pop(h, 2.3, 0.4, { hot: 0, a: 0.35, pal: "lento" });
-    e.ring(h, 0.2, 1.15, 0.2, { w: 0.06, a: 0.95, pal: "lento" });
+    e.pop(h, FOE.glow, FOE.glowLife, { hot: 0, a: FOE.glowA, pal: "lento" });
+    e.ring(h, FOE.ring[0], FOE.ring[1], FOE.ring[2], { w: 0.06, a: 0.95, pal: "lento" });
     e.body(foe, false);
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < FOE.notes; i++) {
       const v = V(rand(-1, 1), rand(0.4, 1.3), rand(-1, 1)).normalize().multiplyScalar(rand(2.6, 4.6)).addScaledVector(dir, rand(0.5, 2));
-      e.loosen(h, v, rand(0.3, 0.44), rand(0.9, 1.15), { g: -0.5, drag: 3.6, pal: "lento" });
+      e.loosen(h, v, rand(FOE.size[0], FOE.size[1]), rand(FOE.life[0], FOE.life[1]), { g: -0.5, drag: 3.6, pal: "lento" });
     }
   }
 
@@ -178,25 +197,25 @@ export class Note {
     const { e } = this;
     const at = c.pos(friend);
     const chest = V(at.x, SHOT_Y, at.z);
-    e.pop(chest, 1.6, 0.45, { hot: 0.1, a: 0.6, pal: "tempo" });
-    e.ring(chest, 0.95, 0.2, 0.22, { w: 0.05, a: 0.8, pal: "tempo" });
+    e.pop(chest, FRIEND.glow, FRIEND.glowLife, { hot: 0.1, a: FRIEND.glowA, pal: "tempo" });
+    e.ring(chest, FRIEND.ring[0], FRIEND.ring[1], FRIEND.ring[2], { w: 0.05, a: 0.8, pal: "tempo" });
     e.body(friend, true);
-    for (let i = 0; i < 3; i++) {
-      e.loosen(chest.clone().add(V((i - 1) * 0.35, 0.3 + i * 0.12, 0)), V((i - 1) * 0.25, 1.5, 0), 0.32, 1.25, { g: 0, drag: 1.2, spin: 0, rot: -0.15, sway: 0.12, delay: i * 0.07, pal: "tempo" });
+    for (let i = 0; i < FRIEND.notes; i++) {
+      e.loosen(chest.clone().add(V((i - 1) * 0.35, 0.3 + i * 0.12, 0)), V((i - 1) * 0.25, 1.5, 0), FRIEND.size, FRIEND.life, { g: 0, drag: 1.2, spin: 0, rot: -0.15, sway: 0.12, delay: i * FRIEND.beat, pal: "tempo" });
     }
   }
 
   private onWall(h: THREE.Vector3, n: THREE.Vector3): void {
     const { e } = this;
-    e.pop(h, 1.8, 0.22, { rosin: true });
-    e.onWall(h, n, { r0: 0.2, r1: 0.95, rings: 1, gap: 0.25, w: 0.07, life: 0.9, grow: 0.22, a: 1.3, staff: 1 });
+    e.pop(h, WALL.flash, WALL.flashLife, { rosin: true });
+    e.onWall(h, n, { ...WALL.print, rings: 1, gap: 0.25, w: 0.07, a: 1.3, staff: 1 });
     e.blast(h, 0.8, n);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < WALL.notes; i++) {
       const v = n.clone().multiplyScalar(rand(1.8, 3.2)).add(V(rand(-1.2, 1.2), rand(1.4, 2.6), rand(-1.2, 1.2)));
-      e.loosen(h, v, rand(0.28, 0.38), rand(1.05, 1.3), { g: 7, drag: 1.2, floor: true, spin: rand(-6, 6) });
+      e.loosen(h, v, rand(WALL.size[0], WALL.size[1]), rand(WALL.life[0], WALL.life[1]), { g: 7, drag: 1.2, floor: true, spin: rand(-6, 6) });
     }
-    e.motes(h, { n: 10, spd: 5, dx: n.x, dz: n.z, cone: 0.8, vy: 1, life: 0.55, grav: 4 });
-    e.dust(h, 8);
+    e.motes(h, { n: WALL.motes, spd: 5, dx: n.x, dz: n.z, cone: 0.8, vy: 1, life: 0.55, grav: 4 });
+    e.dust(h, WALL.dust);
   }
 
   // ---------- every frame ----------
@@ -224,8 +243,11 @@ export class Note {
       aimStrip(x.trail.staff, _a.copy(x.head).addScaledVector(x.dir, -TRAIL.back), x.dir, Math.min(x.dist, TRAIL.staff) * (1 - k), x.dist, fade);
       aimStrip(x.trail.halo, x.head, x.dir, Math.min(x.dist, TRAIL.halo) * (1 - k), x.dist, fade);
     }
-    // A hand that is no longer winding up starts from nothing next time.
-    this.gather.clear();
+    // A hand that did not wind up this frame starts from nothing next time; the others keep what they are owed.
+    for (const [id, g] of this.gather) {
+      if (!g.seen) this.gather.delete(id);
+      else g.seen = false;
+    }
   }
 
   clear(): void {

@@ -248,6 +248,8 @@ export class Engine {
    * enemy (lento: its cooldowns weighed down) or up a friend (tempo: hurried along), with motes sinking or rising.
    */
   body(unit: Unit, up: boolean): void {
+    // Only a champion's buttons are moved by the Note (a companion has none), and the band's way is a champion's height.
+    if (unit.kind !== "champion") return;
     const pool = this.bands[up ? "tempo" : "lento"];
     const free = pool.find((b) => !b.visible) ?? null;
     if (free) free.visible = true;
