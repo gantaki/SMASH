@@ -1656,10 +1656,11 @@ export class ChampionView {
       animator.skipTo(this.slideClip.clip, this.slideClip.at);
       this.slideClip = null;
     }
-    // Out of the floor: a melt with a `rise` clip comes up in it (it takes over from the held pose).
+    // Out of the floor: a melt with a `rise` clip comes up in it (it takes over from the held pose), unless another
+    // action has begun since (ticks between frames, a snapshot past the melt's end): its clip, started above, stays.
     if (this.melted && !u.melt) {
       const rise = abilityClip(this.rig.anim?.setup, this.melted.id)?.rise;
-      if (rise && !u.dead) this.playClip(this.melted, CLIP_INSTANT, false, rise);
+      if (rise && !u.dead && !action) this.playClip(this.melted, CLIP_INSTANT, false, rise);
     }
     this.melted = u.melt && stance === u.melt ? (abilityOf(u, u.melt.slot) ?? null) : null;
     // A held pose ends with its state, or with its charge let go of or cancelled (a shot plays its own clip).
