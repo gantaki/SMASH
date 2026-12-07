@@ -93,7 +93,10 @@ export function Lobby({ champion, online, difficulty, onDifficulty, difficultyLa
           </div>
           <p className={`net-status ${online.status}`}>
             {online.status === "waiting" && (coop ? t("Waiting for a team-mate: send a friend the link") : t("Waiting for an opponent: send a friend the link"))}
-            {online.status === "connected" &&
+            {online.reconnecting && t("Connection lost. Reconnecting…")}
+            {!online.reconnecting && online.status === "connected" && online.opponent?.awayUntil !== undefined &&
+              (coop ? t("Team-mate lost the connection: waiting for them") : t("Opponent lost the connection: waiting for them"))}
+            {!online.reconnecting && online.status === "connected" && online.opponent?.awayUntil === undefined &&
               (coop ? t("Team-mate connected") : t("Opponent connected")) + (online.pingMs !== null ? ` · ${t("{{ms}} ms", { ms: online.pingMs })}` : "")}
             {online.status === "disconnected" && (coop ? t("Team-mate disconnected") : t("Opponent disconnected"))}
           </p>

@@ -31,11 +31,19 @@ export const AFTER_END_S = 2;
 
 type Phase = "loading" | "running" | "over";
 
+/**
+ * Where a seat's player is (ADR 0055). "on": connected, sent every snapshot. "away": dropped, its seat held; nothing is
+ * sent and its events are not kept (they would be played all at once on its return). "reloading": back on a page loaded
+ * again, which has to load the match before it takes snapshots (the first one would start its fight).
+ */
+type SeatState = "on" | "away" | "reloading";
+
 interface Seat {
   slot: number;
   link: MatchPlayerLink;
   stream: SnapshotStream;
   loaded: boolean;
+  state: SeatState;
 }
 
 export class ServerMatch {
@@ -56,7 +64,7 @@ export class ServerMatch {
   ) {
     this.host = new MatchHost(config);
     for (const [id, { slot, link }] of players) {
-      this.seats.set(id, { slot, link, stream: new SnapshotStream(config.matchId), loaded: false });
+      this.seats.set(id, { slot, link, stream: new SnapshotStream(config.matchId), loaded: false, state: "on" });
     }
     this.deathSlow.reset(this.host.state);
   }
@@ -103,12 +111,51 @@ export class ServerMatch {
     const seat = this.seats.get(playerId);
     if (!seat || matchId !== this.config.matchId) return;
     seat.loaded = true;
+    if (seat.state === "reloading") {
+      // Back in a fight that went on without it: snapshots from a full one, and its own go.
+      seat.state = "on";
+      seat.stream = new SnapshotStream(this.config.matchId);
+      if (this.phase === "running") seat.link.sendGo(this.config.matchId);
+    }
     if (this.phase === "loading" && [...this.seats.values()].every((s) => s.loaded)) this.begin();
+  }
+
+  /** The player's connection dropped: its seat is held, its champion stands still (no commands come), nothing is sent. */
+  away(playerId: string): void {
+    const seat = this.seats.get(playerId);
+    if (seat) seat.state = "away";
+  }
+
+  /**
+   * The player is back on a new connection (`link`). `matchId`: the match its page still has. The same one: it goes on
+   * from a full snapshot. Another (0 after a reload): returns false, and the caller sends it this match's start again;
+   * it gets snapshots once it says it has loaded, and its commands are counted from 1 again.
+   */
+  rejoin(playerId: string, link: MatchPlayerLink, matchId: number): boolean {
+    const seat = this.seats.get(playerId);
+    if (!seat) return true;
+    seat.link = link;
+    seat.stream = new SnapshotStream(this.config.matchId);
+    if (matchId === this.config.matchId) {
+      seat.state = "on";
+      if (this.phase === "running") link.sendGo(this.config.matchId);
+      return true;
+    }
+    seat.state = "reloading";
+    seat.loaded = false;
+    this.host.resetInput(seat.slot);
+    return false;
   }
 
   /** The player missed a snapshot: its next one is full. */
   resync(playerId: string, matchId: number): void {
     if (matchId === this.config.matchId) this.seats.get(playerId)?.stream.requestFull();
+  }
+
+  /** The player came back after the match ended: one full snapshot of how it ended, so its page shows the end. */
+  sendFinal(playerId: string, link: MatchPlayerLink): void {
+    if (!this.seats.has(playerId)) return;
+    link.sendSnapshot(new SnapshotStream(this.config.matchId).fullNow(this.host.state, this.host.acks()));
   }
 
   /** The match is stopped (a player left): nothing more is sent. */
@@ -139,7 +186,8 @@ export class ServerMatch {
   private begin(): void {
     if (this.phase !== "loading") return;
     this.phase = "running";
-    for (const seat of this.seats.values()) seat.link.sendGo(this.config.matchId);
+    // A page still loading gets its go when it has loaded (`loaded`).
+    for (const seat of this.seats.values()) if (seat.state === "on") seat.link.sendGo(this.config.matchId);
   }
 
   private tick(): void {
@@ -151,6 +199,7 @@ export class ServerMatch {
     let sent: MatchState | null = null;
     const clone = () => (sent ??= structuredClone(this.host.state));
     for (const seat of this.seats.values()) {
+      if (seat.state !== "on") continue;
       const snap = seat.stream.afterTick(this.host.state, events, acks, seat.link.canSendSnapshot(), clone);
       if (snap) seat.link.sendSnapshot(snap);
     }

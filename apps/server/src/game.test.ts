@@ -1,24 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { GuestSession, type GameSnapshot } from "@smash/netcode";
-import { PROTOCOL_VERSION, type ClientMessage, type OnlineMatchConfig, type ServerMessage } from "@smash/protocol";
+import { PROTOCOL_VERSION, RESUME_GRACE_MS, type ClientMessage, type OnlineMatchConfig, type ServerMessage } from "@smash/protocol";
 import { championOfSlot, createRng, emptyInput, TICK_DT } from "@smash/sim";
-import { GameServer } from "./game.ts";
+import { GameServer, type CloseInfo, type PlayerConnection } from "./game.ts";
 import { LOAD_WAIT_S } from "./match.ts";
 
 /** A player's client, as the server sees it: messages in, messages out. */
 class FakeClient {
   readonly got: ServerMessage[] = [];
-  private readonly link: { receive(text: string): void; close(): void };
+  private link: PlayerConnection;
+  /** The token of the first welcome: the one the client keeps to come back. */
+  token = "";
+  /** Connections of this client the server closed (a newer one took the player over). */
+  closedByServer = 0;
   session: GuestSession | null = null;
   slot = -1;
   matchId = 0;
   applied = 0;
 
-  constructor(server: GameServer) {
-    this.link = server.connect({
+  constructor(private readonly server: GameServer) {
+    this.link = this.open();
+  }
+
+  private open(): PlayerConnection {
+    return this.server.connect({
       send: (text) => this.arrive(JSON.parse(text) as ServerMessage),
       bufferedAmount: () => 0,
-      close: () => {},
+      close: () => {
+        this.closedByServer++;
+      },
     });
   }
 
@@ -26,8 +36,32 @@ class FakeClient {
     this.link.receive(JSON.stringify(msg));
   }
 
+  /** Leaves on purpose (the menu's Leave): says so, then closes. */
   leave(): void {
-    this.link.close();
+    this.say({ t: "leave" });
+    this.link.close({ code: 1000 });
+  }
+
+  /** The connection drops (a network gone, a tab the browser stopped). */
+  drop(info: CloseInfo = { code: 1006 }): void {
+    this.link.close(info);
+  }
+
+  /** A new connection, as after a drop; the old one is kept to close later (`dropOld`). */
+  reconnect(): PlayerConnection {
+    const old = this.link;
+    this.link = this.open();
+    return old;
+  }
+
+  /** Comes back with its token. `reloaded`: the page was loaded again and has no match. */
+  resume(reloaded = false): void {
+    if (reloaded) {
+      this.session = null;
+      this.matchId = 0;
+    }
+    this.reconnect();
+    this.say({ t: "resume", version: PROTOCOL_VERSION, token: this.token, matchId: this.matchId, report: { closeCode: 1006, hidden: true, hiddenMs: 12_000 } });
   }
 
   last<T extends ServerMessage["t"]>(t: T): Extract<ServerMessage, { t: T }> | undefined {
@@ -36,6 +70,7 @@ class FakeClient {
 
   private arrive(msg: ServerMessage): void {
     this.got.push(msg);
+    if (msg.t === "welcome" && !this.token) this.token = msg.token;
     if (msg.t === "matchStart") {
       const { t: _t, slot, ...cfg } = msg;
       this.slot = slot;
@@ -48,14 +83,41 @@ class FakeClient {
   }
 }
 
+/** The server's clock and timers, stepped by hand. */
+class FakeTime {
+  now = 1_000_000;
+  private timers: { at: number; fn: () => void }[] = [];
+  schedule = (ms: number, fn: () => void) => {
+    const timer = { at: this.now + ms, fn };
+    this.timers.push(timer);
+    return () => {
+      this.timers = this.timers.filter((t) => t !== timer);
+    };
+  };
+  pass(ms: number): void {
+    this.now += ms;
+    const due = this.timers.filter((t) => t.at <= this.now);
+    this.timers = this.timers.filter((t) => t.at > this.now);
+    for (const t of due) t.fn();
+  }
+}
+
 const setup = () => {
   const rng = createRng(3);
-  const server = new GameServer({ randomInt: (n) => rng.int(n), random: () => rng.next() });
+  const time = new FakeTime();
+  const log: { event: string; fields: Record<string, unknown> }[] = [];
+  const server = new GameServer({
+    randomInt: (n) => rng.int(n),
+    random: () => rng.next(),
+    now: () => time.now,
+    schedule: time.schedule,
+    log: (event, fields) => log.push({ event, fields }),
+  });
   const a = new FakeClient(server);
   const b = new FakeClient(server);
   a.say({ t: "hello", version: PROTOCOL_VERSION, name: "Alice" });
   b.say({ t: "hello", version: PROTOCOL_VERSION, name: "Bob" });
-  return { server, a, b };
+  return { server, a, b, time, log };
 };
 
 const startDuel = () => {
@@ -143,9 +205,9 @@ describe("game server", () => {
     expect(during.traffic.snapshotBytes.tcp).toBeGreaterThan(during.traffic.snapshots.tcp);
     expect(during.traffic.inputPackets.tcp).toBe(60);
     expect(during.traffic.snapshots.udp).toBe(0);
-    expect(server.playerPaths()).toEqual({ udp: 0, tcp: 2, lobby: 0 });
+    expect(server.playerPaths()).toEqual({ udp: 0, tcp: 2, lobby: 0, away: 0 });
     b.leave();
-    expect(server.playerPaths()).toEqual({ udp: 0, tcp: 0, lobby: 1 });
+    expect(server.playerPaths()).toEqual({ udp: 0, tcp: 0, lobby: 1, away: 0 });
     const after = server.totals();
     expect(after).toMatchObject({ abandoned: 1, played: 0 });
     expect(after.ticks).toBe(during.ticks);
@@ -193,5 +255,151 @@ describe("game server", () => {
     const { a } = setup();
     a.say({ t: "ping", id: 7, sentAt: 123 });
     expect(a.last("pong")).toMatchObject({ id: 7, sentAt: 123 });
+  });
+});
+
+/** The server's one running match (the tests reach in for its state). */
+const matchOf = (server: GameServer) =>
+  (server as unknown as { matches: Map<unknown, import("./match.ts").ServerMatch> }).matches.values().next().value!;
+
+const fighting = () => {
+  const ctx = startDuel();
+  for (const c of [ctx.a, ctx.b]) c.say({ t: "loaded", matchId: c.matchId });
+  play(ctx.server, [ctx.a, ctx.b], 60 * 4);
+  return ctx;
+};
+
+describe("game server: a dropped connection and its return (ADR 0055)", () => {
+  it("holds a dropped player's seat: the match goes on, the other is told how long it waits", () => {
+    const { server, a, b, time, log } = fighting();
+    b.drop({ code: 1006, heartbeat: true });
+    expect(server.matchCount).toBe(1);
+    const room = a.last("room")!.room;
+    expect(room.playing).toBe(true);
+    expect(room.players.find((p) => p.name === "Bob")?.away).toBe(RESUME_GRACE_MS);
+    expect(server.playerPaths().away).toBe(1);
+    expect(log.find((l) => l.event === "drop")?.fields).toMatchObject({ code: 1006, heartbeat: true, inMatch: true, holdMs: RESUME_GRACE_MS });
+    // The match goes on for the other player; nothing goes to the dropped one.
+    const before = b.got.length;
+    time.pass(5000);
+    play(server, [a], 60);
+    expect(b.got.length).toBe(before);
+    expect(a.last("snap")).toBeDefined();
+  });
+
+  it("gives the seat up when the wait is over: the match stops, as if the player had left", () => {
+    const { server, a, b, time, log } = fighting();
+    b.drop();
+    time.pass(RESUME_GRACE_MS + 1);
+    expect(server.matchCount).toBe(0);
+    expect(a.last("room")!.room.players).toHaveLength(1);
+    expect(server.totals()).toMatchObject({ abandoned: 1, returns: { dropped: 1, expired: 1, resumed: 0 } });
+    expect(log.some((l) => l.event === "expire")).toBe(true);
+    // Too late: the token holds nothing any more.
+    b.resume();
+    expect(b.last("error")?.code).toBe("resume_failed");
+  });
+
+  it("takes a player back into its match with its token: a full snapshot, and its commands count again", () => {
+    const { server, a, b, time, log } = fighting();
+    b.drop();
+    time.pass(4000);
+    play(server, [a], 60);
+    b.resume();
+    expect(b.last("resumed")).toBeDefined();
+    expect(a.last("room")!.room.players.every((p) => p.away === undefined)).toBe(true);
+    expect(log.find((l) => l.event === "resume")?.fields).toMatchObject({ awayMs: 4000, inMatch: true, report: { closeCode: 1006, hidden: true } });
+    const applied = b.applied;
+    play(server, [a, b], 3);
+    const back = b.got.findIndex((m) => m.t === "resumed");
+    const first = b.got.slice(back).find((m) => m.t === "snap") as Extract<ServerMessage, { t: "snap" }> | undefined;
+    expect((first?.snap as GameSnapshot | undefined)?.base).toBe(-1);
+    expect(b.applied).toBeGreaterThan(applied);
+    // Its commands move its champion again.
+    play(server, [a, b], 60, (c) => ({ ...emptyInput(), move: { x: c === b ? 1 : 0, z: 0 } }));
+    const x0 = championOfSlot(matchOf(server).state, b.slot).x;
+    play(server, [a, b], 30, (c) => ({ ...emptyInput(), move: { x: c === b ? 1 : 0, z: 0 } }));
+    expect(championOfSlot(matchOf(server).state, b.slot).x).toBeGreaterThan(x0);
+    expect(server.totals().returns).toEqual({ dropped: 1, resumed: 1, expired: 0 });
+  });
+
+  it("sends a page loaded again its match once more, and snapshots only once it has loaded", () => {
+    const { server, a, b, time } = fighting();
+    b.drop({ code: 1001 });
+    time.pass(2000);
+    b.resume(true);
+    expect(b.last("matchStart")).toMatchObject({ matchId: 1, slot: 1 });
+    const snaps = () => b.got.filter((m) => m.t === "snap").length;
+    const before = snaps();
+    const gos = b.got.filter((m) => m.t === "go").length;
+    play(server, [a], 30);
+    expect(snaps()).toBe(before);
+    b.say({ t: "loaded", matchId: b.matchId });
+    expect(b.got.filter((m) => m.t === "go").length).toBe(gos + 1);
+    // The new page counts its commands from 1: the server takes them.
+    play(server, [a, b], 60, (c) => ({ ...emptyInput(), move: { x: c === b ? -1 : 0, z: 0 } }));
+    expect(b.applied).toBeGreaterThan(10);
+    const x0 = championOfSlot(matchOf(server).state, b.slot).x;
+    play(server, [a, b], 30, (c) => ({ ...emptyInput(), move: { x: c === b ? -1 : 0, z: 0 } }));
+    expect(championOfSlot(matchOf(server).state, b.slot).x).toBeLessThan(x0);
+  });
+
+  it("takes a player over from a connection the server still thinks open, and ignores that one's late close", () => {
+    const { server, a, b } = fighting();
+    const old = b.reconnect();
+    b.say({ t: "resume", version: PROTOCOL_VERSION, token: b.token, matchId: b.matchId });
+    expect(b.last("resumed")).toBeDefined();
+    // The old connection is closed by the server; the new one plays on.
+    expect(b.closedByServer).toBe(1);
+    old.close({ code: 1006 });
+    expect(server.matchCount).toBe(1);
+    expect(a.last("room")!.room.players.every((p) => p.away === undefined)).toBe(true);
+  });
+
+  it("refuses an unknown token, and a resume on a connection that already said hello", () => {
+    const { a } = setup();
+    const c = new FakeClient((a as unknown as { server: GameServer }).server);
+    c.say({ t: "resume", version: PROTOCOL_VERSION, token: "nope", matchId: 0 });
+    expect(c.last("error")?.code).toBe("resume_failed");
+    a.say({ t: "resume", version: PROTOCOL_VERSION, token: a.token, matchId: 0 });
+    expect(a.last("error")?.code).toBe("bad_message");
+  });
+
+  it("forgets a player that drops out of any room at once", () => {
+    const { server, a } = setup();
+    a.drop();
+    expect(server.stats().players).toBe(1);
+    a.resume();
+    expect(a.last("error")?.code).toBe("resume_failed");
+  });
+
+  it("starts no match while a player is away, and holds a lobby seat too", () => {
+    const { server, a, b, time } = setup();
+    a.say({ t: "create", champion: "pyra", mode: "duel" });
+    b.say({ t: "join", code: a.last("room")!.room.code, champion: "grakk" });
+    b.say({ t: "ready", ready: true });
+    a.drop();
+    b.say({ t: "ready", ready: true });
+    expect(server.matchCount).toBe(0);
+    time.pass(1000);
+    a.resume();
+    a.say({ t: "ready", ready: true });
+    expect(server.matchCount).toBe(1);
+    expect(a.last("matchStart")).toBeDefined();
+  });
+
+  it("shows a player back after its match ended how it ended", () => {
+    const { server, a, b } = fighting();
+    b.drop();
+    play(server, [a], 10);
+    const match = matchOf(server);
+    match.state.phase = "matchEnd";
+    server.advance(3);
+    expect(server.matchCount).toBe(0);
+    b.resume();
+    const snap = b.last("snap")!.snap as GameSnapshot;
+    expect(snap.base).toBe(-1);
+    expect(b.session!.state.phase).toBe("matchEnd");
+    expect(a.last("room")!.room.playing).toBe(false);
   });
 });

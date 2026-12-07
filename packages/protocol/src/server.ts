@@ -23,6 +23,12 @@ export const SERVER_CHANNELS = {
   snap: { label: "snap", id: 101 },
 } as const;
 
+/**
+ * How long the server holds a dropped player's seat (in the room and in its match) for it to come back with its
+ * resume token, in milliseconds (ADR 0055). Meanwhile its champion stands still and the other player is told.
+ */
+export const RESUME_GRACE_MS = 30_000;
+
 /** A player as the room shows it to everyone in it. */
 export interface RoomPlayer {
   id: PlayerId;
@@ -31,6 +37,27 @@ export interface RoomPlayer {
   ready: boolean;
   /** At the end of a match: wants to play again. */
   rematch: boolean;
+  /** Lost its connection: the server holds its seat for this many more milliseconds (as the message left). */
+  away?: number;
+}
+
+/**
+ * What a client saw of the connection it lost, sent with `resume` so the server's log says why players drop (a tab
+ * in the background, a network that changed, a server that stopped answering).
+ */
+export interface DropReport {
+  /** The WebSocket's close code as the client saw it (1006: closed without a word, as a network drop is). */
+  closeCode?: number;
+  /** The tab was hidden when the connection closed. */
+  hidden?: boolean;
+  /** How long the tab had been hidden by then, in milliseconds. */
+  hiddenMs?: number;
+  /** The browser said it was offline at some point between the drop and the resume. */
+  wentOffline?: boolean;
+  /** Attempts before this one. */
+  attempt?: number;
+  /** The page was loaded again (a reload, or a tab the browser had discarded) and resumes from storage. */
+  reloaded?: boolean;
 }
 
 export interface RoomState {
@@ -59,6 +86,11 @@ export interface InputBundle {
 
 export type ClientMessage =
   | { t: "hello"; version: number; name: string }
+  /**
+   * In place of `hello` on a new connection: the player that held `token` (from its `welcome`) comes back to its seat.
+   * `matchId`: the match the client still has (0 for none, as after a reload): another one is sent to it again.
+   */
+  | { t: "resume"; version: number; token: string; matchId: number; report?: DropReport }
   | { t: "create"; champion: ChampionId; mode: OnlineMode }
   | { t: "join"; code: string; champion: ChampionId }
   | { t: "pick"; champion: ChampionId }
@@ -77,10 +109,14 @@ export type ClientMessage =
   /** WebRTC setup: the answer to the server's offer, or one of the player's ICE candidates. */
   | { t: "rtc"; sdp?: string; candidate?: string; mid?: string };
 
-export type ServerErrorCode = "bad_version" | "bad_message" | "room_not_found" | "room_full" | "not_in_room" | "not_host";
+/** `resume_failed`: no seat is held for that token (the wait is over, or the server restarted). */
+export type ServerErrorCode = "bad_version" | "bad_message" | "room_not_found" | "room_full" | "not_in_room" | "not_host" | "resume_failed";
 
 export type ServerMessage =
-  | { t: "welcome"; playerId: PlayerId; version: number }
+  /** `token`: secret, kept by the client to come back after a drop (`resume`); never shown to anyone else. */
+  | { t: "welcome"; playerId: PlayerId; version: number; token: string }
+  /** The connection took back the seat of the player that held the token: from now on it is `playerId`. */
+  | { t: "resumed"; playerId: PlayerId }
   | { t: "room"; room: RoomState }
   /** The room was left (by this player, or closed). */
   | { t: "left" }
