@@ -462,11 +462,12 @@ for mat in bpy.data.materials:
     # into Base Color instead, unscaled like every other body's, or it would be dropped below as unlinked.
     if bsdf and bsdf.inputs["Base Color"].links:
         mix = bsdf.inputs["Base Color"].links[0].from_node
-        if mix.type == "MIX":
+        if mix.type == "MIX" and mix.blend_type == "MULTIPLY":
             tex = next((l.from_node for i in mix.inputs for l in i.links if l.from_node.type == "TEX_IMAGE"), None)
             if tex:
                 nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
                 nt.nodes.remove(mix)
+                print(f"[tripo] {mat.name}: the colour map's multiply by a base colour factor dropped")
     for n in list(nt.nodes):
         if n.type == "TEX_IMAGE" and bsdf and not any(l.to_socket == bsdf.inputs["Base Color"] for l in n.outputs[0].links):
             nt.nodes.remove(n)

@@ -253,6 +253,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // (retarget_clips.py --plant), the idle and the flinch keyed again on her own upright stance and every button
       // keyed by hand (key_clips.py). Her throwing hand is the right.
       weapon: "RightHand",
+      // Measured on the planted sole by a scratch script that read Jana's build at 2.21 and 7.09 against her 2.07 and
+      // 7.14: scaled by the same ratio. Look for sliding feet before trusting it to the centimetre.
       gait: { walk: 2.01, run: 7.02 },
       abilities: {
         // The strike is where the hand lets go: the overhand Paper Dart from beside her ear (frame 7 of 18), both palms

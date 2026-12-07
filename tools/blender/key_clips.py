@@ -15,6 +15,8 @@
 #          half-turned, so both arms leave from square shoulders;
 #   hips   [(axis, degrees)] turns of the pelvis (and all above it) about S (+ tips forward) or U (+ turns to the left);
 #   drop   metres the pelvis sinks (the feet stay planted: the legs bend to reach them, knees the way they bent);
+#   hips_at   the pelvis's height over the floor in metres, before `drop`: for a pose that replaces its own base (an
+#          idle keyed on the idle), so a run on its own output gives the same pose and does not move it again;
 #   thigh, shin   directions the legs point along instead (a tuck, the feet off the floor); with `level` the feet keep
 #          the base pose's turn in the world (a stance set anew on the floor: Senba's idle, `drop` negative to stand up);
 #   lean   [(axis, degrees)] turns of the spine (Spine02, Spine01, Spine sharing it) about S (+ bows forward) or U;
@@ -51,7 +53,9 @@ CLIPS = {
         "drop": ["bluff", "conjure", "dart", "flick", "lure", "mirrors", "switch"],
         "clips": {
             # Her own idle first, so every clip after it leaves from it: Jana's held the mirror up in her left hand. The
-            # chest squared, both arms down a little out from the body (the sleeves hang clear), a slow breath.
+            # chest squared, both arms down a little out from the body (the sleeves hang clear), a slow breath. Keyed on
+            # the idle it replaces, so every part of its pose is absolute (`hips_at`, the legs' directions, the arms'):
+            # a run on the committed build gives the same idle.
             "idle": {"base": "idle", "keys": [(0, "idle_out"), (22, "idle_in"), (44, "idle_out")]},
             # The flinch, keyed on her own idle (Jana's left from her mirror stance): thrown back, the arms jerked out,
             # and gathered again.
@@ -79,7 +83,7 @@ CLIPS = {
         "poses": {
             "idle_out": {
                 "square": 1,
-                "drop": -0.057,
+                "hips_at": 1.283,
                 "thigh": {"U": -1, "O": 0.07, "F": 0.04},
                 "shin": {"U": -1, "O": 0.03, "F": -0.04},
                 "level": True,
@@ -91,7 +95,7 @@ CLIPS = {
             },
             "idle_in": {
                 "square": 1,
-                "drop": -0.053,
+                "hips_at": 1.279,
                 "thigh": {"U": -1, "O": 0.07, "F": 0.05},
                 "shin": {"U": -1, "O": 0.03, "F": -0.05},
                 "level": True,
@@ -279,7 +283,7 @@ CLIPS = {
             },
             "fold_down": {
                 "square": 1,
-                "drop": 0.12,
+                "drop": 0.08,
                 "lean": [("S", 35)],
                 "head": [("S", -20)],
                 "arm": {"F": 1, "U": -0.25, "O": 0.15},
@@ -290,7 +294,7 @@ CLIPS = {
             },
             "fold_hold": {
                 "square": 1,
-                "drop": 0.13,
+                "drop": 0.085,
                 "lean": [("S", 37)],
                 "head": [("S", -21)],
                 "arm": {"F": 1, "U": -0.3, "O": 0.17},
@@ -1118,6 +1122,10 @@ def apply(basis, pose):
         square(pose["square"])
     for axis, deg in pose.get("hips", []):
         turn("Hips", rot(axis, deg))
+    if "hips_at" in pose:
+        w = world("Hips")
+        P["Hips"].matrix = MWi @ (Matrix.Translation(U * (pose["hips_at"] - w.translation.dot(U))) @ w)
+        bpy.context.view_layer.update()
     if pose.get("drop"):
         w = world("Hips")
         P["Hips"].matrix = MWi @ (Matrix.Translation(-U * pose["drop"]) @ w)
