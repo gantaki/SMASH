@@ -116,14 +116,14 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.moonring",
       name: "Moonring",
-      description: "After {0.5 s}, moonlight covers the floor within {3 m} of a point up to {10 m} away, for {3 s}. Enemies in it take {4 damage} every {0.5 s} and get a {35%} [slow].",
+      description: "After {0.5 s}, moonlight covers the floor within {3 m} of a point up to {8 m} away, for {3 s}. Enemies in it take {4 damage} every {0.5 s} and get a {35%} [slow].",
       // Control by place (the owner's call: an area that hurts and slows while one stands in it, no wall to throw them
       // into). An area, not a shot: the circle is drawn for its delay, the pool lies where it closed.
       icon: "lift",
       cooldown: 9,
       castTime: 0.3,
       castMoveMultiplier: 0.3,
-      maxRange: 10,
+      maxRange: 8,
       radius: 3,
       delay: 0.5,
       // Nothing of its own when it goes off: the pool's first tick lands on the same tick (updateZones runs after the
