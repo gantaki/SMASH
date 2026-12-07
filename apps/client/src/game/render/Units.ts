@@ -1260,6 +1260,10 @@ export class ChampionView {
   private readonly weaponGlow: WeaponGlow | null;
   /** The flames on the model's candles (render/candleFlames.ts), when it has any. */
   private readonly flames: CandleFlames | null;
+  /** The bone of the R's thing in hand (`stow` in characters.ts), when the model carries one: Trill's Fork. */
+  private readonly stowBone: THREE.Object3D | null;
+  /** The R's thing stands on the field, so the one in hand is hidden (set by GameView from the match). */
+  stowed = false;
   /** A slide clip playing (`slide` in characters.ts): its name and the share of it where he gets up. */
   private slideClip: { clip: string; at: number } | null = null;
   /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
@@ -1401,6 +1405,8 @@ export class ChampionView {
     const flames = this.rig.anim?.setup.flames;
     const flameColor = flames && this.champion.abilities[flames.slot]?.color;
     this.flames = flames && flameColor ? CandleFlames.build(this.rig.anim!.root, flames.bones, flameColor, this.root, BODY_SCALE) : null;
+    const stow = this.rig.anim?.setup.stow;
+    this.stowBone = stow ? (this.rig.anim!.root.getObjectByName(stow) ?? null) : null;
     // After the outline: a quill this thin is not lined.
     this.stuck = buildStuck(this.body);
     const ult = this.champion.abilities.ultimate;
@@ -1767,8 +1773,11 @@ export class ChampionView {
       const speed = Math.hypot(u.vx, u.vz);
       const moving = speed > 0.6 && !u.leap && !charge && !jumping && !u.roll;
       this.moving = moving;
-      if (this.animator) this.animate(u, moving ? speed : 0, dt);
-      else body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
+      if (this.animator) {
+        this.animate(u, moving ? speed : 0, dt);
+        // After the clips: they key every bone's scale, the thing in hand's included.
+        this.stowBone?.scale.setScalar(this.stowed ? 0 : 1);
+      } else body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
       // A roll: curled up, turning over about its middle. On the spot first, then with the ground it covers.
       this.tumble = u.roll ? this.tumble + dt * (u.roll.phase === "spin" ? TUMBLE_SPIN * (1.4 - u.roll.time) : TUMBLE_ROLL) : 0;
       if (u.roll) {

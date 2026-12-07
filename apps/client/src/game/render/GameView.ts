@@ -13,6 +13,7 @@ import {
   immaterialPhase,
   championOfSlot,
   onField,
+  companionOf,
   champions,
   kitAbility,
   teamOfSlot,
@@ -818,6 +819,8 @@ export class GameView {
         // Dead in sudden death's void (or lying where it has come since): the body melts into it.
         if (u.dead && Math.hypot(u.x, u.z) > this.hazards.voidDrawn - VOID_DEATH_PAD) champ.meltIntoVoid();
         champ.setVeil(this.veilLook(u));
+        const thrown = companionOf(state, u);
+        champ.stowed = !!thrown && onField(thrown);
         // A fake-out is a stance the other team is not shown.
         champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.heldPose(state, u), time, dt);
       } else if (twin) this.drawDouble(state, u, twin, time, dt);

@@ -68,16 +68,24 @@ the Fork.
 
 ## Look
 
-No model of his own yet: a placeholder built in code (`render/Units.ts`), a violet cricket upright with long antennae,
-wing cases, jumping legs and a fiddle with its bow. The Fork is a steel tuning fork on a foot with a bead of light that
-swells when it can be rung. His model has two arms (what `tripo_rig.py` rigs; the portrait's four
-were dropped) and the Fork in place of the fiddle, on the owner's call: four views in
-`art-source/characters/trill/views/` show it in his left hand, held by the stem with the prongs up, his right hand
-empty (no fiddle, no bow); `views/fork/` is the Fork alone in the same four views. Both are made in Tripo and saved
-raw, not yet cleaned up, keyed or in the game: `art-source/characters/trill/tripo/trill_tripo.glb` (rigged there with
-the Mixamo preset, 65 bones with fingers, 30 k triangles, over the budget: for `tris`) and `fork_tripo.glb` (the
-Fork alone, unrigged, 1 k triangles; its ball came out flattened to the prongs' depth). The body's fork is fused to
-his left hand, its right prong thinner: it is to be cut (`cut`) and the separate Fork put on a helper bone in that
-hand, hidden while the Fork is on the field, and the companion drawn as the same model. He has a
-portrait, a tile and painted ability icons; no Spine or code effects, sounds
-(he borrows other champions') or voice of his own. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).
+His model is made in Tripo from the four views in `art-source/characters/trill/views/` (two arms, what
+`tripo_rig.py` rigs; the portrait's four were dropped; the Fork in place of the fiddle, on the owner's call):
+`art-source/characters/trill/tripo/trill_tripo.glb`, rigged there with the Mixamo preset, cleaned up by
+`tripo_rig.py` (13 k triangles from Tripo's 30 k). The fork Tripo modelled in his left fist is cut away and his Fork,
+made on its own (`fork_tripo.glb`, 1 k triangles, its ball flattened to the prongs' depth), is put in its place on a
+bone of its own (`Fork`), its colour map in a strip under the body's (one material). The client hides it in his hand
+while the Fork stands on the field (`stow` in `characters.ts`). The Fork on the field is still the placeholder built
+in code (`render/Units.ts`): a steel tuning fork on a foot with a bead of light that swells when it can be rung; it is
+to be drawn as the same model. His right hand is empty (no fiddle, no bow).
+
+Clips: idle, walk, run and hit are Jana's (`retarget_clips.py --plant` from her build), the Fork stood upright in his
+hand in every frame (`key_clips.py` `carry`); every button's clip is keyed by hand (`key_clips.py`). The Note: the
+Fork drawn in before his chest as the right hand comes across to it, then thrust out ahead, prongs first, the right
+hand flicked out to the side. The Encore: the right hand gathered at the left hip, palm up, then swept out ahead,
+palm up, a bow to the audience. Flutter: the knees tucked under him and the arms spread back as wings, landing in a
+crouch. Allegro: the Fork flung up overhead, the right arm wide, the back arched. Fermata: both arms rise ahead, then
+come down level at the point, the right palm flat. The Fork: the left arm whipped over and out, already empty. Da
+Capo: the arms raised high and wide, then swept down and back into a deep bow. The strikes are in `characters.ts`.
+
+He has a portrait, a tile and painted ability icons; no Spine or code effects, sounds (he borrows other champions')
+or voice of his own. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).

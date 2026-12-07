@@ -80,7 +80,7 @@ running) casts every button twice and reports what compiled or was dropped; it m
 
 - **Triangle budget at the game camera:** a champion about 10–15 k triangles, a companion 3–6 k, a prop or a thrown
   weapon under 2 k, an arena piece under 1 k a metre of wall. Not met yet: `anim_import.py` keeps the body as Meshy's
-  smart topology gives it (18–24 k a champion; Hystrix, remade in Tripo, 23 k; Rosmar, whose `haul_rig.py` collapses Tripo's 37 k after weighting, 18 k; Jana, made in Tripo and decimated by `tripo_rig.py`'s `tris`, 12 k: up to six of her stand on the field) and the companion rigs keep theirs (12.5–18 k); only carried
+  smart topology gives it (18–24 k a champion; Hystrix, remade in Tripo, 23 k; Rosmar, whose `haul_rig.py` collapses Tripo's 37 k after weighting, 18 k; Jana, made in Tripo and decimated by `tripo_rig.py`'s `tris`, 12 k: up to six of her stand on the field; Trill, the same way, 13 k and his Fork's 1 k) and the companion rigs keep theirs (12.5–18 k); only carried
   props are decimated (`tris`). `rig_import.py` and `prop_import.py` decimate to a face count.
 - **One material per model where possible** (one texture atlas); every extra material is an extra draw and a possible
   extra program.

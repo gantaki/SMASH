@@ -17,7 +17,7 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 | Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Hystrix and Jana | Hystrix, Jana |
+| Champions | all but Hystrix, Jana and Trill | Hystrix, Jana, Trill |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
@@ -162,6 +162,14 @@ The config (`CONFIG["<id>"]`):
   face's UV seams smear (the mouth's corners). `keep_face` spares the face (the head ellipsoid's front, ahead of the
   Head joint by more than `ahead`) by `factor` (1: kept whole, about 2.9 k of Jana's 12 k): look at it close up.
 
+- `cut_pieces` (optional): whole connected pieces of the mesh by a joint, within `radius` of it across the floor and
+  reaching more than `above` over it: a prop Tripo modelled in a fist as a piece of its own (Trill's fork, 600 faces).
+- `props` (optional): a prop made on its own, saved beside the body (§2 step 5), put in place of a cut piece (`fit`,
+  its index): turned onto the piece's long axis through the fist, scaled to its length, its foot where the piece's was,
+  on a bone of its own (`bone`, a child of `parent`) that carries it alone. Its colour map goes into a strip under the
+  body's (`atlas` pixels square), so the model keeps one material. A thrown thing the client hides in the hand while it
+  stands on the field is named by `stow` in `characters.ts` (§7).
+
 What a cape or a held prop asks of the capsules (Jana): a mantle over the shoulders goes to the chest only if the
 arm's capsules are as thin as the arm, or it tears into spikes when the arms rise; a cape's panels behind the thighs
 are kept inside a wide, soft thigh capsule (Jana's 0.12 to 0.45), so each follows its leg partly and a long stride
@@ -193,6 +201,9 @@ scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `
 - A remade champion takes its own old clips. A new champion takes idle, walk, run and hit from a roster champion
   with a similar build and gait, then gets its own `gait` (§7).
 - Keep only what the game plays: what the old build had for abilities is dropped in the next step (`drop`).
+- **A prop held another way.** The donor's hand held its own thing its own way (Jana's mirror, flat ahead); Trill's
+  Fork, put in the same hand, came out level, like a spatula. `key_clips.py`'s `carry` turns that hand in every frame
+  of the carried-over clips so the prop's bone stands along a direction (upright, a little ahead).
 - **`--plant`, for a donor of another build.** Turned bone for bone, a leg of other proportions does not put its
   foot where the donor's was: Jana on Lune's walk sank 8.6 cm into the floor. With `--plant` the hips' height is
   scaled as before, then each ankle stands off its own hip joint as the donor's stands off its (scaled like the hips),
@@ -270,7 +281,9 @@ An entry under the champion's id with `anim`:
 
 - `weapon`: the bone the generic wind-up glow sits on (`RightHand`).
 - `gait`: the stride of the walk and the run in m/s of ground speed at the clip's own pace, measured on the planted
-  foot (the comment over `ModelAnim` says how). A short-legged body has a shorter stride.
+  foot (the comment over `ModelAnim` says how; `tools/blender/gait.py` prints it for a built file). A short-legged
+  body has a shorter stride.
+- `stow`: the bone of the R's thing in hand, hidden while that thing stands on the field (Trill's `Fork`).
 - `abilities`: ability id → clip, or `{ clip, strike }` with `strike` the blow's share of the clip; `hold: true` keeps
   the last pose to the state's end (a stance, a roll, a dash); `charge: "<clip>"` is reached over the wind-up and held
   until the ability goes, when `clip` plays. An EX version plays its base ability's clip unless given its own.
@@ -293,7 +306,8 @@ blender -b --factory-startup --python tools/blender/tripo_rig.py -- <id> art-sou
 blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>_old.glb art-source/characters/<id>/tripo/rig.glb $S/<id>_rt.glb [--plant]
 ```
 
-(Jana: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`.)
+(Jana: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`. Trill: `art-source/characters/feint/build/feint.glb`,
+Jana's, with `--plant`.)
 
 ```bash
 blender -b --factory-startup --python tools/blender/key_clips.py -- <id> $S/<id>_rt.glb $S/<id>_keyed.glb

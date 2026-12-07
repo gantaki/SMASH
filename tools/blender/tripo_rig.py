@@ -11,6 +11,7 @@
 #   1. Tripo writes every face with vertices of its own: the faces are welded where they meet (weights, smoothing and
 #      decimation need a connected surface; UV seams stay, they are per face corner).
 #   2. `cut` deletes whole faces: what image-to-3D added that the reference does not have (Hystrix's tail).
+#      `cut_pieces` deletes whole connected pieces by a joint: a prop modelled in a fist (Trill's fork).
 #   3. Reweight. The auto-rig spreads the arm and leg bones far past the limbs, onto whatever is near: Hystrix's crown of
 #      quills rode his arms and tore open when they rose, and his snout rode the chest. A limb bone keeps its weight
 #      only within a capsule round its own segments (`limbs`, radii in meters at the final size, fading between the
@@ -22,6 +23,10 @@
 #      pose the Meshy rig could not make).
 #   5. Scale to `height` with the feet at the origin, shrink the texture to `texture`, keep only the colour.
 #   6. Put the skeleton in the units of Meshy's builds: an Armature node scaled 0.01 over bones a hundred times larger.
+# `props`: a prop made on its own (its `<prop>_tripo.glb` beside the body) put where a cut piece was, along that piece's
+# long axis through the fist, on a bone of its own that carries it alone, joined into the body, its colour map laid in
+# a strip under the body's so the model keeps one material (Trill's Fork). A colour map Tripo put behind a Mix node (a
+# base colour factor of 0.8) is wired straight into Base Color.
 
 import math
 import sys
@@ -78,6 +83,44 @@ CONFIGS = {
             "foot": (0.08, 0.13),
         },
         "head": {"up": 0.13, "ahead": 0.03, "radii": (0.17, 0.20, 0.20), "blend": 0.05},
+    },
+    "trill": {
+        # The antennae arc 0.2 m over his head top (2.27 m): the head stands as tall as the roster's.
+        "height": 2.45,
+        "texture": 1024,
+        # Tripo's 30 k, collapsed: the jabot's ruffles and twenty buttons are most of it.
+        "tris": 13000,
+        "keep_face": {"ahead": 0.05, "factor": 1.0},
+        # The fork Tripo modelled in his left fist is a piece of its own (600 faces): it goes whole, and the Fork made
+        # on its own takes its place (`props`).
+        "cut_pieces": [{"near": "LeftHand", "radius": 0.4, "above": 0.5}],
+        "props": [
+            {
+                # His Fork (art-source/characters/trill/tripo/fork_tripo.glb), fitted to the place and height of the
+                # piece cut above, on a bone of its own in the left fist: the client hides it while the Fork stands on
+                # the field. Its colour map goes into a strip under the body's (`atlas` pixels square), so the model
+                # keeps one material.
+                "src": "fork_tripo.glb",
+                "fit": 0,
+                "bone": "Fork",
+                "parent": "LeftHand",
+                "atlas": 128,
+            }
+        ],
+        "limbs": {
+            # His sleeves are slim (0.04-0.07 from the arm's line); the stand-up collar sits on the clavicles and
+            # stays on the chest.
+            "clavicle": (0.07, 0.12),
+            "upper_arm": (0.085, 0.12),
+            "forearm": (0.08, 0.115),
+            "hand": (0.13, 0.17),
+            # The coat's wing-veined tails hang behind and beside the thighs down to the knee: a wide, soft thigh
+            # capsule, as Jana's cape, so each tail goes partly with its leg.
+            "thigh": (0.12, 0.40),
+            "shin": (0.07, 0.11),
+            "foot": (0.08, 0.12),
+        },
+        "head": {"up": 0.12, "ahead": 0.03, "radii": (0.16, 0.18, 0.19), "blend": 0.05},
     },
 }
 
@@ -188,6 +231,37 @@ for c in cfg.get("cut", []):
             for i in p.vertices
         ):
             cut_faces.add(p.index)
+# `cut_pieces`: whole connected pieces of the mesh (a prop modelled in a fist: Trill's fork) that lie within `radius`
+# of a joint across the floor and reach more than `above` over it. Their points are kept for a prop put in their place.
+CUT_BOUNDS = []
+if cfg.get("cut_pieces"):
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.faces.ensure_lookup_table()
+    seen = set()
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        stack, piece = [f], []
+        seen.add(f.index)
+        while stack:
+            g = stack.pop()
+            piece.append(g.index)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index)
+                        stack.append(h)
+        vs = {v.co.copy().freeze() for i in piece for v in bm.faces[i].verts}
+        for c in cfg["cut_pieces"]:
+            j = J[c["near"]]
+            if all(math.hypot(v.x - j.x, v.y - j.y) < c["radius"] for v in vs) and max(v.z for v in vs) > j.z + c["above"]:
+                cut_faces.update(piece)
+                lo_b = Vector([min(v[i] for v in vs) for i in range(3)])
+                hi_b = Vector([max(v[i] for v in vs) for i in range(3)])
+                CUT_BOUNDS.append([Vector(v) for v in vs])
+                print(f"[tripo] piece of {len(piece)} faces by {c['near']}: {tuple(round(x, 3) for x in lo_b)} .. {tuple(round(x, 3) for x in hi_b)}")
+    bm.free()
 if cut_faces:
     bm = bmesh.new()
     bm.from_mesh(body.data)
@@ -429,6 +503,93 @@ bare = [v.index for v in body.data.vertices if not any(g.weight > 0 and names_no
 assert not bare, f"{len(bare)} vertices ride no bone"
 print(f"[tripo] bones: {len(rig.data.bones)}, every vertex on a bone")
 
+# ---------- props ----------
+# `props`: a prop made on its own (Tripo, unrigged), put where the piece `fit` of `cut_pieces` was (scaled to its
+# height, centred on it across the floor, standing on its lowest point), on a bone of its own (`bone`, a child of
+# `parent`, from the grip up along the prop) that carries it alone. Joined into the body; its colour map is laid in a
+# strip under the body's in `atlas_after` below.
+
+PROP_FACES = []
+for pc in cfg.get("props", []):
+    import os
+
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(src), pc["src"]))
+    bpy.context.view_layer.update()
+    new = [o for o in bpy.data.objects if o not in before]
+    prop = next(o for o in new if o.type == "MESH")
+    mw = prop.matrix_world.copy()
+    prop.parent = None
+    prop.matrix_world = mw
+    for o in new:
+        if o is not prop:
+            bpy.data.objects.remove(o)
+    select_only(prop)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    pts = CUT_BOUNDS[pc["fit"]]
+    # The piece's long axis (its points' principal direction, pointing up) and where it passes through the fist: the
+    # point on that axis nearest the fist's middle (the stem in the grip).
+    names_now = {gg.index: gg.name for gg in body.vertex_groups}
+    fist = [
+        v.co
+        for v in body.data.vertices
+        if sum(gg.weight for gg in v.groups if names_now[gg.group].startswith(pc["parent"])) > 0.5
+    ]
+    mean = sum(pts, Vector()) / len(pts)
+    cov = Matrix(((0, 0, 0), (0, 0, 0), (0, 0, 0)))
+    for q in pts:
+        d = q - mean
+        for i in range(3):
+            for j in range(3):
+                cov[i][j] += d[i] * d[j]
+    axis = Vector((0, 0, 1))
+    for _ in range(50):
+        axis = (cov @ axis).normalized()
+    if axis.z < 0:
+        axis = -axis
+    fc = Vector([(min(c[i] for c in fist) + max(c[i] for c in fist)) / 2 for i in range(3)])
+    through = mean + axis * (fc - mean).dot(axis)
+    print(f"[tripo] the piece's axis passes {(through - fc).length:.3f} m from the fist's middle")
+    lo_t = min((q - through).dot(axis) for q in pts)
+    hi_t = max((q - through).dot(axis) for q in pts)
+    # The prop made on its own stands upright on +z from its lowest point: turned onto the axis, scaled to the piece's
+    # length along it, its foot where the piece's was.
+    pz = [v.co.z for v in prop.data.vertices]
+    px = [v.co.x for v in prop.data.vertices]
+    py = [v.co.y for v in prop.data.vertices]
+    k_p = (hi_t - lo_t) / (max(pz) - min(pz))
+    c_p = Vector(((max(px) + min(px)) / 2, (max(py) + min(py)) / 2, min(pz)))
+    turn_p = Vector((0, 0, 1)).rotation_difference(axis).to_matrix().to_4x4()
+    foot = through + axis * lo_t
+    prop.data.transform(Matrix.Translation(foot) @ turn_p @ Matrix.Scale(k_p, 4) @ Matrix.Translation(-c_p))
+    print(f"[tripo] piece's axis {tuple(round(x, 3) for x in axis)} through the grip at {tuple(round(x, 3) for x in through)}")
+    bm = bmesh.new()
+    bm.from_mesh(prop.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    bm.to_mesh(prop.data)
+    bm.free()
+    g = prop.vertex_groups.new(name=pc["bone"])
+    g.add([v.index for v in prop.data.vertices], 1.0, "REPLACE")
+    prop_mat = prop.data.materials[0]
+    # Its colour map (behind a Mix node in Tripo's material, which the clean-up below drops): kept for the atlas.
+    prop_img = next(n.image for n in prop_mat.node_tree.nodes if n.type == "TEX_IMAGE")
+    prop_img.use_fake_user = True
+    grip = through
+    select_only(rig)
+    bpy.ops.object.mode_set(mode="EDIT")
+    pb_ = rig.data.edit_bones.new(pc["bone"])
+    pb_.head = grip
+    pb_.tail = grip + axis * hi_t
+    pb_.parent = rig.data.edit_bones[pc["parent"]]
+    pb_.use_deform = True
+    bpy.ops.object.mode_set(mode="OBJECT")
+    n_body = len(body.data.polygons)
+    n_prop = len(prop.data.polygons)
+    select_only(body, prop)
+    bpy.ops.object.join()
+    PROP_FACES.append((prop_mat.name, prop_img, pc["atlas"]))
+    print(f"[tripo] prop {pc['src']}: {n_prop} faces, x{k_p:.3f}, on {pc['bone']} from the grip at {tuple(round(x, 3) for x in grip)}, {round(hi_t - lo_t, 3)} m long")
+
 # ---------- materials ----------
 
 for mat in bpy.data.materials:
@@ -436,6 +597,15 @@ for mat in bpy.data.materials:
         continue
     nt = mat.node_tree
     bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    # A colour map behind a Mix (Tripo's export multiplies it by a base colour factor of 0.8, which would darken the
+    # toon bands): straight into Base Color, the factor white.
+    if bsdf and bsdf.inputs["Base Color"].is_linked:
+        mix = bsdf.inputs["Base Color"].links[0].from_node
+        if mix.type == "MIX":
+            img_n = next((l.from_node for i in mix.inputs for l in i.links if l.from_node.type == "TEX_IMAGE"), None)
+            if img_n:
+                nt.links.new(img_n.outputs["Color"], bsdf.inputs["Base Color"])
+                nt.nodes.remove(mix)
     for n in list(nt.nodes):
         if n.type == "TEX_IMAGE" and bsdf and not any(l.to_socket == bsdf.inputs["Base Color"] for l in n.outputs[0].links):
             nt.nodes.remove(n)
@@ -448,6 +618,51 @@ for img in list(bpy.data.images):
 for img in bpy.data.images:
     if img.size[0] > cfg["texture"]:
         img.scale(cfg["texture"], cfg["texture"])
+
+# ---------- atlas_after ----------
+# A prop's colour map in a strip under the body's (one material, one draw): the image grows by `atlas` rows, the
+# body's UVs are squeezed into the top, the prop's into an `atlas`-pixel square at the strip's left.
+
+me = body.data
+uv = me.uv_layers.active.data
+for prop_mat_name, prop_img, size in PROP_FACES:
+    slots = [m.name if m else None for m in me.materials]
+    pi = slots.index(prop_mat_name)
+    bi = next(i for i, n in enumerate(slots) if n != prop_mat_name)
+    tex = lambda m: next(n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
+    body_img = tex(me.materials[bi])
+    W, H = body_img.size
+    prop_img.scale(size, size)
+    big = bpy.data.images.new(body_img.name + "_atlas", W, H + size)
+    px_body = list(body_img.pixels)
+    px_prop = list(prop_img.pixels)
+    px = [0.0] * (W * (H + size) * 4)
+    # Blender's rows run bottom to top: the strip is rows 0..size, the body above it.
+    for r in range(size):
+        px[r * W * 4 : r * W * 4 + size * 4] = px_prop[r * size * 4 : (r + 1) * size * 4]
+    px[size * W * 4 :] = px_body
+    big.pixels = px
+    big.pack()
+    prop_img.use_fake_user = False
+    for n in me.materials[bi].node_tree.nodes:
+        if n.type == "TEX_IMAGE":
+            n.image = big
+    for p in me.polygons:
+        is_prop = p.material_index == pi
+        for li in p.loop_indices:
+            u_, v_ = uv[li].uv
+            if is_prop:
+                uv[li].uv = (u_ * size / W, v_ * size / (H + size))
+            else:
+                uv[li].uv = (u_, (size + v_ * H) / (H + size))
+        p.material_index = bi
+    select_only(body)
+    body.active_material_index = pi
+    bpy.ops.object.material_slot_remove()
+    print(f"[tripo] atlas {W}x{H + size}: the prop's map in a {size} px square under the body's")
+for img in list(bpy.data.images):
+    if img.users == 0:
+        bpy.data.images.remove(img)
 
 # ---------- units ----------
 # Meshy's builds keep the skeleton in centimetre-sized units under an Armature node scaled down (0.0135), and the

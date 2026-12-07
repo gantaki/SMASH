@@ -53,6 +53,11 @@ export interface ModelAnim {
    * ability's colour they are lit in. Tenebra's four, in her Hex Candle's flame.
    */
   flames?: { bones: readonly string[]; slot: AbilitySlot };
+  /**
+   * The bone that carries the R's thing in hand, hidden (scaled to nothing) while that thing stands on the field: it is
+   * the same thing, thrown. Trill's Fork.
+   */
+  stow?: string;
 }
 
 export interface AbilityClip {
@@ -339,6 +344,32 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Effigy: both hands lifted high, fingers hooked like a puppeteer's (the wind-up), then thrust down ahead at
         // 0.55 as the effigy rises before her.
         "wick.effigy": { clip: "effigy", strike: 0.55 },
+      },
+    },
+  },
+  trill: {
+    swingAxis: "x",
+    anim: {
+      // Made in Tripo (tripo_rig.py): the fork Tripo modelled in his fist cut away and his Fork, made on its own, put
+      // on a bone of its own in the left hand (`Fork`), hidden while the Fork stands on the field. Idle, walk, run and
+      // hit retargeted from Jana's build with the feet planted (retarget_clips.py --plant), the Fork stood upright in
+      // them (key_clips.py `carry`); the rest keyed by hand (key_clips.py). The right hand is free.
+      weapon: "LeftHand",
+      gait: { walk: 2.15, run: 5.78 },
+      stow: "Fork",
+      abilities: {
+        // Measured with clip_review.py. Note: the Fork thrust out ahead, prongs first, at frame 7 of 16. Encore: the
+        // right hand swept out ahead, palm up, at 9 of 22. Fermata: both arms come down level at the point at 9 of
+        // 22. Da Capo: the arms raised high, then swept down and back into a bow at 11 of 26. Flutter is played over
+        // the leap (knees tucked, arms spread as wings); Allegro (the Fork flung up overhead) and the Fork's throw
+        // (the arm whipped over and out, the hand already empty) have no wind-up and play as they go.
+        "trill.note": { clip: "note", strike: 0.44 },
+        "trill.encore": { clip: "encore", strike: 0.41 },
+        "trill.flutter": "flutter",
+        "trill.allegro": "allegro",
+        "trill.fermata": { clip: "fermata", strike: 0.41 },
+        "trill.fork": "fork",
+        "trill.daCapo": { clip: "dacapo", strike: 0.42 },
       },
     },
   },
