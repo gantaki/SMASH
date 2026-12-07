@@ -72,8 +72,8 @@ No model of his own yet: a placeholder built in code (`render/Units.ts`), a viol
 wing cases, jumping legs and a fiddle with its bow. The Fork is a steel tuning fork on a foot with a bead of light that
 swells when it can be rung. His model is to have two arms (what `tripo_rig.py` rigs; the portrait's
 four were dropped) and the Fork in place of the fiddle, on the owner's call: four views in
-`art-source/characters/trill/views/` show it in his left hand, held by the stem with the prongs up, and the bow in his
-right; `fork.png` is the Fork alone, front and side. The Fork is meant to be one model in his hand and on the field:
+`art-source/characters/trill/views/` show it in his left hand, held by the stem with the prongs up, his right hand
+empty (no fiddle, no bow); `fork.png` is the Fork alone, front and side. The Fork is meant to be one model in his hand and on the field:
 cut from his body as a prop on a helper bone, hidden in his hand while it is out, the companion drawn as it. He has a
 portrait, a tile and painted ability icons; no Spine or code effects, sounds
 (he borrows other champions') or voice of his own. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).
