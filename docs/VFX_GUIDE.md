@@ -489,7 +489,11 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
 - **Jana** (`feint/`, feathers and tricks of the eye): a drawn feather in a violet halo, mirror glints and panes. Her
   doubles throw and pop the same, so nothing in an effect tells the real one.
 - **Rosmar** (`haul/`, seawater and chain): Belly Slide's wet streak, Blubber's drips, the Harpoon's chain and catch.
-- **Chanchu, Tenebra, Atrax, Senba, Trill**: no effects of their own yet; the view's plain rings, discs and particles.
+- **Trill** (`trill/`, music played fast: his violet warm with rosin): the Note, an eighth note in his chitin with the
+  stave opening behind it; where it strikes a burst of magic, and what it does to a body's cooldowns in the status's
+  own colour (lento on an enemy, tempo on a friend, normal blend), a band of the stave sliding along the body; on a
+  wall the stave printed. His other buttons have no effect of their own yet.
+- **Chanchu, Tenebra, Atrax, Senba**: no effects of their own yet; the view's plain rings, discs and particles.
 
 Shared by every kit: `projectileCore.ts` (the core of a shot with no code flight), `EnergyPillar.ts` (a column of
 gold round a champion of the viewer's team whose energy bar fills). Two fallbacks draw a ground area no module claims:

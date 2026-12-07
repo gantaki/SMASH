@@ -92,8 +92,8 @@ placeholders); no sounds (he borrows other champions') or voice of his own. Pale
 [`ART_STYLE.md` §3](../ART_STYLE.md).
 
 **Effects.** The owner approved his effect language and palette from the Note's preview (take A, «Восьмая»,
-`tools/vfx-preview/kits/trill.js`); the rest of his kit is built in it. None is in the game yet: the view still draws
-the plain core and rings.
+`tools/vfx-preview/kits/trill.js`); the rest of his kit is built in it. The Note is in the game
+(`render/vfx/trill/`, code `trill_note`); his other buttons still have the view's plain rings and particles.
 
 - *Music played fast.* A note is a drawn note (an eighth, or two beamed), glossy black-violet chitin lit with rosin
   along its inner edge; the stave (five lines) opens behind what he throws and is printed where it strikes stone;
