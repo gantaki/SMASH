@@ -10,7 +10,7 @@
 //   `leg_R` (stride, optional); a node named `focus` inside `arm` marks where wind-up glows sit.
 // - Animated (ADR 0008): Meshy's humanoid skeleton and named clips instead of pivots; see ModelAnim.
 
-import { exBaseOf } from "@smash/content";
+import { exBaseOf, type AbilitySlot } from "@smash/content";
 import * as THREE from "three";
 import { gltfLoader } from "./gltf.ts";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
@@ -48,6 +48,11 @@ export interface ModelAnim {
   glow?: string;
   gait: Gait;
   abilities: Record<string, string | AbilityClip>;
+  /**
+   * Candles on the model that burn (render/candleFlames.ts): the helper bones on their wicks, and the button whose
+   * ability's colour they are lit in. Tenebra's four, in her Hex Candle's flame.
+   */
+  flames?: { bones: readonly string[]; slot: AbilitySlot };
 }
 
 export interface AbilityClip {
@@ -312,6 +317,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // planted), a flinch. Her casting hand is the right.
       weapon: "RightHand",
       gait: { walk: 2.2, run: 6.6 },
+      // The candles on her hat and shoulders burn in her Hex Candle's flame (wick_rig.py's helper bones on the wicks).
+      flames: { bones: ["CandleHatL", "CandleHatR", "CandleShoulderL", "CandleShoulderR"], slot: "secondary" },
       abilities: {
         // Measured with clip_review.py. Drip: the right hand drawn up by her chest, pinched round the drop, flicked out
         // ahead at 0.45, the fingers snapping open.

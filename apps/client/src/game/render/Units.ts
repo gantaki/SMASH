@@ -10,6 +10,7 @@ import { emitStatusMotes } from "./statusMotes.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
+import { CandleFlames } from "./candleFlames.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
@@ -1257,6 +1258,8 @@ export class ChampionView {
   private readonly animator: Animator | null;
   /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
   private readonly weaponGlow: WeaponGlow | null;
+  /** The flames on the model's candles (render/candleFlames.ts), when it has any. */
+  private readonly flames: CandleFlames | null;
   /** A slide clip playing (`slide` in characters.ts): its name and the share of it where he gets up. */
   private slideClip: { clip: string; at: number } | null = null;
   /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
@@ -1394,6 +1397,10 @@ export class ChampionView {
     const glowBone = this.rig.anim?.setup.glow;
     const primary = this.champion.abilities.primary;
     this.weaponGlow = glowBone && primary ? WeaponGlow.build(this.rig.anim!.root, glowBone, new THREE.Color(primary.color).lerp(GLOW_WHITE, 0.55)) : null;
+    // Unlined too, and before the veil's list below: the flames fade with the model.
+    const flames = this.rig.anim?.setup.flames;
+    const flameColor = flames && this.champion.abilities[flames.slot]?.color;
+    this.flames = flames && flameColor ? CandleFlames.build(this.rig.anim!.root, flames.bones, flameColor, this.root, BODY_SCALE) : null;
     // After the outline: a quill this thin is not lined.
     this.stuck = buildStuck(this.body);
     const ult = this.champion.abilities.ultimate;
@@ -1689,6 +1696,8 @@ export class ChampionView {
       }
       this.bubble.visible = this.stars.visible = this.charge.visible = this.empower.visible = false;
       if (this.held) this.held.visible = false;
+      // Its candles go out as it falls.
+      this.flames?.update(time, dt, false, VEIL_OPACITY[this.veilLook]);
       if (this.flashT > 0 || this.flashOn) {
         this.flashT = Math.max(0, this.flashT - dt);
         const f = (this.flashT / FLASH_TIME) * 0.9;
@@ -1918,6 +1927,8 @@ export class ChampionView {
     this.empower.visible = hasStatus(u, "empowered") && !u.dead;
     if (this.empower.visible) this.empower.scale.setScalar(0.5 + Math.sin(time * 14) * 0.08);
     if (this.weaponGlow) this.glowWeapon(u, this.weaponGlow, dt);
+    // Snuffed under the floor and in death; lit again as she rises. They fade with the veil (a see-through look).
+    if (this.flames) this.flames.update(time, dt, !u.dead && !u.melt, VEIL_OPACITY[this.veilLook]);
     if (this.held) {
       // What the mouth holds, for everyone to see: a crate as a box, a caught shot in its own glow, a friend, his companion.
       const c = u.dead ? undefined : u.mouth?.content;

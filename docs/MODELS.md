@@ -47,7 +47,9 @@ over the hand from the wrist, swept down from the fingertips, each tip a piece o
 their rolls lie on the palm, so a turn about a finger's x curls it in. Beyond the 24 it adds `Hat` and `HatTip` (the
 crown and its hooked tip, weighted by the distance over the cloth from the band) and four helpers on the candles' wicks
 (`CandleHatL`, `CandleHatR`, `CandleShoulderL`, `CandleShoulderR`, pointing up) for the flames, which are effects, not
-mesh. It collapses her to 14 k triangles, sparing the face, the hands, the candles and the rivets. Keyed clips must not
+mesh: `render/candleFlames.ts` draws them, every flame of a model one quad of one mesh (one draw call), named by the
+model's `flames` in `characters.ts`. Her wax is the plain toon material: a wax shader was tried (warm translucent
+shadows, a swelling heap, drips sliding down) and left out, as it hardly showed from the game's camera for its cost. It collapses her to 14 k triangles, sparing the face, the hands, the candles and the rivets. Keyed clips must not
 scale a bone unevenly where a child turns (the child shears: the hat smears); her Melt is the torso moved down into the
 heap and the heap scaled evenly, the view's own squash (`Units.ts`, `MELT_FLAT`) on top. Her clips are keyed as
 functions of time by `tools/blender/wick_clips.py` (as Rosmar's by `haul_clips.py`): an idle, a glide whose lobes ooze
