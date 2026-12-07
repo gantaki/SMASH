@@ -13,6 +13,16 @@ const BODY = "#4b2f7a";
 const PAL = { hot: "#fff6ea", yel: "#d9c4ff", main: "#9b5cff", deep: "#4a22a8", dark: "#140a26" };
 // The rosin of his bow and the rose gold of his metal: the hot cores and the sparks.
 const ROSIN = { hot: "#fffaf0", main: "#f3e2a8", deep: "#c98f6b", dark: "#2a1a10" };
+// The statuses the Note puts on (content: statuses.ts, their colours): lento on an enemy, tempo on a friend. What the
+// Note leaves round a body it struck is in the status's colour, so the player reads what happened to its buttons.
+const LENTO = { hot: "#dce7f2", yel: "#8eabc8", main: "#5c7a99", deep: "#2f465f", dark: "#0e1620" };
+const TEMPO = { hot: "#f4e8ff", yel: "#c99bff", main: "#b06bff", deep: "#6a2fc4", dark: "#1a0b30" };
+const PALS = { own: PAL, lento: LENTO, tempo: TEMPO };
+// Particle colours, converted once.
+const RGB = { hot: K.rgb(PAL.hot), main: K.rgb(PAL.main), rosinHot: K.rgb(ROSIN.hot), rosinDeep: K.rgb(ROSIN.deep), dust: K.rgb("#d8c8a6"), dustDeep: K.rgb("#8f7f66"),
+  lentoHot: K.rgb(LENTO.hot), lento: K.rgb(LENTO.main), tempoHot: K.rgb(TEMPO.hot), tempo: K.rgb(TEMPO.main) };
+// 1 until `from`, then easing out to 0 at 1: how everything here fades (no linear cut at the end of a life).
+const tail = (k, from = 0.5) => { const x = clamp01((k - from) / (1 - from)); return 1 - x * x * (3 - 2 * x); };
 // The Note (content: trill.ts). hitR is only where the demo's figures are reached.
 const NOTE = { cast: 0.3, spd: 30, range: 11, hitR: 0.65 };
 const HAND_Y = 1.3;
@@ -48,6 +58,11 @@ const noteTex = SHAPES.map((shape, i) => K.canvasTex(256, (g, s) => {
   g.restore();
 }));
 const noteGlowTex = SHAPES.map((shape) => K.canvasTex(256, (g) => { g.filter = "blur(14px)"; g.fillStyle = "#fff"; shape(g); g.filter = "blur(4px)"; shape(g); }));
+// Both notes side by side in one 512×256 texture, so each palette draws all its notes in one call (an instance picks
+// its cell through the third channel of its scale: 1 the eighth, 2 the pair).
+const atlasOf = (cells) => { const c = document.createElement("canvas"); c.width = 512; c.height = 256; const g = c.getContext("2d");
+  cells.forEach((t, i) => g.drawImage(t.image, i * 256, 0)); const T = new THREE.CanvasTexture(c); T.colorSpace = THREE.SRGBColorSpace; return T; };
+const noteAtlas = atlasOf(noteTex), noteGlowAtlas = atlasOf(noteGlowTex);
 
 // ---------- instanced quads ----------
 const { PALU, NOISE, END } = K.GLSL;
@@ -81,20 +96,28 @@ void main(){ vec2 q=(vUv-0.5)*2.0; float r2=dot(q,q);
   gl_FragColor=vec4(palCol(v*1.25+vT*0.35)*v*uGain,1.0);
   ${END}`;
 // A ring of sound: a thin bright line (vE its width, in the quad's half-size) and a faint fill inside it.
-const RING_FRAG = `uniform float uGain; ${PALU} ${VARY} ${NOISE}
+// uSolid: drawn in normal blend as the palette's own colour (a status's colour must read as that colour on a pale
+// floor, where additive light burns to white).
+const RING_FRAG = `uniform float uGain,uSolid; ${PALU} ${VARY} ${NOISE}
 void main(){ vec2 q=(vUv-0.5)*2.0; float r=length(q);
   float line=exp(-pow((r-0.86)/max(vE,0.01),2.0)); float fill=smoothstep(0.86,0.2,r)*0.08;
   float v=(line+fill)*vA;
-  gl_FragColor=vec4(palCol(v*1.2+vT*0.4)*v*uGain,1.0);
+  if(uSolid>0.5){ gl_FragColor=vec4(mix(uMid,uYel,line*0.5),clamp(line*vA*uGain,0.0,1.0)); }
+  else gl_FragColor=vec4(palCol(v*1.2+vT*0.4)*v*uGain,1.0);
   ${END}`;
 // The note as drawn (normal blend); vT flashes it to hot.
-const NOTE_FRAG = `uniform sampler2D uMap; ${PALU} ${VARY}
-void main(){ vec4 tx=texture2D(uMap,vUv); float a=tx.a*vA; if(a<0.01) discard;
-  gl_FragColor=vec4(mix(tx.rgb,uCore,vT),a);
+const NOTE_FRAG = `uniform sampler2D uMap; uniform float uRemap; ${PALU} ${VARY}
+void main(){ vec4 tx=texture2D(uMap,vec2((vUv.x+floor(vE+0.5)-1.0)*0.5,vUv.y)); float a=tx.a*vA; if(a<0.01) discard;
+  float L=dot(tx.rgb,vec3(0.3,0.59,0.11));
+  vec3 re=mix(uDark,uEdge,smoothstep(0.0,0.22,L)); re=mix(re,uMid,smoothstep(0.2,0.5,L)); re=mix(re,uCore,smoothstep(0.6,0.95,L));
+  gl_FragColor=vec4(mix(mix(tx.rgb,re,uRemap),uCore,vT),a);
   ${END}`;
-const NOTE_GLOW_FRAG = `uniform sampler2D uMap; uniform float uGain; ${PALU} ${VARY} ${NOISE}
-void main(){ float a=texture2D(uMap,vUv).a*vA;
-  gl_FragColor=vec4(palCol(a*1.1+vT*0.6)*a*uGain,1.0);
+// uSolid (a status's notes): a soft halo of the status's colour in normal blend, since additive light of a pale
+// status colour (lento's slate) burns to white on the arena's pale floor.
+const NOTE_GLOW_FRAG = `uniform sampler2D uMap; uniform float uGain,uSolid; ${PALU} ${VARY} ${NOISE}
+void main(){ float a=texture2D(uMap,vec2((vUv.x+floor(vE+0.5)-1.0)*0.5,vUv.y)).a*vA;
+  if(uSolid>0.5) gl_FragColor=vec4(mix(uEdge,uMid,0.55+0.45*a),clamp(a*0.6*uGain,0.0,1.0));
+  else gl_FragColor=vec4(palCol(a*1.1+vT*0.6)*a*uGain,1.0);
   ${END}`;
 // A halo along the axis with a hot thread through it (Jana's).
 const STREAK_FRAG = `uniform float uGain; ${PALU} ${VARY} ${NOISE}
@@ -114,8 +137,8 @@ void main(){ vec2 q=(vUv-0.5)*2.0;
   ${END}`;
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q0 = new THREE.Quaternion(), _s = V(), _d = V();
-function quads(vert, frag, max, { additive = true, gain = 1, order = 3, map = null, pal = PAL } = {}) {
-  const m = K.mat(vert, frag, { uMap: { value: map } }, { additive, side: THREE.DoubleSide, pal });
+function quads(vert, frag, max, { additive = true, gain = 1, order = 3, map = null, pal = PAL, remap = 0, solid = false } = {}) {
+  const m = K.mat(vert, frag, { uMap: { value: map }, uRemap: { value: remap }, uSolid: { value: solid ? 1 : 0 } }, { additive: additive && !solid, side: THREE.DoubleSide, pal });
   m.uniforms.uGain.value = gain;
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m, max);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
@@ -134,7 +157,8 @@ function quads(vert, frag, max, { additive = true, gain = 1, order = 3, map = nu
       if (s.n >= max || size < 0.005 || a < 0.004) return;
       _m.compose(c, _q0, _s.set(size, size, ex)); mesh.setMatrixAt(s.n, _m); mesh.instanceColor.setXYZ(s.n, a, t, rot); s.n++;
     },
-    end() { mesh.count = s.n; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true; },
+    // Nothing to draw: no draw call and no upload. Only what was written is uploaded.
+    end() { mesh.count = s.n; mesh.visible = s.n > 0; if (s.n) { mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true; mesh.instanceMatrix.clearUpdateRanges?.(); mesh.instanceMatrix.addUpdateRange?.(0, s.n * 16); mesh.instanceColor.clearUpdateRanges?.(); mesh.instanceColor.addUpdateRange?.(0, s.n * 3); } },
   };
   return s;
 }
@@ -189,92 +213,112 @@ void main(){ vec2 p=vL.xz; float r=length(p); float v=0.0;
 // "ally". The engine aims, finds where a shot ends, draws its trails back in after it ends and runs whatever lives.
 function engine(style) {
   const e = { style };
-  e.G = quads(BB_VERT, GLOW_FRAG, 256, { gain: 1.5, order: 6 });
-  e.GR = quads(BB_VERT, GLOW_FRAG, 128, { gain: 1.6, order: 7, pal: ROSIN });
-  e.RG = quads(BB_VERT, RING_FRAG, 128, { gain: 1.4, order: 5 });
+  // One instanced set per kind of part and per palette; a set with nothing to draw this frame is not drawn at all.
+  const glow = (pal, gain = 1.5, order = 6) => quads(BB_VERT, GLOW_FRAG, 128, { gain, order, pal });
+  e.G = glow(PAL); e.GR = glow(ROSIN, 1.6, 7);
+  e.GS = { own: e.G, lento: glow(LENTO, 1.9), tempo: glow(TEMPO, 1.6) };
+  e.RG = Object.fromEntries(Object.entries(PALS).map(([k, pal]) => [k, quads(BB_VERT, RING_FRAG, 64, { gain: k === "own" ? 1.4 : 1.1, order: 5, pal, solid: k !== "own" })]));
   e.ST = quads(AX_VERT, STREAK_FRAG, 64, { gain: 1.6, order: 4 });
   e.CH = quads(FLAT_VERT, CHEV_FRAG, 96, { gain: 1.15, order: 8 });
-  e.NB = [0, 1].map((i) => quads(BB_VERT, NOTE_FRAG, 64, { additive: false, order: 9, map: noteTex[i] }));
-  e.NG = [0, 1].map((i) => quads(BB_VERT, NOTE_GLOW_FRAG, 64, { gain: 1.25, order: 8, map: noteGlowTex[i] }));
-  const all = [e.G, e.GR, e.RG, e.ST, e.CH, ...e.NB, ...e.NG];
+  // Notes: his own are drawn as painted; a status's notes take its colours (uRemap: the drawing's light mapped onto
+  // the palette, dark to hot).
+  e.NB = {}; e.NG = {};
+  for (const [k, pal] of Object.entries(PALS)) {
+    e.NB[k] = quads(BB_VERT, NOTE_FRAG, 64, { additive: false, order: 9, map: noteAtlas, pal, remap: k === "own" ? 0 : 1 });
+    e.NG[k] = quads(BB_VERT, NOTE_GLOW_FRAG, 64, { gain: k === "own" ? 1.25 : 1, order: 8, map: noteGlowAtlas, pal, solid: k !== "own" });
+  }
+  const all = [e.G, e.GR, e.GS.lento, e.GS.tempo, ...Object.values(e.RG), e.ST, e.CH, ...Object.values(e.NB), ...Object.values(e.NG)];
   let shots = [], lives = [];
   // A pool of strips, made once.
   e.pool = (make, n) => { const items = Array.from({ length: n }, make).map((m) => ({ m, free: true }));
     return { take() { const x = items.find((i) => i.free); if (!x) return null; x.free = false; x.m.visible = true; x.m.material.uniforms.uFade.value = 1; return x.m; },
       give(m) { const x = items.find((i) => i.m === m); if (x) { x.free = true; x.m.visible = false; } } }; };
+  // A pool of anything else made once and shown while in use (bands round a body, prints on a wall).
+  const objects = (make, n) => { const items = Array.from({ length: n }, () => { const o = K.hold(make()); o.visible = false; return { o, free: true }; });
+    return { take() { const x = items.find((i) => i.free); if (!x) return null; x.free = false; x.o.visible = true; return x; }, give(x) { x.free = true; x.o.visible = false; } }; };
   style.make?.(e);
 
   // Something that lives `life` seconds, drawn each frame by f(k, age, dt); `delay` before it starts.
   e.live = (life, f, delay = 0, done) => lives.push({ life, age: -delay, f, done });
-  e.note = (p, size, a = 1, flash = 0, rot = 0, kind = 0) => { e.NG[kind].bb(p, size * 1.9, a * 0.85, flash, rot); e.NB[kind].bb(p, size, a, flash, rot); };
-  // A note let go: drifting with v, slowed by drag, falling with g (negative: it rises), turning, fading at its end.
-  e.loose = (p, v, size, life, { g = -0.5, drag = 3, spin = rand(-2.5, 2.5), kind = Math.random() < 0.5 ? 0 : 1, rot = rand(-0.4, 0.4), sway = 0, floor = false, delay = 0, alpha = 1 } = {}) => {
+  e.note = (p, size, a = 1, flash = 0, rot = 0, kind = 0, pal = "own") => { e.NG[pal].bb(p, size * 1.9, a * 0.85, flash, rot, kind + 1); e.NB[pal].bb(p, size, a, flash, rot, kind + 1); };
+  // A note let go: drifting with v, slowed by drag, falling with g (negative: it rises), turning; it shrinks a little
+  // and fades out softly over the second half of its life.
+  const _at = V();
+  e.loose = (p, v, size, life, { g = -0.5, drag = 3, spin = rand(-2.5, 2.5), kind = Math.random() < 0.5 ? 0 : 1, rot = rand(-0.4, 0.4), sway = 0, floor = false, delay = 0, alpha = 1, pal = "own" } = {}) => {
     p = p.clone(); const ph = rand(0, TAU);
     e.live(life, (k, age, dt) => { v.multiplyScalar(Math.exp(-drag * dt)); v.y -= g * dt; p.addScaledVector(v, dt);
       if (floor && p.y < size * 0.45) { p.y = size * 0.45; v.y = Math.abs(v.y) * 0.35; v.x *= 0.7; v.z *= 0.7; }
-      const pop = age < 0.08 ? 0.6 + 0.5 * easeOut(age / 0.08) : 1.1 - 0.1 * Math.min(1, (age - 0.08) / 0.1);
-      const at = sway ? p.clone().add(V(Math.sin(age * 5 + ph) * sway, 0, 0)) : p;
-      e.note(at, size * pop, alpha * (k < 0.65 ? 1 : 1 - (k - 0.65) / 0.35), Math.max(0, 0.6 - age * 6) * alpha, rot + spin * age + (sway ? Math.sin(age * 5 + ph) * 0.25 : 0), kind); }, delay);
+      const pop = age < 0.08 ? 0.6 + 0.5 * easeOut(age / 0.08) : 1.1 - 0.1 * Math.min(1, (age - 0.08) / 0.1), out = tail(k, 0.4);
+      const sw = sway ? Math.sin(age * 5 + ph) : 0;
+      e.note(_at.copy(p).setX(p.x + sw * sway), size * pop * (0.8 + 0.2 * out), alpha * out, Math.max(0, 0.6 - age * 6) * alpha, rot + spin * age + sw * 0.25, kind, pal); }, delay);
   };
   // A ring of sound in the air, facing the camera: from r0 to r1 (m) in life seconds; w its line's width in m.
-  e.ring = (p, r0, r1, life, { w = 0.05, a = 0.9, hot = 0.2, delay = 0, ease = easeOut } = {}) => {
-    p = p.clone(); e.live(life, (k) => { const r = r0 + (r1 - r0) * ease(k); e.RG.bb(p, r * 2 / 0.86, a * (k < 0.12 ? 0.4 + 5 * k : (1 - (k - 0.12) / 0.88) ** 1.3), hot, 0, w / r); }, delay);
+  e.ring = (p, r0, r1, life, { w = 0.05, a = 0.9, hot = 0.2, delay = 0, ease = easeOut, pal = "own" } = {}) => {
+    p = p.clone(); const set = e.RG[pal];
+    e.live(life, (k) => { const r = r0 + (r1 - r0) * ease(k); set.bb(p, r * 2 / 0.86, a * (k < 0.12 ? 0.4 + 5 * k : tail(k, 0.12) ** 1.2), hot, 0, w / r); }, delay);
   };
   // A glow that blooms and goes.
-  e.pop = (p, size, life, { hot = 1, a = 1, rosin = false, delay = 0 } = {}) => {
-    p = p.clone(); const set = rosin ? e.GR : e.G;
-    e.live(life, (k) => set.bb(p, size * (0.55 + 0.6 * easeOut(Math.min(1, k * 2.5))), a * (1 - k) ** 1.4, hot * (1 - k)), delay);
+  e.pop = (p, size, life, { hot = 1, a = 1, rosin = false, delay = 0, pal = "own" } = {}) => {
+    p = p.clone(); const set = rosin ? e.GR : e.GS[pal];
+    e.live(life, (k) => set.bb(p, size * (0.55 + 0.6 * easeOut(Math.min(1, k * 2.5))), a * tail(k, 0) ** 1.2, hot * (1 - k)), delay);
   };
-  // Rings of sound on the floor (inward: from r1 in to r0), with their dark partner so they do not burn white.
+  // Rings of sound on the floor (takes B and C only; made per use, they are not the chosen take).
   e.floor = (x, z, { r0 = 0.3, r1 = 1.5, n = 1, gap = 0.3, w = 0.09, dur = 0.45, a = 1.2, inward = false, staff = 0 } = {}) => {
     const S = Math.max(r0, r1) + (inward ? gap * n : 0) + 0.4;
     const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: n }, uGap: { value: (inward ? -gap : gap) / S }, uW: { value: w / S }, uStaff: { value: staff }, uRot: { value: 0 }, uRA: { value: 1 } }, { pal: PAL });
     K.under(m, 0.5); m.position.set(x, 0.05, z); m.scale.setScalar(S);
     K.fade(m, dur, (k) => { const u = m.material.uniforms, q = easeOut(k); u.uK.value = (inward ? r1 + (r0 - r1) * q : r0 + (r1 - r0) * q) / S; u.uA.value = a * (k < 0.1 ? k / 0.1 : (1 - (k - 0.1) / 0.9) ** 1.2); });
   };
-  // The same on a wall's face, at the point struck (n: its outward normal).
+  // The print on a wall's face where a note struck (n: its outward normal): a ring that runs out in `grow` s and goes,
+  // and the stave, which stays for dur. Made once (a pool of three), never per hit.
+  const WALL_R = 1.5;
+  const prints = objects(() => { const g = new THREE.Group();
+    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: 1 }, uGap: { value: 0.2 }, uW: { value: 0.05 }, uStaff: { value: 0 }, uRot: { value: 0 }, uRA: { value: 1 } }, { pal: PAL });
+    K.under(m, 0.4); m.rotation.x = Math.PI / 2; m.position.y = 0; m.scale.setScalar(WALL_R); g.add(m); g.m = m; return g; }, 3);
   e.onWall = (p, n, { r0 = 0.15, r1 = 1.1, rings = 1, gap = 0.25, w = 0.07, dur = 0.5, grow = dur, a = 1.3, staff = 0 } = {}) => {
-    const S = r1 + 0.4, g = new THREE.Group();
-    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: rings }, uGap: { value: gap / S }, uW: { value: w / S }, uStaff: { value: 0 }, uRot: { value: 0 }, uRA: { value: 1 } }, { pal: PAL });
-    K.under(m, 0.4); m.rotation.x = Math.PI / 2; m.position.y = 0; m.scale.setScalar(S); g.add(m);
+    const x = prints.take(); if (!x) return; const g = x.o, u = g.m.material.uniforms, S = WALL_R;
+    u.uN.value = rings; u.uGap.value = gap / S; u.uW.value = w / S;
     g.position.copy(p).addScaledVector(n, 0.03); g.rotation.y = Math.atan2(n.x, n.z);
-    K.fade(g, dur, (k) => { const u = m.material.uniforms, kr = Math.min(1, (k * dur) / grow); u.uK.value = (r0 + (r1 - r0) * easeOut(kr)) / S; u.uRA.value = (1 - kr) ** 0.8;
-      u.uA.value = a * (k < 0.08 ? k / 0.08 : (1 - (k - 0.08) / 0.92) ** 1.3);
-      u.uStaff.value = staff * (k < 0.1 ? k / 0.1 : 1) * (S / 1.2); });
+    e.live(dur, (k) => { const kr = Math.min(1, (k * dur) / grow); u.uK.value = (r0 + (r1 - r0) * easeOut(kr)) / S; u.uRA.value = (1 - kr) ** 0.8;
+      u.uA.value = a * (k < 0.08 ? k / 0.08 : tail(k, 0.08) ** 1.2); u.uStaff.value = staff * (k < 0.1 ? k / 0.1 : 1) * (S / 1.2); }, 0, () => prints.give(x));
   };
-  e.motes = (p, o) => K.P.emit(p.x, p.y, p.z, { col: K.rgb(ROSIN.hot), col2: K.rgb(ROSIN.deep), size: 0.14, life: 0.35, drag: 3, ...o });
-  e.dust = (p, n = 10) => K.P.emit(p.x, p.y, p.z, { n, spd: 3, vy: 1.2, up: 0.4, col: K.rgb("#d8c8a6"), col2: K.rgb("#8f7f66"), size: 0.22, life: 0.5, drag: 2.5, grav: 3 });
-  // A figure shaken for dur seconds (the hit of a sound): small and quick, from where it stands.
-  // A small burst of magic where a note strikes: quick sparks streaking out (lilac and rosin), a few slower motes that
-  // hang and fade, s its scale. Light only, no smoke.
+  e.motes = (p, o) => K.P.emit(p.x, p.y, p.z, { col: RGB.rosinHot, col2: RGB.rosinDeep, size: 0.14, life: 0.35, drag: 3, ...o });
+  e.dust = (p, n = 10) => K.P.emit(p.x, p.y, p.z, { n, spd: 3, vy: 1.2, up: 0.4, col: RGB.dust, col2: RGB.dustDeep, size: 0.22, life: 0.8, drag: 2.5, grav: 3 });
+  // Particles at a steady rate (per second, not per frame): the same on any screen's frame rate.
+  e.stream = (life, rate, emit, delay = 0) => { let acc = 0; e.live(life, (k, age, dt) => { acc += rate * dt; while (acc >= 1) { acc -= 1; emit(k); } }, delay); };
+  // A small burst of magic where a note strikes: quick sparks streaking out (lilac and rosin) that slow and fade, a
+  // spray of the particle cloud, a few motes that hang and fade, s its scale. Light only, no smoke.
   e.blast = (p, s = 1, away = null) => {
     for (let i = 0; i < Math.round(9 * s); i++) {
       const v = V(rand(-1, 1), rand(-0.4, 1), rand(-1, 1)).normalize().multiplyScalar(rand(5, 9) * s); if (away) v.addScaledVector(away, rand(1, 3));
-      const q = p.clone(), len = rand(0.22, 0.36) * s, life = rand(0.14, 0.24), rosin = Math.random() < 0.4;
-      e.live(life, (k, age, dt) => { v.multiplyScalar(Math.exp(-6 * dt)); q.addScaledVector(v, dt); e.ST.ax(q, v, len * (1 - 0.5 * k), 0.12 * s, (1 - k) ** 1.2, rosin ? 0.9 : 0.3); });
+      const q = p.clone(), len = rand(0.22, 0.36) * s, life = rand(0.32, 0.48), rosin = Math.random() < 0.4;
+      e.live(life, (k, age, dt) => { v.multiplyScalar(Math.exp(-6 * dt)); q.addScaledVector(v, dt); e.ST.ax(q, v, len * (1 - 0.6 * k), 0.12 * s, tail(k, 0.15) ** 1.5, rosin ? 0.9 : 0.3); });
     }
-    K.P.emit(p.x, p.y, p.z, { n: Math.round(18 * s), spd: 7 * s, vy: 0.6, up: 0.5, col: K.rgb(PAL.hot), col2: K.rgb(PAL.main), size: 0.13, life: 0.3, drag: 5 });
+    K.P.emit(p.x, p.y, p.z, { n: Math.round(18 * s), spd: 7 * s, vy: 0.6, up: 0.5, col: RGB.hot, col2: RGB.main, size: 0.13, life: 0.6, drag: 5 });
     for (let i = 0; i < Math.round(5 * s); i++) {
-      const q = p.clone().add(V(rand(-0.35, 0.35), rand(-0.2, 0.4), rand(-0.35, 0.35)).multiplyScalar(s)), ph = rand(0, TAU), sz = rand(0.14, 0.22);
-      e.live(rand(0.35, 0.5), (k, age, dt) => { q.y += 0.5 * dt; e.GR.bb(q, sz * (k < 0.2 ? 0.5 + 2.5 * k : 1), (1 - k) * (0.7 + 0.3 * Math.sin(ph)), 0.6 * (1 - k)); }, rand(0.02, 0.08));
+      const q = p.clone().add(V(rand(-0.35, 0.35), rand(-0.2, 0.4), rand(-0.35, 0.35)).multiplyScalar(s)), b = rand(0.7, 1), sz = rand(0.14, 0.22);
+      e.live(rand(0.7, 0.9), (k, age, dt) => { q.y += 0.45 * dt; e.GR.bb(q, sz * (k < 0.15 ? 0.5 + 3.3 * k : 1 - 0.3 * (k - 0.15)), b * tail(k, 0.25), 0.6 * (1 - k)); }, rand(0.02, 0.08));
     }
   };
-  // Along a body, the time the Note moved on its buttons: a thin band of the stave round it, sliding down (an enemy:
-  // its cooldowns weighed down) or up (a friend: hurried along), with motes sinking or rising along its sides.
+  // Along a body, the time the Note moved on its buttons, in the colour of the status: a thin band of the stave round
+  // it, sliding down an enemy (lento: its cooldowns weighed down) or up a friend (tempo: hurried along), with motes
+  // sinking or rising along its sides. The bands are made once (three for each status), never per hit.
+  const bandGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.42, 32, 1, true);
+  const bands = Object.fromEntries(["lento", "tempo"].map((k) => [k, objects(() => { const b = new THREE.Mesh(bandGeo,
+    K.mat(K.GLSL.LOCAL_VERT, BAND_FRAG, { uA: { value: 0 } }, { side: THREE.DoubleSide, pal: PALS[k], additive: false })); b.material.uniforms.uGain.value = 0.95; b.renderOrder = 5; return b; }, 3)]));
   e.tempo = (fig, up) => {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.42, 40, 1, true), K.mat(K.GLSL.LOCAL_VERT, BAND_FRAG, { uA: { value: 0 } }, { side: THREE.DoubleSide, pal: up ? ROSIN : PAL }));
-    band.renderOrder = 5;
-    const y0 = up ? 0.35 : 1.75, y1 = up ? 1.85 : 0.3, dur = 0.5;
-    K.fade(band, dur, (k) => { band.position.set(fig.position.x, y0 + (y1 - y0) * easeOut(k), fig.position.z); band.scale.set(1 - 0.12 * k, 1, 1 - 0.12 * k);
-      band.material.uniforms.uA.value = (k < 0.15 ? k / 0.15 : 1) * (1 - k) ** 1.1; });
-    const c0 = K.rgb(up ? ROSIN.hot : PAL.hot), c1 = K.rgb(up ? ROSIN.deep : PAL.main);
-    e.live(0.45, () => { for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = rand(0.45, 0.6);
+    const key = up ? "tempo" : "lento", x = bands[key].take(), y0 = up ? 0.35 : 1.75, y1 = up ? 1.85 : 0.3;
+    if (x) { const b = x.o; e.live(0.7, (k) => { b.position.set(fig.position.x, y0 + (y1 - y0) * easeOut(Math.min(1, k * 1.4)), fig.position.z); b.scale.set(1 - 0.12 * k, 1, 1 - 0.12 * k);
+      b.material.uniforms.uA.value = (k < 0.12 ? k / 0.12 : 1) * tail(k, 0.3); }, 0, () => bands[key].give(x)); }
+    const c0 = up ? RGB.tempoHot : RGB.lentoHot, c1 = up ? RGB.tempo : RGB.lento;
+    e.stream(0.5, 70, () => { const a = rand(0, TAU), r = rand(0.45, 0.6);
       K.P.emit(fig.position.x + Math.cos(a) * r, up ? rand(0.2, 1.2) : rand(0.9, 1.9), fig.position.z + Math.sin(a) * r,
-        { spd: 0.2, vy: up ? rand(1.6, 2.4) : rand(-1.8, -1.0), col: c0, col2: c1, size: 0.12, life: rand(0.4, 0.6), drag: 0.5, grav: up ? -0.5 : 1.5 }); } });
+        { spd: 0.2, vy: up ? rand(1.6, 2.4) : rand(-1.6, -0.9), col: c0, col2: c1, size: 0.13, life: rand(0.7, 0.95), drag: 0.6, grav: up ? -0.5 : 1.2 }); });
   };
   e.shake = (fig, dur = 0.3, amp = 0.05) => { const x0 = fig.position.x; e.live(dur, (k, age) => { fig.position.x = x0 + Math.sin(age * 75) * amp * (1 - k); }, 0, () => { fig.position.x = x0; }); };
 
   // ---------- shots ----------
+  const _head = V();
   e.fire = (o) => shots.push({ ...o, done: false, last: 0 });
   const aimAt = (s) => { const h = K.hand(s.fig, HAND_Y); return V(s.target.x - h.x, 0, s.target.z - h.z).normalize(); };
   e.aimDir = aimAt;
@@ -288,12 +332,12 @@ function engine(style) {
       if (!s.p0) { s.p0 = K.hand(s.fig, HAND_Y); s.dir = aimAt(s); s.L = Math.min(NOTE.range, s.reach(s.p0, s.dir)); s.tr = s.t0 + NOTE.cast; s.trails = []; style.release(e, s); }
       const d = (t - s.tr) * NOTE.spd;
       if (s.tEnd === undefined) {
-        if (d < s.L) { style.fly(e, s, s.p0.clone().addScaledVector(s.dir, d), d, dt); continue; }
+        if (d < s.L) { style.fly(e, s, _head.copy(s.p0).addScaledVector(s.dir, d), d, dt); continue; }
         s.tEnd = t; s.hit = s.p0.clone().addScaledVector(s.dir, s.L); style.end(e, s);
       }
       // Its trails drawn back into where it stopped.
       const k = (t - s.tEnd) / 0.13;
-      if (k < 1) for (const tr of s.trails) { K.aim(tr.m, s.hit.clone().addScaledVector(s.dir, -tr.back), s.dir, Math.min(s.L, tr.cap) * (1 - k), s.L); tr.m.material.uniforms.uFade.value = (1 - k) ** 1.3; }
+      if (k < 1) for (const tr of s.trails) { K.aim(tr.m, _head.copy(s.hit).addScaledVector(s.dir, -tr.back), s.dir, Math.min(s.L, tr.cap) * (1 - k), s.L); tr.m.material.uniforms.uFade.value = (1 - k) ** 1.3; }
       else { for (const tr of s.trails) tr.pool.give(tr.m); s.done = true; }
     }
     shots = shots.filter((s) => !s.done);
@@ -349,72 +393,76 @@ const fireAll = (e, ev) => {
 // Take A: «Восьмая». The Note is a note: an eighth in his chitin, the stave opening behind it.
 // ======================================================================================================
 // The stave as a band round a body: five thin lines, brighter at the edges the eye sees through (the band's rim).
-const BAND_FRAG = `uniform float uA; ${PALU} varying vec3 vL; varying vec2 vUv; ${NOISE}
+// Normal blend, in the status's own colour: on a pale floor additive light of a status colour burns to white.
+const BAND_FRAG = `uniform float uA,uGain; ${PALU} varying vec3 vL; varying vec2 vUv; ${NOISE}
 void main(){ float y=vUv.y; float v=0.0;
-  for(int i=0;i<5;i++){ v+=exp(-pow((y-0.1-0.2*float(i))/0.035,2.0)); }
-  v*=smoothstep(0.0,0.08,y)*smoothstep(1.0,0.92,y)*uA*0.9;
-  gl_FragColor=vec4(palCol(v*1.2+0.1)*v,1.0);
+  for(int i=0;i<5;i++){ v+=exp(-pow((y-0.1-0.2*float(i))/0.038,2.0)); }
+  v*=smoothstep(0.0,0.08,y)*smoothstep(1.0,0.92,y)*uA;
+  gl_FragColor=vec4(mix(uMid,uYel,0.35),clamp(v*uGain,0.0,1.0));
   ${END}`;
 const eighth = {
   make(e) { e.staff = e.pool(() => strip(STAFF_FRAG, 0.62, 1.25), 4); e.halo = e.pool(() => strip(STREAK_STRIP, 0.5, 0.9), 4); },
-  cast(e, s, k) {
+  cast(e, s, k, dt) {
     const h = K.hand(s.fig, HAND_Y), ee = easeOut(k);
     e.note(h.clone().addScaledVector(UP, 0.18 * (1 - ee)), 0.78 * (0.35 + 0.65 * ee), Math.min(1, k * 3), 0.5 * (1 - ee), -0.25 * ee);
     e.G.bb(h, 1.3 * ee, 0.5, 0.2);
-    if (Math.random() < 0.6) { const o = V(rand(-1, 1), rand(-0.4, 1), rand(-1, 1)).normalize().multiplyScalar(rand(0.6, 0.9)), at = h.clone().add(o), v = o.multiplyScalar(-1 / 0.2), L = v.length();
+    // Motes drawn into the hand, 36 a second.
+    s.acc = (s.acc ?? 0) + 36 * dt;
+    while (s.acc >= 1) { s.acc -= 1; const o = V(rand(-1, 1), rand(-0.4, 1), rand(-1, 1)).normalize().multiplyScalar(rand(0.6, 0.9)), at = h.clone().add(o), v = o.multiplyScalar(-1 / 0.2), L = v.length();
       e.motes(at, { spd: L, dx: v.x / L, dz: v.z / L, cone: 0, vy: v.y, life: 0.2, drag: 0 }); }
   },
   release(e, s) {
     e.trail(s, e.staff, 2.8, 0.12); e.trail(s, e.halo, 2.0, 0);
-    e.pop(s.p0, 1.3, 0.16, { rosin: true, a: 0.85 }); e.ring(s.p0, 0.12, 0.45, 0.18, { w: 0.035, a: 0.7 });
+    e.pop(s.p0, 1.3, 0.2, { rosin: true, a: 0.85 }); e.ring(s.p0, 0.12, 0.45, 0.2, { w: 0.035, a: 0.7 });
     const side = V(s.dir.z, 0, -s.dir.x);
-    for (const sg of [-1, 1]) e.loose(s.p0, side.clone().multiplyScalar(sg * rand(1.5, 2.2)).addScaledVector(s.dir, -0.8).add(V(0, 1.2, 0)), rand(0.15, 0.26), 0.45, { g: -0.2, alpha: rand(0.4, 0.6) });
-    e.motes(s.p0, { n: 14, spd: 7, dx: s.dir.x, dz: s.dir.z, cone: 0.4, vy: 0.4, life: 0.22 });
+    for (const sg of [-1, 1]) e.loose(s.p0, side.clone().multiplyScalar(sg * rand(1.5, 2.2)).addScaledVector(s.dir, -0.8).add(V(0, 1.2, 0)), rand(0.15, 0.26), 0.8, { g: -0.2, alpha: rand(0.4, 0.6) });
+    e.motes(s.p0, { n: 14, spd: 7, dx: s.dir.x, dz: s.dir.z, cone: 0.4, vy: 0.4, life: 0.45 });
     // Dust of rosin shaken off the Fork as it is thrust out: it drifts down.
-    e.motes(s.p0, { n: 12, spd: 2.2, dx: s.dir.x, dz: s.dir.z, cone: 1.2, vy: 0.6, up: 0.3, size: 0.1, life: 0.6, drag: 2, grav: 2.5, jit: 0.3 });
+    e.motes(s.p0, { n: 12, spd: 2.2, dx: s.dir.x, dz: s.dir.z, cone: 1.2, vy: 0.6, up: 0.3, size: 0.1, life: 0.9, drag: 2, grav: 2.5, jit: 0.3 });
   },
   fly(e, s, head, d) {
     const bob = 0.05 * Math.sin(d * 2.6), rot = -0.2 + 0.2 * Math.sin(d * 1.9);
-    e.note(head.clone().addScaledVector(UP, bob), 0.8, 1, 0, rot, 0);
+    e.note(_p.copy(head).addScaledVector(UP, bob), 0.8, 1, 0, rot, 0);
     e.G.bb(head, 1.6, 0.45, 0.15);
     const [st, ha] = s.trails;
-    if (st) K.aim(st.m, head.clone().addScaledVector(s.dir, -0.12), s.dir, Math.min(d, st.cap), d);
+    if (st) K.aim(st.m, _p.copy(head).addScaledVector(s.dir, -0.12), s.dir, Math.min(d, st.cap), d);
     if (ha) K.aim(ha.m, head, s.dir, Math.min(d, ha.cap), d);
-    while (s.last + 1.5 < d) { s.last += 1.5; e.loose(s.p0.clone().addScaledVector(s.dir, s.last).add(V(0, rand(0, 0.2), 0)), V(rand(-0.5, 0.5), rand(0.8, 1.3), rand(-0.5, 0.5)), rand(0.14, 0.27), 0.6, { g: -0.3, sway: 0.15, alpha: rand(0.35, 0.55) }); }
+    while (s.last + 1.5 < d) { s.last += 1.5; e.loose(s.p0.clone().addScaledVector(s.dir, s.last).add(V(0, rand(0, 0.2), 0)), V(rand(-0.5, 0.5), rand(0.8, 1.3), rand(-0.5, 0.5)), rand(0.14, 0.27), 0.9, { g: -0.3, sway: 0.15, alpha: rand(0.35, 0.55) }); }
   },
   end(e, s) {
     const h = s.hit, dir = s.dir;
     if (s.kind === "foe") {
-      const f = K.foe.position;
-      e.pop(h, 1.6, 0.18, { rosin: true, a: 0.85 }); e.pop(h, 2.3, 0.3, { hot: 0, a: 0.35 });
-      e.ring(h, 0.2, 1.15, 0.2, { w: 0.06, a: 0.9 });
+      // His own light where it strikes; what stays round the enemy is lento's.
+      e.pop(h, 1.6, 0.22, { rosin: true, a: 0.85 }); e.pop(h, 2.3, 0.4, { hot: 0, a: 0.35, pal: "lento" });
+      e.ring(h, 0.2, 1.15, 0.2, { w: 0.06, a: 0.95, pal: "lento" });
       e.blast(h, 1, dir);
       e.tempo(K.foe, false);
       for (let i = 0; i < 7; i++) {
         const v = V(rand(-1, 1), rand(0.4, 1.3), rand(-1, 1)).normalize().multiplyScalar(rand(2.6, 4.6)).addScaledVector(dir, rand(0.5, 2));
-        e.loose(h, v, rand(0.3, 0.44), rand(0.6, 0.85), { g: -0.5, drag: 3.6 });
+        e.loose(h, v, rand(0.3, 0.44), rand(0.9, 1.15), { g: -0.5, drag: 3.6, pal: "lento" });
       }
-      e.motes(h, { n: 16, spd: 6, vy: 1, up: 0.6, life: 0.35, grav: 2 });
+      e.motes(h, { n: 16, spd: 6, vy: 1, up: 0.6, life: 0.6, grav: 2 });
       K.hop(0.12);
     } else if (s.kind === "wall") {
       const n = wallNormal();
-      e.pop(h, 1.8, 0.18, { rosin: true });
-      e.onWall(h, n, { r0: 0.2, r1: 0.95, rings: 1, dur: 0.6, grow: 0.22, staff: 1 });
+      e.pop(h, 1.8, 0.22, { rosin: true });
+      e.onWall(h, n, { r0: 0.2, r1: 0.95, rings: 1, dur: 0.9, grow: 0.22, staff: 1 });
       e.blast(h, 0.8, n);
       for (let i = 0; i < 4; i++) {
         const v = n.clone().multiplyScalar(rand(1.8, 3.2)).add(V(rand(-1.2, 1.2), rand(1.4, 2.6), rand(-1.2, 1.2)));
-        e.loose(h, v, rand(0.28, 0.38), rand(0.75, 0.95), { g: 7, drag: 1.2, floor: true, spin: rand(-6, 6) });
+        e.loose(h, v, rand(0.28, 0.38), rand(1.05, 1.3), { g: 7, drag: 1.2, floor: true, spin: rand(-6, 6) });
       }
-      e.motes(h, { n: 10, spd: 5, dx: n.x, dz: n.z, cone: 0.8, vy: 1, life: 0.3, grav: 4 }); e.dust(h, 8);
+      e.motes(h, { n: 10, spd: 5, dx: n.x, dz: n.z, cone: 0.8, vy: 1, life: 0.55, grav: 4 }); e.dust(h, 8);
     } else {
-      const c = chest(K.ally), a = K.ally.position;
-      e.pop(c, 1.6, 0.35, { hot: 0.1, a: 0.55 });
-      e.ring(c, 0.95, 0.2, 0.2, { w: 0.05, a: 0.7 });
+      const c = chest(K.ally);
+      e.pop(c, 1.6, 0.45, { hot: 0.1, a: 0.6, pal: "tempo" });
+      e.ring(c, 0.95, 0.2, 0.22, { w: 0.05, a: 0.8, pal: "tempo" });
       e.tempo(K.ally, true);
-      for (let i = 0; i < 3; i++) e.loose(c.clone().add(V((i - 1) * 0.35, 0.3 + i * 0.12, 0)), V((i - 1) * 0.25, 1.5, 0), 0.32, 0.9, { g: 0, drag: 1.2, spin: 0, rot: -0.15, sway: 0.12, delay: i * 0.07 });
+      for (let i = 0; i < 3; i++) e.loose(c.clone().add(V((i - 1) * 0.35, 0.3 + i * 0.12, 0)), V((i - 1) * 0.25, 1.5, 0), 0.32, 1.25, { g: 0, drag: 1.2, spin: 0, rot: -0.15, sway: 0.12, delay: i * 0.07, pal: "tempo" });
     }
   },
 };
+const _p = V();
 // A soft violet halo strip under a trail (a beam with a wide glow, no noise).
 const STREAK_STRIP = `uniform float uGain,uFade; ${PALU} varying vec2 vUv; ${NOISE}
 void main(){ float u=1.0-vUv.y; float a=abs(vUv.x-0.5)*2.0;
@@ -560,13 +608,13 @@ const take = (style, o) => (() => {
 
 K.kit("trill", {
   name: "Trill", body: BODY, pal: PAL,
-  note: "Язык Трилла: музыка, сыгранная быстро. Королевский фиолетовый бархат, слоновая кость, глянцевый чёрный хитин, розовое золото; ядро ноты — канифоль (content: visual.core #f3e2a8, glow #9b5cff). Рядом с холодным фиолетовым и хромом Джаны его фиолетовый тёплый: горячий тон — канифоль и слоновая кость, никогда не её бело-голубой; его формы круглые и ритмичные, у неё — ромбы и блики. Каждый вариант играет три выстрела по кругу: во врага, в каменную стену и в союзника (Note останавливается на союзнике и снимает 0,25 с с его кулдаунов — тот же выстрел, но читается как подарок, а не удар).",
+  note: "Язык Трилла утверждён по варианту A: музыка, сыгранная быстро. Ноты (восьмая и пара) из глянцевого чёрно-фиолетового хитина с канифольным светом, нотный стан, кольца звука, маленькие взрывы магии. Его цвета: фиолетовый #9b5cff, глубокий #4a22a8, сирень #d9c4ff, тёплая слоновая кость #fff6ea; канифоль #f3e2a8 → розовое золото #c98f6b для горячих ядер и искр. Рядом с холодным фиолетовым Джаны его фиолетовый тёплый, формы круглые и ритмичные. То, что он делает с кулдаунами, рисуется цветом статуса: время добавлено врагу — lento #5c7a99, время снято с союзника — tempo #b06bff (обычное смешивание: аддитивный бледный цвет на светлом полу выгорает в белый). На полу под телом ничего; всё гаснет плавно. Варианты B и C оставлены для сравнения.",
   takes: {
     eighth: take(eighth, {
-      letter: "A", name: "Note · A «Восьмая» (выбран)", short: "A · Восьмая",
-      neu: "Выбран, доработка 1. Замах: в руке из искр собирается восьмая (глянцевый чёрно-фиолетовый хитин, канифольный свет по краю). Выпуск: вспышка канифоли, тонкое кольцо, две полупрозрачные маленькие ноты отлетают назад, вниз осыпается канифольная пыль. Полёт: восьмая покачивается, за ней раскрывается нотный стан (пять линий, волна привязана к пути); каждые 1,5 м слетает маленькая нота (полупрозрачная, разного размера, не больше прежнего) и всплывает. Враг: вспышка, быстрое кольцо (0,2 с), мини-взрыв магии (искры-штрихи лиловые и канифольные, россыпь частиц, несколько повисших огоньков), семь нот разлетаются вверх; по телу врага вниз сползает полоса нотного стана и оседают лиловые искры: его кулдауны отяжелели на 0,25 с. Стена: стан отпечатывается на камне, кольцо расходится быстрее (0,22 с) и гаснет, стан остаётся; мини-взрыв поменьше, ноты отскакивают и падают. Союзник: кольцо сжимается к нему, по телу вверх поднимается золотая полоса стана и канифольные искры: его кулдауны ускорены; три ноты поднимаются над головой. Кругов на полу под ногами нет.",
+      letter: "A", name: "Note · A «Восьмая» (утверждён)", short: "A · Восьмая",
+      neu: "Утверждён (стиль и палитра всего кита). Замах: в руке из искр собирается восьмая (глянцевый чёрно-фиолетовый хитин, канифольный свет по краю). Выпуск: вспышка канифоли, тонкое кольцо, две полупрозрачные ноты отлетают назад, вниз осыпается канифольная пыль. Полёт: восьмая покачивается, за ней раскрывается нотный стан; каждые 1,5 м слетает маленькая полупрозрачная нота случайного размера и всплывает. Враг: вспышка канифоли, быстрое кольцо (0,2 с) и мини-взрыв магии; кольцо, ноты, полоса стана по телу (вниз) и оседающие искры в цвете lento (#5c7a99): его кулдауны отяжелели на 0,25 с. Стена: стан отпечатывается на камне, кольцо расходится за 0,22 с, мини-взрыв, ноты отскакивают и падают. Союзник: кольцо, полоса стана по телу (вверх), искры и три ноты в цвете tempo (#b06bff): его кулдауны ускорены. Кругов на полу нет. Всё гаснет плавно, жизни нот и частиц на 0,2–0,4 с дольше.",
       parts: "Ноты: два рисунка (♪, ♫) на холсте 256², инстанс-билборды (тело — обычное смешивание, свечение — аддитивное). Стан: полоса-шейдер на выстрел. Кольца: инстанс-билборды и пол/стена с тёмной подложкой.",
-      cost: "Лёгкий: ~9 инстанс-вызовов на всех, 2 полосы на выстрел, ~10 нот и ~25 частиц на попадание. Две текстуры 256².",
+      cost: "Лёгкий: каждая часть одного вида и цвета — один инстанс-вызов (пустые не рисуются); обе ноты в одном атласе 512×256; полосы, отпечатки на стене и следы — в пулах, создаются один раз; частицы — в общем облаке, с постоянной скоростью в секунду. На попадание не создаётся ни одного меша, материала или текстуры: в превью 13 программ, 31 геометрия и 3 текстуры держатся неизменными круг за кругом.",
       summary: "Летит сама нота ♪, за ней раскрывается нотный стан; попадание рассыпает ноты",
     }),
     fork: take(fork, {

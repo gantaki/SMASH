@@ -88,5 +88,27 @@ already empty. Ritardando: the arms raised high and wide, then thrown out ahead,
 strikes are in `characters.ts`.
 
 He has a portrait, a tile and painted icons for Note, Flutter, Allegro and the Fork (Aria, Tacet and Ritardando borrow
-placeholders); no Spine or code effects, sounds (he borrows other champions') or voice of his own. Palette:
+placeholders); no sounds (he borrows other champions') or voice of his own. Palette:
 [`ART_STYLE.md` §3](../ART_STYLE.md).
+
+**Effects.** The owner approved his effect language and palette from the Note's preview (take A, «Восьмая»,
+`tools/vfx-preview/kits/trill.js`); the rest of his kit is built in it. None is in the game yet: the view still draws
+the plain core and rings.
+
+- *Music played fast.* A note is a drawn note (an eighth, or two beamed), glossy black-violet chitin lit with rosin
+  along its inner edge; the stave (five lines) opens behind what he throws and is printed where it strikes stone;
+  rings of sound; a small burst of magic where something strikes (sparks streaking out, a spray of motes, a few that
+  hang). His shapes are round and rhythmic, never Jana's diamonds and glints.
+- *His colours.* Violet `#9b5cff` with deep `#4a22a8`, lilac `#d9c4ff`, warm ivory `#fff6ea` as the hot tone; rosin
+  `#f3e2a8` to rose gold `#c98f6b` for hot cores, flashes and the sparks. His violet is warm where Jana's is cold.
+- *Time in the statuses' colours.* What he does to a body's cooldowns is drawn in the colour of the status that does
+  the same: time put on (an enemy) in `lento`'s `#5c7a99`, time taken off (a friend) in `tempo`'s `#b06bff`
+  (`statuses.ts`), whether a Note moves the clock or the status is put on. Time on a body's buttons is a band of the stave
+  sliding along it, down an enemy (weighed down) and up a friend (hurried along), with motes sinking or rising, and
+  notes in the same colour. These parts are in normal blend: additive light of a pale status colour burns to white on
+  the arena's floor.
+- *Nothing on the floor under a body*, and nothing ends at once: every note, spark and ring fades out softly over the
+  last part of its life.
+- *Cost.* Every part of a kind and palette is one instanced draw (both notes share one 512×256 atlas); bands, wall
+  prints and trails are pooled and made once; particles go to the shared cloud at a rate per second. Nothing is made
+  per hit, so nothing compiles mid-fight (`docs/PERFORMANCE.md`).
