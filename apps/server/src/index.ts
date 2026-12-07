@@ -6,7 +6,7 @@
 // - `/metrics` on METRICS_PORT (an internal port, not the public one): Prometheus metrics, scraped by Fly.io into its
 //   Grafana (fly.toml's [metrics]; the dashboard is tools/grafana/smash-server.json).
 
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { createServer } from "node:http";
 import { monitorEventLoopDelay } from "node:perf_hooks";
@@ -56,6 +56,14 @@ const game = new GameServer({
   randomInt: (n) => randomInt(Math.max(1, Math.min(n, 2 ** 48 - 1))),
   random: () => randomInt(2 ** 30) / 2 ** 30,
   makePeer: udp ? (id, signals) => new ServerPeer(id, udp, signals) : undefined,
+  now: () => Date.now(),
+  schedule: (ms, fn) => {
+    const id = setTimeout(fn, ms);
+    return () => clearTimeout(id);
+  },
+  newToken: () => randomBytes(18).toString("base64url"),
+  // One JSON line per event: Fly's log viewer (`fly logs`) and Grafana's Loki can filter on the fields.
+  log: (event, fields) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...fields })),
   // The loop beats only while matches run: an idle server does nothing, and the platform can suspend it.
   onMatchesChanged: (count) => {
     if (count > 0 && !loop) {
@@ -88,10 +96,14 @@ const EVENT_LOOP_SAMPLE_MS = 10;
 const eventLoopDelay = monitorEventLoopDelay({ resolution: EVENT_LOOP_SAMPLE_MS });
 eventLoopDelay.enable();
 const byPath = (r: Record<"udp" | "tcp", number>) => (["udp", "tcp"] as const).map((path) => [{ path }, r[path]] as const);
-metrics.add(new Collected("smash_players", "Players connected: in a running match over udp or tcp, or not in one (lobby)", () => {
+metrics.add(new Collected("smash_players", "Players: in a running match over udp or tcp, not in one (lobby), or dropped with their seat held (away)", () => {
   const p = game.playerPaths();
-  return [[{ path: "udp" }, p.udp], [{ path: "tcp" }, p.tcp], [{ path: "lobby" }, p.lobby]];
+  return [[{ path: "udp" }, p.udp], [{ path: "tcp" }, p.tcp], [{ path: "lobby" }, p.lobby], [{ path: "away" }, p.away]];
 }));
+metrics.add(new Collected("smash_player_drops_total", "Players whose connection dropped in a room (seat held), came back to it (resumed), or did not in time (expired)", () => {
+  const r = game.totals().returns;
+  return [[{ outcome: "dropped" }, r.dropped], [{ outcome: "resumed" }, r.resumed], [{ outcome: "expired" }, r.expired]];
+}, "counter"));
 metrics.add(new Collected("smash_rooms", "Open rooms", () => game.stats().rooms));
 metrics.add(new Collected("smash_matches", "Matches in progress", () => game.stats().matches));
 metrics.add(new Collected("smash_matches_started_total", "Matches started", () => game.totals().started, "counter"));
@@ -172,6 +184,8 @@ http.on("upgrade", (req, socket, head) => {
 
 // Dead connections (a phone that lost its signal) are found by ping, so they do not hold a room or subscriptions.
 const alive = new WeakSet<WebSocket>();
+/** Connections the heartbeat gave up on: their close is logged as such. */
+const timedOut = new WeakSet<WebSocket>();
 const watch = (ws: WebSocket) => {
   alive.add(ws);
   ws.on("pong", () => alive.add(ws));
@@ -180,6 +194,7 @@ const heartbeat = setInterval(() => {
   for (const server of [relayWss, playWss]) {
     for (const ws of server.clients) {
       if (!alive.has(ws)) {
+        timedOut.add(ws);
         ws.terminate();
         continue;
       }
@@ -218,7 +233,7 @@ playWss.on("connection", (ws) => {
   ws.on("message", (data, isBinary) => {
     if (!isBinary) player.receive(String(data));
   });
-  ws.on("close", () => player.close());
+  ws.on("close", (code) => player.close({ code, heartbeat: timedOut.has(ws) }));
   ws.on("error", () => ws.terminate());
 });
 

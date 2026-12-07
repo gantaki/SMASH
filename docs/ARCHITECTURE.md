@@ -155,13 +155,17 @@ rooms' signaling relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)), on Fly.
 - **One match per room** (`match.ts`): the sim at 60 Hz on a real-time clock, a snapshot stream per player, the
   loading handshake (the fight starts when both have loaded, or after 30 s). A player leaving stops the match. The
   loop runs only while a match does, so an idle machine sleeps.
+- **A dropped connection** ([ADR 0055](adr/0055-reconnect-to-a-held-seat.md)): the seat is held for 30 s, the match
+  going on; the client reconnects by itself and shows its token (`resume`), from memory or, after a reload, from the
+  tab's `sessionStorage` (`apps/client/src/net/reconnect.ts`, `serverLink.ts`). Each drop, return and seat given up is
+  a JSON line in the server's log, with the close code, the heartbeat and the client's own report of the drop.
 - **Transport** (`game.ts`, `peer.ts`): a WebSocket per player at `/play` for the room and control
   (`packages/protocol/src/server.ts`); commands and snapshots on two WebRTC data channels over one UDP port (3478),
   or on the WebSocket until they open or where they never do. The HUD tags the path (UDP, TCP, P2P).
 - **Relay** (`relay.ts`) at `/nostr`; `/health` for the platform.
 - **Metrics** (`metrics.ts`): Prometheus at `/metrics` on `METRICS_PORT` (9091 on Fly), into Fly's Grafana; dashboard
   `tools/grafana/smash-server.json`.
-- Not yet: reconnecting to a match in progress, a second region, a binary codec.
+- Not yet: a second region, a binary codec.
 
 ## Bots
 

@@ -135,7 +135,7 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
 
 - 2v2 online is two players against two bots ([ADR 0017](adr/0017-online-coop-vs-bots.md)). Next: 2v2 between
   people, 3v3, picking the ally's and the opponents' champions instead of drawing them.
-- Not built ([ADR 0051](adr/0051-authoritative-server.md)): reconnecting to a match in progress, a second region
+- Not built ([ADR 0051](adr/0051-authoritative-server.md)): a second region
   (rooms in a shared store, or a code that names its region), a binary codec, lag compensation if it is needed.
 - The P2P rooms: two players behind strict NATs need a TURN relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)).
 

@@ -50,7 +50,8 @@ on an unreliable, unordered WebRTC data channel for this reason.
   server's. Both players play at their own round trip to Frankfurt; nobody plays at zero.
 - Two friends far from Frankfurt and close to each other may have had a lower ping P2P. A second region would need the
   rooms in a shared store or a room code that names its region; not now.
-- A dropped WebSocket ends the player's part in the match (no reconnect yet), as a dropped peer did.
+- A dropped WebSocket ended the player's part in the match (no reconnect yet), as a dropped peer did. Replaced by
+  [ADR 0055](0055-reconnect-to-a-held-seat.md): the seat is held for 30 s and a token takes it back.
 - Messages are JSON on every path; a binary codec (§5.6's "binary codecs in M2") is still open and would cut the
   snapshots' size, not their latency.
 - No lag compensation: a shot is decided where the target is on the server. Prediction hides the shooter's own delay.

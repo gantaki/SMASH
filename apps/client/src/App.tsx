@@ -23,6 +23,7 @@ import { EndScreen } from "./ui/EndScreen.tsx";
 import { loadImages } from "./ui/images.ts";
 import { LoadingScreen } from "./ui/LoadingScreen.tsx";
 import { MatchLoading } from "./ui/MatchLoading.tsx";
+import { NetBanner } from "./ui/NetBanner.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
 import { PauseMenu } from "./ui/PauseMenu.tsx";
 import { TrainingPanel } from "./ui/TrainingPanel.tsx";
@@ -440,6 +441,10 @@ export function App() {
 
       {screen !== "menu" && load.gone && <Chat lines={chat} enabled={!paused && !(isOnlineMatch && opponentLeft)} teamChannel={hasTeamMate} onSend={sendChat} />}
 
+      {screen === "game" && isOnlineMatch && !opponentLeft && (
+        <NetBanner reconnecting={online.reconnecting} awayUntil={online.opponent?.awayUntil} coop={coop} />
+      )}
+
       {loading && <LoadingScreen champion={champion} audio={audio} warmup={warmup} onReveal={reveal} onDone={endLoading} />}
 
       {screen === "game" && !load.gone && !(isOnlineMatch && opponentLeft) && (
@@ -506,8 +511,18 @@ export function App() {
       {screen === "game" && isOnlineMatch && opponentLeft && (
         <div className="screen">
           <div className="panel small">
-            <h1>{coop ? t("Team-mate disconnected") : t("Opponent disconnected")}</h1>
-            <p className="sub">{coop ? t("The connection to the team-mate was lost.") : t("The connection to the opponent was lost.")}</p>
+            {online.transport === "server" && online.error ? (
+              // Our own connection to the server is gone (it could not be taken back): not the other player's.
+              <>
+                <h1>{t("Disconnected from the game server")}</h1>
+                <p className="sub">{t(online.error.text, online.error.vars)}</p>
+              </>
+            ) : (
+              <>
+                <h1>{coop ? t("Team-mate disconnected") : t("Opponent disconnected")}</h1>
+                <p className="sub">{coop ? t("The connection to the team-mate was lost.") : t("The connection to the opponent was lost.")}</p>
+              </>
+            )}
             <div className="row">
               <button className="go" onClick={toMenu}>
                 {t("Back to menu")}

@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { RESUME_GRACE_MS } from "@smash/protocol";
+import { SILENCE_MS, SilenceWatch, forgetSeat, loadSeat, reconnectDelay, saveSeat, withinGrace, type SeatStorage } from "./reconnect.ts";
+
+function memoryStorage(): SeatStorage {
+  const m = new Map<string, string>();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+}
+
+describe("reconnecting to the game server", () => {
+  it("tries at once, then backs off to a few seconds", () => {
+    expect(reconnectDelay(0)).toBe(0);
+    expect(reconnectDelay(1)).toBeGreaterThan(0);
+    expect(reconnectDelay(50)).toBe(reconnectDelay(4));
+    expect(reconnectDelay(50)).toBeLessThanOrEqual(3000);
+  });
+
+  it("tries only while the server holds the seat", () => {
+    expect(withinGrace(1000, 1000 + RESUME_GRACE_MS - 1)).toBe(true);
+    expect(withinGrace(1000, 1000 + RESUME_GRACE_MS)).toBe(false);
+  });
+
+  it("calls a connection dead after a silence of running, shown time only", () => {
+    const watch = new SilenceWatch(0);
+    let t = 0;
+    const run = (ms: number, shown = true) => {
+      let dead = false;
+      for (const end = t + ms; t < end; ) {
+        t += 1000;
+        dead ||= watch.check(t, shown);
+      }
+      return dead;
+    };
+    expect(run(SILENCE_MS - 1000)).toBe(false);
+    watch.heard(t);
+    expect(run(SILENCE_MS)).toBe(false);
+    expect(run(2000)).toBe(true);
+    // Hidden, nothing is judged; a page that stalled for a minute is not dead for it either.
+    const hidden = new SilenceWatch(0);
+    t = 0;
+    for (let i = 1; i <= 30; i++) expect(hidden.check(i * 1000, false)).toBe(false);
+    const stalled = new SilenceWatch(0);
+    expect(stalled.check(60_000, true)).toBe(false);
+    expect(stalled.check(61_000, true)).toBe(false);
+  });
+
+  it("keeps the seat for its own room only, until forgotten", () => {
+    const s = memoryStorage();
+    expect(loadSeat("ABCD", s)).toBeNull();
+    saveSeat({ token: "t0k", code: "ABCD" }, s);
+    expect(loadSeat("ABCD", s)).toEqual({ token: "t0k", code: "ABCD" });
+    expect(loadSeat("WXYZ", s)).toBeNull();
+    forgetSeat(s);
+    expect(loadSeat("ABCD", s)).toBeNull();
+    s.setItem("smash.seat", "{broken");
+    expect(loadSeat("ABCD", s)).toBeNull();
+  });
+});

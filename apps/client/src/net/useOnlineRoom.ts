@@ -46,6 +46,8 @@ export interface OnlinePlayer {
   name: string;
   champion: ChampionId;
   ready: boolean;
+  /** Its connection dropped: the server holds its seat until then (performance.now(), ms). Server rooms only. */
+  awayUntil?: number;
 }
 
 /** In a duel the host plays team 0 and the guest team 1; in co-op both play team 0. */
@@ -486,6 +488,8 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     setPingListener,
     setChatListener,
     sendChat,
+    /** Our connection to the game server dropped and is being taken back (server rooms only, ADR 0055). */
+    reconnecting: false as boolean,
     /** What carries the room: a direct WebRTC connection between the players, or the game server (useServerRoom.ts). */
     transport: "p2p" as "p2p" | "server",
   };
