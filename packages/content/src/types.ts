@@ -1001,16 +1001,20 @@ export interface MeltAbility extends AbilityCommon {
 }
 
 /**
- * Names the enemy champion nearest the aim point among those the caster's side sees within `range`, and raises an
- * effigy of it `distance` meters in front of the caster: a solid body of `radius` with `hp` health that nothing moves,
- * standing for `duration`. What the caster's side does to the effigy is done to the victim where it stands: `share`
- * of the damage, every status, every shove and pull as the same displacement. The victim's side breaks the effigy by
- * hitting it, and the victim feels nothing of that. It ends with its time or its health, and when the victim or the
- * caster dies. With nobody to name it does not start (ADR 0033).
+ * Raises an effigy `distance` meters in front of the caster, toward the aim: a solid body of `radius` with `hp`
+ * health that nothing moves, standing for `duration`. It stands for one enemy champion at a time, its victim: the
+ * nearest one within `link` meters of it that the caster's side sees. Every tick it looks again: a victim that walks
+ * further off is free, one that walks back in is taken again, and a nearer enemy takes its place. A victim that goes
+ * under a veil within reach stays taken; one lost in the fog (out of sight, in tall grass) is let go. What the
+ * caster's side does to the effigy is done to the victim where it stands: `share` of the damage, every status, every
+ * shove and pull as the same displacement; with no victim it carries nothing, and its own side's shots pass through
+ * it. The victim's side breaks the effigy by hitting it, and the victim feels nothing of that. It ends with its time
+ * or its health, and when the caster dies. With nobody to take where it would rise, it does not start (ADR 0033).
  */
 export interface EffigyAbility extends AbilityCommon {
   kind: "effigy";
-  range: number;
+  /** How near the effigy an enemy champion has to be to be its victim (meters, from the effigy's middle to theirs). */
+  link: number;
   distance: number;
   duration: number;
   hp: number;
@@ -1371,13 +1375,15 @@ export type CompanionCommand =
       leftoverHeal?: number;
     }
   /**
-   * Flies to the point and draws a circle of `radius` on the floor under it: `closeTime` seconds to close (drawn
-   * filling: whoever walks out meanwhile is free), then it stands for `duration`. The first enemy champion that crosses
-   * its line on the ground after that, either way (walking, dashing, thrown; not leaping, flying or blinking over it),
-   * takes `onCross`, and the circle breaks: the companion leaves. It blocks nothing and hides nothing. Its owner's
-   * shot with `throughCompanion: stamp` that hits the companion lands on every enemy champion inside the circle.
+   * Candles. `count` of them are set at once, in a ring of `spread` meters round the point (up to `maxRange` away),
+   * each beside whatever solid stands there; those of the command before go out. Each is lit `armTime` after it is
+   * set and stands `duration`. Lit, the first enemy champion on the ground whose body comes within `reach` of it
+   * snuffs it: that champion takes `onSnuff`, and the candle is gone. Its owner's shot with `throughCompanion: stamp`
+   * that touches a lit candle lands on every enemy champion within `light` of it (and ends there; with nobody in its
+   * light it flies on). Enemies break a candle by hurting it; one broken or snuffed gives nobody energy for a kill
+   * and costs its owner no wait. They are the companion's unit and `count - 1` more of its kind (state.ts).
    */
-  | { kind: "circle"; maxRange: number; radius: number; closeTime: number; duration: number; onCross: OnHit }
+  | { kind: "candles"; maxRange: number; count: number; spread: number; armTime: number; duration: number; reach: number; light: number; onSnuff: OnHit }
   /**
    * A stake. Thrown to the point (it flies there over anything, in an arc, at the companion's commandSpeed) and driven
    * into the floor there: an obstacle of kind "stake" (OBSTACLES), a round post of `radius`, that stands for `duration`

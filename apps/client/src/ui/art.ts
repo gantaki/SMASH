@@ -21,7 +21,9 @@ const ABILITY_ICON_IDS = [
   // eighth: Spit Out, what his LMB is while his mouth is full.
   ...["spitball", "tongue", "bellyflop", "openwide", "bog", "tadpole", "biggulp", "spitout"],
   ...["note", "encore", "flutter", "allegro", "fermata", "tuningFork", "daCapo"],
-  ...["drip", "hexCandle", "smoke", "melt", "jinx", "snuffer", "effigy"],
+  // Tenebra's Votives have their line icon until theirs is drawn (the Snuffer's, drawn for the R they replaced, is
+  // kept in assets/art/abilities/ and unused).
+  ...["drip", "hexCandle", "smoke", "melt", "jinx", "effigy"],
   ...["quickFeather", "pincer", "switch", "fakeOut", "lure", "double", "mirrors"],
   ...["paperDart", "crease", "slip", "pleat", "paperFrog", "crane", "foldOver"],
   ...["fang", "dragline", "pounce", "backflip", "silkspray", "stake", "frenzy"],

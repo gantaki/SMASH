@@ -42,3 +42,17 @@ Three shapes were weighed.
 - Code that walks `state.units` for companions meets one more of them while it stands, in `cover`: bots take it for something to slam an enemy into (it is), `moveForced` slams a body into it; the slam's structure damage breaks wax when the victim's side threw the body, and is dropped when the owner's side did.
 - A hit on a team's own unit is possible for the first time. Anything written as "for every target: enemy" keeps working, because the effigy never reaches the code behind `applyOnHit`; anything that reads `target.team` before calling it would be wrong for an effigy.
 - The client draws it as a companion with its own model (`CompanionView` kind `effigy`), a health bar like a companion's, and a thread to its victim that is not drawn into the fog.
+
+## Amended: the victim is whoever stands near the wax (December 2026)
+
+The owner's call, to take the strength out of the ultimate: the doll no longer names its victim once, when it rises.
+It stands for **the nearest enemy champion within `link` meters of it (6) that its side sees**, and looks again every
+tick (`effigyTakes` in `companions.ts`): a victim that walks further off is let go, one that walks back in is taken
+again, a nearer enemy takes its place, and a victim's death leaves it standing for nobody rather than ending it. A
+veil does not loosen the hold on a victim already taken (`visibleTo` with `throughVeil`), the fog does: out of sight
+or in tall grass, the victim is let go. Each change is an `effigy` event of phase `link` (victim -1: nobody).
+
+While it stands for nobody it carries nothing: `hittables` leaves it out for its own side, so her shots fly through
+it; it is still solid, still breakable by the other side. It rises `distance` in front of her toward her aim, and the
+press is refused when nobody would be taken there (`effigyVictim`). The thread and a faint ring of its link are drawn
+round it. Not done: the doll does not tell a Double from the champion; it holds only champions.

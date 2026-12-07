@@ -29,7 +29,7 @@ import {
   removeObstacle,
   targetPos,
 } from "./combat.ts";
-import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy } from "./companions.ts";
+import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes } from "./companions.ts";
 import { bigGulp, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import type { DenyReason } from "./events.ts";
@@ -234,22 +234,12 @@ const ownAction = (u: ChampionUnit): boolean =>
   !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.heave || u.yank) || u.recovery > 0;
 
 /**
- * Whom an effigy raised now would stand for (EffigyAbility): of the enemy champions the caster's side sees within the
- * ability's range, the one nearest the aim point. Null with nobody to name: the ability does not start then.
+ * Whom an effigy raised now would stand for (EffigyAbility): where it would rise, toward `aim`, the nearest enemy
+ * champion within its link that the caster's side sees (effigyTakes). Null with nobody to take: the ability does not
+ * start then.
  */
 export function effigyVictim(state: MatchState, u: ChampionUnit, a: AbilityOf<"effigy">, aim: { x: number; z: number } = u.aim): ChampionUnit | null {
-  let best: ChampionUnit | null = null;
-  let bestD = Infinity;
-  for (const c of champions(state)) {
-    // (On the field: one held in a mouth is seen through its holder, and stands where the holder does.)
-    if (c.team === u.team || !onField(c) || Math.hypot(c.x - u.x, c.z - u.z) > a.range || !seenBy(state, u, c)) continue;
-    const d = Math.hypot(c.x - aim.x, c.z - aim.z);
-    if (d < bestD) {
-      bestD = d;
-      best = c;
-    }
-  }
-  return best;
+  return effigyTakes(state, u.team, effigySpot(state, u, a, aim), a.link);
 }
 
 /**
@@ -1038,14 +1028,13 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   effigy(ctx, u, a) {
-    const victim = effigyVictim(ctx.state, u, a);
-    if (!victim) {
-      // Whoever was to be named is gone (dead, or out of sight) by the end of the wind-up: nothing rises, and the
-      // energy is not spent.
+    if (!effigyVictim(ctx.state, u, a)) {
+      // Whoever was to be taken is gone (dead, out of sight, out of reach) by the end of the wind-up: nothing rises,
+      // and the energy is not spent.
       if (a.energyCost) u.energy = Math.min(rules.energy.max, u.energy + a.energyCost);
       return;
     }
-    raiseEffigy(ctx, u, a, victim);
+    raiseEffigy(ctx, u, a);
   },
 
   encore(ctx, u, a, slot) {

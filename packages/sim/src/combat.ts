@@ -14,7 +14,7 @@ import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { contactAt, coverContact, shoveImpacts } from "./solids.ts";
-import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, championById, companionOf, creditOf, enemiesOf, isCandle, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -85,10 +85,10 @@ export const controllable = (u: Unit): boolean => !u.dead && u.inside < 0 && !is
 
 /**
  * Units that can be shoved, dragged or carried right now: controllable, not floating or up on a perch, and not held
- * overhead by somebody. An effigy is never moved.
+ * overhead by somebody. An effigy is never moved, nor a candle set on the floor.
  */
 export const movable = (u: Unit): boolean =>
-  controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && !hasStatus(u, "perch") && u.forced?.kind !== "carry";
+  controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && !(u.kind === "companion" && u.mode === "candle") && !hasStatus(u, "perch") && u.forced?.kind !== "carry";
 
 /**
  * Whatever is carrying a champion ends, with no landing and no payoff: a shove or a drag, a leap, a charge, a scurry,
@@ -364,15 +364,17 @@ function fakeOutHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
 }
 
 function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefined): void {
+  // A candle (the `candles` command) is wax: put out, it costs its owner no wait and earns nobody a kill.
+  const wax = isCandle(ctx.state, c);
   c.hp = 0;
   c.dead = true;
   c.inside = -1;
   clearStatuses(c);
-  c.respawn = rules.companion.respawn;
+  c.respawn = wax ? 0 : rules.companion.respawn;
   c.forced = null;
   c.target = -1;
   ctx.events.push({ t: "companionDeath", unit: c.id, killer: credit?.id ?? -1 });
-  if (credit && credit.team !== c.team) {
+  if (credit && credit.team !== c.team && !wax) {
     addEnergy(credit, rules.companion.killEnergy);
     ctx.events.push({ t: "energy", unit: credit.id, amount: rules.companion.killEnergy });
   }
@@ -900,12 +902,13 @@ export function removeObstacle(ctx: Ctx, o: Obstacle): void {
 // ---------- area helpers ----------
 
 /**
- * Everything `team` can damage: living enemy champions and companions on the field (not inside another unit), plus the orb. And its own side's effigy: what
- * the team does to that is done to the enemy it stands for (hitEffigy).
+ * Everything `team` can damage: living enemy champions and companions on the field (not inside another unit), plus the orb. And its own side's effigy
+ * while it stands for somebody: what the team does to that is done to the enemy it stands for (hitEffigy). One that
+ * stands for nobody carries nothing: its own side's shots pass through it.
  */
 export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
   // A champion in its immaterial frames is not there to be hit (ADR 0047): a shot flies on through it.
-  const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || isEffigy(u)) && !isImmaterial(u));
+  const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || (isEffigy(u) && u.kind === "companion" && u.target >= 0)) && !isImmaterial(u));
   if (ctx.state.orb.alive) list.push("orb");
   return list;
 }

@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { STATUSES, getChampion, lanternMoth, moon, snuffer, type Ability, type AbilitySlot, type Champion } from "@smash/content";
+import { STATUSES, getChampion, lanternMoth, moon, votive, type Ability, type AbilitySlot, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
@@ -2050,6 +2050,13 @@ export class ChampionView {
 /** How fast the Anchor settles into a new lay (1/s). */
 const ANCHOR_SETTLE = 16;
 
+/** How strongly a votive's reach is drawn while it is being lit, and once it is lit. */
+const VOTIVE_RING_UNLIT = 0.25;
+const VOTIVE_RING_LIT = 0.75;
+/** How strongly an effigy's link ring is drawn while it holds nobody, and while it holds somebody. */
+const LINK_RING_IDLE = 0.25;
+const LINK_RING_HELD = 0.6;
+
 export class CompanionView {
   readonly root = new THREE.Group();
   private readonly body = new THREE.Group();
@@ -2076,10 +2083,12 @@ export class CompanionView {
   private readonly wings: THREE.Object3D[] = [];
   /** The Wisp's body, drawn by its code effect. */
   private wisp?: WispBody;
-  /** A circle drawn on the floor (the Snuffer's): its line, its faint floor, and the ring that closes in on it while it closes. */
-  private circle?: { line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; floor: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; closing: THREE.Mesh };
+  /** A votive's reach drawn on the floor round it: faint while it is unlit. */
+  private reachRing?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** An effigy's thread along the floor to the champion it stands for (tether). */
   private thread?: THREE.Mesh;
+  /** An effigy's link drawn on the floor round it: brighter while it holds somebody. */
+  private linkRing?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** A stake in flight: what turns it end over end, and where it was thrown from (seen first), for its arc. */
   private spinner?: THREE.Group;
   private thrownFrom: { x: number; z: number } | null = null;
@@ -2136,37 +2145,24 @@ export class CompanionView {
       body.add(this.halo);
       body.position.y = 1.8;
       this.addLightDisc();
-    } else if (kind === "snuffer") {
-      // A candle snuffer on moth wings: a pewter bell hanging mouth down from a short handle with a ring, two small
-      // pale wings, an ember inside the bell. The circle it draws is on the floor under it (update).
+    } else if (kind === "votive") {
+      // A votive: a squat stub of ivory wax in its own little pool, a dark wick, and a flame that is lit when the
+      // candle is (update). Round it on the floor, its reach: a body that comes inside snuffs it.
       const { M, add } = builder(body, this.mats);
-      const pewter = M(0x7d7f86);
       const wax = M(0xf3e3b3);
-      add(G.cone, pewter, 0, 0, 0, [0.2, 0.3, 0.2]);
-      add(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6), pewter, 0, 0.28, 0);
-      add(new THREE.TorusGeometry(0.06, 0.018, 6, 10), pewter, 0, 0.46, 0);
-      for (const sx of [-1, 1]) {
-        const wing = new THREE.Group();
-        wing.position.set(sx * 0.12, 0.12, -0.02);
-        body.add(wing);
-        add(G.sphere, wax, sx * 0.2, 0, 0, [0.22, 0.03, 0.14], wing);
-        this.wings.push(wing);
-      }
-      this.halo = new THREE.Mesh(G.sphere, basic(0xffb347, 0.9));
-      this.halo.scale.setScalar(0.07);
-      this.halo.position.y = -0.14;
+      const dark = M(0x5b4a3a);
+      add(new THREE.CylinderGeometry(0.15, 0.18, 0.34, 12), wax, 0, 0.19, 0);
+      add(new THREE.CylinderGeometry(0.24, 0.26, 0.03, 14), wax, 0, 0.015, 0);
+      add(new THREE.CylinderGeometry(0.01, 0.01, 0.07, 4), dark, 0, 0.39, 0);
+      this.halo = new THREE.Mesh(G.sphere, basic(0xffb347, 0.95));
+      this.halo.scale.set(0.055, 0.12, 0.055);
+      this.halo.position.y = 0.5;
       body.add(this.halo);
-      body.position.y = 1.8;
-      const cmd = snuffer.command;
-      const reach = cmd.kind === "circle" ? cmd.radius : 3;
-      const line = new THREE.Mesh(G.ring, basic(0xf3e3b3, 0.9, true));
-      line.scale.setScalar(reach);
-      const floor = new THREE.Mesh(G.circle, basic(0xf3e3b3, 0.08, true));
-      floor.scale.setScalar(reach);
-      const closing = new THREE.Mesh(G.ring, basic(0xffffff, 0.7, true));
-      for (const m of [line, floor, closing]) m.visible = false;
-      root.add(floor, line, closing);
-      this.circle = { line, floor, closing };
+      const cmd = votive.command;
+      this.reachRing = new THREE.Mesh(G.ring, basic(0xffb347, VOTIVE_RING_UNLIT, true));
+      this.reachRing.scale.setScalar(cmd.kind === "candles" ? cmd.reach : 1.2);
+      this.reachRing.position.y = 0.045;
+      root.add(this.reachRing);
     } else if (kind === "effigy") {
       // A wax doll the height of a champion's chest: a lump of a body, a round head with two dark eyes, stubs of arms
       // and legs, a long pin through it, standing in its own little puddle. Its thread runs along the floor (tether).
@@ -2187,7 +2183,12 @@ export class CompanionView {
       this.thread = new THREE.Mesh(G.line, basic(0xf3e3b3, 0.5, true));
       this.thread.position.y = 0.06;
       this.thread.visible = false;
-      root.add(this.thread);
+      // Its link on the floor (EffigyAbility.link): who stands inside it is the one the wax takes. Faint while it holds nobody.
+      const doll = getChampion("wick").abilities.ultimate;
+      this.linkRing = new THREE.Mesh(G.ring, basic(0xf3e3b3, LINK_RING_IDLE, true));
+      this.linkRing.scale.setScalar(doll?.kind === "effigy" ? doll.link : 6);
+      this.linkRing.position.y = 0.045;
+      root.add(this.thread, this.linkRing);
     } else if (kind === "moon" && codeOn(moon.vfx?.code, "kit")) {
       // Its body, halo and motes are drawn by its champion's module (vfx/lune/Moon.ts): only its height here.
       body.position.y = 1.8;
@@ -2486,8 +2487,9 @@ export class CompanionView {
    * An effigy's thread: drawn along the floor from where it stands to `to`, the champion it stands for; none when
    * `to` is null (the viewer does not see that champion).
    */
-  tether(to: { x: number; z: number } | null): void {
+  tether(to: { x: number; z: number } | null, holds = !!to): void {
     if (!this.thread) return;
+    if (this.linkRing) this.linkRing.material.opacity = holds ? LINK_RING_HELD : LINK_RING_IDLE;
     this.thread.visible = !!to;
     if (!to) return;
     const dx = to.x - this.root.position.x;
@@ -2620,27 +2622,18 @@ export class CompanionView {
       }
       return;
     }
-    if (this.kind === "snuffer") {
-      // Hovering on quick wingbeats over its circle. The circle is on the floor round the point it was sent to: drawn
-      // faint while it closes, with a ring closing in on its line (touching it: closed), then a full line that stands.
-      this.body.position.y = 1.8 + Math.sin(time * 4 + this.seed) * 0.08;
-      this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? 1 : -1) * Math.sin(time * 26) * 0.5));
-      const cmd = snuffer.command;
-      if (this.circle && cmd.kind === "circle") {
-        const { line, floor, closing } = this.circle;
-        const drawn = c.mode === "circle";
-        const open = Math.max(0, Math.min(1, (c.modeTime - cmd.duration) / cmd.closeTime));
-        line.visible = floor.visible = drawn;
-        closing.visible = drawn && open > 0;
-        const ox = c.tx - pose.x;
-        const oz = c.tz - pose.z;
-        floor.position.set(ox, 0.04, oz);
-        line.position.set(ox, 0.05, oz);
-        closing.position.set(ox, 0.055, oz);
-        line.material.opacity = open > 0 ? 0.2 + 0.4 * (1 - open) : 0.95;
-        floor.material.opacity = open > 0 ? 0.04 : 0.05 + 0.09 * Math.min(1, c.modeTime / cmd.duration);
-        closing.scale.setScalar(cmd.radius * (1 + 0.35 * open));
+    if (this.kind === "votive") {
+      // Set unlit: the flame grows in on its wick while it is lit, and its reach on the floor comes up with it. Lit,
+      // the flame sways (by noise, never flickering) and the reach stands full.
+      const cmd = votive.command;
+      const arm = cmd.kind === "candles" ? cmd.armTime : 0.6;
+      const k = c.mode === "candle" ? 1 - Math.min(1, Math.max(0, c.armLeft / arm)) : 0;
+      if (this.halo) {
+        this.halo.scale.set(0.055 * k, 0.12 * k, 0.055 * k);
+        this.halo.visible = k > 0.01;
+        this.halo.position.x = Math.sin(time * 2.3 + this.seed) * 0.012;
       }
+      if (this.reachRing) this.reachRing.material.opacity = k >= 1 ? VOTIVE_RING_LIT : VOTIVE_RING_UNLIT * (0.4 + 0.6 * k);
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

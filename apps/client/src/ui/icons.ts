@@ -126,8 +126,8 @@ export const ABILITY_ICONS: Record<string, string> = {
   waxSeal: '<path d="M12 3l2 2.2 3-.4.4 3L20 10l-1.6 2.6L20 15l-2.6 1.2-.4 3-3-.4L12 21l-2-2.2-3 .4-.4-3L4 15l1.6-2.4L4 10l2.6-1.2.4-3 3 .4z"/><path d="M12 8.5c1.6 1.8 2 3.2 0 5-2-1.8-1.6-3.2 0-5z"/><path d="M10 15.5h4"/>',
   // A button struck through.
   jinx: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/><path d="M12 7.5v2M12 14.5v2M7.5 12h2M14.5 12h2"/>',
-  // A candle snuffer: the bell on its hooked handle.
-  snuffer: '<path d="M3 21l8-8"/><path d="M11 13c0-5 2-8 5-9 3 1 5 4 5 9z"/><path d="M11 13h10"/>',
+  // Three stubs of candle on the floor, each with its flame.
+  votives: '<path d="M3 21h18"/><path d="M4.5 21v-6h4v6M10 21v-8h4v8M15.5 21v-6h4v6"/><path d="M6.5 12.5c1-1.2 1-2.2 0-3.3-1 1.1-1 2.1 0 3.3zM12 10.5c1-1.2 1-2.2 0-3.3-1 1.1-1 2.1 0 3.3zM17.5 12.5c1-1.2 1-2.2 0-3.3-1 1.1-1 2.1 0 3.3z"/>',
   // A doll with a pin in it.
   effigy: '<circle cx="11" cy="6" r="3"/><path d="M11 9v7M5 12h12M11 16l-4 5M11 16l4 5"/><path d="M14 10l6-6"/><circle cx="20.5" cy="3.5" r=".8"/>',
   // Atrax (line icons until his are drawn)

@@ -173,9 +173,6 @@ describe("champion content", () => {
           // He throws himself at the enemy, not the enemy away: his Grapple Stake is a wall for an ally's shove, his Silk
           // Spray slows, and his Pounce off a wall stuns.
           latch: "throws himself, not the enemy",
-          // The owner's call: a candle that threw its bearer did not fit her. She holds instead (the
-          // root of her rise, the stun of her circle, a jinx's silence), and an ally's shove gets the wall.
-          wick: "a hexer who moves nobody: she holds them for someone else's wall",
         };
         const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined;
         const cmd = c.companion!.command;
@@ -308,8 +305,8 @@ describe("champion content", () => {
           const through = a.kind === "projectile" ? a.throughCompanion : undefined;
           // A shot that knocks a mine on or sets it off needs a mine to do it to.
           if (through?.kind === "nudge" || through?.kind === "detonate") expect(c.companion!.command.kind, a.id).toBe("chase");
-          // A shot stamped on whoever a circle holds needs a companion that draws one.
-          if (through?.kind === "stamp") expect(c.companion!.command.kind, a.id).toBe("circle");
+          // A shot stamped on whoever stands in a candle's light needs candles to shoot into.
+          if (through?.kind === "stamp") expect(c.companion!.command.kind, a.id).toBe("candles");
           if (a.kind === "projectile" && a.unload) {
             // Every round left flies at once: the fan is the full drum.
             expect(a.fan?.count, a.id).toBe(a.magazine?.rounds);
@@ -550,7 +547,7 @@ const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
  * and radii, a wall's length, its shoves and how far a shove's strength falls off, a companion command's companion, a
  * status counted in metres (blind's sight). Not its EX version's: that is described on its own.
  */
-const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise", "width"]);
+const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise", "width", "spread", "light", "link"]);
 const distancesIn = (v: unknown, out: number[] = []): number[] => {
   if (Array.isArray(v)) {
     for (const x of v) distancesIn(x, out);

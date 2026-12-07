@@ -753,7 +753,11 @@ export class Fx {
       for (const m of [base, edge, fill]) m.position.z = a.distance;
       const mark = new THREE.Mesh(G.band, basic(a.color, 0.85, true));
       mark.position.y = 0.012;
-      group.add(base, edge, fill, mark);
+      // Its link (EffigyAbility.link): whoever stands inside when it rises, and after, is the one it takes.
+      const link = new THREE.Mesh(G.ring, basic(a.color, 0.35, true));
+      link.scale.setScalar(a.link);
+      link.position.set(0, 0.006, a.distance);
+      group.add(base, edge, fill, mark, link);
       this.group.add(group);
       return { group, abilityId: a.id, progress: fill, kind: a.kind, mark };
     } else if (a.kind === "foldOver") {

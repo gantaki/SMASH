@@ -829,7 +829,7 @@ export class GameView {
         if (isEffigy(u)) {
           // Its thread, to the champion it stands for: not into the fog, which would give that champion away.
           const victim = u.dead ? undefined : state.units.find((o) => o.id === u.target);
-          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !seenBy(state, me, victim)) ? this.pose(victim) : null);
+          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !seenBy(state, me, victim)) ? this.pose(victim) : null, !!victim && !victim.dead);
         }
       }
       this.wade(state, u, view.root, dt);
@@ -2434,23 +2434,27 @@ export class GameView {
           this.sound("nova", e.x, e.z, 0.6);
           break;
         }
-        case "companionCircle":
-          fx.wave(e.x, e.z, e.radius, 0xf3e3b3, e.closeTime);
+        case "candleSet": {
+          // A votive set on the floor: a puff of wax where it stands.
+          p.emit(e.x, 0.2, e.z, { n: 10, spd: 1.5, up: 1, vy: 1.5, col: WAX[0], col2: WAX[1], life: 0.4, size: 0.3, grav: 4 });
           break;
-        case "circleBreak": {
-          // The line snaps round whoever stepped over it.
-          for (let i = 0; i < 16; i++) {
-            const a = (i / 16) * Math.PI * 2;
-            p.emit(e.x + Math.cos(a) * e.radius, 0.2, e.z + Math.sin(a) * e.radius, { n: 3, spd: 2.5, up: 1, vy: 2, col: WAX[0], col2: WAX[1], life: 0.45, size: 0.34, grav: 5 });
-          }
+        }
+        case "candleSnuff": {
+          // Stepped on: the flame goes out in a spit of wax and smoke round whoever did it.
+          p.emit(e.x, 0.4, e.z, { n: 22, spd: 3, up: 1, vy: 2.2, col: WAX[0], col2: WAX[1], life: 0.5, size: 0.36, grav: 5 });
           const t = unit(e.target);
-          if (t && !this.unseen(state, t)) fx.wave(t.x, t.z, 1.4, 0xffd23f, 0.3, true);
-          this.sound("stun", e.x, e.z);
+          if (t && !this.unseen(state, t)) fx.wave(t.x, t.z, 1.2, 0xffb347, 0.3, true);
+          this.sound("fire_hit", e.x, e.z, 0.7);
           break;
         }
         case "effigy": {
           const c = unit(e.unit);
           const col = this.palette(c, state);
+          if (e.phase === "link") {
+            // It took somebody (or let go): a ripple through the wax, nothing more.
+            fx.wave(e.x, e.z, 0.9, teamHex(c?.team ?? 0), 0.25, true);
+            break;
+          }
           const h = e.phase === "rise" ? 0.3 : 0.9;
           p.emit(e.x, h, e.z, { n: e.phase === "break" ? 46 : 28, spd: e.phase === "break" ? 5 : 3, up: 0.8, vy: e.phase === "rise" ? 2.5 : 0.5, col: col[0], col2: col[1], life: 0.55, size: 0.45, drag: 2, grav: e.phase === "rise" ? 0 : 5, jit: 0.4 });
           if (e.phase === "rise") fx.wave(e.x, e.z, 1.2, teamHex(c?.team ?? 0), 0.35, true);

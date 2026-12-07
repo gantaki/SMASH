@@ -3,7 +3,7 @@
 import { ABILITY_SLOTS, arena, getChampion, rules, type AbilitySlot, type OnHit } from "@smash/content";
 import { abilityOf, chargeOf, dashVector, fire, rewindOf, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
-import { feedCompanion, launchCompanion, pushCompanion, ringCompanion, ripCompanion } from "./companions.ts";
+import { feedCompanion, launchCompanion, pushCompanion, riseAnchor, ringCompanion, ripCompanion } from "./companions.ts";
 import { flingOf, updateYank } from "./fling.ts";
 import { carried, mouthMoveFactor, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
@@ -430,7 +430,7 @@ function brace(ctx: Ctx, u: ChampionUnit): void {
 
 /**
  * Melted (MeltAbility): the time runs down, then she rises: beside her companion if it is out and near enough
- * (`companionRise`), else where she crawled to; whoever of the other side stands within reach takes the rise's touch.
+ * (`companionRise`; of her candles, the lit one nearest her cursor: riseAnchor), else where she crawled to; whoever of the other side stands within reach takes the rise's touch.
  */
 function melt(ctx: Ctx, u: ChampionUnit): void {
   const m = u.melt!;
@@ -443,9 +443,9 @@ function melt(ctx: Ctx, u: ChampionUnit): void {
   // What going under put on her lasts as long as the melt: re-formed early (MeltAbility.recastAfter), it comes off too.
   endMeltStatuses(ctx, u, m.slot, "expired");
   if (ctx.state.phase !== "fight") return;
-  const pet = a.companionRise !== undefined ? companionOf(ctx.state, u) : undefined;
-  const atCompanion = !!pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) <= a.companionRise!;
-  if (pet && atCompanion) {
+  const pet = a.companionRise !== undefined ? riseAnchor(ctx.state, u, a.companionRise) : undefined;
+  const atCompanion = !!pet;
+  if (pet) {
     const p = resolveSolid(ctx.state, pet.x, pet.z, u.radius, { skipUnitId: u.id });
     ctx.events.push({ t: "blink", unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
     u.x = p.x;

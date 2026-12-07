@@ -82,14 +82,16 @@ export function hiddenInGrass(state: MatchState, team: Team, u: Unit): boolean {
  * veiled champion must not give it away; a direct hit ends the veil). A team with nobody left on the field sees
  * everything (it is watching, not playing).
  */
-export function visibleTo(state: MatchState, team: Team, u: Unit): boolean {
+export function visibleTo(state: MatchState, team: Team, u: Unit, opts: { throughVeil?: boolean } = {}): boolean {
   if (u.team === team) return true;
   // Inside another unit (swallowed, a rider on its host): seen exactly when that one is.
   const holder = u.inside >= 0 ? unitById(state, u.inside) : undefined;
-  if (holder) return visibleTo(state, team, holder);
+  if (holder) return visibleTo(state, team, holder, opts);
   const eyes = watchers(state, team);
   if (eyes.length === 0) return true;
-  if (veiledFrom(state, team, u)) return false;
+  // `throughVeil`: as if the veil were not there (what holds on to somebody already in hand, an effigy's victim): the
+  // fog, the grass and the line of sight still count.
+  if (!opts.throughVeil && veiledFrom(state, team, u)) return false;
   if (state.roundTime < u.revealUntil || hasStatus(u, "revealed")) return true;
   if (hiddenInGrass(state, team, u)) return false;
   return eyes.some((w) => eyeSees(state, w, u, perchOf(u)));
