@@ -67,8 +67,12 @@ export interface ServerConnectionEvents {
 }
 
 export interface ServerConnectionOptions {
-  /** Come back as the player of this token (kept by a page loaded again) instead of saying hello as a new one. */
-  resumeToken?: string;
+  /**
+   * Come back as the player of this token (kept in storage: a page loaded again, a tab closed and opened again, or the
+   * menu's "Return to the match") instead of saying hello as a new one. `otherTab`: the token was kept by another tab,
+   * so it takes the seat only if its player is away (never from a page still playing).
+   */
+  resume?: { token: string; otherTab: boolean };
   /** Whether the player holds a seat (it is in a room): a lost connection is then taken back, else just closed. */
   holdsSeat(): boolean;
   /** The match the page has, 0 for none: said when the seat is taken back. */
@@ -97,7 +101,7 @@ export class ServerConnection {
   /** The seat's token: from the first welcome, or the one kept by a page loaded again. */
   private seatToken: string | null = null;
   /** The token this connection is taking a seat back with, while it does. */
-  private resuming: { token: string; fromStorage: boolean } | null = null;
+  private resuming: { token: string; fromStorage: boolean; ifAway?: boolean } | null = null;
   /** The id and token the server gave this socket in its welcome: this page's own if a resume from storage is refused. */
   private freshId = "";
   private freshToken: string | null = null;
@@ -136,9 +140,9 @@ export class ServerConnection {
     private readonly on: ServerConnectionEvents,
     private readonly opts: ServerConnectionOptions,
   ) {
-    if (opts.resumeToken) {
-      this.seatToken = opts.resumeToken;
-      this.resuming = { token: opts.resumeToken, fromStorage: true };
+    if (opts.resume) {
+      this.seatToken = opts.resume.token;
+      this.resuming = { token: opts.resume.token, fromStorage: true, ifAway: opts.resume.otherTab };
       this.report = { reloaded: true };
     }
     this.hiddenSince = document.hidden ? performance.now() : null;
@@ -287,7 +291,14 @@ export class ServerConnection {
         this.freshId = msg.playerId;
         this.freshToken = typeof msg.token === "string" ? msg.token : null;
         if (this.resuming) {
-          this.sendRaw({ t: "resume", version: PROTOCOL_VERSION, token: this.resuming.token, matchId: this.opts.matchId(), report: this.report });
+          this.sendRaw({
+            t: "resume",
+            version: PROTOCOL_VERSION,
+            token: this.resuming.token,
+            matchId: this.opts.matchId(),
+            report: this.report,
+            ...(this.resuming.ifAway ? { ifAway: true } : {}),
+          });
           return;
         }
         this.seatToken = this.freshToken;

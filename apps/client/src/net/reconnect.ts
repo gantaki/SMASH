@@ -61,53 +61,92 @@ export class SilenceWatch {
   }
 }
 
-/** The seat a page loaded again tries to take back: the token of its connection, and the room it was in. */
+/** The seat a page tries to take back: the token of its connection, the room it was in, and when it was last there. */
 export interface HeldSeat {
   token: string;
   code: string;
+  /** Wall clock (ms) when the page holding the seat was last alive: the server holds it RESUME_GRACE_MS after that. */
+  aliveAt: number;
+}
+
+/** A seat found in storage. `otherTab`: kept by another tab (or one closed), not this one. */
+export interface FoundSeat extends HeldSeat {
+  otherTab: boolean;
 }
 
 const SEAT_KEY = "smash.seat";
 
-/** Where the seat is kept: the tab's sessionStorage, which a reload and a tab the browser discarded keep. */
+/** Where a seat is kept. */
 export interface SeatStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }
 
-function browserStorage(): SeatStorage | null {
-  try {
-    return typeof sessionStorage === "undefined" ? null : sessionStorage;
-  } catch {
-    return null;
-  }
+/**
+ * The tab's own sessionStorage (a reload and a tab the browser discarded keep it), then the browser's localStorage
+ * (a tab closed and opened again, another tab): the first is this tab's seat, the second may be another's.
+ */
+export interface SeatStores {
+  tab: SeatStorage | null;
+  browser: SeatStorage | null;
 }
 
-export function saveSeat(seat: HeldSeat, storage = browserStorage()): void {
-  try {
-    storage?.setItem(SEAT_KEY, JSON.stringify(seat));
-  } catch {
-    // Storage full or refused: a reload then joins afresh.
-  }
+function browserStores(): SeatStores {
+  const get = (name: "sessionStorage" | "localStorage") => {
+    try {
+      return typeof window === "undefined" ? null : window[name];
+    } catch {
+      return null;
+    }
+  };
+  return { tab: get("sessionStorage"), browser: get("localStorage") };
 }
 
-/** The seat kept for room `code`, if any. */
-export function loadSeat(code: string, storage = browserStorage()): HeldSeat | null {
+function read(storage: SeatStorage | null): HeldSeat | null {
   try {
     const raw = storage?.getItem(SEAT_KEY);
     if (!raw) return null;
     const seat = JSON.parse(raw) as Partial<HeldSeat>;
-    return typeof seat.token === "string" && seat.token && seat.code === code ? { token: seat.token, code } : null;
+    if (typeof seat.token !== "string" || !seat.token || typeof seat.code !== "string" || typeof seat.aliveAt !== "number") return null;
+    return { token: seat.token, code: seat.code, aliveAt: seat.aliveAt };
   } catch {
     return null;
   }
 }
 
-export function forgetSeat(storage = browserStorage()): void {
-  try {
-    storage?.removeItem(SEAT_KEY);
-  } catch {
-    // Nothing kept.
+/** Keeps the seat (or says it is still alive): called while the page is in a room, and as it unloads. */
+export function saveSeat(seat: { token: string; code: string }, now = Date.now(), stores = browserStores()): void {
+  const json = JSON.stringify({ ...seat, aliveAt: now });
+  for (const storage of [stores.tab, stores.browser]) {
+    try {
+      storage?.setItem(SEAT_KEY, json);
+    } catch {
+      // Storage full or refused: a reload then joins afresh.
+    }
+  }
+}
+
+/** A seat the server may still hold (its page was alive within RESUME_GRACE_MS), this tab's first; for room `code` only, if given. */
+export function loadSeat(code: string | null = null, now = Date.now(), stores = browserStores()): FoundSeat | null {
+  for (const [storage, otherTab] of [[stores.tab, false], [stores.browser, true]] as const) {
+    const seat = read(storage);
+    if (seat && (code === null || seat.code === code) && withinGrace(seat.aliveAt, now)) return { ...seat, otherTab };
+  }
+  return null;
+}
+
+/**
+ * The seat is given up (left on purpose, or no longer held): neither this tab nor another offers it again. `token`:
+ * only that seat (another tab may have kept its own since); all of them when not given.
+ */
+export function forgetSeat(token: string | null = null, stores = browserStores()): void {
+  for (const storage of [stores.tab, stores.browser]) {
+    try {
+      if (token !== null && read(storage)?.token !== token) continue;
+      storage?.removeItem(SEAT_KEY);
+    } catch {
+      // Nothing kept.
+    }
   }
 }

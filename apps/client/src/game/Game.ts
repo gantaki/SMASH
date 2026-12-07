@@ -553,7 +553,19 @@ export class Game {
   };
 
   private get simPaused(): boolean {
-    return !this.begun || (this.isPaused && this.opts.mode !== "online");
+    return !this.begun || this.netHold || (this.isPaused && this.opts.mode !== "online");
+  }
+
+  /** Online: the match is paused for a player whose connection is lost (ADR 0055), ours or another's. */
+  private netHold = false;
+
+  /**
+   * Pauses the fight while the server does (a player away) or while our own connection is being taken back: nothing
+   * is predicted or sent meanwhile, and it goes on where the server's next snapshot says.
+   */
+  setNetHold(held: boolean): void {
+    if (this.opts.mode !== "online") return;
+    this.netHold = held;
   }
 
   /**

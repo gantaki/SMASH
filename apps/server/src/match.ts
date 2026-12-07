@@ -22,6 +22,8 @@ export interface MatchPlayerLink {
   canSendSnapshot(): boolean;
   /** The fight starts (everyone has loaded, or the wait is over). */
   sendGo(matchId: number): void;
+  /** The match is paused while a player is away, or goes on (ADR 0055). */
+  sendHold(matchId: number, held: boolean): void;
 }
 
 /** How long the match waits on its loading screen for a player that has not loaded, in seconds. */
@@ -32,7 +34,9 @@ export const AFTER_END_S = 2;
 type Phase = "loading" | "running" | "over";
 
 /**
- * Where a seat's player is (ADR 0055). "on": connected, sent every snapshot. "away": dropped, its seat held; nothing is
+ * Where a seat's player is (ADR 0055). While any is not "on", the fight is paused (`held`): no tick runs, so nothing
+ * happens to the champion of a player who is not there. A page loading the match again pauses it for LOAD_WAIT_S at
+ * most; a player away, for as long as its seat is held (the caller gives the seat up after RESUME_GRACE_MS). "on": connected, sent every snapshot. "away": dropped, its seat held; nothing is
  * sent and its events are not kept (they would be played all at once on its return). "reloading": back on a page loaded
  * again, which has to load the match before it takes snapshots (the first one would start its fight).
  */
@@ -53,6 +57,10 @@ export class ServerMatch {
   private readonly deathSlow = new DeathSlowMo();
   private phase: Phase = "loading";
   private loadingFor = 0;
+  /** The fight is paused for a player who is not there (ADR 0055). */
+  private held = false;
+  /** How long a page loading the match again has held it. */
+  private reloadingFor = 0;
   private endedFor = 0;
   /** Ticks run, and ticks of time dropped because the server fell behind (the health check reports them). */
   ticks = 0;
@@ -92,6 +100,11 @@ export class ServerMatch {
     return n;
   }
 
+  /** The fight is paused for a player who is not there. */
+  get isHeld(): boolean {
+    return this.held;
+  }
+
   /** The match was played out (a side won), not stopped halfway (a player left). */
   get decided(): boolean {
     return this.host.state.phase === "matchEnd";
@@ -112,10 +125,11 @@ export class ServerMatch {
     if (!seat || matchId !== this.config.matchId) return;
     seat.loaded = true;
     if (seat.state === "reloading") {
-      // Back in a fight that went on without it: snapshots from a full one, and its own go.
+      // Back in the fight, paused for it: snapshots from a full one, and its own go.
       seat.state = "on";
       seat.stream = new SnapshotStream(this.config.matchId);
       if (this.phase === "running") seat.link.sendGo(this.config.matchId);
+      this.updateHold(seat.link);
     }
     if (this.phase === "loading" && [...this.seats.values()].every((s) => s.loaded)) this.begin();
   }
@@ -123,7 +137,9 @@ export class ServerMatch {
   /** The player's connection dropped: its seat is held, its champion stands still (no commands come), nothing is sent. */
   away(playerId: string): void {
     const seat = this.seats.get(playerId);
-    if (seat) seat.state = "away";
+    if (!seat) return;
+    seat.state = "away";
+    this.updateHold();
   }
 
   /**
@@ -139,12 +155,31 @@ export class ServerMatch {
     if (matchId === this.config.matchId) {
       seat.state = "on";
       if (this.phase === "running") link.sendGo(this.config.matchId);
+      this.updateHold(link);
       return true;
     }
     seat.state = "reloading";
     seat.loaded = false;
+    this.reloadingFor = 0;
     this.host.resetInput(seat.slot);
     return false;
+  }
+
+  /**
+   * Pauses the fight while a seat is not "on" (a page loading the match again for LOAD_WAIT_S at most), and goes on
+   * when all are back; the seats that are there are told when it changes. A decided match is never paused: it runs
+   * out its last seconds. `told`: a link to tell the state in any case (a player just back).
+   */
+  private updateHold(told?: MatchPlayerLink): void {
+    const seats = [...this.seats.values()];
+    const reloading = seats.some((s) => s.state === "reloading") && this.reloadingFor < LOAD_WAIT_S;
+    const held = this.phase === "running" && this.host.state.phase !== "matchEnd" && (seats.some((s) => s.state === "away") || reloading);
+    if (held !== this.held) {
+      this.held = held;
+      for (const s of seats) if (s.state === "on") s.link.sendHold(this.config.matchId, held);
+      return;
+    }
+    if (told && this.phase === "running") told.sendHold(this.config.matchId, held);
   }
 
   /** The player missed a snapshot: its next one is full. */
@@ -177,6 +212,12 @@ export class ServerMatch {
       this.endedFor += seconds;
       if (this.endedFor >= AFTER_END_S) return this.stop();
     }
+    if (this.held || [...this.seats.values()].some((s) => s.state === "reloading")) {
+      this.reloadingFor += seconds;
+      this.updateHold();
+      // Paused: no tick, no slow motion, no time owed for later.
+      if (this.held) return;
+    }
     // Real time, not game time: the slow motion must not last longer because it slows the game.
     this.deathSlow.advance(seconds);
     const due = this.clock.advance(seconds * this.deathSlow.scale());
@@ -188,6 +229,8 @@ export class ServerMatch {
     this.phase = "running";
     // A page still loading gets its go when it has loaded (`loaded`).
     for (const seat of this.seats.values()) if (seat.state === "on") seat.link.sendGo(this.config.matchId);
+    // A player who dropped on the loading screen: the fight starts paused for it.
+    this.updateHold();
   }
 
   private tick(): void {

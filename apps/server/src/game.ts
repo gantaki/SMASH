@@ -3,7 +3,8 @@
 // over its data channels on UDP when they are open, and over the WebSocket when they are not.
 //
 // A dropped connection does not end the player's part (ADR 0055): its seat in the room and in the match is held for
-// RESUME_GRACE_MS, and a new connection that shows the player's secret token (`resume`) takes it back. Every drop,
+// RESUME_GRACE_MS, the match paused meanwhile, and a new connection that shows the player's secret token (`resume`)
+// takes it back. Every drop,
 // return and seat given up is logged with what is known of why (the close code, the heartbeat, the client's report).
 //
 // Transport-free: a player's socket and peer come in as interfaces, so the tests drive it without a network.
@@ -135,6 +136,10 @@ class Player implements MatchPlayerLink {
 
   sendGo(matchId: number): void {
     this.send({ t: "go", matchId });
+  }
+
+  sendHold(matchId: number, held: boolean): void {
+    this.send({ t: "hold", matchId, held });
   }
 }
 
@@ -385,8 +390,10 @@ export class GameServer {
     if (fresh.greeted) return this.error(fresh, "bad_message", "Resume on a new connection");
     const report = cleanReport(msg.report);
     const target = typeof msg.token === "string" ? this.byToken.get(msg.token) : undefined;
-    if (!target || target === fresh || !target.greeted) {
-      this.log("resume_failed", { report });
+    // A token from another tab takes only a seat whose player is away, never one still playing.
+    const busy = msg.ifAway === true && target?.socket !== null && target?.socket !== undefined;
+    if (!target || target === fresh || !target.greeted || busy) {
+      this.log("resume_failed", { report, busy });
       return this.error(fresh, "resume_failed", "That seat is no longer held");
     }
     // The connection's own player goes: it never said hello, so it holds nothing.

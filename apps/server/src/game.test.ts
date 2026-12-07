@@ -14,6 +14,8 @@ class FakeClient {
   /** Connections of this client the server closed (a newer one took the player over). */
   closedByServer = 0;
   session: GuestSession | null = null;
+  /** What the server sends is lost on the way (a connection dying). */
+  deaf = false;
   slot = -1;
   matchId = 0;
   applied = 0;
@@ -69,6 +71,7 @@ class FakeClient {
   }
 
   private arrive(msg: ServerMessage): void {
+    if (this.deaf) return;
     this.got.push(msg);
     if (msg.t === "welcome" && !this.token) this.token = msg.token;
     if (msg.t === "matchStart") {
@@ -270,7 +273,7 @@ const fighting = () => {
 };
 
 describe("game server: a dropped connection and its return (ADR 0055)", () => {
-  it("holds a dropped player's seat: the match goes on, the other is told how long it waits", () => {
+  it("holds a dropped player's seat and pauses the match: the other is told how long it waits", () => {
     const { server, a, b, time, log } = fighting();
     b.drop({ code: 1006, heartbeat: true });
     expect(server.matchCount).toBe(1);
@@ -279,12 +282,14 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
     expect(room.players.find((p) => p.name === "Bob")?.away).toBe(RESUME_GRACE_MS);
     expect(server.playerPaths().away).toBe(1);
     expect(log.find((l) => l.event === "drop")?.fields).toMatchObject({ code: 1006, heartbeat: true, inMatch: true, holdMs: RESUME_GRACE_MS });
-    // The match goes on for the other player; nothing goes to the dropped one.
+    // Paused: the other player is told, no tick runs, nothing goes to the dropped one.
+    expect(a.last("hold")).toMatchObject({ matchId: 1, held: true });
+    const tick = matchOf(server).state.tick;
     const before = b.got.length;
     time.pass(5000);
     play(server, [a], 60);
+    expect(matchOf(server).state.tick).toBe(tick);
     expect(b.got.length).toBe(before);
-    expect(a.last("snap")).toBeDefined();
   });
 
   it("gives the seat up when the wait is over: the match stops, as if the player had left", () => {
@@ -309,6 +314,11 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
     expect(b.last("resumed")).toBeDefined();
     expect(a.last("room")!.room.players.every((p) => p.away === undefined)).toBe(true);
     expect(log.find((l) => l.event === "resume")?.fields).toMatchObject({ awayMs: 4000, inMatch: true, report: { closeCode: 1006, hidden: true } });
+    // The pause is over, for both.
+    for (const c of [a, b]) expect(c.last("hold")).toMatchObject({ held: false });
+    const tick = matchOf(server).state.tick;
+    play(server, [a, b], 10);
+    expect(matchOf(server).state.tick).toBe(tick + 10);
     const applied = b.applied;
     play(server, [a, b], 3);
     const back = b.got.findIndex((m) => m.t === "resumed");
@@ -332,10 +342,15 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
     const snaps = () => b.got.filter((m) => m.t === "snap").length;
     const before = snaps();
     const gos = b.got.filter((m) => m.t === "go").length;
+    // Paused while its page loads the match again; the other is told.
+    const tick = matchOf(server).state.tick;
     play(server, [a], 30);
     expect(snaps()).toBe(before);
+    expect(matchOf(server).state.tick).toBe(tick);
+    expect(a.last("hold")?.held).toBe(true);
     b.say({ t: "loaded", matchId: b.matchId });
     expect(b.got.filter((m) => m.t === "go").length).toBe(gos + 1);
+    expect(a.last("hold")?.held).toBe(false);
     // The new page counts its commands from 1: the server takes them.
     play(server, [a, b], 60, (c) => ({ ...emptyInput(), move: { x: c === b ? -1 : 0, z: 0 } }));
     expect(b.applied).toBeGreaterThan(10);
@@ -354,6 +369,31 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
     old.close({ code: 1006 });
     expect(server.matchCount).toBe(1);
     expect(a.last("room")!.room.players.every((p) => p.away === undefined)).toBe(true);
+  });
+
+  it("gives a page loading the match again LOAD_WAIT_S at most before the fight goes on", () => {
+    const { server, a, b } = fighting();
+    b.drop();
+    b.resume(true);
+    const tick = matchOf(server).state.tick;
+    server.advance(LOAD_WAIT_S + 0.5);
+    play(server, [a], 10);
+    expect(matchOf(server).state.tick).toBeGreaterThan(tick);
+    expect(a.last("hold")?.held).toBe(false);
+  });
+
+  it("lets a token from another tab take a seat only while its player is away", () => {
+    const { server, a, b } = fighting();
+    const other = new FakeClient(server);
+    other.say({ t: "resume", version: PROTOCOL_VERSION, token: b.token, matchId: 0, ifAway: true });
+    expect(other.last("error")?.code).toBe("resume_failed");
+    expect(b.closedByServer).toBe(0);
+    b.drop();
+    const again = new FakeClient(server);
+    again.say({ t: "resume", version: PROTOCOL_VERSION, token: b.token, matchId: 0, ifAway: true });
+    expect(again.last("resumed")).toBeDefined();
+    expect(again.last("matchStart")).toMatchObject({ slot: 1 });
+    expect(a.last("room")!.room.players).toHaveLength(2);
   });
 
   it("refuses an unknown token, and a resume on a connection that already said hello", () => {
@@ -390,12 +430,16 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
 
   it("shows a player back after its match ended how it ended", () => {
     const { server, a, b } = fighting();
-    b.drop();
-    play(server, [a], 10);
+    // The deciding tick's snapshot is lost on B's dying connection, and B drops (a decided match is not paused).
     const match = matchOf(server);
+    b.deaf = true;
+    match.state.tick++;
     match.state.phase = "matchEnd";
+    b.drop();
+    expect(match.isHeld).toBe(false);
     server.advance(3);
     expect(server.matchCount).toBe(0);
+    b.deaf = false;
     b.resume();
     const snap = b.last("snap")!.snap as GameSnapshot;
     expect(snap.base).toBe(-1);

@@ -25,7 +25,7 @@ export const SERVER_CHANNELS = {
 
 /**
  * How long the server holds a dropped player's seat (in the room and in its match) for it to come back with its
- * resume token, in milliseconds (ADR 0055). Meanwhile its champion stands still and the other player is told.
+ * resume token, in milliseconds (ADR 0055). Meanwhile the match is paused (`hold`) and the other player is told.
  */
 export const RESUME_GRACE_MS = 30_000;
 
@@ -90,7 +90,19 @@ export type ClientMessage =
    * In place of `hello` on a new connection: the player that held `token` (from its `welcome`) comes back to its seat.
    * `matchId`: the match the client still has (0 for none, as after a reload): another one is sent to it again.
    */
-  | { t: "resume"; version: number; token: string; matchId: number; report?: DropReport }
+  | {
+      t: "resume";
+      version: number;
+      token: string;
+      matchId: number;
+      report?: DropReport;
+      /**
+       * Take the seat only if its player is away: a token kept by another tab (localStorage) must not take over a
+       * page that is still playing. The tab's own token (a drop, a reload) takes over a connection the server still
+       * thinks open.
+       */
+      ifAway?: boolean;
+    }
   | { t: "create"; champion: ChampionId; mode: OnlineMode }
   | { t: "join"; code: string; champion: ChampionId }
   | { t: "pick"; champion: ChampionId }
@@ -124,6 +136,11 @@ export type ServerMessage =
   | ({ t: "matchStart"; slot: number } & OnlineMatchConfig)
   /** Everyone has loaded (or the wait is over): the fight starts. */
   | { t: "go"; matchId: number }
+  /**
+   * The match is paused (`held`) while a player's connection is lost or its page loads the match again, and goes on
+   * when it is back (ADR 0055). Nothing moves meanwhile: the server runs no tick, the players' pages none either.
+   */
+  | { t: "hold"; matchId: number; held: boolean }
   /** A snapshot, over the WebSocket while the data channel is not open. */
   | { t: "snap"; snap: unknown }
   | ({ t: "pong" } & PingPacket)
