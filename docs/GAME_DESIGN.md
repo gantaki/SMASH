@@ -551,7 +551,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 companion in the literal sense. As a rule it sets something down in the arena: a creature, a spirit, a wisp, a totem, a
 thing. Whatever it is, it has **a body on the field** (it stands, hangs or lies somewhere, both sides see it, and as a
 rule it can be hit) and **properties of its own that the champion's other buttons combine with**. A hound that pins, a
-moon that pulls, a tuning fork that hums and a ring of votive candles are the same slot. The code calls it *the
+moon that pulls, a tuning fork that hums and a glyph circle round a cluster of votive candles are the same slot. The code calls it *the
 companion*: the slot is `companion`, its data a `CompanionDef`, its ability kind `companionCommand`.
 
 It is half of the game's identity. It is **an extension of the player's kit, not a second fighter**, so a duel stays a
@@ -586,7 +586,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; its light gives regen, fed by her dust |
 | Double | [Jana](champions/jana.md) | she splits in two where she stands; the copy stands 5 s |
 | Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 5 s in a bubble that takes their damage; what is left of it heals them |
-| Votives | [Tenebra](champions/tenebra.md) | four candles set in a tight ring for 6 s: an enemy who steps on one snuffs it, is slowed, and her candle on them goes off |
+| Votives (flies) | [Tenebra](champions/tenebra.md) | candles set down in a glyph circle 3 s: the first enemy to cross its line is stunned |
 | Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
 | Crane (flies) | [Senba](champions/senba.md) | hangs 5 s; a gate under it and a gate where she stood |
 | Fork | [Trill](champions/trill.md) | stands 6 s; its hum gives tempo, a Note through it rings a pulse |

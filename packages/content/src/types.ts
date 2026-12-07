@@ -1375,15 +1375,13 @@ export type CompanionCommand =
       leftoverHeal?: number;
     }
   /**
-   * Candles. `count` of them are set at once, in a ring of `spread` meters round the point (up to `maxRange` away),
-   * each beside whatever solid stands there; those of the command before go out. Each is lit `armTime` after it is
-   * set and stands `duration`. Lit, the first enemy champion on the ground whose body comes within `reach` of it
-   * snuffs it: that champion takes `onSnuff`, and the candle is gone. Its owner's shot with `throughCompanion: stamp`
-   * that touches a lit candle lands on every enemy champion within `light` of it (and ends there; with nobody in its
-   * light it flies on). Enemies break a candle by hurting it; one broken or snuffed gives nobody energy for a kill
-   * and costs its owner no wait. They are the companion's unit and `count - 1` more of its kind (state.ts).
+   * Flies to the point and draws a circle of `radius` on the floor under it: `closeTime` seconds to close (drawn
+   * filling: whoever walks out meanwhile is free), then it stands for `duration`. The first enemy champion that crosses
+   * its line on the ground after that, either way (walking, dashing, thrown; not leaping, flying or blinking over it),
+   * takes `onCross`, and the circle breaks: the companion leaves. It blocks nothing and hides nothing. Its owner's
+   * shot with `throughCompanion: stamp` that hits the companion lands on every enemy champion inside the circle.
    */
-  | { kind: "candles"; maxRange: number; count: number; spread: number; armTime: number; duration: number; reach: number; light: number; onSnuff: OnHit }
+  | { kind: "circle"; maxRange: number; radius: number; closeTime: number; duration: number; onCross: OnHit }
   /**
    * A stake. Thrown to the point (it flies there over anything, in an arc, at the companion's commandSpeed) and driven
    * into the floor there: an obstacle of kind "stake" (OBSTACLES), a round post of `radius`, that stands for `duration`

@@ -23,7 +23,6 @@ import { shoveImpacts } from "./solids.ts";
 import { abilityBlocked, blocked, doomOf, hasStatus, isMobility, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { casterIsThere } from "./projectiles.ts";
-import { stampables } from "./companions.ts";
 import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
 import { shardUseful } from "./objectives.ts";
@@ -1188,10 +1187,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (cmd.kind === "chase" && d < cmd.maxRange && (blocked(p, "move") || d < 5 || rng.next() < 0.3)) return press(cmdSlot, leadAim(b, ai, D, p, cmd.armTime * 0.5));
       // A well goes just behind the enemy, to drag them away from where they want to be (and toward the bot's crates).
       if (cmd.kind === "well" && d < cmd.maxRange - 1) return press(cmdSlot, { x: p.x + nx * 1.5, z: p.z + nz * 1.5 });
-      // A ring of candles goes round an enemy who is standing still (held, winding up, or simply not walking), or who
-      // is on top of the bot: to get out they must step on a flame, break one, or wait.
-      if (cmd.kind === "candles" && d < cmd.maxRange && (d < MELT_REACH || blocked(p, "move") || !!p.cast || Math.hypot(p.vx, p.vz) < 1)) {
-        return press(cmdSlot, { x: p.x, z: p.z });
+      // A circle goes round the bot itself when the enemy is on top of it (they leave over its line, or stay), or
+      // round an enemy who is standing still: held, winding up, or simply not walking.
+      if (cmd.kind === "circle") {
+        if (d < MELT_REACH) return press(cmdSlot, { x: b.x, z: b.z });
+        if (d < cmd.maxRange && (blocked(p, "move") || !!p.cast || Math.hypot(p.vx, p.vz) < 1)) return press(cmdSlot, { x: p.x, z: p.z });
       }
       // A stake goes just behind the enemy: in their way out, and a wall at their back for the line and the leap off it.
       if (cmd.kind === "stake" && d > 3 && d + STAKE_BEHIND < cmd.maxRange) return press(cmdSlot, { x: p.x + nx * STAKE_BEHIND, z: p.z + nz * STAKE_BEHIND });
@@ -1245,12 +1245,13 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const reach = d > lo - FLING_SLACK && d < hi + FLING_SLACK;
       if (reach && pd > flung.stopDistance + 1 && pd < flingA.range - 0.5 && clearLine(state, b, pet) && rng.next() < dt * 3 * D.rate) return press(flingSlot, { x: pet.x, z: pet.z });
     }
-    // A lit candle of its own with the enemy in its light: the shot that is stamped through it is fired at the candle.
+    // Its companion over a circle with the enemy inside: the shot that is stamped through it is fired at the companion.
     const stampSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "stamp");
-    if (stampSlot && acting && sees && !hasStatus(p, "doom")) {
-      const far = rules.projectile.companionArmDistance + 0.5;
-      const lit = stampables(state, b).find((c) => Math.hypot(p.x - c.unit.x, p.z - c.unit.z) < c.light - 0.4 && Math.hypot(c.unit.x - b.x, c.unit.z - b.z) > far && clearLine(state, b, c.unit));
-      if (lit && rng.next() < dt * 5 * D.rate) return press(stampSlot, { x: lit.unit.x, z: lit.unit.z });
+    const ring = petDef.command;
+    if (stampSlot && ring.kind === "circle" && acting && sees && !pet.dead && pet.mode === "circle" && !hasStatus(p, "doom")) {
+      const held = Math.hypot(p.x - pet.tx, p.z - pet.tz) < ring.radius - 0.4;
+      const far = Math.hypot(pet.x - b.x, pet.z - b.z) > rules.projectile.companionArmDistance + 0.5;
+      if (held && far && clearLine(state, b, pet) && rng.next() < dt * 5 * D.rate) return press(stampSlot, { x: pet.x, z: pet.z });
     }
     // Its own mine with the enemy inside its blast: set off with the shot that does that, if there is a line to it.
     const fuseSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "detonate");

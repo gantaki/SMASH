@@ -421,10 +421,10 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  */
 /** `ride`: a rider (the `ride` command) on its host, `inside` it; `modeTime` the seconds it has left there. On its way (`go`), `target` is the host. */
 /**
- * `candle`: a candle set on the floor (the `candles` command), `modeTime` the seconds it has left, `armLeft` the
- * seconds until it is lit.
+ * `circle`: a circle drawn on the floor round (`tx`, `tz`) (the `circle` command), `modeTime` the seconds it has left:
+ * closing first, then standing; `ringed` the enemy champions inside it when it last looked.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "candle" | "gate" | "stand" | "fling";
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -477,6 +477,8 @@ export interface CompanionUnit extends UnitBase {
    * 0: it does not shoot (a `switch`'s still image; any other companion).
    */
   echo: number;
+  /** A circle (the `circle` command): the ids of the enemy champions that were inside it at the last tick. */
+  ringed: number[];
   /** A fork (the `fork` command): the seconds before it can be rung again (its pulse's `cooldown`). */
   ringLock: number;
   /** Swung round its owner on his line (mode `fling`, CompanionInteraction `fling`, `modeTime` the cover time it has left), or null. */
@@ -1123,6 +1125,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     sent: false,
     chargeHold: null,
     echo: 0,
+    ringed: [],
     ringLock: 0,
     flight: null,
   } satisfies Partial<CompanionUnit>);
@@ -1193,10 +1196,8 @@ export function createMatch(config: MatchConfig): MatchState {
     resetCompanion(c, owner, true);
     owner.companion = c.id;
     units.push(c);
-    // A kit of doubles keeps units ready for the ones its other buttons make (the `double` command's `spares`), and a
-    // kit of candles one for each candle after the first (the `candles` command's `count`).
-    const spares = def.command.kind === "double" ? def.command.spares : def.command.kind === "candles" ? def.command.count - 1 : 0;
-    for (let k = 0; k < spares; k++) {
+    // A kit of doubles keeps units ready for the ones its other buttons make (the `double` command's `spares`).
+    for (let k = 0; def.command.kind === "double" && k < def.command.spares; k++) {
       const spare = { id: nextId(), kind: "companion", team: owner.team, def: def.id, owner: owner.id } as CompanionUnit;
       resetCompanion(spare, owner, true);
       units.push(spare);
@@ -1395,20 +1396,6 @@ export function isDouble(state: MatchState, u: Unit | undefined): boolean {
 /** The champion's doubles that are on the field. */
 export const doublesOf = (state: MatchState, owner: ChampionUnit): CompanionUnit[] =>
   state.units.filter((u): u is CompanionUnit => u.kind === "companion" && u.owner === owner.id && !u.dead && isDouble(state, u));
-
-/** One of its owner's candles (the `candles` companion command): the companion's own unit or one of its kind beside it. */
-export function isCandle(state: MatchState, u: Unit | undefined): boolean {
-  if (u?.kind !== "companion" || u.def === EFFIGY) return false;
-  const owner = championById(state, u.owner);
-  return !!owner && getChampion(owner.champion).companion?.command.kind === "candles";
-}
-
-/** The champion's candle units (the `candles` command), on the field or not, in the order they were made. */
-export const candleUnitsOf = (state: MatchState, owner: ChampionUnit): CompanionUnit[] =>
-  state.units.filter((u): u is CompanionUnit => u.kind === "companion" && u.owner === owner.id && isCandle(state, u));
-
-/** Its candle is lit: on the field, set, and past its `armTime`. */
-export const candleLit = (u: CompanionUnit): boolean => !u.dead && u.mode === "candle" && u.armLeft <= 0;
 
 /** A champion, or what passes for one: a double. What hunts champions by itself (a hound, a mine) is fooled by it. */
 export const seemsChampion = (state: MatchState, u: Unit): boolean => u.kind === "champion" || isDouble(state, u);

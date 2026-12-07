@@ -328,37 +328,32 @@ export const tadpole: CompanionDef = {
 };
 
 /**
- * Tenebra's Votives: four small candles of hers, set at once in a ring round a point. Lit, each is a flame not to be
- * stepped on: the first enemy champion that comes to it snuffs it, is slowed, and her candle over them goes off. The
- * ring is drawn so tight that nobody walks out of it between two flames: whoever stands inside must step on one, break
- * one (they are wax: one blow), or wait them out. Her Hex Candle shot into a lit votive lights every enemy in its light,
- * and she rises from her Melt beside the lit one nearest her cursor. No blow of its own; a thing, not a creature.
+ * Tenebra's Votives: a cluster of votive candles that floats at her shoulder. Sent, it flies to its point, sets down
+ * on the floor and draws a glyph of light round itself; once the circle has closed, the first enemy champion to cross
+ * its line is stunned, and the circle breaks. It blocks nothing and has no blow of its own: what it does is make standing still, or leaving, a decision.
+ * Her Hex Candle shot at it is stamped on everyone the circle holds, and she rises from her Melt beside it.
  */
 export const votive: CompanionDef = {
   id: "votive",
-  name: "Votive",
-  // One blow of anybody's basic attack puts it out.
-  hp: 10,
-  radius: 0.3,
-  moveSpeed: 0,
+  name: "Votives",
+  hp: 30,
+  radius: 0.4,
+  moveSpeed: 7,
+  // Flown to its point: there before a walk of the same length is half done.
   commandSpeed: 14,
-  flying: false,
+  flying: true,
   follow: { angleDeg: 150, distance: 1.5 },
   attack: { kind: "none" },
   command: {
-    kind: "candles",
+    kind: "circle",
     maxRange: 10,
-    count: 4,
-    // Two flames side by side are 3.5 m apart: halfway between them a body is still within a flame's reach, so there
-    // is no way out between them; in the middle of the ring it is out of every flame's reach.
-    spread: 2.5,
-    // Set unlit: whoever is on top of one when it is set has this long to step off.
-    armTime: 0.6,
-    duration: 6,
-    reach: 1.2,
-    light: 3,
-    // The owner's call: a slow, not a stun, for the step on a flame; her candle on them goes off with it.
-    onSnuff: { damage: 0, status: [{ id: "slow", duration: 1.5, amount: 0.35, fading: true }], snuffsDoom: true },
+    radius: 2.8,
+    // Drawn filling: whoever walks out while it closes is free (a champion walks further than its radius in that time).
+    closeTime: 0.6,
+    duration: 3,
+    // A touch that holds: the stun is earned by the enemy's own step over the line, and her candle on them goes off
+    // with it (the owner's call; 1 s of stun from the lab).
+    onCross: { damage: 0, status: [{ id: "stun", duration: 1 }], snuffsDoom: true },
   },
   color: "#f3e3b3",
 };

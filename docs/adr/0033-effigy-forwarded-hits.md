@@ -10,7 +10,7 @@ What the doll has to be, from the kit:
 
 - **hit by every ability of both teams**, with the hit's whole `OnHit` and its source known at that moment (a status and a shove have to be forwarded, not only a number);
 - **solid** ("like a crate that cannot be moved"): bodies walk round it, a body thrown into it is slammed, a shot stops on it;
-- **not a champion** (the dais, the round's end, the heal cap, a bot's choice of enemy), and **not its owner's companion** (the Snuffer is still hers to send while the doll stands, and breaking the doll is not a companion's death).
+- **not a champion** (the dais, the round's end, the heal cap, a bot's choice of enemy), and **not its owner's companion** (the Snuffer, now her Votives, is still hers to send while the doll stands, and breaking the doll is not a companion's death).
 
 Three shapes were weighed.
 

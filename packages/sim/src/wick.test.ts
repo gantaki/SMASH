@@ -127,8 +127,8 @@ const seal = wick.abilities.q!;
 const jinx = wick.abilities.e!;
 const effigy = wick.abilities.ultimate!;
 const command = votive.command;
-if (drip.kind !== "projectile" || candle.kind !== "projectile" || shortWick.kind !== "projectile" || melt.kind !== "melt" || seal.kind !== "counter" || jinx.kind !== "projectile" || effigy.kind !== "effigy" || command.kind !== "candles") {
-  throw new Error("Tenebra's kit changed shape: these tests are written for three shots, a melt, a counter, an effigy and candles");
+if (drip.kind !== "projectile" || candle.kind !== "projectile" || shortWick.kind !== "projectile" || melt.kind !== "melt" || seal.kind !== "counter" || jinx.kind !== "projectile" || effigy.kind !== "effigy" || command.kind !== "circle") {
+  throw new Error("Tenebra's kit changed shape: these tests are written for three shots, a melt, a counter, an effigy and a circle");
 }
 const ring = command;
 const doom = candle.onHit.status!.find((st) => st.id === "doom")!;
@@ -143,20 +143,14 @@ const light = (s: Scene, on: ChampionUnit = s.b, spec = doom) => applyStatus(ctx
 /** Puts Tenebra's jinx on a champion as her Jinx would, without the shot. */
 const curse = (s: Scene, on: ChampionUnit = s.b) => applyStatus(ctxOf(s.state), on, hex, { source: s.a });
 
-/** Her candle units, in the order they were made. */
-const votivesOf = (s: Scene): CompanionUnit[] => s.state.units.filter((u): u is CompanionUnit => u.kind === "companion" && u.owner === s.a.id && !isEffigy(u));
-
-/** Sets her Votives round (x, z) and waits until they are lit; returns them. */
-function setVotives(s: Scene, x: number, z: number): CompanionUnit[] {
+/** Sends her Votives to (x, z) and waits until its circle has closed. */
+function drawCircle(s: Scene, x: number, z: number): void {
   s.a.energy = rules.energy.max;
-  s.a.cooldowns.companion = 0;
   s.press(0, "companion", x, z);
-  s.until((ev) => of(ev, "candleSet").length > 0);
-  s.run(ring.armTime + TICK_DT * 2);
-  const lit = votivesOf(s);
-  expect(lit.map((c) => c.mode)).toEqual(lit.map(() => "candle"));
-  for (const c of lit) expect(c.armLeft).toBe(0);
-  return lit;
+  s.until((ev) => of(ev, "companionCircle").length > 0);
+  s.run(ring.closeTime + TICK_DT * 2);
+  expect(s.pet.mode).toBe("circle");
+  expect(s.pet.modeTime).toBeLessThan(ring.duration);
 }
 
 /** Raises the effigy of whoever is nearest (x, z) and returns it. */
@@ -173,22 +167,15 @@ function raise(s: Scene, x = s.b.x, z = s.b.z): CompanionUnit {
 // stops at x = 6.95); the line z = 4.5 from x = -9 to x = 6 is clear, and so is z = 1.5 from x = -2 to the wall.
 
 describe("Tenebra's numbers", () => {
-  it("leave no way out between two lit votives, room to step off one while it is lit, and hold the jinx's silence to its budget", () => {
-    // Two flames of a ring are closer than their reaches and a body: whoever stands inside steps on one to leave.
-    const halfway = ring.spread * Math.sin(Math.PI / ring.count);
-    expect(halfway).toBeLessThan(ring.reach + wick.stats.radius);
-    // The middle of the ring is out of every flame's reach.
-    expect(ring.spread).toBeGreaterThan(ring.reach + wick.stats.radius);
-    // Whoever it is set on has its arming time to step off.
-    expect(ring.reach + wick.stats.radius).toBeLessThan(ring.armTime * rules.movement.speed);
-    // Her Hex Candle through any one of them reaches the middle.
-    expect(ring.light).toBeGreaterThan(ring.spread);
+  it("leave room to walk out of the circle while it closes, and hold the jinx's silence to its budget", () => {
+    // Whoever walks out at once is out before it closes.
+    expect(ring.radius).toBeLessThan(ring.closeTime * rules.movement.speed);
     // A silence the enemy presses into: 2 s at most (the owner's call).
     expect(hex.fizzle!.silence).toBeLessThanOrEqual(2);
-    // Her candle goes off on her rise and on a votive stepped on; the jinx leaves it be.
+    // Her candle goes off on her rise and across her circle; the jinx leaves it be.
     expect(jinx.onHit.snuffsDoom).toBeFalsy();
     expect(melt.onRise.snuffsDoom).toBe(true);
-    expect(ring.onSnuff.snuffsDoom).toBe(true);
+    expect(ring.onCross.snuffsDoom).toBe(true);
     expect(shortDoom.duration).toBeLessThan(doom.duration);
     expect(shortDoom.amount).toBe(doom.amount);
     expect(shortDoom.drain).toBe(doom.drain);
@@ -485,23 +472,21 @@ describe("Melt: Battlerite's Burrow, in wax", () => {
     expect(again.left).toBeCloseTo(melt.duration - melt.recastAfter! - TICK_DT * 2, 1);
   });
 
-  it("rises at the lit votive nearest her cursor when one is within reach, and where she is when none is", () => {
+  it("rises at her Votives when they are out within reach, and where she is when they are too far", () => {
     const s = scene();
     place(s.a, -4, 4.5);
     place(s.b, 0, -12);
-    const lit = setVotives(s, 3, 4.5);
-    const target = lit.reduce((best, c) => (Math.hypot(c.x - 6, c.z - 7) < Math.hypot(best.x - 6, best.z - 7) ? c : best));
-    s.press(0, "mobility", 6, 7);
-    s.inputs[0]!.aim = { x: 6, z: 7 };
+    drawCircle(s, 3, 4.5);
+    s.press(0, "mobility", 0, 0);
     const ev = s.run(melt.duration + 0.1);
     expect(of(ev, "rise")[0]).toMatchObject({ atCompanion: true });
-    expect(Math.hypot(s.a.x - target.x, s.a.z - target.z)).toBeLessThan(s.a.radius + target.radius + 0.1);
+    expect(Math.hypot(s.a.x - 3, s.a.z - 4.5)).toBeLessThan(0.1);
 
     const far = scene();
     place(far.a, -4, 4.5);
     place(far.b, 0, -12);
-    setVotives(far, 3, 4.5);
-    place(far.a, -14, 4.5);
+    drawCircle(far, 3, 4.5);
+    place(far.a, -12, 4.5);
     far.press(0, "mobility", 0, 0);
     expect(of(far.run(melt.duration + 0.1), "rise")[0]).toMatchObject({ atCompanion: false });
   });
@@ -681,7 +666,7 @@ describe("Jinx: a trap for the next button", () => {
     expect(s.b.cooldowns.companion).toBeCloseTo(hex.fizzle!.cooldown, 1);
   });
 
-  it("leaves her candle burning on its bearer: it is the rise and the votives that set it off", () => {
+  it("leaves her candle burning on its bearer: it is the rise and the circle that set it off", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);
@@ -726,150 +711,184 @@ describe("Jinx: a trap for the next button", () => {
   });
 });
 
-describe("Votives: a ring of flames not to be stepped on", () => {
-  it("sets its candles in a ring round the point, the first toward her, unlit for a moment and then lit", () => {
+describe("Votives: a circle that must not be crossed", () => {
+  it("stuns the enemy who walks out over its line, and breaks", () => {
     const s = scene();
     place(s.a, -6, 4.5);
-    place(s.b, 0, -12);
-    s.a.energy = rules.energy.max;
-    s.press(0, "companion", 0, 0);
-    const ev = s.run(TICK_DT * 2);
-    expect(of(ev, "candleSet")).toHaveLength(ring.count);
-    const v = votivesOf(s);
-    expect(v).toHaveLength(ring.count);
-    for (const c of v) {
-      expect(c.dead).toBe(false);
-      expect(Math.hypot(c.x, c.z)).toBeCloseTo(ring.spread, 1);
-      expect(c.armLeft).toBeGreaterThan(0);
-      expect(c.hp).toBe(votive.hp);
-    }
-    // The first toward her.
-    expect(Math.atan2(v[0]!.x, v[0]!.z)).toBeCloseTo(Math.atan2(-6, 4.5), 1);
-    expect(s.a.energy).toBe(rules.energy.max - wick.abilities.companion!.energyCost!);
-    s.run(ring.armTime);
-    for (const c of v) expect(c.armLeft).toBe(0);
-    // They go out after their time.
-    const out = s.run(ring.duration);
-    expect(of(out, "companionLeave").map((e) => e.unit).sort()).toEqual(v.map((c) => c.id).sort());
+    place(s.b, 0, 4.5);
+    drawCircle(s, 0, 4.5);
+    expect(s.pet.ringed).toEqual([s.b.id]);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const ev = s.until((e) => of(e, "circleBreak").length > 0, 1);
+    // Where the line was, for the view to snap it there.
+    expect(of(ev, "circleBreak")[0]).toMatchObject({ unit: s.pet.id, target: s.b.id, radius: ring.radius });
+    expect(statusTime(s.b, "stun")).toBeCloseTo(ring.onCross.status![0]!.duration, 1);
+    expect(s.b.x).toBeGreaterThan(ring.radius - 0.2);
+    expect(s.b.x).toBeLessThan(ring.radius + 0.3);
+    expect(s.pet.dead).toBe(true);
+    // Broken, not killed: no wait before it can be sent again beyond its command's own.
+    expect(s.pet.respawn).toBe(0);
+    expect(damageTo(ev, s.b)).toBe(0);
   });
 
-  it("set again, the ring before goes out and stands anew", () => {
+  it("stuns the enemy who walks in, the same", () => {
     const s = scene();
     place(s.a, -6, 4.5);
-    place(s.b, 0, -12);
-    const first = setVotives(s, 2, 4.5).map((c) => ({ x: c.x, z: c.z }));
-    const again = setVotives(s, -2, 9);
-    expect(again).toHaveLength(ring.count);
-    for (const [k, c] of again.entries()) expect(Math.hypot(c.x - first[k]!.x, c.z - first[k]!.z)).toBeGreaterThan(1);
+    place(s.b, 5, 4.5);
+    drawCircle(s, 0, 4.5);
+    expect(s.pet.ringed).toEqual([]);
+    s.inputs[1]!.move = { x: -1, z: 0 };
+    const ev = s.until((e) => of(e, "circleBreak").length > 0, 1);
+    expect(of(ev, "circleBreak")[0]).toMatchObject({ target: s.b.id });
+    expect(hasStatus(s.b, "stun")).toBe(true);
   });
 
-  it("whoever steps on a lit one snuffs it: slowed, her candle on them bursts, and it is gone", () => {
+  it("sets off her candle on whoever crosses it: the burst and its heal, now", () => {
     const s = scene();
     place(s.a, -6, 4.5);
-    place(s.b, 0, -12);
-    const v = setVotives(s, 2, 4.5);
+    place(s.b, 0, 4.5);
+    drawCircle(s, 0, 4.5);
     light(s);
     s.a.hp = s.a.maxHp - 40;
     s.a.healCap = s.a.maxHp;
-    const flame = v[1]!;
-    place(s.b, flame.x + 0.5, flame.z);
-    const ev = s.run(TICK_DT * 2);
-    expect(of(ev, "candleSnuff")).toEqual([{ t: "candleSnuff", unit: flame.id, target: s.b.id, x: flame.x, z: flame.z }]);
-    expect(hasStatus(s.b, "slow")).toBe(true);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const ev = s.until((e) => of(e, "circleBreak").length > 0, 1);
     expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, snuffed: true });
     expect(damageTo(ev, s.b)).toBeCloseTo(burst);
     expect(of(ev, "heal").filter((e) => e.unit === s.a.id).map((e) => e.amount)).toEqual([burst * drain]);
-    expect(flame.dead).toBe(true);
-    // The others stand.
-    expect(v.filter((c) => !c.dead)).toHaveLength(ring.count - 1);
+    expect(hasStatus(s.b, "doom")).toBe(false);
+    expect(hasStatus(s.b, "stun")).toBe(true);
+    // It went off once: nothing is left to burn down.
+    expect(of(s.run(doom.duration), "doomBurst")).toEqual([]);
   });
 
-  it("an unlit one is stepped on for nothing; nor does a leap over a lit one snuff it", () => {
+  it("a candle that is not hers stays lit across it", () => {
     const s = scene();
     place(s.a, -6, 4.5);
-    place(s.b, 0, -12);
-    s.a.energy = rules.energy.max;
-    s.press(0, "companion", 2, 4.5);
-    s.run(TICK_DT * 2);
-    const flame = votivesOf(s)[1]!;
-    place(s.b, flame.x, flame.z);
-    expect(of(s.run(ring.armTime / 2), "candleSnuff")).toEqual([]);
-    place(s.b, flame.x + 4, flame.z);
-    s.run(ring.armTime);
-    // Grakk leaps over it, from one side to the other.
-    place(s.b, flame.x - 3, flame.z);
-    s.press(1, "mobility", flame.x + 3, flame.z);
-    const ev = s.run(0.4);
-    expect(of(ev, "castStart").some((e) => e.unit === s.b.id) || of(ev, "abilityFire").some((e) => e.unit === s.b.id)).toBe(true);
-    expect(of(ev, "candleSnuff")).toEqual([]);
-  });
-
-  it("whoever stands in the middle is safe, and must step on one to leave", () => {
-    const s = scene();
-    place(s.a, -6, 4.5);
-    place(s.b, 2, 4.5);
-    const v = setVotives(s, 2, 4.5);
-    expect(of(s.run(1), "candleSnuff")).toEqual([]);
-    // Walks out between two of them: a flame catches.
-    const [p, q] = [v[1]!, v[2]!];
-    const mx = (p.x + q.x) / 2;
-    const mz = (p.z + q.z) / 2;
-    s.inputs[1]!.move = { x: (mx - 2) / ring.spread, z: (mz - 4.5) / ring.spread };
-    const ev = s.until((e) => of(e, "candleSnuff").length > 0, 2);
-    expect(of(ev, "candleSnuff")[0]!.target).toBe(s.b.id);
-  });
-
-  it("a candle is wax: the enemy breaks it with a blow, and it gives nobody energy for it nor her any wait", () => {
-    const s = scene("pyra");
-    place(s.a, -6, 4.5);
-    place(s.b, 6, 4.5);
-    const v = setVotives(s, 2, 4.5);
-    const flame = v[0]!;
-    const energy = s.b.energy;
-    hurt(ctxOf(s.state), flame, 11, s.b);
-    expect(flame.dead).toBe(true);
-    expect(flame.respawn).toBe(0);
-    expect(s.b.energy - energy).toBeLessThan(rules.companion.killEnergy);
-    // Her press again sets the whole ring anew.
-    expect(setVotives(s, 0, 0)).toHaveLength(ring.count);
-  });
-
-  it("a Hex Candle shot into a lit one is stamped on every enemy in its light, and ends there", () => {
-    const s = scene("grakk", "pyra");
-    place(s.a, -6, 4.5);
-    const v = setVotives(s, 2, 4.5);
-    const flame = v[0]!;
-    // One enemy in the middle of the ring, the other outside it: both out of the flames' reach, in the light of the one toward her.
-    place(s.b, 2, 4.5);
-    place(s.b2!, flame.x, flame.z - 2.3);
-    s.press(0, "secondary", flame.x, flame.z);
-    const ev = s.run(candle.castTime! + 0.5);
-    expect(of(ev, "companionInteract").map((e) => [e.kind, e.unit])).toEqual([["stamp", flame.id]]);
-    expect(statusOf(s.b, "doom")).toMatchObject({ amount: burst, source: s.a.id });
-    expect(statusOf(s.b2!, "doom")).toMatchObject({ amount: burst, source: s.a.id });
-    expect(flame.dead).toBe(false);
-  });
-
-  it("with nobody in its light, her Hex Candle flies on through it", () => {
-    const s = scene();
-    place(s.a, -6, 4.5);
-    // The shot passes the one toward her and the one beyond the middle, with nobody in the light of either.
-    place(s.b, 5.2, 4.5);
-    const v = setVotives(s, -1, 4.5);
-    for (const c of v) expect(Math.hypot(s.b.x - c.x, s.b.z - c.z)).toBeGreaterThan(ring.light);
-    s.press(0, "secondary", 5.2, 4.5);
-    const ev = s.run(candle.castTime! + 0.8);
-    expect(of(ev, "companionInteract")).toEqual([]);
+    place(s.b, 0, 4.5);
+    drawCircle(s, 0, 4.5);
+    setStatus(s.b, "doom", { time: 5, amount: 9, source: s.b.id });
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const ev = s.until((e) => of(e, "circleBreak").length > 0, 1);
+    expect(of(ev, "doomBurst")).toEqual([]);
     expect(hasStatus(s.b, "doom")).toBe(true);
   });
 
-  it("is gone with Tenebra", () => {
+  it("is free to leave while it closes", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "companion", 0, 4.5);
+    s.until((ev) => of(ev, "companionCircle").length > 0);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const ev = s.run(ring.closeTime + 0.4);
+    expect(of(ev, "circleBreak")).toEqual([]);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    expect(s.b.x).toBeGreaterThan(ring.radius);
+    expect(s.pet.dead).toBe(false);
+    expect(s.pet.mode).toBe("circle");
+  });
+
+  it("a body thrown across its line counts", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    drawCircle(s, 0, 4.5);
+    knock(ctxOf(s.state), s.b, 1, 0, 4, 0.2, s.a);
+    const ev = s.run(0.3);
+    expect(of(ev, "circleBreak")[0]).toMatchObject({ target: s.b.id });
+    expect(hasStatus(s.b, "stun")).toBe(true);
+  });
+
+  it("a leap over its line does not: Grakk leaps in untouched, and is caught walking out", () => {
+    const s = scene("grakk");
+    place(s.a, -8, 4.5);
+    place(s.b, 5, 4.5);
+    drawCircle(s, 0, 4.5);
+    s.press(1, "mobility", 0.5, 4.5);
+    const ev = s.run(0.9);
+    expect(of(ev, "leapLand").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(of(ev, "circleBreak")).toEqual([]);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    expect(s.pet.dead).toBe(false);
+    expect(s.pet.ringed).toEqual([s.b.id]);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    expect(of(s.until((e) => of(e, "circleBreak").length > 0, 1), "circleBreak")[0]).toMatchObject({ target: s.b.id });
+  });
+
+  it("a leap out of it is not a crossing either, nor is a blink", () => {
+    const s = scene("grakk");
+    place(s.a, -8, 4.5);
+    place(s.b, 0.5, 4.5);
+    drawCircle(s, 0, 4.5);
+    s.press(1, "mobility", 6, 4.5);
+    const ev = s.run(1);
+    expect(of(ev, "leapLand")).toHaveLength(1);
+    expect(of(ev, "circleBreak")).toEqual([]);
+    expect(s.pet.ringed).toEqual([]);
+
+    const t = scene("pyra");
+    place(t.a, -8, 4.5);
+    place(t.b, 0.5, 4.5);
+    drawCircle(t, 0, 4.5);
+    t.press(1, "mobility", 6, 4.5);
+    const blink = t.run(0.6);
+    expect(of(blink, "blink").map((e) => e.unit)).toEqual([t.b.id]);
+    expect(of(blink, "circleBreak")).toEqual([]);
+    expect(t.pet.ringed).toEqual([]);
+  });
+
+  it("is gone with the Votives: broken, or when its time is up", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    drawCircle(s, 0, 4.5);
+    hurt(ctxOf(s.state), s.pet, s.pet.hp, s.b);
+    expect(s.pet.dead).toBe(true);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const ev = s.run(1);
+    expect(of(ev, "circleBreak")).toEqual([]);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+
+    const t = scene();
+    place(t.a, -6, 4.5);
+    place(t.b, 0, 4.5);
+    drawCircle(t, 0, 4.5);
+    const out = t.run(ring.duration + 0.1);
+    expect(of(out, "companionLeave").map((e) => e.unit)).toEqual([t.pet.id]);
+    expect(of(out, "circleBreak")).toEqual([]);
+    expect(t.pet.dead).toBe(true);
+  });
+
+  it("blocks nothing: a shot of the enemy's flies through the circle, and a body walks through its line once it is broken", () => {
+    const s = scene("pyra");
+    place(s.a, -6, 9);
+    place(s.b, 4.5, 4.5);
+    drawCircle(s, 0, 4.5);
+    // Past the Votives in the middle (it is a companion, and stops a shot like any), across the circle.
+    s.press(1, "primary", -4.5, 2.5);
+    const ev = s.run(1.2);
+    expect(of(ev, "projectileEnd").map((e) => e.reason)).toEqual(["expired"]);
+  });
+
+  it("a Hex Candle shot at the Votives is stamped on whoever the circle holds", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
-    const v = setVotives(s, 2, 4.5);
-    hurt(ctxOf(s.state), s.a, 1000, s.b, { exact: true });
-    s.run(TICK_DT * 2);
-    for (const c of v) expect(c.dead).toBe(true);
+    place(s.b, 1.6, 5.8);
+    // The second enemy stands outside the circle.
+    place(s.b2!, 3.5, 2);
+    drawCircle(s, 0, 4.5);
+    s.press(0, "secondary", s.pet.x, s.pet.z);
+    const ev = s.until((e) => of(e, "companionInteract").length > 0, 1.5);
+    expect(of(ev, "companionInteract")[0]).toMatchObject({ kind: "stamp", unit: s.pet.id });
+    expect(statusOf(s.b, "doom")).toMatchObject({ amount: burst, source: s.a.id });
+    expect(damageTo(ev, s.b)).toBeCloseTo(candle.onHit.damage);
+    expect(hasStatus(s.b2!, "doom")).toBe(false);
+    // The shot ended on the Votives, which are unharmed and still holds its circle.
+    expect(s.state.projectiles).toEqual([]);
+    expect(s.pet.hp).toBe(votive.hp);
+    expect(s.pet.mode).toBe("circle");
   });
 });
 
@@ -1110,19 +1129,19 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     expect(wax.dead).toBe(true);
   });
 
-  it("is no companion of hers: her Votives are still hers to set, and a broken effigy costs her nothing", () => {
+  it("is no companion of hers: her Votives are still hers to send, and a broken effigy costs her nothing", () => {
     const s = scene("pyra");
     place(s.a, -6, 4.5);
     place(s.b, near, 4.5);
     const doll = raise(s);
     expect(companionOf(s.state, s.a)).toBe(s.pet);
-    expect(votivesOf(s)).not.toContain(doll);
     const energy = s.b.energy;
     hurt(ctxOf(s.state), doll, 50, s.b);
     // No kill energy, no wait.
     expect(s.b.energy).toBe(energy);
     expect(doll.respawn).toBe(0);
-    expect(setVotives(s, 0, 9)).toHaveLength(ring.count);
+    drawCircle(s, 0, 4.5);
+    expect(s.pet.dead).toBe(false);
   });
 });
 
@@ -1131,7 +1150,7 @@ describe("Tenebra in a match", () => {
     const s = scene("pyra");
     place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);
-    setVotives(s, 0, 9);
+    drawCircle(s, 0, 4.5);
     raise(s);
     light(s);
     curse(s);
@@ -1178,7 +1197,7 @@ describe("Tenebra in a match", () => {
     expect(ai.jinxSeen).toBe(false);
   });
 
-  it("Tenebra's bot plays her kit in whole matches: the candle, the drip that feeds it, the jinx, the votives, the melt", () => {
+  it("Tenebra's bot plays her kit in whole matches: the candle, the drip that feeds it, the jinx, the circle, the melt", () => {
     const seen = new Set<string>();
     let fed = 0;
     let bursts = 0;

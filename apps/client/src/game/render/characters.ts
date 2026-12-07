@@ -393,7 +393,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // of it she bursts up, arms wide, and settles.
         "wick.melt": { clip: "melt", hold: true, rise: "rise" },
         // Votives: no wind-up, so the clip plays in 0.55 s: the right hand swept open toward where they go, then pinched
-        // shut (the clip was keyed for the Snuffer it replaced, and says "set" as well as "snuff").
+        // shut (the clip was keyed for the Snuffer they replaced).
         "wick.votives": "snuff",
         // Effigy: both hands lifted high, fingers hooked like a puppeteer's (the wind-up), then thrust down ahead at
         // 0.55 as the effigy rises before her.

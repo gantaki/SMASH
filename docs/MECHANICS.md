@@ -147,7 +147,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 
 | Status | Tag (rank) | Category | Stacking | What it does | Used by |
 |---|---|---|---|---|---|
-| `stun` | STUN (4) | control | longest | No walking, turning, abilities or basic attack; interrupts | Meteor, Counter's punish, Pounce off a wall, Fold Over, slams |
+| `stun` | STUN (4) | control | longest | No walking, turning, abilities or basic attack; interrupts | Meteor, Counter's punish, Pounce off a wall, Fold Over, the Votives' circle, slams |
 | `sleep` | SLEEP (4) | control | longest | A stun that any damage ends, a burn's tick included; the hit that put it on does not | Lullaby, Vigil's end |
 | `fear` | FEAR (4) | control | longest | Walks away from the champion that put it on; no abilities, basic attack or aiming. Champions only | Eyespots (shelved) |
 | `lure` | LURE (4) | control | longest | Walks toward the champion that put it on (to its double, if one is out) and stops there; no abilities, basic attack or aiming. Champions only | Lure |
@@ -159,7 +159,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `adrift` | ADRIFT (3) | control | longest | No walking and no mobility; every shove, tug and drag carries it `amount` further | unused |
 | `ringed` | RING (3) | control | longest | No mobility, and held in the ring its hit raised: a wall to it alone. A drag stops at the edge; a shove into the edge ends as a shove into that body. Champions only | Moonring |
 | `frog` | FROG (3) | control | replace | A polymorph: no abilities and no basic attack; it walks. Interrupts. Ends once its bearer has taken `amount` damage, or with its time. Champions only | Paper Frog |
-| `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, a Votive stepped on, zones, rifts, a bump |
+| `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, zones, rifts, a bump |
 | `burn` | BURN (1) | debuff | most | `amount` damage a second in 0.5 s ticks; does not give a veil away. Champions only | Pyra's shots, Firewall and Wisp; Gochu's Tteokbokki, trail, Crab Ramen and Kimchi Jar; hot stone |
 | `revealed` | REVEAL (2) | debuff | longest | Seen through the fog and through a veil | the Hound |
 | `light` | LIGHT (2) | debuff | replace | Stacks (`OnHit.light`): each carries anybody's shove, tug or drag 10% further (`rules.displacement.lightPerStack`). Motes circle the head. Champions only | Moonshard |

@@ -65,7 +65,7 @@ const crease = fold.abilities.secondary!;
 const effigy = wick.abilities.ultimate!;
 const bigGulp = gulp.abilities.ultimate!;
 const flutter = trill.abilities.mobility!;
-const votive = wick.companion!;
+const snuffer = wick.companion!.command;
 if (frenzy.kind !== "buff" || crease.kind !== "projectile" || !crease.onHit.knockback) throw new Error("A kit changed shape: these tests are written for a frenzy and a shot that shoves");
 if (bigGulp.kind !== "gulp" || flutter.kind !== "leap" || !hush.companion) throw new Error("A kit changed shape: these tests are written for a Big Gulp, a Flutter leap and Phalena's lantern");
 if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt") {
@@ -353,32 +353,35 @@ describe("what one kit's control does to a champion in the middle of another kit
       expect(effigyOf(s.state, w)?.target).toBe(g.id);
     });
 
-    it("taken out of a ring of Votives on its ally's tongue, a champion steps on no flame; the Chanchu that walks onto one snuffs it", () => {
+    it("taken out of the Snuffer's circle on its ally's tongue, a champion crosses no line: the circle stands, and stuns the Chanchu that walks in", () => {
       const s = scene("wick", "grakk", "cairn", "gulp");
       const [w, held, far, g] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
-      if (votive.command.kind !== "candles") throw new Error("the Votives are no longer candles");
-      const ring = votive.command;
+      if (snuffer.kind !== "circle") throw new Error("the Snuffer no longer draws a circle");
       place(far, -12, -8);
-      place(g, -9.5, 9);
-      place(held, -5, 9);
+      place(g, -5, 4);
+      place(held, -5, 12);
       place(w, 3, 12);
-      // The ring is set round the Grakk; the Chanchu stands outside it, a tongue's length away.
+      // The circle closes round the Grakk; the Chanchu stands outside it, a tongue's length away.
       w.energy = rules.energy.max;
       s.press(0, "companion", held.x, held.z);
-      s.run(ring.armTime + 0.1);
-      const flames = s.state.units.filter((u) => u.kind === "companion" && u.owner === w.id && u.mode === "candle");
-      expect(flames).toHaveLength(ring.count);
-      s.press(3, "secondary", held.x, held.z);
+      const pet = companionOf(s.state, w)!;
+      for (let i = 0; i < 180 && !(pet.mode === "circle" && pet.modeTime <= snuffer.duration); i++) s.run(TICK_DT);
+      expect(pet.mode).toBe("circle");
+      expect(pet.ringed).toEqual([held.id]);
+      // Aimed a step short of him: the Snuffer hangs over the middle of its circle, on the Grakk, and a tongue that
+      // touched it would lick the Snuffer instead.
+      s.press(3, "secondary", held.x, held.z - 0.9);
       const ev = s.run(tongue.castTime! + 1);
       expect(held.inside).toBe(g.id);
-      // Carried out at once, as by a blink: nobody stepped on anything.
-      expect(ev.some((e) => e.t === "candleSnuff")).toBe(false);
-      // The Chanchu steps on a flame with the Grakk in its mouth: the step is the Chanchu's.
-      const flame = flames[0]!;
-      place(g, flame.x + 0.5, flame.z);
+      // Carried out like a blink: nobody walked over the line, so nothing broke it and nobody is stunned.
+      expect(ev.some((e) => e.t === "circleBreak")).toBe(false);
+      expect(pet.mode).toBe("circle");
+      expect(pet.ringed).toEqual([]);
+      // The Chanchu steps over the line with the Grakk in its mouth: the crossing is the Chanchu's.
+      place(g, pet.tx, pet.tz + snuffer.radius - 0.5);
       const over = s.run(0.1);
-      expect(over.filter((e) => e.t === "candleSnuff").map((e) => e.t === "candleSnuff" && e.target)).toEqual([g.id]);
-      expect(hasStatus(g, "slow")).toBe(true);
+      expect(over.filter((e) => e.t === "circleBreak").map((e) => e.t === "circleBreak" && e.target)).toEqual([g.id]);
+      expect(hasStatus(g, "stun")).toBe(true);
     });
   });
 

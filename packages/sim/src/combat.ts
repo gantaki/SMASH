@@ -14,7 +14,7 @@ import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { contactAt, coverContact, shoveImpacts } from "./solids.ts";
-import { abilityOf, championById, companionOf, creditOf, enemiesOf, isCandle, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -85,10 +85,10 @@ export const controllable = (u: Unit): boolean => !u.dead && u.inside < 0 && !is
 
 /**
  * Units that can be shoved, dragged or carried right now: controllable, not floating or up on a perch, and not held
- * overhead by somebody. An effigy is never moved, nor a candle set on the floor.
+ * overhead by somebody. An effigy is never moved.
  */
 export const movable = (u: Unit): boolean =>
-  controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && !(u.kind === "companion" && u.mode === "candle") && !hasStatus(u, "perch") && u.forced?.kind !== "carry";
+  controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && !hasStatus(u, "perch") && u.forced?.kind !== "carry";
 
 /**
  * Whatever is carrying a champion ends, with no landing and no payoff: a shove or a drag, a leap, a charge, a scurry,
@@ -364,17 +364,15 @@ function fakeOutHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
 }
 
 function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefined): void {
-  // A candle (the `candles` command) is wax: put out, it costs its owner no wait and earns nobody a kill.
-  const wax = isCandle(ctx.state, c);
   c.hp = 0;
   c.dead = true;
   c.inside = -1;
   clearStatuses(c);
-  c.respawn = wax ? 0 : rules.companion.respawn;
+  c.respawn = rules.companion.respawn;
   c.forced = null;
   c.target = -1;
   ctx.events.push({ t: "companionDeath", unit: c.id, killer: credit?.id ?? -1 });
-  if (credit && credit.team !== c.team && !wax) {
+  if (credit && credit.team !== c.team) {
     addEnergy(credit, rules.companion.killEnergy);
     ctx.events.push({ t: "energy", unit: credit.id, amount: rules.companion.killEnergy });
   }

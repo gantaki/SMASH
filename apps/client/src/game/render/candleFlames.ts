@@ -1,6 +1,7 @@
 // The flames on a model's candles (Tenebra's four: two on her hat, one on each shoulder): a teardrop of fire on each
 // wick, upright on the screen, with a soft halo round it. The wicks are helper bones of the model (wick_rig.py:
-// CandleHatL, CandleHatR, CandleShoulderL, CandleShoulderR), so the flames go wherever a clip takes the candles.
+// CandleHatL, CandleHatR, CandleShoulderL, CandleShoulderR), so the flames go wherever a clip takes the candles. The
+// same flame burns on any other wick of hers (CandleFlames.on): her Votives' candles, the doom's candle over a head.
 // Presentation only. Drawn, never a light (docs/VFX_GUIDE.md §0); nothing flickers: a flame sways by noise rising up
 // it, its brightness never changes from frame to frame (§0 "Nothing flickers"). The owner's pick of two takes
 // (take B, "witch lights", 7 December 2026).
@@ -39,6 +40,7 @@ const MAX = 4;
 
 const VERT = /* glsl */ `
 uniform vec3 uBase[${MAX}], uLean[${MAX}];
+uniform float uSize;
 attribute vec2 aCorner;
 attribute float aIdx;
 varying vec2 vP, vS;
@@ -54,7 +56,7 @@ void main() {
   vec2 right = vec2(up.y, -up.x);
   // The quad holds the halo round the wick and the flame above it; vP is in metres, x across and y up the flame.
   vP = aCorner;
-  vec2 off = right * aCorner.x + up * aCorner.y * tall;
+  vec2 off = (right * aCorner.x + up * aCorner.y * tall) * uSize;
   vS = vec2(aCorner.x, aCorner.y * tall);
   gl_Position = projectionMatrix * vec4(b.xy + off, b.z + 0.02, 1.0);
 }`;
@@ -94,7 +96,7 @@ export class CandleFlames {
   private readonly tmp = new THREE.Vector3();
 
   private constructor(
-    private readonly bones: THREE.Bone[],
+    private readonly bones: THREE.Object3D[],
     private readonly scale: number,
     color: THREE.ColorRepresentation,
   ) {
@@ -129,6 +131,7 @@ export class CandleFlames {
         uLean: { value: this.leans },
         uTime: { value: 0 },
         uOn: { value: 1 },
+        uSize: { value: 1 },
         uHot: { value: HOT.clone() },
         uMid: { value: lit.clone().lerp(new THREE.Color(1, 1, 1), MID_WHITE) },
         uEdge: { value: lit.clone().multiply(EDGE) },
@@ -158,9 +161,22 @@ export class CandleFlames {
       if ((bone as THREE.Bone | undefined)?.isBone) bones.push(bone as THREE.Bone);
     }
     if (!bones.length) return null;
-    const flames = new CandleFlames(bones, scale, color);
+    return CandleFlames.on(bones, color, parent, scale);
+  }
+
+  /**
+   * Flames on wicks that are not a model's bones: `wicks` are points of the view (an Object3D's origin, its y axis
+   * up the wick), at most four. The mesh is added under `parent`, as `build` does.
+   */
+  static on(wicks: readonly THREE.Object3D[], color: THREE.ColorRepresentation, parent: THREE.Object3D, scale = 1): CandleFlames {
+    const flames = new CandleFlames(wicks.slice(0, MAX), scale, color);
     parent.add(flames.mesh);
     return flames;
+  }
+
+  /** Every flame drawn `k` times its size (1: as on her model). */
+  setSize(k: number): void {
+    this.mesh.material.uniforms.uSize!.value = k;
   }
 
   /**

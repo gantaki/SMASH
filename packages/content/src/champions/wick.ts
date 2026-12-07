@@ -19,16 +19,16 @@ const FEED = { damage: 4, times: 3 } as const;
 
 /**
  * A candle witch, a hexer. She puts a clock on the enemy: a candle over their head that burns their health into hers, a
- * ring of flames round their feet they must not step on, a jinx on their next button; then she waits for the mistake.
- * Her damage is low and comes late: the candle's burst (fed by her drips, filled by her seal, set off early by her rise
- * or a flame stepped on). Only her EX shoves. Weak to whoever is on top of her once her melt is spent: her seal holds
+ * circle round their feet they must not cross, a jinx on their next button; then she waits for the mistake. Her damage
+ * is low and comes late: the candle's burst (fed by her drips, filled by her seal, set off early by her rise or her
+ * circle crossed). Only her EX shoves. Weak to whoever is on top of her once her melt is spent: her seal holds
  * her in place and only lights a candle, and a cleanse puts the candle out.
  */
 export const wick: Champion = {
   id: "wick",
   name: "Tenebra",
   role: "Candle witch · hexer",
-  blurb: "Puts a clock on you: a candle that burns your health into hers, a ring of flames you must not step on, a jinx on your next button. Then she waits.",
+  blurb: "Puts a clock on you: a candle that burns your health into hers, a circle you must not cross, a jinx on your next button. Then she waits.",
   playable: true,
   stats: { hp: 175, radius: 0.7 },
   color: WAX,
@@ -74,7 +74,7 @@ export const wick: Champion = {
         onHit: { damage: 6, status: [CANDLE] },
         visual: { core: "#fff6dc", glow: FLAME, size: 0.24, heavy: true },
         cratePush: 2,
-        // Shot into one of her lit Votives, it is stamped on every enemy in its light.
+        // Shot at her Votives, it is stamped on everyone their circle holds.
         throughCompanion: { kind: "stamp" },
         color: FLAME,
         sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_hit" },
@@ -153,7 +153,7 @@ export const wick: Champion = {
       kind: "companionCommand",
       id: "wick.votives",
       name: "Votives",
-      description: "Sets {4} *Votives* in a ring {2.5 m} round a point within {10 m}, for {6 s}, lit after {0.6 s}. A foe stepping on one snuffs it: a {35%} [slow] for {1.5 s}; her *Hex Candle* on them bursts.",
+      description: "Her *Votives* fly {10 m} and draw a {3 m} circle, closed in {0.6 s}, for {3 s}. First enemy across: [stun] {1 s}; her *Hex Candle* on them bursts. *Hex Candle* at them hits all inside.",
       icon: "votives",
       cooldown: 12,
       energyCost: 25,

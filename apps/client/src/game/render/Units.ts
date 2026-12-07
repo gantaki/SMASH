@@ -11,6 +11,7 @@ import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type
 import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { CandleFlames } from "./candleFlames.ts";
+import { GlyphRing } from "./glyphRing.ts";
 import { addInk, inkMaterial, toon, toonCopy } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
@@ -170,8 +171,13 @@ const DUST_A = rgb("#cbb89a");
 const DUST_B = rgb("#5a4a35");
 const MARK_A = rgb("#f1ecff");
 const MARK_B = rgb("#8f73ff");
-/** A doom's candle over the head: where it stands, how tall it is when new and when burnt down, its flame and what a feed adds to it. */
-const CANDLE = { y: 2.72, tall: 0.5, stub: 0.1, flame: 0.09, fed: 0.035 };
+/**
+ * A doom's candle over the head: where it stands, how tall it is when new and when burnt down, and its flame (her own,
+ * candleFlames.ts) drawn this many times the size of hers, and what a feed adds to that.
+ */
+const CANDLE = { y: 2.72, tall: 0.5, stub: 0.1, flame: 0.8, fed: 0.3 };
+/** The flame a doom's candle and her Votives burn in: her Hex Candle's, as the candles on her model do. */
+const WICK_FLAME = getChampion("wick").abilities.secondary?.color ?? "#ffb347";
 /** A candle of unit height standing on its base (scaled to what is left of it). */
 const CANDLE_GEO = share(new THREE.CylinderGeometry(0.085, 0.1, 1, 8).translate(0, 0.5, 0));
 /** How fast a champion sinks into a puddle and rises out of it (MeltAbility), and how flat and wide the puddle is. */
@@ -1355,7 +1361,9 @@ export class ChampionView {
   /** A doom burning down over the head: a candle that shortens as the time runs out, its flame bigger for every feed. */
   private readonly candle = new THREE.Group();
   private readonly candleWax = new THREE.Mesh(CANDLE_GEO, basic(0xf3e3b3));
-  private readonly candleFlame = new THREE.Mesh(G.sphere, basic(0xffb347));
+  /** Its wick (moved up as the candle burns down) and the flame on it. */
+  private readonly candleWick = new THREE.Object3D();
+  private readonly candleFlame: CandleFlames;
   /** How far it is lifted overhead by a champion who grabbed it (0..1, smoothed). */
   private carry = 0;
   /** It held a catch overhead last frame (its weapon arm is up). */
@@ -1384,10 +1392,11 @@ export class ChampionView {
     this.body.rotation.order = "YXZ";
     this.body.scale.setScalar(BODY_SCALE);
     this.root.add(this.body);
-    this.candle.add(this.candleWax, this.candleFlame);
+    this.candle.add(this.candleWax, this.candleWick);
     this.candle.position.y = CANDLE.y;
     this.candle.visible = false;
     this.root.add(this.candle);
+    this.candleFlame = CandleFlames.on([this.candleWick], WICK_FLAME, this.candle);
     this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
@@ -1920,11 +1929,11 @@ export class ChampionView {
     if (doom) {
       const left = doom.total > 0 ? Math.max(0, Math.min(1, doom.time / doom.total)) : 0;
       const tall = CANDLE.stub + (CANDLE.tall - CANDLE.stub) * left;
-      const flame = CANDLE.flame + CANDLE.fed * (doom.fed ?? 0);
       this.candleWax.scale.y = tall;
-      this.candleFlame.scale.set(flame, flame * 1.5, flame);
-      this.candleFlame.position.y = tall + flame * 1.2;
+      this.candleWick.position.y = tall;
+      this.candleFlame.setSize(CANDLE.flame + CANDLE.fed * (doom.fed ?? 0));
     }
+    this.candleFlame.update(time, dt, !!doom, VEIL_OPACITY[this.veilLook]);
 
     const countering = hasStatus(u, "counter") || !!u.fakeOut;
     // (A puddle has no bubble round it: its tag says IMMUNE, and there is nothing standing to guard.)
@@ -2050,9 +2059,23 @@ export class ChampionView {
 /** How fast the Anchor settles into a new lay (1/s). */
 const ANCHOR_SETTLE = 16;
 
-/** How strongly a votive's reach is drawn while it is being lit, and once it is lit. */
-const VOTIVE_RING_UNLIT = 0.25;
-const VOTIVE_RING_LIT = 0.75;
+/**
+ * Her Votives: the candles on their dish (where each stands, how tall, and the stub left unlit), how high they float
+ * beside her and how they bob, and how fast they settle on the floor of their circle and rise from it again (1/s).
+ */
+const VOTIVE_CANDLES: readonly { x: number; z: number; h: number }[] = [
+  { x: -0.12, z: 0.05, h: 0.34 },
+  { x: 0.1, z: 0.1, h: 0.24 },
+  { x: 0.02, z: -0.12, h: 0.42 },
+  { x: 0.16, z: -0.08, h: 0.18 },
+  { x: -0.14, z: -0.12, h: 0.12 },
+];
+const VOTIVE_LIT = 4;
+const VOTIVE_FLOAT = 1.5;
+const VOTIVE_BOB = 0.07;
+const VOTIVE_SETTLE = 6;
+/** Their flames, against the size of those on her model. */
+const VOTIVE_FLAME = 0.7;
 /** How strongly an effigy's link ring is drawn while it holds nobody, and while it holds somebody. */
 const LINK_RING_IDLE = 0.25;
 const LINK_RING_HELD = 0.6;
@@ -2083,8 +2106,8 @@ export class CompanionView {
   private readonly wings: THREE.Object3D[] = [];
   /** The Wisp's body, drawn by its code effect. */
   private wisp?: WispBody;
-  /** A votive's reach drawn on the floor round it: faint while it is unlit. */
-  private reachRing?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** Her Votives: the flames on their candles, the glyph of their circle, how far they have settled, where the glyph is traced from. */
+  private votive?: { flames: CandleFlames; glyph: GlyphRing; down: number; start: number | null };
   /** An effigy's thread along the floor to the champion it stands for (tether). */
   private thread?: THREE.Mesh;
   /** An effigy's link drawn on the floor round it: brighter while it holds somebody. */
@@ -2146,23 +2169,30 @@ export class CompanionView {
       body.position.y = 1.8;
       this.addLightDisc();
     } else if (kind === "votive") {
-      // A votive: a squat stub of ivory wax in its own little pool, a dark wick, and a flame that is lit when the
-      // candle is (update). Round it on the floor, its reach: a body that comes inside snuffs it.
+      // Her Votives: a cluster of ivory candles of uneven height on a little pewter dish, four of them lit in her own
+      // flame (candleFlames.ts) and a stub that has burnt out. They float at her shoulder and fly where they are sent;
+      // there they set down on the floor, and the circle is drawn round them as a glyph of light (update).
       const { M, add } = builder(body, this.mats);
       const wax = M(0xf3e3b3);
-      const dark = M(0x5b4a3a);
-      add(new THREE.CylinderGeometry(0.15, 0.18, 0.34, 12), wax, 0, 0.19, 0);
-      add(new THREE.CylinderGeometry(0.24, 0.26, 0.03, 14), wax, 0, 0.015, 0);
-      add(new THREE.CylinderGeometry(0.01, 0.01, 0.07, 4), dark, 0, 0.39, 0);
-      this.halo = new THREE.Mesh(G.sphere, basic(0xffb347, 0.95));
-      this.halo.scale.set(0.055, 0.12, 0.055);
-      this.halo.position.y = 0.5;
-      body.add(this.halo);
+      const dark = M(0x4a3a2c);
+      const pewter = M(0x7d7f86);
+      add(new THREE.CylinderGeometry(0.27, 0.22, 0.05, 14), pewter, 0, 0.025, 0);
+      const wicks: THREE.Object3D[] = [];
+      VOTIVE_CANDLES.forEach((v, i) => {
+        add(new THREE.CylinderGeometry(0.055, 0.065, v.h, 8), wax, v.x, 0.05 + v.h / 2, v.z);
+        add(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 4), dark, v.x, 0.05 + v.h + 0.02, v.z);
+        if (i >= VOTIVE_LIT) return;
+        const wick = new THREE.Object3D();
+        wick.position.set(v.x, 0.05 + v.h + 0.03, v.z);
+        body.add(wick);
+        wicks.push(wick);
+      });
+      body.position.y = VOTIVE_FLOAT;
+      const flames = CandleFlames.on(wicks, WICK_FLAME, root);
+      flames.setSize(VOTIVE_FLAME);
       const cmd = votive.command;
-      this.reachRing = new THREE.Mesh(G.ring, basic(0xffb347, VOTIVE_RING_UNLIT, true));
-      this.reachRing.scale.setScalar(cmd.kind === "candles" ? cmd.reach : 1.2);
-      this.reachRing.position.y = 0.045;
-      root.add(this.reachRing);
+      const glyph = new GlyphRing(cmd.kind === "circle" ? cmd.radius : 3, WICK_FLAME, root);
+      this.votive = { flames, glyph, down: 0, start: null };
     } else if (kind === "effigy") {
       // A wax doll the height of a champion's chest: a lump of a body, a round head with two dark eyes, stubs of arms
       // and legs, a long pin through it, standing in its own little puddle. Its thread runs along the floor (tether).
@@ -2562,6 +2592,7 @@ export class CompanionView {
   /** Frees what this view made for itself (the Wisp's shaders); its shared models stay. */
   dispose(): void {
     this.wisp?.dispose();
+    this.votive?.glyph.dispose();
   }
 
   /** `line`: who holds it on his line, for Rosmar's Anchor (anchorLay.ts). */
@@ -2622,18 +2653,22 @@ export class CompanionView {
       }
       return;
     }
-    if (this.kind === "votive") {
-      // Set unlit: the flame grows in on its wick while it is lit, and its reach on the floor comes up with it. Lit,
-      // the flame sways (by noise, never flickering) and the reach stands full.
+    if (this.kind === "votive" && this.votive) {
+      // Floating at her shoulder, bobbing; set down on the floor in the middle of their circle while it stands. The
+      // circle is a glyph round the point they were sent to: traced round while it closes, from the side they came
+      // from, then standing until its time is up.
+      const v = this.votive;
+      const drawn = c.mode === "circle";
+      v.down += ((drawn ? 1 : 0) - v.down) * Math.min(1, dt * VOTIVE_SETTLE);
+      this.body.position.y = (VOTIVE_FLOAT + Math.sin(time * 2.2 + this.seed) * VOTIVE_BOB) * (1 - v.down);
+      if (drawn && v.start === null) v.start = pose.face + Math.PI;
+      if (!drawn) v.start = null;
       const cmd = votive.command;
-      const arm = cmd.kind === "candles" ? cmd.armTime : 0.6;
-      const k = c.mode === "candle" ? 1 - Math.min(1, Math.max(0, c.armLeft / arm)) : 0;
-      if (this.halo) {
-        this.halo.scale.set(0.055 * k, 0.12 * k, 0.055 * k);
-        this.halo.visible = k > 0.01;
-        this.halo.position.x = Math.sin(time * 2.3 + this.seed) * 0.012;
+      if (cmd.kind === "circle") {
+        const closing = Math.max(0, Math.min(1, (c.modeTime - cmd.duration) / cmd.closeTime));
+        v.glyph.update(drawn, c.tx - pose.x, c.tz - pose.z, closing, Math.min(c.modeTime, cmd.duration), v.start ?? 0, time);
       }
-      if (this.reachRing) this.reachRing.material.opacity = k >= 1 ? VOTIVE_RING_LIT : VOTIVE_RING_UNLIT * (0.4 + 0.6 * k);
+      v.flames.update(time, dt, true, 1);
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

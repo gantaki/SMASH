@@ -277,10 +277,10 @@ export type SimEvent =
   | { t: "melt"; unit: number; x: number; z: number; duration: number; abilityId: string }
   /** A melted champion rose at (x, z), touching what stood within `radius`; `atCompanion`: beside its companion, not where it sank to. */
   | { t: "rise"; unit: number; x: number; z: number; radius: number; atCompanion: boolean; abilityId: string }
-  /** A candle was set at (x, z) (the `candles` command): lit after `armTime`, it stands `duration`. */
-  | { t: "candleSet"; unit: number; x: number; z: number; armTime: number; duration: number }
-  /** A lit candle at (x, z) was snuffed by `target`, stepping on it: it is gone. */
-  | { t: "candleSnuff"; unit: number; target: number; x: number; z: number }
+  /** A companion began to draw its circle round (x, z) (the `circle` command): closed after `closeTime`, it stands `duration`. */
+  | { t: "companionCircle"; unit: number; x: number; z: number; radius: number; closeTime: number; duration: number }
+  /** A circle was crossed by `target` and broke. */
+  | { t: "circleBreak"; unit: number; target: number; x: number; z: number; radius: number }
   /**
    * An effigy (EffigyAbility): it rose at (x, z) standing for `victim`; it was broken by the victim's side; it ended
    * (its time, or its owner's death); or it took another victim, or let its victim go (`link`, victim -1: nobody).

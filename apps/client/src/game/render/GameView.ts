@@ -2434,17 +2434,19 @@ export class GameView {
           this.sound("nova", e.x, e.z, 0.6);
           break;
         }
-        case "candleSet": {
-          // A votive set on the floor: a puff of wax where it stands.
-          p.emit(e.x, 0.2, e.z, { n: 10, spd: 1.5, up: 1, vy: 1.5, col: WAX[0], col2: WAX[1], life: 0.4, size: 0.3, grav: 4 });
+        case "companionCircle":
+          // Her Votives set down in the middle: a puff of wax (the glyph round them is traced by their view).
+          p.emit(e.x, 0.2, e.z, { n: 12, spd: 1.6, up: 1, vy: 1.5, col: WAX[0], col2: WAX[1], life: 0.4, size: 0.3, grav: 4 });
           break;
-        }
-        case "candleSnuff": {
-          // Stepped on: the flame goes out in a spit of wax and smoke round whoever did it.
-          p.emit(e.x, 0.4, e.z, { n: 22, spd: 3, up: 1, vy: 2.2, col: WAX[0], col2: WAX[1], life: 0.5, size: 0.36, grav: 5 });
+        case "circleBreak": {
+          // The line snaps round whoever stepped over it.
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2;
+            p.emit(e.x + Math.cos(a) * e.radius, 0.2, e.z + Math.sin(a) * e.radius, { n: 3, spd: 2.5, up: 1, vy: 2, col: WAX[0], col2: WAX[1], life: 0.45, size: 0.34, grav: 5 });
+          }
           const t = unit(e.target);
-          if (t && !this.unseen(state, t)) fx.wave(t.x, t.z, 1.2, 0xffb347, 0.3, true);
-          this.sound("fire_hit", e.x, e.z, 0.7);
+          if (t && !this.unseen(state, t)) fx.wave(t.x, t.z, 1.4, 0xffd23f, 0.3, true);
+          this.sound("stun", e.x, e.z);
           break;
         }
         case "effigy": {

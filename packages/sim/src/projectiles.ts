@@ -9,7 +9,7 @@ import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
-import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCandle, stampables } from "./companions.ts";
+import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
@@ -422,16 +422,12 @@ export function updateProjectiles(ctx: Ctx): void {
         if (went && inter.kind !== "spill" && inter.kind !== "ring") ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
         for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.hits.push(pet.id);
       } else if (inter.kind === "stamp") {
-        // Her lit candle: the shot ends on it, stamped on every enemy champion in its light. One with nobody in its
-        // light, or not lit yet, is flown through.
-        const at = stampables(state, owner).find((c) => !p.hits.includes(c.unit.id) && Math.hypot(p.x - c.unit.x, p.z - c.unit.z) < p.radius + c.unit.radius + cfg.companionTouchPad);
-        if (at) {
-          p.hits.push(at.unit.id);
-          if (stampCandle(ctx, owner, at, p.onHit)) {
-            ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: at.unit.id, x: at.unit.x, z: at.unit.z });
-            endProjectile(ctx, i, "hit");
-            continue;
-          }
+        // Her companion over its circle: the shot ends on it, stamped on every enemy champion the circle holds. One
+        // that has drawn no circle (on its way) is flown through.
+        if (pet && !pet.dead && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad && stampCompanion(ctx, owner, p.onHit)) {
+          ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
+          endProjectile(ctx, i, "hit");
+          continue;
         }
       } else if (pet && !pet.dead && !flyOn && !casterIsThere(owner, pet, inter) && canHook(owner, pet, inter) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });

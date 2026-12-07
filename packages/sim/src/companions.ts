@@ -12,7 +12,7 @@ import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
 import { isImmaterial } from "./immaterial.ts";
-import { allyNearCursor, candleLit, candleUnitsOf, championById, champions, chargeShareOf, companionOf, effigyAbilityOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
+import { allyNearCursor, championById, champions, chargeShareOf, companionOf, effigyAbilityOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 
@@ -74,8 +74,6 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   const { state } = ctx;
   const def = companionDef(state, c);
   const cmd = def.command;
-  // Candles are set all at once where they are to stand: nothing runs there.
-  if (cmd.kind === "candles") return setCandles(ctx, owner, aim, cmd);
   const summoned = c.dead;
   if (summoned) {
     resetCompanion(c, owner);
@@ -429,93 +427,50 @@ function ride(ctx: Ctx, c: CompanionUnit): void {
   c.face = host.face;
 }
 
-type CandlesCommand = Extract<CompanionDef["command"], { kind: "candles" }>;
-
-/**
- * Its candles are set (the `candles` command): every candle unit of its owner's is put out and set again, in a ring
- * of `spread` round the point (up to `maxRange` away), the first toward its owner, each beside whatever solid stands
- * there; unlit for `armTime`, standing for `duration`.
- */
-function setCandles(ctx: Ctx, owner: ChampionUnit, aim: Vec2, cmd: CandlesCommand): void {
-  const { state } = ctx;
-  const mid = reach(state, owner, aim, cmd.maxRange);
-  const base = Math.atan2(owner.x - mid.x, owner.z - mid.z);
-  candleUnitsOf(state, owner).forEach((c, k) => {
-    if (!c.dead) leave(ctx, c);
-    resetCompanion(c, owner);
-    const a = base + (k / cmd.count) * Math.PI * 2;
-    const p = resolveSolid(state, mid.x + Math.sin(a) * cmd.spread, mid.z + Math.cos(a) * cmd.spread, c.radius);
-    Object.assign(c, { x: p.x, z: p.z, tx: p.x, tz: p.z, mode: "candle", modeTime: cmd.duration, armLeft: cmd.armTime } satisfies Partial<CompanionUnit>);
-    ctx.events.push({ t: "candleSet", unit: c.id, x: c.x, z: c.z, armTime: cmd.armTime, duration: cmd.duration });
-  });
+/** The enemy champions standing inside a companion's circle (the `circle` command), drawn or still closing. */
+function circled(ctx: Ctx, c: CompanionUnit, radius: number): ChampionUnit[] {
+  return champions(ctx.state).filter((e) => e.team !== c.team && !e.dead && Math.hypot(e.x - c.tx, e.z - c.tz) < radius);
 }
 
 /**
- * One tick of a candle (the `candles` command): nothing moves it; it is lit after its `armTime` and goes out after
- * its time. Lit, the first enemy champion on the ground whose body comes within `reach` of it snuffs it: `onSnuff`
- * on that champion, and it is gone. One in the air (a leap, a flight) or immaterial passes over it.
+ * Its owner's shot hits the companion that has drawn a circle (a shot with `throughCompanion: stamp`): the shot's
+ * onHit lands on every enemy champion standing inside the circle. Returns whether there was a circle to stamp through.
  */
-function candle(ctx: Ctx, c: CompanionUnit, cmd: CandlesCommand): void {
-  c.vx = c.vz = 0;
-  c.forced = null;
-  c.x = c.tx;
-  c.z = c.tz;
+export function stampCompanion(ctx: Ctx, owner: ChampionUnit, onHit: OnHit): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  if (!c || c.dead || c.mode !== "circle" || cmd?.kind !== "circle") return false;
+  for (const e of circled(ctx, c, cmd.radius)) applyOnHit(ctx, e, onHit, owner, c.tx, c.tz);
+  return true;
+}
+
+/**
+ * One tick of a circle (the `circle` command): it closes, then stands. Once it has closed, the first enemy champion
+ * to cross its line on the ground, either way, takes the command's onCross, and the circle breaks. In the air the
+ * line is not touched: a leap counts as being where it comes down from the moment it leaves the ground, a flight
+ * crosses nothing, and a blink goes from one side to the other without passing the line.
+ */
+function circle(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "circle" }>): void {
   c.modeTime -= ctx.dt;
   if (c.modeTime <= 0) return leave(ctx, c);
-  if (c.armLeft > 0) {
-    c.armLeft = Math.max(0, c.armLeft - ctx.dt);
-    return;
-  }
-  if (ctx.state.phase !== "fight") return;
+  const closed = c.modeTime <= cmd.duration;
+  const inside: number[] = [];
+  let crossed: ChampionUnit | undefined;
   for (const e of champions(ctx.state)) {
-    if (e.team === c.team || !onField(e) || offGround(e) || isImmaterial(e)) continue;
-    if (Math.hypot(e.x - c.x, e.z - c.z) - e.radius > cmd.reach) continue;
-    ctx.events.push({ t: "candleSnuff", unit: c.id, target: e.id, x: c.x, z: c.z });
-    applyOnHit(ctx, e, cmd.onSnuff, c, c.x, c.z);
-    return leave(ctx, c);
+    if (e.team === c.team || e.dead) continue;
+    const at = e.leap ? { x: e.leap.x1, z: e.leap.z1 } : e;
+    const isIn = Math.hypot(at.x - c.tx, at.z - c.tz) < cmd.radius;
+    if (isIn) inside.push(e.id);
+    if (!closed || crossed || isIn === c.ringed.includes(e.id) || offGround(e) || isImmaterial(e)) continue;
+    // A blink this tick took it from one side to the other without touching the line.
+    if (ctx.events.some((ev) => ev.t === "blink" && ev.unit === e.id)) continue;
+    crossed = e;
   }
-}
-
-/**
- * Its owner's candles that a shot of its (with `throughCompanion: stamp`) can be stamped through: the lit ones, each
- * with the reach of its light.
- */
-export function stampables(state: MatchState, owner: ChampionUnit): { unit: CompanionUnit; light: number }[] {
-  const cmd = getChampion(owner.champion).companion?.command;
-  if (cmd?.kind !== "candles") return [];
-  return candleUnitsOf(state, owner)
-    .filter(candleLit)
-    .map((unit) => ({ unit, light: cmd.light }));
-}
-
-/**
- * Its owner's shot touches a lit candle (a shot with `throughCompanion: stamp`): the shot's onHit lands on every enemy
- * champion within the candle's light. Returns whether it landed on anybody (with nobody there, the shot flies on).
- */
-export function stampCandle(ctx: Ctx, owner: ChampionUnit, at: { unit: CompanionUnit; light: number }, onHit: OnHit): boolean {
-  const lit = champions(ctx.state).filter((e) => e.team !== owner.team && onField(e) && Math.hypot(e.x - at.unit.x, e.z - at.unit.z) <= at.light);
-  for (const e of lit) applyOnHit(ctx, e, onHit, owner, at.unit.x, at.unit.z);
-  return lit.length > 0;
-}
-
-/**
- * Where its owner rises from a melt (MeltAbility.companionRise): beside the unit of its companion's (its candles: the
- * lit ones) on the field within `range` of it that is nearest its cursor. None: where it is.
- */
-export function riseAnchor(state: MatchState, owner: ChampionUnit, range: number): CompanionUnit | undefined {
-  const pet = companionOf(state, owner);
-  const units = getChampion(owner.champion).companion?.command.kind === "candles" ? candleUnitsOf(state, owner).filter(candleLit) : pet && !pet.dead ? [pet] : [];
-  let best: CompanionUnit | undefined;
-  let bestD = Infinity;
-  for (const c of units) {
-    if (Math.hypot(c.x - owner.x, c.z - owner.z) > range) continue;
-    const d = Math.hypot(c.x - owner.aim.x, c.z - owner.aim.z);
-    if (d < bestD) {
-      bestD = d;
-      best = c;
-    }
-  }
-  return best;
+  c.ringed = inside;
+  if (!crossed || ctx.state.phase !== "fight") return;
+  applyOnHit(ctx, crossed, cmd.onCross, c, c.tx, c.tz);
+  ctx.events.push({ t: "circleBreak", unit: c.id, target: crossed.id, x: c.tx, z: c.tz, radius: cmd.radius });
+  leave(ctx, c);
 }
 
 /** Where an effigy raised by `owner` now would stand (EffigyAbility): `distance` in front of it, toward `aim`, beside whatever solid stands there. */
@@ -985,10 +940,12 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     c.vx = (c.x - ox) / dt;
     c.vz = (c.z - oz) / dt;
   };
-  // A candle stands where it was set, whatever happens to it meanwhile (a shove, a stun).
-  if (def.command.kind === "candles") {
-    if (c.mode !== "candle") return leave(ctx, c);
-    return candle(ctx, c, def.command);
+  // A circle stands on the floor where it was drawn, whatever happens to the companion over it meanwhile (a shove, a stun).
+  if (c.mode === "circle") {
+    const cmd = def.command;
+    if (cmd.kind !== "circle") return leave(ctx, c);
+    circle(ctx, c, cmd);
+    if (c.dead) return;
   }
 
   if (c.mode === "ride") {
@@ -1086,6 +1043,12 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.modeTime = cmd.duration;
           c.attackTimer = 0;
           ctx.events.push({ t: "companionLantern", unit: c.id, x: c.x, z: c.z, radius: cmd.radius, duration: cmd.duration });
+        } else if (cmd.kind === "circle") {
+          // Where it was sent, it draws its circle on the floor round that point: closing first, then standing.
+          c.mode = "circle";
+          c.modeTime = cmd.closeTime + cmd.duration;
+          c.ringed = circled(ctx, c, cmd.radius).map((e) => e.id);
+          ctx.events.push({ t: "companionCircle", unit: c.id, x: c.tx, z: c.tz, radius: cmd.radius, closeTime: cmd.closeTime, duration: cmd.duration });
         } else if (cmd.kind === "stake") {
           // Where it was thrown, the stake is driven in, and the thrown one is gone: what stands is the post.
           driveStake(ctx, c, owner, cmd);
@@ -1268,6 +1231,12 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       finish();
       return;
     }
+    case "circle":
+      // It hangs over the middle of its circle (the circle's own clock runs above).
+      gx = c.tx;
+      gz = c.tz;
+      speed = def.commandSpeed;
+      break;
     case "gate": {
       // It hangs over its gate (shoved off it, it flies back), its clock running down; gone, the pair closes.
       gx = c.tx;
