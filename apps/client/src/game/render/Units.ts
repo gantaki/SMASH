@@ -2170,7 +2170,7 @@ export class CompanionView {
       this.addLightDisc();
     } else if (kind === "votive") {
       // Her Votives: a cluster of ivory candles of uneven height on a little pewter dish, four of them lit in her own
-      // flame (candleFlames.ts) and a stub that has burnt out. They float at her shoulder and fly where they are sent;
+      // flame (candleFlames.ts) and a stub that has burnt out. They float on their way where they are sent;
       // there they set down on the floor, and the circle is drawn round them as a glyph of light (update).
       const { M, add } = builder(body, this.mats);
       const wax = M(0xf3e3b3);
@@ -2654,7 +2654,7 @@ export class CompanionView {
       return;
     }
     if (this.kind === "votive" && this.votive) {
-      // Floating at her shoulder, bobbing; set down on the floor in the middle of their circle while it stands. The
+      // Floating on their way, bobbing; set down on the floor in the middle of their circle while it stands. The
       // circle is a glyph round the point they were sent to: traced round while it closes, from the side they came
       // from, then standing until its time is up.
       const v = this.votive;

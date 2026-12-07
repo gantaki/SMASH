@@ -328,7 +328,7 @@ export const tadpole: CompanionDef = {
 };
 
 /**
- * Tenebra's Votives: a cluster of votive candles that floats at her shoulder. Sent, it flies to its point, sets down
+ * Tenebra's Votives: a cluster of votive candles, called up beside her. Sent, it flies to its point, sets down
  * on the floor and draws a glyph of light round itself; once the circle has closed, the first enemy champion to cross
  * its line is stunned, and the circle breaks. It blocks nothing and has no blow of its own: what it does is make standing still, or leaving, a decision.
  * Her Hex Candle shot at it is stamped on everyone the circle holds, and she rises from her Melt beside it.
