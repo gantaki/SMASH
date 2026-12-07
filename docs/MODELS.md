@@ -17,7 +17,7 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 | Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Hystrix, Jana and Trill | Hystrix, Jana, Trill |
+| Champions | all but Hystrix, Jana, Senba and Trill | Hystrix, Jana, Senba, Trill |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
@@ -157,6 +157,8 @@ The config (`CONFIG["<id>"]`):
   plus what rides on it (a pauldron).
 - `head`: an ellipsoid round the Head joint inside which everything rides the Head bone alone (the face, the jaw, the
   ears), blended to the neck over `blend`.
+- A colour map that reaches Base Color through a Mix node (Tripo's base colour factor, Senba's ×0.8) is linked straight
+  in and the factor dropped: every body's map is used unscaled.
 - `tris` (optional): collapse the body to about this many triangles after weighting, when Tripo's lowest face count
   is still over the budget (Jana: 32 k to 12 k). The hair is where a Tripo head's faces are; collapsed evenly, the
   face's UV seams smear (the mouth's corners). `keep_face` spares the face (the head ellipsoid's front, ahead of the
@@ -310,8 +312,9 @@ blender -b --factory-startup --python tools/blender/tripo_rig.py -- <id> art-sou
 blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>_old.glb art-source/characters/<id>/tripo/rig.glb $S/<id>_rt.glb [--plant]
 ```
 
-(Jana: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`. Trill: `art-source/characters/feint/build/feint.glb`,
-Jana's, with `--plant`.)
+(Jana: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`. Senba: Jana's committed build,
+`art-source/characters/feint/build/feint.glb`, with `--plant`; her idle and flinch are keyed again on her own stance,
+the legs set with `thigh`, `shin` and `level`, so a donor's stance is not carried into every clip. Trill: the same build of Jana's, with `--plant`.)
 
 ```bash
 blender -b --factory-startup --python tools/blender/key_clips.py -- <id> $S/<id>_rt.glb $S/<id>_keyed.glb

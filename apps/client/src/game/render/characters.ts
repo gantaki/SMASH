@@ -251,6 +251,32 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  fold: {
+    swingAxis: "x",
+    anim: {
+      // Made in Tripo (tripo_rig.py); walk and run retargeted from Jana's build with the feet planted
+      // (retarget_clips.py --plant), the idle and the flinch keyed again on her own upright stance and every button
+      // keyed by hand (key_clips.py). Her throwing hand is the right.
+      weapon: "RightHand",
+      // Measured on the planted sole by a scratch script that read Jana's build at 2.21 and 7.09 against her 2.07 and
+      // 7.14: scaled by the same ratio. Look for sliding feet before trusting it to the centimetre.
+      gait: { walk: 2.01, run: 7.02 },
+      abilities: {
+        // The strike is where the hand lets go: the overhand Paper Dart from beside her ear (frame 7 of 18), both palms
+        // driven out ahead and apart for the Crease (13 of 28), the underhand lob of the Paper Frog, the left hand
+        // pointing (7 of 18), both arms brought down over the front for the Fold Over (12 of 30). Slip folds her up,
+        // arms crossed and sunk, at the blink (5 of 20) and opens her out where she lands. The Pleat (palms thrown up
+        // before her) and the Crane (cupped hands, then the right arm sends it up) have no wind-up: they play as they go.
+        "fold.paperDart": { clip: "dart", strike: 0.39 },
+        "fold.crease": { clip: "crease", strike: 0.46 },
+        "fold.slip": { clip: "slip", strike: 0.25 },
+        "fold.pleat": "pleat",
+        "fold.paperFrog": { clip: "frog", strike: 0.39 },
+        "fold.crane": "crane",
+        "fold.foldOver": { clip: "foldover", strike: 0.4 },
+      },
+    },
+  },
   hush: {
     swingAxis: "x",
     anim: {

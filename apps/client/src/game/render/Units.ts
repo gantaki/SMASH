@@ -2463,7 +2463,6 @@ export class CompanionView {
     this.root.add(this.lightDisc, this.lightRing);
   }
 
-  /** Puts the companion's animated model in the body, if it has one loaded. */
   /**
    * Trill's Fork drawn as the model he holds, when it is loaded: stood on its ball, its prongs across, turned end over
    * end about its middle in flight (`spinner`), the bead between its prongs. False while it is not, for the placeholder.
@@ -2501,6 +2500,7 @@ export class CompanionView {
     return true;
   }
 
+  /** Puts the companion's animated model in the body, if it has one loaded. */
   private animatedModel(kind: string): boolean {
     const setup = modelAnim(kind);
     const got = setup ? characterModel(kind) : null;
@@ -2708,14 +2708,16 @@ export class CompanionView {
       // between its prongs big while it can be rung, small and growing back after a pulse (a smooth swell, nothing blinks).
       const thrown = c.mode === "go";
       if (this.spinner) {
-        const from = (this.thrownFrom ??= { x: pose.x, z: pose.z });
-        const total = Math.hypot(c.tx - from.x, c.tz - from.z);
+        // Where this throw left from: forgotten once it lands, so a throw from where it stands starts afresh.
+        if (!thrown) this.thrownFrom = null;
+        const from = thrown ? (this.thrownFrom ??= { x: pose.x, z: pose.z }) : null;
+        const total = from ? Math.hypot(c.tx - from.x, c.tz - from.z) : 0;
         const left = Math.hypot(c.tx - pose.x, c.tz - pose.z);
-        const p = thrown && total > 0.05 ? Math.min(1, Math.max(0, 1 - left / total)) : 1;
+        const p = from && total > 0.05 ? Math.min(1, Math.max(0, 1 - left / total)) : 1;
         const high = Math.min(STAKE_ARC.max, STAKE_ARC.base + STAKE_ARC.perMeter * total);
         this.body.position.y = 4 * high * p * (1 - p);
         // It stands turned as it flew (it never turns of itself).
-        if (total > 0.05) this.body.rotation.y = Math.atan2(c.tx - from.x, c.tz - from.z);
+        if (from && total > 0.05) this.body.rotation.y = Math.atan2(c.tx - from.x, c.tz - from.z);
         this.spinner.rotation.x = (1 - p) * Math.PI * 2;
       } else {
         this.spin = thrown ? this.spin + dt * 12 : 0;

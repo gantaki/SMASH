@@ -68,15 +68,20 @@ length, where the Pleat only shields; read the shaded side of a Fold Over and wa
 ## Look
 
 Portrait and select tile in `assets/art/portraits/fold.webp` and `assets/art/tiles/fold.webp`; painted ability icons
-in `assets/art/abilities/`. The model is a placeholder built in code after the portrait: a figure folded out of paper
-with no person inside, a crane's head on a long neck, a pleated peach and cream robe, sleeves that are folded wings. Her model is drawn in four views in `art-source/characters/fold/views/cloth/`, made
-after a first set (a faceted paper robe) came out of Tripo as loose separate polygons with its faces spent on the
-clasps: the origami is left to her head alone (a crane's head of about a dozen large planes), below it a soft peach
-kimono jacket to mid-thigh with fold lines printed on it, a charcoal obi, slim charcoal trousers, cream cloth shoes,
-smooth paper hands; no clasps, no ribbon loop behind the head, no crane in hand (a set kept all paper, in solid
-volumes of card, was drawn beside it and not used). The body made from it in Tripo is saved raw, not yet cleaned up,
-keyed or in the game: `art-source/characters/fold/tripo/fold_tripo.glb` (rigged there with the Mixamo preset, 65
-bones with fingers, 20.6 k triangles, over the budget: for `tris`). The printed cranes were mostly lost; the fold
-lines stayed.
+in `assets/art/abilities/`. The model is made in Tripo from her four views in `art-source/characters/fold/views/cloth/` (a first set, a
+faceted paper robe, came out of Tripo as loose separate polygons with its faces spent on the clasps): the origami is
+left to her head alone (a crane's head of about a dozen large planes), below it a soft peach kimono jacket to
+mid-thigh with fold lines printed on it, a charcoal obi, slim charcoal trousers, cream cloth shoes, smooth paper hands
+(a set kept all paper, in solid volumes of card, was drawn beside it and not used). The printed cranes were mostly
+lost; the fold lines stayed. Raw export `art-source/characters/fold/tripo/fold_tripo.glb` (Mixamo preset, 20.6 k
+triangles), rigged and collapsed to 14 k by `tripo_rig.py` (`tripo/rig.glb`; the wide sleeves ride the arms), unpacked
+build `art-source/characters/fold/build/fold.glb`. Walk and run are Jana's, retargeted with the feet planted; the rest
+is keyed by hand (`key_clips.py`): an upright idle with the arms down and a slow breath, a flinch thrown back with the
+arms jerked out, the Paper Dart thrown overhand from beside her ear while the left hand points, the Crease's two palms
+driven out ahead and apart from before her chest, Slip folding her up (arms crossed, sunk) at the blink and opening her
+out where she lands, the Pleat's palms thrown up before her, the Paper Frog lobbed underhand, the Crane lifted in
+cupped hands and sent up with the right arm, and the Fold Over's arms raised high and brought down over the front in a
+deep bow. The strikes are in `characters.ts`. The code placeholder (`buildFold` in `Units.ts`) stays as the fallback
+while the model loads.
 Plain ring telegraphs for the gates and the crease. A frog is shown by its tag and motes: the model is not turned into
 a frog. No effects, sounds or voice of her own (borrowed sounds).
