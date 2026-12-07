@@ -41,6 +41,8 @@ export interface ProjectileOptions {
   tether?: TetherSpec;
   /** Seconds an allied champion's cooldowns jump forward when it passes through (ProjectileAbility.allyCooldown). */
   allyCooldown?: number;
+  /** Health an allied champion gets at once when it passes through (ProjectileAbility.allyHeal). */
+  allyHeal?: number;
   /** It ends on the first allied champion it gives something to (ProjectileAbility.stopsOnAlly). */
   stopsOnAlly?: boolean;
   /** A shot only allies catch (Projectile.encore). */
@@ -97,6 +99,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     shoved: [],
     tether: opts.tether ?? null,
     allyCooldown: opts.allyCooldown ?? 0,
+    allyHeal: opts.allyHeal ?? 0,
     stopsOnAlly: !!opts.stopsOnAlly,
     encore: opts.encore ?? null,
   };
@@ -514,11 +517,12 @@ export function updateProjectiles(ctx: Ctx): void {
     // An allied champion in its way: the shot leaves what it carries for allies on it, once, and flies on through
     // (or ends there: Projectile.stopsOnAlly).
     let stopped = false;
-    if (p.throughAlly || p.allyCooldown > 0) {
+    if (p.throughAlly || p.allyCooldown > 0 || p.allyHeal > 0) {
       for (const a of state.units) {
         if (a.kind !== "champion" || a.team !== p.team || a.dead || a.inside >= 0 || a.id === p.owner || a.id === p.credit || p.helped.includes(a.id)) continue;
         if (Math.hypot(p.x - a.x, p.z - a.z) >= p.radius + a.radius) continue;
         if (p.throughAlly) applyStatuses(ctx, a, p.throughAlly, { source: credit ?? owner ?? null });
+        if (p.allyHeal > 0 && state.phase === "fight") heal(ctx, a, p.allyHeal, credit ?? owner ?? null);
         // What the ally is waiting for comes that much sooner (ProjectileAbility.allyCooldown).
         if (p.allyCooldown > 0) for (const s of COOLDOWN_SLOTS) a.cooldowns[s] = Math.max(0, a.cooldowns[s] - p.allyCooldown);
         ctx.events.push({ t: "throughAlly", unit: a.id, x: a.x, z: a.z, abilityId: p.abilityId });
@@ -621,6 +625,7 @@ export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.tether = null;
   p.throughAlly = null;
   p.allyCooldown = 0;
+  p.allyHeal = 0;
   p.stopsOnAlly = false;
   p.encore = null;
   p.volley = -1;
@@ -728,6 +733,11 @@ export function updateGrounds(ctx: Ctx): void {
         if (t.team !== g.team || !onField(t) || Math.hypot(t.x - g.x, t.z - g.z) >= g.radius + t.radius * rules.areaBodyFactor) continue;
         heal(ctx, t, g.allies.heal, owner);
         applyStatuses(ctx, t, g.allies.status, { source: owner });
+      }
+      // Its caster's lantern hanging inside is fed (GroundAoeAbility.allies.feedsCompanion).
+      if (g.allies.feedsCompanion && owner?.kind === "champion") {
+        const pet = companionOf(state, owner);
+        if (pet && !pet.dead && Math.hypot(pet.x - g.x, pet.z - g.z) < g.radius + pet.radius) feedCompanion(ctx, owner);
       }
     }
     damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage);

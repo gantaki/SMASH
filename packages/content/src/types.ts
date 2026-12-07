@@ -446,7 +446,12 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    */
   allyCooldown?: number;
   /**
-   * What the shot gives an allied champion (`throughAlly`, `allyCooldown`) it gives the first one it reaches and ends
+   * The shot passes through an allied champion (never its own caster), as with `throughAlly`, and heals it this much at
+   * once (held back by the heal cap, rules.healCap), once a shot; once a volley for a fan with `onePerTarget`.
+   */
+  allyHeal?: number;
+  /**
+   * What the shot gives an allied champion (`throughAlly`, `allyCooldown`, `allyHeal`) it gives the first one it reaches and ends
    * there, instead of flying on through: a shot for a friend is a shot not fired at the enemy (Trill's Note).
    */
   stopsOnAlly?: boolean;
@@ -480,7 +485,12 @@ export interface GroundAoeAbility extends AbilityCommon {
    * When it goes off, every allied champion inside, the caster included, is healed by `heal` (held back by the heal
    * cap, rules.healCap) and gets `status`: a heal that has to be landed (Battlerite's support heals; Trill's Aria).
    */
-  allies?: { heal: number; status?: readonly StatusSpec[] };
+  allies?: {
+    heal: number;
+    status?: readonly StatusSpec[];
+    /** It also feeds the caster's lantern if the lantern hangs inside when it goes off (as Mothdust through it does). */
+    feedsCompanion?: boolean;
+  };
 }
 
 export interface ConeAbility extends AbilityCommon {
@@ -648,6 +658,11 @@ export interface ChannelAbility extends AbilityCommon {
   allyTick?: readonly StatusSpec[];
   /** Each tick feeds the caster's lantern if it hangs inside (as a shot with `throughCompanion: feed` does). */
   feedsCompanion?: boolean;
+  /**
+   * What enemies inside take when the channel runs its whole length; nothing when it is stopped or cut short. The
+   * circle and the cast bar are its warning: whoever walks out in time is spared (Phalena's Vigil: a sleep).
+   */
+  finale?: OnHit;
 }
 
 /** Raises a wall across the line of aim. It blocks both sides, can be broken and slammed into, and comes down when its time is up. */

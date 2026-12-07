@@ -16,6 +16,7 @@ import {
   type ArenaId,
   type BotDifficulty,
   type CompanionInteraction,
+  type GroundAoeAbility,
   type MagazineSpec,
   type ObstacleDef,
   type ObstacleKind,
@@ -597,6 +598,8 @@ export interface Projectile {
   tether: TetherSpec | null;
   /** Seconds an allied champion's running cooldowns jump forward when the shot passes through it (ProjectileAbility.allyCooldown); 0: none. */
   allyCooldown: number;
+  /** Health an allied champion gets at once when the shot passes through it (ProjectileAbility.allyHeal); 0: none. */
+  allyHeal: number;
   /** It ends on the first allied champion it gives something to, instead of flying on (ProjectileAbility.stopsOnAlly). */
   stopsOnAlly: boolean;
   /**
@@ -628,7 +631,7 @@ export interface GroundEffect {
   falling: boolean;
   leaveZone: ZoneSpec | null;
   /** What it gives its own side's champions inside when it goes off, the caster included (GroundAoeAbility.allies), or null. */
-  allies: { heal: number; status?: readonly StatusSpec[] } | null;
+  allies: GroundAoeAbility["allies"] | null;
   abilityId: string;
 }
 

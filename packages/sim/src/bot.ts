@@ -127,6 +127,8 @@ const VIGIL_WORTH = 20;
  * at least this share of it (heal cap): a charge is not spent on a scratch.
  */
 const LANDED_HEAL_SHARE = 0.75;
+/** A channel that ends in a sleep is started with the enemy this many meters inside its edge. */
+const VIGIL_DEEP = 2.5;
 /** A shield the cursor puts on a friend (BuffAbility.target) goes on one with an enemy this close (meters), when it is hurt. */
 const SHIELD_THREAT = 3.5;
 /** ...and hurt means below this share of its health. */
@@ -1483,7 +1485,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       // channel does not touch it.
       const kb = "onHit" in a ? a.onHit.knockback : undefined;
       const slams = !!kb && (a.kind === "cone" || a.kind === "projectile") && wallBehind(state, b, p, kb.distance);
-      if (!slams && !(a.kind === "channel" && a.allyTick)) continue;
+      // Nor does a heal circle that deals nothing (Moonpollen).
+      const gentle = a.kind === "groundAoe" && !!a.allies && a.onHit.damage <= 0 && !a.onHit.status?.length;
+      if (!slams && !gentle && !(a.kind === "channel" && a.allyTick)) continue;
     }
     switch (a.kind) {
       case "groundAoe": {
@@ -1642,6 +1646,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // A channel that heals: when someone of its side inside it has health a heal would still bring back.
           const worth = champions(state).some((t) => t.team === b.team && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < a.radius && t.healCap - t.hp >= VIGIL_WORTH);
           if (worth && rng.next() < dt * 3 * D.rate) return press(slot, p);
+          // One that ends in a sleep (ChannelAbility.finale): with the enemy well inside, so it cannot walk out in time.
+          if (a.finale && targetIsEnemy && d < a.radius - VIGIL_DEEP && rng.next() < dt * 1.5 * D.rate) return press(slot, p);
           break;
         }
         if (targetIsEnemy && d < a.radius + 0.3) return press(slot, p);

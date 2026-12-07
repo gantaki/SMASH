@@ -681,6 +681,15 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
         ctx.events.push({ t: "channelTick", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
       }
       if (c.time <= 0) {
+        // Run its whole length: what is still inside takes its end (ChannelAbility.finale).
+        if (a.finale) {
+          for (const t of hittables(ctx, u.team)) {
+            const pos = targetPos(ctx, t);
+            if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.finale, u, u.x, u.z);
+          }
+          damageStructuresInArea(ctx, u.x, u.z, a.radius, a.finale.damage);
+          ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
+        }
         u.channel = null;
         ctx.events.push({ t: "channelEnd", unit: u.id });
       }

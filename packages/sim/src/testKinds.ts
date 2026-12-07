@@ -3,7 +3,7 @@
 // `companionCarry`), Lune's last numbers for them; a Flight (`hover`) of her first numbers, which her own has since
 // outgrown; and Trill's first kit, each at its last numbers: a Note that flies on through friends (`allyCooldown`
 // without `stopsOnAlly`), the Encore (`encore`), a round Allegro with Presto (a team purge), the Fermata dome
-// (`slowDome`) and the Da Capo undo (`rewind`). Lent into a champion's slot with `lend`, any of them can be played.
+// (`slowDome`) and the Da Capo undo (`rewind`); Phalena's first E, Eyespots (a fear shot). Lent into a champion's slot with `lend`, any of them can be played.
 import { getChampion, withEx, type Ability, type AbilitySlot, type BuffAbility } from "@smash/content";
 
 export const flight = {
@@ -168,3 +168,24 @@ export const daCapo = {
 
 /** How much health its side has to get back before a bot presses the undo (BotProfile.rewindWorth), as Trill's was. */
 export const DA_CAPO_WORTH = 45;
+
+// ---------- Phalena's first E ----------
+
+/** A dust shot that passes through her ally: the enemy it hits takes a blow and runs from her. */
+export const eyespots = {
+  kind: "projectile",
+  id: "test.eyespots",
+  name: "Eyespots",
+  description: "",
+  icon: "eyespots",
+  cooldown: 10,
+  castTime: 0.35,
+  castMoveMultiplier: 0.1,
+  speed: 34,
+  range: 9,
+  radius: 0.35,
+  onHit: { damage: 12, status: [{ id: "fear", duration: 1.1 }] },
+  visual: { core: "#f2f7b8", glow: "#d4e35a", size: 0.22 },
+  cratePush: 1,
+  color: "#d4e35a",
+} satisfies Ability;

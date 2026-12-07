@@ -250,8 +250,9 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // the floor at frame 13.5 of 40, where she blinks; she lands in a crouch where she arrives. Wingbeat: both
         // hands meet ahead at frame 11 of 24.
         "hush.mothdust": { clip: "dust", strike: 0.36 },
-        "hush.eyespots": { clip: "dust", strike: 0.36 },
         "hush.lullaby": { clip: "lull", strike: 0.27 },
+        // Moonpollen is thrown as the Lullaby is: the lantern thrust toward the circle (its own clip is owed).
+        "hush.moonpollen": { clip: "lull", strike: 0.27 },
         "hush.flit": { clip: "flit", strike: 0.34 },
         "hush.wingbeat": { clip: "beat", strike: 0.46 },
         // No wind-up: the lantern sweeps across the front as the moth goes.
