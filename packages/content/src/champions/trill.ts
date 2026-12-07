@@ -50,6 +50,8 @@ export const trill: Champion = {
       stopsOnAlly: true,
       throughCompanion: { kind: "ring" },
       visual: { core: ROSIN, glow: VIOLET, size: 0.14 },
+      // An eighth note with the stave opening behind it; lento or tempo round what it strikes (render/vfx/trill/Note.ts).
+      vfx: { code: "trill_note" },
       cratePush: 1,
       color: VIOLET,
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
