@@ -179,6 +179,17 @@ unless the config names it:
   thumb tip to his belly: 13 faces). It leaves a few tiny holes; look close.
 - `helpers`: a bone of its own under a parent, at a point, that takes everything inside an ellipsoid (`region`):
   Chanchu's `Throat` under the Head, which the client swells while his mouth is full.
+- `mouth`: a mouth that opens, where Tripo sculpted only its line (Chanchu). `line` is the line as seen from the front
+  (across, up from the Head joint), mirrored; `corner` where it ends. Everything in front below the line within the
+  corners rides a `Jaw` bone at `hinge` (fully up to `full` metres deep, fading out by `fade`, tapering off over
+  `taper` radians before the corners), and a strip of `steps` faces in the `colour` lies along the line, `off` out from
+  the skin: its top row on the head, its bottom on the jaw, so it opens as the jaw drops. The two rows are `shut`
+  apart, too little to see shut. Where the line is painted under the fold of the lips, measure the fold's height, not
+  the paint's: the jaw otherwise leaves a sliver of the lower lip on the head. Do not cut the mouth open: Tripo builds
+  a face from hundreds of loose layered shells (lips over lips, a tongue inside the head) and a cut shows them all, and
+  the texture has no free room for an inside. The client turns the `Jaw` (`MODEL_JAW_OPEN` in `Units.ts`) after the
+  clips and tips the head back with it (`MODEL_HEAD_TOSS`): from the game's camera, high above, a mouth that opens
+  forward is only its top lip.
 
 What a cape or a held prop asks of the capsules (Jana): a mantle over the shoulders goes to the chest only if the
 arm's capsules are as thin as the arm, or it tears into spikes when the arms rise; a cape's panels behind the thighs

@@ -78,8 +78,13 @@ A toad. Portrait, tile and drawn ability icons (Spit Out has its own). Animated 
 ([ADR 0008](../adr/0008-animated-champion-models.md); how it is built: [`MODELS.md`](../MODELS.md)), made from the four
 views in `art-source/characters/gulp/views/` in Tripo (Mixamo rig) and cleaned up by `tools/blender/tripo_rig.py`:
 14 k triangles, a 1024 colour map, 66 bones with the fingers. The rig adds a `Throat` bone under the jaw: the pouch
-swells while his mouth holds something (`THROAT_PUFF` in `Units.ts`); the mouth itself does not open, the model has no
-jaw. A Big Gulp still swells the whole body. Every clip is keyed by hand (`tools/blender/key_clips.py`): a waddle for
+swells while his mouth holds something (`THROAT_PUFF` in `Units.ts`). It adds a `Jaw` too, hinged at the mouth's
+corners: Tripo sculpted only the mouth's line, so what is below the line rides the jaw, and a dark red strip laid along
+the line opens as it drops. The mouth opens wide (`MODEL_JAW_OPEN`) while the maw is open and while something goes in
+or out (Spitball, Spit Out, the Tongue, Big Gulp), and the head tips back (`MODEL_HEAD_TOSS`), or the camera above
+would see only the top lip. There is no inside: no tongue, no throat, a flat colour; close up it is a painted mouth,
+from the game's camera an open one (except under the Tongue, whose lunge brings the head down over it). A Big Gulp
+still swells the whole body. Every clip is keyed by hand (`tools/blender/key_clips.py`): a waddle for
 the walk, short wide steps with the body rocking over each planted foot, and a bounding one for the run, both feet off
 the floor between steps; a slow breathing idle, the flinch,
 a spit thrown from the chest (Spitball, Spit Out), the tongue lashed out with a lunge of the head, a crouch and spring
