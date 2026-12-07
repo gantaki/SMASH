@@ -60,6 +60,14 @@ const BODY_SCALE = 1.22;
 const JAW_OPEN = 0.7;
 const CHEEK_SIZE = 0.2;
 const CHEEK_PUFF = 1.9;
+/** A model's throat pouch while the mouth is full (Chanchu's `Throat` bone): presentation, as the cheeks are. */
+const THROAT_PUFF = 1.35;
+/** How far a model's `Jaw` bone turns down while the mouth is open, in radians (the chin drops and goes back). */
+const MODEL_JAW_OPEN = 0.78;
+/** How far the head tips back while the mouth is open, so the camera above sees into it, in radians. */
+const MODEL_HEAD_TOSS = 0.3;
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+const JAW_TURN = new THREE.Quaternion();
 const HELD_HEIGHT = 2.75;
 const HELD_SIZE = 0.2;
 const HELD_COLOR = { crate: 0xb5803c, ally: 0xffffff, companion: 0xaeeaff } as const;
@@ -104,7 +112,7 @@ export function slideCarriesOn(clip: string | undefined, fromWindup: boolean, an
 }
 
 /** Which of a champion's actions `ChampionView.animate` is drawing a clip for. */
-export type ActionField = "cast" | "leap" | "channel" | "dash" | "brace" | "roll" | "bristle" | "scurry" | "counter" | "melt";
+export type ActionField = "cast" | "leap" | "channel" | "dash" | "brace" | "roll" | "bristle" | "scurry" | "counter" | "melt" | "maw";
 
 /**
  * An action as the clip sees it from frame to frame. An online match rebuilds the whole state from every snapshot
@@ -133,6 +141,7 @@ export function actionMark(u: ChampionUnit, action: object | null): ActionMark |
   if (action === u.roll) return { field: "roll", slot: u.roll.slot, phase: u.roll.phase, left: u.roll.time };
   if (action === u.scurry) return { field: "scurry", slot: u.scurry.slot, phase: null, left: u.scurry.time };
   if (action === u.melt) return { field: "melt", slot: u.melt.slot, phase: null, left: u.melt.time };
+  if (action === u.maw) return { field: "maw", slot: u.maw.slot, phase: null, left: u.maw.time };
   const counter = statusOf(u, "counter");
   if (counter && action === counter) return { field: "counter", slot: counter.slot, phase: null, left: counter.time };
   const s = action as { time: number; slot: AbilitySlot | null };
@@ -193,6 +202,13 @@ function builder(body: THREE.Object3D, mats: Mats) {
   return { M, add };
 }
 
+/** A model's head tipped back while its mouth is open: the turn its clip gave it, and the turn it was set to. */
+interface HeadToss {
+  bone: THREE.Object3D;
+  base: THREE.Quaternion;
+  set: THREE.Quaternion;
+}
+
 interface Rig {
   /** Weapon arm: swings on attacks. */
   arm: THREE.Object3D;
@@ -212,6 +228,10 @@ interface Rig {
   /** A mouth (Champion.mouth): the jaw that drops while it is open, and the cheeks that puff while it is full. */
   jaw?: THREE.Object3D;
   cheeks?: THREE.Object3D[];
+  /** A mouth on an animated model: the bone of the throat pouch under it, swollen while the mouth is full. */
+  throat?: THREE.Object3D;
+  /** A mouth on an animated model: its `Jaw` bone and the turn its clips key it at, opened from there. */
+  jawBone?: { bone: THREE.Object3D; rest: THREE.Quaternion; head?: HeadToss };
   /** An animated model: its skeleton root, clips and setup. The pivots above are then not driven. */
   anim?: { root: THREE.Object3D; clips: readonly THREE.AnimationClip[]; setup: ModelAnim };
 }
@@ -1145,7 +1165,12 @@ function buildFromModel(id: string, body: THREE.Object3D, mats: Mats): Rig | nul
     // The wind-up glow rides the weapon hand.
     const arm = new THREE.Group();
     (model.getObjectByName(setup.weapon) ?? model).add(arm);
-    return { arm, focus: new THREE.Vector3(0, 0.12, 0), swingAxis: modelSwingAxis(id), anim: { root: model, clips, setup } };
+    const throat = model.getObjectByName("Throat") ?? undefined;
+    const jaw = model.getObjectByName("Jaw");
+    const head = jaw?.parent;
+    const toss = head ? { bone: head, base: head.quaternion.clone(), set: head.quaternion.clone() } : undefined;
+    const jawBone = jaw ? { bone: jaw, rest: jaw.quaternion.clone(), head: toss } : undefined;
+    return { arm, focus: new THREE.Vector3(0, 0.12, 0), swingAxis: modelSwingAxis(id), throat, jawBone, anim: { root: model, clips, setup } };
   }
   const arm = model.getObjectByName("arm");
   if (!arm) return null;
@@ -1323,6 +1348,10 @@ export class ChampionView {
   private sunk = 0;
   /** How much a full mouth has swollen the body (a Big Gulp), eased: 1 when it is not. */
   private swollen = 1;
+  /** How much a full mouth has swollen a model's throat pouch, eased: 1 when it is empty. */
+  private throatPuff = 1;
+  /** How far a model's jaw is open, eased: 0 shut, 1 open. */
+  private jawOpen = 0;
   /** A doom burning down over the head: a candle that shortens as the time runs out, its flame bigger for every feed. */
   private readonly candle = new THREE.Group();
   private readonly candleWax = new THREE.Mesh(CANDLE_GEO, basic(0xf3e3b3));
@@ -1477,11 +1506,11 @@ export class ChampionView {
   }
 
   /**
-   * A melt or a counter stance whose clip this model holds for it (`hold`); null on a model that has none, whose
-   * counter goes on playing its attack motion.
+   * A melt, a counter stance or an open mouth (a maw) whose clip this model holds for it (`hold`); null on a model that
+   * has none, whose counter goes on playing its attack motion.
    */
   private heldStance(u: ChampionUnit): { time: number; slot: AbilitySlot | null } | null {
-    const stance = u.melt ?? statusOf(u, "counter");
+    const stance = u.melt ?? statusOf(u, "counter") ?? u.maw;
     const a = stance?.slot ? abilityOf(u, stance.slot) : undefined;
     return stance && a && abilityClip(this.rig.anim?.setup, a.id)?.hold ? stance : null;
   }
@@ -1841,7 +1870,7 @@ export class ChampionView {
       }
       // Wound up and running: the key turns, faster while the drum is being filled, and fastest while she is overwound.
       if (rig.key) rig.key.rotation.z = time * (hasStatus(u, "haste") ? 26 : hasStatus(u, "reload") ? 14 : 2.5);
-      if (rig.jaw || rig.cheeks) {
+      if (rig.jaw || rig.cheeks || rig.throat || rig.jawBone) {
         // A mouth: open while its stance lasts or something is on its way in or out, cheeks puffed while it is full,
         // the whole body swollen while it is full of champions (a Big Gulp: the sim's own radius says by how much).
         const full = u.mouth?.content.kind;
@@ -1849,6 +1878,23 @@ export class ChampionView {
         if (rig.jaw) rig.jaw.rotation.x += ((open ? JAW_OPEN : 0) - rig.jaw.rotation.x) * Math.min(1, dt * 20);
         const puffed = CHEEK_SIZE * (full && full !== "gulp" ? CHEEK_PUFF : 1);
         for (const cheek of rig.cheeks ?? []) cheek.scale.setScalar(cheek.scale.x + (puffed - cheek.scale.x) * Math.min(1, dt * 14));
+        // A model's throat pouch, set after its clips (which key it at rest every frame), eased on its own clock.
+        this.throatPuff += ((full && full !== "gulp" ? THROAT_PUFF : 1) - this.throatPuff) * Math.min(1, dt * 14);
+        rig.throat?.scale.setScalar(this.throatPuff);
+        // A model's jaw, the same: turned down from where its clips keep it.
+        this.jawOpen += ((open ? 1 : 0) - this.jawOpen) * Math.min(1, dt * 20);
+        if (rig.jawBone) {
+          const { bone, rest, head } = rig.jawBone;
+          bone.quaternion.copy(rest).multiply(JAW_TURN.setFromAxisAngle(X_AXIS, -MODEL_JAW_OPEN * this.jawOpen));
+          // The head tipped back about the hinge, so the camera above sees in: from where its clip put it this frame,
+          // or, when no clip keys it (a still track is dropped from the file), from where it was before the last tip.
+          if (head) {
+            if (!head.bone.quaternion.equals(head.set)) head.base.copy(head.bone.quaternion);
+            const tip = JAW_TURN.setFromAxisAngle(this.tmp.copy(X_AXIS).applyQuaternion(rest), MODEL_HEAD_TOSS * this.jawOpen);
+            head.bone.quaternion.copy(head.base).multiply(tip);
+            head.set.copy(head.bone.quaternion);
+          }
+        }
         const swell = full === "gulp" ? u.radius / this.champion.stats.radius : 1;
         this.swollen += (swell - this.swollen) * Math.min(1, dt * 12);
       }

@@ -7,19 +7,24 @@
 # output of retarget_clips.py. Pack the result with `pnpm models:pack`.
 #
 # A clip is a few key poses at 24 fps (`keys`: frame and pose name, "base" for the base pose), each built on a base
-# pose (the first frame of a clip in the file, so the clip leaves and returns to the stance the game blends from) by
+# pose (the first frame of a clip in the file, so the clip leaves and returns to the stance the game blends from; "rest"
+# for the rig's rest pose, to key an idle from nothing) by
 # turning bones in the character's own frame: F ahead, U up, S the character's left, and O out to the side of a limb
 # (left for the left arm or leg, right for the right). Directions are mixes of these, e.g. {"F": 1, "O": 0.25}.
 # A pose may name, in the order they are done:
 #   square share of the turn that brings the chest (and the head) round to face ahead, from a stance that stands
 #          half-turned, so both arms leave from square shoulders;
-#   hips   [(axis, degrees)] turns of the pelvis (and all above it) about S (+ tips forward) or U (+ turns to the left);
+#   hips   [(axis, degrees)] turns of the pelvis (and all above it) about S (+ tips forward), U (+ turns to the left)
+#          or "roll", about F (+ tips the top over to the left);
 #   drop   metres the pelvis sinks (the feet stay planted: the legs bend to reach them, knees the way they bent);
 #   hips_at   the pelvis's height over the floor in metres, before `drop`: for a pose that replaces its own base (an
 #          idle keyed on the idle), so a run on its own output gives the same pose and does not move it again;
+#   shift  {"F", "U", "S"} metres the pelvis moves (S: to the left), the feet planted as with drop;
+#   feet   {"L": {"F", "U"}, "R": ...} metres each foot is moved off where it stood in the base pose, flat, the leg
+#          reaching it (a step);
 #   thigh, shin   directions the legs point along instead (a tuck, the feet off the floor); with `level` the feet keep
 #          the base pose's turn in the world (a stance set anew on the floor: Senba's idle, `drop` negative to stand up);
-#   lean   [(axis, degrees)] turns of the spine (Spine02, Spine01, Spine sharing it) about S (+ bows forward) or U;
+#   lean   [(axis, degrees)] turns of the spine (Spine02, Spine01, Spine sharing it) about S (+ bows forward), U or roll;
 #   head   [(axis, degrees)] turns of the neck and the head, sharing it, the same way;
 #   clav   degrees: the shoulder turned about U, + forward (the shoulders come round ahead when he pushes);
 #   arm, forearm   directions the upper arm and the forearm point along;
@@ -40,6 +45,14 @@
 # `carry` ({"bone", "clips", "dir"}): clips carried over from another champion (idle, walk, run, hit) whose hand held
 # something else another way have the hand turned in every frame, the least way that stands the prop's bone along
 # `dir` (as the hips face in that frame); done before the keyed clips, so their base pose holds it so too.
+#
+# A walk or a run of the champion's own is not a few poses: its feet have to stay on the floor while they sweep back.
+# A clip with `gait` in place of `keys` is made a frame at a time (see `gait_keys`): each foot in turn planted and swept
+# back `stride` metres in `duty` of the cycle, then lifted `lift` and carried forward; the pelvis rocked over the
+# planted foot (`roll` degrees, `sway` metres to its side), rising over it (`bob`), turned with the stride (`yaw`), sunk
+# by `drop`; the spine bowed `lean` and turning part of the yaw back; the arms held as in the named `pose` and moved
+# with the stride (`swing`, a direction added as the leg on the other side comes forward; `flap`, added to the arm on
+# the side of the lifted foot). The loop's last frame is its first. The game's `gait` is read off the built clip.
 import math
 import re
 import sys
@@ -738,6 +751,294 @@ CLIPS = {
             },
         },
     },
+    "gulp": {
+        # Every clip is his own, keyed on the bare rig (art-source/characters/gulp/tripo/rig.glb, no retarget): the
+        # idle from the rest pose (`base` "rest"), first, so every clip after it leaves from his own idle; the walk
+        # and the run a waddle made a frame at a time (`gait`).
+        "clips": {
+            # Idle: square to the front, sunk a little on his short legs, the arms held out off the belly; a slow
+            # breath, the chest and the head rising and settling (1.67 s, a loop).
+            "idle": {"base": "rest", "keys": [(0, "idle_out"), (20, "idle_in"), (40, "idle_out")]},
+            # Walk: a waddle. Short legs set wide take short steps, and the whole body rocks over each planted foot,
+            # rising onto it, the hips turning with the stride and the chest turning some of it back; the arms held out
+            # off the belly as in the idle, the one over the lifted foot rising with it (1 s, two steps, a loop).
+            "walk": {"base": "rest", "gait": {"pose": "idle_out", "cycle": 16, "duty": 0.58, "stride": 0.5, "lift": 0.08,
+                                              "drop": 0.05, "sway": 0.05, "bob": 0.025, "roll": 15, "yaw": 9, "lean": 6,
+                                              "swing": {"F": 0.25}, "flap": {"U": 0.3, "O": 0.1}}},
+            # Run: the same waddle hurried, bowed forward with the arms flung further out, both feet off the floor
+            # between steps and the rock and the bounce bigger (0.67 s, a loop).
+            "run": {"base": "rest", "gait": {"pose": "run_body", "cycle": 12, "duty": 0.32, "stride": 0.7, "lift": 0.14,
+                                             "drop": 0.04, "sway": 0.05, "bob": 0.06, "roll": 16, "yaw": 11, "lean": 14,
+                                             "swing": {"F": 0.35}, "flap": {"U": 0.45, "O": 0.1}}},
+            # Flinch: jolted back, the arms flung up and the fingers splayed, then settling.
+            "hit": {"base": "idle", "keys": [(0, "base"), (3, "hit_jolt"), (9, "hit_settle"), (18, "base")]},
+            # Spitball: the head tips back as the throat fills, then snaps forward and down along the aim, the chest
+            # behind it. Spat at frame 8 of 18: `strike` 0.44 in characters.ts, over the 0.3 s wind-up.
+            "spit": {"base": "idle", "keys": [(0, "base"), (5, "spit_gather"), (8, "spit_out"), (11, "spit_follow"), (18, "base")]},
+            # Spit Out: hands pressed to the sides of the belly, he rears back and heaves (the wind-up is longer and stands still:
+            # what comes out can be a crate or a friend), then lurches forward with the head thrust out and the arms
+            # flung back. Out at frame 15 of 30: `strike` 0.5 over the 0.5 s wind-up.
+            "spitout": {"base": "idle", "keys": [(0, "base"), (7, "heave_gather"), (12, "heave_load"), (15, "heave_out"), (20, "heave_follow"), (30, "base")]},
+            # Tongue: hunched with the head pulled in and the arms braced out, then the head thrown forward along the
+            # aim, the chest after it. Out at frame 11 of 24: `strike` 0.46 over the 0.45 s wind-up.
+            "tongue": {"base": "idle", "keys": [(0, "base"), (6, "tongue_coil"), (11, "tongue_lash"), (15, "tongue_hold"), (24, "base")]},
+            # Belly Flop, fitted to the whole leap (0.55 s; the view carries him up and down): a crouch, the spring with
+            # the arms thrown up, the dive with the body tipped forward, the arms spread and the legs trailing, and the
+            # belly first onto the floor at the end, where the landing hits.
+            "flop": {"base": "idle", "keys": [(0, "base"), (2, "flop_crouch"), (5, "flop_launch"), (10, "flop_dive"), (15, "flop_splat")]},
+            # Open Wide: the head tipped back so the mouth gapes toward the aim, sunk down, the arms spread wide and
+            # forward like a goalkeeper's, palms out. Reached in 4 frames and held for the stance (`hold`).
+            "maw": {"base": "idle", "keys": [(0, "base"), (4, "maw_hold")]},
+            # Bog: his right foot raised out to the side, then stamped down with the body dropping onto it, the arms
+            # thrown out. The stamp at frame 8 of 20: `strike` 0.4 over the 0.3 s wind-up.
+            "bog": {"base": "idle", "keys": [(0, "base"), (5, "bog_lift"), (8, "bog_stamp"), (12, "bog_hold"), (20, "base")]},
+            # Tadpole: no wind-up; the right hand swept out ahead and up, palm up, sending it on (0.55 s).
+            "beckon": {"base": "idle", "keys": [(0, "base"), (4, "beckon_out"), (9, "beckon_hold"), (16, "base")]},
+            # Big Gulp: he rears back with the arms thrown wide and the head back, then lunges into the cone, the arms
+            # sweeping in round what he takes, and shuts on it, hands pressed to the belly's sides. The lunge at frame 12 of 26:
+            # `strike` 0.46 over the 0.5 s wind-up.
+            "gulp": {"base": "idle", "keys": [(0, "base"), (8, "gulp_rear"), (12, "gulp_lunge"), (16, "gulp_shut"), (26, "base")]},
+        },
+        "poses": {
+            "idle_out": {
+                "drop": 0.04,
+                "lean": [("S", 4)],
+                "arm": {"O": 0.72, "U": -0.66, "F": 0.12},
+                "forearm": {"O": 0.42, "U": -0.8, "F": 0.38},
+                "hand": ({"U": -0.55, "F": 0.55, "O": 0.35}, {"O": -1}),
+                "spread": 10,
+                "curl": 18,
+            },
+            "run_body": {
+                "arm": {"O": 0.85, "U": -0.45, "F": 0.05},
+                "forearm": {"O": 0.55, "U": -0.6, "F": 0.45},
+                "hand": ({"U": -0.4, "F": 0.6, "O": 0.45}, {"O": -1}),
+                "spread": 14,
+                "curl": 12,
+            },
+            "idle_in": {
+                "drop": 0.02,
+                "lean": [("S", -1)],
+                "head": [("S", -4)],
+                "arm": {"O": 0.76, "U": -0.62, "F": 0.1},
+                "forearm": {"O": 0.46, "U": -0.76, "F": 0.38},
+                "hand": ({"U": -0.5, "F": 0.55, "O": 0.4}, {"O": -1}),
+                "spread": 12,
+                "curl": 14,
+            },
+            "hit_jolt": {
+                "drop": 0.08,
+                "lean": [("S", -14)],
+                "head": [("S", -10)],
+                "arm": {"O": 0.9, "U": -0.15, "F": -0.2},
+                "forearm": {"O": 0.6, "U": 0.4, "F": 0.1},
+                "hand": ({"O": 0.6, "U": 0.6}, {"F": 1}),
+                "spread": 25,
+                "curl": 0,
+            },
+            "hit_settle": {
+                "drop": 0.06,
+                "lean": [("S", 6)],
+                "head": [("S", 4)],
+                "arm": {"O": 0.8, "U": -0.55, "F": 0.05},
+                "forearm": {"O": 0.5, "U": -0.6, "F": 0.4},
+            },
+            "spit_gather": {
+                "drop": 0.03,
+                "lean": [("S", -10)],
+                "head": [("S", -14)],
+                "arm": {"O": 0.72, "U": -0.6, "F": -0.25},
+                "forearm": {"O": 0.45, "U": -0.8, "F": 0.2},
+            },
+            "spit_out": {
+                "drop": 0.05,
+                "lean": [("S", 14)],
+                "head": [("S", 16)],
+                "arm": {"O": 0.7, "U": -0.55, "F": 0.3},
+                "forearm": {"O": 0.4, "U": -0.7, "F": 0.55},
+                "spread": 18,
+            },
+            "spit_follow": {
+                "drop": 0.04,
+                "lean": [("S", 8)],
+                "head": [("S", 8)],
+                "arm": {"O": 0.72, "U": -0.6, "F": 0.2},
+                "forearm": {"O": 0.42, "U": -0.75, "F": 0.45},
+            },
+            "heave_gather": {
+                "drop": 0.1,
+                "lean": [("S", -14)],
+                "head": [("S", -10)],
+                "arm": {"O": 0.7, "U": -0.55, "F": 0.4},
+                "forearm": {"F": 0.55, "O": -0.05, "U": -0.8},
+                "hand": ({"U": -0.7, "F": 0.5}, {"O": -1}),
+                "spread": 15,
+                "curl": 10,
+            },
+            "heave_load": {
+                "drop": 0.14,
+                "lean": [("S", -18)],
+                "head": [("S", -16)],
+                "arm": {"O": 0.7, "U": -0.55, "F": 0.4},
+                "forearm": {"F": 0.55, "O": -0.05, "U": -0.8},
+                "hand": ({"U": -0.7, "F": 0.5}, {"O": -1}),
+                "spread": 15,
+                "curl": 10,
+            },
+            "heave_out": {
+                "drop": 0.04,
+                "lean": [("S", 22)],
+                "head": [("S", 18)],
+                "arm": {"F": -0.6, "O": 0.6, "U": -0.5},
+                "forearm": {"F": -0.5, "O": 0.55, "U": -0.4},
+                "hand": ({"F": -0.6, "O": 0.5, "U": -0.4}, {"U": 1}),
+                "spread": 25,
+                "curl": 0,
+            },
+            "heave_follow": {
+                "drop": 0.05,
+                "lean": [("S", 14)],
+                "head": [("S", 10)],
+                "arm": {"F": -0.35, "O": 0.7, "U": -0.6},
+                "forearm": {"F": -0.1, "O": 0.55, "U": -0.7},
+            },
+            "tongue_coil": {
+                "drop": 0.08,
+                "lean": [("S", 10)],
+                "head": [("S", -8)],
+                "arm": {"O": 0.85, "U": -0.5, "F": 0.15},
+                "forearm": {"O": 0.4, "U": -0.8, "F": 0.4},
+                "spread": 20,
+            },
+            "tongue_lash": {
+                "drop": 0.06,
+                "lean": [("S", 20)],
+                "head": [("S", 14)],
+                "arm": {"O": 0.7, "U": -0.5, "F": -0.4},
+                "forearm": {"O": 0.45, "U": -0.75, "F": -0.1},
+                "spread": 22,
+            },
+            "tongue_hold": {
+                "drop": 0.06,
+                "lean": [("S", 15)],
+                "head": [("S", 10)],
+                "arm": {"O": 0.72, "U": -0.55, "F": -0.25},
+                "forearm": {"O": 0.45, "U": -0.8, "F": 0.05},
+            },
+            "flop_crouch": {
+                "drop": 0.16,
+                "lean": [("S", 12)],
+                "arm": {"F": -0.5, "O": 0.6, "U": -0.6},
+                "forearm": {"F": -0.45, "O": 0.5, "U": -0.7},
+            },
+            "flop_launch": {
+                "lean": [("S", -8)],
+                "head": [("S", -6)],
+                "thigh": {"U": -1, "O": 0.15},
+                "shin": {"U": -1, "O": 0.1, "F": -0.1},
+                "arm": {"U": 0.8, "O": 0.5, "F": 0.2},
+                "forearm": {"U": 0.9, "O": 0.3, "F": 0.2},
+                "hand": ({"U": 1, "O": 0.2}, {"F": 1}),
+                "spread": 25,
+                "curl": 0,
+            },
+            "flop_dive": {
+                "hips": [("S", 40)],
+                "head": [("S", -25)],
+                "thigh": {"F": -0.45, "U": -0.85, "O": 0.25},
+                "shin": {"F": -0.85, "U": -0.45, "O": 0.15},
+                "arm": {"O": 0.9, "F": 0.35, "U": 0.15},
+                "forearm": {"O": 0.8, "F": 0.55, "U": 0.05},
+                "hand": ({"O": 0.7, "F": 0.7}, {"U": -1}),
+                "spread": 28,
+                "curl": 0,
+            },
+            "flop_splat": {
+                "hips": [("S", 30)],
+                "drop": 0.1,
+                "head": [("S", -20)],
+                "thigh": {"F": -0.55, "U": -0.7, "O": 0.45},
+                "shin": {"F": -0.9, "U": -0.3, "O": 0.3},
+                "arm": {"O": 1, "F": 0.25, "U": -0.05},
+                "forearm": {"O": 0.85, "F": 0.5, "U": -0.1},
+                "hand": ({"O": 0.7, "F": 0.7}, {"U": -1}),
+                "spread": 30,
+                "curl": 0,
+            },
+            "maw_hold": {
+                "drop": 0.08,
+                "lean": [("S", -6)],
+                "head": [("S", -16)],
+                "arm": {"O": 0.72, "F": 0.6, "U": -0.1},
+                "forearm": {"F": 0.75, "O": 0.55, "U": 0.2},
+                "hand": ({"U": 0.6, "F": 0.4, "O": 0.5}, {"F": 1}),
+                "spread": 30,
+                "curl": 0,
+            },
+            "bog_lift": {
+                "drop": 0.02,
+                "lean": [("S", -6), ("U", 6)],
+                "arm": {"O": 0.9, "U": -0.3, "F": 0.1},
+                "forearm": {"O": 0.6, "U": -0.3, "F": 0.5},
+                "spread": 20,
+                "R": {"thigh": {"F": 0.6, "U": -0.35, "O": 0.5}, "shin": {"U": -1, "F": 0.05, "O": 0.1}},
+            },
+            "bog_stamp": {
+                "drop": 0.12,
+                "lean": [("S", 10)],
+                "head": [("S", 6)],
+                "arm": {"O": 0.85, "U": -0.45, "F": 0.15},
+                "forearm": {"O": 0.6, "U": -0.6, "F": 0.4},
+                "spread": 26,
+                "curl": 0,
+            },
+            "bog_hold": {
+                "drop": 0.09,
+                "lean": [("S", 8)],
+                "head": [("S", 4)],
+                "arm": {"O": 0.8, "U": -0.55, "F": 0.15},
+                "forearm": {"O": 0.5, "U": -0.7, "F": 0.4},
+            },
+            "beckon_out": {
+                "lean": [("U", 8)],
+                "head": [("S", -4)],
+                "R": {"arm": {"F": 0.75, "O": 0.45, "U": 0.1}, "forearm": {"F": 0.8, "O": 0.3, "U": 0.35}, "hand": ({"F": 0.8, "O": 0.3, "U": 0.3}, {"U": 1}), "spread": 22, "curl": 0},
+            },
+            "beckon_hold": {
+                "lean": [("U", 6)],
+                "R": {"arm": {"F": 0.7, "O": 0.55, "U": 0.05}, "forearm": {"F": 0.75, "O": 0.45, "U": 0.3}, "hand": ({"F": 0.7, "O": 0.5, "U": 0.3}, {"U": 1}), "spread": 18, "curl": 5},
+            },
+            "gulp_rear": {
+                "drop": 0.06,
+                "lean": [("S", -14)],
+                "head": [("S", -18)],
+                "arm": {"O": 0.9, "U": 0.3, "F": 0.2},
+                "forearm": {"O": 0.5, "U": 0.5, "F": 0.6},
+                "hand": ({"U": 0.5, "F": 0.6, "O": 0.3}, {"F": 1}),
+                "spread": 30,
+                "curl": 0,
+            },
+            "gulp_lunge": {
+                "drop": 0.12,
+                "lean": [("S", 24)],
+                "head": [("S", 16)],
+                "arm": {"F": 0.8, "O": 0.5, "U": 0.25},
+                "forearm": {"F": 0.75, "O": -0.35, "U": 0.1},
+                "hand": ({"F": 0.6, "O": -0.6}, {"O": -1}),
+                "spread": 20,
+                "curl": 20,
+            },
+            "gulp_shut": {
+                "drop": 0.08,
+                "lean": [("S", 8)],
+                "arm": {"O": 0.7, "U": -0.55, "F": 0.4},
+                "forearm": {"F": 0.55, "O": -0.05, "U": -0.8},
+                "hand": ({"U": -0.7, "F": 0.5}, {"O": -1}),
+                "spread": 15,
+                "curl": 10,
+            },
+        },
+    },
     "cairn": {
         # The maul rides his right hand (anim_import.py's `attach`); its head starts about two thirds of the way out.
         # Its head is a block with a face at each end, alike: every pose names the face a quarter turn ahead of the haft
@@ -1091,7 +1392,8 @@ S = U.cross(F).normalized()
 if S.dot(MW.to_3x3() @ (B["LeftArm"].head_local - B["Hips"].head_local)) < 0:
     S = -S
 print("[keys] ahead", tuple(round(c, 2) for c in F), "left", tuple(round(c, 2) for c in S))
-AXES = {"S": S, "U": U}
+# About -F, so that a positive roll tips the top over to the left (S).
+AXES = {"S": S, "U": U, "roll": -F}
 
 
 def vec(d, side):
@@ -1187,14 +1489,14 @@ def square(k):
     turn("neck", Matrix.Rotation(flat_angle(look, F) * k, 3, U))
 
 
-def plant(side, feet):
-    """Bends the leg so its foot is back where it stood (`feet`: the foot's world matrix in the base pose), the knee
-    toward where it bent then: a two-bone reach from the hip."""
+def plant(side, feet, off=None):
+    """Bends the leg so its foot is back where it stood (`feet`: the foot's world matrix in the base pose), or moved
+    from there by `off` ({F, U} metres), the knee toward where it bent then: a two-bone reach from the hip."""
     up, knee, foot = side + "UpLeg", side + "Leg", side + "Foot"
     a = (head_of(knee) - head_of(up)).length
     b = (head_of(foot) - head_of(knee)).length
     H = head_of(up)
-    T = feet[side]["at"]
+    T = feet[side]["at"] + (F * off.get("F", 0) + U * off.get("U", 0) if off else Vector())
     line = T - H
     d = min(max(line.length, 1e-4), (a + b) * 0.999)
     u = line.normalized()
@@ -1300,6 +1602,9 @@ def set_grip(side, share, elbow):
 
 
 def base_pose(name):
+    # "rest": the rig's rest pose (a clip keyed from nothing, as Chanchu's idle).
+    if name == "rest":
+        return {pb.name: Matrix() for pb in P}
     arm.animation_data.action = actions[name]
     scene.frame_set(int(actions[name].frame_range[0]))
     basis = {pb.name: pb.matrix_basis.copy() for pb in P}
@@ -1329,9 +1634,11 @@ def apply(basis, pose):
         w = world("Hips")
         P["Hips"].matrix = MWi @ (Matrix.Translation(U * (pose["hips_at"] - w.translation.dot(U))) @ w)
         bpy.context.view_layer.update()
-    if pose.get("drop"):
+    if pose.get("drop") or pose.get("shift"):
+        sh = pose.get("shift", {})
+        move = F * sh.get("F", 0) + U * (sh.get("U", 0) - pose.get("drop", 0)) + S * sh.get("S", 0)
         w = world("Hips")
-        P["Hips"].matrix = MWi @ (Matrix.Translation(-U * pose["drop"]) @ w)
+        P["Hips"].matrix = MWi @ (Matrix.Translation(move) @ w)
         bpy.context.view_layer.update()
     for side in ("Left", "Right"):
         own = {**pose, **pose.get(side[0], {})}
@@ -1343,8 +1650,8 @@ def apply(basis, pose):
                 m.translation = head_of(side + "Foot")
                 P[side + "Foot"].matrix = MWi @ m
                 bpy.context.view_layer.update()
-        elif "hips" in pose or "drop" in pose:
-            plant(side, feet)
+        elif any(k in pose for k in ("hips", "drop", "shift", "feet")):
+            plant(side, feet, pose.get("feet", {}).get(side[0]))
     for axis, deg in pose.get("lean", []):
         for b in ("Spine02", "Spine01", "Spine"):
             turn(b, rot(axis, deg / 3))
@@ -1370,6 +1677,51 @@ def apply(basis, pose):
             set_prop(side, own["prop"], ground)
         if "grip" in own:
             set_grip(side, own["grip"], own.get("grip_elbow", {"U": -1}))
+
+
+def smoothstep(t):
+    return t * t * (3 - 2 * t)
+
+
+def plus(d, e, k):
+    """Direction d with k of direction e added."""
+    return {a: d.get(a, 0) + k * e.get(a, 0) for a in ("F", "U", "O")}
+
+
+def gait_keys(g):
+    """The frames of a walk or a run (`gait` in the header): one pose a frame, the last the same as the first."""
+    n, duty, stride = g["cycle"], g["duty"], g["stride"]
+    body = cfg["poses"][g["pose"]]
+    keys = []
+    for f in range(n + 1):
+        p = (f % n) / n
+        # c: 0 at the left foot's mid-stance, pi at the right's. L leans over the planted side (+1 left), Y turns with
+        # the stride (+ as the right leg comes through, its hip brought forward).
+        c = 2 * math.pi * (p - duty / 2)
+        L, Y = math.cos(c), math.sin(c)
+        feet = {}
+        for side, q in (("L", p), ("R", (p + 0.5) % 1)):
+            if q < duty:
+                feet[side] = {"F": stride / 2 - stride * q / duty, "U": 0}
+            else:
+                t = (q - duty) / (1 - duty)
+                feet[side] = {"F": -stride / 2 + stride * smoothstep(t), "U": g["lift"] * math.sin(math.pi * t)}
+        pose = {
+            "drop": g["drop"],
+            "shift": {"S": g["sway"] * L, "U": g["bob"] * math.cos(2 * c)},
+            "hips": [("U", g["yaw"] * Y), ("roll", g["roll"] * L)],
+            "feet": feet,
+            "lean": [("S", g["lean"]), ("U", -0.6 * g["yaw"] * Y), ("roll", -0.15 * g["roll"] * L)],
+            "head": [("S", -0.4 * g["lean"]), ("roll", -0.3 * g["roll"] * L)],
+        }
+        for k in ("forearm", "hand", "spread", "curl"):
+            if k in body:
+                pose[k] = body[k]
+        # The left arm comes forward with the right leg (Y > 0), and rises as the body tips onto the right foot.
+        pose["L"] = {"arm": plus(plus(body["arm"], g["swing"], Y), g["flap"], max(0.0, -L))}
+        pose["R"] = {"arm": plus(plus(body["arm"], g["swing"], -Y), g["flap"], max(0.0, L))}
+        keys.append((f, pose))
+    return keys
 
 
 # `carry`: a prop on a bone of its own (Trill's Fork) carried in clips that came from another champion (idle, walk,
@@ -1432,8 +1784,9 @@ for name, clip in cfg["clips"].items():
     act = bpy.data.actions.new(name)
     arm.animation_data.action = act
     prev = {}
-    for f, key in clip["keys"]:
-        apply(basis, None if key == "base" else cfg["poses"][key])
+    keys = gait_keys(clip["gait"]) if "gait" in clip else clip["keys"]
+    for f, key in keys:
+        apply(basis, key if isinstance(key, dict) else None if key == "base" else cfg["poses"][key])
         for pb in P:
             pb.rotation_mode = "QUATERNION"
             q = pb.rotation_quaternion.copy()
@@ -1447,7 +1800,7 @@ for name, clip in cfg["clips"].items():
     act.use_fake_user = True
     actions[name] = act
     arm.animation_data.action = None
-    print(f"[keys] {name}: keys at {[f for f, _ in clip['keys']]}")
+    print(f"[keys] {name}: keys at {[f for f, _ in keys] if 'keys' in clip else f'every frame of {len(keys) - 1}'}")
 
 # Every clip on an NLA track of its own name, so the exporter takes them all under their game names.
 for t in list(arm.animation_data.nla_tracks):

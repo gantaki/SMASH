@@ -18,6 +18,11 @@
 #      inner and the outer radius); what it loses goes to the spine chain, by height along it (each bone's share a tent
 #      centred on its segment, so the bend is spread smoothly). Inside `head` (an ellipsoid round the Head joint) the
 #      chain takes over outright, and the face rides the Head bone alone.
+#   3b. `helpers` (optional): bones of the champion's own over a region of the body, which the view drives (Chanchu's
+#      throat pouch, swollen while his mouth is full).
+#   3c. `mouth` (optional): a mouth that opens, where Tripo sculpted only its line: what is below the line rides a
+#      `Jaw` bone hinged at the corners, and a dark strip along the line, its top on the head and its bottom on the
+#      jaw, opens as the jaw drops, over the skin stretched behind it.
 #   4. Rename the bones (Mixamo -> Meshy), fold the toe ends into the toes (the head top and the finger tips stay,
 #      unweighted), add `headfront` (the point the ragdoll turns the face toward), keep the fingers (an open palm is a
 #      pose the Meshy rig could not make).
@@ -143,6 +148,63 @@ CONFIGS = {
         # The crane's head: from the beak's tip, hanging ahead to the collar, up to the crest and back to its folded
         # rear point; the neck under it is short and rides it, the collar does not.
         "head": {"up": 0.12, "ahead": 0.06, "radii": (0.18, 0.30, 0.25), "blend": 0.04},
+    },
+    "gulp": {
+        # A squat toad, wider than he is tall: his belly is most of him, and his head is mostly mouth.
+        "height": 1.95,
+        "texture": 1024,
+        # Tripo's 26.7 k, collapsed into the budget; the face (the heavy-lidded eyes, the mouth's line) spared.
+        "tris": 11500,  # the mouth's band is split finer after it: about 14 k in all
+        "keep_face": {"ahead": 0.12, "factor": 1.0},
+        "collapse_first": True,
+        "fingers": True,
+        "pass_on": True,
+        "claim": ["Hand"],
+        "split": ["LeftHand"],
+        # His cream belly and throat ride no arm (`free`); the tolerance is tight, or the bands' silver highlights go too.
+        "free": {"colour": (0.91, 0.82, 0.71), "tol": 0.07, "limbs": ["Shoulder", "Arm", "ForeArm", "Hand"]},
+        "limbs": {
+            # His arms are thin (the upper arm 0.10-0.14 from its line, the forearm 0.08-0.10) and hang beside the
+            # belly, whose cream is 0.19-0.2 from them and its blue flank nearer: the capsules are as thin as the
+            # arms, or the flank tears off with an arm that rises.
+            "clavicle": (0.09, 0.14),
+            "upper_arm": (0.12, 0.15),
+            "forearm": (0.105, 0.13),
+            # Round each finger (`fingers`): the round pads at their tips are 0.04-0.05 across, and his left thumb points
+            # at the belly's flank, 0.07 off its line, which Tripo hung on it.
+            "hand": (0.045, 0.065),
+            # The thighs (0.16-0.19) sit right under the belly (0.18 off): its bottom stays on the hips.
+            "thigh": (0.16, 0.21),
+            "shin": (0.13, 0.17),
+            "foot": (0.20, 0.30),
+        },
+        # The Head joint is at the collar, below the mouth's line (z 1.70): the head is the throat pouch, the mouth and
+        # the eyes above it, and it all rides the Head bone.
+        "head": {"up": 0.17, "ahead": 0.05, "radii": (0.38, 0.36, 0.25), "blend": 0.08},
+        # The throat pouch under the mouth, on a bone of its own: the view swells it while the mouth is full
+        # (Units.ts), as a toad's throat swells. Positions relative to the Head joint: x across, ahead, up.
+        "helpers": [
+            {"name": "Throat", "parent": "Head", "at": (0, 0.10, 0.09), "region": {"center": (0, 0.27, 0.10), "radii": (0.34, 0.20, 0.11), "blend": 0.06}},
+        ],
+        # The wide toad's smile, read off the front view: across and the height above the Head joint, mirrored; it
+        # rises to the corners, under the eyes (in the middle the painted line lies under the fold where the lips
+        # meet: the fold's height is the one taken, or the jaw leaves a sliver of the lower lip behind). The jaw takes
+        # all of the lower lip (`full` below the line) and none of the chin from `fade` down, which stretches over the throat to the collar, and less of it toward the corners
+        # over `taper` radians; its hinge runs through the corners. The strip along the line has `steps` faces,
+        # stands `off` metres off the skin and is `shut` high when the mouth is shut.
+        "mouth": {
+            "line": [(0.0, 0.216), (0.05, 0.216), (0.10, 0.217), (0.15, 0.221), (0.20, 0.23), (0.25, 0.247), (0.28, 0.26)],
+            "corner": (0.29, 0.185, 0.26),
+            "full": 0.04,
+            "fade": 0.11,
+            "taper": 0.4,
+            "steps": 40,
+            "off": 0.004,
+            "shut": 0.0005,
+            "hinge": (0, 0.185, 0.255),
+            # The open mouth's colour (sRGB), a material of its own (Tripo's atlas has no free patch to paint it on).
+            "colour": (0.42, 0.1, 0.13),
+        },
     },
 }
 
@@ -309,11 +371,19 @@ def limb_chains(side):
     r = cfg["limbs"]
     hand_end = J.get(s + "HandMiddle4", J_TAIL[s + "Hand"])
     toe_end = J.get(s + "Toe_End", J_TAIL[s + "ToeBase"])
+    # `fingers`: the hand's capsule is one round each finger, from the wrist to its tip, rather than one to the middle
+    # finger's tip: spread webbed fingers (Chanchu's) reach far off that line, and a capsule wide enough for them
+    # took the flank beside the hand.
+    tips = [J[s + "Hand" + f + "4"] for f in ("Thumb", "Index", "Middle", "Ring", "Pinky") if s + "Hand" + f + "4" in J]
+    hands = [(s + "Hand", J[s + "Hand"], t, r["hand"]) for t in tips] if cfg.get("fingers") and tips else [(s + "Hand", J[s + "Hand"], hand_end, r["hand"])]
+    if cfg.get("fingers") and tips:
+        # The palm, as thick as the forearm (`palm`): a band round the wrist runs past the joint onto the hand.
+        hands.append((s + "Hand", J[s + "Hand"], J.get(s + "HandMiddle1", hand_end), r.get("palm", r["forearm"])))
     return [
         (s + "Shoulder", J[s + "Shoulder"], J[s + "Arm"], r["clavicle"]),
         (s + "Arm", J[s + "Arm"], J[s + "ForeArm"], r["upper_arm"]),
         (s + "ForeArm", J[s + "ForeArm"], J[s + "Hand"], r["forearm"]),
-        (s + "Hand", J[s + "Hand"], hand_end, r["hand"]),
+        *hands,
         (s + "UpLeg", J[s + "UpLeg"], J[s + "Leg"], r["thigh"]),
         (s + "Leg", J[s + "Leg"], J[s + "Foot"], r["shin"]),
         (s + "Foot", J[s + "Foot"], toe_end, r["foot"]),
@@ -349,17 +419,30 @@ for chain in (["Shoulder", "Arm", "ForeArm", "Hand"], ["UpLeg", "Leg", "Foot"]):
             NEIGHBOURS[n] = names[max(0, i - 1) : i + 2]
 
 
+def capsule_factor(p, bone):
+    """1 inside the capsules of this limb bone's own segments, fading to 0 at their outer radius."""
+    best = 0.0
+    for i in LIMB_SEGS[bone]:
+        _, a, e, (r_in, r_out) = SEGMENTS[i]
+        q, t = intersect_point_line(p, a, e)
+        q = a if t < 0 else e if t > 1 else q
+        d = (p - q).length
+        best = max(best, 1.0 - smooth((d - r_in) / (r_out - r_in)))
+    return best
+
+
 def keep_factor(p, limb):
     """1 inside the capsules of the limb bone and its neighbours, fading to 0 at their outer radius."""
-    best = 0.0
-    for n in NEIGHBOURS[limb]:
-        for i in LIMB_SEGS[n]:
-            _, a, e, (r_in, r_out) = SEGMENTS[i]
-            q, t = intersect_point_line(p, a, e)
-            q = a if t < 0 else e if t > 1 else q
-            d = (p - q).length
-            best = max(best, 1.0 - smooth((d - r_in) / (r_out - r_in)))
-    return best
+    return max(capsule_factor(p, n) for n in NEIGHBOURS[limb])
+
+
+def pass_on(p, limb):
+    """With `pass_on`: what the limb bone keeps inside its own capsules, and the neighbour that takes the rest of what
+    lies inside its capsules instead (with its share). Tripo hung part of Chanchu's forearm and flank on his left
+    thumb: kept on the thumb because the forearm's capsule held it, it was torn when the hand turned."""
+    own = capsule_factor(p, limb)
+    nb = max((n for n in NEIGHBOURS[limb] if n != limb), key=lambda n: capsule_factor(p, n), default=None)
+    return own, nb, (capsule_factor(p, nb) if nb else 0.0)
 
 
 chain_z = [(b, J[b].z, J[e].z) for b, e in CHAIN]
@@ -393,63 +476,14 @@ def head_factor(p):
     return 1.0 - smooth(out / hc["blend"])
 
 
-groups = {g.index: g.name[len(PRE) :] for g in body.vertex_groups}
-by_name = {g.name[len(PRE) :]: g for g in body.vertex_groups}
-
-
-def group(n):
-    if n not in by_name:
-        by_name[n] = body.vertex_groups.new(name=PRE + n)
-        groups[by_name[n].index] = n
-    return by_name[n]
-
-
-moved = 0
-headed = 0
-for v in body.data.vertices:
-    p = v.co
-    w = {groups[g.group]: g.weight for g in v.groups if g.weight > 0}
-    total = sum(w.values())
-    if total <= 0:
-        continue
-    w = {n: x / total for n, x in w.items()}
-    freed = 0.0
-    new = {}
-    for n, x in w.items():
-        limb = limb_of(n)
-        if limb is None:
-            new[n] = new.get(n, 0) + x
-            continue
-        # Below the knee there is nothing but leg: the claws reach past the toe's end, out of the foot's capsule,
-        # and handing them to the hips would stretch them back to the floor in a stride.
-        side = "Left" if limb.startswith("Left") else "Right"
-        below_knee = limb[len(side) :] in ("UpLeg", "Leg", "Foot") and p.z < J[side + "Leg"].z
-        k_keep = 1.0 if below_knee else keep_factor(p, limb)
-        new[n] = new.get(n, 0) + x * k_keep
-        freed += x * (1 - k_keep)
-    if freed > 1e-4:
-        moved += 1
-        for n, x in chain_weights(p).items():
-            new[n] = new.get(n, 0) + freed * x
-    h = head_factor(p)
-    if h > 1e-4:
-        headed += 1
-        # Toward the Head bone alone, by the head factor; what is not limb keeps the rest.
-        new = {n: x * (1 - h) for n, x in new.items()}
-        new["Head"] = new.get("Head", 0) + h
-    for n in list(w):
-        by_name[n].remove([v.index])
-    s = sum(new.values())
-    for n, x in new.items():
-        if x / s > 1e-3:
-            group(n).add([v.index], x / s, "REPLACE")
-print(f"[tripo] reweighted: {moved} vertices gave limb weight back to the spine, {headed} ride the head")
-
 # ---------- triangles ----------
 # `tris`: collapsed to about this many after weighting (the collapse carries the UVs and the vertex groups), when
-# Tripo's lowest face count is still over the budget (docs/PERFORMANCE.md §4).
+# Tripo's lowest face count is still over the budget (docs/PERFORMANCE.md §4). `collapse_first`: before weighting
+# instead, on Tripo's own weights: a collapse moves a vertex with its weights, and Chanchu's, collapsed after, put
+# vertices with the belly's weights on the inside of his wrist bands, torn into spikes when an arm rose.
 
-if cfg.get("tris"):
+
+def collapse():
     me = body.data
     tris = sum(len(f.vertices) - 2 for f in me.polygons)
     if tris > cfg["tris"]:
@@ -475,9 +509,317 @@ if cfg.get("tris"):
         on_head = sum(1 for f in body.data.polygons if head_factor(f.center) > 0.5)
         on_face = sum(1 for f in body.data.polygons if head_factor(f.center) > 0.5 and J["Head"].y - f.center.y > 0.06)
         print(f"[tripo] triangles {tris} -> {sum(len(f.vertices) - 2 for f in body.data.polygons)} ({on_head} faces on the head, {on_face} on the face)")
-        # Applying a modifier leaves the vertex group handles taken above stale.
-        groups = {g.index: g.name[len(PRE) :] for g in body.vertex_groups}
-        by_name = {g.name[len(PRE) :]: g for g in body.vertex_groups}
+
+
+if cfg.get("tris") and cfg.get("collapse_first"):
+    collapse()
+groups = {g.index: g.name[len(PRE) :] for g in body.vertex_groups}
+by_name = {g.name[len(PRE) :]: g for g in body.vertex_groups}
+
+
+def group(n):
+    if n not in by_name:
+        by_name[n] = body.vertex_groups.new(name=PRE + n)
+        groups[by_name[n].index] = n
+    return by_name[n]
+
+
+# `free`: what is painted in this colour (sRGB, within `tol` on each channel) keeps no weight of these limb bones, wherever
+# it is: Chanchu's cream belly bulges out to touch his left wrist, and no capsule thin enough to leave it held the band.
+free_k = {}
+if cfg.get("free"):
+    import numpy as np
+
+    fr = cfg["free"]
+    img = next(i for i in bpy.data.images if i.size[0] > 0)
+    w_img, h_img = img.size
+    px = np.empty(w_img * h_img * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h_img, w_img, 4)
+    uvl = body.data.uv_layers.active.data
+    want = np.array(fr["colour"], dtype=np.float32)
+    for poly in body.data.polygons:
+        for li, vi in zip(poly.loop_indices, poly.vertices):
+            if vi in free_k:
+                continue
+            u, vv = uvl[li].uv
+            c = px[int((vv % 1) * (h_img - 1)), int((u % 1) * (w_img - 1)), :3]
+            free_k[vi] = bool(np.all(np.abs(c - want) < fr["tol"]))
+    free_k = {vi for vi, on in free_k.items() if on}
+    print(f"[tripo] free: {len(free_k)} vertices of the colour give up {', '.join(fr['limbs'])}")
+
+moved = 0
+headed = 0
+claimed = 0
+for v in body.data.vertices:
+    p = v.co
+    w = {groups[g.group]: g.weight for g in v.groups if g.weight > 0}
+    total = sum(w.values())
+    if total <= 0:
+        continue
+    w = {n: x / total for n, x in w.items()}
+    freed = 0.0
+    new = {}
+    for n, x in w.items():
+        limb = limb_of(n)
+        if limb is None:
+            new[n] = new.get(n, 0) + x
+            continue
+        # Below the knee there is nothing but leg: the claws reach past the toe's end, out of the foot's capsule,
+        # and handing them to the hips would stretch them back to the floor in a stride.
+        side = "Left" if limb.startswith("Left") else "Right"
+        below_knee = limb[len(side) :] in ("UpLeg", "Leg", "Foot") and p.z < J[side + "Leg"].z
+        given = 0.0
+        if below_knee:
+            k_keep = 1.0
+        elif v.index in free_k and limb[len(side) :] in cfg["free"]["limbs"]:
+            k_keep = 0.0
+        elif cfg.get("pass_on"):
+            k_keep, nb, k_nb = pass_on(p, limb)
+            if nb and k_nb > k_keep:
+                given = x * (k_nb - k_keep)
+                new[nb] = new.get(nb, 0) + given
+        else:
+            k_keep = keep_factor(p, limb)
+        new[n] = new.get(n, 0) + x * k_keep
+        freed += x * (1 - k_keep) - given
+        freed += x * (1 - k_keep)
+    if cfg.get("claim"):
+        # `claim`: what a vertex mostly on one of these limb bones, inside its own capsules, has on no limb (Tripo's
+        # weight on the trunk, or weight another limb gave up) is taken by it, by how far inside it is, onto the
+        # vertex's own bone of that limb (a finger's): Tripo hung the outside of Chanchu's wrist bands on his spine, his fingertips partly on his hips
+        # and his left thumb's tip on his thigh, all torn off when an arm rose.
+        for bone_part in cfg["claim"]:
+            for s_ in ("Left", "Right"):
+                k = capsule_factor(p, s_ + bone_part)
+                if k <= 1e-3:
+                    continue
+                # Only a vertex the limb already had most of: the belly beside a thumb pressed into it stays the belly's.
+                if limb_of(max(w, key=w.get)) != s_ + bone_part:
+                    continue
+                own = [nn for nn in new if limb_of(nn) == s_ + bone_part]
+                target = max(own, key=lambda nn: new[nn]) if own else s_ + bone_part
+                trunk = sum(x for nn, x in new.items() if limb_of(nn) is None)
+                take = (trunk + freed) * k
+                if take > 1e-3:
+                    new = {nn: (x * (1 - k) if limb_of(nn) is None else x) for nn, x in new.items()}
+                    freed *= 1 - k
+                    new[target] = new.get(target, 0) + take
+                    claimed += 1
+    if freed > 1e-4:
+        moved += 1
+        for n, x in chain_weights(p).items():
+            new[n] = new.get(n, 0) + freed * x
+    h = head_factor(p)
+    if h > 1e-4:
+        headed += 1
+        # Toward the Head bone alone, by the head factor; what is not limb keeps the rest.
+        new = {n: x * (1 - h) for n, x in new.items()}
+        new["Head"] = new.get("Head", 0) + h
+    for n in list(w):
+        by_name[n].remove([v.index])
+    s = sum(new.values())
+    for n, x in new.items():
+        if x / s > 1e-3:
+            group(n).add([v.index], x / s, "REPLACE")
+print(f"[tripo] reweighted: {moved} vertices gave limb weight back to the spine, {headed} ride the head, {claimed} claimed")
+
+if cfg.get("tris") and not cfg.get("collapse_first"):
+    collapse()
+    # Applying a modifier leaves the vertex group handles taken above stale.
+    groups = {g.index: g.name[len(PRE) :] for g in body.vertex_groups}
+    by_name = {g.name[len(PRE) :]: g for g in body.vertex_groups}
+
+# ---------- helpers ----------
+# `helpers`: bones of the champion's own that the view drives (Chanchu's throat pouch, swollen while his mouth is full),
+# each over a region of the body: an ellipsoid (positions relative to the Head joint: x across, ahead, up; radii x
+# across, y front-back, z up) inside which the helper takes the weight outright, fading to nothing over `blend` outside.
+
+
+def rel(j, v):
+    return J[j] + Vector((v[0], -v[1], v[2]))
+
+
+def ellipsoid_factor(p, c, radii, blend):
+    d = p - c
+    e = math.sqrt((d.x / radii[0]) ** 2 + (d.y / radii[1]) ** 2 + (d.z / radii[2]) ** 2)
+    return 1.0 - smooth((e - 1) * sum(radii) / 3 / blend)
+
+
+for hp in cfg.get("helpers", []):
+    reg = hp["region"]
+    c = rel("Head", reg["center"])
+    n_on = 0
+    for v in body.data.vertices:
+        f = ellipsoid_factor(v.co, c, reg["radii"], reg["blend"])
+        if f <= 1e-3:
+            continue
+        n_on += 1
+        for g in v.groups:
+            g.weight *= 1 - f
+        group(hp["name"]).add([v.index], f, "REPLACE")
+    print(f"[tripo] helper {hp['name']}: {n_on} vertices")
+
+# ---------- mouth ----------
+# `mouth`: positions relative to the Head joint (x across, ahead, up). The line is read by its angle round the Head
+# joint's vertical, so it carries on round the sides to the corners. Not a cut: under Tripo's lips lie layers of loose
+# shells (the lips' fold, a tongue, the eyes), which a cut shows. The jaw drags the skin below the line, and a strip
+# laid along the line, its top on the head and its bottom on the jaw, opens over what stretches behind it.
+
+if cfg.get("mouth"):
+    from mathutils.bvhtree import BVHTree
+
+    mc = cfg["mouth"]
+    H = J["Head"]
+    jaw_group = group("Jaw")
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    tree = BVHTree.FromBMesh(bm)
+
+    def theta(p):
+        return math.atan2(p.x - H.x, -(p.y - H.y))
+
+    line = []
+    for x, up in mc["line"]:
+        for sx in {x, -x}:
+            hit = tree.ray_cast(Vector((H.x + sx, H.y - 5, H.z + up)), Vector((0, 1, 0)))
+            if hit[0] is not None:
+                line.append((theta(hit[0]), up))
+    th_c = theta(rel("Head", mc["corner"]))
+    line += [(th_c, mc["corner"][2]), (-th_c, mc["corner"][2])]
+    line.sort()
+
+    def line_at(t):
+        if t <= line[0][0]:
+            return line[0][1]
+        for (t0, z0), (t1, z1) in zip(line, line[1:]):
+            if t <= t1:
+                return z0 + (z1 - z0) * (t - t0) / max(t1 - t0, 1e-9)
+        return line[-1][1]
+
+    def taper(t):
+        """The jaw's share by the angle: all of it in the middle, none at the corners."""
+        return 1.0 - smooth((abs(t) - th_c + mc["taper"]) / mc["taper"])
+
+    # The collapse left long edges across the lips: the band along the line is split finer, so what the jaw drags
+    # stretches over a short way, behind the strip.
+    def in_band(v):
+        t = theta(v.co)
+        return v.co.y < H.y and abs(t) <= th_c + 0.05 and abs(v.co.z - H.z - line_at(t)) < 0.025
+
+    for _ in range(2):
+        long = [e for e in bm.edges if e.calc_length() > 0.014 and all(in_band(v) for v in e.verts)]
+        if long:
+            bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+
+    # The jaw: everything in front below the line, all of it near the lips, fading down the chin and to the corners.
+    dl = bm.verts.layers.deform.verify()
+    ji = jaw_group.index
+    n_jaw = 0
+    for v in bm.verts:
+        t = theta(v.co)
+        depth = line_at(t) - (v.co.z - H.z)
+        if v.co.y > H.y or abs(t) > th_c or depth < 0:
+            continue
+        w = (1.0 - smooth((depth - mc["full"]) / (mc["fade"] - mc["full"]))) * taper(t)
+        if w <= 1e-3:
+            continue
+        n_jaw += 1
+        dv = v[dl]
+        for gi in list(dv.keys()):
+            dv[gi] *= 1 - w
+        dv[ji] = dv.get(ji, 0) + w
+
+    # The strip: two rows along the line where a ray toward the Head joint's vertical meets the skin, a little off
+    # it; the top row rides what the skin just above rides, the bottom row what the skin just below does. Shut, the
+    # two rows are `shut` metres apart, too little to see: a strip with no area would have no normals to shade it
+    # by.
+    tree = BVHTree.FromBMesh(bm)
+    bm.faces.ensure_lookup_table()
+    mat = bpy.data.materials.new("Mouth")
+    mat.use_nodes = True
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in mc["colour"]]
+    next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*lin, 1)
+    body.data.materials.append(mat)
+    mouth_mat = len(body.data.materials) - 1
+
+    def skin_weights(face):
+        """What the skin under the strip rides, the jaw left out: the hit face's vertices, averaged."""
+        w = {}
+        for v in face.verts:
+            for gi, x in v[dl].items():
+                if gi != ji:
+                    w[gi] = w.get(gi, 0) + x
+        total = sum(w.values()) or 1
+        return {gi: x / total for gi, x in w.items()}
+
+    steps = mc["steps"]
+    top, bottom = [], []
+    for k in range(steps + 1):
+        t = -th_c + 2 * th_c * k / steps
+        z = H.z + line_at(t)
+        out_ = Vector((H.x + math.sin(t), H.y - math.cos(t), z))
+        hit, _, fi, _ = tree.ray_cast(out_, Vector((H.x, H.y, z)) - out_)
+        assert hit is not None, "no skin along the mouth's line"
+        p = hit + (out_ - hit).normalized() * mc["off"]
+        # The top row rides the skin there as the head carries it; the bottom row the jaw's share of it too, as the
+        # lower lip does (`full` reaches past the line).
+        rest = skin_weights(bm.faces[fi])
+        jw = taper(t)
+        for row, share in ((top, 0.0), (bottom, jw)):
+            v = bm.verts.new(p if row is top else p - Vector((0, 0, mc["shut"])))
+            for gi, x in rest.items():
+                v[dl][gi] = x * (1 - share)
+            if share > 0:
+                v[dl][ji] = share
+            row.append(v)
+    uv = bm.loops.layers.uv.active
+    for k in range(steps):
+        # The rows run from his right to his left: this winding faces out, away from the Head joint.
+        f = bm.faces.new((top[k], bottom[k], bottom[k + 1], top[k + 1]))
+        f.material_index = mouth_mat
+        f.smooth = True
+        f.normal_update()
+        out_n = f.calc_center_median() - Vector((H.x, H.y, f.calc_center_median().z))
+        assert f.normal.dot(out_n) > 0, "the strip faces in"
+        for lp in f.loops:
+            lp[uv].uv = (0.0, 0.0)
+    bm.to_mesh(body.data)
+    bm.free()
+    print(f"[tripo] mouth: the jaw takes {n_jaw} vertices below the line, a strip of {steps} faces along it")
+
+# ---------- split ----------
+# `split`: these limb bones are cut off the body where Tripo joined them to it (by the side each vertex is mostly on: the
+# bone and its fingers, or not): Tripo fused the tip of Chanchu's left thumb to his belly, and no weighting
+# keeps that bridge from stretching into a sheet when the arm rises. The holes are where the two touched.
+
+for bone_name in cfg.get("split", []):
+    names_now = {g.index: g.name[len(PRE) :] for g in body.vertex_groups}
+    on = [sum(g.weight for g in v.groups if limb_of(names_now[g.group]) == bone_name) for v in body.data.vertices]
+    # Each vertex goes to the side it is mostly on: one mostly on the bone gives up the trunk's weight, one mostly
+    # off it gives up the bone's; then every face with a vertex on the bone and one
+    # mostly on the trunk goes (not one between the hand and the forearm).
+    for v, k in zip(body.data.vertices, on):
+        if k <= 1e-3 or k >= 1 - 1e-3:
+            continue
+        mine = k >= 0.5
+        drop = [g.group for g in v.groups if (limb_of(names_now[g.group]) is None) == mine and (mine or limb_of(names_now[g.group]) == bone_name)]
+        for gi in drop:
+            body.vertex_groups[gi].remove([v.index])
+        total = sum(g.weight for g in v.groups)
+        for g in v.groups:
+            g.weight /= total
+    trunk = [sum(g.weight for g in v.groups if limb_of(names_now[g.group]) is None) for v in body.data.vertices]
+    cut_faces = [f.index for f in body.data.polygons if max(on[i] for i in f.vertices) >= 0.5 and max(trunk[i] for i in f.vertices) >= 0.5]
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in cut_faces], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(body.data)
+    bm.free()
+    print(f"[tripo] split {bone_name} off the body: {len(cut_faces)} faces")
 
 # ---------- bones ----------
 # Senba the toe ends' weight (none, as a rule) into the toes and drop them, then rename. The head top and the finger
@@ -509,6 +851,18 @@ front.head = Vector((head.head.x, snout.y, head.head.z))
 front.tail = front.head + Vector((0, -0.1, 0))
 front.parent = head
 front.use_deform = False
+for hp in cfg.get("helpers", []):
+    hb = eb.new(PRE + hp["name"])
+    at = rel("Head", hp["at"])
+    hb.head = at
+    hb.tail = at + Vector((0, -0.1, 0))
+    hb.parent = eb[PRE + hp["parent"]]
+if cfg.get("mouth"):
+    jb = eb.new(PRE + "Jaw")
+    at = rel("Head", cfg["mouth"]["hinge"])
+    jb.head = at
+    jb.tail = at + Vector((0, -0.1, 0))
+    jb.parent = eb[PRE + "Head"]
 for b in eb:
     if b.name.startswith(PRE):
         base = b.name[len(PRE) :]

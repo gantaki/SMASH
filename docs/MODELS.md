@@ -16,8 +16,8 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 |---|---|---|
 | Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
-| Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Hystrix, Jana, Senba and Trill | Hystrix, Jana, Senba, Trill |
+| Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`), or keyed too (Chanchu); every ability's clip keyed by hand (`key_clips.py`) |
+| Champions | all but Hystrix, Jana, Senba, Trill and Chanchu | Hystrix, Jana, Senba, Trill, Chanchu |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
@@ -163,6 +163,35 @@ The config (`CONFIG["<id>"]`):
   is still over the budget (Jana: 32 k to 12 k). The hair is where a Tripo head's faces are; collapsed evenly, the
   face's UV seams smear (the mouth's corners). `keep_face` spares the face (the head ellipsoid's front, ahead of the
   Head joint by more than `ahead`) by `factor` (1: kept whole, about 2.9 k of Jana's 12 k): look at it close up.
+  `collapse_first` collapses before weighting instead: collapsing after it moves vertices weighted to one part onto
+  another (Chanchu's belly onto his wrist bands, which spiked when the arms moved).
+
+For a body whose arms lie on a large trunk (Chanchu's hands on his belly), these narrow what an arm takes; each is off
+unless the config names it:
+
+- `fingers`: the hand's capsule is one per finger, wrist to fingertip, plus the palm (`palm` radii, the forearm's by
+  default), not one round the hand bone: a fist against the belly no longer takes the belly's flank.
+- `pass_on`: what a limb lets go goes to the neighbouring limb whose capsule holds the vertex (the hand's to the
+  forearm), not to the spine.
+- `free`: vertices of a colour (read off the texture, within `tol`) give up the listed limbs: the cream belly under the
+  hands. Keep `tol` tight; a loose one takes a band's highlights too.
+- `claim`: a vertex that was mostly on that limb takes the trunk's weight inside the limb's capsule to its own bone of
+  it (the fingers' undersides, which the spine had pulled out of the hand).
+- `split`: faces joining a limb's vertex to a vertex mostly on the trunk are cut, where Tripo fused the two (Chanchu's
+  thumb tip to his belly: 13 faces). It leaves a few tiny holes; look close.
+- `helpers`: a bone of its own under a parent, at a point, that takes everything inside an ellipsoid (`region`):
+  Chanchu's `Throat` under the Head, which the client swells while his mouth is full.
+- `mouth`: a mouth that opens, where Tripo sculpted only its line (Chanchu). `line` is the line as seen from the front
+  (across, up from the Head joint), mirrored; `corner` where it ends. Everything in front below the line within the
+  corners rides a `Jaw` bone at `hinge` (fully up to `full` metres deep, fading out by `fade`, tapering off over
+  `taper` radians before the corners), and a strip of `steps` faces in the `colour` lies along the line, `off` out from
+  the skin: its top row on the head, its bottom on the jaw, so it opens as the jaw drops. The two rows are `shut`
+  apart, too little to see shut. Where the line is painted under the fold of the lips, measure the fold's height, not
+  the paint's: the jaw otherwise leaves a sliver of the lower lip on the head. Do not cut the mouth open: Tripo builds
+  a face from hundreds of loose layered shells (lips over lips, a tongue inside the head) and a cut shows them all, and
+  the texture has no free room for an inside. The client turns the `Jaw` (`MODEL_JAW_OPEN` in `Units.ts`) after the
+  clips and tips the head back with it (`MODEL_HEAD_TOSS`): from the game's camera, high above, a mouth that opens
+  forward is only its top lip.
 
 - `cut_pieces` (optional): whole connected pieces of the mesh by a joint, within `radius` of it across the floor and
   reaching more than `above` over it: a prop Tripo modelled in a fist as a piece of its own (Trill's fork, 600 faces).
@@ -215,6 +244,12 @@ scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `
   plus the donor's travel straddles, and a rest that splays the toes would splay them in every pose.
   Use it whenever the soles of a clip from another champion read off the floor in `clip_review.py`; a remade champion
   taking its own clips does not need it.
+- **`--abduct DEG`** turns the upper arms and forearms out by that many degrees in every frame, for a body wider than
+  the donor's (Hystrix's arms swung through Chanchu's belly without it, `--abduct 18`, before he had a waddle of his
+  own).
+- A donor's idle is a stance of its own (Hystrix's half-turned marksman): a champion of another build keys its own
+  idle and flinch on the base `rest` (every bone at the rig's rest), and a gait no donor has (a waddle) is keyed too
+  (§5.2, `gait`). Chanchu takes nothing from a donor: every clip is keyed on the bare `tripo/rig.glb`.
 
 ### 5.2 Abilities: `tools/blender/key_clips.py`
 
@@ -229,6 +264,14 @@ character's own frame**: F ahead, U up, S its left, O out to the side of a limb.
 `lean` (+S bows forward), `head`, `clav`, `arm`/`forearm` directions, `hand` (fingers and palm), `spread`, `curl`, and
 `L`/`R` for one side's own pose (a throwing arm). A run replaces clips of the same name, so it can be repeated on its
 own output while the poses are tuned.
+
+A walk or a run can be keyed too: a clip with `gait` instead of `keys` is made a frame at a time, each foot planted and
+swept back `stride` metres over `duty` of the cycle by the leg IK, then lifted and carried forward, the pelvis rocked
+over the planted foot (`roll`, `sway`), rising on it (`bob`), turned with the stride (`yaw`), the arms held in a named
+pose and moved with the stride (`swing`, `flap`); the header lists the fields. The soles stay on the floor by
+construction, and the game's `gait` is `stride / (duty × cycle)` × 1.22, which the measure of §7 confirms. Short legs
+need long, quick strides to keep up with the champions' 6.6 m/s: Chanchu's run bounds (`duty` 0.32, both feet off
+the floor between steps) to reach 5.3 m/s at its own pace.
 
 How to key an ability's clip:
 

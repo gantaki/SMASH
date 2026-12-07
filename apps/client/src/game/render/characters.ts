@@ -34,7 +34,7 @@ import type { Gait } from "./animator.ts";
  *   `toss` the one played when it throws it; `clip` is then its wind-up's (the grab). A scurry's clip with `slide` is
  *   a slide on the body (Rosmar's Belly Slide): the model faces the way it goes, the scurry takes that share of the clip
  *   and the rest of it (getting up) plays after it. A strike's `empowered` is the clip its empowered blow swings
- *   instead, fitted to that blow's own wind-up. A counter's or a melt's clip with `hold` is held for its stance or its
+ *   instead, fitted to that blow's own wind-up. A counter's, a maw's or a melt's clip with `hold` is held for its stance or its
  *   time under the floor (a model whose counter has no held clip plays its attack motion, as before), and a melt's
  *   `rise` is the clip played when it comes up.
  *   Abilities not listed play nothing of their own.
@@ -274,6 +274,33 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "fold.paperFrog": { clip: "frog", strike: 0.39 },
         "fold.crane": "crane",
         "fold.foldOver": { clip: "foldover", strike: 0.4 },
+      },
+    },
+  },
+  gulp: {
+    swingAxis: "x",
+    anim: {
+      // Made in Tripo (tripo_rig.py, a `Throat` bone of his own over the pouch under his mouth, which the view swells
+      // while the mouth is full); every clip keyed on it (key_clips.py), the walk and the run a waddle of his own made
+      // a frame at a time (`gait` there): short wide steps, the body rocking over each planted foot, the run bounding
+      // with both feet off the floor between steps. He casts with his mouth: the wind-up glow sits at the front of
+      // his face.
+      weapon: "headfront",
+      gait: { walk: 1.58, run: 5.34 },
+      abilities: {
+        // The strike is where the mouth lets go: the Spitball's head snapped forward (frame 8 of 18), Spit Out's
+        // lurch after the heave, hands pressed to the belly (15 of 30), the Tongue's head thrown out (11 of 24), the
+        // Bog's stamp of the right foot (8 of 20), Big Gulp's lunge into the cone (12 of 26). The Belly Flop is fitted
+        // to the whole leap and lands belly first at its end. Open Wide's gape (the head tipped back, the arms spread
+        // like a goalkeeper's) is held for the stance. The Tadpole has no wind-up: the hand sweeps it on, palm up.
+        "gulp.spitball": { clip: "spit", strike: 0.44 },
+        "gulp.spitOut": { clip: "spitout", strike: 0.5 },
+        "gulp.tongue": { clip: "tongue", strike: 0.46 },
+        "gulp.bellyFlop": "flop",
+        "gulp.openWide": { clip: "maw", hold: true },
+        "gulp.bog": { clip: "bog", strike: 0.4 },
+        "gulp.tadpole": "beckon",
+        "gulp.bigGulp": { clip: "gulp", strike: 0.46 },
       },
     },
   },
