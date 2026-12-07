@@ -5,7 +5,7 @@
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
-import { abilityBlocker, centerIncome, championOfTeam, hasStatus, kitAbility, mouthBlocks, secondPressOf, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { abilityBlocker, centerIncome, chargesLeft, championOfTeam, hasStatus, kitAbility, mouthBlocks, secondPressOf, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -156,11 +156,14 @@ export class Hud {
         const mag = a.kind === "projectile" ? a.magazine : undefined;
         // A chain shows the swings made toward its last one, the same way: all lit, the next swing is the chain's blow.
         const chain = a.kind === "cone" ? a.combo : undefined;
+        // A button with charges (AbilityCommon.uses) shows them the same way: one pip a charge, lit while it is held.
         const ammo = mag
           ? `<span class="ammo">${Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>`
           : chain
             ? `<span class="ammo">${Array.from({ length: chain.every - 1 }, () => `<i class="hot"></i>`).join("")}</span>`
-            : "";
+            : a.uses
+              ? `<span class="ammo">${Array.from({ length: a.uses }, () => "<i></i>").join("")}</span>`
+              : "";
         return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" aria-label="${esc(`${keyLabel(s)}: ${a.name}: ${richToPlain(abilityDescription(a))}${exLabel}`)}">
           ${icon}<i class="cdv"></i><i class="agn"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${keyLabel(s)}</kbd></div>`;
       })
@@ -393,8 +396,11 @@ export class Hud {
       let text = "";
       // An EX with a timer of its own (Fanfire): while Shift is held, the slot counts that down when it is the longer.
       const exTimer = a.ex?.exCooldown ? me.exCooldowns[slot] : 0;
-      const exShown = exHeld && exTimer > me.cooldowns[slot];
-      const cd = exShown ? exTimer : me.cooldowns[slot];
+      // A button with a charge left is ready, however long the next one has to come back (AbilityCommon.uses).
+      const charges = chargesLeft(me, slot);
+      const own = charges ? 0 : me.cooldowns[slot];
+      const exShown = exHeld && exTimer > own;
+      const cd = exShown ? exTimer : own;
       const cdFull = exShown ? a.ex!.exCooldown! : a.cooldown;
       const paid = !a.energyCost || me.energy >= a.energyCost;
       if (a.kind === "companionCommand" && pet?.kind === "companion" && pet.respawn > 0) {
@@ -455,7 +461,7 @@ export class Hud {
           view.costEl.classList.toggle("paid", me.energy >= price);
         }
       }
-      const exReady = !!a.ex && me.cooldowns[slot] <= 0 && exTimer <= 0 && me.energy >= (a.ex.energyCost ?? 0);
+      const exReady = !!a.ex && own <= 0 && exTimer <= 0 && me.energy >= (a.ex.energyCost ?? 0);
       view.el.classList.toggle("ex-ready", exReady);
       view.el.classList.toggle("ex-armed", exReady && exHeld);
       view.el.classList.toggle("ex-short", !!a.ex && exHeld && !exReady);
@@ -464,7 +470,7 @@ export class Hud {
         view.last = text;
       }
       // Rounds in the drum, or swings of a chain (the slot has one or the other).
-      const pips = a.kind === "cone" && a.combo ? me.weapon.chain : me.ammo;
+      const pips = a.kind === "cone" && a.combo ? me.weapon.chain : (charges ?? me.ammo);
       // The next swing is a chain's last (ConeAbility.combo): the slot glows, as the weapon does on the model.
       view.el.classList.toggle("primed", a.kind === "cone" && !!a.combo && me.weapon.chain === a.combo.every - 1);
       if (view.ammo.length && view.ammoShown !== pips) {

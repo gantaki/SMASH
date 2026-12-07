@@ -405,14 +405,13 @@ export const crane: CompanionDef = {
 
 /**
  * Trill's tuning fork: thrown, it stands where it lands and hums. His side inside its hum plays faster (`tempo`), and
- * a Note of his that passes through rings it: a pulse that throws back whoever of the other team stands near. It has
+ * a Note of his that passes through, or his Flutter coming down beside it, rings it: a pulse that throws back whoever
+ * of the other team stands near. It has
  * no blow of its own until he rings it, and it is fragile: shooting it down is the answer to it.
  */
 export const tuningFork: CompanionDef = {
   id: "tuningFork",
   name: "Fork",
-  // It catches his Encore.
-  links: ["secondary"],
   hp: 35,
   radius: 0.4,
   // It stands where it was thrown: it never walks.
@@ -428,8 +427,8 @@ export const tuningFork: CompanionDef = {
     duration: 6,
     // Put on again every half second, for a little longer than that: step out of the hum and it is soon over.
     aura: { radius: 4, interval: 0.5, status: [{ id: "tempo", amount: 0.3, duration: 0.75 }] },
-    // His kit's one shove: small, and never twice in a row.
-    pulse: { radius: 3, onHit: { damage: 6, knockback: { distance: 2.5, duration: 0.2 } }, cooldown: 1.5, cratePush: 7 },
+    // His kit's shove beside Sforzando: rung by a Note or by Flutter coming down beside it, and never twice in a row.
+    pulse: { radius: 3, onHit: { damage: 8, knockback: { distance: 3, duration: 0.2 } }, cooldown: 1.5, cratePush: 7 },
   },
   color: "#c9a8ff",
 };

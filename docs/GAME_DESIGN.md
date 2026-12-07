@@ -398,7 +398,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
 | Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage, the slow and a 0.7 s stun |
 | Senba | Shift + Q | **Return to Sender** | When the Pleat closes, the shots it swallowed fly back out as hers |
-| Trill | Shift + Q | **Presto** | The Allegro also gives tempo 30% for 3 s |
+| Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 2.5 m take 8 damage and a 3 m knockback |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---
@@ -542,7 +542,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Tenebra | Jinx | a shot: `jinx`, ending in a `silence` if they press |
 | Atrax | Silk Spray | a cone: a fading 50% `slow` |
 | Senba | Paper Frog | a delayed area: `frog` 2 s, broken by 20 damage |
-| Trill | Fermata | a dome that slows enemy shots and their cooldowns (`lento`) |
+| Trill | Tacet | a shot: a 40% `slow` 2 s and `lento` 50% 3 s |
 | Rosmar | Tangle | a shot: `ground` 2.5 s and a fading slow |
 
 ### R
@@ -663,6 +663,12 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
   shorter cooldown.
 - **Pick a palette nobody else owns** before any art is made; it also sets the signature `color` in content.
 - **Health** within the range of "Stats"; toughness is paid for in reach, escape or damage.
+- **A support heals, and is an ally of its own.** Every support has at least one button that heals allies, and
+  whatever a support gives "allies" it gives itself too (a heal, a shield, a haste on landing). As in Battlerite, a
+  support can win a duel: a heal on itself, blows of its own, control and its ultimate. Supports lean different ways
+  (heals, shields, control, a fighter's blows, a tank's body), each with its one heal. A heal is a skill shot to be
+  landed, mostly on LMB or RMB and often a small circle on charges (`uses`); a shield or a buff on one friend needs no
+  aim: it goes at once on the ally nearest the cursor, or on the caster when nobody is nearer (`BuffAbility.target`).
 - **Every basic attack gives the kit something to do between cooldowns.** If it is weak by design, it sets up the rest of
   the kit, so the player is never only waiting.
 

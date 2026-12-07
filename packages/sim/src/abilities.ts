@@ -38,7 +38,7 @@ import { hitsSolid, obstacleDistance, reach, resolveSolid } from "./geometry.ts"
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen, topLanding } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityOf, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
 import { seenBy } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
@@ -136,9 +136,22 @@ export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"bl
   return { ...resolveSolid(state, reached.x, reached.z, u.radius), folded: false };
 }
 
-/** Seconds until a press could start the slot's ability for its cooldowns: the button's, and an EX's own as well. */
+/**
+ * The charges a button with charges (AbilityCommon.uses) holds right now: those not spent. Null for a button
+ * without charges. Its base version says how many it has; an EX of it spends the same ones.
+ */
+export function chargesLeft(u: ChampionUnit, slot: AbilitySlot): number | null {
+  const n = kitAbility(u, slot)?.uses;
+  return n ? Math.max(0, n - u.spent[slot]) : null;
+}
+
+/**
+ * Seconds until a press could start the slot's ability for its cooldowns: the button's, and an EX's own as well. A
+ * button with a charge left is waiting for nothing; with none, for the next one to come back.
+ */
 function cooldownLeft(u: ChampionUnit, slot: AbilitySlot, a: Ability): number {
-  return a.exCooldown ? Math.max(u.cooldowns[slot], u.exCooldowns[slot]) : u.cooldowns[slot];
+  const own = (chargesLeft(u, slot) ?? 0) > 0 ? 0 : u.cooldowns[slot];
+  return a.exCooldown ? Math.max(own, u.exCooldowns[slot]) : own;
 }
 
 /** Cooldown over and enough energy for the slot's ability as a press would start it (`ex`: its EX version). */
@@ -408,7 +421,11 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   if (!a) return;
   unveil(ctx, u, a);
   if (a.energyCost) u.energy = Math.max(0, u.energy - a.energyCost);
-  if (a.cooldown > 0) {
+  if (chargesLeft(u, slot) !== null) {
+    // A charge is spent; the clock toward the next one back starts if none was running (units.ts `recharge`).
+    u.spent[slot] += 1;
+    if (u.cooldowns[slot] <= 0) u.cooldowns[slot] = a.cooldown * ctx.state.tuning.cooldown;
+  } else if (a.cooldown > 0) {
     const setup = ctx.state.config.players[u.slot]!;
     const botDelay = u.controller === "bot" && slot === "primary" ? botDifficulty[setup.difficulty ?? "normal"].primaryDelay : 0;
     u.cooldowns[slot] = a.cooldown * ctx.state.tuning.cooldown + botDelay;
@@ -441,7 +458,7 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   // (A plain shot: a fan is not repeated.)
   const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
-  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, abilityId: a.id, shove };
+  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, stopsOnAlly: a.stopsOnAlly, abilityId: a.id, shove };
   const spec = onHit ? { ...a, onHit } : a;
   for (const c of doubles) {
     const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
@@ -457,6 +474,21 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
     spawnFan(ctx, pet, echo.projectile, echo.fan, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.companionMuzzleOffset, abilityId: a.id });
     ctx.events.push({ t: "companionAttack", unit: pet.id, target: -1, heavy: true, x: pet.x, z: pet.z });
   }
+}
+
+/**
+ * A leap's blow where it leaves the ground (LeapAbility.takeoff): whoever stands round the caster is thrown away from
+ * the spot as it goes up.
+ */
+function takeOff(ctx: Ctx, u: ChampionUnit, spec: NonNullable<AbilityOf<"leap">["takeoff"]>, abilityId: string): void {
+  const { radius, onHit, cratePush } = spec;
+  for (const t of hittables(ctx, u.team)) {
+    const pos = targetPos(ctx, t);
+    if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z);
+  }
+  damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
+  if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
+  ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius, abilityId });
 }
 
 const behaviors: { [K in AbilityKind]: Behavior<K> } = {
@@ -499,6 +531,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       cratePush: a.cratePush ?? 0,
       falling: !!a.falling,
       leaveZone: a.leaveZone ?? null,
+      allies: a.allies ?? null,
       abilityId: a.id,
     });
     ctx.events.push({ t: "groundSpawn", id, x: p.x, z: p.z, radius: a.radius, abilityId: a.id });
@@ -624,6 +657,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const top = topLanding(ctx.state, u, a, aimed);
     const p = top ?? aimed;
     leavePerch(ctx, u);
+    if (a.takeoff) takeOff(ctx, u, a.takeoff, a.id);
     u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, ...(off ? { offWall: true } : {}), ...(top ? { onto: top.id } : {}) };
     u.mvx = u.mvz = 0;
     // A second press is open from now (LeapAbility.recast).
@@ -709,7 +743,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const mag = a.spendsMagazine ? magazineOf(u.champion) : undefined;
     const spent = mag ? u.ammo : 0;
     const status = mag && a.spendsMagazine ? a.status.map((s) => ({ ...s, duration: a.spendsMagazine!.perRound * spent })) : a.status;
-    for (const t of a.radius > 0 ? team : [u]) {
+    // On one friend (BuffAbility.target): the one nearest the cursor, the caster among them.
+    const on = a.target ? [allyNearCursor(ctx.state, u, u.aim, a.target.range)] : a.radius > 0 ? team : [u];
+    for (const t of on) {
       if (a.cleanse) cleanse(ctx, t);
       applyStatuses(ctx, t, status, { source: u });
     }
@@ -718,7 +754,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       u.ammoIdle = 0;
       applyStatus(ctx, u, { id: "reload", duration: mag.reload }, { source: u, slot: "primary" });
     }
-    ctx.events.push({ t: "buff", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
+    ctx.events.push({ t: "buff", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id, ...(a.target ? { target: on[0]!.id } : {}) });
   },
 
   firewall(ctx, u, a) {

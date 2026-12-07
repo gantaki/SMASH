@@ -20,6 +20,7 @@ export const COMPANION_LINK_FIELDS = [
   "launchCompanion",
   "companionRise",
   "slamsIntoCompanion",
+  "ringsCompanion",
 ] as const;
 
 /** Whether `v` holds a link field with a value that is on (not false, 0 or absent), at any depth. */

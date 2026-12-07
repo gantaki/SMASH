@@ -143,17 +143,21 @@ describe("energy for healing", () => {
 });
 
 describe("shields on the defence", () => {
-  it("Trill's Allegro shields him and the allies around him", () => {
+  it("Trill's Allegro shields the ally nearest the cursor, or him", () => {
     const s = scene(["trill", "grakk", "pyra", "cairn"]);
     const [a, , ally, far] = s.units as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
     place(far, -12, -8);
     place(a, -6, 4.5);
-    place(ally, -4, 4.5);
-    s.press(0, "q", -6, 4.5);
+    place(ally, -2, 4.5);
+    s.press(0, "q", -2.5, 4.5);
+    s.run(0.2);
+    expect(statusOf(ally, "shield")?.amount).toBe(shieldOf(allegro.status));
+    expect(statusOf(a, "shield")).toBeUndefined();
+    expect(statusOf(far, "shield")).toBeUndefined();
+    a.cooldowns.q = 0;
+    s.press(0, "q", -6.5, 4.5);
     s.run(0.2);
     expect(statusOf(a, "shield")?.amount).toBe(shieldOf(allegro.status));
-    expect(statusOf(ally, "shield")?.amount).toBe(shieldOf(allegro.status));
-    expect(statusOf(far, "shield")).toBeUndefined();
   });
 
   it("Lune's Repulse gives her a shield that takes the next blow", () => {

@@ -118,6 +118,11 @@ export interface OnHit {
    * and what goes with it), instead of when it burns down.
    */
   snuffsDoom?: boolean;
+  /**
+   * The running cooldowns (COOLDOWN_SLOTS) of an enemy champion it lands on are this many seconds further from their
+   * end: what is waited for comes later, what is ready stays ready (Trill's Note).
+   */
+  delaysCooldowns?: number;
 }
 
 /** How a projectile looks; the client turns this into meshes and particles. */
@@ -257,8 +262,14 @@ interface AbilityCommon {
   description: string;
   /** Icon id resolved by the client. */
   icon: string;
-  /** Seconds. 0 for ultimates, which cost energy instead. */
+  /** Seconds. 0 for ultimates, which cost energy instead. With `uses`: how long one charge takes to come back. */
   cooldown: number;
+  /**
+   * Charges (Battlerite's heals): the button holds up to this many uses. A press spends one and can be made while one
+   * is left; the spent ones come back one at a time, each `cooldown` seconds after the last (and what speeds or slows
+   * a cooldown speeds or slows that).
+   */
+  uses?: number;
   /**
    * Only on an EX version (`ex`): a cooldown of its own, in seconds, beside the button's. Played, the EX puts its
    * button on `cooldown` as ever and cannot be played again for this long, while the base version goes on as its own
@@ -431,9 +442,14 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   tether?: TetherSpec;
   /**
    * The shot passes through an allied champion (never its own caster), as with `throughAlly`, and that ally's running
-   * cooldowns (COOLDOWN_SLOTS) jump this many seconds forward, once a shot. It flies on.
+   * cooldowns (COOLDOWN_SLOTS) jump this many seconds forward, once a shot. It flies on, unless `stopsOnAlly`.
    */
   allyCooldown?: number;
+  /**
+   * What the shot gives an allied champion (`throughAlly`, `allyCooldown`) it gives the first one it reaches and ends
+   * there, instead of flying on through: a shot for a friend is a shot not fired at the enemy (Trill's Note).
+   */
+  stopsOnAlly?: boolean;
 }
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
@@ -460,6 +476,11 @@ export interface GroundAoeAbility extends AbilityCommon {
   falling?: boolean | "quills";
   /** Optional lingering ground zone left behind after detonation. */
   leaveZone?: ZoneSpec;
+  /**
+   * When it goes off, every allied champion inside, the caster included, is healed by `heal` (held back by the heal
+   * cap, rules.healCap) and gets `status`: a heal that has to be landed (Battlerite's support heals; Trill's Aria).
+   */
+  allies?: { heal: number; status?: readonly StatusSpec[] };
 }
 
 export interface ConeAbility extends AbilityCommon {
@@ -516,10 +537,18 @@ export interface LeapAbility extends AbilityCommon {
   /** Air time in seconds. The caster cannot be hit by ground effects' collision while airborne, but can be damaged. */
   duration: number;
   /**
-   * `allies`: coming down with an allied champion inside the landing's radius, the caster and every such ally get
-   * these statuses. Alone, nobody does.
+   * `allies`: what the landing gives its own side: the caster (an ally of its own, however it lands) and every allied
+   * champion inside the landing's radius get these statuses.
    */
   landing: { radius: number; onHit: OnHit; cratePush?: number; allies?: readonly StatusSpec[] };
+  /**
+   * A blow where it takes off, as it leaves the ground: every enemy within `radius` of the place it leaves takes
+   * `onHit` (shoved away from that place), so the leap throws off whoever stood on the caster and is gone (Trill's
+   * Sforzando).
+   */
+  takeoff?: { radius: number; onHit: OnHit; cratePush?: number };
+  /** Coming down within this many meters of the caster's own standing fork (the `fork` command) rings it, as a shot that rings it does. */
+  ringsCompanion?: number;
   /**
    * Statuses the caster puts on itself whenever it comes down from this leap. The second leap of a `recast` gives
    * `recast.landed` instead (nothing when that is left out); it is a landing all the same (`touchDown`).
@@ -866,6 +895,11 @@ export interface BristleAbility extends AbilityCommon {
 export interface BuffAbility extends AbilityCommon {
   kind: "buff";
   radius: number;
+  /**
+   * On one champion instead of round the caster: the allied champion nearest the cursor within `range` meters of the
+   * caster, the caster included (Battlerite's ally shields: no aim to land, the cursor picks). `radius` is then 0.
+   */
+  target?: { range: number };
   status: readonly StatusSpec[];
   cleanse?: boolean;
   /**

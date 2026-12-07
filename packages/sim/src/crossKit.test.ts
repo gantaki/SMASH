@@ -10,6 +10,7 @@ import { createRng } from "./rng.ts";
 import { applyOnHit, hurt, pull } from "./combat.ts";
 import { applyStatuses } from "./status.ts";
 import { placeDouble, rideOn } from "./companions.ts";
+import { daCapo, fermata, lend } from "./testKinds.ts";
 
 interface Scene {
   state: MatchState;
@@ -56,8 +57,6 @@ const dragline = latch.abilities.secondary!;
 const tongue = gulp.abilities.secondary!;
 const pincer = feint.abilities.secondary!;
 const melt = wick.abilities.mobility!;
-const fermata = trill.abilities.e!;
-const daCapo = trill.abilities.ultimate!;
 const paperFrog = fold.abilities.e!;
 const pounce = latch.abilities.mobility!;
 const jinx = wick.abilities.e!;
@@ -69,8 +68,8 @@ const flutter = trill.abilities.mobility!;
 const snuffer = wick.companion!.command;
 if (frenzy.kind !== "buff" || crease.kind !== "projectile" || !crease.onHit.knockback) throw new Error("A kit changed shape: these tests are written for a frenzy and a shot that shoves");
 if (bigGulp.kind !== "gulp" || flutter.kind !== "leap" || !hush.companion) throw new Error("A kit changed shape: these tests are written for a Big Gulp, a Flutter leap and Phalena's lantern");
-if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind") {
-  throw new Error("A kit changed shape: these tests are written for a line that perches, a tongue, a shove shot, a melt, a slow dome and a rewind");
+if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt") {
+  throw new Error("A kit changed shape: these tests are written for a line that perches, a tongue, a shove shot and a melt");
 }
 if (paperFrog.kind !== "groundAoe" || paperFrog.onHit.damage !== 0 || pounce.kind !== "leap" || !pounce.recast || jinx.kind !== "projectile" || !jinx.onHit.status?.some((st) => st.id === "jinx")) {
   throw new Error("A kit changed shape: these tests are written for a circle that only puts a status on, a leap with a second press and a shot that jinxes");
@@ -132,26 +131,31 @@ describe("a line that reels its caster in, and what takes him off it", () => {
 });
 
 describe("a rewind and a swallow end what another kit's champion was in the middle of", () => {
-  it("Da Capo brings a perched ally back down: it stands where it stood, on the floor", () => {
-    const s = scene("trill", "grakk", "latch", "cairn");
-    const [t, , l, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
-    place(far, -12, -8);
-    place(s.c[1]!, -12, 8);
-    place(l, 2, 0);
-    place(t, 3, 2);
-    // Long enough for the history to hold where he stood before the line.
-    s.run(daCapo.seconds);
-    perchOnWall(s, 2);
-    place(t, WALL_X - 4, 1);
-    t.energy = rules.energy.max;
-    s.press(0, "ultimate", t.x, t.z);
-    const ev = s.run(daCapo.castTime! + 0.2);
-    expect(ev.some((e) => e.t === "rewind" && e.target === l.id)).toBe(true);
-    expect(l.perch).toBeNull();
-    expect(l.reel).toBeNull();
-    expect(hasStatus(l, "perch")).toBe(false);
-    // Back where he stood before he threw the line (he was at x = 2, then put 3 m from the wall for the throw).
-    expect(l.x).toBeLessThan(WALL_X - 2);
+  it("Da Capo (shelved) brings a perched ally back down: it stands where it stood, on the floor", () => {
+    const back = lend("trill", "ultimate", daCapo);
+    try {
+      const s = scene("trill", "grakk", "latch", "cairn");
+      const [t, , l, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+      place(far, -12, -8);
+      place(s.c[1]!, -12, 8);
+      place(l, 2, 0);
+      place(t, 3, 2);
+      // Long enough for the history to hold where he stood before the line.
+      s.run(daCapo.seconds);
+      perchOnWall(s, 2);
+      place(t, WALL_X - 4, 1);
+      t.energy = rules.energy.max;
+      s.press(0, "ultimate", t.x, t.z);
+      const ev = s.run(daCapo.castTime! + 0.2);
+      expect(ev.some((e) => e.t === "rewind" && e.target === l.id)).toBe(true);
+      expect(l.perch).toBeNull();
+      expect(l.reel).toBeNull();
+      expect(hasStatus(l, "perch")).toBe(false);
+      // Back where he stood before he threw the line (he was at x = 2, then put 3 m from the wall for the throw).
+      expect(l.x).toBeLessThan(WALL_X - 2);
+    } finally {
+      back();
+    }
   });
 
   it("an ally taken by the Tongue off its perch comes out standing, not perched in the open", () => {
@@ -274,25 +278,30 @@ describe("a mouth that fills while its champion winds something else up", () => 
     expect(fired(ev, gulp.mouth!.spit.id)).toBe(false);
   });
 
-  it("under an enemy's slow dome the Tongue still swallows only an ally at its tip, not one a little short of it", () => {
-    const s = scene("gulp", "trill", "grakk", "cairn");
-    const [g, tr, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
-    place(far, -12, -8);
-    // (A lane clear of the wooden barrier in front of the spawn.)
-    place(tr, 1, 8);
-    place(g, -5, 4);
-    // The tongue is aimed 8 m out; the ally stands on its way, further from the tip than the tip takes an ally from.
-    const short = tongue.tongue!.allyRadius + 0.3;
-    place(ally, -5, 12 - short);
-    s.press(1, "e", -5, 10);
-    s.run(fermata.castTime! + 0.1);
-    expect(s.state.domes.length).toBe(1);
-    s.press(0, "secondary", -5, 12);
-    // Slowed in the dome, the tongue takes its time to the tip: it gets there.
-    const ev = s.run(tongue.castTime! + 2);
-    expect(ev.some((e) => e.t === "projectileEnd" && e.reason === "expired")).toBe(true);
-    expect(ally.inside).toBe(-1);
-    expect(g.mouth).toBeNull();
+  it("under an enemy's slow dome (shelved Fermata) the Tongue still swallows only an ally at its tip, not one a little short of it", () => {
+    const back = lend("trill", "e", fermata);
+    try {
+      const s = scene("gulp", "trill", "grakk", "cairn");
+      const [g, tr, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+      place(far, -12, -8);
+      // (A lane clear of the wooden barrier in front of the spawn.)
+      place(tr, 1, 8);
+      place(g, -5, 4);
+      // The tongue is aimed 8 m out; the ally stands on its way, further from the tip than the tip takes an ally from.
+      const short = tongue.tongue!.allyRadius + 0.3;
+      place(ally, -5, 12 - short);
+      s.press(1, "e", -5, 10);
+      s.run(fermata.castTime! + 0.1);
+      expect(s.state.domes.length).toBe(1);
+      s.press(0, "secondary", -5, 12);
+      // Slowed in the dome, the tongue takes its time to the tip: it gets there.
+      const ev = s.run(tongue.castTime! + 2);
+      expect(ev.some((e) => e.t === "projectileEnd" && e.reason === "expired")).toBe(true);
+      expect(ally.inside).toBe(-1);
+      expect(g.mouth).toBeNull();
+    } finally {
+      back();
+    }
   });
 });
 
@@ -497,7 +506,7 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     expect(s.state.rings).toHaveLength(0);
   });
 
-  it("Flutter landing beside an enemy Chanchu holding Trill's ally gives no haste: no ally stands beside him", () => {
+  it("Flutter landing beside an enemy Chanchu holding Trill's ally hastes only him: no ally stands beside him", () => {
     const s = scene("trill", "gulp", "cairn", "pyra");
     const [t, g, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
     place(far, -12, -8);
@@ -508,7 +517,8 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     const ev = s.run(flutter.duration + 0.1);
     expect(ev.some((e) => e.t === "leapLand" && e.unit === t.id)).toBe(true);
     expect(Math.hypot(t.x - g.x, t.z - g.z)).toBeLessThan(flutter.landing.radius + ally.radius * rules.areaBodyFactor);
-    expect(hasStatus(t, "haste")).toBe(false);
+    // He is an ally of his own: the haste is his wherever he lands.
+    expect(hasStatus(t, "haste")).toBe(true);
     expect(hasStatus(ally, "haste")).toBe(false);
   });
 
@@ -527,18 +537,23 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     expect(hasStatus(ally, "tempo")).toBe(false);
   });
 
-  it("Fermata puts no lento on an enemy held in Trill's allied Chanchu under the dome", () => {
-    const s = scene("trill", "cairn", "gulp", "pyra");
-    const [t, held, g, foe] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
-    place(g, -3, 4.5);
-    place(t, -7, 4.5);
-    gulpDown(s, 2, 1);
-    // An enemy standing under the dome is slowed: the held one, at the same spot, is not.
-    place(foe, -2.5, 6);
-    s.press(0, "e", -3, 5);
-    s.run(0.5);
-    expect(hasStatus(foe, "lento")).toBe(true);
-    expect(hasStatus(held, "lento")).toBe(false);
+  it("Fermata (shelved) puts no lento on an enemy held in Trill's allied Chanchu under the dome", () => {
+    const back = lend("trill", "e", fermata);
+    try {
+      const s = scene("trill", "cairn", "gulp", "pyra");
+      const [t, held, g, foe] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+      place(g, -3, 4.5);
+      place(t, -7, 4.5);
+      gulpDown(s, 2, 1);
+      // An enemy standing under the dome is slowed: the held one, at the same spot, is not.
+      place(foe, -2.5, 6);
+      s.press(0, "e", -3, 5);
+      s.run(0.5);
+      expect(hasStatus(foe, "lento")).toBe(true);
+      expect(hasStatus(held, "lento")).toBe(false);
+    } finally {
+      back();
+    }
   });
 
   it("the Lantern Moth's light heals Phalena and not her ally held in an enemy Chanchu under it", () => {

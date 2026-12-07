@@ -12,7 +12,7 @@ import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
 import { isImmaterial } from "./immaterial.ts";
-import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
+import { allyNearCursor, championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -385,17 +385,7 @@ export function blowCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
  * owner, the owner included, the one nearest the aim point.
  */
 export function rideHost(state: MatchState, owner: ChampionUnit, aim: Vec2, maxRange: number): ChampionUnit {
-  let best = owner;
-  let bestD = Math.hypot(owner.x - aim.x, owner.z - aim.z);
-  for (const t of champions(state)) {
-    if (t.team !== owner.team || t === owner || !onField(t) || Math.hypot(t.x - owner.x, t.z - owner.z) > maxRange) continue;
-    const d = Math.hypot(t.x - aim.x, t.z - aim.z);
-    if (d < bestD) {
-      best = t;
-      bestD = d;
-    }
-  }
-  return best;
+  return allyNearCursor(state, owner, aim, maxRange);
 }
 
 /**
