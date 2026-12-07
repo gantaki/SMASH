@@ -48,6 +48,8 @@ interface Seat {
   stream: SnapshotStream;
   loaded: boolean;
   state: SeatState;
+  /** How long its page has been loading the match again: it pauses the fight for LOAD_WAIT_S at most. */
+  reloadingFor: number;
 }
 
 export class ServerMatch {
@@ -59,8 +61,6 @@ export class ServerMatch {
   private loadingFor = 0;
   /** The fight is paused for a player who is not there (ADR 0055). */
   private held = false;
-  /** How long a page loading the match again has held it. */
-  private reloadingFor = 0;
   private endedFor = 0;
   /** Ticks run, and ticks of time dropped because the server fell behind (the health check reports them). */
   ticks = 0;
@@ -72,7 +72,7 @@ export class ServerMatch {
   ) {
     this.host = new MatchHost(config);
     for (const [id, { slot, link }] of players) {
-      this.seats.set(id, { slot, link, stream: new SnapshotStream(config.matchId), loaded: false, state: "on" });
+      this.seats.set(id, { slot, link, stream: new SnapshotStream(config.matchId), loaded: false, state: "on", reloadingFor: 0 });
     }
     this.deathSlow.reset(this.host.state);
   }
@@ -134,7 +134,7 @@ export class ServerMatch {
     if (this.phase === "loading" && [...this.seats.values()].every((s) => s.loaded)) this.begin();
   }
 
-  /** The player's connection dropped: its seat is held, its champion stands still (no commands come), nothing is sent. */
+  /** The player's connection dropped: its seat is held and the fight paused (`updateHold`), nothing is sent to it. */
   away(playerId: string): void {
     const seat = this.seats.get(playerId);
     if (!seat) return;
@@ -160,8 +160,10 @@ export class ServerMatch {
     }
     seat.state = "reloading";
     seat.loaded = false;
-    this.reloadingFor = 0;
+    seat.reloadingFor = 0;
     this.host.resetInput(seat.slot);
+    // The others are told at once; this page hears it once it has the match again (`loaded`).
+    this.updateHold();
     return false;
   }
 
@@ -172,7 +174,7 @@ export class ServerMatch {
    */
   private updateHold(told?: MatchPlayerLink): void {
     const seats = [...this.seats.values()];
-    const reloading = seats.some((s) => s.state === "reloading") && this.reloadingFor < LOAD_WAIT_S;
+    const reloading = seats.some((s) => s.state === "reloading" && s.reloadingFor < LOAD_WAIT_S);
     const held = this.phase === "running" && this.host.state.phase !== "matchEnd" && (seats.some((s) => s.state === "away") || reloading);
     if (held !== this.held) {
       this.held = held;
@@ -212,8 +214,9 @@ export class ServerMatch {
       this.endedFor += seconds;
       if (this.endedFor >= AFTER_END_S) return this.stop();
     }
-    if (this.held || [...this.seats.values()].some((s) => s.state === "reloading")) {
-      this.reloadingFor += seconds;
+    const reloading = [...this.seats.values()].filter((s) => s.state === "reloading");
+    for (const seat of reloading) seat.reloadingFor += seconds;
+    if (this.held || reloading.length > 0) {
       this.updateHold();
       // Paused: no tick, no slow motion, no time owed for later.
       if (this.held) return;

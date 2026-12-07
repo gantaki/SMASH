@@ -24,11 +24,15 @@ export function NetBanner({ reconnecting, held, awayUntil, coop }: Props) {
   if (reconnecting) return <div className="net-banner">{t("Pause: connection lost, reconnecting…")}</div>;
   if (awayUntil !== undefined) {
     const s = Math.max(0, Math.ceil((awayUntil - now) / 1000));
-    return (
-      <div className="net-banner">
-        {coop ? t("Pause: the team-mate lost the connection. Waiting {{s}} s", { s }) : t("Pause: the opponent lost the connection. Waiting {{s}} s", { s })}
-      </div>
-    );
+    // Not paused when the fight is already decided: the seat is still held, but nothing waits for it.
+    const text = held
+      ? coop
+        ? t("Pause: the team-mate lost the connection. Waiting {{s}} s", { s })
+        : t("Pause: the opponent lost the connection. Waiting {{s}} s", { s })
+      : coop
+        ? t("Team-mate lost the connection: waiting {{s}} s", { s })
+        : t("Opponent lost the connection: waiting {{s}} s", { s });
+    return <div className="net-banner">{text}</div>;
   }
   // Back, but its page is loading the match again.
   if (held) return <div className="net-banner">{coop ? t("Pause: the team-mate is coming back") : t("Pause: the opponent is coming back")}</div>;

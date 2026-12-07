@@ -29,6 +29,12 @@ export const SERVER_CHANNELS = {
  */
 export const RESUME_GRACE_MS = 30_000;
 
+/**
+ * The close code the server gives a player's old connection when a newer one took its seat (`resume`): the page that
+ * had it must not reconnect and take it back, or two pages would take it from each other in turn.
+ */
+export const CLOSE_TAKEN_OVER = 4002;
+
 /** A player as the room shows it to everyone in it. */
 export interface RoomPlayer {
   id: PlayerId;

@@ -34,6 +34,8 @@ function errorOf(msg: Extract<ServerMessage, { t: "error" }>, code: string | nul
       return { text: tKey("There is no room {{code}}: check the code, or make a room of your own."), vars: { code: code ?? "" } };
     case "bad_version":
       return { text: tKey("The game server has been updated: reload the page.") };
+    case "resume_failed":
+      return { text: tKey("That match is no longer waiting for you.") };
     default:
       return { text: tKey("Network error: {{msg}}"), vars: { msg: msg.message } };
   }
@@ -198,7 +200,9 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
           const err = errorOf(msg, codeRef.current);
           setError(err);
           // A room that could not be joined leaves nothing behind.
-          if (msg.code === "room_not_found" || msg.code === "room_full" || msg.code === "bad_version") teardown(msg.code !== "bad_version");
+          if (msg.code === "room_not_found" || msg.code === "room_full" || msg.code === "bad_version" || msg.code === "resume_failed") {
+            teardown(msg.code !== "bad_version");
+          }
           return;
         }
         default:
@@ -212,7 +216,7 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
    * storage (reconnect.ts), taken back if the server still holds it (`first` is then not needed; it runs if refused).
    */
   const connect = useCallback(
-    (first: (conn: ServerConnection) => void, pendingCode: string | null, resume?: { token: string; otherTab: boolean }) => {
+    (first: (conn: ServerConnection) => void, pendingCode: string | null, resume?: { token: string; otherTab: boolean; fallback: boolean }) => {
       setReturnSeat(null);
       teardown(false);
       setError(null);
@@ -242,14 +246,21 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
           clearPing();
         },
         message: (msg) => onMessage(conn, msg),
-        closed: () => {
+        closed: (takenOver) => {
           if (connRef.current !== conn) return;
           connRef.current = null;
-          if (conn.token) forgetSeat(conn.token);
+          // A seat another page took is that page's to keep.
+          if (conn.token && !takenOver) forgetSeat(conn.token);
           setReconnecting(false);
           setHeld(false);
           const hadMatch = activeMatchRef.current !== null;
-          setError({ text: welcomed ? tKey("Lost the connection to the game server.") : tKey("Could not reach the game server. Try again in a minute.") });
+          setError({
+            text: takenOver
+              ? tKey("The match was taken over by another tab.")
+              : welcomed
+                ? tKey("Lost the connection to the game server.")
+                : tKey("Could not reach the game server. Try again in a minute."),
+          });
           if (hadMatch) {
             // The game shows its own "disconnected" screen; the room is gone with the connection.
             setStatus("disconnected");
@@ -313,14 +324,14 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     if (!urlCode) {
       // Not sent to a room: the menu offers a seat this browser may still hold (a tab closed mid-match).
       const seat = loadSeat();
-      if (seat) setReturnSeat({ code: seat.code, until: performance.now() + Math.max(0, seat.aliveAt + RESUME_GRACE_MS - Date.now()) });
+      if (seat?.left) setReturnSeat({ code: seat.code, until: performance.now() + Math.max(0, seat.aliveAt + RESUME_GRACE_MS - Date.now()) });
       return;
     }
     // A seat this browser held in the room (a reload, a tab discarded, or closed and opened again): it first.
     const seat = loadSeat(urlCode);
     if (seat) {
       const champion = meRef.current.champion;
-      connect((conn) => conn.send({ t: "join", code: urlCode, champion }), urlCode, { token: seat.token, otherTab: seat.otherTab });
+      connect((conn) => conn.send({ t: "join", code: urlCode, champion }), urlCode, { token: seat.token, otherTab: seat.otherTab, fallback: true });
     } else joinRoom(urlCode, meRef.current.champion);
   }, [connect, joinRoom]);
 
@@ -331,14 +342,19 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     return () => window.clearTimeout(id);
   }, [returnSeat]);
 
-  /** The menu's "Return to the match": takes the seat back, or joins its room afresh if it is no longer held. */
+  /**
+   * The menu's "Return to the match": takes the seat back. Refused (the wait ran out, the match ended, or a page plays
+   * it), it says so; it does not join the room as someone new.
+   */
   const returnToMatch = useCallback(() => {
     const seat = loadSeat();
     setReturnSeat(null);
-    if (!seat) return;
+    if (!seat?.left) {
+      setError({ text: tKey("That match is no longer waiting for you.") });
+      return;
+    }
     history.replaceState(null, "", `/r/${seat.code}`);
-    const champion = meRef.current.champion;
-    connect((conn) => conn.send({ t: "join", code: seat.code, champion }), seat.code, { token: seat.token, otherTab: seat.otherTab });
+    connect(() => {}, seat.code, { token: seat.token, otherTab: seat.otherTab, fallback: false });
   }, [connect]);
 
   // While in a room the seat is said to be alive now and then, so a tab closed mid-match is offered for as long as
@@ -360,8 +376,9 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
       connRef.current = null;
       const room = roomRef.current;
       if (activeMatchRef.current) {
-        // Alive until now: the seat is offered for the server's whole wait from here.
-        if (conn?.token && room) saveSeat({ token: conn.token, code: room.code });
+        // Alive until now: the seat is offered for the server's whole wait from here (by the menu only if the fight
+        // was still going: a decided match is not one to go back to).
+        if (conn?.token && room) saveSeat({ token: conn.token, code: room.code, left: room.playing });
         conn?.drop();
       } else {
         if (conn?.token) forgetSeat(conn.token);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GuestSession, type GameSnapshot } from "@smash/netcode";
-import { PROTOCOL_VERSION, RESUME_GRACE_MS, type ClientMessage, type OnlineMatchConfig, type ServerMessage } from "@smash/protocol";
+import { CLOSE_TAKEN_OVER, PROTOCOL_VERSION, RESUME_GRACE_MS, type ClientMessage, type OnlineMatchConfig, type ServerMessage } from "@smash/protocol";
 import { championOfSlot, createRng, emptyInput, TICK_DT } from "@smash/sim";
 import { GameServer, type CloseInfo, type PlayerConnection } from "./game.ts";
 import { LOAD_WAIT_S } from "./match.ts";
@@ -11,8 +11,9 @@ class FakeClient {
   private link: PlayerConnection;
   /** The token of the first welcome: the one the client keeps to come back. */
   token = "";
-  /** Connections of this client the server closed (a newer one took the player over). */
+  /** Connections of this client the server closed (a newer one took the player over), and the last close code. */
   closedByServer = 0;
+  closeCode: number | undefined;
   session: GuestSession | null = null;
   /** What the server sends is lost on the way (a connection dying). */
   deaf = false;
@@ -28,8 +29,9 @@ class FakeClient {
     return this.server.connect({
       send: (text) => this.arrive(JSON.parse(text) as ServerMessage),
       bufferedAmount: () => 0,
-      close: () => {
+      close: (code) => {
         this.closedByServer++;
+        this.closeCode = code;
       },
     });
   }
@@ -364,8 +366,9 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
     const old = b.reconnect();
     b.say({ t: "resume", version: PROTOCOL_VERSION, token: b.token, matchId: b.matchId });
     expect(b.last("resumed")).toBeDefined();
-    // The old connection is closed by the server; the new one plays on.
+    // The old connection is closed by the server, with the code that tells its page not to take the seat back.
     expect(b.closedByServer).toBe(1);
+    expect(b.closeCode).toBe(CLOSE_TAKEN_OVER);
     old.close({ code: 1006 });
     expect(server.matchCount).toBe(1);
     expect(a.last("room")!.room.players.every((p) => p.away === undefined)).toBe(true);
@@ -380,6 +383,21 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
     play(server, [a], 10);
     expect(matchOf(server).state.tick).toBeGreaterThan(tick);
     expect(a.last("hold")?.held).toBe(false);
+  });
+
+  it("counts each page's LOAD_WAIT_S on its own: a second reload does not lengthen the first's", () => {
+    const { server, a, b } = fighting();
+    a.drop();
+    a.resume(true);
+    server.advance(20);
+    b.drop();
+    b.resume(true);
+    server.advance(5);
+    b.say({ t: "loaded", matchId: b.matchId });
+    expect(matchOf(server).isHeld).toBe(true);
+    // A's page has been loading for LOAD_WAIT_S: the fight goes on without waiting more.
+    server.advance(LOAD_WAIT_S - 25 + 0.5);
+    expect(matchOf(server).isHeld).toBe(false);
   });
 
   it("lets a token from another tab take a seat only while its player is away", () => {

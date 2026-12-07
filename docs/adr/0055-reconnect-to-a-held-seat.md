@@ -50,12 +50,18 @@ could not be explained after the fact.
    (said every 5 s and as it unloads) are kept in the tab's `sessionStorage` (a reload, a tab the browser discarded)
    and in `localStorage` (a tab closed and opened again). A page opened on `/r/CODE` with a seat for it tries
    `resume` first and joins afresh if it is refused; a page opened anywhere else shows "Return to the match" in the
-   menu for as long as the server may hold the seat. A token found in `localStorage` may be another tab's, so it is
-   sent with `ifAway`: the server gives it only a seat whose player is away, never one still playing. Leaving on
-   purpose forgets it.
+   menu for as long as the server may hold the seat, only for a page that went away while the fight was still going
+   (never for a seat a page still plays, or one held in a lobby or after the match), and says so if it is refused
+   instead of joining the room as someone new. A token from storage may be another page's (a tab duplicated copies
+   its `sessionStorage`), so it is always sent with `ifAway`: the server gives it only a seat whose player is away,
+   never one still playing; a reload's own seat is asked once more a second later, in case the old page's socket is
+   not closed on the server yet. When a seat is taken back while its old socket still lives, the server closes that
+   one with 4002, and its page does not reconnect (else two pages would take the seat from each other in turn).
+   Leaving on purpose forgets it.
 5. **Every drop is logged with what is known of why.** The server writes one JSON line per event (`drop`, `resume`,
    `expire`, `leave`, `disconnect`, `resume_failed`): the close code (1006 a network drop, 1001 a page the browser
-   closed, 4000 the client's silence watchdog, 4001 a page unloaded mid-match), whether the server's heartbeat gave
+   closed, 4000 the client's silence watchdog, 4001 a page unloaded mid-match; 4002 is the server's, for a socket
+   whose seat a newer one took), whether the server's heartbeat gave
    up on it, how long the socket had been silent, which path the match was on, the match and its tick. The client
    adds what it saw, sent with `resume` (`DropReport`): the code it got, whether the tab was hidden and for how long,
    whether the browser went offline, the attempts, a reload. `fly logs` shows them; the metrics count drops, returns
@@ -69,5 +75,5 @@ could not be explained after the fact.
 - A player who closes the tab mid-fight costs the other a 30 s pause (shown as a countdown) before the match ends.
 - A pause can be pulled at will by dropping the connection (see 1).
 - The server's restart drops every seat (tokens live in its memory); a resume then fails and a page joins afresh.
-- `PROTOCOL_VERSION` is 10: an older page is told to reload.
+- `PROTOCOL_VERSION` is 11 (10 had the return without the pause): an older page is told to reload.
 - The P2P rooms (`?p2p=1`) are unchanged: a dropped peer still ends the match.

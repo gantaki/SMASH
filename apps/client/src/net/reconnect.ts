@@ -23,6 +23,12 @@ export function withinGrace(lostAt: number, now: number): boolean {
   return now - lostAt < RESUME_GRACE_MS;
 }
 
+/**
+ * A page loaded again whose seat is refused asks once more after this long: the socket of the page it replaces may not
+ * have been closed on the server yet (a reload is quick), and a seat still played is not given away.
+ */
+export const RESUME_ASK_AGAIN_MS = 1000;
+
 /** An attempt that has not got its seat back in this long (a network that does not answer) is dropped for the next. */
 export const ATTEMPT_TIMEOUT_MS = 5000;
 
@@ -67,6 +73,11 @@ export interface HeldSeat {
   code: string;
   /** Wall clock (ms) when the page holding the seat was last alive: the server holds it RESUME_GRACE_MS after that. */
   aliveAt: number;
+  /**
+   * The page holding it went away in the middle of a match (closed, or reloaded): only such a seat is offered by the
+   * menu, never one a page still plays, or one held in a lobby.
+   */
+  left: boolean;
 }
 
 /** A seat found in storage. `otherTab`: kept by another tab (or one closed), not this one. */
@@ -109,15 +120,15 @@ function read(storage: SeatStorage | null): HeldSeat | null {
     if (!raw) return null;
     const seat = JSON.parse(raw) as Partial<HeldSeat>;
     if (typeof seat.token !== "string" || !seat.token || typeof seat.code !== "string" || typeof seat.aliveAt !== "number") return null;
-    return { token: seat.token, code: seat.code, aliveAt: seat.aliveAt };
+    return { token: seat.token, code: seat.code, aliveAt: seat.aliveAt, left: seat.left === true };
   } catch {
     return null;
   }
 }
 
-/** Keeps the seat (or says it is still alive): called while the page is in a room, and as it unloads. */
-export function saveSeat(seat: { token: string; code: string }, now = Date.now(), stores = browserStores()): void {
-  const json = JSON.stringify({ ...seat, aliveAt: now });
+/** Keeps the seat (or says it is still alive): called while the page is in a room, and as it unloads (`left`). */
+export function saveSeat(seat: { token: string; code: string; left?: boolean }, now = Date.now(), stores = browserStores()): void {
+  const json = JSON.stringify({ token: seat.token, code: seat.code, aliveAt: now, left: seat.left === true });
   for (const storage of [stores.tab, stores.browser]) {
     try {
       storage?.setItem(SEAT_KEY, json);

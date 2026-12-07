@@ -29,6 +29,15 @@ export class MatchInput {
     this.activeButtons = 0;
   }
 
+  /**
+   * Forgets the presses and the cancel made so far, keeping what is held: a pause for a lost connection (ADR 0055)
+   * does not save up casts for the instant the fight goes on, while a key still held walks on as it did.
+   */
+  dropEdges(): void {
+    this.presses.length = 0;
+    this.cancel = false;
+  }
+
   keyDown(code: string, repeat: boolean, shift = false): void {
     if (this.suspended) return;
     if (MOVE_KEYS.has(code)) this.keys.add(code);

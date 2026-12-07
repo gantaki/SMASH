@@ -49,13 +49,17 @@ describe("reconnecting to the game server", () => {
     const now = 1_000_000;
     expect(loadSeat("ABCD", now, stores)).toBeNull();
     saveSeat({ token: "t0k", code: "ABCD" }, now, stores);
-    expect(loadSeat("ABCD", now + 1000, stores)).toEqual({ token: "t0k", code: "ABCD", aliveAt: now, otherTab: false });
+    expect(loadSeat("ABCD", now + 1000, stores)).toEqual({ token: "t0k", code: "ABCD", aliveAt: now, left: false, otherTab: false });
     expect(loadSeat(null, now + 1000, stores)?.code).toBe("ABCD");
     expect(loadSeat("WXYZ", now, stores)).toBeNull();
     expect(loadSeat("ABCD", now + RESUME_GRACE_MS, stores)).toBeNull();
     // A new tab (no sessionStorage of its own) finds the browser's copy, marked as another tab's.
     const fresh = { tab: memoryStorage(), browser: stores.browser };
     expect(loadSeat("ABCD", now, fresh)?.otherTab).toBe(true);
+    // Only a page that went away mid-match says so: the menu offers no seat a page still plays.
+    expect(loadSeat("ABCD", now, fresh)?.left).toBe(false);
+    saveSeat({ token: "t0k", code: "ABCD", left: true }, now, stores);
+    expect(loadSeat("ABCD", now, fresh)?.left).toBe(true);
     // Another tab's seat is not forgotten with this one's.
     forgetSeat("other", stores);
     expect(loadSeat("ABCD", now, stores)).not.toBeNull();

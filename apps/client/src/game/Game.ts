@@ -564,8 +564,10 @@ export class Game {
    * is predicted or sent meanwhile, and it goes on where the server's next snapshot says.
    */
   setNetHold(held: boolean): void {
-    if (this.opts.mode !== "online") return;
+    if (this.opts.mode !== "online" || this.netHold === held) return;
     this.netHold = held;
+    // Presses made during the pause are dropped, not all cast on its first tick.
+    this.controls.dropEdges();
   }
 
   /**
