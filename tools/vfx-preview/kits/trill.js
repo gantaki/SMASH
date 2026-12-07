@@ -3,9 +3,11 @@
 // fast: notes, the stave, sound rings, accents. Beside Jana's cold violet and chrome his violet is warm: the hot tone
 // is rosin and ivory, never her blue-white, and his shapes are round and rhythmic where hers are diamonds and glints.
 //
-// Three takes of the Note (LMB) for the owner to choose from. Each plays three shots on a loop, as the button is used:
-// at the enemy (a hit), at a stone wall (a shot that stops on something solid) and at a friend (the Note stops on an
-// ally and takes time off their cooldowns: the same shot read as a gift, not a blow).
+// Three takes of the Note (LMB). The owner chose take A («Восьмая»): it is in the game (render/vfx/trill/), and his
+// effect language (docs/champions/trill.md, "Effects") is built from it; B and C stay for comparison only. Each take
+// plays three shots on a loop, as the button is used: at the enemy (a hit), at a stone wall (a shot that stops on
+// something solid) and at a friend (the Note stops on an ally and takes time off their cooldowns: the same shot read
+// as a gift, not a blow).
 (() => {
 const { THREE, V, rand, TAU, easeOut, clamp01 } = K;
 const ZZ = V(0, 0, 1), UP = V(0, 1, 0);
