@@ -35,7 +35,7 @@ import { obstaclePenetration } from "./geometry.ts";
 import { stopSuddenDeath } from "./hazards.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import type { Ctx } from "./context.ts";
-import { applyStatus } from "./status.ts";
+import { applyStatus, statusSpeedFactor } from "./status.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
 import { drift, gravityWell, lend } from "./testKinds.ts";
@@ -1967,110 +1967,63 @@ describe("Lune", () => {
   });
 
   describe("Moonring", () => {
-    if (!ring.onHit.ring) throw new Error("expected Moonring to raise a ring");
-    const spec = ring.onHit.ring;
-    const held = ring.onHit.status!.find((x) => x.id === "ringed")!;
-    /** Lune at (-4.5, 12) rings Grakk at (-4.5, 6). */
-    const ringed = () => {
+    const pool = ring.leaveZone!;
+    if (!pool) throw new Error("expected Moonring to leave a pool");
+    const slow = pool.onTick.status!.find((x) => x.id === "slow")!;
+    /** Lune at (-4.5, 12) lays it on Grakk at (-4.5, 6); the run ends just after it goes off. */
+    const pooled = () => {
       const s = scene("lune", "grakk");
       place(s.a, -4.5, 12);
       place(s.b, -4.5, 6);
       s.press(0, "e", -4.5, 6);
-      const ev = s.run(ring.castTime! + ring.delay + 0.1);
+      const ev = s.run(ring.castTime! + ring.delay + TICK_DT * 2);
       return { s, ev };
     };
+    const hurtBy = (ev: SimEvent[], id: number) => of(ev, "damage").filter((e) => e.target === id);
 
-    it("rings the enemy where it stands: it walks inside, but not out", () => {
-      const { s, ev } = ringed();
-      expect(hasStatus(s.b, "ringed")).toBe(true);
-      const up = of(ev, "ringHold")[0]!;
-      expect(up.unit).toBe(s.b.id);
-      expect(up.radius).toBe(spec.radius);
+    it("goes off with the pool's first tick only: its damage and its slow, nothing of its own", () => {
+      const { s, ev } = pooled();
+      expect(s.state.zones.filter((z) => z.abilityId === ring.id)).toHaveLength(1);
+      expect(hurtBy(ev, s.b.id)).toHaveLength(1);
+      expect(s.b.hp).toBe(s.b.maxHp - pool.onTick.damage);
+      expect(hasStatus(s.b, "slow")).toBe(true);
+    });
+
+    it("hurts and slows whoever stands in it every tick, for as long as it lasts", () => {
+      const { s } = pooled();
+      // A second after it went off: two more ticks.
+      const ev = s.run(2 * pool.tickInterval + 0.2);
+      expect(hurtBy(ev, s.b.id)).toHaveLength(2);
+      expect(s.b.hp).toBe(s.b.maxHp - 3 * pool.onTick.damage);
+      expect(hasStatus(s.b, "slow")).toBe(true);
+      expect(statusSpeedFactor(s.b)).toBeCloseTo(1 - slow.amount!);
+      // Gone when its time is up, and nothing more after it.
+      s.run(pool.duration);
+      expect(s.state.zones.filter((z) => z.abilityId === ring.id)).toHaveLength(0);
+      expect(hurtBy(s.run(1), s.b.id)).toHaveLength(0);
+      expect(hasStatus(s.b, "slow")).toBe(false);
+    });
+
+    it("lets go of one who walks out: the slow ends just after, and no wall holds them in", () => {
+      const { s } = pooled();
       s.inputs[1].move = { x: 1, z: 0 };
-      s.run(0.6);
-      // Walked to the edge and held there.
-      expect(Math.hypot(s.b.x - up.x, s.b.z - up.z)).toBeCloseTo(spec.radius - s.b.radius, 2);
+      // Out of the pool however slowed, then the slow's own time.
+      s.run((pool.radius + s.b.radius) / (rules.movement.speed * (1 - slow.amount!)) + slow.duration + 0.3);
+      expect(s.b.x).toBeGreaterThan(-4.5 + pool.radius + s.b.radius);
+      expect(hasStatus(s.b, "slow")).toBe(false);
+      const hp = s.b.hp;
+      s.run(1);
+      expect(s.b.hp).toBe(hp);
       s.inputs[1].move = { x: 0, z: 0 };
     });
 
-    it("turns a shove into its edge into a slam, in the open", () => {
-      const { s } = ringed();
-      const ev = (() => {
-        knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.a);
-        return s.run(0.3);
-      })();
-      const slam = of(ev, "slam")[0];
-      expect(slam?.into.kind).toBe("ring");
-      expect(hasStatus(s.b, "stun")).toBe(true);
-    });
-
-    it("closes round the circle's middle, and draws in one caught at its edge", () => {
-      const s = scene("lune", "grakk");
-      place(s.a, -4.5, 12);
-      // Its body reaching into the circle from just outside it.
-      place(s.b, -4.5 - spec.radius - 0.3, 6);
-      s.press(0, "e", -4.5, 6);
-      const ev = s.run(ring.castTime! + ring.delay + 0.1);
-      const up = of(ev, "ringHold")[0]!;
-      expect(up.x).toBeCloseTo(-4.5);
-      expect(up.z).toBeCloseTo(6);
-      expect(Math.hypot(s.b.x + 4.5, s.b.z - 6)).toBeLessThanOrEqual(spec.radius - s.b.radius + 1e-6);
-      expect(hasStatus(s.b, "ringed")).toBe(true);
-    });
-
-    it("lets go of one put far outside it all at once (a portal, a Fold Over), rather than pulling it back", () => {
-      const { s } = ringed();
-      place(s.b, -4.5 + 8, 6);
-      const ev = s.run(TICK_DT * 2);
-      expect(hasStatus(s.b, "ringed")).toBe(false);
-      expect(of(ev, "ringHoldEnd")).toHaveLength(1);
-      expect(s.b.x).toBeCloseTo(-4.5 + 8, 1);
-    });
-
-    it("never leaves its prisoner in a stone across its edge", () => {
-      const { s } = ringed();
-      // A stone straddling the ring's edge to the east, and Grakk walking into it, outward.
-      const [stone] = buildObstacles([{ kind: "stone", x: -4.5 + spec.radius, z: 6, radius: 0.8 }], () => s.state.nextId++);
-      s.state.obstacles.push(stone!);
-      s.inputs[1].move = { x: 1, z: 0.15 };
-      for (let i = 0; i < 60; i++) {
-        s.run(TICK_DT);
-        expect(obstaclePenetration(stone!, s.b.x, s.b.z, s.b.radius)?.depth ?? 0).toBeLessThan(0.02);
-      }
-      expect(Math.hypot(s.b.x + 4.5, s.b.z - 6)).toBeLessThanOrEqual(spec.radius - s.b.radius + 0.02);
-      s.inputs[1].move = { x: 0, z: 0 };
-    });
-
-    it("ends a leap under way when it closes, so the leap does not carry its prisoner through the wall", () => {
-      const s = scene("lune", "grakk");
-      place(s.a, -4.5, 12);
-      place(s.b, -4.5, 6);
-      s.press(1, "mobility", -4.5 + 8, 6);
-      // In the take-off, before its immaterial frames (ADR 0047): later in the arc nothing takes hold of it.
-      for (let i = 0; i < 60 && !s.b.leap; i++) s.run(TICK_DT);
-      expect(s.b.leap).not.toBeNull();
-      expect(isImmaterial(s.b)).toBe(false);
-      applyOnHit(ctxOf(s.state), s.b, ring.onHit, s.a, s.b.x, s.b.z, { ground: true });
-      expect(s.b.leap).toBeNull();
-      s.run(0.6);
-      expect(hasStatus(s.b, "ringed")).toBe(true);
-      expect(s.state.rings).toHaveLength(1);
-    });
-
-    it("comes down when its hold is over, and holds nobody else", () => {
-      const { s } = ringed();
-      // Lune walks through where the ring stands.
-      place(s.a, -4.5, 6 + spec.radius + 1);
-      s.inputs[0].move = { x: 0, z: -1 };
-      s.run(0.5);
-      expect(s.a.z).toBeLessThan(6 + spec.radius - 1);
-      s.inputs[0].move = { x: 0, z: 0 };
-      const ev = s.run(held.duration);
-      expect(of(ev, "ringHoldEnd")).toHaveLength(1);
-      expect(s.state.rings).toHaveLength(0);
-      s.inputs[1].move = { x: 1, z: 0 };
-      s.run(0.8);
-      expect(s.b.x).toBeGreaterThan(-4.5 + spec.radius);
+    it("is no wall: a shove across its edge is not a slam", () => {
+      const { s } = pooled();
+      knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.a);
+      const ev = s.run(0.4);
+      expect(of(ev, "slam")).toHaveLength(0);
+      expect(hasStatus(s.b, "stun")).toBe(false);
+      expect(s.b.z).toBeLessThan(6 - pool.radius);
     });
   });
 

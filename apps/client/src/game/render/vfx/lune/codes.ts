@@ -13,7 +13,7 @@ export const LUNE_CODES = {
   lune_drift: { on: ["kit"], module: "lune/Drift.ts" },
   /** A low smooth wall of tide rushing out, a dome of moonlight that turns shots away (lune/Repulse.ts). */
   lune_repulse: { on: ["kit"], module: "lune/Repulse.ts" },
-  /** A small moon in her hand; a low wall of moonlight rises in a ring where the circle closed, round the enemies it holds (lune/Moonring.ts). */
+  /** A small moon in her hand; a pool of moonlight on the floor where the circle closed, for as long as its zone lasts (lune/Moonring.ts). */
   lune_moonring: { on: ["kit"], module: "lune/Moonring.ts" },
   /** A pale half-lit moon; its pull drawn on the floor as tide flowing inward, rings closing, dust and crates drawn in (lune/Moon.ts). */
   lune_moon: { on: ["kit"], module: "lune/Moon.ts" },

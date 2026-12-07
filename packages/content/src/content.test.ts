@@ -149,7 +149,7 @@ describe("champion content", () => {
       it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §5)", () => {
         const e = c.abilities.e!;
         // (A jinx shuts down the enemy's next button and ends in a silence: control earned by their own press.)
-        const CONTROL = new Set(["stun", "root", "adrift", "ringed", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog"]);
+        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog"]);
         const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
         // A dome that slows the enemy's shots is control of a ranged kit (the control budget's rule 6: Trill's Fermata).

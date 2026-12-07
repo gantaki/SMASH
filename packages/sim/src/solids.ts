@@ -7,11 +7,10 @@
 import { ARENA_WALL, OBSTACLES, arena, getChampion, rules, type Body, type SolidTraits } from "@smash/content";
 import { spikedWall, wallPenetration } from "./floor.ts";
 import { obstaclePenetration, type Penetration } from "./geometry.ts";
-import { ringContact } from "./rings.ts";
-import { championById, effigyAbilityOf, isEffigy, liesAsCover, type CompanionUnit, type MatchState, type MoonRing, type Obstacle, type Unit } from "./state.ts";
+import { championById, effigyAbilityOf, isEffigy, liesAsCover, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
 
 /** Something solid: an obstacle, a unit lying as cover, or the arena wall. */
-export type Solid = { what: "obstacle"; obstacle: Obstacle } | { what: "unit"; unit: CompanionUnit } | { what: "wall" } | { what: "ring"; ring: MoonRing };
+export type Solid = { what: "obstacle"; obstacle: Obstacle } | { what: "unit"; unit: CompanionUnit } | { what: "wall" };
 
 /** A body touching something solid: how to push it out (Penetration), what it touches and what that is made of. */
 export interface Contact extends Penetration {
@@ -24,8 +23,6 @@ export interface Contact extends Penetration {
 export interface SolidsQuery {
   /** A unit that is not in the way (the body itself, when it is one that lies as cover). */
   skipUnitId?: number;
-  /** The unit whose body this is: a ring that holds it in (rings.ts) is solid to it, and to nothing else. */
-  bodyId?: number;
   /** What throws aside whatever a body sends off (a crate): that is not in its way (OBSTACLES: `movable`). */
   skipMovable?: boolean;
   /**
@@ -79,8 +76,8 @@ export function coverContact(state: MatchState, u: Unit, x: number, z: number, r
 }
 
 /**
- * What a circle at (x, z) touches of all that is solid: the obstacles that stand, the units lying as cover, the ring
- * holding the body asked about (`bodyId`), the arena wall. Null when it touches nothing. Of several it is the one the query picks; of equals, the first in the order
+ * What a circle at (x, z) touches of all that is solid: the obstacles that stand, the units lying as cover, the arena
+ * wall. Null when it touches nothing. Of several it is the one the query picks; of equals, the first in the order
  * obstacles, units, wall, so the answer is the same on every machine.
  */
 export function contactAt(state: MatchState, x: number, z: number, radius: number, q: SolidsQuery = {}): Contact | null {
@@ -97,10 +94,6 @@ export function contactAt(state: MatchState, x: number, z: number, radius: numbe
   for (const u of state.units) {
     if (u.id === q.skipUnitId) continue;
     const c = coverContact(state, u, x, z, radius);
-    if (c && better(c, best, pick)) best = c;
-  }
-  if (q.bodyId !== undefined) {
-    const c = ringContact(state, q.bodyId, x, z, radius);
     if (c && better(c, best, pick)) best = c;
   }
   const wall = wallPenetration(state, x, z, arena.wallMargin);

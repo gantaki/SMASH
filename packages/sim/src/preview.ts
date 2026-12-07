@@ -62,7 +62,7 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
     inPortal = inside;
     // The same question moveForced() asks (solids.ts), so the forecast and the shove agree on what is solid and what
     // it is made of. (They can still differ on a graze: the forecast walks in steps, the shove in ticks.)
-    const c = contactAt(state, x, z, t.radius, { skipUnitId: t.id, bodyId: t.id });
+    const c = contactAt(state, x, z, t.radius, { skipUnitId: t.id });
     // A weak shove ends there too, with nothing: it is only stopped (rules.impact.minShove).
     if (c) return ended(x + c.nx * c.depth, z + c.nz * c.depth, strong ? BODY_IMPACT[c.body] : null);
   }

@@ -8,7 +8,6 @@ import { surfaceAt } from "./surfaces.ts";
 import { nearestRepeater, popDouble, riderOf, sicCompanion } from "./companions.ts";
 import { onLine } from "./fling.ts";
 import { shoveImpact } from "./impact.ts";
-import { raiseRing } from "./rings.ts";
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
 import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
@@ -675,7 +674,7 @@ export function moveForced(ctx: Ctx, t: Unit): void {
   // (OnHit.pull.slamsIntoCompanion), the body is slammed there as a shove into it would be.
   const anchor = f.kind === "pull" && f.anchor !== undefined ? unitById(ctx.state, f.anchor) : undefined;
   const contact =
-    f.kind === "knock" ? contactAt(ctx.state, t.x, t.z, t.radius, { skipUnitId: t.id, bodyId: t.id }) : anchor && anchor !== t ? coverContact(ctx.state, anchor, t.x, t.z, t.radius) : null;
+    f.kind === "knock" ? contactAt(ctx.state, t.x, t.z, t.radius, { skipUnitId: t.id }) : anchor && anchor !== t ? coverContact(ctx.state, anchor, t.x, t.z, t.radius) : null;
   if (contact) {
     t.x += contact.nx * contact.depth;
     t.z += contact.nz * contact.depth;
@@ -740,9 +739,6 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   // The doom it carries is not put on again over the one it fills (that would start its clock over).
   const filled = onHit.fillsDoom && doomOf(target, creditOf(ctx.state, source ?? undefined)?.id ?? -1) ? onHit.fillsDoom : undefined;
   applyStatuses(ctx, target, filled ? onHit.status?.filter((st) => st.id !== "doom") : onHit.status, { source });
-  // A ring round the area's middle (or where it stands, for a blow that is no area's), held as long as the status it
-  // was just given (rings.ts).
-  if (onHit.ring) raiseRing(ctx, target, onHit.ring, source, opts.ground ? { x: ox, z: oz } : { x: target.x, z: target.z });
   // A blow that heals whoever dealt it (OnHit.healsCaster): only off an enemy champion.
   if (onHit.healsCaster && target.kind === "champion") {
     const dealer = creditOf(ctx.state, source ?? undefined);

@@ -87,9 +87,6 @@ export const rules: MatchRules = {
   // Lune's light (+10% of a shove's distance a stack, up to 5) and adrift: together never more than half as far again.
   // Five stacks reach the cap, so none is wasted.
   displacement: { lightPerStack: 0.1, cap: 1.5 },
-  // A champion held in a ring (OnHit.ring) found further out of it than `letGo` m was put there all at once (a portal,
-  // a Fold Over, a swap), not walked or dragged: the ring lets go instead of pulling it back (rings.ts).
-  ring: { letGo: 1 },
   areaBodyFactor: 0.5,
   projectile: {
     muzzleOffset: 0.7,

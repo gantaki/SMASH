@@ -532,7 +532,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Pyra | Firewall | a stripe that burns and slows whoever crosses it; kindles her shots and her Wisp |
 | Grakk | Shield Bash | knockback 3 m |
 | Cairn | Fault Line | knockback 2.5 m out to both sides, and a furrow no body crosses |
-| Lune | Moonring | `ringed`: walled in; a shove into the ring's edge is a slam |
+| Lune | Moonring | a pool for 3 s: damage and `slow` 35% while one stands in it |
 | Gochu | Pinch Toss | a throw over himself, 2.5 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
 | Tala | Wire Net | a shot: `root` 1 s |

@@ -1,6 +1,6 @@
 # ADR 0046: A wall for one body (Lune's Moonring)
 
-Status: accepted (6 December 2026, on the owner's call: Adrift replaced by a ring that walls the enemy in).
+Status: superseded on 7 December 2026 by [ADR 0056](0056-moonring-a-pool-not-a-wall.md) (the ring, `ringed` and `rings.ts` are gone; Moonring is a pool that hurts and slows). Was accepted on 6 December 2026, on the owner's call: Adrift replaced by a ring that walls the enemy in.
 
 ## Context
 

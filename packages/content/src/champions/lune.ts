@@ -6,15 +6,15 @@ const LILAC = "#b9a4ff";
 
 /**
  * Moon priestess, built on pull and push: she decides which way things fall. Her shards make the enemy light (anybody's
- * shove carries them further), her wave throws them, Moonring walls them in, her Moon draws them in and curves her
- * shots toward itself, and the Collapse pulls everything in and throws it out at once. Weak to whoever gets past
- * Repulse and stays on her: her health and her damage are low.
+ * shove carries them further), her wave throws them, Moonring slows them where they stand, her Moon draws them in and
+ * curves her shots toward itself, and the Collapse pulls everything in and throws it out at once. Weak to whoever gets
+ * past Repulse and stays on her: her health and her damage are low.
  */
 export const lune: Champion = {
   id: "lune",
   name: "Lune",
   role: "Moon priestess · controller",
-  blurb: "Decides which way things fall: makes her foe light, walls them in a ring of moonlight, throws them into it, draws them to her Moon. The most fragile.",
+  blurb: "Decides which way things fall: makes her foe light, slows them in moonlight, throws them with her wave, draws them to her Moon. The most fragile.",
   playable: true,
   stats: { hp: 170, radius: 0.7 },
   color: LILAC,
@@ -116,21 +116,24 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.moonring",
       name: "Moonring",
-      description: "After {0.5 s}, enemies within {2.5 m} of a point up to {10 m} away take {8 damage} and are [ringed] in it for {1.5 s}: they cannot leave, and a *Knockback* into its edge is a *Wall slam*.",
-      // Control that is not a second shove (the owner's call: no walking and a longer shove would be the RMB again). She
-      // brings her own wall: every throw of hers needed one near, and now Ebb, Repulse and the Collapse slam anywhere.
-      // An area, not a shot (the owner's call): the circle is drawn for its delay, the ring closes on it.
+      description: "After {0.5 s}, moonlight covers the floor within {3 m} of a point up to {8 m} away, for {3 s}. Enemies in it take {4 damage} every {0.5 s} and get a {35%} [slow].",
+      // Control by place (the owner's call: an area that hurts and slows while one stands in it, no wall to throw them
+      // into). An area, not a shot: the circle is drawn for its delay, the pool lies where it closed.
       icon: "lift",
       cooldown: 9,
       castTime: 0.3,
       castMoveMultiplier: 0.3,
-      maxRange: 10,
-      radius: 2.5,
+      maxRange: 8,
+      radius: 3,
       delay: 0.5,
-      onHit: { damage: 8, status: [{ id: "ringed", duration: 1.5 }], ring: { radius: 2.5, body: "hard" } },
+      // Nothing of its own when it goes off: the pool's first tick lands on the same tick (updateZones runs after the
+      // burst), so the damage and the slow are all the pool's.
+      onHit: { damage: 0 },
+      // The slow outlasts a tick a little, so that it holds without a gap while one stands in it and lets go just after.
+      leaveZone: { radius: 3, duration: 3, tickInterval: 0.5, onTick: { damage: 4, status: [{ id: "slow", amount: 0.35, duration: 0.6 }] }, color: LILAC },
       color: LILAC,
-      sfx: { cast: "windup_fire", fire: "aoe_mark", hit: "hook_throw" },
-      // A small moon in her hand; the ring a wall of moonlight on the floor where the circle closed (render/vfx/lune).
+      sfx: { cast: "windup_fire", fire: "aoe_mark" },
+      // A small moon in her hand; a pool of moonlight on the floor for as long as it lasts (render/vfx/lune).
       vfx: { code: "lune_moonring" },
     },
     companion: {
@@ -148,19 +151,20 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.collapse",
       name: "Collapse",
-      description: "At a point up to {11 m} away, drags enemies within {4 m} to its middle for {0.9 s}, faster than they can walk, then goes off: {34 damage} and *Knockback* {4 m} outward.",
+      description: "At a point up to {11 m} away, drags enemies within {4 m} to its middle for {0.9 s}, faster than they can walk, then goes off: {30 damage} and *Knockback* {4 m} outward.",
       icon: "maelstrom",
       cooldown: 0,
       energyCost: 100,
       castTime: 0.3,
       castMoveMultiplier: 0,
       maxRange: 11,
-      // The drag outruns a walk (8 m/s against 6.6): at less, people walked out of it.
+      // The drag outruns a walk (7 m/s against 6.6): at a walk or less, people walked out of it. It was 8, cut with
+      // the damage (34) on the owner's call: it hauled too hard for what it then dealt.
       radius: 4,
       delay: 0.9,
-      drag: 8,
+      drag: 7,
       // In, then out: the tide pulls them together and throws them all ways at once, into whatever stands around.
-      onHit: { damage: 34, knockback: { distance: 4, duration: 0.25 } },
+      onHit: { damage: 30, knockback: { distance: 4, duration: 0.25 } },
       cratePush: 10,
       color: "#8f73ff",
       sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "meteor_impact" },
