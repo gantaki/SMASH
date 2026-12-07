@@ -530,7 +530,7 @@ export class Hud {
   }
 
   /**
-   * The round just decided (GAME_DESIGN §2 "Match flow"): its title from the moment it ends, then, once the death slow
+   * The round just decided (docs/GAME_DESIGN.md §2 "Match flow"): its title from the moment it ends, then, once the death slow
    * motion is over, the card under it: the MVP of the side that won it in a team fight, the winner and the health it
    * kept in a duel. A replayed draw keeps its plain message (GameView).
    */

@@ -1,5 +1,5 @@
 // @smash/sim — deterministic game simulation shared by client and server.
-// createMatch(config) → state; step(state, inputs) → events. See docs/GAME_DESIGN.md §5.1.
+// createMatch(config) → state; step(state, inputs) → events. See docs/ARCHITECTURE.md "Simulation core".
 
 export * from "./math.ts";
 export * from "./rng.ts";

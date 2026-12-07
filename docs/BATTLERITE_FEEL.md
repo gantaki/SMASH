@@ -2,7 +2,7 @@
 
 What Battlerite's own game data says about how it moves, aims and hits, and what to do with it when an ability, a
 champion or a rule is made or retuned here. Read with `docs/BATTLERITE_REFERENCE.md` (what its champions do) and
-`docs/GAME_DESIGN.md` §2 (the table of what we took and what we did not).
+`docs/GAME_DESIGN.md` §3 "Movement and pacing" (the table of what we took and what we did not).
 
 The numbers were read in December 2026 from two files of the shipped game the owner supplied (`Gameplay.go.bin`, the
 gameplay object database, and `AbilityCastSettings.sjson`), by field name. They are read, not measured in play: a field
@@ -25,13 +25,13 @@ distance as it is: turn it into a multiple of the run speed, or into seconds of 
 
 | Field | Battlerite | Here |
 |---|---|---|
-| Run speed | 3.75 units/s, every champion close to it | 6.6 m/s, every champion the same (ADR 0022) |
+| Run speed | 3.75 units/s, every champion close to it | 6.6 m/s, every champion the same (ADR 0052) |
 | Acceleration | 150 units/s²: full speed in **25 ms** | `accelTime` 0.025 |
 | Friction | 30/s: a stop in **125 ms** | `decelTime` 0.125 |
 | The champion turns to | the cursor (`RotateTowardsAim`) | the same |
 | Camera pitch | **66°** | 66° (`GameView.ts` `CAMERA`) |
-| Camera follow | `PositionLerpLambda` **6** | `feel.ts` follow 4.5 (6 until 4 December 2026: a softer follow, the owner's pick) |
-| Lean toward the cursor | `HorizontalFloatiness` **0.43** of the way | lookAhead 0.3, held to 5 m (0.43 and 2.5 m until 4 December 2026: a smaller share reaching further; uncapped it feeds back on itself) |
+| Camera follow | `PositionLerpLambda` **6** | `feel.ts` follow 4.5 (a softer follow, the owner's pick) |
+| Lean toward the cursor | `HorizontalFloatiness` **0.43** of the way | lookAhead 0.3, held to 5 m (a smaller share reaching further; uncapped it feeds back on itself) |
 | Second team | `FlipCameraForTeam2`: the view is turned half round | `turnedView.ts`; never on an arena drawn to be seen from one side |
 
 ## 3. Wind-ups, by button
@@ -51,7 +51,7 @@ R (a second skill), F (the ultimate). Ranges are min / median / max over its 28 
 | E, thrown (lands at a point) | 0.1 / **0.3** / 1.0 | 0.2 | 0.25 | 6 / **8** / 12 |
 | F (ultimate) | 0.1 / **0.5** / 2.0 | 0.2 | 0 (mostly) | energy |
 
-Here (December 2026; the rule is `GAME_DESIGN.md` §3 "Walking while winding up"): a ranged basic shot keeps 0.2 of
+Here (the rule is `GAME_DESIGN.md` §5 "Character design guide"): a ranged basic shot keeps 0.2 of
 the run, 0.1 from 10 damage, 0 from 14 or a shove; a melee basic attack 0.75–0.85; an E shot 0.1–0.2; an ultimate 0.
 
 Global, from the `Ability` and `AbilityStateSystem` templates:
@@ -80,13 +80,13 @@ it. Walking is free meanwhile; a press waits it out.
 
 Ranges: M1 6.3–10 units (median 7.6), M2 6–11.5 (9.5), E 7.5–10.5 (9).
 
-What we have (December 2026): a basic shot 26–36 m/s, a skill-shot 30–40, a big one 38–48. A step a tick is at most
+What we have: a basic shot 26–36 m/s, a skill-shot 30–40, a big one 38–48. A step a tick is at most
 0.8 m, which the thinnest wall and the smallest body still catch (`content.test.ts`); faster than ≈48 m/s would need a
 swept hit test first.
 
 Hit width: a shot hits a body when it passes within the body's radius (0.7 m) plus its own. Battlerite's radii are not
-carried over here (no data). A ranged basic shot is 0.3–0.44 m (0.2–0.34 until 5 December 2026: a playtest found
-basic shots too hard to land; +0.1 m on each, the fan of Quill Spray left as it was). A target needs ≈0.16 s of
+carried over here (no data). A ranged basic shot is 0.3–0.44 m (a playtest found
+thinner basic shots too hard to land; the fan of Quill Spray is thinner). A target needs ≈0.16 s of
 running to step out of a basic shot's line.
 
 ## 5. Shoves and kills
@@ -96,11 +96,11 @@ running to step out of a basic shot's line.
 - **Distances**: most of Battlerite's are short, 0.5–1.2 units (0.9–2 m here) in 0.15–0.25 s; the big ones 3–7 units in
   0.25–0.45 s. Ours are longer (3 m in 0.25 s is common) on purpose: walls and slams are what this game is about.
 - **Their short ones are our light ones**: a shove under **2.25 m** (`rules.impact.minShove`) is only stopped by what
-  it runs into, with no slam and no bump, and its description says `{light}` (`GAME_DESIGN.md` §2.2, ADR 0041). So
+  it runs into, with no slam and no bump, and its description says `{light}` (`MECHANICS.md` "Knockback and the slam", ADR 0041). So
   Battlerite's 0.9–2 m nudges can be carried over as they are, as shoves that make room; a shove meant to use a wall
   starts at 2.25 m and is usually 3 m or more.
 - **A kill slows the game**: 1 s at ≈8% speed, back in the last 0.2 s; the round's last kill 1.8 s at ≈2%. Ours is
-  the same since December 2026 (`DEFAULT_FEEL` in `render/feel.ts`; `GAME_DESIGN.md` §6 "Death slow motion"), and
+  the same (`DEFAULT_FEEL` in `render/feel.ts`; `GAME_DESIGN.md` §3 "Death slow motion"), and
   there is no kill cam (ADR 0038).
 
 ## 6. What the floor shows
@@ -116,7 +116,7 @@ The preview is the aimer's own: the other side does not see where a shot is aime
 the floor for anyone. Here (`render/telegraph.ts`):
 
 - No telegraph and no cast bar for a basic attack (its EX and a Spit Out keep a telegraph): it is read off the
-  champion, its swing and its sound. Nor a flash of its reach on the floor when a melee one lands (December 2026): the
+  champion, its swing and its sound. Nor a flash of its reach on the floor when a melee one lands: the
   swing's own effect stays. The training range can draw both (key 7, **LMB reach**), to see how far a basic attack
   reaches; no other match does.
 - A shot's line (a skill-shot, a fan, a tongue, a spit, an Encore) is drawn for the caster's team only
@@ -132,7 +132,7 @@ the floor for anyone. Here (`render/telegraph.ts`):
 2. **Start from the median**, converted by §1. Move from it for a reason you can write down (readability, a counter,
    the kit's one trait), and write it next to the number.
 3. **The heavier the effect, the longer and stiller the wind-up**: a shot that shoves or holds for long is 0.45 s or
-   more at 40% speed or less; a big one 0.75 s or more, nearly rooted (`GAME_DESIGN.md` §3 "E is control" rule 3).
+   more at 40% speed or less; a big one 0.75 s or more, nearly rooted (`GAME_DESIGN.md` §5 "E is control" rule 3).
 4. **A basic attack keeps its rate**: when its wind-up changes, its cooldown moves the other way, so the shots a second
    (and the description's damage a second) stay what they were.
 5. **A faster shot needs a longer warning**, not a brighter line: the warning is the wind-up, the animation and the
@@ -144,7 +144,7 @@ the floor for anyone. Here (`render/telegraph.ts`):
 
 ## 8. Taken, and what is left
 
-Taken in December 2026 ([ADR 0038](adr/0038-battlerite-cast-rhythm.md)): the moment after a cast and the global
+Taken from Battlerite ([ADR 0038](adr/0038-battlerite-cast-rhythm.md)): the moment after a cast and the global
 cooldown (§3), the queue's cooldown grace (§3), the interrupt flash and the shot line seen by its own side (§6), no
 cast bar on a basic attack (§3), the kill slow motion at Battlerite's strength (§5); the kill cam is gone.
 

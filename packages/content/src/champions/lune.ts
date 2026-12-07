@@ -34,9 +34,9 @@ export const lune: Champion = {
       castMoveMultiplier: 0.2,
       burst: { count: 4, interval: 0.12 },
       speed: 34,
-      // 10 m since 6 December 2026 (it was 9): a playtest found her outranged by every other ranged kit.
+      // 10 m: at less, a playtest found her outranged by every other ranged kit.
       range: 10,
-      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.38,
       // Little damage on its own (16 a volley): what it is for is the light, which carries every shove further.
       onHit: { damage: 4, light: { maxStacks: 5, duration: 2 } },
@@ -86,7 +86,7 @@ export const lune: Champion = {
       description: "[hover] for {2 s} at {125%} speed: passes over crates and wooden barriers, and can't be knocked back or pulled. Tall walls still block. No casting; C lands at once.",
       icon: "float",
       cooldown: 7,
-      // Back on the owner's request (2 December 2026; Drift, the glide the Moon carried, had replaced it).
+      // Her escape, on the owner's request.
       duration: 2,
       moveMultiplier: 1.25,
       color: LILAC,
@@ -103,7 +103,7 @@ export const lune: Champion = {
       radius: 4,
       // Instant and without a telegraph, so the shove is short (the defensive Q's rule, content.test.ts).
       onHit: { damage: 4, knockback: { distance: 3.5, duration: 0.3 } },
-      // What she keeps for herself when the diver is on her (Pyra's Flame Shield has 25; December 2026).
+      // What she keeps for herself when the diver is on her (Pyra's Flame Shield has 25).
       self: [{ id: "shield", duration: 2.5, amount: 20 }],
       deflect: { radius: 3.5, duration: 0.4 },
       cratePush: 10,
@@ -117,9 +117,9 @@ export const lune: Champion = {
       id: "lune.moonring",
       name: "Moonring",
       description: "After {0.5 s}, enemies within {2.5 m} of a point up to {10 m} away take {8 damage} and are [ringed] in it for {1.5 s}: they cannot leave, and a *Knockback* into its edge is a *Wall slam*.",
-      // Instead of Adrift (6 December 2026, the owner's call: no walking and a longer shove was the RMB again). She
+      // Control that is not a second shove (the owner's call: no walking and a longer shove would be the RMB again). She
       // brings her own wall: every throw of hers needed one near, and now Ebb, Repulse and the Collapse slam anywhere.
-      // An area, not a shot (the owner's call, the same day): the circle is drawn for its delay, the ring closes on it.
+      // An area, not a shot (the owner's call): the circle is drawn for its delay, the ring closes on it.
       icon: "lift",
       cooldown: 9,
       castTime: 0.3,
@@ -155,7 +155,7 @@ export const lune: Champion = {
       castTime: 0.3,
       castMoveMultiplier: 0,
       maxRange: 11,
-      // 6 December 2026: r 3.5 → 4, drag 4.5 → 8 m/s (it was slower than a walk, 6.6, and people walked out of it), damage 24 → 34.
+      // The drag outruns a walk (8 m/s against 6.6): at less, people walked out of it.
       radius: 4,
       delay: 0.9,
       drag: 8,

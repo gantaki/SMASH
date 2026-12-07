@@ -32,5 +32,5 @@ Status effects had grown one field at a time on the unit: `stun`, `slow` + `slow
 - The refactor was checked to be behaviour-preserving: a 600-match bot batch (`pnpm sim:batch 40 normal`) gives byte-identical results before and after.
 - New statuses ready for kits: `silence`, `disarm`, `revealed`, `haste`, `regen`, `unstoppable`, `invulnerable`. They have tests (`status.test.ts`) but no champion uses them yet, so their balance is untested.
 - A unit now loses all its statuses on death (before, only a veil and a float were cleared). Nothing read them on a dead unit.
-- Damage taken is still never multiplied (no "vulnerable" / "armour"): "the same hit always takes the same number off" (GAME_DESIGN §3 design guide). A status that changes that is a design change, not just a row.
+- Damage taken is still never multiplied (no "vulnerable" / "armour"): "the same hit always takes the same number off" (GAME_DESIGN §5 "Character design guide"). A status that changes that is a design change, not just a row.
 - The bot knows root and slow, and uses a `buff` (a cleanse as soon as it is rooted or slowed, otherwise on the way into a fight). It does not yet plan around silence or disarm; a press they block is simply buffered like one during a stun.

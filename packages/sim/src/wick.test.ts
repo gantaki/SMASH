@@ -1,4 +1,4 @@
-// Tenebra, the candle witch (GAME_DESIGN §3): a drip that feeds her candle, a candle that burns out and heals her, a
+// Tenebra, the candle witch (docs/champions/tenebra.md): a drip that feeds her candle, a candle that burns out and heals her, a
 // puddle that runs under the floor and roots where it rises, a seal that lights a candle on whoever strikes it, a jinx
 // on the enemy's next button, a circle that must not be crossed, and an effigy through which her side strikes its victim.
 import { describe, expect, it } from "vitest";
@@ -169,7 +169,7 @@ describe("Tenebra's numbers", () => {
   it("leave room to walk out of the circle while it closes, and hold the jinx's silence to its budget", () => {
     // Whoever walks out at once is out before it closes.
     expect(ring.radius).toBeLessThan(ring.closeTime * rules.movement.speed);
-    // A silence the enemy presses into: 2 s at most (the owner's call, 6 December 2026).
+    // A silence the enemy presses into: 2 s at most (the owner's call).
     expect(hex.fizzle!.silence).toBeLessThanOrEqual(2);
     // Her candle goes off on her rise and across her circle; the jinx leaves it be.
     expect(jinx.onHit.snuffsDoom).toBeFalsy();

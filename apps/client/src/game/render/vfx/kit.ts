@@ -1,4 +1,4 @@
-// Shared kit for the effects drawn in code (GAME_DESIGN §6): noise and cel shader chunks, a few canvas textures,
+// Shared kit for the effects drawn in code (docs/VFX_GUIDE.md §0): noise and cel shader chunks, a few canvas textures,
 // and a small runtime for things that play out and go (fades, inked smoke puffs, bouncing debris).
 // Purely cosmetic, so Math.random is fine here.
 

@@ -17,7 +17,7 @@ const seconds = Number(process.argv[2] ?? 90);
 const asked = process.argv[3] ?? "new";
 const [shard, shards] = (process.argv[4] ?? "1/1").split("/").map(Number) as [number, number];
 
-/** The kits built side by side in December 2026 (GAME_DESIGN §8): the ones that have met nobody in a playtest. */
+/** The kits built side by side in December 2026 (docs/OPEN_QUESTIONS.md): the ones that have met nobody in a playtest. */
 const NEW = ["gulp", "trill", "wick", "feint", "fold", "latch", "haul"];
 const ids = playableChampions.map((c) => c.id);
 const old = ids.filter((id) => !NEW.includes(id));

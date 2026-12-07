@@ -1,4 +1,4 @@
-// The arenas a match can be played on (GAME_DESIGN §2.7). Every arena shares the grid of floor tiles, the orb and
+// The arenas a match can be played on (docs/ARENAS.md "Arenas"). Every arena shares the grid of floor tiles, the orb and
 // sudden death (`arena`); a layout says what the floor is made of, what stands on it and where its rifts run, and may
 // give the wall its own shape and the teams their own spawns (ADR 0018).
 // Layouts are point-symmetric about the centre, so neither team is favoured (content.test.ts checks it).

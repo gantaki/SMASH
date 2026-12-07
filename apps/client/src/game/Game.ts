@@ -59,7 +59,7 @@ export interface TrainingStats {
 /** A command of the training range: the sim's, or one of the view's own, which never reaches the sim. */
 export type RangeCommand = TrainingCommand | { t: "toggleBasicTelegraphs" };
 
-/** The match score as the end screen shows it (GAME_DESIGN §2 "Match score"). */
+/** The match score as the end screen shows it (docs/GAME_DESIGN.md §2 "Match score"). */
 export interface MatchSummary {
   rows: SummaryRow[];
   /** Who won each round, in order (a team, or -1 for a replayed round). */

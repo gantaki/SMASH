@@ -6,7 +6,7 @@
 
 ## Context
 
-Playtests found the most fun in shoving companions and bodies into walls and into each other: the slam played through something else. The question is whether that carries a game of its own, between an arena brawler, billiards and pinball (GAME_DESIGN §2.7, the Carom table). The cheapest honest test is a playable prototype inside SMASH, on the deterministic sim that already has shoves, slams, crates and bumpers, without forking the game or touching how the ordinary arenas play.
+Playtests found the most fun in shoving companions and bodies into walls and into each other: the slam played through something else. The question is whether that carries a game of its own, between an arena brawler, billiards and pinball (ARENAS.md "Arenas", the Carom table). The cheapest honest test is a playable prototype inside SMASH, on the deterministic sim that already has shoves, slams, crates and bumpers, without forking the game or touching how the ordinary arenas play.
 
 ## Decisions
 

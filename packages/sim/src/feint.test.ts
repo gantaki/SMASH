@@ -1,4 +1,4 @@
-// Jana, the magpie with a double (GAME_DESIGN §3): a Double that repeats her shots and pops on any hit, a Pincer
+// Jana, the magpie with a double (docs/champions/jana.md): a Double that repeats her shots and pops on any hit, a Pincer
 // that shoves along each feather's own flight, a Switch that trades places, a Fake Out that turns a hit into a popped
 // double, a Lure that walks the enemy to the Double, and a Hall of Mirrors. A double is a unit of the sim (a companion
 // that passes for its champion); telling them apart is what the kit denies the other side, not the sim.
@@ -750,7 +750,7 @@ describe("bots", () => {
   it("play her: a bot sends the Double, throws both feathers and the Lure, and a match runs to its end", () => {
     const fired = new Set<string>();
     let pops = 0;
-    // Two matches: in one the bot may play only the EX of a button (seed 3 since December 2026: Fake Out only as EX).
+    // Two matches: in one the bot may play only the EX of a button (seed 3: Fake Out only as EX).
     for (const seed of [3, 4]) {
       const result = runBotMatch({
         seed,

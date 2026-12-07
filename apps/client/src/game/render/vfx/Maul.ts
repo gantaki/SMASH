@@ -1,7 +1,7 @@
 // Cairn's Maul: a blow into the ground (the `smash` event). The ground in its circle splits in thin cracks of his light
 // from the middle out, which cool and stay as dark lines for a moment; shards of stone heave up round the edge and sink
 // back; a ring, a ring of sandstone dust, a little grit thrown up, motes of his light.
-// The charged blow (approved from the preview's `cairn.maulCharged`, December 2026) is announced through its longer
+// The charged blow (approved from the preview's `cairn.maulCharged`) is announced through its longer
 // wind-up: a ring of runes fades in round the edge of its wider circle, pebbles in the circle lift off the ground and
 // tremble, sparks of his light are drawn in to the maul overhead. It lands harder: wider, brighter cracks that cool
 // longer, a double ring, tall fangs round the edge and small ones inside, a column of dust, twice the grit, and stone

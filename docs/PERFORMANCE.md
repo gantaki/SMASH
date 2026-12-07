@@ -13,8 +13,8 @@ The worst freezes are not slow shaders but work done once, in the middle of a fr
 
 - **A shader program compiles the first time a material is drawn**, on the main thread: tens of milliseconds on a good
   GPU, hundreds on a weak one. three.js also **drops a program as soon as the last material using it is disposed**, so
-  an effect that makes and disposes its materials on every use compiles its shaders on every cast. This was the cause of
-  the freezes on casting code effects (December 2026).
+  an effect that makes and disposes its materials on every use compiles its shaders on every cast. That is what
+  froze the game when code effects were cast.
 - **A texture uploads to the GPU the first time it is drawn**: a 2048² texture is milliseconds on its own.
 - A new **material variant** is a new program: another map or none, another `side`, fog or none, instanced or not,
   another `#define`, another ray-march step count, another light count in the scene.
@@ -25,10 +25,10 @@ What the game does about it, and what you must keep true:
 |---|---|
 | Every code effect is played once at the start of a match on a kit that is never drawn: its programs compile in the background (`compileAsync`) and its textures upload, before the fight | `render/vfx/warm.ts`; a champion's module does it in its `warm()` (`vfx/kits.ts`); a picture an effect loads from a file goes through `loadImage` (`vfx/imageLoads.ts`), so the warm-up waits for it and uploads it |
 | What the scene holds hidden (an objective's ball before it spawns, the orb's clock), the Spine sheets, each champion's veiled look and each companion's model are compiled before the fight too; something built only when it first appears keeps a hidden sample in the scene from the start | `warmHidden` in `render/vfx/warm.ts`, `SpineFx.warm`, `GameView` (`warmCompanions`), `Objectives.ts` |
-| Sudden death's void switches every toon material and outline to a second variant of its program, the one that can cut (`discard`, kept out of the fight before it: it costs early depth rejection). Those variants are compiled before the fight with the rest: the scene, the effects' kit, each champion's veiled look, each companion. A toon material made some other way than `toon()`/`toonCopy()` has no void variant to compile | `render/zone.ts` (`setVoid`), `GameView` (`prepare`, `compileWithVoid`), ADR 0037 |
-| Every program compiled stays for the session (`keepPrograms`): one renderer draws every view, the demo, each match and the warm-up ([ADR 0045](adr/0045-one-renderer-for-the-session.md)), so a transient that comes back, or the next view, does not recompile. A shader material's program is found again only while a material with its source lives: the first compiled one of each source is kept as its anchor (`release`, `discard`, `freeMaterial`) | `render/vfx/warm.ts`, called by `GameView` after each render; `render/stage.ts`; `render/gfx.ts` |
+| Sudden death's void switches every toon material and outline to a second variant of its program, the one that can cut (`discard`, kept out of the fight before it: it costs early depth rejection). Those variants are compiled before the fight with the rest: the scene, the effects' kit, each champion's veiled look, each companion. A toon material made some other way than `toon()`/`toonCopy()` has no void variant to compile | `render/zone.ts` (`setVoid`), `GameView` (`prepare`, `compileWithVoid`), ADR 0053 |
+| Every program compiled stays for the session (`keepPrograms`): one renderer draws every view, the demo, each match and the warm-up ([ADR 0054](adr/0054-one-renderer-for-the-session.md)), so a transient that comes back, or the next view, does not recompile. A shader material's program is found again only while a material with its source lives: the first compiled one of each source is kept as its anchor (`release`, `discard`, `freeMaterial`) | `render/vfx/warm.ts`, called by `GameView` after each render; `render/stage.ts`; `render/gfx.ts` |
 | three.js checks a program and looks up its uniforms on the first frame that draws with it, even after `compileAsync`: a wait for the GPU. Every program is finished on the loading screen instead (`finishPrograms`), above all sudden death's void variants, which no frame before the void draws | `render/vfx/warm.ts`, at the end of `GameView.prepare` |
-| Every arena is built and prepared on the title screen, so the menu's demo on any arena (it has no loading screen) and the first match on it compile nothing | `render/arenaWarmup.ts`, ADR 0045 |
+| Every arena is built and prepared on the title screen, so the menu's demo on any arena (it has no loading screen) and the first match on it compile nothing | `render/arenaWarmup.ts`, ADR 0054 |
 | A view frees what it made when it goes, and only that (`release`): a texture a module caches for the session is marked `shareTexture`, a cached geometry `share`; one not marked is uploaded again by the next view | `render/gfx.ts`, `GameView.dispose` |
 | **A new effect, or a new material variant, gets a call in the warm-up.** No exceptions | your module's `warm()`, or `warm.ts` for the older effects |
 | The warm-up adds no lights to the scene it compiles against (the light count is in every program's key) | `warm.ts` removes them |
@@ -100,7 +100,7 @@ running) casts every button twice and reports what compiled or was dropped; it m
 - **Frame time:** on a real GPU (the headless browser renders in software and cannot judge it), Chrome's performance
   panel while casting; no frame over 16.7 ms on an integrated GPU.
 - **Memory:** `renderer.info.memory.geometries` and `.textures` before and after a round: they come back to where they
-  were (what an effect makes, it disposes; what is shared, it keeps). The renderer outlives every view (ADR 0045): switch
+  were (what an effect makes, it disposes; what is shared, it keeps). The renderer outlives every view (ADR 0054): switch
   the menu's arena round all of them twice; `.textures`, `.geometries` and `renderer.info.programs.length` must read the
   same on the same arena each time round (a count that grows is a view's resource never freed, or a shader material
   that lost its anchor).

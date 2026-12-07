@@ -6,7 +6,7 @@
 
 ## Context
 
-Every arena was a circle of 18 m (`arena.radius`), with the spawns at `z = ±12`, and about twenty places in the sim and the client read the radius directly: the wall's push-out, aim clamping, the orb's bounce, raised rings of walls, the bots' edge sense, sudden death, the floor's mesh and texture, the rim, the chasm, the fog sheet, the ragdolls and the kill cam. The third arena, the Frost Gates (GAME_DESIGN §2.7), is an octagon a little larger than the circle, with a spiked wall and gates in its corners.
+Every arena was a circle of 18 m (`arena.radius`), with the spawns at `z = ±12`, and about twenty places in the sim and the client read the radius directly: the wall's push-out, aim clamping, the orb's bounce, raised rings of walls, the bots' edge sense, sudden death, the floor's mesh and texture, the rim, the chasm, the fog sheet, the ragdolls and the kill cam. The third arena, the Frost Gates (ARENAS.md "Arenas"), is an octagon a little larger than the circle, with a spiked wall and gates in its corners.
 
 ## Decisions
 
@@ -20,5 +20,5 @@ Every arena was a circle of 18 m (`arena.radius`), with the spawns at `z = ±12`
 ## Consequences
 
 - An arena of another shape is a content change plus whatever its look needs; a polygon's corners are approximated by the nearest side's line outside the arena, which the next push-out corrects.
-- Ice got stronger at the same time (GAME_DESIGN §2.6: traction ×6, knockback ×1.75, crates ×0.15, and a slide after a shove, `SurfaceDef.glide`), for every layout with ice, the lab's included.
+- Ice got stronger at the same time (ARENAS.md "Mechanics lab": traction ×6, knockback ×1.75, crates ×0.15, and a slide after a shove, `SurfaceDef.glide`), for every layout with ice, the lab's included.
 - The shove forecast does not count the slide after a shove on ice: it says where the shove ends, and whether it slams.

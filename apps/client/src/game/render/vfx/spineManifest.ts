@@ -2,7 +2,7 @@
 // (`vfx`). Files live in assets/vfx/<file>/ and are served at /vfx/<file>/<file>.{skel,atlas,png}
 // (Vite publicDir = repo-level assets/). Effects are authored in BoneGyre with the blow going toward +X.
 
-/** Spine pixels per meter for BoneGyre effects (GAME_DESIGN §6). */
+/** Spine pixels per meter for BoneGyre effects (docs/VFX_GUIDE.md §0). */
 export const SPINE_PX_PER_M = 175;
 
 /**

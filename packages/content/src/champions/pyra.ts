@@ -33,7 +33,7 @@ export const pyra: Champion = {
       castMoveMultiplier: 0.1,
       speed: 30,
       range: 11,
-      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.44,
       // Keeps a burn going (Battlerite's Ashka): what her Fireball, Firewall and Wisp lit, her bolts keep alight.
       onHit: { damage: 11, prolongs: KEEP_BURNING },

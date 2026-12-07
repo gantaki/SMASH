@@ -1,0 +1,301 @@
+# Mechanics
+
+The ability kinds a kit is built from, the status effects, the shove and the slam, and immaterial frames. The data is
+in `packages/content/src` (`types.ts`, `statuses.ts`, `arena.ts`); when this file and the data disagree, the data wins.
+
+## Ability kinds
+
+Every ability is one member of the `Ability` union in `packages/content/src/types.ts`, told apart by its `kind`. A new
+mechanic is a new kind there and one behaviour in `packages/sim/src/abilities.ts`; everything else is data. The recipe
+is in [ADDING_CONTENT.md](ADDING_CONTENT.md).
+
+**Fields every kind has**: `cooldown` (0 on an ultimate, which costs `energyCost`), `castTime` (the wind-up: it shows a
+telegraph, and a stun or a shove interrupts it), `castMoveMultiplier` (the walk while winding up), `recovery`, `self`
+(statuses the caster puts on itself when it fires), `ex` (the EX version, [ADR 0013](adr/0013-ex-abilities.md)), and
+`vfx`, `sfx`, `color`, `icon`, `description`.
+
+**Telegraphs** (`apps/client/src/game/render/telegraph.ts`). A basic attack's wind-up is not drawn on the ground: it is
+read off the champion, its cast bar and its sound. A shot's line (a projectile, an encore, a spit) is its caster's aim,
+shown to the caster's team only. What lands on a place (a circle, a cone, a wall, a path) is shown to everyone. Every
+wind-up also shows on the caster ([GAME_DESIGN.md "Readability rules"](GAME_DESIGN.md#readability-rules)).
+
+### The kinds
+
+| Kind | What it does (a name in code is a field) | Telegraph | Other fields | Example |
+|---|---|---|---|---|
+| `projectile` | A skill-shot: the first thing it touches takes `onHit`. Pillars, walls, barriers, crates, the arena wall and the orb stop it; it damages what breaks and the orb. It ignores allies unless told otherwise. | A line as wide as its hitbox | `speed`, `range`, `radius`, `visual`, `cratePush`; the options below | Fire Bolt, Axe Throw, Long Quill |
+| `groundAoe` | A delayed strike on a circle up to `maxRange` away, going off after `delay`. A ground strike: no stance turns it. `drag` pulls enemies inside toward the middle while it waits; `leaveZone` leaves a puddle that ticks. | The circle, filling, with a ring closing in on its edge | `radius`, `onHit`, `falling` | Meteor, Collapse (drag), Crab Ramen (zone), Moonring |
+| `cone` | A melee arc in front of the caster. | The cone (none for a basic attack), then a cone flash, except on a basic attack (its swing's own effect is all; the range's **LMB reach** draws it) | `range`, `halfAngleDeg`, `onHit`, `empoweredOnHit`, `empoweredCastTime`, `combo`, `blowsCompanion` | Cleave, Shield Bash, Wingbeat |
+| `smash` | A blow into the ground: a circle whose middle is `distance` ahead along the aim. Bats crates away from the caster. | The circle, filling | `radius`, `onHit`, `empoweredOnHit`, `empoweredRadius`, `empoweredCastTime`, `charges`, `companionPush` | Maul |
+| `blink` | A teleport up to `maxRange` after a short wind-up, over which the caster fades out. `arrival`: a blast where it lands. `departure`: statuses round where it left (not a hit). `toCompanion`: it lands beside its companion, if out within `range`. | Where it will arrive (the blast's reach, if any) | - | Blink, Flash Fire, Flit, Slip |
+| `leap` | An arc through the air for `duration`; the landing is a ground strike on `landing.radius`, and a landing knockback throws straight away from where it came down. | The landing circle, filling during the flight | `maxRange`, `landing` (`allies`), `landed`, `recast`, `offWall`, `ontoTop` | Leap, Belly Flop, Pounce, Flutter |
+| `nova` | An instant blast round the caster. `deflect`: for a while after, enemy shots that come within `radius` are turned away, still theirs. | None (instant) | `onHit` | Flame Shield, Repulse |
+| `firewall` | A stripe across the aim that blocks nothing. Enemies in it take `onTick`. Its owner's shots that cross it are kindled once (`ProjectileSpec.kindled`); its owner's companion that touches it is charged (`CompanionDef.charged`). | The stripe, filling from one end | `maxRange`, `halfLength`, `halfWidth`, `duration`, `tickInterval` | Firewall |
+| `faultLine` | A shock `range` long: everyone within `hitHalfWidth` of the line takes `onHit`, thrown out to their side. Then a furrow opens on the line: solid to bodies on the ground, not to shots, sight, leaps or flight; it cannot be broken. | The line, and an arrow out to each side | `furrow` (`halfWidth`, `duration`, `opensAfter`) | Fault Line |
+| `counter` | A stance: the next direct hit is negated and the attacker within `punishRange` takes `punish`; the caster is then empowered. Ground strikes, burns, zones and slams are not turned. `vault`: it leaps over the attacker instead of punishing. | The PARRY tag | `duration`, `moveMultiplier`, `empowerDuration`, `sendsCompanion` | Counter, Wax Seal, Backflip |
+| `channel` | Pulses `onTick` round the caster while it lasts. Unless `unstoppable`, a stun, a silence or a shove ends it. `allyTick`: statuses on allies inside, the caster included. `feedsCompanion`: feeds its lantern inside. | Its circle round the caster | `duration`, `moveMultiplier`, `tickInterval`, `radius` | Whirlwind, Vigil |
+| `wall` | Raises a wall across the aim for `duration`: blocks both sides, can be broken, is hard to a body thrown into it. One more than `maxActive` crumbles the oldest. | Its footprint, growing | `maxRange`, `halfWidth`, `halfDepth`, `hp` | Raise Wall |
+| `dash` | A charge after a wind-up. The first enemy touched takes `onHit` and is carried to the end and `carry.beyond` further: into something hard a slam, into wood a bump. `charge`: the key held sets the length ([ADR 0027](adr/0027-hold-to-charge.md)). | The path, as wide as the charger, growing with the hold | `minRange`, `maxRange`, `duration`, `carry`, `unstoppable`, `companionPush` | Ram, Landslide |
+| `brace` | Stands still taking nothing (no damage, no control; reads IMMUNE), then hits everyone in `radius`. Walking into it moves the walker. | The burst's area, filling | `duration`, `onHit` | Stoneskin |
+| `ring` | A ring of `segments` wall pieces round a point, each a raised wall. Inside it, slam damage is multiplied by `slamMultiplier` (1 on the Colosseum). | Where the ring will stand | `maxRange`, `radius`, `halfDepth`, `hp`, `duration` | Colosseum |
+| `hover` | Off the ground (status `hover`): no shove, pull or drag; passes over crates, wood and erupting rifts; cannot attack or cast. Tall walls, the orb and the arena wall still stop it. | None | `duration`, `moveMultiplier` | Flight |
+| `gravityWell` | A circle `distance` ahead: enemy shots that enter are swallowed. Moves nobody. `returns`: as it closes, each swallowed shot flies back the way it came, from where it went in, as the caster's, with a fresh range. | None (it opens at once) | `radius`, `duration` | Pleat, Return to Sender |
+| `scurry` | A fast ground dash that slips past champions. `trail`: zones left on the way. `shoves`: it shoves enemies and the orb aside instead, and sends crates off; neither stops it. `held`: the cursor gives the way, and it slides while the key is held. | None | `minRange`, `maxRange`, `duration`, `companionCarry` | Side Scuttle, Belly Slide |
+| `recoil` | A cone toward the aim, and the caster is thrown `distance` back along the ground: it stops at anything solid and slips past champions. A mobility: a root or a ground forbids it. `reloads`: the drum is full again. `kicksCompanion`: its mine in the cone is kicked on. | The cone and the way back | `duration`, `cone` | Kickback |
+| `roll` | Spins on the spot for `windup`, then rolls to the aim point as it is then; the cooldown is paid at the press. The first enemy in the way takes `onHit`, thrown on, and the roll ends. Under `guard` throughout; a stun or a shove ends it. `launchCompanion`: rolling into its companion lying as cover sends it on ahead. | The path, following the cursor | `minRange`, `maxRange`, `duration` | Tumble |
+| `bristle` | A stance with a side: a direct hit from inside the arc takes `reduction` less off and is answered with a volley, once per `interval`. Ground strikes, burns, zones and slams are not turned. No attack or cast; walks and turns slowly; C drops it. | The guarded arc, thinning out | `duration`, `moveMultiplier`, `halfAngleDeg`, `turnRateDeg`, `retaliate` | Bristle, Barbed Bristle |
+| `buff` | Statuses on the caster and allies within `radius`, after a `cleanse` if set. `spendsMagazine`: every round left is spent, each status lasting `perRound` seconds a round. A buff may block its caster's buttons only as a priced ultimate (`PRICED_BUFFS` in `content.test.ts`). | None | `status` | Overwind, Allegro, Blubber, Frenzy |
+| `veil` | Unseen by enemies unless one is within `revealRange`; walks faster; the next empowered strike is ready. Another ability or a direct hit ends it; the cloud where it began stays visible. `ambush`: what that strike lands instead. | None | `duration`, `moveMultiplier`, `empowerDuration` | Broth Steam, Pepper Ambush |
+| `switch` | Trades places at once with the caster's double that shoots and stands nearest the cursor. With none out: a blink of `maxRange` that leaves a still image for `image` seconds. A mobility. | None shown to the other team | - | Switch |
+| `fakeOut` | A stance only its own team sees: the next direct hit lands on nobody. With a double out, the caster stands where it stood and the double pops; with none, it steps `step` toward its aim under a veil. `cloud`: statuses round the pop. | Its own team only | `duration`, `moveMultiplier`, `veil` | Fake Out, Double Bluff |
+| `mirrors` | `count` places on a ring round the cursor's point at the press. When the wind-up ends the caster stands at the place nearest its cursor and doubles fill the rest (`damage`: their share); a place inside something solid is skipped. Meanwhile a switch is back after `switchCooldown`. | The ring and a spot at each place; the caster's own for its team only | `maxRange`, `radius`, `duration` | Hall of Mirrors |
+| `melt` | Sinks into a puddle: invulnerable (unless `invulnerable: false`), slipping past champions, doing nothing else; then rises, and enemies in `radius` take `onRise`. `companionRise`: it rises beside its companion. `frees`: going under throws off a slow, a root, a ground. `recastAfter`: its button again rises at once. Faster than a walk, it is a mobility. | No wind-up; the rise's area fills while it is down | `duration`, `moveMultiplier`, `invulnerable` | Melt |
+| `effigy` | Raises a solid effigy of the enemy champion nearest the aim that its side sees within `range` (with nobody, it does not start). Its side's hits on it land on the victim (`share` of the damage, the statuses, the shove); anybody else's only break it. [ADR 0033](adr/0033-effigy-forwarded-hits.md). | Where it will rise, and a mark on its victim | `distance`, `duration`, `hp`, `radius`, `cover` | Effigy |
+| `foldOver` | A crease through a point; after `delay`, every enemy champion on the ground within `depth` beyond it takes `onHit` and is put at its mirror image across the line (inside something solid: the nearest free place, and a slam or a bump as a shove would end). Allies, companions and the orb are not moved. | The crease, its far side shaded and filling, an arrow across | `maxRange`, `halfLength` | Fold Over |
+| `companionCommand` | Summons the companion and sends it to the aim point; what it does is its `CompanionDef.command` ([GAME_DESIGN.md "R"](GAME_DESIGN.md#r)). | The command's own | - | Wisp, Hound, Double |
+| `maw` | A stance with a side: an enemy shot from inside the arc is swallowed into the mouth (the first ends it; with `every`, all). A blow that is not a shot, from inside the arc, is negated and its dealer gets `punish`. No attack or cast; not while the mouth is full. | The arc, thinning out | `duration`, `moveMultiplier`, `halfAngleDeg`, `reach` | Open Wide, Wide Open |
+| `gulp` | Every champion in the cone, friend and foe, is inside the caster for up to `hold`; he swells, is unstoppable and cannot cast. Each tick enemies inside take `enemyTick`, allies get `allyTick`. The button again, or the time, throws the enemies out along the aim (`release`) and sets the allies down (`allyRelease`); `cough` damage taken lets everyone out with nothing more. | The cone | `range`, `halfAngleDeg`, `swell`, `moveMultiplier`, `tickInterval` | Big Gulp |
+| `spit` | The basic attack while the mouth is full (`Champion.mouth.spit`). A caught shot flies on as the spitter's (several: a fan); a crate is thrown; an ally is thrown and lands without a blow; the companion flies as a shot of its own. | A strip to its reach | `spreadDeg`, `crateSpeed`, `ally`, `companion` | Spit Out |
+| `encore` | A shot allies catch; anything solid stops it. The first allied champion it reaches, or its caster's own fork, gets back the button (RMB, Space, Q or E) it used last that is still on cooldown. `onEnemy`: the first enemy reached takes a hit instead. Nothing to give back: `emptyCooldown`. | A line | `speed`, `range`, `radius`, `visual` | Encore |
+| `slowDome` | A circle at the aim point: enemy shots inside fly at `shotSpeed` of their speed, and every `tickInterval` it puts `status` on the enemy champions inside (not a hit). It blocks nothing and hurts nobody. | Its circle | `maxRange`, `radius`, `duration` | Fermata |
+| `rewind` | The caster and every living ally within `radius` go back to where they stood `seconds` ago, and to the health and heal cap they had then if that was more; control and debuffs fall off. Energy and cooldowns are not given back. [ADR 0032](adr/0032-history-in-match-state.md). | Its circle, and a line from each champion to where it will stand | `sampleInterval` | Da Capo |
+| `heave` | The nearest movable enemy champion in the cone is held overhead for `hold`, helpless, while the carrier is unstoppable. Then it is thrown along the carrier's aim as it is then (`onHit`'s knockback, a slam like any shove). The sweep bats the orb and crates; a miss still costs the energy. | The cone, then the throw's path, filling as the hold runs out | `range`, `halfAngleDeg`, `moveMultiplier` | Heave-Ho |
+
+### Options on a kind
+
+What a designer adds to a kind, rather than a kind of its own.
+
+**On a projectile** (`ProjectileAbility`):
+
+| Option | What it does | Example |
+|---|---|---|
+| `fan` | Several shots from one press, `spreadDeg` apart, one along the aim: a shotgun, all round a ring. `onePerTarget`: a unit is hit by one shot of the volley, thrown away from where it was fired. One line per shot is drawn. | Quill Spray, Quillburst, Swarm |
+| `burst` | A volley of `count` shots `interval` apart, each at the cursor as it is then. Nothing else starts until it is out; a stun or a shove cuts it short. `last`: what the last shot lands. | Moonshard, Drumfire |
+| `magazine` | Fired from a drum of `rounds`. The last round puts the champion under `reload`; left alone for `idle` with rounds missing, it is topped up. The rounds left are shown to everyone. `damage`: a number per round, hotter as it empties. `unload` (with a fan): one press fires every round left. | Six-Shooter, Fanfire |
+| `pierce` | Goes through up to `count` units, crates and wood barriers, each taking `damageLoss` off the next hit. Stone, concrete, raised walls and the arena wall stop it. | Longshot |
+| `kindled` | What the shot becomes after crossing its owner's firewall. | Fire Bolt, Fireball |
+| `hook` | With `OnHit.pull`: the first enemy hit is dragged to `stopDistance` in front of the caster; a crate is yanked to his feet, the orb pulled in. | Harpoon |
+| `throughCompanion` | What the shot does at its owner's companion: `split` (into shards), `spill`, `feed`, `stamp`, `ring`, `nudge`, `detonate`, `fling` (hooks it as cover and swings it round the caster), `pullCaster` (unused). | Fireball, Mothdust, Hex Candle, Note, Harpoon |
+| `throughAlly` | Passes through an allied champion and puts these statuses on it, once a shot. | Mothdust |
+| `allyCooldown` | Passes through an allied champion and moves its running cooldowns on RMB, Space, Q and E forward this many seconds. | Note |
+| `tongue` | Ends at the aim point with a line back to the mouth. An enemy takes its hit; a crate, its own companion or the ally nearest its tip (within `allyRadius`) is swallowed. Not while the mouth is full. | Tongue |
+| `tether` | Sticks to the first thing it meets. Something tall: the caster is pulled to it and perches for up to `perch`. An enemy: its hit, and the caster is pulled to it. `landed`: statuses when that brings it down. | Dragline |
+| `companionEcho` | Its companion, if it lies as cover, fires a volley of its own from there at the same moment. | Quillburst |
+
+**On a hit** (`OnHit`):
+
+| Option | What it does | Example |
+|---|---|---|
+| `knockback` | A shove ("Knockback and the slam" below): `distance`, `duration`, `slamStun`, `slamDamage`, `toward` (a tug back toward the source), `falloff` (full up close, down to `min` far off), `over` (thrown through the source to land behind it, always strong). | Long Quill, Fanfire, Pinch Toss, Keelhaul |
+| `pull` | Drags the target to `stopDistance` from the source. A pull does not slam, unless `slamsIntoCompanion`: a drag that runs into the puller's own companion lying as cover is a slam there. | Harpoon, Gaff's combo |
+| `prolongs` | A status the target already has runs longer, never past its first length. | Fire Bolt |
+| `cutsCooldown` | Off an enemy champion, the dealer waits less for one of its buttons. | Cleave |
+| `healsCaster` | Off an enemy champion, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
+| `barbs`, `light` | Stacks of `quills` or `light` on the target. | Hystrix's hits, Moonshard |
+| `ring` | Raises a ring round the target for as long as its `ringed` lasts, a wall to it alone of the given `body`. | Moonring |
+| `sendsCompanion` | Points the champion's hunting companion at whoever it hits. | Axe Throw, Counter |
+| `feedsDoom`, `fillsDoom`, `snuffsDoom` | Feed the same champion's doom, fill it at once, or set it off now. | Drip, Wax Seal, Melt's rise |
+
+A combo and a charge also live on a kind: `ConeAbility.combo` (every `every`-th swing in a row, hit or miss, lands the
+combo's on-hit; more than `window` seconds without a swing starts the count over: Rosmar's Gaff) and
+`SmashAbility.charges` (every `every` seconds the caster is empowered for `hold`; a blow pressed while empowered lands
+empowered: Cairn's Maul). A basic attack whose next blow is the heavy one has its slot ringed in gold.
+
+### The candle
+
+A `doom` whose spec has `drain` (Tenebra's Hex Candle, Short Wick, Wax Seal). When it goes off, its damage lands and
+the champion that put it on heals that share of it (nothing while that champion is dead). A cleanse puts it out. It
+**can be outlived**, as in Battlerite: if its bearer is invulnerable or immaterial as it goes off (a brace, Melt, a
+leap in the air, a blink fading out), it deals nothing and heals nobody. Setting it off early (`snuffsDoom`) is the
+answer. It is drawn as a candle over the head that shortens with its time, its flame bigger with every feed.
+
+### A mouth, and being inside
+
+A champion can have a **mouth** (`Champion.mouth`; Chanchu; [ADR 0031](adr/0031-inside-another-unit.md)). It holds one
+thing at a time for up to `hold` seconds: a shot an open maw caught, a crate or his own companion his tongue reached,
+or an allied champion at the tongue's tip (`allyHold` at most; the ally leaves early with its own mobility key). While
+it is full the basic attack is Spit Out, and what would fill it again (the tongue, the maw) is struck through on the
+HUD. What runs out of time is dropped in front of him: an ally steps out, a crate drops, a shot is gone, the companion
+rides him. Everyone sees what he holds: the cheeks puff, and a token over his head shows the thing.
+
+A unit that is swallowed is **inside** its holder: alive, carried along, and off the field for everything. No hit,
+status, shove, zone, shard or dais reaches it; it is no eye for the fog; bots do not aim at it; it can press nothing
+but its way out. The orb cannot be swallowed.
+
+## Status effects
+
+Every timed condition a unit can be under is a **status**, one row in `packages/content/src/statuses.ts`
+([ADR 0009](adr/0009-status-system.md), [ADR 0014](adr/0014-status-modifiers-and-hooks.md)). Forced movement (a
+knockback, a pull) is not a status: it is a movement with a direction, on `OnHit`.
+
+| Status | Tag (rank) | Category | Stacking | What it does | Used by |
+|---|---|---|---|---|---|
+| `stun` | STUN (4) | control | longest | No walking, turning, abilities or basic attack; interrupts | Meteor, Counter's punish, Pounce off a wall, Fold Over, the Snuffer's circle, slams |
+| `sleep` | SLEEP (4) | control | longest | A stun that any damage ends, a burn's tick included; the hit that put it on does not | Lullaby |
+| `fear` | FEAR (4) | control | longest | Walks away from the champion that put it on; no abilities, basic attack or aiming. Champions only | Eyespots |
+| `lure` | LURE (4) | control | longest | Walks toward the champion that put it on (to its double, if one is out) and stops there; no abilities, basic attack or aiming. Champions only | Lure |
+| `bubble` | BUBBLE (4) | control | longest | A stun with a shield on the victim: the bubble takes the next `amount` damage. It ends when that is beaten off or its time is up. Champions only | the Tadpole spat at an enemy |
+| `root` | ROOT (3) | control | longest | No walking and no mobility; can still cast. Does not interrupt | the Hound, Maul's heavy blow, Quill Rain, Wire Net, Open Wide's punish, Melt's rise |
+| `silence` | MUTE (3) | control | longest | No abilities; the basic attack and walking still work. Interrupts an ability's wind-up and a channel that can be stopped. Champions only | Jinx (what a fizzled press ends in) |
+| `disarm` | DISARM (3) | control | longest | No basic attack (a companion cannot bite or shoot); interrupts a basic attack's wind-up | unused |
+| `ground` | GROUND (3) | control | longest | No mobility; walks, attacks and casts. Does not interrupt. Champions only | Bog, Tangle |
+| `adrift` | ADRIFT (3) | control | longest | No walking and no mobility; every shove, tug and drag carries it `amount` further | unused |
+| `ringed` | RING (3) | control | longest | No mobility, and held in the ring its hit raised: a wall to it alone. A drag stops at the edge; a shove into the edge ends as a shove into that body. Champions only | Moonring |
+| `frog` | FROG (3) | control | replace | A polymorph: no abilities and no basic attack; it walks. Interrupts. Ends once its bearer has taken `amount` damage, or with its time. Champions only | Paper Frog |
+| `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, zones, rifts, a bump |
+| `burn` | BURN (1) | debuff | most | `amount` damage a second in 0.5 s ticks; does not give a veil away. Champions only | Pyra's shots, Firewall and Wisp; Gochu's Tteokbokki, trail, Crab Ramen and Kimchi Jar; hot stone |
+| `revealed` | REVEAL (2) | debuff | longest | Seen through the fog and through a veil | the Hound |
+| `light` | LIGHT (2) | debuff | replace | Stacks (`OnHit.light`): each carries anybody's shove, tug or drag 10% further (`rules.displacement.lightPerStack`). Motes circle the head. Champions only | Moonshard |
+| `quills` | QUILL (2) | debuff | replace | Stacks (`OnHit.barbs`). The next slam or bump the same champion causes drives them all in: more damage and stun per stack, and they are spent. Champions only | every hit of Hystrix's |
+| `blind` | BLIND (3) | debuff | replace | Its own eyes see no further than `amount` metres; its team's other eyes see as ever | Flit, Pepper Ambush, Double Bluff |
+| `weaken` | WEAK (3) | debuff | strongest | Its direct hits take `amount` less off | Wingbeat |
+| `doom` | DOOM (2) | debuff | strongest | When its time runs out, `amount` damage, credited to whoever put it on. Cleansed in time or outlived, nothing ("The candle" above). Champions only | Hex Candle, Short Wick, Wax Seal |
+| `jinx` | JINX (3) | debuff | replace | The next ability its bearer starts (not the basic attack) does not happen: the button goes on the jinx's cooldown, the bearer is silenced, the jinx is spent. Blocks nothing itself. Champions only | Jinx |
+| `lento` | LENTO (2) | debuff | strongest | Every cooldown runs `amount` slower. Holds nobody, so a cleanse takes it off. Champions only | Fermata |
+| `haste` | HASTE (1) | buff | strongest | Move speed × (1 + `amount`) | Overwind, Flutter, Allegro, Presto |
+| `regen` | REGEN (1) | buff | most | Heals `amount` a second in ticks, up to the heal cap. Champions only | Mothdust and Swarm through an ally, the Lantern Moth's light, Vigil, Big Gulp, Blubber |
+| `tempo` | TEMPO (1) | buff | strongest | Every cooldown runs `amount` faster, the basic attack's and the command's too. Champions only | the Fork's hum, Presto |
+| `shield` | none (0) | buff | replace | Absorbs `amount` damage. Not held back by the heal cap. Champions only | Flame Shield, Stoneskin, Repulse, Side Scuttle, Wingbeat, Switch, Pleat, Allegro, Presto, Spit Out, Big Gulp |
+| `empowered` | POWER (2) | buff | replace | The next strike with `empoweredOnHit` uses it. Champions only | Counter, Backflip, Broth Steam, Stoneskin, Maul's charge, Dragline and Pounce landings, Frenzy |
+| `unstoppable` | STEADY (3) | buff | longest | Ignores all control, knockback and pull | Big Gulp, Heave-Ho; Whirlwind, Landslide and Stoneskin give the same as actions |
+| `invulnerable` | IMMUNE (3) | buff | longest | No damage, no control, no debuffs | Melt; a brace counts as it |
+| `guard` | GUARD (3) | buff | strongest | Every hit takes `amount` less off. Not control: a shove still shoves, a slam still stuns | Tumble, Blubber |
+| `frenzy` | FRENZY (3) | buff | longest | Move speed × (1 + `amount`); no button of its own but the basic attack; keeps `empowered` on; sees every enemy champion through fog, grass and veil, while its own screen is a blood haze. Champions only | Frenzy |
+| `counter` | PARRY (3) | stance | replace | The next direct hit is negated and punished | Counter, Wax Seal, Backflip |
+| `veil` | HIDDEN (2) | stance | replace | Unseen beyond the ability's reveal range | Broth Steam, Pepper Ambush, Fake Out's step |
+| `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); no abilities or basic attack | Flight |
+| `bristle` | SPINES (3) | stance | replace | Direct hits from inside the arc take its `reduction` less off and are answered; no attack or cast | Bristle, Barbed Bristle |
+| `reload` | RELOAD (3) | stance | replace | The drum is empty and filling: no basic attack. Nothing ends it early but a recoil that `reloads`: no cleanse, no immunity | Six-Shooter, Fanfire |
+| `perch` | PERCH (2) | stance | replace | Up on what it clings to: cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do. On something that cuts sight it sees, and is seen from, both sides. The basic attack's button drops it, a leap leaves from it | Dragline, Pounce onto a stake |
+
+The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet approved.
+
+### Rules
+
+- **Categories decide immunity.** Control is ignored by an unstoppable unit (the status, a brace, an unstoppable
+  channel or charge); debuffs only by an invulnerable one; buffs and stances always take. A cleanse removes control
+  and debuffs.
+- **Stacking.** *longest* keeps the longer duration. *strongest* keeps whichever is stronger at this moment, so a light
+  snare never replaces a heavy slow; of two equal, the longer. *most* keeps the one with more left to give (`amount` ×
+  seconds left) and never resets the clock of its ticks: a small burn never puts a big one out, and a puddle that puts
+  its burn on every tick keeps it ticking on time. *replace* overwrites.
+- **What a status blocks** is data (`blocks`: move, mobility, abilities, basic, turn). An `interrupts` status also stops
+  what it blocks that is already under way: a wind-up in a blocked slot, a ground dash, a channel that can be stopped.
+  A root does not interrupt: a mobility wind-up started before it still goes off. Forced movement cancels any cast in
+  progress.
+- **What a row can say beyond blocking** ([ADR 0014](adr/0014-status-modifiers-and-hooks.md)): `modifies` (move
+  speed, damage taken or dealt, displacement, cooldown rate, "less" or "more" by `amount`; statuses on the same number
+  multiply), `keeps`, `seesEnemies`, `breaksOnDamage`, `breaksAfterDamage`, `onExpire`, `walks`, `periodic`. A new
+  status of that sort is a row.
+- **Damage reduction**: `guard` cuts every hit, a bristle cuts direct hits from inside its arc, and the two do not
+  multiply (the stronger counts). It comes before a shield. Reduction is always a visible, timed status, never a stat.
+- **Stacks** (`light`, `quills`) belong to the champion whose hits left them; another champion's replace them.
+- **Stances** come only with their own ability kind (`reload` with a magazine); content cannot put one on a hit or a
+  buff (`content.test.ts`).
+- **Companions** can be under stun, root, disarm, slow, adrift, sleep, revealed, blind, weaken, haste, unstoppable,
+  invulnerable and guard, and nothing else.
+- **Battlerite's control** ([BATTLERITE_REFERENCE.md](BATTLERITE_REFERENCE.md)): its incapacitate is our `sleep`, its
+  panic our `fear` (ours does not break on damage), its petrify our `bubble`, its polymorph our `frog`, its spell block
+  close to our `jinx`, its time bomb our `doom`. Not here yet: a knock-up, a slow that grows into a freeze, a debuff
+  that makes a unit take more damage.
+
+### How a status reads
+
+How a status shows is data too (`label`, `color`, `rank`, `mote`); a new status needs no client code.
+
+- **One slot.** Under a status, the line over a unit's health bar is the status's tag in place of its name: one word
+  in capitals in the status's colour, over a thin bar that runs down with it. A knockback or a pull has no tag.
+- **Who gets the slot**: the highest rank, and among equals the one that ends soonest, so a 0.6 s slow shows over a 3 s
+  burn and then gives the slot back. Rank 4: the unit can do nothing of its own (`content.test.ts` holds it to the
+  control that blocks abilities, the basic attack and the walk). Rank 3: what the unit can do, or what hitting it does,
+  is different right now; any control that blocks something is 3 at least. Rank 2: worth knowing while nothing of
+  rank 3 is on. Rank 1: what lingers. Rank 0: no tag; a shield is a white stretch on the health bar.
+- **The tag is one bare word** of at most 6 letters (`LABEL_MAX_LETTERS`; 7 only where there is no shorter word,
+  listed in `content.test.ts`): STUN, not STUNNED. No two statuses share a word or a colour. An action that gives an
+  immunity reads as that immunity: a brace is IMMUNE.
+- **What does not get the slot shows on the model**: its own drawing (flames for a burn) or motes in its colour where
+  its `mote` says; `statusMotes.test.ts` holds every status to one or the other.
+- **A button a status forbids is struck through** on the HUD in that status's colour.
+- **A status on your own champion tints the screen** (the setting "Status on screen"): a vignette in its colour, one at
+  a time by the rule of the tag, with a camera sway for a stun and the like. Only a blind covers the view, dark
+  outside the circle it leaves. A slow and a burn draw nothing.
+
+## Knockback and the slam
+
+Moving the enemy is one of the game's mechanics, beside the objectives, the companions and the arena's hazards. In
+Battlerite a wall stun belongs to a few champions; here it is a rule of the arena: every **strong** shove, from every
+champion, into anything hard is a slam, a short stun and a follow-up. Wood gives: into it, a strong shove is a bump. A
+weak shove is only stopped ([ADR 0029](adr/0029-wood-gives.md), [ADR 0041](adr/0041-solid-bodies-and-strong-shoves.md)).
+
+- **Strong and weak.** A shove of fewer than `rules.impact.minShove` metres (2.25) is weak: what it runs into only
+  stops it, takes nothing, and is not sent off. The line is the distance the ability gives (after a `falloff`), not
+  what light, adrift or the floor make of it. A description says a weak shove `{light}`. What carries or throws a body
+  is always strong: a charge's carry, a throw over the thrower (`knockback.over`).
+- **Every solid thing says what it is made of** (its `Body`): a row of `OBSTACLES` for an obstacle kind, `ARENA_WALL`
+  for the arena wall, `CompanionDef.cover` for what an R leaves lying, `EffigyAbility.cover` for an effigy.
+  `BODY_IMPACT` turns that into the outcome: hard is a slam, soft a bump, springy a bounce.
+- **Touching two things at once**, the one the body is deepest into decides; of equals, the harder.
+
+| A strong shove into… | Result |
+|---|---|
+| Something hard: stone, concrete, a raised wall, a stake, a furrow, the arena wall | **Slam**: 0.6 s stun + 10 damage (`rules.slam`), unless the shove names its own (`slamStun`, `slamDamage`; a charge's `carry`) |
+| A spiked wall | A slam, +15 damage (`rules.spikes`) |
+| A companion lying as cover (Boulder, Kimchi Jar, Hoglet, Anchor) or an effigy | A slam: all are hard. The Hoglet is spiked: +15 |
+| Something soft: a wood barrier, a crate, a hedge | **Bump**: no stun, a fading 60% slow over 0.6 s + 5 damage (`rules.bump`). A crate flies on |
+| A bumper | **Bounce**: thrown back off it (`rules.bumper`) |
+| Anything solid, with a weak shove (under 2.25 m) | Stopped there, and nothing else |
+| An erupting rift ([ARENAS.md "Arenas"](ARENAS.md#arenas)) | 8 damage every 0.3 s while they stand on it; a slam into the pillar behind holds them there |
+| Outside the sudden-death zone ([ARENAS.md "Sudden death"](ARENAS.md#sudden-death)) | 5 damage every 0.5 s until they walk back; past the void, 25 |
+| A delayed area, theirs or yours | They take the blast they were dodging |
+
+Slam or bump, what the body hits takes 20 damage if it can break, and a crate is sent off the way the body was going,
+credited to the shover (`rules.impact`). Hystrix's quills are driven in by either.
+
+Rules that keep it fair:
+
+- **A kit can move an enemy** at least once (a knockback or a pull, its own or its companion's; an EX counts), and
+  every kit has an answer: a mobility on Space and a defence on Q. `content.test.ts` checks the first half and names
+  the exceptions with their reason: Atrax (he throws himself, not the enemy) and Tenebra (a hexer who moves nobody: she
+  holds them for someone else's wall).
+- **Whatever shoves a champion shoves the orb and the crates too**: every ability, EX and companion blow that can throw
+  an enemy moves the orb and sends a crate it touches flying (`cratePush`). `packages/sim/src/shoveRule.test.ts` casts
+  each at the orb and at a crate and names the exceptions: a blow that only answers being struck (Counter, Barbed
+  Bristle), what throws only whom it swallowed (Big Gulp), commands that shove when launched or rung (the Hoglet, the
+  Fork, tested on their own), and the Harpoon, whose catch is a drag. Pulls are not held to it.
+- **Shoves are telegraphed** like every attack: a wind-up, a shape on the ground, a sound. `content.test.ts` holds it:
+  a charge has a wind-up, a roll spins up first, and the only shove allowed without warning is a short one (3.5 m at
+  most) on the defensive Q.
+- **There is no weight** ([ADR 0052](adr/0052-no-speed-or-weight-stats.md)): a shove moves every champion the distance
+  on the ability. Only `light`, `adrift` and the floor change it, and light and adrift together never carry it more
+  than half as far again (`rules.displacement.cap`). `unstoppable` ignores knockback and pull.
+- **Forced movement cancels a cast in progress**, so a shove is also an interrupt.
+- **Typical distance is 3–4.5 m**: enough to reach a wall that was within reach, not enough to cross the arena.
+- **Arenas are built for it**: something to be pushed into stands within about 6 m of where fights happen; in the
+  middle it may be wood, for bumps, with the stone for slams on the edges ([ARENAS.md "The stone arena"](ARENAS.md#the-stone-arena)).
+- **There is no slam cue.** Whether the wall is close enough is the player's read; nothing on the screen forecasts it.
+
+## Immaterial frames
+
+As Battlerite has them ([ADR 0047](adr/0047-immaterial-frames.md)): for part of a way out, its champion is not there
+to be hit. A shot flies through it to whoever stands behind; a blow, a blast or a ground strike misses it; nothing hurts
+it (a burn's tick, a zone, a doom going off); no debuff, control, shove, pull or catch takes hold. Its own side's help
+still lands. It is not a status: it is read off the action in progress.
+
+- **Who gets them**: a champion high in the air (a leap), gone (a blink, a switch) or only getting away (a dash that
+  touches nobody). **A move whose body is the blow keeps its body**: a charge that catches (Ram), a roll into an enemy
+  (Tumble, which has its guard instead), a slide that shoves (Belly Slide). **A long one has its own rules**: Flight
+  cannot be shoved; Melt is invulnerable under the floor, too long for frames.
+- **The ends can be hit.** The frames are a phase less a moment at each end (`immaterial: { phase, skipStart, skipEnd }`
+  on the ability): `travel`, the way itself less its take-off and landing; `windup`, for a way that takes no time, the
+  wind-up less its first moment, over which the champion fades out (a stun in that first moment still stops a blink).
+- **Now** (seconds immaterial, from the data): Grakk's Leap 0.35, Chanchu's Belly Flop 0.35, Atrax's Pounce 0.24 (each
+  of its two leaps), Trill's Flutter 0.3; Pyra's Blink, Phalena's Flit and Senba's Slip 0.15 of their 0.2 s wind-up,
+  Jana's Switch 0.1 of its 0.15 s; Jana's Double's split 0.16; Gochu's Side Scuttle up to 0.18; Tala's Kickback 0.15
+  of the slide back (the blast ahead comes before it).
+- **Said and shown**: the description says `*Immaterial*` (Russian `*бесплотен*`, `*бесплотна*`), and
+  `content.test.ts` holds the word and the data together. The model fades out over a blink's wind-up and is
+  see-through on a dash, for both sides; a leap is up in the air, which says it. A doom outlived goes out as a thread
+  of smoke.
+- **Which kinds can have them**: blink, switch, leap, dash, scurry, recoil, and a command's split
+  (`IMMATERIAL_PHASES` in `packages/content/src/immaterial.ts`). How code that hits or hurts follows them is in
+  CLAUDE.md and the ADR.

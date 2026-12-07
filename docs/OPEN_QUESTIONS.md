@@ -1,0 +1,137 @@
+# Open questions and bot runs
+
+How to read the headless bot runs, what the last batch showed, and the design questions still open. Bot batches and
+the smoke run are run only when the user asks for one (CLAUDE.md rule 6).
+
+## How to read a bot batch
+
+A batch (`pnpm sim:batch`) is a smoke test for strong skews, not a measurement of balance. People play nothing like
+the bots: a bot aims almost perfectly, kites without a mistake, never baits, does not play walls the way a person
+does and repeats one plan. So a small edge becomes a lopsided win rate, and a hard counter between bots may not exist
+between people.
+
+- **Only strong skews mean anything**: a pairing at about 80% or more (20% or less) that shows on every arena run; a
+  number at or near zero (a mechanic nobody uses); a number several times off its neighbours (round length, damage
+  dealt). Everything else is noise or bot behaviour: 40 matches a pairing is ±15 points by itself.
+- A strong skew is a reason to look at the kit and to play it, not a number to tune toward. Never tune toward 50% in
+  a batch, and never justify a small number change with one.
+- Batch win rates do not rank champions. What people do with a kit decides that.
+- Write down only the newest batch's strong skews here, with its date, arena, difficulty and match count.
+
+## The cross-kit smoke run
+
+`pnpm sim:smoke` (`scripts/kit-smoke.ts`) is not a batch: it reads no win rate and tunes nothing. Hard bots play 2v2
+matches in which the kits meet as allies and as enemies, and every match is watched for what a kit's own tests do not
+see:
+
+- a thrown error, or a number that is not a number;
+- a unit left inside a holder that is dead or gone;
+- a champion that stays in one state (inside, carried, perched, melted, mid-leap, mid-cast…) far longer than any kit
+  keeps it there;
+- a match that does not repeat when one copy of it goes through a JSON round trip halfway (what a snapshot does).
+
+It also counts the events of the newer mechanics. **A count at or near zero means the bots never got there, and the
+run says nothing about that mechanic.**
+
+The last run (3 December 2026, 105 matches, hard bots) found no problem, but it predates wood that gives
+([ADR 0029](adr/0029-wood-gives.md)), an EX's own cooldown and match-scoped input
+([ADR 0030](adr/0030-match-scoped-player-input.md)); a rerun would be worth it.
+
+## The last bot batch
+
+**4 December 2026**, commits ef55d80 and 190fef5. Normal bots, 40 matches a pairing, the Stone Arena and the Forge.
+Overall win rates run from 24% to 79%; 99 pairings at 80% or more, both arenas counted. Rounds last 30.9 s and 30.0 s
+on average, and 44% and 39% of them reach sudden death. Strong skews (Stone Arena / Forge):
+
+- **Grakk** is on top (79% / 78%) and beats Rosmar, Tenebra, Senba and Atrax 95–98%.
+- **Gochu** beats Tenebra, Trill and Senba 95–98%; **Atrax** beats Trill 98%.
+- **The bottom**: Rosmar 24% / 23%, Tenebra 28% / 26%, Chanchu 28% / 35%. The ranged kits without a shield or a heal
+  of their own lose to the divers.
+
+## Open questions
+
+### The match
+
+- **First to three.** A match is three to five rounds, each followed by the round's end and a countdown. Is that
+  still "a few minutes from a link", and does a 0:2 start leave the third round worth playing?
+- **Round length.** A game about position needs rounds long enough for position to matter (30–60 s). If rounds are a
+  burst race once people dodge, raise health or lower damage across the board rather than adding a mechanic.
+- **Is the slam enough of a payoff** (0.6 s stun and 10 damage by default)? It decides nothing alone; it buys the
+  follow-up. Levers if it is too little: the stun, the slam's damage, more spiked walls.
+- **Basic attacks do not slow.** Can melee still stay on a ranged foe, and can ranged still keep melee off? Is a 1 s
+  cancel cooldown the right price for a feint?
+- **No bar at the bottom of the screen.** The player's own health is over the champion and in a frame in the corner,
+  where the eyes are in a fight; a red edge at a quarter of health and the cost plates over the slots back it up.
+  With the enemy's energy hidden, is their ultimate a fair surprise or an unreadable one (its wind-up and
+  announcement are the tell)?
+- **The heal cap.** Is a margin of 40 right for 170–240 health? With a healer in the game, the healable part of the
+  bar needs a tint of its own, or the cap cannot be seen.
+
+### Energy and objectives
+
+The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have had no playtest yet.
+
+- **Fewer companions and EX?** Energy comes from damage, healing and the dais, not over time. The companion is half
+  the game's identity: if commands get rare, raise `perDamage` or the start, not a trickle.
+- **The first quarter** (a round starts at 25 energy): is a companion on the first second right for every kit, or
+  does it make an opening move nobody can avoid?
+- **Does the dais favour a kit?** A ranged kit shoots into it from cover, a melee kit has to stand in it; but
+  contesting it only takes a step onto its edge. Watch who actually ends up charging.
+- **Is 3 energy a second the right pull?** A landed basic attack is about 6 energy, so the dais matters in the lulls,
+  not in the exchanges: 25 energy for 8 s alone on it. It should start fights, not decide them.
+- **Do the shards bring a round back, or only stretch it?** Levers: the amounts (10 health, 10 energy), the respawn
+  (20 s), when they first appear (10 s), a third pair on the flanks. A shard is left lying by whoever cannot use all
+  of it: does anyone notice, and does it feel fair to the side that is ahead?
+- **The dais's lit edge shows through the fog** who holds it. Is that knowledge too cheap?
+- **The EX and the companion command** cost the same quarter of the bar. Does one of the two go unused (lever: a
+  cheaper or free command)?
+- **Companions are summoned, not kept.** Does a companion on the field for a few seconds per 25 energy still feel like
+  *your* companion, or like one more ability with a model?
+- **More to fight over**, not built: energy for damage taken (a revenge meter); the loser of a round starting the next
+  with more energy; a crate that drops a shard when it breaks; an arena with two daises on the flanks.
+- **The orb as a ball.** It is shoved 1.5× as far as a champion and rams for 10: should an arena be built around it
+  (a goal, a bumper ring)?
+
+### Kits
+
+- **What two kits do to each other is tested only where reviews looked** (`packages/sim/src/crossKit.test.ts`).
+  Portals and gates with a swallowed, carried or perched unit, a Double through a gate, a Da Capo on a carried ally:
+  untested. The smoke run finding nothing there is not the same as a test: a bot walks into a gate only by accident.
+- **EX abilities.** Is one a champion enough, and which button should a second one go on? Is Shift, under the little
+  finger next to WASD, comfortable together with Space and Q? **Shift + RMB opens Firefox's own context menu**
+  (Firefox does not let a page cancel it with Shift held): the modifier has to change, become rebindable or get a
+  second key before the game is played in Firefox.
+- **Seven buttons plus Shift**: is it still a game picked up in fifteen seconds? Do two control buttons back to back
+  hold an enemy too long?
+- **Readability, to look at with people**: three timers on one enemy (Tenebra), a Double the enemy is meant to mistake
+  (Jana), a shot leaving a gate with no wind-up of its own (Senba), a wall perch drawn beside the wall rather than on
+  it (Atrax). The colours of the newer statuses were assigned to be told apart, not approved.
+- **2v2**: a Colosseum or a Maelstrom catches two. Should allies' walls block allies?
+- **More companions per champion**: chosen before the match, or swapped mid-match?
+
+### Arenas
+
+- **Slam density.** The Stone Arena's middle gives bumps (hedges, barriers) rather than slams: is something hard
+  within reach often enough there, and too often on the Forge (a pillar at the end of each trough)?
+- **Wood barriers** break at 60 HP ([ADR 0016](adr/0016-wood-breaks.md)): is that six basic attacks too many or too
+  few, do they go in the first exchange every round, and should a slam into one (20) be what opens it?
+- **Crates are ammunition that runs out** (40 HP, no respawn, four to six an arena): more crates, or a crate drop
+  during the round?
+- **The Forge.** Rifts rest 4 s, warn for 1.5 s, erupt for 0.9 s, 8 damage every 0.3 s: pressure or noise? Are the
+  pillars beside them too strong an anvil? Bots step off a rift but do not shove an enemy onto one.
+- **Which lab mechanic gets the next arena?** Not yet on any arena: bumpers, powder barrels, jump pads, mud,
+  conveyors. One at a time, each as an answer to "what happens when a body is thrown here".
+- Should an unused piece come back as a hazard rather than a rule: a pit as one arena's edge, with a fall that costs
+  health and a respawn at the rim instead of the round?
+
+### Online
+
+- 2v2 online is two players against two bots ([ADR 0017](adr/0017-online-coop-vs-bots.md)). Next: 2v2 between
+  people, 3v3, picking the ally's and the opponents' champions instead of drawing them.
+- Not built ([ADR 0051](adr/0051-authoritative-server.md)): reconnecting to a match in progress, a second region
+  (rooms in a shared store, or a code that names its region), a binary codec, lag compensation if it is needed.
+- The P2P rooms: two players behind strict NATs need a TURN relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)).
+
+### Other
+
+- The game's final name.

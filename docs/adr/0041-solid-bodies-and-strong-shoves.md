@@ -1,6 +1,6 @@
 # ADR 0041: What is solid says what it is made of; only a strong shove makes an impact
 
-Status: accepted and built on 4 December 2026, at the owner's call. Builds on [ADR 0029](0029-wood-gives.md) (a shove into wood is a bump, not a slam) and replaces its table `OBSTACLE_IMPACT`; amends the slam rule of `GAME_DESIGN.md` §2.2 and §2.3 ("every shove, from every champion, into anything hard").
+Status: accepted and built on 4 December 2026, at the owner's call. Builds on [ADR 0029](0029-wood-gives.md) (a shove into wood is a bump, not a slam) and replaces its table `OBSTACLE_IMPACT`; amends the slam rule of `MECHANICS.md` "Knockback and the slam" ("every shove, from every champion, into anything hard").
 
 ## Context
 

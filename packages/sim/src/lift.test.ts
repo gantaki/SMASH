@@ -1,4 +1,4 @@
-// The December 2026 lift of the supports and the weaker kits (GAME_DESIGN §8): a blow that heals whoever dealt it
+// The December 2026 lift of the supports and the weaker kits (docs/OPEN_QUESTIONS.md): a blow that heals whoever dealt it
 // (OnHit.healsCaster), shields on the defence of kits whose defence is no full block, a regen on Rosmar's Blubber and a
 // slow after his Harpoon's drag. Numbers come from the content; these hold what the sim does with them.
 import { describe, expect, it } from "vitest";

@@ -1,5 +1,5 @@
 // Everything readable on the ground: wind-up telegraphs, AoE markers, projectiles, shockwaves, scorch marks.
-// Readability rules (GAME_DESIGN §2): outline = team colour, fill = ability colour, fill progress = time left.
+// Readability rules (docs/GAME_DESIGN.md §3 "Readability rules"): outline = team colour, fill = ability colour, fill progress = time left.
 
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";

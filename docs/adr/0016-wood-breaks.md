@@ -26,4 +26,4 @@ That left one rule that had to be learned instead of seen: a crate breaks and th
 - The cover in front of each spawn, which on the stone arena stands on the dais's edge, can be opened during a round: six basic attacks, or three bodies slammed into it.
 - Bots shoot a barrier that stands between them and their target, as they do a crate (`breakable` is the one question they ask).
 - `content.test.ts` holds a layout to the rule: an obstacle has health if and only if it is a crate or a wooden barrier, and a barrier has more than a crate.
-- Open (`GAME_DESIGN.md` §8): whether 60 is right, and whether the barriers go in the first exchange of every round.
+- Open (`OPEN_QUESTIONS.md`): whether 60 is right, and whether the barriers go in the first exchange of every round.

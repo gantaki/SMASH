@@ -1,4 +1,4 @@
-// Fog of war by distance (GAME_DESIGN §2.5): an eye sees rules.vision.range and no further.
+// Fog of war by distance (docs/ARENAS.md "Fog of war"): an eye sees rules.vision.range and no further.
 import { describe, expect, it } from "vitest";
 import { rules } from "@smash/content";
 import { TICK_DT, championOfTeam, createMatch, emptyInput, eyeSees, pointVisibleTo, step, visibleTo, type ChampionUnit, type MatchState } from "./index.ts";

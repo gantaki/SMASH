@@ -1043,7 +1043,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   rewind(ctx, u, a) {
-    // Read before anybody moves: who is near her is decided by where they stand now.
+    // Read before anybody moves: who is near him is decided by where they stand now.
     const near = ctx.state.units.filter(
       (t): t is ChampionUnit => t.kind === "champion" && t.team === u.team && onField(t) && (t === u || Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor),
     );

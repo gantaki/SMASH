@@ -19,7 +19,7 @@ bundle. One skeleton, five animations; the game plays them through `apps/client/
 | `smash_grakk_fx_harpoon_hit` | `grakk_axe_hit` | Axe Throw lands (drawn for the Harpoon) | billboard where it landed, 1.15 m up |
 
 Authoring contract: 175 px = 1 m, the blow goes toward +X, every animation shows something on frame 0 and is empty
-on its last frame (`docs/GAME_DESIGN.md` §6). Look: glowing gold with a white-hot core, additive; no toon fills.
+on its last frame (`docs/VFX_GUIDE.md` §0). Look: glowing gold with a white-hot core, additive; no toon fills.
 
 ## Re-exporting
 

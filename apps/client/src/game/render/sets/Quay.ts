@@ -1,4 +1,4 @@
-// The Mill Quay (GAME_DESIGN §2.7): a street in the old quarter of a town, between two canals. Half-timbered houses
+// The Mill Quay (docs/ARENAS.md "Arenas"): a street in the old quarter of a town, between two canals. Half-timbered houses
 // stand out of the far canal; a town gate closes each end, with a dead-end court behind it where a team starts; on
 // the near side the town lies lower, and the camera looks down on its roofs over a low wall, so nothing stands
 // between it and the fight. Everything is read off the layout (the wall, the canals, the yard, the walls, the statues, the

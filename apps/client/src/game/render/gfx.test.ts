@@ -14,7 +14,7 @@ function fakeRenderer(compiled: Set<THREE.Material>): THREE.WebGLRenderer {
   return { properties: { get: (m: THREE.Material) => (compiled.has(m) ? { currentProgram: {} } : {}) } } as unknown as THREE.WebGLRenderer;
 }
 
-describe("release (a view going away on the session's renderer, ADR 0045)", () => {
+describe("release (a view going away on the session's renderer, ADR 0054)", () => {
   it("frees what the view made and leaves what is shared", () => {
     const ownTex = new THREE.Texture();
     const sharedTex = shareTexture(new THREE.Texture());

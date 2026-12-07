@@ -2,14 +2,14 @@ import { anchor } from "../companions.ts";
 import type { Champion, CompanionInteraction, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
-// Placeholder colours, not approved (the palette wheel is nearly full: docs/ART_STYLE.md §3).
+// His palette: docs/ART_STYLE.md §3.
 const ICE = "#8fb3c9";
 const TUSK = "#f1ead6";
 const IRON = "#4d5d6b";
 
 /**
  * The Harpoon into his own Anchor (CompanionInteraction `fling`): held 0.7 s on the line, then swung round him at
- * 30 m/s (22 until 5 December 2026), as far round as the cursor's direction, half a circle at most; Keelhaul's goes the
+ * 30 m/s, as far round as the cursor's direction, half a circle at most; Keelhaul's goes the
  * full circle. It strikes every enemy on its way (the first only, and gone after, until the owner played it). The
  * swing's radius may bend 2.5 m in toward him, 0.6 m out. A crate is sent on faster than it swings.
  */
@@ -61,7 +61,7 @@ export const haul: Champion = {
       onHit: { damage: 14 },
       // A gaff is a hook on a pole (Battlerite's Thorn: every third blow pulls). Without the Harpoon he had nothing
       // that keeps a foe in his reach; this is it, earned by staying there for three thrusts (every 4th, and a window of
-      // 2.5 s, since 5 December 2026: it was every 3rd in 1.5 s). The harpoon in his fist glows while the next is it.
+      // 2.5 s). The harpoon in his fist glows while the next is it.
       combo: {
         every: 4,
         window: 2.5,
@@ -77,7 +77,7 @@ export const haul: Champion = {
         name: "Harpoon",
         description: "A harpoon ({11 m}): {10 damage}, a fading {40%} [slow], and pulls the enemy to him. Into his *Anchor*: {0.7 s} later he swings it to the cursor: {24 damage}, *Knockback* {4 m} to all hit.",
         icon: "harpoon",
-        // Battlerite's Claw of the Wicked: 0.5 s and 7 s (was 0.6 and 8; December 2026).
+        // Battlerite's Claw of the Wicked: 0.5 s and 7 s.
         cooldown: 7,
         castTime: 0.5,
         castMoveMultiplier: 0.3,
@@ -88,7 +88,7 @@ export const haul: Champion = {
         // The slow outlasts the 0.3 s drag by about a second: the catch is still in the Gaff's reach when it lands.
         onHit: { damage: 10, status: [{ id: "slow", duration: 1.3, amount: 0.4, fading: true }], pull: { stopDistance: 1.5, duration: 0.3, slamsIntoCompanion: true } },
         hook: true,
-        // Rule 2 (5 December 2026; it dragged him to the Anchor): into his own Anchor, it hooks it, and 0.7 s on he
+        // Rule 2: into his own Anchor, it hooks it, and 0.7 s on he
         // swings it round himself on the line toward the cursor, half a circle at most (the owner's pick of four ways
         // tried on the range), 24 damage and a strong shove to every enemy on the arc; then it lies where it stopped
         // for what its cover time has left (gone if that ran out on the line). The arc's
@@ -121,16 +121,16 @@ export const haul: Champion = {
       name: "Belly Slide",
       description: "Slides on his belly while the key is held, {3 m} to {8 m}. Enemies on the way get a {light} *Knockback* {2 m} aside, crates and the orb too. Anything else solid stops him.",
       icon: "bellyslide",
-      // A slide with no blow is cheaper than a leap that lands one (Grakk's, 8 s): 7 s (was 8, then 6; December 2026).
+      // A slide with no blow is cheaper than a leap that lands one (Grakk's, 8 s): 7 s.
       cooldown: 7,
       recovery: 0.3,
-      // Held (5 December 2026: it went to the cursor, 3 to 8.5 m in 0.45 s): he slides while the key is down, at least
+      // Held: he slides while the key is down, at least
       // 3 m and at most 8 m, at about twice his run (8 m in 0.6 s), so that letting go is a choice and not a twitch.
       minRange: 3,
       maxRange: 8,
       duration: 0.6,
       held: true,
-      // Nothing on the way stops him: it is thrown aside (the owner's pick, 4 December 2026). No damage, and a light
+      // Nothing on the way stops him: it is thrown aside (the owner's pick). No damage, and a light
       // shove (under rules.impact.minShove): it clears his path, it slams nobody.
       shoves: { onHit: { damage: 0, knockback: { distance: 2, duration: 0.2 } }, cratePush: 10 },
       // A faint wet streak left by his belly, drying away, and spray off his sides (vfx/haul/BellySlide.ts).
@@ -146,7 +146,7 @@ export const haul: Champion = {
       icon: "blubber",
       cooldown: 10,
       radius: 0,
-      // The regen: a fat man lives off his fat (Battlerite's Rook eats to heal; December 2026).
+      // The regen: a fat man lives off his fat (Battlerite's Rook eats to heal).
       status: [{ id: "guard", duration: 2, amount: 0.5 }, { id: "regen", duration: 4, amount: 6 }],
       color: TUSK,
       // He shakes the sea off himself; drips run off him while the guard holds (vfx/haul/Blubber.ts).

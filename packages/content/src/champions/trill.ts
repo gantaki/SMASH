@@ -39,7 +39,7 @@ export const trill: Champion = {
       castMoveMultiplier: 0.2,
       speed: 30,
       range: 11,
-      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.4,
       onHit: { damage: 9 },
       // An ally in the line of fire plays a little faster: every note takes half a second off what they are waiting for.
@@ -64,7 +64,7 @@ export const trill: Champion = {
       // Wide: it is thrown to a friend, who wants to catch it.
       radius: 0.4,
       emptyCooldown: 3,
-      // In a duel there is nobody to give to: it is his blow (Battlerite's Ulric, whose heal turns into one; December 2026).
+      // In a duel there is nobody to give to: it is his blow (Battlerite's Ulric, whose heal turns into one).
       onEnemy: { onHit: { damage: 12, status: [{ id: "slow", amount: 0.3, duration: 1, fading: true }] }, cooldown: 5 },
       visual: { core: "#ffffff", glow: ROSIN, size: 0.2 },
       color: ROSIN,
@@ -95,7 +95,7 @@ export const trill: Champion = {
         icon: "allegro",
         cooldown: 9.5,
         radius: 5,
-        // The shield: a support's team defence, as Battlerite's (December 2026).
+        // The shield: a support's team defence, as Battlerite's.
         status: [{ id: "haste", amount: 0.3, duration: 2 }, { id: "shield", amount: 20, duration: 2 }],
         cleanse: true,
         color: LILAC,

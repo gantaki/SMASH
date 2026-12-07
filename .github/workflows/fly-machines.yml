@@ -1,0 +1,27 @@
+name: Fly machines
+
+# The Fly app must run exactly one machine (tools/fly/check-machines.sh says why). Fly deploys on push by itself,
+# outside these workflows, so this looks at the app on a schedule rather than after each push: a run is a few seconds.
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/fly-machines.yml
+      - tools/fly/check-machines.sh
+
+permissions:
+  contents: read
+
+jobs:
+  one-machine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/fly/check-machines.sh
+        env:
+          # A read-only token: fly tokens create readonly
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

@@ -51,7 +51,7 @@ Melt) outlived a doom, and nothing said so on the screen.
   lived on a slow, readable target (the leapers after their jump) are harder to punish: a balance pass after playing,
   not before. A bot batch would show only a strong skew (rule 6: run on request).
 - Shots that go through a leaper can hit an ally behind it: a leap is no longer a shield for a teammate.
-- A new way out decides its frames when it is made (`GAME_DESIGN.md` §3 "Immaterial frames"); `content.test.ts` refuses
+- A new way out decides its frames when it is made (`MECHANICS.md` "Immaterial frames"); `content.test.ts` refuses
   a leap, a blink or a switch without them.
 - `BATTLERITE_REFERENCE.md` §7 no longer lists immaterial frames among what we do not take.
 - 6 December 2026: Tenebra's Smoke gave way to her Melt on Space (Battlerite's Burrow). Its 1.2 s under the floor is too

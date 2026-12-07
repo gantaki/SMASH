@@ -1,4 +1,4 @@
-// Champion and companion models: primitive placeholders until glTF characters arrive (M3).
+// Champion and companion models: the glTF model where characters.ts lists one, a placeholder of primitives otherwise.
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
@@ -2628,7 +2628,7 @@ export class CompanionView {
       if (this.head) this.head.rotation.z = awake ? time * 16 : 0;
       if (this.halo) {
         // The fuse light: dark while it lies; awake, it swells and shrinks, a little quicker as the fuse runs down. A
-        // smooth pulse, never an on-off blink (nothing flickers, docs/GAME_DESIGN.md §6).
+        // smooth pulse, never an on-off blink (nothing flickers, docs/VFX_GUIDE.md §0).
         const rate = awake ? 5 + 13 * (1 - Math.max(0, Math.min(1, c.modeTime / this.fuse))) : 0;
         this.halo.visible = awake || thrown;
         this.halo.scale.setScalar(awake ? 0.075 + 0.035 * (0.5 + 0.5 * Math.sin(time * rate)) : 0.06);

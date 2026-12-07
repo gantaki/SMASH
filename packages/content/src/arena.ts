@@ -84,8 +84,8 @@ export const rules: MatchRules = {
   // minShove: the top of `light` in a description (rich.ts). Every shove a kit has today is 2.5 m or more but Rosmar's
   // Belly Slide (2 m); what is weak is that, a bumper's kick and the far end of Tala's Fanfire.
   impact: { structureDamage: 20, crateImpulse: 4, minShove: 2.25 },
-  // Lune's light (+15% of a shove's distance a stack) and adrift (+50%): together never more than half as far again.
-  // 10% a stack since Lune's light went up to 5 stacks (15% at 3): five reach the cap, none is wasted.
+  // Lune's light (+10% of a shove's distance a stack, up to 5) and adrift: together never more than half as far again.
+  // Five stacks reach the cap, so none is wasted.
   displacement: { lightPerStack: 0.1, cap: 1.5 },
   // A champion held in a ring (OnHit.ring) found further out of it than `letGo` m was put there all at once (a portal,
   // a Fold Over, a swap), not walked or dragged: the ring lets go instead of pulling it back (rings.ts).
@@ -152,7 +152,7 @@ export const rules: MatchRules = {
 };
 
 /**
- * What a shove that runs into each kind of body ends in (GAME_DESIGN §2.3): what is hard slams (rules.slam), what is
+ * What a shove that runs into each kind of body ends in (docs/MECHANICS.md "Knockback and the slam"): what is hard slams (rules.slam), what is
  * soft bumps (rules.bump), what is springy bounces (rules.bumper). The one place that says so.
  */
 export const BODY_IMPACT: Readonly<Record<Body, Impact>> = { hard: "slam", soft: "bump", springy: "bounce" };

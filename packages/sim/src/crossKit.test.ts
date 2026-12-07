@@ -76,7 +76,7 @@ if (paperFrog.kind !== "groundAoe" || paperFrog.onHit.damage !== 0 || pounce.kin
   throw new Error("A kit changed shape: these tests are written for a circle that only puts a status on, a leap with a second press and a shot that jinxes");
 }
 
-/** The classic arena's concrete wall beside the middle stands along z at x = 8 (GAME_DESIGN §2.2). */
+/** The classic arena's concrete wall beside the middle stands along z at x = 8 (docs/ARENAS.md "Obstacles"). */
 const WALL_X = 8;
 
 /** Atrax (player `who`) throws his line at the wall beside the middle from 3 m and is up on it. */

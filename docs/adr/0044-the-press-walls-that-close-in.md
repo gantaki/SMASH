@@ -5,7 +5,7 @@ numbers, no bites at the end and no crushing between a wall and what stands insi
 
 ## Context
 
-Sudden death is the same on every arena (ADR 0037): a zone that closes to nothing and a void 6 m behind it, past which
+Sudden death is the same on every arena (ADR 0053): a zone that closes to nothing and a void 6 m behind it, past which
 a champion takes 25 a tick. The owner wanted an arena where, instead of a void, spiked walls close in toward the
 middle, so that a slam punishes hard at the end of a round.
 

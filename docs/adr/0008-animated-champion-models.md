@@ -6,7 +6,7 @@ Status: accepted (every champion, the Hound, the Owl and the Lantern Moth)
 
 ADR 0007 brought glTF champion models with a handful of pivots (`arm`, `shield`, `leg_L`, `leg_R`) driven by code.
 With no spine, hips, knees or elbows, a model moves as one stiff piece: it slides, and only its arm and legs swing.
-GAME_DESIGN §7 plans a shared humanoid skeleton, clips and a state machine for M3.
+GAME_DESIGN.md §6 "Roadmap" plans a shared humanoid skeleton, clips and a state machine for M3.
 
 ## Decisions
 

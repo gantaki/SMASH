@@ -1,4 +1,4 @@
-// EX abilities (GAME_DESIGN §2, "EX abilities"): a version of a button played with the modifier held, for a quarter of the bar.
+// EX abilities (docs/GAME_DESIGN.md §4 "EX abilities"): a version of a button played with the modifier held, for a quarter of the bar.
 import { describe, expect, it } from "vitest";
 import { cairn, exBaseOf, gochu, grakk, lune, playableChampions, pyra, quill, rules, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, createMatch, emptyInput, hasStatus, shoveOutcome, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";

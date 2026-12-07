@@ -69,7 +69,7 @@ export const gulp: Champion = {
       castMoveMultiplier: 0.1,
       speed: 30,
       range: 10,
-      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.4,
       onHit: { damage: 10 },
       visual: { core: "#f2fbff", glow: SPIT, size: 0.14 },
@@ -90,7 +90,7 @@ export const gulp: Champion = {
       range: 9,
       radius: 0.4,
       // A drag, not a throw: back along the tongue, never past him. (A tug in the sim: something solid on the way is a slam.)
-      // It heals him for what it deals: Battlerite's Claw of the Wicked (December 2026).
+      // It heals him for what it deals: Battlerite's Claw of the Wicked.
       onHit: { damage: 12, knockback: { distance: 3, duration: 0.25, toward: true }, healsCaster: 12 },
       tongue: { allyRadius: 1.2 },
       visual: { core: "#ff9aa8", glow: "#d9506a", size: 0.2 },

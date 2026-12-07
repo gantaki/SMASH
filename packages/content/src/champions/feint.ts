@@ -13,7 +13,7 @@ const GLINT = "#f76cff";
  * A harlequin in a cape of magpie feathers, a trickster. There are two of her, and you only learn which is real when one of them hits you. The kit is
  * played on her Double: to the enemy it is her (her model, her name, her health bar), it throws what she throws, and she
  * trades places with it at will. Built on the fog of war (ADR 0006) and on "every fighter is two". Weak to whoever
- * hits both, to ground strikes (they pop a double and pass a Fake Out), and in the eight seconds her Double is away.
+ * hits both, to ground strikes (they pop a double and pass a Fake Out), and in the seven seconds her Double is away.
  * A first draft: no playtest and no bot batch yet.
  */
 export const feint: Champion = {
@@ -41,7 +41,7 @@ export const feint: Champion = {
       castMoveMultiplier: 0.1,
       speed: 32,
       range: 9,
-      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.35,
       onHit: { damage: 10 },
       visual: { core: WHITE, glow: INK, size: 0.12, shape: "quill", length: 0.7 },
@@ -86,7 +86,7 @@ export const feint: Champion = {
       castMoveMultiplier: 0.8,
       maxRange: 6,
       image: 1,
-      // Whoever dives the one that turns out to be her meets a shield (December 2026: the divers came back).
+      // Whoever dives the one that turns out to be her meets a shield (a support's answer to a diver).
       self: [{ id: "shield", amount: 20, duration: 2 }],
       color: WHITE,
       // Panes of mirror light at both ends and a streak between them, for her own team (render/vfx/feint/Tricks.ts).

@@ -2,7 +2,7 @@
 // their flight and fall, a wet splat where each lands (a big one throws two smaller back up), and wet floor that dries
 // from its edges inward, breaking up into puddles. Everything is in normal blend: water on the arena's floor reads by
 // being darker and glossier than it, where light (additive) would only wash the floor out and haze would read as
-// smoke (docs/GAME_DESIGN.md §6, nothing glows here).
+// smoke (docs/VFX_GUIDE.md §0, nothing glows here).
 // Drops and splashes are one instanced mesh each, alive for the whole round: a frame of spray is one draw call.
 
 import * as THREE from "three";

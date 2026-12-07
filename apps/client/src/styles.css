@@ -710,7 +710,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 .msg.show {
   opacity: 1;
 }
-/* Between rounds (GAME_DESIGN §2 "Match flow", Hud.roundEnd / Hud.roundTitle): the round's title, the round card
+/* Between rounds (docs/GAME_DESIGN.md §2 "Match flow", Hud.roundEnd / Hud.roundTitle): the round's title, the round card
    under it once the death slow motion is over, and over the countdown's digits the round's number and its stake. */
 .pip.new {
   margin: 0 5px;
@@ -890,8 +890,8 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 /* The layers of a button in the dock, bottom to top. Every part laid over a slot (Hud.ts) names one of them in its
    z-index, never a number and never its place in the markup, so whatever is added later stays where its kind goes:
-   the key, the energy plates and the EX mark are always on top and readable (December 2026: the second press's
-   ring was drawn over the key, as the Crown's rim once was until it was moved before the key in the markup).
+   the key, the energy plates and the EX mark are always on top and readable (a part placed by its order in the
+   markup is how a ring once came to be drawn over the key).
    hudLayers.test.ts holds every part of a slot to this scale. */
 .slot {
   --z-art: 0; /* the icon */

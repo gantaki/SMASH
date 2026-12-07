@@ -1,4 +1,4 @@
-// Building blocks for effects drawn as light (GAME_DESIGN §6: no cel bands, no ink): a ray-marched ball of fire, a
+// Building blocks for effects drawn as light (docs/VFX_GUIDE.md §0: no cel bands, no ink): a ray-marched ball of fire, a
 // ribbon of flame, a ring of light on the floor, cracks of fire in the floor and its char, soft smoke. Fire is one
 // palette everywhere: white-hot, flame yellow, the champion's two particle colours.
 // Ray-marched volumes march from the middle of each step, not from a random offset per pixel: that offset hides the

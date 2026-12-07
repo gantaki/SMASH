@@ -26,4 +26,4 @@ The mechanic has to live in the deterministic simulation (it decides who dies), 
 - `tileSolid` scans the `crumbling` list; it holds at most a few dozen entries in play. If a design ever crumbles hundreds of tiles at once, give the state a per-tile timer instead.
 - Obstacles gained `fallen`; stone pillars have health. `rules.slam.woodDamage` became `structureDamage`.
 - Positions beyond the arena radius are now reachable (through a gap), for one tick, before the unit falls. Code that assumed "every unit is inside the radius" must not: use the floor queries.
-- Rifts and the sudden-death zone are unchanged and do not interact with the floor yet (open question in GAME_DESIGN §8).
+- Rifts and the sudden-death zone are unchanged and do not interact with the floor yet (open question in OPEN_QUESTIONS.md).

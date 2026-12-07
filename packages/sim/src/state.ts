@@ -54,9 +54,9 @@ export interface MatchConfig {
    */
   players: readonly PlayerSetup[];
   tuning?: Partial<Tuning>;
-  /** Training only: start on the mechanics lab layout (GAME_DESIGN §2.6) instead of the arena's own. */
+  /** Training only: start on the mechanics lab layout (docs/ARENAS.md "Mechanics lab") instead of the arena's own. */
   lab?: boolean;
-  /** Which arena (GAME_DESIGN §2.7); the original stone one when left out. */
+  /** Which arena (docs/ARENAS.md "Arenas"); the original stone one when left out. */
   arena?: ArenaId;
   /**
    * Tests only: fight on the frozen test ground (content `testGround`) instead of `arena`, so that a kit's tests do not

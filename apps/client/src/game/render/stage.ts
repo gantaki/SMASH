@@ -1,4 +1,4 @@
-// One renderer for the whole session (ADR 0045). Every view (the demo behind the menu, every match, the warm-up of
+// One renderer for the whole session (ADR 0054). Every view (the demo behind the menu, every match, the warm-up of
 // the arenas) draws through the renderer of the page's one canvas, so a shader program compiled once, or a shared
 // texture uploaded once, serves every view after it: switching the menu's arena or champion, going into a match and
 // back compiles nothing that was compiled before (docs/PERFORMANCE.md §1). Each view frees what it made itself when it

@@ -1,4 +1,4 @@
-// The match score (GAME_DESIGN §2 "Match score"): damage, protection, control and kills, each credited to the right
+// The match score (docs/GAME_DESIGN.md §2 "Match score"): damage, protection, control and kills, each credited to the right
 // champion from the sim's own events, and the MVP picked from them.
 import { describe, expect, it } from "vitest";
 import { score } from "@smash/content";

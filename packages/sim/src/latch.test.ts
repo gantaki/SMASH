@@ -1,4 +1,4 @@
-// Atrax, the jumping spider (GAME_DESIGN §3): a line that reels him in and a perch on what it stuck to, a leap with a
+// Atrax, the jumping spider (docs/champions/atrax.md): a line that reels him in and a perch on what it stuck to, a leap with a
 // second press that is better off a wall, a counter that vaults, a cone of silk that slows, a stake he throws (an iron
 // post, a wall for everybody), and a frenzy. Every landing of his makes the next bite the heavy one.
 import { describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-// Trill, the cricket fiddler (GAME_DESIGN §3): a kit played on cooldowns. Notes that hurry an ally's buttons along and
+// Trill, the cricket fiddler (docs/champions/trill.md): a kit played on cooldowns. Notes that hurry an ally's buttons along and
 // ring his Fork, an Encore that gives a button back, a leap that speeds two, a purge, a dome that slows shots and
 // cooldowns, a Fork that hums and pulses, and an undo of the last two seconds.
 import { describe, expect, it } from "vitest";

@@ -2,7 +2,7 @@
 // shaders his effects share: a crescent and a gust on the floor, a streak of air (a noise-flow trail, straight or along a
 // jump's arc), a beam that is a clean cut or a chain of gold links, a ward of gold plates, a star of cracks on a wall,
 // a collar on the floor, a column of light and a low wall of wind (ray-marched). Built from earth.ts and light.ts.
-// Effects are light (GAME_DESIGN §6): additive glow with a navy dark pass under what lies on the pale floor, no ink,
+// Effects are light (docs/VFX_GUIDE.md §0): additive glow with a navy dark pass under what lies on the pale floor, no ink,
 // no bands; nothing varies in brightness frame to frame, noise only flows.
 
 import * as THREE from "three";

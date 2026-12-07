@@ -1,4 +1,4 @@
-// The death slow motion (docs/GAME_DESIGN.md §5): when a champion dies the whole game runs slower for a moment. It
+// The death slow motion (docs/GAME_DESIGN.md §3 "Death slow motion"): when a champion dies the whole game runs slower for a moment. It
 // paces the ticks (fewer of them a second) and changes none of them, so the sim stays deterministic. Whoever runs the
 // match (the server, a P2P host, an offline client) paces its ticks by it; an online player slows from the snapshots.
 

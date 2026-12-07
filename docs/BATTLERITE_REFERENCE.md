@@ -19,7 +19,7 @@ Battlerite gives every champion seven buttons and up to three EX versions.
 | F | The ultimate (full energy bar) | X: the ultimate (full energy bar) |
 | Shift + a button | EX version for a quarter of the bar; two or three a champion | Shift + a button: one EX a champion for now |
 
-What our R puts on the field (a companion, a spirit, a totem: `GAME_DESIGN.md` §2.1) sits where Battlerite has its long-cooldown R: a second, slower button of the kit that changes a fight when it is used, not every few seconds.
+What our R puts on the field (a companion, a spirit, a totem: `GAME_DESIGN.md` §5 "R") sits where Battlerite has its long-cooldown R: a second, slower button of the kit that changes a fight when it is used, not every few seconds.
 
 ## 2. The E button: control
 
@@ -77,7 +77,7 @@ What the table says:
 | Weaken | Deals less damage and healing | `weaken` |
 | Blind | Sees little | `blind` |
 | Phantom Cut, Time Bomb | Damage after a delay | `doom` |
-| Knockback, pull | Forced movement; a wall bonus on some abilities | `knockback`, `pull`; **the slam is a rule for every strong shove** (2.25 m and up; §2.3 of `GAME_DESIGN.md`) |
+| Knockback, pull | Forced movement; a wall bonus on some abilities | `knockback`, `pull`; **the slam is a rule for every strong shove** (2.25 m and up; `MECHANICS.md` "Knockback and the slam") |
 | **Petrify** | A stun **with a shield of 20 on the victim**: it ends when the shield breaks, or after 2.7–3 s | not built: candidate |
 | **Polymorph** | No abilities for 2.2 s; breaks after 20 damage | not built (`silence` that breaks on damage) |
 | **Spell Block** | For 0.5 s, **the next ability pressed is cancelled** and punished (stun, silence, panic) | not built: candidate |
@@ -90,7 +90,7 @@ What the table says:
 
 ## 4. Rules read out of Battlerite's control
 
-These are what keep seven buttons of control fair there; they are written into the design guide (`GAME_DESIGN.md` §3, "E is control").
+These are what keep seven buttons of control fair there; they are written into the design guide (`GAME_DESIGN.md` §5 "E is control").
 
 1. **Unconditional hard control is short.** A stun, a silence or a root that lands for free lasts 0.25–1.2 s (Blossom's stun 0.8 s, Shen Rao's root 1 s, Iva's 1.2 s only after a mistake).
 2. **Long control breaks.** Everything that holds for 1.5–3 s ends early: on any damage (incapacitate), after 20 damage (panic, polymorph, Brain Bug), or when a shield on the victim breaks (petrify, entangle). The attacker chooses: hit now and free them, or use the time to walk where they want. That choice is the play.
@@ -152,4 +152,4 @@ The identity, and the one mechanic most worth remembering.
 - **Seven buttons plus three EX and loadout perks (Battlerites).** We keep one EX a champion and no perks: the game is picked up from a link.
 - **Supports built around charges of heals and ally shields.** Phalena is the one support; ally tools wait until team play matters more than the duel.
 - **Damage over time that cannot kill** (Ignite, Toxin). Our burns can finish a round; the heal cap and the zone keep rounds short instead.
-- **Wall stuns on a few abilities only.** Here it is a rule of the arena: every strong shove (2.25 m and up) into anything hard is a slam, and into wood a bump; only a light one is merely stopped (`GAME_DESIGN.md` §2.2–§2.3). That is the point of difference.
+- **Wall stuns on a few abilities only.** Here it is a rule of the arena: every strong shove (2.25 m and up) into anything hard is a slam, and into wood a bump; only a light one is merely stopped (`MECHANICS.md` "Knockback and the slam"). That is the point of difference.

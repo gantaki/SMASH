@@ -2,7 +2,7 @@
 // burn over it. On every burn tick a surge of flame runs along the wall, turning back each time, so the rhythm of the
 // damage can be seen. It opens from the middle out, as its telegraph filled; at the end the flames sink, and the fissure
 // cools from white through orange to dark red and closes over its char.
-// Drawn as light (GAME_DESIGN §6): soft gradients, additive, no ink and no hard colour bands. The flames are a volume
+// Drawn as light (docs/VFX_GUIDE.md §0): soft gradients, additive, no ink and no hard colour bands. The flames are a volume
 // ray-marched in the shader, so they read whichever way the wall is turned to the camera.
 
 import * as THREE from "three";

@@ -1,4 +1,4 @@
-// The Press (ADR 0044, GAME_DESIGN §2.7): an arena whose side walls close in during sudden death, in place of a void.
+// The Press (ADR 0044, docs/ARENAS.md "Arenas"): an arena whose side walls close in during sudden death, in place of a void.
 // Played on the arena itself, which these tests are about.
 import { describe, expect, it } from "vitest";
 import { arena, arenas, latch, rules } from "@smash/content";

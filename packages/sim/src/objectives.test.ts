@@ -1,4 +1,4 @@
-// What a round is fought over besides the orb (GAME_DESIGN §2 "Objectives"): the dais that charges energy, the
+// What a round is fought over besides the orb (docs/GAME_DESIGN.md §2 "Objectives"): the dais that charges energy, the
 // shards away from it, and the heal cap that damage takes down.
 import { describe, expect, it } from "vitest";
 import { ARENA_IDS, arena, arenas, getChampion, lab, orbHp, playableChampions, rules, type ArenaId } from "@smash/content";

@@ -1,4 +1,4 @@
-// Where each team may walk in the countdown (rules.spawnZone, GAME_DESIGN §2 "Match flow"): a pen against its own
+// Where each team may walk in the countdown (rules.spawnZone, docs/GAME_DESIGN.md §2 "Match flow"): a pen against its own
 // wall, closed by a barrier of light standing on the zone's edge, in the team's colour (the viewer's side ally, the
 // other foe), and a faint wash on the floor inside it. The barrier rises out of the floor with the countdown, breathes
 // once on each of its seconds and sinks back into the floor on "Fight!". Presentation only: the zone is the sim's

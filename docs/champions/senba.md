@@ -1,0 +1,74 @@
+# Senba — Origami sorceress, control of space (ranged)
+
+> id `fold` · data [`packages/content/src/champions/fold.ts`](../../packages/content/src/champions/fold.ts)
+> · tests `packages/sim/src/fold.test.ts` · status: first draft: no playtest and no bot batch yet, HP 185
+
+**The shortest way is the one she folds: your shot comes out behind you, and the wall you were thrown at is suddenly
+close.**
+
+The kit is played on her **fold**: the pair of gates her Crane opens, two-way, for everyone and everything on the
+ground and for every shot. It is the lab's portal pair ("Mechanics lab" in [ARENAS.md](../ARENAS.md)) made something a
+champion owns for a time, held in match state ([ADR 0035](../adr/0035-gate-pairs-in-match-state.md)) and run through
+the same rules. She is weak to whoever kills the Crane, walks through her gates before she does, or stands on her at
+arm's length: one shove, no blast around her, 185 health.
+
+## Kit
+
+| Slot | Ability | What it does | Key numbers |
+|---|---|---|---|
+| LMB | Paper Dart | Projectile. Through a gate it flies on from the other ring; its range keeps counting | Wind-up 0.3 s (move ×0.1), 30 m/s, 11 m, r 0.4 m, 10 dmg, cd 0.4 s |
+| RMB | Crease | A wide wave that shoves along its flight (a wall slam as any shove). Through a gate both the wave and whoever it threw pass and fly on | Wind-up 0.55 s (move ×0.3), 36 m/s, 12 m, r 0.6 m, 12 dmg + knockback 3.5 m, cd 7 s |
+| Space | Slip | Blink, *Immaterial* as she fades out. With the Crane out within 14 m she folds to it instead, landing beside its gate on the cursor's side | Wind-up 0.2 s (move ×0.8), up to 7 m, cd 7.5 s |
+| Q | Pleat | Gravity well: a fold in the air in front of her swallows enemy shots that enter it. It stops no melee blow, so she gets a shield for as long | Instant, 2 m ahead, r 2 m, 2 s; `shield` 30 for 2 s; cd 9.5 s |
+| Shift+Q | Return to Sender (EX) | The same, and when it closes the shots it swallowed fly back out the way they came, as hers, with a fresh range from where each went in. A fan comes back as single shots | 25 energy |
+| E | Paper Frog | Delayed ground area: long control that breaks, out of a circle to walk out of (rules 2 and 3 of the control budget, "E is control" in [GAME_DESIGN.md](../GAME_DESIGN.md)). No damage. `frog`: no abilities, no attack; champions only; what a shield absorbs counts toward the damage that breaks it | Wind-up 0.3 s (move ×0.6), up to 9 m, r 2.2 m, delay 0.9 s; `frog` 2 s, broken by 20 dmg; cd 10 s |
+| R | Crane | Companion, flies (30 HP). Flies to the cursor and hangs there: a gate opens under it and a second where Senba stood when she sent it. Killed or gone, both close. No attack | 25 energy, cd 13 s; up to 11 m at 14 m/s; hangs 5 s; rings r 1.1 m |
+| X | Fold Over | A crease across her aim, then its far side shaded. Every enemy champion within reach beyond the line is put at its mirror image across it. A mirror place inside something hard: the nearest free place and a slam on top (+10 dmg, +0.6 s stun); inside wood: a bump (+5 dmg, the fading slow, no stun). Allies, companions and the orb are not moved | 100 energy, wind-up 0.5 s (move ×0); through a point up to 8 m away, 10 m long, 4 m deep; delay 0.9 s; 30 dmg + `stun` 0.8 s |
+
+## How it plays
+
+**The gate rules** (the lab's; `fold.test.ts` holds each):
+
+- **What passes**: every unit on the ground, of both teams (champions and walking companions; a body that is shoved,
+  pulled or carried; a dash, a charge, a roll or a scurry, which go on from the other ring), crates, and the
+  projectiles of both teams. It comes out of the other ring with the same offset from its middle and the same
+  velocity.
+- **What does not**: a leap and a flight pass over, as do flying companions (the Crane itself); the orb slides over;
+  sight does not go through; ground strikes and zones stay where they are.
+- **A thing has to leave the ring before a gate takes it again.** What stands in a ring as the pair opens (Senba, in
+  hers) is not taken until it has stepped out.
+- **A ring is never laid inside something solid**: it is set at the nearest place where its whole radius is clear, and
+  the two rings of a pair never overlap.
+- **The pair opens when the Crane arrives** and closes when it leaves, is killed or is sent on. The flight, with both
+  rings marked dim on the floor, is the warning. Open rings are drawn in the team colour with a thread between them,
+  and both flash when something goes in.
+
+**The links**: her darts and her Crease fly through the pair, so a dart comes out behind the enemy and a body the
+Crease throws passes the gate too: the wall beyond the far ring is the slam. Slip takes her beside the Crane. A Fold
+Over is a second way to put a wall close: a mirror place inside stone is 1.4 s of stun.
+
+Rules worth knowing: Slip always goes to the Crane while it is within 14 m (the cursor only chooses the side of the
+ring). Fold Over catches nobody in the air and hurts but does not move an unstoppable champion; what the body was set
+beside takes no damage. Sent again while out, the Crane's own ring moves and hers stays, with a fresh 5 s; in a match
+the 13 s cooldown outlasts the 5 s hang, so only the range's free cooldowns reach that rule.
+
+**How she is beaten**: kill the Crane (30 HP) and both gates close; walk through her gates first; stand on her at arm's
+length, where the Pleat only shields; read the shaded side of a Fold Over and walk off it.
+
+## Open
+
+- Is a 1.4 s stun out of a fold into a wall too much for one button?
+- Should the gates take the orb?
+- Should allies' shots through the pair be marked? A shot leaving a gate has no wind-up of its own: is the flash
+  warning enough?
+- Does Slip need a way not to go to the Crane?
+- Sending the Crane again cannot happen in a match: a longer hang, or drop the rule?
+- The colour of `frog` was assigned to be told apart, not approved; her own colours are placeholders.
+
+## Look
+
+Portrait and select tile in `assets/art/portraits/fold.webp` and `assets/art/tiles/fold.webp`; painted ability icons
+in `assets/art/abilities/`. The model is a placeholder built in code after the portrait: a figure folded out of paper
+with no person inside, a crane's head on a long neck, a pleated peach and cream robe, sleeves that are folded wings.
+Plain ring telegraphs for the gates and the crease. A frog is shown by its tag and motes: the model is not turned into
+a frog. No effects, sounds or voice of her own (borrowed sounds).

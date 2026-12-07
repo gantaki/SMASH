@@ -1,4 +1,4 @@
-// What a body gets from the solid thing it meets (GAME_DESIGN §2.3): a slam against what is hard, a bump against what
+// What a body gets from the solid thing it meets (docs/MECHANICS.md "Knockback and the slam"): a slam against what is hard, a bump against what
 // is soft, a bounce off what is springy. One outcome for every way a body comes to something solid: thrown into it by
 // a shove (combat.ts: moveForced), dragged into its puller's companion, or set down inside it (Fold Over). What the
 // thing is made of is the contact's `body` (solids.ts); what each body does is BODY_IMPACT; the numbers are rules.slam,

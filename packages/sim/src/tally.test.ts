@@ -1,4 +1,4 @@
-// Tala, the clockwork sheriff (GAME_DESIGN §3): a drum that empties and reloads, a blast that throws both ways, a
+// Tala, the clockwork sheriff (docs/champions/tala.md): a drum that empties and reloads, a blast that throws both ways, a
 // shot that disarms, a mine that runs its prey down, and a volley whose last slug throws.
 import { describe, expect, it } from "vitest";
 import { STATUSES, STATUS_IDS, rules, tally, ticker, type AbilitySlot } from "@smash/content";

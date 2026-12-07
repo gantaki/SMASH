@@ -8,7 +8,7 @@ How an agent makes an ability effect and brings it into the game. An effect is m
 - **Code**: Three.js meshes and shaders in `apps/client/src/game/render/vfx/` (§9).
 - **Both**: a hybrid, the two drawn together for one ability (§10).
 
-The rules behind all three are in [`GAME_DESIGN.md`](GAME_DESIGN.md) §6.
+The rules behind all three are in §0 below.
 
 ## 0. Which one
 
@@ -35,8 +35,11 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 
 ### Rules for every effect, whichever way it is made
 
-- **Light, not ink.** Soft gradients, additive glow, a white-hot core in the champion's colours. No toon shading, no
-  cel bands, no ink outlines: those belong to the characters and the world, and on effects they shout.
+- **Light, not ink.** Soft gradients, additive glow, a white-hot core in the champion's colours, smoke without an ink
+  edge. No toon shading, no cel bands, no ink outlines: those belong to the characters and the world (arena, props),
+  and on effects they shout; a fight full of them is noise. Something solid an effect throws or brings (a meteor's
+  rock, debris, a pot) is lit as an object, still without an ink hull. A wall an ability raises is a world object, toon
+  like the arena (Cairn's walls, §9 "What is in the game").
 - **No lights.** An effect never adds or flashes a `THREE.PointLight` (or a spot light), not even for a frame: on the
   toon floor and models (`MeshToonMaterial`'s bands) a point light is a hard-edged white disc, and every shot and hit
   that flashed one left a white circle under it. Glow is drawn: an additive sprite or flare, a floor shader with its
@@ -47,6 +50,8 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 - **The champion's palette** (§1, "The palette comes first"). Team cyan and red belong to telegraphs only.
 - **No longer than the ability's own rhythm**, and something visible on the event's own frame: the character's
   wind-up is the anticipation.
+- **It reads from the game camera** (about 60° down, gameplay zoom). Dark, small elements (an ink puff, a thin dark
+  line) get lost from above and on dark targets: check contrast and size at gameplay zoom before calling it done.
 - **The order of work:** show the effect first (a BoneGyre draft, or for code a live preview page), **stop for the
   owner's approval**, and only then wire it into the game, check it in the browser and commit.
 
@@ -283,7 +288,7 @@ trails and were removed everywhere else. Draw fire as light: a core flash, a rin
 - A comic star with blunt points read as a sheriff's badge. A hit is a core, rays and a ring.
 - A ring and a flash on the same frame at full alpha: one white disc. Start the ring's alpha low.
 - A point light flashed at a shot or a hit (`Fx.light`, the kit's lamp `kit.flash` / `kit.glow`): on the toon floor a
-  hard white disc at every attack of nearly every champion. Removed everywhere in December 2026, with the lamp in the
+  hard white disc at every attack of nearly every champion. Removed everywhere, with the lamp in the
   preview (`tools/vfx-preview`); no effect may bring one back (§0).
 - Additive gold on the arena's light floor burns to white. Keep the dark partner under a slash; check in the game.
 
@@ -311,7 +316,7 @@ so. Name every decision that is theirs (replace existing code or keep both, whic
 | The id on the ability | `vfx` in `packages/content/src/champions/<id>.ts` (ids only; content stays pure) |
 | The id on a companion's blows | `vfx: { attack, command }` in `packages/content/src/companions.ts` |
 | A hook, if the event has none yet | `GameView.ts`, as below |
-| Champion table and §6 | `docs/GAME_DESIGN.md` |
+| The champion's page (its "Look") | `docs/champions/<name>.md` |
 
 Hooks that exist:
 
@@ -352,6 +357,7 @@ given and ends by itself on the first frame it is not held. One skeleton file th
 others. Telegraphs that show a
 hit area (`fx.cone`, a landing marker) stay: they are gameplay, the Spine effect is drawn over them.
 
+A `billboard` faces the camera, mirrored when the blow goes left on screen and tilted with it (at most 0.55 rad).
 Heights that read: 1 m for a swing at axe height, 1.25 m for a hit on a chest with offset −0.35 m (toward the
 attacker, so the body does not hide it), 0.08 m for something that belongs to the ground.
 
@@ -410,7 +416,7 @@ Build from `light.ts` first. A part of your own goes there too once a second eff
 - **A one-shot** (an impact, a jump) is a set of `kit.fade(obj, mats, dur, step)` calls. `fade` disposes the
   materials it is given, not geometry: dispose a geometry made for this one effect in `step` at `k >= 1`. Shared
   geometry (`light.ts`'s disc and square, `G`) is never disposed.
-- **Fog of war** (GAME_DESIGN §2.5): what is drawn on a unit is hidden with it. `Fx.hidden` holds the units the fog
+- **Fog of war** (ARENAS.md "Fog of war"): what is drawn on a unit is hidden with it. `Fx.hidden` holds the units the fog
   hides this frame (a shell skips them, without its burst); an effect at a point checks `pointVisibleTo` (Blink's ends).
   Dangers (projectiles, telegraphs, damaging blasts) are never hidden.
 - **No light** (§0): a glow is a sprite (`flare`), a floor shader or particles, never a `THREE.PointLight`. There is
@@ -423,7 +429,7 @@ Build from `light.ts` first. A part of your own goes there too once a second eff
 - `Math.random` is fine here: effects are cosmetic and never feed back into the sim.
 - **No shader compiles during a fight.** three.js compiles a material's program the first time it is drawn, on the
   main thread, and drops it when the last material using it is disposed; an effect that makes and disposes its
-  materials on every use would compile its shaders mid-frame on every cast (the freezes seen in December 2026).
+  materials on every use would compile its shaders mid-frame on every cast (that was the freeze on casting code effects).
   `vfx/warm.ts` plays every effect once at the start of a match on a kit that is never drawn, compiles it in the
   background (`compileAsync`) and keeps it, and `keepPrograms` keeps every program the renderer has compiled until the
   match ends. **A new effect, or a new variant of a material (another ray-march step count, a map, `side`, fog), gets a
@@ -452,6 +458,43 @@ An ability names its effect through `vfx.code` with the `kit` hook (`on: ["kit"]
 the projectile's head); a companion through its own `vfx.code`. Spine ids stay beside the code id in a hybrid. The
 module checks the ability's or the companion's code to know what is its own; `c.palette(unitId)` gives the champion's
 colours, `c.pos(unit)` where a unit is drawn this frame, `c.hidden` what the fog hides.
+
+### What is in the game
+
+Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ability (or companion) through
+`vfx.code`; most are hybrids with the champion's Spine flashes (§10).
+
+- **Pyra** (`FireShots.ts`, `BlinkTrail.ts`, `FlameShield.ts`, `Wisp.ts`, `Firewall.ts`, `Meteor.ts`; wired in `Fx.ts`):
+  fire as light, from `light.ts`. Fire Bolt and Fireball as ray-marched balls with a ribbon of flame; Blink's braid of
+  three ribbons; Flame Shield's ring of flames and shell of heat; the Wisp, a living flame. The Firewall is a white-hot
+  fissure under a ray-marched wall of low flame that surges on each tick and cools to char. The Meteor is a rock in a
+  comet head diving in from the upper right, with rings closing in as a count-down and a ball of fire on impact.
+- **Cairn** (`Maul.ts`, `RaiseWall.ts`, `Ram.ts`, `Stoneskin.ts`, `FaultLine.ts`, `Boulder.ts`, `Colosseum.ts`; wired
+  in `Fx.ts`): earth from `earth.ts`, stone lit by the scene with his moss light in its seams and a dark pass under
+  every floor layer; thin cracks, small grit. His raised walls are world objects, toon like the arena: plain boxes
+  whose roughness is a texture (`stoneTextures()`), the cracks glowing in the ability's colour.
+- **Grakk** (`grakk/`, gold and navy): Cleave's crescent on the floor, the axe's streak and the Hooked Axe's chain,
+  Leap's cracked landing, Counter's dome of hex plates, Shield Bash's gusts, the Hound's pin ring, Whirlwind's
+  ray-marched wall of wind beside its Spine loop.
+- **Lune** (`lune/`, moonlight and tide, blue-violet so it does not go pink on the warm floor): Moonshard's needles,
+  Ebb's crest, Repulse's tide wall, Moonring, the Moon's half-lit body and the tide it pulls in, Collapse's spiral.
+- **Gochu** (`gochu/`, chili, broth and cast iron): Sear Claw's jaws, Pepper Ambush's cloud, Side Scuttle's sauce,
+  Broth Steam, Pinch Toss, the Kimchi Jar's brine, Crab Ramen's falling pot and pool.
+- **Hystrix** (`quill/`, venom): one instanced set draws every quill (tracers, stuck quills, Quill Rain); Spray's
+  floor fan, the Long Quill nailed into a wall, Tumble, Bristle's guarded arc, the Hoglet's cover ring, Quillburst.
+- **Tala** (`tally/`, patina and brass): halos along the bullets' real paths, the drum that counts a reload, Longshot's
+  cooling line, Overwind's spring, the Wire Net, the Ticker's fuse ring, Drumfire; her Spine shots on top.
+- **Phalena** (`hush/`, foxfire, moth dust and ash): Mothdust, Lullaby's pool, Flit's ray-marched cloud, Wingbeat's ash
+  wings, Eyespots, the Lantern Moth's cone, Vigil's wings of light.
+- **Jana** (`feint/`, feathers and tricks of the eye): a drawn feather in a violet halo, mirror glints and panes. Her
+  doubles throw and pop the same, so nothing in an effect tells the real one.
+- **Rosmar** (`haul/`, seawater and chain): Belly Slide's wet streak, Blubber's drips, the Harpoon's chain and catch.
+- **Chanchu, Tenebra, Atrax, Senba, Trill**: no effects of their own yet; the view's plain rings, discs and particles.
+
+Shared by every kit: `projectileCore.ts` (the core of a shot with no code flight), `EnergyPillar.ts` (a column of
+gold round a champion of the viewer's team whose energy bar fills). Two fallbacks draw a ground area no module claims:
+`Maelstrom.ts` (a whirlpool for an area that drags) and `Ramen.ts` (a falling pot for one that leaves a pool). These
+two, and `Kit.puff` unless it is given `smokeTexture()`, still carry ink and cel bands; a new effect does not copy them.
 
 ### Trails
 
@@ -547,4 +590,3 @@ To add one:
    The Spine fallback (`play` returned false) still stands for the Spine half; the code half does not depend on it.
 5. Keep the two from doing the same job. The Meteor's Spine warning was dropped when its code effect began to warm
    the floor and count down with rings: two warnings at once is noise.
-

@@ -1,7 +1,8 @@
-# ADR 0037: Sudden death is drawn inside the toon materials, and its void takes things out of the fight
+# ADR 0053: Sudden death is drawn inside the toon materials, and its void takes things out of the fight
 
 Status: accepted in December 2026, on the owner's call (the "abyss, cosmos" take of the previews, with the void's
 damage and what it takes out of the fight decided with it).
+Numbered 0037 when written, beside another ADR 0037; renumbered in the docs audit of December 2026.
 
 ## Context
 

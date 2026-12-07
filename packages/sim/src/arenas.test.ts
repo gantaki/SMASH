@@ -1,4 +1,4 @@
-// Arenas (GAME_DESIGN §2.7): their layouts, and the orb that every arena's shoves can move.
+// Arenas (docs/ARENAS.md "Arenas"): their layouts, and the orb that every arena's shoves can move.
 import { describe, expect, it, onTestFinished } from "vitest";
 import { ARENA_IDS, arena, arenas, getChampion, rules, surfaces, type ArenaId } from "@smash/content";
 import {

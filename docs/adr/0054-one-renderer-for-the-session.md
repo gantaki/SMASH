@@ -1,7 +1,8 @@
-# ADR 0045: One renderer for the session, and the arenas warmed on the title screen
+# ADR 0054: One renderer for the session, and the arenas warmed on the title screen
 
 Status: accepted and built in December 2026, on the owner's request (the menu froze on every arena switch; the fight
 froze when sudden death came).
+Numbered 0045 when written, beside another ADR 0045; renumbered in the docs audit of December 2026.
 
 ## Context
 
@@ -12,7 +13,7 @@ resized a new drawing buffer and tore down the old context on the first frame of
 main thread in software rendering, a hard freeze on a weak GPU.
 
 Sudden death froze for another reason. Its void switches every toon material to the variant of its program that can
-cut (ADR 0037), and those variants were compiled on the loading screen (`compileAsync`). But three.js leaves a
+cut (ADR 0053), and those variants were compiled on the loading screen (`compileAsync`). But three.js leaves a
 program's check (its info log, a call that waits for the GPU to be done linking it) and the lookup of its uniforms
 to the first frame that draws with it. No frame drew the void's variants before the void came, so that frame paid for
 all of them at once (about 150 ms in software).
