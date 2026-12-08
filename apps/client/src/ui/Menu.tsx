@@ -265,15 +265,17 @@ function PlayArea(p: Props) {
     };
   }, [searching, now]);
 
-  // Esc closes an open sheet (not the room one is in: that is left with its own button).
+  // Esc closes an open sheet (not the room one is in: that is left with its own button, a server room's or the P2P
+  // sheet's Close, so that a player is never still in a room, ready, behind another sheet).
+  const inRoom = room !== null || (!lobby && p.online.code !== null);
   useEffect(() => {
-    if (p.view === "home" || (roomOpen && room)) return;
+    if (p.view === "home" || (roomOpen && inRoom)) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) p.onView("home");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [p.view, roomOpen, room, p.onView]);
+  }, [p.view, roomOpen, inRoom, p.onView]);
 
   if (roomOpen) {
     if (!lobby) {
