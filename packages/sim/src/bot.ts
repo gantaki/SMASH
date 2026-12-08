@@ -174,6 +174,12 @@ const LINE_MIN = 5;
 const RECAST_LAST = 0.4;
 /** A stake is thrown this far behind the enemy: a wall at their back for the line and the leap, and in their way out. */
 const STAKE_BEHIND = 1.5;
+/** A jar goes down this far behind the bot; the bot goes into it below this share of its health. */
+const JAR_BEHIND = 2;
+const JAR_HURT = 0.5;
+/** Seconds a bot stays in its jar to heal; it comes out sooner, once a third of that is over, with the enemy this close. */
+const JAR_STAY = 1.5;
+const JAR_MEET = 3;
 /** A frenzy (a buff that shuts every other button) is started this close to the enemy, and no further. */
 const FRENZY_REACH = 4;
 /**
@@ -632,6 +638,13 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const d = Math.hypot(dx, dz) || 0.001;
   const nx = dx / d;
   const nz = dz / d;
+
+  // Hidden in its jar: out again once it has healed a while, or at once when the enemy comes up to the jar (to meet
+  // them out of the steam), never sooner than the jar allows (jar.ts).
+  if (b.hide) {
+    const stay = b.hide.time >= JAR_STAY || (d < JAR_MEET && b.hide.time >= JAR_STAY / 3);
+    return stay && rng.next() < dt * 6 ? press(b.hide.slot, p) : input;
+  }
 
   ai.think -= dt;
   if (ai.think <= 0) {
@@ -1099,8 +1112,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
     if (a?.kind === "smash" && td > a.distance + a.radius + tgt.radius * 0.5 && companionPushOf(state, b, a)) {
       // The blow is for its own Boulder, the enemy being out of the maul's reach: it stays where it was aimed and
-      // is not called off. The bot stands still for it, since the Boulder rolls away from where the bot stands when
-      // the blow lands.
+      // is not called off. The bot stands still for it, so the Boulder still lies in the circle when the blow lands.
       input.aim = { ...b.aim };
       input.move = { x: 0, z: 0 };
       return input;
@@ -1194,6 +1206,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (cmd.kind === "roll" && d > 2.5 && d < cmd.maxRange && clearLine(state, b, p)) {
         return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       }
+      // A jar goes down just behind the bot, away from the enemy: cover to step behind, and a place to hide in.
+      if (cmd.kind === "jar" && d < cmd.maxRange + 2) return press(cmdSlot, { x: b.x - nx * JAR_BEHIND, z: b.z - nz * JAR_BEHIND });
       // A post goes just behind the enemy: something for the next shove to drive them into.
       if (cmd.kind === "post" && d > 2 && d < cmd.maxRange - 2.5) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
       // A mine is thrown at the enemy's feet: on one who is held it lands for certain, and up close it is the way out.
@@ -1237,6 +1251,13 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const k = Math.min(cmd.maxRange, Math.max(FORK_MIN, Math.min(d - FORK_SHORT, cmd.aura.radius - FORK_HUM_SLACK)));
         return press(cmdSlot, ally ? { x: ally.x, z: ally.z } : { x: b.x + nx * k, z: b.z + nz * k });
       }
+    }
+    // Hurt, with its jar standing within a scuttle: into it, to heal and come out of the steam.
+    const hideSlot = findSlot(b, (a) => a.kind === "scurry" && !!a.hidesInCompanion);
+    if (hideSlot && acting && liesAsCover(pet) && isReady(b, hideSlot) && !blocked(b, "mobility") && b.hp < b.maxHp * JAR_HURT) {
+      const jd = Math.hypot(pet.x - b.x, pet.z - b.z);
+      const slide = kitAbility(b, hideSlot);
+      if (slide?.kind === "scurry" && jd < slide.maxRange && rng.next() < dt * 3 * D.rate) return press(hideSlot, { x: pet.x, z: pet.z });
     }
     // Hook to the companion while it holds the enemy.
     const hookSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "pullCaster");
@@ -1296,7 +1317,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const ez = p.z - pet.z;
       const ed = Math.hypot(ex, ez);
       const inReach = bd > 0.05 && bd < smash.distance + smash.radius - PUSH_REACH_SLACK;
-      if (inReach && ed > 0.05 && ed < smash.companionPush! + 1 && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN) return press(pushSlot, { x: pet.x, z: pet.z });
+      if (inReach && ed > 0.05 && ed < smash.companionPush! + 1 && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN) {
+        // Aimed at the enemy, not at the Boulder: the blow sends it at the cursor (companionPushOf). Should the circle
+        // aimed that way miss it, at the Boulder itself: it then goes on along the same line, away from the bot.
+        const pd = Math.hypot(p.x - b.x, p.z - b.z) || 1;
+        const cx = b.x + ((p.x - b.x) / pd) * smash.distance;
+        const cz = b.z + ((p.z - b.z) / pd) * smash.distance;
+        const covers = Math.hypot(pet.x - cx, pet.z - cz) < smash.radius - PUSH_REACH_SLACK;
+        return press(pushSlot, covers ? { x: p.x, z: p.z } : { x: pet.x, z: pet.z });
+      }
     }
     // Its companion lying between the bot and the enemy, and a roll that sends it off: rolled into, at them.
     const launchSlot = findSlot(b, (a) => a.kind === "roll" && !!a.launchCompanion);

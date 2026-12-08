@@ -18,6 +18,7 @@ import {
   TextureAtlas,
 } from "@esotericsoftware/spine-core";
 import { shareTexture } from "./gfx.ts";
+import { compileInSlices } from "./programs.ts";
 import { SPINE_PX_PER_M, SPINE_VFX, isSpineVfx, spineFiles, type SpineEffectDef } from "./vfx/spineManifest.ts";
 
 const MAX_VERTICES = 8192;
@@ -134,15 +135,19 @@ class SpineSheet {
     return !!this.data.findAnimation(animation);
   }
 
-  /** Uploads the page and compiles the sheet's shader now, against the scene it will be drawn in (never drawn here). */
-  warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): Promise<unknown> {
-    renderer.initTexture((this.mesh.material as THREE.ShaderMaterial).uniforms.map!.value as THREE.Texture);
-    // compile() looks at visible objects only, and reads visibility before it returns.
-    const was = this.mesh.visible;
-    this.mesh.visible = true;
-    const done = renderer.compileAsync(this.mesh, camera, scene);
-    this.mesh.visible = was;
-    return done;
+  /**
+   * Compiles the sheet's shader now, against the scene it will be drawn in (never drawn here), and uploads its page;
+   * like every warm-up, in slices and not while compiles are held (programs.ts).
+   */
+  async warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene, alive: () => boolean): Promise<void> {
+    // compileAsync looks at visible objects only.
+    const under = () => {
+      const was = this.mesh.visible;
+      this.mesh.visible = true;
+      return () => (this.mesh.visible = was);
+    };
+    await compileInSlices(renderer, this.mesh, camera, scene, null, { under, alive });
+    if (alive()) renderer.initTexture((this.mesh.material as THREE.ShaderMaterial).uniforms.map!.value as THREE.Texture);
   }
 
   play(def: SpineEffectDef, camera: THREE.Camera, x: number, z: number, dx: number, dz: number, scale: number, seconds?: number): boolean {
@@ -378,8 +383,8 @@ export class SpineFx {
    * Compiles the sheets' shader and uploads their pages before the fight (call once they are loaded): the first effect
    * played would otherwise do both mid-frame (docs/PERFORMANCE.md §1).
    */
-  warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): Promise<unknown> {
-    return Promise.all([...this.sheets.values()].map((sheet) => sheet.warm(renderer, camera, scene).catch((e: unknown) => console.warn("[spine warm-up]", e))));
+  warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene, alive: () => boolean): Promise<unknown> {
+    return Promise.all([...this.sheets.values()].map((sheet) => sheet.warm(renderer, camera, scene, alive).catch((e: unknown) => console.warn("[spine warm-up]", e))));
   }
 
   update(camera: THREE.Camera, dt: number): void {

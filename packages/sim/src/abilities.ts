@@ -30,8 +30,9 @@ import {
   removeObstacle,
   targetPos,
 } from "./combat.ts";
-import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes } from "./companions.ts";
+import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
 import { bigGulp, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
+import { jarPress } from "./jar.ts";
 import type { Ctx } from "./context.ts";
 import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
@@ -94,8 +95,15 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
   const aim = aimDir(u);
   if (a.kind === "smash") {
     if (Math.hypot(c.x - (u.x + aim.x * a.distance), c.z - (u.z + aim.z * a.distance)) >= smashRadius(u, a) + c.radius * rules.areaBodyFactor) return null;
-    const dx = c.x - u.x;
-    const dz = c.z - u.z;
+    // Sent at the cursor, a cue aimed past the ball: the cursor moved to the right sends it to the right. (Sent straight
+    // away from him, it went the other way: the circle moved right, so it lay further left in it.) A cursor short of
+    // it, or behind it, counts as half its roll ahead along the aim, so the way it goes never jumps.
+    const tx = u.aim.x - c.x;
+    const tz = u.aim.z - c.z;
+    const ahead = tx * aim.x + tz * aim.z;
+    const lift = Math.max(0, a.companionPush / 2 - ahead);
+    const dx = tx + aim.x * lift;
+    const dz = tz + aim.z * lift;
     const d = Math.hypot(dx, dz);
     return { unit: c, nx: d > 0.05 ? dx / d : aim.x, nz: d > 0.05 ? dz / d : aim.z, distance: a.companionPush };
   }
@@ -290,6 +298,9 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
 export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): boolean {
   const a = kitAbility(u, slot, ex);
   if (!a) return false;
+  // Hidden in its own jar: its key again is the way out, nothing else is pressed (jar.ts).
+  const hidden = jarPress(ctx, u, slot);
+  if (hidden !== null) return hidden;
   // A press a mouth answers by itself: the way out for whoever is inside one, letting a Big Gulp go.
   const mouth = mouthPress(ctx, u, slot);
   if (mouth !== null) return mouth;
@@ -438,6 +449,20 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
 }
 
 /**
+ * The ability in `slot` (its base version) starts at once, as if it were pressed, but nothing is asked of it and
+ * nothing paid: no cooldown, energy, wind-up or recovery, and its own cooldown is left as it was. What climbing out of
+ * a jar starts (the `jar` command's `hide.outSlot`, ADR 0059). Instant kinds only: one with a wind-up is not started.
+ */
+export function playFree(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
+  const a = kitAbility(u, slot);
+  if (!a || a.kind === "companionCommand" || (a.castTime ?? 0) > 0 || u.dead) return;
+  u.ex = u.ex.filter((s) => s !== slot);
+  ctx.events.push({ t: "abilityFire", unit: u.id, slot, abilityId: a.id, x: u.x, z: u.z, aimX: u.aim.x, aimZ: u.aim.z, empowered: false });
+  applyStatuses(ctx, u, a.self, { source: u, slot });
+  (behaviors[a.kind] as Behavior<AbilityKind>)(ctx, u, a, slot);
+}
+
+/**
  * One shot of a projectile ability, at the cursor as it is now. `onHit`: what this shot lands in place of the
  * ability's own (the last of a volley, ProjectileAbility.burst.last). `rounds`: how many projectiles its fan is this
  * time (a drum unloaded at once fires what is left in it).
@@ -547,6 +572,16 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const d = Math.hypot(dx, dz);
       if (d <= a.range + pet.radius && (d <= 0.3 || Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) <= half + Math.atan2(pet.radius, d))) {
         blowCompanion(ctx, u, Math.sin(u.face), Math.cos(u.face), a.blowsCompanion);
+      }
+    }
+    // His jar standing in the cone is thrown over him, the way he faces turned round (the jar's `toss`).
+    const jar = a.tossesCompanion ? companionOf(ctx.state, u) : undefined;
+    if (jar && liesAsCover(jar)) {
+      const dx = jar.x - u.x;
+      const dz = jar.z - u.z;
+      const d = Math.hypot(dx, dz);
+      if (d <= a.range + jar.radius && (d <= 0.3 || Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) <= half + Math.atan2(jar.radius, d))) {
+        tossCompanion(ctx, u, -Math.sin(u.face), -Math.cos(u.face));
       }
     }
     for (const t of hittables(ctx, u.team)) {

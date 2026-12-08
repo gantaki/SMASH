@@ -4,7 +4,7 @@
 // and statuses his kit leaves. What is drawn on a unit is hidden with it by the fog (`c.hidden`); dangers (a swing, a
 // projectile, a falling pot, a zone) never are, and neither is the cloud where his veil began.
 
-import { abilityById, getChampion, type Ability } from "@smash/content";
+import { abilityById, getChampion, type Ability, type CompanionCommand } from "@smash/content";
 import { abilityOf, hasStatus, statusOf, type ChampionUnit, type CompanionUnit, type MatchState, type SimEvent, type Unit } from "@smash/sim";
 import { rgb, type RGB } from "../../gfx.ts";
 import type { Kit } from "../kit.ts";
@@ -51,6 +51,13 @@ function jarOf(s: MatchState, id: number): CompanionUnit | undefined {
   if (c?.kind !== "companion") return undefined;
   const owner = champ(s, c.owner);
   return owner && getChampion(owner.champion).companion?.vfx?.code === "gochu_jar" ? c : undefined;
+}
+
+/** The jar command of a jar this module draws. */
+function jarCommandOf(s: MatchState, j: CompanionUnit): Extract<CompanionCommand, { kind: "jar" }> | undefined {
+  const owner = champ(s, j.owner);
+  const cmd = owner ? getChampion(owner.champion).companion?.command : undefined;
+  return cmd?.kind === "jar" ? cmd : undefined;
 }
 
 export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
@@ -103,9 +110,10 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
         return !!u && codeOf(veilOf(u)) === "gochu_steam";
       }
       case "companionAttack":
-      case "companionBounce":
       case "companionSpill":
         return !!jarOf(s, e.unit);
+      case "jarIn":
+        return !!jarOf(s, e.jar);
       default:
         return false;
     }
@@ -186,9 +194,9 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
         jar.hit(e.x, e.z, j.rollX, j.rollZ, palOf(c, j.id));
         return;
       }
-      case "companionBounce": {
-        const j = jarOf(s, e.unit);
-        if (j && !c.hidden.has(j.id)) jar.bounce(e.x, e.z, palOf(c, j.id));
+      case "jarIn": {
+        const j = jarOf(s, e.jar);
+        if (j && !c.hidden.has(j.id)) jar.clack(e.x, e.z, palOf(c, j.id));
         return;
       }
       case "companionSpill": {
@@ -216,12 +224,18 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
       const hidden = c.hidden.has(u.id);
       if (u.kind === "companion") {
         const j = jarOf(s, u.id);
-        if (!j || hidden) continue;
+        if (!j) continue;
         const q = c.pos(j);
         const p = palOf(c, j.id);
-        if (j.mode === "roll" && j.modeTime > 0) jar.curl(j.id, q.x, q.z, p, dt);
-        else if (j.mode === "roll") jar.roll(j.id, q.x, q.z, j.rollX, j.rollZ, p, dt);
-        else if (j.mode === "cover") jar.cover(j.id, q.x, q.z, p, dt);
+        // A tossed jar's trail: a thinner strip of the same sauce his scuttle lays. A danger, so drawn in the fog too.
+        const cmd = j.mode === "toss" ? jarCommandOf(s, j) : undefined;
+        if (cmd) {
+          dashing.add(j.id);
+          scuttle.dash(j.id, q.x, q.z, j.rollX * cmd.toss.speed, j.rollZ * cmd.toss.speed, cmd.toss.distance / cmd.toss.speed, cmd.toss.trail.zone.radius, cmd.toss.trail.zone.duration, p, dt);
+        }
+        if (hidden) continue;
+        if (j.mode === "go" || j.mode === "toss") jar.fly(j.id, q.x, q.z, p, dt);
+        else if (j.mode === "cover") jar.cover(j.id, q.x, q.z, s.units.some((t) => t.kind === "champion" && t.inside === j.id && !!t.hide), p, dt);
         continue;
       }
       const q = c.pos(u);
@@ -323,7 +337,12 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
       sc.dash(1, 1, 0, 20, 0, 0.3, 1.5, 3, p, 0.3);
       new BrothSteam(wk).start(0, 0, true, p);
       new BlindHaze(wk).hold(1, 0, 0, 1, 2, 0, p, 0.3);
-      new KimchiJar(wk).spill(0, 0, p);
+      const kj = new KimchiJar(wk);
+      kj.fly(1, 0, 0, p, 0.3);
+      kj.hit(0, 0, 1, 0, p);
+      kj.clack(0, 0, p);
+      kj.cover(2, 0, 0, true, p, 0.3);
+      kj.spill(0, 0, p);
       const pl = new Pools(wk);
       pl.hold(1, 0, 0, 2.5, 0.5, 3, BRINE, p, 0.3);
       pl.hold(2, 0, 0, 3.4, 0.5, 3.5, BROTH, b, 0.3);

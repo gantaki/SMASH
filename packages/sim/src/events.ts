@@ -155,8 +155,17 @@ export type SimEvent =
   | { t: "kindle"; id: number; x: number; z: number }
   /** A companion touched its owner's firewall and is charged (CompanionDef.charged). */
   | { t: "companionCharged"; unit: number; x: number; z: number }
-  /** A companion standing as cover was broken by its owner's side and spilled its zone (roll command `spill`). */
+  /** A companion standing as cover was broken and spilled its zone (the roll command's `spill`: by its owner's side; a jar's: by anybody). */
   | { t: "companionSpill"; unit: number; x: number; z: number }
+  /** A champion went into its own jar (the `jar` command's `hide`, ADR 0059). */
+  | { t: "jarIn"; unit: number; jar: number; x: number; z: number }
+  /**
+   * A champion came out of its jar: `out` by its key, `time` the jar's time ran out (both into its `outSlot`'s
+   * ability), `broken` the enemy broke it (stunned), `spilled` its own side broke it.
+   */
+  | { t: "jarOut"; unit: number; jar: number; how: "out" | "time" | "broken" | "spilled"; x: number; z: number }
+  /** A jar was thrown over its owner (ConeAbility.tossesCompanion) along (dx, dz). */
+  | { t: "companionToss"; unit: number; x: number; z: number; dx: number; dz: number }
   /** A hunting companion was sent at a unit (OnHit.sendsCompanion, CounterAbility.sendsCompanion). */
   | { t: "companionSic"; unit: number; target: number; x: number; z: number }
   /** A fault line's shock (FaultLineAbility): from (x0, z0) to (x1, z1). */

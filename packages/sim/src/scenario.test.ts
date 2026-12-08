@@ -1393,6 +1393,18 @@ describe("2v2", () => {
   }, BOT_MATCH_TIMEOUT_MS);
 });
 
+/** Seconds the Boulder takes to roll `d` meters on open ground, its last meters slowed (`settle`). */
+function boulderRollTime(d: number): number {
+  if (boulder.command.kind !== "roll") throw new Error("expected roll");
+  const v = boulder.commandSpeed;
+  const settle = boulder.command.settle;
+  if (!settle) return d / v;
+  const slow = Math.min(d, settle.distance);
+  const floor = settle.distance * settle.minShare;
+  const eased = slow > floor ? (settle.distance / v) * Math.log(slow / floor) : 0;
+  return (d - slow) / v + eased + Math.min(slow, floor) / (v * settle.minShare);
+}
+
 describe("Cairn", () => {
   const maul = cairn.abilities.primary!;
   if (maul.kind !== "smash") throw new Error("expected a ground smash");
@@ -1678,14 +1690,14 @@ describe("Cairn", () => {
     expect(pet.mode).toBe("roll");
     // The maul itself did not reach the enemy; the Boulder does.
     expect(s.b.hp).toBe(s.b.maxHp);
-    const rolled = s.run(maul.companionPush! / boulder.commandSpeed + 0.1);
+    const rolled = s.run(boulderRollTime(maul.companionPush!) + 0.1);
     expect(s.b.hp).toBe(s.b.maxHp - boulder.command.onHit.damage);
     expect(of(rolled, "companionAttack")).toHaveLength(1);
     expect(pet.z).toBeCloseTo(10 - maul.companionPush!, 1);
     // It lies again, for what was left of its time, not for a fresh one.
     expect(pet.mode).toBe("cover");
-    expect(pet.modeTime).toBeLessThan(cover - maul.castTime! - maul.companionPush! / boulder.commandSpeed + 0.05);
-    expect(pet.modeTime).toBeGreaterThan(cover - maul.castTime! - maul.companionPush! / boulder.commandSpeed - 0.2);
+    expect(pet.modeTime).toBeLessThan(cover - maul.castTime! - boulderRollTime(maul.companionPush!) + 0.05);
+    expect(pet.modeTime).toBeGreaterThan(cover - maul.castTime! - boulderRollTime(maul.companionPush!) - 0.2);
     const gone = s.run(pet.modeTime + 0.1);
     expect(of(gone, "companionLeave")).toHaveLength(1);
 
@@ -1696,13 +1708,80 @@ describe("Cairn", () => {
     place(late.b, -4.5, 6);
     Object.assign(pet2, { x: -4.5, z: 10, mode: "cover", modeTime: maul.castTime! + 0.1 });
     late.press(0, "primary", -4.5, 9);
-    const end = late.run(maul.castTime! + maul.companionPush! / boulder.commandSpeed + 0.2);
+    const end = late.run(maul.castTime! + boulderRollTime(maul.companionPush!) + 0.2);
     expect(of(end, "companionPush")).toHaveLength(1);
     expect(late.b.hp).toBe(late.b.maxHp - boulder.command.onHit.damage);
     expect(of(end, "companionLeave")).toHaveLength(1);
     expect(pet2.dead).toBe(true);
     // It left; it was not killed: it can be summoned again at once.
     expect(pet2.respawn).toBe(0);
+  });
+
+  it("the maul sends the Boulder at the cursor: the cursor moved to one side sends it that side, never the other", () => {
+    const s = scene("cairn", "pyra", { companions: true });
+    const pet = out(companionOf(s.state, s.a)!);
+    place(s.a, -4.5, 12);
+    place(s.b, 8, -8);
+    // It lies a little left of him (-x), in the circle whichever way he aims below.
+    Object.assign(pet, { x: -5.3, z: 10, mode: "cover", modeTime: 20 });
+    const sent = (x: number, z: number) => {
+      s.a.aim = { x, z };
+      return companionPushOf(s.state, s.a, maul)!;
+    };
+    // The cursor straight past it: it goes at the cursor.
+    const at = sent(-5.3, 2);
+    expect(at.nx).toBeCloseTo(0, 5);
+    expect(at.nz).toBeCloseTo(-1, 5);
+    // The cursor moved to the right (+x): it goes to the right, further right the further the cursor goes. (Sent
+    // straight away from him, it went left of his aim, more so as the cursor moved right.)
+    const right = sent(-2, 2);
+    const further = sent(1, 2);
+    expect(right.nx).toBeGreaterThan(0);
+    expect(further.nx).toBeGreaterThan(right.nx);
+    // And it reaches the cursor: the line it rolls along runs through it.
+    expect(Math.abs((1 - pet.x) * further.nz - (2 - pet.z) * further.nx)).toBeLessThan(1e-6);
+    // The cursor short of it, on top of it or behind it: it never turns back toward him, and goes on smoothly.
+    for (const [x, z] of [[-5.3, 10.5], [-5.3, 10], [-4.9, 11]] as const) expect(sent(x, z).nz).toBeLessThan(0);
+    const before = sent(-4.5, 10 - maul.companionPush! / 2 + 0.01);
+    const after = sent(-4.5, 10 - maul.companionPush! / 2 - 0.01);
+    expect(Math.abs(before.nx - after.nx)).toBeLessThan(0.01);
+    // The blow sends it the way the telegraph drew.
+    s.a.aim = { x: 1, z: 2 };
+    s.press(0, "primary", 1, 2);
+    const ev = s.run(maul.castTime! + 0.05);
+    const push = of(ev, "companionPush")[0]!;
+    expect(push.dx).toBeCloseTo(further.nx, 5);
+    expect(push.dz).toBeCloseTo(further.nz, 5);
+  });
+
+  it("the Boulder rolls to rest over its last meters instead of stopping dead, and stops where it would have", () => {
+    if (boulder.command.kind !== "roll" || !boulder.command.settle) throw new Error("expected a settling roll");
+    const settle = boulder.command.settle;
+    const s = scene("cairn", "pyra", { companions: true });
+    const pet = out(companionOf(s.state, s.a)!);
+    place(s.a, -4.5, 12);
+    place(s.b, 8, -8);
+    Object.assign(pet, { x: -4.5, z: 10, mode: "cover", modeTime: 20 });
+    s.press(0, "primary", -4.5, 2);
+    s.run(maul.castTime! + TICK_DT);
+    expect(pet.mode).toBe("roll");
+    const speeds: { left: number; speed: number }[] = [];
+    while (pet.mode === "roll") {
+      s.run(TICK_DT);
+      speeds.push({ left: pet.travel, speed: Math.hypot(pet.vx, pet.vz) });
+    }
+    const full = boulder.commandSpeed * s.state.tuning.moveSpeed;
+    // At full speed until its last meters, then slower and slower, never below its floor.
+    expect(speeds.find((p) => p.left > settle.distance + 1)!.speed).toBeCloseTo(full, 3);
+    const last = speeds.filter((p) => p.left < settle.distance);
+    expect(last.length).toBeGreaterThan(2);
+    for (let i = 1; i < last.length; i++) expect(last[i]!.speed).toBeLessThanOrEqual(last[i - 1]!.speed + 1e-9);
+    // (The very last tick covers only what was left: not a speed.)
+    expect(Math.min(...speeds.slice(0, -1).map((p) => p.speed))).toBeGreaterThanOrEqual(full * settle.minShare - 1e-6);
+    expect(speeds.at(-2)!.speed).toBeLessThan(full * 0.5);
+    // Where it stops is the same: the whole roll, no more, no less.
+    expect(pet.z).toBeCloseTo(10 - maul.companionPush!, 5);
+    expect(pet.mode).toBe("cover");
   });
 
   it("a charged maul knocks the Boulder on from its wider circle, as its telegraph shows", () => {
@@ -1740,9 +1819,10 @@ describe("Cairn", () => {
       s.b.hp = s.b.maxHp;
       s.b.forced = null;
       s.a.cooldowns.primary = 0;
+      // A blow it began at the end of the last round, at where the enemy was then, is not this round's.
+      s.a.cast = null;
       Object.assign(pet, { dead: false, x: -4.5, z: 10, mode: "cover", modeTime: 3 });
       ev.push(...s.run(maul.castTime! + rules.afterCast.basicMelee + 0.1));
-      // Straight at the enemy: the bot stood still for the blow.
       expect(pet.rollZ).toBeLessThan(-0.99);
     }
     expect(of(ev, "castCancel")).toHaveLength(0);
@@ -1762,7 +1842,7 @@ describe("Cairn", () => {
     s.run(ram.castTime! - 0.05);
     s.inputs[0].held = [];
     expect(companionPushOf(s.state, s.a, ram)?.unit).toBe(pet);
-    const ev = s.run(0.05 + ram.duration + ram.companionPush! / boulder.commandSpeed + 0.1);
+    const ev = s.run(0.05 + ram.duration + boulderRollTime(ram.companionPush!) + 0.1);
     expect(of(ev, "companionPush")).toHaveLength(1);
     // He stopped at the Boulder instead of running the whole charge...
     expect(s.a.dash).toBeNull();
@@ -2587,7 +2667,7 @@ describe("Gochu", () => {
     throw new Error("unexpected gochu kit");
   }
 
-  it("Side Scuttle slips through an enemy and drops chili zones that damage, burn, and slow", () => {
+  it("Side Scuttle slips through an enemy and drops chili zones that burn and slow without damage of their own", () => {
     const s = scene("gochu", "grakk");
     // Open lane away from the wood wall at (0, 5) and pillar at (7.5, 7.5).
     place(s.a, 4, 10);
@@ -2597,17 +2677,17 @@ describe("Gochu", () => {
     expect(of(ev, "zoneSpawn").length).toBe(scuttle.trail!.count);
     // Slipped cleanly past Grakk to the far side instead of stopping in front of him.
     expect(s.a.z).toBeLessThan(s.b.z - 1);
-    expect(s.b.hp).toBeLessThan(s.b.maxHp);
+    expect(scuttle.trail!.zone.onTick.damage).toBe(0);
     expect(statusTime(s.b, "burn")).toBeGreaterThan(0);
     expect(statusTime(s.b, "slow")).toBeGreaterThan(0);
 
     // Airborne champions (mid-leap) ignore ground zones.
-    s.b.hp = s.b.maxHp;
     delete s.b.status.burn;
     delete s.b.status.slow;
     s.b.leap = { slot: "mobility", x0: 4, z0: 7, x1: 4, z1: 12, t: 0.1, duration: 1 };
     s.run(scuttle.trail!.zone.tickInterval + 0.05);
-    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(statusTime(s.b, "burn")).toBe(0);
+    expect(statusTime(s.b, "slow")).toBe(0);
   });
 
   it("Side Scuttle stops at solid obstacles and does not clip through walls", () => {
@@ -2746,83 +2826,6 @@ describe("Gochu", () => {
     expect(hasStatus(s.b, "burn")).toBe(true);
   });
 
-  it("Kimchi Jar rolls and knocks enemies back, then stands as cover: a body thrown into it is slammed", () => {
-    const s = scene("gochu", "grakk", { companions: true });
-    const pet = companionOf(s.state, s.a)!;
-    // An open lane at x = -10, clear of crates and walls.
-    place(s.a, -10, 8);
-    place(s.b, -10, 2);
-    if (kimchiJar.command.kind !== "roll") throw new Error("expected roll");
-    s.a.energy = rules.energy.max;
-    s.press(0, "companion", -10, 0);
-    const rollEv = s.run(kimchiJar.command.windup + 1.1);
-    expect(of(rollEv, "companionAttack").length).toBeGreaterThanOrEqual(1);
-    expect(pet.mode).toBe("cover");
-
-    // Grakk between Gochu and the jar, shoved at it (any shove will do).
-    place(pet, -10, -2.5);
-    place(s.b, -10, -0.8);
-    place(s.a, -10, 1.2);
-    s.b.forced = null;
-    delete s.b.status.stun;
-    const hpBefore = s.b.hp;
-    const petHpBefore = pet.hp;
-    // Thrown in by an enemy of the jar (his own shove would break it: see the spill below), it is a wall.
-    knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.b);
-    const slamEv = s.run(0.45);
-    expect(of(slamEv, "slam")).toHaveLength(1);
-    expect(statusTime(s.b, "stun")).toBeGreaterThan(0);
-    expect(s.b.hp).toBe(hpBefore - rules.slam.damage);
-    expect(pet.hp).toBe(petHpBefore - rules.impact.structureDamage);
-    expect(of(slamEv, "companionSpill")).toHaveLength(0);
-    expect(pet.dead).toBe(false);
-  });
-
-  it("Kimchi Jar spills: a body his side throws into it, or his Tteokbokki through it, breaks it into brine", () => {
-    if (kimchiJar.command.kind !== "roll" || !kimchiJar.command.spill) throw new Error("expected a roll that spills");
-    const spill = kimchiJar.command.spill;
-    const s = scene("gochu", "grakk", { companions: true });
-    const pet = companionOf(s.state, s.a)!;
-    place(s.a, -10, 8);
-    place(s.b, -10, 2);
-    s.a.energy = rules.energy.max;
-    s.press(0, "companion", -10, 0);
-    s.run(kimchiJar.command.windup + 1.1);
-    expect(pet.mode).toBe("cover");
-    place(pet, -10, -2.5);
-    place(s.b, -10, -0.8);
-    place(s.a, -10, 1.2);
-    s.b.forced = null;
-    delete s.b.status.stun;
-    const hpBefore = s.b.hp;
-    knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.a);
-    const ev = s.run(0.45);
-    // Still a slam, and the jar breaks: it leaves without dying (no respawn wait), and the brine burns and slows.
-    expect(of(ev, "slam")).toHaveLength(1);
-    expect(of(ev, "companionSpill")).toHaveLength(1);
-    expect(of(ev, "zoneSpawn")).toHaveLength(1);
-    expect(pet.dead).toBe(true);
-    expect(pet.respawn).toBe(0);
-    expect(s.b.hp).toBeLessThanOrEqual(hpBefore - rules.slam.damage);
-    s.run(spill.tickInterval * 2);
-    expect(statusTime(s.b, "burn")).toBeGreaterThan(0);
-
-    // His Tteokbokki through the standing jar breaks it too, and flies on.
-    const t = scene("gochu", "grakk", { companions: true });
-    const jar = companionOf(t.state, t.a)!;
-    place(t.a, -10, 8);
-    place(t.b, 6, 8);
-    t.a.energy = rules.energy.max;
-    t.press(0, "companion", -10, 0);
-    t.run(kimchiJar.command.windup + 1.1);
-    expect(jar.mode).toBe("cover");
-    place(jar, -10, 4);
-    t.press(0, "secondary", -10, -4);
-    const shot = t.run(0.9);
-    expect(of(shot, "companionSpill")).toHaveLength(1);
-    expect(jar.dead).toBe(true);
-  });
-
   it("Crab Ramen leaves a simmering broth zone that damages, burns, and slows", () => {
     const s = scene("gochu", "grakk");
     place(s.a, 0, 12);
@@ -2889,7 +2892,7 @@ describe("Gochu", () => {
     expect(wispPet.hp).toBe(wispPet.maxHp);
   });
 
-  it("resting Kimchi Jar blocks champion movement and scurry, and wallBehind detects it", () => {
+  it("resting Kimchi Jar blocks champion movement, and wallBehind detects it", () => {
     const s = scene("gochu", "grakk", { companions: true });
     const pet = out(companionOf(s.state, s.a)!);
     pet.mode = "cover";
@@ -2904,11 +2907,7 @@ describe("Gochu", () => {
     s.run(0.5);
     expect(Math.hypot(s.b.x - pet.x, s.b.z - pet.z)).toBeGreaterThanOrEqual(s.b.radius + pet.radius - 0.05);
 
-    // Scurrying toward the jar stops at the jar instead of passing through it.
-    place(s.a, -10, 2.5);
-    s.press(0, "mobility", -10, -2.5);
-    s.run(scuttle.duration + 0.05);
-    expect(s.a.z).toBeGreaterThan(pet.z);
+    // Grakk's own slide into it would stop at it as at a wall; Gochu's Side Scuttle goes in (jar.test.ts).
   });
 });
 

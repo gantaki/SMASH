@@ -1087,8 +1087,12 @@ export class Fx {
       // Loud as it lands, then a faint mark (telegraph.ts LINGER); an ally's quieter still.
       const look = lingerLook(z.time);
       v.edge.material.opacity = look.edge * v.voice;
-      // A zone a champion's module draws keeps only its team edge here: the module draws the rest.
+      // A zone a champion's module draws keeps only its team edge here: the module draws the rest. A trail it draws as
+      // one strip keeps none (a dash's; a cone's, which leaves zones only as the trail of the jar it throws): a ring
+      // round each of its zones put three telegraphs over one sauce strip.
       const own = this.kitCode(z.abilityId);
+      const kind = own ? abilityById(z.abilityId)?.kind : undefined;
+      v.edge.visible = kind !== "scurry" && kind !== "cone";
       v.fill.visible = !own;
       if (own) continue;
       v.fill.material.opacity = look.fill * v.voice;

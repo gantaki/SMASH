@@ -15,6 +15,7 @@ import { isImmaterial } from "./immaterial.ts";
 import { allyNearCursor, championById, champions, chargeShareOf, companionOf, effigyAbilityOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 import { visibleTo } from "./vision.ts";
+import { breakJar, climbOut, inJar } from "./jar.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
 const SLIDE_TIME = 0.6;
@@ -122,7 +123,7 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     }
     // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside (a fork too,
     // and a stake, which is driven in beside what is solid, never into it).
-    if (cmd.kind === "chase" || cmd.kind === "fork") t = resolveSolid(state, t.x, t.z, c.radius);
+    if (cmd.kind === "chase" || cmd.kind === "fork" || cmd.kind === "jar") t = resolveSolid(state, t.x, t.z, c.radius);
     if (cmd.kind === "stake") t = resolveSolid(state, t.x, t.z, cmd.radius);
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
@@ -255,6 +256,12 @@ export function kickCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
 export function spillCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
   const c = companionOf(ctx.state, owner);
   const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  // A jar breaks by its own rule: whoever is in it comes out (jar.ts).
+  if (c && liesAsCover(c) && cmd?.kind === "jar") {
+    breakJar(ctx, c, true);
+    leave(ctx, c);
+    return true;
+  }
   if (!c || !liesAsCover(c) || cmd?.kind !== "roll" || !cmd.spill) return false;
   const command = getChampion(owner.champion).abilities.companion;
   spawnZone(ctx, owner.id, owner.team, c.x, c.z, cmd.spill, command?.id ?? c.def);
@@ -637,9 +644,9 @@ function kicked(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]):
 }
 
 /** How a companion rolls, when it does: on its own roll command, or sent off from its post (CompanionCommand `launch`). */
-function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number; stopsOnHit?: boolean; cratesAside?: boolean } | null {
+function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number; stopsOnHit?: boolean; cratesAside?: boolean; settle?: { distance: number; minShare: number } } | null {
   const cmd = def.command;
-  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0, stopsOnHit: cmd.stopsOnHit, cratesAside: cmd.cratesAside };
+  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0, stopsOnHit: cmd.stopsOnHit, cratesAside: cmd.cratesAside, settle: cmd.settle };
   if (cmd.kind === "post" && cmd.launch) return { onHit: cmd.launch.onHit, bounces: 0, bounceExtra: 0, coverTime: cmd.coverTime, speed: cmd.launch.speed, cratePush: cmd.launch.cratePush ?? 0 };
   return null;
 }
@@ -735,7 +742,9 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   }
   // Knocked on by its owner: the cover time it had left runs on while it rolls.
   if (c.coverLeft > 0) c.coverLeft = Math.max(0, c.coverLeft - ctx.dt);
-  const step = Math.min(c.travel, cmd.speed * ctx.state.tuning.moveSpeed * statusSpeedFactor(c) * ctx.dt);
+  // Over its last meters it slows with what is left to go (`settle`), and comes to rest rather than stopping dead.
+  const settle = cmd.settle ? Math.max(cmd.settle.minShare, Math.min(1, c.travel / cmd.settle.distance)) : 1;
+  const step = Math.min(c.travel, cmd.speed * settle * ctx.state.tuning.moveSpeed * statusSpeedFactor(c) * ctx.dt);
   c.x += c.rollX * step;
   c.z += c.rollZ * step;
   c.travel -= step;
@@ -798,6 +807,90 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   }
   c.face = Math.atan2(c.rollX, c.rollZ);
   if (stop) rest(ctx, c, cmd.coverTime);
+}
+
+/**
+ * Its owner throws its jar over himself while it stands as cover (ConeAbility.tossesCompanion): it flies its command's
+ * `toss` along (nx, nz), its cover time running on. Returns whether it went.
+ */
+export function tossCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: number): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  if (!c || !liesAsCover(c) || c.forced || cmd?.kind !== "jar" || inJar(ctx.state, c)) return false;
+  c.coverLeft = Math.max(0, c.modeTime);
+  c.mode = "toss";
+  c.modeTime = 0;
+  c.rollX = nx;
+  c.rollZ = nz;
+  c.travel = cmd.toss.distance;
+  c.bounces = 0;
+  c.rolledOver = [];
+  c.face = Math.atan2(nx, nz);
+  ctx.events.push({ t: "companionToss", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
+  return true;
+}
+
+/** The ability its owner throws a jar with (ConeAbility.tossesCompanion): what its trail is credited to. */
+function tosserOf(owner: ChampionUnit): string | undefined {
+  for (const a of Object.values(getChampion(owner.champion).abilities)) if (a?.kind === "cone" && a.tossesCompanion) return a.id;
+  return undefined;
+}
+
+/**
+ * One tick of a jar thrown over its owner: straight on, low over the floor, laying its trail. The first enemy it meets
+ * takes the toss's onHit and the jar breaks on them; so it does on anything solid (a crate it meets is sent on). Flown
+ * its whole way, it stands where it came down for the cover time it had left.
+ */
+function toss(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): void {
+  const { state } = ctx;
+  const cmd = def.command;
+  const owner = championById(state, c.owner);
+  if (cmd.kind !== "jar" || !owner) return leave(ctx, c);
+  const spec = cmd.toss;
+  if (c.coverLeft > 0) c.coverLeft = Math.max(0, c.coverLeft - ctx.dt);
+  const step = Math.min(c.travel, spec.speed * ctx.dt);
+  c.x += c.rollX * step;
+  c.z += c.rollZ * step;
+  c.travel -= step;
+  // Its trail: one zone where it left, then one every `every` meters of its flight.
+  const flown = spec.distance - c.travel;
+  const laid = 1 + Math.floor(flown / spec.trail.every + 1e-6);
+  while (c.bounces < laid) {
+    spawnZone(ctx, owner.id, owner.team, c.x, c.z, spec.trail.zone, tosserOf(owner) ?? c.def);
+    c.bounces++;
+  }
+  const smash = (): void => {
+    breakJar(ctx, c, true);
+    leave(ctx, c);
+  };
+  if (state.phase === "fight") {
+    for (const e of enemies) {
+      // (Over one in its immaterial frames, ADR 0047, or in the air.)
+      if ((e.kind === "champion" && e.leap) || isImmaterial(e)) continue;
+      if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
+      applyOnHit(ctx, e, spec.onHit, c, c.x - c.rollX, c.z - c.rollZ, { directed: true });
+      ctx.events.push({ t: "companionAttack", unit: c.id, target: e.id, heavy: true, x: e.x, z: e.z });
+      return smash();
+    }
+    const orb = state.orb;
+    if (orb.alive && Math.hypot(orb.x - c.x, orb.z - c.z) < c.radius + orb.radius + ROLL_PAD) {
+      applyOnHit(ctx, "orb", spec.onHit, c, c.x - c.rollX, c.z - c.rollZ);
+      return smash();
+    }
+    for (const o of state.obstacles) {
+      if (o.kind !== "crate" || !o.alive || !obstaclePenetration(o, c.x, c.z, c.radius + ROLL_PAD)) continue;
+      if (spec.cratePush) sendCrate(ctx, o, c.rollX, c.rollZ, spec.cratePush, owner);
+      return smash();
+    }
+  }
+  // Anything else solid (a wall, a pillar, the arena's edge, a unit lying as cover) breaks it.
+  if (contactAt(state, c.x, c.z, c.radius, { skipUnitId: c.id })) {
+    const p = resolveSolid(state, c.x, c.z, c.radius, { skipUnitId: c.id });
+    c.x = p.x;
+    c.z = p.z;
+    return smash();
+  }
+  if (c.travel <= 0) rest(ctx, c, cmd.coverTime);
 }
 
 /**
@@ -992,7 +1085,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   let speed = def.moveSpeed;
   let target: Unit | undefined;
   // A mine on its way to the point was thrown: it passes over what a walker goes round. So was a fork, and a stake.
-  const thrown = def.command.kind === "chase" || def.command.kind === "fork" || def.command.kind === "stake";
+  const thrown = def.command.kind === "chase" || def.command.kind === "fork" || def.command.kind === "stake" || def.command.kind === "jar";
   const aloft = def.flying || (thrown && c.mode === "go");
 
   switch (c.mode) {
@@ -1037,8 +1130,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
         if (cmd.kind === "sentry") {
           c.mode = "sentry";
           c.modeTime = cmd.duration;
-        } else if (cmd.kind === "post") {
-          // Where it was sent, it curls up and stays: cover, and something to be thrown into.
+        } else if (cmd.kind === "post" || cmd.kind === "jar") {
+          // Where it was sent, it curls up and stays (a jar: lands and stands): cover, and something to be thrown into.
           c.mode = "cover";
           c.modeTime = cmd.coverTime;
           ctx.events.push({ t: "companionCover", unit: c.id, x: c.x, z: c.z, duration: cmd.coverTime });
@@ -1138,7 +1231,11 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       // Held on its owner's line, its time runs on but cannot end it (CompanionInteraction `fling`): that is up to the
       // swing, when it ends.
       c.modeTime = heldOnLine(state, c) ? Math.max(0, c.modeTime - dt) : c.modeTime - dt;
-      if (c.modeTime <= 0 && !heldOnLine(state, c)) return leave(ctx, c);
+      if (c.modeTime <= 0 && !heldOnLine(state, c)) {
+        // A jar's time runs out with its owner in it: out he climbs, as by his key (jar.ts).
+        const hid = inJar(state, c);
+        return hid ? climbOut(ctx, hid, c, "time") : leave(ctx, c);
+      }
       pushOut(ctx, c, def.flying);
       finish();
       return;
@@ -1188,6 +1285,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     }
     case "kicked":
       kicked(ctx, c, def, enemies);
+      finish();
+      return;
+    case "toss":
+      toss(ctx, c, def, enemies);
       finish();
       return;
     case "lantern": {

@@ -595,7 +595,9 @@ const weakestShovesIn = (v: unknown, out: number[] = []): number[] => {
   return out;
 };
 /** What an ability's {… m} may stand for: its own distances, and its companion's for a companion command. */
-const abilityDistances = (c: Champion, a: Ability): number[] => distancesIn(a.kind === "companionCommand" ? [a, c.companion] : a);
+// (A cone that throws its caster's jar names how far the jar flies: the toss is the jar's.)
+const abilityDistances = (c: Champion, a: Ability): number[] =>
+  distancesIn(a.kind === "companionCommand" ? [a, c.companion] : a.kind === "cone" && a.tossesCompanion && c.companion?.command.kind === "jar" ? [a, c.companion.command.toss] : a);
 /** The words of the old distance scale (short range, a wide circle…): a distance is said in metres now (docs/WRITING.md). */
 const OLD_DISTANCE_WORDS = /\b(short|mid|long) range\b|\ba (short|fair) way\b|\b(wide|small) circle\b/i;
 
@@ -883,7 +885,7 @@ describe("what is solid says what it is to a body thrown into it (Body, MECHANIC
     for (const c of championList) {
       const pet = c.companion;
       if (!pet) continue;
-      const lies = pet.command.kind === "roll" || pet.command.kind === "post";
+      const lies = pet.command.kind === "roll" || pet.command.kind === "post" || pet.command.kind === "jar";
       expect(!!pet.cover, `${pet.id}: ${lies ? "lies as cover, and does not say what it is (CompanionDef.cover)" : "does not lie as cover"}`).toBe(lies);
       // What a kit brings to be thrown into is never a bumper.
       if (pet.cover) expect(pet.cover.body, pet.id).not.toBe("springy");

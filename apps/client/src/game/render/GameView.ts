@@ -53,7 +53,8 @@ import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld
 import { SpineFx } from "./SpineFx.ts";
 import { codeOn, shellOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
-import { finishPrograms, keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
+import { compileInSlices, finishPrograms, keepPrograms } from "./programs.ts";
+import { warmEffects, warmHidden } from "./vfx/warm.ts";
 import { keptPrograms, stageRenderer } from "./stage.ts";
 import { ReachPreview } from "./ReachPreview.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
@@ -134,6 +135,15 @@ const VOID_SPARK: [RGB, RGB] = [
   [0.29, 0.16, 0.82],
 ];
 
+/** Compiles in sudden death's void, or out of it, and puts it back as it was (compileInSlices `under`). */
+function inVoid(on: boolean): () => () => void {
+  return () => {
+    const was = voidIsOn();
+    setVoid(on);
+    return () => setVoid(was);
+  };
+}
+
 export class GameView {
   readonly camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 220);
   private readonly renderer: THREE.WebGLRenderer;
@@ -157,6 +167,8 @@ export class GameView {
   private readonly hemi: THREE.HemisphereLight;
   /** The scene's hidden objects are to be warmed after the next frame (warmHidden). */
   private hiddenWarm = true;
+  /** The scene's programs are compiled: no frame is drawn before (the first would compile them all at once). */
+  private sceneCompiled = false;
   /** Shader compiles started for this match (the warm-ups): the loading screen before a fight waits for them all. */
   private readonly compiling: Promise<unknown>[] = [];
   /** The Spine sheets loaded and warmed (or failed). */
@@ -322,7 +334,7 @@ export class GameView {
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.spawnZone.group, this.fx.group, this.particles.points);
     // Every code effect's shaders compiled in the background now, and kept for the session: a cast must not compile
     // (or recompile) a shader mid-frame (vfx/warm.ts).
-    const warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state));
+    const warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state), this.alive);
     this.warm = warm.root;
     this.compiling.push(warm.compiled);
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
@@ -378,7 +390,7 @@ export class GameView {
       .load()
       .catch((err) => console.warn("Spine effects failed to load; falling back to particles", err))
       // What loaded compiles and uploads now, not on the first effect played.
-      .then(() => (this.disposed ? undefined : this.spine.warm(this.renderer, this.camera, scene)));
+      .then(() => (this.disposed ? undefined : this.spine.warm(this.renderer, this.camera, scene, this.alive)));
 
     this.applySettings();
     this.unsubscribe = settings.subscribe(() => this.applySettings());
@@ -396,7 +408,13 @@ export class GameView {
     this.voiceDirector?.preload([...new Set(champions(state).map((u) => u.champion))]);
     // The announcer calls the first round as the fight starts: its lines load with the match too (none on the range).
     if (state.config.mode !== "training") this.voiceDirector?.preloadAnnouncer();
+    // The scene's programs compiled before its first frame is drawn, one at a time where the GPU cannot compile in
+    // the background (programs.ts compileInSlices): that frame would compile them all at once, and freeze the page.
+    this.compiling.push(warmHidden(this.renderer, scene, this.camera, this.keptPrograms, { alive: this.alive }).then(() => (this.sceneCompiled = true)));
   }
+
+  /** Whether the view is still there: a compile in slices stops once it is gone. */
+  private readonly alive = (): boolean => !this.disposed;
 
   /**
    * Gets everything the fight can show ready before it starts (docs/PERFORMANCE.md §1): the champions' models in
@@ -417,15 +435,12 @@ export class GameView {
     if (this.disposed) return;
     // The whole scene once more, with everything in: every program and every texture the fight starts with.
     this.hiddenWarm = false;
-    await warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms);
+    await warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms, { alive: this.alive });
     // Sudden death's void switches every toon program to its variant that cuts (zone.ts): the whole scene's and the
     // effects' compiled now as well, so that switch compiles nothing.
-    const was = voidIsOn();
-    setVoid(true);
-    const voided = [warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms)];
-    if (this.warm) voided.push(this.renderer.compileAsync(this.warm, this.camera, this.scene).catch((e: unknown) => console.warn("[void warm-up]", e)));
-    keepPrograms(this.renderer, this.keptPrograms);
-    setVoid(was);
+    const under = inVoid(true);
+    const voided = [warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms, { under, alive: this.alive })];
+    if (this.warm) voided.push(compileInSlices(this.renderer, this.warm, this.camera, this.scene, this.keptPrograms, { under, alive: this.alive }).catch((e: unknown) => console.warn("[void warm-up]", e)));
     await Promise.all(voided);
     if (this.disposed) return;
     // Frenzy's passes drawn once over the frame (FrenzySight.ts): their programs, and the red one for every champion's
@@ -475,10 +490,16 @@ export class GameView {
       if (twin) view.root.visible = false;
       this.scene.add(view.root);
       // Its see-through (veiled) look is another program for each of its materials: compiled and kept now, not the
-      // first time it is veiled in the fight (docs/PERFORMANCE.md §1).
-      view.setVeil("ghost");
-      this.compileWithVoid(view.root, "[veil warm-up]");
-      view.setVeil("none");
+      // first time it is veiled in the fight (docs/PERFORMANCE.md §1). Veiled only while a slice compiles.
+      this.compileWithVoid(view.root, "[veil warm-up]", {
+        // A placeholder replaced by its model is not compiled any further.
+        alive: () => (twin ? this.doubles : this.champs).get(u.id) === view,
+        under: () => {
+          const was = view.veil;
+          view.setVeil("ghost");
+          return () => view.setVeil(was);
+        },
+      });
       return view;
     }
     if (u.kind !== "companion") throw new Error("unreachable");
@@ -528,32 +549,48 @@ export class GameView {
       const stub = { team: u.team, radius: 0.5 } as CompanionUnit;
       const body = codeOn(def.vfx?.code, "companion") ? this.palette(u, this.latest) : undefined;
       const view = new CompanionView(stub, u.team === this.viewerTeam, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined, body);
-      this.scene.add(view.root);
-      this.compileWithVoid(view.root, "[companion warm-up]");
-      this.scene.remove(view.root);
-      view.dispose();
+      this.warmAside(view.root, "[companion warm-up]", () => view.dispose());
       // An effigy its kit raises, the same way.
       if (!effigyAbilityOf(u.champion)) continue;
       const doll = new CompanionView(stub, u.team === this.viewerTeam, false, this.particles, EFFIGY);
-      this.scene.add(doll.root);
-      this.compileWithVoid(doll.root, "[effigy warm-up]");
-      this.scene.remove(doll.root);
-      doll.dispose();
+      this.warmAside(doll.root, "[effigy warm-up]", () => doll.dispose());
     }
   }
 
   /**
    * Compiles the programs of `root` (in this scene's light) and keeps them, and the same again in sudden death's void
-   * variant (zone.ts): the void must not compile anything when it comes.
+   * variant (zone.ts): the void must not compile anything when it comes. `under`: what else the programs are compiled
+   * for (a champion's veil), set for each slice and put back after it, as the void is; `alive`: whether `root` is still
+   * worth compiling (its view not replaced).
    */
-  private compileWithVoid(root: THREE.Object3D, label: string): void {
-    const was = voidIsOn();
-    for (const on of [false, true]) {
-      setVoid(on);
-      this.compiling.push(this.renderer.compileAsync(root, this.camera, this.scene).catch((e: unknown) => console.warn(label, e)));
-      keepPrograms(this.renderer, this.keptPrograms);
-    }
-    setVoid(was);
+  private compileWithVoid(root: THREE.Object3D, label: string, opts: { under?: () => () => void; alive?: () => boolean } = {}): Promise<unknown> {
+    const alive = (): boolean => this.alive() && (opts.alive?.() ?? true);
+    const passes = [false, true].map((on) => {
+      const under = (): (() => void) => {
+        const outOfVoid = inVoid(on)();
+        const back = opts.under?.();
+        return () => {
+          back?.();
+          outOfVoid();
+        };
+      };
+      return compileInSlices(this.renderer, root, this.camera, this.scene, this.keptPrograms, { under, alive }).catch((e: unknown) => console.warn(label, e));
+    });
+    this.compiling.push(...passes);
+    return Promise.all(passes);
+  }
+
+  /**
+   * Compiles (compileWithVoid) a view built only to be warmed, hidden in the scene, and takes it away once its
+   * compiles are done: they go on over many frames (compileInSlices), each slice compiling what it has then.
+   */
+  private warmAside(root: THREE.Object3D, label: string, dispose: () => void): void {
+    root.visible = false;
+    this.scene.add(root);
+    void this.compileWithVoid(root, label).then(() => {
+      this.scene.remove(root);
+      dispose();
+    });
   }
 
   dispose(): void {
@@ -827,6 +864,7 @@ export class GameView {
         champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.heldPose(state, u), time, dt);
       } else if (twin) this.drawDouble(state, u, twin, time, dt);
       else {
+        (view as CompanionView).occupied = state.units.some((t) => t.kind === "champion" && t.inside === u.id && !!t.hide);
         (view as CompanionView).update(u, this.pose(u), time, dt, u.kind === "companion" ? anchorLine(state.units, u, this.pose) : null);
         if (isEffigy(u)) {
           // Its thread, to the champion it stands for: not into the fog, which would give that champion away.
@@ -944,7 +982,7 @@ export class GameView {
     // what the scene holds hidden compiles now, not when it first shows (vfx/warm.ts).
     if (this.hiddenWarm) {
       this.hiddenWarm = false;
-      this.compiling.push(warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms));
+      this.compiling.push(warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms, { alive: this.alive }));
     }
     this.framesDrawn++;
     const waiters = this.frameWaiters;
@@ -997,7 +1035,7 @@ export class GameView {
   /** Draws the frame, and what the player's settings lay over it. */
   private present(): void {
     const { renderer, timer } = this;
-    if (!this.drawn) {
+    if (!this.drawn || !this.sceneCompiled) {
       keepPrograms(renderer, this.keptPrograms);
       return;
     }
@@ -1867,6 +1905,7 @@ export class GameView {
           break;
         }
         case "companionBounce":
+          this.pets.get(e.unit)?.knock();
           if (this.rollsInCode(unit(e.unit), state)) fx.boulder.bounce(e.x, e.z, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, 0x8fc46b));
           else p.emit(e.x, 0.6, e.z, { n: 16, spd: 3.5, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
           this.sound("crate_bump", e.x, e.z, 0.9);
@@ -1879,6 +1918,7 @@ export class GameView {
           break;
         case "companionPush": {
           // Knocked on by its owner: sparks where the blow met it, dust kicked back.
+          this.pets.get(e.unit)?.knock();
           p.emit(e.x, 0.8, e.z, { n: 22, spd: 4.5, dx: e.dx, dz: e.dz, cone: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.42 });
           p.emit(e.x, 0.3, e.z, { n: 12, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.45, size: 0.45, jit: 0.4 });
           this.sound("stone_break", e.x, e.z, 0.6);
