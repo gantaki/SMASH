@@ -832,6 +832,25 @@ export interface Orb {
   /** Champion credited for what the sliding orb rams, and its team (-1: nobody). */
   pusher: number;
   pusherTeam: number;
+  /**
+   * Seconds until a firewall's stripe and a burning zone tick on it again, as on a unit (Unit.fireTick, hazardTick):
+   * the orb takes what an enemy would, from either side's zones.
+   */
+  fireTick: number;
+  hazardTick: number;
+  /**
+   * A damage-over-time status (burn) it carries, as a unit would (StatusDef.periodic "damage"): `amount` a second for
+   * `time` more seconds, a tick every `tick` seconds, credited to `source`. The orb has no other status.
+   */
+  burn: OrbBurn | null;
+}
+
+export interface OrbBurn {
+  id: StatusId;
+  amount: number;
+  time: number;
+  tick: number;
+  source: number;
 }
 
 /** The orb back at the centre, at rest. */
@@ -839,6 +858,8 @@ export function resetOrbMotion(orb: Orb): void {
   orb.x = orb.z = 0;
   orb.vx = orb.vz = 0;
   orb.pusher = orb.pusherTeam = -1;
+  orb.fireTick = orb.hazardTick = 0;
+  orb.burn = null;
 }
 
 /** A shard of the layout (ShardDef, rules.shards): lying there to be taken, or due back when the round clock passes `nextAt`. */
@@ -1215,7 +1236,7 @@ export function createMatch(config: MatchConfig): MatchState {
     grounds: [],
     zones: [],
     obstacles,
-    orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: orbHp(config.players.length), nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1 },
+    orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: orbHp(config.players.length), nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1, fireTick: 0, hazardTick: 0, burn: null },
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, voidRadius: arena.radius },
     press: null,
     rifts: [],

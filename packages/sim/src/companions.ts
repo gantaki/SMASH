@@ -2,7 +2,7 @@
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
 import { arena, getChampion, rules, type Ability, type AbilitySlot, type CompanionDef, type OnHit } from "@smash/content";
-import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, raisePost, removeObstacle, sendCrate, targetPos } from "./combat.ts";
+import { applyOnHit, damageObstacle, damageStructuresInArea, dragOrb, heal, hittables, hurt, movable, moveForced, pushCrates, raisePost, removeObstacle, sendCrate, targetPos } from "./combat.ts";
 import { flightPoint, flingOf, heldOnLine, planFlight, type FlingSpec } from "./fling.ts";
 import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
@@ -434,13 +434,16 @@ function circled(ctx: Ctx, c: CompanionUnit, radius: number): ChampionUnit[] {
 
 /**
  * Its owner's shot hits the companion that has drawn a circle (a shot with `throughCompanion: stamp`): the shot's
- * onHit lands on every enemy champion standing inside the circle. Returns whether there was a circle to stamp through.
+ * onHit lands on every enemy champion standing inside the circle, and on the orb. Returns whether there was a circle to stamp through.
  */
 export function stampCompanion(ctx: Ctx, owner: ChampionUnit, onHit: OnHit): boolean {
   const c = companionOf(ctx.state, owner);
   const cmd = c ? companionDef(ctx.state, c).command : undefined;
   if (!c || c.dead || c.mode !== "circle" || cmd?.kind !== "circle") return false;
   for (const e of circled(ctx, c, cmd.radius)) applyOnHit(ctx, e, onHit, owner, c.tx, c.tz);
+  // The orb lying inside is struck as an enemy would be.
+  const orb = ctx.state.orb;
+  if (orb.alive && Math.hypot(orb.x - c.tx, orb.z - c.tz) < cmd.radius) applyOnHit(ctx, "orb", onHit, owner, c.tx, c.tz);
   return true;
 }
 
@@ -876,7 +879,7 @@ function fly(ctx: Ctx, c: CompanionUnit, enemies: Unit[]): void {
   if (f.t >= 1) endSwing(ctx, c);
 }
 
-/** One tick of a gravity well: enemies drift toward it, crates are flung at it. */
+/** One tick of a gravity well: enemies and the orb drift toward it, crates are flung at it. */
 function well(ctx: Ctx, c: CompanionUnit, def: CompanionDef, owner: ChampionUnit, enemies: Unit[]): void {
   const cmd = def.command;
   if (cmd.kind !== "well" || ctx.state.phase !== "fight") return;
@@ -902,6 +905,7 @@ function well(ctx: Ctx, c: CompanionUnit, def: CompanionDef, owner: ChampionUnit
     o.pusher = owner.id;
     o.pusherTeam = owner.team;
   }
+  dragOrb(ctx, c.x, c.z, cmd.radius, cmd.unitPull, WELL_STOP, owner);
 }
 
 export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {

@@ -166,15 +166,15 @@ export function polylineDistance(points: readonly Vec2[], x: number, z: number):
   return best;
 }
 
-/** True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall. */
-export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): boolean {
+/** True if a circle at (x, z) overlaps a solid obstacle, the orb (unless `skipOrb`: the circle is the orb's own), a resting cover companion, or the arena wall. */
+export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; skipOrb?: boolean }): boolean {
   if (wallPenetration(state, x, z, arena.wallMargin)) return true;
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
     if (obstaclePenetration(o, x, z, radius)) return true;
   }
   const orb = state.orb;
-  if (orb.alive && Math.hypot(x - orb.x, z - orb.z) < orb.radius + radius) return true;
+  if (orb.alive && !opts?.skipOrb && Math.hypot(x - orb.x, z - orb.z) < orb.radius + radius) return true;
   for (const u of state.units) {
     if (!liesAsCover(u) || u.id === opts?.skipUnitId) continue;
     if (Math.hypot(x - u.x, z - u.z) < u.radius + radius) return true;
@@ -184,9 +184,10 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
 
 /**
  * Pushes a circle out of obstacles, the orb, resting cover companions, and the arena wall. `shoving`: what a slide
- * that shoves throws aside (crates and the orb, ScurryAbility.shoves) does not push it back.
+ * that shoves throws aside (crates and the orb, ScurryAbility.shoves) does not push it back. `skipOrb`: the circle is
+ * the orb's own.
  */
-export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; shoving?: boolean }): Vec2 {
+export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; shoving?: boolean; skipOrb?: boolean }): Vec2 {
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
     if (opts?.shoving && OBSTACLES[o.kind].movable) continue;
@@ -197,7 +198,7 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
     }
   }
   const orb = state.orb;
-  if (orb.alive && !opts?.shoving) {
+  if (orb.alive && !opts?.shoving && !opts?.skipOrb) {
     const dx = x - orb.x;
     const dz = z - orb.z;
     const d = Math.hypot(dx, dz);

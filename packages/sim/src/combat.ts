@@ -1,7 +1,7 @@
 // Damage, status effects and forced movement. Every hit in the game goes through hurt(). What a shove ends in when it
 // runs into something solid is impact.ts.
 
-import { COOLDOWN_SLOTS, OBSTACLES, arena, rules, type ObstacleKind, type OnHit } from "@smash/content";
+import { COOLDOWN_SLOTS, OBSTACLES, STATUSES, arena, rules, type ObstacleKind, type OnHit, type StatusSpec } from "@smash/content";
 import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
@@ -552,6 +552,40 @@ function creditOrb(ctx: Ctx, source: Unit | null): void {
   orb.pusherTeam = source ? source.team : -1;
 }
 
+/**
+ * A damage-over-time status (burn) put on the orb: it has no statuses, but what burns an enemy burns it, by the same
+ * rule as on a unit (stacking "most": the one with more left to give wins, the clock of the ticks runs on).
+ */
+function burnOrb(ctx: Ctx, specs: readonly StatusSpec[] | undefined, source: Unit | null): void {
+  const orb = ctx.state.orb;
+  for (const spec of specs ?? []) {
+    const def = STATUSES[spec.id];
+    if (def.periodic !== "damage" || !def.tickInterval || !spec.amount) continue;
+    const old = orb.burn;
+    if (old && old.amount * old.time > spec.amount * spec.duration) continue;
+    orb.burn = { id: spec.id, amount: spec.amount, time: spec.duration, tick: old?.tick ?? def.tickInterval, source: source?.id ?? -1 };
+  }
+}
+
+/** The orb's burn ticks and runs down (Orb.burn). Only while the round is fought. */
+export function tickOrbBurn(ctx: Ctx): void {
+  const orb = ctx.state.orb;
+  const b = orb.burn;
+  if (!b || ctx.state.phase !== "fight") return;
+  if (!orb.alive) {
+    orb.burn = null;
+    return;
+  }
+  const interval = STATUSES[b.id].tickInterval!;
+  b.time -= ctx.dt;
+  b.tick -= ctx.dt;
+  if (b.tick <= 0) {
+    b.tick += interval;
+    hurt(ctx, "orb", b.amount * interval, unitById(ctx.state, b.source) ?? null, { dot: true });
+  }
+  if (orb.burn === b && b.time <= 1e-9) orb.burn = null;
+}
+
 /** Sends the orb sliding along (nx, nz) for about `distance` (it bounces off whatever is in the way). */
 export function shoveOrb(ctx: Ctx, nx: number, nz: number, distance: number, source: Unit | null): void {
   const orb = ctx.state.orb;
@@ -562,6 +596,25 @@ export function shoveOrb(ctx: Ctx, nx: number, nz: number, distance: number, sou
   orb.vz = nz * v;
   creditOrb(ctx, source);
   ctx.events.push({ t: "orbShove", x: orb.x, z: orb.z, vx: orb.vx, vz: orb.vz });
+}
+
+/**
+ * Draws the orb in toward (x, z) for a tick, as a whirl or a well draws a body in: at `speed` m/s while it lies within
+ * `radius`, stopping `stop` from the middle. It is sent rolling (it bounces off what stands in the way), not set down.
+ */
+export function dragOrb(ctx: Ctx, x: number, z: number, radius: number, speed: number, stop: number, source: Unit | null): void {
+  const orb = ctx.state.orb;
+  if (!orb.alive) return;
+  const dx = x - orb.x;
+  const dz = z - orb.z;
+  const d = Math.hypot(dx, dz);
+  if (d >= radius + orb.radius * rules.areaBodyFactor || d <= stop) return;
+  // No faster than gets it to the stop this tick; its own slide is not cut short when it is faster already.
+  const v = Math.min(speed, (d - stop) / ctx.dt);
+  if (orb.vx * (dx / d) + orb.vz * (dz / d) >= v) return;
+  orb.vx = (dx / d) * v;
+  orb.vz = (dz / d) * v;
+  creditOrb(ctx, source);
 }
 
 /** Drags the orb toward (x, z), to stop `stopDistance` short of it. */
@@ -745,8 +798,9 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   const pierces = !!opts.directed && !!onHit.knockback;
   if (!hurt(ctx, target, onHit.damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
-    // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in.
+    // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in; a burn burns it.
     const orb = ctx.state.orb;
+    burnOrb(ctx, onHit.status, source);
     if (onHit.pull) pullOrb(ctx, ox, oz, onHit.pull.stopDistance, source);
     else if (onHit.knockback) {
       const dx = orb.x - ox;
@@ -1009,7 +1063,7 @@ export function pushCrates(ctx: Ctx, x: number, z: number, radius: number, speed
 }
 
 /**
- * A powder barrel blows up: everyone around (both teams: the barrel takes no side) is hurt and thrown away from it,
+ * A powder barrel blows up: everyone around (both teams: the barrel takes no side) and the orb are hurt and thrown away from it,
  * and crates, raised walls and other barrels take damage (another barrel is lit by it, or set off if it was already
  * burning low). Credited to whoever last moved or struck it.
  */
@@ -1027,6 +1081,11 @@ export function explodeBarrel(ctx: Ctx, o: Obstacle): void {
     // A blast is a blow but not an attack: a counter does not catch it, a veil ends.
     const source = pusher && pusher.team !== u.team ? pusher : null;
     applyOnHit(ctx, u, cfg.onHit, source, o.x, o.z, { dot: true, blow: true, from: { x: o.x, z: o.z } });
+  }
+  // The orb is everyone's enemy: hurt and thrown as a body is, and the blow is the pusher's.
+  const orb = ctx.state.orb;
+  if (orb.alive && Math.hypot(orb.x - o.x, orb.z - o.z) < cfg.radius + orb.radius * rules.areaBodyFactor) {
+    applyOnHit(ctx, "orb", cfg.onHit, pusher, o.x, o.z, { dot: true, blow: true, from: { x: o.x, z: o.z } });
   }
   damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage, pusher);
 }
