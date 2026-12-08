@@ -29,7 +29,9 @@ a room that seats more than two, knows its teams, and can be found.
 3. **When a match starts.** Against players: every seat taken and everyone seated ready. Against bots: the host
    presses Start (`start`) with at least one player seated; an empty seat on their team is a bot ally (no ready
    there: the others are the host's guests). Nobody seated may be away. Taking or giving up a seat takes back
-   everyone's ready, a spectator coming or going does not. The host changes the room with `settings` (format, arena,
+   everyone's ready, a spectator coming or going does not. Whoever joins a room whose match is being played waits in it, as a
+   spectator, for the match to end; the host's changes are refused meanwhile (`room_playing`). A join refused (the room
+   full) leaves the player in the room they were in. The host changes the room with `settings` (format, arena,
    bots, name, listed or private); a change of format, arena or bots takes back everyone's ready, and a new format
    seats everyone again: against bots the first `size` seated on team 0, against players each stays on their team if
    it fits, else they alternate; whoever no longer fits becomes a spectator.
@@ -42,7 +44,8 @@ a room that seats more than two, knows its teams, and can be found.
    closed to codes, teams drawn at random, the arena drawn from those every player's pool accepts (any of their pools
    when none is shared, `pickMatchArena`). They are told (`matchFound`), and the match starts `MATCH_FOUND_MS` (3 s)
    later. Somebody leaving or dropping during that splash calls the match off: the others go back to the front of
-   the queue, where they were. Once it has started, the room is a room like any other: rematch, chat, a held seat.
+   the queue, where they were. Its room stays as the queue drew it: nobody moves seat and the host changes nothing (format, arena,
+   visibility). Once it has started, the room is otherwise a room like any other: rematch, chat, a held seat.
 6. **The client keeps one connection while the menu shows** (`net/useServerRoom.ts`, `net/serverLobby.ts`): it browses
    the list for as long as the menu is up, takes it back after a match, and tries the server again every 5 s while it
    is down. Joining, searching and leaving a room are messages on that connection, not new ones. The player's name

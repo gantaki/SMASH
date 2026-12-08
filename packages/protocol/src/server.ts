@@ -155,7 +155,10 @@ export type ClientMessage =
   | { t: "rtc"; sdp?: string; candidate?: string; mid?: string };
 
 /** `resume_failed`: no seat is held for that token (the wait is over, or the server restarted). */
-/** `team_full`: that team has no free seat. `cannot_start`: nobody is seated, or a seated player is away. */
+/**
+ * `team_full`: that team has no free seat. `cannot_start`: nobody is seated, or a seated player is away. `room_playing`:
+ * the room cannot be changed while its match is played.
+ */
 export type ServerErrorCode =
   | "bad_version"
   | "bad_message"

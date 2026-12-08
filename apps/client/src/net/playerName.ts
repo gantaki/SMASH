@@ -9,10 +9,15 @@ export const generatedName = (random: () => number = Math.random): string => `Pl
 
 /** The name kept in this browser, or a fresh one, kept from now on. */
 export function loadName(storage: Pick<Storage, "getItem" | "setItem"> | null = safeStorage()): string {
-  const kept = storage?.getItem(KEY);
+  let kept: string | null = null;
+  try {
+    kept = storage?.getItem(KEY) ?? null;
+  } catch {
+    // Storage refused (a private window, say): the name lives for this visit only.
+  }
   if (kept && kept.trim()) return sanitizePlayerName(kept);
   const name = generatedName();
-  storage?.setItem(KEY, name);
+  saveName(name, storage);
   return name;
 }
 
@@ -22,8 +27,13 @@ export function cleanName(raw: string): string {
   return trimmed ? sanitizePlayerName(trimmed) : generatedName();
 }
 
+/** Kept in this browser where it may be; a full or refused storage keeps it for this visit only. */
 export function saveName(name: string, storage: Pick<Storage, "setItem"> | null = safeStorage()): void {
-  storage?.setItem(KEY, name);
+  try {
+    storage?.setItem(KEY, name);
+  } catch {
+    // Nothing to do: the name is still used, only not remembered.
+  }
 }
 
 function safeStorage(): Storage | null {

@@ -30,7 +30,8 @@ import {
 
 export type JoinError = "room_not_found" | "room_full";
 /** Why a host's change was refused: not the host, or a match runs. */
-export type SetupError = "not_host";
+/** Why a change of the room was refused: not the host, a match being played, or a quick match's room (fixed). */
+export type SetupError = "not_host" | "playing" | "matched";
 
 export const isPlayableChampion = (v: unknown): v is ChampionId =>
   typeof v === "string" && isChampionId(v) && getChampion(v).playable;
@@ -182,7 +183,10 @@ export class Room {
    * a match they did not agree to); a new format seats everyone again. Returns null when it is applied.
    */
   setup(id: PlayerId, setup: RoomSetup): SetupError | null {
-    if (id !== this.hostId || this.playing) return "not_host";
+    if (id !== this.hostId) return "not_host";
+    if (this.playing) return "playing";
+    // A quick match's room plays what the queue drew: its format (the queue it came from) and its arena stay.
+    if (this.visibility === "matched") return "matched";
     const format = isRoomFormat(setup.format) ? { size: setup.format.size, vs: setup.format.vs } : this.format;
     const before = JSON.stringify([this.format, this.arena, this.difficulty]);
     if (format.size !== this.format.size || format.vs !== this.format.vs) {
@@ -191,18 +195,19 @@ export class Room {
     }
     this.applySettings(setup);
     if (setup.name !== undefined) this.name = sanitizeRoomName(setup.name);
-    if (isChosenVisibility(setup.visibility) && this.visibility !== "matched") this.visibility = setup.visibility;
+    if (isChosenVisibility(setup.visibility)) this.visibility = setup.visibility;
     if (JSON.stringify([this.format, this.arena, this.difficulty]) !== before) for (const p of this.players) p.ready = false;
     return null;
   }
 
   /**
-   * The player takes the last free seat of a team, or goes to the spectators (null). Refused during a match, for team
-   * 1 against bots, or with that team full. A seat taken or given up takes back everyone's ready.
+   * The player takes the last free seat of a team, or goes to the spectators (null). Refused during a match, in a
+   * quick match's room (the queue drew the teams), for team 1 against bots, or with that team full. A seat taken or
+   * given up takes back everyone's ready.
    */
   setTeam(id: PlayerId, team: 0 | 1 | null): "ok" | "team_full" | "refused" {
     const p = this.player(id);
-    if (!p || this.playing || (team !== 0 && team !== 1 && team !== null)) return "refused";
+    if (!p || this.playing || this.visibility === "matched" || (team !== 0 && team !== 1 && team !== null)) return "refused";
     if (team === 1 && this.format.vs === "bots") return "refused";
     if (p.team === team) return "ok";
     if (team !== null && this.onTeam(team).length >= this.format.size) return "team_full";
@@ -298,6 +303,7 @@ export class Room {
   }
 
   private applySettings(settings: RoomSettings): void {
+    if (this.visibility === "matched") return;
     if (settings.arena !== undefined && isArenaId(settings.arena)) this.arena = settings.arena;
     if (settings.difficulty !== undefined && isBotDifficulty(settings.difficulty)) this.difficulty = settings.difficulty;
   }
@@ -370,6 +376,8 @@ export class RoomRegistry {
     // A quick match's room is not joined from outside, even by its code.
     if (!room || (room.visibility === "matched" && !room.has(id))) return "room_not_found";
     if (room.has(id)) return room;
+    // Checked before the player leaves the room they are in: a refused join leaves them where they were.
+    if (room.isFull) return "room_full";
     if (this.playerRoom.get(id) !== room) this.leave(id);
     const err = room.add(id, name, champion);
     if (err) return err;

@@ -73,7 +73,7 @@ export interface RoomSummary {
   players: { team: 0 | 1; champion: ChampionId }[];
   /** People watching, waiting for a seat. */
   spectators: number;
-  /** A match is being played: the room cannot be joined until it is over. */
+  /** A match is being played: whoever joins now waits in the room, as a spectator, for it to end. */
   playing: boolean;
 }
 

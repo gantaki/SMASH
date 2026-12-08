@@ -2600,9 +2600,9 @@ a,
   font-weight: 500;
 }
 
-/* ---------- play bar: drawn controls at the bottom centre, no plate behind them ---------- */
-/* Drawn like the champion tiles and Fight (ART_STYLE §7): rounded, ink outline, a hard-edged highlight band over the
-   upper half, a solid ink shadow below. Idle is umber, the picked mode bone, a picked option gold, Fight fire. */
+/* ---------- play area: the quick match plate and the doors at the bottom centre ---------- */
+/* Drawn like the champion tiles (ART_STYLE §7): rounded, ink outline, a hard-edged highlight band over the upper half,
+   a solid ink shadow below. Idle is umber, an open tab bone, a picked option gold, the main action fire. */
 .playbar {
   grid-column: 2;
   width: 540px;
@@ -2611,116 +2611,11 @@ a,
   gap: 14px;
   padding-bottom: 5px;
 }
-/* The idle face of every control on the bar. */
-.modes .mode,
-.arena-pick,
+/* The idle face of the skull pips, as of the menu's other drawn controls. */
 .pips {
   border: 2.5px solid var(--outline);
   background: linear-gradient(#45291a 0, #45291a 46%, #3a2216 46%);
   box-shadow: 0 4px 0 var(--outline);
-}
-.modes {
-  display: grid;
-  /* One column per mode, however many there are. */
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-/* A tab: the drawn icon beside the label, on one line. */
-.mode {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 48px;
-  padding: 0 6px 0 4px;
-  border-radius: 14px;
-  color: var(--mut);
-  font: 400 12px/1 "Russo One", sans-serif;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    transform 0.12s,
-    box-shadow 0.12s,
-    color 0.12s,
-    filter 0.12s;
-}
-.mode img {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  filter: saturate(0.45) brightness(0.75);
-  transition: filter 0.12s;
-}
-.mode:hover {
-  color: var(--ink);
-  filter: brightness(1.1);
-}
-.mode:hover img,
-.mode[aria-pressed="true"] img {
-  filter: none;
-}
-.mode:active {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 var(--outline);
-}
-.modes .mode[aria-pressed="true"] {
-  background: linear-gradient(#fff4e2 0, #fff4e2 46%, #ecd8ba 46%);
-  color: #1c0f08;
-  transform: translateY(-3px);
-  box-shadow: 0 7px 0 var(--outline);
-}
-/* The arena, and the bots' difficulty beside it when there are bots. */
-.playbar-pick {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-}
-/* One arena at a time, stepped through with the round arrow buttons at its ends. */
-.arena-pick {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-  min-height: 52px;
-  padding: 0 7px;
-  border-radius: 26px;
-}
-.arena-pick span {
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 400 14px/1 "Russo One", sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink);
-}
-.arena-pick button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2.5px solid var(--outline);
-  background: linear-gradient(#ffe189 0, #ffe189 46%, var(--gold) 46%);
-  box-shadow: 0 2px 0 var(--outline);
-  cursor: pointer;
-}
-.arena-pick button:hover {
-  filter: brightness(1.08);
-}
-.arena-pick button:active {
-  transform: translateY(2px);
-  box-shadow: none;
-}
-.arena-pick svg {
-  width: 12px;
-  height: 12px;
-  fill: #1c0f08;
 }
 /* The difficulty as skull pips: one, two, three skulls; the picked one gold. */
 .pips {
@@ -2782,16 +2677,6 @@ a,
 }
 .pips button[aria-pressed="true"] b {
   color: #1c0f08;
-}
-.playbar-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
-  align-items: stretch;
-}
-/* "To the range" is the longest main button: it takes the wider half. */
-.playbar-row.range {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
 }
 /* A segmented control (the online room's mode and bots): a rounded strip like the arena picker, the picked option a
    gold pill inside it, as the skull pips. */
@@ -3599,9 +3484,7 @@ input.tp-value {
   }
   .tile,
   .champ-face,
-  .champ-face img,
-  .mode,
-  .mode img {
+  .champ-face img {
     transition: none;
   }
   .msg {

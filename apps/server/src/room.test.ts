@@ -209,8 +209,10 @@ describe("rooms", () => {
     expect(r.listed()).toEqual([]);
     expect(r.roomOf("c")).toBe(room);
     expect(r.join(room.code, "z", "Z", "lune")).toBe("room_not_found");
-    expect(room.setup("a", { visibility: "public" })).toBeNull();
+    // Fixed as the queue drew it: no settings, no seat moves.
+    expect(room.setup("a", { visibility: "public", format: { size: 3, vs: "players" } })).toBe("matched");
     expect(room.visibility).toBe("matched");
+    expect(room.setTeam("c", 0)).toBe("refused");
     expect(room.readyAll()).toBe(true);
   });
 

@@ -61,7 +61,7 @@ function errorOf(msg: Extract<ServerMessage, { t: "error" }>, code: string | nul
     case "team_full":
       return { text: tKey("That team is full.") };
     case "room_playing":
-      return { text: tKey("This room is in a match: wait for it to end.") };
+      return { text: tKey("The room is in a match: change it when it is over.") };
     default:
       return { text: tKey("Network error: {{msg}}"), vars: { msg: msg.message } };
   }
@@ -106,6 +106,8 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   const [room, setRoom] = useState<RoomState | null>(null);
   const [myId, setMyId] = useState<PlayerId | null>(null);
   const [queue, setQueue, queueRef] = useRoomState<QueueState | null>(null);
+  // The search a match was found for, kept through its splash: called off, the search goes on from when it began.
+  const foundSearchRef = useRef<QueueState | null>(null);
   const [foundUntil, setFoundUntil] = useState<number | null>(null);
 
   const connRef = useRef<ServerConnection | null>(null);
@@ -230,10 +232,15 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
           return setStats(msg.stats);
         case "queue":
           if (!msg.queued || !msg.size) return setQueue(null);
-          // Put back after a match called off: the search goes on from when it began.
-          setQueue(queueRef.current?.size === msg.size ? queueRef.current : { size: msg.size, since: performance.now() });
+          {
+            // Put back after a match called off: the search goes on from when it began.
+            const before = queueRef.current ?? foundSearchRef.current;
+            foundSearchRef.current = null;
+            setQueue(before?.size === msg.size ? before : { size: msg.size, since: performance.now() });
+          }
           return;
         case "matchFound":
+          foundSearchRef.current = queueRef.current;
           setQueue(null);
           setFoundUntil(performance.now() + Math.max(0, msg.inMs));
           return;
@@ -274,7 +281,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
           const err = errorOf(msg, codeRef.current);
           setError(err);
           // A room that could not be joined leaves the address; a server too new for this page leaves the connection.
-          if (msg.code === "room_not_found" || msg.code === "room_full" || msg.code === "room_playing") {
+          if (msg.code === "room_not_found" || msg.code === "room_full") {
             if (!roomRef.current) {
               setStatus("idle");
               setCode(null);
@@ -299,12 +306,18 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   /**
    * Opens a connection to the server and, once it has welcomed us, says what we came for. `resume`: a seat kept in
    * storage (reconnect.ts), taken back if the server still holds it (`first` is then not needed; it runs if refused).
-   * `quiet`: only the lobby's numbers were wanted, so failing to reach the server is no error to show.
+   * `quiet`: only the lobby's numbers were wanted, so failing to reach the server is no error to show. `joining`: the
+   * connection is opened to get into a room (its code, null for a new one): the page says so while it connects.
    */
   const connect = useCallback(
-    (first: (conn: ServerConnection) => void, resume?: { token: string; otherTab: boolean; fallback: boolean }, quiet = false) => {
+    (first: (conn: ServerConnection) => void, resume?: { token: string; otherTab: boolean; fallback: boolean }, quiet = false, joining?: string | null) => {
       window.clearTimeout(retryRef.current);
       teardown(false);
+      // After the teardown, which forgets any room: what this connection is for.
+      if (joining !== undefined) {
+        setStatus("waiting");
+        setCode(joining);
+      }
       let welcomed = false;
       let cancelTimeout = () => {};
       const retryLater = () => {
@@ -399,14 +412,14 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   }, [connect]);
   lobbyRef.current = openLobby;
 
-  /** Runs `then` on the open connection, opening one first if there is none. */
+  /** Runs `then` on the open connection, opening one first if there is none. `joining`: as `connect` takes it. */
   const withConnection = useCallback(
-    (then: (conn: ServerConnection) => void) => {
+    (then: (conn: ServerConnection) => void, joining?: string | null) => {
       setReturnSeat(null);
       setError(null);
       const conn = connRef.current;
       if (conn && welcomedRef.current && conn.open) then(conn);
-      else connect(then);
+      else connect(then, undefined, false, joining);
     },
     [connect],
   );
@@ -416,7 +429,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
       const champion = meRef.current.champion;
       setMe({ ...meRef.current, ready: false });
       setStatus("waiting");
-      withConnection((conn) => conn.send({ t: "create", champion, ...setup }));
+      withConnection((conn) => conn.send({ t: "create", champion, ...setup }), null);
     },
     [withConnection],
   );
@@ -433,7 +446,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
       setStatus("waiting");
       setCode(normalized);
       history.replaceState(null, "", `/r/${normalized}`);
-      withConnection((conn) => conn.send({ t: "join", code: normalized, champion }));
+      withConnection((conn) => conn.send({ t: "join", code: normalized, champion }), normalized);
     },
     [withConnection],
   );
@@ -455,7 +468,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
     const champion = meRef.current.champion;
     setStatus("waiting");
     setCode(urlCode);
-    connect((conn) => conn.send({ t: "join", code: urlCode, champion }), { token: seat.token, otherTab: seat.otherTab, fallback: true });
+    connect((conn) => conn.send({ t: "join", code: urlCode, champion }), { token: seat.token, otherTab: seat.otherTab, fallback: true }, false, urlCode);
   }, [connect, joinRoom, offerSeat]);
 
   // A menu already open in another tab is offered the seat the moment a tab playing a match goes away.
@@ -488,7 +501,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
     history.replaceState(null, "", `/r/${seat.code}`);
     setStatus("waiting");
     setCode(seat.code);
-    connect(() => {}, { token: seat.token, otherTab: seat.otherTab, fallback: false });
+    connect(() => {}, { token: seat.token, otherTab: seat.otherTab, fallback: false }, false, seat.code);
   }, [connect]);
 
   // While in a room the seat is said to be alive now and then, so a tab closed mid-match is offered for as long as
@@ -627,6 +640,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   const findMatch = useCallback(
     (size: TeamSize, arenas: readonly ArenaId[]) => {
       const champion = meRef.current.champion;
+      foundSearchRef.current = null;
       // Shown at once; the server's answer confirms it.
       setQueue({ size, since: performance.now() });
       withConnection((conn) => conn.send({ t: "queue", size, champion, arenas: [...arenas] }));
@@ -635,6 +649,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   );
 
   const cancelSearch = useCallback(() => {
+    foundSearchRef.current = null;
     setQueue(null);
     connRef.current?.send({ t: "unqueue" });
   }, []);

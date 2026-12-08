@@ -99,6 +99,8 @@ interface QueueEntry {
 /** A quick match found and showing its splash: its room and its players' places in the queue, should it fall through. */
 interface FoundMatch {
   entries: QueueEntry[];
+  /** The queue it came from, where its players go back. */
+  size: TeamSize;
   cancel: () => void;
 }
 
@@ -386,7 +388,10 @@ export class GameServer {
         });
       case "settings":
         return this.inRoom(player, (room) => {
-          if (!room.setup(player.id, msg)) return this.broadcast(room);
+          const refused = room.setup(player.id, msg);
+          if (!refused) return this.broadcast(room);
+          if (refused === "playing") return this.error(player, "room_playing", "The room is in a match: change it when it is over");
+          if (refused === "matched") return this.error(player, "not_host", "A quick match plays what the queue drew");
           this.error(player, "not_host", "Only the host picks what the room plays");
         });
       case "team":
@@ -574,9 +579,11 @@ export class GameServer {
     this.opts.onMatchesChanged?.(this.matches.size);
   }
 
-  private leaveRoom(player: Player): void {
+  /** Returns whether the player was in a room. */
+  private leaveRoom(player: Player): boolean {
     const room = this.rooms.leave(player.id);
     if (room) this.afterLeave(room, player.id);
+    return room !== null;
   }
 
   /** Someone left the room: its match stops (a fighter cannot be replaced halfway), the rest are told. */
@@ -716,10 +723,11 @@ export class GameServer {
   /** Into the quick-match queue (out of its room and any other queue first); a match is made if enough are waiting. */
   private enqueue(player: Player, msg: Extract<ClientMessage, { t: "queue" }>): void {
     if (!isTeamSize(msg.size)) return this.error(player, "bad_message", "No such team size");
-    this.unqueue(player, false);
-    this.leaveRoom(player);
     const champion = isPlayableChampion(msg.champion) ? msg.champion : null;
     if (!champion) return this.error(player, "bad_message", "Pick a champion first");
+    this.unqueue(player, false);
+    // Searching takes the player out of their room (the last quick match's, say), and they are told so.
+    if (this.leaveRoom(player)) player.send({ t: "left" });
     const entry: QueueEntry = { id: player.id, since: this.now(), arenas: sanitizeArenaPool(msg.arenas), champion };
     this.queues.get(msg.size)!.push(entry);
     this.log("queue", { player: player.id, size: msg.size, waiting: this.queues.get(msg.size)!.length });
@@ -763,10 +771,11 @@ export class GameServer {
       this.log("match_found", { room: room.code, size, arena, waitedMs: this.now() - entries[0]!.since });
       const cancel = this.schedule(MATCH_FOUND_MS, () => {
         if (this.found.get(room)?.cancel !== cancel) return;
-        this.found.delete(room);
+        // Nobody can leave a seat of a matched room, but should it not start, nobody is left waiting on the splash.
         if (room.readyAll()) this.startMatch(room);
+        else this.fallThrough(room);
       });
-      this.found.set(room, { entries, cancel });
+      this.found.set(room, { entries, size, cancel });
       this.broadcast(room);
       for (const e of entries) {
         const p = this.players.get(e.id);
@@ -785,7 +794,7 @@ export class GameServer {
     this.found.delete(room);
     found.cancel();
     const back = found.entries.filter((e) => room.has(e.id));
-    const size = room.format.size;
+    const size = found.size;
     for (const e of back) {
       this.rooms.leave(e.id);
       const p = this.players.get(e.id);

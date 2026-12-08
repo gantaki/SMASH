@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GuestSession, type GameSnapshot } from "@smash/netcode";
 import { CLOSE_TAKEN_OVER, MATCH_FOUND_MS, PROTOCOL_VERSION, RESUME_GRACE_MS, type ClientMessage, type OnlineMatchConfig, type ServerMessage } from "@smash/protocol";
+import type { ChampionId } from "@smash/content";
 import { championOfSlot, createRng, emptyInput, TICK_DT } from "@smash/sim";
 import { GameServer, LIST_PUSH_MS, type CloseInfo, type PlayerConnection } from "./game.ts";
 import { LOAD_WAIT_S } from "./match.ts";
@@ -536,6 +537,34 @@ describe("game server: rooms of every format, the list and the quick match", () 
     expect(b.last("room")!.room).toMatchObject({ arena: "forge", difficulty: "hard" });
   });
 
+  it("refuses a join to a full room and leaves the player in the room they are in", () => {
+    const { all } = crowd(10);
+    const [host, ...rest] = all as FakeClient[];
+    host!.say({ t: "create", champion: "pyra", format: { size: 1, vs: "players" } });
+    const full = host!.last("room")!.room.code;
+    // A 1v1 room holds its two seats and ROOM_SPECTATORS more.
+    rest.slice(0, 7).forEach((c) => c.say({ t: "join", code: full, champion: "grakk" }));
+    expect(host!.last("room")!.room.players).toHaveLength(8);
+    const [mate, late] = rest.slice(7) as [FakeClient, FakeClient];
+    late.say({ t: "create", champion: "lune" });
+    mate.say({ t: "join", code: late.last("room")!.room.code, champion: "cairn" });
+    late.say({ t: "join", code: full, champion: "lune" });
+    expect(late.last("error")?.code).toBe("room_full");
+    expect(mate.last("room")!.room.players.map((p) => p.name)).toContain(late.last("room")!.room.players[0]!.name);
+    expect(mate.last("room")!.room.players).toHaveLength(2);
+  });
+
+  it("refuses the host's changes while the room plays, saying why", () => {
+    const { a, b } = setup();
+    a.say({ t: "create", champion: "pyra" });
+    b.say({ t: "join", code: a.last("room")!.room.code, champion: "grakk" });
+    b.say({ t: "team", team: 1 });
+    a.say({ t: "ready", ready: true });
+    b.say({ t: "ready", ready: true });
+    a.say({ t: "settings", arena: "forge" });
+    expect(a.last("error")?.code).toBe("room_playing");
+  });
+
   it("starts a match against bots on the host's Start, the spectators watching from outside it", () => {
     const { server, a, b } = setup();
     a.say({ t: "create", champion: "pyra", format: { size: 2, vs: "bots" } });
@@ -642,6 +671,35 @@ describe("game server: rooms of every format, the list and the quick match", () 
     time.pass(MATCH_FOUND_MS);
     expect(server.matchCount).toBe(0);
     expect(a.last("queue")).toMatchObject({ queued: true });
+  });
+
+  it("keeps a quick match's room as the queue drew it: no seat moves and no settings during the splash", () => {
+    const { server, a, b, time } = setup();
+    a.say({ t: "queue", size: 1, champion: "pyra" });
+    b.say({ t: "queue", size: 1, champion: "grakk" });
+    const teams = a.last("room")!.room.players.map((p) => p.team);
+    a.say({ t: "team", team: null });
+    b.say({ t: "team", team: null });
+    expect(a.last("room")!.room.players.map((p) => p.team)).toEqual(teams);
+    const host = a.last("room")!.room.hostId === a.last("welcome")!.playerId ? a : b;
+    host.say({ t: "settings", format: { size: 3, vs: "players" }, arena: "press" });
+    expect(host.last("error")?.code).toBe("not_host");
+    expect(a.last("room")!.room.format.size).toBe(1);
+    time.pass(MATCH_FOUND_MS);
+    expect(server.matchCount).toBe(1);
+  });
+
+  it("tells a player that searching took them out of their room, and keeps them in it for a bad request", () => {
+    const { a, b } = setup();
+    a.say({ t: "create", champion: "pyra" });
+    b.say({ t: "join", code: a.last("room")!.room.code, champion: "grakk" });
+    b.say({ t: "queue", size: 1, champion: "nobody" as ChampionId });
+    expect(b.last("error")?.code).toBe("bad_message");
+    expect(a.last("room")!.room.players).toHaveLength(2);
+    expect(b.last("left")).toBeUndefined();
+    b.say({ t: "queue", size: 1, champion: "grakk" });
+    expect(b.last("left")).toBeDefined();
+    expect(a.last("room")!.room.players).toHaveLength(1);
   });
 
   it("takes a player out of the queue when it asks, and plays the champion it picked meanwhile", () => {

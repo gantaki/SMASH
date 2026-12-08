@@ -17,6 +17,18 @@ describe("player name", () => {
     expect(loadName(s)).toBe("Sasha");
   });
 
+  it("still gives a name where the browser refuses to keep one", () => {
+    const refusing = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    expect(loadName(refusing)).toMatch(/^Player\d{3}$/);
+  });
+
   it("cleans what is typed: trimmed, cut to the server's length, a generated one for nothing", () => {
     expect(cleanName("  Kostya  ")).toBe("Kostya");
     expect([...cleanName("x".repeat(80))]).toHaveLength(PLAYER_NAME_MAX_LENGTH);

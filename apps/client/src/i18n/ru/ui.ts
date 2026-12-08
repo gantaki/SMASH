@@ -462,7 +462,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
 
   // net/useServerRoom.ts
   "That team is full.": "В этой команде нет мест.",
-  "This room is in a match: wait for it to end.": "В комнате идёт матч: дождитесь его конца.",
+  "The room is in a match: change it when it is over.": "В комнате идёт матч: меняйте её, когда он закончится.",
 
   // ui/EndScreen.tsx (rematch)
   "Everyone is waiting: Rematch!": "Все ждут: реванш!",
