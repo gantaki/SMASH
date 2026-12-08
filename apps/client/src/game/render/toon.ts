@@ -52,18 +52,39 @@ export function setInkAmbient(hemi: THREE.HemisphereLight): void {
 }
 
 /**
- * A toon surface: flat ambient, and sudden death's mark (zone.ts). `role` is what it is to the void: a thing is eaten
- * (the default), the ground is covered by the void's floor, a body darkens.
+ * How the stage is toned down under the champions (ART_STYLE §8, "Quiet palette"): x keeps that share of its colour
+ * (1 as drawn, 0 grey), y keeps that share of its light. One for every stage material, set from the arena's look
+ * (`setStageTone`); what is not the stage (a champion, an effect, the training stake) keeps `AS_DRAWN`.
  */
-export function toon(color: THREE.ColorRepresentation, map: THREE.Texture | null = null, role: ZoneRole = "thing"): THREE.MeshToonMaterial {
+const stageTone = { value: new THREE.Vector2(1, 1) };
+const AS_DRAWN = { value: new THREE.Vector2(1, 1) };
+
+/** Tones the stage down as the arena's look says (GameView calls it with the look). */
+export function setStageTone(tone: { saturation: number; value: number }): void {
+  stageTone.value.set(tone.saturation, tone.value);
+}
+
+/**
+ * A toon surface: flat ambient, and sudden death's mark (zone.ts). `role` is what it is to the void: a thing is eaten
+ * (the default), the ground is covered by the void's floor, a body darkens. `stage`: part of the arena, toned down
+ * with it (`setStageTone`); false for what is read against the arena, which keeps its colour. Either way it is the
+ * same program: only the uniform it reads differs.
+ */
+export function toon(color: THREE.ColorRepresentation, map: THREE.Texture | null = null, role: ZoneRole = "thing", stage = true): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ color, map, gradientMap: gradientMap() });
+  const tone = stage ? stageTone : AS_DRAWN;
   zonePatch(m, "toon-flat-ambient", true, (shader) => {
     shader.uniforms.inkAmbient = ambient;
+    shader.uniforms.inkStage = tone;
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", "uniform vec3 inkAmbient;\nvoid main() {")
+      .replace("void main() {", "uniform vec3 inkAmbient;\nuniform vec2 inkStage;\nvoid main() {")
       .replace(
         "#include <lights_fragment_end>",
         "#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse = inkAmbient * BRDF_Lambert( diffuseColor.rgb );",
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        "outgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) ) ), outgoingLight, inkStage.x ) * inkStage.y;\n#include <opaque_fragment>",
       );
   });
   if (role !== "thing") setZoneRole(m, role);
@@ -107,7 +128,7 @@ export function paintToon(): THREE.MeshToonMaterial {
 /** A toon copy of a loaded model's material (glTF materials arrive as standard PBR). */
 export function toonFrom(m: THREE.Material): THREE.MeshToonMaterial {
   const s = m as THREE.MeshStandardMaterial;
-  const t = toon(s.color ?? 0xffffff, s.map ?? null);
+  const t = toon(s.color ?? 0xffffff, s.map ?? null, "thing", false);
   t.name = m.name;
   // A glowing part (the Lantern Moth's abdomen and eye-spots) comes as an emissive map: it stays lit in the bands'
   // shadow. Kept aside too (`glowMap`), so a hit flash can take it off and put it back (Units.ts).

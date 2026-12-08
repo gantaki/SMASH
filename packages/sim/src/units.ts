@@ -5,6 +5,7 @@ import { abilityOf, chargeOf, dashVector, fire, rewindOf, shoot } from "./abilit
 import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion, ringCompanion, ripCompanion } from "./companions.ts";
 import { flingOf, updateYank } from "./fling.ts";
+import { hidden, scurryIntoJar } from "./jar.ts";
 import { carried, mouthMoveFactor, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import { spawnZoneOf, wallPenetration } from "./floor.ts";
@@ -300,6 +301,8 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
   S.time -= ctx.dt;
   const shoves = a.kind === "scurry" ? a.shoves : undefined;
   if (shoves) shoveAside(ctx, u, S, shoves);
+  // Into its own jar standing in the way: in it goes, before the jar stops it as anything solid would (jar.ts).
+  if (a.kind === "scurry" && a.hidesInCompanion && scurryIntoJar(ctx, u, S.slot)) return;
   if (shoves ? slideBlocked(ctx, u) : hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {
     const resolved = resolveSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id });
     u.x = resolved.x;
@@ -587,9 +590,10 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     tickPeriodicStatuses(ctx, u);
     if (u.dead) return;
   }
-  // Inside another unit (swallowed): it goes where its holder goes and does nothing of its own.
+  // Inside another unit (swallowed, or hidden in its own jar): it goes where its holder goes and does nothing of its own.
   if (u.inside >= 0) {
-    carried(ctx, u);
+    if (u.hide) hidden(ctx, u);
+    else carried(ctx, u);
     return;
   }
 

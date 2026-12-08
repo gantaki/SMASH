@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { getChampion, lanternMoth, moon, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
+import { getChampion, kimchiJar, lanternMoth, moon, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
@@ -91,6 +91,7 @@ const HARD_STOP = 8;
 const KNOCK_FULL = 16;
 const SQUASH = { stiff: 260, damp: 13, kick: 2.2, max: 0.2, step: 1 / 60 };
 /** Where its middle is above the floor, and its radius for the turn (m). */
+// The Kimchi Jar is built about its middle too, to tumble on in the air, but it never rolls: its own branch turns it.
 const BALLS: Partial<Record<string, { middle: number; radius: number }>> = { boulder: { middle: 0.7, radius: 0.7 }, kimchiJar: { middle: 0.45, radius: 0.45 } };
 const UP = new THREE.Vector3(0, 1, 0);
 const ROLL_AXIS = new THREE.Vector3();
@@ -203,7 +204,7 @@ const VOID_MELT_TIME = 1.3;
 
 function builder(body: THREE.Object3D, mats: Mats) {
   const M = (color: number) => {
-    const m = toon(color);
+    const m = toon(color, null, "thing", false);
     mats.push(m);
     return m;
   };
@@ -1263,7 +1264,7 @@ const STUCK_SPOTS: readonly [number, number, number][] = [
 const STUCK_LENGTH = 0.55;
 
 function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
-  const bone = toon(0xf4f0dc);
+  const bone = toon(0xf4f0dc, null, "thing", false);
   const quills: THREE.Mesh[] = [];
   for (const [a, y, tilt] of STUCK_SPOTS) {
     const dir = new THREE.Vector3(Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt));
@@ -2118,6 +2119,9 @@ const VOTIVE_FLAME = 0.7;
 const LINK_RING_IDLE = 0.25;
 const LINK_RING_HELD = 0.6;
 
+/** How far the Kimchi Jar's toss goes: its arc is drawn over it. */
+const TOSS_DISTANCE = kimchiJar.command.kind === "jar" ? kimchiJar.command.toss.distance : 1;
+
 export class CompanionView {
   readonly root = new THREE.Group();
   private readonly body = new THREE.Group();
@@ -2131,6 +2135,8 @@ export class CompanionView {
   private bite = 0;
   /** How far a rolling companion has turned over. */
   private spin = 0;
+  /** A jar with its owner hidden in it (the `jar` command's `hide`): set by the view every frame. */
+  occupied = false;
   /**
    * A companion that rolls as a ball (BALLS): what turns about its middle, its turn in the world's axes, how fast it
    * turns (rad/s about the vector), the squash of a knock and its speed, and whether and how fast it rolled last frame.
@@ -2825,13 +2831,30 @@ export class CompanionView {
       }
       return;
     }
+    if (this.kind === "kimchiJar") {
+      // Thrown to its spot: a high arc, end over end. Tossed over him: a low arc, tumbling. Standing: upright, and
+      // with Gochu hidden in it (`occupied`) it rattles and steams more.
+      const thrown = c.mode === "go";
+      const tossed = c.mode === "toss";
+      const left = thrown ? Math.hypot(c.tx - c.x, c.tz - c.z) : 0;
+      this.spin = thrown || tossed ? this.spin + dt * (tossed ? 16 : 11) : 0;
+      // About its middle (it is built about it, BALLS), not its foot.
+      if (this.ball) this.ball.group.rotation.x = this.spin;
+      this.body.position.y = thrown ? Math.min(1.6, 0.25 + left * 0.3) : tossed ? 0.4 + 0.6 * Math.sin(Math.PI * Math.min(1, c.travel / TOSS_DISTANCE)) : 0;
+      this.body.rotation.z = this.occupied && !thrown && !tossed ? Math.sin(time * 31) * 0.05 + Math.sin(time * 13) * 0.03 : 0;
+      if (Math.random() < dt * (thrown || tossed ? 36 : this.occupied ? 22 : 10)) {
+        this.particles.emit(pose.x, this.body.position.y + 0.85, pose.z, { spd: 0.5, vy: 1.3, col: rgb("#ff8fb3"), col2: rgb("#b8144a"), life: 0.4, size: 0.26, jit: 0.25 });
+      }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
     if (this.ball) {
       // Turning over about its middle while it rolls, upright on the ground as cover.
-      const rolling = c.mode === "roll";
       this.rollBall(this.ball, c, pose.face, dt);
-      if (this.kind === "kimchiJar" && Math.random() < dt * (rolling ? 36 : 10)) {
-        this.particles.emit(pose.x, 0.85, pose.z, { spd: 0.5, vy: 1.3, col: rgb("#ff8fb3"), col2: rgb("#b8144a"), life: 0.4, size: 0.26, jit: 0.25 });
-      }
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
