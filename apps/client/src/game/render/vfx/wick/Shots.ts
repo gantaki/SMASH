@@ -142,7 +142,12 @@ export class Shots {
   end(kind: ShotKind, ev: Extract<SimEvent, { t: "projectileEnd" }>, c: FxCtx): Struck | null {
     const f = this.flying.get(ev.id);
     const h = V(ev.x, SHOT_Y, ev.z);
-    const dir = f ? f.dir.clone() : V(0, 0, 1);
+    // A shot that ended in the tick it was let go (point-blank) was never flown: its way is from her, and its release is drawn now.
+    const dir = f ? f.dir.clone() : fromShooter(c, h, ev.team);
+    if (!f) {
+      const from = shooter(c, h, ev.team);
+      if (from && !c.hidden.has(from.id)) this.release(kind, V(from.x + dir.x * HAND.fwd, SHOT_Y, from.z + dir.z * HAND.fwd), dir);
+    }
     if (f) {
       this.flying.delete(ev.id);
       this.ending.push({ heat: f.heat, head: h.clone(), dir: dir.clone(), dist: f.dist, cap: LOOK[kind].heat, t: 0 });
@@ -240,4 +245,30 @@ function struck(state: MatchState, x: number, z: number, team: 0 | 1): Unit | un
     }
   }
   return best;
+}
+
+/** The champion of team `team` nearest to where a shot ended: who let it go. */
+function shooter(c: FxCtx, h: THREE.Vector3, team: 0 | 1): Unit | undefined {
+  let best: Unit | undefined;
+  let bd = Infinity;
+  for (const u of c.state.units) {
+    if (u.team !== team || u.kind !== "champion" || !onField(u)) continue;
+    const d = Math.hypot(h.x - u.x, h.z - u.z);
+    if (d < bd) {
+      bd = d;
+      best = u;
+    }
+  }
+  return best;
+}
+
+/** The way a shot that was never flown went: from who let it go to where it ended (+z when they stand on it). */
+function fromShooter(c: FxCtx, h: THREE.Vector3, team: 0 | 1): THREE.Vector3 {
+  const u = shooter(c, h, team);
+  const d = V(0, 0, 1);
+  if (!u) return d;
+  const dx = h.x - u.x;
+  const dz = h.z - u.z;
+  const m = Math.hypot(dx, dz);
+  return m > 1e-3 ? d.set(dx / m, 0, dz / m) : d;
 }

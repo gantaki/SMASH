@@ -1362,6 +1362,8 @@ export class ChampionView {
   private readonly candleFlame: CandleFlames;
   /** How far a new candle has grown in (eased 0..1 from its delay below 0; reset while there is none). */
   private candleIn = 0;
+  /** The doom's time left last frame (a rise means a new one). */
+  private candleTime = 0;
   /** How far it is lifted overhead by a champion who grabbed it (0..1, smoothed). */
   private carry = 0;
   /** It held a catch overhead last frame (its weapon arm is up). */
@@ -1925,7 +1927,10 @@ export class ChampionView {
     const doom = u.dead ? undefined : statusOf(u, "doom");
     this.candle.visible = !!doom;
     // Lit, it grows up out of the wax her shot threw up into it (vfx/wick/Doom.ts), after that wax arrives.
-    this.candleIn = doom ? this.candleIn + dt / DOOM_CANDLE.grow : -DOOM_CANDLE.growDelay / DOOM_CANDLE.grow;
+    // A new doom (none before, or one put on afresh: its time went up) starts growing again.
+    const fresh = !doom || doom.time > this.candleTime;
+    this.candleTime = doom?.time ?? 0;
+    this.candleIn = (fresh ? -DOOM_CANDLE.growDelay / DOOM_CANDLE.grow : this.candleIn) + (doom ? dt / DOOM_CANDLE.grow : 0);
     if (doom) {
       const grown = Math.max(0.001, 1 - (1 - Math.min(1, Math.max(0, this.candleIn))) ** 2);
       const tall = candleTall(doom) * grown;

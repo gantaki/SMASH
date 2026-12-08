@@ -223,7 +223,8 @@ export class Engine {
 
   /** A drop thrown from `a` to `to` in `dur` s, rising `lift` m in its middle; `arrive` when it gets there. */
   arc(a: THREE.Vector3, to: Target, dur: number, lift: number, o: ArcOpts = {}): void {
-    const last = to instanceof THREE.Vector3 ? to.clone() : a.clone();
+    // Where the target is now: a drop thrown at a unit already gone flies to where it was last seen, not nowhere.
+    const last = to instanceof THREE.Vector3 ? to.clone() : this.at(to, a.clone());
     const on = o.on ?? (to instanceof THREE.Vector3 ? -1 : to.unit);
     this.arcs.push({ a: a.clone(), p: a.clone(), to, last, dur, lift, age: -(o.delay ?? 0), size: o.size ?? 0.08, hot: o.hot ?? 0.9, glow: o.glow ?? 0, on, arrive: o.arrive ?? null });
   }

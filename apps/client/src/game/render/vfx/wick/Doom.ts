@@ -9,6 +9,7 @@
 // - Outlived (invulnerable as it went off, ADR 0047): the candle only goes out, its wax falling as a few cold drops.
 
 import * as THREE from "three";
+import { getChampion } from "@smash/content";
 import { onField, statusOf, type SimEvent, type Unit } from "@smash/sim";
 import { TAU, rand } from "../../gfx.ts";
 import { lookOf } from "../../arenaLook.ts";
@@ -47,6 +48,9 @@ const ARRIVE = { glow: 0.6, life: 0.2, a: 0.7 } as const;
 const RUNS = { spread: 1.3, y1: [0.25, 1.1], w: [0.07, 0.12], sp: [0.5, 0.8], delay: 0.12 } as const;
 /** The pool: when it starts spreading (s), how long it lies (s). */
 const POOL = { delay: 0.28, life: 1.6 } as const;
+/** The most times a candle can be fed (content: the Drip's feedsDoom). */
+const DRIP = getChampion("wick").abilities.primary;
+const MAX_FED = DRIP?.kind === "projectile" ? (DRIP.onHit.feedsDoom?.times ?? 0) : 0;
 /** Outlived: cold drops falling off where the candle hung. */
 const OUT = { drops: 4 } as const;
 
@@ -65,6 +69,8 @@ const _b = V();
 export class Doom {
   private readonly candles = new Map<number, Candle>();
   private t = 0;
+  /** After a clear: the candles burning now are recorded on the next frame, not lit again. */
+  private quiet = true;
 
   constructor(private readonly e: Engine) {}
 
@@ -85,7 +91,7 @@ export class Doom {
       if (!x) {
         x = { tall: candleTall(doom), fed: doom.fed ?? 0, seed: rand(0, 9), nextDrip: this.t + rand(BURN.every[0], BURN.every[1]) + DOOM_CANDLE.growDelay + DOOM_CANDLE.grow, seen: true };
         this.candles.set(u.id, x);
-        if (!c.hidden.has(u.id)) this.lit(c, u);
+        if (!this.quiet && !c.hidden.has(u.id)) this.lit(c, u);
       }
       x.seen = true;
       x.tall = candleTall(doom);
@@ -101,6 +107,7 @@ export class Doom {
     }
     // A candle not seen this frame is gone: its burst (an event, drawn before this frame) has read it already.
     for (const [id, x] of this.candles) if (!x.seen) this.candles.delete(id);
+    this.quiet = false;
   }
 
   /** A new candle: wax flies up off the body into it; it grows in (Units.ts) and its wick catches. */
@@ -158,7 +165,7 @@ export class Doom {
       for (let i = 0; i < OUT.drops; i++) e.fling(top, V(rand(-0.8, 0.8), rand(0.2, 0.8), rand(-0.8, 0.8)), rand(0.05, 0.07), { hot: 0.1 });
       return;
     }
-    const n = Math.max(0, Math.min(3, ev.fed));
+    const n = Math.max(0, Math.min(MAX_FED, ev.fed));
     const size = candleFlame(n);
     e.flareAt(top, size, FLARE.peak + FLARE.peakFed * n, FLARE.life, x?.seed ?? 0, 2.2);
     e.pop(top, FLARE.flash, FLARE.flashLife, { a: 0.9 });
@@ -199,5 +206,6 @@ export class Doom {
 
   clear(): void {
     this.candles.clear();
+    this.quiet = true;
   }
 }
