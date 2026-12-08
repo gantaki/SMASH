@@ -204,7 +204,7 @@ const VOID_MELT_TIME = 1.3;
 
 function builder(body: THREE.Object3D, mats: Mats) {
   const M = (color: number) => {
-    const m = toon(color);
+    const m = toon(color, null, "thing", false);
     mats.push(m);
     return m;
   };
@@ -1264,7 +1264,7 @@ const STUCK_SPOTS: readonly [number, number, number][] = [
 const STUCK_LENGTH = 0.55;
 
 function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
-  const bone = toon(0xf4f0dc);
+  const bone = toon(0xf4f0dc, null, "thing", false);
   const quills: THREE.Mesh[] = [];
   for (const [a, y, tilt] of STUCK_SPOTS) {
     const dir = new THREE.Vector3(Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt));

@@ -488,7 +488,7 @@ export function stoneTextures(): { map: THREE.CanvasTexture; glow: THREE.CanvasT
  */
 export function stoneMaterial(tint: THREE.ColorRepresentation, glow: THREE.ColorRepresentation, intensity: number): THREE.MeshToonMaterial {
   const t = stoneTextures();
-  const m = toon(tint, t.map);
+  const m = toon(tint, t.map, "thing", false);
   m.emissive.set(glow);
   m.emissiveMap = t.glow;
   m.emissiveIntensity = intensity;
@@ -675,7 +675,7 @@ export function dustLine(kit: Kit, ax: number, az: number, bx: number, bz: numbe
 let chipMat: THREE.MeshToonMaterial | null = null;
 /** Grey stone chips and grit, lit as objects. Shared, never disposed. */
 export function chipMaterial(): THREE.MeshToonMaterial {
-  return (chipMat ??= toon(0x7a7262));
+  return (chipMat ??= toon(0x7a7262, null, "thing", false));
 }
 
 /** Pebbles that heave or fly with a little of his light in their cracks: the stone texture on rock, glowing at `intensity`. */
