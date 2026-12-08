@@ -178,9 +178,10 @@ export interface StatusDef {
    */
   suppresses?: readonly StatusId[];
   /**
-   * Where the model shows it, as motes in the status's colour: the fallback for a status that has no drawing of its
-   * own on the model (flames, stars, a bubble: apps/client/src/game/render/Units.ts). A status that another can take
-   * the tag from needs one or the other.
+   * Where on the model it shows: at the feet, on the body or at the head. A champion shows one status in each place
+   * (the one of highest rank), drawn as that status's look there (apps/client/src/game/render/statusLooks.ts); a
+   * companion shows motes in the status's colour there. A status drawn in its own way (a shell, quills, a candle) can
+   * go without one. A status that another can take the tag from needs one or the other.
    */
   mote?: "feet" | "body" | "head";
   /**
@@ -195,7 +196,7 @@ export interface StatusDef {
 }
 
 export const STATUSES: Record<StatusId, StatusDef> = {
-  stun: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, companions: true, label: "stun", color: "#ffd23f", rank: 4 },
+  stun: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, companions: true, mote: "head", label: "stun", color: "#ffd23f", rank: 4 },
   /** Cannot walk or use mobility, can still cast. */
   root: { category: "control", stacking: "longest", blocks: { move: true, mobility: true }, companions: true, mote: "feet", label: "root", color: "#9be564", rank: 3 },
   /** Cannot use abilities; can walk and use the basic attack. Not for companions: what they do is their owner's command. */
@@ -203,7 +204,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /** Cannot use the basic attack. A companion cannot bite or shoot. */
   disarm: { category: "control", stacking: "longest", blocks: { basic: true }, interrupts: true, companions: true, mote: "body", label: "disarm", color: "#b9c8dc", rank: 3 },
   /** Move speed × (1 − amount). `fading`: wears off linearly. */
-  slow: { category: "control", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: {}, companions: true, label: "slow", color: "#80ccff", rank: 1 },
+  slow: { category: "control", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: {}, companions: true, mote: "feet", label: "slow", color: "#80ccff", rank: 1 },
   /**
    * Adrift: cannot walk or use mobility (it casts and attacks), and whatever moves it moves it further (`amount`, a
    * fraction more; under rules.displacement.cap). Lune's Adrift.
@@ -217,7 +218,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   fear: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "away", mote: "head", label: "fear", color: "#39c6d6", rank: 4 },
 
   /** Takes `amount` damage per second, in ticks. Does not give a veiled champion away. */
-  burn: { category: "debuff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", label: "burn", color: "#ff8a3d", rank: 1 },
+  burn: { category: "debuff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", mote: "body", label: "burn", color: "#ff8a3d", rank: 1 },
   /** Seen by the enemy through the fog of war and through a veil. */
   revealed: { category: "debuff", stacking: "longest", blocks: {}, companions: true, mote: "head", label: "reveal", color: "#f4f0dc", rank: 2 },
   /**
@@ -230,7 +231,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * rules.displacement.lightPerStack (a share of its distance) further (packages/sim/src/status.ts displacementFactor). Not for
    * companions. Drawn by hand: motes circling the head, more with every stack (render/Units.ts).
    */
-  light: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "light", color: "#e9e4ff", rank: 2 },
+  light: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, mote: "head", label: "light", color: "#e9e4ff", rank: 2 },
   /**
    * Sees no further than `amount` meters: beyond that the fog of war hides everything from this unit's eyes, line of
    * sight or not (packages/sim/src/vision.ts). Its team's other eyes (a companion, an ally) see as ever.

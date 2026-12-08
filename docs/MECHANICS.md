@@ -221,7 +221,8 @@ The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet
 
 ### How a status reads
 
-How a status shows is data too (`label`, `color`, `rank`, `mote`); a new status needs no client code.
+How a status shows is data too (`label`, `color`, `rank`, `mote`); a new status needs only its look on the body in the
+client (`LOOKS` in `render/statusLooks.ts`), one line.
 
 - **One slot.** Under a status, the line over a unit's health bar is the status's tag in place of its name: one word
   in capitals in the status's colour, over a thin bar that runs down with it. A knockback or a pull has no tag.
@@ -233,8 +234,14 @@ How a status shows is data too (`label`, `color`, `rank`, `mote`); a new status 
 - **The tag is one bare word** of at most 6 letters (`LABEL_MAX_LETTERS`; 7 only where there is no shorter word,
   listed in `content.test.ts`): STUN, not STUNNED. No two statuses share a word or a colour. An action that gives an
   immunity reads as that immunity: a brace is IMMUNE.
-- **What does not get the slot shows on the model**: its own drawing (flames for a burn) or motes in its colour where
-  its `mote` says; `statusMotes.test.ts` holds every status to one or the other.
+- **What does not get the slot shows on the model** ([ADR 0057](adr/0057-status-looks-on-the-body.md)): every status
+  has a place (`mote`: feet, body or head) and a look there (`render/statusLooks.ts`): a band of the body turned to a
+  material (frost up the legs for a slow, char on the body for a burn, ink down from the head for a silence), a mark on
+  the floor for some at the feet, or signs circling the head (stars for a stun). One status shows in each place, the
+  one of highest rank. Rank 4 adds a rim round the whole model in its colour, the body paled (a stun and a sleep all
+  but stop its animation); a protection is a shell round the body. A slow held off by a haste shows nothing. A
+  companion shows motes in each status's colour instead (`statusMotes.ts`). `statusLooks.test.ts` holds every status
+  to a look or to a drawing of its own.
 - **A button a status forbids is struck through** on the HUD in that status's colour.
 - **A status on your own champion tints the screen** (the setting "Status on screen"): a vignette in its colour, one at
   a time by the rule of the tag, with a camera sway for a stun and the like. Only a blind covers the view, dark

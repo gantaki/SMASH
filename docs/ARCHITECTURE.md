@@ -117,7 +117,8 @@ Paths are under `apps/client/src/`.
   - On the ground: `Fx.ts`, `telegraph.ts`, `ReachPreview.ts`, `Hazards.ts`, `ZoneFloor.ts`, `zone.ts`,
     `Objectives.ts`, `OrbClock.ts`, `Lab.ts`, `Fog.ts`.
   - Over the canvas: `Overlay.ts` (bars, status tags, numbers, the second-press marker), `statusTags.ts`,
-    `blockBar.ts`, `denial.ts`, `StatusScreen.ts`, `screenLooks.ts`, `statusMotes.ts`.
+    `blockBar.ts`, `denial.ts`, `StatusScreen.ts`, `screenLooks.ts`, `statusLooks.ts` + `statusBody.ts` (a
+    champion's statuses on its body, ADR 0057), `statusMotes.ts` (a companion's).
   - Effects: `SpineFx.ts`, `Particles.ts`, `vfx/` (`codeEffects.ts`, `warm.ts`).
   - Camera and feel: `feel.ts`, `turnedView.ts`, `zoomCam.ts`. Ragdolls: `Ragdoll.ts`, `BoneRagdoll.ts`
     (client only, the sim knows nothing of them). Post effects: `post/`.

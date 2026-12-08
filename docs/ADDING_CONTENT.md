@@ -89,7 +89,10 @@ A row in `STATUSES` (`packages/content/src/statuses.ts`; [ADR 0009](adr/0009-sta
 2. How it reads: its `label` (one bare word of at most 6 letters), a `color` no other status has, its `rank` (which
    status gets the one slot over the health bar).
 3. What its strength changes (`modifies`), what ends it early (`breaksOnDamage`), what its end does (`onExpire`),
-   where it walks its champion (`walks`), where the model shows it (`mote`).
+   where it walks its champion (`walks`), where the model shows it (`mote`: feet, body or head).
+   Then its look there, a row of `LOOKS` in `apps/client/src/game/render/statusLooks.ts` (a band of the body, a mark
+   on the floor, signs round the head, or a shell for a protection; [ADR 0057](adr/0057-status-looks-on-the-body.md));
+   `statusLooks.test.ts` names a status without one.
 4. Damage or healing over time is a row too (`tickInterval` + `periodic: "damage" | "heal"`, like burn and regen): a
    poison needs no sim code.
 5. Add a test in `status.test.ts`.

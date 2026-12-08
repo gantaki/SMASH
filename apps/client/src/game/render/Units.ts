@@ -7,6 +7,7 @@ import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTi
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
+import { EMBER_A, EMBER_B, StatusBody } from "./statusBody.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
@@ -160,17 +161,15 @@ export function sameAction(prev: ActionMark | null, next: ActionMark | null): bo
 const TADPOLE_HEIGHT = 1.25;
 const TADPOLE_BUBBLE = 0.5;
 const TADPOLE_RIDE_BUBBLE = 1.5;
-/** Where a champion's head is, for what circles it (moonlight, status motes). */
+/** Where a champion's head is, for what circles it (the signs of its statuses, statusBody.ts). */
 const HEAD_HEIGHT = 2.1;
 /** The same for a companion: one that walks, and one that flies (its body hangs at 1.8 m). */
 const COMPANION_HEAD = 1.2;
 const COMPANION_HEAD_FLYING = 2.2;
-const SLOW_A = rgb("#80ccff");
-const SLOW_B = rgb("#1a3380");
 const DUST_A = rgb("#cbb89a");
 const DUST_B = rgb("#5a4a35");
-const MARK_A = rgb("#f1ecff");
-const MARK_B = rgb("#8f73ff");
+const EMBER_COL = rgb(EMBER_A);
+const EMBER_COL2 = rgb(EMBER_B);
 /**
  * A doom's candle over the head: where it stands, how tall it is when new and when burnt down, and its flame (her own,
  * candleFlames.ts) drawn this many times the size of hers, and what a feed adds to that.
@@ -1324,8 +1323,8 @@ export class ChampionView {
   /** A heave's catch is held overhead in its `carry` pose. */
   private hoisting = false;
   private moving = false;
-  private readonly bubble: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly stars = new THREE.Group();
+  /** Its statuses on the model: bands of the body, a rim, the floor's mark, a shell, signs over the head (statusBody.ts). */
+  private readonly statusBody: StatusBody;
   private readonly charge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly empower: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** What a mouth holds, shown over the head (Champion.mouth); null for a champion without one. */
@@ -1415,21 +1414,6 @@ export class ChampionView {
     this.body.add(arrow);
     this.arrow = arrow;
 
-    this.bubble = new THREE.Mesh(G.sphere, basic(this.champion.color, 0.2, true));
-    this.bubble.position.y = 1.2;
-    this.bubble.visible = false;
-    this.root.add(this.bubble);
-
-    for (let i = 0; i < 3; i++) {
-      const s = new THREE.Mesh(G.oct, basic(0xffe066));
-      s.position.set(Math.cos((i / 3) * TAU) * 0.45, 0, Math.sin((i / 3) * TAU) * 0.45);
-      s.scale.setScalar(0.12);
-      this.stars.add(s);
-    }
-    this.stars.position.y = 2.9;
-    this.stars.visible = false;
-    this.root.add(this.stars);
-
     this.charge = new THREE.Mesh(G.sphere, basic(this.champion.color, 0.7, true));
     this.charge.position.copy(this.rig.focus);
     this.charge.visible = false;
@@ -1475,6 +1459,11 @@ export class ChampionView {
     });
     // Sudden death's void does not eat a champion: it darkens to a silhouette there, and melts only once dead (zone.ts).
     setZoneRole(this.root, "body");
+    // Last: its patch goes on top of every toon material of the model, and what it adds round the model fades with the
+    // veil by itself (not in the list above).
+    const toonMats: Mats = [];
+    collectToon(this.body, toonMats);
+    this.statusBody = new StatusBody(this.root, this.body, toonMats, HEAD_HEIGHT);
   }
 
   /** A champion who died in sudden death's void: its body melts away into it, with the void's burning lip. */
@@ -1749,7 +1738,8 @@ export class ChampionView {
     // Up on a perch, a model that has a crouch for it stands in it instead of the idle.
     const perch = this.rig.anim?.setup.perch;
     animator.locomote(speed, perch && hasStatus(u, "perch") ? perch : "idle");
-    animator.update(dt);
+    // A stun or a sleep all but stops it (statusBody.ts).
+    animator.update(dt * this.statusBody.animRate);
   }
 
   update(u: ChampionUnit, pose: Pose, time: number, dt: number): void {
@@ -1762,7 +1752,8 @@ export class ChampionView {
         this.voidMelt += dt;
         setZoneMelt(this.veilMats.map((v) => v.mat), Math.min(1, Math.max(0, this.voidMelt - VOID_MELT_DELAY) / VOID_MELT_TIME));
       }
-      this.bubble.visible = this.stars.visible = this.charge.visible = this.empower.visible = false;
+      this.statusBody.hide();
+      this.charge.visible = this.empower.visible = false;
       if (this.held) this.held.visible = false;
       // Its candles go out as it falls.
       this.flames?.update(time, dt, false, VEIL_OPACITY[this.veilLook]);
@@ -1949,22 +1940,18 @@ export class ChampionView {
     this.candleFlame.update(time, dt, !!doom, VEIL_OPACITY[this.veilLook]);
 
     const countering = hasStatus(u, "counter") || !!u.fakeOut;
-    // (A puddle has no bubble round it: its tag says IMMUNE, and there is nothing standing to guard.)
-    const invulnerable = (!!u.brace || hasStatus(u, "invulnerable")) && !u.melt;
-    // A shield its own code effect draws (Flame Shield's shell of heat) gets no bubble on top.
-    const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn;
-    // A bubble closed on it (status `bubble`) is drawn as one, in that status's colour.
-    const bubbled = hasStatus(u, "bubble");
-    const guarded = (shielded || (statusStrength(u, "guard") > 0 && !this.guardDrawn) || countering || invulnerable || bubbled) && !u.dead;
-    this.bubble.visible = guarded;
-    if (guarded) {
-      this.bubble.material.color.set(bubbled ? STATUSES.bubble.color : this.champion.color);
-      this.bubble.material.opacity = ((invulnerable ? 0.42 : bubbled ? 0.34 : countering ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
-      this.bubble.scale.setScalar(1.35 + 0.05 * Math.sin(time * 6));
-    }
-    const stunned = hasStatus(u, "stun");
-    this.stars.visible = stunned && !u.dead;
-    if (stunned) this.stars.rotation.y += dt * 6;
+    // Its statuses on the model (statusLooks.ts). A shield or a guard its own code effect draws (Flame Shield's shell
+    // of heat, Blubber's water) gets no shell on top; a puddle none either (its tag says IMMUNE, and there is nothing
+    // standing to guard). A brace is an immunity, a feint a parry, though no status says so.
+    this.statusBody.update(u, {
+      time,
+      dt,
+      lift: u.leap ? 0 : this.height,
+      opacity: VEIL_OPACITY[this.veilLook],
+      shellOk: (id) => !(id === "shield" && this.shieldDrawn) && !(id === "guard" && this.guardDrawn) && !(id === "invulnerable" && u.melt),
+      shellExtra: u.brace && !u.melt ? "invulnerable" : u.fakeOut ? "counter" : undefined,
+      off: u.dead,
+    });
 
     if (this.flashT > 0 || this.flashOn) {
       const f = (this.flashT / FLASH_TIME) * 0.9;
@@ -2034,22 +2021,12 @@ export class ChampionView {
       rig.gem.getWorldPosition(this.tmp);
       particles.emit(this.tmp.x, this.tmp.y, this.tmp.z, { spd: 0.4, vy: 1.2, col: this.pcol[0], col2: this.pcol[1], life: 0.5, size: 0.18 });
     }
-    if (hasStatus(u, "burn") && Math.random() < dt * 30) {
-      particles.emit(pose.x, rand(0.4, 1.6), pose.z, { spd: 0.5, vy: 1.6, col: rgb("#ff9933"), col2: rgb("#991400"), life: 0.45, size: 0.38, jit: 0.6 });
+    if (Math.random() < dt * this.statusBody.embers) {
+      // Embers off a burning body (its char is in the body's own shader, statusBody.ts).
+      particles.emit(pose.x + rand(-0.25, 0.25), this.height + rand(0.7, 1.5), pose.z + rand(-0.25, 0.25), { spd: 0.25, vy: 1.4, col: EMBER_COL, col2: EMBER_COL2, life: 0.7, size: 0.2, jit: 0.5 });
     }
     const stuck = Math.round(statusStrength(u, "quills"));
     this.stuck.forEach((q, i) => (q.visible = i < stuck));
-    const lit = statusStrength(u, "light");
-    if (lit > 0 && Math.random() < dt * 9 * lit) {
-      // Moonlight: motes circling the head, more of them with every stack.
-      const ang = time * 4 + Math.random() * TAU;
-      particles.emit(pose.x + Math.cos(ang) * 0.55, HEAD_HEIGHT, pose.z + Math.sin(ang) * 0.55, { spd: 0.2, vy: 0.3, col: MARK_A, col2: MARK_B, life: 0.4, size: 0.26 });
-    }
-    if (hasStatus(u, "slow") && Math.random() < dt * 14) {
-      particles.emit(pose.x, 0.15, pose.z, { spd: 0.6, col: SLOW_A, col2: SLOW_B, life: 0.5, size: 0.3, jit: 1 });
-    }
-    // Every status without a drawing of its own above: motes in its colour, where its row says (statusMotes.ts).
-    emitStatusMotes(particles, u, pose.x, pose.z, HEAD_HEIGHT, time, dt);
     if (u.roll && Math.random() < dt * (u.roll.phase === "go" ? 70 : 30)) {
       // Dust from under the ball.
       particles.emit(pose.x, 0.2, pose.z, { spd: 1.6, vy: 0.8, col: DUST_A, col2: DUST_B, life: 0.4, size: 0.4, jit: 0.5 });
@@ -2620,7 +2597,7 @@ export class CompanionView {
     this.root.position.set(pose.x, 0, pose.z);
     this.body.rotation.y = pose.face;
     // A companion has no drawing of its own for any status: all it can be under show as motes (a stun and a slow too).
-    emitStatusMotes(this.particles, c, pose.x, pose.z, this.flying ? COMPANION_HEAD_FLYING : COMPANION_HEAD, time, dt, true);
+    emitStatusMotes(this.particles, c, pose.x, pose.z, this.flying ? COMPANION_HEAD_FLYING : COMPANION_HEAD, time, dt);
     if (this.kind === "lanternMoth") {
       // Bobbing on quick wingbeats; the bulb and the light on the ground grow with what it was fed.
       const cmd = lanternMoth.command;
