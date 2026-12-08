@@ -12,6 +12,7 @@
 import * as THREE from "three";
 import { STATUSES, STATUS_IDS, type StatusId } from "@smash/content";
 import { hasStatus, type Unit } from "@smash/sim";
+import { GuardOrbit, type GuardLook } from "./guardOrbit.ts";
 import { LOOKS, MAX_GLYPHS, PLACES, freezes, glyphCount, markStrength, shownOn, type FloorKind, type Glyph, type Place, type Shown } from "./statusLooks.ts";
 
 const FLOOR_KIND: Record<FloorKind, number> = { frost: 1, vines: 2, swirl: 3, cracks: 4, streaks: 5, ring: 6 };
@@ -225,6 +226,7 @@ export class StatusMarks {
   private readonly floor: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly shell: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly glyphs: THREE.Sprite[] = [];
+  private readonly orbit: GuardOrbit;
 
   constructor(
     root: THREE.Object3D,
@@ -264,6 +266,7 @@ export class StatusMarks {
     this.shell.visible = false;
     this.shell.name = "status-shell";
     root.add(this.shell);
+    this.orbit = new GuardOrbit(root);
 
     const tex = glyphSheet();
     for (let i = 0; i < MAX_GLYPHS; i++) {
@@ -277,7 +280,7 @@ export class StatusMarks {
 
   /** Every object this adds round the model. */
   get parts(): THREE.Object3D[] {
-    return [this.floor, this.shell, ...this.glyphs];
+    return [this.floor, this.shell, this.orbit.root, ...this.glyphs];
   }
 
   update(unit: Unit, f: StatusMarksFrame): void {
@@ -324,6 +327,11 @@ export class StatusMarks {
     // The shell.
     const sh = this.shellFade;
     this.shell.visible = !!sh.id && sh.k > 0;
+    // PROTOTYPE: a guard as shields circling the champion, while the looks are compared.
+    const guardLook = (globalThis as { __guardLook?: GuardLook | "hex" }).__guardLook ?? "hex";
+    const orbiting = this.shell.visible && sh.id !== null && LOOKS[sh.id]?.shell === "hex" && guardLook !== "hex";
+    if (orbiting) this.shell.visible = false;
+    this.orbit.update(orbiting && sh.id ? sh.k * f.opacity : 0, sh.id ? STATUSES[sh.id].color : "#fff", f.time, guardLook === "hex" ? "ring" : guardLook);
     if (sh.id) {
       const su = this.shell.material.uniforms;
       (su.uC!.value as THREE.Color).set(STATUSES[sh.id].color);
