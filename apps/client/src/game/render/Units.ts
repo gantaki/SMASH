@@ -1487,6 +1487,11 @@ export class ChampionView {
     if (this.animator && !this.animator.busy) this.animator.play("hit", true);
   }
 
+  /** The veil look its materials have now. */
+  get veil(): VeilLook {
+    return this.veilLook;
+  }
+
   /** Applies the veil look to every material of the model (kept as it was when it is `none`). */
   setVeil(look: VeilLook): void {
     if (look === this.veilLook) return;

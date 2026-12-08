@@ -489,10 +489,14 @@ export class GameView {
       if (twin) view.root.visible = false;
       this.scene.add(view.root);
       // Its see-through (veiled) look is another program for each of its materials: compiled and kept now, not the
-      // first time it is veiled in the fight (docs/PERFORMANCE.md §1).
-      view.setVeil("ghost");
-      this.compileWithVoid(view.root, "[veil warm-up]");
-      view.setVeil("none");
+      // first time it is veiled in the fight (docs/PERFORMANCE.md §1). Veiled only while a slice compiles.
+      this.compileWithVoid(view.root, "[veil warm-up]", {
+        under: () => {
+          const was = view.veil;
+          view.setVeil("ghost");
+          return () => view.setVeil(was);
+        },
+      });
       return view;
     }
     if (u.kind !== "companion") throw new Error("unreachable");
@@ -542,29 +546,46 @@ export class GameView {
       const stub = { team: u.team, radius: 0.5 } as CompanionUnit;
       const body = codeOn(def.vfx?.code, "companion") ? this.palette(u, this.latest) : undefined;
       const view = new CompanionView(stub, u.team === this.viewerTeam, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined, body);
-      this.scene.add(view.root);
-      this.compileWithVoid(view.root, "[companion warm-up]");
-      this.scene.remove(view.root);
-      view.dispose();
+      this.warmAside(view.root, "[companion warm-up]", () => view.dispose());
       // An effigy its kit raises, the same way.
       if (!effigyAbilityOf(u.champion)) continue;
       const doll = new CompanionView(stub, u.team === this.viewerTeam, false, this.particles, EFFIGY);
-      this.scene.add(doll.root);
-      this.compileWithVoid(doll.root, "[effigy warm-up]");
-      this.scene.remove(doll.root);
-      doll.dispose();
+      this.warmAside(doll.root, "[effigy warm-up]", () => doll.dispose());
     }
   }
 
   /**
    * Compiles the programs of `root` (in this scene's light) and keeps them, and the same again in sudden death's void
-   * variant (zone.ts): the void must not compile anything when it comes.
+   * variant (zone.ts): the void must not compile anything when it comes. `under`: what else the programs are compiled
+   * for (a champion's veil), set for each slice and put back after it, as the void is.
    */
-  private compileWithVoid(root: THREE.Object3D, label: string): void {
-    for (const on of [false, true]) {
-      const compiled = compileInSlices(this.renderer, root, this.camera, this.scene, this.keptPrograms, { under: inVoid(on), alive: this.alive });
-      this.compiling.push(compiled.catch((e: unknown) => console.warn(label, e)));
-    }
+  private compileWithVoid(root: THREE.Object3D, label: string, opts: { under?: () => () => void } = {}): Promise<unknown> {
+    const passes = [false, true].map((on) => {
+      const under = (): (() => void) => {
+        const outOfVoid = inVoid(on)();
+        const back = opts.under?.();
+        return () => {
+          back?.();
+          outOfVoid();
+        };
+      };
+      return compileInSlices(this.renderer, root, this.camera, this.scene, this.keptPrograms, { under, alive: this.alive }).catch((e: unknown) => console.warn(label, e));
+    });
+    this.compiling.push(...passes);
+    return Promise.all(passes);
+  }
+
+  /**
+   * Compiles (compileWithVoid) a view built only to be warmed, hidden in the scene, and takes it away once its
+   * compiles are done: they go on over many frames (compileInSlices), each slice compiling what it has then.
+   */
+  private warmAside(root: THREE.Object3D, label: string, dispose: () => void): void {
+    root.visible = false;
+    this.scene.add(root);
+    void this.compileWithVoid(root, label).then(() => {
+      this.scene.remove(root);
+      dispose();
+    });
   }
 
   dispose(): void {
