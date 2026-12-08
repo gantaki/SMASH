@@ -88,6 +88,10 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   const [opponent, setOpponent] = useState<OnlinePlayer | null>(null);
   const [activeMatch, setActiveMatch, activeMatchRef] = useRoomState<ActiveOnlineMatch | null>(null);
   const [rematchState, setRematchState, rematchRef] = useRoomState<RematchState>(EMPTY_REMATCH);
+  // The rematch this client asked for. `early`: asked while the room still played, which the server ignores, so it is
+  // asked again once the match is over. `confirmed`: the server has it; taken back after that (the host changed the
+  // room, a seat changed hands), it is the player's to ask again, not this client's.
+  const rematchAskRef = useRef<{ early: boolean; confirmed: boolean } | null>(null);
   const [error, setError] = useState<RoomError | null>(null);
   /** Our connection dropped and is being taken back (ADR 0055): the match is paused meanwhile. */
   const [reconnecting, setReconnecting] = useState(false);
@@ -141,6 +145,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
     setRole(null);
     setOpponent(null);
     setActiveMatch(null);
+    rematchAskRef.current = null;
     setRematchState(EMPTY_REMATCH);
     setHeld(false);
     setFoundUntil(null);
@@ -218,12 +223,17 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
     } else if (statusRef.current !== "disconnected") setStatus("connected");
     const seated = next.players.filter((p) => p.team !== null);
     const othersAsk = seated.filter((p) => p.id !== id);
-    // A rematch asked for while the server was still closing the match (it ignores it then) is asked again, alone
-    // against bots too.
-    if (!next.playing && match && match.matchId === next.matchId && rematchRef.current.mine && !mine.rematch && mine.team !== null) {
-      connRef.current?.send({ t: "rematch", ready: true, champion: meRef.current.champion });
+    const ask = rematchAskRef.current;
+    if (ask && mine.rematch) ask.confirmed = true;
+    else if (ask && !next.playing) {
+      if (ask.confirmed) rematchAskRef.current = null;
+      else if (ask.early && match && match.matchId === next.matchId && mine.team !== null) {
+        // Asked while the server was still closing the match (it ignored it then): asked again, alone against bots too.
+        ask.early = false;
+        connRef.current?.send({ t: "rematch", ready: true, champion: meRef.current.champion });
+      }
     }
-    const mineAsks = rematchRef.current.mine || mine.rematch;
+    const mineAsks = rematchAskRef.current !== null || mine.rematch;
     // A player seated since the match asks with Ready, in the room: the server counts it as a rematch.
     setRematchState({
       mine: mineAsks,
@@ -271,6 +281,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
           matchSeatsRef.current = roomRef.current?.players.filter((p) => p.team !== null).map((p) => p.id) ?? [];
           searchRef.current = null;
           setFoundUntil(null);
+          rematchAskRef.current = null;
           setRematchState(EMPTY_REMATCH);
           setHeld(false);
           setStatus("connected");
@@ -597,7 +608,10 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
     const conn = connRef.current;
     if (!conn) return;
     // A new pick takes back the ready, and a rematch asked for with another champion (the server does the same).
-    if (rematchRef.current.mine && cur.champion !== champion) setRematchState({ ...rematchRef.current, mine: false });
+    if (rematchRef.current.mine && cur.champion !== champion) {
+      rematchAskRef.current = null;
+      setRematchState({ ...rematchRef.current, mine: false });
+    }
     // Also while searching: the quick match plays the champion picked last.
     if (roomRef.current || queueRef.current) conn.send({ t: "pick", champion });
   }, []);
@@ -611,6 +625,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
     (ready: boolean) => {
       const conn = connRef.current;
       if (!conn || !activeMatchRef.current || status !== "connected") return;
+      rematchAskRef.current = ready ? { early: roomRef.current?.playing === true, confirmed: false } : null;
       setRematchState({ ...rematchRef.current, mine: ready });
       conn.send({ t: "rematch", ready, champion: meRef.current.champion });
     },
@@ -624,6 +639,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
 
   const clearActiveMatch = useCallback(() => {
     setActiveMatch(null);
+    rematchAskRef.current = null;
     setRematchState(EMPTY_REMATCH);
   }, []);
 
