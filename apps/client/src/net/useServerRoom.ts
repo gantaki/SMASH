@@ -194,6 +194,11 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
       ...(typeof shown.away === "number" ? { awayUntil: performance.now() + shown.away } : {}),
     });
     const match = activeMatchRef.current;
+    // A match taken back (a reload, "Return to the match") starts before its room is known: its fighters are the room's
+    // seated players as it first arrives.
+    if (match && next.playing && next.matchId === match.matchId && matchSeatsRef.current.length === 0) {
+      matchSeatsRef.current = next.players.filter((p) => p.team !== null).map((p) => p.id);
+    }
     // Somebody who played the match left the room: the server has stopped it, and it cannot go on.
     const gone = match !== null && matchSeatsRef.current.some((p) => !next.players.some((q) => q.id === p));
     if (gone) {
@@ -202,8 +207,9 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
     } else if (statusRef.current !== "disconnected") setStatus("connected");
     const seated = next.players.filter((p) => p.team !== null);
     const othersAsk = seated.filter((p) => p.id !== id);
-    // A rematch asked for while the server was still closing the match (it ignores it then) is asked again.
-    if (!next.playing && match && match.matchId === next.matchId && rematchRef.current.mine && !mine.rematch && othersAsk.length > 0) {
+    // A rematch asked for while the server was still closing the match (it ignores it then) is asked again, alone
+    // against bots too.
+    if (!next.playing && match && match.matchId === next.matchId && rematchRef.current.mine && !mine.rematch && mine.team !== null) {
       connRef.current?.send({ t: "rematch", ready: true, champion: meRef.current.champion });
     }
     const mineAsks = rematchRef.current.mine || mine.rematch;
