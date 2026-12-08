@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isArenaId, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
-import { isBotDifficulty, isRoomCode, sanitizeChatPacket, type ChatPacket, type OnlineMode, type RoomState, type ServerMessage } from "@smash/protocol";
+import { formatOfMode, isBotDifficulty, isRoomCode, sanitizeChatPacket, type ChatPacket, type OnlineMode, type RoomFormat, type RoomState, type ServerMessage } from "@smash/protocol";
 import { tKey } from "../i18n/t.ts";
 import type { ActiveOnlineMatch } from "./p2p.ts";
 import { EMPTY_REMATCH, isPlayableChampionId, type RematchState } from "./rematch.ts";
@@ -26,10 +26,16 @@ function resolveServerUrl(): string {
   });
 }
 
+/**
+ * The menu's two online modes as the server's formats (ADR 0057): what this lobby can show until the menu picks formats
+ * of its own. A room against bots reads as co-op, one against players as a duel.
+ */
+const modeOfFormat = (f: RoomFormat): OnlineMode => (f.vs === "bots" ? "coop" : "duel");
+
 function errorOf(msg: Extract<ServerMessage, { t: "error" }>, code: string | null): RoomError {
   switch (msg.code) {
     case "room_full":
-      return { text: tKey("There are already two players in this room.") };
+      return { text: tKey("This room is full.") };
     case "room_not_found":
       return { text: tKey("There is no room {{code}}: check the code, or make a room of your own."), vars: { code: code ?? "" } };
     case "bad_version":
@@ -134,7 +140,7 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     if (token) saveSeat({ token, code: room.code });
     if (!room.playing) setHeld(false);
     setRole(room.hostId === myId ? "host" : "guest");
-    setModeState(room.mode);
+    setModeState(modeOfFormat(room.format));
     setMe({ ...meRef.current, champion: mine.champion, ready: mine.ready });
     setOpponent(other && {
       id: other.id,
@@ -170,7 +176,8 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
           return resetRoom();
         case "matchStart": {
           const { t: _t, slot, ...cfg } = msg;
-          const mode: OnlineMode = cfg.mode === "coop" ? "coop" : "duel";
+          // The server names the bots' slots: a match with bots is co-op to this lobby.
+          const mode: OnlineMode = cfg.bots && cfg.bots.length > 0 ? "coop" : "duel";
           if (!Array.isArray(cfg.champions) || !cfg.champions.every(isPlayableChampionId) || !Number.isInteger(slot)) return;
           setRematchState(EMPTY_REMATCH);
           setHeld(false);
@@ -302,7 +309,7 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   const createRoom = useCallback(
     (champion: ChampionId) => {
       setMe({ ...meRef.current, champion, ready: false });
-      connect((conn) => conn.send({ t: "create", champion, mode: modeRef.current }), null);
+      connect((conn) => conn.send({ t: "create", champion, format: formatOfMode(modeRef.current) }), null);
     },
     [connect],
   );
@@ -445,7 +452,7 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     const room = roomRef.current;
     if (room && room.hostId !== playerIdRef.current) return;
     setModeState(next);
-    if (room) connRef.current?.send({ t: "mode", mode: next });
+    if (room) connRef.current?.send({ t: "settings", format: formatOfMode(next) });
   }, []);
 
   const clearActiveMatch = useCallback(() => {

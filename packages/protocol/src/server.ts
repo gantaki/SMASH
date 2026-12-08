@@ -7,7 +7,8 @@
 
 import type { ArenaId, BotDifficulty, ChampionId } from "@smash/content";
 import type { ChatChannel, ChatPacket } from "./chat.ts";
-import type { NetInput, OnlineMatchConfig, OnlineMode, PingPacket } from "./net.ts";
+import type { LobbyStats, RoomFormat, RoomSummary, RoomVisibility, TeamSize } from "./lobby.ts";
+import type { NetInput, OnlineMatchConfig, PingPacket } from "./net.ts";
 import type { PlayerId } from "./index.ts";
 
 /** The WebSocket path of the game server. */
@@ -45,6 +46,8 @@ export interface RoomPlayer {
   rematch: boolean;
   /** Lost its connection: the server holds its seat for this many more milliseconds (as the message left). */
   away?: number;
+  /** Its side: team 0 or 1 (against bots, every player is team 0). A team's seats are its players in list order. */
+  team: 0 | 1;
 }
 
 /**
@@ -68,9 +71,13 @@ export interface DropReport {
 
 export interface RoomState {
   code: string;
-  /** The player who made the room: picks what it plays (mode, arena, bots' level). */
+  name: string;
+  visibility: RoomVisibility;
+  /** The player who made the room: picks what it plays (format, arena, bots' level). */
   hostId: PlayerId;
-  mode: OnlineMode;
+  format: RoomFormat;
+  arena: ArenaId;
+  difficulty: BotDifficulty;
   players: RoomPlayer[];
   /** The id of the match being played or last played, 0 before the first. */
   matchId: number;
@@ -78,10 +85,17 @@ export interface RoomState {
   playing: boolean;
 }
 
-/** What the host's menu says the room plays: sent with its ready and its rematch. */
+/** What the host's menu says the room plays: sent with its ready and its rematch, or alone (`settings`). */
 export interface RoomSettings {
   arena?: ArenaId;
   difficulty?: BotDifficulty;
+}
+
+/** What the host can change in its room (`settings`); a format change takes back everyone's ready and seats them again. */
+export interface RoomSetup extends RoomSettings {
+  format?: RoomFormat;
+  name?: string;
+  visibility?: "public" | "private";
 }
 
 /** Commands, the latest last; the server plays those it has not had yet. */
@@ -109,12 +123,19 @@ export type ClientMessage =
        */
       ifAway?: boolean;
     }
-  | { t: "create"; champion: ChampionId; mode: OnlineMode }
+  | ({ t: "create"; champion: ChampionId } & RoomSetup)
   | { t: "join"; code: string; champion: ChampionId }
   | { t: "pick"; champion: ChampionId }
   | ({ t: "ready"; ready: boolean } & RoomSettings)
-  /** The host changes what the room plays (takes back everyone's ready). */
-  | { t: "mode"; mode: OnlineMode }
+  /** The host changes what the room plays (a format change takes back everyone's ready). */
+  | ({ t: "settings" } & RoomSetup)
+  /** The player moves to the other team, if it has a free seat (a room against players). */
+  | { t: "team"; team: 0 | 1 }
+  /** The menu shows the room list (`on`) or stopped showing it: the server sends `rooms` while it is shown. */
+  | { t: "browse"; on: boolean }
+  /** Joins the quick-match queue for a match of this team size against players, in one of these arenas (none: any). */
+  | { t: "queue"; size: TeamSize; arenas?: ArenaId[]; champion: ChampionId }
+  | { t: "unqueue" }
   | ({ t: "rematch"; ready: boolean; champion?: ChampionId } & RoomSettings)
   | { t: "leave" }
   | { t: "chat"; channel: ChatChannel; text: string }
@@ -128,7 +149,18 @@ export type ClientMessage =
   | { t: "rtc"; sdp?: string; candidate?: string; mid?: string };
 
 /** `resume_failed`: no seat is held for that token (the wait is over, or the server restarted). */
-export type ServerErrorCode = "bad_version" | "bad_message" | "room_not_found" | "room_full" | "not_in_room" | "not_host" | "resume_failed";
+/** `team_full`: the other team has no free seat. `too_many`: the room's players would not fit the format asked for. */
+export type ServerErrorCode =
+  | "bad_version"
+  | "bad_message"
+  | "room_not_found"
+  | "room_full"
+  | "room_playing"
+  | "not_in_room"
+  | "not_host"
+  | "team_full"
+  | "too_many"
+  | "resume_failed";
 
 export type ServerMessage =
   /** `token`: secret, kept by the client to come back after a drop (`resume`); never shown to anyone else. */
@@ -138,6 +170,17 @@ export type ServerMessage =
   | { t: "room"; room: RoomState }
   /** The room was left (by this player, or closed). */
   | { t: "left" }
+  /** The public rooms, while the player browses (`browse`), sent again when they change. */
+  | { t: "rooms"; rooms: RoomSummary[] }
+  /** Players online, searching and rooms open: sent on `browse` and with each list, and to the queue. */
+  | { t: "lobby"; stats: LobbyStats }
+  /** In the quick-match queue (`queued`: since when, on the server's clock, ms), or out of it. */
+  | { t: "queue"; queued: boolean; size?: TeamSize; since?: number }
+  /**
+   * A quick match was found: the player is seated in its room (sent just before, `room`), and the match starts in
+   * `inMs` (the splash), unless somebody leaves meanwhile.
+   */
+  | { t: "matchFound"; inMs: number }
   /** A match starts: its loading screen comes up; `slot` is the player's own. */
   | ({ t: "matchStart"; slot: number } & OnlineMatchConfig)
   /** Everyone has loaded (or the wait is over): the fight starts. */

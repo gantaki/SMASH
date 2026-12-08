@@ -63,6 +63,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
 
   // net/useOnlineRoom.ts
   "There are already two players in this room.": "В этой комнате уже два игрока.",
+  "This room is full.": "В этой комнате нет свободных мест.",
   "Could not open a direct P2P connection (possibly a strict NAT or firewall).":
     "Не удалось открыть прямое P2P-соединение (возможно, строгий NAT или файрвол).",
   "Network error: {{msg}}": "Ошибка сети: {{msg}}",

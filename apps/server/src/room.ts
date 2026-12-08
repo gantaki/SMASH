@@ -1,27 +1,35 @@
-// A room of the authoritative server (ADR 0051): who is in it, what they picked, whether they are ready, and the
-// match it plays next. Transport-free, so it can be tested without sockets; index.ts runs it, match.ts plays it.
+// A room of the authoritative server (ADR 0051, ADR 0057): who is in it and on which team, what they picked, whether
+// they are ready, what the room plays (its format, arena, bots) and the match it plays next. Transport-free, so it can
+// be tested without sockets; game.ts runs it, match.ts plays it.
 
 import { getChampion, isArenaId, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
-import { guestSlotOf, pickCoopBots } from "@smash/netcode";
+import { pickBots } from "@smash/netcode";
 import {
+  DEFAULT_FORMAT,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   isBotDifficulty,
-  isOnlineMode,
+  isChosenVisibility,
   isRoomCode,
+  isRoomFormat,
   sanitizePlayerName,
+  sanitizeRoomName,
+  seatsOf,
+  slotOfSeat,
   type OnlineMatchConfig,
-  type OnlineMode,
   type PlayerId,
+  type RoomFormat,
   type RoomPlayer,
   type RoomSettings,
+  type RoomSetup,
   type RoomState,
+  type RoomSummary,
+  type RoomVisibility,
 } from "@smash/protocol";
 
-/** Two players: a duel, or the two of them against two bots. */
-export const ROOM_CAPACITY = 2;
-
 export type JoinError = "room_not_found" | "room_full";
+/** Why a host's change was refused: not the host (or a match runs), or the players would not fit the format. */
+export type SetupError = "not_host" | "too_many";
 
 export const isPlayableChampion = (v: unknown): v is ChampionId =>
   typeof v === "string" && isChampionId(v) && getChampion(v).playable;
@@ -36,9 +44,12 @@ export interface MatchPlan {
 
 export class Room {
   readonly players: RoomPlayer[] = [];
-  mode: OnlineMode = "duel";
-  private arena: ArenaId = "classic";
-  private difficulty: BotDifficulty = "normal";
+  format: RoomFormat = DEFAULT_FORMAT;
+  /** Empty: the client names it after its host. */
+  name = "";
+  visibility: RoomVisibility = "public";
+  arena: ArenaId = "classic";
+  difficulty: BotDifficulty = "normal";
   matchId = 0;
   playing = false;
   /** Players whose connection dropped, and when (on the server's clock, ms) their seat stops being held (ADR 0055). */
@@ -50,8 +61,12 @@ export class Room {
   state(now = 0): RoomState {
     return {
       code: this.code,
+      name: this.name,
+      visibility: this.visibility,
       hostId: this.hostId,
-      mode: this.mode,
+      format: { ...this.format },
+      arena: this.arena,
+      difficulty: this.difficulty,
       players: this.players.map((p) => {
         const until = this.awayUntil.get(p.id);
         return until === undefined ? { ...p } : { ...p, away: Math.max(0, until - now) };
@@ -61,25 +76,51 @@ export class Room {
     };
   }
 
+  /** The room as the list shows it. */
+  summary(): RoomSummary {
+    return {
+      code: this.code,
+      name: this.name,
+      hostName: this.player(this.hostId)?.name ?? "",
+      format: { ...this.format },
+      arena: this.arena,
+      players: this.players.map((p) => ({ team: p.team, champion: p.champion })),
+      playing: this.playing,
+    };
+  }
+
   get isEmpty(): boolean {
     return this.players.length === 0;
+  }
+
+  /** Everyone it can seat is in. */
+  get isFull(): boolean {
+    return this.players.length >= seatsOf(this.format);
   }
 
   has(id: PlayerId): boolean {
     return this.players.some((p) => p.id === id);
   }
 
+  /** Players on that team. */
+  onTeam(team: 0 | 1): RoomPlayer[] {
+    return this.players.filter((p) => p.team === team);
+  }
+
   add(id: PlayerId, name: string, champion: unknown): JoinError | null {
     if (this.has(id)) return null;
     // A match is not joined halfway: whoever comes in waits in the room for the next one (never, while it is full).
-    if (this.players.length >= ROOM_CAPACITY) return "room_full";
+    if (this.isFull) return "room_full";
     this.players.push({
       id,
       name: sanitizePlayerName(name),
       champion: isPlayableChampion(champion) ? champion : FALLBACK_CHAMPION,
       ready: false,
       rematch: false,
+      team: this.freeTeam(),
     });
+    // A new player changes the match everyone agreed to.
+    for (const p of this.players) p.ready = false;
     return null;
   }
 
@@ -126,12 +167,37 @@ export class Room {
     return this.canStart("ready");
   }
 
-  /** Only the host; takes back everyone's ready, so nobody starts a match they did not agree to. */
-  setMode(id: PlayerId, mode: unknown): boolean {
-    if (id !== this.hostId || this.playing || !isOnlineMode(mode)) return false;
-    this.mode = mode;
-    for (const p of this.players) p.ready = false;
-    return true;
+  /**
+   * The host changes what the room plays. A change of format, arena or bots takes back everyone's ready (nobody starts
+   * a match they did not agree to); a new format seats everyone again. Returns null when it is applied.
+   */
+  setup(id: PlayerId, setup: RoomSetup): SetupError | null {
+    if (id !== this.hostId || this.playing) return "not_host";
+    const format = isRoomFormat(setup.format) ? { size: setup.format.size, vs: setup.format.vs } : this.format;
+    if (seatsOf(format) < this.players.length) return "too_many";
+    const before = JSON.stringify([this.format, this.arena, this.difficulty]);
+    if (format.size !== this.format.size || format.vs !== this.format.vs) {
+      this.format = format;
+      this.reseat();
+    }
+    this.applySettings(setup);
+    if (setup.name !== undefined) this.name = sanitizeRoomName(setup.name);
+    if (isChosenVisibility(setup.visibility) && this.visibility !== "matched") this.visibility = setup.visibility;
+    if (JSON.stringify([this.format, this.arena, this.difficulty]) !== before) for (const p of this.players) p.ready = false;
+    return null;
+  }
+
+  /** The player moves to the other team's last seat; refused against bots, during a match, or with that team full. */
+  setTeam(id: PlayerId, team: 0 | 1): "ok" | "team_full" | "refused" {
+    const p = this.player(id);
+    if (!p || this.playing || this.format.vs !== "players" || (team !== 0 && team !== 1)) return "refused";
+    if (p.team === team) return "ok";
+    if (this.onTeam(team).length >= this.format.size) return "team_full";
+    this.players.splice(this.players.indexOf(p), 1);
+    p.team = team;
+    this.players.push(p);
+    for (const q of this.players) q.ready = false;
+    return "ok";
   }
 
   /** Returns whether everyone wants a rematch now (the match starts). */
@@ -144,19 +210,37 @@ export class Room {
     return this.canStart("rematch");
   }
 
-  /** The next match: the host plays slot 0, the other the guest's slot (ADR 0017's layout, bots in co-op). */
+  /** Everyone is marked ready (a quick match's room, once its splash is over). Returns whether it can start. */
+  readyAll(): boolean {
+    for (const p of this.players) p.ready = true;
+    return this.canStart("ready");
+  }
+
+  /**
+   * The next match. Each player plays its seat's slot (a team's players in list order, `slotOfSeat`); bots play every
+   * other slot, with champions none of the players picked.
+   */
   startMatch(random: () => number, seed: number): MatchPlan {
-    const [host, other] = this.hostId === this.players[0]?.id ? this.players : [...this.players].reverse();
-    if (!host || !other) throw new Error("A match needs two players");
-    const otherSlot = guestSlotOf({ mode: this.mode });
-    const bots = this.mode === "coop" ? pickCoopBots([host.champion, other.champion], random) : [];
-    const champions = this.mode === "coop" ? [host.champion, bots[0]!, other.champion, bots[1]!] : [host.champion, other.champion];
+    if (this.players.length === 0) throw new Error("A match needs a player");
+    const total = 2 * this.format.size;
+    const champions: (ChampionId | null)[] = Array.from({ length: total }, () => null);
+    const slots = new Map<PlayerId, number>();
+    for (const team of [0, 1] as const) {
+      this.onTeam(team).forEach((p, i) => {
+        const slot = slotOfSeat(team, i);
+        champions[slot] = p.champion;
+        slots.set(p.id, slot);
+      });
+    }
+    const bots = champions.flatMap((c, slot) => (c === null ? [slot] : []));
+    const botChampions = pickBots(this.players.map((p) => p.champion), bots.length, random);
+    bots.forEach((slot, i) => (champions[slot] = botChampions[i]!));
     this.matchId++;
     this.playing = true;
     for (const p of this.players) p.ready = p.rematch = false;
     return {
-      config: { matchId: this.matchId, seed, champions, mode: this.mode, difficulty: this.difficulty, arena: this.arena },
-      slots: new Map([[host.id, 0], [other.id, otherSlot]]),
+      config: { matchId: this.matchId, seed, champions: champions as ChampionId[], bots, difficulty: this.difficulty, arena: this.arena },
+      slots,
     };
   }
 
@@ -166,8 +250,29 @@ export class Room {
     for (const p of this.players) p.ready = p.rematch = false;
   }
 
+  /**
+   * Against players, every seat is taken; against bots, whoever is in is enough (an empty seat on their team is a bot).
+   */
   private canStart(flag: "ready" | "rematch"): boolean {
-    return !this.playing && this.awayUntil.size === 0 && this.players.length === ROOM_CAPACITY && this.players.every((p) => p[flag]);
+    if (this.playing || this.awayUntil.size > 0 || this.players.length === 0) return false;
+    if (this.format.vs === "players" && this.players.length < seatsOf(this.format)) return false;
+    return this.players.every((p) => p[flag]);
+  }
+
+  /** The team a newcomer sits on: against bots team 0; against players the emptier one, team 0 on a tie. */
+  private freeTeam(): 0 | 1 {
+    if (this.format.vs === "bots") return 0;
+    return this.onTeam(1).length < this.onTeam(0).length ? 1 : 0;
+  }
+
+  /** After a format change: against bots all on team 0; against players they stay put if the teams fit, or alternate. */
+  private reseat(): void {
+    if (this.format.vs === "bots") {
+      for (const p of this.players) p.team = 0;
+      return;
+    }
+    if (this.onTeam(0).length <= this.format.size && this.onTeam(1).length <= this.format.size) return;
+    this.players.forEach((p, i) => (p.team = (i % 2) as 0 | 1));
   }
 
   private applySettings(settings: RoomSettings): void {
@@ -178,6 +283,13 @@ export class Room {
   private player(id: PlayerId): RoomPlayer | undefined {
     return this.players.find((p) => p.id === id);
   }
+}
+
+/** A quick match's player, as the registry seats it. */
+export interface MatchedPlayer {
+  id: PlayerId;
+  name: string;
+  champion: ChampionId;
 }
 
 /** The rooms by code, and which room each player is in. */
@@ -195,19 +307,46 @@ export class RoomRegistry {
     return this.playerRoom.get(id);
   }
 
-  create(id: PlayerId, name: string, champion: unknown, mode: unknown): Room {
+  /** The rooms anyone may see: the public ones, newest first. */
+  listed(): Room[] {
+    return [...this.rooms.values()].filter((r) => r.visibility === "public").reverse();
+  }
+
+  create(id: PlayerId, name: string, champion: unknown, setup: RoomSetup = {}): Room {
     this.leave(id);
     const room = new Room(this.freshCode(), id);
-    if (isOnlineMode(mode)) room.mode = mode;
     room.add(id, name, champion);
+    room.setup(id, setup);
     this.rooms.set(room.code, room);
     this.playerRoom.set(id, room);
     return room;
   }
 
+  /**
+   * A quick match's room: never listed, its players seated team by team in the order given (the first `size` on team
+   * 0), the first of them its host.
+   */
+  createMatched(players: readonly MatchedPlayer[], format: RoomFormat, arena: ArenaId): Room {
+    const first = players[0];
+    if (!first) throw new Error("A match needs a player");
+    for (const p of players) this.leave(p.id);
+    const room = new Room(this.freshCode(), first.id);
+    room.visibility = "matched";
+    room.format = { ...format };
+    room.arena = arena;
+    players.forEach((p, i) => {
+      room.add(p.id, p.name, p.champion);
+      room.players[i]!.team = format.vs === "bots" || i < format.size ? 0 : 1;
+      this.playerRoom.set(p.id, room);
+    });
+    this.rooms.set(room.code, room);
+    return room;
+  }
+
   join(code: string, id: PlayerId, name: string, champion: unknown): Room | JoinError {
     const room = isRoomCode(code) ? this.rooms.get(code) : undefined;
-    if (!room) return "room_not_found";
+    // A quick match's room is not joined from outside, even by its code.
+    if (!room || (room.visibility === "matched" && !room.has(id))) return "room_not_found";
     if (room.has(id)) return room;
     if (this.playerRoom.get(id) !== room) this.leave(id);
     const err = room.add(id, name, champion);

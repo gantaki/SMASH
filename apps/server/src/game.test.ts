@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { GuestSession, type GameSnapshot } from "@smash/netcode";
-import { CLOSE_TAKEN_OVER, PROTOCOL_VERSION, RESUME_GRACE_MS, type ClientMessage, type OnlineMatchConfig, type ServerMessage } from "@smash/protocol";
+import { CLOSE_TAKEN_OVER, MATCH_FOUND_MS, PROTOCOL_VERSION, RESUME_GRACE_MS, type ClientMessage, type OnlineMatchConfig, type ServerMessage } from "@smash/protocol";
 import { championOfSlot, createRng, emptyInput, TICK_DT } from "@smash/sim";
-import { GameServer, type CloseInfo, type PlayerConnection } from "./game.ts";
+import { GameServer, LIST_PUSH_MS, type CloseInfo, type PlayerConnection } from "./game.ts";
 import { LOAD_WAIT_S } from "./match.ts";
 
 /** A player's client, as the server sees it: messages in, messages out. */
@@ -128,7 +128,7 @@ const setup = () => {
 const startDuel = () => {
   const ctx = setup();
   const { a, b } = ctx;
-  a.say({ t: "create", champion: "pyra", mode: "duel" });
+  a.say({ t: "create", champion: "pyra", format: { size: 1, vs: "players" } });
   const code = a.last("room")!.room.code;
   b.say({ t: "join", code, champion: "grakk" });
   a.say({ t: "ready", ready: true, arena: "classic" });
@@ -153,7 +153,7 @@ describe("game server", () => {
     const server = new GameServer({ randomInt: (n) => rng.int(n), random: () => rng.next() });
     const c = new FakeClient(server);
     expect(c.got[0]).toMatchObject({ t: "welcome", version: PROTOCOL_VERSION });
-    c.say({ t: "create", champion: "pyra", mode: "duel" });
+    c.say({ t: "create", champion: "pyra", format: { size: 1, vs: "players" } });
     expect(c.last("error")?.code).toBe("bad_message");
     c.say({ t: "hello", version: PROTOCOL_VERSION - 1, name: "Old" });
     expect(c.last("error")?.code).toBe("bad_version");
@@ -433,7 +433,7 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
 
   it("starts no match while a player is away, and holds a lobby seat too", () => {
     const { server, a, b, time } = setup();
-    a.say({ t: "create", champion: "pyra", mode: "duel" });
+    a.say({ t: "create", champion: "pyra", format: { size: 1, vs: "players" } });
     b.say({ t: "join", code: a.last("room")!.room.code, champion: "grakk" });
     b.say({ t: "ready", ready: true });
     a.drop();
@@ -463,5 +463,154 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
     expect(snap.base).toBe(-1);
     expect(b.session!.state.phase).toBe("matchEnd");
     expect(a.last("room")!.room.playing).toBe(false);
+  });
+});
+
+describe("game server: rooms of every format, the list and the quick match", () => {
+  /** `n` greeted clients on one server. */
+  const crowd = (n: number) => {
+    const ctx = setup();
+    const more = Array.from({ length: Math.max(0, n - 2) }, (_, i) => {
+      const c = new FakeClient(ctx.server);
+      c.say({ t: "hello", version: PROTOCOL_VERSION, name: `P${i + 3}` });
+      return c;
+    });
+    return { ...ctx, all: [ctx.a, ctx.b, ...more].slice(0, n) };
+  };
+
+  it("plays a 3v3 room of six players, each on its seat's slot", () => {
+    const { server, all } = crowd(6);
+    const [host, ...rest] = all;
+    host!.say({ t: "create", champion: "pyra", format: { size: 3, vs: "players" }, arena: "press" });
+    const code = host!.last("room")!.room.code;
+    const champs = ["grakk", "lune", "cairn", "gochu", "tally"] as const;
+    rest.forEach((c, i) => c.say({ t: "join", code, champion: champs[i]! }));
+    expect(host!.last("room")!.room.players.map((p) => p.team)).toEqual([0, 1, 0, 1, 0, 1]);
+    for (const c of all) c.say({ t: "ready", ready: true });
+    expect(server.matchCount).toBe(1);
+    expect(all.map((c) => c.slot)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(host!.last("matchStart")).toMatchObject({ arena: "press", bots: [], champions: ["pyra", "grakk", "lune", "cairn", "gochu", "tally"] });
+  });
+
+  it("moves a player to the other team and refuses a full one", () => {
+    const { a, b } = setup();
+    a.say({ t: "create", champion: "pyra", format: { size: 2, vs: "players" } });
+    b.say({ t: "join", code: a.last("room")!.room.code, champion: "grakk" });
+    b.say({ t: "team", team: 0 });
+    expect(a.last("room")!.room.players.map((p) => p.team)).toEqual([0, 0]);
+    a.say({ t: "team", team: 1 });
+    b.say({ t: "team", team: 1 });
+    expect(a.last("room")!.room.players.map((p) => p.team)).toEqual([1, 1]);
+    a.say({ t: "settings", format: { size: 1, vs: "players" } });
+    expect(a.last("room")!.room.players.map((p) => p.team)).toEqual([0, 1]);
+    b.say({ t: "team", team: 0 });
+    expect(b.last("error")?.code).toBe("team_full");
+  });
+
+  it("lets only the host change the room, and refuses a format the players would not fit", () => {
+    const { a, b } = setup();
+    a.say({ t: "create", champion: "pyra", format: { size: 1, vs: "players" } });
+    b.say({ t: "join", code: a.last("room")!.room.code, champion: "grakk" });
+    b.say({ t: "settings", arena: "forge" });
+    expect(b.last("error")?.code).toBe("not_host");
+    a.say({ t: "settings", format: { size: 1, vs: "bots" } });
+    expect(a.last("error")?.code).toBe("too_many");
+    a.say({ t: "settings", arena: "forge", difficulty: "hard" });
+    expect(b.last("room")!.room).toMatchObject({ arena: "forge", difficulty: "hard" });
+  });
+
+  it("sends the public rooms and the numbers to whoever browses, and again when they change", () => {
+    const { a, b, time } = setup();
+    b.say({ t: "browse", on: true });
+    expect(b.last("rooms")!.rooms).toEqual([]);
+    expect(b.last("lobby")!.stats).toMatchObject({ online: 2, rooms: 0 });
+    a.say({ t: "create", champion: "pyra", format: { size: 2, vs: "bots" }, name: "Bots night" });
+    // Pushed once after a short wait, however many changes come meanwhile.
+    const before = b.got.length;
+    a.say({ t: "pick", champion: "lune" });
+    expect(b.got.length).toBe(before);
+    time.pass(LIST_PUSH_MS);
+    expect(b.last("rooms")!.rooms).toMatchObject([{ name: "Bots night", hostName: "Alice", format: { size: 2, vs: "bots" }, players: [{ champion: "lune" }] }]);
+    expect(b.last("lobby")!.stats.rooms).toBe(1);
+    // A private room is not listed; one that closes leaves the list.
+    a.say({ t: "settings", visibility: "private" });
+    time.pass(LIST_PUSH_MS);
+    expect(b.last("rooms")!.rooms).toEqual([]);
+    b.say({ t: "browse", on: false });
+    a.say({ t: "settings", visibility: "public" });
+    const count = b.got.length;
+    time.pass(LIST_PUSH_MS);
+    expect(b.got.length).toBe(count);
+  });
+
+  it("matches two players of the 1v1 queue, shows the splash, then starts their match on an arena both accept", () => {
+    const { server, a, b, time } = setup();
+    a.say({ t: "queue", size: 1, champion: "pyra", arenas: ["forge", "frost"] });
+    expect(a.last("queue")).toMatchObject({ queued: true, size: 1 });
+    // The other queues are apart: a 2v2 player is not matched with a 1v1 one.
+    b.say({ t: "queue", size: 2, champion: "grakk" });
+    expect(a.last("matchFound")).toBeUndefined();
+    b.say({ t: "queue", size: 1, champion: "grakk", arenas: ["frost", "press"] });
+    expect(a.last("matchFound")?.inMs).toBe(MATCH_FOUND_MS);
+    expect(b.last("matchFound")).toBeDefined();
+    const room = a.last("room")!.room;
+    expect(room).toMatchObject({ visibility: "matched", arena: "frost", format: { size: 1, vs: "players" } });
+    expect(server.matchCount).toBe(0);
+    time.pass(MATCH_FOUND_MS);
+    expect(server.matchCount).toBe(1);
+    expect(new Set([a.slot, b.slot])).toEqual(new Set([0, 1]));
+    expect(server.lobbyStats().searching[1]).toBe(0);
+  });
+
+  it("fills a 2v2 quick match from the queue's first four, the fifth waiting on", () => {
+    const { server, all, time } = crowd(5);
+    for (const c of all) c.say({ t: "queue", size: 2, champion: "pyra" });
+    expect(all.slice(0, 4).every((c) => c.last("matchFound"))).toBe(true);
+    expect(all[4]!.last("matchFound")).toBeUndefined();
+    expect(server.lobbyStats().searching[2]).toBe(1);
+    time.pass(MATCH_FOUND_MS);
+    expect(all.slice(0, 4).map((c) => c.slot).sort()).toEqual([0, 1, 2, 3]);
+  });
+
+  it("puts the others back at the front of the queue when somebody leaves during the splash", () => {
+    const { server, all, time } = crowd(3);
+    const [a, b, c] = all as [FakeClient, FakeClient, FakeClient];
+    a.say({ t: "queue", size: 1, champion: "pyra" });
+    b.say({ t: "queue", size: 1, champion: "grakk" });
+    c.say({ t: "queue", size: 1, champion: "lune" });
+    const first = a.last("room")!.room.code;
+    b.leave();
+    expect(a.last("left")).toBeDefined();
+    // A goes back to the front, ahead of C, and the two of them make the next match at once.
+    expect(c.last("matchFound")).toBeDefined();
+    const next = a.last("room")!.room;
+    expect(next.code).not.toBe(first);
+    expect(next.players.map((p) => p.name).sort()).toEqual(["Alice", "P3"]);
+    time.pass(MATCH_FOUND_MS);
+    expect(server.matchCount).toBe(1);
+    expect(b.last("matchStart")).toBeUndefined();
+  });
+
+  it("drops a quick match when a player's connection drops during the splash", () => {
+    const { server, a, b, time } = setup();
+    a.say({ t: "queue", size: 1, champion: "pyra" });
+    b.say({ t: "queue", size: 1, champion: "grakk" });
+    b.drop();
+    time.pass(MATCH_FOUND_MS);
+    expect(server.matchCount).toBe(0);
+    expect(a.last("queue")).toMatchObject({ queued: true });
+  });
+
+  it("takes a player out of the queue when it asks, and plays the champion it picked meanwhile", () => {
+    const { server, a, b, time } = setup();
+    a.say({ t: "queue", size: 1, champion: "pyra" });
+    a.say({ t: "unqueue" });
+    expect(a.last("queue")).toEqual({ t: "queue", queued: false });
+    expect(server.lobbyStats().searching[1]).toBe(0);
+    a.say({ t: "queue", size: 1, champion: "pyra" });
+    a.say({ t: "pick", champion: "cairn" });
+    b.say({ t: "queue", size: 1, champion: "grakk" });
+    time.pass(MATCH_FOUND_MS);
+    expect(a.last("matchStart")!.champions).toContain("cairn");
   });
 });

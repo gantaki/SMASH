@@ -111,10 +111,20 @@ dealt.
 
 ### Modes
 
-- **1v1 duel**: against a bot, or online.
-- **2v2 with bots**: the player and a bot ally against two bots, or online two friends together against two bots. The
-  round goes on while anyone of a team stands.
-- **Training range** (below).
+Every fight is one of three **formats**, 1v1, 2v2 or 3v3, against players or against bots. In a team format the round
+goes on while anyone of a team stands. The menu offers them in three ways ([ADR 0057](adr/0057-room-formats-list-and-quick-match.md)):
+
+- **Quick match**, the menu's main action: online, against players only, one queue per format; the server pairs whoever
+  waits longest (no rating yet), draws the teams and an arena every player accepts, shows "match found" for 3 s and
+  starts.
+- **Rooms**: made by a player, listed for everyone or private (joined by code or link `/r/CODE`); the host picks the
+  format, arena and bots. Against players a room starts when every seat is taken and everyone is ready; against bots
+  with whoever is in, a bot ally in each empty seat of their team.
+- **Practice**, offline: against bots in any format (bot allies in the player's team), and the **training range**
+  (below).
+
+The game server plays every format and the quick match; the menu still offers the old set (a duel or 2v2 against bots
+offline, a room by code online) until its rework lands.
 
 Bots come in three difficulties and play a champion drawn from the rest of the roster. Online matches run on an
 authoritative server ([ADR 0051](adr/0051-authoritative-server.md); [`ARCHITECTURE.md`](ARCHITECTURE.md) "Netcode",
@@ -181,7 +191,6 @@ Open:
   shover), interrupts (credited to whoever put on the control), best burst (most damage within 2 s), skill-shot accuracy
   (needs rules for fans, volleys, piercing and areas), objectives. One way to show them: damage always, plus the two
   numbers the champion did best in that round, never a zero.
-- 3v3, and online 2v2 between people.
 
 ---
 
@@ -716,5 +725,5 @@ The current state is in [`README.md`](../README.md) (Status).
 | **M1** Sim port | Prototype rules in `packages/sim` with tests; the client renders it; offline against bots; training range; sounds; wind-ups; sudden death | The prototype's feel reproduced; bot-vs-bot matches finish without errors | Done |
 | **M2** Online | Rooms by link on an authoritative server, prediction, reconciliation, interpolation ([ADR 0051](adr/0051-authoritative-server.md)) | Two people in different places play a full match and it feels responsive | In: create or join `/r/CODE`, the server runs the sim, each player predicts its own champion; rematch, ping, chat; a dropped connection pauses the match and comes back to its seat within 30 s ([ADR 0055](adr/0055-reconnect-to-a-held-seat.md)) |
 | **M3** Real assets | 3D characters, an animation state machine, Spine and code effects | Champions fully animated with final-style effects | In progress: eight champions with art, two first drafts with animated models |
-| **M4** Teams and lobby | 2v2 and 3v3, lobby, menus, reconnect | 3v3 with friends and bots | In progress: 2v2 with bots offline and online, menus, reconnect on the server ([ADR 0055](adr/0055-reconnect-to-a-held-seat.md)); 3v3 to come |
+| **M4** Teams and lobby | 2v2 and 3v3, lobby, menus, reconnect | 3v3 with friends and bots | In progress: 2v2 with bots offline and online, reconnect on the server ([ADR 0055](adr/0055-reconnect-to-a-held-seat.md)); the server's rooms play 1v1, 2v2 and 3v3 against players or bots, with a room list and a quick match ([ADR 0057](adr/0057-room-formats-list-and-quick-match.md)); the menu for them to come |
 | **M5** Content and polish | More champions, sound, settings, an optional desktop build | — | In progress: fifteen champions, five arenas, voice lines, an announcer, settings, two interface languages |
