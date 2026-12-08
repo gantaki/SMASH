@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { arena, boulder, testGround, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
+import { arena, boulder, testGround, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, dummy, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   buildObstacles,
@@ -2527,6 +2527,37 @@ describe("training mode", () => {
     expect(s.b.dead).toBe(true);
     s.run(training.respawn + 0.1);
     expect(s.b.dead).toBe(false);
+  });
+
+  it("the dummy shoots at the player within its reach once told to, and only then", () => {
+    const shot = dummy.abilities.primary!;
+    if (shot.kind !== "projectile") throw new Error("the dummy's shot is a projectile");
+    const s = scene("pyra", "dummy", { mode: "training" });
+    // A clear lane across the test ground, north of its crates.
+    place(s.b, -6, 4);
+    place(s.a, -6 + shot.range - 2, 4);
+    const hitsOnPlayer = (ev: SimEvent[]) => of(ev, "damage").filter((e) => e.target === s.a.id && e.source === s.b.id);
+    // Off by default: it only stands there.
+    expect(hitsOnPlayer(s.run(3))).toHaveLength(0);
+    trainingCommand(s.state, { t: "toggleDummyAttack" });
+    expect(s.state.training.dummyAttacks).toBe(true);
+    const hits = hitsOnPlayer(s.run(3));
+    expect(hits.length).toBeGreaterThanOrEqual(2);
+    expect(hits.every((e) => e.amount + e.absorbed === shot.onHit.damage)).toBe(true);
+    // Out of its reach it holds fire, and a reset of the range keeps the switch.
+    place(s.a, -6 + shot.range + 3, 4);
+    s.run(1);
+    expect(of(s.run(3), "castStart").filter((e) => e.unit === s.b.id)).toHaveLength(0);
+    trainingCommand(s.state, { t: "resetArena" });
+    expect(s.state.training.dummyAttacks).toBe(true);
+    trainingCommand(s.state, { t: "toggleDummyAttack" });
+    expect(s.state.training.dummyAttacks).toBe(false);
+  });
+
+  it("only the dummy takes the order to shoot: a sparring bot fights back anyway", () => {
+    const s = scene("pyra", "grakk", { mode: "training", controllers: ["human", "bot"] });
+    trainingCommand(s.state, { t: "toggleDummyAttack" });
+    expect(s.state.training.dummyAttacks).toBe(false);
   });
 
   it("the strafing dummy walks at its own pace, slower than a champion runs", () => {

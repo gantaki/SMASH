@@ -10,11 +10,12 @@ import type { Ctx } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { startSuddenDeath, stopSuddenDeath, updateOrb, updateRifts, updateSuddenDeath } from "./hazards.ts";
 import { updateCenter, updateShards } from "./objectives.ts";
+import { seenBy } from "./vision.ts";
 import { updateObstacles } from "./obstacles.ts";
 import { updateDomes, updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
-import { buildObstacles, emptyInput, kitAbility, magazineOf, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
+import { buildObstacles, emptyInput, kitAbility, magazineOf, onField, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
 import { hasStatus, removeStatus } from "./status.ts";
 import { recordStats } from "./stats.ts";
 import { TICK_DT } from "./tick.ts";
@@ -81,6 +82,19 @@ function dummyInput(state: MatchState, u: ChampionUnit): PlayerInput {
   const input = emptyInput();
   input.aim = { x: u.x + Math.sin(u.face), z: u.z + Math.cos(u.face) };
   const t = state.training;
+  if (t.dummyAttacks) {
+    // The range's "Shoots": the nearest enemy it can see within its shot's reach, aimed at where it stands (no lead:
+    // a shot to learn to step out of). Held, the shot repeats as soon as it is ready.
+    const shot = kitAbility(u, "primary");
+    const reach = shot?.kind === "projectile" ? shot.range : 0;
+    const target = championsOf(state)
+      .filter((c) => c.team !== u.team && onField(c) && seenBy(state, u, c) && Math.hypot(c.x - u.x, c.z - u.z) <= reach)
+      .sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0];
+    if (target) {
+      input.aim = { x: target.x, z: target.z };
+      input.holdPrimary = true;
+    }
+  }
   if (!t.dummyMoves) return input;
   t.dummyTime -= TICK_DT;
   if (t.dummyTime <= 0) {
@@ -91,6 +105,8 @@ function dummyInput(state: MatchState, u: ChampionUnit): PlayerInput {
   input.move = { x: (t.dummyDir * training.dummy.strafeSpeed) / rules.movement.speed, z: 0 };
   return input;
 }
+
+const championsOf = (state: MatchState): ChampionUnit[] => state.units.filter((u): u is ChampionUnit => u.kind === "champion");
 
 function updateTraining(ctx: Ctx): void {
   const { state } = ctx;
@@ -235,6 +251,8 @@ export type TrainingCommand =
   /** The player strikes the opponent (the dummy or a sparring bot) down on the spot (to try what a death looks like). */
   | { t: "killDummy" }
   | { t: "toggleDummyMove" }
+  /** The dummy shoots at the player whenever the player stands within its shot's reach, on or off. */
+  | { t: "toggleDummyAttack" }
   | { t: "toggleSuddenDeath" }
   | { t: "resetArena" }
   /** Switches between the arena's own layout and the mechanics lab (surfaces, bumpers, barrels, portals, pads). */
@@ -300,6 +318,10 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
       // Only the dummy strafes: a sparring bot walks where it likes.
       if (champs.some((u) => u.controller === "dummy")) state.training.dummyMoves = !state.training.dummyMoves;
       break;
+    case "toggleDummyAttack":
+      // Only the dummy: a sparring bot fights back anyway.
+      if (champs.some((u) => u.controller === "dummy")) state.training.dummyAttacks = !state.training.dummyAttacks;
+      break;
     case "toggleSuddenDeath":
       if (state.suddenDeath.active) stopSuddenDeath(state);
       else startSuddenDeath(ctx);
@@ -312,10 +334,10 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
         state.obstacles = buildObstacles(layoutObstacles(layoutIdOf(state)), () => state.nextId++);
       }
       const tuning = state.tuning;
-      const { dummyMoves, freeCooldowns, freeEnergy } = state.training;
+      const { dummyMoves, dummyAttacks, freeCooldowns, freeEnergy } = state.training;
       startRound(state);
       state.tuning = tuning;
-      Object.assign(state.training, { dummyMoves, freeCooldowns, freeEnergy });
+      Object.assign(state.training, { dummyMoves, dummyAttacks, freeCooldowns, freeEnergy });
       for (const u of state.units) if (u.kind === "companion") resetCompanion(u, champs.find((c) => c.id === u.owner)!, true);
       break;
     }

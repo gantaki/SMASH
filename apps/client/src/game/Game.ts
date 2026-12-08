@@ -46,6 +46,8 @@ export interface TrainingStats {
   /** Damage the player has taken in this training match (a sparring bot hits back). */
   taken: number;
   dummyMoves: boolean;
+  /** The dummy shoots at the player within its reach. */
+  dummyAttacks: boolean;
   suddenDeath: boolean;
   /** The mechanics lab layout is on. */
   lab: boolean;
@@ -111,6 +113,7 @@ const TRAINING_KEYS: Record<string, RangeCommand> = {
   Digit5: { t: "resetArena" },
   Digit6: { t: "toggleLab" },
   Digit7: { t: "toggleBasicTelegraphs" },
+  Digit8: { t: "toggleDummyAttack" },
 };
 const DPS_WINDOW = 4;
 /** The online sim's ticker (simTicker.ts): twice a tick, so a due tick waits at most half a tick. */
@@ -516,6 +519,7 @@ export class Game {
       total: this.totalDamage,
       taken: this.taken,
       dummyMoves: this.state.training.dummyMoves,
+      dummyAttacks: this.state.training.dummyAttacks,
       suddenDeath: this.state.suddenDeath.active,
       lab: this.state.training.lab,
       freeCooldowns: this.state.training.freeCooldowns,
