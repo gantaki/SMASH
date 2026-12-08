@@ -505,11 +505,11 @@ export function burstDoom(ctx: Ctx, u: Unit, s: StatusState, snuffed: boolean): 
     // Outlived: invulnerable, braced or immaterial (a leap, a blink, a melt) as it went off, its bearer takes nothing,
     // nobody is healed, and both sides are shown the candle go out (ADR 0047).
     if (fighting(ctx) && !u.dead && u.inside < 0 && isInvulnerable(u)) {
-      ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, outlived: true });
+      ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, fed: s.fed ?? 0, outlived: true });
     }
     return;
   }
-  ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed });
+  ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, fed: s.fed ?? 0 });
   if (s.drain && source && source.kind === "champion") heal(ctx, source, s.amount * s.drain, source);
 }
 
