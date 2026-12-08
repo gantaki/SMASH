@@ -1,0 +1,8 @@
+Image 1 is the barrel to redraw: keep its exact shape, proportions, parts, view angle, framing and the flame mark. Image 2 is ONLY a style guide for the painting: hand-drawn fantasy game texture, warm-dark ink outlines (#2e1519) with lively line weight, muted greyed colours, cel shading in three clear tones, confident hatch strokes on the shadow side, slight paper grain.
+
+Redraw the powder keg as a hand-painted 3D-model reference whose painting carries real form and occlusion, so an image-to-3D tool bakes it into the texture:
+- Light from the upper left. The barrel body reads clearly as a round, bellied cylinder: a lit band on the left, mid tone across the front, a dark shadow side on the right with hatching, a soft core shadow line.
+- Strong ambient occlusion: dark in every groove between the staves, a dark band just under and just above each iron hoop where it overlaps the wood, dark under the rim of the lid where it sinks into the staves, dark ring where the fuse enters its iron plug, the bottom of the barrel darker.
+- Muted, greyed, NOT bright: staves a dull brick red (#9a3b2e, light #b55a4a, shadow #5c2219, deepest occlusion #33130f), hints of wood grain and a few worn, scuffed edges showing bare darker wood. Iron hoops and rivets blackened iron (#2f2924) with a dull warm-grey highlight (#7a6a58) only on their top edges, a little rust. Lid darker brown wood (#5a3626). Fuse dull hemp brown (#5e4632), charred black tip.
+- The flame mark is old paint, not light: dull cream (#cdbb98), flat, chipped and worn at its edges, darker where it crosses the shadow side. It does not glow. Nothing glows.
+Plain flat grey-blue background (#CDD0D8), no cast shadow on the ground, no text, no frame. Whole object in frame with an even margin.
