@@ -5,7 +5,8 @@
 // Every status has a place (`mote` in packages/content/src/statuses.ts) and a look there:
 //
 // - at the feet, a mark on the floor (frost for a slow, vines for a root, cracks for a ground);
-// - at the head, signs circling round it (stars for a stun, Zs rising for a sleep);
+// - at the head, signs round it: stars circling a stun, Zs rising off a sleep, and nothing else (a sign for every
+//   status at the head was noise; the tag over the bar says the rest);
 // - on the body, embers rising off it (a burn).
 //
 // One status shows in each place: the one of highest rank, the table's order between equals (as the tag chooses). A
@@ -13,31 +14,16 @@
 // stun or a sleep all but stops the model's animation.
 //
 // A status drawn in its own way (quills standing out of the body, the glow of an empowered strike, a candle over the
-// head...) is listed in BY_HAND. statusLooks.test.ts holds every status to a look or to BY_HAND, and each look to its
-// place. Colours are always the status's own (`color`).
+// head...) is listed in BY_HAND; one the tag alone shows, in TAG_ONLY. statusLooks.test.ts holds every status to
+// exactly one of the three, and each look to its place. Colours are always the status's own (`color`).
 
 import { STATUSES, STATUS_IDS, type StatusId } from "@smash/content";
-import { hasStatus, statusOf, statusStrength, type Unit } from "@smash/sim";
+import { hasStatus, statusStrength, type Unit } from "@smash/sim";
 
 /** The mark on the floor under the feet. */
 export type FloorKind = "frost" | "vines" | "swirl" | "cracks" | "streaks" | "ring";
 /** A sign round the head. */
-export type Glyph =
-  | "star"
-  | "z"
-  | "drop"
-  | "heart"
-  | "eye"
-  | "moon"
-  | "spark"
-  | "ban"
-  | "blind"
-  | "spiral"
-  | "claw"
-  | "down"
-  | "cross"
-  | "plus"
-  | "hourglass";
+export type Glyph = "star" | "z";
 /** A shell round the body: plain light, or cells (a guard). */
 export type ShellKind = "plain" | "hex";
 export type Place = "feet" | "body" | "head";
@@ -45,7 +31,7 @@ export type Place = "feet" | "body" | "head";
 export interface StatusLook {
   /** At the feet: its mark on the floor. */
   floor?: FloorKind;
-  /** At the head: the sign, and how many show (the stacks of a status that has them, at most MAX_GLYPHS). */
+  /** At the head: the sign, and how many show. */
   glyph?: Glyph;
   glyphs?: number;
   /** On the body: embers rising off it. */
@@ -58,42 +44,21 @@ export interface StatusLook {
   freeze?: boolean;
 }
 
-/** Signs round the head at most (a status counted in stacks shows one a stack). */
-export const MAX_GLYPHS = 5;
-
 export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
   stun: { glyph: "star", glyphs: 3, freeze: true },
   root: { floor: "vines" },
-  silence: { glyph: "ban", glyphs: 1 },
-  disarm: { glyph: "cross", glyphs: 1 },
   slow: { floor: "frost", byStrength: true },
   adrift: { floor: "swirl" },
   ground: { floor: "cracks" },
   sleep: { glyph: "z", glyphs: 2, freeze: true },
-  fear: { glyph: "drop", glyphs: 3 },
   burn: { embers: true },
-  revealed: { glyph: "eye", glyphs: 1 },
-  // One moon a stack.
-  light: { glyph: "moon" },
-  blind: { glyph: "blind", glyphs: 1 },
-  weaken: { glyph: "down", glyphs: 1 },
   haste: { floor: "streaks" },
-  regen: { glyph: "plus", glyphs: 2 },
   shield: { shell: "plain" },
   unstoppable: { floor: "ring" },
   invulnerable: { shell: "plain" },
   guard: { shell: "hex" },
   counter: { shell: "plain" },
-  // The drum being filled: a wait, like the slower clock of a lento, in its own colour.
-  reload: { glyph: "hourglass", glyphs: 1 },
-  lure: { glyph: "heart", glyphs: 2 },
   bubble: { shell: "plain" },
-  jinx: { glyph: "spiral", glyphs: 1 },
-  // No button but the basic attack: no attack at all, like a disarm, in its own colour.
-  frog: { glyph: "cross", glyphs: 1 },
-  tempo: { glyph: "spark", glyphs: 2 },
-  lento: { glyph: "hourglass", glyphs: 1 },
-  frenzy: { glyph: "claw", glyphs: 1 },
 };
 
 /**
@@ -101,6 +66,17 @@ export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
  * the steam of a veil, a champion lifted off the ground (a float, a perch), a bristling back, the candle of a doom.
  */
 export const BY_HAND: readonly StatusId[] = ["quills", "empowered", "veil", "hover", "bristle", "doom", "perch"];
+
+/**
+ * Statuses the tag over the health bar alone shows: the rest of what lives at the head. A sign for each read as a row
+ * of icons round every head in a fight; the owner had them all taken off but the stun's stars and the sleep's Zs.
+ */
+export const TAG_ONLY: readonly StatusId[] = [
+  "silence", "disarm", "fear", "revealed", "light", "blind", "weaken", "regen", "reload", "lure", "jinx", "frog", "tempo", "lento", "frenzy",
+];
+
+/** Signs round the head at most, for the sprites made ahead. */
+export const MAX_GLYPHS = Math.max(...Object.values(LOOKS).map((l) => l?.glyphs ?? 0));
 
 export const PLACES: readonly Place[] = ["feet", "body", "head"];
 
@@ -140,12 +116,7 @@ export function shownOn(u: Unit, shellOk: (id: StatusId) => boolean = () => true
 }
 
 /** How many signs a status at the head shows now. */
-export function glyphCount(u: Unit, id: StatusId): number {
-  const look = LOOKS[id];
-  if (!look?.glyph) return 0;
-  const n = look.glyphs ?? Math.round(statusOf(u, id)?.amount ?? 0);
-  return Math.max(1, Math.min(MAX_GLYPHS, n));
-}
+export const glyphCount = (id: StatusId): number => (LOOKS[id]?.glyph ? (LOOKS[id]?.glyphs ?? 1) : 0);
 
 /**
  * How strong a status's mark is drawn, 0..1: all of it, or, for a look that goes by strength (a slow), as far as the

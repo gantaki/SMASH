@@ -439,7 +439,8 @@ export function doomOf(u: Unit, owner: number): StatusState | undefined {
  * Returns whether it ran longer.
  */
 export function prolongStatus(u: Unit, id: StatusId, seconds: number): boolean {
-  const s = statusOf(u, id);
+  // Held off or not, as applyStatus reads it: a slow under a haste still runs longer.
+  const s = onClock(u, id);
   if (!s || s.time >= s.total) return false;
   s.time = Math.min(s.total, s.time + seconds);
   return true;
@@ -450,7 +451,7 @@ export function prolongStatus(u: Unit, id: StatusId, seconds: number): boolean {
  * into a wind-up: what was charged at the press is what lands.
  */
 export function holdStatus(u: Unit, id: StatusId, seconds: number): void {
-  const s = statusOf(u, id);
+  const s = onClock(u, id);
   if (!s || s.time >= seconds) return;
   s.time = seconds;
   s.total = Math.max(s.total, seconds);

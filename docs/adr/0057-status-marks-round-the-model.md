@@ -1,7 +1,8 @@
 # ADR 0057: A champion's statuses show round its model, one in each place
 
 Status: accepted in December 2026, on the owner's call (take A, "places", of the status previews, without the dials of
-take B; then drawn round the model only, with nothing on the model itself).
+take B; then drawn round the model only, with nothing on the model itself; then no icons: of the signs at the head,
+only the stun's stars and the sleep's Zs).
 
 ## Context
 
@@ -24,15 +25,21 @@ the chest, ink down from the head) and a rim, as a patch in the champion's toon 
 dropped everything drawn on the model: the statuses show over the head or on the ground, as the stun's stars and the
 slow's motes always had.
 
+Round the head every status then had a sign of its own (a barred circle for a silence, an eye for a reveal, an
+hourglass for a lento...), and in the game they read as icons stuck round the head, mostly saying again what the tag
+said. A row of small icons over the tag, the other statuses beside the one in the tag, was previewed on frames from
+the game (three styles, up to four icons and "+N"): too noisy, dropped as well.
+
 ## Decision
 
 1. **Take A, round the model.** A status's place is its row's `mote` (`packages/content/src/statuses.ts`); its look
    there is a row of `LOOKS` in `apps/client/src/game/render/statusLooks.ts` (pure, tested): at the feet a mark on the
-   floor (frost, vines, a whirl, cracks, streaks, a ring), at the head signs (stars for a stun, Zs for a sleep, a
-   barred circle for a silence), on the body embers (a burn only). One status in each place, by the tag's own order
+   floor (frost, vines, a whirl, cracks, streaks, a ring), at the head stars for a stun and Zs for a sleep, on the
+   body embers (a burn only). One status in each place, by the tag's own order
    (rank, then the table's order). A shell round the body for a protection (an immunity, a guard, a parry, a shield,
    a bubble). Colours are always the status's own. A status drawn in its own way is listed in `BY_HAND`;
-   `statusLooks.test.ts` holds every status to one or the other.
+   every other status at the head is said by the tag alone, `TAG_ONLY`. `statusLooks.test.ts` holds every status to
+   exactly one of the three.
 2. **Nothing is drawn on the model.** No status changes a champion's materials: no bands, no rim, no paling. The one
    thing a status does to the model is its animation: a stun or a sleep all but stops it.
 3. **The floor's mark, the shell and the signs** (`render/statusMarks.ts`) are one ShaderMaterial each (the kind a
@@ -41,12 +48,16 @@ slow's motes always had.
 4. **The dials of take B are not made.** A status that loses its place to a higher one (a slow under a root, a weaken
    under a silence) is shown by the tag if it is the highest, otherwise not at all.
 5. **Companions keep the motes** (`statusMotes.ts`).
-6. **Signs circle round the head, low, not over it**, and a single sign floats before the face: from the game's camera
-   what is over the head is under the health bar.
+6. **Stars circle round the head, low, not over it; Zs rise beside it**: from the game's camera what is over the
+   head is under the health bar.
+7. **No icons.** No status is drawn as a symbol of itself, round the head or over the health bar: a status that has
+   no motion or mark of its own (a silence, a fear, a weaken, a reveal) is the tag's or nothing.
 
 ## Consequences
 
-- A new status needs a row in `LOOKS` (or a place in `BY_HAND`) besides its content row; the test names it.
-- Most statuses live at the head, so the sign there is often the tag's own status: the head and the tag say the same
-  thing more often than the feet do.
-- A new floor kind is a branch in the floor's shader, a new sign a drawing in the sheet, and a word in `statusLooks.ts`.
+- A new status needs a row in `LOOKS`, a place in `BY_HAND` or one in `TAG_ONLY` besides its content row; the test
+  names it.
+- A status at the head under a higher one in the tag (a weaken under a stun) is not seen at all while the higher one
+  lasts. Accepted: the fight is read off the strongest status, and the HUD strikes through what a status forbids.
+- A new floor kind is a branch in the floor's shader and a word in `statusLooks.ts`. A new sign at the head is not
+  expected; one would be a motion (circling, rising), never a symbol.

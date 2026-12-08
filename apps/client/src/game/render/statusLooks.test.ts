@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { STATUSES, STATUS_IDS } from "@smash/content";
 import { championOfTeam, createMatch, setStatus, type MatchState } from "@smash/sim";
-import { BY_HAND, LOOKS, freezes, glyphCount, markStrength, placeOf, shownOn } from "./statusLooks.ts";
+import { BY_HAND, LOOKS, TAG_ONLY, freezes, glyphCount, markStrength, placeOf, shownOn } from "./statusLooks.ts";
 
 const match = (): MatchState => createMatch({ seed: 1, mode: "duel", players: [{ champion: "grakk", controller: "bot" }, { champion: "pyra", controller: "bot" }] });
 
 describe("status looks", () => {
-  it("every status shows on a champion: a look in its place, or drawn by hand, never both", () => {
+  it("every status has one way to show on a champion: a look in its place, drawn by hand, or the tag alone", () => {
     for (const id of STATUS_IDS) {
-      const look = LOOKS[id];
-      expect(!!look !== BY_HAND.includes(id), `${id}: ${look ? "has a look and is drawn by hand" : "has no look (add it to LOOKS)"}`).toBe(true);
+      const ways = [!!LOOKS[id], BY_HAND.includes(id), TAG_ONLY.includes(id)].filter(Boolean).length;
+      expect(ways, `${id}: ${ways ? "more than one way" : "no way: add it to LOOKS, BY_HAND or TAG_ONLY"}`).toBe(1);
     }
+  });
+
+  it("signs round the head only for a stun and a sleep", () => {
+    expect(STATUS_IDS.filter((id) => LOOKS[id]?.glyph)).toEqual(["stun", "sleep"]);
   });
 
   it("puts each look where its row says, with only what that place can show", () => {
@@ -36,8 +40,8 @@ describe("status looks", () => {
     const u = championOfTeam(match(), 1);
     expect(shownOn(u)).toEqual({});
     for (const id of ["slow", "root", "burn", "weaken", "revealed"] as const) setStatus(u, id, { time: 2, amount: 0.5 });
-    // Root takes the feet from slow, weaken the head from revealed; burn has the body to itself.
-    expect(shownOn(u)).toEqual({ feet: "root", body: "burn", head: "weaken" });
+    // Root takes the feet from slow; burn has the body to itself; weaken and revealed are the tag's alone.
+    expect(shownOn(u)).toEqual({ feet: "root", body: "burn" });
     setStatus(u, "stun", { time: 1 });
     expect(shownOn(u)).toEqual({ feet: "root", body: "burn", head: "stun" });
     expect(freezes("stun") && freezes("sleep") && !freezes("root")).toBe(true);
@@ -56,12 +60,9 @@ describe("status looks", () => {
     expect(shownOn(u).feet).toBe("slow");
   });
 
-  it("counts a sign a stack, and melts a slow's frost with its strength", () => {
+  it("draws three stars and two Zs, and melts a slow's frost with its strength", () => {
     const u = championOfTeam(match(), 1);
-    setStatus(u, "light", { time: 2, amount: 3 });
-    expect(glyphCount(u, "light")).toBe(3);
-    setStatus(u, "stun", { time: 1 });
-    expect(glyphCount(u, "stun")).toBe(3);
+    expect([glyphCount("stun"), glyphCount("sleep"), glyphCount("weaken")]).toEqual([3, 2, 0]);
     setStatus(u, "slow", { time: 2, amount: 0.7 });
     expect(markStrength(u, "slow")).toBeCloseTo(1);
     setStatus(u, "slow", { time: 2, amount: 0.1 });

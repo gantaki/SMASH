@@ -2,7 +2,7 @@
 // drawn on the model itself:
 //
 // - On the floor: the mark of the status at the feet (one ShaderMaterial, the kind a uniform).
-// - Round the head: signs (sprites cut from one drawn sheet), circling, rising or floating before the face.
+// - Round the head: signs (sprites cut from one drawn sheet): stars circling a stun, Zs rising off a sleep.
 // - Round the body: a shell for a protection (one ShaderMaterial); embers off a burning body (Units.ts emits them).
 // - A stun or a sleep all but stops the model's animation (`animRate`).
 //
@@ -15,10 +15,10 @@ import { hasStatus, type Unit } from "@smash/sim";
 import { LOOKS, MAX_GLYPHS, PLACES, freezes, glyphCount, markStrength, shownOn, type FloorKind, type Glyph, type Place, type Shown } from "./statusLooks.ts";
 
 const FLOOR_KIND: Record<FloorKind, number> = { frost: 1, vines: 2, swirl: 3, cracks: 4, streaks: 5, ring: 6 };
-const GLYPHS: readonly Glyph[] = ["star", "z", "drop", "heart", "eye", "moon", "spark", "ban", "blind", "spiral", "claw", "down", "cross", "plus", "hourglass"];
+const GLYPHS: readonly Glyph[] = ["star", "z"];
 /** The sheet of signs: cells across and down. */
-const SHEET_COLS = 8;
-const SHEET_ROWS = Math.ceil(GLYPHS.length / SHEET_COLS);
+const SHEET_COLS = GLYPHS.length;
+const SHEET_ROWS = 1;
 
 /** How fast a place's look comes in and goes (per second); a new status in a place waits for the old one to go. */
 const FADE_RATE = 7;
@@ -34,13 +34,10 @@ const SHELL_Y = 1.2;
  */
 const GLYPH_ABOVE = 0.12;
 const GLYPH_RING = 0.62;
-const GLYPH_SIZE: Record<Glyph, number> = {
-  star: 0.6, z: 0.5, drop: 0.4, heart: 0.48, eye: 0.6, moon: 0.32, spark: 0.44,
-  ban: 0.5, blind: 0.6, spiral: 0.5, claw: 0.5, down: 0.46, cross: 0.46, plus: 0.42, hourglass: 0.46,
-};
-/** Circling signs: turns a second (radians); rising ones: rises a second. */
-const GLYPH_SPIN: Partial<Record<Glyph, number>> = { star: 3.6, drop: 7, heart: 3.2, moon: 2.2, spark: 2.6 };
-const GLYPH_RISE: Partial<Record<Glyph, number>> = { z: 0.55, plus: 0.7 };
+const GLYPH_SIZE: Record<Glyph, number> = { star: 0.6, z: 0.5 };
+/** Stars circle (radians a second); Zs rise (rises a second). */
+const GLYPH_SPIN = 3.6;
+const GLYPH_RISE = 0.55;
 /** Embers off a burning body: a second, their colours. */
 const EMBER_RATE = 34;
 export const EMBER_A = "#ffb24d";
@@ -121,7 +118,6 @@ function glyphSheet(): Record<Glyph, THREE.Texture> {
   canvas.width = cell * SHEET_COLS;
   canvas.height = cell * SHEET_ROWS;
   const g = canvas.getContext("2d")!;
-  const TAU = Math.PI * 2;
   const glow = (r: number) => {
     const grd = g.createRadialGradient(0, 0, 0, 0, 0, r);
     grd.addColorStop(0, "rgba(255,255,255,0.55)");
@@ -147,142 +143,6 @@ function glyphSheet(): Record<Glyph, THREE.Texture> {
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText("Z", 0, 4);
-    },
-    drop: () => {
-      glow(52);
-      g.beginPath();
-      g.moveTo(0, -40);
-      g.bezierCurveTo(22, -8, 28, 10, 26, 18);
-      g.arc(0, 18, 26, 0, Math.PI);
-      g.bezierCurveTo(-28, 10, -22, -8, 0, -40);
-      g.fill();
-    },
-    heart: () => {
-      glow(56);
-      g.beginPath();
-      g.moveTo(0, 36);
-      g.bezierCurveTo(-46, 6, -36, -36, 0, -14);
-      g.bezierCurveTo(36, -36, 46, 6, 0, 36);
-      g.fill();
-    },
-    eye: () => {
-      glow(60);
-      g.beginPath();
-      g.moveTo(-50, 0);
-      g.quadraticCurveTo(0, -40, 50, 0);
-      g.quadraticCurveTo(0, 40, -50, 0);
-      g.fill();
-      g.globalCompositeOperation = "destination-out";
-      g.beginPath();
-      g.arc(0, 0, 15, 0, TAU);
-      g.fill();
-      g.globalCompositeOperation = "source-over";
-      g.beginPath();
-      g.arc(0, 0, 8, 0, TAU);
-      g.fill();
-    },
-    moon: () => {
-      glow(50);
-      g.beginPath();
-      g.arc(0, 0, 22, 0, TAU);
-      g.fill();
-    },
-    spark: () => {
-      glow(56);
-      g.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const r = i % 2 ? 9 : 44;
-        const a = -Math.PI / 2 + (i * Math.PI) / 4;
-        g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      g.closePath();
-      g.fill();
-    },
-    ban: () => {
-      glow(56);
-      g.lineWidth = 11;
-      g.beginPath();
-      g.arc(0, 0, 33, 0, TAU);
-      g.moveTo(-23, -23);
-      g.lineTo(23, 23);
-      g.stroke();
-    },
-    blind: () => {
-      glow(60);
-      g.lineWidth = 9;
-      g.beginPath();
-      g.moveTo(-46, 0);
-      g.quadraticCurveTo(0, -36, 46, 0);
-      g.quadraticCurveTo(0, 36, -46, 0);
-      g.stroke();
-      g.lineWidth = 11;
-      g.beginPath();
-      g.moveTo(-38, -32);
-      g.lineTo(38, 32);
-      g.stroke();
-    },
-    spiral: () => {
-      glow(56);
-      g.lineWidth = 9;
-      g.beginPath();
-      for (let i = 0; i <= 60; i++) {
-        const a = (i / 60) * TAU * 2.2;
-        const r = 4 + i * 0.62;
-        g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      g.stroke();
-    },
-    claw: () => {
-      glow(58);
-      g.lineWidth = 10;
-      g.beginPath();
-      for (const x of [-22, 0, 22]) {
-        g.moveTo(x + 12, -36);
-        g.quadraticCurveTo(x + 6, 0, x - 12, 36);
-      }
-      g.stroke();
-    },
-    down: () => {
-      glow(56);
-      g.beginPath();
-      g.moveTo(-11, -40);
-      g.lineTo(11, -40);
-      g.lineTo(11, 2);
-      g.lineTo(30, 2);
-      g.lineTo(0, 40);
-      g.lineTo(-30, 2);
-      g.lineTo(-11, 2);
-      g.closePath();
-      g.fill();
-    },
-    cross: () => {
-      glow(56);
-      g.lineWidth = 14;
-      g.beginPath();
-      g.moveTo(-28, -28);
-      g.lineTo(28, 28);
-      g.moveTo(28, -28);
-      g.lineTo(-28, 28);
-      g.stroke();
-    },
-    plus: () => {
-      glow(54);
-      g.fillRect(-10, -34, 20, 68);
-      g.fillRect(-34, -10, 68, 20);
-    },
-    hourglass: () => {
-      glow(56);
-      g.fillRect(-30, -42, 60, 9);
-      g.fillRect(-30, 33, 60, 9);
-      g.beginPath();
-      g.moveTo(-24, -33);
-      g.lineTo(24, -33);
-      g.lineTo(3, 0);
-      g.lineTo(24, 33);
-      g.lineTo(-24, 33);
-      g.lineTo(-3, 0);
-      g.closePath();
-      g.fill();
     },
   };
   GLYPHS.forEach((id, i) => {
@@ -459,7 +319,7 @@ export class StatusMarks {
     // The signs round the head.
     const head = this.places.head;
     const glyph = head.id ? LOOKS[head.id]?.glyph : undefined;
-    const n = glyph && head.id ? glyphCount(unit, head.id) : 0;
+    const n = glyph && head.id ? glyphCount(head.id) : 0;
     const tex = glyph ? glyphSheet()[glyph] : null;
     const H = this.head + GLYPH_ABOVE;
     this.glyphs.forEach((s, i) => {
@@ -470,21 +330,15 @@ export class StatusMarks {
       m.color.set(STATUSES[head.id].color);
       m.opacity = head.k * f.opacity;
       const size = GLYPH_SIZE[glyph];
-      const rise = GLYPH_RISE[glyph];
-      const spin = GLYPH_SPIN[glyph];
-      if (rise) {
+      if (glyph === "z") {
         // Rising off the head one after another, beside it, growing and fading.
-        const k = (f.time * rise + i / n) % 1;
+        const k = (f.time * GLYPH_RISE + i / n) % 1;
         s.position.set(0.3 + k * 0.45, H - 0.25 + k * 0.4, 0.25);
         m.opacity *= Math.sin(k * Math.PI);
         s.scale.setScalar(size * (0.8 + k * 0.55));
-      } else if (spin) {
-        const a = f.time * spin + (i / n) * Math.PI * 2;
-        s.position.set(Math.cos(a) * GLYPH_RING, H + Math.sin(a * 2) * 0.03, Math.sin(a) * GLYPH_RING);
-        s.scale.setScalar(size);
       } else {
-        // One sign, floating in front of the face on the camera's side (+z): over the head it would be under the bar.
-        s.position.set(0, H + Math.sin(f.time * 2) * 0.04, GLYPH_RING * 0.8);
+        const a = f.time * GLYPH_SPIN + (i / n) * Math.PI * 2;
+        s.position.set(Math.cos(a) * GLYPH_RING, H + Math.sin(a * 2) * 0.03, Math.sin(a) * GLYPH_RING);
         s.scale.setScalar(size);
       }
     });

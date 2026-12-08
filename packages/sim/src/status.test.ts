@@ -29,7 +29,7 @@ import {
   type SimEvent,
 } from "./index.ts";
 import { applyOnHit } from "./combat.ts";
-import { addBarbs, addStacks, applyStatus, barbStacks, cleanse, stacksOf } from "./status.ts";
+import { addBarbs, addStacks, applyStatus, barbStacks, cleanse, prolongStatus, stacksOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { flight, lend } from "./testKinds.ts";
 import { hurt } from "./combat.ts";
@@ -392,6 +392,10 @@ describe("movement statuses", () => {
     applyStatus(ctx, s.a, { id: "slow", duration: 3, amount: 0.6 });
     expect(applyStatus(ctx, s.a, { id: "slow", duration: 5, amount: 0.2 })).toBe(false);
     expect(s.a.status.slow!.amount).toBe(0.6);
+    // A hit that runs it longer finds it too, as the one that put it on did.
+    s.a.status.slow!.time = 2;
+    expect(prolongStatus(s.a, "slow", 0.5)).toBe(true);
+    expect(s.a.status.slow!.time).toBeCloseTo(2.5, 9);
     // A cleanse still takes it off: held off is still on.
     cleanse(ctx, s.a);
     expect(s.a.status.slow).toBeUndefined();

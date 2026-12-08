@@ -178,9 +178,10 @@ export interface StatusDef {
    */
   suppresses?: readonly StatusId[];
   /**
-   * Where it shows round the unit: at the feet (a mark on the floor), on the body (embers rising off it) or at the head
-   * (signs circling it). A champion shows one status in each place (the one of highest rank), drawn as that status's
-   * look there (apps/client/src/game/render/statusLooks.ts); a companion shows motes in the status's colour there. A
+   * Where it shows round the unit: at the feet (a mark on the floor), on the body (embers rising off it) or at the head.
+   * A champion shows one status in each place (the one of highest rank), drawn as that status's look there
+   * (apps/client/src/game/render/statusLooks.ts); at the head only a stun (stars) and a sleep (Zs) have one, every
+   * other is the tag's alone (TAG_ONLY there). A companion shows motes in the status's colour there. A
    * status drawn in its own way (a shell, quills, a candle) can go without one. A status that another can take the tag
    * from needs one or the other.
    */
@@ -230,7 +231,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /**
    * OnHit.light: `amount` stacks of moonlight from `source`'s hits. Every stack carries anybody's shove, tug or drag
    * rules.displacement.lightPerStack (a share of its distance) further (packages/sim/src/status.ts displacementFactor). Not for
-   * companions. Drawn by hand: motes circling the head, more with every stack (render/Units.ts).
+   * companions. Its stacks are drawn by Lune's shards, an orb circling the target for each (render/vfx/lune/Moonshard.ts).
    */
   light: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, mote: "head", label: "light", color: "#e9e4ff", rank: 2 },
   /**

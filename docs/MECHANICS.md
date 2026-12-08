@@ -236,11 +236,12 @@ client (`LOOKS` in `render/statusLooks.ts`), one line.
   immunity reads as that immunity: a brace is IMMUNE.
 - **What does not get the slot shows round the model** ([ADR 0057](adr/0057-status-marks-round-the-model.md)):
   every status has a place (`mote`: feet, body or head) and a look there (`render/statusLooks.ts`): a mark on the
-  floor at the feet (frost for a slow, vines for a root), signs round the head (stars for a stun, Zs for a sleep), or
-  embers off the body (a burn). One status shows in each place, the one of highest rank; a protection is a shell round
-  the body. Nothing is drawn on the model itself; a stun or a sleep all but stops its animation. A slow held off by a
-  haste shows nothing. A companion shows motes in each status's colour instead (`statusMotes.ts`).
-  `statusLooks.test.ts` holds every status to a look or to a drawing of its own.
+  floor at the feet (frost for a slow, vines for a root), embers off the body (a burn), and at the head only stars
+  for a stun and Zs for a sleep: every other status at the head (a silence, a fear, a weaken...) is said by the tag
+  alone (`TAG_ONLY`), and no status is an icon. One status shows in each place, the one of highest rank; a protection
+  is a shell round the body. Nothing is drawn on the model itself; a stun or a sleep all but stops its animation. A
+  slow held off by a haste shows nothing. A companion shows motes in each status's colour instead (`statusMotes.ts`).
+  `statusLooks.test.ts` holds every status to a look, a drawing of its own or the tag alone.
 - **A button a status forbids is struck through** on the HUD in that status's colour.
 - **A status on your own champion tints the screen** (the setting "Status on screen"): a vignette in its colour, one at
   a time by the rule of the tag, with a camera sway for a stun and the like. Only a blind covers the view, dark

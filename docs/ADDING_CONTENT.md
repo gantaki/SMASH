@@ -90,9 +90,10 @@ A row in `STATUSES` (`packages/content/src/statuses.ts`; [ADR 0009](adr/0009-sta
    status gets the one slot over the health bar).
 3. What its strength changes (`modifies`), what ends it early (`breaksOnDamage`), what its end does (`onExpire`),
    where it walks its champion (`walks`), where the model shows it (`mote`: feet, body or head).
-   Then its look there, a row of `LOOKS` in `apps/client/src/game/render/statusLooks.ts` (a mark on the floor, signs
-   round the head, or a shell for a protection; [ADR 0057](adr/0057-status-marks-round-the-model.md));
-   `statusLooks.test.ts` names a status without one.
+   Then its look there, a row of `LOOKS` in `apps/client/src/game/render/statusLooks.ts` (a mark on the floor, embers
+   off the body, or a shell for a protection; [ADR 0057](adr/0057-status-marks-round-the-model.md)), or a place in
+   `TAG_ONLY` when the tag alone says it (every status at the head but a stun and a sleep); `statusLooks.test.ts`
+   names a status in none.
 4. Damage or healing over time is a row too (`tickInterval` + `periodic: "damage" | "heal"`, like burn and regen): a
    poison needs no sim code.
 5. Add a test in `status.test.ts`.
