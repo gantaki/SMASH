@@ -509,7 +509,12 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   hot wax dripping as it flies, the drips setting as spots on the floor; the doom's candle (drawn by `Units.ts`, grown
   in when lit) gathering wax thrown up off the body, its flame jumping at a feed; the burst melting it down the body
   into a pool, its wax flying back to her in arcs, more for every feed. Her other buttons have no effect of their own yet.
-- **Chanchu, Atrax, Senba**: no effects of their own yet; the view's plain rings, discs and particles.
+- **Senba** (`fold/`, paper lit as paper: peach front, cream back, light only in creases, flashes and a gate's seam):
+  the Paper Dart, folded in her hand during the wind-up and thrown with a thin crease of light behind it; it shuts as
+  it goes into a gate ring and opens out of the other, a seam of light at both; on an enemy crumpled into the body with
+  a bright flash, a paper cut and torn scraps; on a wall its nose stuck, scraps thrown back, then it drops; out of
+  range it glides down and lies. Her other buttons have no effect of their own yet.
+- **Chanchu, Atrax**: no effects of their own yet; the view's plain rings, discs and particles.
 
 Shared by every kit: `projectileCore.ts` (the core of a shot with no code flight), `EnergyPillar.ts` (a column of
 gold round a champion of the viewer's team whose energy bar fills). Two fallbacks draw a ground area no module claims:

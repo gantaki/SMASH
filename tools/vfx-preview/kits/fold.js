@@ -356,7 +356,8 @@ const dartLife = {
     e.floorCrease(GATES.a, side, GATE_R * 2); e.floorCrease(GATES.b, side, GATE_R * 2, { delay: 0.02 });
   },
   // Torn paper: scraps thrown along the blow and up, fluttering down.
-  tear(e, p, dir, n, spd = 4) { for (let i = 0; i < n; i++) e.scrap(p, dir.clone().multiplyScalar(rand(0.4, 1) * spd).add(V(rand(-1, 1) * 2.2, rand(0.6, 2.6), rand(-1, 1) * 2.2))); },
+  // The owner asked for a wider scatter: faster, spread further to the sides and up.
+  tear(e, p, dir, n, spd = 6.5) { for (let i = 0; i < n; i++) e.scrap(p, dir.clone().multiplyScalar(rand(0.3, 1) * spd).add(V(rand(-1, 1) * 4, rand(1.2, 4.2), rand(-1, 1) * 4)), { life: rand(0.85, 1.2) }); },
   end(e, s, flat = false) {
     const x = s.dart; s.dart = null; const hp = s.hit.clone(), dir = s.dir.clone();
     if (s.reason === "foe") {
@@ -364,8 +365,8 @@ const dartLife = {
       // Crumpled into the body for an instant, then gone in scraps.
       e.live(0.09, (k) => x && e.putDart(x, hp.clone().addScaledVector(dir, 0.15 * k), dir, { squash: easeOut(k * 1.4), scale: 1 - 0.3 * k }), 0, () => e.giveDart(x));
       const c = hp.clone().addScaledVector(dir, 0.25);
-      e.pop(c, 1.0, 0.2, { hot: 1, a: 0.95 });
-      if (!flat) this.tear(e, c, dir, 9);
+      e.pop(c, 1.5, 0.24, { hot: 1.6, a: 1 }); e.pop(c, 2.4, 0.3, { hot: 0.4, a: 0.55 });
+      if (!flat) this.tear(e, c, dir, 13);
     } else if (s.reason === "wall") {
       // Its nose stuck in the stone, crumpled; it drops and lies.
       const v = dir.clone().multiplyScalar(-1.2).add(V(rand(-0.4, 0.4), 0.6, rand(-0.4, 0.4))), p = hp.clone(); let roll = 0;
@@ -374,8 +375,8 @@ const dartLife = {
         if (p.y > 0.06) { v.y -= 9 * dt; p.addScaledVector(v, dt); roll += 7 * dt; } else { p.y = 0.06; v.set(0, 0, 0); }
         e.putDart(x, p, dir, { squash: 0.55, roll, pitch: p.y > 0.06 ? -0.5 : 0, scale: tail(k, 0.6) });
         e.SH.ax(p.clone().setY(0.03), dir, 0.6, 0.36, 0.8 * tail(k, 0.6)); }, 0, () => e.giveDart(x));
-      e.pop(hp, 0.6, 0.16, { hot: 0.8, a: 0.8 });
-      if (!flat) this.tear(e, hp, dir.clone().multiplyScalar(-1), 3, 2.5);
+      e.pop(hp, 1.1, 0.2, { hot: 1.4, a: 1 }); e.pop(hp, 1.8, 0.26, { hot: 0.3, a: 0.45 });
+      if (!flat) this.tear(e, hp, dir.clone().multiplyScalar(-1), 7, 4.5);
     } else {
       // Out of range: it stalls and glides down ahead, nose dipping, then lies on the floor.
       const p0 = hp.clone(), p = V();
@@ -401,7 +402,7 @@ const darted = {
   gate: (e, s) => dartLife.gate(e, s),
   end(e, s) { dartLife.end(e, s); if (s.reason === "foe") { const c = s.hit.clone().addScaledVector(s.dir, 0.25); const r = rand(0.5, 1.2);
     // A paper cut across the body: one crease of light, perpendicular to the blow on the screen.
-    e.live(0.22, (k) => e.CR.bb(c, 0.16, 1.3 * (0.6 + 0.4 * easeOut(k * 3)), tail(k, 0.3), 0.6 * (1 - k), r)); } },
+    e.live(0.22, (k) => e.CR.bb(c, 0.2, 1.6 * (0.6 + 0.4 * easeOut(k * 3)), tail(k, 0.3), 1.0 * (1 - k), r)); } },
   after(e, s, k) { this.thread(e, s, s.D - 2.6 * (1 - k), s.D, (1 - k) ** 1.3); },
   drop(e, s) { for (const m of s.trails ?? []) e.threads.give(m); s.trails = []; if (s.dart) { e.giveDart(s.dart); s.dart = null; } },
 };
@@ -572,7 +573,7 @@ K.kit("fold", {
   note: "Senba складывает пространство: её эффекты — бумага и сгибы. Плоскости с двумя сторонами (снаружи персиковая #f7a58f, изнутри кремовая #fff0e2), прямые линии сгиба, треугольники и квадраты; никаких ромбов и бликов Джаны, никаких круглых нот и колец Трилла. Бумага — предмет, освещённый ареной (без туши); светом нарисованы только сгибы, вспышки и шов врат. Палитра: горячий #fff4ec, основной персик #ffb6a3, сгиб #c9655a, тёмная терракота #5a2a22. Общее у всех вариантов: проход через врата — у кольца, где она стояла, воздух раскрывается вертикальным швом и закрывается, у кольца Журавля — так же; по кольцу пробегает линия сгиба. Сам вид врат (бирюзовый обод, персиковая лужица, нить между ними) — как сейчас в игре, это не часть эффекта.",
   takes: {
     dart: take(darted, {
-      letter: "A", name: "Paper Dart · A «Дротик»", short: "A · Дротик",
+      letter: "A", name: "Paper Dart · A «Дротик» (утверждён)", short: "A · Дротик",
       neu: "Летит настоящий бумажный дротик. Замах: в руке появляется листок и складывается в дротик (три плоскости: два крыла и киль, снаружи персиковый, изнутри кремовый), вспыхивает. Полёт: дротик чуть покачивается с крыла на крыло, под ним мягкая тень (видно высоту); за ним в воздухе остаётся сгиб — тонкая горячая линия 2,6 м, остывающая к терракоте. Врата: перед кольцом дротик складывает крылья, у кольца раскрывается шов, по кольцу пробегает сгиб; из второго кольца он выходит сложенным и раскрывается. Враг: дротик сминается о тело, вспышка, бумажный надрез (одна линия света поперёк удара), девять клочков бумаги летят по удару и порхают вниз. Стена: дротик втыкается носом и сминается, падает на пол и лежит; три клочка. Промах (11 м кончились): дротик теряет скорость и планирует на пол, клюя носом.",
       parts: "Дротик: 9 вершин, пересчитываются в кадре (сложить, сложить крылья, смять); две стандартные материала (две стороны). Клочки: один инстанс-набор треугольников (две стороны). Сгиб: полоса-шейдер на выстрел. Вспышки, надрез, шов врат, тень: инстанс-квады.",
       cost: "Лёгкий: дротики и полосы в пулах (по 6–8), создаются один раз; клочки — 2 инстанс-вызова на всех; свет — по одному вызову на вид. На выстрел не создаётся ни одного меша, материала или текстуры.",

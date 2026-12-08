@@ -89,4 +89,12 @@ cupped hands and sent up with the right arm, and the Fold Over's arms raised hig
 deep bow. The strikes are in `characters.ts`. The code placeholder (`buildFold` in `Units.ts`) stays as the fallback
 while the model loads.
 Plain ring telegraphs for the gates and the crease. A frog is shown by its tag and motes: the model is not turned into
-a frog. No effects, sounds or voice of her own (borrowed sounds).
+a frog. No sounds or voice of her own (borrowed sounds).
+
+Effects (`apps/client/src/game/render/vfx/fold/`, code, ADR 0022): paper lit as an object (her peach front, a cream
+back), with light only where paper is creased or struck, never her own glow; no diamonds or glints (Jana's), no round
+notes or rings (Trill's). The approved take is the Paper Dart's «Дротик» (preview: `tools/vfx-preview/kits/fold.js`,
+take A): a dart folded in her hand during the wind-up, a thin crease of light behind it in flight, shut as it goes
+into a gate and opened out of the other with a seam of light at both rings; on an enemy crumpled, a flash, a paper cut
+and scraps torn off; on a wall stuck by the nose, then dropped; out of range a glide to the floor (`fold_dart`,
+`Dart.ts`). Her other buttons still have none of their own.

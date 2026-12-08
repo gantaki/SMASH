@@ -45,6 +45,8 @@ export const fold: Champion = {
       visual: { core: SHEET, glow: PAPER, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 1,
       color: PAPER,
+      // A paper dart folded in her hand, a crease of light behind it, paper torn where it strikes (render/vfx/fold/Dart.ts).
+      vfx: { code: "fold_dart" },
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "blade_hit" },
     },
     secondary: {
