@@ -4805,6 +4805,40 @@ input.tp-value {
   width: 100%;
 }
 
+/* A short window: the form scrolls inside its plate, so Create is always reached. */
+.rooms-body {
+  grid-template-rows: minmax(0, 1fr);
+}
+.create-room {
+  min-height: 0;
+  overflow: auto;
+}
+/* A narrow window: the sheets cover the champion column, which has no room beside them. */
+@media (max-width: 1100px) {
+  .sheet.rooms,
+  .sheet.room-lobby {
+    left: clamp(16px, 3.4vw, 48px);
+  }
+}
+/* Narrower still: one column. The rooms' list stands over the form and the whole body scrolls; in a room the chat
+   is a short strip under the seats, and the main button stays at the bottom of the sheet. */
+@media (max-width: 860px) {
+  .rooms-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    overflow: auto;
+  }
+  .rooms-body .room-list,
+  .rooms-body .create-room {
+    overflow: visible;
+  }
+  .lobby-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 150px);
+    gap: 14px;
+  }
+}
+
 /* The quick match's splash: the teams, the arena, the seconds left. */
 .match-found {
   z-index: 6;

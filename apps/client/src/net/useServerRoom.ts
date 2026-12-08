@@ -108,6 +108,8 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   const [queue, setQueue, queueRef] = useRoomState<QueueState | null>(null);
   // The search a match was found for, kept through its splash: called off, the search goes on from when it began.
   const foundSearchRef = useRef<QueueState | null>(null);
+  // A search asked for while the connection opens: sent once it is up, unless cancelled meanwhile.
+  const pendingSearchRef = useRef<QueueState | null>(null);
   const [foundUntil, setFoundUntil] = useState<number | null>(null);
 
   const connRef = useRef<ServerConnection | null>(null);
@@ -314,16 +316,24 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
    * storage (reconnect.ts), taken back if the server still holds it (`first` is then not needed; it runs if refused).
    * `quiet`: only the lobby's numbers were wanted, so failing to reach the server is no error to show. `joining`: the
    * connection is opened to get into a room (its code, null for a new one): the page says so while it connects.
+   * `searching`: it is opened for the quick match, shown as searching (and cancellable) while it connects.
    */
   const connect = useCallback(
-    (first: (conn: ServerConnection) => void, resume?: { token: string; otherTab: boolean; fallback: boolean }, quiet = false, joining?: string | null) => {
+    (
+      first: (conn: ServerConnection) => void,
+      resume?: { token: string; otherTab: boolean; fallback: boolean },
+      quiet = false,
+      joining?: string | null,
+      searching?: QueueState,
+    ) => {
       window.clearTimeout(retryRef.current);
       teardown(false);
-      // After the teardown, which forgets any room: what this connection is for.
+      // After the teardown, which forgets any room and search: what this connection is for.
       if (joining !== undefined) {
         setStatus("waiting");
         setCode(joining);
       }
+      if (searching) setQueue(searching);
       let welcomed = false;
       let cancelTimeout = () => {};
       const retryLater = () => {
@@ -406,6 +416,9 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
         connRef.current = null;
         conn.close();
         resetRoom();
+        // A search waiting on this connection goes with it.
+        pendingSearchRef.current = null;
+        setQueue(null);
         unreachable();
       });
     },
@@ -418,14 +431,14 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   }, [connect]);
   lobbyRef.current = openLobby;
 
-  /** Runs `then` on the open connection, opening one first if there is none. `joining`: as `connect` takes it. */
+  /** Runs `then` on the open connection, opening one first if there is none. `joining`, `searching`: as `connect` takes them. */
   const withConnection = useCallback(
-    (then: (conn: ServerConnection) => void, joining?: string | null) => {
+    (then: (conn: ServerConnection) => void, joining?: string | null, searching?: QueueState) => {
       setReturnSeat(null);
       setError(null);
       const conn = connRef.current;
       if (conn && welcomedRef.current && conn.open) then(conn);
-      else connect(then, undefined, false, joining);
+      else connect(then, undefined, false, joining, searching);
     },
     [connect],
   );
@@ -645,17 +658,28 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
 
   const findMatch = useCallback(
     (size: TeamSize, arenas: readonly ArenaId[]) => {
-      const champion = meRef.current.champion;
       foundSearchRef.current = null;
-      // Shown at once; the server's answer confirms it.
-      setQueue({ size, since: performance.now() });
-      withConnection((conn) => conn.send({ t: "queue", size, champion, arenas: [...arenas] }));
+      // Shown at once, also while a connection opens; the server's answer confirms it. Cancelled before the
+      // connection is up, it is never sent.
+      const search: QueueState = { size, since: performance.now() };
+      pendingSearchRef.current = search;
+      setQueue(search);
+      withConnection(
+        (conn) => {
+          if (pendingSearchRef.current !== search) return;
+          pendingSearchRef.current = null;
+          conn.send({ t: "queue", size, champion: meRef.current.champion, arenas: [...arenas] });
+        },
+        undefined,
+        search,
+      );
     },
     [withConnection],
   );
 
   const cancelSearch = useCallback(() => {
     foundSearchRef.current = null;
+    pendingSearchRef.current = null;
     setQueue(null);
     connRef.current?.send({ t: "unqueue" });
   }, []);

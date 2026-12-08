@@ -220,7 +220,15 @@ function LobbyAction(p: { room: RoomState; me: RoomPlayer | undefined; host: boo
   const { room, me } = p;
   if (room.playing) return <p className="lobby-note">{t("A match is being played: the room waits for it to end.")}</p>;
   if (!me) return null;
+  const seated = room.players.filter((q) => q.team !== null);
+  const start = (
+    <button className="go big" disabled={seated.length === 0 || seated.some((q) => typeof q.away === "number")} onClick={p.onStart}>
+      {t("Start")}
+    </button>
+  );
   if (me.team === null) {
+    // Against bots the host starts with whoever sits, watching or not.
+    if (room.format.vs === "bots" && p.host && seated.length > 0) return start;
     return p.free === null ? (
       <p className="lobby-note">{t("Every seat is taken: you watch until one is free.")}</p>
     ) : (
@@ -230,15 +238,8 @@ function LobbyAction(p: { room: RoomState; me: RoomPlayer | undefined; host: boo
     );
   }
   if (room.format.vs === "bots") {
-    return p.host ? (
-      <button className="go big" disabled={room.players.some((q) => q.team !== null && typeof q.away === "number")} onClick={p.onStart}>
-        {t("Start")}
-      </button>
-    ) : (
-      <p className="lobby-note">{t("{{name}} starts the match.", { name: p.hostName })}</p>
-    );
+    return p.host ? start : <p className="lobby-note">{t("{{name}} starts the match.", { name: p.hostName })}</p>;
   }
-  const seated = room.players.filter((q) => q.team !== null);
   const missing = 2 * room.format.size - seated.length;
   return (
     <>

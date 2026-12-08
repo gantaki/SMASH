@@ -142,7 +142,7 @@ test("two players join by link, play, finish a duel and control their champions 
     const guest = await openClient(secondBrowser, discovery, baseURL, errors);
     clients.push(host, guest);
     await openMenu(host, "/?p2p=1");
-    await host.getByRole("button", { name: "Online", exact: true }).click();
+    await host.getByRole("button", { name: /^Rooms/ }).click();
     await host.getByRole("button", { name: "Create room" }).click();
     await expect(host).toHaveURL(/\/r\/[A-Z2-9]{4}$/);
     await openMenu(guest, `${host.url()}?p2p=1`);
@@ -230,7 +230,7 @@ test("co-op loads its roster first and assigns the guest its allied slot", async
     });
     await dismissTitle(host);
 
-    await host.getByRole("button", { name: "Online", exact: true }).click();
+    await host.getByRole("button", { name: /^Rooms/ }).click();
     await host.getByRole("button", { name: "2v2 vs bots", exact: true }).click();
     await host.getByRole("button", { name: "Create room" }).click();
     await expect(host).toHaveURL(/\/r\/[A-Z2-9]{4}$/);
