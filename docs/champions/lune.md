@@ -4,12 +4,12 @@
 > the Moon in [`packages/content/src/companions.ts`](../../packages/content/src/companions.ts) · tests
 > `packages/sim/src/scenario.test.ts` ("Lune", "Moonring", "Moonshards caught in the Moon's orbit", "Lune: Moonshard
 > volley and light"), `packages/sim/src/eSkills.test.ts` (the shove forecast and light) · status: art and playtested;
-> Moonring's pool ([ADR 0056](../adr/0056-moonring-a-pool-not-a-wall.md)) and the Collapse's cut numbers not yet
-> played, HP 170
+> Moonring's pool of light ([ADR 0056](../adr/0056-moonring-a-pool-not-a-wall.md)), the shorter, quicker volley and
+> the Collapse's cut numbers not yet played, HP 170
 
-**She decides which way things fall**: her shards make the enemy light, her wave throws them, her Moonring slows them
-where they stand, her Moon draws them in, and her Collapse throws everything out at once
-([ADR 0021](../adr/0021-e-is-control.md)).
+**She decides which way things fall**: her shards and her Moonring make the enemy light, her wave throws them, her Moon
+draws them in, and her Collapse throws everything out at once. Her E is the one that is not control
+([ADR 0021](../adr/0021-e-is-control.md)): the owner's call, it is a setup for the shoves of the rest of her kit.
 
 She is weak to whoever gets past Repulse and stays on her: her health and her damage are low, and every throw of hers
 needs a wall, the Moon or the Collapse to land in.
@@ -18,12 +18,12 @@ needs a wall, the Moon or the Collapse to land in.
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Moonshard | A volley of shards, each aimed at the cursor as it is then. Each hit leaves a stack of `light`. A stun, a shove or her own cancel cuts the volley short | Wind-up 0.3 s (move ×0.2, also while the volley is out). 4 shards 0.12 s apart, 34 m/s, 10 m, hitbox 0.38 m, 4 dmg + 1 stack of light (up to 5, 2 s). cd 0.7 s from the first shot: one volley a second |
-| RMB | Ebb | A heavy wave that shoves along its flight. A crate in its way is sent on and hits like a thrown one | Wind-up 0.6 s (move ×0.2), 36 m/s, 12 m, hitbox 0.5 m, 14 dmg + knockback 3 m, cd 7 s |
+| LMB | Moonshard | A volley of shards, each aimed at the cursor as it is then. Each hit leaves a stack of `light`. A stun, a shove or her own cancel cuts the volley short | Wind-up 0.2 s (move ×0.2, also while the volley is out). 3 shards 0.12 s apart, 30 m/s, 9 m, hitbox 0.38 m, 4 dmg + 1 stack of light (up to 5, 2 s). cd 0.7 s from the first shot: a volley every 0.9 s |
+| RMB | Ebb | A heavy wave that shoves along its flight. A crate in its way is sent on and hits like a thrown one | Wind-up 0.6 s (move ×0.2), 36 m/s, 11 m, hitbox 0.5 m, 14 dmg + knockback 3 m, cd 7 s |
 | Shift+RMB | Undertow (EX) | The same wave, pulling: the target is dragged back toward her, never past her | 25 energy. 14 dmg, pull 3 m |
 | Space | Flight | `hover`: off the ground, so no shove, pull or drag takes hold; passes over crates, wooden barriers and erupting rifts. Tall walls, the orb and the arena wall still stop her. No casting; C lands her at once | 2 s at 125% speed, cd 7 s |
 | Q | Repulse | Instant nova: a shove and a shield, and for a moment enemy shots near her turn away and become hers | Within 4 m: 4 dmg + knockback 3.5 m (0.3 s). Shield 20 for 2.5 s. Turns shots within 3.5 m for 0.4 s. cd 9.5 s |
-| E | Moonring | A circle at a point, drawn for its delay; then a pool of moonlight lies there: every tick, enemies in it are hurt and slowed. No wall: it holds nobody in | Wind-up 0.3 s (move ×0.3), up to 8 m, r 3 m, 0.5 s delay. Pool 3 s: every 0.5 s 4 dmg + `slow` 35% for 0.6 s (up to 24 dmg for one who stays). cd 9 s |
+| E | Moonring | A circle at a point, drawn for its delay; then a pool of moonlight lies there: every tick, enemies in it are hurt and made lighter. No wall and no slow: it holds nobody in | Wind-up 0.3 s (move ×0.3), up to 8 m, r 3 m, 0.5 s delay. Pool 3 s: every 0.5 s 4 dmg + 1 stack of light (the shards' own: up to 5, 2 s; five after 2 s in it, up to 24 dmg for one who stays). cd 9 s |
 | R | Moon | Flying companion, 45 HP. Flies to a point and is a gravity well: enemies drift in, crates are flung in and hit who is in the way. Catches her shards in orbit and curves her other shots | 25 energy, up to 11 m, 4 s, r 5 m. Enemies pulled at 2.6 m/s, crates at 10 m/s. Up to 8 shards circling 1.8 m out at 16 m/s; other shots turn 90°/s. cd 12 s |
 | X | Collapse | A delayed area that drags enemies to its middle, faster than a walk, then throws them all out | 100 energy, wind-up 0.3 s (move ×0), up to 11 m, r 4 m. 0.9 s of drag at 7 m/s (a walk is 6.6), then 30 dmg + knockback 4 m outward |
 
@@ -34,9 +34,10 @@ and none is wasted. A carry (the Ram's) is not changed. The shove forecast bots 
 
 ## How it plays
 
-- **Moonring holds a place, not a body.** The pool slows whoever stands in it and hurts them a little every half
-  second; it does not hold them in, and a shove across its edge is only a shove. Laid where the enemy has to stand (by
-  a wall, under the Moon, where the Collapse will drag), it keeps them slow for the throw that follows.
+- **Moonring loads a place for the throw.** Every half second whoever stands in the pool takes a little damage and a
+  stack of light, the same stacks her shards leave; it does not hold them in or slow them, and a shove across its edge
+  is only a shove, carried further. Laid where the enemy has to stand (by a wall, under the Moon, where the Collapse
+  will drag), it makes the throw that follows go further: two seconds in it is the cap.
 - **The Moon is her sling and her lens.** It drags the enemy off the spot they chose (faster when light), toward a
   wall, under a Collapse, or into the path of the crates it pulls. Undertow drags into it.
 - **Shards feed the Moon's ring.** A Moonshard that heads into its pull closes in to 1.8 m and goes round it the way it
@@ -52,7 +53,7 @@ and none is wasted. A carry (the Ram's) is not changed. The shove forecast bots 
   slams.
 - **The Collapse drags faster than a walk** (7 against 6.6 m/s), so it cannot simply be walked out of; in Flight no drag
   takes hold. In, then out: slams all round, further on light targets. It was 8 m/s and 34 damage, cut on the owner's
-  call: it hauled too hard for what it then dealt. On a target slowed by Moonring the drag wins by more.
+  call: it hauled too hard for what it then dealt. On a target lit by Moonring the drag carries further.
 - **Against her**: get past Repulse (bait it, or wait out its 0.4 s) and stay on her; step out of the Moonring's 0.5 s
   circle, or out of the pool; kill the Moon (45 HP, +20 energy for the killer).
 
@@ -62,7 +63,9 @@ and none is wasted. A carry (the Ram's) is not changed. The shove forecast bots 
   shove.
 - Is the curving of her shots readable? It needs its curve drawn.
 - Her damage is low on purpose, carried by Ebb (14), the Collapse (30) and Moonring's ticks: is it enough? Unverified.
-- Moonring lost its wall (ADR 0056), so her shoves need the map again: does she still slam enough?
+- Moonring lost its wall (ADR 0056), then its slow: her shoves need the map again, and nothing of hers holds a body
+  still. Does she still slam enough, and does she get peeled off by a diver she can no longer slow?
+- The volley went from 4 shards at 10 m to 3 at 9 m, quicker to start: her damage is lower still (12 a volley).
 
 ## Look
 

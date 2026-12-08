@@ -1973,7 +1973,8 @@ describe("Lune", () => {
   describe("Moonring", () => {
     const pool = ring.leaveZone!;
     if (!pool) throw new Error("expected Moonring to leave a pool");
-    const slow = pool.onTick.status!.find((x) => x.id === "slow")!;
+    const light = pool.onTick.light!;
+    if (!light) throw new Error("expected Moonring's pool to leave light");
     /** Lune at (-4.5, 12) lays it on Grakk at (-4.5, 6); the run ends just after it goes off. */
     const pooled = () => {
       const s = scene("lune", "grakk");
@@ -1984,50 +1985,57 @@ describe("Lune", () => {
       return { s, ev };
     };
     const hurtBy = (ev: SimEvent[], id: number) => of(ev, "damage").filter((e) => e.target === id);
+    const stacks = (u: ChampionUnit) => statusOf(u, "light")?.amount ?? 0;
 
-    it("goes off with the pool's first tick only: its damage and its slow, nothing of its own", () => {
+    it("goes off with the pool's first tick only: its damage and one stack of light, nothing of its own", () => {
       const { s, ev } = pooled();
       expect(s.state.zones.filter((z) => z.abilityId === ring.id)).toHaveLength(1);
       expect(hurtBy(ev, s.b.id)).toHaveLength(1);
       expect(s.b.hp).toBe(s.b.maxHp - pool.onTick.damage);
-      expect(hasStatus(s.b, "slow")).toBe(true);
+      expect(stacks(s.b)).toBe(1);
+      expect(hasStatus(s.b, "slow")).toBe(false);
+      expect(of(ev, "lighten").filter((e) => e.unit === s.b.id && e.source === s.a.id)).toHaveLength(1);
     });
 
-    it("hurts and slows whoever stands in it every tick, for as long as it lasts", () => {
+    it("hurts whoever stands in it and adds a stack of light every tick, up to the cap, for as long as it lasts", () => {
       const { s } = pooled();
       // A second after it went off: two more ticks.
       const ev = s.run(2 * pool.tickInterval + 0.2);
       expect(hurtBy(ev, s.b.id)).toHaveLength(2);
       expect(s.b.hp).toBe(s.b.maxHp - 3 * pool.onTick.damage);
-      expect(hasStatus(s.b, "slow")).toBe(true);
-      expect(statusSpeedFactor(s.b)).toBeCloseTo(1 - slow.amount!);
-      // Gone when its time is up, and nothing more after it.
+      expect(stacks(s.b)).toBe(3);
+      expect(statusSpeedFactor(s.b)).toBeCloseTo(1);
+      // Never past the cap however long one stays.
       s.run(pool.duration);
+      expect(stacks(s.b)).toBe(light.maxStacks);
+      // Gone when its time is up, and nothing more after it; the light fades on its own time.
       expect(s.state.zones.filter((z) => z.abilityId === ring.id)).toHaveLength(0);
-      expect(hurtBy(s.run(1), s.b.id)).toHaveLength(0);
-      expect(hasStatus(s.b, "slow")).toBe(false);
+      expect(hurtBy(s.run(light.duration + 0.2), s.b.id)).toHaveLength(0);
+      expect(hasStatus(s.b, "light")).toBe(false);
     });
 
-    it("lets go of one who walks out: the slow ends just after, and no wall holds them in", () => {
+    it("lets go of one who walks out: no more stacks, and no wall holds them in", () => {
       const { s } = pooled();
       s.inputs[1].move = { x: 1, z: 0 };
-      // Out of the pool however slowed, then the slow's own time.
-      s.run((pool.radius + s.b.radius) / (rules.movement.speed * (1 - slow.amount!)) + slow.duration + 0.3);
+      s.run((pool.radius + s.b.radius) / rules.movement.speed + 0.2);
       expect(s.b.x).toBeGreaterThan(-4.5 + pool.radius + s.b.radius);
-      expect(hasStatus(s.b, "slow")).toBe(false);
       const hp = s.b.hp;
+      const had = stacks(s.b);
       s.run(1);
       expect(s.b.hp).toBe(hp);
+      expect(stacks(s.b)).toBe(had);
       s.inputs[1].move = { x: 0, z: 0 };
     });
 
-    it("is no wall: a shove across its edge is not a slam", () => {
+    it("is no wall, but its light carries a shove across it further", () => {
       const { s } = pooled();
+      s.run(pool.tickInterval + 0.1);
+      expect(stacks(s.b)).toBe(2);
       knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.a);
       const ev = s.run(0.4);
       expect(of(ev, "slam")).toHaveLength(0);
       expect(hasStatus(s.b, "stun")).toBe(false);
-      expect(s.b.z).toBeLessThan(6 - pool.radius);
+      expect(6 - s.b.z).toBeCloseTo(3 * (1 + 2 * rules.displacement.lightPerStack), 1);
     });
   });
 
