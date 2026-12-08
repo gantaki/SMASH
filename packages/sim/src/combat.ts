@@ -97,8 +97,9 @@ export const controllable = (u: Unit): boolean => !u.dead && u.inside < 0 && !is
  * Units that can be shoved, dragged or carried right now: controllable, not floating or up on a perch, and not held
  * overhead by somebody. An effigy is never moved.
  */
-export const movable = (u: Unit): boolean =>
-  controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && !hasStatus(u, "perch") && u.forced?.kind !== "carry";
+export const movable = (u: Unit): boolean => movableOffPerch(u) && !hasStatus(u, "perch");
+/** `movable` but for the perch: what its own line, which lets go of the perch, can still move (perch.ts reel). */
+export const movableOffPerch = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && u.forced?.kind !== "carry";
 
 /**
  * Whatever is carrying a champion ends, with no landing and no payoff: a shove or a drag, a leap, a charge, a scurry,

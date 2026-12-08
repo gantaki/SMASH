@@ -89,6 +89,32 @@ function perchOnWall(s: Scene, who: number): ChampionUnit {
   return l;
 }
 
+describe("other kits' shots and a champion up on a wall", () => {
+  it("an enemy's bolt from the far side of the wall Atrax sits on hits him; an ally's bolt lined up through him is still stopped by it", () => {
+    const s = scene("latch", "pyra", "pyra", "grakk");
+    const [l, foe, friend, other] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(other, -12, -8);
+    place(friend, -12, 8);
+    place(foe, 14, 0);
+    perchOnWall(s, 0);
+    const hp = l.hp;
+    s.press(1, "primary", WALL_X, 0);
+    s.run(0.6);
+    expect(l.hp).toBeLessThan(hp);
+    // His ally fires at the enemy hiding behind the wall, through him (clear of the crate at (4, 0)): the wall takes it.
+    const t = scene("latch", "grakk", "pyra", "grakk");
+    const [, hidden, ally, far] = t.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(hidden, WALL_X + 2, 0);
+    perchOnWall(t, 0);
+    place(ally, WALL_X - 3, 0);
+    const before = hidden.hp;
+    t.press(2, "primary", WALL_X + 2, 0);
+    t.run(1);
+    expect(hidden.hp).toBe(before);
+  });
+});
+
 describe("a line that reels its caster in, and what takes him off it", () => {
   it("Pounce's second press from the perch takes him off it: he stays where he lands, not perched in the open", () => {
     const s = scene("latch", "haul");
@@ -599,7 +625,8 @@ describe("Gochu hidden in his jar (ADR 0059) meets another kit", () => {
     s.press(0, "ultimate", 1.5, 0);
     s.run(bigGulp.castTime! + 0.1);
     expect(go.inside).toBe(companionOf(s.state, go)!.id);
-    expect(g.mouth).toBeNull();
+    // (What else lies in the cone, the orb or a crate, it may take; no champion.)
+    expect(g.mouth?.content.kind === "gulp" ? g.mouth.content.units : []).toEqual([]);
   });
 
   it("a Pincer that breaks the jar lets him out stunned, and its shove does not carry him: it hit the jar, not him", () => {

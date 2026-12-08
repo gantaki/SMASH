@@ -5,14 +5,15 @@ import { hurt, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { arenaOf, arenaOutline, restingPress, wallReach } from "./floor.ts";
 import { obstacleDistance, polylineDistance } from "./geometry.ts";
-import { isAirborne, raised, resetOrbMotion, type MatchState, type Rift } from "./state.ts";
+import { isAirborne, orbHeld, raised, resetOrbMotion, type MatchState, type Rift } from "./state.ts";
 import { applyStatuses } from "./status.ts";
 import { updatePress } from "./press.ts";
 
 export function updateOrb(ctx: Ctx): void {
   const { state } = ctx;
   const orb = state.orb;
-  if (!orb.alive && state.roundTime >= orb.nextAt) {
+  // (In a mouth it is not dead: it comes out as it went in, not new at the centre.)
+  if (!orb.alive && state.roundTime >= orb.nextAt && !orbHeld(state)) {
     orb.alive = true;
     orb.hp = orb.maxHp;
     orb.lastHitter = -1;
