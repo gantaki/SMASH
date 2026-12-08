@@ -337,7 +337,12 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
       sc.dash(1, 1, 0, 20, 0, 0.3, 1.5, 3, p, 0.3);
       new BrothSteam(wk).start(0, 0, true, p);
       new BlindHaze(wk).hold(1, 0, 0, 1, 2, 0, p, 0.3);
-      new KimchiJar(wk).spill(0, 0, p);
+      const kj = new KimchiJar(wk);
+      kj.fly(1, 0, 0, p, 0.3);
+      kj.hit(0, 0, 1, 0, p);
+      kj.clack(0, 0, p);
+      kj.cover(2, 0, 0, true, p, 0.3);
+      kj.spill(0, 0, p);
       const pl = new Pools(wk);
       pl.hold(1, 0, 0, 2.5, 0.5, 3, BRINE, p, 0.3);
       pl.hold(2, 0, 0, 3.4, 0.5, 3.5, BROTH, b, 0.3);
