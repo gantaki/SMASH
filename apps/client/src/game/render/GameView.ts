@@ -407,8 +407,8 @@ export class GameView {
     this.voiceDirector?.preload([...new Set(champions(state).map((u) => u.champion))]);
     // The announcer calls the first round as the fight starts: its lines load with the match too (none on the range).
     if (state.config.mode !== "training") this.voiceDirector?.preloadAnnouncer();
-    // The scene's programs compiled before its first frame is drawn, a few at a time where the GPU cannot compile in
-    // the background (vfx/warm.ts compileInSlices): that frame would compile them all at once, and freeze the page.
+    // The scene's programs compiled before its first frame is drawn, one at a time where the GPU cannot compile in
+    // the background (programs.ts compileInSlices): that frame would compile them all at once, and freeze the page.
     this.compiling.push(warmHidden(this.renderer, scene, this.camera, this.keptPrograms, { alive: this.alive }).then(() => (this.sceneCompiled = true)));
   }
 

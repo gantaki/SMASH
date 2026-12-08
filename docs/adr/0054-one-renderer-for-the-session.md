@@ -55,7 +55,10 @@ all of them at once (about 150 ms in software).
    program of a `compile` at once and the first call that needs one waits for all of them; a warm-up of a whole scene
    then held the menu for over a minute beside another tab's software-rendered fight. Every warm-up goes a program at
    a time instead, waits for that one, and lets the page run; a view draws nothing until its own scene is compiled
-   (`sceneCompiled`). Where the extension exists it is `compileAsync`, as before.
+   (`sceneCompiled`). Where the extension exists it is `compileAsync`, as before. A menu opened while another tab of
+   the browser is in a room compiles nothing at all (`holdCompiles`, set by `App.tsx`): each program it compiled would
+   be one that tab's match waits behind (one GPU process draws every tab) and seconds this tab is frozen for, so its
+   demo is not drawn until that tab has left its room or this one starts a match.
 
 ## Consequences
 

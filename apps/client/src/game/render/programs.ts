@@ -49,6 +49,20 @@ const SLICE_PROGRAMS = 1;
 const SLICE_MS = 12;
 /** The most objects handed to compile() at once while none of them needs a new program. */
 const SLICE_OBJECTS = 16;
+/** While compiles are held, they look again this often whether they may go on, in milliseconds. */
+const HOLD_POLL_MS = 1000;
+
+let held: () => boolean = () => false;
+
+/**
+ * Holds every compile in slices while `when` says so (the page is at its menu and another tab of the browser is in a
+ * room: App.tsx). Every tab of a browser draws through one GPU process; where that GPU cannot compile in the
+ * background, each program a menu tab compiles is one the match in the other tab waits behind, and one the menu tab
+ * itself is frozen on for seconds. Held, the menu's demo is simply not drawn until it may go on.
+ */
+export function holdCompiles(when: () => boolean): void {
+  held = when;
+}
 
 /**
  * Compiles the programs of `root`, in the light of `scene`, and keeps them (with `kept`). Where the GPU compiles in the
@@ -56,7 +70,8 @@ const SLICE_OBJECTS = 16;
  * software renderer), three.js hands the GPU every program at once and the first call that needs one of them waits
  * for all of them on the main thread: a page frozen for seconds on a good GPU, for over a minute in software beside
  * another tab's fight, the loading screen's own limit included. So it goes a program at a time: hands it out, waits
- * for it only (its check and its uniforms, as finishPrograms does), and lets the page run before the next.
+ * for it only (its check and its uniforms, as finishPrograms does), and lets the page run before the next; and waits
+ * while compiles are held (holdCompiles).
  */
 export async function compileInSlices(
   renderer: THREE.WebGLRenderer,
@@ -79,6 +94,7 @@ export async function compileInSlices(
   root.traverse((o) => (o as THREE.Mesh).material && drawn.push(o));
   let next = 0;
   while (next < drawn.length) {
+    while (held() && (!opts.alive || opts.alive())) await new Promise((resolve) => setTimeout(resolve, HOLD_POLL_MS));
     if (opts.alive && !opts.alive()) return;
     const before = programs.length;
     const start = performance.now();

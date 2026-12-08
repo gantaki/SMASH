@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as THREE from "three";
-import { compileInSlices } from "./programs.ts";
+import { compileInSlices, holdCompiles } from "./programs.ts";
 
 /** A program as the renderer lists it: when it was waited for (getUniforms), counted against what the GPU was given. */
 interface FakeProgram {
@@ -55,7 +55,11 @@ const scene = {} as THREE.Scene;
 
 describe("compiling a renderer's programs in slices", () => {
   beforeEach(() => vi.stubGlobal("document", { hidden: false }));
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    holdCompiles(() => false);
+  });
 
   it("waits for one program at a time, and compiles every object", async () => {
     const { renderer, programs, compiled, waits } = fakeRenderer();
@@ -89,5 +93,20 @@ describe("compiling a renderer's programs in slices", () => {
     await done;
     expect(programs.length).toBeGreaterThan(0);
     expect(programs.length).toBeLessThan(20);
+  });
+
+  it("compiles nothing while compiles are held, and goes on after", async () => {
+    vi.useFakeTimers();
+    const { renderer, programs } = fakeRenderer();
+    let hold = true;
+    holdCompiles(() => hold);
+    let finished = false;
+    void compileInSlices(renderer, sceneOf(8, 4), camera, scene, null).then(() => (finished = true));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(programs).toHaveLength(0);
+    hold = false;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(programs).toHaveLength(4);
+    expect(finished).toBe(true);
   });
 });

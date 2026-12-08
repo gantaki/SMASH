@@ -4,9 +4,9 @@
 // soon as the last material using it is disposed. The effects make their materials for each use and dispose them when
 // they end, so every cast compiled its shaders again in the middle of a frame: a freeze of tens of milliseconds on a
 // good GPU, far more on a weak one. Here every effect is played once, at the start of a match, on a kit of its own
-// that is never drawn nor updated: its materials are compiled in the background (compileInSlices: in parallel where the
-// GPU allows, a few programs at a time where it does not) and stay alive, so each program is kept for the session (stage.ts) and a cast only reuses it. Their textures are
-// uploaded at the same time.
+// that is never drawn nor updated: its materials are compiled without holding the page (compileInSlices, programs.ts:
+// in the background where the GPU allows, a program at a time where it does not) and stay alive, so each program is
+// kept for the session (stage.ts) and a cast only reuses it. Their textures are uploaded at the same time.
 //
 // The warm-up calls each effect's own code with made-up input, so it stays in step with what the effects build: a new
 // effect (or a new variant: another step count, blend, map) is warmed by adding its call below.
@@ -233,4 +233,3 @@ export function warmHidden(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   for (const t of textures) renderer.initTexture(t);
   return compileInSlices(renderer, scene, camera, scene, kept, opts).catch((e: unknown) => console.warn("[scene warm-up] compile", e));
 }
-

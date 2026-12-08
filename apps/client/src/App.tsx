@@ -7,6 +7,7 @@ import { teamOfSlot } from "@smash/sim";
 import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
 import { warmArenas, type ArenaWarmup } from "./game/render/arenaWarmup.ts";
+import { holdCompiles } from "./game/render/programs.ts";
 import { dropStage } from "./game/render/stage.ts";
 import { MATCH_PORTRAIT_WAIT_S, lineupFor, type Lineup } from "./game/matchLoading.ts";
 import type { KitPatch } from "./game/kitTuning.ts";
@@ -155,6 +156,9 @@ export function App() {
   // In the menu only a room's lobby shows the chat: a message that arrives elsewhere would only turn up in the next match.
   const inMenu = useRef(true);
   inMenu.current = screen === "menu";
+  // A menu opened while another tab of the browser is in a room compiles nothing (render/programs.ts holdCompiles):
+  // where the GPU cannot compile in the background, that match would wait behind each program, and this tab freeze.
+  useEffect(() => holdCompiles(() => inMenu.current && roomInAnotherTab()), []);
   const lobbyRoom = online.lobby?.room ?? null;
   const inRoom = useRef(false);
   inRoom.current = lobbyRoom !== null;
