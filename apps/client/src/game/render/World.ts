@@ -670,12 +670,14 @@ export class World {
     return true;
   }
 
-  /** The model has come: the barrels built before it trade their drums for it. */
+  /** The model has come: the barrels built before it trade their drums for it (if it failed, they keep them). */
   private barrelsArrived(): void {
     for (const { view, radius } of this.plainBarrels.splice(0)) {
       const g = view.group;
-      for (const child of [...g.children]) discard(g, child);
-      if (this.dressBarrel(g, view, radius)) addInk(g, this.ink, true);
+      const drum = [...g.children];
+      if (!this.dressBarrel(g, view, radius)) return;
+      for (const child of drum) discard(g, child);
+      addInk(g, this.ink, true);
     }
   }
 

@@ -5,7 +5,7 @@
 
 import * as THREE from "three";
 import { gltfLoader } from "./gltf.ts";
-import { keep, share, shareTexture, texturesOf } from "./gfx.ts";
+import { share, shareTexture, texturesOf } from "./gfx.ts";
 import { toonCopy, toonFrom } from "./toon.ts";
 
 const URL = "/props/powder_barrel.glb";
@@ -31,7 +31,8 @@ export function loadBarrel(): Promise<void> {
       gltf.scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
-        const m = keep(toonFrom(mesh.material as THREE.Material));
+        // Not kept: the template is never discarded, and its copies (toonCopy clones userData) are each barrel's own.
+        const m = toonFrom(mesh.material as THREE.Material);
         texturesOf(m, textures);
         mesh.material = m;
         share(mesh.geometry);
