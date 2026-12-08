@@ -343,6 +343,11 @@ export interface ChampionUnit extends UnitBase {
   maw: { slot: AbilitySlot; time: number } | null;
   /** Melted into a puddle (MeltAbility): the seconds left before it rises. It crawls, slips past champions and can do nothing else. */
   melt: { slot: AbilitySlot; time: number } | null;
+  /**
+   * Hidden in its own jar (the `jar` command's `hide`, ADR 0059; `inside` the jar): the key that let it in and lets it
+   * out, the seconds it has been in, the seconds to its next heal, and the jar's cover time left of `total`.
+   */
+  hide: { slot: AbilitySlot; time: number; tick: number; left: number; total: number } | null;
   /** What the champion is perched on (status `perch`), and the slot of the line that took it there (ProjectileAbility.tether); or null. */
   perch: (PerchOn & { slot: AbilitySlot }) | null;
   /**
@@ -423,7 +428,7 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * `circle`: a circle drawn on the floor round (`tx`, `tz`) (the `circle` command), `modeTime` the seconds it has left:
  * closing first, then standing; `ringed` the enemy champions inside it when it last looked.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling";
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling" | "toss";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -444,7 +449,7 @@ export interface CompanionUnit extends UnitBase {
   slideTime: number;
   slideDir: number;
   riftTick: number;
-  /** Rolling: direction, meters left, bounces made, and the units already run over. */
+  /** Rolling: direction, meters left, bounces made, and the units already run over. A jar's toss: its direction, meters left and trail zones laid (`bounces`). */
   rollX: number;
   rollZ: number;
   travel: number;
@@ -1078,6 +1083,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     mouth: null,
     maw: null,
     melt: null,
+    hide: null,
     perch: null,
     reel: null,
     recast: null,

@@ -13,7 +13,7 @@ export const GOCHU_CODES = {
   gochu_steam: { on: ["kit"], module: "gochu/steam.ts" },
   /** Pinch Toss: both claws fill with heat, the jaws close, sparks follow the body over him, dust where it lands (gochu/pinch.ts). */
   gochu_toss: { on: ["kit"], module: "gochu/pinch.ts" },
-  /** The Kimchi Jar: dust and brine as it rolls, a flare on a hit and a bounce, fizz as cover, shards and brine when it breaks (gochu/jar.ts). */
+  /** The Kimchi Jar: brine off it in flight, a flare on a hit, a clack as he goes in, fizz (steam with him in it), shards and brine when it breaks (gochu/jar.ts). */
   gochu_jar: { on: ["kit"], module: "gochu/jar.ts" },
   /** Crab Ramen: a pot of cast iron falling, rings counting the delay down, a crown of broth, the broth pool (gochu/crabRamen.ts). */
   gochu_ramen: { on: ["kit"], module: "gochu/crabRamen.ts" },

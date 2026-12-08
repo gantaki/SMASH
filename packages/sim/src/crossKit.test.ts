@@ -577,3 +577,44 @@ describe("immaterial frames meet a catch (ADR 0047)", () => {
     }
   });
 });
+
+describe("Gochu hidden in his jar (ADR 0059) meets another kit", () => {
+  /** Gochu (slot 1) in his jar standing at (1.5, 0), as Side Scuttle would have put him there. */
+  const hideIn = (s: Scene, go: ChampionUnit): void => {
+    const jar = companionOf(s.state, go)!;
+    Object.assign(jar, { dead: false, respawn: 0, mode: "cover", modeTime: 4, x: 1.5, z: 0, tx: 1.5, tz: 0 });
+    place(go, 1.5, 4);
+    go.scurry = { slot: "mobility", vx: 0, vz: -20, time: 0.3, total: 0.3, dropped: 99 };
+    s.run(0.2);
+    expect(go.inside).toBe(jar.id);
+  };
+
+  it("Big Gulp over the jar takes nobody out of it: Gochu is off the field, and stays in", () => {
+    const s = scene("gulp", "gochu");
+    const [g, go] = s.c as [ChampionUnit, ChampionUnit];
+    hideIn(s, go);
+    place(g, 0, 0);
+    g.face = Math.PI / 2;
+    g.energy = rules.energy.max;
+    s.press(0, "ultimate", 1.5, 0);
+    s.run(bigGulp.castTime! + 0.1);
+    expect(go.inside).toBe(companionOf(s.state, go)!.id);
+    expect(g.mouth).toBeNull();
+  });
+
+  it("a Pincer that breaks the jar lets him out stunned, and its shove does not carry him: it hit the jar, not him", () => {
+    const s = scene("feint", "gochu");
+    const [f, go] = s.c as [ChampionUnit, ChampionUnit];
+    hideIn(s, go);
+    const jar = companionOf(s.state, go)!;
+    jar.hp = 1;
+    // (Along x = 1.5: the test ground's crate stands at (-4, 0).)
+    place(f, 1.5, -5);
+    s.press(0, "secondary", 1.5, 0);
+    s.run((pincer.castTime ?? 0) + 6 / (pincer.kind === "projectile" ? pincer.speed : 1) + 0.1);
+    expect(jar.dead).toBe(true);
+    expect(go.inside).toBe(-1);
+    expect(hasStatus(go, "stun")).toBe(true);
+    expect(go.forced).toBeNull();
+  });
+});
