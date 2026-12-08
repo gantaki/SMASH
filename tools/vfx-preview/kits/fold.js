@@ -89,8 +89,8 @@ void main(){ vec2 q=(vUv-0.5)*2.0; float ax=abs(q.x), ay=abs(q.y);
   ${END}`;
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q0 = new THREE.Quaternion(), _s = V(), _d = V();
-function quads(vert, frag, max, { additive = true, gain = 1, order = 3 } = {}) {
-  const m = K.mat(vert, frag, {}, { additive, side: THREE.DoubleSide, pal: PAL });
+function quads(vert, frag, max, { additive = true, gain = 1, order = 3, pal = PAL } = {}) {
+  const m = K.mat(vert, frag, {}, { additive, side: THREE.DoubleSide, pal });
   m.uniforms.uGain.value = gain;
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m, max);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
@@ -158,6 +158,8 @@ function engine(style) {
   e.SH = quads(FLAT_VERT, SHADOW_FRAG, 32, { additive: false, order: 1 });
   e.SQ = quads(BB_VERT, SHEET_FRAG, 16, { additive: false, order: 6 });
   const all = [e.G, e.CR, e.AXC, e.FL, e.FLU, e.SH, e.SQ];
+  // More sets of quads a take draws with, begun and ended with these.
+  e.add = (q) => { all.push(q); return q; };
   e.mats = paperMats();
   let shots = [], lives = [];
 
@@ -217,8 +219,10 @@ function engine(style) {
   // ---------- shots ----------
   e.fire = (o) => shots.push({ ...o, done: false });
   e.reset = () => { for (const s of shots) style.drop?.(e, s); shots = []; for (const l of lives) l.done?.(); lives = []; scraps = []; for (const d of darts) e.giveDart(d); };
-  e.step = (t, dt) => {
+  // draw: what the take draws itself this frame, after the sets are begun.
+  e.step = (t, dt, draw) => {
     for (const q of all) q.begin();
+    draw?.();
     for (const s of shots) {
       if (s.done || t < s.t0) continue;
       const tc = t - s.t0;
@@ -249,7 +253,7 @@ function engine(style) {
 // segs: [{ p0, dir, L, d0 }]; D the whole length; gateAt the distance at which it is taken by ring A.
 function plan(s) {
   const h = K.hand(s.fig, HAND_Y), dir = V(s.aim.x - h.x, 0, s.aim.z - h.z).normalize();
-  let left = DART.range;
+  let left = s.range ?? DART.range;
   s.dir = dir; s.segs = [];
   if (s.kind === "gate") {
     const a = GATES.a, b = GATES.b, ap = V(a.x - h.x, 0, a.z - h.z), proj = ap.dot(dir), perp2 = ap.lengthSq() - proj * proj;
@@ -510,10 +514,14 @@ const HERO_AT = V(1.7, 0, 3.0), FOE_AT = V(-1.3, 0, -2.9);
 const GATES = { a: V(-2.5, 0, 3.15), b: V(3.9, 0, -2.85) };
 const WALL = { at: V(5.9, 0, 0.9), w: 3.0, h: 2.3, d: 0.9 };
 let wall = null, crane = null;
-const makeStage = () => {
+const makeStage = ({ gates = true, walls = true, stand = true } = {}) => {
+  wall = null; crane = null;
+  if (walls) {
   wall = K.hold(new THREE.Mesh(K.blockGeo(WALL.w, WALL.h, WALL.d, 2), K.stdMat("#a8957a")));
   wall.position.set(WALL.at.x, WALL.h / 2, WALL.at.z);
   wall.rotation.y = Math.atan2(HERO_AT.x - WALL.at.x, HERO_AT.z - WALL.at.z);
+  }
+  if (!gates) return;
   // The gates as the game draws them now (Fx.makeGate): a rim in the team colour, a pool in hers, a thread between.
   const g = new THREE.Group();
   for (const c of [GATES.a, GATES.b]) {
@@ -525,6 +533,7 @@ const makeStage = () => {
   const link = new THREE.Mesh(new THREE.PlaneGeometry(0.06, L).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: PAL.main, transparent: true, opacity: 0.22, depthWrite: false }));
   link.position.set((GATES.a.x + GATES.b.x) / 2, 0.018, (GATES.a.z + GATES.b.z) / 2); link.rotation.y = Math.atan2(ab.x, ab.z); g.add(link);
   K.hold(g);
+  if (!stand) return;
   // A stand-in for the Crane: two paper wings and a body hanging over the far ring.
   const m = paperMats(), w = new THREE.BufferGeometry();
   w.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, 0, 0.35, 0, 0, -0.35, -0.75, 0.15, -0.05, 0, 0, -0.35, 0, 0, 0.35, 0.75, 0.15, -0.05, 0, 0, 0.35, 0, -0.28, -0.05, 0, 0, -0.35]), 3));
@@ -595,4 +604,9 @@ K.kit("fold", {
     }),
   },
 });
+
+// What the rest of her kit (fold_kit.js) is built from.
+K.foldLib = { quads, engine, paperMats, twoSided, plan, pathAt, pieces, strip, stripPool, aimStrip, tail, dartLife, darted, makeStage, figReach,
+  wallReach, place, fireAll, stage: () => ({ wall, crane }), PAL, PAPER, RGB, BODY, DART, DART_SCALE, HAND_Y, GATE_R, GATES, HERO_AT, FOE_AT, WALL,
+  VARY, AX_VERT, FLAT_VERT, BB_VERT, STRIP_VERT, GLOW_FRAG, CREASE_FRAG, CREASE_UNDER_FRAG, SHADOW_FRAG, THREAD_FRAG, ZZ, UP };
 })();
