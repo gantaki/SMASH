@@ -491,6 +491,8 @@ export class GameView {
       // Its see-through (veiled) look is another program for each of its materials: compiled and kept now, not the
       // first time it is veiled in the fight (docs/PERFORMANCE.md §1). Veiled only while a slice compiles.
       this.compileWithVoid(view.root, "[veil warm-up]", {
+        // A placeholder replaced by its model is not compiled any further.
+        alive: () => (twin ? this.doubles : this.champs).get(u.id) === view,
         under: () => {
           const was = view.veil;
           view.setVeil("ghost");
@@ -557,9 +559,11 @@ export class GameView {
   /**
    * Compiles the programs of `root` (in this scene's light) and keeps them, and the same again in sudden death's void
    * variant (zone.ts): the void must not compile anything when it comes. `under`: what else the programs are compiled
-   * for (a champion's veil), set for each slice and put back after it, as the void is.
+   * for (a champion's veil), set for each slice and put back after it, as the void is; `alive`: whether `root` is still
+   * worth compiling (its view not replaced).
    */
-  private compileWithVoid(root: THREE.Object3D, label: string, opts: { under?: () => () => void } = {}): Promise<unknown> {
+  private compileWithVoid(root: THREE.Object3D, label: string, opts: { under?: () => () => void; alive?: () => boolean } = {}): Promise<unknown> {
+    const alive = (): boolean => this.alive() && (opts.alive?.() ?? true);
     const passes = [false, true].map((on) => {
       const under = (): (() => void) => {
         const outOfVoid = inVoid(on)();
@@ -569,7 +573,7 @@ export class GameView {
           outOfVoid();
         };
       };
-      return compileInSlices(this.renderer, root, this.camera, this.scene, this.keptPrograms, { under, alive: this.alive }).catch((e: unknown) => console.warn(label, e));
+      return compileInSlices(this.renderer, root, this.camera, this.scene, this.keptPrograms, { under, alive }).catch((e: unknown) => console.warn(label, e));
     });
     this.compiling.push(...passes);
     return Promise.all(passes);
