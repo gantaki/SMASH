@@ -187,7 +187,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); no abilities or basic attack | Flight |
 | `bristle` | SPINES (3) | stance | replace | Direct hits from inside the arc take its `reduction` less off and are answered; no attack or cast; ends on control that shuts abilities | Bristle, Barbed Bristle |
 | `reload` | RELOAD (3) | stance | replace | The drum is empty and filling: no basic attack. Nothing ends it early but a recoil that `reloads`: no cleanse, no immunity | Six-Shooter, Fanfire |
-| `perch` | PERCH (2) | stance | replace | Up on what it clings to: cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do. It sees over every wall within its reach (`seesOver`), and is seen from both sides of what it sits on. The basic attack's button drops it, a leap leaves from it | Dragline, Pounce onto a stake |
+| `perch` | PERCH (2) | stance | replace | Up on top of what it clings to (beside the arena wall): cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do (the wall under it does not stop a shot headed for it). It is above the walls (`overWalls`): sees and is seen over them within reach. The basic attack's button drops it to the spot it came up from, a leap leaves from it any way | Dragline, Pounce onto a stake |
 
 The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet approved.
 

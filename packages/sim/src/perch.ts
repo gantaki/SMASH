@@ -26,6 +26,41 @@ function tetherOf(u: ChampionUnit, slot: AbilitySlot): TetherSpec | undefined {
   return a?.kind === "projectile" ? a.tether : undefined;
 }
 
+/**
+ * Where up on what it perches on a champion sits, coming up from (x, z) on the floor beside it: on an obstacle, on its
+ * top (a post's middle; a wall's ridge, kept its own radius in from the ends, nearest to where it came up; on a block
+ * wider than that, its own radius in from the edge); on the arena wall, on the spot beside it, as there is no top.
+ */
+function topOf(state: MatchState, on: PerchOn, x: number, z: number, radius: number): { x: number; z: number } {
+  const o = on.kind === "obstacle" ? state.obstacles.find((q) => q.id === on.id) : undefined;
+  if (!o) return { x, z };
+  if (o.shape === "circle") return { x: o.x, z: o.z };
+  const co = Math.cos(o.rot);
+  const si = Math.sin(o.rot);
+  const hw = Math.max(0, o.halfWidth - radius);
+  const hd = Math.max(0, o.halfDepth - radius);
+  const lx = Math.max(-hw, Math.min(hw, (x - o.x) * co + (z - o.z) * si));
+  const lz = Math.max(-hd, Math.min(hd, -(x - o.x) * si + (z - o.z) * co));
+  return { x: o.x + lx * co - lz * si, z: o.z + lx * si + lz * co };
+}
+
+/** Puts the champion up on what it perches on, from where it stands beside it. */
+function climb(ctx: Ctx, u: ChampionUnit, on: PerchOn, slot: AbilitySlot): void {
+  const top = topOf(ctx.state, on, u.x, u.z, u.radius);
+  u.perch = { ...on, slot, x: u.x, z: u.z };
+  u.x = top.x;
+  u.z = top.z;
+  u.mvx = u.mvz = 0;
+}
+
+/** Down from the perch: to the spot beside it it came up from, if what it sat on still stands; else straight down. */
+function climbDown(ctx: Ctx, u: ChampionUnit, perch: NonNullable<ChampionUnit["perch"]>): void {
+  const at = stands(ctx.state, perch) ? perch : u;
+  const p = resolveSolid(ctx.state, at.x, at.z, u.radius, { skipUnitId: u.id });
+  u.x = p.x;
+  u.z = p.z;
+}
+
 /** What the champion perches on is still there to perch on. */
 function stands(state: MatchState, on: PerchOn): boolean {
   if (on.kind === "wall") return true;
@@ -50,26 +85,24 @@ export function leavePerch(ctx: Ctx, u: ChampionUnit): void {
 
 /** Knocked off the perch (held by hard control): down beside it, and no landing to arm anything. */
 function fallFromPerch(ctx: Ctx, u: ChampionUnit): void {
-  if (!u.perch) return;
-  const a = abilityOf(u, u.perch.slot);
+  const perch = u.perch;
+  if (!perch) return;
+  const a = abilityOf(u, perch.slot);
   u.perch = null;
   removeStatus(ctx, u, "perch", "broken");
-  const p = resolveSolid(ctx.state, u.x, u.z, u.radius, { skipUnitId: u.id });
-  u.x = p.x;
-  u.z = p.z;
+  climbDown(ctx, u, perch);
   touchDown(ctx, u, undefined, a?.id ?? "");
 }
 
 /** Drops from the perch to the floor beside it: a landing (the line's `landed`, or the leap's that put him up there). */
 export function dropFromPerch(ctx: Ctx, u: ChampionUnit): void {
-  if (!u.perch) return;
-  const a = abilityOf(u, u.perch.slot);
-  const spec = tetherOf(u, u.perch.slot) ?? (a?.kind === "leap" ? a : undefined);
+  const perch = u.perch;
+  if (!perch) return;
+  const a = abilityOf(u, perch.slot);
+  const spec = tetherOf(u, perch.slot) ?? (a?.kind === "leap" ? a : undefined);
   u.perch = null;
   removeStatus(ctx, u, "perch", "broken");
-  const p = resolveSolid(ctx.state, u.x, u.z, u.radius, { skipUnitId: u.id });
-  u.x = p.x;
-  u.z = p.z;
+  climbDown(ctx, u, perch);
   touchDown(ctx, u, spec?.landed, a?.id ?? "");
 }
 
@@ -127,11 +160,10 @@ function arrive(ctx: Ctx, u: ChampionUnit): void {
   const spec = tetherOf(u, r.slot);
   if (!spec) return;
   if (r.on && stands(ctx.state, r.on) && applyStatus(ctx, u, { id: "perch", duration: spec.perch }, { slot: r.slot })) {
-    u.perch = { ...r.on, slot: r.slot };
-    // Up on the spot the line stuck beside, whatever he brushed against on the way (a crate beside his path).
+    // From the spot the line stuck beside, whatever he brushed against on the way (a crate beside his path), up on top.
     u.x = r.x;
     u.z = r.z;
-    u.mvx = u.mvz = 0;
+    climb(ctx, u, r.on, r.slot);
     ctx.events.push({ t: "perch", unit: u.id, x: u.x, z: u.z });
     return;
   }
@@ -213,8 +245,9 @@ export const leapReach = (a: LeapAbility, offWall: boolean, second = false): num
 
 /**
  * Where a leap aimed at `p` comes down when it is to land on a top (LeapAbility.ontoTop): the nearest thing with a top
- * (OBSTACLES `top`, a stake) whose edge is within `snap` of `p`. He is set beside it, on the side he leapt from (the sim
- * holds a perch beside what it is on; the client draws him on its top), and perches there when he comes down (`land`).
+ * (OBSTACLES `top`, a stake) whose edge is within `snap` of `p`. The leap ends beside it, on the side he leapt from
+ * (the spot he comes down to later), and he climbs onto its top when he comes down (`landOnTop`; the client draws the
+ * arc ending there).
  */
 export function topLanding(state: MatchState, u: ChampionUnit, a: LeapAbility, p: { x: number; z: number }): { x: number; z: number; id: number } | null {
   const spec = a.ontoTop;
@@ -249,8 +282,7 @@ export function landOnTop(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionU
   if (id === undefined || !a.ontoTop) return false;
   const on: PerchOn = { kind: "obstacle", id };
   if (!stands(ctx.state, on) || !applyStatus(ctx, u, { id: "perch", duration: a.ontoTop.perch }, { slot: leap.slot })) return false;
-  u.perch = { ...on, slot: leap.slot };
-  u.mvx = u.mvz = 0;
+  climb(ctx, u, on, leap.slot);
   ctx.events.push({ t: "perch", unit: u.id, x: u.x, z: u.z });
   return true;
 }

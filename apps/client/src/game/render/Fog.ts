@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import type { ArenaShape } from "@smash/content";
-import { blocksSight, seesOver, sightRange, wallReach, watchers, type MatchState } from "@smash/sim";
+import { blocksSight, overWalls, sightRange, wallReach, watchers, type MatchState } from "@smash/sim";
 import { FOE, G, basic, discard, freeMaterial } from "./gfx.ts";
 
 const MAX_EYES = 6;
@@ -51,7 +51,7 @@ void main() {
 /** 1 where no eye of the team has a line to, 0 where one has; four taps a texel, so the edge does not crawl as eyes move. */
 const maskFragment = /* glsl */ `
 // xy: where the eye is; z: how far it reaches (a blinded unit sees only so far; otherwise further than the arena is wide);
-// w: 1 for an eye that looks down from above (up on a perch: status seesOver), which no wall cuts.
+// w: 1 for an eye that looks down from above (up on a perch: status overWalls), which no wall cuts.
 uniform vec4 uEyes[${MAX_EYES}];
 uniform int uEyeCount;
 uniform vec4 uBoxes[${MAX_BOXES}];
@@ -308,7 +308,7 @@ export class Fog {
         const p = pose(eye);
         const reach = Math.min(sightRange(eye), NO_LIMIT);
         // Up on a perch it looks down from above: no wall cuts its sight (the sim's rule, vision.ts eyeSees).
-        this.eyes[n++]!.set(p.x, p.z, reach, seesOver(eye) ? 1 : 0);
+        this.eyes[n++]!.set(p.x, p.z, reach, overWalls(eye) ? 1 : 0);
       }
       m.uEyeCount!.value = n;
       let nb = 0;

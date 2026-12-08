@@ -42,7 +42,7 @@ const FORK_PROP = "trill_fork";
 const FORK_GIRTH = 1.4;
 /** A rung Fork's shake (rad, rad/s), dying away as this power of what is left of its lock (the owner's take «Гул»). */
 const FORK_SHAKE = { sway: 0.05, swayRate: 31, tip: 0.03, tipRate: 27, fade: 1.6 };
-/** How high a perched champion sits (status `perch`): about the top of a wall. */
+/** How high a champion perched on the arena wall sits (status `perch`); on an obstacle it sits at its top (GameView perchTop). */
 const PERCH_HEIGHT = 1.5;
 /** A champion held overhead by another (a grab): how high it is lifted, how fast it comes up, how fast it turns. */
 const CARRY_HEIGHT = 2.5;
@@ -1294,7 +1294,7 @@ export const fainterLook = (a: VeilLook, b: VeilLook): VeilLook => (VEIL_OPACITY
 
 export class ChampionView {
   readonly root = new THREE.Group();
-  /** Perched on something with a top of its own (a stake): how high that top is; null, a wall's PERCH_HEIGHT. Set by GameView. */
+  /** Perched on an obstacle: how high its top is drawn; null on the arena wall (PERCH_HEIGHT). Set by GameView. */
   perchTop: number | null = null;
   /** A leap coming down on a top (a stake: the sim's `leap.onto`): how high it is, rising to it over the leap. Set by GameView. */
   leapTop: number | null = null;
