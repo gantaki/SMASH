@@ -1,21 +1,24 @@
 // A guard drawn as shields circling the champion: four drawn shields (a heater shape of light: a bright rim, a pale
-// fill, a boss in the middle), evenly spaced on one orbit, turning steadily. One ShaderMaterial for all four, made
-// with the view and hidden, so the warm-up compiles it (warmHidden).
+// fill, a boss in the middle), evenly spaced on a level ring round the chest, standing face out and leaning back a
+// little to be seen from the game's high camera, turning steadily. One ShaderMaterial for all four, made with the view
+// and hidden, so the warm-up compiles it (warmHidden). Light, not ink: no outlines, nothing flickers.
 //
-// PROTOTYPE: the orbit's way is chosen by `globalThis.__guardLook` while the looks are compared.
+// Chosen over an upright orbit (seen from above it squashes to a line, its shields edge on) and one leaned back to
+// face the camera (ADR 0057).
 
 import * as THREE from "three";
 
-/** How many shields, how far out (m), the orbit's middle (m), a shield's size (m), turns a second (radians). */
+/**
+ * How many shields, how far out (m), the ring's height (m), a shield's size (m), turns a second (radians), and how far
+ * a shield leans back (radians).
+ */
 const COUNT = 4;
 const RADIUS = 1.05;
 const MIDDLE = 1.15;
 const SIZE = 0.95;
 const SPIN = 1.6;
+const LEAN = 0.3;
 
-export type GuardLook = "wheel" | "ring" | "tilt" | "face";
-/** The game camera's angle above the floor (GameView CAMERA: 26.36 m up, 11.73 m back), for an orbit that faces it. */
-const CAMERA_PITCH = Math.atan2(26.36, 11.73);
 
 const VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
 const FRAG = /* glsl */ `uniform vec3 uC; uniform float uA; varying vec2 vUv;
@@ -59,35 +62,16 @@ export class GuardOrbit {
     parent.add(this.root);
   }
 
-  /** Shows the shields at `alpha` (0 hides them) in `color`, turned to `time`. `look`: the orbit's way. */
-  update(alpha: number, color: string, time: number, look: GuardLook): void {
+  /** Shows the shields at `alpha` (0 hides them) in `color`, turned to `time` (seconds). */
+  update(alpha: number, color: string, time: number): void {
     this.root.visible = alpha > 0;
     if (!this.root.visible) return;
     this.mat.uniforms.uC!.value.set(color);
     this.mat.uniforms.uA!.value = alpha;
     this.shields.forEach((s, i) => {
       const a = time * SPIN + (i / COUNT) * Math.PI * 2;
-      if (look === "face") {
-        // An upright orbit leaned back to face the camera: on screen a full circle of shields round the champion.
-        const c = Math.cos(a) * RADIUS;
-        const v = Math.sin(a) * RADIUS;
-        s.position.set(c, MIDDLE + v * Math.cos(CAMERA_PITCH), -v * Math.sin(CAMERA_PITCH));
-        s.rotation.set(-CAMERA_PITCH, 0, a - Math.PI / 2, "XYZ");
-      } else if (look === "wheel") {
-        // A vertical orbit across the view: the shields face the camera, each with its top turned outward.
-        s.position.set(Math.cos(a) * RADIUS, MIDDLE + Math.sin(a) * RADIUS, 0);
-        s.rotation.set(0, 0, a - Math.PI / 2);
-      } else if (look === "tilt") {
-        // A vertical orbit that turns slowly round the champion: a gyroscope's ring.
-        const yaw = time * 0.5;
-        const x = Math.cos(a) * RADIUS;
-        s.position.set(x * Math.cos(yaw), MIDDLE + Math.sin(a) * RADIUS, -x * Math.sin(yaw));
-        s.rotation.set(0, yaw, a - Math.PI / 2, "YXZ");
-      } else {
-        // A level ring round the chest: the shields stand facing outward, leaning back to be seen from above.
-        s.position.set(Math.sin(a) * RADIUS, MIDDLE, Math.cos(a) * RADIUS);
-        s.rotation.set(-0.5, a, 0, "YXZ");
-      }
+      s.position.set(Math.sin(a) * RADIUS, MIDDLE, Math.cos(a) * RADIUS);
+      s.rotation.set(-LEAN, a, 0, "YXZ");
     });
   }
 }

@@ -239,7 +239,7 @@ client (`LOOKS` in `render/statusLooks.ts`), one line.
   floor at the feet (frost for a slow, vines for a root), embers off the body (a burn), and at the head only stars
   for a stun and Zs for a sleep: every other status at the head (a silence, a fear, a weaken...) is said by the tag
   alone (`TAG_ONLY`), and no status is an icon. One status shows in each place, the one of highest rank; a protection
-  is a shell round the body. Nothing is drawn on the model itself; a stun or a sleep all but stops its animation. A
+  is a shell round the body, a guard four shields circling it at the chest. Nothing is drawn on the model itself; a stun or a sleep all but stops its animation. A
   slow held off by a haste shows nothing. A companion shows motes in each status's colour instead (`statusMotes.ts`).
   `statusLooks.test.ts` holds every status to a look, a drawing of its own or the tag alone.
 - **A button a status forbids is struck through** on the HUD in that status's colour.

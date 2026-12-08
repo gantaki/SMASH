@@ -36,14 +36,15 @@ the game (three styles, up to four icons and "+N"): too noisy, dropped as well.
    there is a row of `LOOKS` in `apps/client/src/game/render/statusLooks.ts` (pure, tested): at the feet a mark on the
    floor (frost, vines, a whirl, cracks, streaks, a ring), at the head stars for a stun and Zs for a sleep, on the
    body embers (a burn only). One status in each place, by the tag's own order
-   (rank, then the table's order). A shell round the body for a protection (an immunity, a guard, a parry, a shield,
-   a bubble); a champion whose kit draws its own shield or guard (Flame Shield, Blubber) gets no shell for one it put
+   (rank, then the table's order). A shell round the body for a protection (an immunity, a parry, a shield, a
+   bubble); for a guard, four shields of light circling the chest on a level ring, face out and leaning back a little
+   (`render/guardOrbit.ts`; an upright orbit was tried and squashes to a line from the game's high camera); a champion whose kit draws its own shield or guard (Flame Shield, Blubber) gets no shell for one it put
    on itself, but does for one an ally gave it. Colours are always the status's own. A status drawn in its own way is listed in `BY_HAND`;
    every other status at the head is said by the tag alone, `TAG_ONLY`. `statusLooks.test.ts` holds every status to
    exactly one of the three.
 2. **Nothing is drawn on the model.** No status changes a champion's materials: no bands, no rim, no paling. The one
    thing a status does to the model is its animation: a stun or a sleep all but stops it.
-3. **The floor's mark, the shell and the signs** (`render/statusMarks.ts`) are one ShaderMaterial each (the kind a
+3. **The floor's mark, the shell, the guard's shields and the signs** (`render/statusMarks.ts`) are one ShaderMaterial each (the kind a
    uniform) and sprites cut from one drawn sheet, made with the view, hidden, and compiled by the scene's warm-up
    (`warmHidden`). Applying any status compiles nothing.
 4. **The dials of take B are not made.** A status that loses its place to a higher one (a slow under a root, a weaken

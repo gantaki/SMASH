@@ -10,8 +10,8 @@
 // - on the body, embers rising off it (a burn).
 //
 // One status shows in each place: the one of highest rank, the table's order between equals (as the tag chooses). A
-// protection (an immunity, a guard, a parry, a shield, a bubble closed on it) is a shell round the body instead. A
-// stun or a sleep all but stops the model's animation.
+// protection (an immunity, a parry, a shield, a bubble closed on it) is a shell round the body instead, a guard four
+// shields circling it. A stun or a sleep all but stops the model's animation.
 //
 // A status drawn in its own way (quills standing out of the body, the glow of an empowered strike, a candle over the
 // head...) is listed in BY_HAND; one the tag alone shows, in TAG_ONLY. statusLooks.test.ts holds every status to
@@ -24,8 +24,8 @@ import { hasStatus, statusStrength, type Unit } from "@smash/sim";
 export type FloorKind = "frost" | "vines" | "swirl" | "cracks" | "streaks" | "ring";
 /** A sign round the head. */
 export type Glyph = "star" | "z";
-/** A shell round the body: plain light, or cells (a guard). */
-export type ShellKind = "plain" | "hex";
+/** Round the body: a shell of plain light, or shields circling it (a guard). */
+export type ShellKind = "plain" | "shields";
 export type Place = "feet" | "body" | "head";
 
 export interface StatusLook {
@@ -56,7 +56,7 @@ export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
   shield: { shell: "plain" },
   unstoppable: { floor: "ring" },
   invulnerable: { shell: "plain" },
-  guard: { shell: "hex" },
+  guard: { shell: "shields" },
   counter: { shell: "plain" },
   bubble: { shell: "plain" },
 };

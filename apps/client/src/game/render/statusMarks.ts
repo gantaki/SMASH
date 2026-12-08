@@ -3,7 +3,8 @@
 //
 // - On the floor: the mark of the status at the feet (one ShaderMaterial, the kind a uniform).
 // - Round the head: signs (sprites cut from one drawn sheet): stars circling a stun, Zs rising off a sleep.
-// - Round the body: a shell for a protection (one ShaderMaterial); embers off a burning body (Units.ts emits them).
+// - Round the body: a shell for a protection (one ShaderMaterial), four shields circling it for a guard
+//   (guardOrbit.ts); embers off a burning body (Units.ts emits them).
 // - A stun or a sleep all but stops the model's animation (`animRate`).
 //
 // Light, not ink: no outlines, nothing flickers (docs/VFX_GUIDE.md §0). Everything here is made when the view is,
@@ -12,7 +13,7 @@
 import * as THREE from "three";
 import { STATUSES, STATUS_IDS, type StatusId } from "@smash/content";
 import { hasStatus, type Unit } from "@smash/sim";
-import { GuardOrbit, type GuardLook } from "./guardOrbit.ts";
+import { GuardOrbit } from "./guardOrbit.ts";
 import { LOOKS, MAX_GLYPHS, PLACES, freezes, glyphCount, markStrength, shownOn, type FloorKind, type Glyph, type Place, type Shown } from "./statusLooks.ts";
 
 const FLOOR_KIND: Record<FloorKind, number> = { frost: 1, vines: 2, swirl: 3, cracks: 4, streaks: 5, ring: 6 };
@@ -95,16 +96,11 @@ void main(){ vec2 q=(vUv-0.5)*2.6; float r=length(q); float a=atan(q.y,q.x); vec
 
 // ---------- the shell ----------
 
-const SHELL_VERT = /* glsl */ `varying vec3 vN,vV,vL; void main(){ vL=position; vec4 mv=modelViewMatrix*vec4(position,1.0); vV=-mv.xyz; vN=normalMatrix*normal; gl_Position=projectionMatrix*mv; }`;
-const SHELL_FRAG = /* glsl */ `uniform float uA,uKind,uT; uniform vec3 uC; varying vec3 vN,vV,vL;
-float hexD(vec2 p){ p=abs(p); return max(dot(p,normalize(vec2(1.0,1.732))),p.x); }
+const SHELL_VERT = /* glsl */ `varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vV=-mv.xyz; vN=normalMatrix*normal; gl_Position=projectionMatrix*mv; }`;
+const SHELL_FRAG = /* glsl */ `uniform float uA,uT; uniform vec3 uC; varying vec3 vN,vV;
 void main(){ float ndv=abs(dot(normalize(vN),normalize(vV))); float f=pow(1.0-ndv,2.2);
-  float al=f*0.95+0.04+0.06*(0.6+0.4*f); float e=0.0;
-  if(uKind>1.5){ // a guard: cells of light all over the shell, plain enough to read on a dark model from above
-    vec2 hp=vec2(atan(vL.x,vL.z)*2.6,vL.y*3.2); vec2 rr=vec2(1.0,1.732); vec2 hh=rr*0.5;
-    vec2 a1=mod(hp,rr)-hh, b1=mod(hp-hh,rr)-hh; vec2 g=dot(a1,a1)<dot(b1,b1)?a1:b1;
-    e=smoothstep(0.42,0.47,hexD(g))*(1.0-smoothstep(0.55,0.85,vL.y)); al=f*0.9+e*(0.32+0.4*f)+0.05; }
-  gl_FragColor=vec4(mix(uC,vec3(1.0),0.25*f+0.4*e),clamp(al,0.0,1.0)*uA*(0.92+0.08*sin(uT*2.0)));
+  float al=f*0.95+0.04+0.06*(0.6+0.4*f);
+  gl_FragColor=vec4(mix(uC,vec3(1.0),0.25*f),clamp(al,0.0,1.0)*uA*(0.92+0.08*sin(uT*2.0)));
   #include <colorspace_fragment>
 }`;
 
@@ -255,7 +251,7 @@ export class StatusMarks {
       new THREE.ShaderMaterial({
         vertexShader: SHELL_VERT,
         fragmentShader: SHELL_FRAG,
-        uniforms: { uA: { value: 0 }, uKind: { value: 1 }, uT: { value: 0 }, uC: { value: new THREE.Color() } },
+        uniforms: { uA: { value: 0 }, uT: { value: 0 }, uC: { value: new THREE.Color() } },
         transparent: true,
         depthWrite: false,
       }),
@@ -327,15 +323,13 @@ export class StatusMarks {
     // The shell.
     const sh = this.shellFade;
     this.shell.visible = !!sh.id && sh.k > 0;
-    // PROTOTYPE: a guard as shields circling the champion, while the looks are compared.
-    const guardLook = (globalThis as { __guardLook?: GuardLook | "hex" }).__guardLook ?? "hex";
-    const orbiting = this.shell.visible && sh.id !== null && LOOKS[sh.id]?.shell === "hex" && guardLook !== "hex";
+    // A guard is shields circling the body instead (guardOrbit.ts).
+    const orbiting = this.shell.visible && sh.id !== null && LOOKS[sh.id]?.shell === "shields";
     if (orbiting) this.shell.visible = false;
-    this.orbit.update(orbiting && sh.id ? sh.k * f.opacity : 0, sh.id ? STATUSES[sh.id].color : "#fff", f.time, guardLook === "hex" ? "ring" : guardLook);
+    this.orbit.update(orbiting && sh.id ? sh.k * f.opacity : 0, sh.id ? STATUSES[sh.id].color : "#fff", f.time);
     if (sh.id) {
       const su = this.shell.material.uniforms;
       (su.uC!.value as THREE.Color).set(STATUSES[sh.id].color);
-      su.uKind!.value = LOOKS[sh.id]?.shell === "hex" ? 2 : 1;
       su.uA!.value = sh.k * f.opacity;
       su.uT!.value = f.time;
     }
