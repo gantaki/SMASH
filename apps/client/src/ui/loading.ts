@@ -72,7 +72,7 @@ export function loadingTips(): string[] {
     t("Tip: knock a foe into stone and they are [stun] for {{{stun}} s} and take {{{damage}} damage}.", { stun: rules.slam.stun, damage: rules.slam.damage }),
     t("Tip: wood gives. A foe knocked into it is not stunned, only [slow], and takes {{{damage}} damage}.", { damage: rules.bump.damage }),
     t("Tip: every attack shows its wind-up on the ground. Step out of it."),
-    t("Tip: stand on the stone dais alone and your team charges {{{rate}} energy} a second.", { rate: e.center.perSecond }),
+    t("Tip: hold the stone dais alone and each of you on it charges {{{rate}} energy} a second.", { rate: e.center.perSecond }),
     t("Tip: hold Shift with a button that has an EX mark to play its EX version for {{{cost}} energy}.", { cost: e.exCost }),
     t("Tip: press C to cancel a wind-up. Its cooldown is not spent."),
     t("Tip: behind a concrete wall the enemy loses sight of you."),

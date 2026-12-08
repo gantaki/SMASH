@@ -77,11 +77,12 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
   does it make an opening move nobody can avoid?
 - **Does the dais favour a kit?** A ranged kit shoots into it from cover, a melee kit has to stand in it; but
   contesting it only takes a step onto its edge. Watch who actually ends up charging.
-- **Is 3 energy a second the right pull?** A landed basic attack is about 6 energy, so the dais matters in the lulls,
-  not in the exchanges: 25 energy for 8 s alone on it. It should start fights, not decide them.
+- **Is 2 energy a second the right pull?** A landed basic attack is about 6 energy, so the dais matters in the lulls,
+  not in the exchanges: 25 energy for 12.5 s alone on it. It should start fights, not decide them. It is not shared: in
+  a 3v3 a team all on the dais charges 6 a second between them. Does that make stacking on it the default?
 - **Do the shards bring a round back, or only stretch it?** Levers: the amounts (10 health, 10 energy), the respawn
-  (20 s), when they first appear (10 s), a third pair on the flanks. A shard is left lying by whoever cannot use all
-  of it: does anyone notice, and does it feel fair to the side that is ahead?
+  (20 s), when they first appear (10 s), a third pair on the flanks. A health shard is left lying by whoever cannot
+  use all of it (an energy shard only by a full bar): does anyone notice, and does it feel fair to the side that is ahead?
 - **The dais's lit edge shows through the fog** who holds it. Is that knowledge too cheap?
 - **The EX and the companion command** cost the same quarter of the bar. Does one of the two go unused (lever: a
   cheaper or free command)?

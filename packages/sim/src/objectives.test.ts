@@ -96,7 +96,7 @@ describe("energy", () => {
     }
   });
 
-  it("is shared between team-mates on the dais: the team's rate is the same however many stand there", () => {
+  it("is not shared between team-mates on the dais: each one standing there charges the whole rate", () => {
     const s = scene(4);
     const [a0, b0, a1, b1] = s.units as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
     expect(a0.team).toBe(a1.team);
@@ -105,18 +105,25 @@ describe("energy", () => {
     place(b0, 5, -14);
     place(b1, -5, -14);
     s.run(4);
-    expect(a0.energy).toBeCloseTo(rules.energy.start + (rate / 2) * 4, 5);
-    expect(a1.energy).toBeCloseTo(rules.energy.start + (rate / 2) * 4, 5);
-    // One enemy on it is enough to stop both.
+    expect(a0.energy).toBeCloseTo(rules.energy.start + rate * 4, 5);
+    expect(a1.energy).toBeCloseTo(rules.energy.start + rate * 4, 5);
+    // A team-mate off the dais charges nothing, though his team holds it.
+    place(a1, -5, 14);
+    s.run(2);
+    expect(a0.energy).toBeCloseTo(rules.energy.start + rate * 6, 5);
+    expect(a1.energy).toBeCloseTo(rules.energy.start + rate * 4, 5);
+    // One enemy on it is enough to stop the whole team.
+    place(a1, -1, 0);
     place(b0, 0, 3);
     s.run(2);
-    expect(a0.energy).toBeCloseTo(rules.energy.start + (rate / 2) * 4, 5);
+    expect(a0.energy).toBeCloseTo(rules.energy.start + rate * 6, 5);
+    expect(a1.energy).toBeCloseTo(rules.energy.start + rate * 4, 5);
     expect(b0.energy).toBe(rules.energy.start);
     // A dead champion holds nothing and contests nothing.
     b0.dead = true;
     a1.dead = true;
     s.run(2);
-    expect(a0.energy).toBeCloseTo(rules.energy.start + (rate / 2) * 4 + rate * 2, 5);
+    expect(a0.energy).toBeCloseTo(rules.energy.start + rate * 8, 5);
   });
 
   it("still comes from hits, wherever they land", () => {
@@ -126,6 +133,18 @@ describe("energy", () => {
     place(b, 13, 3);
     hurt(s.ctx, b, 20, a);
     expect(a.energy).toBeCloseTo(rules.energy.start + 20 * rules.energy.perDamage);
+  });
+
+  it("is paid for the health a blow takes: a killing blow pays for what was left, not for its whole size", () => {
+    const s = scene(4);
+    const [a, b, , b1] = s.units as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(a, 12, 3);
+    place(b, 13, 3);
+    place(b1, -12, -3);
+    b.hp = 5;
+    hurt(s.ctx, b, 50, a, { exact: true });
+    expect(b.dead).toBe(true);
+    expect(a.energy).toBeCloseTo(rules.energy.start + 5 * rules.energy.perDamage);
   });
 
   it("the training range charges on the dais with the dummy standing on it, and has no dais on the lab", () => {
@@ -207,7 +226,7 @@ describe("shards", () => {
     expect(of(s.run(0.6), "shardSpawn").map((e) => e.id)).toEqual([energy.id]);
   });
 
-  it("are left lying by a champion that cannot use the whole of one: full or nearly full health, a full or nearly full bar", () => {
+  it("a health shard is left lying by a champion that cannot use the whole of it; an energy shard only by a full bar", () => {
     const s = scene();
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
     place(b, 0, -12);
@@ -221,10 +240,11 @@ describe("shards", () => {
     place(a, energy.x, energy.z);
     s.run(0.5);
     expect(energy.alive).toBe(true);
-    // A little short of full is not enough: one scratch does not let whoever is ahead walk a shard away.
-    a.energy = rules.energy.max - cfg.energy + 1;
-    s.run(0.5);
-    expect(energy.alive).toBe(true);
+    // A little short of full is enough for energy: the last points before the ultimate, and the rest is lost.
+    a.energy = rules.energy.max - 1;
+    expect(of(s.run(0.1), "shardTake").map((e) => e.kind)).toEqual(["energy"]);
+    expect(a.energy).toBe(rules.energy.max);
+    // Health a little short of full is not: one scratch does not let whoever is ahead walk a shard away.
     place(a, health.x, health.z);
     hurt(s.ctx, a, cfg.health - 1, null);
     s.run(0.5);

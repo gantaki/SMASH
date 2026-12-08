@@ -143,6 +143,11 @@ body,
 .hb .blk .s {
   background: #fff;
 }
+/* What a heal could still bring back (the heal cap, blockBar.ts): the health's colour, faint. Past it, plain empty. */
+.hb .blk .r,
+.frame .fhp .r {
+  background: color-mix(in srgb, var(--hc) 32%, transparent);
+}
 .hb.pet {
   width: 44px;
 }

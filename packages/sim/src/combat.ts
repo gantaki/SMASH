@@ -223,10 +223,12 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
       popDouble(ctx, target, creditId);
       return true;
     }
+    // Energy is paid for the health the blow takes, not for what it would have taken past the last of it.
+    const taken = Math.min(damage, Math.max(0, target.hp));
     target.hp -= damage;
     breakOnDamage(ctx, target, damage);
     events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, reduced, x: target.x, z: target.z, dot, ...origin });
-    if (credit && credit.team !== target.team) addEnergy(credit, damage * rules.energy.perCompanionDamage);
+    if (credit && credit.team !== target.team) addEnergy(credit, taken * rules.energy.perCompanionDamage);
     if (target.hp <= 0) companionDie(ctx, target, credit);
     return true;
   }
@@ -283,6 +285,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   }
   // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
   if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target, true);
+  // Energy is paid for the health the blow takes: a killing blow pays for what was left, not for its whole size.
+  const taken = Math.min(damage, Math.max(0, target.hp));
   target.hp -= damage;
   // The heal cap follows the health down: what is lost beyond the margin is lost for the round.
   target.healCap = Math.min(target.healCap, Math.max(0, target.hp) + rules.healCap.margin);
@@ -291,7 +295,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
   events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, reduced, x: target.x, z: target.z, dot, ...origin });
-  if (credit && credit !== target) addEnergy(credit, damage * rules.energy.perDamage);
+  if (credit && credit !== target) addEnergy(credit, taken * rules.energy.perDamage);
   if (target.hp <= 0) {
     target.hp = 0;
     die(ctx, target);
