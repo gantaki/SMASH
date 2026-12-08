@@ -1,11 +1,11 @@
 # ADR 0027: Held to go further: a charge's distance is how long its key is held
 
-Status: accepted and built on 2 December 2026, on the owner's request (Cairn's Ram and Boulder).
+Status: accepted and built on 2 December 2026, on the owner's request (Krom's Ram and Boulder).
 
 ## Context
 
 Every distance in a kit came from the cursor: a charge went to the aim point, between its shortest and longest. The
-owner asked for Cairn's Ram, and the Boulder's roll, to go as far as Space (and R) is held instead: a decision made
+owner asked for Krom's Ram, and the Boulder's roll, to go as far as Space (and R) is held instead: a decision made
 with the hand on the key, readable by the enemy as the path grows, and the cursor free to steer.
 
 The sim only saw key-down edges (`PlayerInput.press`) and one hold, the basic attack's (`holdPrimary`). How long any

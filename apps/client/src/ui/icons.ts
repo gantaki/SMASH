@@ -14,7 +14,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   counter: '<circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/>',
   whirl: '<path d="M12 12a2 2 0 1 1 2 2 4 4 0 1 1-4-6 6 6 0 1 1-6 6"/>',
   wisp: '<path d="M12 21c-4 0-6-3-6-6 0-4 4-5 4-10 3 2 4 4 4 7 1-1 2-2 2-4 2 2 2 4 2 7 0 3-2 6-6 6z"/><circle cx="12" cy="16" r="1.6"/>',
-  // Cairn
+  // Krom
   maul: '<path d="M4 20 14 10"/><path d="M11 7l6-4 4 4-4 6z"/>',
   wall: '<path d="M3 8h18v10H3z"/><path d="M3 13h18M9 8v5M15 8v5M12 13v5"/>',
   ram: '<path d="M3 12h13"/><path d="M11 6l6 6-6 6"/><path d="M21 5v14"/>',

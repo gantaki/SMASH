@@ -181,7 +181,7 @@ export const OBSTACLES: Readonly<Record<ObstacleKind, ObstacleTraits>> = {
   stone: { body: "hard", breaks: false, tall: true, movable: false },
   concrete: { body: "hard", breaks: false, tall: true, movable: false },
   spikes: { body: "hard", breaks: false, tall: false, movable: false, spiked: true },
-  // Raised by an ability (Cairn's walls): stone, there to be slammed into, though it breaks and comes down.
+  // Raised by an ability (Krom's walls): stone, there to be slammed into, though it breaks and comes down.
   wall: { body: "hard", breaks: true, tall: true, movable: false },
   // A crack in the floor (FaultLineAbility): solid to bodies on the ground, passed over by everything else.
   furrow: { body: "hard", breaks: false, tall: false, movable: false, groundOnly: true },

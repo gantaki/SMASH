@@ -93,7 +93,7 @@ describe("a bot against a parry", () => {
       const state = createMatch({ testGround: true, seed: 7, mode: "duel", players: [{ champion: "grakk", controller: "human" }, { champion: "trill", controller: "bot", difficulty: "hard" }, { champion: "cairn", controller: "human" }, { champion: "grakk", controller: "human" }] });
       const inputs: (PlayerInput | null)[] = [emptyInput(), null, emptyInput(), emptyInput()];
       for (let i = 0; i < (rules.countdown + 0.1) / TICK_DT; i++) step(state, inputs);
-      // Even slots are one side, odd ones the other: the bot (1) and its ally (3) against Grakk (0); Cairn (2) stands aside.
+      // Even slots are one side, odd ones the other: the bot (1) and its ally (3) against Grakk (0); Krom (2) stands aside.
       const bySlot = (slot: number) => state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === slot)!;
       const [foe, b, ally] = [bySlot(0), bySlot(1), bySlot(3)];
       for (const u of state.units) if (u.kind === "champion" && u !== b && u !== foe && u !== ally) Object.assign(u, { x: 12, z: 12 });

@@ -1,4 +1,4 @@
-// Held to go further (ChargeSpec): how long the key is held sets how far Cairn's Ram goes and how far his Boulder
+// Held to go further (ChargeSpec): how long the key is held sets how far Krom's Ram goes and how far his Boulder
 // rolls; the wind-up still runs its full length, and a full hold goes on its own.
 import { describe, expect, it } from "vitest";
 import { boulder, cairn, rules } from "@smash/content";
@@ -12,7 +12,7 @@ if (roll.kind !== "roll" || !roll.charge) throw new Error("expected a charged Bo
 const ramCharge = ram.charge.time;
 const rollCharge = roll.charge.time;
 
-/** Cairn alone in an open lane of the classic arena (x = -10, clear from z = -6 to 8), facing -z. */
+/** Krom alone in an open lane of the classic arena (x = -10, clear from z = -6 to 8), facing -z. */
 function lane(opts: { companions?: boolean } = {}) {
   const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "cairn", controller: "human" }, { champion: "pyra", controller: "human" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
@@ -57,7 +57,7 @@ function charge(hold: number) {
   return { distance: start - s.me.z, firedAt };
 }
 
-describe("a charge held to go further (Cairn's Ram)", () => {
+describe("a charge held to go further (Krom's Ram)", () => {
   const span = ram.maxRange - ram.minRange;
 
   it("a tap goes its shortest, and only once the wind-up is over", () => {
@@ -109,7 +109,7 @@ describe("a charge held to go further (Cairn's Ram)", () => {
   });
 });
 
-describe("a roll held to go further (Cairn's Boulder)", () => {
+describe("a roll held to go further (Krom's Boulder)", () => {
   /** Presses R aimed down the lane and holds it `hold` seconds: where the Boulder starts rolling, how far. */
   function rollFor(hold: number, aimAfter?: { x: number; z: number }) {
     const s = lane({ companions: true });

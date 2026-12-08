@@ -8,7 +8,7 @@ import { blocksSight, overWalls, sightRange, wallReach, watchers, type MatchStat
 import { FOE, G, basic, discard, freeMaterial } from "./gfx.ts";
 
 const MAX_EYES = 6;
-// Enough for the arena's walls and everything four Cairns can have standing at once (a Colosseum is ten pieces, plus
+// Enough for the arena's walls and everything four Kroms can have standing at once (a Colosseum is ten pieces, plus
 // two raised walls each): 6 + 4 × 12 = 54. Past the limit the nearest blockers to the eyes are drawn first.
 const MAX_BOXES = 64;
 const MAX_CIRCLES = 6;

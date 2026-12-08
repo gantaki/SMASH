@@ -20,6 +20,6 @@ All three arenas were drawn from one kit of flat-coloured boxes: the same ring o
 
 - The floor texture of a painted arena is 2048 px (it was 1024), and each look loads its drawings on first use (about 0.4–0.6 MB for a floor, under 0.2 MB each for the rest).
 - Ivy and the fence add about 130 small meshes to the Stone Arena; the Forge and the Frost Gates add a few instanced ones. Not measured on a slow machine yet.
-- `docs/ART_STYLE.md` §8 changes: the paving is no longer always plain, and ivy is a stated exception to "no champion's hue on the arena" (Cairn is moss green).
+- `docs/ART_STYLE.md` §8 changes: the paving is no longer always plain, and ivy is a stated exception to "no champion's hue on the arena" (Krom is moss green).
 - The Forge's new layout has only been played by bots in the test suite (they finish a match on it). It has not been through a bot batch or a playtest: the widths of the spawn parts and the flank pockets, the anvil walls' length and the pillars' place are first guesses.
 - Wooden barriers, crates, the spiked walls and the stands are still drawn as they were, the same in every arena.

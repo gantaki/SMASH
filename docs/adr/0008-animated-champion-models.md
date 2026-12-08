@@ -52,7 +52,7 @@ GAME_DESIGN.md §6 "Roadmap" plans a shared humanoid skeleton, clips and a state
   arms, his lower arms keep the rig's weights), and a weapon-specific move may not exist.
 - The death ragdoll drives the humanoid skeleton itself (`render/BoneRagdoll.ts`), so a model must keep Meshy's bone
   names (`humanoidBones`); one that does not falls back to the placeholders' chain, as one piece.
-- The auto-rig needs limbs clear of the body and of props. Cairn's first model, fists against his thighs and the
+- The auto-rig needs limbs clear of the body and of props. Krom's first model, fists against his thighs and the
   maul's head low in front of his feet, was rigged with the maul head as a knee; his body is Meshy's A-pose remake
   (`--pose-mode a-pose`) and the maul, cut from the first model by `tools/blender/split_prop.py`, is put back on his
   hand (`attach`). Held props are made rigid on their bone (`props`), and `upright` turns one so it stands as drawn

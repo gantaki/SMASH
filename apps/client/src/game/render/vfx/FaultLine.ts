@@ -1,4 +1,4 @@
-// Cairn's Fault Line: the shock (the `faultLine` event) is a thin crack of his light running along the line, slabs of
+// Krom's Fault Line: the shock (the `faultLine` event) is a thin crack of his light running along the line, slabs of
 // stone heaving up and leaning out on both sides behind its front, dust pushed out sideways, motes along the way. The
 // furrow it leaves (a `furrow` obstacle, drawn here in place of a model) is a dark trench with ragged edges, a thin line
 // of his light flowing along its floor; it opens when the obstacle does and closes when it goes. The slabs stand along

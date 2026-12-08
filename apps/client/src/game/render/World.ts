@@ -61,7 +61,7 @@ const WOOD_FRESH = new THREE.Color(0xffffff);
 const WOOD_WORN = new THREE.Color(0x5a4232);
 const STONE_FRESH = new THREE.Color(0xa08872);
 /**
- * Cairn's raised walls: his stone texture (strata, a few cracks, moss at the foot) on plain blocks, a hint of his green
+ * Krom's raised walls: his stone texture (strata, a few cracks, moss at the foot) on plain blocks, a hint of his green
  * in the tint, the cracks glowing in the ability's colour. The tint darkens as the wall loses health.
  */
 const WALL_FRESH = new THREE.Color(0xeef2e4);

@@ -209,7 +209,7 @@ describe("the EX abilities", () => {
     expect(o.b.x).toBeCloseTo(6);
   });
 
-  it("Cairn, Landslide: half as far again, and a stun during the wind-up does not stop it", () => {
+  it("Krom, Landslide: half as far again, and a stun during the wind-up does not stop it", () => {
     const ram = cairn.abilities.mobility!;
     const far = ram.ex!;
     const s = scene("cairn");
@@ -237,7 +237,7 @@ describe("the EX abilities", () => {
     expect(o.a.x).toBeCloseTo(-6);
   });
 
-  it("Cairn, Landslide: from where the Ram falls short it catches the enemy and carries them into the wall", () => {
+  it("Krom, Landslide: from where the Ram falls short it catches the enemy and carries them into the wall", () => {
     // Two meters past what the Ram reaches, and she stands 1.4 m in front of the wall at x = 8.
     const ram = cairn.abilities.mobility!;
     const from = 6 - ((ram.kind === "dash" ? ram.maxRange : 0) + 2);

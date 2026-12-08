@@ -31,7 +31,7 @@ accents) all come from it.
 |---|---|---|---|---|
 | Pyra | crimson, ember orange, flame yellow; violet lining | dark copper | deep wine-maroon `#3a0d14` | `#ff7a2b` |
 | Grakk | cold steel, deep navy blue | polished gold | dark slate-navy `#141d33` | `#ffc93c` |
-| Cairn | moss green, weathered sandstone grey | bronze | dark moss `#16241a` | `#8fc46b` |
+| Krom | moss green, weathered sandstone grey | bronze | dark moss `#16241a` | `#8fc46b` |
 | Lune | lilac, deep indigo; moon-white hair | silver | dark indigo `#1a1730` | `#b9a4ff` |
 | Gochu | chili-coral pink, creamy noodle-white | black cast iron | deep plum `#2b1020` | `#ff5c8a` |
 | Hystrix | umber-brown fur, bone-white quills with venom-magenta tips | blackened iron | dark forest umber `#1e1712` | `#e455c8` |
@@ -51,9 +51,9 @@ Rules for a new palette:
   one on the colour wheel, pick another.
 - Reserved, not available as a champion's glow colour: ally cyan `#39d0ff`, enemy red `#ff4d3d`.
 - The palette is decided before any art is made and is written into the table above.
-- Tala's patina green is the closest call in the table: it sits between Cairn's moss and the ally cyan, her brass is
-  next to Grakk's gold, and her icon background next to Cairn's. It was taken because the gap it sits in is the widest
-  one left on the wheel. Her slot icons were checked at 52 px beside Cairn's and hold: her background reads teal, his
+- Tala's patina green is the closest call in the table: it sits between Krom's moss and the ally cyan, her brass is
+  next to Grakk's gold, and her icon background next to Krom's. It was taken because the gap it sits in is the widest
+  one left on the wheel. Her slot icons were checked at 52 px beside Krom's and hold: her background reads teal, his
   moss, and brass and patina are nothing like his sandstone. Her telegraphs next to an ally ring are still to check.
 - **The seven rows from Chanchu to Rosmar came with their portraits** (December 2026: the owner's pick of two concepts each,
   `art-source/characters/<id>/concept_{a,b}_portrait.webp`), after the wheel was full. They are told apart by value and
@@ -63,10 +63,10 @@ Rules for a new palette:
   warm, one cold); Tenebra's oxblood cloth is next to Pyra's crimson; Atrax's tawny fur is next to Hystrix's umber. Their
   tile backgrounds are a notch lighter than the first eight's, each the dark tone of its champion's own colour, so that
   none repeats an older one. Senba and Atrax carry no metal.
-- Phalena's foxfire sits in the last gap on the wheel, between Grakk's gold and Cairn's moss. It is the only saturated
+- Phalena's foxfire sits in the last gap on the wheel, between Grakk's gold and Krom's moss. It is the only saturated
   colour she has (the rest is ash and soot, the dullest palette in the table), so it carries her on its own: check
-  her telegraphs beside Cairn's. Her pewter is dull and dark, next to Lune's bright silver. Her plain icons hold
-  beside Cairn's (soot-olive reads near black, his moss green), but her two bright tiers do not by colour alone: her
+  her telegraphs beside Krom's. Her pewter is dull and dark, next to Lune's bright silver. Her plain icons hold
+  beside Krom's (soot-olive reads near black, his moss green), but her two bright tiers do not by colour alone: her
   foxfire sunburst and companion ground sit next to his lime sunburst and spring green, and only the objects tell them
   apart.
 
@@ -81,7 +81,7 @@ Rules for a new palette:
   its feet and a facing arrow.
 - **The art is the design; the placeholder model follows it.** A champion is designed as a character first (who they
   are, what they wear, what they carry), with the clarity of a MOBA or arena-brawler hero: one archetype readable at
-  a glance, one or two oversized signature pieces (Cairn's crenellated helmet and pauldrons, Lune's crescent and
+  a glance, one or two oversized signature pieces (Krom's crenellated helmet and pauldrons, Lune's crescent and
   floating hair). The primitive model in `apps/client/src/game/render/Units.ts` is then given the same gear and the
   palette's colours; it is never the reference for the art.
 
@@ -104,7 +104,7 @@ the tier must be readable before the picture is.
 | Tier | Slots | Background | Colour | Shape in the UI |
 |---|---|---|---|---|
 | **Plain** | LMB, RMB, Space, Q | The palette's dark flat background, empty | Three colours plus ink | Square |
-| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose; Hystrix: tawny ochre; Tala: canvas cream; Phalena: bright foxfire lime; Chanchu: azure blue; Trill: peach; Tenebra: dusky rose; Jana: silver-white; Senba: light peach; Atrax: warm sand; Rosmar: sea-slate blue) | Full colour, four or five | **Round** |
+| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Krom: spring green; Lune: periwinkle blue; Gochu: coral-rose; Hystrix: tawny ochre; Tala: canvas cream; Phalena: bright foxfire lime; Chanchu: azure blue; Trill: peach; Tenebra: dusky rose; Jana: silver-white; Senba: light peach; Atrax: warm sand; Rosmar: sea-slate blue) | Full colour, four or five | **Round** |
 | **Ultimate** | R | **Bright sunburst** of wide inked rays in the palette's hot colours | Full colour plus a white-hot highlight | **Bigger square in a gold frame** |
 
 Rules for every tier:
@@ -258,7 +258,7 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   values, so a champion's palette is the loudest colour on screen. No champion's dominant hue, and never the reserved
   ally cyan or enemy red. The only saturated colours are fire (braziers, lanterns, rifts, an anvil wall's seam of
   embers, the glow far below in the chasm; blue fire and blue crystals on the Frost Gates) and the blue of the orb (a crystal in rune rings, `assets/props/orb.glb`), which is an objective and is lined
-  like a champion. **Ivy is the one exception to "no champion's hue"**: it is green, and so is Cairn. It is kept
+  like a champion. **Ivy is the one exception to "no champion's hue"**: it is green, and so is Krom. It is kept
   darker and greyer than his moss (`IVY_TINT` in `render/Ivy.ts`), and it grows on walls and the fence, where nobody
   stands, never on the floor a champion is read against. The Stone Arena's hedges are the same green, as quiet
   (`LEAF_SIDE`, `LEAF_TOP` in `render/Hedge.ts`), and stand in stone planters, never on the bare paving.

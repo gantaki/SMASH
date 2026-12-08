@@ -1,7 +1,7 @@
 // Phalena's parts (docs/VFX_GUIDE.md §9): every effect of hers is dust and lantern light. Ash grey, soot charcoal and one
 // saturated colour, foxfire sulphur-lime (her lantern, the eye-spots of her wings): soft motes of scale dust drifting,
 // ash-grey puffs (normal blend), a pool or a cone of foxfire light, wing shapes. Calm and slow; nothing bursts harder
-// than it must. Dust, not earth: no rock, no cracks, nothing thrown up from the floor (that is Cairn's moss and stone).
+// than it must. Dust, not earth: no rock, no cracks, nothing thrown up from the floor (that is Krom's moss and stone).
 // Additive light alone burns white on the pale floor: every floor layer of light has a dark pass under it (earth.ts
 // `under`), and the grey dust is drawn in normal blend.
 // Built once and shared: the geometries, the wing pictures, the two sprite pools; materials are made when an effect

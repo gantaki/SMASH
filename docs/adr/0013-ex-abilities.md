@@ -6,7 +6,7 @@ Status: accepted. Builds on [ADR 0012](0012-solid-arena-six-buttons.md) (six but
 
 ADR 0012 cut the seventh ability slot. In five kits out of six the ability that went was a shove, and for Grakk and Gochu
 it was the only one a button gave them. The first bot batch on the new kits (30 November 2026) showed the hole plainly:
-0.0–0.2 slams a round in their pairings, where Cairn's mirror has 2.4–2.8. The slam is the game's core mechanic (§2.3), and
+0.0–0.2 slams a round in their pairings, where Krom's mirror has 2.4–2.8. The slam is the game's core mechanic (§2.3), and
 the slam cue never lit up for whoever played those two.
 
 Two ways back were on the table: a free shove on an existing button (a knockback on the Leap's landing), or Battlerite's

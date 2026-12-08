@@ -839,7 +839,7 @@ describe("the wall slam is one rule (MECHANICS.md)", () => {
         else expect(impact, `${o.kind} at ${o.x},${o.z}`).toBe("hp" in o ? "bump" : "slam");
       }
     }
-    // A raised wall breaks too, but it is stone: the walls Cairn raises are there to be slammed into.
+    // A raised wall breaks too, but it is stone: the walls Krom raises are there to be slammed into.
     expect(OBSTACLES.wall.body).toBe("hard");
     expect(rules.bump.damage).toBeLessThan(rules.slam.damage);
     expect(rules.bump.status.some((x) => x.id === "stun")).toBe(false);

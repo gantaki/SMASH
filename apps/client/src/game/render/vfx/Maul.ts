@@ -1,4 +1,4 @@
-// Cairn's Maul: a blow into the ground (the `smash` event). The ground in its circle splits in thin cracks of his light
+// Krom's Maul: a blow into the ground (the `smash` event). The ground in its circle splits in thin cracks of his light
 // from the middle out, which cool and stay as dark lines for a moment; shards of stone heave up round the edge and sink
 // back; a ring, a ring of sandstone dust, a little grit thrown up, motes of his light.
 // The charged blow (approved from the preview's `cairn.maulCharged`) is announced through its longer

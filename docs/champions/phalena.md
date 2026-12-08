@@ -88,7 +88,7 @@ ally out of the pollen; bait Wingbeat and wait out its 1.5 s, then dive; shoot t
   tint of its own, or her ally cannot tell whether standing in the light is worth it.
 - The light's strength is shown only by the lantern's glow and its circle on the ground.
 - Watch on screen: her wings spread wider than her 0.7 m body from above and may hide telegraphs under her; her
-  foxfire next to Cairn's moss.
+  foxfire next to Krom's moss.
 
 ## Look
 

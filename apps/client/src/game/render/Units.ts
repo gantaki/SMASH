@@ -321,7 +321,7 @@ function buildGrakk(body: THREE.Object3D, mats: Mats): Rig {
 
 function buildCairn(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
-  // Moss green, weathered stone and bronze: Cairn's palette (docs/ART_STYLE.md §3). Broad and square, like a tower.
+  // Moss green, weathered stone and bronze: Krom's palette (docs/ART_STYLE.md §3). Broad and square, like a tower.
   const stone = M(0x8d9482);
   const moss = M(0x5f8a45);
   const bronze = M(0x9a6b3a);

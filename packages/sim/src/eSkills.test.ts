@@ -155,7 +155,7 @@ describe("Pyra's Firewall", () => {
   });
 });
 
-describe("Cairn's Fault Line", () => {
+describe("Krom's Fault Line", () => {
   const line = cairn.abilities.e!;
   if (line.kind !== "faultLine") throw new Error("expected a fault line");
   // Open ground at x = -4 from z = 13 down to z = 3.
@@ -214,7 +214,7 @@ describe("Cairn's Fault Line", () => {
     s.press(0, "e", -4, 3);
     s.run(line.castTime! + 0.5);
     expect(s.state.obstacles.some((o) => o.kind === "furrow" && o.alive)).toBe(true);
-    // Pyra on one side shoots Cairn on the other across it.
+    // Pyra on one side shoots Krom on the other across it.
     place(s.b, -7, 8);
     place(s.a, -1, 8);
     s.press(1, "primary", -1, 8);

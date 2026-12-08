@@ -1,7 +1,7 @@
 // Phalena: ash grey, soot charcoal, pewter, and one saturated colour, foxfire sulphur-lime (her lantern, the eye-spots of
 // her wings). Every effect is dust and lantern light: soft scale-dust motes drifting, ash-grey puffs (normal blend),
 // a pool or cone of foxfire light, wing shapes. Calm and slow; nothing bursts harder than it must. Dust, not earth:
-// no rock, no cracks, nothing thrown up from the floor (that is Cairn's moss and stone).
+// no rock, no cracks, nothing thrown up from the floor (that is Krom's moss and stone).
 (() => {
 const { THREE, V, rand, TAU, easeOut, easeOut3, clamp01 } = K;
 // Colours (packages/content/src/champions/hush.ts): FOXFIRE is her signature, PALE and #5a6120 her particles, ASH the

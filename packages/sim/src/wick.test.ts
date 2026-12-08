@@ -48,7 +48,7 @@ interface Scene {
   until(done: (ev: SimEvent[]) => boolean, max?: number): SimEvent[];
 }
 
-/** Tenebra (slot 0) against `foe`, with `ally` beside her and Cairn as the second enemy in a 2v2; everyone human and standing still. */
+/** Tenebra (slot 0) against `foe`, with `ally` beside her and Krom as the second enemy in a 2v2; everyone human and standing still. */
 const QUARTER = rules.energy.commandCost;
 
 function scene(foe = "grakk", ally?: string): Scene {

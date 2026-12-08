@@ -48,7 +48,7 @@ from mathutils import Matrix, Quaternion, Vector
 #   puts the lower sole on the floor frame by frame (by at most this much); "twist" (degrees) turns the chest against
 #   the stride; "hold" ({side: share}) keeps an arm near its pose in the idle's first frame with that share of the
 #   clip's motion (the arm that carries a staff through a cast); "bend" (bone, axis in its rest frame, degrees,
-#   keys as in "lean"; or a list of them) turns a bone about its own axis, to tilt a held prop in a clip that holds it badly (Cairn's maul) or set a limb; the other options are
+#   keys as in "lean"; or a list of them) turns a bone about its own axis, to tilt a held prop in a clip that holds it badly (Krom's maul) or set a limb; the other options are
 #   explained where they are applied below.
 # wrists: {hand bone: meters}: a Hand joint the auto-rig put too high slides that far down its forearm (measuring
 #   space), and the skin above the new wrist goes back to the forearm (fading over "wrist_blend", default 0.04).
@@ -91,7 +91,7 @@ UPPER_ARM = ((0.83, 1, 0), 1.38)
 UPPER_ARM_L = ((-0.83, 1, 0), 1.38)
 # Pyra's head lifted a little in every clip (her Head bone, about its own x axis, as in "bend").
 CHIN = ("Head", (1, 0, 0), -14, [(0, 1)])
-# The axis in Cairn's maul hand (its bone's rest frame) that tilts the maul in the plane of the forearm.
+# The axis in Krom's maul hand (its bone's rest frame) that tilts the maul in the plane of the forearm.
 MAUL_TILT = (-0.866, 0, -0.5)
 
 CONFIGS = {
@@ -1027,7 +1027,7 @@ for name, adj in cfg.get("adjust", {}).items():
         # A held weapon tilted in its hand: the bone turns about an axis of its own (rest frame, q' = q·R) by this
         # many degrees, eased between the keys as in "lean". A prop rides its bone at one fixed angle, which a library
         # pose may hold too flat (a maul stuck out level in an idle) or drive through the floor (a slam's follow-through).
-        # A list of them turns several bones (Cairn's Ram: the maul and the free arm).
+        # A list of them turns several bones (Krom's Ram: the maul and the free arm).
         for bone, axis, deg, keys in adj["bend"] if isinstance(adj["bend"], list) else [adj["bend"]]:
             rotate_keys(act, bone, lambda f, a=axis, d=deg, k=keys: None,
                         lambda f, a=axis, d=deg, k=keys: Quaternion(a, math.radians(d * eased(k, f))))

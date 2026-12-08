@@ -434,7 +434,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 |---|---|---|---|
 | Pyra | Shift + Space | **Flash Fire** | The Blink lands in a blast: 6 damage and a 3 m knockback within 2.5 m |
 | Grakk | Shift + RMB | **Hooked Axe** | The axe also drags whoever it hits 3 m toward him |
-| Cairn | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
+| Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
 | Lune | Shift + RMB | **Undertow** | The Ebb pulls the target 3 m back toward her instead of pushing |
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
 | Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back is answered with a Long Quill (14 damage, 3 m knockback), at most once per 0.6 s |
@@ -459,7 +459,7 @@ champion has a page in [`champions/`](champions/).
 
 | Stat | Meaning | Range |
 |---|---|---|
-| `hp` | Health pool | 170–240: 170 the frailest (Pyra, Lune), about 190 average, 220–240 the toughest (Rosmar, Cairn) |
+| `hp` | Health pool | 170–240: 170 the frailest (Pyra, Lune), about 190 average, 220–240 the toughest (Rosmar, Krom) |
 | `radius` | Collision and hit radius | 0.7 m (Chanchu 0.75) |
 
 Every champion runs at `rules.movement.speed` (**6.6 m/s**; the stone arena is 36 m across) and is shoved the distance on
@@ -490,7 +490,7 @@ is a common word reads as a button, and a roster of them reads as a list of verb
   readings. A name stays English in every language ([ADR 0037](adr/0037-interface-languages.md)).
 - **Renaming a champion changes its `name` only.** The id is a key for files, assets and saves and stays as it was, so
   several ids are older names: `fold` (Senba), `hush` (Phalena), `latch` (Atrax), `gulp` (Chanchu), `haul` (Rosmar),
-  `quill` (Hystrix), `tally` (Tala), `wick` (Tenebra), `feint` (Jana).
+  `quill` (Hystrix), `tally` (Tala), `wick` (Tenebra), `feint` (Jana), `cairn` (Krom).
 
 ### Slots
 
@@ -580,7 +580,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 |---|---|---|
 | Pyra | Firewall | a stripe that burns and slows whoever crosses it; kindles her shots and her Wisp |
 | Grakk | Shield Bash | knockback 3 m |
-| Cairn | Fault Line | a light knockback (2 m, no slam) out to both sides, and a furrow no body crosses |
+| Krom | Fault Line | a light knockback (2 m, no slam) out to both sides, and a furrow no body crosses |
 | Lune | Moonring | none of its own (the owner's call): a pool for 3 s that hurts and adds a stack of `light` every 0.5 s, so her shoves carry further |
 | Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
@@ -627,7 +627,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 |---|---|---|
 | Wisp (flies) | [Pyra](champions/pyra.md) | holds a point 6 s as a sentry, shooting sparks |
 | Hound | [Grakk](champions/grakk.md) | sprints to a point, bites, pins 1 s and marks with its scent, then fights 4 s |
-| Boulder | [Cairn](champions/cairn.md) | curls up while R is held, then rolls, bouncing off walls; lies as cover 5 s |
+| Boulder | [Krom](champions/krom.md) | curls up while R is held, then rolls, bouncing off walls; lies as cover 5 s |
 | Moon (flies) | [Lune](champions/lune.md) | a gravity well 4 s: pulls enemies and crates, bends and orbits her shots |
 | Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (12 damage, stun); broken, it spills brine |
 | Hoglet | [Hystrix](champions/hystrix.md) | curls up at a point 5 s as spiked cover |
@@ -730,7 +730,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 |---|---|---|---|---|
 | Pyra | Fire mage · ranged | Wisp | Art; voice lines (test) | [pyra](champions/pyra.md) |
 | Grakk | Warrior · melee | Hound | Art | [grakk](champions/grakk.md) |
-| Cairn | Mason · melee | Boulder | Art | [cairn](champions/cairn.md) |
+| Krom | Mason · melee | Boulder | Art | [krom](champions/krom.md) |
 | Lune | Moon priestess · controller | Moon | Art | [lune](champions/lune.md) |
 | Gochu | Crab infiltrator · melee | Kimchi Jar | Art | [gochu](champions/gochu.md) |
 | Hystrix | Porcupine bruiser · melee | Hoglet | Art | [hystrix](champions/hystrix.md) |

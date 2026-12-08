@@ -116,7 +116,7 @@ What a designer adds to a kind, rather than a kind of its own.
 A combo and a charge also live on a kind: `ConeAbility.combo` (every `every`-th swing in a row, hit or miss, lands the
 combo's on-hit; more than `window` seconds without a swing starts the count over: Rosmar's Gaff) and
 `SmashAbility.charges` (every `every` seconds the caster is empowered for `hold`; a blow pressed while empowered lands
-empowered: Cairn's Maul). A basic attack whose next blow is the heavy one has its slot ringed in gold.
+empowered: Krom's Maul). A basic attack whose next blow is the heavy one has its slot ringed in gold.
 
 ### The candle
 

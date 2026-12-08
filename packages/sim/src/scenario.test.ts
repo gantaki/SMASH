@@ -782,7 +782,7 @@ describe("melee and control", () => {
     expect(ev[at + 1]).toMatchObject({ t: "status", unit: s.b.id, status: "stun", duration: rules.slam.stun });
   });
 
-  it("a slam is the rule's, whoever causes it: Cairn's Ram too", () => {
+  it("a slam is the rule's, whoever causes it: Krom's Ram too", () => {
     const ram = cairn.abilities.mobility!;
     if (ram.kind !== "dash") throw new Error("expected a charge");
     const s = scene("cairn", "pyra");
@@ -1403,7 +1403,7 @@ function boulderRollTime(d: number): number {
   return (d - slow) / v + eased + Math.min(slow, floor) / (v * settle.minShare);
 }
 
-describe("Cairn", () => {
+describe("Krom", () => {
   const maul = cairn.abilities.primary!;
   if (maul.kind !== "smash") throw new Error("expected a ground smash");
 
@@ -1537,7 +1537,7 @@ describe("Cairn", () => {
   const ram = cairn.abilities.mobility!;
   const skin = cairn.abilities.q!;
   const colosseum = cairn.abilities.ultimate!;
-  if (wallA.kind !== "wall" || ram.kind !== "dash" || skin.kind !== "brace" || colosseum.kind !== "ring") throw new Error("unexpected Cairn kit");
+  if (wallA.kind !== "wall" || ram.kind !== "dash" || skin.kind !== "brace" || colosseum.kind !== "ring") throw new Error("unexpected Krom kit");
   const walls = (s: Scene) => s.state.obstacles.filter((o) => o.kind === "wall");
 
   it("raises a wall across his aim that stops shots, keeps at most two, and lets them crumble in time", () => {
@@ -1549,7 +1549,7 @@ describe("Cairn", () => {
     expect(walls(s)).toHaveLength(1);
     const w = walls(s)[0]!;
     expect(w.z).toBeCloseTo(8);
-    // Pyra's bolt at Cairn is stopped by it.
+    // Pyra's bolt at Krom is stopped by it.
     s.press(1, "primary", -4.5, 12);
     const shot = s.run(1);
     expect(of(shot, "projectileEnd")[0]!.reason).toBe("blocked");
@@ -1877,7 +1877,7 @@ describe("Cairn", () => {
     expect(s.state.arenas).toHaveLength(1);
     place(s.a, -4.5, 9);
     place(s.b, -4.5, 6.5);
-    // Cairn's ring doubles nothing now (1); the multiplier itself is the ring kind's, so it is tested at 2.
+    // Krom's ring doubles nothing now (1); the multiplier itself is the ring kind's, so it is tested at 2.
     const multiplier = 2;
     s.state.arenas[0]!.slamMultiplier = multiplier;
     s.press(0, "mobility", -4.5, 3);
@@ -3540,7 +3540,7 @@ describe("fog of war", () => {
     expect(visibleTo(s.state, 1, s.a)).toBe(false);
   });
 
-  it("a wall raised by Cairn hides what is behind it while it stands", () => {
+  it("a wall raised by Krom hides what is behind it while it stands", () => {
     const s = scene("cairn", "pyra");
     const wall = cairn.abilities.secondary!;
     if (wall.kind !== "wall") throw new Error("expected a wall");

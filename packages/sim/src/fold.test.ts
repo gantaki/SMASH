@@ -690,7 +690,7 @@ describe("Fold Over", () => {
     expect(of(air, "foldBurst")).toHaveLength(1);
     expect(of(air, "foldMove")).toHaveLength(0);
     expect(damageTo(air, t.b)).toBe(0);
-    // Cairn, braced, takes nothing and stays.
+    // Krom, braced, takes nothing and stays.
     const c = scene("cairn");
     place(c.a, -6, 4.5);
     place(c.b, 0, 4.5);

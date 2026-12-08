@@ -1,4 +1,4 @@
-// Cairn: moss green, weathered sandstone grey, bronze. Earth and stone are objects lit by the scene (slabs, shards,
+// Krom: moss green, weathered sandstone grey, bronze. Earth and stone are objects lit by the scene (slabs, shards,
 // chips, sandstone dust, normal blend); his own magic is moss-green light that lives in the seams of the stone: in
 // cracks, runes, the lips of a furrow, shock rings and motes (additive). Every effect is heavy: the ground answers a
 // blow by splitting and heaving, never by burning.
@@ -15,7 +15,7 @@ const STONE_K = 0.55;
 const easeIn = (k) => clamp01(k) ** 2;
 const easeBack = (k, s = 1.4) => { k = clamp01(k) - 1; return 1 + (s + 1) * k * k * k + s * k * k; };
 
-// Materials shared by one-shot pieces (made on first use, when Cairn's palette is the active one; never disposed).
+// Materials shared by one-shot pieces (made on first use, when Krom's palette is the active one; never disposed).
 let SH = null;
 const shared = () => {
   if (!SH) {
@@ -269,7 +269,7 @@ function boulderMesh(mat) {
 const wallMesh = (w, h, d, glow = 0.25) => new THREE.Mesh(stoneBox(w, h, d), stoneMat(glow));
 
 K.kit("cairn", {
-  name: "Cairn", body: "#5b6a48",
+  name: "Krom", body: "#5b6a48",
   pal: { hot: "#f0ffd8", yel: "#cfe8a8", main: "#8fc46b", deep: "#4f6b3a", dark: "#16241a" },
   note: "Язык Кэрна — тяжёлая земля. Камень, пыль и осколки — это предметы, их освещает сцена (песчаник, нормальное смешение); его магия — свет цвета мха, который живёт в швах камня: в трещинах, рунах, краях борозды, ударных кольцах и искрах (аддитивно). Земля отвечает на удар тем, что раскалывается и вздымается, а не горит. Бронза — только у обломков и стен, как металл. Старый Colosseum.ts (чернила и цел-тени) переделан светом; мерцания в конце больше нет — руны гаснут по одной.",
   takes: {

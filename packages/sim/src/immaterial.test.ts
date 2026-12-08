@@ -241,7 +241,7 @@ describe("immaterial frames (ADR 0047)", () => {
     }
   });
 
-  it("give none to a move whose body is the blow (Cairn's charge), nor to a leap a jump pad throws", () => {
+  it("give none to a move whose body is the blow (Krom's charge), nor to a leap a jump pad throws", () => {
     const s = scene("cairn", "pyra");
     const [c] = s.units;
     place(c!, 0, 0);
@@ -268,7 +268,7 @@ describe("immaterial frames (ADR 0047)", () => {
   });
 
   it("are rolled through by a companion's roll and not pounced on by a hound: neither is spent on it", () => {
-    // Cairn's Boulder rolls at a Gochu held in his frames: it reaches him and goes on, and he is not marked as rolled over.
+    // Krom's Boulder rolls at a Gochu held in his frames: it reaches him and goes on, and he is not marked as rolled over.
     const s = scene("cairn", "gochu");
     const [c, g] = s.units;
     place(c!, 0, -4);

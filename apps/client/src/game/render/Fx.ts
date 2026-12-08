@@ -204,7 +204,7 @@ export class Fx {
   readonly energyPillar: EnergyPillar;
   /** Whether each champion of the viewer's team had a full bar last frame: the column plays as it fills, not while it is full. */
   private readonly energyFull = new Map<number, boolean>();
-  /** Cairn's kit (earth.ts): each drawn for the ability that names it through `vfx.code`. */
+  /** Krom's kit (earth.ts): each drawn for the ability that names it through `vfx.code`. */
   readonly maul: Maul;
   readonly raiseWall: RaiseWall;
   readonly ram: Ram;
@@ -1402,7 +1402,7 @@ export class Fx {
     }
     this.prune(this.yanks, seen);
 
-    // Charges drawn by a code effect (Cairn's Ram): the bow wave under the champion, the scrape behind.
+    // Charges drawn by a code effect (Krom's Ram): the bow wave under the champion, the scrape behind.
     seen.clear();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || !u.dash || this.hidden.has(u.id)) continue;
@@ -1417,7 +1417,7 @@ export class Fx {
     }
     this.ram.retain(seen);
 
-    // Walls raised and furrows cut by an ability that draws them in code (Cairn's): the cracks at a wall's foot, the furrow.
+    // Walls raised and furrows cut by an ability that draws them in code (Krom's): the cracks at a wall's foot, the furrow.
     this.faultLine.update(dt);
     seen.clear();
     const furrows = new Set<number>();

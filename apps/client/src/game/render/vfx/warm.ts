@@ -107,7 +107,7 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
     r.land(2, 0, 0, 3.4, COL, HEX);
     r.simmer(3, 0, 0, 3.4, DT, COL);
   });
-  // Cairn's.
+  // Krom's.
   quiet(() => {
     const m = new Maul(kit);
     m.play(1, 0, 0, 1.6, COL, HEX);

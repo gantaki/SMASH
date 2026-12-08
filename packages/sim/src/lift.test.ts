@@ -250,7 +250,7 @@ describe("the divers' answer to a shield", () => {
     expect(statusOf(a, "shield")?.amount).toBe(shieldOf(gochu.abilities.mobility!.self));
   });
 
-  it("Cairn's Stoneskin leaves him a shield after the stance", () => {
+  it("Krom's Stoneskin leaves him a shield after the stance", () => {
     const skin = cairn.abilities.q!;
     if (skin.kind !== "brace") throw new Error("Stoneskin is a brace");
     const s = scene(["cairn", "pyra"]);

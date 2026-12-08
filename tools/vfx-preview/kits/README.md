@@ -18,7 +18,7 @@ anything goes into the game (`docs/VFX_GUIDE.md` §9 "Preview first").
 (() => {
 const { THREE, V, rand, TAU, clamp01, easeOut } = K;
 K.kit("cairn", {
-  name: "Cairn", body: "#4f6b3a",                        // the stand-in's colour
+  name: "Krom", body: "#4f6b3a",                        // the stand-in's colour
   pal: { hot: "#f0ffd8", main: "#8fc46b", deep: "#4f6b3a", dark: "#16241a" },
   note: "the kit's shared language, one paragraph (Russian)",
   takes: {
