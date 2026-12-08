@@ -1143,8 +1143,9 @@ describe("arena", () => {
 
   it("gives every status a short word and a colour of its own for the tag over the health bar (statuses.ts)", () => {
     const defs = STATUS_IDS.map((id) => STATUSES[id]);
-    // A status that truly has no word of LABEL_MAX_LETTERS letters goes here, with the reason. None so far.
-    const longer: readonly string[] = [];
+    // A status that truly has no word of LABEL_MAX_LETTERS letters goes here, with the reason.
+    // counter: the stance that answers the blow it meets is called what it is in every arena brawler; "parry" names a block.
+    const longer: readonly string[] = ["counter"];
     for (const id of STATUS_IDS) {
       const def = STATUSES[id];
       // One bare word: letters only, written small (the interface puts it in capitals).
