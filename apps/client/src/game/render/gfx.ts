@@ -112,7 +112,7 @@ export function anchorShadersOn(renderer: THREE.WebGLRenderer): void {
 /**
  * Whether a shader material about to be disposed is kept instead, as its source's anchor. three.js keys a shader
  * material's program by a number it gives each distinct source, and gives a new number once the last material with
- * that source is disposed: the program kept for the session (vfx/warm.ts `keepPrograms`) is then never found again,
+ * that source is disposed: the program kept for the session (programs.ts `keepPrograms`) is then never found again,
  * and the next material with the same source compiles it once more. One material a source, compiled and kept for the
  * session, holds the number: a bounded set, one a shader the game has.
  */

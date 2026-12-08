@@ -430,9 +430,9 @@ Build from `light.ts` first. A part of your own goes there too once a second eff
 - **No shader compiles during a fight.** three.js compiles a material's program the first time it is drawn, on the
   main thread, and drops it when the last material using it is disposed; an effect that makes and disposes its
   materials on every use would compile its shaders mid-frame on every cast (that was the freeze on casting code effects).
-  `vfx/warm.ts` plays every effect once at the start of a match on a kit that is never drawn, compiles it in the
-  background (`compileAsync`) and keeps it, and `keepPrograms` keeps every program the renderer has compiled until the
-  match ends. **A new effect, or a new variant of a material (another ray-march step count, a map, `side`, fog), gets a
+  `vfx/warm.ts` plays every effect once at the start of a match on a kit that is never drawn, compiles it without
+  holding the page (`compileInSlices`: in the background where the GPU can, a program at a time where it cannot) and
+  keeps it, and `keepPrograms` keeps every program the renderer has compiled for the session. **A new effect, or a new variant of a material (another ray-march step count, a map, `side`, fog), gets a
   call in `warm.ts`**; check with the program count (`renderer.info.programs`) that casting adds none. The warm-up's
   own lights are removed before it compiles: the number of lights is part of every program's key.
 - Textures drawn on a canvas are made once and shared (`stoneTextures`, `smokeTexture`, `tex()`), never per use.

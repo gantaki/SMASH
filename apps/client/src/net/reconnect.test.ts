@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { RESUME_GRACE_MS } from "@smash/protocol";
-import { SILENCE_MS, SilenceWatch, forgetSeat, loadSeat, reconnectDelay, saveSeat, withinGrace, type SeatStorage } from "./reconnect.ts";
+import {
+  SEAT_ALIVE_MS,
+  SILENCE_MS,
+  SilenceWatch,
+  forgetSeat,
+  loadSeat,
+  reconnectDelay,
+  roomInAnotherTab,
+  saveSeat,
+  withinGrace,
+  type SeatStorage,
+} from "./reconnect.ts";
 
 function memoryStorage(): SeatStorage {
   const m = new Map<string, string>();
@@ -67,5 +78,25 @@ describe("reconnecting to the game server", () => {
     expect(loadSeat("ABCD", now, stores)).toBeNull();
     stores.tab.setItem("smash.seat", "{broken");
     expect(loadSeat("ABCD", now, stores)).toBeNull();
+  });
+
+  it("tells a tab that another tab of the browser is in a room, while that tab says so", () => {
+    const playing = { tab: memoryStorage(), browser: memoryStorage() };
+    const menu = { tab: memoryStorage(), browser: playing.browser };
+    const now = 1_000_000;
+    expect(roomInAnotherTab(now, menu)).toBe(false);
+    saveSeat({ token: "t0k", code: "ABCD" }, now, playing);
+    expect(roomInAnotherTab(now + SEAT_ALIVE_MS, menu)).toBe(true);
+    // The tab in the room is not told about itself.
+    expect(roomInAnotherTab(now, playing)).toBe(false);
+    // A tab starved for half a minute is still in its room; one silent for over a minute is not.
+    expect(roomInAnotherTab(now + 30_000, menu)).toBe(true);
+    expect(roomInAnotherTab(now + 61_000, menu)).toBe(false);
+    // A tab that went away mid-match plays nothing any more.
+    saveSeat({ token: "t0k", code: "ABCD", left: true }, now, playing);
+    expect(roomInAnotherTab(now, menu)).toBe(false);
+    saveSeat({ token: "t0k", code: "ABCD" }, now, playing);
+    forgetSeat("t0k", playing);
+    expect(roomInAnotherTab(now, menu)).toBe(false);
   });
 });

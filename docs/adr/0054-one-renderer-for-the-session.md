@@ -42,11 +42,27 @@ all of them at once (about 150 ms in software).
    menu, preparing without drawing, so it never draws over the demo. It starts once the first demo's models are in
    (they come first), loads its models without taking the roster that `preloadMatchCharacters` gives a match
    (`loadCharacters`), and stops for good, between arenas, as soon as a match starts: a match's own loading screen
-   prepares what it needs.
-6. **Every program is finished on the loading screen** (`finishPrograms` in `vfx/warm.ts`, at the end of
+   prepares what it needs. While another tab of the browser is in a room (`roomInAnotherTab`, read off the seat that
+   tab keeps alive in localStorage, ADR 0055) it begins no arena and waits: every tab of a browser draws through one
+   GPU process, so a menu opened beside a match, or to come back to it, would take the GPU from that match. The title
+   screen does not wait for it meanwhile.
+6. **Every program is finished on the loading screen** (`finishPrograms` in `render/programs.ts`, at the end of
    `GameView.prepare`): its check and its uniforms are done there, not on the first frame that draws with it.
 7. **The menu's cross-fade lays the old fight's last picture over the new one** (`GameView.still`), instead of the old
    fight playing on in a canvas of its own: there is one canvas now. The demo's loop to its next fight fades the same way.
+8. **A compile never freezes the page** (`compileInSlices` in `render/programs.ts`). Where the GPU cannot compile in
+   the background (no `KHR_parallel_shader_compile`: Firefox, Safari, a software renderer), three.js hands it every
+   program of a `compile` at once and the first call that needs one waits for all of them; a warm-up of a whole scene
+   then held the menu for over a minute beside another tab's software-rendered fight. Every warm-up hands out a few
+   programs instead (as many as the GPU readied in 150 ms at the last wait: one where each takes seconds, a few dozen
+   where the GPU is free, so a match's hundreds are not as many turns of the page), waits for those, and lets the page
+   run. Warm-ups going on at once (a match's scene, its effects, each champion's two passes) take their slices in
+   turn, one queue for the page, and the page runs between any two of them: side by side their waits followed one
+   another with nothing between, a freeze of many seconds in a 2v2. A view draws nothing until its own scene is
+   compiled (`sceneCompiled`). Where the extension exists it is `compileAsync`, as before. A menu opened while another tab of
+   the browser is in a room compiles nothing at all (`holdCompiles`, set by `App.tsx`): each program it compiled would
+   be one that tab's match waits behind (one GPU process draws every tab) and seconds this tab is frozen for, so its
+   demo is not drawn until that tab has left its room or this one starts a match.
 
 ## Consequences
 
