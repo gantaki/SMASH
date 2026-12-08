@@ -2117,5 +2117,7 @@ export interface TrainingConfig {
     /** Strafing dummy: its walking speed, m/s (slower than a champion, so it can be learned on). */
     strafeSpeed: number;
     spawn: Vec2Data;
+    /** The ally dummy's post (the range's "Ally"): on the player's side, off the line to the other dummy. */
+    allySpawn: Vec2Data;
   };
 }
