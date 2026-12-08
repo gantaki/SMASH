@@ -118,8 +118,9 @@ goes on while anyone of a team stands. The menu offers them in three ways ([ADR 
   waits longest (no rating yet), draws the teams and an arena every player accepts, shows "match found" for 3 s and
   starts.
 - **Rooms**: made by a player, listed for everyone or private (joined by code or link `/r/CODE`); the host picks the
-  format, arena and bots. Against players a room starts when every seat is taken and everyone is ready; against bots
-  with whoever is in, a bot ally in each empty seat of their team.
+  format, arena and bots. Whoever joins comes in as a spectator and takes a free seat on the team they want (as in a
+  Dota lobby); nobody shuffles the teams. Against players a room starts when every seat is taken and everyone seated
+  is ready; against bots when the host presses Start, a bot ally in each empty seat of their team.
 - **Practice**, offline: against bots in any format (bot allies in the player's team), and the **training range**
   (below).
 

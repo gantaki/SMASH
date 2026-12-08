@@ -360,7 +360,7 @@ export class GameServer {
           return this.error(player, res, res === "room_full" ? "This room is full" : `No room ${code}`);
         }
         this.unqueue(player, false);
-        if (before && before !== res) this.afterLeave(before);
+        if (before && before !== res) this.afterLeave(before, player.id);
         return this.broadcast(res);
       }
       case "pick": {
@@ -378,9 +378,7 @@ export class GameServer {
         });
       case "settings":
         return this.inRoom(player, (room) => {
-          const err = room.setup(player.id, msg);
-          if (!err) return this.broadcast(room);
-          if (err === "too_many") return this.error(player, "too_many", "The players in the room would not fit that format");
+          if (!room.setup(player.id, msg)) return this.broadcast(room);
           this.error(player, "not_host", "Only the host picks what the room plays");
         });
       case "team":
@@ -388,6 +386,12 @@ export class GameServer {
           const res = room.setTeam(player.id, msg.team);
           if (res === "ok") return this.broadcast(room);
           if (res === "team_full") this.error(player, "team_full", "That team is full");
+        });
+      case "start":
+        return this.inRoom(player, (room) => {
+          if (room.start(player.id)) return this.startMatch(room);
+          if (room.hostId !== player.id) return this.error(player, "not_host", "Only the host starts the match");
+          this.error(player, "cannot_start", "Nobody is seated, or a seated player is away");
         });
       case "browse":
         if (msg.on === true) {
@@ -523,9 +527,9 @@ export class GameServer {
     }
   }
 
-  /** The player's team in its room. */
-  private teamOf(room: Room, id: PlayerId): 0 | 1 {
-    return room.players.find((p) => p.id === id)?.team ?? 0;
+  /** The player's team in its room; a spectator's team chat reaches the other spectators (-1). */
+  private teamOf(room: Room, id: PlayerId): 0 | 1 | -1 {
+    return room.players.find((p) => p.id === id)?.team ?? -1;
   }
 
   private startMatch(room: Room): void {
@@ -564,13 +568,15 @@ export class GameServer {
 
   private leaveRoom(player: Player): void {
     const room = this.rooms.leave(player.id);
-    if (room) this.afterLeave(room);
+    if (room) this.afterLeave(room, player.id);
   }
 
   /** Someone left the room: its match stops (a fighter cannot be replaced halfway), the rest are told. */
-  private afterLeave(room: Room): void {
+  private afterLeave(room: Room, leaver: PlayerId): void {
     if (this.found.has(room)) return this.fallThrough(room);
-    this.matches.get(room)?.stop();
+    // A spectator leaving stops nothing.
+    const match = this.matches.get(room);
+    if (match?.slotOf(leaver) !== undefined) match.stop();
     if (!room.isEmpty) this.broadcast(room);
     else {
       this.ended.delete(room);

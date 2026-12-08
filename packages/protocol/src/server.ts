@@ -46,8 +46,11 @@ export interface RoomPlayer {
   rematch: boolean;
   /** Lost its connection: the server holds its seat for this many more milliseconds (as the message left). */
   away?: number;
-  /** Its side: team 0 or 1 (against bots, every player is team 0). A team's seats are its players in list order. */
-  team: 0 | 1;
+  /**
+   * Its side: team 0 or 1 (against bots, every seated player is team 0), or null for a spectator: whoever joins a room
+   * starts there and takes a free seat on a team. A team's seats are its players in list order.
+   */
+  team: 0 | 1 | null;
 }
 
 /**
@@ -129,8 +132,10 @@ export type ClientMessage =
   | ({ t: "ready"; ready: boolean } & RoomSettings)
   /** The host changes what the room plays (a format change takes back everyone's ready). */
   | ({ t: "settings" } & RoomSetup)
-  /** The player moves to the other team, if it has a free seat (a room against players). */
-  | { t: "team"; team: 0 | 1 }
+  /** The player takes a free seat on a team, or goes to the spectators (null). */
+  | { t: "team"; team: 0 | 1 | null }
+  /** The host starts a room against bots with whoever is seated (rooms against players start on everyone's ready). */
+  | { t: "start" }
   /** The menu shows the room list (`on`) or stopped showing it: the server sends `rooms` while it is shown. */
   | { t: "browse"; on: boolean }
   /** Joins the quick-match queue for a match of this team size against players, in one of these arenas (none: any). */
@@ -149,7 +154,7 @@ export type ClientMessage =
   | { t: "rtc"; sdp?: string; candidate?: string; mid?: string };
 
 /** `resume_failed`: no seat is held for that token (the wait is over, or the server restarted). */
-/** `team_full`: the other team has no free seat. `too_many`: the room's players would not fit the format asked for. */
+/** `team_full`: that team has no free seat. `cannot_start`: nobody is seated, or a seated player is away. */
 export type ServerErrorCode =
   | "bad_version"
   | "bad_message"
@@ -159,7 +164,7 @@ export type ServerErrorCode =
   | "not_in_room"
   | "not_host"
   | "team_full"
-  | "too_many"
+  | "cannot_start"
   | "resume_failed";
 
 export type ServerMessage =

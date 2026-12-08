@@ -6,6 +6,7 @@ import { getChampion, isArenaId, isChampionId, playableChampions, type ArenaId, 
 import { pickBots } from "@smash/netcode";
 import {
   DEFAULT_FORMAT,
+  ROOM_SPECTATORS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   isBotDifficulty,
@@ -28,8 +29,8 @@ import {
 } from "@smash/protocol";
 
 export type JoinError = "room_not_found" | "room_full";
-/** Why a host's change was refused: not the host (or a match runs), or the players would not fit the format. */
-export type SetupError = "not_host" | "too_many";
+/** Why a host's change was refused: not the host, or a match runs. */
+export type SetupError = "not_host";
 
 export const isPlayableChampion = (v: unknown): v is ChampionId =>
   typeof v === "string" && isChampionId(v) && getChampion(v).playable;
@@ -84,7 +85,8 @@ export class Room {
       hostName: this.player(this.hostId)?.name ?? "",
       format: { ...this.format },
       arena: this.arena,
-      players: this.players.map((p) => ({ team: p.team, champion: p.champion })),
+      players: this.seated().map((p) => ({ team: p.team as 0 | 1, champion: p.champion })),
+      spectators: this.players.length - this.seated().length,
       playing: this.playing,
     };
   }
@@ -93,17 +95,22 @@ export class Room {
     return this.players.length === 0;
   }
 
-  /** Everyone it can seat is in. */
+  /** Every seat and every spectator's place is taken. */
   get isFull(): boolean {
-    return this.players.length >= seatsOf(this.format);
+    return this.players.length >= seatsOf(this.format) + ROOM_SPECTATORS;
+  }
+
+  /** The players on a team's seat (not spectating). */
+  seated(): RoomPlayer[] {
+    return this.players.filter((p) => p.team !== null);
   }
 
   has(id: PlayerId): boolean {
     return this.players.some((p) => p.id === id);
   }
 
-  /** Players on that team. */
-  onTeam(team: 0 | 1): RoomPlayer[] {
+  /** Players on that team, or the spectators (null). */
+  onTeam(team: 0 | 1 | null): RoomPlayer[] {
     return this.players.filter((p) => p.team === team);
   }
 
@@ -111,16 +118,15 @@ export class Room {
     if (this.has(id)) return null;
     // A match is not joined halfway: whoever comes in waits in the room for the next one (never, while it is full).
     if (this.isFull) return "room_full";
+    // The room's maker takes the first seat; everyone else starts as a spectator and takes a free seat.
     this.players.push({
       id,
       name: sanitizePlayerName(name),
       champion: isPlayableChampion(champion) ? champion : FALLBACK_CHAMPION,
       ready: false,
       rematch: false,
-      team: this.freeTeam(),
+      team: this.players.length === 0 ? 0 : null,
     });
-    // A new player changes the match everyone agreed to.
-    for (const p of this.players) p.ready = false;
     return null;
   }
 
@@ -139,14 +145,18 @@ export class Room {
     return this.awayUntil.has(id);
   }
 
-  /** The player leaves; the next one in becomes the host. Everyone's ready is taken back. */
+  /**
+   * The player leaves; the first seated player (or the first spectator) becomes the host. A seated player leaving takes
+   * back everyone's ready; a spectator leaving changes nothing.
+   */
   remove(id: PlayerId): void {
     const at = this.players.findIndex((p) => p.id === id);
     if (at < 0) return;
     this.awayUntil.delete(id);
-    this.players.splice(at, 1);
-    if (this.hostId === id && this.players[0]) this.hostId = this.players[0].id;
-    for (const p of this.players) p.ready = p.rematch = false;
+    const [gone] = this.players.splice(at, 1);
+    const next = this.seated()[0] ?? this.players[0];
+    if (this.hostId === id && next) this.hostId = next.id;
+    if (gone?.team !== null) for (const p of this.players) p.ready = p.rematch = false;
   }
 
   pick(id: PlayerId, champion: unknown): boolean {
@@ -158,10 +168,10 @@ export class Room {
     return true;
   }
 
-  /** Returns whether everyone is ready now (the match starts). */
+  /** Returns whether everyone seated is ready now (the match starts). A spectator has no ready. */
   setReady(id: PlayerId, ready: boolean, settings: RoomSettings = {}): boolean {
     const p = this.player(id);
-    if (!p || this.playing) return false;
+    if (!p || this.playing || p.team === null) return false;
     p.ready = ready;
     if (id === this.hostId) this.applySettings(settings);
     return this.canStart("ready");
@@ -174,7 +184,6 @@ export class Room {
   setup(id: PlayerId, setup: RoomSetup): SetupError | null {
     if (id !== this.hostId || this.playing) return "not_host";
     const format = isRoomFormat(setup.format) ? { size: setup.format.size, vs: setup.format.vs } : this.format;
-    if (seatsOf(format) < this.players.length) return "too_many";
     const before = JSON.stringify([this.format, this.arena, this.difficulty]);
     if (format.size !== this.format.size || format.vs !== this.format.vs) {
       this.format = format;
@@ -187,23 +196,34 @@ export class Room {
     return null;
   }
 
-  /** The player moves to the other team's last seat; refused against bots, during a match, or with that team full. */
-  setTeam(id: PlayerId, team: 0 | 1): "ok" | "team_full" | "refused" {
+  /**
+   * The player takes the last free seat of a team, or goes to the spectators (null). Refused during a match, for team
+   * 1 against bots, or with that team full. A seat taken or given up takes back everyone's ready.
+   */
+  setTeam(id: PlayerId, team: 0 | 1 | null): "ok" | "team_full" | "refused" {
     const p = this.player(id);
-    if (!p || this.playing || this.format.vs !== "players" || (team !== 0 && team !== 1)) return "refused";
+    if (!p || this.playing || (team !== 0 && team !== 1 && team !== null)) return "refused";
+    if (team === 1 && this.format.vs === "bots") return "refused";
     if (p.team === team) return "ok";
-    if (this.onTeam(team).length >= this.format.size) return "team_full";
+    if (team !== null && this.onTeam(team).length >= this.format.size) return "team_full";
     this.players.splice(this.players.indexOf(p), 1);
     p.team = team;
+    p.ready = false;
     this.players.push(p);
     for (const q of this.players) q.ready = false;
     return "ok";
   }
 
-  /** Returns whether everyone wants a rematch now (the match starts). */
+  /** The host starts a room against bots with whoever is seated. Returns whether it can start. */
+  start(id: PlayerId): boolean {
+    if (id !== this.hostId || this.format.vs !== "bots") return false;
+    return this.canStart(null);
+  }
+
+  /** Returns whether everyone seated wants a rematch now (the match starts). */
   setRematch(id: PlayerId, ready: boolean, champion?: unknown, settings: RoomSettings = {}): boolean {
     const p = this.player(id);
-    if (!p || this.playing || this.matchId === 0) return false;
+    if (!p || this.playing || this.matchId === 0 || p.team === null) return false;
     if (isPlayableChampion(champion)) p.champion = champion;
     p.rematch = ready;
     if (id === this.hostId) this.applySettings(settings);
@@ -212,16 +232,16 @@ export class Room {
 
   /** Everyone is marked ready (a quick match's room, once its splash is over). Returns whether it can start. */
   readyAll(): boolean {
-    for (const p of this.players) p.ready = true;
+    for (const p of this.seated()) p.ready = true;
     return this.canStart("ready");
   }
 
   /**
-   * The next match. Each player plays its seat's slot (a team's players in list order, `slotOfSeat`); bots play every
-   * other slot, with champions none of the players picked.
+   * The next match. Each seated player plays its seat's slot (a team's players in list order, `slotOfSeat`); bots play
+   * every other slot, with champions none of the players picked. Spectators play nothing.
    */
   startMatch(random: () => number, seed: number): MatchPlan {
-    if (this.players.length === 0) throw new Error("A match needs a player");
+    if (this.seated().length === 0) throw new Error("A match needs a player");
     const total = 2 * this.format.size;
     const champions: (ChampionId | null)[] = Array.from({ length: total }, () => null);
     const slots = new Map<PlayerId, number>();
@@ -233,7 +253,7 @@ export class Room {
       });
     }
     const bots = champions.flatMap((c, slot) => (c === null ? [slot] : []));
-    const botChampions = pickBots(this.players.map((p) => p.champion), bots.length, random);
+    const botChampions = pickBots(this.seated().map((p) => p.champion), bots.length, random);
     bots.forEach((slot, i) => (champions[slot] = botChampions[i]!));
     this.matchId++;
     this.playing = true;
@@ -251,28 +271,30 @@ export class Room {
   }
 
   /**
-   * Against players, every seat is taken; against bots, whoever is in is enough (an empty seat on their team is a bot).
+   * Whether the match can start: nobody seated is away, and against players every seat is taken, against bots at least
+   * one (an empty seat on their team is a bot). `flag`: every seated player has said so (null: the host's Start).
    */
-  private canStart(flag: "ready" | "rematch"): boolean {
-    if (this.playing || this.awayUntil.size > 0 || this.players.length === 0) return false;
-    if (this.format.vs === "players" && this.players.length < seatsOf(this.format)) return false;
-    return this.players.every((p) => p[flag]);
+  private canStart(flag: "ready" | "rematch" | null): boolean {
+    const seated = this.seated();
+    if (this.playing || seated.length === 0 || seated.some((p) => this.awayUntil.has(p.id))) return false;
+    if (this.format.vs === "players" && seated.length < seatsOf(this.format)) return false;
+    return flag === null || seated.every((p) => p[flag]);
   }
 
-  /** The team a newcomer sits on: against bots team 0; against players the emptier one, team 0 on a tie. */
-  private freeTeam(): 0 | 1 {
-    if (this.format.vs === "bots") return 0;
-    return this.onTeam(1).length < this.onTeam(0).length ? 1 : 0;
-  }
-
-  /** After a format change: against bots all on team 0; against players they stay put if the teams fit, or alternate. */
+  /**
+   * After a format change, the seated players keep their places where they fit: against bots all on team 0, against
+   * players on their own team (alternating, when the teams do not fit); whoever has no seat left goes to the spectators.
+   */
   private reseat(): void {
-    if (this.format.vs === "bots") {
-      for (const p of this.players) p.team = 0;
-      return;
+    const seated = this.seated();
+    if (this.format.vs === "bots") seated.forEach((p, i) => (p.team = i < this.format.size ? 0 : null));
+    else {
+      const fits = this.onTeam(0).length <= this.format.size && this.onTeam(1).length <= this.format.size;
+      if (!fits) seated.forEach((p, i) => (p.team = (i % 2) as 0 | 1));
+      for (const team of [0, 1] as const) this.onTeam(team).forEach((p, i) => i >= this.format.size && (p.team = null));
     }
-    if (this.onTeam(0).length <= this.format.size && this.onTeam(1).length <= this.format.size) return;
-    this.players.forEach((p, i) => (p.team = (i % 2) as 0 | 1));
+    // Spectators go after the seated, in the order they came.
+    this.players.sort((a, b) => Number(a.team === null) - Number(b.team === null));
   }
 
   private applySettings(settings: RoomSettings): void {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ARENA_IDS } from "@smash/content";
 import {
   ROOM_NAME_MAX_LENGTH,
+  freeTeamOf,
   formatOfMode,
   isRoomFormat,
   pickMatchArena,
@@ -9,6 +10,7 @@ import {
   sanitizeRoomName,
   seatsOf,
   slotOfSeat,
+  teamSeatsOf,
 } from "./index.ts";
 
 describe("lobby", () => {
@@ -46,5 +48,15 @@ describe("lobby", () => {
     expect(pickMatchArena(apart, () => 0)).toBe("forge");
     expect(pickMatchArena(apart, () => 0.99)).toBe("press");
     expect(ARENA_IDS).toContain(pickMatchArena([], () => 0.5));
+  });
+
+  it("find the team with a free seat, the emptier first", () => {
+    const duel = { size: 1, vs: "players" } as const;
+    expect(freeTeamOf(duel, [{ team: 0 }, { team: null }])).toBe(1);
+    expect(freeTeamOf(duel, [{ team: 0 }, { team: 1 }, { team: null }])).toBeNull();
+    expect(freeTeamOf({ size: 3, vs: "players" }, [])).toBe(0);
+    expect(freeTeamOf({ size: 2, vs: "bots" }, [{ team: 0 }])).toBe(0);
+    expect(freeTeamOf({ size: 2, vs: "bots" }, [{ team: 0 }, { team: 0 }])).toBeNull();
+    expect(teamSeatsOf({ size: 3, vs: "bots" }, 1)).toBe(0);
   });
 });

@@ -19,14 +19,20 @@ a room that seats more than two, knows its teams, and can be found.
    (`packages/protocol/src/lobby.ts`). Against players it seats both teams (`2 × size`); against bots one team
    (`size`), every player on team 0. A player has a `team`, and a team's seats are its players in the room's order;
    seat *i* of team *t* plays slot `2i + t` (`slotOfSeat`), as the sim alternates teams by slot.
+   **Spectators**: a player's `team` may be `null`. Whoever joins a room comes in as a spectator and takes a free
+   seat on a team themselves (`team`), or gives their seat up the same way, as in a Dota lobby; the room's maker sits on
+   team 0. A room holds its seats and `ROOM_SPECTATORS` (6) more. Spectators are not in the match: they stay in the
+   lobby, chat on a channel of their own (`-1` to `chatReaches`), and their leaving stops nothing.
 2. **Bots are named by slot.** A match's config lists the slots bots play (`OnlineMatchConfig.bots`); bots fill every
    slot no player sits in, with champions none of the players picked (`pickBots`). The P2P rooms keep their two modes
    (`mode`, co-op's odd slots are bots); `isBotSlot` reads either.
-3. **When a match starts.** Against players: every seat taken and everyone ready. Against bots: whoever is in, all
-   ready; an empty seat on their team is a bot ally. A player moves to the other team while it has a free seat
-   (`team`). The host changes the room with `settings` (format, arena, bots, name, listed or private); a change of
-   format, arena or bots takes back everyone's ready, and a new format seats everyone again (all on team 0 against
-   bots; against players they stay if the teams fit, else alternate). A format the players would not fit is refused.
+3. **When a match starts.** Against players: every seat taken and everyone seated ready. Against bots: the host
+   presses Start (`start`) with at least one player seated; an empty seat on their team is a bot ally (no ready
+   there: the others are the host's guests). Nobody seated may be away. Taking or giving up a seat takes back
+   everyone's ready, a spectator coming or going does not. The host changes the room with `settings` (format, arena,
+   bots, name, listed or private); a change of format, arena or bots takes back everyone's ready, and a new format
+   seats everyone again: against bots the first `size` seated on team 0, against players each stays on their team if
+   it fits, else they alternate; whoever no longer fits becomes a spectator.
 4. **The list.** Public rooms are listed, private ones only joined by code. A player who opens the list (`browse`)
    is sent the rooms (`rooms`, newest first, at most 100) and the numbers (`lobby`: players online, searching by team
    size, rooms) and gets them again whenever they change, at most every `LIST_PUSH_MS` (500 ms), and only while
@@ -44,4 +50,5 @@ a room that seats more than two, knows its teams, and can be found.
 - The menu can offer every format against players and against bots online, and 3v3 offline with the same sim.
 - With few players, three queues split them three ways; the menu shows how many search each size so a player can
   pick the busy one. Matching rules (rating, region, parties) are not decided.
-- Seats are by team, not by a chosen place in it; the host cannot yet move other players or shuffle the teams.
+- Seats are by team, not by a chosen place in it; the host cannot move other players or shuffle the teams (the
+  owner: players sit where they want). Spectators see the lobby, not the fight: watching a match live is not built.

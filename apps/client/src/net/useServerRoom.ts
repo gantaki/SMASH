@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isArenaId, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
-import { formatOfMode, isBotDifficulty, isRoomCode, sanitizeChatPacket, type ChatPacket, type OnlineMode, type RoomFormat, type RoomState, type ServerMessage } from "@smash/protocol";
+import { formatOfMode, freeTeamOf, isBotDifficulty, isRoomCode, sanitizeChatPacket, type ChatPacket, type OnlineMode, type RoomFormat, type RoomState, type ServerMessage } from "@smash/protocol";
 import { tKey } from "../i18n/t.ts";
 import type { ActiveOnlineMatch } from "./p2p.ts";
 import { EMPTY_REMATCH, isPlayableChampionId, type RematchState } from "./rematch.ts";
@@ -130,6 +130,11 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     roomRef.current = room;
     const mine = room.players.find((p) => p.id === myId);
     if (!mine) return;
+    // This lobby has no spectators' list yet: a newcomer takes the free seat at once.
+    if (mine.team === null && !room.playing) {
+      const team = freeTeamOf(room.format, room.players);
+      if (team !== null) connRef.current?.send({ t: "team", team });
+    }
     const other = room.players.find((p) => p.id !== myId) ?? null;
     if (codeRef.current !== room.code) {
       setCode(room.code);
@@ -431,7 +436,14 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
 
   const setReady = useCallback((ready: boolean) => {
     setMe({ ...meRef.current, ready });
-    connRef.current?.send({ t: "ready", ready, arena: arenaRef.current, difficulty: difficultyRef.current });
+    const conn = connRef.current;
+    conn?.send({ t: "ready", ready, arena: arenaRef.current, difficulty: difficultyRef.current });
+    // Against bots the host starts the match: this lobby's ready stands for its Start.
+    const room = roomRef.current;
+    if (ready && room?.format.vs === "bots" && room.hostId === playerIdRef.current) {
+      conn?.send({ t: "settings", arena: arenaRef.current, difficulty: difficultyRef.current });
+      conn?.send({ t: "start" });
+    }
   }, []);
 
   const setRematch = useCallback(

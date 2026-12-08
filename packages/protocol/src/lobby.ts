@@ -24,8 +24,22 @@ export const DEFAULT_FORMAT: RoomFormat = { size: 1, vs: "players" };
 export const isRoomFormat = (v: unknown): v is RoomFormat =>
   typeof v === "object" && v !== null && isTeamSize((v as RoomFormat).size) && isOpponents((v as RoomFormat).vs);
 
+/** Spectators a room holds besides its seats: newcomers wait there for a seat. */
+export const ROOM_SPECTATORS = 6;
+
 /** How many people a room of this format seats: both teams against players, one team against bots. */
 export const seatsOf = (f: RoomFormat): number => (f.vs === "players" ? 2 * f.size : f.size);
+
+/** How many seats a team has in this format: against bots, team 1 is all bots. */
+export const teamSeatsOf = (f: RoomFormat, team: 0 | 1): number => (team === 1 && f.vs === "bots" ? 0 : f.size);
+
+/** The team with a free seat that has fewer players (team 0 on a tie), or null when every seat is taken. */
+export function freeTeamOf(f: RoomFormat, players: readonly { team: 0 | 1 | null }[]): 0 | 1 | null {
+  const count = (team: 0 | 1) => players.filter((p) => p.team === team).length;
+  const room = ([0, 1] as const).filter((team) => count(team) < teamSeatsOf(f, team));
+  if (room.length === 0) return null;
+  return room.reduce((best, team) => (count(team) < count(best) ? team : best));
+}
 
 /** The P2P rooms' two modes as formats: a duel is 1v1 against a player, co-op the two of them against two bots. */
 export const formatOfMode = (mode: OnlineMode): RoomFormat => (mode === "coop" ? { size: 2, vs: "bots" } : { size: 1, vs: "players" });
@@ -55,8 +69,10 @@ export interface RoomSummary {
   hostName: string;
   format: RoomFormat;
   arena: ArenaId;
-  /** Who sits where: each player's team and champion, in seat order. */
+  /** Who sits where: each seated player's team and champion, in seat order. */
   players: { team: 0 | 1; champion: ChampionId }[];
+  /** People watching, waiting for a seat. */
+  spectators: number;
   /** A match is being played: the room cannot be joined until it is over. */
   playing: boolean;
 }

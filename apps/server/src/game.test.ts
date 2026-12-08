@@ -131,6 +131,7 @@ const startDuel = () => {
   a.say({ t: "create", champion: "pyra", format: { size: 1, vs: "players" } });
   const code = a.last("room")!.room.code;
   b.say({ t: "join", code, champion: "grakk" });
+  b.say({ t: "team", team: 1 });
   a.say({ t: "ready", ready: true, arena: "classic" });
   b.say({ t: "ready", ready: true });
   return { ...ctx, code };
@@ -435,6 +436,7 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
     const { server, a, b, time } = setup();
     a.say({ t: "create", champion: "pyra", format: { size: 1, vs: "players" } });
     b.say({ t: "join", code: a.last("room")!.room.code, champion: "grakk" });
+    b.say({ t: "team", team: 1 });
     b.say({ t: "ready", ready: true });
     a.drop();
     b.say({ t: "ready", ready: true });
@@ -485,6 +487,9 @@ describe("game server: rooms of every format, the list and the quick match", () 
     const code = host!.last("room")!.room.code;
     const champs = ["grakk", "lune", "cairn", "gochu", "tally"] as const;
     rest.forEach((c, i) => c.say({ t: "join", code, champion: champs[i]! }));
+    // Everyone comes in as a spectator and takes a seat.
+    expect(host!.last("room")!.room.players.map((p) => p.team)).toEqual([0, null, null, null, null, null]);
+    rest.forEach((c, i) => c.say({ t: "team", team: ((i + 1) % 2) as 0 | 1 }));
     expect(host!.last("room")!.room.players.map((p) => p.team)).toEqual([0, 1, 0, 1, 0, 1]);
     for (const c of all) c.say({ t: "ready", ready: true });
     expect(server.matchCount).toBe(1);
@@ -501,22 +506,52 @@ describe("game server: rooms of every format, the list and the quick match", () 
     a.say({ t: "team", team: 1 });
     b.say({ t: "team", team: 1 });
     expect(a.last("room")!.room.players.map((p) => p.team)).toEqual([1, 1]);
+    // A smaller format splits them, and the one left over watches.
     a.say({ t: "settings", format: { size: 1, vs: "players" } });
     expect(a.last("room")!.room.players.map((p) => p.team)).toEqual([0, 1]);
     b.say({ t: "team", team: 0 });
     expect(b.last("error")?.code).toBe("team_full");
+    b.say({ t: "team", team: null });
+    expect(a.last("room")!.room.players.map((p) => p.team)).toEqual([0, null]);
   });
 
-  it("lets only the host change the room, and refuses a format the players would not fit", () => {
+  it("lets only the host change the room; a format with fewer seats sends the overflow to the spectators", () => {
     const { a, b } = setup();
     a.say({ t: "create", champion: "pyra", format: { size: 1, vs: "players" } });
     b.say({ t: "join", code: a.last("room")!.room.code, champion: "grakk" });
+    b.say({ t: "team", team: 1 });
     b.say({ t: "settings", arena: "forge" });
     expect(b.last("error")?.code).toBe("not_host");
     a.say({ t: "settings", format: { size: 1, vs: "bots" } });
-    expect(a.last("error")?.code).toBe("too_many");
+    expect(a.last("room")!.room.players.map((p) => p.team)).toEqual([0, null]);
     a.say({ t: "settings", arena: "forge", difficulty: "hard" });
     expect(b.last("room")!.room).toMatchObject({ arena: "forge", difficulty: "hard" });
+  });
+
+  it("starts a match against bots on the host's Start, the spectators watching from outside it", () => {
+    const { server, a, b } = setup();
+    a.say({ t: "create", champion: "pyra", format: { size: 2, vs: "bots" } });
+    b.say({ t: "join", code: a.last("room")!.room.code, champion: "grakk" });
+    b.say({ t: "start" });
+    expect(b.last("error")?.code).toBe("not_host");
+    a.say({ t: "start" });
+    expect(server.matchCount).toBe(1);
+    expect(a.last("matchStart")).toMatchObject({ bots: [1, 2, 3] });
+    expect(a.slot).toBe(0);
+    // A spectator leaving stops nothing.
+    b.say({ t: "leave" });
+    expect(server.matchCount).toBe(1);
+  });
+
+  it("refuses Start against players: their match waits for everyone ready", () => {
+    const { server, a, b } = setup();
+    a.say({ t: "create", champion: "pyra", format: { size: 1, vs: "players" } });
+    a.say({ t: "start" });
+    expect(a.last("error")?.code).toBe("cannot_start");
+    a.say({ t: "settings", format: { size: 1, vs: "bots" } });
+    b.say({ t: "join", code: a.last("room")!.room.code, champion: "grakk" });
+    expect(b.last("room")!.room.players.map((p) => p.team)).toEqual([0, null]);
+    expect(server.matchCount).toBe(0);
   });
 
   it("sends the public rooms and the numbers to whoever browses, and again when they change", () => {
