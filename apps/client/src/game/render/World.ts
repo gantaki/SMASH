@@ -146,7 +146,8 @@ const CHASM = 7.6;
 
 /** A toon material that can glow (a bumper's band, a lit powder barrel). */
 function glowing(color: THREE.ColorRepresentation, emissive: THREE.ColorRepresentation, intensity: number): THREE.MeshToonMaterial {
-  const m = toon(color);
+  // Read against the arena, not part of it: it keeps its colour when the stage is toned down.
+  const m = toon(color, null, "thing", false);
   m.emissive.set(emissive);
   m.emissiveIntensity = intensity;
   return m;
@@ -320,7 +321,7 @@ export class World {
     add(this.pedestal);
 
     // Until the model loads (or if it fails), a plain crystal stands in.
-    const crystal = toon(0x8aa4ff);
+    const crystal = toon(0x8aa4ff, null, "thing", false);
     crystal.emissive.set(0x3a50ff);
     const placeholder = new THREE.Mesh(G.oct, crystal);
     placeholder.scale.set(0.6, 0.85, 0.6);

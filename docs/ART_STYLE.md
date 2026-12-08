@@ -262,6 +262,11 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   darker and greyer than his moss (`IVY_TINT` in `render/Ivy.ts`), and it grows on walls and the fence, where nobody
   stands, never on the floor a champion is read against. The Stone Arena's hedges are the same green, as quiet
   (`LEAF_SIDE`, `LEAF_TOP` in `render/Hedge.ts`), and stand in stone planters, never on the bare paving.
+- **The stage is toned down under the champions.** Whatever the drawings and colours, everything the arena is built
+  of (floor, walls, rim, scenery, a scene's houses) is laid down a little greyer and a little darker than drawn: the
+  look's `tone` (`render/arenaLook.ts`; by default 72% of its colour and 88% of its light), applied in the stage's
+  toon material (`toon()` in `render/toon.ts`). What is read against the arena keeps its colour: the champions and
+  their companions, effects, the orb, the powder barrels and bumpers, the training stake (`toon(…, stage = false)`).
 - **Lit tops are the lightest face.** From the game camera most of what shows is tops: a wall's cap is its light
   face, its sides step down into shadow. A dark top on a light floor reads as a hole.
 - **The floor is for gameplay.** Telegraphs, rifts, surfaces and shadows are drawn on it, so the paving stays
