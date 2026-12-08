@@ -288,6 +288,13 @@ then the subject. What each subject has to say, or the result cannot be used:
 Post-processing: cutouts are resized, their fully transparent pixels given the ink colour (#2e1519, so a mip level
 never fringes pale) and saved as WebP quality 88–90 with alpha quality 95; opaque ones as WebP quality 82–86.
 
+## Arena stills
+
+`arena-thumbs/<arenaId>.webp` (480×270, WebP): what the menu's arena pickers show (`ARENA_THUMBS` in
+`apps/client/src/ui/art.ts`, held by `art.test.ts`). Not drawn: a screenshot of the arena's demo fight behind the menu,
+the camera from above, the menu hidden, cropped to 16:9 round the middle of the floor and scaled down. Take a new one
+when an arena's look changes; a new arena needs one before the test passes.
+
 ## Post-processing
 
 - Portraits: alpha below 16/255 set to zero (the model leaves a faint haze around a cutout), saved as WebP quality 90 with alpha. No drop shadow is added in the client either: a soft dark halo around an inked cutout reads as a bad key.

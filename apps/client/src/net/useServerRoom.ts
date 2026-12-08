@@ -1,21 +1,40 @@
-// React hook for a room on the authoritative game server (ADR 0051): the same handle as useOnlineRoom's P2P room, so
-// the lobby, the end screen and the game do not know which one they have. The server keeps the room and runs the
-// match; this hook mirrors the room it reports and hands the match's connection (serverLink.ts) to the game.
+// React hook for the authoritative game server (ADR 0051, ADR 0057): the same handle as useOnlineRoom's P2P room, so
+// the end screen and the game do not know which one they have, and beside it the lobby (serverLobby.ts): the numbers,
+// the room list, the room with its seats and spectators, the quick-match queue. One connection carries all of it: it is
+// opened while the menu shows, kept through a room and its matches, and left only on an error or when the page goes.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isArenaId, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
-import { formatOfMode, freeTeamOf, isBotDifficulty, isRoomCode, sanitizeChatPacket, type ChatPacket, type OnlineMode, type RoomFormat, type RoomState, type ServerMessage } from "@smash/protocol";
+import {
+  RESUME_GRACE_MS,
+  isBotDifficulty,
+  isRoomCode,
+  sanitizeChatPacket,
+  type ChatPacket,
+  type LobbyStats,
+  type OnlineMode,
+  type PlayerId,
+  type RoomFormat,
+  type RoomSetup,
+  type RoomState,
+  type RoomSummary,
+  type ServerMessage,
+  type TeamSize,
+} from "@smash/protocol";
 import { tKey } from "../i18n/t.ts";
 import type { ActiveOnlineMatch } from "./p2p.ts";
+import { cleanName, loadName, saveName } from "./playerName.ts";
 import { EMPTY_REMATCH, isPlayableChampionId, type RematchState } from "./rematch.ts";
-import { RESUME_GRACE_MS } from "@smash/protocol";
 import { forgetSeat, loadSeat, saveSeat } from "./reconnect.ts";
 import { runningTimeout } from "./runningTimeout.ts";
+import type { QueueState, ServerLobby } from "./serverLobby.ts";
 import { SERVER_PEER_ID, ServerConnection, gameServerUrl } from "./serverLink.ts";
-import { codeFromUrl, type OnlineRoomHandle, type OnlinePlayer, type OnlineStatus, type RoomError } from "./useOnlineRoom.ts";
+import { codeFromUrl, type ChatListener, type OnlineRoomHandle, type OnlinePlayer, type OnlineStatus, type RoomError } from "./useOnlineRoom.ts";
 
 /** Waiting longer than this for the server's welcome, in time the page ran, counts as not reaching it. */
 const CONNECT_TIMEOUT_MS = 8000;
+/** The menu tries a server it could not reach, or lost, again after this long. */
+const LOBBY_RETRY_MS = 5000;
 
 function resolveServerUrl(): string {
   return gameServerUrl({
@@ -26,10 +45,7 @@ function resolveServerUrl(): string {
   });
 }
 
-/**
- * The menu's two online modes as the server's formats (ADR 0057): what this lobby can show until the menu picks formats
- * of its own. A room against bots reads as co-op, one against players as a duel.
- */
+/** A room against bots reads as co-op to what knows only the P2P rooms' two modes, one against players as a duel. */
 const modeOfFormat = (f: RoomFormat): OnlineMode => (f.vs === "bots" ? "coop" : "duel");
 
 function errorOf(msg: Extract<ServerMessage, { t: "error" }>, code: string | null): RoomError {
@@ -42,6 +58,10 @@ function errorOf(msg: Extract<ServerMessage, { t: "error" }>, code: string | nul
       return { text: tKey("The game server has been updated: reload the page.") };
     case "resume_failed":
       return { text: tKey("That match is no longer waiting for you.") };
+    case "team_full":
+      return { text: tKey("That team is full.") };
+    case "room_playing":
+      return { text: tKey("This room is in a match: wait for it to end.") };
     default:
       return { text: tKey("Network error: {{msg}}"), vars: { msg: msg.message } };
   }
@@ -58,19 +78,14 @@ function useRoomState<T>(initial: T) {
   return [value, publish, current] as const;
 }
 
-export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "classic", difficulty: BotDifficulty = "normal"): OnlineRoomHandle {
-  const arenaRef = useRef(arena);
-  arenaRef.current = arena;
-  const difficultyRef = useRef(difficulty);
-  difficultyRef.current = difficulty;
-  const [name] = useState(() => `Player${Math.floor(Math.random() * 900 + 100)}`);
-  const [mode, setModeState, modeRef] = useRoomState<OnlineMode>("duel");
+export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "classic", _difficulty: BotDifficulty = "normal"): OnlineRoomHandle {
+  const [mode, setModeState] = useState<OnlineMode>("duel");
   const [code, setCode, codeRef] = useRoomState<string | null>(null);
   const [status, setStatus, statusRef] = useRoomState<OnlineStatus>("idle");
   const [role, setRole] = useState<"host" | "guest" | null>(null);
   const [pingMs, setPingMs] = useState<number | null>(null);
-  const [me, setMe, meRef] = useRoomState<{ name: string; champion: ChampionId; ready: boolean }>({ name, champion: initialChampion, ready: false });
-  const [opponent, setOpponent, opponentRef] = useRoomState<OnlinePlayer | null>(null);
+  const [me, setMe, meRef] = useRoomState<{ name: string; champion: ChampionId; ready: boolean }>({ name: loadName(), champion: initialChampion, ready: false });
+  const [opponent, setOpponent] = useState<OnlinePlayer | null>(null);
   const [activeMatch, setActiveMatch, activeMatchRef] = useRoomState<ActiveOnlineMatch | null>(null);
   const [rematchState, setRematchState, rematchRef] = useRoomState<RematchState>(EMPTY_REMATCH);
   const [error, setError] = useState<RoomError | null>(null);
@@ -83,12 +98,28 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
    * hold: the menu offers to go back to it until `until` (performance.now(), ms).
    */
   const [returnSeat, setReturnSeat] = useState<{ code: string; until: number } | null>(null);
+  // The lobby (serverLobby.ts).
+  const [up, setUp] = useState(false);
+  const [down, setDown] = useState(false);
+  const [stats, setStats] = useState<LobbyStats | null>(null);
+  const [rooms, setRooms] = useState<readonly RoomSummary[]>([]);
+  const [room, setRoom] = useState<RoomState | null>(null);
+  const [myId, setMyId] = useState<PlayerId | null>(null);
+  const [queue, setQueue, queueRef] = useRoomState<QueueState | null>(null);
+  const [foundUntil, setFoundUntil] = useState<number | null>(null);
 
   const connRef = useRef<ServerConnection | null>(null);
+  /** The connection's welcome has come: messages can be sent on it. */
+  const welcomedRef = useRef(false);
   const playerIdRef = useRef<string | null>(null);
   const roomRef = useRef<RoomState | null>(null);
+  /** The players seated when the match started: one of them gone means the match is over for everyone. */
+  const matchSeatsRef = useRef<readonly PlayerId[]>([]);
+  const browsingRef = useRef(false);
+  const retryRef = useRef(0);
+  const lobbyRef = useRef<() => void>(() => {});
   const pingListenerRef = useRef<((ms: number | null) => void) | null>(null);
-  const chatListenerRef = useRef<((packet: ChatPacket, from: string) => void) | null>(null);
+  const chatListenerRef = useRef<ChatListener | null>(null);
 
   const clearPing = useCallback(() => {
     setPingMs(null);
@@ -97,77 +128,89 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
 
   const resetRoom = useCallback(() => {
     roomRef.current = null;
+    matchSeatsRef.current = [];
+    setRoom(null);
     setCode(null);
     setStatus("idle");
     setRole(null);
-    clearPing();
     setOpponent(null);
     setActiveMatch(null);
     setRematchState(EMPTY_REMATCH);
     setHeld(false);
+    setFoundUntil(null);
     setMe({ ...meRef.current, ready: false });
-  }, [clearPing]);
+  }, []);
 
   const teardown = useCallback(
     (resetUrl: boolean) => {
       const conn = connRef.current;
       connRef.current = null;
+      welcomedRef.current = false;
       playerIdRef.current = null;
+      setMyId(null);
+      setUp(false);
       // Left on purpose (or for another room): this seat is not offered again.
       if (conn?.token) forgetSeat(conn.token);
       conn?.close();
       setReconnecting(false);
+      setQueue(null);
+      clearPing();
       resetRoom();
       if (resetUrl && location.pathname.startsWith("/r/")) history.replaceState(null, "", "/");
     },
-    [resetRoom],
+    [clearPing, resetRoom],
   );
 
   /** The room as the server reports it: who is in it, their picks and flags, and whether a match runs. */
-  const applyRoom = useCallback((room: RoomState) => {
-    const myId = playerIdRef.current;
-    const prev = roomRef.current;
-    roomRef.current = room;
-    const mine = room.players.find((p) => p.id === myId);
+  const applyRoom = useCallback((next: RoomState) => {
+    const id = playerIdRef.current;
+    roomRef.current = next;
+    setRoom(next);
+    const mine = next.players.find((p) => p.id === id);
     if (!mine) return;
-    // This lobby has no spectators' list yet: a newcomer takes the free seat at once.
-    if (mine.team === null && !room.playing) {
-      const team = freeTeamOf(room.format, room.players);
-      if (team !== null) connRef.current?.send({ t: "team", team });
-    }
-    const other = room.players.find((p) => p.id !== myId) ?? null;
-    if (codeRef.current !== room.code) {
-      setCode(room.code);
-      history.replaceState(null, "", `/r/${room.code}`);
+    setQueue(null);
+    if (codeRef.current !== next.code) {
+      setCode(next.code);
+      history.replaceState(null, "", `/r/${next.code}`);
     }
     // Kept for a reload, a tab the browser discarded or one closed and opened again to take the seat back.
     const token = connRef.current?.token;
-    if (token) saveSeat({ token, code: room.code });
-    if (!room.playing) setHeld(false);
-    setRole(room.hostId === myId ? "host" : "guest");
-    setModeState(modeOfFormat(room.format));
+    if (token) saveSeat({ token, code: next.code });
+    if (!next.playing) setHeld(false);
+    setRole(next.hostId === id ? "host" : "guest");
+    setModeState(modeOfFormat(next.format));
     setMe({ ...meRef.current, champion: mine.champion, ready: mine.ready });
-    setOpponent(other && {
-      id: other.id,
-      name: other.name,
-      champion: other.champion,
-      ready: other.ready,
+    // The others who play: the one first away, else the first of them, is what the banners and the end screen name.
+    const others = next.players.filter((p) => p.id !== id && p.team !== null);
+    const shown = others.find((p) => typeof p.away === "number") ?? others[0] ?? null;
+    setOpponent(shown && {
+      id: shown.id,
+      name: shown.name,
+      champion: shown.champion,
+      ready: shown.ready,
       // The server holds its seat this much longer: counted down on our own clock.
-      ...(typeof other.away === "number" ? { awayUntil: performance.now() + other.away } : {}),
+      ...(typeof shown.away === "number" ? { awayUntil: performance.now() + shown.away } : {}),
     });
-    if (other) setStatus("connected");
-    else if (prev && prev.players.length > 1) {
-      // The other player left: a match in progress cannot go on (the server has stopped it).
+    const match = activeMatchRef.current;
+    // Somebody who played the match left the room: the server has stopped it, and it cannot go on.
+    const gone = match !== null && matchSeatsRef.current.some((p) => !next.players.some((q) => q.id === p));
+    if (gone) {
       setStatus("disconnected");
       clearPing();
-    } else if (statusRef.current !== "disconnected") setStatus("waiting");
+    } else if (statusRef.current !== "disconnected") setStatus("connected");
+    const seated = next.players.filter((p) => p.team !== null);
+    const othersAsk = seated.filter((p) => p.id !== id);
     // A rematch asked for while the server was still closing the match (it ignores it then) is asked again.
-    const match = activeMatchRef.current;
-    if (!room.playing && match && match.matchId === room.matchId && rematchRef.current.mine && !mine.rematch && other) {
-      connRef.current?.send({ t: "rematch", ready: true, champion: meRef.current.champion, arena: arenaRef.current, difficulty: difficultyRef.current });
+    if (!next.playing && match && match.matchId === next.matchId && rematchRef.current.mine && !mine.rematch && othersAsk.length > 0) {
+      connRef.current?.send({ t: "rematch", ready: true, champion: meRef.current.champion });
     }
-    setRematchState({ mine: rematchRef.current.mine || mine.rematch, theirs: other?.rematch ?? false });
-    if (!other) setRematchState(EMPTY_REMATCH);
+    const mineAsks = rematchRef.current.mine || mine.rematch;
+    setRematchState({
+      mine: mineAsks,
+      theirs: othersAsk.length > 0 && othersAsk.every((p) => p.rematch),
+      asking: seated.filter((p) => p.rematch || (p.id === id && mineAsks)).length,
+      seated: seated.length,
+    });
   }, [clearPing]);
 
   const onMessage = useCallback(
@@ -178,18 +221,36 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
           setError(null);
           return applyRoom(msg.room);
         case "left":
+          // Out of the room (a quick match called off): the address no longer names it.
+          if (location.pathname.startsWith("/r/")) history.replaceState(null, "", "/");
           return resetRoom();
+        case "rooms":
+          return setRooms(Array.isArray(msg.rooms) ? msg.rooms : []);
+        case "lobby":
+          return setStats(msg.stats);
+        case "queue":
+          if (!msg.queued || !msg.size) return setQueue(null);
+          // Put back after a match called off: the search goes on from when it began.
+          setQueue(queueRef.current?.size === msg.size ? queueRef.current : { size: msg.size, since: performance.now() });
+          return;
+        case "matchFound":
+          setQueue(null);
+          setFoundUntil(performance.now() + Math.max(0, msg.inMs));
+          return;
         case "matchStart": {
           const { t: _t, slot, ...cfg } = msg;
-          // The server names the bots' slots: a match with bots is co-op to this lobby.
-          const mode: OnlineMode = cfg.bots && cfg.bots.length > 0 ? "coop" : "duel";
+          // The server names the bots' slots: a match with bots is co-op to what knows only the two P2P modes.
+          const matchMode: OnlineMode = cfg.bots && cfg.bots.length > 0 ? "coop" : "duel";
           if (!Array.isArray(cfg.champions) || !cfg.champions.every(isPlayableChampionId) || !Number.isInteger(slot)) return;
+          matchSeatsRef.current = roomRef.current?.players.filter((p) => p.team !== null).map((p) => p.id) ?? [];
+          setFoundUntil(null);
           setRematchState(EMPTY_REMATCH);
           setHeld(false);
+          setStatus("connected");
           setMe({ ...meRef.current, ready: false });
           setActiveMatch({
             ...cfg,
-            mode,
+            mode: matchMode,
             arena: cfg.arena && isArenaId(cfg.arena) ? cfg.arena : "classic",
             difficulty: isBotDifficulty(cfg.difficulty) ? cfg.difficulty : "normal",
             // The server is the host: every player predicts its own champion and follows the server's snapshots.
@@ -205,16 +266,22 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
           return;
         case "chat": {
           const packet = sanitizeChatPacket(msg);
-          if (packet) chatListenerRef.current?.(packet, msg.from);
+          const team = msg.team === 0 || msg.team === 1 || msg.team === -1 ? msg.team : undefined;
+          if (packet) chatListenerRef.current?.(packet, msg.from, team);
           return;
         }
         case "error": {
           const err = errorOf(msg, codeRef.current);
           setError(err);
-          // A room that could not be joined leaves nothing behind.
-          if (msg.code === "room_not_found" || msg.code === "room_full" || msg.code === "bad_version" || msg.code === "resume_failed") {
-            teardown(msg.code !== "bad_version");
-          }
+          // A room that could not be joined leaves the address; a server too new for this page leaves the connection.
+          if (msg.code === "room_not_found" || msg.code === "room_full" || msg.code === "room_playing") {
+            if (!roomRef.current) {
+              setStatus("idle");
+              setCode(null);
+              if (location.pathname.startsWith("/r/")) history.replaceState(null, "", "/");
+            }
+          } else if (msg.code === "bad_version") teardown(false);
+          else if (msg.code === "resume_failed") teardown(true);
           return;
         }
         default:
@@ -232,29 +299,41 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   /**
    * Opens a connection to the server and, once it has welcomed us, says what we came for. `resume`: a seat kept in
    * storage (reconnect.ts), taken back if the server still holds it (`first` is then not needed; it runs if refused).
+   * `quiet`: only the lobby's numbers were wanted, so failing to reach the server is no error to show.
    */
   const connect = useCallback(
-    (first: (conn: ServerConnection) => void, pendingCode: string | null, resume?: { token: string; otherTab: boolean; fallback: boolean }) => {
-      setReturnSeat(null);
+    (first: (conn: ServerConnection) => void, resume?: { token: string; otherTab: boolean; fallback: boolean }, quiet = false) => {
+      window.clearTimeout(retryRef.current);
       teardown(false);
-      setError(null);
-      setStatus("waiting");
-      setCode(pendingCode);
       let welcomed = false;
       let cancelTimeout = () => {};
+      const retryLater = () => {
+        if (browsingRef.current) retryRef.current = window.setTimeout(() => lobbyRef.current(), LOBBY_RETRY_MS);
+      };
+      const opened = (playerId: string) => {
+        welcomed = true;
+        welcomedRef.current = true;
+        cancelTimeout();
+        playerIdRef.current = playerId;
+        setMyId(playerId);
+        setUp(true);
+        setDown(false);
+        if (browsingRef.current) conn.send({ t: "browse", on: true });
+      };
+      const unreachable = () => {
+        setDown(true);
+        if (!quiet) setError({ text: tKey("Could not reach the game server. Try again in a minute.") });
+        retryLater();
+      };
       const conn: ServerConnection = new ServerConnection(resolveServerUrl(), meRef.current.name, {
         welcome: (playerId) => {
           if (connRef.current !== conn) return;
-          welcomed = true;
-          cancelTimeout();
-          playerIdRef.current = playerId;
+          opened(playerId);
           first(conn);
         },
         resumed: (playerId) => {
           if (connRef.current !== conn) return;
-          welcomed = true;
-          cancelTimeout();
-          playerIdRef.current = playerId;
+          opened(playerId);
           setReconnecting(false);
           setError(null);
         },
@@ -267,18 +346,21 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
         closed: (takenOver) => {
           if (connRef.current !== conn) return;
           connRef.current = null;
+          welcomedRef.current = false;
+          setUp(false);
           // A seat another page took is that page's to keep.
           if (conn.token && !takenOver) forgetSeat(conn.token);
           setReconnecting(false);
           setHeld(false);
           const hadMatch = activeMatchRef.current !== null;
-          setError({
-            text: takenOver
-              ? tKey("The match was taken over by another tab.")
-              : welcomed
-                ? tKey("Lost the connection to the game server.")
-                : tKey("Could not reach the game server. Try again in a minute."),
-          });
+          // Only the numbers were lost: nobody asked for anything, so nothing is said.
+          const busy = roomRef.current !== null || queueRef.current !== null || hadMatch;
+          if (!welcomed) unreachable();
+          else {
+            if (busy || takenOver) setError({ text: takenOver ? tKey("The match was taken over by another tab.") : tKey("Lost the connection to the game server.") });
+            if (!takenOver) retryLater();
+          }
+          setQueue(null);
           if (hadMatch) {
             // The game shows its own "disconnected" screen; the room is gone with the connection.
             setStatus("disconnected");
@@ -305,32 +387,55 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
         connRef.current = null;
         conn.close();
         resetRoom();
-        setError({ text: tKey("Could not reach the game server. Try again in a minute.") });
+        unreachable();
       });
     },
     [clearPing, onMessage, resetRoom, teardown],
   );
 
-  const createRoom = useCallback(
-    (champion: ChampionId) => {
-      setMe({ ...meRef.current, champion, ready: false });
-      connect((conn) => conn.send({ t: "create", champion, format: formatOfMode(modeRef.current) }), null);
+  /** The connection the menu keeps for the lobby's numbers, opened if there is none. */
+  const openLobby = useCallback(() => {
+    if (!connRef.current) connect(() => {}, undefined, true);
+  }, [connect]);
+  lobbyRef.current = openLobby;
+
+  /** Runs `then` on the open connection, opening one first if there is none. */
+  const withConnection = useCallback(
+    (then: (conn: ServerConnection) => void) => {
+      setReturnSeat(null);
+      setError(null);
+      const conn = connRef.current;
+      if (conn && welcomedRef.current && conn.open) then(conn);
+      else connect(then);
     },
     [connect],
   );
 
+  const createRoom = useCallback(
+    (setup: RoomSetup) => {
+      const champion = meRef.current.champion;
+      setMe({ ...meRef.current, ready: false });
+      setStatus("waiting");
+      withConnection((conn) => conn.send({ t: "create", champion, ...setup }));
+    },
+    [withConnection],
+  );
+
   const joinRoom = useCallback(
-    (rawCode: string, champion: ChampionId) => {
+    (rawCode: string) => {
       const normalized = rawCode.trim().toUpperCase();
       if (!isRoomCode(normalized)) {
         setError({ text: tKey("Wrong room code (it has 4 characters).") });
         return;
       }
-      setMe({ ...meRef.current, champion, ready: false });
+      const champion = meRef.current.champion;
+      setMe({ ...meRef.current, ready: false });
+      setStatus("waiting");
+      setCode(normalized);
       history.replaceState(null, "", `/r/${normalized}`);
-      connect((conn) => conn.send({ t: "join", code: normalized, champion }), normalized);
+      withConnection((conn) => conn.send({ t: "join", code: normalized, champion }));
     },
-    [connect],
+    [withConnection],
   );
 
   // Auto-join from /r/CODE on the first mount.
@@ -346,16 +451,17 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     }
     // A seat this browser held in the room (a reload, a tab discarded, or closed and opened again): it first.
     const seat = loadSeat(urlCode);
-    if (seat) {
-      const champion = meRef.current.champion;
-      connect((conn) => conn.send({ t: "join", code: urlCode, champion }), urlCode, { token: seat.token, otherTab: seat.otherTab, fallback: true });
-    } else joinRoom(urlCode, meRef.current.champion);
+    if (!seat) return joinRoom(urlCode);
+    const champion = meRef.current.champion;
+    setStatus("waiting");
+    setCode(urlCode);
+    connect((conn) => conn.send({ t: "join", code: urlCode, champion }), { token: seat.token, otherTab: seat.otherTab, fallback: true });
   }, [connect, joinRoom, offerSeat]);
 
   // A menu already open in another tab is offered the seat the moment a tab playing a match goes away.
   useEffect(() => {
     const onStorage = (ev: StorageEvent) => {
-      if (ev.storageArea === localStorage && !connRef.current) offerSeat();
+      if (ev.storageArea === localStorage && !roomRef.current) offerSeat();
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -380,7 +486,9 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
       return;
     }
     history.replaceState(null, "", `/r/${seat.code}`);
-    connect(() => {}, seat.code, { token: seat.token, otherTab: seat.otherTab, fallback: false });
+    setStatus("waiting");
+    setCode(seat.code);
+    connect(() => {}, { token: seat.token, otherTab: seat.otherTab, fallback: false });
   }, [connect]);
 
   // While in a room the seat is said to be alive now and then, so a tab closed mid-match is offered for as long as
@@ -388,8 +496,8 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   useEffect(() => {
     const id = window.setInterval(() => {
       const conn = connRef.current;
-      const room = roomRef.current;
-      if (conn?.token && room) saveSeat({ token: conn.token, code: room.code });
+      const current = roomRef.current;
+      if (conn?.token && current) saveSeat({ token: conn.token, code: current.code });
     }, 5000);
     return () => window.clearInterval(id);
   }, []);
@@ -400,11 +508,12 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     const onUnload = () => {
       const conn = connRef.current;
       connRef.current = null;
-      const room = roomRef.current;
+      window.clearTimeout(retryRef.current);
+      const current = roomRef.current;
       if (activeMatchRef.current) {
         // Alive until now: the seat is offered for the server's whole wait from here (by the menu only if the fight
         // was still going: a decided match is not one to go back to).
-        if (conn?.token && room) saveSeat({ token: conn.token, code: room.code, left: room.playing });
+        if (conn?.token && current) saveSeat({ token: conn.token, code: current.code, left: current.playing });
         conn?.drop();
       } else {
         if (conn?.token) forgetSeat(conn.token);
@@ -418,32 +527,35 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     };
   }, []);
 
+  /** Out of the room; the connection stays for the lobby. */
   const leaveRoom = useCallback(() => {
     setError(null);
-    teardown(true);
-  }, [teardown]);
+    const conn = connRef.current;
+    if (!conn || !welcomedRef.current) {
+      teardown(true);
+      return;
+    }
+    conn.send({ t: "leave" });
+    if (conn.token) forgetSeat(conn.token);
+    resetRoom();
+    if (location.pathname.startsWith("/r/")) history.replaceState(null, "", "/");
+  }, [resetRoom, teardown]);
 
   const setChampion = useCallback((champion: ChampionId) => {
     const cur = meRef.current;
     if (cur.champion === champion && !cur.ready) return;
     setMe({ ...cur, champion, ready: false });
     const conn = connRef.current;
-    if (!conn || !roomRef.current) return;
+    if (!conn) return;
     // A new pick takes back the ready, and a rematch asked for with another champion (the server does the same).
     if (rematchRef.current.mine && cur.champion !== champion) setRematchState({ ...rematchRef.current, mine: false });
-    conn.send({ t: "pick", champion });
+    // Also while searching: the quick match plays the champion picked last.
+    if (roomRef.current || queueRef.current) conn.send({ t: "pick", champion });
   }, []);
 
   const setReady = useCallback((ready: boolean) => {
     setMe({ ...meRef.current, ready });
-    const conn = connRef.current;
-    conn?.send({ t: "ready", ready, arena: arenaRef.current, difficulty: difficultyRef.current });
-    // Against bots the host starts the match: this lobby's ready stands for its Start.
-    const room = roomRef.current;
-    if (ready && room?.format.vs === "bots" && room.hostId === playerIdRef.current) {
-      conn?.send({ t: "settings", arena: arenaRef.current, difficulty: difficultyRef.current });
-      conn?.send({ t: "start" });
-    }
+    connRef.current?.send({ t: "ready", ready });
   }, []);
 
   const setRematch = useCallback(
@@ -451,21 +563,15 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
       const conn = connRef.current;
       if (!conn || !activeMatchRef.current || status !== "connected") return;
       setRematchState({ ...rematchRef.current, mine: ready });
-      conn.send({ t: "rematch", ready, champion: meRef.current.champion, arena: arenaRef.current, difficulty: difficultyRef.current });
+      conn.send({ t: "rematch", ready, champion: meRef.current.champion });
     },
     [status],
   );
 
   const requestRematch = useCallback(() => setRematch(true), [setRematch]);
 
-  /** Picks what the room plays: before a room, or as its host (the server takes back everyone's ready). */
-  const setMode = useCallback((next: OnlineMode) => {
-    if (next === modeRef.current || activeMatchRef.current) return;
-    const room = roomRef.current;
-    if (room && room.hostId !== playerIdRef.current) return;
-    setModeState(next);
-    if (room) connRef.current?.send({ t: "settings", format: formatOfMode(next) });
-  }, []);
+  /** The P2P rooms' mode switch: a room here has a format, changed through `lobby.configure`. */
+  const setMode = useCallback((_next: OnlineMode) => {}, []);
 
   const clearActiveMatch = useCallback(() => {
     setActiveMatch(null);
@@ -476,15 +582,83 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     pingListenerRef.current = fn;
   }, []);
 
-  const setChatListener = useCallback((fn: ((packet: ChatPacket, from: string) => void) | null) => {
+  const setChatListener = useCallback((fn: ChatListener | null) => {
     chatListenerRef.current = fn;
   }, []);
 
   /** The server passes it on to whom it is for (a team message never reaches the other team). */
   const sendChat = useCallback((packet: ChatPacket) => {
-    if (!opponentRef.current) return;
+    if (!roomRef.current) return;
     connRef.current?.send({ t: "chat", channel: packet.channel, text: packet.text });
   }, []);
+
+  const setName = useCallback((raw: string) => {
+    const name = cleanName(raw);
+    saveName(name);
+    setMe({ ...meRef.current, name });
+    connRef.current?.rename(name);
+  }, []);
+
+  const setBrowsing = useCallback(
+    (on: boolean) => {
+      if (browsingRef.current === on) return;
+      browsingRef.current = on;
+      const conn = connRef.current;
+      if (conn && welcomedRef.current) conn.send({ t: "browse", on });
+      else if (on && !conn) openLobby();
+      if (!on) window.clearTimeout(retryRef.current);
+    },
+    [openLobby],
+  );
+
+  const sit = useCallback((team: 0 | 1 | null) => {
+    if (roomRef.current) connRef.current?.send({ t: "team", team });
+  }, []);
+
+  const configure = useCallback((setup: RoomSetup) => {
+    const current = roomRef.current;
+    if (current && current.hostId === playerIdRef.current) connRef.current?.send({ t: "settings", ...setup });
+  }, []);
+
+  const start = useCallback(() => {
+    if (roomRef.current) connRef.current?.send({ t: "start" });
+  }, []);
+
+  const findMatch = useCallback(
+    (size: TeamSize, arenas: readonly ArenaId[]) => {
+      const champion = meRef.current.champion;
+      // Shown at once; the server's answer confirms it.
+      setQueue({ size, since: performance.now() });
+      withConnection((conn) => conn.send({ t: "queue", size, champion, arenas: [...arenas] }));
+    },
+    [withConnection],
+  );
+
+  const cancelSearch = useCallback(() => {
+    setQueue(null);
+    connRef.current?.send({ t: "unqueue" });
+  }, []);
+
+  const lobby: ServerLobby = {
+    up,
+    down,
+    stats,
+    rooms,
+    room,
+    myId,
+    queue,
+    foundUntil,
+    name: me.name,
+    setName,
+    setBrowsing,
+    createRoom,
+    joinRoom,
+    sit,
+    configure,
+    start,
+    findMatch,
+    cancelSearch,
+  };
 
   return {
     code,
@@ -498,8 +672,8 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     error,
     mode,
     setMode,
-    createRoom,
-    joinRoom,
+    createRoom: (_champion: ChampionId) => createRoom({}),
+    joinRoom: (raw: string, _champion: ChampionId) => joinRoom(raw),
     leaveRoom,
     setChampion,
     setReady,
@@ -514,5 +688,6 @@ export function useServerRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     returnSeat,
     returnToMatch,
     transport: "server",
+    lobby,
   };
 }

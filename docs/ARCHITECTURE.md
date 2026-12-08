@@ -122,11 +122,14 @@ Paths are under `apps/client/src/`.
   - Effects: `SpineFx.ts`, `Particles.ts`, `vfx/` (`codeEffects.ts`, `warm.ts`).
   - Camera and feel: `feel.ts`, `turnedView.ts`, `zoomCam.ts`. Ragdolls: `Ragdoll.ts`, `BoneRagdoll.ts`
     (client only, the sim knows nothing of them). Post effects: `post/`.
-- **`ui/`**: `Menu.tsx` (over the demo fight), `HowToPlay.tsx`, `LoadingScreen.tsx`, `MatchLoading.tsx`
+- **`ui/`**: `Menu.tsx` (over the demo fight; its play area: the quick match plate and the doors), `Practice.tsx`,
+  `Rooms.tsx` (the list and the form), `RoomLobby.tsx` (seats, spectators, settings, chat), `MatchFound.tsx`,
+  `NameField.tsx`, `menuParts.tsx` (switches, pips, arena chip, card and chooser), `menuPrefs.ts`, `HowToPlay.tsx`, `LoadingScreen.tsx`, `MatchLoading.tsx`
   ([ADR 0028](adr/0028-loading-screens.md)), `Lobby.tsx`, `EndScreen.tsx`, `PauseMenu.tsx`, `TrainingPanel.tsx`,
   `Settings.tsx`, `LangPicker.tsx`, `Chat.tsx` (team and all channels, as `ChatPacket` from
   `packages/protocol/src/chat.ts`), `RichText.tsx`, `abilityText.ts`, `icons.ts`, `art.ts`.
-- **`net/`**: `serverLink.ts`, `useServerRoom.ts` (the game server); `p2p.ts`, `useOnlineRoom.ts`, `signalRelays.ts`
+- **`net/`**: `serverLink.ts`, `useServerRoom.ts`, `serverLobby.ts` (the game server: one connection while the menu
+  shows, the room list, the room, the queue), `playerName.ts`; `p2p.ts`, `useOnlineRoom.ts`, `signalRelays.ts`
   (P2P rooms). **`audio/`**: `AudioEngine.ts`, `manifest.ts`, `voice/`. **`settings/`**
   ([ADR 0026](adr/0026-settings-and-bloom.md)). **`i18n/`** ([ADR 0037](adr/0037-interface-languages.md)).
 

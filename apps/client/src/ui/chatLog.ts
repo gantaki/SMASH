@@ -2,8 +2,8 @@
 
 import type { ChatChannel } from "@smash/protocol";
 
-/** "me": the local player; "ally" / "foe": everyone else by team. */
-export type ChatSide = "me" | "ally" | "foe";
+/** "me": the local player; "ally" / "foe": everyone else by team; "spec": a spectator of the room. */
+export type ChatSide = "me" | "ally" | "foe" | "spec";
 
 export interface ChatLine {
   id: number;

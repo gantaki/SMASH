@@ -5,11 +5,7 @@
 export const RU_UI: Readonly<Record<string, string>> = {
   // App.tsx
   Arena: "Арена",
-  "Online · 2v2 against bots": "Онлайн · 2 на 2 против ботов",
-  "Online duel": "Онлайн-дуэль",
   "Training range": "Полигон",
-  "2v2": "2 на 2",
-  Duel: "Дуэль",
   "Waiting for the team-mate": "Ждём напарника",
   "Waiting for the opponent": "Ждём соперника",
   "Team-mate disconnected": "Напарник отключился",
@@ -110,11 +106,6 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Chat message": "Сообщение в чат",
 
   // ui/EndScreen.tsx
-  easy: "лёгкий",
-  normal: "средний",
-  hard: "сложный",
-  "online 2v2 vs bots": "онлайн, 2 на 2 против ботов",
-  "online 1v1": "онлайн, 1 на 1",
   "There is no room {{code}}: check the code, or make a room of your own.": "Комнаты {{code}} нет: проверьте код или создайте свою комнату.",
   "The game server has been updated: reload the page.": "Игровой сервер обновился: перезагрузите страницу.",
   "Lost the connection to the game server.": "Соединение с игровым сервером потеряно.",
@@ -134,8 +125,6 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Opponent lost the connection: waiting for them": "Соперник потерял соединение: ждём его",
   "Team-mate lost the connection: waiting for them": "Напарник потерял соединение: ждём его",
   "Could not reach the game server. Try again in a minute.": "Не удалось связаться с игровым сервером. Попробуйте через минуту.",
-  "2v2 · bot ({{level}})": "2 на 2 · бот ({{level}})",
-  "bot ({{level}})": "бот ({{level}})",
   Victory: "Победа",
   Defeat: "Поражение",
   "Score {{us}} to {{them}}": "Счёт {{us}}:{{them}}",
@@ -271,12 +260,9 @@ export const RU_UI: Readonly<Record<string, string>> = {
   versus: "против",
 
   // ui/Menu.tsx
-  Online: "Онлайн",
   Easy: "Лёгкий",
   Normal: "Средний",
   Hard: "Сложный",
-  "Previous arena": "Предыдущая арена",
-  "Next arena": "Следующая арена",
   Champion: "Чемпион",
   "Hold {{key}} for its EX version:": "Зажмите {{key}} для EX-версии:",
   "Game mode": "Режим игры",
@@ -467,4 +453,112 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Tip: break the orb in the middle for {{{heal}} health} and {{{energy}} energy}.":
     "Совет: разбейте сферу в центре — получите {{{heal}} здоровья} и {{{energy}} энергии}.",
   "Tip: E is control: it holds, moves or shuts down your foe.": "Совет: E — это контроль: держит, двигает или выключает врага.",
+
+  // App.tsx
+  "Online · {{format}} against bots ({{level}})": "Онлайн · {{format}} против ботов ({{level}})",
+  "Online · {{format}}": "Онлайн · {{format}}",
+  "{{format}} against bots ({{level}})": "{{format}} против ботов ({{level}})",
+  "Waiting for the other players": "Ждём остальных игроков",
+
+  // net/useServerRoom.ts
+  "That team is full.": "В этой команде нет мест.",
+  "This room is in a match: wait for it to end.": "В комнате идёт матч: дождитесь его конца.",
+
+  // ui/EndScreen.tsx (rematch)
+  "Everyone is waiting: Rematch!": "Все ждут: реванш!",
+  "Waiting for the others to confirm…": "Ждём, пока подтвердят остальные…",
+
+  // ui/Menu.tsx (home)
+  "Quick match": "Быстрый матч",
+  "Direct rooms: no quick match": "Комнаты по ссылке: без быстрого матча",
+  "{{count}} online": "{{count}} в сети",
+  "{{count}} searching": "{{count}} в поиске",
+  "{{count}} rooms": "комнат: {{count}}",
+  "Server offline: trying again": "Сервер недоступен: пробуем снова",
+  "Connecting to the server…": "Подключаемся к серверу…",
+  Searching: "Поиск",
+  "{{count}} searching {{format}}": "{{count}} ищут {{format}}",
+  "The quick match needs the game server": "Для быстрого матча нужен игровой сервер",
+  "{{count}} open · create or join": "открыто: {{count}} · создать или войти",
+  "Create or join": "Создать или войти",
+  "Vs bots · training range": "Против ботов · полигон",
+
+  // ui/MatchFound.tsx
+  "Match found": "Матч найден",
+  "Starts in {{n}}": "Начало через {{n}}",
+
+  // ui/NameField.tsx
+  "Your name, as other players see it": "Ваше имя, каким его видят другие игроки",
+  "Your name": "Ваше имя",
+
+  // ui/Practice.tsx
+  Practice: "Тренировка",
+  "You against a bot": "Вы против бота",
+  "You and a bot ally against two bots": "Вы и бот-союзник против двух ботов",
+  "You and two bot allies against three bots": "Вы и два бота-союзника против трёх ботов",
+  "Opens on the mechanics lab: 6 switches to the arena": "Открывается в лаборатории механик: 6 переключает на арену",
+
+  // ui/RoomLobby.tsx
+  "Starting…": "Начинаем…",
+  Private: "Закрытая",
+  Public: "Открытая",
+  Spectators: "Зрители",
+  "Nobody watching": "Никто не смотрит",
+  "Only the host changes the room": "Настройки комнаты меняет только хост",
+  "Your team": "Ваша команда",
+  "Team 1": "Команда 1",
+  "Team 2": "Команда 2",
+  "{{count}} ready": "готовы: {{count}}",
+  "Open seat: a bot ally plays it": "Свободное место: за него играет бот-союзник",
+  "Sit here": "Сесть сюда",
+  "Move here": "Пересесть",
+  Away: "Отошёл",
+  Picking: "Выбирает",
+  Bot: "Бот",
+  "Picked at the start": "Выбирается при старте",
+  "A match is being played: the room waits for it to end.": "Идёт матч: комната ждёт его конца.",
+  "Every seat is taken: you watch until one is free.": "Все места заняты: вы смотрите, пока одно не освободится.",
+  "Take a seat": "Занять место",
+  Start: "Начать",
+  "{{name}} starts the match.": "Матч начинает {{name}}.",
+  "Ready ✓": "Готов ✓",
+  "Waiting for {{count}} more to take a seat": "Ждём, пока сядут ещё {{count}}",
+  "Starts when everyone is ready": "Начнётся, когда все будут готовы",
+  "Room chat": "Чат комнаты",
+  "Say hello: everyone in the room reads it.": "Поздоровайтесь: это прочтут все в комнате.",
+  "Say something…": "Напишите что-нибудь…",
+
+  // ui/Rooms.tsx
+  Rooms: "Комнаты",
+  "Vs bots": "Против ботов",
+  Bots: "Боты",
+  Watch: "Смотреть",
+  Players: "Игроки",
+  "Open seat": "Свободное место",
+  "{{name}}'s room": "Комната {{name}}",
+  "{{count}} open": "открыто: {{count}}",
+  "Server offline": "Сервер недоступен",
+  "Hide full": "Скрыть полные",
+  "No open rooms yet: make the first one.": "Открытых комнат пока нет: создайте первую.",
+  "No room matches these filters.": "Под эти фильтры комнат нет.",
+  "Host: {{name}}": "Хост: {{name}}",
+  "vs bots": "против ботов",
+  "vs players": "против игроков",
+  "{{count}} watching": "смотрят: {{count}}",
+  Playing: "Идёт матч",
+  "Every seat is taken: you would watch": "Все места заняты: вы будете зрителем",
+  "Room name": "Название комнаты",
+  "Vs players": "Против игроков",
+  "Private: by code only": "Закрытая: только по коду",
+  Create: "Создать",
+  Code: "Код",
+
+  // ui/menuParts.tsx
+  Format: "Формат",
+  "Any arena": "Любая арена",
+  "{{count}} arenas": "арен: {{count}}",
+  "Arenas you accept": "Арены, на которых готовы играть",
+  Choose: "Выбрать",
+  "The match is played on one of them. None picked: any arena.": "Матч пройдёт на одной из них. Ни одна не выбрана — любая арена.",
+  Done: "Готово",
 };

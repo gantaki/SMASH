@@ -124,8 +124,13 @@ goes on while anyone of a team stands. The menu offers them in three ways ([ADR 
 - **Practice**, offline: against bots in any format (bot allies in the player's team), and the **training range**
   (below).
 
-The game server plays every format and the quick match; the menu still offers the old set (a duel or 2v2 against bots
-offline, a room by code online) until its rework lands.
+The menu's play area, under the champion's kit: a status line (players online, searching, open rooms), the quick
+match plate (the format, the arenas the player accepts, the **Quick match** button; while it searches, the clock and
+Cancel in its place), and two doors under it, **Rooms** and **Practice**, each opening a sheet over the menu. The
+player's name is a field in the top bar, kept in the browser; the menu's choices (format, arenas, practice) are kept
+too. A room's lobby lists both teams side by side, the spectators under them, the host's settings, one main button
+(Take a seat, Start or Ready) and the room's chat. The champion is picked in the menu the whole time, also in a room
+and while searching.
 
 Bots come in three difficulties and play a champion drawn from the rest of the roster. Online matches run on an
 authoritative server ([ADR 0051](adr/0051-authoritative-server.md); [`ARCHITECTURE.md`](ARCHITECTURE.md) "Netcode",
@@ -726,5 +731,5 @@ The current state is in [`README.md`](../README.md) (Status).
 | **M1** Sim port | Prototype rules in `packages/sim` with tests; the client renders it; offline against bots; training range; sounds; wind-ups; sudden death | The prototype's feel reproduced; bot-vs-bot matches finish without errors | Done |
 | **M2** Online | Rooms by link on an authoritative server, prediction, reconciliation, interpolation ([ADR 0051](adr/0051-authoritative-server.md)) | Two people in different places play a full match and it feels responsive | In: create or join `/r/CODE`, the server runs the sim, each player predicts its own champion; rematch, ping, chat; a dropped connection pauses the match and comes back to its seat within 30 s ([ADR 0055](adr/0055-reconnect-to-a-held-seat.md)) |
 | **M3** Real assets | 3D characters, an animation state machine, Spine and code effects | Champions fully animated with final-style effects | In progress: eight champions with art, two first drafts with animated models |
-| **M4** Teams and lobby | 2v2 and 3v3, lobby, menus, reconnect | 3v3 with friends and bots | In progress: 2v2 with bots offline and online, reconnect on the server ([ADR 0055](adr/0055-reconnect-to-a-held-seat.md)); the server's rooms play 1v1, 2v2 and 3v3 against players or bots, with a room list and a quick match ([ADR 0057](adr/0057-room-formats-list-and-quick-match.md)); the menu for them to come |
+| **M4** Teams and lobby | 2v2 and 3v3, lobby, menus, reconnect | 3v3 with friends and bots | In progress: 2v2 with bots offline and online, reconnect on the server ([ADR 0055](adr/0055-reconnect-to-a-held-seat.md)); the server's rooms play 1v1, 2v2 and 3v3 against players or bots, with a room list and a quick match ([ADR 0057](adr/0057-room-formats-list-and-quick-match.md)); the menu plays them all: quick match, the room list and lobby, Practice in every format |
 | **M5** Content and polish | More champions, sound, settings, an optional desktop build | — | In progress: fifteen champions, five arenas, voice lines, an announcer, settings, two interface languages |

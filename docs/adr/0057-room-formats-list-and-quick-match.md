@@ -43,7 +43,12 @@ a room that seats more than two, knows its teams, and can be found.
    when none is shared, `pickMatchArena`). They are told (`matchFound`), and the match starts `MATCH_FOUND_MS` (3 s)
    later. Somebody leaving or dropping during that splash calls the match off: the others go back to the front of
    the queue, where they were. Once it has started, the room is a room like any other: rematch, chat, a held seat.
-6. Protocol version 12.
+6. **The client keeps one connection while the menu shows** (`net/useServerRoom.ts`, `net/serverLobby.ts`): it browses
+   the list for as long as the menu is up, takes it back after a match, and tries the server again every 5 s while it
+   is down. Joining, searching and leaving a room are messages on that connection, not new ones. The player's name
+   is said in `hello`; a second `hello` on the same connection renames them in their room. The server relays a chat
+   line with the team it came from (`team`, `-1` for a spectator), so a client colours it without knowing the seats.
+7. Protocol version 12.
 
 ## Consequences
 

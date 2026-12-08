@@ -5,7 +5,11 @@ import type { PeerControlMessage } from "@smash/protocol";
 
 export interface RematchState {
   mine: boolean;
+  /** Everyone else who played asks too. */
   theirs: boolean;
+  /** Server rooms: how many of the players ask, of how many (a 2v2 or a 3v3 waits for all of them). */
+  asking?: number;
+  seated?: number;
 }
 
 export const EMPTY_REMATCH: RematchState = { mine: false, theirs: false };

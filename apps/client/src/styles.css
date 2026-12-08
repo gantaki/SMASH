@@ -2589,7 +2589,7 @@ a,
    upper half, a solid ink shadow below. Idle is umber, the picked mode bone, a picked option gold, Fight fire. */
 .playbar {
   grid-column: 2;
-  width: 480px;
+  width: 540px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -3074,6 +3074,9 @@ a,
 }
 .chat-line b.foe {
   color: var(--foe);
+}
+.chat-line b.spec {
+  color: var(--mut);
 }
 .chat-ch {
   color: var(--mut);
@@ -3870,4 +3873,1101 @@ input.tp-value {
 }
 .netstats-copy:hover {
   background: rgba(247, 235, 217, 0.22);
+}
+
+/* ---------- the menu's play area (ADR 0057): the quick match, Rooms and Practice ---------- */
+/* Drawn like the rest of the bar (ART_STYLE §7): umber faces with an ink outline, a hard highlight band and a solid
+   shadow; fire is the one main action (Quick match, Fight, Create, Start), gold a picked option, bone an open door. */
+.name-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  border: 2.5px solid var(--outline);
+  background: var(--plate);
+  box-shadow: 0 3px 0 var(--outline);
+  color: var(--mut);
+}
+.name-field:focus-within {
+  color: var(--ink);
+  box-shadow:
+    0 0 0 2.5px var(--gold),
+    0 3px 0 var(--outline);
+}
+.name-field svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.name-field input {
+  width: 13ch;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 14px Rubik, sans-serif;
+  outline: none;
+}
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--mut);
+  box-shadow: 0 0 0 1.5px var(--outline);
+  vertical-align: 1px;
+}
+.dot.on {
+  background: #7dffa0;
+}
+.status-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 8px;
+  font: 400 11px/1 "Russo One", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--soft);
+  text-shadow:
+    0 1px 0 var(--outline),
+    0 0 4px var(--outline);
+}
+.qplate {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 20px;
+  border: 2.5px solid var(--outline);
+  background: rgba(30, 19, 13, 0.94);
+  box-shadow: 0 6px 0 var(--outline);
+}
+.qrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.go.hero {
+  width: 100%;
+  min-height: 72px;
+  /* The title face sits high in its line: this sets the word in the middle of the plate. */
+  padding-top: 7px;
+  border-radius: 18px;
+  font: 400 38px/1 var(--title);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 0 var(--outline);
+}
+.go.hero:active {
+  box-shadow: 0 3px 0 var(--outline);
+}
+.minichip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 12px 0 5px;
+  border-radius: 23px;
+  border: 2.5px solid var(--outline);
+  background: linear-gradient(#45291a 0, #45291a 46%, #3a2216 46%);
+  box-shadow: 0 4px 0 var(--outline);
+  color: var(--ink);
+  font: 400 12px/1 "Russo One", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.minichip:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.minichip:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.mosaic {
+  display: flex;
+  width: 84px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 15px;
+  border: 2px solid var(--outline);
+}
+.mosaic i {
+  flex: 1;
+  background: center / cover no-repeat;
+}
+.mosaic i + i {
+  border-left: 1.5px solid var(--outline);
+}
+.caret,
+.chev {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+.caret {
+  fill: currentColor;
+}
+.chev {
+  margin-left: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.qplate.searching {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  box-shadow:
+    0 0 0 2.5px var(--fire),
+    0 6px 0 var(--outline);
+}
+.search-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 400 18px/1 "Russo One", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.search-head b {
+  font-weight: 400;
+  color: var(--fire);
+}
+.search-time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.search-spin {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 122, 43, 0.25);
+  border-top-color: var(--fire);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.search-note {
+  grid-column: 1;
+  margin: 0;
+  font-size: 12px;
+  color: var(--mut);
+}
+.qplate.searching .ghost {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.doors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.door {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 0 14px 0 8px;
+  border-radius: 16px;
+  border: 2.5px solid var(--outline);
+  background: linear-gradient(#45291a 0, #45291a 46%, #3a2216 46%);
+  box-shadow: 0 4px 0 var(--outline);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s,
+    filter 0.12s;
+}
+.door img {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.door b {
+  display: block;
+  font: 400 15px/1 "Russo One", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.door small {
+  display: block;
+  margin-top: 4px;
+  font: 500 12px/1.2 Rubik, sans-serif;
+  color: var(--mut);
+}
+.door:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.door:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--outline);
+}
+.door[aria-pressed="true"] {
+  background: linear-gradient(#fff4e2 0, #fff4e2 46%, #ecd8ba 46%);
+  color: #1c0f08;
+  transform: translateY(-3px);
+  box-shadow: 0 7px 0 var(--outline);
+}
+.door[aria-pressed="true"] small {
+  color: #5a4030;
+}
+.door:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A sheet: an inked plate of its own (Practice in the bar's place; the rooms over the stage). */
+.sheet {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 20px;
+  border-radius: 18px;
+  border: 2.5px solid var(--outline);
+  background: rgba(30, 19, 13, 0.96);
+  box-shadow: 0 7px 0 var(--outline);
+  outline: 1.5px solid rgba(255, 222, 176, 0.14);
+  outline-offset: -9px;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sheet-head h2,
+.panel-head h2 {
+  margin: 0;
+  font: 400 32px/1 var(--title);
+  letter-spacing: 0.02em;
+}
+.sheet .row,
+.sheet-head .row {
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2.5px solid var(--outline);
+  background: var(--plate);
+  box-shadow: 0 3px 0 var(--outline);
+  color: var(--ink);
+  cursor: pointer;
+}
+.close:hover {
+  filter: brightness(1.25);
+}
+.close svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 4px;
+  border-radius: 26px;
+  border: 2.5px solid var(--outline);
+  background: linear-gradient(#45291a 0, #45291a 46%, #3a2216 46%);
+  box-shadow: 0 4px 0 var(--outline);
+}
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  border: 0;
+  border-radius: 21px;
+  background: transparent;
+  color: var(--mut);
+  font: 400 13px/1 "Russo One", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.tab img {
+  width: 28px;
+  height: 28px;
+  filter: saturate(0.45) brightness(0.75);
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab[aria-selected="true"] {
+  background: linear-gradient(#fff4e2 0, #fff4e2 46%, #ecd8ba 46%);
+  box-shadow: inset 0 0 0 2.5px var(--outline);
+  color: #1c0f08;
+}
+.tab[aria-selected="true"] img {
+  filter: none;
+}
+.sheet-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+}
+.field > span:first-child,
+.field-label {
+  padding-left: 6px;
+  font: 400 11px/1 "Russo One", sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.sheet-note {
+  margin: 0;
+  padding: 0 6px;
+  font-size: 14px;
+  color: var(--soft);
+}
+.pips button:disabled {
+  cursor: default;
+}
+
+/* An arena's card: its still, its name, a line under it, and "Choose". */
+.arena-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 16px;
+  border: 2.5px solid var(--outline);
+  background: linear-gradient(#45291a 0, #45291a 46%, #3a2216 46%);
+  box-shadow: 0 4px 0 var(--outline);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.arena-card:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.arena-card:disabled {
+  cursor: default;
+}
+.arena-thumb {
+  position: relative;
+  display: block;
+  width: 84px;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  border: 2px solid var(--outline);
+  background: #1a100a center / cover no-repeat;
+}
+.arena-text b {
+  display: block;
+  font: 400 15px/1.1 "Russo One", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.arena-text small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--mut);
+}
+.arena-choose {
+  font: 400 11px/1 "Russo One", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+/* The arena picker: every arena's still, a switch each for a pool. */
+.arena-chooser .panel {
+  width: min(900px, 100%);
+  display: grid;
+  gap: 18px;
+}
+.panel-head .sub {
+  margin: 8px 0 0;
+}
+.arena-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+}
+.arena-tile {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 8px 8px 12px;
+  border-radius: 16px;
+  border: 2.5px solid var(--outline);
+  background: linear-gradient(#45291a 0, #45291a 40%, #3a2216 40%);
+  box-shadow: 0 4px 0 var(--outline);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+.arena-tile .arena-thumb {
+  width: 100%;
+}
+.arena-tile b {
+  padding: 0 4px;
+  font: 400 15px/1.1 "Russo One", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.arena-tile small {
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--mut);
+}
+.arena-tile:hover {
+  filter: brightness(1.1);
+}
+.arena-tile[aria-pressed="true"] {
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 3px var(--gold),
+    0 7px 0 var(--outline);
+}
+.tick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--outline);
+  background: var(--gold);
+}
+.tick::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 3px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--outline);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
+.panel-foot {
+  margin-top: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+/* Chips: a short state on a pill. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  border: 2px solid var(--outline);
+  background: #2a1912;
+  color: var(--soft);
+  font: 400 11px/1 "Russo One", sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.chip.gold {
+  background: var(--gold);
+  color: #1c0f08;
+}
+.chip.code {
+  min-height: 32px;
+  font-size: 15px;
+  letter-spacing: 0.25em;
+}
+.chip.bots {
+  color: var(--foe);
+}
+.chip.ok {
+  color: #7dffa0;
+}
+.chip.warn {
+  color: var(--fire);
+}
+.chip.mut {
+  color: var(--mut);
+}
+.chip .dot {
+  margin-right: 2px;
+}
+/* A switch: a drawn checkbox. */
+.switch-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--soft);
+  cursor: pointer;
+}
+.switch {
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border-radius: 11px;
+  border: 2px solid var(--outline);
+  background: #1a100a;
+  cursor: pointer;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--mut);
+  transition: transform 0.12s;
+}
+.switch:checked {
+  background: var(--gold);
+}
+.switch:checked::after {
+  transform: translateX(18px);
+  background: #1c0f08;
+}
+.room-actions .go.big,
+.practice .go.big,
+.create-room .go {
+  width: 100%;
+}
+.go.sm,
+.ghost.sm {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.field-input {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 2.5px solid var(--outline);
+  background: #1a100a;
+  color: var(--ink);
+  font: 500 15px Rubik, sans-serif;
+}
+.field-input::placeholder {
+  color: var(--mut);
+}
+.field-input.code {
+  font: 400 16px "Russo One", sans-serif;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+.field-input.code::placeholder {
+  letter-spacing: 0.05em;
+}
+
+/* The rooms and the room one is in: over the stage, right of the champion column. */
+.sheet.rooms,
+.sheet.room-lobby {
+  position: fixed;
+  z-index: 3;
+  top: calc(clamp(72px, 9.5vh, 104px) + clamp(16px, 2.6vw, 40px) + 16px);
+  bottom: clamp(16px, 2.6vw, 40px);
+  left: max(500px, 30vw);
+  right: clamp(16px, 3.4vw, 48px);
+  max-width: 1180px;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.sheet.p2p-rooms {
+  grid-column: 2;
+  width: 540px;
+}
+.filters .levels {
+  min-width: 220px;
+}
+.rooms-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  min-height: 0;
+}
+.room-list {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 4px 6px 2px;
+}
+.room-list .empty {
+  margin: 24px 0;
+  text-align: center;
+  color: var(--mut);
+}
+.room-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto auto 96px;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 14px;
+  border: 2.5px solid var(--outline);
+  background: linear-gradient(#36211a 0, #36211a 50%, #2f1c15 50%);
+  box-shadow: 0 3px 0 var(--outline);
+}
+.room-row:hover {
+  filter: brightness(1.08);
+}
+.room-row .arena-thumb {
+  width: 100%;
+}
+.room-row .arena-thumb b {
+  position: absolute;
+  left: 4px;
+  bottom: 3px;
+  font: 400 9px/1 "Russo One", sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow:
+    0 1px 0 var(--outline),
+    0 0 3px var(--outline);
+}
+.room-name b {
+  display: block;
+  overflow: hidden;
+  font: 600 15px/1.2 Rubik, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-name small,
+.room-seats small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--mut);
+}
+.room-format {
+  display: flex;
+  gap: 6px;
+}
+.seats {
+  display: flex;
+  gap: 8px;
+}
+.seat-team {
+  display: flex;
+  gap: 3px;
+}
+.seat-team i {
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 2px solid var(--outline);
+  background: #1a100a;
+}
+.seat-team.t0 i {
+  border-color: color-mix(in srgb, var(--ally) 55%, var(--outline));
+}
+.seat-team.t1 i {
+  border-color: color-mix(in srgb, var(--foe) 55%, var(--outline));
+}
+.seat-team img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.room-act {
+  display: flex;
+  justify-content: flex-end;
+}
+.create-room {
+  display: grid;
+  align-content: start;
+  gap: 11px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 2.5px solid var(--outline);
+  background: #25160f;
+}
+.create-room h3 {
+  margin: 0;
+  font: 400 17px/1 "Russo One", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.create-room .arena-card {
+  min-height: 54px;
+}
+.create-room .arena-thumb {
+  width: 70px;
+}
+.join-code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 2px solid var(--line);
+}
+.join-code .ghost {
+  min-height: 44px;
+  padding: 0 18px;
+}
+
+/* Inside a room: the teams' seats, the spectators, the host's settings, the action, and the room's chat. */
+.lobby-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 22px;
+  min-height: 0;
+}
+.lobby-main {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 4px 6px 2px;
+}
+.teams {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr);
+  gap: 10px;
+}
+.teams .vs {
+  align-self: center;
+  text-align: center;
+  font: 400 34px/1 var(--title);
+  color: var(--mut);
+}
+.team-col {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.team-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 4px;
+  font: 400 13px/1 "Russo One", sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.team-col.t0 .team-head {
+  color: var(--ally);
+}
+.team-col.t1 .team-head {
+  color: var(--foe);
+}
+.team-head small {
+  font-size: 11px;
+  color: var(--mut);
+}
+.seat {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  padding: 0 12px 0 14px;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 2.5px solid var(--outline);
+  background: linear-gradient(#36211a 0, #36211a 50%, #2f1c15 50%);
+  box-shadow: 0 3px 0 var(--outline);
+}
+.seat::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: var(--ally);
+}
+.t1 .seat::before {
+  background: var(--foe);
+}
+.seat.me {
+  box-shadow:
+    0 0 0 2.5px var(--gold),
+    0 4px 0 var(--outline);
+}
+.seat.open {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 56px;
+  background: repeating-linear-gradient(135deg, #1e120c 0 14px, #22150e 14px 28px);
+  color: var(--mut);
+  font-size: 14px;
+}
+.seat-face {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 11px;
+  border: 2px solid var(--outline);
+  background: #1a100a;
+}
+.seat-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.seat-face svg {
+  width: 28px;
+  height: 28px;
+}
+.seat-text b {
+  display: block;
+  overflow: hidden;
+  font: 600 15px/1.2 Rubik, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat-text b small {
+  font-weight: 500;
+  color: var(--mut);
+}
+.seat-text > span {
+  display: block;
+  font: 400 15px/1.2 "Russo One", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.seat.bot .seat-text > span {
+  font: 500 12px Rubik, sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--mut);
+}
+.spectators {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px dashed var(--line);
+}
+.spectator-list {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.spectator {
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: #2a1912;
+  font-size: 13px;
+  color: var(--soft);
+}
+.spectator.me {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.none {
+  font-size: 13px;
+  color: var(--mut);
+}
+.room-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.3fr);
+  gap: 12px;
+  align-items: start;
+}
+/* Against bots there is a fourth setting: two rows of two. */
+.room-settings.with-bots {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.room-settings .arena-card {
+  min-height: 50px;
+  padding: 4px 12px 4px 4px;
+}
+.room-settings .arena-thumb {
+  width: 64px;
+}
+/* The bot difficulty as tall as the switches beside it, its three choices spread over the width. */
+.room-settings .pips button {
+  flex: 1;
+  min-height: 38px;
+}
+.room-actions {
+  display: grid;
+  gap: 8px;
+}
+.lobby-note {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--mut);
+}
+.room-chat {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px;
+  border-radius: 14px;
+  border: 2.5px solid var(--outline);
+  background: #1d110c;
+}
+.room-chat-log {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 0;
+  overflow: auto;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.room-chat-log b.me,
+.room-chat-log b.ally {
+  color: var(--ally);
+}
+.room-chat-log b.foe {
+  color: var(--foe);
+}
+.room-chat-log b.spec {
+  color: var(--mut);
+}
+.room-chat form .field-input {
+  width: 100%;
+}
+
+/* The quick match's splash: the teams, the arena, the seconds left. */
+.match-found {
+  z-index: 6;
+  background: radial-gradient(ellipse at 50% 40%, rgba(40, 20, 8, 0.6), rgba(10, 6, 3, 0.92));
+}
+.found-card {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+  animation: found-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes found-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.found-card h1 {
+  margin: 0;
+  font: 400 clamp(48px, 8vw, 92px) / 0.95 var(--title);
+  color: var(--gold);
+  text-shadow: 0 5px 0 var(--outline);
+}
+.found-teams {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  gap: 28px;
+}
+.found-teams .vs {
+  font: 400 40px/1 var(--title);
+  color: var(--mut);
+}
+.found-side {
+  display: flex;
+  gap: 12px;
+}
+.found-player {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 104px;
+}
+.found-player .seat-face {
+  width: 84px;
+  height: 84px;
+  border-width: 2.5px;
+  border-radius: 16px;
+}
+.found-side.ally .seat-face {
+  box-shadow: 0 0 0 3px var(--ally);
+}
+.found-side.foe .seat-face {
+  box-shadow: 0 0 0 3px var(--foe);
+}
+.found-player.me .seat-face {
+  box-shadow: 0 0 0 3px var(--gold);
+}
+.found-player b {
+  max-width: 100%;
+  overflow: hidden;
+  font: 600 14px Rubik, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.found-player small {
+  font: 400 12px "Russo One", sans-serif;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.found-arena {
+  display: grid;
+  place-items: end start;
+  width: 320px;
+  aspect-ratio: 16 / 9;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 2.5px solid var(--outline);
+  background: center / cover no-repeat;
+  box-shadow: 0 6px 0 var(--outline);
+}
+.found-arena b {
+  font: 400 18px/1 "Russo One", sans-serif;
+  text-transform: uppercase;
+  text-shadow:
+    0 2px 0 var(--outline),
+    0 0 6px var(--outline);
+}
+.found-count {
+  margin: 0;
+  font: 400 22px/1 "Russo One", sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
