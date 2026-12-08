@@ -38,7 +38,8 @@ he drops (a landing).
 **The perch.** He sits **on top** of what he perches on: on a wall's ridge, nearest to where he came up, on a post's
 top, at its drawn height (on the arena wall, which has no top, beside it). Up there he cannot walk; shoves, pulls and
 drags do not take hold, and zones and ground strikes do not reach him. Shots and melee blows do, from either side: a
-shot headed for him is not stopped by the wall under him, at any angle, while one aimed beside him is. **He is above
+shot headed for him is not stopped by the wall under him, at any angle, while one aimed beside him is, and so is
+an ally's shot lined up through him. **He is above
 the walls**: he sees over every one within his reach (19 m), and his side with him, and every enemy within its reach
 sees him over them too. He leaps off it any way, over the wall to its far side as well; his own line flies over the
 wall under him. He comes down (LMB, the time running out, hard control) to the spot beside it he came up from.

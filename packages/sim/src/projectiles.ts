@@ -134,14 +134,19 @@ const pierces = (p: Projectile): boolean => !!p.pierce && p.pierced < p.pierce.c
 /**
  * A champion up on `o` (status `perch`) that the shot is headed for: he sits on top of it, so the wall does not stop a
  * shot on its way to him, from any side and at any angle; one aimed beside him is stopped as ever, and so is one that
- * has passed him. An enemy is hit (if it can be: `hittables`, and not hit by this shot yet); an ally gets what the shot
- * carries for allies, or a tongue's tip (mouth.ts). Never its own shooter.
+ * has passed him or gone through him (a piercing shot, a shot past an ally). An enemy counts if the shot can hit it
+ * (`hittables`); an ally only if the shot does something to allies (what it leaves on them, a tongue's tip, a rider's
+ * landing): any other shot flies on through an ally, and must not carry on through the wall with him. Never its own
+ * shooter.
  */
 function perchedOn(ctx: Ctx, o: Obstacle, p: Projectile): boolean {
   const ux = p.vx / p.speed;
   const uz = p.vz / p.speed;
+  const forAllies = !!p.throughAlly || p.allyHeal > 0 || p.allyCooldown > 0 || p.stopsOnAlly || !!p.encore || !!p.tongue || !!p.rider;
   const up = ctx.state.units.filter((u) => {
-    if (u.kind !== "champion" || u.perch?.kind !== "obstacle" || u.perch.id !== o.id || u.id === p.owner || !onField(u) || p.hits.includes(u.id)) return false;
+    if (u.kind !== "champion" || u.perch?.kind !== "obstacle" || u.perch.id !== o.id || u.id === p.owner || !onField(u)) return false;
+    if (p.hits.includes(u.id) || p.passed.includes(u.id) || p.helped.includes(u.id)) return false;
+    if (u.team === p.team && !forAllies) return false;
     const reach = p.radius + u.radius;
     const dx = u.x - p.x;
     const dz = u.z - p.z;

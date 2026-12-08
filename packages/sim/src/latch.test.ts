@@ -8,6 +8,7 @@ import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
 import { damageObstacle, hurt, knock } from "./combat.ts";
+import { blocker } from "./geometry.ts";
 import { spawnZone } from "./projectiles.ts";
 import { applyStatus, removeStatus, statFactor, statusOf, statusTime } from "./status.ts";
 import { secondPressOf } from "./secondPress.ts";
@@ -252,6 +253,30 @@ describe("Dragline: a line that reels him in", () => {
     const ev = s.run(0.8);
     expect(of(ev, "tether").map((e) => e.perch)).toEqual([false]);
     expect(damageTo(ev, s.b)).toBeGreaterThan(0);
+  });
+
+  it("perched, a line to him is not walled off by the wall he sits on (what bots and companions ask before they shoot)", () => {
+    const s = scene();
+    place(s.b, 2, 4);
+    perchOnWall(s);
+    expect(blocker(s.state, s.b, s.a)).toBeNull();
+    expect(blocker(s.state, s.a, s.b)).toBeNull();
+    // Down beside it, a foe across the wall is behind it again.
+    s.run(tether.perch + 0.2);
+    place(s.b, 11, 2);
+    expect(blocker(s.state, s.b, s.a)?.kind).toBe("concrete");
+  });
+
+  it("perched and unstoppable, a line thrown on that cannot move him leaves him up there", () => {
+    const s = scene();
+    perchOnWall(s);
+    place(s.b, 3, 2);
+    applyStatus(ctxOf(s.state), s.a, { id: "unstoppable", duration: 2 }, {});
+    s.a.cooldowns.secondary = 0;
+    s.press(0, "secondary", 3, 2);
+    s.run(0.6);
+    expect(s.a.perch).not.toBeNull();
+    expect(s.a.x).toBeCloseTo(RIDGE, 1);
   });
 
   it("LMB lets go: he drops beside the wall, which is a landing, and bites with the next press", () => {

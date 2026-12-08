@@ -3,7 +3,7 @@
 // the vault out of a struck counter (CounterAbility.vault), and the landing all of them end in.
 
 import { ABILITY_SLOTS, OBSTACLES, arena, getChampion, rules, type Ability, type AbilitySlot, type StatusSpec, type TetherSpec } from "@smash/content";
-import { cancelCast, movable, pull, type Target } from "./combat.ts";
+import { cancelCast, movableOffPerch, pull, type Target } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallDistance, arenaShape } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid, tall } from "./geometry.ts";
@@ -139,9 +139,10 @@ export function reelToTarget(ctx: Ctx, p: Projectile, t: Target): void {
 
 /** Starts the pull of the line toward (x, z); returns whether it took hold. */
 function reel(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, x: number, z: number, stopDistance: number, on: PerchOn | null): boolean {
+  // A champion its line cannot move stays where it is, up on a perch too (asked without the perch it is about to let go of).
+  if (!movableOffPerch(u)) return false;
   // Reeled on from a perch: the old one is let go.
   leavePerch(ctx, u);
-  if (!movable(u)) return false;
   // The line takes him out of a leap he has started meanwhile: where it pulls him is where he comes down.
   u.leap = null;
   pull(ctx, u, x, z, stopDistance, rules.projectile.pullCasterDuration);
