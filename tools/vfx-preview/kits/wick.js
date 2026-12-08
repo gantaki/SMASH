@@ -5,8 +5,10 @@
 // and soot, never char and ember red.
 //
 // Three takes of her language, played on her core loop, as the buttons are used in a fight: a Drip at the enemy (a
-// plain hit), the Hex Candle (the candle lit over the head, burning down for 3 s), two Drips that feed it, and the
-// candle going off: the burst on the bearer and half of it drained back into her (her own candles flare).
+// plain hit), the Hex Candle (the candle lit over the head, burning down for 3 s), Drips that feed it (none, one, two,
+// three, loop after loop), and the candle going off: the burst on the bearer and half of it drained back into her.
+// The owner chose take A («Воск»): she is made of wax, and the wax of the burst comes back to her as hot drops (her
+// heal), more of them the more the candle was fed. B and C stay for comparison only.
 // A: «Воск» (hot wax: drops, drips, a candle that melts down), B: «Ведьмины огни» (her flame: the shot is the flame
 // that ends up on the candle, the burst sends it back to her), C: «Копоть и печать» (soot and a seal: a ring of runes
 // round the head that counts the 3 s down).
@@ -31,6 +33,8 @@ const tail = (k, from = 0.5) => { const x = clamp01((k - from) / (1 - from)); re
 // Her buttons (content: wick.ts). hitR is only where the demo's figure is reached.
 const DRIP = { cast: 0.3, spd: 30, range: 10.5 }, HEX = { cast: 0.6, spd: 36, range: 12 };
 const DOOM = { dur: 3, drain: 0.5 };
+// Take A's burst by the candle's feeds n (0 to 3): [at none, more a feed]. The drain's drops are her heal coming back.
+const BURST = { drain: [3, 3], runs: [7, 2], splash: [4, 2], pool: [0.8, 0.1] };
 const HIT_R = 0.55, HAND_Y = 1.3;
 // The doom's candle over a head, as Units.ts draws it (CANDLE), brought to the preview's smaller figure: its foot over
 // the head, its height burning down from tall to a stub, its flame (candleFlames' 0.4 m at size 1) bigger with a feed.
@@ -387,25 +391,27 @@ const waxTake = {
   },
   burst(e, c) {
     // The candle melts down all at once: the flame flares and is gone, a ring, molten wax running down the body into a
-    // pool round the feet that sets; the heat of it flies back to her as drops of light.
-    const top = c.top.clone(), f = K.foe.position;
-    e.live(0.28, (k) => e.flame(top, (CANDLE.flame + CANDLE.fed * c.fed) * (1 + 2.2 * Math.sin(Math.PI * Math.min(1, k * 1.4))), tail(k, 0.5), c.seed, 2.2));
+    // pool round the feet that sets. She is made of wax: the wax comes back to her as hot drops, her heal, and the
+    // more the candle was fed the more of it there is (BURST: by its feeds, 0 to 3).
+    const top = c.top.clone(), f = K.foe.position, n = c.fed;
+    e.live(0.28, (k) => e.flame(top, (CANDLE.flame + CANDLE.fed * c.fed) * (1 + (2.2 + 0.4 * n) * Math.sin(Math.PI * Math.min(1, k * 1.4))), tail(k, 0.5), c.seed, 2.2));
     e.pop(top, 2.4, 0.35, { a: 0.9 }); e.ring(top.clone().addScaledVector(UP, -0.1), 0.2, 1.4, 0.28, { w: 0.07, a: 1 });
     e.embers(top, 12, { spd: [3, 7], up: 0.3 });
     const pool = e.pools.find((p) => !p.visible);
     // Runs of molten wax down the body: streaks sliding from the head, longer as they go, cooling as they slow.
     const front = Math.atan2(K.hero.position.x - f.x, K.hero.position.z - f.z);
-    for (let i = 0; i < 11; i++) { const ang = front + rand(-1.3, 1.3), y1 = rand(0.25, 1.1), w = rand(0.07, 0.12), sp = rand(0.5, 0.8);
+    for (let i = 0; i < BURST.runs[0] + BURST.runs[1] * n; i++) { const ang = front + rand(-1.3, 1.3), y1 = rand(0.25, 1.1), w = rand(0.07, 0.12), sp = rand(0.5, 0.8);
       e.live(1.15, (k) => { const q = easeOut(Math.min(1, k / sp)), y = 1.95 - (1.95 - y1) * q, len = 0.12 + (1.95 - y) * 0.55, fp = K.foe.position;
         const p = V(fp.x + Math.sin(ang) * 0.43, y + len * 0.5, fp.z + Math.cos(ang) * 0.43);
         e.DW.ax(p, V(0, -1, 0), len, w, tail(k, 0.6), 0.9 * (1 - q)); }, rand(0, 0.12)); }
     if (pool) { pool.visible = true; const u = pool.material.uniforms; u.uSeed.value = rand(0, 40); pool.position.set(f.x, 0.025, f.z); pool.scale.setScalar(1.4);
-      e.live(1.6, (k) => { u.uR.value = 0.95 * easeOut(Math.min(1, k * 3)); u.uHeat.value = (1 - k) ** 1.5; u.uA.value = tail(k, 0.6); }, 0.28, () => { pool.visible = false; }); }
-    for (let i = 0; i < 6; i++) e.drop(top, V(rand(-1, 1), rand(0.5, 1.5), rand(-1, 1)).normalize().multiplyScalar(rand(1.5, 3.5)), rand(0.06, 0.1));
-    // The drain: five glowing drops in arcs back to her candles.
-    for (let i = 0; i < 5; i++) { const sz = rand(0.07, 0.1);
-      e.arc(top.clone().add(V(rand(-0.2, 0.2), 0, rand(-0.2, 0.2))), () => e.wick(i % 4), 0.5, rand(1.2, 2), (p, v) => { e.DW.ax(p, v, sz * 1.8, sz, 1, 1); e.G.bb(p, 0.55, 0.6, 0.6); },
-        () => { e.heroFlare = Math.min(1, e.heroFlare + 0.35); e.pop(e.wick(i % 4), 0.6, 0.2, { a: 0.7 }); }, 0.16 + i * 0.05); }
+      e.live(1.6, (k) => { u.uR.value = (BURST.pool[0] + BURST.pool[1] * n) * easeOut(Math.min(1, k * 3)); u.uHeat.value = (1 - k) ** 1.5; u.uA.value = tail(k, 0.6); }, 0.28, () => { pool.visible = false; }); }
+    for (let i = 0; i < BURST.splash[0] + BURST.splash[1] * n; i++) e.drop(top, V(rand(-1, 1), rand(0.5, 1.5), rand(-1, 1)).normalize().multiplyScalar(rand(1.5, 3.5)), rand(0.06, 0.1));
+    // The drain: glowing drops in arcs back to her candles, as many as the candle was fed for; each arrival flares them.
+    const back = BURST.drain[0] + BURST.drain[1] * n, grow = 1 + 0.12 * n;
+    for (let i = 0; i < back; i++) { const sz = rand(0.07, 0.1) * grow;
+      e.arc(top.clone().add(V(rand(-0.25, 0.25), rand(-0.1, 0.1), rand(-0.25, 0.25))), () => e.wick(i % 4), rand(0.45, 0.6), rand(1.1, 2.2), (p, v) => { e.DW.ax(p, v, sz * 1.8, sz, 1, 1); e.G.bb(p, 0.55 * grow, 0.6, 0.6); },
+        () => { e.heroFlare = Math.min(1, e.heroFlare + 1.6 / back); e.pop(e.wick(i % 4), 0.6, 0.2, { a: 0.7 }); }, 0.16 + (i * 0.32) / back); }
   },
 };
 
@@ -560,36 +566,39 @@ const sealTake = {
 
 // ---------- the stage: her and the enemy; the loop ----------
 const FOE_AT = V(0.9, 0, -1.4);
-const SHOTS = [{ t0: 0.1, kind: "drip" }, { t0: 0.95, kind: "hex" }, { t0: 2.3, kind: "drip" }, { t0: 3.1, kind: "drip" }];
+// The candle is fed 0, 1, 2, 3 times in turn, loop after loop (a drip every 0.7 s, as her button fires).
+const SHOTS = [{ t0: 0.1, kind: "drip" }, { t0: 0.95, kind: "hex" }, { t0: 2.3, kind: "drip", feed: 1 }, { t0: 3.0, kind: "drip", feed: 2 }, { t0: 3.7, kind: "drip", feed: 3 }];
 const LOOP = 6.4;
 const place = () => { K.foe.position.copy(FOE_AT); K.face(K.foe, K.HOME); K.face(K.hero, FOE_AT); K.ally.visible = false; };
 const NOW = "Сейчас в игре: общее ядро снаряда (projectileCore) в её цветах — Drip слоновой костью, Hex Candle янтарём, общее попадание частицами. Свеча над головой (doom) уже нарисована её пламенем; подпитка — горстка частиц и «+1», взрыв — частицы и простое кольцо. Отток здоровья к ней не показан.";
 const TIME = "Drip: замах 0,3 с, 30 м/с, 10,5 м, 10 урона, +4 к взрыву (до 3 раз). Hex Candle: замах 0,6 с, 36 м/с, 12 м, 6 урона и свеча на 3 с; взрыв 14 (накормленная до 26), ей возвращается 50%.";
 const take = (style, o) => (() => {
   let e;
-  return {
+  const self = {
     how: "code", slot: "ЛКМ·ПКМ", key: "ЛКМ Drip + ПКМ Hex Candle · вариант " + o.letter, loop: LOOP, time: TIME, now: NOW,
     cam: { pos: [3.2, 6.4, 8.6], look: [0.4, 1.1, 1.0] },
     ...o,
-    init() { place(); e = engine(style); },
-    restart() { e.reset(); place(); },
+    feeds: 0,
+    init() { place(); e = engine(style); self.feeds = 0; self.name = o.name + " · подпитка ×0"; },
+    restart() { e.reset(); place(); self.feeds = (self.feeds + 1) % 4; self.name = o.name + " · подпитка ×" + self.feeds; },
     frame(t, dt, ev) {
-      for (const o of SHOTS) if (ev(o.t0)) { K.face(K.hero, K.foe.position); e.fire({ kind: o.kind, t0: o.t0 }); }
+      for (const s of SHOTS) if ((s.feed ?? 0) <= self.feeds && ev(s.t0)) { K.face(K.hero, K.foe.position); e.fire({ kind: s.kind, t0: s.t0 }); }
       e.step(t, dt);
     },
   };
+  return self;
 })();
 
 K.kit("wick", {
   name: "Tenebra", body: BODY, pal: PAL,
-  note: "Язык Тенебры выбирается здесь, на её главном цикле: Drip по врагу, Hex Candle зажигает свечу над головой на 3 с, два Drip её кормят, свеча взрывается, и половина урона возвращается к ней (её четыре свечи вспыхивают). Её цвета: пламя её свечей (утверждённые «ведьмины огни»: сердце слоновой кости #fff6dc, тело янтарное #ffb347, глубокий #c4661f), воск #f3e3b3 → сало #a88a55, копоть #2b231c. Рядом с Пирой её свет маленький, бледный и спокойный — пламя свечи, а не пожар; её тёмное — сало и копоть, не уголь и не красный жар. Её свечи на модели горят всегда (здесь — четыре огонька на заглушке).",
+  note: "Язык Тенебры утверждён по варианту A «Воск»: она сделана из воска, её снаряды — горячий воск, свеча над головой — воск, который при взрыве тает по телу врага и возвращается к ней каплями (лечение; больше капель с каждой подпиткой). Варианты B и C оставлены для сравнения. Цикл: Drip по врагу, Hex Candle зажигает свечу над головой на 3 с, Drip её кормят (0, 1, 2, 3 раза — по очереди, круг за кругом), свеча взрывается, и половина урона возвращается к ней (её четыре свечи вспыхивают). Её цвета: пламя её свечей (утверждённые «ведьмины огни»: сердце слоновой кости #fff6dc, тело янтарное #ffb347, глубокий #c4661f), воск #f3e3b3 → сало #a88a55, копоть #2b231c. Рядом с Пирой её свет маленький, бледный и спокойный — пламя свечи, а не пожар; её тёмное — сало и копоть, не уголь и не красный жар. Её свечи на модели горят всегда (здесь — четыре огонька на заглушке).",
   takes: {
     wax: take(waxTake, {
-      letter: "A", name: "A «Воск»", short: "A · Воск",
-      neu: "Её снаряды — горячий воск. Drip: глянцевая капля слоновой кости с янтарным краем, по пути роняет капли; там, где капля падает на пол, остаётся пятнышко воска и застывает (янтарь → слоновая кость → исчезает). Попадание: брызги воска разлетаются и застывают у ног. Hex Candle: большая расплавленная капля с горящим фитилём; на враге её воск взлетает вверх и собирается в свечу над головой, фитиль загорается. Подпитка: брызги взлетают в свечу, пламя подскакивает, свеча становится толще. Пока горит, по свече стекают капли. Взрыв: свеча разом тает — пламя вспыхивает и гаснет, кольцо, расплавленный воск стекает по телу и растекается лужей у ног, застывает; пять горячих капель летят дугами к ней и зажигают её свечи ярче.",
+      letter: "A", name: "A «Воск» (утверждён)", short: "A · Воск",
+      neu: "Утверждён (стиль и палитра всего кита). Её снаряды — горячий воск. Drip: глянцевая капля слоновой кости с янтарным краем, по пути роняет капли; там, где капля падает на пол, остаётся пятнышко воска и застывает (янтарь → слоновая кость → исчезает). Попадание: брызги воска разлетаются и застывают у ног. Hex Candle: большая расплавленная капля с горящим фитилём; на враге её воск взлетает вверх и собирается в свечу над головой, фитиль загорается. Подпитка: брызги взлетают в свечу, пламя подскакивает, свеча становится толще. Пока горит, по свече стекают капли. Взрыв: свеча разом тает — пламя вспыхивает и гаснет, кольцо, расплавленный воск стекает по телу и растекается лужей у ног, застывает; она сама из воска, и воск возвращается к ней горячими каплями — это её лечение: чем сильнее накормлена свеча, тем больше капель (3 без подпитки, +3 за каждую, до 12), тем больше потёков и лужа; каждая прилетевшая капля разжигает её свечи. Цикл показывает по очереди 0, 1, 2 и 3 подпитки.",
       parts: "Капли: инстанс-квады вдоль полёта (обычное смешивание, блик, янтарный край); пятна на полу: инстанс-квады; пламя — её утверждённый шейдер (инстансы); воск по телу: те же капли, вытянутые потёками; лужа: диск-шейдер. Следы: полупрозрачное марево.",
       cost: "Лёгкий: каждая часть — один инстанс-вызов; лужа — два меша в пуле на всё поле; ничего не создаётся на попадание.",
-      summary: "Горячий воск: капли, застывающие пятна, свеча тает и стекает по телу",
+      summary: "Утверждён. Горячий воск: капли, застывающие пятна, свеча тает по телу, воск возвращается к ней — больше с каждой подпиткой",
     }),
     flame: take(flameTake, {
       letter: "B", name: "B «Ведьмины огни»", short: "B · Ведьмины огни",
