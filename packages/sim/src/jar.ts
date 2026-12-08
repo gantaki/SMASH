@@ -38,6 +38,9 @@ export function scurryIntoJar(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boo
   const jar = companionOf(ctx.state, u);
   if (!cmd || !jar || !liesAsCover(jar) || ctx.state.phase !== "fight") return false;
   if (Math.hypot(u.x - jar.x, u.z - jar.z) >= u.radius + jar.radius + INTO_PAD) return false;
+  // Only a slide toward it: one that sets off from beside it, away from it, goes where it was sent.
+  const S = u.scurry;
+  if (S && (jar.x - u.x) * S.vx + (jar.z - u.z) * S.vz <= 0) return false;
   // What it was doing is over: the slide that brought it, a line, a perch.
   endMovement(ctx, u);
   cancelCast(ctx, u);

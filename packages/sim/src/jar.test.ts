@@ -4,9 +4,10 @@
 import { describe, expect, it } from "vitest";
 import { gochu, kimchiJar, rules, type AbilitySlot } from "@smash/content";
 import { applyOnHit } from "./combat.ts";
+import { scurryIntoJar } from "./jar.ts";
 import type { Ctx } from "./context.ts";
 import { TICK_DT, championOfTeam, companionOf, createMatch, createRng, emptyInput, hasStatus, secondPressOf, statusTime, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
-import { hittables } from "./combat.ts";
+import { hittables, hurt } from "./combat.ts";
 
 /** The kit's piece in `a`, of the kind these tests are written for. */
 function shaped<K extends string, T extends { kind: string }>(a: T | undefined, kind: K): Extract<T, { kind: K }> {
@@ -133,6 +134,21 @@ describe("the Kimchi Jar", () => {
     expect(Math.hypot(s.a.x - s.jar.x, s.a.z - s.jar.z)).toBeLessThan(1e-9);
   });
 
+  it("only a slide toward it goes in: one beside it heading away goes where it was sent", () => {
+    const s = scene();
+    stand(s, 4, 8);
+    place(s.a, 4, 8 + s.a.radius + s.jar.radius + 0.05);
+    const slide = { slot: "mobility" as const, time: 0.1, total: scuttle.duration, dropped: 0 };
+    // Within reach of the jar, but sliding away from it (a slowed slide can be there for a tick).
+    s.a.scurry = { ...slide, vx: 0, vz: 10 };
+    expect(scurryIntoJar(s.ctx(), s.a, "mobility")).toBe(false);
+    expect(s.a.inside).toBe(-1);
+    // The same spot, sliding at it: in.
+    s.a.scurry = { ...slide, vx: 0, vz: -10 };
+    expect(scurryIntoJar(s.ctx(), s.a, "mobility")).toBe(true);
+    expect(s.a.inside).toBe(s.jar.id);
+  });
+
   it("Space again lets him out, no sooner than its shortest stay: into Broth Steam whatever its cooldown, the jar gone", () => {
     const s = scene();
     hide(s);
@@ -184,6 +200,15 @@ describe("the Kimchi Jar", () => {
     expect(of(ctx.events, "jarOut")).toMatchObject([{ how: "broken" }]);
     expect(statusTime(s.a, "stun")).toBeCloseTo(cmd.hide.brokenStun, 5);
     expect(s.state.zones.filter((z) => z.abilityId === gochu.abilities.companion!.id)).toMatchObject([{ x: 4, z: 8, radius: cmd.spill.radius, duration: cmd.spill.duration, team: s.a.team }]);
+
+    // Broken by nobody's blow (the arena), it spills and lets him out, but no enemy earned the stun.
+    const r = scene();
+    hide(r);
+    const rctx = r.ctx();
+    hurt(rctx, r.jar, kimchiJar.hp + 10, null);
+    expect(r.a.inside).toBe(-1);
+    expect(of(rctx.events, "jarOut")).toMatchObject([{ how: "spilled" }]);
+    expect(hasStatus(r.a, "stun")).toBe(false);
 
     // Empty, it spills all the same.
     const t = scene();

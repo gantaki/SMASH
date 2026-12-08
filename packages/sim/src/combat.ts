@@ -386,9 +386,9 @@ function fakeOutHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
 }
 
 function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefined): void {
-  // A jar broken by the enemy (or by the arena) spills, and lets out whoever hid in it, stunned (jar.ts).
+  // A jar broken spills, and lets out whoever hid in it: stunned when an enemy broke it, not by the arena (jar.ts).
   const owner = championById(ctx.state, c.owner);
-  if (!c.dead && !isEffigy(c) && owner && jarCommand(owner) && companionOf(ctx.state, owner) === c) breakJar(ctx, c, false, credit);
+  if (!c.dead && !isEffigy(c) && owner && jarCommand(owner) && companionOf(ctx.state, owner) === c) breakJar(ctx, c, !credit || credit.team === owner.team, credit);
   c.hp = 0;
   c.dead = true;
   c.inside = -1;

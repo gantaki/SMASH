@@ -224,19 +224,18 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
       const hidden = c.hidden.has(u.id);
       if (u.kind === "companion") {
         const j = jarOf(s, u.id);
-        if (!j || hidden) continue;
+        if (!j) continue;
         const q = c.pos(j);
         const p = palOf(c, j.id);
-        if (j.mode === "go") jar.fly(j.id, q.x, q.z, p, dt);
-        else if (j.mode === "toss") {
-          jar.fly(j.id, q.x, q.z, p, dt);
-          // Its trail: a thinner strip of the same sauce his scuttle lays.
-          const cmd = jarCommandOf(s, j);
-          if (cmd) {
-            dashing.add(j.id);
-            scuttle.dash(j.id, q.x, q.z, j.rollX * cmd.toss.speed, j.rollZ * cmd.toss.speed, cmd.toss.distance / cmd.toss.speed, cmd.toss.trail.zone.radius, cmd.toss.trail.zone.duration, p, dt);
-          }
-        } else if (j.mode === "cover") jar.cover(j.id, q.x, q.z, s.units.some((t) => t.kind === "champion" && t.inside === j.id && !!t.hide), p, dt);
+        // A tossed jar's trail: a thinner strip of the same sauce his scuttle lays. A danger, so drawn in the fog too.
+        const cmd = j.mode === "toss" ? jarCommandOf(s, j) : undefined;
+        if (cmd) {
+          dashing.add(j.id);
+          scuttle.dash(j.id, q.x, q.z, j.rollX * cmd.toss.speed, j.rollZ * cmd.toss.speed, cmd.toss.distance / cmd.toss.speed, cmd.toss.trail.zone.radius, cmd.toss.trail.zone.duration, p, dt);
+        }
+        if (hidden) continue;
+        if (j.mode === "go" || j.mode === "toss") jar.fly(j.id, q.x, q.z, p, dt);
+        else if (j.mode === "cover") jar.cover(j.id, q.x, q.z, s.units.some((t) => t.kind === "champion" && t.inside === j.id && !!t.hide), p, dt);
         continue;
       }
       const q = c.pos(u);
