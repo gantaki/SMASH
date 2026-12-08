@@ -9,8 +9,8 @@ a runaway from a pot of chili ramen. One sentence: **burns from range, vanishes,
 sideways.**
 
 Burn belongs to the ranged and lingering parts of the kit (Tteokbokki, sauce, broth); the close-range hits are about
-the ambush. His shoves are the Kimchi Jar's roll and the Pinch Toss that throws an enemy over him into what is behind
-him.
+the ambush. His shove is the Pinch Toss that throws an enemy over him into what is behind him; the Kimchi Jar is the
+shell he hides in and the thing he throws.
 
 ## Kit
 
@@ -18,11 +18,11 @@ him.
 |---|---|---|---|
 | LMB | Sear Claw | Melee cone. The first pinch out of Broth Steam is an **ambush**: 20 dmg + slow 45% for 1 s | Wind-up 0.25 s (move ×0.85), 2.75 m, ±55°, 10 dmg, cd 0.3 s |
 | RMB | Spicy Tteokbokki | Projectile: 12 dmg + burn 4/s for 3 s. Through his standing Kimchi Jar, it breaks the jar into brine | Wind-up 0.5 s (move ×0.1), 28 m/s, 11 m, cd 7 s |
-| Space | Side Scuttle | Scurry dash that slips past champions, *Immaterial* in the middle. Shield 20 for 2 s (his shell). Leaves 3 chili-sauce zones (r 1.5 m, 3 s): burn 3/s + slow 25% every 0.5 s, no damage of their own | 3–7 m in 0.28 s, cd 7 s |
+| Space | Side Scuttle | Scurry dash that slips past champions, *Immaterial* in the middle. Shield 20 for 2 s (his shell). Leaves 3 chili-sauce zones (r 1.5 m, 3 s): burn 3/s + slow 25% every 0.5 s, no damage of their own. Into his standing Kimchi Jar, it **hides him in it** | 3–7 m in 0.28 s, cd 7 s |
 | Q | Broth Steam | Veil: unseen by enemies farther than 2.5 m (closer, they see a shimmer), move ×1.25, empowers the next Sear Claw for 3.5 s. A steam cloud marks where it starts | Instant, 2.2 s, cd 9 s |
 | Shift+Q | Pepper Ambush (EX) | The same veil; its ambush pinch deals 18 dmg + blind 2.5 s (they see 4 m) instead of 26 dmg + slow | 25 energy |
-| E | Pinch Toss | Cone that **throws the enemy over him** to land 2.8 m behind him (a throw: light and adrift do not change it). Anything hard on the way is a slam; the Kimchi Jar counts, and breaks into brine | Wind-up 0.2 s (move ×0.6), 2.8 m, ±40°, 14 dmg, cd 7 s |
-| R | Kimchi Jar | 65 HP. Curls 0.3 s, then rolls 4–12 m, bouncing off walls up to twice: 16 dmg + knockback 3 m to the first enemy. Then stands as hard cover for 5 s | cd 12 s, 25 energy |
+| E | Pinch Toss | Cone that **throws the enemy over him** to land 2.8 m behind him (a throw: light and adrift do not change it). Anything hard on the way is a slam; the Kimchi Jar counts, and breaks into brine. His standing jar in the cone he **throws 7 m over himself**: stun 0.6 s to the first enemy it meets, and it breaks; a thin trail of brine behind it (r 0.8 m every 1.4 m, 3 s: burn 3/s + slow 25%) | Wind-up 0.2 s (move ×0.6), 2.8 m, ±40°, 14 dmg, cd 7 s; the jar flies at 18 m/s |
+| R | Kimchi Jar | 50 HP. Thrown up to 8 m, it stands as hard cover for 4 s. Hidden in it (Space), he takes no damage and no control and heals 4 every 0.5 s; Space again (no sooner than 0.5 s) climbs out in Broth Steam, whatever its cooldown, and the jar is gone. Broken by an enemy, it leaves brine and stuns him 1 s if he was inside | cd 12 s, 25 energy |
 | X | Crab Ramen | Delayed falling AoE: a pot lands up to 11 m away, r 3.4 m, 28 dmg + burn 5/s for 3 s. Leaves a broth pool for 3.5 s: 6 dmg + burn 4/s + slow 35% every 0.5 s | 100 energy, wind-up 0.3 s (move ×0), delay 0.8 s |
 
 A slam is the shared rule (stun 0.6 s, 10 dmg; [`MECHANICS.md`](../MECHANICS.md) "Knockback and the slam").
@@ -35,12 +35,18 @@ burn ticking on him does not give him away. Starting any other ability, a direct
 it; burns and zones do not. Ending it loses the unspent ambush with it: only Sear Claw spends the ambush. Online, the
 host still sends his position to the guest (the same limit as the fog).
 
-**The Kimchi Jar** is a wall he chooses to break. Rolled at an enemy with a wall behind them it is a slam; where it
-stops it is cover. Broken by his side (his Tteokbokki through it, or a body his Pinch Toss throws into it), it leaves a
-**puddle of brine** where it stood: r 2.5 m, 3 s, burn 3/s + slow 30% every 0.5 s, his sauce's numbers. It is gone
-without counting as killed. Broken by enemy damage, it leaves nothing, so the puddle is his decision, not a trap
-anybody springs. Two buttons act on it (RMB, E), which keeps it apart from Cairn's Boulder: the Boulder is a ball he
-plays billiards with, the jar is a wall he trades for a zone.
+**The Kimchi Jar** is a shell he climbs into ([ADR 0059](../adr/0059-a-champion-inside-his-own-companion.md)).
+Thrown, it stands as hard cover for 4 s. Side Scuttle that ends at it takes him in: while inside he is off the field
+(nothing hits, shoves or holds him, Big Gulp cannot take him), heals 4 every 0.5 s and sees from where the jar stands.
+Space again, after 0.5 s, climbs out in **Broth Steam**: the veil and its ambush at once, the Q's own cooldown neither
+asked nor started, and the jar is spent. If the jar's time runs out with him inside, he climbs out the same way. The
+answer to it is to break it: an enemy who brings its 50 HP down gets a **puddle of brine** where it stood (r 2.5 m,
+3 s, burn 3/s + slow 30% every 0.5 s) and, with him inside, a crab stunned 1 s in the middle of it.
+
+Two of his buttons spend it otherwise. His Tteokbokki through it breaks it into the same brine, with no stun for him;
+Pinch Toss with the jar in the cone throws it 7 m over him, a low arc that stuns the first enemy it meets for 0.6 s and
+breaks on them or on anything solid, laying a thin trail of brine (half the width of the scuttle's sauce) the whole way.
+Thrown its whole way into nothing, it stands again as cover where it lands, for what is left of its time.
 
 **Pinch Toss** turns the Side Scuttle around: after he scuttles through an enemy, the wall, the sauce or the jar behind
 him is behind them once they are thrown, and the toss lands them in it.
@@ -48,21 +54,26 @@ him is behind them once they are thrown, and the toss lands them in it.
 Combos the kit is built around:
 
 - **Ambush**: Q → walk in unseen → ambush Sear Claw (slow) → pinches while the slow holds.
-- **Pepper**: Shift+Q → blind ambush → a second veil, or a jar they do not see coming.
-- **Jar into the wall**: Kimchi Jar rolled at an enemy with a wall behind them (slam, 0.6 s stun) → Tteokbokki or the
-  ambush lands on a target that cannot step aside.
-- **Toss into the jar**: jar down → Pinch Toss throws the enemy into it: a slam, and they stand up in the brine.
-- **Pot finisher**: a jar slam → Crab Ramen at once is too slow (0.3 + 0.8 s against a 0.6 s stun); it wants the
-  ambush slow or a pinned-down enemy.
+- **Pepper**: Shift+Q → blind ambush → a second veil.
+- **Shell**: jar down → Side Scuttle into it → heal while they turn on the jar → Space out in the veil → ambush pinch on
+  whoever stood at the jar.
+- **Jar over the shoulder**: jar down in front → Pinch Toss throws it at the enemy behind him (stun 0.6 s) → Tteokbokki
+  or a scuttle back through the brine.
+- **Toss into the jar**: jar down behind him → Pinch Toss throws the enemy into it: a slam, and they stand up in the brine.
+- **Pot finisher**: the jar's 0.6 s stun → Crab Ramen at once is too slow (0.3 + 0.8 s); it wants the ambush slow or a
+  pinned-down enemy.
 - **Through and away**: Side Scuttle through the enemy (sauce behind) → Tteokbokki from the other side while they walk
   out of the sauce.
 - **Way out**: Tteokbokki from range, Side Scuttle away over the sauce, Broth Steam when they still follow.
 
 How he is beaten: he is short-ranged outside his one projectile; an enemy who keeps a wall out of his reach, stays
-within 2.5 m of where he vanished or hits him once in the veil takes the ambush away.
+within 2.5 m of where he vanished or hits him once in the veil takes the ambush away; a team that breaks the jar while
+he hides in it gets 1 s on a stunned crab in brine.
 
 ## Open
 
+- The jar now only defends: it lost the roll's knockback, so his one shove is Pinch Toss. Whether the shell and the
+  toss's stun make up for it is for people to say.
 - Balance: bots play him among the weakest kits. No number moves before people have played him
   ([`OPEN_QUESTIONS.md`](../OPEN_QUESTIONS.md) "How to read a bot batch").
 
@@ -72,4 +83,5 @@ Animated model `assets/characters/gochu.glb` ([ADR 0008](../adr/0008-animated-ch
 the Sear Claw clip until it has its own. The Kimchi Jar is a placeholder built in code. Effects are drawn in code
 (`apps/client/src/game/render/vfx/gochu/`): two jaws closing with a snap and a sear (the ambush hotter), a glazed cake
 with a ribbon of heat, a glossy strip of chili sauce behind the scuttle, a steam cloud and wake (chili haze for Pepper
-Ambush), dust and brine round the jar, and a cast-iron pot that falls, splashes and leaves its broth pool.
+Ambush), a jar that tumbles through the air and rattles with steam while he hides in it, a thin brine
+strip behind a tossed jar, brine where it breaks, and a cast-iron pot that falls, splashes and leaves its broth pool.

@@ -514,6 +514,11 @@ export interface ConeAbility extends AbilityCommon {
    * there for the time it had left.
    */
   blowsCompanion?: number;
+  /**
+   * The caster's own companion standing as cover in the cone (the `jar` command) is thrown over the caster, the way
+   * the caster faces turned round: its command's `toss`.
+   */
+  tossesCompanion?: boolean;
 }
 
 export interface BlinkAbility extends AbilityCommon {
@@ -803,6 +808,11 @@ export interface ScurryAbility extends AbilityCommon {
   trail?: { count: number; zone: ZoneSpec };
   /** Through its caster's own companion's well (the `well` command) the scurry carries on this many meters further, once. */
   companionCarry?: number;
+  /**
+   * Into its caster's own companion standing as cover (the `jar` command), the scurry ends inside it: its command's
+   * `hide` (ADR 0059).
+   */
+  hidesInCompanion?: boolean;
   /**
    * It no longer slips past what is on its way but shoves it aside: an enemy it reaches takes `onHit` (its knockback
    * away from the slide's line, once a slide), the orb the same, and a crate is sent off sideways at `cratePush` m/s.
@@ -1291,6 +1301,30 @@ export type CompanionCommand =
    */
   | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit; cratePush?: number } }
   /**
+   * A jar (ADR 0059). Thrown to the point over whatever stands between (at the companion's commandSpeed), it stands
+   * there as solid cover for `coverTime`. Broken however it breaks (enemy damage, its owner's shot through it, a body
+   * thrown into it, its toss ending on something), it leaves `spill` where it broke, credited to its owner; only its
+   * time running out or its owner climbing out leaves nothing.
+   *
+   * `hide`: its owner's scurry that runs into it (ScurryAbility.hidesInCompanion) ends inside it (UnitBase.inside: no
+   * damage, no control), healing `heal` every `interval`. The same key again, no sooner than `minTime` after going in,
+   * or the jar's time running out, lets the owner out where it stood and the jar is gone, and the owner's ability in
+   * `outSlot` starts at once, whatever its cooldown (that cooldown is left as it was). Broken by the enemy with the owner
+   * inside, the owner comes out stunned for `brokenStun`.
+   *
+   * `toss`: thrown by its owner (ConeAbility.tossesCompanion), it flies `distance` meters at `speed` m/s, low over the
+   * floor: the first enemy it meets takes `onHit` and the jar breaks there; so it does on anything solid. Flown its
+   * whole way, it stands again for the cover time it had left. It leaves `trail` behind it, a zone every `every` meters.
+   */
+  | {
+      kind: "jar";
+      maxRange: number;
+      coverTime: number;
+      spill: ZoneSpec;
+      hide: { minTime: number; heal: number; interval: number; brokenStun: number; outSlot: AbilitySlot };
+      toss: { distance: number; speed: number; onHit: OnHit; cratePush?: number; trail: { every: number; zone: ZoneSpec } };
+    }
+  /**
    * A mine on legs. Thrown to the point (it flies there over anything, at the companion's commandSpeed), it lies still
    * for `armTime`: the warning, its reach drawn on the ground. Then it is armed for `fuse` seconds: it runs (at the
    * companion's moveSpeed) at the nearest enemy champion that is, or comes, within `acquireRadius` of it, and does not
@@ -1427,7 +1461,7 @@ export interface CompanionDef {
   attack: CompanionAttack;
   command: CompanionCommand;
   /**
-   * What it is to a body thrown into it while it lies as cover (a `roll` or a `post` command): hard is a slam, soft a
+   * What it is to a body thrown into it while it lies as cover (a `roll`, `post` or `jar` command): hard is a slam, soft a
    * bump; `spiked` adds rules.spikes.slamDamage, like a spiked wall. Every companion that lies as cover says so, and
    * no other has one (content.test.ts): what does not lie as cover stops no body.
    */

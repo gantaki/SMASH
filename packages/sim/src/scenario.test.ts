@@ -2746,83 +2746,6 @@ describe("Gochu", () => {
     expect(hasStatus(s.b, "burn")).toBe(true);
   });
 
-  it("Kimchi Jar rolls and knocks enemies back, then stands as cover: a body thrown into it is slammed", () => {
-    const s = scene("gochu", "grakk", { companions: true });
-    const pet = companionOf(s.state, s.a)!;
-    // An open lane at x = -10, clear of crates and walls.
-    place(s.a, -10, 8);
-    place(s.b, -10, 2);
-    if (kimchiJar.command.kind !== "roll") throw new Error("expected roll");
-    s.a.energy = rules.energy.max;
-    s.press(0, "companion", -10, 0);
-    const rollEv = s.run(kimchiJar.command.windup + 1.1);
-    expect(of(rollEv, "companionAttack").length).toBeGreaterThanOrEqual(1);
-    expect(pet.mode).toBe("cover");
-
-    // Grakk between Gochu and the jar, shoved at it (any shove will do).
-    place(pet, -10, -2.5);
-    place(s.b, -10, -0.8);
-    place(s.a, -10, 1.2);
-    s.b.forced = null;
-    delete s.b.status.stun;
-    const hpBefore = s.b.hp;
-    const petHpBefore = pet.hp;
-    // Thrown in by an enemy of the jar (his own shove would break it: see the spill below), it is a wall.
-    knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.b);
-    const slamEv = s.run(0.45);
-    expect(of(slamEv, "slam")).toHaveLength(1);
-    expect(statusTime(s.b, "stun")).toBeGreaterThan(0);
-    expect(s.b.hp).toBe(hpBefore - rules.slam.damage);
-    expect(pet.hp).toBe(petHpBefore - rules.impact.structureDamage);
-    expect(of(slamEv, "companionSpill")).toHaveLength(0);
-    expect(pet.dead).toBe(false);
-  });
-
-  it("Kimchi Jar spills: a body his side throws into it, or his Tteokbokki through it, breaks it into brine", () => {
-    if (kimchiJar.command.kind !== "roll" || !kimchiJar.command.spill) throw new Error("expected a roll that spills");
-    const spill = kimchiJar.command.spill;
-    const s = scene("gochu", "grakk", { companions: true });
-    const pet = companionOf(s.state, s.a)!;
-    place(s.a, -10, 8);
-    place(s.b, -10, 2);
-    s.a.energy = rules.energy.max;
-    s.press(0, "companion", -10, 0);
-    s.run(kimchiJar.command.windup + 1.1);
-    expect(pet.mode).toBe("cover");
-    place(pet, -10, -2.5);
-    place(s.b, -10, -0.8);
-    place(s.a, -10, 1.2);
-    s.b.forced = null;
-    delete s.b.status.stun;
-    const hpBefore = s.b.hp;
-    knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.a);
-    const ev = s.run(0.45);
-    // Still a slam, and the jar breaks: it leaves without dying (no respawn wait), and the brine burns and slows.
-    expect(of(ev, "slam")).toHaveLength(1);
-    expect(of(ev, "companionSpill")).toHaveLength(1);
-    expect(of(ev, "zoneSpawn")).toHaveLength(1);
-    expect(pet.dead).toBe(true);
-    expect(pet.respawn).toBe(0);
-    expect(s.b.hp).toBeLessThanOrEqual(hpBefore - rules.slam.damage);
-    s.run(spill.tickInterval * 2);
-    expect(statusTime(s.b, "burn")).toBeGreaterThan(0);
-
-    // His Tteokbokki through the standing jar breaks it too, and flies on.
-    const t = scene("gochu", "grakk", { companions: true });
-    const jar = companionOf(t.state, t.a)!;
-    place(t.a, -10, 8);
-    place(t.b, 6, 8);
-    t.a.energy = rules.energy.max;
-    t.press(0, "companion", -10, 0);
-    t.run(kimchiJar.command.windup + 1.1);
-    expect(jar.mode).toBe("cover");
-    place(jar, -10, 4);
-    t.press(0, "secondary", -10, -4);
-    const shot = t.run(0.9);
-    expect(of(shot, "companionSpill")).toHaveLength(1);
-    expect(jar.dead).toBe(true);
-  });
-
   it("Crab Ramen leaves a simmering broth zone that damages, burns, and slows", () => {
     const s = scene("gochu", "grakk");
     place(s.a, 0, 12);
@@ -2889,7 +2812,7 @@ describe("Gochu", () => {
     expect(wispPet.hp).toBe(wispPet.maxHp);
   });
 
-  it("resting Kimchi Jar blocks champion movement and scurry, and wallBehind detects it", () => {
+  it("resting Kimchi Jar blocks champion movement, and wallBehind detects it", () => {
     const s = scene("gochu", "grakk", { companions: true });
     const pet = out(companionOf(s.state, s.a)!);
     pet.mode = "cover";
@@ -2904,11 +2827,7 @@ describe("Gochu", () => {
     s.run(0.5);
     expect(Math.hypot(s.b.x - pet.x, s.b.z - pet.z)).toBeGreaterThanOrEqual(s.b.radius + pet.radius - 0.05);
 
-    // Scurrying toward the jar stops at the jar instead of passing through it.
-    place(s.a, -10, 2.5);
-    s.press(0, "mobility", -10, -2.5);
-    s.run(scuttle.duration + 0.05);
-    expect(s.a.z).toBeGreaterThan(pet.z);
+    // Grakk's own slide into it would stop at it as at a wall; Gochu's Side Scuttle goes in (jar.test.ts).
   });
 });
 

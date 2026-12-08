@@ -826,6 +826,7 @@ export class GameView {
         champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.heldPose(state, u), time, dt);
       } else if (twin) this.drawDouble(state, u, twin, time, dt);
       else {
+        (view as CompanionView).occupied = state.units.some((t) => t.kind === "champion" && t.inside === u.id && !!t.hide);
         (view as CompanionView).update(u, this.pose(u), time, dt, u.kind === "companion" ? anchorLine(state.units, u, this.pose) : null);
         if (isEffigy(u)) {
           // Its thread, to the champion it stands for: not into the fog, which would give that champion away.

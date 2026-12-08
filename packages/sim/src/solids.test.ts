@@ -258,7 +258,7 @@ describe("where the rules meet (ADR 0041)", () => {
   });
 
   it("an own-side throw spills the jar it lands in, and only that: thrown into another unit of its owner's, the jar stands", () => {
-    const spill = kimchiJar.command.kind === "roll" ? kimchiJar.command.spill : undefined;
+    const spill = kimchiJar.command.kind === "jar" ? kimchiJar.command.spill : undefined;
     if (!spill) throw new Error("the Kimchi Jar spills when its own side throws a body into it");
     // Into the jar itself: it spills.
     const s = scene("gochu");

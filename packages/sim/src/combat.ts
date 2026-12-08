@@ -8,6 +8,7 @@ import { surfaceAt } from "./surfaces.ts";
 import { nearestRepeater, popDouble, riderOf, sicCompanion } from "./companions.ts";
 import { onLine } from "./fling.ts";
 import { shoveImpact } from "./impact.ts";
+import { breakJar, jarCommand } from "./jar.ts";
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
 import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
@@ -385,6 +386,9 @@ function fakeOutHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
 }
 
 function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefined): void {
+  // A jar broken by the enemy (or by the arena) spills, and lets out whoever hid in it, stunned (jar.ts).
+  const owner = championById(ctx.state, c.owner);
+  if (!c.dead && !isEffigy(c) && owner && jarCommand(owner) && companionOf(ctx.state, owner) === c) breakJar(ctx, c, false, credit);
   c.hp = 0;
   c.dead = true;
   c.inside = -1;

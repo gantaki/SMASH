@@ -7,7 +7,8 @@ const BROTH = "#ff3d73";
 
 /**
  * Agile, elusive chili-crab skirmisher who escaped the boiling pot. Plays by ambush: burns from range, vanishes in
- * broth steam, comes out with an empowered pinch and slips away sideways. His shoves are the Kimchi Jar he rolls and the Pinch Toss that throws a foe over him into what is behind him.
+ * broth steam, comes out with an empowered pinch and slips away sideways. His Kimchi Jar is a place to hide in and a thing
+ * to throw; his shove is the Pinch Toss that throws a foe over him into what is behind him.
  */
 export const gochu: Champion = {
   id: "gochu",
@@ -44,7 +45,7 @@ export const gochu: Champion = {
       kind: "projectile",
       id: "gochu.tteokbokki",
       name: "Spicy Tteokbokki",
-      description: "Throws a scalding tteokbokki ({11 m}): {12 damage} and [burn] for {3 s} ({4 damage} a second). Through his standing *Kimchi Jar*, it breaks the jar into a puddle of brine.",
+      description: "Throws a scalding tteokbokki ({11 m}): {12 damage} and [burn] for {3 s} ({4 damage} a second).",
       icon: "tteok",
       // A slower, rarer throw that roots him in place while he winds it up (the owner's call): the burn is what it
       // leaves, not the hit.
@@ -73,6 +74,8 @@ export const gochu: Champion = {
       icon: "scuttle",
       cooldown: 7,
       recovery: 0.1,
+      // Into his standing jar, he goes in (the jar's `hide`).
+      hidesInCompanion: true,
       // His shell: what he dives in with is a shield, not health.
       self: [{ id: "shield", duration: 2, amount: 20 }],
       minRange: 3,
@@ -124,7 +127,7 @@ export const gochu: Champion = {
       kind: "cone",
       id: "gochu.pinchToss",
       name: "Pinch Toss",
-      description: "Grabs an enemy ahead ({3 m}): {14 damage}, and throws them over himself to land {3 m} behind him. Into the *Kimchi Jar*, it is a *Wall slam*, and the jar breaks.",
+      description: "Grabs an enemy ahead ({3 m}): {14 damage}, and throws them over himself to land {3 m} behind him. The *Kimchi Jar* he throws {7 m}: [stun] for {0.6 s} on the first enemy it meets.",
       icon: "spicycrab",
       // At 12 damage on 8 s he lost to almost everyone in a bot batch.
       cooldown: 7,
@@ -133,6 +136,8 @@ export const gochu: Champion = {
       range: 2.8,
       halfAngleDeg: 40,
       onHit: { damage: 14, knockback: { distance: 0, duration: 0.25, over: 2.8 } },
+      // His jar in the cone is thrown over him too (the jar's `toss`).
+      tossesCompanion: true,
       cratePush: 9,
       color: CHILI,
       // In code (vfx/gochu/pinch.ts: both claws heat up, the jaws close, sparks follow the throw).
@@ -143,7 +148,7 @@ export const gochu: Champion = {
       kind: "companionCommand",
       id: "gochu.kimchiJar",
       name: "Kimchi Jar",
-      description: "Rolls up to {12 m}, bouncing up to {2} times: {16 damage} and *Knockback* {3 m}. Then stands as cover for {5 s}; broken by his side, it spills brine for {3 s}.",
+      description: "Throws a jar up to {8 m}: cover for {4 s}. *Side Scuttle* into it hides him untouched, healing {4} every {0.5 s}; Space again climbs out in *Broth Steam*. Broken, it spills brine.",
       icon: "kimchi",
       cooldown: 12,
       energyCost: 25,
