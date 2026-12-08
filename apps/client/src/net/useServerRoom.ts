@@ -591,7 +591,9 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   const leaveRoom = useCallback(() => {
     setError(null);
     const conn = connRef.current;
-    if (!conn || !welcomedRef.current) {
+    // Not connected yet, or taking a dropped connection back: a leave could not be sent, and a resume would bring the
+    // match back. The connection is ended instead (the server frees the seat when its hold runs out).
+    if (!conn || !welcomedRef.current || !conn.open) {
       teardown(true);
       return;
     }
