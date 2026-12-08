@@ -6,7 +6,7 @@ const LILAC = "#b9a4ff";
 
 /**
  * Moon priestess, built on pull and push: she decides which way things fall. Her shards make the enemy light (anybody's
- * shove carries them further), her wave throws them, Moonring slows them where they stand, her Moon draws them in and
+ * shove carries them further), her wave throws them, Moonring makes them light where they stand, her Moon draws them in and
  * curves her shots toward itself, and the Collapse pulls everything in and throws it out at once. Weak to whoever gets
  * past Repulse and stays on her: her health and her damage are low.
  */
@@ -14,7 +14,7 @@ export const lune: Champion = {
   id: "lune",
   name: "Lune",
   role: "Moon priestess · controller",
-  blurb: "Decides which way things fall: makes her foe light, slows them in moonlight, throws them with her wave, draws them to her Moon. The most fragile.",
+  blurb: "Decides which way things fall: makes her foe light with shards and moonlight, throws them with her wave, draws them to her Moon. The most fragile.",
   playable: true,
   stats: { hp: 170, radius: 0.7 },
   color: LILAC,
@@ -26,19 +26,20 @@ export const lune: Champion = {
       kind: "projectile",
       id: "lune.moonshard",
       name: "Moonshard",
-      description: "A volley of {4} shards ({10 m}), {4 damage} each; every hit leaves a stack of [light] (up to {5}, for {2 s}): each stack carries anybody's shove {10%} further.",
+      description: "A volley of {3} shards ({9 m}), {4 damage} each; every hit leaves a stack of [light] (up to {5}, for {2 s}): each stack carries anybody's shove {10%} further.",
       icon: "shard",
-      // Cooldown runs from the first shot: wind-up 0.3 + cooldown 0.7 = one volley a second.
+      // Cooldown runs from the first shot: wind-up 0.2 + cooldown 0.7 = a volley every 0.9 s.
       cooldown: 0.7,
-      castTime: 0.3,
+      castTime: 0.2,
       castMoveMultiplier: 0.2,
-      burst: { count: 4, interval: 0.12 },
-      speed: 34,
-      // 10 m: at less, a playtest found her outranged by every other ranged kit.
-      range: 10,
+      burst: { count: 3, interval: 0.12 },
+      speed: 30,
+      // 9 m, on the owner's call (it was 10: at less than that a playtest had found her outranged by every other
+      // ranged kit; the light Moonring now leaves makes up for it).
+      range: 9,
       // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.38,
-      // Little damage on its own (16 a volley): what it is for is the light, which carries every shove further.
+      // Little damage on its own (12 a volley): what it is for is the light, which carries every shove further.
       onHit: { damage: 4, light: { maxStacks: 5, duration: 2 } },
       visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.12 },
       cratePush: 1,
@@ -52,18 +53,18 @@ export const lune: Champion = {
         kind: "projectile",
         id: "lune.ebb",
         name: "Ebb",
-        description: "A moon wave ({12 m}): {14 damage} and *Knockback* {3 m} along its flight. A crate in its path flies on and hits like a thrown one.",
+        description: "A moon wave ({11 m}): {14 damage} and *Knockback* {3 m} along its flight. A crate in its path flies on and hits like a thrown one.",
         icon: "ebb",
         cooldown: 7,
         castTime: 0.6,
         castMoveMultiplier: 0.2,
         speed: 36,
-        range: 12,
+        range: 11,
         radius: 0.5,
         // 8 + up to 12 from the old marks before; the marks are gone, so the wave carries the damage itself.
         onHit: { damage: 14, knockback: { distance: 3, duration: 0.2 } },
         visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.34, heavy: true },
-        // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 12 m.
+        // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 11 m.
         cratePush: 14,
         color: LILAC,
         sfx: { cast: "windup_fire", fire: "nova", hit: "hook_throw" },
@@ -116,9 +117,11 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.moonring",
       name: "Moonring",
-      description: "After {0.5 s}, moonlight covers the floor within {3 m} of a point up to {8 m} away, for {3 s}. Enemies in it take {4 damage} every {0.5 s} and get a {35%} [slow].",
-      // Control by place (the owner's call: an area that hurts and slows while one stands in it, no wall to throw them
-      // into). An area, not a shot: the circle is drawn for its delay, the pool lies where it closed.
+      description: "After {0.5 s}, moonlight covers the floor within {3 m} of a point up to {8 m} away, for {3 s}. Enemies in it take {4 damage} and a stack of [light] every {0.5 s} (up to {5}, for {2 s}).",
+      // A place that makes the enemy light (the owner's call: it slowed, now every tick leaves a stack of light, so the
+      // shove that follows carries further; no wall to throw them into). Not control on its own: the one E that is a
+      // setup for her shoves (content.test.ts). An area, not a shot: the circle is drawn for its delay, the pool lies
+      // where it closed.
       icon: "lift",
       cooldown: 9,
       castTime: 0.3,
@@ -127,10 +130,10 @@ export const lune: Champion = {
       radius: 3,
       delay: 0.5,
       // Nothing of its own when it goes off: the pool's first tick lands on the same tick (updateZones runs after the
-      // burst), so the damage and the slow are all the pool's.
+      // burst), so the damage and the light are all the pool's.
       onHit: { damage: 0 },
-      // The slow outlasts a tick a little, so that it holds without a gap while one stands in it and lets go just after.
-      leaveZone: { radius: 3, duration: 3, tickInterval: 0.5, onTick: { damage: 4, status: [{ id: "slow", amount: 0.35, duration: 0.6 }] }, color: LILAC },
+      // The same light as her shards' (one pool of stacks): a stack a tick, five in two seconds of standing in it.
+      leaveZone: { radius: 3, duration: 3, tickInterval: 0.5, onTick: { damage: 4, light: { maxStacks: 5, duration: 2 } }, color: LILAC },
       color: LILAC,
       sfx: { cast: "windup_fire", fire: "aoe_mark" },
       // A small moon in her hand; a pool of moonlight on the floor for as long as it lasts (render/vfx/lune).

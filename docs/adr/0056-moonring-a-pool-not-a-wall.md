@@ -28,3 +28,9 @@ into.
 - Her shoves depend on the map again: Ebb, Repulse and the Collapse slam only into what stands there. Moonring holds
   the enemy near a point instead (slowed, so a follow-up lands), and gives her a little steady damage.
 - One mechanic, one status and one kind of solid fewer for players and for the code.
+
+## Amended (8 December 2026)
+
+On the owner's call the pool no longer slows: every 0.5 s it deals its 4 damage and leaves a stack of `light` (her
+shards' own: up to 5, 2 s). Moonring is then not control; `content.test.ts` names it as the one E let off the rule of
+[ADR 0021](0021-e-is-control.md).

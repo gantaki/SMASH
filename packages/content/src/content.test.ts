@@ -154,7 +154,12 @@ describe("champion content", () => {
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
         // A dome that slows the enemy's shots is control of a ranged kit (the control budget's rule 6: Trill's Fermata).
         const shots = e.kind === "slowDome" && e.shotSpeed < 1;
-        expect(shots || onHits(e).some(controls), e.id).toBe(true);
+        // An E that is not control goes here, with the reason (the owner's call each time).
+        const NOT_CONTROL: Record<string, string> = {
+          // A pool that leaves light: no hold of its own, it makes the shoves of the rest of her kit carry further.
+          "lune.moonring": "a setup for her shoves: it leaves light",
+        };
+        expect(shots || onHits(e).some(controls), e.id).toBe(!(e.id in NOT_CONTROL));
         // On a cooldown, never on energy, and announced: a wind-up the enemy can see.
         expect(e.energyCost, e.id).toBeUndefined();
         expect(e.cooldown, e.id).toBeGreaterThanOrEqual(7);
