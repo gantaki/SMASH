@@ -637,9 +637,9 @@ function kicked(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]):
 }
 
 /** How a companion rolls, when it does: on its own roll command, or sent off from its post (CompanionCommand `launch`). */
-function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number; stopsOnHit?: boolean } | null {
+function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number; stopsOnHit?: boolean; settle?: { distance: number; minShare: number } } | null {
   const cmd = def.command;
-  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0, stopsOnHit: cmd.stopsOnHit };
+  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0, stopsOnHit: cmd.stopsOnHit, settle: cmd.settle };
   if (cmd.kind === "post" && cmd.launch) return { onHit: cmd.launch.onHit, bounces: 0, bounceExtra: 0, coverTime: cmd.coverTime, speed: cmd.launch.speed, cratePush: cmd.launch.cratePush ?? 0 };
   return null;
 }
@@ -734,7 +734,9 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   }
   // Knocked on by its owner: the cover time it had left runs on while it rolls.
   if (c.coverLeft > 0) c.coverLeft = Math.max(0, c.coverLeft - ctx.dt);
-  const step = Math.min(c.travel, cmd.speed * ctx.state.tuning.moveSpeed * statusSpeedFactor(c) * ctx.dt);
+  // Over its last meters it slows with what is left to go (`settle`), and comes to rest rather than stopping dead.
+  const settle = cmd.settle ? Math.max(cmd.settle.minShare, Math.min(1, c.travel / cmd.settle.distance)) : 1;
+  const step = Math.min(c.travel, cmd.speed * settle * ctx.state.tuning.moveSpeed * statusSpeedFactor(c) * ctx.dt);
   c.x += c.rollX * step;
   c.z += c.rollZ * step;
   c.travel -= step;

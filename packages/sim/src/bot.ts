@@ -1099,8 +1099,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
     if (a?.kind === "smash" && td > a.distance + a.radius + tgt.radius * 0.5 && companionPushOf(state, b, a)) {
       // The blow is for its own Boulder, the enemy being out of the maul's reach: it stays where it was aimed and
-      // is not called off. The bot stands still for it, since the Boulder rolls away from where the bot stands when
-      // the blow lands.
+      // is not called off. The bot stands still for it, so the Boulder still lies in the circle when the blow lands.
       input.aim = { ...b.aim };
       input.move = { x: 0, z: 0 };
       return input;
@@ -1296,7 +1295,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const ez = p.z - pet.z;
       const ed = Math.hypot(ex, ez);
       const inReach = bd > 0.05 && bd < smash.distance + smash.radius - PUSH_REACH_SLACK;
-      if (inReach && ed > 0.05 && ed < smash.companionPush! + 1 && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN) return press(pushSlot, { x: pet.x, z: pet.z });
+      // Aimed at the enemy, not at the Boulder: the blow sends it at the cursor (companionPushOf).
+      if (inReach && ed > 0.05 && ed < smash.companionPush! + 1 && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN) return press(pushSlot, { x: p.x, z: p.z });
     }
     // Its companion lying between the bot and the enemy, and a roll that sends it off: rolled into, at them.
     const launchSlot = findSlot(b, (a) => a.kind === "roll" && !!a.launchCompanion);

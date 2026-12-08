@@ -1257,6 +1257,12 @@ export type CompanionCommand =
       /** It stops at the first enemy it runs into (a thrown anchor), instead of rolling on over them. */
       stopsOnHit?: boolean;
       /**
+       * It comes to rest instead of stopping dead: over the last `distance` meters of a roll its speed falls with what
+       * is left to go, down to `minShare` of its speed at the very end. Where it goes is the same; it only gets there
+       * a little later.
+       */
+      settle?: { distance: number; minShare: number };
+      /**
        * Broken while it stands as cover by its owner's shot (CompanionInteraction "spill") or by a body slammed into it,
        * it leaves this zone where it stood, credited to its owner. Broken by enemy damage, it spills nothing.
        */

@@ -1860,6 +1860,7 @@ export class GameView {
           break;
         }
         case "companionBounce":
+          this.pets.get(e.unit)?.knock();
           if (this.rollsInCode(unit(e.unit), state)) fx.boulder.bounce(e.x, e.z, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, 0x8fc46b));
           else p.emit(e.x, 0.6, e.z, { n: 16, spd: 3.5, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
           this.sound("crate_bump", e.x, e.z, 0.9);
@@ -1872,6 +1873,7 @@ export class GameView {
           break;
         case "companionPush": {
           // Knocked on by its owner: sparks where the blow met it, dust kicked back.
+          this.pets.get(e.unit)?.knock();
           p.emit(e.x, 0.8, e.z, { n: 22, spd: 4.5, dx: e.dx, dz: e.dz, cone: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.42 });
           p.emit(e.x, 0.3, e.z, { n: 12, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.45, size: 0.45, jit: 0.4 });
           this.sound("stone_break", e.x, e.z, 0.6);

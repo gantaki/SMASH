@@ -77,7 +77,7 @@ export const boulder: CompanionDef = {
   radius: 0.7,
   moveSpeed: 16,
   // Its rolling speed (a summoned Boulder only rolls and lies: it never walks at `moveSpeed`).
-  commandSpeed: 10,
+  commandSpeed: 20,
   flying: false,
   follow: { angleDeg: 20, distance: 1.6 },
   attack: { kind: "none" },
@@ -90,10 +90,12 @@ export const boulder: CompanionDef = {
     charge: { time: 0.8 },
     bounces: 2,
     bounceExtra: 4,
-    onHit: { damage: 14, knockback: { distance: 3, duration: 0.18 } },
+    onHit: { damage: 14, knockback: { distance: 4, duration: 0.2 } },
     cratePush: 9,
     // 5 s: time to knock it on more than once.
     coverTime: 5,
+    // At 20 m/s a dead stop reads as a glitch: the last 2 m it slows to a quarter of its speed and rolls to rest.
+    settle: { distance: 2, minShare: 0.25 },
   },
   cover: { body: "hard" },
   color: "#8fb86a",
