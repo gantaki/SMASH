@@ -338,7 +338,8 @@ export class Hud {
     for (const f of this.frames) {
       const u = state.units.find((x) => x.id === f.id);
       if (u?.kind !== "champion") continue;
-      f.health.update(u.hp, statusStrength(u, "shield"), u.maxHp, healthBlocks(u.maxHp), u.healCap);
+      // The dead keep the cap their last blow left (0 + the margin): nothing of it can be healed.
+      f.health.update(u.hp, statusStrength(u, "shield"), u.maxHp, healthBlocks(u.maxHp), u.dead ? 0 : u.healCap);
       const shown = u.dead ? "" : String(Math.ceil(u.hp));
       if (shown !== f.shown) {
         f.num.textContent = shown;
