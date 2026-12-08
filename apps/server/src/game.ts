@@ -9,11 +9,26 @@
 //
 // Transport-free: a player's socket and peer come in as interfaces, so the tests drive it without a network.
 
-import { CLOSE_TAKEN_OVER, sanitizeChatPacket, chatReaches, createChatLimiter, decode, PROTOCOL_VERSION, RESUME_GRACE_MS, sanitizePlayerName } from "@smash/protocol";
-import type { ClientMessage, DropReport, PlayerId, ServerErrorCode, ServerMessage } from "@smash/protocol";
+import {
+  CLOSE_TAKEN_OVER,
+  MATCH_FOUND_MS,
+  PROTOCOL_VERSION,
+  RESUME_GRACE_MS,
+  TEAM_SIZES,
+  chatReaches,
+  createChatLimiter,
+  decode,
+  isTeamSize,
+  pickMatchArena,
+  sanitizeArenaPool,
+  sanitizeChatPacket,
+  sanitizePlayerName,
+} from "@smash/protocol";
+import type { ArenaId, ChampionId } from "@smash/content";
+import type { ClientMessage, DropReport, LobbyStats, PlayerId, ServerErrorCode, ServerMessage, TeamSize } from "@smash/protocol";
 import type { GameSnapshot } from "@smash/netcode";
 import { ServerMatch, type MatchPlayerLink } from "./match.ts";
-import { RoomRegistry, type Room } from "./room.ts";
+import { RoomRegistry, isPlayableChampion, type Room } from "./room.ts";
 import type { PeerSignals } from "./peer.ts";
 
 /** What the server needs of a player's WebSocket. */
@@ -67,6 +82,27 @@ const WS_SNAP_BACKLOG_BYTES = 64 * 1024;
 /** Commands in one packet: the client sends its last four (p2p.ts's redundancy); more is a misbehaving client. */
 const MAX_INPUTS_PER_PACKET = 8;
 const MAX_MESSAGE_CHARS = 64 * 1024;
+/** The room list and the lobby's numbers go out at most this often while they change, in milliseconds. */
+export const LIST_PUSH_MS = 500;
+/** Rooms a browsing player is sent, at most: the newest. */
+const LIST_MAX_ROOMS = 100;
+
+/** A player waiting for a quick match. */
+interface QueueEntry {
+  id: PlayerId;
+  /** When it joined the queue, on the server's clock (ms). */
+  since: number;
+  arenas: ArenaId[];
+  champion: ChampionId;
+}
+
+/** A quick match found and showing its splash: its room and its players' places in the queue, should it fall through. */
+interface FoundMatch {
+  entries: QueueEntry[];
+  /** The queue it came from, where its players go back. */
+  size: TeamSize;
+  cancel: () => void;
+}
 
 export interface GameServerOptions {
   randomInt: (n: number) => number;
@@ -182,6 +218,14 @@ export class GameServer {
   /** Totals of the matches that are over; the running ones are added when asked (stats). */
   private readonly finished = { played: 0, abandoned: 0, ticks: 0, droppedTicks: 0, inputStarved: 0 };
   private matchesStarted = 0;
+  /** Players looking at the room list (`browse`). */
+  private readonly browsers = new Set<PlayerId>();
+  /** The quick-match queue for each team size, the longest waiting first. */
+  private readonly queues = new Map<TeamSize, QueueEntry[]>(TEAM_SIZES.map((n) => [n, []]));
+  /** Quick matches showing their splash, by room. */
+  private readonly found = new Map<Room, FoundMatch>();
+  /** A push of the list and the numbers is due. */
+  private listDue: (() => void) | null = null;
   /** Connections lost and taken back since the server started (the metrics). */
   private readonly returns = { dropped: 0, resumed: 0, expired: 0 };
 
@@ -262,6 +306,7 @@ export class GameServer {
     this.players.set(id, player);
     this.byToken.set(token, player);
     player.send({ t: "welcome", playerId: id, version: PROTOCOL_VERSION, token });
+    this.listChanged();
     const conn = { player, socket };
     return {
       receive: (text) => {
@@ -298,14 +343,23 @@ export class GameServer {
         if (!player.greeted) {
           player.greeted = true;
           this.openPeer(player);
+          return;
+        }
+        // Said again: a new name, shown at once to whoever shares the room.
+        const room = this.rooms.roomOf(player.id);
+        if (room) {
+          const seat = room.players.find((p) => p.id === player.id);
+          if (seat) seat.name = player.name;
+          this.broadcast(room);
         }
         return;
       }
       case "rtc":
         return player.peer?.signal(msg);
       case "create": {
+        this.unqueue(player, false);
         this.leaveRoom(player);
-        const room = this.rooms.create(player.id, player.name, msg.champion, msg.mode);
+        const room = this.rooms.create(player.id, player.name, msg.champion, msg);
         return this.broadcast(room);
       }
       case "join": {
@@ -313,24 +367,69 @@ export class GameServer {
         const before = this.rooms.roomOf(player.id);
         const res = this.rooms.join(code, player.id, player.name, msg.champion);
         if (typeof res === "string") {
-          return this.error(player, res, res === "room_full" ? "There are already two players in this room" : `No room ${code}`);
+          return this.error(player, res, res === "room_full" ? "This room is full" : `No room ${code}`);
         }
-        if (before && before !== res) this.afterLeave(before);
+        this.unqueue(player, false);
+        if (before && before !== res) this.afterLeave(before, player.id);
         return this.broadcast(res);
       }
-      case "pick":
-        return this.inRoom(player, (room) => room.pick(player.id, msg.champion) && this.broadcast(room));
+      case "pick": {
+        // In the queue, the pick is the champion it will play.
+        const entry = this.queueEntryOf(player.id);
+        if (entry && isPlayableChampion(msg.champion)) entry.champion = msg.champion;
+        if (entry && !this.rooms.roomOf(player.id)) return;
+        return this.inRoom(player, (room) => {
+          if (!room.pick(player.id, msg.champion)) return;
+          // A quick match on its splash: should it fall through, the player goes back to the queue with this pick.
+          const found = this.found.get(room)?.entries.find((e) => e.id === player.id);
+          if (found) found.champion = msg.champion;
+          this.broadcast(room);
+        });
+      }
       case "ready":
         return this.inRoom(player, (room) => {
           const start = room.setReady(player.id, msg.ready === true, msg);
           this.broadcast(room);
           if (start) this.startMatch(room);
         });
-      case "mode":
+      case "settings":
         return this.inRoom(player, (room) => {
-          if (room.setMode(player.id, msg.mode)) this.broadcast(room);
-          else if (room.hostId !== player.id) this.error(player, "not_host", "Only the host picks what the room plays");
+          const refused = room.setup(player.id, msg);
+          if (!refused) return this.broadcast(room);
+          if (refused === "playing") return this.error(player, "room_playing", "The room is in a match: change it when it is over");
+          if (refused === "matched") return this.error(player, "not_host", "A quick match plays what the queue drew");
+          this.error(player, "not_host", "Only the host picks what the room plays");
         });
+      case "team":
+        return this.inRoom(player, (room) => {
+          const res = room.setTeam(player.id, msg.team);
+          if (res === "ok") return this.broadcast(room);
+          if (res === "team_full") this.error(player, "team_full", "That team is full");
+        });
+      case "start":
+        return this.inRoom(player, (room) => {
+          if (room.start(player.id)) return this.startMatch(room);
+          if (room.hostId !== player.id) return this.error(player, "not_host", "Only the host starts the match");
+          this.error(player, "cannot_start", "Nobody is seated, or a seated player is away");
+        });
+      case "browse":
+        if (msg.on === true) {
+          this.browsers.add(player.id);
+          return this.pushList([player]);
+        }
+        this.browsers.delete(player.id);
+        return;
+      case "queue":
+        return this.enqueue(player, msg);
+      case "unqueue": {
+        // Called off as its match was found (the two crossed): that match is off, the others go back to the queue.
+        const room = this.rooms.roomOf(player.id);
+        if (room && this.found.has(room)) {
+          this.leaveRoom(player);
+          player.send({ t: "left" });
+        }
+        return this.unqueue(player, true);
+      }
       case "rematch":
         return this.inRoom(player, (room) => {
           const start = room.setRematch(player.id, msg.ready === true, msg.champion, msg);
@@ -338,6 +437,7 @@ export class GameServer {
           if (start) this.startMatch(room);
         });
       case "leave": {
+        this.unqueue(player, false);
         const room = this.rooms.roomOf(player.id);
         if (room) this.log("leave", { player: player.id, room: room.code, ...this.matchFields(room) });
         this.leaveRoom(player);
@@ -449,17 +549,22 @@ export class GameServer {
     for (const p of room.players) {
       if (p.id === player.id) continue;
       if (!chatReaches(packet.channel, fromTeam, this.teamOf(room, p.id))) continue;
-      this.players.get(p.id)?.send({ t: "chat", from: player.name, ...packet });
+      this.players.get(p.id)?.send({ t: "chat", from: player.name, team: fromTeam, ...packet });
     }
   }
 
-  /** In a duel the host is team 0 and the other team 1; in co-op both are team 0. */
-  private teamOf(room: Room, id: PlayerId): 0 | 1 {
-    return room.mode === "duel" && id !== room.hostId ? 1 : 0;
+  /** The player's team in its room; a spectator's team chat reaches the other spectators (-1). */
+  private teamOf(room: Room, id: PlayerId): 0 | 1 | -1 {
+    return room.players.find((p) => p.id === id)?.team ?? -1;
   }
 
   private startMatch(room: Room): void {
     const seed = this.opts.randomInt(0xffffffff) >>> 0;
+    const found = this.found.get(room);
+    if (found) {
+      found.cancel();
+      this.found.delete(room);
+    }
     const plan = room.startMatch(this.opts.random, seed);
     const seats = new Map<string, { slot: number; link: MatchPlayerLink }>();
     for (const [id, slot] of plan.slots) {
@@ -487,16 +592,24 @@ export class GameServer {
     this.opts.onMatchesChanged?.(this.matches.size);
   }
 
-  private leaveRoom(player: Player): void {
+  /** Returns whether the player was in a room. */
+  private leaveRoom(player: Player): boolean {
     const room = this.rooms.leave(player.id);
-    if (room) this.afterLeave(room);
+    if (room) this.afterLeave(room, player.id);
+    return room !== null;
   }
 
   /** Someone left the room: its match stops (a fighter cannot be replaced halfway), the rest are told. */
-  private afterLeave(room: Room): void {
-    this.matches.get(room)?.stop();
+  private afterLeave(room: Room, leaver: PlayerId): void {
+    if (this.found.has(room)) return this.fallThrough(room);
+    // A spectator leaving stops nothing.
+    const match = this.matches.get(room);
+    if (match?.slotOf(leaver) !== undefined) match.stop();
     if (!room.isEmpty) this.broadcast(room);
-    else this.ended.delete(room);
+    else {
+      this.ended.delete(room);
+      this.listChanged();
+    }
   }
 
   /**
@@ -525,6 +638,11 @@ export class GameServer {
       this.log("disconnect", fields);
       return this.forget(player);
     }
+    // A quick match that has not started is not held for anybody: it falls through, the others back in the queue.
+    if (this.found.has(room)) {
+      this.log("disconnect", fields);
+      return this.forget(player);
+    }
     this.returns.dropped++;
     this.log("drop", { ...fields, holdMs: RESUME_GRACE_MS });
     player.awaySince = now;
@@ -543,6 +661,9 @@ export class GameServer {
   /** The player is gone for good: out of its room (its match stops), and its token is worth nothing. */
   private forget(player: Player): void {
     player.cancelGrace();
+    this.unqueue(player, false);
+    this.browsers.delete(player.id);
+    this.listChanged();
     this.leaveRoom(player);
     this.players.delete(player.id);
     this.byToken.delete(player.token);
@@ -565,6 +686,139 @@ export class GameServer {
   private broadcast(room: Room): void {
     const state = room.state(this.now());
     for (const p of room.players) this.players.get(p.id)?.send({ t: "room", room: state });
+    // Throttled, and only while somebody looks: a room that went private must leave the list too.
+    this.listChanged();
+  }
+
+  /** What the menu shows of the server. */
+  lobbyStats(): LobbyStats {
+    const searching = { 1: 0, 2: 0, 3: 0 } as Record<TeamSize, number>;
+    for (const [n, q] of this.queues) searching[n] = q.length;
+    return { online: this.players.size, searching, rooms: this.rooms.listed().length };
+  }
+
+  /** Something the list or the numbers show changed: they go out soon, once however many changes come meanwhile. */
+  private listChanged(): void {
+    if (this.listDue || (this.browsers.size === 0 && this.queuedCount() === 0)) return;
+    this.listDue = this.schedule(LIST_PUSH_MS, () => {
+      this.listDue = null;
+      this.pushList();
+    });
+  }
+
+  /** The list to those browsing it (or to `only`), and the numbers to them and to the queue. */
+  private pushList(only?: Player[]): void {
+    const stats = this.lobbyStats();
+    const rooms = this.rooms.listed().slice(0, LIST_MAX_ROOMS).map((r) => r.summary());
+    const browsing = only ?? [...this.browsers].flatMap((id) => this.players.get(id) ?? []);
+    for (const p of browsing) {
+      p.send({ t: "rooms", rooms });
+      p.send({ t: "lobby", stats });
+    }
+    if (only) return;
+    for (const q of this.queues.values()) for (const e of q) if (!this.browsers.has(e.id)) this.players.get(e.id)?.send({ t: "lobby", stats });
+  }
+
+  private queuedCount(): number {
+    let n = 0;
+    for (const q of this.queues.values()) n += q.length;
+    return n;
+  }
+
+  private queueEntryOf(id: PlayerId): QueueEntry | undefined {
+    for (const q of this.queues.values()) {
+      const e = q.find((x) => x.id === id);
+      if (e) return e;
+    }
+    return undefined;
+  }
+
+  /** Into the quick-match queue (out of its room and any other queue first); a match is made if enough are waiting. */
+  private enqueue(player: Player, msg: Extract<ClientMessage, { t: "queue" }>): void {
+    if (!isTeamSize(msg.size)) return this.error(player, "bad_message", "No such team size");
+    const champion = isPlayableChampion(msg.champion) ? msg.champion : null;
+    if (!champion) return this.error(player, "bad_message", "Pick a champion first");
+    this.unqueue(player, false);
+    // Searching takes the player out of their room (the last quick match's, say), and they are told so.
+    if (this.leaveRoom(player)) player.send({ t: "left" });
+    const entry: QueueEntry = { id: player.id, since: this.now(), arenas: sanitizeArenaPool(msg.arenas), champion };
+    this.queues.get(msg.size)!.push(entry);
+    this.log("queue", { player: player.id, size: msg.size, waiting: this.queues.get(msg.size)!.length });
+    player.send({ t: "queue", queued: true, size: msg.size, since: entry.since });
+    this.tryMatch(msg.size);
+    this.listChanged();
+  }
+
+  /** Out of the queue; `tell`: the player asked, and is told. */
+  private unqueue(player: Player, tell: boolean): void {
+    for (const q of this.queues.values()) {
+      const at = q.findIndex((e) => e.id === player.id);
+      if (at >= 0) {
+        q.splice(at, 1);
+        this.listChanged();
+      }
+    }
+    if (tell) player.send({ t: "queue", queued: false });
+  }
+
+  /**
+   * As many matches as the queue fills, the longest waiting first (no rules of matching yet): each is a room of its
+   * own, never listed, whose players are told and whose match starts once the splash is over.
+   */
+  private tryMatch(size: TeamSize): void {
+    const queue = this.queues.get(size)!;
+    while (queue.length >= 2 * size) {
+      const entries = queue.splice(0, 2 * size);
+      // Who plays with whom is drawn: the queue's order says only who goes first.
+      const order = [...entries];
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = this.opts.randomInt(i + 1);
+        [order[i], order[j]] = [order[j]!, order[i]!];
+      }
+      const arena = pickMatchArena(order.map((e) => e.arenas), this.opts.random);
+      const room = this.rooms.createMatched(
+        order.map((e) => ({ id: e.id, name: this.players.get(e.id)?.name ?? "", champion: e.champion })),
+        { size, vs: "players" },
+        arena,
+      );
+      this.log("match_found", { room: room.code, size, arena, waitedMs: this.now() - entries[0]!.since });
+      const cancel = this.schedule(MATCH_FOUND_MS, () => {
+        if (this.found.get(room)?.cancel !== cancel) return;
+        // Nobody can leave a seat of a matched room, but should it not start, nobody is left waiting on the splash.
+        if (room.readyAll()) this.startMatch(room);
+        else this.fallThrough(room);
+      });
+      this.found.set(room, { entries, size, cancel });
+      this.broadcast(room);
+      for (const e of entries) {
+        const p = this.players.get(e.id);
+        p?.send({ t: "queue", queued: false });
+        p?.send({ t: "matchFound", inMs: MATCH_FOUND_MS });
+      }
+    }
+  }
+
+  /**
+   * Somebody left a quick match during its splash: the match is off, and the others go back to the front of the
+   * queue, where they were, and are told.
+   */
+  private fallThrough(room: Room): void {
+    const found = this.found.get(room)!;
+    this.found.delete(room);
+    found.cancel();
+    const back = found.entries.filter((e) => room.has(e.id));
+    const size = found.size;
+    for (const e of back) {
+      this.rooms.leave(e.id);
+      const p = this.players.get(e.id);
+      if (!p) continue;
+      p.send({ t: "left" });
+      p.send({ t: "queue", queued: true, size, since: e.since });
+    }
+    this.queues.get(size)!.unshift(...back.filter((e) => this.players.has(e.id)));
+    this.log("match_fell_through", { room: room.code, back: back.length });
+    this.tryMatch(size);
+    this.listChanged();
   }
 
   private error(player: Player, code: ServerErrorCode, message: string): void {

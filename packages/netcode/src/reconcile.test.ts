@@ -8,6 +8,8 @@ import {
   HostSession,
   MatchHost,
   guestSlotOf,
+  isBotSlot,
+  pickBots,
   pickCoopBots,
   type GameSnapshot,
 } from "./reconcile.ts";
@@ -697,5 +699,21 @@ describe("co-op online: both players against two bots", () => {
       expect(bots[0]).not.toBe(bots[1]);
       for (const b of bots) expect(["pyra", "grakk"]).not.toContain(b);
     }
+  });
+
+  it("picks five different bots for a 3v3 against bots, none the player's", () => {
+    let seed = 7;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const bots = pickBots(["pyra"], 5, random);
+    expect(new Set(bots).size).toBe(5);
+    expect(bots).not.toContain("pyra");
+  });
+
+  it("plays the slots a server's room names with bots, and a P2P co-op room's odd slots", () => {
+    expect([0, 1, 2, 3, 4, 5].map((s) => isBotSlot({ bots: [1, 2, 3, 4, 5] }, s))).toEqual([false, true, true, true, true, true]);
+    expect([0, 1, 2, 3].map((s) => isBotSlot({ mode: "coop" }, s))).toEqual([false, true, false, true]);
+    expect(isBotSlot({ mode: "coop", bots: [] }, 1)).toBe(false);
+    const host = new MatchHost({ ...CFG, champions: ["pyra", "grakk", "lune", "cairn", "gochu", "tally"], bots: [1, 3, 5] }, [0]);
+    expect(host.state.units.filter((u) => u.kind === "champion").map((u) => (u as { controller: string }).controller)).toEqual(["human", "bot", "human", "bot", "human", "bot"]);
   });
 });

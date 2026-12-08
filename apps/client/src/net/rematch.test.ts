@@ -7,6 +7,8 @@ import {
   applyLocalRematch,
   applyPeerRematch,
   applyPeerStateRematch,
+  benchedAfterMatch,
+  fightersAfterRoom,
   isPlayableChampionId,
   type RematchState,
 } from "./rematch.ts";
@@ -249,5 +251,38 @@ describe("rematch state machine", () => {
     const gRematch = applyLocalRematch(guest.role, guest.me, guest.opponent, guest.rematch, true, 1);
     const res = deliver(guest, host, gRematch.outgoing);
     expect(res.startMatch).toEqual(["pyra", "lune"]);
+  });
+});
+
+describe("the players of a server room's match", () => {
+  const room = (playing: boolean, ...ids: string[]) => ({ playing, players: ids.map((id) => ({ id })) });
+
+  it("stay as they are while everyone who played is in the room", () => {
+    expect(fightersAfterRoom(["a", "b"], room(false, "a", "b", "s"), true)).toEqual({ fighters: ["a", "b"], interrupted: false });
+  });
+
+  it("are stopped by one leaving while the match is played", () => {
+    expect(fightersAfterRoom(["a", "b"], room(false, "a"), true).interrupted).toBe(true);
+    expect(fightersAfterRoom(["a", "b"], room(true, "a"), false).interrupted).toBe(true);
+  });
+
+  it("let one leave once the match is over, and play on with whoever takes the seat", () => {
+    expect(fightersAfterRoom(["a", "b"], room(false, "a", "c"), false)).toEqual({ fighters: ["a"], interrupted: false });
+  });
+});
+
+describe("a player of a server room's match put among the spectators", () => {
+  const room = (playing: boolean, visibility: string, team: 0 | null) => ({ playing, visibility, players: [{ id: "a", team: 0 as const }, { id: "b", team }] });
+
+  it("goes back to the room's lobby once the match is over", () => {
+    expect(benchedAfterMatch(room(false, "public", null), "b")).toBe(true);
+    expect(benchedAfterMatch(room(false, "public", 0), "b")).toBe(false);
+  });
+
+  it("stays on during a match, in a quick match's room, and when it has no room", () => {
+    expect(benchedAfterMatch(room(true, "public", null), "b")).toBe(false);
+    expect(benchedAfterMatch(room(false, "matched", null), "b")).toBe(false);
+    expect(benchedAfterMatch(null, "b")).toBe(false);
+    expect(benchedAfterMatch(room(false, "public", null), "c")).toBe(false);
   });
 });

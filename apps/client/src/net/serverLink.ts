@@ -144,7 +144,7 @@ export class ServerConnection {
 
   constructor(
     private readonly url: string,
-    private readonly name: string,
+    private name: string,
     private readonly on: ServerConnectionEvents,
     private readonly opts: ServerConnectionOptions,
   ) {
@@ -184,6 +184,13 @@ export class ServerConnection {
 
   private sendRaw(msg: ClientMessage): void {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+  }
+
+  /** A new name: said to the server now, and with every hello after (a connection taken back). */
+  rename(name: string): void {
+    if (name === this.name) return;
+    this.name = name;
+    this.send({ t: "hello", version: PROTOCOL_VERSION, name });
   }
 
   /** Leaves on purpose: the server frees the seat at once. */

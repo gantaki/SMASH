@@ -96,7 +96,8 @@ Online play runs on the authoritative server ([ADR 0051](adr/0051-authoritative-
    snapshots, which carry a death at once ([ADR 0020](adr/0020-death-slow-motion.md)).
 
 The WebRTC P2P rooms (a browser hosts, `HostSession`; [ADR 0003](adr/0003-webrtc-p2p-prototype.md)) still play with
-`?p2p=1`. A room plays a duel or co-op, both players against two bots ([ADR 0017](adr/0017-online-coop-vs-bots.md)).
+`?p2p=1`. A P2P room plays a duel or co-op, both players against two bots ([ADR 0017](adr/0017-online-coop-vs-bots.md)); the
+server's rooms play any format ([ADR 0058](adr/0058-room-formats-list-and-quick-match.md)).
 
 ## Client
 
@@ -122,11 +123,14 @@ Paths are under `apps/client/src/`.
   - Effects: `SpineFx.ts`, `Particles.ts`, `vfx/` (`codeEffects.ts`, `warm.ts`).
   - Camera and feel: `feel.ts`, `turnedView.ts`, `zoomCam.ts`. Ragdolls: `Ragdoll.ts`, `BoneRagdoll.ts`
     (client only, the sim knows nothing of them). Post effects: `post/`.
-- **`ui/`**: `Menu.tsx` (over the demo fight), `HowToPlay.tsx`, `LoadingScreen.tsx`, `MatchLoading.tsx`
+- **`ui/`**: `Menu.tsx` (over the demo fight; its play area: the quick match plate and the doors), `Practice.tsx`,
+  `Rooms.tsx` (the list and the form), `RoomLobby.tsx` (seats, spectators, settings, chat), `MatchFound.tsx`,
+  `NameField.tsx`, `menuParts.tsx` (switches, pips, arena chip, card and chooser), `menuPrefs.ts`, `HowToPlay.tsx`, `LoadingScreen.tsx`, `MatchLoading.tsx`
   ([ADR 0028](adr/0028-loading-screens.md)), `Lobby.tsx`, `EndScreen.tsx`, `PauseMenu.tsx`, `TrainingPanel.tsx`,
   `Settings.tsx`, `LangPicker.tsx`, `Chat.tsx` (team and all channels, as `ChatPacket` from
   `packages/protocol/src/chat.ts`), `RichText.tsx`, `abilityText.ts`, `icons.ts`, `art.ts`.
-- **`net/`**: `serverLink.ts`, `useServerRoom.ts` (the game server); `p2p.ts`, `useOnlineRoom.ts`, `signalRelays.ts`
+- **`net/`**: `serverLink.ts`, `useServerRoom.ts`, `serverLobby.ts` (the game server: one connection while the menu
+  shows, the room list, the room, the queue), `playerName.ts`; `p2p.ts`, `useOnlineRoom.ts`, `signalRelays.ts`
   (P2P rooms). **`audio/`**: `AudioEngine.ts`, `manifest.ts`, `voice/`. **`settings/`**
   ([ADR 0026](adr/0026-settings-and-bloom.md)). **`i18n/`** ([ADR 0037](adr/0037-interface-languages.md)).
 
@@ -150,9 +154,16 @@ Rules the client keeps:
 `apps/server` is the **authoritative game server** ([ADR 0051](adr/0051-authoritative-server.md)) and the P2P
 rooms' signaling relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)), on Fly.io (`fly.toml`, `Dockerfile`).
 
-- **Rooms** (`room.ts`): a 4-character code and the link `/r/ABCD`; two players, picks, ready flags; the host picks
-  mode, arena and bots' level. A match starts when both are ready, a rematch when both ask. An empty room closes; the
-  host's part passes on.
+- **Rooms** (`room.ts`, [ADR 0058](adr/0058-room-formats-list-and-quick-match.md)): a 4-character code and the link
+  `/r/ABCD`; a format (1v1, 2v2 or 3v3, against players or against bots), seats on two teams and spectators (whoever
+  joins watches until they take a free seat), picks, ready flags; the host picks the format, arena, bots' level, name
+  and whether the room is listed. Against players a match starts when every seat is taken and everyone seated is
+  ready; against bots on the host's Start, with whoever is seated (a bot in each empty seat). A rematch
+  when everyone asks. An empty room closes; the host's part passes on.
+- **The room list and the quick match** (`game.ts`, ADR 0058): the public rooms and the lobby's numbers go to whoever
+  browses (`browse`), at most every half second while they change. The quick-match queue is one per team size,
+  against players only, first come first matched; a full set gets a room of its own (never listed, teams drawn, the
+  arena drawn from the pools all its players accept), a 3 s "match found", then the match.
 - **One match per room** (`match.ts`): the sim at 60 Hz on a real-time clock, a snapshot stream per player, the
   loading handshake (the fight starts when both have loaded, or after 30 s). A player leaving stops the match. The
   loop runs only while a match does, so an idle machine sleeps.

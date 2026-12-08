@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { getChampion, playableChampions, score as scoreRules, type BotDifficulty, type ChampionId } from "@smash/content";
+import { getChampion, playableChampions, score as scoreRules, type ChampionId } from "@smash/content";
 import type { SummaryRow } from "@smash/sim";
 import type { MatchSummary } from "../game/Game.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
@@ -7,13 +7,6 @@ import { championRole } from "../i18n/content.ts";
 import { fixed, t, tKey } from "../i18n/t.ts";
 import { LOGO, PORTRAITS, TILES } from "./art.ts";
 import { CHAMPION_EMBLEMS } from "./icons.ts";
-import type { PlayMode } from "./Menu.tsx";
-
-const DIFFICULTY_NAMES: Record<BotDifficulty, string> = {
-  easy: tKey("easy"),
-  normal: tKey("normal"),
-  hard: tKey("hard"),
-};
 
 export interface EndScreenProps {
   won: boolean;
@@ -21,8 +14,8 @@ export interface EndScreenProps {
   score: [number, number];
   /** The match score, one row a champion. */
   summary: MatchSummary;
-  mode: PlayMode;
-  difficulty: BotDifficulty;
+  /** What was played, as the line under the score says it (App's `matchLabel`). */
+  label: string;
   /** The champion picked for the rematch. */
   champion: ChampionId;
   onlineRole: "host" | "guest" | null;
@@ -43,8 +36,7 @@ export function EndScreen({
   won,
   score,
   summary,
-  mode,
-  difficulty,
+  label,
   champion,
   onlineRole,
   onlineCoop,
@@ -65,14 +57,12 @@ export function EndScreen({
   const played = summary.rows.find((r) => r.slot === summary.viewerSlot)?.champion ?? champion;
   const portrait = PORTRAITS[played];
 
-  const level = t(DIFFICULTY_NAMES[difficulty]);
-  const modeLabel = onlineRole
-    ? onlineCoop
-      ? t("online 2v2 vs bots")
-      : t("online 1v1")
-    : mode === "duel2"
-      ? t("2v2 · bot ({{level}})", { level })
-      : t("bot ({{level}})", { level });
+  // A server room: everyone who played, from its seats (a 2v2 or a 3v3 has more than one other player).
+  const room = online.lobby?.room ?? null;
+  const myTeam = room?.players.find((p) => p.id === online.lobby?.myId)?.team ?? null;
+  const others = room ? room.players.filter((p) => p.team !== null && p.id !== online.lobby?.myId) : [];
+  const { asking, seated } = online.rematchState;
+  const counted = asking !== undefined && seated !== undefined && seated > 2 ? ` (${asking}/${seated})` : "";
 
   return (
     <div className="screen end-screen" style={{ "--c": getChampion(played).color } as React.CSSProperties}>
@@ -94,7 +84,7 @@ export function EndScreen({
             setPicking(false);
           }}
         />
-        <p className="sub end-sub">{modeLabel}</p>
+        <p className="sub end-sub">{label}</p>
 
         {onlineRole && online.status !== "connected" && <p className="keys warn">{onlineCoop ? t("The team-mate left the room.") : t("The opponent left the room.")}</p>}
 
@@ -151,14 +141,23 @@ export function EndScreen({
               </span>
               <i className={online.rematchState.mine ? "ready" : ""}>{online.rematchState.mine ? t("ready for a rematch") : t("picking")}</i>
             </li>
-            {online.opponent && (
-              <li className={onlineCoop ? "ally" : "enemy"}>
-                <span>
-                  {online.opponent.name} · {getChampion(online.opponent.champion).name}
-                </span>
-                <i className={online.rematchState.theirs ? "ready" : ""}>{online.rematchState.theirs ? t("ready for a rematch") : t("picking")}</i>
-              </li>
-            )}
+            {room
+              ? others.map((p) => (
+                  <li key={p.id} className={p.team === myTeam ? "ally" : "enemy"}>
+                    <span>
+                      {p.name} · {getChampion(p.champion).name}
+                    </span>
+                    <i className={p.rematch ? "ready" : ""}>{p.rematch ? t("ready for a rematch") : t("picking")}</i>
+                  </li>
+                ))
+              : online.opponent && (
+                  <li className={onlineCoop ? "ally" : "enemy"}>
+                    <span>
+                      {online.opponent.name} · {getChampion(online.opponent.champion).name}
+                    </span>
+                    <i className={online.rematchState.theirs ? "ready" : ""}>{online.rematchState.theirs ? t("ready for a rematch") : t("picking")}</i>
+                  </li>
+                )}
           </ul>
         )}
 
@@ -173,14 +172,17 @@ export function EndScreen({
           )}
           {onlineRole ? (
             onlineConnected && (
-              <button className="go" aria-pressed={online.rematchState.mine} onClick={onToggleOnlineRematch}>
+              // Held while the connection is being taken back: the server would not hear it.
+              <button className="go" aria-pressed={online.rematchState.mine} disabled={online.reconnecting} onClick={onToggleOnlineRematch}>
                 {online.rematchState.mine
-                  ? t("Cancel")
+                  ? t("Cancel") + counted
                   : online.rematchState.theirs
-                    ? onlineCoop
-                      ? t("Team-mate is waiting: Rematch!")
-                      : t("Opponent is waiting: Rematch!")
-                    : t("Rematch")}
+                    ? others.length > 1
+                      ? t("Everyone is waiting: Rematch!")
+                      : onlineCoop
+                        ? t("Team-mate is waiting: Rematch!")
+                        : t("Opponent is waiting: Rematch!")
+                    : t("Rematch") + counted}
               </button>
             )
           ) : (
@@ -190,7 +192,9 @@ export function EndScreen({
           )}
         </div>
 
-        {onlineConnected && online.rematchState.mine && <p className="play-note end-note">{onlineCoop ? t("Waiting for the team-mate to confirm…") : t("Waiting for the opponent to confirm…")}</p>}
+        {onlineConnected && online.rematchState.mine && (
+          <p className="play-note end-note">{others.length > 1 ? t("Waiting for the others to confirm…") : onlineCoop ? t("Waiting for the team-mate to confirm…") : t("Waiting for the opponent to confirm…")}</p>
+        )}
       </div>
     </div>
   );

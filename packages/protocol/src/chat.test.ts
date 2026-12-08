@@ -36,6 +36,9 @@ describe("chat", () => {
     expect(chatReaches("all", 0, 1)).toBe(true);
     expect(chatReaches("team", 0, 0)).toBe(true);
     expect(chatReaches("team", 0, 1)).toBe(false);
+    // The spectators have a team channel of their own.
+    expect(chatReaches("team", -1, -1)).toBe(true);
+    expect(chatReaches("team", -1, 0)).toBe(false);
   });
 
   it("drops invisible and bidi characters, so a message cannot look blank or reversed", () => {

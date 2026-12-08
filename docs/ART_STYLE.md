@@ -147,7 +147,8 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
   soft shadow: a dimmed screen behind a panel is enough.
 - **Type**: three faces, each with one job. **Knewave** (`--title`) for titles only: the champion's name in the menu,
   Fight, Paused, Victory and Defeat, the main button of the pause and end screens; it carries a solid ink drop below
-  (`text-shadow: 0 4px 0 var(--outline)`). **Russo One** for numbers and short labels (stats, the score, the round
+  (`text-shadow: 0 4px 0 var(--outline)`). Knewave has Latin letters only: Russian titles are set in
+  Shantell Sans 800 italic, the closest Cyrillic face to it (`assets/fonts/README.md`). **Russo One** for numbers and short labels (stats, the score, the round
   chips, the HUD). **Rubik** for everything that is read (descriptions, table cells, buttons that are not the main
   action). Small labels over numbers are uppercase with a little tracking (`HEALTH`, `DAMAGE`).
 - **Logo**: the brushed wordmark `assets/art/ui/logo.webp` (bone letters, ink outline, one fire-orange swoosh), top
@@ -160,12 +161,28 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 ### Screens
 
 - **Main menu**: logo, the champion tiles, the champion's role, name (title face), blurb, the kit row (no stats for
-  now); at the bottom the play bar, with no plate behind it: a row of mode tabs (the drawn icon beside the label;
-  bone for the picked one), the arena picker (one arena name between two round gold arrow buttons) beside the bots'
-  difficulty as skull pips (one, two, three skulls; the picked one a gold pill), and the wide **Fight** button. Every
-  control is drawn like the champion tiles and Fight: rounded, ink outline, the hard-edged highlight band, a solid ink
-  shadow, labels in Russo One capitals. The cutout portrait on the right over the arena. Chosen in December 2026 from
-  generated mockups; a plate behind the bar, torn-paper banners and brushed buttons were tried and left.
+  now); the cutout portrait on the right over the arena; the player's name as the first plate of the top bar. At the
+  bottom the play area (540 px): a status line in small Russo One capitals (a green dot, players online; searching
+  and rooms on the right), then one plate holding the format as a segmented switch (gold pill for the picked one),
+  the arena chip (a strip of the accepted arenas' stills and their count) and the **Quick match** button, fire,
+  full width, 72 px, its label in the title face, no subtitle. While it searches the plate turns to the clock: a
+  spinning ring, "Searching · 2v2" in fire, the time in Russo One, Cancel. Under the plate two doors, **Rooms** and
+  **Practice**: umber plates with the mode's drawn icon, a label in Russo One capitals and a line under it, an arrow.
+  Every control is drawn like the champion tiles: rounded, ink outline, the hard-edged highlight band, a solid ink
+  shadow. Chosen in December 2026 from mockups (variant A of three: one main button over two doors).
+- **Sheets** (Rooms, Practice): a panel over the menu's right side, the kit staying in sight; a round close button in
+  its corner, Esc closes it. Practice: tabs (bone for the open one), format, skull pips, the arena as a card with its
+  still, and the main button. Rooms: filters (format, against, hide full) over the list, each room a row (name,
+  host, format and against as chips, seats as dots in team colours, a button: Join, Watch or Playing), and beside it
+  the form that makes a room (name, format, against, arena, a private switch, Create) and a field for a code.
+- **Room lobby**: the room's name in the title face, its code as a gold key chip, then the two teams side by side
+  with VS between them, each a column of seat rows (the team colour down the left edge, the champion's tile, the
+  name, a tag: Picking, Ready, Away, Bot); an open seat is dashed with "Sit here". The spectators a dashed band under
+  them; the settings below (the host's only, greyed for the rest); one main button; the chat on the right.
+- **Match found** (`ui/MatchFound.tsx`): the menu dimmed, "Match found" in the title face in gold, the two teams'
+  tiles (the viewer's own ringed gold) with VS between them, the arena's still with its name, and the seconds left.
+- **Arena stills** (`assets/art/arena-thumbs/<id>.webp`, 480 × 270): what the pickers show of an arena, taken from
+  its demo fight from above (`assets/art/README.md`).
 - **Loading** (`ui/LoadingScreen.tsx`, the same markup in `index.html`): the arena floor from above, all but dark
   (`ui/loading-bg.webp`), the logo in the middle, and the logo's own fire swoosh is the progress bar: the letters
   (`ui/logo-plain.webp`) over the swoosh alone (`ui/logo-swoosh.webp`, the same 760 × 347 canvas), drawn dark where it

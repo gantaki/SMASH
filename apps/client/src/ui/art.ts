@@ -1,6 +1,8 @@
 // Drawn art served from assets/art/ (style: docs/ART_STYLE.md, recipe: assets/art/README.md). Keyed by the ids used in content.
 // An id without an entry falls back to the line icons in icons.ts, so new content works before its art exists.
 
+import { ARENA_IDS, type ArenaId } from "@smash/content";
+
 const ABILITY_ICON_IDS = [
   ...["bolt", "orb", "blink", "shield", "wisp", "meteor"],
   ...["cleave", "axethrow", "leap", "counter", "paw", "whirl"],
@@ -57,11 +59,16 @@ export const LOADING_ART = {
   background: "/art/ui/loading-bg.webp",
 } as const;
 
-/** Play mode → drawn icon for the menu's mode buttons. */
-export const MODE_ART: Record<"duel" | "duel2" | "online" | "training", string> = {
-  // A clockwork gladiator, the bot you fight; 2v2 has the crossed swords.
-  duel: "/art/ui/mode-bot.webp",
-  duel2: "/art/ui/mode-duel.webp",
-  online: "/art/ui/mode-online.webp",
+/** The menu's doors and Practice's tabs → drawn icon. */
+export const MODE_ART: Record<"quick" | "rooms" | "practice" | "bots" | "training", string> = {
+  // The crossed swords: a fight against people.
+  quick: "/art/ui/mode-duel.webp",
+  rooms: "/art/ui/mode-online.webp",
+  // A clockwork gladiator, the bot you fight.
+  practice: "/art/ui/mode-bot.webp",
+  bots: "/art/ui/mode-bot.webp",
   training: "/art/ui/mode-training.webp",
 };
+
+/** Arena id → a still of the arena from above, as its demo fight shows it, for the arena pickers (assets/art/README.md). */
+export const ARENA_THUMBS: Record<ArenaId, string> = Object.fromEntries(ARENA_IDS.map((id) => [id, `/art/arena-thumbs/${id}.webp`])) as Record<ArenaId, string>;

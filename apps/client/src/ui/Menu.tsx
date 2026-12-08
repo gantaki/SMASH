@@ -1,44 +1,49 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, getChampion, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, getChampion, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
-import { abilityDescription, arenaDescription, arenaName, championBlurb, championRole, keyLabel } from "../i18n/content.ts";
-import { t, tKey } from "../i18n/t.ts";
+import { abilityDescription, championBlurb, championRole, keyLabel } from "../i18n/content.ts";
+import { t } from "../i18n/t.ts";
 import { abilityCost, worksWithNames } from "./abilityText.ts";
 import { ABILITY_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
+import type { ChatLine } from "./chatLog.ts";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
 import { LangPicker } from "./LangPicker.tsx";
 import { Lobby } from "./Lobby.tsx";
+import { ArenaChip, ArenaChooser, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
+import type { MenuPrefs } from "./menuPrefs.ts";
+import { NameField } from "./NameField.tsx";
+import { CloseButton, Practice } from "./Practice.tsx";
 import { RichText } from "./RichText.tsx";
+import { RoomLobby } from "./RoomLobby.tsx";
+import { Rooms } from "./Rooms.tsx";
 import { SettingsButton, SettingsPanel } from "./Settings.tsx";
 import { SoundToggle } from "./SoundToggle.tsx";
 
-export type PlayMode = "duel" | "duel2" | "online" | "training";
+/** Which of the menu's sheets is open: none (the play bar), Practice, or the rooms (the list, or the room one is in). */
+export type MenuView = "home" | "practice" | "rooms";
 
-const MODES: readonly { id: PlayMode; label: string }[] = [
-  { id: "duel", label: tKey("Vs bot") },
-  { id: "duel2", label: tKey("2v2") },
-  { id: "online", label: tKey("Online") },
-  { id: "training", label: tKey("Training") },
-];
-const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: tKey("Easy"), normal: tKey("Normal"), hard: tKey("Hard") };
-/** The difficulties' names in the language in force. */
-export const difficultyLabels = (): Record<BotDifficulty, string> => ({ easy: t(DIFFICULTY_LABELS.easy), normal: t(DIFFICULTY_LABELS.normal), hard: t(DIFFICULTY_LABELS.hard) });
+export { difficultyLabels };
 /** How long the outgoing portrait stays mounted to fade out; matches `portrait-out` in styles.css. */
 const PORTRAIT_FADE_MS = 220;
 
 interface Props {
   champion: ChampionId;
-  mode: PlayMode;
+  view: MenuView;
+  prefs: MenuPrefs;
   difficulty: BotDifficulty;
   arena: ArenaId;
   online: OnlineRoomHandle;
   audio: AudioEngine;
+  /** The room's chat, while in a room. */
+  chat: readonly ChatLine[];
   onChampion(id: string): void;
-  onMode(mode: PlayMode): void;
+  onView(view: MenuView): void;
+  onPrefs(change: Partial<MenuPrefs>): void;
   onDifficulty(d: BotDifficulty): void;
   onArena(id: ArenaId): void;
+  onRoomChat(text: string): void;
   onStart(): void;
 }
 
@@ -67,39 +72,6 @@ export function AbilityIcon({ icon }: { icon: string }) {
   return art ? <img src={art} alt="" draggable={false} /> : <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ABILITY_ICONS[icon] ?? "" }} />;
 }
 
-/** A skull pip of the difficulty picker, drawn in ink like the rest of the bar. */
-function Skull() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M8 1.5C4.4 1.5 2 4 2 7c0 1.8.8 3 2 3.7V13c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3c1.2-.7 2-1.9 2-3.7 0-3-2.4-5.5-6-5.5z" fill="#f7ebd9" stroke="#0b0705" strokeWidth="1.4" />
-      <circle cx="5.7" cy="7.4" r="1.5" fill="#0b0705" />
-      <circle cx="10.3" cy="7.4" r="1.5" fill="#0b0705" />
-      <path d="M7.4 10.6h1.2M6.5 12v2M9.5 12v2" stroke="#0b0705" strokeWidth="1.1" />
-    </svg>
-  );
-}
-
-/** One arena at a time with an arrow button at each end; the list wraps round. The arena's description is its tooltip. */
-function ArenaPicker({ arena, onArena }: { arena: ArenaId; onArena(id: ArenaId): void }) {
-  const i = ARENA_IDS.indexOf(arena);
-  const step = (d: number) => onArena(ARENA_IDS[(i + d + ARENA_IDS.length) % ARENA_IDS.length]!);
-  return (
-    <div className="arena-pick" role="group" aria-label={t("Arena")} title={arenaDescription(arena)}>
-      <button aria-label={t("Previous arena")} onClick={() => step(-1)}>
-        <svg viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M8.5 1.5v9L2 6z" />
-        </svg>
-      </button>
-      <span aria-live="polite">{arenaName(arena)}</span>
-      <button aria-label={t("Next arena")} onClick={() => step(1)}>
-        <svg viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M3.5 1.5v9L10 6z" />
-        </svg>
-      </button>
-    </div>
-  );
-}
-
 /** The champion that was shown before the current one, for as long as its portrait takes to fade out. */
 function usePrevious(id: ChampionId): ChampionId | null {
   const [prev, setPrev] = useState<ChampionId | null>(null);
@@ -126,12 +98,13 @@ export function Menu(p: Props) {
   const [help, setHelp] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const modal = help || settingsOpen;
+  // A sheet over the stage: the portrait steps aside for it.
+  const sheet = p.view === "rooms";
   const c = getChampion(p.champion);
   const prev = usePrevious(p.champion);
   const base = c.abilities[slot] ?? c.abilities.primary;
   const shown = shift && base?.ex ? base.ex : base;
   const portrait = PORTRAITS[c.id];
-  const bots = p.mode === "duel" || p.mode === "duel2";
   const leaving = prev ? PORTRAITS[prev] : undefined;
 
   return (
@@ -139,6 +112,7 @@ export function Menu(p: Props) {
       <header className="menu-top" inert={modal}>
         <img className="logo" src={LOGO} alt="SMASH" draggable={false} />
         <div className="menu-tools">
+          <NameField online={p.online} />
           <LangPicker />
           <SoundToggle audio={p.audio} />
           <SettingsButton onClick={() => setSettingsOpen(true)} />
@@ -152,8 +126,8 @@ export function Menu(p: Props) {
         </div>
       </header>
 
-      {leaving && <img key={`out-${prev}`} className="portrait out" src={leaving} alt="" draggable={false} />}
-      {portrait && <img key={c.id} className="portrait" src={portrait} alt="" draggable={false} />}
+      {leaving && !sheet && <img key={`out-${prev}`} className="portrait out" src={leaving} alt="" draggable={false} />}
+      {portrait && !sheet && <img key={c.id} className="portrait" src={portrait} alt="" draggable={false} />}
 
       <main className="menu-main" inert={modal}>
         <section className="hero" aria-label={t("Champion")}>
@@ -240,70 +214,218 @@ export function Menu(p: Props) {
           </div>
         </section>
 
-        <section className="playbar" aria-label={t("Game mode")}>
-          {/* A match this browser left without leaving it (a tab closed, ADR 0055): the server still holds the seat. */}
-          {p.online.returnSeat && !p.online.code && (
-            <div className="return-match">
-              <span>{t("Your match in room {{code}} is waiting for you", { code: p.online.returnSeat.code })}</span>
-              <button
-                className="go"
-                onClick={() => {
-                  if (p.mode !== "online") p.onMode("online");
-                  p.online.returnToMatch();
-                }}
-              >
-                {t("Return to the match")}
-              </button>
-            </div>
-          )}
-          <div className="modes">
-            {MODES.map((m) => (
-              <button key={m.id} className="mode" aria-pressed={p.mode === m.id} onClick={() => p.onMode(m.id)}>
-                <img src={MODE_ART[m.id]} alt="" draggable={false} />
-                {t(m.label)}
-              </button>
-            ))}
-          </div>
-
-          {/* The arena (online, the host's pick is the one played), and beside it the bots' difficulty. */}
-          <div className="playbar-pick" style={bots ? undefined : { gridTemplateColumns: "minmax(0, 1fr)" }}>
-            <ArenaPicker arena={p.arena} onArena={p.onArena} />
-            {bots && (
-              <div className="pips" role="group" aria-label={t("Bot difficulty")}>
-                {BOT_DIFFICULTIES.map((d, i) => (
-                  <button key={d} aria-pressed={p.difficulty === d} aria-label={t(DIFFICULTY_LABELS[d])} title={t(DIFFICULTY_LABELS[d])} onClick={() => p.onDifficulty(d)}>
-                    {Array.from({ length: i + 1 }, (_, k) => (
-                      <Skull key={k} />
-                    ))}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {bots && (
-            <button className="go big" onClick={p.onStart}>
-              {t("Fight")}
-            </button>
-          )}
-
-          {p.mode === "online" && (
-            <Lobby champion={p.champion} online={p.online} difficulty={p.difficulty} onDifficulty={p.onDifficulty} difficultyLabels={difficultyLabels()} />
-          )}
-
-          {p.mode === "training" && (
-            <div className="playbar-row range">
-              <p className="playbar-note">{t("Dummy, damage meter and balance sliders")}</p>
-              <button className="go big" onClick={p.onStart}>
-                {t("To the range")}
-              </button>
-            </div>
-          )}
-        </section>
+        <PlayArea {...p} />
       </main>
 
       {help && <HowToPlay onClose={() => setHelp(false)} />}
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
     </div>
+  );
+}
+
+/** Ticks while `on`: the time now, performance.now() (ms), every `ms`. */
+function useNow(on: boolean, ms = 1000): number {
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    if (!on) return;
+    setNow(performance.now());
+    const id = window.setInterval(() => setNow(performance.now()), ms);
+    return () => window.clearInterval(id);
+  }, [on, ms]);
+  return now;
+}
+
+/** 0:42, 12:05. */
+export const clock = (ms: number): string => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/**
+ * The bottom centre (docs/GAME_DESIGN.md §2 "Modes", ART_STYLE §7): the lobby's numbers, the quick match's plate (its
+ * format, its arenas, the big button, or the search under way), and the two doors, Rooms and Practice. A door opens
+ * its sheet: Practice in the bar's place, the rooms over the stage.
+ */
+function PlayArea(p: Props) {
+  const lobby = p.online.lobby;
+  const [choosing, setChoosing] = useState(false);
+  const searching = lobby?.queue ?? null;
+  const now = useNow(searching !== null);
+  const room = lobby?.room ?? null;
+  const roomOpen = p.view === "rooms";
+  const waiting = p.online.status === "waiting";
+
+  // The tab says how long the search has run, for a player who went to another tab meanwhile.
+  useEffect(() => {
+    if (!searching) return;
+    const was = document.title;
+    document.title = `(${clock(now - searching.since)}) ${was.replace(/^\(\d+:\d\d\) /, "")}`;
+    return () => {
+      document.title = was;
+    };
+  }, [searching, now]);
+
+  // Esc closes an open sheet (not the room one is in: that is left with its own button, a server room's or the P2P
+  // sheet's Close, so that a player is never still in a room, ready, behind another sheet).
+  const inRoom = room !== null || (!lobby && p.online.code !== null);
+  useEffect(() => {
+    if (p.view === "home" || (roomOpen && inRoom)) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) p.onView("home");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [p.view, roomOpen, inRoom, p.onView]);
+
+  if (roomOpen) {
+    if (!lobby) {
+      // The P2P rooms (?p2p=1): their own small lobby, two players.
+      return (
+        <section className="sheet p2p-rooms" aria-label={t("Rooms")}>
+          <div className="sheet-head">
+            <h2>{t("Rooms")}</h2>
+            <CloseButton
+              onClick={() => {
+                p.online.leaveRoom();
+                p.onView("home");
+              }}
+            />
+          </div>
+          <Lobby champion={p.champion} online={p.online} difficulty={p.difficulty} onDifficulty={p.onDifficulty} difficultyLabels={difficultyLabels()} />
+        </section>
+      );
+    }
+    if (room && room.visibility !== "matched") {
+      return (
+        <RoomLobby
+          lobby={lobby}
+          room={room}
+          error={p.online.error}
+          chat={p.chat}
+          onSend={p.onRoomChat}
+          onReady={(ready) => p.online.setReady(ready)}
+          onLeave={() => p.online.leaveRoom()}
+        />
+      );
+    }
+    return <Rooms lobby={lobby} error={p.online.error} waiting={waiting} onClose={() => p.onView("home")} />;
+  }
+
+  const stats = lobby?.stats ?? null;
+  const searchingCount = stats ? stats.searching[1] + stats.searching[2] + stats.searching[3] : 0;
+
+  return (
+    <section className="playbar" aria-label={t("Game mode")}>
+      {/* A match this browser left without leaving it (a tab closed, ADR 0055): the server still holds the seat. */}
+      {p.online.returnSeat && !p.online.code && (
+        <div className="return-match">
+          <span>{t("Your match in room {{code}} is waiting for you", { code: p.online.returnSeat.code })}</span>
+          <button className="go" onClick={() => p.online.returnToMatch()}>
+            {t("Return to the match")}
+          </button>
+        </div>
+      )}
+
+      {p.view === "practice" ? (
+        <Practice
+          kind={p.prefs.practiceKind}
+          size={p.prefs.practiceSize}
+          difficulty={p.difficulty}
+          arena={p.arena}
+          onKind={(practiceKind) => p.onPrefs({ practiceKind })}
+          onSize={(practiceSize) => p.onPrefs({ practiceSize })}
+          onDifficulty={p.onDifficulty}
+          onArena={p.onArena}
+          onStart={p.onStart}
+          onClose={() => p.onView("home")}
+        />
+      ) : (
+        <>
+          <div className="status-line" aria-live="polite">
+            {!lobby ? (
+              <span>{t("Direct rooms: no quick match")}</span>
+            ) : lobby.up && stats ? (
+              <>
+                <span>
+                  <i className="dot on" />
+                  {t("{{count}} online", { count: stats.online })}
+                </span>
+                <span>
+                  {t("{{count}} searching", { count: searchingCount })} · {t("{{count}} rooms", { count: stats.rooms })}
+                </span>
+              </>
+            ) : (
+              <span>
+                <i className="dot" />
+                {lobby.down ? t("Server offline: trying again") : t("Connecting to the server…")}
+              </span>
+            )}
+          </div>
+
+          <div className={searching ? "qplate searching" : "qplate"}>
+            {searching ? (
+              <>
+                <div className="search-head">
+                  <span className="search-spin" aria-hidden="true" />
+                  <span>
+                    <b>{t("Searching")}</b> · {sizeLabel(searching.size)}
+                  </span>
+                  <span className="search-time">{clock(now - searching.since)}</span>
+                </div>
+                <p className="search-note">{stats ? t("{{count}} searching {{format}}", { count: stats.searching[searching.size], format: sizeLabel(searching.size) }) : ""}</p>
+                <button className="ghost" onClick={() => lobby?.cancelSearch()}>
+                  {t("Cancel")}
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="qrow">
+                  <SizeSeg value={p.prefs.quickSize} onChange={(quickSize) => p.onPrefs({ quickSize })} />
+                  <ArenaChip pool={p.prefs.quickArenas} disabled={!lobby} onClick={() => setChoosing(true)} />
+                </div>
+                <button
+                  className="go hero"
+                  disabled={!lobby || (lobby.down && !lobby.up)}
+                  title={!lobby ? t("The quick match needs the game server") : undefined}
+                  onClick={() => lobby?.findMatch(p.prefs.quickSize, p.prefs.quickArenas)}
+                >
+                  {t("Quick match")}
+                </button>
+                {p.online.error && !room && <p className="keys warn">{t(p.online.error.text, p.online.error.vars)}</p>}
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      <div className="doors">
+        <button className="door" disabled={searching !== null} onClick={() => p.onView("rooms")}>
+          <img src={MODE_ART.rooms} alt="" draggable={false} />
+          <span>
+            <b>{t("Rooms")}</b>
+            <small>{lobby?.up && stats ? t("{{count}} open · create or join", { count: stats.rooms }) : t("Create or join")}</small>
+          </span>
+          <Chevron />
+        </button>
+        <button className="door" aria-pressed={p.view === "practice"} disabled={searching !== null} onClick={() => p.onView(p.view === "practice" ? "home" : "practice")}>
+          <img src={MODE_ART.practice} alt="" draggable={false} />
+          <span>
+            <b>{t("Practice")}</b>
+            <small>{t("Vs bots · training range")}</small>
+          </span>
+          <Chevron />
+        </button>
+      </div>
+
+      {choosing && <ArenaChooser many selected={p.prefs.quickArenas} onChange={(quickArenas) => p.onPrefs({ quickArenas })} onClose={() => setChoosing(false)} />}
+    </section>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg className="chev" viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M4 2l4 4-4 4" />
+    </svg>
   );
 }
