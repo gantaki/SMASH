@@ -89,8 +89,9 @@ describe("reconnecting to the game server", () => {
     expect(roomInAnotherTab(now + SEAT_ALIVE_MS, menu)).toBe(true);
     // The tab in the room is not told about itself.
     expect(roomInAnotherTab(now, playing)).toBe(false);
-    // Two beats missed: that tab is gone (or stopped), whether or not the server still holds its seat.
-    expect(roomInAnotherTab(now + 3 * SEAT_ALIVE_MS, menu)).toBe(false);
+    // A tab starved for half a minute is still in its room; one silent for over a minute is not.
+    expect(roomInAnotherTab(now + 30_000, menu)).toBe(true);
+    expect(roomInAnotherTab(now + 61_000, menu)).toBe(false);
     // A tab that went away mid-match plays nothing any more.
     saveSeat({ token: "t0k", code: "ABCD", left: true }, now, playing);
     expect(roomInAnotherTab(now, menu)).toBe(false);
