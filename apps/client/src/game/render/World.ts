@@ -15,6 +15,7 @@ import { buildGardenColumn } from "./GardenColumn.ts";
 import { buildIvyWall } from "./IvyWall.ts";
 import { buildHedge } from "./Hedge.ts";
 import { buildStake } from "./StakeModel.ts";
+import { barrelCopy, loadBarrel } from "./BarrelModel.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
 import { PressWalls } from "./PressWalls.ts";
@@ -51,6 +52,8 @@ interface ObstacleView {
   dusted: boolean;
   /** A powder barrel's blast on the floor while it burns: its reach, and a fill that grows as it burns down. */
   blast?: { group: THREE.Group; fill: THREE.Object3D };
+  /** Where a powder barrel's fuse burns, from its foot, as it stands unturned (its model's fuse bends off its axis). */
+  fuse?: THREE.Vector3;
 }
 
 // The arena's palette (docs/ART_STYLE.md §8): quiet, greyed stone and wood, so the champions' colours carry the scene.
@@ -83,6 +86,14 @@ const STALL_DEPTH = 1.7;
 const CRATE_DRAFT = 0.3;
 /** A powder barrel's red. It has no health bar (rules.barrel): what shows is whether its fuse burns. */
 const BARREL_RED = 0xc0392b;
+/** What a burning barrel flashes, faster as it burns down. */
+const BARREL_FLASH = 0xff5a1f;
+/**
+ * The model (BarrelModel.ts): its height, the fuse's tip included, about a champion's shoulder; its waist, a little
+ * inside the obstacle's radius, as a crate is drawn; and how much of BARREL_FLASH its texture takes when lit (the
+ * plain drum takes it whole), so the flashing barrel still shows its staves.
+ */
+const BARREL_MODEL = { height: 1.6, waist: 0.8, flash: 0.3 };
 /** Its blast on the floor while it burns: no side's colour (the barrel takes none), the fire's. */
 const BARREL_BLAST = { color: 0xff7a2b, base: 0.12, fill: 0.35, edge: 0.9 };
 /** A lit powder barrel's fuse: fire-coloured in every arena, whatever its braziers burn. */
@@ -92,7 +103,8 @@ const FUSE_B = rgb("#bf1f05");
 const FUSE_CORE = rgb("#fff4c8");
 const FUSE_HALO = rgb("#8a3a0c");
 /**
- * The fuse's flame, seen across the arena: where it burns (m above the barrel's foot), a white core, tongues of fire that
+ * The fuse's flame, seen across the arena: where it burns on the placeholder drum (m above its foot; the model's fuse
+ * says its own, BarrelModel.ts), a white core, tongues of fire that
  * rise off it, a halo, sparks. Its rates (a second) and sizes grow from `calm` as it catches to `calm + grow` as it
  * goes; one steady flame, it does not flicker.
  */
@@ -248,6 +260,10 @@ export class World {
   /** Sudden death's void as drawn, and what is not toon that it hides (setVoid). */
   private voidR = Infinity;
   private voidables: { o: THREE.Object3D; r: number; hid: boolean }[] | null = null;
+  /** Barrels drawn as drums while their model loads (barrelsArrived). */
+  private readonly plainBarrels: { view: ObstacleView; radius: number }[] = [];
+  /** Settles once the barrel's model is in, or has failed to come: the match waits for it (GameView.prepare). */
+  readonly ready: Promise<void>;
 
   constructor(state: MatchState, private readonly particles: Particles) {
     const shape = arenaOutline(state);
@@ -298,6 +314,7 @@ export class World {
     });
 
     for (const o of state.obstacles) this.addObstacle(o);
+    this.ready = loadBarrel().then(() => this.barrelsArrived());
 
     // The wall's own braziers burn too (a forged wall has one on every corner).
     for (const b of this.floor.braziers) this.fires.push({ x: b.x, y: b.y, z: b.z, rate: 30, size: 0.95 });
@@ -588,12 +605,16 @@ export class World {
       view.mat = buildHedge(g, o.halfWidth * 2, o.halfDepth * 2);
       g.rotation.y = -o.rot;
     } else if (o.explosive) {
-      // Powder barrel: red, banded, with a fuse on top that lights when it catches.
-      const mat = glowing(BARREL_RED, 0xff5a1f, 0);
-      part(new THREE.CylinderGeometry(o.radius * 0.8, o.radius * 0.8, 1.1, 18), mat, 0.55);
-      for (const y of [0.2, 0.9]) part(new THREE.CylinderGeometry(o.radius * 0.83, o.radius * 0.83, 0.1, 18), metal, y);
-      part(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), dark, 1.25);
-      view.mat = mat;
+      // Powder barrel: its model (BarrelModel.ts), or until it has loaded a red banded drum with a fuse on top.
+      if (!this.dressBarrel(g, view, o.radius)) {
+        const mat = glowing(BARREL_RED, BARREL_FLASH, 0);
+        part(new THREE.CylinderGeometry(o.radius * 0.8, o.radius * 0.8, 1.1, 18), mat, 0.55);
+        for (const y of [0.2, 0.9]) part(new THREE.CylinderGeometry(o.radius * 0.83, o.radius * 0.83, 0.1, 18), metal, y);
+        part(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), dark, 1.25);
+        view.mat = mat;
+        view.fuse = new THREE.Vector3(0, FUSE_FLAME.y, 0);
+        this.plainBarrels.push({ view, radius: o.radius });
+      }
       view.blast = this.blastMark();
     } else {
       const mat = toon(0xffffff, this.crateTex);
@@ -636,11 +657,32 @@ export class World {
     return { group, fill };
   }
 
-  /** A burning barrel's fuse (FUSE_FLAME): bigger and busier as it burns down (`urgency` 0..1). */
-  private fuseFlame(x: number, floor: number, z: number, urgency: number, dt: number): void {
+  /** Puts the barrel's model in `g`, if it has loaded: false while it has not. */
+  private dressBarrel(g: THREE.Group, view: ObstacleView, radius: number): boolean {
+    const m = BARREL_MODEL;
+    const copy = barrelCopy(m.height, radius * m.waist);
+    if (!copy) return false;
+    copy.mat.emissive.set(BARREL_FLASH).multiplyScalar(m.flash);
+    copy.mat.emissiveIntensity = 0;
+    g.add(copy.model);
+    view.mat = copy.mat;
+    view.fuse = copy.fuse;
+    return true;
+  }
+
+  /** The model has come: the barrels built before it trade their drums for it. */
+  private barrelsArrived(): void {
+    for (const { view, radius } of this.plainBarrels.splice(0)) {
+      const g = view.group;
+      for (const child of [...g.children]) discard(g, child);
+      if (this.dressBarrel(g, view, radius)) addInk(g, this.ink, true);
+    }
+  }
+
+  /** A burning barrel's fuse (FUSE_FLAME) at (x, y, z): bigger and busier as it burns down (`urgency` 0..1). */
+  private fuseFlame(x: number, y: number, z: number, urgency: number, dt: number): void {
     if (dt <= 0) return;
     const f = FUSE_FLAME;
-    const y = floor + f.y;
     const count = (rate: number) => Math.floor(rate * dt + Math.random());
     const { core, tongue, halo, sparks } = f;
     let n = count(halo.rate);
@@ -785,8 +827,12 @@ export class World {
           // Lit: it flashes faster and faster as its health burns away, its fuse flames, and its blast fills on the floor.
           const urgency = o.lit ? Math.min(1, Math.max(0, 1 - o.hp / cfg.lightAt)) : 0;
           if (v.mat) v.mat.emissiveIntensity = o.lit ? 0.4 + 0.8 * Math.max(0, Math.sin(time * (12 + 30 * urgency))) : 0;
-          // (Afloat in a canal, its fuse rides as low as it does.)
-          if (o.lit) this.fuseFlame(p.x, v.group.position.y, p.z, urgency, dt);
+          // On the fuse's tip, turned with the barrel. (Afloat in a canal, its fuse rides as low as it does.)
+          if (o.lit && v.fuse) {
+            const { x, y, z } = v.fuse;
+            const c = Math.cos(o.spin), s = Math.sin(o.spin);
+            this.fuseFlame(p.x + x * c + z * s, v.group.position.y + y, p.z - x * s + z * c, urgency, dt);
+          }
           if (v.blast && o.lit) {
             v.blast.group.position.set(p.x, 0.03, p.z);
             v.blast.fill.scale.setScalar(Math.max(0.01, cfg.radius * urgency));

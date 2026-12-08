@@ -427,7 +427,7 @@ export class GameView {
    * meanwhile (`render`): the first frames build what the fight shows from the start. `onProgress` gets 0..1.
    */
   async prepare(onProgress: (share: number) => void = () => {}): Promise<void> {
-    const steps: Promise<unknown>[] = [this.modelsReady, this.spineReady, loadsSettled(), this.nextFrames(2), Promise.all(this.compiling)];
+    const steps: Promise<unknown>[] = [this.modelsReady, this.world.ready, this.spineReady, loadsSettled(), this.nextFrames(2), Promise.all(this.compiling)];
     const total = steps.length + 2;
     let done = 0;
     const tick = () => onProgress(Math.min(1, ++done / total));

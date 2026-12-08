@@ -98,14 +98,11 @@ void main(){ vec2 q=vL.xy/vec2(uRX,uRY); vec2 p=lens(q); float r=length(p); floa
   v*=uA*foot();
   gl_FragColor=vec4(palCol(v)*smoothstep(0.02,0.22,v),1.0);
   ${END}`;
-// On the floor: what the sim takes. `ring`: the 1.5 m ring a centre must enter; `line`: the threshold under the oval.
-// A soft spill of the pair's light on the ice before it.
-const FLOOR = `uniform float uR,uA,uTime,uSeed,uFlash,uLine; ${PALU} varying vec3 vL; ${NOISE}
-void main(){ vec2 p=vL.xz; float r=length(p)/uR;
-  float ring=exp(-pow((r-1.0)/0.025,2.0))*0.55*(1.0-uLine);
-  float line=exp(-pow(p.y/0.05,2.0))*smoothstep(1.02,0.9,abs(p.x)/uR)*0.8*uLine;
+// On the floor only a soft spill of the pair's light on the ice before it: no ring, no threshold drawn.
+const FLOOR = `uniform float uR,uA,uTime,uSeed,uFlash; ${PALU} varying vec3 vL; ${NOISE}
+void main(){ vec2 p=vL.xz;
   float spill=exp(-dot(p*vec2(1.0,1.6),p*vec2(1.0,1.6))/(uR*uR)*2.2)*0.22*step(0.0,p.y+0.15);
-  float v=(ring+line+spill*(1.0+uFlash*1.5))*uA;
+  float v=spill*(1.0+uFlash*1.5)*uA;
   gl_FragColor=vec4(palCol(v*1.3)*v,1.0);
   ${END}`;
 
@@ -113,7 +110,7 @@ void main(){ vec2 p=vL.xz; float r=length(p)/uR;
 function portal(pos, pal, trigger) {
   const g = new THREE.Group(); g.position.copy(pos);
   const r = { pos, pal, g, flashT: 9, mats: [] };
-  const floor = K.floorMesh(FLOOR, R * 1.4, { uR: { value: R }, uA: { value: 1 }, uFlash: { value: 0 }, uLine: { value: trigger === "line" ? 1 : 0 } }, { pal, order: 2 });
+  const floor = K.floorMesh(FLOOR, R * 1.4, { uR: { value: R }, uA: { value: 1 }, uFlash: { value: 0 } }, { pal, order: 2 });
   floor.position.y = 0.03; g.add(floor);
   const stand = new THREE.Group(); stand.rotation.x = -LEAN; g.add(stand);
   const plane = () => new THREE.PlaneGeometry(RX * 2.7, RY * 2.7, 32, 32).translate(0, C, 0);
@@ -217,13 +214,13 @@ K.kit("portal", {
   pal: PAIRS[0],
   note: "Омут, стоя. Овал стоит на полу лицом к камере и откинут назад на 25°: прямо стоящий виден с игровой камеры сжатым до 40% высоты. Для второй команды камера повёрнута, портал тоже разворачивается к ней. Тёмный колодец под светом держит цвет пары на светлом льду. Вопрос во вкладках не про вид, а про правило: где именно портал забирает.",
   takes: {
-    ring: { name: "Стоя · правило кольца", short: "Правило кольца", slot: "как в симуляции сейчас", key: "овал + кольцо 1,5 м на полу", how: "code", loop: 5, time: TIME,
+    ring: { name: "Стоя · правило кольца", short: "Правило кольца", slot: "как в симуляции сейчас", key: "овал; забирает кольцо 1,5 м (не нарисовано)", how: "code", loop: 5, time: TIME,
       now: "Портал — кольцо на полу, вид — колодец на полу.",
-      neu: "Тот же Омут, но стоя. Правило симуляции не менялось: забирает кольцо 1,5 м на полу (его тонкая линия видна). Поэтому боец исчезает за 1,5 м до овала и появляется за 1,5 м перед парным, а потом проходит сквозь него насквозь. Выстрел так же пропадает в воздухе перед овалом. " + PASS,
-      parts: "2 шейдера на овале (колодец + свет), пол: кольцо и отсвет, частицы", cost: "лёгкий: 3 меша на портал", summary: "вид стоя, правило старое: видно расхождение", ...scene("ring") },
-    line: { name: "Стоя · правило порога", short: "Правило порога", slot: "если поменять правило", key: "овал + порог под ним", how: "code", loop: 5, time: TIME,
+      neu: "Тот же Омут, но стоя. Правило симуляции не менялось: забирает кольцо 1,5 м на полу (на полу его больше не рисуем). Поэтому боец исчезает за 1,5 м до овала и появляется за 1,5 м перед парным, а потом проходит сквозь него насквозь. Выстрел так же пропадает в воздухе перед овалом. " + PASS,
+      parts: "2 шейдера на овале (колодец + свет), пол: только отсвет, частицы", cost: "лёгкий: 3 меша на портал", summary: "вид стоя, правило старое: видно расхождение", ...scene("ring") },
+    line: { name: "Стоя · правило порога", short: "Правило порога", slot: "если поменять правило", key: "овал; забирает порог под ним (не нарисован)", how: "code", loop: 5, time: TIME,
       now: "Портал — кольцо на полу, вид — колодец на полу.",
-      neu: "Тот же вид, но портал забирает на пороге — линии шириной 3 м под овалом. Боец исчезает, коснувшись овала, и выходит из обратной стороны парного, шагая дальше; выстрел влетает в овал и вылетает из парного. На Frost Gates ворота стоят лицом к центру, так что брошенный в угол вылетает из противоположного лицом к арене, как и сейчас. " + PASS,
+      neu: "Тот же вид, но портал забирает на пороге — невидимой линии шириной 3 м под овалом. Боец исчезает, коснувшись овала, и выходит из обратной стороны парного, шагая дальше; выстрел влетает в овал и вылетает из парного. На Frost Gates ворота стоят лицом к центру, так что брошенный в угол вылетает из противоположного лицом к арене, как и сейчас. " + PASS,
       parts: "то же", cost: "лёгкий", summary: "вид стоя, правило порога: вход в овал", ...scene("line") },
   },
 });
