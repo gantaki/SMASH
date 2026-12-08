@@ -11,6 +11,7 @@ import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type
 import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { CandleFlames } from "./candleFlames.ts";
+import { DOOM_CANDLE, candleFlame, candleTall } from "./doomCandle.ts";
 import { GlyphRing } from "./glyphRing.ts";
 import { addInk, inkMaterial, toon, toonCopy } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
@@ -171,11 +172,6 @@ const DUST_A = rgb("#cbb89a");
 const DUST_B = rgb("#5a4a35");
 const MARK_A = rgb("#f1ecff");
 const MARK_B = rgb("#8f73ff");
-/**
- * A doom's candle over the head: where it stands, how tall it is when new and when burnt down, and its flame (her own,
- * candleFlames.ts) drawn this many times the size of hers, and what a feed adds to that.
- */
-const CANDLE = { y: 2.72, tall: 0.5, stub: 0.1, flame: 0.8, fed: 0.3 };
 /** The flame a doom's candle and her Votives burn in: her Hex Candle's, as the candles on her model do. */
 const WICK_FLAME = getChampion("wick").abilities.secondary?.color ?? "#ffb347";
 /** A candle of unit height standing on its base (scaled to what is left of it). */
@@ -1364,6 +1360,8 @@ export class ChampionView {
   /** Its wick (moved up as the candle burns down) and the flame on it. */
   private readonly candleWick = new THREE.Object3D();
   private readonly candleFlame: CandleFlames;
+  /** How far a new candle has grown in (eased 0..1 from its delay below 0; reset while there is none). */
+  private candleIn = 0;
   /** How far it is lifted overhead by a champion who grabbed it (0..1, smoothed). */
   private carry = 0;
   /** It held a catch overhead last frame (its weapon arm is up). */
@@ -1393,7 +1391,7 @@ export class ChampionView {
     this.body.scale.setScalar(BODY_SCALE);
     this.root.add(this.body);
     this.candle.add(this.candleWax, this.candleWick);
-    this.candle.position.y = CANDLE.y;
+    this.candle.position.y = DOOM_CANDLE.y;
     this.candle.visible = false;
     this.root.add(this.candle);
     this.candleFlame = CandleFlames.on([this.candleWick], WICK_FLAME, this.candle);
@@ -1926,12 +1924,14 @@ export class ChampionView {
     // A doom is a candle over the head for all to see: it burns down with the doom's time, and what it was fed shows in its flame.
     const doom = u.dead ? undefined : statusOf(u, "doom");
     this.candle.visible = !!doom;
+    // Lit, it grows up out of the wax her shot threw up into it (vfx/wick/Doom.ts), after that wax arrives.
+    this.candleIn = doom ? this.candleIn + dt / DOOM_CANDLE.grow : -DOOM_CANDLE.growDelay / DOOM_CANDLE.grow;
     if (doom) {
-      const left = doom.total > 0 ? Math.max(0, Math.min(1, doom.time / doom.total)) : 0;
-      const tall = CANDLE.stub + (CANDLE.tall - CANDLE.stub) * left;
+      const grown = Math.max(0.001, 1 - (1 - Math.min(1, Math.max(0, this.candleIn))) ** 2);
+      const tall = candleTall(doom) * grown;
       this.candleWax.scale.y = tall;
       this.candleWick.position.y = tall;
-      this.candleFlame.setSize(CANDLE.flame + CANDLE.fed * (doom.fed ?? 0));
+      this.candleFlame.setSize(candleFlame(doom.fed ?? 0));
     }
     this.candleFlame.update(time, dt, !!doom, VEIL_OPACITY[this.veilLook]);
 
