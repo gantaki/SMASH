@@ -1167,6 +1167,20 @@ describe("arena", () => {
       expect(def.rank === STATUSES.stun.rank, id).toBe(helpless);
     }
   });
+
+  it("lets a status hold others off only one level deep, and never itself (StatusDef.suppresses)", () => {
+    const holders = STATUS_IDS.filter((id) => STATUSES[id].suppresses?.length);
+    for (const id of holders) {
+      for (const held of STATUSES[id].suppresses!) {
+        expect(held, id).not.toBe(id);
+        // status.ts reads a holder raw: one that could be held off itself would need an order between them.
+        expect(STATUSES[held].suppresses ?? [], `${held} is held off by ${id} and holds others off`).toEqual([]);
+      }
+      expect(holders.some((other) => STATUSES[other].suppresses!.includes(id)), `${id} holds others off and is held off`).toBe(false);
+    }
+    // Haste holds off any slow.
+    expect(STATUSES.haste.suppresses).toContain("slow");
+  });
 });
 
 describe("match score", () => {

@@ -13,6 +13,7 @@ import {
   createRng,
   emptyInput,
   hasStatus,
+  isSuppressed,
   pointVisibleTo,
   setStatus,
   statFactor,
@@ -28,7 +29,7 @@ import {
   type SimEvent,
 } from "./index.ts";
 import { applyOnHit } from "./combat.ts";
-import { addBarbs, addStacks, applyStatus, barbStacks, cleanse, stacksOf } from "./status.ts";
+import { addBarbs, addStacks, applyStatus, barbStacks, cleanse, prolongStatus, stacksOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { flight, lend } from "./testKinds.ts";
 import { hurt } from "./combat.ts";
@@ -332,15 +333,72 @@ describe("what statuses block", () => {
 });
 
 describe("movement statuses", () => {
-  it("haste speeds a champion up, and stacks with a slow by multiplying", () => {
+  it("haste speeds a champion up, and holds off any slow while it lasts", () => {
     const s = scene();
     setStatus(s.a, "haste", { time: 5, amount: 0.3 });
     s.inputs[0]!.move = { x: 1, z: 0 };
     s.run(0.3);
     expect(s.a.vx).toBeCloseTo(rules.movement.speed * 1.3, 3);
-    setStatus(s.a, "slow", { time: 5, amount: 0.5 });
+    // However strong: a slow under a haste does nothing, and nothing reads it as on.
+    setStatus(s.a, "slow", { time: 5, amount: 0.9 });
     s.run(0.3);
-    expect(s.a.vx).toBeCloseTo(rules.movement.speed * 1.3 * 0.5, 3);
+    expect(s.a.vx).toBeCloseTo(rules.movement.speed * 1.3, 3);
+    expect(hasStatus(s.a, "slow")).toBe(false);
+    expect(statusStrength(s.a, "slow")).toBe(0);
+    expect(isSuppressed(s.a, "slow")).toBe(true);
+  });
+
+  it("a slow held off by a haste runs its clock, and takes hold for what it has left when the haste ends", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    setStatus(s.a, "haste", { time: 1, amount: 0.3 });
+    // Put on under the haste: it takes (its event says so), but holds nobody yet.
+    expect(applyStatus(ctx, s.a, { id: "slow", duration: 3, amount: 0.5 })).toBe(true);
+    expect(ctx.events.some((e) => e.t === "status" && e.status === "slow")).toBe(true);
+    s.inputs[0]!.move = { x: 1, z: 0 };
+    s.run(0.5);
+    expect(s.a.vx).toBeCloseTo(rules.movement.speed * 1.3, 3);
+    expect(s.a.status.slow!.time).toBeCloseTo(2.5, 6);
+    s.run(0.6);
+    // The haste is over: the slow has the two seconds or so it had left, at its full strength.
+    expect(hasStatus(s.a, "haste")).toBe(false);
+    expect(isSuppressed(s.a, "slow")).toBe(false);
+    expect(statusStrength(s.a, "slow")).toBe(0.5);
+    expect(statusTime(s.a, "slow")).toBeCloseTo(1.9, 6);
+    expect(statFactor(s.a, "moveSpeed")).toBe(0.5);
+  });
+
+  it("a slow whose time runs out under the haste never takes hold; a fading one comes back as weak as its clock says", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    setStatus(s.a, "haste", { time: 1, amount: 0.3 });
+    applyStatus(ctx, s.a, { id: "slow", duration: 0.5, amount: 0.6 });
+    s.run(1.2);
+    expect(s.a.status.slow).toBeUndefined();
+    expect(statFactor(s.a, "moveSpeed")).toBe(1);
+    setStatus(s.a, "haste", { time: 1, amount: 0.3 });
+    applyStatus(ctx, s.a, { id: "slow", duration: 4, amount: 0.8, fading: true });
+    s.run(1.05);
+    // Three of its four seconds left: three quarters of its strength.
+    expect(hasStatus(s.a, "haste")).toBe(false);
+    expect(statusStrength(s.a, "slow")).toBeCloseTo(0.8 * (statusTime(s.a, "slow") / 4), 9);
+    expect(statusStrength(s.a, "slow")).toBeCloseTo(0.6, 1);
+  });
+
+  it("a slow put on under the haste still meets the one it holds off: the stronger stays", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    setStatus(s.a, "haste", { time: 1, amount: 0.3 });
+    applyStatus(ctx, s.a, { id: "slow", duration: 3, amount: 0.6 });
+    expect(applyStatus(ctx, s.a, { id: "slow", duration: 5, amount: 0.2 })).toBe(false);
+    expect(s.a.status.slow!.amount).toBe(0.6);
+    // A hit that runs it longer finds it too, as the one that put it on did.
+    s.a.status.slow!.time = 2;
+    expect(prolongStatus(s.a, "slow", 0.5)).toBe(true);
+    expect(s.a.status.slow!.time).toBeCloseTo(2.5, 9);
+    // A cleanse still takes it off: held off is still on.
+    cleanse(ctx, s.a);
+    expect(s.a.status.slow).toBeUndefined();
   });
 });
 
@@ -348,8 +406,9 @@ describe("what a status's strength changes (StatusDef.modifies)", () => {
   it("statuses that change the same thing multiply, each at its strength right now", () => {
     const s = scene();
     expect(statFactor(s.a, "moveSpeed")).toBe(1);
+    // (Not a slow and a haste: the haste holds the slow off, see "movement statuses".)
     setStatus(s.a, "slow", { time: 2, amount: 0.5 });
-    setStatus(s.a, "haste", { time: 2, amount: 0.3 });
+    setStatus(s.a, "frenzy", { time: 2, amount: 0.3 });
     expect(statFactor(s.a, "moveSpeed")).toBeCloseTo(0.5 * 1.3);
     setStatus(s.a, "guard", { time: 2, amount: 0.25 });
     expect(statFactor(s.a, "damageTaken")).toBe(0.75);
