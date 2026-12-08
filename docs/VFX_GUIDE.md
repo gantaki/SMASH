@@ -496,7 +496,11 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   stave opening behind it; where it strikes a burst of magic, and what it does to a body's cooldowns in the status's
   own colour (lento on an enemy, tempo on a friend, normal blend), a band of the stave sliding along the body; on a
   wall the stave printed. His other buttons have no effect of their own yet.
-- **Chanchu, Tenebra, Atrax, Senba**: no effects of their own yet; the view's plain rings, discs and particles.
+- **Tenebra** (`wick/`, wax: glossy ivory drops with an amber edge, her small pale flame): Drip and Hex Candle as
+  hot wax dripping as it flies, the drips setting as spots on the floor; the doom's candle (drawn by `Units.ts`, grown
+  in when lit) gathering wax thrown up off the body, its flame jumping at a feed; the burst melting it down the body
+  into a pool, its wax flying back to her in arcs, more for every feed. Her other buttons have no effect of their own yet.
+- **Chanchu, Atrax, Senba**: no effects of their own yet; the view's plain rings, discs and particles.
 
 Shared by every kit: `projectileCore.ts` (the core of a shot with no code flight), `EnergyPillar.ts` (a column of
 gold round a champion of the viewer's team whose energy bar fills). Two fallbacks draw a ground area no module claims:

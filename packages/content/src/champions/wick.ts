@@ -53,6 +53,8 @@ export const wick: Champion = {
       radius: 0.4,
       onHit: { damage: 10, feedsDoom: FEED },
       visual: { core: "#fff6dc", glow: WAX, size: 0.14 },
+      // Hot wax, dripping as it flies (render/vfx/wick/Shots.ts).
+      vfx: { code: "wick_drip" },
       cratePush: 1,
       color: WAX,
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
@@ -73,6 +75,8 @@ export const wick: Champion = {
         // The clock: three seconds to feed it, fill it or set it off early, while its bearer looks for a cleanse.
         onHit: { damage: 6, status: [CANDLE] },
         visual: { core: "#fff6dc", glow: FLAME, size: 0.24, heavy: true },
+        // A molten drop with a wick burning on it; the candle it lights and its burst (render/vfx/wick/).
+        vfx: { code: "wick_hex" },
         cratePush: 2,
         // Shot at her Votives, it is stamped on everyone their circle holds.
         throughCompanion: { kind: "stamp" },
