@@ -106,8 +106,10 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   const [room, setRoom] = useState<RoomState | null>(null);
   const [myId, setMyId] = useState<PlayerId | null>(null);
   const [queue, setQueue, queueRef] = useRoomState<QueueState | null>(null);
-  // The search a match was found for, kept through its splash: called off, the search goes on from when it began.
-  const foundSearchRef = useRef<QueueState | null>(null);
+  // The search the player asked for, from Quick match to Cancel or its match's start. The server's own news of it (the
+  // queue, the room it was matched into) does not end it: a match called off during its splash goes on searching from
+  // when it began, and news of a match found for a search called off meanwhile is not shown.
+  const searchRef = useRef<QueueState | null>(null);
   // A search asked for while the connection opens: sent once it is up, unless cancelled meanwhile.
   const pendingSearchRef = useRef<QueueState | null>(null);
   const [foundUntil, setFoundUntil] = useState<number | null>(null);
@@ -157,6 +159,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
       if (conn?.token) forgetSeat(conn.token);
       conn?.close();
       setReconnecting(false);
+      searchRef.current = null;
       setQueue(null);
       clearPing();
       resetRoom();
@@ -249,15 +252,14 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
           if (!msg.queued || !msg.size) return setQueue(null);
           {
             // Put back after a match called off: the search goes on from when it began.
-            const before = queueRef.current ?? foundSearchRef.current;
-            foundSearchRef.current = null;
-            setQueue(before?.size === msg.size ? before : { size: msg.size, since: performance.now() });
+            const before = searchRef.current;
+            searchRef.current = before?.size === msg.size ? before : { size: msg.size, since: performance.now() };
+            setQueue(searchRef.current);
           }
           return;
         case "matchFound":
           // Crossed a cancel: the server calls that match off when the cancel reaches it, and says so ("left").
-          if (!queueRef.current) return;
-          foundSearchRef.current = queueRef.current;
+          if (!searchRef.current) return;
           setQueue(null);
           setFoundUntil(performance.now() + Math.max(0, msg.inMs));
           return;
@@ -267,6 +269,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
           const matchMode: OnlineMode = cfg.bots && cfg.bots.length > 0 ? "coop" : "duel";
           if (!Array.isArray(cfg.champions) || !cfg.champions.every(isPlayableChampionId) || !Number.isInteger(slot)) return;
           matchSeatsRef.current = roomRef.current?.players.filter((p) => p.team !== null).map((p) => p.id) ?? [];
+          searchRef.current = null;
           setFoundUntil(null);
           setRematchState(EMPTY_REMATCH);
           setHeld(false);
@@ -342,7 +345,10 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
         setStatus("waiting");
         setCode(joining);
       }
-      if (searching) setQueue(searching);
+      if (searching) {
+        searchRef.current = searching;
+        setQueue(searching);
+      }
       let welcomed = false;
       let cancelTimeout = () => {};
       const retryLater = () => {
@@ -398,6 +404,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
             if (busy || takenOver) setError({ text: takenOver ? tKey("The match was taken over by another tab.") : tKey("Lost the connection to the game server.") });
             if (!takenOver) retryLater();
           }
+          searchRef.current = null;
           setQueue(null);
           if (hadMatch) {
             // The game shows its own "disconnected" screen; the room is gone with the connection.
@@ -426,6 +433,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
         conn.close();
         resetRoom();
         // A search waiting on this connection goes with it.
+        searchRef.current = null;
         pendingSearchRef.current = null;
         setQueue(null);
         unreachable();
@@ -667,10 +675,10 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
 
   const findMatch = useCallback(
     (size: TeamSize, arenas: readonly ArenaId[]) => {
-      foundSearchRef.current = null;
       // Shown at once, also while a connection opens; the server's answer confirms it. Cancelled before the
       // connection is up, it is never sent.
       const search: QueueState = { size, since: performance.now() };
+      searchRef.current = search;
       pendingSearchRef.current = search;
       setQueue(search);
       withConnection(
@@ -687,7 +695,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   );
 
   const cancelSearch = useCallback(() => {
-    foundSearchRef.current = null;
+    searchRef.current = null;
     pendingSearchRef.current = null;
     setQueue(null);
     connRef.current?.send({ t: "unqueue" });
