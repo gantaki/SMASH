@@ -14,7 +14,7 @@ import { CounterShell } from "./counterShell.ts";
 import { CandleFlames } from "./candleFlames.ts";
 import { DOOM_CANDLE, candleFlame, candleTall } from "./doomCandle.ts";
 import { GlyphRing } from "./glyphRing.ts";
-import { addInk, inkMaterial, toon, toonCopy } from "./toon.ts";
+import { addInk, glowMap, inkMaterial, toon, toonCopy } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
 import type { Particles } from "./Particles.ts";
@@ -2662,7 +2662,7 @@ export class CompanionView {
         const glow = 0.8 + 0.5 * k + Math.sin(time * 7 + this.seed) * 0.06;
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) {
-          const map = m.userData.glow as THREE.Texture | undefined;
+          const map = glowMap(m);
           if (map && (m.emissiveMap === null) !== flashing) {
             m.emissiveMap = flashing ? null : map;
             m.needsUpdate = true;
