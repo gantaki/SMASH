@@ -14,8 +14,16 @@ export const LOADING_MAX_S = 15;
 /** The fade from the loading screen to the menu; matches `loading-out` in styles.css. Seconds. */
 export const LOADING_FADE_S = 0.45;
 
-/** The faces of the interface: the title face, the label face and the text face in the weights the menu uses. */
-export const LOADING_FONTS: readonly string[] = ['400 1em "Knewave"', '400 1em "Russo One"', "400 1em Rubik", "600 1em Rubik"];
+/**
+ * The faces of the interface: the title face, the label face and the text face in the weights the menu uses, each with
+ * the letters to load it for. The title's Cyrillic face holds nothing else, so it is asked for with a Cyrillic letter,
+ * and only for a page in Russian.
+ */
+export function loadingFonts(cyrillic: boolean): readonly (readonly [font: string, text: string])[] {
+  const faces: (readonly [string, string])[] = [['400 1em "Knewave"', "A"], ['400 1em "Russo One"', "A"], ["400 1em Rubik", "A"], ["600 1em Rubik", "A"]];
+  if (cyrillic) faces.push(['400 1em "Title Cyrillic"', "Б"]);
+  return faces;
+}
 
 /**
  * How much each kind of thing counts towards the bar: an image or a face is small, the menu's track and the sounds a

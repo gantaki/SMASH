@@ -1,5 +1,15 @@
 /* Warm gladiator arena at dusk: umber, sandstone, fire and gold; ally cyan, enemy red. Knewave titles, Russo One + Rubik.
    Inked controls (ART_STYLE §7): ink outline, a solid offset shadow, flat fills; no blur, no soft shadow. */
+/* The title face's Cyrillic letters (assets/fonts/README.md): declared as a plain face so that a title keeps its weight
+   and style, and for Cyrillic code points only, so that an English page never fetches it. */
+@font-face {
+  font-family: "Title Cyrillic";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/title-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
 :root {
   color-scheme: dark;
   --bg: #160e0a;
@@ -16,7 +26,8 @@
   --ally: #39d0ff;
   --foe: #ff4d3d;
   /* The brushed face of titles: the champion's name, Fight, Paused, Victory (ART_STYLE §7). */
-  --title: Knewave, "Russo One", sans-serif;
+  /* Knewave has Latin letters only: Cyrillic falls through to Title Cyrillic (assets/fonts/README.md). */
+  --title: Knewave, "Title Cyrillic", "Russo One", sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -2741,6 +2752,32 @@ a,
   width: 18px;
   height: 18px;
 }
+/* The menu's difficulty: the skulls over the level's name, so it reads as a difficulty at a glance. */
+.pips button:has(.skulls) {
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 46px;
+  padding: 4px 6px;
+}
+.pips .skulls {
+  display: flex;
+  gap: 1px;
+}
+.pips .skulls svg {
+  width: 15px;
+  height: 15px;
+}
+.pips button b {
+  color: var(--mut);
+  font: 400 11px/1 "Russo One", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.pips button[aria-pressed="true"] b {
+  color: #1c0f08;
+}
 .playbar-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -3956,8 +3993,9 @@ input.tp-value {
 .go.hero {
   width: 100%;
   min-height: 72px;
-  /* The title face sits high in its line: this sets the word in the middle of the plate. */
-  padding-top: 7px;
+  align-items: center;
+  justify-content: center;
+  padding-block: 0;
   border-radius: 18px;
   font: 400 38px/1 var(--title);
   letter-spacing: 0.02em;
@@ -4232,7 +4270,8 @@ input.tp-value {
 }
 .sheet-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* Format and difficulty share the row evenly: the difficulty's names need the room. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
 }
 .field {
@@ -4657,7 +4696,14 @@ input.tp-value {
   gap: 22px;
   min-height: 0;
 }
+/* The teams, spectators and settings scroll; the main button under them keeps to the bottom of the sheet. */
 .lobby-main {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 14px;
+  min-height: 0;
+}
+.lobby-scroll {
   display: grid;
   align-content: start;
   gap: 14px;
@@ -4826,11 +4872,6 @@ input.tp-value {
 }
 .room-settings .arena-thumb {
   width: 64px;
-}
-/* The bot difficulty as tall as the switches beside it, its three choices spread over the width. */
-.room-settings .pips button {
-  flex: 1;
-  min-height: 38px;
 }
 .room-actions {
   display: grid;

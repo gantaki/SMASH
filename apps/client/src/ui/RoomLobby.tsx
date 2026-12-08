@@ -66,67 +66,71 @@ export function RoomLobby({ lobby, room, error, chat, onSend, onReady, onLeave }
 
       <div className="lobby-body">
         <div className="lobby-main">
-          <div className={bots ? "teams vs-bots" : "teams"}>
-            <TeamColumn room={room} team={0} myId={lobby.myId} onSit={() => lobby.sit(0)} />
-            <div className="vs" aria-hidden="true">
-              VS
+          <div className="lobby-scroll">
+            <div className={bots ? "teams vs-bots" : "teams"}>
+              <TeamColumn room={room} team={0} myId={lobby.myId} onSit={() => lobby.sit(0)} />
+              <div className="vs" aria-hidden="true">
+                VS
+              </div>
+              {bots ? <BotColumn size={room.format.size} difficulty={room.difficulty} /> : <TeamColumn room={room} team={1} myId={lobby.myId} onSit={() => lobby.sit(1)} />}
             </div>
-            {bots ? <BotColumn size={room.format.size} difficulty={room.difficulty} /> : <TeamColumn room={room} team={1} myId={lobby.myId} onSit={() => lobby.sit(1)} />}
-          </div>
 
-          <div className="spectators">
-            <span className="field-label">
-              {t("Spectators")} · {watching.length}/{ROOM_SPECTATORS}
-            </span>
-            <span className="spectator-list">
-              {watching.length === 0 && <i className="none">{t("Nobody watching")}</i>}
-              {watching.map((p) => (
-                <span key={p.id} className={p.id === lobby.myId ? "spectator me" : "spectator"}>
-                  {p.name}
-                </span>
-              ))}
-            </span>
-            {me && me.team !== null && !room.playing && (
-              <button className="ghost sm" onClick={() => lobby.sit(null)}>
-                {t("Watch")}
-              </button>
-            )}
-          </div>
+            <div className="spectators">
+              <span className="field-label">
+                {t("Spectators")} · {watching.length}/{ROOM_SPECTATORS}
+              </span>
+              <span className="spectator-list">
+                {watching.length === 0 && <i className="none">{t("Nobody watching")}</i>}
+                {watching.map((p) => (
+                  <span key={p.id} className={p.id === lobby.myId ? "spectator me" : "spectator"}>
+                    {p.name}
+                  </span>
+                ))}
+              </span>
+              {me && me.team !== null && !room.playing && (
+                <button className="ghost sm" onClick={() => lobby.sit(null)}>
+                  {t("Watch")}
+                </button>
+              )}
+            </div>
 
-          <div className={bots ? "room-settings with-bots" : "room-settings"} title={host ? undefined : t("Only the host changes the room")}>
-            <label className="field">
-              <span>{t("Format")}</span>
-              <SizeSeg value={room.format.size} disabled={!host} onChange={(size) => lobby.configure({ format: { ...room.format, size } })} />
-            </label>
-            <label className="field">
-              <span>{t("Against")}</span>
-              <Seg<Opponents>
-                value={room.format.vs}
-                label={t("Against")}
-                disabled={!host}
-                options={[
-                  { id: "players", label: t("Players") },
-                  { id: "bots", label: t("Bots") },
-                ]}
-                onChange={(vs) => lobby.configure({ format: { ...room.format, vs } })}
-              />
-            </label>
-            {bots && (
+            <div className={bots ? "room-settings with-bots" : "room-settings"} title={host ? undefined : t("Only the host changes the room")}>
               <label className="field">
-                <span>{t("Bots")}</span>
-                <DifficultyPips value={room.difficulty} disabled={!host} onChange={(difficulty) => lobby.configure({ difficulty })} />
+                <span>{t("Format")}</span>
+                <SizeSeg value={room.format.size} disabled={!host} onChange={(size) => lobby.configure({ format: { ...room.format, size } })} />
               </label>
-            )}
-            <div className="field">
-              <span>{t("Arena")}</span>
-              <ArenaCard arena={room.arena} disabled={!host} onClick={() => setChoosing(true)} />
+              <label className="field">
+                <span>{t("Against")}</span>
+                <Seg<Opponents>
+                  value={room.format.vs}
+                  label={t("Against")}
+                  disabled={!host}
+                  options={[
+                    { id: "players", label: t("Players") },
+                    { id: "bots", label: t("Bots") },
+                  ]}
+                  onChange={(vs) => lobby.configure({ format: { ...room.format, vs } })}
+                />
+              </label>
+              {bots && (
+                <label className="field">
+                  <span>{t("Bot difficulty")}</span>
+                  <DifficultyPips value={room.difficulty} disabled={!host} onChange={(difficulty) => lobby.configure({ difficulty })} />
+                </label>
+              )}
+              <div className="field">
+                <span>{t("Arena")}</span>
+                <ArenaCard arena={room.arena} disabled={!host} onClick={() => setChoosing(true)} />
+              </div>
             </div>
+
           </div>
 
+          {/* The main button keeps to the bottom of the window, however much is above it. */}
           <div className="room-actions">
+            {error && <p className="keys warn">{t(error.text, error.vars)}</p>}
             <LobbyAction room={room} me={me} host={host} hostName={hostName} free={free} onReady={onReady} onStart={lobby.start} onSit={(team) => lobby.sit(team)} />
           </div>
-          {error && <p className="keys warn">{t(error.text, error.vars)}</p>}
         </div>
 
         <RoomChat lines={chat} onSend={onSend} />

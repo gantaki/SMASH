@@ -51,15 +51,18 @@ export function Skull() {
   );
 }
 
-/** The bots' difficulty as one, two or three skulls. */
+/** The bots' difficulty as one, two or three skulls over the level's name. */
 export function DifficultyPips(p: { value: BotDifficulty; disabled?: boolean; onChange(d: BotDifficulty): void }) {
   return (
     <div className="pips" role="group" aria-label={t("Bot difficulty")}>
       {BOT_DIFFICULTIES.map((d, i) => (
-        <button key={d} aria-pressed={p.value === d} aria-label={t(DIFFICULTY_LABELS[d])} title={t(DIFFICULTY_LABELS[d])} disabled={p.disabled} onClick={() => p.onChange(d)}>
-          {Array.from({ length: i + 1 }, (_, k) => (
-            <Skull key={k} />
-          ))}
+        <button key={d} aria-pressed={p.value === d} disabled={p.disabled} onClick={() => p.onChange(d)}>
+          <span className="skulls" aria-hidden="true">
+            {Array.from({ length: i + 1 }, (_, k) => (
+              <Skull key={k} />
+            ))}
+          </span>
+          <b>{t(DIFFICULTY_LABELS[d])}</b>
         </button>
       ))}
     </div>

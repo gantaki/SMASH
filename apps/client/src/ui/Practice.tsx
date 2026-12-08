@@ -52,7 +52,7 @@ export function Practice(p: PracticeProps) {
             <SizeSeg value={p.size} onChange={p.onSize} />
           </label>
           <label className="field">
-            <span>{t("Bots")}</span>
+            <span>{t("Bot difficulty")}</span>
             <DifficultyPips value={p.difficulty} onChange={p.onDifficulty} />
           </label>
         </div>

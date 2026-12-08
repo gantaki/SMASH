@@ -147,7 +147,8 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
   soft shadow: a dimmed screen behind a panel is enough.
 - **Type**: three faces, each with one job. **Knewave** (`--title`) for titles only: the champion's name in the menu,
   Fight, Paused, Victory and Defeat, the main button of the pause and end screens; it carries a solid ink drop below
-  (`text-shadow: 0 4px 0 var(--outline)`). **Russo One** for numbers and short labels (stats, the score, the round
+  (`text-shadow: 0 4px 0 var(--outline)`). Knewave has Latin letters only: Russian titles are set in
+  Shantell Sans 800 italic, the closest Cyrillic face to it (`assets/fonts/README.md`). **Russo One** for numbers and short labels (stats, the score, the round
   chips, the HUD). **Rubik** for everything that is read (descriptions, table cells, buttons that are not the main
   action). Small labels over numbers are uppercase with a little tracking (`HEALTH`, `DAMAGE`).
 - **Logo**: the brushed wordmark `assets/art/ui/logo.webp` (bone letters, ink outline, one fire-orange swoosh), top

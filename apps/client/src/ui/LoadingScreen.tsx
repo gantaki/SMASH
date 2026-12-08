@@ -5,12 +5,13 @@ import type { ArenaWarmup } from "../game/render/arenaWarmup.ts";
 import { loadCharacter } from "../game/render/characters.ts";
 import { LOADING_ART } from "./art.ts";
 import { loadImage } from "./images.ts";
+import { lang } from "../i18n/locale.ts";
 import { t } from "../i18n/t.ts";
-import { LOADING_FADE_S, LOADING_FONTS, LOADING_WEIGHT, loadingAssets, loadingDone, loadingNeedsGesture, loadingProgress, loadingTips } from "./loading.ts";
+import { LOADING_FADE_S, LOADING_WEIGHT, loadingFonts, loadingAssets, loadingDone, loadingNeedsGesture, loadingProgress, loadingTips } from "./loading.ts";
 import { RichText } from "./RichText.tsx";
 
-function loadFont(font: string): Promise<void> {
-  return document.fonts.load(font).then(() => undefined, () => undefined);
+function loadFont(font: string, text: string): Promise<void> {
+  return document.fonts.load(font, text).then(() => undefined, () => undefined);
 }
 
 /**
@@ -34,8 +35,9 @@ export function LoadingScreen({ champion, audio, warmup, onReveal, onDone }: { c
     const tips = loadingTips();
     return tips[Math.floor(Math.random() * tips.length)]!;
   });
+  const [fonts] = useState(() => loadingFonts(lang.get() === "ru"));
   const W = LOADING_WEIGHT;
-  const total = images.length * W.image + LOADING_FONTS.length * W.font + W.music + W.sounds + W.models + W.arenas;
+  const total = images.length * W.image + fonts.length * W.font + W.music + W.sounds + W.models + W.arenas;
   // The arenas' warm-up is read as it goes (the interval below draws the screen again every tick).
   const have = loaded + W.arenas * (warmup?.share() ?? 0);
   const ready = loadingDone(elapsed, have, total);
@@ -52,7 +54,7 @@ export function LoadingScreen({ champion, audio, warmup, onReveal, onDone }: { c
     void audio.settled().then(add(W.sounds));
     void loadCharacter(featuredChampion).then(add(W.models));
     for (const src of images) void loadImage(src).then(add(W.image));
-    for (const f of LOADING_FONTS) void loadFont(f).then(add(W.font));
+    for (const [font, text] of fonts) void loadFont(font, text).then(add(W.font));
     // Counted from the page's opening, not from this mount: on a slow line the script itself takes a while, and the
     // maximum is the player's wait, whatever it was spent on.
     const t = window.setInterval(() => {
