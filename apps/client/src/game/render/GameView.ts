@@ -41,7 +41,7 @@ import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, releaseOwned, rgb, type RGB } from "./gfx.ts";
-import { setInkAmbient, setInkViewport } from "./toon.ts";
+import { setInkAmbient, setInkViewport, setStageTone } from "./toon.ts";
 import { resetZone, setVoid, voidIsOn } from "./zone.ts";
 import { Hazards } from "./Hazards.ts";
 import { ObjectivesView } from "./Objectives.ts";
@@ -62,7 +62,7 @@ import { anchorLine } from "./anchorLay.ts";
 import { characterModelStatus, loadCharacters, preloadMatchCharacters } from "./characters.ts";
 import { loadsSettled } from "./loadTracker.ts";
 import { settings } from "../../settings/settings.ts";
-import { lookOf } from "./arenaLook.ts";
+import { lookOf, type ArenaLook } from "./arenaLook.ts";
 import { Bloom } from "./post/Bloom.ts";
 import { GpuTimer } from "./post/GpuTimer.ts";
 import { PerfMeter } from "./post/PerfMeter.ts";
@@ -164,6 +164,8 @@ export class GameView {
   private readonly keptPrograms: WeakSet<object>;
   /** The arena's sky light: the toon materials' ambient (setInkAmbient) is set from it before each frame. */
   private readonly hemi: THREE.HemisphereLight;
+  /** How the arena is toned down under the champions (its look's `tone`), shared like the ambient. */
+  private readonly stageTone: ArenaLook["tone"];
   /** The scene's hidden objects are to be warmed after the next frame (warmHidden). */
   private hiddenWarm = true;
   /** The scene's programs are compiled: no frame is drawn before (the first would compile them all at once). */
@@ -309,6 +311,8 @@ export class GameView {
     scene.add(hemi);
     this.hemi = hemi;
     setInkAmbient(hemi);
+    this.stageTone = look.tone;
+    setStageTone(look.tone);
     const sun = new THREE.DirectionalLight(air.sun, air.sunIntensity);
     sun.position.set(-14, 30, 12);
     sun.castShadow = true;
@@ -1039,6 +1043,7 @@ export class GameView {
     }
     // The ambient is shared by every toon material: another view on the renderer may have set it since.
     setInkAmbient(this.hemi);
+    setStageTone(this.stageTone);
     // Counted over the whole frame, the bloom's passes included.
     renderer.info.reset();
     timer?.poll();
