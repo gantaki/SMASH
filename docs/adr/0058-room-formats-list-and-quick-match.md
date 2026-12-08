@@ -1,4 +1,4 @@
-# ADR 0057: Room formats, the room list and the quick match
+# ADR 0058: Room formats, the room list and the quick match
 
 - **Status:** accepted (the server and the protocol; the menu that uses them follows)
 - **Date:** 2026-12-08

@@ -1,4 +1,4 @@
-// What the game server offers the menu beyond a room's match (ADR 0057): the lobby's numbers, the list of rooms, the
+// What the game server offers the menu beyond a room's match (ADR 0058): the lobby's numbers, the list of rooms, the
 // room this player is in with its seats and spectators, the quick-match queue. useServerRoom.ts gives it; the P2P room
 // (useOnlineRoom.ts) has none, and the menu then offers only its old lobby.
 

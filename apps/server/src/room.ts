@@ -1,4 +1,4 @@
-// A room of the authoritative server (ADR 0051, ADR 0057): who is in it and on which team, what they picked, whether
+// A room of the authoritative server (ADR 0051, ADR 0058): who is in it and on which team, what they picked, whether
 // they are ready, what the room plays (its format, arena, bots) and the match it plays next. Transport-free, so it can
 // be tested without sockets; game.ts runs it, match.ts plays it.
 

@@ -1,4 +1,4 @@
-// Inside a room on the game server (ADR 0057): the two teams' seats, the spectators, the host's settings, Ready (against
+// Inside a room on the game server (ADR 0058): the two teams' seats, the spectators, the host's settings, Ready (against
 // players) or the host's Start (against bots), and the room's chat. Whoever comes in watches until they take a free
 // seat; nobody shuffles the teams.
 

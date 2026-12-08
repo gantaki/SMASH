@@ -18,7 +18,7 @@ export interface OnlineMatchConfig {
   arena?: ArenaId;
   /** The P2P rooms' mode: in co-op the odd slots are bots. The server's rooms say `bots` instead. */
   mode?: OnlineMode;
-  /** The slots played by bots (the server's rooms, ADR 0057). Given, it takes the place of `mode`'s rule. */
+  /** The slots played by bots (the server's rooms, ADR 0058). Given, it takes the place of `mode`'s rule. */
   bots?: readonly number[];
   difficulty?: BotDifficulty;
 }

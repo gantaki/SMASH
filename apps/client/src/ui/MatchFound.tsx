@@ -1,4 +1,4 @@
-// The quick match's splash (ADR 0057): who was matched, team by team, the arena drawn, and the seconds until the match
+// The quick match's splash (ADR 0058): who was matched, team by team, the arena drawn, and the seconds until the match
 // starts. Shown from the server's matchFound until its matchStart; a match called off takes it away.
 
 import { useEffect, useState } from "react";

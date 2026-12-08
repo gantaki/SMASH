@@ -97,7 +97,7 @@ Online play runs on the authoritative server ([ADR 0051](adr/0051-authoritative-
 
 The WebRTC P2P rooms (a browser hosts, `HostSession`; [ADR 0003](adr/0003-webrtc-p2p-prototype.md)) still play with
 `?p2p=1`. A P2P room plays a duel or co-op, both players against two bots ([ADR 0017](adr/0017-online-coop-vs-bots.md)); the
-server's rooms play any format ([ADR 0057](adr/0057-room-formats-list-and-quick-match.md)).
+server's rooms play any format ([ADR 0058](adr/0058-room-formats-list-and-quick-match.md)).
 
 ## Client
 
@@ -154,13 +154,13 @@ Rules the client keeps:
 `apps/server` is the **authoritative game server** ([ADR 0051](adr/0051-authoritative-server.md)) and the P2P
 rooms' signaling relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)), on Fly.io (`fly.toml`, `Dockerfile`).
 
-- **Rooms** (`room.ts`, [ADR 0057](adr/0057-room-formats-list-and-quick-match.md)): a 4-character code and the link
+- **Rooms** (`room.ts`, [ADR 0058](adr/0058-room-formats-list-and-quick-match.md)): a 4-character code and the link
   `/r/ABCD`; a format (1v1, 2v2 or 3v3, against players or against bots), seats on two teams and spectators (whoever
   joins watches until they take a free seat), picks, ready flags; the host picks the format, arena, bots' level, name
   and whether the room is listed. Against players a match starts when every seat is taken and everyone seated is
   ready; against bots on the host's Start, with whoever is seated (a bot in each empty seat). A rematch
   when everyone asks. An empty room closes; the host's part passes on.
-- **The room list and the quick match** (`game.ts`, ADR 0057): the public rooms and the lobby's numbers go to whoever
+- **The room list and the quick match** (`game.ts`, ADR 0058): the public rooms and the lobby's numbers go to whoever
   browses (`browse`), at most every half second while they change. The quick-match queue is one per team size,
   against players only, first come first matched; a full set gets a room of its own (never listed, teams drawn, the
   arena drawn from the pools all its players accept), a 3 s "match found", then the match.

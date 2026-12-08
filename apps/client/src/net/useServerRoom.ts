@@ -1,4 +1,4 @@
-// React hook for the authoritative game server (ADR 0051, ADR 0057): the same handle as useOnlineRoom's P2P room, so
+// React hook for the authoritative game server (ADR 0051, ADR 0058): the same handle as useOnlineRoom's P2P room, so
 // the end screen and the game do not know which one they have, and beside it the lobby (serverLobby.ts): the numbers,
 // the room list, the room with its seats and spectators, the quick-match queue. One connection carries all of it: it is
 // opened while the menu shows, kept through a room and its matches, and left only on an error or when the page goes.

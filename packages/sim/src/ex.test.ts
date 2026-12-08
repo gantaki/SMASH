@@ -383,21 +383,20 @@ describe("bots and EX abilities", () => {
   });
 
 
-  it("every champion's bot plays its EX version", () => {
-    for (const c of playableChampions) {
-      let seen = false;
-      for (let seed = 1; seed <= 6 && !seen; seed++) {
-        for (const foe of ["pyra", "cairn"]) {
-          const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: c.id, controller: "bot" }, { champion: foe, controller: "bot" }] });
-          const me = championOfTeam(state, 0);
-          for (let t = 0; t < 90 / TICK_DT && state.phase !== "matchEnd" && !seen; t++) {
-            seen = step(state, [null, null]).some((e) => e.t === "abilityFire" && e.unit === me.id && !!exBaseOf(e.abilityId));
-          }
-          if (seen) break;
+  // One test a champion: each plays whole bot matches until its EX shows (up to 3 s alone for the slowest, several
+  // times that on a loaded CI runner), so the roster growing never adds up past one test's time limit.
+  it.each(playableChampions.map((c) => c.id))("%s's bot plays its EX version", (id) => {
+    let seen = false;
+    for (let seed = 1; seed <= 6 && !seen; seed++) {
+      for (const foe of ["pyra", "cairn"]) {
+        const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: id, controller: "bot" }, { champion: foe, controller: "bot" }] });
+        const me = championOfTeam(state, 0);
+        for (let t = 0; t < 90 / TICK_DT && state.phase !== "matchEnd" && !seen; t++) {
+          seen = step(state, [null, null]).some((e) => e.t === "abilityFire" && e.unit === me.id && !!exBaseOf(e.abilityId));
         }
+        if (seen) break;
       }
-      expect(seen, c.id).toBe(true);
     }
-    // Whole bot matches for six champions: about 2 s alone, and past the default 5 s on a loaded CI runner.
+    expect(seen, id).toBe(true);
   }, 30_000);
 });

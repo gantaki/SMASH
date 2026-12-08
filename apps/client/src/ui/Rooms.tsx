@@ -1,4 +1,4 @@
-// Rooms: the list of public rooms on the game server, a room of one's own, a room joined by its code (ADR 0057). Its
+// Rooms: the list of public rooms on the game server, a room of one's own, a room joined by its code (ADR 0058). Its
 // filters are the format and who is played against; a full room or one in a match cannot be joined from the list.
 
 import { useState } from "react";

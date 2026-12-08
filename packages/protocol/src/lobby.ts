@@ -1,4 +1,4 @@
-// What a room or a quick match plays (its format), how a room is listed, and the matchmaking queue's terms (ADR 0057).
+// What a room or a quick match plays (its format), how a room is listed, and the matchmaking queue's terms (ADR 0058).
 // Shared by the authoritative server and the client; the P2P rooms keep their two modes (net.ts `OnlineMode`).
 
 import { ARENA_IDS, isArenaId, type ArenaId, type ChampionId } from "@smash/content";
