@@ -52,7 +52,8 @@ import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld
 import { SpineFx } from "./SpineFx.ts";
 import { codeOn, shellOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
-import { finishPrograms, keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
+import { compileInSlices, finishPrograms, keepPrograms } from "./programs.ts";
+import { warmEffects, warmHidden } from "./vfx/warm.ts";
 import { keptPrograms, stageRenderer } from "./stage.ts";
 import { ReachPreview } from "./ReachPreview.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
@@ -133,6 +134,15 @@ const VOID_SPARK: [RGB, RGB] = [
   [0.29, 0.16, 0.82],
 ];
 
+/** Compiles in sudden death's void, or out of it, and puts it back as it was (compileInSlices `under`). */
+function inVoid(on: boolean): () => () => void {
+  return () => {
+    const was = voidIsOn();
+    setVoid(on);
+    return () => setVoid(was);
+  };
+}
+
 export class GameView {
   readonly camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 220);
   private readonly renderer: THREE.WebGLRenderer;
@@ -156,6 +166,8 @@ export class GameView {
   private readonly hemi: THREE.HemisphereLight;
   /** The scene's hidden objects are to be warmed after the next frame (warmHidden). */
   private hiddenWarm = true;
+  /** The scene's programs are compiled: no frame is drawn before (the first would compile them all at once). */
+  private sceneCompiled = false;
   /** Shader compiles started for this match (the warm-ups): the loading screen before a fight waits for them all. */
   private readonly compiling: Promise<unknown>[] = [];
   /** The Spine sheets loaded and warmed (or failed). */
@@ -321,7 +333,7 @@ export class GameView {
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.spawnZone.group, this.fx.group, this.particles.points);
     // Every code effect's shaders compiled in the background now, and kept for the session: a cast must not compile
     // (or recompile) a shader mid-frame (vfx/warm.ts).
-    const warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state));
+    const warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state), this.alive);
     this.warm = warm.root;
     this.compiling.push(warm.compiled);
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
@@ -395,7 +407,13 @@ export class GameView {
     this.voiceDirector?.preload([...new Set(champions(state).map((u) => u.champion))]);
     // The announcer calls the first round as the fight starts: its lines load with the match too (none on the range).
     if (state.config.mode !== "training") this.voiceDirector?.preloadAnnouncer();
+    // The scene's programs compiled before its first frame is drawn, a few at a time where the GPU cannot compile in
+    // the background (vfx/warm.ts compileInSlices): that frame would compile them all at once, and freeze the page.
+    this.compiling.push(warmHidden(this.renderer, scene, this.camera, this.keptPrograms, { alive: this.alive }).then(() => (this.sceneCompiled = true)));
   }
+
+  /** Whether the view is still there: a compile in slices stops once it is gone. */
+  private readonly alive = (): boolean => !this.disposed;
 
   /**
    * Gets everything the fight can show ready before it starts (docs/PERFORMANCE.md §1): the champions' models in
@@ -419,12 +437,9 @@ export class GameView {
     await warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms);
     // Sudden death's void switches every toon program to its variant that cuts (zone.ts): the whole scene's and the
     // effects' compiled now as well, so that switch compiles nothing.
-    const was = voidIsOn();
-    setVoid(true);
-    const voided = [warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms)];
-    if (this.warm) voided.push(this.renderer.compileAsync(this.warm, this.camera, this.scene).catch((e: unknown) => console.warn("[void warm-up]", e)));
-    keepPrograms(this.renderer, this.keptPrograms);
-    setVoid(was);
+    const under = inVoid(true);
+    const voided = [warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms, { under, alive: this.alive })];
+    if (this.warm) voided.push(compileInSlices(this.renderer, this.warm, this.camera, this.scene, this.keptPrograms, { under, alive: this.alive }).catch((e: unknown) => console.warn("[void warm-up]", e)));
     await Promise.all(voided);
     if (this.disposed) return;
     // Frenzy's passes drawn once over the frame (FrenzySight.ts): their programs, and the red one for every champion's
@@ -546,13 +561,10 @@ export class GameView {
    * variant (zone.ts): the void must not compile anything when it comes.
    */
   private compileWithVoid(root: THREE.Object3D, label: string): void {
-    const was = voidIsOn();
     for (const on of [false, true]) {
-      setVoid(on);
-      this.compiling.push(this.renderer.compileAsync(root, this.camera, this.scene).catch((e: unknown) => console.warn(label, e)));
-      keepPrograms(this.renderer, this.keptPrograms);
+      const compiled = compileInSlices(this.renderer, root, this.camera, this.scene, this.keptPrograms, { under: inVoid(on), alive: this.alive });
+      this.compiling.push(compiled.catch((e: unknown) => console.warn(label, e)));
     }
-    setVoid(was);
   }
 
   dispose(): void {
@@ -995,7 +1007,7 @@ export class GameView {
   /** Draws the frame, and what the player's settings lay over it. */
   private present(): void {
     const { renderer, timer } = this;
-    if (!this.drawn) {
+    if (!this.drawn || !this.sceneCompiled) {
       keepPrograms(renderer, this.keptPrograms);
       return;
     }

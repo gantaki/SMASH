@@ -28,7 +28,7 @@ export function stageRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   return renderer;
 }
 
-/** The programs the renderer keeps for the session (vfx/warm.ts `keepPrograms`): one set for every view on it. */
+/** The programs the renderer keeps for the session (programs.ts `keepPrograms`): one set for every view on it. */
 export function keptPrograms(renderer: THREE.WebGLRenderer): WeakSet<object> {
   let set = kept.get(renderer);
   if (!set) kept.set(renderer, (set = new WeakSet()));

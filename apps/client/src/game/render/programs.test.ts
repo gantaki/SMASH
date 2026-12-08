@@ -1,0 +1,93 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as THREE from "three";
+import { compileInSlices } from "./programs.ts";
+
+/** A program as the renderer lists it: when it was waited for (getUniforms), counted against what the GPU was given. */
+interface FakeProgram {
+  material: string;
+  usedTimes: number;
+  getUniforms(): void;
+}
+
+/**
+ * A renderer without background compiles: compile() makes a program for each material it has not seen, as three.js
+ * does, and records under what (`void`) each object was compiled and how many programs were waited for in one go.
+ */
+function fakeRenderer() {
+  const programs: FakeProgram[] = [];
+  const compiled: { name: string; void: boolean }[] = [];
+  const waits: number[] = [];
+  let given = 0;
+  let waited = 0;
+  const state = { void: false };
+  const renderer = {
+    info: { programs },
+    extensions: { has: () => false },
+    compile(lot: { traverse(fn: (o: { name: string; material: string }) => void): void }) {
+      lot.traverse((o) => {
+        compiled.push({ name: o.name, void: state.void });
+        const material = `${o.material}${state.void ? "+void" : ""}`;
+        if (programs.some((p) => p.material === material)) return;
+        given++;
+        programs.push({
+          material,
+          usedTimes: 1,
+          getUniforms() {
+            // The first wait takes everything handed out since the last one, as the GPU's queue does.
+            if (given > waited) waits.push(given - waited);
+            waited = given;
+          },
+        });
+      });
+    },
+  };
+  return { renderer: renderer as unknown as THREE.WebGLRenderer, programs, compiled, waits, state };
+}
+
+/** A root of `n` meshes over `kinds` materials, walked as three.js walks a scene. */
+function sceneOf(n: number, kinds: number) {
+  const meshes = Array.from({ length: n }, (_, i) => ({ name: `m${i}`, material: `mat${i % kinds}` }));
+  return { traverse: (fn: (o: unknown) => void) => meshes.forEach(fn) } as unknown as THREE.Object3D;
+}
+
+const camera = {} as THREE.Camera;
+const scene = {} as THREE.Scene;
+
+describe("compiling a renderer's programs in slices", () => {
+  beforeEach(() => vi.stubGlobal("document", { hidden: false }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("waits for one program at a time, and compiles every object", async () => {
+    const { renderer, programs, compiled, waits } = fakeRenderer();
+    const kept = new WeakSet<object>();
+    await compileInSlices(renderer, sceneOf(40, 6), camera, scene, kept);
+    expect(programs).toHaveLength(6);
+    expect(new Set(compiled.map((c) => c.name)).size).toBe(40);
+    expect(waits).toEqual([1, 1, 1, 1, 1, 1]);
+    // Kept for the session: one use more than its materials give back.
+    expect(programs.every((p) => kept.has(p) && p.usedTimes === 2)).toBe(true);
+  });
+
+  it("compiles under what it is asked to and puts it back after each slice", async () => {
+    const { renderer, programs, compiled, state } = fakeRenderer();
+    const under = () => {
+      state.void = true;
+      return () => (state.void = false);
+    };
+    await compileInSlices(renderer, sceneOf(10, 3), camera, scene, null, { under });
+    expect(compiled.every((c) => c.void)).toBe(true);
+    expect(programs.map((p) => p.material).sort()).toEqual(["mat0+void", "mat1+void", "mat2+void"]);
+    expect(state.void).toBe(false);
+  });
+
+  it("stops once the view is gone", async () => {
+    const { renderer, programs } = fakeRenderer();
+    let alive = true;
+    const done = compileInSlices(renderer, sceneOf(20, 20), camera, scene, null, { alive: () => alive });
+    await new Promise((r) => setTimeout(r, 0));
+    alive = false;
+    await done;
+    expect(programs.length).toBeGreaterThan(0);
+    expect(programs.length).toBeLessThan(20);
+  });
+});

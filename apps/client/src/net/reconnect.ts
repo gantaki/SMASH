@@ -87,6 +87,11 @@ export interface FoundSeat extends HeldSeat {
 
 const SEAT_KEY = "smash.seat";
 
+/** A page in a room says its seat is alive this often (`saveSeat`). */
+export const SEAT_ALIVE_MS = 5000;
+/** A seat said alive within this long is a page still in its room: two beats missed and it is not. */
+const IN_ROOM_MS = 2 * SEAT_ALIVE_MS + 1000;
+
 /** Where a seat is kept. */
 export interface SeatStorage {
   getItem(key: string): string | null;
@@ -160,4 +165,15 @@ export function forgetSeat(token: string | null = null, stores = browserStores()
       // Nothing kept.
     }
   }
+}
+
+/**
+ * Another tab of this browser is in a room now: the seat kept in localStorage is not this tab's, was said alive within
+ * the last beats and was not left. The menu of this tab then leaves the graphics card to that tab's match (the arena
+ * warm-up waits, ADR 0054).
+ */
+export function roomInAnotherTab(now = Date.now(), stores = browserStores()): boolean {
+  const theirs = read(stores.browser);
+  if (!theirs || theirs.left || now - theirs.aliveAt > IN_ROOM_MS) return false;
+  return read(stores.tab)?.token !== theirs.token;
 }

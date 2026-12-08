@@ -15,6 +15,7 @@ import { useLang } from "./i18n/locale.ts";
 import { t } from "./i18n/t.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import { benchedAfterMatch } from "./net/rematch.ts";
+import { roomInAnotherTab } from "./net/reconnect.ts";
 import { useServerRoom } from "./net/useServerRoom.ts";
 import { sanitizeChatText, type ChatChannel, type TeamSize } from "@smash/protocol";
 import type { ChatSide } from "./ui/chatLog.ts";
@@ -208,7 +209,8 @@ export function App() {
 
   // The session's renderer warms every arena while the title card is up (render/arenaWarmup.ts): the menu's arena
   // switch and the first match on each then compile and upload nothing. It starts once the first demo's own models
-  // are in (they come first), warms the featured champion first, and stops when a match starts loading.
+  // are in (they come first), warms the featured champion first, stops when a match starts loading, and waits while
+  // another tab of the browser is in a room (its match has the GPU).
   const warmStarted = useRef(false);
   const startWarmup = useCallback((first: Game, lead: string) => {
     if (warmStarted.current) return;
@@ -217,7 +219,7 @@ export function App() {
       const el = canvas.current;
       if (!el) return;
       const roster = [lead, ...playableChampions.map((c) => c.id).filter((id) => id !== lead)];
-      setWarmup(warmArenas(el, roster, () => covered.current, () => covered.current || inMenu.current));
+      setWarmup(warmArenas(el, roster, () => covered.current, () => covered.current || inMenu.current, () => roomInAnotherTab()));
     });
   }, []);
 

@@ -25,7 +25,7 @@ import { tKey } from "../i18n/t.ts";
 import type { ActiveOnlineMatch } from "./p2p.ts";
 import { cleanName, loadName, saveName } from "./playerName.ts";
 import { EMPTY_REMATCH, fightersAfterRoom, isPlayableChampionId, type RematchState } from "./rematch.ts";
-import { forgetSeat, loadSeat, saveSeat } from "./reconnect.ts";
+import { SEAT_ALIVE_MS, forgetSeat, loadSeat, saveSeat } from "./reconnect.ts";
 import { runningTimeout } from "./runningTimeout.ts";
 import type { QueueState, ServerLobby } from "./serverLobby.ts";
 import { SERVER_PEER_ID, ServerConnection, gameServerUrl } from "./serverLink.ts";
@@ -558,7 +558,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
       const conn = connRef.current;
       const current = roomRef.current;
       if (conn?.token && current) saveSeat({ token: conn.token, code: current.code });
-    }, 5000);
+    }, SEAT_ALIVE_MS);
     return () => window.clearInterval(id);
   }, []);
 
