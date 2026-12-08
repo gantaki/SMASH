@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { emptyInput } from "@smash/sim";
-import { INPUT_GRACE_TICKS, RemoteInputBuffer, toNetInput } from "./remoteInput.ts";
+import { emptyInput, type PlayerInput } from "@smash/sim";
+import { INPUT_GRACE_TICKS, ONLINE_CATCH_UP_TICKS, RemoteInputBuffer, toNetInput } from "./remoteInput.ts";
 
 it("bridges jitter without repeating presses, then releases movement and fire until fresh input arrives", () => {
   const buffer = new RemoteInputBuffer(2, { x: 0, z: 0 });
@@ -16,9 +16,34 @@ it("bridges jitter without repeating presses, then releases movement and fire un
   for (let t = 0; t < 120; t++) {
     expect(buffer.next()).toEqual({ ...emptyInput(), aim: { x: 4, z: 2 } });
   }
-  buffer.push({ ...command, seq: 2, moveX: -1 });
+  // The ticks played without a command stand for half a second of the player's at most: the next one after is played.
+  const next = 2 + ONLINE_CATCH_UP_TICKS;
+  expect(buffer.acknowledgement).toEqual({ seq: next - 1, queueDepth: 0 });
+  buffer.push({ ...command, seq: next, moveX: -1 });
   expect(buffer.next()).toMatchObject({ move: { x: -1, z: 0 }, holdPrimary: true });
-  expect(buffer.acknowledgement).toEqual({ seq: 2, queueDepth: 0 });
+  expect(buffer.acknowledgement).toEqual({ seq: next, queueDepth: 0 });
+});
+
+it("drops commands that come in for ticks already played on the held one, and carries their presses on", () => {
+  const buffer = new RemoteInputBuffer(3, { x: 0, z: 0 });
+  // Ticks before the player's first command stand for none of its commands.
+  for (let t = 0; t < 5; t++) buffer.next();
+  expect(buffer.acknowledgement).toEqual({ seq: 0, queueDepth: 0 });
+  const walk = (seq: number, x: number, press: PlayerInput["press"] = [], ex: PlayerInput["ex"] = []) =>
+    toNetInput(3, seq, { ...emptyInput(), move: { x, z: 0 }, press, ex });
+  buffer.push(walk(1, 1));
+  expect(buffer.next()).toMatchObject({ move: { x: 1, z: 0 } });
+  // The player's page stalls: three ticks are played on its command held…
+  for (let t = 0; t < 3; t++) expect(buffer.next()).toMatchObject({ move: { x: 1, z: 0 } });
+  expect(buffer.acknowledgement).toEqual({ seq: 4, queueDepth: 0 });
+  // …then the stall's commands come at once: those three are late, the next one is played, with their presses.
+  buffer.push(walk(2, 1, ["q"], ["q"]));
+  buffer.push(walk(3, 1, ["e"]));
+  buffer.push(walk(4, 1));
+  buffer.push(walk(5, -1));
+  expect(buffer.acknowledgement).toEqual({ seq: 4, queueDepth: 1 });
+  expect(buffer.next()).toMatchObject({ move: { x: -1, z: 0 }, press: ["q", "e"], ex: ["q"] });
+  expect(buffer.acknowledgement).toEqual({ seq: 5, queueDepth: 0 });
 });
 
 it("bounds memory between host ticks and preserves each buffered ability in press order", () => {

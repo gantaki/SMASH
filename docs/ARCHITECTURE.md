@@ -82,13 +82,15 @@ Online play runs on the authoritative server ([ADR 0051](adr/0051-authoritative-
    number, the match id). On UDP each packet repeats the last four commands; nothing is resent.
 2. **The authoritative side** runs the sim at 60 Hz. `MatchHost` keeps a `RemoteInputBuffer` per remote slot: through
    a gap it holds the last movement and held buttons for nine ticks (150 ms), then keeps only the aim. Each player's
-   clock is nudged so its buffer stays about two commands deep.
+   clock is nudged so its buffer stays about two commands deep. A tick played on the held command stands for the
+   player's next command: one that comes in after its tick is dropped as late, its presses carried on
+   ([ADR 0060](adr/0060-acknowledged-commands-are-the-ticks-played.md)).
 3. **Snapshots** go out every third tick (20 Hz, `NET_SNAPSHOT_EVERY_TICKS`), and at once on a phase change, a round's
    or match's end and a death. They are deltas against the last one sent (`statePatch.ts`); a receiver that missed
    one asks for a full one (`resync`). Each receiver has its own `SnapshotStream`, so a slow link delays only its own
    player.
 4. **Prediction** (`GuestSession`). Each player runs its own champion ahead and, on a snapshot, rewinds to the
-   server's state and replays its unacknowledged commands. Other champions are carried on with their last commands
+   server's state and replays its unacknowledged commands: those after the last its ticks stood for (ADR 0060). Other champions are carried on with their last commands
    for about a round trip, then held still.
 5. **Hits and damage are decided only by the authoritative side.** No lag compensation.
 6. Each match in a room has its own id, rematches included.

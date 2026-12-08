@@ -46,7 +46,8 @@ describe("netcode reconciliation", () => {
     host.stepTick(emptyInput());
     host.stepTick(emptyInput());
     const { snapshot } = host.stepTick(emptyInput());
-    expect(snapshot!.inputAcks[1]?.seq).toBe(1);
+    // The command played, and two ticks played on it held since: they stand for the guest's next two commands.
+    expect(snapshot!.inputAcks[1]?.seq).toBe(3);
     expect(guest.applySnapshot(snapshot!)).not.toBeNull();
     expect(guest.pendingCount).toBe(0);
   });
@@ -70,19 +71,77 @@ describe("netcode reconciliation", () => {
     const lastHeard = host.state.tick;
     let snap: GameSnapshot | null = null;
     for (let t = 0; t < INPUT_GRACE_TICKS + 3 || !snap; t++) snap = tick(2);
-    expect(snap.inputAcks.map((ack) => ack?.seq)).toEqual([undefined, snap.tick, lastHeard, snap.tick, snap.tick, snap.tick]);
+    // The silent player's ticks were played on its last command, then on none: they stand for the commands it sent.
+    expect(snap.inputAcks.map((ack) => ack?.seq)).toEqual([undefined, snap.tick, snap.tick, snap.tick, snap.tick, snap.tick]);
+    expect(host.inputStats(2)!.starved).toBeGreaterThanOrEqual(snap.tick - lastHeard);
     expect(championOfSlot(host.state, 2).move.x).toBe(0);
     expect(host.inputStats(2)!.starved).toBeGreaterThan(host.inputStats(4)!.starved);
     expect(host.inputStats(0)).toBeNull();
     expect(championOfSlot(host.state, 4).move.x).toBe(1);
     expect(championOfSlot(host.state, 5).move.x).toBe(-1);
-    expect(guests[1]!.pendingCount).toBe(snap.tick - lastHeard);
+    expect(guests[1]!.pendingCount).toBe(0);
     expect(guests[4]!.pendingCount).toBe(0);
     for (let i = 0; i < 3; i++) tick();
     expect(guests[1]!.pendingCount).toBe(0);
     expect(championOfSlot(host.state, 2).move.x).toBe(1);
     for (const guest of guests) expect(guest.state.units).toEqual(host.state.units);
   });
+
+  // A page held up (a long frame) runs the ticks it missed at once after, and sends their commands at once: the host has
+  // played those ticks on the command it held. Counted twice, the champion jumped ahead on the snapshots of the stall
+  // and was pulled back when its commands came in; a page that stalled often twitched on the spot.
+  for (const snapsFirst of [false, true]) {
+    it(`keeps a walking guest whose page stalls from being pulled back (${snapsFirst ? "snapshots" : "ticks"} first after the stall)`, () => {
+      const host = new HostSession(CFG);
+      const guest = new GuestSession(CFG, 1);
+      const delay = 3;
+      const inputs: { at: number; net: unknown }[] = [];
+      const snaps: { at: number; snap: GameSnapshot }[] = [];
+      // Walking toward +x from the fight's start (nothing stands in the way); the page stalls 8 ticks out of every 40.
+      const fightAt = rules.countdown * rules.tickRate;
+      const stalled = (t: number) => t % 40 >= 32;
+      let missed = 0;
+      let lastX = championOfSlot(guest.state, 1).x;
+      let worstBack = 0;
+      const watch = () => {
+        const x = championOfSlot(guest.state, 1).x;
+        worstBack = Math.max(worstBack, lastX - x);
+        lastX = x;
+      };
+      const runTicks = (n: number, t: number) => {
+        const walk = t >= fightAt ? moveInput(1, 0, 10, 0) : moveInput(0, 0, 10, 0);
+        for (let i = 0; i < n; i++) inputs.push({ at: t + delay, net: guest.stepLocal(walk) });
+        watch();
+      };
+      const applySnaps = (t: number) => {
+        while (snaps.length && snaps[0]!.at <= t) guest.applySnapshot(snaps.shift()!.snap);
+        watch();
+      };
+      for (let t = 0; t < fightAt + 240; t++) {
+        while (inputs.length && inputs[0]!.at <= t) host.pushInput(1, inputs.shift()!.net);
+        if (stalled(t)) missed++;
+        else {
+          if (!snapsFirst) runTicks(missed + 1, t);
+          applySnaps(t);
+          if (snapsFirst) runTicks(missed + 1, t);
+          missed = 0;
+        }
+        const { snapshot } = host.stepTick(emptyInput());
+        if (snapshot) snaps.push({ at: t + delay, snap: snapshot });
+      }
+      expect(championOfSlot(host.state, 1).x).toBeGreaterThan(8);
+      expect(worstBack).toBeLessThan(1e-9);
+      // Standing still, the guest settles where the host has it.
+      for (let t = fightAt + 240; t < fightAt + 270; t++) {
+        while (inputs.length && inputs[0]!.at <= t) host.pushInput(1, inputs.shift()!.net);
+        inputs.push({ at: t + delay, net: guest.stepLocal(moveInput(0, 0, 10, 0)) });
+        applySnaps(t);
+        const { snapshot } = host.stepTick(emptyInput());
+        if (snapshot) snaps.push({ at: t + delay, snap: snapshot });
+      }
+      expect(championOfSlot(guest.state, 1).x).toBeCloseTo(championOfSlot(host.state, 1).x, 6);
+    });
+  }
 
   it("converges Guest and Host state under simulated latency", () => {
     const host = new HostSession(CFG);
