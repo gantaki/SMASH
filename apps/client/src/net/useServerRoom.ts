@@ -255,6 +255,8 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
           }
           return;
         case "matchFound":
+          // Crossed a cancel: the server calls that match off when the cancel reaches it, and says so ("left").
+          if (!queueRef.current) return;
           foundSearchRef.current = queueRef.current;
           setQueue(null);
           setFoundUntil(performance.now() + Math.max(0, msg.inMs));

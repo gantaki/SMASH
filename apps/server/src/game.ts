@@ -415,8 +415,15 @@ export class GameServer {
         return;
       case "queue":
         return this.enqueue(player, msg);
-      case "unqueue":
+      case "unqueue": {
+        // Called off as its match was found (the two crossed): that match is off, the others go back to the queue.
+        const room = this.rooms.roomOf(player.id);
+        if (room && this.found.has(room)) {
+          this.leaveRoom(player);
+          player.send({ t: "left" });
+        }
         return this.unqueue(player, true);
+      }
       case "rematch":
         return this.inRoom(player, (room) => {
           const start = room.setRematch(player.id, msg.ready === true, msg.champion, msg);

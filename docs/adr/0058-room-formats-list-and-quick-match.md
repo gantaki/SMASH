@@ -45,7 +45,7 @@ a room that seats more than two, knows its teams, and can be found.
    first matched, no rating yet. When a queue holds `2 × size` players they get a room of their own: never listed,
    closed to codes, teams drawn at random, the arena drawn from those every player's pool accepts (any of their pools
    when none is shared, `pickMatchArena`). They are told (`matchFound`), and the match starts `MATCH_FOUND_MS` (3 s)
-   later. Somebody leaving or dropping during that splash calls the match off: the others go back to the front of
+   later. Somebody leaving, dropping or cancelling (a cancel that crossed the news) during that splash calls the match off: the others go back to the front of
    the queue, where they were. Its room stays as the queue drew it: nobody moves seat and the host changes nothing (format, arena,
    visibility). Once it has started, the room is otherwise a room like any other: rematch, chat, a held seat.
 6. **The client keeps one connection while the menu shows** (`net/useServerRoom.ts`, `net/serverLobby.ts`): it browses

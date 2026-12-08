@@ -663,6 +663,20 @@ describe("game server: rooms of every format, the list and the quick match", () 
     expect(b.last("matchStart")).toBeUndefined();
   });
 
+  it("calls a found match off for a player whose cancel crossed the news of it", () => {
+    const { server, a, b, time } = setup();
+    a.say({ t: "queue", size: 1, champion: "pyra" });
+    b.say({ t: "queue", size: 1, champion: "grakk" });
+    expect(a.last("matchFound")).toBeDefined();
+    a.say({ t: "unqueue" });
+    expect(a.last("left")).toBeDefined();
+    expect(a.last("queue")).toMatchObject({ queued: false });
+    expect(b.last("queue")).toMatchObject({ queued: true, size: 1 });
+    time.pass(MATCH_FOUND_MS);
+    expect(server.matchCount).toBe(0);
+    expect(server.lobbyStats().searching[1]).toBe(1);
+  });
+
   it("drops a quick match when a player's connection drops during the splash", () => {
     const { server, a, b, time } = setup();
     a.say({ t: "queue", size: 1, champion: "pyra" });
