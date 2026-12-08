@@ -141,6 +141,8 @@ const HURT_EXEMPT: Record<string, string> = {
   // They hurt when launched or rung, as they shove (above, and below).
   "quill.hoglet": "hurts when launched",
   "trill.fork": "hurts when rung",
+  // Standing, it hurts nobody: its brine spills when it breaks, and its toss is Pinch Toss's.
+  "gochu.kimchiJar": "hurts when broken",
 };
 
 /** Whether `a` (not its EX version) hurts: damage or a damage-over-time status anywhere in its data; a command, its companion's. */

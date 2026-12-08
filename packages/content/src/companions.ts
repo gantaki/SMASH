@@ -128,25 +128,19 @@ export const moon: CompanionDef = {
 export const kimchiJar: CompanionDef = {
   id: "kimchiJar",
   name: "Kimchi Jar",
-  hp: 65,
+  hp: 50,
   radius: 0.65,
   moveSpeed: 6.5,
   commandSpeed: 14.5,
   flying: false,
   follow: { angleDeg: 25, distance: 1.5 },
   attack: { kind: "none" },
+  // The pot he escaped from, turned round (ADR 0059): a place to hide in, and a thing to throw.
   command: {
-    kind: "roll",
-    windup: 0.3,
-    minRange: 4,
-    maxRange: 12,
-    bounces: 2,
-    bounceExtra: 4,
-    // 16 damage and 5 s of cover: nothing knocks the jar on, as the Boulder is knocked on, so it hits harder alone.
-    onHit: { damage: 16, knockback: { distance: 3, duration: 0.18 } },
-    cratePush: 9,
-    coverTime: 5,
-    // Broken by his own Tteokbokki or by a body his side throws into it: a puddle of brine, his sauce's numbers.
+    kind: "jar",
+    maxRange: 8,
+    coverTime: 4,
+    // Broken by anybody, it spills: the brine is his, on whoever broke it.
     spill: {
       radius: 2.5,
       duration: 3,
@@ -154,10 +148,31 @@ export const kimchiJar: CompanionDef = {
       onTick: { damage: 0, status: [{ id: "burn", duration: 1.5, amount: 3 }, { id: "slow", duration: 0.6, amount: 0.3 }] },
       color: "#ff5c8a",
     },
+    // In by Side Scuttle, out by Space again (no sooner than half a second) into Broth Steam, its cooldown or not.
+    hide: { minTime: 0.5, heal: 4, interval: 0.5, brokenStun: 1, outSlot: "q" },
+    // Pinch Toss throws it over him: the first enemy is stunned and it breaks, so it does on a wall. A thinner trail
+    // of hot brine than his scuttle's, with the same slow and burn.
+    toss: {
+      distance: 7,
+      speed: 18,
+      onHit: { damage: 12, status: [{ id: "stun", duration: 0.6 }] },
+      cratePush: 9,
+      trail: {
+        every: 1.4,
+        zone: {
+          radius: 0.8,
+          duration: 3,
+          tickInterval: 0.5,
+          onTick: { damage: 0, status: [{ id: "slow", duration: 0.6, amount: 0.25 }, { id: "burn", duration: 1.5, amount: 3 }] },
+          color: "#ff5c8a",
+        },
+      },
+    },
   },
   // Fired clay: a wall his kit brings, and Pinch Toss is built on throwing into it.
   cover: { body: "hard" },
-  // In code (apps/client/src/game/render/vfx/gochu/jar.ts): dust and brine as it rolls, fizz, shards and brine.
+  // In code (apps/client/src/game/render/vfx/gochu/jar.ts): its throw, the fizz while it stands and while he is in it,
+  // its toss and the trail it lays, shards and brine.
   vfx: { code: "gochu_jar" },
   color: "#ff5c8a",
 };

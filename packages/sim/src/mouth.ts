@@ -124,6 +124,8 @@ function takeIn(ctx: Ctx, holder: ChampionUnit, t: ChampionUnit): void {
   // The melt's guard ends with the puddle: out early, it would walk and cast untouchable (or unstoppable) for the rest of it.
   if (t.melt) endMeltStatuses(ctx, t, t.melt.slot, "consumed");
   t.melt = null;
+  // (Hidden in its own jar it is off the field and cannot be taken; the clock goes all the same, ADR 0059.)
+  t.hide = null;
   t.fakeOut = null;
   t.yank = null;
   t.buffer = [];

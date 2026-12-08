@@ -319,8 +319,13 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   fill's progress the time left. The basic attack has none (as in Battlerite): it is read off the champion, its cast
   bar and its sound; its EX and Spit Out keep theirs. Nor does a melee basic attack flash its reach on the floor when it
   lands; the training range's **LMB reach** switch (key 7) draws both. Telegraphs are light (`render/telegraph.ts`), and a wind-up cut
-  short (a stun, a shove, a silence; not a cancel) flashes red and fades. Numbers and reasons:
-  [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
+  short (a stun, a shove, a silence; not a cancel) flashes red and fades. A shot's line (a skill-shot, a fan) is its
+  caster's aim and is drawn for the caster alone, as in Battlerite. An ally's other telegraph is drawn at half the
+  strength of the viewer's own and the other team's: nobody steps out of an ally's blow. A delayed area's clock is its
+  closing ring alone; its edge holds still. Numbers and reasons: [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
+- **An area that lies on the ground** (a burning trail, a puddle) says where it landed at full strength, then within
+  a second settles to a faint fill and a thin edge, and nothing on it pulses: what is still to come stays the loudest
+  thing on the floor.
 - **Every wind-up shows on the caster**: a cast bar under the health bar (not for the basic attack), a charge glow on the
   weapon, the ability's slot lit.
 - **A counter shows on the model**: while a champion stands in one, its body wears a see-through shell, a rim in the
@@ -333,7 +338,9 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 - **A second press is shown while it is open** (Atrax's second leap, Tenebra's Melt cut short): the button's icon hangs
   over the champion's health bar in a ring that runs out with the window. Everyone sees it (the enemy reads that the way
   out is still there); only the owner sees the key under it (CLAUDE.md, `secondPressOf`).
-- **Projectiles** carry a ground marker in the owner's team colour, the size of their hitbox.
+- **Projectiles** draw nothing on the floor, except the other team's ability shots: a thin rim in its team colour, the
+  size of the hitbox. A basic attack, a companion's shot and the viewer's team's shots are read off the shot itself (in
+  a 3v3, a circle under every shot was dozens a second).
 - **Area hits** flash the exact area that was hit; ultimates announce themselves with a ring, the ability's name and a
   sound.
 - **Every gameplay event has a sound**, panned and attenuated by position; round-flow cues duck the rest of the mix.
@@ -355,7 +362,9 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   CLAUDE.md and the ADRs.
 - **Battle music**: a rock loop picked at random per match, lower under cues and on pause.
 - **Off-screen enemies** get an edge arrow.
-- **Floating damage numbers**: white for damage you deal, red for damage you take. Blows from one attacker on one target
+- **Floating damage numbers**: only for the viewer's own blows (its companion's included), the ones it takes and the
+  ones on its companion, as in Battlerite: white for damage you deal, red for damage you take. A blow between two
+  others is left to the health bars. Blows from one attacker on one target
   within 0.12 s show as one number, their sum; a burn, a zone or a slam keeps a number of its own.
 - The dais and the shards: "Objectives". Status tags: [`MECHANICS.md`](MECHANICS.md) "Status effects".
 
@@ -495,7 +504,7 @@ than a kit where two buttons do the same job; and the game is meant to be picked
 **Where the knockback sits** is a choice, and every kit can move an enemy ([`MECHANICS.md`](MECHANICS.md) "Knockback and
 the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Ebb, Long Quill), on the defensive Q as a
 "get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
-R (Boulder, Kimchi Jar, Ticker, Anchor) or on the EX (Flash Fire, Fanfire).
+R (Boulder, Ticker, Anchor) or on the EX (Flash Fire, Fanfire).
 
 ### Descriptions
 
@@ -563,7 +572,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Grakk | Shield Bash | knockback 3 m |
 | Cairn | Fault Line | a light knockback (2 m, no slam) out to both sides, and a furrow no body crosses |
 | Lune | Moonring | none of its own (the owner's call): a pool for 3 s that hurts and adds a stack of `light` every 0.5 s, so her shoves carry further |
-| Gochu | Pinch Toss | a throw over himself, 2.5 m behind him |
+| Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
 | Tala | Wire Net | a shot: `root` 1 s |
 | Phalena | Lullaby | a delayed area: `sleep` 1.8 s, broken by any damage |
@@ -610,7 +619,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Hound | [Grakk](champions/grakk.md) | sprints to a point, bites, pins 1 s and marks with its scent, then fights 4 s |
 | Boulder | [Cairn](champions/cairn.md) | curls up while R is held, then rolls, bouncing off walls; lies as cover 5 s |
 | Moon (flies) | [Lune](champions/lune.md) | a gravity well 4 s: pulls enemies and crates, bends and orbits her shots |
-| Kimchi Jar | [Gochu](champions/gochu.md) | rolls, bouncing off walls; stands as cover 5 s; broken by his side, it spills brine |
+| Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (12 damage, stun); broken, it spills brine |
 | Hoglet | [Hystrix](champions/hystrix.md) | curls up at a point 5 s as spiked cover |
 | Ticker | [Tala](champions/tala.md) | a thrown mine: lies 0.5 s, then runs at the nearest enemy and blows up |
 | Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; its light gives regen, fed by her dust |

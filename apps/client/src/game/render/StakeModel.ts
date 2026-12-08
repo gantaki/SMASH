@@ -28,11 +28,11 @@ export interface StakeView {
 /** The stake standing, its foot at the origin, the top `STAKE_TOP` up. Its parts are toon meshes, to be inked by the caller. */
 export function buildStake(): StakeView {
   const group = new THREE.Group();
-  const iron = toon(IRON);
-  const steel = toon(STEEL);
-  const lacquer = toon(LACQUER);
-  const bone = toon(BONE);
-  const silk = toon(SILK);
+  const iron = toon(IRON, null, "thing", false);
+  const steel = toon(STEEL, null, "thing", false);
+  const lacquer = toon(LACQUER, null, "thing", false);
+  const bone = toon(BONE, null, "thing", false);
+  const silk = toon(SILK, null, "thing", false);
   const part = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number): THREE.Mesh => {
     const m = new THREE.Mesh(geo, mat);
     m.position.y = y;
@@ -63,7 +63,7 @@ export function buildStake(): StakeView {
     group.add(h);
   }
   // The spider's eyes engraved on the top: two large, four small, two smallest. Seen from the camera, they say whose it is.
-  const eye = toon(EYE);
+  const eye = toon(EYE, null, "thing", false);
   const disc = new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2);
   const eyes: [number, number, number][] = [
     [-0.1, 0.05, 0.085],

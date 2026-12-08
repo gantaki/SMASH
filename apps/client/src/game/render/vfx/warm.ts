@@ -4,9 +4,9 @@
 // soon as the last material using it is disposed. The effects make their materials for each use and dispose them when
 // they end, so every cast compiled its shaders again in the middle of a frame: a freeze of tens of milliseconds on a
 // good GPU, far more on a weak one. Here every effect is played once, at the start of a match, on a kit of its own
-// that is never drawn nor updated: its materials are compiled in the background (compileAsync, parallel where the GPU
-// allows) and stay alive, so each program is kept for the session (stage.ts) and a cast only reuses it. Their textures are
-// uploaded at the same time.
+// that is never drawn nor updated: its materials are compiled without holding the page (compileInSlices, programs.ts:
+// in the background where the GPU allows, a program at a time where it does not) and stay alive, so each program is
+// kept for the session (stage.ts) and a cast only reuses it. Their textures are uploaded at the same time.
 //
 // The warm-up calls each effect's own code with made-up input, so it stays in step with what the effects build: a new
 // effect (or a new variant: another step count, blend, map) is warmed by adding its call below.
@@ -24,6 +24,7 @@ import { Firewall } from "./Firewall.ts";
 import { EnergyPillar } from "./EnergyPillar.ts";
 import { FlameShield } from "./FlameShield.ts";
 import { imagesLoaded } from "./imageLoads.ts";
+import { compileInSlices, type SliceOptions } from "../programs.ts";
 import { Kit, flatMat, tex } from "./kit.ts";
 import { flameNova, flareAt, ringWave, scorch, smokeTexture } from "./light.ts";
 import { Maelstrom } from "./Maelstrom.ts";
@@ -178,7 +179,13 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
  * each source as its anchor: gfx.ts `release`), and when the compile is done (the loading screen before a fight
  * waits for it).
  */
-export function warmEffects(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, ctx: FxCtx | null = null): { root: THREE.Object3D; compiled: Promise<unknown> } {
+export function warmEffects(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  ctx: FxCtx | null = null,
+  alive: () => boolean = () => true,
+): { root: THREE.Object3D; compiled: Promise<unknown> } {
   const { kit, extra } = build(ctx);
   const root = new THREE.Group();
   root.add(kit.group, ...extra);
@@ -200,7 +207,7 @@ export function warmEffects(renderer: THREE.WebGLRenderer, scene: THREE.Scene, c
   });
   for (const t of textures) renderer.initTexture(t);
   const compiled = Promise.all([
-    renderer.compileAsync(root, camera, scene).catch((e: unknown) => console.warn("[vfx warm-up] compile", e)),
+    compileInSlices(renderer, root, camera, scene, null, { alive }).catch((e: unknown) => console.warn("[vfx warm-up] compile", e)),
     // Pictures loaded from files (an effect's drawing) are uploaded when they are in; the fight waits for them.
     imagesLoaded(renderer),
   ]);
@@ -208,48 +215,12 @@ export function warmEffects(renderer: THREE.WebGLRenderer, scene: THREE.Scene, c
 }
 
 /**
- * Keeps every program the renderer has compiled so far for as long as the renderer lives (call after each render;
- * it only looks at programs it has not seen). three.js drops a program once no material uses it, and the next material
- * that needs it compiles it again mid-frame: a transient (a ring, a flash) that comes and goes would recompile its
- * shader every time. The renderer is the session's (stage.ts, `kept` one set for it): a program stays for every view
- * after the one that compiled it.
- */
-export function keepPrograms(renderer: THREE.WebGLRenderer, kept: WeakSet<object>): void {
-  const programs = renderer.info.programs;
-  if (!programs) return;
-  for (const p of programs) {
-    if (kept.has(p)) continue;
-    kept.add(p);
-    // The count of materials using it (WebGLProgram.usedTimes): one more that is never given back.
-    (p as unknown as { usedTimes: number }).usedTimes++;
-  }
-}
-
-/**
- * Finishes every program the renderer has compiled: three.js leaves a program's check (its info log, a call that waits
- * for the GPU to be done linking it) and the lookup of its uniforms to the first frame that draws with it, even after
- * compileAsync. That wait was the freeze when sudden death's void first showed (its variants were compiled on the
- * loading screen, never drawn there). Called once the warm-ups are done, so it costs nothing on a program that is
- * ready and moves the wait for one that is not onto the loading screen. A program already used is passed over.
- */
-export function finishPrograms(renderer: THREE.WebGLRenderer): void {
-  for (const p of renderer.info.programs ?? []) (p as unknown as { getUniforms(): unknown }).getUniforms();
-}
-
-/**
- * Compiles, and keeps, the programs of everything already in `scene` that is hidden now and shown later in the fight
+ * Compiles, and keeps, the programs of everything in `scene`, what is hidden now and shown later in the fight included
  * (an objective's ball before it spawns, the orb's clock), and uploads their textures: shown for the first time, they
- * would compile mid-frame. Lights keep their visibility (the light count is part of every program's key). Resolves
- * when the compile is done.
+ * would compile mid-frame. compile() walks every object, seen or not; the lights count only where they are visible (the
+ * light count is part of every program's key). Resolves when the compile is done.
  */
-export function warmHidden(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, kept: WeakSet<object>): Promise<unknown> {
-  const shown: THREE.Object3D[] = [];
-  scene.traverse((o) => {
-    if (!o.visible && !(o as THREE.Light).isLight) {
-      o.visible = true;
-      shown.push(o);
-    }
-  });
+export function warmHidden(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, kept: WeakSet<object>, opts: SliceOptions = {}): Promise<unknown> {
   const textures = new Set<THREE.Texture>();
   scene.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
@@ -260,9 +231,5 @@ export function warmHidden(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     }
   });
   for (const t of textures) renderer.initTexture(t);
-  // compile() reads visibility before it returns; the programs exist from then on, kept before anything can drop them.
-  const compiled = renderer.compileAsync(scene, camera, scene).catch((e: unknown) => console.warn("[scene warm-up] compile", e));
-  keepPrograms(renderer, kept);
-  for (const o of shown) o.visible = false;
-  return compiled;
+  return compileInSlices(renderer, scene, camera, scene, kept, opts).catch((e: unknown) => console.warn("[scene warm-up] compile", e));
 }

@@ -16,7 +16,7 @@ telegraph, and a stun or a shove interrupts it), `castMoveMultiplier` (the walk 
 
 **Telegraphs** (`apps/client/src/game/render/telegraph.ts`). A basic attack's wind-up is not drawn on the ground: it is
 read off the champion, its cast bar and its sound. A shot's line (a projectile, an encore, a spit) is its caster's aim,
-shown to the caster's team only. What lands on a place (a circle, a cone, a wall, a path) is shown to everyone. Every
+shown to the caster alone, not to its allies either. What lands on a place (a circle, a cone, a wall, a path) is shown to everyone. Every
 wind-up also shows on the caster ([GAME_DESIGN.md "Readability rules"](GAME_DESIGN.md#readability-rules)).
 
 ### The kinds
@@ -137,6 +137,12 @@ rides him. Everyone sees what he holds: the cheeks puff, and a token over his he
 A unit that is swallowed is **inside** its holder: alive, carried along, and off the field for everything. No hit,
 status, shove, zone, shard or dais reaches it; it is no eye for the fog; bots do not aim at it; it can press nothing
 but its way out. The orb cannot be swallowed.
+
+A champion can also be inside **his own companion** (Gochu in his Kimchi Jar; [ADR 0059](adr/0059-a-champion-inside-his-own-companion.md)):
+the same `inside`, with `ChampionUnit.hide` holding the clock (`jar.ts`). His Space (`hidesInCompanion` on the scurry)
+takes him in when it ends at the standing jar; inside he heals on a clock, and his one press is the same key again
+after `minTime` (read by `secondPressOf`), which climbs out and plays his `outSlot` at once for free (`playFree`). The
+jar's own end lets him out: its time, his side's break (no stun), an enemy's break (stunned `brokenStun`).
 
 ## Status effects
 

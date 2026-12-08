@@ -1,10 +1,10 @@
 // A button that can be pressed a second time for a while after the first press: a leap's second leap
-// (LeapAbility.recast), a smoke cut short (MeltAbility.recastAfter). Every such window is read here in one shape, so
+// (LeapAbility.recast), a smoke cut short (MeltAbility.recastAfter), the way out of a jar (the `jar` command's `hide`). Every such window is read here in one shape, so
 // presentation draws all of them alike (the marker over the champion's head, the ring on its button) without knowing
 // the kind behind it. A new kind with a second press adds one reading to `secondPressOf` and nothing else
 // (docs/ADDING_CONTENT.md).
 
-import type { AbilitySlot } from "@smash/content";
+import { getChampion, type AbilitySlot } from "@smash/content";
 import { abilityOf, type ChampionUnit } from "./state.ts";
 
 /** A second press of `slot` that is, or is about to be, open. */
@@ -32,6 +32,12 @@ export function secondPressOf(u: ChampionUnit): SecondPress | null {
     if (a?.kind === "melt" && a.recastAfter !== undefined) {
       return { slot: u.melt.slot, left: Math.max(0, u.melt.time), window: a.duration, open: a.duration - u.melt.time >= a.recastAfter };
     }
+  }
+  // Hidden in its own jar (ADR 0059): the key that let it in lets it out, once its shortest stay is over; the window is
+  // the jar's time.
+  if (u.hide) {
+    const cmd = getChampion(u.champion).companion?.command;
+    if (cmd?.kind === "jar") return { slot: u.hide.slot, left: u.hide.left, window: u.hide.total, open: u.hide.time >= cmd.hide.minTime - 1e-9 };
   }
   return null;
 }
