@@ -841,8 +841,10 @@ describe("what is solid says what it is to a body thrown into it (Body, MECHANIC
 
   it("only a strong shove makes an impact: the line is where a description stops saying {light}", () => {
     expect(rules.impact.minShove).toBe(KNOCKBACK_LIGHT);
-    // What throws a body about the arena by rule is strong: a flying crate, the orb, a barrel, a bumper's bounce.
-    for (const d of [rules.obstacles.crateHit.knockback!.distance, rules.orbPush.hit.knockback!.distance, rules.barrel.onHit.knockback!.distance, rules.bumper.bounce])
+    // What throws a body about the arena by rule is strong: the orb, a barrel, a bumper's bounce. (A flying crate
+    // throws nobody: it bumps.)
+    expect(rules.obstacles.crateHit.knockback).toBeUndefined();
+    for (const d of [rules.orbPush.hit.knockback!.distance, rules.barrel.onHit.knockback!.distance, rules.bumper.bounce])
       expect(d).toBeGreaterThanOrEqual(rules.impact.minShove);
     // Touching a bumper is not: its kick into a wall beside it stuns nobody.
     expect(rules.bumper.kick).toBeLessThan(rules.impact.minShove);

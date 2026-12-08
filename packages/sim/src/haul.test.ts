@@ -244,6 +244,8 @@ describe("Anchor (R): thrown along the ground, then cover", () => {
 
   it("thrown into a wall, the blow is a slam", () => {
     const s = scene();
+    // The wall stays; the crate on the way goes, so that the slam is the Anchor's own blow.
+    s.state.obstacles = s.state.obstacles.filter((o) => o.kind !== "crate");
     place(s.a, 1, 0);
     place(s.b, WALL_FACE - s.b.radius - 1.5, 0);
     s.press(0, "companion", WALL_FACE - 0.5, 0);

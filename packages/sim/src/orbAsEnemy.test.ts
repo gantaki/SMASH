@@ -56,13 +56,34 @@ describe("the orb is struck as an enemy by what the arena throws", () => {
     expect(events.some((e) => e.t === "orbShove")).toBe(true);
   });
 
-  it("a crate sent flying rams it", () => {
+  it("a crate sent flying bumps it: the bump's damage, no shove", () => {
     const { state, me, run } = field("cairn", { x: 0, z: -2 });
     state.obstacles = buildObstacles([{ kind: "crate", x: 0, z: 2, radius: 0.75, hp: 1e6 }], () => state.nextId++);
-    Object.assign(state.obstacles[0]!, { vx: 0, vz: -14, pusher: me.id, pusherTeam: me.team });
+    // Fast: after the hit it would still be over the speed that hits, but it bumps once.
+    Object.assign(state.obstacles[0]!, { vx: 0, vz: -24, pusher: me.id, pusherTeam: me.team });
     run(0.5);
-    expect(hurt(state)).toBeCloseTo(rules.obstacles.crateHit.damage);
-    expect(state.orb.z).toBeLessThan(-2.5);
+    expect(hurt(state)).toBeCloseTo(rules.bump.damage);
+    expect(state.orb.lastHitter).toBe(me.id);
+  });
+});
+
+describe("a flying crate bumps a champion as it does the orb", () => {
+  it("once, for the bump's damage and its fading slow, and does not throw it", () => {
+    const { state, me, events, run } = field("cairn", { x: 20, z: 20 });
+    const foe = championOfTeam(state, 1);
+    Object.assign(foe, { x: 0, z: -2 });
+    state.obstacles = buildObstacles([{ kind: "crate", x: 0, z: 2, radius: 0.75, hp: 1e6 }], () => state.nextId++);
+    Object.assign(state.obstacles[0]!, { vx: 0, vz: -24, pusher: me.id, pusherTeam: me.team });
+    const hp = foe.hp;
+    let thrown = false;
+    for (let i = 0; i < Math.round(0.4 / TICK_DT); i++) {
+      run(TICK_DT);
+      thrown ||= !!foe.forced;
+    }
+    expect(events.filter((e) => e.t === "crateHit")).toHaveLength(1);
+    expect(hp - foe.hp).toBeCloseTo(rules.bump.damage);
+    expect(foe.status.slow?.fading).toBe(true);
+    expect(thrown).toBe(false);
   });
 });
 
