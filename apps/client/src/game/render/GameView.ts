@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { STATUSES, abilityById, arena, getChampion, rules } from "@smash/content";
 import { drawsWindUp, isBasicAttack } from "./telegraph.ts";
+import { showsDamageNumber } from "./damageNumbers.ts";
 import {
   abilityOf,
   pointVisibleTo,
@@ -841,6 +842,7 @@ export class GameView {
     this.world.setVoid(this.hazards.voidDrawn);
     this.objectives.update(state, time, dt);
     this.spawnZone.update(state, dt, !this.orbit);
+    this.fx.viewer = this.orbit ? null : me.id;
     this.fx.sync(state, time, dt, this.pose);
     this.particles.update(dt);
     this.frenzy.update(state, me, !this.orbit && state.phase === "fight", this.viewerTeam, (u) => this.huntedView(u), this.pose, dt);
@@ -1563,10 +1565,14 @@ export class GameView {
           // A tick of sudden death's damage on the viewer: the screen's red kick (screenLooks.ts, zoneFrame).
           if (mine && e.source === -1 && e.dot && outsideZone(state, me.x, me.z)) this.zoneHit = true;
           if (byMe && !mine) this.hitKick(e);
+          // Numbers only for the viewer's own blows and the ones it takes (damageNumbers.ts).
+          const viewer = this.orbit ? null : me.id;
           if (e.targetKind === "companion") {
             this.pets.get(e.target)?.flash();
-            const ownPet = unit(e.target)?.team === this.viewerTeam;
-            overlay.floatDamage(tally, e.x + rand(-0.2, 0.2), 1.9, e.z, e.amount, ownPet ? "#ff9d8f" : "#ffe2b8");
+            const pet = unit(e.target);
+            const ownPet = pet?.team === this.viewerTeam;
+            const petOwner = pet && pet.kind !== "champion" ? pet.owner : undefined;
+            if (showsDamageNumber(e, viewer, petOwner)) overlay.floatDamage(tally, e.x + rand(-0.2, 0.2), 1.9, e.z, e.amount, ownPet ? "#ff9d8f" : "#ffe2b8");
             break;
           }
           // Remember the blow by where it physically came from (a companion's bite comes from the companion,
@@ -1577,8 +1583,9 @@ export class GameView {
           const hurtUnit = unit(e.target);
           if (hurtUnit && this.unseen(state, hurtUnit)) break;
           this.champs.get(e.target)?.flash();
+          const numbered = showsDamageNumber(e, viewer);
           if (e.absorbed > 0) {
-            overlay.floatText(e.x, 2.4, e.z, "shield", "#ffd28a");
+            if (numbered) overlay.floatText(e.x, 2.4, e.z, "shield", "#ffd28a");
             this.sound("shield_block", e.x, e.z);
           }
           if (e.reduced > 0 && !e.dot) {
@@ -1588,7 +1595,7 @@ export class GameView {
           }
           if (e.amount > 0) {
             const color = mine ? "#ff7b6b" : byMe ? "#fff4d6" : "#ffcf9e";
-            overlay.floatDamage(tally, e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, color, 25);
+            if (numbered) overlay.floatDamage(tally, e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, color, 25);
             if (mine && !e.dot) this.sound("hurt");
           }
           // Only a big blow shakes the view, the viewer's own or one the viewer takes: a basic attack does not.

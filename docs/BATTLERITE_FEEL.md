@@ -124,7 +124,11 @@ the floor for anyone. Here (`render/telegraph.ts`):
 - A wind-up cut short (a stun, a shove, a silence; not a cancel) turns its telegraph and its cast bar red and fades
   them over 0.2 s (`INTERRUPT`).
 - Every telegraph is drawn at 60% of the opacity it is made with, and a circle's edge is about 8 cm wide whatever its
-  radius.
+  radius. An ally's (the viewer's team, not the viewer's own) at half that again (`TELEGRAPH.ally`).
+- A delayed area keeps one clock, the ring closing in on its edge; the edge does not pulse.
+- An area that lies once it has landed holds its full look for 0.4 s, then settles over 0.3 s to a third of its edge
+  and a little over half its fill, with an edge 4 cm wide (`LINGER`). Its particles stay as they are.
+- A projectile has a rim on the floor only when it is the other team's ability shot (`projectileMark`).
 
 ## 7. When you make or retune an ability
 

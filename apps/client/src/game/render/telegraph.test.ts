@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { gulp, playableChampions, pyra } from "@smash/content";
 import { G } from "./gfx.ts";
-import { TELEGRAPH, drawsWindUp, edgeRing, isBasicAttack, seenByEnemies, soften } from "./telegraph.ts";
+import { LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, isBasicAttack, lingerLook, projectileMark, seenByEnemies, soften, telegraphVoice } from "./telegraph.ts";
 
 describe("telegraphs", () => {
   it("draw no basic attack, and draw every other button, its EX and what a full mouth spits", () => {
@@ -51,5 +51,45 @@ describe("telegraphs", () => {
     soften(group);
     soften(group);
     expect((mesh.material as THREE.MeshBasicMaterial).opacity).toBeCloseTo(0.5 * TELEGRAPH.alpha);
+  });
+
+  it("draw an ally's telegraphs quieter than the viewer's own and the other team's", () => {
+    expect(telegraphVoice(0, 1, 0, 1)).toBe(1);
+    expect(telegraphVoice(1, 4, 0, 1)).toBe(1);
+    expect(telegraphVoice(0, 2, 0, 1)).toBe(TELEGRAPH.ally);
+    expect(TELEGRAPH.ally).toBeLessThan(1);
+    // No viewer's champion: the whole team is drawn as its own.
+    expect(telegraphVoice(0, 2, 0, null)).toBe(1);
+  });
+
+  it("hush a telegraph once, however often it is asked", () => {
+    const group = new THREE.Group();
+    const mesh = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ opacity: 0.5, transparent: true }));
+    group.add(mesh);
+    hush(group, 0.5);
+    hush(group, 0.5);
+    expect((mesh.material as THREE.MeshBasicMaterial).opacity).toBeCloseTo(0.25);
+  });
+
+  it("let a lasting area say where it landed, then settle to a faint mark that holds still", () => {
+    const landed = lingerLook(LINGER.intro);
+    const settled = lingerLook(LINGER.intro + LINGER.settle);
+    expect(landed.edge).toBeCloseTo(LINGER.loud.edge);
+    expect(settled.edge).toBeCloseTo(LINGER.quiet.edge);
+    expect(settled.fill).toBeCloseTo(LINGER.quiet.fill);
+    expect(settled.edge).toBeLessThan(landed.edge / 2);
+    expect(lingerLook(30)).toEqual(settled);
+    expect(lingerLook(0).edge).toBe(0);
+    // Its edge is thinner than a wind-up's.
+    expect(LINGER.edge).toBeLessThan(TELEGRAPH.edge);
+  });
+
+  it("mark the floor under the other team's ability shots only", () => {
+    const basic = pyra.abilities.primary!.id;
+    const skill = pyra.abilities.secondary!.id;
+    expect(projectileMark({ team: 1, abilityId: skill }, pyra, 0)).toBe("rim");
+    expect(projectileMark({ team: 1, abilityId: basic }, pyra, 0)).toBe("none");
+    expect(projectileMark({ team: 0, abilityId: skill }, pyra, 0)).toBe("none");
+    expect(projectileMark({ team: 1, abilityId: null }, pyra, 0)).toBe("none");
   });
 });
