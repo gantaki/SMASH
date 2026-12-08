@@ -360,8 +360,12 @@ export interface ChampionUnit extends UnitBase {
    * out, the seconds it has been in, the seconds to its next heal, and the jar's cover time left of `total`.
    */
   hide: { slot: AbilitySlot; time: number; tick: number; left: number; total: number } | null;
-  /** What the champion is perched on (status `perch`), and the slot of the line that took it there (ProjectileAbility.tether); or null. */
-  perch: (PerchOn & { slot: AbilitySlot }) | null;
+  /**
+   * What the champion is perched on (status `perch`), the slot of what took it there (a line: ProjectileAbility.tether;
+   * a leap onto a top), and the spot on the floor beside it that it came up from and comes down to; or null. On an
+   * obstacle the champion itself is up on its top (perch.ts `topOf`); on the arena wall it is on that spot.
+   */
+  perch: (PerchOn & { slot: AbilitySlot; x: number; z: number }) | null;
   /**
    * Being reeled in by its own line (TetherSpec): the slot of the line, what it will perch on when it arrives (null:
    * it lands), and the spot the line pulls it to.

@@ -3,11 +3,12 @@
 // post, a wall for everybody), and a frenzy. Every landing of his makes the next bite the heavy one.
 import { describe, expect, it } from "vitest";
 import { anchor, gochu, latch, rules, stake, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, leapsOffWall, seenBy, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, leapsOffWall, pointVisibleTo, seenBy, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
 import { damageObstacle, hurt, knock } from "./combat.ts";
+import { blocker } from "./geometry.ts";
 import { spawnZone } from "./projectiles.ts";
 import { applyStatus, removeStatus, statFactor, statusOf, statusTime } from "./status.ts";
 import { secondPressOf } from "./secondPress.ts";
@@ -105,9 +106,10 @@ const stun = offWall.status.find((st) => st.id === "stun")!;
 
 // The classic arena: a concrete wall stands at x = 8 for z in [-3, 3], its face toward the middle at x = 7.65. The
 // line z = 2 from the middle to that face is clear (the crate at (4, 0) is beside it), and so is the line z = 4.5 from
-// x = -9 to x = 6. A body touching the wall's face has its centre at x = 6.95.
+// x = -9 to x = 6. A body touching the wall's face has its centre at x = 6.95; up on it, he sits on its ridge, x = 8.
 const FACE = 7.65;
 const AT_WALL = FACE - latch.stats.radius;
+const RIDGE = 8;
 
 /** Throws the Dragline at the concrete wall from (1, 2) and waits until he is up on it. */
 function perchOnWall(s: Scene): SimEvent[] {
@@ -168,8 +170,10 @@ describe("Dragline: a line that reels him in", () => {
     const s = scene();
     const ev = perchOnWall(s);
     expect(of(ev, "tether").map((e) => e.perch)).toEqual([true]);
-    expect(s.a.x).toBeCloseTo(AT_WALL, 1);
+    // Up on the wall's ridge, over the spot beside it the line pulled him to (where he comes down).
+    expect(s.a.x).toBeCloseTo(RIDGE, 1);
     expect(s.a.z).toBeCloseTo(2, 1);
+    expect(s.a.perch?.x).toBeCloseTo(AT_WALL, 1);
     // Being reeled in is not yet a landing: the perch is where it ends.
     expect(hasStatus(s.a, "empowered")).toBe(false);
     expect(s.a.cooldowns.secondary).toBeGreaterThan(dragline.cooldown - 1);
@@ -211,10 +215,68 @@ describe("Dragline: a line that reels him in", () => {
     const reel = s.run(0.8);
     expect(of(reel, "perch")).toHaveLength(1);
     // Her bolt, fired once he hangs there.
-    s.press(1, "primary", AT_WALL, 2.1);
+    s.press(1, "primary", RIDGE, 2.1);
     const ev = s.run(0.7);
     expect(damageTo(ev, s.a)).toBeGreaterThan(0);
     expect(s.a.perch).not.toBeNull();
+  });
+
+  it("perched, a shot from the far side of his wall hits him; one aimed beside him along the wall is stopped by it", () => {
+    const s = scene("pyra");
+    perchOnWall(s);
+    place(s.b, 14, 2);
+    s.press(1, "primary", RIDGE, 2);
+    expect(damageTo(s.run(0.6), s.a)).toBeGreaterThan(0);
+    // Aimed at the wall 2 m along from him: the wall takes it.
+    const t = scene("pyra");
+    perchOnWall(t);
+    place(t.b, 14, 0);
+    t.press(1, "primary", RIDGE, 0);
+    expect(damageTo(t.run(0.6), t.a)).toBe(0);
+  });
+
+  it("from the ridge he leaps any way, over the wall to its far side too", () => {
+    const s = scene();
+    perchOnWall(s);
+    s.press(0, "mobility", 14, 2);
+    s.run(pounce.duration + 0.1);
+    expect(s.a.perch).toBeNull();
+    expect(s.a.x).toBeGreaterThan(FACE + 0.7);
+  });
+
+  it("his own line from the ridge flies over the wall under him", () => {
+    const s = scene();
+    perchOnWall(s);
+    place(s.b, 12, 2);
+    s.a.cooldowns.secondary = 0;
+    s.press(0, "secondary", 12, 2);
+    const ev = s.run(0.8);
+    expect(of(ev, "tether").map((e) => e.perch)).toEqual([false]);
+    expect(damageTo(ev, s.b)).toBeGreaterThan(0);
+  });
+
+  it("perched, a line to him is not walled off by the wall he sits on (what bots and companions ask before they shoot)", () => {
+    const s = scene();
+    place(s.b, 2, 4);
+    perchOnWall(s);
+    expect(blocker(s.state, s.b, s.a)).toBeNull();
+    expect(blocker(s.state, s.a, s.b)).toBeNull();
+    // Down beside it, a foe across the wall is behind it again.
+    s.run(tether.perch + 0.2);
+    place(s.b, 11, 2);
+    expect(blocker(s.state, s.b, s.a)?.kind).toBe("concrete");
+  });
+
+  it("perched and unstoppable, a line thrown on that cannot move him leaves him up there", () => {
+    const s = scene();
+    perchOnWall(s);
+    place(s.b, 3, 2);
+    applyStatus(ctxOf(s.state), s.a, { id: "unstoppable", duration: 2 }, {});
+    s.a.cooldowns.secondary = 0;
+    s.press(0, "secondary", 3, 2);
+    s.run(0.6);
+    expect(s.a.perch).not.toBeNull();
+    expect(s.a.x).toBeCloseTo(RIDGE, 1);
   });
 
   it("LMB lets go: he drops beside the wall, which is a landing, and bites with the next press", () => {
@@ -250,7 +312,7 @@ describe("Dragline: a line that reels him in", () => {
     s.press(0, "mobility", 1, -6);
     s.until("perch");
     expect(s.a.leap).toBeNull();
-    expect(s.a.x).toBeCloseTo(AT_WALL, 1);
+    expect(s.a.x).toBeCloseTo(RIDGE, 1);
     expect(s.a.z).toBeCloseTo(2, 0);
   });
 
@@ -261,6 +323,43 @@ describe("Dragline: a line that reels him in", () => {
     expect(s.a.perch).toBeNull();
     expect(of(ev, "touchDown")).toHaveLength(1);
     expect(hasStatus(s.a, "empowered")).toBe(true);
+  });
+
+  it("from a perch he sees and is seen over every wall within reach, not past it; his side sees what he sees; down, the walls cut it again", () => {
+    const s = scene();
+    // Behind the other concrete wall (x = -8), across the arena from the one he perches on: 18.6 m from his perch.
+    place(s.b, -10.5, 0);
+    place(s.a, 1, 2);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    perchOnWall(s);
+    expect(Math.hypot(s.a.x - s.b.x, s.a.z - s.b.z)).toBeLessThan(rules.vision.range);
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+    expect(seenBy(s.state, s.a, s.b)).toBe(true);
+    expect(pointVisibleTo(s.state, 0, { x: -10.5, z: 1 })).toBe(true);
+    // Further than his reach: the fog is still the fog.
+    place(s.b, -13, 0);
+    expect(Math.hypot(s.a.x - s.b.x, s.a.z - s.b.z)).toBeGreaterThan(rules.vision.range);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    // Up there he is seen over the walls too, by an eye within its reach.
+    place(s.b, -10.5, 0);
+    expect(visibleTo(s.state, 1, s.a)).toBe(true);
+    s.run(tether.perch + 1.2);
+    expect(s.a.perch).toBeNull();
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    expect(visibleTo(s.state, 1, s.a)).toBe(false);
+  });
+
+  it("on his stake's top he sees over the walls too", () => {
+    const s = scene();
+    const w = driveStake(s);
+    place(s.a, -7, STAKE_Z);
+    // Behind the concrete wall at x = -8.
+    place(s.b, -11, -2);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    s.press(0, "mobility", STAKE_X, STAKE_Z + stakeCmd.radius + pounce.ontoTop!.snap - 0.2);
+    s.run(pounce.duration + 0.1);
+    expect(s.a.perch).toMatchObject({ kind: "obstacle", id: w.id });
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
   });
 
   it("from a perch on a wall that cuts sight he sees both sides of it, and is seen from both", () => {
@@ -704,11 +803,13 @@ describe("Grapple Stake: a wall he throws", () => {
     expect(of(ev, "leapLand")).toEqual([]);
     expect(damageTo(ev, s.b)).toBe(0);
     expect(hasStatus(s.a, "empowered")).toBe(false);
-    // Set beside it on the side he came from, where the sim holds a perch.
-    expect(s.a.x).toBeLessThan(STAKE_X);
+    // On its top, over the spot beside it on the side he came from, where he comes down.
+    expect(s.a.x).toBeCloseTo(w.x, 5);
+    expect(s.a.z).toBeCloseTo(w.z, 5);
     // The perch runs out: down, a landing, armed.
     const down = s.run(pounce.ontoTop!.perch + 0.1);
     expect(s.a.perch).toBeNull();
+    expect(s.a.x).toBeLessThan(STAKE_X);
     expect(of(down, "touchDown")).toHaveLength(1);
     expect(hasStatus(s.a, "empowered")).toBe(true);
   });
@@ -858,10 +959,10 @@ describe("Atrax's bot", () => {
     for (let t = 0; t < (rules.countdown + 0.1) / TICK_DT; t++) step(state, [null, emptyInput()]);
     const bot = championOfTeam(state, 0);
     const foe = championOfTeam(state, 1);
-    place(bot, AT_WALL, 2);
-    place(foe, AT_WALL - 7, 2);
+    place(bot, RIDGE, 2);
+    place(foe, RIDGE - 7, 2);
     const wall = state.obstacles.find((o) => o.kind === "concrete" && o.x === 8)!;
-    bot.perch = { kind: "obstacle", id: wall.id, slot: "secondary" };
+    bot.perch = { kind: "obstacle", id: wall.id, slot: "secondary", x: AT_WALL, z: 2 };
     bot.status.perch = { time: 1, total: tether.perch, amount: 0, fading: false, source: -1, slot: "secondary", tick: 0 };
     const input = botInput({ state, events: [], rng: createRng(1), dt: TICK_DT }, bot);
     expect(input.press).toEqual(["mobility"]);
