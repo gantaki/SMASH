@@ -11,10 +11,17 @@ const { quads, strip, engine, tail, chest, PAL, ROSIN, LENTO, TEMPO, RGB, BB_VER
 const { PALU, NOISE, END, LOCAL_VERT } = K.GLSL;
 const UP = V(0, 1, 0);
 // Haste (statuses.ts #c6f36b): what Flutter's landing and Allegro give the legs. Shield (#ffffff): ivory and lilac.
-const HASTE = { hot: "#f6ffe0", yel: "#ddf79c", main: "#c6f36b", deep: "#6f9a2a", dark: "#1a2408" };
+// Haste's marks are drawn solid on the pale floor, where the status's own lime has no contrast: a deeper green round a
+// lime core, so they read as the status's colour and still stand out.
+const HASTE_INK = { hot: "#efffc4", yel: "#c6f36b", main: "#7fbf22", deep: "#3f6a0c", dark: "#132006" };
 const SHIELD = { hot: "#ffffff", yel: "#fff6ea", main: "#e3d2ff", deep: "#9b5cff", dark: "#140a26" };
 const C2 = { lilac: K.rgb(PAL.yel), violet: K.rgb(PAL.main), deep: K.rgb(PAL.deep), slate: K.rgb(LENTO.main), slateHot: K.rgb(LENTO.hot) };
 const lerp = (a, b, k) => a + (b - a) * k;
+// What the page lets the owner choose between while a take plays: haste on the legs, the shield's shell.
+const KNOBS = {
+  haste: { value: "rings", options: [["rings", "1 · Кольца"], ["swirl", "2 · Вихрь"], ["arrows", "3 · Стрелки"]] },
+  shell: { value: "cage", options: [["cage", "1 · Клетка стана"], ["facets", "2 · Грани"], ["sound", "3 · Волны звука"]] },
+};
 const arc = (a, b, k, h) => a.clone().lerp(b, k).add(V(0, 4 * h * k * (1 - k), 0));
 
 // ---------- glyphs: every drawn sign of his music in one atlas, painted as his chitin ----------
@@ -79,6 +86,20 @@ function staveDisc(S, { pal = PAL, solid = false, under = 0.45, order = 2 } = {}
     u.uR.value = r / S; u.uGap.value = gap / S; u.uN.value = n; u.uW.value = (w * 0.8) / S; u.uSweep.value = sweep; u.uRot.value = rot; u.uA.value = a * 0.72; u.uFill.value = fill; u.uLead.value = lead; m.visible = a > 0.004; };
   return m;
 }
+
+// ---------- haste's marks, solid (normal blend) in its lime so they read on the pale floor ----------
+// A streak, hot at its head (+y of the quad); an accent › lying on the floor.
+const HSTREAK_FRAG = `uniform float uGain; ${PALU} ${VARY} ${NOISE}
+void main(){ vec2 q=(vUv-0.5)*2.0; float thread=exp(-q.x*q.x*9.0)*smoothstep(1.0,0.6,abs(q.y)); float head=smoothstep(-1.0,0.8,q.y);
+  float core=exp(-q.x*q.x*40.0); float v=thread*(0.4+0.6*head)*vA; gl_FragColor=vec4(mix(uEdge,uYel,core*(0.5+0.5*head)),clamp(v*uGain,0.0,1.0));
+  ${END}`;
+const HCHEV_FRAG = `uniform float uGain; ${PALU} ${VARY} ${NOISE}
+float seg(vec2 p,vec2 a,vec2 b){ vec2 pa=p-a,ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0); return length(pa-ba*h); }
+void main(){ vec2 q=(vUv-0.5)*2.0;
+  float d=min(seg(q,vec2(-0.78,-0.62),vec2(0.0,0.62)),seg(q,vec2(0.78,-0.62),vec2(0.0,0.62)));
+  float core=exp(-pow(d/0.06,2.0)); float v=(exp(-pow(d/0.15,2.0))+exp(-pow(d/0.34,2.0))*0.2)*vA;
+  gl_FragColor=vec4(mix(uEdge,uYel,core),clamp(v*uGain,0.0,1.0));
+  ${END}`;
 
 // ---------- the ultimate: a wave of music ----------
 // On the floor, under the wave: a crescent front, hot at its crest, light dying behind it, five stave lines streaming
@@ -162,11 +183,26 @@ const wingTex = K.canvasTex(256, (g, s) => {
 });
 function wings() {
   const g = new THREE.Group(); g.visible = false; K.hold(g);
-  const geo = new THREE.PlaneGeometry(1.45, 0.78).rotateX(-Math.PI / 2).translate(0.7, 0, 0);
-  const mat = new THREE.MeshBasicMaterial({ map: wingTex, color: "#c9a3ff", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0 });
-  const sides = [1, -1].map((sg) => { const piv = new THREE.Group(), w = new THREE.Mesh(geo, mat); w.renderOrder = 7; piv.add(w); piv.position.set(0.12 * sg, 1.35, -0.28); piv.scale.x = sg; g.add(piv); return piv; });
-  g.pose = (fig, open, flap, a) => { g.visible = a > 0.01; mat.opacity = a; g.position.copy(fig.position); g.rotation.y = fig.rotation.y;
-    for (const piv of sides) { piv.rotation.set(0, 0.95 - 0.65 * open, 0.55 + 0.4 * flap, "YZX"); piv.children[0].scale.setScalar(0.35 + 0.65 * open); } };
+  const fore = new THREE.PlaneGeometry(1.55, 0.8).rotateX(-Math.PI / 2).translate(0.75, 0, 0);
+  const hind = new THREE.PlaneGeometry(1.15, 0.62).rotateX(-Math.PI / 2).translate(0.55, 0, 0.06);
+  const mk = (color) => new THREE.MeshBasicMaterial({ map: wingTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0 });
+  const mat = mk("#c9a3ff"), mat2 = mk("#a07aff");
+  // The left pair is the right pair mirrored (scale.x -1), so its yaw and roll are mirrored too: both sides beat as one.
+  const parts = [];
+  for (const sg of [1, -1]) for (const isFore of [true, false]) {
+    const piv = new THREE.Group(), w = new THREE.Mesh(isFore ? fore : hind, isFore ? mat : mat2); w.renderOrder = isFore ? 7 : 6;
+    piv.add(w); piv.position.set(0.12 * sg, isFore ? 1.38 : 1.24, isFore ? -0.26 : -0.3); piv.scale.x = sg; g.add(piv); parts.push({ piv, w, sg, isFore });
+  }
+  g.tips = [V(), V()];
+  // open 0..1, flap -1..1 for the forewings, flap2 for the hind ones (a beat behind).
+  g.pose = (fig, open, flap, a, flap2 = flap) => { g.visible = a > 0.01; mat.opacity = a; mat2.opacity = a * 0.7; g.position.copy(fig.position); g.rotation.y = fig.rotation.y;
+    for (const p of parts) { const f = p.isFore ? flap : flap2;
+      p.piv.rotation.set(0.12 * f, p.sg * (p.isFore ? 0.95 - 0.7 * open : 1.2 - 0.8 * open), p.sg * ((p.isFore ? 0.42 : 0.22) + 0.55 * f), "YZX");
+      p.w.scale.setScalar(0.35 + 0.65 * open); }
+    g.updateMatrixWorld(true);
+    // Where the trails leave from: out over each shoulder, behind him, steady (the beat would zigzag them).
+    const c = Math.cos(fig.rotation.y), s = Math.sin(fig.rotation.y);
+    for (let i = 0; i < 2; i++) { const x = (i ? -1 : 1) * 0.95 * open, z = -0.45; g.tips[i].set(fig.position.x + x * c + z * s, fig.position.y + 1.6, fig.position.z - x * s + z * c); } };
   return g;
 }
 
@@ -178,7 +214,7 @@ function mine(e) {
     e.GB[k] = quads(BB_VERT, GLYPH_FRAG, 240, { additive: false, order: 9, map: glyphAtlas, pal, remap: k === "own" ? 0 : 1 });
     e.GG[k] = quads(BB_VERT, GLYPH_GLOW_FRAG, 240, { gain: k === "own" ? 1.25 : 1, order: 8, map: glyphGlowAtlas, pal, solid: solid[k] });
   }
-  e.RGH = quads(BB_VERT, RING_FRAG, 32, { gain: 1, order: 5, pal: HASTE, solid: true });
+  e.RGH = quads(BB_VERT, RING_FRAG, 32, { gain: 1, order: 5, pal: HASTE_INK, solid: true });
   e.STL = quads(AX_VERT, STREAK_FRAG, 64, { gain: 1.1, order: 4, pal: LENTO });
   e.CHB = quads(FLAT_VERT, CHEV_FRAG, 48, { gain: 1.4, order: 8 });
   e.DOT = quads(BB_VERT, L.GLOW_FRAG, 400, { gain: 1.3, order: 6 });
@@ -199,11 +235,41 @@ function mine(e) {
     }, delay);
   };
   e.hring = (p, r0, r1, life, { w = 0.06, a = 0.9, delay = 0 } = {}) => { p = p.clone(); e.live(life, (k) => { const r = r0 + (r1 - r0) * easeOut(k); e.RGH.bb(p, r * 2 / 0.86, a * (k < 0.12 ? 0.4 + 5 * k : tail(k, 0.12) ** 1.2), 0, 0, w / r); }, delay); };
-  // Haste on a body: two quick lime rings at its hips, one after the other (lime specks read as yellow sparks, so none).
-  e.haste = (fig, delay = 0) => {
-    const P = fig.position;
-    e.hring(V(P.x, 0.55, P.z), 0.25, 0.85, 0.3, { w: 0.035, a: 0.7, delay });
-    e.hring(V(P.x, 0.3, P.z), 0.2, 0.7, 0.28, { w: 0.025, a: 0.5, delay: delay + 0.08 });
+  // Haste on a body, three takes (KNOBS.haste): "rings" a lime band of the stave rushing up its legs, two rings at
+  // its hips and one running out on the floor; "swirl" two lime ribbons winding up round it from the feet; "arrows"
+  // three accents › flashing on the floor ahead of it in turn, streaks blown back off its legs. Solid lime, no specks.
+  e.HST = quads(AX_VERT, HSTREAK_FRAG, 96, { additive: false, order: 4, pal: HASTE_INK });
+  e.HCH = quads(FLAT_VERT, HCHEV_FRAG, 24, { additive: false, order: 4, pal: HASTE_INK });
+  e.mine.push(e.HST, e.HCH);
+  const hfloor = Array.from({ length: 3 }, () => staveDisc(1.8, { pal: HASTE_INK, solid: true }));
+  const hbandGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.36, 32, 1, true);
+  const hband = Array.from({ length: 2 }, () => { const b = new THREE.Mesh(hbandGeo, K.mat(LOCAL_VERT, BAND_FRAG, { uA: { value: 0 } }, { side: THREE.DoubleSide, pal: HASTE_INK, additive: false }));
+    b.material.uniforms.uGain.value = 1.2; b.renderOrder = 5; b.visible = false; K.hold(b); return b; });
+  const free = (arr) => arr.find((x) => !x.busy);
+  e.haste = (fig, delay = 0, mode = KNOBS.haste.value) => {
+    const P = fig.position.clone(), fwd = V(Math.sin(fig.rotation.y), 0, Math.cos(fig.rotation.y)), side = V(-fwd.z, 0, fwd.x);
+    const floorRing = (r0, r1, life, w, a, d = 0) => { const h = free(hfloor); if (!h) return; h.busy = true;
+      e.live(life, (k) => h.set({ x: P.x, z: P.z, r: r0 + (r1 - r0) * easeOut(k), n: 1, w, a: a * (k < 0.15 ? k / 0.15 : tail(k, 0.3)) }), delay + d, () => { h.busy = false; h.visible = false; }); };
+    if (mode === "swirl") {
+      e.live(0.55, (k) => { const head = easeOut(Math.min(1, k * 1.3));
+        for (const ph of [0, Math.PI]) for (let j = 0; j < 14; j++) { const u = head - j * 0.03; if (u < 0) break;
+          const at = (x) => { const a = ph + x * 8.5, r = 0.58 - 0.12 * x; return V(P.x + Math.cos(a) * r, 0.08 + 1.2 * x, P.z + Math.sin(a) * r); };
+          const q0 = at(u), q1 = at(u + 0.035), d = q1.clone().sub(q0);
+          e.HST.ax(q0.add(q1).multiplyScalar(0.5), d, d.length() * 1.7, 0.32 * (1 - j / 14), (1 - j / 14) * tail(k, 0.55), 1 - j / 14); } }, delay);
+      floorRing(0.3, 1.0, 0.5, 0.08, 1.2, 0.2);
+    } else if (mode === "arrows") {
+      for (let i = 0; i < 3; i++) e.live(0.42, (k) => { const q = P.clone().addScaledVector(fwd, 0.55 + i * 0.42 + 0.45 * easeOut(k)).setY(0.06);
+        e.HCH.ax(q, fwd, 0.6, 0.9, (k < 0.12 ? k / 0.12 : 1) * tail(k, 0.35), 1 - k); }, delay + i * 0.06);
+      for (let i = 0; i < 6; i++) { const o = (i - 2.5) * 0.16, y = 0.2 + (i % 3) * 0.32, d0 = rand(0, 0.08);
+        e.live(0.36, (k) => { const q = P.clone().addScaledVector(side, o).addScaledVector(fwd, -0.35 - 0.9 * easeOut(k)).setY(y); e.HST.ax(q, fwd.clone().negate(), 1.0 * (1 - 0.4 * k), 0.24, tail(k, 0.3), 0.5); }, delay + d0); }
+    } else {
+      e.hring(V(P.x, 0.62, P.z), 0.25, 0.9, 0.34, { w: 0.07, a: 1, delay });
+      e.hring(V(P.x, 0.32, P.z), 0.2, 0.75, 0.3, { w: 0.035, a: 0.7, delay: delay + 0.07 });
+      floorRing(0.35, 1.15, 0.45, 0.08, 1.3);
+      const b = free(hband); if (b) { b.busy = true;
+        e.live(0.45, (k) => { b.visible = true; b.position.set(P.x, 0.12 + 0.62 * easeOut(k), P.z); const sc = 1.05 - 0.15 * k; b.scale.set(sc, 1, sc); b.material.uniforms.uA.value = 0.95 * (k < 0.1 ? k / 0.1 : 1) * tail(k, 0.35); },
+          delay, () => { b.busy = false; b.visible = false; }); }
+    }
   };
   // Signs that hang in the air round a body, still (time stopped on its buttons), then drop.
   e.freeze = (fig, n, { hold = 0.55, pal = "lento", life = 1.25 } = {}) => {
@@ -391,18 +457,26 @@ const flutter = {
   wings: take({
     name: "Flutter / Sforzando · A «Крылья»", short: "Flutter A", slot: "Пробел", key: "Пробел · Flutter, Shift+Пробел · Sforzando · вариант A", loop: 3.2,
     cam: { pos: [0.3, 8.6, 9.8], look: [0, 0.6, -0.6] },
-    setup(e) { this.w = wings(); },
-    place(e) { flPlace(this)(); },
+    setup(e) { this.w = wings(); this.tr = []; },
+    place(e) { flPlace(this)(); this.tr = []; },
     play(e, t, dt, ev) {
       const at = flAt(t); K.hero.position.copy(at.p); if (at.to) K.face(K.hero, at.to);
       // The wings: snapped open at the take-off, beating in the air, folded and gone after the landing.
       let open = 0, flap = 0, a = 0;
-      if (at.k !== null) { open = 1; flap = Math.sin(at.k * 26); a = 0.9; }
+      let flap2 = 0;
+      if (at.k !== null) { open = 1; flap = Math.sin(at.k * 26); flap2 = Math.sin(at.k * 26 - 0.9); a = 0.95; }
       else if (t >= SF_T && t < SF_T1) { const k = (t - SF_T) / SF_CAST; open = easeOut(k); a = 0.95 * k; flap = -0.3 * k; }
       else { const since = t < SF_T ? t - (FL_T1 + FL.dur) : t - (SF_T1 + FL.dur); if (since >= 0 && since < 0.3) { open = 1 - easeOut(since / 0.3); a = 0.9 * (1 - since / 0.3); } }
-      this.w.pose(K.hero, open, flap, a);
+      this.w.pose(K.hero, open, flap, a, flap2);
+      // The trail: two lines of light off the wing tips and a soft streak along the arc, laid where he was (0.45 s).
+      if (at.k !== null) { this.tr.push({ t, a: this.w.tips[0].clone(), b: this.w.tips[1].clone(), c: at.p.clone().setY(at.p.y + 1.15) }); }
+      this.tr = this.tr.filter((q) => t - q.t < 0.32 && t >= q.t);
+      for (let i = 1; i < this.tr.length; i++) { const q0 = this.tr[i - 1], q1 = this.tr[i], f0 = tail((t - q1.t) / 0.32, 0.05);
+        for (const key of ["a", "b"]) { const n = Math.max(1, Math.round(q0[key].distanceTo(q1[key]) / 0.07));
+          for (let j = 0; j < n; j++) e.DOT.bb(q0[key].clone().lerp(q1[key], j / n), 0.22, 0.6 * f0, 0.3 * f0); }
+        const d = q1.c.clone().sub(q0.c); if (d.lengthSq() > 1e-6) e.ST.ax(q0.c.clone().add(q1.c).multiplyScalar(0.5), d, d.length() * 1.3, 0.55, 0.7 * f0, 0.3 * f0); }
       if (at.k !== null) { const p = at.p.clone().setY(at.p.y + 1.1);
-        e.G.bb(p, 1.6, 0.35, 0.1);
+        e.G.bb(p, 1.8, 0.45, 0.15);
         if (Math.random() < dt * 60) e.motes(p.clone().add(V(rand(-0.4, 0.4), rand(-0.3, 0.3), rand(-0.4, 0.4))), { n: 1, spd: 0.3, vy: -0.6, life: 0.7, size: 0.12, col: C2.lilac, col2: C2.violet });
         if (Math.floor(at.k * 4) !== this.shed) { this.shed = Math.floor(at.k * 4); e.fling(p, V(rand(-0.5, 0.5), 0.6, rand(-0.5, 0.5)), rand(0.18, 0.26), 0.9, { g: 0.5, sway: 0.15, alpha: 0.6 }); }
       }
@@ -472,18 +546,52 @@ for (const t of Object.values(flutter)) Object.assign(t, {
 // then haste 25% for 1.5 s and a shield of 20 for 2 s. The loop: a friend weighed down (lento), freed and shielded.
 // ======================================================================================================
 const AL_ALLY = V(2.6, 0, -2.0), AL_T = 0.35, AL_FLY = 0.16, AL_SHIELD = 2.0;
-const SHELL_VERT = `varying vec3 vN; varying vec3 vV; varying vec3 vW; void main(){ vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vV=normalize(-mv.xyz); vW=position; gl_Position=projectionMatrix*mv; }`;
-// A shell of light round a friend: bright at its rim, five lines of the stave round it, opening from its middle (uOpen).
-const SHELL_FRAG = `uniform float uA,uOpen,uLines,uGain; ${PALU} varying vec3 vN; varying vec3 vV; varying vec3 vW; ${NOISE}
-void main(){ float rim=1.0-abs(dot(normalize(vN),normalize(vV)));
-  float y=vW.y; float lines=0.0; for(int i=0;i<5;i++){ float yi=-0.34+0.17*float(i); lines+=exp(-pow((y-yi)/0.02,2.0)); }
-  lines*=smoothstep(uOpen+0.05,uOpen-0.1,abs(y)*1.6)*uLines;
-  float v=(pow(rim,2.6)*0.85+lines*(0.3+0.7*rim)+0.03)*uA;
+const SHELL_VERT = `attribute vec3 aB; attribute float aF; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying vec3 vB; varying float vF;
+void main(){ vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vV=normalize(-mv.xyz); vW=position; vB=aB; vF=aF; gl_Position=projectionMatrix*mv; }`;
+// A shell of light round a friend. uMode 0: bright rim, five stave lines opening from its middle (uOpen). 1 «cage»:
+// the stave as five rings of latitude and three great circles turning round it, almost no skin. 2 «facets»: a gem of
+// light, its edges hot, each face lit a little differently, a glint sliding over it. 3 «sound»: rings of sound running
+// down over it from the crown, the skin lit only where they pass. uHit flashes it all (as it appears).
+const SHELL_FRAG = `uniform float uA,uOpen,uLines,uGain,uMode,uTime,uHit; ${PALU} varying vec3 vN; varying vec3 vV; varying vec3 vW; varying vec3 vB; varying float vF; ${NOISE}
+void main(){ float rim=1.0-abs(dot(normalize(vN),normalize(vV))); vec3 p=normalize(vW); float y=p.y; float v;
+  if(uMode<0.5){
+    float lines=0.0; for(int i=0;i<5;i++){ float yi=-0.34+0.17*float(i); lines+=exp(-pow((vW.y-yi)/0.02,2.0)); }
+    lines*=smoothstep(uOpen+0.05,uOpen-0.1,abs(vW.y)*1.6)*uLines;
+    v=pow(rim,2.6)*0.85+lines*(0.3+0.7*rim)+0.03;
+  } else if(uMode<1.5){
+    float lat=0.0; for(int i=0;i<5;i++){ float yi=-0.36+0.18*float(i); lat+=exp(-pow((y-yi)/0.018,2.0)); }
+    lat*=smoothstep(uOpen+0.05,uOpen-0.1,abs(y)*1.6);
+    float mer=0.0; for(int i=0;i<3;i++){ float fi=float(i); float a=uTime*(0.8+0.3*fi)+fi*2.094; vec3 nn=normalize(vec3(cos(a),0.3*sin(a*0.7+fi),sin(a))); mer+=exp(-pow(dot(p,nn)/0.02,2.0)); }
+    mer*=smoothstep(0.0,0.6,uOpen);
+    v=pow(rim,3.0)*0.4+lat*(0.45+0.55*rim)+mer*(0.35+0.65*rim)+0.012;
+  } else if(uMode<2.5){
+    float e=min(min(vB.x,vB.y),vB.z); float edge=exp(-pow(e/0.04,2.0));
+    float face=0.05+0.12*fract(sin(vF*12.9898)*43758.5453);
+    float g=(y+p.x*0.4)-(fract(uTime*0.45)*3.2-1.6); float glint=exp(-g*g/0.03);
+    v=edge*(0.45+0.55*rim)+face+glint*0.3*(0.3+edge)+pow(rim,3.0)*0.3;
+  } else {
+    float band=pow(0.5+0.5*cos(y*7.0+uTime*6.0),14.0); float crown=exp(-pow((y-0.97)/0.06,2.0));
+    v=band*(0.45+0.8*rim)*1.3+pow(rim,3.0)*0.3+crown*0.4+0.01;
+  }
+  v=(v+uHit*(0.35+rim))*uA;
   gl_FragColor=vec4(palCol(v*1.25)*v*uGain,1.0);
   ${END}`;
+// aB: a corner's barycentric (the gem's edges), aF: its face's number. On the round mesh both say "no edge".
+function shellGeo(faceted) {
+  const g = faceted ? new THREE.IcosahedronGeometry(1, 1) : new THREE.SphereGeometry(1, 40, 24);
+  if (faceted) g.computeVertexNormals();
+  const n = g.attributes.position.count, B = new Float32Array(n * 3), F = new Float32Array(n);
+  for (let i = 0; i < n; i++) { if (faceted) { B[i * 3 + (i % 3)] = 1; F[i] = Math.floor(i / 3); } else B[i * 3] = B[i * 3 + 1] = B[i * 3 + 2] = 1; }
+  g.setAttribute("aB", new THREE.BufferAttribute(B, 3)); g.setAttribute("aF", new THREE.BufferAttribute(F, 1));
+  return g;
+}
+const SHELL_MODES = { cage: 1, facets: 2, sound: 3 };
 function shell(pal = SHIELD) {
-  const m = K.timed(K.mat(SHELL_VERT, SHELL_FRAG, { uA: { value: 0 }, uOpen: { value: 0 }, uLines: { value: 1 } }, { pal }));
-  const s = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), m); s.renderOrder = 5; s.visible = false; K.hold(s); return s;
+  const m = K.timed(K.mat(SHELL_VERT, SHELL_FRAG, { uA: { value: 0 }, uOpen: { value: 0 }, uLines: { value: 1 }, uMode: { value: 0 }, uHit: { value: 0 } }, { pal }));
+  const g = new THREE.Group(); g.visible = false; K.hold(g); g.material = m;
+  const round = new THREE.Mesh(shellGeo(false), m), gem = new THREE.Mesh(shellGeo(true), m); round.renderOrder = gem.renderOrder = 5; g.add(round, gem);
+  g.mode = (k) => { m.uniforms.uMode.value = k; round.visible = k !== 2; gem.visible = k === 2; };
+  g.mode(0); return g;
 }
 function weighedDown(x) {
   x.band = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.42, 32, 1, true), K.mat(LOCAL_VERT, BAND_FRAG, { uA: { value: 0 } }, { side: THREE.DoubleSide, pal: LENTO, additive: false }));
@@ -525,6 +633,7 @@ const allegro = {
       if (age >= 0 && age < AL_SHIELD + 0.35) {
         const sh = this.sh, k = age / AL_SHIELD, out = age < AL_SHIELD ? 1 : 1 - (age - AL_SHIELD) / 0.35;
         sh.visible = true; sh.position.set(c.x, 0.95, c.z); const pop = age < 0.12 ? 0.7 + 0.45 * easeOut(age / 0.12) : 1.15 - 0.15 * Math.min(1, (age - 0.12) / 0.15);
+        sh.mode(SHELL_MODES[KNOBS.shell.value] ?? 0); sh.rotation.y = age * 0.5; sh.material.uniforms.uHit.value = age < 0.15 ? 0.5 * (1 - age / 0.15) : 0;
         sh.scale.set(0.95 * pop, 1.12 * pop, 0.95 * pop);
         sh.material.uniforms.uA.value = (age < 0.1 ? 1.8 - 0.8 * (age / 0.1) : 1) * out ** 1.4; sh.material.uniforms.uOpen.value = Math.min(1, age / 0.25);
         for (let i = 0; i < 3; i++) { const a = age * 4.2 + (i / 3) * TAU, p = V(c.x + Math.cos(a) * 0.75, 1.0 + 0.25 * Math.sin(a * 1.5 + i), c.z + Math.sin(a) * 0.75);
@@ -671,7 +780,7 @@ const tacet = {
 // The Fork (R): thrown up to 9 m; it stands 6 s. Hum, r 4 m: tempo 30% on him and allies inside. Rung by a Note through
 // it or a Flutter landing beside it: a pulse, r 3 m, 8 damage and a 3 m knockback away from it, once per 1.5 s.
 // ======================================================================================================
-const FK = { spd: 20, hum: 4, pulse: 3, interval: 0.5 };
+const FK = { spd: 20, hum: 4, pulse: 3, interval: 0.5, again: 1.5 };
 const FK_AT = V(1.0, 0, -2.6), FK_ALLY = V(3.4, 0, -1.0), FK_FOE = V(-0.7, 0, -4.0), FK_T0 = 0.12, FK_NOTE = 1.35;
 const FK_FLY = FK_AT.clone().sub(K.HOME).setY(0).length() / FK.spd, FK_LAND = FK_T0 + FK_FLY;
 const fkPlace = (x) => () => { K.foe.position.copy(FK_FOE); K.ally.visible = true; K.ally.position.copy(FK_ALLY); K.ally.bodyMat.color.set("#8a9a9a");
@@ -683,13 +792,14 @@ function fkThrow(e, x, t, trail) {
     f.visible = true; f.position.copy(p).add(V(0, -0.8, 0)); f.rotation.set(-k * TAU, Math.atan2(FK_AT.x - K.HOME.x, FK_AT.z - K.HOME.z), 0, "YXZ");
     const mid = p.clone(); trail(mid, k); return; }
   f.visible = true; f.position.copy(FK_AT); f.rotation.set(0, 0.4, 0);
-  // Ringing: the prongs shiver for a moment.
-  const r = t - x.rung; f.prongs.position.x = r >= 0 && r < 0.4 ? 0.03 * Math.sin(r * 90) * (1 - r / 0.4) : 0;
+  // Ringing: the prongs shiver and the whole Fork sways, dying away over the 1.5 s before it can be rung again.
+  const r = t - x.rung, on = r >= 0 && r < FK.again, fade = on ? (1 - r / FK.again) ** 1.6 : 0;
+  f.prongs.position.x = 0.035 * Math.sin(r * 95) * fade; f.rotation.z = 0.05 * Math.sin(r * 31) * fade; f.rotation.x = 0.03 * Math.cos(r * 27) * fade;
 }
 function fkLand(e) {
   const c = FK_AT.clone().setY(0.4);
   e.pop(c, 2.0, 0.22, { rosin: true }); e.ring(c.clone().setY(1.2), 0.2, 1.4, 0.25, { w: 0.05, a: 0.9 });
-  e.floor(FK_AT.x, FK_AT.z, { r0: 0.3, r1: FK.hum, n: 2, gap: 0.5, w: 0.1, dur: 0.55, a: 1.3 }); e.dust(c.setY(0.2), 10);
+  e.floor(FK_AT.x, FK_AT.z, { r0: 0.3, r1: FK.hum, n: 2, gap: 0.6, w: 0.3, dur: 0.6, a: 1.3, soft: 1 });
   e.tempo(K.ally, true); e.tempo(K.hero, true);
 }
 // Rung: the prongs flash, rings of sound off them, a strong wave to 3 m, sparks and notes thrown out, the enemy shoved.
@@ -697,7 +807,7 @@ function fkPulse(e, x, t) {
   x.rung = t; const top = FK_AT.clone().setY(PRONG_Y), c = FK_AT.clone().setY(0.6);
   e.pop(top, 2.6, 0.24, { rosin: true }); e.pop(c, 4.2, 0.4, { hot: 0, a: 0.4 });
   for (let i = 0; i < 3; i++) e.ring(top, 0.2, 2.0 + i * 0.6, 0.3, { w: 0.07 - i * 0.015, a: 1 - i * 0.22, delay: i * 0.06, hot: 0.5 - i * 0.15 });
-  e.floor(FK_AT.x, FK_AT.z, { r0: 0.3, r1: FK.pulse, n: 3, gap: 0.35, w: 0.11, dur: 0.45, a: 1.7 });
+  e.floor(FK_AT.x, FK_AT.z, { r0: 0.3, r1: FK.pulse, n: 3, gap: 0.5, w: 0.34, dur: 0.5, a: 1.8, soft: 1 });
   e.blast(top, 1.4);
   for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; e.fling(top, V(Math.cos(a) * rand(3.5, 5), rand(0.5, 2), Math.sin(a) * rand(3.5, 5)), rand(0.26, 0.36), rand(0.8, 1.0), { g: 4, drag: 2.6 }); }
   K.push(FK_AT, 3, 0.2); K.hop(0.15); const cf = chest(K.foe); e.blast(cf, 0.7, K.dirTo(FK_AT, K.foe.position));
@@ -719,14 +829,15 @@ const fork = {
       if (up >= 0) {
         // Its reach, drawn on the ground: one faint line of tempo at 4 m.
         this.reach.set({ x: FK_AT.x, z: FK_AT.z, r: FK.hum - 0.05, n: 1, w: 0.035, a: 0.75 * Math.min(1, up / 0.2) });
-        const top = FK_AT.clone().setY(PRONG_Y - 0.08), rr = t - this.rung, ringing = rr >= 0 && rr < 0.5 ? 1 - rr / 0.5 : 0;
+        const top = FK_AT.clone().setY(PRONG_Y - 0.08), rr = t - this.rung, ringing = rr >= 0 && rr < FK.again ? (1 - rr / FK.again) ** 1.6 : 0;
         e.GR.bb(top, 0.32 + 0.35 * ringing, 1, 0.6 + 0.4 * ringing); e.G.bb(top, 1.1 + 1.2 * ringing, 0.55, 0.15);
+        if (ringing > 0.05 && Math.floor(rr / 0.3) !== this.rt) { this.rt = Math.floor(rr / 0.3); e.ring(top, 0.15, 0.5 + 0.8 * ringing, 0.3, { w: 0.03, a: 0.9 * ringing }); }
         // The hum: a soft ring of tempo going out on every beat of its aura (0.5 s), now and then a note rising.
         const beat = Math.floor(up / FK.interval);
         if (beat !== this.beat) { this.beat = beat; this.humT.push(t); if (beat % 2 === 0) e.fling(top, V(rand(-0.4, 0.4), 1.2, rand(-0.4, 0.4)), 0.22, 1.1, { g: -0.2, drag: 1, sway: 0.15, alpha: 0.6, pal: "tempo" }); }
         this.humT = this.humT.filter((t0) => t - t0 < 1.1);
         this.hums.forEach((h, i) => { const t0 = this.humT[i]; if (t0 === undefined) { h.visible = false; return; } const k = (t - t0) / 1.1;
-          h.set({ x: FK_AT.x, z: FK_AT.z, r: 0.4 + (FK.hum - 0.45) * easeOut(k), n: 1, w: 0.07, a: 0.9 * (k < 0.1 ? k / 0.1 : tail(k, 0.3)) }); });
+          h.set({ x: FK_AT.x, z: FK_AT.z, r: 0.4 + (FK.hum - 0.55) * easeOut(k), n: 1, w: 0.2 + 0.12 * k, a: 0.62 * (k < 0.1 ? k / 0.1 : tail(k, 0.3)) }); });
       } else { this.reach.visible = false; for (const h of this.hums) h.visible = false; }
       fkFire(e, this, t, ev);
     },
@@ -779,16 +890,21 @@ for (const t of Object.values(fork)) Object.assign(t, {
 // ======================================================================================================
 const RT_FOE = V(-0.9, 0, -1.6), RT_FOE2 = V(1.2, 0, -6.2), RT_T0 = 0.15;
 function rtHit(e, fig, dir, bump) {
-  const c = chest(fig);
-  e.pop(c, 2.6, 0.24, { rosin: true }); e.pop(c, 3.6, 0.6, { hot: 0, a: 0.55, pal: "lento" });
-  e.ring(c, 2.0, 0.25, 0.3, { w: 0.08, a: 1, pal: "lento", ease: (x) => x * (2 - x) });
-  e.ring(c, 0.3, 1.6, 0.35, { w: 0.07, a: 0.9, pal: "lento", delay: 0.25 });
-  e.blast(c, 1.3, dir);
+  const c = chest(fig), P = fig.position.clone();
+  // A hard flash, a big lento bloom, a column of lento light through it, its ring on the floor.
+  e.pop(c, 3.4, 0.26, { rosin: true }); e.pop(c, 5.2, 0.7, { hot: 0.3, a: 0.8, pal: "lento" }); e.pop(c.clone().setY(1.9), 3.0, 0.5, { hot: 0.4, a: 0.55, pal: "lento" });
+  e.live(0.55, (k) => { e.STL.ax(V(P.x, 1.5, P.z), UP, 3.4 * (0.55 + 0.45 * easeOut(Math.min(1, k * 3))), 1.0 * (1 - 0.55 * k), tail(k, 0.15), 1 - k); });
+  const fl = e.lentoFloor?.find((x) => !x.busy);
+  if (fl) { fl.busy = true; e.live(0.7, (k) => fl.set({ x: P.x, z: P.z, r: 0.3 + 1.9 * easeOut(k), gap: 0.13, n: 3, w: 0.05 + 0.04 * k, a: 1.1 * (k < 0.08 ? k / 0.08 : tail(k, 0.3)) }), 0, () => { fl.busy = false; fl.visible = false; }); }
+  e.ring(c, 2.2, 0.25, 0.3, { w: 0.1, a: 1, pal: "lento", ease: (x) => x * (2 - x) });
+  e.ring(c, 0.3, 1.9, 0.35, { w: 0.09, a: 1, pal: "lento", delay: 0.25 });
+  e.ring(c, 0.3, 1.3, 0.3, { w: 0.07, a: 0.8, pal: "lento", delay: 0.33 });
+  e.blast(c, 1.5, dir);
   e.tempo(fig, false, 1.4);
   // Its buttons stopped: the notes round it hang still for a while, then drop.
-  e.freeze(fig, 8, { hold: 0.85, life: 1.6 });
+  e.freeze(fig, 10, { hold: 0.85, life: 1.6 });
   e.stream(1.6, 26, () => { const a = rand(0, TAU); K.P.emit(fig.position.x + Math.cos(a) * 0.5, 0.15, fig.position.z + Math.sin(a) * 0.5, { spd: 0.5, vy: 0.2, col: C2.slateHot, col2: C2.slate, size: 0.16, life: 0.7, drag: 2, grav: 1 }); }, 0.15);
-  if (bump) e.bump(fig); else K.hop(0.16);
+  if (bump) e.bump(fig); else K.hop(0.2);
 }
 // The wave in flight, shared by the three takes: the floor wash and sheets, notes streaming in it, light shed off the
 // crest; the enemies struck as the crest passes them.
@@ -824,7 +940,7 @@ const rtRelease = (e, s, extra) => {
 const rtTake = (o) => take({
   ...o, slot: "X", loop: 3.0, wide: true,
   cam: { pos: [0.3, 7.4, 8.9], look: [0.1, 0.7, -0.2], wide: [0, 13, 11.5], wideLook: [0, 0.4, -2.2] },
-  setup(e) { this.foe2 = K.hold(K.figure(0x7d6a5c, 0xff4d3d)); this.wave = makeWave(o.waveOpts); o.setupMore?.call(this, e); },
+  setup(e) { this.foe2 = K.hold(K.figure(0x7d6a5c, 0xff4d3d)); this.wave = makeWave(o.waveOpts); e.lentoFloor = [0, 1].map(() => staveDisc(2.6, { pal: LENTO, solid: true })); o.setupMore?.call(this, e); },
   place(e) { K.foe.position.copy(RT_FOE); this.foe2.position.copy(RT_FOE2); K.face(K.foe, K.HOME); K.face(this.foe2, K.HOME); K.face(K.hero, V(0, 0, -9)); K.ally.visible = false; this.wave.visible = false; o.placeMore?.call(this, e); },
   play(e, t, dt, ev) {
     if (ev(RT_T0)) { const self = this;
@@ -866,20 +982,22 @@ const ritardando = {
       this.score = new THREE.Mesh(new THREE.PlaneGeometry(WAVE.half * 2.1, Lr).rotateX(-Math.PI / 2).translate(0, 0, Lr / 2),
         K.timed(K.mat(LOCAL_VERT, SCORE_FRAG, { uL: { value: Lr }, uHalf: { value: WAVE.half }, uK: { value: 0 }, uA: { value: 0 }, uFront: { value: -99 } }, { pal: PAL })));
       this.score.renderOrder = 2; K.under(this.score, 0.5); this.score.visible = false; K.hold(this.score); this.written = [];
+      this.disc = staveDisc(3.4);
     },
-    placeMore() { this.score.visible = false; this.written = []; },
+    placeMore() { this.score.visible = false; this.written = []; this.disc.visible = false; },
     cast(e, s, k, dt) {
-      // The music written out first: the stave unrolls ahead of him, 13 m and the wave's width, notes set on its lines.
-      const h = K.hand(K.hero, HAND_Y), ee = easeOut(k), sc = this.score, dir = e.aimDir(s);
+      // On him, A's conductor: the stave spinning in round him, notes spiralling in to the raised hands.
+      rtCastConductor.call(this, e, s, k, dt);
+      // Ahead, the music written out: the stave unrolls 13 m and the wave's width, notes set on its lines.
+      const h = K.hand(K.hero, HAND_Y), sc = this.score, dir = e.aimDir(s);
       sc.visible = true; sc.position.set(h.x, 0.05, h.z); sc.rotation.y = Math.atan2(dir.x, dir.z);
       sc.material.uniforms.uK.value = easeOut3(k); sc.material.uniforms.uA.value = 0.5 + 0.7 * k; sc.material.uniforms.uFront.value = -99;
-      e.G.bb(h, 1.4 + 1.6 * ee, 0.7, 0.4 * k); e.GR.bb(h, 0.4 + 0.6 * ee, 1, ee); e.gather(s, h, dt, 50);
       const reach = easeOut3(k) * (WAVE.range + 0.5);
       while ((this.written.length + 1) * 0.75 < reach) { const z = (this.written.length + 1) * 0.75, line = Math.floor(rand(0, 5)), x = (line - 2) * 0.38 * WAVE.half;
         this.written.push({ p: h.clone().setY(0.32).addScaledVector(dir, z).addScaledVector(V(-dir.z, 0, dir.x), -x), z, cell: [G.eighth, G.pair, G.sixteenth, G.head][Math.floor(rand(0, 4))], born: K.time, played: false }); }
       this.drawWritten(e);
     },
-    release() { this.score.material.uniforms.uK.value = 1; },
+    release() { this.score.material.uniforms.uK.value = 1; this.disc.visible = false; },
     fly(e, s, head, d) {
       this.score.material.uniforms.uFront.value = d + 0.6;
       for (const w of this.written) if (!w.played && w.z <= d + 0.8) { w.played = true; e.fling(w.p, s.dir.clone().multiplyScalar(rand(19, 24)).add(V(0, rand(1, 2.2), 0)), 0.36, 0.55, { cell: w.cell, g: 1, drag: 1.4, flash: 1 }); }
@@ -913,11 +1031,23 @@ const ritardando = {
 };
 for (const t of Object.values(ritardando)) t.parts = "Волна: меш пола (серп, гребень, линии стана, энергия — шейдер) с тёмной подложкой и изогнутые листы звука (шейдер: пять волнистых линий, поднимающийся fbm), всё сделано один раз и двигается. Ноты — инстансы из атласа, частицы — общее облако. Попадание: кольца lento, полоса стана, «замёрзшие» ноты в цвете lento.";
 
-// ---------- the order on the page: the approved Note first, then the rest of the kit, Note's B and C last ----------
+// ---------- the page: the approved Note, then the take the owner chose for each button, reworked by the ballot ----------
+// (round 1 chose Aria B, Flutter A, Allegro A, Tacet A, Fork A and Ritardando B with A's wind-up; the rest are kept in
+// this file to come back to, not shown.)
+Object.assign(aria.choir, { name: "Aria «Хор»", short: "Aria", key: "ПКМ · Aria" });
+Object.assign(flutter.wings, { name: "Flutter / Sforzando «Крылья»", short: "Flutter", key: "Пробел · Flutter, Shift+Пробел · Sforzando",
+  neu: "Правка: крылья — две пары (передние и задние, задние машут с отставанием), левая и правая зеркальны и бьют вместе; с кончиков передних крыльев тянутся две линии света, по дуге прыжка — мягкий штрих, живут 0,45 с. Приземление: вспышка, двойная волна по полу до 3 м и haste на нём и на друге — вариант выбирается внизу («Haste»): 1 — салатовая полоса стана вверх по ногам, кольца у пояса и на полу; 2 — две салатовые ленты вьются вверх вокруг тела; 3 — три акцента › вспыхивают на полу по ходу движения, штрихи сдувает с ног назад. Sforzando: замах 0,1 с — крылья рывком раскрываются, акцент › у груди, кольца по полу сходятся; взлёт — ударная волна, двенадцать акцентов наружу, враг отлетает на 4 м." });
+Object.assign(allegro.run, { name: "Allegro «Пассаж»", short: "Allegro", key: "Q · Allegro",
+  neu: "Над головой вспышка и кольцо, к другу за 0,16 с пролетает пассаж из пяти нот; с друга осколками слетает lento, вспышка, haste (вариант внизу, тот же, что у Flutter). Щит 2 с — оболочка выбирается внизу («Щит»): 1 — клетка стана: пять колец-линий по широте и три больших круга, которые вращаются вокруг друга, самой оболочки почти нет; 2 — грани: самоцвет из света, яркие рёбра, каждая грань светится чуть по-своему, по нему скользит блик, медленно вращается; 3 — волны звука: от макушки вниз по оболочке бегут кольца, кожа видна только там, где они проходят. Внутри кружат три ноты; при появлении оболочка вспыхивает." });
+Object.assign(tacet.rest, { name: "Tacet «Пауза»", short: "Tacet", key: "E · Tacet" });
+Object.assign(fork.hum, { name: "Fork «Гул»", short: "Fork", key: "R · Fork (Камертон)",
+  neu: "Правка: волны толще и с мягкими краями (кольца гула каждые 0,5 с, волна при установке и ударная волна звонка). После звонка Камертон дрожит и раскачивается, затухая, все 1,5 с, пока в него нельзя позвонить снова; вместе с ним гаснет бусина между зубцами и расходятся маленькие кольца звука каждые 0,3 с — видно, когда он снова готов." });
+Object.assign(ritardando.river, { name: "Ritardando «Поток нот»", short: "Ritardando", key: "X · Ritardando",
+  neu: "Правка: замах 0,6 с — на самом Трилле дирижёр из варианта A (стан в кольце раскручивается и сжимается вокруг него, ноты по спирали слетаются к рукам, над головой растёт ядро), а впереди, как в B, на 13 м разворачивается нотный стан с нотами. Волна играет записанное, река нот. Попадание ярче: сильная вспышка, большое свечение lento, столб света lento сквозь врага, тройное кольцо стана lento по полу, три кольца в воздухе, взрыв искр больше, десять нот замирают и падают." });
 const T = K.kits.trill.takes;
-const { eighth, fork: noteB, accent: noteC } = T;
+const { eighth } = T;
 for (const k of Object.keys(T)) delete T[k];
-Object.assign(T, { eighth }, { ariaA: aria.chord, ariaB: aria.choir, flutterA: flutter.wings, flutterB: flutter.trill, allegroA: allegro.run, allegroB: allegro.gliss,
-  tacetA: tacet.rest, tacetB: tacet.fermata, forkA: fork.hum, forkB: fork.carousel, ultA: ritardando.crest, ultB: ritardando.river, ultC: ritardando.beats }, { fork: noteB, accent: noteC });
-K.kits.trill.note = "Правка по отзыву: мелких жёлтых искр больше нет (канифольные точки, пыль, золотые искры лечения, салатовые искры haste), горячие ядра и вспышки — от слоновой кости к сирени, искры взрывов — сиреневые; ударные волны тоньше и прозрачнее и не одинаковые: резкий передний край и мягкий хвост, кольцо неровное по яркости, тонкое в начале и шире к концу, задние кольца шире и бледнее; линии стана тоже разной толщины. Внизу — «Твой выбор»: отметь вариант на каждую кнопку, сохраняется само. Язык Трилла утверждён по Note (вариант A): музыка, сыгранная быстро — ноты из глянцевого чёрно-фиолетового хитина с канифольным светом, нотный стан, кольца звука, маленькие взрывы магии; фиолетовый тёплый, горячие тона — канифоль и слоновая кость. То, что он делает с кулдаунами, — цветом статуса (lento #5c7a99 на враге, tempo #b06bff на друге, обычное смешивание); haste — салатовый #c6f36b, щит — слоновая кость с сиренью. Здесь — остальной кит, по два варианта на кнопку (три на ульт); варианты отличаются прежде всего замахом и моментом срабатывания. Персонажи и Камертон — заглушки. Note B и C — в конце, для сравнения.";
+Object.assign(T, { eighth, aria: aria.choir, flutter: flutter.wings, allegro: allegro.run, tacet: tacet.rest, fork: fork.hum, ult: ritardando.river });
+K.kits.trill.knobs = KNOBS;
+K.kits.trill.note = "Раунд 2, по твоему выбору: на каждую кнопку один вариант, переделанный по комментариям. Haste и щит — по три варианта, переключаются внизу в «Твой выбор» и сразу видны во Flutter и Allegro. Язык Трилла утверждён по Note (вариант A): ноты из глянцевого чёрно-фиолетового хитина, нотный стан, кольца звука, маленькие взрывы магии, сирень и слоновая кость; то, что он делает с кулдаунами, — цветом статуса (lento #5c7a99 на враге, tempo #b06bff на друге), haste — салатовый #c6f36b, щит — слоновая кость с сиренью. Персонажи и Камертон — заглушки.";
 })();

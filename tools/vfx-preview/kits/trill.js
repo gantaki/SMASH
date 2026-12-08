@@ -202,12 +202,12 @@ function strip(frag, w, gain, extra = {}, pal = PAL) {
 // ---------- floor and wall: rings of sound, the stave stamped ----------
 // Up to four rings travelling together (uK the first one's radius, uGap behind it), in a unit disc; uStaff stamps five
 // lines across the middle (on a wall: the stave printed where the note struck).
-const SOUND_FRAG = `uniform float uK,uA,uN,uGap,uW,uStaff,uRot,uRA; ${PALU} varying vec3 vL; ${NOISE}
+const SOUND_FRAG = `uniform float uK,uA,uN,uGap,uW,uStaff,uRot,uRA,uSoft; ${PALU} varying vec3 vL; ${NOISE}
 void main(){ vec2 p=vL.xz; float r=length(p); float v=0.0;
   float ang=atan(p.y,p.x);
   for(int i=0;i<4;i++){ float fi=float(i); if(fi>=uN) break; float rk=uK-fi*uGap; if(rk<=0.01) continue;
     float w=uW*(0.55+0.9*rk)*(1.0+fi*0.45); float d=r-rk;
-    float edge=d>0.0?exp(-pow(d/(w*0.45),2.0)):exp(-pow(d/(w*1.5),2.0))*0.55+exp(-pow(d/(w*0.35),2.0))*0.45;
+    float edge=d>0.0?exp(-pow(d/(w*mix(0.45,1.1,uSoft)),2.0)):exp(-pow(d/(w*1.5),2.0))*mix(0.55,0.8,uSoft)+exp(-pow(d/(w*0.35),2.0))*mix(0.45,0.2,uSoft);
     float un=0.62+0.38*noise(vec3(cos(ang)*2.2+fi*3.1,sin(ang)*2.2,fi*1.7+uRot));
     v+=edge*un*(1.0-fi*0.3)*(1.0-0.45*rk)*smoothstep(1.0,0.8,rk); }
   float st=0.0; for(int i=0;i<5;i++){ float y0=(float(i)-2.0)*0.13; st+=exp(-pow((p.y-y0)/0.022,2.0)); }
@@ -271,10 +271,11 @@ function engine(style) {
     e.live(life, (k) => set.bb(p, size * (0.55 + 0.6 * easeOut(Math.min(1, k * 2.5))), a * tail(k, 0) ** 1.2, hot * (1 - k)), delay);
   };
   // Rings of sound on the floor (takes B and C only; made per use, they are not the chosen take).
-  e.floor = (x, z, { r0 = 0.3, r1 = 1.5, n = 1, gap = 0.3, w = 0.09, dur = 0.45, a = 1.2, inward = false, staff = 0 } = {}) => {
+  // soft: 0 a sharp front and a soft tail (a shock), 1 soft on both sides (a hum).
+  e.floor = (x, z, { r0 = 0.3, r1 = 1.5, n = 1, gap = 0.3, w = 0.09, dur = 0.45, a = 1.2, inward = false, staff = 0, soft = 0 } = {}) => {
     w *= 0.55 * rand(0.8, 1.2); a *= 0.62 * rand(0.85, 1.1);
     const S = Math.max(r0, r1) + (inward ? gap * n : 0) + 0.4;
-    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: n }, uGap: { value: (inward ? -gap : gap) / S }, uW: { value: w / S }, uStaff: { value: staff }, uRot: { value: rand(0, 9) }, uRA: { value: 1 } }, { pal: PAL });
+    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: n }, uGap: { value: (inward ? -gap : gap) / S }, uW: { value: w / S }, uStaff: { value: staff }, uRot: { value: rand(0, 9) }, uRA: { value: 1 }, uSoft: { value: soft } }, { pal: PAL });
     K.under(m, 0.35); m.position.set(x, 0.05, z); m.scale.setScalar(S);
     K.fade(m, dur, (k) => { const u = m.material.uniforms, q = easeOut(k); u.uK.value = (inward ? r1 + (r0 - r1) * q : r0 + (r1 - r0) * q) / S; u.uA.value = a * (k < 0.1 ? k / 0.1 : (1 - (k - 0.1) / 0.9) ** 1.2); });
   };
@@ -282,7 +283,7 @@ function engine(style) {
   // and the stave, which stays for dur. Made once (a pool of three), never per hit.
   const WALL_R = 1.5;
   const prints = objects(() => { const g = new THREE.Group();
-    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: 1 }, uGap: { value: 0.2 }, uW: { value: 0.05 }, uStaff: { value: 0 }, uRot: { value: 0 }, uRA: { value: 1 } }, { pal: PAL });
+    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: 1 }, uGap: { value: 0.2 }, uW: { value: 0.05 }, uStaff: { value: 0 }, uRot: { value: 0 }, uRA: { value: 1 }, uSoft: { value: 0 } }, { pal: PAL });
     K.under(m, 0.4); m.rotation.x = Math.PI / 2; m.position.y = 0; m.scale.setScalar(WALL_R); g.add(m); g.m = m; return g; }, 3);
   e.onWall = (p, n, { r0 = 0.15, r1 = 1.1, rings = 1, gap = 0.25, w = 0.07, dur = 0.5, grow = dur, a = 1.3, staff = 0 } = {}) => {
     const x = prints.take(); if (!x) return; const g = x.o, u = g.m.material.uniforms, S = WALL_R;
