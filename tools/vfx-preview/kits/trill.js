@@ -15,13 +15,15 @@ const BODY = "#4b2f7a";
 const PAL = { hot: "#fff6ea", yel: "#d9c4ff", main: "#9b5cff", deep: "#4a22a8", dark: "#140a26" };
 // The rosin of his bow and the rose gold of his metal: the hot cores and the sparks.
 const ROSIN = { hot: "#fffaf0", main: "#f3e2a8", deep: "#c98f6b", dark: "#2a1a10" };
+// The hot cores and blooms (e.GR): ivory going to lilac, so nothing round a flash reads as a yellow spark.
+const IVORY = { hot: "#fffaf6", main: "#f1e6fb", deep: "#b896e6", dark: "#24163a" };
 // The statuses the Note puts on (content: statuses.ts, their colours): lento on an enemy, tempo on a friend. What the
 // Note leaves round a body it struck is in the status's colour, so the player reads what happened to its buttons.
 const LENTO = { hot: "#dce7f2", yel: "#8eabc8", main: "#5c7a99", deep: "#2f465f", dark: "#0e1620" };
 const TEMPO = { hot: "#f4e8ff", yel: "#c99bff", main: "#b06bff", deep: "#6a2fc4", dark: "#1a0b30" };
 const PALS = { own: PAL, lento: LENTO, tempo: TEMPO };
 // Particle colours, converted once.
-const RGB = { hot: K.rgb(PAL.hot), main: K.rgb(PAL.main), rosinHot: K.rgb(ROSIN.hot), rosinDeep: K.rgb(ROSIN.deep), dust: K.rgb("#d8c8a6"), dustDeep: K.rgb("#8f7f66"),
+const RGB = { hot: K.rgb(PAL.hot), lilac: K.rgb(PAL.yel), main: K.rgb(PAL.main), rosinHot: K.rgb(ROSIN.hot), rosinDeep: K.rgb(ROSIN.deep), dust: K.rgb("#d8c8a6"), dustDeep: K.rgb("#8f7f66"),
   lentoHot: K.rgb(LENTO.hot), lento: K.rgb(LENTO.main), tempoHot: K.rgb(TEMPO.hot), tempo: K.rgb(TEMPO.main) };
 // 1 until `from`, then easing out to 0 at 1: how everything here fades (no linear cut at the end of a life).
 const tail = (k, from = 0.5) => { const x = clamp01((k - from) / (1 - from)); return 1 - x * x * (3 - 2 * x); };
@@ -102,9 +104,10 @@ void main(){ vec2 q=(vUv-0.5)*2.0; float r2=dot(q,q);
 // floor, where additive light burns to white).
 const RING_FRAG = `uniform float uGain,uSolid; ${PALU} ${VARY} ${NOISE}
 void main(){ vec2 q=(vUv-0.5)*2.0; float r=length(q);
-  float line=exp(-pow((r-0.86)/max(vE,0.01),2.0)); float fill=smoothstep(0.86,0.2,r)*0.08;
+  float d=(r-0.86)/max(vE,0.01); float un=0.65+0.35*noise(vec3(q*2.6,vE*40.0));
+  float line=(exp(-d*d)*0.5+exp(-d*d/9.0)*0.3+exp(-d*d/36.0)*0.12)*un; float fill=smoothstep(0.86,0.2,r)*0.03;
   float v=(line+fill)*vA;
-  if(uSolid>0.5){ gl_FragColor=vec4(mix(uMid,uYel,line*0.5),clamp(line*vA*uGain,0.0,1.0)); }
+  if(uSolid>0.5){ gl_FragColor=vec4(mix(uMid,uYel,line),clamp(line*vA*uGain*1.3,0.0,1.0)); }
   else gl_FragColor=vec4(palCol(v*1.2+vT*0.4)*v*uGain,1.0);
   ${END}`;
 // The note as drawn (normal blend); vT flashes it to hot.
@@ -199,15 +202,20 @@ function strip(frag, w, gain, extra = {}, pal = PAL) {
 
 // ---------- floor and wall: rings of sound, the stave stamped ----------
 // Up to four rings travelling together (uK the first one's radius, uGap behind it), in a unit disc; uStaff stamps five
-// lines across the middle (on a wall: the stave printed where the note struck).
-const SOUND_FRAG = `uniform float uK,uA,uN,uGap,uW,uStaff,uRot,uRA; ${PALU} varying vec3 vL; ${NOISE}
+// lines across the middle (no take stamps it any more: the owner asked for no print on a wall).
+const SOUND_FRAG = `uniform float uK,uA,uN,uGap,uW,uStaff,uRot,uRA,uSoft; ${PALU} varying vec3 vL; ${NOISE}
 void main(){ vec2 p=vL.xz; float r=length(p); float v=0.0;
+  float ang=atan(p.y,p.x);
   for(int i=0;i<4;i++){ float fi=float(i); if(fi>=uN) break; float rk=uK-fi*uGap; if(rk<=0.01) continue;
-    v+=exp(-pow((r-rk)/uW,2.0))*(1.0-fi*0.22)*smoothstep(1.0,0.8,rk); }
+    float w=uW*(0.55+0.9*rk)*(1.0+fi*0.45); float d=r-rk;
+    float edge=d>0.0?exp(-pow(d/(w*mix(0.45,1.1,uSoft)),2.0)):exp(-pow(d/(w*1.5),2.0))*mix(0.55,0.8,uSoft)+exp(-pow(d/(w*0.35),2.0))*mix(0.45,0.2,uSoft);
+    float un=0.62+0.38*noise(vec3(cos(ang)*2.2+fi*3.1,sin(ang)*2.2,fi*1.7+uRot));
+    float halo=exp(-pow(d/(w*3.5),2.0))*0.3;
+    v+=(edge*0.8+halo)*un*(1.0-fi*0.3)*(1.0-0.45*rk)*smoothstep(1.0,0.8,rk); }
   float st=0.0; for(int i=0;i<5;i++){ float y0=(float(i)-2.0)*0.13; st+=exp(-pow((p.y-y0)/0.022,2.0)); }
   st*=smoothstep(0.85,0.2,abs(p.x))*smoothstep(0.45,0.25,abs(p.y))*uStaff;
   v=(v*uRA+st)*uA;
-  gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(v*1.2)*smoothstep(0.02,0.2,v),1.0);
+  gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(min(v,0.8)*1.05)*smoothstep(0.02,0.2,v),1.0);
   ${END}`;
 
 // ---------- the engine: shots, and everything short-lived they leave ----------
@@ -217,9 +225,9 @@ function engine(style) {
   const e = { style };
   // One instanced set per kind of part and per palette; a set with nothing to draw this frame is not drawn at all.
   const glow = (pal, gain = 1.5, order = 6) => quads(BB_VERT, GLOW_FRAG, 128, { gain, order, pal });
-  e.G = glow(PAL); e.GR = glow(ROSIN, 1.6, 7);
+  e.G = glow(PAL); e.GR = glow(IVORY, 1.6, 7);
   e.GS = { own: e.G, lento: glow(LENTO, 1.9), tempo: glow(TEMPO, 1.6) };
-  e.RG = Object.fromEntries(Object.entries(PALS).map(([k, pal]) => [k, quads(BB_VERT, RING_FRAG, 64, { gain: k === "own" ? 1.4 : 1.1, order: 5, pal, solid: k !== "own" })]));
+  e.RG = Object.fromEntries(Object.entries(PALS).map(([k, pal]) => [k, quads(BB_VERT, RING_FRAG, 64, { gain: k === "own" ? 1.25 : 1.0, order: 5, pal, solid: k !== "own" })]));
   e.ST = quads(AX_VERT, STREAK_FRAG, 64, { gain: 1.6, order: 4 });
   e.CH = quads(FLAT_VERT, CHEV_FRAG, 96, { gain: 1.15, order: 8 });
   // Notes: his own are drawn as painted; a status's notes take its colours (uRemap: the drawing's light mapped onto
@@ -256,7 +264,7 @@ function engine(style) {
   };
   // A ring of sound in the air, facing the camera: from r0 to r1 (m) in life seconds; w its line's width in m.
   e.ring = (p, r0, r1, life, { w = 0.05, a = 0.9, hot = 0.2, delay = 0, ease = easeOut, pal = "own" } = {}) => {
-    p = p.clone(); const set = e.RG[pal];
+    p = p.clone(); const set = e.RG[pal]; w *= 0.5 * rand(0.8, 1.2); a *= 0.62;
     e.live(life, (k) => { const r = r0 + (r1 - r0) * ease(k); set.bb(p, r * 2 / 0.86, a * (k < 0.12 ? 0.4 + 5 * k : tail(k, 0.12) ** 1.2), hot, 0, w / r); }, delay);
   };
   // A glow that blooms and goes.
@@ -265,18 +273,20 @@ function engine(style) {
     e.live(life, (k) => set.bb(p, size * (0.55 + 0.6 * easeOut(Math.min(1, k * 2.5))), a * tail(k, 0) ** 1.2, hot * (1 - k)), delay);
   };
   // Rings of sound on the floor (takes B and C only; made per use, they are not the chosen take).
-  e.floor = (x, z, { r0 = 0.3, r1 = 1.5, n = 1, gap = 0.3, w = 0.09, dur = 0.45, a = 1.2, inward = false, staff = 0 } = {}) => {
+  // soft: 0 a sharp front and a soft tail (a shock), 1 soft on both sides (a hum).
+  e.floor = (x, z, { r0 = 0.3, r1 = 1.5, n = 1, gap = 0.3, w = 0.09, dur = 0.45, a = 1.2, inward = false, staff = 0, soft = 0 } = {}) => {
+    w *= 0.55 * rand(0.8, 1.2); a *= 0.62 * rand(0.85, 1.1);
     const S = Math.max(r0, r1) + (inward ? gap * n : 0) + 0.4;
-    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: n }, uGap: { value: (inward ? -gap : gap) / S }, uW: { value: w / S }, uStaff: { value: staff }, uRot: { value: 0 }, uRA: { value: 1 } }, { pal: PAL });
-    K.under(m, 0.5); m.position.set(x, 0.05, z); m.scale.setScalar(S);
+    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: n }, uGap: { value: (inward ? -gap : gap) / S }, uW: { value: w / S }, uStaff: { value: staff }, uRot: { value: rand(0, 9) }, uRA: { value: 1 }, uSoft: { value: soft } }, { pal: PAL });
+    K.under(m, 0.16); m.position.set(x, 0.05, z); m.scale.setScalar(S);
     K.fade(m, dur, (k) => { const u = m.material.uniforms, q = easeOut(k); u.uK.value = (inward ? r1 + (r0 - r1) * q : r0 + (r1 - r0) * q) / S; u.uA.value = a * (k < 0.1 ? k / 0.1 : (1 - (k - 0.1) / 0.9) ** 1.2); });
   };
   // The print on a wall's face where a note struck (n: its outward normal): a ring that runs out in `grow` s and goes,
   // and the stave, which stays for dur. Made once (a pool of three), never per hit.
   const WALL_R = 1.5;
   const prints = objects(() => { const g = new THREE.Group();
-    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: 1 }, uGap: { value: 0.2 }, uW: { value: 0.05 }, uStaff: { value: 0 }, uRot: { value: 0 }, uRA: { value: 1 } }, { pal: PAL });
-    K.under(m, 0.4); m.rotation.x = Math.PI / 2; m.position.y = 0; m.scale.setScalar(WALL_R); g.add(m); g.m = m; return g; }, 3);
+    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: 1 }, uGap: { value: 0.2 }, uW: { value: 0.05 }, uStaff: { value: 0 }, uRot: { value: 0 }, uRA: { value: 1 }, uSoft: { value: 0 } }, { pal: PAL });
+    K.under(m, 0.2); m.rotation.x = Math.PI / 2; m.position.y = 0; m.scale.setScalar(WALL_R); g.add(m); g.m = m; return g; }, 3);
   e.onWall = (p, n, { r0 = 0.15, r1 = 1.1, rings = 1, gap = 0.25, w = 0.07, dur = 0.5, grow = dur, a = 1.3, staff = 0 } = {}) => {
     const x = prints.take(); if (!x) return; const g = x.o, u = g.m.material.uniforms, S = WALL_R;
     u.uN.value = rings; u.uGap.value = gap / S; u.uW.value = w / S;
@@ -284,23 +294,21 @@ function engine(style) {
     e.live(dur, (k) => { const kr = Math.min(1, (k * dur) / grow); u.uK.value = (r0 + (r1 - r0) * easeOut(kr)) / S; u.uRA.value = (1 - kr) ** 0.8;
       u.uA.value = a * (k < 0.08 ? k / 0.08 : tail(k, 0.08) ** 1.2); u.uStaff.value = staff * (k < 0.1 ? k / 0.1 : 1) * (S / 1.2); }, 0, () => prints.give(x));
   };
-  e.motes = (p, o) => K.P.emit(p.x, p.y, p.z, { col: RGB.rosinHot, col2: RGB.rosinDeep, size: 0.14, life: 0.35, drag: 3, ...o });
-  e.dust = (p, n = 10) => K.P.emit(p.x, p.y, p.z, { n, spd: 3, vy: 1.2, up: 0.4, col: RGB.dust, col2: RGB.dustDeep, size: 0.22, life: 0.8, drag: 2.5, grav: 3 });
+  // Motes only in a colour asked for (lilac, slate, lime): the small rosin specks read as yellow sparks, so there are
+  // none, and no dust either.
+  e.motes = (p, o) => { if (o?.col) K.P.emit(p.x, p.y, p.z, { size: 0.14, life: 0.35, drag: 3, ...o }); };
+  e.dust = () => {};
   // Particles at a steady rate (per second, not per frame): the same on any screen's frame rate.
   e.stream = (life, rate, emit, delay = 0) => { let acc = 0; e.live(life, (k, age, dt) => { acc += rate * dt; while (acc >= 1) { acc -= 1; emit(k); } }, delay); };
-  // A small burst of magic where a note strikes: quick sparks streaking out (lilac and rosin) that slow and fade, a
-  // spray of the particle cloud, a few motes that hang and fade, s its scale. Light only, no smoke.
+  // A small burst of magic where a note strikes: quick lilac sparks streaking out that slow and fade and a spray of the
+  // particle cloud, s its scale. Light only, no smoke.
   e.blast = (p, s = 1, away = null) => {
     for (let i = 0; i < Math.round(9 * s); i++) {
       const v = V(rand(-1, 1), rand(-0.4, 1), rand(-1, 1)).normalize().multiplyScalar(rand(5, 9) * s); if (away) v.addScaledVector(away, rand(1, 3));
-      const q = p.clone(), len = rand(0.22, 0.36) * s, life = rand(0.32, 0.48), rosin = Math.random() < 0.4;
-      e.live(life, (k, age, dt) => { v.multiplyScalar(Math.exp(-6 * dt)); q.addScaledVector(v, dt); e.ST.ax(q, v, len * (1 - 0.6 * k), 0.12 * s, tail(k, 0.15) ** 1.5, rosin ? 0.9 : 0.3); });
+      const q = p.clone(), len = rand(0.22, 0.36) * s, life = rand(0.32, 0.48), heat = rand(0.2, 0.5);
+      e.live(life, (k, age, dt) => { v.multiplyScalar(Math.exp(-6 * dt)); q.addScaledVector(v, dt); e.ST.ax(q, v, len * (1 - 0.6 * k), 0.12 * s, tail(k, 0.15) ** 1.5, heat); });
     }
-    K.P.emit(p.x, p.y, p.z, { n: Math.round(18 * s), spd: 7 * s, vy: 0.6, up: 0.5, col: RGB.hot, col2: RGB.main, size: 0.13, life: 0.6, drag: 5 });
-    for (let i = 0; i < Math.round(5 * s); i++) {
-      const q = p.clone().add(V(rand(-0.35, 0.35), rand(-0.2, 0.4), rand(-0.35, 0.35)).multiplyScalar(s)), b = rand(0.7, 1), sz = rand(0.14, 0.22);
-      e.live(rand(0.7, 0.9), (k, age, dt) => { q.y += 0.45 * dt; e.GR.bb(q, sz * (k < 0.15 ? 0.5 + 3.3 * k : 1 - 0.3 * (k - 0.15)), b * tail(k, 0.25), 0.6 * (1 - k)); }, rand(0.02, 0.08));
-    }
+    K.P.emit(p.x, p.y, p.z, { n: Math.round(10 * s), spd: 7 * s, vy: 0.6, up: 0.5, col: RGB.lilac, col2: RGB.main, size: 0.13, life: 0.5, drag: 5 });
   };
   // Along a body, the time the Note moved on its buttons, in the colour of the status: a thin band of the stave round
   // it, sliding down an enemy (lento: its cooldowns weighed down) or up a friend (tempo: hurried along), with motes
@@ -308,9 +316,9 @@ function engine(style) {
   const bandGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.42, 32, 1, true);
   const bands = Object.fromEntries(["lento", "tempo"].map((k) => [k, objects(() => { const b = new THREE.Mesh(bandGeo,
     K.mat(K.GLSL.LOCAL_VERT, BAND_FRAG, { uA: { value: 0 } }, { side: THREE.DoubleSide, pal: PALS[k], additive: false })); b.material.uniforms.uGain.value = 0.95; b.renderOrder = 5; return b; }, 3)]));
-  e.tempo = (fig, up) => {
+  e.tempo = (fig, up, life = 0.7) => {
     const key = up ? "tempo" : "lento", x = bands[key].take(), y0 = up ? 0.35 : 1.75, y1 = up ? 1.85 : 0.3;
-    if (x) { const b = x.o; e.live(0.7, (k) => { b.position.set(fig.position.x, y0 + (y1 - y0) * easeOut(Math.min(1, k * 1.4)), fig.position.z); b.scale.set(1 - 0.12 * k, 1, 1 - 0.12 * k);
+    if (x) { const b = x.o; e.live(life, (k) => { b.position.set(fig.position.x, y0 + (y1 - y0) * easeOut(Math.min(1, k * 1.4)), fig.position.z); b.scale.set(1 - 0.12 * k, 1, 1 - 0.12 * k);
       b.material.uniforms.uA.value = (k < 0.12 ? k / 0.12 : 1) * tail(k, 0.3); }, 0, () => bands[key].give(x)); }
     const c0 = up ? RGB.tempoHot : RGB.lentoHot, c1 = up ? RGB.tempo : RGB.lento;
     e.stream(0.5, 70, () => { const a = rand(0, TAU), r = rand(0.45, 0.6);
@@ -325,17 +333,20 @@ function engine(style) {
   const aimAt = (s) => { const h = K.hand(s.fig, HAND_Y); return V(s.target.x - h.x, 0, s.target.z - h.z).normalize(); };
   e.aimDir = aimAt;
   e.reset = () => { for (const s of shots) for (const tr of s.trails ?? []) tr.pool.give(tr.m); shots = []; for (const l of lives) l.done?.(); lives = []; };
-  e.step = (t, dt) => {
-    for (const q of all) q.begin();
+  // began: the caller has already begun the frame (e.beginAll) and drawn into the sets itself before stepping.
+  e.beginAll = () => { for (const q of all) q.begin(); };
+  e.step = (t, dt, began = false) => {
+    if (!began) for (const q of all) q.begin();
     for (const s of shots) {
       if (s.done || t < s.t0) continue;
-      const tc = t - s.t0;
-      if (tc < NOTE.cast) { style.cast(e, s, tc / NOTE.cast, dt); continue; }
-      if (!s.p0) { s.p0 = K.hand(s.fig, HAND_Y); s.dir = aimAt(s); s.L = Math.min(NOTE.range, s.reach(s.p0, s.dir)); s.tr = s.t0 + NOTE.cast; s.trails = []; style.release(e, s); }
-      const d = (t - s.tr) * NOTE.spd;
+      // A shot may carry its own numbers and style (the kit's other shots: Tacet, Ritardando); the Note's by default.
+      const tc = t - s.t0, st = s.style ?? style, CAST = s.cast ?? NOTE.cast;
+      if (tc < CAST) { st.cast(e, s, tc / CAST, dt); continue; }
+      if (!s.p0) { s.p0 = K.hand(s.fig, s.handY ?? HAND_Y); s.dir = aimAt(s); s.L = Math.min(s.range ?? NOTE.range, s.reach(s.p0, s.dir)); s.tr = s.t0 + CAST; s.trails = []; st.release(e, s); }
+      const d = (t - s.tr) * (s.spd ?? NOTE.spd);
       if (s.tEnd === undefined) {
-        if (d < s.L) { style.fly(e, s, _head.copy(s.p0).addScaledVector(s.dir, d), d, dt); continue; }
-        s.tEnd = t; s.hit = s.p0.clone().addScaledVector(s.dir, s.L); style.end(e, s);
+        if (d < s.L) { st.fly(e, s, _head.copy(s.p0).addScaledVector(s.dir, d), d, dt); continue; }
+        s.tEnd = t; s.hit = s.p0.clone().addScaledVector(s.dir, s.L); st.end(e, s);
       }
       // Its trails drawn back into where it stopped.
       const k = (t - s.tEnd) / 0.13;
@@ -448,7 +459,7 @@ const eighth = {
     } else if (s.kind === "wall") {
       const n = wallNormal();
       e.pop(h, 1.8, 0.22, { rosin: true });
-      e.onWall(h, n, { r0: 0.2, r1: 0.95, rings: 1, dur: 0.9, grow: 0.22, staff: 1 });
+      e.onWall(h, n, { r0: 0.2, r1: 1.0, rings: 1, dur: 0.45, grow: 0.3 });
       e.blast(h, 0.8, n);
       for (let i = 0; i < 4; i++) {
         const v = n.clone().multiplyScalar(rand(1.8, 3.2)).add(V(rand(-1.2, 1.2), rand(1.4, 2.6), rand(-1.2, 1.2)));
@@ -608,13 +619,18 @@ const take = (style, o) => (() => {
   };
 })();
 
+// The rest of his kit (trill_kit.js) is built from the same parts.
+K.trillLib = { quads, strip, engine, tail, chest, wallNormal, makeWall, VARY, AX_VERT, FLAT_VERT, BB_VERT, GLOW_FRAG, RING_FRAG, NOTE_FRAG, NOTE_GLOW_FRAG,
+  STREAK_FRAG, CHEV_FRAG, STRIP_VERT, STAFF_FRAG, STREAK_STRIP, BEAM_STRIP, SOUND_FRAG, BAND_FRAG, SHAPES, tinted,
+  PAL, ROSIN, LENTO, TEMPO, PALS, RGB, BODY, NOTE, HAND_Y, eighth };
+
 K.kit("trill", {
   name: "Trill", body: BODY, pal: PAL,
   note: "Язык Трилла утверждён по варианту A: музыка, сыгранная быстро. Ноты (восьмая и пара) из глянцевого чёрно-фиолетового хитина с канифольным светом, нотный стан, кольца звука, маленькие взрывы магии. Его цвета: фиолетовый #9b5cff, глубокий #4a22a8, сирень #d9c4ff, тёплая слоновая кость #fff6ea; канифоль #f3e2a8 → розовое золото #c98f6b для горячих ядер и искр. Рядом с холодным фиолетовым Джаны его фиолетовый тёплый, формы круглые и ритмичные. То, что он делает с кулдаунами, рисуется цветом статуса: время добавлено врагу — lento #5c7a99, время снято с союзника — tempo #b06bff (обычное смешивание: аддитивный бледный цвет на светлом полу выгорает в белый). На полу под телом ничего; всё гаснет плавно. Варианты B и C оставлены для сравнения.",
   takes: {
     eighth: take(eighth, {
       letter: "A", name: "Note · A «Восьмая» (утверждён)", short: "A · Восьмая",
-      neu: "Утверждён (стиль и палитра всего кита). Замах: в руке из искр собирается восьмая (глянцевый чёрно-фиолетовый хитин, канифольный свет по краю). Выпуск: вспышка канифоли, тонкое кольцо, две полупрозрачные ноты отлетают назад, вниз осыпается канифольная пыль. Полёт: восьмая покачивается, за ней раскрывается нотный стан; каждые 1,5 м слетает маленькая полупрозрачная нота случайного размера и всплывает. Враг: вспышка канифоли, быстрое кольцо (0,2 с) и мини-взрыв магии; кольцо, ноты, полоса стана по телу (вниз) и оседающие искры в цвете lento (#5c7a99): его кулдауны отяжелели на 0,25 с. Стена: стан отпечатывается на камне, кольцо расходится за 0,22 с, мини-взрыв, ноты отскакивают и падают. Союзник: кольцо, полоса стана по телу (вверх), искры и три ноты в цвете tempo (#b06bff): его кулдауны ускорены. Кругов на полу нет. Всё гаснет плавно, жизни нот и частиц на 0,2–0,4 с дольше.",
+      neu: "Утверждён (стиль и палитра всего кита). Замах: в руке из искр собирается восьмая (глянцевый чёрно-фиолетовый хитин, канифольный свет по краю). Выпуск: вспышка канифоли, тонкое кольцо, две полупрозрачные ноты отлетают назад, вниз осыпается канифольная пыль. Полёт: восьмая покачивается, за ней раскрывается нотный стан; каждые 1,5 м слетает маленькая полупрозрачная нота случайного размера и всплывает. Враг: вспышка канифоли, быстрое кольцо (0,2 с) и мини-взрыв магии; кольцо, ноты, полоса стана по телу (вниз) и оседающие искры в цвете lento (#5c7a99): его кулдауны отяжелели на 0,25 с. Стена: по камню расходится мягкое кольцо звука (0,3 с), отпечатка стана нет, мини-взрыв, ноты отскакивают и падают. Союзник: кольцо, полоса стана по телу (вверх), искры и три ноты в цвете tempo (#b06bff): его кулдауны ускорены. Кругов на полу нет. Всё гаснет плавно, жизни нот и частиц на 0,2–0,4 с дольше.",
       parts: "Ноты: два рисунка (♪, ♫) на холсте 256², инстанс-билборды (тело — обычное смешивание, свечение — аддитивное). Стан: полоса-шейдер на выстрел. Кольца: инстанс-билборды и пол/стена с тёмной подложкой.",
       cost: "Лёгкий: каждая часть одного вида и цвета — один инстанс-вызов (пустые не рисуются); обе ноты в одном атласе 512×256; полосы, отпечатки на стене и следы — в пулах, создаются один раз; частицы — в общем облаке, с постоянной скоростью в секунду. На попадание не создаётся ни одного меша, материала или текстуры: в превью 13 программ, 31 геометрия и 3 текстуры держатся неизменными круг за кругом.",
       summary: "Летит сама нота ♪, за ней раскрывается нотный стан; попадание рассыпает ноты",

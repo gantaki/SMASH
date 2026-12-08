@@ -50,7 +50,7 @@ import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
 import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineFx } from "./SpineFx.ts";
-import { codeOn } from "./vfx/codeEffects.ts";
+import { codeOn, shellOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
 import { finishPrograms, keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
 import { keptPrograms, stageRenderer } from "./stage.ts";
@@ -821,6 +821,7 @@ export class GameView {
         champ.setVeil(this.veilLook(u));
         const thrown = companionOf(state, u);
         champ.stowed = !!thrown && onField(thrown);
+        champ.shellDrawn = !!shellOn(state, u);
         // A fake-out is a stance the other team is not shown.
         champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.heldPose(state, u), time, dt);
       } else if (twin) this.drawDouble(state, u, twin, time, dt);

@@ -71,12 +71,22 @@ export function toon(color: THREE.ColorRepresentation, map: THREE.Texture | null
 }
 
 /**
+ * A glowing material's emissive map, kept while a hit flash has taken it off. Not in `userData`: a clone copies
+ * `userData` through JSON, which turns a texture into a plain object (and reads its picture back from the GPU); put
+ * back as the emissive map, that object threw in the renderer every frame, and nothing after the model was drawn.
+ */
+const glows = new WeakMap<THREE.Material, THREE.Texture>();
+export const glowMap = (m: THREE.Material): THREE.Texture | undefined => glows.get(m);
+
+/**
  * A copy of a toon material (a champion's model is cloned for each view, characters.ts). A clone does not carry the
  * original's `onBeforeCompile`, so the copy has sudden death's mark put back on (and only that: such a copy has never
  * had the flat ambient, and the champions are drawn as they look with the hemisphere's).
  */
 export function toonCopy(m: THREE.Material): THREE.Material {
   const c = m.clone();
+  const glow = glows.get(m);
+  if (glow) glows.set(c, glow);
   return c instanceof THREE.MeshToonMaterial ? zonePatch(c, "toon-hemi", true) : c;
 }
 
@@ -100,11 +110,11 @@ export function toonFrom(m: THREE.Material): THREE.MeshToonMaterial {
   const t = toon(s.color ?? 0xffffff, s.map ?? null);
   t.name = m.name;
   // A glowing part (the Lantern Moth's abdomen and eye-spots) comes as an emissive map: it stays lit in the bands'
-  // shadow. Kept in userData too, so a hit flash can take it off and put it back (Units.ts).
+  // shadow. Kept aside too (`glowMap`), so a hit flash can take it off and put it back (Units.ts).
   if (s.emissiveMap) {
     t.emissiveMap = s.emissiveMap;
     t.emissive.copy(s.emissive);
-    t.userData.glow = s.emissiveMap;
+    glows.set(t, s.emissiveMap);
   }
   return t;
 }

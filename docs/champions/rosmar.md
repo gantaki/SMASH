@@ -100,7 +100,15 @@ The model is `assets/characters/haul.glb` (pipeline: [`MODELS.md`](../MODELS.md)
 with side and rear flippers, a hat, an open vest and the harpoon in his right fist. The Harpoon and Keelhaul are
 telegraphed by the wind-up (he rears back, the harpoon swelling in his fist); the harpoon cut from his model
 (`assets/characters/haul_harpoon.glb`) flies point first on a chain of dark-iron links (`vfx/haul/HarpoonChain.ts`).
-When the Gaff's next thrust hooks, the slot and the harpoon in his fist glow. Belly Slide leaves a wet
-streak that dries into puddles and Blubber shakes water off him (`vfx/haul/BellySlide.ts`, `vfx/haul/Blubber.ts`;
-water is drawn as a liquid, never as dust). The Anchor is a placeholder model. He has a portrait, a tile and painted ability icons; no sounds or
+Every Gaff thrust is a soft straight smear along the blow, no cone on the floor, and where it lands a small pale
+blink with a fan of short streaks off the body; when the next thrust hooks, the slot
+and the harpoon in his fist glow, and the hook bursts a jet of seawater off the point, lands bright and drags the body
+over a wet streak (`vfx/haul/Gaff.ts`). Belly Slide leaves a wet streak that dries into puddles and Blubber shakes water
+off him (`vfx/haul/BellySlide.ts`, `vfx/haul/Blubber.ts`; water is drawn as a liquid, never as dust). Tangle is a bola:
+two iron weights whirling on a hemp line that coil round the legs and lie either side of the body while it is grounded
+(`vfx/haul/Bola.ts`). The Anchor is whirled on the harpoon's chain, then scores a groove behind it with sparks, clangs
+on whom it strikes (a little water off them) and dents the floor where it lies; the groove goes from its start to its
+end in a second (`vfx/haul/AnchorThrow.ts`). Heave-Ho opens a slowly turning whirlpool under him while he spins the
+catch, collapses it into a ring of foam when he throws, and the catch bursts water where it slams
+(`vfx/haul/Whirlpool.ts`). The Anchor is a placeholder model. He has a portrait, a tile and painted ability icons; no sounds or
 voice of his own. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).

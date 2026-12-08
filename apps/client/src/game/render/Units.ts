@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { STATUSES, getChampion, lanternMoth, moon, votive, type Ability, type AbilitySlot, type Champion } from "@smash/content";
+import { STATUSES, getChampion, lanternMoth, moon, tuningFork, votive, type Ability, type AbilitySlot, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
@@ -12,14 +12,16 @@ import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { CounterShell } from "./counterShell.ts";
 import { CandleFlames } from "./candleFlames.ts";
+import { DOOM_CANDLE, candleFlame, candleTall } from "./doomCandle.ts";
 import { GlyphRing } from "./glyphRing.ts";
-import { addInk, inkMaterial, toon, toonCopy } from "./toon.ts";
+import { addInk, glowMap, inkMaterial, toon, toonCopy } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
 import type { Particles } from "./Particles.ts";
 import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
 import { Ragdoll, collapse, type DeadBody, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { installShedMask, type ShedMask } from "./quillShed.ts";
+import { FORK_BEAD, FORK_HEIGHT, stakeArcHeight } from "./thrown.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { WispBody } from "./vfx/Wisp.ts";
 import { ANCHOR_SCALE, STAND_Y, anchorLay, anchorOrigin, type AnchorLine } from "./anchorLay.ts";
@@ -33,18 +35,12 @@ export interface Pose {
 const FLASH_TIME = 0.12;
 /** How high a floating champion hangs above the ground. */
 const HOVER_HEIGHT = 0.9;
-/** A thrown stake's arc: how high it goes over its middle, by how far it is thrown (m), at most. */
-const STAKE_ARC = { base: 0.6, perMeter: 0.3, max: 3 };
-/**
- * Trill's Fork on the field: the model he holds (`trill_fork`, cut from his own by extract_prop.py), stood on its ball,
- * this tall (half as tall again as in his hand, to read as a thing to shoot at from above). The bead of light sits
- * between its prongs, this share of the way up.
- */
+/** Trill's Fork on the field (its height and bead: thrown.ts). */
 const FORK_PROP = "trill_fork";
-const FORK_HEIGHT = 1.7;
 /** And this much thicker across than it is long, prongs and stem: from above, at its full height, it read as a wire. */
 const FORK_GIRTH = 1.4;
-const FORK_BEAD = 0.72;
+/** A rung Fork's shake (rad, rad/s), dying away as this power of what is left of its lock (the owner's take «Гул»). */
+const FORK_SHAKE = { sway: 0.05, swayRate: 31, tip: 0.03, tipRate: 27, fade: 1.6 };
 /** How high a perched champion sits (status `perch`): about the top of a wall. */
 const PERCH_HEIGHT = 1.5;
 /** A champion held overhead by another (a grab): how high it is lifted, how fast it comes up, how fast it turns. */
@@ -172,11 +168,6 @@ const DUST_A = rgb("#cbb89a");
 const DUST_B = rgb("#5a4a35");
 const MARK_A = rgb("#f1ecff");
 const MARK_B = rgb("#8f73ff");
-/**
- * A doom's candle over the head: where it stands, how tall it is when new and when burnt down, and its flame (her own,
- * candleFlames.ts) drawn this many times the size of hers, and what a feed adds to that.
- */
-const CANDLE = { y: 2.72, tall: 0.5, stub: 0.1, flame: 0.8, fed: 0.3 };
 /** The flame a doom's candle and her Votives burn in: her Hex Candle's, as the candles on her model do. */
 const WICK_FLAME = getChampion("wick").abilities.secondary?.color ?? "#ffb347";
 /** A candle of unit height standing on its base (scaled to what is left of it). */
@@ -1369,6 +1360,10 @@ export class ChampionView {
   /** Its wick (moved up as the candle burns down) and the flame on it. */
   private readonly candleWick = new THREE.Object3D();
   private readonly candleFlame: CandleFlames;
+  /** How far a new candle has grown in (eased 0..1 from its delay below 0; reset while there is none). */
+  private candleIn = 0;
+  /** The doom's time left last frame (a rise means a new one). */
+  private candleTime = 0;
   /** How far it is lifted overhead by a champion who grabbed it (0..1, smoothed). */
   private carry = 0;
   /** It held a catch overhead last frame (its weapon arm is up). */
@@ -1385,6 +1380,8 @@ export class ChampionView {
 
   /** Its kit draws its own shield in code (vfx/FlameShield.ts). */
   private readonly shieldDrawn: boolean;
+  /** Its shield drawn by the module of whoever gave it (a `shell`, Allegro's): no bubble. Set by GameView. */
+  shellDrawn = false;
   /** A guard its own code effect draws (Blubber's water) gets no bubble either. */
   private readonly guardDrawn: boolean;
 
@@ -1398,7 +1395,7 @@ export class ChampionView {
     this.body.scale.setScalar(BODY_SCALE);
     this.root.add(this.body);
     this.candle.add(this.candleWax, this.candleWick);
-    this.candle.position.y = CANDLE.y;
+    this.candle.position.y = DOOM_CANDLE.y;
     this.candle.visible = false;
     this.root.add(this.candle);
     this.candleFlame = CandleFlames.on([this.candleWick], WICK_FLAME, this.candle);
@@ -1955,12 +1952,17 @@ export class ChampionView {
     // A doom is a candle over the head for all to see: it burns down with the doom's time, and what it was fed shows in its flame.
     const doom = u.dead ? undefined : statusOf(u, "doom");
     this.candle.visible = !!doom;
+    // Lit, it grows up out of the wax her shot threw up into it (vfx/wick/Doom.ts), after that wax arrives.
+    // A new doom (none before, or one put on afresh: its time went up) starts growing again.
+    const fresh = !doom || doom.time > this.candleTime;
+    this.candleTime = doom?.time ?? 0;
+    this.candleIn = (fresh ? -DOOM_CANDLE.growDelay / DOOM_CANDLE.grow : this.candleIn) + (doom ? dt / DOOM_CANDLE.grow : 0);
     if (doom) {
-      const left = doom.total > 0 ? Math.max(0, Math.min(1, doom.time / doom.total)) : 0;
-      const tall = CANDLE.stub + (CANDLE.tall - CANDLE.stub) * left;
+      const grown = Math.max(0.001, 1 - (1 - Math.min(1, Math.max(0, this.candleIn))) ** 2);
+      const tall = candleTall(doom) * grown;
       this.candleWax.scale.y = tall;
       this.candleWick.position.y = tall;
-      this.candleFlame.setSize(CANDLE.flame + CANDLE.fed * (doom.fed ?? 0));
+      this.candleFlame.setSize(candleFlame(doom.fed ?? 0));
     }
     this.candleFlame.update(time, dt, !!doom, VEIL_OPACITY[this.veilLook]);
 
@@ -1970,8 +1972,8 @@ export class ChampionView {
     this.counterShell?.update(countering, counter ? counter.time : (u.fakeOut?.time ?? 0), this.root.position.y, time, dt, VEIL_OPACITY[this.veilLook]);
     // (A puddle has no bubble round it: its tag says IMMUNE, and there is nothing standing to guard.)
     const invulnerable = (!!u.brace || hasStatus(u, "invulnerable")) && !u.melt;
-    // A shield its own code effect draws (Flame Shield's shell of heat) gets no bubble on top.
-    const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn;
+    // A shield its own code effect draws (Flame Shield's shell of heat), or its giver's (Allegro's), gets no bubble on top.
+    const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn && !this.shellDrawn;
     // A bubble closed on it (status `bubble`) is drawn as one, in that status's colour.
     const bubbled = hasStatus(u, "bubble");
     const guarded = (shielded || (statusStrength(u, "guard") > 0 && !this.guardDrawn) || invulnerable || bubbled) && !u.dead;
@@ -2147,6 +2149,9 @@ export class CompanionView {
   /** A stake in flight: what turns it end over end, and where it was thrown from (seen first), for its arc. */
   private spinner?: THREE.Group;
   private thrownFrom: { x: number; z: number } | null = null;
+  /** A Fork's last pulse (view time) and the lock it left, to shake it while it cannot be rung again. */
+  private rungAt = -Infinity;
+  private lastLock = 0;
 
   /** `kind` is the companion's id in content: it picks the model. */
   constructor(
@@ -2657,7 +2662,7 @@ export class CompanionView {
         const glow = 0.8 + 0.5 * k + Math.sin(time * 7 + this.seed) * 0.06;
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) {
-          const map = m.userData.glow as THREE.Texture | undefined;
+          const map = glowMap(m);
           if (map && (m.emissiveMap === null) !== flashing) {
             m.emissiveMap = flashing ? null : map;
             m.needsUpdate = true;
@@ -2820,11 +2825,20 @@ export class CompanionView {
         const total = from ? Math.hypot(c.tx - from.x, c.tz - from.z) : 0;
         const left = Math.hypot(c.tx - pose.x, c.tz - pose.z);
         const p = from && total > 0.05 ? Math.min(1, Math.max(0, 1 - left / total)) : 1;
-        const high = Math.min(STAKE_ARC.max, STAKE_ARC.base + STAKE_ARC.perMeter * total);
+        const high = stakeArcHeight(total);
         this.body.position.y = 4 * high * p * (1 - p);
         // It stands turned as it flew (it never turns of itself).
         if (from && total > 0.05) this.body.rotation.y = Math.atan2(c.tx - from.x, c.tz - from.z);
         this.spinner.rotation.x = (1 - p) * Math.PI * 2;
+        // Rung: it shivers and sways, dying away over the time before it can be rung again (its pulse's cooldown), by
+        // the view's clock (the lock steps by ticks).
+        if (c.ringLock > this.lastLock + 1e-3) this.rungAt = time;
+        this.lastLock = c.ringLock;
+        const again = tuningFork.command.kind === "fork" ? tuningFork.command.pulse.cooldown : 0;
+        const r = time - this.rungAt;
+        const fade = !thrown && again > 0 && r < again ? (1 - r / again) ** FORK_SHAKE.fade : 0;
+        this.spinner.rotation.z = FORK_SHAKE.sway * Math.sin(r * FORK_SHAKE.swayRate) * fade;
+        this.spinner.rotation.x += FORK_SHAKE.tip * Math.cos(r * FORK_SHAKE.tipRate) * fade;
       } else {
         this.spin = thrown ? this.spin + dt * 12 : 0;
         this.body.rotation.x = this.spin;
@@ -2914,7 +2928,7 @@ export class CompanionView {
       const total = Math.hypot(c.tx - from.x, c.tz - from.z);
       const left = Math.hypot(c.tx - pose.x, c.tz - pose.z);
       const p = total > 0.05 ? Math.min(1, Math.max(0, 1 - left / total)) : 1;
-      const high = Math.min(STAKE_ARC.max, STAKE_ARC.base + STAKE_ARC.perMeter * total);
+      const high = stakeArcHeight(total);
       this.body.position.y = STAKE_MIDDLE + 4 * high * p * (1 - p);
       if (total > 0.05) this.body.rotation.y = Math.atan2(c.tx - from.x, c.tz - from.z);
       this.spinner.rotation.x = (1 - p) * Math.PI * 2;

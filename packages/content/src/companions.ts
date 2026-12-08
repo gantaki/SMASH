@@ -431,6 +431,8 @@ export const tuningFork: CompanionDef = {
     // His kit's shove beside Sforzando: rung by a Note or by Flutter coming down beside it, and never twice in a row.
     pulse: { radius: 3, onHit: { damage: 8, knockback: { distance: 3, duration: 0.2 } }, cooldown: 1.5, cratePush: 7 },
   },
+  // Its throw, its hum's rings of tempo, its pulse (render/vfx/trill/Fork.ts); its model and shake are Units.ts's.
+  vfx: { code: "trill_fork" },
   color: "#c9a8ff",
 };
 
@@ -466,5 +468,8 @@ export const anchor: CompanionDef = {
   },
   // Iron: while it lies it is as hard as the arena's own walls.
   cover: { body: "hard" },
+  // Whirled on his chain, a groove scored behind it as it goes, a clang on whom it strikes, a dent where it lies
+  // (vfx/haul/AnchorThrow.ts).
+  vfx: { code: "haul_anchor" },
   color: "#8fb3c9",
 };
