@@ -35,13 +35,18 @@ the slam" in [MECHANICS.md](../MECHANICS.md)). It is a wall for him: his Draglin
 beside it is off a wall, and a Pounce aimed within 1 m of it comes down on its top. Broken or gone while he sits on it,
 he drops (a landing).
 
-**The perch.** Up on a wall he cannot walk; shoves, pulls and drags do not take hold, and zones and ground strikes do
-not reach him. Shots and melee blows do, and from a perch on stone or concrete he sees both sides. He perches on the
-floor beside the wall, his body touching it, drawn lifted to its top: a wall still stops a shot fired at him from its
-far side. Every other button works up there (the Spray or a stake from the wall; a struck Backflip vaults off it), and
+**The perch.** He sits **on top** of what he perches on: on a wall's ridge, nearest to where he came up, on a post's
+top, at its drawn height (on the arena wall, which has no top, beside it). Up there he cannot walk; shoves, pulls and
+drags do not take hold, and zones and ground strikes do not reach him. Shots and melee blows do, from either side: a
+shot headed for him is not stopped by the wall under him, at any angle, while one aimed beside him is, and so is
+an ally's shot lined up through him. **He is above
+the walls**: he sees over every one within his reach (19 m), and his side with him, and every enemy within its reach
+sees him over them too. He leaps off it any way, over the wall to its far side as well; his own line flies over the
+wall under him. He comes down (LMB, the time running out, hard control) to the spot beside it he came up from.
+Every other button works up there (the Spray or a stake from the wall; a struck Backflip vaults off it), and
 LMB lets go instead of striking. He comes down when the 1.5 s run out, when he lets go (LMB) or leaps (each a landing),
 when what he sits on goes, and when hard control takes hold: anything that forbids both his buttons and his strike (a
-stun, a sleep, a fear, a lure, a frog) knocks him off beside the wall, and **that fall is no landing**. A root, a
+stun, a sleep, a fear, a lure, a frog) knocks him down beside the wall, and **that fall is no landing**. A root, a
 ground, a silence or a disarm alone does not knock him off. Damage does not end the perch.
 
 **Combos the kit is built around**: Dragline to a wall near them, Pounce off it (9 m, a stun, then the heavy strike);
@@ -62,8 +67,8 @@ telegraph under his feet.
 
 ## Open
 
-- Can a perch of 1.5 s be read and answered (a tag, a lifted model and a ring on the floor for now)? His perch is drawn
-  beside the wall rather than on it: to look at with people.
+- Can a perch of 1.5 s be read and answered (a tag, the model on the wall's top and a ring on the floor for now)?
+- Seeing and being seen over the walls from a perch is not in the Dragline's text, which is at its length limit.
 - Is Wallrunner (a 9 m leap with a stun for a quarter of the bar) too much reach for an assassin?
 - Does a 0.7 s stun on a Space with no wind-up break "hard control on telegraphed buttons" (it is earned by a wall,
   and the perch announces it)?

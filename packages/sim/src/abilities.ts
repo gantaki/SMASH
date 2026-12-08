@@ -33,7 +33,7 @@ import {
   targetPos,
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
-import { bigGulp, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
+import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
 import type { Ctx } from "./context.ts";
 import type { DenyReason } from "./events.ts";
@@ -695,6 +695,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     if (a.takeoff) takeOff(ctx, u, a.takeoff, a.id);
     u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, ...(off ? { offWall: true } : {}), ...(top ? { onto: top.id } : {}) };
     u.mvx = u.mvz = 0;
+    // Allies close by ride along in its mouth (LeapAbility.hitch).
+    if (a.hitch) hitch(ctx, u, a);
     // A second press is open from now (LeapAbility.recast).
     if (a.recast) u.recast = { slot, time: a.recast.window };
   },

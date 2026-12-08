@@ -726,10 +726,14 @@ describe("a basic attack", () => {
       const r = a as { onHit?: OnHit; kindled?: { onHit: OnHit } };
       return [r.onHit, r.kindled?.onHit].filter((h): h is OnHit => !!h);
     };
+    // The owner's calls, each with why (docs/GAME_DESIGN.md §3): a slow too short to stick a fight to its target.
+    const EXCEPTIONS: Record<string, string> = { "gulp.spitball": "spit sticks for a moment: a fading 40% for 0.3 s, gone before the next one" };
     for (const c of playableChampions) {
       const a = c.abilities.primary!;
-      for (const v of [a, ...(a.ex ? [a.ex] : [])])
+      for (const v of [a, ...(a.ex ? [a.ex] : [])]) {
+        if (EXCEPTIONS[v.id]) continue;
         for (const h of plain(v)) expect(h.status?.some((s) => s.id === "slow") ?? false, v.id).toBe(false);
+      }
     }
   });
 });
