@@ -389,7 +389,7 @@ export class GameView {
       .load()
       .catch((err) => console.warn("Spine effects failed to load; falling back to particles", err))
       // What loaded compiles and uploads now, not on the first effect played.
-      .then(() => (this.disposed ? undefined : this.spine.warm(this.renderer, this.camera, scene)));
+      .then(() => (this.disposed ? undefined : this.spine.warm(this.renderer, this.camera, scene, this.alive)));
 
     this.applySettings();
     this.unsubscribe = settings.subscribe(() => this.applySettings());
