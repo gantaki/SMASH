@@ -571,6 +571,9 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   u.mirrors = dec(u.mirrors, dt);
   // A fake-out that nothing struck runs out.
   if (u.fakeOut && (u.fakeOut.time -= dt) <= 0) u.fakeOut = null;
+  // Back in full after a way out with frames after it (ImmaterialSpec.after). (Half a tick of slack: 0.3 s is not a
+  // whole number of ticks in floating point.)
+  if (u.reappear && (u.reappear.time -= dt) <= TICK_DT / 2) u.reappear = null;
   runDownStatuses(ctx, u);
   // A line on its own companion: let go of, or swung round at the end of the latch (CompanionInteraction `fling`).
   updateYank(ctx, u, (owner, pet, spec, slot, ex) => ripCompanion(ctx, owner, pet, spec, slot, ex));

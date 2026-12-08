@@ -26,13 +26,16 @@ function splitStep(c: CompanionUnit): { spec: ImmaterialSpec; time: number } | u
   return splitSteps.get(c.def);
 }
 
+/** What a unit's frames are cut from right now: an ability's phase, or (`after`) the time after a wind-up's way. */
+export type ImmaterialPhase = ImmaterialSpec["phase"] | "after";
+
 /**
  * The phase whose frames the unit is in right now, or null when it can be hit: `windup` (fading out over a blink's or
- * a switch's wind-up) or `travel` (a leap's arc, a dash, a slide). Only a champion has frames, and a double stepping
- * out of it; a leap a jump pad or an ally throws it into has none (it is no ability of its own), and neither has a
- * counter's vault.
+ * a switch's wind-up), `travel` (a leap's arc, a dash, a slide) or `after` (coming back after a blink with frames after
+ * it, ImmaterialSpec.after). Only a champion has frames, and a double stepping out of it; a leap a jump pad or an ally
+ * throws it into has none (it is no ability of its own), and neither has a counter's vault.
  */
-export function immaterialPhase(u: Unit): ImmaterialSpec["phase"] | null {
+export function immaterialPhase(u: Unit): ImmaterialPhase | null {
   if (u.dead || u.inside >= 0) return null;
   if (u.kind === "companion") {
     // A double stepping apart from its owner (the `double` command's `split`) has the owner's frames of that step:
@@ -59,6 +62,9 @@ export function immaterialPhase(u: Unit): ImmaterialSpec["phase"] | null {
     const elapsed = S.carried ? S.total : S.total - S.time;
     if (framed(S.slot, "travel", elapsed, elapsed + S.time)) return "travel";
   }
+  // Coming back after a blink (ImmaterialSpec.after): its time is held on the champion, not on an action.
+  const back = u.reappear ? abilityOf(u, u.reappear.slot) : undefined;
+  if (back && immaterialOf(back)?.after) return "after";
   return null;
 }
 

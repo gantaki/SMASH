@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { BOT_DIFFICULTIES, defaultTuning, playableChampions, rules, surfaces, type BotDifficulty, type SurfaceKind, type Tuning } from "@smash/content";
+import { BOT_DIFFICULTIES, defaultTuning, dummy, playableChampions, rules, surfaces, type BotDifficulty, type SurfaceKind, type Tuning } from "@smash/content";
 import type { TrainingCommand } from "@smash/sim";
 import type { RangeCommand, TrainingStats } from "../game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "../game/render/feel.ts";
@@ -17,6 +17,11 @@ interface Props {
   /** The range's opponent: the dummy (null) or a bot to spar with. Changing it restarts the range. */
   sparring: { champion: string; difficulty: BotDifficulty } | null;
   onSparring(next: { champion: string; difficulty: BotDifficulty } | null): void;
+  /** A dummy on the player's side too, to try heals, shields and shots that pass an ally. Changing it restarts the range. */
+  allyDummy: boolean;
+  onAllyDummy(on: boolean): void;
+  /** Play another champion: the range restarts with it, its tuning, kit table and switches kept. */
+  onChampion(id: string): void;
   onCommand(cmd: RangeCommand): void;
   onTuning(t: Partial<Tuning>): void;
   onFeel(f: Partial<ViewFeel>): void;
@@ -156,7 +161,10 @@ const LAB_OBJECTS: { name: string; color: string; text: string; vars?: Vars }[] 
   },
 ];
 
-const COMMANDS: { key: number; label: string; hint: string; cmd: RangeCommand["t"]; on?: (s: TrainingStats) => boolean }[] = [
+/** How far the dummy's shot reaches: it shoots at the player only that close. */
+const DUMMY_REACH = dummy.abilities.primary?.kind === "projectile" ? dummy.abilities.primary.range : 0;
+
+const COMMANDS: { key: number; label: string; hint: string; vars?: Vars; cmd: RangeCommand["t"]; on?: (s: TrainingStats) => boolean }[] = [
   { key: 1, label: tKey("No CD"), hint: tKey("Every button but the basic attack ready again right away (LMB keeps its cooldown, and Tala's drum still reloads), on or off"), cmd: "toggleFreeCooldowns", on: (s) => s.freeCooldowns },
   { key: 2, label: tKey("Full energy"), hint: tKey("The energy bar always full: ultimates and EX whenever you like, on or off"), cmd: "toggleFreeEnergy", on: (s) => s.freeEnergy },
   { key: 3, label: tKey("Strafe"), hint: tKey("The dummy walks from side to side"), cmd: "toggleDummyMove", on: (s) => s.dummyMoves },
@@ -164,6 +172,7 @@ const COMMANDS: { key: number; label: string; hint: string; cmd: RangeCommand["t
   { key: 5, label: tKey("Reset arena"), hint: tKey("Put the arena back as it was: crates, barrels, walls"), cmd: "resetArena" },
   { key: 6, label: tKey("Lab"), hint: tKey("The mechanics lab (floor surfaces, bumpers, portals) or the arena"), cmd: "toggleLab", on: (s) => s.lab },
   { key: 7, label: tKey("LMB reach"), hint: tKey("Basic attacks drawn on the floor (the wind-up and the reach of the blow), as no fight draws them, on or off"), cmd: "toggleBasicTelegraphs", on: (s) => s.basicTelegraphs },
+  { key: 8, label: tKey("Shoots"), hint: tKey("The dummy shoots at you whenever you are within its reach ({{range}} m): a slow shot to learn to step out of"), vars: { range: DUMMY_REACH }, cmd: "toggleDummyAttack", on: (s) => s.dummyAttacks },
 ];
 
 /** The panel's own layout (open tab, folded), remembered in this browser. The values themselves are not. */
@@ -196,7 +205,7 @@ const saveLayout = (layout: Layout) => {
 const SAME = 1e-9;
 
 /** Practice range: dummy and arena commands, and live tuning of the sim and the camera by category. */
-export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparring, onCommand, onTuning, onFeel, kit, onKit }: Props) {
+export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparring, allyDummy, onAllyDummy, onChampion, onCommand, onTuning, onFeel, kit, onKit }: Props) {
   const [layout, setLayout] = useState(loadLayout);
   const [copied, setCopied] = useState(false);
   useEffect(() => saveLayout(layout), [layout]);
@@ -372,9 +381,9 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
             {COMMANDS.map((c) => (
               <button
                 key={c.key}
-                title={t(c.hint)}
-                // Only the dummy strafes: a sparring bot walks where it likes.
-                disabled={c.cmd === "toggleDummyMove" && !!sparring}
+                title={t(c.hint, c.vars)}
+                // Only the dummy strafes and shoots on command: a sparring bot walks where it likes and fights back.
+                disabled={(c.cmd === "toggleDummyMove" || c.cmd === "toggleDummyAttack") && !!sparring}
                 aria-pressed={c.on ? c.on(stats) : undefined}
                 onClick={(e) => (onCommand({ t: c.cmd } as RangeCommand), blur(e))}
               >
@@ -382,6 +391,22 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
                 {t(c.label)}
               </button>
             ))}
+          </div>
+          <div className="tp-foe" title={t("The champion you play (the range restarts with it, its settings kept)")}>
+            <span className="tp-label">{t("You")}</span>
+            <select
+              value={champion}
+              onChange={(e) => {
+                onChampion(e.currentTarget.value);
+                e.currentTarget.blur();
+              }}
+            >
+              {playableChampions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="tp-foe" title={t("Who stands across: the dummy, or a bot that fights back (the range restarts)")}>
             <span className="tp-label">{t("Opponent")}</span>
@@ -409,6 +434,16 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
                 ))}
               </div>
             )}
+          </div>
+          <div className="tp-foe" title={t("A dummy on your side too: for heals, shields and what passes through an ally (the range restarts)")}>
+            <span className="tp-label">{t("Ally")}</span>
+            <div className="tp-seg">
+              {([false, true] as const).map((on) => (
+                <button key={String(on)} aria-pressed={allyDummy === on} onClick={(e) => (on !== allyDummy && onAllyDummy(on), blur(e))}>
+                  {on ? t("Dummy") : t("None")}
+                </button>
+              ))}
+            </div>
           </div>
           <nav className="tp-tabs" role="tablist">
             {[...TABS, { id: "kit" as const, label: tKey("Kit") }, ...(stats.lab ? [{ id: "lab" as const, label: tKey("Lab") }] : [])].map((tb) => (

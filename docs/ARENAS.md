@@ -82,6 +82,9 @@ look ([ADR 0006](adr/0006-fog-of-war.md)).
 - **Sight is cut by** what is tall: concrete, stone, hedges, raised walls, stakes (nobody inside a Colosseum is seen
   from outside). Wood barriers, spiked walls, crates, the orb and the arena wall are seen over. The fog an arena starts
   with is the fog it ends with; a raised wall hides only while it stands.
+- **Above the walls, nothing cuts it**: a unit under a status that is `overWalls` (Atrax up on a perch) sees
+  everything within its reach, walls or not (and its side with it), and is seen over the walls by every enemy eye
+  within reach.
 - **Hidden**: the enemy's model, the bars and the status over its head, and the off-screen arrow. A mark in its colour
   fades where it was last seen. **Not hidden**: its health in its frame at the side of the screen
   (`GAME_DESIGN.md` "Readability rules"): the frame says how the round stands, not where anyone is.

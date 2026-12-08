@@ -677,11 +677,10 @@ export class GameView {
    */
   private heldPose(state: MatchState, u: ChampionUnit): Pose {
     const p = this.pose(u);
-    // Perched on a stake: drawn crouched on its flat top, not hanging at its side where the sim holds him.
+    // Perched on something: drawn crouched on its top, where the sim holds him (perch.ts topOf), at its drawn height.
     const on = u.perch?.kind === "obstacle" ? state.obstacles.find((o) => o.id === u.perch!.id) : undefined;
     const champ = this.champs.get(u.id);
-    if (champ) champ.perchTop = on?.kind === "stake" ? STAKE_TOP : null;
-    if (on?.kind === "stake") return { ...p, x: on.x, z: on.z };
+    if (champ) champ.perchTop = on ? OBSTACLE_HEIGHT[on.kind] : null;
     // A leap coming down on a stake (the sim's `leap.onto`): the sim sets him beside it; drawn, it ends on its top.
     const L = u.leap;
     const onto = L?.onto !== undefined ? state.obstacles.find((o) => o.id === L.onto && o.alive) : undefined;
@@ -1117,13 +1116,14 @@ export class GameView {
   /**
    * How see-through a champion that is drawn at all is (the fog hides it when it is out of sight): veiled, see-through
    * for its own side and a shimmer for an enemy close by; in its immaterial frames (ADR 0047), faded out over a blink's
-   * wind-up and see-through on a dash, for both sides. A leap shows its frames by being up in the air.
+   * wind-up, see-through on a dash and as it comes back after a blink with frames after it, for both sides. A leap shows
+   * its frames by being up in the air.
    */
   private veilLook(u: ChampionUnit): VeilLook {
     if (u.dead) return "none";
     const veil: VeilLook = !hasStatus(u, "veil") ? "none" : u.team === this.viewerTeam ? "ghost" : "shimmer";
     const phase = immaterialPhase(u);
-    const frames: VeilLook = phase === "windup" ? "gone" : phase === "travel" && !u.leap ? "ghost" : "none";
+    const frames: VeilLook = phase === "windup" ? "gone" : (phase === "travel" && !u.leap) || phase === "after" ? "ghost" : "none";
     return fainterLook(veil, frames);
   }
 

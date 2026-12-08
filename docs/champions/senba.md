@@ -16,14 +16,14 @@ arm's length: one shove, no blast around her, 185 health.
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Paper Dart | Projectile. Through a gate it flies on from the other ring; its range keeps counting | Wind-up 0.3 s (move ×0.1), 30 m/s, 11 m, r 0.4 m, 10 dmg, cd 0.4 s |
+| LMB | Paper Dart | Projectile. Through a gate it flies on from the other ring; its range keeps counting | Wind-up 0.25 s (move ×0.1), 30 m/s, 11 m, r 0.4 m, 10 dmg, cd 0.4 s |
 | RMB | Crease | A wide wave that shoves along its flight (a wall slam as any shove). Through a gate both the wave and whoever it threw pass and fly on | Wind-up 0.55 s (move ×0.3), 36 m/s, 12 m, r 0.6 m, 12 dmg + knockback 3.5 m, cd 7 s |
-| Space | Slip | Blink, *Immaterial* as she fades out. With the Crane out within 14 m she folds to it instead, landing beside its gate on the cursor's side | Wind-up 0.2 s (move ×0.8), up to 7 m, cd 7.5 s |
+| Space | Slip | Blink, *Immaterial* from the press, through the wind-up, and 0.3 s after she arrives (starting another ability ends that at once). With the Crane out within 14 m she folds to it instead, landing beside its gate on the cursor's side | Wind-up 0.3 s (move ×0.8), up to 7 m, cd 7.5 s; frames 0.3 s + 0.3 s |
 | Q | Pleat | Gravity well: a fold in the air in front of her swallows enemy shots that enter it. It stops no melee blow, so she gets a shield for as long | Instant, 2 m ahead, r 2 m, 2 s; `shield` 30 for 2 s; cd 9.5 s |
 | Shift+Q | Return to Sender (EX) | The same, and when it closes the shots it swallowed fly back out the way they came, as hers, with a fresh range from where each went in. A fan comes back as single shots | 25 energy |
 | E | Paper Frog | Delayed ground area: long control that breaks, out of a circle to walk out of (rules 2 and 3 of the control budget, "E is control" in [GAME_DESIGN.md](../GAME_DESIGN.md)). No damage. `frog`: no abilities, no attack; champions only; what a shield absorbs counts toward the damage that breaks it | Wind-up 0.3 s (move ×0.6), up to 9 m, r 2.2 m, delay 0.9 s; `frog` 2 s, broken by 20 dmg; cd 10 s |
 | R | Crane | Companion, flies (30 HP). Flies to the cursor and hangs there: a gate opens under it and a second where Senba stood when she sent it. Killed or gone, both close. No attack | 25 energy, cd 13 s; up to 11 m at 14 m/s; hangs 5 s; rings r 1.1 m |
-| X | Fold Over | A crease across her aim, then its far side shaded. Every enemy champion within reach beyond the line is put at its mirror image across it. A mirror place inside something hard: the nearest free place and a slam on top (+10 dmg, +0.6 s stun); inside wood: a bump (+5 dmg, the fading slow, no stun). Allies, companions and the orb are not moved | 100 energy, wind-up 0.5 s (move ×0); through a point up to 8 m away, 10 m long, 4 m deep; delay 0.9 s; 30 dmg + `stun` 0.8 s |
+| X | Fold Over | A crease across her aim, then its far side shaded. Every enemy champion within reach beyond the line is put at its mirror image across it. A mirror place inside something hard: the nearest free place and a slam on top (+10 dmg, +0.6 s stun); inside wood: a bump (+5 dmg, the fading slow, no stun). Allies, companions and the orb are not moved | 100 energy, wind-up 0.4 s (move ×0); through a point up to 6 m away, 14 m long, 6 m deep; delay 0.8 s; 30 dmg + `stun` 1 s |
 
 ## How it plays
 
@@ -32,7 +32,10 @@ arm's length: one shove, no blast around her, 185 health.
 - **What passes**: every unit on the ground, of both teams (champions and walking companions; a body that is shoved,
   pulled or carried; a dash, a charge, a roll or a scurry, which go on from the other ring), crates, and the
   projectiles of both teams. It comes out of the other ring with the same offset from its middle and the same
-  velocity.
+  velocity. A shot that went through keeps its shooter on the far side of the pair: what it drags back to him (a
+  hook's pull) or reels him in to (a line) is drawn into the ring the shot came through, comes out of the other and
+  goes on to him (or it), stopping as short as it would in the open, for an ally's or an enemy's shot alike. If the
+  pair closes on the way, the pull ends at the ring (`crossKit.test.ts`).
 - **What does not**: a leap and a flight pass over, as do flying companions (the Crane itself); the orb slides over;
   sight does not go through; ground strikes and zones stay where they are.
 - **A thing has to leave the ring before a gate takes it again.** What stands in a ring as the pair opens (Senba, in
@@ -45,10 +48,11 @@ arm's length: one shove, no blast around her, 185 health.
 
 **The links**: her darts and her Crease fly through the pair, so a dart comes out behind the enemy and a body the
 Crease throws passes the gate too: the wall beyond the far ring is the slam. Slip takes her beside the Crane. A Fold
-Over is a second way to put a wall close: a mirror place inside stone is 1.4 s of stun.
+Over is a second way to put a wall close: a mirror place inside stone is 1.6 s of stun.
 
 Rules worth knowing: Slip always goes to the Crane while it is within 14 m (the cursor only chooses the side of the
-ring). Fold Over catches nobody in the air and hurts but does not move an unstoppable champion; what the body was set
+ring). Its frames run from the press (nothing stops the wind-up) to 0.3 s after she arrives, 0.6 s in all, past the
+rule's half second by the owner's call; a press in those last 0.3 s brings her back at once. Fold Over catches nobody in the air and hurts but does not move an unstoppable champion; what the body was set
 beside takes no damage. Sent again while out, the Crane's own ring moves and hers stays, with a fresh 5 s; in a match
 the 13 s cooldown outlasts the 5 s hang, so only the range's free cooldowns reach that rule.
 
@@ -57,11 +61,12 @@ length, where the Pleat only shields; read the shaded side of a Fold Over and wa
 
 ## Open
 
-- Is a 1.4 s stun out of a fold into a wall too much for one button?
+- Is a 1.6 s stun out of a fold into a wall too much for one button?
 - Should the gates take the orb?
 - Should allies' shots through the pair be marked? A shot leaving a gate has no wind-up of its own: is the flash
   warning enough?
 - Does Slip need a way not to go to the Crane?
+- Slip's 0.6 s of frames from the press: is a reactive dodge of anything on a 7.5 s cooldown too safe?
 - Sending the Crane again cannot happen in a match: a longer hang, or drop the rule?
 - The colour of `frog` was assigned to be told apart, not approved; her own colours are placeholders.
 

@@ -14,7 +14,7 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { champions, companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
+import { champions, companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -87,6 +87,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     barbed: [],
     ox: from.x,
     oz: from.z,
+    gate: null,
     inPortal: false,
     pierce: spec.pierce ?? null,
     pierced: 0,
@@ -103,6 +104,8 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     stopsOnAlly: !!opts.stopsOnAlly,
     encore: opts.encore ?? null,
   };
+  // Fired from up on a wall (status `perch`): it starts over that wall, not in it.
+  if (from === owner && owner.kind === "champion" && owner.perch?.kind === "obstacle") p.passed.push(owner.perch.id);
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
   return p;
@@ -128,6 +131,33 @@ const damageNow = (p: Projectile): number => (p.pierce ? Math.max(0, p.onHit.dam
 
 /** A piercing shot has room to go through one more thing. */
 const pierces = (p: Projectile): boolean => !!p.pierce && p.pierced < p.pierce.count;
+
+/**
+ * A champion up on `o` (status `perch`) that the shot is headed for: he sits on top of it, so the wall does not stop a
+ * shot on its way to him, from any side and at any angle; one aimed beside him is stopped as ever, and so is one that
+ * has passed him or gone through him (a piercing shot, a shot past an ally). An enemy counts if the shot can hit it
+ * (`hittables`); an ally only if the shot does something to allies (what it leaves on them, a tongue's tip, a rider's
+ * landing): any other shot flies on through an ally, and must not carry on through the wall with him. Never its own
+ * shooter.
+ */
+function perchedOn(ctx: Ctx, o: Obstacle, p: Projectile): boolean {
+  const ux = p.vx / p.speed;
+  const uz = p.vz / p.speed;
+  const forAllies = !!p.throughAlly || p.allyHeal > 0 || p.allyCooldown > 0 || p.stopsOnAlly || !!p.encore || !!p.tongue || !!p.rider;
+  const up = ctx.state.units.filter((u) => {
+    if (u.kind !== "champion" || u.perch?.kind !== "obstacle" || u.perch.id !== o.id || u.id === p.owner || !onField(u)) return false;
+    if (p.hits.includes(u.id) || p.passed.includes(u.id) || p.helped.includes(u.id)) return false;
+    if (u.team === p.team && !forAllies) return false;
+    const reach = p.radius + u.radius;
+    const dx = u.x - p.x;
+    const dz = u.z - p.z;
+    // Still ahead of the shot (or touching it), and on its line.
+    return dx * ux + dz * uz > -reach && Math.abs(dx * uz - dz * ux) < reach;
+  });
+  if (up.length === 0) return false;
+  const targets = hittables(ctx, p.team);
+  return up.some((u) => u.team === p.team || targets.includes(u));
+}
 
 /** The shot went through `id` (a unit, an obstacle; -1 the orb): it is not hit again, and the next thing is hit for less. */
 function passThrough(ctx: Ctx, p: Projectile, id: number): void {
@@ -442,7 +472,8 @@ export function updateProjectiles(ctx: Ctx): void {
             if (p.kindled && shard.kindle) kindle(ctx, shard, false);
           }
         } else if (inter.kind === "pullCaster") {
-          pull(ctx, owner, pet.x, pet.z, inter.stopDistance, cfg.pullCasterDuration);
+          // To the companion the way the shot went: through the gates it went through.
+          pull(ctx, owner, pet.x, pet.z, inter.stopDistance, cfg.pullCasterDuration, -1, -1, p.gate ? { enter: p.gate.in, exit: p.gate.out } : undefined);
           endProjectile(ctx, i, "hook");
         } else if (inter.kind === "fling") {
           // Hooked where it lies: the line holds it, and he swings it round when it has held long enough (fling.ts).
@@ -470,6 +501,8 @@ export function updateProjectiles(ctx: Ctx): void {
       if (p.passed.includes(o.id) || groundOnly(o)) continue;
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
+      // Where a champion sits up on it (status `perch`), what reaches it reaches him first (below), not the wall.
+      if (perchedOn(ctx, o, p)) continue;
       // (A shot only allies catch is stopped by what is solid, and does nothing to it.)
       // A crate is sent off first, then struck: a barrel's nudge (rules.barrel.nudge) is the least it is sent at, not
       // more on top of the shot's own push.
@@ -566,7 +599,9 @@ export function updateProjectiles(ctx: Ctx): void {
       // So is a shot whose shove fades with distance (a `falloff`), volley or not: its distance is measured from where it
       // was fired, or turned (stolenBy), and a turned one has no volley left.
       const fromMuzzle = p.volley >= 0 || !!p.onHit.knockback?.falloff;
+      // A pull drags to the caster the way the shot came: back through the gates it went through (`via`).
       const origin = p.onHit.pull && owner ? owner : fromMuzzle ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
+      const via = p.gate ? { enter: p.gate.out, exit: p.gate.in } : undefined;
       // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
       const noBarbs = p.barbed.includes(key);
       let onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
@@ -579,7 +614,7 @@ export function updateProjectiles(ctx: Ctx): void {
       }
       // A hook that throws over its caster hauls the orb past his side (as it does a crate): only a body is thrown.
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
-      const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, credit ?? owner ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true });
+      const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, credit ?? owner ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via });
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
       // An encore that landed on an enemy: its button goes on that cooldown instead of its own.
       if (landed && p.encore?.enemyCooldown !== undefined && owner?.kind === "champion") {
@@ -620,6 +655,7 @@ export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.credit = creditOf(ctx.state, by)?.id ?? by.id;
   p.ox = p.x;
   p.oz = p.z;
+  p.gate = null;
   p.hook = false;
   p.throughCompanion = null;
   p.kindle = null;

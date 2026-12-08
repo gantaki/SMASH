@@ -603,6 +603,11 @@ const OLD_DISTANCE_WORDS = /\b(short|mid|long) range\b|\ba (short|fair) way\b|\b
 describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
   const every = championList.flatMap((c) => Object.values(c.abilities).flatMap((b) => (b ? versions(b) : [])).map((a) => ({ c, a })));
   const framed = every.filter(({ a }) => immaterialOf(a));
+  /**
+   * The owner's calls past the rule (ADR 0047, "Consequences"): frames from the press itself and longer than half a
+   * second. Senba's Slip (8 December 2026): through its whole wind-up and 0.3 s after she arrives, 0.6 s in all.
+   */
+  const OWNER_FRAMES: Record<string, number> = { "fold.slip": 0.6 };
 
   it("are cut from the phase the kind has: a blink's or a switch's wind-up, a leap's, a dash's or a slide's way", () => {
     for (const { a } of framed) {
@@ -615,7 +620,8 @@ describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
   it("leave the take-off and the landing within reach, and some frames between them", () => {
     for (const { c, a } of framed) {
       const spec = immaterialOf(a)!;
-      expect(spec.skipStart, `${a.id}: the first moment can be hit`).toBeGreaterThan(0);
+      if (OWNER_FRAMES[a.id] === undefined) expect(spec.skipStart, `${a.id}: the first moment can be hit`).toBeGreaterThan(0);
+      else expect(spec.skipStart, a.id).toBeGreaterThanOrEqual(0);
       expect(spec.skipEnd, a.id).toBeGreaterThanOrEqual(0);
       // A way that ends on the ground in the open (a leap, a dash) is within reach as it comes down too; a blink's end
       // is its arrival, which is the next frame.
@@ -625,7 +631,16 @@ describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
   });
 
   it("are short: a moment, never a stance (Battlerite's are 0.1–0.5 s)", () => {
-    for (const { c, a } of framed) expect(immaterialTime(a, c.companion), a.id).toBeLessThanOrEqual(0.5);
+    for (const { c, a } of framed) expect(immaterialTime(a, c.companion), a.id).toBeLessThanOrEqual((OWNER_FRAMES[a.id] ?? 0.5) + 1e-9);
+  });
+
+  it("run on after the way only out of a wind-up (a blink, a switch), for a moment", () => {
+    for (const { a } of framed) {
+      const after = immaterialOf(a)!.after;
+      if (after === undefined) continue;
+      expect(immaterialOf(a)!.phase, `${a.id}: frames after the way are a wind-up's`).toBe("windup");
+      expect(after, a.id).toBeGreaterThan(0);
+    }
   });
 
   it("go to every leap, blink and switch", () => {

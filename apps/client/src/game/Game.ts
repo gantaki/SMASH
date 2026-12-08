@@ -46,6 +46,8 @@ export interface TrainingStats {
   /** Damage the player has taken in this training match (a sparring bot hits back). */
   taken: number;
   dummyMoves: boolean;
+  /** The dummy shoots at the player within its reach. */
+  dummyAttacks: boolean;
   suddenDeath: boolean;
   /** The mechanics lab layout is on. */
   lab: boolean;
@@ -80,6 +82,8 @@ export interface GameOptions {
   difficulty: BotDifficulty;
   /** Training only: a bot to spar with in place of the dummy, and how well it plays. */
   sparring?: { champion: string; difficulty: BotDifficulty };
+  /** Training only: a dummy on the player's side too, to try what is cast on an ally. */
+  allyDummy?: boolean;
   /** Training only: the kit table's changed numbers (kitTuning.ts). Every other match plays the kits as loaded. */
   kit?: KitPatch;
   /** Which arena offline matches are played on (online: the host's pick, in `online`). */
@@ -111,6 +115,7 @@ const TRAINING_KEYS: Record<string, RangeCommand> = {
   Digit5: { t: "resetArena" },
   Digit6: { t: "toggleLab" },
   Digit7: { t: "toggleBasicTelegraphs" },
+  Digit8: { t: "toggleDummyAttack" },
 };
 const DPS_WINDOW = 4;
 /** The online sim's ticker (simTicker.ts): twice a tick, so a due tick waits at most half a tick. */
@@ -516,6 +521,7 @@ export class Game {
       total: this.totalDamage,
       taken: this.taken,
       dummyMoves: this.state.training.dummyMoves,
+      dummyAttacks: this.state.training.dummyAttacks,
       suddenDeath: this.state.suddenDeath.active,
       lab: this.state.training.lab,
       freeCooldowns: this.state.training.freeCooldowns,

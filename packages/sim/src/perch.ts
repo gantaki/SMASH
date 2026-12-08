@@ -3,7 +3,7 @@
 // the vault out of a struck counter (CounterAbility.vault), and the landing all of them end in.
 
 import { ABILITY_SLOTS, OBSTACLES, arena, getChampion, rules, type Ability, type AbilitySlot, type StatusSpec, type TetherSpec } from "@smash/content";
-import { cancelCast, movable, pull, type Target } from "./combat.ts";
+import { cancelCast, movableOffPerch, pull, type Target } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallDistance, arenaShape } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid, tall } from "./geometry.ts";
@@ -20,10 +20,52 @@ type CounterAbility = Extract<Ability, { kind: "counter" }>;
  */
 export const perchable = (o: Obstacle): boolean => o.alive && tall(o);
 
+/**
+ * How far from the spot his line stuck beside a reeled champion may end and still go up on the perch (a tolerance,
+ * not balance): something brushed on the way may have set him a little aside, but a pull that a closing gate pair
+ * cut short leaves him metres away, and there he lands instead.
+ */
+const PERCH_REACH = 1.5;
+
 /** The line of the ability in `slot`, as it is in play (the tether of a projectile ability). */
 function tetherOf(u: ChampionUnit, slot: AbilitySlot): TetherSpec | undefined {
   const a = abilityOf(u, slot);
   return a?.kind === "projectile" ? a.tether : undefined;
+}
+
+/**
+ * Where up on what it perches on a champion sits, coming up from (x, z) on the floor beside it: on an obstacle, on its
+ * top (a post's middle; a wall's ridge, kept its own radius in from the ends, nearest to where it came up; on a block
+ * wider than that, its own radius in from the edge); on the arena wall, on the spot beside it, as there is no top.
+ */
+function topOf(state: MatchState, on: PerchOn, x: number, z: number, radius: number): { x: number; z: number } {
+  const o = on.kind === "obstacle" ? state.obstacles.find((q) => q.id === on.id) : undefined;
+  if (!o) return { x, z };
+  if (o.shape === "circle") return { x: o.x, z: o.z };
+  const co = Math.cos(o.rot);
+  const si = Math.sin(o.rot);
+  const hw = Math.max(0, o.halfWidth - radius);
+  const hd = Math.max(0, o.halfDepth - radius);
+  const lx = Math.max(-hw, Math.min(hw, (x - o.x) * co + (z - o.z) * si));
+  const lz = Math.max(-hd, Math.min(hd, -(x - o.x) * si + (z - o.z) * co));
+  return { x: o.x + lx * co - lz * si, z: o.z + lx * si + lz * co };
+}
+
+/** Puts the champion up on what it perches on, from where it stands beside it. */
+function climb(ctx: Ctx, u: ChampionUnit, on: PerchOn, slot: AbilitySlot): void {
+  const top = topOf(ctx.state, on, u.x, u.z, u.radius);
+  u.perch = { ...on, slot, x: u.x, z: u.z };
+  u.x = top.x;
+  u.z = top.z;
+  u.mvx = u.mvz = 0;
+}
+
+/** Down from the perch: to the spot beside it it came up from, if what it sat on still stands; else straight down. */
+function climbDown(ctx: Ctx, u: ChampionUnit, perch: NonNullable<ChampionUnit["perch"]>): void {
+  const at = stands(ctx.state, perch) ? perch : u;
+  const p = resolveSolid(ctx.state, at.x, at.z, u.radius, { skipUnitId: u.id });
+  u.x = p.x;
+  u.z = p.z;
 }
 
 /** What the champion perches on is still there to perch on. */
@@ -50,26 +92,24 @@ export function leavePerch(ctx: Ctx, u: ChampionUnit): void {
 
 /** Knocked off the perch (held by hard control): down beside it, and no landing to arm anything. */
 function fallFromPerch(ctx: Ctx, u: ChampionUnit): void {
-  if (!u.perch) return;
-  const a = abilityOf(u, u.perch.slot);
+  const perch = u.perch;
+  if (!perch) return;
+  const a = abilityOf(u, perch.slot);
   u.perch = null;
   removeStatus(ctx, u, "perch", "broken");
-  const p = resolveSolid(ctx.state, u.x, u.z, u.radius, { skipUnitId: u.id });
-  u.x = p.x;
-  u.z = p.z;
+  climbDown(ctx, u, perch);
   touchDown(ctx, u, undefined, a?.id ?? "");
 }
 
 /** Drops from the perch to the floor beside it: a landing (the line's `landed`, or the leap's that put him up there). */
 export function dropFromPerch(ctx: Ctx, u: ChampionUnit): void {
-  if (!u.perch) return;
-  const a = abilityOf(u, u.perch.slot);
-  const spec = tetherOf(u, u.perch.slot) ?? (a?.kind === "leap" ? a : undefined);
+  const perch = u.perch;
+  if (!perch) return;
+  const a = abilityOf(u, perch.slot);
+  const spec = tetherOf(u, perch.slot) ?? (a?.kind === "leap" ? a : undefined);
   u.perch = null;
   removeStatus(ctx, u, "perch", "broken");
-  const p = resolveSolid(ctx.state, u.x, u.z, u.radius, { skipUnitId: u.id });
-  u.x = p.x;
-  u.z = p.z;
+  climbDown(ctx, u, perch);
   touchDown(ctx, u, spec?.landed, a?.id ?? "");
 }
 
@@ -87,7 +127,7 @@ export function stickLine(ctx: Ctx, p: Projectile, on: PerchOn): void {
   if (!slot) return;
   // The free spot beside what it stuck to.
   const at = resolveSolid(state, p.x, p.z, u.radius, { skipUnitId: u.id });
-  if (reel(ctx, u, slot, at.x, at.z, 0, on)) ctx.events.push({ t: "tether", unit: u.id, x: p.x, z: p.z, perch: true, abilityId: p.abilityId ?? "" });
+  if (reel(ctx, u, slot, at.x, at.z, 0, on, p)) ctx.events.push({ t: "tether", unit: u.id, x: p.x, z: p.z, perch: true, abilityId: p.abilityId ?? "" });
 }
 
 /**
@@ -101,17 +141,21 @@ export function reelToTarget(ctx: Ctx, p: Projectile, t: Target): void {
   const slot = ABILITY_SLOTS.find((s) => abilityOf(u, s)?.id === p.abilityId);
   if (!slot) return;
   const pos = t === "orb" ? state.orb : t;
-  if (reel(ctx, u, slot, pos.x, pos.z, p.tether.stopDistance, null)) ctx.events.push({ t: "tether", unit: u.id, x: pos.x, z: pos.z, perch: false, abilityId: p.abilityId ?? "" });
+  if (reel(ctx, u, slot, pos.x, pos.z, p.tether.stopDistance, null, p)) ctx.events.push({ t: "tether", unit: u.id, x: pos.x, z: pos.z, perch: false, abilityId: p.abilityId ?? "" });
 }
 
-/** Starts the pull of the line toward (x, z); returns whether it took hold. */
-function reel(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, x: number, z: number, stopDistance: number, on: PerchOn | null): boolean {
+/**
+ * Starts the pull of the line `p` toward (x, z); returns whether it took hold. A line that went through a gate pair
+ * (Projectile.gate) pulls him the way it went: into the ring it went into, out on (x, z)'s side.
+ */
+function reel(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, x: number, z: number, stopDistance: number, on: PerchOn | null, p: Projectile): boolean {
+  // A champion its line cannot move stays where it is, up on a perch too (asked without the perch it is about to let go of).
+  if (!movableOffPerch(u)) return false;
   // Reeled on from a perch: the old one is let go.
   leavePerch(ctx, u);
-  if (!movable(u)) return false;
   // The line takes him out of a leap he has started meanwhile: where it pulls him is where he comes down.
   u.leap = null;
-  pull(ctx, u, x, z, stopDistance, rules.projectile.pullCasterDuration);
+  pull(ctx, u, x, z, stopDistance, rules.projectile.pullCasterDuration, -1, -1, p.gate ? { enter: p.gate.in, exit: p.gate.out } : undefined);
   u.reel = { slot, on, x, z };
   return true;
 }
@@ -126,12 +170,13 @@ function arrive(ctx: Ctx, u: ChampionUnit): void {
   if (u.forced || u.dead) return;
   const spec = tetherOf(u, r.slot);
   if (!spec) return;
-  if (r.on && stands(ctx.state, r.on) && applyStatus(ctx, u, { id: "perch", duration: spec.perch }, { slot: r.slot })) {
-    u.perch = { ...r.on, slot: r.slot };
-    // Up on the spot the line stuck beside, whatever he brushed against on the way (a crate beside his path).
+  // Up only if the pull took him there: one that went through a gate pair that closed on the way ends at the ring.
+  const there = Math.hypot(u.x - r.x, u.z - r.z) <= u.radius + PERCH_REACH;
+  if (r.on && there && stands(ctx.state, r.on) && applyStatus(ctx, u, { id: "perch", duration: spec.perch }, { slot: r.slot })) {
+    // From the spot the line stuck beside, whatever he brushed against on the way (a crate beside his path), up on top.
     u.x = r.x;
     u.z = r.z;
-    u.mvx = u.mvz = 0;
+    climb(ctx, u, r.on, r.slot);
     ctx.events.push({ t: "perch", unit: u.id, x: u.x, z: u.z });
     return;
   }
@@ -213,8 +258,9 @@ export const leapReach = (a: LeapAbility, offWall: boolean, second = false): num
 
 /**
  * Where a leap aimed at `p` comes down when it is to land on a top (LeapAbility.ontoTop): the nearest thing with a top
- * (OBSTACLES `top`, a stake) whose edge is within `snap` of `p`. He is set beside it, on the side he leapt from (the sim
- * holds a perch beside what it is on; the client draws him on its top), and perches there when he comes down (`land`).
+ * (OBSTACLES `top`, a stake) whose edge is within `snap` of `p`. The leap ends beside it, on the side he leapt from
+ * (the spot he comes down to later), and he climbs onto its top when he comes down (`landOnTop`; the client draws the
+ * arc ending there).
  */
 export function topLanding(state: MatchState, u: ChampionUnit, a: LeapAbility, p: { x: number; z: number }): { x: number; z: number; id: number } | null {
   const spec = a.ontoTop;
@@ -249,8 +295,7 @@ export function landOnTop(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionU
   if (id === undefined || !a.ontoTop) return false;
   const on: PerchOn = { kind: "obstacle", id };
   if (!stands(ctx.state, on) || !applyStatus(ctx, u, { id: "perch", duration: a.ontoTop.perch }, { slot: leap.slot })) return false;
-  u.perch = { ...on, slot: leap.slot };
-  u.mvx = u.mvz = 0;
+  climb(ctx, u, on, leap.slot);
   ctx.events.push({ t: "perch", unit: u.id, x: u.x, z: u.z });
   return true;
 }

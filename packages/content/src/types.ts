@@ -240,6 +240,11 @@ export interface ImmaterialSpec {
   phase: "windup" | "travel";
   skipStart: number;
   skipEnd: number;
+  /**
+   * Seconds more after a wind-up's way is made (a blink's arrival): the champion is still not there to be hit while
+   * it comes back. Only on the `windup` phase; starting another ability (not a command) ends them at once.
+   */
+  after?: number;
 }
 
 interface AbilityCommon {
@@ -2108,6 +2113,11 @@ export interface BotDifficultyConfig {
   think: number;
   /** How much of the target's velocity the bot leads (0..1). */
   lead: number;
+  /**
+   * Seconds it takes the bot to make out a change in the enemy's walk: the velocity it leads by follows the real one
+   * this far behind, so a strafing enemy who turns is led the old way for a moment.
+   */
+  tracking: number;
   /** Multiplier on how often abilities are used. */
   rate: number;
   /** Extra seconds added to the basic attack cooldown. */
@@ -2125,5 +2135,7 @@ export interface TrainingConfig {
     /** Strafing dummy: its walking speed, m/s (slower than a champion, so it can be learned on). */
     strafeSpeed: number;
     spawn: Vec2Data;
+    /** The ally dummy's post (the range's "Ally"): on the player's side, off the line to the other dummy. */
+    allySpawn: Vec2Data;
   };
 }

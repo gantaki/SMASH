@@ -192,8 +192,10 @@ dais, picks up shards, avoids sudden death and rifts, commands its companion, an
 `shoveOutcome` whether a shove would end in something solid. In 2v2 it fights the nearest enemy still standing.
 
 Difficulty (`packages/content/src/bots.ts`: easy, normal, hard) scales reaction time, aim error, target leading,
-dodge chance, thinking interval, ability use rate and the delay before a basic attack. The heuristics are not
-balance (architecture rule 3).
+how late the bot makes out a turn in the enemy's walk (`tracking`: it leads by the velocity it has seen, not the one
+the enemy has this tick, so a juke throws it off), dodge chance, thinking interval, ability use rate and the delay
+before a basic attack. Aim error is for enemies: a heal thrown at a friend goes where the friend will be. The
+heuristics are not balance (architecture rule 3).
 
 Bot batches and the smoke run are run only on the user's request (CLAUDE.md rule 6); how to read them:
 [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md).

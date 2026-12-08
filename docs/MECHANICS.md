@@ -188,7 +188,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); no abilities or basic attack | Flight |
 | `bristle` | SPINES (3) | stance | replace | Direct hits from inside the arc take its `reduction` less off and are answered; no attack or cast; ends on control that shuts abilities | Bristle, Barbed Bristle |
 | `reload` | RELOAD (3) | stance | replace | The drum is empty and filling: no basic attack. Nothing ends it early but a recoil that `reloads`: no cleanse, no immunity | Six-Shooter, Fanfire |
-| `perch` | PERCH (2) | stance | replace | Up on what it clings to: cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do. On something that cuts sight it sees, and is seen from, both sides. The basic attack's button drops it, a leap leaves from it | Dragline, Pounce onto a stake |
+| `perch` | PERCH (2) | stance | replace | Up on top of what it clings to (beside the arena wall): cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do (the wall under it does not stop a shot headed for it). It is above the walls (`overWalls`): sees and is seen over them within reach. The basic attack's button drops it to the spot it came up from, a leap leaves from it any way | Dragline, Pounce onto a stake |
 
 The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet approved.
 
@@ -356,13 +356,17 @@ still lands. It is not a status: it is read off the action in progress.
 - **The ends can be hit.** The frames are a phase less a moment at each end (`immaterial: { phase, skipStart, skipEnd }`
   on the ability): `travel`, the way itself less its take-off and landing; `windup`, for a way that takes no time, the
   wind-up less its first moment, over which the champion fades out (a stun in that first moment still stops a blink).
+  A wind-up's way can also run on for a moment after the arrival (`after`), while the champion comes back: starting
+  another ability ends that at once.
 - **Now** (seconds immaterial, from the data): Grakk's Leap 0.35, Chanchu's Belly Flop 0.35, Atrax's Pounce 0.24 (each
-  of its two leaps), Trill's Flutter 0.3; Pyra's Blink, Phalena's Flit and Senba's Slip 0.15 of their 0.2 s wind-up,
+  of its two leaps), Trill's Flutter 0.3; Pyra's Blink and Phalena's Flit 0.15 of their 0.2 s wind-up; Senba's Slip
+  0.6, the owner's exception (8 December 2026): its whole 0.3 s wind-up from the press and 0.3 s after she arrives;
   Jana's Switch 0.1 of its 0.15 s; Jana's Double's split 0.16; Gochu's Side Scuttle up to 0.18; Tala's Kickback 0.3
   of the jump back (the blast ahead comes before it).
 - **Said and shown**: the description says `*Immaterial*` (Russian `*бесплотен*`, `*бесплотна*`), and
   `content.test.ts` holds the word and the data together. The model fades out over a blink's wind-up and is
-  see-through on a dash, for both sides; a leap is up in the air, which says it. A doom outlived goes out as a thread
+  see-through on a dash and while it comes back after a blink (`after`), for both sides; no status, no tag over the
+  head; a leap is up in the air, which says it. A doom outlived goes out as a thread
   of smoke.
 - **Which kinds can have them**: blink, switch, leap, dash, scurry, recoil, and a command's split
   (`IMMATERIAL_PHASES` in `packages/content/src/immaterial.ts`). How code that hits or hurts follows them is in
