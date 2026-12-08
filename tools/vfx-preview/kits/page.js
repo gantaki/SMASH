@@ -6,6 +6,8 @@ const champs = K.order.filter((id) => K.kits[id] && Object.keys(K.kits[id].takes
 let champ = champs[0];
 const api = K.run({ canvas: $("c"), stage: $("stage"), onStart, onFrame });
 const ui = api.ui;
+// What a kit's own section (a ballot) may do with the page: play a take.
+K.page = { start: (v) => { api.start(v); document.getElementById("stage").scrollIntoView({ behavior: "smooth", block: "nearest" }); } };
 
 function tagHtml(how) { const h = HOW[how] ?? HOW.code; return `<span class="tag ${h[0]}">${h[1]}</span>`; }
 

@@ -6,9 +6,13 @@ interface Block {
   el: HTMLElement;
   fill: HTMLElement;
   extra: HTMLElement | null;
+  /** The stretch a heal could still bring back (health up to the heal cap); only on a bar with an extra. */
+  back: HTMLElement | null;
   fillW: number;
   extraL: number;
   extraW: number;
+  backL: number;
+  backW: number;
 }
 
 /** Widths are compared in tenths of a percent: finer than a pixel on any bar here. */
@@ -33,20 +37,33 @@ export class BlockBar {
     fill.className = "f";
     el.append(fill);
     let extra: HTMLElement | null = null;
+    let back: HTMLElement | null = null;
     if (this.withExtra) {
+      // Under the shield: a shield on a wounded champion covers what could be healed, as it covers the health.
+      back = document.createElement("i");
+      back.className = "r";
       extra = document.createElement("i");
       extra.className = "s";
-      el.append(extra);
+      el.append(back, extra);
     }
     this.root.append(el);
-    return { el, fill, extra, fillW: -1, extraL: -1, extraW: -1 };
+    return { el, fill, extra, back, fillW: -1, extraL: -1, extraW: -1, backL: -1, backW: -1 };
   }
 
-  private draw(b: Block, value: number, extra: number, start: number, size: number): void {
+  private draw(b: Block, value: number, extra: number, start: number, size: number, cap = value): void {
     const w = q((value - start) / size);
     if (w !== b.fillW) {
       b.fill.style.width = `${w / 10}%`;
       b.fillW = w;
+    }
+    if (b.back) {
+      const bw = Math.max(0, q((cap - start) / size) - w);
+      if (w !== b.backL || bw !== b.backW) {
+        b.back.style.left = `${w / 10}%`;
+        b.back.style.width = `${bw / 10}%`;
+        b.backL = w;
+        b.backW = bw;
+      }
     }
     if (!b.extra) return;
     const l = w;
@@ -59,8 +76,11 @@ export class BlockBar {
     }
   }
 
-  /** `value` (and `extra` after it) out of `max`, in `count` equal blocks. */
-  update(value: number, extra: number, max: number, count: number): void {
+  /**
+   * `value` (and `extra` after it) out of `max`, in `count` equal blocks. `cap`: how far a heal could bring `value`
+   * back (a champion's heal cap), drawn as a faint stretch after it; past it the bar is plain empty, lost for the round.
+   */
+  update(value: number, extra: number, max: number, count: number, cap = value): void {
     if (count !== this.blocks.length) {
       this.root.replaceChildren();
       this.blocks = Array.from({ length: count }, () => this.make());
@@ -69,7 +89,7 @@ export class BlockBar {
       this.overGrow = -1;
     }
     const size = max / count;
-    this.blocks.forEach((b, i) => this.draw(b, value, extra, i * size, size));
+    this.blocks.forEach((b, i) => this.draw(b, value, extra, i * size, size, Math.min(cap, max)));
     if (!this.over) return;
     // What sticks out past `max` gets a block as wide as its share of a block, so the others keep their scale.
     const beyond = Math.max(0, value + extra - max);

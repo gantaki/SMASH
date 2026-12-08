@@ -92,15 +92,32 @@ placeholders); no sounds (he borrows other champions') or voice of his own. Pale
 [`ART_STYLE.md` §3](../ART_STYLE.md).
 
 **Effects.** The owner approved his effect language and palette from the Note's preview (take A, «Восьмая»,
-`tools/vfx-preview/kits/trill.js`); the rest of his kit is built in it. The Note is in the game
-(`render/vfx/trill/`, code `trill_note`); his other buttons still have the view's plain rings and particles.
+`tools/vfx-preview/kits/trill.js`); the rest of his kit is built in it, one take a button chosen by the owner
+(`tools/vfx-preview/kits/trill_kit.js`): Aria «Хор», Flutter and Sforzando «Крылья», Allegro «Пассаж», Tacet «Пауза»,
+the Fork «Гул», Ritardando «Поток нот» with the conductor's wind-up. All are in the game (`render/vfx/trill/`, one
+module a button; codes `trill_note`, `trill_aria`, `trill_flutter`, `trill_allegro`, `trill_tacet`, `trill_fork`,
+`trill_ritardando`).
+
+- *Each button.* Aria: a ring of beads round his hand; the circle closes in from 3.4 m to its edge as five notes come
+  down into it; the burst is a column of light with rings rising up it. Flutter: two pairs of wings of light beating as
+  one, lines of light off them; landing, haste on him and his friends, no rings on the floor; Sforzando: the wings snap
+  open over an accent (›), and as he leaves three wavy rings run out to 3.3 m in 0.26 s. Allegro: a run of five notes
+  to the friend, the weight thrown off in slate shards, haste; the shield is a cage of the stave (five rings and three
+  turning circles) in place of the plain bubble. Tacet: a rest, the sound shut off (a ring closing into the chest),
+  six notes hanging still and dropping. The Fork: the bead glows, a ring of tempo goes out on every beat of its hum;
+  rung, a soft shock and a crown of notes; it shakes for the 1.5 s before it can be rung again. Ritardando: the
+  conductor's stave spins in round him while the score unrolls ahead (where the wave goes); the wave plays it, a river
+  of notes; each enemy gets lento's column and ten notes hanging still.
+- *Haste* is its own lime (`#c6f36b`, drawn solid round a deeper green so it reads on the pale floor): two rings at the
+  hips, one on the floor, a band rushing up the legs. *The shield* is ivory and lilac.
 
 - *Music played fast.* A note is a drawn note (an eighth, or two beamed), glossy black-violet chitin lit with rosin
-  along its inner edge; the stave (five lines) opens behind what he throws and is printed where it strikes stone;
-  rings of sound; a small burst of magic where something strikes (sparks streaking out, a spray of motes, a few that
+  along its inner edge; the stave (five lines) opens behind what he throws; where it strikes stone, a soft ring of
+  sound (no stave printed); rings of sound, thin cores in a soft glow, transparent; a small burst of magic where something strikes (sparks streaking out, a spray of motes, a few that
   hang). His shapes are round and rhythmic, never Jana's diamonds and glints.
-- *His colours.* Violet `#9b5cff` with deep `#4a22a8`, lilac `#d9c4ff`, warm ivory `#fff6ea` as the hot tone; rosin
-  `#f3e2a8` to rose gold `#c98f6b` for hot cores, flashes and the sparks. His violet is warm where Jana's is cold.
+- *His colours.* Violet `#9b5cff` with deep `#4a22a8`, lilac `#d9c4ff`, warm ivory `#fff6ea` as the hot tone and for
+  flashes and hot cores; no yellow sparks or rosin specks (the owner's call: they read as yellow sparks). His violet is
+  warm where Jana's is cold.
 - *Time in the statuses' colours.* What he does to a body's cooldowns is drawn in the colour of the status that does
   the same: time put on (an enemy) in `lento`'s `#5c7a99`, time taken off (a friend) in `tempo`'s `#b06bff`
   (`statuses.ts`), whether a Note moves the clock or the status is put on. Time on a body's buttons is a band of the stave
@@ -109,6 +126,7 @@ placeholders); no sounds (he borrows other champions') or voice of his own. Pale
   the arena's floor.
 - *Nothing on the floor under a body*, and nothing ends at once: every note, spark and ring fades out softly over the
   last part of its life.
-- *Cost.* Every part of a kind and palette is one instanced draw (both notes share one 512×256 atlas); bands, wall
-  prints and trails are pooled and made once; particles go to the shared cloud at a rate per second. Nothing is made
-  per hit, so nothing compiles mid-fight (`docs/PERFORMANCE.md`).
+- *Cost.* Every part of a kind and palette is one instanced draw (all his signs share one 1792×256 atlas); bands,
+  rings on the floor and on walls, staves, columns, shells, wings, waves and trails are pooled and made once, and every
+  one is shown in the warm-up; particles go to the shared cloud at a rate per second. Nothing is made per hit, so
+  nothing compiles mid-fight (`docs/PERFORMANCE.md`; `tools/perf/cast_programs.cjs Trill` reports 0 on every button).

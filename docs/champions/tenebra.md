@@ -51,7 +51,7 @@ for the next drop of wax. The Jinx leaves the candle alone: its price is the ene
 - **Drip keeps ×0.2 of the walk**, past the rule for a 10-damage basic shot (`WALK_EXCEPTIONS` in `content.test.ts`).
 
 How she is beaten: get on top of her once the Melt is spent (her seal holds her in place, hurts nobody and only lights
-a candle; a ground strike goes under it); cleanse the candle (Tala's Overwind); kill the Votives (30 HP) or simply
+a candle; a ground strike goes under it, and a directed shove breaks it); cleanse the candle (Tala's Overwind); kill the Votives (30 HP) or simply
 stand still in their circle for 3 s; under a jinx press nothing but the basic attack for 1.5 s, or spend a cheap button on it; walk
 more than 6 m from the effigy, or break it (50 HP).
 
@@ -83,4 +83,28 @@ hat, flames on its brim and for eyes. The Votives are five ivory candles of unev
 burning in her own flame (`render/candleFlames.ts`, the flames on her model), floating on their way; set down, their
 circle is a thin glyph of light (`render/glyphRing.ts`: two lines and a band of runes, traced round while it closes); the effigy a wax doll with a pin, a thread along the floor to its
 victim and a faint ring of its 6 m link; a `doom` is a candle over the bearer's head that shortens with its time, burning in
-the same flame, bigger with every feed. No effects, sounds or voice of her own (borrowed sounds).
+the same flame, bigger with every feed. No sounds or voice of her own (borrowed sounds).
+
+## Effects
+
+Her effects are wax (`apps/client/src/game/render/vfx/wick/`; the owner's pick of three takes in
+`tools/vfx-preview/kits/wick.js`, take A «Воск», 8 December 2026). She is made of melted candles, so what she throws is
+hot wax: glossy ivory drops lit from the upper left, an amber edge while hot, setting to ivory as they cool; drips that
+fall off and set as spots on the floor. Her light is the small pale flame of her candles (`candleFlames.ts`), never a
+blaze: her amber sits close to Pyra's fire, so it stays small, pale and over tallow, with soot and old tallow for its
+darks. Wax is drawn as a body in normal blend; only her flame is additive light.
+
+- Drip: a drop of wax swells in her hand; in flight a glossy drop with a thread of tallow heat behind it, dripping as
+  it goes; where it strikes a splash of drops that set round the feet. On a burning candle the splash is small and the
+  rest of the wax is thrown up into the candle.
+- Hex Candle (and Short Wick): a bigger molten drop with a wick already burning on it. Where it lights a doom, wax flies
+  up off the body and the candle grows up out of it; as it burns a drip runs down its side now and then.
+- A feed (a drip, or her seal filling it): drops thrown up into the candle, its flame jumps, a ring and embers.
+- The burst: the candle melts down all at once. Its flame flares and is gone, a ring and embers; molten wax runs down the
+  body (on the side the camera sees) into a pool round the feet that sets; a splash of drops. She is made of wax, so the
+  wax comes back to her as glowing drops in arcs to her hat and shoulders: her heal. The more the candle was fed the
+  more of it comes back: 3 drops unfed, 3 more for every feed (12 fed three times), each a little bigger; the runs, the
+  splash and the pool grow with it too (`BURST` in `Doom.ts`; the sim says how many times it was fed, `doomBurst.fed`).
+  Outlived (invulnerable as it went off) the candle only goes out, a few cold drops falling.
+
+Melt, Wax Seal, Jinx, the Votives and the effigy have no effects of their own yet; they come next, in the same wax.

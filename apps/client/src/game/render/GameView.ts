@@ -2,7 +2,7 @@
 // It never mutates sim state (architecture rule 4).
 
 import * as THREE from "three";
-import { abilityById, arena, getChampion, rules } from "@smash/content";
+import { STATUSES, abilityById, arena, getChampion, rules } from "@smash/content";
 import { drawsWindUp, isBasicAttack } from "./telegraph.ts";
 import {
   abilityOf,
@@ -50,7 +50,7 @@ import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
 import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineFx } from "./SpineFx.ts";
-import { codeOn } from "./vfx/codeEffects.ts";
+import { codeOn, shellOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
 import { finishPrograms, keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
 import { keptPrograms, stageRenderer } from "./stage.ts";
@@ -821,6 +821,7 @@ export class GameView {
         champ.setVeil(this.veilLook(u));
         const thrown = companionOf(state, u);
         champ.stowed = !!thrown && onField(thrown);
+        champ.shellDrawn = !!shellOn(state, u);
         // A fake-out is a stance the other team is not shown.
         champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.heldPose(state, u), time, dt);
       } else if (twin) this.drawDouble(state, u, twin, time, dt);
@@ -1648,6 +1649,14 @@ export class GameView {
           if (!this.spine.play(a?.vfx?.fire, this.camera, bx, bz, 1, 0)) fx.wave(bx, bz, Math.max(1.4, e.radius), color, 0.35);
           break;
         }
+        case "counterBroken": {
+          // A directed shove broke the counter: its shell goes out, and the blow lands as it was.
+          const u = unit(e.unit);
+          if (!u) break;
+          this.champs.get(u.id)?.counterBroken();
+          if (!this.unseen(state, u)) overlay.floatText(u.x, 2.8, u.z, t("Broken!"), STATUSES.counter.color, true);
+          break;
+        }
         case "unveil": {
           const u = unit(e.unit);
           // Out of sight behind a wall the veil can end unseen: the puff must not show where.
@@ -1657,6 +1666,7 @@ export class GameView {
         case "counter": {
           const u = unit(e.unit);
           if (!u) break;
+          this.champs.get(u.id)?.counterAnswered();
           overlay.floatText(u.x, 2.8, u.z, t("Countered!"), "#ffe066", true);
           // The stance's own answer, turned to whoever struck it; or a burst of gold.
           const stance = u.kind === "champion" ? Object.values(getChampion(u.champion).abilities).find((a) => a.kind === "counter") : undefined;

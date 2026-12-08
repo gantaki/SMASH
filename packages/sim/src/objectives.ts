@@ -11,7 +11,7 @@ import { daisRadius } from "./surfaces.ts";
 export interface CenterHold {
   team: Team | -1;
   contested: boolean;
-  /** The champions the energy is shared between: those of `team` on the dais. */
+  /** The champions charging: those of `team` on the dais, each at the full rate. */
   holders: ChampionUnit[];
 }
 
@@ -30,27 +30,27 @@ export function centerHold(state: MatchState): CenterHold {
   return { team: on[0]!.team, contested: false, holders: on };
 }
 
-/** Energy a second the champion is getting from the dais right now: the team's rate, shared between its holders. */
+/**
+ * Energy a second the champion is getting from the dais right now: the whole rate for every champion of the holding
+ * team that stands on it, not shared between them.
+ */
 export function centerIncome(state: MatchState, u: ChampionUnit): number {
   if (state.phase !== "fight") return 0;
-  const hold = centerHold(state);
-  return hold.holders.includes(u) ? rules.energy.center.perSecond / hold.holders.length : 0;
+  return centerHold(state).holders.includes(u) ? rules.energy.center.perSecond : 0;
 }
 
 export function updateCenter(ctx: Ctx): void {
-  const hold = centerHold(ctx.state);
-  if (hold.holders.length === 0) return;
-  const each = (rules.energy.center.perSecond / hold.holders.length) * ctx.dt;
-  for (const u of hold.holders) addEnergy(u, each);
+  const each = rules.energy.center.perSecond * ctx.dt;
+  for (const u of centerHold(ctx.state).holders) addEnergy(u, each);
 }
 
 /**
- * Can the champion use the whole of the shard? Only then does it take it: a shard is left lying by a champion that is
- * missing less than it gives, so that one scratch does not let the side that is ahead walk a health shard away from
- * the side that needs it, and nothing of a shard is ever wasted.
+ * Does the champion take the shard? A health shard only if it can use the whole of it: one scratch must not let the
+ * side that is ahead walk it away from the side that needs it. An energy shard whenever the bar is not full: the last
+ * few points before the ultimate are the ones that matter most, and what does not fit is lost.
  */
 export const shardUseful = (u: ChampionUnit, s: Shard): boolean =>
-  s.kind === "health" ? u.maxHp - u.hp >= rules.shards.health : rules.energy.max - u.energy >= rules.shards.energy;
+  s.kind === "health" ? u.maxHp - u.hp >= rules.shards.health : u.energy < rules.energy.max;
 
 export function updateShards(ctx: Ctx): void {
   const { state, events } = ctx;

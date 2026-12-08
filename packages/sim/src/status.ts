@@ -3,7 +3,7 @@
 // Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
 
 import { STATUSES, STATUS_IDS, getChampion, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
-import { burstDoom, cancelCast, heal, hurt } from "./combat.ts";
+import { breakVeil, burstDoom, cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { angleDiff } from "./math.ts";
@@ -526,6 +526,15 @@ function interrupt(ctx: Ctx, u: Unit, id: StatusId): void {
   if (u.channel && blocks.abilities) {
     u.channel = null;
     ctx.events.push({ t: "channelEnd", unit: u.id });
+  }
+  // A stance kept up by its champion (StatusDef.breaksOnControl) drops when its abilities are shut (an open maw closes
+  // by its own rule, mouth.ts). A veil goes as a direct hit takes it: seen again, the ambush it saved lost.
+  if (blocks.abilities) {
+    for (const s of STATUS_IDS) {
+      if (!STATUSES[s].breaksOnControl || !u.status[s]) continue;
+      if (s === "veil") breakVeil(ctx, u, true);
+      else removeStatus(ctx, u, s, "broken");
+    }
   }
 }
 

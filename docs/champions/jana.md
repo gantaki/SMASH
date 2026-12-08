@@ -55,7 +55,7 @@ shoves, the other only hits). Lure toward a Double standing by a wall, then Pinc
 and leaves the diver on the copy; the shield meets whoever dives the one that turns out to be her.
 
 **How she is beaten.** Hit both: anything that hurts a double pops it. Ground strikes and blasts pop every double they
-reach and pass her Fake Out, as they pass a Counter (burns, zones and slams are not turned either). Press her in the
+reach and pass her Fake Out, as they pass a Counter (burns, zones and slams are not turned either); a directed shove breaks it and lands whole. Press her in the
 seconds her Double is down.
 
 ## Open

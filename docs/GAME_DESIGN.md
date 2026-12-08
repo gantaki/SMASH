@@ -146,15 +146,16 @@ A round is fought over three things, and they pull in opposite directions.
 
 | Objective | Where | What it gives | To whom |
 |---|---|---|---|
-| **The dais** | The middle, all round long | **3 energy a second** (`rules.energy.center`) | The team that stands on it **alone**, shared equally between its champions there. With champions of both teams on it, nobody |
+| **The dais** | The middle, all round long | **2 energy a second** (`rules.energy.center`) | Each champion of the team that stands on it **alone**, the whole rate each, not shared. With champions of both teams on it, nobody |
 | **The orb** | The middle, from 15 s; back 20 s after it is broken. 40 health in a duel, 50 in 2v2, 60 in 3v3 (`arena.orb`: more hands break it faster) | +20 health, +25 energy | Whoever lands the last hit |
-| **Shards** | Out by the rim, from 10 s; each back 20 s after it is taken | +10 health (green) or +10 energy (amber) (`rules.shards`) | Whoever walks over it and can use all of it |
+| **Shards** | Out by the rim, from 10 s; each back 20 s after it is taken | +10 health (green) or +10 energy (amber) (`rules.shards`) | Whoever walks over it: a green one only if they can use all of it, an amber one unless their bar is full |
 
 - **Energy does not come with time.** Time gives energy only on the dais. Everywhere else it comes from hits, healing,
   the orb, a companion kill and the energy shards ("Resources"). Holding the middle is paid; hiding is not.
 - **Holding is being there alone.** Living champions count, by where their centre is. A companion and the training dummy
   neither hold nor contest (a summon is not a way to block a charge). One enemy champion on the dais stops the whole
-  team's charge. The team's rate is the same however many of it stand there, so nothing is gained by stacking.
+  team's charge. Each champion on it charges the whole rate: a team that brings more of itself onto the dais charges
+  more, and also stands where one shove or one circle catches them together.
 - **It is seen.** The dais's edge is lit in the holder's team colour, flickers pale when contested, and is a faint line
   with nobody on it. It shows through the fog: that somebody is charging is known to everyone. A charging ally's energy
   bar is lit.
@@ -307,6 +308,11 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
 - **Every wind-up shows on the caster**: a cast bar under the health bar (not for the basic attack), a charge glow on the
   weapon, the ability's slot lit.
+- **A counter shows on the model**: while a champion stands in one, its body wears a see-through shell, a rim in the
+  COUNTER colour (the same for every counter, so it reads at a glance) with a fill and a slow pattern in the champion's
+  own palette. It flashes when it answers a blow and goes out when a directed shove breaks it. A stance that holds (a
+  bristle, a veil) is not a counter and keeps its own tag and drawing ([`MECHANICS.md`](MECHANICS.md) "Counters and
+  stances"). A Fake Out's shell is seen by its own team only, as the stance is.
 - **The dock's buttons are drawn in named layers**, so the key, the energy plates and the EX mark always read on top
   (CLAUDE.md, `.slot` in `styles.css`, `hudLayers.test.ts`).
 - **A second press is shown while it is open** (Atrax's second leap, Tenebra's Melt cut short): the button's icon hangs
@@ -357,7 +363,8 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   - damage dealt: 0.55 a point to a champion, 0.3 a point to a companion;
   - health given back to a champion of one's own team, oneself included: 0.55 a point (a healer fills her bar by
     healing, not only by hitting);
-  - the dais: 3 a second to the team alone on it; the orb: 25; a gold shard: 10; a companion kill: 20.
+  - the dais: 2 a second to each champion of the team alone on it; the orb: 25; a gold shard: 10; a companion kill: 20.
+  - Damage pays for the health it takes: a killing blow pays for what was left, not for its whole size.
   - Nothing else: no energy comes with time.
 - **The bar is cut into four quarters.** A command of R costs a quarter (25), an EX costs a quarter (25), the ultimate
   costs the whole bar (100). So the bar is a choice: four commands or EX abilities, one ultimate, or something in between.
@@ -366,9 +373,8 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   slot with an EX while Shift is held. They fill as energy comes in and light up when the cost can be paid. The HUD dims a
   slot that cannot be paid for, draws R's slot round and the ultimate's bigger and framed.
 
-Open:
-- The heal cap is not drawn: a bar shows health out of max health, and the part no heal would bring back looks like any
-  other empty part. With Phalena healing, the healable part needs a quiet tint of its own, or the cap cannot be seen.
+- **The heal cap is drawn**: on every champion's health bar the stretch from the health up to the cap is the health's
+  colour, faint; past it the bar is plain empty, lost for the round.
 
 ### EX abilities
 

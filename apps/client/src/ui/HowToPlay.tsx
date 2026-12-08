@@ -87,19 +87,19 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
           <li>{t("Every attack has a wind-up: it shows as a strip on the ground, and you can step out of it.")}</li>
           <li>
             {t(
-              "Energy comes from landing hits, and from the stone dais in the middle: the team that stands on it alone charges {{rate}} energy a second, shared between its fighters there. With both teams on it, nobody charges.",
+              "Energy comes from landing hits, and from the stone dais in the middle: while only one team stands on it, each of its fighters there charges {{rate}} energy a second. With both teams on it, nobody charges.",
               { rate: rules.energy.center.perSecond },
             )}
           </li>
           <li>
             {t(
-              "Away from the middle lie shards, from {{first}} s on: walk over a green one for {{health}} health, a gold one for {{energy}} energy. One comes back {{respawn}} s after it is taken, and is left lying by a fighter who is missing less than it gives.",
+              "Away from the middle lie shards, from {{first}} s on: walk over a green one for {{health}} health, a gold one for {{energy}} energy. One comes back {{respawn}} s after it is taken. A green one is left lying by a fighter who is missing less than it gives, a gold one only by a full bar.",
               { first: rules.shards.firstAt, health: rules.shards.health, energy: rules.shards.energy, respawn: rules.shards.respawn },
             )}
           </li>
           <li>
             {t(
-              "Damage wears health down for good: a heal brings it back only to {{margin}} above the lowest it has been this round. The orb and the shards are not held back by this.",
+              "Damage wears health down for good: a heal brings it back only to {{margin}} above the lowest it has been this round, the faint part of the bar after the health. The orb and the shards are not held back by this.",
               { margin: rules.healCap.margin },
             )}
           </li>

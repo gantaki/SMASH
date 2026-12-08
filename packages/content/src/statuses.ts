@@ -148,6 +148,12 @@ export interface StatusDef {
   /** Any damage the unit takes ends it (a sleep). The hit that put it on has already landed, and does not. */
   breaksOnDamage?: boolean;
   /**
+   * A stance that holds only while its champion keeps it up (a bristle, a veil): control that shuts its abilities
+   * (a stun, a silence, a sleep, a fear) ends it. A shove does not. A counter is not one of these: it ends on the blow
+   * it answers, or on a directed shove that breaks through it (docs/MECHANICS.md "Counters and stances").
+   */
+  breaksOnControl?: boolean;
+  /**
    * It ends once the unit has taken `amount` damage since it was put on (a polymorph): `amount` is what is left of
    * that. A touch that deals nothing does not count, and the hit that put it on has already landed. Needs `amount: "damage"`.
    */
@@ -269,16 +275,16 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   guard: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { damageTaken: "less" }, blocks: {}, companions: true, label: "guard", color: "#7fa8ff", rank: 3 },
 
   /** CounterAbility: the next direct hit is negated and punished. Moves at the ability's moveMultiplier. */
-  counter: { category: "stance", stacking: "replace", blocks: {}, label: "parry", color: "#4fe3c1", rank: 3 },
+  counter: { category: "stance", stacking: "replace", blocks: {}, label: "counter", color: "#4fe3c1", rank: 3 },
   /** VeilAbility: unseen by enemies beyond the ability's revealRange. Moves at its moveMultiplier. */
-  veil: { category: "stance", stacking: "replace", blocks: {}, label: "hidden", color: "#ffd0de", rank: 2 },
+  veil: { category: "stance", stacking: "replace", blocks: {}, breaksOnControl: true, label: "hidden", color: "#ffd0de", rank: 2 },
   /** HoverAbility: off the ground (no knockback, pull or fall) and cannot cast. Moves at its moveMultiplier. */
   hover: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, label: "float", color: "#b9a4ff", rank: 2 },
   /**
    * BristleAbility: direct hits that come from inside the ability's arc (around the facing) take its `reduction` less
    * off and are answered with a volley. Cannot attack or cast; walks at the ability's moveMultiplier, turns slowly.
    */
-  bristle: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, label: "spines", color: "#ff6b8b", rank: 3 },
+  bristle: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, breaksOnControl: true, label: "spines", color: "#ff6b8b", rank: 3 },
   /**
    * ProjectileAbility.magazine: the drum is empty and being filled. No basic attack until it is; everything else works.
    * Put on by the sim when the last round is fired, for the magazine's `reload`; a recoil that `reloads` takes it off.

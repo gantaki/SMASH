@@ -35,7 +35,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `nova` | An instant blast round the caster. `deflect`: for a while after, enemy shots that come within `radius` are turned away, still theirs. | None (instant) | `onHit` | Flame Shield, Repulse |
 | `firewall` | A stripe across the aim that blocks nothing. Enemies in it take `onTick`. Its owner's shots that cross it are kindled once (`ProjectileSpec.kindled`); its owner's companion that touches it is charged (`CompanionDef.charged`). | The stripe, filling from one end | `maxRange`, `halfLength`, `halfWidth`, `duration`, `tickInterval` | Firewall |
 | `faultLine` | A shock `range` long: everyone within `hitHalfWidth` of the line takes `onHit`, thrown out to their side. Then a furrow opens on the line: solid to bodies on the ground, not to shots, sight, leaps or flight; it cannot be broken. | The line, and an arrow out to each side | `furrow` (`halfWidth`, `duration`, `opensAfter`) | Fault Line |
-| `counter` | A stance: the next direct hit is negated and the attacker within `punishRange` takes `punish`; the caster is then empowered. Ground strikes, burns, zones and slams are not turned. `vault`: it leaps over the attacker instead of punishing. | The PARRY tag | `duration`, `moveMultiplier`, `empowerDuration`, `sendsCompanion` | Counter, Wax Seal, Backflip |
+| `counter` | A stance: the next direct hit is negated and the attacker within `punishRange` takes `punish`; the caster is then empowered. Ground strikes, burns, zones and slams are not turned. `vault`: it leaps over the attacker instead of punishing. | The COUNTER tag | `duration`, `moveMultiplier`, `empowerDuration`, `sendsCompanion` | Counter, Wax Seal, Backflip |
 | `channel` | Pulses `onTick` round the caster while it lasts. Unless `unstoppable`, a stun, a silence or a shove ends it. `allyTick`: statuses on allies inside, the caster included. `feedsCompanion`: feeds its lantern inside. `finale`: what the enemies still inside take when it runs its whole length (nothing when it is stopped). | Its circle round the caster | `duration`, `moveMultiplier`, `tickInterval`, `radius` | Whirlwind, Vigil |
 | `wall` | Raises a wall across the aim for `duration`: blocks both sides, can be broken, is hard to a body thrown into it. One more than `maxActive` crumbles the oldest. | Its footprint, growing | `maxRange`, `halfWidth`, `halfDepth`, `hp` | Raise Wall |
 | `dash` | A charge after a wind-up. The first enemy touched takes `onHit` and is carried to the end and `carry.beyond` further: into something hard a slam, into wood a bump. `charge`: the key held sets the length ([ADR 0027](adr/0027-hold-to-charge.md)). | The path, as wide as the charger, growing with the hold | `minRange`, `maxRange`, `duration`, `carry`, `unstoppable`, `companionPush` | Ram, Landslide |
@@ -176,10 +176,10 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `invulnerable` | IMMUNE (3) | buff | longest | No damage, no control, no debuffs | Melt; a brace counts as it |
 | `guard` | GUARD (3) | buff | strongest | Every hit takes `amount` less off. Not control: a shove still shoves, a slam still stuns | Tumble, Blubber |
 | `frenzy` | FRENZY (3) | buff | longest | Move speed × (1 + `amount`); no button of its own but the basic attack; keeps `empowered` on; sees every enemy champion through fog, grass and veil, while its own screen is a blood haze. Champions only | Frenzy |
-| `counter` | PARRY (3) | stance | replace | The next direct hit is negated and punished | Counter, Wax Seal, Backflip |
-| `veil` | HIDDEN (2) | stance | replace | Unseen beyond the ability's reveal range | Broth Steam, Pepper Ambush, Fake Out's step |
+| `counter` | COUNTER (3) | stance | replace | The next direct hit is negated and punished; a directed shove breaks it (below) | Counter, Wax Seal, Backflip |
+| `veil` | HIDDEN (2) | stance | replace | Unseen beyond the ability's reveal range; ends on control that shuts abilities | Broth Steam, Pepper Ambush, Fake Out's step |
 | `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); no abilities or basic attack | Flight |
-| `bristle` | SPINES (3) | stance | replace | Direct hits from inside the arc take its `reduction` less off and are answered; no attack or cast | Bristle, Barbed Bristle |
+| `bristle` | SPINES (3) | stance | replace | Direct hits from inside the arc take its `reduction` less off and are answered; no attack or cast; ends on control that shuts abilities | Bristle, Barbed Bristle |
 | `reload` | RELOAD (3) | stance | replace | The drum is empty and filling: no basic attack. Nothing ends it early but a recoil that `reloads`: no cleanse, no immunity | Six-Shooter, Fanfire |
 | `perch` | PERCH (2) | stance | replace | Up on what it clings to: cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do. On something that cuts sight it sees, and is seen from, both sides. The basic attack's button drops it, a leap leaves from it | Dragline, Pounce onto a stake |
 
@@ -218,6 +218,36 @@ The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet
   panic our `fear` (ours does not break on damage), its petrify our `bubble`, its polymorph our `frog`, its spell block
   close to our `jinx`, its time bomb our `doom`. Not here yet: a knock-up, a slow that grows into a freeze, a debuff
   that makes a unit take more damage.
+
+### Counters and stances
+
+Two sorts of stance answer being struck, and they break differently.
+
+- **A counter** is a trigger: the first blow that strikes it sets it off at once, and the stance is spent. Counter,
+  Wax Seal, Backflip (status `counter`, tag COUNTER) and Fake Out (its own action, shown to its own team only) are
+  counters.
+- **A stance that holds** works for as long as its champion keeps it up: Bristle's spines, Broth Steam's veil, Open
+  Wide's maw. It shows its own status (SPINES, HIDDEN), never COUNTER.
+
+What breaks which:
+
+| Blow | A counter | A stance that holds |
+|---|---|---|
+| A directed blow (a shot, a blow in front, a charge, a roll, a throw) that shoves | **Breaks through**: the counter is broken (event `counterBroken`), the blow lands whole, shove included, and nothing is punished | Takes it as it takes any blow (a veil still ends on a direct hit); the shove itself ends nothing |
+| A directed blow that only controls (a shot that silences or stuns) | Countered: negated and punished | The control lands; if it shuts abilities, the stance ends |
+| A shove round a point (a nova, a burst, a landing) | Countered: negated and punished; the counter is not broken | The shove lands; the shove itself ends nothing |
+| Control on the ground (a ground stun, a zone's silence) or put on directly | Lands; the counter stays up | Ends the stance if it shuts abilities (stun, silence, sleep, frog…) |
+
+- **Directed or round a point** is said where the blow is dealt (`directed` on the hit: projectiles, cones and
+  strikes, charges, rolls, slides, throws, a companion's roll, fling and pounce). Anything not said to be directed is
+  round a point, the safer default: it is countered.
+- **A shove never ends a stance that holds**: a stance holds through being thrown. Control that shuts abilities ends
+  it (`breaksOnControl` on the status row; Open Wide's maw closes on the same rule).
+- **Control never ends a counter**: a counter is only spent by what it answers, or broken by a directed shove.
+- **Buffs** (guard, shield, haste) are neither: nothing here touches them.
+- **How it shows**: a counter is drawn as a shell over its champion's model, a rim in the COUNTER colour with a fill
+  and a slow pattern in the champion's own palette; it flashes when it answers and goes out when it is broken
+  (`render/counterShell.ts`). A stance that holds keeps its own drawing and tag.
 
 ### How a status reads
 
