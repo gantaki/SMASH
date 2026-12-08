@@ -127,7 +127,7 @@ export const gochu: Champion = {
       kind: "cone",
       id: "gochu.pinchToss",
       name: "Pinch Toss",
-      description: "Grabs an enemy ahead ({3 m}): {14 damage}, and throws them over himself to land {3 m} behind him. The *Kimchi Jar* he throws {7 m}: [stun] for {0.6 s} on the first enemy it meets.",
+      description: "Grabs an enemy ahead ({3 m}): {14 damage}, and throws them over himself, {3 m} behind him. The *Kimchi Jar* he throws {7 m}: {12 damage} and [stun] for {0.6 s} to the first enemy hit.",
       icon: "spicycrab",
       // At 12 damage on 8 s he lost to almost everyone in a bot batch.
       cooldown: 7,

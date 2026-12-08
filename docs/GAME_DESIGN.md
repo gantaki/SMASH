@@ -610,7 +610,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Hound | [Grakk](champions/grakk.md) | sprints to a point, bites, pins 1 s and marks with its scent, then fights 4 s |
 | Boulder | [Cairn](champions/cairn.md) | curls up while R is held, then rolls, bouncing off walls; lies as cover 5 s |
 | Moon (flies) | [Lune](champions/lune.md) | a gravity well 4 s: pulls enemies and crates, bends and orbits her shots |
-| Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (stun); broken, it spills brine |
+| Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (12 damage, stun); broken, it spills brine |
 | Hoglet | [Hystrix](champions/hystrix.md) | curls up at a point 5 s as spiked cover |
 | Ticker | [Tala](champions/tala.md) | a thrown mine: lies 0.5 s, then runs at the nearest enemy and blows up |
 | Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; its light gives regen, fed by her dust |

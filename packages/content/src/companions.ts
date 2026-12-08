@@ -153,7 +153,7 @@ export const kimchiJar: CompanionDef = {
     toss: {
       distance: 7,
       speed: 18,
-      onHit: { damage: 0, status: [{ id: "stun", duration: 0.6 }] },
+      onHit: { damage: 12, status: [{ id: "stun", duration: 0.6 }] },
       cratePush: 9,
       trail: {
         every: 1.4,

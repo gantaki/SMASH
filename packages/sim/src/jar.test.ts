@@ -213,6 +213,8 @@ describe("the Kimchi Jar", () => {
     const ev = s.run((toss.castTime ?? 0) + 6 / cmd.toss.speed + 0.1);
     expect(of(ev, "companionToss")).toHaveLength(1);
     expect(statusTime(s.b, "stun")).toBeGreaterThan(0);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id && !e.dot).map((e) => e.amount)).toEqual([cmd.toss.onHit.damage]);
+    expect(cmd.toss.onHit.damage).toBe(12);
     expect(s.jar.dead).toBe(true);
     const zones = s.state.zones;
     const trail = zones.filter((z) => z.radius === cmd.toss.trail.zone.radius);

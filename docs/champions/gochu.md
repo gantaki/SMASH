@@ -21,7 +21,7 @@ shell he hides in and the thing he throws.
 | Space | Side Scuttle | Scurry dash that slips past champions, *Immaterial* in the middle. Shield 20 for 2 s (his shell). Leaves 3 chili-sauce zones (r 1.5 m, 3 s): burn 3/s + slow 25% every 0.5 s, no damage of their own. Into his standing Kimchi Jar, it **hides him in it** | 3–7 m in 0.28 s, cd 7 s |
 | Q | Broth Steam | Veil: unseen by enemies farther than 2.5 m (closer, they see a shimmer), move ×1.25, empowers the next Sear Claw for 3.5 s. A steam cloud marks where it starts | Instant, 2.2 s, cd 9 s |
 | Shift+Q | Pepper Ambush (EX) | The same veil; its ambush pinch deals 18 dmg + blind 2.5 s (they see 4 m) instead of 26 dmg + slow | 25 energy |
-| E | Pinch Toss | Cone that **throws the enemy over him** to land 2.8 m behind him (a throw: light and adrift do not change it). Anything hard on the way is a slam; the Kimchi Jar counts, and breaks into brine. His standing jar in the cone he **throws 7 m over himself**: stun 0.6 s to the first enemy it meets, and it breaks; a thin trail of brine behind it (r 0.8 m every 1.4 m, 3 s: burn 3/s + slow 25%) | Wind-up 0.2 s (move ×0.6), 2.8 m, ±40°, 14 dmg, cd 7 s; the jar flies at 18 m/s |
+| E | Pinch Toss | Cone that **throws the enemy over him** to land 2.8 m behind him (a throw: light and adrift do not change it). Anything hard on the way is a slam; the Kimchi Jar counts, and breaks into brine. His standing jar in the cone he **throws 7 m over himself**: 12 dmg + stun 0.6 s to the first enemy it meets, and it breaks; a thin trail of brine behind it (r 0.8 m every 1.4 m, 3 s: burn 3/s + slow 25%) | Wind-up 0.2 s (move ×0.6), 2.8 m, ±40°, 14 dmg, cd 7 s; the jar flies at 18 m/s |
 | R | Kimchi Jar | 50 HP. Thrown up to 8 m, it stands as hard cover for 4 s. Hidden in it (Space), he takes no damage and no control and heals 4 every 0.5 s; Space again (no sooner than 0.5 s) climbs out in Broth Steam, whatever its cooldown, and the jar is gone. Broken by an enemy, it leaves brine and stuns him 1 s if he was inside | cd 12 s, 25 energy |
 | X | Crab Ramen | Delayed falling AoE: a pot lands up to 11 m away, r 3.4 m, 28 dmg + burn 5/s for 3 s. Leaves a broth pool for 3.5 s: 6 dmg + burn 4/s + slow 35% every 0.5 s | 100 energy, wind-up 0.3 s (move ×0), delay 0.8 s |
 
@@ -44,7 +44,7 @@ answer to it is to break it: an enemy who brings its 50 HP down gets a **puddle 
 3 s, burn 3/s + slow 30% every 0.5 s) and, with him inside, a crab stunned 1 s in the middle of it.
 
 Two of his buttons spend it otherwise. His Tteokbokki through it breaks it into the same brine, with no stun for him;
-Pinch Toss with the jar in the cone throws it 7 m over him, a low arc that stuns the first enemy it meets for 0.6 s and
+Pinch Toss with the jar in the cone throws it 7 m over him, a low arc that hits the first enemy it meets for 12 damage and a 0.6 s stun and
 breaks on them or on anything solid, laying a thin trail of brine (half the width of the scuttle's sauce) the whole way.
 Thrown its whole way into nothing, it stands again as cover where it lands, for what is left of its time.
 
@@ -57,7 +57,7 @@ Combos the kit is built around:
 - **Pepper**: Shift+Q → blind ambush → a second veil.
 - **Shell**: jar down → Side Scuttle into it → heal while they turn on the jar → Space out in the veil → ambush pinch on
   whoever stood at the jar.
-- **Jar over the shoulder**: jar down in front → Pinch Toss throws it at the enemy behind him (stun 0.6 s) → Tteokbokki
+- **Jar over the shoulder**: jar down in front → Pinch Toss throws it at the enemy behind him (12 dmg, stun 0.6 s) → Tteokbokki
   or a scuttle back through the brine.
 - **Toss into the jar**: jar down behind him → Pinch Toss throws the enemy into it: a slam, and they stand up in the brine.
 - **Pot finisher**: the jar's 0.6 s stun → Crab Ramen at once is too slow (0.3 + 0.8 s); it wants the ambush slow or a

@@ -46,7 +46,7 @@
   "ability:gochu.scuttle": "Dashes {3 m} to {7 m}, slipping past fighters, *Immaterial* on the way, with a [shield] of {20} for {2 s}. Leaves a chili trail for {3 s}: [slow] and [burn] every {0.5 s}.",
   "ability:gochu.brothSteam": "[veil] for {2.2 s}: unseen by enemies farther than {2.5 m}, runs at {125%} speed, and the next pinch is an ambush ([empowered]). Any ability or direct hit ends it.",
   "ability:gochu.brothSteam.ex": "As *Broth Steam*, but its ambush pinch deals {18 damage} and [blind] for {2.5 s} instead: they see only {4 m}.",
-  "ability:gochu.pinchToss": "Grabs an enemy ahead ({3 m}): {14 damage}, and throws them over himself to land {3 m} behind him. The *Kimchi Jar* he throws {7 m}: [stun] for {0.6 s} on the first enemy it meets.",
+  "ability:gochu.pinchToss": "Grabs an enemy ahead ({3 m}): {14 damage}, and throws them over himself, {3 m} behind him. The *Kimchi Jar* he throws {7 m}: {12 damage} and [stun] for {0.6 s} to the first enemy hit.",
   "ability:gochu.kimchiJar": "Throws a jar up to {8 m}: cover for {4 s}. *Side Scuttle* into it hides him untouched, healing {4} every {0.5 s}; Space again climbs out in *Broth Steam*. Broken, it spills brine.",
   "ability:gochu.crabRamen": "After {0.8 s}, a boiling pot lands up to {11 m} away: {28 damage} and [burn] within {3.5 m}. The broth pool stays {3.5 s}: {6 damage} every {0.5 s}, [slow] and [burn].",
   "champion:quill.role": "Porcupine bruiser · melee",
