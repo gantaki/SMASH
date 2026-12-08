@@ -2,9 +2,10 @@
 // (ART_STYLE.md §3; content: haul.ts, ICE #8fb3c9, TUSK #f1ead6, IRON #4d5d6b). The effects already in the game set his
 // language: seawater drawn as a liquid in normal blend (drops with a dark rim and a glint, splats, wet floor drying into
 // puddles: render/vfx/haul/water.ts, ported here as it is), and a heavy chain of dark iron links (HarpoonChain.ts). This
-// page proposes the buttons that have no effect of their own yet: Gaff, Tangle, Anchor, Heave-Ho, two or three takes
-// each, for the owner to choose one per button. Gaff B is light on purpose (additive, ice blue): the one take that asks
-// whether his blows are sea or light.
+// page holds the takes the owner chose (8 December 2026) for the buttons that had no effect of their own: Gaff (a
+// straight smear on every thrust; water and a bright hit only on the charged 4th), Tangle B (the bola), Anchor A (the
+// groove, which goes from its start to its end in a second once it lies; a little water off the foe it hits), Heave-Ho
+// A (the whirlpool, turning slowly). The other takes are in git history (242b026).
 (() => {
 const { THREE, V, rand, TAU, easeOut, easeOut3, clamp01 } = K;
 const UP = V(0, 1, 0);
@@ -12,7 +13,7 @@ const ICE = "#8fb3c9", TUSK = "#f1ead6";
 const PAL = { hot: "#f1f7fa", main: ICE, deep: "#3f6a86", dark: "#0f1a24" };
 const BODY = "#4a5966";
 // Seawater: the tones of water.ts. Body, rim and glint of a drop; the wet floor and its sheen; the deep of standing water.
-const WATER = { sea: "#2e8fb2", body: "#6fbdd3", rim: "#1f4f60", glint: "#ffffff", wet: "#33261b", sheen: "#f2f8f6", deep: "#1f4f60" };
+const WATER = { body: "#86d0e4", rim: "#1f4f60", glint: "#ffffff", wet: "#33261b", sheen: "#f2f8f6", deep: "#1f4f60" };
 // Iron (his Anchor, the bola's weights) and hemp (Tangle).
 const IRON_HEX = "#3b4651";
 const HEMP = { base: "#b39463", dark: "#6b5232", light: "#ddc797" };
@@ -43,7 +44,7 @@ void main(){ vUv=uv*2.0-1.0; vec4 c=modelViewMatrix*vec4(aPos,1.0); vec2 v=(mode
   vec2 d=sp>1e-4?v/sp:vec2(0.0,1.0); vec2 n=vec2(d.y,-d.x); float stretch=1.0+min(sp*0.12,2.0);
   c.xy+=(n*position.x+d*position.y*stretch)*aSize*2.0; gl_Position=projectionMatrix*c; }`;
 const DROP_FRAG = `uniform vec3 uBody,uRim,uGlint; varying vec2 vUv;
-void main(){ float r=length(vUv); if(r>1.0) discard; vec3 c=mix(uBody,uRim,smoothstep(0.45,0.95,r));
+void main(){ float r=length(vUv); if(r>1.0) discard; vec3 c=mix(uBody,uRim,smoothstep(0.5,0.68,r));
   c=mix(c,uGlint,smoothstep(0.32,0.12,length(vUv-vec2(-0.3,0.32)))); gl_FragColor=vec4(c,0.95*smoothstep(1.0,0.85,r));
   ${END}`;
 const SPLASH_VERT = `attribute float aAge; varying vec2 vUv; varying float vAge; varying float vSeed;
@@ -136,36 +137,6 @@ const wetPatch = (x, z, r, dur, hold = 0.3) => { const mat = wetMat(1, r, r); co
   return K.fade(m, dur, (k) => { const d = Math.max(0, (k - hold) / (1 - hold)); mat.uniforms.uDry.value = d; mat.uniforms.uA.value = 1 - d ** 3; }); };
 
 // ---------- new water parts for this page ----------
-// A crest of water running along the floor (local +z, 0..uL): foam on its front, the dark of moving water behind it,
-// wet floor further back. Its half width is uW0 + uSpread·z (a cone or a lane). uK: the front (share of uL); uDry dries it.
-const CREST_FRAG = `uniform float uL,uW0,uSpread,uK,uA,uDry,uSeed,uBody; uniform vec3 uWet,uSheen,uDeep,uWater; varying vec3 vL; ${NOISE}
-void main(){ float z=vL.z, x=vL.x;
-  float hw=uW0+uSpread*max(z,0.0); float lob=noise(vec3(vL.xz*1.6,uSeed))-0.5;
-  float e=hw*(0.88+0.35*lob)*(1.0-uDry*0.35*noise(vec3(vL.xz*1.3,uSeed+4.0)));
-  float side=1.0-smoothstep(e-0.06,e+0.06,abs(x));
-  float start=smoothstep(0.0,0.3,z);
-  float c=uK*uL, d=c-z;
-  float wet=smoothstep(-0.03,0.12,d)*exp(-max(d,0.0)/(1.0+uL*0.4))*(1.0-uDry*(0.55+0.6*noise(vec3(vL.xz*1.4,uSeed+7.0))));
-  if(side*start*max(wet,0.0)<0.005 && d<0.0) discard;
-  float fw=0.18+0.14*noise(vec3(x*2.6,uSeed+2.0,0.0));
-  float foam=exp(-pow((d-fw*0.5)/fw,2.0))*(1.0-uDry);
-  foam*=0.7+0.6*noise(vec3(vL.x*5.0,vL.z*5.0,uSeed+5.0));
-  float body=smoothstep(-0.02,0.08,d)*exp(-max(d,0.0)/(0.5+uL*0.1))*uBody*(1.0-uDry);
-  float lip=exp(-pow((d+0.05)/0.06,2.0))*(1.0-uDry);
-  vec3 col=uWet; float a=0.3*clamp(wet,0.0,1.0);
-  float glint=smoothstep(0.62,0.8,noise(vec3(x*5.0,z*1.1,uSeed+9.0)))*body;
-  col=mix(col,mix(uDeep,uWater,0.75*exp(-max(d,0.0)*1.2)),clamp(body,0.0,1.0)); a=max(a,0.66*clamp(body,0.0,1.0));
-  col=mix(col,uSheen,glint*0.55);
-  col=mix(col,uDeep*0.5,lip*(1.0-clamp(foam,0.0,1.0))); a=max(a,0.4*lip);
-  col=mix(col,uSheen,clamp(foam,0.0,1.0)); a=max(a,0.95*clamp(foam,0.0,1.0));
-  gl_FragColor=vec4(col,a*side*start*uA);
-  ${END}`;
-const crest = (L, w0, spread, { body = 1 } = {}) => {
-  const hw = w0 + spread * L + 0.4;
-  const g = new THREE.PlaneGeometry(hw * 2, L + 0.4).rotateX(-Math.PI / 2).translate(0, 0, (L + 0.4) / 2 - 0.05);
-  const m = new THREE.Mesh(g, shaderMat(LOCAL_VERT, CREST_FRAG, { uL: { value: L }, uW0: { value: w0 }, uSpread: { value: spread }, uK: { value: 0 }, uA: { value: 1 }, uDry: { value: 0 }, uBody: { value: body }, uWet: { value: C(WATER.wet) }, uSheen: { value: C(WATER.sheen) }, uDeep: { value: C(WATER.deep) }, uWater: { value: C(WATER.sea) } }));
-  m.renderOrder = 2; m.position.y = 0.035; return m;
-};
 // A whirlpool on the floor (unit disc): dark turning water, foam drawn along spiral arms toward the eye, a foam rim.
 const WHIRL_FRAG = `uniform float uA,uSeed,uTime,uSpin; uniform vec3 uWet,uSheen,uDeep,uDark; varying vec3 vL; ${NOISE}
 void main(){ vec2 p=vL.xz; float r=length(p); float a=atan(p.y,p.x); vec2 dir=p/max(r,1e-3);
@@ -214,6 +185,26 @@ const jet = (root, d, len, dur, width = 0.17) => {
     u.uHead.value.copy(root).addScaledVector(d, head); u.uLen.value = Math.max(0.01, head - tail0); u.uDist.value = tail0; u.uA.value = 1 - smooth((k - 0.6) / 0.4); });
 };
 
+// A thrust's smear: a straight streak in the air along the blow (camera-facing), thin at his hand, full toward the
+// end of its reach and pointed there, lines along it; it shoots out and is gone from the root forward. Normal blend:
+// ivory core, his ice blue, a slate rim that holds it on a pale floor.
+const SMEAR_FRAG = `uniform vec3 uCore,uMid,uEdge; uniform float uA,uSeed,uLen; varying vec2 vUv; ${NOISE}
+void main(){ float v=vUv.y; float x=abs(vUv.x-0.5)*2.0;
+  float w=mix(0.22,1.0,smoothstep(0.0,0.7,v))*(1.0-0.88*smoothstep(0.84,1.0,v));
+  float e=x/max(w,0.04); if(e>1.0) discard;
+  float lines=0.72+0.4*noise(vec3(x*9.0,v*1.2,uSeed));
+  float core=exp(-e*e*5.0);
+  vec3 c=mix(uEdge,uMid,smoothstep(0.98,0.55,e)); c=mix(c,uCore,core);
+  float a=smoothstep(1.0,0.78,e)*smoothstep(0.0,0.5,v)*lines*uA; if(a<0.01) discard;
+  gl_FragColor=vec4(c,min(a,1.0));
+  ${END}`;
+const smear = (root, d, len, dur, width) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 12), shaderMat(CHAIN_VERT, SMEAR_FRAG, { uHead: { value: V() }, uDir: { value: d.clone() }, uLen: { value: 0.01 }, uW: { value: width }, uA: { value: 1 }, uCore: { value: C("#fbf8f0") }, uMid: { value: C("#b9d5e3") }, uEdge: { value: C("#3f6a86") } }, { side: THREE.DoubleSide }));
+  m.frustumCulled = false; m.renderOrder = 8;
+  return K.fade(m, dur, (k) => { const u = m.material.uniforms, head = len * easeOut3(k / 0.3), tail0 = len * 0.92 * smooth((k - 0.25) / 0.75);
+    u.uHead.value.copy(root).addScaledVector(d, head); u.uLen.value = Math.max(0.01, head - tail0); u.uA.value = 1 - smooth((k - 0.55) / 0.45); });
+};
+
 // ======================================================================================================
 // Iron, chain, hemp
 // ======================================================================================================
@@ -251,11 +242,6 @@ const ropeTex = (rep) => {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, 1); return t;
 };
 const ropeMat = (rep, wet = 0.82) => new THREE.MeshStandardMaterial({ map: ropeTex(rep), color: new THREE.Color(wet, wet, wet), roughness: 0.92, transparent: true });
-class Helix extends THREE.Curve {
-  constructor(r, turns, pitch) { super(); this.r = r; this.turns = turns; this.pitch = pitch; }
-  getPoint(t, out = V()) { const a = t * this.turns * TAU; return out.set(Math.cos(a) * this.r * (1 + 0.06 * Math.sin(a * 2.3)), (t - 0.5) * this.turns * this.pitch, Math.sin(a) * this.r); }
-}
-
 // The Anchor (a stand-in: the game's is a placeholder model): shank along +y, its eye at +0.62, the crown below with two
 // flukes. Nested so it can be laid any way: outer (where, which way the eye points), tilt (shank level), roll (about it).
 function anchorRig() {
@@ -280,16 +266,17 @@ function anchorRig() {
 // ======================================================================================================
 // Shared floor marks: a groove scored by iron, a dent with cracks where it bit
 // ======================================================================================================
-const GROOVE_FRAG = `uniform float uL,uW,uK,uA,uSeed; uniform vec3 uDark,uPale; varying vec3 vL; ${NOISE}
+const GROOVE_FRAG = `uniform float uL,uW,uK,uA,uGone,uSeed; uniform vec3 uDark,uPale; varying vec3 vL; ${NOISE}
 void main(){ float zz=vL.z; float reveal=smoothstep(uK*uL+0.04,uK*uL-0.12,zz)*smoothstep(0.0,0.25,zz);
   float wig=(noise(vec3(zz*1.4,uSeed,0.0))-0.5)*0.5; float xc=vL.x/uW-wig;
   float groove=exp(-xc*xc*5.0)*(0.6+0.55*noise(vec3(zz*7.0,uSeed,1.0)));
   float lip=exp(-pow((abs(xc)-1.05)*3.2,2.0))*smoothstep(0.42,0.6,noise(vec3(zz*3.2,uSeed+sign(xc)*5.0,2.0)));
-  float a=max(groove*0.75,lip*0.5)*reveal*uA; if(a<0.004) discard;
+  float g=uGone*(uL+1.2)-0.6; float kept=smoothstep(g-0.6,g+0.6,zz);
+  float a=max(groove*0.75,lip*0.5)*reveal*kept*uA; if(a<0.004) discard;
   gl_FragColor=vec4(mix(uPale,uDark,groove/(groove+lip+1e-3)),a);
   ${END}`;
 const groove = (L, W) => { const g = new THREE.PlaneGeometry(W * 4, L).rotateX(-Math.PI / 2).translate(0, 0, L / 2);
-  const m = new THREE.Mesh(g, shaderMat(LOCAL_VERT, GROOVE_FRAG, { uL: { value: L }, uW: { value: W }, uK: { value: 0 }, uA: { value: 1 }, uDark: { value: C("#2b2219") }, uPale: { value: C("#f3e8d2") } })); m.renderOrder = 1; m.position.y = 0.03; return m; };
+  const m = new THREE.Mesh(g, shaderMat(LOCAL_VERT, GROOVE_FRAG, { uL: { value: L }, uW: { value: W }, uK: { value: 0 }, uA: { value: 1 }, uGone: { value: 0 }, uDark: { value: C("#2b2219") }, uPale: { value: C("#f3e8d2") } })); m.renderOrder = 1; m.position.y = 0.03; return m; };
 const DENT_FRAG = `uniform float uA,uSeed; uniform vec3 uDark,uPale; varying vec3 vL; ${NOISE}
 void main(){ vec2 p=vL.xz; float r=length(p); vec2 d=p/max(r,1e-3);
   float cr=noise(vec3(d*2.6+uSeed,r*0.7)); float crack=(1.0-smoothstep(0.0,0.035+0.03*r,abs(cr-0.5)))*smoothstep(1.0,0.25,r);
@@ -299,15 +286,6 @@ void main(){ vec2 p=vL.xz; float r=length(p); vec2 d=p/max(r,1e-3);
   ${END}`;
 const dent = (x, z, r, dur, hold = 0.75) => { const m = new THREE.Mesh(SQUARE, shaderMat(LOCAL_VERT, DENT_FRAG, { uA: { value: 1 }, uDark: { value: C("#2b2219") }, uPale: { value: C("#f3e8d2") } }));
   m.position.set(x, 0.031, z); m.scale.setScalar(r); m.rotation.y = rand(0, TAU); m.renderOrder = 1; return K.fade(m, dur, (k) => { m.material.uniforms.uA.value = tail(k, hold); }); };
-
-// A pale arc of rushing air over the orbit of something swung round (normal blend: a streak, not a light).
-const ARC_FRAG = `uniform float uHead,uArc,uA,uR0,uR1; uniform vec3 uCol,uRim; varying vec3 vL;
-void main(){ vec2 p=vL.xz; float r=length(p); float a=atan(p.y,p.x); float t=mod(uHead-a+6.2831853,6.2831853)/uArc; if(t>1.0) discard;
-  float rr=(r-uR0)/(uR1-uR0); float across=smoothstep(0.0,0.35,rr)*smoothstep(1.0,0.65,rr);
-  float al=pow(1.0-t,1.6)*smoothstep(0.0,0.06,t)*across*uA; if(al<0.004) discard;
-  gl_FragColor=vec4(mix(uCol,uRim,smoothstep(0.55,1.0,abs(rr-0.5)*2.0)*0.8+smoothstep(0.25,0.0,t)*0.3),al);
-  ${END}`;
-const windArc = (r0, r1, arc) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 72, 1).rotateX(-Math.PI / 2), shaderMat(LOCAL_VERT, ARC_FRAG, { uHead: { value: 0 }, uArc: { value: arc }, uA: { value: 0 }, uR0: { value: r0 }, uR1: { value: r1 }, uCol: { value: C("#e4f1f7") }, uRim: { value: C("#5a7d93") } }, { side: THREE.DoubleSide })); m.renderOrder = 7; return m; };
 
 // The stand-in for a body carried overhead (the page's own foe is held on the floor by the core).
 const carried = () => { const f = K.figure(0x7d6a5c, 0xff4d3d); f.ring = f.children[3]; return f; };
@@ -354,24 +332,26 @@ function gaffTake(o) {
 const hitFoe = (hook) => { if (hook) return; K.hop(0.06); };
 
 const gaffA = gaffTake({
-  letter: "A", title: "Струя",
-  neu: "Каждый тычок выбрасывает с острия узкую струю морской воды по линии удара: капли летят вперёд, вытягиваются в полёте и шлёпаются на пол на 3–4 м, где кончается удар. Попал: брызги срываются с тела врага назад. 4-й, крюк: струя гуще, и вода хлещет обратно к нему, как по натянутому линю; врага волокут по полу, под ним мокрая полоса, как от Belly Slide, она сохнет лужицами.",
-  parts: "Капли и шлепки water.ts (тот же инстанс-меш, что у слайда), мокрая полоса water.ts.",
-  cost: "Очень лёгкий: ~25 капель на тычок, ~60 на крюк, один draw call на всё.",
-  summary: "Струя воды с острия по линии удара; крюк тащит врага по мокрой полосе",
+  letter: "A", title: "Удар и крюк",
+  neu: "Обычный тычок: прямой smear по линии удара на 4 м, без конуса на полу — росчерк вылетает от руки к концу досягаемости (тонкий у руки, полный и заострённый на конце, линии вдоль) и гаснет от руки вперёд; цвет бивня в его ледяном, с тёмным сланцевым краем, чтобы держался на светлом полу. Ни капель, ни вспышки. 4-й, заряженный: тот же smear шире, с острия бьёт струя морской воды, яркое попадание (белая вспышка, брызги с тела), вода хлещет обратно к нему, как по линю; врага волокут по полу, под ним мокрая полоса, она сохнет лужицами.",
+  parts: "Smear: полоса к камере, свой шейдер (обычное смешивание). Крюк: струя, капли, шлепки и мокрая полоса water.ts, вспышки-спрайты.",
+  cost: "Очень лёгкий: одна полоса на тычок; на крюке ~70 капель, один draw call.",
+  summary: "Прямой smear на каждом тычке; на заряженном — струя воды, яркое попадание, мокрая полоса",
   init() { return {}; },
-  fire({ sp, hook, fw, tip }) {
-    jet(tip.clone().addScaledVector(fw, -0.35), fw, hook ? 3.0 : 2.6, hook ? 0.24 : 0.2, hook ? 0.34 : 0.28);
-    const n = hook ? 56 : 34;
-    for (let i = 0; i < n; i++) {
-      const a = rand(-0.12, 0.12), d = V(fw.x * Math.cos(a) - fw.z * Math.sin(a), 0, fw.x * Math.sin(a) + fw.z * Math.cos(a)), along = rand(0.2, 1.4);
-      const sp0 = rand(5.5, 8.5) * (hook ? 1.1 : 1);
-      sp.drop(tip.x + fw.x * along, tip.y + rand(-0.05, 0.05) - along * 0.05, tip.z + fw.z * along, d.x * sp0, rand(-1.6, 0.4), d.z * sp0, rand(0.035, hook ? 0.08 : 0.065));
+  fire({ sp, hook, fw, hero, tip }) {
+    smear(hero.position.clone().addScaledVector(fw, 0.5).setY(1.15), fw, GAFF.range - 0.5, hook ? 0.24 : 0.2, hook ? 0.62 : 0.48);
+    if (!hook) { later(0.07, () => hitFoe(false)); return; }
+    jet(tip.clone().addScaledVector(fw, -0.35), fw, 3.0, 0.24, 0.34);
+    for (let i = 0; i < 46; i++) {
+      const a = rand(-0.12, 0.12), d = V(fw.x * Math.cos(a) - fw.z * Math.sin(a), 0, fw.x * Math.sin(a) + fw.z * Math.cos(a)), along = rand(0.2, 1.4), sp0 = rand(6, 9.4);
+      sp.drop(tip.x + fw.x * along, tip.y + rand(-0.05, 0.05) - along * 0.05, tip.z + fw.z * along, d.x * sp0, rand(-1.6, 0.4), d.z * sp0, rand(0.035, 0.08));
     }
     later(0.07, () => {
-      const p = K.foe.position.clone().setY(1.05); hitFoe(hook);
-      shed(sp, p, hook ? 18 : 9, 0.35, [0.6, 1.6], [0.6, 2.4], [0.04, 0.075], fw.clone().multiplyScalar(hook ? 0.6 : 1.4));
-      if (hook) for (let i = 0; i < 16; i++) { const s = rand(-1, 1); sp.drop(p.x - fw.z * s * 0.3, p.y + rand(0, 0.3), p.z + fw.x * s * 0.3, -fw.x * rand(2.5, 4.5) - fw.z * s * 0.8, rand(2.2, 3.6), -fw.z * rand(2.5, 4.5) + fw.x * s * 0.8, rand(0.04, 0.07)); }
+      const p = K.foe.position.clone().setY(1.05);
+      K.flare(p.x - fw.x * 0.35, 1.1, p.z - fw.z * 0.35, 2.2, 0.22, "#ffffff");
+      K.flare(p.x - fw.x * 0.35, 1.1, p.z - fw.z * 0.35, 1.3, 0.32, ICE);
+      shed(sp, p, 18, 0.35, [0.6, 1.6], [0.6, 2.4], [0.04, 0.075], fw.clone().multiplyScalar(0.6));
+      for (let i = 0; i < 16; i++) { const s = rand(-1, 1); sp.drop(p.x - fw.z * s * 0.3, p.y + rand(0, 0.3), p.z + fw.x * s * 0.3, -fw.x * rand(2.5, 4.5) - fw.z * s * 0.8, rand(2.2, 3.6), -fw.z * rand(2.5, 4.5) + fw.x * s * 0.8, rand(0.04, 0.07)); }
     });
   },
   pull({ sp, extra, k, dt, fw }) {
@@ -382,60 +362,6 @@ const gaffA = gaffTake({
   },
   pulled({ extra }) { if (extra.track) { dryAway(extra.track, 2.4, 0.15); extra.track = null; } },
   restart(extra) { if (extra.track) { extra.track.removeFromParent(); extra.track = null; } },
-});
-
-const gaffB = gaffTake({
-  letter: "B", title: "Холодный блик",
-  neu: "Для сравнения, не вода, а свет: удар — узкий веер ледяных росчерков по полу на 4 м (аддитивно, с тёмным проходом под ним, чтобы не выгорал на светлом полу), на острие короткий блик цвета бивня. Попал: вспышка и искры вперёд. 4-й, крюк: на враге загибается серп-крюк, к руке тянется натянутая ледяная линия, пока его подтягивают.",
-  parts: "K.gust (конус росчерков), K.slash (крюк), K.beam (линия), спрайты-блики, частицы.",
-  cost: "Лёгкий: две плоские сетки на тычок, одна полоса на крюк.",
-  summary: "Ледяной росчерк по полу и блик на острие; крюк — серп и натянутая линия",
-  init() { const b = K.hold(K.beam(0.16, 0.2, 1.3)); b.visible = false; return { beam: b }; },
-  fire({ hook, fw, f, hero, tip }) {
-    K.gust(hero.position.x + fw.x * 0.5, hero.position.z + fw.z * 0.5, f, { r: GAFF.range - 0.4, arc: GAFF.half * (hook ? 1.1 : 0.85), dur: 0.22, len: 0.3, a: hook ? 1.5 : 1.15, under: 0.5 });
-    K.flare(tip.x + fw.x * 0.9, 1.15, tip.z + fw.z * 0.9, 0.9, 0.16, TUSK);
-    later(0.07, () => {
-      const p = K.foe.position; hitFoe(hook);
-      K.flare(p.x, 1.1, p.z + 0.3, hook ? 1.6 : 1.1, 0.2);
-      K.P.emit(p.x, 1.1, p.z, { n: hook ? 18 : 10, spd: 4.5, dx: fw.x, dz: fw.z, cone: 0.5, col: K.WHITE, col2: K.P1, life: 0.25, size: 0.25 });
-      if (hook) K.slash(p.x, p.z, f + Math.PI, { r: 1.25, inner: 0.55, arc: 1.0, dur: 0.3, trail: 0.6, a: 1.4, flip: true });
-    });
-  },
-  pull({ extra, k }) { const b = extra.beam; b.visible = true; const hnd = K.hand(K.hero, 1.25), p = K.foe.position.clone().setY(1.05); K.aim(b, p, p.clone().sub(hnd), p.distanceTo(hnd)); b.material.uniforms.uFade.value = 1 - 0.5 * k; },
-  pulled({ extra }) { extra.beam.visible = false; },
-  restart(extra) { extra.beam.visible = false; },
-});
-
-const gaffC = gaffTake({
-  letter: "C", title: "Бурун",
-  neu: "Тычок гонит по полу короткий бурун: гребень пены бежит конусом удара (±22°) до 4 м, за ним тёмная движущаяся вода, дальше мокрый пол; на конце гребень разбивается веером капель. Площадь удара читается формой воды. 4-й, крюк: бурун бьёт во врага, и сразу обратный накат: гребень бежит назад к нему вместе с врагом.",
-  parts: "Новый плоский шейдер гребня (пена, тёмная вода, мокрый пол, высыхание) + капли water.ts.",
-  cost: "Средний: одна плоская сетка на тычок (~0,5 с), ~20 капель. Самый «громкий» на базовой атаке.",
-  summary: "Гребень пены бежит по конусу удара и разбивается; крюк — обратный накат",
-  fire({ sp, hook, fw, f, hero }) {
-    const o = hero.position.clone().addScaledVector(fw, 0.55), L = GAFF.range - 0.55, run = 0.17;
-    const m = crest(L, 0.3, Math.tan(GAFF.half) * 0.92, { body: 1 });
-    m.position.set(o.x, 0.035, o.z); m.rotation.y = f;
-    let broke = false;
-    K.fade(m, run + 0.65, (k, dt = 0) => {
-      const tt = k * (run + 0.65), u = m.material.uniforms, kk = clamp01(tt / run);
-      u.uK.value = easeOut(kk) * 1.02; u.uDry.value = clamp01((tt - run - 0.05) / 0.6); u.uA.value = 1 - smooth((tt - run - 0.25) / 0.4);
-      const front = L * easeOut(kk), hw = 0.3 + Math.tan(GAFF.half) * 0.92 * front;
-      if (kk < 1 && dt > 0) for (let n = Math.floor(70 * dt + Math.random()); n-- > 0;) { const s = rand(-1, 1) * hw; sp.drop(o.x + fw.x * front - fw.z * s, 0.1, o.z + fw.z * front + fw.x * s, fw.x * rand(1.5, 3), rand(1.4, 2.8), fw.z * rand(1.5, 3), rand(0.035, 0.06)); }
-      if (kk >= 1 && !broke) { broke = true; for (let i = 0; i < 14; i++) { const s = (i / 13 - 0.5) * 2 * hw; sp.drop(o.x + fw.x * L - fw.z * s, 0.12, o.z + fw.z * L + fw.x * s, fw.x * rand(1, 2.4) - fw.z * s * 0.6, rand(2.4, 3.8), fw.z * rand(1, 2.4) + fw.x * s * 0.6, rand(0.045, 0.075)); } }
-    });
-    later(run * 0.78, () => { const p = K.foe.position.clone().setY(0.6); hitFoe(hook); shed(sp, p, hook ? 14 : 8, 0.35, [0.4, 1.2], [1.8, 3.4], [0.04, 0.07], fw.clone().multiplyScalar(1.2)); });
-  },
-  pull({ sp, extra, k, dt, fw }) {
-    const p = K.foe.position;
-    if (!extra.back) {
-      extra.from = p.clone(); const L = 1.9;
-      const m = crest(L, 0.5, 0, { body: 1.1 }); m.position.set(p.x + fw.x * 0.3, 0.035, p.z + fw.z * 0.3); m.rotation.y = Math.atan2(-fw.x, -fw.z);
-      extra.back = m; K.fade(m, 0.8, (kk) => { const tt = kk * 0.8, u = m.material.uniforms; u.uK.value = easeOut(clamp01(tt / GAFF.pull)) * 1.02; u.uDry.value = clamp01((tt - 0.25) / 0.5); u.uA.value = 1 - smooth((tt - 0.4) / 0.4); }, () => (extra.back = null));
-    }
-    if (dt > 0) for (const s of [-1, 1]) for (let n = Math.floor(26 * dt + Math.random()); n-- > 0;) { const sd = V(-fw.z, 0, fw.x).multiplyScalar(s); sp.drop(p.x + sd.x * 0.45 - fw.x * 0.35, 0.15, p.z + sd.z * 0.45 - fw.z * 0.35, sd.x * rand(1.2, 2.4) - fw.x * rand(0.5, 1.5), rand(1.4, 2.6), sd.z * rand(1.2, 2.4) - fw.z * rand(0.5, 1.5), rand(0.04, 0.065)); }
-  },
-  restart(extra) { extra.back = null; },
 });
 
 // ======================================================================================================
@@ -469,39 +395,6 @@ function tangleTake(o) {
     },
   };
 }
-
-const tangleA = tangleTake({
-  letter: "A", title: "Бухта",
-  neu: "Летит свёрнутая бухта мокрого пенькового каната: три витка, крутится плашмя, с неё срываются капли. Попала: бухта падает на ноги и затягивается — три витка вокруг голеней сжимаются до тела, свободный конец ложится на пол. Пока длится GROUND (2,5 с), витки остаются на ногах и идут с ним, если он ковыляет. Конец: витки ослабевают, сползают на пол и тают. Верёвка — предмет, освещённый сценой, без обводки.",
-  parts: "Канат: TubeGeometry по спирали и три тора с текстурой пеньки (MeshStandard, освещён сценой); капли water.ts.",
-  cost: "Лёгкий: 4–5 мешей на враге на 2,5 с, одна текстура на всех.",
-  summary: "Мокрая бухта каната крутится в полёте и затягивается витками на ногах",
-  init() {
-    const coil = K.hold(new THREE.Mesh(new THREE.TubeGeometry(new Helix(0.4, 3, 0.08), 140, 0.042, 6), ropeMat(40)));
-    const rings = [0.22, 0.4, 0.58].map((y, i) => { const m = K.hold(new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.034, 6, 40), ropeMat(18))); m.baseY = y; m.tilt = [rand(-0.18, 0.18), rand(-0.18, 0.18)]; m.idx = i; return m; });
-    const endCurve = new THREE.CatmullRomCurve3([V(0.46, 0.22, 0.1), V(0.62, 0.08, 0.3), V(0.85, 0.03, 0.55), V(1.1, 0.03, 0.62)]);
-    const end = K.hold(new THREE.Mesh(new THREE.TubeGeometry(endCurve, 30, 0.03, 6), ropeMat(10)));
-    return { coil, rings, end };
-  },
-  reset(x) { x.coil.visible = false; x.end.visible = false; x.rings.forEach((r) => (r.visible = false)); },
-  fly(x, p, d, t, dt, sp) {
-    const c = x.coil; c.visible = true; c.position.copy(p); c.rotation.set(0.45, t * 22, 0.25);
-    if (dt > 0 && Math.random() < 0.8) { const a = rand(0, TAU); sp.drop(p.x + Math.cos(a) * 0.4, p.y, p.z + Math.sin(a) * 0.32, Math.cos(a) * 2 + d.x * 8, rand(0, 1), Math.sin(a) * 2 + d.z * 8, rand(0.03, 0.05)); }
-  },
-  hit(x, sp) { x.coil.visible = false; const p = K.foe.position.clone().setY(0.5); shed(sp, p, 14, 0.4, [1.2, 2.4], [1, 2.6], [0.04, 0.07]); },
-  hold(x, s, t, dt, sp) {
-    const f = K.foe.position, end = s > TANGLE.ground, k = end ? clamp01((s - TANGLE.ground) / 0.45) : 0;
-    x.rings.forEach((r) => {
-      const tw = clamp01((s - r.idx * 0.035) / 0.16), rr = 0.85 + (0.47 - 0.85) * easeOut3(tw);
-      r.visible = s >= r.idx * 0.035 && k < 1;
-      r.position.set(f.x, r.baseY * (1 - k) + 0.04 * k + (1 - tw) * 0.35, f.z);
-      r.rotation.set(Math.PI / 2 + r.tilt[0] * (1 - k), 0, r.tilt[1] * (1 - k)); r.scale.setScalar((rr + k * 0.25) / 0.47);
-      r.material.opacity = 1 - smooth((k - 0.3) / 0.7);
-    });
-    const e = x.end; e.visible = s > 0.12 && k < 1; e.position.set(f.x, 0, f.z); e.material.opacity = 1 - smooth((k - 0.3) / 0.7);
-    if (!end && dt > 0 && Math.random() < 3 * dt) sp.drop(f.x + rand(-0.4, 0.4), 0.35, f.z + rand(-0.4, 0.4), 0, -0.2, 0, rand(0.03, 0.045));
-  },
-});
 
 const tangleB = tangleTake({
   letter: "B", title: "Болас",
@@ -569,6 +462,8 @@ const ANCHOR = { windup: 0.3, spd: 20, kb: 3, stun: 0.8, cover: 6 };
 const A0 = 0.25, A_REL = A0 + ANCHOR.windup, A_START = K.HOME.z - 0.9, A_STOP = K.FOE.z + 0.4 + 0.6;
 // Where the lower fluke meets the floor as it slides (x): the anchor rolled 1.25 rad about its shank.
 const FLUKE_X = 0.12 - 0.44 * Math.cos(1.25);
+/** Seconds the groove takes to go once the Anchor lies, from its start to its end. */
+const GROOVE_GONE = 1;
 const A_HIT = A_REL + 0.05 + (A_START - A_STOP) / ANCHOR.spd, A_LOOP = 4.4;
 const ANCHOR_NOW = "Сейчас в игре: модель-заглушка якоря, командная полоса пути на полу, при броске кольцо и искры, при попадании — обычный удар; пока лежит укрытием, ничего.";
 const ANCHOR_TIME = "Раскрутка над головой 0,3 с · по земле 20 м/с, 3–9 м · первый враг: 14 урона, оглушение 0,8 с, отбрасывание 3 м · лежит укрытием 6 с (в макете короче) · кд 12 с, 25 энергии.";
@@ -619,7 +514,7 @@ function anchorTake(o) {
 
 const anchorA = anchorTake({
   letter: "A", title: "Борозда",
-  neu: "Железо по камню. Раскрутка: якорь на короткой цепи (той же, что у гарпуна) свистит над головой. Бросок: цепь втягивается в кулак, якорь падает и несётся по полу короной вперёд, лапа режет камень: за ним тёмная борозда со светлыми сколами по краям, из-под лапы короткие оранжевые искры и каменная крошка. Удар: звон — бледное ледяное кольцо и вспышка в точке удара, искры. Лёг: лапа впилась в пол, вокруг вмятина и трещины; борозда и вмятина держатся, пока он лежит укрытием.",
+  neu: "Железо по камню. Раскрутка: якорь на короткой цепи (той же, что у гарпуна) свистит над головой. Бросок: цепь втягивается в кулак, якорь падает и несётся по полу короной вперёд, лапа режет камень: за ним тёмная борозда со светлыми сколами по краям, из-под лапы короткие оранжевые искры и каменная крошка. Удар: звон — бледное ледяное кольцо и вспышка в точке удара, искры, с врага немного брызг воды. Лёг: лапа впилась в пол, вокруг вмятина и трещины; борозда плавно исчезает от начала к концу за секунду, вмятина держится, пока он лежит укрытием.",
   parts: "Цепь HarpoonChain, плоские шейдеры борозды и вмятины (нормальное смешивание), частицы-искры, мягкая пыль, K.wave для звона.",
   cost: "Лёгкий: две плоские сетки на 6 с, ~60 частиц за бросок.",
   summary: "Железо по камню: борозда с искрами из-под лапы, звон при ударе, вмятина под лежащим",
@@ -634,7 +529,8 @@ const anchorA = anchorTake({
       if (Math.random() < 0.5) K.smoke(fl.x, 0.2, fl.z, V(rand(-0.5, 0.5), 0.4, 1.2), 0.5, 0.25, 0.7, 0.22, "#bfae92");
     }
   },
-  hit({ pos, foe }) {
+  hit({ sp, pos, foe }) {
+    shed(sp, foe.clone().setY(0.9), 10, 0.3, [0.8, 1.8], [1, 2.6], [0.04, 0.07], V(0, 0, -1.2));
     K.flare(pos.x, 0.7, pos.z - 0.4, 1.8, 0.18, TUSK);
     K.wave(pos.x, pos.z - 0.4, 0.3, 1.9, 0.32, 0.18, 1.1);
     K.P.emit(pos.x, 0.7, pos.z - 0.5, { n: 18, spd: 6, dx: 0, dz: -1, cone: 0.9, up: 0.6, col: SPARK[0], col2: SPARK[1], life: 0.28, size: 0.14, grav: 10 });
@@ -643,35 +539,9 @@ const anchorA = anchorTake({
   landed({ x, pos }) {
     dent(pos.x - 0.35, pos.z - 0.1, 0.95, A_LOOP - A_HIT - 0.2, 0.85);
     K.dustRing(pos.x, pos.z, 0.4, 8, { op: 0.32, speed: 2, life: 0.6, size: [0.5, 1.2] });
-    if (x.groove) { const g = x.groove; K.after(A_LOOP - A_HIT - 0.25, (k) => { g.material.uniforms.uA.value = tail(k, 0.85); }); }
+    // The groove goes smoothly from where it began to where the Anchor lies, in a second.
+    if (x.groove) { const g = x.groove; K.after(GROOVE_GONE, (k) => { g.material.uniforms.uGone.value = smooth(k); }); }
   },
-});
-
-const anchorB = anchorTake({
-  letter: "B", title: "Из моря",
-  neu: "Якорь только что из моря, с него льёт. Раскрутка: на цепи над головой, с него по касательной срываются капли и шлёпаются кругом. Бросок: несётся по полу, оставляя мокрую полосу (как у Belly Slide), с короны по бокам летит носовой бурун брызг. Удар: брызги с тела врага. Лёг: шлепок воды во все стороны и большое мокрое пятно под ним; пока лежит укрытием, с него капает, пятно держится; уходит — пятно и полоса сохнут лужицами.",
-  parts: "Цепь HarpoonChain, капли, шлепки и мокрый пол water.ts (ничего нового, язык слайда и Blubber).",
-  cost: "Очень лёгкий: ~150 капель за бросок, две плоские сетки.",
-  summary: "Якорь из моря: брызги с раскрутки, мокрая полоса и бурун, лужа под лежащим",
-  init() { return {}; },
-  reset(x) { x.track = null; },
-  spin({ sp, pos, out, dt, a }) {
-    if (dt <= 0) return;
-    const tan = V(-Math.sin(a), 0, Math.cos(a));
-    for (let n = Math.floor(70 * dt + Math.random()); n-- > 0;) sp.drop(pos.x + out.x * 0.3, pos.y - 0.2, pos.z + out.z * 0.3, tan.x * rand(4, 7) + out.x * rand(1, 2.5), rand(0.5, 2), tan.z * rand(4, 7) + out.z * rand(1, 2.5), rand(0.04, 0.075));
-  },
-  slide({ sp, x, pos, from, run, dt }) {
-    if (!x.track) { x.L = from - A_STOP + 0.6; x.track = K.hold(wetStreak(pos.x, from + 0.2, V(0, 0, -1), x.L, 0.5)); }
-    x.track.material.uniforms.uK.value = clamp01((run + 0.4) / x.L);
-    if (dt > 0) for (const s of [-1, 1]) for (let n = Math.floor(34 * dt + Math.random()); n-- > 0;) sp.drop(pos.x + s * 0.5, 0.2, pos.z - 0.55, s * rand(1.6, 3), rand(1.8, 3.4), rand(0, 1.4), rand(0.045, 0.085));
-  },
-  hit({ sp, foe }) { shed(sp, foe.clone().setY(0.8), 16, 0.35, [1, 2.4], [1, 3], [0.045, 0.08], V(0, 0, -1.5)); },
-  landed({ sp, x, pos }) {
-    sp.burst(pos.x, pos.z, 0.5, 0.1, 0.45, 26, [1.8, 4], [2.4, 4.4], [0.055, 0.1]);
-    wetPatch(pos.x, pos.z, 1.5, A_LOOP - A_HIT, 0.8);
-    if (x.track) { dryAway(x.track, A_LOOP - A_HIT - 0.1, 0.55); x.track = null; }
-  },
-  lie({ sp, pos, dt }) { if (dt > 0) for (let n = Math.floor(6 * dt + Math.random()); n-- > 0;) sp.drop(pos.x + rand(-0.5, 0.4), rand(0.2, 0.4), pos.z + rand(-0.6, 0.6), 0, -0.3, 0, rand(0.035, 0.05)); },
 });
 
 // ======================================================================================================
@@ -735,12 +605,12 @@ const heaveA = heaveTake({
   parts: "Новый шейдер водоворота и кольца пены (нормальное смешивание), капли и мокрый пол water.ts.",
   cost: "Средний: одна плоская сетка 1,3 с, ~250 капель за всё умение.",
   summary: "Под ним раскручивается водоворот, с тела летят брызги; удар о стену — высокий выплеск",
-  init() { const w = K.hold(whirl(5)); w.visible = false; return { w }; },
+  init() { const w = K.hold(whirl(1.6)); w.visible = false; return { w }; },
   reset(x) { x.w.visible = false; },
   grab({ sp, p }) { sp.burst(p.x, p.z, 0.4, 0.1, 0.3, 14, [1.2, 2.6], [1.4, 2.8], [0.045, 0.08]); },
   spin({ sp, x, p, a, k, dt }) {
     const w = x.w, h = K.hero.position; w.visible = true; w.position.set(h.x, 0.036, h.z);
-    w.scale.setScalar(0.4 + 1.7 * easeOut(k * 1.3)); w.material.uniforms.uA.value = smooth(k * 3); w.material.uniforms.uSpin.value = 3 + 6 * k;
+    w.scale.setScalar(0.4 + 1.7 * easeOut(k * 1.3)); w.material.uniforms.uA.value = smooth(k * 3); w.material.uniforms.uSpin.value = 1.6 + 3.2 * k;
     if (dt > 0) { const tan = V(-Math.sin(a), 0, Math.cos(a)), out = V(Math.cos(a), 0, Math.sin(a)), sp0 = 3 + 6 * k;
       for (let n = Math.floor((30 + 90 * k) * dt + Math.random()); n-- > 0;) sp.drop(p.x + rand(-0.4, 0.4) * tan.x, p.y + rand(-0.15, 0.15), p.z + rand(-0.4, 0.4) * tan.z, tan.x * sp0 * rand(0.8, 1.1) + out.x * rand(0.5, 2), rand(0, 1.6), tan.z * sp0 * rand(0.8, 1.1) + out.z * rand(0.5, 2), rand(0.04, 0.075)); }
   },
@@ -758,42 +628,9 @@ const heaveA = heaveTake({
   },
 });
 
-const heaveB = heaveTake({
-  letter: "B", title: "Девятый вал",
-  neu: "Бросок — это волна. Пока крутит: над головой бледные дуги рассекаемого воздуха по кругу (обычное смешивание, не свет), с тела срываются капли. Бросок: из-под ног по линии броска срывается вал — гребень пены бежит по полу впереди летящего тела, за ним тёмная вода, дальше мокрая полоса. Удар о столб: вал разбивается о камень стеной брызг, вода растекается у подножия; полоса сохнет лужицами.",
-  parts: "Шейдер гребня (тот же, что у Gaff C, полосой 1,6 м), дуги ветра (плоский шейдер), капли и мокрый пол water.ts.",
-  cost: "Средний: две дуги на 0,9 с, одна полоса 8 м на ~2,5 с, ~220 капель.",
-  summary: "Над головой дуги ветра; бросок гонит вал по полу, он разбивается о стену",
-  init() { const arcs = [windArc(1.0, 1.42, 2.4), windArc(1.5, 1.72, 1.6)].map((m) => { K.hold(m); m.visible = false; return m; }); return { arcs }; },
-  reset(x) { x.arcs.forEach((m) => (m.visible = false)); x.wave = null; },
-  grab({ sp, p }) { sp.burst(p.x, p.z, 0.4, 0.2, 0.6, 10, [1, 2], [1.2, 2.4], [0.04, 0.07]); K.dustRing(p.x, p.z, 0.4, 6, { op: 0.25, speed: 1.6, life: 0.5, size: [0.5, 1] }); },
-  spin({ sp, x, p, a, k, dt }) {
-    const h = K.hero.position;
-    x.arcs.forEach((m, i) => { m.visible = true; m.position.set(h.x, 2.35 + i * 0.12, h.z); const u = m.material.uniforms; u.uHead.value = a + (i ? -0.5 : 0); u.uA.value = (0.45 + 0.45 * k) * (i ? 0.75 : 1); });
-    if (dt > 0) { const tan = V(-Math.sin(a), 0, Math.cos(a)); for (let n = Math.floor((10 + 30 * k) * dt + Math.random()); n-- > 0;) sp.drop(p.x, p.y, p.z, tan.x * rand(2, 5), rand(0, 1), tan.z * rand(2, 5), rand(0.035, 0.06)); }
-  },
-  throw({ x }) {
-    x.arcs.forEach((m) => { const u = m.material.uniforms, a0 = u.uA.value; K.after(0.15, (k) => (u.uA.value = a0 * (1 - k)), () => (m.visible = false)); });
-    const o = K.hero.position.clone().addScaledVector(H_DIR, 0.6), L = H_LAND.distanceTo(o) + 0.5;
-    const m = crest(L, 0.75, 0.02, { body: 1.1 }); m.position.set(o.x, 0.035, o.z); m.rotation.y = Math.atan2(H_DIR.x, H_DIR.z);
-    x.wave = { m, o, L };
-    K.fade(m, 2.6, (k) => { const tt = k * 2.6, u = m.material.uniforms; u.uK.value = clamp01(tt / (H_FLY * 0.92)); u.uDry.value = clamp01((tt - H_FLY - 0.4) / 1.8); u.uA.value = 1 - smooth((tt - 1.6) / 1.0); });
-  },
-  fly({ sp, x, k, dt }) {
-    if (!x.wave || dt <= 0) return;
-    const { o, L } = x.wave, front = L * clamp01(k / 0.92), side = V(-H_DIR.z, 0, H_DIR.x);
-    for (let n = Math.floor(160 * dt + Math.random()); n-- > 0;) { const s = rand(-0.8, 0.8); sp.drop(o.x + H_DIR.x * front + side.x * s, 0.12, o.z + H_DIR.z * front + side.z * s, H_DIR.x * rand(2, 4) + side.x * s * 1.5, rand(1.8, 3.6), H_DIR.z * rand(2, 4) + side.z * s * 1.5, rand(0.04, 0.07)); }
-  },
-  slam({ sp, p }) {
-    const face = p.clone().addScaledVector(H_DIR, 0.5), side = V(-H_DIR.z, 0, H_DIR.x);
-    for (let i = 0; i < 64; i++) { const s = rand(-1, 1); sp.drop(face.x + side.x * s * 0.9, rand(0.1, 0.9), face.z + side.z * s * 0.9, -H_DIR.x * rand(0, 2) + side.x * s * 2.5, rand(3.5, 7.5), -H_DIR.z * rand(0, 2) + side.z * s * 2.5, rand(0.05, 0.12)); }
-    wetPatch(p.x + H_DIR.x * 0.1, p.z + H_DIR.z * 0.1, 2.0, 2.3, 0.4);
-  },
-});
-
 K.kit("haul", {
   name: "Rosmar", body: BODY, pal: PAL,
-  note: "Язык Росмара уже задан тем, что в игре: морская вода, нарисованная как жидкость, в обычном смешивании (капли с тёмным ободком и бликом, шлепки, мокрый пол, высыхающий лужицами — Belly Slide и Blubber), и тяжёлая цепь из тёмного железа (Harpoon). Здесь — кнопки, у которых своего эффекта ещё нет: Gaff, Tangle, Anchor, Heave-Ho, по два-три варианта; выбери по одному на кнопку. Ничего не светится, кроме Gaff B (он нарочно световой, для сравнения: вода или свет на его ударах) и искр железа в Anchor A. Новое: канат из пеньки и железо — предметы, освещённые сценой, без обводки. Персонажи и якорь — заглушки; в игре якорь — его модель.",
-  takes: { gaffA, gaffB, gaffC, tangleA, tangleB, anchorA, anchorB, heaveA, heaveB },
+  note: "Язык Росмара: морская вода, нарисованная как жидкость, в обычном смешивании (капли с тёмным ободком и бликом, шлепки, мокрый пол, высыхающий лужицами — как у Belly Slide и Blubber), тяжёлая цепь из тёмного железа (Harpoon), пеньковый канат и железо как предметы, освещённые сценой, без обводки. Выбрано 8 декабря: Gaff — прямой smear на каждом тычке, вода и яркое попадание только на заряженном 4-м; Tangle — болас; Anchor — борозда (уходит от начала к концу за секунду), немного брызг с врага при попадании; Heave-Ho — водоворот, вращается медленнее. Капли: ободок толще, вода светлее. Персонажи и якорь — заглушки.",
+  takes: { gaffA, tangleB, anchorA, heaveA },
 });
 })();
