@@ -8,7 +8,7 @@
 // What is drawn on a unit hides with it in the fog.
 
 import { abilityById, anchor, getChampion } from "@smash/content";
-import { abilityOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit, type Projectile, type SimEvent, type Unit } from "@smash/sim";
+import { abilityOf, onField, statusStrength, statusTime, type ChampionUnit, type CompanionUnit, type Projectile, type SimEvent, type Unit } from "@smash/sim";
 import type { ChampionFxFactory, FxCtx } from "../kits.ts";
 import { AnchorThrow } from "./AnchorThrow.ts";
 import { BellySlide } from "./BellySlide.ts";
@@ -51,6 +51,9 @@ const anchorOf = (state: FxCtx["state"], id: number): CompanionUnit | undefined 
   const o = ownerOf(state, c);
   return o && petHas(o.champion, "haul_anchor") ? c : undefined;
 };
+
+/** How far past a body's edge the bola may end and still be the one that grounded it (m: its head and a little). */
+const BOLA_NEAR = 0.6;
 
 /** How near where the harpoon ended a body dragged (or thrown) by its thrower must be to be the one it caught (m). */
 const CATCH_NEAR = 2.5;
@@ -171,19 +174,31 @@ export const haulFx: ChampionFxFactory = (kit) => {
           const t = unit(e.target);
           const s = unit(e.source);
           if (!t || !s) return;
-          if (e.empowered) gaff.hit(t.id, s.id, t.x, t.z, s.x, s.z);
-          else gaff.strike(t.x, t.z, s.x, s.z);
+          const tp = c.pos(t);
+          const sp = c.pos(s);
+          if (e.empowered) gaff.hit(t.id, s.id, tp.x, tp.z, sp.x, sp.z);
+          else gaff.strike(tp.x, tp.z, sp.x, sp.z);
           return;
         }
-        case "projectileEnd":
-          if (is(codeOf(e.abilityId), "haul_tangle")) bola.end(e.id, e.x, e.z, e.reason === "hit");
+        case "projectileEnd": {
+          if (!is(codeOf(e.abilityId), "haul_tangle")) return;
+          // Caught only if somebody there is grounded now (the status lands before the shot ends): a hit on the orb,
+          // or on a body the ground does not take, drops the weights as a miss does.
+          const caught = e.reason === "hit" && c.state.units.some((u) => onField(u) && statusTime(u, "ground") > 0 && Math.hypot(u.x - e.x, u.z - e.z) < u.radius + BOLA_NEAR);
+          // Across which way: the thrower's, for a shot never drawn.
+          const from = c.state.units.find((u) => u.kind === "champion" && u.team === e.team && hasCode(u.champion, "haul_tangle"));
+          bola.end(e.id, e.x, e.z, caught, from ? e.x - from.x : 0, from ? e.z - from.z : 1);
           return;
+        }
         case "status": {
           // Grounded by his bola.
           if (e.status !== "ground" || c.hidden.has(e.unit)) return;
           const s = unit(e.source);
           const t = unit(e.unit);
-          if (s?.kind === "champion" && t && hasCode(s.champion, "haul_tangle")) bola.strike(t.id, t.x, t.z, t.radius, s.x, s.z);
+          if (s?.kind !== "champion" || !t || !hasCode(s.champion, "haul_tangle")) return;
+          const tp = c.pos(t);
+          const sp = c.pos(s);
+          bola.strike(t.id, tp.x, tp.z, t.radius, sp.x, sp.z);
           return;
         }
         case "companionAttack": {
@@ -199,7 +214,10 @@ export const haulFx: ChampionFxFactory = (kit) => {
         case "heaveGrab": {
           if (!is(codeOf(e.abilityId), "haul_heave") || c.hidden.has(e.target)) return;
           const t = unit(e.target);
-          if (t) whirl.grab(t.x, t.z);
+          if (t) {
+            const tp = c.pos(t);
+            whirl.grab(tp.x, tp.z);
+          }
           return;
         }
         case "heaveThrow":
@@ -219,9 +237,13 @@ export const haulFx: ChampionFxFactory = (kit) => {
       rolling.clear();
       for (const u of c.state.units) {
         // His Anchor thrown along the ground (and whirled before it: its groove waits for it to touch down).
-        if (u.kind === "companion" && !u.dead && u.mode === "roll" && !c.hidden.has(u.id) && anchorOf(c.state, u.id)) {
-          const p = c.pos(u);
-          anchorThrow.hold(u.id, p.x, p.z, u.rollX, u.rollZ, u.travel, u.modeTime <= 0, dt);
+        // (Kept while it rolls through the fog, its groove hidden there, so it does not start again where it shows.)
+        if (u.kind === "companion" && !u.dead && u.mode === "roll" && anchorOf(c.state, u.id)) {
+          if (c.hidden.has(u.id)) anchorThrow.hide(u.id);
+          else {
+            const p = c.pos(u);
+            anchorThrow.hold(u.id, p.x, p.z, u.rollX, u.rollZ, u.travel, u.modeTime <= 0, dt);
+          }
           rolling.add(u.id);
         }
         if (u.kind !== "champion" || c.hidden.has(u.id) || u.dead) continue;

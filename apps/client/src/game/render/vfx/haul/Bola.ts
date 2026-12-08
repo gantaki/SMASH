@@ -169,17 +169,22 @@ export class Bola {
     if (dt > 0 && Math.random() < 0.6) this.spray.drop(x, FLY_Y, z, dx * 8 + rand(-1, 1), rand(0, 1), dz * 8 + rand(-1, 1), rand(0.03, 0.05));
   }
 
-  /** Shot `id` ended at (x, z): it struck (its wrap comes with the ground) or fell short (its weights drop there). */
-  end(id: number, x: number, z: number, struck: boolean): void {
+  /**
+   * Shot `id` ended at (x, z): it struck (its wrap comes with the ground) or fell short (its weights drop there, across
+   * its flight, or across (fx, fz) for a shot never drawn).
+   */
+  end(id: number, x: number, z: number, struck: boolean, fx = 0, fz = 1): void {
     const f = this.flying.get(id);
     if (f) {
       f.rig.dispose();
       this.flying.delete(id);
     }
     if (struck) return;
+    const fl = Math.hypot(fx, fz) || 1;
+    const [dx, dz] = f ? [f.dx, f.dz] : [fx / fl, fz / fl];
     for (const s of [-1, 1]) {
-      const sx = f ? -f.dz * s : s;
-      const sz = f ? f.dx * s : 0;
+      const sx = -dz * s;
+      const sz = dx * s;
       const wx = x + sx * WEIGHT.reach;
       const wz = z + sz * WEIGHT.reach;
       dent(this.kit, wx, wz, 0.4, 1.4, 0.6);

@@ -65,6 +65,7 @@ export class AnchorThrow {
       this.kit.group.add(g);
       t.groove = g;
     }
+    t.groove.visible = true;
     t.groove.material.uniforms.uK!.value = Math.min(1, Math.hypot(x - t.x0, z - t.z0) / t.len);
     if (dt <= 0) return;
     const fx = x + dx * CROWN;
@@ -74,6 +75,12 @@ export class AnchorThrow {
     for (let n = Math.floor(DUST_RATE * dt + Math.random()); n-- > 0; ) {
       this.kit.puff(fx, 0.2, fz, { map: smokeTexture(), tint: DUST, opacity: 0.22, s0: 0.5, s1: 0.9, life: 0.7, v: new THREE.Vector3(-dx * 1.2 + rand(-0.5, 0.5), 0.4, -dz * 1.2 + rand(-0.5, 0.5)) });
     }
+  }
+
+  /** Anchor `id` rolls on hidden in the fog this frame: its groove is hidden with it (a throw first seen there has none). */
+  hide(id: number): void {
+    const g = this.throws.get(id)?.groove;
+    if (g) g.visible = false;
   }
 
   /** The Anchors still thrown (by id); the others have ended: lying as cover where `lying` says, or gone. */
