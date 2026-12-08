@@ -461,9 +461,9 @@ colours, `c.pos(unit)` where a unit is drawn this frame, `c.hidden` what the fog
 
 ### What is in the game
 
-Statuses are not ability effects: a champion's are drawn by `render/statusBody.ts` (a patch in its toon materials, a
-floor mark, a shell, signs round the head), chosen by `render/statusLooks.ts`
-([ADR 0057](adr/0057-status-looks-on-the-body.md)). An ability that puts a status on draws its own hit, not the
+Statuses are not ability effects: a champion's are drawn round its model by `render/statusMarks.ts` (a floor mark, a
+shell, signs round the head; nothing on the model), chosen by `render/statusLooks.ts`
+([ADR 0057](adr/0057-status-marks-round-the-model.md)). An ability that puts a status on draws its own hit, not the
 status: the model shows that by itself.
 
 Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ability (or companion) through

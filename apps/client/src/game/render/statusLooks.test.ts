@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STATUSES, STATUS_IDS } from "@smash/content";
 import { championOfTeam, createMatch, setStatus, type MatchState } from "@smash/sim";
-import { BY_HAND, LOOKS, glyphCount, placeOf, reachOf, shownOn } from "./statusLooks.ts";
+import { BY_HAND, LOOKS, freezes, glyphCount, markStrength, placeOf, shownOn } from "./statusLooks.ts";
 
 const match = (): MatchState => createMatch({ seed: 1, mode: "duel", players: [{ champion: "grakk", controller: "bot" }, { champion: "pyra", controller: "bot" }] });
 
@@ -18,29 +18,29 @@ describe("status looks", () => {
       const look = LOOKS[id];
       if (!look) continue;
       if (look.shell) {
-        expect(look.band ?? look.glyph ?? look.floor, `${id}: a shell is all it is`).toBeUndefined();
+        expect(look.glyph ?? look.floor ?? look.embers, `${id}: a shell is all it is`).toBeUndefined();
         continue;
       }
       const place = placeOf(id);
       expect(place, `${id}: a look needs a place (\`mote\` in its row)`).toBeDefined();
-      // A sign or a band, one of them.
-      expect(!!look.band !== !!look.glyph, `${id}: a band or a sign`).toBe(true);
-      if (look.glyph) expect(place, `${id}: signs circle the head`).toBe("head");
-      if (look.floor || look.reach) expect(place, `${id}: a mark on the floor and a reach are for the feet`).toBe("feet");
-      if (place === "feet") expect(look.reach, `${id}: a band at the feet says how far up it reaches`).toBeGreaterThan(0);
-      // Only a unit that can do nothing pales.
-      if (look.pale || look.freeze) expect(STATUSES[id].rank, id).toBe(4);
+      // One thing, the one its place draws: a mark on the floor, embers off the body, signs round the head.
+      const drawn = { feet: look.floor, body: look.embers, head: look.glyph };
+      expect(drawn[place!], `${id}: what its place (${place}) draws`).toBeTruthy();
+      expect([look.floor, look.embers, look.glyph].filter(Boolean).length, `${id}: one thing`).toBe(1);
+      // Only a unit that can do nothing stands still.
+      if (look.freeze) expect(STATUSES[id].rank, id).toBe(4);
     }
   });
 
-  it("shows one status in each place, the one of highest rank, and a rim only for rank 4", () => {
+  it("shows one status in each place, the one of highest rank, and the shell for a protection", () => {
     const u = championOfTeam(match(), 1);
     expect(shownOn(u)).toEqual({});
     for (const id of ["slow", "root", "burn", "weaken", "revealed"] as const) setStatus(u, id, { time: 2, amount: 0.5 });
-    // Root takes the feet from slow, weaken the body from burn.
-    expect(shownOn(u)).toEqual({ feet: "root", body: "weaken", head: "revealed" });
+    // Root takes the feet from slow, weaken the head from revealed; burn has the body to itself.
+    expect(shownOn(u)).toEqual({ feet: "root", body: "burn", head: "weaken" });
     setStatus(u, "stun", { time: 1 });
-    expect(shownOn(u)).toEqual({ feet: "root", body: "weaken", head: "stun", rim: "stun" });
+    expect(shownOn(u)).toEqual({ feet: "root", body: "burn", head: "stun" });
+    expect(freezes("stun") && freezes("sleep") && !freezes("root")).toBe(true);
     setStatus(u, "guard", { time: 1, amount: 0.5 });
     expect(shownOn(u).shell).toBe("guard");
     // A shield its kit draws itself gets no shell.
@@ -63,9 +63,9 @@ describe("status looks", () => {
     setStatus(u, "stun", { time: 1 });
     expect(glyphCount(u, "stun")).toBe(3);
     setStatus(u, "slow", { time: 2, amount: 0.7 });
-    expect(reachOf(u, "slow")).toBeCloseTo(1);
+    expect(markStrength(u, "slow")).toBeCloseTo(1);
     setStatus(u, "slow", { time: 2, amount: 0.1 });
-    expect(reachOf(u, "slow")).toBeLessThan(0.5);
-    expect(reachOf(u, "root")).toBe(1);
+    expect(markStrength(u, "slow")).toBeLessThan(0.5);
+    expect(markStrength(u, "root")).toBe(1);
   });
 });

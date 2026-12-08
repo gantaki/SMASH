@@ -1,6 +1,6 @@
 // What a companion shows for its statuses: motes in each status's colour, at the place its row names (`mote` in
 // packages/content/src/statuses.ts: feet, body or head; a status without one circles the head). A champion's model
-// shows its statuses in its own way (statusLooks.ts, statusBody.ts); a companion is too small for that, and its tag
+// shows its statuses in its own way (statusLooks.ts, statusMarks.ts); a companion is too small for that, and its tag
 // shows one status only, so the rest show here.
 
 import { STATUSES, STATUS_IDS, type StatusId } from "@smash/content";

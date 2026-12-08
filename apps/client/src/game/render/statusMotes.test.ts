@@ -21,8 +21,8 @@ describe("status motes (companions)", () => {
   it("emits motes for each place a row can name", () => {
     const u = unit();
     const particles = new Particles();
-    for (const id of ["root", "disarm", "silence"] as const) setStatus(u, id, { time: 1 });
-    expect(new Set(["root", "disarm", "silence"].map((id) => STATUSES[id as "root"].mote))).toEqual(new Set(["feet", "body", "head"]));
+    for (const id of ["root", "burn", "silence"] as const) setStatus(u, id, { time: 1 });
+    expect(new Set(["root", "burn", "silence"].map((id) => STATUSES[id as "root"].mote))).toEqual(new Set(["feet", "body", "head"]));
     // A long frame, so that every status is sure to emit.
     expect(() => emitStatusMotes(particles, u, 0, 0, 1, 0, 1)).not.toThrow();
   });

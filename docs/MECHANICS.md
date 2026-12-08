@@ -221,7 +221,7 @@ The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet
 
 ### How a status reads
 
-How a status shows is data too (`label`, `color`, `rank`, `mote`); a new status needs only its look on the body in the
+How a status shows is data too (`label`, `color`, `rank`, `mote`); a new status needs only its look in the
 client (`LOOKS` in `render/statusLooks.ts`), one line.
 
 - **One slot.** Under a status, the line over a unit's health bar is the status's tag in place of its name: one word
@@ -234,14 +234,13 @@ client (`LOOKS` in `render/statusLooks.ts`), one line.
 - **The tag is one bare word** of at most 6 letters (`LABEL_MAX_LETTERS`; 7 only where there is no shorter word,
   listed in `content.test.ts`): STUN, not STUNNED. No two statuses share a word or a colour. An action that gives an
   immunity reads as that immunity: a brace is IMMUNE.
-- **What does not get the slot shows on the model** ([ADR 0057](adr/0057-status-looks-on-the-body.md)): every status
-  has a place (`mote`: feet, body or head) and a look there (`render/statusLooks.ts`): a band of the body turned to a
-  material (frost up the legs for a slow, char on the body for a burn, ink down from the head for a silence), a mark on
-  the floor for some at the feet, or signs circling the head (stars for a stun). One status shows in each place, the
-  one of highest rank. Rank 4 adds a rim round the whole model in its colour, the body paled (a stun and a sleep all
-  but stop its animation); a protection is a shell round the body. A slow held off by a haste shows nothing. A
-  companion shows motes in each status's colour instead (`statusMotes.ts`). `statusLooks.test.ts` holds every status
-  to a look or to a drawing of its own.
+- **What does not get the slot shows round the model** ([ADR 0057](adr/0057-status-marks-round-the-model.md)):
+  every status has a place (`mote`: feet, body or head) and a look there (`render/statusLooks.ts`): a mark on the
+  floor at the feet (frost for a slow, vines for a root), signs round the head (stars for a stun, Zs for a sleep), or
+  embers off the body (a burn). One status shows in each place, the one of highest rank; a protection is a shell round
+  the body. Nothing is drawn on the model itself; a stun or a sleep all but stops its animation. A slow held off by a
+  haste shows nothing. A companion shows motes in each status's colour instead (`statusMotes.ts`).
+  `statusLooks.test.ts` holds every status to a look or to a drawing of its own.
 - **A button a status forbids is struck through** on the HUD in that status's colour.
 - **A status on your own champion tints the screen** (the setting "Status on screen"): a vignette in its colour, one at
   a time by the rule of the tag, with a camera sway for a stun and the like. Only a blind covers the view, dark

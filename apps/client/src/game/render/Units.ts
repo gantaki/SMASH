@@ -7,7 +7,7 @@ import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTi
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
-import { EMBER_A, EMBER_B, StatusBody } from "./statusBody.ts";
+import { EMBER_A, EMBER_B, StatusMarks } from "./statusMarks.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
@@ -161,7 +161,7 @@ export function sameAction(prev: ActionMark | null, next: ActionMark | null): bo
 const TADPOLE_HEIGHT = 1.25;
 const TADPOLE_BUBBLE = 0.5;
 const TADPOLE_RIDE_BUBBLE = 1.5;
-/** Where a champion's head is, for what circles it (the signs of its statuses, statusBody.ts). */
+/** Where a champion's head is, for what circles it (the signs of its statuses, statusMarks.ts). */
 const HEAD_HEIGHT = 2.1;
 /** The same for a companion: one that walks, and one that flies (its body hangs at 1.8 m). */
 const COMPANION_HEAD = 1.2;
@@ -1323,8 +1323,8 @@ export class ChampionView {
   /** A heave's catch is held overhead in its `carry` pose. */
   private hoisting = false;
   private moving = false;
-  /** Its statuses on the model: bands of the body, a rim, the floor's mark, a shell, signs over the head (statusBody.ts). */
-  private readonly statusBody: StatusBody;
+  /** Its statuses round the model: the floor's mark, signs round the head, a shell (statusMarks.ts). */
+  private readonly marks: StatusMarks;
   private readonly charge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly empower: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** What a mouth holds, shown over the head (Champion.mouth); null for a champion without one. */
@@ -1459,11 +1459,8 @@ export class ChampionView {
     });
     // Sudden death's void does not eat a champion: it darkens to a silhouette there, and melts only once dead (zone.ts).
     setZoneRole(this.root, "body");
-    // Last: its patch goes on top of every toon material of the model, and what it adds round the model fades with the
-    // veil by itself (not in the list above).
-    const toonMats: Mats = [];
-    collectToon(this.body, toonMats);
-    this.statusBody = new StatusBody(this.root, this.body, toonMats, HEAD_HEIGHT);
+    // After the list above: what it adds round the model fades with the veil by itself.
+    this.marks = new StatusMarks(this.root, HEAD_HEIGHT);
   }
 
   /** A champion who died in sudden death's void: its body melts away into it, with the void's burning lip. */
@@ -1738,8 +1735,8 @@ export class ChampionView {
     // Up on a perch, a model that has a crouch for it stands in it instead of the idle.
     const perch = this.rig.anim?.setup.perch;
     animator.locomote(speed, perch && hasStatus(u, "perch") ? perch : "idle");
-    // A stun or a sleep all but stops it (statusBody.ts).
-    animator.update(dt * this.statusBody.animRate);
+    // A stun or a sleep all but stops it (statusMarks.ts).
+    animator.update(dt * this.marks.animRate);
   }
 
   update(u: ChampionUnit, pose: Pose, time: number, dt: number): void {
@@ -1752,7 +1749,7 @@ export class ChampionView {
         this.voidMelt += dt;
         setZoneMelt(this.veilMats.map((v) => v.mat), Math.min(1, Math.max(0, this.voidMelt - VOID_MELT_DELAY) / VOID_MELT_TIME));
       }
-      this.statusBody.hide();
+      this.marks.hide();
       this.charge.visible = this.empower.visible = false;
       if (this.held) this.held.visible = false;
       // Its candles go out as it falls.
@@ -1940,10 +1937,10 @@ export class ChampionView {
     this.candleFlame.update(time, dt, !!doom, VEIL_OPACITY[this.veilLook]);
 
     const countering = hasStatus(u, "counter") || !!u.fakeOut;
-    // Its statuses on the model (statusLooks.ts). A shield or a guard its own code effect draws (Flame Shield's shell
+    // Its statuses round the model (statusLooks.ts). A shield or a guard its own code effect draws (Flame Shield's shell
     // of heat, Blubber's water) gets no shell on top; a puddle none either (its tag says IMMUNE, and there is nothing
     // standing to guard). A brace is an immunity, a feint a parry, though no status says so.
-    this.statusBody.update(u, {
+    this.marks.update(u, {
       time,
       dt,
       lift: u.leap ? 0 : this.height,
@@ -2021,8 +2018,8 @@ export class ChampionView {
       rig.gem.getWorldPosition(this.tmp);
       particles.emit(this.tmp.x, this.tmp.y, this.tmp.z, { spd: 0.4, vy: 1.2, col: this.pcol[0], col2: this.pcol[1], life: 0.5, size: 0.18 });
     }
-    if (Math.random() < dt * this.statusBody.embers) {
-      // Embers off a burning body (its char is in the body's own shader, statusBody.ts).
+    if (Math.random() < dt * this.marks.embers) {
+      // Embers off a burning body (statusMarks.ts says when).
       particles.emit(pose.x + rand(-0.25, 0.25), this.height + rand(0.7, 1.5), pose.z + rand(-0.25, 0.25), { spd: 0.25, vy: 1.4, col: EMBER_COL, col2: EMBER_COL2, life: 0.7, size: 0.2, jit: 0.5 });
     }
     const stuck = Math.round(statusStrength(u, "quills"));
