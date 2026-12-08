@@ -83,8 +83,8 @@ export function holdCompiles(when: () => boolean): void {
  * for all of them on the main thread: a page frozen for seconds on a good GPU, for over a minute in software beside
  * another tab's fight, the loading screen's own limit included. So it goes a few programs at a time (as many as the
  * GPU readies in WAIT_MS, one where it is slow): hands them out, waits for those only (their check and their uniforms,
- * as finishPrograms does), and lets the page run before the next. Either way
- * nothing is compiled while compiles are held (holdCompiles).
+ * as finishPrograms does), and lets the page run before the next; compiles going on side by side take their slices in
+ * turn (takeTurn). Either way nothing is compiled while compiles are held (holdCompiles).
  */
 export async function compileInSlices(
   renderer: THREE.WebGLRenderer,
@@ -109,22 +109,47 @@ export async function compileInSlices(
   let next = 0;
   while (next < drawn.length) {
     if (!(await mayCompile(opts))) return;
-    const before = programs.length;
-    const budget = budgets.get(renderer) ?? 1;
-    const start = performance.now();
-    const undo = opts.under?.();
-    // An object at a time: which of them needs a new program is known only once it is handed out.
-    while (next < drawn.length && programs.length - before < budget && performance.now() - start < SLICE_MS) {
-      compileOne(renderer, drawn[next++]!, camera, scene);
+    const release = await takeTurn();
+    try {
+      // Another compile's slices went first: whether this one may still go on is asked again.
+      if (held()) continue;
+      if (opts.alive && !opts.alive()) return;
+      const before = programs.length;
+      const budget = budgets.get(renderer) ?? 1;
+      const start = performance.now();
+      const undo = opts.under?.();
+      // An object at a time: which of them needs a new program is known only once it is handed out.
+      while (next < drawn.length && programs.length - before < budget && performance.now() - start < SLICE_MS) {
+        compileOne(renderer, drawn[next++]!, camera, scene);
+      }
+      if (kept) keepPrograms(renderer, kept);
+      undo?.();
+      const made = programs.slice(before);
+      const waited = performance.now();
+      for (const p of made) (p as unknown as { getUniforms(): unknown }).getUniforms();
+      if (made.length) budgets.set(renderer, nextBudget(budget, made.length, performance.now() - waited));
+      await breathe();
+    } finally {
+      release();
     }
-    if (kept) keepPrograms(renderer, kept);
-    undo?.();
-    const made = programs.slice(before);
-    const waited = performance.now();
-    for (const p of made) (p as unknown as { getUniforms(): unknown }).getUniforms();
-    if (made.length) budgets.set(renderer, nextBudget(budget, made.length, performance.now() - waited));
-    await breathe();
   }
+}
+
+/** The end of the last slice queued, by any compile of the page (takeTurn). */
+let turns: Promise<void> = Promise.resolve();
+
+/**
+ * Waits for this compile's turn at the GPU and returns what ends it. Every compile of the page (a match warms its
+ * scene, its effects and each champion's two passes at once) takes its slices in turn, and a turn ends only after the
+ * page has run (breathe): side by side, their waits would follow one another with nothing between them, each slice's
+ * freeze added to the others'.
+ */
+function takeTurn(): Promise<() => void> {
+  let release!: () => void;
+  const mine = new Promise<void>((resolve) => (release = resolve));
+  const before = turns;
+  turns = before.then(() => mine);
+  return before.then(() => release);
 }
 
 /** Waits while compiles are held; false once the view is gone, and nothing is to be compiled for it any more. */

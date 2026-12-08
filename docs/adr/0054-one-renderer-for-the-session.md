@@ -56,8 +56,10 @@ all of them at once (about 150 ms in software).
    then held the menu for over a minute beside another tab's software-rendered fight. Every warm-up hands out a few
    programs instead (as many as the GPU readied in 150 ms at the last wait: one where each takes seconds, a few dozen
    where the GPU is free, so a match's hundreds are not as many turns of the page), waits for those, and lets the page
-   run; a view draws nothing until its own scene is compiled
-   (`sceneCompiled`). Where the extension exists it is `compileAsync`, as before. A menu opened while another tab of
+   run. Warm-ups going on at once (a match's scene, its effects, each champion's two passes) take their slices in
+   turn, one queue for the page, and the page runs between any two of them: side by side their waits followed one
+   another with nothing between, a freeze of many seconds in a 2v2. A view draws nothing until its own scene is
+   compiled (`sceneCompiled`). Where the extension exists it is `compileAsync`, as before. A menu opened while another tab of
    the browser is in a room compiles nothing at all (`holdCompiles`, set by `App.tsx`): each program it compiled would
    be one that tab's match waits behind (one GPU process draws every tab) and seconds this tab is frozen for, so its
    demo is not drawn until that tab has left its room or this one starts a match.

@@ -20,6 +20,8 @@ function fakeRenderer(slowMs = 0) {
   const programs: FakeProgram[] = [];
   const compiled: { name: string; void: boolean }[] = [];
   const waits: number[] = [];
+  /** At which turn of the page (pageTurns) each wait came. */
+  const waitedAt: number[] = [];
   let given = 0;
   let waited = 0;
   const state = { void: false };
@@ -39,6 +41,7 @@ function fakeRenderer(slowMs = 0) {
             // The first wait takes everything handed out since the last one, as the GPU's queue does.
             if (given > waited) {
               waits.push(given - waited);
+              waitedAt.push(pageTurns);
               clock += (given - waited) * slowMs;
             }
             waited = given;
@@ -47,7 +50,7 @@ function fakeRenderer(slowMs = 0) {
       });
     },
   };
-  return { renderer: renderer as unknown as THREE.WebGLRenderer, programs, compiled, waits, state };
+  return { renderer: renderer as unknown as THREE.WebGLRenderer, programs, compiled, waits, waitedAt, state };
 }
 
 /** A root of `n` meshes over `kinds` materials, walked as three.js walks a scene. */
@@ -55,6 +58,9 @@ function sceneOf(n: number, kinds: number) {
   const meshes = Array.from({ length: n }, (_, i) => ({ name: `m${i}`, material: `mat${i % kinds}` }));
   return { traverse: (fn: (o: unknown) => void) => meshes.forEach(fn) } as unknown as THREE.Object3D;
 }
+
+/** How many times the page has run a timer: each is a turn in which it draws and takes input. */
+let pageTurns = 0;
 
 const camera = {} as THREE.Camera;
 const scene = {} as THREE.Scene;
@@ -108,6 +114,20 @@ describe("compiling a renderer's programs in slices", () => {
     expect(compiled.every((c) => c.void)).toBe(true);
     expect(programs.map((p) => p.material).sort()).toEqual(["mat0+void", "mat1+void", "mat2+void"]);
     expect(state.void).toBe(false);
+  });
+
+  it("lets the page run between any two waits, of one compile or of several going on at once", async () => {
+    const { renderer, programs, waitedAt } = fakeRenderer(2500);
+    const timer = globalThis.setTimeout;
+    vi.stubGlobal("setTimeout", (fn: () => void, ms?: number) => timer(() => (pageTurns++, fn()), ms));
+    const lots = [0, 1, 2].map((k) => {
+      const meshes = Array.from({ length: 4 }, (_, i) => ({ name: `l${k}m${i}`, material: `l${k}mat${i}` }));
+      return { traverse: (fn: (o: unknown) => void) => meshes.forEach(fn) } as unknown as THREE.Object3D;
+    });
+    await Promise.all(lots.map((lot) => compileInSlices(renderer, lot, camera, scene, null)));
+    expect(programs).toHaveLength(12);
+    expect(waitedAt).toHaveLength(12);
+    expect(new Set(waitedAt).size).toBe(waitedAt.length);
   });
 
   it("stops once the view is gone", async () => {
