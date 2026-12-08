@@ -491,6 +491,12 @@ export interface GroundAoeAbility extends AbilityCommon {
     status?: readonly StatusSpec[];
     /** It also feeds the caster's lantern if the lantern hangs inside when it goes off (as Mothdust through it does). */
     feedsCompanion?: boolean;
+    /**
+     * Not all at once: it hangs as a cloud for `duration` seconds from when it goes off, and as it goes off and then
+     * every `interval`, every allied champion inside heals `heal` (a tick); whoever steps out heals no more. `status`
+     * and the lantern's feed come once, as it goes off.
+     */
+    over?: { duration: number; interval: number };
   };
 }
 
@@ -535,9 +541,10 @@ export interface BlinkAbility extends AbilityCommon {
   arrival?: { radius: number; onHit: OnHit; cratePush?: number };
   /**
    * A puff where the caster was: enemies within `radius` of the point it leaves are put under these statuses. Not a
-   * hit: no damage, nothing to counter, and it does not give the caster away.
+   * hit: no damage, nothing to counter, and it does not give the caster away. `atArrival`: the same puff where the
+   * caster lands too.
    */
-  departure?: { radius: number; status: readonly StatusSpec[] };
+  departure?: { radius: number; status: readonly StatusSpec[]; atArrival?: boolean };
   /**
    * With the caster's own companion out within `range` meters, the blink goes to it instead of to the aim: the caster
    * lands beside it (beside its gate, for a `gate` command; never on the ring), on the side the cursor is on.
@@ -601,6 +608,25 @@ export interface NovaAbility extends AbilityCommon {
    * it (thrown outward, still theirs): a push for shots.
    */
   deflect?: { radius: number; duration: number };
+}
+
+/**
+ * A wind round the caster for `duration`, going where it goes (Battlerite's Gust, without turning shots): enemies on
+ * the ground within `radius` of the caster are blown straight away from it at `speed` m/s, as a drag is (not a shove:
+ * it stops at what it meets, no slam, no stun, and it breaks no wind-up). A light or adrift body is blown faster
+ * (rules.displacement). Each enemy champion it first touches is put under `status`, once a gust (not a hit: no
+ * damage, nothing to counter; it wakes no sleeper). The orb is blown off as well. As it rises, the caster's own
+ * companion hanging within `radius` (a `lantern`) is blown `blowsCompanion` meters on along the aim, and crates within
+ * it are sent off at `cratePush`.
+ */
+export interface GustAbility extends AbilityCommon {
+  kind: "gust";
+  radius: number;
+  duration: number;
+  speed: number;
+  status?: readonly StatusSpec[];
+  blowsCompanion?: number;
+  cratePush?: number;
 }
 
 /**
@@ -1207,6 +1233,7 @@ export type Ability =
   | BlinkAbility
   | LeapAbility
   | NovaAbility
+  | GustAbility
   | CounterAbility
   | ChannelAbility
   | WallAbility

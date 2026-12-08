@@ -584,7 +584,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
 | Tala | Wire Net | a shot: `root` 1 s |
-| Phalena | Lullaby | a delayed area: `sleep` 1.8 s, broken by any damage |
+| Phalena | Lullaby | a delayed area: `sleep` 2 s, broken by any damage |
 | Jana | Lure | a shot: `lure` 1.2 s, toward her Double |
 | Chanchu | Bog | a delayed area: `slow` and `ground` |
 | Tenebra | Jinx | a shot: `jinx`, ending in a `silence` if they press |

@@ -19,7 +19,9 @@ const url = process.argv[3] ?? "http://localhost:5173/";
   if (await pg.$(".loading.gate")) await pg.click(".loading.gate");
   await pg.waitForSelector("button.champ", { timeout: 120000 });
   await pg.locator("button.champ", { hasText: champ }).first().click({ noWaitAfter: true, timeout: 120000 });
-  await pg.locator("button.mode", { hasText: "Training" }).click({ noWaitAfter: true, timeout: 120000 });
+  // Practice, then its Training range tab (ui: the menu's doors).
+  await pg.locator("button.door", { hasText: "Practice" }).click({ noWaitAfter: true, timeout: 120000 });
+  await pg.locator("button.tab", { hasText: "Training range" }).click({ noWaitAfter: true, timeout: 120000 });
   await pg.locator("button.go", { hasText: "To the range" }).click({ noWaitAfter: true, timeout: 120000 });
   // After the loading screen before the fight (ui/MatchLoading.tsx) and the countdown.
   await pg.waitForFunction(() => window.__smash?.state?.phase === "fight", null, { timeout: 120000 });

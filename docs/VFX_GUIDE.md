@@ -489,8 +489,9 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   floor fan, the Long Quill nailed into a wall, Tumble, Bristle's guarded arc, the Hoglet's cover ring, Quillburst.
 - **Tala** (`tally/`, patina and brass): halos along the bullets' real paths, the drum that counts a reload, Longshot's
   cooling line, Overwind's spring, the Wire Net, the Ticker's fuse ring, Drumfire; her Spine shots on top.
-- **Phalena** (`hush/`, foxfire, moth dust and ash): Mothdust, Lullaby's pool, Flit's ray-marched cloud, Wingbeat's ash
-  wings, Eyespots (shelved), the Lantern Moth's cone, Vigil's wings of light. Moonpollen has no effect of its own yet.
+- **Phalena** (`hush/`, foxfire, moth dust and ash): Mothdust, Lullaby's pool, Flit's ray-marched cloud (at both
+  ends), Moonpollen's hanging cloud (the same volume, low, over a pool of light), Wingbeat's wind (ash billows and pale
+  motes swept round her for as long as it blows), Eyespots (shelved), the Lantern Moth's cone, Vigil's wings of light.
 - **Jana** (`feint/`, feathers and tricks of the eye): a drawn feather in a violet halo, mirror glints and panes. Her
   doubles throw and pop the same, so nothing in an effect tells the real one.
 - **Rosmar** (`haul/`, seawater, chain and iron on stone): the Gaff's soft straight smear (no cone), its hit's blink and streaks, and its hook's jet,

@@ -112,6 +112,8 @@ export type SimEvent =
   | { t: "blink"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }
+  /** A wind rose round a champion, to blow for `duration` (GustAbility; MatchState.gusts while it lasts). */
+  | { t: "gust"; id: number; unit: number; x: number; z: number; radius: number; duration: number; abilityId: string }
   /** A blow into the ground (SmashAbility) landed on the circle around (x, z). */
   /** `empowered`: the charged blow (SmashAbility.empoweredOnHit), drawn heavier. */
   | { t: "smash"; unit: number; x: number; z: number; radius: number; abilityId: string; empowered: boolean }
@@ -130,7 +132,9 @@ export type SimEvent =
   | { t: "companionCover"; unit: number; x: number; z: number; duration: number }
   /** A companion lying as cover was knocked on by its owner and rolls again, along (dx, dz). */
   | { t: "companionPush"; unit: number; x: number; z: number; dx: number; dz: number }
-  /** A puff of dust where a champion blinked from (BlinkAbility.departure). */
+  /** A heal cloud's tick: allied champions inside healed (GroundAoeAbility.allies.over). */
+  | { t: "healCloudTick"; id: number; x: number; z: number; radius: number; abilityId: string }
+  /** A puff of dust where a champion blinked from, or landed (BlinkAbility.departure). */
   | { t: "puff"; unit: number; x: number; z: number; radius: number; abilityId: string }
   /** A lantern began to hang and shine where it was sent (the `lantern` command). */
   | { t: "companionLantern"; unit: number; x: number; z: number; radius: number; duration: number }

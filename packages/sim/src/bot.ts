@@ -990,6 +990,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
 
   // ---------- ranged champions peel when the enemy is on top of them ----------
   const shoveSlot = findSlot(b, (a) => a.kind === "cone" && !!a.onHit.knockback);
+  const gustSlot = findSlot(b, (a) => a.kind === "gust");
   const recoilSlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "recoil");
   const recoil = recoilSlot ? kitAbility(b, recoilSlot) : undefined;
   if (sees && recoilSlot && recoil?.kind === "recoil" && acting) {
@@ -1011,10 +1012,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
   if (sees && ranged && d < 3.3 && acting) {
     const cone = shoveSlot ? kitAbility(b, shoveSlot) : undefined;
+    const gust = gustSlot ? kitAbility(b, gustSlot) : undefined;
     if (shoveSlot && cone?.kind === "cone" && d < cone.range) {
       // A sleeper next to the bot is no threat: it is only shoved off into something solid.
       const slams = !!cone.onHit.knockback && wallBehind(state, b, p, cone.onHit.knockback.distance);
       if ((slams || !sleeper) && rng.next() < D.dodge * dt * 10) return press(shoveSlot, p);
+    } else if (gustSlot && gust?.kind === "gust" && d < gust.radius + p.radius) {
+      // A wind round it blows the enemy off it for a while: a sleeper is no threat, and blowing it away gains nothing.
+      if (!sleeper && rng.next() < D.dodge * dt * 10) return press(gustSlot, p);
     } else if (novaSlot) {
       const a = kitAbility(b, novaSlot)!;
       const reachK = a.kind === "nova" && a.onHit.knockback ? a.onHit.knockback.distance : 0;
@@ -1539,7 +1544,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // A heal that has to be landed: at the friend in reach (the bot itself counts) with the most health it would
           // bring back, led as a shot at them is. Never at the enemy for its little blow.
           const friends = champions(state).filter((t) => t.team === b.team && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < a.maxRange);
-          const worth = friends.filter((t) => t.healCap - t.hp >= a.allies!.heal * LANDED_HEAL_SHARE).sort((x, y) => y.healCap - y.hp - (x.healCap - x.hp))[0];
+          // A cloud that heals over time is worth all its ticks (GroundAoeAbility.allies.over).
+          const over = a.allies.over;
+          const whole = a.allies.heal * (over ? Math.max(1, Math.round(over.duration / over.interval)) : 1);
+          const worth = friends.filter((t) => t.healCap - t.hp >= whole * LANDED_HEAL_SHARE).sort((x, y) => y.healCap - y.hp - (x.healCap - x.hp))[0];
           if (worth && rng.next() < dt * 4 * D.rate) return press(slot, worth === b ? { x: b.x, z: b.z } : leadAim(b, ai, D, worth, timeToHit(a, 0, castScale, speedScale)));
           break;
         }

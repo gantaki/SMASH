@@ -14,12 +14,14 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { champions, companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
+import { champions, companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type HealCloud, type MatchState, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
 /** Things dragged toward a point stop this close to it (numerical: they do not pile onto one spot). */
 const DRAG_STOP = 0.3;
+/** Seconds: a heal cloud's clock is a sum of fixed ticks, so its tick and its end are allowed this much early. */
+const HEAL_CLOCK_SLACK = 1e-6;
 
 export interface ProjectileOptions {
   /** Distance from the shooter's centre at which the projectile appears. */
@@ -756,9 +758,11 @@ export function updateGrounds(ctx: Ctx): void {
     if (g.allies && state.phase === "fight") {
       for (const t of champions(state)) {
         if (t.team !== g.team || !onField(t) || Math.hypot(t.x - g.x, t.z - g.z) >= g.radius + t.radius * rules.areaBodyFactor) continue;
-        heal(ctx, t, g.allies.heal, owner);
+        // A cloud that heals over time gives its first tick below, as it is laid.
+        if (!g.allies.over) heal(ctx, t, g.allies.heal, owner);
         applyStatuses(ctx, t, g.allies.status, { source: owner });
       }
+      if (g.allies.over) spawnHealCloud(ctx, g, g.allies.heal, g.allies.over);
       // Its caster's lantern hanging inside is fed (GroundAoeAbility.allies.feedsCompanion).
       if (g.allies.feedsCompanion && owner?.kind === "champion") {
         const pet = companionOf(state, owner);
@@ -770,6 +774,54 @@ export function updateGrounds(ctx: Ctx): void {
     ctx.events.push({ t: "groundBurst", id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
     if (g.leaveZone) spawnZone(ctx, g.owner, g.team, g.x, g.z, g.leaveZone, g.abilityId);
     state.grounds.splice(i, 1);
+  }
+}
+
+/** A cloud that heals over time where a ground effect went off (GroundAoeAbility.allies.over); its first tick at once. */
+function spawnHealCloud(ctx: Ctx, g: MatchState["grounds"][number], amount: number, over: { duration: number; interval: number }): void {
+  const cloud: HealCloud = {
+    id: ctx.state.nextId++,
+    owner: g.owner,
+    team: g.team,
+    x: g.x,
+    z: g.z,
+    radius: g.radius,
+    heal: amount,
+    interval: over.interval,
+    next: 0,
+    left: Math.max(1, Math.round(over.duration / over.interval)),
+    time: over.duration,
+    duration: over.duration,
+    abilityId: g.abilityId,
+  };
+  ctx.state.healClouds.push(cloud);
+  healTick(ctx, cloud);
+}
+
+/** One tick of a heal cloud: every allied champion inside, its caster included, heals. */
+function healTick(ctx: Ctx, c: HealCloud): void {
+  const { state } = ctx;
+  c.left--;
+  c.next = c.interval;
+  if (state.phase !== "fight") return;
+  const owner = unitById(state, c.owner) ?? null;
+  for (const t of champions(state)) {
+    if (t.team !== c.team || !onField(t) || Math.hypot(t.x - c.x, t.z - c.z) >= c.radius + t.radius * rules.areaBodyFactor) continue;
+    heal(ctx, t, c.heal, owner);
+  }
+  ctx.events.push({ t: "healCloudTick", id: c.id, x: c.x, z: c.z, radius: c.radius, abilityId: c.abilityId });
+}
+
+/** Heal clouds: each ticks on its own clock while it has ticks left, and goes when its time is up. */
+export function updateHealClouds(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  for (let i = state.healClouds.length - 1; i >= 0; i--) {
+    const c = state.healClouds[i]!;
+    c.time -= dt;
+    c.next -= dt;
+    // (A tolerance: the clock is a sum of fixed ticks.)
+    if (c.left > 0 && c.next <= HEAL_CLOCK_SLACK) healTick(ctx, c);
+    if (c.time <= HEAL_CLOCK_SLACK) state.healClouds.splice(i, 1);
   }
 }
 

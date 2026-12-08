@@ -9,9 +9,11 @@ export const HUSH_CODES = {
   hush_mothdust: { on: ["kit"], module: "hush/Mothdust.ts" },
   /** A circle filling with lantern light as it sings, rings closing in, pollen; a quiet flare; lights over a sleeper (Lullaby.ts). */
   hush_lullaby: { on: ["kit"], module: "hush/Lullaby.ts" },
-  /** A cloud of grey dust with lantern light deep in it where she left, a string of scales, a soft ring where she lands (Flit.ts). */
+  /** Settles in a flare and a puff of pollen, then hangs as a low cloud of pollen over a pool of light while it heals (Moonpollen.ts). */
+  hush_moonpollen: { on: ["kit"], module: "hush/Moonpollen.ts" },
+  /** A cloud of grey dust with lantern light deep in it where she left and where she lands, a string of scales (Flit.ts). */
   hush_flit: { on: ["kit"], module: "hush/Flit.ts" },
-  /** Two sickle wings of ash clapping, a gust of ash dust with a thin foxfire front; soot off a weakened foe (Wingbeat.ts). */
+  /** A wind round her for as long as it blows: ash billows and pale motes swept round and out, faint rings to its edge; soot off a weakened foe (Wingbeat.ts). */
   hush_wingbeat: { on: ["kit"], module: "hush/Wingbeat.ts" },
   /** A clot of dust with a soft ribbon; the wings and their foxfire eye-spots flash open over the foe; small eyes through the fear (Eyespots.ts). */
   hush_eyespots: { on: ["kit"], module: "hush/Eyespots.ts" },
