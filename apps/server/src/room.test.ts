@@ -240,6 +240,21 @@ describe("rooms", () => {
     expect(room.setRematch("b", true)).toBe(true);
   });
 
+  it("take back a rematch agreed to when a seat changes hands meanwhile", () => {
+    const r = registry();
+    const room = r.create("a", "A", "pyra", { format: { size: 3, vs: "bots" } });
+    sit(r, room, "b", "grakk", 0);
+    room.startMatch(random, 1);
+    room.endMatch();
+    // A asks for a rematch; a spectator then takes the third seat: B's rematch alone does not start the new lineup.
+    expect(room.setRematch("a", true)).toBe(false);
+    r.join(room.code, "c", "C", "lune");
+    expect(room.setTeam("c", 0)).toBe("ok");
+    expect(room.state().players.find((p) => p.id === "a")?.rematch).toBe(false);
+    expect(room.setRematch("b", true)).toBe(false);
+    expect(room.setRematch("a", true)).toBe(true);
+  });
+
   it("hand the host on to a seated player when it leaves, and close when empty", () => {
     const r = registry();
     const room = r.create("a", "A", "pyra", DUEL);

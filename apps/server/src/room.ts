@@ -206,7 +206,7 @@ export class Room {
   /**
    * The player takes the last free seat of a team, or goes to the spectators (null). Refused during a match, in a
    * quick match's room (the queue drew the teams), for team 1 against bots, or with that team full. A seat taken or
-   * given up takes back everyone's ready.
+   * given up takes back everyone's ready, and every rematch agreed to: the next match is not the one they agreed to.
    */
   setTeam(id: PlayerId, team: 0 | 1 | null): "ok" | "team_full" | "refused" {
     const p = this.player(id);
@@ -216,9 +216,8 @@ export class Room {
     if (team !== null && this.onTeam(team).length >= this.format.size) return "team_full";
     this.players.splice(this.players.indexOf(p), 1);
     p.team = team;
-    p.ready = false;
     this.players.push(p);
-    for (const q of this.players) q.ready = false;
+    for (const q of this.players) q.ready = q.rematch = false;
     return "ok";
   }
 

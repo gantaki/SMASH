@@ -663,6 +663,19 @@ describe("game server: rooms of every format, the list and the quick match", () 
     expect(b.last("matchStart")).toBeUndefined();
   });
 
+  it("puts a player back in the queue with the champion it picked during the splash", () => {
+    const { server, all, time } = crowd(3);
+    const [a, b, c] = all as [FakeClient, FakeClient, FakeClient];
+    a.say({ t: "queue", size: 1, champion: "pyra" });
+    b.say({ t: "queue", size: 1, champion: "grakk" });
+    a.say({ t: "pick", champion: "lune" });
+    b.leave();
+    c.say({ t: "queue", size: 1, champion: "pyra" });
+    expect(a.last("room")!.room.players.find((p) => p.name === "Alice")?.champion).toBe("lune");
+    time.pass(MATCH_FOUND_MS);
+    expect(server.matchCount).toBe(1);
+  });
+
   it("calls a found match off for a player whose cancel crossed the news of it", () => {
     const { server, a, b, time } = setup();
     a.say({ t: "queue", size: 1, champion: "pyra" });

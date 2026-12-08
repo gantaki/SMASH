@@ -378,7 +378,13 @@ export class GameServer {
         const entry = this.queueEntryOf(player.id);
         if (entry && isPlayableChampion(msg.champion)) entry.champion = msg.champion;
         if (entry && !this.rooms.roomOf(player.id)) return;
-        return this.inRoom(player, (room) => room.pick(player.id, msg.champion) && this.broadcast(room));
+        return this.inRoom(player, (room) => {
+          if (!room.pick(player.id, msg.champion)) return;
+          // A quick match on its splash: should it fall through, the player goes back to the queue with this pick.
+          const found = this.found.get(room)?.entries.find((e) => e.id === player.id);
+          if (found) found.champion = msg.champion;
+          this.broadcast(room);
+        });
       }
       case "ready":
         return this.inRoom(player, (room) => {
