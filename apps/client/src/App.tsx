@@ -14,6 +14,7 @@ import { arenaName } from "./i18n/content.ts";
 import { useLang } from "./i18n/locale.ts";
 import { t } from "./i18n/t.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
+import { benchedAfterMatch } from "./net/rematch.ts";
 import { useServerRoom } from "./net/useServerRoom.ts";
 import { sanitizeChatText, type ChatChannel, type TeamSize } from "@smash/protocol";
 import type { ChatSide } from "./ui/chatLog.ts";
@@ -421,6 +422,22 @@ export function App() {
     setFadeIn(true);
     nextRun();
   }, [lastOnlineRole, online, nextRun]);
+
+  // A fighter the host's smaller format put among the spectators after the match has no rematch to ask for: it goes
+  // back to the room's lobby, still in the room, to watch or take a seat again.
+  const benched = screen === "end" && lastOnlineRole !== null && benchedAfterMatch(lobbyRoom, online.lobby?.myId);
+  const clearOnlineMatch = online.clearActiveMatch;
+  useEffect(() => {
+    if (!benched) return;
+    clearOnlineMatch();
+    setPaused(false);
+    setLastOnlineRole(null);
+    setResult(null);
+    setScreen("menu");
+    setView("rooms");
+    setFadeIn(true);
+    nextRun();
+  }, [benched, clearOnlineMatch, nextRun]);
 
   // The new demo fight starts at once; the old one's last picture lies above it and fades away.
   const crossFade = () => {

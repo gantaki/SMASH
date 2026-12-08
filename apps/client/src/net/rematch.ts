@@ -93,3 +93,17 @@ export function fightersAfterRoom(
   if (room.playing || wasPlaying) return { fighters, interrupted: true };
   return { fighters: fighters.filter((p) => !left.includes(p)), interrupted: false };
 }
+
+/**
+ * Server rooms: whether this client, which played the room's last match, has since been put among the spectators (the
+ * host made the format smaller). It has no rematch to ask for then, and goes back to the room's lobby. Never during a
+ * match, nor in a quick match's room (its seats are the queue's).
+ */
+export function benchedAfterMatch(
+  room: { playing: boolean; visibility: string; players: readonly { id: string; team: 0 | 1 | null }[] } | null,
+  myId: string | null | undefined,
+): boolean {
+  if (!myId) return false;
+  if (!room || room.playing || room.visibility === "matched") return false;
+  return room.players.find((p) => p.id === myId)?.team === null;
+}
