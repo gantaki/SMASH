@@ -5,7 +5,7 @@ import { OBSTACLES, getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import { championById, isAirborne, onField, seemsChampion, unitById, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
-import { hasStatus, seesEnemies, sightRange, veilOf } from "./status.ts";
+import { hasStatus, seesEnemies, seesOver, sightRange, veilOf } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
 /** True for what cuts a line of sight: what is tall (OBSTACLES: concrete, pillars), and (rules.vision) walls raised by abilities. */
@@ -17,15 +17,16 @@ export function sightLine(state: MatchState, a: Vec2, b: Vec2, over: readonly nu
   return true;
 }
 
-/** The obstacle a champion is perched on (status `perch`), or -1: up there it sees, and is seen from, both sides of it. */
+/** The obstacle a champion is perched on (status `perch`), or -1: up there it is seen from both sides of it. */
 const perchOf = (u: Unit): number => (u.kind === "champion" && u.perch?.kind === "obstacle" ? u.perch.id : -1);
 
 /**
  * This eye sees the point: it is within the eye's reach (rules.vision.range; less while the unit is blinded: status
- * `blind`) and nothing opaque is in between.
+ * `blind`) and nothing opaque is in between, unless the eye looks down from above (`seesOver`: up on a perch), when
+ * the reach alone limits it. `over`: the obstacle the point sits on (a perched target, seen from both sides of it).
  */
 export const eyeSees = (state: MatchState, w: Unit, p: Vec2, over = -1): boolean =>
-  Math.hypot(w.x - p.x, w.z - p.z) <= sightRange(w) && sightLine(state, w, p, [perchOf(w), over]);
+  Math.hypot(w.x - p.x, w.z - p.z) <= sightRange(w) && (seesOver(w) || sightLine(state, w, p, [over]));
 
 /** The eyes of a team: its champions and companions that are on the field (one inside another unit sees nothing). */
 export const watchers = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team === team && onField(u));

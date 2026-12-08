@@ -171,6 +171,11 @@ export interface StatusDef {
    */
   seesEnemies?: boolean;
   /**
+   * While it is on, its unit's eye looks down from above: nothing on the floor cuts its sight, only its reach
+   * (rules.vision.range) ends it. What it sees, its side sees, as with any eye. Atrax up on a perch.
+   */
+  seesOver?: boolean;
+  /**
    * The unit walks by itself while under it, at its own speed, whatever its player wants: away from the champion that
    * put it on, or toward it ("toward": to that champion's double, if one is out; it stops when it gets there).
    * Only for champions (a companion goes where its owner sends it).
@@ -313,11 +318,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   jinx: { category: "debuff", stacking: "replace", blocks: {}, mote: "head", label: "jinx", color: "#9dff00", rank: 3 },
   /**
    * ProjectileAbility.tether: up on what its line stuck to. Off the ground: it cannot walk, no shove, pull or drag
-   * takes hold, and zones and ground strikes do not reach it; shots and melee blows do. From a perch on something that
-   * blocks sight it sees, and is seen from, both sides. The basic attack's button, a leap or the time running out
-   * brings it down (packages/sim/src/perch.ts).
+   * takes hold, and zones and ground strikes do not reach it; shots and melee blows do. Up there it sees over every
+   * wall within its reach (`seesOver`), and is seen from both sides of what it sits on. The basic attack's button, a
+   * leap or the time running out brings it down (packages/sim/src/perch.ts).
    */
-  perch: { category: "stance", stacking: "replace", blocks: { move: true }, mote: "feet", label: "perch", color: "#a98b5d", rank: 2 },
+  perch: { category: "stance", stacking: "replace", blocks: { move: true }, seesOver: true, mote: "feet", label: "perch", color: "#a98b5d", rank: 2 },
   /**
    * A polymorph (Senba's Paper Frog): no abilities and no basic attack; it still walks. It ends once its bearer has
    * taken `amount` damage since it was put on, or when its time is up. Champions only.

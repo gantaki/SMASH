@@ -3,7 +3,7 @@
 // post, a wall for everybody), and a frenzy. Every landing of his makes the next bite the heavy one.
 import { describe, expect, it } from "vitest";
 import { anchor, gochu, latch, rules, stake, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, leapsOffWall, seenBy, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, leapsOffWall, pointVisibleTo, seenBy, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
@@ -261,6 +261,42 @@ describe("Dragline: a line that reels him in", () => {
     expect(s.a.perch).toBeNull();
     expect(of(ev, "touchDown")).toHaveLength(1);
     expect(hasStatus(s.a, "empowered")).toBe(true);
+  });
+
+  it("from a perch he sees over every wall within his reach, not past it; his side sees what he sees; down, the walls cut it again", () => {
+    const s = scene();
+    // Behind the other concrete wall (x = -8), across the arena from the one he perches on: 18 m from his perch.
+    place(s.b, -11, 0);
+    place(s.a, 1, 2);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    perchOnWall(s);
+    expect(Math.hypot(s.a.x - s.b.x, s.a.z - s.b.z)).toBeLessThan(rules.vision.range);
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+    expect(seenBy(s.state, s.a, s.b)).toBe(true);
+    expect(pointVisibleTo(s.state, 0, { x: -11, z: 1 })).toBe(true);
+    // Further than his reach: the fog is still the fog.
+    place(s.b, -13, 0);
+    expect(Math.hypot(s.a.x - s.b.x, s.a.z - s.b.z)).toBeGreaterThan(rules.vision.range);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    // He is not seen over the far wall for it: only from both sides of the one he sits on.
+    place(s.b, -11, 0);
+    expect(visibleTo(s.state, 1, s.a)).toBe(false);
+    s.run(tether.perch + 1.2);
+    expect(s.a.perch).toBeNull();
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+  });
+
+  it("on his stake's top he sees over the walls too", () => {
+    const s = scene();
+    const w = driveStake(s);
+    place(s.a, -7, STAKE_Z);
+    // Behind the concrete wall at x = -8.
+    place(s.b, -11, -2);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    s.press(0, "mobility", STAKE_X, STAKE_Z + stakeCmd.radius + pounce.ontoTop!.snap - 0.2);
+    s.run(pounce.duration + 0.1);
+    expect(s.a.perch).toMatchObject({ kind: "obstacle", id: w.id });
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
   });
 
   it("from a perch on a wall that cuts sight he sees both sides of it, and is seen from both", () => {

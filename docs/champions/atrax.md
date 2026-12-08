@@ -36,7 +36,9 @@ beside it is off a wall, and a Pounce aimed within 1 m of it comes down on its t
 he drops (a landing).
 
 **The perch.** Up on a wall he cannot walk; shoves, pulls and drags do not take hold, and zones and ground strikes do
-not reach him. Shots and melee blows do, and from a perch on stone or concrete he sees both sides. He perches on the
+not reach him. Shots and melee blows do. **Up there he sees over every wall** within his reach (19 m): the fog in
+front of him lifts for his side while he is up, on a wall, a pillar or his stake; he is seen from both sides of what
+he sits on, not over the other walls. He perches on the
 floor beside the wall, his body touching it, drawn lifted to its top: a wall still stops a shot fired at him from its
 far side. Every other button works up there (the Spray or a stake from the wall; a struck Backflip vaults off it), and
 LMB lets go instead of striking. He comes down when the 1.5 s run out, when he lets go (LMB) or leaps (each a landing),
@@ -64,6 +66,9 @@ telegraph under his feet.
 
 - Can a perch of 1.5 s be read and answered (a tag, a lifted model and a ring on the floor for now)? His perch is drawn
   beside the wall rather than on it: to look at with people.
+- Sight from a perch is one-way: he sees over every wall, but is seen only from both sides of what he sits on. Should
+  being up there also show him over the walls (fair, and a price for the scouting)? Nor is it in the Dragline's text,
+  which is at its length limit.
 - Is Wallrunner (a 9 m leap with a stun for a quarter of the bar) too much reach for an assassin?
 - Does a 0.7 s stun on a Space with no wind-up break "hard control on telegraphed buttons" (it is earned by a wall,
   and the perch announces it)?

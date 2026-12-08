@@ -21,6 +21,7 @@ export {
   damageDealt,
   hasStatus,
   seesEnemies,
+  seesOver,
   isInvulnerable,
   isMobility,
   isUnstoppable,

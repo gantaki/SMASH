@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import type { ArenaShape } from "@smash/content";
-import { blocksSight, sightRange, wallReach, watchers, type MatchState } from "@smash/sim";
+import { blocksSight, seesOver, sightRange, wallReach, watchers, type MatchState } from "@smash/sim";
 import { FOE, G, basic, discard, freeMaterial } from "./gfx.ts";
 
 const MAX_EYES = 6;
@@ -50,8 +50,9 @@ void main() {
 
 /** 1 where no eye of the team has a line to, 0 where one has; four taps a texel, so the edge does not crawl as eyes move. */
 const maskFragment = /* glsl */ `
-// xy: where the eye is; z: how far it reaches (a blinded unit sees only so far; otherwise further than the arena is wide).
-uniform vec3 uEyes[${MAX_EYES}];
+// xy: where the eye is; z: how far it reaches (a blinded unit sees only so far; otherwise further than the arena is wide);
+// w: 1 for an eye that looks down from above (up on a perch: status seesOver), which no wall cuts.
+uniform vec4 uEyes[${MAX_EYES}];
 uniform int uEyeCount;
 uniform vec4 uBoxes[${MAX_BOXES}];
 uniform vec2 uHalf[${MAX_BOXES}];
@@ -100,7 +101,7 @@ float dark(vec2 p) {
     float d = distance(uEyes[i].xy, p);
     float clear = 1.0 - smoothstep(reach - min(uRangeSoft, reach * 0.4), reach, d);
     // Only an eye that would see it better than the best so far is worth the walk through the blockers.
-    if (clear > seen && !cut(uEyes[i].xy, p)) seen = clear;
+    if (clear > seen && (uEyes[i].w > 0.5 || !cut(uEyes[i].xy, p))) seen = clear;
   }
   return 1.0 - seen;
 }
@@ -183,7 +184,7 @@ export class Fog {
   private readonly quadScene = new THREE.Scene();
   private readonly quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly texel: number;
-  private readonly eyes = Array.from({ length: MAX_EYES }, () => new THREE.Vector3());
+  private readonly eyes = Array.from({ length: MAX_EYES }, () => new THREE.Vector4());
   private readonly boxes = Array.from({ length: MAX_BOXES }, () => new THREE.Vector4());
   private readonly half = Array.from({ length: MAX_BOXES }, () => new THREE.Vector2());
   private readonly circles = Array.from({ length: MAX_CIRCLES }, () => new THREE.Vector3());
@@ -306,20 +307,8 @@ export class Fog {
         if (n >= MAX_EYES) break;
         const p = pose(eye);
         const reach = Math.min(sightRange(eye), NO_LIMIT);
-        this.eyes[n++]!.set(p.x, p.z, reach);
-        // Up on a perch (status `perch`) it sees over what it sits on (the sim's rule, vision.ts): drawn as a second
-        // eye at the same spot on the far side of that wall.
-        const on = eye.kind === "champion" && eye.perch?.kind === "obstacle" ? eye.perch.id : -1;
-        const o = on >= 0 ? state.obstacles.find((q) => q.id === on) : undefined;
-        if (!o || !blocksSight(o) || n >= MAX_EYES) continue;
-        if (o.shape === "circle") this.eyes[n++]!.set(2 * o.x - p.x, 2 * o.z - p.z, reach);
-        else {
-          const co = Math.cos(o.rot);
-          const si = Math.sin(o.rot);
-          const lx = (p.x - o.x) * co + (p.z - o.z) * si;
-          const lz = (p.x - o.x) * si - (p.z - o.z) * co;
-          this.eyes[n++]!.set(o.x + lx * co - lz * si, o.z + lx * si + lz * co, reach);
-        }
+        // Up on a perch it looks down from above: no wall cuts its sight (the sim's rule, vision.ts eyeSees).
+        this.eyes[n++]!.set(p.x, p.z, reach, seesOver(eye) ? 1 : 0);
       }
       m.uEyeCount!.value = n;
       let nb = 0;
