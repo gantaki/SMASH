@@ -109,7 +109,7 @@ export const rules: MatchRules = {
     crateKeepAfterHit: 0.25,
     crateWallMargin: 0.9,
     crateWallBounce: 0.3,
-    crateFriction: 12,
+    crateFriction: 10,
     crateHitSpeed: 3.5,
     crateHit: { damage: 12, knockback: { distance: 2.5, duration: 0.18 } },
   },
@@ -135,7 +135,7 @@ export const rules: MatchRules = {
     // Lighter than a crate: it rolls. A blow that hurts it sends it at least `nudge` m/s away from the blow (half a
     // metre on a stone floor; under crateHitSpeed, so a nudge hits nobody), and it rolls on `roll` of a crate's friction.
     nudge: 3.4,
-    roll: 0.75,
+    roll: 0.9,
   },
   orbPush: {
     distanceFactor: 1.5,

@@ -312,6 +312,22 @@ describe("mechanics lab", () => {
       expect(rolled).toBeGreaterThan(slide);
     });
 
+    it("a crate sent off slides v² / 2·crateFriction on stone, and a barrel sent as fast rolls further", () => {
+      const slid = (lab: boolean) => {
+        const s = labScene("pyra", { lab });
+        const o = s.state.obstacles.find((q) => q.kind === "crate" && q.explosive === lab && Math.hypot(q.x, q.z) < 6)!;
+        place(s.a, o.x, o.z + 8);
+        place(s.b, o.x + 8, o.z);
+        const from = { x: o.x, z: o.z };
+        o.vx = 5;
+        s.run(1.5);
+        return Math.hypot(o.x - from.x, o.z - from.z);
+      };
+      const crate = slid(false);
+      expect(crate).toBeCloseTo(5 ** 2 / (2 * rules.obstacles.crateFriction), 1);
+      expect(slid(true)).toBeCloseTo(crate / rules.barrel.roll, 1);
+    });
+
     it("a blow that sends it faster than the nudge is not added to", () => {
       const { s, barrel, ctx } = setUp();
       barrel.vz = -6;
