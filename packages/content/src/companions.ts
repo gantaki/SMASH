@@ -464,7 +464,9 @@ export const anchor: CompanionDef = {
     bounces: 0,
     bounceExtra: 0,
     onHit: { damage: 14, status: [{ id: "stun", duration: 0.8 }], knockback: { distance: 3, duration: 0.2 } },
+    // Crates in its way are flung off its line, and it goes on through: only an enemy or something that stands ends it.
     cratePush: 9,
+    cratesAside: true,
     coverTime: 6,
     stopsOnHit: true,
   },

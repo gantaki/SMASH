@@ -1256,6 +1256,8 @@ export type CompanionCommand =
       charge?: ChargeSpec;
       /** It stops at the first enemy it runs into (a thrown anchor), instead of rolling on over them. */
       stopsOnHit?: boolean;
+      /** A crate (or a barrel) on its way is thrown aside, off its line, at `cratePush`, and does not stop it (a thrown anchor). */
+      cratesAside?: boolean;
       /**
        * It comes to rest instead of stopping dead: over the last `distance` meters of a roll its speed falls with what
        * is left to go, down to `minShare` of its speed at the very end. Where it goes is the same; it only gets there
