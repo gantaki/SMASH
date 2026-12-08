@@ -10,7 +10,9 @@ import { emitStatusMotes } from "./statusMotes.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
+import { CounterShell } from "./counterShell.ts";
 import { CandleFlames } from "./candleFlames.ts";
+import { DOOM_CANDLE, candleFlame, candleTall } from "./doomCandle.ts";
 import { GlyphRing } from "./glyphRing.ts";
 import { addInk, inkMaterial, toon, toonCopy } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
@@ -166,11 +168,6 @@ const DUST_A = rgb("#cbb89a");
 const DUST_B = rgb("#5a4a35");
 const MARK_A = rgb("#f1ecff");
 const MARK_B = rgb("#8f73ff");
-/**
- * A doom's candle over the head: where it stands, how tall it is when new and when burnt down, and its flame (her own,
- * candleFlames.ts) drawn this many times the size of hers, and what a feed adds to that.
- */
-const CANDLE = { y: 2.72, tall: 0.5, stub: 0.1, flame: 0.8, fed: 0.3 };
 /** The flame a doom's candle and her Votives burn in: her Hex Candle's, as the candles on her model do. */
 const WICK_FLAME = getChampion("wick").abilities.secondary?.color ?? "#ffb347";
 /** A candle of unit height standing on its base (scaled to what is left of it). */
@@ -1296,6 +1293,8 @@ export class ChampionView {
   private readonly weaponGlow: WeaponGlow | null;
   /** The flames on the model's candles (render/candleFlames.ts), when it has any. */
   private readonly flames: CandleFlames | null;
+  /** The shell drawn over the model while it stands in a counter (render/counterShell.ts), when its kit has one. */
+  private readonly counterShell: CounterShell | null;
   /** The bone of the R's thing in hand (`stow` in characters.ts), when the model carries one: Trill's Fork. */
   private readonly stowBone: THREE.Object3D | null;
   /** The R's thing stands on the field, so the one in hand is hidden (set by GameView from the match). */
@@ -1312,6 +1311,8 @@ export class ChampionView {
   private lastAction: ActionMark | null = null;
   /** The ability whose held pose went up with its wind-up (a bristle stance) and is still held. */
   private stanceClip: string | null = null;
+  /** Which clip an alternating strike swung last (Atrax's Fang, one hook and then the other). */
+  private alternated = false;
   /** Under the floor in a melt whose clip is held: the melt, to rise in its `rise` clip when it ends. */
   private melted: Ability | null = null;
   /** A heave's catch is held overhead in its `carry` pose. */
@@ -1359,6 +1360,10 @@ export class ChampionView {
   /** Its wick (moved up as the candle burns down) and the flame on it. */
   private readonly candleWick = new THREE.Object3D();
   private readonly candleFlame: CandleFlames;
+  /** How far a new candle has grown in (eased 0..1 from its delay below 0; reset while there is none). */
+  private candleIn = 0;
+  /** The doom's time left last frame (a rise means a new one). */
+  private candleTime = 0;
   /** How far it is lifted overhead by a champion who grabbed it (0..1, smoothed). */
   private carry = 0;
   /** It held a catch overhead last frame (its weapon arm is up). */
@@ -1390,7 +1395,7 @@ export class ChampionView {
     this.body.scale.setScalar(BODY_SCALE);
     this.root.add(this.body);
     this.candle.add(this.candleWax, this.candleWick);
-    this.candle.position.y = CANDLE.y;
+    this.candle.position.y = DOOM_CANDLE.y;
     this.candle.visible = false;
     this.root.add(this.candle);
     this.candleFlame = CandleFlames.on([this.candleWick], WICK_FLAME, this.candle);
@@ -1470,6 +1475,19 @@ export class ChampionView {
     });
     // Sudden death's void does not eat a champion: it darkens to a silhouette there, and melts only once dead (zone.ts).
     setZoneRole(this.root, "body");
+    // After the veil's list: the shell is never see-through by the veil's rule, it fades by its own.
+    const counters = Object.values(this.champion.abilities).some((a) => a.kind === "counter" || a.kind === "fakeOut" || a.ex?.kind === "counter" || a.ex?.kind === "fakeOut");
+    this.counterShell = counters ? new CounterShell(this.body, CounterShell.lookOf(this.champion.id, this.champion.color)) : null;
+  }
+
+  /** A blow struck its counter and was answered (event `counter`): the shell flashes. */
+  counterAnswered(): void {
+    this.counterShell?.answered();
+  }
+
+  /** A directed shove broke its counter (event `counterBroken`): the shell goes out. */
+  counterBroken(): void {
+    this.counterShell?.broken();
   }
 
   /** A champion who died in sudden death's void: its body melts away into it, with the void's burning lip. */
@@ -1536,7 +1554,7 @@ export class ChampionView {
   private playClip(a: Ability, duration = CLIP_INSTANT, hold = false, clip?: string): void {
     const entry = abilityClip(this.rig.anim?.setup, a.id);
     if (!this.animator || !entry) return;
-    this.animator.play(clip ?? entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)), hold });
+    this.animator.play(clip ?? entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(entry.min ?? CLIP_MIN, duration)), hold });
   }
 
   /**
@@ -1675,14 +1693,23 @@ export class ChampionView {
       const plain = a && abilityClip(this.rig.anim?.setup, a.id);
       // A strike pressed empowered (the charged Maul) swings its own clip, fitted to its own wind-up: the sim holds the
       // buff through the wind-up, so it is still on here.
-      const entry = plain?.empowered && u.cast && hasStatus(u, "empowered") ? { ...plain, ...plain.empowered } : plain;
+      let entry = plain?.empowered && u.cast && hasStatus(u, "empowered") ? { ...plain, ...plain.empowered } : plain;
+      // A strike that alternates (one hook and then the other) swings its other clip every other press.
+      if (entry === plain && plain?.alternate && u.cast) {
+        this.alternated = !this.alternated;
+        if (this.alternated) entry = { ...plain, clip: plain.alternate };
+      }
       if (a && entry) {
         // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
         // A held clip is kept on its last pose until the state ends: a channel's is reached quickly, a dash's or a
         // brace's is fitted to the state's length. It plays with its state only, not in the wind-up before it.
         // An ability with a `charge` clip reaches it over its whole wind-up and holds it; its own clip plays when it
         // goes (attack), so it is not marked as played here.
-        if (u.cast && entry.charge) this.playClip(a, u.cast.total, true, entry.charge);
+        // A leap out of the ability with a clip of its own (a counter's vault) plays it over the leap.
+        if (action === u.leap && entry.leap) {
+          this.playClip(a, u.leap.duration, false, entry.leap);
+          this.clipFor = a.id;
+        } else if (u.cast && entry.charge) this.playClip(a, u.cast.total, true, entry.charge);
         else if (entry.hold) {
           // A bristle stance's pose goes up with its wind-up and stays for the stance: the stance does not restart it.
           if (u.cast && a.kind === "bristle") {
@@ -1732,7 +1759,9 @@ export class ChampionView {
     this.lastHeld = !!held;
     this.lastCast = !!u.cast;
     this.lastAction = mark;
-    animator.locomote(speed);
+    // Up on a perch, a model that has a crouch for it stands in it instead of the idle.
+    const perch = this.rig.anim?.setup.perch;
+    animator.locomote(speed, perch && hasStatus(u, "perch") ? perch : "idle");
     animator.update(dt);
   }
 
@@ -1923,27 +1952,35 @@ export class ChampionView {
     // A doom is a candle over the head for all to see: it burns down with the doom's time, and what it was fed shows in its flame.
     const doom = u.dead ? undefined : statusOf(u, "doom");
     this.candle.visible = !!doom;
+    // Lit, it grows up out of the wax her shot threw up into it (vfx/wick/Doom.ts), after that wax arrives.
+    // A new doom (none before, or one put on afresh: its time went up) starts growing again.
+    const fresh = !doom || doom.time > this.candleTime;
+    this.candleTime = doom?.time ?? 0;
+    this.candleIn = (fresh ? -DOOM_CANDLE.growDelay / DOOM_CANDLE.grow : this.candleIn) + (doom ? dt / DOOM_CANDLE.grow : 0);
     if (doom) {
-      const left = doom.total > 0 ? Math.max(0, Math.min(1, doom.time / doom.total)) : 0;
-      const tall = CANDLE.stub + (CANDLE.tall - CANDLE.stub) * left;
+      const grown = Math.max(0.001, 1 - (1 - Math.min(1, Math.max(0, this.candleIn))) ** 2);
+      const tall = candleTall(doom) * grown;
       this.candleWax.scale.y = tall;
       this.candleWick.position.y = tall;
-      this.candleFlame.setSize(CANDLE.flame + CANDLE.fed * (doom.fed ?? 0));
+      this.candleFlame.setSize(candleFlame(doom.fed ?? 0));
     }
     this.candleFlame.update(time, dt, !!doom, VEIL_OPACITY[this.veilLook]);
 
-    const countering = hasStatus(u, "counter") || !!u.fakeOut;
+    // A counter is drawn as its shell over the model (render/counterShell.ts), not as a bubble.
+    const counter = statusOf(u, "counter");
+    const countering = (!!counter || !!u.fakeOut) && !u.dead;
+    this.counterShell?.update(countering, counter ? counter.time : (u.fakeOut?.time ?? 0), this.root.position.y, time, dt, VEIL_OPACITY[this.veilLook]);
     // (A puddle has no bubble round it: its tag says IMMUNE, and there is nothing standing to guard.)
     const invulnerable = (!!u.brace || hasStatus(u, "invulnerable")) && !u.melt;
     // A shield its own code effect draws (Flame Shield's shell of heat), or its giver's (Allegro's), gets no bubble on top.
     const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn && !this.shellDrawn;
     // A bubble closed on it (status `bubble`) is drawn as one, in that status's colour.
     const bubbled = hasStatus(u, "bubble");
-    const guarded = (shielded || (statusStrength(u, "guard") > 0 && !this.guardDrawn) || countering || invulnerable || bubbled) && !u.dead;
+    const guarded = (shielded || (statusStrength(u, "guard") > 0 && !this.guardDrawn) || invulnerable || bubbled) && !u.dead;
     this.bubble.visible = guarded;
     if (guarded) {
       this.bubble.material.color.set(bubbled ? STATUSES.bubble.color : this.champion.color);
-      this.bubble.material.opacity = ((invulnerable ? 0.42 : bubbled ? 0.34 : countering ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
+      this.bubble.material.opacity = ((invulnerable ? 0.42 : bubbled ? 0.34 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
       this.bubble.scale.setScalar(1.35 + 0.05 * Math.sin(time * 6));
     }
     const stunned = hasStatus(u, "stun");

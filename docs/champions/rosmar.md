@@ -15,12 +15,12 @@ The simplest kit in the roster on purpose: three rules, almost all from kinds th
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Gaff | Melee thrust (`cone`), a chain. Every 4th thrust in a row hooks (`combo`): 16 dmg + fading slow 30% over 1 s + a pull to 1.5 m in front of him (0.2 s). Misses count; 2.5 s without a thrust started starts the chain over | Wind-up 0.35 s (move ×0.7), 4 m, ±22°, 14 dmg, cd 0.4 s |
-| RMB | Harpoon | Projectile, hook: 10 dmg + fading slow 40% over 1.3 s + pull to 1.5 m in front of him (0.3 s). Yanks a crate to his feet and pulls the orb. Into his Anchor lying as cover: the swing (rule 2, below). A catch dragged into the Anchor is slammed into it (rule 3, `pull.slamsIntoCompanion`) | Wind-up 0.5 s (move ×0.3), 26 m/s, 11 m, r 0.45 m, cd 7 s |
+| LMB | Gaff | Melee thrust (`cone`), a chain. Every 4th thrust in a row hooks (`combo`): 16 dmg + fading slow 50% over 1 s + a pull to 1.5 m in front of him (0.2 s). Misses count; 2.5 s without a thrust started starts the chain over | Wind-up 0.35 s (move ×0.7), 4 m, ±22°, 14 dmg, cd 0.4 s |
+| RMB | Harpoon | Projectile, hook: 10 dmg + fading slow 60% over 1.3 s + pull to 1.5 m in front of him (0.3 s). Yanks a crate to his feet and pulls the orb. Into his Anchor lying as cover: the swing (rule 2, below). A catch dragged into the Anchor is slammed into it (rule 3, `pull.slamsIntoCompanion`) | Wind-up 0.5 s (move ×0.3), 26 m/s, 11 m, r 0.45 m, cd 7 s |
 | Shift+RMB | Keelhaul (EX) | The same harpoon, but the catch is thrown over him to land 4 m behind him (`knockback.over`, 0.4 s); what is on the way ends it as any shove. A crate or the orb is swung past his side to rest as far behind him. Into his Anchor: the full circle | 25 energy |
 | Space | Belly Slide | Scurry, held (`held`): he slides the way the cursor gave at the press for as long as Space is held. Shoves aside what is on its way (`shoves`): an enemy 2 m off its line with no damage (a light shove: it slams nobody), the orb the same, a crate sent sideways. Anything else solid stops him | 3–8 m at 13.3 m/s, recovery 0.3 s, cd 7 s |
 | Q | Blubber | Instant, on himself: `guard` 50% for 2 s and `regen` 6/s for 4 s. Stops no shove, no pull and no control | cd 10 s |
-| E | Tangle | Projectile: 10 dmg + `ground` 2.5 s + fading slow 40% over 1.5 s | Wind-up 0.35 s (move ×0.2), 28 m/s, 7 m, r 0.35 m, cd 9 s |
+| E | Tangle | Projectile: 10 dmg + `ground` 2.5 s + fading slow 70% over 1.5 s | Wind-up 0.35 s (move ×0.2), 28 m/s, 7 m, r 0.35 m, cd 9 s |
 | R | Anchor | Companion, HP 60. Spun overhead 0.3 s, then thrown along the ground (`roll`, `stopsOnHit`, no bounce). The first enemy it hits: 14 dmg, `stun` 0.8 s, knockback 3 m, and it stops there. Where it stops it lies 6 s as solid cover (`cover: hard`): it blocks movement and enemy shots, and a body thrown into it is slammed | 3–9 m at 20 m/s, 6 s, cd 12 s, 25 energy |
 | X | Heave-Ho | Grabs the nearest movable enemy champion in a cone, spins it overhead 0.9 s (he is `unstoppable`, walks at ×0.4), then throws it 8 m along his aim at the release (0.35 s): 24 dmg, and what it hits ends the throw as any shove. A miss costs the energy | 100 energy, wind-up 0.4 s (move ×0), 3.5 m, ±40° |
 
@@ -100,7 +100,15 @@ The model is `assets/characters/haul.glb` (pipeline: [`MODELS.md`](../MODELS.md)
 with side and rear flippers, a hat, an open vest and the harpoon in his right fist. The Harpoon and Keelhaul are
 telegraphed by the wind-up (he rears back, the harpoon swelling in his fist); the harpoon cut from his model
 (`assets/characters/haul_harpoon.glb`) flies point first on a chain of dark-iron links (`vfx/haul/HarpoonChain.ts`).
-When the Gaff's next thrust hooks, the slot and the harpoon in his fist glow. Belly Slide leaves a wet
-streak that dries into puddles and Blubber shakes water off him (`vfx/haul/BellySlide.ts`, `vfx/haul/Blubber.ts`;
-water is drawn as a liquid, never as dust). The Anchor is a placeholder model. He has a portrait, a tile and painted ability icons; no sounds or
+Every Gaff thrust is a soft straight smear along the blow, no cone on the floor, and where it lands a small pale
+blink with a fan of short streaks off the body; when the next thrust hooks, the slot
+and the harpoon in his fist glow, and the hook bursts a jet of seawater off the point, lands bright and drags the body
+over a wet streak (`vfx/haul/Gaff.ts`). Belly Slide leaves a wet streak that dries into puddles and Blubber shakes water
+off him (`vfx/haul/BellySlide.ts`, `vfx/haul/Blubber.ts`; water is drawn as a liquid, never as dust). Tangle is a bola:
+two iron weights whirling on a hemp line that coil round the legs and lie either side of the body while it is grounded
+(`vfx/haul/Bola.ts`). The Anchor is whirled on the harpoon's chain, then scores a groove behind it with sparks, clangs
+on whom it strikes (a little water off them) and dents the floor where it lies; the groove goes from its start to its
+end in a second (`vfx/haul/AnchorThrow.ts`). Heave-Ho opens a slowly turning whirlpool under him while he spins the
+catch, collapses it into a ring of foam when he throws, and the catch bursts water where it slams
+(`vfx/haul/Whirlpool.ts`). The Anchor is a placeholder model. He has a portrait, a tile and painted ability icons; no sounds or
 voice of his own. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).

@@ -500,13 +500,17 @@ describe("slows", () => {
     const s = scene("grakk", "pyra");
     place(s.a, 5, 14);
     place(s.b, 5, 12);
-    // Heavier than the Axe Throw's 40%.
-    setStatus(s.b, "slow", { time: 1.5, amount: 0.5 });
+    const axe = grakk.abilities.secondary!;
+    if (axe.kind !== "projectile") throw new Error("expected a projectile");
+    const axeSlow = axe.onHit.status!.find((st) => st.id === "slow")!.amount!;
+    // Heavier than the Axe Throw's slow.
+    const heavier = Math.min(0.95, axeSlow + 0.1);
+    setStatus(s.b, "slow", { time: 1.5, amount: heavier });
     s.press(0, "secondary", 5, 0);
     s.run(0.6);
     expect(s.b.hp).toBeLessThan(s.b.maxHp);
     expect(statusOf(s.b, "slow")?.fading).toBe(false);
-    expect(currentSlow(s.b)).toBe(0.5);
+    expect(currentSlow(s.b)).toBe(heavier);
   });
 });
 

@@ -313,7 +313,8 @@ export class Overlay {
       const u = twin === undefined ? at : (state.units.find((o) => o.id === twin) ?? at);
       // A shield is a white stretch after the health. What of it does not fit in the bar (a shield on full health)
       // gets a block of its own after the last one, and the others get narrower with it.
-      bar.health.update(u.hp, u.kind === "champion" ? statusStrength(u, "shield") : 0, u.maxHp, healthBlocks(u.maxHp));
+      // A champion's heal cap: the faint stretch after the health is what a heal could still bring back.
+      bar.health.update(u.hp, u.kind === "champion" ? statusStrength(u, "shield") : 0, u.maxHp, healthBlocks(u.maxHp), u.kind === "champion" ? u.healCap : u.hp);
       if (bar.tag) this.drawTag(bar, bar.tag, u);
       if (u.kind !== "champion") continue;
       if (bar.again) this.drawAgain(bar.again, u);

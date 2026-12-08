@@ -52,6 +52,7 @@ export const latch: Champion = {
       empoweredCastTime: 0.3,
       empoweredOnHit: { damage: 18, status: [{ id: "slow", duration: 1, amount: 0.4 }], healsCaster: 8 },
       color: SILK,
+      vfx: { code: "latch_fang" },
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },
     secondary: {
@@ -72,6 +73,7 @@ export const latch: Champion = {
       tether: { perch: 1.5, stopDistance: 1.2, landed: LANDED },
       visual: { core: PALE, glow: SILK, size: 0.12 },
       color: SILK,
+      vfx: { code: "latch_dragline" },
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
     },
     mobility: withEx<LeapAbility>(
@@ -81,12 +83,12 @@ export const latch: Champion = {
         // Immaterial frames (ADR 0047): high in the air, the second leap too: out of reach but for the take-off and the landing.
         immaterial: { phase: "travel", skipStart: 0.08, skipEnd: 0.08 },
         name: "Pounce",
-        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {30%} [slow] within {2 m}. Again in {1.5 s}: a {4 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
+        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {50%} [slow] within {2 m}. Again in {1.5 s}: a {4 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
         icon: "pounce",
         cooldown: 8,
         maxRange: 6,
         duration: 0.4,
-        landing: { radius: 1.8, onHit: { damage: 10, status: [{ id: "slow", duration: 0.8, amount: 0.3, fading: true }] }, cratePush: 6 },
+        landing: { radius: 1.8, onHit: { damage: 10, status: [{ id: "slow", duration: 0.8, amount: 0.5, fading: true }] }, cratePush: 6 },
         landed: LANDED,
         // A way out: the second leap is shorter, lands on nobody and does not arm the next Fang (an escape
         // that left him empowered would pay him for running). The cooldown runs from the first.
@@ -96,6 +98,7 @@ export const latch: Champion = {
         // Aimed at a stake, either leap comes down on its top (the owner's call): an aim a metre off still finds it.
         ontoTop: { snap: 1, perch: 1.5 },
         color: SILK,
+        vfx: { code: "latch_pounce" },
         sfx: { fire: "leap", hit: "ground_slam" },
       },
       {
@@ -121,13 +124,14 @@ export const latch: Champion = {
       empowerDuration: 3,
       vault: { behind: 2, reach: 6, fallback: 3, duration: 0.3 },
       color: PALE,
+      vfx: { code: "latch_backflip" },
       sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },
     e: {
       kind: "cone",
       id: "latch.silkspray",
       name: "Silk Spray",
-      description: "After a {0.3 s} wind-up, sprays silk in a cone ({8 m}) ahead: {8 damage} and a fading {50%} [slow] for {2 s}.",
+      description: "After a {0.3 s} wind-up, sprays silk in a cone ({8 m}) ahead: {8 damage} and a fading {80%} [slow] for {2 s}.",
       icon: "silkspray",
       cooldown: 9,
       castTime: 0.3,
@@ -136,8 +140,9 @@ export const latch: Champion = {
       halfAngleDeg: 25,
       // Control that holds nobody (the owner's call): it slows the runner down for the Pounce and the
       // Frenzy to catch, and leaves the stun to the Pounce off a wall.
-      onHit: { damage: 8, status: [{ id: "slow", duration: 2, amount: 0.5, fading: true }] },
+      onHit: { damage: 8, status: [{ id: "slow", duration: 2, amount: 0.8, fading: true }] },
       color: PALE,
+      vfx: { code: "latch_silkspray" },
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
     },
     companion: {
@@ -165,6 +170,7 @@ export const latch: Champion = {
       // else (the owner's call: 3 s, the screen dark but for the enemy champions; 20% faster).
       status: [{ id: "frenzy", duration: 3, amount: 0.2 }],
       color: SILK,
+      vfx: { code: "latch_frenzy" },
       sfx: { fire: "ult_cast" },
     },
   },

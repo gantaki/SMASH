@@ -490,6 +490,11 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     sendChat,
     /** Our connection to the game server dropped and is being taken back (server rooms only, ADR 0055). */
     reconnecting: false as boolean,
+    /** The server paused the match for a player who is not there (server rooms only). */
+    held: false as boolean,
+    /** A seat the menu offers to go back to (server rooms only). */
+    returnSeat: null as { code: string; until: number } | null,
+    returnToMatch: () => {},
     /** What carries the room: a direct WebRTC connection between the players, or the game server (useServerRoom.ts). */
     transport: "p2p" as "p2p" | "server",
   };

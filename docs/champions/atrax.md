@@ -20,10 +20,10 @@
 |---|---|---|---|
 | LMB | Fang | Melee cone: quick slashes, one hook and then the other. Empowered by a landing: a wind-up of its own (`empoweredCastTime`), both hooks, a slow, and he heals | Wind-up 0.15 s (move ×0.85), 2.6 m, ±40°, 7 dmg, cd 0.25 s. Empowered: wind-up 0.3 s, 18 dmg + `slow` 40% 1 s, heals 8 |
 | RMB | Dragline | Line that reels him in (`tether`); sticks to the first thing it meets. Something tall: he is pulled to it and **perches**. An enemy: he is pulled to them, a landing. Something low: it takes no hold | Wind-up 0.4 s (move ×0.4), 40 m/s, 10 m, r 0.3 m; pull 0.24 s; perch up to 1.5 s; on an enemy 8 dmg, stops 1.2 m short; cd 6 s |
-| Space | Pounce | Leap with a second press, *Immaterial* in the air. The second leap lands on nobody and does not arm the Fang. **Off a wall** (from a perch, or beside something tall and aimed away from it): further, and the landing stuns. **Onto a stake**: a landing point near it comes down on its top and perches there | Up to 6 m in 0.4 s; landing r 1.8 m: 10 dmg + fading `slow` 30% 0.8 s. Second press within 1.5 s: up to 4 m. Off a wall: +3 m, `stun` 0.7 s (wall within 1.2 m). Onto a stake within 1 m: perch 1.5 s. cd 8 s from the first leap |
+| Space | Pounce | Leap with a second press, *Immaterial* in the air. The second leap lands on nobody and does not arm the Fang. **Off a wall** (from a perch, or beside something tall and aimed away from it): further, and the landing stuns. **Onto a stake**: a landing point near it comes down on its top and perches there | Up to 6 m in 0.4 s; landing r 1.8 m: 10 dmg + fading `slow` 50% 0.8 s. Second press within 1.5 s: up to 4 m. Off a wall: +3 m, `stun` 0.7 s (wall within 1.2 m). Onto a stake within 1 m: perch 1.5 s. cd 8 s from the first leap |
 | Shift+Space | Wallrunner (EX) | Both leaps count as off a wall wherever he is: each reaches further and lands with the blow. Only the first arms the Fang | 25 energy; 9 m then 7 m; each 10 dmg + slow + `stun` 0.7 s |
 | Q | Backflip | `counter` stance. The next direct hit is negated and he vaults over the attacker to land behind it: a landing. Nothing is done to the attacker. Ground strikes are not turned | 0.7 s (move ×0.8); lands 2 m behind, 0.3 s in the air; attacker past 6 m: a 3 m hop toward his aim; cd 10 s |
-| E | Silk Spray | Cone. Control by the slow alone, telegraphed by its cone ("E is control" in [GAME_DESIGN.md](../GAME_DESIGN.md)) | Wind-up 0.3 s (move ×0.5), 8 m, ±25°, 8 dmg + fading `slow` 50% 2 s, cd 9 s |
+| E | Silk Spray | Cone. Control by the slow alone, telegraphed by its cone ("E is control" in [GAME_DESIGN.md](../GAME_DESIGN.md)) | Wind-up 0.3 s (move ×0.5), 8 m, ±25°, 8 dmg + fading `slow` 80% 2 s, cd 9 s |
 | R | Grapple Stake | Companion command (a thing, not a creature). An iron stake thrown in an arc over anything, a ring on the floor where it lands, then driven into the floor: a post 0.8 m across, about 2 m tall. One at a time; a second throw pulls the first out. An ordinary row of `OBSTACLES` (`stake`: hard, breaks, tall, top; [ADR 0049](../adr/0049-a-grapple-stake.md)) | 25 energy, cd 12 s; up to 9 m at 18 m/s; 30 HP in flight; the post 5 s, 50 HP |
 | X | Frenzy | Buff that prices itself (status `frenzy`). He runs faster and every Fang is empowered, but **no other button of his works**, the stake included. He sees every enemy champion (and double) wherever it is, through fog, grass or a veil; he alone, not his side. Control still lands on him | 100 energy, no wind-up, 3 s, +20% speed; at most 5 heavy strikes, 90 dmg (`latch.test.ts` holds it to 80–100) |
 
@@ -56,7 +56,7 @@ through it.
 
 **How he is beaten**: away from walls he has a 6 m leap, a weak strike and a slow; a stake shows where he means to
 fight, and 50 HP of shots break it; a stun knocks him off a perch with nothing to show for it; an arena of crates and
-barriers has fewer walls than it looks; a ground strike goes through the Backflip; the heavy strike is announced 0.3 s;
+barriers has fewer walls than it looks; a ground strike goes through the Backflip, and a directed shove breaks it; the heavy strike is announced 0.3 s;
 a Frenzy into an escape kept back is 100 energy for 3 s of a man with no leap who cannot see a zone, a mine or a
 telegraph under his feet.
 
@@ -77,10 +77,15 @@ telegraph under his feet.
 ## Look
 
 Portrait and select tile in `assets/art/portraits/latch.webp` and `assets/art/tiles/latch.webp`; painted ability
-icons in `assets/art/abilities/`. The model is a placeholder built in code after the portrait: a wiry man in a hood
-and mantle of tawny fur with soot-black bands, a bone mask with a jumping spider's eyes, bone hooks on his forearms
-(a Tripo body is in `art-source/characters/latch/`, not in the game yet). To animate on the real model: the quick
-strike alternates the hands; the heavy one raises both arms crossed, then tears them down and apart. The stake is
-iron with spider eyes engraved on its top (a mark, not a face). In a Frenzy his own screen goes red-black but for a dim 2 m round him and smoking wall
-contours within 8.5 m; the hunted burn red wherever they are; no telegraph is shown (`render/FrenzySight.ts`).
-No effects, sounds or voice of his own (borrowed sounds).
+icons in `assets/art/abilities/`. His model (`assets/characters/latch.glb`, December 2026) is a Tripo body made after
+the portrait (`tripo_rig.py`, [ADR 0040](../adr/0040-tripo-bodies-hand-keyed-clips.md)): a wiry man in a hood and mantle of tawny fur
+with soot-black bands, a bone mask with a jumping spider's eyes, bone hooks on his forearms. Idle, walk, run and
+flinch are carried over from Grakk's build; every button's clip is keyed by hand (`key_clips.py`): the quick Fang
+alternates the hands (`fang_r`, `fang_l`), the heavy one (`fang_heavy`) raises both arms crossed, then tears them down
+and apart; the Backflip holds a guard and vaults in a tucked somersault; on a perch he crouches on the wall's top
+(`perch`, in place of the idle). The placeholder built in code (`buildLatch` in `render/Units.ts`) is drawn while the
+model loads. The stake is iron with spider eyes engraved on its top (a mark, not a face). In a Frenzy his own screen
+goes red-black but for a dim 2 m round him and smoking wall contours within 8.5 m; the hunted burn red wherever they
+are; no telegraph is shown (`render/FrenzySight.ts`). Code effects of his own in silk (`render/vfx/latch/`): the
+Fang is the owner's pick from the preview, take A (6 December 2026); the rest are code placeholders, to be made again
+in BoneGyre. No sounds or voice of his own (borrowed sounds).

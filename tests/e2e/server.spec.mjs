@@ -51,12 +51,20 @@ async function checkControls(actor, observer, slot) {
   await observer.waitForFunction((id) => window.__smash.state.units.find((u) => u.slot === id).cooldowns.q > 0, slot);
 }
 
+/** The fight stands still on this page: no tick for a while. */
+async function expectPaused(page) {
+  const tick = await page.evaluate(() => window.__smash.state.tick);
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.__smash.state.tick)).toBe(tick);
+}
+
 /**
  * The guest's connection dies under it without the server hearing of it (a network gone): the guest opens a new one,
- * takes its seat back, and plays on from a full snapshot. Then the guest's page is loaded again mid-fight: the other
- * player is told it waits for it, and it comes back into the same match.
+ * takes its seat back, and plays on from a full snapshot. Then the guest's page is loaded again mid-fight: the match is
+ * paused for the other player, who is told why, and the guest comes back into it. Then the guest closes its tab: the
+ * game's menu open in another tab offers to go back, and it does. Returns the guest's page as it is at the end.
  */
-async function dropAndReturn(host, guest) {
+async function dropAndReturn(host, guest, errors) {
   const sockets = playSockets.get(guest);
   const before = sockets.length;
   await sockets.at(-1).page.close({ code: 4999, reason: "test: the network dropped" });
@@ -66,13 +74,31 @@ async function dropAndReturn(host, guest) {
   await checkControls(guest, host, 1);
 
   await guest.reload({ waitUntil: "domcontentloaded" });
-  await expect(host.locator(".net-banner")).toContainText("Opponent lost the connection");
+  await expect(host.locator(".net-banner")).toContainText(/Pause: the opponent (lost the connection|is coming back)/);
+  await expectPaused(host);
   await guest.waitForFunction(() => !document.querySelector(".loading") || document.querySelector(".loading.gate"), null, { timeout: 90_000 });
   if (await guest.locator(".loading.gate").count()) await guest.mouse.click(10, 10);
   await waitForFight(guest);
   expect(await guest.evaluate(() => window.__smash.viewerSlot)).toBe(1);
   await expect(host.locator(".net-banner")).toHaveCount(0);
   await checkControls(guest, host, 1);
+
+  // The game is open in another tab of the same browser, at the menu (loaded first: on a slow machine a page can take
+  // longer to load than the server holds the seat). It offers no seat a page still plays…
+  const back = await guest.context().newPage();
+  back.on("pageerror", (error) => errors.push(error.stack ?? error.message));
+  back.setDefaultTimeout(30_000);
+  await openMenu(back, "/");
+  await expect(back.getByRole("button", { name: "Return to the match" })).toHaveCount(0);
+  // …and offers it the moment that page is closed.
+  await guest.close({ runBeforeUnload: true });
+  await expect(host.locator(".net-banner")).toContainText("Pause: the opponent lost the connection");
+  await back.getByRole("button", { name: "Return to the match" }).click();
+  await waitForFight(back);
+  expect(await back.evaluate(() => window.__smash.viewerSlot)).toBe(1);
+  await expect(host.locator(".net-banner")).toHaveCount(0);
+  await checkControls(back, host, 1);
+  return back;
 }
 
 async function duel(browser, playwright, baseURL, testInfo, path) {
@@ -81,7 +107,7 @@ async function duel(browser, playwright, baseURL, testInfo, path) {
   const webrtc = path === "udp";
   try {
     const host = await openClient(browser, baseURL, errors, { webrtc });
-    const guest = await openClient(secondBrowser, baseURL, errors, { webrtc, routePlay: true });
+    let guest = await openClient(secondBrowser, baseURL, errors, { webrtc, routePlay: true });
     await openMenu(host, "/");
     await host.getByRole("button", { name: "Online", exact: true }).click();
     await host.getByRole("button", { name: "Create room" }).click();
@@ -97,7 +123,7 @@ async function duel(browser, playwright, baseURL, testInfo, path) {
     }
     await checkControls(host, guest, 0);
     await checkControls(guest, host, 1);
-    await dropAndReturn(host, guest);
+    guest = await dropAndReturn(host, guest, errors);
 
     // The match is the server's: a tab that gets no frames holds nobody else up.
     await host.evaluate(() => {
@@ -110,7 +136,7 @@ async function duel(browser, playwright, baseURL, testInfo, path) {
     // A player whose tab is gone: the other is told it waits for it, and once the server gives the seat up
     // (RESUME_GRACE_MS) the match is over for it.
     await host.context().close();
-    await expect(guest.locator(".net-banner")).toContainText("Opponent lost the connection");
+    await expect(guest.locator(".net-banner")).toContainText("Pause: the opponent lost the connection");
     await expect(guest.getByRole("heading", { name: "Opponent disconnected" })).toBeVisible({ timeout: 45_000 });
     expect(errors).toEqual([]);
   } finally {

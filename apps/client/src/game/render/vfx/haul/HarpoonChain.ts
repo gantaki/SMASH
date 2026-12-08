@@ -19,7 +19,7 @@ const CHAIN = { width: 0.42, link: 0.5, reel: 30, gone: 0.15 };
 const IRON = { body: 0.72, deep: 0.3, shine: 0.32, shineA: 0.5, halo: 0.25, haloA: 0.35 };
 
 /** A strip from its tail (v = 0, his fist) to its head (v = 1), turned to face the camera. */
-const CHAIN_VERT = /* glsl */ `
+export const CHAIN_VERT = /* glsl */ `
 uniform vec3 uHead, uDir; uniform float uLen, uW;
 varying vec2 vUv;
 void main() {

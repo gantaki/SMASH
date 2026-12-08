@@ -17,7 +17,7 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 | Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`), or keyed too (Chanchu); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Hystrix, Jana, Senba, Trill and Chanchu | Hystrix, Jana, Senba, Trill, Chanchu |
+| Champions | all but Hystrix, Jana, Senba, Trill, Chanchu and Atrax | Hystrix, Jana, Senba, Trill, Chanchu, Atrax |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,

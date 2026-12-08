@@ -92,6 +92,8 @@ export type SimEvent =
   /** A buff ability went off around (x, z); radius 0 = the caster alone. `target`: the one friend it was put on (BuffAbility.target). */
   | { t: "buff"; unit: number; x: number; z: number; radius: number; abilityId: string; target?: number }
   | { t: "counter"; unit: number; attacker: number }
+  /** A counter stance (a counter, a fake-out) was broken through by a directed shove: it turned nothing. */
+  | { t: "counterBroken"; unit: number; attacker: number }
   /** Quills stuck in the unit (OnHit.barbs): `stacks` of them now. */
   | { t: "barbs"; unit: number; source: number; stacks: number }
   /** A veiled champion is seen again (it started an ability or took a direct hit). */
@@ -265,10 +267,11 @@ export type SimEvent =
   /** A doom on `unit` was fed by the champion that put it on (OnHit.feedsDoom): fed `fed` times, it will deal `amount`. */
   | { t: "doomFed"; unit: number; source: number; fed: number; amount: number }
   /**
-   * A doom went off on `unit` at (x, z): its time ran out, or it was `snuffed` early (OnHit.snuffsDoom). `outlived`: its
-   * bearer was invulnerable or immaterial then (ADR 0047): the candle went out, and it took nothing.
+   * A doom went off on `unit` at (x, z): its time ran out, or it was `snuffed` early (OnHit.snuffsDoom), having been fed
+   * `fed` times (OnHit.feedsDoom: what the view throws back to her grows with it). `outlived`: its bearer was
+   * invulnerable or immaterial then (ADR 0047): the candle went out, and it took nothing.
    */
-  | { t: "doomBurst"; unit: number; source: number; x: number; z: number; snuffed: boolean; outlived?: boolean }
+  | { t: "doomBurst"; unit: number; source: number; x: number; z: number; snuffed: boolean; fed: number; outlived?: boolean }
   /** A champion sank into a puddle (MeltAbility) for `duration`. */
   | { t: "melt"; unit: number; x: number; z: number; duration: number; abilityId: string }
   /** A melted champion rose at (x, z), touching what stood within `radius`; `atCompanion`: beside its companion, not where it sank to. */

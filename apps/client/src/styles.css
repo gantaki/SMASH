@@ -143,6 +143,11 @@ body,
 .hb .blk .s {
   background: #fff;
 }
+/* What a heal could still bring back (the heal cap, blockBar.ts): the health's colour, faint. Past it, plain empty. */
+.hb .blk .r,
+.frame .fhp .r {
+  background: color-mix(in srgb, var(--hc) 32%, transparent);
+}
 .hb.pet {
   width: 44px;
 }
@@ -2941,6 +2946,19 @@ a,
 }
 .net-status.disconnected {
   color: var(--fire);
+}
+/* The menu's offer to go back to a match this browser still holds a seat in (ui/Menu.tsx). */
+.return-match {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 8px;
+  background: rgba(20, 14, 10, 0.82);
+  border: 1px solid rgba(255, 201, 60, 0.45);
+  color: var(--gold);
+  font-size: 14px;
 }
 /* Over the fight while a connection is being taken back (ui/NetBanner.tsx): clicks go through to the game. */
 .net-banner {

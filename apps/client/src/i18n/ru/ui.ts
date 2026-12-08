@@ -42,6 +42,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Draw: the round is replayed": "Ничья: раунд переигрывается",
   cancel: "отмена",
   "Countered!": "Контрудар!",
+  "Broken!": "Пробит!",
   // A double popped by a hit.
   pop: "хлоп",
   "Wall slam!": "Об стену!",
@@ -118,8 +119,17 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Lost the connection to the game server.": "Соединение с игровым сервером потеряно.",
   "Connection lost. Reconnecting…": "Соединение потеряно. Переподключаемся…",
   "Disconnected from the game server": "Нет связи с игровым сервером",
+  "Pause: connection lost, reconnecting…": "Пауза: соединение потеряно, переподключаемся…",
+  "Pause: the opponent lost the connection. Waiting {{s}} s": "Пауза: соперник потерял соединение. Ждём {{s}} с",
+  "Pause: the team-mate lost the connection. Waiting {{s}} s": "Пауза: напарник потерял соединение. Ждём {{s}} с",
+  "Pause: the opponent is coming back": "Пауза: соперник возвращается",
   "Opponent lost the connection: waiting {{s}} s": "Соперник потерял соединение: ждём {{s}} с",
   "Team-mate lost the connection: waiting {{s}} s": "Напарник потерял соединение: ждём {{s}} с",
+  "That match is no longer waiting for you.": "Этот матч вас больше не ждёт.",
+  "The match was taken over by another tab.": "Матч продолжен в другой вкладке.",
+  "Pause: the team-mate is coming back": "Пауза: напарник возвращается",
+  "Your match in room {{code}} is waiting for you": "Ваш матч в комнате {{code}} ждёт вас",
+  "Return to the match": "Вернуться в матч",
   "Opponent lost the connection: waiting for them": "Соперник потерял соединение: ждём его",
   "Team-mate lost the connection: waiting for them": "Напарник потерял соединение: ждём его",
   "Could not reach the game server. Try again in a minute.": "Не удалось связаться с игровым сервером. Попробуйте через минуту.",
@@ -198,12 +208,12 @@ export const RU_UI: Readonly<Record<string, string>> = {
     "То, что ставит R (компаньон, дух, тотем), появляется только по вызову: приходит, делает своё дело и уходит, а остальные кнопки чемпиона работают в связке с ним, пока он на поле. Раунд начинается с {{start}} энергии — хватит на один вызов. Если его убили, вызвать снова можно только через {{respawn}} с.",
   "Every attack has a wind-up: it shows as a strip on the ground, and you can step out of it.":
     "У каждой атаки есть подготовка: она видна полосой на земле, и из неё можно выйти.",
-  "Energy comes from landing hits, and from the stone dais in the middle: the team that stands on it alone charges {{rate}} energy a second, shared between its fighters there. With both teams on it, nobody charges.":
-    "Энергия копится от попаданий и на каменном помосте в центре: команда, которая стоит на нём одна, получает {{rate}} энергии в секунду на всех бойцов на помосте. Если на нём обе команды, не копит никто.",
-  "Away from the middle lie shards, from {{first}} s on: walk over a green one for {{health}} health, a gold one for {{energy}} energy. One comes back {{respawn}} s after it is taken, and is left lying by a fighter who is missing less than it gives.":
-    "Вдали от центра с {{first}}-й секунды лежат осколки: зелёный даёт {{health}} здоровья, золотой — {{energy}} энергии. Подобранный осколок возвращается через {{respawn}} с; боец, которому не хватает меньше, чем даёт осколок, его не подбирает.",
-  "Damage wears health down for good: a heal brings it back only to {{margin}} above the lowest it has been this round. The orb and the shards are not held back by this.":
-    "Урон снижает здоровье надолго: лечение возвращает его не выше чем на {{margin}} над минимумом за раунд. На сферу и осколки это не распространяется.",
+  "Energy comes from landing hits, and from the stone dais in the middle: while only one team stands on it, each of its fighters there charges {{rate}} energy a second. With both teams on it, nobody charges.":
+    "Энергия копится от попаданий и на каменном помосте в центре: пока на нём стоит только одна команда, каждый её боец на помосте получает {{rate}} энергии в секунду. Если на нём обе команды, не копит никто.",
+  "Away from the middle lie shards, from {{first}} s on: walk over a green one for {{health}} health, a gold one for {{energy}} energy. One comes back {{respawn}} s after it is taken. A green one is left lying by a fighter who is missing less than it gives, a gold one only by a full bar.":
+    "Вдали от центра с {{first}}-й секунды лежат осколки: зелёный даёт {{health}} здоровья, золотой — {{energy}} энергии. Подобранный осколок возвращается через {{respawn}} с. Зелёный не подбирает боец, которому не хватает меньше, чем он даёт, золотой — только боец с полной шкалой.",
+  "Damage wears health down for good: a heal brings it back only to {{margin}} above the lowest it has been this round, the faint part of the bar after the health. The orb and the shards are not held back by this.":
+    "Урон снижает здоровье надолго: лечение возвращает его не выше чем на {{margin}} над минимумом за раунд — это бледная часть полоски после здоровья. На сферу и осколки это не распространяется.",
   "At {{at}} s an orb appears in the middle. Whoever breaks it gets {{heal}} health and {{energy}} energy. Shoves push the orb and hooks pull it: an orb going fast knocks an enemy off their feet.":
     "На {{at}}-й секунде в центре появляется сфера. Разбивший её получает {{heal}} здоровья и {{energy}} энергии. Толчки двигают сферу, а крюки тянут: разогнанная сфера сбивает врага с ног.",
   "From {{at}} s sudden death begins: the safe zone shrinks, and whoever is outside it takes damage.":
@@ -446,8 +456,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Tip: wood gives. A foe knocked into it is not stunned, only [slow], and takes {{{damage}} damage}.":
     "Совет: дерево поддаётся. Отброшенный в него враг не оглушён, только [slow], и получает {{{damage}} урона}.",
   "Tip: every attack shows its wind-up on the ground. Step out of it.": "Совет: подготовка каждой атаки видна на земле. Выйдите из неё.",
-  "Tip: stand on the stone dais alone and your team charges {{{rate}} energy} a second.":
-    "Совет: займите каменный помост в одиночку — ваша команда получит {{{rate}} энергии} в секунду.",
+  "Tip: hold the stone dais alone and each of you on it charges {{{rate}} energy} a second.":
+    "Совет: удерживайте каменный помост без врагов — каждый из вас на нём получает {{{rate}} энергии} в секунду.",
   "Tip: hold Shift with a button that has an EX mark to play its EX version for {{{cost}} energy}.":
     "Совет: зажмите Shift с кнопкой со значком EX, чтобы применить EX-версию за {{{cost}} энергии}.",
   "Tip: press C to cancel a wind-up. Its cooldown is not spent.": "Совет: нажмите C, чтобы отменить подготовку. Перезарядка не тратится.",

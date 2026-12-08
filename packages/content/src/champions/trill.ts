@@ -171,7 +171,7 @@ export const trill: Champion = {
       kind: "projectile",
       id: "trill.ritardando",
       name: "Ritardando",
-      description: "After a {0.6 s} wind-up, a broad wave ({13 m}) passes through enemies: {20 damage}, [lento] {100%} for {3 s}, so their cooldowns stop, and a fading {30%} [slow] for {2 s}.",
+      description: "After a {0.6 s} wind-up, a broad wave ({13 m}) passes through enemies: {20 damage}, [lento] {100%} for {3 s}, so their cooldowns stop, and a fading {60%} [slow] for {2 s}.",
       // A placeholder until Ritardando has an icon of its own.
       icon: "daCapo",
       cooldown: 0,
@@ -189,7 +189,7 @@ export const trill: Champion = {
         damage: 20,
         status: [
           { id: "lento", amount: 1, duration: 3 },
-          { id: "slow", amount: 0.3, duration: 2, fading: true },
+          { id: "slow", amount: 0.6, duration: 2, fading: true },
         ],
       },
       visual: { core: ROSIN, glow: "#5c7a99", size: 0.5, heavy: true },

@@ -71,6 +71,14 @@ export interface HurtOptions {
   /** A shot (updateProjectiles): an open maw swallows shots by its own rule, before they land (mouth.ts). */
   shot?: boolean;
   /**
+   * The blow comes at the target from its dealer along a line (a shot, a cone or a strike in front, a charge, a roll,
+   * a slide, a throw), not out of an area round a point (a nova, a burst, a blast). Its shove then breaks through a
+   * counter stance (`pierces`, set by applyOnHit): docs/MECHANICS.md "Counters and stances".
+   */
+  directed?: boolean;
+  /** A directed blow that shoves (applyOnHit): a counter or a fake-out it meets is broken, and the blow lands whole. */
+  pierces?: boolean;
+  /**
    * It reaches a unit that is inside another (UnitBase.inside): what a Big Gulp does to those it holds, a blow passed
    * on to a rider. Anything else finds nobody there.
    */
@@ -215,10 +223,12 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
       popDouble(ctx, target, creditId);
       return true;
     }
+    // Energy is paid for the health the blow takes, not for what it would have taken past the last of it.
+    const taken = Math.min(damage, Math.max(0, target.hp));
     target.hp -= damage;
     breakOnDamage(ctx, target, damage);
     events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, reduced, x: target.x, z: target.z, dot, ...origin });
-    if (credit && credit.team !== target.team) addEnergy(credit, damage * rules.energy.perCompanionDamage);
+    if (credit && credit.team !== target.team) addEnergy(credit, taken * rules.energy.perCompanionDamage);
     if (target.hp <= 0) companionDie(ctx, target, credit);
     return true;
   }
@@ -226,7 +236,10 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Invulnerable (or braced): nothing gets through.
   if (isInvulnerable(target)) return false;
 
-  // A fake-out turns what a parry turns: the blow lands on a double, and the champion was somewhere else.
+  // A directed shove breaks through a counter stance (a counter, a fake-out): the stance is gone, the blow lands whole.
+  if (opts.pierces && !dot && !opts.ground && source && source !== target && (target.fakeOut || hasStatus(target, "counter"))) breakCounter(ctx, target, source);
+
+  // A fake-out turns what a counter turns: the blow lands on a double, and the champion was somewhere else.
   if (target.fakeOut && !dot && !opts.ground && source && source !== target) {
     fakeOutHit(ctx, target, source);
     return false;
@@ -235,7 +248,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // An open maw swallows a direct blow from in front that is not a shot (shots: mouth.ts mawCatch).
   if (!dot && !opts.ground && !opts.shot && source && source.team !== target.team && mawTurns(ctx, target, source, opts.from)) return false;
 
-  // A ground strike comes from below: no stance turns it, a parry included.
+  // A ground strike comes from below: no stance turns it, a counter included (and it stays up: what it carries lands).
   if (hasStatus(target, "counter") && !dot && !opts.ground && source && source !== target) {
     counterHit(ctx, target, source);
     return false;
@@ -272,6 +285,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   }
   // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
   if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target, true);
+  // Energy is paid for the health the blow takes: a killing blow pays for what was left, not for its whole size.
+  const taken = Math.min(damage, Math.max(0, target.hp));
   target.hp -= damage;
   // The heal cap follows the health down: what is lost beyond the margin is lost for the round.
   target.healCap = Math.min(target.healCap, Math.max(0, target.hp) + rules.healCap.margin);
@@ -280,7 +295,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
   events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, reduced, x: target.x, z: target.z, dot, ...origin });
-  if (credit && credit !== target) addEnergy(credit, damage * rules.energy.perDamage);
+  if (credit && credit !== target) addEnergy(credit, taken * rules.energy.perDamage);
   if (target.hp <= 0) {
     target.hp = 0;
     die(ctx, target);
@@ -297,6 +312,13 @@ export function breakVeil(ctx: Ctx, u: ChampionUnit, loseAmbush: boolean): void 
   removeStatus(ctx, u, "veil", "broken");
   if (loseAmbush) removeStatus(ctx, u, "empowered", "broken");
   ctx.events.push({ t: "unveil", unit: u.id });
+}
+
+/** A counter stance (a counter, a fake-out) broken through by a directed shove: over, with nothing turned or answered. */
+function breakCounter(ctx: Ctx, t: ChampionUnit, source: Unit): void {
+  t.fakeOut = null;
+  removeStatus(ctx, t, "counter", "broken");
+  ctx.events.push({ t: "counterBroken", unit: t.id, attacker: source.id });
 }
 
 function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
@@ -487,11 +509,11 @@ export function burstDoom(ctx: Ctx, u: Unit, s: StatusState, snuffed: boolean): 
     // Outlived: invulnerable, braced or immaterial (a leap, a blink, a melt) as it went off, its bearer takes nothing,
     // nobody is healed, and both sides are shown the candle go out (ADR 0047).
     if (fighting(ctx) && !u.dead && u.inside < 0 && isInvulnerable(u)) {
-      ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, outlived: true });
+      ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, fed: s.fed ?? 0, outlived: true });
     }
     return;
   }
-  ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed });
+  ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, fed: s.fed ?? 0 });
   if (s.drain && source && source.kind === "champion") heal(ctx, source, s.amount * s.drain, source);
 }
 
@@ -719,7 +741,9 @@ export function shoveDistance(k: NonNullable<OnHit["knockback"]>, far: number): 
  */
 export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions = {}): boolean {
   if (target !== "orb" && target.kind === "companion" && isEffigy(target)) return hitEffigy(ctx, target, onHit, source, ox, oz, opts);
-  if (!hurt(ctx, target, onHit.damage, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
+  // A directed blow that shoves breaks through a counter stance (HurtOptions.directed).
+  const pierces = !!opts.directed && !!onHit.knockback;
+  if (!hurt(ctx, target, onHit.damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
     // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in.
     const orb = ctx.state.orb;

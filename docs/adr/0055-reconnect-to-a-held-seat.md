@@ -16,13 +16,19 @@ could not be explained after the fact.
 
 ## Decision
 
-1. **A drop holds the seat.** When a player's WebSocket closes while it is in a room, the server keeps its place in
-   the room and in the match for `RESUME_GRACE_MS` (30 s, `packages/protocol/src/server.ts`). The match goes on: no
-   command comes, so its champion stands still (the input buffer's grace, `remoteInput.ts`); nothing is sent to it
-   (`ServerMatch.away`). The room says so (`RoomPlayer.away`, the milliseconds left), and the other player sees a
-   banner with the count (`ui/NetBanner.tsx`). No pause: a pause could be pulled at will, and Battlerite does not
-   pause either. A match is not started while a player is away. When the wait is over, the seat is given up exactly
-   as a player leaving gives it up. Leaving on purpose (`leave`) frees it at once, as before.
+1. **A drop holds the seat and pauses the match.** When a player's WebSocket closes while it is in a room, the server
+   keeps its place in the room and in the match for `RESUME_GRACE_MS` (30 s, `packages/protocol/src/server.ts`).
+   The fight is paused meanwhile (`ServerMatch.updateHold`): no tick runs, so nothing happens to the champion of a
+   player who is not there, and the server says so to the players who are (`hold`); their pages stop their own sim
+   too (`Game.setNetHold`), and so does the page that lost its connection while it reconnects. The room says how
+   long the seat is still held (`RoomPlayer.away`), and the other player sees "Pause" with the count
+   (`ui/NetBanner.tsx`). A page loading the match again (a reload) keeps it paused until it has loaded, for
+   `LOAD_WAIT_S` at most. A decided match is not paused: it runs out its last seconds. A match is not started while a
+   player is away. When the wait is over, the seat is given up exactly as a player leaving gives it up. Leaving on
+   purpose (`leave`) frees it at once, as before.
+   - Chosen by the owner over a match that goes on with the champion standing still (the first version of this ADR):
+     a lost connection should not cost a fight. The price is that a pause can be pulled at will (a cable unplugged);
+     if players do, a budget of pause time per player and match is the next step.
 2. **A secret token takes it back.** `welcome` carries a token (random bytes, never shown to anyone else; the player id
    is in every room message, so it cannot serve). A new connection sends `resume` with it instead of `hello`, with the
    match its page still has. The server moves the player onto the new socket (closing the old one if it still thinks
@@ -38,13 +44,25 @@ could not be explained after the fact.
    (at once, then backing off to 3 s, each given 5 s) until the seat is back or the server's wait is over; tried at
    once when the tab is shown again or the browser is back online. The `MatchLink` the game holds stays the same
    object, so the game sees only a gap and a full snapshot. A socket that died without closing (no message for 8 s
-   of running, shown time: the pings are every 2 s) is closed by the client and taken back the same way. The token
-   and the room are kept in the tab's `sessionStorage`, which a reload and a tab the browser discarded keep: a page
-   opened on `/r/CODE` with a seat for it tries `resume` first and joins afresh if it is refused. A page unloaded in
-   a match closes its socket without leaving, so a reload mid-fight keeps the seat.
-4. **Every drop is logged with what is known of why.** The server writes one JSON line per event (`drop`, `resume`,
+   of running, shown time: the pings are every 2 s) is closed by the client and taken back the same way. A page
+   unloaded in a match closes its socket without leaving, so a reload mid-fight keeps the seat.
+4. **The seat is kept in the browser, and the menu offers it.** The token, the room and when the page was last alive
+   (said every 5 s and as it unloads) are kept in the tab's `sessionStorage` (a reload, a tab the browser discarded)
+   and in `localStorage` (a tab closed and opened again). A page opened on `/r/CODE` with a seat for it tries
+   `resume` first and joins afresh if it is refused; a page opened anywhere else shows "Return to the match" in the
+   menu for as long as the server may hold the seat (a menu already open in another tab, the moment the page goes:
+   a new tab can take longer to load than the seat is held), only for a page that went away while the fight was still going
+   (never for a seat a page still plays, or one held in a lobby or after the match), and says so if it is refused
+   instead of joining the room as someone new. A token from storage may be another page's (a tab duplicated copies
+   its `sessionStorage`), so it is always sent with `ifAway`: the server gives it only a seat whose player is away,
+   never one still playing; a reload's own seat is asked once more a second later, in case the old page's socket is
+   not closed on the server yet. When a seat is taken back while its old socket still lives, the server closes that
+   one with 4002, and its page does not reconnect (else two pages would take the seat from each other in turn).
+   Leaving on purpose forgets it.
+5. **Every drop is logged with what is known of why.** The server writes one JSON line per event (`drop`, `resume`,
    `expire`, `leave`, `disconnect`, `resume_failed`): the close code (1006 a network drop, 1001 a page the browser
-   closed, 4000 the client's silence watchdog, 4001 a page unloaded mid-match), whether the server's heartbeat gave
+   closed, 4000 the client's silence watchdog, 4001 a page unloaded mid-match; 4002 is the server's, for a socket
+   whose seat a newer one took), whether the server's heartbeat gave
    up on it, how long the socket had been silent, which path the match was on, the match and its tick. The client
    adds what it saw, sent with `resume` (`DropReport`): the code it got, whether the tab was hidden and for how long,
    whether the browser went offline, the attempts, a reload. `fly logs` shows them; the metrics count drops, returns
@@ -52,12 +70,11 @@ could not be explained after the fact.
 
 ## Consequences
 
-- A tab minimized on a phone, a network that changes, a laptop lid closed for a moment, a reload mid-fight: the
-  player is back within the 30 s and the match is still on. Longer than that is a loss as before.
-- A player who closes the tab mid-fight costs the other a 30 s wait (shown as a countdown) before the match ends.
-- The away champion stands still and can be killed meanwhile; the match is not paused.
-- Events of the gap are not replayed to the returning player: a kill made meanwhile is in the state (the score, the
-  dead), not in its sounds and effects.
+- A tab minimized on a phone, a network that changes, a laptop lid closed for a moment, a reload mid-fight, a tab
+  closed and the game opened again: the player is back within the 30 s, in the match where it stopped. Longer than
+  that is a loss as before.
+- A player who closes the tab mid-fight costs the other a 30 s pause (shown as a countdown) before the match ends.
+- A pause can be pulled at will by dropping the connection (see 1).
 - The server's restart drops every seat (tokens live in its memory); a resume then fails and a page joins afresh.
-- `PROTOCOL_VERSION` is 10: an older page is told to reload.
+- `PROTOCOL_VERSION` is 11 (10 had the return without the pause): an older page is told to reload.
 - The P2P rooms (`?p2p=1`) are unchanged: a dropped peer still ends the match.

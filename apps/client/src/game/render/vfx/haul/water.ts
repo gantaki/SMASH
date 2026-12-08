@@ -10,7 +10,7 @@ import { TAU, rand } from "../../gfx.ts";
 import { NOISE, type Kit } from "../kit.ts";
 
 /** Most drops in the air at once, and most splashes on the floor. */
-const DROPS = 360;
+const DROPS = 420;
 const SPLASHES = 96;
 /** Gravity on a drop (m/s²): a little over the real one, as the game's falls are. */
 const GRAVITY = 15;
@@ -20,7 +20,7 @@ const SPLASH = { life: 0.9, r0: 2.2, r1: 3.6 };
 const REBOUND = 0.06;
 
 /** The water's tones: the body of a drop, its dark rim, its glint; the wet floor and its sheen. */
-const BODY = new THREE.Color("#6fbdd3");
+const BODY = new THREE.Color("#86d0e4");
 const RIM = new THREE.Color("#1f4f60");
 const GLINT = new THREE.Color("#ffffff");
 const WET = new THREE.Color("#33261b");
@@ -53,7 +53,7 @@ varying vec2 vUv;
 void main() {
   float r = length(vUv);
   if (r > 1.0) discard;
-  vec3 c = mix(uBody, uRim, smoothstep(0.45, 0.95, r));
+  vec3 c = mix(uBody, uRim, smoothstep(0.5, 0.68, r));
   // A glint up and to the left, where the arena's light comes from.
   c = mix(c, uGlint, smoothstep(0.32, 0.12, length(vUv - vec2(-0.3, 0.32))));
   gl_FragColor = vec4(c, 0.95 * smoothstep(1.0, 0.85, r));
@@ -345,3 +345,132 @@ export function wetPatch(kit: Kit, x: number, z: number, r: number, dur: number,
     mat.uniforms.uA!.value = 1 - d ** 3;
   });
 }
+
+/** Lets a wet streak go: it holds `hold` of `dur` seconds, then dries from its edges inward, from strength `a0`. */
+export function dryAway(kit: Kit, m: WetMesh, dur: number, hold = 0.2, a0 = 0.85): void {
+  m.removeFromParent();
+  const u = m.material.uniforms;
+  kit.fade(m, [m.material], dur, (k) => {
+    const d = Math.max(0, (k - hold) / (1 - hold));
+    u.uDry!.value = d;
+    u.uA!.value = a0 * (1 - d ** 3);
+  });
+}
+
+// ---------- standing water: a whirlpool, a ring of foam ----------
+
+/** The deep of standing water, and the darker eye of a whirlpool. */
+const DEEP = new THREE.Color("#1f4f60");
+const EYE = new THREE.Color("#0c1c24");
+
+/**
+ * A whirlpool on the floor, in a unit disc: dark turning water, darker in its eye, foam drawn along spiral arms toward
+ * the eye and a broken foam rim at its edge. uSpin turns it (radians of the arms a second, as uTime runs).
+ */
+const WHIRL_FRAG = /* glsl */ `
+uniform float uA, uSeed, uTime, uSpin;
+uniform vec3 uSheen, uDeep, uEye;
+varying vec3 vL;
+${NOISE}
+void main() {
+  vec2 p = vL.xz;
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  vec2 dir = p / max(r, 1e-3);
+  float edge = 1.0 + 0.16 * (noise(vec3(dir * 1.8, uSeed)) - 0.5);
+  float body = 1.0 - smoothstep(edge - 0.08, edge, r);
+  if (body < 0.01) discard;
+  // Arms winding in toward the eye (a log spiral), turned by the clock.
+  float s = a * 3.0 + log(max(r, 0.04)) * 3.4 + uTime * uSpin;
+  float arm = 0.5 + 0.5 * sin(s);
+  float n = noise(vec3(cos(s / 3.0) * 2.2, sin(s / 3.0) * 2.2, r * 5.0 + uSeed));
+  float foam = smoothstep(0.62, 0.92, arm * 0.7 + n * 0.45) * smoothstep(0.1, 0.32, r) * smoothstep(edge, edge * 0.6, r);
+  float rim = exp(-pow((r - edge * 0.9) * 11.0, 2.0)) * (0.45 + 0.6 * noise(vec3(dir * 3.0, uSeed + uTime * 0.3)));
+  float eye = 1.0 - smoothstep(0.06, 0.3, r);
+  vec3 col = mix(uDeep, uEye, eye * 0.8);
+  float al = 0.42 + 0.3 * eye;
+  float f = clamp(foam * 0.9 + rim, 0.0, 1.0);
+  col = mix(col, uSheen, f);
+  al = max(al, 0.85 * f);
+  gl_FragColor = vec4(col, al * body * uA);
+  #include <colorspace_fragment>
+}`;
+
+export type FloorMesh = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+
+/** A whirlpool of radius 1 (scale it): set uA, uSpin and uTime (the view's clock) every frame. */
+export function whirlpool(): FloorMesh {
+  const m = new THREE.Mesh(
+    SQUARE,
+    new THREE.ShaderMaterial({
+      vertexShader: WET_VERT,
+      fragmentShader: WHIRL_FRAG,
+      uniforms: { uA: { value: 0 }, uSeed: { value: rand(0, 40) }, uTime: { value: 0 }, uSpin: { value: 1.6 }, uSheen: { value: SHEEN }, uDeep: { value: DEEP }, uEye: { value: EYE } },
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  m.renderOrder = 2;
+  m.position.y = 0.036;
+  return m;
+}
+
+/** A ring of foam running out over the floor (unit disc; uK its radius, uW its width, as shares of it), wet inside. */
+const FOAM_FRAG = /* glsl */ `
+uniform float uK, uW, uA, uSeed;
+uniform vec3 uWet, uSheen;
+varying vec3 vL;
+${NOISE}
+void main() {
+  vec2 p = vL.xz;
+  float r = length(p);
+  vec2 dir = p / max(r, 1e-3);
+  float k = uK * (1.0 + 0.12 * (noise(vec3(dir * 2.4, uSeed)) - 0.5));
+  float d = (r - k) / uW;
+  float foam = exp(-d * d) * (0.5 + 0.7 * noise(vec3(p * 7.0, uSeed + 3.0)));
+  float wet = smoothstep(0.3, -0.4, d) * 0.28;
+  float f = clamp(foam, 0.0, 1.0);
+  float a = max(wet, 0.85 * f) * uA;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(mix(uWet, uSheen, f), a);
+  #include <colorspace_fragment>
+}`;
+
+/** A ring of foam at (x, z) running out from radius r0 to r1 (m) over `dur` seconds, `w` m wide, fading as it goes. */
+export function foamRing(kit: Kit, x: number, z: number, r0: number, r1: number, dur: number, w = 0.25): void {
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: WET_VERT,
+    fragmentShader: FOAM_FRAG,
+    uniforms: { uK: { value: 0 }, uW: { value: 0.1 }, uA: { value: 1 }, uSeed: { value: rand(0, 40) }, uWet: { value: WET }, uSheen: { value: SHEEN } },
+    transparent: true,
+    depthWrite: false,
+  });
+  const m = new THREE.Mesh(SQUARE, mat);
+  m.position.set(x, 0.04, z);
+  m.renderOrder = 3;
+  kit.fade(m, [mat], dur, (k) => {
+    const r = r0 + (r1 - r0) * (1 - (1 - k) ** 3);
+    const s = r + w * 2;
+    m.scale.setScalar(s);
+    mat.uniforms.uK!.value = r / s;
+    mat.uniforms.uW!.value = w / s;
+    mat.uniforms.uA!.value = k < 0.3 ? 1 : 1 - smooth01((k - 0.3) / 0.7);
+  });
+}
+
+/** Seawater shed off a body at (x, y, z): `n` drops off a ring of radius `r`, out and up (m/s), pushed along (px, py, pz). */
+export function shed(spray: Spray, x: number, y: number, z: number, n: number, r: number, out: [number, number], up: [number, number], size: [number, number], px = 0, py = 0, pz = 0): void {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, TAU);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const o = rand(out[0], out[1]);
+    spray.drop(x + c * r, y + rand(-0.25, 0.3), z + s * r, c * o + px, rand(up[0], up[1]) + py, s * o + pz, rand(size[0], size[1]));
+  }
+}
+
+/** Smoothstep from 0 to 1. */
+export const smooth01 = (x: number): number => {
+  const k = Math.min(1, Math.max(0, x));
+  return k * k * (3 - 2 * k);
+};

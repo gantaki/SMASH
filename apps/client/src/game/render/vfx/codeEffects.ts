@@ -9,10 +9,12 @@ import { GOCHU_CODES } from "./gochu/codes.ts";
 import { GRAKK_CODES } from "./grakk/codes.ts";
 import { HAUL_CODES } from "./haul/codes.ts";
 import { HUSH_CODES } from "./hush/codes.ts";
+import { LATCH_CODES } from "./latch/codes.ts";
 import { LUNE_CODES } from "./lune/codes.ts";
 import { QUILL_CODES } from "./quill/codes.ts";
 import { TALLY_CODES } from "./tally/codes.ts";
 import { TRILL_CODES } from "./trill/codes.ts";
+import { WICK_CODES } from "./wick/codes.ts";
 
 /**
  * Where a code effect is drawn. `cast`: a champion winding the ability up. `flight` and `hit`: its projectile in the
@@ -40,8 +42,10 @@ export const CODE_VFX = {
   ...TALLY_CODES,
   ...HUSH_CODES,
   ...FEINT_CODES,
+  ...LATCH_CODES,
   ...HAUL_CODES,
   ...TRILL_CODES,
+  ...WICK_CODES,
   /** Three ribbons of fire braided along the jump; Flash Fire's blast is a ring of flames (BlinkTrail.ts, light.ts). */
   pyra_blink: { on: ["blink", "nova"], module: "BlinkTrail.ts" },
   /** A small ball of fire with a ribbon of flame behind it (FireShots.ts). */

@@ -200,7 +200,7 @@ describe("Hex Candle: a clock over the head", () => {
     s.a.hp = s.a.maxHp - 40;
     s.a.healCap = s.a.maxHp;
     const ev = s.until((e) => of(e, "doomBurst").length > 0, doom.duration + 0.2);
-    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, source: s.a.id, snuffed: false });
+    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, source: s.a.id, snuffed: false, fed: 0 });
     expect(damageTo(ev, s.b)).toBeCloseTo(burst);
     expect(of(ev, "heal").filter((e) => e.unit === s.a.id).map((e) => e.amount)).toEqual([burst * drain]);
     expect(hasStatus(s.b, "doom")).toBe(false);
@@ -215,9 +215,12 @@ describe("Hex Candle: a clock over the head", () => {
     place(s.b, 0, 4.5);
     light(s);
     statusOf(s.b, "doom")!.amount = burst + feed.times * feed.damage;
+    statusOf(s.b, "doom")!.fed = feed.times;
     s.a.hp = s.a.maxHp - 40;
     s.a.healCap = s.a.maxHp;
     const ev = s.run(doom.duration + 0.2);
+    // The burst says how many times it was fed: the view throws that much more wax back to her.
+    expect(of(ev, "doomBurst").map((e) => e.fed)).toEqual([feed.times]);
     expect(of(ev, "heal").filter((e) => e.unit === s.a.id).map((e) => e.amount)).toEqual([(burst + feed.times * feed.damage) * drain]);
   });
 
