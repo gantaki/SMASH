@@ -19,7 +19,6 @@ const SIZE = 0.95;
 const SPIN = 1.6;
 const LEAN = 0.3;
 
-
 const VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
 const FRAG = /* glsl */ `uniform vec3 uC; uniform float uA; varying vec2 vUv;
 void main(){ vec2 p=(vUv-0.5)*2.2;
