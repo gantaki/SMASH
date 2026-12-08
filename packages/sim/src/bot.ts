@@ -1295,8 +1295,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const ez = p.z - pet.z;
       const ed = Math.hypot(ex, ez);
       const inReach = bd > 0.05 && bd < smash.distance + smash.radius - PUSH_REACH_SLACK;
-      // Aimed at the enemy, not at the Boulder: the blow sends it at the cursor (companionPushOf).
-      if (inReach && ed > 0.05 && ed < smash.companionPush! + 1 && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN) return press(pushSlot, { x: p.x, z: p.z });
+      if (inReach && ed > 0.05 && ed < smash.companionPush! + 1 && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN) {
+        // Aimed at the enemy, not at the Boulder: the blow sends it at the cursor (companionPushOf). Should the circle
+        // aimed that way miss it, at the Boulder itself: it then goes on along the same line, away from the bot.
+        const pd = Math.hypot(p.x - b.x, p.z - b.z) || 1;
+        const cx = b.x + ((p.x - b.x) / pd) * smash.distance;
+        const cz = b.z + ((p.z - b.z) / pd) * smash.distance;
+        const covers = Math.hypot(pet.x - cx, pet.z - cz) < smash.radius - PUSH_REACH_SLACK;
+        return press(pushSlot, covers ? { x: p.x, z: p.z } : { x: pet.x, z: pet.z });
+      }
     }
     // Its companion lying between the bot and the enemy, and a roll that sends it off: rolled into, at them.
     const launchSlot = findSlot(b, (a) => a.kind === "roll" && !!a.launchCompanion);
