@@ -434,7 +434,7 @@ export class GameView {
     if (this.disposed) return;
     // The whole scene once more, with everything in: every program and every texture the fight starts with.
     this.hiddenWarm = false;
-    await warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms);
+    await warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms, { alive: this.alive });
     // Sudden death's void switches every toon program to its variant that cuts (zone.ts): the whole scene's and the
     // effects' compiled now as well, so that switch compiles nothing.
     const under = inVoid(true);
@@ -975,7 +975,7 @@ export class GameView {
     // what the scene holds hidden compiles now, not when it first shows (vfx/warm.ts).
     if (this.hiddenWarm) {
       this.hiddenWarm = false;
-      this.compiling.push(warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms));
+      this.compiling.push(warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms, { alive: this.alive }));
     }
     this.framesDrawn++;
     const waiters = this.frameWaiters;

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as THREE from "three";
-import { compileInSlices, holdCompiles } from "./programs.ts";
+import { compileInSlices, holdCompiles, nextBudget } from "./programs.ts";
 
 /** A program as the renderer lists it: when it was waited for (getUniforms), counted against what the GPU was given. */
 interface FakeProgram {
@@ -12,8 +12,11 @@ interface FakeProgram {
 /**
  * A renderer without background compiles: compile() makes a program for each material it has not seen, as three.js
  * does, and records under what (`void`) each object was compiled and how many programs were waited for in one go.
+ * `slowMs`: how long the GPU takes over each program waited for (the clock is performance.now, stubbed).
  */
-function fakeRenderer() {
+function fakeRenderer(slowMs = 0) {
+  let clock = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => clock);
   const programs: FakeProgram[] = [];
   const compiled: { name: string; void: boolean }[] = [];
   const waits: number[] = [];
@@ -34,7 +37,10 @@ function fakeRenderer() {
           usedTimes: 1,
           getUniforms() {
             // The first wait takes everything handed out since the last one, as the GPU's queue does.
-            if (given > waited) waits.push(given - waited);
+            if (given > waited) {
+              waits.push(given - waited);
+              clock += (given - waited) * slowMs;
+            }
             waited = given;
           },
         });
@@ -56,24 +62,32 @@ const scene = {} as THREE.Scene;
 describe("compiling a renderer's programs in slices", () => {
   beforeEach(() => vi.stubGlobal("document", { hidden: false }));
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
     holdCompiles(() => false);
   });
 
-  it("waits for one program at a time, and compiles every object", async () => {
+  it("hands out more programs before each wait while the waits are quick, and compiles every object", async () => {
     const { renderer, programs, compiled, waits } = fakeRenderer();
     const kept = new WeakSet<object>();
-    await compileInSlices(renderer, sceneOf(40, 6), camera, scene, kept);
-    expect(programs).toHaveLength(6);
-    expect(new Set(compiled.map((c) => c.name)).size).toBe(40);
-    expect(waits).toEqual([1, 1, 1, 1, 1, 1]);
+    await compileInSlices(renderer, sceneOf(80, 40), camera, scene, kept);
+    expect(programs).toHaveLength(40);
+    expect(new Set(compiled.map((c) => c.name)).size).toBe(80);
+    expect(waits).toEqual([1, 2, 4, 8, 16, 9]);
     // Kept for the session: one use more than its materials give back.
     expect(programs.every((p) => kept.has(p) && p.usedTimes === 2)).toBe(true);
   });
 
-  it("waits for one program at a time after a run of objects whose programs are made already", async () => {
-    const { renderer, programs, waits } = fakeRenderer();
+  it("waits for one program at a time where each takes seconds", async () => {
+    const { renderer, programs, waits } = fakeRenderer(2500);
+    await compileInSlices(renderer, sceneOf(20, 10), camera, scene, null);
+    expect(programs).toHaveLength(10);
+    expect(waits.every((w) => w === 1)).toBe(true);
+  });
+
+  it("hands out no more than its budget after a run of objects whose programs are made already", async () => {
+    const { renderer, programs, waits } = fakeRenderer(2500);
     const meshes = [
       ...Array.from({ length: 16 }, (_, i) => ({ name: `same${i}`, material: "shared" })),
       ...Array.from({ length: 16 }, (_, i) => ({ name: `new${i}`, material: `own${i}` })),
@@ -134,5 +148,15 @@ describe("compiling a renderer's programs in slices", () => {
     hold = false;
     await vi.advanceTimersByTimeAsync(2000);
     expect(compileAsync).toHaveBeenCalledOnce();
+  });
+
+  it("grows the budget after quick waits and cuts it after slow ones", () => {
+    expect(nextBudget(1, 1, 10)).toBe(2);
+    expect(nextBudget(32, 32, 10)).toBe(32);
+    expect(nextBudget(4, 4, 100)).toBe(4);
+    expect(nextBudget(16, 16, 2400)).toBe(1);
+    expect(nextBudget(16, 16, 300)).toBe(8);
+    // A lot cut short (the objects ran out) says nothing about the budget.
+    expect(nextBudget(8, 3, 10)).toBe(8);
   });
 });

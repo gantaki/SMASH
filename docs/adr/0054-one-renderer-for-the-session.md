@@ -53,8 +53,10 @@ all of them at once (about 150 ms in software).
 8. **A compile never freezes the page** (`compileInSlices` in `render/programs.ts`). Where the GPU cannot compile in
    the background (no `KHR_parallel_shader_compile`: Firefox, Safari, a software renderer), three.js hands it every
    program of a `compile` at once and the first call that needs one waits for all of them; a warm-up of a whole scene
-   then held the menu for over a minute beside another tab's software-rendered fight. Every warm-up goes a program at
-   a time instead, waits for that one, and lets the page run; a view draws nothing until its own scene is compiled
+   then held the menu for over a minute beside another tab's software-rendered fight. Every warm-up hands out a few
+   programs instead (as many as the GPU readied in 150 ms at the last wait: one where each takes seconds, a few dozen
+   where the GPU is free, so a match's hundreds are not as many turns of the page), waits for those, and lets the page
+   run; a view draws nothing until its own scene is compiled
    (`sceneCompiled`). Where the extension exists it is `compileAsync`, as before. A menu opened while another tab of
    the browser is in a room compiles nothing at all (`holdCompiles`, set by `App.tsx`): each program it compiled would
    be one that tab's match waits behind (one GPU process draws every tab) and seconds this tab is frozen for, so its

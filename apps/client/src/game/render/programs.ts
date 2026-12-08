@@ -41,10 +41,24 @@ export interface SliceOptions {
 }
 
 /**
- * Programs compiled between two waits for the GPU, where it cannot compile in the background (compileInSlices): one,
- * so that the page never waits for more than one (seconds each in software, with another tab's fight on the GPU).
+ * How long a wait for the GPU may take, where it cannot compile in the background (compileInSlices), in milliseconds:
+ * how many programs are handed out before the next wait follows from how long the last one took. Where a program takes
+ * seconds (software rendering with another tab's fight on the GPU) that is one at a time; where the GPU is free, a few
+ * dozen, so that a match's hundreds of programs are not as many turns of the page.
  */
-const SLICE_PROGRAMS = 1;
+const WAIT_MS = 150;
+/** The most programs handed out before a wait. */
+const MOST_PROGRAMS = 32;
+/** Programs handed out before the next wait, by renderer: one to begin with. */
+const budgets = new WeakMap<object, number>();
+
+/** The programs to hand out before the next wait, after `made` of them took `waitMs` to be ready. */
+export function nextBudget(budget: number, made: number, waitMs: number): number {
+  if (made < budget) return budget;
+  if (waitMs < WAIT_MS / 2) return Math.min(budget * 2, MOST_PROGRAMS);
+  if (waitMs > WAIT_MS) return Math.max(1, Math.floor((budget * WAIT_MS) / waitMs));
+  return budget;
+}
 /** The longest a slice goes on handing out compiles before it waits and lets the page run, in milliseconds. */
 const SLICE_MS = 12;
 /** While compiles are held, they look again this often whether they may go on, in milliseconds. */
@@ -67,8 +81,9 @@ export function holdCompiles(when: () => boolean): void {
  * background (KHR_parallel_shader_compile) that is compileAsync, all at once. Where it does not (Firefox, Safari, a
  * software renderer), three.js hands the GPU every program at once and the first call that needs one of them waits
  * for all of them on the main thread: a page frozen for seconds on a good GPU, for over a minute in software beside
- * another tab's fight, the loading screen's own limit included. So it goes a program at a time: hands it out, waits
- * for it only (its check and its uniforms, as finishPrograms does), and lets the page run before the next. Either way
+ * another tab's fight, the loading screen's own limit included. So it goes a few programs at a time (as many as the
+ * GPU readies in WAIT_MS, one where it is slow): hands them out, waits for those only (their check and their uniforms,
+ * as finishPrograms does), and lets the page run before the next. Either way
  * nothing is compiled while compiles are held (holdCompiles).
  */
 export async function compileInSlices(
@@ -95,15 +110,19 @@ export async function compileInSlices(
   while (next < drawn.length) {
     if (!(await mayCompile(opts))) return;
     const before = programs.length;
+    const budget = budgets.get(renderer) ?? 1;
     const start = performance.now();
     const undo = opts.under?.();
     // An object at a time: which of them needs a new program is known only once it is handed out.
-    while (next < drawn.length && programs.length - before < SLICE_PROGRAMS && performance.now() - start < SLICE_MS) {
+    while (next < drawn.length && programs.length - before < budget && performance.now() - start < SLICE_MS) {
       compileOne(renderer, drawn[next++]!, camera, scene);
     }
     if (kept) keepPrograms(renderer, kept);
     undo?.();
-    for (const p of programs.slice(before)) (p as unknown as { getUniforms(): unknown }).getUniforms();
+    const made = programs.slice(before);
+    const waited = performance.now();
+    for (const p of made) (p as unknown as { getUniforms(): unknown }).getUniforms();
+    if (made.length) budgets.set(renderer, nextBudget(budget, made.length, performance.now() - waited));
     await breathe();
   }
 }
