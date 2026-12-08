@@ -56,6 +56,8 @@ export class Room {
   playing = false;
   /** Players whose connection dropped, and when (on the server's clock, ms) their seat stops being held (ADR 0055). */
   private readonly awayUntil = new Map<PlayerId, number>();
+  /** Who played the last match: against bots, whoever sat down since comes along with its rematch. */
+  private lastSeats: ReadonlySet<PlayerId> = new Set();
 
   constructor(readonly code: string, public hostId: PlayerId) {}
 
@@ -262,6 +264,7 @@ export class Room {
     bots.forEach((slot, i) => (champions[slot] = botChampions[i]!));
     this.matchId++;
     this.playing = true;
+    this.lastSeats = new Set(slots.keys());
     for (const p of this.players) p.ready = p.rematch = false;
     return {
       config: { matchId: this.matchId, seed, champions: champions as ChampionId[], bots, difficulty: this.difficulty, arena: this.arena },
@@ -278,12 +281,17 @@ export class Room {
   /**
    * Whether the match can start: nobody seated is away, and against players every seat is taken, against bots at least
    * one (an empty seat on their team is a bot). `flag`: every seated player has said so (null: the host's Start).
+   * Between matches Ready (in the room) and Rematch (on the score screen) both ask for the next match, so a player who
+   * took a seat after the last one is asked the same as those who played it; against bots, where nobody but the host
+   * is asked in the room, a player seated since the last match comes along with the rematch of those who played it.
    */
   private canStart(flag: "ready" | "rematch" | null): boolean {
     const seated = this.seated();
     if (this.playing || seated.length === 0 || seated.some((p) => this.awayUntil.has(p.id))) return false;
     if (this.format.vs === "players" && seated.length < seatsOf(this.format)) return false;
-    return flag === null || seated.every((p) => p[flag]);
+    if (flag === null) return true;
+    const comesAlong = (p: RoomPlayer) => flag === "rematch" && this.format.vs === "bots" && !this.lastSeats.has(p.id);
+    return seated.every((p) => p.ready || p.rematch || comesAlong(p));
   }
 
   /**

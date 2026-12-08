@@ -29,7 +29,9 @@ a room that seats more than two, knows its teams, and can be found.
 3. **When a match starts.** Against players: every seat taken and everyone seated ready. Against bots: the host
    presses Start (`start`) with at least one player seated; an empty seat on their team is a bot ally (no ready
    there: the others are the host's guests). Nobody seated may be away. Taking or giving up a seat takes back
-   everyone's ready, a spectator coming or going does not. Whoever joins a room whose match is being played waits in it, as a
+   everyone's ready, a spectator coming or going does not. After a match, Ready in the room and Rematch on the score
+   screen both ask for the next one, so a player who took a seat since then is asked like those who played it;
+   against bots, where only the host is asked in the room, that player comes along with the others' rematch. Whoever joins a room whose match is being played waits in it, as a
    spectator, for the match to end; the host's changes are refused meanwhile (`room_playing`). A join refused (the room
    full) leaves the player in the room they were in. The host changes the room with `settings` (format, arena,
    bots, name, listed or private); a change of format, arena or bots takes back everyone's ready, and a new format

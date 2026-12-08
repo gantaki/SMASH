@@ -185,6 +185,37 @@ describe("rooms", () => {
     expect(plan.config).toMatchObject({ matchId: 2, champions: ["lune", "cairn"] });
   });
 
+  it("start the next match when a player seated since the last one says Ready and the others Rematch", () => {
+    const r = registry();
+    const room = r.create("a", "A", "pyra", DUEL);
+    sit(r, room, "b", "grakk", 1);
+    room.setReady("a", true);
+    room.setReady("b", true);
+    room.startMatch(random, 1);
+    room.endMatch();
+    // B leaves after the match; C, who watched, takes the seat from the room while A is on the score screen.
+    r.join(room.code, "c", "C", "lune");
+    r.leave("b");
+    expect(room.setTeam("c", 1)).toBe("ok");
+    expect(room.setRematch("a", true)).toBe(false);
+    expect(room.setReady("c", true)).toBe(true);
+  });
+
+  it("against bots, bring a player seated since the last match along with the rematch of those who played it", () => {
+    const r = registry();
+    const room = r.create("a", "A", "pyra", COOP);
+    room.startMatch(random, 1);
+    room.endMatch();
+    r.join(room.code, "c", "C", "lune");
+    expect(room.setTeam("c", 0)).toBe("ok");
+    expect(room.setRematch("a", true)).toBe(true);
+    expect(room.startMatch(random, 2).slots.has("c")).toBe(true);
+    // C played that one: the next rematch asks it too.
+    room.endMatch();
+    expect(room.setRematch("a", true)).toBe(false);
+    expect(room.setRematch("c", true)).toBe(true);
+  });
+
   it("hand the host on to a seated player when it leaves, and close when empty", () => {
     const r = registry();
     const room = r.create("a", "A", "pyra", DUEL);

@@ -215,10 +215,11 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
       connRef.current?.send({ t: "rematch", ready: true, champion: meRef.current.champion });
     }
     const mineAsks = rematchRef.current.mine || mine.rematch;
+    // A player seated since the match asks with Ready, in the room: the server counts it as a rematch.
     setRematchState({
       mine: mineAsks,
-      theirs: othersAsk.length > 0 && othersAsk.every((p) => p.rematch),
-      asking: seated.filter((p) => p.rematch || (p.id === id && mineAsks)).length,
+      theirs: othersAsk.length > 0 && othersAsk.every((p) => p.rematch || p.ready),
+      asking: seated.filter((p) => p.rematch || p.ready || (p.id === id && mineAsks)).length,
       seated: seated.length,
     });
   }, [clearPing]);
