@@ -282,7 +282,8 @@ Rules that follow from this:
   shot on RMB, an X), up to 80% where the slow is the E's control. A flat slow stays where it is (30–50%).
 - **A basic attack carries no slow** (as in Battlerite). A slow on a basic attack is a reward: an empowered hit or a
   chain's last swing. Sticking to a target, and keeping a distance, is the work of the kit's buttons
-  (`content.test.ts`).
+  (`content.test.ts`). The one exception, the owner's call: Chanchu's Spitball, whose spit sticks for a moment (a
+  fading 40% for 0.3 s, gone before the next one lands).
 - **Sound follows the key press**: every wind-up starts a quiet cue at once and the release sound plays when it fires.
   A cancelled or interrupted wind-up cuts its cue short.
 - **Your own big hit kicks the camera**: a blow you land of at least 18 damage, with a direction, jolts the picture a
@@ -432,7 +433,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Tala | Shift + LMB | **Fanfire** | The whole drum at once, 6° apart, as one blast: 8 damage, knockback 4.5 m point-blank down to 1.5 m at 8.5 m |
 | Phalena | Shift + LMB | **Swarm** | Five dusts at once, 8° apart; an ally they pass heals 6, once |
 | Jana | Shift + Q | **Double Bluff** | The Fake Out's hit also leaves a cloud that blinds enemies within 3 m for 2 s |
-| Chanchu | Shift + Q | **Wide Open** | The mouth stays open 1.2 s and swallows every enemy shot, spat back together as a fan |
+| Chanchu | Shift + Space | **Hitchhiker** | Belly Flop 1 m further; allies within 2 m ride along in his mouth and land beside him, and he and they get a 20 shield for 2 s |
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
 | Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage, the slow and a 0.7 s stun |
 | Senba | Shift + Q | **Return to Sender** | When the Pleat closes, the shots it swallowed fly back out as hers |
@@ -625,7 +626,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Ticker | [Tala](champions/tala.md) | a thrown mine: lies 0.5 s, then runs at the nearest enemy and blows up |
 | Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; its light gives regen, fed by her dust |
 | Double | [Jana](champions/jana.md) | she splits in two where she stands; the copy stands 5 s |
-| Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 5 s in a bubble that takes their damage; what is left of it heals them |
+| Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 4 s in a bubble that takes their damage; half of what is left of it heals them |
 | Votives (flies) | [Tenebra](champions/tenebra.md) | candles set down in a glyph circle 3 s: the first enemy to cross its line is stunned |
 | Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
 | Crane (flies) | [Senba](champions/senba.md) | hangs 5 s; a gate under it and a gate where she stood |

@@ -191,15 +191,16 @@ export const onField = (u: { dead: boolean; inside: number }): boolean => !u.dea
 /**
  * What a mouth holds (MouthSpec): shots caught by an open maw (plain copies, off the field); a crate (its obstacle,
  * not `alive` meanwhile); an allied champion (`inside` the holder); the holder's own companion (off the field: the
- * health it had and the seconds it had left to ride); or everybody a Big Gulp took (GulpAbility: `slot` it came from,
- * the champions inside, the seconds to the next tick and the damage the holder has taken since).
+ * health it had and the seconds it had left to ride); or everything a Big Gulp took (GulpAbility: `slot` it came
+ * from, the champions inside, the crates and barrels (their obstacles, not `alive` meanwhile), whether it holds the orb
+ * (not `alive` meanwhile either: orbHeld), the seconds to the next tick and the damage the holder has taken since).
  */
 export type MouthContent =
   | { kind: "shots"; shots: Projectile[] }
   | { kind: "crate"; obstacle: number }
   | { kind: "ally"; unit: number }
   | { kind: "companion"; hp: number; left: number }
-  | { kind: "gulp"; slot: AbilitySlot; units: number[]; tick: number; hurt: number };
+  | { kind: "gulp"; slot: AbilitySlot; units: number[]; obstacles: number[]; orb: boolean; tick: number; hurt: number };
 
 /** A full mouth: what is in it, and the seconds before it is let go by itself (of `total`). */
 export interface Mouth {
@@ -272,9 +273,10 @@ export interface ChampionUnit extends UnitBase {
   channel: { slot: AbilitySlot; time: number; tick: number } | null;
   /**
    * In the air: a leap ability, or (`pad`) thrown by a jump pad, which lands without a blow. `second`: the second leap
-   * of a recast (LeapAbility.recast); `offWall`: a leap off a wall (LeapAbility.offWall).
+   * of a recast (LeapAbility.recast); `offWall`: a leap off a wall (LeapAbility.offWall); `riders`: the allied
+   * champions it carries inside its mouth (LeapAbility.hitch), set down where it lands.
    */
-  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean; onto?: number } | null;
+  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean; onto?: number; riders?: number[] } | null;
   /**
    * A charge along the ground in progress: its velocity, the seconds it has left of `total`. `hit`: it has already
    * caught someone; `orb`: it has shoved the orb (once a charge, and that is no catch).
@@ -857,6 +859,9 @@ export interface OrbBurn {
   tick: number;
   source: number;
 }
+
+/** The orb is in somebody's mouth (a Big Gulp): not `alive`, and not due back either until it is let out. */
+export const orbHeld = (state: MatchState): boolean => champions(state).some((u) => u.mouth?.content.kind === "gulp" && u.mouth.content.orb);
 
 /** The orb back at the centre, at rest. */
 export function resetOrbMotion(orb: Orb): void {

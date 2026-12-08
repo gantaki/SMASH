@@ -599,7 +599,8 @@ describe("Gochu hidden in his jar (ADR 0059) meets another kit", () => {
     s.press(0, "ultimate", 1.5, 0);
     s.run(bigGulp.castTime! + 0.1);
     expect(go.inside).toBe(companionOf(s.state, go)!.id);
-    expect(g.mouth).toBeNull();
+    // (What else lies in the cone, the orb or a crate, it may take; no champion.)
+    expect(g.mouth?.content.kind === "gulp" ? g.mouth.content.units : []).toEqual([]);
   });
 
   it("a Pincer that breaks the jar lets him out stunned, and its shove does not carry him: it hit the jar, not him", () => {

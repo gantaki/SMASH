@@ -2,15 +2,15 @@
 // (a shot caught by an open maw, what a tongue brings, whoever a Big Gulp takes), what it is like inside
 // (UnitBase.inside: off the field, tied to the holder), and how a thing comes out (spat, dropped, coughed up).
 
-import { getChampion, rules, type Ability, type AbilitySlot, type CompanionCommand, type MouthSpec } from "@smash/content";
-import { applyOnHit, cancelCast, dropCarried, endMovement, heal, hurt, movable } from "./combat.ts";
+import { getChampion, rules, type Ability, type AbilitySlot, type CompanionCommand, type LeapAbility, type MouthSpec } from "@smash/content";
+import { applyOnHit, cancelCast, dropCarried, endMovement, explodeBarrel, heal, hurt, movable } from "./combat.ts";
 import { rideOn } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import type { MouthKind, ProjectileEndReason } from "./events.ts";
 import { obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { domePace, spawnProjectile, stolenBy } from "./projectiles.ts";
-import { abilityOf, championById, champions, companionOf, onField, unitById, type ChampionUnit, type CompanionUnit, type Projectile, type Unit } from "./state.ts";
+import { abilityOf, championById, champions, companionOf, onField, raised, type ChampionUnit, type CompanionUnit, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import { applyStatus, applyStatuses, blocked, clearStatuses, endMeltStatuses, endRoll, removeStatus } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -20,6 +20,8 @@ const TONGUE_MIN = 0.5;
 const DROP_PAD = 0.1;
 /** How far round from the facing those set down by a mouth stand apart (radians). */
 const DROP_SPREAD = 0.7;
+/** A barrel burning inside a mouth is burnt down at this much health (numerical cut-off, as in obstacles.ts). */
+const BURNT = 1e-6;
 
 type AbilityOf<K extends Ability["kind"]> = Extract<Ability, { kind: K }>;
 
@@ -46,15 +48,24 @@ function inArc(u: ChampionUnit, x: number, z: number, halfAngleDeg: number): boo
   return Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) <= halfAngleDeg * DEG;
 }
 
+/** The buttons a champion full of a Big Gulp can still use (GulpAbility.usable). */
+function gulpUsable(u: ChampionUnit, gulpSlot: AbilitySlot): readonly AbilitySlot[] {
+  const g = abilityOf(u, gulpSlot);
+  return g?.kind === "gulp" ? g.usable : [];
+}
+
 /**
- * What a full mouth forbids its champion (abilityBlocked asks): everything while a Big Gulp is held (the same button
- * again lets them out: mouthPress), otherwise what would put a second thing in (a tongue, a maw) and, with its own
- * companion in the mouth, the command.
+ * What a full mouth forbids its champion (abilityBlocked asks): while a Big Gulp is held, every button but those it
+ * leaves usable (the same button again lets them out: mouthPress); otherwise what would put a second thing in (a
+ * tongue, a maw) and, with its own companion in the mouth, the command.
  */
 export function mouthBlocks(u: ChampionUnit, a: Ability): boolean {
   const c = u.mouth?.content;
   if (!c) return false;
-  if (c.kind === "gulp") return true;
+  if (c.kind === "gulp") {
+    const kit = getChampion(u.champion).abilities;
+    return !gulpUsable(u, c.slot).some((s) => kit[s] === a || kit[s]?.ex === a);
+  }
   if (a.kind === "companionCommand") return c.kind === "companion";
   return a.kind === "maw" || (a.kind === "projectile" && !!a.tongue);
 }
@@ -70,10 +81,10 @@ export function mouthMoveFactor(u: ChampionUnit): number {
   return m;
 }
 
-/** The mouth holds this champion. */
+/** The mouth holds this champion: an ally on a tongue, anybody in a Big Gulp, a rider of the leap it is in (LeapAbility.hitch). */
 const holds = (holder: ChampionUnit, id: number): boolean => {
   const c = holder.mouth?.content;
-  return (c?.kind === "ally" && c.unit === id) || (c?.kind === "gulp" && c.units.includes(id));
+  return (c?.kind === "ally" && c.unit === id) || (c?.kind === "gulp" && c.units.includes(id)) || !!holder.leap?.riders?.includes(id);
 };
 
 /**
@@ -91,6 +102,8 @@ export function mouthPress(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolea
   }
   const c = u.mouth?.content;
   if (c?.kind !== "gulp") return null;
+  // What a Big Gulp leaves usable is pressed as ever.
+  if (slot !== c.slot && gulpUsable(u, c.slot).includes(slot)) return null;
   if (slot !== c.slot || ctx.state.phase !== "fight" || u.dead) return false;
   letGo(ctx, u, "spit");
   return true;
@@ -232,9 +245,9 @@ function mawCatch(ctx: Ctx, p: Projectile): boolean {
     const a = abilityOf(u, u.maw.slot);
     const spec = mouthSpec(u);
     if (a?.kind !== "maw" || !spec) continue;
-    // Room for it: an empty mouth, or one that takes every shot and holds only shots so far.
+    // Room for it: an empty mouth, or one that holds only shots so far.
     const c = u.mouth?.content;
-    if (c && !(a.every && c.kind === "shots")) continue;
+    if (c && c.kind !== "shots") continue;
     if (Math.hypot(p.x - u.x, p.z - u.z) > a.reach + p.radius || !inArc(u, p.x, p.z, a.halfAngleDeg)) continue;
     // A rider in it is spent: what it would have done where it landed stays on the shot.
     const shot: Projectile = { ...p, rider: undefined };
@@ -242,8 +255,7 @@ function mawCatch(ctx: Ctx, p: Projectile): boolean {
       c.shots.push(shot);
       ctx.events.push({ t: "swallow", unit: u.id, what: "shots", target: -1, x: p.x, z: p.z });
     } else fill(ctx, u, { kind: "shots", shots: [shot] }, spec.hold, -1, p.x, p.z);
-    // The first one ends the stance, unless it takes them all.
-    if (!a.every) u.maw = null;
+    // The stance stays open for the rest: everything comes back out as it shuts (updateMouth).
     return true;
   }
   return false;
@@ -286,28 +298,85 @@ export function mawTurns(ctx: Ctx, t: ChampionUnit, source: Unit, from: { x: num
   return true;
 }
 
-/** Big Gulp fires (GulpAbility): every champion in the cone goes inside, friend and foe. */
+/** Big Gulp fires (GulpAbility): everything in the cone goes inside, champions (friend and foe), crates, barrels and the orb. */
 export function bigGulp(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"gulp">, slot: AbilitySlot): void {
+  const { state } = ctx;
   // What was in the mouth makes room.
   if (u.mouth) letGo(ctx, u, "drop");
   const half = a.halfAngleDeg * DEG;
+  /** A body of radius `r` at (x, z) is in the cone. */
+  const inCone = (x: number, z: number, r: number): boolean => {
+    const dx = x - u.x;
+    const dz = z - u.z;
+    const d = Math.hypot(dx, dz);
+    if (d > a.range + r) return false;
+    return d <= 0.3 || Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) <= half + Math.atan2(r, d);
+  };
   const taken: number[] = [];
-  for (const t of champions(ctx.state)) {
+  for (const t of champions(state)) {
     if (t === u || !onField(t) || t.leap) continue;
     // An enemy is taken as a shove takes it: not one that no control stops, nor one that floats.
     if (t.team !== u.team && !movable(t)) continue;
-    const dx = t.x - u.x;
-    const dz = t.z - u.z;
-    const d = Math.hypot(dx, dz);
-    if (d > a.range + t.radius) continue;
-    if (d > 0.3 && Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) > half + Math.atan2(t.radius, d)) continue;
+    if (!inCone(t.x, t.z, t.radius)) continue;
     takeIn(ctx, u, t);
     taken.push(t.id);
   }
-  if (taken.length === 0) return;
+  // Crates and powder barrels, lit or not: a lit one goes on burning inside (updateMouth).
+  const things: number[] = [];
+  for (const o of state.obstacles) {
+    if (o.kind !== "crate" || !o.alive || raised(o) || !inCone(o.x, o.z, o.radius)) continue;
+    o.alive = false;
+    o.vx = o.vz = 0;
+    // What comes out of him is his: the credit for what it hits, or for a barrel's blast.
+    o.pusher = u.id;
+    o.pusherTeam = u.team;
+    things.push(o.id);
+  }
+  const orb = state.orb;
+  const tookOrb = orb.alive && inCone(orb.x, orb.z, orb.radius);
+  if (tookOrb) {
+    orb.alive = false;
+    orb.vx = orb.vz = 0;
+  }
+  if (taken.length === 0 && things.length === 0 && !tookOrb) return;
   u.radius = getChampion(u.champion).stats.radius * a.swell;
-  fill(ctx, u, { kind: "gulp", slot, units: taken, tick: a.tickInterval, hurt: 0 }, a.hold, -1, u.x, u.z);
+  fill(ctx, u, { kind: "gulp", slot, units: taken, obstacles: things, orb: tookOrb, tick: a.tickInterval, hurt: 0 }, a.hold, -1, u.x, u.z);
   applyStatus(ctx, u, { id: "unstoppable", duration: a.hold }, { source: u });
+}
+
+/**
+ * A leap with a hitch (LeapAbility.hitch) leaves the ground: every allied champion close enough goes into the mouth
+ * for the flight (none when the mouth is full). They are set down where it lands (unloadRiders).
+ */
+export function hitch(ctx: Ctx, u: ChampionUnit, a: LeapAbility): void {
+  if (!a.hitch || !u.leap || u.mouth || !mouthSpec(u)) return;
+  const riders: number[] = [];
+  for (const t of champions(ctx.state)) {
+    if (t === u || t.team !== u.team || !onField(t) || t.leap) continue;
+    if (Math.hypot(t.x - u.x, t.z - u.z) > a.hitch.radius + t.radius) continue;
+    const at = { x: t.x, z: t.z };
+    takeIn(ctx, u, t);
+    riders.push(t.id);
+    ctx.events.push({ t: "swallow", unit: u.id, what: "ally", target: t.id, x: at.x, z: at.z });
+  }
+  if (riders.length > 0) u.leap.riders = riders;
+}
+
+/**
+ * A leap has come down (or ended in the air): its riders step out beside the champion, and the hitch's statuses go on
+ * them and on the champion (LeapAbility.hitch; the champion's whether it carried anybody or not, if it landed).
+ */
+export function unloadRiders(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>, landed: boolean): void {
+  const riders = (leap.riders ?? []).map((id) => championById(ctx.state, id)).filter((t): t is ChampionUnit => !!t && !t.dead && t.inside === u.id);
+  riders.forEach((t, k) => {
+    // Beside him, one to each side in turn, as a Big Gulp's allies are.
+    const at = beside(u, t.radius, (k % 2 ? -1 : 1) * (Math.PI / 2 + Math.floor(k / 2) * DROP_SPREAD));
+    setDown(ctx, t, at.x, at.z);
+  });
+  if (riders.length > 0) ctx.events.push({ t: "spit", unit: u.id, what: "ally", how: "out", x: u.x, z: u.z });
+  const a = abilityOf(u, leap.slot);
+  if (!landed || a?.kind !== "leap" || !a.hitch || ctx.state.phase !== "fight") return;
+  for (const t of [u, ...riders]) if (!t.dead) applyStatuses(ctx, t, a.hitch.status, { source: u });
 }
 
 // ---------- inside ----------
@@ -331,7 +400,16 @@ export function updateMouth(ctx: Ctx, u: ChampionUnit): void {
   if (u.maw) {
     u.maw.time -= dt;
     // Whatever shuts its abilities (a stun, a silence) closes the mouth; a shove does not (docs/MECHANICS.md "Counters and stances").
-    if (u.maw.time <= 0 || blocked(u, "abilities") || abilityOf(u, u.maw.slot)?.kind !== "maw") u.maw = null;
+    const shut = blocked(u, "abilities") || abilityOf(u, u.maw.slot)?.kind !== "maw";
+    if (u.maw.time <= 0 || shut) {
+      u.maw = null;
+      // What it swallowed comes back out as it shuts, every shot along the aim; shut on it, it is lost.
+      const c = u.mouth?.content;
+      if (c?.kind === "shots") {
+        if (shut || state.phase !== "fight") letGo(ctx, u, "drop");
+        else spitShots(ctx, u, c.shots);
+      }
+    }
   }
   const m = u.mouth;
   if (!m || state.phase !== "fight") return;
@@ -350,6 +428,13 @@ export function updateMouth(ctx: Ctx, u: ChampionUnit): void {
       const t = championById(state, id);
       return !!t && !t.dead && t.inside === u.id;
     });
+    // A lit barrel goes on burning inside him (rules.barrel), and if it goes off there it blows up in his belly.
+    for (const id of c.obstacles) {
+      const o = state.obstacles.find((q) => q.id === id);
+      if (!o?.lit) continue;
+      o.hp -= rules.barrel.burnRate * dt;
+      if (o.hp <= BURNT) return blowsInside(ctx, u, o);
+    }
     c.tick -= dt;
     if (a?.kind === "gulp" && c.tick <= 0) {
       c.tick += a.tickInterval;
@@ -360,10 +445,25 @@ export function updateMouth(ctx: Ctx, u: ChampionUnit): void {
       }
       // (One of them may have died of it: it lies where its holder stands, and is no longer held.)
     }
-    if (u.mouth === m && (m.time <= 0 || c.units.length === 0 || a?.kind !== "gulp")) letGo(ctx, u, "spit");
+    const empty = c.units.length === 0 && c.obstacles.length === 0 && !c.orb;
+    if (u.mouth === m && (m.time <= 0 || empty || a?.kind !== "gulp")) letGo(ctx, u, "spit");
     return;
   }
   if (m.time <= 0) letGo(ctx, u, "drop");
+}
+
+/**
+ * A barrel in a Big Gulp burnt down: everything else comes out where he stands, with nothing more (coughed up), and
+ * the barrel goes off there, on him and on all of them.
+ */
+function blowsInside(ctx: Ctx, u: ChampionUnit, o: Obstacle): void {
+  const c = u.mouth?.content;
+  if (c?.kind !== "gulp") return;
+  c.obstacles = c.obstacles.filter((id) => id !== o.id);
+  letGo(ctx, u, "cough");
+  o.x = u.x;
+  o.z = u.z;
+  explodeBarrel(ctx, o);
 }
 
 /** A champion with a full mouth took `amount` damage: enough of it since a Big Gulp makes it cough everyone up. */
@@ -432,29 +532,148 @@ export function letGo(ctx: Ctx, u: ChampionUnit, how: "spit" | "drop" | "cough" 
     u.radius = getChampion(u.champion).stats.radius;
     removeStatus(ctx, u, "unstoppable", "consumed");
     const out = c.units.map((id) => championById(state, id)).filter((t): t is ChampionUnit => !!t && t.inside === u.id);
+    const things = c.obstacles.map((id) => state.obstacles.find((o) => o.id === id)).filter((o): o is Obstacle => !!o && !o.alive);
     const thrown = how === "spit" && a?.kind === "gulp" ? a : null;
-    const aim = aimDir(u);
-    const foes = out.filter((t) => t.team !== u.team);
-    const friends = out.filter((t) => t.team === u.team);
-    foes.forEach((t, k) => {
-      if (thrown) {
-        // Out of his mouth along the aim: set in front of him and thrown on from there (into what is solid: a slam).
-        t.inside = -1;
-        t.x = u.x + aim.x * (u.radius + t.radius);
-        t.z = u.z + aim.z * (u.radius + t.radius);
-        applyOnHit(ctx, t, thrown.release, u, t.x - aim.x, t.z - aim.z, { dot: true, blow: true });
-      } else {
-        const at = beside(u, t.radius, (k - (foes.length - 1) / 2) * DROP_SPREAD);
+    if (thrown) spitGulp(ctx, u, thrown, out, things, c.orb);
+    else {
+      // Coughed up or dropped: all of it stands around him, in front first.
+      let k = 0;
+      const round = () => {
+        const n = k++;
+        return (n % 2 ? -1 : 1) * Math.ceil(n / 2) * DROP_SPREAD;
+      };
+      for (const t of out) {
+        const at = beside(u, t.radius, round());
         setDown(ctx, t, at.x, at.z);
       }
-    });
-    friends.forEach((t, k) => {
-      // Beside him, one to each side in turn.
-      const at = beside(u, t.radius, (k % 2 ? -1 : 1) * (Math.PI / 2 + Math.floor(k / 2) * DROP_SPREAD));
-      setDown(ctx, t, at.x, at.z);
-      if (thrown) applyStatuses(ctx, t, thrown.allyRelease, { source: u });
-    });
+      for (const o of things) {
+        const at = beside(u, o.radius, round());
+        setThing(ctx, o, at.x, at.z, 0, 0);
+      }
+      if (c.orb) {
+        const at = beside(u, state.orb.radius, round());
+        setOrb(ctx, at.x, at.z);
+      }
+    }
   }
+}
+
+/** A crate or a barrel back on the field at (x, z) or the nearest free spot, moving at (vx, vz). */
+function setThing(ctx: Ctx, o: Obstacle, x: number, z: number, vx: number, vz: number): void {
+  const p = resolveSolid(ctx.state, x, z, o.radius);
+  o.x = p.x;
+  o.z = p.z;
+  o.vx = vx;
+  o.vz = vz;
+  o.alive = true;
+}
+
+/** The orb back on the field at (x, z) or the nearest free spot, at rest. */
+function setOrb(ctx: Ctx, x: number, z: number): void {
+  const orb = ctx.state.orb;
+  const p = resolveSolid(ctx.state, x, z, orb.radius, { skipOrb: true });
+  orb.x = p.x;
+  orb.z = p.z;
+  orb.vx = orb.vz = 0;
+  orb.alive = true;
+}
+
+/**
+ * A Big Gulp spat out (the button again, or its time up): everything comes out ahead, each its own way at random
+ * inside the cone. Enemies are set at his lips and thrown that way (into what is solid: a slam); allies land at a
+ * random point of the cone with what the ability gives them; crates and barrels fly; the orb is set down in it.
+ * The cone is cut into as many equal slices as there are things, dealt out in a random order, and each comes out
+ * at random inside its own: at random, but never two on top of each other at his lips.
+ */
+function spitGulp(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"gulp">, out: ChampionUnit[], things: Obstacle[], orb: boolean): void {
+  const { state, rng } = ctx;
+  const aim = aimDir(u);
+  const base = Math.atan2(aim.x, aim.z);
+  const half = a.halfAngleDeg * DEG;
+  const count = out.length + things.length + (orb ? 1 : 0);
+  const slices = Array.from({ length: count }, (_, k) => k);
+  for (let k = count - 1; k > 0; k--) {
+    const j = rng.int(k + 1);
+    [slices[k], slices[j]] = [slices[j]!, slices[k]!];
+  }
+  const width = (2 * half) / Math.max(1, count);
+  let dealt = 0;
+  /** A way out at random inside the next slice of the cone. */
+  const way = (): { x: number; z: number } => {
+    const slice = slices[dealt++] ?? 0;
+    const ang = base - half + width * (slice + rng.next());
+    return { x: Math.sin(ang), z: Math.cos(ang) };
+  };
+  /** A point at random in the cone, between `allyReach` of its length and its end. */
+  const spot = (): { x: number; z: number } => {
+    const w = way();
+    const d = a.range * rng.range(a.allyReach, 1);
+    return reach(state, u, { x: u.x + w.x * d, z: u.z + w.z * d }, d);
+  };
+  for (const t of out) {
+    if (t.team !== u.team) {
+      // Out of his mouth: set in front of him and thrown on from there.
+      const w = way();
+      t.inside = -1;
+      t.x = u.x + w.x * (u.radius + t.radius);
+      t.z = u.z + w.z * (u.radius + t.radius);
+      applyOnHit(ctx, t, a.release, u, t.x - w.x, t.z - w.z, { dot: true, blow: true });
+    } else {
+      // Thrown through the air to a point of the cone, set on its feet there: a landing without a blow (as Spit Out's).
+      const to = spot();
+      const land = resolveSolid(state, to.x, to.z, t.radius, { skipUnitId: t.id });
+      t.inside = -1;
+      t.x = u.x;
+      t.z = u.z;
+      t.mvx = t.mvz = 0;
+      t.leap = { slot: "mobility", x0: u.x, z0: u.z, x1: land.x, z1: land.z, t: 0, duration: a.allyFlight, pad: true };
+      applyStatuses(ctx, t, a.allyRelease, { source: u });
+    }
+  }
+  for (const o of things) {
+    // Already flying, from his lips: fast enough to hurt whoever of the other side it hits (rules.obstacles).
+    const w = way();
+    const d = u.radius + o.radius + DROP_PAD;
+    setThing(ctx, o, u.x + w.x * d, u.z + w.z * d, w.x * a.crateSpeed, w.z * a.crateSpeed);
+    o.pusher = u.id;
+    o.pusherTeam = u.team;
+  }
+  if (orb) {
+    const at = spot();
+    setOrb(ctx, at.x, at.z);
+  }
+}
+
+/** Caught shots fly out along the aim, each as his own with what it carried: one along the aim, several as a fan around it. */
+function spitShots(ctx: Ctx, u: ChampionUnit, shots: Projectile[]): void {
+  const { state } = ctx;
+  const spec = mouthSpec(u);
+  u.mouth = null;
+  ctx.events.push({ t: "spit", unit: u.id, what: "shots", how: "spit", x: u.x, z: u.z });
+  if (!spec) return;
+  const aim = aimDir(u);
+  const base = Math.atan2(aim.x, aim.z);
+  shots.forEach((shot, k) => {
+    const ang = base + (k - (shots.length - 1) / 2) * spec.spit.spreadDeg * DEG;
+    const dx = Math.sin(ang);
+    const dz = Math.cos(ang);
+    // The whole of its own range again, from his lips.
+    const q: Projectile = {
+      ...shot,
+      id: state.nextId++,
+      x: u.x + dx * rules.projectile.muzzleOffset,
+      z: u.z + dz * rules.projectile.muzzleOffset,
+      vx: dx * shot.speed,
+      vz: dz * shot.speed,
+      dist: 0,
+      age: 0,
+      pierced: 0,
+      inPortal: false,
+    };
+    stolenBy(ctx, q, u);
+    state.projectiles.push(q);
+    ctx.events.push({ t: "projectileSpawn", id: q.id, owner: u.id, abilityId: q.abilityId, x: q.x, z: q.z });
+  });
 }
 
 /** Spit Out fires (SpitAbility): what the mouth holds flies out along the aim. */
@@ -463,32 +682,18 @@ export function spitOut(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"spit">): void {
   const m = u.mouth;
   if (!m || m.content.kind === "gulp") return;
   const c = m.content;
+  if (c.kind === "shots") return spitShots(ctx, u, c.shots);
   const aim = aimDir(u);
-  const base = Math.atan2(aim.x, aim.z);
   u.mouth = null;
   ctx.events.push({ t: "spit", unit: u.id, what: c.kind as MouthKind, how: "spit", x: u.x, z: u.z });
-  if (c.kind === "shots") {
-    // Each flies on as his own, with what it carried: one along the aim, several as a fan around it.
-    c.shots.forEach((shot, k) => {
-      const ang = base + (k - (c.shots.length - 1) / 2) * a.spreadDeg * DEG;
-      const dx = Math.sin(ang);
-      const dz = Math.cos(ang);
-      const q: Projectile = {
-        ...shot,
-        id: state.nextId++,
-        x: u.x + dx * rules.projectile.muzzleOffset,
-        z: u.z + dz * rules.projectile.muzzleOffset,
-        vx: dx * shot.speed,
-        vz: dz * shot.speed,
-        dist: 0,
-        age: 0,
-        pierced: 0,
-        inPortal: false,
-      };
-      stolenBy(ctx, q, u);
-      state.projectiles.push(q);
-      ctx.events.push({ t: "projectileSpawn", id: q.id, owner: u.id, abilityId: q.abilityId, x: q.x, z: q.z });
-    });
+  if (c.kind === "companion") {
+    // His own companion, as a shot: on an enemy champion its bubble closes; passing a friend, it rides (riderLands).
+    const cmd = rideCommand(u);
+    if (!cmd) return;
+    const shield = Math.min(cmd.bubble.maxShield, c.hp);
+    const onHit = { damage: 0, status: [{ id: "bubble" as const, duration: cmd.bubble.duration, amount: shield }] };
+    const p = spawnProjectile(ctx, u, { ...a.companion, onHit }, aim.x, aim.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id });
+    p.rider = { hp: c.hp, left: c.left };
   } else if (c.kind === "crate") {
     const o = state.obstacles.find((q) => q.id === c.obstacle);
     if (!o) return;
@@ -513,13 +718,5 @@ export function spitOut(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"spit">): void {
     t.mvx = t.mvz = 0;
     t.leap = { slot: "mobility", x0: u.x, z0: u.z, x1: land.x, z1: land.z, t: 0, duration: a.ally.duration, pad: true };
     applyStatuses(ctx, t, a.ally.status, { source: u });
-  } else {
-    // His own companion, as a shot: on an enemy champion its bubble closes; passing a friend, it rides (riderLands).
-    const cmd = rideCommand(u);
-    if (!cmd) return;
-    const shield = Math.min(cmd.bubble.maxShield, c.hp);
-    const onHit = { damage: 0, status: [{ id: "bubble" as const, duration: cmd.bubble.duration, amount: shield }] };
-    const p = spawnProjectile(ctx, u, { ...a.companion, onHit }, aim.x, aim.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id });
-    p.rider = { hp: c.hp, left: c.left };
   }
 }

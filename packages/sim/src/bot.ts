@@ -139,12 +139,13 @@ const DOUBLE_FLANK = 4;
 const DOUBLE_SPLIT_RANGE = 10;
 /**
  * A mouth (Champion.mouth). An open maw is turned to a shot this many seconds before it lands (it is up at once), and
- * to a swing this long before it falls; the EX that takes a whole volley when this many enemy shots are near.
+ * to a swing this long before it falls.
  */
 const MAW_LEAD = 0.45;
 const MAW_SWING = 0.35;
-const MAW_VOLLEY = 3;
-const MAW_VOLLEY_RANGE = 10;
+/** A leap that takes its allies along, alone: a way out with its shield when the bot is below this share of its health with an enemy this close. */
+const HITCH_ESCAPE_HEALTH = 0.6;
+const HITCH_ESCAPE_RANGE = 4;
 /** An ally below this share of its health with an enemy this close is taken out of the fight with the tongue. */
 const RESCUE_HEALTH = 0.35;
 const RESCUE_THREAT = 5;
@@ -820,12 +821,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const novaSlot = findSlot(b, (a) => a.kind === "nova");
   const hoverSlot = findSlot(b, (a) => a.kind === "hover");
   const wellSlot = findSlot(b, (a) => a.kind === "gravityWell");
-  // An open maw: only with an empty mouth (abilityBlocked). Its EX takes a whole volley: played at one, and below the
-  // energy cap at any shot (open longer, it takes whatever follows the first).
+  // An open maw: only with an empty mouth (abilityBlocked).
   const mawFound = findSlot(b, (a) => a.kind === "maw");
   const mawSlot = mawFound && !abilityBlocked(b, mawFound, kitAbility(b, mawFound)!) ? mawFound : null;
-  const volley = state.projectiles.filter((q) => q.team !== b.team && Math.hypot(q.x - b.x, q.z - b.z) < MAW_VOLLEY_RANGE).length >= MAW_VOLLEY;
-  const mawEx = !!mawSlot && !!exOf(mawSlot) && (volley || b.energy < EX_ENERGY_CAP);
   // The melt that nothing reaches (Tenebra's Melt), sunk into under a blow, as well as a way out.
   const meltSlot = findSlot(b, (a) => a.kind === "melt" && a.invulnerable !== false);
   // The EX well gives the shots back: paid for while the bar is not being kept for the ultimate.
@@ -859,7 +857,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // Still on its way in under fire: turn the quills to the shot, if they are up before it lands.
     if (bristleSlot && acting && tca > bristleIn && d > 3.5 && rng.next() < 0.5) return press(bristleSlot, { x: b.x - pr.vx, z: b.z - pr.vz }, bristleEx);
     // Its mouth opened toward the shot swallows it.
-    if (mawSlot && acting && tca < MAW_LEAD && rng.next() < 0.7) return press(mawSlot, { x: b.x - pr.vx, z: b.z - pr.vz }, mawEx);
+    if (mawSlot && acting && tca < MAW_LEAD && rng.next() < 0.7) return press(mawSlot, { x: b.x - pr.vx, z: b.z - pr.vz });
     if (tca < 0.3 && acting) {
       if (counterSlot && rng.next() < 0.6) return guard(counterSlot);
       if (guardSlot && rng.next() < 0.5) return press(guardSlot, p);
@@ -1445,6 +1443,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             const kb = a.takeoff.onHit.knockback;
             const slam = !!kb && wallBehind(state, b, p, kb.distance);
             if (rng.next() < (slam ? dt * 8 : dt * 3 * D.rate)) return press(slot, { x: b.x - nx * a.maxRange, z: b.z - nz * a.maxRange }, true);
+            break;
+          }
+          // A leap that takes its allies along (Hitchhiker): a dive for two, when a friend stands close enough to ride
+          // and the enemy is in reach of the landing, below the cap.
+          // Alone, its landing's shield makes it the better way out from an enemy on top of a hurt bot.
+          if (a.hitch) {
+            if (blocked(b, "mobility") || b.energy >= EX_ENERGY_CAP) break;
+            const friend = champions(state).some((t) => t !== b && t.team === b.team && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) <= a.hitch!.radius + t.radius);
+            if (friend && !b.mouth && !sleeper && d <= a.maxRange && rng.next() < dt * 2 * D.rate) return press(slot, leadAim(b, ai, D, p, a.duration), true);
+            if (b.hp < b.maxHp * HITCH_ESCAPE_HEALTH && d < HITCH_ESCAPE_RANGE && rng.next() < dt * 3 * D.rate) return press(slot, { x: b.x - nx * a.maxRange, z: b.z - nz * a.maxRange }, true);
             break;
           }
           // A leap that is off a wall wherever it starts: from where the plain one does not reach, below the cap.
