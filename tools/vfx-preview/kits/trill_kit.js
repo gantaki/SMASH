@@ -13,7 +13,7 @@ const UP = V(0, 1, 0);
 // Haste (statuses.ts #c6f36b): what Flutter's landing and Allegro give the legs. Shield (#ffffff): ivory and lilac.
 const HASTE = { hot: "#f6ffe0", yel: "#ddf79c", main: "#c6f36b", deep: "#6f9a2a", dark: "#1a2408" };
 const SHIELD = { hot: "#ffffff", yel: "#fff6ea", main: "#e3d2ff", deep: "#9b5cff", dark: "#140a26" };
-const C2 = { haste: K.rgb(HASTE.main), hasteHot: K.rgb(HASTE.hot), lilac: K.rgb(PAL.yel), violet: K.rgb(PAL.main), deep: K.rgb(PAL.deep), slate: K.rgb(LENTO.main), slateHot: K.rgb(LENTO.hot), rosin: K.rgb(ROSIN.main), gold: K.rgb(ROSIN.deep) };
+const C2 = { lilac: K.rgb(PAL.yel), violet: K.rgb(PAL.main), deep: K.rgb(PAL.deep), slate: K.rgb(LENTO.main), slateHot: K.rgb(LENTO.hot) };
 const lerp = (a, b, k) => a + (b - a) * k;
 const arc = (a, b, k, h) => a.clone().lerp(b, k).add(V(0, 4 * h * k * (1 - k), 0));
 
@@ -62,12 +62,12 @@ void main(){ float a=texture2D(uMap,vec2((vUv.x+floor(vE+0.5)-1.0)/${NG}.0,vUv.y
 const STAVE_FRAG = `uniform float uA,uR,uGap,uN,uW,uSweep,uRot,uFill,uSolid,uLead; ${PALU} varying vec3 vL; ${NOISE}
 void main(){ vec2 p=vL.xz; float r=length(p); float a01=fract((atan(p.x,p.y)+uRot)/6.2831853);
   float rev=uSweep>=1.0?1.0:smoothstep(uSweep+0.004,uSweep-0.03,a01);
-  float lines=0.0; for(int i=0;i<5;i++){ float fi=float(i); if(fi>=uN) break; float ri=uR+(fi-(uN-1.0)*0.5)*uGap; lines+=exp(-pow((r-ri)/uW,2.0)); }
+  float lines=0.0; for(int i=0;i<5;i++){ float fi=float(i); if(fi>=uN) break; float ri=uR+(fi-(uN-1.0)*0.5)*uGap; float wi=uW*(0.7+0.18*fi); lines+=exp(-pow((r-ri)/wi,2.0))*(1.0-0.13*fi)*(0.65+0.35*noise(vec3(p*5.0/max(uR*7.0,0.5),fi*2.3))); }
   float lead=uSweep>=1.0?0.0:exp(-pow((a01-uSweep)*28.0,2.0))*uLead;
   float inner=uR-(uN-1.0)*0.5*uGap; float fill=smoothstep(inner+0.02,inner-0.35,r)*smoothstep(0.0,inner,r+0.15)*uFill;
   float v=(lines*(rev+lead*1.5)+fill*rev)*uA;
   if(uSolid>0.5){ gl_FragColor=vec4(mix(uMid,uYel,0.35+0.4*lead),clamp(v,0.0,1.0)); }
-  else gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(v*1.2+lead*0.6)*smoothstep(0.02,0.2,v),1.0);
+  else gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(min(v,0.8)*0.95+lead*0.5)*smoothstep(0.02,0.2,v),1.0);
   ${END}`;
 // A disc of S metres; set() takes metres.
 function staveDisc(S, { pal = PAL, solid = false, under = 0.45, order = 2 } = {}) {
@@ -76,7 +76,7 @@ function staveDisc(S, { pal = PAL, solid = false, under = 0.45, order = 2 } = {}
   m.scale.setScalar(S); m.visible = false; K.hold(m);
   m.set = ({ x, z, r, gap = 0.09, n = 5, w = 0.022, sweep = 1, rot = 0, a = 1, fill = 0, lead = 1 }) => {
     const u = m.material.uniforms; if (x !== undefined) m.position.set(x, solid ? 0.045 : 0.05, z);
-    u.uR.value = r / S; u.uGap.value = gap / S; u.uN.value = n; u.uW.value = w / S; u.uSweep.value = sweep; u.uRot.value = rot; u.uA.value = a; u.uFill.value = fill; u.uLead.value = lead; m.visible = a > 0.004; };
+    u.uR.value = r / S; u.uGap.value = gap / S; u.uN.value = n; u.uW.value = (w * 0.8) / S; u.uSweep.value = sweep; u.uRot.value = rot; u.uA.value = a * 0.72; u.uFill.value = fill; u.uLead.value = lead; m.visible = a > 0.004; };
   return m;
 }
 
@@ -180,10 +180,9 @@ function mine(e) {
   }
   e.RGH = quads(BB_VERT, RING_FRAG, 32, { gain: 1, order: 5, pal: HASTE, solid: true });
   e.STL = quads(AX_VERT, STREAK_FRAG, 64, { gain: 1.1, order: 4, pal: LENTO });
-  e.STH = quads(AX_VERT, STREAK_FRAG, 64, { gain: 0.9, order: 4, pal: HASTE });
   e.CHB = quads(FLAT_VERT, CHEV_FRAG, 48, { gain: 1.4, order: 8 });
   e.DOT = quads(BB_VERT, L.GLOW_FRAG, 400, { gain: 1.3, order: 6 });
-  e.mine = [...Object.values(e.GB), ...Object.values(e.GG), e.RGH, e.STL, e.STH, e.CHB, e.DOT];
+  e.mine = [...Object.values(e.GB), ...Object.values(e.GG), e.RGH, e.STL, e.CHB, e.DOT];
   e.glyph = (p, size, a = 1, flash = 0, rot = 0, cell = 0, pal = "own") => { e.GG[pal].bb(p, size * 1.9, a * 0.85, flash, rot, cell + 1); e.GB[pal].bb(p, size, a, flash, rot, cell + 1); };
   // A sign let go: drifting with v, slowed by drag, falling with g (negative: it rises), turning; `hold` keeps it still
   // first (time stopped) before it moves. It fades out softly over the last part of its life.
@@ -200,14 +199,11 @@ function mine(e) {
     }, delay);
   };
   e.hring = (p, r0, r1, life, { w = 0.06, a = 0.9, delay = 0 } = {}) => { p = p.clone(); e.live(life, (k) => { const r = r0 + (r1 - r0) * easeOut(k); e.RGH.bb(p, r * 2 / 0.86, a * (k < 0.12 ? 0.4 + 5 * k : tail(k, 0.12) ** 1.2), 0, 0, w / r); }, delay); };
-  // Haste on a body: lime motes swirling up its legs, a few streaks blown back, a quick ring at its hips.
+  // Haste on a body: two quick lime rings at its hips, one after the other (lime specks read as yellow sparks, so none).
   e.haste = (fig, delay = 0) => {
     const P = fig.position;
-    e.hring(V(P.x, 0.55, P.z), 0.25, 0.85, 0.3, { w: 0.05, a: 0.8, delay });
-    e.stream(0.55, 70, () => { const a = rand(0, TAU), r = rand(0.35, 0.6);
-      K.P.emit(P.x + Math.cos(a) * r, rand(0.08, 0.6), P.z + Math.sin(a) * r, { spd: 0.5, vy: rand(1.2, 2.2), col: C2.hasteHot, col2: C2.haste, size: 0.12, life: rand(0.5, 0.8), drag: 1, grav: -0.3 }); }, delay);
-    for (let i = 0; i < 6; i++) { const a = rand(0, TAU), q = V(P.x + Math.cos(a) * 0.5, rand(0.15, 0.7), P.z + Math.sin(a) * 0.5), v = V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(rand(2, 3.5));
-      e.live(0.35, (k, age, dt) => { v.multiplyScalar(Math.exp(-5 * dt)); q.addScaledVector(v, dt); e.STH.ax(q, v, 0.4 * (1 - 0.5 * k), 0.09, tail(k, 0.2), 0.2); }, delay + rand(0, 0.08)); }
+    e.hring(V(P.x, 0.55, P.z), 0.25, 0.85, 0.3, { w: 0.035, a: 0.7, delay });
+    e.hring(V(P.x, 0.3, P.z), 0.2, 0.7, 0.28, { w: 0.025, a: 0.5, delay: delay + 0.08 });
   };
   // Signs that hang in the air round a body, still (time stopped on its buttons), then drop.
   e.freeze = (fig, n, { hold = 0.55, pal = "lento", life = 1.25 } = {}) => {
@@ -219,10 +215,10 @@ function mine(e) {
   // A bump for a figure the core does not hop (the second enemy).
   e.bump = (fig, h = 0.14) => e.live(0.3, (k) => { fig.position.y = h * Math.sin(Math.PI * k); }, 0, () => { fig.position.y = 0; });
   // A press that gathers in the hand: motes drawn in, `rate` a second.
-  e.gather = (s, h, dt, rate = 36, r = [0.6, 0.95], pal = "rosin") => {
+  e.gather = (s, h, dt, rate = 36, r = [0.6, 0.95], pal = "own") => {
     s.acc = (s.acc ?? 0) + rate * dt;
     while (s.acc >= 1) { s.acc -= 1; const o = V(rand(-1, 1), rand(-0.4, 1), rand(-1, 1)).normalize().multiplyScalar(rand(...r)), at = h.clone().add(o), v = o.multiplyScalar(-1 / 0.2), Ln = v.length();
-      const col = pal === "lento" ? { col: C2.slateHot, col2: C2.slate } : {};
+      const col = pal === "lento" ? { col: C2.slateHot, col2: C2.slate } : { col: C2.lilac, col2: C2.violet };
       e.motes(at, { spd: Ln, dx: v.x / Ln, dz: v.z / Ln, cone: 0, vy: v.y, life: 0.2, drag: 0, ...col }); }
   };
 }
@@ -253,7 +249,7 @@ const ariaPlace = (x) => () => { K.foe.position.copy(ARIA_FOE); K.ally.visible =
 function ariaBodies(e) {
   e.tempo(K.ally, true); const ca = chest(K.ally);
   e.ring(ca, 1.0, 0.2, 0.24, { w: 0.05, a: 0.85, pal: "tempo" });
-  e.stream(0.6, 55, () => K.P.emit(K.ally.position.x + rand(-0.4, 0.4), rand(0.3, 1.2), K.ally.position.z + rand(-0.4, 0.4), { spd: 0.2, vy: rand(1.4, 2.4), col: C2.rosin, col2: C2.gold, size: 0.15, life: 0.8, drag: 0.8, grav: -0.4 }));
+  e.stream(0.6, 55, () => K.P.emit(K.ally.position.x + rand(-0.4, 0.4), rand(0.3, 1.2), K.ally.position.z + rand(-0.4, 0.4), { spd: 0.2, vy: rand(1.4, 2.4), col: C2.lilac, col2: C2.violet, size: 0.15, life: 0.8, drag: 0.8, grav: -0.4 }));
   for (let i = 0; i < 3; i++) e.fling(ca.clone().add(V((i - 1) * 0.35, 0.3 + i * 0.12, 0)), V((i - 1) * 0.25, 1.5, 0), 0.3, 1.2, { g: 0, drag: 1.2, spin: 0, rot: -0.15, sway: 0.12, delay: 0.05 + i * 0.07, pal: "tempo" });
   e.tempo(K.foe, false); const cf = chest(K.foe);
   e.ring(cf, 0.2, 1.1, 0.22, { w: 0.06, a: 0.95, pal: "lento" });
@@ -300,7 +296,7 @@ const aria = {
         ariaBodies(e);
       }
     },
-    neu: "Замах (0,3 с): в руке из искр собирается аккорд (три ноты на одном штиле), вокруг руки сходятся кольца, канифольное ядро разгорается. С самого нажатия на точке круг (2 м) прорисовывается по часовой — нотный стан, согнутый в кольцо, с яркой точкой на конце: это отсчёт до взрыва. Выпуск: вспышка канифоли, аккорд летит по дуге и падает в центр ровно к взрыву (0,35 с). Взрыв: большая вспышка, кольцо в воздухе, двойная волна по полу, искры; аккорд распадается на три ноты, которые взлетают, вокруг — корона нот. Друг: полоса стана вверх, кольцо и ноты tempo, золотые искры лечения. Враг: полоса вниз, кольцо и ноты lento.",
+    neu: "Замах (0,3 с): в руке из искр собирается аккорд (три ноты на одном штиле), вокруг руки сходятся кольца, канифольное ядро разгорается. С самого нажатия на точке круг (2 м) прорисовывается по часовой — нотный стан, согнутый в кольцо, с яркой точкой на конце: это отсчёт до взрыва. Выпуск: вспышка канифоли, аккорд летит по дуге и падает в центр ровно к взрыву (0,35 с). Взрыв: большая вспышка, кольцо в воздухе, двойная волна по полу, искры; аккорд распадается на три ноты, которые взлетают, вокруг — корона нот. Друг: полоса стана вверх, кольцо и ноты tempo, сиреневые искры лечения. Враг: полоса вниз, кольцо и ноты lento.",
     summary: "Аккорд летит по дуге в круг, который прорисовывается как отсчёт; взрыв — корона нот",
   }),
   choir: take({
@@ -313,7 +309,7 @@ const aria = {
         const k = (t - ARIA_T0) / ARIA.cast, ee = easeOut(k);
         // The Fork held up: a ring of light spinning round the hand, faster as it fills.
         e.G.bb(h, 1.7 * ee, 0.6, 0.3 * ee); e.GR.bb(h, 0.55 * ee, 0.95, ee);
-        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + k * 9, p = h.clone().add(V(Math.cos(a) * 0.45 * (1.2 - 0.4 * ee), Math.sin(a) * 0.45 * (1.2 - 0.4 * ee), 0)); e.GR.bb(p, 0.2, 0.9 * Math.min(1, k * 4), 0.6); }
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + k * 9, p = h.clone().add(V(Math.cos(a) * 0.45 * (1.2 - 0.4 * ee), Math.sin(a) * 0.45 * (1.2 - 0.4 * ee), 0)); e.G.bb(p, 0.3, 0.8 * Math.min(1, k * 4), 0.5); }
         e.gather(this, h, dt, 40);
       }
       // The circle closes in from 3.4 m to its own 2 m, five rings gathering, as the voices come down into it.
@@ -335,7 +331,7 @@ const aria = {
         // The voices sing out: a column of light, rings rising up it, the notes thrown out and up.
         const pil = K.pillar(1.95, 3.4, { rise: 2.5, pal: PAL }); pil.position.set(C.x, 0.02, C.z);
         K.fade(pil, 0.5, (k) => { pil.material.uniforms.uA.value = 1.05 * (k < 0.1 ? k / 0.1 : tail(k, 0.1) ** 1.3); pil.scale.set(1 + 0.12 * k, 0.6 + 0.5 * easeOut(k), 1 + 0.12 * k); });
-        for (let i = 0; i < 3; i++) e.live(0.06 * i + 0.01, () => {}, 0, () => K.wave(C.x, C.z, 1.0, 2.3, 0.4, 0.14, 1.4 - 0.3 * i, { y: 0.25 + i * 0.75, pal: PAL }));
+        for (let i = 0; i < 3; i++) e.live(0.06 * i + 0.01, () => {}, 0, () => K.wave(C.x, C.z, 1.0, 2.3, 0.4, 0.07 + 0.03 * i, 0.85 - 0.25 * i, { y: 0.25 + i * 0.75, pal: PAL }));
         e.pop(c, 2.6, 0.26, { rosin: true }); e.pop(c.clone().setY(1.6), 4.0, 0.5, { hot: 0, a: 0.25 });
         e.floor(C.x, C.z, { r0: 0.4, r1: 2.2, n: 1, w: 0.12, dur: 0.4, a: 1.4 });
         e.blast(c, 1.2);
@@ -344,7 +340,7 @@ const aria = {
         ariaBodies(e);
       }
     },
-    neu: "Замах (0,3 с): Камертон поднят — вокруг руки крутится кольцо из канифольных бусин, всё быстрее, сердцевина разгорается. На точке с нажатия пять колец стана сходятся с 3,4 м к краю круга (2 м), а сверху по спирали в круг спускаются пять нот — хор собирается. Взрыв (через 0,35 с после выпуска): столб света в круге, три кольца поднимаются по нему одно за другим, стан разлетается наружу, ноты взмывают вверх и в стороны, искры. Друг и враг получают то же, что в варианте A (tempo вверх и лечение / lento вниз).",
+    neu: "Замах (0,3 с): Камертон поднят — вокруг руки крутится кольцо из светлых бусин, всё быстрее, сердцевина разгорается. На точке с нажатия пять колец стана сходятся с 3,4 м к краю круга (2 м), а сверху по спирали в круг спускаются пять нот — хор собирается. Взрыв (через 0,35 с после выпуска): столб света в круге, три кольца поднимаются по нему одно за другим, стан разлетается наружу, ноты взмывают вверх и в стороны, искры. Друг и враг получают то же, что в варианте A (tempo вверх и лечение / lento вниз).",
     summary: "Хор: кольца стана сходятся к кругу, ноты спускаются; взрыв — столб света и ноты вверх",
   }),
 };
@@ -420,7 +416,7 @@ const flutter = {
       if (ev(SF_T1)) sfBlast(e, FL_S1, true);
       if (ev(SF_T1 + FL.dur)) flLand(e, FL_S2, false);
     },
-    neu: "Flutter: на взлёте вспышка канифоли, кольцо по полу и пыль; со спины раскрываются крылья сверчка, нарисованные светом (сирень, прожилки ярче), и бьют в полёте; с него осыпаются искры, каждые четверть прыжка слетает полупрозрачная нота. Приземление: крылья складываются и гаснут за 0,3 с, вспышка, кольцо, двойная волна по полу до 3 м (радиус хасты), пыль; на нём и на друге в 3 м — haste: салатовые искры вихрем по ногам, кольцо у пояса, короткие штрихи назад. Sforzando: замах 0,1 с — крылья рывком раскрываются, у груди загорается акцент ›, кольца по полу сходятся к ногам; взлёт: ударная волна (три кольца до 3 м), кольцо в воздухе, двенадцать акцентов разлетаются по полу наружу, большой взрыв искр; враг получает вспышку и отлетает на 4 м.",
+    neu: "Flutter: на взлёте вспышка канифоли, кольцо по полу; со спины раскрываются крылья сверчка, нарисованные светом (сирень, прожилки ярче), и бьют в полёте; с него осыпаются искры, каждые четверть прыжка слетает полупрозрачная нота. Приземление: крылья складываются и гаснут за 0,3 с, вспышка, кольцо, двойная волна по полу до 3 м (радиус хасты); на нём и на друге в 3 м — haste: два салатовых кольца у пояса. Sforzando: замах 0,1 с — крылья рывком раскрываются, у груди загорается акцент ›, кольца по полу сходятся к ногам; взлёт: ударная волна (три кольца до 3 м), кольцо в воздухе, двенадцать акцентов разлетаются по полу наружу, большой взрыв искр; враг получает вспышку и отлетает на 4 м.",
     summary: "Крылья сверчка из света; Sforzando — кольцо акцентов › наружу",
   }),
   trill: take({
@@ -460,14 +456,14 @@ const flutter = {
         for (let i = 0; i < 3; i++) e.ring(FL_S1.clone().setY(0.5 + i * 0.5), 0.3, 2.4 - i * 0.4, 0.3, { w: 0.07, a: 0.9 - i * 0.2, delay: i * 0.04, hot: 0.4 }); }
       if (ev(SF_T1 + FL.dur)) land(FL_S2, false);
     },
-    neu: "Flutter: на взлёте вспышка, пыль и шесть нот, подброшенных спиралью вокруг него. В полёте за ним тянется трель — линия света, быстро вьющаяся по дуге прыжка (tr~~~), волны привязаны к пути; живёт 0,55 с и гаснет; у спины горячее канифольное ядро. Приземление: вспышка, волна по полу до 3 м, haste на нём и на друге, сверху в круг 3 м падает дождь из нот и отскакивает от пола. Sforzando: замах 0,1 с — у ног вспыхивает нотный стан в кольце и сжимается, ядро у груди раскаляется; взлёт: стан ударной волной разлетается наружу до 3,4 м, три кольца в воздухе одно над другим, ударная волна по полу, взрыв искр, враг отлетает на 4 м.",
+    neu: "Flutter: на взлёте вспышка и шесть нот, подброшенных спиралью вокруг него. В полёте за ним тянется трель — линия света, быстро вьющаяся по дуге прыжка (tr~~~), волны привязаны к пути; живёт 0,55 с и гаснет; у спины горячее канифольное ядро. Приземление: вспышка, волна по полу до 3 м, haste на нём и на друге, сверху в круг 3 м падает дождь из нот и отскакивает от пола. Sforzando: замах 0,1 с — у ног вспыхивает нотный стан в кольце и сжимается, ядро у груди раскаляется; взлёт: стан ударной волной разлетается наружу до 3,4 м, три кольца в воздухе одно над другим, ударная волна по полу, взрыв искр, враг отлетает на 4 м.",
     summary: "Трель — вьющаяся линия света по дуге; Sforzando — стан ударной волной",
   }),
 };
 for (const t of Object.values(flutter)) Object.assign(t, {
   now: "Сейчас в игре: общий прыжок вида (кольцо на приземлении, частицы); Sforzando — общая ударная волна.",
   time: "Flutter: до 7 м за 0,5 с, неуязвим в воздухе (кроме первых и последних 0,1 с), кд 6 с; при приземлении haste 25% на 1,5 с ему и союзникам в 3 м; рядом с Камертоном (2 м) звонит в него. Sforzando: замах 0,1 с (движение ×0,7), 25 энергии; враги в 3 м от места взлёта — 8 урона и отбрасывание 4 м.",
-  parts: "A: два квада-крыла с текстурой (аддитивные, рисуются от позы фигуры), акценты › — инстансы. B: трель — до 300 точек-билбордов вдоль записанного пути, стан в кольце (шейдер пола). Волны по полу с тёмной подложкой, haste — частицы и штрихи.",
+  parts: "A: два квада-крыла с текстурой (аддитивные, рисуются от позы фигуры), акценты › — инстансы. B: трель — до 300 точек-билбордов вдоль записанного пути, стан в кольце (шейдер пола). Волны по полу с тёмной подложкой, haste — два кольца.",
   cost: "Лёгкий: крылья — один материал, два меша, сделаны один раз; трель — один инстанс-вызов; волна стана — один заранее сделанный меш.",
 });
 
@@ -805,7 +801,7 @@ function rtFly(e, s, head, d, dt, o) {
     e.fling(p, s.dir.clone().multiplyScalar(rand(o.vmin, o.vmax)).add(V(0, rand(0, 0.6), 0)), rand(0.22, 0.4), rand(0.4, 0.65), { g: -0.3, drag: 1.2, spin: rand(-3, 3), alpha: rand(0.7, 1), flash: 0.5, cell: [G.eighth, G.pair, G.sixteenth, G.eighth][Math.floor(rand(0, 4))] }); }
   s.mot = (s.mot ?? 0) + 220 * dt;
   while (s.mot >= 1) { s.mot -= 1; const x = rand(-1, 1), p = head.clone().setY(rand(0.1, 1.2)).addScaledVector(side, x * WAVE.half).addScaledVector(s.dir, 0.85 - 0.55 * x * x);
-    K.P.emit(p.x, p.y, p.z, { spd: 2, dx: s.dir.x, dz: s.dir.z, cone: 0.6, vy: rand(0.5, 2), col: Math.random() < 0.4 ? C2.rosin : C2.lilac, col2: C2.violet, size: rand(0.12, 0.22), life: rand(0.45, 0.8), drag: 2.5, grav: -0.5 }); }
+    K.P.emit(p.x, p.y, p.z, { spd: 2, dx: s.dir.x, dz: s.dir.z, cone: 0.6, vy: rand(0.5, 2), col: C2.lilac, col2: C2.violet, size: rand(0.12, 0.22), life: rand(0.45, 0.8), drag: 2.5, grav: -0.5 }); }
   for (const [fig, bump] of s.foes) { if (s.hits.has(fig)) continue; const along = (fig.position.x - s.p0.x) * s.dir.x + (fig.position.z - s.p0.z) * s.dir.z;
     if (d + 0.6 >= along) { s.hits.add(fig); rtHit(e, fig, s.dir, bump); } }
   o.fly?.(e, s, head, d, dt);
@@ -923,5 +919,5 @@ const { eighth, fork: noteB, accent: noteC } = T;
 for (const k of Object.keys(T)) delete T[k];
 Object.assign(T, { eighth }, { ariaA: aria.chord, ariaB: aria.choir, flutterA: flutter.wings, flutterB: flutter.trill, allegroA: allegro.run, allegroB: allegro.gliss,
   tacetA: tacet.rest, tacetB: tacet.fermata, forkA: fork.hum, forkB: fork.carousel, ultA: ritardando.crest, ultB: ritardando.river, ultC: ritardando.beats }, { fork: noteB, accent: noteC });
-K.kits.trill.note = "Язык Трилла утверждён по Note (вариант A): музыка, сыгранная быстро — ноты из глянцевого чёрно-фиолетового хитина с канифольным светом, нотный стан, кольца звука, маленькие взрывы магии; фиолетовый тёплый, горячие тона — канифоль и слоновая кость. То, что он делает с кулдаунами, — цветом статуса (lento #5c7a99 на враге, tempo #b06bff на друге, обычное смешивание); haste — салатовый #c6f36b, щит — слоновая кость с сиренью. Здесь — остальной кит, по два варианта на кнопку (три на ульт); варианты отличаются прежде всего замахом и моментом срабатывания. Персонажи и Камертон — заглушки. Note B и C — в конце, для сравнения.";
+K.kits.trill.note = "Правка по отзыву: мелких жёлтых искр больше нет (канифольные точки, пыль, золотые искры лечения, салатовые искры haste), горячие ядра и вспышки — от слоновой кости к сирени, искры взрывов — сиреневые; ударные волны тоньше и прозрачнее и не одинаковые: резкий передний край и мягкий хвост, кольцо неровное по яркости, тонкое в начале и шире к концу, задние кольца шире и бледнее; линии стана тоже разной толщины. Внизу — «Твой выбор»: отметь вариант на каждую кнопку, сохраняется само. Язык Трилла утверждён по Note (вариант A): музыка, сыгранная быстро — ноты из глянцевого чёрно-фиолетового хитина с канифольным светом, нотный стан, кольца звука, маленькие взрывы магии; фиолетовый тёплый, горячие тона — канифоль и слоновая кость. То, что он делает с кулдаунами, — цветом статуса (lento #5c7a99 на враге, tempo #b06bff на друге, обычное смешивание); haste — салатовый #c6f36b, щит — слоновая кость с сиренью. Здесь — остальной кит, по два варианта на кнопку (три на ульт); варианты отличаются прежде всего замахом и моментом срабатывания. Персонажи и Камертон — заглушки. Note B и C — в конце, для сравнения.";
 })();

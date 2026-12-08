@@ -15,13 +15,15 @@ const BODY = "#4b2f7a";
 const PAL = { hot: "#fff6ea", yel: "#d9c4ff", main: "#9b5cff", deep: "#4a22a8", dark: "#140a26" };
 // The rosin of his bow and the rose gold of his metal: the hot cores and the sparks.
 const ROSIN = { hot: "#fffaf0", main: "#f3e2a8", deep: "#c98f6b", dark: "#2a1a10" };
+// The hot cores and blooms (e.GR): ivory going to lilac, so nothing round a flash reads as a yellow spark.
+const IVORY = { hot: "#fffaf6", main: "#f1e6fb", deep: "#b896e6", dark: "#24163a" };
 // The statuses the Note puts on (content: statuses.ts, their colours): lento on an enemy, tempo on a friend. What the
 // Note leaves round a body it struck is in the status's colour, so the player reads what happened to its buttons.
 const LENTO = { hot: "#dce7f2", yel: "#8eabc8", main: "#5c7a99", deep: "#2f465f", dark: "#0e1620" };
 const TEMPO = { hot: "#f4e8ff", yel: "#c99bff", main: "#b06bff", deep: "#6a2fc4", dark: "#1a0b30" };
 const PALS = { own: PAL, lento: LENTO, tempo: TEMPO };
 // Particle colours, converted once.
-const RGB = { hot: K.rgb(PAL.hot), main: K.rgb(PAL.main), rosinHot: K.rgb(ROSIN.hot), rosinDeep: K.rgb(ROSIN.deep), dust: K.rgb("#d8c8a6"), dustDeep: K.rgb("#8f7f66"),
+const RGB = { hot: K.rgb(PAL.hot), lilac: K.rgb(PAL.yel), main: K.rgb(PAL.main), rosinHot: K.rgb(ROSIN.hot), rosinDeep: K.rgb(ROSIN.deep), dust: K.rgb("#d8c8a6"), dustDeep: K.rgb("#8f7f66"),
   lentoHot: K.rgb(LENTO.hot), lento: K.rgb(LENTO.main), tempoHot: K.rgb(TEMPO.hot), tempo: K.rgb(TEMPO.main) };
 // 1 until `from`, then easing out to 0 at 1: how everything here fades (no linear cut at the end of a life).
 const tail = (k, from = 0.5) => { const x = clamp01((k - from) / (1 - from)); return 1 - x * x * (3 - 2 * x); };
@@ -102,7 +104,7 @@ void main(){ vec2 q=(vUv-0.5)*2.0; float r2=dot(q,q);
 // floor, where additive light burns to white).
 const RING_FRAG = `uniform float uGain,uSolid; ${PALU} ${VARY} ${NOISE}
 void main(){ vec2 q=(vUv-0.5)*2.0; float r=length(q);
-  float line=exp(-pow((r-0.86)/max(vE,0.01),2.0)); float fill=smoothstep(0.86,0.2,r)*0.08;
+  float line=exp(-pow((r-0.86)/max(vE,0.01),2.0))*(0.6+0.4*noise(vec3(q*2.6,vE*40.0))); float fill=smoothstep(0.86,0.2,r)*0.04;
   float v=(line+fill)*vA;
   if(uSolid>0.5){ gl_FragColor=vec4(mix(uMid,uYel,line*0.5),clamp(line*vA*uGain,0.0,1.0)); }
   else gl_FragColor=vec4(palCol(v*1.2+vT*0.4)*v*uGain,1.0);
@@ -202,12 +204,16 @@ function strip(frag, w, gain, extra = {}, pal = PAL) {
 // lines across the middle (on a wall: the stave printed where the note struck).
 const SOUND_FRAG = `uniform float uK,uA,uN,uGap,uW,uStaff,uRot,uRA; ${PALU} varying vec3 vL; ${NOISE}
 void main(){ vec2 p=vL.xz; float r=length(p); float v=0.0;
+  float ang=atan(p.y,p.x);
   for(int i=0;i<4;i++){ float fi=float(i); if(fi>=uN) break; float rk=uK-fi*uGap; if(rk<=0.01) continue;
-    v+=exp(-pow((r-rk)/uW,2.0))*(1.0-fi*0.22)*smoothstep(1.0,0.8,rk); }
+    float w=uW*(0.55+0.9*rk)*(1.0+fi*0.45); float d=r-rk;
+    float edge=d>0.0?exp(-pow(d/(w*0.45),2.0)):exp(-pow(d/(w*1.5),2.0))*0.55+exp(-pow(d/(w*0.35),2.0))*0.45;
+    float un=0.62+0.38*noise(vec3(cos(ang)*2.2+fi*3.1,sin(ang)*2.2,fi*1.7+uRot));
+    v+=edge*un*(1.0-fi*0.3)*(1.0-0.45*rk)*smoothstep(1.0,0.8,rk); }
   float st=0.0; for(int i=0;i<5;i++){ float y0=(float(i)-2.0)*0.13; st+=exp(-pow((p.y-y0)/0.022,2.0)); }
   st*=smoothstep(0.85,0.2,abs(p.x))*smoothstep(0.45,0.25,abs(p.y))*uStaff;
   v=(v*uRA+st)*uA;
-  gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(v*1.2)*smoothstep(0.02,0.2,v),1.0);
+  gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(min(v,0.8)*1.05)*smoothstep(0.02,0.2,v),1.0);
   ${END}`;
 
 // ---------- the engine: shots, and everything short-lived they leave ----------
@@ -217,7 +223,7 @@ function engine(style) {
   const e = { style };
   // One instanced set per kind of part and per palette; a set with nothing to draw this frame is not drawn at all.
   const glow = (pal, gain = 1.5, order = 6) => quads(BB_VERT, GLOW_FRAG, 128, { gain, order, pal });
-  e.G = glow(PAL); e.GR = glow(ROSIN, 1.6, 7);
+  e.G = glow(PAL); e.GR = glow(IVORY, 1.6, 7);
   e.GS = { own: e.G, lento: glow(LENTO, 1.9), tempo: glow(TEMPO, 1.6) };
   e.RG = Object.fromEntries(Object.entries(PALS).map(([k, pal]) => [k, quads(BB_VERT, RING_FRAG, 64, { gain: k === "own" ? 1.4 : 1.1, order: 5, pal, solid: k !== "own" })]));
   e.ST = quads(AX_VERT, STREAK_FRAG, 64, { gain: 1.6, order: 4 });
@@ -256,7 +262,7 @@ function engine(style) {
   };
   // A ring of sound in the air, facing the camera: from r0 to r1 (m) in life seconds; w its line's width in m.
   e.ring = (p, r0, r1, life, { w = 0.05, a = 0.9, hot = 0.2, delay = 0, ease = easeOut, pal = "own" } = {}) => {
-    p = p.clone(); const set = e.RG[pal];
+    p = p.clone(); const set = e.RG[pal]; w *= 0.5 * rand(0.8, 1.2); a *= 0.62;
     e.live(life, (k) => { const r = r0 + (r1 - r0) * ease(k); set.bb(p, r * 2 / 0.86, a * (k < 0.12 ? 0.4 + 5 * k : tail(k, 0.12) ** 1.2), hot, 0, w / r); }, delay);
   };
   // A glow that blooms and goes.
@@ -266,9 +272,10 @@ function engine(style) {
   };
   // Rings of sound on the floor (takes B and C only; made per use, they are not the chosen take).
   e.floor = (x, z, { r0 = 0.3, r1 = 1.5, n = 1, gap = 0.3, w = 0.09, dur = 0.45, a = 1.2, inward = false, staff = 0 } = {}) => {
+    w *= 0.55 * rand(0.8, 1.2); a *= 0.62 * rand(0.85, 1.1);
     const S = Math.max(r0, r1) + (inward ? gap * n : 0) + 0.4;
-    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: n }, uGap: { value: (inward ? -gap : gap) / S }, uW: { value: w / S }, uStaff: { value: staff }, uRot: { value: 0 }, uRA: { value: 1 } }, { pal: PAL });
-    K.under(m, 0.5); m.position.set(x, 0.05, z); m.scale.setScalar(S);
+    const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: n }, uGap: { value: (inward ? -gap : gap) / S }, uW: { value: w / S }, uStaff: { value: staff }, uRot: { value: rand(0, 9) }, uRA: { value: 1 } }, { pal: PAL });
+    K.under(m, 0.35); m.position.set(x, 0.05, z); m.scale.setScalar(S);
     K.fade(m, dur, (k) => { const u = m.material.uniforms, q = easeOut(k); u.uK.value = (inward ? r1 + (r0 - r1) * q : r0 + (r1 - r0) * q) / S; u.uA.value = a * (k < 0.1 ? k / 0.1 : (1 - (k - 0.1) / 0.9) ** 1.2); });
   };
   // The print on a wall's face where a note struck (n: its outward normal): a ring that runs out in `grow` s and goes,
@@ -284,23 +291,21 @@ function engine(style) {
     e.live(dur, (k) => { const kr = Math.min(1, (k * dur) / grow); u.uK.value = (r0 + (r1 - r0) * easeOut(kr)) / S; u.uRA.value = (1 - kr) ** 0.8;
       u.uA.value = a * (k < 0.08 ? k / 0.08 : tail(k, 0.08) ** 1.2); u.uStaff.value = staff * (k < 0.1 ? k / 0.1 : 1) * (S / 1.2); }, 0, () => prints.give(x));
   };
-  e.motes = (p, o) => K.P.emit(p.x, p.y, p.z, { col: RGB.rosinHot, col2: RGB.rosinDeep, size: 0.14, life: 0.35, drag: 3, ...o });
-  e.dust = (p, n = 10) => K.P.emit(p.x, p.y, p.z, { n, spd: 3, vy: 1.2, up: 0.4, col: RGB.dust, col2: RGB.dustDeep, size: 0.22, life: 0.8, drag: 2.5, grav: 3 });
+  // Motes only in a colour asked for (lilac, slate, lime): the small rosin specks read as yellow sparks, so there are
+  // none, and no dust either.
+  e.motes = (p, o) => { if (o?.col) K.P.emit(p.x, p.y, p.z, { size: 0.14, life: 0.35, drag: 3, ...o }); };
+  e.dust = () => {};
   // Particles at a steady rate (per second, not per frame): the same on any screen's frame rate.
   e.stream = (life, rate, emit, delay = 0) => { let acc = 0; e.live(life, (k, age, dt) => { acc += rate * dt; while (acc >= 1) { acc -= 1; emit(k); } }, delay); };
-  // A small burst of magic where a note strikes: quick sparks streaking out (lilac and rosin) that slow and fade, a
-  // spray of the particle cloud, a few motes that hang and fade, s its scale. Light only, no smoke.
+  // A small burst of magic where a note strikes: quick lilac sparks streaking out that slow and fade and a spray of the
+  // particle cloud, s its scale. Light only, no smoke.
   e.blast = (p, s = 1, away = null) => {
     for (let i = 0; i < Math.round(9 * s); i++) {
       const v = V(rand(-1, 1), rand(-0.4, 1), rand(-1, 1)).normalize().multiplyScalar(rand(5, 9) * s); if (away) v.addScaledVector(away, rand(1, 3));
-      const q = p.clone(), len = rand(0.22, 0.36) * s, life = rand(0.32, 0.48), rosin = Math.random() < 0.4;
-      e.live(life, (k, age, dt) => { v.multiplyScalar(Math.exp(-6 * dt)); q.addScaledVector(v, dt); e.ST.ax(q, v, len * (1 - 0.6 * k), 0.12 * s, tail(k, 0.15) ** 1.5, rosin ? 0.9 : 0.3); });
+      const q = p.clone(), len = rand(0.22, 0.36) * s, life = rand(0.32, 0.48), heat = rand(0.2, 0.5);
+      e.live(life, (k, age, dt) => { v.multiplyScalar(Math.exp(-6 * dt)); q.addScaledVector(v, dt); e.ST.ax(q, v, len * (1 - 0.6 * k), 0.12 * s, tail(k, 0.15) ** 1.5, heat); });
     }
-    K.P.emit(p.x, p.y, p.z, { n: Math.round(18 * s), spd: 7 * s, vy: 0.6, up: 0.5, col: RGB.hot, col2: RGB.main, size: 0.13, life: 0.6, drag: 5 });
-    for (let i = 0; i < Math.round(5 * s); i++) {
-      const q = p.clone().add(V(rand(-0.35, 0.35), rand(-0.2, 0.4), rand(-0.35, 0.35)).multiplyScalar(s)), b = rand(0.7, 1), sz = rand(0.14, 0.22);
-      e.live(rand(0.7, 0.9), (k, age, dt) => { q.y += 0.45 * dt; e.GR.bb(q, sz * (k < 0.15 ? 0.5 + 3.3 * k : 1 - 0.3 * (k - 0.15)), b * tail(k, 0.25), 0.6 * (1 - k)); }, rand(0.02, 0.08));
-    }
+    K.P.emit(p.x, p.y, p.z, { n: Math.round(10 * s), spd: 7 * s, vy: 0.6, up: 0.5, col: RGB.lilac, col2: RGB.main, size: 0.13, life: 0.5, drag: 5 });
   };
   // Along a body, the time the Note moved on its buttons, in the colour of the status: a thin band of the stave round
   // it, sliding down an enemy (lento: its cooldowns weighed down) or up a friend (tempo: hurried along), with motes
