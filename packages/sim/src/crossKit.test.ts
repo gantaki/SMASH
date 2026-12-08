@@ -306,7 +306,7 @@ describe("a mouth that fills while its champion winds something else up", () => 
 });
 
 describe("the shots of one press, a champion's and its Double's", () => {
-  it("a Pincer that a parry turned shoved nobody: the Double's feather behind it still throws", () => {
+  it("a Pincer breaks through a counter (a directed shove): the first feather throws him, the Double's behind it no more", () => {
     const s = scene("feint", "grakk");
     const [f, foe] = s.c as [ChampionUnit, ChampionUnit];
     place(f, 0, -4);
@@ -318,10 +318,11 @@ describe("the shots of one press, a champion's and its Double's", () => {
     s.run(pincer.castTime! - 0.1);
     s.press(1, "q", f.x, f.z);
     const ev = s.run(1);
-    // The first feather was parried…
-    expect(ev.some((e) => e.t === "counter" && e.unit === foe.id)).toBe(true);
-    // …and the second threw him along its own flight, toward Jana.
-    expect(foe.z).toBeLessThan(-1.5);
+    // The first feather broke the counter instead of being answered…
+    expect(ev.some((e) => e.t === "counterBroken" && e.unit === foe.id)).toBe(true);
+    expect(ev.some((e) => e.t === "counter" && e.unit === foe.id)).toBe(false);
+    // …and threw him along its own flight, away from Jana: one press shoves once, so the Double's feather does not throw him back.
+    expect(foe.z).toBeGreaterThan(1.5);
   });
 });
 

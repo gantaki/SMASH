@@ -190,12 +190,12 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
       const carry = speed * left + a.carry.beyond;
       if (t === "orb") {
         // The orb is sent sliding as far, once; it is no catch: the charge goes on for the first body in its way.
-        if (!D.orb && applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz)) shoveOrb(ctx, dx, dz, carry * rules.orbPush.distanceFactor, u);
+        if (!D.orb && applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz, { directed: true })) shoveOrb(ctx, dx, dz, carry * rules.orbPush.distanceFactor, u);
         D.orb = true;
         continue;
       }
       D.hit = true;
-      if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz)) {
+      if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz, { directed: true })) {
         knock(ctx, t, dx, dz, carry, left + a.carry.beyond / speed, u, a.carry.slamStun, a.carry.slamDamage, true);
         ctx.events.push({ t: "dashHit", unit: u.id, target: t.id, abilityId: a.id });
       }
@@ -264,7 +264,7 @@ function shoveAside(ctx: Ctx, u: ChampionUnit, S: NonNullable<ChampionUnit["scur
     if (Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
     shoved.push(id);
     const n = aside(pos.x, pos.z);
-    applyOnHit(ctx, t, shoves.onHit, u, pos.x - n.x, pos.z - n.z);
+    applyOnHit(ctx, t, shoves.onHit, u, pos.x - n.x, pos.z - n.z, { directed: true });
   }
   for (const o of ctx.state.obstacles) {
     if (o.kind !== "crate" || !o.alive || !obstaclePenetration(o, u.x, u.z, u.radius + DASH_PAD)) continue;
@@ -367,7 +367,7 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
     const pos = targetPos(ctx, t);
     if ((t !== "orb" && t.kind === "champion" && t.leap) || Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
     // Thrown the way the ball rolls.
-    if (applyOnHit(ctx, t, a.onHit, u, pos.x - dx, pos.z - dz) && t !== "orb") ctx.events.push({ t: "rollHit", unit: u.id, target: t.id, abilityId: a.id });
+    if (applyOnHit(ctx, t, a.onHit, u, pos.x - dx, pos.z - dz, { directed: true }) && t !== "orb") ctx.events.push({ t: "rollHit", unit: u.id, target: t.id, abilityId: a.id });
     return endRoll(ctx, u);
   }
   // Into his own companion lying as cover: it goes off ahead of the roll, and the roll carries on behind it.
@@ -484,7 +484,7 @@ function heave(ctx: Ctx, u: ChampionUnit): void {
   u.face = Math.atan2(dx, dz);
   ctx.events.push({ t: "heaveThrow", unit: u.id, target: t.id, x: u.x, z: u.z, dx, dz, abilityId: a.id });
   // Thrown out of his hands: it leaves from where he stands, and does not push him back as it goes.
-  if (!applyOnHit(ctx, t, a.onHit, u, t.x - dx, t.z - dz)) return;
+  if (!applyOnHit(ctx, t, a.onHit, u, t.x - dx, t.z - dz, { directed: true })) return;
   const thrown: Forced | null = (t as { forced: Forced | null }).forced;
   if (thrown) thrown.through = u.id;
 }

@@ -578,7 +578,7 @@ export function updateProjectiles(ctx: Ctx): void {
       }
       // A hook that throws over its caster hauls the orb past his side (as it does a crate): only a body is thrown.
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
-      const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, credit ?? owner ?? null, origin.x, origin.z, { noBarbs, shot: true });
+      const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, credit ?? owner ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true });
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
       // An encore that landed on an enemy: its button goes on that cooldown instead of its own.
       if (landed && p.encore?.enemyCooldown !== undefined && owner?.kind === "champion") {

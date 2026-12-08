@@ -328,8 +328,8 @@ export function updateMouth(ctx: Ctx, u: ChampionUnit): void {
   const { state, dt } = ctx;
   if (u.maw) {
     u.maw.time -= dt;
-    // A shove or whatever stops it casting closes the mouth.
-    if (u.maw.time <= 0 || u.forced || blocked(u, "abilities") || abilityOf(u, u.maw.slot)?.kind !== "maw") u.maw = null;
+    // Whatever shuts its abilities (a stun, a silence) closes the mouth; a shove does not (docs/MECHANICS.md "Counters and stances").
+    if (u.maw.time <= 0 || blocked(u, "abilities") || abilityOf(u, u.maw.slot)?.kind !== "maw") u.maw = null;
   }
   const m = u.mouth;
   if (!m || state.phase !== "fight") return;

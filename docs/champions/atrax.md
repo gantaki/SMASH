@@ -56,7 +56,7 @@ through it.
 
 **How he is beaten**: away from walls he has a 6 m leap, a weak strike and a slow; a stake shows where he means to
 fight, and 50 HP of shots break it; a stun knocks him off a perch with nothing to show for it; an arena of crates and
-barriers has fewer walls than it looks; a ground strike goes through the Backflip; the heavy strike is announced 0.3 s;
+barriers has fewer walls than it looks; a ground strike goes through the Backflip, and a directed shove breaks it; the heavy strike is announced 0.3 s;
 a Frenzy into an escape kept back is 100 energy for 3 s of a man with no leap who cannot see a zone, a mine or a
 telegraph under his feet.
 
@@ -77,10 +77,15 @@ telegraph under his feet.
 ## Look
 
 Portrait and select tile in `assets/art/portraits/latch.webp` and `assets/art/tiles/latch.webp`; painted ability
-icons in `assets/art/abilities/`. The model is a placeholder built in code after the portrait: a wiry man in a hood
-and mantle of tawny fur with soot-black bands, a bone mask with a jumping spider's eyes, bone hooks on his forearms
-(a Tripo body is in `art-source/characters/latch/`, not in the game yet). To animate on the real model: the quick
-strike alternates the hands; the heavy one raises both arms crossed, then tears them down and apart. The stake is
-iron with spider eyes engraved on its top (a mark, not a face). In a Frenzy his own screen goes red-black but for a dim 2 m round him and smoking wall
-contours within 8.5 m; the hunted burn red wherever they are; no telegraph is shown (`render/FrenzySight.ts`).
-No effects, sounds or voice of his own (borrowed sounds).
+icons in `assets/art/abilities/`. His model (`assets/characters/latch.glb`, December 2026) is a Tripo body made after
+the portrait (`tripo_rig.py`, [ADR 0040](../adr/0040-tripo-bodies-hand-keyed-clips.md)): a wiry man in a hood and mantle of tawny fur
+with soot-black bands, a bone mask with a jumping spider's eyes, bone hooks on his forearms. Idle, walk, run and
+flinch are carried over from Grakk's build; every button's clip is keyed by hand (`key_clips.py`): the quick Fang
+alternates the hands (`fang_r`, `fang_l`), the heavy one (`fang_heavy`) raises both arms crossed, then tears them down
+and apart; the Backflip holds a guard and vaults in a tucked somersault; on a perch he crouches on the wall's top
+(`perch`, in place of the idle). The placeholder built in code (`buildLatch` in `render/Units.ts`) is drawn while the
+model loads. The stake is iron with spider eyes engraved on its top (a mark, not a face). In a Frenzy his own screen
+goes red-black but for a dim 2 m round him and smoking wall contours within 8.5 m; the hunted burn red wherever they
+are; no telegraph is shown (`render/FrenzySight.ts`). Code effects of his own in silk (`render/vfx/latch/`): the
+Fang is the owner's pick from the preview, take A (6 December 2026); the rest are code placeholders, to be made again
+in BoneGyre. No sounds or voice of his own (borrowed sounds).

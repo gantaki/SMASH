@@ -3,12 +3,13 @@
 // over its data channels on UDP when they are open, and over the WebSocket when they are not.
 //
 // A dropped connection does not end the player's part (ADR 0055): its seat in the room and in the match is held for
-// RESUME_GRACE_MS, and a new connection that shows the player's secret token (`resume`) takes it back. Every drop,
+// RESUME_GRACE_MS, the match paused meanwhile, and a new connection that shows the player's secret token (`resume`)
+// takes it back. Every drop,
 // return and seat given up is logged with what is known of why (the close code, the heartbeat, the client's report).
 //
 // Transport-free: a player's socket and peer come in as interfaces, so the tests drive it without a network.
 
-import { sanitizeChatPacket, chatReaches, createChatLimiter, decode, PROTOCOL_VERSION, RESUME_GRACE_MS, sanitizePlayerName } from "@smash/protocol";
+import { CLOSE_TAKEN_OVER, sanitizeChatPacket, chatReaches, createChatLimiter, decode, PROTOCOL_VERSION, RESUME_GRACE_MS, sanitizePlayerName } from "@smash/protocol";
 import type { ClientMessage, DropReport, PlayerId, ServerErrorCode, ServerMessage } from "@smash/protocol";
 import type { GameSnapshot } from "@smash/netcode";
 import { ServerMatch, type MatchPlayerLink } from "./match.ts";
@@ -20,7 +21,8 @@ export interface PlayerSocket {
   send(text: string): void;
   /** Bytes handed to the socket and not yet sent. */
   bufferedAmount(): number;
-  close(): void;
+  /** `code`: the close code the client sees (CLOSE_TAKEN_OVER for a connection whose seat went to a newer one). */
+  close(code?: number): void;
 }
 
 /** How a player's WebSocket closed, as far as the server can tell (index.ts). */
@@ -135,6 +137,10 @@ class Player implements MatchPlayerLink {
 
   sendGo(matchId: number): void {
     this.send({ t: "go", matchId });
+  }
+
+  sendHold(matchId: number, held: boolean): void {
+    this.send({ t: "hold", matchId, held });
   }
 }
 
@@ -385,8 +391,10 @@ export class GameServer {
     if (fresh.greeted) return this.error(fresh, "bad_message", "Resume on a new connection");
     const report = cleanReport(msg.report);
     const target = typeof msg.token === "string" ? this.byToken.get(msg.token) : undefined;
-    if (!target || target === fresh || !target.greeted) {
-      this.log("resume_failed", { report });
+    // A token from another tab takes only a seat whose player is away, never one still playing.
+    const busy = msg.ifAway === true && target?.socket !== null && target?.socket !== undefined;
+    if (!target || target === fresh || !target.greeted || busy) {
+      this.log("resume_failed", { report, busy });
       return this.error(fresh, "resume_failed", "That seat is no longer held");
     }
     // The connection's own player goes: it never said hello, so it holds nothing.
@@ -403,7 +411,7 @@ export class GameServer {
     target.peer?.close();
     target.peer = null;
     conn.player = target;
-    if (old && old !== conn.socket) old.close();
+    if (old && old !== conn.socket) old.close(CLOSE_TAKEN_OVER);
     this.returns.resumed++;
     target.send({ t: "resumed", playerId: target.id });
     this.openPeer(target);
@@ -492,8 +500,8 @@ export class GameServer {
   }
 
   /**
-   * A player's connection closed. In a room, its seat is held for RESUME_GRACE_MS (its match goes on, its champion
-   * standing still) and the others are told; out of one, the player is gone.
+   * A player's connection closed. In a room, its seat is held for RESUME_GRACE_MS (its match paused meanwhile,
+   * `ServerMatch.updateHold`) and the others are told; out of one, the player is gone.
    */
   private dropped(player: Player, info: CloseInfo): void {
     if (!this.players.has(player.id) || !player.socket) return;

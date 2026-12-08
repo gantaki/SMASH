@@ -71,6 +71,14 @@ export interface HurtOptions {
   /** A shot (updateProjectiles): an open maw swallows shots by its own rule, before they land (mouth.ts). */
   shot?: boolean;
   /**
+   * The blow comes at the target from its dealer along a line (a shot, a cone or a strike in front, a charge, a roll,
+   * a slide, a throw), not out of an area round a point (a nova, a burst, a blast). Its shove then breaks through a
+   * counter stance (`pierces`, set by applyOnHit): docs/MECHANICS.md "Counters and stances".
+   */
+  directed?: boolean;
+  /** A directed blow that shoves (applyOnHit): a counter or a fake-out it meets is broken, and the blow lands whole. */
+  pierces?: boolean;
+  /**
    * It reaches a unit that is inside another (UnitBase.inside): what a Big Gulp does to those it holds, a blow passed
    * on to a rider. Anything else finds nobody there.
    */
@@ -226,7 +234,10 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Invulnerable (or braced): nothing gets through.
   if (isInvulnerable(target)) return false;
 
-  // A fake-out turns what a parry turns: the blow lands on a double, and the champion was somewhere else.
+  // A directed shove breaks through a counter stance (a counter, a fake-out): the stance is gone, the blow lands whole.
+  if (opts.pierces && !dot && !opts.ground && source && source !== target && (target.fakeOut || hasStatus(target, "counter"))) breakCounter(ctx, target, source);
+
+  // A fake-out turns what a counter turns: the blow lands on a double, and the champion was somewhere else.
   if (target.fakeOut && !dot && !opts.ground && source && source !== target) {
     fakeOutHit(ctx, target, source);
     return false;
@@ -235,7 +246,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // An open maw swallows a direct blow from in front that is not a shot (shots: mouth.ts mawCatch).
   if (!dot && !opts.ground && !opts.shot && source && source.team !== target.team && mawTurns(ctx, target, source, opts.from)) return false;
 
-  // A ground strike comes from below: no stance turns it, a parry included.
+  // A ground strike comes from below: no stance turns it, a counter included (and it stays up: what it carries lands).
   if (hasStatus(target, "counter") && !dot && !opts.ground && source && source !== target) {
     counterHit(ctx, target, source);
     return false;
@@ -297,6 +308,13 @@ export function breakVeil(ctx: Ctx, u: ChampionUnit, loseAmbush: boolean): void 
   removeStatus(ctx, u, "veil", "broken");
   if (loseAmbush) removeStatus(ctx, u, "empowered", "broken");
   ctx.events.push({ t: "unveil", unit: u.id });
+}
+
+/** A counter stance (a counter, a fake-out) broken through by a directed shove: over, with nothing turned or answered. */
+function breakCounter(ctx: Ctx, t: ChampionUnit, source: Unit): void {
+  t.fakeOut = null;
+  removeStatus(ctx, t, "counter", "broken");
+  ctx.events.push({ t: "counterBroken", unit: t.id, attacker: source.id });
 }
 
 function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
@@ -719,7 +737,9 @@ export function shoveDistance(k: NonNullable<OnHit["knockback"]>, far: number): 
  */
 export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions = {}): boolean {
   if (target !== "orb" && target.kind === "companion" && isEffigy(target)) return hitEffigy(ctx, target, onHit, source, ox, oz, opts);
-  if (!hurt(ctx, target, onHit.damage, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
+  // A directed blow that shoves breaks through a counter stance (HurtOptions.directed).
+  const pierces = !!opts.directed && !!onHit.knockback;
+  if (!hurt(ctx, target, onHit.damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
     // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in.
     const orb = ctx.state.orb;

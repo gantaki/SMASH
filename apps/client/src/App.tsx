@@ -237,6 +237,14 @@ export function App() {
     game.current?.setPing(online.pingMs);
   }, [online.pingMs, run]);
 
+  // A player's connection lost: the server pauses the match (ADR 0055), and so does ours while it is being taken back.
+  // Read through a ref by a game made later (a page that comes back into its match builds the game after the news).
+  const netHold = useRef(false);
+  netHold.current = online.held || online.reconnecting;
+  useEffect(() => {
+    game.current?.setNetHold(netHold.current);
+  }, [online.held, online.reconnecting, run]);
+
   useEffect(() => {
     online.setPingListener((ms) => game.current?.setPing(ms));
     return () => online.setPingListener(null);
@@ -303,6 +311,7 @@ export function App() {
       const made = build();
       g = made;
       made.setPing(online.pingMs);
+      made.setNetHold(netHold.current);
       // Read before anything is applied: every command reports the new match's stats, which would overwrite it.
       const free = freeRange.current;
       game.current = made;
@@ -442,7 +451,7 @@ export function App() {
       {screen !== "menu" && load.gone && <Chat lines={chat} enabled={!paused && !(isOnlineMatch && opponentLeft)} teamChannel={hasTeamMate} onSend={sendChat} />}
 
       {screen === "game" && isOnlineMatch && !opponentLeft && (
-        <NetBanner reconnecting={online.reconnecting} awayUntil={online.opponent?.awayUntil} coop={coop} />
+        <NetBanner reconnecting={online.reconnecting} held={online.held} awayUntil={online.opponent?.awayUntil} coop={coop} />
       )}
 
       {loading && <LoadingScreen champion={champion} audio={audio} warmup={warmup} onReveal={reveal} onDone={endLoading} />}

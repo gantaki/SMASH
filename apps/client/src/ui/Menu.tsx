@@ -241,6 +241,21 @@ export function Menu(p: Props) {
         </section>
 
         <section className="playbar" aria-label={t("Game mode")}>
+          {/* A match this browser left without leaving it (a tab closed, ADR 0055): the server still holds the seat. */}
+          {p.online.returnSeat && !p.online.code && (
+            <div className="return-match">
+              <span>{t("Your match in room {{code}} is waiting for you", { code: p.online.returnSeat.code })}</span>
+              <button
+                className="go"
+                onClick={() => {
+                  if (p.mode !== "online") p.onMode("online");
+                  p.online.returnToMatch();
+                }}
+              >
+                {t("Return to the match")}
+              </button>
+            </div>
+          )}
           <div className="modes">
             {MODES.map((m) => (
               <button key={m.id} className="mode" aria-pressed={p.mode === m.id} onClick={() => p.onMode(m.id)}>

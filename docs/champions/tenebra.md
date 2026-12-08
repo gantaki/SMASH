@@ -51,7 +51,7 @@ for the next drop of wax. The Jinx leaves the candle alone: its price is the ene
 - **Drip keeps ×0.2 of the walk**, past the rule for a 10-damage basic shot (`WALK_EXCEPTIONS` in `content.test.ts`).
 
 How she is beaten: get on top of her once the Melt is spent (her seal holds her in place, hurts nobody and only lights
-a candle; a ground strike goes under it); cleanse the candle (Tala's Overwind); kill the Votives (30 HP) or simply
+a candle; a ground strike goes under it, and a directed shove breaks it); cleanse the candle (Tala's Overwind); kill the Votives (30 HP) or simply
 stand still in their circle for 3 s; under a jinx press nothing but the basic attack for 1.5 s, or spend a cheap button on it; walk
 more than 6 m from the effigy, or break it (50 HP).
 
