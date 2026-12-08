@@ -56,7 +56,7 @@ through it.
 
 **How he is beaten**: away from walls he has a 6 m leap, a weak strike and a slow; a stake shows where he means to
 fight, and 50 HP of shots break it; a stun knocks him off a perch with nothing to show for it; an arena of crates and
-barriers has fewer walls than it looks; a ground strike goes through the Backflip; the heavy strike is announced 0.3 s;
+barriers has fewer walls than it looks; a ground strike goes through the Backflip, and a directed shove breaks it; the heavy strike is announced 0.3 s;
 a Frenzy into an escape kept back is 100 energy for 3 s of a man with no leap who cannot see a zone, a mine or a
 telegraph under his feet.
 

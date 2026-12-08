@@ -4,6 +4,7 @@
 
 import type { GameSnapshot } from "@smash/netcode";
 import {
+  CLOSE_TAKEN_OVER,
   PLAY_PATH,
   PROTOCOL_VERSION,
   SERVER_CHANNELS,
@@ -15,7 +16,7 @@ import {
   type ServerMessage,
 } from "@smash/protocol";
 import type { MatchLink, NetCounters } from "./p2p.ts";
-import { ATTEMPT_TIMEOUT_MS, CLIENT_CLOSE, SilenceWatch, reconnectDelay, withinGrace } from "./reconnect.ts";
+import { ATTEMPT_TIMEOUT_MS, CLIENT_CLOSE, RESUME_ASK_AGAIN_MS, SilenceWatch, reconnectDelay, withinGrace } from "./reconnect.ts";
 
 /** The game server of the production build: the Fly.io app `smash-chr4pg` (fly.toml). */
 export const HOSTED_GAME_SERVER = "wss://smash-chr4pg.fly.dev" + PLAY_PATH;
@@ -60,15 +61,25 @@ export interface ServerConnectionEvents {
   reconnecting(): void;
   /** Anything about the room (room, left, matchStart, chat, error). */
   message(msg: ServerMessage): void;
-  /** The connection is gone for good (the server went away, the seat could not be taken back, or we left). */
-  closed(): void;
+  /**
+   * The connection is gone for good (the server went away, or the seat could not be taken back). `takenOver`: another
+   * page took the seat (it plays the match now), so this one must not take it back.
+   */
+  closed(takenOver: boolean): void;
   /** A round trip measured, in milliseconds. */
   ping(ms: number): void;
 }
 
 export interface ServerConnectionOptions {
-  /** Come back as the player of this token (kept by a page loaded again) instead of saying hello as a new one. */
-  resumeToken?: string;
+  /**
+   * Come back as the player of this token (kept in storage: a page loaded again, a tab closed and opened again, or the
+   * menu's "Return to the match") instead of saying hello as a new one. It takes the seat only if its player is away,
+   * never from a page still playing (a tab duplicated copies the token). `otherTab`: the token was kept by another tab
+   * (else it is this tab's own, whose old socket may not be closed on the server yet: asked once more, a second later).
+   * `fallback`: refused, the connection says hello as a new player (it joins the room afresh); without it, the refusal
+   * is a `resume_failed` error and nothing more.
+   */
+  resume?: { token: string; otherTab: boolean; fallback: boolean };
   /** Whether the player holds a seat (it is in a room): a lost connection is then taken back, else just closed. */
   holdsSeat(): boolean;
   /** The match the page has, 0 for none: said when the seat is taken back. */
@@ -97,7 +108,8 @@ export class ServerConnection {
   /** The seat's token: from the first welcome, or the one kept by a page loaded again. */
   private seatToken: string | null = null;
   /** The token this connection is taking a seat back with, while it does. */
-  private resuming: { token: string; fromStorage: boolean } | null = null;
+  private resuming: { token: string; fromStorage: boolean; askedAgain?: boolean } | null = null;
+  private resumeTimer = 0;
   /** The id and token the server gave this socket in its welcome: this page's own if a resume from storage is refused. */
   private freshId = "";
   private freshToken: string | null = null;
@@ -136,9 +148,10 @@ export class ServerConnection {
     private readonly on: ServerConnectionEvents,
     private readonly opts: ServerConnectionOptions,
   ) {
-    if (opts.resumeToken) {
-      this.seatToken = opts.resumeToken;
-      this.resuming = { token: opts.resumeToken, fromStorage: true };
+    if (opts.resume) {
+      this.seatToken = opts.resume.token;
+      // This tab's own seat: its old page's socket may still be open on the server, so it is asked again once.
+      this.resuming = { token: opts.resume.token, fromStorage: true, askedAgain: opts.resume.otherTab };
       this.report = { reloaded: true };
     }
     this.hiddenSince = document.hidden ? performance.now() : null;
@@ -208,9 +221,12 @@ export class ServerConnection {
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) ws.close(CLIENT_CLOSE.silent);
     }
     window.clearTimeout(this.attemptTimer);
+    window.clearTimeout(this.resumeTimer);
     this.stopPing();
     this.closePeer();
     if (this.phase === "closed") return;
+    // A newer page has the seat now: taking it back would take it from that page, and that page from this one.
+    if (code === CLOSE_TAKEN_OVER) return this.shutdown(true, 1000, true);
     if (this.phase === "open" && this.seatToken && this.opts.holdsSeat()) {
       const now = performance.now();
       this.phase = "reconnecting";
@@ -251,10 +267,24 @@ export class ServerConnection {
     if (this.watch.check(performance.now(), !document.hidden)) this.socketLost(CLIENT_CLOSE.silent);
   }
 
-  private shutdown(notify: boolean, code = 1000): void {
+  /** Asks for the seat back. From storage only if its player is away: never from a page still playing it. */
+  private askResume(): void {
+    if (!this.resuming || this.phase === "closed") return;
+    this.sendRaw({
+      t: "resume",
+      version: PROTOCOL_VERSION,
+      token: this.resuming.token,
+      matchId: this.opts.matchId(),
+      report: this.report,
+      ...(this.resuming.fromStorage ? { ifAway: true } : {}),
+    });
+  }
+
+  private shutdown(notify: boolean, code = 1000, takenOver = false): void {
     if (this.phase === "closed") return;
     this.phase = "closed";
     window.clearInterval(this.watchTimer);
+    window.clearTimeout(this.resumeTimer);
     window.clearTimeout(this.retryTimer);
     window.clearTimeout(this.attemptTimer);
     document.removeEventListener("visibilitychange", this.onVisibility);
@@ -270,7 +300,7 @@ export class ServerConnection {
     this.closePeer();
     this.control.clear();
     this.snaps.clear();
-    if (notify) this.on.closed();
+    if (notify) this.on.closed(takenOver);
   }
 
   private closePeer(): void {
@@ -286,10 +316,7 @@ export class ServerConnection {
       case "welcome":
         this.freshId = msg.playerId;
         this.freshToken = typeof msg.token === "string" ? msg.token : null;
-        if (this.resuming) {
-          this.sendRaw({ t: "resume", version: PROTOCOL_VERSION, token: this.resuming.token, matchId: this.opts.matchId(), report: this.report });
-          return;
-        }
+        if (this.resuming) return this.askResume();
         this.seatToken = this.freshToken;
         return this.greet();
       case "resumed":
@@ -305,12 +332,22 @@ export class ServerConnection {
         return;
       case "error":
         if (msg.code === "resume_failed" && this.resuming) {
-          const fromStorage = this.resuming.fromStorage;
+          const resuming = this.resuming;
+          if (resuming.fromStorage && !resuming.askedAgain) {
+            resuming.askedAgain = true;
+            this.resumeTimer = window.setTimeout(() => this.askResume(), RESUME_ASK_AGAIN_MS);
+            return;
+          }
           this.resuming = null;
-          // A page loaded again whose seat is gone carries on as a new player (it joins its room afresh)…
-          if (fromStorage) {
-            this.seatToken = this.freshToken;
-            return this.greet();
+          if (resuming.fromStorage) {
+            // A page loaded again whose seat is gone carries on as a new player (it joins its room afresh); the menu's
+            // return is told it was refused (and forgets the seat: `token` is still the refused one).
+            if (this.opts.resume?.fallback) {
+              this.seatToken = this.freshToken;
+              return this.greet();
+            }
+            this.on.message(msg);
+            return;
           }
           // …a connection lost in a room whose seat is gone has nothing to come back to.
           return this.shutdown(true);

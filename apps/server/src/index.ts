@@ -228,7 +228,7 @@ playWss.on("connection", (ws) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(text);
     },
     bufferedAmount: () => ws.bufferedAmount,
-    close: () => ws.close(),
+    close: (code) => ws.close(code ?? 1000),
   });
   ws.on("message", (data, isBinary) => {
     if (!isBinary) player.receive(String(data));

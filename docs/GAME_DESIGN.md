@@ -304,6 +304,11 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
 - **Every wind-up shows on the caster**: a cast bar under the health bar (not for the basic attack), a charge glow on the
   weapon, the ability's slot lit.
+- **A counter shows on the model**: while a champion stands in one, its body wears a see-through shell, a rim in the
+  COUNTER colour (the same for every counter, so it reads at a glance) with a fill and a slow pattern in the champion's
+  own palette. It flashes when it answers a blow and goes out when a directed shove breaks it. A stance that holds (a
+  bristle, a veil) is not a counter and keeps its own tag and drawing ([`MECHANICS.md`](MECHANICS.md) "Counters and
+  stances"). A Fake Out's shell is seen by its own team only, as the stance is.
 - **The dock's buttons are drawn in named layers**, so the key, the energy plates and the EX mark always read on top
   (CLAUDE.md, `.slot` in `styles.css`, `hudLayers.test.ts`).
 - **A second press is shown while it is open** (Atrax's second leap, Tenebra's Melt cut short): the button's icon hangs
@@ -709,7 +714,7 @@ The current state is in [`README.md`](../README.md) (Status).
 |---|---|---|---|
 | **M0** Skeleton | Monorepo, typed content, lobby server, client with a static arena, CI, Vitest, architecture guards | `pnpm check` and `pnpm dev` work; two tabs meet in a lobby by link | Done |
 | **M1** Sim port | Prototype rules in `packages/sim` with tests; the client renders it; offline against bots; training range; sounds; wind-ups; sudden death | The prototype's feel reproduced; bot-vs-bot matches finish without errors | Done |
-| **M2** Online | Rooms by link on an authoritative server, prediction, reconciliation, interpolation ([ADR 0051](adr/0051-authoritative-server.md)) | Two people in different places play a full match and it feels responsive | In: create or join `/r/CODE`, the server runs the sim, each player predicts its own champion; rematch, ping, chat; a dropped connection comes back to its seat within 30 s ([ADR 0055](adr/0055-reconnect-to-a-held-seat.md)) |
+| **M2** Online | Rooms by link on an authoritative server, prediction, reconciliation, interpolation ([ADR 0051](adr/0051-authoritative-server.md)) | Two people in different places play a full match and it feels responsive | In: create or join `/r/CODE`, the server runs the sim, each player predicts its own champion; rematch, ping, chat; a dropped connection pauses the match and comes back to its seat within 30 s ([ADR 0055](adr/0055-reconnect-to-a-held-seat.md)) |
 | **M3** Real assets | 3D characters, an animation state machine, Spine and code effects | Champions fully animated with final-style effects | In progress: eight champions with art, two first drafts with animated models |
 | **M4** Teams and lobby | 2v2 and 3v3, lobby, menus, reconnect | 3v3 with friends and bots | In progress: 2v2 with bots offline and online, menus, reconnect on the server ([ADR 0055](adr/0055-reconnect-to-a-held-seat.md)); 3v3 to come |
 | **M5** Content and polish | More champions, sound, settings, an optional desktop build | — | In progress: fifteen champions, five arenas, voice lines, an announcer, settings, two interface languages |
