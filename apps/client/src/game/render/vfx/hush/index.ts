@@ -218,9 +218,7 @@ class HushFx implements ChampionFx {
         const blind = a?.kind === "blink" ? a.departure?.status.find((s) => s.id === "blind")?.duration : undefined;
         // Where she left from it is always drawn (she was there to be seen). Where she lands (the puff at her feet now)
         // only where the viewer sees it: the cloud is no danger once it has blinded, and would give her away in the fog.
-        const me = unit(e.unit);
-        const landing = !!me && Math.hypot(me.x - e.x, me.z - e.z) < 0.01;
-        if (landing && !c.seen(e.unit, e.x, e.z)) break;
+        if (e.landing && !c.seen(e.unit, e.x, e.z)) break;
         this.flit.puff(e.x, e.z, e.radius, blind ?? 2, l.p, l.d);
         break;
       }

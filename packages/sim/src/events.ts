@@ -135,7 +135,7 @@ export type SimEvent =
   /** A heal cloud's tick: allied champions inside healed (GroundAoeAbility.allies.over). */
   | { t: "healCloudTick"; id: number; x: number; z: number; radius: number; abilityId: string }
   /** A puff of dust where a champion blinked from, or landed (BlinkAbility.departure). */
-  | { t: "puff"; unit: number; x: number; z: number; radius: number; abilityId: string }
+  | { t: "puff"; unit: number; x: number; z: number; radius: number; abilityId: string; landing?: boolean }
   /** A lantern began to hang and shine where it was sent (the `lantern` command). */
   | { t: "companionLantern"; unit: number; x: number; z: number; radius: number; duration: number }
   /** A hanging lantern was blown on by its owner along (dx, dz) (ConeAbility.blowsCompanion). */

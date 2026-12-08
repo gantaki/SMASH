@@ -377,7 +377,7 @@ describe("Flit: a blink that leaves dust behind", () => {
     const ev = s.run((flit.castTime ?? 0) + 0.1);
     expect(s.a.x).toBeCloseTo(-8, 0);
     expect(hasStatus(s.b, "blind")).toBe(true);
-    expect(of(ev, "puff")).toHaveLength(2);
+    expect(of(ev, "puff").map((e) => !!e.landing)).toEqual([false, true]);
     expect(of(ev, "damage")).toEqual([]);
   });
 

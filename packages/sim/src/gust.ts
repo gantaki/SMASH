@@ -43,11 +43,17 @@ export function updateGusts(ctx: Ctx): void {
     const a = abilityById(g.abilityId);
     const status = a?.kind === "gust" ? a.status : undefined;
     for (const t of enemiesOf(state, g.team)) {
-      if (!movable(t) || isAirborne(state, t) || liesAsCover(t)) continue;
+      if (isAirborne(state, t) || liesAsCover(t)) continue;
       const dx = t.x - owner.x;
       const dz = t.z - owner.z;
       const d = Math.hypot(dx, dz);
       if (d >= g.radius + t.radius * rules.areaBodyFactor) continue;
+      // Caught in the wind: weakened once, whether or not it can be moved (a perched or hovering champion is not).
+      if (status && t.kind === "champion" && !g.touched.includes(t.id)) {
+        g.touched.push(t.id);
+        applyStatuses(ctx, t, status, { source: owner });
+      }
+      if (!movable(t)) continue;
       // Straight away from her; right on top of her, along where she faces.
       const nx = d > GUST_CORE ? dx / d : Math.sin(owner.face);
       const nz = d > GUST_CORE ? dz / d : Math.cos(owner.face);
@@ -55,10 +61,6 @@ export function updateGusts(ctx: Ctx): void {
       const move = Math.min(g.radius + t.radius * rules.areaBodyFactor - d, g.speed * displacementFactor(t) * dt);
       t.x += nx * move;
       t.z += nz * move;
-      if (status && t.kind === "champion" && !g.touched.includes(t.id)) {
-        g.touched.push(t.id);
-        applyStatuses(ctx, t, status, { source: owner });
-      }
     }
   }
 }

@@ -710,3 +710,36 @@ describe("a hook or a line through Senba's gate pair (an ally's or an enemy's al
     expect(dist(t.c[2]!, pair.b)).toBeLessThan(1);
   });
 });
+
+describe("Phalena's wind and a champion in the middle of another kit's action", () => {
+  const wingbeat = hush.abilities.q!;
+  if (wingbeat.kind !== "gust") throw new Error("A kit changed shape: this test is written for Wingbeat, a wind round its caster");
+
+  it("Wingbeat does not blow a perched Atrax off his wall: up there he is off the ground, out of the wind", () => {
+    const s = scene("latch", "hush");
+    const [, p] = s.c as [ChampionUnit, ChampionUnit];
+    place(p, -12, 8);
+    const l = perchOnWall(s, 0);
+    const at = { x: l.x, z: l.z };
+    place(p, l.x - 1.5, l.z);
+    p.face = Math.PI / 2;
+    s.press(1, "q", l.x, l.z);
+    s.run((wingbeat.castTime ?? 0) + 0.5);
+    expect(l.perch).not.toBeNull();
+    expect(hasStatus(l, "perch")).toBe(true);
+    expect(Math.hypot(l.x - at.x, l.z - at.z)).toBeLessThan(0.05);
+    expect(hasStatus(l, "weaken")).toBe(false);
+  });
+
+  it("an unstoppable champion in the wind stands where he stood, but is weakened all the same", () => {
+    const s = scene("latch", "hush");
+    const [l, p] = s.c as [ChampionUnit, ChampionUnit];
+    place(l, 1.5, 0);
+    place(p, 0, 0);
+    applyStatuses(ctxOf(s.state), l, [{ id: "unstoppable", duration: 3 }], { source: l });
+    s.press(1, "q", 1.5, 0);
+    s.run((wingbeat.castTime ?? 0) + 0.5);
+    expect(l.x).toBeCloseTo(1.5, 1);
+    expect(hasStatus(l, "weaken")).toBe(true);
+  });
+});

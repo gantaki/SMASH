@@ -519,12 +519,12 @@ function takeOff(ctx: Ctx, u: ChampionUnit, spec: NonNullable<AbilityOf<"leap">[
  * A blink's puff where the caster stands now (BlinkAbility.departure): not a hit (nothing to counter, nothing to give
  * it away), only what it leaves on the enemies inside.
  */
-function blinkPuff(ctx: Ctx, u: ChampionUnit, a: BlinkAbility, puff: NonNullable<BlinkAbility["departure"]>): void {
+function blinkPuff(ctx: Ctx, u: ChampionUnit, a: BlinkAbility, puff: NonNullable<BlinkAbility["departure"]>, landing = false): void {
   const { radius, status } = puff;
   for (const t of enemiesOf(ctx.state, u.team)) {
     if (Math.hypot(t.x - u.x, t.z - u.z) < radius + t.radius * rules.areaBodyFactor) applyStatuses(ctx, t, status, { source: u });
   }
-  ctx.events.push({ t: "puff", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
+  ctx.events.push({ t: "puff", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id, ...(landing ? { landing } : {}) });
 }
 
 const behaviors: { [K in AbilityKind]: Behavior<K> } = {
@@ -670,7 +670,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // Beside her companion's gate: should she come down in a ring after all, she steps out of it before it takes her.
     if (p.folded) u.inPortal = true;
     // The same puff where she lands (BlinkAbility.departure.atArrival).
-    if (a.departure?.atArrival) blinkPuff(ctx, u, a, a.departure);
+    if (a.departure?.atArrival) blinkPuff(ctx, u, a, a.departure, true);
     if (a.arrival) {
       // She arrives in a blast: everyone around the point is thrown away from it.
       const { radius, onHit, cratePush } = a.arrival;
