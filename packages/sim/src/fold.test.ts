@@ -2,7 +2,7 @@
 // champion and timed), a blink that goes to the Crane, a fold in the air that swallows shots and gives them back, a
 // polymorph that a set amount of damage breaks, and a crease that puts enemies at their mirror image.
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, crane, fold, haul, latch, playableChampions, rules, type Ability, type AbilitySlot } from "@smash/content";
+import { ABILITY_SLOTS, crane, fold, playableChampions, rules, type Ability, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, gateOf, hasStatus, immaterialPhase, isImmaterial, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { botInput } from "./bot.ts";
 import { applyOnHit, hurt } from "./combat.ts";
@@ -262,35 +262,6 @@ describe("the Crane's gate pair", () => {
       expect(ally.hp, label).toBe(hp.ally);
       for (const u of s.state.units) expect(Number.isFinite(u.x) && Number.isFinite(u.z), label).toBe(true);
     }
-  });
-
-  it("drags what an ally's hook caught back the way it came, and reels an ally's line the same way: each stops short", () => {
-    const harpoon = haul.abilities.secondary!;
-    const dragline = latch.abilities.secondary!;
-    if (harpoon.kind !== "projectile" || !harpoon.onHit.pull || dragline.kind !== "projectile" || !dragline.tether) throw new Error("a hook that drags and a line that reels");
-    // Rosmar behind her ring, the enemy past the Crane's: dragged to him through the pair, not 12 m past it into him.
-    const s = scene("grakk", "haul");
-    const gate = openGates(s, -6, 4.5, 2, 4.5, { x: -3, z: 10 });
-    place(s.ally!, -9, 4.5);
-    place(s.b, gate.a.x + 3, 4.5);
-    s.press(2, "secondary", gate.b.x, 4.5);
-    const ev = s.run(1.5);
-    expect(of(ev, "portal").some((e) => e.unit === s.b.id)).toBe(true);
-    expect(s.ally!.x).toBeCloseTo(-9);
-    expect(dist(s.b, s.ally!)).toBeCloseTo(harpoon.onHit.pull.stopDistance, 1);
-    // Atrax's Dragline the same way: he is reeled through her ring and out of the Crane's, and lands short of the enemy.
-    const t = scene("grakk", "latch");
-    const pair = openGates(t, -6, 4.5, 2, 4.5, { x: -3, z: 10 });
-    place(t.ally!, -9, 4.5);
-    place(t.b, pair.a.x + 3, 4.5);
-    const at = { x: t.b.x, z: t.b.z };
-    t.press(2, "secondary", pair.b.x, 4.5);
-    const reel = t.run(1.5);
-    expect(of(reel, "portal").some((e) => e.unit === t.ally!.id)).toBe(true);
-    expect(t.ally!.x).toBeLessThan(at.x);
-    expect(dist(t.ally!, at)).toBeLessThan(dragline.tether.stopDistance + 0.3);
-    // The enemy was not run over and shoved on.
-    expect(dist(t.b, at)).toBeLessThan(0.3);
   });
 
   it("is passed over by a leap, and the Crane itself flies over its own ring", () => {

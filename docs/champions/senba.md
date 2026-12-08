@@ -33,8 +33,9 @@ arm's length: one shove, no blast around her, 185 health.
   pulled or carried; a dash, a charge, a roll or a scurry, which go on from the other ring), crates, and the
   projectiles of both teams. It comes out of the other ring with the same offset from its middle and the same
   velocity. A shot that went through keeps its shooter on the far side of the pair: what it drags back to him (a
-  hook's pull) or reels him in to (a line) goes back through the same gates and stops as short as it would in the
-  open, for an ally's or an enemy's shot alike.
+  hook's pull) or reels him in to (a line) is drawn into the ring the shot came through, comes out of the other and
+  goes on to him (or it), stopping as short as it would in the open, for an ally's or an enemy's shot alike. If the
+  pair closes on the way, the pull ends at the ring (`crossKit.test.ts`).
 - **What does not**: a leap and a flight pass over, as do flying companions (the Crane itself); the orb slides over;
   sight does not go through; ground strikes and zones stay where they are.
 - **A thing has to leave the ring before a gate takes it again.** What stands in a ring as the pair opens (Senba, in

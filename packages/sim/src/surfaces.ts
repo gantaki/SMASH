@@ -294,6 +294,21 @@ function travel(state: MatchState, e: Traveller, canEnter: boolean): { from: { x
   return null;
 }
 
+/** A pull through a gate pair (Forced.fold) that a portal has just taken: aimed on at where it is going, at its pace. */
+function foldOn(u: Unit): void {
+  const f = u.forced;
+  if (f?.kind !== "pull" || !f.fold) return;
+  const { x, z, stop, speed } = f.fold;
+  f.fold = undefined;
+  const dx = x - u.x;
+  const dz = z - u.z;
+  const d = Math.hypot(dx, dz) || 1;
+  const time = Math.max(0, d - stop) / speed;
+  f.vx = (dx / d) * speed;
+  f.vz = (dz / d) * speed;
+  f.time = f.total = time;
+}
+
 /** Portals take units and crates through; jump pads throw champions. Runs after collisions. */
 export function updatePortalsAndPads(ctx: Ctx): void {
   const { state } = ctx;
@@ -305,6 +320,8 @@ export function updatePortalsAndPads(ctx: Ctx): void {
     const moved = travel(state, u, !isAirborne(state, u) && !(u.kind === "companion" && u.mode === "fling"));
     if (!moved) continue;
     ctx.events.push({ t: "portal", unit: u.id, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
+    // Pulled through the pair (Forced.fold): on from here to where the pull is going.
+    foldOn(u);
     // Taken through, a champion lets go of a line it held its companion on.
     if (u.kind === "champion") letGo(ctx, u);
   }
@@ -333,8 +350,8 @@ export function updatePortalsAndPads(ctx: Ctx): void {
 
 /**
  * Projectiles go through portals too: a shot into one ring flies on out of the other. Where it was fired from moves
- * with it (`ox`, and the sum of the moves, `shift`): seen through the gate, the shot is still on the line it was fired
- * along, and what it drags back to its shooter, or its shooter to it, goes back the same way.
+ * with it (`ox`): seen through the gate, the shot is still on the line it was fired along. The rings it went through
+ * are kept (`gate`): what it drags back to its shooter, or its shooter to it, goes back the same way.
  */
 export function portalProjectile(ctx: Ctx, p: Projectile): void {
   if (openPortals(ctx.state).length === 0) return;
@@ -344,6 +361,6 @@ export function portalProjectile(ctx: Ctx, p: Projectile): void {
   const dz = moved.to.z - moved.from.z;
   p.ox += dx;
   p.oz += dz;
-  p.shift = { x: p.shift.x + dx, z: p.shift.z + dz };
+  p.gate = { in: p.gate?.in ?? { ...moved.from }, out: { ...moved.to } };
   ctx.events.push({ t: "portal", unit: -1, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
 }

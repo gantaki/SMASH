@@ -5,7 +5,6 @@
 import { ABILITY_SLOTS, OBSTACLES, arena, getChampion, rules, type Ability, type AbilitySlot, type StatusSpec, type TetherSpec } from "@smash/content";
 import { cancelCast, movable, pull, type Target } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import type { Vec2 } from "./math.ts";
 import { wallDistance, arenaShape } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid, tall } from "./geometry.ts";
 import { abilityOf, companionOf, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PerchOn, type Projectile, type Unit } from "./state.ts";
@@ -20,6 +19,13 @@ type CounterAbility = Extract<Ability, { kind: "counter" }>;
  * companion lying as cover are low: the line does not take hold on them, and a leap beside them is a plain leap.
  */
 export const perchable = (o: Obstacle): boolean => o.alive && tall(o);
+
+/**
+ * How far from the spot his line stuck beside a reeled champion may end and still go up on the perch (a tolerance,
+ * not balance): something brushed on the way may have set him a little aside, but a pull that a closing gate pair
+ * cut short leaves him metres away, and there he lands instead.
+ */
+const PERCH_REACH = 1.5;
 
 /** The line of the ability in `slot`, as it is in play (the tether of a projectile ability). */
 function tetherOf(u: ChampionUnit, slot: AbilitySlot): TetherSpec | undefined {
@@ -88,7 +94,7 @@ export function stickLine(ctx: Ctx, p: Projectile, on: PerchOn): void {
   if (!slot) return;
   // The free spot beside what it stuck to.
   const at = resolveSolid(state, p.x, p.z, u.radius, { skipUnitId: u.id });
-  if (reel(ctx, u, slot, at.x, at.z, 0, on, p.shift)) ctx.events.push({ t: "tether", unit: u.id, x: p.x, z: p.z, perch: true, abilityId: p.abilityId ?? "" });
+  if (reel(ctx, u, slot, at.x, at.z, 0, on, p)) ctx.events.push({ t: "tether", unit: u.id, x: p.x, z: p.z, perch: true, abilityId: p.abilityId ?? "" });
 }
 
 /**
@@ -102,21 +108,20 @@ export function reelToTarget(ctx: Ctx, p: Projectile, t: Target): void {
   const slot = ABILITY_SLOTS.find((s) => abilityOf(u, s)?.id === p.abilityId);
   if (!slot) return;
   const pos = t === "orb" ? state.orb : t;
-  if (reel(ctx, u, slot, pos.x, pos.z, p.tether.stopDistance, null, p.shift)) ctx.events.push({ t: "tether", unit: u.id, x: pos.x, z: pos.z, perch: false, abilityId: p.abilityId ?? "" });
+  if (reel(ctx, u, slot, pos.x, pos.z, p.tether.stopDistance, null, p)) ctx.events.push({ t: "tether", unit: u.id, x: pos.x, z: pos.z, perch: false, abilityId: p.abilityId ?? "" });
 }
 
 /**
- * Starts the pull of the line toward (x, z); returns whether it took hold. `shift`: how far the gates the line went
- * through moved it (Projectile.shift). He is pulled the way it went, into the gate it went into, and comes out on
- * (x, z)'s side of the pair.
+ * Starts the pull of the line `p` toward (x, z); returns whether it took hold. A line that went through a gate pair
+ * (Projectile.gate) pulls him the way it went: into the ring it went into, out on (x, z)'s side.
  */
-function reel(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, x: number, z: number, stopDistance: number, on: PerchOn | null, shift: Vec2): boolean {
+function reel(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, x: number, z: number, stopDistance: number, on: PerchOn | null, p: Projectile): boolean {
   // Reeled on from a perch: the old one is let go.
   leavePerch(ctx, u);
   if (!movable(u)) return false;
   // The line takes him out of a leap he has started meanwhile: where it pulls him is where he comes down.
   u.leap = null;
-  pull(ctx, u, x - shift.x, z - shift.z, stopDistance, rules.projectile.pullCasterDuration);
+  pull(ctx, u, x, z, stopDistance, rules.projectile.pullCasterDuration, -1, -1, p.gate ? { enter: p.gate.in, exit: p.gate.out } : undefined);
   u.reel = { slot, on, x, z };
   return true;
 }
@@ -131,7 +136,9 @@ function arrive(ctx: Ctx, u: ChampionUnit): void {
   if (u.forced || u.dead) return;
   const spec = tetherOf(u, r.slot);
   if (!spec) return;
-  if (r.on && stands(ctx.state, r.on) && applyStatus(ctx, u, { id: "perch", duration: spec.perch }, { slot: r.slot })) {
+  // Up only if the pull took him there: one that went through a gate pair that closed on the way ends at the ring.
+  const there = Math.hypot(u.x - r.x, u.z - r.z) <= u.radius + PERCH_REACH;
+  if (r.on && there && stands(ctx.state, r.on) && applyStatus(ctx, u, { id: "perch", duration: spec.perch }, { slot: r.slot })) {
     u.perch = { ...r.on, slot: r.slot };
     // Up on the spot the line stuck beside, whatever he brushed against on the way (a crate beside his path).
     u.x = r.x;

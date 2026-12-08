@@ -126,6 +126,12 @@ export interface Forced {
    * into it while it lies as cover, the body is slammed there.
    */
   anchor?: number;
+  /**
+   * A pull through a gate pair (a hook or a line that went through one: `pull`'s `via`): drawn first into the ring
+   * it has to enter, then, once a portal has taken it, on to (x, z), stopping `stop` short, at `speed` (surfaces.ts).
+   * If no portal takes it (the pair closed), it ends at that ring.
+   */
+  fold?: { x: number; z: number; stop: number; speed: number };
 }
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
@@ -573,16 +579,16 @@ export interface Projectile {
   barbed: number[];
   /**
    * Where the shot was fired from (the shooter's centre). A volley that shares its targets throws them away from here.
-   * Moved with the shot by a portal (`shift`): the line it was fired along, seen through the gates it went through.
+   * Moved with the shot by a portal: the line it was fired along, seen through the gates it went through.
    */
   ox: number;
   oz: number;
   /**
-   * How far the portals (a gate pair) it went through have moved it: where it came out less where it went in, summed.
-   * What it does to its shooter or brings to it (a pull to him, a line that reels him in) goes along that folded way:
-   * through the same gates, the way the shot came (projectiles.ts, perch.ts).
+   * The middles of the first ring it went into and the last ring it came out of (a gate pair), or null: it went
+   * through none. What it pulls back to its shooter goes into `out`; its shooter, reeled to it, into `in` (`pull`'s
+   * `via`, Forced.fold).
    */
-  shift: Vec2;
+  gate: { in: Vec2; out: Vec2 } | null;
   /**
    * A shot that goes through what it hits (ProjectileSpec.pierce): its numbers, how many things it has gone through,
    * and which (unit and obstacle ids; -1 the orb), so that each is hit once.
