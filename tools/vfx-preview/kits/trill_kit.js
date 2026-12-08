@@ -69,15 +69,15 @@ void main(){ float a=texture2D(uMap,vec2((vUv.x+floor(vE+0.5)-1.0)/${NG}.0,vUv.y
 const STAVE_FRAG = `uniform float uA,uR,uGap,uN,uW,uSweep,uRot,uFill,uSolid,uLead; ${PALU} varying vec3 vL; ${NOISE}
 void main(){ vec2 p=vL.xz; float r=length(p); float a01=fract((atan(p.x,p.y)+uRot)/6.2831853);
   float rev=uSweep>=1.0?1.0:smoothstep(uSweep+0.004,uSweep-0.03,a01);
-  float lines=0.0; for(int i=0;i<5;i++){ float fi=float(i); if(fi>=uN) break; float ri=uR+(fi-(uN-1.0)*0.5)*uGap; float wi=uW*(0.7+0.18*fi); lines+=exp(-pow((r-ri)/wi,2.0))*(1.0-0.13*fi)*(0.65+0.35*noise(vec3(p*5.0/max(uR*7.0,0.5),fi*2.3))); }
+  float lines=0.0; for(int i=0;i<5;i++){ float fi=float(i); if(fi>=uN) break; float ri=uR+(fi-(uN-1.0)*0.5)*uGap; float wi=uW*(0.7+0.18*fi); float dl=(r-ri)/wi; lines+=(exp(-dl*dl)*0.7+exp(-dl*dl/10.0)*0.25)*(1.0-0.13*fi)*(0.65+0.35*noise(vec3(p*5.0/max(uR*7.0,0.5),fi*2.3))); }
   float lead=uSweep>=1.0?0.0:exp(-pow((a01-uSweep)*28.0,2.0))*uLead;
   float inner=uR-(uN-1.0)*0.5*uGap; float fill=smoothstep(inner+0.02,inner-0.35,r)*smoothstep(0.0,inner,r+0.15)*uFill;
   float v=(lines*(rev+lead*1.5)+fill*rev)*uA;
-  if(uSolid>0.5){ gl_FragColor=vec4(mix(uMid,uYel,0.35+0.4*lead),clamp(v,0.0,1.0)); }
+  if(uSolid>0.5){ gl_FragColor=vec4(mix(uMid,uYel,0.35+0.4*lead),clamp(v*0.75,0.0,1.0)); }
   else gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(min(v,0.8)*0.95+lead*0.5)*smoothstep(0.02,0.2,v),1.0);
   ${END}`;
 // A disc of S metres; set() takes metres.
-function staveDisc(S, { pal = PAL, solid = false, under = 0.45, order = 2 } = {}) {
+function staveDisc(S, { pal = PAL, solid = false, under = 0.2, order = 2 } = {}) {
   const m = K.floorMesh(STAVE_FRAG, 1, { uA: { value: 0 }, uR: { value: 0.5 }, uGap: { value: 0.03 }, uN: { value: 5 }, uW: { value: 0.01 }, uSweep: { value: 1 }, uRot: { value: 0 }, uFill: { value: 0 }, uSolid: { value: solid ? 1 : 0 }, uLead: { value: 1 } }, { pal, additive: !solid, order });
   if (!solid && under) K.under(m, under);
   m.scale.setScalar(S); m.visible = false; K.hold(m);
@@ -397,7 +397,7 @@ const aria = {
         // The voices sing out: a column of light, rings rising up it, the notes thrown out and up.
         const pil = K.pillar(1.95, 3.4, { rise: 2.5, pal: PAL }); pil.position.set(C.x, 0.02, C.z);
         K.fade(pil, 0.5, (k) => { pil.material.uniforms.uA.value = 1.05 * (k < 0.1 ? k / 0.1 : tail(k, 0.1) ** 1.3); pil.scale.set(1 + 0.12 * k, 0.6 + 0.5 * easeOut(k), 1 + 0.12 * k); });
-        for (let i = 0; i < 3; i++) e.live(0.06 * i + 0.01, () => {}, 0, () => K.wave(C.x, C.z, 1.0, 2.3, 0.4, 0.07 + 0.03 * i, 0.85 - 0.25 * i, { y: 0.25 + i * 0.75, pal: PAL }));
+        for (let i = 0; i < 3; i++) e.live(0.06 * i + 0.01, () => {}, 0, () => K.wave(C.x, C.z, 1.0, 2.3, 0.4, 0.12 + 0.04 * i, 0.6 - 0.18 * i, { y: 0.25 + i * 0.75, pal: PAL }));
         e.pop(c, 2.6, 0.26, { rosin: true }); e.pop(c.clone().setY(1.6), 4.0, 0.5, { hot: 0, a: 0.25 });
         e.floor(C.x, C.z, { r0: 0.4, r1: 2.2, n: 1, w: 0.12, dur: 0.4, a: 1.4 });
         e.blast(c, 1.2);
@@ -1049,5 +1049,5 @@ const { eighth } = T;
 for (const k of Object.keys(T)) delete T[k];
 Object.assign(T, { eighth, aria: aria.choir, flutter: flutter.wings, allegro: allegro.run, tacet: tacet.rest, fork: fork.hum, ult: ritardando.river });
 K.kits.trill.knobs = KNOBS;
-K.kits.trill.note = "Раунд 2, по твоему выбору: на каждую кнопку один вариант, переделанный по комментариям. Haste и щит — по три варианта, переключаются внизу в «Твой выбор» и сразу видны во Flutter и Allegro. Язык Трилла утверждён по Note (вариант A): ноты из глянцевого чёрно-фиолетового хитина, нотный стан, кольца звука, маленькие взрывы магии, сирень и слоновая кость; то, что он делает с кулдаунами, — цветом статуса (lento #5c7a99 на враге, tempo #b06bff на друге), haste — салатовый #c6f36b, щит — слоновая кость с сиренью. Персонажи и Камертон — заглушки.";
+K.kits.trill.note = "Правка 3: у ЛКМ на препятствии больше нет отпечатка стана, только мягкое кольцо звука; все кольца мягче — тонкое ядро в широком свечении, прозрачнее, тёмная подложка под кольцами на полу вдвое слабее. Раунд 2, по твоему выбору: на каждую кнопку один вариант, переделанный по комментариям. Haste и щит — по три варианта, переключаются внизу в «Твой выбор» и сразу видны во Flutter и Allegro. Язык Трилла утверждён по Note (вариант A): ноты из глянцевого чёрно-фиолетового хитина, нотный стан, кольца звука, маленькие взрывы магии, сирень и слоновая кость; то, что он делает с кулдаунами, — цветом статуса (lento #5c7a99 на враге, tempo #b06bff на друге), haste — салатовый #c6f36b, щит — слоновая кость с сиренью. Персонажи и Камертон — заглушки.";
 })();

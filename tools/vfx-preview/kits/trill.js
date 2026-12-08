@@ -104,9 +104,10 @@ void main(){ vec2 q=(vUv-0.5)*2.0; float r2=dot(q,q);
 // floor, where additive light burns to white).
 const RING_FRAG = `uniform float uGain,uSolid; ${PALU} ${VARY} ${NOISE}
 void main(){ vec2 q=(vUv-0.5)*2.0; float r=length(q);
-  float line=exp(-pow((r-0.86)/max(vE,0.01),2.0))*(0.6+0.4*noise(vec3(q*2.6,vE*40.0))); float fill=smoothstep(0.86,0.2,r)*0.04;
+  float d=(r-0.86)/max(vE,0.01); float un=0.65+0.35*noise(vec3(q*2.6,vE*40.0));
+  float line=(exp(-d*d)*0.5+exp(-d*d/9.0)*0.3+exp(-d*d/36.0)*0.12)*un; float fill=smoothstep(0.86,0.2,r)*0.03;
   float v=(line+fill)*vA;
-  if(uSolid>0.5){ gl_FragColor=vec4(mix(uMid,uYel,line*0.5),clamp(line*vA*uGain,0.0,1.0)); }
+  if(uSolid>0.5){ gl_FragColor=vec4(mix(uMid,uYel,line),clamp(line*vA*uGain*1.3,0.0,1.0)); }
   else gl_FragColor=vec4(palCol(v*1.2+vT*0.4)*v*uGain,1.0);
   ${END}`;
 // The note as drawn (normal blend); vT flashes it to hot.
@@ -201,7 +202,7 @@ function strip(frag, w, gain, extra = {}, pal = PAL) {
 
 // ---------- floor and wall: rings of sound, the stave stamped ----------
 // Up to four rings travelling together (uK the first one's radius, uGap behind it), in a unit disc; uStaff stamps five
-// lines across the middle (on a wall: the stave printed where the note struck).
+// lines across the middle (no take stamps it any more: the owner asked for no print on a wall).
 const SOUND_FRAG = `uniform float uK,uA,uN,uGap,uW,uStaff,uRot,uRA,uSoft; ${PALU} varying vec3 vL; ${NOISE}
 void main(){ vec2 p=vL.xz; float r=length(p); float v=0.0;
   float ang=atan(p.y,p.x);
@@ -209,7 +210,8 @@ void main(){ vec2 p=vL.xz; float r=length(p); float v=0.0;
     float w=uW*(0.55+0.9*rk)*(1.0+fi*0.45); float d=r-rk;
     float edge=d>0.0?exp(-pow(d/(w*mix(0.45,1.1,uSoft)),2.0)):exp(-pow(d/(w*1.5),2.0))*mix(0.55,0.8,uSoft)+exp(-pow(d/(w*0.35),2.0))*mix(0.45,0.2,uSoft);
     float un=0.62+0.38*noise(vec3(cos(ang)*2.2+fi*3.1,sin(ang)*2.2,fi*1.7+uRot));
-    v+=edge*un*(1.0-fi*0.3)*(1.0-0.45*rk)*smoothstep(1.0,0.8,rk); }
+    float halo=exp(-pow(d/(w*3.5),2.0))*0.3;
+    v+=(edge*0.8+halo)*un*(1.0-fi*0.3)*(1.0-0.45*rk)*smoothstep(1.0,0.8,rk); }
   float st=0.0; for(int i=0;i<5;i++){ float y0=(float(i)-2.0)*0.13; st+=exp(-pow((p.y-y0)/0.022,2.0)); }
   st*=smoothstep(0.85,0.2,abs(p.x))*smoothstep(0.45,0.25,abs(p.y))*uStaff;
   v=(v*uRA+st)*uA;
@@ -225,7 +227,7 @@ function engine(style) {
   const glow = (pal, gain = 1.5, order = 6) => quads(BB_VERT, GLOW_FRAG, 128, { gain, order, pal });
   e.G = glow(PAL); e.GR = glow(IVORY, 1.6, 7);
   e.GS = { own: e.G, lento: glow(LENTO, 1.9), tempo: glow(TEMPO, 1.6) };
-  e.RG = Object.fromEntries(Object.entries(PALS).map(([k, pal]) => [k, quads(BB_VERT, RING_FRAG, 64, { gain: k === "own" ? 1.4 : 1.1, order: 5, pal, solid: k !== "own" })]));
+  e.RG = Object.fromEntries(Object.entries(PALS).map(([k, pal]) => [k, quads(BB_VERT, RING_FRAG, 64, { gain: k === "own" ? 1.25 : 1.0, order: 5, pal, solid: k !== "own" })]));
   e.ST = quads(AX_VERT, STREAK_FRAG, 64, { gain: 1.6, order: 4 });
   e.CH = quads(FLAT_VERT, CHEV_FRAG, 96, { gain: 1.15, order: 8 });
   // Notes: his own are drawn as painted; a status's notes take its colours (uRemap: the drawing's light mapped onto
@@ -276,7 +278,7 @@ function engine(style) {
     w *= 0.55 * rand(0.8, 1.2); a *= 0.62 * rand(0.85, 1.1);
     const S = Math.max(r0, r1) + (inward ? gap * n : 0) + 0.4;
     const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: n }, uGap: { value: (inward ? -gap : gap) / S }, uW: { value: w / S }, uStaff: { value: staff }, uRot: { value: rand(0, 9) }, uRA: { value: 1 }, uSoft: { value: soft } }, { pal: PAL });
-    K.under(m, 0.35); m.position.set(x, 0.05, z); m.scale.setScalar(S);
+    K.under(m, 0.16); m.position.set(x, 0.05, z); m.scale.setScalar(S);
     K.fade(m, dur, (k) => { const u = m.material.uniforms, q = easeOut(k); u.uK.value = (inward ? r1 + (r0 - r1) * q : r0 + (r1 - r0) * q) / S; u.uA.value = a * (k < 0.1 ? k / 0.1 : (1 - (k - 0.1) / 0.9) ** 1.2); });
   };
   // The print on a wall's face where a note struck (n: its outward normal): a ring that runs out in `grow` s and goes,
@@ -284,7 +286,7 @@ function engine(style) {
   const WALL_R = 1.5;
   const prints = objects(() => { const g = new THREE.Group();
     const m = K.floorMesh(SOUND_FRAG, 1, { uK: { value: 0 }, uA: { value: 0 }, uN: { value: 1 }, uGap: { value: 0.2 }, uW: { value: 0.05 }, uStaff: { value: 0 }, uRot: { value: 0 }, uRA: { value: 1 }, uSoft: { value: 0 } }, { pal: PAL });
-    K.under(m, 0.4); m.rotation.x = Math.PI / 2; m.position.y = 0; m.scale.setScalar(WALL_R); g.add(m); g.m = m; return g; }, 3);
+    K.under(m, 0.2); m.rotation.x = Math.PI / 2; m.position.y = 0; m.scale.setScalar(WALL_R); g.add(m); g.m = m; return g; }, 3);
   e.onWall = (p, n, { r0 = 0.15, r1 = 1.1, rings = 1, gap = 0.25, w = 0.07, dur = 0.5, grow = dur, a = 1.3, staff = 0 } = {}) => {
     const x = prints.take(); if (!x) return; const g = x.o, u = g.m.material.uniforms, S = WALL_R;
     u.uN.value = rings; u.uGap.value = gap / S; u.uW.value = w / S;
@@ -457,7 +459,7 @@ const eighth = {
     } else if (s.kind === "wall") {
       const n = wallNormal();
       e.pop(h, 1.8, 0.22, { rosin: true });
-      e.onWall(h, n, { r0: 0.2, r1: 0.95, rings: 1, dur: 0.9, grow: 0.22, staff: 1 });
+      e.onWall(h, n, { r0: 0.2, r1: 1.0, rings: 1, dur: 0.45, grow: 0.3 });
       e.blast(h, 0.8, n);
       for (let i = 0; i < 4; i++) {
         const v = n.clone().multiplyScalar(rand(1.8, 3.2)).add(V(rand(-1.2, 1.2), rand(1.4, 2.6), rand(-1.2, 1.2)));
@@ -628,7 +630,7 @@ K.kit("trill", {
   takes: {
     eighth: take(eighth, {
       letter: "A", name: "Note · A «Восьмая» (утверждён)", short: "A · Восьмая",
-      neu: "Утверждён (стиль и палитра всего кита). Замах: в руке из искр собирается восьмая (глянцевый чёрно-фиолетовый хитин, канифольный свет по краю). Выпуск: вспышка канифоли, тонкое кольцо, две полупрозрачные ноты отлетают назад, вниз осыпается канифольная пыль. Полёт: восьмая покачивается, за ней раскрывается нотный стан; каждые 1,5 м слетает маленькая полупрозрачная нота случайного размера и всплывает. Враг: вспышка канифоли, быстрое кольцо (0,2 с) и мини-взрыв магии; кольцо, ноты, полоса стана по телу (вниз) и оседающие искры в цвете lento (#5c7a99): его кулдауны отяжелели на 0,25 с. Стена: стан отпечатывается на камне, кольцо расходится за 0,22 с, мини-взрыв, ноты отскакивают и падают. Союзник: кольцо, полоса стана по телу (вверх), искры и три ноты в цвете tempo (#b06bff): его кулдауны ускорены. Кругов на полу нет. Всё гаснет плавно, жизни нот и частиц на 0,2–0,4 с дольше.",
+      neu: "Утверждён (стиль и палитра всего кита). Замах: в руке из искр собирается восьмая (глянцевый чёрно-фиолетовый хитин, канифольный свет по краю). Выпуск: вспышка канифоли, тонкое кольцо, две полупрозрачные ноты отлетают назад, вниз осыпается канифольная пыль. Полёт: восьмая покачивается, за ней раскрывается нотный стан; каждые 1,5 м слетает маленькая полупрозрачная нота случайного размера и всплывает. Враг: вспышка канифоли, быстрое кольцо (0,2 с) и мини-взрыв магии; кольцо, ноты, полоса стана по телу (вниз) и оседающие искры в цвете lento (#5c7a99): его кулдауны отяжелели на 0,25 с. Стена: по камню расходится мягкое кольцо звука (0,3 с), отпечатка стана нет, мини-взрыв, ноты отскакивают и падают. Союзник: кольцо, полоса стана по телу (вверх), искры и три ноты в цвете tempo (#b06bff): его кулдауны ускорены. Кругов на полу нет. Всё гаснет плавно, жизни нот и частиц на 0,2–0,4 с дольше.",
       parts: "Ноты: два рисунка (♪, ♫) на холсте 256², инстанс-билборды (тело — обычное смешивание, свечение — аддитивное). Стан: полоса-шейдер на выстрел. Кольца: инстанс-билборды и пол/стена с тёмной подложкой.",
       cost: "Лёгкий: каждая часть одного вида и цвета — один инстанс-вызов (пустые не рисуются); обе ноты в одном атласе 512×256; полосы, отпечатки на стене и следы — в пулах, создаются один раз; частицы — в общем облаке, с постоянной скоростью в секунду. На попадание не создаётся ни одного меша, материала или текстуры: в превью 13 программ, 31 геометрия и 3 текстуры держатся неизменными круг за кругом.",
       summary: "Летит сама нота ♪, за ней раскрывается нотный стан; попадание рассыпает ноты",
