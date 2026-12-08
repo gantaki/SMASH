@@ -7,6 +7,7 @@ import { teamOfSlot } from "@smash/sim";
 import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
 import { warmArenas, type ArenaWarmup } from "./game/render/arenaWarmup.ts";
+import { holdCompiles } from "./game/render/programs.ts";
 import { dropStage } from "./game/render/stage.ts";
 import { MATCH_PORTRAIT_WAIT_S, lineupFor, type Lineup } from "./game/matchLoading.ts";
 import type { KitPatch } from "./game/kitTuning.ts";
@@ -15,6 +16,7 @@ import { useLang } from "./i18n/locale.ts";
 import { t } from "./i18n/t.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import { benchedAfterMatch } from "./net/rematch.ts";
+import { roomInAnotherTab } from "./net/reconnect.ts";
 import { useServerRoom } from "./net/useServerRoom.ts";
 import { sanitizeChatText, type ChatChannel, type TeamSize } from "@smash/protocol";
 import type { ChatSide } from "./ui/chatLog.ts";
@@ -154,6 +156,10 @@ export function App() {
   // In the menu only a room's lobby shows the chat: a message that arrives elsewhere would only turn up in the next match.
   const inMenu = useRef(true);
   inMenu.current = screen === "menu";
+  // A menu opened while another tab of the browser is in a room compiles nothing (render/programs.ts holdCompiles):
+  // that match would wait behind each program on the GPU all tabs share, and where it cannot compile in the background
+  // this tab would freeze too.
+  useEffect(() => holdCompiles(() => inMenu.current && roomInAnotherTab()), []);
   const lobbyRoom = online.lobby?.room ?? null;
   const inRoom = useRef(false);
   inRoom.current = lobbyRoom !== null;
@@ -208,7 +214,8 @@ export function App() {
 
   // The session's renderer warms every arena while the title card is up (render/arenaWarmup.ts): the menu's arena
   // switch and the first match on each then compile and upload nothing. It starts once the first demo's own models
-  // are in (they come first), warms the featured champion first, and stops when a match starts loading.
+  // are in (they come first), warms the featured champion first, stops when a match starts loading, and waits while
+  // another tab of the browser is in a room (its match has the GPU).
   const warmStarted = useRef(false);
   const startWarmup = useCallback((first: Game, lead: string) => {
     if (warmStarted.current) return;
@@ -217,7 +224,7 @@ export function App() {
       const el = canvas.current;
       if (!el) return;
       const roster = [lead, ...playableChampions.map((c) => c.id).filter((id) => id !== lead)];
-      setWarmup(warmArenas(el, roster, () => covered.current, () => covered.current || inMenu.current));
+      setWarmup(warmArenas(el, roster, () => covered.current, () => covered.current || inMenu.current, () => roomInAnotherTab()));
     });
   }, []);
 

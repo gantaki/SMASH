@@ -9,6 +9,8 @@ import { GameView } from "./GameView.ts";
 
 /** Champions in each arena's view: the roster is spread over the arenas, so that every model is warmed too. */
 const PLAYERS = 4;
+/** While the warm-up is held, it looks again this often whether it may go on. */
+const HOLD_POLL_MS = 1000;
 
 /** Where the warm-up stands: how much is done (0..1), and when it is all done. */
 export interface ArenaWarmup {
@@ -23,13 +25,28 @@ let warmup: ArenaWarmup | null = null;
  * same warm-up. `roster` is in the order the champions are to be warmed (the featured one first). A view draws on the
  * canvas only while `covered` says the title screen hides it; after that it still prepares, but draws nothing, so the
  * menu's demo is never drawn over. Its models load without taking a match's place (GameView `warmup`), and no arena
- * is begun once `allowed` says no (a match is loading: what is left is not worth its bandwidth and GPU).
+ * is begun once `allowed` says no (a match is loading: what is left is not worth its bandwidth and GPU). While `held`
+ * says so (another tab of the browser is in a room: the graphics card is that tab's match's, and every tab of a
+ * browser draws through one GPU process), no arena is begun either, but the warm-up waits and goes on after; the title
+ * screen is not kept up for it meanwhile.
  */
-export function warmArenas(canvas: HTMLCanvasElement, roster: readonly string[], covered: () => boolean, allowed: () => boolean): ArenaWarmup {
+export function warmArenas(
+  canvas: HTMLCanvasElement,
+  roster: readonly string[],
+  covered: () => boolean,
+  allowed: () => boolean,
+  held: () => boolean = () => false,
+): ArenaWarmup {
   if (warmup) return warmup;
   let share = 0;
+  // Once the warm-up has waited, the title screen counts it as done: it would otherwise stand until its maximum.
+  let screenFree = false;
   const done = (async () => {
     for (const [i, arena] of ARENA_IDS.entries()) {
+      while (allowed() && held()) {
+        screenFree = true;
+        await new Promise((r) => setTimeout(r, HOLD_POLL_MS));
+      }
       if (!allowed()) break;
       const champions = Array.from({ length: PLAYERS }, (_, k) => roster[(i * PLAYERS + k) % Math.max(1, roster.length)]!);
       const state = createMatch({
@@ -62,6 +79,6 @@ export function warmArenas(canvas: HTMLCanvasElement, roster: readonly string[],
     // Stopped early: the title screen is not held for it.
     share = 1;
   })();
-  warmup = { share: () => share, done };
+  warmup = { share: () => (screenFree ? 1 : share), done };
   return warmup;
 }
