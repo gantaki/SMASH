@@ -288,6 +288,20 @@ describe("Kickback: a blast in front, thrown back the other way", () => {
     expect(hasStatus(s.a, "reload")).toBe(false);
   });
 
+  it("throws her back through the air, over a tall wall behind her", () => {
+    const s = scene();
+    // The concrete wall at x = 8 stands between where she is and where she is thrown.
+    place(s.a, 9.5, 1);
+    place(s.b, 11.5, 1);
+    s.press(0, "mobility", 11.5, 1);
+    s.run((kickback.castTime ?? 0) + kickback.duration / 2);
+    expect(s.a.leap, "in the air").not.toBeNull();
+    s.run(kickback.duration / 2 + 0.2);
+    expect(s.a.leap).toBeNull();
+    expect(s.a.x).toBeCloseTo(9.5 - kickback.distance, 1);
+    expect(s.a.z).toBeCloseTo(1, 1);
+  });
+
   it("is mobility: a root keeps her where she is", () => {
     const s = scene();
     place(s.a, 0, 4.5);
@@ -530,7 +544,8 @@ describe("Ticker: a mine on legs", () => {
     const x0 = s.pet.x;
     const asleep = s.pet.modeTime;
     s.press(0, "primary", 5, 4.5);
-    const ev = s.run(0.3);
+    // Past the mine, short of the end of the bullet's range.
+    const ev = s.run((shot.castTime ?? 0) + (shot.range / shot.speed) * 0.9);
     expect(of(ev, "companionInteract").map((e) => e.kind)).toEqual(["nudge"]);
     if (shot.throughCompanion?.kind !== "nudge") throw new Error("her bullets knock the mine on");
     expect(s.pet.x - x0).toBeCloseTo(shot.throughCompanion.distance, 1);

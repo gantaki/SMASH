@@ -1689,9 +1689,12 @@ export class ChampionView {
     // drives the whole body: one started on the move (upper half only), or whose legs went back to the walk when she
     // moved in the wind-up, would leave the legs standing in the idle while she is carried back, so the slide starts
     // it afresh, full body.
-    const scurryAbility = action && action === u.scurry ? abilityOf(u, u.scurry.slot) : undefined;
+    // The same for a recoil thrown back through the air (RecoilAbility.arc): its leap goes on with the wind-up's clip.
+    const recoilLeap = action && action === u.leap && abilityOf(u, u.leap.slot)?.kind === "recoil" ? u.leap : undefined;
+    const thrown = action && action === u.scurry ? u.scurry : recoilLeap;
+    const scurryAbility = thrown ? abilityOf(u, thrown.slot) : undefined;
     const scurryClip = scurryAbility && abilityClip(this.rig.anim?.setup, scurryAbility.id)?.clip;
-    const carriesOn = slideCarriesOn(scurryClip, this.lastAction?.field === "cast" && this.lastAction.slot === u.scurry?.slot, animator);
+    const carriesOn = slideCarriesOn(scurryClip, this.lastAction?.field === "cast" && this.lastAction.slot === thrown?.slot, animator);
     const mark = actionMark(u, action);
     if (action && !sameAction(this.lastAction, mark) && !carriesOn) {
       const a = action.slot ? abilityOf(u, action.slot) : undefined;

@@ -172,7 +172,8 @@ export class SixShooter {
     g.hand.visible = g.gathering;
     g.gathering = false;
 
-    // The drum.
+    // The drum. Thrown back by the Kickback (along the ground or through the air): it clicks full where she lands.
+    const thrown = !!u.scurry || !!u.leap;
     const st = statusOf(u, "reload");
     const full = u.ammo >= g.count && g.ammo < g.count;
     g.ammo = u.ammo;
@@ -184,7 +185,7 @@ export class SixShooter {
       }
     } else if (g.mode === "reload") {
       // Its time ran out: it closes with a ring. Filled at once by a Kickback: it clicks full where she lands.
-      if (u.scurry) {
+      if (thrown) {
         g.mode = "off";
         g.pendingFull = true;
       } else {
@@ -194,10 +195,10 @@ export class SixShooter {
       }
     } else if (full && !g.pendingFull) {
       // Topped up after a pause.
-      if (u.scurry) g.pendingFull = true;
+      if (thrown) g.pendingFull = true;
       else this.full(g, p.x, p.z, hidden);
     }
-    if (g.pendingFull && !u.scurry) {
+    if (g.pendingFull && !thrown) {
       g.pendingFull = false;
       this.full(g, p.x, p.z, hidden);
     }

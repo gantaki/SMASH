@@ -223,7 +223,7 @@ export const tallyFx: ChampionFxFactory = (kit) => {
       const ch = Object.values(champions).find((x) => x.abilities.primary?.vfx?.code === "tally_six");
       if (!ch) return;
       const t = tonesOf(ch);
-      const u = { id: -101, kind: "champion", champion: ch.id, team: 0, x: 0, z: 0, face: 0, ammo: 6, status: {}, dead: false, scurry: null, cast: null } as unknown as ChampionUnit;
+      const u = { id: -101, kind: "champion", champion: ch.id, team: 0, x: 0, z: 0, face: 0, ammo: 6, status: {}, dead: false, scurry: null, leap: null, cast: null } as unknown as ChampionUnit;
       const pet = { id: -102, kind: "companion", owner: -101, mode: "chase", modeTime: 1, armLeft: 0, x: 2, z: 0, tx: 2, tz: 0, face: 0, dead: false, status: {} } as unknown as CompanionUnit;
       const shot = (id: number, abilityId: string | undefined): Projectile => ({ id, abilityId: abilityId ?? null, ox: 0, oz: 0, vx: 1, vz: 0, speed: 30, onHit: { damage: 10 }, visual: { core: "#fff", glow: "#fff", size: 0.05, length: 1 }, pierce: { count: 2, damageLoss: 7 }, pierced: 0 }) as unknown as Projectile;
       // The tracers in each palette, with and without a cooling line and a smoke thread.

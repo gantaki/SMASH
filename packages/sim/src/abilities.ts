@@ -894,7 +894,15 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       u.ammoIdle = 0;
       removeStatus(ctx, u, "reload", "consumed");
     }
-    // Then thrown back the other way along the ground, as a scurry runs (it shares its motion and its stop at solid things).
+    // Then thrown back the other way: through the air, as a leap flies, over whatever stands behind her (RecoilAbility.arc),
+    if (a.arc) {
+      const back = reach(ctx.state, u, { x: u.x - aim.x * a.distance, z: u.z - aim.z * a.distance }, a.distance);
+      const p = resolveSolid(ctx.state, back.x, back.z, u.radius);
+      u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration };
+      u.mvx = u.mvz = 0;
+      return;
+    }
+    // or along the ground, as a scurry runs (it shares its motion and its stop at solid things).
     const speed = a.distance / a.duration;
     u.scurry = { slot, vx: -aim.x * speed, vz: -aim.z * speed, time: a.duration, total: a.duration, dropped: 0 };
     u.mvx = u.mvz = 0;
