@@ -1,7 +1,7 @@
 // Raised walls and Colosseums running out of time, and crates sliding around.
 
 import { arena, getChampion, rules } from "@smash/content";
-import { applyOnHit, explodeBarrel, removeObstacle } from "./combat.ts";
+import { applyOnHit, explodeBarrel, removeObstacle, tickOrbBurn } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration, resolveSolid } from "./geometry.ts";
@@ -117,6 +117,7 @@ export function updateObstacles(ctx: Ctx): void {
   const { state, dt } = ctx;
   const fight = state.phase === "fight";
   const cfg = rules.obstacles;
+  tickOrbBurn(ctx);
   updateOrbMotion(ctx);
   for (const a of state.arenas) a.time -= dt;
   state.arenas = state.arenas.filter((a) => a.time > 0);
@@ -199,11 +200,20 @@ export function updateObstacles(ctx: Ctx): void {
       o.vz *= -cfg.crateWallBounce;
     }
     if (speed > cfg.crateHitSpeed && fight) {
+      const pusher = o.pusher >= 0 ? (unitById(state, o.pusher) ?? null) : null;
+      // The orb, everyone's enemy, is rammed as a body is: hurt and knocked along the crate's way.
+      const orb = state.orb;
+      if (orb.alive && Math.hypot(orb.x - o.x, orb.z - o.z) < o.radius + orb.radius) {
+        applyOnHit(ctx, "orb", cfg.crateHit, pusher, orb.x - o.vx / speed, orb.z - o.vz / speed, { dot: true, blow: true });
+        ctx.events.push({ t: "crateHit", id: o.id, target: -1, x: orb.x, z: orb.z });
+        o.vx *= cfg.crateKeepAfterHit;
+        o.vz *= cfg.crateKeepAfterHit;
+        continue;
+      }
       for (const t of state.units) {
         if (t.dead || (o.pusherTeam !== -1 && t.team === o.pusherTeam)) continue;
         if (offGround(t) || isImmaterial(t)) continue;
         if (Math.hypot(t.x - o.x, t.z - o.z) >= o.radius + t.radius) continue;
-        const pusher = o.pusher >= 0 ? (unitById(state, o.pusher) ?? null) : null;
         // Knock the target along the crate's direction of travel.
         applyOnHit(ctx, t, cfg.crateHit, pusher, t.x - o.vx / speed, t.z - o.vz / speed, { dot: true, blow: true });
         ctx.events.push({ t: "crateHit", id: o.id, target: t.id, x: t.x, z: t.z });

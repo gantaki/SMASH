@@ -1,0 +1,139 @@
+// The orb belongs to no side: what hurts, shoves or drags an enemy champion does it to the orb too (docs/MECHANICS.md
+// "The orb"). The abilities that strike it head on are held by shoveRule.test.ts ("whatever hurts a champion hurts the
+// orb"); these are the ones that reach it some other way: what the arena throws, what lies on the floor, what drags.
+import { describe, expect, it } from "vitest";
+import { rules, type AbilitySlot, type ZoneSpec } from "@smash/content";
+import { TICK_DT, buildObstacles, championOfTeam, companionOf, createMatch, createRng, emptyInput, step, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { damageObstacle } from "./combat.ts";
+import { stampCompanion } from "./companions.ts";
+import { spawnZone } from "./projectiles.ts";
+import type { Ctx } from "./context.ts";
+
+const ORB_HP = 1e6;
+
+/** A fight on the test ground: `champion` at (0, 6) facing -z, the dummy far off, companions parked, the floor bare, the orb at `orb`. */
+function field(champion: string, orb: { x: number; z: number }) {
+  const state = createMatch({ testGround: true, seed: 5, mode: "training", players: [{ champion, controller: "human" }, { champion: "dummy", controller: "dummy" }] });
+  const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
+  const events: SimEvent[] = [];
+  const run = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds / TICK_DT); i++) {
+      events.push(...step(state, inputs));
+      inputs[0].press = [];
+    }
+  };
+  run(rules.countdown + TICK_DT);
+  const me = championOfTeam(state, 0);
+  Object.assign(championOfTeam(state, 1), { x: 14, z: -14 });
+  Object.assign(me, { x: 0, z: 6, face: Math.PI, energy: rules.energy.max });
+  for (const u of state.units) {
+    if (u.kind !== "companion") continue;
+    if (u.owner === me.id) Object.assign(u, { x: 1.5, z: 6 });
+    else Object.assign(u, { dead: true, respawn: 1e9 });
+  }
+  state.obstacles = [];
+  Object.assign(state.orb, { alive: true, x: orb.x, z: orb.z, vx: 0, vz: 0, hp: ORB_HP, maxHp: ORB_HP, nextAt: 1e9 });
+  events.length = 0;
+  const cast = (slot: AbilitySlot, aim: { x: number; z: number }) => {
+    inputs[0] = { ...emptyInput(), press: [slot], aim: { ...aim }, held: [slot] };
+  };
+  const ctx = (): Ctx => ({ state, events, rng: createRng(1), dt: TICK_DT });
+  return { state, me, events, run, cast, ctx };
+}
+
+const hurt = (state: MatchState) => ORB_HP - state.orb.hp;
+
+describe("the orb is struck as an enemy by what the arena throws", () => {
+  it("a barrel's blast hurts and shoves it, credited to whoever set the barrel off", () => {
+    const { state, me, events, run, ctx } = field("pyra", { x: 0, z: -2 });
+    state.obstacles = buildObstacles([{ kind: "crate", x: 0, z: 0, radius: 0.75, hp: rules.barrel.hp, explosive: true }], () => state.nextId++);
+    damageObstacle(ctx(), state.obstacles[0]!, rules.barrel.hp, { by: me });
+    expect(hurt(state)).toBeCloseTo(rules.barrel.onHit.damage);
+    expect(state.orb.lastHitter).toBe(me.id);
+    run(0.5);
+    // Thrown away from the barrel.
+    expect(state.orb.z).toBeLessThan(-2.5);
+    expect(events.some((e) => e.t === "orbShove")).toBe(true);
+  });
+
+  it("a crate sent flying rams it", () => {
+    const { state, me, run } = field("cairn", { x: 0, z: -2 });
+    state.obstacles = buildObstacles([{ kind: "crate", x: 0, z: 2, radius: 0.75, hp: 1e6 }], () => state.nextId++);
+    Object.assign(state.obstacles[0]!, { vx: 0, vz: -14, pusher: me.id, pusherTeam: me.team });
+    run(0.5);
+    expect(hurt(state)).toBeCloseTo(rules.obstacles.crateHit.damage);
+    expect(state.orb.z).toBeLessThan(-2.5);
+  });
+});
+
+describe("what lies on the floor burns the orb, whichever side laid it", () => {
+  const SPEC: ZoneSpec = { radius: 2, duration: 3, tickInterval: 0.5, onTick: { damage: 4 }, color: "#000" };
+  for (const team of [0, 1] as const) {
+    it(`a zone of team ${team} ticks on it`, () => {
+      const { state, me, run, ctx } = field("pyra", { x: 0, z: 0 });
+      spawnZone(ctx(), me.id, team, 0, 0, SPEC, "test.zone");
+      run(1.2);
+      // Once on entering, then every half second: three ticks in 1.2 s.
+      expect(hurt(state)).toBeCloseTo(3 * SPEC.onTick.damage);
+    });
+  }
+
+  it("a Firewall burns it: the burn it leaves ticks on after the orb is out of the fire", () => {
+    const { state, me, run, cast } = field("pyra", { x: 0, z: 3 });
+    cast("e", { x: 0, z: 3 });
+    run(1);
+    expect(state.orb.burn?.id).toBe("burn");
+    expect(state.orb.burn?.source).toBe(me.id);
+    const burnt = hurt(state);
+    expect(burnt).toBeGreaterThan(0);
+    // Out of the wall: the burn it carries keeps hurting it until its time is up, then stops.
+    Object.assign(state.orb, { x: 8, z: -8 });
+    run(1);
+    expect(hurt(state)).toBeGreaterThan(burnt);
+    run(2);
+    expect(state.orb.burn).toBeNull();
+    const done = hurt(state);
+    run(1);
+    expect(hurt(state)).toBe(done);
+  });
+});
+
+describe("what drags enemies drags the orb", () => {
+  it("Collapse pulls it in before it goes off", () => {
+    const { state, events, run, cast } = field("lune", { x: 0, z: 2.5 });
+    cast("ultimate", { x: 0, z: -0.5 });
+    // Through the cast (0.3 s) and most of the delay (0.9 s): dragged toward the middle, not yet thrown out.
+    run(1);
+    expect(events.some((e) => e.t === "groundBurst")).toBe(false);
+    expect(state.orb.z).toBeLessThan(2);
+  });
+
+  it("the Moon's well draws it in", () => {
+    const { state, me, run, cast } = field("lune", { x: 0, z: -2 });
+    cast("companion", { x: 0, z: 1.5 });
+    run(2);
+    const moon = companionOf(state, me)!;
+    expect(moon.mode).toBe("well");
+    expect(Math.hypot(state.orb.x - moon.x, state.orb.z - moon.z)).toBeLessThan(3);
+  });
+});
+
+describe("what strikes enemies in an area strikes the orb in it", () => {
+  it("a candle through the Votives' circle stamps it", () => {
+    const { state, me, ctx } = field("wick", { x: 1, z: 0 });
+    const votive = companionOf(state, me)!;
+    // As if sent out: drawn round (0, 0).
+    Object.assign(votive, { dead: false, respawn: 0, mode: "circle", modeTime: 3, x: 0, z: 0, tx: 0, tz: 0 });
+    expect(stampCompanion(ctx(), me, { damage: 9 })).toBe(true);
+    expect(hurt(state)).toBeCloseTo(9);
+  });
+
+  it("Fold Over strikes it beyond the crease and folds it over", () => {
+    const { state, run, cast } = field("fold", { x: 0, z: 2 });
+    cast("ultimate", { x: 0, z: 3.5 });
+    run(2);
+    expect(hurt(state)).toBeCloseTo(30);
+    // Mirrored across the crease (z = 3.5): 1.5 m before it, 1.5 m past it.
+    expect(state.orb.z).toBeCloseTo(5, 0);
+  });
+});

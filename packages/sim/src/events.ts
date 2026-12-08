@@ -207,6 +207,7 @@ export type SimEvent =
   /** A charge caught `target` and is carrying it along. */
   | { t: "dashHit"; unit: number; target: number; abilityId: string }
   | { t: "crateBump"; id: number; x: number; z: number }
+  /** A flying crate rammed `target` (-1: the orb). */
   | { t: "crateHit"; id: number; target: number; x: number; z: number }
   | { t: "orbSpawn" }
   | { t: "orbBreak"; by: number; heal: number; energy: number; x: number; z: number }
