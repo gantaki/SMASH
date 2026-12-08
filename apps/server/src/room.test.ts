@@ -216,6 +216,30 @@ describe("rooms", () => {
     expect(room.setRematch("c", true)).toBe(true);
   });
 
+  it("take back a rematch agreed to when the host changes the room meanwhile", () => {
+    const r = registry();
+    const room = r.create("a", "A", "pyra", DUEL);
+    sit(r, room, "b", "grakk", 1);
+    room.setReady("a", true);
+    room.setReady("b", true);
+    room.startMatch(random, 1);
+    room.endMatch();
+    // The host watches meanwhile; B asks for a rematch, then the host changes the arena.
+    room.setTeam("a", null);
+    sit(r, room, "c", "lune", 0);
+    expect(room.setRematch("b", true)).toBe(false);
+    expect(room.setup("a", { arena: "forge" })).toBeNull();
+    expect(room.state().players.find((p) => p.id === "b")?.rematch).toBe(false);
+    expect(room.setReady("c", true)).toBe(false);
+    // The host's own rematch with another arena takes back the others' too.
+    room.setTeam("c", null);
+    expect(room.setTeam("a", 0)).toBe("ok");
+    room.setRematch("b", true);
+    expect(room.setRematch("a", true, undefined, { arena: "frost" })).toBe(false);
+    expect(room.state().players.find((p) => p.id === "b")?.rematch).toBe(false);
+    expect(room.setRematch("b", true)).toBe(true);
+  });
+
   it("hand the host on to a seated player when it leaves, and close when empty", () => {
     const r = registry();
     const room = r.create("a", "A", "pyra", DUEL);

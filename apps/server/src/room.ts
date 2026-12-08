@@ -175,8 +175,8 @@ export class Room {
   setReady(id: PlayerId, ready: boolean, settings: RoomSettings = {}): boolean {
     const p = this.player(id);
     if (!p || this.playing || p.team === null) return false;
+    if (id === this.hostId && this.applySettings(settings)) this.takeBackOthers(id);
     p.ready = ready;
-    if (id === this.hostId) this.applySettings(settings);
     return this.canStart("ready");
   }
 
@@ -198,7 +198,8 @@ export class Room {
     this.applySettings(setup);
     if (setup.name !== undefined) this.name = sanitizeRoomName(setup.name);
     if (isChosenVisibility(setup.visibility)) this.visibility = setup.visibility;
-    if (JSON.stringify([this.format, this.arena, this.difficulty]) !== before) for (const p of this.players) p.ready = false;
+    // What was agreed to (Ready, or Rematch on the score screen) was for the room as it was.
+    if (JSON.stringify([this.format, this.arena, this.difficulty]) !== before) for (const p of this.players) p.ready = p.rematch = false;
     return null;
   }
 
@@ -232,8 +233,8 @@ export class Room {
     const p = this.player(id);
     if (!p || this.playing || this.matchId === 0 || p.team === null) return false;
     if (isPlayableChampion(champion)) p.champion = champion;
+    if (id === this.hostId && this.applySettings(settings)) this.takeBackOthers(id);
     p.rematch = ready;
-    if (id === this.hostId) this.applySettings(settings);
     return this.canStart("rematch");
   }
 
@@ -310,10 +311,18 @@ export class Room {
     this.players.sort((a, b) => Number(a.team === null) - Number(b.team === null));
   }
 
-  private applySettings(settings: RoomSettings): void {
-    if (this.visibility === "matched") return;
+  /** Returns whether the arena or the bots changed. */
+  private applySettings(settings: RoomSettings): boolean {
+    if (this.visibility === "matched") return false;
+    const before = [this.arena, this.difficulty].join();
     if (settings.arena !== undefined && isArenaId(settings.arena)) this.arena = settings.arena;
     if (settings.difficulty !== undefined && isBotDifficulty(settings.difficulty)) this.difficulty = settings.difficulty;
+    return [this.arena, this.difficulty].join() !== before;
+  }
+
+  /** The host changed what the next match plays: what the others agreed to was for the room as it was. */
+  private takeBackOthers(host: PlayerId): void {
+    for (const p of this.players) if (p.id !== host) p.ready = p.rematch = false;
   }
 
   private player(id: PlayerId): RoomPlayer | undefined {
