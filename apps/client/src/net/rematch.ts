@@ -77,3 +77,19 @@ export function applyPeerRematch<TOpp extends { champion: ChampionId }>(
   const shouldStartMatch = wantsRematch && role === "host" && nextRematch.mine && nextOpp !== null;
   return { opponent: nextOpp, rematch: nextRematch, shouldStartMatch };
 }
+
+/**
+ * Server rooms: what the room as it is now says about the players of the match this client played. Somebody who played
+ * it and left while it was being played stopped it (`interrupted`, it cannot go on); somebody who left once it was over
+ * only left, and is dropped from `fighters`: whoever takes their seat plays the next match with the others.
+ */
+export function fightersAfterRoom(
+  fighters: readonly string[],
+  room: { playing: boolean; players: readonly { id: string }[] },
+  wasPlaying: boolean,
+): { fighters: readonly string[]; interrupted: boolean } {
+  const left = fighters.filter((p) => !room.players.some((q) => q.id === p));
+  if (left.length === 0) return { fighters, interrupted: false };
+  if (room.playing || wasPlaying) return { fighters, interrupted: true };
+  return { fighters: fighters.filter((p) => !left.includes(p)), interrupted: false };
+}

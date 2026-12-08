@@ -24,7 +24,7 @@ import {
 import { tKey } from "../i18n/t.ts";
 import type { ActiveOnlineMatch } from "./p2p.ts";
 import { cleanName, loadName, saveName } from "./playerName.ts";
-import { EMPTY_REMATCH, isPlayableChampionId, type RematchState } from "./rematch.ts";
+import { EMPTY_REMATCH, fightersAfterRoom, isPlayableChampionId, type RematchState } from "./rematch.ts";
 import { forgetSeat, loadSeat, saveSeat } from "./reconnect.ts";
 import { runningTimeout } from "./runningTimeout.ts";
 import type { QueueState, ServerLobby } from "./serverLobby.ts";
@@ -168,6 +168,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   /** The room as the server reports it: who is in it, their picks and flags, and whether a match runs. */
   const applyRoom = useCallback((next: RoomState) => {
     const id = playerIdRef.current;
+    const before = roomRef.current;
     roomRef.current = next;
     setRoom(next);
     const mine = next.players.find((p) => p.id === id);
@@ -201,9 +202,14 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
     if (match && next.playing && next.matchId === match.matchId && matchSeatsRef.current.length === 0) {
       matchSeatsRef.current = next.players.filter((p) => p.team !== null).map((p) => p.id);
     }
-    // Somebody who played the match left the room: the server has stopped it, and it cannot go on.
-    const gone = match !== null && matchSeatsRef.current.some((p) => !next.players.some((q) => q.id === p));
-    if (gone) {
+    // Somebody who played the match left the room: while it was being played, it cannot go on.
+    let interrupted = false;
+    if (match) {
+      const after = fightersAfterRoom(matchSeatsRef.current, next, before?.playing === true);
+      matchSeatsRef.current = [...after.fighters];
+      interrupted = after.interrupted;
+    }
+    if (interrupted) {
       setStatus("disconnected");
       clearPing();
     } else if (statusRef.current !== "disconnected") setStatus("connected");

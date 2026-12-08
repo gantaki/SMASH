@@ -7,6 +7,7 @@ import {
   applyLocalRematch,
   applyPeerRematch,
   applyPeerStateRematch,
+  fightersAfterRoom,
   isPlayableChampionId,
   type RematchState,
 } from "./rematch.ts";
@@ -249,5 +250,22 @@ describe("rematch state machine", () => {
     const gRematch = applyLocalRematch(guest.role, guest.me, guest.opponent, guest.rematch, true, 1);
     const res = deliver(guest, host, gRematch.outgoing);
     expect(res.startMatch).toEqual(["pyra", "lune"]);
+  });
+});
+
+describe("the players of a server room's match", () => {
+  const room = (playing: boolean, ...ids: string[]) => ({ playing, players: ids.map((id) => ({ id })) });
+
+  it("stay as they are while everyone who played is in the room", () => {
+    expect(fightersAfterRoom(["a", "b"], room(false, "a", "b", "s"), true)).toEqual({ fighters: ["a", "b"], interrupted: false });
+  });
+
+  it("are stopped by one leaving while the match is played", () => {
+    expect(fightersAfterRoom(["a", "b"], room(false, "a"), true).interrupted).toBe(true);
+    expect(fightersAfterRoom(["a", "b"], room(true, "a"), false).interrupted).toBe(true);
+  });
+
+  it("let one leave once the match is over, and play on with whoever takes the seat", () => {
+    expect(fightersAfterRoom(["a", "b"], room(false, "a", "c"), false)).toEqual({ fighters: ["a"], interrupted: false });
   });
 });
