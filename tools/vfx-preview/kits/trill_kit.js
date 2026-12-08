@@ -87,6 +87,27 @@ function staveDisc(S, { pal = PAL, solid = false, under = 0.2, order = 2 } = {})
   return m;
 }
 
+// ---------- a sound wave on the floor: up to three rings, each wavy round its edge, travelling out ----------
+// uK the first ring's radius, uGap behind it, uAmp the wave's height as a share of the radius, uLobes waves round the
+// ring (whole, so it closes), uPh where they stand. A thin core in a soft glow, like every ring of his.
+const WAVY_FRAG = `uniform float uA,uK,uGap,uN,uW,uAmp,uLobes,uPh; ${PALU} varying vec3 vL; ${NOISE}
+void main(){ vec2 p=vL.xz; float r=length(p); float ang=atan(p.y,p.x); float v=0.0;
+  for(int i=0;i<3;i++){ float fi=float(i); if(fi>=uN) break; float rk=uK-fi*uGap; if(rk<=0.01) continue;
+    float rr=rk*(1.0+uAmp*(1.0-fi*0.25)*sin(ang*uLobes+uPh+fi*0.5)); float w=uW*(1.0+fi*0.45); float d=(r-rr)/w;
+    v+=(exp(-d*d)*0.75+exp(-d*d/9.0)*0.3)*(1.0-fi*0.3)*smoothstep(1.0,0.85,rk); }
+  v*=uA;
+  gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(min(v,0.85)*1.05)*smoothstep(0.02,0.2,v),1.0);
+  ${END}`;
+// A disc of S metres, made once; set() takes metres.
+function wavyDisc(S) {
+  const m = K.floorMesh(WAVY_FRAG, 1, { uA: { value: 0 }, uK: { value: 0 }, uGap: { value: 0 }, uN: { value: 3 }, uW: { value: 0.01 }, uAmp: { value: 0.06 }, uLobes: { value: 9 }, uPh: { value: 0 } }, { pal: PAL, order: 2 });
+  K.under(m, 0.15); m.scale.setScalar(S); m.visible = false; K.hold(m);
+  m.set = ({ x, z, r, gap = 0.35, n = 3, w = 0.05, amp = 0.06, lobes = 9, ph = 0, a = 1 }) => {
+    const u = m.material.uniforms; m.position.set(x, 0.05, z);
+    u.uK.value = r / S; u.uGap.value = gap / S; u.uN.value = n; u.uW.value = w / S; u.uAmp.value = amp; u.uLobes.value = lobes; u.uPh.value = ph; u.uA.value = a; m.visible = a > 0.004; };
+  return m;
+}
+
 // ---------- haste's marks, solid (normal blend) in its lime so they read on the pale floor ----------
 // A streak, hot at its head (+y of the quad); an accent › lying on the floor.
 const HSTREAK_FRAG = `uniform float uGain; ${PALU} ${VARY} ${NOISE}
@@ -435,11 +456,20 @@ function flAt(t) {
   if (t < SF_T1 + FL.dur) { const k = (t - SF_T1) / FL.dur; return { p: arc(FL_S1, FL_S2, k, FL.h), k, from: FL_S1, to: FL_S2 }; }
   return { p: FL_S2, k: null };
 }
-function flLand(e, at, withAlly) {
-  e.pop(at.clone().setY(0.5), 2.2, 0.22, { rosin: true }); e.ring(at.clone().setY(0.9), 0.2, 1.3, 0.22, { w: 0.05, a: 0.85 });
-  e.floor(at.x, at.z, { r0: 0.4, r1: 3.0, n: 2, gap: 0.45, w: 0.09, dur: 0.5, a: 1.3 });
-  e.dust(at.clone().setY(0.2), 10);
+function flLand(e, at, withAlly, rings = true) {
+  e.pop(at.clone().setY(0.5), 2.2, 0.22, { rosin: true });
+  if (rings) { e.ring(at.clone().setY(0.9), 0.2, 1.3, 0.22, { w: 0.05, a: 0.85 }); e.floor(at.x, at.z, { r0: 0.4, r1: 3.0, n: 2, gap: 0.45, w: 0.09, dur: 0.5, a: 1.3 }); }
   e.haste(K.hero, 0.04); if (withAlly) e.haste(K.ally, 0.1);
+}
+// Sforzando's push (take A): a sound wave thrown out over the floor, three wavy rings to 3.3 m in 0.26 s that die
+// almost at once; a short flash, a small burst; the enemy struck and knocked back.
+const SF_PUSH = 0.26;
+function sfPush(e, at) {
+  const c = at.clone().setY(0.6);
+  e.pop(c, 2.2, 0.14, { rosin: true }); e.pop(c, 3.0, 0.22, { hot: 0, a: 0.25 });
+  e.blast(c, 0.9);
+  K.push(at, 4, 0.2); K.hop(0.18);
+  const cf = chest(K.foe); e.pop(cf, 1.6, 0.16, { rosin: true }); e.blast(cf, 0.8, K.dirTo(at, K.foe.position));
 }
 function sfBlast(e, at, chev) {
   const c = at.clone().setY(0.6);
@@ -457,8 +487,8 @@ const flutter = {
   wings: take({
     name: "Flutter / Sforzando · A «Крылья»", short: "Flutter A", slot: "Пробел", key: "Пробел · Flutter, Shift+Пробел · Sforzando · вариант A", loop: 3.2,
     cam: { pos: [0.3, 8.6, 9.8], look: [0, 0.6, -0.6] },
-    setup(e) { this.w = wings(); this.tr = []; },
-    place(e) { flPlace(this)(); this.tr = []; },
+    setup(e) { this.w = wings(); this.tr = []; this.wave = wavyDisc(4); },
+    place(e) { flPlace(this)(); this.tr = []; this.wave.visible = false; },
     play(e, t, dt, ev) {
       const at = flAt(t); K.hero.position.copy(at.p); if (at.to) K.face(K.hero, at.to);
       // The wings: snapped open at the take-off, beating in the air, folded and gone after the landing.
@@ -482,13 +512,18 @@ const flutter = {
       }
       if (ev(FL_T1)) { e.pop(FL_S0.clone().setY(0.6), 1.8, 0.2, { rosin: true }); e.floor(FL_S0.x, FL_S0.z, { r0: 0.2, r1: 1.4, n: 1, w: 0.08, dur: 0.35, a: 1.1 }); e.dust(FL_S0.clone().setY(0.2), 8);
         e.motes(FL_S0.clone().setY(1.2), { n: 16, spd: 4, vy: 0.5, up: 0.5, life: 0.5 }); }
-      if (ev(FL_T1 + FL.dur)) flLand(e, FL_S1, true);
+      if (ev(FL_T1 + FL.dur)) flLand(e, FL_S1, true, false);
+      // Sforzando's push: the sound wave runs out fast, its rings swaying as they go, and is gone.
+      const pa = t - SF_T1;
+      if (pa >= 0 && pa < SF_PUSH) { const k = pa / SF_PUSH;
+        this.wave.set({ x: FL_S1.x, z: FL_S1.z, r: 0.4 + 2.9 * easeOut3(k), gap: 0.45, w: 0.05 + 0.03 * k, amp: 0.05 * (1 - 0.4 * k), lobes: 7, ph: k * 5, a: 1.5 * (k < 0.08 ? k / 0.08 : (1 - (k - 0.08) / 0.92) ** 2) });
+      } else this.wave.visible = false;
       // Sforzando: the wings snap open over an accent at his chest, rings closing in at his feet.
       if (t >= SF_T && t < SF_T1) { const k = (t - SF_T) / SF_CAST, c = FL_S1.clone().setY(1.0), d = K.dirTo(FL_S1, K.foe.position);
         e.CH.ax(c.clone().addScaledVector(d, 0.45), d, 0.6 * easeOut(k), 0.8 * easeOut(k), 1, 1); e.G.bb(c, 2.2 * k, 0.6, 0.5 * k); e.GR.bb(c, 0.8 * k, 1, k); }
       if (ev(SF_T)) e.floor(FL_S1.x, FL_S1.z, { r0: 0.4, r1: 2.6, n: 2, gap: 0.4, w: 0.08, dur: 0.12, a: 1.1, inward: true });
-      if (ev(SF_T1)) sfBlast(e, FL_S1, true);
-      if (ev(SF_T1 + FL.dur)) flLand(e, FL_S2, false);
+      if (ev(SF_T1)) sfPush(e, FL_S1);
+      if (ev(SF_T1 + FL.dur)) flLand(e, FL_S2, false, false);
     },
     neu: "Flutter: на взлёте вспышка канифоли, кольцо по полу; со спины раскрываются крылья сверчка, нарисованные светом (сирень, прожилки ярче), и бьют в полёте; с него осыпаются искры, каждые четверть прыжка слетает полупрозрачная нота. Приземление: крылья складываются и гаснут за 0,3 с, вспышка, кольцо, двойная волна по полу до 3 м (радиус хасты); на нём и на друге в 3 м — haste: два салатовых кольца у пояса. Sforzando: замах 0,1 с — крылья рывком раскрываются, у груди загорается акцент ›, кольца по полу сходятся к ногам; взлёт: ударная волна (три кольца до 3 м), кольцо в воздухе, двенадцать акцентов разлетаются по полу наружу, большой взрыв искр; враг получает вспышку и отлетает на 4 м.",
     summary: "Крылья сверчка из света; Sforzando — кольцо акцентов › наружу",
@@ -1036,7 +1071,7 @@ for (const t of Object.values(ritardando)) t.parts = "Волна: меш пол�
 // this file to come back to, not shown.)
 Object.assign(aria.choir, { name: "Aria «Хор»", short: "Aria", key: "ПКМ · Aria" });
 Object.assign(flutter.wings, { name: "Flutter / Sforzando «Крылья»", short: "Flutter", key: "Пробел · Flutter, Shift+Пробел · Sforzando",
-  neu: "Правка: крылья — две пары (передние и задние, задние машут с отставанием), левая и правая зеркальны и бьют вместе; с кончиков передних крыльев тянутся две линии света, по дуге прыжка — мягкий штрих, живут 0,45 с. Приземление: вспышка, двойная волна по полу до 3 м и haste на нём и на друге — вариант выбирается внизу («Haste»): 1 — салатовая полоса стана вверх по ногам, кольца у пояса и на полу; 2 — две салатовые ленты вьются вверх вокруг тела; 3 — три акцента › вспыхивают на полу по ходу движения, штрихи сдувает с ног назад. Sforzando: замах 0,1 с — крылья рывком раскрываются, акцент › у груди, кольца по полу сходятся; взлёт — ударная волна, двенадцать акцентов наружу, враг отлетает на 4 м." });
+  neu: "Правка: крылья — две пары (передние и задние, задние машут с отставанием), левая и правая зеркальны и бьют вместе; с кончиков передних крыльев тянутся две линии света, по дуге прыжка — мягкий штрих, живут 0,45 с. Приземление: вспышка и haste на нём и на друге, кругов по полу нет — вариант выбирается внизу («Haste»): 1 — салатовая полоса стана вверх по ногам, кольца у пояса и на полу; 2 — две салатовые ленты вьются вверх вокруг тела; 3 — три акцента › вспыхивают на полу по ходу движения, штрихи сдувает с ног назад. Sforzando: замах 0,1 с — крылья рывком раскрываются, акцент › у груди, кольца по полу сходятся; взлёт — звуковая волна: три волнистых кольца по полу разбегаются до 3,3 м за 0,26 с и сразу гаснут, короткая вспышка, враг отлетает на 4 м." });
 Object.assign(allegro.run, { name: "Allegro «Пассаж»", short: "Allegro", key: "Q · Allegro",
   neu: "Над головой вспышка и кольцо, к другу за 0,16 с пролетает пассаж из пяти нот; с друга осколками слетает lento, вспышка, haste (вариант внизу, тот же, что у Flutter). Щит 2 с — оболочка выбирается внизу («Щит»): 1 — клетка стана: пять колец-линий по широте и три больших круга, которые вращаются вокруг друга, самой оболочки почти нет; 2 — грани: самоцвет из света, яркие рёбра, каждая грань светится чуть по-своему, по нему скользит блик, медленно вращается; 3 — волны звука: от макушки вниз по оболочке бегут кольца, кожа видна только там, где они проходят. Внутри кружат три ноты; при появлении оболочка вспыхивает." });
 Object.assign(tacet.rest, { name: "Tacet «Пауза»", short: "Tacet", key: "E · Tacet" });
@@ -1049,5 +1084,5 @@ const { eighth } = T;
 for (const k of Object.keys(T)) delete T[k];
 Object.assign(T, { eighth, aria: aria.choir, flutter: flutter.wings, allegro: allegro.run, tacet: tacet.rest, fork: fork.hum, ult: ritardando.river });
 K.kits.trill.knobs = KNOBS;
-K.kits.trill.note = "Правка 3: у ЛКМ на препятствии больше нет отпечатка стана, только мягкое кольцо звука; все кольца мягче — тонкое ядро в широком свечении, прозрачнее, тёмная подложка под кольцами на полу вдвое слабее. Раунд 2, по твоему выбору: на каждую кнопку один вариант, переделанный по комментариям. Haste и щит — по три варианта, переключаются внизу в «Твой выбор» и сразу видны во Flutter и Allegro. Язык Трилла утверждён по Note (вариант A): ноты из глянцевого чёрно-фиолетового хитина, нотный стан, кольца звука, маленькие взрывы магии, сирень и слоновая кость; то, что он делает с кулдаунами, — цветом статуса (lento #5c7a99 на враге, tempo #b06bff на друге), haste — салатовый #c6f36b, щит — слоновая кость с сиренью. Персонажи и Камертон — заглушки.";
+K.kits.trill.note = "Правка 4: во Flutter и Sforzando нет кругов на приземлении; толчок Sforzando — звуковая волна из трёх волнистых колец, быстрее и с коротким хвостом. Правка 3: у ЛКМ на препятствии больше нет отпечатка стана, только мягкое кольцо звука; все кольца мягче — тонкое ядро в широком свечении, прозрачнее, тёмная подложка под кольцами на полу вдвое слабее. Раунд 2, по твоему выбору: на каждую кнопку один вариант, переделанный по комментариям. Haste и щит — по три варианта, переключаются внизу в «Твой выбор» и сразу видны во Flutter и Allegro. Язык Трилла утверждён по Note (вариант A): ноты из глянцевого чёрно-фиолетового хитина, нотный стан, кольца звука, маленькие взрывы магии, сирень и слоновая кость; то, что он делает с кулдаунами, — цветом статуса (lento #5c7a99 на враге, tempo #b06bff на друге), haste — салатовый #c6f36b, щит — слоновая кость с сиренью. Персонажи и Камертон — заглушки.";
 })();
