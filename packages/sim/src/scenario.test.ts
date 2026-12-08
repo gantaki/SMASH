@@ -527,7 +527,7 @@ describe("projectiles", () => {
     const hit = of(ev, "damage").filter((e) => e.target === s.b.id);
     expect(hit).toHaveLength(1);
     expect(hit[0]!.amount).toBe(bolt.onHit.damage);
-    expect(s.a.energy).toBeGreaterThan(bolt.onHit.damage * rules.energy.perDamage);
+    expect(s.a.energy).toBeCloseTo(rules.energy.start + bolt.onHit.damage * rules.energy.perDamage);
   });
 
   it("are stopped by stone pillars", () => {
@@ -652,21 +652,19 @@ describe("energy and shoves", () => {
     expect(s.a.energy).toBe(rules.energy.max);
   });
 
-  it("a round starts with a quarter of the bar: the companion can be summoned from the first second, once", () => {
-    expect(rules.energy.start).toBe(rules.energy.commandCost);
+  it("a round starts with an empty bar: the companion cannot be summoned until energy is earned", () => {
+    expect(rules.energy.start).toBe(0);
     const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
     const me = championOfTeam(state, 0);
-    expect(me.energy).toBe(rules.energy.start);
+    expect(me.energy).toBe(0);
     const input = emptyInput();
     input.aim = { x: 0, z: 4 };
-    // Through the countdown (nothing is gained while it runs), then the command on the first tick of the fight.
+    // Through the countdown (nothing is gained while it runs), then the command on the first tick of the fight: refused.
     while (state.phase === "countdown") step(state, [input, emptyInput()]);
-    expect(me.energy).toBeCloseTo(rules.energy.start, 0);
+    expect(me.energy).toBe(0);
     input.press = ["companion"];
-    const ev = step(state, [input, emptyInput()]);
-    expect(of(ev, "companionSummon")).toHaveLength(1);
-    expect(me.energy).toBeLessThan(rules.energy.commandCost);
-    // The next round starts with the same quarter, whatever was left.
+    expect(of(step(state, [input, emptyInput()]), "companionSummon")).toHaveLength(0);
+    // The next round starts empty again, whatever was left.
     me.energy = 80;
     const foe = championOfTeam(state, 1);
     foe.hp = 1;
@@ -679,7 +677,7 @@ describe("energy and shoves", () => {
       input.press = [];
     }
     expect(state.round).toBe(2);
-    expect(me.energy).toBe(rules.energy.start);
+    expect(me.energy).toBe(0);
   });
 
   it("the same shove moves every champion the distance on the ability: there is no weight", () => {

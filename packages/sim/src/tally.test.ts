@@ -21,10 +21,14 @@ interface Scene {
 }
 
 /** Tala (team 0) against `foe` (team 1), both human and standing still, past the countdown. */
+const QUARTER = rules.energy.commandCost;
+
 function scene(foe = "pyra"): Scene {
   const state = createMatch({ testGround: true, seed: 5, mode: "duel", players: [{ champion: "tally", controller: "human" }, { champion: foe, controller: "human" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
   const a = championOfTeam(state, 0);
+  // A quarter of the bar in every hand: these tests are about the kit, not the opening (a round starts empty).
+  for (const u of state.units) if (u.kind === "champion") u.energy = QUARTER;
   const s: Scene = {
     state,
     a,

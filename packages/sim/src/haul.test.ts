@@ -23,10 +23,14 @@ interface Scene {
 }
 
 /** Rosmar (slot 0) against `foe`; both human and standing still. `bare`: nothing stands on the floor. */
+const QUARTER = rules.energy.commandCost;
+
 function scene(foe = "grakk", bare = false): Scene {
   const state = createMatch({ testGround: true, seed: 5, mode: "duel", players: [{ champion: "haul", controller: "human" }, { champion: foe, controller: "human" }] });
   const inputs = [emptyInput(), emptyInput()];
   const a = championOfTeam(state, 0);
+  // A quarter of the bar in every hand: these tests are about the kit, not the opening (a round starts empty).
+  for (const u of state.units) if (u.kind === "champion") u.energy = QUARTER;
   const s: Scene = {
     state,
     a,
@@ -219,7 +223,7 @@ describe("Anchor (R): thrown along the ground, then cover", () => {
     expect(Math.hypot(s.pet.x - 1, s.pet.z - 4.5)).toBeLessThan(0.6);
     expect(damageTo(ev, s.b)).toBe(0);
     // A quarter of the bar (what is left is what the dais gave him meanwhile).
-    expect(s.a.energy).toBeLessThan(rules.energy.start - (haul.abilities.companion!.energyCost ?? 0) + 3);
+    expect(s.a.energy).toBeLessThan(QUARTER - (haul.abilities.companion!.energyCost ?? 0) + 3);
     // ...for its cover time, and then it is gone.
     s.run(COVER_TIME - 0.3);
     expect(s.pet.dead).toBe(false);
@@ -834,7 +838,7 @@ describe("Keelhaul (EX Harpoon): thrown over him", () => {
     const ev = s.run(1.4);
     expect(of(ev, "abilityFire").map((e) => e.abilityId)).toEqual([keelhaul.id]);
     // Paid for with a quarter of the bar (what is left is what the hit and the dais gave back).
-    expect(s.a.energy).toBeLessThan(rules.energy.start - rules.energy.exCost + 10);
+    expect(s.a.energy).toBeLessThan(QUARTER - rules.energy.exCost + 10);
     expect(damageTo(ev, s.b)).toBe(keelhaul.onHit.damage);
     expect(s.b.x).toBeCloseTo(-2 - toss.over!, 1);
     expect(s.b.z).toBeCloseTo(4.5, 2);
@@ -1233,7 +1237,7 @@ describe("Rosmar's bot", () => {
    * Rosmar's bot against a human `foe` who stands still, `gap` meters apart on the clear line z = 4.5; returns the events
    * of `seconds`, or up to the first one `until` picks.
    */
-  function botAgainst(foe: string, gap: number, seconds: number, seed = 3, until?: (e: SimEvent) => boolean, energy: number = rules.energy.start): { ev: SimEvent[]; bot: ChampionUnit; foe: ChampionUnit; state: MatchState } {
+  function botAgainst(foe: string, gap: number, seconds: number, seed = 3, until?: (e: SimEvent) => boolean, energy: number = QUARTER): { ev: SimEvent[]; bot: ChampionUnit; foe: ChampionUnit; state: MatchState } {
     const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: foe, controller: "human" }] });
     const inputs = [null, emptyInput()];
     for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
