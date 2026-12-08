@@ -130,7 +130,7 @@ export const rules: MatchRules = {
     lightAt: 20,
     burnRate: 10,
     radius: 3.5,
-    onHit: { damage: 15, knockback: { distance: 3.5, duration: 0.2 } },
+    onHit: { damage: 15, knockback: { distance: 4, duration: 0.23 } },
     structureDamage: 20,
     // Lighter than a crate: it rolls. A blow that hurts it sends it at least `nudge` m/s away from the blow (half a
     // metre on a stone floor; under crateHitSpeed, so a nudge hits nobody), and it rolls on `roll` of a crate's friction.
