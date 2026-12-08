@@ -341,6 +341,14 @@ export class GameServer {
         if (!player.greeted) {
           player.greeted = true;
           this.openPeer(player);
+          return;
+        }
+        // Said again: a new name, shown at once to whoever shares the room.
+        const room = this.rooms.roomOf(player.id);
+        if (room) {
+          const seat = room.players.find((p) => p.id === player.id);
+          if (seat) seat.name = player.name;
+          this.broadcast(room);
         }
         return;
       }
@@ -523,7 +531,7 @@ export class GameServer {
     for (const p of room.players) {
       if (p.id === player.id) continue;
       if (!chatReaches(packet.channel, fromTeam, this.teamOf(room, p.id))) continue;
-      this.players.get(p.id)?.send({ t: "chat", from: player.name, ...packet });
+      this.players.get(p.id)?.send({ t: "chat", from: player.name, team: fromTeam, ...packet });
     }
   }
 

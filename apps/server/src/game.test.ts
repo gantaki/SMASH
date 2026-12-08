@@ -252,9 +252,17 @@ describe("game server", () => {
   it("passes chat on: everything in a duel to the other player, a team message to the team only", () => {
     const { a, b } = startDuel();
     a.say({ t: "chat", channel: "all", text: "gl hf" });
-    expect(b.last("chat")).toMatchObject({ from: "Alice", text: "gl hf" });
+    expect(b.last("chat")).toMatchObject({ from: "Alice", team: 0, text: "gl hf" });
     a.say({ t: "chat", channel: "team", text: "secret" });
     expect(b.last("chat")?.text).toBe("gl hf");
+  });
+
+  it("takes a new name said with hello again, and shows it in the room at once", () => {
+    const { a, b } = startDuel();
+    a.say({ t: "hello", version: PROTOCOL_VERSION, name: "  Alicia " });
+    expect(b.last("room")!.room.players.find((p) => p.name === "Alicia")).toBeDefined();
+    a.say({ t: "chat", channel: "all", text: "hi" });
+    expect(b.last("chat")?.from).toBe("Alicia");
   });
 
   it("answers pings", () => {

@@ -108,6 +108,7 @@ export interface InputBundle {
 }
 
 export type ClientMessage =
+  /** The first message on a socket; said again later, it only changes the player's name. */
   | { t: "hello"; version: number; name: string }
   /**
    * In place of `hello` on a new connection: the player that held `token` (from its `welcome`) comes back to its seat.
@@ -198,7 +199,8 @@ export type ServerMessage =
   /** A snapshot, over the WebSocket while the data channel is not open. */
   | { t: "snap"; snap: unknown }
   | ({ t: "pong" } & PingPacket)
-  | ({ t: "chat"; from: string } & ChatPacket)
+  /** `team`: the sender's (-1: a spectator), for the reader to tell its allies from the other side. */
+  | ({ t: "chat"; from: string; team?: 0 | 1 | -1 } & ChatPacket)
   /** WebRTC setup: the server's offer, or one of its ICE candidates. */
   | { t: "rtc"; sdp?: string; type?: string; candidate?: string; mid?: string }
   | { t: "error"; code: ServerErrorCode; message: string };
