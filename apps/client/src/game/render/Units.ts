@@ -78,6 +78,26 @@ const TUMBLE_HEIGHT = 0.95;
 const TUMBLE_SPIN = 14;
 const TUMBLE_ROLL = 26;
 /**
+ * A companion that rolls as a ball (the Boulder, the Kimchi Jar) turns over about its own middle, about the axis across
+ * the way it rolls (up × its velocity), as far as its edge runs along the floor. The turn takes a new way within about
+ * 1/ROLL_GRIP s, so a bounce eases round instead of snapping; stopped, it turns on a little (fading at ROLL_COAST) while
+ * it settles back upright, facing the way it went (ROLL_SETTLE). A knock (a bounce, a blow, a stop against something
+ * at more than HARD_STOP m/s) squashes it on a spring, as hard as KNOCK_FULL m/s would.
+ */
+const ROLL_GRIP = 18;
+const ROLL_COAST = 5;
+const ROLL_SETTLE = 7;
+const HARD_STOP = 8;
+const KNOCK_FULL = 16;
+const SQUASH = { stiff: 260, damp: 13, kick: 2.2, max: 0.2, step: 1 / 60 };
+/** Where its middle is above the floor, and its radius for the turn (m). */
+// The Kimchi Jar is built about its middle too, to tumble on in the air, but it never rolls: its own branch turns it.
+const BALLS: Partial<Record<string, { middle: number; radius: number }>> = { boulder: { middle: 0.7, radius: 0.7 }, kimchiJar: { middle: 0.45, radius: 0.45 } };
+const UP = new THREE.Vector3(0, 1, 0);
+const ROLL_AXIS = new THREE.Vector3();
+const ROLL_TURN = new THREE.Quaternion();
+const ROLL_REST = new THREE.Quaternion();
+/**
  * A ring of quills thrown off the body (Quillburst): through the wind-up he curls into a ball about his middle,
  * sinks, and spins faster and faster while a crown of quills stands out of the ball; when they fly they are gone from
  * him, and his coat takes this long to grow back.
@@ -2112,6 +2132,11 @@ export class CompanionView {
   private spin = 0;
   /** A jar with its owner hidden in it (the `jar` command's `hide`): set by the view every frame. */
   occupied = false;
+  /**
+   * A companion that rolls as a ball (BALLS): what turns about its middle, its turn in the world's axes, how fast it
+   * turns (rad/s about the vector), the squash of a knock and its speed, and whether and how fast it rolled last frame.
+   */
+  private ball?: { group: THREE.Group; middle: number; radius: number; turn: THREE.Quaternion | null; spin: THREE.Vector3; squash: number; squashV: number; rolling: boolean; speed: number };
   /** The Anchor: the links lying beside it (hidden once it is off its crown), how far it is tipped, its middle's height. */
   private readonly loose: THREE.Object3D[] = [];
   private tip = 0;
@@ -2409,30 +2434,34 @@ export class CompanionView {
       body.scale.setScalar(ANCHOR_SCALE);
       body.rotation.order = "YXZ";
     } else if (kind === "boulder") {
-      // A rock that walks: plates on a round back, curled up when it rolls.
-      const { M, add } = builder(body, this.mats);
+      // A rock that walks: plates on a round back, curled up when it rolls. Built about its middle, which it turns on.
+      const ball = this.addBall(kind);
+      const y = -ball.position.y;
+      const { M, add } = builder(ball, this.mats);
       const rock = M(0x8d9482);
       const moss = M(0x5f8a45);
-      add(G.sphere, rock, 0, 0.7, 0, [0.72, 0.66, 0.78]);
-      add(G.sphere, moss, 0, 0.98, -0.12, [0.5, 0.36, 0.5]);
-      add(G.box, rock, 0, 0.62, 0.62, [0.34, 0.3, 0.3]);
-      for (const sx of [-1, 1]) add(G.box, M(0x5c6152), sx * 0.42, 0.22, 0.2, [0.24, 0.4, 0.3]);
+      add(G.sphere, rock, 0, 0.7 + y, 0, [0.72, 0.66, 0.78]);
+      add(G.sphere, moss, 0, 0.98 + y, -0.12, [0.5, 0.36, 0.5]);
+      add(G.box, rock, 0, 0.62 + y, 0.62, [0.34, 0.3, 0.3]);
+      for (const sx of [-1, 1]) add(G.box, M(0x5c6152), sx * 0.42, 0.22 + y, 0.2, [0.24, 0.4, 0.3]);
     } else if (kind === "kimchiJar") {
-      // Korean clay onggi jar with a tied chili-coral cloth lid.
-      const { M, add } = builder(body, this.mats);
+      // Korean clay onggi jar with a tied chili-coral cloth lid. Built about its middle, which it tumbles on.
+      const ball = this.addBall(kind);
+      const y = -ball.position.y;
+      const { M, add } = builder(ball, this.mats);
       const clay = M(0x522b29);
       const iron = M(0x281e24);
       const cloth = M(0xff5c8a);
       const cream = M(0xfff0d6);
-      add(new THREE.CylinderGeometry(0.42, 0.34, 0.72, 16), clay, 0, 0.42, 0);
-      add(G.sphere, clay, 0, 0.45, 0, [0.54, 0.42, 0.54]);
-      add(new THREE.TorusGeometry(0.38, 0.07, 8, 16), iron, 0, 0.78, 0).rotation.x = Math.PI / 2;
-      add(new THREE.CylinderGeometry(0.46, 0.48, 0.14, 16), cloth, 0, 0.88, 0);
-      add(new THREE.TorusGeometry(0.36, 0.045, 6, 16), cream, 0, 0.8, 0).rotation.x = Math.PI / 2;
+      add(new THREE.CylinderGeometry(0.42, 0.34, 0.72, 16), clay, 0, 0.42 + y, 0);
+      add(G.sphere, clay, 0, 0.45 + y, 0, [0.54, 0.42, 0.54]);
+      add(new THREE.TorusGeometry(0.38, 0.07, 8, 16), iron, 0, 0.78 + y, 0).rotation.x = Math.PI / 2;
+      add(new THREE.CylinderGeometry(0.46, 0.48, 0.14, 16), cloth, 0, 0.88 + y, 0);
+      add(new THREE.TorusGeometry(0.36, 0.045, 6, 16), cream, 0, 0.8 + y, 0).rotation.x = Math.PI / 2;
       this.halo = new THREE.Mesh(G.sphere, basic(0xff5c8a, 0.25, true));
       this.halo.scale.setScalar(0.68);
-      this.halo.position.y = 0.55;
-      body.add(this.halo);
+      this.halo.position.y = 0.55 + y;
+      ball.add(this.halo);
     } else if (kind === "stake") {
       // The stake in flight, the same one that will stand (StakeModel.ts): turned end over end about its middle, so
       // that it comes down foot first. Thrown and gone; what stays is the obstacle.
@@ -2522,6 +2551,53 @@ export class CompanionView {
 
   get centerHeight(): number {
     return this.flying ? 1.8 : 0.8;
+  }
+
+  /** A ball that rolls (BALLS): the group it is built in, about its middle. */
+  private addBall(kind: string): THREE.Group {
+    const spec = BALLS[kind]!;
+    const group = new THREE.Group();
+    group.position.y = spec.middle;
+    this.body.add(group);
+    this.ball = { group, ...spec, turn: null, spin: new THREE.Vector3(), squash: 0, squashV: 0, rolling: false, speed: 0 };
+    return group;
+  }
+
+  /** Something knocked it (a bounce, its owner's blow, a hard stop) at about `speed` m/s: it squashes on a spring. */
+  knock(speed = KNOCK_FULL): void {
+    if (this.ball) this.ball.squashV += SQUASH.kick * Math.min(1, speed / KNOCK_FULL);
+  }
+
+  private rollBall(b: NonNullable<CompanionView["ball"]>, c: CompanionUnit, face: number, dt: number): void {
+    // Its turn is in the world's axes, not after the body's yaw: the body stays square to the world.
+    this.body.rotation.y = 0;
+    const turn = (b.turn ??= new THREE.Quaternion().setFromAxisAngle(UP, face));
+    const rolling = c.mode === "roll";
+    const speed = Math.hypot(c.vx, c.vz);
+    if (rolling && speed > 0.05) {
+      // About the axis across the way it rolls, as far as its edge runs: up × velocity, over its radius.
+      ROLL_AXIS.set(c.vz, 0, -c.vx).divideScalar(b.radius);
+      b.spin.lerp(ROLL_AXIS, 1 - Math.exp(-dt * ROLL_GRIP));
+    } else {
+      // Stopped against something while still going hard: a knock. (Rolled to rest, it was slow by then.)
+      if (b.rolling && b.speed > HARD_STOP) this.knock(b.speed);
+      b.spin.multiplyScalar(Math.exp(-dt * ROLL_COAST));
+      // Curling up for a roll it faces the cursor; lying, the way it went.
+      turn.slerp(ROLL_REST.setFromAxisAngle(UP, face), 1 - Math.exp(-dt * ROLL_SETTLE));
+    }
+    const w = b.spin.length();
+    if (w > 1e-4) turn.premultiply(ROLL_TURN.setFromAxisAngle(ROLL_AXIS.copy(b.spin).divideScalar(w), w * dt)).normalize();
+    b.group.quaternion.copy(turn);
+    // The squash, in steps short enough for the spring to stay steady on a slow frame. On the body, which does not
+    // turn: flattened toward the floor it stands on.
+    for (let left = dt; left > 1e-6; left -= SQUASH.step) {
+      const h = Math.min(left, SQUASH.step);
+      b.squashV += (-SQUASH.stiff * b.squash - SQUASH.damp * b.squashV) * h;
+      b.squash = Math.max(-SQUASH.max, Math.min(SQUASH.max, b.squash + b.squashV * h));
+    }
+    this.body.scale.set(1 + b.squash * 0.5, 1 - b.squash, 1 + b.squash * 0.5);
+    b.rolling = rolling;
+    b.speed = speed;
   }
 
   flash(): void {
@@ -2752,12 +2828,13 @@ export class CompanionView {
     }
     if (this.kind === "kimchiJar") {
       // Thrown to its spot: a high arc, end over end. Tossed over him: a low arc, tumbling. Standing: upright, and
-      // with Gochu hidden in it (`occupied`) it rattles and the lid lifts a little.
+      // with Gochu hidden in it (`occupied`) it rattles and steams more.
       const thrown = c.mode === "go";
       const tossed = c.mode === "toss";
       const left = thrown ? Math.hypot(c.tx - c.x, c.tz - c.z) : 0;
       this.spin = thrown || tossed ? this.spin + dt * (tossed ? 16 : 11) : 0;
-      this.body.rotation.x = this.spin;
+      // About its middle (it is built about it, BALLS), not its foot.
+      if (this.ball) this.ball.group.rotation.x = this.spin;
       this.body.position.y = thrown ? Math.min(1.6, 0.25 + left * 0.3) : tossed ? 0.4 + 0.6 * Math.sin(Math.PI * Math.min(1, c.travel / TOSS_DISTANCE)) : 0;
       this.body.rotation.z = this.occupied && !thrown && !tossed ? Math.sin(time * 31) * 0.05 + Math.sin(time * 13) * 0.03 : 0;
       if (Math.random() < dt * (thrown || tossed ? 36 : this.occupied ? 22 : 10)) {
@@ -2770,12 +2847,9 @@ export class CompanionView {
       }
       return;
     }
-    if (this.kind === "boulder") {
-      // Curled up / tumbling while it rolls, upright on the ground as cover.
-      const rolling = c.mode === "roll";
-      this.spin = rolling ? this.spin + Math.hypot(c.vx, c.vz) * dt * 1.3 : 0;
-      this.body.rotation.x = this.spin;
-      this.body.position.y = rolling ? 0.2 : 0;
+    if (this.ball) {
+      // Turning over about its middle while it rolls, upright on the ground as cover.
+      this.rollBall(this.ball, c, pose.face, dt);
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

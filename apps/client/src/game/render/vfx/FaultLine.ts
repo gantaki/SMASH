@@ -10,8 +10,12 @@ import type { Obstacle } from "@smash/sim";
 import type { Kit } from "./kit.ts";
 import { crackLine, dust, dustLine, earthPalette, furrowMesh, mats, motes, shardMaterial, stoneBox, type FloorMesh, type HeaveItem } from "./earth.ts";
 
-/** Seconds: the crack's front runs the length of the line; it cools and is gone. */
-const RUN = 0.16;
+/**
+ * Seconds: the crack's front runs the length of the line; it cools and is gone. The shock hits the whole line in one
+ * tick (abilities.ts `faultLine`), and the shove that follows lasts 0.2 s: the front has to be at the far end within a
+ * few frames, or the far enemy is thrown before the ground under them has split.
+ */
+const RUN = 0.05;
 const CRACK_TIME = 1.2;
 /** Slabs heave up beside the line every this many metres (a range), this far out to each side (m). */
 const SLAB_STEP: [number, number] = [0.55, 0.8];

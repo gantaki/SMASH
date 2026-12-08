@@ -95,8 +95,15 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
   const aim = aimDir(u);
   if (a.kind === "smash") {
     if (Math.hypot(c.x - (u.x + aim.x * a.distance), c.z - (u.z + aim.z * a.distance)) >= smashRadius(u, a) + c.radius * rules.areaBodyFactor) return null;
-    const dx = c.x - u.x;
-    const dz = c.z - u.z;
+    // Sent at the cursor, a cue aimed past the ball: the cursor moved to the right sends it to the right. (Sent straight
+    // away from him, it went the other way: the circle moved right, so it lay further left in it.) A cursor short of
+    // it, or behind it, counts as half its roll ahead along the aim, so the way it goes never jumps.
+    const tx = u.aim.x - c.x;
+    const tz = u.aim.z - c.z;
+    const ahead = tx * aim.x + tz * aim.z;
+    const lift = Math.max(0, a.companionPush / 2 - ahead);
+    const dx = tx + aim.x * lift;
+    const dz = tz + aim.z * lift;
     const d = Math.hypot(dx, dz);
     return { unit: c, nx: d > 0.05 ? dx / d : aim.x, nz: d > 0.05 ? dz / d : aim.z, distance: a.companionPush };
   }
