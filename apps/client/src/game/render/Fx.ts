@@ -1069,8 +1069,10 @@ export class Fx {
       if (!v) this.zones.set(z.id, (v = this.makeZone(z)));
       const fade = Math.min(1, z.time / 0.4);
       v.edge.material.opacity = 0.9 * fade;
-      // A zone a champion's module draws keeps only its team edge here: the module draws the rest.
+      // A zone a champion's module draws keeps only its team edge here: the module draws the rest. A dash's trail it
+      // draws as one strip keeps none: a ring round each of its zones put three telegraphs over one sauce strip.
       const own = this.kitCode(z.abilityId);
+      v.edge.visible = !(own && abilityById(z.abilityId)?.kind === "scurry");
       v.fill.visible = v.simmer.visible = !own;
       if (own) continue;
       v.fill.material.opacity = 0.36 * fade;

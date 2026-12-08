@@ -2587,7 +2587,7 @@ describe("Gochu", () => {
     throw new Error("unexpected gochu kit");
   }
 
-  it("Side Scuttle slips through an enemy and drops chili zones that damage, burn, and slow", () => {
+  it("Side Scuttle slips through an enemy and drops chili zones that burn and slow without damage of their own", () => {
     const s = scene("gochu", "grakk");
     // Open lane away from the wood wall at (0, 5) and pillar at (7.5, 7.5).
     place(s.a, 4, 10);
@@ -2597,17 +2597,17 @@ describe("Gochu", () => {
     expect(of(ev, "zoneSpawn").length).toBe(scuttle.trail!.count);
     // Slipped cleanly past Grakk to the far side instead of stopping in front of him.
     expect(s.a.z).toBeLessThan(s.b.z - 1);
-    expect(s.b.hp).toBeLessThan(s.b.maxHp);
+    expect(scuttle.trail!.zone.onTick.damage).toBe(0);
     expect(statusTime(s.b, "burn")).toBeGreaterThan(0);
     expect(statusTime(s.b, "slow")).toBeGreaterThan(0);
 
     // Airborne champions (mid-leap) ignore ground zones.
-    s.b.hp = s.b.maxHp;
     delete s.b.status.burn;
     delete s.b.status.slow;
     s.b.leap = { slot: "mobility", x0: 4, z0: 7, x1: 4, z1: 12, t: 0.1, duration: 1 };
     s.run(scuttle.trail!.zone.tickInterval + 0.05);
-    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(statusTime(s.b, "burn")).toBe(0);
+    expect(statusTime(s.b, "slow")).toBe(0);
   });
 
   it("Side Scuttle stops at solid obstacles and does not clip through walls", () => {

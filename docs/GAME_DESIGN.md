@@ -563,7 +563,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Grakk | Shield Bash | knockback 3 m |
 | Cairn | Fault Line | knockback 2.5 m out to both sides, and a furrow no body crosses |
 | Lune | Moonring | none of its own (the owner's call): a pool for 3 s that hurts and adds a stack of `light` every 0.5 s, so her shoves carry further |
-| Gochu | Pinch Toss | a throw over himself, 2.5 m behind him |
+| Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
 | Tala | Wire Net | a shot: `root` 1 s |
 | Phalena | Lullaby | a delayed area: `sleep` 1.8 s, broken by any damage |
