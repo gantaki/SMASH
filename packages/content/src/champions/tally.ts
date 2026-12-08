@@ -28,8 +28,8 @@ const NUDGE: CompanionInteraction = { kind: "nudge", distance: 1.5, speed: 14 };
 const BULLET: ProjectileSpec = {
   speed: 36,
   range: 8.5,
-  // Wider than the other ranged basic shots (0.3–0.44 m): the owner's number, for a short-range revolver.
-  radius: 0.5,
+  // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
+  radius: 0.3,
   // The first round of the drum; the rest are in DRUM.damage.
   onHit: { damage: 3 },
   // A bullet, not a ball of light: a bright point and a short tracer.
@@ -202,7 +202,8 @@ export const tally: Champion = {
       castMoveMultiplier: 0,
       speed: 34,
       range: 14,
-      radius: 0.3,
+      // Wide slugs: the owner's number.
+      radius: 0.5,
       // Three to pin, the fourth throws: one slam at the end, not four in a row against the same wall.
       burst: { count: 4, interval: 0.35, last: { damage: 20, knockback: { distance: 4, duration: 0.25 } } },
       onHit: { damage: 14, status: [{ id: "slow", amount: 0.5, duration: 1, fading: true }] },

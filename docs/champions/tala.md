@@ -25,14 +25,14 @@ Overwind lasts longer the more rounds it is fed; the Kickback gives all six back
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Six-Shooter | A drum of 6, each round harder: **3, 4, 5, 6, 7, 8 dmg** (33 a drum). The sixth shot puts her under `reload` (no basic attack); 1.2 s without a shot refills it too. A full drum starts cold | Wind-up 0.04 s (move ×0.2), 36 m/s, 8.5 m, r 0.5 m, cd 0.1 s (a shot every 0.14 s), reload 1.2 s |
+| LMB | Six-Shooter | A drum of 6, each round harder: **3, 4, 5, 6, 7, 8 dmg** (33 a drum). The sixth shot puts her under `reload` (no basic attack); 1.2 s without a shot refills it too. A full drum starts cold | Wind-up 0.04 s (move ×0.2), 36 m/s, 8.5 m, r 0.3 m, cd 0.1 s (a shot every 0.14 s), reload 1.2 s |
 | Shift+LMB | Fanfire (EX) | Every round left at once, 6° apart; one hit a target: 8 dmg + knockback 4.5 m within 2 m, falling to 1.5 m at 8.5 m. Empties the drum | 25 energy, wind-up 0.25 s (move ×0), its own cooldown 6 s (`exCooldown`) |
 | RMB | Longshot | Rifle shot, 28 dmg. **Pierces up to 2** enemies, crates or wood, 7 dmg less each; stone, concrete and raised walls stop it. Sets her Ticker off | Wind-up **0.9 s standing still** (move ×0), 48 m/s, 17 m, r 0.35 m, cd 7 s |
 | Space | Kickback | Recoil: cone ahead, 8 dmg + knockback 3 m; she **jumps back in an arc, over anything, a tall wall included**, *Immaterial* in the middle. **The drum is full again** | Wind-up 0.2 s (move ×0.6), cone 3.5 m ±35°, 7 m back through the air in 0.4 s, cd 8 s |
 | Q | Overwind | **Spends the rounds left**: a cleanse (control and debuffs), then haste 35% for 0.4 s a round (2.4 s on a full drum); the drum reloads | Instant, cd 8.9 s |
 | E | Wire Net | Projectile: 4 dmg + **root 1 s** on the first enemy hit (a companion too) | Wind-up 0.25 s (move ×0.1), 34 m/s, 9 m, r 0.35 m, cd 9.5 s |
 | R | Ticker | 30 HP. A mine, **thrown**; **lies 0.5 s** in plain sight, then runs 3 s at 6.5 m/s at an enemy champion within 3 m. **Blows up on touch or at the end**: r 2.2 m, 16 dmg + knockback 3 m, enemies only. Killed first, it does not | Up to 9 m, cd 10 s, 25 energy |
-| X | Drumfire | **4 slugs 0.35 s apart**, each aimed anew. Three: 14 dmg + fading slow 50% over 1 s; **the last: 20 dmg + knockback 4 m**. Standing still; a stun or a shove cuts it short | 100 energy, wind-up 0.4 s, 34 m/s, 14 m, r 0.3 m |
+| X | Drumfire | **4 slugs 0.35 s apart**, each aimed anew. Three: 14 dmg + fading slow 50% over 1 s; **the last: 20 dmg + knockback 4 m**. Standing still; a stun or a shove cuts it short | 100 energy, wind-up 0.4 s, 34 m/s, 14 m, r 0.5 m |
 
 A slam is the shared rule (stun 0.6 s, 10 dmg; [`MECHANICS.md`](../MECHANICS.md) "Knockback and the slam").
 
@@ -85,8 +85,7 @@ root keeps her from recoiling, a silence from overwinding.
 - **Wall, then rifle**: the slam's 0.6 s stun is shorter than the Longshot's 0.9 s wind-up. Does the combo still work?
 - Do people read the pips? Is 3 dmg on the first round too little to fire, 8 on the last too much to give up?
 - Is the Overwind (a cleanse and a sprint, cd 8.9 s) the strongest Q in the roster, or is the drum a real price?
-- Do an 8.5 m revolver, bullets that do not slow and a 1.2 s reload make her reachable enough for melee kits? Her
-  bullets are wide (r 0.5 m, the roster's widest basic shot): does that make the drum too easy to land?
+- Do an 8.5 m revolver, bullets that do not slow and a 1.2 s reload make her reachable enough for melee kits?
 - A 7 m jump over any wall on an 8 s cooldown: is she too hard to pin down?
 - Is the Kickback too much on one button? Is a recoil away from the aim readable? Does she need two shoving cones?
 - The Ticker: worth a quarter of the bar, or a mine nobody has time to play? Is 6.5 m/s too slow to threaten?
