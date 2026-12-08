@@ -59,8 +59,9 @@ describe("a bot against a parry", () => {
     try {
       const { state, inputs, a, b, ai } = scene("trill");
       setStatus(a, "counter", { time: 2, slot: "q" });
+      // Seen from the first tick: a Note pressed on the tick the stance went up would already be in its wind-up.
+      ai.parrySeen = ai.parryHold = true;
       step(state, inputs);
-      ai.parryHold = true;
       const ev: SimEvent[] = [];
       for (let i = 0; i < 1.8 / TICK_DT; i++) ev.push(...step(state, inputs));
       expect(fired(ev, b)).not.toContain(encoreShot.id);

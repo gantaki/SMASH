@@ -194,8 +194,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   Controls: "Управление",
   "A 1v1 duel or a 2v2 fight (with bots), first to {{rounds}} rounds. In 2v2 a round goes on while anyone on a team is alive.":
     "Дуэль 1 на 1 или бой 2 на 2 (с ботами) до {{rounds}} побед в раундах. В 2 на 2 раунд идёт, пока в команде жив хоть кто-то.",
-  "What R puts on the field (a companion, a spirit, a totem) is not there until it is called: it appears, does its one thing and leaves, and the champion's other buttons play off it while it is out. A round starts with {{start}} energy, enough for one. Killed, it cannot be called again for {{respawn}} s.":
-    "То, что ставит R (компаньон, дух, тотем), появляется только по вызову: приходит, делает своё дело и уходит, а остальные кнопки чемпиона работают в связке с ним, пока он на поле. Раунд начинается с {{start}} энергии — хватит на один вызов. Если его убили, вызвать снова можно только через {{respawn}} с.",
+  "What R puts on the field (a companion, a spirit, a totem) is not there until it is called: it appears, does its one thing and leaves, and the champion's other buttons play off it while it is out. A round starts with no energy: the first call is earned, by landing hits or holding the dais. Killed, it cannot be called again for {{respawn}} s.":
+    "То, что ставит R (компаньон, дух, тотем), появляется только по вызову: приходит, делает своё дело и уходит, а остальные кнопки чемпиона работают в связке с ним, пока он на поле. Раунд начинается без энергии: первый вызов надо заработать попаданиями или удерживая помост. Если его убили, вызвать снова можно только через {{respawn}} с.",
   "Every attack has a wind-up: it shows as a strip on the ground, and you can step out of it.":
     "У каждой атаки есть подготовка: она видна полосой на земле, и из неё можно выйти.",
   "Energy comes from landing hits, and from the stone dais in the middle: while only one team stands on it, each of its fighters there charges {{rate}} energy a second. With both teams on it, nobody charges.":

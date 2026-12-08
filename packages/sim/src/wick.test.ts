@@ -49,6 +49,8 @@ interface Scene {
 }
 
 /** Tenebra (slot 0) against `foe`, with `ally` beside her and Cairn as the second enemy in a 2v2; everyone human and standing still. */
+const QUARTER = rules.energy.commandCost;
+
 function scene(foe = "grakk", ally?: string): Scene {
   const players = [
     { champion: "wick", controller: "human" as const },
@@ -63,6 +65,8 @@ function scene(foe = "grakk", ally?: string): Scene {
   const state = createMatch({ testGround: true, seed: 7, mode: "duel", players });
   const inputs = players.map(() => emptyInput());
   const a = championOfTeam(state, 0);
+  // A quarter of the bar in every hand: these tests are about the kit, not the opening (a round starts empty).
+  for (const u of state.units) if (u.kind === "champion") u.energy = QUARTER;
   const bySlot = (slot: number) => state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === slot);
   const tick = (): SimEvent[] => {
     const ev = step(state, inputs);

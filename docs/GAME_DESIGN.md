@@ -382,8 +382,9 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
     (Battlerite's true healing), which is what makes them worth walking for.
   - Champions only. A companion has no heals, except the Lantern Moth, which gets health back when Phalena's dust feeds
     it, up to its own maximum.
-- **Energy, 0–100.** Every round starts at **25** (`rules.energy.start`): one command of R from the first second, so what
-  R puts on the field is part of the opening and not a reward for the first exchanges. Energy comes from:
+- **Energy, 0–100.** Every round starts at **0** (`rules.energy.start`): nobody has R, an EX or anything else that costs
+  energy until it is earned. The opening is a race for the middle: alone on the dais, the first quarter comes in 12.5 s,
+  so the side that takes the centre first is the first to put its R on the field. Energy comes from:
   - damage dealt: 0.55 a point to a champion, 0.3 a point to a companion;
   - health given back to a champion of one's own team, oneself included: 0.55 a point (a healer fills her bar by
     healing, not only by hitting);
@@ -601,7 +602,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
   makes it appear by its owner; it carries out its one command at the cursor, and it leaves. Nothing follows the champion
   around: what is on the field is what somebody chose to put there.
 - **A command costs 25 energy** (a quarter of the bar) and has a cooldown of **10–15 s** ("Character design guide"). A
-  round starts with 25, so the first command can be made at the first second. One already out can be given the command
+  round starts with none, so the first command is earned: on the dais or by hits. One already out can be given the command
   again: it goes on from where it is.
 - **It is vulnerable while out**: it has health and can be killed. Then it cannot be summoned for **15 s**, and the killer
   gains **20 energy**. Enemy companions are valid targets for every ability, and they block enemy shots, so a summon is
