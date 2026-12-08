@@ -188,18 +188,18 @@ const jet = (root, d, len, dur, width = 0.17) => {
 // A thrust's smear: a straight streak in the air along the blow (camera-facing), thin at his hand, fuller toward the
 // end of its reach, fading to nothing at both ends and at its sides: no edge and no outline, a soft pale ice, half
 // transparent at most. It shoots out and is gone from the root forward. Normal blend.
-const SMEAR_FRAG = `uniform vec3 uCore,uMid; uniform float uA,uSeed,uLen; varying vec2 vUv; ${NOISE}
+const SMEAR_FRAG = `uniform vec3 uCore,uMid; uniform float uA,uSeed,uLen,uGain; varying vec2 vUv; ${NOISE}
 void main(){ float v=vUv.y; float x=abs(vUv.x-0.5)*2.0;
   float w=mix(0.3,1.0,smoothstep(0.0,0.75,v))*(1.0-0.7*smoothstep(0.8,1.0,v));
   float e=x/max(w,0.05);
   float lines=0.8+0.3*noise(vec3(x*7.0,v*1.2,uSeed));
   float body=exp(-e*e*3.2);
   vec3 c=mix(uMid,uCore,exp(-e*e*9.0));
-  float a=body*smoothstep(0.0,0.55,v)*smoothstep(1.0,0.82,v)*lines*uA*0.72; if(a<0.006) discard;
+  float a=body*smoothstep(0.0,0.55,v)*smoothstep(1.0,0.82,v)*lines*uA*0.72*uGain; if(a<0.006) discard;
   gl_FragColor=vec4(c,a);
   ${END}`;
-const smear = (root, d, len, dur, width) => {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 12), shaderMat(CHAIN_VERT, SMEAR_FRAG, { uHead: { value: V() }, uDir: { value: d.clone() }, uLen: { value: 0.01 }, uW: { value: width }, uA: { value: 1 }, uCore: { value: C("#f7fbfd") }, uMid: { value: C("#c4dce8") } }, { side: THREE.DoubleSide }));
+const smear = (root, d, len, dur, width, gain = 1) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 12), shaderMat(CHAIN_VERT, SMEAR_FRAG, { uHead: { value: V() }, uDir: { value: d.clone() }, uLen: { value: 0.01 }, uW: { value: width }, uA: { value: 1 }, uCore: { value: C("#f7fbfd") }, uMid: { value: C("#c4dce8") }, uGain: { value: gain } }, { side: THREE.DoubleSide }));
   m.frustumCulled = false; m.renderOrder = 8;
   return K.fade(m, dur, (k) => { const u = m.material.uniforms, head = len * easeOut3(k / 0.3), tail0 = len * 0.92 * smooth((k - 0.25) / 0.75);
     u.uHead.value.copy(root).addScaledVector(d, head); u.uLen.value = Math.max(0.01, head - tail0); u.uA.value = 1 - smooth((k - 0.55) / 0.45); });
@@ -329,18 +329,31 @@ function gaffTake(o) {
     },
   };
 }
-const hitFoe = (hook) => { if (hook) return; K.hop(0.06); };
+// A plain thrust's hit: a small pale ice blink where the point met the body and a fan of short streaks off it (the
+// smear's own shader, small), no water and no white: the hook keeps those.
+const IMPACT = { flare: 1.5, flareDur: 0.16, streaks: [-66, -34, 30, 62], len: 0.9, width: 0.16, gain: 1.4, dur: 0.16 };
+const impact = (fw) => {
+  const p = K.foe.position.clone().addScaledVector(fw, -0.42).setY(1.15);
+  K.flare(p.x, p.y, p.z, IMPACT.flare, IMPACT.flareDur, "#cfe3ee");
+  for (const deg of IMPACT.streaks) {
+    const a = ((deg + rand(-8, 8)) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+    // Back toward him and out to the sides, the way a blow's sparks leave a body.
+    const d = V(-(fw.x * c - fw.z * s), rand(-0.25, 0.35), -(fw.x * s + fw.z * c)).normalize();
+    smear(p.clone().addScaledVector(d, 0.12), d, IMPACT.len * rand(0.8, 1.1), IMPACT.dur, IMPACT.width, IMPACT.gain);
+  }
+};
+const hitFoe = (hook, fw) => { if (hook) return; K.hop(0.06); impact(fw); };
 
 const gaffA = gaffTake({
   letter: "A", title: "Удар и крюк",
-  neu: "Обычный тычок: прямой smear по линии удара на 4 м, без конуса на полу — мягкий полупрозрачный росчерк бледного льда вылетает от руки к концу досягаемости и гаснет от руки вперёд, без края и обводки, к краям сходит на нет. Ни капель, ни вспышки. 4-й, заряженный: тот же smear шире, с острия бьёт струя морской воды, яркое попадание (белая вспышка, брызги с тела), вода хлещет обратно к нему, как по линю; врага волокут по полу, под ним мокрая полоса, она сохнет лужицами.",
+  neu: "Обычный тычок: прямой smear по линии удара на 4 м, без конуса на полу — мягкий полупрозрачный росчерк бледного льда вылетает от руки к концу досягаемости и гаснет от руки вперёд, без края и обводки, к краям сходит на нет. Попадание: в точке, где острие встретило тело, маленький бледно-ледяной блик и веер коротких мягких штрихов назад и в стороны (тот же шейдер, что у smear), без воды и без белого. 4-й, заряженный: тот же smear шире, с острия бьёт струя морской воды, яркое попадание (белая вспышка, брызги с тела), вода хлещет обратно к нему, как по линю; врага волокут по полу, под ним мокрая полоса, она сохнет лужицами.",
   parts: "Smear: полоса к камере, свой шейдер (обычное смешивание). Крюк: струя, капли, шлепки и мокрая полоса water.ts, вспышки-спрайты.",
   cost: "Очень лёгкий: одна полоса на тычок; на крюке ~70 капель, один draw call.",
   summary: "Прямой smear на каждом тычке; на заряженном — струя воды, яркое попадание, мокрая полоса",
   init() { return {}; },
   fire({ sp, hook, fw, hero, tip }) {
     smear(hero.position.clone().addScaledVector(fw, 0.8).setY(1.15), fw, GAFF.range - 1.0, hook ? 0.22 : 0.18, hook ? 0.4 : 0.32);
-    if (!hook) { later(0.07, () => hitFoe(false)); return; }
+    if (!hook) { later(0.07, () => hitFoe(false, fw)); return; }
     jet(tip.clone().addScaledVector(fw, -0.35), fw, 3.0, 0.24, 0.34);
     for (let i = 0; i < 46; i++) {
       const a = rand(-0.12, 0.12), d = V(fw.x * Math.cos(a) - fw.z * Math.sin(a), 0, fw.x * Math.sin(a) + fw.z * Math.cos(a)), along = rand(0.2, 1.4), sp0 = rand(6, 9.4);

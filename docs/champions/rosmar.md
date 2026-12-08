@@ -100,7 +100,8 @@ The model is `assets/characters/haul.glb` (pipeline: [`MODELS.md`](../MODELS.md)
 with side and rear flippers, a hat, an open vest and the harpoon in his right fist. The Harpoon and Keelhaul are
 telegraphed by the wind-up (he rears back, the harpoon swelling in his fist); the harpoon cut from his model
 (`assets/characters/haul_harpoon.glb`) flies point first on a chain of dark-iron links (`vfx/haul/HarpoonChain.ts`).
-Every Gaff thrust is a soft straight smear along the blow, no cone on the floor; when the next thrust hooks, the slot
+Every Gaff thrust is a soft straight smear along the blow, no cone on the floor, and where it lands a small pale
+blink with a fan of short streaks off the body; when the next thrust hooks, the slot
 and the harpoon in his fist glow, and the hook bursts a jet of seawater off the point, lands bright and drags the body
 over a wet streak (`vfx/haul/Gaff.ts`). Belly Slide leaves a wet streak that dries into puddles and Blubber shakes water
 off him (`vfx/haul/BellySlide.ts`, `vfx/haul/Blubber.ts`; water is drawn as a liquid, never as dust). Tangle is a bola:

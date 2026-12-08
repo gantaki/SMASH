@@ -1,6 +1,8 @@
 // Gaff (code `haul_gaff`): a thrust of his gaff. Every thrust is a straight smear in the air along the blow, from near
 // his hand to the end of its reach: a soft pale streak, fuller toward its end, fading out at both ends and at its sides
 // (no edge, no outline, half transparent at most), shooting out and gone from the root forward. No cone on the floor.
+// Where a thrust lands: a small pale ice blink where the point met the body and a fan of short streaks off it, back
+// toward him and out to the sides (the smear, small); no water and no white, which are the hook's.
 // The 4th in a row, the hook, is heavier: the smear is wider, a jet of seawater bursts off the point with its drops, the
 // hit is bright (a white flash and a pale ice one) and sheds water off the body, some whipped back toward him as if
 // along a line; the body is dragged to him over a wet streak that dries away in puddles. Normal blend but for the
@@ -17,6 +19,8 @@ import { dryAway, shed, smooth01, wetStreak, type Spray, type WetMesh } from "./
 const SMEAR = { y: 1.15, root: 0.8, len: 3, dur: 0.18, width: 0.32, hookDur: 0.22, hookWidth: 0.4 };
 /** The hook's jet: from how far ahead of him (m, the gaff's point less a little), how long, for how long, how wide. */
 const JET = { from: 1.25, len: 3, dur: 0.24, width: 0.34 };
+/** A plain hit: the blink (size, s, colour), the streaks (degrees off the way back to him, length m, width m, s). */
+const IMPACT = { flare: 1.5, flareDur: 0.16, color: 0xcfe3ee, streaks: [-66, -34, 30, 62], len: 0.9, width: 0.16, gain: 1.4, dur: 0.16, surface: 0.42, y: 1.15 };
 /** Its pale core and its softer middle. */
 const CORE = new THREE.Color("#f7fbfd");
 const MID = new THREE.Color("#c4dce8");
@@ -34,7 +38,7 @@ const PULL_WAIT = 0.15;
 
 /** A smear: a camera-facing strip whose alpha is a soft gaussian across it, fading in from the root and out at the head. */
 const SMEAR_FRAG = /* glsl */ `
-uniform vec3 uCore, uMid; uniform float uA, uSeed;
+uniform vec3 uCore, uMid; uniform float uA, uSeed, uGain;
 varying vec2 vUv;
 ${NOISE}
 void main() {
@@ -44,7 +48,7 @@ void main() {
   float e = x / max(w, 0.05);
   float lines = 0.8 + 0.3 * noise(vec3(x * 7.0, v * 1.2, uSeed));
   vec3 c = mix(uMid, uCore, exp(-e * e * 9.0));
-  float a = exp(-e * e * 3.2) * smoothstep(0.0, 0.55, v) * smoothstep(1.0, 0.82, v) * lines * uA * 0.72;
+  float a = exp(-e * e * 3.2) * smoothstep(0.0, 0.55, v) * smoothstep(1.0, 0.82, v) * lines * uA * 0.72 * uGain;
   if (a < 0.006) discard;
   gl_FragColor = vec4(c, a);
   #include <colorspace_fragment>
@@ -110,7 +114,7 @@ export class Gaff {
   thrust(x: number, z: number, dx: number, dz: number, hook: boolean): void {
     const root = new THREE.Vector3(x + dx * SMEAR.root, SMEAR.y, z + dz * SMEAR.root);
     const dir = new THREE.Vector3(dx, 0, dz);
-    this.smear(root, dir, hook ? SMEAR.hookDur : SMEAR.dur, hook ? SMEAR.hookWidth : SMEAR.width);
+    this.smear(root, dir, SMEAR.len, hook ? SMEAR.hookDur : SMEAR.dur, hook ? SMEAR.hookWidth : SMEAR.width);
     if (!hook) return;
     const tip = new THREE.Vector3(x + dx * JET.from, SMEAR.y, z + dz * JET.from);
     this.jet(tip, dir);
@@ -122,6 +126,22 @@ export class Gaff {
       const along = rand(0.55, 1.75);
       const sp = rand(6, 9.4);
       this.spray.drop(x + dx * (JET.from + along), SMEAR.y + rand(-0.05, 0.05) - along * 0.05, z + dz * (JET.from + along), ux * sp, rand(-1.6, 0.4), uz * sp, rand(0.035, 0.08));
+    }
+  }
+
+  /** A plain thrust landed on a body at (x, z), struck from (sx, sz): a small blink and a fan of streaks off it. */
+  strike(x: number, z: number, sx: number, sz: number): void {
+    const d = Math.hypot(x - sx, z - sz) || 1;
+    const fx = (x - sx) / d;
+    const fz = (z - sz) / d;
+    const p = new THREE.Vector3(x - fx * IMPACT.surface, IMPACT.y, z - fz * IMPACT.surface);
+    flareAt(this.kit, tex().glow, p.x, p.y, p.z, IMPACT.flare, IMPACT.flareDur, IMPACT.color);
+    for (const deg of IMPACT.streaks) {
+      const a = ((deg + rand(-8, 8)) * Math.PI) / 180;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const dir = new THREE.Vector3(-(fx * c - fz * s), rand(-0.25, 0.35), -(fx * s + fz * c)).normalize();
+      this.smear(p.clone().addScaledVector(dir, 0.12), dir, IMPACT.len * rand(0.8, 1.1), IMPACT.dur, IMPACT.width, IMPACT.gain);
     }
   }
 
@@ -184,8 +204,8 @@ export class Gaff {
     }
   }
 
-  private smear(root: THREE.Vector3, dir: THREE.Vector3, dur: number, width: number): void {
-    const mat = stripMat(SMEAR_FRAG, { uCore: { value: CORE }, uMid: { value: MID } });
+  private smear(root: THREE.Vector3, dir: THREE.Vector3, len: number, dur: number, width: number, gain = 1): void {
+    const mat = stripMat(SMEAR_FRAG, { uCore: { value: CORE }, uMid: { value: MID }, uGain: { value: gain } });
     mat.uniforms.uW!.value = width;
     mat.uniforms.uDir!.value = dir;
     const m = new THREE.Mesh(STRIP, mat);
@@ -193,8 +213,8 @@ export class Gaff {
     m.renderOrder = 8;
     const u = mat.uniforms;
     this.kit.fade(m, [mat], dur, (k) => {
-      const head = SMEAR.len * easeOut3(k / 0.3);
-      const tail = SMEAR.len * 0.92 * smooth01((k - 0.25) / 0.75);
+      const head = len * easeOut3(k / 0.3);
+      const tail = len * 0.92 * smooth01((k - 0.25) / 0.75);
       (u.uHead!.value as THREE.Vector3).copy(root).addScaledVector(dir, head);
       u.uLen!.value = Math.max(0.01, head - tail);
       u.uA!.value = 1 - smooth01((k - 0.55) / 0.45);
@@ -231,6 +251,7 @@ export class Gaff {
   /** Every material once (vfx/warm.ts): a hook and its drag. */
   warm(): void {
     this.thrust(0, 0, 0, 1, true);
+    this.strike(0, 3, 0, 0);
     this.hit(-1, -2, 0, 3, 0, 0);
     this.frame(() => ({ x: 0, z: 2, pulled: true }), 0.016);
     this.frame(() => null, 0.016);

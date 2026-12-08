@@ -488,7 +488,7 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   wings, Eyespots (shelved), the Lantern Moth's cone, Vigil's wings of light. Moonpollen has no effect of its own yet.
 - **Jana** (`feint/`, feathers and tricks of the eye): a drawn feather in a violet halo, mirror glints and panes. Her
   doubles throw and pop the same, so nothing in an effect tells the real one.
-- **Rosmar** (`haul/`, seawater, chain and iron on stone): the Gaff's soft straight smear (no cone) and its hook's jet,
+- **Rosmar** (`haul/`, seawater, chain and iron on stone): the Gaff's soft straight smear (no cone), its hit's blink and streaks, and its hook's jet,
   bright hit and wet drag; the Harpoon's chain and catch; Belly Slide's wet streak; Blubber's drips; Tangle's bola
   (iron weights on a hemp line, coiled round the legs while grounded); the Anchor whirled on the chain, its groove,
   clang and dent (`marks.ts`); Heave-Ho's whirlpool, foam ring and the burst where the catch slams.

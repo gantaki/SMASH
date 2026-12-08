@@ -134,9 +134,9 @@ export const haulFx: ChampionFxFactory = (kit) => {
         // Blubber's shake, in place of the plain wave.
         case "buff":
           return is(codeOf(e.abilityId), "haul_blubber");
-        // The hook's bright hit, in place of the sparks (a plain thrust keeps them).
+        // A thrust's hit (a blink and streaks; the hook's bright and wet), in place of the sparks.
         case "meleeHit":
-          return e.empowered && is(codeOf(e.abilityId), "haul_gaff");
+          return is(codeOf(e.abilityId), "haul_gaff");
         // The bola's end: drops off the body, or its weights down where it fell.
         case "projectileEnd":
           return is(codeOf(e.abilityId), "haul_tangle");
@@ -167,10 +167,12 @@ export const haulFx: ChampionFxFactory = (kit) => {
           return;
         }
         case "meleeHit": {
-          if (!e.empowered || !is(codeOf(e.abilityId), "haul_gaff") || c.hidden.has(e.target)) return;
+          if (!is(codeOf(e.abilityId), "haul_gaff") || c.hidden.has(e.target)) return;
           const t = unit(e.target);
           const s = unit(e.source);
-          if (t && s) gaff.hit(t.id, s.id, t.x, t.z, s.x, s.z);
+          if (!t || !s) return;
+          if (e.empowered) gaff.hit(t.id, s.id, t.x, t.z, s.x, s.z);
+          else gaff.strike(t.x, t.z, s.x, s.z);
           return;
         }
         case "projectileEnd":
