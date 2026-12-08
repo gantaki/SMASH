@@ -36,7 +36,7 @@ empowered Cleave, the Axe Throw, the Leap) and one shove, Shield Bash. High heal
   wall still ends in the rule's slam ([MECHANICS.md "Knockback and the slam"](../MECHANICS.md#knockback-and-the-slam)).
 - **The Hooked Axe pulls instead of shoving**: with Shield Bash on E, the EX is "catches up and doesn't let go". It
   makes Lune's Undertow no longer the one pull in the roster.
-- **Against him**: hold fire through the Counter's stance (the hit is blocked, and from within 8 m it stuns), and hit him once it is spent; kill the Hound (40 HP, +20
+- **Against him**: hold fire through the Counter's stance (the hit is blocked, and from within 8 m it stuns), or break through it with a directed shove (it lands whole and nothing is punished), and hit him once it is spent; kill the Hound (40 HP, +20
   energy for the killer) or dodge the axe that sends it.
 
 ## Look

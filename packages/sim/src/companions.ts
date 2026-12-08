@@ -742,7 +742,7 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
       if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
       c.rolledOver.push(e.id);
       // Thrown the way the boulder rolls.
-      applyOnHit(ctx, e, cmd.onHit, c, e.x - c.rollX, e.z - c.rollZ);
+      applyOnHit(ctx, e, cmd.onHit, c, e.x - c.rollX, e.z - c.rollZ, { directed: true });
       ctx.events.push({ t: "companionAttack", unit: c.id, target: e.id, heavy: true, x: e.x, z: e.z });
       // A thrown anchor ends in whoever it hits first, and lies there.
       if (cmd.stopsOnHit) {
@@ -817,7 +817,7 @@ function endSwing(ctx: Ctx, c: CompanionUnit, ownerGone = false): void {
 
 /** What a swung companion does to something it meets: the fling's onHit, the shove along (dx, dz) from (ox, oz). */
 function flingHit(ctx: Ctx, c: CompanionUnit, spec: FlingSpec, t: Unit | "orb", ox: number, oz: number): void {
-  applyOnHit(ctx, t, spec.onHit, c, ox, oz);
+  applyOnHit(ctx, t, spec.onHit, c, ox, oz, { directed: true });
   if (t !== "orb") ctx.events.push({ t: "companionAttack", unit: c.id, target: t.id, heavy: true, x: t.x, z: t.z });
 }
 
@@ -998,7 +998,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
         // (What passes for a champion, a double, is pounced on as one.)
         const t = enemies.find((e) => seemsChampion(state, e) && !isImmaterial(e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
         if (t) {
-          applyOnHit(ctx, t, pounceOnHit(c, cmd.onHit), c, c.x, c.z);
+          applyOnHit(ctx, t, pounceOnHit(c, cmd.onHit), c, c.x, c.z, { directed: true });
           c.pinned = true;
           c.face = Math.atan2(t.x - c.x, t.z - c.z);
           ctx.events.push({ t: "companionAttack", unit: c.id, target: t.id, heavy: true, x: t.x, z: t.z });
