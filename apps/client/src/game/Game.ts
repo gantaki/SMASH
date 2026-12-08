@@ -35,8 +35,8 @@ import { applyKitPatch, type KitPatch } from "./kitTuning.ts";
 import { LOADED_RESEND_S, MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, PEER_LOAD_WAIT_S, offlinePlayers } from "./matchLoading.ts";
 import { t } from "../i18n/t.ts";
 
-/** "duel2": 2v2, the player with a bot ally against two bots. */
-export type GameMode = "duel" | "duel2" | "training" | "demo" | "online";
+/** "bots": the player against bots, with bot team-mates in a 2v2 or a 3v3 (`teamSize`). */
+export type GameMode = "bots" | "training" | "demo" | "online";
 
 export interface TrainingStats {
   /** Damage per second to the opponent (the dummy or a sparring bot) over the last few seconds. */
@@ -73,10 +73,10 @@ export interface MatchSummary {
 export interface GameOptions {
   mode: GameMode;
   champion: string;
-  opponent: string;
-  /** 2v2 only: the bot on the player's side, and the second opponent. */
-  ally?: string;
-  opponent2?: string;
+  /** Against bots: how many a side. */
+  teamSize?: 1 | 2 | 3;
+  /** Who the other slots play, slot 1 first (matchLoading.ts `offlinePlayers`). */
+  others: readonly string[];
   difficulty: BotDifficulty;
   /** Training only: a bot to spar with in place of the dummy, and how well it plays. */
   sparring?: { champion: string; difficulty: BotDifficulty };

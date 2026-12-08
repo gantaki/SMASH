@@ -14,8 +14,10 @@ import { arenaName } from "./i18n/content.ts";
 import { useLang } from "./i18n/locale.ts";
 import { t } from "./i18n/t.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
+import { benchedAfterMatch } from "./net/rematch.ts";
 import { useServerRoom } from "./net/useServerRoom.ts";
-import type { ChatChannel } from "@smash/protocol";
+import { sanitizeChatText, type ChatChannel, type TeamSize } from "@smash/protocol";
+import type { ChatSide } from "./ui/chatLog.ts";
 import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
 import { PORTRAITS } from "./ui/art.ts";
@@ -24,7 +26,10 @@ import { loadImages } from "./ui/images.ts";
 import { LoadingScreen } from "./ui/LoadingScreen.tsx";
 import { MatchLoading } from "./ui/MatchLoading.tsx";
 import { NetBanner } from "./ui/NetBanner.tsx";
-import { Menu, type PlayMode } from "./ui/Menu.tsx";
+import { MatchFound } from "./ui/MatchFound.tsx";
+import { Menu, type MenuView } from "./ui/Menu.tsx";
+import { difficultyLabels, sizeLabel } from "./ui/menuParts.tsx";
+import { loadPrefs, savePrefs, type MenuPrefs } from "./ui/menuPrefs.ts";
 import { PauseMenu } from "./ui/PauseMenu.tsx";
 import { TrainingPanel } from "./ui/TrainingPanel.tsx";
 
@@ -80,7 +85,16 @@ export function App() {
   const reveal = useCallback(() => (covered.current = false), []);
   const [warmup, setWarmup] = useState<ArenaWarmup | null>(null);
   const [champion, setChampion] = useState<ChampionId>(defaultChampion);
-  const [mode, setMode] = useState<PlayMode>(() => (location.pathname.startsWith("/r/") ? "online" : "duel"));
+  // The menu's open sheet: a link to a room opens on the rooms.
+  const [view, setView] = useState<MenuView>(() => (location.pathname.startsWith("/r/") ? "rooms" : "home"));
+  const [prefs, setPrefsState] = useState<MenuPrefs>(loadPrefs);
+  const setPrefs = useCallback((change: Partial<MenuPrefs>) => {
+    setPrefsState((now) => {
+      const next = { ...now, ...change };
+      savePrefs(next);
+      return next;
+    });
+  }, []);
   const [difficulty, setDifficulty] = useState<BotDifficulty>("normal");
   const [arenaId, setArenaId] = useState<ArenaId>("classic");
   const [paused, setPaused] = useState(false);
@@ -137,17 +151,48 @@ export function App() {
   const pushChat = useCallback((line: Omit<ChatLine, "id" | "at">) => {
     setChat((lines) => appendChatLine(lines, { ...line, id: ++chatId.current, at: performance.now() }));
   }, []);
-  // No chat is shown in the menu: a message that arrives there would only turn up in the next match.
+  // In the menu only a room's lobby shows the chat: a message that arrives elsewhere would only turn up in the next match.
   const inMenu = useRef(true);
   inMenu.current = screen === "menu";
-  // In a duel whatever reaches us came from the other side; in co-op from our team-mate.
-  const peerSide = online.mode === "coop" ? "ally" : "foe";
+  const lobbyRoom = online.lobby?.room ?? null;
+  const inRoom = useRef(false);
+  inRoom.current = lobbyRoom !== null;
+  // Whose side a message is from: by the sender's team where the server says it, else (the P2P rooms) a duel's other
+  // player is the other side and co-op's the team-mate.
+  const myTeam = lobbyRoom?.players.find((p) => p.id === online.lobby?.myId)?.team ?? (online.activeMatch ? teamOfSlot(online.activeMatch.localSlot) : null);
+  const myTeamRef = useRef(myTeam);
+  myTeamRef.current = myTeam;
+  const peerSide: ChatSide = online.mode === "coop" ? "ally" : "foe";
   useEffect(() => {
-    online.setChatListener((packet, from) => {
-      if (!inMenu.current) pushChat({ ...packet, from, side: peerSide });
+    online.setChatListener((packet, from, team) => {
+      if (inMenu.current && !inRoom.current) return;
+      const side: ChatSide = team === undefined ? peerSide : team === -1 ? "spec" : team === (myTeamRef.current ?? -1) ? "ally" : "foe";
+      pushChat({ ...packet, from, side });
     });
     return () => online.setChatListener(null);
   }, [online.setChatListener, pushChat, peerSide]);
+  // A room's chat starts empty, and so does the next room's.
+  const roomCode = lobbyRoom?.code ?? null;
+  useEffect(() => setChat([]), [roomCode]);
+  const sendRoomChat = useCallback(
+    (text: string) => {
+      const clean = sanitizeChatText(text);
+      if (!clean) return;
+      pushChat({ channel: "all", text: clean, from: online.me.name, side: "me" });
+      online.sendChat({ channel: "all", text: clean });
+    },
+    [online.me.name, online.sendChat, pushChat],
+  );
+
+  // The menu asks the server for the lobby's numbers and rooms while it shows (and not during a match).
+  useEffect(() => {
+    online.lobby?.setBrowsing(screen === "menu");
+  }, [online.lobby?.setBrowsing, screen]);
+  // In a room (joined, made, or come back to by its link), the menu shows it; a quick match's room has its splash.
+  const roomShown = lobbyRoom !== null && lobbyRoom.visibility !== "matched";
+  useEffect(() => {
+    if (roomShown) setView("rooms");
+  }, [roomShown]);
   const sendChat = useCallback(
     (channel: ChatChannel, text: string) => {
       pushChat({ channel, text, from: online.me.name, side: "me" });
@@ -252,7 +297,8 @@ export function App() {
 
   const isOnlineMatch = screen !== "menu" && online.activeMatch !== null;
   const opponentLeft = isOnlineMatch && online.status === "disconnected";
-  const gameMode: GameMode = screen === "menu" ? "demo" : isOnlineMatch ? "online" : mode === "online" ? "duel" : mode;
+  const gameMode: GameMode = screen === "menu" ? "demo" : isOnlineMatch ? "online" : prefs.practiceKind === "training" ? "training" : "bots";
+  const teamSize: TeamSize = prefs.practiceSize;
 
   useEffect(() => {
     if (opponentLeft || !canvas.current || !overlay.current || !hud.current) return;
@@ -263,7 +309,6 @@ export function App() {
       const j = Math.floor(Math.random() * (i + 1));
       [others[i], others[j]] = [others[j]!, others[i]!];
     }
-    const pick = (i: number) => others[i % Math.max(1, others.length)] ?? champion;
     const r = run;
     const canvasEl = canvas.current;
     const overlayEl = overlay.current;
@@ -272,9 +317,8 @@ export function App() {
     const players = {
       mode: gameMode,
       champion,
-      opponent: pick(0),
-      ally: pick(2),
-      opponent2: pick(1),
+      teamSize,
+      others,
       difficulty,
       sparring: sparring ?? undefined,
       online: active ?? undefined,
@@ -379,6 +423,22 @@ export function App() {
     nextRun();
   }, [lastOnlineRole, online, nextRun]);
 
+  // A fighter the host's smaller format put among the spectators after the match has no rematch to ask for: it goes
+  // back to the room's lobby, still in the room, to watch or take a seat again.
+  const benched = screen === "end" && lastOnlineRole !== null && benchedAfterMatch(lobbyRoom, online.lobby?.myId);
+  const clearOnlineMatch = online.clearActiveMatch;
+  useEffect(() => {
+    if (!benched) return;
+    clearOnlineMatch();
+    setPaused(false);
+    setLastOnlineRole(null);
+    setResult(null);
+    setScreen("menu");
+    setView("rooms");
+    setFadeIn(true);
+    nextRun();
+  }, [benched, clearOnlineMatch, nextRun]);
+
   // The new demo fight starts at once; the old one's last picture lies above it and fades away.
   const crossFade = () => {
     if (screen !== "menu") return;
@@ -429,8 +489,19 @@ export function App() {
       ? [result.score[1], result.score[0]]
       : result.score
     : null;
-  // A 2v2 (offline or online co-op) has a team-mate to talk to; a duel or the range has no team channel in the chat.
-  const hasTeamMate = isOnlineMatch ? coop : mode === "duel2";
+  // The online match's size: its champions are both teams, bots included.
+  const onlineSize = online.activeMatch ? Math.max(1, Math.floor(online.activeMatch.champions.length / 2)) : 1;
+  // A team match has a team-mate to talk to (a bot one offline too); a duel or the range has no team channel in the chat.
+  const hasTeamMate = isOnlineMatch ? onlineSize > 1 : gameMode === "bots" && teamSize > 1;
+  const level = difficultyLabels()[(isOnlineMatch && online.activeMatch?.difficulty) || difficulty];
+  // What is played, as the loading screen and the end screen say it.
+  const matchLabel = isOnlineMatch || lastOnlineRole
+    ? coop
+      ? t("Online · {{format}} against bots ({{level}})", { format: sizeLabel(onlineSize as TeamSize), level })
+      : t("Online · {{format}}", { format: sizeLabel(onlineSize as TeamSize) })
+    : gameMode === "training"
+      ? t("Training range")
+      : t("{{format}} against bots ({{level}})", { format: sizeLabel(teamSize), level });
 
   return (
     <>
@@ -454,6 +525,10 @@ export function App() {
         <NetBanner reconnecting={online.reconnecting} held={online.held} awayUntil={online.opponent?.awayUntil} coop={coop} />
       )}
 
+      {screen === "menu" && online.lobby?.foundUntil != null && lobbyRoom?.visibility === "matched" && !online.activeMatch && (
+        <MatchFound room={lobbyRoom} myId={online.lobby.myId} until={online.lobby.foundUntil} />
+      )}
+
       {loading && <LoadingScreen champion={champion} audio={audio} warmup={warmup} onReveal={reveal} onDone={endLoading} />}
 
       {screen === "game" && !load.gone && !(isOnlineMatch && opponentLeft) && (
@@ -461,10 +536,10 @@ export function App() {
           key={run}
           lineup={load.lineup}
           arena={arenaName(isOnlineMatch && online.activeMatch ? online.activeMatch.arena : arenaId)}
-          mode={isOnlineMatch ? (coop ? t("Online · 2v2 against bots") : t("Online duel")) : mode === "training" ? t("Training range") : mode === "duel2" ? t("2v2") : t("Duel")}
+          mode={matchLabel}
           share={load.share}
           begun={load.begun}
-          waitingFor={isOnlineMatch ? (coop ? t("Waiting for the team-mate") : t("Waiting for the opponent")) : null}
+          waitingFor={isOnlineMatch ? (onlineSize > 1 ? t("Waiting for the other players") : coop ? t("Waiting for the team-mate") : t("Waiting for the opponent")) : null}
           onGone={loadGone}
         />
       )}
@@ -472,23 +547,29 @@ export function App() {
       {screen === "menu" && (
         <Menu
           champion={champion}
-          mode={mode}
+          view={view}
+          prefs={prefs}
           difficulty={difficulty}
           arena={arenaId}
           online={online}
           audio={audio}
+          chat={chat}
           onChampion={pick}
           onArena={pickArena}
-          onMode={(next) => {
-            if (mode === "online" && next !== "online") online.leaveRoom();
-            setMode(next);
+          onView={(next) => {
+            audio.play("ui_click");
+            // Leaving the rooms leaves the room one was in (the P2P room too).
+            if (next !== "rooms" && view === "rooms" && online.code) online.leaveRoom();
+            setView(next);
           }}
+          onPrefs={setPrefs}
           onDifficulty={setDifficulty}
+          onRoomChat={sendRoomChat}
           onStart={start}
         />
       )}
 
-      {screen === "game" && load.gone && mode === "training" && !isOnlineMatch && !paused && (
+      {screen === "game" && load.gone && gameMode === "training" && !paused && (
         <TrainingPanel
           champion={champion}
           stats={stats}
@@ -550,8 +631,7 @@ export function App() {
           won={result.won}
           score={displayScore}
           summary={result.summary}
-          mode={mode}
-          difficulty={difficulty}
+          label={matchLabel}
           champion={champion}
           onlineRole={lastOnlineRole}
           onlineCoop={coop}

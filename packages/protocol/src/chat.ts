@@ -65,7 +65,7 @@ export function sanitizeChatPacket(raw: unknown): ChatPacket | null {
   return text ? { channel: r.channel, text } : null;
 }
 
-/** Whether a message on `channel` from a player on `fromTeam` is for a player on `toTeam`. */
-export function chatReaches(channel: ChatChannel, fromTeam: 0 | 1, toTeam: 0 | 1): boolean {
+/** Whether a message on `channel` from a player on `fromTeam` is for a player on `toTeam` (-1: the spectators). */
+export function chatReaches(channel: ChatChannel, fromTeam: 0 | 1 | -1, toTeam: 0 | 1 | -1): boolean {
   return channel === "all" || fromTeam === toTeam;
 }

@@ -63,12 +63,16 @@ const CLOCK_DEADZONE = 0.6;
 const CLOCK_GAIN = 0.018;
 const MAX_CLOCK_ADJUST = 0.025;
 
+/** A bot plays this slot: one of `bots` (the server's rooms), else an odd slot of a P2P co-op room. */
+export const isBotSlot = (cfg: Pick<OnlineMatchConfig, "mode" | "bots">, slot: number): boolean =>
+  cfg.bots ? cfg.bots.includes(slot) : cfg.mode === "coop" && slot % 2 === 1;
+
 function buildOnlineMatch(cfg: OnlineMatchConfig): MatchState {
   return createMatch({
     seed: cfg.seed,
     mode: "duel",
     arena: cfg.arena,
-    players: cfg.champions.map((champion, slot) => cfg.mode === "coop" && slot % 2 === 1
+    players: cfg.champions.map((champion, slot) => isBotSlot(cfg, slot)
       ? { champion, controller: "bot", difficulty: cfg.difficulty ?? "normal" }
       : { champion, controller: "human" }),
   });
@@ -79,12 +83,17 @@ function buildOnlineMatch(cfg: OnlineMatchConfig): MatchState {
  * the sim, on the host only; the picks travel in matchStart.
  */
 export function pickCoopBots(taken: readonly ChampionId[], random: () => number): ChampionId[] {
+  return pickBots(taken, 2, random);
+}
+
+/** `count` champions for bots, none of them taken while enough are free (any otherwise), none twice while it can be. */
+export function pickBots(taken: readonly ChampionId[], count: number, random: () => number): ChampionId[] {
   const roster = playableChampions.map((c) => c.id as ChampionId);
   const free = roster.filter((id) => !taken.includes(id));
-  const pool = free.length >= 2 ? free : roster;
+  const pool = free.length >= count ? free : roster;
   const out: ChampionId[] = [];
   const bag = [...pool];
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < count; i++) {
     const at = Math.floor(random() * bag.length);
     out.push(bag.length ? bag.splice(at, 1)[0]! : pool[0]!);
   }

@@ -11,15 +11,17 @@ describe("match loading screen", () => {
   });
 
   it("knows the line-up before the match is built, as the match then places it", () => {
-    const base = { champion: "pyra", opponent: "grakk", ally: "lune", opponent2: "cairn", difficulty: "normal" as const };
-    expect(lineupFor({ ...base, mode: "duel" })).toEqual({ allies: ["pyra"], foes: ["grakk"] });
-    expect(lineupFor({ ...base, mode: "duel2" })).toEqual({ allies: ["pyra", "lune"], foes: ["grakk", "cairn"] });
+    const base = { champion: "pyra", others: ["grakk", "lune", "cairn", "hush", "wick"], difficulty: "normal" as const };
+    expect(lineupFor({ ...base, mode: "bots" })).toEqual({ allies: ["pyra"], foes: ["grakk"] });
+    expect(lineupFor({ ...base, mode: "bots", teamSize: 2 })).toEqual({ allies: ["pyra", "lune"], foes: ["grakk", "cairn"] });
+    expect(lineupFor({ ...base, mode: "bots", teamSize: 3 })).toEqual({ allies: ["pyra", "lune", "hush"], foes: ["grakk", "cairn", "wick"] });
     expect(lineupFor({ ...base, mode: "training" })).toEqual({ allies: ["pyra"], foes: ["dummy"] });
     expect(lineupFor({ ...base, mode: "training", sparring: { champion: "hush", difficulty: "hard" } })).toEqual({ allies: ["pyra"], foes: ["hush"] });
     // Online: the room's champions by slot, seen from the guest's slot.
     expect(lineupFor({ ...base, mode: "online", online: { champions: ["tally", "wick"], localSlot: 1 } })).toEqual({ allies: ["wick"], foes: ["tally"] });
     // The match Game.ts builds from the same players puts each where the line-up said.
-    const players = offlinePlayers({ ...base, mode: "duel2" });
+    const players = offlinePlayers({ ...base, mode: "bots", teamSize: 3 });
+    expect(players.map((p) => p.controller)).toEqual(["human", "bot", "bot", "bot", "bot", "bot"]);
     const state = createMatch({ seed: 1, mode: "duel", players });
     players.forEach((p, slot) => expect(championOfSlot(state, slot).champion).toBe(p.champion));
   });

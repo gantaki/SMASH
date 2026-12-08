@@ -31,9 +31,10 @@ export interface Lineup {
 export interface MatchPlayers {
   mode: GameMode;
   champion: string;
-  opponent: string;
-  ally?: string;
-  opponent2?: string;
+  /** Against bots: how many a side, the player's team-mates bots too (1v1, 2v2, 3v3). */
+  teamSize?: 1 | 2 | 3;
+  /** Who the other slots play, slot 1 first: the bots, and the demo's opponent. */
+  others: readonly string[];
   difficulty: BotDifficulty;
   sparring?: { champion: string; difficulty: BotDifficulty };
   /** Online: the champions by slot, and the viewer's slot. */
@@ -42,19 +43,17 @@ export interface MatchPlayers {
 
 /**
  * Who plays an offline match, by slot. Slots alternate teams: the player, an opponent (the range's dummy or sparring
- * bot), then (2v2) the player's ally and the second opponent.
+ * bot), then, in a 2v2 or a 3v3, the player's bot allies and the other bots in turn.
  */
 export function offlinePlayers(o: MatchPlayers): PlayerSetup[] {
   const bot = (champion: string): PlayerSetup => ({ champion, controller: "bot", difficulty: o.difficulty });
-  return [
-    { champion: o.champion, controller: o.mode === "demo" ? "bot" : "human", difficulty: o.difficulty },
-    o.mode !== "training"
-      ? bot(o.opponent)
-      : o.sparring
-        ? { champion: o.sparring.champion, controller: "bot", difficulty: o.sparring.difficulty }
-        : { champion: "dummy", controller: "dummy" },
-    ...(o.mode === "duel2" ? [bot(o.ally ?? o.champion), bot(o.opponent2 ?? o.opponent)] : []),
-  ];
+  const other = (i: number) => o.others[i % Math.max(1, o.others.length)] ?? o.champion;
+  const me: PlayerSetup = { champion: o.champion, controller: o.mode === "demo" ? "bot" : "human", difficulty: o.difficulty };
+  if (o.mode === "training") {
+    return [me, o.sparring ? { champion: o.sparring.champion, controller: "bot", difficulty: o.sparring.difficulty } : { champion: "dummy", controller: "dummy" }];
+  }
+  const seats = 2 * (o.mode === "bots" ? (o.teamSize ?? 1) : 1);
+  return [me, ...Array.from({ length: seats - 1 }, (_, i) => bot(other(i)))];
 }
 
 /** The line-up of champions given by slot. */

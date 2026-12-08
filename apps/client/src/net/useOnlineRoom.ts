@@ -1,6 +1,8 @@
 // React hook managing the WebRTC P2P room lifecycle (create/join by /r/CODE, ready, match start, rematch, ping).
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { loadName } from "./playerName.ts";
+import type { ServerLobby } from "./serverLobby.ts";
 import { isArenaId, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import {
   chatReaches,
@@ -41,6 +43,9 @@ export type { RematchState } from "./rematch.ts";
 
 export type OnlineStatus = "idle" | "waiting" | "connected" | "disconnected";
 
+/** A chat message for this player: `team` is the sender's when the room knows it (-1: a spectator). */
+export type ChatListener = (packet: ChatPacket, from: string, team?: 0 | 1 | -1) => void;
+
 export interface OnlinePlayer {
   id: string;
   name: string;
@@ -78,7 +83,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   const difficultyRef = useRef(difficulty);
   difficultyRef.current = difficulty;
   const [mode, setModeState, modeRef] = useRoomState<OnlineMode>("duel");
-  const [name] = useState(() => `Player${Math.floor(Math.random() * 900 + 100)}`);
+  const [name] = useState(loadName);
   const [code, setCode] = useState<string | null>(null);
   const [status, setStatus] = useState<OnlineStatus>("idle");
   const [role, setRole, roleRef] = useRoomState<"host" | "guest" | null>(null);
@@ -97,7 +102,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   const lastMatchId = useRef(0);
   const wantsHostRef = useRef(false);
   const pingListenerRef = useRef<((ms: number | null) => void) | null>(null);
-  const chatListenerRef = useRef<((packet: ChatPacket, from: string) => void) | null>(null);
+  const chatListenerRef = useRef<ChatListener | null>(null);
 
   const startMatchAsHost = useCallback((room: P2PRoom, opp: OnlinePlayer) => {
     const seed = (Math.random() * 0xffffffff) >>> 0;
@@ -454,7 +459,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     pingListenerRef.current = fn;
   }, []);
 
-  const setChatListener = useCallback((fn: ((packet: ChatPacket, from: string) => void) | null) => {
+  const setChatListener = useCallback((fn: ChatListener | null) => {
     chatListenerRef.current = fn;
   }, []);
 
@@ -497,6 +502,8 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     returnToMatch: () => {},
     /** What carries the room: a direct WebRTC connection between the players, or the game server (useServerRoom.ts). */
     transport: "p2p" as "p2p" | "server",
+    /** The game server's lobby: rooms, seats, the queue (server rooms only, serverLobby.ts). */
+    lobby: null as ServerLobby | null,
   };
 }
 

@@ -177,9 +177,19 @@ export interface StatusDef {
    */
   walks?: "away" | "toward";
   /**
-   * Where the model shows it, as motes in the status's colour: the fallback for a status that has no drawing of its
-   * own on the model (flames, stars, a bubble: apps/client/src/game/render/Units.ts). A status that another can take
-   * the tag from needs one or the other.
+   * While this status is on, the ones listed here do nothing (haste holds off any slow): they can still be put on,
+   * their clocks run, and whatever time one has left when this one ends, it takes effect for (a fading one at the
+   * strength its clock has reached). Until then nothing reads them: not the speed, not the tag, not the model, not a
+   * bot. Not a cleanse: nothing is taken off. A status that holds others off is never held off itself (content.test.ts).
+   */
+  suppresses?: readonly StatusId[];
+  /**
+   * Where it shows round the unit: at the feet (a mark on the floor), on the body (embers rising off it) or at the head.
+   * A champion shows one status in each place (the one of highest rank), drawn as that status's look there
+   * (apps/client/src/game/render/statusLooks.ts); at the head only a stun (stars) and a sleep (Zs) have one, every
+   * other is the tag's alone (TAG_ONLY there). A companion shows motes in the status's colour there. A
+   * status drawn in its own way (a shell, quills, a candle) can go without one. A status that another can take the tag
+   * from needs one or the other.
    */
   mote?: "feet" | "body" | "head";
   /**
@@ -194,15 +204,15 @@ export interface StatusDef {
 }
 
 export const STATUSES: Record<StatusId, StatusDef> = {
-  stun: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, companions: true, label: "stun", color: "#ffd23f", rank: 4 },
+  stun: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, companions: true, mote: "head", label: "stun", color: "#ffd23f", rank: 4 },
   /** Cannot walk or use mobility, can still cast. */
   root: { category: "control", stacking: "longest", blocks: { move: true, mobility: true }, companions: true, mote: "feet", label: "root", color: "#9be564", rank: 3 },
   /** Cannot use abilities; can walk and use the basic attack. Not for companions: what they do is their owner's command. */
   silence: { category: "control", stacking: "longest", blocks: { abilities: true }, interrupts: true, mote: "head", label: "mute", color: "#d98cff", rank: 3 },
   /** Cannot use the basic attack. A companion cannot bite or shoot. */
-  disarm: { category: "control", stacking: "longest", blocks: { basic: true }, interrupts: true, companions: true, mote: "body", label: "disarm", color: "#b9c8dc", rank: 3 },
+  disarm: { category: "control", stacking: "longest", blocks: { basic: true }, interrupts: true, companions: true, mote: "head", label: "disarm", color: "#b9c8dc", rank: 3 },
   /** Move speed × (1 − amount). `fading`: wears off linearly. */
-  slow: { category: "control", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: {}, companions: true, label: "slow", color: "#80ccff", rank: 1 },
+  slow: { category: "control", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: {}, companions: true, mote: "feet", label: "slow", color: "#80ccff", rank: 1 },
   /**
    * Adrift: cannot walk or use mobility (it casts and attacks), and whatever moves it moves it further (`amount`, a
    * fraction more; under rules.displacement.cap). Lune's Adrift.
@@ -216,7 +226,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   fear: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "away", mote: "head", label: "fear", color: "#39c6d6", rank: 4 },
 
   /** Takes `amount` damage per second, in ticks. Does not give a veiled champion away. */
-  burn: { category: "debuff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", label: "burn", color: "#ff8a3d", rank: 1 },
+  burn: { category: "debuff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", mote: "body", label: "burn", color: "#ff8a3d", rank: 1 },
   /** Seen by the enemy through the fog of war and through a veil. */
   revealed: { category: "debuff", stacking: "longest", blocks: {}, companions: true, mote: "head", label: "reveal", color: "#f4f0dc", rank: 2 },
   /**
@@ -227,26 +237,29 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /**
    * OnHit.light: `amount` stacks of moonlight from `source`'s hits. Every stack carries anybody's shove, tug or drag
    * rules.displacement.lightPerStack (a share of its distance) further (packages/sim/src/status.ts displacementFactor). Not for
-   * companions. Drawn by hand: motes circling the head, more with every stack (render/Units.ts).
+   * companions. Its stacks are drawn by Lune's shards, an orb circling the target for each (render/vfx/lune/Moonshard.ts).
    */
-  light: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "light", color: "#e9e4ff", rank: 2 },
+  light: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, mote: "head", label: "light", color: "#e9e4ff", rank: 2 },
   /**
    * Sees no further than `amount` meters: beyond that the fog of war hides everything from this unit's eyes, line of
    * sight or not (packages/sim/src/vision.ts). Its team's other eyes (a companion, an ally) see as ever.
    */
   blind: { category: "debuff", stacking: "replace", amount: "meters", blocks: {}, companions: true, mote: "head", label: "blind", color: "#8a93a6", rank: 3 },
   /** Its direct hits take `amount` (a fraction) less off. Burns, zones and slams it has already caused are not changed. */
-  weaken: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { damageDealt: "less" }, blocks: {}, companions: true, mote: "body", label: "weak", color: "#a8b56a", rank: 3 },
+  weaken: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { damageDealt: "less" }, blocks: {}, companions: true, mote: "head", label: "weak", color: "#a8b56a", rank: 3 },
   /**
    * When its time runs out: `amount` damage, credited to whoever put it on. Cleansed in time, it does nothing. A
    * heavier one takes over with its own time; a lighter one changes nothing.
    */
   doom: { category: "debuff", stacking: "strongest", amount: "damage", blocks: {}, onExpire: "damage", mote: "head", label: "doom", color: "#e0424a", rank: 2 },
 
-  /** Move speed × (1 + amount). `fading`: wears off linearly. */
-  haste: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: {}, companions: true, mote: "feet", label: "haste", color: "#c6f36b", rank: 1 },
+  /**
+   * Move speed × (1 + amount). `fading`: wears off linearly. While it lasts it holds off every slow, whatever its
+   * strength (`suppresses`): a slow put on meanwhile runs its clock and takes hold only if time is left when the haste ends.
+   */
+  haste: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: {}, suppresses: ["slow"], companions: true, mote: "feet", label: "haste", color: "#c6f36b", rank: 1 },
   /** Heals `amount` per second, in ticks. */
-  regen: { category: "buff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "heal", mote: "body", label: "regen", color: "#7dffa0", rank: 1 },
+  regen: { category: "buff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "heal", mote: "head", label: "regen", color: "#7dffa0", rank: 1 },
   /** Absorbs up to `amount` damage; gone when used up or when the time runs out. */
   shield: { category: "buff", stacking: "replace", amount: "absorb", blocks: {}, label: "shield", color: "#ffffff", rank: 0 },
   /** The next empowered strike (a cone's `empoweredOnHit`) is ready. */
@@ -278,7 +291,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * A stance in the sense that it belongs to a slot (the basic attack) and nothing but its own rule ends it early: no
    * cleanse, no immunity.
    */
-  reload: { category: "stance", stacking: "replace", blocks: { basic: true }, mote: "body", label: "reload", color: "#c9a53c", rank: 3 },
+  reload: { category: "stance", stacking: "replace", blocks: { basic: true }, mote: "head", label: "reload", color: "#c9a53c", rank: 3 },
   /**
    * The mirror of a fear (control; listed last so that rows added side by side merge): walks toward the champion that
    * put it on (toward that champion's double, if one is out), and can do nothing else: no abilities, no basic attack,
@@ -309,12 +322,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * A polymorph (Senba's Paper Frog): no abilities and no basic attack; it still walks. It ends once its bearer has
    * taken `amount` damage since it was put on, or when its time is up. Champions only.
    */
-  frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "body", label: "frog", color: "#3fae5a", rank: 3 },
+  frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "head", label: "frog", color: "#3fae5a", rank: 3 },
 
   /** Every cooldown of the champion runs `amount` (a fraction) faster. Champions only: a companion has no cooldowns. */
   tempo: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "more" }, blocks: {}, mote: "head", label: "tempo", color: "#b06bff", rank: 1 },
   /** Every cooldown of the champion runs `amount` (a fraction) slower. It holds nobody; a cleanse takes it off. */
-  lento: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "less" }, blocks: {}, mote: "body", label: "lento", color: "#5c7a99", rank: 2 },
+  lento: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "less" }, blocks: {}, mote: "head", label: "lento", color: "#5c7a99", rank: 2 },
   /**
    * A frenzy (Atrax's ultimate): it walks `amount` (a fraction) faster and every strike of its basic attack is the
    * heavy one (it keeps `empowered` on), but no other button of its works, the companion command included: a buff that

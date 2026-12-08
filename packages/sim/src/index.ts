@@ -29,6 +29,7 @@ export {
   stanceAbility,
   statFactor,
   statusOf,
+  isSuppressed,
   statusSlot,
   statusSpeedFactor,
   statusStrength,
