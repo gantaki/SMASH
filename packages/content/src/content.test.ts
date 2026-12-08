@@ -154,7 +154,12 @@ describe("champion content", () => {
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
         // A dome that slows the enemy's shots is control of a ranged kit (the control budget's rule 6: Trill's Fermata).
         const shots = e.kind === "slowDome" && e.shotSpeed < 1;
-        expect(shots || onHits(e).some(controls), e.id).toBe(true);
+        // An E that is not control goes here, with the reason (the owner's call each time).
+        const NOT_CONTROL: Record<string, string> = {
+          // A pool that leaves light: no hold of its own, it makes the shoves of the rest of her kit carry further.
+          "lune.moonring": "a setup for her shoves: it leaves light",
+        };
+        expect(shots || onHits(e).some(controls), e.id).toBe(!(e.id in NOT_CONTROL));
         // On a cooldown, never on energy, and announced: a wind-up the enemy can see.
         expect(e.energyCost, e.id).toBeUndefined();
         expect(e.cooldown, e.id).toBeGreaterThanOrEqual(7);
@@ -841,11 +846,30 @@ describe("what is solid says what it is to a body thrown into it (Body, MECHANIC
 
   it("only a strong shove makes an impact: the line is where a description stops saying {light}", () => {
     expect(rules.impact.minShove).toBe(KNOCKBACK_LIGHT);
-    // What throws a body about the arena by rule is strong: a flying crate, the orb, a barrel, a bumper's bounce.
-    for (const d of [rules.obstacles.crateHit.knockback!.distance, rules.orbPush.hit.knockback!.distance, rules.barrel.onHit.knockback!.distance, rules.bumper.bounce])
+    // What throws a body about the arena by rule is strong: the orb, a barrel, a bumper's bounce. (A flying crate
+    // throws nobody: it bumps.)
+    expect(rules.obstacles.crateHit.knockback).toBeUndefined();
+    for (const d of [rules.orbPush.hit.knockback!.distance, rules.barrel.onHit.knockback!.distance, rules.bumper.bounce])
       expect(d).toBeGreaterThanOrEqual(rules.impact.minShove);
     // Touching a bumper is not: its kick into a wall beside it stuns nobody.
     expect(rules.bumper.kick).toBeLessThan(rules.impact.minShove);
+  });
+
+  it("a powder barrel catches before it goes off, a blast lights the next one without setting it off, a nudge rams nobody", () => {
+    const b = rules.barrel;
+    expect(b.lightAt).toBeGreaterThan(0);
+    expect(b.lightAt).toBeLessThan(b.hp);
+    expect(b.burnRate).toBeGreaterThan(0);
+    // Another barrel in a blast catches (a chain is seen coming), and is not set off on the spot.
+    expect(b.structureDamage).toBeGreaterThanOrEqual(b.hp - b.lightAt);
+    expect(b.structureDamage).toBeLessThan(b.hp);
+    // A blow's nudge rolls it, it does not throw it into anyone.
+    expect(b.nudge).toBeGreaterThan(0);
+    expect(b.nudge).toBeLessThanOrEqual(rules.obstacles.crateHitSpeed);
+    expect(b.roll).toBeGreaterThan(0);
+    expect(b.roll).toBeLessThanOrEqual(1);
+    // Every barrel laid out starts whole.
+    for (const [id, a] of [...Object.entries(arenas), ["lab", lab] as const]) for (const o of a.obstacles) if (o.kind === "crate" && o.explosive) expect(o.hp, id).toBe(b.hp);
   });
 
   it("spikes are for a slam: only something hard is spiked", () => {

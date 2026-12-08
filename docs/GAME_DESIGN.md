@@ -524,6 +524,8 @@ as a referee would say it. How it is written, the word list and the Russian: [`W
 
 E holds, moves or shuts down the enemy ([ADR 0021](adr/0021-e-is-control.md); held by `content.test.ts`). In the layout
 of "Slots" it is the seventh button: on a cooldown of 7–10 s, never on energy, always with a wind-up the enemy can see.
+One kit is let off on the owner's call, named with its reason in `content.test.ts` (`NOT_CONTROL`): Lune's Moonring
+leaves `light`, a setup for the shoves of the rest of her kit, and holds nobody.
 
 Why control: a button whose job is "strike or area skill" becomes a second copy of another button. Without control on a
 button, kits pay energy for every shove and the roster's hard control is only the slam, the counters and the ultimates.
@@ -560,7 +562,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Pyra | Firewall | a stripe that burns and slows whoever crosses it; kindles her shots and her Wisp |
 | Grakk | Shield Bash | knockback 3 m |
 | Cairn | Fault Line | knockback 2.5 m out to both sides, and a furrow no body crosses |
-| Lune | Moonring | a pool for 3 s: damage and `slow` 35% while one stands in it |
+| Lune | Moonring | none of its own (the owner's call): a pool for 3 s that hurts and adds a stack of `light` every 0.5 s, so her shoves carry further |
 | Gochu | Pinch Toss | a throw over himself, 2.5 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
 | Tala | Wire Net | a shot: `root` 1 s |

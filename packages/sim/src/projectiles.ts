@@ -1,14 +1,14 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
 import { BODY_IMPACT, COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
-import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, movable, pull, pushCrates, shoveOrb, targetPos } from "./combat.ts";
+import { applyOnHit, damageObstacle, damageStructuresInArea, dragOrb, heal, hittables, movable, nudgeBarrel, pull, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { setDownImpact } from "./impact.ts";
 import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
-import { portalProjectile, surfaceAt } from "./surfaces.ts";
+import { crateFriction, portalProjectile } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
@@ -471,13 +471,13 @@ export function updateProjectiles(ctx: Ctx): void {
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
       // (A shot only allies catch is stopped by what is solid, and does nothing to it.)
-      if (!p.encore) damageObstacle(ctx, o, damageNow(p));
+      // A crate is sent off first, then struck: a barrel's nudge (rules.barrel.nudge) is the least it is sent at, not
+      // more on top of the shot's own push.
       if (o.kind === "crate" && o.alive && !p.encore) {
         if (p.hook && owner && p.onHit.knockback?.over !== undefined) {
           // A hook that throws over its caster hauls the crate past his side, to rest behind him.
           const haul = haulPast(owner, o.x, o.z, o.radius, p.onHit.knockback.over);
-          const friction = rules.obstacles.crateFriction * surfaceAt(state, o.x, o.z).crateFriction;
-          const v = Math.sqrt(2 * friction * haul.slide);
+          const v = Math.sqrt(2 * crateFriction(state, o) * haul.slide);
           o.vx = haul.nx * v;
           o.vz = haul.nz * v;
         } else if (p.hook && owner) {
@@ -485,9 +485,8 @@ export function updateProjectiles(ctx: Ctx): void {
           const dx = owner.x - o.x;
           const dz = owner.z - o.z;
           const d = Math.hypot(dx, dz) || 1;
-          // The friction it will slide on (ice, mud: mechanics lab) decides how hard to yank.
-          const friction = rules.obstacles.crateFriction * surfaceAt(state, o.x, o.z).crateFriction;
-          const v = Math.sqrt(2 * friction * Math.max(0, d - owner.radius - o.radius - cfg.hookCrateStop));
+          // The friction it will slide on (ice, mud: mechanics lab; a barrel rolls) decides how hard to yank.
+          const v = Math.sqrt(2 * crateFriction(state, o) * Math.max(0, d - owner.radius - o.radius - cfg.hookCrateStop));
           o.vx = (dx / d) * v;
           o.vz = (dz / d) * v;
         } else {
@@ -495,10 +494,12 @@ export function updateProjectiles(ctx: Ctx): void {
           const way = p.onHit.knockback?.toward ? -1 : 1;
           o.vx += way * (p.vx / p.speed) * p.cratePush;
           o.vz += way * (p.vz / p.speed) * p.cratePush;
+          nudgeBarrel(o, way * p.vx, way * p.vz);
         }
         o.pusher = p.credit;
         o.pusherTeam = p.team;
       }
+      if (!p.encore) damageObstacle(ctx, o, damageNow(p), { by: unitById(state, p.credit) ?? null });
       // A piercing shot goes on through a crate or a wood barrier; anything else solid stops it.
       if (pierces(p) && (o.kind === "crate" || o.kind === "wood")) {
         passThrough(ctx, p, o.id);
@@ -695,8 +696,25 @@ function updateFolds(ctx: Ctx): void {
       ctx.events.push({ t: "foldMove", unit: t.id, fromX: from.x, fromZ: from.z, toX: to.x, toZ: to.z, slam: !!inside && BODY_IMPACT[inside.body] === "slam" });
       if (inside) setDownImpact(ctx, t, inside, owner);
     }
+    foldOrb(ctx, f, owner);
     ctx.events.push({ t: "foldBurst", id: f.id, unit: f.owner, x: f.x, z: f.z, ux: f.ux, uz: f.uz, nx: f.nx, nz: f.nz, halfLength: f.halfLength, depth: f.depth, abilityId: f.abilityId });
   }
+}
+
+/** The orb beyond a crease that folds over is struck as an enemy is and put at its mirror image, beside whatever stands there. */
+function foldOrb(ctx: Ctx, f: MatchState["folds"][number], owner: Unit | null): void {
+  const { state } = ctx;
+  const orb = state.orb;
+  if (!orb.alive) return;
+  const along = (orb.x - f.x) * f.ux + (orb.z - f.z) * f.uz;
+  const beyond = (orb.x - f.x) * f.nx + (orb.z - f.z) * f.nz;
+  const pad = orb.radius * rules.areaBodyFactor;
+  if (Math.abs(along) >= f.halfLength + pad || beyond <= 0 || beyond >= f.depth + pad) return;
+  if (!applyOnHit(ctx, "orb", f.onHit, owner, orb.x - f.nx * beyond, orb.z - f.nz * beyond, { ground: true }) || !orb.alive) return;
+  const to = resolveSolid(state, orb.x - 2 * beyond * f.nx, orb.z - 2 * beyond * f.nz, orb.radius, { skipOrb: true });
+  orb.x = to.x;
+  orb.z = to.z;
+  orb.vx = orb.vz = 0;
 }
 
 export function updateGrounds(ctx: Ctx): void {
@@ -719,6 +737,8 @@ export function updateGrounds(ctx: Ctx): void {
           t.x += (dx / d) * move;
           t.z += (dz / d) * move;
         }
+        // The orb belongs to no side: it is dragged in too.
+        dragOrb(ctx, g.x, g.z, g.radius, g.drag, DRAG_STOP, unitById(state, g.owner) ?? null);
       }
       continue;
     }
@@ -740,7 +760,7 @@ export function updateGrounds(ctx: Ctx): void {
         if (pet && !pet.dead && Math.hypot(pet.x - g.x, pet.z - g.z) < g.radius + pet.radius) feedCompanion(ctx, owner);
       }
     }
-    damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage);
+    damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage, owner ?? null);
     if (g.cratePush && owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);
     ctx.events.push({ t: "groundBurst", id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
     if (g.leaveZone) spawnZone(ctx, g.owner, g.team, g.x, g.z, g.leaveZone, g.abilityId);
@@ -798,5 +818,33 @@ export function updateZones(ctx: Ctx): void {
       applyOnHit(ctx, u, best.onTick, unitById(state, best.owner) ?? null, best.x, best.z, { dot: true });
       u.hazardTick = best.tickInterval;
     }
+  }
+  tickOrbInZones(ctx);
+}
+
+/** The orb belongs to no side: a firewall or a zone of either team burns it, on the orb's own clocks, as it does an enemy. */
+function tickOrbInZones(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  const orb = state.orb;
+  if (!orb.alive) return;
+  const pad = orb.radius * rules.areaBodyFactor;
+  orb.fireTick = Math.max(0, orb.fireTick - dt);
+  if (orb.fireTick <= 0) {
+    const fire = state.firewalls.find((w) => firewallDistance(w, orb.x, orb.z) < w.halfWidth + pad);
+    if (fire) {
+      applyOnHit(ctx, "orb", fire.onTick, unitById(state, fire.owner) ?? null, fire.x, fire.z, { dot: true });
+      orb.fireTick = fire.tickInterval;
+    }
+  }
+  orb.hazardTick = Math.max(0, orb.hazardTick - dt);
+  if (orb.hazardTick > 0 || !orb.alive) return;
+  let best: (typeof state.zones)[number] | null = null;
+  for (const z of state.zones) {
+    if (Math.hypot(orb.x - z.x, orb.z - z.z) >= z.radius + pad) continue;
+    if (!best || z.onTick.damage > best.onTick.damage) best = z;
+  }
+  if (best) {
+    applyOnHit(ctx, "orb", best.onTick, unitById(state, best.owner) ?? null, best.x, best.z, { dot: true });
+    orb.hazardTick = best.tickInterval;
   }
 }

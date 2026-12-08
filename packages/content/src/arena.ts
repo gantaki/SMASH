@@ -1,4 +1,4 @@
-import type { ArenaConfig, Body, Impact, MatchRules, ObstacleKind, ObstacleTraits, SolidTraits, Tuning } from "./types.ts";
+import type { ArenaConfig, Body, Impact, MatchRules, ObstacleKind, ObstacleTraits, OnHit, SolidTraits, Tuning } from "./types.ts";
 
 export const arena: ArenaConfig = {
   radius: 18,
@@ -53,6 +53,13 @@ export const HEALTH_BLOCK = 50;
 export const healthBlocks = (maxHp: number): number => Math.max(1, Math.round(maxHp / HEALTH_BLOCK));
 
 
+/**
+ * Wood gives: a body thrown into a barrier or a crate stumbles off it instead of being stunned, and a crate flying into
+ * a body does the same. Half a slam's damage, and a slow that is gone by the time a slam's stun would be: enough to
+ * land the next shot, not to chain a combo.
+ */
+const BUMP = { damage: 5, status: [{ id: "slow", amount: 0.6, duration: 0.6, fading: true }] } satisfies OnHit;
+
 export const rules: MatchRules = {
   tickRate: 60,
   roundsToWin: 3,
@@ -78,9 +85,7 @@ export const rules: MatchRules = {
   healCap: { margin: 40 },
   shards: { radius: 0.55, firstAt: 10, respawn: 20, health: 10, energy: 10 },
   slam: { stun: 0.6, damage: 10 },
-  // Wood gives: a body thrown into a barrier or a crate stumbles off it instead of being stunned. Half a slam's damage,
-  // and a slow that is gone by the time a slam's stun would be: enough to land the next shot, not to chain a combo.
-  bump: { damage: 5, status: [{ id: "slow", amount: 0.6, duration: 0.6, fading: true }] },
+  bump: BUMP,
   // minShove: the top of `light` in a description (rich.ts). Every shove a kit has today is 2.5 m or more but Rosmar's
   // Belly Slide (2 m); what is weak is that, a bumper's kick and the far end of Tala's Fanfire.
   impact: { structureDamage: 20, crateImpulse: 4, minShove: 2.25 },
@@ -109,9 +114,11 @@ export const rules: MatchRules = {
     crateKeepAfterHit: 0.25,
     crateWallMargin: 0.9,
     crateWallBounce: 0.3,
-    crateFriction: 12,
+    crateFriction: 10,
     crateHitSpeed: 3.5,
-    crateHit: { damage: 12, knockback: { distance: 2.5, duration: 0.18 } },
+    // A flying crate is wood that comes to you: a bump, not a blow that throws (the owner's call; it was 12 damage
+    // and a 2.5 m knockback that chained into slams).
+    crateHit: BUMP,
   },
   bumper: { kick: 2.2, bounce: 4.5, duration: 0.22 },
   // A shove pops and settles (Battlerite's knockback curve: slope 2.5 at the start, 0 at the end) rather than sliding
@@ -121,11 +128,21 @@ export const rules: MatchRules = {
   // The Press's walls (ArenaLayout.press): a warning as long as a rift's, then 5 m/s, slower than a run: a step of
   // 2.5 m takes half a second, and only whoever cannot walk (stunned, rooted, in a wind-up) is caught.
   press: { warn: 1.5, speed: 5 },
+  // A powder barrel has no health bar: whole, battered (darker), burning (a ring of its blast on the floor). Down to
+  // `lightAt` it catches and burns `burnRate` a second, so the last 20 go in 2 s; what it takes meanwhile burns the
+  // rest off sooner, and at 0 it goes off, at once if all of it is taken in one go. Its blast lights another barrel
+  // (`structureDamage` = `lightAt`) rather than setting it off on the spot: a chain is seen coming.
   barrel: {
-    fuse: 0.9,
-    radius: 2.6,
-    onHit: { damage: 15, knockback: { distance: 3.5, duration: 0.2 } },
-    structureDamage: 40,
+    hp: 40,
+    lightAt: 20,
+    burnRate: 10,
+    radius: 3.5,
+    onHit: { damage: 15, knockback: { distance: 4, duration: 0.23 } },
+    structureDamage: 20,
+    // Lighter than a crate: it rolls. A blow that hurts it sends it at least `nudge` m/s away from the blow (half a
+    // metre on a stone floor; under crateHitSpeed, so a nudge hits nobody), and it rolls on `roll` of a crate's friction.
+    nudge: 3.4,
+    roll: 0.9,
   },
   orbPush: {
     distanceFactor: 1.5,

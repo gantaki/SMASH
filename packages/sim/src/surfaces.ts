@@ -92,6 +92,11 @@ export function surfaceAt(state: MatchState, x: number, z: number): SurfaceDef {
   return surfaces[locate(l, x, z).kind];
 }
 
+/** How fast a sliding crate slows (m/s²) where it is: by the floor under it, and a barrel rolls (rules.barrel.roll). */
+export function crateFriction(state: MatchState, o: Obstacle): number {
+  return rules.obstacles.crateFriction * surfaceAt(state, o.x, o.z).crateFriction * (o.explosive ? rules.barrel.roll : 1);
+}
+
 /** Where the floor under a point carries what stands on it: a velocity in m/s, zero where it carries nothing. */
 export function flowAt(state: MatchState, x: number, z: number): { x: number; z: number } {
   const l = layoutOf(state);

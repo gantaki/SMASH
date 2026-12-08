@@ -254,7 +254,7 @@ describe("every arena", () => {
     }
   });
 
-  it("blows a barrel up on every arena: broken, it burns, then throws whoever stands by it", () => {
+  it("blows a barrel up on every arena: hurt to half, it burns, then throws whoever stands by it", () => {
     for (const id of ARENA_IDS) {
       const s = scene("grakk", id);
       const barrel = s.state.obstacles.find((o) => o.explosive)!;
@@ -263,10 +263,10 @@ describe("every arena", () => {
       place(s.b, barrel.x - (barrel.x / d) * 1.6, barrel.z - (barrel.z / d) * 1.6);
       place(s.a, -barrel.x, -barrel.z);
       const ctx: Ctx = { state: s.state, events: [], rng: createRng(1), dt: TICK_DT };
-      damageObstacle(ctx, barrel, barrel.hp);
+      damageObstacle(ctx, barrel, barrel.hp - rules.barrel.lightAt);
       expect(of(ctx.events, "barrelLit").map((e) => e.id), id).toEqual([barrel.id]);
       const before = { x: s.b.x, z: s.b.z };
-      const boom = s.run(rules.barrel.fuse + 0.4);
+      const boom = s.run(rules.barrel.lightAt / rules.barrel.burnRate + 0.4);
       expect(of(boom, "explosion").some((e) => e.id === barrel.id), id).toBe(true);
       expect(barrel.alive, id).toBe(false);
       expect(of(boom, "damage").some((e) => e.target === s.b.id && e.amount >= rules.barrel.onHit.damage), id).toBe(true);

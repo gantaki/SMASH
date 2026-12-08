@@ -143,8 +143,8 @@ const LAB_OBJECTS: { name: string; color: string; text: string; vars?: Vars }[] 
   {
     name: tKey("Powder barrels"),
     color: "#c0392b",
-    text: tKey("Break one and the fuse burns for {{fuse}} s, then a blast: {{damage}} damage and a shove, to everyone near."),
-    vars: { fuse: rules.barrel.fuse, damage: rules.barrel.onHit.damage },
+    text: tKey("Hit one and it catches: it blows up {{burn}} s later, sooner if hit again, at once if hit hard enough. {{damage}} damage and a shove to everyone within {{radius}} m."),
+    vars: { burn: rules.barrel.lightAt / rules.barrel.burnRate, damage: rules.barrel.onHit.damage, radius: rules.barrel.radius },
   },
   { name: tKey("Portal"), color: "#9b74ef", text: tKey("In through one ring, out of the other. Projectiles and crates too.") },
   { name: tKey("Jump pads"), color: "#3f9fd8", text: tKey("Throw you to the blue circle.") },

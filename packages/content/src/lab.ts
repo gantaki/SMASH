@@ -1,6 +1,7 @@
 // The mechanics lab: a layout of the training range that tries out floor surfaces and interactive objects
 // before any arena is built around them (docs/ARENAS.md "Mechanics lab"). Turned on from the training panel.
 
+import { rules } from "./arena.ts";
 import type { LabConfig, SurfaceDef, SurfaceKind } from "./types.ts";
 
 export const surfaces: Record<SurfaceKind, SurfaceDef> = {
@@ -100,9 +101,9 @@ export const lab: LabConfig = {
     { kind: "spikes", x: 0, z: -7.3, halfWidth: 2.5, halfDepth: 0.4, rotDeg: 0 },
     { kind: "bumper", x: -4.5, z: -6.5, radius: 0.9 },
     { kind: "bumper", x: 4.5, z: -6.5, radius: 0.9 },
-    { kind: "crate", x: -3, z: 2, radius: 0.75, hp: 20, explosive: true },
-    { kind: "crate", x: 3, z: 2, radius: 0.75, hp: 20, explosive: true },
-    { kind: "crate", x: -7, z: -4, radius: 0.75, hp: 20, explosive: true },
+    { kind: "crate", x: -3, z: 2, radius: 0.75, hp: rules.barrel.hp, explosive: true },
+    { kind: "crate", x: 3, z: 2, radius: 0.75, hp: rules.barrel.hp, explosive: true },
+    { kind: "crate", x: -7, z: -4, radius: 0.75, hp: rules.barrel.hp, explosive: true },
     { kind: "crate", x: -8, z: 6, radius: 0.75, hp: 40 },
     { kind: "crate", x: 7, z: 0, radius: 0.75, hp: 40 },
   ],

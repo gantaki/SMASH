@@ -1,5 +1,6 @@
 // The shove rule (docs/MECHANICS.md "Knockback and the slam"): whatever can shove an enemy champion shoves the orb and the crates too. Every
-// ability (and EX version) whose data holds a knockback is cast at the orb, then at a crate, and has to move it.
+// ability (and EX version) whose data holds a knockback is cast at the orb, then at a crate, and has to move it. And the
+// orb is an enemy to both sides: every ability that holds damage or a burn is cast at it and has to hurt it.
 import { describe, expect, it } from "vitest";
 import { ABILITY_SLOTS, playableChampions, rules, type Ability, type AbilitySlot, type Champion } from "@smash/content";
 import { TICK_DT, buildObstacles, championOfTeam, companionOf, createMatch, createRng, emptyInput, step, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
@@ -51,6 +52,14 @@ type Thing = "orb" | "crate";
 
 /** Casts `slot` (its EX with `ex`) at the orb or a crate: whether it moved. `before` sets something up once the field is laid. */
 function moves(champion: string, slot: AbilitySlot | null, ex: boolean, thing: Thing, before?: (state: MatchState) => void): boolean {
+  const { state, events } = castAt(champion, slot, ex, thing, before);
+  if (thing === "orb") return events.some((e) => e.t === "orbShove");
+  const crate = state.obstacles[0]!;
+  return Math.hypot(crate.x - crate.homeX, crate.z - crate.homeZ) > 0.2;
+}
+
+/** Casts `slot` (its EX with `ex`) at the orb or a crate standing at `target`, aimed at `aim`; the match after 4.5 s and what happened in it. */
+function castAt(champion: string, slot: AbilitySlot | null, ex: boolean, thing: Thing, before?: (state: MatchState) => void, target = TARGET, aim = AIM): { state: MatchState; events: SimEvent[] } {
   const state = createMatch({ testGround: true, seed: 5, mode: "training", players: [{ champion, controller: "human" }, { champion: "dummy", controller: "dummy" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
   const events: SimEvent[] = [];
@@ -82,22 +91,20 @@ function moves(champion: string, slot: AbilitySlot | null, ex: boolean, thing: T
   }
   me.face = Math.PI;
   me.energy = rules.energy.max;
-  state.obstacles = thing === "crate" ? buildObstacles([{ kind: "crate", x: TARGET.x, z: TARGET.z, radius: 0.75, hp: 1e6 }], () => state.nextId++) : [];
+  state.obstacles = thing === "crate" ? buildObstacles([{ kind: "crate", x: target.x, z: target.z, radius: 0.75, hp: 1e6 }], () => state.nextId++) : [];
   const orb = state.orb;
   orb.alive = thing === "orb";
-  orb.x = thing === "orb" ? TARGET.x : 30;
-  orb.z = TARGET.z;
+  orb.x = thing === "orb" ? target.x : 30;
+  orb.z = target.z;
   orb.vx = orb.vz = 0;
   orb.hp = orb.maxHp = 1e6;
   orb.nextAt = 1e9;
   before?.(state);
   events.length = 0;
-  if (slot) inputs[0] = { ...emptyInput(), press: [slot], ex: ex ? [slot] : [], aim: { ...AIM }, holdPrimary: slot === "primary" };
+  if (slot) inputs[0] = { ...emptyInput(), press: [slot], ex: ex ? [slot] : [], aim: { ...aim }, holdPrimary: slot === "primary" };
   // Long enough for a mine to be thrown, lie armed and go off at the end of its fuse.
   run(4.5);
-  if (thing === "orb") return events.some((e) => e.t === "orbShove");
-  const crate = state.obstacles[0]!;
-  return Math.hypot(crate.x - crate.homeX, crate.z - crate.homeZ) > 0.2;
+  return { state, events };
 }
 
 describe("whatever shoves a champion shoves the orb and the crates", () => {
@@ -109,6 +116,70 @@ describe("whatever shoves a champion shoves the orb and the crates", () => {
         if (!shoves(a, c) || a.id in EXEMPT) continue;
         it(`${a.id}: the orb`, () => expect(moves(c.id, slot, ex, "orb")).toBe(true));
         it(`${a.id}: a crate`, () => expect(moves(c.id, slot, ex, "crate")).toBe(true));
+      }
+    }
+  }
+});
+
+/** Abilities whose data holds damage that cannot be aimed at the orb, and why. */
+const HURT_EXEMPT: Record<string, string> = {
+  // A counter answers a blow, and the orb never strikes.
+  "grakk.counter": "answers a blow",
+  "wick.waxSeal": "answers a blow",
+  "quill.bristle": "answers a blow",
+  "quill.bristle.ex": "answers a blow",
+  // The ambush springs on an enemy who walks into the steam; the orb does not walk.
+  "gochu.brothSteam.ex": "springs on one who walks in",
+  // A companion that attacks on its own picks an enemy champion: the sentry's sparks, the hound's pounce.
+  "pyra.wisp": "picks a champion",
+  "grakk.hound": "picks a champion",
+  // It swallows champions only (see EXEMPT).
+  "gulp.bigGulp": "throws whoever it swallowed",
+  // What they deal is their owner's shots, repeated: `damage` is the share (her shots hit the orb on their own).
+  "feint.double": "repeats her shots",
+  "feint.hallOfMirrors": "repeats her shots",
+  // They hurt when launched or rung, as they shove (above, and below).
+  "quill.hoglet": "hurts when launched",
+  "trill.fork": "hurts when rung",
+};
+
+/** Whether `a` (not its EX version) hurts: damage or a damage-over-time status anywhere in its data; a command, its companion's. */
+function hurtsChampion(a: Ability, c: Champion): boolean {
+  const walk = (o: unknown): boolean => {
+    if (typeof o !== "object" || o === null) return false;
+    for (const [k, v] of Object.entries(o)) {
+      if (k === "ex" || k === "visual") continue;
+      if (k === "damage" && typeof v === "number" && v > 0) return true;
+      if (k === "id" && v === "burn") return true;
+      if (walk(v)) return true;
+    }
+    return false;
+  };
+  return walk(a) || (a.kind === "companionCommand" && walk(c.companion));
+}
+
+/** Where the orb stands and the cast is aimed: a step past it (a blast, a shot), on it (a wall laid across the aim), or a step short of it (a crease it lies beyond). */
+const LAYOUTS = [
+  { target: TARGET, aim: AIM },
+  { target: TARGET, aim: TARGET },
+  { target: { x: 0, z: 2 }, aim: { x: 0, z: 3.5 } },
+  { target: { x: 0, z: 4.5 }, aim: { x: 0, z: 3.5 } },
+];
+
+describe("whatever hurts a champion hurts the orb", () => {
+  for (const c of playableChampions) {
+    for (const slot of ABILITY_SLOTS) {
+      const base = c.abilities[slot];
+      if (!base) continue;
+      for (const [a, ex] of [[base, false], ...(base.ex ? [[base.ex, true] as const] : [])] as const) {
+        if (!hurtsChampion(a, c) || a.id in HURT_EXEMPT) continue;
+        it(a.id, () => {
+          const hurt = LAYOUTS.some(({ target, aim }) => {
+            const { state } = castAt(c.id, slot, ex, "orb", undefined, target, aim);
+            return state.orb.hp < state.orb.maxHp;
+          });
+          expect(hurt).toBe(true);
+        });
       }
     }
   }

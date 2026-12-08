@@ -244,12 +244,32 @@ describe("Anchor (R): thrown along the ground, then cover", () => {
 
   it("thrown into a wall, the blow is a slam", () => {
     const s = scene();
+    // The wall stays; the crate on the way goes, so that the slam is the Anchor's own blow.
+    s.state.obstacles = s.state.obstacles.filter((o) => o.kind !== "crate");
     place(s.a, 1, 0);
     place(s.b, WALL_FACE - s.b.radius - 1.5, 0);
     s.press(0, "companion", WALL_FACE - 0.5, 0);
     const ev = s.run(post.windup + 0.6);
     expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
     expect(damageTo(ev, s.b)).toBeGreaterThan(post.onHit.damage);
+  });
+
+  it("throws a crate in its way aside, off its line, and goes on through it", () => {
+    const s = scene();
+    place(s.b, -10, -10);
+    // The test ground's crate at (4, 0), on the throw's line, a little left of it.
+    const crate = s.state.obstacles.find((o) => o.kind === "crate" && o.x === 4 && o.z === 0)!;
+    crate.z = 0.2;
+    place(s.a, 0, 0);
+    s.press(0, "companion", 7, 0);
+    s.run(post.windup + 0.8);
+    // Past where the crate stood, nowhere near stopped at it.
+    expect(s.pet.mode).toBe("cover");
+    expect(s.pet.x).toBeGreaterThan(5.5);
+    // Sent off to its own side of the line, not on ahead of the Anchor; credited to Rosmar.
+    expect(crate.z).toBeGreaterThan(1.5);
+    expect(crate.x).toBeLessThan(5);
+    expect(crate.pusher).toBe(s.a.id);
   });
 
   it("stops at a wall in its way and lies in front of it", () => {

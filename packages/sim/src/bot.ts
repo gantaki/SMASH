@@ -940,6 +940,19 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (away) return away;
     }
   }
+  // A burning powder barrel: out of its blast, whoever lit it (it takes no side). The sooner it goes, the harder.
+  for (const o of state.obstacles) {
+    if (!o.lit || !o.alive) continue;
+    const ox = b.x - o.x;
+    const oz = b.z - o.z;
+    const od = Math.hypot(ox, oz);
+    if (od >= rules.barrel.radius + b.radius + 0.6) continue;
+    const ex = od > 0.05 ? ox / od : 1;
+    const ez = od > 0.05 ? oz / od : 0;
+    const soon = 1 - o.hp / rules.barrel.lightAt;
+    fx += ex * (2 + 3 * soon);
+    fz += ez * (2 + 3 * soon);
+  }
   // A crease about to fold the floor over: off its far side by the nearer way, over the line or out the back.
   for (const f of state.folds) {
     if (f.team === b.team || f.t <= D.reaction) continue;

@@ -373,8 +373,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   Spikes: "Шипы",
   "A slam into spikes: +{{damage}} damage on top of the wall slam.": "Удар о шипы: +{{damage}} урона сверх удара о стену.",
   "Powder barrels": "Пороховые бочки",
-  "Break one and the fuse burns for {{fuse}} s, then a blast: {{damage}} damage and a shove, to everyone near.":
-    "Разбейте бочку — фитиль горит {{fuse}} с, затем взрыв: {{damage}} урона и толчок всем поблизости.",
+  "Hit one and it catches: it blows up {{burn}} s later, sooner if hit again, at once if hit hard enough. {{damage}} damage and a shove to everyone within {{radius}} m.":
+    "Побейте бочку, и она загорится: взорвётся через {{burn}} с, от новых ударов раньше, от сильного удара сразу. {{damage}} урона и толчок всем в {{radius}} м.",
   Portal: "Портал",
   "In through one ring, out of the other. Projectiles and crates too.": "Вход в одно кольцо, выход из другого. Снаряды и ящики тоже.",
   "Jump pads": "Прыжковые площадки",

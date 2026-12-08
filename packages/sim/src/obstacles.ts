@@ -1,17 +1,19 @@
 // Raised walls and Colosseums running out of time, and crates sliding around.
 
 import { arena, getChampion, rules } from "@smash/content";
-import { applyOnHit, explodeBarrel, removeObstacle } from "./combat.ts";
+import { applyOnHit, explodeBarrel, removeObstacle, tickOrbBurn } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { championById, companionOf, isAirborne, raised, offGround, unitById, type Obstacle } from "./state.ts";
 import { firewallDistance, returnShots } from "./projectiles.ts";
-import { surfaceAt } from "./surfaces.ts";
+import { crateFriction } from "./surfaces.ts";
 
 /** Below this speed a crate is considered at rest (numerical cut-off). */
 const CRATE_REST_SPEED = 0.05;
+/** A burning barrel is burnt down at this much health (numerical cut-off: the sum of the ticks' burns is not exact). */
+const BURNT = 1e-6;
 
 /** The orb sliding after a shove or a pull: it slows down, bounces off whatever stands, and rams the first enemy of whoever moved it. */
 export function updateOrbMotion(ctx: Ctx): void {
@@ -115,6 +117,7 @@ export function updateObstacles(ctx: Ctx): void {
   const { state, dt } = ctx;
   const fight = state.phase === "fight";
   const cfg = rules.obstacles;
+  tickOrbBurn(ctx);
   updateOrbMotion(ctx);
   for (const a of state.arenas) a.time -= dt;
   state.arenas = state.arenas.filter((a) => a.time > 0);
@@ -144,10 +147,10 @@ export function updateObstacles(ctx: Ctx): void {
       continue;
     }
     if (o.kind !== "crate") continue;
-    // A lit barrel burns down and goes off.
-    if (o.fuse >= 0 && o.alive) {
-      o.fuse -= dt;
-      if (o.fuse <= 0) {
+    // A lit barrel burns down and goes off (rules.barrel).
+    if (o.lit && o.alive) {
+      o.hp -= rules.barrel.burnRate * dt;
+      if (o.hp <= BURNT) {
         explodeBarrel(ctx, o);
         continue;
       }
@@ -158,7 +161,7 @@ export function updateObstacles(ctx: Ctx): void {
       o.vx = o.vz = 0;
       continue;
     }
-    const next = Math.max(0, speed - cfg.crateFriction * surfaceAt(state, o.x, o.z).crateFriction * dt);
+    const next = Math.max(0, speed - crateFriction(state, o) * dt);
     o.vx *= next / speed;
     o.vz *= next / speed;
     o.x += o.vx * dt;
@@ -197,16 +200,26 @@ export function updateObstacles(ctx: Ctx): void {
       o.vz *= -cfg.crateWallBounce;
     }
     if (speed > cfg.crateHitSpeed && fight) {
+      const pusher = o.pusher >= 0 ? (unitById(state, o.pusher) ?? null) : null;
+      // It bumps (rules.bump): what it hits is not thrown clear, so it rolls on under the speed that hits, and hits once.
+      const keep = Math.min(cfg.crateKeepAfterHit, cfg.crateHitSpeed / speed);
+      // The orb, everyone's enemy, is struck as a body is.
+      const orb = state.orb;
+      if (orb.alive && Math.hypot(orb.x - o.x, orb.z - o.z) < o.radius + orb.radius) {
+        applyOnHit(ctx, "orb", cfg.crateHit, pusher, orb.x - o.vx / speed, orb.z - o.vz / speed, { dot: true, blow: true });
+        ctx.events.push({ t: "crateHit", id: o.id, target: -1, x: orb.x, z: orb.z });
+        o.vx *= keep;
+        o.vz *= keep;
+        continue;
+      }
       for (const t of state.units) {
         if (t.dead || (o.pusherTeam !== -1 && t.team === o.pusherTeam)) continue;
         if (offGround(t) || isImmaterial(t)) continue;
         if (Math.hypot(t.x - o.x, t.z - o.z) >= o.radius + t.radius) continue;
-        const pusher = o.pusher >= 0 ? (unitById(state, o.pusher) ?? null) : null;
-        // Knock the target along the crate's direction of travel.
         applyOnHit(ctx, t, cfg.crateHit, pusher, t.x - o.vx / speed, t.z - o.vz / speed, { dot: true, blow: true });
         ctx.events.push({ t: "crateHit", id: o.id, target: t.id, x: t.x, z: t.z });
-        o.vx *= cfg.crateKeepAfterHit;
-        o.vz *= cfg.crateKeepAfterHit;
+        o.vx *= keep;
+        o.vz *= keep;
         break;
       }
     }

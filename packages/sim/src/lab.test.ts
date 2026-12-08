@@ -1,7 +1,8 @@
 // The training range's mechanics lab (docs/ARENAS.md "Mechanics lab"): floor surfaces and interactive objects, one scenario each.
 import { describe, expect, it, onTestFinished } from "vitest";
 import { arena, lab, pyra, rules, surfaces, testGround } from "@smash/content";
-import { knock } from "./combat.ts";
+import { damageObstacle, knock } from "./combat.ts";
+import { botInput } from "./bot.ts";
 import { hasStatus, setStatus, statusOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -208,23 +209,159 @@ describe("mechanics lab", () => {
     expect(hit.amount).toBe(rules.slam.damage + rules.spikes.slamDamage);
   });
 
-  it("a powder barrel burns for its fuse once broken, then blows up and throws everyone near", () => {
+  it("a powder barrel shot down to half catches, burns down, then blows up and throws everyone near", () => {
     const s = labScene();
     const barrel = s.state.obstacles.find((o) => o.explosive)!;
     place(s.a, barrel.x, barrel.z + 6);
     place(s.b, barrel.x + 1.6, barrel.z);
-    const crate = s.state.obstacles.find((o) => o.explosive && o !== barrel)!;
+    const other = s.state.obstacles.find((o) => o.explosive && o !== barrel)!;
     s.input.aim = { x: barrel.x, z: barrel.z };
     s.input.holdPrimary = true;
-    // Bolts until it breaks: a few of them, wind-ups and flight included.
-    const lit = s.run(1.6);
+    // Bolts until it catches: a few of them, wind-ups and flight included; then no more.
+    let lit: SimEvent[] = [];
+    for (let t = 0; t < 4 && !barrel.lit && barrel.alive; t += 0.1) lit.push(...s.run(0.1));
     s.input.holdPrimary = false;
+    lit = [...lit, ...s.run(0.5)];
     expect(of(lit, "barrelLit").some((e) => e.id === barrel.id)).toBe(true);
-    const boom = [...lit, ...s.run(rules.barrel.fuse + 0.1)];
+    const boom = [...lit, ...s.run(rules.barrel.lightAt / rules.barrel.burnRate + 0.1)];
     expect(of(boom, "explosion").some((e) => e.id === barrel.id)).toBe(true);
     expect(barrel.alive).toBe(false);
-    expect(of(boom, "damage").some((e) => e.target === s.b.id && e.amount >= rules.barrel.onHit.damage)).toBe(true);
-    expect(crate.alive).toBe(true);
+    // Credited to the one who shot it: the dummy's damage is hers.
+    expect(of(boom, "damage").some((e) => e.target === s.b.id && e.source === s.a.id && e.amount >= rules.barrel.onHit.damage)).toBe(true);
+    expect(other.alive).toBe(true);
+  });
+
+  describe("powder barrel health (rules.barrel)", () => {
+    const setUp = () => {
+      const s = labScene();
+      const barrel = s.state.obstacles.find((o) => o.explosive)!;
+      // Both champions well out of its blast.
+      place(s.a, barrel.x, barrel.z + 8);
+      place(s.b, barrel.x + 8, barrel.z);
+      return { s, barrel, ctx: ctxOf(s.state) };
+    };
+    const burn = rules.barrel.lightAt / rules.barrel.burnRate;
+
+    it("starts whole, and only catches once it is down to lightAt", () => {
+      const { barrel, ctx } = setUp();
+      expect(barrel.hp).toBe(rules.barrel.hp);
+      damageObstacle(ctx, barrel, rules.barrel.hp - rules.barrel.lightAt - 1);
+      expect(barrel.lit).toBe(false);
+      expect(of(ctx.events, "barrelLit")).toEqual([]);
+      damageObstacle(ctx, barrel, 1);
+      expect(barrel.lit).toBe(true);
+      expect(of(ctx.events, "barrelLit").map((e) => e.id)).toEqual([barrel.id]);
+    });
+
+    it("a barrel that has caught burns its last health away in lightAt / burnRate seconds, then goes off", () => {
+      const { s, barrel, ctx } = setUp();
+      damageObstacle(ctx, barrel, rules.barrel.hp - rules.barrel.lightAt);
+      expect(of(s.run(burn - 0.1), "explosion")).toEqual([]);
+      expect(barrel.alive).toBe(true);
+      expect(barrel.hp).toBeGreaterThan(0);
+      expect(of(s.run(0.15), "explosion").map((e) => e.id)).toEqual([barrel.id]);
+      expect(barrel.alive).toBe(false);
+    });
+
+    it("struck while it burns, it goes off sooner", () => {
+      const { s, barrel, ctx } = setUp();
+      damageObstacle(ctx, barrel, rules.barrel.hp - rules.barrel.lightAt);
+      damageObstacle(ctx, barrel, rules.barrel.lightAt / 2);
+      expect(barrel.lit).toBe(true);
+      expect(of(s.run(burn / 2 + 0.05), "explosion").map((e) => e.id)).toEqual([barrel.id]);
+    });
+
+    it("all of its health taken at once, it goes off on the spot, without burning", () => {
+      const { barrel, ctx } = setUp();
+      damageObstacle(ctx, barrel, rules.barrel.hp);
+      expect(of(ctx.events, "barrelLit")).toEqual([]);
+      expect(of(ctx.events, "explosion").map((e) => e.id)).toEqual([barrel.id]);
+      expect(barrel.alive).toBe(false);
+    });
+
+    it("two blows in one tick that take all of it set it off at once too", () => {
+      const { barrel, ctx } = setUp();
+      damageObstacle(ctx, barrel, rules.barrel.hp - rules.barrel.lightAt + 5);
+      damageObstacle(ctx, barrel, rules.barrel.lightAt - 5);
+      expect(of(ctx.events, "explosion").map((e) => e.id)).toEqual([barrel.id]);
+    });
+
+    it("whoever struck it last is credited with its blast", () => {
+      const { s, barrel, ctx } = setUp();
+      place(s.b, barrel.x + 1.6, barrel.z);
+      // Lit by nobody (a body thrown into it with no thrower), finished by her.
+      damageObstacle(ctx, barrel, rules.barrel.hp - rules.barrel.lightAt, { by: null });
+      expect(barrel.pusher).toBe(-1);
+      damageObstacle(ctx, barrel, rules.barrel.lightAt, { by: s.a });
+      const hit = of(ctx.events, "damage").find((e) => e.target === s.b.id)!;
+      expect(hit.source).toBe(s.a.id);
+    });
+
+    it("a blow that hurts it rolls it away, at least nudge m/s, further than a crate would slide", () => {
+      const { s, barrel, ctx } = setUp();
+      const from = { x: barrel.x, z: barrel.z };
+      damageObstacle(ctx, barrel, 5, { by: s.a, x: barrel.x, z: barrel.z + 1 });
+      expect(barrel.vz).toBeCloseTo(-rules.barrel.nudge, 6);
+      expect(barrel.vx).toBeCloseTo(0, 6);
+      // A nudge hits nobody: it is under the speed at which a crate rams.
+      expect(rules.barrel.nudge).toBeLessThanOrEqual(rules.obstacles.crateHitSpeed);
+      s.run(1.5);
+      const rolled = Math.hypot(barrel.x - from.x, barrel.z - from.z);
+      const slide = rules.barrel.nudge ** 2 / (2 * rules.obstacles.crateFriction);
+      expect(rolled).toBeCloseTo(slide / rules.barrel.roll, 1);
+      expect(rolled).toBeGreaterThan(slide);
+    });
+
+    it("a crate sent off slides v² / 2·crateFriction on stone, and a barrel sent as fast rolls further", () => {
+      const slid = (lab: boolean) => {
+        const s = labScene("pyra", { lab });
+        const o = s.state.obstacles.find((q) => q.kind === "crate" && q.explosive === lab && Math.hypot(q.x, q.z) < 6)!;
+        place(s.a, o.x, o.z + 8);
+        place(s.b, o.x + 8, o.z);
+        const from = { x: o.x, z: o.z };
+        o.vx = 5;
+        s.run(1.5);
+        return Math.hypot(o.x - from.x, o.z - from.z);
+      };
+      const crate = slid(false);
+      expect(crate).toBeCloseTo(5 ** 2 / (2 * rules.obstacles.crateFriction), 1);
+      expect(slid(true)).toBeCloseTo(crate / rules.barrel.roll, 1);
+    });
+
+    it("a blow that sends it faster than the nudge is not added to", () => {
+      const { s, barrel, ctx } = setUp();
+      barrel.vz = -6;
+      damageObstacle(ctx, barrel, 5, { by: s.a, x: barrel.x, z: barrel.z + 1 });
+      expect(barrel.vz).toBeCloseTo(-6, 6);
+    });
+
+    it("a bot steps out of a burning barrel's blast", () => {
+      const away = (lit: boolean) => {
+        const { s, barrel, ctx } = setUp();
+        place(s.b, barrel.x + 1.5, barrel.z);
+        place(s.a, barrel.x + 1.5, barrel.z + 9);
+        if (lit) damageObstacle(ctx, barrel, rules.barrel.hp - rules.barrel.lightAt);
+        const move = botInput({ ...ctx, rng: createRng(7) }, s.b).move;
+        return move ? move.x : 0;
+      };
+      expect(away(true)).toBeGreaterThan(away(false) + 0.2);
+      expect(away(true)).toBeGreaterThan(0);
+    });
+
+    it("its blast lights a barrel next to it rather than setting it off, and one already burning low goes with it", () => {
+      const { s, barrel, ctx } = setUp();
+      const next = s.state.obstacles.find((o) => o.explosive && o !== barrel)!;
+      place(next, barrel.x + 2.5, barrel.z);
+      damageObstacle(ctx, barrel, rules.barrel.hp);
+      expect(next.alive).toBe(true);
+      expect(next.lit).toBe(true);
+      expect(next.hp).toBe(rules.barrel.hp - rules.barrel.structureDamage);
+      const third = s.state.obstacles.find((o) => o.explosive && o !== barrel && o !== next)!;
+      place(third, next.x + 2.5, next.z);
+      damageObstacle(ctx, third, rules.barrel.hp - 5);
+      damageObstacle(ctx, next, rules.barrel.hp);
+      expect(third.alive).toBe(false);
+    });
   });
 
   it("a portal takes a champion out of the other ring, once, and a shot through it too", () => {
