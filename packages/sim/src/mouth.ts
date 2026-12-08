@@ -374,8 +374,10 @@ export function unloadRiders(ctx: Ctx, u: ChampionUnit, leap: NonNullable<Champi
     setDown(ctx, t, at.x, at.z);
   });
   if (riders.length > 0) ctx.events.push({ t: "spit", unit: u.id, what: "ally", how: "out", x: u.x, z: u.z });
+  // (A jump pad's throw, or a friend's spit, is no leap of his: the EX version may still be in play on the slot.)
+  if (!landed || leap.pad || ctx.state.phase !== "fight") return;
   const a = abilityOf(u, leap.slot);
-  if (!landed || a?.kind !== "leap" || !a.hitch || ctx.state.phase !== "fight") return;
+  if (a?.kind !== "leap" || !a.hitch) return;
   for (const t of [u, ...riders]) if (!t.dead) applyStatuses(ctx, t, a.hitch.status, { source: u });
 }
 

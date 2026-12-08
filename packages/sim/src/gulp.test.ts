@@ -239,6 +239,20 @@ describe("Hitchhiker (Belly Flop's EX)", () => {
     expect(hasStatus(plain.a, "shield")).toBe(false);
   });
 
+  it("gives its shield only to its own landing: a jump pad's throw afterwards gives none", () => {
+    const s = dive();
+    s.run(hitchhiker.duration + 0.15);
+    expect(statusStrength(s.a, "shield")).toBe(hitch.status[0]!.amount);
+    s.run(2.1);
+    expect(hasStatus(s.a, "shield")).toBe(false);
+    // Thrown as a pad throws (slot "mobility", no blow) while the EX is still the slot's version in play.
+    expect(s.a.ex).toContain("mobility");
+    s.a.leap = { slot: "mobility", x0: s.a.x, z0: s.a.z, x1: s.a.x - 4, z1: s.a.z, t: 0, duration: 0.4, pad: true };
+    s.run(0.5);
+    expect(s.a.leap).toBeNull();
+    expect(hasStatus(s.a, "shield")).toBe(false);
+  });
+
   it("cut short in the air, it lets its riders out where it is", () => {
     const s = dive();
     s.run(TICK_DT * 3);
