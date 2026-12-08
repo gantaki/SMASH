@@ -489,10 +489,14 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
 - **Jana** (`feint/`, feathers and tricks of the eye): a drawn feather in a violet halo, mirror glints and panes. Her
   doubles throw and pop the same, so nothing in an effect tells the real one.
 - **Rosmar** (`haul/`, seawater and chain): Belly Slide's wet streak, Blubber's drips, the Harpoon's chain and catch.
-- **Trill** (`trill/`, music played fast: his violet warm with rosin): the Note, an eighth note in his chitin with the
-  stave opening behind it; where it strikes a burst of magic, and what it does to a body's cooldowns in the status's
-  own colour (lento on an enemy, tempo on a friend, normal blend), a band of the stave sliding along the body; on a
-  wall the stave printed. His other buttons have no effect of their own yet.
+- **Trill** (`trill/`, music played fast: his violet warm with ivory): every button. The Note, an eighth note in his
+  chitin with the stave opening behind it; where it strikes a burst of magic, and what it does to a body's cooldowns in
+  the status's own colour (lento on an enemy, tempo on a friend, normal blend), a band of the stave sliding along the
+  body; on a wall a soft ring of sound. Aria: the circle closing in as five voices come down into it, a column of light.
+  Flutter: wings of light, haste in its lime on landing; Sforzando: a wavy sound wave as he leaves. Allegro: a run of
+  notes to the friend and a cage of the stave for its shield (the `shell` hook: no bubble on top). Tacet: a rest, the
+  sound shut off round the enemy, notes hanging still. The Fork: rings of tempo on its hum's beat, a soft shock when
+  rung (its shake is `Units.ts`'s). Ritardando: the conductor, the score written ahead, a wave with a river of notes.
 - **Chanchu, Tenebra, Atrax, Senba**: no effects of their own yet; the view's plain rings, discs and particles.
 
 Shared by every kit: `projectileCore.ts` (the core of a shot with no code flight), `EnergyPillar.ts` (a column of

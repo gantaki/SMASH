@@ -2,6 +2,8 @@
 // ADR 0022): the id, the hooks it draws on, and its module. An ability may name a code effect beside its Spine ids (a
 // hybrid) or alone. The older code effects (Meteor, Firewall, Lune's and Gochu's ultimates) are still chosen by kind in Fx.ts.
 
+import { getChampion } from "@smash/content";
+import { statusOf, statusStrength, type MatchState, type Unit } from "@smash/sim";
 import { FEINT_CODES } from "./feint/codes.ts";
 import { GOCHU_CODES } from "./gochu/codes.ts";
 import { GRAKK_CODES } from "./grakk/codes.ts";
@@ -24,9 +26,10 @@ import { TRILL_CODES } from "./trill/codes.ts";
  * `kit`: drawn by its champion's module (kits.ts): every event and frame of the ability, the events it claims in place
  * of the view's plain particles. List `flight` beside it for a projectile whose head the module draws (no core).
  * `chain`: the module draws the line of a hook (to the shot, the catch, a companion held on it) in place of the view's
- * plain thread.
+ * plain thread. `shell`: the shield a buff puts on someone (Allegro's), drawn by the giver's module on whoever holds it
+ * in place of the plain bubble (`shellOn`).
  */
-export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "guard" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll" | "kit" | "chain";
+export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "guard" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll" | "kit" | "chain" | "shell";
 
 export const CODE_VFX = {
   // The champions with a module of their own (kits.ts) list theirs beside it.
@@ -78,4 +81,20 @@ export function isCodeVfx(id: string | undefined): id is CodeVfxId {
 /** The code effect `id` draws on `hook`. */
 export function codeOn(id: string | undefined, hook: CodeHook): boolean {
   return isCodeVfx(id) && (CODE_VFX[id].on as readonly CodeHook[]).includes(hook);
+}
+
+/**
+ * The code effect that draws the shield unit `u` holds, when whoever gave it has one on the `shell` hook (Trill's
+ * Allegro): the view then draws no bubble round `u`, the giver's module draws its shell.
+ */
+export function shellOn(state: MatchState, u: Unit): CodeVfxId | undefined {
+  if (statusStrength(u, "shield") <= 0) return undefined;
+  const source = statusOf(u, "shield")?.source;
+  const from = state.units.find((x) => x.id === source);
+  if (from?.kind !== "champion") return undefined;
+  for (const a of Object.values(getChampion(from.champion).abilities)) {
+    const code = a.vfx?.code;
+    if (a.kind === "buff" && a.status.some((s) => s.id === "shield") && codeOn(code, "shell")) return code as CodeVfxId;
+  }
+  return undefined;
 }

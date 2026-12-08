@@ -75,6 +75,8 @@ export const trill: Champion = {
       onHit: { damage: 8, status: [{ id: "lento", amount: 0.3, duration: 1.5 }] },
       // "A little heal": 24 health from both charges, inside the heal cap's 40 (rules.healCap).
       allies: { heal: 12, status: [{ id: "tempo", amount: 0.3, duration: 1.5 }] },
+      // The circle closing in as five voices come down into it, a column of light (render/vfx/trill/Aria.ts).
+      vfx: { code: "trill_aria" },
       color: ROSIN,
       sfx: { cast: "windup_fire", fire: "blink", hit: "counter_stance" },
     },
@@ -93,6 +95,8 @@ export const trill: Champion = {
         // No blow where he lands; he is an ally of his own, so the haste is his wherever he comes down.
         landing: { radius: 3, onHit: { damage: 0 }, allies: [{ id: "haste", amount: 0.25, duration: 1.5 }] },
         ringsCompanion: 2,
+        // Wings of light; haste on landing; Sforzando's sound wave (render/vfx/trill/Flutter.ts; the EX keeps it).
+        vfx: { code: "trill_flutter" },
         color: VIOLET,
         sfx: { fire: "blink" },
       },
@@ -120,6 +124,8 @@ export const trill: Champion = {
       target: { range: 8 },
       status: [{ id: "haste", amount: 0.25, duration: 1.5 }, { id: "shield", amount: 20, duration: 2 }],
       cleanse: true,
+      // A run of notes to the friend; the shield's cage of the stave, in place of the plain bubble (render/vfx/trill/Allegro.ts).
+      vfx: { code: "trill_allegro" },
       color: LILAC,
       sfx: { fire: "counter_stance" },
     },
@@ -145,6 +151,8 @@ export const trill: Champion = {
         ],
       },
       visual: { core: "#ffffff", glow: "#5c7a99", size: 0.18 },
+      // A rest in flight; the sound shut off round the enemy, notes hanging still (render/vfx/trill/Tacet.ts).
+      vfx: { code: "trill_tacet" },
       color: "#5c7a99",
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "counter_stance" },
     },
@@ -185,6 +193,8 @@ export const trill: Champion = {
         ],
       },
       visual: { core: ROSIN, glow: "#5c7a99", size: 0.5, heavy: true },
+      // The conductor and the score written ahead; a wave with a river of notes (render/vfx/trill/Ritardando.ts).
+      vfx: { code: "trill_ritardando" },
       color: ROSIN,
       sfx: { cast: "ult_cast", fire: "counter_stance", hit: "heavy_hit" },
     },

@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { STATUSES, getChampion, lanternMoth, moon, votive, type Ability, type AbilitySlot, type Champion } from "@smash/content";
+import { STATUSES, getChampion, lanternMoth, moon, tuningFork, votive, type Ability, type AbilitySlot, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
@@ -19,6 +19,7 @@ import type { Particles } from "./Particles.ts";
 import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
 import { Ragdoll, collapse, type DeadBody, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { installShedMask, type ShedMask } from "./quillShed.ts";
+import { FORK_BEAD, FORK_HEIGHT, stakeArcHeight } from "./thrown.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { WispBody } from "./vfx/Wisp.ts";
 import { ANCHOR_SCALE, STAND_Y, anchorLay, anchorOrigin, type AnchorLine } from "./anchorLay.ts";
@@ -32,18 +33,12 @@ export interface Pose {
 const FLASH_TIME = 0.12;
 /** How high a floating champion hangs above the ground. */
 const HOVER_HEIGHT = 0.9;
-/** A thrown stake's arc: how high it goes over its middle, by how far it is thrown (m), at most. */
-const STAKE_ARC = { base: 0.6, perMeter: 0.3, max: 3 };
-/**
- * Trill's Fork on the field: the model he holds (`trill_fork`, cut from his own by extract_prop.py), stood on its ball,
- * this tall (half as tall again as in his hand, to read as a thing to shoot at from above). The bead of light sits
- * between its prongs, this share of the way up.
- */
+/** Trill's Fork on the field (its height and bead: thrown.ts). */
 const FORK_PROP = "trill_fork";
-const FORK_HEIGHT = 1.7;
 /** And this much thicker across than it is long, prongs and stem: from above, at its full height, it read as a wire. */
 const FORK_GIRTH = 1.4;
-const FORK_BEAD = 0.72;
+/** A rung Fork's shake (rad, rad/s), dying away as this power of what is left of its lock (the owner's take «Гул»). */
+const FORK_SHAKE = { sway: 0.05, swayRate: 31, tip: 0.03, tipRate: 27, fade: 1.6 };
 /** How high a perched champion sits (status `perch`): about the top of a wall. */
 const PERCH_HEIGHT = 1.5;
 /** A champion held overhead by another (a grab): how high it is lifted, how fast it comes up, how fast it turns. */
@@ -1380,6 +1375,8 @@ export class ChampionView {
 
   /** Its kit draws its own shield in code (vfx/FlameShield.ts). */
   private readonly shieldDrawn: boolean;
+  /** Its shield drawn by the module of whoever gave it (a `shell`, Allegro's): no bubble. Set by GameView. */
+  shellDrawn = false;
   /** A guard its own code effect draws (Blubber's water) gets no bubble either. */
   private readonly guardDrawn: boolean;
 
@@ -1938,8 +1935,8 @@ export class ChampionView {
     const countering = hasStatus(u, "counter") || !!u.fakeOut;
     // (A puddle has no bubble round it: its tag says IMMUNE, and there is nothing standing to guard.)
     const invulnerable = (!!u.brace || hasStatus(u, "invulnerable")) && !u.melt;
-    // A shield its own code effect draws (Flame Shield's shell of heat) gets no bubble on top.
-    const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn;
+    // A shield its own code effect draws (Flame Shield's shell of heat), or its giver's (Allegro's), gets no bubble on top.
+    const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn && !this.shellDrawn;
     // A bubble closed on it (status `bubble`) is drawn as one, in that status's colour.
     const bubbled = hasStatus(u, "bubble");
     const guarded = (shielded || (statusStrength(u, "guard") > 0 && !this.guardDrawn) || countering || invulnerable || bubbled) && !u.dead;
@@ -2115,6 +2112,9 @@ export class CompanionView {
   /** A stake in flight: what turns it end over end, and where it was thrown from (seen first), for its arc. */
   private spinner?: THREE.Group;
   private thrownFrom: { x: number; z: number } | null = null;
+  /** A Fork's last pulse (view time) and the lock it left, to shake it while it cannot be rung again. */
+  private rungAt = -Infinity;
+  private lastLock = 0;
 
   /** `kind` is the companion's id in content: it picks the model. */
   constructor(
@@ -2788,11 +2788,20 @@ export class CompanionView {
         const total = from ? Math.hypot(c.tx - from.x, c.tz - from.z) : 0;
         const left = Math.hypot(c.tx - pose.x, c.tz - pose.z);
         const p = from && total > 0.05 ? Math.min(1, Math.max(0, 1 - left / total)) : 1;
-        const high = Math.min(STAKE_ARC.max, STAKE_ARC.base + STAKE_ARC.perMeter * total);
+        const high = stakeArcHeight(total);
         this.body.position.y = 4 * high * p * (1 - p);
         // It stands turned as it flew (it never turns of itself).
         if (from && total > 0.05) this.body.rotation.y = Math.atan2(c.tx - from.x, c.tz - from.z);
         this.spinner.rotation.x = (1 - p) * Math.PI * 2;
+        // Rung: it shivers and sways, dying away over the time before it can be rung again (its pulse's cooldown), by
+        // the view's clock (the lock steps by ticks).
+        if (c.ringLock > this.lastLock + 1e-3) this.rungAt = time;
+        this.lastLock = c.ringLock;
+        const again = tuningFork.command.kind === "fork" ? tuningFork.command.pulse.cooldown : 0;
+        const r = time - this.rungAt;
+        const fade = !thrown && again > 0 && r < again ? (1 - r / again) ** FORK_SHAKE.fade : 0;
+        this.spinner.rotation.z = FORK_SHAKE.sway * Math.sin(r * FORK_SHAKE.swayRate) * fade;
+        this.spinner.rotation.x += FORK_SHAKE.tip * Math.cos(r * FORK_SHAKE.tipRate) * fade;
       } else {
         this.spin = thrown ? this.spin + dt * 12 : 0;
         this.body.rotation.x = this.spin;
@@ -2882,7 +2891,7 @@ export class CompanionView {
       const total = Math.hypot(c.tx - from.x, c.tz - from.z);
       const left = Math.hypot(c.tx - pose.x, c.tz - pose.z);
       const p = total > 0.05 ? Math.min(1, Math.max(0, 1 - left / total)) : 1;
-      const high = Math.min(STAKE_ARC.max, STAKE_ARC.base + STAKE_ARC.perMeter * total);
+      const high = stakeArcHeight(total);
       this.body.position.y = STAKE_MIDDLE + 4 * high * p * (1 - p);
       if (total > 0.05) this.body.rotation.y = Math.atan2(c.tx - from.x, c.tz - from.z);
       this.spinner.rotation.x = (1 - p) * Math.PI * 2;
