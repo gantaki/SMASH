@@ -157,7 +157,8 @@ export function App() {
   const inMenu = useRef(true);
   inMenu.current = screen === "menu";
   // A menu opened while another tab of the browser is in a room compiles nothing (render/programs.ts holdCompiles):
-  // where the GPU cannot compile in the background, that match would wait behind each program, and this tab freeze.
+  // that match would wait behind each program on the GPU all tabs share, and where it cannot compile in the background
+  // this tab would freeze too.
   useEffect(() => holdCompiles(() => inMenu.current && roomInAnotherTab()), []);
   const lobbyRoom = online.lobby?.room ?? null;
   const inRoom = useRef(false);

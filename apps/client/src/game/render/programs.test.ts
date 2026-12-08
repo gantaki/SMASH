@@ -72,6 +72,18 @@ describe("compiling a renderer's programs in slices", () => {
     expect(programs.every((p) => kept.has(p) && p.usedTimes === 2)).toBe(true);
   });
 
+  it("waits for one program at a time after a run of objects whose programs are made already", async () => {
+    const { renderer, programs, waits } = fakeRenderer();
+    const meshes = [
+      ...Array.from({ length: 16 }, (_, i) => ({ name: `same${i}`, material: "shared" })),
+      ...Array.from({ length: 16 }, (_, i) => ({ name: `new${i}`, material: `own${i}` })),
+    ];
+    const root = { traverse: (fn: (o: unknown) => void) => meshes.forEach(fn) } as unknown as THREE.Object3D;
+    await compileInSlices(renderer, root, camera, scene, null);
+    expect(programs).toHaveLength(17);
+    expect(waits.every((w) => w === 1)).toBe(true);
+  });
+
   it("compiles under what it is asked to and puts it back after each slice", async () => {
     const { renderer, programs, compiled, state } = fakeRenderer();
     const under = () => {
@@ -108,5 +120,19 @@ describe("compiling a renderer's programs in slices", () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(programs).toHaveLength(4);
     expect(finished).toBe(true);
+  });
+
+  it("holds the background compile too, where the GPU has one", async () => {
+    vi.useFakeTimers();
+    const compileAsync = vi.fn(async () => {});
+    const renderer = { info: { programs: [] }, extensions: { has: () => true }, compileAsync } as unknown as THREE.WebGLRenderer;
+    let hold = true;
+    holdCompiles(() => hold);
+    void compileInSlices(renderer, sceneOf(4, 2), camera, scene, null);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(compileAsync).not.toHaveBeenCalled();
+    hold = false;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(compileAsync).toHaveBeenCalledOnce();
   });
 });

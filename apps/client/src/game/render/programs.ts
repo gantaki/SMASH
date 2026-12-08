@@ -47,18 +47,16 @@ export interface SliceOptions {
 const SLICE_PROGRAMS = 1;
 /** The longest a slice goes on handing out compiles before it waits and lets the page run, in milliseconds. */
 const SLICE_MS = 12;
-/** The most objects handed to compile() at once while none of them needs a new program. */
-const SLICE_OBJECTS = 16;
 /** While compiles are held, they look again this often whether they may go on, in milliseconds. */
 const HOLD_POLL_MS = 1000;
 
 let held: () => boolean = () => false;
 
 /**
- * Holds every compile in slices while `when` says so (the page is at its menu and another tab of the browser is in a
- * room: App.tsx). Every tab of a browser draws through one GPU process; where that GPU cannot compile in the
- * background, each program a menu tab compiles is one the match in the other tab waits behind, and one the menu tab
- * itself is frozen on for seconds. Held, the menu's demo is simply not drawn until it may go on.
+ * Holds every compile while `when` says so (the page is at its menu and another tab of the browser is in a room:
+ * App.tsx). Every tab of a browser draws through one GPU process: each program a menu tab compiles is GPU time the
+ * match in the other tab waits behind, and where that GPU cannot compile in the background, seconds the menu tab
+ * itself is frozen for. Held, the menu's demo is simply not drawn until it may go on.
  */
 export function holdCompiles(when: () => boolean): void {
   held = when;
@@ -70,8 +68,8 @@ export function holdCompiles(when: () => boolean): void {
  * software renderer), three.js hands the GPU every program at once and the first call that needs one of them waits
  * for all of them on the main thread: a page frozen for seconds on a good GPU, for over a minute in software beside
  * another tab's fight, the loading screen's own limit included. So it goes a program at a time: hands it out, waits
- * for it only (its check and its uniforms, as finishPrograms does), and lets the page run before the next; and waits
- * while compiles are held (holdCompiles).
+ * for it only (its check and its uniforms, as finishPrograms does), and lets the page run before the next. Either way
+ * nothing is compiled while compiles are held (holdCompiles).
  */
 export async function compileInSlices(
   renderer: THREE.WebGLRenderer,
@@ -83,6 +81,7 @@ export async function compileInSlices(
 ): Promise<void> {
   const programs = renderer.info.programs;
   if (!programs || renderer.extensions.has("KHR_parallel_shader_compile")) {
+    if (!(await mayCompile(opts))) return;
     const undo = opts.under?.();
     const done = renderer.compileAsync(root, camera, scene);
     if (kept) keepPrograms(renderer, kept);
@@ -94,18 +93,13 @@ export async function compileInSlices(
   root.traverse((o) => (o as THREE.Mesh).material && drawn.push(o));
   let next = 0;
   while (next < drawn.length) {
-    while (held() && (!opts.alive || opts.alive())) await new Promise((resolve) => setTimeout(resolve, HOLD_POLL_MS));
-    if (opts.alive && !opts.alive()) return;
+    if (!(await mayCompile(opts))) return;
     const before = programs.length;
     const start = performance.now();
     const undo = opts.under?.();
-    let step = 1;
+    // An object at a time: which of them needs a new program is known only once it is handed out.
     while (next < drawn.length && programs.length - before < SLICE_PROGRAMS && performance.now() - start < SLICE_MS) {
-      const had = programs.length;
-      compileLot(renderer, drawn.slice(next, next + step), camera, scene);
-      next += step;
-      // Objects whose programs are made already are handed out in lots; one that made a program, one at a time again.
-      step = programs.length === had ? Math.min(step * 2, SLICE_OBJECTS) : 1;
+      compileOne(renderer, drawn[next++]!, camera, scene);
     }
     if (kept) keepPrograms(renderer, kept);
     undo?.();
@@ -114,13 +108,20 @@ export async function compileInSlices(
   }
 }
 
+/** Waits while compiles are held; false once the view is gone, and nothing is to be compiled for it any more. */
+async function mayCompile(opts: SliceOptions): Promise<boolean> {
+  const alive = opts.alive ?? (() => true);
+  while (held() && alive()) await new Promise((resolve) => setTimeout(resolve, HOLD_POLL_MS));
+  return alive();
+}
+
 /**
- * compile() on a few objects at once: it walks what it is given with traverse(), so a list walked as one object, and
- * the lights of `scene` are gathered once for the lot (a call each would walk the whole scene each time).
+ * compile() on one object, without its children (they are handed out on their own), in the light of `scene`: compile()
+ * walks what it is given with traverse(), and the lights of `scene` with its traverseVisible().
  */
-function compileLot(renderer: THREE.WebGLRenderer, objects: THREE.Object3D[], camera: THREE.Camera, scene: THREE.Scene): void {
-  const lot = { traverse: (fn: (o: THREE.Object3D) => void) => objects.forEach(fn), traverseVisible: () => {} };
-  renderer.compile(lot as unknown as THREE.Object3D, camera, scene);
+function compileOne(renderer: THREE.WebGLRenderer, object: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): void {
+  const one = { traverse: (fn: (o: THREE.Object3D) => void) => fn(object), traverseVisible: () => {} };
+  renderer.compile(one as unknown as THREE.Object3D, camera, scene);
 }
 
 let breaths: { port: MessagePort; waiting: (() => void)[] } | null = null;
