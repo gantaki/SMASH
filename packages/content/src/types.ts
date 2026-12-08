@@ -1256,6 +1256,8 @@ export type CompanionCommand =
       charge?: ChargeSpec;
       /** It stops at the first enemy it runs into (a thrown anchor), instead of rolling on over them. */
       stopsOnHit?: boolean;
+      /** A crate (or a barrel) on its way is thrown aside, off its line, at `cratePush`, and does not stop it (a thrown anchor). */
+      cratesAside?: boolean;
       /**
        * Broken while it stands as cover by its owner's shot (CompanionInteraction "spill") or by a body slammed into it,
        * it leaves this zone where it stood, credited to its owner. Broken by enemy damage, it spills nothing.

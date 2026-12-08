@@ -1,7 +1,7 @@
 // Companions. A companion is not on the field until its owner commands it: it appears beside the owner, carries the
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
-import { arena, getChampion, rules, type Ability, type AbilitySlot, type CompanionDef, type OnHit } from "@smash/content";
+import { OBSTACLES, arena, getChampion, rules, type Ability, type AbilitySlot, type CompanionDef, type OnHit } from "@smash/content";
 import { applyOnHit, damageObstacle, damageStructuresInArea, dragOrb, heal, hittables, hurt, movable, moveForced, pushCrates, raisePost, removeObstacle, sendCrate, targetPos } from "./combat.ts";
 import { flightPoint, flingOf, heldOnLine, planFlight, type FlingSpec } from "./fling.ts";
 import { contactAt } from "./solids.ts";
@@ -637,9 +637,9 @@ function kicked(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]):
 }
 
 /** How a companion rolls, when it does: on its own roll command, or sent off from its post (CompanionCommand `launch`). */
-function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number; stopsOnHit?: boolean } | null {
+function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number; stopsOnHit?: boolean; cratesAside?: boolean } | null {
   const cmd = def.command;
-  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0, stopsOnHit: cmd.stopsOnHit };
+  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0, stopsOnHit: cmd.stopsOnHit, cratesAside: cmd.cratesAside };
   if (cmd.kind === "post" && cmd.launch) return { onHit: cmd.launch.onHit, bounces: 0, bounceExtra: 0, coverTime: cmd.coverTime, speed: cmd.launch.speed, cratePush: cmd.launch.cratePush ?? 0 };
   return null;
 }
@@ -678,11 +678,12 @@ function shoot(ctx: Ctx, c: CompanionUnit, def: CompanionDef, t: Unit): void {
 }
 
 /** Pushes the companion out of obstacles and the arena wall; returns the summed push normal. */
-function pushOut(ctx: Ctx, c: CompanionUnit, flying: boolean): Vec2 {
+function pushOut(ctx: Ctx, c: CompanionUnit, flying: boolean, skipMovable = false): Vec2 {
   let nx = 0;
   let nz = 0;
   if (!flying) {
     for (const o of ctx.state.obstacles) {
+      if (skipMovable && OBSTACLES[o.kind].movable) continue;
       const pen = obstaclePenetration(o, c.x, c.z, c.radius);
       if (!pen) continue;
       c.x += pen.nx * pen.depth;
@@ -761,7 +762,13 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
     }
     if (cmd.cratePush > 0) {
       for (const o of ctx.state.obstacles) {
-        if (o.kind !== "crate" || !obstaclePenetration(o, c.x, c.z, c.radius + ROLL_PAD)) continue;
+        if (o.kind !== "crate" || !o.alive || !obstaclePenetration(o, c.x, c.z, c.radius + ROLL_PAD)) continue;
+        if (cmd.cratesAside) {
+          // Off its line, to the side the crate already lies on (its left when dead ahead): out of its way.
+          const side = (o.x - c.x) * -c.rollZ + (o.z - c.z) * c.rollX >= 0 ? 1 : -1;
+          sendCrate(ctx, o, -c.rollZ * side, c.rollX * side, cmd.cratePush, c);
+          continue;
+        }
         o.vx = c.rollX * cmd.cratePush;
         o.vz = c.rollZ * cmd.cratePush;
         o.pusher = c.owner;
@@ -769,7 +776,8 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
       }
     }
   }
-  const n = pushOut(ctx, c, false);
+  // What it throws aside does not stop it.
+  const n = pushOut(ctx, c, false, !!cmd.cratesAside);
   const nl = Math.hypot(n.x, n.z);
   let stop = c.travel <= 0;
   if (nl > 0) {
