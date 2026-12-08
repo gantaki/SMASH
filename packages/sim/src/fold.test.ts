@@ -714,8 +714,12 @@ describe("Senba's bot", () => {
     place(s.b, gate.a.x + 3, gate.a.z);
     expect(dist(s.a, s.b)).toBeGreaterThan(dart.range);
     s.a.controller = "bot";
+    // A steady hand: the line through the pair is what is asked here, not the bot's aim error.
+    const ai = s.state.bots[s.a.slot]!;
     let aimed: PlayerInput | undefined;
     for (let seed = 1; seed <= 20 && !aimed; seed++) {
+      ai.think = 1;
+      ai.aimError = 0;
       const input = botInput(botCtx(s.state, seed), s.a);
       if (input.press.includes("primary")) aimed = input;
     }

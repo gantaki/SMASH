@@ -919,6 +919,10 @@ export interface BotState {
   dodgeZ: number;
   dodgeTime: number;
   aimError: number;
+  /** The enemy whose walk the bot follows (-1: none yet), and its velocity as the bot has made it out (bot.ts `trackEnemy`). */
+  trackId: number;
+  trackVx: number;
+  trackVz: number;
   /** Projectile ids already evaluated for dodging. */
   seen: number[];
   castSeen: boolean;
@@ -1022,6 +1026,9 @@ export const newBotState = (): BotState => ({
   dodgeZ: 0,
   dodgeTime: 0,
   aimError: 0,
+  trackId: -1,
+  trackVx: 0,
+  trackVz: 0,
   seen: [],
   castSeen: false,
   lastX: 0,

@@ -49,6 +49,8 @@ const RIFT_MARGIN = 1.3;
 /** How far clear of a portal's ring a bot keeps, beyond its own radius. */
 const PORTAL_MARGIN = 0.6;
 const AIM_ERROR_SCALE = 0.22;
+/** A blast that only shields its caster is raised against a shot about to land this often (of the shots it sees coming). */
+const NOVA_SHIELD_CHANCE = 0.35;
 const DEG = Math.PI / 180;
 const CANCEL_SLACK = 0.6;
 /** Knocking its companion on: how far inside the blow's reach it must lie, and how well bot, companion and enemy must line up (cosine). */
@@ -160,8 +162,13 @@ const GULP_HOLD_TICKS = 2;
 /** Its own candle over the enemy is set off at once by a shot that snuffs it (OnHit.snuffsDoom) when it is fed this many times, or the bot is this hurt. */
 const CANDLE_FED = 3;
 const CANDLE_HURT = 0.5;
-/** A jinx is thrown at an enemy this close whose escape is ready: the button it is most likely to press next. */
-const JINX_RANGE = 5.5;
+/**
+ * A jinx is thrown at an enemy this close whose escape is ready: the button it is most likely to press next. Inside the
+ * range a ranged bot keeps (at 5.5 m, under it, the jinx was all but never thrown), short of the jinx's own reach.
+ */
+const JINX_RANGE = 7.5;
+/** A jinx thrown at an enemy in reach whatever their escape: this often (a second). */
+const JINX_POKE = 0.3;
 /** A short-fused candle is worth its quarter of the bar from this close: little time to find a cleanse before it goes off. */
 const SHORT_FUSE_RANGE = 6;
 /** A melee bot goes for an effigy from this close. */
@@ -212,6 +219,8 @@ const THROW_AIMS = 16;
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "e", "q", "secondary", "mobility", "primary"];
 
 interface Target {
+  /** A unit's id, when the target is a unit: the enemy the bot tracks is led by the velocity the bot has made out. */
+  id?: number;
   x: number;
   z: number;
   vx: number;
@@ -258,15 +267,43 @@ function findSlot(b: ChampionUnit, pred: (a: Ability) => boolean): AbilitySlot |
   return null;
 }
 
-/** Aim point leading the target by `time` seconds, with the bot's current aim error. */
+/**
+ * Where `t` will be in `time` seconds, as far as the bot leads it, with no aim error: for a friend, who is not trying
+ * to be missed (a heal thrown at them lands round them anyway).
+ */
+function leadPoint(D: BotDifficultyConfig, t: Target, time: number): Vec2 {
+  return { x: t.x + t.vx * time * D.lead, z: t.z + t.vz * time * D.lead };
+}
+
+/**
+ * Aim point leading the target by `time` seconds, with the bot's current aim error. The enemy the bot tracks is led by
+ * the velocity the bot has made out of its walk (`trackEnemy`), not by the one it has this tick: a turn is seen late.
+ */
 function leadAim(b: ChampionUnit, ai: BotState, D: BotDifficultyConfig, t: Target, time: number): Vec2 {
-  const px = t.x + t.vx * time * D.lead;
-  const pz = t.z + t.vz * time * D.lead;
+  const tracked = t.id !== undefined && t.id === ai.trackId;
+  const { x: px, z: pz } = leadPoint(D, tracked ? { ...t, vx: ai.trackVx, vz: ai.trackVz } : t, time);
   const dx = px - b.x;
   const dz = pz - b.z;
   const d = Math.hypot(dx, dz) || 1;
   const e = ai.aimError * d * AIM_ERROR_SCALE;
   return { x: px - (dz / d) * e, z: pz + (dx / d) * e };
+}
+
+/**
+ * The enemy's walk as the bot makes it out: its velocity followed with a lag of `D.tracking` seconds, so that a bot
+ * leads a strafing enemy the way they were going a moment ago and a sudden turn throws its aim off, as it would a
+ * player's. A new enemy (or one seen again) is taken as it moves now.
+ */
+function trackEnemy(ai: BotState, D: BotDifficultyConfig, p: Target & { id: number }, dt: number): void {
+  if (ai.trackId !== p.id) {
+    ai.trackId = p.id;
+    ai.trackVx = p.vx;
+    ai.trackVz = p.vz;
+    return;
+  }
+  const k = D.tracking > 0 ? Math.min(1, dt / D.tracking) : 1;
+  ai.trackVx += (p.vx - ai.trackVx) * k;
+  ai.trackVz += (p.vz - ai.trackVz) * k;
 }
 
 /** Seconds from pressing the button to the effect reaching a target `dist` away. */
@@ -600,6 +637,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       : { ...foe, x: ai.lastX, z: ai.lastZ, vx: 0, vz: 0, mvx: 0, mvz: 0, cast: null, leap: null, forced: null, status: {} };
 
   const D = botDifficulty[state.config.players[b.slot]!.difficulty ?? "normal"];
+  trackEnemy(ai, D, p, dt);
   const profile = getChampion(b.champion).bot;
   const ranged = profile.style === "ranged";
   // Asleep for a while yet: any blow would wake it. Only a shove into something solid is worth that (WAKE_SLACK).
@@ -868,6 +906,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       // A blast that turns shots away does the same, for a moment (Repulse).
       const nova = novaSlot ? kitAbility(b, novaSlot) : undefined;
       if (novaSlot && nova?.kind === "nova" && nova.deflect && tca < nova.deflect.duration && rng.next() < 0.6) return press(novaSlot, p);
+      // One that only shields its caster (Flame Shield) takes the shot on the shield; more readily with the enemy in its
+      // blast, which it then throws off too.
+      const shields = nova?.kind === "nova" && !nova.deflect && !!nova.self?.some((st) => st.id === "shield");
+      if (novaSlot && shields && rng.next() < (d < nova.radius + p.radius ? 0.7 : NOVA_SHIELD_CHANCE)) return press(novaSlot, p);
       if (mobilitySlot && rng.next() < 0.45) {
         const k = ranged ? -1 : 2;
         const away = jump(mobilitySlot, { x: b.x + px * 6 + nx * k, z: b.z + pz * 6 + nz * k });
@@ -1103,6 +1145,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (a?.kind === "projectile" && a.throughCompanion && own && onField(own) && Math.hypot(b.castAt.x - own.x, b.castAt.z - own.z) < own.radius + 0.5) {
       // A shot pressed at its own companion (to go through it, or to hook it) stays on it, not on the enemy.
       input.aim = { ...b.aim };
+      return input;
+    }
+    if (a?.kind === "groundAoe" && a.allies) {
+      // A heal pressed at a friend stays on that friend (the one nearest where it was pressed), not on the enemy.
+      const friend = champions(state)
+        .filter((t) => t.team === b.team && onField(t))
+        .reduce<ChampionUnit | null>((best, t) => (!best || Math.hypot(t.x - b.castAt.x, t.z - b.castAt.z) < Math.hypot(best.x - b.castAt.x, best.z - b.castAt.z) ? t : best), null);
+      input.aim = !friend || friend === b ? { ...b.aim } : leadPoint(D, friend, timeToHit(a, 0, 0, speedScale) + castTimeLeft(b));
       return input;
     }
     if (a?.kind === "spit" && b.mouth?.content.kind === "ally") {
@@ -1515,7 +1565,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const worth = slot === "primary" ? !clear || d > a.range : !!kb && shoveOutcome(state, p, via.dx, via.dz, kb.distance).slam && rng.next() < dt * 6 * D.rate;
       if (!worth) continue;
       // Led as any shot is, the image moving as the enemy does.
-      return press(slot, leadAim(b, ai, D, { x: via.aim.x, z: via.aim.z, vx: p.vx, vz: p.vz, radius: p.radius }, timeToHit(a, via.length, castScale, speedScale)));
+      return press(slot, leadAim(b, ai, D, { id: p.id, x: via.aim.x, z: via.aim.z, vx: p.vx, vz: p.vz, radius: p.radius }, timeToHit(a, via.length, castScale, speedScale)));
     }
   }
 
@@ -1537,10 +1587,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       case "groundAoe": {
         if (a.allies) {
           // A heal that has to be landed: at the friend in reach (the bot itself counts) with the most health it would
-          // bring back, led as a shot at them is. Never at the enemy for its little blow.
+          // bring back, led as a shot at them is (but with no aim error: a friend is not stepping aside). Never at the enemy
+          // for its little blow.
           const friends = champions(state).filter((t) => t.team === b.team && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < a.maxRange);
           const worth = friends.filter((t) => t.healCap - t.hp >= a.allies!.heal * LANDED_HEAL_SHARE).sort((x, y) => y.healCap - y.hp - (x.healCap - x.hp))[0];
-          if (worth && rng.next() < dt * 4 * D.rate) return press(slot, worth === b ? { x: b.x, z: b.z } : leadAim(b, ai, D, worth, timeToHit(a, 0, castScale, speedScale)));
+          if (worth && rng.next() < dt * 4 * D.rate) return press(slot, worth === b ? { x: b.x, z: b.z } : leadPoint(D, worth, timeToHit(a, 0, castScale, speedScale)));
           break;
         }
         if (!targetIsEnemy || d > a.maxRange - (slot === "ultimate" ? 0.5 : 0)) break;
@@ -1565,7 +1616,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const lit = a.onHit.snuffsDoom ? doomOf(p, b.id) : undefined;
           const lined = !!lit && ((lit.fed ?? 0) >= CANDLE_FED || b.hp < b.maxHp * CANDLE_HURT);
           const escape = d < JINX_RANGE && p.cooldowns.mobility <= 0 && !hasStatus(p, "jinx");
-          if (rng.next() < (lined ? dt * 10 : escape ? dt * 1.5 * D.rate : 0)) return press(slot, lead(d));
+          // Now and then at anyone in its reach too: whatever they press while it lasts fizzles.
+          const poke = !a.onHit.snuffsDoom && !hasStatus(p, "jinx");
+          if (rng.next() < (lined ? dt * 10 : escape ? dt * 1.5 * D.rate : poke ? dt * JINX_POKE * D.rate : 0)) return press(slot, lead(d));
         } else if (a.fan && a.fan.count * a.fan.spreadDeg >= 360) {
           // A ring of shots all round: only from where no gap between two of them is wide enough to stand in, and
           // at an enemy who will still be there when the wind-up is over.
@@ -1624,9 +1677,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       case "firewall": {
         // Between the bot and an enemy coming in (a melee kit), or across where a ranged one stands: the bot's shots
         // through it are kindled either way.
-        if (!targetIsEnemy || d > a.maxRange + a.halfLength || d < 2.5) break;
+        // A ranged enemy is shot at through it from as far as the bot's basic shot reaches.
+        const shot = kitAbility(b, "primary");
+        const across = shot?.kind === "projectile" ? shot.range - 1 : 0;
+        if (!targetIsEnemy || d > Math.max(a.maxRange + a.halfLength, across) || d < 2.5) break;
         const coming = p.kind === "champion" && getChampion(p.champion).bot.style !== "ranged" && d < 8;
-        if (rng.next() < dt * (coming ? 3 : 0.6) * D.rate) return press(slot, { x: b.x + nx * Math.min(d * 0.55, a.maxRange), z: b.z + nz * Math.min(d * 0.55, a.maxRange) });
+        if (rng.next() < dt * (coming ? 3 : 0.8) * D.rate) return press(slot, { x: b.x + nx * Math.min(d * 0.55, a.maxRange), z: b.z + nz * Math.min(d * 0.55, a.maxRange) });
         break;
       }
       case "faultLine": {

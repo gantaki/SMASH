@@ -2100,6 +2100,11 @@ export interface BotDifficultyConfig {
   think: number;
   /** How much of the target's velocity the bot leads (0..1). */
   lead: number;
+  /**
+   * Seconds it takes the bot to make out a change in the enemy's walk: the velocity it leads by follows the real one
+   * this far behind, so a strafing enemy who turns is led the old way for a moment.
+   */
+  tracking: number;
   /** Multiplier on how often abilities are used. */
   rate: number;
   /** Extra seconds added to the basic attack cooldown. */
