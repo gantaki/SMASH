@@ -626,7 +626,8 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
   const setRematch = useCallback(
     (ready: boolean) => {
       const conn = connRef.current;
-      if (!conn || !activeMatchRef.current || status !== "connected") return;
+      // Not while the connection is being taken back: the request would be dropped, and shown as asked.
+      if (!conn?.open || !activeMatchRef.current || status !== "connected") return;
       rematchAskRef.current = ready ? { early: roomRef.current?.playing === true, confirmed: false } : null;
       setRematchState({ ...rematchRef.current, mine: ready });
       conn.send({ t: "rematch", ready, champion: meRef.current.champion });

@@ -172,7 +172,8 @@ export function EndScreen({
           )}
           {onlineRole ? (
             onlineConnected && (
-              <button className="go" aria-pressed={online.rematchState.mine} onClick={onToggleOnlineRematch}>
+              // Held while the connection is being taken back: the server would not hear it.
+              <button className="go" aria-pressed={online.rematchState.mine} disabled={online.reconnecting} onClick={onToggleOnlineRematch}>
                 {online.rematchState.mine
                   ? t("Cancel") + counted
                   : online.rematchState.theirs
