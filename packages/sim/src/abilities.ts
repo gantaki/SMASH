@@ -25,6 +25,7 @@ import {
   hittables,
   movable,
   pushCrates,
+  sendCrate,
   raiseWall,
   removeObstacle,
   targetPos,
@@ -476,7 +477,7 @@ function takeOff(ctx: Ctx, u: ChampionUnit, spec: NonNullable<AbilityOf<"leap">[
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z);
   }
-  damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
+  damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage, u);
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
   ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius, abilityId });
 }
@@ -566,13 +567,10 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const ox = o.x - u.x;
       const oz = o.z - u.z;
       if (Math.abs(angleDiff(Math.atan2(ox, oz), u.face)) > half + CONE_OBSTACLE_SLACK) continue;
-      damageObstacle(ctx, o, onHit.damage);
+      damageObstacle(ctx, o, onHit.damage, { by: u, x: u.x, z: u.z });
       if (o.kind === "crate" && o.alive && a.cratePush) {
         const d = Math.hypot(ox, oz) || 1;
-        o.vx = (ox / d) * a.cratePush;
-        o.vz = (oz / d) * a.cratePush;
-        o.pusher = u.id;
-        o.pusherTeam = u.team;
+        sendCrate(ctx, o, ox / d, oz / d, a.cratePush, u);
       }
     }
   },
@@ -594,16 +592,13 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       if (Math.hypot(pos.x - cx, pos.z - cz) >= radius + pos.radius * rules.areaBodyFactor) continue;
       if (applyOnHit(ctx, t, onHit, u, u.x, u.z, { directed: true }) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
     }
-    damageStructuresInArea(ctx, cx, cz, radius, onHit.damage);
+    damageStructuresInArea(ctx, cx, cz, radius, onHit.damage, u);
     if (a.cratePush) {
       // Batted away from the caster, not from the middle of the blow.
       for (const o of ctx.state.obstacles) {
         if (o.kind !== "crate" || !o.alive || obstacleDistance(o, cx, cz) >= radius) continue;
         const d = Math.hypot(o.x - u.x, o.z - u.z) || 1;
-        o.vx = ((o.x - u.x) / d) * a.cratePush;
-        o.vz = ((o.z - u.z) / d) * a.cratePush;
-        o.pusher = u.id;
-        o.pusherTeam = u.team;
+        sendCrate(ctx, o, (o.x - u.x) / d, (o.z - u.z) / d, a.cratePush, u);
       }
     }
     if (push) pushCompanion(ctx, u, push.nx, push.nz, push.distance);
@@ -633,7 +628,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
         const pos = targetPos(ctx, t);
         if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z);
       }
-      damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
+      damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage, u);
       if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
       ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
     }
@@ -660,7 +655,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const pos = targetPos(ctx, t);
       if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
     }
-    damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage);
+    damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage, u);
     if (a.cratePush) pushCrates(ctx, u.x, u.z, a.radius, a.cratePush, u);
     ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
   },
@@ -803,14 +798,10 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       if (!o.alive) continue;
       const c = across(o.x, o.z);
       if (c.end >= a.hitHalfWidth + o.radius) continue;
-      damageObstacle(ctx, o, a.onHit.damage);
-      if (o.kind === "crate" && o.alive && a.cratePush) {
-        const side = c.off >= 0 ? 1 : -1;
-        o.vx = sx * side * a.cratePush;
-        o.vz = sz * side * a.cratePush;
-        o.pusher = u.id;
-        o.pusherTeam = u.team;
-      }
+      // Thrown off the line to its side, as a body is.
+      const side = c.off >= 0 ? 1 : -1;
+      damageObstacle(ctx, o, a.onHit.damage, { by: u, x: o.x - sx * side, z: o.z - sz * side });
+      if (o.kind === "crate" && o.alive && a.cratePush) sendCrate(ctx, o, sx * side, sz * side, a.cratePush, u);
     }
     ctx.events.push({ t: "faultLine", unit: u.id, x0, z0, x1: end.x, z1: end.z, abilityId: a.id });
     if (len < LINE_EPS) return;
@@ -880,13 +871,10 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const ox = o.x - u.x;
       const oz = o.z - u.z;
       if (Math.abs(angleDiff(Math.atan2(ox, oz), face)) > half + CONE_OBSTACLE_SLACK) continue;
-      damageObstacle(ctx, o, a.cone.onHit.damage);
+      damageObstacle(ctx, o, a.cone.onHit.damage, { by: u, x: u.x, z: u.z });
       if (o.kind === "crate" && o.alive && a.cratePush) {
         const d = Math.hypot(ox, oz) || 1;
-        o.vx = (ox / d) * a.cratePush;
-        o.vz = (oz / d) * a.cratePush;
-        o.pusher = u.id;
-        o.pusherTeam = u.team;
+        sendCrate(ctx, o, ox / d, oz / d, a.cratePush, u);
       }
     }
     // Her own mine in the blast is kicked on, the way the barrels point.
@@ -1115,13 +1103,10 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const ox = o.x - u.x;
       const oz = o.z - u.z;
       if (Math.abs(angleDiff(Math.atan2(ox, oz), u.face)) > half + CONE_OBSTACLE_SLACK) continue;
-      damageObstacle(ctx, o, a.onHit.damage);
+      damageObstacle(ctx, o, a.onHit.damage, { by: u, x: u.x, z: u.z });
       if (o.kind === "crate" && o.alive && a.cratePush) {
         const d = Math.hypot(ox, oz) || 1;
-        o.vx = (ox / d) * a.cratePush;
-        o.vz = (oz / d) * a.cratePush;
-        o.pusher = u.id;
-        o.pusherTeam = u.team;
+        sendCrate(ctx, o, ox / d, oz / d, a.cratePush, u);
       }
     }
     // The catch: the nearest enemy champion in the cone that can be moved (not one in the air, floating, or that no

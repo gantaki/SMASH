@@ -1569,7 +1569,7 @@ export type ObstacleDef =
   | { kind: "concrete"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number }
   /**
    * Movable. Pushed by knockbacks, pulled by hooks; hurts enemies when it flies into them. Breaks for good when its health runs out.
-   * `explosive`: a powder barrel. When its health runs out it burns for rules.barrel.fuse seconds (still movable), then blows up.
+   * `explosive`: a powder barrel (`hp` rules.barrel.hp). Down to rules.barrel.lightAt it burns (still movable), and at 0 it blows up.
    */
   | { kind: "crate"; x: number; z: number; radius: number; hp: number; explosive?: boolean }
   /**
@@ -1983,8 +1983,12 @@ export interface MatchRules {
    * walls then move (m/s, slower than a run, so whoever is free to walk gets out of the way).
    */
   press: { warn: number; speed: number };
-  /** Powder barrel (explosive crate): burns `fuse` s once broken, then blows up. */
-  barrel: { fuse: number; radius: number; onHit: OnHit; structureDamage: number };
+  /**
+   * Powder barrel (explosive crate) of `hp` health. Down to `lightAt` it is lit and burns `burnRate` health a second;
+   * at 0 (burnt down, or hurt down) it blows up: `onHit` on every unit within `radius`, `structureDamage` to what
+   * breaks around it. A blow that hurts it sends it at least `nudge` m/s away; it slides on `roll` of a crate's friction.
+   */
+  barrel: { hp: number; lightAt: number; burnRate: number; radius: number; onHit: OnHit; structureDamage: number; nudge: number; roll: number };
   /**
    * The orb is shoved by whatever shoves (an on-hit knockback) and pulled by hooks. It slides `distanceFactor` × the
    * knockback distance (a pull brings it `stopDistance` from the puller), slowing at `friction` m/s², and bounces off

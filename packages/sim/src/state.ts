@@ -678,9 +678,12 @@ export interface Obstacle {
   temp: number;
   owner: number;
   source: string;
-  /** A powder barrel: when broken it burns for `fuse` seconds (-1 = not lit), then blows up. */
+  /**
+   * A powder barrel (rules.barrel): `lit` once its health is down to `lightAt`; then its health burns away, and at 0
+   * it blows up.
+   */
   explosive: boolean;
-  fuse: number;
+  lit: boolean;
   inPortal: boolean;
   /**
    * A furrow (FaultLineAbility) not open yet: seconds until it is (it is not `alive` meanwhile). It opens once the
@@ -1142,7 +1145,7 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       owner: -1,
       source: "",
       explosive: o.kind === "crate" && !!o.explosive,
-      fuse: -1,
+      lit: false,
       inPortal: false,
     };
     if (box) {
@@ -1286,7 +1289,7 @@ export function startRound(state: MatchState): void {
     o.vx = o.vz = 0;
     o.pusher = -1;
     o.pusherTeam = -1;
-    o.fuse = -1;
+    o.lit = false;
     o.inPortal = false;
     o.spin = (o.homeX * 7 + o.homeZ * 3) % (Math.PI * 2);
   }

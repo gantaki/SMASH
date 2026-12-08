@@ -20,6 +20,7 @@ import { OrbClock } from "./OrbClock.ts";
 import { PressWalls } from "./PressWalls.ts";
 import { waterLevel } from "./Water.ts";
 import { FLOOR_MARK_ORDER, G, ORB_DAIS, TAU, basic, canvasTexture, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
+import { edgeRing, soften } from "./telegraph.ts";
 import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
 import { isZoned } from "./zone.ts";
@@ -48,6 +49,8 @@ interface ObstacleView {
   regrow: number;
   /** Its dust has been thrown up (when the rise begins, after its wait). */
   dusted: boolean;
+  /** A powder barrel's blast on the floor while it burns: its reach, and a fill that grows as it burns down. */
+  blast?: { group: THREE.Group; fill: THREE.Object3D };
 }
 
 // The arena's palette (docs/ART_STYLE.md §8): quiet, greyed stone and wood, so the champions' colours carry the scene.
@@ -78,6 +81,19 @@ const STALL_RISE = 0.34;
 const STALL_DEPTH = 1.7;
 /** How deep a crate floating in a canal sits in its water (m): low, its top well out. */
 const CRATE_DRAFT = 0.3;
+/**
+ * A powder barrel has no health bar (rules.barrel): its red chars toward this as it is battered down to where it
+ * catches, and burning it stays charred.
+ */
+const BARREL_FRESH = new THREE.Color(0xc0392b);
+const BARREL_CHARRED = new THREE.Color(0x3a1810);
+/**
+ * How far a battered barrel chars before it catches (the rest is left for a burning one), and the curve: steep at the
+ * start, so the first blow shows.
+ */
+const BARREL_CHAR = { most: 0.9, curve: 0.5 };
+/** Its blast on the floor while it burns: no side's colour (the barrel takes none), the fire's. */
+const BARREL_BLAST = { color: 0xff7a2b, base: 0.12, fill: 0.35, edge: 0.9 };
 /** A lit powder barrel's fuse: fire-coloured in every arena, whatever its braziers burn. */
 const FUSE_A = rgb("#ffb84d");
 const FUSE_B = rgb("#bf1f05");
@@ -565,12 +581,13 @@ export class World {
       view.mat = buildHedge(g, o.halfWidth * 2, o.halfDepth * 2);
       g.rotation.y = -o.rot;
     } else if (o.explosive) {
-      // Powder barrel: red, banded, with a fuse on top that lights when it is broken.
-      const mat = glowing(0xc0392b, 0xff5a1f, 0);
+      // Powder barrel: red, banded, with a fuse on top that lights when it catches.
+      const mat = glowing(BARREL_FRESH, 0xff5a1f, 0);
       part(new THREE.CylinderGeometry(o.radius * 0.8, o.radius * 0.8, 1.1, 18), mat, 0.55);
       for (const y of [0.2, 0.9]) part(new THREE.CylinderGeometry(o.radius * 0.83, o.radius * 0.83, 0.1, 18), metal, y);
       part(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), dark, 1.25);
       view.mat = mat;
+      view.blast = this.blastMark();
     } else {
       const mat = toon(0xffffff, this.crateTex);
       const c = part(G.box, mat, 0.525);
@@ -588,6 +605,28 @@ export class World {
     this.group.add(g);
     this.obstacles.set(o.id, view);
     return view;
+  }
+
+  /**
+   * A powder barrel's blast drawn on the floor while it burns, as a delayed area is (Fx.makeGround): its reach, faint,
+   * a fill that grows out to the edge as it burns down. Built with the barrel, shown only while it burns.
+   */
+  private blastMark(): { group: THREE.Group; fill: THREE.Object3D } {
+    const { radius } = rules.barrel;
+    const c = BARREL_BLAST;
+    const group = new THREE.Group();
+    const base = new THREE.Mesh(G.circle, basic(c.color, c.base));
+    base.scale.setScalar(radius);
+    const fill = new THREE.Mesh(G.circle, basic(c.color, c.fill, true));
+    fill.position.y = 0.006;
+    const edge = new THREE.Mesh(edgeRing(radius), basic(c.color, c.edge));
+    edge.scale.setScalar(radius);
+    edge.position.y = 0.012;
+    group.add(base, fill, edge);
+    soften(group);
+    group.visible = false;
+    this.group.add(group);
+    return { group, fill };
   }
 
   /** The look's motes: embers rising off a foundry's floor, snow coming down on a frozen one. */
@@ -710,6 +749,7 @@ export class World {
       v.hit = Math.max(0, v.hit - dt);
       if (o.kind === "crate") {
         v.group.visible = o.alive;
+        if (v.blast) v.blast.group.visible = o.alive && o.lit;
         if (!v.group.visible) continue;
         const p = pos(o);
         // In a canal it floats, low in the water.
@@ -717,11 +757,18 @@ export class World {
         v.group.position.set(p.x, (depth > 0 ? waterLevel(depth) - CRATE_DRAFT : 0) - this.regrowth(v, o, dt), p.z);
         v.group.rotation.y = o.spin;
         if (o.explosive) {
-          // Lit: it flashes faster and faster until it goes.
-          const lit = o.fuse >= 0;
-          const urgency = lit ? 1 - o.fuse / rules.barrel.fuse : 0;
-          if (v.mat) v.mat.emissiveIntensity = lit ? 0.4 + 0.8 * Math.max(0, Math.sin(time * (12 + 30 * urgency))) : 0;
-          if (lit && Math.random() < dt * 30) this.particles.emit(p.x, 1.45, p.z, { spd: 1.2, vy: 1.5, col: FUSE_A, col2: FUSE_B, life: 0.3, size: 0.25 });
+          const cfg = rules.barrel;
+          // Battered: the red chars as it loses health down to where it catches.
+          const wear = Math.min(1, Math.max(0, (o.maxHp - o.hp) / Math.max(1, o.maxHp - cfg.lightAt)));
+          v.mat?.color.copy(BARREL_FRESH).lerp(BARREL_CHARRED, o.lit ? 1 : wear ** BARREL_CHAR.curve * BARREL_CHAR.most);
+          // Lit: it flashes faster and faster as its health burns away, and its blast fills on the floor.
+          const urgency = o.lit ? Math.min(1, Math.max(0, 1 - o.hp / cfg.lightAt)) : 0;
+          if (v.mat) v.mat.emissiveIntensity = o.lit ? 0.4 + 0.8 * Math.max(0, Math.sin(time * (12 + 30 * urgency))) : 0;
+          if (o.lit && Math.random() < dt * 30) this.particles.emit(p.x, 1.45, p.z, { spd: 1.2, vy: 1.5, col: FUSE_A, col2: FUSE_B, life: 0.3, size: 0.25 });
+          if (v.blast && o.lit) {
+            v.blast.group.position.set(p.x, 0.03, p.z);
+            v.blast.fill.scale.setScalar(Math.max(0.01, cfg.radius * urgency));
+          }
           continue;
         }
         v.mat?.color.copy(WOOD_FRESH).lerp(WOOD_WORN, (1 - k) * 0.8);

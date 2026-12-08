@@ -46,7 +46,7 @@ One rule: **stone, concrete and the hedges do not break; wood does, and so does 
 | **Spiked** walls (low) | hard, spiked | An iron-bound beam: low like a barrier, but it does not break, and a slam into it deals **+15**. On the Forge and the lab. A layout can make the whole arena wall spiked (`spikedWall`: the Frost Gates, the Press). |
 | **Bumpers** | springy | Touching one kicks you **2.2 m** away (a weak shove, so a wall beside it stuns nobody); a body shoved into one bounces **4.5 m** instead of slamming. On the lab. |
 | **Crates** (**40 HP**) | soft | Pushed by a shove, pulled by a hook. Faster than 3.5 m/s, a crate hits an enemy for **12 damage and a 2.5 m knockback** (which can chain into a slam). Everything that hits one damages it; a broken crate is **gone for the round**: ammunition that runs out. |
-| **Powder barrels** (**20 HP**) | soft | A crate that blows up: broken, it burns for **0.9 s** (still pushed, thrown, lifted), then explodes, **2.6 m**: **15 damage and a 3.5 m knockback** to everyone, both teams, and 40 to crates, raised walls and other barrels. Credited to whoever last moved it. **Four on every arena**, two mirrored pairs, each laid where its blast throws a body into something (a wall, the fire, a gate, the water, the spikes), never by a spawn or on the dais. |
+| **Powder barrels** (**40 HP**, no health bar) | soft | A crate that blows up. Hurt down to **20** it **catches** and burns the rest away in **2 s** (10 a second); whatever hurts it meanwhile burns it down sooner, and at 0 it explodes, **at once** if all 40 go in one go (a heavy blow, two blows in a tick). Burning, it can still be pushed, thrown, lifted. The blast, **3.5 m**: **15 damage and a 3.5 m knockback** to everyone, both teams, and 20 to crates, raised walls and other barrels (a whole barrel in it catches; one already burning low goes off with it). Credited to whoever last moved or struck it, so shooting one beside an enemy is your blast. It is **lighter than a crate**: every blow that hurts it rolls it at least **3.4 m/s** away (about half a metre; a nudge rams nobody), and it rolls on 75% of a crate's friction. What it shows instead of a bar: whole (red), battered (its red chars), burning (it flashes faster as it burns down, and its blast is drawn on the floor, filling toward the edge). **Four on every arena**, two mirrored pairs, each laid where its blast throws a body into something (a wall, the fire, a gate, the water, the spikes), never by a spawn or on the dais. |
 | **Raised walls** (**40 HP**) | hard | Put up by an ability (Cairn's Raise Wall and Colosseum). Stand a few seconds, block both sides **and sight**, can be broken and slammed into, then come down. |
 | **Furrow** | hard, ground only | Opened by Cairn's Fault Line: solid to a body on the ground, passed over by shots, sight and what leaps or flies. |
 | **Stake** | hard, tall | Driven in by Atrax's Grapple Stake: slammed into like stone, stops shots, can be perched on; it breaks. |
@@ -122,9 +122,10 @@ paints them on the floor's tiles (a patch paints every tile whose centre it cove
 **Objects:**
 
 - **Bumper** and **spiked wall**: as in "Obstacles".
-- **Powder barrel** (an explosive crate, 20 HP): broken, it burns for 0.9 s (it can still be pushed, thrown, lifted),
-  then explodes: radius 2.6 m, **15 damage and a 3.5 m knockback** to everyone (both teams), 40 to crates and raised
-  walls (it sets off other barrels). Credited to whoever last moved it.
+- **Powder barrel** (an explosive crate, 40 HP, no bar): hurt down to 20 it catches and burns out in 2 s, sooner if
+  struck again, at once if all 40 go in one go (it can still be pushed, thrown, lifted while it burns); then it
+  explodes: radius 3.5 m, **15 damage and a 3.5 m knockback** to everyone (both teams), 20 to crates and raised walls
+  (another barrel catches). Credited to whoever last moved or struck it. A blow that hurts it rolls it half a metre.
 - **Portal pair** (two-way): whatever enters one ring (units, crates, projectiles) comes out of the other at the same
   offset and velocity, and must leave the ring before a portal takes it again. Leaping and floating champions pass
   over; sight does not go through.

@@ -2,7 +2,7 @@
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
 import { arena, getChampion, rules, type Ability, type AbilitySlot, type CompanionDef, type OnHit } from "@smash/content";
-import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, raisePost, removeObstacle, targetPos } from "./combat.ts";
+import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, raisePost, removeObstacle, sendCrate, targetPos } from "./combat.ts";
 import { flightPoint, flingOf, heldOnLine, planFlight, type FlingSpec } from "./fling.ts";
 import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
@@ -576,7 +576,7 @@ export function ringCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
     // A pulse through the floor it stands on, like a mine's blast: no stance turns it.
     if (Math.hypot(pos.x - c.x, pos.z - c.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, c, c.x, c.z, { ground: true });
   }
-  damageStructuresInArea(ctx, c.x, c.z, radius, onHit.damage);
+  damageStructuresInArea(ctx, c.x, c.z, radius, onHit.damage, c);
   if (cratePush) pushCrates(ctx, c.x, c.z, radius, cratePush, c);
   return true;
 }
@@ -604,7 +604,7 @@ function blast(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"],
     // A blast comes from below, like any ground strike: no stance turns it.
     if (Math.hypot(pos.x - c.x, pos.z - c.z) < cmd.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, cmd.onHit, c, c.x, c.z, { ground: true });
   }
-  damageStructuresInArea(ctx, c.x, c.z, cmd.radius, cmd.structureDamage);
+  damageStructuresInArea(ctx, c.x, c.z, cmd.radius, cmd.structureDamage, c);
   if (cmd.cratePush) pushCrates(ctx, c.x, c.z, cmd.radius, cmd.cratePush, c);
 }
 
@@ -825,11 +825,8 @@ function flingHit(ctx: Ctx, c: CompanionUnit, spec: FlingSpec, t: Unit | "orb", 
 function flingCrate(ctx: Ctx, c: CompanionUnit, f: Flight, spec: FlingSpec, o: Obstacle, dx: number, dz: number): void {
   if (f.hit.includes(o.id)) return;
   f.hit.push(o.id);
-  o.vx = dx * spec.cratePush;
-  o.vz = dz * spec.cratePush;
-  o.pusher = c.owner;
-  o.pusherTeam = c.team;
-  damageObstacle(ctx, o, spec.onHit.damage);
+  sendCrate(ctx, o, dx, dz, spec.cratePush, c);
+  damageObstacle(ctx, o, spec.onHit.damage, { by: c });
 }
 
 /**

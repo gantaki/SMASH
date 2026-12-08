@@ -8,10 +8,12 @@ import { obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { championById, companionOf, isAirborne, raised, offGround, unitById, type Obstacle } from "./state.ts";
 import { firewallDistance, returnShots } from "./projectiles.ts";
-import { surfaceAt } from "./surfaces.ts";
+import { crateFriction } from "./surfaces.ts";
 
 /** Below this speed a crate is considered at rest (numerical cut-off). */
 const CRATE_REST_SPEED = 0.05;
+/** A burning barrel is burnt down at this much health (numerical cut-off: the sum of the ticks' burns is not exact). */
+const BURNT = 1e-6;
 
 /** The orb sliding after a shove or a pull: it slows down, bounces off whatever stands, and rams the first enemy of whoever moved it. */
 export function updateOrbMotion(ctx: Ctx): void {
@@ -144,10 +146,10 @@ export function updateObstacles(ctx: Ctx): void {
       continue;
     }
     if (o.kind !== "crate") continue;
-    // A lit barrel burns down and goes off.
-    if (o.fuse >= 0 && o.alive) {
-      o.fuse -= dt;
-      if (o.fuse <= 0) {
+    // A lit barrel burns down and goes off (rules.barrel).
+    if (o.lit && o.alive) {
+      o.hp -= rules.barrel.burnRate * dt;
+      if (o.hp <= BURNT) {
         explodeBarrel(ctx, o);
         continue;
       }
@@ -158,7 +160,7 @@ export function updateObstacles(ctx: Ctx): void {
       o.vx = o.vz = 0;
       continue;
     }
-    const next = Math.max(0, speed - cfg.crateFriction * surfaceAt(state, o.x, o.z).crateFriction * dt);
+    const next = Math.max(0, speed - crateFriction(state, o) * dt);
     o.vx *= next / speed;
     o.vz *= next / speed;
     o.x += o.vx * dt;

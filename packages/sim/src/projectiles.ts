@@ -1,14 +1,14 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
 import { BODY_IMPACT, COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
-import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, movable, pull, pushCrates, shoveOrb, targetPos } from "./combat.ts";
+import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, movable, nudgeBarrel, pull, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { setDownImpact } from "./impact.ts";
 import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
-import { portalProjectile, surfaceAt } from "./surfaces.ts";
+import { crateFriction, portalProjectile } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
@@ -471,13 +471,13 @@ export function updateProjectiles(ctx: Ctx): void {
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
       // (A shot only allies catch is stopped by what is solid, and does nothing to it.)
-      if (!p.encore) damageObstacle(ctx, o, damageNow(p));
+      // A crate is sent off first, then struck: a barrel's nudge (rules.barrel.nudge) is the least it is sent at, not
+      // more on top of the shot's own push.
       if (o.kind === "crate" && o.alive && !p.encore) {
         if (p.hook && owner && p.onHit.knockback?.over !== undefined) {
           // A hook that throws over its caster hauls the crate past his side, to rest behind him.
           const haul = haulPast(owner, o.x, o.z, o.radius, p.onHit.knockback.over);
-          const friction = rules.obstacles.crateFriction * surfaceAt(state, o.x, o.z).crateFriction;
-          const v = Math.sqrt(2 * friction * haul.slide);
+          const v = Math.sqrt(2 * crateFriction(state, o) * haul.slide);
           o.vx = haul.nx * v;
           o.vz = haul.nz * v;
         } else if (p.hook && owner) {
@@ -485,9 +485,8 @@ export function updateProjectiles(ctx: Ctx): void {
           const dx = owner.x - o.x;
           const dz = owner.z - o.z;
           const d = Math.hypot(dx, dz) || 1;
-          // The friction it will slide on (ice, mud: mechanics lab) decides how hard to yank.
-          const friction = rules.obstacles.crateFriction * surfaceAt(state, o.x, o.z).crateFriction;
-          const v = Math.sqrt(2 * friction * Math.max(0, d - owner.radius - o.radius - cfg.hookCrateStop));
+          // The friction it will slide on (ice, mud: mechanics lab; a barrel rolls) decides how hard to yank.
+          const v = Math.sqrt(2 * crateFriction(state, o) * Math.max(0, d - owner.radius - o.radius - cfg.hookCrateStop));
           o.vx = (dx / d) * v;
           o.vz = (dz / d) * v;
         } else {
@@ -495,10 +494,12 @@ export function updateProjectiles(ctx: Ctx): void {
           const way = p.onHit.knockback?.toward ? -1 : 1;
           o.vx += way * (p.vx / p.speed) * p.cratePush;
           o.vz += way * (p.vz / p.speed) * p.cratePush;
+          nudgeBarrel(o, way * p.vx, way * p.vz);
         }
         o.pusher = p.credit;
         o.pusherTeam = p.team;
       }
+      if (!p.encore) damageObstacle(ctx, o, damageNow(p), { by: unitById(state, p.credit) ?? null });
       // A piercing shot goes on through a crate or a wood barrier; anything else solid stops it.
       if (pierces(p) && (o.kind === "crate" || o.kind === "wood")) {
         passThrough(ctx, p, o.id);
@@ -740,7 +741,7 @@ export function updateGrounds(ctx: Ctx): void {
         if (pet && !pet.dead && Math.hypot(pet.x - g.x, pet.z - g.z) < g.radius + pet.radius) feedCompanion(ctx, owner);
       }
     }
-    damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage);
+    damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage, owner ?? null);
     if (g.cratePush && owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);
     ctx.events.push({ t: "groundBurst", id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
     if (g.leaveZone) spawnZone(ctx, g.owner, g.team, g.x, g.z, g.leaveZone, g.abilityId);

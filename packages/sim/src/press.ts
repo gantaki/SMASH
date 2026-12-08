@@ -77,7 +77,7 @@ function crush(ctx: Ctx, axis: "x" | "z", half: number): void {
     else {
       o.alive = false;
       o.voided = true;
-      o.fuse = -1;
+      o.lit = false;
       o.vx = o.vz = 0;
     }
     ctx.events.push({ t: "obstacleBreak", id: o.id, kind: o.kind, x: o.x, z: o.z });

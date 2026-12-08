@@ -26,14 +26,14 @@ const CLASSIC_HEDGE = { out: 7, halfWidth: 1.5, halfDepth: 0.5 } as const;
 const CLASSIC_FLANK = { x: 10, column: 1.2, hedge: 4.5 } as const;
 
 /**
- * A pair of powder barrels (an explosive crate: broken, its fuse burns, then it blows up, rules.barrel), one at (x, z)
+ * A pair of powder barrels (an explosive crate: hurt to half, it burns, then it blows up, rules.barrel), one at (x, z)
  * and its mirror image across the centre. Each arena has two pairs, where a blast throws a body into something: a
  * wall, the fire, a gate, the water, the spikes. Never by a spawn or on the dais: the fight opens and the orb is fought
  * over without them.
  */
 const barrels = (x: number, z: number): ObstacleDef[] => [
-  { kind: "crate", x, z, radius: 0.75, hp: 20, explosive: true },
-  { kind: "crate", x: -x, z: -z, radius: 0.75, hp: 20, explosive: true },
+  { kind: "crate", x, z, radius: 0.75, hp: rules.barrel.hp, explosive: true },
+  { kind: "crate", x: -x, z: -z, radius: 0.75, hp: rules.barrel.hp, explosive: true },
 ];
 
 const SQRT1_2 = Math.SQRT1_2;
@@ -212,7 +212,7 @@ const forge: ArenaLayout = {
     // Powder barrels: one in each flank pocket, across the way to the spikes from its crate; one by the outer end of
     // each trough on the wide side, a blast away from the fire.
     ...barrels(12, -2.6),
-    ...barrels(-8.5, 9),
+    ...barrels(-9.6, 9),
   ],
   portals: [],
   pads: [],

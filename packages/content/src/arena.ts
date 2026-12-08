@@ -121,11 +121,21 @@ export const rules: MatchRules = {
   // The Press's walls (ArenaLayout.press): a warning as long as a rift's, then 5 m/s, slower than a run: a step of
   // 2.5 m takes half a second, and only whoever cannot walk (stunned, rooted, in a wind-up) is caught.
   press: { warn: 1.5, speed: 5 },
+  // A powder barrel has no health bar: whole, battered (darker), burning (a ring of its blast on the floor). Down to
+  // `lightAt` it catches and burns `burnRate` a second, so the last 20 go in 2 s; what it takes meanwhile burns the
+  // rest off sooner, and at 0 it goes off, at once if all of it is taken in one go. Its blast lights another barrel
+  // (`structureDamage` = `lightAt`) rather than setting it off on the spot: a chain is seen coming.
   barrel: {
-    fuse: 0.9,
-    radius: 2.6,
+    hp: 40,
+    lightAt: 20,
+    burnRate: 10,
+    radius: 3.5,
     onHit: { damage: 15, knockback: { distance: 3.5, duration: 0.2 } },
-    structureDamage: 40,
+    structureDamage: 20,
+    // Lighter than a crate: it rolls. A blow that hurts it sends it at least `nudge` m/s away from the blow (half a
+    // metre on a stone floor; under crateHitSpeed, so a nudge hits nobody), and it rolls on `roll` of a crate's friction.
+    nudge: 3.4,
+    roll: 0.75,
   },
   orbPush: {
     distanceFactor: 1.5,

@@ -824,18 +824,22 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
  */
 export const breakable = (o: Obstacle): boolean => OBSTACLES[o.kind].breaks;
 
+/**
+ * Where a blow on an obstacle comes from. `by` is credited with what it does: a barrel it sets off is that unit's blast
+ * (rules.barrel). `x`, `z`: the point it is struck from, which a barrel is nudged away from (rules.barrel.nudge); left
+ * out, credit only (a tick of an area, a hook that yanks it its own way).
+ */
+export interface ObstacleBlow {
+  by: Unit | null;
+  x?: number;
+  z?: number;
+}
+
 /** What can be broken loses health and breaks; stone and concrete take nothing. A raised wall is taken off the field. */
-export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
+export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number, blow?: ObstacleBlow): void {
   if (!o.alive || !fighting(ctx) || !breakable(o)) return;
-  // A lit barrel is past caring: it is about to go.
-  if (o.explosive && o.fuse >= 0) return;
+  if (o.explosive) return hurtBarrel(ctx, o, damage, blow);
   o.hp -= damage;
-  if (o.hp <= 0 && o.explosive) {
-    o.hp = 0;
-    o.fuse = rules.barrel.fuse;
-    ctx.events.push({ t: "barrelLit", id: o.id, x: o.x, z: o.z });
-    return;
-  }
   if (o.hp <= 0) {
     o.alive = false;
     o.hp = 0;
@@ -845,6 +849,54 @@ export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
   } else {
     ctx.events.push({ t: "obstacleHit", id: o.id, kind: o.kind, x: o.x, z: o.z });
   }
+}
+
+/**
+ * A powder barrel hurt (rules.barrel): down to `lightAt` it catches and burns (obstacles.ts), and at 0 it goes off on
+ * the spot, whether it was burning or whole (all of it taken at once). Hurting a burning one burns it down sooner. The
+ * blow is credited with it and rolls it away.
+ */
+function hurtBarrel(ctx: Ctx, o: Obstacle, damage: number, blow: ObstacleBlow | undefined): void {
+  if (damage <= 0) return;
+  if (blow?.by) creditCrate(ctx, o, blow.by);
+  o.hp -= damage;
+  if (o.hp <= 0) return explodeBarrel(ctx, o);
+  if (blow?.x !== undefined && blow.z !== undefined) nudgeBarrel(o, o.x - blow.x, o.z - blow.z);
+  if (!o.lit && o.hp <= rules.barrel.lightAt) {
+    o.lit = true;
+    ctx.events.push({ t: "barrelLit", id: o.id, x: o.x, z: o.z });
+  } else {
+    ctx.events.push({ t: "obstacleHit", id: o.id, kind: o.kind, x: o.x, z: o.z });
+  }
+}
+
+/** Whoever moved or struck a crate last: credited with what it does (a crate it rams, a barrel it sets off). */
+export function creditCrate(ctx: Ctx, o: Obstacle, by: Unit): void {
+  o.pusher = creditOf(ctx.state, by)?.id ?? -1;
+  o.pusherTeam = by.team;
+}
+
+/** A barrel is light: whatever strikes or shoves it sends it at least rules.barrel.nudge m/s along (dx, dz). */
+export function nudgeBarrel(o: Obstacle, dx: number, dz: number): void {
+  const d = Math.hypot(dx, dz);
+  if (!o.explosive || d < 1e-6) return;
+  const nx = dx / d;
+  const nz = dz / d;
+  const short = rules.barrel.nudge - (o.vx * nx + o.vz * nz);
+  if (short <= 0) return;
+  o.vx += nx * short;
+  o.vz += nz * short;
+}
+
+/**
+ * A blow sends a crate off along (nx, nz), a unit vector, at `speed`, credited to `by`; a barrel at least at
+ * rules.barrel.nudge.
+ */
+export function sendCrate(ctx: Ctx, o: Obstacle, nx: number, nz: number, speed: number, by: Unit): void {
+  o.vx = nx * speed;
+  o.vz = nz * speed;
+  nudgeBarrel(o, nx, nz);
+  creditCrate(ctx, o, by);
 }
 
 /** Stands a wall (a furrow) up at (x, z), its long side across the direction `facing` (radians). */
@@ -904,7 +956,7 @@ function putUp(
     owner: u.id,
     source,
     explosive: false,
-    fuse: -1,
+    lit: false,
     inPortal: false,
   };
   ctx.state.obstacles.push(o);
@@ -933,37 +985,39 @@ export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
 
 export const targetPos = (ctx: Ctx, t: Target): { x: number; z: number; radius: number } => (t === "orb" ? ctx.state.orb : t);
 
-/** Damages what can be broken within `radius` of a point: crates, barrels, wooden barriers and raised walls. */
-export function damageStructuresInArea(ctx: Ctx, x: number, z: number, radius: number, damage: number): void {
+/**
+ * Damages what can be broken within `radius` of a point: crates, barrels, wooden barriers and raised walls. `by`: who
+ * is credited. `nudge`: a blow (a barrel in it is rolled away from the point); false for what only burns or ticks.
+ */
+export function damageStructuresInArea(ctx: Ctx, x: number, z: number, radius: number, damage: number, by: Unit | null, nudge = true): void {
+  const blow: ObstacleBlow = nudge ? { by, x, z } : { by };
   for (const o of ctx.state.obstacles) {
-    if (o.alive && obstacleDistance(o, x, z) < radius) damageObstacle(ctx, o, damage);
+    if (o.alive && obstacleDistance(o, x, z) < radius) damageObstacle(ctx, o, damage, blow);
   }
 }
 
 /** Sends crates within `radius` flying away from a point. */
 export function pushCrates(ctx: Ctx, x: number, z: number, radius: number, speed: number, pusher: Unit): void {
-  const credit = creditOf(ctx.state, pusher);
   for (const c of ctx.state.obstacles) {
     if (c.kind !== "crate" || !c.alive) continue;
     const dx = c.x - x;
     const dz = c.z - z;
     const d = Math.hypot(dx, dz) || 1;
     if (d >= radius + c.radius) continue;
-    c.vx = (dx / d) * speed;
-    c.vz = (dz / d) * speed;
-    c.pusher = credit?.id ?? -1;
-    c.pusherTeam = pusher.team;
+    sendCrate(ctx, c, dx / d, dz / d, speed, pusher);
   }
 }
 
 /**
  * A powder barrel blows up: everyone around (both teams: the barrel takes no side) is hurt and thrown away from it,
- * and crates, raised walls and other barrels take damage. Credited to whoever last moved it.
+ * and crates, raised walls and other barrels take damage (another barrel is lit by it, or set off if it was already
+ * burning low). Credited to whoever last moved or struck it.
  */
 export function explodeBarrel(ctx: Ctx, o: Obstacle): void {
   const cfg = rules.barrel;
   o.alive = false;
-  o.fuse = -1;
+  o.lit = false;
+  o.hp = 0;
   o.vx = o.vz = 0;
   const pusher = o.pusher >= 0 ? (unitById(ctx.state, o.pusher) ?? null) : null;
   ctx.events.push({ t: "explosion", id: o.id, x: o.x, z: o.z, radius: cfg.radius });
@@ -974,5 +1028,5 @@ export function explodeBarrel(ctx: Ctx, o: Obstacle): void {
     const source = pusher && pusher.team !== u.team ? pusher : null;
     applyOnHit(ctx, u, cfg.onHit, source, o.x, o.z, { dot: true, blow: true, from: { x: o.x, z: o.z } });
   }
-  damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage);
+  damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage, pusher);
 }

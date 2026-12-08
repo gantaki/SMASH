@@ -132,7 +132,7 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { ground: true });
   }
-  damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
+  damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage, u);
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
   // What the landing carries for its side: the caster (an ally of its own) and every ally in the circle.
   if (a.landing.allies && ctx.state.phase === "fight") {
@@ -423,7 +423,7 @@ function brace(ctx: Ctx, u: ChampionUnit): void {
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
   }
-  damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage);
+  damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage, u);
   if (a.cratePush) pushCrates(ctx, u.x, u.z, a.radius, a.cratePush, u);
   ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
 }
@@ -456,7 +456,7 @@ function melt(ctx: Ctx, u: ChampionUnit): void {
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onRise, u, u.x, u.z, { ground: true });
   }
-  if (a.onRise.damage > 0) damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onRise.damage);
+  if (a.onRise.damage > 0) damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onRise.damage, u);
   ctx.events.push({ t: "rise", unit: u.id, x: u.x, z: u.z, radius: a.radius, atCompanion, abilityId: a.id });
 }
 
@@ -665,7 +665,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
           const pos = targetPos(ctx, t);
           if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onTick, u, u.x, u.z);
         }
-        damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onTick.damage);
+        damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onTick.damage, u, false);
         // Its own side inside the circle, the caster included: what each tick leaves on allies.
         if (a.allyTick) {
           for (const t of state.units) {
@@ -687,7 +687,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
             const pos = targetPos(ctx, t);
             if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.finale, u, u.x, u.z);
           }
-          damageStructuresInArea(ctx, u.x, u.z, a.radius, a.finale.damage);
+          damageStructuresInArea(ctx, u.x, u.z, a.radius, a.finale.damage, u);
           ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
         }
         u.channel = null;

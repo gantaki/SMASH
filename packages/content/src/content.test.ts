@@ -848,6 +848,23 @@ describe("what is solid says what it is to a body thrown into it (Body, MECHANIC
     expect(rules.bumper.kick).toBeLessThan(rules.impact.minShove);
   });
 
+  it("a powder barrel catches before it goes off, a blast lights the next one without setting it off, a nudge rams nobody", () => {
+    const b = rules.barrel;
+    expect(b.lightAt).toBeGreaterThan(0);
+    expect(b.lightAt).toBeLessThan(b.hp);
+    expect(b.burnRate).toBeGreaterThan(0);
+    // Another barrel in a blast catches (a chain is seen coming), and is not set off on the spot.
+    expect(b.structureDamage).toBeGreaterThanOrEqual(b.hp - b.lightAt);
+    expect(b.structureDamage).toBeLessThan(b.hp);
+    // A blow's nudge rolls it, it does not throw it into anyone.
+    expect(b.nudge).toBeGreaterThan(0);
+    expect(b.nudge).toBeLessThanOrEqual(rules.obstacles.crateHitSpeed);
+    expect(b.roll).toBeGreaterThan(0);
+    expect(b.roll).toBeLessThanOrEqual(1);
+    // Every barrel laid out starts whole.
+    for (const [id, a] of [...Object.entries(arenas), ["lab", lab] as const]) for (const o of a.obstacles) if (o.kind === "crate" && o.explosive) expect(o.hp, id).toBe(b.hp);
+  });
+
   it("spikes are for a slam: only something hard is spiked", () => {
     for (const [kind, traits] of Object.entries(OBSTACLES)) if (traits.spiked) expect(traits.body, kind).toBe("hard");
     // A top (LeapAbility.ontoTop) is something to come down on: only what is tall and round has one.

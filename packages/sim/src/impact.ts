@@ -109,7 +109,7 @@ function strike(ctx: Ctx, c: Contact, f: Forced, source: Unit | null): void {
     return;
   }
   const o = s.obstacle;
-  damageObstacle(ctx, o, rules.impact.structureDamage);
+  damageObstacle(ctx, o, rules.impact.structureDamage, { by: source });
   if (!OBSTACLES[o.kind].movable) return;
   o.vx -= c.nx * rules.impact.crateImpulse;
   o.vz -= c.nz * rules.impact.crateImpulse;

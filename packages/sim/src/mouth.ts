@@ -189,8 +189,8 @@ function tongueCatch(ctx: Ctx, p: Projectile): boolean {
   const spec = owner ? mouthSpec(owner) : undefined;
   if (!owner || !spec || !p.tongue || owner.dead || owner.inside >= 0 || owner.mouth) return false;
   for (const o of state.obstacles) {
-    // (A barrel whose fuse burns is left alone: it would go off inside.)
-    if (o.kind !== "crate" || !o.alive || (o.explosive && o.fuse >= 0) || !obstaclePenetration(o, p.x, p.z, p.radius)) continue;
+    // (A burning barrel is left alone: it would go off inside.)
+    if (o.kind !== "crate" || !o.alive || o.lit || !obstaclePenetration(o, p.x, p.z, p.radius)) continue;
     o.alive = false;
     o.vx = o.vz = 0;
     fill(ctx, owner, { kind: "crate", obstacle: o.id }, spec.hold, -1, o.x, o.z);
