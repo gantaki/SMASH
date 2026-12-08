@@ -626,6 +626,23 @@ export function dragOrb(ctx: Ctx, x: number, z: number, radius: number, speed: n
   creditOrb(ctx, source);
 }
 
+/**
+ * Blows the orb straight away from (x, z) at `speed` m/s while it is within `radius` (a wind round a caster:
+ * GustAbility); its own slide is not cut short when it is faster already.
+ */
+export function blowOrb(ctx: Ctx, x: number, z: number, radius: number, speed: number, source: Unit | null): void {
+  const orb = ctx.state.orb;
+  if (!orb.alive) return;
+  const dx = orb.x - x;
+  const dz = orb.z - z;
+  const d = Math.hypot(dx, dz);
+  if (d >= radius + orb.radius * rules.areaBodyFactor || d < 1e-6) return;
+  if (orb.vx * (dx / d) + orb.vz * (dz / d) >= speed) return;
+  orb.vx = (dx / d) * speed;
+  orb.vz = (dz / d) * speed;
+  creditOrb(ctx, source);
+}
+
 /** Drags the orb toward (x, z), to stop `stopDistance` short of it. */
 export function pullOrb(ctx: Ctx, x: number, z: number, stopDistance: number, source: Unit | null): void {
   const orb = ctx.state.orb;

@@ -1,27 +1,39 @@
-// Phalena's Wingbeat (code effect `hush_wingbeat`). The wind-up: her wings drawn back, ash gathering behind her. The beat:
-// two sickle wings clap forward from her sides, and from them a gust of ash dust bursts over the cone: grey streaks on
-// the floor, puffs of dust flying on, a thin edge of foxfire at its front. Ash is dust, not light: the wings and the
-// gust are drawn in normal blend in her greys; only the thin front is light. The foe it hits: a little dust where it
-// struck; weakened, soot runs heavily off its shoulders and dull olive scales fall to its feet. Blowing her Lantern
-// Moth on: a gust of ash the way it goes.
+// Phalena's Wingbeat (code effect `hush_wingbeat`): a wind she keeps round her for a moment and a half. The wind-up:
+// her wings drawn back, ash gathering behind her. The wind rises in one beat: a soft flare, a ring of her light out to
+// its edge, puffs of dust thrown outward. While it blows it goes with her, drawn in the same pieces as her cloud of
+// pollen (Flit.ts): grey billows of ash sprites and pale motes torn off her and swept round and out, over a soft pool of
+// her light whose rim is the wind's reach (the lantern's shader), and a quiet ring breathed out to the edge now and
+// then; all of it thins as the wind dies down. Ash is dust, not light: the billows are drawn in normal blend in her
+// greys; the motes, the pool and the rings are her light. The foe it first catches: a little dust where it was caught;
+// weakened, soot runs heavily off its shoulders and dull olive scales fall to its feet. Blowing her Lantern Moth on: a
+// gust of ash the way it goes.
 
-import { rand } from "../../gfx.ts";
+import { TAU, rand } from "../../gfx.ts";
 import type { Kit } from "../kit.ts";
-import { count, gust, slash, type Dust, type Pal, type Pools } from "./parts.ts";
+import { count, lightPool, mats, motes, setU, wave, type Dust, type FloorMesh, type Pal, type Pools } from "./parts.ts";
 
-/** The two wings clapping: radius (m), inner edge (share), half arc (rad), seconds, how long the swept body lasts, strength as dust. */
-const WINGS = { r: 1.9, inner: 0.25, arc: 1.25, dur: 0.2, trail: 0.7, a: 1.2, dust: 0.55 };
-/** The gust of ash: a little past the cone, a little wider (shares), seconds, streak length, strength as dust. */
-const GUST = { reach: 1.05, widen: 1.1, dur: 0.36, len: 0.5, a: 1.3, dust: 0.6 };
-/** The thin front of foxfire: its reach and width (shares of the cone), seconds, strength, dark pass. */
-const FRONT = { reach: 1, widen: 1.04, dur: 0.3, len: 0.06, a: 0.32, darkPass: 0.5 };
-/** Puffs of ash flying on (how many, m/s), sprays of pale motes. */
-const PUFFS = { n: 9, speed: [5, 8] as const };
+/** The rise: puffs thrown out (how many, m/s), the ring out to the edge (seconds, width, strength). */
+const RISE = { puffs: 16, speed: [4, 6] as const, ring: 0.35, wid: 0.3, a: 0.8 };
+/**
+ * While it blows: billows a second (how thick, how big), motes a second, how fast they swirl round her (rad/s at the
+ * edge), how fast out (m/s); a ring every this many seconds, how strong.
+ */
+const BLOW = { billows: 44, op: 0.5, size: 1.5, motes: 110, swirl: 3.2, out: 3.5, ring: 0.3, ringA: 0.45 };
+/** The pool of her light under the wind, its rim the wind's reach (the shader of the lantern's light): strength, body. */
+const POOL = { a: 0.55, body: 0.2 };
 /** The weakened foe: soot from the shoulders every this many seconds, olive scales a second. */
 const WEAK = { soot: 0.14, scales: 21 };
 
+interface Wind {
+  /** Seconds to the next ring breathed out; the last frame it was held in; the pool under it. */
+  ring: number;
+  frame: number;
+  pool: FloorMesh;
+}
+
 export class Wingbeat {
   private readonly soot = new Map<number, number>();
+  private readonly winds = new Map<number, Wind>();
 
   constructor(
     private readonly kit: Kit,
@@ -43,25 +55,69 @@ export class Wingbeat {
     }
   }
 
-  /** The beat at (x, z) toward `face` (0 = +z) over a cone `range` m long, `half` radians to each side. */
-  beat(x: number, z: number, face: number, range: number, half: number, p: Pal, ash: Pal, d: Dust): void {
-    const kit = this.kit;
-    slash(kit, ash, x, z, face, { ...WINGS });
-    slash(kit, ash, x, z, face, { ...WINGS, flip: true });
-    gust(kit, ash, x, z, face, { r: range * GUST.reach, arc: half * GUST.widen, dur: GUST.dur, len: GUST.len, a: GUST.a, dust: GUST.dust });
-    gust(kit, p, x, z, face, { r: range * FRONT.reach, arc: half * FRONT.widen, dur: FRONT.dur, len: FRONT.len, a: FRONT.a, darkPass: FRONT.darkPass });
-    for (let i = 0; i < PUFFS.n; i++) {
-      const a = face + rand(-half * 0.9, half * 0.9);
-      const sp = rand(...PUFFS.speed);
-      this.pools.ash.puff(x + Math.sin(a) * 0.8, rand(0.5, 1.4), z + Math.cos(a) * 0.8, Math.sin(a) * sp, 0.2, Math.cos(a) * sp, rand(0.5, 0.7), 0.5, 1.4, 0.45, i % 2 ? d.dust : d.light);
+  /** The wind rose round her at (x, z), `r` m wide: a flare, a ring of ash out to its edge, dust thrown outward. */
+  rise(x: number, z: number, r: number, p: Pal, d: Dust): void {
+    this.pools.glow.flare(x, 1.1, z, 1.6, 0.18, p.hot);
+    // The ring is light (additive grey would burn white on the pale floor): hers, faint, over a dark pass.
+    wave(this.kit, p, x, z, 0.5, r, RISE.ring, RISE.wid, RISE.a);
+    for (let i = 0; i < RISE.puffs; i++) {
+      const a = (i / RISE.puffs) * TAU + rand(-0.2, 0.2);
+      const sp = rand(...RISE.speed);
+      this.pools.ash.puff(x + Math.cos(a) * 0.7, rand(0.4, 1.3), z + Math.sin(a) * 0.7, Math.cos(a) * sp, 0.2, Math.sin(a) * sp, rand(0.5, 0.7), 0.5, 1.4, 0.45, i % 2 ? d.dust : d.light);
     }
-    for (const s of [-0.6, -0.2, 0.2, 0.6]) {
-      const a = face + s * half * 0.9;
-      kit.particles.emit(x + Math.sin(a) * 0.7, 1.1, z + Math.cos(a) * 0.7, { n: 6, spd: 9, dx: Math.sin(a), dz: Math.cos(a), cone: 0.25, col: p.pale, col2: d.ash, life: 0.35, size: 0.15, drag: 3 });
+    motes(this.kit, p, x, 1.1, z, { n: 24, spd: 6, up: 0.2, drag: 3, life: 0.4, size: 0.15, col2: d.ash });
+  }
+
+  /** Wind `id` blows round her at (x, z), `r` m wide, `k` of its time left: every frame it is in the sim. */
+  hold(id: number, x: number, z: number, r: number, k: number, p: Pal, d: Dust, frame: number, dt: number): void {
+    let w = this.winds.get(id);
+    if (!w) {
+      const pool = lightPool(p, r, { body: POOL.body });
+      setU(pool, "uFill", 1);
+      this.kit.group.add(pool);
+      this.winds.set(id, (w = { ring: BLOW.ring, frame, pool }));
+    }
+    w.frame = frame;
+    // Strong at first, dying down over its last third.
+    const s = Math.min(1, k * 3);
+    w.pool.position.set(x, 0.04, z);
+    w.pool.scale.setScalar(r);
+    setU(w.pool, "uA", POOL.a * s);
+    // Billows of ash swept round her and out: born on a ring inside the wind, moving round (tangent) and outward.
+    for (let i = count(BLOW.billows * s, dt); i > 0; i--) {
+      const a = rand(0, TAU);
+      const q = r * rand(0.35, 0.75);
+      const cx = Math.cos(a);
+      const cz = Math.sin(a);
+      const tan = BLOW.swirl * q;
+      this.pools.ash.puff(x + cx * q, rand(0.3, 1.2), z + cz * q, cx * BLOW.out - cz * tan, 0.15, cz * BLOW.out + cx * tan, rand(0.45, 0.65), 0.5, BLOW.size, BLOW.op * s, i % 3 ? d.light : d.dust);
+    }
+    // Pale motes torn off her and blown out past the edge.
+    for (let i = count(BLOW.motes * s, dt); i > 0; i--) {
+      const a = rand(0, TAU);
+      const q = rand(0.4, r * 0.6);
+      motes(this.kit, p, x + Math.cos(a) * q, rand(0.4, 1.6), z + Math.sin(a) * q, { spd: rand(4, 7), dx: Math.cos(a + 0.5), dz: Math.sin(a + 0.5), cone: 0.3, drag: 1.2, life: 0.4, size: rand(0.11, 0.15), col2: d.ash });
+    }
+    // Now and then a quiet ring breathed out to the edge: the reach of the wind on the floor.
+    w.ring -= dt;
+    if (w.ring <= 0) {
+      w.ring = BLOW.ring;
+      wave(this.kit, p, x, z, r * 0.45, r, 0.3, 0.2, BLOW.ringA * s);
     }
   }
 
-  /** It struck a foe at (x, z), thrown along (dx, dz): a soft flare, dust thrown on, a grey puff. */
+  /** After the holds of a frame: forgets the winds not held (over, or hidden). */
+  endFrame(frame: number): void {
+    for (const [id, w] of this.winds) if (w.frame !== frame) this.drop(id, w);
+  }
+
+  private drop(id: number, w: Wind): void {
+    this.kit.group.remove(w.pool);
+    for (const m of mats(w.pool)) m.dispose();
+    this.winds.delete(id);
+  }
+
+  /** It caught a foe at (x, z), blown along (dx, dz): a soft flare, dust thrown on, a grey puff. */
   hit(x: number, z: number, dx: number, dz: number, p: Pal, d: Dust): void {
     this.pools.glow.flare(x, 1.1, z, 1.2, 0.16, p.hot);
     this.kit.particles.emit(x, 1.1, z, { n: 8, spd: 3, dx, dz, cone: 0.9, col: p.pale, col2: p.olive, life: 0.4, size: 0.18, drag: 3 });
@@ -93,9 +149,12 @@ export class Wingbeat {
 
   clear(): void {
     this.soot.clear();
+    for (const [id, w] of this.winds) this.drop(id, w);
   }
 
-  warm(p: Pal, ash: Pal, d: Dust): void {
-    this.beat(0, 0, 0, 4, 0.87, p, ash, d);
+  warm(p: Pal, d: Dust): void {
+    this.rise(0, 0, 3, p, d);
+    this.hold(-1, 0, 0, 3, 1, p, d, 0, 0.1);
+    this.endFrame(1);
   }
 }

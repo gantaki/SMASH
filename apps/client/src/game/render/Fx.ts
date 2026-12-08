@@ -668,8 +668,8 @@ export class Fx {
       for (const m of [base, edge, fill]) m.position.z = a.distance;
       group.add(base, edge, fill);
       progress = fill;
-    } else if (a.kind === "rewind") {
-      // Who is inside this circle when it fills goes back with her.
+    } else if (a.kind === "rewind" || a.kind === "gust") {
+      // Who is inside this circle when it fills goes back with her; the wind that will blow round her.
       const base = new THREE.Mesh(G.circle, basic(team, 0.06));
       base.scale.setScalar(a.radius);
       const edge = new THREE.Mesh(edgeRing(a.radius), basic(team, 0.8));
@@ -1233,7 +1233,7 @@ export class Fx {
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "projectile" || a.kind === "encore") v.progress.scale.z = Math.max(0.01, a.range * k);
-            else if (a.kind === "rewind") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
+            else if (a.kind === "rewind" || a.kind === "gust") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
             else if (a.kind === "cone" || a.kind === "gulp" || a.kind === "heave") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));

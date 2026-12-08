@@ -87,6 +87,9 @@ const onHits = (a: Ability): OnHit[] => {
     case "heave":
       // What the throw lands when the catch leaves his hands.
       return [a.onHit];
+    case "gust":
+      // What the wind leaves on each enemy it first catches: a touch, no damage.
+      return a.status ? [{ damage: 0, status: a.status }] : [];
     default:
       return [];
   }
@@ -130,8 +133,8 @@ describe("champion content", () => {
         if (mobility!.kind === "melt") expect(mobility!.moveMultiplier, mobility!.id).toBeGreaterThan(1);
         // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
         const purge = q!.kind === "buff" && !!q!.cleanse;
-        // A gust that throws the attacker off and takes the teeth out of their next blows defends too (Wingbeat).
-        const gust = q!.kind === "cone" && !!q!.onHit.knockback && !!q!.onHit.status?.some((s) => s.id === "weaken");
+        // A wind round her that blows the attacker off for a while defends too (Wingbeat).
+        const gust = q!.kind === "gust";
         // A blast that also turns shots away from her defends against both a dive and a volley (Lune's Repulse).
         const repulse = q!.kind === "nova" && !!q!.deflect;
         // A stance that turns the next direct hit into a popped double defends as a counter does (Jana's Fake Out).
@@ -178,6 +181,9 @@ describe("champion content", () => {
           // He throws himself at the enemy, not the enemy away: his Grapple Stake is a wall for an ally's shove, his Silk
           // Spray slows, and his Pounce off a wall stuns.
           latch: "throws himself, not the enemy",
+          // Her Wingbeat blows enemies off her for a while but slams nobody (a support's defence, not a shove); her
+          // Lullaby and Vigil hold the enemy asleep for her ally's wall.
+          hush: "blows enemies off, slams nobody",
         };
         const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined;
         const cmd = c.companion!.command;
@@ -266,7 +272,7 @@ describe("champion content", () => {
           // Feeding or blowing a lantern needs a lantern.
           const lantern = c.companion!.command.kind === "lantern";
           if ((a.kind === "projectile" && a.throughCompanion?.kind === "feed") || (a.kind === "channel" && a.feedsCompanion)) expect(lantern, a.id).toBe(true);
-          if (a.kind === "cone" && a.blowsCompanion !== undefined) {
+          if ((a.kind === "cone" || a.kind === "gust") && a.blowsCompanion !== undefined) {
             expect(lantern, a.id).toBe(true);
             expect(a.blowsCompanion, a.id).toBeGreaterThan(0);
           }

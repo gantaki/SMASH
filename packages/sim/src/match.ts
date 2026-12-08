@@ -12,7 +12,8 @@ import { startSuddenDeath, stopSuddenDeath, updateOrb, updateRifts, updateSudden
 import { updateCenter, updateShards } from "./objectives.ts";
 import { seenBy } from "./vision.ts";
 import { updateObstacles } from "./obstacles.ts";
-import { updateDomes, updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
+import { updateGusts } from "./gust.ts";
+import { updateDomes, updateGrounds, updateHealClouds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
 import { buildObstacles, dummyPost, emptyInput, kitAbility, magazineOf, onField, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
@@ -206,6 +207,8 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   }
   for (const u of champs) updateChampion(ctx, u);
   for (const u of state.units) if (u.kind === "companion") updateCompanion(ctx, u);
+  // Winds round their casters blow before bodies are separated from what is solid.
+  updateGusts(ctx);
   updateSurfaces(ctx);
   collide(ctx);
   updateBumpers(ctx);
@@ -217,6 +220,8 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
     u.vz = (u.z - before[i]!.z) / dt;
   });
   updateProjectiles(ctx);
+  // Before the ground effects: a cloud laid this tick has given its first heal and starts its clock on the next.
+  updateHealClouds(ctx);
   updateGrounds(ctx);
   updateZones(ctx);
   updateDomes(ctx);

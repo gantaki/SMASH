@@ -747,6 +747,43 @@ export interface Deflector {
 }
 
 /**
+ * A cloud that heals over time (GroundAoeAbility.allies.over): it hangs `time` seconds more, and `left` times more,
+ * every `interval` (`next`: seconds to the next), every allied champion inside, its caster included, heals `heal`.
+ * One who has stepped out heals no more. It started healing as it settled.
+ */
+export interface HealCloud {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  radius: number;
+  heal: number;
+  interval: number;
+  next: number;
+  left: number;
+  time: number;
+  duration: number;
+  abilityId: string;
+}
+
+/**
+ * A wind round its owner (GustAbility): for `time` seconds more, enemies within `radius` of it are blown away from it
+ * at `speed` m/s; `touched`: the ids of those it has put its `status` on already (once a gust).
+ */
+export interface Gust {
+  id: number;
+  owner: number;
+  team: Team;
+  radius: number;
+  speed: number;
+  time: number;
+  duration: number;
+  touched: number[];
+  abilityId: string;
+}
+
+/**
  * A dome that slows what flies through it (SlowDomeAbility): enemy projectiles inside fly at `shotSpeed` of their
  * speed, and every `tickInterval` (`tick`: seconds to the next) it puts `status` on the enemy champions inside.
  */
@@ -1006,6 +1043,8 @@ export interface MatchState {
   wells: GravityWell[];
   firewalls: Firewall[];
   deflectors: Deflector[];
+  healClouds: HealCloud[];
+  gusts: Gust[];
   /** Gate pairs held by companions (the `gate` command), and creases waiting to fold over (FoldOverAbility). */
   gates: Gate[];
   folds: FoldLine[];
@@ -1293,6 +1332,8 @@ export function createMatch(config: MatchConfig): MatchState {
     wells: [],
     firewalls: [],
     deflectors: [],
+    healClouds: [],
+    gusts: [],
     gates: [],
     folds: [],
     domes: [],
@@ -1351,6 +1392,8 @@ export function startRound(state: MatchState): void {
   state.wells = [];
   state.firewalls = [];
   state.deflectors = [];
+  state.healClouds = [];
+  state.gusts = [];
   state.gates = [];
   state.folds = [];
   state.domes = [];

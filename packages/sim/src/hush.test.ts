@@ -1,6 +1,6 @@
 // Phalena, the moth of the lantern (docs/champions/phalena.md): dust that heals the friends it passes and feeds her
 // lantern, pollen that heals where it lands, a lantern that heals whoever stands in its light, a lullaby any damage
-// breaks, a blink that blinds, a gust that weakens, and a vigil that heals and puts to sleep whoever stays. Every heal
+// breaks, a blink that blinds, a wind that blows enemies off her, and a vigil that heals and puts to sleep whoever stays. Every heal
 // is held back by the heal cap.
 import { describe, expect, it } from "vitest";
 import { hush, lanternMoth, rules, type AbilitySlot } from "@smash/content";
@@ -91,8 +91,8 @@ const flit = hush.abilities.mobility!;
 const wingbeat = hush.abilities.q!;
 const vigil = hush.abilities.ultimate!;
 const lamp = lanternMoth.command;
-if (dust.kind !== "projectile" || swarm.kind !== "projectile" || lullaby.kind !== "groundAoe" || pollen.kind !== "groundAoe" || !pollen.allies || !pollen.uses || !vigil_finale() || flit.kind !== "blink" || !flit.departure || wingbeat.kind !== "cone" || vigil.kind !== "channel" || lamp.kind !== "lantern") {
-  throw new Error("Phalena's kit changed shape: these tests are written for a shot, a fan, a healing circle on charges, a delayed circle, a blink, a cone, a channel that ends in a sleep and a lantern");
+if (dust.kind !== "projectile" || swarm.kind !== "projectile" || lullaby.kind !== "groundAoe" || pollen.kind !== "groundAoe" || !pollen.allies || !pollen.uses || !vigil_finale() || flit.kind !== "blink" || !flit.departure || wingbeat.kind !== "gust" || vigil.kind !== "channel" || lamp.kind !== "lantern") {
+  throw new Error("Phalena's kit changed shape: these tests are written for a shot, a fan, a healing circle on charges, a delayed circle, a blink, a wind round her, a channel that ends in a sleep and a lantern");
 }
 function vigil_finale(): boolean {
   return vigil.kind === "channel" && !!vigil.finale?.status?.some((st) => st.id === "sleep");
@@ -280,10 +280,47 @@ describe("Moonpollen: a heal she has to land, on charges", () => {
     const enemyHp = s.b.hp;
     s.press(0, "secondary", -5.5, 5);
     const ev = s.run((pollen.castTime ?? 0) + pollen.delay + 0.1);
+    // The first tick, as it settles.
     expect(healOf(ev, s.a)).toBe(pollen.allies!.heal);
     expect(healOf(ev, s.ally!)).toBe(pollen.allies!.heal);
     expect(s.b.hp).toBe(enemyHp);
     expect(hasStatus(s.b, "sleep")).toBe(true);
+  });
+
+  it("heals over time: a tick as it settles and every interval while it hangs, and no more", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.ally!, -5, 4.5);
+    place(s.b, 6, -10);
+    const ctx = ctxOf(s.state);
+    hurt(ctx, s.a, 35, s.b);
+    hurt(ctx, s.ally!, 35, s.b);
+    const over = pollen.allies!.over!;
+    const ticks = Math.round(over.duration / over.interval);
+    s.press(0, "secondary", -5.5, 4.5);
+    const ev = s.run((pollen.castTime ?? 0) + pollen.delay + over.duration + 0.5);
+    expect(of(ev, "healCloudTick")).toHaveLength(ticks);
+    expect(healOf(ev, s.a)).toBe(pollen.allies!.heal * ticks);
+    expect(healOf(ev, s.ally!)).toBe(pollen.allies!.heal * ticks);
+    expect(s.state.healClouds).toHaveLength(0);
+  });
+
+  it("whoever steps out of the cloud heals no more", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.ally!, -5, 4.5);
+    place(s.b, 6, -10);
+    const ctx = ctxOf(s.state);
+    hurt(ctx, s.ally!, 35, s.b);
+    const over = pollen.allies!.over!;
+    s.press(0, "secondary", -5, 4.5);
+    const first = s.run((pollen.castTime ?? 0) + pollen.delay + 0.1);
+    expect(healOf(first, s.ally!)).toBe(pollen.allies!.heal);
+    // Out of it (well past its edge): the ticks that come pass the ally by.
+    place(s.ally!, -5 + pollen.radius + 2, 4.5);
+    const rest = s.run(over.duration);
+    expect(of(rest, "healCloudTick").length).toBeGreaterThan(0);
+    expect(healOf(rest, s.ally!)).toBe(0);
   });
 
   it("holds two charges: two in a row, then the button waits for the first to come back", () => {
@@ -332,6 +369,18 @@ describe("Flit: a blink that leaves dust behind", () => {
     expect(s.a.revealUntil).toBe(0);
   });
 
+  it("blinds the enemies where she lands too, with the same puff", () => {
+    const s = scene();
+    place(s.a, -2, 4.5);
+    place(s.b, -8.5, 4.5);
+    s.press(0, "mobility", -8, 4.5);
+    const ev = s.run((flit.castTime ?? 0) + 0.1);
+    expect(s.a.x).toBeCloseTo(-8, 0);
+    expect(hasStatus(s.b, "blind")).toBe(true);
+    expect(of(ev, "puff").map((e) => !!e.landing)).toEqual([false, true]);
+    expect(of(ev, "damage")).toEqual([]);
+  });
+
   it("does not blind whoever was not in the puff", () => {
     const s = scene();
     place(s.a, -2, 4.5);
@@ -342,23 +391,93 @@ describe("Flit: a blink that leaves dust behind", () => {
   });
 });
 
-describe("Wingbeat: a gust that weakens", () => {
-  it("throws the enemy into the wall behind them (a slam) and weakens their blows", () => {
+describe("Wingbeat: a wind that blows enemies off her", () => {
+  const weaken = wingbeat.status!.find((st) => st.id === "weaken")!;
+
+  it("blows the enemy beside her out to the edge of the wind and holds it there, weakened once, without a hit", () => {
     const s = scene();
-    place(s.a, 3.5, 2);
+    place(s.a, -6, 4.5);
+    place(s.b, -5, 4.5);
+    s.press(0, "q", 0, 4.5);
+    const ev = s.run((wingbeat.castTime ?? 0) + wingbeat.duration / 2);
+    // Out at the edge (a body is in the wind while half of it is inside), and still there while the wind blows.
+    const edge = s.a.x + wingbeat.radius + s.b.radius * rules.areaBodyFactor;
+    expect(s.b.x).toBeGreaterThan(edge - 0.2);
+    expect(s.b.x).toBeLessThan(edge + 0.2);
+    expect(hasStatus(s.b, "weaken")).toBe(true);
+    expect(statusOf(s.b, "weaken")!.amount).toBe(weaken.amount);
+    expect(of(ev, "status").filter((e) => e.unit === s.b.id && e.status === "weaken")).toHaveLength(1);
+    expect(of(ev, "damage")).toEqual([]);
+    expect(of(ev, "gust")).toHaveLength(1);
+    // She keeps a shield for herself.
+    expect(statusOf(s.a, "shield")?.amount).toBe(wingbeat.self!.find((st) => st.id === "shield")!.amount);
+  });
+
+  it("follows her and keeps blowing for its whole time, then stops", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    s.press(0, "q", 0, 4.5);
+    s.run((wingbeat.castTime ?? 0) + 0.1);
+    // She walks up to the enemy: the wind goes with her and blows it on.
+    place(s.a, -0.5, 4.5);
+    s.run(0.3);
+    expect(s.b.x - s.a.x).toBeGreaterThan(wingbeat.radius - 0.2);
+    // Its time over, nothing blows.
+    s.run(wingbeat.duration);
+    expect(s.state.gusts).toHaveLength(0);
+    place(s.b, s.a.x + 2, 4.5);
+    s.run(0.3);
+    expect(s.b.x).toBeCloseTo(s.a.x + 2, 5);
+  });
+
+  it("blows into a wall only as far as the wall: no slam, no stun", () => {
+    const s = scene();
+    // The test ground's concrete wall at x = 8 has its face at x = 7.65; the wind's edge would be past it.
+    place(s.a, 4.5, 2);
     place(s.b, 5.8, 2);
     s.press(0, "q", 8, 2);
-    const ev = s.run(1);
-    expect(of(ev, "slam").some((e) => e.unit === s.b.id)).toBe(true);
-    expect(hasStatus(s.b, "weaken")).toBe(true);
-    // A weakened blow lands lighter.
-    const ctx = ctxOf(s.state);
-    // Off her shield first (Wingbeat gives her one); without it, onto her health.
-    expect(statusOf(s.a, "shield")?.amount).toBeGreaterThan(0);
+    const ev = s.run((wingbeat.castTime ?? 0) + wingbeat.duration);
+    expect(of(ev, "slam")).toEqual([]);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    expect(s.b.x).toBeGreaterThan(7.65 - s.b.radius - 0.15);
+    expect(s.b.x).toBeLessThan(7.65 - s.b.radius + 0.02);
+  });
+
+  it("blows the orb off her too, as it does the enemy", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 6, -10);
+    const orb = s.state.orb;
+    orb.alive = true;
+    orb.vx = orb.vz = 0;
+    place(orb, -4.5, 4.5);
+    s.press(0, "q", 0, 4.5);
+    s.run((wingbeat.castTime ?? 0) + 0.5);
+    expect(orb.x).toBeGreaterThan(-6 + wingbeat.radius);
+  });
+
+  it("does not wake a sleeper it blows away", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, -5, 4.5);
+    applyStatus(ctxOf(s.state), s.b, { id: "sleep", duration: 3 }, { source: s.a });
+    s.press(0, "q", 0, 4.5);
+    s.run((wingbeat.castTime ?? 0) + 0.5);
+    expect(s.b.x).toBeGreaterThan(-5.5);
+    expect(hasStatus(s.b, "sleep")).toBe(true);
+  });
+
+  it("a weakened blow lands lighter", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, -5, 4.5);
+    s.press(0, "q", 0, 4.5);
+    s.run((wingbeat.castTime ?? 0) + 0.2);
     delete s.a.status.shield;
     const hp = s.a.hp;
-    hurt(ctx, s.a, 20, s.b);
-    expect(hp - s.a.hp).toBeCloseTo(20 * (1 - wingbeat.onHit.status!.find((st) => st.id === "weaken")!.amount!), 5);
+    hurt(ctxOf(s.state), s.a, 20, s.b);
+    expect(hp - s.a.hp).toBeCloseTo(20 * (1 - weaken.amount!), 5);
   });
 });
 

@@ -1,6 +1,7 @@
 // Phalena's code effects (docs/VFX_GUIDE.md §9, "A champion's module"): dust and lantern light, in her palette only
 // (parts.ts). Each effect is a file of its own; this module hands them the sim's events and state:
-//   Mothdust and Swarm (Mothdust.ts), Lullaby (Lullaby.ts), Flit and its puff (Flit.ts), Wingbeat (Wingbeat.ts),
+//   Mothdust and Swarm (Mothdust.ts), Moonpollen (Moonpollen.ts), Lullaby (Lullaby.ts), Flit and its puffs (Flit.ts),
+//   Wingbeat's wind (Wingbeat.ts),
 //   Eyespots (Eyespots.ts), the Lantern Moth's light (Lantern.ts), Vigil (Vigil.ts).
 // The statuses she puts on are drawn on whoever carries them, from the sim's state: sleep, blind, weaken, fear, her
 // slows, and regen on her friends in her own colours (not the team's). What is drawn on a unit hides with it in the fog.
@@ -15,12 +16,12 @@ import { Eyespots } from "./Eyespots.ts";
 import { Flit } from "./Flit.ts";
 import { Lantern } from "./Lantern.ts";
 import { Lullaby } from "./Lullaby.ts";
+import { Moonpollen } from "./Moonpollen.ts";
 import { Mothdust } from "./Mothdust.ts";
-import { ashPal, dustOf, hand, hushPal, pools, regenMotes, wave, wings, type Dust, type Pal, type Pools, type Wings } from "./parts.ts";
+import { dustOf, hand, hushPal, pools, regenMotes, wave, wings, type Dust, type Pal, type Pools, type Wings } from "./parts.ts";
 import { Vigil } from "./Vigil.ts";
 import { Wingbeat } from "./Wingbeat.ts";
 
-const DEG = Math.PI / 180;
 /** Her hand's height when she throws (m), when she raises the lantern. */
 const HAND_Y = 1.15;
 const LANTERN_UP = 1.5;
@@ -46,10 +47,9 @@ for (const ch of championList) {
 }
 const kitOf = (u: Unit | undefined): Map<HushCode, Ability> | undefined => (u?.kind === "champion" ? KITS.get(u.champion) : undefined);
 
-/** Her look, for one champion: her palette, Wingbeat's ash, her dust tints, her wing pictures (drawn when first needed). */
+/** Her look, for one champion: her palette, her dust tints (from Wingbeat's ash), her wing pictures (drawn when first needed). */
 interface Look {
   p: Pal;
-  ash: Pal;
   d: Dust;
   wings(): Wings;
 }
@@ -58,12 +58,13 @@ function lookOf(ch: Champion): Look {
   const p = hushPal([rgb(ch.particles[0]), rgb(ch.particles[1])], ch.color);
   const ashHex = KITS.get(ch.id)?.get("hush_wingbeat")?.color ?? ch.color;
   let w: Wings | null = null;
-  return { p, ash: ashPal(ashHex, p), d: dustOf(ashHex, p), wings: () => (w ??= wings(p, ashHex)) };
+  return { p, d: dustOf(ashHex, p), wings: () => (w ??= wings(p, ashHex)) };
 }
 
 class HushFx implements ChampionFx {
   private readonly pools: Pools;
   private readonly mothdust: Mothdust;
+  private readonly moonpollen: Moonpollen;
   private readonly lullaby: Lullaby;
   private readonly flit: Flit;
   private readonly wingbeat: Wingbeat;
@@ -80,6 +81,7 @@ class HushFx implements ChampionFx {
   constructor(private readonly kit: Kit) {
     this.pools = pools(kit);
     this.mothdust = new Mothdust(kit, this.pools);
+    this.moonpollen = new Moonpollen(kit, this.pools);
     this.lullaby = new Lullaby(kit, this.pools);
     this.flit = new Flit(kit, this.pools);
     this.wingbeat = new Wingbeat(kit, this.pools);
@@ -112,11 +114,13 @@ class HushFx implements ChampionFx {
   claims(e: SimEvent, c: FxCtx): boolean {
     switch (e.t) {
       case "abilityFire":
+      case "gust":
       case "groundSpawn":
       case "groundBurst":
       case "puff":
       case "throughAlly":
       case "channelTick":
+      case "healCloudTick":
         return !!codeOf(e.abilityId);
       case "projectileEnd":
         return !!codeOf(e.abilityId);
@@ -150,9 +154,13 @@ class HushFx implements ChampionFx {
         if (code === "hush_mothdust" && seen) this.mothdust.release(h.x, h.y, h.z, a.kind === "projectile" && !!a.fan, l.p);
         else if (code === "hush_eyespots" && seen) this.eyespots.release(h.x, h.y, h.z, l.p);
         else if (code === "hush_lullaby" && seen) this.pools.glow.flare(h.x, 1.3, h.z, 1, 0.14, l.p.hot);
-        // A blow: drawn wherever it is (a danger is never hidden by the fog).
-        else if (code === "hush_wingbeat" && a.kind === "cone") this.wingbeat.beat(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, l.p, l.ash, l.d);
         else if (code === "hush_vigil" && a.kind === "channel" && seen) this.vigil.open(e.x, e.z, a.radius, h.x, LANTERN_UP, h.z, l.p);
+        break;
+      }
+      case "gust": {
+        // A wind: drawn wherever it is (a danger is never hidden by the fog).
+        const l = codeOf(e.abilityId) === "hush_wingbeat" ? this.lookOfUnit(state, e.unit) : undefined;
+        if (l) this.wingbeat.rise(e.x, e.z, e.radius, l.p, l.d);
         break;
       }
       case "projectileEnd": {
@@ -184,6 +192,12 @@ class HushFx implements ChampionFx {
         break;
       }
       case "groundBurst": {
+        if (codeOf(e.abilityId) === "hush_moonpollen") {
+          const owner = state.units.find((u) => u.kind === "champion" && kitOf(u)?.get("hush_moonpollen")?.id === e.abilityId);
+          const l = owner?.kind === "champion" ? this.look(owner.champion) : undefined;
+          if (l) this.moonpollen.burst(e.x, e.z, e.radius, l.p, l.d);
+          break;
+        }
         if (codeOf(e.abilityId) !== "hush_lullaby") break;
         const owner = state.units.find((u) => u.kind === "champion" && kitOf(u)?.get("hush_lullaby")?.id === e.abilityId);
         const l = owner?.kind === "champion" ? this.look(owner.champion) : undefined;
@@ -202,6 +216,9 @@ class HushFx implements ChampionFx {
         const l = codeOf(e.abilityId) === "hush_flit" ? this.lookOfUnit(state, e.unit) : undefined;
         if (!l) break;
         const blind = a?.kind === "blink" ? a.departure?.status.find((s) => s.id === "blind")?.duration : undefined;
+        // Where she left from it is always drawn (she was there to be seen). Where she lands (the puff at her feet now)
+        // only where the viewer sees it: the cloud is no danger once it has blinded, and would give her away in the fog.
+        if (e.landing && !c.seen(e.unit, e.x, e.z)) break;
         this.flit.puff(e.x, e.z, e.radius, blind ?? 2, l.p, l.d);
         break;
       }
@@ -211,6 +228,21 @@ class HushFx implements ChampionFx {
         if (!l || !ally || c.hidden.has(ally.id)) break;
         const q = c.pos(ally);
         this.mothdust.through(q.x, q.z, l.p);
+        break;
+      }
+      case "healCloudTick": {
+        if (codeOf(e.abilityId) !== "hush_moonpollen") break;
+        const cloud = state.healClouds.find((x) => x.id === e.id);
+        const l = cloud ? this.lookOfUnit(state, cloud.owner) : undefined;
+        if (!cloud || !l) break;
+        // The friends it healed (its own side inside), where the viewer sees them.
+        const friends: { x: number; z: number }[] = [];
+        for (const u of state.units) {
+          if (u.kind !== "champion" || u.dead || u.team !== cloud.team || c.hidden.has(u.id)) continue;
+          const q = c.pos(u);
+          if (Math.hypot(q.x - e.x, q.z - e.z) <= e.radius + u.radius) friends.push(q);
+        }
+        this.moonpollen.tick(e.x, e.z, e.radius, friends, l.p);
         break;
       }
       case "channelTick": {
@@ -313,6 +345,23 @@ class HushFx implements ChampionFx {
       return g ? g.t / g.delay : undefined;
     }, time, dt);
     this.flit.frame(time, dt);
+    // Her winds, each while it blows in the sim, round her where she is drawn (a danger: whatever the fog).
+    for (const g of state.gusts) {
+      if (codeOf(g.abilityId) !== "hush_wingbeat") continue;
+      const owner = state.units.find((u) => u.id === g.owner);
+      const l = this.lookOfUnit(state, g.owner);
+      if (!owner || !l) continue;
+      const q = c.pos(owner);
+      this.wingbeat.hold(g.id, q.x, q.z, g.radius, g.time / Math.max(1e-6, g.duration), l.p, l.d, frame, dt);
+    }
+    this.wingbeat.endFrame(frame);
+    // Her heal clouds, each while it hangs in the sim (a danger or a help on the floor: drawn whatever the fog).
+    for (const h of state.healClouds) {
+      if (codeOf(h.abilityId) !== "hush_moonpollen") continue;
+      const l = this.lookOfUnit(state, h.owner);
+      if (l) this.moonpollen.hold(h.id, h.x, h.z, h.radius, h.time, h.duration, l.p, frame, time, dt);
+    }
+    this.moonpollen.endFrame(frame);
     this.vigil.frame(frame, hidden, time, dt);
     // The Lantern Moths: each one's light, from its mode and strength in the sim.
     for (const u of state.units) {
@@ -388,6 +437,7 @@ class HushFx implements ChampionFx {
     this.pools.ash.clear();
     this.pools.glow.clear();
     this.mothdust.clear();
+    this.moonpollen.clear();
     this.lullaby.clear();
     this.flit.clear();
     this.wingbeat.clear();
@@ -404,9 +454,10 @@ class HushFx implements ChampionFx {
       this.pools.ash.warm();
       this.pools.glow.warm();
       this.mothdust.warm(l.p, l.d);
+      this.moonpollen.warm(l.p, l.d);
       this.lullaby.warm(l.p, l.d);
       this.flit.warm(l.p, l.d);
-      this.wingbeat.warm(l.p, l.ash, l.d);
+      this.wingbeat.warm(l.p, l.d);
       this.eyespots.warm(l.p, l.d, w);
       this.lantern.warm(l.p);
       this.vigil.warm(l.p, l.d, w);
