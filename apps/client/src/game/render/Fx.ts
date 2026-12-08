@@ -6,7 +6,7 @@ import { abilityById, getChampion, rules, type Ability, type ChannelAbility } fr
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
-import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, lingerLook, projectileMark, seenByEnemies, soften, telegraphVoice } from "./telegraph.ts";
+import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 /** Where a thrown stake will go in: a ring this much wider than the post, filling as it gets there. */
 const STAKE_MARK = 0.35;
@@ -1128,7 +1128,7 @@ export class Fx {
           this.casts.delete(u.id);
           v = undefined;
         }
-        if (!v && a && drawsWindUp(champ, u.cast.slot, a, this.basicTelegraphs) && (u.team === this.viewerTeam || seenByEnemies(a))) {
+        if (!v && a && drawsWindUp(champ, u.cast.slot, a, this.basicTelegraphs) && seesWindUp(a, u.team, u.id, this.viewerTeam, this.viewer)) {
           const made = this.makeCast(u, a);
           if (made) this.casts.set(u.id, (v = made));
         }
@@ -1252,10 +1252,10 @@ export class Fx {
         }
       }
       // Her doubles throw what she throws (the `double` command): the same line from each of them to her cursor, for
-      // as long as he winds the shot up. Drawn to whoever sees her own (telegraph.ts seenByEnemies: her side only).
+      // as long as he winds the shot up. Drawn to whoever sees her own (telegraph.ts seesWindUp: her alone).
       const twins = champ.companion?.command;
       const shot = u.cast ? abilityOf(u, u.cast.slot) : undefined;
-      if (u.cast && shot?.kind === "projectile" && !shot.fan && twins?.kind === "double" && twins.repeats.includes(u.cast.slot) && drawsWindUp(champ, u.cast.slot, shot, this.basicTelegraphs) && (u.team === this.viewerTeam || seenByEnemies(shot))) {
+      if (u.cast && shot?.kind === "projectile" && !shot.fan && twins?.kind === "double" && twins.repeats.includes(u.cast.slot) && drawsWindUp(champ, u.cast.slot, shot, this.basicTelegraphs) && seesWindUp(shot, u.team, u.id, this.viewerTeam, this.viewer)) {
         for (const c of state.units) {
           if (c.kind !== "companion" || c.owner !== u.id || c.dead || c.echo <= 0) continue;
           let w = this.casts.get(c.id);

@@ -100,13 +100,23 @@ export function drawsWindUp(champion: Pick<Champion, "abilities">, slot: Ability
 }
 
 /**
- * Whether the other team sees a wind-up's telegraph. A shot's line (a skill-shot, a fan, a tongue, a spit) is its
- * caster's aim, shown to the caster's side only, as Battlerite's aim preview is: the other side reads the champion, its
- * cast bar and its sound, and dodges the shot. What lands on a place (a circle, a cone, a wall, a charge's path) is
- * shown to everyone: that is where not to stand.
+ * Whether a wind-up's telegraph is shown to others than its caster. A shot's line (a skill-shot, a fan, a tongue, a
+ * spit) is its caster's aim, shown to the caster alone, as Battlerite's aim preview is: the other side reads the
+ * champion, its cast bar and its sound, and dodges the shot; an ally has nothing to step out of, and in a 3v3 two more
+ * lines across the floor were noise. What lands on a place (a circle, a cone, a wall, a charge's path) is shown to
+ * everyone: that is where not to stand.
  */
-export function seenByEnemies(ability: Ability): boolean {
+export function seenByOthers(ability: Ability): boolean {
   return ability.kind !== "projectile" && ability.kind !== "encore" && ability.kind !== "spit";
+}
+
+/**
+ * Whether the viewer sees a wind-up's telegraph: what lands on a place always, a shot's line only when it is the
+ * viewer's own (seenByOthers). With no viewer's champion (`viewer` null) the viewer's whole team counts as its own.
+ */
+export function seesWindUp(ability: Ability, team: Team, caster: number, viewerTeam: Team, viewer: number | null): boolean {
+  if (seenByOthers(ability)) return true;
+  return viewer === null ? team === viewerTeam : caster === viewer;
 }
 
 /** The ring geometries an edge is drawn with, by the share of the radius their band takes: all shared, none made in a fight. */

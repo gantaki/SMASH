@@ -88,8 +88,8 @@ look ([ADR 0006](adr/0006-fog-of-war.md)).
 - **Effects on a hidden champion are hidden with it** (a shield's shell, a blink's flash at an end not seen); a blast
   that deals damage is a danger and is not.
 - **Never hidden**: projectiles, ground telegraphs, rifts, sounds; a telegraph may give away a cast behind a wall. A
-  shot's line (a skill-shot, a fan) is its caster's aim, not a danger on the ground: drawn for the caster's team only,
-  as Battlerite's aim preview (`seenByEnemies` in `render/telegraph.ts`). What lands on a place is drawn for everyone.
+  shot's line (a skill-shot, a fan) is its caster's aim, not a danger on the ground: drawn for the caster alone,
+  as Battlerite's aim preview (`seesWindUp` in `render/telegraph.ts`). What lands on a place is drawn for everyone.
 - **A hit reveals both ends for 1 s**: whoever deals or takes damage is seen wherever it stands (damage over time
   reveals only its victim).
 - **The unseen floor is darkened lightly**, with a soft edge about 2 m wide; where distance ends sight, it darkens over

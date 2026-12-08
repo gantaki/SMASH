@@ -319,7 +319,8 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   fill's progress the time left. The basic attack has none (as in Battlerite): it is read off the champion, its cast
   bar and its sound; its EX and Spit Out keep theirs. Nor does a melee basic attack flash its reach on the floor when it
   lands; the training range's **LMB reach** switch (key 7) draws both. Telegraphs are light (`render/telegraph.ts`), and a wind-up cut
-  short (a stun, a shove, a silence; not a cancel) flashes red and fades. An ally's telegraph is drawn at half the
+  short (a stun, a shove, a silence; not a cancel) flashes red and fades. A shot's line (a skill-shot, a fan) is its
+  caster's aim and is drawn for the caster alone, as in Battlerite. An ally's other telegraph is drawn at half the
   strength of the viewer's own and the other team's: nobody steps out of an ally's blow. A delayed area's clock is its
   closing ring alone; its edge holds still. Numbers and reasons: [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
 - **An area that lies on the ground** (a burning trail, a puddle) says where it landed at full strength, then within

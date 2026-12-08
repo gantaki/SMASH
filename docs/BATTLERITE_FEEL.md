@@ -119,8 +119,8 @@ the floor for anyone. Here (`render/telegraph.ts`):
   champion, its swing and its sound. Nor a flash of its reach on the floor when a melee one lands: the
   swing's own effect stays. The training range can draw both (key 7, **LMB reach**), to see how far a basic attack
   reaches; no other match does.
-- A shot's line (a skill-shot, a fan, a tongue, a spit, an Encore) is drawn for the caster's team only
-  (`seenByEnemies`); what lands on a place (a circle, a cone, a wall, a charge's path) for everyone.
+- A shot's line (a skill-shot, a fan, a tongue, a spit, an Encore) is drawn for the caster alone, not
+  for its allies either (`seesWindUp`); what lands on a place (a circle, a cone, a wall, a charge's path) for everyone.
 - A wind-up cut short (a stun, a shove, a silence; not a cancel) turns its telegraph and its cast bar red and fades
   them over 0.2 s (`INTERRUPT`).
 - Every telegraph is drawn at 60% of the opacity it is made with, and a circle's edge is about 8 cm wide whatever its
@@ -149,7 +149,7 @@ the floor for anyone. Here (`render/telegraph.ts`):
 ## 8. Taken, and what is left
 
 Taken from Battlerite ([ADR 0038](adr/0038-battlerite-cast-rhythm.md)): the moment after a cast and the global
-cooldown (§3), the queue's cooldown grace (§3), the interrupt flash and the shot line seen by its own side (§6), no
+cooldown (§3), the queue's cooldown grace (§3), the interrupt flash and the shot line seen by its caster alone (§6), no
 cast bar on a basic attack (§3), the kill slow motion at Battlerite's strength (§5); the kill cam is gone.
 
 Left, for the owner to decide:

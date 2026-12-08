@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { gulp, playableChampions, pyra } from "@smash/content";
 import { G } from "./gfx.ts";
-import { LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, isBasicAttack, lingerLook, projectileMark, seenByEnemies, soften, telegraphVoice } from "./telegraph.ts";
+import { LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, isBasicAttack, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 describe("telegraphs", () => {
   it("draw no basic attack, and draw every other button, its EX and what a full mouth spits", () => {
@@ -28,11 +28,22 @@ describe("telegraphs", () => {
     expect(isBasicAttack(gulp, "primary", gulp.mouth!.spit)).toBe(false);
   });
 
-  it("show a shot's line to its caster's side only, and where a blow lands to everyone", () => {
-    expect(seenByEnemies(pyra.abilities.secondary!)).toBe(false);
-    expect(seenByEnemies(gulp.mouth!.spit)).toBe(false);
-    expect(seenByEnemies(pyra.abilities.ultimate!)).toBe(true);
-    expect(seenByEnemies(pyra.abilities.e!)).toBe(true);
+  it("show a shot's line to its caster alone, and where a blow lands to everyone", () => {
+    expect(seenByOthers(pyra.abilities.secondary!)).toBe(false);
+    expect(seenByOthers(gulp.mouth!.spit)).toBe(false);
+    expect(seenByOthers(pyra.abilities.ultimate!)).toBe(true);
+    expect(seenByOthers(pyra.abilities.e!)).toBe(true);
+    const shot = pyra.abilities.secondary!;
+    const area = pyra.abilities.ultimate!;
+    // The viewer (champion 1, team 0): its own line, not an ally's (2) nor an enemy's (4).
+    expect(seesWindUp(shot, 0, 1, 0, 1)).toBe(true);
+    expect(seesWindUp(shot, 0, 2, 0, 1)).toBe(false);
+    expect(seesWindUp(shot, 1, 4, 0, 1)).toBe(false);
+    expect(seesWindUp(area, 0, 2, 0, 1)).toBe(true);
+    expect(seesWindUp(area, 1, 4, 0, 1)).toBe(true);
+    // No viewer's champion: its team's lines.
+    expect(seesWindUp(shot, 0, 2, 0, null)).toBe(true);
+    expect(seesWindUp(shot, 1, 4, 0, null)).toBe(false);
   });
 
   it("keep a circle's edge thin whatever its radius", () => {
