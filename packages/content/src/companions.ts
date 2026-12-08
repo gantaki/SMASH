@@ -466,5 +466,8 @@ export const anchor: CompanionDef = {
   },
   // Iron: while it lies it is as hard as the arena's own walls.
   cover: { body: "hard" },
+  // Whirled on his chain, a groove scored behind it as it goes, a clang on whom it strikes, a dent where it lies
+  // (vfx/haul/AnchorThrow.ts).
+  vfx: { code: "haul_anchor" },
   color: "#8fb3c9",
 };

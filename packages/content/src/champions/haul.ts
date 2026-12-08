@@ -67,6 +67,9 @@ export const haul: Champion = {
         window: 2.5,
         onHit: { damage: 16, status: [{ id: "slow", amount: 0.5, duration: 1, fading: true }], pull: { stopDistance: 1.5, duration: 0.2 } },
       },
+      // A soft straight smear along every thrust, no cone; the hook adds a jet of seawater, a bright hit and a wet drag
+      // (vfx/haul/Gaff.ts).
+      vfx: { code: "haul_gaff" },
       color: ICE,
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },
@@ -168,6 +171,9 @@ export const haul: Champion = {
       onHit: { damage: 10, status: [{ id: "ground", duration: 2.5 }, { id: "slow", duration: 1.5, amount: 0.7, fading: true }] },
       visual: { core: TUSK, glow: IRON, size: 0.2 },
       cratePush: 1,
+      // A bola: two iron weights on a hemp line; coiled round the legs, the weights down beside the body while it is
+      // grounded (vfx/haul/Bola.ts). It draws the head in flight: `visual` stays for the view's own needs.
+      vfx: { code: "haul_tangle" },
       color: IRON,
       sfx: { cast: "windup_fire", fire: "hook_throw", hit: "blade_hit" },
     },
@@ -198,6 +204,9 @@ export const haul: Champion = {
       moveMultiplier: 0.4,
       onHit: { damage: 24, knockback: { distance: 8, duration: 0.35 } },
       cratePush: 9,
+      // A whirlpool opening under him while he spins the catch; foam when he throws, water where it slams
+      // (vfx/haul/Whirlpool.ts).
+      vfx: { code: "haul_heave" },
       color: TUSK,
       sfx: { cast: "ult_cast", fire: "shield_bash", hit: "heavy_hit" },
     },
