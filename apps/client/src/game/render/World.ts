@@ -81,22 +81,28 @@ const STALL_RISE = 0.34;
 const STALL_DEPTH = 1.7;
 /** How deep a crate floating in a canal sits in its water (m): low, its top well out. */
 const CRATE_DRAFT = 0.3;
-/**
- * A powder barrel has no health bar (rules.barrel): its red chars toward this as it is battered down to where it
- * catches, and burning it stays charred.
- */
-const BARREL_FRESH = new THREE.Color(0xc0392b);
-const BARREL_CHARRED = new THREE.Color(0x3a1810);
-/**
- * How far a battered barrel chars before it catches (the rest is left for a burning one), and the curve: steep at the
- * start, so the first blow shows.
- */
-const BARREL_CHAR = { most: 0.9, curve: 0.5 };
+/** A powder barrel's red. It has no health bar (rules.barrel): what shows is whether its fuse burns. */
+const BARREL_RED = 0xc0392b;
 /** Its blast on the floor while it burns: no side's colour (the barrel takes none), the fire's. */
 const BARREL_BLAST = { color: 0xff7a2b, base: 0.12, fill: 0.35, edge: 0.9 };
 /** A lit powder barrel's fuse: fire-coloured in every arena, whatever its braziers burn. */
 const FUSE_A = rgb("#ffb84d");
 const FUSE_B = rgb("#bf1f05");
+/** The white-hot heart of its flame, and the dim orange of the halo round it (additive: dim reads as a soft glow). */
+const FUSE_CORE = rgb("#fff4c8");
+const FUSE_HALO = rgb("#8a3a0c");
+/**
+ * The fuse's flame, seen across the arena: where it burns (m above the barrel's foot), a white core, tongues of fire that
+ * rise off it, a halo, sparks. Its rates (a second) and sizes grow from `calm` as it catches to `calm + grow` as it
+ * goes; one steady flame, it does not flicker.
+ */
+const FUSE_FLAME = {
+  y: 1.5,
+  core: { rate: 40, size: 0.55, grow: 0.25, life: 0.2 },
+  tongue: { rate: 60, grow: 40, size: 0.9, growSize: 0.5, life: 0.5, rise: 2.4 },
+  halo: { rate: 18, size: 2.4, grow: 1, life: 0.3 },
+  sparks: { rate: 14, grow: 24 },
+};
 /** What drifts over the arena (a look's `motes`): how many a second, and the box of air they are born in. */
 const MOTE_RATE = { embers: 14, snow: 46 } as const;
 const EMBER_A = rgb("#ffcf7a");
@@ -582,7 +588,7 @@ export class World {
       g.rotation.y = -o.rot;
     } else if (o.explosive) {
       // Powder barrel: red, banded, with a fuse on top that lights when it catches.
-      const mat = glowing(BARREL_FRESH, 0xff5a1f, 0);
+      const mat = glowing(BARREL_RED, 0xff5a1f, 0);
       part(new THREE.CylinderGeometry(o.radius * 0.8, o.radius * 0.8, 1.1, 18), mat, 0.55);
       for (const y of [0.2, 0.9]) part(new THREE.CylinderGeometry(o.radius * 0.83, o.radius * 0.83, 0.1, 18), metal, y);
       part(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), dark, 1.25);
@@ -627,6 +633,23 @@ export class World {
     group.visible = false;
     this.group.add(group);
     return { group, fill };
+  }
+
+  /** A burning barrel's fuse (FUSE_FLAME): bigger and busier as it burns down (`urgency` 0..1). */
+  private fuseFlame(x: number, floor: number, z: number, urgency: number, dt: number): void {
+    if (dt <= 0) return;
+    const f = FUSE_FLAME;
+    const y = floor + f.y;
+    const count = (rate: number) => Math.floor(rate * dt + Math.random());
+    const { core, tongue, halo, sparks } = f;
+    let n = count(halo.rate);
+    if (n) this.particles.emit(x, y, z, { n, vy: 0.3, col: FUSE_HALO, life: halo.life, size: halo.size + halo.grow * urgency, size1: halo.size });
+    n = count(tongue.rate + tongue.grow * urgency);
+    if (n) this.particles.emit(x, y, z, { n, spd: 0.5, vy: tongue.rise, jit: 0.15, drag: 1, col: FUSE_A, col2: FUSE_B, life: tongue.life, size: tongue.size + tongue.growSize * urgency });
+    n = count(core.rate);
+    if (n) this.particles.emit(x, y - 0.05, z, { n, vy: 0.8, jit: 0.06, col: FUSE_CORE, col2: FUSE_A, life: core.life, size: core.size + core.grow * urgency, size1: core.size * 0.5 });
+    n = count(sparks.rate + sparks.grow * urgency);
+    if (n) this.particles.emit(x, y, z, { n, spd: 2.6, vy: 2.8, up: 0.6, grav: 6, col: FUSE_CORE, col2: FUSE_A, life: 0.45, size: 0.14 });
   }
 
   /** The look's motes: embers rising off a foundry's floor, snow coming down on a frozen one. */
@@ -758,13 +781,11 @@ export class World {
         v.group.rotation.y = o.spin;
         if (o.explosive) {
           const cfg = rules.barrel;
-          // Battered: the red chars as it loses health down to where it catches.
-          const wear = Math.min(1, Math.max(0, (o.maxHp - o.hp) / Math.max(1, o.maxHp - cfg.lightAt)));
-          v.mat?.color.copy(BARREL_FRESH).lerp(BARREL_CHARRED, o.lit ? 1 : wear ** BARREL_CHAR.curve * BARREL_CHAR.most);
-          // Lit: it flashes faster and faster as its health burns away, and its blast fills on the floor.
+          // Lit: it flashes faster and faster as its health burns away, its fuse flames, and its blast fills on the floor.
           const urgency = o.lit ? Math.min(1, Math.max(0, 1 - o.hp / cfg.lightAt)) : 0;
           if (v.mat) v.mat.emissiveIntensity = o.lit ? 0.4 + 0.8 * Math.max(0, Math.sin(time * (12 + 30 * urgency))) : 0;
-          if (o.lit && Math.random() < dt * 30) this.particles.emit(p.x, 1.45, p.z, { spd: 1.2, vy: 1.5, col: FUSE_A, col2: FUSE_B, life: 0.3, size: 0.25 });
+          // (Afloat in a canal, its fuse rides as low as it does.)
+          if (o.lit) this.fuseFlame(p.x, v.group.position.y, p.z, urgency, dt);
           if (v.blast && o.lit) {
             v.blast.group.position.set(p.x, 0.03, p.z);
             v.blast.fill.scale.setScalar(Math.max(0.01, cfg.radius * urgency));
