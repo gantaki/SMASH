@@ -111,6 +111,7 @@ export function endMovement(ctx: Ctx, u: ChampionUnit): void {
   u.scurry = null;
   u.reel = null;
   u.recast = null;
+  u.reappear = null;
   // A line holding its own companion lets go (CompanionInteraction `fling`).
   u.yank = null;
   // A chain of swings is broken by it too (ConeAbility.combo).
@@ -419,6 +420,7 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.brace = null;
   u.fakeOut = null;
   u.mirrors = 0;
+  u.reappear = null;
   u.melt = null;
   u.perch = u.reel = u.recast = null;
   dropCarried(ctx, u);

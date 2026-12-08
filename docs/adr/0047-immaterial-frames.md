@@ -57,3 +57,7 @@ Melt) outlived a doom, and nothing said so on the screen.
 - 6 December 2026: Tenebra's Smoke gave way to her Melt on Space (Battlerite's Burrow). Its 1.2 s under the floor is too
   long for frames by this ADR's own measure (a moment, 0.5 s at most), so it is an invulnerability (IMMUNE), as the
   Melt was on Q, and a shot that reaches the puddle is spent on it.
+- 8 December 2026, the owner's call: Senba's Slip is immaterial from the press, through its whole 0.3 s wind-up, and
+  0.3 s after she arrives (`ImmaterialSpec.after`, held on the champion as `reappear`; any other ability started in
+  that time ends it). 0.6 s in all, past this ADR's half second and without the first moment that can be hit:
+  `content.test.ts` lists it as an exception. Still shown on the model (faded out, then see-through), not as a status.

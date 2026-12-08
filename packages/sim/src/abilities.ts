@@ -7,6 +7,7 @@ import {
   arena,
   botDifficulty,
   getChampion,
+  immaterialOf,
   rules,
   type Ability,
   type AbilityKind,
@@ -355,6 +356,8 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (a.kind === "effigy" && !effigyVictim(ctx.state, u, a)) return false;
   // Jinxed (status `jinx`): the ability it would start now is lost instead, and the press is spent. Not a basic attack.
   if (jinxFizzle(ctx, u, slot, a.id)) return true;
+  // Acting again, she is back at once: frames after a way out are for getting away, not for a free blow (ADR 0047).
+  u.reappear = null;
   // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
   u.ex = u.ex.filter((s) => s !== slot);
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
@@ -446,6 +449,9 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   // Before the behaviour: a shield that comes with a nova is already up if the nova runs into a counter.
   applyStatuses(ctx, u, a.self, { source: u, slot });
   (behaviors[a.kind] as Behavior<AbilityKind>)(ctx, u, a, slot);
+  // A wind-up's way is made (a blink, a switch): frames after it, if it has some, while the champion comes back.
+  const spec = immaterialOf(a);
+  if (spec?.phase === "windup" && spec.after && !u.dead && u.inside < 0) u.reappear = { slot, time: spec.after };
 }
 
 /**

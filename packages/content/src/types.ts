@@ -240,6 +240,11 @@ export interface ImmaterialSpec {
   phase: "windup" | "travel";
   skipStart: number;
   skipEnd: number;
+  /**
+   * Seconds more after a wind-up's way is made (a blink's arrival): the champion is still not there to be hit while
+   * it comes back. Only on the `windup` phase; starting another ability (not a command) ends them at once.
+   */
+  after?: number;
 }
 
 interface AbilityCommon {

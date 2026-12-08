@@ -5,6 +5,7 @@
 import { ABILITY_SLOTS, OBSTACLES, arena, getChampion, rules, type Ability, type AbilitySlot, type StatusSpec, type TetherSpec } from "@smash/content";
 import { cancelCast, movable, pull, type Target } from "./combat.ts";
 import type { Ctx } from "./context.ts";
+import type { Vec2 } from "./math.ts";
 import { wallDistance, arenaShape } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid, tall } from "./geometry.ts";
 import { abilityOf, companionOf, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PerchOn, type Projectile, type Unit } from "./state.ts";
@@ -87,7 +88,7 @@ export function stickLine(ctx: Ctx, p: Projectile, on: PerchOn): void {
   if (!slot) return;
   // The free spot beside what it stuck to.
   const at = resolveSolid(state, p.x, p.z, u.radius, { skipUnitId: u.id });
-  if (reel(ctx, u, slot, at.x, at.z, 0, on)) ctx.events.push({ t: "tether", unit: u.id, x: p.x, z: p.z, perch: true, abilityId: p.abilityId ?? "" });
+  if (reel(ctx, u, slot, at.x, at.z, 0, on, p.shift)) ctx.events.push({ t: "tether", unit: u.id, x: p.x, z: p.z, perch: true, abilityId: p.abilityId ?? "" });
 }
 
 /**
@@ -101,17 +102,21 @@ export function reelToTarget(ctx: Ctx, p: Projectile, t: Target): void {
   const slot = ABILITY_SLOTS.find((s) => abilityOf(u, s)?.id === p.abilityId);
   if (!slot) return;
   const pos = t === "orb" ? state.orb : t;
-  if (reel(ctx, u, slot, pos.x, pos.z, p.tether.stopDistance, null)) ctx.events.push({ t: "tether", unit: u.id, x: pos.x, z: pos.z, perch: false, abilityId: p.abilityId ?? "" });
+  if (reel(ctx, u, slot, pos.x, pos.z, p.tether.stopDistance, null, p.shift)) ctx.events.push({ t: "tether", unit: u.id, x: pos.x, z: pos.z, perch: false, abilityId: p.abilityId ?? "" });
 }
 
-/** Starts the pull of the line toward (x, z); returns whether it took hold. */
-function reel(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, x: number, z: number, stopDistance: number, on: PerchOn | null): boolean {
+/**
+ * Starts the pull of the line toward (x, z); returns whether it took hold. `shift`: how far the gates the line went
+ * through moved it (Projectile.shift). He is pulled the way it went, into the gate it went into, and comes out on
+ * (x, z)'s side of the pair.
+ */
+function reel(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, x: number, z: number, stopDistance: number, on: PerchOn | null, shift: Vec2): boolean {
   // Reeled on from a perch: the old one is let go.
   leavePerch(ctx, u);
   if (!movable(u)) return false;
   // The line takes him out of a leap he has started meanwhile: where it pulls him is where he comes down.
   u.leap = null;
-  pull(ctx, u, x, z, stopDistance, rules.projectile.pullCasterDuration);
+  pull(ctx, u, x - shift.x, z - shift.z, stopDistance, rules.projectile.pullCasterDuration);
   u.reel = { slot, on, x, z };
   return true;
 }

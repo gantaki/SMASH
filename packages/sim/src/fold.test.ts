@@ -2,10 +2,11 @@
 // champion and timed), a blink that goes to the Crane, a fold in the air that swallows shots and gives them back, a
 // polymorph that a set amount of damage breaks, and a crease that puts enemies at their mirror image.
 import { describe, expect, it } from "vitest";
-import { crane, fold, rules, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, gateOf, hasStatus, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { ABILITY_SLOTS, crane, fold, haul, latch, playableChampions, rules, type Ability, type AbilitySlot } from "@smash/content";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, gateOf, hasStatus, immaterialPhase, isImmaterial, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { botInput } from "./bot.ts";
 import { applyOnHit, hurt } from "./combat.ts";
+import { applyStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 
@@ -231,6 +232,67 @@ describe("the Crane's gate pair", () => {
     expect(s.a.hp).toBeLessThan(hp);
   });
 
+  it("carries her ally's shots as it does hers: every shot of every kit, fired into her ring, hits the enemy past the Crane's", () => {
+    // Along the clear line z = 4.5: her ring at x = -4, the Crane's at x = 3, the ally behind hers at x = -7 (clear of
+    // the wall's corner at (-8, 3) for a broad wave) and the enemy past the Crane's at x = 6. Seen through the pair, the
+    // enemy stands at x = -1: the ally aims there (a tongue ends where it is aimed).
+    const shots = playableChampions
+      .filter((c) => c.id !== fold.id)
+      .flatMap((c) => ABILITY_SLOTS.flatMap((slot) => (c.abilities[slot] ? [c.abilities[slot]!, ...(c.abilities[slot]!.ex ? [c.abilities[slot]!.ex!] : [])] : []).map((a) => ({ c, slot, a }))))
+      .filter((x): x is { c: (typeof playableChampions)[number]; slot: AbilitySlot; a: Extract<Ability, { kind: "projectile" }> } => x.a.kind === "projectile");
+    expect(shots.length).toBeGreaterThan(20);
+    for (const { c, slot, a } of shots) {
+      const s = scene("grakk", c.id);
+      const ally = s.ally!;
+      place(s.b, 0, -10);
+      const gate = openGates(s, -4, 4.5, 3, 4.5, { x: -3, z: 10 });
+      place(ally, -7, 4.5);
+      place(s.b, 6, 4.5);
+      ally.energy = rules.energy.max;
+      const ex = a !== c.abilities[slot];
+      const hp = { senba: s.a.hp, ally: ally.hp, enemy: s.b.hp };
+      s.press(2, slot, -1, 4.5, ex);
+      const ev = s.run(1.5);
+      const label = `${c.id}: ${a.id}`;
+      expect(of(ev, "projectileSpawn").some((e) => e.owner === ally.id), label).toBe(true);
+      expect(of(ev, "portal").some((e) => e.unit === -1 && dist({ x: e.fromX, z: e.fromZ }, gate.b) < 1e-6), label).toBe(true);
+      expect(s.b.hp, label).toBeLessThan(hp.enemy);
+      // Nothing of it turns on her side, and nobody ends up anywhere strange.
+      expect(s.a.hp, label).toBe(hp.senba);
+      expect(ally.hp, label).toBe(hp.ally);
+      for (const u of s.state.units) expect(Number.isFinite(u.x) && Number.isFinite(u.z), label).toBe(true);
+    }
+  });
+
+  it("drags what an ally's hook caught back the way it came, and reels an ally's line the same way: each stops short", () => {
+    const harpoon = haul.abilities.secondary!;
+    const dragline = latch.abilities.secondary!;
+    if (harpoon.kind !== "projectile" || !harpoon.onHit.pull || dragline.kind !== "projectile" || !dragline.tether) throw new Error("a hook that drags and a line that reels");
+    // Rosmar behind her ring, the enemy past the Crane's: dragged to him through the pair, not 12 m past it into him.
+    const s = scene("grakk", "haul");
+    const gate = openGates(s, -6, 4.5, 2, 4.5, { x: -3, z: 10 });
+    place(s.ally!, -9, 4.5);
+    place(s.b, gate.a.x + 3, 4.5);
+    s.press(2, "secondary", gate.b.x, 4.5);
+    const ev = s.run(1.5);
+    expect(of(ev, "portal").some((e) => e.unit === s.b.id)).toBe(true);
+    expect(s.ally!.x).toBeCloseTo(-9);
+    expect(dist(s.b, s.ally!)).toBeCloseTo(harpoon.onHit.pull.stopDistance, 1);
+    // Atrax's Dragline the same way: he is reeled through her ring and out of the Crane's, and lands short of the enemy.
+    const t = scene("grakk", "latch");
+    const pair = openGates(t, -6, 4.5, 2, 4.5, { x: -3, z: 10 });
+    place(t.ally!, -9, 4.5);
+    place(t.b, pair.a.x + 3, 4.5);
+    const at = { x: t.b.x, z: t.b.z };
+    t.press(2, "secondary", pair.b.x, 4.5);
+    const reel = t.run(1.5);
+    expect(of(reel, "portal").some((e) => e.unit === t.ally!.id)).toBe(true);
+    expect(t.ally!.x).toBeLessThan(at.x);
+    expect(dist(t.ally!, at)).toBeLessThan(dragline.tether.stopDistance + 0.3);
+    // The enemy was not run over and shoved on.
+    expect(dist(t.b, at)).toBeLessThan(0.3);
+  });
+
   it("is passed over by a leap, and the Crane itself flies over its own ring", () => {
     const s = scene("grakk");
     const gate = openGates(s, -6, 4.5, 2, 4.5);
@@ -347,6 +409,42 @@ describe("Slip", () => {
     expect(dist(s.a, gate.a)).toBeLessThan(gateCmd.radius + s.a.radius + 0.5);
     // Beside the ring, not in it: the gate does not take her.
     expect(of(ev, "portal")).toHaveLength(0);
+  });
+
+  it("is Immaterial from the press, through the wind-up and for a moment after she arrives; acting again ends it", () => {
+    const after = slip.immaterial!.after!;
+    const s = scene("pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 6, 4.5);
+    s.press(0, "mobility", 0, 4.5);
+    s.run(TICK_DT);
+    // From the first tick of the wind-up: a stun does not take hold, so nothing stops it.
+    expect(s.a.cast?.slot).toBe("mobility");
+    expect(immaterialPhase(s.a)).toBe("windup");
+    expect(applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 1 }, { source: s.b })).toBe(false);
+    s.run(slip.castTime!);
+    expect(s.a.cast).toBeNull();
+    expect(s.a.x).toBeCloseTo(0);
+    // Arrived: still not there to be hit, for `after`.
+    expect(immaterialPhase(s.a)).toBe("after");
+    const hp = s.a.hp;
+    expect(hurt(ctxOf(s.state), s.a, 20, s.b)).toBe(false);
+    expect(s.a.hp).toBe(hp);
+    s.run(after - 2 * TICK_DT);
+    expect(isImmaterial(s.a)).toBe(true);
+    s.run(2 * TICK_DT);
+    expect(isImmaterial(s.a), "back in full").toBe(false);
+    // Pressing anything in those frames brings her back at once.
+    const t = scene("pyra");
+    place(t.a, -6, 4.5);
+    place(t.b, 6, 4.5);
+    t.press(0, "mobility", 0, 4.5);
+    t.run(slip.castTime! + rules.afterCast.other + 3 * TICK_DT);
+    expect(immaterialPhase(t.a)).toBe("after");
+    t.press(0, "primary", 6, 4.5);
+    t.run(TICK_DT);
+    expect(t.a.cast?.slot).toBe("primary");
+    expect(isImmaterial(t.a)).toBe(false);
   });
 
   it("is an ordinary blink again when the Crane is further than its range", () => {
@@ -571,8 +669,9 @@ describe("Fold Over", () => {
   it("a mirror place inside wood: set down beside it with a bump, not a slam (wood gives, ADR 0029)", () => {
     const s = scene();
     const crate = s.state.obstacles.find((o) => o.kind === "crate" && o.alive)!;
-    // The crease 1.5 m west of a crate, drawn from the east: the enemy 1.5 m beyond it would land inside the crate.
-    place(s.a, crate.x + 6, crate.z);
+    // The crease 1.5 m west of a crate, drawn from the east (within its reach): the enemy 1.5 m beyond it would land
+    // inside the crate.
+    place(s.a, crate.x + foldOver.maxRange - 1.5, crate.z);
     place(s.b, crate.x - 3, crate.z);
     const hp = s.b.hp;
     const crateHp = crate.hp;

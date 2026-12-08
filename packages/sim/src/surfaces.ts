@@ -331,9 +331,19 @@ export function updatePortalsAndPads(ctx: Ctx): void {
   }
 }
 
-/** Projectiles go through portals too: a shot into one ring flies on out of the other. */
+/**
+ * Projectiles go through portals too: a shot into one ring flies on out of the other. Where it was fired from moves
+ * with it (`ox`, and the sum of the moves, `shift`): seen through the gate, the shot is still on the line it was fired
+ * along, and what it drags back to its shooter, or its shooter to it, goes back the same way.
+ */
 export function portalProjectile(ctx: Ctx, p: Projectile): void {
   if (openPortals(ctx.state).length === 0) return;
   const moved = travel(ctx.state, p, true);
-  if (moved) ctx.events.push({ t: "portal", unit: -1, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
+  if (!moved) return;
+  const dx = moved.to.x - moved.from.x;
+  const dz = moved.to.z - moved.from.z;
+  p.ox += dx;
+  p.oz += dz;
+  p.shift = { x: p.shift.x + dx, z: p.shift.z + dz };
+  ctx.events.push({ t: "portal", unit: -1, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
 }

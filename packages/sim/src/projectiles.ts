@@ -87,6 +87,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     barbed: [],
     ox: from.x,
     oz: from.z,
+    shift: { x: 0, z: 0 },
     inPortal: false,
     pierce: spec.pierce ?? null,
     pierced: 0,
@@ -442,7 +443,8 @@ export function updateProjectiles(ctx: Ctx): void {
             if (p.kindled && shard.kindle) kindle(ctx, shard, false);
           }
         } else if (inter.kind === "pullCaster") {
-          pull(ctx, owner, pet.x, pet.z, inter.stopDistance, cfg.pullCasterDuration);
+          // To the companion the way the shot went: through the gates it went through (`shift`).
+          pull(ctx, owner, pet.x - p.shift.x, pet.z - p.shift.z, inter.stopDistance, cfg.pullCasterDuration);
           endProjectile(ctx, i, "hook");
         } else if (inter.kind === "fling") {
           // Hooked where it lies: the line holds it, and he swings it round when it has held long enough (fling.ts).
@@ -566,7 +568,8 @@ export function updateProjectiles(ctx: Ctx): void {
       // So is a shot whose shove fades with distance (a `falloff`), volley or not: its distance is measured from where it
       // was fired, or turned (stolenBy), and a turned one has no volley left.
       const fromMuzzle = p.volley >= 0 || !!p.onHit.knockback?.falloff;
-      const origin = p.onHit.pull && owner ? owner : fromMuzzle ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
+      // (A pull drags to the caster the way the shot came: back through the gates it went through, `shift`.)
+      const origin = p.onHit.pull && owner ? { x: owner.x + p.shift.x, z: owner.z + p.shift.z } : fromMuzzle ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
       // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
       const noBarbs = p.barbed.includes(key);
       let onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
@@ -620,6 +623,7 @@ export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.credit = creditOf(ctx.state, by)?.id ?? by.id;
   p.ox = p.x;
   p.oz = p.z;
+  p.shift = { x: 0, z: 0 };
   p.hook = false;
   p.throughCompanion = null;
   p.kindle = null;

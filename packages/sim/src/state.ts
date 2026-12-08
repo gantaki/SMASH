@@ -331,6 +331,12 @@ export interface ChampionUnit extends UnitBase {
   fakeOut: { slot: AbilitySlot; time: number } | null;
   /** Seconds a hall of mirrors (MirrorsAbility) of this champion has left: meanwhile its `switch` comes back sooner. */
   mirrors: number;
+  /**
+   * Coming back from a way out with frames after it (ImmaterialSpec.after, ADR 0047): the slot of that way and the
+   * seconds left. Not there to be hit meanwhile (immaterial.ts). Starting another ability ends it, as does anything
+   * that takes the champion out of what it was doing (endMovement).
+   */
+  reappear: { slot: AbilitySlot; time: number } | null;
   /** Where the cursor was when the last ability was started (the press): what fixes its place then reads (MirrorsAbility). */
   castAt: Vec2;
   /** Round time of the last damage taken (training dummy regeneration). */
@@ -565,9 +571,18 @@ export interface Projectile {
    */
   salvo: number;
   barbed: number[];
-  /** Where the shot was fired from (the shooter's centre). A volley that shares its targets throws them away from here. */
+  /**
+   * Where the shot was fired from (the shooter's centre). A volley that shares its targets throws them away from here.
+   * Moved with the shot by a portal (`shift`): the line it was fired along, seen through the gates it went through.
+   */
   ox: number;
   oz: number;
+  /**
+   * How far the portals (a gate pair) it went through have moved it: where it came out less where it went in, summed.
+   * What it does to its shooter or brings to it (a pull to him, a line that reels him in) goes along that folded way:
+   * through the same gates, the way the shot came (projectiles.ts, perch.ts).
+   */
+  shift: Vec2;
   /**
    * A shot that goes through what it hits (ProjectileSpec.pierce): its numbers, how many things it has gone through,
    * and which (unit and obstacle ids; -1 the orb), so that each is hit once.
@@ -1077,6 +1092,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     riftTick: 0,
     fakeOut: null,
     mirrors: 0,
+    reappear: null,
     castAt: { x, z },
     lastHurtAt: -1e9,
     deadTime: 0,
