@@ -80,8 +80,8 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
           <li>{t("A 1v1 duel or a 2v2 fight (with bots), first to {{rounds}} rounds. In 2v2 a round goes on while anyone on a team is alive.", { rounds: rules.roundsToWin })}</li>
           <li>
             {t(
-              "What R puts on the field (a companion, a spirit, a totem) is not there until it is called: it appears, does its one thing and leaves, and the champion's other buttons play off it while it is out. A round starts with {{start}} energy, enough for one. Killed, it cannot be called again for {{respawn}} s.",
-              { start: rules.energy.start, respawn: rules.companion.respawn },
+              "What R puts on the field (a companion, a spirit, a totem) is not there until it is called: it appears, does its one thing and leaves, and the champion's other buttons play off it while it is out. A round starts with no energy: the first call is earned, by landing hits or holding the dais. Killed, it cannot be called again for {{respawn}} s.",
+              { respawn: rules.companion.respawn },
             )}
           </li>
           <li>{t("Every attack has a wind-up: it shows as a strip on the ground, and you can step out of it.")}</li>

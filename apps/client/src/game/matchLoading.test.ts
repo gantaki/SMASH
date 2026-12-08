@@ -17,6 +17,7 @@ describe("match loading screen", () => {
     expect(lineupFor({ ...base, mode: "bots", teamSize: 3 })).toEqual({ allies: ["pyra", "lune", "hush"], foes: ["grakk", "cairn", "wick"] });
     expect(lineupFor({ ...base, mode: "training" })).toEqual({ allies: ["pyra"], foes: ["dummy"] });
     expect(lineupFor({ ...base, mode: "training", sparring: { champion: "hush", difficulty: "hard" } })).toEqual({ allies: ["pyra"], foes: ["hush"] });
+    expect(lineupFor({ ...base, mode: "training", allyDummy: true })).toEqual({ allies: ["pyra", "dummy"], foes: ["dummy"] });
     // Online: the room's champions by slot, seen from the guest's slot.
     expect(lineupFor({ ...base, mode: "online", online: { champions: ["tally", "wick"], localSlot: 1 } })).toEqual({ allies: ["wick"], foes: ["tally"] });
     // The match Game.ts builds from the same players puts each where the line-up said.

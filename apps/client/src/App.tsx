@@ -58,7 +58,7 @@ const freshLoad = (run: number): MatchLoad => ({ run, share: 0, lineup: null, be
 const LEAVE_MS = 650;
 /** Who says the champion select's lines, for the voice director. */
 const MENU_SPEAKER = "menu";
-const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, taken: 0, dummyMoves: false, suddenDeath: false, lab: false, freeCooldowns: false, freeEnergy: false, basicTelegraphs: false };
+const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, taken: 0, dummyMoves: false, dummyAttacks: false, suddenDeath: false, lab: false, freeCooldowns: false, freeEnergy: false, basicTelegraphs: false };
 
 const defaultChampion = (): ChampionId => {
   const id = playableChampions[0]!.id;
@@ -112,8 +112,13 @@ export function App() {
   const [kit, setKit] = useState<KitPatch>({});
   // The range's opponent: the dummy (null) or a bot to spar with. Kept like the tuning; changing it restarts the range.
   const [sparring, setSparring] = useState<{ champion: string; difficulty: BotDifficulty } | null>(null);
+  // The range's ally dummy, on or off: kept like the opponent; changing it restarts the range.
+  const [allyDummy, setAllyDummy] = useState(false);
   // The range's free buttons and energy, as last switched: the next training match starts with them the same way.
   const freeRange = useRef({ freeCooldowns: false, freeEnergy: false, basicTelegraphs: false });
+  // What the range had switched on when it was restarted from its own panel (another champion, another opponent): the
+  // dummy's moves and the lab come back as they were. Only for that restart: a range opened from the menu starts fresh.
+  const rangeCarry = useRef<{ dummyMoves: boolean; dummyAttacks: boolean; lab: boolean } | null>(null);
   // Each run (a demo fight, a match) is a new game on the page's one canvas, drawn by the session's renderer
   // (render/stage.ts, ADR 0054).
   const [run, setRun] = useState(0);
@@ -328,6 +333,7 @@ export function App() {
       others,
       difficulty,
       sparring: sparring ?? undefined,
+      allyDummy: gameMode === "training" && allyDummy,
       online: active ?? undefined,
     };
     const build = (): Game => new Game({
@@ -372,6 +378,13 @@ export function App() {
         if (free.freeCooldowns) made.command({ t: "toggleFreeCooldowns" });
         if (free.freeEnergy) made.command({ t: "toggleFreeEnergy" });
         if (free.basicTelegraphs) made.command({ t: "toggleBasicTelegraphs" });
+        const carry = rangeCarry.current;
+        rangeCarry.current = null;
+        if (carry) {
+          if (carry.lab !== made.state.training.lab) made.command({ t: "toggleLab" });
+          if (carry.dummyMoves) made.command({ t: "toggleDummyMove" });
+          if (carry.dummyAttacks) made.command({ t: "toggleDummyAttack" });
+        }
       }
       if (gameMode === "demo") startWarmup(made, champion);
       // Handle for Playwright smoke tests and console debugging.
@@ -584,7 +597,24 @@ export function App() {
           feel={feel}
           sparring={sparring}
           onSparring={(next) => {
+            rangeCarry.current = { dummyMoves: stats.dummyMoves, dummyAttacks: stats.dummyAttacks, lab: stats.lab };
             setSparring(next);
+            setStats(EMPTY_STATS);
+            nextRun();
+          }}
+          allyDummy={allyDummy}
+          onAllyDummy={(on) => {
+            rangeCarry.current = { dummyMoves: stats.dummyMoves, dummyAttacks: stats.dummyAttacks, lab: stats.lab };
+            setAllyDummy(on);
+            setStats(EMPTY_STATS);
+            nextRun();
+          }}
+          onChampion={(id) => {
+            if (!isChampionId(id) || id === champion) return;
+            rangeCarry.current = { dummyMoves: stats.dummyMoves, dummyAttacks: stats.dummyAttacks, lab: stats.lab };
+            // The menu's pick follows, so the menu opens on the champion last played.
+            setChampion(id);
+            online.setChampion(id);
             setStats(EMPTY_STATS);
             nextRun();
           }}

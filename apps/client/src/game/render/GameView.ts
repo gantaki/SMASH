@@ -1116,13 +1116,14 @@ export class GameView {
   /**
    * How see-through a champion that is drawn at all is (the fog hides it when it is out of sight): veiled, see-through
    * for its own side and a shimmer for an enemy close by; in its immaterial frames (ADR 0047), faded out over a blink's
-   * wind-up and see-through on a dash, for both sides. A leap shows its frames by being up in the air.
+   * wind-up, see-through on a dash and as it comes back after a blink with frames after it, for both sides. A leap shows
+   * its frames by being up in the air.
    */
   private veilLook(u: ChampionUnit): VeilLook {
     if (u.dead) return "none";
     const veil: VeilLook = !hasStatus(u, "veil") ? "none" : u.team === this.viewerTeam ? "ghost" : "shimmer";
     const phase = immaterialPhase(u);
-    const frames: VeilLook = phase === "windup" ? "gone" : phase === "travel" && !u.leap ? "ghost" : "none";
+    const frames: VeilLook = phase === "windup" ? "gone" : (phase === "travel" && !u.leap) || phase === "after" ? "ghost" : "none";
     return fainterLook(veil, frames);
   }
 

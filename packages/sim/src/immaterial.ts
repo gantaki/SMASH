@@ -26,13 +26,16 @@ function splitStep(c: CompanionUnit): { spec: ImmaterialSpec; time: number } | u
   return splitSteps.get(c.def);
 }
 
+/** What a unit's frames are cut from right now: an ability's phase, or (`after`) the time after a wind-up's way. */
+export type ImmaterialPhase = ImmaterialSpec["phase"] | "after";
+
 /**
  * The phase whose frames the unit is in right now, or null when it can be hit: `windup` (fading out over a blink's or
- * a switch's wind-up) or `travel` (a leap's arc, a dash, a slide). Only a champion has frames, and a double stepping
- * out of it; a leap a jump pad or an ally throws it into has none (it is no ability of its own), and neither has a
- * counter's vault.
+ * a switch's wind-up), `travel` (a leap's arc, a dash, a slide) or `after` (coming back after a blink with frames after
+ * it, ImmaterialSpec.after). Only a champion has frames, and a double stepping out of it; a leap a jump pad or an ally
+ * throws it into has none (it is no ability of its own), and neither has a counter's vault.
  */
-export function immaterialPhase(u: Unit): ImmaterialSpec["phase"] | null {
+export function immaterialPhase(u: Unit): ImmaterialPhase | null {
   if (u.dead || u.inside >= 0) return null;
   if (u.kind === "companion") {
     // A double stepping apart from its owner (the `double` command's `split`) has the owner's frames of that step:
@@ -47,8 +50,10 @@ export function immaterialPhase(u: Unit): ImmaterialSpec["phase"] | null {
     return !!spec && spec.phase === phase && inImmaterialFrames(spec, elapsed, total);
   };
   if (u.cast && framed(u.cast.slot, "windup", u.cast.total - u.cast.time, u.cast.total)) return "windup";
-  // A leap carries its own kind of ability only when it is one (a jump pad's, an ally's throw: `pad`).
-  if (u.leap && !u.leap.pad && abilityOf(u, u.leap.slot)?.kind === "leap" && framed(u.leap.slot, "travel", u.leap.t, u.leap.duration)) return "travel";
+  // A leap carries its own kind of ability only when it is one (a jump pad's, an ally's throw: `pad`), or a recoil
+  // thrown through the air (RecoilAbility.arc).
+  const flies = u.leap && !u.leap.pad ? abilityOf(u, u.leap.slot)?.kind : undefined;
+  if (u.leap && (flies === "leap" || flies === "recoil") && framed(u.leap.slot, "travel", u.leap.t, u.leap.duration)) return "travel";
   if (u.dash && framed(u.dash.slot, "travel", u.dash.total - u.dash.time, u.dash.total)) return "travel";
   if (u.scurry) {
     // Carried on through its companion's well (ScurryAbility.companionCarry), a slide has more time left than its
@@ -57,6 +62,9 @@ export function immaterialPhase(u: Unit): ImmaterialSpec["phase"] | null {
     const elapsed = S.carried ? S.total : S.total - S.time;
     if (framed(S.slot, "travel", elapsed, elapsed + S.time)) return "travel";
   }
+  // Coming back after a blink (ImmaterialSpec.after): its time is held on the champion, not on an action.
+  const back = u.reappear ? abilityOf(u, u.reappear.slot) : undefined;
+  if (back && immaterialOf(back)?.after) return "after";
   return null;
 }
 

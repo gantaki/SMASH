@@ -79,6 +79,8 @@ export interface HurtOptions {
   directed?: boolean;
   /** A directed blow that shoves (applyOnHit): a counter or a fake-out it meets is broken, and the blow lands whole. */
   pierces?: boolean;
+  /** A shot that went through a gate pair: its pull drags the target back through it (`pull`'s `via`). */
+  via?: PullVia;
   /**
    * It reaches a unit that is inside another (UnitBase.inside): what a Big Gulp does to those it holds, a blow passed
    * on to a rider. Anything else finds nobody there.
@@ -112,6 +114,7 @@ export function endMovement(ctx: Ctx, u: ChampionUnit): void {
   u.scurry = null;
   u.reel = null;
   u.recast = null;
+  u.reappear = null;
   // A line holding its own companion lets go (CompanionInteraction `fling`).
   u.yank = null;
   // A chain of swings is broken by it too (ConeAbility.combo).
@@ -420,6 +423,7 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.brace = null;
   u.fakeOut = null;
   u.mirrors = 0;
+  u.reappear = null;
   u.melt = null;
   u.perch = u.reel = u.recast = null;
   dropCarried(ctx, u);
@@ -704,19 +708,37 @@ export function knock(
   cancelCast(ctx, t);
 }
 
+/** The way through a gate pair a pull goes (Projectile.gate): into the ring at `enter`, out of the one at `exit`. */
+export interface PullVia {
+  enter: { x: number; z: number };
+  exit: { x: number; z: number };
+}
+
 /**
  * Yanks `t` toward the point, stopping `stopDistance` short of it. Pulls do not slam.
  * `source`: the champion who pulls (-1 when a champion pulls itself).
  * `anchor`: the one thing this pull does slam into (OnHit.pull.slamsIntoCompanion): the id of the puller's companion.
+ * `via`: the point is on the far side of a gate pair (the hook or the line went through it): the pull goes into the
+ * ring at `enter` first and on from `exit` once a portal has taken it (Forced.fold), the whole way in `duration`.
  */
-export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1, anchor = -1): void {
+export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1, anchor = -1, via?: PullVia): void {
   if (!movable(t)) return;
   clearGroundDash(ctx, t);
-  const dx = toX - t.x;
-  const dz = toZ - t.z;
+  const aimX = via ? via.enter.x : toX;
+  const aimZ = via ? via.enter.z : toZ;
+  const dx = aimX - t.x;
+  const dz = aimZ - t.z;
   const d = Math.hypot(dx, dz) || 1;
-  const go = Math.max(0, d - stopDistance);
-  t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, total: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
+  if (via) {
+    // The way to the ring, and from the other ring to the point less the stop: one pace over both.
+    const far = Math.hypot(toX - via.exit.x, toZ - via.exit.z);
+    const speed = Math.max(0, d + far - stopDistance) / duration;
+    if (speed <= 0) return;
+    t.forced = { vx: (dx / d) * speed, vz: (dz / d) * speed, time: d / speed, total: d / speed, kind: "pull", source, slamStun: 0, slamDamage: 0, fold: { x: toX, z: toZ, stop: stopDistance, speed } };
+  } else {
+    const go = Math.max(0, d - stopDistance);
+    t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, total: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
+  }
   if (anchor >= 0) {
     t.forced.anchor = anchor;
     t.forced.slamStun = rules.slam.stun;
@@ -846,7 +868,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const puller = creditOf(ctx.state, source ?? undefined);
     // The puller's own companion is the one thing a pull that asks for it slams into.
     const anchor = onHit.pull.slamsIntoCompanion && puller ? puller.companion : -1;
-    pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, puller?.id ?? -1, anchor);
+    pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, puller?.id ?? -1, anchor, opts.via);
   }
   if (onHit.knockback) {
     const dx = target.x - ox;

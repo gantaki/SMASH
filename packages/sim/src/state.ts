@@ -126,6 +126,12 @@ export interface Forced {
    * into it while it lies as cover, the body is slammed there.
    */
   anchor?: number;
+  /**
+   * A pull through a gate pair (a hook or a line that went through one: `pull`'s `via`): drawn first into the ring
+   * it has to enter, then, once a portal has taken it, on to (x, z), stopping `stop` short, at `speed` (surfaces.ts).
+   * If no portal takes it (the pair closed), it ends at that ring.
+   */
+  fold?: { x: number; z: number; stop: number; speed: number };
 }
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
@@ -331,6 +337,12 @@ export interface ChampionUnit extends UnitBase {
   fakeOut: { slot: AbilitySlot; time: number } | null;
   /** Seconds a hall of mirrors (MirrorsAbility) of this champion has left: meanwhile its `switch` comes back sooner. */
   mirrors: number;
+  /**
+   * Coming back from a way out with frames after it (ImmaterialSpec.after, ADR 0047): the slot of that way and the
+   * seconds left. Not there to be hit meanwhile (immaterial.ts). Starting another ability ends it, as does anything
+   * that takes the champion out of what it was doing (endMovement).
+   */
+  reappear: { slot: AbilitySlot; time: number } | null;
   /** Where the cursor was when the last ability was started (the press): what fixes its place then reads (MirrorsAbility). */
   castAt: Vec2;
   /** Round time of the last damage taken (training dummy regeneration). */
@@ -569,9 +581,18 @@ export interface Projectile {
    */
   salvo: number;
   barbed: number[];
-  /** Where the shot was fired from (the shooter's centre). A volley that shares its targets throws them away from here. */
+  /**
+   * Where the shot was fired from (the shooter's centre). A volley that shares its targets throws them away from here.
+   * Moved with the shot by a portal: the line it was fired along, seen through the gates it went through.
+   */
   ox: number;
   oz: number;
+  /**
+   * The middles of the first ring it went into and the last ring it came out of (a gate pair), or null: it went
+   * through none. What it pulls back to its shooter goes into `out`; its shooter, reeled to it, into `in` (`pull`'s
+   * `via`, Forced.fold).
+   */
+  gate: { in: Vec2; out: Vec2 } | null;
   /**
    * A shot that goes through what it hits (ProjectileSpec.pierce): its numbers, how many things it has gone through,
    * and which (unit and obstacle ids; -1 the orb), so that each is hit once.
@@ -987,9 +1008,10 @@ export interface MatchState {
   /**
    * `lab`: the mechanics lab layout is on (training only; always false in a match). `freeCooldowns`: every button but the
    * basic attack is ready again at the start of every tick (the basic attack keeps its cooldown and its drum);
-   * `freeEnergy`: the energy bar is always full.
+   * `freeEnergy`: the energy bar is always full. `dummyMoves`: the dummy strafes; `dummyAttacks`: it shoots at the
+   * player within its reach.
    */
-  training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number; lab: boolean; freeCooldowns: boolean; freeEnergy: boolean };
+  training: { dummyMoves: boolean; dummyAttacks: boolean; dummyDir: 1 | -1; dummyTime: number; lab: boolean; freeCooldowns: boolean; freeEnergy: boolean };
   nextId: number;
   rng: number;
 }
@@ -1081,6 +1103,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     riftTick: 0,
     fakeOut: null,
     mirrors: 0,
+    reappear: null,
     castAt: { x, z },
     lastHurtAt: -1e9,
     deadTime: 0,
@@ -1194,8 +1217,11 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
 export function createMatch(config: MatchConfig): MatchState {
   let id = 0;
   const nextId = () => ++id;
-  if (![2, 4, 6].includes(config.players.length)) throw new Error("A match needs two, four or six players");
-  if (config.mode === "training" && config.players.length !== 2) throw new Error("The training range is for two");
+  if (config.mode === "training") {
+    // The player and an opponent, and the range's ally dummy if it is asked for (slot 2: the player's team).
+    const ally = config.players[2];
+    if (config.players.length > 3 || config.players.length < 2 || (ally && ally.controller !== "dummy")) throw new Error("The training range is for two, and an ally dummy");
+  } else if (![2, 4, 6].includes(config.players.length)) throw new Error("A match needs two, four or six players");
   const units: Unit[] = [];
   const champs: ChampionUnit[] = [];
   config.players.forEach((setup, slot) => {
@@ -1260,13 +1286,16 @@ export function createMatch(config: MatchConfig): MatchState {
     domes: [],
     bots: config.players.map(() => newBotState()),
     stats: createStats({ units }),
-    training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
+    training: { dummyMoves: false, dummyAttacks: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
     nextId: id + 1,
     rng: config.seed >>> 0,
   };
   startRound(state);
   return state;
 }
+
+/** Where a dummy of the training range stands: the one across at its post, an ally dummy at its own. */
+export const dummyPost = (u: { team: Team }): { x: number; z: number } => (u.team === 1 ? training.dummy.spawn : training.dummy.allySpawn);
 
 /** Resets everything that does not carry over between rounds. */
 export function startRound(state: MatchState): void {
@@ -1286,16 +1315,18 @@ export function startRound(state: MatchState): void {
   state.shards = layoutShards(layoutIdOf(state)).map((def) => ({ id: state.nextId++, kind: def.kind, x: def.x, z: def.z, alive: false, nextAt: rules.shards.firstAt }));
   const all = champions(state);
   for (const u of all) {
-    const spawn = isTraining && u.controller === "dummy" ? training.dummy.spawn : spawnsOf(state)[u.team];
+    const spawn = isTraining && u.controller === "dummy" ? dummyPost(u) : spawnsOf(state)[u.team];
     // Team-mates stand side by side, across the way to the middle: along x where the teams start at +z and -z, along
     // z where they start at the two ends of a street.
-    const mates = all.filter((m) => m.team === u.team);
-    const offset = (mates.indexOf(u) - (mates.length - 1) / 2) * arena.spawnSpread;
+    // (A dummy of the range stands at its post, out of the line.)
+    const atPost = isTraining && u.controller === "dummy";
+    const mates = all.filter((m) => m.team === u.team && !(isTraining && m.controller === "dummy"));
+    const offset = atPost ? 0 : (mates.indexOf(u) - (mates.length - 1) / 2) * arena.spawnSpread;
     const along = Math.abs(spawn.x) > Math.abs(spawn.z);
     // Everyone looks at the middle (team 0 from +z toward -z on the arenas whose teams start across it; `|| 0`
     // keeps that facing exactly π, not the -π a negative zero would give).
     const facing = spawn.x === 0 && spawn.z === 0 ? (u.team === 0 ? Math.PI : 0) : Math.atan2(-spawn.x || 0, -spawn.z);
-    resetChampion(u, spawn.x + (along ? 0 : offset), spawn.z + (along ? offset : 0), isTraining && u.controller === "dummy" ? 0 : facing);
+    resetChampion(u, spawn.x + (along ? 0 : offset), spawn.z + (along ? offset : 0), atPost ? 0 : facing);
   }
   for (const u of state.units) {
     if (u.kind !== "companion") continue;

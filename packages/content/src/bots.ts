@@ -15,5 +15,7 @@ export const training: TrainingConfig = {
     strafeInterval: 1.4,
     strafeSpeed: 4.2,
     spawn: { x: 0, z: -4 },
+    // Between the player's spawn (0, 12) and the dummy, off to the side: clear of the lab's crates and its conveyor.
+    allySpawn: { x: 3, z: 6 },
   },
 };

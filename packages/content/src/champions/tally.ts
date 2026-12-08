@@ -7,12 +7,13 @@ const BRASS = "#d9b358";
 const POWDER = "#fff3c4";
 
 /**
- * The drum of her revolver: six rounds, under a second to reload, topped up when she has not fired for a moment.
+ * The drum of her revolver: six rounds, 1.2 s to reload, topped up when she has not fired for as long (never sooner:
+ * stopping one round short would beat emptying it).
  * It runs hotter as it empties: the first round out of a full drum is a tap, the last one is the shot to fear. 33 a
  * drum, a little less than six sixes; what changed is that every pip says something to both players. A fresh drum starts cold,
  * whatever filled it: the reload, a pause, or the Kickback.
  */
-const DRUM: MagazineSpec = { rounds: 6, reload: 0.8, idle: 1, damage: [3, 4, 5, 6, 7, 8] };
+const DRUM: MagazineSpec = { rounds: 6, reload: 1.2, idle: 1.2, damage: [3, 4, 5, 6, 7, 8] };
 
 /**
  * What her bullets do to her own Ticker: they knock it on along the shot, a meter and a half a bullet, without waking
@@ -60,11 +61,11 @@ export const tally: Champion = {
         kind: "projectile",
         id: "tally.sixShooter",
         name: "Six-Shooter",
-        description: "A drum of {6} bullets ({8.5 m}), each harder than the last: {3 damage} up to {8 damage}. Empty: [reload] {0.8 s}. Not firing for {1 s} refills it too, back to {3 damage}.",
+        description: "A drum of {6} bullets ({8.5 m}), each harder than the last: {3 damage} up to {8 damage}. Empty: [reload] {1.2 s}. Not firing for {1.2 s} refills it too, back to {3 damage}.",
         icon: "bullet",
-        // A shot every 0.18 s: the drum is out in about a second.
+        // A shot every 0.14 s: the drum is out in under a second.
         cooldown: 0.1,
-        castTime: 0.08,
+        castTime: 0.04,
         castMoveMultiplier: 0.2,
         ...BULLET,
         magazine: DRUM,
@@ -80,7 +81,7 @@ export const tally: Champion = {
         // A beat longer than a single shot: the whole drum is a blow worth seeing coming.
         castTime: 0.25,
         castMoveMultiplier: 0,
-        // The drum is full again 0.8 s later: without a timer of its own, every reload would be another blast.
+        // The drum is full again 1.2 s later: without a timer of its own, every reload would be another blast.
         exCooldown: 6,
         // One blast, however many bullets of it touch a target: it is a shove, not six hits. The more rounds were
         // left, the wider it is.
@@ -104,13 +105,13 @@ export const tally: Champion = {
       castMoveMultiplier: 0,
       speed: 48,
       range: 17,
-      radius: 0.25,
+      radius: 0.35,
       onHit: { damage: 28 },
       // Through two things and into a third: 28, 21, 14.
       pierce: { count: 2, damageLoss: 7 },
       // Her own mine in its way goes off at once: the rifle's long wind-up is all the warning that needs.
       throughCompanion: { kind: "detonate" },
-      visual: { core: POWDER, glow: PATINA, size: 0.07, heavy: true, shape: "bullet", length: 2.6 },
+      visual: { core: POWDER, glow: PATINA, size: 0.12, heavy: true, shape: "bullet", length: 3.6 },
       cratePush: 6,
       color: PATINA,
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
@@ -119,18 +120,20 @@ export const tally: Champion = {
     mobility: {
       kind: "recoil",
       id: "tally.kickback",
-      // Immaterial frames (ADR 0047): thrown back out of reach in the middle of the slide (the blast ahead is before it).
+      // Immaterial frames (ADR 0047): thrown back out of reach in the middle of the jump (the blast ahead is before it).
       immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Kickback",
-      description: "After a {0.2 s} wind-up, both barrels ahead ({3.5 m}): {8 damage}, *Knockback* {3 m}. She is thrown {5 m} back, *Immaterial* on the way; she reloads and a *Ticker* hit is kicked ahead.",
+      description: "After a {0.2 s} wind-up, both barrels ahead ({3.5 m}): {8 damage}, *Knockback* {3 m}. She jumps {7 m} back over walls, *Immaterial* in flight, and reloads; a *Ticker* hit flies ahead.",
       icon: "kickback",
       cooldown: 8,
       // A beat to read: the cone and her way back are drawn on the ground, and it can be interrupted.
       castTime: 0.2,
       castMoveMultiplier: 0.6,
       recovery: 0.1,
-      distance: 5,
-      duration: 0.25,
+      // Back through the air in an arc, over anything behind her, a tall wall included.
+      arc: true,
+      distance: 7,
+      duration: 0.4,
       cone: { range: 3.5, halfAngleDeg: 35, onHit: { damage: 8, knockback: { distance: 3, duration: 0.2 } } },
       cratePush: 8,
       reloads: true,
@@ -199,7 +202,8 @@ export const tally: Champion = {
       castMoveMultiplier: 0,
       speed: 34,
       range: 14,
-      radius: 0.3,
+      // Wide slugs: the owner's number.
+      radius: 0.5,
       // Three to pin, the fourth throws: one slam at the end, not four in a row against the same wall.
       burst: { count: 4, interval: 0.35, last: { damage: 20, knockback: { distance: 4, duration: 0.25 } } },
       onHit: { damage: 14, status: [{ id: "slow", amount: 0.5, duration: 1, fading: true }] },

@@ -69,6 +69,8 @@ const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter(
  * Jana (slot 0) at (0, 6) against `foe` at (0, 0), both human and standing still, on a bare floor (no obstacles, no
  * orb) unless `bare` is false.
  */
+const QUARTER = rules.energy.commandCost;
+
 function scene(foe = "grakk", bare = true, seed = 5): Scene {
   const players = [
     { champion: "feint", controller: "human" as const },
@@ -77,6 +79,8 @@ function scene(foe = "grakk", bare = true, seed = 5): Scene {
   const state = createMatch({ testGround: true, seed, mode: "duel", players });
   const inputs = players.map(() => emptyInput());
   const a = championOfTeam(state, 0);
+  // A quarter of the bar in every hand: these tests are about the kit, not the opening (a round starts empty).
+  for (const u of state.units) if (u.kind === "champion") u.energy = QUARTER;
   const s: Scene = {
     state,
     a,
@@ -130,7 +134,7 @@ describe("the Double (the `double` command)", () => {
     s.press(0, "companion", 30, 6);
     const summoned = s.run(TICK_DT);
     expect(s.pet.dead).toBe(false);
-    expect(s.a.energy).toBe(rules.energy.start - kit.companion!.energyCost!);
+    expect(s.a.energy).toBe(QUARTER - kit.companion!.energyCost!);
     expect(isDouble(s.state, s.pet)).toBe(true);
     expect(seemsChampion(s.state, s.pet)).toBe(true);
     // It comes out of her, not beside her.
@@ -470,7 +474,7 @@ describe("Fake Out", () => {
     place(s.b, 0, 6 - (cloud!.radius - 1));
     s.press(0, "q", 0, 0, true);
     s.run(TICK_DT);
-    expect(s.a.energy).toBe(rules.energy.start - rules.energy.exCost);
+    expect(s.a.energy).toBe(QUARTER - rules.energy.exCost);
     const ctx = ctxOf(s.state);
     expect(hurt(ctx, s.a, 20, s.b)).toBe(false);
     const blind = statusOf(s.b, "blind");

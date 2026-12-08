@@ -7,7 +7,7 @@ export const TALLY_CODES = {
   tally_six: { on: ["kit"], module: "tally/SixShooter.ts" },
   /** The rifle's heavy halo, a cooling line from the muzzle and a band of smoke along the whole path, thinner each pierce (Longshot.ts). */
   tally_longshot: { on: ["kit"], module: "tally/Longshot.ts" },
-  /** Smoke hanging in the cone, sparks, faint boot scuffs and dust along her slide, the drum full where she stops (Kickback.ts). */
+  /** Smoke hanging in the cone, sparks, dust where she leaves the floor and where she lands, a short skid there, the drum full where she lands (Kickback.ts). */
   tally_kickback: { on: ["kit"], module: "tally/Kickback.ts" },
   /** A spring of brass light round her, a turn a round fed, letting a turn go with a click every round of haste (Overwind.ts). */
   tally_overwind: { on: ["kit"], module: "tally/Overwind.ts" },

@@ -23,14 +23,14 @@ export const inImmaterialFrames = (spec: ImmaterialSpec, elapsed: number, total:
   elapsed >= spec.skipStart - 1e-9 && total - elapsed >= spec.skipEnd - 1e-9 && total - spec.skipStart - spec.skipEnd > 1e-9;
 
 /**
- * The longest the frames last, in seconds: the phase's full length less both ends. A shorter dash or slide (one aimed
- * closer) has less. For a blink or a switch the phase is its wind-up; for a command, the split's step of its
- * `companion` (the champion's).
+ * The longest the frames last, in seconds: the phase's full length less both ends, and the time after it (`after`). A
+ * shorter dash or slide (one aimed closer) has less. For a blink or a switch the phase is its wind-up; for a command,
+ * the split's step of its `companion` (the champion's).
  */
 export function immaterialTime(a: Ability, companion?: CompanionDef): number {
   const spec = immaterialOf(a);
   if (!spec) return 0;
   const split = a.kind === "companionCommand" && companion?.command.kind === "double" ? companion.command.split?.time : undefined;
   const phase = spec.phase === "windup" ? (a.castTime ?? 0) : "duration" in a ? a.duration : (split ?? 0);
-  return Math.max(0, phase - spec.skipStart - spec.skipEnd);
+  return Math.max(0, phase - spec.skipStart - spec.skipEnd) + (spec.after ?? 0);
 }

@@ -219,7 +219,7 @@ describe("immaterial frames (ADR 0047)", () => {
     expect(p!.z).toBeLessThan(1);
   });
 
-  it("cut a dash that only gets away (Gochu's scuttle, Tala's slide back), in its middle", () => {
+  it("cut a dash that only gets away (Gochu's scuttle, Tala's jump back), in its middle", () => {
     for (const [champ, a] of [["gochu", scuttle], ["tally", kickback]] as const) {
       const s = scene(champ, "pyra");
       const [u, foe] = s.units;
@@ -230,7 +230,8 @@ describe("immaterial frames (ADR 0047)", () => {
       let first: boolean | null = null;
       for (let i = 0; i < 60; i++) {
         s.run(TICK_DT);
-        if (u!.scurry) {
+        // (Tala's is thrown through the air: a leap.)
+        if (u!.scurry || u!.leap) {
           first ??= isImmaterial(u!);
           framed ||= immaterialPhase(u!) === "travel";
         }

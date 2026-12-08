@@ -4,7 +4,7 @@
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { describe, expect, it } from "vitest";
 import { feint, fold, gulp, haul, hush, latch, lune, rules, trill, wick, type AbilitySlot } from "@smash/content";
-import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, seenBy, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, gateOf, hasStatus, seenBy, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hurt, pull } from "./combat.ts";
@@ -642,5 +642,97 @@ describe("Gochu hidden in his jar (ADR 0059) meets another kit", () => {
     expect(go.inside).toBe(-1);
     expect(hasStatus(go, "stun")).toBe(true);
     expect(go.forced).toBeNull();
+  });
+});
+
+describe("a hook or a line through Senba's gate pair (an ally's or an enemy's alike)", () => {
+  const harpoon = haul.abilities.secondary!;
+  if (harpoon.kind !== "projectile" || !harpoon.onHit.pull) throw new Error("Rosmar's Harpoon is a hook that drags");
+  const dist = (p: { x: number; z: number }, q: { x: number; z: number }) => Math.hypot(p.x - q.x, p.z - q.z);
+
+  /** Senba (slot 0) at `b` sends the Crane to `a` and is put out of the way once it hangs: her ring at b, its at a. */
+  function gates(s: Scene, b: { x: number; z: number }, a: { x: number; z: number }) {
+    place(s.c[0]!, b.x, b.z);
+    s.c[0]!.energy = rules.energy.max;
+    s.press(0, "companion", a.x, a.z);
+    s.run(1.2);
+    const gate = gateOf(s.state, s.c[0]!.id)!;
+    expect(gate.open).toBe(true);
+    place(s.c[0]!, -3, 10);
+    return gate;
+  }
+
+  it("the Harpoon drags its catch back through the pair to Rosmar and stops short, not 12 m on through him", () => {
+    const s = scene("fold", "grakk", "haul", "cairn");
+    place(s.c[1]!, 0, -10);
+    place(s.c[3]!, -12, -8);
+    const gate = gates(s, { x: -6, z: 4.5 }, { x: 2, z: 4.5 });
+    place(s.c[2]!, -9, 4.5);
+    place(s.c[1]!, gate.a.x + 3, 4.5);
+    s.press(2, "secondary", gate.b.x, 4.5);
+    const ev = s.run(1.5);
+    expect(ev.some((e) => e.t === "portal" && e.unit === s.c[1]!.id)).toBe(true);
+    expect(s.c[2]!.x).toBeCloseTo(-9);
+    expect(dist(s.c[1]!, s.c[2]!)).toBeCloseTo(harpoon.onHit.pull!.stopDistance, 1);
+  });
+
+  it("the Harpoon's catch still goes back through the pair when Rosmar has stepped aside while it flew", () => {
+    const s = scene("fold", "grakk", "haul", "cairn");
+    place(s.c[1]!, 0, -10);
+    place(s.c[3]!, -12, -8);
+    const gate = gates(s, { x: -6, z: 4.5 }, { x: 2, z: 4.5 });
+    place(s.c[2]!, -9, 4.5);
+    place(s.c[1]!, gate.a.x + 3, 4.5);
+    s.press(2, "secondary", gate.b.x, 4.5);
+    // Thrown: he steps 2.5 m aside before it lands.
+    let ev: SimEvent[] = [];
+    for (let i = 0; i < 90 && !ev.some((e) => e.t === "projectileSpawn" && e.owner === s.c[2]!.id); i++) ev = s.run(TICK_DT);
+    place(s.c[2]!, -9, 7);
+    const after = s.run(1.5);
+    expect(after.some((e) => e.t === "portal" && e.unit === s.c[1]!.id)).toBe(true);
+    expect(dist(s.c[1]!, s.c[2]!)).toBeLessThan(harpoon.onHit.pull!.stopDistance + 1);
+  });
+
+  it("Dragline reels Atrax through the pair to the enemy past it and he lands short of him; the enemy is not run over", () => {
+    const s = scene("fold", "grakk", "latch", "cairn");
+    place(s.c[1]!, 0, -10);
+    place(s.c[3]!, -12, -8);
+    const gate = gates(s, { x: -6, z: 4.5 }, { x: 2, z: 4.5 });
+    place(s.c[2]!, -9, 4.5);
+    place(s.c[1]!, gate.a.x + 3, 4.5);
+    const at = { x: s.c[1]!.x, z: s.c[1]!.z };
+    s.press(2, "secondary", gate.b.x, 4.5);
+    const ev = s.run(1.5);
+    expect(ev.some((e) => e.t === "portal" && e.unit === s.c[2]!.id)).toBe(true);
+    expect(s.c[2]!.x).toBeLessThan(at.x);
+    expect(dist(s.c[2]!, at)).toBeLessThan(dragline.tether!.stopDistance + 0.3);
+    expect(dist(s.c[1]!, at)).toBeLessThan(0.3);
+  });
+
+  it("Dragline through the pair to a wall perches him on it; the Crane killed while he is reeled, he lands at her ring", () => {
+    // Along z = 2.5, clear of the crates at (±4, 0): her ring at x = -5, the Crane's at x = 2, the concrete wall at x = 8.
+    const s = scene("fold", "grakk", "latch", "cairn");
+    place(s.c[1]!, 0, -10);
+    place(s.c[3]!, -12, -8);
+    const gate = gates(s, { x: -5, z: 2.5 }, { x: 2, z: 2.5 });
+    place(s.c[2]!, -7, 2.5);
+    s.press(2, "secondary", gate.b.x, 2.5);
+    s.run(1.5);
+    expect(hasStatus(s.c[2]!, "perch")).toBe(true);
+    expect(s.c[2]!.x).toBeGreaterThan(WALL_X - 1.5);
+    // Again, and the Crane is killed the moment the line sticks.
+    const t = scene("fold", "grakk", "latch", "cairn");
+    place(t.c[1]!, 0, -10);
+    place(t.c[3]!, -12, -8);
+    const pair = gates(t, { x: -5, z: 2.5 }, { x: 2, z: 2.5 });
+    place(t.c[2]!, -7, 2.5);
+    t.press(2, "secondary", pair.b.x, 2.5);
+    let ev: SimEvent[] = [];
+    for (let i = 0; i < 90 && !ev.some((e) => e.t === "tether"); i++) ev = t.run(TICK_DT);
+    hurt(ctxOf(t.state), companionOf(t.state, t.c[0]!)!, 1000, t.c[1]!);
+    t.run(1);
+    expect(gateOf(t.state, t.c[0]!.id)).toBeUndefined();
+    expect(hasStatus(t.c[2]!, "perch")).toBe(false);
+    expect(dist(t.c[2]!, pair.b)).toBeLessThan(1);
   });
 });

@@ -44,7 +44,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `hover` | Off the ground (status `hover`): no shove, pull or drag; passes over crates, wood and erupting rifts; cannot attack or cast. Tall walls, the orb and the arena wall still stop it. | None | `duration`, `moveMultiplier` | Flight |
 | `gravityWell` | A circle `distance` ahead: enemy shots that enter are swallowed. Moves nobody. `returns`: as it closes, each swallowed shot flies back the way it came, from where it went in, as the caster's, with a fresh range. | None (it opens at once) | `radius`, `duration` | Pleat, Return to Sender |
 | `scurry` | A fast ground dash that slips past champions. `trail`: zones left on the way. `shoves`: it shoves enemies and the orb aside instead, and sends crates off; neither stops it. `held`: the cursor gives the way, and it slides while the key is held. | None | `minRange`, `maxRange`, `duration`, `companionCarry` | Side Scuttle, Belly Slide |
-| `recoil` | A cone toward the aim, and the caster is thrown `distance` back along the ground: it stops at anything solid and slips past champions. A mobility: a root or a ground forbids it. `reloads`: the drum is full again. `kicksCompanion`: its mine in the cone is kicked on. | The cone and the way back | `duration`, `cone` | Kickback |
+| `recoil` | A cone toward the aim, and the caster is thrown `distance` back along the ground: it stops at anything solid and slips past champions; with `arc`, through the air instead, as a leap flies, over anything, a tall wall included (no blow where it lands). A mobility: a root or a ground forbids it. `reloads`: the drum is full again. `kicksCompanion`: its mine in the cone is kicked on. | The cone and the way back | `duration`, `cone` | Kickback |
 | `roll` | Spins on the spot for `windup`, then rolls to the aim point as it is then; the cooldown is paid at the press. The first enemy in the way takes `onHit`, thrown on, and the roll ends. Under `guard` throughout; a stun or a shove ends it. `launchCompanion`: rolling into its companion lying as cover sends it on ahead. | The path, following the cursor | `minRange`, `maxRange`, `duration` | Tumble |
 | `bristle` | A stance with a side: a direct hit from inside the arc takes `reduction` less off and is answered with a volley, once per `interval`. Ground strikes, burns, zones and slams are not turned. No attack or cast; walks and turns slowly; C drops it. | The guarded arc, thinning out | `duration`, `moveMultiplier`, `halfAngleDeg`, `turnRateDeg`, `retaliate` | Bristle, Barbed Bristle |
 | `buff` | Statuses on the caster and allies within `radius`, after a `cleanse` if set. `spendsMagazine`: every round left is spent, each status lasting `perRound` seconds a round. A buff may block its caster's buttons only as a priced ultimate (`PRICED_BUFFS` in `content.test.ts`). | None | `status` | Overwind, Allegro, Blubber, Frenzy |
@@ -355,13 +355,17 @@ still lands. It is not a status: it is read off the action in progress.
 - **The ends can be hit.** The frames are a phase less a moment at each end (`immaterial: { phase, skipStart, skipEnd }`
   on the ability): `travel`, the way itself less its take-off and landing; `windup`, for a way that takes no time, the
   wind-up less its first moment, over which the champion fades out (a stun in that first moment still stops a blink).
+  A wind-up's way can also run on for a moment after the arrival (`after`), while the champion comes back: starting
+  another ability ends that at once.
 - **Now** (seconds immaterial, from the data): Grakk's Leap 0.35, Chanchu's Belly Flop 0.35, Atrax's Pounce 0.24 (each
-  of its two leaps), Trill's Flutter 0.3; Pyra's Blink, Phalena's Flit and Senba's Slip 0.15 of their 0.2 s wind-up,
-  Jana's Switch 0.1 of its 0.15 s; Jana's Double's split 0.16; Gochu's Side Scuttle up to 0.18; Tala's Kickback 0.15
-  of the slide back (the blast ahead comes before it).
+  of its two leaps), Trill's Flutter 0.3; Pyra's Blink and Phalena's Flit 0.15 of their 0.2 s wind-up; Senba's Slip
+  0.6, the owner's exception (8 December 2026): its whole 0.3 s wind-up from the press and 0.3 s after she arrives;
+  Jana's Switch 0.1 of its 0.15 s; Jana's Double's split 0.16; Gochu's Side Scuttle up to 0.18; Tala's Kickback 0.3
+  of the jump back (the blast ahead comes before it).
 - **Said and shown**: the description says `*Immaterial*` (Russian `*бесплотен*`, `*бесплотна*`), and
   `content.test.ts` holds the word and the data together. The model fades out over a blink's wind-up and is
-  see-through on a dash, for both sides; a leap is up in the air, which says it. A doom outlived goes out as a thread
+  see-through on a dash and while it comes back after a blink (`after`), for both sides; no status, no tag over the
+  head; a leap is up in the air, which says it. A doom outlived goes out as a thread
   of smoke.
 - **Which kinds can have them**: blink, switch, leap, dash, scurry, recoil, and a command's split
   (`IMMATERIAL_PHASES` in `packages/content/src/immaterial.ts`). How code that hits or hurts follows them is in

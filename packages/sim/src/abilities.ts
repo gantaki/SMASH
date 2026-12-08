@@ -7,6 +7,7 @@ import {
   arena,
   botDifficulty,
   getChampion,
+  immaterialOf,
   rules,
   type Ability,
   type AbilityKind,
@@ -355,6 +356,8 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (a.kind === "effigy" && !effigyVictim(ctx.state, u, a)) return false;
   // Jinxed (status `jinx`): the ability it would start now is lost instead, and the press is spent. Not a basic attack.
   if (jinxFizzle(ctx, u, slot, a.id)) return true;
+  // Acting again, she is back at once: frames after a way out are for getting away, not for a free blow (ADR 0047).
+  u.reappear = null;
   // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
   u.ex = u.ex.filter((s) => s !== slot);
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
@@ -446,6 +449,9 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   // Before the behaviour: a shield that comes with a nova is already up if the nova runs into a counter.
   applyStatuses(ctx, u, a.self, { source: u, slot });
   (behaviors[a.kind] as Behavior<AbilityKind>)(ctx, u, a, slot);
+  // A wind-up's way is made (a blink, a switch): frames after it, if it has some, while the champion comes back.
+  const spec = immaterialOf(a);
+  if (spec?.phase === "windup" && spec.after && !u.dead && u.inside < 0) u.reappear = { slot, time: spec.after };
 }
 
 /**
@@ -922,7 +928,15 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       u.ammoIdle = 0;
       removeStatus(ctx, u, "reload", "consumed");
     }
-    // Then thrown back the other way along the ground, as a scurry runs (it shares its motion and its stop at solid things).
+    // Then thrown back the other way: through the air, as a leap flies, over whatever stands behind her (RecoilAbility.arc),
+    if (a.arc) {
+      const back = reach(ctx.state, u, { x: u.x - aim.x * a.distance, z: u.z - aim.z * a.distance }, a.distance);
+      const p = resolveSolid(ctx.state, back.x, back.z, u.radius);
+      u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration };
+      u.mvx = u.mvz = 0;
+      return;
+    }
+    // or along the ground, as a scurry runs (it shares its motion and its stop at solid things).
     const speed = a.distance / a.duration;
     u.scurry = { slot, vx: -aim.x * speed, vz: -aim.z * speed, time: a.duration, total: a.duration, dropped: 0 };
     u.mvx = u.mvz = 0;

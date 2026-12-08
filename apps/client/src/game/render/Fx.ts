@@ -639,7 +639,8 @@ export class Fx {
       group.add(base, fill);
       progress = fill;
     } else if (a.kind === "recoil") {
-      // The blast in front, and behind the caster the way it will be thrown, as wide as it is, to where it comes to rest.
+      // The blast in front, and behind the caster the way it will be thrown (along the ground, or over it in an arc:
+      // RecoilAbility.arc), as wide as it is, to where it comes to rest.
       const half = a.cone.halfAngleDeg * DEG;
       const base = new THREE.Mesh(sector(half), basic(team, 0.22));
       base.scale.setScalar(a.cone.range);

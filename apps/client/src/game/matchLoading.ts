@@ -37,20 +37,23 @@ export interface MatchPlayers {
   others: readonly string[];
   difficulty: BotDifficulty;
   sparring?: { champion: string; difficulty: BotDifficulty };
+  /** Training: a dummy on the player's side too (slot 2). */
+  allyDummy?: boolean;
   /** Online: the champions by slot, and the viewer's slot. */
   online?: { champions: readonly string[]; localSlot: number };
 }
 
 /**
  * Who plays an offline match, by slot. Slots alternate teams: the player, an opponent (the range's dummy or sparring
- * bot), then, in a 2v2 or a 3v3, the player's bot allies and the other bots in turn.
+ * bot), then, in a 2v2 or a 3v3, the player's bot allies and the other bots in turn; on the range, the ally dummy.
  */
 export function offlinePlayers(o: MatchPlayers): PlayerSetup[] {
   const bot = (champion: string): PlayerSetup => ({ champion, controller: "bot", difficulty: o.difficulty });
   const other = (i: number) => o.others[i % Math.max(1, o.others.length)] ?? o.champion;
   const me: PlayerSetup = { champion: o.champion, controller: o.mode === "demo" ? "bot" : "human", difficulty: o.difficulty };
   if (o.mode === "training") {
-    return [me, o.sparring ? { champion: o.sparring.champion, controller: "bot", difficulty: o.sparring.difficulty } : { champion: "dummy", controller: "dummy" }];
+    const dummy: PlayerSetup = { champion: "dummy", controller: "dummy" };
+    return [me, o.sparring ? { champion: o.sparring.champion, controller: "bot", difficulty: o.sparring.difficulty } : dummy, ...(o.allyDummy ? [dummy] : [])];
   }
   const seats = 2 * (o.mode === "bots" ? (o.teamSize ?? 1) : 1);
   return [me, ...Array.from({ length: seats - 1 }, (_, i) => bot(other(i)))];

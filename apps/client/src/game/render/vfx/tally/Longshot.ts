@@ -11,9 +11,9 @@ import type { Shots } from "./shots.ts";
 /** The rifle's muzzle, metres along the aim (its Spine flash's offset). */
 const MUZZLE = 1.1;
 /** The halo's width and gain at full strength; the cooling line's gain. */
-const HALO = { width: 0.2, gain: 1.2, burn: 0.55 };
+const HALO = { width: 0.34, gain: 1.3, burn: 0.55 };
 /** Its smoke band: opacity, widths, rise, seconds. */
-const SMOKE = { op: 0.42, w0: 0.14, w1: 0.9, rise: 0.6, life: 1.4 };
+const SMOKE = { op: 0.42, w0: 0.24, w1: 1.3, rise: 0.6, life: 1.4 };
 
 export class Longshot {
   constructor(
@@ -32,6 +32,6 @@ export class Longshot {
   fly(p: Projectile, x: number, z: number, dx: number, dz: number, t: Tones): void {
     // What it still carries: each thing it went through took `damageLoss` off it.
     const k = p.pierce && p.onHit.damage > 0 ? Math.max(0.25, (p.onHit.damage - p.pierced * p.pierce.damageLoss) / p.onHit.damage) : 1;
-    this.shots.fly(p, x, z, dx, dz, t, { pal: "patina", width: HALO.width, gain: HALO.gain, len: p.visual.length ?? 2.6, smoke: SMOKE.op, w0: SMOKE.w0, w1: SMOKE.w1, rise: SMOKE.rise, life: SMOKE.life, burn: HALO.burn }, k);
+    this.shots.fly(p, x, z, dx, dz, t, { pal: "patina", width: HALO.width, gain: HALO.gain, len: p.visual.length ?? 3.6, smoke: SMOKE.op, w0: SMOKE.w0, w1: SMOKE.w1, rise: SMOKE.rise, life: SMOKE.life, burn: HALO.burn }, k);
   }
 }
