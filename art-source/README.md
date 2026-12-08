@@ -8,5 +8,8 @@ Inputs for generated game assets. Not served and not part of the build (`assets/
 - `characters/<id>/tripo/<id>_tripo.glb`: a body generated and rigged in Tripo (Mixamo preset; git-ignored). Its rig,
   carried-over clips and hand-keyed clips are built by `tripo_rig.py`, `retarget_clips.py` and `key_clips.py`: the steps
   and commands are in `docs/MODELS.md`.
+- `props/<id>/reference_*.png`: references for a prop made in Tripo (image to model), with the `prompt.txt` they were
+  drawn from (`/v1/images/edits`, Trill's `views/fork/front.png` as the style guide). `props/powder_barrel/`: the
+  powder barrel, two marks to choose from (a flame, a burst).
 - `magic_orb.glb`: the arena orb's source mesh (git-ignored). Turn it into the game model with
   `blender -b --factory-startup --python tools/blender/prop_import.py -- art-source/magic_orb.glb assets/props/orb.glb 1 8000 512`.
