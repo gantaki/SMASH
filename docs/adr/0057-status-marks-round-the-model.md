@@ -37,7 +37,8 @@ the game (three styles, up to four icons and "+N"): too noisy, dropped as well.
    floor (frost, vines, a whirl, cracks, streaks, a ring), at the head stars for a stun and Zs for a sleep, on the
    body embers (a burn only). One status in each place, by the tag's own order
    (rank, then the table's order). A shell round the body for a protection (an immunity, a guard, a parry, a shield,
-   a bubble). Colours are always the status's own. A status drawn in its own way is listed in `BY_HAND`;
+   a bubble); a champion whose kit draws its own shield or guard (Flame Shield, Blubber) gets no shell for one it put
+   on itself, but does for one an ally gave it. Colours are always the status's own. A status drawn in its own way is listed in `BY_HAND`;
    every other status at the head is said by the tag alone, `TAG_ONLY`. `statusLooks.test.ts` holds every status to
    exactly one of the three.
 2. **Nothing is drawn on the model.** No status changes a champion's materials: no bands, no rim, no paling. The one

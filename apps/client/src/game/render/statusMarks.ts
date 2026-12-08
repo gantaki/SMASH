@@ -34,10 +34,13 @@ const SHELL_Y = 1.2;
  */
 const GLYPH_ABOVE = 0.12;
 const GLYPH_RING = 0.62;
-const GLYPH_SIZE: Record<Glyph, number> = { star: 0.6, z: 0.5 };
+const GLYPH_SIZE: Record<Glyph, number> = { star: 0.6, z: 0.95 };
+/** Signs drawn in their own colours on the sheet (the sprite does not tint them). */
+const GLYPH_BAKED: Record<Glyph, boolean> = { star: false, z: true };
 /** Stars circle (radians a second); Zs rise (rises a second). */
 const GLYPH_SPIN = 3.6;
 const GLYPH_RISE = 0.55;
+const WHITE = new THREE.Color(1, 1, 1);
 /** Embers off a burning body: a second, their colours. */
 const EMBER_RATE = 34;
 export const EMBER_A = "#ffb24d";
@@ -95,13 +98,12 @@ const SHELL_VERT = /* glsl */ `varying vec3 vN,vV,vL; void main(){ vL=position; 
 const SHELL_FRAG = /* glsl */ `uniform float uA,uKind,uT; uniform vec3 uC; varying vec3 vN,vV,vL;
 float hexD(vec2 p){ p=abs(p); return max(dot(p,normalize(vec2(1.0,1.732))),p.x); }
 void main(){ float ndv=abs(dot(normalize(vN),normalize(vV))); float f=pow(1.0-ndv,2.2);
-  vec3 col=uC*(f*0.95+0.04);
-  if(uKind>1.5){ vec2 hp=vec2(atan(vL.x,vL.z)*2.6,vL.y*3.2); vec2 rr=vec2(1.0,1.732); vec2 hh=rr*0.5;
+  float al=f*0.95+0.04+0.06*(0.6+0.4*f); float e=0.0;
+  if(uKind>1.5){ // a guard: cells of light all over the shell, plain enough to read on a dark model from above
+    vec2 hp=vec2(atan(vL.x,vL.z)*2.6,vL.y*3.2); vec2 rr=vec2(1.0,1.732); vec2 hh=rr*0.5;
     vec2 a1=mod(hp,rr)-hh, b1=mod(hp-hh,rr)-hh; vec2 g=dot(a1,a1)<dot(b1,b1)?a1:b1;
-    float e=smoothstep(0.42,0.48,hexD(g)); col=uC*(f*0.75+e*(0.18+0.55*f)+0.015); }
-  else { col+=uC*0.06*(0.6+0.4*f); }
-  float al=clamp(max(max(col.r,col.g),col.b)/max(max(max(uC.r,uC.g),uC.b),0.001),0.0,1.0);
-  gl_FragColor=vec4(mix(uC,vec3(1.0),0.25*f),al*uA*(0.92+0.08*sin(uT*2.0)));
+    e=smoothstep(0.42,0.47,hexD(g))*(1.0-smoothstep(0.55,0.85,vL.y)); al=f*0.9+e*(0.32+0.4*f)+0.05; }
+  gl_FragColor=vec4(mix(uC,vec3(1.0),0.25*f+0.4*e),clamp(al,0.0,1.0)*uA*(0.92+0.08*sin(uT*2.0)));
   #include <colorspace_fragment>
 }`;
 
@@ -137,11 +139,21 @@ function glyphSheet(): Record<Glyph, THREE.Texture> {
       g.closePath();
       g.fill();
     },
+    // A sleep's Z is drawn in its own colours, not tinted: a white core in a glow of the sleep's blue, which reads on
+    // the sand and on a dark model alike (a tinted Z of that deep blue was lost on both).
     z: () => {
-      glow(56);
-      g.font = "900 78px Rubik, Arial Black, sans-serif";
+      g.font = "900 84px Rubik, Arial Black, sans-serif";
       g.textAlign = "center";
       g.textBaseline = "middle";
+      g.shadowColor = STATUSES.sleep.color;
+      g.lineWidth = 10;
+      g.strokeStyle = STATUSES.sleep.color;
+      for (const blur of [26, 12]) {
+        g.shadowBlur = blur;
+        g.strokeText("Z", 0, 4);
+      }
+      g.shadowBlur = 0;
+      g.fillStyle = "#fff";
       g.fillText("Z", 0, 4);
     },
   };
@@ -150,6 +162,10 @@ function glyphSheet(): Record<Glyph, THREE.Texture> {
     g.translate(cell * (i % SHEET_COLS) + cell / 2, cell * Math.floor(i / SHEET_COLS) + cell / 2);
     g.fillStyle = g.strokeStyle = "#fff";
     g.lineCap = g.lineJoin = "round";
+    // Nothing a sign draws (a glow) spills into its neighbour's cell.
+    g.beginPath();
+    g.rect(-cell / 2 + 1, -cell / 2 + 1, cell - 2, cell - 2);
+    g.clip();
     draw[id]();
     g.restore();
   });
@@ -327,14 +343,15 @@ export class StatusMarks {
       if (!s.visible || !glyph || !head.id) return;
       const m = s.material;
       if (m.map !== tex) m.map = tex;
-      m.color.set(STATUSES[head.id].color);
+      if (GLYPH_BAKED[glyph]) m.color.copy(WHITE);
+      else m.color.set(STATUSES[head.id].color);
       m.opacity = head.k * f.opacity;
       const size = GLYPH_SIZE[glyph];
       if (glyph === "z") {
-        // Rising off the head one after another, beside it, growing and fading.
+        // Rising off the head one after another, out to its side (off the model, over the floor), growing and fading.
         const k = (f.time * GLYPH_RISE + i / n) % 1;
-        s.position.set(0.3 + k * 0.45, H - 0.25 + k * 0.4, 0.25);
-        m.opacity *= Math.sin(k * Math.PI);
+        s.position.set(0.45 + k * 0.55, H - 0.1 + k * 0.5, 0);
+        m.opacity *= Math.min(1, 1.8 * Math.sin(k * Math.PI));
         s.scale.setScalar(size * (0.8 + k * 0.55));
       } else {
         const a = f.time * GLYPH_SPIN + (i / n) * Math.PI * 2;

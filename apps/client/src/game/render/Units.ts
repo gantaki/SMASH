@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { STATUSES, getChampion, lanternMoth, moon, votive, type Ability, type AbilitySlot, type Champion } from "@smash/content";
+import { getChampion, lanternMoth, moon, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
@@ -1940,12 +1940,14 @@ export class ChampionView {
     // Its statuses round the model (statusLooks.ts). A shield or a guard its own code effect draws (Flame Shield's shell
     // of heat, Blubber's water) gets no shell on top; a puddle none either (its tag says IMMUNE, and there is nothing
     // standing to guard). A brace is an immunity, a feint a parry, though no status says so.
+    // Its own kit draws only what it put on itself: a guard an ally gave it still gets its shell.
+    const ownStatus = (id: StatusId): boolean => statusOf(u, id)?.source === u.id;
     this.marks.update(u, {
       time,
       dt,
       lift: u.leap ? 0 : this.height,
       opacity: VEIL_OPACITY[this.veilLook],
-      shellOk: (id) => !(id === "shield" && this.shieldDrawn) && !(id === "guard" && this.guardDrawn) && !(id === "invulnerable" && u.melt),
+      shellOk: (id) => !(id === "shield" && this.shieldDrawn && ownStatus(id)) && !(id === "guard" && this.guardDrawn && ownStatus(id)) && !(id === "invulnerable" && u.melt),
       shellExtra: u.brace && !u.melt ? "invulnerable" : u.fakeOut ? "counter" : undefined,
       off: u.dead,
     });
