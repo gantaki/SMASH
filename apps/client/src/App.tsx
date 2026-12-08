@@ -112,6 +112,8 @@ export function App() {
   const [kit, setKit] = useState<KitPatch>({});
   // The range's opponent: the dummy (null) or a bot to spar with. Kept like the tuning; changing it restarts the range.
   const [sparring, setSparring] = useState<{ champion: string; difficulty: BotDifficulty } | null>(null);
+  // The range's ally dummy, on or off: kept like the opponent; changing it restarts the range.
+  const [allyDummy, setAllyDummy] = useState(false);
   // The range's free buttons and energy, as last switched: the next training match starts with them the same way.
   const freeRange = useRef({ freeCooldowns: false, freeEnergy: false, basicTelegraphs: false });
   // What the range had switched on when it was restarted from its own panel (another champion, another opponent): the
@@ -331,6 +333,7 @@ export function App() {
       others,
       difficulty,
       sparring: sparring ?? undefined,
+      allyDummy: gameMode === "training" && allyDummy,
       online: active ?? undefined,
     };
     const build = (): Game => new Game({
@@ -596,6 +599,13 @@ export function App() {
           onSparring={(next) => {
             rangeCarry.current = { dummyMoves: stats.dummyMoves, dummyAttacks: stats.dummyAttacks, lab: stats.lab };
             setSparring(next);
+            setStats(EMPTY_STATS);
+            nextRun();
+          }}
+          allyDummy={allyDummy}
+          onAllyDummy={(on) => {
+            rangeCarry.current = { dummyMoves: stats.dummyMoves, dummyAttacks: stats.dummyAttacks, lab: stats.lab };
+            setAllyDummy(on);
             setStats(EMPTY_STATS);
             nextRun();
           }}

@@ -1191,8 +1191,11 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
 export function createMatch(config: MatchConfig): MatchState {
   let id = 0;
   const nextId = () => ++id;
-  if (![2, 4, 6].includes(config.players.length)) throw new Error("A match needs two, four or six players");
-  if (config.mode === "training" && config.players.length !== 2) throw new Error("The training range is for two");
+  if (config.mode === "training") {
+    // The player and an opponent, and the range's ally dummy if it is asked for (slot 2: the player's team).
+    const ally = config.players[2];
+    if (config.players.length > 3 || config.players.length < 2 || (ally && ally.controller !== "dummy")) throw new Error("The training range is for two, and an ally dummy");
+  } else if (![2, 4, 6].includes(config.players.length)) throw new Error("A match needs two, four or six players");
   const units: Unit[] = [];
   const champs: ChampionUnit[] = [];
   config.players.forEach((setup, slot) => {
@@ -1265,6 +1268,9 @@ export function createMatch(config: MatchConfig): MatchState {
   return state;
 }
 
+/** Where a dummy of the training range stands: the one across at its post, an ally dummy at its own. */
+export const dummyPost = (u: { team: Team }): { x: number; z: number } => (u.team === 1 ? training.dummy.spawn : training.dummy.allySpawn);
+
 /** Resets everything that does not carry over between rounds. */
 export function startRound(state: MatchState): void {
   const isTraining = state.config.mode === "training";
@@ -1283,16 +1289,18 @@ export function startRound(state: MatchState): void {
   state.shards = layoutShards(layoutIdOf(state)).map((def) => ({ id: state.nextId++, kind: def.kind, x: def.x, z: def.z, alive: false, nextAt: rules.shards.firstAt }));
   const all = champions(state);
   for (const u of all) {
-    const spawn = isTraining && u.controller === "dummy" ? training.dummy.spawn : spawnsOf(state)[u.team];
+    const spawn = isTraining && u.controller === "dummy" ? dummyPost(u) : spawnsOf(state)[u.team];
     // Team-mates stand side by side, across the way to the middle: along x where the teams start at +z and -z, along
     // z where they start at the two ends of a street.
-    const mates = all.filter((m) => m.team === u.team);
-    const offset = (mates.indexOf(u) - (mates.length - 1) / 2) * arena.spawnSpread;
+    // (A dummy of the range stands at its post, out of the line.)
+    const atPost = isTraining && u.controller === "dummy";
+    const mates = all.filter((m) => m.team === u.team && !(isTraining && m.controller === "dummy"));
+    const offset = atPost ? 0 : (mates.indexOf(u) - (mates.length - 1) / 2) * arena.spawnSpread;
     const along = Math.abs(spawn.x) > Math.abs(spawn.z);
     // Everyone looks at the middle (team 0 from +z toward -z on the arenas whose teams start across it; `|| 0`
     // keeps that facing exactly π, not the -π a negative zero would give).
     const facing = spawn.x === 0 && spawn.z === 0 ? (u.team === 0 ? Math.PI : 0) : Math.atan2(-spawn.x || 0, -spawn.z);
-    resetChampion(u, spawn.x + (along ? 0 : offset), spawn.z + (along ? offset : 0), isTraining && u.controller === "dummy" ? 0 : facing);
+    resetChampion(u, spawn.x + (along ? 0 : offset), spawn.z + (along ? offset : 0), atPost ? 0 : facing);
   }
   for (const u of state.units) {
     if (u.kind !== "companion") continue;

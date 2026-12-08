@@ -2560,6 +2560,66 @@ describe("training mode", () => {
     expect(s.state.training.dummyAttacks).toBe(false);
   });
 
+  it("an ally dummy stands on the player's side: the player's shots pass it, the dummy across leaves it alone", () => {
+    const state = createMatch({
+      testGround: true,
+      seed: 7,
+      mode: "training",
+      players: [
+        { champion: "pyra", controller: "human" },
+        { champion: "dummy", controller: "dummy" },
+        { champion: "dummy", controller: "dummy" },
+      ],
+    });
+    const [me, foe, ally] = [0, 1, 2].map((slot) => championOfSlot(state, slot));
+    expect(ally!.team).toBe(me!.team);
+    expect(foe!.team).not.toBe(me!.team);
+    expect([ally!.x, ally!.z]).toEqual([training.dummy.allySpawn.x, training.dummy.allySpawn.z]);
+    expect([foe!.x, foe!.z]).toEqual([training.dummy.spawn.x, training.dummy.spawn.z]);
+    const input = emptyInput();
+    const run = (seconds: number) => {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) {
+        out.push(...step(state, [input, null, null]));
+        input.press = [];
+      }
+      return out;
+    };
+    // A clear lane north of the test ground's crates: the player, the ally in the way, the dummy across.
+    place(me!, 6, 4);
+    place(ally!, 1, 4);
+    place(foe!, -4, 4);
+    input.aim = { x: -4, z: 4 };
+    input.press = ["primary"];
+    const hits = of(run(1), "damage").filter((e) => e.source === me!.id);
+    expect(hits.some((e) => e.target === foe!.id)).toBe(true);
+    expect(hits.some((e) => e.target === ally!.id)).toBe(false);
+    // Shooting on, the player out of the dummy's reach: nobody shoots, though the ally stands in it.
+    trainingCommand(state, { t: "toggleDummyAttack" });
+    place(me!, 13, 4);
+    expect(of(run(3), "castStart")).toHaveLength(0);
+    // It heals back up and stands up at its post, like the dummy across.
+    ally!.hp = 1;
+    ally!.lastHurtAt = state.roundTime;
+    run(training.dummy.regenDelay + 0.2);
+    expect(ally!.hp).toBe(ally!.maxHp);
+    ally!.dead = true;
+    ally!.deadTime = 0;
+    run(training.respawn + 0.2);
+    expect(ally!.dead).toBe(false);
+    expect(Math.hypot(ally!.x - training.dummy.allySpawn.x, ally!.z - training.dummy.allySpawn.z)).toBeLessThan(0.5);
+  });
+
+  it("the range takes an ally dummy and nothing else as a third", () => {
+    const two = [
+      { champion: "pyra", controller: "human" as const },
+      { champion: "dummy", controller: "dummy" as const },
+    ];
+    expect(() => createMatch({ testGround: true, seed: 1, mode: "training", players: [...two, { champion: "grakk", controller: "bot" }] })).toThrow();
+    expect(() => createMatch({ testGround: true, seed: 1, mode: "training", players: [...two, two[1]!, two[1]!] })).toThrow();
+    expect(() => createMatch({ testGround: true, seed: 1, mode: "duel", players: [...two, two[1]!] })).toThrow();
+  });
+
   it("the strafing dummy walks at its own pace, slower than a champion runs", () => {
     const s = scene("pyra", "dummy", { mode: "training" });
     place(s.b, 0, 0);

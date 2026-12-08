@@ -82,6 +82,8 @@ export interface GameOptions {
   difficulty: BotDifficulty;
   /** Training only: a bot to spar with in place of the dummy, and how well it plays. */
   sparring?: { champion: string; difficulty: BotDifficulty };
+  /** Training only: a dummy on the player's side too, to try what is cast on an ally. */
+  allyDummy?: boolean;
   /** Training only: the kit table's changed numbers (kitTuning.ts). Every other match plays the kits as loaded. */
   kit?: KitPatch;
   /** Which arena offline matches are played on (online: the host's pick, in `online`). */

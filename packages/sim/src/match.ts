@@ -15,7 +15,7 @@ import { updateObstacles } from "./obstacles.ts";
 import { updateDomes, updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
-import { buildObstacles, emptyInput, kitAbility, magazineOf, onField, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
+import { buildObstacles, dummyPost, emptyInput, kitAbility, magazineOf, onField, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
 import { hasStatus, removeStatus } from "./status.ts";
 import { recordStats } from "./stats.ts";
 import { TICK_DT } from "./tick.ts";
@@ -83,12 +83,13 @@ function dummyInput(state: MatchState, u: ChampionUnit): PlayerInput {
   input.aim = { x: u.x + Math.sin(u.face), z: u.z + Math.cos(u.face) };
   const t = state.training;
   if (t.dummyAttacks) {
-    // The range's "Shoots": the nearest enemy it can see within its shot's reach, aimed at where it stands (no lead:
-    // a shot to learn to step out of). Held, the shot repeats as soon as it is ready.
+    // The range's "Shoots": the nearest player it can see within its shot's reach, aimed at where it stands (no lead:
+    // a shot to learn to step out of). Held, the shot repeats as soon as it is ready. Only at a player: an ally dummy
+    // has none across, so it never shoots, and the dummy across leaves the ally dummy alone.
     const shot = kitAbility(u, "primary");
     const reach = shot?.kind === "projectile" ? shot.range : 0;
     const target = championsOf(state)
-      .filter((c) => c.team !== u.team && onField(c) && seenBy(state, u, c) && Math.hypot(c.x - u.x, c.z - u.z) <= reach)
+      .filter((c) => c.team !== u.team && c.controller === "human" && onField(c) && seenBy(state, u, c) && Math.hypot(c.x - u.x, c.z - u.z) <= reach)
       .sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0];
     if (target) {
       input.aim = { x: target.x, z: target.z };
@@ -115,7 +116,7 @@ function updateTraining(ctx: Ctx): void {
     if (u.dead) {
       if (u.deadTime < training.respawn) continue;
       // Back where it stood (the dummy: at its post).
-      const spawn = u.controller === "dummy" ? training.dummy.spawn : { x: u.x, z: u.z };
+      const spawn = u.controller === "dummy" ? dummyPost(u) : { x: u.x, z: u.z };
       const energy = u.energy;
       const { cooldowns, exCooldowns, spent } = u;
       resetChampion(u, spawn.x, spawn.z, u.face);

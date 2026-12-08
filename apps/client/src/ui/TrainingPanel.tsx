@@ -17,6 +17,9 @@ interface Props {
   /** The range's opponent: the dummy (null) or a bot to spar with. Changing it restarts the range. */
   sparring: { champion: string; difficulty: BotDifficulty } | null;
   onSparring(next: { champion: string; difficulty: BotDifficulty } | null): void;
+  /** A dummy on the player's side too, to try heals, shields and shots that pass an ally. Changing it restarts the range. */
+  allyDummy: boolean;
+  onAllyDummy(on: boolean): void;
   /** Play another champion: the range restarts with it, its tuning, kit table and switches kept. */
   onChampion(id: string): void;
   onCommand(cmd: RangeCommand): void;
@@ -202,7 +205,7 @@ const saveLayout = (layout: Layout) => {
 const SAME = 1e-9;
 
 /** Practice range: dummy and arena commands, and live tuning of the sim and the camera by category. */
-export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparring, onChampion, onCommand, onTuning, onFeel, kit, onKit }: Props) {
+export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparring, allyDummy, onAllyDummy, onChampion, onCommand, onTuning, onFeel, kit, onKit }: Props) {
   const [layout, setLayout] = useState(loadLayout);
   const [copied, setCopied] = useState(false);
   useEffect(() => saveLayout(layout), [layout]);
@@ -431,6 +434,16 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
                 ))}
               </div>
             )}
+          </div>
+          <div className="tp-foe" title={t("A dummy on your side too: for heals, shields and what passes through an ally (the range restarts)")}>
+            <span className="tp-label">{t("Ally")}</span>
+            <div className="tp-seg">
+              {([false, true] as const).map((on) => (
+                <button key={String(on)} aria-pressed={allyDummy === on} onClick={(e) => (on !== allyDummy && onAllyDummy(on), blur(e))}>
+                  {on ? t("Dummy") : t("None")}
+                </button>
+              ))}
+            </div>
           </div>
           <nav className="tp-tabs" role="tablist">
             {[...TABS, { id: "kit" as const, label: tKey("Kit") }, ...(stats.lab ? [{ id: "lab" as const, label: tKey("Lab") }] : [])].map((tb) => (

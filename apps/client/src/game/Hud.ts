@@ -115,7 +115,8 @@ export class Hud {
     // A sparring bot on the range has a frame, which steps out from under the range's panel (on the same side).
     root.classList.toggle("spar", training && enemy.controller !== "dummy");
     // A team fight (2v2): the scoreboard also shows each team's health as a whole, and a mate's frame its status.
-    const teams = champs.filter((u) => u.team === me.team).length > 1;
+    // (The range's ally dummy is no team-mate: it has no frame.)
+    const teams = champs.filter((u) => u.team === me.team && u.controller !== "dummy").length > 1;
     this.teams = teams;
     const frameHtml = (u: ChampionUnit): string => {
       const c = getChampion(u.champion);

@@ -147,6 +147,10 @@ fallen champion stands up 2.5 s later where it fell (`training.respawn`).
   - the **dummy**: 300 HP, not pickable as a champion; it stands still or strafes at 4.2 m/s, and on command it
     **shoots**: a slow shot (0.5 s wind-up, 16 m/s, 12 m, 8 damage) at the player whenever the player stands within its
     12 m and in its sight, aimed at where the player is, without lead, so dodging can be learned on it.
+- **An ally dummy** can stand on the player's side (**Ally**: none or dummy; the range restarts with it and keeps it for
+  the session): the same dummy at its own post (`training.dummy.allySpawn`), to try heals, shields and what passes
+  through or lands on a team-mate. It heals back and stands up like the other, strafes with it, has no frame and never
+  shoots; the dummy across shoots only at the player.
   - a **sparring bot**: any champion, at any of the three skills. It fights back, so the panel counts damage taken beside
     damage dealt, and it plays by a match's rules: the range's switches are the player's only.
 - **Commands** (keys 1–8): **no cooldowns** (the basic attack keeps its own, so it plays as in a match) and **full
