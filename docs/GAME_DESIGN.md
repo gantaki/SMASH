@@ -319,8 +319,13 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   fill's progress the time left. The basic attack has none (as in Battlerite): it is read off the champion, its cast
   bar and its sound; its EX and Spit Out keep theirs. Nor does a melee basic attack flash its reach on the floor when it
   lands; the training range's **LMB reach** switch (key 7) draws both. Telegraphs are light (`render/telegraph.ts`), and a wind-up cut
-  short (a stun, a shove, a silence; not a cancel) flashes red and fades. Numbers and reasons:
-  [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
+  short (a stun, a shove, a silence; not a cancel) flashes red and fades. A shot's line (a skill-shot, a fan) is its
+  caster's aim and is drawn for the caster alone, as in Battlerite. An ally's other telegraph is drawn at half the
+  strength of the viewer's own and the other team's: nobody steps out of an ally's blow. A delayed area's clock is its
+  closing ring alone; its edge holds still. Numbers and reasons: [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
+- **An area that lies on the ground** (a burning trail, a puddle) says where it landed at full strength, then within
+  a second settles to a faint fill and a thin edge, and nothing on it pulses: what is still to come stays the loudest
+  thing on the floor.
 - **Every wind-up shows on the caster**: a cast bar under the health bar (not for the basic attack), a charge glow on the
   weapon, the ability's slot lit.
 - **A counter shows on the model**: while a champion stands in one, its body wears a see-through shell, a rim in the
@@ -333,7 +338,9 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 - **A second press is shown while it is open** (Atrax's second leap, Tenebra's Melt cut short): the button's icon hangs
   over the champion's health bar in a ring that runs out with the window. Everyone sees it (the enemy reads that the way
   out is still there); only the owner sees the key under it (CLAUDE.md, `secondPressOf`).
-- **Projectiles** carry a ground marker in the owner's team colour, the size of their hitbox.
+- **Projectiles** draw nothing on the floor, except the other team's ability shots: a thin rim in its team colour, the
+  size of the hitbox. A basic attack, a companion's shot and the viewer's team's shots are read off the shot itself (in
+  a 3v3, a circle under every shot was dozens a second).
 - **Area hits** flash the exact area that was hit; ultimates announce themselves with a ring, the ability's name and a
   sound.
 - **Every gameplay event has a sound**, panned and attenuated by position; round-flow cues duck the rest of the mix.
@@ -355,7 +362,9 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   CLAUDE.md and the ADRs.
 - **Battle music**: a rock loop picked at random per match, lower under cues and on pause.
 - **Off-screen enemies** get an edge arrow.
-- **Floating damage numbers**: white for damage you deal, red for damage you take. Blows from one attacker on one target
+- **Floating damage numbers**: only for the viewer's own blows (its companion's included), the ones it takes and the
+  ones on its companion, as in Battlerite: white for damage you deal, red for damage you take. A blow between two
+  others is left to the health bars. Blows from one attacker on one target
   within 0.12 s show as one number, their sum; a burn, a zone or a slam keeps a number of its own.
 - The dais and the shards: "Objectives". Status tags: [`MECHANICS.md`](MECHANICS.md) "Status effects".
 
@@ -373,8 +382,9 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
     (Battlerite's true healing), which is what makes them worth walking for.
   - Champions only. A companion has no heals, except the Lantern Moth, which gets health back when Phalena's dust feeds
     it, up to its own maximum.
-- **Energy, 0–100.** Every round starts at **25** (`rules.energy.start`): one command of R from the first second, so what
-  R puts on the field is part of the opening and not a reward for the first exchanges. Energy comes from:
+- **Energy, 0–100.** Every round starts at **0** (`rules.energy.start`): nobody has R, an EX or anything else that costs
+  energy until it is earned. The opening is a race for the middle: alone on the dais, the first quarter comes in 12.5 s,
+  so the side that takes the centre first is the first to put its R on the field. Energy comes from:
   - damage dealt: 0.55 a point to a champion, 0.3 a point to a companion;
   - health given back to a champion of one's own team, oneself included: 0.55 a point (a healer fills her bar by
     healing, not only by hitting);
@@ -592,7 +602,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
   makes it appear by its owner; it carries out its one command at the cursor, and it leaves. Nothing follows the champion
   around: what is on the field is what somebody chose to put there.
 - **A command costs 25 energy** (a quarter of the bar) and has a cooldown of **10–15 s** ("Character design guide"). A
-  round starts with 25, so the first command can be made at the first second. One already out can be given the command
+  round starts with none, so the first command is earned: on the dais or by hits. One already out can be given the command
   again: it goes on from where it is.
 - **It is vulnerable while out**: it has health and can be killed. Then it cannot be summoned for **15 s**, and the killer
   gains **20 energy**. Enemy companions are valid targets for every ability, and they block enemy shots, so a summon is

@@ -231,7 +231,6 @@ describe("champion content", () => {
           expect(exBaseOf(base.id), base.id).toBeUndefined();
         }
         expect(rules.energy.max % rules.energy.exCost).toBe(0);
-        expect(rules.energy.start).toBeGreaterThanOrEqual(rules.energy.exCost);
       });
 
       it("has sane numbers", () => {

@@ -12,7 +12,7 @@ a rifle shot's length from a stunned target.** The references are Battlerite's J
 games (a dash that reloads, a drum emptied at once).
 
 She is the roster's third ranged champion, built so as not to be its third kiter. Her revolver is the shortest ranged
-basic attack (8.5 m), **her bullets do not slow**, and after six shots she cannot shoot for 0.8 s, which everyone can
+basic attack (8.5 m), **her bullets do not slow**, and after six shots she cannot shoot for 1.2 s, which everyone can
 see. Her defence has a stated hole: it frees her and makes her fast, and it stops nothing that reaches her. No stun of
 her own, no shield, no damage reduction.
 
@@ -25,14 +25,14 @@ Overwind lasts longer the more rounds it is fed; the Kickback gives all six back
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Six-Shooter | A drum of 6, each round harder: **3, 4, 5, 6, 7, 8 dmg** (33 a drum). The sixth shot puts her under `reload` (no basic attack); 1 s without a shot refills it too. A full drum starts cold | Wind-up 0.08 s (move ×0.2), 36 m/s, 8.5 m, r 0.3 m, cd 0.1 s (a shot every 0.18 s), reload 0.8 s |
+| LMB | Six-Shooter | A drum of 6, each round harder: **3, 4, 5, 6, 7, 8 dmg** (33 a drum). The sixth shot puts her under `reload` (no basic attack); 1.2 s without a shot refills it too. A full drum starts cold | Wind-up 0.04 s (move ×0.2), 36 m/s, 8.5 m, r 0.3 m, cd 0.1 s (a shot every 0.14 s), reload 1.2 s |
 | Shift+LMB | Fanfire (EX) | Every round left at once, 6° apart; one hit a target: 8 dmg + knockback 4.5 m within 2 m, falling to 1.5 m at 8.5 m. Empties the drum | 25 energy, wind-up 0.25 s (move ×0), its own cooldown 6 s (`exCooldown`) |
-| RMB | Longshot | Rifle shot, 28 dmg. **Pierces up to 2** enemies, crates or wood, 7 dmg less each; stone, concrete and raised walls stop it. Sets her Ticker off | Wind-up **0.9 s standing still** (move ×0), 48 m/s, 17 m, r 0.25 m, cd 7 s |
-| Space | Kickback | Recoil: cone ahead, 8 dmg + knockback 3 m; she is thrown back, *Immaterial* in the middle. **The drum is full again** | Wind-up 0.2 s (move ×0.6), cone 3.5 m ±35°, 5 m back in 0.25 s, cd 8 s |
+| RMB | Longshot | Rifle shot, 28 dmg. **Pierces up to 2** enemies, crates or wood, 7 dmg less each; stone, concrete and raised walls stop it. Sets her Ticker off | Wind-up **0.9 s standing still** (move ×0), 48 m/s, 17 m, r 0.35 m, cd 7 s |
+| Space | Kickback | Recoil: cone ahead, 8 dmg + knockback 3 m; she **jumps back in an arc, over anything, a tall wall included**, *Immaterial* in the middle. **The drum is full again** | Wind-up 0.2 s (move ×0.6), cone 3.5 m ±35°, 7 m back through the air in 0.4 s, cd 8 s |
 | Q | Overwind | **Spends the rounds left**: a cleanse (control and debuffs), then haste 35% for 0.4 s a round (2.4 s on a full drum); the drum reloads | Instant, cd 8.9 s |
 | E | Wire Net | Projectile: 4 dmg + **root 1 s** on the first enemy hit (a companion too) | Wind-up 0.25 s (move ×0.1), 34 m/s, 9 m, r 0.35 m, cd 9.5 s |
 | R | Ticker | 30 HP. A mine, **thrown**; **lies 0.5 s** in plain sight, then runs 3 s at 6.5 m/s at an enemy champion within 3 m. **Blows up on touch or at the end**: r 2.2 m, 16 dmg + knockback 3 m, enemies only. Killed first, it does not | Up to 9 m, cd 10 s, 25 energy |
-| X | Drumfire | **4 slugs 0.35 s apart**, each aimed anew. Three: 14 dmg + fading slow 50% over 1 s; **the last: 20 dmg + knockback 4 m**. Standing still; a stun or a shove cuts it short | 100 energy, wind-up 0.4 s, 34 m/s, 14 m, r 0.3 m |
+| X | Drumfire | **4 slugs 0.35 s apart**, each aimed anew. Three: 14 dmg + fading slow 50% over 1 s; **the last: 20 dmg + knockback 4 m**. Standing still; a stun or a shove cuts it short | 100 energy, wind-up 0.4 s, 34 m/s, 14 m, r 0.5 m |
 
 A slam is the shared rule (stun 0.6 s, 10 dmg; [`MECHANICS.md`](../MECHANICS.md) "Knockback and the slam").
 
@@ -49,7 +49,8 @@ Decisions behind the numbers:
 
 - **The reload is a status, not a hidden timer**: RELOAD over her health bar, her LMB slot struck through.
 - **The Kickback is three things at once** (her shove, her escape, her reload): spent on a second drum, there is no way
-  out for eight seconds; kept for the way out, the reload is hers to sit through.
+  out for eight seconds; kept for the way out, the reload is hers to sit through. **The way back is a jump**, not a
+  slide: a wall behind her is no trap, she goes over it, and a wall between her and the enemy after it is her cover.
 - **Two cones that shove, with different jobs.** The Kickback is free, reaches 3.5 m and takes her away. The Fanfire
   costs a quarter of the bar and the drum, reaches 8.5 m and leaves her where she stands; its own cooldown keeps every
   reload from being another blast.
@@ -64,13 +65,13 @@ Decisions behind the numbers:
 
 Combos the kit is built around:
 
-- **Wall, then rifle**: enemy on top of her, wall behind them → Kickback (slam) → she is about 9 m away with a full
+- **Wall, then rifle**: enemy on top of her, wall behind them → Kickback (slam) → she is about 11 m away with a full
   drum → Longshot.
 - **Two drums**: six bullets → Kickback → six more: 66 dmg in two and a half seconds, and no way out for eight.
 - **The mine**: shoot it a step at a time toward the enemy; kick it 6 m into them with the Kickback; set it off beside
   them with a Longshot through it; or net them and throw it under them.
 - **The far wall**: an enemy 3 or 4 m from a wall, out of the Kickback's reach → Fanfire.
-- **Cold run**: slowed or pinned with a fresh drum → Overwind: free, fast for 2.4 s, shooting again in 0.8 s. Two
+- **Cold run**: slowed or pinned with a fresh drum → Overwind: free, fast for 2.4 s, shooting again in 1.2 s. Two
   rounds left are 15 dmg or 0.8 s of speed and a cleanse, not both.
 - **To the wall**: Drumfire's three slows hold the enemy in the fourth's path; a wall within 4 m behind them makes it
   a slam.
@@ -84,7 +85,8 @@ root keeps her from recoiling, a silence from overwinding.
 - **Wall, then rifle**: the slam's 0.6 s stun is shorter than the Longshot's 0.9 s wind-up. Does the combo still work?
 - Do people read the pips? Is 3 dmg on the first round too little to fire, 8 on the last too much to give up?
 - Is the Overwind (a cleanse and a sprint, cd 8.9 s) the strongest Q in the roster, or is the drum a real price?
-- Do an 8.5 m revolver, bullets that do not slow and a 0.8 s reload make her reachable enough for melee kits?
+- Do an 8.5 m revolver, bullets that do not slow and a 1.2 s reload make her reachable enough for melee kits?
+- A 7 m jump over any wall on an 8 s cooldown: is she too hard to pin down?
 - Is the Kickback too much on one button? Is a recoil away from the aim readable? Does she need two shoving cones?
 - The Ticker: worth a quarter of the bar, or a mine nobody has time to play? Is 6.5 m/s too slow to threaten?
 - Does the Longshot through wood make wood worthless as cover against her? Does Drumfire hold too long?
@@ -94,6 +96,7 @@ root keeps her from recoiling, a silence from overwinding.
 Her design is her portrait (`assets/art/portraits/tally.webp`): a brass automaton with a revolver's drum for a corset,
 a winding key, a patina hat and duster, a revolver and a lever-action rifle. Animated model `assets/characters/tally.glb`
 ([`MODELS.md`](../MODELS.md)); the rifle is slung on her back and shouldered for the Longshot and Drumfire. Shots are
-drawn as bullets (`visual.shape: "bullet"`). Spine effects in `assets/vfx/tally_*` and code effects in
+drawn as bullets (`visual.shape: "bullet"`); the Longshot's is the heavy one, its head, tracer and halo twice a
+revolver bullet's. Spine effects in `assets/vfx/tally_*` and code effects in
 `apps/client/src/game/render/vfx/tally/`. The Ticker is a placeholder built in code. Wire Net has a line icon; she
 borrows other champions' sounds and has no voice lines yet. Palette: [`ART_STYLE.md`](../ART_STYLE.md) §3.

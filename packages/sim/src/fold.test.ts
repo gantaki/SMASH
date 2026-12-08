@@ -25,6 +25,8 @@ interface Scene {
 }
 
 /** Senba (slot 0) against `foe`, with `ally` beside her in a 2v2 when given; everyone human and standing still. */
+const QUARTER = rules.energy.commandCost;
+
 function scene(foe = "grakk", ally?: string): Scene {
   const players = [
     { champion: "fold", controller: "human" as const },
@@ -39,6 +41,8 @@ function scene(foe = "grakk", ally?: string): Scene {
   const state = createMatch({ testGround: true, seed: 5, mode: "duel", players });
   const inputs = players.map(() => emptyInput());
   const a = championOfTeam(state, 0);
+  // A quarter of the bar in every hand: these tests are about the kit, not the opening (a round starts empty).
+  for (const u of state.units) if (u.kind === "champion") u.energy = QUARTER;
   const s: Scene = {
     state,
     a,
@@ -119,7 +123,7 @@ describe("the Crane's gate pair", () => {
     const s = scene();
     place(s.b, 0, -10);
     place(s.a, -6, 4.5);
-    s.a.energy = rules.energy.start;
+    s.a.energy = QUARTER;
     s.press(0, "companion", 2, 4.5);
     const flying = s.run(0.2);
     // On its way the rings are laid but take nothing.
@@ -132,7 +136,7 @@ describe("the Crane's gate pair", () => {
     expect(dist(gate.a, { x: 2, z: 4.5 })).toBeLessThan(1e-6);
     expect(dist(gate.b, { x: -6, z: 4.5 })).toBeLessThan(1e-6);
     expect(dist(s.pet, gate.a)).toBeLessThan(rules.companion.arriveDistance);
-    expect(s.a.energy).toBe(rules.energy.start - fold.abilities.companion!.energyCost!);
+    expect(s.a.energy).toBe(QUARTER - fold.abilities.companion!.energyCost!);
     // She stood in her ring as it opened: she has to step out before a gate takes her.
     expect(of(ev, "portal")).toHaveLength(0);
     expect(dist(s.a, gate.b)).toBeLessThan(0.1);
@@ -451,7 +455,7 @@ describe("Pleat", () => {
     expect(of(ev, "wellReturn")).toHaveLength(0);
     expect(s.a.hp).toBe(hp);
     expect(s.b.hp).toBe(s.b.maxHp);
-    expect(s.a.energy).toBe(rules.energy.start);
+    expect(s.a.energy).toBe(QUARTER);
   });
 
   it("Return to Sender: when it closes, the shots it swallowed fly back the way they came, as hers", () => {
@@ -472,7 +476,7 @@ describe("Pleat", () => {
     expect(hits[0]!.amount).toBeCloseTo(bolt);
     expect(s.a.hp).toBe(s.a.maxHp);
     // The EX's quarter of the bar, less what the returned bolt earned.
-    expect(s.a.energy).toBeCloseTo(rules.energy.start - rules.energy.exCost + bolt * rules.energy.perDamage);
+    expect(s.a.energy).toBeCloseTo(QUARTER - rules.energy.exCost + bolt * rules.energy.perDamage);
   });
 
   it("does nothing to a melee blow: the blade lands, on the shield she gets with it", () => {

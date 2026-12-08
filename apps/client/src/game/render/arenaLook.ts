@@ -84,8 +84,17 @@ export interface ArenaLook {
   /** Rifts run in iron-bound troughs painted into the floor. */
   troughs?: boolean;
   motes?: Motes;
+  /**
+   * How the stage is toned down under the champions, laid over everything the arena is built of (its floor, walls,
+   * scenery; not a champion, an effect, the orb or a powder barrel): the share of its colour it keeps and the share
+   * of its light. The drawings stay as they are drawn; this keeps the champions the loudest thing on screen.
+   */
+  tone: { saturation: number; value: number };
   ambience: Ambience;
 }
+
+/** The stage's tone in every arena unless its look says otherwise. */
+const QUIET = { saturation: 0.72, value: 0.88 };
 
 /** Warm dusk over sun-baked stone, a glow far below: the Stone Arena's light, and what the others start from. */
 const DUSK: Ambience = {
@@ -105,7 +114,7 @@ const DUSK: Ambience = {
 
 export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
   // An overgrown garden court.
-  classic: { paving: "floor-garden", pavingMute: 0.3, pavingEdge: "#c4b6a6", pavingCentre: [-19 / 2048, -1 / 2048], rim: "fence", walls: "ivy", ambience: DUSK },
+  classic: { paving: "floor-garden", pavingMute: 0.3, pavingEdge: "#c4b6a6", pavingCentre: [-19 / 2048, -1 / 2048], rim: "fence", walls: "ivy", tone: QUIET, ambience: DUSK },
   // A foundry under the ground (Battlerite's Blackstone Arena by day): soot-dark stone and iron, lit by its own fire.
   forge: {
     paving: "floor-forge",
@@ -118,6 +127,7 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
     pillar: { stone: 0x6b6464, trim: 0x3a3432 },
     troughs: true,
     motes: "embers",
+    tone: QUIET,
     ambience: {
       ...DUSK,
       background: 0x120807,
@@ -140,6 +150,7 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
     rim: "frozen",
     walls: "ice",
     motes: "snow",
+    tone: QUIET,
     ambience: {
       background: 0x0a1018,
       sun: 0xe6efff,
@@ -165,6 +176,7 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
     walls: "anvil",
     pillar: { stone: 0x6b6464, trim: 0x3a3432 },
     motes: "embers",
+    tone: QUIET,
     ambience: {
       ...DUSK,
       background: 0x100c0b,
@@ -179,7 +191,7 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
     },
   },
   // A street in the old quarter of a town, between two canals: lantern light at dusk. Built by its own set.
-  quay: { scene: "quay", stalls: true, cameraKeep: { side: 15, far: 7.5, near: 6 }, pavingMute: 0, pavingEdge: "#ffffff", rim: "blocks", walls: "scene", ambience: { ...DUSK, background: 0x14100e, sun: 0xffd9b0, sunIntensity: 2.4, skyIntensity: 1.3 } },
+  quay: { scene: "quay", stalls: true, cameraKeep: { side: 15, far: 7.5, near: 6 }, pavingMute: 0, pavingEdge: "#ffffff", rim: "blocks", walls: "scene", tone: QUIET, ambience: { ...DUSK, background: 0x14100e, sun: 0xffd9b0, sunIntensity: 2.4, skyIntensity: 1.3 } },
 };
 
 /** The look of the arena a match is fought in (the training range's lab stands inside it and shares it). */

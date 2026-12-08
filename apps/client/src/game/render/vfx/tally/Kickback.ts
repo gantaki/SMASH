@@ -1,7 +1,8 @@
 // Kickback (hybrid: the Spine blast stays). Powder smoke left hanging in the cone, drifting on; sparks out of the
-// barrels. Thrown back along the ground: no trail follows her (a ribbon behind a sliding body reads as a sticker), only
-// what the floor keeps: two faint boot scuffs, broken by noise pinned to the ground, laid down as far as she really
-// slid, and dust at her heels. Where she stops, the drum clicks full (SixShooter). The enemy's wall slam is the game's.
+// barrels. Thrown back through the air in an arc (the leap's height is the model's own, Units.ts): no trail follows
+// her, only what the floor keeps: a kick of dust where she leaves it, and where she comes down a burst of dust and two
+// short boot scuffs, broken by noise pinned to the ground, where she skids to a stop. Where she lands, the drum clicks
+// full (SixShooter). The enemy's wall slam is the game's.
 
 import * as THREE from "three";
 import type { RecoilAbility } from "@smash/content";
@@ -17,27 +18,29 @@ import { muzzle, puff, scuff, setU, type Tones } from "./parts.ts";
 const SMOKE = { n: 7, from: 0.25, life: [1.4, 1.9], op: 0.3 };
 /** Sparks out of the barrels. */
 const SPARKS = { n: 26, speed: 11, cone: 0.5 };
-/** The scuffs: half the gap between her boots (m), opacity, seconds they hold and then fade. */
-const SCUFF = { half: 0.36, a: 0.3, hold: 0.6, fade: 1.2 };
-/** Dust at her heels while she slides: puffs a second. */
-const DUST_RATE = 22;
+/** The skid where she lands: its length (m), half the gap between her boots (m), opacity, seconds it takes to draw, holds and fades. */
+const SKID = { len: 1, half: 0.36, a: 0.3, draw: 0.12, hold: 0.6, fade: 1.2 };
+/** Dust: puffs where she leaves the floor, and where she comes down. */
+const DUST = { off: 6, land: 12 };
+/** Seconds a flight is waited for before it is given up (a recoil that never left the ground). */
+const LOST = 1;
 
-interface Slide {
+interface Flight {
   tones: Tones;
-  x0: number;
-  z0: number;
+  /** The way she is thrown (unit vector). */
   dx: number;
   dz: number;
-  len: number;
-  mark: FloorMesh;
   t: number;
-  /** Seconds since she stopped (-1: still sliding). */
-  stopped: number;
-  dust: number;
+  /** She has been seen in the air. */
+  flew: boolean;
+  /** The skid, once she is down. */
+  mark: FloorMesh | null;
+  /** Seconds since she came down (-1: not yet). */
+  down: number;
 }
 
 export class Kickback {
-  private readonly slides = new Map<number, Slide>();
+  private readonly flights = new Map<number, Flight>();
 
   constructor(private readonly kit: Kit) {}
 
@@ -56,56 +59,69 @@ export class Kickback {
     }
     const m = muzzle(e.x, e.z, dx, dz, 0.9);
     this.kit.particles.emit(m.x, m.y, m.z, { n: SPARKS.n, spd: SPARKS.speed, dx, dz, cone: SPARKS.cone, up: 0.3, vy: 1, col: t.rgb.hot, col2: t.rgb.main, life: 0.28, size: 0.22, drag: 3, grav: 5 });
-    // The scuffs she leaves, back the other way.
-    const old = this.slides.get(u.id);
+    // A kick of dust where she leaves the floor.
+    if (!hidden) this.dust(e.x, e.z, DUST.off, 0.6);
+    const old = this.flights.get(u.id);
     if (old) this.drop(u.id, old);
-    const mark = scuff(t, a.distance, SCUFF.half);
-    mark.position.set(e.x, 0.03, e.z);
-    mark.rotation.y = Math.atan2(-dx, -dz);
-    mark.visible = !hidden;
-    this.kit.group.add(mark);
-    this.slides.set(u.id, { tones: t, x0: e.x, z0: e.z, dx: -dx, dz: -dz, len: a.distance, mark, t: 0, stopped: -1, dust: 0 });
+    this.flights.set(u.id, { tones: t, dx: -dx, dz: -dz, t: 0, flew: false, mark: null, down: -1 });
   }
 
   frame(units: readonly ChampionUnit[], c: FxCtx, dt: number): void {
-    for (const [id, s] of this.slides) {
+    for (const [id, f] of this.flights) {
       const u = units.find((x) => x.id === id);
-      s.t += dt;
-      const sliding = !!u && !u.dead && !!u.scurry && s.stopped < 0;
-      if (!sliding && s.stopped < 0) s.stopped = 0;
-      else if (s.stopped >= 0) s.stopped += dt;
-      if (u && sliding) {
-        const p = c.pos(u);
-        // How far she has really gone along it (a wall may stop her short).
-        const run = Math.max(0, (p.x - s.x0) * s.dx + (p.z - s.z0) * s.dz);
-        setU(s.mark, "uK", Math.min(1, run / s.len));
-        s.dust += dt * DUST_RATE;
-        if (!c.hidden.has(id)) {
-          while (s.dust >= 1) {
-            s.dust--;
-            this.kit.puff(p.x + rand(-0.25, 0.25), 0.2, p.z + rand(-0.25, 0.25), { v: new THREE.Vector3(rand(-0.6, 0.6), 0.5, rand(-0.6, 0.6)), life: 0.5, s0: 0.35, s1: 0.9, tint: 0x968b76, opacity: 0.28, map: smokeTexture() });
-          }
+      f.t += dt;
+      const flying = !!u && !u.dead && (!!u.leap || !!u.scurry);
+      if (flying) f.flew = true;
+      if (f.down < 0) {
+        if (!u || u.dead || (!f.flew && f.t > LOST)) {
+          this.drop(id, f);
+          continue;
         }
-        s.dust %= 1;
-      }
-      const fade = s.stopped < SCUFF.hold ? 1 : Math.max(0, 1 - (s.stopped - SCUFF.hold) / SCUFF.fade);
-      setU(s.mark, "uA", SCUFF.a * Math.min(1, s.t / 0.04) * fade);
-      if (fade <= 0) this.drop(id, s);
+        if (!f.flew || flying) continue;
+        // Down: dust, and the skid behind her boots, drawn back from where she stands toward where she came from.
+        f.down = 0;
+        const p = c.pos(u);
+        const hidden = c.hidden.has(id);
+        if (!hidden) this.dust(p.x, p.z, DUST.land, 1);
+        const mark = scuff(f.tones, SKID.len, SKID.half);
+        mark.position.set(p.x - f.dx * SKID.len, 0.03, p.z - f.dz * SKID.len);
+        mark.rotation.y = Math.atan2(f.dx, f.dz);
+        mark.visible = !hidden;
+        this.kit.group.add(mark);
+        f.mark = mark;
+      } else f.down += dt;
+      if (!f.mark) continue;
+      setU(f.mark, "uK", Math.min(1, f.down / SKID.draw));
+      const fade = f.down < SKID.hold ? 1 : Math.max(0, 1 - (f.down - SKID.hold) / SKID.fade);
+      setU(f.mark, "uA", SKID.a * fade);
+      if (fade <= 0) this.drop(id, f);
     }
   }
 
-  private drop(id: number, s: Slide): void {
-    this.kit.group.remove(s.mark);
-    s.mark.material.dispose();
-    this.slides.delete(id);
+  /** Puffs of dust round a point on the floor; `spread`: how far out they push. */
+  private dust(x: number, z: number, n: number, spread: number): void {
+    for (let i = 0; i < n; i++) {
+      const ang = rand(0, Math.PI * 2);
+      const sx = Math.sin(ang);
+      const sz = Math.cos(ang);
+      this.kit.puff(x + sx * rand(0.1, 0.4), 0.2, z + sz * rand(0.1, 0.4), { v: new THREE.Vector3(sx * rand(0.6, 1.6) * spread, 0.5, sz * rand(0.6, 1.6) * spread), life: 0.55, s0: 0.35, s1: 1, tint: 0x968b76, opacity: 0.28, map: smokeTexture() });
+    }
+  }
+
+  private drop(id: number, f: Flight): void {
+    if (f.mark) {
+      this.kit.group.remove(f.mark);
+      f.mark.material.dispose();
+    }
+    this.flights.delete(id);
   }
 
   clear(): void {
-    for (const [id, s] of this.slides) this.drop(id, s);
+    for (const [id, f] of this.flights) this.drop(id, f);
   }
 
   warm(t: Tones): void {
-    const mark = scuff(t, 5, SCUFF.half);
+    const mark = scuff(t, SKID.len, SKID.half);
     setU(mark, "uK", 1);
     this.kit.group.add(mark);
   }

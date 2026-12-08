@@ -6,7 +6,7 @@ import { abilityById, getChampion, rules, type Ability, type ChannelAbility } fr
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
-import { INTERRUPT, TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
+import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 /** Where a thrown stake will go in: a ring this much wider than the post, filling as it gets there. */
 const STAKE_MARK = 0.35;
@@ -82,6 +82,8 @@ interface GroundView {
   edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** Ultimates drawn by their own effect (vfx/): the Meteor's rock, the ramen pot, the Maelstrom's whirlpool. */
   look?: "rock" | "pot" | "pool" | "quills";
+  /** How loud it is for the viewer (telegraphVoice): the parts set every frame are multiplied by it. */
+  voice: number;
   col: [RGB, RGB];
   hex: string;
 }
@@ -135,7 +137,8 @@ interface ZoneView {
   group: THREE.Group;
   fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  simmer: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** How loud it is for the viewer (telegraphVoice). */
+  voice: number;
 }
 
 /** A gate pair held by a companion (the `gate` command): its two rings and the thread between them. */
@@ -191,6 +194,8 @@ export class Fx {
   hidden: ReadonlySet<number> = new Set();
   /** The training range's switch: basic attacks' wind-ups are drawn on the ground too (telegraph.ts drawsWindUp). */
   basicTelegraphs = false;
+  /** The viewer's champion (set by GameView), or null: an ally's telegraphs are drawn quieter than its own (telegraphVoice). */
+  viewer: number | null = null;
   /** Whether the viewer sees (x, z) as unit `id` would be seen there, by `state` now (set by GameView: fog of war). */
   seenAt?: (state: MatchState, id: number, x: number, z: number) => boolean;
   readonly fireShots: FireShots;
@@ -478,17 +483,17 @@ export class Fx {
       streak.rotation.y = Math.PI;
       group.add(glow, streak, head);
     } else if (core) group.add(core.group);
-    // Ground marker: the hitbox, in the owner's team colour.
-    const marker = new THREE.Mesh(G.circle, basic(this.teamColor(p.team), 0.3));
-    marker.scale.setScalar(p.radius);
-    marker.position.y = -1.1;
-    const rim = new THREE.Mesh(G.ring, basic(this.teamColor(p.team), 0.85));
-    rim.scale.setScalar(p.radius);
-    rim.position.y = -1.095;
-    group.add(marker, rim);
-    this.group.add(group);
     const owner = state.units.find((u) => u.id === p.credit);
     const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
+    // Ground marker: the hitbox's rim, in the owner's team colour, under the other team's ability shots only
+    // (telegraph.ts projectileMark).
+    if (projectileMark(p, champ, this.viewerTeam) === "rim") {
+      const rim = new THREE.Mesh(edgeRing(p.radius), basic(this.teamColor(p.team), 0.85 * TELEGRAPH.alpha));
+      rim.scale.setScalar(p.radius);
+      rim.position.y = -1.095;
+      group.add(rim);
+    }
+    this.group.add(group);
     const view: ProjectileView = {
       group,
       core,
@@ -527,18 +532,32 @@ export class Fx {
     closing.position.y = 0.018;
     group.add(base, fill, edge, closing);
     soften(group);
+    const voice = this.voiceOf(g.team, g.owner);
+    hush(group, voice);
     group.position.set(g.x, 0.03, g.z);
     this.group.add(group);
     // An area drawn by its champion's module has no look of the older effects.
     const look = this.kitCode(g.abilityId) ? undefined : g.falling ? (g.leaveZone ? "pot" : groundFalls(g.abilityId) === "quills" ? "quills" : "rock") : g.drag > 0 ? "pool" : undefined;
-    const view: GroundView = { id: g.id, group, fill, edge, closing, look, ...this.paletteOf(state, g.owner, color) };
+    const view: GroundView = { id: g.id, group, fill, edge, closing, look, voice, ...this.paletteOf(state, g.owner, color) };
     return view;
   }
 
   /** A wind-up's telegraph, drawn as telegraph.ts says (lighter than it is made). */
   private makeCast(u: ChampionUnit, a: Ability): CastView | null {
     const v = this.buildCast(u, a);
-    if (v) soften(v.group);
+    if (v) this.voiced(v, u.team, u.id);
+    return v;
+  }
+
+  /** How loud a telegraph of `owner`'s is for the viewer (telegraph.ts telegraphVoice). */
+  private voiceOf(team: 0 | 1, owner: number): number {
+    return telegraphVoice(team, owner, this.viewerTeam, this.viewer);
+  }
+
+  /** A telegraph drawn as telegraph.ts says: lighter than it is made, and an ally's quieter still. */
+  private voiced<V extends { group: THREE.Object3D }>(v: V, team: 0 | 1, owner: number): V {
+    soften(v.group);
+    hush(v.group, this.voiceOf(team, owner));
     return v;
   }
 
@@ -620,7 +639,8 @@ export class Fx {
       group.add(base, fill);
       progress = fill;
     } else if (a.kind === "recoil") {
-      // The blast in front, and behind the caster the way it will be thrown, as wide as it is, to where it comes to rest.
+      // The blast in front, and behind the caster the way it will be thrown (along the ground, or over it in an arc:
+      // RecoilAbility.arc), as wide as it is, to where it comes to rest.
       const half = a.cone.halfAngleDeg * DEG;
       const base = new THREE.Mesh(sector(half), basic(team, 0.22));
       base.scale.setScalar(a.cone.range);
@@ -898,20 +918,18 @@ export class Fx {
     return { group, ends, link };
   }
 
+  /** A lasting area (telegraph.ts LINGER): a fill and a thin edge, both set every frame, nothing that pulses. */
   private makeZone(z: HazardZone): ZoneView {
     const group = new THREE.Group();
-    const fill = new THREE.Mesh(G.circle, basic(z.color, 0.36, true));
+    const fill = new THREE.Mesh(G.circle, basic(z.color, 0, true));
     fill.scale.setScalar(z.radius);
-    const edge = new THREE.Mesh(edgeRing(z.radius), basic(this.teamColor(z.team), 0.9));
+    const edge = new THREE.Mesh(edgeRing(z.radius, LINGER.edge), basic(this.teamColor(z.team), 0));
     edge.scale.setScalar(z.radius);
     edge.position.y = 0.008;
-    const simmer = new THREE.Mesh(G.ring, basic(0xfff0d6, 0.45, true));
-    simmer.scale.setScalar(z.radius * 0.65);
-    simmer.position.y = 0.012;
-    group.add(fill, edge, simmer);
+    group.add(fill, edge);
     group.position.set(z.x, 0.025, z.z);
     this.group.add(group);
-    return { group, fill, edge, simmer };
+    return { group, fill, edge, voice: this.voiceOf(z.team, z.owner) };
   }
 
   private prune<V extends { group: THREE.Object3D }>(map: Map<number, V>, alive: Set<number>, extra?: (v: V) => void): void {
@@ -1030,9 +1048,9 @@ export class Fx {
       v.fill.scale.setScalar(Math.max(0.01, g.radius * k));
       const cs = g.radius * (1.9 - 0.9 * k);
       v.closing.scale.set(cs, 1, cs);
-      v.closing.material.opacity = (0.25 + 0.65 * k) * TELEGRAPH.alpha;
-      // The edge pulses faster as the explosion approaches.
-      v.edge.material.opacity = (0.7 + 0.3 * Math.sin(time * (8 + 26 * k))) * TELEGRAPH.alpha;
+      // The closing ring is the one clock: the edge holds still (it pulsed faster and faster, and three of them at once
+      // were the loudest thing on the floor).
+      v.closing.material.opacity = (0.25 + 0.65 * k) * TELEGRAPH.alpha * v.voice;
       if (g.drag > 0 && dt > 0 && v.look !== "pool" && !this.kitCode(g.abilityId)) {
         // A whirl: streaks run from the rim to the middle, the way everything inside is being dragged.
         const col = rgb(abilityById(g.abilityId)?.color ?? "#8f73ff");
@@ -1067,19 +1085,18 @@ export class Fx {
       seen.add(z.id);
       let v = this.zones.get(z.id);
       if (!v) this.zones.set(z.id, (v = this.makeZone(z)));
-      const fade = Math.min(1, z.time / 0.4);
-      v.edge.material.opacity = 0.9 * fade;
+      // Loud as it lands, then a faint mark (telegraph.ts LINGER); an ally's quieter still.
+      const look = lingerLook(z.time);
+      v.edge.material.opacity = look.edge * v.voice;
       // A zone a champion's module draws keeps only its team edge here: the module draws the rest. A trail it draws as
       // one strip keeps none (a dash's; a cone's, which leaves zones only as the trail of the jar it throws): a ring
       // round each of its zones put three telegraphs over one sauce strip.
       const own = this.kitCode(z.abilityId);
       const kind = own ? abilityById(z.abilityId)?.kind : undefined;
       v.edge.visible = kind !== "scurry" && kind !== "cone";
-      v.fill.visible = v.simmer.visible = !own;
+      v.fill.visible = !own;
       if (own) continue;
-      v.fill.material.opacity = 0.36 * fade;
-      v.simmer.material.opacity = (0.35 + 0.2 * Math.sin(time * 10 + z.id)) * fade;
-      v.simmer.scale.setScalar(z.radius * (0.45 + 0.45 * ((time * 1.4 + z.id * 0.23) % 1)));
+      v.fill.material.opacity = look.fill * v.voice;
       // The ramen's puddle (a zone left by a ground AoE) simmers with bubbles and steam.
       if (abilityById(z.abilityId)?.kind === "groundAoe") this.ramen.simmer(z.id, z.x, z.z, z.radius, dt, this.paletteOf(state, z.owner, z.color).col);
       if (dt > 0 && Math.random() < dt * (z.radius * 6)) {
@@ -1116,7 +1133,7 @@ export class Fx {
           this.casts.delete(u.id);
           v = undefined;
         }
-        if (!v && a && drawsWindUp(champ, u.cast.slot, a, this.basicTelegraphs) && (u.team === this.viewerTeam || seenByEnemies(a))) {
+        if (!v && a && drawsWindUp(champ, u.cast.slot, a, this.basicTelegraphs) && seesWindUp(a, u.team, u.id, this.viewerTeam, this.viewer)) {
           const made = this.makeCast(u, a);
           if (made) this.casts.set(u.id, (v = made));
         }
@@ -1240,10 +1257,10 @@ export class Fx {
         }
       }
       // Her doubles throw what she throws (the `double` command): the same line from each of them to her cursor, for
-      // as long as he winds the shot up. Drawn to whoever sees her own (telegraph.ts seenByEnemies: her side only).
+      // as long as he winds the shot up. Drawn to whoever sees her own (telegraph.ts seesWindUp: her alone).
       const twins = champ.companion?.command;
       const shot = u.cast ? abilityOf(u, u.cast.slot) : undefined;
-      if (u.cast && shot?.kind === "projectile" && !shot.fan && twins?.kind === "double" && twins.repeats.includes(u.cast.slot) && drawsWindUp(champ, u.cast.slot, shot, this.basicTelegraphs) && (u.team === this.viewerTeam || seenByEnemies(shot))) {
+      if (u.cast && shot?.kind === "projectile" && !shot.fan && twins?.kind === "double" && twins.repeats.includes(u.cast.slot) && drawsWindUp(champ, u.cast.slot, shot, this.basicTelegraphs) && seesWindUp(shot, u.team, u.id, this.viewerTeam, this.viewer)) {
         for (const c of state.units) {
           if (c.kind !== "companion" || c.owner !== u.id || c.dead || c.echo <= 0) continue;
           let w = this.casts.get(c.id);
@@ -1271,7 +1288,7 @@ export class Fx {
         if (a?.kind === "leap" && !(u.leap.second && !a.recast?.blow)) {
           leaping.add(u.id);
           let v = this.leaps.get(u.id);
-          if (!v) this.leaps.set(u.id, (v = this.makeArea(a.landing.radius, u.team, a.color, true)));
+          if (!v) this.leaps.set(u.id, (v = this.voiced(this.makeArea(a.landing.radius, u.team, a.color, true), u.team, u.id)));
           v.group.position.set(u.leap.x1, 0.035, u.leap.z1);
           v.fill?.scale.setScalar(Math.max(0.01, a.landing.radius * Math.min(1, u.leap.t / u.leap.duration)));
         }
@@ -1281,7 +1298,7 @@ export class Fx {
         if (a?.kind === "channel") {
           channelling.add(u.id);
           let v = this.channels.get(u.id);
-          if (!v) this.channels.set(u.id, (v = this.makeArea(a.radius, u.team, a.color, false)));
+          if (!v) this.channels.set(u.id, (v = this.voiced(this.makeArea(a.radius, u.team, a.color, false), u.team, u.id)));
           v.group.position.set(p.x, 0.035, p.z);
           v.group.rotation.y = time * 6;
           this.onChannel?.(u.id, p.x, p.z, a);
@@ -1302,7 +1319,7 @@ export class Fx {
       if (a?.kind !== "brace") continue;
       seen.add(u.id);
       let v = this.braces.get(u.id);
-      if (!v) this.braces.set(u.id, (v = this.makeArea(a.radius, u.team, a.color, true)));
+      if (!v) this.braces.set(u.id, (v = this.voiced(this.makeArea(a.radius, u.team, a.color, true), u.team, u.id)));
       const p = pos(u);
       v.group.position.set(p.x, 0.035, p.z);
       v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.brace.time / a.duration)));
@@ -1323,7 +1340,7 @@ export class Fx {
       if (a?.kind !== "melt") continue;
       seen.add(u.id);
       let v = this.melts.get(u.id);
-      if (!v) this.melts.set(u.id, (v = this.makeArea(a.radius, u.team, a.color, true)));
+      if (!v) this.melts.set(u.id, (v = this.voiced(this.makeArea(a.radius, u.team, a.color, true), u.team, u.id)));
       const p = pos(u);
       v.group.position.set(p.x, 0.035, p.z);
       v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.melt.time / a.duration)));
@@ -1339,7 +1356,7 @@ export class Fx {
       if (a?.kind !== "heave" || !kb) continue;
       seen.add(u.id);
       let v = this.heaves.get(u.id);
-      if (!v) this.heaves.set(u.id, (v = this.makeStrip(u.team, a.color, u.radius * 2)));
+      if (!v) this.heaves.set(u.id, (v = this.voiced(this.makeStrip(u.team, a.color, u.radius * 2), u.team, u.id)));
       const p = pos(u);
       v.group.position.set(p.x, 0.04, p.z);
       v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
@@ -1360,7 +1377,7 @@ export class Fx {
       seen.add(u.id);
       const a = abilityOf(u, u.yank.slot);
       let v = this.yanks.get(u.id);
-      if (!v) this.yanks.set(u.id, (v = this.makeYank(u.team, a?.color ?? "#d9b25a", pet.radius * 2)));
+      if (!v) this.yanks.set(u.id, (v = this.voiced(this.makeYank(u.team, a?.color ?? "#d9b25a", pet.radius * 2), u.team, u.id)));
       const o = pos(u);
       const q = pos(pet);
       v.chain.visible = !codeOn(a?.vfx?.code, "chain");
@@ -1469,7 +1486,7 @@ export class Fx {
       if (a?.kind !== "roll") continue;
       seen.add(u.id);
       let v = this.rolls.get(u.id);
-      if (!v) this.rolls.set(u.id, (v = this.makeStrip(u.team, a.color, u.radius * 2)));
+      if (!v) this.rolls.set(u.id, (v = this.voiced(this.makeStrip(u.team, a.color, u.radius * 2), u.team, u.id)));
       const p = pos(u);
       const t = reach(state, u, u.aim, a.maxRange);
       v.group.position.set(p.x, 0.04, p.z);
@@ -1486,7 +1503,7 @@ export class Fx {
       let v = this.arenas.get(z.id);
       const owner = state.units.find((u) => u.id === z.owner);
       const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
-      if (!v) this.arenas.set(z.id, (v = this.makeArea(z.radius, owner?.team ?? 0, champ?.color ?? "#ffffff", false)));
+      if (!v) this.arenas.set(z.id, (v = this.voiced(this.makeArea(z.radius, owner?.team ?? 0, champ?.color ?? "#ffffff", false), owner?.team ?? 0, z.owner)));
       v.group.position.set(z.x, 0.035, z.z);
       this.colosseum.hold(z.id, z.x, z.z, z.radius, z.time, dt, this.paletteOf(state, z.owner, "#8fc46b").col, champ?.color ?? "#8fc46b");
     }
@@ -1502,7 +1519,7 @@ export class Fx {
       if (def?.command.kind !== "well") continue;
       seen.add(c.id);
       let v = this.wells.get(c.id);
-      if (!v) this.wells.set(c.id, (v = this.makeArea(def.command.radius, c.team, def.color, true)));
+      if (!v) this.wells.set(c.id, (v = this.voiced(this.makeArea(def.command.radius, c.team, def.color, true), c.team, c.owner)));
       v.group.position.set(c.x, 0.035, c.z);
       // The fill breathes inward: things are being pulled to the middle.
       v.fill?.scale.setScalar(def.command.radius * (1 - ((time * 0.9) % 1)));
@@ -1523,12 +1540,12 @@ export class Fx {
       if (c.mode === "kicked" || c.target >= 0) {
         running.add(c.id);
         let v = this.mineBlasts.get(c.id);
-        if (!v) this.mineBlasts.set(c.id, (v = this.makeArea(cmd.radius, c.team, def.color, false)));
+        if (!v) this.mineBlasts.set(c.id, (v = this.voiced(this.makeArea(cmd.radius, c.team, def.color, false), c.team, c.owner)));
         v.group.position.set(q.x, 0.035, q.z);
       } else {
         seen.add(c.id);
         let v = this.mines.get(c.id);
-        if (!v) this.mines.set(c.id, (v = this.makeArea(cmd.acquireRadius, c.team, def.color, true)));
+        if (!v) this.mines.set(c.id, (v = this.voiced(this.makeArea(cmd.acquireRadius, c.team, def.color, true), c.team, c.owner)));
         v.group.position.set(q.x, 0.035, q.z);
         const k = c.mode === "arm" ? 1 - Math.max(0, c.modeTime) / cmd.armTime : 1 - ((time * 1.6) % 1) * 0.25;
         v.fill?.scale.setScalar(Math.max(0.01, cmd.acquireRadius * k));
@@ -1551,7 +1568,7 @@ export class Fx {
       seen.add(w.id);
       const a = abilityById(w.abilityId);
       let v = this.sinks.get(w.id);
-      if (!v) this.sinks.set(w.id, (v = this.makeArea(w.radius, w.team, a?.color ?? "#8f73ff", true)));
+      if (!v) this.sinks.set(w.id, (v = this.voiced(this.makeArea(w.radius, w.team, a?.color ?? "#8f73ff", true), w.team, w.owner)));
       v.group.position.set(w.x, 0.035, w.z);
       v.group.rotation.y = -time * 3;
       v.fill?.scale.setScalar(w.radius * (1 - ((time * 1.4) % 1)));
@@ -1587,7 +1604,7 @@ export class Fx {
     for (const f of state.folds) {
       seen.add(f.id);
       let v = this.folds.get(f.id);
-      if (!v) this.folds.set(f.id, (v = this.makeFold(f.team, abilityById(f.abilityId)?.color ?? "#c9655a", f.halfLength, f.depth)));
+      if (!v) this.folds.set(f.id, (v = this.voiced(this.makeFold(f.team, abilityById(f.abilityId)?.color ?? "#c9655a", f.halfLength, f.depth), f.team, f.owner)));
       v.group.position.set(f.x, 0.04, f.z);
       v.group.rotation.y = Math.atan2(f.nx, f.nz);
       // (The wind-up filled the first quarter.)
@@ -1606,6 +1623,7 @@ export class Fx {
         const shell = new THREE.Mesh(G.sphere, basic(color, 0.1));
         shell.scale.set(d.radius, d.radius * 0.55, d.radius);
         v.group.add(shell);
+        hush(v.group, this.voiceOf(d.team, d.owner));
         this.domes.set(d.id, v);
       }
       v.group.position.set(d.x, 0.035, d.z);
@@ -1630,6 +1648,7 @@ export class Fx {
         hum.scale.setScalar(cmd.aura.radius);
         hum.position.y = 0.01;
         v.group.add(hum);
+        hush(v.group, this.voiceOf(c.team, c.owner));
         this.forks.set(c.id, v);
       }
       const q = pos(c);
@@ -1656,6 +1675,7 @@ export class Fx {
           const end = new THREE.Mesh(G.ring, basic(this.teamColor(t.team), 0.9));
           end.scale.setScalar(t.radius);
           strip.group.add(end);
+          hush(strip.group, this.voiceOf(u.team, u.id));
           this.rewinds.set(t.id, (v = { ...strip, end }));
         }
         const q = pos(t);
@@ -1685,7 +1705,7 @@ export class Fx {
       if (c.mode === "cover" && !push) continue;
       seen.add(c.id);
       let v = this.paths.get(c.id);
-      if (!v) this.paths.set(c.id, (v = this.makeStrip(c.team, def.color, c.radius * 2)));
+      if (!v) this.paths.set(c.id, (v = this.voiced(this.makeStrip(c.team, def.color, c.radius * 2), c.team, c.owner)));
       const q = pos(c);
       v.group.position.set(q.x, 0.04, q.z);
       if (push && winding) {
@@ -1718,7 +1738,7 @@ export class Fx {
       seen.add(c.id);
       const r = cmd.radius + STAKE_MARK;
       let v = this.stakeMarks.get(c.id);
-      if (!v) this.stakeMarks.set(c.id, (v = this.makeArea(r, c.team, def.color, true)));
+      if (!v) this.stakeMarks.set(c.id, (v = this.voiced(this.makeArea(r, c.team, def.color, true), c.team, c.owner)));
       v.group.position.set(c.tx, 0.035, c.tz);
       const q = pos(c);
       const left = Math.hypot(c.tx - q.x, c.tz - q.z);

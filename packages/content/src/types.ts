@@ -836,6 +836,9 @@ export interface ScurryAbility extends AbilityCommon {
  * A blast in front and a slide back the other way: a cone toward the aim (`cone`), and the caster is thrown `distance`
  * meters in `duration` seconds away from where it aimed, along the ground, as a scurry runs: it stops at anything
  * solid and slips past champions. The wind-up draws both the cone and the way back.
+ * `arc`: thrown through the air instead, as a leap flies (`ChampionUnit.leap`): over anything on the way, a tall wall
+ * included, to `distance` meters back (inside the arena wall, set clear of what it would come down in), with no blow
+ * where it lands.
  * `reloads`: the caster's magazine (ProjectileAbility.magazine) is full again, at once.
  * `kicksCompanion`: the caster's own companion inside the cone is kicked on along the aim (its command's `kick`).
  */
@@ -846,6 +849,7 @@ export interface RecoilAbility extends AbilityCommon {
   distance: number;
   duration: number;
   cone: { range: number; halfAngleDeg: number; onHit: OnHit };
+  arc?: boolean;
   cratePush?: number;
   reloads?: boolean;
   kicksCompanion?: boolean;

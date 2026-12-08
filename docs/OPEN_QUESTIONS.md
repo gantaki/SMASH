@@ -73,8 +73,9 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
 
 - **Fewer companions and EX?** Energy comes from damage, healing and the dais, not over time. The companion is half
   the game's identity: if commands get rare, raise `perDamage` or the start, not a trickle.
-- **The first quarter** (a round starts at 25 energy): is a companion on the first second right for every kit, or
-  does it make an opening move nobody can avoid?
+- **The empty start** (a round starts at 0 energy, so the dais decides who has R first): does the opening become a
+  race for the middle, or a stand-off at its edge where neither side charges? Kits whose buttons lean on R are half a
+  kit until the first quarter: does any of them have no opening at all? Levers: the dais's rate, the orb's 15 s.
 - **Does the dais favour a kit?** A ranged kit shoots into it from cover, a melee kit has to stand in it; but
   contesting it only takes a step onto its edge. Watch who actually ends up charging.
 - **Is 2 energy a second the right pull?** A landed basic attack is about 6 energy, so the dais matters in the lulls,

@@ -50,8 +50,10 @@ export function immaterialPhase(u: Unit): ImmaterialPhase | null {
     return !!spec && spec.phase === phase && inImmaterialFrames(spec, elapsed, total);
   };
   if (u.cast && framed(u.cast.slot, "windup", u.cast.total - u.cast.time, u.cast.total)) return "windup";
-  // A leap carries its own kind of ability only when it is one (a jump pad's, an ally's throw: `pad`).
-  if (u.leap && !u.leap.pad && abilityOf(u, u.leap.slot)?.kind === "leap" && framed(u.leap.slot, "travel", u.leap.t, u.leap.duration)) return "travel";
+  // A leap carries its own kind of ability only when it is one (a jump pad's, an ally's throw: `pad`), or a recoil
+  // thrown through the air (RecoilAbility.arc).
+  const flies = u.leap && !u.leap.pad ? abilityOf(u, u.leap.slot)?.kind : undefined;
+  if (u.leap && (flies === "leap" || flies === "recoil") && framed(u.leap.slot, "travel", u.leap.t, u.leap.duration)) return "travel";
   if (u.dash && framed(u.dash.slot, "travel", u.dash.total - u.dash.time, u.dash.total)) return "travel";
   if (u.scurry) {
     // Carried on through its companion's well (ScurryAbility.companionCarry), a slide has more time left than its
