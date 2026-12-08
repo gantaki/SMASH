@@ -167,7 +167,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `doom` | DOOM (2) | debuff | strongest | When its time runs out, `amount` damage, credited to whoever put it on. Cleansed in time or outlived, nothing ("The candle" above). Champions only | Hex Candle, Short Wick, Wax Seal |
 | `jinx` | JINX (3) | debuff | replace | The next ability its bearer starts (not the basic attack) does not happen: the button goes on the jinx's cooldown, the bearer is silenced, the jinx is spent. Blocks nothing itself. Champions only | Jinx |
 | `lento` | LENTO (2) | debuff | strongest | Every cooldown runs `amount` slower. Holds nobody, so a cleanse takes it off. Champions only | Aria, Tacet, Ritardando |
-| `haste` | HASTE (1) | buff | strongest | Move speed × (1 + `amount`) | Overwind, Flutter, Allegro |
+| `haste` | HASTE (1) | buff | strongest | Move speed × (1 + `amount`). Holds off every slow while it lasts (see Rules) | Overwind, Flutter, Allegro |
 | `regen` | REGEN (1) | buff | most | Heals `amount` a second in ticks, up to the heal cap. Champions only | the Lantern Moth's light, Vigil, Big Gulp, Blubber |
 | `tempo` | TEMPO (1) | buff | strongest | Every cooldown runs `amount` faster, the basic attack's and the command's too. Champions only | the Fork's hum, Aria |
 | `shield` | none (0) | buff | replace | Absorbs `amount` damage. Not held back by the heal cap. Champions only | Flame Shield, Stoneskin, Repulse, Side Scuttle, Wingbeat, Switch, Pleat, Allegro, Spit Out, Big Gulp |
@@ -194,6 +194,11 @@ The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet
   snare never replaces a heavy slow; of two equal, the longer. *most* keeps the one with more left to give (`amount` ×
   seconds left) and never resets the clock of its ticks: a small burn never puts a big one out, and a puddle that puts
   its burn on every tick keeps it ticking on time. *replace* overwrites.
+- **Held off** (`suppresses`): a status can hold others off while it is on. A haste holds off any slow, whatever its
+  strength: a slow already on, or put on meanwhile, keeps its clock running but does nothing and reads as not there
+  (no speed, no tag, nothing on the model, nothing to a bot). When the haste ends, a slow with time left takes hold for
+  that time, a fading one at the strength its clock has reached. Stacking still meets the held one (the stronger stays),
+  and a cleanse still takes it off. One level deep only: a status that holds others off is never held off itself.
 - **What a status blocks** is data (`blocks`: move, mobility, abilities, basic, turn). An `interrupts` status also stops
   what it blocks that is already under way: a wind-up in a blocked slot, a ground dash, a channel that can be stopped.
   A root does not interrupt: a mobility wind-up started before it still goes off. Forced movement cancels any cast in

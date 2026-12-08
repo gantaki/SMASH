@@ -19,10 +19,29 @@ const dec = (v: number, dt: number): number => (v > dt ? v - dt : 0);
 
 // ---------- queries ----------
 
-/** The status's state, if the unit is under it. */
-export const statusOf = (u: Unit, id: StatusId): StatusState | undefined => {
+const running = (s: StatusState | undefined): s is StatusState => !!s && s.time > 0;
+
+/** For each status, the ones that hold it off while they are on (StatusDef.suppresses, read the other way round). */
+const HELD_OFF_BY = Object.fromEntries(
+  STATUS_IDS.map((id) => [id, STATUS_IDS.filter((by) => STATUSES[by].suppresses?.includes(id))]),
+) as unknown as Record<StatusId, readonly StatusId[]>;
+
+/**
+ * On the unit, its clock running, but held off by another status (StatusDef.suppresses: a slow under a haste): it
+ * does nothing until that one ends. A status that holds others off is never held off itself, so this reads them raw.
+ */
+export const isSuppressed = (u: Unit, id: StatusId): boolean => HELD_OFF_BY[id].some((by) => running(u.status[by]));
+
+/** The status's state as it is, held off or not: its clock and its strength, for stacking and running down. */
+const onClock = (u: Unit, id: StatusId): StatusState | undefined => {
   const s = u.status[id];
-  return s && s.time > 0 ? s : undefined;
+  return running(s) ? s : undefined;
+};
+
+/** The status's state, if the unit is under it: on, and not held off by another (isSuppressed). */
+export const statusOf = (u: Unit, id: StatusId): StatusState | undefined => {
+  const s = onClock(u, id);
+  return s && !isSuppressed(u, id) ? s : undefined;
 };
 
 export const hasStatus = (u: Unit, id: StatusId): boolean => !!statusOf(u, id);
@@ -39,7 +58,7 @@ export const statusSlot = (u: Unit, id: StatusId): AbilitySlot | null => statusO
 const strengthOf = (s: StatusState | undefined): number =>
   !s || s.time <= 0 ? 0 : s.fading && s.total > 0 ? s.amount * (s.time / s.total) : s.amount;
 
-export const statusStrength = (u: Unit, id: StatusId): number => strengthOf(u.status[id]);
+export const statusStrength = (u: Unit, id: StatusId): number => strengthOf(statusOf(u, id));
 
 /** How strong the unit's slow is right now (0..1). A fading snare wears off linearly. */
 export const currentSlow = (u: Unit): number => statusStrength(u, "slow");
@@ -53,7 +72,7 @@ export function statFactor(u: Unit, stat: StatusStat): number {
   for (const id of STATUS_IDS) {
     const way = STATUSES[id].modifies?.[stat];
     if (!way) continue;
-    const k = strengthOf(u.status[id]);
+    const k = strengthOf(statusOf(u, id));
     if (k > 0) f *= way === "less" ? Math.max(0, 1 - k) : 1 + k;
   }
   return f;
@@ -274,7 +293,8 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   if (def.category === "stance" && !opts.slot) return false;
   const amount = spec.amount ?? 0;
   const fading = !!spec.fading;
-  const old = statusOf(u, id);
+  // What is on already, held off or not: a slow put on under a haste still meets the one it holds off.
+  const old = onClock(u, id);
   const source = creditOf(ctx.state, opts.source ?? undefined)?.id ?? -1;
   const slot = opts.slot ?? null;
   if (def.stacking === "longest") {

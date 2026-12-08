@@ -171,6 +171,13 @@ export interface StatusDef {
    */
   walks?: "away" | "toward";
   /**
+   * While this status is on, the ones listed here do nothing (haste holds off any slow): they can still be put on,
+   * their clocks run, and whatever time one has left when this one ends, it takes effect for (a fading one at the
+   * strength its clock has reached). Until then nothing reads them: not the speed, not the tag, not the model, not a
+   * bot. Not a cleanse: nothing is taken off. A status that holds others off is never held off itself (content.test.ts).
+   */
+  suppresses?: readonly StatusId[];
+  /**
    * Where the model shows it, as motes in the status's colour: the fallback for a status that has no drawing of its
    * own on the model (flames, stars, a bubble: apps/client/src/game/render/Units.ts). A status that another can take
    * the tag from needs one or the other.
@@ -237,8 +244,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    */
   doom: { category: "debuff", stacking: "strongest", amount: "damage", blocks: {}, onExpire: "damage", mote: "head", label: "doom", color: "#e0424a", rank: 2 },
 
-  /** Move speed × (1 + amount). `fading`: wears off linearly. */
-  haste: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: {}, companions: true, mote: "feet", label: "haste", color: "#c6f36b", rank: 1 },
+  /**
+   * Move speed × (1 + amount). `fading`: wears off linearly. While it lasts it holds off every slow, whatever its
+   * strength (`suppresses`): a slow put on meanwhile runs its clock and takes hold only if time is left when the haste ends.
+   */
+  haste: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: {}, suppresses: ["slow"], companions: true, mote: "feet", label: "haste", color: "#c6f36b", rank: 1 },
   /** Heals `amount` per second, in ticks. */
   regen: { category: "buff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "heal", mote: "body", label: "regen", color: "#7dffa0", rank: 1 },
   /** Absorbs up to `amount` damage; gone when used up or when the time runs out. */
