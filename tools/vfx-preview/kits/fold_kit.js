@@ -873,7 +873,7 @@ const crown = {
   },
 };
 // Take A/B «Обруч»: each gate a standing hoop: twelve of her darts nose to tail running round it, motes of light
-// running round the other way, a slow swirl of her colours inside; on the floor the ring stays (the gate is entered from
+// running round the same way, a slow swirl of her colours inside; on the floor the ring stays (the gate is entered from
 // any side: the hoop is only its picture). A: both hoops turned to the camera. B: the two hoops face each other.
 const SWIRL_FRAG = `uniform float uA, uFlash, uTime; ${PALU} varying vec2 vUv; varying vec3 vL;
 void main(){ vec2 q=(vUv-0.5)*2.0; float r=length(q); float a=atan(q.y,q.x);
@@ -883,7 +883,7 @@ void main(){ vec2 q=(vUv-0.5)*2.0; float r=length(q); float a=atan(q.y,q.x);
   float al=smoothstep(1.0,0.94,r)*uA*(0.72+0.18*sw);
   gl_FragColor=vec4(c,al);
   ${END}`;
-const HOOP = { n: 12, spin: 2.2, motes: 22, moteSpin: -4.0, lift: 0.1 };
+const HOOP = { n: 12, spin: 2.2, motes: 22, moteSpin: 3.4, lift: 0.1 };
 const portal = (face) => ({
   make(e, st) {
     st.rim = flockMesh(smallDartGeo(), e.mats, HOOP.n * 2);
@@ -893,7 +893,7 @@ const portal = (face) => ({
       const n = face === "cam" ? V(DART_CAM.pos[0] - c.x, 0, DART_CAM.pos[2] - c.z).normalize() : (j ? GATES.a : GATES.b).clone().sub(c).setY(0).normalize();
       return { c, o, n, u: sideOf(n).normalize(), flash: -9, glow: disc(SOFT_FRAG, PAL, GATE_R, true) };
     });
-    st.motes = Array.from({ length: HOOP.motes }, () => ({ a: rand(0, TAU), r: rand(0.88, 1.12), w: rand(0.8, 1.2), s: rand(0.1, 0.2) }));
+    st.motes = Array.from({ length: HOOP.motes }, () => ({ a: rand(0, TAU), r: rand(0.9, 1.1), w: rand(0.85, 1.15), s: rand(0.06, 0.1) }));
   },
   clear(e, st) { st.rim.begin(); st.rim.end(); for (const g of st.po) { g.o.visible = false; g.glow.visible = false; g.flash = -9; } },
   arrive(e, st) { for (const g of st.po) e.pop(g.c.clone().setY(GATE_R + HOOP.lift), 1.4, 0.24, { hot: 1, a: 0.8 }); },
@@ -912,7 +912,7 @@ const portal = (face) => ({
         const p = cen.clone().addScaledVector(g.u, ca * R).addScaledVector(UP, sa * R), tan = g.u.clone().multiplyScalar(-sa).addScaledVector(UP, ca);
         st.rim.put(p, tan, { up: g.n, s: 0.62 * DART_SCALE * Math.min(1, o * 1.2) * al });
       }
-      // Motes of light run round the other way, faster.
+      // Motes of light run round the same way, a little faster.
       for (const m of st.motes) { const a = m.a + HOOP.moteSpin * m.w * t, rr = R * m.r;
         e.G.bb(cen.clone().addScaledVector(g.u, Math.cos(a) * rr).addScaledVector(UP, Math.sin(a) * rr), m.s, m.s, 0.75 * o * al, 0.5 + 0.6 * fl); }
     }
@@ -1158,14 +1158,14 @@ const flockDarts = slipTake(flockSlip("dart"), {
   summary: "Рассыпается стаей дротиков, стая перелетает и собирает её снизу вверх",
 });
 const flockCranes = slipTake(flockSlip("crane"), {
-  name: "Slip · «Стая журавликов»", short: "Slip · журавлики", key: "Пробел · Slip · стая журавликов",
+  name: "Slip · «Стая журавликов» — утверждён", short: "Slip · журавлики", key: "Пробел · Slip · стая журавликов",
   neu: "То же, что «Стая дротиков», но стая — маленькие журавлики (16), машут крыльями; рифмуется с её R (Журавль). Дротик острее и быстрее читается в бою; журавлики мягче и узнаваемее как оригами, но на мелком масштабе камеры их взмахи видны хуже.",
   parts: "Стая: два инстанс-набора журавликов (крылья вверх и вниз — взмах), 16 штук. " + PARTS_PAPER, cost: "Лёгкий: два вызова на стаю.",
   summary: "Рассыпается стаей журавликов, стая перелетает и собирает её",
 });
 const FROG_TURN = " В 0,9 с враг сам становится бумажной лягушкой (зелёная, его роста в длину): его сминает вниз, из него раскрывается лягушка, и она не ходит, а прыгает — короткими прыжками, медленно (здесь 0,9 м/с против его 2,4: в игре у [frog] сейчас замедления нет, число нужно утвердить). Сломан (20 урона — два её дротика): лягушка разворачивается плашмя, он встаёт из неё, зелёные клочки — и идёт дальше обычным шагом.";
 const frogHop = frogTake(hopper, {
-  name: "Paper Frog · A «Лягушка» (превращение)", short: "Frog A", key: "E · Paper Frog · вариант A",
+  name: "Paper Frog · A «Лягушка» (превращение) — утверждён", short: "Frog A", key: "E · Paper Frog · вариант A",
   neu: "Замах 0,3 с: в руке зелёный квадрат складывается в маленькую лягушку. Бросок: она тремя прыжками скачет в середину круга, круг мягко светится зелёным, разгораясь к сроку; перед сроком лягушка подбирается и прыгает на врага." + FROG_TURN,
   parts: "Лягушка-метка и лягушка-враг — две модели зелёной бумаги; круг — диск пола; клочки — свой набор. В игре враг-лягушка — это вид статуса (как метки статусов, statusLooks), не новый юнит. " + PARTS_PAPER, cost: "Лёгкий.",
   summary: "Враг сам становится бумажной лягушкой и медленно скачет",
@@ -1179,18 +1179,18 @@ const frogPat = frogTake(pattern, {
 const HOOP_NOTE = " Врата в игре — круг на полу, входят в них с любой стороны; обруч — только картинка над кругом, поэтому кольцо на полу остаётся (оно и есть граница входа).";
 const hoopCam = craneTake(portal("cam"), {
   name: "Crane · A «Обруч» (к камере)", short: "Crane A", key: "R · Crane · вариант A",
-  neu: "Журавль улетает в точку, как раньше. Долетел: над каждым кольцом раскрывается вертикальный обруч в рост (Ø 2,2 м) — от точки в воздухе до полного за 0,3 с. Обод — 12 её дротиков нос к хвосту, бегут по кругу; навстречу им быстрее бегут искры; внутри медленно вращается спираль её цветов (тёмная середина, терракота, персиковый край). Оба обруча повёрнуты к камере — читаются всегда. Проход врага: вспышка в обоих обручах и шов. Время вышло: обручи расширяются и гаснут, журавль рвётся." + HOOP_NOTE,
+  neu: "Журавль улетает в точку, как раньше. Долетел: над каждым кольцом раскрывается вертикальный обруч в рост (Ø 2,2 м) — от точки в воздухе до полного за 0,3 с. Обод — 12 её дротиков нос к хвосту, бегут по кругу; мелкие искры бегут в ту же сторону чуть быстрее; внутри медленно вращается спираль её цветов (тёмная середина, терракота, персиковый край). Оба обруча повёрнуты к камере — читаются всегда. Проход врага: вспышка в обоих обручах и шов. Время вышло: обручи расширяются и гаснут, журавль рвётся." + HOOP_NOTE,
   parts: "Обручи: инстанс-набор дротиков (24 на двоих), искры — квады света, спираль — один диск-шейдер на обруч. " + PARTS_PAPER, cost: "Лёгкий; шейдер спирали — один, прогрев в warm.ts.",
   summary: "Вертикальные обручи из бегущих дротиков и искр, повёрнуты к камере",
 });
 const hoopFace = craneTake(portal("pair"), {
-  name: "Crane · B «Обруч» (друг к другу)", short: "Crane B", key: "R · Crane · вариант B",
+  name: "Crane · B «Обруч» (друг к другу) — утверждён", short: "Crane B", key: "R · Crane · вариант B",
   neu: "То же, но два обруча смотрят друг на друга, как две двери одного прохода: видно, что они связаны. Цена — с камеры обруч часто виден под углом, тоньше." + HOOP_NOTE,
   parts: "Как A.", cost: "Как A.",
   summary: "Обручи смотрят друг на друга — две двери одного прохода",
 });
 const ultLit = ultTake(brightPage(), {
-  name: "Fold Over · C «Гармошка» (яркая)", short: "X · C", key: "X · Fold Over · вариант C",
+  name: "Fold Over · C «Гармошка» (яркая) — утверждён", short: "X · C", key: "X · Fold Over · вариант C",
   neu: "Гармошка C, вся в свете. Замах 0,4 с: столб света на ней, восемь дротиков спиралью поднимаются вокруг; линия сгиба проводится двумя дротиками, летящими по её концам в обе стороны. 0,8 с: складки гармошки поднимаются, их гребни горят всё ярче (отсчёт), с линии сгиба вверх летят искры. Сгиб: по свободному краю переворачивающегося листа — лезвие света, на линии стоит полоса света. Удар: большая вспышка на враге, вспышки на концах линии, волна света катится по ближней стороне, из точки удара веером вылетают 14 дротиков, буря клочков по всей стороне, тряска сильнее обычной.",
   parts: "Страница: 14×12 граней; дротики — один инстанс-набор (24); свет — квады. " + PARTS_PAPER, cost: "Средний для ульты: один лист, один набор дротиков, до ~60 квадов света в пике.",
   summary: "Гармошка со столбом света, горящими гребнями и взрывом дротиков",
@@ -1200,7 +1200,7 @@ const ultLit = ultTake(brightPage(), {
 const T = K.kits.fold.takes;
 const { dart, fold: dartB, pleat: dartC } = T;
 for (const k of Object.keys(T)) delete T[k];
-void [creaseB, slipA, slipB, pleatA, frogA, frogB, craneA, craneB, ultA, ultB, ultC, dartB, dartC];
-Object.assign(T, { dart, creaseA, flockDarts, flockCranes, pleatB, frogHop, frogPat, hoopCam, hoopFace, ultLit });
-K.kits.fold.note = "Язык Сенбы утверждён по Paper Dart (A «Дротик», уже в игре). Утверждены Crease A «Лист» и Pleat B «Веер» — идут в игру следующими. Переделано по выбору: Slip — она рассыпается стаей (дротики или журавлики) и собирается в точке; Frog — враг сам становится бумажной лягушкой и медленно скачет (скорость не утверждена: в игре у статуса нет замедления); Crane — вертикальные обручи из бегущих дротиков и искр (кольцо на полу остаётся); X — гармошка C с ярким сопровождением. Номера и время — из данных.";
+void [creaseB, slipA, slipB, pleatA, frogA, frogB, craneA, craneB, ultA, ultB, ultC, dartB, dartC, flockDarts, frogPat, hoopCam];
+Object.assign(T, { dart, creaseA, flockCranes, pleatB, frogHop, hoopFace, ultLit });
+K.kits.fold.note = "Весь набор Сенбы утверждён: дротик ЛКМ (уже в игре), Crease A «Лист», Slip «Стая журавликов», Pleat B «Веер», Paper Frog A (враг становится лягушкой), Crane B (обручи друг к другу, искры по ходу обода), Fold Over C «Гармошка» с ярким сопровождением. Скорость лягушки здесь — на глаз: в игре у статуса замедления нет. Номера и время — из данных.";
 })();
