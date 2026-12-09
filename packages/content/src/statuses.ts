@@ -326,7 +326,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    */
   perch: { category: "stance", stacking: "replace", blocks: { move: true }, overWalls: true, mote: "feet", label: "perch", color: "#a98b5d", rank: 2 },
   /**
-   * A polymorph (Senba's Paper Frog): no abilities and no basic attack; it still walks. It ends once its bearer has
+   * A polymorph (Senba's Paper Frog): no abilities and no basic attack; it still walks, slower by its StatusSpec.slow. It ends once its bearer has
    * taken `amount` damage since it was put on, or when its time is up. Champions only.
    */
   frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "head", label: "frog", color: "#3fae5a", rank: 3 },
@@ -369,4 +369,11 @@ export interface StatusSpec {
   drain?: number;
   /** A `jinx` only: what the ability it fizzles costs its bearer: that button's cooldown, and a silence, in seconds. */
   fizzle?: { cooldown: number; silence: number };
+  /**
+   * A `frog` only: how much slower its bearer walks while it lasts (the fraction of its speed taken off). Steady, it
+   * does not wear off, and it goes with the frog: broken or run out, he walks at his own speed again. (A frog's
+   * `amount` is already what breaks it, so the slow is a number of its own.) Haste does not hold it off: it is the
+   * frog's body, not a `slow` status, and only cleansing the frog ends it.
+   */
+  slow?: number;
 }

@@ -451,6 +451,8 @@ view without editing `Fx.ts` or `GameView.ts`:
 | `frame(c, dt)` | every frame | what lasts: a channel's area, a status on a unit, a companion's light, a held zone |
 | `projectile(p, x, z, dx, dz, c, dt)` | every projectile in flight | its trail (true: no plain sparks); with `flight` in its code's hooks, its head too (no core) |
 | `cast(…)`, `channel(…)` | every frame of a wind-up, of a channel | what gathers in the hand, what the channel holds |
+| `head(p, state)` | when the view makes a projectile's look | true for a shot it draws whole though the shot is not of its kit (Senba's Return to Sender gives back an enemy's shot as her dart): the view makes no core for it |
+| `presence(unit, c)` | every frame, for each champion | how much of that champion's body to show, 0..1 (undefined: the module has no say; the least of all modules' answers wins): an effect that takes the body's place (Senba's flock of cranes, a champion turned into a paper frog). Presentation only: the sim still has the body where it is |
 | `clear()` | a round ends, the view rewinds | drop everything |
 | `warm(kit, c)` | once, at the start of a match | build every effect once on a kit that is never drawn: the shaders compile before the fight (docs/PERFORMANCE.md §1) |
 
@@ -510,7 +512,17 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   hot wax dripping as it flies, the drips setting as spots on the floor; the doom's candle (drawn by `Units.ts`, grown
   in when lit) gathering wax thrown up off the body, its flame jumping at a feed; the burst melting it down the body
   into a pool, its wax flying back to her in arcs, more for every feed. Her other buttons have no effect of their own yet.
-- **Chanchu, Atrax, Senba**: no effects of their own yet; the view's plain rings, discs and particles.
+- **Senba** (`fold/`, paper lit as paper: peach front, cream back, light only in creases, flashes and a gate's seam;
+  `engine.ts` holds the lights, lives, scraps and paper things every effect draws with, sent once a frame): every
+  button. The Paper Dart, folded in her hand and thrown with a thin crease of light behind it, shut through a gate and
+  opened out of the other; crumpled into a body with a flash and torn scraps, stuck in a wall, gliding down out of
+  range. Crease, a sheet opened between her palms that flies as a shallow V, wraps a body and is torn off. Pleat, a
+  pleated fan that swallows shots down its pleats; Return to Sender gives them back as her darts (the `head` hook).
+  Slip, a flock of paper cranes that takes her place and flies to the spot (the `presence` hook). Paper Frog, a frog
+  hopping to the circle; whoever it turns is drawn as a hopping green paper frog until he is himself again. The
+  Crane's gates, a standing hoop over each ring, the two facing each other, a rim of darts running round with motes of
+  light. Fold Over, a pleated page turned over the crease, lit as an ultimate, carrying who it takes out of sight.
+- **Chanchu, Atrax**: no effects of their own yet; the view's plain rings, discs and particles.
 
 Shared by every kit: `projectileCore.ts` (the core of a shot with no code flight), `EnergyPillar.ts` (a column of
 gold round a champion of the viewer's team whose energy bar fills). Two fallbacks draw a ground area no module claims:

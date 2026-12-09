@@ -325,6 +325,16 @@ export class Fx {
     return !!id && codeOn(abilityById(id)?.vfx?.code, "kit");
   }
 
+  /** How much of champion `unit`'s body is shown (ChampionFx.presence): the least any module says, 1 when none speaks. */
+  presence(unit: number): number {
+    let p = 1;
+    for (const k of this.kits) {
+      const q = k.presence?.(unit, this.ctx);
+      if (q !== undefined && q < p) p = q;
+    }
+    return Math.max(0, p);
+  }
+
   /** Whether a champion's module draws event `e` itself: the view then leaves out its plain particles and flashes. */
   claims(e: SimEvent, state: MatchState): boolean {
     this.lastState = state;
@@ -439,7 +449,7 @@ export class Fx {
   private makeProjectile(p: Projectile, state: MatchState): ProjectileView {
     const group = new THREE.Group();
     // A shot whose head a code effect draws in flight has no head of the view's own: no core, quill, bullet or prop.
-    const drawn = codeOn(this.shotCode(p, state), "flight");
+    const drawn = codeOn(this.shotCode(p, state), "flight") || this.kits.some((k) => k.head?.(p, state));
     const quill = !drawn && p.visual.shape === "quill";
     const bullet = !drawn && p.visual.shape === "bullet";
     // Until the prop's model has loaded it is drawn as a plain core.

@@ -1318,6 +1318,8 @@ export class ChampionView {
   private readonly stowBone: THREE.Object3D | null;
   /** The R's thing stands on the field, so the one in hand is hidden (set by GameView from the match). */
   stowed = false;
+  /** How much of the body is shown (a code effect standing in its place: Fx.presence): 1 all, 0 none. */
+  presence = 1;
   /** A slide clip playing (`slide` in characters.ts): its name and the share of it where he gets up. */
   private slideClip: { clip: string; at: number } | null = null;
   /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
@@ -1964,7 +1966,12 @@ export class ChampionView {
     // One place sets the body's scale: swollen by a full mouth (above), flattened by the melt.
     const size = BODY_SCALE * this.swollen;
     const wide = size * (1 + MELT_SPREAD * this.sunk);
-    body.scale.set(wide, size * (1 - MELT_FLAT * this.sunk), wide);
+    // A code effect standing in its place (Senba come apart into a flock, a champion turned into a paper frog): the
+    // body shrinks away down to the floor, narrowing a little, and is gone.
+    const shown = this.presence;
+    const narrow = 0.75 + 0.25 * shown;
+    body.scale.set(wide * narrow, size * (1 - MELT_FLAT * this.sunk) * Math.max(0.001, shown), wide * narrow);
+    body.visible = shown > 0.03;
     // A doom is a candle over the head for all to see: it burns down with the doom's time, and what it was fed shows in its flame.
     const doom = u.dead ? undefined : statusOf(u, "doom");
     this.candle.visible = !!doom;

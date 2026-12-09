@@ -2,6 +2,7 @@
 
 import type { ChampionFxFactory } from "./kits.ts";
 import { feintFx } from "./feint/index.ts";
+import { foldFx } from "./fold/index.ts";
 import { gochuFx } from "./gochu/index.ts";
 import { haulFx } from "./haul/index.ts";
 import { grakkFx } from "./grakk/index.ts";
@@ -13,4 +14,4 @@ import { tallyFx } from "./tally/index.ts";
 import { trillFx } from "./trill/index.ts";
 import { wickFx } from "./wick/index.ts";
 
-export const CHAMPION_FX: readonly ChampionFxFactory[] = [grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx, haulFx, latchFx, trillFx, wickFx];
+export const CHAMPION_FX: readonly ChampionFxFactory[] = [grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx, haulFx, latchFx, trillFx, wickFx, foldFx];

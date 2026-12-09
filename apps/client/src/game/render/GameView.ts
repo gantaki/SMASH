@@ -863,6 +863,7 @@ export class GameView {
         const thrown = companionOf(state, u);
         champ.stowed = !!thrown && onField(thrown);
         champ.shellDrawn = !!shellOn(state, u);
+        champ.presence = this.fx.presence(u.id);
         // A fake-out is a stance the other team is not shown.
         champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.heldPose(state, u), time, dt);
       } else if (twin) this.drawDouble(state, u, twin, time, dt);
