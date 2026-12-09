@@ -13,13 +13,13 @@ a double is held in the sim, and who knows which is real: [ADR 0034](../adr/0034
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Quick Feather | Fast feather. The Double throws the same one from where it stands, at her cursor | Wind-up 0.3 s (move ×0.1), 32 m/s, 9 m, r 0.35. 10 dmg (Double 5). cd 0.2 s (a shot every 0.5 s: 20 dmg/s alone, 30 with the Double) |
+| LMB | Quick Feather | Fast feather. The Double throws the same one from where it stands, at her cursor | Wind-up 0.35 s (move ×0.1), 32 m/s, 9 m, r 0.35. 12 dmg (Double 6). cd 0.2 s (a shot every 0.55 s: ~22 dmg/s alone, ~33 with the Double) |
 | RMB | Pincer | Weighted feather that shoves along its flight. The Double's copy shoves along its own flight, so a Double behind the enemy throws them toward her. One shove a target a press | Wind-up 0.55 s (move ×0.35), 34 m/s, 10 m, r 0.4. 14 dmg (Double 7), knockback 3 m. cd 7 s |
 | Space | Switch | Fades out, *Immaterial*, then trades places with her Double. With none out: a blink that leaves a still image of her (pops on any hit, does not shoot). Either way she gets a shield | Wind-up 0.15 s (move ×0.8). Blink 6 m, image 1 s. `shield` 20 for 2 s. cd 6.5 s |
 | Q | Fake Out | A stance the other team is not shown. The next direct hit pops "her": no damage, no status, no shove. Double out: she was the Double, stands where it stood, and it pops where the hit was. None out: she steps aside under `veil` | 1.2 s, move ×0.8. Step 3 m; `veil` 2 s (seen only by an enemy eye within 2 m). cd 10 s |
 | Shift+Q | Double Bluff (EX) | As Fake Out; the one that pops leaves a cloud of feathers that blinds | 25 energy. Cloud r 3 m: `blind` 2 s (they see 4 m) |
 | E | Lure | Glinting feather: the enemy walks toward her Double (toward her with none out) and can do nothing else | Wind-up 0.35 s (move ×0.1), 34 m/s, 9 m, r 0.35. 10 dmg, `lure` 1.2 s. cd 10 s |
-| R | Double | Companion, HP 1 (any damage pops it). She splits where she stands: she and the copy step apart across her aim, sides drawn by lot, both *Immaterial* through the step. The copy stands turned to her aim and repeats Quick Feather and Pincer | 25 energy, cd 12 s. Step 1.5 m each side (3 m apart) in 0.2 s; stands 5 s. Repeats at 50% damage, statuses and shoves in full |
+| R | Double | Companion, HP 1 (any damage pops it). She splits where she stands: she and the copy step apart across her aim, sides drawn by lot, both *Immaterial* through the step. The copy stands turned to her aim and repeats Quick Feather and Pincer | 25 energy, cd 12 s. Step 4 m each side (8 m apart) in 0.2 s; stands 4 s. Repeats at 50% damage, statuses and shoves in full |
 | X | Hall of Mirrors | Five of her on a ring round a point. She is moved to the place nearest her cursor when the wind-up ends; the other four are copies that pop on a hit and repeat her LMB and RMB. A place inside something solid is skipped. While it stands, Switch trades with the copy nearest the cursor | 100 energy. Wind-up 0.5 s (move ×0), point up to 9 m, ring r 5 m, 5 places, 4 s. Copies 25% damage, shoves in full. Switch cd 1 s meanwhile |
 
 The Hall reads the cursor twice (the point at the press, her place when the wind-up ends): with one reading there would
@@ -60,7 +60,7 @@ seconds her Double is down.
 
 ## Open
 
-- Is a second line of fire at 50% (LMB 20 → 30 dmg/s while both land) too much for a quarter of the bar, or the right
+- Is a second line of fire at 50% (LMB ~22 → ~33 dmg/s while both land) too much for a quarter of the bar, or the right
   price for a body that pops on a touch?
 - Should a double be solid to enemy bodies, so walking into it does not test it?
 - Should the copy draw a fake line for the Lure (a bluff, or a lie the readability rules forbid)?

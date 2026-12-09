@@ -48,18 +48,18 @@ export const wisp: CompanionDef = {
 export const hound: CompanionDef = {
   id: "hound",
   name: "Hound",
-  hp: 40,
+  hp: 35,
   radius: 0.5,
-  moveSpeed: 7,
+  moveSpeed: 6.5,
   commandSpeed: 11,
   flying: false,
   follow: { angleDeg: 137, distance: 1.7 },
-  attack: { kind: "melee", interval: 1, damage: 7, leash: 14 },
+  attack: { kind: "melee", interval: 1, damage: 5, leash: 14 },
   command: {
     kind: "pounce",
-    maxRange: 11,
+    maxRange: 10,
     // It has the scent: whoever it pinned is seen through fog and steam for as long as it would go on biting.
-    onHit: { damage: 8, status: [{ id: "root", duration: 1 }, { id: "revealed", duration: 4 }] },
+    onHit: { damage: 5, status: [{ id: "root", duration: 1 }, { id: "revealed", duration: 4 }] },
     // 4 s: a summon on a long cooldown has to stay a while to be worth the bar.
     engageTime: 4,
     searchRange: 5,
@@ -314,10 +314,10 @@ export const double: CompanionDef = {
   follow: { angleDeg: 90, distance: 1.5 },
   attack: { kind: "none" },
   // One Double from the command; five more units for a Switch's still image and the Hall of Mirrors' four copies.
-  // Summoned, she splits in two where she stands: she and it step 1.5 m to either side of the spot
-  // in 0.2 s (3 m between them), her side drawn by lot. Until then the two ran up to 8 m apart toward and away from the cursor, at 10 m/s:
+  // Summoned, she splits in two where she stands: she and it step 4 m to either side of the spot
+  // in 0.2 s (8 m between them), her side drawn by lot. Until then the two ran up to 8 m apart toward and away from the cursor, at 10 m/s:
   // hard to steer, and it threw her across the arena.
-  command: { kind: "double", maxRange: 8, duration: 5, repeats: ["primary", "secondary"], damage: 0.5, spares: 5, split: { distance: 1.5, time: 0.2 } },
+  command: { kind: "double", maxRange: 8, duration: 4, repeats: ["primary", "secondary"], damage: 0.5, spares: 5, split: { distance: 4, time: 0.2 } },
   color: "#e9eef5",
 };
 

@@ -32,18 +32,18 @@ export const feint: Champion = {
       kind: "projectile",
       id: "feint.quickFeather",
       name: "Quick Feather",
-      description: "A fast feather ({9 m}): {10 damage}. Her *Double* throws the same one from where it stands, for {50%} of the damage.",
+      description: "A fast feather ({9 m}): {12 damage}. Her *Double* throws the same one from where it stands, for {50%} of the damage.",
       icon: "quickFeather",
-      // A shot every 0.5 s: 20 damage a second alone, 30 with the Double's copy landing too.
+      // A shot every 0.55 s: about 22 damage a second alone, 33 with the Double's copy landing too.
       cooldown: 0.2,
-      castTime: 0.3,
+      castTime: 0.35,
       // A tenth of the run from 10 damage (the wind-up rule, content.test.ts); a fifth while it was 9.
       castMoveMultiplier: 0.1,
       speed: 32,
       range: 9,
       // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.35,
-      onHit: { damage: 10 },
+      onHit: { damage: 12 },
       visual: { core: WHITE, glow: INK, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 2,
       color: WHITE,
@@ -145,7 +145,7 @@ export const feint: Champion = {
       name: "Double",
       // Immaterial frames (ADR 0047) through the split's step, its first and last moment aside; the copy has the same.
       immaterial: { phase: "travel", skipStart: 0.02, skipEnd: 0.02 },
-      description: "Splits for {0.2 s}, *Immaterial*: she and a copy each step {1.5 m} aside, sides at random. It stands {5 s}, repeating *Quick Feather* and *Pincer* at {50%} damage. Any hit breaks it.",
+      description: "Splits for {0.2 s}, *Immaterial*: she and a copy each step {4 m} aside, sides at random. It stands {4 s}, repeating *Quick Feather* and *Pincer* at {50%} damage. Any hit breaks it.",
       icon: "double",
       cooldown: 12,
       energyCost: 25,

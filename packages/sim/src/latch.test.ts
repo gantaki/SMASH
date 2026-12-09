@@ -666,15 +666,16 @@ describe("Backflip: a counter that vaults", () => {
   });
 
   it("an attacker out of the vault's reach: a short vault toward his aim", () => {
-    const s = scene("pyra");
-    place(s.a, -4, 4.5);
-    place(s.b, -4 + vaultSpec.reach + 2, 4.5);
-    s.press(1, "primary", -4, 4.5);
-    s.run(0.3);
-    s.press(0, "q", -4, -10);
+    // Only a long shot reaches past the vault's reach: Tally's Longshot (a 0.9 s wind-up, then 48 m/s).
+    const s = scene("tally");
+    place(s.a, -6, 4.5);
+    place(s.b, -6 + vaultSpec.reach + 2, 4.5);
+    s.press(1, "secondary", -6, 4.5);
+    s.run(0.9);
+    s.press(0, "q", -6, -10);
     const ev = s.run(1);
     expect(of(ev, "counter")).toHaveLength(1);
-    expect(s.a.x).toBeCloseTo(-4, 1);
+    expect(s.a.x).toBeCloseTo(-6, 1);
     expect(s.a.z).toBeCloseTo(4.5 - vaultSpec.fallback, 1);
     expect(hasStatus(s.a, "empowered")).toBe(true);
   });

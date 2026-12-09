@@ -1065,7 +1065,7 @@ export class GameView {
     timer?.poll();
     timer?.begin("scene");
     renderer.render(this.scene, this.camera);
-    this.frenzy.draw(renderer, this.camera);
+    this.frenzy.draw(renderer, this.camera, this.scene);
     timer?.end();
     if (this.bloom) {
       timer?.begin("bloom");

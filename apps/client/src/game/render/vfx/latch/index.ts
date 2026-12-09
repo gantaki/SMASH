@@ -97,6 +97,15 @@ export const latchFx: ChampionFxFactory = (kit) => {
           } else if (is(a, "latch_silkspray")) spray.fire(e.x, e.z, dx / d, dz / d, a.range, a.halfAngleDeg * DEG, col, hex);
           return;
         }
+        case "meleeHit": {
+          // The heavy Fang's X, burnt over each enemy it hits (Frenzy's strikes too: all of them are heavy).
+          if (!e.empowered || !isAny(e.abilityId, "latch_fang") || c.hidden.has(e.target)) return;
+          const t = unitOf(s, e.target);
+          if (!t) return;
+          const p = c.pos(t);
+          fang.mark(t.id, p.x, p.z);
+          return;
+        }
         case "buff": {
           if (!isAny(e.abilityId, "latch_frenzy") || c.hidden.has(e.unit)) return;
           const { col, hex } = c.palette(e.unit);
@@ -192,7 +201,10 @@ export const latchFx: ChampionFxFactory = (kit) => {
         }
       }
       silk.frame();
-      fang.frame(dt);
+      fang.frame(dt, (id) => {
+        const u = unitOf(c.state, id);
+        return u && !u.dead && !c.hidden.has(id) ? c.pos(u) : undefined;
+      });
     },
 
     clear() {

@@ -57,6 +57,13 @@ const TEXT_PAD = 0.75;
 const MAX_HALOS = 8;
 const MAX_CONTOUR_VERTS = 12000;
 const CIRCLE_SEGMENTS = 18;
+
+/**
+ * The layer of what is drawn again over the haze, as it is (an effect that must read on the hunted: the heavy Fang's X,
+ * vfx/latch/Fang.ts). An object on it keeps layer 0 too, so the frame draws it as well; only an effect with no depth
+ * test belongs here, since the hunted are drawn over everything first.
+ */
+export const ABOVE_FRENZY = 5;
 const WALL_SEGMENTS = 96;
 
 /** A champion's view as the game keeps it: its root, and whether its unit is drawn now. */
@@ -611,10 +618,25 @@ void main() {
     return false;
   }
 
-  /** Over the finished frame (`renderer.render(scene, camera)` done), before the bloom. */
-  draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+  /** Over the finished frame (`renderer.render(scene, camera)` done), before the bloom; `scene` gives what is ABOVE_FRENZY. */
+  draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene?: THREE.Scene): void {
     if (this.k <= 0) return;
     this.pass(renderer, camera, this.hunted);
+    if (scene) this.above(renderer, camera, scene);
+  }
+
+  /** What is on ABOVE_FRENZY, drawn again over the pass: the scene seen through that layer alone, without its background. */
+  private above(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): void {
+    const auto = renderer.autoClear;
+    const mask = camera.layers.mask;
+    const background = scene.background;
+    renderer.autoClear = false;
+    camera.layers.set(ABOVE_FRENZY);
+    scene.background = null;
+    renderer.render(scene, camera);
+    scene.background = background;
+    camera.layers.mask = mask;
+    renderer.autoClear = auto;
   }
 
   /**
