@@ -244,6 +244,8 @@ export type SimEvent =
   | { t: "portal"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   /** A jump pad threw a champion toward (toX, toZ). */
   | { t: "pad"; unit: number; x: number; z: number; toX: number; toZ: number }
+  /** Down off a jump pad: its shove all round (rules.jumpPad). */
+  | { t: "padLand"; unit: number; x: number; z: number; radius: number }
   /** A powder barrel caught: hurt down to rules.barrel.lightAt, it burns until its health is gone. */
   | { t: "barrelLit"; id: number; x: number; z: number }
   /** A powder barrel blew up. */

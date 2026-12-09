@@ -120,7 +120,7 @@ const perchedOn = (v: Vec2): number => {
 
 /**
  * First live obstacle on the segment a→b (nearest to a), or null. `walking`: what blocks a walk rather than a shot (a
- * furrow counts). An end that is a champion up on a perch is on top of what it sits on: that does not block the line
+ * furrow and a hedge count). An end that is a champion up on a perch is on top of what it sits on: that does not block the line
  * (a shot headed for him passes it, and his own shots start over it: projectiles.ts).
  */
 export function blocker(state: MatchState, a: Vec2, b: Vec2, pad = 0.35, walking = false): Obstacle | null {
@@ -129,8 +129,8 @@ export function blocker(state: MatchState, a: Vec2, b: Vec2, pad = 0.35, walking
   const over = walking ? [] : [perchedOn(a), perchedOn(b)];
   for (const o of state.obstacles) {
     const t = OBSTACLES[o.kind];
-    // A furrow is a crack in the floor: shots fly over it (FaultLineAbility).
-    if (!o.alive || (t.groundOnly && !walking) || over.includes(o.id) || !segmentHitsObstacle(o, a, b, pad)) continue;
+    // A furrow is a crack in the floor: shots fly over it (FaultLineAbility); a hedge's leaves let them through.
+    if (!o.alive || ((t.groundOnly || t.shotsPass) && !walking) || over.includes(o.id) || !segmentHitsObstacle(o, a, b, pad)) continue;
     const d = Math.hypot(o.x - a.x, o.z - a.z);
     if (d < bestD) {
       bestD = d;

@@ -2491,6 +2491,12 @@ export class GameView {
           p.emit(e.x, 0.3, e.z, { n: 26, spd: 2, vy: 5, col: rgb("#d5efff"), col2: rgb("#3f9fd8"), life: 0.5, size: 0.45, jit: 0.6 });
           this.sound("leap", e.x, e.z);
           break;
+        case "padLand":
+          // Down off a jump pad: its shove all round, in the pad's blue, and the dust it raises.
+          fx.wave(e.x, e.z, e.radius, 0x3f9fd8, 0.35, true);
+          p.emit(e.x, 0.3, e.z, { n: 18, spd: 3, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
+          this.sound("ground_slam", e.x, e.z, 0.6);
+          break;
         case "barrelLit":
           p.emit(e.x, 1.2, e.z, { n: 16, spd: 2, vy: 2, col: rgb("#ffe08a"), col2: rgb("#ff5a1f"), life: 0.4, size: 0.35 });
           this.sound("fire_charge", e.x, e.z, 0.7);

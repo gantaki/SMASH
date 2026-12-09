@@ -121,6 +121,9 @@ export const rules: MatchRules = {
     crateHit: BUMP,
   },
   bumper: { kick: 2.2, bounce: 4.5, duration: 0.22 },
+  // A jump pad's landing clears room to stand: 2 m round, and a shove a little past `light`, so a body knocked into
+  // a column, a wall or the hedge it was flown over is slammed. No damage: the pad is the arena's, not a blow of a kit.
+  jumpPad: { radius: 2, onHit: { damage: 0, knockback: { distance: 2.5, duration: 0.2 } }, cratePush: 6 },
   // A shove pops and settles (Battlerite's knockback curve: slope 2.5 at the start, 0 at the end) rather than sliding
   // at one speed.
   shove: { launch: 2.5 },
@@ -173,7 +176,7 @@ export const BODY_IMPACT: Readonly<Record<Body, Impact>> = { hard: "slam", soft:
 
 /**
  * What every kind of obstacle is, one row each (ObstacleTraits): what a body thrown into it meets (its Body: stone and
- * concrete are hard, wood and a hedge are soft, a bumper is springy), whether it breaks, whether it is too tall to see or fly over,
+ * concrete and a hedge's planter are hard, wood is soft, a bumper is springy), whether it breaks, whether it is too tall to see or fly over,
  * whether a body sends it off, whether its slam is a spiked one. A new obstacle is one more row: a bench would be soft,
  * low and break; a statue hard and tall. Nothing in the sim names a kind to answer any of these.
  */
@@ -186,8 +189,9 @@ export const OBSTACLES: Readonly<Record<ObstacleKind, ObstacleTraits>> = {
   // A crack in the floor (FaultLineAbility): solid to bodies on the ground, passed over by everything else.
   furrow: { body: "hard", breaks: false, tall: false, movable: false, groundOnly: true },
   wood: { body: "soft", breaks: true, tall: false, movable: false },
-  // A clipped hedge: cover that hides like a wall, but gives like wood. It is cut back, never down: it stands.
-  hedge: { body: "soft", breaks: false, tall: true, movable: false },
+  // A clipped hedge in a waist-high stone planter: it hides like a wall and a body is slammed against its stone, but
+  // shots go through its leaves. It is cut back, never down: it stands.
+  hedge: { body: "hard", breaks: false, tall: true, movable: false, shotsPass: true },
   crate: { body: "soft", breaks: true, tall: false, movable: true },
   bumper: { body: "springy", breaks: false, tall: false, movable: false },
   // Driven in by an ability (Atrax's Grapple Stake): an iron post, slammed into like stone, tall enough to stop shots

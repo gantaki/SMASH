@@ -342,7 +342,7 @@ export function updatePortalsAndPads(ctx: Ctx): void {
         ctx.events.push({ t: "channelEnd", unit: u.id });
       }
       u.mvx = u.mvz = 0;
-      u.leap = { slot: "mobility", x0: u.x, z0: u.z, x1: pad.to.x, z1: pad.to.z, t: 0, duration: pad.airTime, pad: true };
+      u.leap = { slot: "mobility", x0: u.x, z0: u.z, x1: pad.to.x, z1: pad.to.z, t: 0, duration: pad.airTime, pad: true, jumpPad: true };
       ctx.events.push({ t: "pad", unit: u.id, x: pad.x, z: pad.z, toX: pad.to.x, toZ: pad.to.z });
     }
   }

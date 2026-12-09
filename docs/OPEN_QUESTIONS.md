@@ -120,15 +120,19 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
 
 ### Arenas
 
-- **Slam density.** The Stone Arena's middle gives bumps (hedges, barriers) rather than slams: is something hard
-  within reach often enough there, and too often on the Forge (a pillar at the end of each trough)?
+- **Slam density.** The Stone Arena's middle is bare: the slams are on its flanks (the column and its hedges, the jump
+  pad's landing) and at its diagonal walls. Is something hard within reach often enough there, and too often on the
+  Forge (a pillar at the end of each trough)?
+- **The Stone Arena's flank lines** are whole (no gap) and shots go through their hedges: does a fight across one
+  read (who is behind it is hidden, his shots are not), and is the jump pad over it a way in or a trap (its landing
+  is not marked, its shove can slam)?
 - **Wood barriers** break at 60 HP ([ADR 0016](adr/0016-wood-breaks.md)): is that six basic attacks too many or too
   few, do they go in the first exchange every round, and should a slam into one (20) be what opens it?
 - **Crates are ammunition that runs out** (40 HP, no respawn, four to six an arena): more crates, or a crate drop
   during the round?
 - **The Forge.** Rifts rest 4 s, warn for 1.5 s, erupt for 0.9 s, 8 damage every 0.3 s: pressure or noise? Are the
   pillars beside them too strong an anvil? Bots step off a rift but do not shove an enemy onto one.
-- **Which lab mechanic gets the next arena?** Not yet on any arena: bumpers, powder barrels, jump pads, mud,
+- **Which lab mechanic gets the next arena?** Not yet on any arena: bumpers, mud,
   conveyors. One at a time, each as an answer to "what happens when a body is thrown here".
 - Should an unused piece come back as a hazard rather than a rule: a pit as one arena's edge, with a fall that costs
   health and a respawn at the rim instead of the round?

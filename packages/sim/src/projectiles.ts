@@ -14,7 +14,7 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { champions, companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type HealCloud, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, unitById, type ChampionUnit, type Firewall, type GravityWell, type HealCloud, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -499,8 +499,8 @@ export function updateProjectiles(ctx: Ctx): void {
 
     let blocked = false;
     for (const o of state.obstacles) {
-      // A furrow is a crack in the floor: shots fly over it.
-      if (p.passed.includes(o.id) || groundOnly(o)) continue;
+      // A furrow is a crack in the floor: shots fly over it; a hedge's leaves let them through (a line catches in them).
+      if (p.passed.includes(o.id) || passesShots(o, !!p.tether)) continue;
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
       // Where a champion sits up on it (status `perch`), what reaches it reaches him first (below), not the wall.

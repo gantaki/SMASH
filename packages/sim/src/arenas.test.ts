@@ -419,7 +419,7 @@ describe("the Stone Arena's hedges", () => {
     expect(sightLine(s.state, { x: hedge.x - nx * 3, z: hedge.z - nz * 3 }, { x: hedge.x + nx * 3, z: hedge.z + nz * 3 })).toBe(false);
   });
 
-  it("stops a shot, and takes nothing from it", () => {
+  it("lets a shot through its leaves, and takes nothing from it", () => {
     const s = scene("pyra");
     const { hedge, nx, nz } = hedgeOf(s);
     place(s.a, hedge.x - nx * 3, hedge.z - nz * 3);
@@ -427,25 +427,83 @@ describe("the Stone Arena's hedges", () => {
     const hp = s.b.hp;
     s.input.aim = { x: s.b.x, z: s.b.z };
     s.input.press = ["primary"];
-    s.run(1.2);
-    expect(s.b.hp).toBe(hp);
+    const ev = s.run(1.2);
+    expect(of(ev, "damage").some((e) => e.target === s.b.id)).toBe(true);
+    expect(s.b.hp).toBeLessThan(hp);
     expect(hedge.alive).toBe(true);
     expect(hedge.maxHp).toBe(0);
   });
 
-  it("gives like wood: a body shoved into it is bumped, not slammed, and it stands", () => {
+  it("catches a line that reels its owner in: Atrax perches on it as on a wall", () => {
+    const s = scene("latch");
+    const { hedge, nx, nz } = hedgeOf(s);
+    place(s.b, -15, -12);
+    place(s.a, hedge.x - nx * 4, hedge.z - nz * 4);
+    s.input.aim = { x: hedge.x, z: hedge.z };
+    s.input.press = ["secondary"];
+    const ev = s.run(1.5);
+    expect(of(ev, "tether").map((e) => e.perch)).toEqual([true]);
+    expect(s.a.perch).toMatchObject({ kind: "obstacle", id: hedge.id });
+  });
+
+  it("is a slam: a body shoved into its stone planter is stunned, and it stands", () => {
     const s = scene("grakk");
     const { hedge, nx, nz } = hedgeOf(s);
     place(s.a, hedge.x - nx * 5, hedge.z - nz * 5);
     place(s.b, hedge.x - nx * 1.6, hedge.z - nz * 1.6);
     const hp = s.b.hp;
     knock({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, nx, nz, 3, 0.2, s.a);
-    const ev = s.run(0.4);
-    expect(of(ev, "slam")).toHaveLength(0);
-    expect(of(ev, "bump").some((e) => e.unit === s.b.id && e.into.kind === "obstacle" && e.into.id === hedge.id)).toBe(true);
-    expect(hp - s.b.hp).toBe(rules.bump.damage);
-    expect(hasStatus(s.b, "stun")).toBe(false);
+    const ev = s.run(0.3);
+    expect(of(ev, "bump")).toHaveLength(0);
+    expect(of(ev, "slam").some((e) => e.unit === s.b.id && e.into.kind === "obstacle" && e.into.id === hedge.id)).toBe(true);
+    expect(hp - s.b.hp).toBe(rules.slam.damage);
+    expect(hasStatus(s.b, "stun")).toBe(true);
     expect(hedge.alive).toBe(true);
+  });
+});
+
+describe("the Stone Arena's jump pads", () => {
+  const pad = arenas.classic.pads.find((p) => p.x > 0)!;
+
+  it("throws whoever steps on it over the flank's hedge, in toward the middle", () => {
+    const s = scene("grakk");
+    place(s.b, -15, -12);
+    place(s.a, pad.x, pad.z);
+    const ev = s.run(pad.airTime + 0.2);
+    expect(of(ev, "pad")).toHaveLength(1);
+    expect(of(ev, "padLand")).toHaveLength(1);
+    expect(Math.hypot(s.a.x - pad.to.x, s.a.z - pad.to.z)).toBeLessThan(0.5);
+  });
+
+  it("comes down with a shove: an enemy close by is thrown away, slammed into the hedge behind it, and crates are sent off", () => {
+    const s = scene("grakk");
+    // Pyra 1.8 m past the landing spot, toward the hedge (its face 2 m beyond her); a crate on the other side.
+    place(s.b, pad.to.x + 1.8, pad.to.z);
+    const crate = s.state.obstacles.find((o) => o.kind === "crate" && !o.explosive)!;
+    crate.x = pad.to.x - 1.5;
+    crate.z = pad.to.z;
+    const hp = s.b.hp;
+    place(s.a, pad.x, pad.z);
+    let ev = s.run(pad.airTime - 0.05);
+    expect(of(ev, "padLand")).toHaveLength(0);
+    ev = s.run(0.4);
+    expect(of(ev, "padLand")).toHaveLength(1);
+    const hedge = s.state.obstacles.find((o) => o.kind === "hedge" && o.x > 0 && o.z > 0)!;
+    expect(of(ev, "slam").some((e) => e.unit === s.b.id && e.into.kind === "obstacle" && e.into.id === hedge.id)).toBe(true);
+    // The pad does no damage: only the slam's.
+    expect(hp - s.b.hp).toBe(rules.slam.damage);
+    expect(crate.vx).toBeLessThan(0);
+  });
+
+  it("shoves nobody of its own side, and nobody further than its reach", () => {
+    const s = scene("grakk");
+    place(s.b, pad.to.x - rules.jumpPad.radius - 1.5, pad.to.z);
+    const at = { x: s.b.x, z: s.b.z };
+    place(s.a, pad.x, pad.z);
+    const ev = s.run(pad.airTime + 0.3);
+    expect(of(ev, "padLand")).toHaveLength(1);
+    expect(s.b.forced).toBeFalsy();
+    expect(Math.hypot(s.b.x - at.x, s.b.z - at.z)).toBeLessThan(0.01);
   });
 });
 

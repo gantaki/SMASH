@@ -829,13 +829,12 @@ describe("the wall slam is one rule (MECHANICS.md)", () => {
 
   // ADR 0029: what a body hits decides the end of a shove. What an arena is built of and stands is hard and slams;
   // what breaks for the round (wood) is light and bumps: no stun, less damage than a slam.
-  it("is for what is hard: what an arena lays out that gives (wood, a hedge) bumps instead, with no stun and less damage", () => {
+  it("is for what is hard: what an arena lays out that gives (wood) bumps instead, with no stun and less damage", () => {
     for (const layout of [...Object.values(arenas), lab]) {
       for (const o of layout.obstacles) {
         const impact = BODY_IMPACT[OBSTACLES[o.kind].body];
         if (o.kind === "bumper") expect(impact).toBe("bounce");
-        // A hedge gives like wood, though it stands for the whole match.
-        else if (o.kind === "hedge") expect(impact).toBe("bump");
+        // A hedge stands in a stone planter: a body is slammed against the stone.
         else expect(impact, `${o.kind} at ${o.x},${o.z}`).toBe("hp" in o ? "bump" : "slam");
       }
     }
@@ -1056,9 +1055,11 @@ describe("arena", () => {
           expect(d - reach(o), `${o.kind} at ${o.x},${o.z} and a spawn`).toBeGreaterThan(widest);
         }
       }
-      // Bounding circles: stricter than the real shapes, so a champion always fits between two structures.
+      // Bounding circles: stricter than the real shapes, so a champion always fits between two structures. A flank's
+      // line is one structure: its hedges stand against its column.
+      const line = (a: typeof o, b: typeof o) => a.kind === "stone" && b.kind === "hedge" && Math.abs(a.x - b.x) < 1e-9;
       for (const q of obstacles) {
-        if (q === o || o.kind === "crate" || q.kind === "crate") continue;
+        if (q === o || o.kind === "crate" || q.kind === "crate" || line(o, q) || line(q, o)) continue;
         expect(Math.hypot(o.x - q.x, o.z - q.z) - reach(o) - reach(q), `${o.kind} at ${o.x},${o.z} and ${q.kind} at ${q.x},${q.z}`).toBeGreaterThan(widest);
       }
     }
@@ -1067,9 +1068,9 @@ describe("arena", () => {
   it("has every kind of cover, each doing its one thing: the open middle holds none", () => {
     const kinds = new Set(classic.obstacles.map((o) => o.kind));
     for (const k of ["concrete", "stone", "hedge", "wood", "crate"] as const) expect(kinds.has(k), k).toBe(true);
-    // A hedge hides like a wall and gives like wood: soft, tall, and it stands.
-    expect(OBSTACLES.hedge).toMatchObject({ body: "soft", tall: true, breaks: false, movable: false });
-    expect(BODY_IMPACT[OBSTACLES.hedge.body]).toBe("bump");
+    // A hedge hides like a wall and slams like one (its stone planter), it stands, but shots go through its leaves.
+    expect(OBSTACLES.hedge).toMatchObject({ body: "hard", tall: true, breaks: false, movable: false, shotsPass: true });
+    expect(BODY_IMPACT[OBSTACLES.hedge.body]).toBe("slam");
     // How far the centre is from the nearest point of each one.
     const near = (o: (typeof classic.obstacles)[number]): number => {
       if ("radius" in o) return Math.hypot(o.x, o.z) - o.radius;
@@ -1081,8 +1082,8 @@ describe("arena", () => {
     for (const o of classic.obstacles) expect(near(o), `${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(classic.orbDais!);
   });
 
-  it("crosses each flank with a line: one column between two hedges, a champion slips through each gap", () => {
-    const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
+  it("crosses each flank with a whole line: one column with a hedge against it on either side", () => {
+    const narrowest = Math.min(...playableChampions.map((c) => c.stats.radius)) * 2;
     const columns = classic.obstacles.filter((o) => o.kind === "stone");
     expect(columns).toHaveLength(2);
     for (const c of columns) {
@@ -1093,9 +1094,44 @@ describe("arena", () => {
       for (const h of line) {
         if (!("halfWidth" in h)) continue;
         expect(Math.abs(Math.cos(h.rotDeg * (Math.PI / 180)))).toBeLessThan(1e-9);
-        expect(Math.abs(h.z - c.z) - h.halfWidth - c.radius).toBeGreaterThan(widest);
+        // Against the column: its end into the column's round, so no champion gets between them.
+        expect(Math.abs(h.z - c.z) - h.halfWidth - c.radius).toBeLessThanOrEqual(0);
+        const corner = Math.hypot(h.halfDepth, Math.abs(h.z - c.z) - h.halfWidth) - c.radius;
+        expect(corner).toBeLessThan(narrowest);
       }
     }
+  });
+
+  it("has a jump pad on each flank past its line, throwing over a hedge of it, in toward the middle, to a clear spot", () => {
+    const column = classic.obstacles.find((o) => o.kind === "stone");
+    expect(column).toBeDefined();
+    const lineX = Math.abs(column!.x);
+    expect(classic.pads).toHaveLength(2);
+    for (const pad of classic.pads) {
+      // Its image across the centre is the other pad.
+      expect(classic.pads.some((q) => Math.abs(q.x + pad.x) < 1e-9 && Math.abs(q.z + pad.z) < 1e-9 && Math.abs(q.to.x + pad.to.x) < 1e-9 && Math.abs(q.to.z + pad.to.z) < 1e-9)).toBe(true);
+      expect(Math.abs(pad.x)).toBeGreaterThan(lineX);
+      expect(Math.abs(pad.to.x)).toBeLessThan(lineX);
+      expect(Math.hypot(pad.to.x, pad.to.z)).toBeLessThan(Math.hypot(pad.x, pad.z));
+      // Where the flight crosses the line, a hedge stands.
+      const k = (Math.sign(pad.x) * lineX - pad.x) / (pad.to.x - pad.x);
+      const zAt = pad.z + (pad.to.z - pad.z) * k;
+      const over = classic.obstacles.find((o) => o.kind === "hedge" && Math.abs(o.x - Math.sign(pad.x) * lineX) < 1e-9 && "halfWidth" in o && Math.abs(zAt - o.z) < o.halfWidth);
+      expect(over, `pad at ${pad.x},${pad.z}`).toBeDefined();
+      // It lands in the open: its shove reaches nothing that stands, nor the orb on the dais.
+      for (const o of classic.obstacles) {
+        const reach = "radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth);
+        expect(Math.hypot(o.x - pad.to.x, o.z - pad.to.z) - reach, `${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(rules.jumpPad.radius);
+      }
+      expect(Math.hypot(pad.to.x, pad.to.z)).toBeGreaterThan(classic.orbDais!);
+      // Clear of the pad: whoever steps on it is not put down on anything.
+      for (const o of classic.obstacles) {
+        const reach = "radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth);
+        expect(Math.hypot(o.x - pad.x, o.z - pad.z) - reach - pad.radius, `${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(0);
+      }
+    }
+    // Strong: a body thrown into something by it is slammed or bumped.
+    expect(rules.jumpPad.onHit.knockback!.distance).toBeGreaterThanOrEqual(rules.impact.minShove);
   });
 
   it("cuts a champion's health bar into a few blocks that can be counted at a glance (HEALTH_BLOCK)", () => {

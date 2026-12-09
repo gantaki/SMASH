@@ -113,9 +113,26 @@ function keepInSpawnZone(ctx: Ctx, u: ChampionUnit): void {
   }
 }
 
+/**
+ * Down off a jump pad (rules.jumpPad): the enemies and the orb close by are shoved away from where it lands, a slam or
+ * a bump if something stops them, and the crates and barrels there sent off. No damage.
+ */
+function padLanding(ctx: Ctx, u: ChampionUnit): void {
+  const { radius, onHit, cratePush } = rules.jumpPad;
+  for (const t of hittables(ctx, u.team)) {
+    const pos = targetPos(ctx, t);
+    if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { ground: true });
+  }
+  pushCrates(ctx, u.x, u.z, radius, cratePush, u);
+  ctx.events.push({ t: "padLand", unit: u.id, x: u.x, z: u.z, radius });
+}
+
 function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>): void {
-  // A jump pad sets one down without a blow.
-  if (leap.pad) return;
+  // A jump pad sets one down with its shove; an ally thrown by an ability (pad, not jumpPad) without a blow.
+  if (leap.pad) {
+    if (leap.jumpPad && ctx.state.phase === "fight") padLanding(ctx, u);
+    return;
+  }
   const a = abilityOf(u, leap.slot);
   // A vault out of a struck counter (CounterAbility.vault) comes down without a blow, its strike empowered.
   if (a?.kind === "counter" && a.vault) return touchDown(ctx, u, [{ id: "empowered", duration: a.empowerDuration }], a.id);

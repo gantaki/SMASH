@@ -1,4 +1,4 @@
-// A layout's fixtures: portal pairs and jump pads with their landing marks, the mechanics lab's (docs/ARENAS.md "Mechanics lab")
+// A layout's fixtures: portal pairs and jump pads (an arrow on the plate, no mark where it lands), the mechanics lab's (docs/ARENAS.md "Mechanics lab")
 // or an arena's own (the Frost Gates' corner gates, docs/ARENAS.md). Drawn from content, one set per layout the match can show,
 // and only the set of the layout that is on is visible; they never move, so only the glow animates. A portal is drawn by
 // vfx/Portal.ts (an oval standing over the sim's ring, its face to the camera).
@@ -80,12 +80,6 @@ export class LabView {
       g.add(plate, glow, arrow);
       this.pulses.push(glow);
       set.add(g);
-      // The landing spot: a dashed blue ring, so where a champion comes down is never a surprise.
-      const mark = new THREE.Mesh(G.ring, basic(PAD, 0.7));
-      mark.scale.setScalar(0.9);
-      mark.position.set(pad.to.x, 0.03, pad.to.z);
-      set.add(mark);
-      this.pulses.push(mark);
     }
   }
 
