@@ -1682,7 +1682,7 @@ export class ChampionView {
    * Animated models: locomotion from the ground speed, and an ability's clip from the start of its wind-up (a cast),
    * its jump, its channel, dash or brace, timed so the blow lands as the ability goes off.
    */
-  private animate(u: ChampionUnit, speed: number, dt: number): void {
+  private animate(u: ChampionUnit, speed: number, heading: number, dt: number): void {
     const animator = this.animator!;
     // States with an end the clip waits for: a channel, a dash (the Ram), a brace (Stoneskin), a roll (the Tumble: its
     // spin is the time the pose is reached in) or a bristle stance.
@@ -1775,7 +1775,7 @@ export class ChampionView {
     this.lastAction = mark;
     // Up on a perch, a model that has a crouch for it stands in it instead of the idle.
     const perch = this.rig.anim?.setup.perch;
-    animator.locomote(speed, perch && hasStatus(u, "perch") ? perch : "idle");
+    animator.locomote(speed, perch && hasStatus(u, "perch") ? perch : "idle", heading);
     // A stun or a sleep all but stops it (statusMarks.ts).
     animator.update(dt * this.marks.animRate);
   }
@@ -1864,7 +1864,9 @@ export class ChampionView {
       const moving = speed > 0.6 && !u.leap && !charge && !jumping && !u.roll;
       this.moving = moving;
       if (this.animator) {
-        this.animate(u, moving ? speed : 0, dt);
+        // The way it goes, from the way the model faces: its legs turn to it (not while it spins on the spot).
+        const heading = moving && !spinning ? Math.atan2(u.vx, u.vz) - body.rotation.y : 0;
+        this.animate(u, moving ? speed : 0, heading, dt);
         // After the clips: they key every bone's scale, the thing in hand's included.
         this.stowBone?.scale.setScalar(this.stowed ? 0 : 1);
       } else body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;

@@ -308,16 +308,21 @@ How to key an ability's clip:
    wind-up frame by frame: `page.clock.install()`, then `page.clock.pauseAt(now + 4000)` with `now` the page's own
    `Date.now()`, then `page.clock.runFor(step)` between screenshots. Keep the aim point on screen or the press does
    not register. Look at idle, walk, run (no sliding feet: the stride is the `gait`), each ability's wind-up and
-   blow, the flinch and the death ragdoll.
-4. **Measure where the hands are** for the effects. An effect that draws something in a paw (a held quill, a flare)
+   blow, the flinch and the death ragdoll. Run sideways and backwards to the aim as well: the legs turn to the way and
+   run the clip back to front going away from the aim (below).
+4. **Measure the feet**: `node tools/characters/foot_slip.cjs <Name>` (the dev client running) prints how fast a planted
+   foot slides at a run and a walk, ahead, sideways and backwards; with `--fit`, the `gait` it slides least at, which is
+   the one to set. A fitting stride reads about 0.3 to 0.6 m/s. It reads the heel and toe bones, so it is no measure
+   for a body that does not stand on them (Rosmar's flippers, Tenebra's wax).
+5. **Measure where the hands are** for the effects. An effect that draws something in a paw (a held quill, a flare)
    reads the paw's place from a table in its module, measured on the model in the game: step the clock through the
    wind-up and read the hand bone's world position (`window.__smash.view.scene`, the bone by name) against the unit's
    position and aim, as metres ahead, to the side and up (Hystrix: `PAWS` in `vfx/quill/Spray.ts`, `PAW_PATH` in
    `vfx/quill/LongQuill.ts`). Re-measure after changing a pose.
-5. **Shots fly at the view's height** (1.15 m, `Fx.ts`), wherever the hand is. If the clip lets go higher, the effect
+6. **Shots fly at the view's height** (1.15 m, `Fx.ts`), wherever the hand is. If the clip lets go higher, the effect
    carries the eye from the hand down to the shot (Hystrix's tracers start at the paw's height and come down over their
    first length, `vfx/quill/Flight.ts`), or the pose lets go lower.
-6. **Budgets**: triangles and bones against `docs/PERFORMANCE.md` §4, the download size in the PR. A champion
+7. **Budgets**: triangles and bones against `docs/PERFORMANCE.md` §4, the download size in the PR. A champion
    with a new kind of ability also goes through `node tools/perf/cast_programs.cjs <Name>` (§1 there).
 
 ## 7. Wiring it up: `apps/client/src/game/render/characters.ts`
@@ -326,8 +331,16 @@ An entry under the champion's id with `anim`:
 
 - `weapon`: the bone the generic wind-up glow sits on (`RightHand`).
 - `gait`: the stride of the walk and the run in m/s of ground speed at the clip's own pace, measured on the planted
-  foot (the comment over `ModelAnim` says how; `tools/blender/gait.py` prints it for a built file). A short-legged
-  body has a shorter stride.
+  foot (the comment over `ModelAnim` says how; `tools/blender/gait.py` prints it for a built file) and checked in the
+  game with `tools/characters/foot_slip.cjs --fit` (§6), which wins when the two disagree: it measures what is drawn.
+  A short-legged body has a shorter stride. The same `gait` serves the run backwards, which is the run played back to
+  front; a model that has its own backward clips names them `walkBack` and `runBack` and gives their strides as
+  `gait.walkBack` and `gait.runBack`.
+
+The legs turn to the way the champion goes (`render/animator.ts`): a champion faces its aim, so running sideways the
+hips are turned up to a quarter turn toward the way and the spine turned back in three parts (`Spine02`, `Spine01`,
+`Spine`) so the chest stays on the aim; past a quarter turn it runs backwards. It needs the hips and those three spine
+bones in a chain, as Meshy's humanoid skeleton has them; a model without them runs as it faces.
 - `stow`: the bone of the R's thing in hand, hidden while that thing stands on the field (Trill's `Fork`). The thing
   on the field is the same model, cut from the build by `tools/characters/extract_prop.py <id> <bone> <out> --whole`
   into `assets/characters/<id>_<prop>.glb` (it reads `assets/characters/<id>.glb`, which must be the unpacked build:
