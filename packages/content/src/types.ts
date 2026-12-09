@@ -1641,6 +1641,11 @@ export interface ObstacleTraits extends SolidTraits {
   movable: boolean;
   /** Solid to what is on the ground only: shots, sight and whatever flies or leaps pass over it (a furrow). */
   groundOnly?: boolean;
+  /**
+   * Shots go through it (a hedge's leaves, above its stone planter): it still stops a body, a slam into it included,
+   * and it still cuts sight if it is `tall`. A line that reels its owner in (ProjectileAbility.tether) catches in it.
+   */
+  shotsPass?: boolean;
   /** A flat top a leaper can come down on and crouch (a stake): LeapAbility.ontoTop. Only what is tall has one. */
   top?: boolean;
 }
@@ -1664,8 +1669,9 @@ export type ObstacleDef =
    */
   | { kind: "crate"; x: number; z: number; radius: number; hp: number; explosive?: boolean }
   /**
-   * Clipped hedge in a stone planter (oriented box, as tall as a wall): blocks movement, projectiles and **sight** like
-   * concrete, but it gives: a body shoved into it is bumped, not slammed (Body `soft`). It does not break.
+   * Clipped hedge in a stone planter (oriented box, nearly as tall as a wall): blocks movement and **sight** like
+   * concrete, and a body shoved into it is slammed against the planter (Body `hard`); but shots fly through its leaves
+   * (`shotsPass`). It does not break.
    */
   | { kind: "hedge"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number }
   /** Bumper (round): touching it kicks you away; a body shoved into it bounces off further instead of slamming (rules.bumper). */
@@ -2060,6 +2066,12 @@ export interface MatchRules {
   };
   /** Touching a bumper kicks a unit `kick` m away; a body shoved into one bounces back `bounce` m instead of slamming. */
   bumper: { kick: number; bounce: number; duration: number };
+  /**
+   * A jump pad's landing (LayoutConfig.pads): whoever it throws comes down with a blow. The enemies and the orb within
+   * `radius` of where it lands take `onHit`, thrown away from it (a strong shove, so one into something hard is a
+   * slam and into something soft a bump), and crates and barrels there are sent off at `cratePush` m/s.
+   */
+  jumpPad: { radius: number; onHit: OnHit; cratePush: number };
   /**
    * The pace of a shove (a knockback; not a pull or a carry). It covers its distance in its duration, but not at one
    * speed: it leaves at `launch` times its average speed and slows to a stop, along a cubic ease-out (a Hermite curve

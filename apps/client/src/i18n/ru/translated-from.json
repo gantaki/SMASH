@@ -151,7 +151,7 @@
   "ability:haul.anchor": "Spins his anchor for {0.3 s} and throws it along the ground ({9 m}): the first enemy hit takes {14 damage}, [stun] {0.8 s}, *Knockback* {3 m}. Then it is cover for {6 s}.",
   "ability:haul.heaveHo": "Grabs an enemy in front ({3.5 m}), spins it overhead for {0.9 s}, *Unstoppable*, then throws it where he aims: *Knockback* {8 m}, {24 damage}, *Wall slam* on anything hard.",
   "arena:classic.name": "Stone Arena",
-  "arena:classic.description": "Sandstone, walls that cut sight and hedges that give, a column on each flank. The orb appears in the open middle.",
+  "arena:classic.description": "Sandstone, walls that cut sight, and on each flank a column between hedges that hide but let shots through. A jump pad flies over them; the orb appears in the open middle.",
   "arena:forge.name": "The Forge",
   "arena:forge.description": "A six-sided foundry. Troughs of fire run out from the orb like spokes and erupt in turn; an anvil wall stands along each one, spikes wait in the pockets on the flanks.",
   "arena:frost.name": "Frost Gates",

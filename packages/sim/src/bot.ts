@@ -5,6 +5,7 @@
 import {
   ABILITY_SLOTS,
   COOLDOWN_SLOTS,
+  OBSTACLES,
   STATUSES,
   STATUS_IDS,
   arena,
@@ -389,7 +390,9 @@ function lineSpot(state: MatchState, b: ChampionUnit, p: Vec2, range: number, ju
       const lz = Math.max(-o.halfDepth, Math.min(o.halfDepth, -(p.x - o.x) * si + (p.z - o.z) * co));
       at = { x: o.x + lx * co - lz * si, z: o.z + lx * si + lz * co };
     }
-    consider(at, blocker(state, b, at) === o);
+    // A hedge lets shots through (`blocker` skips it) but catches the line: free if nothing else stands before it.
+    const first = blocker(state, b, at);
+    consider(at, first === o || (!first && !!OBSTACLES[o.kind].shotsPass));
   }
   return pick.at;
 }

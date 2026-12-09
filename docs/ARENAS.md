@@ -40,14 +40,14 @@ Every arena is a slab of stone with a wall round it, the orb in the middle and s
 
 One rule: **stone, concrete and the hedges do not break; wood does, and so does what an ability puts up**
 ([ADR 0016](adr/0016-wood-breaks.md)). Each kind is a row of `OBSTACLES` (`packages/content/src/arena.ts`): its `body`
-(hard, soft or springy), whether it breaks, is tall (cuts sight), moves, is spiked
+(hard, soft or springy), whether it breaks, is tall (cuts sight), moves, is spiked, lets shots through
 ([ADR 0041](adr/0041-solid-bodies-and-strong-shoves.md)). A new obstacle is a row, not code.
 
 | Kind | Body | What it does |
 |---|---|---|
 | **Concrete** walls (0.7 m thick, taller than a champion) | hard | Block movement, projectiles and **sight** ("Fog of war"). Stand all match. |
 | **Stone** pillars and columns (round) | hard | As concrete. On the Stone Arena's flanks, the Forge, the Mill Quay (its guardians) and the Press. |
-| **Hedges** (3 m long, in a stone planter) | soft | Block movement, projectiles and **sight**, but a body shoved into one is **bumped, not slammed**. They do not break: cover that hides without being a place to be stunned against. On the Stone Arena. |
+| **Hedges** (3 m long, in a waist-high stone planter) | hard | Block movement and **sight**, and a body shoved into one is **slammed** against its stone; but **shots go through** its leaves (`shotsPass`): a hedge hides who is behind it, never protects him. They do not break. On the Stone Arena. |
 | **Wood** barriers (low, **60 HP**) | soft | Block movement and projectiles, **not sight**. Everything that hits one damages it (a projectile it stops, a blow or blast that reaches it, a body thrown into it: 20). At 0 it is **gone for the round**. It darkens as it wears. |
 | **Spiked** walls (low) | hard, spiked | An iron-bound beam: low like a barrier, but it does not break, and a slam into it deals **+15**. On the Forge and the lab. A layout can make the whole arena wall spiked (`spikedWall`: the Frost Gates, the Press). |
 | **Bumpers** | springy | Touching one kicks you **2.2 m** away (a weak shove, so a wall beside it stuns nobody); a body shoved into one bounces **4.5 m** instead of slamming. On the lab. |
@@ -65,8 +65,8 @@ What a shove into each body ends in (a slam into what is hard, a bump into what 
 a weak shove under 2.25 m is only stopped) is one rule for every arena: [MECHANICS.md](MECHANICS.md) "Knockback and the
 slam".
 
-Every obstacle answers one question, **"what happens when a body is thrown into me?"**: a wall stuns, wood and hedges
-give, spikes hurt more, a bumper bounces, a crate flies on, a rift burns. A new arena object is a new answer to it, not
+Every obstacle answers one question, **"what happens when a body is thrown into me?"**: a wall or a hedge stuns, wood
+gives, spikes hurt more, a bumper bounces, a crate flies on, a rift burns. A new arena object is a new answer to it, not
 a new system.
 
 ## Fog of war
@@ -140,7 +140,12 @@ paints them on the floor's tiles (a patch paints every tile whose centre it cove
   over; sight does not go through. Drawn as an oval standing over the ring (Омут: a dark well under a slow spiral of
   the pair's light), as wide as the ring is across, its face to the camera and its top leaned back 25°; the ring
   itself is not drawn. A passage flashes both ovals for half a second and bends them where it crossed.
-- **Jump pad**: a champion that steps on it is thrown to a marked spot in 0.8 s, as a leap without a landing blow.
+- **Jump pad**: a champion that steps on it is thrown to a fixed spot (the arrow on the plate points there; nothing
+  marks the floor where it lands), as a leap. It comes down with a **blow**: enemies and the orb within **2.5 m** take
+  **10 damage** and are thrown **3 m** away from it (a strong shove: one stopped by something hard is a slam, by
+  something soft a bump), crates and barrels there are sent off (`rules.jumpPad`); the floor cracks under it (held
+  1.5 s, gone over 1.5 s). Drawn as a round plate of dressed stone in a bronze rim, a bronze arrow on its sunk face.
+  On the lab and the Stone Arena.
 - **Rift**: a crack in the floor on a clock for the whole round: **dormant 4 s → sparks 1.5 s → eruption 0.9 s**. While
   it erupts, whoever stands on it takes **8 damage every 0.3 s** and a 30% slow for 0.6 s; leaping or flying over it
   is safe. Rifts hit both teams and companions, and nobody is credited (`rules.rifts`). The Forge is built on them.
@@ -177,30 +182,33 @@ Arena frozen on the 18 m circle, never shown or drawn): the arenas are level des
 where a player learns what a wall, a column, a hedge, a barrier and a crate are.
 
 ```
-                 ___________ spawn ___________            spawn  14.5 m out; ═ wood barrier 8 m out
-              ╱   e ┃          ═    c         ╲          H  hedge (soft, tall: hides, gives): two by the dais, 7 m
-            ╱     ┃                      ▌ h    ╲           out, and one each side of a flank's column
-           │  c        H              ▌          │       ▌  whole concrete wall, 7 m (health side)
-          │      H                       H     c   │     ┃  breached wall: two pieces, a 2 m gap (energy side)
-          │      ●        ( orb )        ●         │     ●  stone column, one on each flank, 10 m out
-          │   c  H                       H         │     c  crate; h e  shards, a step behind the diagonal walls
-           │          ▌              H        c  │
+                 ___________ spawn ___________            spawn  15.5 m out; ═ wood barrier 9 m out
+              ╱   e ┃          ═    c         ╲          H  hedge (hard, tall: hides, slams, shots pass)
+            ╱     ┃                      ▌ h    ╲           against each side of a flank's column
+           │  c                       ▌          │       ▌  whole concrete wall, 7 m (health side)
+          │      H                       H     O c │     ┃  breached wall: two pieces, a 2 m gap (energy side)
+          │      ●       ·( orb )·       ●         │     ●  stone column, one on each flank, 11 m out
+          │c O   H                       H         │     O  jump pad, by the wall; · where it lands
+           │          ▌                       c  │     c  crate; h e  shards, a step behind the diagonal walls
             ╲    h ▌                      ┃     ╱
               ╲______ c    ═          ┃ e ____╱
                           spawn
 ```
 
-- **A circle of 21 m**; the spawns 14.5 m out.
-- **The dais** (5.6 m) is bare: nothing stands on it.
-- **Two hedges by the dais** (3 m long, 7 m out), one beside each team's way to the middle, on opposite diagonals:
-  cover from sight that gives, so the middle has something to be shoved into that is not a stun.
-- **A line across each flank**, 10 m out: a stone column (hard, slams) between two hedges (soft, a bump), with 1.8 m
-  gaps to slip through. One column a flank: a single piece of stone in the line is what a shove across the flank is
-  aimed at.
-- **A wall across each diagonal** (15.8 m out), a shard a step behind it: on the health diagonal a whole wall of 7 m,
+- **A circle of 22 m**; the spawns 15.5 m out. Everything stands a metre further out than on the 21 m circle it had:
+  the room was made between the structures and the middle.
+- **The dais** (5.6 m) is bare, and so is the floor round it: nothing stands in the middle.
+- **A line across each flank**, 11 m out: a stone column with a hedge (3 m) against it on either side, a whole line
+  8.4 m long with no gap. Its hedges hide what is behind them and slam like the column, but shots go through them:
+  the line cuts sight and the walk, never the fire.
+- **A jump pad on each flank**, 18.5 m out and 3.5 m along it, by the wall beside the hedge on its team's side: it
+  throws whoever steps on it over that hedge onto the dais, beside the orb (1.9 m from the middle), in 0.85 s, and
+  the landing's blow (10 damage, a 3 m shove, 2.5 m round) reaches the orb where it stands: a way to the orb from
+  the flank, over a line that can only be walked round.
+- **A wall across each diagonal** (16.8 m out), a shard a step behind it: on the health diagonal a whole wall of 7 m,
   on the energy one a **breached wall**, two pieces with a 2 m gap, so its shard is seen and fought over.
-- A low wooden barrier 8 m before each spawn; four crates, one beside each spawn on the flank without a hedge and one
-  on each flank against the wall.
+- A low wooden barrier 9 m before each spawn; four crates, one beside each spawn and one on each flank against the
+  wall.
 - **Four powder barrels**: one by the inner face of each breached wall, at its flank end, so whoever goes through the
   gap passes it; one beside each flank's column on its wall side, so a blast there throws a body into the column. The flanks
   are where the barrels are; the middle and the walks round the whole walls to the health shards are clear.

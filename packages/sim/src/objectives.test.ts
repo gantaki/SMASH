@@ -491,8 +491,8 @@ describe("bots and the objectives", () => {
     shardsOut(s);
     const energy = s.state.shards.find((sh) => sh.kind === "energy" && sh.x > 0)!;
     // The energy shard is close and the bot could use it, but the enemy is in sight and within its reach.
-    place(bot, 13.5, -5);
-    place(foe, 13.5, 4);
+    place(bot, 13.5, -6);
+    place(foe, 13.5, 3);
     expect(Math.hypot(energy.x - bot.x, energy.z - bot.z)).toBeLessThan(8);
     let nearest = Infinity;
     for (let i = 0; i < 12; i++) {

@@ -286,7 +286,7 @@ export interface ChampionUnit extends UnitBase {
    * of a recast (LeapAbility.recast); `offWall`: a leap off a wall (LeapAbility.offWall); `riders`: the allied
    * champions it carries inside its mouth (LeapAbility.hitch), set down where it lands.
    */
-  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean; onto?: number; riders?: number[] } | null;
+  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; jumpPad?: boolean; second?: boolean; offWall?: boolean; onto?: number; riders?: number[] } | null;
   /**
    * A charge along the ground in progress: its velocity, the seconds it has left of `total`. `hit`: it has already
    * caught someone; `orb`: it has shoved the orb (once a charge, and that is no catch).
@@ -741,6 +741,11 @@ export const raised = (o: Obstacle): boolean => o.source !== "";
 
 /** Solid to what is on the ground only (OBSTACLES: `groundOnly`, a furrow): shots, lines and flights pass over it. */
 export const groundOnly = (o: Obstacle): boolean => !!OBSTACLES[o.kind].groundOnly;
+/**
+ * What a shot goes over or through: a furrow (`groundOnly`), a hedge's leaves (`shotsPass`). A `line` that reels its
+ * owner in (ProjectileAbility.tether) catches in the leaves: a hedge is tall, something to perch on.
+ */
+export const passesShots = (o: Obstacle, line = false): boolean => !!(OBSTACLES[o.kind].groundOnly || (OBSTACLES[o.kind].shotsPass && !line));
 
 
 /** A push for shots (NovaAbility.deflect): around its owner, for `time`, enemy shots that come within `radius` are turned away. */
