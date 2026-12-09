@@ -31,7 +31,9 @@ choose between them; and a line that is said every time its moment comes round i
    sound per event with a variant per line, so the engine's own "never the same variant twice in a row" picks the
    line. Voice sounds are not in `manifest.ts`: a pack registers its own and its files load when a champion is picked
    or enters a match, not all at start.
-5. **The player's champion is heard in the middle at full volume; the others quieter, from where they stand.**
+5. **The player's champion is heard in the middle at full volume; the others quieter, from where they stand.** An
+   ultimate's cry is the exception (`VoiceRule.arena`): a warning, heard at full volume by everyone on the arena,
+   only its side kept.
    Lines keep their pitch in the kill cam's slow motion (the sound effects are pitched down there).
    A champion the viewer cannot see (fog of war, a veil) says only what the game announces anyway (its ultimate, a
    kill, its death, a win; `VoiceRule.unseen`): a line about its health or its companion would give away what the fog

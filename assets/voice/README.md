@@ -78,7 +78,7 @@ line's text or its tag. None of the checks can hear acting; they only keep the m
 |---|---|---|
 | `select` | picked in the champion select | the pick |
 | `intro` | the match begins, right after the announcer's first "Fight!" | the player's champion |
-| `ultimate` | the ultimate's wind-up starts | anyone |
+| `ultimate` | the ultimate's wind-up starts | anyone, heard by the whole arena as loud as the player's own lines (`arena`) |
 | `energyFull` | the energy bar filled up | the player's champion |
 | `kill` | killed an enemy champion | anyone |
 | `death` | killed | anyone |

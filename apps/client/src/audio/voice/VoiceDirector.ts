@@ -43,6 +43,8 @@ interface Request {
   opts: SayOptions;
   /** The announcer's: it does not wait for the floor, it holds it. */
   floor: boolean;
+  /** At full volume wherever the speaker stands (`VoiceRule.arena`). */
+  arena: boolean;
 }
 
 interface Spoken {
@@ -56,6 +58,7 @@ interface LineRule {
   priority: number;
   delay: number;
   cooldown: number;
+  arena?: boolean;
 }
 
 export class VoiceDirector {
@@ -142,7 +145,7 @@ export class VoiceDirector {
     const key = `${speaker}:${event}`;
     if (this.busy(key)) return false;
     const now = this.now();
-    const request: Request = { speaker, key, cooldown: rule.cooldown, id, priority: rule.priority, at: now + rule.delay, opts, floor };
+    const request: Request = { speaker, key, cooldown: rule.cooldown, id, priority: rule.priority, at: now + rule.delay, opts, floor, arena: rule.arena === true };
     if (!this.audio.isLoaded(id)) {
       // Its file is not in yet (the first click in the menu): the line waits for it, where nothing calls `update`.
       this.audio.register(sounds());
@@ -196,7 +199,8 @@ export class VoiceDirector {
     if (current && r.priority <= current.priority) return;
     if (r.opts.still && !r.opts.still()) return;
     const place = r.opts.place?.() ?? {};
-    const volume = (place.volume ?? 1) * (r.opts.own === false ? VOICE_MIX.others : 1);
+    // A line for the whole arena (an ultimate's cry) keeps only its side: as loud as the player's own.
+    const volume = r.arena ? 1 : (place.volume ?? 1) * (r.opts.own === false ? VOICE_MIX.others : 1);
     const spoken: Spoken = { priority: r.priority, stop: () => undefined, floor: r.floor };
     const stop = this.audio.play(r.id, {
       volume,
