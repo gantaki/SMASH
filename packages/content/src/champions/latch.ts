@@ -43,7 +43,7 @@ export const latch: Champion = {
       castTime: 0.15,
       castMoveMultiplier: 0.85,
       range: 2.6,
-      halfAngleDeg: 40,
+      halfAngleDeg: 45,
       // Weak and quick by design, one hook and then the other: the strike that matters is the one after a landing.
       onHit: { damage: 7 },
       // The strike after a landing feeds him: a diver with no way to win back what a shield took. Both
@@ -83,7 +83,7 @@ export const latch: Champion = {
         // Immaterial frames (ADR 0047): high in the air, the second leap too: out of reach but for the take-off and the landing.
         immaterial: { phase: "travel", skipStart: 0.08, skipEnd: 0.08 },
         name: "Pounce",
-        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {50%} [slow] within {2 m}. Again in {1.5 s}: a {4 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
+        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {50%} [slow] within {2 m}. Again in {1.5 s}: a {5 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
         icon: "pounce",
         cooldown: 8,
         maxRange: 6,
@@ -92,7 +92,7 @@ export const latch: Champion = {
         landed: LANDED,
         // A way out: the second leap is shorter, lands on nobody and does not arm the next Fang (an escape
         // that left him empowered would pay him for running). The cooldown runs from the first.
-        recast: { window: 1.5, maxRange: 4 },
+        recast: { window: 1.5, maxRange: 5 },
         // From a perch, or from beside a wall and aimed away from it.
         offWall: { within: 1.2, reach: 3, status: [{ id: "stun", duration: 0.7 }] },
         // Aimed at a stake, either leap comes down on its top (the owner's call): an aim a metre off still finds it.
@@ -105,7 +105,7 @@ export const latch: Champion = {
         id: "latch.pounce.ex",
         name: "Wallrunner",
         description: "As *Pounce*, but both leaps count as off a wall wherever he is: each reaches {3 m} further and lands with {10 damage}, the [slow] and [stun] for {0.7 s}.",
-        recast: { window: 1.5, maxRange: 4, blow: true },
+        recast: { window: 1.5, maxRange: 5, blow: true },
         offWall: { within: 1.2, reach: 3, status: [{ id: "stun", duration: 0.7 }], always: true },
       },
     ),
@@ -113,16 +113,17 @@ export const latch: Champion = {
       kind: "counter",
       id: "latch.backflip",
       name: "Backflip",
-      description: "A [counter] stance for {0.7 s}. The next direct hit is blocked: he vaults over the attacker to land behind it, [empowered] for {3 s}. If it is past {6 m}, he hops toward his aim.",
+      description: "A [counter] stance for {0.7 s}. The next direct hit is blocked: he vaults over the attacker to land behind it, [empowered] for {3 s}. If it is past {13 m}, he hops toward his aim.",
       icon: "backflip",
-      cooldown: 10,
+      cooldown: 11,
       duration: 0.7,
-      moveMultiplier: 0.8,
+      // All but rooted in the stance: a stance to be read, not walked through.
+      moveMultiplier: 0.1,
       // The vault is the whole answer: the attacker is neither hurt nor stunned.
       punishRange: 0,
       punish: { damage: 0 },
       empowerDuration: 3,
-      vault: { behind: 2, reach: 6, fallback: 3, duration: 0.3 },
+      vault: { behind: 2, reach: 13, fallback: 3, duration: 0.5 },
       color: PALE,
       vfx: { code: "latch_backflip" },
       sfx: { fire: "counter_stance", hit: "counter_trigger" },

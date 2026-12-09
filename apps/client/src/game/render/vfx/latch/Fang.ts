@@ -5,14 +5,16 @@
 //   for the left; a star where the hook's tip passes, a fan of sparks the way it goes.
 // - Armed (any landing, every strike of a Frenzy): a steady red glow on both hooks until the strike.
 // - The heavy strike: in its wind-up both hooks raised and crossed over his brow, red and hotter as it fills; then a red
-//   X torn in the air (two tears, down and apart), the same X cut into the floor, a star and a flash, red shards of
-//   chitin thrown along the blow, a red ring on the floor.
+//   X torn in the air (two tears, down and apart), a star and a flash, red shards of chitin thrown along the blow, a
+//   red ring on the floor; on every enemy it hits, the same X burnt over its body, facing the camera, drawn over
+//   everything and following it for a moment. It is drawn over Frenzy's haze too (ABOVE_FRENZY), where the floor is dark.
 // Light, not ink: additive glow, no bands, nothing that flickers (the armed glow is steady).
 
 import * as THREE from "three";
 import { rand } from "../../gfx.ts";
 import { tex } from "../kit.ts";
 import type { Kit } from "../kit.ts";
+import { ABOVE_FRENZY } from "../../FrenzySight.ts";
 import { mats, under, type FloorMesh } from "../earth.ts";
 import { flareAt } from "../light.ts";
 import { HEAD, dim } from "../grakk/parts.ts";
@@ -31,8 +33,11 @@ const ARC_ANGLES = { from: -1.35, to: 1.05 };
 const TIP = { ahead: 1.95, y: 1.15, star: 1.2, starDur: 0.16, sparks: 9, speed: 8, spread: 0.45 };
 /** The heavy strike's tears: where they cross (m ahead), their width and how they sweep. */
 const TEAR = { ahead: 1.5, width: 0.8, dur: 0.34, lead: 0.32, trail: 0.45, a: 1.35, hot: 1.8, thin: 0.32 };
-/** The X cut into the floor: half its length (m), its half angle (radians), seconds, brightness, dark pass. */
-const SCAR = { len: 1.5, ang: 0.62, dur: 0.8, a: 1.3, dark: 0.55 };
+/**
+ * The X over an enemy it hits: half the length of each line (m), their half angle from upright (radians), how much
+ * thicker than a floor cut, the height of its middle (about a body's), seconds, brightness.
+ */
+const MARK = { len: 1.8, ang: 0.62, thick: 1.4, y: 1.2, dur: 0.7, a: 1.3 };
 /** The heavy strike's flash, stars, shards, sparks, ring and motes. */
 const BLOW = { y: 1.25, star: 3.2, starDur: 0.3, redStar: 1.8, redDur: 0.26, flare: 3.2, flareDur: 0.24, shards: 16, shardSpeed: 9, sparks: 14, sparkSpeed: 11, ring: { r0: 0.3, r1: 2.0, dur: 0.34, w: 0.16, a: 1.0 }, motes: 16 };
 /** The heavy wind-up: the crossed hooks over his brow (m ahead, height and rise, length, width) and red drawn into them (a second). */
@@ -122,27 +127,35 @@ const TEAR_GEOS = [1, -1].map((side) => {
   return strokeGeo(bez(p0, p1, p2), n, TEAR.width);
 });
 
-// ---------- the X cut into the floor ----------
+// ---------- the X over the enemy hit ----------
 
 const LOCAL_VERT = /* glsl */ `varying vec3 vL; void main(){ vL = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-/** Two lines at ±uAng from local +z, uL m from the middle to their ends, drawn out from the middle to uK. */
-const SCAR_FRAG = /* glsl */ `
-uniform float uK, uA, uL, uAng, uSeed;
+/** A square that always faces the camera, at the mesh's place and scale: vL is the point in its own plane. */
+const FACING_VERT = /* glsl */ `
+varying vec3 vL;
+void main() {
+  vL = position;
+  vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  gl_Position = projectionMatrix * (c + vec4(position.xy * length(modelMatrix[0].xyz), 0.0, 0.0));
+}`;
+/** Two lines at ±uAng from upright, uL m from the middle to their ends, drawn out from the middle to uK. */
+const MARK_FRAG = /* glsl */ `
+uniform float uK, uA, uL, uAng, uThick, uSeed;
 varying vec3 vL;
 ${HEAD}
 float cut(vec2 p, float ang) {
   vec2 t = vec2(sin(ang), cos(ang)); vec2 n = vec2(t.y, -t.x); float al = dot(p, t) / uL; float ac = dot(p, n);
-  float reveal = smoothstep(uK + 0.02, uK - 0.06, abs(al)); float taper = clamp(1.0 - abs(al), 0.0, 1.0); float w = 0.035 + 0.075 * taper;
+  float reveal = smoothstep(uK + 0.02, uK - 0.06, abs(al)); float taper = clamp(1.0 - abs(al), 0.0, 1.0); float w = (0.035 + 0.075 * taper) * uThick;
   float grain = 0.75 + 0.5 * noise(vec3(al * 14.0, uSeed, ang));
   return (exp(-pow(ac / w, 2.0)) + exp(-pow(ac / (w * 4.5), 2.0)) * 0.22) * reveal * taper * grain;
 }
 void main() {
-  vec2 p = vL.xz; float v = max(cut(p, uAng), cut(p, -uAng)) * uA;
-  gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * 1.3) * smoothstep(0.02, 0.2, v), 1.0);
+  vec2 p = vL.xy; float v = max(cut(p, uAng), cut(p, -uAng)) * uA;
+  gl_FragColor = vec4(palCol(v * 1.3) * smoothstep(0.02, 0.2, v), 1.0);
   #include <colorspace_fragment>
 }`;
-/** A flat square on the floor, the scar's half length to its edge. Shared, never disposed. */
-const SCAR_SQUARE = new THREE.PlaneGeometry(2 * SCAR.len * 1.1, 2 * SCAR.len * 1.1).rotateX(-Math.PI / 2);
+/** An upright square, the X's half length to its edge. Shared, never disposed. */
+const MARK_SQUARE = new THREE.PlaneGeometry(2 * MARK.len * 1.1, 2 * MARK.len * 1.1);
 /** A red ring going out on the floor. */
 const RING_FRAG = /* glsl */ `
 uniform float uK, uWid, uA;
@@ -200,6 +213,8 @@ export class Fang {
   private readonly glowMat: THREE.SpriteMaterial;
   private readonly red = rgbOf(RED);
   private gathered = 0;
+  /** The X over each enemy hit, following it while it lasts (`done` once its fade has run). */
+  private readonly marks: { unit: number; m: THREE.Mesh; done: boolean }[] = [];
 
   constructor(private readonly kit: Kit) {
     this.silkSparks = new LensSet(kit.group, "lens", SILK, 200);
@@ -232,7 +247,6 @@ export class Fang {
     for (const g of TEAR_GEOS) this.stroke(g, x, z, face, s, false, RED, { ...TEAR, delay: 0 });
     const ax = x + dx * TEAR.ahead * s;
     const az = z + dz * TEAR.ahead * s;
-    this.scar(ax, az, face);
     const c = _a.set(ax, BLOW.y, az);
     glint(this.kit, c, BLOW.star, BLOW.starDur);
     glint(this.kit, _c.copy(c).setY(BLOW.y + 0.05), BLOW.redStar, BLOW.redDur, RED.main);
@@ -271,14 +285,29 @@ export class Fang {
     });
   }
 
-  private scar(x: number, z: number, face: number): void {
-    const m = floorMesh(SCAR_SQUARE, SCAR_FRAG, RED, { uK: { value: 0 }, uA: { value: 0 }, uL: { value: SCAR.len }, uAng: { value: SCAR.ang } }, SCAR.dark);
-    m.position.set(x, 0.05, z);
-    m.rotation.y = face;
-    const u = m.material.uniforms;
-    this.kit.fade(m, mats(m), SCAR.dur, (k) => {
+  /** The heavy strike hit unit `unit`, standing at (x, z): the X burnt over its body, drawn over everything. */
+  mark(unit: number, x: number, z: number): void {
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: FACING_VERT,
+      fragmentShader: MARK_FRAG,
+      uniforms: { ...palOf(RED), uSeed: { value: rand(0, 40) }, uK: { value: 0 }, uA: { value: 0 }, uL: { value: MARK.len }, uAng: { value: MARK.ang }, uThick: { value: MARK.thick } },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const m = new THREE.Mesh(MARK_SQUARE, mat);
+    m.renderOrder = 10;
+    m.frustumCulled = false;
+    m.layers.enable(ABOVE_FRENZY);
+    m.position.set(x, MARK.y, z);
+    const entry = { unit, m, done: false };
+    this.marks.push(entry);
+    const u = mat.uniforms;
+    this.kit.fade(m, [mat], MARK.dur, (k) => {
       u.uK!.value = 1 - (1 - Math.min(1, k / 0.18)) ** 2;
-      u.uA!.value = SCAR.a * (k < 0.35 ? 1 : (1 - (k - 0.35) / 0.65) ** 1.4);
+      u.uA!.value = MARK.a * (k < 0.35 ? 1 : (1 - (k - 0.35) / 0.65) ** 1.4);
+      if (k >= 1) entry.done = true;
     });
   }
 
@@ -353,8 +382,21 @@ export class Fang {
     });
   }
 
-  /** Every frame, after the draws: sparks fly, what nobody armed this frame goes out, the quad sets are sent. */
-  frame(dt: number): void {
+  /**
+   * Every frame, after the draws: sparks fly, each X follows the unit it was burnt on (`posOf`: where it is drawn, or
+   * nothing while it is not seen), what nobody armed this frame goes out, the quad sets are sent.
+   */
+  frame(dt: number, posOf?: (unit: number) => { x: number; z: number } | undefined): void {
+    for (let i = this.marks.length - 1; i >= 0; i--) {
+      const mk = this.marks[i]!;
+      if (mk.done) {
+        this.marks.splice(i, 1);
+        continue;
+      }
+      const p = posOf?.(mk.unit);
+      mk.m.visible = !posOf || !!p;
+      if (p) mk.m.position.set(p.x, MARK.y, p.z);
+    }
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const s = this.sparks[i]!;
       s.age += dt;
@@ -385,6 +427,7 @@ export class Fang {
 
   clear(): void {
     this.sparks.length = 0;
+    this.marks.length = 0;
     for (const g of this.glows.values()) for (const sp of g.s) sp.removeFromParent();
     this.glows.clear();
     for (const set of [this.silkSparks, this.redSparks, this.redHooks]) {
@@ -393,11 +436,12 @@ export class Fang {
     }
   }
 
-  /** Every part once (the warm-up's kit): both strokes, both hands, the heavy strike, a wind-up, the armed glow. */
+  /** Every part once (the warm-up's kit): both strokes, both hands, the heavy strike and its X, a wind-up, the armed glow. */
   warm(): void {
     this.strike(0, 0, 0, 1, REACH, false, 1);
     this.strike(0, 0, 0, 1, REACH, false, -1);
     this.strike(0, 0, 0, 1, REACH, true, 1);
+    this.mark(-1, 0, 1.5);
     this.windUp(0, 0, 0, 1, 0.5, 0.1);
     this.armed(-1, 0, 0, 0);
     this.frame(0.016);
