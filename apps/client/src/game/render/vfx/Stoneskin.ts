@@ -1,4 +1,4 @@
-// Cairn's Stoneskin (a brace): while he braces, seven slabs of his stone stand up round him and lean in, their cracks
+// Krom's Stoneskin (a brace): while he braces, seven slabs of his stone stand up round him and lean in, their cracks
 // filling with his light (brighter as the second runs), and a ring of runes at his feet fades in. The burst
 // (the brace's `nova`): the slabs fly outward, two rings go out, the ground at his feet cracks, dust is thrown out.
 

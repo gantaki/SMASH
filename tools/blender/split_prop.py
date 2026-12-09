@@ -1,5 +1,5 @@
 # Cuts a held prop out of a Meshy mesh before auto-rigging (ADR 0008), for a character whose prop the auto-rig
-# misreads as a limb (Cairn's maul head became his right knee).
+# misreads as a limb (Krom's maul head became his right knee).
 #
 #   blender -b --factory-startup --python tools/blender/split_prop.py -- <in.glb> <body.glb> <prop.glb> "<zones>"
 #

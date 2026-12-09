@@ -1,4 +1,4 @@
-// Cairn's Raise Wall: the effects around the wall (the wall itself is World's, his stone texture on plain blocks). As
+// Krom's Raise Wall: the effects around the wall (the wall itself is World's, his stone texture on plain blocks). As
 // it comes up, a seam of his light runs out along its line from the middle, the ground at its foot cracks (lit, then
 // dark for as long as the wall stands), dust is squeezed out to both sides, grit falls from its top. When it goes, the
 // cracks fade and dust rolls off its foot.

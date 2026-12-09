@@ -4,12 +4,13 @@
 // opened while the menu shows, kept through a room and its matches, and left only on an error or when the page goes.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isArenaId, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { isArenaId, type ArenaId, type BotDifficulty } from "@smash/content";
 import {
   RESUME_GRACE_MS,
   isBotDifficulty,
   isRoomCode,
   sanitizeChatPacket,
+  type ChampionPick,
   type ChatPacket,
   type LobbyStats,
   type OnlineMode,
@@ -78,13 +79,13 @@ function useRoomState<T>(initial: T) {
   return [value, publish, current] as const;
 }
 
-export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "classic", _difficulty: BotDifficulty = "normal"): OnlineRoomHandle {
+export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "classic", _difficulty: BotDifficulty = "normal"): OnlineRoomHandle {
   const [mode, setModeState] = useState<OnlineMode>("duel");
   const [code, setCode, codeRef] = useRoomState<string | null>(null);
   const [status, setStatus, statusRef] = useRoomState<OnlineStatus>("idle");
   const [role, setRole] = useState<"host" | "guest" | null>(null);
   const [pingMs, setPingMs] = useState<number | null>(null);
-  const [me, setMe, meRef] = useRoomState<{ name: string; champion: ChampionId; ready: boolean }>({ name: loadName(), champion: initialChampion, ready: false });
+  const [me, setMe, meRef] = useRoomState<{ name: string; champion: ChampionPick; ready: boolean }>({ name: loadName(), champion: initialChampion, ready: false });
   const [opponent, setOpponent] = useState<OnlinePlayer | null>(null);
   const [activeMatch, setActiveMatch, activeMatchRef] = useRoomState<ActiveOnlineMatch | null>(null);
   const [rematchState, setRematchState, rematchRef] = useRoomState<RematchState>(EMPTY_REMATCH);
@@ -603,7 +604,7 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
     if (location.pathname.startsWith("/r/")) history.replaceState(null, "", "/");
   }, [resetRoom, teardown]);
 
-  const setChampion = useCallback((champion: ChampionId) => {
+  const setChampion = useCallback((champion: ChampionPick) => {
     const cur = meRef.current;
     if (cur.champion === champion && !cur.ready) return;
     setMe({ ...cur, champion, ready: false });
@@ -753,8 +754,8 @@ export function useServerRoom(initialChampion: ChampionId, _arena: ArenaId = "cl
     error,
     mode,
     setMode,
-    createRoom: (_champion: ChampionId) => createRoom({}),
-    joinRoom: (raw: string, _champion: ChampionId) => joinRoom(raw),
+    createRoom: (_champion: ChampionPick) => createRoom({}),
+    joinRoom: (raw: string, _champion: ChampionPick) => joinRoom(raw),
     leaveRoom,
     setChampion,
     setReady,

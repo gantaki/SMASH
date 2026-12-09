@@ -5,7 +5,7 @@
 
 import * as THREE from "three";
 import { arena } from "@smash/content";
-import { arenaOf, layoutIdOf, type MatchState } from "@smash/sim";
+import { arenaOf, layoutIdOf, orbHeld, type MatchState } from "@smash/sim";
 import { TAU } from "./gfx.ts";
 
 /** Runes round the ring. */
@@ -158,7 +158,8 @@ export function clockRadius(state: MatchState): number | null {
 /** Share of the wait for the orb that has gone by: 0 when the round (or the respawn) starts, 1 when it appears. */
 export function orbProgress(state: MatchState): number {
   const orb = state.orb;
-  if (orb.alive) return 1;
+  // (In a mouth, it is out of sight but not dead: no wait for it.)
+  if (orb.alive || orbHeld(state)) return 1;
   // Before the first spawn the wait is spawnAt long; after a break it is respawnDelay.
   const period = orb.nextAt > arena.orb.spawnAt ? arena.orb.respawnDelay : arena.orb.spawnAt;
   const left = orb.nextAt - state.roundTime;
@@ -217,7 +218,7 @@ export class OrbClock {
       this.uniforms.uMask.value = runeMask(r, r);
       this.uniforms.uHalf.value = r;
     }
-    const alive = state.orb.alive;
+    const alive = state.orb.alive || orbHeld(state);
     if (alive && !this.wasAlive && state.roundTime > 0) this.flare = FLARE;
     this.wasAlive = alive;
     this.flare = Math.max(0, this.flare - dt);

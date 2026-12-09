@@ -22,7 +22,7 @@ import { WICK_CODES } from "./wick/codes.ts";
  * air and where it lands. `blink`: the jump. `nova`: a blast around a point (the ability's own, or the blast a blink
  * arrives in). `shield`: while the champion holds a shield. `guard`: while it holds a guard
  * (drawn by its module, `kit`). `companion`: the companion's own body.
- * Cairn's kinds: `smash`: a blow into the ground. `wall`: a raised wall, as it comes up, while it stands and when it
+ * Krom's kinds: `smash`: a blow into the ground. `wall`: a raised wall, as it comes up, while it stands and when it
  * goes. `dash`: every frame of a charge and its catch. `brace`: every frame of a brace and its burst. `fault`: a fault
  * line's shock and the furrow it leaves (in place of the furrow's model). `ring`: a ring of walls rising, the ground
  * inside while it stands, a slam inside. `roll`: a companion's roll command (called out, rolling, a bounce, curling up).

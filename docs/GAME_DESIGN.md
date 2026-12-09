@@ -66,13 +66,20 @@ and surfaces ([`ARENAS.md`](ARENAS.md)), fog of war and the **slam**: a strong s
 
 | Phase | Details |
 |---|---|
-| Lobby | A room by code or link; pick a champion, ready up. Empty slots can be filled by bots. |
+| Lobby | A room by code or link; pick a champion (or **Random**, below), ready up. Empty slots can be filled by bots. |
 | Countdown | 3 s. Each team may walk and aim, but start no button, inside its **spawn zone** (below). Over the digits: the round's number, or its stake. |
 | Round | Fight until one team is dead. |
 | Round end | The final blow sets off the death slow motion ("Death slow motion"), then 3 s (`rules.roundEndDelay`), then the next round. "Round won" or "Round lost" shows at once, the **round card** once the slow motion is over. |
 | Match | **First to 3 round wins** (best of 5; `rules.roundsToWin`). |
 | Match end | The **match score** ("Match score"), then rematch or menu. |
 
+- **Random** is the last tile of every champion picker (the menu's, the rematch's): the champion is drawn when the match
+  starts, one nobody else in it picked while there are enough, and until then nobody knows which, the player included.
+  The room, the quick match's splash and the picker's tile show a question mark in the title font (the portrait's
+  place in the menu stays empty); the loading screen is where
+  the champion is first shown. The server draws it (as it draws the bots' champions); a match the page runs itself
+  (Practice, the training range) draws it there. The pick stays random: every match draws again. The P2P rooms
+  (`?p2p=1`, no server) draw it when it is picked, so there the other player sees it.
 - **The spawn zone** is a half disc against the team's own wall, reaching 3 m past its spawn (`rules.spawnZone`), closed
   by a barrier of light in the side's colour that sinks into the floor on "Fight!".
 - **The stake** over the countdown: **Match point** in the colour of the side one round from the match, **Final round**
@@ -290,7 +297,8 @@ Rules that follow from this:
   shot on RMB, an X), up to 80% where the slow is the E's control. A flat slow stays where it is (30–50%).
 - **A basic attack carries no slow** (as in Battlerite). A slow on a basic attack is a reward: an empowered hit or a
   chain's last swing. Sticking to a target, and keeping a distance, is the work of the kit's buttons
-  (`content.test.ts`).
+  (`content.test.ts`). The one exception, the owner's call: Chanchu's Spitball, whose spit sticks for a moment (a
+  fading 40% for 0.3 s, gone before the next one lands).
 - **Sound follows the key press**: every wind-up starts a quiet cue at once and the release sound plays when it fires.
   A cancelled or interrupted wind-up cuts its cue short.
 - **Your own big hit kicks the camera**: a blow you land of at least 18 damage, with a direction, jolts the picture a
@@ -433,14 +441,14 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 |---|---|---|---|
 | Pyra | Shift + Space | **Flash Fire** | The Blink lands in a blast: 6 damage and a 3 m knockback within 2.5 m |
 | Grakk | Shift + RMB | **Hooked Axe** | The axe also drags whoever it hits 3 m toward him |
-| Cairn | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
+| Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
 | Lune | Shift + RMB | **Undertow** | The Ebb pulls the target 3 m back toward her instead of pushing |
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
 | Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back is answered with a Long Quill (14 damage, 3 m knockback), at most once per 0.6 s |
 | Tala | Shift + LMB | **Fanfire** | The whole drum at once, 6° apart, as one blast: 8 damage, knockback 4.5 m point-blank down to 1.5 m at 8.5 m |
 | Phalena | Shift + LMB | **Swarm** | Five dusts at once, 8° apart; an ally they pass heals 6, once |
 | Jana | Shift + Q | **Double Bluff** | The Fake Out's hit also leaves a cloud that blinds enemies within 3 m for 2 s |
-| Chanchu | Shift + Q | **Wide Open** | The mouth stays open 1.2 s and swallows every enemy shot, spat back together as a fan |
+| Chanchu | Shift + Space | **Hitchhiker** | Belly Flop 1 m further; allies within 2 m ride along in his mouth and land beside him, and he and they get a 20 shield for 2 s |
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
 | Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage, the slow and a 0.7 s stun |
 | Senba | Shift + Q | **Return to Sender** | When the Pleat closes, the shots it swallowed fly back out as hers |
@@ -458,7 +466,7 @@ champion has a page in [`champions/`](champions/).
 
 | Stat | Meaning | Range |
 |---|---|---|
-| `hp` | Health pool | 170–240: 170 the frailest (Pyra, Lune), about 190 average, 220–240 the toughest (Rosmar, Cairn) |
+| `hp` | Health pool | 170–240: 170 the frailest (Pyra, Lune), about 190 average, 220–240 the toughest (Rosmar, Krom) |
 | `radius` | Collision and hit radius | 0.7 m (Chanchu 0.75) |
 
 Every champion runs at `rules.movement.speed` (**6.6 m/s**; the stone arena is 36 m across) and is shoved the distance on
@@ -489,7 +497,7 @@ is a common word reads as a button, and a roster of them reads as a list of verb
   readings. A name stays English in every language ([ADR 0037](adr/0037-interface-languages.md)).
 - **Renaming a champion changes its `name` only.** The id is a key for files, assets and saves and stays as it was, so
   several ids are older names: `fold` (Senba), `hush` (Phalena), `latch` (Atrax), `gulp` (Chanchu), `haul` (Rosmar),
-  `quill` (Hystrix), `tally` (Tala), `wick` (Tenebra), `feint` (Jana).
+  `quill` (Hystrix), `tally` (Tala), `wick` (Tenebra), `feint` (Jana), `cairn` (Krom).
 
 ### Slots
 
@@ -579,12 +587,12 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 |---|---|---|
 | Pyra | Firewall | a stripe that burns and slows whoever crosses it; kindles her shots and her Wisp |
 | Grakk | Shield Bash | knockback 3 m |
-| Cairn | Fault Line | a light knockback (2 m, no slam) out to both sides, and a furrow no body crosses |
+| Krom | Fault Line | a light knockback (2 m, no slam) out to both sides, and a furrow no body crosses |
 | Lune | Moonring | none of its own (the owner's call): a pool for 3 s that hurts and adds a stack of `light` every 0.5 s, so her shoves carry further |
 | Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
 | Tala | Wire Net | a shot: `root` 1 s |
-| Phalena | Lullaby | a delayed area: `sleep` 1.8 s, broken by any damage |
+| Phalena | Lullaby | a delayed area: `sleep` 2 s, broken by any damage |
 | Jana | Lure | a shot: `lure` 1.2 s, toward her Double |
 | Chanchu | Bog | a delayed area: `slow` and `ground` |
 | Tenebra | Jinx | a shot: `jinx`, ending in a `silence` if they press |
@@ -626,14 +634,14 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 |---|---|---|
 | Wisp (flies) | [Pyra](champions/pyra.md) | holds a point 6 s as a sentry, shooting sparks |
 | Hound | [Grakk](champions/grakk.md) | sprints to a point, bites, pins 1 s and marks with its scent, then fights 4 s |
-| Boulder | [Cairn](champions/cairn.md) | curls up while R is held, then rolls, bouncing off walls; lies as cover 5 s |
+| Boulder | [Krom](champions/krom.md) | curls up while R is held, then rolls, bouncing off walls; lies as cover 5 s |
 | Moon (flies) | [Lune](champions/lune.md) | a gravity well 4 s: pulls enemies and crates, bends and orbits her shots |
 | Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (12 damage, stun); broken, it spills brine |
 | Hoglet | [Hystrix](champions/hystrix.md) | curls up at a point 5 s as spiked cover |
 | Ticker | [Tala](champions/tala.md) | a thrown mine: lies 0.5 s, then runs at the nearest enemy and blows up |
 | Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; its light gives regen, fed by her dust |
 | Double | [Jana](champions/jana.md) | she splits in two where she stands; the copy stands 5 s |
-| Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 5 s in a bubble that takes their damage; what is left of it heals them |
+| Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 4 s in a bubble that takes their damage; half of what is left of it heals them |
 | Votives (flies) | [Tenebra](champions/tenebra.md) | candles set down in a glyph circle 3 s: the first enemy to cross its line is stunned |
 | Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
 | Crane (flies) | [Senba](champions/senba.md) | hangs 5 s; a gate under it and a gate where she stood |
@@ -729,7 +737,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 |---|---|---|---|---|
 | Pyra | Fire mage · ranged | Wisp | Art; voice lines (test) | [pyra](champions/pyra.md) |
 | Grakk | Warrior · melee | Hound | Art | [grakk](champions/grakk.md) |
-| Cairn | Mason · melee | Boulder | Art | [cairn](champions/cairn.md) |
+| Krom | Mason · melee | Boulder | Art | [krom](champions/krom.md) |
 | Lune | Moon priestess · controller | Moon | Art | [lune](champions/lune.md) |
 | Gochu | Crab infiltrator · melee | Kimchi Jar | Art | [gochu](champions/gochu.md) |
 | Hystrix | Porcupine bruiser · melee | Hoglet | Art | [hystrix](champions/hystrix.md) |

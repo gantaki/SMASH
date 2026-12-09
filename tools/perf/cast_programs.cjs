@@ -6,7 +6,7 @@
 // Needs the dev client running (`pnpm dev:client`, or `pnpm --filter @smash/client dev -- --port 5180`): it uses
 // window.__smash. Headless Chromium renders in software: frame times mean nothing here, only the program count does.
 const { chromium } = require("playwright");
-const champ = process.argv[2] ?? "Cairn";
+const champ = process.argv[2] ?? "Krom";
 const url = process.argv[3] ?? "http://localhost:5173/";
 (async () => {
   const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -19,7 +19,7 @@ const url = process.argv[3] ?? "http://localhost:5173/";
   if (await pg.$(".loading.gate")) await pg.click(".loading.gate");
   await pg.waitForSelector("button.champ", { timeout: 120000 });
   await pg.locator("button.champ", { hasText: champ }).first().click({ noWaitAfter: true, timeout: 120000 });
-  // Practice opens a panel: its Training range tab, then the range.
+  // Practice, then its Training range tab (ui: the menu's doors).
   await pg.locator("button.door", { hasText: "Practice" }).click({ noWaitAfter: true, timeout: 120000 });
   await pg.locator("button.tab", { hasText: "Training range" }).click({ noWaitAfter: true, timeout: 120000 });
   await pg.locator("button.go", { hasText: "To the range" }).click({ noWaitAfter: true, timeout: 120000 });

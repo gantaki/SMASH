@@ -1,9 +1,9 @@
-# Cairn — Mason, melee
+# Krom — Mason, melee
 
 > id `cairn` · data [`packages/content/src/champions/cairn.ts`](../../packages/content/src/champions/cairn.ts),
 > the Boulder in [`packages/content/src/companions.ts`](../../packages/content/src/companions.ts) · tests
-> `packages/sim/src/scenario.test.ts` ("Cairn"), `packages/sim/src/charge.test.ts` (Ram, Boulder),
-> `packages/sim/src/eSkills.test.ts` ("Cairn's Fault Line") · status: art and playtested, HP 240
+> `packages/sim/src/scenario.test.ts` ("Krom"), `packages/sim/src/charge.test.ts` (Ram, Boulder),
+> `packages/sim/src/eSkills.test.ts` ("Krom's Fault Line") · status: art and playtested, HP 240
 
 He rebuilds the arena to suit him and drives the enemy into it: with every wall of the arena fixed, he is the one who
 changes its geometry (walls, a furrow, a ring of walls, a rolling Boulder). The toughest champion. No stun of his own:
@@ -46,7 +46,7 @@ set beside it, not slammed.
 - **Stoneskin is the answer to a Leap or a Meteor**, and its shield stays on him for 2.3 s after the brace.
 - **Landslide is his way to a ranged champion.** An 11 m carry ends in a wall more often than not, so its range is the
   number to watch.
-- **The Colosseum's slams are a wall's, no harder** (`slamMultiplier` 1). Anyone can be slammed into its walls, Cairn
+- **The Colosseum's slams are a wall's, no harder** (`slamMultiplier` 1). Anyone can be slammed into its walls, Krom
   included.
 - **Against him**: stay out of the charged Maul's circle, kill or avoid the Boulder (55 HP, +20 energy for the
   killer), and keep out of lines that end at a wall when the Ram is up.

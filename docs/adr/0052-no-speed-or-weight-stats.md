@@ -11,7 +11,7 @@ A champion had three stats besides its radius: `hp`, `moveSpeed` and `weight`. T
   the stat that matters most in a skill-shot duel (dodging, kiting, closing a gap) and the one a player can see least.
   The "tougher is slower" rule rested on a 0.6 m/s spread. Battlerite, the reference, gives every champion one speed and
   puts mobility in the buttons: a dash or a leap is seen, has a cooldown, and can be answered.
-- **Weight** (0.85 to 1.25) divided every shove: the same 3 m was 2.4 m on Cairn and 3.5 m on Lune. It was defended
+- **Weight** (0.85 to 1.25) divided every shove: the same 3 m was 2.4 m on Krom and 3.5 m on Lune. It was defended
   while the wall slam was the game's core, but the slam is now one mechanic among several (§2.3), and the number was
   shown nowhere: whether a shove reaches the wall, which the player is meant to read, hung on a hidden stat.
 
@@ -32,7 +32,7 @@ champion files no longer said how fast anyone ran.
 ## Consequences
 
 - The one stat the player sees is health. A tough champion pays in reach, in its escape or in damage, not in a slower
-  walk. Cairn (240 HP) and Grakk (212 HP) lost both their slower walk and their resistance to shoves, the price of their
+  walk. Krom (240 HP) and Grakk (212 HP) lost both their slower walk and their resistance to shoves, the price of their
   health: worth watching in play and in a bot batch.
 - The Ticker (6.5 m/s) is now a little slower than every champion rather than as fast as the fastest: it still catches
   nobody who simply walks, as designed.

@@ -1,4 +1,4 @@
-// Building blocks for earth effects drawn as light (docs/VFX_GUIDE.md §0), the counterpart of light.ts for Cairn's kit:
+// Building blocks for earth effects drawn as light (docs/VFX_GUIDE.md §0), the counterpart of light.ts for Krom's kit:
 // the ground splitting in cracks of his light (from a point or along a line), rings with a dark partner, carved runes,
 // a furrow, a charge's bow wave and scrape, his stone as a texture (strata, cracks, moss) on plain boxes, and stone
 // pieces that heave out of the ground or fly, each set one InstancedMesh.

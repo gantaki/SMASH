@@ -77,7 +77,7 @@ describe("the status tag over a unit", () => {
   it("reads an action that gives an immunity as that immunity, on the action's clock", () => {
     const cairn = champion("cairn");
     const brace = getChampion("cairn").abilities.q;
-    if (cairn.kind !== "champion" || brace?.kind !== "brace") throw new Error("Cairn's Q is a brace");
+    if (cairn.kind !== "champion" || brace?.kind !== "brace") throw new Error("Krom's Q is a brace");
     cairn.brace = { slot: "q", time: brace.duration / 2 };
     expect(unitTag(cairn)).toMatchObject({ key: "invulnerable", text: STATUSES.invulnerable.label });
     expect(unitTag(cairn)!.left).toBeCloseTo(0.5);

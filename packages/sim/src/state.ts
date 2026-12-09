@@ -199,15 +199,16 @@ export const onField = (u: { dead: boolean; inside: number }): boolean => !u.dea
 /**
  * What a mouth holds (MouthSpec): shots caught by an open maw (plain copies, off the field); a crate (its obstacle,
  * not `alive` meanwhile); an allied champion (`inside` the holder); the holder's own companion (off the field: the
- * health it had and the seconds it had left to ride); or everybody a Big Gulp took (GulpAbility: `slot` it came from,
- * the champions inside, the seconds to the next tick and the damage the holder has taken since).
+ * health it had and the seconds it had left to ride); or everything a Big Gulp took (GulpAbility: `slot` it came
+ * from, the champions inside, the crates and barrels (their obstacles, not `alive` meanwhile), whether it holds the orb
+ * (not `alive` meanwhile either: orbHeld), the seconds to the next tick and the damage the holder has taken since).
  */
 export type MouthContent =
   | { kind: "shots"; shots: Projectile[] }
   | { kind: "crate"; obstacle: number }
   | { kind: "ally"; unit: number }
   | { kind: "companion"; hp: number; left: number }
-  | { kind: "gulp"; slot: AbilitySlot; units: number[]; tick: number; hurt: number };
+  | { kind: "gulp"; slot: AbilitySlot; units: number[]; obstacles: number[]; orb: boolean; tick: number; hurt: number };
 
 /** A full mouth: what is in it, and the seconds before it is let go by itself (of `total`). */
 export interface Mouth {
@@ -280,9 +281,10 @@ export interface ChampionUnit extends UnitBase {
   channel: { slot: AbilitySlot; time: number; tick: number } | null;
   /**
    * In the air: a leap ability, or (`pad`) thrown by a jump pad, which lands without a blow. `second`: the second leap
-   * of a recast (LeapAbility.recast); `offWall`: a leap off a wall (LeapAbility.offWall).
+   * of a recast (LeapAbility.recast); `offWall`: a leap off a wall (LeapAbility.offWall); `riders`: the allied
+   * champions it carries inside its mouth (LeapAbility.hitch), set down where it lands.
    */
-  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean; onto?: number } | null;
+  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean; onto?: number; riders?: number[] } | null;
   /**
    * A charge along the ground in progress: its velocity, the seconds it has left of `total`. `hit`: it has already
    * caught someone; `orb`: it has shoved the orb (once a charge, and that is no catch).
@@ -362,8 +364,12 @@ export interface ChampionUnit extends UnitBase {
    * out, the seconds it has been in, the seconds to its next heal, and the jar's cover time left of `total`.
    */
   hide: { slot: AbilitySlot; time: number; tick: number; left: number; total: number } | null;
-  /** What the champion is perched on (status `perch`), and the slot of the line that took it there (ProjectileAbility.tether); or null. */
-  perch: (PerchOn & { slot: AbilitySlot }) | null;
+  /**
+   * What the champion is perched on (status `perch`), the slot of what took it there (a line: ProjectileAbility.tether;
+   * a leap onto a top), and the spot on the floor beside it that it came up from and comes down to; or null. On an
+   * obstacle the champion itself is up on its top (perch.ts `topOf`); on the arena wall it is on that spot.
+   */
+  perch: (PerchOn & { slot: AbilitySlot; x: number; z: number }) | null;
   /**
    * Being reeled in by its own line (TetherSpec): the slot of the line, what it will perch on when it arrives (null:
    * it lands), and the spot the line pulls it to.
@@ -743,6 +749,43 @@ export interface Deflector {
 }
 
 /**
+ * A cloud that heals over time (GroundAoeAbility.allies.over): it hangs `time` seconds more, and `left` times more,
+ * every `interval` (`next`: seconds to the next), every allied champion inside, its caster included, heals `heal`.
+ * One who has stepped out heals no more. It started healing as it settled.
+ */
+export interface HealCloud {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  radius: number;
+  heal: number;
+  interval: number;
+  next: number;
+  left: number;
+  time: number;
+  duration: number;
+  abilityId: string;
+}
+
+/**
+ * A wind round its owner (GustAbility): for `time` seconds more, enemies within `radius` of it are blown away from it
+ * at `speed` m/s; `touched`: the ids of those it has put its `status` on already (once a gust).
+ */
+export interface Gust {
+  id: number;
+  owner: number;
+  team: Team;
+  radius: number;
+  speed: number;
+  time: number;
+  duration: number;
+  touched: number[];
+  abilityId: string;
+}
+
+/**
  * A dome that slows what flies through it (SlowDomeAbility): enemy projectiles inside fly at `shotSpeed` of their
  * speed, and every `tickInterval` (`tick`: seconds to the next) it puts `status` on the enemy champions inside.
  */
@@ -881,6 +924,9 @@ export interface OrbBurn {
   source: number;
 }
 
+/** The orb is in somebody's mouth (a Big Gulp): not `alive`, and not due back either until it is let out. */
+export const orbHeld = (state: MatchState): boolean => champions(state).some((u) => u.mouth?.content.kind === "gulp" && u.mouth.content.orb);
+
 /** The orb back at the centre, at rest. */
 export function resetOrbMotion(orb: Orb): void {
   orb.x = orb.z = 0;
@@ -921,6 +967,10 @@ export interface BotState {
   dodgeZ: number;
   dodgeTime: number;
   aimError: number;
+  /** The enemy whose walk the bot follows (-1: none yet), and its velocity as the bot has made it out (bot.ts `trackEnemy`). */
+  trackId: number;
+  trackVx: number;
+  trackVz: number;
   /** Projectile ids already evaluated for dodging. */
   seen: number[];
   castSeen: boolean;
@@ -995,6 +1045,8 @@ export interface MatchState {
   wells: GravityWell[];
   firewalls: Firewall[];
   deflectors: Deflector[];
+  healClouds: HealCloud[];
+  gusts: Gust[];
   /** Gate pairs held by companions (the `gate` command), and creases waiting to fold over (FoldOverAbility). */
   gates: Gate[];
   folds: FoldLine[];
@@ -1024,6 +1076,9 @@ export const newBotState = (): BotState => ({
   dodgeZ: 0,
   dodgeTime: 0,
   aimError: 0,
+  trackId: -1,
+  trackVx: 0,
+  trackVz: 0,
   seen: [],
   castSeen: false,
   lastX: 0,
@@ -1279,6 +1334,8 @@ export function createMatch(config: MatchConfig): MatchState {
     wells: [],
     firewalls: [],
     deflectors: [],
+    healClouds: [],
+    gusts: [],
     gates: [],
     folds: [],
     domes: [],
@@ -1337,6 +1394,8 @@ export function startRound(state: MatchState): void {
   state.wells = [];
   state.firewalls = [];
   state.deflectors = [];
+  state.healClouds = [];
+  state.gusts = [];
   state.gates = [];
   state.folds = [];
   state.domes = [];

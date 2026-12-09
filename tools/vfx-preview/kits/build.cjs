@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
 const [head, rest] = html.split("<!--INLINE-START-->");
 const [block, tail] = rest.split("<!--INLINE-END-->");
 const only = process.argv[3];
-const mine = (f) => !only || f === "core.js" || f === "page.js" || f === `${only}.js` || f.startsWith(`${only}_`);
+const mine = (f) => { const b = path.basename(f); return !only || b === "core.js" || b === "page.js" || b === `${only}.js` || b.startsWith(`${only}_`); };
 const files = [...block.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]).filter((f) => fs.existsSync(path.join(dir, f)) && mine(f));
 const inlined = files.map((f) => `<script>/* ${f} */\n${fs.readFileSync(path.join(dir, f), "utf8").replace(/<\/script/g, "<\\/script")}\n</script>`).join("\n");
 fs.mkdirSync(path.dirname(out), { recursive: true });

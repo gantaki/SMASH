@@ -12,6 +12,7 @@ import {
   type Ability,
   type AbilityKind,
   type AbilitySlot,
+  type BlinkAbility,
   type ChargeSpec,
   type OnHit,
 } from "@smash/content";
@@ -32,11 +33,12 @@ import {
   targetPos,
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
-import { bigGulp, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
+import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
 import type { Ctx } from "./context.ts";
 import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
+import { startGust } from "./gust.ts";
 import { hitsSolid, obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen, topLanding } from "./perch.ts";
@@ -513,6 +515,18 @@ function takeOff(ctx: Ctx, u: ChampionUnit, spec: NonNullable<AbilityOf<"leap">[
   ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius, abilityId });
 }
 
+/**
+ * A blink's puff where the caster stands now (BlinkAbility.departure): not a hit (nothing to counter, nothing to give
+ * it away), only what it leaves on the enemies inside.
+ */
+function blinkPuff(ctx: Ctx, u: ChampionUnit, a: BlinkAbility, puff: NonNullable<BlinkAbility["departure"]>, landing = false): void {
+  const { radius, status } = puff;
+  for (const t of enemiesOf(ctx.state, u.team)) {
+    if (Math.hypot(t.x - u.x, t.z - u.z) < radius + t.radius * rules.areaBodyFactor) applyStatuses(ctx, t, status, { source: u });
+  }
+  ctx.events.push({ t: "puff", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id, ...(landing ? { landing } : {}) });
+}
+
 const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   projectile(ctx, u, a, slot) {
     // A tongue is thrown by its own rule (it ends at the aim point and swallows what it reaches).
@@ -648,20 +662,15 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   blink(ctx, u, a) {
     const p = blinkTarget(ctx.state, u, a);
-    if (a.departure) {
-      // A puff where she was: not a hit (nothing to counter, nothing to give her away), only what it leaves on enemies.
-      const { radius, status } = a.departure;
-      for (const t of enemiesOf(ctx.state, u.team)) {
-        if (Math.hypot(t.x - u.x, t.z - u.z) < radius + t.radius * rules.areaBodyFactor) applyStatuses(ctx, t, status, { source: u });
-      }
-      ctx.events.push({ t: "puff", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
-    }
+    if (a.departure) blinkPuff(ctx, u, a, a.departure);
     ctx.events.push({ t: "blink", unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
     u.x = p.x;
     u.z = p.z;
     u.mvx = u.mvz = 0;
     // Beside her companion's gate: should she come down in a ring after all, she steps out of it before it takes her.
     if (p.folded) u.inPortal = true;
+    // The same puff where she lands (BlinkAbility.departure.atArrival).
+    if (a.departure?.atArrival) blinkPuff(ctx, u, a, a.departure, true);
     if (a.arrival) {
       // She arrives in a blast: everyone around the point is thrown away from it.
       const { radius, onHit, cratePush } = a.arrival;
@@ -686,8 +695,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     if (a.takeoff) takeOff(ctx, u, a.takeoff, a.id);
     u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, ...(off ? { offWall: true } : {}), ...(top ? { onto: top.id } : {}) };
     u.mvx = u.mvz = 0;
+    // Allies close by ride along in its mouth (LeapAbility.hitch).
+    if (a.hitch) hitch(ctx, u, a);
     // A second press is open from now (LeapAbility.recast).
     if (a.recast) u.recast = { slot, time: a.recast.window };
+  },
+
+  gust(ctx, u, a) {
+    startGust(ctx, u, a);
   },
 
   nova(ctx, u, a) {

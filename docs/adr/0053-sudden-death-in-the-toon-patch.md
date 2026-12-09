@@ -39,7 +39,7 @@ Three ways to draw "the world past the edge loses its colour" were weighed:
    (`setVoid`: a version bump, three.js finds the program by its key). Those variants are compiled before the fight,
    with the rest of the warm-up (`GameView.prepare`, `compileWithVoid`, the effects' kit), so the switch compiles
    nothing (checked: 0 programs compiled through a whole sudden death and a death in the void, and through every cast
-   of Cairn's stone kit with it on).
+   of Krom's stone kit with it on).
 4. **The floor is one ring** (`render/ZoneFloor.ts`) built once, its radii moved by the vertex shader: the edge's line
    and the mist past it, and past the void, space seen through the floor (the view ray carried under it to fixed
    depths). Premultiplied blending; opaque past the void, so the chasm and the arena's ground are covered. Drawn over

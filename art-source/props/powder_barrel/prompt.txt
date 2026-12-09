@@ -1,0 +1,7 @@
+Image 1 is ONLY a style guide: copy its drawing style exactly (clean bold dark ink outline #2e1519, flat cel colour in two or three tones with hard-edged shading, a few crisp white highlights, plain flat grey-blue background #CDD0D8, no shadow on the ground, no text). Do not draw a tuning fork.
+
+Draw ONE object: a squat, sturdy wooden powder keg for a fantasy arena brawler game, a 3D model reference for image-to-3D. Three-quarter view from slightly above (about 25 degrees), so the round top lid and its side are both clearly visible. Centered, whole object in frame with an even margin, nothing cropped.
+
+Shape: a classic barrel with a gentle belly, a little taller than wide (height about 1.4 times its width). Thick wooden staves painted strong red (#c0392b, shade #8e2a20, highlight #e05a48), seams between staves as simple grooves. Two thick dark iron hoops (#33291f with a dull grey highlight #7a6a58), one near the top and one near the bottom, with a few big round rivets. The top lid is darker wood (#6b3a26) with a short iron plug in its middle, and a thick braided fuse (#3a2a1e, tip charred black) sticking up about a third of the barrel's height, slightly bent. On the front, a big painted cream (#f2e2c4) flame symbol, chunky and readable, no letters.
+
+Big simple volumes, no small fiddly details, no loose parts, no splinters, no rope wrapped around, no sparks, no fire, no smoke, no stand or ground. Solid, closed, game-ready silhouette.

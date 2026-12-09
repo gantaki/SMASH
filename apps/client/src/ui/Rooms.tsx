@@ -2,14 +2,14 @@
 // filters are the format and who is played against; a full room or one in a match cannot be joined from the list.
 
 import { useState } from "react";
-import { getChampion, type ArenaId } from "@smash/content";
+import type { ArenaId } from "@smash/content";
 import { ROOM_NAME_MAX_LENGTH, seatsOf, type Opponents, type RoomSummary, type TeamSize } from "@smash/protocol";
 import type { ServerLobby } from "../net/serverLobby.ts";
 import type { RoomError } from "../net/useOnlineRoom.ts";
 import { arenaName } from "../i18n/content.ts";
 import { t } from "../i18n/t.ts";
-import { ARENA_THUMBS, TILES } from "./art.ts";
-import { ArenaCard, ArenaChooser, Seg, SizeSeg, sizeLabel } from "./menuParts.tsx";
+import { ARENA_THUMBS } from "./art.ts";
+import { ArenaCard, ArenaChooser, PickFace, Seg, SizeSeg, pickName, sizeLabel } from "./menuParts.tsx";
 import { CloseButton } from "./Practice.tsx";
 
 /** A room's name as shown: its own, or its host's room. */
@@ -94,8 +94,11 @@ function RoomRow({ room, disabled, onJoin }: { room: RoomSummary; disabled: bool
             <span key={team} className={`seat-team t${team}`}>
               {Array.from({ length: room.format.size }, (_, i) => {
                 const champion = room.players.filter((p) => p.team === team)[i]?.champion;
-                const tile = champion ? TILES[champion] : undefined;
-                return <i key={i} title={champion ? getChampion(champion).name : t("Open seat")}>{tile && <img src={tile} alt="" draggable={false} />}</i>;
+                return (
+                  <i key={i} title={champion ? pickName(champion) : t("Open seat")}>
+                    {champion && <PickFace pick={champion} />}
+                  </i>
+                );
               })}
             </span>
           ))}

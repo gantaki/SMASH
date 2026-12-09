@@ -120,7 +120,7 @@ describe("death slow motion", () => {
 
 describe("big hit shake", () => {
   it("a basic attack does not shake the view; a big blow does, harder for more damage, up to a cap", () => {
-    // Cairn's Maul (16), the heaviest basic attack, stays under the line.
+    // Krom's Maul (16), the heaviest basic attack, stays under the line.
     expect(bigHitShake(DEFAULT_FEEL, 16)).toBe(0);
     expect(bigHitShake(DEFAULT_FEEL, 7)).toBe(0);
     const fireball = bigHitShake(DEFAULT_FEEL, 20);

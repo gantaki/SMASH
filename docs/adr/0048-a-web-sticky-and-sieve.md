@@ -8,7 +8,7 @@ Atrax's R had been the Kite: a spiderling hanging in the air that was a wall to 
 
 A web had to be three things nothing in the arena is:
 
-- **A wall for bodies, not for shots.** If it stopped shots it would be one more raised wall (Cairn's), cover for Atrax on top of a counter and a leap. If it stopped nothing it would be the Kite again.
+- **A wall for bodies, not for shots.** If it stopped shots it would be one more raised wall (Krom's), cover for Atrax on top of a counter and a leap. If it stopped nothing it would be the Kite again.
 - **Something a body thrown into is held by, not stunned by.** A slam into it would hand every ally's shove a free stun beside the arena's own walls; a bump would make it wood. What silk does is hold.
 - **A wall to his kit**: his line perches on it, his leap from beside it is off a wall.
 

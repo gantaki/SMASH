@@ -23,7 +23,7 @@ const MASONRY_TINT = 0xf2ece2;
 const FOOTING = 0x6b655d;
 const COPING = 0x9a9387;
 /**
- * The leaves: the sides a shade quieter than the drawing, as ivy is (darker and greyer than Cairn's moss); the clipped
+ * The leaves: the sides a shade quieter than the drawing, as ivy is (darker and greyer than Krom's moss); the clipped
  * top lighter, the face a cel drawing shows brightest (a dark top on a light floor reads as a hole).
  */
 const LEAF_SIDE = 0xa8a898;

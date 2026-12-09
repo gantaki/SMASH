@@ -20,9 +20,9 @@ export const hush: Champion = {
   id: "hush",
   name: "Phalena",
   role: "Moth of the lantern · support",
-  blurb: "The healer: her dust heals the friends it passes, her pollen heals where it lands, her lantern heals in its light. Sings foes to sleep. 180 health.",
+  blurb: "The healer: her dust heals the friends it passes, her pollen heals where it lands, her lantern heals in its light. Sings foes to sleep. 175 health.",
   playable: true,
-  stats: { hp: 180, radius: 0.7 },
+  stats: { hp: 175, radius: 0.7 },
   color: FOXFIRE,
   particles: [PALE, "#5a6120"],
   companion: lanternMoth,
@@ -35,10 +35,10 @@ export const hush: Champion = {
         name: "Mothdust",
         description: "A dust bolt ({11 m}): {8 damage}, and she heals {2 health}. It passes through her ally, who heals {4 health}, and through the *Lantern Moth*, which it feeds.",
         icon: "mothdust",
-        // A shot every 0.55 s: 14.5 damage a second, as Trill's note (a support
-        // has to be able to duel, as Battlerite's did).
+        // A shot every 0.65 s: about 12 damage a second (a support has to be able to duel, as Battlerite's did, but she
+        // was too strong a support at 0.55 s).
         cooldown: 0.25,
-        castTime: 0.3,
+        castTime: 0.4,
         castMoveMultiplier: 0.2,
         speed: 30,
         range: 11,
@@ -70,23 +70,26 @@ export const hush: Champion = {
       kind: "groundAoe",
       id: "hush.moonpollen",
       name: "Moonpollen",
-      description: "A cloud of pollen up to {10 m} away, {2} charges, settles after {0.4 s} within {2.5 m}: allies and she heal {18 health}.",
+      description: "A cloud of pollen up to {10 m} away, {2} charges, settles after {0.4 s} within {2 m} and hangs {2 s}: allies and she inside heal {4 health} every {0.5 s}.",
       // A placeholder until Moonpollen has an icon of its own.
       icon: "well",
       // Battlerite's support heal: a circle on charges that has to be landed, on a friend or under her own feet. A charge
-      // comes back in 8 s; both are 36 health, inside the heal cap's 40 (rules.healCap). Nothing for the enemy: it
-      // wakes no sleeper, and Trill's Aria is the heal that cuts both ways.
+      // comes back in 8 s. Not at once: 4 health as it settles and every half second while it hangs, 16 to whoever
+      // stays in it the whole 2 s, so a friend who is chased out of it (or runs) gets less; both charges are 32, inside
+      // the heal cap's 40 (rules.healCap). Nothing for the enemy: it wakes no sleeper, and Trill's Aria is the heal
+      // that cuts both ways.
       cooldown: 8,
       uses: 2,
       castTime: 0.3,
       castMoveMultiplier: 0.6,
       maxRange: 10,
-      radius: 2.5,
+      radius: 2,
       delay: 0.4,
       onHit: { damage: 0 },
-      allies: { heal: 18, feedsCompanion: true },
+      allies: { heal: 4, feedsCompanion: true, over: { duration: 2, interval: 0.5 } },
       color: PALE,
       sfx: { cast: "windup_fire", fire: "blink", hit: "counter_stance" },
+      vfx: { code: "hush_moonpollen" },
     },
     mobility: {
       kind: "blink",
@@ -94,46 +97,51 @@ export const hush: Champion = {
       // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Flit",
-      description: "After a {0.2 s} wind-up, blinks up to {7 m}, *Immaterial* as she fades out. Where she was, a puff of dust: enemies within {2.5 m} get [blind] for {2 s} and see only {4 m}.",
+      description: "After a {0.2 s} wind-up, blinks up to {7 m}, *Immaterial*. A puff of dust where she was and where she lands: enemies within {2.5 m} get [blind] for {2 s} and see only {4 m}.",
       icon: "flit",
       cooldown: 7,
       castTime: 0.2,
       castMoveMultiplier: 0.8,
       recovery: 0.15,
       maxRange: 7,
-      // The chaser who was on top of her loses her in the fog.
-      departure: { radius: 2.5, status: [{ id: "blind", amount: 4, duration: 2 }] },
+      // The chaser who was on top of her loses her in the fog; whoever waits where she lands is blinded too.
+      departure: { radius: 2.5, status: [{ id: "blind", amount: 4, duration: 2 }], atArrival: true },
       color: FOXFIRE,
       sfx: { fire: "blink" },
       vfx: { code: "hush_flit" },
     },
     q: {
-      kind: "cone",
+      kind: "gust",
       id: "hush.wingbeat",
       name: "Wingbeat",
-      description: "A gust in front ({4 m}): {4 damage}, *Knockback* {3.5 m} and [weaken] {35%} for {2.5 s}; she gets a [shield] of {25}. A *Lantern Moth* in the gust is blown on along her aim.",
+      description: "For {1.5 s} a wind round her ({3 m}) blows enemies away; each one it first catches gets [weaken] {35%} for {2.5 s}. She gets a [shield] of {25}.",
       icon: "wingbeat",
       cooldown: 9,
       // A beat to read, short enough to answer a dive with.
       castTime: 0.15,
       castMoveMultiplier: 0.5,
-      range: 4,
-      halfAngleDeg: 50,
-      // Her one shove and her one hard defence: the diver is thrown off, and what they do next takes a third less off.
-      onHit: { damage: 4, knockback: { distance: 3.5, duration: 0.2 }, status: [{ id: "weaken", amount: 0.35, duration: 2.5 }] },
+      // Battlerite's Gust, without turning shots: a wind she keeps round her for 1.5 s, not a shove. Faster than a walk
+      // (6.6 m/s), so a diver cannot press in through it, but it carries nobody far and slams nobody into a wall (her
+      // shove into a wall after a sleep was the hardest thing in her kit, and too much for a support).
+      radius: 3,
+      duration: 1.5,
+      speed: 9,
+      // Her one hard defence: what the diver does next takes a third less off. A status, not a hit: no damage, so it
+      // wakes no sleeper it blows away.
+      status: [{ id: "weaken", amount: 0.35, duration: 2.5 }],
       cratePush: 7,
       blowsCompanion: 5,
       // A support's defence holds something back for herself too (Battlerite's Pestilus 28, Lucie 50 on an ally; Pyra 25).
       self: [{ id: "shield", duration: 2.5, amount: 25 }],
       color: ASH,
-      sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
+      sfx: { cast: "windup_bash", fire: "shield_bash" },
       vfx: { code: "hush_wingbeat" },
     },
     e: {
       kind: "groundAoe",
       id: "hush.lullaby",
       name: "Lullaby",
-      description: "After {0.9 s}, enemies within {2.5 m} of a point up to {10 m} away get [sleep] for {1.8 s}. Any damage wakes them.",
+      description: "After {0.8 s}, enemies within {2.5 m} of a point up to {10 m} away get [sleep] for {2 s}. Any damage wakes them.",
       icon: "lullaby",
       cooldown: 8,
       castTime: 0.25,
@@ -141,8 +149,8 @@ export const hush: Champion = {
       maxRange: 10,
       radius: 2.4,
       // The roster's longest control and the easiest to break: a filling circle to walk out of, and any damage wakes.
-      delay: 0.9,
-      onHit: { damage: 0, status: [{ id: "sleep", duration: 1.8 }] },
+      delay: 0.8,
+      onHit: { damage: 0, status: [{ id: "sleep", duration: 2 }] },
       color: FOXFIRE,
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "counter_stance" },
       vfx: { code: "hush_lullaby" },
@@ -153,7 +161,7 @@ export const hush: Champion = {
       name: "Lantern Moth",
       description: "Flies to a point ({10 m}) and hangs there for {6 s}: she and her ally within {3.5 m} get [regen] {3} a second, {1} more for each *Mothdust* through it, up to {7}.",
       icon: "lanternMoth",
-      cooldown: 12,
+      cooldown: 14,
       energyCost: 25,
       color: FOXFIRE,
       sfx: { fire: "companion_command" },

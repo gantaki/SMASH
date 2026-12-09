@@ -14,12 +14,14 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { champions, companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
+import { champions, companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type HealCloud, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
 /** Things dragged toward a point stop this close to it (numerical: they do not pile onto one spot). */
 const DRAG_STOP = 0.3;
+/** Seconds: a heal cloud's clock is a sum of fixed ticks, so its tick and its end are allowed this much early. */
+const HEAL_CLOCK_SLACK = 1e-6;
 
 export interface ProjectileOptions {
   /** Distance from the shooter's centre at which the projectile appears. */
@@ -104,6 +106,8 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     stopsOnAlly: !!opts.stopsOnAlly,
     encore: opts.encore ?? null,
   };
+  // Fired from up on a wall (status `perch`): it starts over that wall, not in it.
+  if (from === owner && owner.kind === "champion" && owner.perch?.kind === "obstacle") p.passed.push(owner.perch.id);
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
   return p;
@@ -129,6 +133,33 @@ const damageNow = (p: Projectile): number => (p.pierce ? Math.max(0, p.onHit.dam
 
 /** A piercing shot has room to go through one more thing. */
 const pierces = (p: Projectile): boolean => !!p.pierce && p.pierced < p.pierce.count;
+
+/**
+ * A champion up on `o` (status `perch`) that the shot is headed for: he sits on top of it, so the wall does not stop a
+ * shot on its way to him, from any side and at any angle; one aimed beside him is stopped as ever, and so is one that
+ * has passed him or gone through him (a piercing shot, a shot past an ally). An enemy counts if the shot can hit it
+ * (`hittables`); an ally only if the shot does something to allies (what it leaves on them, a tongue's tip, a rider's
+ * landing): any other shot flies on through an ally, and must not carry on through the wall with him. Never its own
+ * shooter.
+ */
+function perchedOn(ctx: Ctx, o: Obstacle, p: Projectile): boolean {
+  const ux = p.vx / p.speed;
+  const uz = p.vz / p.speed;
+  const forAllies = !!p.throughAlly || p.allyHeal > 0 || p.allyCooldown > 0 || p.stopsOnAlly || !!p.encore || !!p.tongue || !!p.rider;
+  const up = ctx.state.units.filter((u) => {
+    if (u.kind !== "champion" || u.perch?.kind !== "obstacle" || u.perch.id !== o.id || u.id === p.owner || !onField(u)) return false;
+    if (p.hits.includes(u.id) || p.passed.includes(u.id) || p.helped.includes(u.id)) return false;
+    if (u.team === p.team && !forAllies) return false;
+    const reach = p.radius + u.radius;
+    const dx = u.x - p.x;
+    const dz = u.z - p.z;
+    // Still ahead of the shot (or touching it), and on its line.
+    return dx * ux + dz * uz > -reach && Math.abs(dx * uz - dz * ux) < reach;
+  });
+  if (up.length === 0) return false;
+  const targets = hittables(ctx, p.team);
+  return up.some((u) => u.team === p.team || targets.includes(u));
+}
 
 /** The shot went through `id` (a unit, an obstacle; -1 the orb): it is not hit again, and the next thing is hit for less. */
 function passThrough(ctx: Ctx, p: Projectile, id: number): void {
@@ -472,6 +503,8 @@ export function updateProjectiles(ctx: Ctx): void {
       if (p.passed.includes(o.id) || groundOnly(o)) continue;
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
+      // Where a champion sits up on it (status `perch`), what reaches it reaches him first (below), not the wall.
+      if (perchedOn(ctx, o, p)) continue;
       // (A shot only allies catch is stopped by what is solid, and does nothing to it.)
       // A crate is sent off first, then struck: a barrel's nudge (rules.barrel.nudge) is the least it is sent at, not
       // more on top of the shot's own push.
@@ -756,9 +789,11 @@ export function updateGrounds(ctx: Ctx): void {
     if (g.allies && state.phase === "fight") {
       for (const t of champions(state)) {
         if (t.team !== g.team || !onField(t) || Math.hypot(t.x - g.x, t.z - g.z) >= g.radius + t.radius * rules.areaBodyFactor) continue;
-        heal(ctx, t, g.allies.heal, owner);
+        // A cloud that heals over time gives its first tick below, as it is laid.
+        if (!g.allies.over) heal(ctx, t, g.allies.heal, owner);
         applyStatuses(ctx, t, g.allies.status, { source: owner });
       }
+      if (g.allies.over) spawnHealCloud(ctx, g, g.allies.heal, g.allies.over);
       // Its caster's lantern hanging inside is fed (GroundAoeAbility.allies.feedsCompanion).
       if (g.allies.feedsCompanion && owner?.kind === "champion") {
         const pet = companionOf(state, owner);
@@ -770,6 +805,54 @@ export function updateGrounds(ctx: Ctx): void {
     ctx.events.push({ t: "groundBurst", id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
     if (g.leaveZone) spawnZone(ctx, g.owner, g.team, g.x, g.z, g.leaveZone, g.abilityId);
     state.grounds.splice(i, 1);
+  }
+}
+
+/** A cloud that heals over time where a ground effect went off (GroundAoeAbility.allies.over); its first tick at once. */
+function spawnHealCloud(ctx: Ctx, g: MatchState["grounds"][number], amount: number, over: { duration: number; interval: number }): void {
+  const cloud: HealCloud = {
+    id: ctx.state.nextId++,
+    owner: g.owner,
+    team: g.team,
+    x: g.x,
+    z: g.z,
+    radius: g.radius,
+    heal: amount,
+    interval: over.interval,
+    next: 0,
+    left: Math.max(1, Math.round(over.duration / over.interval)),
+    time: over.duration,
+    duration: over.duration,
+    abilityId: g.abilityId,
+  };
+  ctx.state.healClouds.push(cloud);
+  healTick(ctx, cloud);
+}
+
+/** One tick of a heal cloud: every allied champion inside, its caster included, heals. */
+function healTick(ctx: Ctx, c: HealCloud): void {
+  const { state } = ctx;
+  c.left--;
+  c.next = c.interval;
+  if (state.phase !== "fight") return;
+  const owner = unitById(state, c.owner) ?? null;
+  for (const t of champions(state)) {
+    if (t.team !== c.team || !onField(t) || Math.hypot(t.x - c.x, t.z - c.z) >= c.radius + t.radius * rules.areaBodyFactor) continue;
+    heal(ctx, t, c.heal, owner);
+  }
+  ctx.events.push({ t: "healCloudTick", id: c.id, x: c.x, z: c.z, radius: c.radius, abilityId: c.abilityId });
+}
+
+/** Heal clouds: each ticks on its own clock while it has ticks left, and goes when its time is up. */
+export function updateHealClouds(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  for (let i = state.healClouds.length - 1; i >= 0; i--) {
+    const c = state.healClouds[i]!;
+    c.time -= dt;
+    c.next -= dt;
+    // (A tolerance: the clock is a sum of fixed ticks.)
+    if (c.left > 0 && c.next <= HEAL_CLOCK_SLACK) healTick(ctx, c);
+    if (c.time <= HEAL_CLOCK_SLACK) state.healClouds.splice(i, 1);
   }
 }
 

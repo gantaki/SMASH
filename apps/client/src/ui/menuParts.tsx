@@ -1,12 +1,14 @@
 // The menu's small drawn controls, shared by the play bar, Practice and the rooms (ART_STYLE §7 "Screens"): a segmented
-// strip, the bots' skull pips, an arena's card and chip, and the window that picks arenas from their stills.
+// strip, the bots' skull pips, an arena's card and chip, the window that picks arenas from their stills, and the
+// champion picker's random pick: its tile, and its question mark wherever a pick is shown.
 
 import { useEffect } from "react";
 import { ARENA_IDS, BOT_DIFFICULTIES, type ArenaId, type BotDifficulty } from "@smash/content";
-import { TEAM_SIZES, type TeamSize } from "@smash/protocol";
+import { RANDOM_PICK, TEAM_SIZES, type ChampionPick, type TeamSize } from "@smash/protocol";
 import { arenaDescription, arenaName } from "../i18n/content.ts";
 import { t, tKey } from "../i18n/t.ts";
-import { ARENA_THUMBS } from "./art.ts";
+import { pickedChampion } from "../net/championPick.ts";
+import { ARENA_THUMBS, TILES } from "./art.ts";
 
 const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: tKey("Easy"), normal: tKey("Normal"), hard: tKey("Hard") };
 /** The difficulties' names in the language in force. */
@@ -180,5 +182,42 @@ export function ArenaChooser(p: { many: boolean; selected: readonly ArenaId[]; o
         </div>
       </div>
     </div>
+  );
+}
+
+/** The random pick's question mark, in the title font (Knewave), sized by its place in the CSS (`.qmark`). */
+export function QuestionMark() {
+  return (
+    <span className="qmark" aria-hidden="true">
+      ?
+    </span>
+  );
+}
+
+/** What a pick is called: the champion's name, or "Random". */
+export const pickName = (pick: ChampionPick): string => pickedChampion(pick)?.name ?? t("Random");
+
+/** A pick's colour for `--c`: the champion's, or gold for the random pick. */
+export const pickColor = (pick: ChampionPick): string => pickedChampion(pick)?.color ?? "var(--gold)";
+
+/** A pick's face in a seat or a tile: the champion's drawing, or the question mark. */
+export function PickFace({ pick }: { pick: ChampionPick }) {
+  if (pick === RANDOM_PICK) return <QuestionMark />;
+  const tile = TILES[pick];
+  return tile ? <img src={tile} alt="" draggable={false} /> : null;
+}
+
+/**
+ * The last tile of a champion picker: the random pick. Nobody knows the champion until the match starts, the player
+ * included; the server draws it then (net/championPick.ts).
+ */
+export function RandomChampTile(p: { pressed: boolean; onPick(): void }) {
+  return (
+    <button className="champ champ-random" aria-pressed={p.pressed} title={t("A champion drawn when the match starts")} style={{ "--c": "var(--gold)" } as React.CSSProperties} onClick={p.onPick}>
+      <span className="champ-face">
+        <QuestionMark />
+      </span>
+      {t("Random")}
+    </button>
   );
 }

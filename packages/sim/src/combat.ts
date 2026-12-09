@@ -97,8 +97,9 @@ export const controllable = (u: Unit): boolean => !u.dead && u.inside < 0 && !is
  * Units that can be shoved, dragged or carried right now: controllable, not floating or up on a perch, and not held
  * overhead by somebody. An effigy is never moved.
  */
-export const movable = (u: Unit): boolean =>
-  controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && !hasStatus(u, "perch") && u.forced?.kind !== "carry";
+export const movable = (u: Unit): boolean => movableOffPerch(u) && !hasStatus(u, "perch");
+/** `movable` but for the perch: what its own line, which lets go of the perch, can still move (perch.ts reel). */
+export const movableOffPerch = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && u.forced?.kind !== "carry";
 
 /**
  * Whatever is carrying a champion ends, with no landing and no payoff: a shove or a drag, a leap, a charge, a scurry,
@@ -622,6 +623,23 @@ export function dragOrb(ctx: Ctx, x: number, z: number, radius: number, speed: n
   if (orb.vx * (dx / d) + orb.vz * (dz / d) >= v) return;
   orb.vx = (dx / d) * v;
   orb.vz = (dz / d) * v;
+  creditOrb(ctx, source);
+}
+
+/**
+ * Blows the orb straight away from (x, z) at `speed` m/s while it is within `radius` (a wind round a caster:
+ * GustAbility); its own slide is not cut short when it is faster already.
+ */
+export function blowOrb(ctx: Ctx, x: number, z: number, radius: number, speed: number, source: Unit | null): void {
+  const orb = ctx.state.orb;
+  if (!orb.alive) return;
+  const dx = orb.x - x;
+  const dz = orb.z - z;
+  const d = Math.hypot(dx, dz);
+  if (d >= radius + orb.radius * rules.areaBodyFactor || d < 1e-6) return;
+  if (orb.vx * (dx / d) + orb.vz * (dz / d) >= speed) return;
+  orb.vx = (dx / d) * speed;
+  orb.vz = (dz / d) * speed;
   creditOrb(ctx, source);
 }
 

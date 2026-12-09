@@ -1,4 +1,4 @@
-// Cairn's Boulder, around the companion's own model: called out, a ring of his light closes in on it; rolling, it
+// Krom's Boulder, around the companion's own model: called out, a ring of his light closes in on it; rolling, it
 // presses a scrape into the ground (a new one after each bounce) and trails sandstone dust and motes; a bounce throws
 // grit and a ring; curled up as cover, a thud of dust and a ring.
 

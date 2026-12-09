@@ -30,7 +30,7 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 | Pyra's Blink | Both | Spine flashes where she leaves and lands; three ribbons of fire braided along the jump in code |
 | Pyra's Fire Bolt, Fireball | Both | Spine flashes at the release (and where a bolt lands); in code the flight, the ball gathered in her hand, the Fireball's blast |
 | Pyra's Flame Shield, the Wisp | Code | A ring of flames rushing out and a shell of heat that lasts the shield; a companion's body that is a living flame |
-| Cairn's kit | Code (`earth.ts`) | Cracks that open from a point or run along a line, slabs that heave out of the ground, a furrow and walls of any length: all sized and timed by the sim |
+| Krom's kit | Code (`earth.ts`) | Cracks that open from a point or run along a line, slabs that heave out of the ground, a furrow and walls of any length: all sized and timed by the sim |
 | Most projectiles | Both | A code core (`projectileCore.ts`) with the ability's Spine `vfx.loop` held on it (a shot whose `vfx.code` draws its flight has no core) |
 
 ### Rules for every effect, whichever way it is made
@@ -39,7 +39,7 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
   edge. No toon shading, no cel bands, no ink outlines: those belong to the characters and the world (arena, props),
   and on effects they shout; a fight full of them is noise. Something solid an effect throws or brings (a meteor's
   rock, debris, a pot) is lit as an object, still without an ink hull. A wall an ability raises is a world object, toon
-  like the arena (Cairn's walls, §9 "What is in the game").
+  like the arena (Krom's walls, §9 "What is in the game").
 - **No lights.** An effect never adds or flashes a `THREE.PointLight` (or a spot light), not even for a frame: on the
   toon floor and models (`MeshToonMaterial`'s bands) a point light is a hard-edged white disc, and every shot and hit
   that flashed one left a white circle under it. Glow is drawn: an additive sprite or flare, a floor shader with its
@@ -399,7 +399,7 @@ attacker, so the body does not hide it), 0.08 m for something that belongs to th
 | What | Where |
 |---|---|
 | One module per effect, a class built on the shared `Kit` | `apps/client/src/game/render/vfx/<Effect>.ts` |
-| Earth parts (Cairn's): `split` and `crackLine` (cracks from a point or along a line), `earthRing`, `runeRing`, `furrowMesh`, `trackMesh`, `plowMesh`, his stone (`stoneTextures`, `stoneMaterial`, `stoneBox`), `heave` and `fling` (stone pieces, one InstancedMesh a set), `chips`, `dust`; every floor layer with its dark pass (`under`) | `render/vfx/earth.ts` |
+| Earth parts (Krom's): `split` and `crackLine` (cracks from a point or along a line), `earthRing`, `runeRing`, `furrowMesh`, `trackMesh`, `plowMesh`, his stone (`stoneTextures`, `stoneMaterial`, `stoneBox`), `heave` and `fling` (stone pieces, one InstancedMesh a set), `chips`, `dust`; every floor layer with its dark pass (`under`) | `render/vfx/earth.ts` |
 | Parts drawn as light: `fireBall` (ray-marched ball of fire with a tail), `ribbon` + `aimRibbon` + `helixRibbon` (a ribbon of flame, straight or wound), `ringWave` (a ring on the floor), `cracks` and `scorch` (cracks of fire and char), `smokeTexture` (soft smoke for `Kit.puff`), `lavaRockMaterial`, `flareAt`, and `marched` + `marchMain` + `FIRE_HEAD` for a volume of your own | `render/vfx/light.ts` |
 | Noise, fades, puffs, debris | `render/vfx/kit.ts` |
 | The id an ability names through `vfx.code`, with its event | `render/vfx/codeEffects.ts` (`CODE_VFX`) |
@@ -439,7 +439,7 @@ Build from `light.ts` first. A part of your own goes there too once a second eff
 
 ### A champion's module
 
-A champion whose effects are new (all but Pyra's and Cairn's, which are wired in `Fx.ts` by hand) has one module,
+A champion whose effects are new (all but Pyra's and Krom's, which are wired in `Fx.ts` by hand) has one module,
 `render/vfx/<championId>/index.ts`, a `ChampionFxFactory` (`vfx/kits.ts`), listed in `vfx/champions.ts`, with its
 effects in files beside it and its code ids in `vfx/<championId>/codes.ts` (merged into `CODE_VFX`). It plugs into the
 view without editing `Fx.ts` or `GameView.ts`:
@@ -476,7 +476,7 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   three ribbons; Flame Shield's ring of flames and shell of heat; the Wisp, a living flame. The Firewall is a white-hot
   fissure under a ray-marched wall of low flame that surges on each tick and cools to char. The Meteor is a rock in a
   comet head diving in from the upper right, with rings closing in as a count-down and a ball of fire on impact.
-- **Cairn** (`Maul.ts`, `RaiseWall.ts`, `Ram.ts`, `Stoneskin.ts`, `FaultLine.ts`, `Boulder.ts`, `Colosseum.ts`; wired
+- **Krom** (`Maul.ts`, `RaiseWall.ts`, `Ram.ts`, `Stoneskin.ts`, `FaultLine.ts`, `Boulder.ts`, `Colosseum.ts`; wired
   in `Fx.ts`): earth from `earth.ts`, stone lit by the scene with his moss light in its seams and a dark pass under
   every floor layer; thin cracks, small grit. His raised walls are world objects, toon like the arena: plain boxes
   whose roughness is a texture (`stoneTextures()`), the cracks glowing in the ability's colour.
@@ -491,8 +491,9 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   floor fan, the Long Quill nailed into a wall, Tumble, Bristle's guarded arc, the Hoglet's cover ring, Quillburst.
 - **Tala** (`tally/`, patina and brass): halos along the bullets' real paths, the drum that counts a reload, Longshot's
   cooling line, Overwind's spring, the Wire Net, the Ticker's fuse ring, Drumfire; her Spine shots on top.
-- **Phalena** (`hush/`, foxfire, moth dust and ash): Mothdust, Lullaby's pool, Flit's ray-marched cloud, Wingbeat's ash
-  wings, Eyespots (shelved), the Lantern Moth's cone, Vigil's wings of light. Moonpollen has no effect of its own yet.
+- **Phalena** (`hush/`, foxfire, moth dust and ash): Mothdust, Lullaby's pool, Flit's ray-marched cloud (at both
+  ends), Moonpollen's hanging cloud (the same volume, low, over a pool of light), Wingbeat's wind (ash billows and pale
+  motes swept round her for as long as it blows), Eyespots (shelved), the Lantern Moth's cone, Vigil's wings of light.
 - **Jana** (`feint/`, feathers and tricks of the eye): a drawn feather in a violet halo, mirror glints and panes. Her
   doubles throw and pop the same, so nothing in an effect tells the real one.
 - **Rosmar** (`haul/`, seawater, chain and iron on stone): the Gaff's soft straight smear (no cone), its hit's blink and streaks, and its hook's jet,

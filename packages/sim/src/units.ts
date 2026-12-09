@@ -6,7 +6,7 @@ import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, move
 import { feedCompanion, launchCompanion, pushCompanion, ringCompanion, ripCompanion } from "./companions.ts";
 import { flingOf, updateYank } from "./fling.ts";
 import { hidden, scurryIntoJar } from "./jar.ts";
-import { carried, mouthMoveFactor, updateMouth } from "./mouth.ts";
+import { carried, mouthMoveFactor, unloadRiders, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import { spawnZoneOf, wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
@@ -613,6 +613,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     if (k >= 1) {
       u.leap = null;
       land(ctx, u, L);
+      // Whoever rode the leap in its mouth steps out beside it (LeapAbility.hitch).
+      unloadRiders(ctx, u, L, true);
     }
   } else if (u.dash) {
     charge(ctx, u);

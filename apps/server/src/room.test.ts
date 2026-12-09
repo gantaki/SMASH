@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ROOM_SPECTATORS, isRoomCode } from "@smash/protocol";
+import { playableChampions } from "@smash/content";
+import { RANDOM_PICK, ROOM_SPECTATORS, isRoomCode } from "@smash/protocol";
 import { createRng } from "@smash/sim";
 import { RoomRegistry, type Room } from "./room.ts";
 
@@ -95,6 +96,35 @@ describe("rooms", () => {
     expect(plan.config.champions).toHaveLength(6);
     expect(plan.config.bots).toEqual([1, 2, 3, 4, 5]);
     expect(new Set(plan.config.champions).size).toBe(6);
+  });
+
+  it("keep the random pick hidden until the match starts, then draw a champion nobody else picked", () => {
+    const r = registry();
+    const room = r.create("a", "A", RANDOM_PICK, COOP);
+    sit(r, room, "b", "grakk", 0);
+    // The room shows the pick, not a champion: nobody knows it yet.
+    expect(room.state().players.find((p) => p.id === "a")?.champion).toBe(RANDOM_PICK);
+    expect(room.summary().players[0]?.champion).toBe(RANDOM_PICK);
+    expect(room.start("a")).toBe(true);
+    const roster = playableChampions.map((c) => c.id);
+    const plan = room.startMatch(random, 1);
+    const drawn = plan.config.champions[plan.slots.get("a")!]!;
+    expect(roster).toContain(drawn);
+    expect(drawn).not.toBe("grakk");
+    expect(new Set(plan.config.champions).size).toBe(4);
+    // The pick stays random: the next match draws again.
+    room.endMatch();
+    expect(room.state().players.find((p) => p.id === "a")?.champion).toBe(RANDOM_PICK);
+  });
+
+  it("take the random pick as a pick, and refuse what is neither a champion nor random", () => {
+    const r = registry();
+    const room = r.create("a", "A", "pyra", DUEL);
+    expect(room.pick("a", RANDOM_PICK)).toBe(true);
+    expect(room.state().players[0]?.champion).toBe(RANDOM_PICK);
+    expect(room.pick("a", "nobody")).toBe(false);
+    expect(room.pick("a", "lune")).toBe(true);
+    expect(room.state().players[0]?.champion).toBe("lune");
   });
 
   it("start a match against players only with every seat taken", () => {

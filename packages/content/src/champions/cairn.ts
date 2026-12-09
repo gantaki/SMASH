@@ -10,7 +10,7 @@ const MOSS = "#8fc46b";
 /** Mason, melee. Rebuilds the arena to suit him (walls, a ring of walls, a rolling boulder) and drives the enemy into it. */
 export const cairn: Champion = {
   id: "cairn",
-  name: "Cairn",
+  name: "Krom",
   role: "Mason · melee",
   blurb: "Rebuilds the arena to suit himself: raises walls, opens furrows and rolls a boulder, then rams his foe into the stone he set. The toughest.",
   playable: true,
@@ -159,7 +159,7 @@ export const cairn: Champion = {
       kind: "ring",
       id: "cairn.colosseum",
       name: "Colosseum",
-      description: "Raises a ring of walls {4.5 m} in radius round a point up to {3 m} away, for {4.5 s}. Anyone can be slammed into its walls, Cairn included.",
+      description: "Raises a ring of walls {4.5 m} in radius round a point up to {3 m} away, for {4.5 s}. Anyone can be slammed into its walls, Krom included.",
       icon: "colosseum",
       cooldown: 0,
       energyCost: 100,

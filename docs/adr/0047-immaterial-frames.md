@@ -25,7 +25,7 @@ Melt) outlived a doom, and nothing said so on the screen.
    slide) or, for a way that takes no time, its wind-up (`windup`: a blink, a switch), over which the champion fades
    out.
 3. **Who gets them** is the rule of Battlerite's model, written down: a leap (high in the air), a blink or a switch
-   (gone) and a dash that only gets away. A move whose body is the blow keeps its body (Cairn's Ram, which carries
+   (gone) and a dash that only gets away. A move whose body is the blow keeps its body (Krom's Ram, which carries
    whom it catches; Hystrix's Tumble, which rolls into an enemy and has its guard; Rosmar's Belly Slide, which shoves;
    Atrax's Ricochet, which flies through enemies), and so does a long one with rules of its own (Lune's Flight,
    Tenebra's Smoke, which the owner made a wisp that can be hit on 4 December 2026). At the start: Grakk's Leap,

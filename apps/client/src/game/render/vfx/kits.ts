@@ -1,7 +1,7 @@
 // The code effects of a whole champion's kit in one module (vfx/<championId>/index.ts), plugged into the view without
 // touching Fx.ts or GameView.ts: it sees every sim event and every frame, may draw any projectile of its kit, and
 // claims the events it draws, so the view leaves out its plain particles and flashes for them (their sounds, shakes,
-// floating text and Spine effects stay). Cairn's and Pyra's effects predate this and are wired in Fx.ts by hand.
+// floating text and Spine effects stay). Krom's and Pyra's effects predate this and are wired in Fx.ts by hand.
 // docs/VFX_GUIDE.md §9 ("A champion's module") and docs/PERFORMANCE.md.
 
 import type { Ability, ChannelAbility } from "@smash/content";

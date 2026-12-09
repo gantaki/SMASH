@@ -491,6 +491,12 @@ export interface GroundAoeAbility extends AbilityCommon {
     status?: readonly StatusSpec[];
     /** It also feeds the caster's lantern if the lantern hangs inside when it goes off (as Mothdust through it does). */
     feedsCompanion?: boolean;
+    /**
+     * Not all at once: it hangs as a cloud for `duration` seconds from when it goes off, and as it goes off and then
+     * every `interval`, every allied champion inside heals `heal` (a tick); whoever steps out heals no more. `status`
+     * and the lantern's feed come once, as it goes off.
+     */
+    over?: { duration: number; interval: number };
   };
 }
 
@@ -535,9 +541,10 @@ export interface BlinkAbility extends AbilityCommon {
   arrival?: { radius: number; onHit: OnHit; cratePush?: number };
   /**
    * A puff where the caster was: enemies within `radius` of the point it leaves are put under these statuses. Not a
-   * hit: no damage, nothing to counter, and it does not give the caster away.
+   * hit: no damage, nothing to counter, and it does not give the caster away. `atArrival`: the same puff where the
+   * caster lands too.
    */
-  departure?: { radius: number; status: readonly StatusSpec[] };
+  departure?: { radius: number; status: readonly StatusSpec[]; atArrival?: boolean };
   /**
    * With the caster's own companion out within `range` meters, the blink goes to it instead of to the aim: the caster
    * lands beside it (beside its gate, for a `gate` command; never on the ring), on the side the cursor is on.
@@ -563,6 +570,12 @@ export interface LeapAbility extends AbilityCommon {
    * Sforzando).
    */
   takeoff?: { radius: number; onHit: OnHit; cratePush?: number };
+  /**
+   * The caster's mouth (Champion.mouth) takes its allies along: every allied champion within `radius` as it leaves the
+   * ground rides the leap inside it (none when the mouth is full), and is set down beside it where it lands. The caster
+   * and every one of them get `status` there (Chanchu's Hitchhiker).
+   */
+  hitch?: { radius: number; status: readonly StatusSpec[] };
   /** Coming down within this many meters of the caster's own standing fork (the `fork` command) rings it, as a shot that rings it does. */
   ringsCompanion?: number;
   /**
@@ -601,6 +614,25 @@ export interface NovaAbility extends AbilityCommon {
    * it (thrown outward, still theirs): a push for shots.
    */
   deflect?: { radius: number; duration: number };
+}
+
+/**
+ * A wind round the caster for `duration`, going where it goes (Battlerite's Gust, without turning shots): enemies on
+ * the ground within `radius` of the caster are blown straight away from it at `speed` m/s, as a drag is (not a shove:
+ * it stops at what it meets, no slam, no stun, and it breaks no wind-up). A light or adrift body is blown faster
+ * (rules.displacement). Each enemy champion it first touches is put under `status`, once a gust (not a hit: no
+ * damage, nothing to counter; it wakes no sleeper). The orb is blown off as well. As it rises, the caster's own
+ * companion hanging within `radius` (a `lantern`) is blown `blowsCompanion` meters on along the aim, and crates within
+ * it are sent off at `cratePush`.
+ */
+export interface GustAbility extends AbilityCommon {
+  kind: "gust";
+  radius: number;
+  duration: number;
+  speed: number;
+  status?: readonly StatusSpec[];
+  blowsCompanion?: number;
+  cratePush?: number;
 }
 
 /**
@@ -1061,12 +1093,13 @@ export interface CompanionCommandAbility extends AbilityCommon {
 
 /**
  * A stance with a mouth (Champion.mouth): for `duration` the caster holds its mouth open toward its facing,
- * `halfAngleDeg` either side. An enemy shot that comes within `reach` meters of it from inside that arc is swallowed:
- * no damage, and it is held in the mouth (the first one ends the stance; with `every`, every one for as long as it
- * lasts). A direct blow that is not a shot, from inside the arc, is swallowed too: negated, and whoever dealt it gets
- * `punish`. Ground strikes come from below and are not stopped, nor is anything from outside the arc; burns, zones and
- * slams have no side. The caster cannot attack or cast meanwhile and walks at `moveMultiplier`. It cannot be started
- * while the mouth is full.
+ * `halfAngleDeg` either side. Every enemy shot that comes within `reach` meters of it from inside that arc is
+ * swallowed: no damage, and it is held in the mouth. When the stance runs its time, the mouth spits them all back
+ * along the aim at once (a fan, `spit.spreadDeg` apart), each as the caster's own with the whole of its own range;
+ * shut early (a stun, a silence), it loses them. A direct blow that is not a shot, from inside the arc, is swallowed
+ * too: negated, and whoever dealt it gets `punish`. Ground strikes come from below and are not stopped, nor is
+ * anything from outside the arc; burns, zones and slams have no side. The caster cannot attack or cast meanwhile and
+ * walks at `moveMultiplier`. It cannot be started while the mouth is full.
  */
 export interface MawAbility extends AbilityCommon {
   kind: "maw";
@@ -1074,18 +1107,20 @@ export interface MawAbility extends AbilityCommon {
   moveMultiplier: number;
   halfAngleDeg: number;
   reach: number;
-  every?: boolean;
   punish: readonly StatusSpec[];
 }
 
 /**
- * Swallows every champion in a cone in front of the caster (`range`, `halfAngleDeg`), friend and foe, for up to `hold`
- * seconds: they are inside it (ChampionUnit `inside` in the sim), out of the fight for everything. Meanwhile the
- * caster's radius is `swell` times its own, no control stops it, it walks at `moveMultiplier` and cannot cast. Every
- * `tickInterval` the enemies inside take `enemyTick` damage and the allies get `allyTick`. The same button again, or
- * the time running out, lets them out: enemies take `release`, thrown along the aim; allies are set down beside the
- * caster with `allyRelease`. `cough` damage taken while it is full, or its death, lets everyone out where it stands,
- * with nothing more.
+ * Swallows everything in a cone in front of the caster (`range`, `halfAngleDeg`) for up to `hold` seconds: every
+ * champion, friend and foe (ChampionUnit `inside` in the sim, out of the fight for everything), and every crate, barrel
+ * and the orb. Meanwhile the caster's radius is `swell` times its own, no control stops it, and it walks at
+ * `moveMultiplier`; of its buttons only those in `usable` can be used. Every `tickInterval`
+ * the enemies inside take `enemyTick` damage and the allies get `allyTick`. A lit barrel goes on burning inside: if it
+ * goes off there, it blows up where the caster stands and everything comes out with nothing more. The same button
+ * again, or the time running out, spits everything out in front, each along its own way at random within the cone:
+ * enemies take `release`, thrown that way; allies land at a random point of the cone (`range` times between
+ * `allyReach` and 1) with `allyRelease`; crates and barrels fly at `crateSpeed`; the orb is set down in the cone.
+ * `cough` damage taken while it is full, or its death, lets everything out where it stands, with nothing more.
  */
 export interface GulpAbility extends AbilityCommon {
   kind: "gulp";
@@ -1099,6 +1134,10 @@ export interface GulpAbility extends AbilityCommon {
   allyTick: readonly StatusSpec[];
   release: OnHit;
   allyRelease: readonly StatusSpec[];
+  allyReach: number;
+  allyFlight: number;
+  crateSpeed: number;
+  usable: readonly AbilitySlot[];
   cough: number;
 }
 
@@ -1207,6 +1246,7 @@ export type Ability =
   | BlinkAbility
   | LeapAbility
   | NovaAbility
+  | GustAbility
   | CounterAbility
   | ChannelAbility
   | WallAbility
@@ -1412,8 +1452,8 @@ export type CompanionCommand =
       duration: number;
       bubble: { duration: number; maxShield: number };
       /**
-       * When its time on a host is up (not when it is burst or taken off), what is left of its health heals the host,
-       * at most this much: a guard nobody broke is health back (Chanchu's Tadpole).
+       * When its time on a host is up (not when it is burst or taken off), this share of what is left of its health
+       * heals the host: a guard nobody broke is health back (Chanchu's Tadpole).
        */
       leftoverHeal?: number;
     }
@@ -2100,6 +2140,11 @@ export interface BotDifficultyConfig {
   think: number;
   /** How much of the target's velocity the bot leads (0..1). */
   lead: number;
+  /**
+   * Seconds it takes the bot to make out a change in the enemy's walk: the velocity it leads by follows the real one
+   * this far behind, so a strafing enemy who turns is led the old way for a moment.
+   */
+  tracking: number;
   /** Multiplier on how often abilities are used. */
   rate: number;
   /** Extra seconds added to the basic attack cooldown. */

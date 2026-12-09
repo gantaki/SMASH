@@ -89,6 +89,32 @@ function perchOnWall(s: Scene, who: number): ChampionUnit {
   return l;
 }
 
+describe("other kits' shots and a champion up on a wall", () => {
+  it("an enemy's bolt from the far side of the wall Atrax sits on hits him; an ally's bolt lined up through him is still stopped by it", () => {
+    const s = scene("latch", "pyra", "pyra", "grakk");
+    const [l, foe, friend, other] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(other, -12, -8);
+    place(friend, -12, 8);
+    place(foe, 14, 0);
+    perchOnWall(s, 0);
+    const hp = l.hp;
+    s.press(1, "primary", WALL_X, 0);
+    s.run(0.6);
+    expect(l.hp).toBeLessThan(hp);
+    // His ally fires at the enemy hiding behind the wall, through him (clear of the crate at (4, 0)): the wall takes it.
+    const t = scene("latch", "grakk", "pyra", "grakk");
+    const [, hidden, ally, far] = t.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(hidden, WALL_X + 2, 0);
+    perchOnWall(t, 0);
+    place(ally, WALL_X - 3, 0);
+    const before = hidden.hp;
+    t.press(2, "primary", WALL_X + 2, 0);
+    t.run(1);
+    expect(hidden.hp).toBe(before);
+  });
+});
+
 describe("a line that reels its caster in, and what takes him off it", () => {
   it("Pounce's second press from the perch takes him off it: he stays where he lands, not perched in the open", () => {
     const s = scene("latch", "haul");
@@ -599,7 +625,8 @@ describe("Gochu hidden in his jar (ADR 0059) meets another kit", () => {
     s.press(0, "ultimate", 1.5, 0);
     s.run(bigGulp.castTime! + 0.1);
     expect(go.inside).toBe(companionOf(s.state, go)!.id);
-    expect(g.mouth).toBeNull();
+    // (What else lies in the cone, the orb or a crate, it may take; no champion.)
+    expect(g.mouth?.content.kind === "gulp" ? g.mouth.content.units : []).toEqual([]);
   });
 
   it("a Pincer that breaks the jar lets him out stunned, and its shove does not carry him: it hit the jar, not him", () => {
@@ -708,5 +735,38 @@ describe("a hook or a line through Senba's gate pair (an ally's or an enemy's al
     expect(gateOf(t.state, t.c[0]!.id)).toBeUndefined();
     expect(hasStatus(t.c[2]!, "perch")).toBe(false);
     expect(dist(t.c[2]!, pair.b)).toBeLessThan(1);
+  });
+});
+
+describe("Phalena's wind and a champion in the middle of another kit's action", () => {
+  const wingbeat = hush.abilities.q!;
+  if (wingbeat.kind !== "gust") throw new Error("A kit changed shape: this test is written for Wingbeat, a wind round its caster");
+
+  it("Wingbeat does not blow a perched Atrax off his wall: up there he is off the ground, out of the wind", () => {
+    const s = scene("latch", "hush");
+    const [, p] = s.c as [ChampionUnit, ChampionUnit];
+    place(p, -12, 8);
+    const l = perchOnWall(s, 0);
+    const at = { x: l.x, z: l.z };
+    place(p, l.x - 1.5, l.z);
+    p.face = Math.PI / 2;
+    s.press(1, "q", l.x, l.z);
+    s.run((wingbeat.castTime ?? 0) + 0.5);
+    expect(l.perch).not.toBeNull();
+    expect(hasStatus(l, "perch")).toBe(true);
+    expect(Math.hypot(l.x - at.x, l.z - at.z)).toBeLessThan(0.05);
+    expect(hasStatus(l, "weaken")).toBe(false);
+  });
+
+  it("an unstoppable champion in the wind stands where he stood, but is weakened all the same", () => {
+    const s = scene("latch", "hush");
+    const [l, p] = s.c as [ChampionUnit, ChampionUnit];
+    place(l, 1.5, 0);
+    place(p, 0, 0);
+    applyStatuses(ctxOf(s.state), l, [{ id: "unstoppable", duration: 3 }], { source: l });
+    s.press(1, "q", 1.5, 0);
+    s.run((wingbeat.castTime ?? 0) + 0.5);
+    expect(l.x).toBeCloseTo(1.5, 1);
+    expect(hasStatus(l, "weaken")).toBe(true);
   });
 });

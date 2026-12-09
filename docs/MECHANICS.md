@@ -28,11 +28,12 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 |---|---|---|---|---|
 | `projectile` | A skill-shot: the first thing it touches takes `onHit`. Pillars, walls, barriers, crates, the arena wall and the orb stop it; it damages what breaks and the orb. It ignores allies unless told otherwise. | A line as wide as its hitbox | `speed`, `range`, `radius`, `visual`, `cratePush`; the options below | Fire Bolt, Axe Throw, Long Quill |
 | `groundAoe` | A delayed strike on a circle up to `maxRange` away, going off after `delay`. A ground strike: no stance turns it. `drag` pulls enemies inside toward the middle while it waits; `leaveZone` leaves a puddle that ticks. | The circle, filling, with a ring closing in on its edge | `radius`, `onHit`, `falling` | Meteor, Collapse (drag), Crab Ramen (zone), Moonring (zone) |
-| `cone` | A melee arc in front of the caster. | The cone (none for a basic attack), then a cone flash, except on a basic attack (its swing's own effect is all; the range's **LMB reach** draws it) | `range`, `halfAngleDeg`, `onHit`, `empoweredOnHit`, `empoweredCastTime`, `combo`, `blowsCompanion` | Cleave, Shield Bash, Wingbeat |
+| `cone` | A melee arc in front of the caster. | The cone (none for a basic attack), then a cone flash, except on a basic attack (its swing's own effect is all; the range's **LMB reach** draws it) | `range`, `halfAngleDeg`, `onHit`, `empoweredOnHit`, `empoweredCastTime`, `combo`, `blowsCompanion` | Cleave, Shield Bash |
 | `smash` | A blow into the ground: a circle whose middle is `distance` ahead along the aim. Bats crates away from the caster. | The circle, filling | `radius`, `onHit`, `empoweredOnHit`, `empoweredRadius`, `empoweredCastTime`, `charges`, `companionPush` | Maul |
-| `blink` | A teleport up to `maxRange` after a short wind-up, over which the caster fades out. `arrival`: a blast where it lands. `departure`: statuses round where it left (not a hit). `toCompanion`: it lands beside its companion, if out within `range`. | Where it will arrive (the blast's reach, if any) | - | Blink, Flash Fire, Flit, Slip |
-| `leap` | An arc through the air for `duration`; the landing is a ground strike on `landing.radius`, and a landing knockback throws straight away from where it came down. | The landing circle, filling during the flight | `maxRange`, `landing` (`allies`), `landed`, `recast`, `offWall`, `ontoTop` | Leap, Belly Flop, Pounce, Flutter |
+| `blink` | A teleport up to `maxRange` after a short wind-up, over which the caster fades out. `arrival`: a blast where it lands. `departure`: statuses round where it left (not a hit); `atArrival`: round where it lands too. `toCompanion`: it lands beside its companion, if out within `range`. | Where it will arrive (the blast's reach, if any) | - | Blink, Flash Fire, Flit, Slip |
+| `leap` | An arc through the air for `duration`; the landing is a ground strike on `landing.radius`, and a landing knockback throws straight away from where it came down. With `hitch`, allies close by ride the leap inside the caster's mouth and are set down beside it. | The landing circle, filling during the flight | `maxRange`, `landing` (`allies`), `landed`, `recast`, `offWall`, `ontoTop`, `hitch` | Leap, Belly Flop, Pounce, Flutter |
 | `nova` | An instant blast round the caster. `deflect`: for a while after, enemy shots that come within `radius` are turned away, still theirs. | None (instant) | `onHit` | Flame Shield, Repulse |
+| `gust` | A wind round the caster for `duration`, going where it goes (Battlerite's Gust, without turning shots): enemies on the ground within `radius` are blown away from it at `speed` m/s, faster than a walk. Not a shove: it stops at what it meets, slams nobody and breaks no wind-up. `status` on each enemy champion it first catches (not a hit). `blowsCompanion`: a hanging lantern inside goes on along the aim; `cratePush`. | The circle round the caster | `status` | Wingbeat |
 | `firewall` | A stripe across the aim that blocks nothing. Enemies in it take `onTick`. Its owner's shots that cross it are kindled once (`ProjectileSpec.kindled`); its owner's companion that touches it is charged (`CompanionDef.charged`). | The stripe, filling from one end | `maxRange`, `halfLength`, `halfWidth`, `duration`, `tickInterval` | Firewall |
 | `faultLine` | A shock `range` long: everyone within `hitHalfWidth` of the line takes `onHit`, thrown out to their side. Then a furrow opens on the line: solid to bodies on the ground, not to shots, sight, leaps or flight; it cannot be broken. | The line, and an arrow out to each side | `furrow` (`halfWidth`, `duration`, `opensAfter`) | Fault Line |
 | `counter` | A stance: the next direct hit is negated and the attacker within `punishRange` takes `punish`; the caster is then empowered. Ground strikes, burns, zones and slams are not turned. `vault`: it leaps over the attacker instead of punishing. | The COUNTER tag | `duration`, `moveMultiplier`, `empowerDuration`, `sendsCompanion` | Counter, Wax Seal, Backflip |
@@ -56,8 +57,8 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `effigy` | Raises a solid effigy of the enemy champion nearest the aim that its side sees within `range` (with nobody, it does not start). Its side's hits on it land on the victim (`share` of the damage, the statuses, the shove); anybody else's only break it. [ADR 0033](adr/0033-effigy-forwarded-hits.md). | Where it will rise, and a mark on its victim | `distance`, `duration`, `hp`, `radius`, `cover` | Effigy |
 | `foldOver` | A crease through a point; after `delay`, every enemy champion on the ground within `depth` beyond it takes `onHit` and is put at its mirror image across the line (inside something solid: the nearest free place, and a slam or a bump as a shove would end). The orb beyond it is struck and folded over too (no slam: it has no stun). Allies and companions are not moved. | The crease, its far side shaded and filling, an arrow across | `maxRange`, `halfLength` | Fold Over |
 | `companionCommand` | Summons the companion and sends it to the aim point; what it does is its `CompanionDef.command` ([GAME_DESIGN.md "R"](GAME_DESIGN.md#r)). | The command's own | - | Wisp, Hound, Double |
-| `maw` | A stance with a side: an enemy shot from inside the arc is swallowed into the mouth (the first ends it; with `every`, all). A blow that is not a shot, from inside the arc, is negated and its dealer gets `punish`. No attack or cast; not while the mouth is full. | The arc, thinning out | `duration`, `moveMultiplier`, `halfAngleDeg`, `reach` | Open Wide, Wide Open |
-| `gulp` | Every champion in the cone, friend and foe, is inside the caster for up to `hold`; he swells, is unstoppable and cannot cast. Each tick enemies inside take `enemyTick`, allies get `allyTick`. The button again, or the time, throws the enemies out along the aim (`release`) and sets the allies down (`allyRelease`); `cough` damage taken lets everyone out with nothing more. | The cone | `range`, `halfAngleDeg`, `swell`, `moveMultiplier`, `tickInterval` | Big Gulp |
+| `maw` | A stance with a side: every enemy shot from inside the arc is swallowed into the mouth, and all are spat back along the aim (each with its whole range) when the stance runs its time; shut early by control, it loses them. A blow that is not a shot, from inside the arc, is negated and its dealer gets `punish`. No attack or cast; not while the mouth is full. | The arc, thinning out | `duration`, `moveMultiplier`, `halfAngleDeg`, `reach` | Open Wide |
+| `gulp` | Everything in the cone is inside the caster for up to `hold`: champions friend and foe, crates, barrels, the orb. He swells, is unstoppable, and of his buttons only those in `usable` work. Each tick enemies inside take `enemyTick`, allies get `allyTick`; a lit barrel burns on and, burnt down, blows up where he stands and lets everything out. The button again, or the time, spits everything out ahead, each its own way at random in the cone (one slice of it each): enemies thrown (`release`), allies landing in it (`allyRelease`), crates flying, the orb set down; `cough` damage taken lets everything out with nothing more. | The cone | `range`, `halfAngleDeg`, `swell`, `moveMultiplier`, `tickInterval`, `usable` | Big Gulp |
 | `spit` | The basic attack while the mouth is full (`Champion.mouth.spit`). A caught shot flies on as the spitter's (several: a fan); a crate is thrown; an ally is thrown and lands without a blow; the companion flies as a shot of its own. | A strip to its reach | `spreadDeg`, `crateSpeed`, `ally`, `companion` | Spit Out |
 | `encore` | A shot allies catch; anything solid stops it. The first allied champion it reaches, or its caster's own fork, gets back the button (RMB, Space, Q or E) it used last that is still on cooldown. `onEnemy`: the first enemy reached takes a hit instead. Nothing to give back: `emptyCooldown`. | A line | `speed`, `range`, `radius`, `visual` | Encore (shelved) |
 | `slowDome` | A circle at the aim point: enemy shots inside fly at `shotSpeed` of their speed, and every `tickInterval` it puts `status` on the enemy champions inside (not a hit). It blocks nothing and hurts nobody. | Its circle | `maxRange`, `radius`, `duration` | Fermata (shelved) |
@@ -106,7 +107,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | Option | What it does | Example |
 |---|---|---|
 | `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | Aria |
-| `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside. | Aria, Moonpollen |
+| `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside. `over`: the heal is not at once: the circle hangs as a cloud for `duration`, and as it goes off and every `interval` after, whoever of its side is inside heals `heal`; whoever steps out heals no more (`MatchState.healClouds`). | Aria, Moonpollen (`over`) |
 | `target` (`BuffAbility`) | No area: the buff goes at once on the allied champion nearest the cursor within `range`, or on the caster when nobody is nearer (`allyNearCursor` in `state.ts`, the same pick as Rosmar's ride). | Allegro |
 | `takeoff` (`LeapAbility`) | A blow round where the leap starts, before the champion leaves the ground: `radius`, `onHit`, `cratePush`. | Sforzando |
 | `ringsCompanion` (`LeapAbility`) | Landing within this many metres of its own standing companion rings it, as a `ring` shot does. | Flutter |
@@ -115,7 +116,7 @@ What a designer adds to a kind, rather than a kind of its own.
 A combo and a charge also live on a kind: `ConeAbility.combo` (every `every`-th swing in a row, hit or miss, lands the
 combo's on-hit; more than `window` seconds without a swing starts the count over: Rosmar's Gaff) and
 `SmashAbility.charges` (every `every` seconds the caster is empowered for `hold`; a blow pressed while empowered lands
-empowered: Cairn's Maul). A basic attack whose next blow is the heavy one has its slot ringed in gold.
+empowered: Krom's Maul). A basic attack whose next blow is the heavy one has its slot ringed in gold.
 
 ### The candle
 
@@ -136,7 +137,8 @@ rides him. Everyone sees what he holds: the cheeks puff, and a token over his he
 
 A unit that is swallowed is **inside** its holder: alive, carried along, and off the field for everything. No hit,
 status, shove, zone, shard or dais reaches it; it is no eye for the fog; bots do not aim at it; it can press nothing
-but its way out. The orb cannot be swallowed.
+but its way out. Only a Big Gulp swallows the orb (held, it is not dead: it does not come back at the centre meanwhile),
+and crates and barrels with it; a lit barrel goes on burning inside.
 
 A champion can also be inside **his own companion** (Gochu in his Kimchi Jar; [ADR 0059](adr/0059-a-champion-inside-his-own-companion.md)):
 the same `inside`, with `ChampionUnit.hide` holding the clock (`jar.ts`). His Space (`hidesInCompanion` on the scurry)
@@ -187,7 +189,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); no abilities or basic attack | Flight |
 | `bristle` | SPINES (3) | stance | replace | Direct hits from inside the arc take its `reduction` less off and are answered; no attack or cast; ends on control that shuts abilities | Bristle, Barbed Bristle |
 | `reload` | RELOAD (3) | stance | replace | The drum is empty and filling: no basic attack. Nothing ends it early but a recoil that `reloads`: no cleanse, no immunity | Six-Shooter, Fanfire |
-| `perch` | PERCH (2) | stance | replace | Up on what it clings to: cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do. On something that cuts sight it sees, and is seen from, both sides. The basic attack's button drops it, a leap leaves from it | Dragline, Pounce onto a stake |
+| `perch` | PERCH (2) | stance | replace | Up on top of what it clings to (beside the arena wall): cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do (the wall under it does not stop a shot headed for it). It is above the walls (`overWalls`): sees and is seen over them within reach. The basic attack's button drops it to the spot it came up from, a leap leaves from it any way | Dragline, Pounce onto a stake |
 
 The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet approved.
 
@@ -318,8 +320,9 @@ Rules that keep it fair:
 
 - **A kit can move an enemy** at least once (a knockback or a pull, its own or its companion's; an EX counts), and
   every kit has an answer: a mobility on Space and a defence on Q. `content.test.ts` checks the first half and names
-  the exceptions with their reason: Atrax (he throws himself, not the enemy). Tenebra's one shove is her EX, Short
-  Wick.
+  the exceptions with their reason: Atrax (he throws himself, not the enemy), Phalena (her Wingbeat blows enemies off
+  her for a while and slams nobody; her sleeps hold the enemy for her ally's wall). Tenebra's one shove is her EX,
+  Short Wick.
 - **Whatever shoves a champion shoves the orb and the crates too**: every ability, EX and companion blow that can throw
   an enemy moves the orb and sends a crate it touches flying (`cratePush`). `packages/sim/src/shoveRule.test.ts` casts
   each at the orb and at a crate and names the exceptions: a blow that only answers being struck (Counter, Barbed

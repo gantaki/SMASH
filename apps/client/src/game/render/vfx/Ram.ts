@@ -1,4 +1,4 @@
-// Cairn's Ram and its EX, Landslide: a charge along the ground (the champion's `dash` state). Under him a bow wave of his
+// Krom's Ram and its EX, Landslide: a charge along the ground (the champion's `dash` state). Under him a bow wave of his
 // light runs over the ground (an arc ahead and two wake arms, its noise pinned to the ground), behind him a dark scrape
 // and a trail of sandstone dust. Catching someone: a flash and motes. Landslide adds a ram of stone slabs closed in
 // front of him, a crack that runs along his path, and shards heaving up behind him; at the end the slabs fly apart.

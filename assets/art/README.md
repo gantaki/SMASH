@@ -109,7 +109,7 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   (#3a0d14)."
 - Grakk: "Colours: cold light steel, deep navy blue and gold, with black ink. Background: flat dark slate-navy
   (#141d33). No fire, no orange, no red."
-- Cairn: "Colours: moss green, weathered sandstone grey-beige and bronze, with black ink. Background: flat dark moss
+- Krom: "Colours: moss green, weathered sandstone grey-beige and bronze, with black ink. Background: flat dark moss
   green (#16241a). No fire, no orange, no red, no blue, no purple, no gold-yellow."
 - Lune: "Colours: lilac, moon-white and silver, with black ink. Background: flat dark indigo (#1a1730). No fire, no
   orange, no red, no gold, no yellow, no green, no brown."
@@ -197,7 +197,7 @@ portrait, livelier and more colourful than a normal ability icon. The creature's
 about 85% of the frame, looking at the viewer, full of character, with a thick black ink outline. Full colour: four
 or five saturated colours plus black ink and one highlight. Background: one flat, BRIGHT, saturated colour filling
 the whole square: <colour>. Plain, nothing else in it." Pyra: bright violet-purple. Grakk: bright gold-yellow.
-Cairn: bright spring green. Lune: bright periwinkle blue. Tala (the Ticker, drawn from its model in `Units.ts`: a brass
+Krom: bright spring green. Lune: bright periwinkle blue. Tala (the Ticker, drawn from its model in `Units.ts`: a brass
 bomb shell, a patina band with the eyes, a fuse light, a key in its back, four iron legs): bright canvas cream
 (#f2e6c4). Hystrix (the Hoglet; the Owl, his first companion, with the Owl's model
 reference `art-source/characters/owl/reference.png` as a second reference): tawny ochre (#d9a441).
@@ -208,7 +208,7 @@ silhouette and an extra-thick black ink outline. Full, rich colour: four or five
 a white-hot highlight. Background: BRIGHT and saturated, filling the whole square: a bold hand-inked sunburst of wide
 alternating rays behind the object, in <colours>. The background is clearly lighter than the object's outline, never
 dark. No small clutter … The sunburst rays are the only thing besides the object." Pyra: hot yellow and bright
-orange rays. Grakk: bright gold and pale yellow rays. Cairn: bright lime green and pale yellow-green rays. Lune: bright
+orange rays. Grakk: bright gold and pale yellow rays. Krom: bright lime green and pale yellow-green rays. Lune: bright
 lilac and pale silver-white rays. Hystrix: hot venom magenta and pale pink rays. Tala (the drum of her revolver, end-on,
 six white-hot slugs): bright patina mint green and pale cream rays. Phalena (her lantern): bright foxfire sulphur-lime and
 pale cream-yellow rays. Saying "twelve wide straight rays with hard inked edges, flat colour, no gradient, no vignette,
@@ -298,6 +298,6 @@ when an arena's look changes; a new arena needs one before the test passes.
 ## Post-processing
 
 - Portraits: alpha below 16/255 set to zero (the model leaves a faint haze around a cutout), saved as WebP quality 90 with alpha. No drop shadow is added in the client either: a soft dark halo around an inked cutout reads as a bad key.
-- Select tiles: downscaled 1024 → 512 px (Lanczos), WebP quality 88. A tile is redrawn whenever its champion's portrait is (Cairn's and Lune's were, on 30 November 2026, after their portraits had been redesigned without them).
+- Select tiles: downscaled 1024 → 512 px (Lanczos), WebP quality 88. A tile is redrawn whenever its champion's portrait is (Krom's and Lune's were, on 30 November 2026, after their portraits had been redesigned without them).
 - Icons: downscaled 1024 → 192 px (Lanczos), WebP quality 90.
 - Interface icons: alpha cleaned as for portraits, cropped to the object, padded to a square, 160 px.

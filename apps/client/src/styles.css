@@ -2314,6 +2314,43 @@ a,
     0 7px 0 var(--outline);
   transform: translateY(-3px);
 }
+/* The random pick's question mark (menuParts.tsx `QuestionMark`): the title font, outlined like a title. Its size
+   follows the box it sits in (a tile, a seat, the portrait's place). */
+.qmark {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding-top: 0.08em;
+  color: var(--mut);
+  font: 400 50px/1 var(--title);
+  -webkit-text-stroke: 3px var(--outline);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 var(--outline);
+  user-select: none;
+  transition: color 0.15s;
+}
+.champ-random:hover .qmark,
+.champ-random:focus-visible .qmark {
+  color: var(--ink);
+}
+.champ-random[aria-pressed="true"] .qmark {
+  color: var(--gold);
+}
+.seat-face .qmark {
+  font-size: 30px;
+  -webkit-text-stroke-width: 2px;
+  color: var(--gold);
+}
+.found-player .seat-face .qmark {
+  font-size: 50px;
+}
+.seat-team i .qmark {
+  font-size: 15px;
+  -webkit-text-stroke-width: 1px;
+  text-shadow: none;
+  color: var(--gold);
+}
 .eyebrow {
   font-size: 13px;
   font-weight: 600;

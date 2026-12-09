@@ -17,7 +17,7 @@ export interface Reach {
 /** Kinds whose `radius` is an area round the point they are cast at. */
 const AREA_AT_POINT = new Set<Ability["kind"]>(["groundAoe", "ring", "mirrors", "slowDome", "smash", "gravityWell"]);
 /** Kinds whose `radius` is an area round the champion. */
-const AREA_ROUND_SELF = new Set<Ability["kind"]>(["nova", "brace", "channel", "melt", "buff", "rewind"]);
+const AREA_ROUND_SELF = new Set<Ability["kind"]>(["nova", "gust", "brace", "channel", "melt", "buff", "rewind"]);
 
 const num = (o: unknown, key: string): number | undefined => {
   const v = (o as Record<string, unknown> | undefined)?.[key];

@@ -11,7 +11,7 @@ On 2 December 2026 the owner asked for the slam to follow the material too: a bl
 ## Decision
 
 1. **What a body runs into decides the end of its shove, by what it is made of.** `Impact` in content is `slam` (hard), `bump` (light) or `bounce`; `OBSTACLE_IMPACT` (`packages/content/src/arena.ts`) gives it for every obstacle kind:
-   - **slam**: stone pillars, concrete walls, spiked walls, raised walls (Cairn's walls are stone, and the Colosseum is a ring to be slammed into), furrows. Not obstacles but slams too: the arena wall and a companion lying as cover (the Boulder, the Kimchi Jar, the Hoglet are walls a kit brings, and Pinch Toss is built on throwing into the jar).
+   - **slam**: stone pillars, concrete walls, spiked walls, raised walls (Krom's walls are stone, and the Colosseum is a ring to be slammed into), furrows. Not obstacles but slams too: the arena wall and a companion lying as cover (the Boulder, the Kimchi Jar, the Hoglet are walls a kit brings, and Pinch Toss is built on throwing into the jar).
    - **bump**: wooden barriers, crates, powder barrels.
    - **bounce**: bumpers (unchanged).
    A new obstacle is one row there: a bench bumps, a statue slams.

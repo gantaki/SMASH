@@ -427,7 +427,7 @@ export class GameView {
    * meanwhile (`render`): the first frames build what the fight shows from the start. `onProgress` gets 0..1.
    */
   async prepare(onProgress: (share: number) => void = () => {}): Promise<void> {
-    const steps: Promise<unknown>[] = [this.modelsReady, this.spineReady, loadsSettled(), this.nextFrames(2), Promise.all(this.compiling)];
+    const steps: Promise<unknown>[] = [this.modelsReady, this.world.ready, this.spineReady, loadsSettled(), this.nextFrames(2), Promise.all(this.compiling)];
     const total = steps.length + 2;
     let done = 0;
     const tick = () => onProgress(Math.min(1, ++done / total));
@@ -677,11 +677,10 @@ export class GameView {
    */
   private heldPose(state: MatchState, u: ChampionUnit): Pose {
     const p = this.pose(u);
-    // Perched on a stake: drawn crouched on its flat top, not hanging at its side where the sim holds him.
+    // Perched on something: drawn crouched on its top, where the sim holds him (perch.ts topOf), at its drawn height.
     const on = u.perch?.kind === "obstacle" ? state.obstacles.find((o) => o.id === u.perch!.id) : undefined;
     const champ = this.champs.get(u.id);
-    if (champ) champ.perchTop = on?.kind === "stake" ? STAKE_TOP : null;
-    if (on?.kind === "stake") return { ...p, x: on.x, z: on.z };
+    if (champ) champ.perchTop = on ? OBSTACLE_HEIGHT[on.kind] : null;
     // A leap coming down on a stake (the sim's `leap.onto`): the sim sets him beside it; drawn, it ends on its top.
     const L = u.leap;
     const onto = L?.onto !== undefined ? state.obstacles.find((o) => o.id === L.onto && o.alive) : undefined;

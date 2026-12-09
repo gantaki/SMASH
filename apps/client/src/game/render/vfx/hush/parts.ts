@@ -1,7 +1,7 @@
 // Phalena's parts (docs/VFX_GUIDE.md §9): every effect of hers is dust and lantern light. Ash grey, soot charcoal and one
 // saturated colour, foxfire sulphur-lime (her lantern, the eye-spots of her wings): soft motes of scale dust drifting,
 // ash-grey puffs (normal blend), a pool or a cone of foxfire light, wing shapes. Calm and slow; nothing bursts harder
-// than it must. Dust, not earth: no rock, no cracks, nothing thrown up from the floor (that is Cairn's moss and stone).
+// than it must. Dust, not earth: no rock, no cracks, nothing thrown up from the floor (that is Krom's moss and stone).
 // Additive light alone burns white on the pale floor: every floor layer of light has a dark pass under it (earth.ts
 // `under`), and the grey dust is drawn in normal blend.
 // Built once and shared: the geometries, the wing pictures, the two sprite pools; materials are made when an effect
@@ -39,17 +39,6 @@ export function hushPal(col: [RGB, RGB], hex: THREE.ColorRepresentation): Pal {
   const deep = new THREE.Color().setRGB(...col[1]);
   const main = new THREE.Color(hex);
   return { pale: col[0], olive: col[1], fox: rgbOf(main), hex, hot, main, deep, dark: deep.clone().multiplyScalar(DARK_OF_DEEP) };
-}
-
-/**
- * Wingbeat's gust is ash, not foxfire (its `color` in content): a palette of her greys. Additive grey burns white on
- * the pale floor, so these are drawn as dust (normal blend) in `dark`; the shares of the ash colour each tone takes.
- */
-const ASH_TONES = { hot: 0.87, main: 0.6, deep: 0.29, dark: 0.645 };
-export function ashPal(ash: THREE.ColorRepresentation, base: Pal): Pal {
-  const a = new THREE.Color(ash);
-  const t = (k: number): THREE.Color => a.clone().multiplyScalar(k);
-  return { ...base, hot: t(ASH_TONES.hot), main: t(ASH_TONES.main), deep: t(ASH_TONES.deep), dark: t(ASH_TONES.dark) };
 }
 
 /** The tints of her dust (normal blend), as shares of the ash colour, and soot leaning to her olive. */
@@ -185,115 +174,10 @@ export function mats(o: THREE.Object3D): THREE.Material[] {
   return out;
 }
 
-// ---------- wings and gusts swept on the floor, as dust or as light ----------
-
-/**
- * A crescent swept around the mesh's origin, the blow along local +z: uR outer radius (m), uIn inner radius (share),
- * uArc half angle, uSweep 0..1 the leading edge from −arc to +arc, uTrail how far behind it the body lasts.
- */
-const SLASH_FRAG = /* glsl */ `
-uniform float uR, uIn, uArc, uSweep, uTrail, uA, uSeed, uTime;
-varying vec3 vL;
-${HEAD}
-void main() {
-  vec2 p = vL.xz; float r = length(p) / uR; float a = atan(p.x, p.y);
-  float edge = mix(-uArc, uArc, uSweep); float behind = edge - a;
-  float body = (behind < 0.0 ? exp(-behind * behind * 400.0) : exp(-behind / uTrail)) * smoothstep(-uArc - 0.25, -uArc + 0.05, a) * (1.0 - smoothstep(uArc, uArc + 0.25, a));
-  float mid = (1.0 + uIn) * 0.5, hw = (1.0 - uIn) * 0.5;
-  float th = hw * (0.45 + 0.55 * exp(-behind * behind * 6.0));
-  float band = 1.0 - smoothstep(0.0, 1.0, abs(r - mid) / max(th, 0.01));
-  float streak = 0.75 + 0.5 * noise(vec3(r * 14.0, a * 1.5, uSeed));
-  float lead = exp(-behind * behind * 120.0) * smoothstep(0.0, 0.6, band);
-  float v = (band * body * streak * 1.1 + lead * 0.6) * uA;
-  gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * 1.25) * smoothstep(0.02, 0.25, v), 1.0);
-  #include <colorspace_fragment>
-}`;
-
-/** A gust in a cone along local +z: streaks rushing out, the front at uK of uR. */
-const GUST_FRAG = /* glsl */ `
-uniform float uR, uArc, uK, uA, uSeed, uTime, uLen;
-varying vec3 vL;
-${HEAD}
-void main() {
-  vec2 p = vL.xz; float l = length(p); float r = l / uR; float a = atan(p.x, p.y);
-  float inCone = 1.0 - smoothstep(uArc * 0.75, uArc, abs(a));
-  float d = uK - r; float tail = d < 0.0 ? exp(-d * d * 300.0) : exp(-d / uLen);
-  float st = smoothstep(0.42, 0.85, noise(vec3(a * 9.0 / uArc, (l - uK * uR) * 0.9, uSeed)));
-  float v = inCone * tail * (0.25 + st * 1.1) * smoothstep(0.03, 0.15, r) * uA;
-  gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * 1.2) * smoothstep(0.02, 0.2, v), 1.0);
-  #include <colorspace_fragment>
-}`;
+// ---------- easing ----------
 
 const easeOut = (k: number): number => 1 - (1 - Math.min(1, Math.max(0, k))) ** 2;
 const easeOut3 = (k: number): number => 1 - (1 - Math.min(1, Math.max(0, k))) ** 3;
-
-/**
- * A floor layer drawn as dust (normal blend, its palette's `dark` at `dust` of its strength) or as light (additive,
- * with a dark pass at `darkPass`).
- */
-function floorLayer(m: FloorMesh, dust: number, darkPass: number): FloorMesh {
-  if (dust > 0) {
-    m.material.blending = THREE.NormalBlending;
-    setU(m, "uUnder", dust);
-    m.renderOrder = 1;
-  } else if (darkPass > 0) under(m, darkPass);
-  return m;
-}
-
-export interface SlashOpts {
-  r: number;
-  inner: number;
-  arc: number;
-  dur: number;
-  trail: number;
-  a: number;
-  flip?: boolean;
-  /** Drawn as dust at this strength (0: as light). */
-  dust?: number;
-  darkPass?: number;
-}
-
-/** A wing (a crescent) swept on the floor at (x, z), the blow toward `angle` (0 = +z). */
-export function slash(kit: Kit, p: Pal, x: number, z: number, angle: number, o: SlashOpts): void {
-  const m = floorLayer(
-    new THREE.Mesh(SQUARE, shaderMat(LOCAL_VERT, SLASH_FRAG, { ...palU(p), uR: { value: o.r }, uIn: { value: o.inner }, uArc: { value: o.arc }, uSweep: { value: 0 }, uTrail: { value: o.trail }, uA: { value: 0 } })) as FloorMesh,
-    o.dust ?? 0,
-    o.darkPass ?? 0,
-  );
-  m.position.set(x, 0.06, z);
-  m.rotation.y = angle;
-  m.scale.set(o.flip ? -o.r : o.r, 1, o.r);
-  kit.fade(m, mats(m), o.dur, (k) => {
-    setU(m, "uSweep", easeOut3(k * 1.6));
-    setU(m, "uA", o.a * (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4));
-  });
-}
-
-export interface GustOpts {
-  r: number;
-  arc: number;
-  dur: number;
-  len: number;
-  a: number;
-  dust?: number;
-  darkPass?: number;
-}
-
-/** A gust rushing out from (x, z) toward `angle` over a cone of half angle `arc`. */
-export function gust(kit: Kit, p: Pal, x: number, z: number, angle: number, o: GustOpts): void {
-  const m = floorLayer(
-    new THREE.Mesh(SQUARE, shaderMat(LOCAL_VERT, GUST_FRAG, { ...palU(p), uR: { value: o.r }, uArc: { value: o.arc }, uK: { value: 0 }, uA: { value: 0 }, uLen: { value: o.len } })) as FloorMesh,
-    o.dust ?? 0,
-    o.darkPass ?? 0,
-  );
-  m.position.set(x, 0.07, z);
-  m.rotation.y = angle;
-  m.scale.setScalar(o.r * 1.05);
-  kit.fade(m, mats(m), o.dur, (k) => {
-    setU(m, "uK", easeOut(k) * 1.02);
-    setU(m, "uA", o.a * (1 - k * k));
-  });
-}
 
 // ---------- a cone of lantern light, a column of light ----------
 

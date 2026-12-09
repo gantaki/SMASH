@@ -204,7 +204,7 @@ export class Fx {
   readonly energyPillar: EnergyPillar;
   /** Whether each champion of the viewer's team had a full bar last frame: the column plays as it fills, not while it is full. */
   private readonly energyFull = new Map<number, boolean>();
-  /** Cairn's kit (earth.ts): each drawn for the ability that names it through `vfx.code`. */
+  /** Krom's kit (earth.ts): each drawn for the ability that names it through `vfx.code`. */
   readonly maul: Maul;
   readonly raiseWall: RaiseWall;
   readonly ram: Ram;
@@ -678,8 +678,8 @@ export class Fx {
       for (const m of [base, edge, fill]) m.position.z = a.distance;
       group.add(base, edge, fill);
       progress = fill;
-    } else if (a.kind === "rewind") {
-      // Who is inside this circle when it fills goes back with her.
+    } else if (a.kind === "rewind" || a.kind === "gust") {
+      // Who is inside this circle when it fills goes back with her; the wind that will blow round her.
       const base = new THREE.Mesh(G.circle, basic(team, 0.06));
       base.scale.setScalar(a.radius);
       const edge = new THREE.Mesh(edgeRing(a.radius), basic(team, 0.8));
@@ -1243,7 +1243,7 @@ export class Fx {
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "projectile" || a.kind === "encore") v.progress.scale.z = Math.max(0.01, a.range * k);
-            else if (a.kind === "rewind") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
+            else if (a.kind === "rewind" || a.kind === "gust") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
             else if (a.kind === "cone" || a.kind === "gulp" || a.kind === "heave") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
@@ -1412,7 +1412,7 @@ export class Fx {
     }
     this.prune(this.yanks, seen);
 
-    // Charges drawn by a code effect (Cairn's Ram): the bow wave under the champion, the scrape behind.
+    // Charges drawn by a code effect (Krom's Ram): the bow wave under the champion, the scrape behind.
     seen.clear();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || !u.dash || this.hidden.has(u.id)) continue;
@@ -1427,7 +1427,7 @@ export class Fx {
     }
     this.ram.retain(seen);
 
-    // Walls raised and furrows cut by an ability that draws them in code (Cairn's): the cracks at a wall's foot, the furrow.
+    // Walls raised and furrows cut by an ability that draws them in code (Krom's): the cracks at a wall's foot, the furrow.
     this.faultLine.update(dt);
     seen.clear();
     const furrows = new Set<number>();
