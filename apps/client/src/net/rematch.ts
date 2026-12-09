@@ -85,12 +85,12 @@ export function applyPeerRematch<TOpp extends { champion: ChampionId }>(
  */
 export function fightersAfterRoom(
   fighters: readonly string[],
-  room: { playing: boolean; players: readonly { id: string }[] },
+  room: { playing: boolean; decided?: boolean; players: readonly { id: string }[] },
   wasPlaying: boolean,
 ): { fighters: readonly string[]; interrupted: boolean } {
   const left = fighters.filter((p) => !room.players.some((q) => q.id === p));
   if (left.length === 0) return { fighters, interrupted: false };
-  if (room.playing || wasPlaying) return { fighters, interrupted: true };
+  if (room.playing || (wasPlaying && !room.decided)) return { fighters, interrupted: true };
   return { fighters: fighters.filter((p) => !left.includes(p)), interrupted: false };
 }
 

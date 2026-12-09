@@ -281,7 +281,7 @@ function riderLands(ctx: Ctx, p: Projectile): boolean {
  * swallowed by an enemy's open maw.
  */
 export function mouthProjectile(ctx: Ctx, p: Projectile): ProjectileEndReason | null {
-  if (p.tongue) return tongueCatch(ctx, p) ? "swallowed" : null;
+  if (p.tongue && tongueCatch(ctx, p)) return "swallowed";
   if (p.rider && riderLands(ctx, p)) return "hit";
   return mawCatch(ctx, p) ? "swallowed" : null;
 }

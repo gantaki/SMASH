@@ -27,7 +27,7 @@ import {
 } from "@smash/protocol";
 import type { ArenaId } from "@smash/content";
 import type { ChampionPick, ClientMessage, DropReport, LobbyStats, PlayerId, ServerErrorCode, ServerMessage, TeamSize } from "@smash/protocol";
-import type { GameSnapshot } from "@smash/netcode";
+import { isFinalSnapshot, type GameSnapshot } from "@smash/netcode";
 import { ServerMatch, type MatchPlayerLink } from "./match.ts";
 import { RoomRegistry, type Room } from "./room.ts";
 import type { PeerSignals } from "./peer.ts";
@@ -151,7 +151,7 @@ class Player implements MatchPlayerLink {
   sendSnapshot(snap: GameSnapshot): void {
     if (!this.socket) return;
     const json = JSON.stringify(snap);
-    if (this.peer?.isOpen && this.peer.sendSnap(json)) return this.count("udp", json.length);
+    if (!isFinalSnapshot(snap) && this.peer?.isOpen && this.peer.sendSnap(json)) return this.count("udp", json.length);
     this.count("tcp", json.length);
     // The snapshot is serialized once on either path: here it is wrapped as the `snap` message as it is.
     try {
@@ -447,9 +447,15 @@ export class GameServer {
       case "chat":
         return this.chat(player, msg);
       case "loaded":
-        return this.inMatch(player, (match) => match.loaded(player.id, msg.matchId));
-      case "resync":
-        return this.inMatch(player, (match) => match.resync(player.id, msg.matchId));
+      case "resync": {
+        const room = this.rooms.roomOf(player.id);
+        if (!room) return;
+        const match = this.matches.get(room);
+        if (match) return match[msg.t](player.id, msg.matchId);
+        const last = this.ended.get(room);
+        if (last?.config.matchId === msg.matchId) last.sendFinal(player.id, player);
+        return;
+      }
       case "in": {
         if (!Array.isArray(msg.inputs)) return;
         const inputs = msg.inputs.slice(-MAX_INPUTS_PER_PACKET);
@@ -523,7 +529,11 @@ export class GameServer {
     if (!room) return;
     room.setAway(target.id, null);
     const last = this.ended.get(room);
-    if (!match && last && last.config.matchId === msg.matchId) last.sendFinal(target.id, target);
+    if (!match && last) {
+      const slot = last.slotOf(target.id);
+      if (last.config.matchId === msg.matchId) last.sendFinal(target.id, target);
+      else if (msg.matchId === 0 && slot !== undefined) target.send({ t: "matchStart", slot, ...last.config });
+    }
     if (match && !match.over) {
       const matchId = Number.isSafeInteger(msg.matchId) ? msg.matchId : 0;
       // A page that no longer has the match (loaded again) is sent its start once more, and loads it.
@@ -583,7 +593,7 @@ export class GameServer {
       this.finished.ticks += match.ticks;
       this.finished.droppedTicks += match.droppedTicks;
       this.finished.inputStarved += match.inputStarved;
-      room.endMatch();
+      room.endMatch(match.decided);
       this.broadcast(room);
       this.opts.onMatchesChanged?.(this.matches.size);
     });
@@ -605,7 +615,13 @@ export class GameServer {
     if (this.found.has(room)) return this.fallThrough(room);
     // A spectator leaving stops nothing.
     const match = this.matches.get(room);
-    if (match?.slotOf(leaver) !== undefined) match.stop();
+    if (match?.slotOf(leaver) !== undefined) {
+      if (match.decided) for (const p of room.players) {
+        const remaining = this.players.get(p.id);
+        if (remaining) match.sendFinal(p.id, remaining);
+      }
+      match.stop();
+    }
     if (!room.isEmpty) this.broadcast(room);
     else {
       this.ended.delete(room);

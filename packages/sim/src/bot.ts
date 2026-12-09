@@ -22,6 +22,7 @@ import { shoveOutcome } from "./preview.ts";
 import { shoveImpacts } from "./solids.ts";
 import { abilityBlocked, blocked, doomOf, hasStatus, isMobility, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
+import { inJar } from "./jar.ts";
 import { casterIsThere } from "./projectiles.ts";
 import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
@@ -31,7 +32,7 @@ import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
 import { seenBy, visibleTo } from "./vision.ts";
 import { leapReach, perchable } from "./perch.ts";
 import { pressTarget } from "./press.ts";
-import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Shard, type Unit } from "./state.ts";
+import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Shard, type Unit } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
 /** Room a bot keeps from where the Press's walls are about to come (press.ts), past the wall's own margin. */
@@ -597,6 +598,46 @@ function carryGulp(ctx: Ctx, b: ChampionUnit, input: PlayerInput): PlayerInput |
   return input;
 }
 
+/** A landed heal is aimed at the reachable friend who can recover the most health, even while the enemy is hidden. */
+function healAim(ctx: Ctx, b: ChampionUnit, a: Extract<Ability, { kind: "groundAoe" }>, difficulty: BotDifficultyConfig): Vec2 | null {
+  if (!a.allies) return null;
+  const over = a.allies.over;
+  const whole = a.allies.heal * (over ? Math.max(1, Math.round(over.duration / over.interval)) : 1);
+  const worth = champions(ctx.state)
+    .filter((t) => t.team === b.team && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < a.maxRange && t.healCap - t.hp >= whole * LANDED_HEAL_SHARE)
+    .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
+  if (!worth || ctx.rng.next() >= ctx.dt * 4 * difficulty.rate) return null;
+  return worth === b ? { x: b.x, z: b.z } : leadPoint(difficulty, worth, timeToHit(a, 0, ctx.state.tuning.castTime, ctx.state.tuning.projectileSpeed));
+}
+
+/** With no enemy champion to fight, the bot can still heal a friend or break a visible, occupied jar. */
+function outOfSight(ctx: Ctx, b: ChampionUnit, input: PlayerInput, jar?: CompanionUnit): PlayerInput {
+  const D = botDifficulty[ctx.state.config.players[b.slot]!.difficulty ?? "normal"];
+  if (canAct(ctx, b)) {
+    for (const slot of OFFENCE_ORDER) {
+      const a = kitAbility(b, slot);
+      if (a?.kind !== "groundAoe" || !a.allies || !isReady(b, slot) || abilityBlocked(b, slot, a)) continue;
+      const aim = healAim(ctx, b, a, D);
+      if (aim) return { ...input, press: [slot], aim };
+    }
+  }
+  if (!jar || b.hide || b.inside >= 0) return input;
+  const basic = kitAbility(b, "primary");
+  const dx = jar.x - b.x;
+  const dz = jar.z - b.z;
+  const distance = Math.hypot(dx, dz) || 1;
+  const obstruction = blocker(ctx.state, b, jar);
+  const reach = basic?.kind === "projectile" || basic?.kind === "cone" ? basic.range :
+    basic?.kind === "smash" ? basic.distance + basic.radius : EFFIGY_MELEE_REACH;
+  if (obstruction || distance > reach + jar.radius * 0.5) {
+    const next = obstruction ? wayTo(ctx.state, b, jar) : jar;
+    const d = Math.hypot(next.x - b.x, next.z - b.z) || 1;
+    input.move = { x: (next.x - b.x) / d, z: (next.z - b.z) / d };
+  } else input.holdPrimary = true;
+  if (!b.cast || b.cast.slot === "primary") input.aim = { x: jar.x, z: jar.z };
+  return input;
+}
+
 function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const { state, rng, dt } = ctx;
   const input = emptyInput();
@@ -610,7 +651,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const inSight = standing.filter((c) => seenBy(state, b, c));
   const foes = inSight.length ? inSight : standing;
   const foe = foes.reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
-  if (state.phase !== "fight" || b.dead || !foe) return input;
+  if (state.phase !== "fight" || b.dead) return input;
+  if (!foe) {
+    const jar = state.units.find((u): u is CompanionUnit => u.kind === "companion" && u.team !== b.team && onField(u) && !!inJar(state, u) && seenBy(state, b, u));
+    return outOfSight(ctx, b, input, jar);
+  }
   const ai = state.bots[b.slot]!;
   // An enemy with doubles out (the `double` command): the bot cannot tell which of them is the champion. Of those it
   // sees it takes one for it, by lot, and draws again whenever a double appears or is gone. A harder bot is no wiser.
@@ -1190,7 +1235,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     return input;
   }
   input.aim = { x: tgt.x, z: tgt.z };
-  if (blind) return input;
+  if (blind) return outOfSight(ctx, b, input);
 
   // ---------- a mouth (Champion.mouth) ----------
   const held = b.mouth?.content;
@@ -1599,15 +1644,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     switch (a.kind) {
       case "groundAoe": {
         if (a.allies) {
-          // A heal that has to be landed: at the friend in reach (the bot itself counts) with the most health it would
-          // bring back, led as a shot at them is (but with no aim error: a friend is not stepping aside). Never at the enemy
-          // for its little blow.
-          const friends = champions(state).filter((t) => t.team === b.team && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < a.maxRange);
-          // A cloud that heals over time is worth all its ticks (GroundAoeAbility.allies.over).
-          const over = a.allies.over;
-          const whole = a.allies.heal * (over ? Math.max(1, Math.round(over.duration / over.interval)) : 1);
-          const worth = friends.filter((t) => t.healCap - t.hp >= whole * LANDED_HEAL_SHARE).sort((x, y) => y.healCap - y.hp - (x.healCap - x.hp))[0];
-          if (worth && rng.next() < dt * 4 * D.rate) return press(slot, worth === b ? { x: b.x, z: b.z } : leadPoint(D, worth, timeToHit(a, 0, castScale, speedScale)));
+          const aim = healAim(ctx, b, a, D);
+          if (aim) return press(slot, aim);
           break;
         }
         if (!targetIsEnemy || d > a.maxRange - (slot === "ultimate" ? 0.5 : 0)) break;

@@ -248,6 +248,8 @@ export interface ChampionUnit extends UnitBase {
    * until the next one comes back. 0 on every other button.
    */
   spent: Record<AbilitySlot, number>;
+  /** A Jinx can lock a charged slot independently of the next charge returning. */
+  chargeLocks?: Partial<Record<AbilitySlot, number>>;
   /**
    * The slots whose EX version (AbilityCommon.ex) is the one in play: set when an EX is started, cleared when the
    * slot's base version is started next. Everything a started ability goes on to do reads its numbers through
@@ -719,6 +721,8 @@ export interface Obstacle {
   explosive: boolean;
   lit: boolean;
   inPortal: boolean;
+  /** A hooked crate crossing the same rings as the shot continues rolling to its destination. */
+  hookFold?: { enter: Vec2; exit: Vec2; target: Vec2; stop: number };
   /**
    * A furrow (FaultLineAbility) not open yet: seconds until it is (it is not `alive` meanwhile). It opens once the
    * shove of its shock has carried the bodies out of its line.
@@ -1135,6 +1139,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     cooldowns: zeroCooldowns(),
     exCooldowns: zeroCooldowns(),
     spent: zeroCooldowns(),
+    chargeLocks: undefined,
     ex: [],
     move: { x: 0, z: 0 },
     aim: { x: x + Math.sin(face), z: z + Math.cos(face) },
@@ -1415,6 +1420,7 @@ export function startRound(state: MatchState): void {
     o.pusherTeam = -1;
     o.lit = false;
     o.inPortal = false;
+    o.hookFold = undefined;
     o.spin = (o.homeX * 7 + o.homeZ * 3) % (Math.PI * 2);
   }
   state.orb.alive = false;

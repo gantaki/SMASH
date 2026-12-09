@@ -69,6 +69,8 @@ export type SimEvent =
       /** What the target lost, after damage reduction and a shield. */
       amount: number;
       absorbed: number;
+      /** Part of the absorbed damage taken by a prison bubble rather than a shield. */
+      bubbleAbsorbed?: number;
       /** Taken off the hit by damage reduction (a guard, a bristling back); 0 for an ordinary hit. */
       reduced: number;
       x: number;

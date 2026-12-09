@@ -86,6 +86,8 @@ export interface RoomState {
   players: RoomPlayer[];
   /** The id of the match being played or last played, 0 before the first. */
   matchId: number;
+  /** The last match reached its result before the room reopened. */
+  decided?: boolean;
   /** A match is being played (its loading screen included). */
   playing: boolean;
 }

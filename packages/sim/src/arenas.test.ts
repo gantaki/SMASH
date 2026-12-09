@@ -5,9 +5,12 @@ import {
   TICK_DT,
   arenaShape,
   championOfTeam,
+  companionOf,
   createMatch,
   emptyInput,
   floorTiles,
+  gateOf,
+  hitsSolid,
   flowAt,
   labFits,
   obstacleDistance,
@@ -401,6 +404,25 @@ describe("the Forge", () => {
   }, BOT_MATCH_TIMEOUT_MS);
 });
 
+describe("gate placement at the Stone Arena rim", () => {
+  it("keeps both entire rings inside the arena and clear of each other", () => {
+    const s = scene("fold", "classic");
+    companionOf(s.state, s.a)!.respawn = 0;
+    s.input.move = { x: 0, z: 1 };
+    s.run(44 * TICK_DT);
+    s.input.move = { x: 0, z: 0 };
+    s.run(10 * TICK_DT);
+    s.a.energy = 100;
+    s.input.aim = { x: s.a.x, z: 23 };
+    s.input.press = ["companion"];
+    s.run(1.4);
+    const gate = gateOf(s.state, s.a.id)!;
+    expect(gate.open).toBe(true);
+    expect(Math.hypot(gate.a.x - gate.b.x, gate.a.z - gate.b.z)).toBeGreaterThan(2 * gate.radius);
+    for (const ring of [gate.a, gate.b]) expect(wallDistance(arenaShape(s.state), ring.x, ring.z).distance).toBeGreaterThanOrEqual(gate.radius);
+  });
+});
+
 describe("the Stone Arena's hedges", () => {
   // The hedge on team 0's side, and the way out of it from the middle (its normal) and along it.
   const hedgeOf = (s: Scene) => {
@@ -519,6 +541,17 @@ describe("the Stone Arena's jump pads", () => {
 });
 
 describe("the Frost Gates", () => {
+  it("Rosmar's Harpoon brings a barrel back through the gate that the shot crossed", () => {
+    const s = scene("haul", "frost");
+    place(s.a, 9.4, -9.4);
+    const barrel = s.state.obstacles.find((o) => o.x === -7.1 && o.z === 7.1)!;
+    s.input.aim = { x: 12, z: -12 };
+    s.input.press = ["secondary"];
+    const gates = of(s.run(3), "portal").filter((e) => e.unit === -1);
+    expect(gates).toHaveLength(2);
+    expect([gates[1]!.fromX, gates[1]!.fromZ]).toEqual([gates[0]!.toX, gates[0]!.toZ]);
+    expect(Math.hypot(s.a.x - barrel.x, s.a.z - barrel.z)).toBeLessThan(4);
+  });
   const frost = arenas.frost;
   const gate = frost.portals[0]!;
   const shape = frost.shape!;
@@ -627,6 +660,21 @@ describe("the Frost Gates", () => {
 });
 
 describe("the Mill Quay", () => {
+  it("a blink into the building against the rim lands free and the caster can walk back", () => {
+    const s = scene("pyra", "quay");
+    s.input.move = { x: 0, z: 1 };
+    s.run(46 * TICK_DT);
+    s.input.move = { x: 0, z: 0 };
+    s.input.aim = { x: s.a.x, z: 10.49 };
+    s.input.press = ["mobility"];
+    const blink = of(s.run(0.5), "blink")[0]!;
+    expect(blink.unit).toBe(s.a.id);
+    expect(hitsSolid(s.state, blink.toX, blink.toZ, s.a.radius)).toBe(false);
+    const z = s.a.z;
+    s.input.move = { x: 0, z: -1 };
+    s.run(1);
+    expect(s.a.z).toBeLessThan(z - 2);
+  });
   const quay = arenas.quay;
   const shape = quay.shape!;
   const canal = surfaces.canal;

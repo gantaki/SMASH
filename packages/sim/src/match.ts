@@ -3,7 +3,7 @@
 import { ABILITY_SLOTS, rules, training, type AbilitySlot, type Tuning } from "@smash/content";
 import { arenaShape, labFits } from "./floor.ts";
 import { cancelAction, pressDenial, tryCast } from "./abilities.ts";
-import { hurt } from "./combat.ts";
+import { strikeDown } from "./combat.ts";
 import { botInput } from "./bot.ts";
 import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
@@ -98,11 +98,6 @@ function dummyInput(state: MatchState, u: ChampionUnit): PlayerInput {
     }
   }
   if (!t.dummyMoves) return input;
-  t.dummyTime -= TICK_DT;
-  if (t.dummyTime <= 0) {
-    t.dummyTime = training.dummy.strafeInterval;
-    t.dummyDir = t.dummyDir === 1 ? -1 : 1;
-  }
   // A move shorter than 1 walks slower: the dummy keeps to its own pace, under a champion's.
   input.move = { x: (t.dummyDir * training.dummy.strafeSpeed) / rules.movement.speed, z: 0 };
   return input;
@@ -119,12 +114,13 @@ function updateTraining(ctx: Ctx): void {
       // Back where it stood (the dummy: at its post).
       const spawn = u.controller === "dummy" ? dummyPost(u) : { x: u.x, z: u.z };
       const energy = u.energy;
-      const { cooldowns, exCooldowns, spent } = u;
+      const { cooldowns, exCooldowns, spent, chargeLocks } = u;
       resetChampion(u, spawn.x, spawn.z, u.face);
       u.energy = energy;
       u.cooldowns = cooldowns;
       u.exCooldowns = exCooldowns;
       u.spent = spent;
+      u.chargeLocks = chargeLocks;
       ctx.events.push({ t: "respawn", unit: u.id });
     } else if (u.hp < u.maxHp && state.roundTime - u.lastHurtAt > training.dummy.regenDelay) {
       u.hp = u.healCap = u.maxHp;
@@ -192,6 +188,14 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   // The range's free buttons and energy: ready before this tick's presses are tried. The player's only: a bot
   // sparring partner plays by the rules of a match.
   if (state.config.mode === "training") {
+    const t = state.training;
+    if (t.dummyMoves && champs.some((u) => u.controller === "dummy" && !u.dead)) {
+      t.dummyTime -= TICK_DT;
+      if (t.dummyTime <= 0) {
+        t.dummyTime = training.dummy.strafeInterval;
+        t.dummyDir = t.dummyDir === 1 ? -1 : 1;
+      }
+    }
     for (const u of champs) {
       if (u.dead || u.controller === "bot") continue;
       if (state.training.freeCooldowns) freeButtons(u);
@@ -267,6 +271,7 @@ export type TrainingCommand =
 
 /** Every button ready again, and a drum full and not being reloaded (the range's commands). */
 function readyAgain(ctx: Ctx, u: ChampionUnit): void {
+  u.chargeLocks = undefined;
   for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) u.cooldowns[k] = u.exCooldowns[k] = u.spent[k] = 0;
   const mag = magazineOf(u.champion);
   if (mag) {
@@ -282,6 +287,7 @@ function readyAgain(ctx: Ctx, u: ChampionUnit): void {
  * is no part of that rhythm: it is freed on every button (Fanfire is ready again as soon as the drum is).
  */
 function freeButtons(u: ChampionUnit): void {
+  u.chargeLocks = undefined;
   for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) {
     if (k !== "primary") u.cooldowns[k] = u.spent[k] = 0;
     u.exCooldowns[k] = 0;
@@ -309,11 +315,7 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
       const player = champs.find((u) => u.controller === "human");
       const dummy = player && champs.find((u) => u.team !== player.team && !u.dead);
       if (!player || !dummy) break;
-      // Just what it has left, as it is (no weakening, no damage multiplier), from where the player stands. The
-      // energy a blow would earn is not earned: the button is for looking at a death, not for filling the bar.
-      const energy = player.energy;
-      hurt(ctx, dummy, dummy.hp, player, { from: { x: player.x, z: player.z }, exact: true });
-      player.energy = energy;
+      strikeDown(ctx, dummy, player);
       break;
     }
     case "toggleFreeEnergy":

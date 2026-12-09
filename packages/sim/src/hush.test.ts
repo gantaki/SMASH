@@ -4,7 +4,7 @@
 // is held back by the heal cap.
 import { describe, expect, it } from "vitest";
 import { hush, lanternMoth, rules, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
@@ -614,6 +614,30 @@ describe("Bots and sleep", () => {
       if (press.includes("q") || press.includes("primary")) peeled = true;
     }
     expect(peeled).toBe(false);
+  });
+
+  it("Phalena's bot can aim Moonpollen at an injured ally while every opponent is out of sight", () => {
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [
+      { champion: "hush", controller: "bot" }, { champion: "gochu", controller: "human" },
+      { champion: "grakk", controller: "human" }, { champion: "pyra", controller: "human" },
+    ] });
+    state.phase = "fight";
+    const [bot, foe, ally, far] = state.units.filter((u) => u.kind === "champion") as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(bot, -3, 12);
+    place(ally, -3, 13);
+    place(foe, -3, -12);
+    place(far, -2, -12);
+    ally.hp -= 40;
+    expect([foe, far].some((u) => visibleTo(state, bot.team, u))).toBe(false);
+    const ctx = ctxOf(state);
+    for (let i = 0; i < 600; i++) {
+      const input = botInput(ctx, bot);
+      if (input.press.includes("secondary")) {
+        expect(input.aim).toEqual({ x: ally.x, z: ally.z });
+        return;
+      }
+    }
+    throw new Error("Moonpollen was never aimed");
   });
 
   it("Phalena's bot lands Moonpollen on a hurt ally, even beside a sleeping enemy, and Vigil with the enemy deep inside", () => {

@@ -61,6 +61,15 @@ const place = (u: ChampionUnit, x: number, z: number) => {
 const rate = rules.energy.center.perSecond;
 
 describe("energy", () => {
+  it("charges the player on the lab floor even with an active sparring bot", () => {
+    const state = createMatch({ seed: 5, mode: "training", lab: true, players: [
+      { champion: "grakk", controller: "human" }, { champion: "pyra", controller: "bot" },
+    ] });
+    const player = champions(state)[0]!;
+    const before = player.energy;
+    for (let i = 0; i < 60; i++) step(state, [emptyInput()]);
+    expect(player.energy).toBeCloseTo(before + rules.energy.center.perSecond);
+  });
   it("does not come with time away from the dais", () => {
     const s = scene();
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
