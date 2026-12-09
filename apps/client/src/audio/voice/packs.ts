@@ -5,6 +5,10 @@
 import type { ChampionId } from "@smash/content";
 import type { SoundDef } from "../manifest.ts";
 import { VOICE_EVENTS, VOICE_MIX, type VoiceEvent } from "./events.ts";
+import { cairnVoice } from "./packs/cairn.ts";
+import { grakkVoice } from "./packs/grakk.ts";
+import { haulVoice } from "./packs/haul.ts";
+import { quillVoice } from "./packs/quill.ts";
 import { pyraVoice } from "./packs/pyra.ts";
 
 /** The synthetic voice a pack's lines are generated with (ElevenLabs text to speech). */
@@ -34,14 +38,33 @@ export interface LinePack<E extends string> {
    * them (`lineText` leaves only the words). Changing a text makes its file stale: generate it again.
    */
   lines: Partial<Record<E, readonly string[]>>;
+  /**
+   * Events said as one cry: their lines may be the same words, takes of another delivery (Rosmar's "HEAVE-HO!").
+   * Elsewhere an event's lines are different words, so that no line is heard twice in a row.
+   */
+  cries?: readonly E[];
 }
+
+/** What makes a champion grunt (`effort`): the release of an ability, by its id (an EX by its own), or only its charged blow as it lands. */
+export type EffortTrigger = string | { ability: string; charged: true };
 
 export interface VoicePack extends LinePack<VoiceEvent> {
   champion: ChampionId;
+  /** Abilities whose hit on an enemy champion is the champion's own moment (`signature`), by id (an EX by its own). */
+  signature?: readonly string[];
+  /**
+   * Heavy blows that get a grunt of effort (`effort`): the release of an ability (its `abilityFire`, and a carry's
+   * throw), or with `charged`, only its charged blow as it lands (an empowered strike, a chain's finisher).
+   */
+  efforts?: readonly EffortTrigger[];
 }
 
 export const VOICE_PACKS: Partial<Record<ChampionId, VoicePack>> = {
   pyra: pyraVoice,
+  haul: haulVoice,
+  grakk: grakkVoice,
+  cairn: cairnVoice,
+  quill: quillVoice,
 };
 
 export const voicePack = (champion: string): VoicePack | undefined => (VOICE_PACKS as Record<string, VoicePack | undefined>)[champion];

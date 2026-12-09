@@ -5,6 +5,7 @@
 import { rules } from "@smash/content";
 import { champions, type ChampionUnit, type MatchState, type SimEvent } from "@smash/sim";
 import { VOICE_MIX, type VoiceEvent } from "./events.ts";
+import { voicePack } from "./packs.ts";
 
 export interface VoiceCue {
   /** Unit id of the champion that speaks. */
@@ -58,15 +59,33 @@ export class MatchCues {
           // An ultimate with a wind-up is announced as the wind-up starts; the line's cooldown keeps its release quiet.
           const u = champion(e.unit);
           if (u && e.slot === "ultimate") out.push(cue(u, "ultimate"));
+          if (u && e.t === "abilityFire" && releases(u, e.abilityId)) out.push(cue(u, "effort"));
+          break;
+        }
+        case "heaveThrow": {
+          // A carry's throw is its blow: the grab before it was only the catch.
+          const u = champion(e.unit);
+          if (u && releases(u, e.abilityId)) out.push(cue(u, "effort"));
+          break;
+        }
+        case "meleeHit": {
+          const u = champion(e.source);
+          if (u && e.empowered && lands(u, e.abilityId)) out.push(cue(u, "effort"));
           break;
         }
         case "damage": {
           if (e.targetKind !== "champion") break;
           if (e.source >= 0 && e.source !== e.target) this.lastHitBy.set(e.target, { source: e.source, tick: state.tick });
+          const target = champion(e.target);
+          // A heavy blow is grunted at; a burn ticking is not.
+          if (target && !target.dead && !e.dot && e.amount >= VOICE_MIX.hurt.minDamage) out.push(cue(target, "hurt"));
+          const by = e.abilityId !== undefined ? champion(e.source) : undefined;
+          if (by && target && by.team !== target.team && voicePack(by.champion)?.signature?.includes(e.abilityId!)) out.push(cue(by, "signature"));
           break;
         }
         case "slam": {
           const u = champion(e.unit);
+          if (u && !u.dead) out.push(cue(u, "hurt"));
           const by = u && creditFor(u, VOICE_MIX.slamCredit);
           if (by) out.push(cue(by, "slam"));
           break;
@@ -118,3 +137,9 @@ export class MatchCues {
 }
 
 const cue = (u: ChampionUnit, event: VoiceEvent): VoiceCue => ({ unit: u.id, champion: u.champion, event });
+
+/** Whether letting `abilityId` go is one of the champion's grunts of effort (its pack's `efforts`). */
+const releases = (u: ChampionUnit, abilityId: string): boolean => !!voicePack(u.champion)?.efforts?.some((t) => t === abilityId);
+
+/** Whether the charged blow of `abilityId` landing is one of them. */
+const lands = (u: ChampionUnit, abilityId: string): boolean => !!voicePack(u.champion)?.efforts?.some((t) => typeof t !== "string" && t.ability === abilityId);

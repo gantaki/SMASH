@@ -31,7 +31,9 @@ choose between them; and a line that is said every time its moment comes round i
    sound per event with a variant per line, so the engine's own "never the same variant twice in a row" picks the
    line. Voice sounds are not in `manifest.ts`: a pack registers its own and its files load when a champion is picked
    or enters a match, not all at start.
-5. **The player's champion is heard in the middle at full volume; the others quieter, from where they stand.**
+5. **The player's champion is heard in the middle at full volume; the others quieter, from where they stand.** An
+   ultimate's cry is the exception (`VoiceRule.arena`): a warning, heard at full volume by everyone on the arena,
+   only its side kept.
    Lines keep their pitch in the kill cam's slow motion (the sound effects are pitched down there).
    A champion the viewer cannot see (fog of war, a veil) says only what the game announces anyway (its ultimate, a
    kill, its death, a win; `VoiceRule.unseen`): a line about its health or its companion would give away what the fog
@@ -43,7 +45,9 @@ choose between them; and a line that is said every time its moment comes round i
    its length (an event's `maxSeconds`) and its start. A take that fails is generated again. `lines.json` next to the
    files records the text each was made from; `voice.test.ts` fails when a line has no recording, the recording says
    an older text, or it is longer than its event allows.
-7. **A pack may leave an event out** (that champion is silent on it), but an event it voices has at least three lines.
+7. **A pack may leave an event out** (that champion is silent on it), but an event it voices has at least three lines,
+   in different words, unless the pack names the event a cry (`cries`): one battle cry in three takes of another
+   delivery (Rosmar's ultimate).
 
 ## Consequences
 
@@ -52,6 +56,15 @@ choose between them; and a line that is said every time its moment comes round i
   after it again. Accepted for texts that read as plain arrays; if hand-picked takes become precious, lines get ids.
 - The test voiceover is synthetic, and the generator's checks only keep measurable failures out. Whether a line is
   acted well, and whether Eliza is Pyra's voice at all, is the owner's call after hearing it in a fight.
-- Not built yet: a voice volume slider or a "voices off" setting (the `voice` bus is where it would go), subtitles
-  (`lineText` gives a line's words without its tags), wordless efforts (grunts on a hit), lines addressed to a
-  particular enemy champion.
+- Not built yet: subtitles (`lineText` gives a line's words without its tags), lines addressed to a particular enemy
+  champion.
+
+## Later additions
+
+- **The signature and the grunts.** `signature`: the hit of a champion's own ability on an enemy champion, named by
+  its pack (`VoicePack.signature`), read off the damage event's `abilityId` (a shot's hit reports its ability:
+  `HurtOptions.ability`, presentation only, determinism untouched). `hurt` and `effort` are wordless
+  (`VoiceRule.wordless`): a grunt at one heavy hit or a slam, and at a heavy blow let go (`VoicePack.efforts`). The
+  generator holds a wordless take to its length and start only.
+- **A cry and the arena.** A pack may name an event a cry (`cries`: one battle cry in several takes). An ultimate's cry
+  is heard by the whole arena at full volume (`VoiceRule.arena`).

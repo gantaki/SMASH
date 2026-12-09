@@ -79,6 +79,8 @@ export interface HurtOptions {
   directed?: boolean;
   /** A directed blow that shoves (applyOnHit): a counter or a fake-out it meets is broken, and the blow lands whole. */
   pierces?: boolean;
+  /** The ability whose hit it is, reported in the damage event (for presentation only: a voice line). */
+  ability?: string;
   /** A shot that went through a gate pair: its pull drags the target back through it (`pull`'s `via`). */
   via?: PullVia;
   /**
@@ -175,6 +177,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   const creditId = credit?.id ?? -1;
   const dot = !!opts.dot;
   const origin = opts.from ? { fromX: opts.from.x, fromZ: opts.from.z } : {};
+  const ability = opts.ability ? { abilityId: opts.ability } : {};
   // A weakened unit's own blows land lighter, on whatever they land. What it has already set going (a burn, a zone,
   // a slam) is not a blow of its own any more.
   if (source && !dot && !opts.exact) damage *= damageDealt(source);
@@ -236,7 +239,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     const taken = Math.min(damage, Math.max(0, target.hp));
     target.hp -= damage;
     breakOnDamage(ctx, target, damage);
-    events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, reduced, x: target.x, z: target.z, dot, ...origin });
+    events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, reduced, x: target.x, z: target.z, dot, ...origin, ...ability });
     if (credit && credit.team !== target.team) addEnergy(credit, taken * rules.energy.perCompanionDamage);
     if (target.hp <= 0) companionDie(ctx, target, credit);
     return true;
@@ -302,7 +305,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   breakOnDamage(ctx, target, damage + absorbed);
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
-  events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, ...(bubbleAbsorbed ? { bubbleAbsorbed } : {}), reduced, x: target.x, z: target.z, dot, ...origin });
+  events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, ...(bubbleAbsorbed ? { bubbleAbsorbed } : {}), reduced, x: target.x, z: target.z, dot, ...origin, ...ability });
   if (credit && credit !== target) addEnergy(credit, taken * rules.energy.perDamage);
   if (target.hp <= 0) {
     target.hp = 0;

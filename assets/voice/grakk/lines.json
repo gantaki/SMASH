@@ -1,0 +1,317 @@
+{
+  "voice": "George - War-torn Seargant",
+  "lines": {
+    "select_1": {
+      "text": "[confident, grinning] Shield up. Axe ready. Let's move!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.87,
+      "pitch": 140,
+      "heard": "Shield up, axe ready. Let's move."
+    },
+    "select_2": {
+      "text": "[gruff, eager] Point me at them.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 0.99,
+      "pitch": 118,
+      "heard": "Point me at them."
+    },
+    "select_3": {
+      "text": "[amused] Run if you like. The dog enjoys it.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.85,
+      "pitch": 110,
+      "heard": "Run if you like. The dog enjoys it."
+    },
+    "intro_1": {
+      "text": "[shouting, grinning] Go on, then! Run!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 1.8,
+      "pitch": 262,
+      "heard": "Go on then, run."
+    },
+    "intro_2": {
+      "text": "[barking an order] Close the gap! Keep it closed!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.66,
+      "pitch": 262,
+      "heard": "Huh! Close the gap. Keep it closed."
+    },
+    "intro_3": {
+      "text": "[taunting] Hit me first. See what happens.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.12,
+      "pitch": 174,
+      "heard": "Hit me first. See what happens."
+    },
+    "ultimate_1": {
+      "text": "[screaming battle cry] NOWHERE TO RUN!!!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "tempo": 1.2,
+      "seconds": 1.02,
+      "pitch": 184,
+      "heard": "Nowhere to run."
+    },
+    "ultimate_2": {
+      "text": "[short, furious scream] GET SOME!!!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "tempo": 1.2,
+      "seconds": 0.89,
+      "pitch": 320,
+      "heard": "Get some!"
+    },
+    "ultimate_3": {
+      "text": "[savage scream] NO ESCAPE!!!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "tempo": 1.2,
+      "seconds": 0.81,
+      "pitch": 267,
+      "heard": "No escape."
+    },
+    "energyFull_1": {
+      "text": "[eager, rough] Clear a space! I need room!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.19,
+      "pitch": 139,
+      "heard": "Clear a space. I need room."
+    },
+    "energyFull_2": {
+      "text": "[fierce, low] Now we finish it.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 1.18,
+      "pitch": 95,
+      "heard": "Now we finish it."
+    },
+    "energyFull_3": {
+      "text": "[grinning] Time for a little spin.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.61,
+      "pitch": 121,
+      "heard": "Time for a little spin."
+    },
+    "kill_1": {
+      "text": "[satisfied, gruff] Should have kept running.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 1.23,
+      "pitch": 109,
+      "heard": "Should have kept running."
+    },
+    "kill_2": {
+      "text": "[barking] Good fight. Done fight.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 3.34,
+      "pitch": 208,
+      "heard": "Good fight. Done fight."
+    },
+    "kill_3": {
+      "text": "[grinning] Told you. I don't let go.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 3.71,
+      "pitch": 126,
+      "heard": "Told you. I don't let go."
+    },
+    "death_1": {
+      "text": "[strained, grim] Hold... the line...",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.06,
+      "pitch": 117,
+      "heard": "Hold the line."
+    },
+    "death_2": {
+      "text": "[low, rueful] Run, boy... run...",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.61,
+      "pitch": 101,
+      "heard": "Run, boy. Run."
+    },
+    "death_3": {
+      "text": "[gasping, defiant] Not... yet...",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.51,
+      "pitch": 140,
+      "heard": "Not yet."
+    },
+    "victory_1": {
+      "text": "[laughing, triumphant] Ha! Good dog! Good fight!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.93,
+      "pitch": 200,
+      "heard": "Good dog. Good fight."
+    },
+    "victory_2": {
+      "text": "[shouting, satisfied] That's the job done! Who's buying?",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.82,
+      "pitch": 140,
+      "heard": "That's the job done. Who's buying?"
+    },
+    "victory_3": {
+      "text": "[triumphant] Every last one. Caught!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.95,
+      "pitch": 136,
+      "heard": "Every last one. Caught."
+    },
+    "slam_1": {
+      "text": "[shouting, grinning] Meet the wall!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 1.18,
+      "pitch": 271,
+      "heard": "Meet the wall."
+    },
+    "slam_2": {
+      "text": "[short laugh] Shield, then stone!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.32,
+      "pitch": 176,
+      "heard": "Shield, then stone."
+    },
+    "slam_3": {
+      "text": "[gruff, barking] Stay down there!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 1.99,
+      "pitch": 157,
+      "heard": "Stay down there."
+    },
+    "companion_1": {
+      "text": "[barking an order] Hunt them!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "tempo": 1.1,
+      "seconds": 0.99,
+      "pitch": 262,
+      "heard": "Ah, hunt them."
+    },
+    "companion_2": {
+      "text": "[sharp] Bring them down!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "tempo": 1.1,
+      "seconds": 0.89,
+      "pitch": 182,
+      "heard": "Bring them down."
+    },
+    "companion_3": {
+      "text": "[sharp] Hold them, boy!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "tempo": 1.1,
+      "seconds": 0.78,
+      "pitch": 200,
+      "heard": "Hold them, boy."
+    },
+    "lowHealth_1": {
+      "text": "[grinning through pain] Still standing. Still swinging.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 3.13,
+      "pitch": 118,
+      "heard": "Hmm, still standing, still swinging."
+    },
+    "lowHealth_2": {
+      "text": "[defiant growl] I've bled worse in drills.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.48,
+      "pitch": 112,
+      "heard": "I've bled worse in drills."
+    },
+    "lowHealth_3": {
+      "text": "[gruff, scornful] That all? My dog bites harder.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 2.87,
+      "pitch": 111,
+      "heard": "That all? My dog bites harder."
+    },
+    "signature_1": {
+      "text": "[grinning, fierce] Got you now!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 1.83,
+      "pitch": 136,
+      "heard": "Got you now."
+    },
+    "signature_2": {
+      "text": "[sharp, amused] Not so fast!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 1.07,
+      "pitch": 152,
+      "heard": "Not so fast."
+    },
+    "signature_3": {
+      "text": "[gruff, pleased] Nowhere to go.",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 1.38,
+      "pitch": 157,
+      "heard": "Nowhere to go."
+    },
+    "hurt_1": {
+      "text": "[pained grunt] Ugh!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 0.68,
+      "pitch": 239
+    },
+    "hurt_2": {
+      "text": "[grunt through clenched teeth] Hrgh!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 0.63,
+      "pitch": 143
+    },
+    "hurt_3": {
+      "text": "[winded] Oof!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 0.39,
+      "pitch": 216
+    },
+    "effort_1": {
+      "text": "[sharp exhale] Hah!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 0.42,
+      "pitch": 291
+    },
+    "effort_2": {
+      "text": "[heavy grunt] Hyah!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 0.78,
+      "pitch": 276
+    },
+    "effort_3": {
+      "text": "[straining grunt] Hngh!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "seconds": 0.89,
+      "pitch": 267
+    }
+  }
+}

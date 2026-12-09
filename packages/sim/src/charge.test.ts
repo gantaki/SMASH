@@ -80,6 +80,17 @@ describe("a charge held to go further (Krom's Ram)", () => {
     expect(full.firedAt).toBeCloseTo(Math.max(ram.castTime!, ramCharge), 1);
   });
 
+  it("its hit names the Ram in the damage event (a voice line is chosen by it)", () => {
+    const s = lane();
+    s.foe.x = -10;
+    s.foe.z = 5;
+    s.inputs[0] = { ...emptyInput(), press: ["mobility"], aim: { x: -10, z: -6 }, held: ["mobility"] };
+    s.run(2.5);
+    const hits = s.events.filter((e) => e.t === "damage" && e.target === s.foe.id && e.source === s.me.id);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0]).toMatchObject({ abilityId: ram.id });
+  });
+
   it("let go, it does not grow again when the key comes back down", () => {
     const s = lane();
     s.inputs[0] = { ...emptyInput(), press: ["mobility"], aim: { x: -10, z: -6 }, held: ["mobility"] };

@@ -1,0 +1,317 @@
+{
+  "voice": "Mossbeard - The God of the Wild",
+  "lines": {
+    "select_1": {
+      "text": "[very slow, deep, unhurried] Show me... where the walls go.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 5.28,
+      "pitch": 471,
+      "heard": "Show me where the walls go."
+    },
+    "select_2": {
+      "text": "[slow, gravelly, calm] Good ground... We can build on this.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 4.99,
+      "pitch": 364,
+      "heard": "Good ground. We can build on this."
+    },
+    "select_3": {
+      "text": "[deep, slow, patient] Stone remembers... So do I.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 4.94,
+      "pitch": 457,
+      "heard": "Stone remembers. So do I."
+    },
+    "intro_1": {
+      "text": "[slow, measured] First... the foundations.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 3.37,
+      "pitch": 432,
+      "heard": "First, the foundations."
+    },
+    "intro_2": {
+      "text": "[slow, deadpan] This arena... needs work.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 3.55,
+      "pitch": 444,
+      "heard": "This arena needs work."
+    },
+    "intro_3": {
+      "text": "[deep, slow, calm] Stand where you like... I will move you.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 5.49,
+      "pitch": 432,
+      "heard": "Stand where you like. I will move you."
+    },
+    "ultimate_1": {
+      "text": "[short, explosive roar] WALLS UP!!!",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "tempo": 1.3,
+      "seconds": 1.18,
+      "pitch": 432,
+      "heard": "Walls up."
+    },
+    "ultimate_2": {
+      "text": "[short, thunderous roar] ENOUGH!!!",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "tempo": 1.3,
+      "seconds": 0.97,
+      "pitch": 147,
+      "heard": "Enough."
+    },
+    "ultimate_3": {
+      "text": "[explosive roar at full strength] RISE!!!",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "tempo": 1.3,
+      "seconds": 1.1,
+      "pitch": 276,
+      "heard": "Rise."
+    },
+    "energyFull_1": {
+      "text": "[slow, low, satisfied] The mortar... is set.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 3.24,
+      "pitch": 471,
+      "heard": "The mortar is set."
+    },
+    "energyFull_2": {
+      "text": "[slow, deep] Now... we build something big.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 4.15,
+      "pitch": 96,
+      "heard": "Now, we build something big."
+    },
+    "energyFull_3": {
+      "text": "[slow, calm] Stone enough... for a ring.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 4.41,
+      "pitch": 500,
+      "heard": "Stone enough for a ring."
+    },
+    "kill_1": {
+      "text": "[slow, dry] Poor... foundations.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 3.84,
+      "pitch": 457,
+      "heard": "Poor foundations."
+    },
+    "kill_2": {
+      "text": "[slow, deadpan] Set... in stone.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 3,
+      "pitch": 500,
+      "heard": "Set in stone."
+    },
+    "kill_3": {
+      "text": "[slow, calm] Level. Square. Done.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 4.73,
+      "pitch": 98,
+      "heard": "Level, square, done."
+    },
+    "death_1": {
+      "text": "[deep groan, slow] Cracked... at the base...",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 3.5,
+      "pitch": 457,
+      "heard": "Cracked at the base."
+    },
+    "death_2": {
+      "text": "[low, rumbling, fading] Stone... endures...",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 3.87,
+      "pitch": 381,
+      "heard": "Stone endures."
+    },
+    "death_3": {
+      "text": "[strained, slow] Bad... mortar...",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 2.32,
+      "pitch": 485,
+      "heard": "Bad mortar."
+    },
+    "victory_1": {
+      "text": "[slow, satisfied] Built to last... Unlike them.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 4.28,
+      "pitch": 457,
+      "heard": "Built to last, unlike them."
+    },
+    "victory_2": {
+      "text": "[slow, deep, dry] Clear the rubble... We are finished.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 3.92,
+      "pitch": 471,
+      "heard": "Clear the rubble. We are finished."
+    },
+    "victory_3": {
+      "text": "[slow, calm, pleased] Every stone... where I wanted it.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 4.52,
+      "pitch": 103,
+      "heard": "Every stone where I wanted it."
+    },
+    "slam_1": {
+      "text": "[slow, low chuckle] Load-bearing.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 3.32,
+      "pitch": 390,
+      "heard": "Load-bearing."
+    },
+    "slam_2": {
+      "text": "[slow, deep, pleased] Solid... yes?",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 2.72,
+      "pitch": 126,
+      "heard": "Solid. Yes."
+    },
+    "slam_3": {
+      "text": "[slow, dry] I built that.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 1.33,
+      "pitch": 444,
+      "heard": "I built that."
+    },
+    "companion_1": {
+      "text": "[low, firm] Roll on.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "tempo": 1.25,
+      "seconds": 0.99,
+      "pitch": 485,
+      "heard": "Roll on."
+    },
+    "companion_2": {
+      "text": "[low, firm] Make way.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "tempo": 1.25,
+      "seconds": 1.15,
+      "pitch": 81,
+      "heard": "Make way."
+    },
+    "companion_3": {
+      "text": "[low, steady] Away.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "tempo": 1.25,
+      "seconds": 0.91,
+      "pitch": 500,
+      "heard": "Away."
+    },
+    "lowHealth_1": {
+      "text": "[slow, stubborn] Stone chips... It does not break.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 4.83,
+      "pitch": 444,
+      "heard": "Stone chips, it does not break."
+    },
+    "lowHealth_2": {
+      "text": "[slow, deep] I have stood... through worse winters.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 4.08,
+      "pitch": 364,
+      "heard": "I have stood through worse winters."
+    },
+    "lowHealth_3": {
+      "text": "[slow, dry] A crack or two... Still standing.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 4.52,
+      "pitch": 471,
+      "heard": "A crack or two, still standing."
+    },
+    "signature_1": {
+      "text": "[firm, unhurried] Coming through.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 1.2,
+      "pitch": 83,
+      "heard": "Coming through."
+    },
+    "signature_2": {
+      "text": "[slow, dry] Moving day.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 1.57,
+      "pitch": 83,
+      "heard": "Moving day."
+    },
+    "signature_3": {
+      "text": "[deep, pushing] Back you go.",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 1.38,
+      "pitch": 125,
+      "heard": "Back you go."
+    },
+    "hurt_1": {
+      "text": "[deep grunt] Hmph!",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 0.47,
+      "pitch": 165
+    },
+    "hurt_2": {
+      "text": "[short, low rumble of pain] Rrgh!",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 0.89,
+      "pitch": 390
+    },
+    "hurt_3": {
+      "text": "[gravelly grunt] Ungh!",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 0.78,
+      "pitch": 500
+    },
+    "effort_1": {
+      "text": "[deep heave] Hrah!",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 0.91,
+      "pitch": 500
+    },
+    "effort_2": {
+      "text": "[low straining grunt] Hhnnh!",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 0.94,
+      "pitch": 271
+    },
+    "effort_3": {
+      "text": "[deep exhale] Huff!",
+      "voiceId": "bFrjFL4nlpeYNwNRhXxq",
+      "model": "eleven_v3",
+      "seconds": 0.86,
+      "pitch": 410
+    }
+  }
+}

@@ -195,6 +195,16 @@ describe("Harpoon, rule 1: it drags the enemy to him", () => {
     expect(s.a.cooldowns.secondary).toBeGreaterThan(harpoon.cooldown - 1.5);
   });
 
+  it("its hit names the Harpoon in the damage event (a voice line is chosen by it)", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 2, 4.5);
+    s.press(0, "secondary", s.b.x, s.b.z);
+    const hits = s.run(1.4).filter((e) => e.t === "damage" && e.target === s.b.id);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({ abilityId: harpoon.id, source: s.a.id });
+  });
+
   it("pulls the orb and yanks a crate to his feet, as the hook always did", () => {
     const s = scene("grakk", true);
     place(s.a, -6, 4.5);
