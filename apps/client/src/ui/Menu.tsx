@@ -11,7 +11,7 @@ import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
 import { LangPicker } from "./LangPicker.tsx";
 import { Lobby } from "./Lobby.tsx";
-import { ArenaChip, ArenaChooser, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
+import { ArenaChip, ArenaChooser, RandomChampTile, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
 import type { MenuPrefs } from "./menuPrefs.ts";
 import { NameField } from "./NameField.tsx";
 import { CloseButton, Practice } from "./Practice.tsx";
@@ -147,6 +147,7 @@ export function Menu(p: Props) {
                 </button>
               );
             })}
+            <RandomChampTile current={p.champion} onPick={p.onChampion} />
           </div>
 
           {/* Keyed by champion: the block replays its entrance when the pick changes. */}

@@ -2314,6 +2314,22 @@ a,
     0 7px 0 var(--outline);
   transform: translateY(-3px);
 }
+/* The "?" tile: no art of its own, a drawn question mark on the plate, lit on hover like a portrait. */
+.champ-random .champ-face svg {
+  width: 54px;
+  height: 54px;
+  color: var(--mut);
+  stroke-width: 4;
+  transition: color 0.15s;
+}
+.champ-random:hover .champ-face svg,
+.champ-random:focus-visible .champ-face svg {
+  color: var(--ink);
+}
+.champ-random:active .champ-face {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--outline);
+}
 .eyebrow {
   font-size: 13px;
   font-weight: 600;

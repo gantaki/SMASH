@@ -1,12 +1,14 @@
 // The menu's small drawn controls, shared by the play bar, Practice and the rooms (ART_STYLE §7 "Screens"): a segmented
-// strip, the bots' skull pips, an arena's card and chip, and the window that picks arenas from their stills.
+// strip, the bots' skull pips, an arena's card and chip, the window that picks arenas from their stills, and the
+// champion picker's "?" tile.
 
 import { useEffect } from "react";
-import { ARENA_IDS, BOT_DIFFICULTIES, type ArenaId, type BotDifficulty } from "@smash/content";
+import { ARENA_IDS, BOT_DIFFICULTIES, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import { TEAM_SIZES, type TeamSize } from "@smash/protocol";
 import { arenaDescription, arenaName } from "../i18n/content.ts";
 import { t, tKey } from "../i18n/t.ts";
 import { ARENA_THUMBS } from "./art.ts";
+import { randomChampion } from "./randomPick.ts";
 
 const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: tKey("Easy"), normal: tKey("Normal"), hard: tKey("Hard") };
 /** The difficulties' names in the language in force. */
@@ -180,5 +182,23 @@ export function ArenaChooser(p: { many: boolean; selected: readonly ArenaId[]; o
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The last tile of a champion picker: a question mark that picks a random champion other than the current one. It is
+ * never the pressed tile; the champion it lands on is.
+ */
+export function RandomChampTile(p: { current: ChampionId; onPick(id: ChampionId): void }) {
+  return (
+    <button className="champ champ-random" title={t("A random champion")} onClick={() => p.onPick(randomChampion(p.current))}>
+      <span className="champ-face">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M17 18.5a7 7 0 1 1 10.2 6.2c-2 1.1-3.2 2.6-3.2 4.8V31" />
+          <path d="M24 37.5v.01" />
+        </svg>
+      </span>
+      {t("Random")}
+    </button>
   );
 }

@@ -7,6 +7,7 @@ import { championRole } from "../i18n/content.ts";
 import { fixed, t, tKey } from "../i18n/t.ts";
 import { LOGO, PORTRAITS, TILES } from "./art.ts";
 import { CHAMPION_EMBLEMS } from "./icons.ts";
+import { RandomChampTile } from "./menuParts.tsx";
 
 export interface EndScreenProps {
   won: boolean;
@@ -127,6 +128,13 @@ export function EndScreen({
                   </button>
                 );
               })}
+              <RandomChampTile
+                current={champion}
+                onPick={(id) => {
+                  onChampion(id);
+                  setPicking(false);
+                }}
+              />
             </div>
           </div>
         ) : (

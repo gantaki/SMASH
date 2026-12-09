@@ -568,4 +568,6 @@ export const RU_UI: Readonly<Record<string, string>> = {
   Choose: "Выбрать",
   "The match is played on one of them. None picked: any arena.": "Матч пройдёт на одной из них. Ни одна не выбрана — любая арена.",
   Done: "Готово",
+  "A random champion": "Случайный чемпион",
+  Random: "Случайный",
 };
