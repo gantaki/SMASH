@@ -2351,18 +2351,6 @@ a,
   text-shadow: none;
   color: var(--gold);
 }
-/* In the portrait's place: one big question mark, tilted like a stamp, coming in as a portrait does. */
-.random-portrait {
-  height: min(78vh, 760px);
-  padding-bottom: 10vh;
-}
-.random-portrait .qmark {
-  font-size: min(56vh, 540px);
-  color: var(--gold);
-  -webkit-text-stroke-width: 14px;
-  text-shadow: 0 18px 0 var(--outline);
-  transform: rotate(8deg);
-}
 .eyebrow {
   font-size: 13px;
   font-weight: 600;

@@ -12,7 +12,7 @@ import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
 import { LangPicker } from "./LangPicker.tsx";
 import { Lobby } from "./Lobby.tsx";
-import { ArenaChip, ArenaChooser, QuestionMark, RandomChampTile, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
+import { ArenaChip, ArenaChooser, RandomChampTile, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
 import type { MenuPrefs } from "./menuPrefs.ts";
 import { NameField } from "./NameField.tsx";
 import { CloseButton, Practice } from "./Practice.tsx";
@@ -133,11 +133,6 @@ export function Menu(p: Props) {
 
       {leaving && !sheet && <img key={`out-${prev}`} className="portrait out" src={leaving} alt="" draggable={false} />}
       {portrait && !sheet && <img key={c.id} className="portrait" src={portrait} alt="" draggable={false} />}
-      {p.random && !sheet && (
-        <div key="random" className="portrait random-portrait">
-          <QuestionMark />
-        </div>
-      )}
 
       <main className="menu-main" inert={modal}>
         <section className="hero" aria-label={t("Champion")}>

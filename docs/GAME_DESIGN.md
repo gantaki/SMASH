@@ -75,7 +75,8 @@ and surfaces ([`ARENAS.md`](ARENAS.md)), fog of war and the **slam**: a strong s
 
 - **Random** is the last tile of every champion picker (the menu's, the rematch's): the champion is drawn when the match
   starts, one nobody else in it picked while there are enough, and until then nobody knows which, the player included.
-  The room, the quick match's splash and the menu show a question mark in the title font; the loading screen is where
+  The room, the quick match's splash and the picker's tile show a question mark in the title font (the portrait's
+  place in the menu stays empty); the loading screen is where
   the champion is first shown. The server draws it (as it draws the bots' champions); a match the page runs itself
   (Practice, the training range) draws it there. The pick stays random: every match draws again. The P2P rooms
   (`?p2p=1`, no server) draw it when it is picked, so there the other player sees it.
