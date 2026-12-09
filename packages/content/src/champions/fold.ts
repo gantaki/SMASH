@@ -94,14 +94,13 @@ export const fold: Champion = {
         kind: "gravityWell",
         id: "fold.pleat",
         name: "Pleat",
-        description: "For {2 s}, a fold in the air {2 m} in front of her swallows the enemy shots that fly into it. It stops no melee blow, but she has a [shield] of {30}.",
+        description: "For {2 s}, a fold in the air {2 m} in front of her swallows the enemy shots that fly into it. It stops no melee blow.",
         icon: "pleat",
         cooldown: 9.5,
         distance: 2,
         radius: 2,
         duration: 2,
-        // A fold stops no blade: what she has against a diver is a shield as long as the fold.
-        self: [{ id: "shield", duration: 2, amount: 30 }],
+        // A fold stops no blade, and gives her nothing against one (the owner's call, 9 December 2026: no shield).
         color: PAPER,
         // A pleated paper fan over the fold; the EX gives back what it swallowed as her darts (render/vfx/fold/Pleat.ts).
         vfx: { code: "fold_pleat" },
@@ -118,7 +117,7 @@ export const fold: Champion = {
       kind: "groundAoe",
       id: "fold.paperFrog",
       name: "Paper Frog",
-      description: "Marks a circle up to {9 m} away. After {0.9 s}, enemies within {2 m} of it are turned into a [frog] for {2 s}: no abilities, no attack. It ends once they have taken {20 damage}.",
+      description: "Marks a circle up to {9 m} away. After {0.9 s}, enemies within {2 m} of it become a [frog] for {2 s}: no abilities, no attack, {30%} slower. It ends once they take {20 damage}.",
       icon: "paperFrog",
       cooldown: 10,
       castTime: 0.3,
@@ -127,8 +126,9 @@ export const fold: Champion = {
       radius: 2.2,
       // Long control that breaks (the control budget's rule 2), out of a 0.9 s circle to walk out of (rule 3).
       delay: 0.9,
-      // A touch: it deals nothing. `amount` is the damage that breaks the frog.
-      onHit: { damage: 0, status: [{ id: "frog", duration: 2, amount: 20 }] },
+      // A touch: it deals nothing. `amount` is the damage that breaks the frog; `slow` how much slower it hops (the
+      // owner's call, 9 December 2026: steady, about 30%).
+      onHit: { damage: 0, status: [{ id: "frog", duration: 2, amount: 20, slow: 0.3 }] },
       color: "#3fae5a",
       // A paper frog hops to the circle; an enemy it turns is drawn as one, hopping (render/vfx/fold/Frog.ts).
       vfx: { code: "fold_frog" },

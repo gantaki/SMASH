@@ -153,6 +153,8 @@ export interface StatusState {
   fed?: number;
   /** A jinx: what the ability it fizzles costs its bearer (StatusSpec.fizzle). */
   fizzle?: { cooldown: number; silence: number };
+  /** A frog: how much slower its bearer walks (StatusSpec.slow), steady. */
+  slow?: number;
 }
 
 /** Statuses a unit is under, by id; one of each at most. Read and change them only through status.ts. */

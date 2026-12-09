@@ -5,7 +5,7 @@
 // page turns over the crease, a blade of light on its free edge and a band standing on the crease; whoever it carries
 // is out of sight on the way (his body hidden through `presence` for the 0.22 s turn: the sim has put him down already,
 // stunned). Landing: a big flash on each, flashes at the crease's ends, a wave of light rolling over the near side, a
-// burst of darts and a storm of scraps; the page lies back down and goes.
+// burst of darts and a storm of scraps; the page lies on the near side and fades out over 0.8 s.
 // The view's plain telegraph (Fx.makeFold: the shaded far side in the team colour, the arrow) stays under it.
 
 import * as THREE from "three";
@@ -13,13 +13,13 @@ import type { FoldOverAbility } from "@smash/content";
 import { reach, type MatchState, type SimEvent } from "@smash/sim";
 import { rand, TAU } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
-import { DART, Quads, dartGeo } from "./parts.ts";
-import { Flock, Sheets, UP, V, clamp01, easeIn, easeOut, seg, tail, type Paper, type Sheet } from "./engine.ts";
+import { DART, Quads, dartGeo, paperMaterials } from "./parts.ts";
+import { Flock, Sheet, UP, V, clamp01, easeIn, easeOut, seg, tail, type Paper } from "./engine.ts";
 
-/** The page's pleats: their height (m), a metre apart; the turn over the crease (s), the page lying back after it (s);
+/** The page's pleats: their height (m), a metre apart; the turn over the crease (s); its fade once it has landed (s);
  * how far in from the fold's outline its edges stay (m: the view's team-coloured outline shows round it); the height
  * its lights are drawn at, over the page (m). */
-const PAGE = { amp: 0.32, flip: 0.22, back: [0.15, 0.5] as const, fade: 0.7, inset: 0.12, over: 0.07 };
+const PAGE = { amp: 0.32, flip: 0.22, fade: 0.8, inset: 0.12, over: 0.07 };
 /** Darts circling her in the wind-up, darts thrown out where each lands, sparks off the crease (one every so many s). */
 const UB = { orbit: 8, burst: 14, spark: 0.022 };
 
@@ -32,6 +32,11 @@ interface Line {
   n: THREE.Vector3;
   h: number;
   depth: number;
+}
+/** A page: its sheet and its own two materials (it fades on its own). */
+interface Page {
+  sheet: Sheet;
+  mats: THREE.MeshStandardMaterial[];
 }
 interface Winding {
   line: Line;
@@ -51,7 +56,7 @@ interface Folding {
   burst: number | null;
   /** Who it carried over, and where each landed. */
   moved: { unit: number; to: THREE.Vector3; slam: boolean }[];
-  page: Sheet;
+  page: Page;
   acc: number;
   landed: boolean;
 }
@@ -79,20 +84,39 @@ export class FoldOver {
   private readonly darts: Flock;
   /** The lights on the page and its edge: drawn over it (it is solid, and they stand in its folds and on its edge). */
   private readonly lit: Quads;
-  private readonly pages: Sheets;
   private readonly winds = new Map<number, Winding>();
   private readonly folds = new Map<number, Folding>();
   private readonly burstDirs = Array.from({ length: UB.burst }, (_, i) => {
     const a = (i / UB.burst) * Math.PI + rand(-0.1, 0.1);
     return { side: Math.cos(a) * rand(5, 8), up: rand(3, 6), out: Math.sin(a) * rand(4, 7), r: rand(-2, 2) };
   });
+  /** Pages not in use: each has its own paper, so one can fade out while another stands. */
+  private readonly free: Page[] = [];
   /** The fold that turned over this frame: the foldMoves after its foldBurst are its. */
   private last: Folding | null = null;
 
   constructor(private readonly p: Paper) {
     this.darts = new Flock(p.kit, dartGeo, p.mats, UB.orbit + 2 + UB.burst * 2);
-    this.pages = new Sheets(p.kit, 14, 12, p.mats, 1);
+    this.free.push(this.makePage());
     this.lit = new Quads(p.kit, "seam", 8, { order: 8, depthTest: false });
+  }
+
+  private makePage(): Page {
+    const mats = paperMaterials();
+    for (const m of mats) m.transparent = true;
+    return { sheet: new Sheet(14, 12, mats), mats };
+  }
+
+  private take(): Page {
+    const pg = this.free.pop() ?? this.makePage();
+    for (const m of pg.mats) m.opacity = 1;
+    this.p.kit.group.add(pg.sheet.group);
+    return pg;
+  }
+
+  private give(pg: Page): void {
+    this.p.kit.group.remove(pg.sheet.group);
+    this.free.push(pg);
   }
 
   /** Every frame of her wind-up (k 0..1): the crease she draws, through the point she aims at. */
@@ -109,8 +133,8 @@ export class FoldOver {
   /** The crease is laid: the page comes down over its far side. */
   spawn(e: Spawn, state: MatchState): void {
     const f = state.folds.find((x) => x.id === e.id);
-    const page = this.pages.take();
-    page.group.visible = false;
+    const page = this.take();
+    page.sheet.group.visible = false;
     this.folds.set(e.id, {
       line: lineOf(e.x, e.z, e.ux, e.uz, e.nx, e.nz, e.halfLength, e.depth),
       owner: e.unit,
@@ -172,7 +196,7 @@ export class FoldOver {
       f.t += dt;
       if (f.burst != null) f.burst += dt;
       if (f.burst != null && f.burst > PAGE.flip + PAGE.fade) {
-        this.pages.give(f.page);
+        this.give(f.page);
         this.folds.delete(id);
         continue;
       }
@@ -222,12 +246,15 @@ export class FoldOver {
     const amp = before || after < 0 ? PAGE.amp * easeOut(k) : PAGE.amp * (1 - Math.min(1, after / 0.08));
     // How far round the crease the page is (0 lying on the far side, π on the near), and how much of it is out.
     const th = Math.PI * easeIn(flip);
-    const ds = before ? easeOut(seg(f.t, 0, 0.25)) : after < PAGE.back[0] ? 1 : 1 - easeIn(seg(after, PAGE.back[0], PAGE.back[1]));
-    f.page.group.visible = seen && ds > 0.002;
-    if (f.page.group.visible) {
+    const ds = before ? easeOut(seg(f.t, 0, 0.25)) : 1;
+    // Landed, it lies on the near side and fades out.
+    const alpha = after > 0 ? 1 - seg(after, 0, PAGE.fade) : 1;
+    for (const m of f.page.mats) m.opacity = alpha;
+    f.page.sheet.group.visible = seen && ds > 0.002 && alpha > 0.01;
+    if (f.page.sheet.group.visible) {
       const ca = Math.cos(th);
       const sa = Math.sin(th);
-      f.page.set((u, v, o) => {
+      f.page.sheet.set((u, v, o) => {
         const d = v * (line.depth - PAGE.inset) * ds;
         const lift = 0.035 + amp * tri1(d);
         // Along the page: toward the far side turned up by θ; its normal turned with it.
@@ -308,7 +335,7 @@ export class FoldOver {
   }
 
   clear(): void {
-    for (const f of this.folds.values()) this.pages.give(f.page);
+    for (const f of this.folds.values()) this.give(f.page);
     this.folds.clear();
     this.winds.clear();
     this.last = null;
@@ -326,7 +353,7 @@ export class FoldOver {
     this.lit.begin();
     this.lit.ax(V(0, 1, 0), V(1, 0, 0), 1, 0.3);
     this.lit.end();
-    const pg = this.pages.take();
-    pg.set((u, v, o) => o.set(u, 0.05, v));
+    const pg = this.take();
+    pg.sheet.set((u, v, o) => o.set(u, 0.05, v));
   }
 }

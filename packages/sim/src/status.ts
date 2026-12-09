@@ -75,6 +75,13 @@ export function statFactor(u: Unit, stat: StatusStat): number {
     const k = strengthOf(statusOf(u, id));
     if (k > 0) f *= way === "less" ? Math.max(0, 1 - k) : 1 + k;
   }
+  // A slow a status carries of its own, beside its amount (a frog: StatusSpec.slow), steady while it lasts.
+  if (stat === "moveSpeed") {
+    for (const id of STATUS_IDS) {
+      const s = statusOf(u, id);
+      if (s?.slow && s.time > 0) f *= Math.max(0, 1 - s.slow);
+    }
+  }
   return f;
 }
 
@@ -323,6 +330,7 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   const on = u.status[id];
   if (on && spec.drain) on.drain = spec.drain;
   if (on && spec.fizzle) on.fizzle = spec.fizzle;
+  if (on && spec.slow) on.slow = spec.slow;
   if (def.interrupts) interrupt(ctx, u, id);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration, source });
   return true;

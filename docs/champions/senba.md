@@ -19,9 +19,9 @@ arm's length: one shove, no blast around her, 185 health.
 | LMB | Paper Dart | Projectile. Through a gate it flies on from the other ring; its range keeps counting | Wind-up 0.25 s (move ×0.1), 30 m/s, 11 m, r 0.4 m, 10 dmg, cd 0.4 s |
 | RMB | Crease | A wide wave that shoves along its flight (a wall slam as any shove). Through a gate both the wave and whoever it threw pass and fly on | Wind-up 0.55 s (move ×0.3), 36 m/s, 12 m, r 0.6 m, 12 dmg + knockback 3.5 m, cd 7 s |
 | Space | Slip | Blink, *Immaterial* from the press, through the wind-up, and 0.3 s after she arrives (starting another ability ends that at once). With the Crane out within 14 m she folds to it instead, landing beside its gate on the cursor's side | Wind-up 0.3 s (move ×0.8), up to 7 m, cd 7.5 s; frames 0.3 s + 0.3 s |
-| Q | Pleat | Gravity well: a fold in the air in front of her swallows enemy shots that enter it. It stops no melee blow, so she gets a shield for as long | Instant, 2 m ahead, r 2 m, 2 s; `shield` 30 for 2 s; cd 9.5 s |
+| Q | Pleat | Gravity well: a fold in the air in front of her swallows enemy shots that enter it. It stops no melee blow, and gives her nothing against one (no shield) | Instant, 2 m ahead, r 2 m, 2 s; cd 9.5 s |
 | Shift+Q | Return to Sender (EX) | The same, and when it closes the shots it swallowed fly back out the way they came, as hers, with a fresh range from where each went in. A fan comes back as single shots | 25 energy |
-| E | Paper Frog | Delayed ground area: long control that breaks, out of a circle to walk out of (rules 2 and 3 of the control budget, "E is control" in [GAME_DESIGN.md](../GAME_DESIGN.md)). No damage. `frog`: no abilities, no attack; champions only; what a shield absorbs counts toward the damage that breaks it | Wind-up 0.3 s (move ×0.6), up to 9 m, r 2.2 m, delay 0.9 s; `frog` 2 s, broken by 20 dmg; cd 10 s |
+| E | Paper Frog | Delayed ground area: long control that breaks, out of a circle to walk out of (rules 2 and 3 of the control budget, "E is control" in [GAME_DESIGN.md](../GAME_DESIGN.md)). No damage. `frog`: no abilities, no attack, 30% slower (steady, gone with the frog); champions only; what a shield absorbs counts toward the damage that breaks it | Wind-up 0.3 s (move ×0.6), up to 9 m, r 2.2 m, delay 0.9 s; `frog` 2 s, slow 0.3, broken by 20 dmg; cd 10 s |
 | R | Crane | Companion, flies (30 HP). Flies to the cursor and hangs there: a gate opens under it and a second where Senba stood when she sent it. Killed or gone, both close. No attack | 25 energy, cd 13 s; up to 11 m at 14 m/s; hangs 5 s; rings r 1.1 m |
 | X | Fold Over | A crease across her aim, then its far side shaded. Every enemy champion within reach beyond the line is put at its mirror image across it. A mirror place inside something hard: the nearest free place and a slam on top (+10 dmg, +0.6 s stun); inside wood: a bump (+5 dmg, the fading slow, no stun). Allies, companions and the orb are not moved | 100 energy, wind-up 0.4 s (move ×0); through a point up to 6 m away, 14 m long, 6 m deep; delay 0.8 s; 30 dmg + `stun` 1 s |
 
@@ -57,7 +57,7 @@ beside takes no damage. Sent again while out, the Crane's own ring moves and her
 the 13 s cooldown outlasts the 5 s hang, so only the range's free cooldowns reach that rule.
 
 **How she is beaten**: kill the Crane (30 HP) and both gates close; walk through her gates first; stand on her at arm's
-length, where the Pleat only shields; read the shaded side of a Fold Over and walk off it.
+length, where the Pleat does nothing; read the shaded side of a Fold Over and walk off it.
 
 ## Open
 
@@ -89,7 +89,7 @@ cupped hands and sent up with the right arm, and the Fold Over's arms raised hig
 deep bow. The strikes are in `characters.ts`. The code placeholder (`buildFold` in `Units.ts`) stays as the fallback
 while the model loads.
 The view's plain telegraphs stay under her effects: the gates' rings, the frog's circle, the fold's shaded far side.
-A champion under `frog` is drawn as a large green paper frog that hops where he goes (`Frog.ts`, through the module's
+A champion under `frog` is drawn as a large green paper frog that hops, slowed, where he goes (`Frog.ts`, through the module's
 `presence`; `statusLooks.ts` lists it as drawn by hand). No sounds or voice of her own (borrowed sounds).
 
 Effects (`apps/client/src/game/render/vfx/fold/`, code, ADR 0022): paper lit as an object (her peach front, a cream
@@ -119,4 +119,5 @@ notes or rings (Trill's). Every button has its approved take (previews: `tools/v
 - Fold Over C «Гармошка», lit (`fold_over`, `FoldOver.ts`): a column of light and eight circling darts on her through
   the wind-up, the crease drawn out with a dart riding each end; a pleated page over the far side, its ridges and rim
   lit, sparks off the crease; it turns over with a blade of light on its edge, carrying who it takes out of sight for
-  the turn; the landing a big flash, a wave of light over the near side, a burst of darts and a storm of scraps.
+  the turn; the landing a big flash, a wave of light over the near side, a burst of darts and a storm of scraps; the
+  page lies on the near side and fades out over 0.8 s.
