@@ -2067,8 +2067,8 @@ export interface MatchRules {
   /** Touching a bumper kicks a unit `kick` m away; a body shoved into one bounces back `bounce` m instead of slamming. */
   bumper: { kick: number; bounce: number; duration: number };
   /**
-   * A jump pad's landing (LayoutConfig.pads): whoever it throws comes down with a shove. The enemies and the orb within
-   * `radius` of where it lands are thrown away from it by `onHit` (a strong shove, so one into something hard is a
+   * A jump pad's landing (LayoutConfig.pads): whoever it throws comes down with a blow. The enemies and the orb within
+   * `radius` of where it lands take `onHit`, thrown away from it (a strong shove, so one into something hard is a
    * slam and into something soft a bump), and crates and barrels there are sent off at `cratePush` m/s.
    */
   jumpPad: { radius: number; onHit: OnHit; cratePush: number };

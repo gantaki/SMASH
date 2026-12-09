@@ -28,10 +28,11 @@ const CLASSIC_HEDGE = { halfWidth: 1.5, halfDepth: 0.5 } as const;
  */
 const CLASSIC_FLANK = { x: 11, column: 1.2, tuck: 0.1 } as const;
 /**
- * A jump pad on each flank, this far out and this far along it: past the line, a few metres short of the wall, beside
- * the hedge on its team's side. It throws whoever steps on it over that hedge, in toward the middle, to `land`.
+ * A jump pad on each flank, this far out and this far along it: near the wall, well past the line, beside the hedge
+ * on its team's side. It throws whoever steps on it over that hedge onto the dais, to `land`: beside where the orb
+ * stands, so its landing's blow reaches the orb (rules.jumpPad).
  */
-const CLASSIC_PAD = { x: 15.5, z: 3, radius: 1, land: { x: 6.5, z: 2.5 }, airTime: 0.75 } as const;
+const CLASSIC_PAD = { x: 18.5, z: 3.5, radius: 1, land: { x: 1.8, z: 0.5 }, airTime: 0.85 } as const;
 
 /**
  * A pair of powder barrels (an explosive crate: hurt to half, it burns, then it blows up, rules.barrel), one at (x, z)
@@ -82,8 +83,8 @@ const classicPad = (s: number): JumpPadDef => ({
  *   - The middle is open: the dais (5.6 m) and nothing on it or near it.
  *   - A line across each flank, 11 m out: a stone column with a hedge against it on either side. The hedges are
  *     hard (a stone planter: a slam) and hide what is behind them, but shots go through their leaves.
- *   - A jump pad on each flank past its line, beside the hedge on its team's side: over the hedge and in toward the
- *     middle; where it comes down it shoves everyone round it away.
+ *   - A jump pad on each flank near the wall, beside the hedge on its team's side: over the hedge onto the dais,
+ *     beside the orb; where it comes down it strikes and shoves everyone round it away, the orb too.
  *   - A wall across each diagonal, a shard behind it: on the health diagonal a whole wall, 7 m; on the energy one a
  *     breached wall, two pieces with a 2 m gap, so the shard behind it is seen and contested.
  *   - A low wooden barrier before each spawn; four crates on the flanks and against the wall.

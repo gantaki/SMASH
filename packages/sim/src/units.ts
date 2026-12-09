@@ -114,8 +114,8 @@ function keepInSpawnZone(ctx: Ctx, u: ChampionUnit): void {
 }
 
 /**
- * Down off a jump pad (rules.jumpPad): the enemies and the orb close by are shoved away from where it lands, a slam or
- * a bump if something stops them, and the crates and barrels there sent off. No damage.
+ * Down off a jump pad (rules.jumpPad): the enemies and the orb close by are struck and shoved away from where it lands,
+ * a slam or a bump if something stops them, and the crates and barrels there sent off.
  */
 function padLanding(ctx: Ctx, u: ChampionUnit): void {
   const { radius, onHit, cratePush } = rules.jumpPad;

@@ -141,9 +141,11 @@ paints them on the floor's tiles (a patch paints every tile whose centre it cove
   the pair's light), as wide as the ring is across, its face to the camera and its top leaned back 25°; the ring
   itself is not drawn. A passage flashes both ovals for half a second and bends them where it crossed.
 - **Jump pad**: a champion that steps on it is thrown to a fixed spot (the arrow on the plate points there; nothing
-  marks the floor where it lands), as a leap. It comes down with a **shove**: enemies and the orb within **2 m** are
-  thrown **2.5 m** away from it (a strong shove: one stopped by something hard is a slam, by something soft a bump),
-  crates and barrels there are sent off; no damage (`rules.jumpPad`). On the lab and the Stone Arena.
+  marks the floor where it lands), as a leap. It comes down with a **blow**: enemies and the orb within **2.5 m** take
+  **10 damage** and are thrown **3 m** away from it (a strong shove: one stopped by something hard is a slam, by
+  something soft a bump), crates and barrels there are sent off (`rules.jumpPad`); the floor cracks under it (held
+  1.5 s, gone over 1.5 s). Drawn as a round plate of dressed stone in a bronze rim, a bronze arrow on its sunk face.
+  On the lab and the Stone Arena.
 - **Rift**: a crack in the floor on a clock for the whole round: **dormant 4 s → sparks 1.5 s → eruption 0.9 s**. While
   it erupts, whoever stands on it takes **8 damage every 0.3 s** and a 30% slow for 0.6 s; leaping or flying over it
   is safe. Rifts hit both teams and companions, and nobody is credited (`rules.rifts`). The Forge is built on them.
@@ -184,9 +186,9 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
               ╱   e ┃          ═    c         ╲          H  hedge (hard, tall: hides, slams, shots pass)
             ╱     ┃                      ▌ h    ╲           against each side of a flank's column
            │  c                       ▌          │       ▌  whole concrete wall, 7 m (health side)
-          │      H             ← ·       H   O c   │     ┃  breached wall: two pieces, a 2 m gap (energy side)
-          │      ●        ( orb )        ●         │     ●  stone column, one on each flank, 11 m out
-          │  c O H       · →             H         │     O  jump pad, past the line; · where it lands
+          │      H                       H     O c │     ┃  breached wall: two pieces, a 2 m gap (energy side)
+          │      ●       ·( orb )·       ●         │     ●  stone column, one on each flank, 11 m out
+          │c O   H                       H         │     O  jump pad, by the wall; · where it lands
            │          ▌                       c  │     c  crate; h e  shards, a step behind the diagonal walls
             ╲    h ▌                      ┃     ╱
               ╲______ c    ═          ┃ e ____╱
@@ -199,10 +201,10 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
 - **A line across each flank**, 11 m out: a stone column with a hedge (3 m) against it on either side, a whole line
   8.4 m long with no gap. Its hedges hide what is behind them and slam like the column, but shots go through them:
   the line cuts sight and the walk, never the fire.
-- **A jump pad on each flank**, 15.5 m out and 3 m along it, beside the hedge on its team's side: it throws whoever
-  steps on it over that hedge, in toward the middle (6.5 m out, beside the dais) in 0.75 s, and the landing shoves
-  whoever is there. A way into the middle over a line that can only be walked round, and a shove that can slam an
-  enemy into the hedge behind him.
+- **A jump pad on each flank**, 18.5 m out and 3.5 m along it, by the wall beside the hedge on its team's side: it
+  throws whoever steps on it over that hedge onto the dais, beside the orb (1.9 m from the middle), in 0.85 s, and
+  the landing's blow (10 damage, a 3 m shove, 2.5 m round) reaches the orb where it stands: a way to the orb from
+  the flank, over a line that can only be walked round.
 - **A wall across each diagonal** (16.8 m out), a shard a step behind it: on the health diagonal a whole wall of 7 m,
   on the energy one a **breached wall**, two pieces with a 2 m gap, so its shard is seen and fought over.
 - A low wooden barrier 9 m before each spawn; four crates, one beside each spawn and one on each flank against the

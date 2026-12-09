@@ -121,9 +121,9 @@ export const rules: MatchRules = {
     crateHit: BUMP,
   },
   bumper: { kick: 2.2, bounce: 4.5, duration: 0.22 },
-  // A jump pad's landing clears room to stand: 2 m round, and a shove a little past `light`, so a body knocked into
-  // a column, a wall or the hedge it was flown over is slammed. No damage: the pad is the arena's, not a blow of a kit.
-  jumpPad: { radius: 2, onHit: { damage: 0, knockback: { distance: 2.5, duration: 0.2 } }, cratePush: 6 },
+  // A jump pad's landing is a blow: 2.5 m round, 10 damage and a strong shove, so a body knocked into something hard
+  // is slammed. The Stone Arena's pads come down beside the orb: the blow hurts it and sends it off.
+  jumpPad: { radius: 2.5, onHit: { damage: 10, knockback: { distance: 3, duration: 0.22 } }, cratePush: 7 },
   // A shove pops and settles (Battlerite's knockback curve: slope 2.5 at the start, 0 at the end) rather than sliding
   // at one speed.
   shove: { launch: 2.5 },

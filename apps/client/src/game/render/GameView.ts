@@ -80,6 +80,7 @@ import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./scr
 import { HEDGE_HEIGHT } from "./Hedge.ts";
 import { STAKE_TOP } from "./StakeModel.ts";
 import { FrenzySight } from "./FrenzySight.ts";
+import { groundCrack } from "./vfx/groundCrack.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
@@ -98,6 +99,11 @@ const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
+/** The ring a jump pad's landing throws out: the dust's own tone, not a side's colour. */
+const DUST_RING = 0xe8cf9a;
+/** The cracks a jump pad's landing leaves, and a powder barrel's blast: this much of the reach of each (groundCrack.ts). */
+const PAD_CRACK = 0.9;
+const BLAST_CRACK = 0.75;
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
 /** Leaves knocked off a hedge. */
@@ -2487,15 +2493,17 @@ export class GameView {
           break;
         }
         case "pad":
-          fx.wave(e.x, e.z, 1.5, 0x3f9fd8, 0.3, true);
-          p.emit(e.x, 0.3, e.z, { n: 26, spd: 2, vy: 5, col: rgb("#d5efff"), col2: rgb("#3f9fd8"), life: 0.5, size: 0.45, jit: 0.6 });
+          fx.wave(e.x, e.z, 1.5, DUST_RING, 0.3, true);
+          p.emit(e.x, 0.3, e.z, { n: 22, spd: 2, vy: 5, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, jit: 0.6 });
           this.sound("leap", e.x, e.z);
           break;
         case "padLand":
-          // Down off a jump pad: its shove all round, in the pad's blue, and the dust it raises.
-          fx.wave(e.x, e.z, e.radius, 0x3f9fd8, 0.35, true);
-          p.emit(e.x, 0.3, e.z, { n: 18, spd: 3, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
-          this.sound("ground_slam", e.x, e.z, 0.6);
+          // Down off a jump pad: its shove all round, the dust it raises and the floor cracked under it.
+          fx.wave(e.x, e.z, e.radius, DUST_RING, 0.35, true);
+          p.emit(e.x, 0.3, e.z, { n: 26, spd: 4, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.45, size: 0.5, jit: 0.5 });
+          groundCrack(fx.kit, e.x, e.z, e.radius * PAD_CRACK, "ring");
+          this.shakeAt(e.x, e.z, 0.4);
+          this.sound("ground_slam", e.x, e.z, 0.7);
           break;
         case "barrelLit":
           p.emit(e.x, 1.2, e.z, { n: 16, spd: 2, vy: 2, col: rgb("#ffe08a"), col2: rgb("#ff5a1f"), life: 0.4, size: 0.35 });
@@ -2585,6 +2593,7 @@ export class GameView {
         }
         case "explosion":
           fx.boom(e.x, e.z, e.radius, [rgb("#ffd36b"), rgb("#c0392b")], 0xff7a2b);
+          groundCrack(fx.kit, e.x, e.z, e.radius * BLAST_CRACK, "burst");
           p.emit(e.x, 0.8, e.z, { n: 80, spd: 10, up: 1, vy: 2.5, col: rgb("#ffd36b"), col2: rgb("#5a1a0a"), life: 0.9, size: 0.7, drag: 1.5, grav: 6, jit: 1 });
           this.shakeAt(e.x, e.z, 0.8);
           this.sound("fire_explosion", e.x, e.z);

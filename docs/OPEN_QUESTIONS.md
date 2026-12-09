@@ -124,8 +124,8 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
   pad's landing) and at its diagonal walls. Is something hard within reach often enough there, and too often on the
   Forge (a pillar at the end of each trough)?
 - **The Stone Arena's flank lines** are whole (no gap) and shots go through their hedges: does a fight across one
-  read (who is behind it is hidden, his shots are not), and is the jump pad over it a way in or a trap (its landing
-  is not marked, its shove can slam)?
+  read (who is behind it is hidden, his shots are not), and is the jump pad over it, onto the orb with a
+  blow, a way in or a trap (its landing is not marked)?
 - **Wood barriers** break at 60 HP ([ADR 0016](adr/0016-wood-breaks.md)): is that six basic attacks too many or too
   few, do they go in the first exchange every round, and should a slam into one (20) be what opens it?
 - **Crates are ammunition that runs out** (40 HP, no respawn, four to six an arena): more crates, or a crate drop

@@ -1102,7 +1102,7 @@ describe("arena", () => {
     }
   });
 
-  it("has a jump pad on each flank past its line, throwing over a hedge of it, in toward the middle, to a clear spot", () => {
+  it("has a jump pad on each flank past its line, throwing over a hedge of it onto the dais, beside the orb", () => {
     const column = classic.obstacles.find((o) => o.kind === "stone");
     expect(column).toBeDefined();
     const lineX = Math.abs(column!.x);
@@ -1123,7 +1123,12 @@ describe("arena", () => {
         const reach = "radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth);
         expect(Math.hypot(o.x - pad.to.x, o.z - pad.to.z) - reach, `${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(rules.jumpPad.radius);
       }
-      expect(Math.hypot(pad.to.x, pad.to.z)).toBeGreaterThan(classic.orbDais!);
+      // On the dais beside the orb, never on it: the landing's blow reaches the orb where it stands.
+      const fromOrb = Math.hypot(pad.to.x, pad.to.z);
+      const widest = Math.max(...playableChampions.map((c) => c.stats.radius));
+      expect(fromOrb).toBeLessThan(classic.orbDais!);
+      expect(fromOrb).toBeGreaterThan(arena.orb.radius + widest);
+      expect(fromOrb).toBeLessThan(rules.jumpPad.radius + arena.orb.radius * rules.areaBodyFactor);
       // Clear of the pad: whoever steps on it is not put down on anything.
       for (const o of classic.obstacles) {
         const reach = "radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth);

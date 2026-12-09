@@ -464,8 +464,9 @@ describe("the Stone Arena's hedges", () => {
 
 describe("the Stone Arena's jump pads", () => {
   const pad = arenas.classic.pads.find((p) => p.x > 0)!;
+  const { onHit, radius } = rules.jumpPad;
 
-  it("throws whoever steps on it over the flank's hedge, in toward the middle", () => {
+  it("throws whoever steps on it over the flank's hedge onto the dais", () => {
     const s = scene("grakk");
     place(s.b, -15, -12);
     place(s.a, pad.x, pad.z);
@@ -473,36 +474,46 @@ describe("the Stone Arena's jump pads", () => {
     expect(of(ev, "pad")).toHaveLength(1);
     expect(of(ev, "padLand")).toHaveLength(1);
     expect(Math.hypot(s.a.x - pad.to.x, s.a.z - pad.to.z)).toBeLessThan(0.5);
+    expect(Math.hypot(s.a.x, s.a.z)).toBeLessThan(arenas.classic.orbDais!);
   });
 
-  it("comes down with a shove: an enemy close by is thrown away, slammed into the hedge behind it, and crates are sent off", () => {
+  it("comes down with a blow: the orb beside it is hurt and sent off, an enemy close by struck and thrown, crates sent off", () => {
     const s = scene("grakk");
-    // Pyra 1.8 m past the landing spot, toward the hedge (its face 2 m beyond her); a crate on the other side.
-    place(s.b, pad.to.x + 1.8, pad.to.z);
+    orbOut(s.state);
+    const orb = s.state.orb;
+    // Pyra past the landing spot, away from the orb; a crate on the other side of it.
+    place(s.b, pad.to.x + 1.5, pad.to.z + 1);
     const crate = s.state.obstacles.find((o) => o.kind === "crate" && !o.explosive)!;
-    crate.x = pad.to.x - 1.5;
-    crate.z = pad.to.z;
+    crate.x = pad.to.x;
+    crate.z = pad.to.z - 1.8;
     const hp = s.b.hp;
+    const from = { x: s.b.x, z: s.b.z };
     place(s.a, pad.x, pad.z);
     let ev = s.run(pad.airTime - 0.05);
     expect(of(ev, "padLand")).toHaveLength(0);
-    ev = s.run(0.4);
+    ev = s.run(0.5);
     expect(of(ev, "padLand")).toHaveLength(1);
-    const hedge = s.state.obstacles.find((o) => o.kind === "hedge" && o.x > 0 && o.z > 0)!;
-    expect(of(ev, "slam").some((e) => e.unit === s.b.id && e.into.kind === "obstacle" && e.into.id === hedge.id)).toBe(true);
-    // The pad does no damage: only the slam's.
-    expect(hp - s.b.hp).toBe(rules.slam.damage);
-    expect(crate.vx).toBeLessThan(0);
+    expect(hp - s.b.hp).toBe(onHit.damage);
+    // Thrown its distance away from where the pad set Grakk down.
+    const away = { x: from.x - pad.to.x, z: from.z - pad.to.z };
+    const moved = ((s.b.x - from.x) * away.x + (s.b.z - from.z) * away.z) / Math.hypot(away.x, away.z);
+    expect(moved).toBeCloseTo(onHit.knockback!.distance, 0);
+    expect(orb.maxHp - orb.hp).toBe(onHit.damage);
+    // The orb is sent the other way: from the landing spot toward the middle and past it.
+    expect(orb.x * pad.to.x + orb.z * pad.to.z).toBeLessThan(0);
+    expect(crate.vz).toBeLessThan(0);
   });
 
-  it("shoves nobody of its own side, and nobody further than its reach", () => {
+  it("strikes nobody of its own side, and nobody further than its reach", () => {
     const s = scene("grakk");
-    place(s.b, pad.to.x - rules.jumpPad.radius - 1.5, pad.to.z);
+    place(s.b, pad.to.x + radius + 1.5, pad.to.z + 1);
     const at = { x: s.b.x, z: s.b.z };
+    const hp = s.b.hp;
     place(s.a, pad.x, pad.z);
     const ev = s.run(pad.airTime + 0.3);
     expect(of(ev, "padLand")).toHaveLength(1);
     expect(s.b.forced).toBeFalsy();
+    expect(s.b.hp).toBe(hp);
     expect(Math.hypot(s.b.x - at.x, s.b.z - at.z)).toBeLessThan(0.01);
   });
 });

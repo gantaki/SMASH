@@ -18,15 +18,8 @@ interface Pair {
   ends: [PortalGate, PortalGate];
 }
 
-const PAD = 0x3f9fd8;
-
-/** A toon material with a glow, in the arena's inked look (ART_STYLE §8). */
-function glowing(color: THREE.ColorRepresentation, emissive: THREE.ColorRepresentation, intensity: number): THREE.MeshToonMaterial {
-  const m = toon(color);
-  m.emissive.set(emissive);
-  m.emissiveIntensity = intensity;
-  return m;
-}
+/** A jump pad's tones: sandstone, a sunk face a shade darker, bronze, and the faint warm line round its face. */
+const PAD = { stone: 0xcbbb9c, face: 0x8e7f68, rim: 0x9a7440, line: 0xf0d79a } as const;
 
 export class LabView {
   readonly group = new THREE.Group();
@@ -65,20 +58,27 @@ export class LabView {
     for (const pad of layout.pads) {
       const g = new THREE.Group();
       g.position.set(pad.x, 0, pad.z);
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(pad.radius, pad.radius * 1.1, 0.16, 28), glowing(0x9fd6f5, 0x2a7fb8, 0.6));
+      const r = pad.radius;
+      // A round plate of dressed stone, as quiet as the paving it is set in, in a bronze rim; a darker sunk face
+      // with a bronze arrow carved toward where it throws. No glow of its own but a faint warm line round the face.
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.08, r * 1.14, 0.12, 32), toon(PAD.rim));
+      rim.position.y = 0.06;
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 0.16, 32), toon(PAD.stone));
       plate.position.y = 0.08;
-      const glow = new THREE.Mesh(G.band, basic(PAD, 0.9));
-      glow.scale.setScalar(pad.radius * 0.85);
-      glow.position.y = 0.17;
-      // An arrow on the plate toward the landing spot.
-      const arrowMat = basic(0x0d3a5c, 0.95);
+      const face = new THREE.Mesh(G.circle, basic(PAD.face, 1));
+      face.scale.setScalar(r * 0.74);
+      face.position.y = 0.165;
+      const line = new THREE.Mesh(G.ring, basic(PAD.line, 0.4));
+      line.scale.setScalar(r * 0.78);
+      line.position.y = 0.168;
+      const arrowMat = basic(PAD.rim, 1);
       arrowMat.side = THREE.DoubleSide;
       const arrow = new THREE.Mesh(G.arrow, arrowMat);
-      arrow.scale.setScalar(pad.radius * 0.7);
-      arrow.position.y = 0.18;
+      arrow.scale.setScalar(r * 0.55);
+      arrow.position.y = 0.17;
       arrow.rotation.y = Math.atan2(pad.to.x - pad.x, pad.to.z - pad.z);
-      g.add(plate, glow, arrow);
-      this.pulses.push(glow);
+      g.add(rim, plate, face, line, arrow);
+      this.pulses.push(line);
       set.add(g);
     }
   }
@@ -92,7 +92,8 @@ export class LabView {
     }
     if (!any) return;
     for (const pair of this.pairs.get(on) ?? []) for (const e of pair.ends) e.update(time, dt, this.particles);
-    this.pulses.forEach((m, i) => (m.material.opacity = 0.55 + 0.35 * Math.sin(time * 4 + i)));
+    // A slow breath, never a flicker (VFX_GUIDE §0).
+    this.pulses.forEach((m, i) => (m.material.opacity = 0.3 + 0.15 * Math.sin(time * 1.6 + i)));
   }
 
   /**
