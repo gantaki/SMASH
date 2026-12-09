@@ -2,7 +2,7 @@
 // bright at its seams and rim, a soft light going slowly round it, a ring at his feet as it goes up. It is a whole dome:
 // the sim's counter catches a direct hit from any side. When a hit is caught, every plate flares, the ward bursts in a
 // ring of gold and sparks, and a gold cut flies to the attacker, a flare and sparks where it arrives (the Spine answer
-// and the stun follow). His empowered Cleave then shows on his hand (Cleave.ts).
+// and the stun follow).
 
 import * as THREE from "three";
 import type { RGB } from "../../gfx.ts";

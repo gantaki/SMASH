@@ -4,7 +4,7 @@
 import type { CodeHook } from "../codeEffects.ts";
 
 export const GRAKK_CODES = {
-  /** A crescent of gold on the floor along each chop; empowered: hotter, a crack, gold dripping from his hand (Cleave.ts). */
+  /** A crescent of gold on the floor along each chop (Cleave.ts). */
   grakk_cleave: { on: ["kit"], module: "grakk/Cleave.ts" },
   /** A streak of gold air behind the spinning axe, sparks off its edge; Hooked Axe's chain of gold hauled taut (AxeThrow.ts). */
   grakk_axe: { on: ["kit"], module: "grakk/AxeThrow.ts" },

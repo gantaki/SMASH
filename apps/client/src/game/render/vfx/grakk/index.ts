@@ -88,7 +88,7 @@ export const grakkFx: ChampionFxFactory = (kit) => {
           const dx = e.aimX - e.x;
           const dz = e.aimZ - e.z;
           const d = Math.hypot(dx, dz) || 1;
-          if (is(a, "grakk_cleave")) cleave.chop(e.x, e.z, dx / d, dz / d, a.range, a.halfAngleDeg * DEG, e.empowered, col, hex);
+          if (is(a, "grakk_cleave")) cleave.chop(e.x, e.z, dx / d, dz / d, a.range, a.halfAngleDeg * DEG, col, hex);
           else if (is(a, "grakk_bash")) bash.blow(e.x, e.z, dx / d, dz / d, a.range, a.halfAngleDeg * DEG, a.color, col, hex);
           return;
         }
@@ -197,10 +197,6 @@ export const grakkFx: ChampionFxFactory = (kit) => {
         const hidden = c.hidden.has(u.id);
         const p = c.pos(u);
         if (u.kind === "champion") {
-          if (!hidden && hasStatus(u, "empowered") && kitHas(u.champion, "grakk_cleave")) {
-            const { col, hex } = c.palette(u.id);
-            cleave.empowered(p.x, p.z, u.face, col, hex, dt);
-          }
           if (u.leap && !u.leap.pad) {
             const a = abilityOf(u, u.leap.slot);
             if (a?.kind === "leap" && is(a, "grakk_leap")) {
@@ -258,9 +254,7 @@ export const grakkFx: ChampionFxFactory = (kit) => {
       ];
       const hex = "#ffc93c";
       const dt = 0.3;
-      cleave.chop(0, 0, 0, 1, 3.2, 0.44, false, col, hex);
-      cleave.chop(0, 0, 0, 1, 3.2, 0.44, true, col, hex);
-      cleave.empowered(0, 0, 0, col, hex, dt);
+      cleave.chop(0, 0, 0, 1, 3.2, 0.44, col, hex);
       axe.fly(1, 0, 0, 2, 0, 1, col, hex, 0, dt);
       axe.hit(1, 0, 4, col, hex);
       axe.hook(0, 2, 0.22, col, hex);

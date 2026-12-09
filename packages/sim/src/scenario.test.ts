@@ -796,7 +796,7 @@ describe("melee and control", () => {
     expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(rules.slam.stun);
   });
 
-  it("Counter negates the hit, stuns the attacker and empowers the next Cleave", () => {
+  it("Counter negates the hit and stuns the attacker, and empowers nothing", () => {
     const s = scene("grakk", "pyra");
     place(s.a, 5, 10);
     place(s.b, 5, 4);
@@ -806,7 +806,7 @@ describe("melee and control", () => {
     expect(of(ev, "counter")).toHaveLength(1);
     expect(s.a.hp).toBe(s.a.maxHp);
     expect(statusTime(s.b, "stun")).toBeGreaterThan(0);
-    expect(statusTime(s.a, "empowered")).toBeGreaterThan(0);
+    expect(statusTime(s.a, "empowered")).toBe(0);
   });
 
   it("Meteor explodes after its delay and stuns", () => {

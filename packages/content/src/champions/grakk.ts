@@ -23,20 +23,19 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.cleave",
       name: "Cleave",
-      description: "After a {0.3 s} wind-up, an axe chop straight ahead: {13 damage}, and *Axe Throw* is back {0.5 s} sooner. Empowered after *Counter*: {22 damage} and a {50%} [slow] for {1.5 s}.",
+      description: "After a {0.3 s} wind-up, an axe chop straight ahead: {12 damage}, and *Axe Throw* is back {0.5 s} sooner.",
       icon: "cleave",
-      // A chop every 0.65 s: wind-up 0.3 + cooldown 0.35.
-      cooldown: 0.35,
+      // A chop every 0.7 s: wind-up 0.3 + cooldown 0.4.
+      cooldown: 0.4,
       castTime: 0.3,
       castMoveMultiplier: 0.8,
       // A chop, not a sweep: a narrow wedge (was ±60°, 2.9 m).
       range: 3,
       halfAngleDeg: 25,
       // Every chop that lands brings the axe back sooner (Battlerite's Bakko): staying on a foe is how he throws again.
-      onHit: { damage: 13, cutsCooldown: AXE_SOONER },
-      empoweredOnHit: { damage: 22, status: [{ id: "slow", duration: 1.5, amount: 0.5 }], cutsCooldown: AXE_SOONER },
+      onHit: { damage: 12, cutsCooldown: AXE_SOONER },
       color: GOLD,
-      // Spine slash and hit; in code a crescent on the floor and, while empowered, gold dripping from his hand.
+      // Spine slash and hit; in code a crescent on the floor.
       vfx: { fire: "grakk_cleave_slash", hit: "grakk_cleave_hit", code: "grakk_cleave" },
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },
@@ -47,7 +46,7 @@ export const grakk: Champion = {
         name: "Axe Throw",
         description: "Throws his axe ({11 m}): {12 damage} and a fading {60%} [slow] for {1.5 s}. The *Hound*, if it is on the field, goes for whoever the axe hits.",
         icon: "axethrow",
-        cooldown: 6,
+        cooldown: 7,
         castTime: 0.45,
         castMoveMultiplier: 0.4,
         speed: 34,
@@ -78,12 +77,12 @@ export const grakk: Champion = {
       // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
       immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Leap",
-      description: "Leaps up to {8 m}, *Immaterial* in the air. The landing hits every enemy within {2.5 m}: {14 damage} and a {40%} [slow] for {1.5 s}.",
+      description: "Leaps up to {8 m}, *Immaterial* in the air. The landing hits every enemy within {2.5 m}: {12 damage} and a {40%} [slow] for {1.5 s}.",
       icon: "leap",
       cooldown: 8,
       maxRange: 8,
       duration: 0.55,
-      landing: { radius: 2.4, onHit: { damage: 14, status: [{ id: "slow", duration: 1.5, amount: 0.4 }] }, cratePush: 8 },
+      landing: { radius: 2.4, onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4 }] }, cratePush: 8 },
       color: GOLD,
       // Spine landing; in code the flow of air along the arc and the cracks, dust and smoke where he lands.
       vfx: { hit: "grakk_leap_land", code: "grakk_leap" },
@@ -93,14 +92,15 @@ export const grakk: Champion = {
       kind: "counter",
       id: "grakk.counter",
       name: "Counter",
-      description: "A [counter] stance for {1 s}. The next direct hit is blocked: an attacker within {8 m} takes {12 damage} and [stun] for {0.75 s}, and the *Hound* goes for it; *Cleave* is [empowered] for {3 s}.",
+      description: "A [counter] stance for {1 s}. The next direct hit is blocked: an attacker within {8 m} takes {12 damage} and [stun] for {0.75 s}, and the *Hound* goes for it.",
       icon: "counter",
       cooldown: 9.5,
       duration: 1,
       moveMultiplier: 0.8,
       punishRange: 8,
       punish: { damage: 12, status: [{ id: "stun", duration: 0.75 }] },
-      empowerDuration: 3,
+      // Nothing to empower: the punish and the Hound are the answer.
+      empowerDuration: 0,
       sendsCompanion: true,
       color: GOLD,
       // Spine stance and answer; in code the ward of gold plates, its burst and the cut to the attacker.
@@ -117,7 +117,7 @@ export const grakk: Champion = {
       castTime: 0.25,
       castMoveMultiplier: 0.6,
       range: 3,
-      halfAngleDeg: 25,
+      halfAngleDeg: 35,
       // Back from the cut (ADR 0021) without the 0.5 s stun of its own: the Hound's pin and Counter's punish hold already.
       onHit: { damage: 12, knockback: { distance: 3, duration: 0.25 } },
       cratePush: 12,
@@ -130,7 +130,7 @@ export const grakk: Champion = {
       kind: "companionCommand",
       id: "grakk.hound",
       name: "Hound",
-      description: "Runs to the point ({11 m}) and pounces on the nearest enemy within {5 m}: {8 damage}, [root] for {1 s}, [revealed] for {4 s}. Then bites, {7 damage} a second for {4 s}.",
+      description: "Runs to the point ({10 m}) and pounces on the nearest enemy within {5 m}: {5 damage}, [root] for {1 s}, [revealed] for {4 s}. Then bites, {5 damage} a second for {4 s}.",
       icon: "paw",
       cooldown: 11,
       energyCost: 25,
