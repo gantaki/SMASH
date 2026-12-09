@@ -1,7 +1,8 @@
-// A clipped hedge, as the Stone Arena's garden draws it (arenaLook.ts, ART_STYLE §8): a planter of the walls' own
-// masonry with a lit coping, and in it a hedge of box clipped square, its top edges cut back so the clipped shoulders
-// read from the game camera. Cover that hides like a wall and gives like wood (OBSTACLES `hedge`): it looks
-// like neither a wall nor a barrier, and it is lower than a wall, so a glance tells the two apart.
+// A clipped hedge, as the Stone Arena's garden draws it (arenaLook.ts, ART_STYLE §8): a waist-high planter of the
+// walls' own masonry with a lit coping, and in it a hedge of box clipped square, its top edges cut back so the clipped
+// shoulders read from the game camera. Cover that hides like a wall, slams like one (the stone is what a body meets) and
+// lets shots through its leaves (OBSTACLES `hedge`): the planter comes up to where a shot flies, so what stops a body
+// and what a shot passes are both seen. It looks like neither a wall nor a barrier, and it is lower than a wall.
 // The hedge is built along x, `width` long and `depth` thick, standing on y = 0.
 
 import * as THREE from "three";
@@ -11,8 +12,11 @@ import { toon } from "./toon.ts";
 
 /** From the floor to the hedge's clipped top: a head taller than a champion, a step lower than a wall. */
 export const HEDGE_HEIGHT = 2.5;
-/** The planter: this tall, standing this far out of the hedge's footprint each way, its coping this thick. */
-const PLANTER = { height: 0.5, out: 0.06, coping: 0.12 } as const;
+/**
+ * The planter: this tall (its coping just under a shot's flight, about 1.15 m: the shot is seen go through the leaves
+ * over the stone), standing this far out of the hedge's footprint each way, its coping this thick.
+ */
+const PLANTER = { height: 0.85, out: 0.06, coping: 0.12 } as const;
 /** The hedge stands this far in from its footprint: the planter's lip shows round it. */
 const HEDGE_INSET = 0.08;
 /** The clipped shoulders: the top edges cut back this far, so the hedge reads as clipped and not as a box. */

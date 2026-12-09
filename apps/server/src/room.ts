@@ -63,6 +63,7 @@ export class Room {
   difficulty: BotDifficulty = "normal";
   matchId = 0;
   playing = false;
+  private decided = false;
   /** Players whose connection dropped, and when (on the server's clock, ms) their seat stops being held (ADR 0055). */
   private readonly awayUntil = new Map<PlayerId, number>();
   /** Who played the last match: against bots, whoever sat down since comes along with its rematch. */
@@ -86,6 +87,7 @@ export class Room {
       }),
       matchId: this.matchId,
       playing: this.playing,
+      ...(this.decided ? { decided: true } : {}),
     };
   }
 
@@ -149,7 +151,7 @@ export class Room {
     else {
       this.awayUntil.set(id, until);
       // Nobody starts a match with a player who is not there.
-      for (const p of this.players) p.ready = p.rematch = false;
+      if (this.player(id)?.team !== null) for (const p of this.players) p.ready = p.rematch = false;
     }
   }
 
@@ -274,6 +276,7 @@ export class Room {
     const botChampions = pickBots(champions.filter((c): c is ChampionId => c !== null), bots.length, random);
     bots.forEach((slot, i) => (champions[slot] = botChampions[i]!));
     this.matchId++;
+    this.decided = false;
     this.playing = true;
     this.lastSeats = new Set(slots.keys());
     for (const p of this.players) p.ready = p.rematch = false;
@@ -284,8 +287,9 @@ export class Room {
   }
 
   /** The match ended (or was stopped): the room waits for a rematch. */
-  endMatch(): void {
+  endMatch(decided = true): void {
     this.playing = false;
+    this.decided = decided;
     for (const p of this.players) p.ready = p.rematch = false;
   }
 

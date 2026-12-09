@@ -93,7 +93,7 @@ const BARREL_FLASH = 0xff5a1f;
  * inside the obstacle's radius, as a crate is drawn; and how much of BARREL_FLASH its texture takes when lit (the
  * plain drum takes it whole), so the flashing barrel still shows its staves.
  */
-const BARREL_MODEL = { height: 1.6, waist: 0.8, flash: 0.3 };
+const BARREL_MODEL = { height: 1.7, waist: 0.8, flash: 0.3 };
 /** Its blast on the floor while it burns: no side's colour (the barrel takes none), the fire's. */
 const BARREL_BLAST = { color: 0xff7a2b, base: 0.12, fill: 0.35, edge: 0.9 };
 /** A lit powder barrel's fuse: fire-coloured in every arena, whatever its braziers burn. */

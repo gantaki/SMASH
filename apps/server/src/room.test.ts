@@ -148,6 +148,9 @@ describe("rooms", () => {
     const room = r.create("a", "A", "pyra", { format: { size: 2, vs: "players" } });
     room.setReady("a", true);
     r.join(room.code, "s", "S", "lune");
+    room.setAway("s", 30_000);
+    expect(room.state().players[0]!.ready).toBe(true);
+    room.setAway("s", null);
     r.leave("s");
     expect(room.state().players[0]!.ready).toBe(true);
     sit(r, room, "b", "grakk", 0);
@@ -229,6 +232,18 @@ describe("rooms", () => {
     expect(room.setTeam("c", 1)).toBe("ok");
     expect(room.setRematch("a", true)).toBe(false);
     expect(room.setReady("c", true)).toBe(true);
+  });
+
+  it("keeps both rematch votes available when a spectator drops", () => {
+    const r = registry();
+    const room = r.create("a", "Alice", "pyra", DUEL);
+    sit(r, room, "b", "grakk", 1);
+    r.join(room.code, "s", "Spectator", "lune");
+    room.startMatch(random, 1);
+    room.endMatch();
+    room.setRematch("a", true);
+    room.setAway("s", 30_000);
+    expect(room.setRematch("b", true)).toBe(true);
   });
 
   it("against bots, bring a player seated since the last match along with the rematch of those who played it", () => {

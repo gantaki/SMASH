@@ -90,7 +90,7 @@ export function foldEvents(state: MatchState, events: readonly SimEvent[]): void
         const team = teamOf(state, e.target);
         if (e.absorbed > 0) {
           const giver = player(stats.shield[e.target] ?? -1);
-          if (giver && teamOf(state, giver.unit) === team) giver.protection += e.absorbed;
+          if (giver && teamOf(state, giver.unit) === team) giver.protection += e.absorbed - (e.bubbleAbsorbed ?? 0);
         }
         if (e.reduced > 0) {
           // A guard is credited to whoever gave it; a reduction without one is the champion's own stance.

@@ -127,7 +127,7 @@ export class ServerMatch {
     if (seat.state === "reloading") {
       // Back in the fight, paused for it: snapshots from a full one, and its own go.
       seat.state = "on";
-      seat.stream = new SnapshotStream(this.config.matchId);
+      seat.stream.requestFull();
       if (this.phase === "running") seat.link.sendGo(this.config.matchId);
       this.updateHold(seat.link);
     }
@@ -152,6 +152,7 @@ export class ServerMatch {
     if (!seat) return true;
     seat.link = link;
     seat.stream = new SnapshotStream(this.config.matchId);
+    seat.stream.requestFull();
     if (matchId === this.config.matchId) {
       seat.state = "on";
       if (this.phase === "running") link.sendGo(this.config.matchId);

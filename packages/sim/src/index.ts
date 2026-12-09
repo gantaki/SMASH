@@ -10,7 +10,7 @@ export { step, trainingCommand, type TrainingCommand } from "./match.ts";
 export { outsideZone } from "./hazards.ts";
 export { pressTarget } from "./press.ts";
 export { blinkTarget, canAct, castChargeShare, castProgress, chargedLength, coneOnHit, companionPushOf, isReady } from "./abilities.ts";
-export { chargesLeft, effigyVictim, smashRadius } from "./abilities.ts";
+export { chargesLeft, effigyVictim, slotCooldown, smashRadius } from "./abilities.ts";
 export {
   abilityBlocked,
   abilityBlocker,

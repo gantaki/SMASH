@@ -383,13 +383,14 @@ describe("mechanics lab", () => {
     expect(of(shot, "damage").some((e) => e.target === t.b.id)).toBe(true);
   });
 
-  it("a jump pad throws a champion to its landing spot, without a landing blow", () => {
+  it("a jump pad throws a champion to its landing spot: it comes down with the pad's shove, not a leap's blow", () => {
     const s = labScene("grakk");
     const pad = lab.pads[0]!;
     place(s.a, pad.x, pad.z);
     const ev = s.run(pad.airTime + 0.2);
     expect(of(ev, "pad")).toHaveLength(1);
     expect(of(ev, "leapLand")).toHaveLength(0);
+    expect(of(ev, "padLand")).toHaveLength(1);
     expect(Math.hypot(s.a.x - pad.to.x, s.a.z - pad.to.z)).toBeLessThan(0.5);
     expect(s.a.dead).toBe(false);
   });

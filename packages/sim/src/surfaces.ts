@@ -9,7 +9,7 @@ import { applyStatus, hasStatus, removeStatus } from "./status.ts";
 import { letGo } from "./fling.ts";
 import type { Ctx } from "./context.ts";
 import { floorTiles, groundIdOf, tileAt, wallPenetration } from "./floor.ts";
-import { obstaclePenetration, resolveSolid } from "./geometry.ts";
+import { obstaclePenetration, placeCircle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import { championById, companionOf, isAirborne, type ChampionUnit, type Gate, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 
@@ -95,6 +95,16 @@ export function surfaceAt(state: MatchState, x: number, z: number): SurfaceDef {
 /** How fast a sliding crate slows (m/s²) where it is: by the floor under it, and a barrel rolls (rules.barrel.roll). */
 export function crateFriction(state: MatchState, o: Obstacle): number {
   return rules.obstacles.crateFriction * surfaceAt(state, o.x, o.z).crateFriction * (o.explosive ? rules.barrel.roll : 1);
+}
+
+/** Impulse whose rolling friction stops the crate `stop` metres short of the target. */
+export function rollCrateTo(state: MatchState, o: Obstacle, target: Vec2, stop: number): void {
+  const dx = target.x - o.x;
+  const dz = target.z - o.z;
+  const distance = Math.hypot(dx, dz);
+  const speed = Math.sqrt(2 * crateFriction(state, o) * Math.max(0, distance - stop));
+  o.vx = dx / (distance || 1) * speed;
+  o.vz = dz / (distance || 1) * speed;
 }
 
 /** Where the floor under a point carries what stands on it: a velocity in m/s, zero where it carries nothing. */
@@ -209,10 +219,11 @@ export function openPortals(state: MatchState): readonly PortalDef[] {
  * ring is laid where its owner stands; sent again while out, only its own ring moves, and the pair is shut until it
  * hangs over the new place. Returns where the companion is to fly.
  */
-export function aimGate(ctx: Ctx, owner: ChampionUnit, target: Vec2, radius: number): Vec2 {
+export function aimGate(ctx: Ctx, owner: ChampionUnit, target: Vec2, radius: number): Vec2 | null {
   const { state } = ctx;
   const old = state.gates.find((g) => g.owner === owner.id);
-  const b = old ? old.b : resolveSolid(state, owner.x, owner.z, radius);
+  const b = old?.b ?? placeCircle(state, owner, radius, radius);
+  if (!b) return null;
   let dx = target.x - b.x;
   let dz = target.z - b.z;
   let d = Math.hypot(dx, dz);
@@ -222,7 +233,9 @@ export function aimGate(ctx: Ctx, owner: ChampionUnit, target: Vec2, radius: num
     d = 1;
   }
   const apart = Math.max(d, radius * 2 + GATE_GAP);
-  const a = resolveSolid(state, b.x + (dx / d) * apart, b.z + (dz / d) * apart, radius);
+  const a = placeCircle(state, { x: b.x + (dx / d) * apart, z: b.z + (dz / d) * apart }, radius, radius,
+    (p) => Math.hypot(p.x - b.x, p.z - b.z) >= 2 * radius + GATE_GAP - 1e-6);
+  if (!a) return null;
   if (old) {
     if (old.open) ctx.events.push({ t: "gateClose", id: old.id, ax: old.a.x, az: old.a.z, bx: old.b.x, bz: old.b.z });
     old.a = a;
@@ -328,7 +341,13 @@ export function updatePortalsAndPads(ctx: Ctx): void {
   for (const o of state.obstacles) {
     if (o.kind !== "crate" || !o.alive) continue;
     const moved = travel(state, o, true);
-    if (moved) ctx.events.push({ t: "portal", unit: -1, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
+    if (!moved) continue;
+    ctx.events.push({ t: "portal", unit: -1, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
+    const fold = o.hookFold;
+    if (fold && moved.from.x === fold.enter.x && moved.from.z === fold.enter.z && moved.to.x === fold.exit.x && moved.to.z === fold.exit.z) {
+      rollCrateTo(state, o, fold.target, fold.stop);
+    }
+    o.hookFold = undefined;
   }
   if (state.phase !== "fight") return;
   for (const pad of padsOf(state)) {
@@ -342,7 +361,7 @@ export function updatePortalsAndPads(ctx: Ctx): void {
         ctx.events.push({ t: "channelEnd", unit: u.id });
       }
       u.mvx = u.mvz = 0;
-      u.leap = { slot: "mobility", x0: u.x, z0: u.z, x1: pad.to.x, z1: pad.to.z, t: 0, duration: pad.airTime, pad: true };
+      u.leap = { slot: "mobility", x0: u.x, z0: u.z, x1: pad.to.x, z1: pad.to.z, t: 0, duration: pad.airTime, pad: true, jumpPad: true };
       ctx.events.push({ t: "pad", unit: u.id, x: pad.x, z: pad.z, toX: pad.to.x, toZ: pad.to.z });
     }
   }

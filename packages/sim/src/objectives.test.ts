@@ -61,6 +61,15 @@ const place = (u: ChampionUnit, x: number, z: number) => {
 const rate = rules.energy.center.perSecond;
 
 describe("energy", () => {
+  it("charges the player on the lab floor even with an active sparring bot", () => {
+    const state = createMatch({ seed: 5, mode: "training", lab: true, players: [
+      { champion: "grakk", controller: "human" }, { champion: "pyra", controller: "bot" },
+    ] });
+    const player = champions(state)[0]!;
+    const before = player.energy;
+    for (let i = 0; i < 60; i++) step(state, [emptyInput()]);
+    expect(player.energy).toBeCloseTo(before + rules.energy.center.perSecond);
+  });
   it("does not come with time away from the dais", () => {
     const s = scene();
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
@@ -482,8 +491,8 @@ describe("bots and the objectives", () => {
     shardsOut(s);
     const energy = s.state.shards.find((sh) => sh.kind === "energy" && sh.x > 0)!;
     // The energy shard is close and the bot could use it, but the enemy is in sight and within its reach.
-    place(bot, 13.5, -5);
-    place(foe, 13.5, 4);
+    place(bot, 13.5, -6);
+    place(foe, 13.5, 3);
     expect(Math.hypot(energy.x - bot.x, energy.z - bot.z)).toBeLessThan(8);
     let nearest = Infinity;
     for (let i = 0; i < 12; i++) {

@@ -4,26 +4,35 @@
 // Layouts are point-symmetric about the centre, so neither team is favoured (content.test.ts checks it).
 
 import { rules } from "./arena.ts";
-import type { ArenaLayout, ObstacleDef, Vec2Data } from "./types.ts";
+import type { ArenaLayout, JumpPadDef, ObstacleDef, Vec2Data } from "./types.ts";
 
 const round3 = (v: number): number => Math.round(v * 1000) / 1000;
 
-/** The Stone Arena's wall: a circle this far from the centre (21 m: a third more floor than the 18 m it had). */
-const CLASSIC_RADIUS = 21;
+/**
+ * The Stone Arena's wall: a circle this far from the centre (22 m). Everything on it stands a metre further out than
+ * when it was 21 m: the room is made between the structures and the middle, not behind them.
+ */
+const CLASSIC_RADIUS = 22;
 /** Where the teams start: six and a half metres in from the wall. */
-const CLASSIC_SPAWN = 14.5;
-/** The diagonal walls are centred this far along each axis (15.8 m out); the shard behind each lies this far. */
-const CLASSIC_DIAGONAL = 11.2;
-const CLASSIC_SHARD = 12.6;
+const CLASSIC_SPAWN = 15.5;
+/** The diagonal walls are centred this far along each axis (16.8 m out); the shard behind each lies this far. */
+const CLASSIC_DIAGONAL = 11.88;
+const CLASSIC_SHARD = 13.3;
 /** The breached walls: two pieces this long, their middles this far either side of the wall's middle (a 2 m gap). */
 const CLASSIC_BREACH = { halfWidth: 1.25, offset: 2.25 } as const;
-/** The hedges: 3 m long and a metre thick; the two by the dais on a diagonal this far out (just past it). */
-const CLASSIC_HEDGE = { out: 7, halfWidth: 1.5, halfDepth: 0.5 } as const;
+/** The hedges: 3 m long and a metre thick. */
+const CLASSIC_HEDGE = { halfWidth: 1.5, halfDepth: 0.5 } as const;
 /**
- * A line across each flank, this far out: a column on the axis between two hedges, the hedges' middles this far
- * either side of it (1.8 m gaps to slip through).
+ * A line across each flank, this far out: a column on the axis with a hedge against it on either side (their ends
+ * tucked `tuck` m into its round), so the line is whole: no gap to slip through, but shots go through its hedges.
  */
-const CLASSIC_FLANK = { x: 10, column: 1.2, hedge: 4.5 } as const;
+const CLASSIC_FLANK = { x: 11, column: 1.2, tuck: 0.1 } as const;
+/**
+ * A jump pad on each flank, this far out and this far along it: near the wall, well past the line, beside the hedge
+ * on its team's side. It throws whoever steps on it over that hedge onto the dais, to `land`: beside where the orb
+ * stands, so its landing's blow reaches the orb (rules.jumpPad).
+ */
+const CLASSIC_PAD = { x: 18.5, z: 3.5, radius: 1, land: { x: 1.8, z: 0.5 }, airTime: 0.85 } as const;
 
 /**
  * A pair of powder barrels (an explosive crate: hurt to half, it burns, then it blows up, rules.barrel), one at (x, z)
@@ -47,15 +56,22 @@ const breach = (sx: number, sz: number, along: number): ObstacleDef => ({
   halfDepth: 0.35,
   rotDeg: 45,
 });
-const H = round3(CLASSIC_HEDGE.out * SQRT1_2);
-/** A hedge of a flank's line, on the (sx) flank, on the (sz) side of the column, running along the line. */
+/** A hedge of a flank's line, on the (sx) flank, on the (sz) side of the column, running along the line against it. */
 const flankHedge = (sx: number, sz: number): ObstacleDef => ({
   kind: "hedge",
   x: sx * CLASSIC_FLANK.x,
-  z: sz * CLASSIC_FLANK.hedge,
+  z: sz * (CLASSIC_FLANK.column + CLASSIC_HEDGE.halfWidth - CLASSIC_FLANK.tuck),
   halfWidth: CLASSIC_HEDGE.halfWidth,
   halfDepth: CLASSIC_HEDGE.halfDepth,
   rotDeg: 90,
+});
+/** The jump pad on the (s) flank, and where it lands: the one on the other flank is its image across the centre. */
+const classicPad = (s: number): JumpPadDef => ({
+  x: s * CLASSIC_PAD.x,
+  z: s * CLASSIC_PAD.z,
+  radius: CLASSIC_PAD.radius,
+  to: { x: s * CLASSIC_PAD.land.x, z: s * CLASSIC_PAD.land.z },
+  airTime: CLASSIC_PAD.airTime,
 });
 
 /**
@@ -63,11 +79,12 @@ const flankHedge = (sx: number, sz: number): ObstacleDef => ({
  * (the fog of war), the orb in the open middle. Every kind of cover is somewhere, each doing one thing, so this is the
  * arena where what a wall, a column, a hedge, a barrier and a crate are is learnt.
  *
- *   - A circle of 21 m; the teams start 14.5 m out.
- *   - The middle is open: the dais (5.6 m) and nothing on it.
- *   - Two hedges (soft and tall: cover from sight that gives, a bump and not a slam), one beside each team's way to
- *     the middle, on opposite diagonals, just past the dais.
- *   - A line across each flank: a stone column (hard: slams) between two hedges, gaps to slip through.
+ *   - A circle of 22 m; the teams start 15.5 m out.
+ *   - The middle is open: the dais (5.6 m) and nothing on it or near it.
+ *   - A line across each flank, 11 m out: a stone column with a hedge against it on either side. The hedges are
+ *     hard (a stone planter: a slam) and hide what is behind them, but shots go through their leaves.
+ *   - A jump pad on each flank near the wall, beside the hedge on its team's side: over the hedge onto the dais,
+ *     beside the orb; where it comes down it strikes and shoves everyone round it away, the orb too.
  *   - A wall across each diagonal, a shard behind it: on the health diagonal a whole wall, 7 m; on the energy one a
  *     breached wall, two pieces with a 2 m gap, so the shard behind it is seen and contested.
  *   - A low wooden barrier before each spawn; four crates on the flanks and against the wall.
@@ -75,7 +92,7 @@ const flankHedge = (sx: number, sz: number): ObstacleDef => ({
  */
 const classic: ArenaLayout = {
   name: "Stone Arena",
-  description: "Sandstone, walls that cut sight and hedges that give, a column on each flank. The orb appears in the open middle.",
+  description: "Sandstone, walls that cut sight, and on each flank a column between hedges that hide but let shots through. A jump pad flies over them; the orb appears in the open middle.",
   shape: { kind: "circle", radius: CLASSIC_RADIUS },
   spawns: [
     { x: 0, z: CLASSIC_SPAWN },
@@ -92,31 +109,28 @@ const classic: ArenaLayout = {
     breach(-1, 1, CLASSIC_BREACH.offset),
     breach(1, -1, -CLASSIC_BREACH.offset),
     breach(1, -1, CLASSIC_BREACH.offset),
-    // The flanks: a column between two hedges, a line across each.
+    // The flanks: a column with a hedge against it either side, a line across each.
     { kind: "stone", x: CLASSIC_FLANK.x, z: 0, radius: CLASSIC_FLANK.column },
     { kind: "stone", x: -CLASSIC_FLANK.x, z: 0, radius: CLASSIC_FLANK.column },
     flankHedge(1, 1),
     flankHedge(-1, -1),
     flankHedge(1, -1),
     flankHedge(-1, 1),
-    // The hedges by the dais, inside the breached walls' diagonal.
-    { kind: "hedge", x: -H, z: H, halfWidth: CLASSIC_HEDGE.halfWidth, halfDepth: CLASSIC_HEDGE.halfDepth, rotDeg: 45 },
-    { kind: "hedge", x: H, z: -H, halfWidth: CLASSIC_HEDGE.halfWidth, halfDepth: CLASSIC_HEDGE.halfDepth, rotDeg: 45 },
-    { kind: "wood", x: 0, z: 8, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "wood", x: 0, z: -8, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    // One beside each spawn, on the flank without a hedge; one on each flank against the wall.
-    { kind: "crate", x: 6, z: 10.5, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -6, z: -10.5, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -14.5, z: 4.5, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 14.5, z: -4.5, radius: 0.75, hp: 40 },
+    { kind: "wood", x: 0, z: 9, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+    { kind: "wood", x: 0, z: -9, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+    // One beside each spawn; one on each flank against the wall.
+    { kind: "crate", x: 6.5, z: 11.4, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -6.5, z: -11.4, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -15.5, z: 4.8, radius: 0.75, hp: 40 },
+    { kind: "crate", x: 15.5, z: -4.8, radius: 0.75, hp: 40 },
     // Powder barrels: one by the inner face of each breached wall, on its flank end (whoever goes through the gap
     // passes it); one beside each flank's column on its wall side, so a blast there throws a body into the column.
     // (Behind the whole walls one would close the way round them to the health shards.)
-    ...barrels(-11.46, 7.78),
-    ...barrels(13.6, 0),
+    ...barrels(round3(-D - 0.26), round3(D - 3.42)),
+    ...barrels(14.4, 0),
   ],
   portals: [],
-  pads: [],
+  pads: [classicPad(1), classicPad(-1)],
   rifts: [],
   // One behind each diagonal wall, a step from its outer face: health behind the whole walls, energy behind the
   // breached ones.

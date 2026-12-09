@@ -127,6 +127,56 @@ async function suspendMovingGuest(guest, host) {
   }
 }
 
+test("the P2P guest gets the full result when its snapshot channel stalls", async ({ browser, baseURL }) => {
+  const relay = createDiscoveryRelay();
+  const errors = [];
+  const peers = [];
+  try {
+    for (const slot of [0, 1]) {
+      const page = await openClient(browser, relay, baseURL, errors);
+      peers.push(page);
+      await page.route("**/match-wire", (route) => route.fulfill({ contentType: "text/html", body: "<title>Match</title>" }));
+      await page.goto("/match-wire");
+      await page.evaluate(async (slot) => {
+        const [{ createP2PRoom }, { HostSession, GuestSession }, { emptyInput }] = await Promise.all([
+          import("/src/net/p2p.ts"), import("/@id/@smash/netcode"), import("/@id/@smash/sim"),
+        ]);
+        const config = { matchId: 1, champions: ["pyra", "grakk"], seed: 7 };
+        const room = createP2PRoom("MATCH_WIRE");
+        if (slot === 0) {
+          const host = new HostSession(config);
+          window.wire = { host, room, tick() {
+            const { snapshot } = host.stepTick(emptyInput(), room.canSendSnap());
+            if (snapshot) room.sendSnap(snapshot);
+          } };
+        } else {
+          const guest = new GuestSession(config, slot);
+          room.onSnap((snap) => {
+            const result = guest.applySnapshot(snap);
+            if (result) window.received = { base: snap.base, phase: result.authState.phase, score: result.authState.score };
+          });
+        }
+      }, slot);
+    }
+    const [host, guest] = peers;
+    for (const page of peers) await page.waitForFunction(() => window.testSnapChannel?.readyState === "open");
+    await host.evaluate(() => { for (let i = 0; i < 3; i++) window.wire.tick(); });
+    await guest.waitForFunction(() => window.received?.phase === "countdown" && window.testSnapsReceived > 0);
+    await host.evaluate(() => {
+      // Lose the next delta, then leave the dedicated channel both backed up and unable to deliver.
+      window.testSnapChannel.send = () => {};
+      for (let i = 0; i < 3; i++) window.wire.tick();
+      Object.defineProperty(window.testSnapChannel, "bufferedAmount", { value: 1_000_000 });
+      Object.assign(window.wire.host.state, { phase: "roundEnd", phaseTime: 0, score: [3, 1] });
+      window.wire.tick();
+    });
+    await expect.poll(() => guest.evaluate(() => window.received)).toEqual({ base: -1, phase: "matchEnd", score: [3, 1] });
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(peers.map((page) => page.context().close()));
+  }
+});
+
 test("two players join by link, play, finish a duel and control their champions again after a rematch", async ({
   browser, playwright, baseURL,
 }, testInfo) => {
@@ -144,8 +194,8 @@ test("two players join by link, play, finish a duel and control their champions 
     await openMenu(host, "/?p2p=1");
     await host.getByRole("button", { name: /^Rooms/ }).click();
     await host.getByRole("button", { name: "Create room" }).click();
-    await expect(host).toHaveURL(/\/r\/[A-Z2-9]{4}$/);
-    await openMenu(guest, `${host.url()}?p2p=1`);
+    await expect(host).toHaveURL(/\/r\/[A-Z2-9]{4}\?p2p=1$/);
+    await openMenu(guest, host.url());
     for (const page of [host, guest]) await page.getByRole("button", { name: "Ready", exact: true }).click();
     const firstId = await waitForFight(host, 0);
     expect(await waitForFight(guest, 0)).toBe(firstId);
@@ -233,8 +283,8 @@ test("co-op loads its roster first and assigns the guest its allied slot", async
     await host.getByRole("button", { name: /^Rooms/ }).click();
     await host.getByRole("button", { name: "2v2 vs bots", exact: true }).click();
     await host.getByRole("button", { name: "Create room" }).click();
-    await expect(host).toHaveURL(/\/r\/[A-Z2-9]{4}$/);
-    await openMenu(guest, `${host.url()}?p2p=1`);
+    await expect(host).toHaveURL(/\/r\/[A-Z2-9]{4}\?p2p=1$/);
+    await openMenu(guest, host.url());
     await guest.getByRole("button", { name: "Grakk", exact: true }).click();
     await expect(guest.getByRole("button", { name: "2v2 vs bots" })).toHaveAttribute("aria-pressed", "true");
     for (const page of [host, guest]) await page.getByRole("button", { name: "Ready", exact: true }).click();

@@ -113,9 +113,26 @@ function keepInSpawnZone(ctx: Ctx, u: ChampionUnit): void {
   }
 }
 
+/**
+ * Down off a jump pad (rules.jumpPad): the enemies and the orb close by are struck and shoved away from where it lands,
+ * a slam or a bump if something stops them, and the crates and barrels there sent off.
+ */
+function padLanding(ctx: Ctx, u: ChampionUnit): void {
+  const { radius, onHit, cratePush } = rules.jumpPad;
+  for (const t of hittables(ctx, u.team)) {
+    const pos = targetPos(ctx, t);
+    if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { ground: true });
+  }
+  pushCrates(ctx, u.x, u.z, radius, cratePush, u);
+  ctx.events.push({ t: "padLand", unit: u.id, x: u.x, z: u.z, radius });
+}
+
 function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>): void {
-  // A jump pad sets one down without a blow.
-  if (leap.pad) return;
+  // A jump pad sets one down with its shove; an ally thrown by an ability (pad, not jumpPad) without a blow.
+  if (leap.pad) {
+    if (leap.jumpPad && ctx.state.phase === "fight") padLanding(ctx, u);
+    return;
+  }
   const a = abilityOf(u, leap.slot);
   // A vault out of a struck counter (CounterAbility.vault) comes down without a blow, its strike empowered.
   if (a?.kind === "counter" && a.vault) return touchDown(ctx, u, [{ id: "empowered", duration: a.empowerDuration }], a.id);
@@ -196,7 +213,7 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
         continue;
       }
       D.hit = true;
-      if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz, { directed: true, ability: a.id })) {
+      if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz, { directed: true, pierces: true, ability: a.id })) {
         knock(ctx, t, dx, dz, carry, left + a.carry.beyond / speed, u, a.carry.slamStun, a.carry.slamDamage, true);
         ctx.events.push({ t: "dashHit", unit: u.id, target: t.id, abilityId: a.id });
       }
@@ -564,6 +581,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   for (const s of ABILITY_SLOTS) {
     u.cooldowns[s] = dec(u.cooldowns[s], pace);
     u.exCooldowns[s] = dec(u.exCooldowns[s], pace);
+    if (u.chargeLocks?.[s]) u.chargeLocks[s] = dec(u.chargeLocks[s]!, pace);
     if (u.spent[s] > 0 && u.cooldowns[s] <= 0) recharge(ctx, u, s);
   }
   u.recovery = dec(u.recovery, dt);

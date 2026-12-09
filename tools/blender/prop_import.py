@@ -1,8 +1,9 @@
 # Turns a generated or bought prop mesh (no skeleton) into a game-ready model: the arena's orb and the like.
 #
-#   blender -b --factory-startup --python tools/blender/prop_import.py -- <input.glb> <output.glb> [height] [faces] [texture] [preview.png]
+#   blender -b --factory-startup --python tools/blender/prop_import.py -- [--upright deg] <input.glb> <output.glb> [height] [faces] [texture] [preview.png]
 #
-# Steps: import, join into one mesh, centre it (x, z and its vertical middle at the origin), scale it to `height`
+# Steps: import, join into one mesh, turn it `--upright` degrees about the x axis if it came leaning (Tripo's powder
+# barrel stood on the edge of its foot, 24° forward: -24 sets its foot flat), centre it (x, z and its vertical middle at the origin), scale it to `height`
 # meters tall (default 1), reduce the polygon count to `faces` (default 6000), keep only the colour texture and
 # shrink it to `texture` px (default 512). The client draws props in its own cel look (toon.ts), so normal and
 # metallic-roughness maps are dropped. With a preview path, also renders a three-quarter view of the result.
@@ -14,6 +15,10 @@ import bpy
 from mathutils import Matrix, Vector
 
 args = sys.argv[sys.argv.index("--") + 1 :]
+upright = 0.0
+if args and args[0] == "--upright":
+    upright = float(args[1])
+    args = args[2:]
 src, out = args[0], args[1]
 height = float(args[2]) if len(args) > 2 else 1.0
 target_faces = int(args[3]) if len(args) > 3 else 6000
@@ -37,6 +42,9 @@ for o in list(scene.objects):
     if o is not body:
         bpy.data.objects.remove(o)
 mesh = body.data
+if upright:
+    # The game's x is Blender's x, and a turn about it is the same angle either way up.
+    mesh.transform(Matrix.Rotation(math.radians(upright), 4, "X"))
 
 # Blender is z-up; the glTF exporter turns z into the game's y.
 xs = [v.co.x for v in mesh.vertices]

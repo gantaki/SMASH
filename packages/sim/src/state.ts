@@ -248,6 +248,8 @@ export interface ChampionUnit extends UnitBase {
    * until the next one comes back. 0 on every other button.
    */
   spent: Record<AbilitySlot, number>;
+  /** A Jinx can lock a charged slot independently of the next charge returning. */
+  chargeLocks?: Partial<Record<AbilitySlot, number>>;
   /**
    * The slots whose EX version (AbilityCommon.ex) is the one in play: set when an EX is started, cleared when the
    * slot's base version is started next. Everything a started ability goes on to do reads its numbers through
@@ -284,7 +286,7 @@ export interface ChampionUnit extends UnitBase {
    * of a recast (LeapAbility.recast); `offWall`: a leap off a wall (LeapAbility.offWall); `riders`: the allied
    * champions it carries inside its mouth (LeapAbility.hitch), set down where it lands.
    */
-  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean; onto?: number; riders?: number[] } | null;
+  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; jumpPad?: boolean; second?: boolean; offWall?: boolean; onto?: number; riders?: number[] } | null;
   /**
    * A charge along the ground in progress: its velocity, the seconds it has left of `total`. `hit`: it has already
    * caught someone; `orb`: it has shoved the orb (once a charge, and that is no catch).
@@ -719,6 +721,8 @@ export interface Obstacle {
   explosive: boolean;
   lit: boolean;
   inPortal: boolean;
+  /** A hooked crate crossing the same rings as the shot continues rolling to its destination. */
+  hookFold?: { enter: Vec2; exit: Vec2; target: Vec2; stop: number };
   /**
    * A furrow (FaultLineAbility) not open yet: seconds until it is (it is not `alive` meanwhile). It opens once the
    * shove of its shock has carried the bodies out of its line.
@@ -737,6 +741,11 @@ export const raised = (o: Obstacle): boolean => o.source !== "";
 
 /** Solid to what is on the ground only (OBSTACLES: `groundOnly`, a furrow): shots, lines and flights pass over it. */
 export const groundOnly = (o: Obstacle): boolean => !!OBSTACLES[o.kind].groundOnly;
+/**
+ * What a shot goes over or through: a furrow (`groundOnly`), a hedge's leaves (`shotsPass`). A `line` that reels its
+ * owner in (ProjectileAbility.tether) catches in the leaves: a hedge is tall, something to perch on.
+ */
+export const passesShots = (o: Obstacle, line = false): boolean => !!(OBSTACLES[o.kind].groundOnly || (OBSTACLES[o.kind].shotsPass && !line));
 
 
 /** A push for shots (NovaAbility.deflect): around its owner, for `time`, enemy shots that come within `radius` are turned away. */
@@ -1130,6 +1139,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     cooldowns: zeroCooldowns(),
     exCooldowns: zeroCooldowns(),
     spent: zeroCooldowns(),
+    chargeLocks: undefined,
     ex: [],
     move: { x: 0, z: 0 },
     aim: { x: x + Math.sin(face), z: z + Math.cos(face) },
@@ -1410,6 +1420,7 @@ export function startRound(state: MatchState): void {
     o.pusherTeam = -1;
     o.lit = false;
     o.inPortal = false;
+    o.hookFold = undefined;
     o.spin = (o.homeX * 7 + o.homeZ * 3) % (Math.PI * 2);
   }
   state.orb.alive = false;

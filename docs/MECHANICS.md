@@ -303,10 +303,10 @@ weak shove is only stopped ([ADR 0029](adr/0029-wood-gives.md), [ADR 0041](adr/0
 
 | A strong shove into… | Result |
 |---|---|
-| Something hard: stone, concrete, a raised wall, a stake, a furrow, the arena wall | **Slam**: 0.6 s stun + 10 damage (`rules.slam`), unless the shove names its own (`slamStun`, `slamDamage`; a charge's `carry`) |
+| Something hard: stone, concrete, a hedge's planter, a raised wall, a stake, a furrow, the arena wall | **Slam**: 0.6 s stun + 10 damage (`rules.slam`), unless the shove names its own (`slamStun`, `slamDamage`; a charge's `carry`) |
 | A spiked wall | A slam, +15 damage (`rules.spikes`) |
 | A companion lying as cover (Boulder, Kimchi Jar, Hoglet, Anchor) or an effigy | A slam: all are hard. The Hoglet is spiked: +15 |
-| Something soft: a wood barrier, a crate, a hedge | **Bump**: no stun, a fading 60% slow over 0.6 s + 5 damage (`rules.bump`). A crate flies on |
+| Something soft: a wood barrier, a crate | **Bump**: no stun, a fading 60% slow over 0.6 s + 5 damage (`rules.bump`). A crate flies on |
 | A bumper | **Bounce**: thrown back off it (`rules.bumper`) |
 | Anything solid, with a weak shove (under 2.25 m) | Stopped there, and nothing else |
 | An erupting rift ([ARENAS.md "Arenas"](ARENAS.md#arenas)) | 8 damage every 0.3 s while they stand on it; a slam into the pillar behind holds them there |

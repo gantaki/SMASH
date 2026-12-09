@@ -187,6 +187,10 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A touch that deals nothing (a lullaby's circle, a vigil's slowing tick) is not a blow: it wakes nobody, breaks no
   // veil, is not turned by a parry and gives nobody away. What it carries (its statuses) still lands, unless the
   // target takes nothing at all.
+  if (opts.pierces && !dot && !opts.ground && source && target !== "orb" && target.kind === "champion" &&
+      target !== source && !target.dead && !isInvulnerable(target) && (target.fakeOut || hasStatus(target, "counter"))) {
+    breakCounter(ctx, target, source);
+  }
   if (damage <= 0) {
     if (target === "orb") return state.orb.alive;
     // (Nor does a ground strike that deals nothing reach a perch: a circle that only puts a status on, a Paper Frog.)
@@ -244,9 +248,6 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Invulnerable (or braced): nothing gets through.
   if (isInvulnerable(target)) return false;
 
-  // A directed shove breaks through a counter stance (a counter, a fake-out): the stance is gone, the blow lands whole.
-  if (opts.pierces && !dot && !opts.ground && source && source !== target && (target.fakeOut || hasStatus(target, "counter"))) breakCounter(ctx, target, source);
-
   // A fake-out turns what a counter turns: the blow lands on a double, and the champion was somewhere else.
   if (target.fakeOut && !dot && !opts.ground && source && source !== target) {
     fakeOutHit(ctx, target, source);
@@ -264,6 +265,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
 
   // A hit in a bristling back is answered with a volley (units.ts fires it, on the stance's own clock).
   if (source && source.team !== target.team && inBristleArc(target, opts)) target.retaliate.pending = true;
+
+  // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
+  if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target, true);
 
   // A rider on it (the `ride` command) takes the damage in its host's place: the blow has landed (what it carries
   // still reaches the host), the health it takes is the rider's.
@@ -283,6 +287,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     damage -= absorbed;
     if (bubble.amount <= 0) removeStatus(ctx, target, "bubble", "broken");
   }
+  const bubbleAbsorbed = absorbed;
   const shield = statusOf(target, "shield");
   if (shield && shield.amount > 0) {
     const took = Math.min(shield.amount, damage);
@@ -291,8 +296,6 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     damage -= took;
     if (shield.amount <= 0) removeStatus(ctx, target, "shield", "broken");
   }
-  // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
-  if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target, true);
   // Energy is paid for the health the blow takes: a killing blow pays for what was left, not for its whole size.
   const taken = Math.min(damage, Math.max(0, target.hp));
   target.hp -= damage;
@@ -302,7 +305,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   breakOnDamage(ctx, target, damage + absorbed);
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
-  events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, reduced, x: target.x, z: target.z, dot, ...origin, ...ability });
+  events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, ...(bubbleAbsorbed ? { bubbleAbsorbed } : {}), reduced, x: target.x, z: target.z, dot, ...origin, ...ability });
   if (credit && credit !== target) addEnergy(credit, taken * rules.energy.perDamage);
   if (target.hp <= 0) {
     target.hp = 0;
@@ -408,6 +411,14 @@ function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefin
     addEnergy(credit, rules.companion.killEnergy);
     ctx.events.push({ t: "energy", unit: credit.id, amount: rules.companion.killEnergy });
   }
+}
+
+/** Training's Kill Opponent uses the usual death and directional ragdoll, even through a shield or stance. */
+export function strikeDown(ctx: Ctx, u: ChampionUnit, player: ChampionUnit): void {
+  ctx.events.push({ t: "damage", target: u.id, targetKind: "champion", source: player.id, amount: u.hp, absorbed: 0, reduced: 0,
+    x: u.x, z: u.z, fromX: player.x, fromZ: player.z, dot: false });
+  u.hp = 0;
+  die(ctx, u);
 }
 
 function die(ctx: Ctx, u: ChampionUnit): void {
@@ -842,7 +853,7 @@ export function shoveDistance(k: NonNullable<OnHit["knockback"]>, far: number): 
 export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions = {}): boolean {
   if (target !== "orb" && target.kind === "companion" && isEffigy(target)) return hitEffigy(ctx, target, onHit, source, ox, oz, opts);
   // A directed blow that shoves breaks through a counter stance (HurtOptions.directed).
-  const pierces = !!opts.directed && !!onHit.knockback;
+  const pierces = !!opts.directed && (!!onHit.knockback || !!opts.pierces);
   if (!hurt(ctx, target, onHit.damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
     // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in; a burn burns it.

@@ -4,7 +4,7 @@
 import { defaultRelayUrls, joinRoom, type JsonValue, type Room } from "trystero";
 import type { ArenaId } from "@smash/content";
 import type { ChatPacket, NetInput, OnlineMatchConfig, PeerControlMessage, PingPacket } from "@smash/protocol";
-import type { GameSnapshot } from "@smash/netcode";
+import { isFinalSnapshot, type GameSnapshot } from "@smash/netcode";
 import { signalRelays } from "./signalRelays.ts";
 
 // Incompatible gameplay packets must use separate rooms, including cached clients from before a deploy.
@@ -290,7 +290,7 @@ export function createP2PRoom(code: string): P2PRoom {
         counters.snapBytesOut += wire.length;
         const dc = snapChannels.get(peerId);
         const maxSize = room.getPeers()[peerId]?.connection?.sctp?.maxMessageSize ?? 0;
-        if (dc?.readyState === "open" && (maxSize === 0 || wire.length <= maxSize)) {
+        if (!isFinalSnapshot(data) && dc?.readyState === "open" && (maxSize === 0 || wire.length <= maxSize)) {
           try {
             dc.send(wire);
             continue;

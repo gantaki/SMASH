@@ -8,13 +8,13 @@ import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
-import { crateFriction, portalProjectile } from "./surfaces.ts";
+import { portalProjectile, rollCrateTo } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { champions, companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type HealCloud, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, unitById, type ChampionUnit, type Firewall, type GravityWell, type HealCloud, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -499,8 +499,8 @@ export function updateProjectiles(ctx: Ctx): void {
 
     let blocked = false;
     for (const o of state.obstacles) {
-      // A furrow is a crack in the floor: shots fly over it.
-      if (p.passed.includes(o.id) || groundOnly(o)) continue;
+      // A furrow is a crack in the floor: shots fly over it; a hedge's leaves let them through (a line catches in them).
+      if (p.passed.includes(o.id) || passesShots(o, !!p.tether)) continue;
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
       // Where a champion sits up on it (status `perch`), what reaches it reaches him first (below), not the wall.
@@ -509,21 +509,20 @@ export function updateProjectiles(ctx: Ctx): void {
       // A crate is sent off first, then struck: a barrel's nudge (rules.barrel.nudge) is the least it is sent at, not
       // more on top of the shot's own push.
       if (o.kind === "crate" && o.alive && !p.encore) {
-        if (p.hook && owner && p.onHit.knockback?.over !== undefined) {
-          // A hook that throws over its caster hauls the crate past his side, to rest behind him.
-          const haul = haulPast(owner, o.x, o.z, o.radius, p.onHit.knockback.over);
-          const v = Math.sqrt(2 * crateFriction(state, o) * haul.slide);
-          o.vx = haul.nx * v;
-          o.vz = haul.nz * v;
-        } else if (p.hook && owner) {
-          // Yank the crate so that friction stops it just in front of the caster.
-          const dx = owner.x - o.x;
-          const dz = owner.z - o.z;
-          const d = Math.hypot(dx, dz) || 1;
-          // The friction it will slide on (ice, mud: mechanics lab; a barrel rolls) decides how hard to yank.
-          const v = Math.sqrt(2 * crateFriction(state, o) * Math.max(0, d - owner.radius - o.radius - cfg.hookCrateStop));
-          o.vx = (dx / d) * v;
-          o.vz = (dz / d) * v;
+        o.hookFold = undefined;
+        if (p.hook && owner) {
+          let target = { x: owner.x, z: owner.z };
+          let stop = owner.radius + o.radius + cfg.hookCrateStop;
+          if (p.onHit.knockback?.over !== undefined) {
+            const from = p.gate?.in ?? o;
+            const haul = haulPast(owner, from.x, from.z, o.radius, p.onHit.knockback.over);
+            target = { x: from.x + haul.nx * haul.slide, z: from.z + haul.nz * haul.slide };
+            stop = 0;
+          }
+          if (p.gate) {
+            o.hookFold = { enter: p.gate.out, exit: p.gate.in, target, stop };
+            rollCrateTo(state, o, p.gate.out, 0);
+          } else rollCrateTo(state, o, target, stop);
         } else {
           // Sent on along the flight; by a shot that tugs, back the way it came.
           const way = p.onHit.knockback?.toward ? -1 : 1;
@@ -616,7 +615,7 @@ export function updateProjectiles(ctx: Ctx): void {
       }
       // A hook that throws over its caster hauls the orb past his side (as it does a crate): only a body is thrown.
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
-      const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, credit ?? owner ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId } : {}) });
+      const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId } : {}) });
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
       // An encore that landed on an enemy: its button goes on that cooldown instead of its own.
       if (landed && p.encore?.enemyCooldown !== undefined && owner?.kind === "champion") {

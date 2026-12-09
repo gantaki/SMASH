@@ -45,6 +45,17 @@ describe("match score", () => {
     expect(s.of(s.b).damage).toBe(0);
   });
 
+  it("credits only actual shield absorption when an enemy bubble covers the same ally", () => {
+    const s = scene();
+    s.run((ctx) => applyStatus(ctx, s.a, { id: "shield", duration: 4, amount: 20 }, { source: s.b }));
+    s.run((ctx) => applyStatus(ctx, s.a, { id: "bubble", duration: 4, amount: 25 }, { source: s.d }));
+    s.run((ctx) => hurt(ctx, s.a, 20, s.d, { exact: true }));
+    expect(s.of(s.b).protection).toBe(0);
+    s.run((ctx) => hurt(ctx, s.a, 10, s.d, { exact: true }));
+    expect(s.of(s.b).protection).toBe(5);
+    expect(s.of(s.d).damage).toBe(30);
+  });
+
   it("counts a heal on an ally and what an ally's shield took as protection", () => {
     const s = scene();
     s.run((ctx) => applyStatus(ctx, s.a, { id: "shield", duration: 3, amount: 20 }, { source: s.b }));

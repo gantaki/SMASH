@@ -225,7 +225,7 @@ describe("game server", () => {
     for (const c of [a, b]) c.say({ t: "loaded", matchId: c.matchId });
     play(server, [a, b], 30);
     a.say({ t: "resync", matchId: a.matchId });
-    play(server, [a, b], 3);
+    play(server, [a, b], 1);
     const snap = a.last("snap")!.snap as GameSnapshot;
     expect(snap.base).toBe(-1);
     expect((b.last("snap")!.snap as GameSnapshot).base).not.toBe(-1);
@@ -455,6 +455,33 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
     a.say({ t: "ready", ready: true });
     expect(server.matchCount).toBe(1);
     expect(a.last("matchStart")).toBeDefined();
+  });
+
+  it("sends the archived result after a reload, and again for a resync of the same match", () => {
+    const { server, a, b } = fighting();
+    const match = matchOf(server);
+    Object.assign(match.state, { phase: "roundEnd", phaseTime: 0, score: [3, 1] });
+    server.advance(TICK_DT);
+    b.leave();
+    expect(a.last("room")!.room).toMatchObject({ playing: false, decided: true });
+    a.drop();
+    a.resume(true);
+    expect(a.last("matchStart")!.matchId).toBe(1);
+    a.say({ t: "loaded", matchId: 1 });
+    expect(a.session!.state).toMatchObject({ phase: "matchEnd", score: [3, 1] });
+    const count = a.got.filter((m) => m.t === "snap").length;
+    a.say({ t: "resync", matchId: 77 });
+    expect(a.got.filter((m) => m.t === "snap")).toHaveLength(count);
+    a.say({ t: "resync", matchId: 1 });
+    expect(a.got.filter((m) => m.t === "snap")).toHaveLength(count + 1);
+    expect(a.last("snap")!.snap).toMatchObject({ base: -1, events: [], state: { winner: 0 } });
+    const replacement = new FakeClient(server);
+    replacement.say({ t: "hello", version: PROTOCOL_VERSION, name: "New player" });
+    replacement.say({ t: "join", code: a.last("room")!.room.code, champion: "trill" });
+    replacement.say({ t: "team", team: 1 });
+    replacement.say({ t: "ready", ready: true });
+    a.say({ t: "rematch", ready: true });
+    expect(replacement.last("matchStart")).toMatchObject({ matchId: 2, slot: 1, champions: ["pyra", "trill"] });
   });
 
   it("shows a player back after its match ended how it ended", () => {

@@ -75,6 +75,12 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   const { state } = ctx;
   const def = companionDef(state, c);
   const cmd = def.command;
+  let t = reach(state, owner, aim, cmd.maxRange);
+  if (cmd.kind === "gate") {
+    const spot = aimGate(ctx, owner, t, cmd.radius);
+    if (!spot) return;
+    t = spot;
+  }
   const summoned = c.dead;
   if (summoned) {
     resetCompanion(c, owner);
@@ -91,7 +97,6 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   if (cmd.kind === "double") c.echo = cmd.damage;
   // A split double just summoned: the owner splits in two where it stands.
   if (cmd.kind === "double" && cmd.split && summoned) return splitRun(ctx, c, owner, aim, cmd.split);
-  let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
   // A new command may pin, and be sent at somebody, again.
   c.pinned = false;
@@ -127,14 +132,12 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     if (cmd.kind === "stake") t = resolveSolid(state, t.x, t.z, cmd.radius);
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
-    if (def.flying) {
+    if (def.flying && cmd.kind !== "gate") {
       for (const o of state.obstacles) {
         const pen = obstaclePenetration(o, t.x, t.z, c.radius + SIGHT_PAD);
         if (pen) t = { x: t.x + pen.nx * pen.depth, z: t.z + pen.nz * pen.depth };
       }
     }
-    // A gate is laid where its whole ring is clear, apart from the pair's other ring: the crane hangs over it.
-    if (cmd.kind === "gate") t = aimGate(ctx, owner, t, cmd.radius);
     c.mode = "go";
     c.modeTime = (Math.hypot(t.x - c.x, t.z - c.z) / def.commandSpeed) * GO_PATIENCE + 1;
   }
@@ -660,12 +663,13 @@ function rest(ctx: Ctx, c: CompanionUnit, coverTime: number): void {
   c.modeTime = time;
 }
 
-function nearestEnemy(ctx: Ctx, c: CompanionUnit, list: Unit[], range: number, needLine: boolean): Unit | null {
+function nearestEnemy(ctx: Ctx, c: CompanionUnit, list: Unit[], range: number, needSight: boolean): Unit | null {
   let best: Unit | null = null;
   let bestScore = Infinity;
   for (const e of list) {
     const d = Math.hypot(e.x - c.x, e.z - c.z);
-    if (d > range + e.radius || (needLine && !clearLine(ctx.state, c, e))) continue;
+    if (d > range + e.radius) continue;
+    if (needSight && (!clearLine(ctx.state, c, e) || !visibleTo(ctx.state, c.team, e))) continue;
     const score = d - (seemsChampion(ctx.state, e) ? rules.companion.championPriority : 0);
     if (score < bestScore) {
       bestScore = score;

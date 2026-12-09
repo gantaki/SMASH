@@ -23,6 +23,7 @@ import { FireShots } from "./FireShots.ts";
 import { Firewall } from "./Firewall.ts";
 import { EnergyPillar } from "./EnergyPillar.ts";
 import { FlameShield } from "./FlameShield.ts";
+import { groundCrack } from "./groundCrack.ts";
 import { imagesLoaded } from "./imageLoads.ts";
 import { compileInSlices, type SliceOptions } from "../programs.ts";
 import { Kit, flatMat, tex } from "./kit.ts";
@@ -162,6 +163,11 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
     for (const m of [basic(0xffffff, 0.5), basic(0xffffff, 0.5, true), basic(0xffffff), flatMat(0xffffff), flatMat(0xffffff, { additive: true, map: tex().glow })]) extra.push(new THREE.Mesh(G.circle, m));
     // The finer rings a telegraph's edge is drawn with (telegraph.ts), so their buffers are up before the fight.
     for (const g of [G.fineRing, G.hairline]) extra.push(new THREE.Mesh(g, basic(0xffffff, 0.5)));
+  });
+  // The cracks in the floor: a jump pad's landing, a powder barrel's blast (one program, two masks).
+  quiet(() => {
+    groundCrack(kit, 0, 0, 1, "ring");
+    groundCrack(kit, 0, 0, 1, "burst");
   });
   // Every champion's module plays its own kit (kits.ts: ChampionFx.warm).
   if (ctx) for (const f of CHAMPION_FX) quiet(() => f(kit).warm(kit, { ...ctx, kit }));

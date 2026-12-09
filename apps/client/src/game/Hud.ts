@@ -5,7 +5,7 @@
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
-import { abilityBlocker, centerIncome, chargesLeft, championOfTeam, hasStatus, kitAbility, mouthBlocks, secondPressOf, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { abilityBlocker, centerIncome, chargesLeft, championOfTeam, hasStatus, kitAbility, mouthBlocks, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -400,7 +400,7 @@ export class Hud {
       const exTimer = a.ex?.exCooldown ? me.exCooldowns[slot] : 0;
       // A button with a charge left is ready, however long the next one has to come back (AbilityCommon.uses).
       const charges = chargesLeft(me, slot);
-      const own = charges ? 0 : me.cooldowns[slot];
+      const own = slotCooldown(me, slot);
       const exShown = exHeld && exTimer > own;
       const cd = exShown ? exTimer : own;
       const cdFull = exShown ? a.ex!.exCooldown! : a.cooldown;
@@ -427,7 +427,7 @@ export class Hud {
       view.el.classList.toggle("casting", me.cast?.slot === slot);
       // The next blow is the empowered one (after a counter, a landing, a veil, a charge): the slot glows for it.
       const strong = (a.kind === "cone" || a.kind === "smash") && !!a.empoweredOnHit;
-      view.el.classList.toggle("primed", strong && !me.dead && hasStatus(me, "empowered"));
+      const empowered = strong && !me.dead && hasStatus(me, "empowered");
       // A status forbids the button (a silence, a disarm, a ground, a stance): struck through in that status's colour,
       // so a press that does nothing is explained before it is made.
       // A buff paid for with the drum cannot start on an empty one: struck through like the basic attack beside it.
@@ -474,7 +474,7 @@ export class Hud {
       // Rounds in the drum, or swings of a chain (the slot has one or the other).
       const pips = a.kind === "cone" && a.combo ? me.weapon.chain : (charges ?? me.ammo);
       // The next swing is a chain's last (ConeAbility.combo): the slot glows, as the weapon does on the model.
-      view.el.classList.toggle("primed", a.kind === "cone" && !!a.combo && me.weapon.chain === a.combo.every - 1);
+      view.el.classList.toggle("primed", empowered || (a.kind === "cone" && !!a.combo && me.weapon.chain === a.combo.every - 1));
       if (view.ammo.length && view.ammoShown !== pips) {
         view.ammo.forEach((pip, i) => pip.classList.toggle("on", i < pips));
         view.ammoShown = pips;
