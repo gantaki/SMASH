@@ -523,6 +523,11 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   Crane's gates, a standing hoop over each ring, the two facing each other, a rim of darts running round with motes of
   light. Fold Over, a pleated page turned over the crease, lit as an ultimate, carrying who it takes out of sight.
 - **Chanchu, Atrax**: no effects of their own yet; the view's plain rings, discs and particles.
+- **The arenas' portal pairs** (`Portal.ts`, built by `Lab.ts` with its layout's set): Омут, standing, the take
+  approved in `tools/vfx-preview/kits/portal.js`. An oval over the sim's ring facing the camera (turned with the view
+  for team 1), a dark well under a spiral of the pair's light, specks drawn into it, a spill on the floor; a passage
+  (`portal` event, `GameView.portalPassage`) flashes both ends and bends them where it crossed. A gate pair an ability
+  opens (Senba's) keeps the plain particles beside her hoops. Kept in the scene for the match, so `warmHidden` compiles it.
 
 Shared by every kit: `projectileCore.ts` (the core of a shot with no code flight), `EnergyPillar.ts` (a column of
 gold round a champion of the viewer's team whose energy bar fills). Two fallbacks draw a ground area no module claims:

@@ -137,7 +137,9 @@ paints them on the floor's tiles (a patch paints every tile whose centre it cove
   (another barrel catches). Credited to whoever last moved or struck it. A blow that hurts it rolls it half a metre.
 - **Portal pair** (two-way): whatever enters one ring (units, crates, projectiles) comes out of the other at the same
   offset and velocity, and must leave the ring before a portal takes it again. Leaping and floating champions pass
-  over; sight does not go through.
+  over; sight does not go through. Drawn as an oval standing over the ring (Омут: a dark well under a slow spiral of
+  the pair's light), as wide as the ring is across, its face to the camera and its top leaned back 25°; the ring
+  itself is not drawn. A passage flashes both ovals for half a second and bends them where it crossed.
 - **Jump pad**: a champion that steps on it is thrown to a marked spot in 0.8 s, as a leap without a landing blow.
 - **Rift**: a crack in the floor on a clock for the whole round: **dormant 4 s → sparks 1.5 s → eruption 0.9 s**. While
   it erupts, whoever stands on it takes **8 damage every 0.3 s** and a 30% slow for 0.6 s; leaping or flying over it

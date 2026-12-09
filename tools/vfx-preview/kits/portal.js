@@ -1,7 +1,7 @@
 // The arena's portal pairs (docs/ARENAS.md "Portal pair", the Frost Gates' corner gates): Омут, standing. Two takes
 // of one look that differ in the rule: where a portal takes what goes into it (the sim's floor ring now, or a threshold
-// under the oval). Not a champion: a proposal for the arena's fixture (Lab.ts draws a placeholder now) and the `portal`
-// event (GameView.ts).
+// under the oval). Not a champion: the arena's fixture. The ring take is in the game (apps/client/src/game/render/vfx/
+// Portal.ts, built by Lab.ts; the `portal` event in GameView.ts).
 //
 // The floor is the Frost Gates' paving and its light while a take of this file plays (restored for any other kit).
 (() => {
