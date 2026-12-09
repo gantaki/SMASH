@@ -17,10 +17,10 @@ part of the client and the server lives. The rules that hold it together are the
 | VFX | Spine 4.2 effects, code effects, one particle cloud | [ADR 0011](adr/0011-spine-effects-runtime.md), [ADR 0022](adr/0022-effects-in-code-spine-or-both.md), [`VFX_GUIDE.md`](VFX_GUIDE.md). |
 | Server | **Node.js**, `ws` + `node-datachannel` | `apps/server`. |
 | Transport | WebRTC data channels on UDP, WebSocket fallback | [ADR 0051](adr/0051-authoritative-server.md). |
-| Serialization | JSON, state deltas | A binary codec is still open. |
+| Serialization | JSON, state deltas, fractions to four places | A binary codec is still open ([ADR 0061](adr/0061-a-server-that-keeps-up-with-3v3.md)). |
 | Audio | Web Audio API | Effects, music, voice lines, announcer ([ADR 0015](adr/0015-voice-lines.md), [ADR 0042](adr/0042-announcer.md)). |
 | Tests | **Vitest**, **Playwright** | Sim scenarios and unit tests; online e2e (`tests/e2e`); bot batches and the smoke run only on request. |
-| Hosting | **Vercel** (client), **Fly.io** (server) | Vercel deploys `main` and a preview per PR; Fly runs one machine in Frankfurt that sleeps between games ([ADR 0050](adr/0050-signaling-relay-on-fly.md)). |
+| Hosting | **Vercel** (client), **Fly.io** (server) | Vercel deploys `main` and a preview per PR; Fly runs one machine in Frankfurt, on a dedicated core, that sleeps between games ([ADR 0050](adr/0050-signaling-relay-on-fly.md), [ADR 0061](adr/0061-a-server-that-keeps-up-with-3v3.md)). |
 | Desktop (later) | Tauri or Electron | Only if Steam becomes a goal. |
 
 ## Simulation core
@@ -88,10 +88,12 @@ Online play runs on the authoritative server ([ADR 0051](adr/0051-authoritative-
 3. **Snapshots** go out every third tick (20 Hz, `NET_SNAPSHOT_EVERY_TICKS`), and at once on a phase change, a round's
    or match's end and a death. They are deltas against the last one sent (`statePatch.ts`); a receiver that missed
    one asks for a full one (`resync`). Each receiver has its own `SnapshotStream`, so a slow link delays only its own
-   player.
+   player. The server writes their fractional numbers to four places (`wire.ts`); the bots' memory is not sent
+   ([ADR 0061](adr/0061-a-server-that-keeps-up-with-3v3.md)).
 4. **Prediction** (`GuestSession`). Each player runs its own champion ahead and, on a snapshot, rewinds to the
-   server's state and replays its unacknowledged commands: those after the last its ticks stood for (ADR 0060). Other champions are carried on with their last commands
-   for about a round trip, then held still.
+   server's state and replays its unacknowledged commands: those after the last its ticks stood for (ADR 0060). Other
+   champions, the bots included, are carried on with their last commands for about a round trip, then held still: a
+   bot's mind runs on the server only. Snapshots that come in together are taken in with one rewind (ADR 0061).
 5. **Hits and damage are decided only by the authoritative side.** No lag compensation.
 6. Each match in a room has its own id, rematches included.
 7. The death slow motion paces the ticks (`pacing.ts`): the server slows its loop, each player slows from the

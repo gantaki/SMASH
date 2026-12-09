@@ -736,11 +736,9 @@ describe("co-op online: both players against two bots", () => {
     expect(championOfSlot(host.state, 0).x).toBeCloseTo(hostBefore, 1);
   });
 
-  it("predicts the bots exactly as the host plays them (their memory travels in the snapshots)", () => {
+  it("carries the bots on with their last command, as it does the other players, and never runs their minds (ADR 0061)", () => {
     const host = new HostSession(COOP);
     const guest = new GuestSession(COOP, 2);
-    // Both players stand still, aiming where they start out aiming: every input the guest predicts is the real one,
-    // so whatever the guest predicts differently from the host is the bots deciding on stale memory.
     const idle = (slot: number): PlayerInput => {
       const u = championOfSlot(host.state, slot);
       return { ...emptyInput(), aim: { x: u.x, z: u.z - 6 } };
@@ -748,10 +746,9 @@ describe("co-op online: both players against two bots", () => {
     const hostIdle = idle(0);
     const guestIdle = idle(2);
     const delay = 4;
-    const predicted = new Map<number, string>();
     const wire: { at: number; run: () => void }[] = [];
-    let mismatches = 0;
-    let compared = 0;
+    const memory = JSON.stringify(guest.state.bots);
+    let checked = 0;
     for (let t = 0; t < 900; t++) {
       for (const p of wire.filter((w) => w.at <= t)) {
         wire.splice(wire.indexOf(p), 1);
@@ -759,22 +756,54 @@ describe("co-op online: both players against two bots", () => {
       }
       const net = JSON.parse(JSON.stringify(guest.stepLocal(guestIdle))) as unknown;
       wire.push({ at: t + delay, run: () => host.pushInput(2, net) });
-      predicted.set(guest.state.tick, JSON.stringify(guest.state.units));
       const out = host.stepTick(hostIdle);
-      const guess = predicted.get(host.state.tick);
-      if (guess !== undefined && t > 2 * delay) {
-        compared++;
-        if (guess !== JSON.stringify(host.state.units)) mismatches++;
-      }
-      if (out.snapshot) {
-        const snap = JSON.parse(JSON.stringify(out.snapshot)) as GameSnapshot;
-        wire.push({ at: t + delay, run: () => guest.applySnapshot(snap) });
-      }
+      if (!out.snapshot) continue;
+      // The bots' memory stays on the host.
+      expect("bots" in out.snapshot.state).toBe(false);
+      const snap = JSON.parse(JSON.stringify(out.snapshot)) as GameSnapshot;
+      wire.push({
+        at: t + delay,
+        run: () => {
+          const res = guest.applySnapshot(snap);
+          if (!res || res.authState.phase !== "fight") return;
+          // Replayed on the command each bot last played: walking as the server last saw it walk.
+          for (const slot of [1, 3]) {
+            const auth = championOfSlot(res.authState, slot);
+            if (auth.dead || auth.cast || auth.forced) continue;
+            expect(championOfSlot(guest.state, slot).move).toEqual(auth.move);
+            checked++;
+          }
+        },
+      });
     }
     // The bots fought: someone was hurt.
     expect(champions(host.state).some((u) => u.hp < u.maxHp || u.dead) || host.state.round > 1).toBe(true);
-    expect(compared).toBeGreaterThan(500);
-    expect(mismatches).toBe(0);
+    expect(checked).toBeGreaterThan(100);
+    // The guest never decided for a bot: their memory is as the match began.
+    expect(JSON.stringify(guest.state.bots)).toBe(memory);
+  });
+
+  it("takes in snapshots that come together with one replay, the same prediction as one by one", () => {
+    const run = (together: boolean) => {
+      const host = new HostSession(COOP);
+      const guest = new GuestSession(COOP, 2);
+      const held: GameSnapshot[] = [];
+      for (let t = 0; t < 600; t++) {
+        const move = { ...emptyInput(), move: { x: Math.sin(t / 40), z: Math.cos(t / 55) } };
+        host.pushInput(2, JSON.parse(JSON.stringify(guest.stepLocal(move))));
+        const { snapshot } = host.stepTick(emptyInput());
+        if (snapshot) held.push(JSON.parse(JSON.stringify(snapshot)) as GameSnapshot);
+        // Every fourth snapshot tick, what came in is taken in: all at once, or each read as it comes.
+        if (t % (4 * NET_SNAPSHOT_EVERY_TICKS) === 0) {
+          for (const snap of held.splice(0)) {
+            guest.applySnapshot(snap);
+            if (!together) void guest.state;
+          }
+        }
+      }
+      return JSON.stringify(guest.state.units);
+    };
+    expect(run(true)).toBe(run(false));
   });
 
   it("ends the round for the players once the whole bot team is out", () => {

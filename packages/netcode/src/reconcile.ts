@@ -24,10 +24,13 @@ export type GameSnapshot = NetSnapshot<Partial<MatchState> | StatePatch, SimEven
 /** The last snapshot travels reliably because a frozen match may never produce another delta. */
 export const isFinalSnapshot = (snap: GameSnapshot): boolean => snap.base === -1 && snap.state.phase === "matchEnd";
 
-/** Never sent: the guest builds them itself from the match config. */
-const UNSENT_FIELDS: ReadonlySet<string> = new Set(["config", "training"]);
+/**
+ * Never sent: the guest builds `config` and `training` itself from the match config, and never reads the bots' memory
+ * (`bots`): it carries the bots on with their last command, as it does the other players (ADR 0061).
+ */
+const UNSENT_FIELDS: ReadonlySet<string> = new Set(["config", "training", "bots"]);
 
-/** What each player slot held during one tick (null for bots, which decide for themselves). */
+/** What each player slot held during one tick: what the guest predicts every champion but its own to do. */
 type TickInputs = (PlayerInput | null)[];
 
 /** The host's player slot. */
@@ -53,6 +56,8 @@ const MAX_PENDING_INPUTS = 60;
 const REMOTE_EXTRAPOLATION_TICKS = 4;
 const REMOTE_STEP_SLACK = NET_SNAPSHOT_EVERY_TICKS + 6;
 const MAX_REMOTE_EXTRAPOLATION_TICKS = 40;
+/** A prediction plays every slot's input, the bots' included (ADR 0061). */
+const PREDICTION = { botsPlayInputs: true } as const;
 /** Target buffered guest inputs on the host and gentle guest clock sync parameters. */
 const TARGET_GUEST_QUEUE = 2;
 const QUEUE_EMA_ALPHA = 0.25;
@@ -201,7 +206,6 @@ export class SnapshotStream {
     this.snapshotOwed = shouldSnap && !canSend && state.phase !== "matchEnd";
     if (this.snapshotOwed) this.heldTicks++;
     if (!shouldSnap || this.snapshotOwed) return null;
-    // The bots' memory goes too (co-op): the players step them in their prediction and must decide as the host does.
     const full = this.lastSent === null;
     const snapshot: GameSnapshot = {
       matchId: this.matchId,
@@ -264,7 +268,12 @@ export class HostSession {
 
 /** A player predicts its own slot and extrapolates all other champions from the last snapshot. */
 export class GuestSession {
-  state: MatchState;
+  private predicted: MatchState;
+  /**
+   * Snapshots were applied since the prediction was last rebuilt: it is rebuilt (the state rewound to the latest
+   * snapshot and the pending commands replayed) once, when next read, however many came in between (ADR 0061).
+   */
+  private stale = false;
   private lastSnapTick = -1;
   private nextSeq = 1;
   private pendingInputs: NetInput[] = [];
@@ -290,17 +299,26 @@ export class GuestSession {
   private carried: { press: PlayerInput["press"][number][]; ex: PlayerInput["ex"][number][]; cancel: boolean } | null = null;
 
   constructor(private readonly cfg: OnlineMatchConfig, private readonly localSlot: number) {
-    this.state = buildOnlineMatch(cfg);
-    if (!Number.isInteger(localSlot) || localSlot < 0 || localSlot >= cfg.champions.length || this.state.config.players[localSlot]?.controller !== "human") {
+    this.predicted = buildOnlineMatch(cfg);
+    if (!Number.isInteger(localSlot) || localSlot < 0 || localSlot >= cfg.champions.length || this.predicted.config.players[localSlot]?.controller !== "human") {
       throw new RangeError("The player needs a human slot of the match");
     }
-    this.lastAuth = structuredClone(this.state);
-    this.updateRemoteInputs(this.state);
+    this.lastAuth = structuredClone(this.predicted);
+    this.updateRemoteInputs(this.predicted);
   }
 
+  /** The predicted state: the latest snapshot with the pending commands replayed on it. */
+  get state(): MatchState {
+    if (this.stale) this.rebuild();
+    return this.predicted;
+  }
+
+  /**
+   * Every champion but the player's own (the other players and the bots alike) is carried on with the command it last
+   * played: the bots' minds run on the server only, never in a prediction (ADR 0061).
+   */
   private updateRemoteInputs(state: MatchState): void {
-    this.remoteHold = state.config.players.map((player, slot) => {
-      if (player.controller === "bot") return null;
+    this.remoteHold = state.config.players.map((_, slot) => {
       const champion = championOfSlot(state, slot);
       return { ...emptyInput(), aim: { ...champion.aim }, held: [...champion.held], move: { ...champion.move } };
     });
@@ -346,11 +364,13 @@ export class GuestSession {
         cancel: c.cancel || localInput.cancel,
       };
     }
+    // Rebuilt first, if a snapshot came: the replay must not take in this command, which is stepped below.
+    const state = this.state;
     const net = toNetInput(this.cfg.matchId, seq, localInput);
     this.pendingInputs.push(net);
     if (this.pendingInputs.length > MAX_PENDING_INPUTS) this.pendingInputs.shift();
-    if (this.state.phase !== "matchEnd") {
-      this.localEvents = step(this.state, this.predictionInputs(localInput));
+    if (state.phase !== "matchEnd") {
+      this.localEvents = step(state, this.predictionInputs(localInput), PREDICTION);
     }
     return net;
   }
@@ -382,16 +402,21 @@ export class GuestSession {
     // The latest word, not the highest: a host that takes up a longer delay plays some commands after all.
     this.playedThrough = ack.seq;
 
+    this.stale = true;
+    return { events: snap.events, authState: auth };
+  }
+
+  /** Rewinds to the latest snapshot and replays the commands it has not played yet. */
+  private rebuild(): void {
+    this.stale = false;
+    const auth = this.lastAuth;
     const rebuilt = structuredClone(auth);
     this.updateRemoteInputs(auth);
     this.remoteCap = Math.min(MAX_REMOTE_EXTRAPOLATION_TICKS, Math.max(REMOTE_EXTRAPOLATION_TICKS, this.pendingInputs.length + REMOTE_STEP_SLACK));
-
     for (const pending of this.pendingInputs) {
       if (rebuilt.phase === "matchEnd") break;
-      step(rebuilt, this.predictionInputs(fromNetInput(pending)));
+      step(rebuilt, this.predictionInputs(fromNetInput(pending)), PREDICTION);
     }
-
-    this.state = rebuilt;
-    return { events: snap.events, authState: auth };
+    this.predicted = rebuilt;
   }
 }

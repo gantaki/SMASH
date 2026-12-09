@@ -1,5 +1,5 @@
 # Fly.io: the SMASH server (apps/server), built from the Dockerfile beside this file (ADR 0050, ADR 0051).
-# One small machine that sleeps when nobody is connected: it wakes on the first connection in well under a second.
+# One machine that sleeps when nobody is connected: it wakes on the first connection in well under a second.
 # It runs the online matches: their rooms over WebSockets (http_service), their traffic over WebRTC on UDP (services).
 
 app = "smash-chr4pg"
@@ -54,6 +54,9 @@ primary_region = "fra"
   port = 9091
   path = "/metrics"
 
+# A dedicated core (ADR 0061). A shared CPU runs 5 ms in every 80 at its baseline once its burst balance is spent (and
+# a machine woken from suspend starts with a few seconds of it): a 3v3 with bots wants more than that, and the loop
+# froze for most of every 80 ms. Billed by the second while it runs; it still suspends (suspend takes up to 2 GB).
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "256mb"
+  size = "performance-1x"
+  memory = "2048mb"

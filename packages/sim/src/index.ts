@@ -6,7 +6,7 @@ export * from "./rng.ts";
 export * from "./tick.ts";
 export * from "./events.ts";
 export * from "./state.ts";
-export { step, trainingCommand, type TrainingCommand } from "./match.ts";
+export { step, trainingCommand, type StepOptions, type TrainingCommand } from "./match.ts";
 export { outsideZone } from "./hazards.ts";
 export { pressTarget } from "./press.ts";
 export { blinkTarget, canAct, castChargeShare, castProgress, chargedLength, coneOnHit, companionPushOf, isReady } from "./abilities.ts";
