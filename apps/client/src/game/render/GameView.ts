@@ -324,7 +324,7 @@ export class GameView {
     scene.add(sun);
 
     this.latest = state;
-    this.world = new World(state, this.particles);
+    this.world = new World(state, this.particles, this.turned);
     this.fog = new Fog(arenaOutline(state), this.renderer);
     this.fx = new Fx(this.particles, viewerTeam);
     this.fx.hidden = this.hidden;
@@ -1180,6 +1180,55 @@ export class GameView {
   }
 
   // ---------- events ----------
+
+  /**
+   * A passage through a portal pair of the layout's own (the `portal` event names the rings' middles): finds what went
+   * through, where it now is from the far ring's middle and which way it goes, for the ovals' bend and burst
+   * (vfx/Portal.ts). A body is the event's unit; a shot or a crate (unit −1) is the nearest one to the far ring.
+   */
+  private portalPassage(state: MatchState, e: { unit: number; fromX: number; fromZ: number; toX: number; toZ: number }): boolean {
+    let at: { x: number; z: number } | undefined;
+    let vx = 0;
+    let vz = 0;
+    if (e.unit >= 0) {
+      const u = state.units.find((x) => x.id === e.unit);
+      if (u) {
+        at = u;
+        const f = u.forced as { vx?: number; vz?: number } | null;
+        // A champion's own walk (its measured velocity takes in the jump through the pair); a companion's, as measured.
+        const walk = u.kind === "champion" ? { x: u.mvx, z: u.mvz } : { x: u.vx, z: u.vz };
+        vx = f?.vx ?? walk.x;
+        vz = f?.vz ?? walk.z;
+      }
+    } else {
+      let best = Infinity;
+      const near = (o: { x: number; z: number; vx: number; vz: number }): void => {
+        const d = Math.hypot(o.x - e.toX, o.z - e.toZ);
+        if (d >= best) return;
+        best = d;
+        at = o;
+        vx = o.vx;
+        vz = o.vz;
+      };
+      for (const p of state.projectiles) near(p);
+      for (const o of state.obstacles) if (o.kind === "crate" && o.alive) near(o);
+    }
+    const ox = at ? at.x - e.toX : 0;
+    const oz = at ? at.z - e.toZ : 0;
+    // Which way it goes: its own motion, or else in from the edge of the ring it crossed.
+    let d = Math.hypot(vx, vz);
+    if (d < 0.1) {
+      vx = -ox;
+      vz = -oz;
+      d = Math.hypot(vx, vz);
+    }
+    if (d < 0.01) {
+      vx = 0;
+      vz = this.turned ? 1 : -1;
+      d = 1;
+    }
+    return this.world.portalPassage(state, { x: e.fromX, z: e.fromZ }, { x: e.toX, z: e.toZ }, ox, oz, vx / d, vz / d, e.unit < 0);
+  }
 
   private sound(id: string | undefined, x?: number, z?: number, volume = 1): (() => void) | null {
     if (!id || !this.audio) return null;
@@ -2369,6 +2418,9 @@ export class GameView {
           this.sound("shield_block", e.x, e.z, 0.9);
           break;
         case "portal": {
+          this.sound("blink", e.toX, e.toZ, e.unit >= 0 ? 0.8 : 0.4);
+          // A pair of the layout's own is drawn by its ovals (vfx/Portal.ts); a gate pair an ability opened, plainly.
+          if (this.portalPassage(state, e)) break;
           const col: [RGB, RGB] = [rgb("#e3d4ff"), rgb("#7c4ddb")];
           for (const [x, z] of [
             [e.fromX, e.fromZ],
@@ -2377,7 +2429,6 @@ export class GameView {
             p.emit(x, 1, z, { n: 22, spd: 2.5, up: 0.6, vy: 0.6, col: col[0], col2: col[1], life: 0.45, size: 0.45, drag: 2, jit: 0.6 });
             fx.wave(x, z, 1.3, 0x9b74ef, 0.3, true);
           }
-          this.sound("blink", e.toX, e.toZ, e.unit >= 0 ? 0.8 : 0.4);
           break;
         }
         // ---------- Senba (a first draft: plain rings and scraps of paper) ----------

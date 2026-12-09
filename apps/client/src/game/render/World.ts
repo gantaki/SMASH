@@ -265,7 +265,8 @@ export class World {
   /** Settles once the barrel's model is in, or has failed to come: the match waits for it (GameView.prepare). */
   readonly ready: Promise<void>;
 
-  constructor(state: MatchState, private readonly particles: Particles) {
+  /** `turned`: the view is turned for team 1 (turnedView.ts), the camera on the −z side. */
+  constructor(state: MatchState, private readonly particles: Particles, turned = false) {
     const shape = arenaOutline(state);
     // Everything round the arena stands back from its furthest point: a polygon's corners.
     const R = wallReach(shape);
@@ -278,7 +279,7 @@ export class World {
     this.reach = R;
     const scene = this.look.scene;
     this.floor = scene === "quay" ? new QuayScene(state) : new Floor(state);
-    this.lab = new LabView(state);
+    this.lab = new LabView(state, particles, turned);
 
     add(this.floor.group);
     add(this.lab.group);
@@ -742,6 +743,11 @@ export class World {
     return (o.kind === "crate" ? REBUILD.sink.crate : REBUILD.sink.wood) * k * k;
   }
 
+  /** Something went through a portal of the layout on (LabView.passage); false when no pair of it stands there. */
+  portalPassage(state: MatchState, from: { x: number; z: number }, to: { x: number; z: number }, ox: number, oz: number, dx: number, dz: number, small: boolean): boolean {
+    return this.lab.passage(state, from, to, ox, oz, dx, dz, small);
+  }
+
   obstacleHit(id: number): void {
     const v = this.obstacles.get(id);
     if (v) v.hit = 0.15;
@@ -796,7 +802,7 @@ export class World {
   /** `pos` gives the interpolated position of anything that moves (crates, and the unit that holds one). */
   update(state: MatchState, time: number, dt: number, pos: (o: { id: number; x: number; z: number }) => { x: number; z: number }): void {
     this.floor.update(state, time);
-    this.lab.update(state, time);
+    this.lab.update(state, time, dt);
     this.press?.update(state);
     this.clock.update(state, time, dt);
     this.drift(dt);

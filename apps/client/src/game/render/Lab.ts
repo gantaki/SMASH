@@ -1,21 +1,23 @@
-// A layout's fixtures: portal rings and jump pads with their landing marks, the mechanics lab's (docs/ARENAS.md "Mechanics lab")
+// A layout's fixtures: portal pairs and jump pads with their landing marks, the mechanics lab's (docs/ARENAS.md "Mechanics lab")
 // or an arena's own (the Frost Gates' corner gates, docs/ARENAS.md). Drawn from content, one set per layout the match can show,
-// and only the set of the layout that is on is visible; they never move, so only the glow animates.
+// and only the set of the layout that is on is visible; they never move, so only the glow animates. A portal is drawn by
+// vfx/Portal.ts (an oval standing over the sim's ring, its face to the camera).
 
 import * as THREE from "three";
 import { arenas, lab, type LayoutConfig } from "@smash/content";
 import { layoutIdOf, type LayoutId, type MatchState } from "@smash/sim";
-import { FLOOR_MARK_ORDER, G, TAU, basic } from "./gfx.ts";
+import { G, basic } from "./gfx.ts";
+import type { Particles } from "./Particles.ts";
 import { toon } from "./toon.ts";
+import { PORTAL_PAIRS, PortalGate } from "./vfx/Portal.ts";
 
-/**
- * The colours of a portal pair: its rim and glow, its dark pool, its swirl. Pairs on one layout take them in turn, so
- * the two rings of a pair, and only they, share a colour.
- */
-const PORTAL_COLOURS = [
-  { rim: 0x9b74ef, pool: 0x2a1650, swirl: 0xc8b4ff },
-  { rim: 0xff8a2a, pool: 0x4a1d06, swirl: 0xffd2a8 },
-] as const;
+/** Where a portal pair's two ends stand, and the pair. */
+interface Pair {
+  a: { x: number; z: number };
+  b: { x: number; z: number };
+  ends: [PortalGate, PortalGate];
+}
+
 const PAD = 0x3f9fd8;
 
 /** A toon material with a glow, in the arena's inked look (ART_STYLE §8). */
@@ -26,19 +28,21 @@ function glowing(color: THREE.ColorRepresentation, emissive: THREE.ColorRepresen
   return m;
 }
 
-interface Spin {
-  mesh: THREE.Object3D;
-  speed: number;
-}
-
 export class LabView {
   readonly group = new THREE.Group();
   private readonly sets = new Map<LayoutId, THREE.Group>();
-  private readonly spins: Spin[] = [];
+  private readonly pairs = new Map<LayoutId, Pair[]>();
   private readonly pulses: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  /** The portals' faces turn to where the camera stands: +z, or −z for a view turned for team 1 (turnedView.ts). */
+  private readonly yaw: number;
 
   /** The lab's fixtures, and the match's arena's. */
-  constructor(state: MatchState) {
+  constructor(
+    state: MatchState,
+    private readonly particles: Particles,
+    turned: boolean,
+  ) {
+    this.yaw = turned ? Math.PI : 0;
     const arenaId = state.config.arena ?? "classic";
     this.addSet("lab", lab);
     this.addSet(arenaId, arenas[arenaId]);
@@ -49,29 +53,14 @@ export class LabView {
     set.visible = false;
     this.sets.set(id, set);
     this.group.add(set);
-    layout.portals.forEach((p, pair) => {
-      const col = PORTAL_COLOURS[pair % PORTAL_COLOURS.length]!;
-      for (const end of [p.a, p.b]) {
-        const g = new THREE.Group();
-        g.position.set(end.x, 0, end.z);
-        // A stone ring around a swirling violet pool, and a standing arch so it reads from far away.
-        const rim = new THREE.Mesh(G.band, basic(col.rim, 0.9));
-        rim.scale.setScalar(p.radius);
-        rim.position.y = 0.03;
-        const pool = new THREE.Mesh(G.circle, basic(col.pool, 0.85));
-        pool.scale.setScalar(p.radius * 0.8);
-        pool.position.y = 0.025;
-        const swirl = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.75, 5, 1, 0, TAU * 0.8).rotateX(-Math.PI / 2), basic(col.swirl, 0.5, true));
-        swirl.scale.setScalar(p.radius);
-        swirl.position.y = 0.04;
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(p.radius * 0.95, 0.09, 8, 32, Math.PI), glowing(col.rim, col.rim, 0.8));
-        arch.position.y = 0.02;
-        // Markings on the floor: over the fog, under the telegraphs.
-        for (const m of [rim, pool, swirl]) m.renderOrder = FLOOR_MARK_ORDER;
-        g.add(rim, pool, swirl, arch);
-        this.spins.push({ mesh: swirl, speed: 2.2 }, { mesh: arch, speed: 0.6 });
-        set.add(g);
-      }
+    const pairs: Pair[] = [];
+    this.pairs.set(id, pairs);
+    // Pairs on one layout take the colours in turn, so the two ends of a pair, and only they, share one.
+    layout.portals.forEach((p, i) => {
+      const pal = PORTAL_PAIRS[i % PORTAL_PAIRS.length]!;
+      const ends: [PortalGate, PortalGate] = [new PortalGate(p.a.x, p.a.z, p.radius, pal, this.yaw), new PortalGate(p.b.x, p.b.z, p.radius, pal, this.yaw)];
+      for (const e of ends) set.add(e.group);
+      pairs.push({ a: p.a, b: p.b, ends });
     });
     for (const pad of layout.pads) {
       const g = new THREE.Group();
@@ -100,7 +89,7 @@ export class LabView {
     }
   }
 
-  update(state: MatchState, time: number): void {
+  update(state: MatchState, time: number, dt: number): void {
     const on = layoutIdOf(state);
     let any = false;
     for (const [id, set] of this.sets) {
@@ -108,7 +97,25 @@ export class LabView {
       any ||= set.visible;
     }
     if (!any) return;
-    for (const s of this.spins) s.mesh.rotation.y = time * s.speed;
+    for (const pair of this.pairs.get(on) ?? []) for (const e of pair.ends) e.update(time, dt, this.particles);
     this.pulses.forEach((m, i) => (m.material.opacity = 0.55 + 0.35 * Math.sin(time * 4 + i)));
+  }
+
+  /**
+   * The sim took something through a portal, from the end at `from` to the end at `to` (the rings' middles), where it
+   * now is at offset (ox, oz) from `to`'s middle, moving along (dx, dz). False when no pair of the layout on stands
+   * there (a gate pair an ability opened, drawn by its champion's view): the caller draws it its own way.
+   */
+  passage(state: MatchState, from: { x: number; z: number }, to: { x: number; z: number }, ox: number, oz: number, dx: number, dz: number, small: boolean): boolean {
+    const near = (p: { x: number; z: number }, q: { x: number; z: number }): boolean => Math.abs(p.x - q.x) < 0.01 && Math.abs(p.z - q.z) < 0.01;
+    for (const pair of this.pairs.get(layoutIdOf(state)) ?? []) {
+      const ab = near(pair.a, from) && near(pair.b, to);
+      if (!ab && !(near(pair.b, from) && near(pair.a, to))) continue;
+      const [inEnd, outEnd] = ab ? pair.ends : [pair.ends[1], pair.ends[0]];
+      inEnd.passage(ox, oz, dx, dz, small, false, this.particles);
+      outEnd.passage(ox, oz, dx, dz, small, true, this.particles);
+      return true;
+    }
+    return false;
   }
 }
