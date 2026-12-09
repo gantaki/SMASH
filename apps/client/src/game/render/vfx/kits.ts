@@ -45,6 +45,18 @@ export interface ChampionFx {
    * core (projectileCore.ts): the module draws its head too.
    */
   projectile?(p: Projectile, x: number, z: number, dx: number, dz: number, c: FxCtx, dt: number): boolean;
+  /**
+   * Whether this module draws the head of shot `p` in flight though its ability is not of the kit (a shot the kit took
+   * over and sends back as its own): the view then makes it no core, as for a code that lists `flight`. Asked once,
+   * when the view first sees the shot.
+   */
+  head?(p: Projectile, state: MatchState): boolean;
+  /**
+   * How much of champion `unit`'s body is shown this frame: 1 all of it, 0 none (the effect stands in its place for a
+   * moment: a flock it has come apart into, a paper frog), undefined when this module has nothing to say. Asked every
+   * frame for every champion drawn; presentation only.
+   */
+  presence?(unit: number, c: FxCtx): number | undefined;
   /** A champion winding up an ability, every frame: drawn at (x, z), aiming (dx, dz), the wind-up `k` (0 to 1) filled. */
   cast?(unit: number, x: number, z: number, dx: number, dz: number, ability: Ability, k: number, c: FxCtx, dt: number): void;
   /** A champion channelling, every frame. */

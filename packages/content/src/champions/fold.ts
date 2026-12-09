@@ -63,6 +63,8 @@ export const fold: Champion = {
       radius: 0.6,
       onHit: { damage: 12, knockback: { distance: 3.5, duration: 0.25 } },
       visual: { core: SHEET, glow: CREASE, size: 0.3, heavy: true },
+      // A sheet of paper standing across the flight, its crease lit, the floor creased behind it (render/vfx/fold/Crease.ts).
+      vfx: { code: "fold_crease" },
       cratePush: 8,
       color: CREASE,
       sfx: { cast: "windup_bash", fire: "fire_bolt", hit: "heavy_hit" },
@@ -83,6 +85,8 @@ export const fold: Champion = {
       maxRange: 7,
       toCompanion: { range: 14 },
       color: PAPER,
+      // She comes apart into a flock of paper cranes that flies to the spot and folds back into her (render/vfx/fold/Slip.ts).
+      vfx: { code: "fold_slip" },
       sfx: { fire: "blink" },
     },
     q: withEx<GravityWellAbility>(
@@ -99,6 +103,8 @@ export const fold: Champion = {
         // A fold stops no blade: what she has against a diver is a shield as long as the fold.
         self: [{ id: "shield", duration: 2, amount: 30 }],
         color: PAPER,
+        // A pleated paper fan over the fold; the EX gives back what it swallowed as her darts (render/vfx/fold/Pleat.ts).
+        vfx: { code: "fold_pleat" },
         sfx: { fire: "counter_stance" },
       },
       {
@@ -124,6 +130,8 @@ export const fold: Champion = {
       // A touch: it deals nothing. `amount` is the damage that breaks the frog.
       onHit: { damage: 0, status: [{ id: "frog", duration: 2, amount: 20 }] },
       color: "#3fae5a",
+      // A paper frog hops to the circle; an enemy it turns is drawn as one, hopping (render/vfx/fold/Frog.ts).
+      vfx: { code: "fold_frog" },
       sfx: { cast: "windup_fire", fire: "aoe_mark", hit: "counter_stance" },
     },
     companion: {

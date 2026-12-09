@@ -13,21 +13,10 @@
 
 import * as THREE from "three";
 import { arenaShape, obstaclePenetration, onField, wallDistance, type MatchState, type Projectile, type SimEvent, type Unit } from "@smash/sim";
-import { TAU, rand } from "../../gfx.ts";
-import type { Kit } from "../kit.ts";
+import { rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
-import { DART, Quads, SHOT_Y, Threads, aimStrip, dartMesh, paperMaterials, scrapGeo, setDart, type DartFold, type DartMesh, type Strip } from "./parts.ts";
-
-const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
-const ZZ = V(0, 0, 1);
-const UP = V(0, 1, 0);
-const clamp01 = (k: number): number => (k < 0 ? 0 : k > 1 ? 1 : k);
-const easeOut = (k: number): number => 1 - (1 - clamp01(k)) ** 2;
-/** 1 until `from`, then easing out to 0 at 1: how everything here fades. */
-const tail = (k: number, from = 0.5): number => {
-  const x = clamp01((k - from) / (1 - from));
-  return 1 - x * x * (3 - 2 * x);
-};
+import { V, ZZ, easeOut, tail, type Paper } from "./engine.ts";
+import { DART, SHOT_Y, Threads, aimStrip, dartMesh, setDart, type DartFold, type DartMesh, type Strip } from "./parts.ts";
 
 /** The hand the dart is folded in: to her right and in front (m), at this height, lifted this much more at the start. */
 const HAND = { side: 0.35, fwd: 0.5, y: 1.25, lift: 0.12 };
@@ -41,8 +30,6 @@ const SHADOW = { len: 0.75, w: 0.42, a: 0.9 };
 const JUMP = 1.5;
 /** The wings fold shut over this much flight (m) before a ring takes the dart, and open over as much after. */
 const SHUT = { over: 0.9, scale: 0.35 };
-/** The seam of a gate: life (s), height and greatest width (m); the crease across a ring: life (s), width (m). */
-const SEAM = { life: 0.26, h: 1.9, w: 0.5, crease: 0.3, creaseW: 0.22 };
 /** The release: the flash's size (m), life (s), alpha. */
 const RELEASE = { flash: 0.55, life: 0.16, a: 0.8 };
 /**
@@ -58,12 +45,6 @@ const SPENT = { on: 1.8, glide: 0.55, life: 0.85 } as const;
 const REACH = 0.5;
 /** How near a wall's face a stopped shot must be for it to count as stuck in it (m). */
 const WALL_NEAR = 1.2;
-/** Scraps of paper: the most at once, size (m), life (s), how paper falls (m/s², drag), sway (m/s), spin (rad/s). */
-// Larger and freer than on the preview's near stage: from the fight's camera a scrap of 0.2 m is a few pixels, and one
-// thrown along a shot aimed up the screen hides behind the body it struck.
-const SCRAP = { max: 128, size: [0.22, 0.34], life: [1.0, 1.4], grav: 3.2, drag: 3.0, sway: 0.9, spin: 14 } as const;
-/** The most of each light at once. */
-const MAX = { glows: 48, creases: 16, seams: 12, floor: 12, shadows: 24 };
 
 interface Run {
   start: THREE.Vector3;
@@ -89,79 +70,34 @@ interface Ending {
   len: number;
   t: number;
 }
-interface Life {
-  life: number;
-  age: number;
-  f: (k: number, age: number, dt: number) => void;
-  done?: () => void;
-}
-interface Scrap {
-  p: THREE.Vector3;
-  v: THREE.Vector3;
-  rot: THREE.Euler;
-  w: THREE.Vector3;
-  size: number;
-  life: number;
-  age: number;
-  ph: number;
-  down: boolean;
-}
 
 const _a = V();
 const _b = V();
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
 const _r = new THREE.Quaternion();
 const _s = V();
 
 export class Dart {
-  private readonly mats = paperMaterials();
   private readonly free: DartMesh[] = [];
   private readonly threads: Threads;
-  private readonly glow: Quads;
-  private readonly crease: Quads;
-  private readonly seam: Quads;
-  private readonly floor: Quads;
-  private readonly under: Quads;
-  private readonly shadow: Quads;
-  private readonly sets: Quads[];
-  private readonly scrapMeshes: THREE.InstancedMesh[];
-  private scraps: Scrap[] = [];
-  private readonly lives: Life[] = [];
   private readonly flying = new Map<number, Flying>();
   private readonly ending: Ending[] = [];
   /** The dart being folded in each caster's hand this frame. */
   private readonly hands = new Map<number, { dart: DartMesh; seen: boolean }>();
 
-  constructor(private readonly kit: Kit) {
-    this.threads = new Threads(kit);
-    this.glow = new Quads(kit, "glow", MAX.glows, { gain: 1.25, order: 7 });
-    this.crease = new Quads(kit, "crease", MAX.creases, { gain: 1.2, order: 8 });
-    this.seam = new Quads(kit, "seam", MAX.seams, { gain: 1.15, order: 8 });
-    this.floor = new Quads(kit, "floorCrease", MAX.floor, { gain: 0.9, order: 3 });
-    this.under = new Quads(kit, "floorUnder", MAX.floor, { order: 2 });
-    this.shadow = new Quads(kit, "shadow", MAX.shadows, { order: 1 });
-    this.sets = [this.glow, this.crease, this.seam, this.floor, this.under, this.shadow];
-    this.scrapMeshes = this.mats.map((m) => {
-      const x = new THREE.InstancedMesh(scrapGeo, m, SCRAP.max);
-      x.frustumCulled = false;
-      x.count = 0;
-      x.visible = false;
-      kit.group.add(x);
-      return x;
-    });
+  constructor(private readonly p: Paper) {
+    this.threads = new Threads(p.kit);
   }
 
   // ---------- pooled darts ----------
 
   private take(): DartMesh {
-    const d = this.free.pop() ?? dartMesh(this.mats);
-    this.kit.group.add(d.group);
+    const d = this.free.pop() ?? dartMesh(this.p.mats);
+    this.p.kit.group.add(d.group);
     return d;
   }
 
   private give(d: DartMesh): void {
-    this.kit.group.remove(d.group);
+    this.p.kit.group.remove(d.group);
     this.free.push(d);
   }
 
@@ -179,35 +115,9 @@ export class Dart {
     d.group.scale.setScalar((o.scale ?? 1) * DART.scale);
   }
 
-  private live(life: number, f: Life["f"], done?: () => void): void {
-    this.lives.push({ life, age: 0, f, done });
-  }
-
-  /** A glow that blooms and goes. */
-  private pop(p: THREE.Vector3, size: number, life: number, hot: number, a: number): void {
-    const at = p.clone();
-    this.live(life, (k) => {
-      const s = size * (0.55 + 0.6 * easeOut(Math.min(1, k * 2.5)));
-      this.glow.bb(at, s, s, a * tail(k, 0) ** 1.2, hot * (1 - k));
-    });
-  }
-
-  /** Torn paper: n scraps from p, thrown along `dir` at up to `speed` and wide to the sides and up. */
+  /** Torn paper, thrown along the blow. */
   private tear(p: THREE.Vector3, dir: THREE.Vector3, n: number, speed: number): void {
-    for (let i = 0; i < n && this.scraps.length < SCRAP.max; i++) {
-      const v = dir.clone().multiplyScalar(rand(0.3, 1) * speed).add(V(rand(-1, 1) * FOE.side, rand(FOE.up[0], FOE.up[1]), rand(-1, 1) * FOE.side));
-      this.scraps.push({
-        p: p.clone(),
-        v,
-        rot: new THREE.Euler(rand(0, TAU), rand(0, TAU), rand(0, TAU)),
-        w: V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(SCRAP.spin),
-        size: rand(SCRAP.size[0], SCRAP.size[1]),
-        life: rand(SCRAP.life[0], SCRAP.life[1]),
-        age: 0,
-        ph: rand(0, TAU),
-        down: false,
-      });
-    }
+    this.p.tear(p, dir, n, speed, { side: FOE.side, up: FOE.up });
   }
 
   // ---------- the wind-up ----------
@@ -221,7 +131,7 @@ export class Dart {
     const ee = easeOut(k);
     const hand = _b.set(x - dz * HAND.side + dx * HAND.fwd, HAND.y + HAND.lift * (1 - k), z + dx * HAND.side + dz * HAND.fwd);
     this.put(h.dart, hand, _s.set(dx, 0, dz), { f: Math.min(1, ee * 1.25), scale: 0.55 + 0.45 * ee, roll: (1 - ee) * 1.2 });
-    if (k > 0.75) this.glow.bb(hand, 0.5, 0.5, 0.35 * ((k - 0.75) / 0.25), 0.2);
+    if (k > 0.75) this.p.glow.bb(hand, 0.5, 0.5, 0.35 * ((k - 0.75) / 0.25), 0.2);
   }
 
   // ---------- in flight ----------
@@ -234,7 +144,7 @@ export class Dart {
       f = { dart: this.take(), dir: V(dx, 0, dz), last: head.clone(), dist: Math.max(0, p.dist), out: -Infinity, runs: [], seen: true };
       f.runs.push({ start: head.clone(), startDist: f.dist, end: null, endDist: 0, thread: this.threads.take() });
       this.flying.set(p.id, f);
-      this.pop(head, RELEASE.flash, RELEASE.life, 0.8, RELEASE.a);
+      this.p.pop(head, RELEASE.flash, RELEASE.life, 0.8, RELEASE.a);
     }
     f.seen = true;
     f.dir.set(dx, 0, dz);
@@ -251,7 +161,7 @@ export class Dart {
     const before = toRing(c.state, head, f.dir);
     if (before >= 0 && before < SHUT.over) shut = Math.max(shut, 1 - before / SHUT.over);
     this.put(f.dart, head, f.dir, { shut, scale: 1 - SHUT.scale * shut, roll: Math.sin(d * ROLL.rate) * ROLL.amp });
-    this.shadow.ax(_b.set(x, 0.03, z), f.dir, SHADOW.len, SHADOW.w, SHADOW.a);
+    this.p.shadow.ax(_b.set(x, 0.03, z), f.dir, SHADOW.len, SHADOW.w, SHADOW.a);
 
     // The crease: the run it is on, and the one before a gate drawn in to the ring as the dart flies on.
     for (let i = f.runs.length - 1; i >= 0; i--) {
@@ -279,29 +189,9 @@ export class Dart {
     f.runs.push({ start: head.clone(), startDist: f.dist, end: null, endDist: 0, thread: this.threads.take() });
     f.out = f.dist;
     const side = V(-f.dir.z, 0, f.dir.x);
-    this.seamAt(f.last);
-    this.seamAt(head);
-    for (const ring of [ringNear(c.state, f.last), ringNear(c.state, head)]) if (ring) this.creaseAcross(ring.x, ring.z, side, ring.r * 2);
-  }
-
-  /** Where a thing goes in or comes out, the air opens along a standing crease and shuts again. */
-  private seamAt(p: THREE.Vector3): void {
-    const at = V(p.x, SEAM.h / 2, p.z);
-    this.live(SEAM.life, (k) => {
-      const o = Math.sin(Math.PI * Math.min(1, k / 0.75));
-      this.seam.ax(at, UP, SEAM.h * (0.75 + 0.25 * easeOut(k * 3)), SEAM.w * o, tail(k, 0.4), 0.5 * (1 - k));
-    });
-  }
-
-  /** A crease on the floor across a ring, flashing as the dart is folded through it. */
-  private creaseAcross(x: number, z: number, side: THREE.Vector3, len: number): void {
-    const at = V(x, 0.05, z);
-    const dir = side.clone();
-    this.live(SEAM.crease, (k) => {
-      const L = len * (0.4 + 0.6 * easeOut(k * 4));
-      this.under.ax(at, dir, L, SEAM.creaseW * 2.2, 0.5 * tail(k, 0.3));
-      this.floor.ax(at, dir, L, SEAM.creaseW, tail(k, 0.3), 0.4 * (1 - k));
-    });
+    this.p.seamAt(f.last);
+    this.p.seamAt(head);
+    for (const ring of [ringNear(c.state, f.last), ringNear(c.state, head)]) if (ring) this.p.creaseAcross(ring.x, ring.z, side, ring.r * 2);
   }
 
   // ---------- where it ends ----------
@@ -332,19 +222,19 @@ export class Dart {
   private onFoe(dart: DartMesh, h: THREE.Vector3, dir: THREE.Vector3): void {
     // Crumpled into the body for an instant, then gone in scraps.
     const p = h.clone();
-    this.live(
+    this.p.live(
       FOE.crumple,
       (k) => this.put(dart, _b.copy(p).addScaledVector(dir, 0.15 * k), dir, { squash: easeOut(k * 1.4), scale: 1 - 0.3 * k }),
       () => this.give(dart),
     );
     const at = h.clone().addScaledVector(dir, 0.25);
-    this.pop(at, FOE.flash, FOE.flashLife, 1.6, 1);
-    this.pop(at, FOE.bloom, FOE.bloomLife, 0.4, FOE.bloomA);
+    this.p.pop(at, FOE.flash, FOE.flashLife, 1.6, 1);
+    this.p.pop(at, FOE.bloom, FOE.bloomLife, 0.4, FOE.bloomA);
     this.tear(at, dir, FOE.scraps, FOE.speed);
     // A paper cut across the body: one crease of light.
     const rot = rand(0.5, 1.2);
     const [w, len, life] = FOE.cut;
-    this.live(life, (k) => this.crease.bb(at, w, len * (0.6 + 0.4 * easeOut(k * 3)), tail(k, 0.3), 1 - k, rot));
+    this.p.live(life, (k) => this.p.crease.bb(at, w, len * (0.6 + 0.4 * easeOut(k * 3)), tail(k, 0.3), 1 - k, rot));
   }
 
   private onWall(dart: DartMesh, h: THREE.Vector3, dir: THREE.Vector3, n: THREE.Vector3): void {
@@ -352,7 +242,7 @@ export class Dart {
     const p = h.clone();
     const v = dir.clone().multiplyScalar(-1.2).add(V(rand(-0.4, 0.4), 0.6, rand(-0.4, 0.4)));
     let roll = 0;
-    this.live(
+    this.p.live(
       WALL.life,
       (k, age, dt) => {
         if (age < WALL.stuck) return this.put(dart, p, dir, { squash: 0.55 * easeOut(age / 0.06) });
@@ -363,12 +253,12 @@ export class Dart {
           roll += 7 * dt;
         } else p.y = 0.06;
         this.put(dart, p, dir, { squash: 0.55, roll, pitch: air ? -0.5 : 0, scale: tail(k, 0.6) });
-        this.shadow.ax(_b.set(p.x, 0.03, p.z), dir, SHADOW.len * 0.8, SHADOW.w * 0.85, SHADOW.a * tail(k, 0.6));
+        this.p.shadow.ax(_b.set(p.x, 0.03, p.z), dir, SHADOW.len * 0.8, SHADOW.w * 0.85, SHADOW.a * tail(k, 0.6));
       },
       () => this.give(dart),
     );
-    this.pop(h, WALL.flash, WALL.flashLife, 1.4, 1);
-    this.pop(h, WALL.bloom, WALL.bloomLife, 0.3, WALL.bloomA);
+    this.p.pop(h, WALL.flash, WALL.flashLife, 1.4, 1);
+    this.p.pop(h, WALL.bloom, WALL.bloomLife, 0.3, WALL.bloomA);
     this.tear(h, n, WALL.scraps, WALL.speed);
   }
 
@@ -376,14 +266,14 @@ export class Dart {
     // Out of range: it stalls and glides down ahead, nose dipping, then lies on the floor.
     const p0 = h.clone();
     const p = V();
-    this.live(
+    this.p.live(
       SPENT.life,
       (k, age) => {
         const g = Math.min(1, age / SPENT.glide);
         p.copy(p0).addScaledVector(dir, SPENT.on * easeOut(g));
         p.y = p0.y - (p0.y - 0.05) * g ** 1.7;
         this.put(dart, p, dir, { pitch: g < 1 ? 0.15 + 0.5 * g : 0, roll: Math.sin(age * 9) * 0.25 * (1 - g), scale: tail(k, 0.7) });
-        this.shadow.ax(_b.set(p.x, 0.03, p.z), dir, SHADOW.len, SHADOW.w, SHADOW.a * tail(k, 0.7));
+        this.p.shadow.ax(_b.set(p.x, 0.03, p.z), dir, SHADOW.len, SHADOW.w, SHADOW.a * tail(k, 0.7));
       },
       () => this.give(dart),
     );
@@ -391,7 +281,7 @@ export class Dart {
 
   // ---------- every frame ----------
 
-  /** After the shots and wind-ups of the frame: what lives, the scraps, then the frame's lights are drawn. */
+  /** After the shots and wind-ups of the frame (before the engine's frame, which sends the lights). */
   frame(dt: number): void {
     // A dart nobody drew this frame is gone (a round over, a rewind); a hand nobody folded in has let go.
     for (const [id, f] of this.flying) {
@@ -415,56 +305,6 @@ export class Dart {
         this.ending.splice(i, 1);
       } else aimStrip(x.thread, x.head, x.dir, x.len * (1 - k), (1 - k) ** 1.3);
     }
-    for (let i = this.lives.length - 1; i >= 0; i--) {
-      const l = this.lives[i]!;
-      l.age += dt;
-      const k = l.age / l.life;
-      if (k >= 1) {
-        this.lives.splice(i, 1);
-        l.done?.();
-        continue;
-      }
-      l.f(k, l.age, dt);
-    }
-    this.stepScraps(dt);
-    for (const s of this.sets) s.end();
-    for (const s of this.sets) s.begin();
-  }
-
-  /** Paper falls as paper does: slow, with drag, a sway and a spin; it lies flat where it lands and shrinks away. */
-  private stepScraps(dt: number): void {
-    let n = 0;
-    const [front, back] = this.scrapMeshes as [THREE.InstancedMesh, THREE.InstancedMesh];
-    for (const s of this.scraps) {
-      s.age += dt;
-      const k = s.age / s.life;
-      if (k >= 1) continue;
-      if (!s.down) {
-        s.v.multiplyScalar(Math.exp(-SCRAP.drag * dt));
-        s.v.y -= SCRAP.grav * dt;
-        const sway = Math.sin(s.age * 9 + s.ph) * SCRAP.sway * dt;
-        s.p.x += sway;
-        s.p.z += sway * 0.6;
-        s.p.addScaledVector(s.v, dt);
-        s.rot.set(s.rot.x + s.w.x * dt, s.rot.y + s.w.y * dt, s.rot.z + s.w.z * dt);
-        if (s.p.y < 0.03) {
-          s.p.y = 0.03;
-          s.down = true;
-          s.rot.set(0, s.rot.y, 0);
-        }
-      }
-      _q.setFromEuler(s.rot);
-      _m.compose(s.p, _q, _s.setScalar(s.size * (k < 0.06 ? 0.5 + k / 0.12 : 1) * tail(k, 0.55)));
-      front.setMatrixAt(n, _m);
-      back.setMatrixAt(n, _m);
-      n++;
-    }
-    this.scraps = this.scraps.filter((s) => s.age < s.life);
-    for (const m of this.scrapMeshes) {
-      m.count = n;
-      m.visible = n > 0;
-      if (n) m.instanceMatrix.needsUpdate = true;
-    }
   }
 
   private drop(f: Flying): void {
@@ -479,17 +319,9 @@ export class Dart {
     this.hands.clear();
     for (const x of this.ending) this.threads.give(x.thread);
     this.ending.length = 0;
-    for (const l of this.lives) l.done?.();
-    this.lives.length = 0;
-    this.scraps = [];
-    this.stepScraps(0);
-    for (const s of this.sets) {
-      s.begin();
-      s.end();
-    }
   }
 
-  /** Every part once on the warm-up's kit: a dart, a thread, each light, the scraps. */
+  /** Every part once on the warm-up's kit: a dart and a thread (the lights and scraps are the engine's). */
   warm(c: FxCtx): void {
     const at = V(0, SHOT_Y, 0);
     const dir = V(0, 0, 1);
@@ -497,19 +329,12 @@ export class Dart {
     this.put(d, at, dir);
     const t = this.threads.take();
     aimStrip(t, at, dir, 2, 1);
-    this.tear(at, dir, 2, 1);
-    this.stepScraps(0.016);
     void c;
-    for (const s of this.sets) {
-      s.begin();
-      s.bb(at, 1, 1);
-      s.end();
-    }
   }
 }
 
 /** How far along `dir` from `p` the dart is from the edge of an open gate ring it is heading into (m), or -1. */
-function toRing(state: MatchState, p: THREE.Vector3, dir: THREE.Vector3): number {
+export function toRing(state: MatchState, p: THREE.Vector3, dir: THREE.Vector3): number {
   let best = -1;
   for (const g of state.gates) {
     if (!g.open) continue;
@@ -530,13 +355,13 @@ function toRing(state: MatchState, p: THREE.Vector3, dir: THREE.Vector3): number
 }
 
 /** The gate ring (open or not) the point lies in or beside, if any. */
-function ringNear(state: MatchState, p: THREE.Vector3): { x: number; z: number; r: number } | undefined {
+export function ringNear(state: MatchState, p: THREE.Vector3): { x: number; z: number; r: number } | undefined {
   for (const g of state.gates) for (const r of [g.a, g.b]) if (Math.hypot(r.x - p.x, r.z - p.z) < g.radius + 0.6) return { x: r.x, z: r.z, r: g.radius };
   return undefined;
 }
 
 /** The enemy of team `team` a shot ending at (x, z) struck: the nearest on the field within reach. */
-function struck(state: MatchState, x: number, z: number, team: 0 | 1): Unit | undefined {
+export function struck(state: MatchState, x: number, z: number, team: 0 | 1): Unit | undefined {
   let best: Unit | undefined;
   let bd = Infinity;
   for (const u of state.units) {
@@ -551,7 +376,7 @@ function struck(state: MatchState, x: number, z: number, team: 0 | 1): Unit | un
 }
 
 /** The outward face of what stopped a shot at (x, z): an obstacle's, the arena wall's, or straight back along `dir`. */
-function normalAt(state: MatchState, x: number, z: number, dir: THREE.Vector3): THREE.Vector3 {
+export function normalAt(state: MatchState, x: number, z: number, dir: THREE.Vector3): THREE.Vector3 {
   let best: { nx: number; nz: number; depth: number } | null = null;
   for (const o of state.obstacles) {
     const p = obstaclePenetration(o, x, z, WALL_NEAR);
@@ -564,7 +389,7 @@ function normalAt(state: MatchState, x: number, z: number, dir: THREE.Vector3): 
 }
 
 /** The way a shot that ended before its first frame drawn flew: from the nearest champion of its team to where it ended. */
-function fromShooter(c: FxCtx, h: THREE.Vector3, team: 0 | 1): THREE.Vector3 {
+export function fromShooter(c: FxCtx, h: THREE.Vector3, team: 0 | 1): THREE.Vector3 {
   let best = Infinity;
   const d = V(0, 0, 1);
   for (const u of c.state.units) {

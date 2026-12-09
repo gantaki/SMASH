@@ -28,6 +28,8 @@ const pal = (hot: string, main: string, deep: string, dark: string): Pal => ({
 });
 /** Her light (content: fold.ts, ART_STYLE.md §3): the sheet's cream, the paper's peach, the crease's terracotta, the dark ground. */
 export const OWN = pal("#fff4ec", "#ffb6a3", "#c9655a", "#5a2a22");
+/** The Paper Frog's green (content: fold.ts, the frog status's #3fae5a), for its light. */
+export const GREEN = pal("#f1fbe9", "#7fd38a", "#3fae5a", "#10301a");
 /** Her paper's two sides: the outside (front faces) and the inside (back faces). */
 export const PAPER = { front: "#f7a58f", back: "#fff0e2" };
 
@@ -115,7 +117,16 @@ void main() {
   gl_FragColor = vec4(uDark * 0.6, a * 0.5);
 ${END}`;
 
-export type QuadKind = "glow" | "crease" | "seam" | "floorCrease" | "floorUnder" | "shadow";
+/** A soft disc lying on the floor, additive: her light pooled under something (a frog, a hoop). */
+const REGION_FRAG = /* glsl */ `uniform float uGain;
+${HEAD}
+${VARY}
+void main() {
+  vec2 q = (vUv - 0.5) * 2.0; float r = length(q);
+  float v = (exp(-r * r * 1.6) * 0.7 + smoothstep(0.75, 0.98, r) * smoothstep(1.0, 0.98, r) * 0.5) * smoothstep(1.0, 0.97, r) * vA * uGain;
+  gl_FragColor = vec4(mix(uEdge, uMid, v) * v, 1.0);
+${END}`;
+export type QuadKind = "glow" | "crease" | "seam" | "floorCrease" | "floorUnder" | "shadow" | "region";
 const QUAD: Record<QuadKind, { vert: string; frag: string; normal?: boolean }> = {
   glow: { vert: BB_VERT, frag: GLOW_FRAG },
   crease: { vert: BB_VERT, frag: CREASE_FRAG },
@@ -123,6 +134,7 @@ const QUAD: Record<QuadKind, { vert: string; frag: string; normal?: boolean }> =
   floorCrease: { vert: FLAT_VERT, frag: CREASE_FRAG },
   floorUnder: { vert: FLAT_VERT, frag: CREASE_UNDER_FRAG, normal: true },
   shadow: { vert: FLAT_VERT, frag: SHADOW_FRAG, normal: true },
+  region: { vert: FLAT_VERT, frag: REGION_FRAG },
 };
 
 const ZZ = new THREE.Vector3(0, 0, 1);
@@ -153,13 +165,13 @@ export class Quads {
     kit: Kit,
     kind: QuadKind,
     private readonly max: number,
-    o: { gain?: number; order?: number } = {},
+    o: { gain?: number; order?: number; pal?: Pal } = {},
   ) {
     const q = QUAD[kind];
     const mat = new THREE.ShaderMaterial({
       vertexShader: q.vert,
       fragmentShader: q.frag,
-      uniforms: { ...palU(OWN), uGain: { value: o.gain ?? 1 } },
+      uniforms: { ...palU(o.pal ?? OWN), uGain: { value: o.gain ?? 1 } },
       transparent: true,
       depthWrite: false,
       blending: q.normal ? THREE.NormalBlending : THREE.AdditiveBlending,
@@ -301,6 +313,25 @@ export function paperMaterials(): [THREE.MeshStandardMaterial, THREE.MeshStandar
     new THREE.MeshStandardMaterial({ color: PAPER.front, roughness: 0.92, flatShading: true, side: THREE.FrontSide }),
     new THREE.MeshStandardMaterial({ color: PAPER.back, roughness: 0.95, flatShading: true, side: THREE.BackSide }),
   ];
+}
+
+/**
+ * Large sheets of her paper (a wave, a fan, a page): in the shade of the arena's sun a big plane of plain peach reads as
+ * cardboard, so it carries a little light of its own, as thin paper with the light behind it does.
+ */
+export function sheetMaterials(): [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] {
+  return [
+    new THREE.MeshStandardMaterial({ color: PAPER.front, emissive: PAPER.front, emissiveIntensity: 0.38, roughness: 0.92, flatShading: true, side: THREE.FrontSide }),
+    new THREE.MeshStandardMaterial({ color: PAPER.back, emissive: PAPER.back, emissiveIntensity: 0.3, roughness: 0.95, flatShading: true, side: THREE.BackSide }),
+  ];
+}
+/** The frog's green paper, cream inside (wound so the green is what faces out of the frog's model). */
+export function greenMaterials(outside: "front" | "back" = "front"): [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] {
+  const green = new THREE.MeshStandardMaterial({ color: "#5cbf68", emissive: "#5cbf68", emissiveIntensity: 0.3, roughness: 0.9, flatShading: true });
+  const cream = new THREE.MeshStandardMaterial({ color: "#f1f6e4", emissive: "#f1f6e4", emissiveIntensity: 0.25, roughness: 0.95, flatShading: true });
+  green.side = outside === "front" ? THREE.FrontSide : THREE.BackSide;
+  cream.side = outside === "front" ? THREE.BackSide : THREE.FrontSide;
+  return [green, cream];
 }
 
 /** The dart's length in the data's look (content: visual.length 0.7 m), and how much larger it is drawn to read as paper. */
