@@ -165,7 +165,7 @@ export class Quads {
     kit: Kit,
     kind: QuadKind,
     private readonly max: number,
-    o: { gain?: number; order?: number; pal?: Pal } = {},
+    o: { gain?: number; order?: number; pal?: Pal; depthTest?: boolean } = {},
   ) {
     const q = QUAD[kind];
     const mat = new THREE.ShaderMaterial({
@@ -174,6 +174,7 @@ export class Quads {
       uniforms: { ...palU(o.pal ?? OWN), uGain: { value: o.gain ?? 1 } },
       transparent: true,
       depthWrite: false,
+      depthTest: o.depthTest ?? true,
       blending: q.normal ? THREE.NormalBlending : THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     });
@@ -391,6 +392,43 @@ export function dartMesh(mats: readonly THREE.Material[]): DartMesh {
     group.add(mesh);
   }
   return { group, geo };
+}
+
+/** A dart folded, its corners fixed: for the many drawn as one (the darts running round a hoop). */
+export const dartGeo = share(
+  (() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(27), 3));
+    setDart(g);
+    return g;
+  })(),
+);
+
+const SWIRL_VERT = /* glsl */ `varying vec2 vUv;
+void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+/** Inside a hoop: a slow swirl of her colours, deep in the middle, lit at the rim; uFlash whitens it when something passes. */
+const SWIRL_FRAG = /* glsl */ `uniform float uA, uFlash, uTime;
+${PALU}
+varying vec2 vUv;
+void main() {
+  vec2 q = (vUv - 0.5) * 2.0; float r = length(q); float a = atan(q.y, q.x);
+  float sw = 0.5 + 0.5 * sin(a * 3.0 - r * 7.0 + uTime * 2.4);
+  vec3 c = mix(uDark * 0.5, uEdge, smoothstep(0.1, 0.95, r) * 0.7 + sw * 0.3 * r);
+  c = mix(c, uMid, smoothstep(0.8, 0.98, r) * 0.8);
+  c = mix(c, uCore, uFlash * (1.0 - r * 0.6) * 0.7);
+  float al = smoothstep(1.0, 0.94, r) * uA * (0.72 + 0.18 * sw);
+  gl_FragColor = vec4(c, al);
+${END}`;
+/** The swirl inside one hoop: drawn on a unit circle facing +z, its own uniforms (uA, uFlash, uTime). */
+export function swirlMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: SWIRL_VERT,
+    fragmentShader: SWIRL_FRAG,
+    uniforms: { ...palU(OWN), uA: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
 }
 
 /** A scrap of paper: a small triangle, lying in its own xz plane. */

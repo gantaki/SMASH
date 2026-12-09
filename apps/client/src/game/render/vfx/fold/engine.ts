@@ -35,7 +35,7 @@ export const arc = (a: THREE.Vector3, b: THREE.Vector3, k: number, h: number): T
 // Larger and freer than on the preview's near stage: from the fight's camera a scrap of 0.2 m is a few pixels.
 const SCRAP = { max: 160, size: [0.22, 0.34], life: [1.0, 1.4], grav: 3.2, drag: 3.0, sway: 0.9, spin: 14, side: 6, up: [2, 5] } as const;
 /** The most of each light at once, for all her effects together. */
-const MAX = { glows: 160, creases: 24, seams: 64, floor: 64, shadows: 24, green: 24, region: 8 };
+const MAX = { glows: 160, creases: 48, seams: 64, floor: 64, shadows: 24, green: 24, region: 8 };
 
 interface Life {
   life: number;

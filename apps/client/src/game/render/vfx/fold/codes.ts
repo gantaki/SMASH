@@ -36,6 +36,13 @@ export const FOLD_CODES = {
    * (Frog.ts; his body is hidden through the module's `presence`).
    */
   fold_frog: { on: ["kit"], module: "fold/Frog.ts" },
+  /**
+   * The ultimate, lit: a column of light and circling darts on her through the wind-up, the crease drawn out with a dart
+   * riding each end; a pleated page over the far side, its ridges and rim lit, sparks off the crease; it turns over with
+   * a blade of light on its edge, carrying whoever it takes out of sight; the landing a big flash, a wave of light over
+   * the near side, a burst of darts and a storm of scraps (FoldOver.ts; the view's telegraph stays under it).
+   */
+  fold_over: { on: ["kit"], module: "fold/FoldOver.ts" },
 } as const satisfies Record<string, { on: readonly CodeHook[]; module: string }>;
 
 export type FoldCode = keyof typeof FOLD_CODES;

@@ -161,6 +161,8 @@ export const fold: Champion = {
       delay: 0.8,
       onHit: { damage: 30, status: [{ id: "stun", duration: 1 }] },
       color: CREASE,
+      // A pleated page turned over the crease, lit as an ultimate (render/vfx/fold/FoldOver.ts).
+      vfx: { code: "fold_over" },
       sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "ground_slam" },
     },
   },

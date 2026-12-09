@@ -88,13 +88,35 @@ out where she lands, the Pleat's palms thrown up before her, the Paper Frog lobb
 cupped hands and sent up with the right arm, and the Fold Over's arms raised high and brought down over the front in a
 deep bow. The strikes are in `characters.ts`. The code placeholder (`buildFold` in `Units.ts`) stays as the fallback
 while the model loads.
-Plain ring telegraphs for the gates and the crease. A frog is shown by its tag and motes: the model is not turned into
-a frog. No sounds or voice of her own (borrowed sounds).
+The view's plain telegraphs stay under her effects: the gates' rings, the frog's circle, the fold's shaded far side.
+A champion under `frog` is drawn as a large green paper frog that hops where he goes (`Frog.ts`, through the module's
+`presence`; `statusLooks.ts` lists it as drawn by hand). No sounds or voice of her own (borrowed sounds).
 
 Effects (`apps/client/src/game/render/vfx/fold/`, code, ADR 0022): paper lit as an object (her peach front, a cream
 back), with light only where paper is creased or struck, never her own glow; no diamonds or glints (Jana's), no round
-notes or rings (Trill's). The approved take is the Paper Dart's «Дротик» (preview: `tools/vfx-preview/kits/fold.js`,
-take A): a dart folded in her hand during the wind-up, a thin crease of light behind it in flight, shut as it goes
-into a gate and opened out of the other with a seam of light at both rings; on an enemy crumpled, a flash, a paper cut
-and scraps torn off; on a wall stuck by the nose, then dropped; out of range a glide to the floor (`fold_dart`,
-`Dart.ts`). Her other buttons still have none of their own.
+notes or rings (Trill's). Every button has its approved take (previews: `tools/vfx-preview/kits/fold.js` and
+`fold_kit.js`):
+
+- Paper Dart «Дротик» (`fold_dart`, `Dart.ts`): a dart folded in her hand during the wind-up, a thin crease of light
+  behind it in flight, shut as it goes into a gate and opened out of the other with a seam of light at both rings; on
+  an enemy crumpled, a flash, a paper cut and scraps torn off; on a wall stuck by the nose, then dropped; out of range
+  a glide to the floor.
+- Crease A «Лист» (`fold_crease`, `Crease.ts`): a sheet opening between her palms; in flight it stands across the way
+  folded into a shallow V, its crease lit, the floor creased behind it; on a body it wraps round it and is torn off (a
+  slam after it lights a crease on the wall); out of range it falls flat.
+- Pleat B «Веер» (`fold_pleat`, `Pleat.ts`): a pleated paper fan over the fold, tipped toward the enemy, its ribs lit;
+  a shot folded in runs down its pleat in light. Return to Sender snaps it shut, and what it swallowed flies back as
+  her darts.
+- Slip «Стая журавликов» (`fold_slip`, `Slip.ts`): through the wind-up she comes apart from the head down into sixteen
+  paper cranes swirling round her; at the blink they stream to the spot in two curving arms, circle it and fold back
+  into her from the feet up.
+- Paper Frog A «Лягушка» (`fold_frog`, `Frog.ts`): a frog folded in her hand hops to the circle in three hops, sits in
+  its middle as it glows green and leaps when it closes; whoever it turns is folded down into a large green paper frog
+  with a flash and torn green paper, hops after where he goes, and unfolds flat when the frog ends.
+- The Crane's gates, B «Обруч» (`Hoops.ts`): over each ring a hoop as tall as the ring is wide, the two turned toward
+  each other; twelve darts nose to tail running round it, small motes of light running the same way, a slow swirl of
+  her colours inside; what passes lights both hoops.
+- Fold Over C «Гармошка», lit (`fold_over`, `FoldOver.ts`): a column of light and eight circling darts on her through
+  the wind-up, the crease drawn out with a dart riding each end; a pleated page over the far side, its ridges and rim
+  lit, sparks off the crease; it turns over with a blade of light on its edge, carrying who it takes out of sight for
+  the turn; the landing a big flash, a wave of light over the near side, a burst of darts and a storm of scraps.

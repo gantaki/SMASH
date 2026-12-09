@@ -3,7 +3,7 @@
 // and folds: flat planes with two sides (peach outside, cream inside) lit by the arena as objects, straight creases of
 // light, triangles and squares; the seam where something passes her gates.
 // One file per effect beside this one: Dart (LMB, and the shots Return to Sender gives back), Crease (RMB), Pleat (Q,
-// Shift+Q), Slip (Space), Frog (E); engine (the lights, lives, scraps and paper things they
+// Shift+Q), Slip (Space), Frog (E), Hoops (the Crane's gates, R), FoldOver (X); engine (the lights, lives, scraps and paper things they
 // all draw with, sent once a frame); parts (the palette, the paper, the shaders, the pooled threads).
 
 import type { Ability } from "@smash/content";
@@ -16,6 +16,8 @@ import { Paper } from "./engine.ts";
 import { Pleat } from "./Pleat.ts";
 import { Slip } from "./Slip.ts";
 import { Frog } from "./Frog.ts";
+import { Hoops } from "./Hoops.ts";
+import { FoldOver } from "./FoldOver.ts";
 
 /** A shot she owns that is not of her kit: one her fold swallowed and gave back (Return to Sender), drawn as her dart. */
 function givenBack(p: Projectile, state: MatchState): boolean {
@@ -37,6 +39,8 @@ export const foldFx: ChampionFxFactory = (kit) => {
   const pleat = new Pleat(paper);
   const slip = new Slip(paper);
   const frog = new Frog(paper);
+  const hoops = new Hoops(paper);
+  const fold = new FoldOver(paper);
   /** The shots given back in flight (drawn as her darts, ended as hers). */
   const back = new Set<number>();
 
@@ -48,6 +52,9 @@ export const foldFx: ChampionFxFactory = (kit) => {
       if (e.t === "blink") return isSenba(e.unit, c.state);
       // The frog's circle: her frog hops to it and leaps when it closes (the ring on the floor is the view's, kept).
       if ((e.t === "groundSpawn" || e.t === "groundBurst") && foldCode(e.abilityId) === "fold_frog") return true;
+      // The fold turning over and whoever it carries: the page, its light, the landing.
+      if (e.t === "foldBurst" && foldCode(e.abilityId) === "fold_over") return true;
+      if (e.t === "foldMove") return fold.carries();
       if (e.t !== "abilityFire" && e.t !== "projectileEnd") return false;
       const code = foldCode(e.abilityId);
       return code === "fold_dart" || code === "fold_crease" || (e.t === "abilityFire" && code === "fold_pleat");
@@ -66,6 +73,10 @@ export const foldFx: ChampionFxFactory = (kit) => {
       else if (e.t === "groundSpawn" && foldCode(e.abilityId) === "fold_frog") frog.spawn(e, c.state);
       else if (e.t === "groundBurst" && foldCode(e.abilityId) === "fold_frog") frog.burst(e);
       else if (e.t === "status" && e.status === "frog") frog.turned(e.unit, c);
+      else if (e.t === "portal") hoops.passed(e);
+      else if (e.t === "foldSpawn" && foldCode(e.abilityId) === "fold_over") fold.spawn(e, c.state);
+      else if (e.t === "foldBurst" && foldCode(e.abilityId) === "fold_over") fold.burst(e);
+      else if (e.t === "foldMove") fold.move(e);
     },
 
     frame(c: FxCtx, dt: number): void {
@@ -74,6 +85,8 @@ export const foldFx: ChampionFxFactory = (kit) => {
       pleat.frame(c, dt);
       slip.frame(c, dt);
       frog.frame(c, dt);
+      hoops.frame(c, dt);
+      fold.frame(c, dt);
       // Last: every effect has drawn its lights for the frame.
       paper.frame(dt);
     },
@@ -96,12 +109,12 @@ export const foldFx: ChampionFxFactory = (kit) => {
       else if (code === "fold_crease") crease.cast(c, unit, x, z, dx, dz, k);
       else if (code === "fold_slip") slip.cast(c, unit, x, z, dt);
       else if (code === "fold_frog") frog.cast(unit, x, z, dx, dz, k);
+      else if (code === "fold_over" && a.kind === "foldOver") fold.cast(c, unit, a, dx, dz, k);
     },
 
     presence(unit: number): number | undefined {
-      const a = slip.presence(unit);
-      const b = frog.presence(unit);
-      return a == null ? b : b == null ? a : Math.min(a, b);
+      const all = [slip.presence(unit), frog.presence(unit), fold.presence(unit)].filter((x) => x != null);
+      return all.length ? Math.min(...all) : undefined;
     },
 
     head(p: Projectile, state: MatchState): boolean {
@@ -115,6 +128,8 @@ export const foldFx: ChampionFxFactory = (kit) => {
       pleat.clear();
       slip.clear();
       frog.clear();
+      hoops.clear();
+      fold.clear();
       paper.clear();
     },
 
@@ -125,6 +140,8 @@ export const foldFx: ChampionFxFactory = (kit) => {
       pleat.warm();
       slip.warm();
       frog.warm();
+      hoops.warm();
+      fold.warm();
       paper.warm();
     },
   };
