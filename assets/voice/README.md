@@ -19,17 +19,25 @@ Open one in the library at `https://elevenlabs.io/app/voice-library?voiceId=<id>
 
 | Who | Folder | Voice (library name) | Voice id | Where from | Model and settings | Character asked of it |
 |---|---|---|---|---|---|---|
-| Pyra | `pyra/` | Eliza, "Elegant & Lovely" | `4qGY1svUBZLI7l8Ei9WW` | shared library | `eleven_v3`, defaults; `maxPitch` 300 Hz | haughty fire mage, low and commanding, never shouts |
+| Pyra | `pyra/` | Eliza, "Elegant & Lovely" | `4qGY1svUBZLI7l8Ei9WW` | shared library | `eleven_v3`, defaults; `maxPitch` 300 Hz | haughty fire mage, low and commanding; shouts only her ultimate |
 | Rosmar | `haul/` | Fjalar, "Gruff Scottish Dwarf Warrior" | `TLS15X9bCEDl1vGoUK57` | shared library (author's text: "a gruff, booming Scottish dwarf… deep, gravelly and broad Scots"); not in `My Voices` | `eleven_v3`, `stability: 0` ("Creative"); no `maxPitch` | loud, roaring old sea dog; the ultimate screamed |
+| Grakk | `grakk/` | George, "War-torn Seargant" (sic) | `GLSWsaquVBsIPLPPRi2s` | shared library (author's text: "War-torn. Tough. Commanding. A boots-on-the-ground voice with the edge of a sergeant"), middle-aged American; not in `My Voices` | `eleven_v3`, `stability: 0` ("Creative"); no `maxPitch` | grinning shield-line sergeant, loud and alive; the ultimate screamed |
+| Krom | `cairn/` | Mossbeard, "The God of the Wild" | `bFrjFL4nlpeYNwNRhXxq` | shared library (author's text: "Gnarly voice of an ancient creature. Creaking subharmonics. Bark-textured bass"), old, Scottish; not in `My Voices` | `eleven_v3`, `stability: 0` ("Creative"); no `maxPitch` | slow, unhurried old mason, drawn out with pauses; shouts only on the ultimate |
+| Hystrix | `quill/` | Dracon, "Feral, Demonic & Dangerous" | `A921zklid24OpyVy1Elb` | shared library (author's text: "Villain voice - feral and threatening with a fierce, predatory edge. Gravelly, Deep, Sardonic"), middle-aged British; not in `My Voices` | `eleven_v3`, `stability: 0` ("Creative"); no `maxPitch` | cunning, silky villain; the ultimate screamed |
 | Announcer, male | `announcer/male/` | Arena Announcer (SMASH) | `1jOAswy1sXPzp5aZywdK` | made with Voice Design, in `My Voices`: "male arena announcer, deep resonant baritone, measured and imposing, like a herald of an ancient colosseum; dry studio recording; never shouts" | `eleven_v3`; no `maxPitch` | herald, reports and never cheers |
 | Announcer, female | `announcer/female/` | Arena Announcer F (SMASH) | `2hJNEHLKNbQo9WlYXcdO` | made with Voice Design, in `My Voices`: "female arena announcer, around forty, low-medium pitch; calm, cold authority, deliberate, every word clean and clipped; dry studio recording, neutral American accent; never shouts" | `eleven_v3`; `maxPitch` 330 Hz | the same, cold and clipped |
 
 The pack (`tts` in `packs/<championId>.ts`, `ANNOUNCER_PACKS` in `announcer.ts`) is what the tool actually uses; this
 table is kept with it: a new or changed voice is written here in the same commit.
 
-Candidates heard and not taken, for Rosmar (December 2026): Matthew Schmitz "Old Pirate Captain"
+Candidates heard and not taken (December 2026). For Rosmar: Matthew Schmitz "Old Pirate Captain"
 (`4Vl3K2x290GidNvuaLm7`), Viking Bjorn (`ljo9gAlSqKOvF6D8sOsX`), Captain Blackbeard (`6VgigPFWF0sNZy1BthVg`), Tom
 "Pirate Character" (`U4Y0Z2HmYcQYMkJB8hrg`), Gregory Grumble (`8TMmdpPgqHKvDOGYP2lN`).
+For Grakk: John North "Northern Englishman" (`7rQX8r6PVq3gfJ8rZzyE`), Gideon "Rugged, Gravelly & Northern"
+(`q1h5HGdnfVxp4TXTJRNN`), Kaelen "Amateur Warrior" (`10NkTYmU7tSz3Kkl3Lex`). For Krom: Elderbark "Rooted and Deep"
+(`2HmIg4yvRgcH2ZDgiwGz`), Gravel Midnight "Deep Grit Character Voice" (`M5E055lOUxMi0kJpGyE9`), David Zhelezny "Deep
+and Engaging" (`Ga0Zjw9ZBbevb3wIda0V`). For Hystrix: Bubba Marshal "Southern and Raspy" (`YEkUdc7PezGaXaRslSHB`),
+Rusty Wade "Cowboy / Prospector" (`B5nXKjaYRMU7hmcu1Fhk`), Mountain Man (old American, warm and weary).
 
 ## How they are generated
 
@@ -42,11 +50,16 @@ character needs (Rosmar read flat at the default).
 **Whether a voice may shout depends on the voice.** `[shouting]` sent Eliza from her 180–280 Hz to 430–460 Hz: a
 child, not a witch. For her, power comes from `low`, `commanding`, `menacing`; the same goes for pain and fear, which
 also climb. The pack's `tts.maxPitch` (300 Hz for Pyra) makes the tool throw such a take away. A bass (Fjalar) stays a
-big man when it shouts: Rosmar's lines are shouted and roared, and his ultimate screamed.
+big man when it shouts: Rosmar's lines are shouted and roared.
+
+**The ultimate is the loudest line of every champion** (the owner's rule): the strongest moment of the fight,
+heard by the whole arena, so it is shouted or screamed (`[screaming battle cry] NOWHERE TO RUN!!!`), capitals and
+all, even by a champion who never raises their voice otherwise (Krom). A light voice gets the most intense delivery
+it can keep under its `maxPitch`.
 
 Post-processing (ffmpeg): leading silence trimmed at −42 dB; the end cut 60 ms after the take last comes within
 30 dB of its peak (the model lets a line out on up to half a second of breath, which no fixed threshold catches);
-sped up by the pack's `tempo` for the event, pitch kept (Pyra: ultimate ×1.15, companion ×1.1; Rosmar: both ×1.1); gain set so the mean
+sped up by the pack's `tempo` for the event, pitch kept (Pyra: ultimate ×1.15, companion ×1.1; Krom: ultimate ×1.15, companion ×1.1; Rosmar, Grakk, Hystrix: both ×1.1); gain set so the mean
 level is about −17 dB (peak capped at −1 dB), 3 ms fade-in and 40 ms fade-out, mono 44.1 kHz MP3 at 96 kbps.
 
 ## What a take is held to

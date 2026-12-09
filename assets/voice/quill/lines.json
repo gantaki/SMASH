@@ -1,0 +1,317 @@
+{
+  "voice": "Dracon - Feral, Demonic & Dangerous",
+  "lines": {
+    "select_1": {
+      "text": "[silky, menacing] Go on. Touch me. I insist.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 3.89,
+      "pitch": 98,
+      "heard": "Go on, touch me. I insist."
+    },
+    "select_2": {
+      "text": "[low, sly] Look all you like, darling. Don't touch.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 3.84,
+      "pitch": 81,
+      "heard": "Look all you like, darling. Don't touch."
+    },
+    "select_3": {
+      "text": "[dark chuckle] Everyone wants a hug. Nobody gets one.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 6.16,
+      "pitch": 93,
+      "heard": "Everyone wants a hug. Nobody gets one."
+    },
+    "intro_1": {
+      "text": "[whispering, sly] Come closer... a little closer.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 3.5,
+      "pitch": 122,
+      "heard": "Come closer. A little closer."
+    },
+    "intro_2": {
+      "text": "[smug, menacing] Hit my back. I dare you.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 3.19,
+      "pitch": 95,
+      "heard": "Hit my back, I dare you."
+    },
+    "intro_3": {
+      "text": "[sneering] You'll be picking quills out for a week.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 3.13,
+      "pitch": 101,
+      "heard": "You'll be picking quills out for a week."
+    },
+    "ultimate_1": {
+      "text": "[short scream, savage glee] ONE EACH!!!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "tempo": 1.25,
+      "seconds": 1.38,
+      "pitch": 92,
+      "heard": "One each."
+    },
+    "ultimate_2": {
+      "text": "[screaming, furious] SHARP ENDS OUT!!!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "tempo": 1.25,
+      "seconds": 1.28,
+      "pitch": 195,
+      "heard": "Sharp ends out."
+    },
+    "ultimate_3": {
+      "text": "[short, savage scream] SPIKES OUT!!!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "tempo": 1.25,
+      "seconds": 1.33,
+      "pitch": 178,
+      "heard": "Spikes out."
+    },
+    "energyFull_1": {
+      "text": "[low, wicked] Every quill is standing up.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 3.08,
+      "pitch": 108,
+      "heard": "Every quill is standing up."
+    },
+    "energyFull_2": {
+      "text": "[sly, purring] I've got one for each of you.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 2.51,
+      "pitch": 163,
+      "heard": "I've got one for each of you."
+    },
+    "energyFull_3": {
+      "text": "[menacing whisper] The whole crown is loaded.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 2.74,
+      "pitch": 250,
+      "heard": "The whole crown is loaded."
+    },
+    "kill_1": {
+      "text": "[silky, smug] I did tell you not to touch.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 3.16,
+      "pitch": 95,
+      "heard": "I did tell you not to touch."
+    },
+    "kill_2": {
+      "text": "[smug] Pincushion. Done.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 2.3,
+      "pitch": 151,
+      "heard": "Pincushion. Done."
+    },
+    "kill_3": {
+      "text": "[sneering] That one stuck.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 2.3,
+      "pitch": 107,
+      "heard": "That one stuck."
+    },
+    "death_1": {
+      "text": "[hissing, fading] Hands... off...",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 2.32,
+      "pitch": 80,
+      "heard": "Hands off."
+    },
+    "death_2": {
+      "text": "[bitter, strained] Should have... curled up...",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 3.89,
+      "pitch": 432,
+      "heard": "Should have curled up."
+    },
+    "death_3": {
+      "text": "[sour, gasping] Keep... the quills...",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 2.61,
+      "pitch": 91,
+      "heard": "Keep the quills."
+    },
+    "victory_1": {
+      "text": "[smug, purring] Pull them out yourselves.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 2.27,
+      "pitch": 119,
+      "heard": "Pull them out yourselves."
+    },
+    "victory_2": {
+      "text": "[dark chuckle] Next time, knock.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 3.58,
+      "pitch": 143,
+      "heard": "Next time, knock."
+    },
+    "victory_3": {
+      "text": "[sneering, delighted] Nobody touched me. Well... nobody twice.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 5.33,
+      "pitch": 116,
+      "heard": "Nobody touched me. Well, nobody twice."
+    },
+    "slam_1": {
+      "text": "[wicked laugh] Pinned!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 2.48,
+      "pitch": 94,
+      "heard": "Pinned."
+    },
+    "slam_2": {
+      "text": "[sneering] Stuck fast!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 1.49,
+      "pitch": 139,
+      "heard": "Stuck fast."
+    },
+    "slam_3": {
+      "text": "[silky, cruel] Hang there a while.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 1.57,
+      "pitch": 134,
+      "heard": "Hang there a while."
+    },
+    "companion_1": {
+      "text": "[sly] Off you go.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "tempo": 1.1,
+      "seconds": 1.04,
+      "pitch": 107,
+      "heard": "Off you go."
+    },
+    "companion_2": {
+      "text": "[sharp, wicked] Dig in!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "tempo": 1.1,
+      "seconds": 1.15,
+      "pitch": 89,
+      "heard": "Dig in."
+    },
+    "companion_3": {
+      "text": "[sharp] Curl up there!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "tempo": 1.1,
+      "seconds": 1.02,
+      "pitch": 148,
+      "heard": "Curl up there."
+    },
+    "lowHealth_1": {
+      "text": "[low, spiteful] Every hit costs you quills.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 2.8,
+      "pitch": 103,
+      "heard": "Every hit costs you quills."
+    },
+    "lowHealth_2": {
+      "text": "[hissing, defiant] Still plenty of sharp left.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 2.69,
+      "pitch": 400,
+      "heard": "Still plenty of sharp left."
+    },
+    "lowHealth_3": {
+      "text": "[sneering, menacing] Go on. Grab me.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 2.19,
+      "pitch": 127,
+      "heard": "Go on, grab me."
+    },
+    "signature_1": {
+      "text": "[smug] A little souvenir.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 1.88,
+      "pitch": 84,
+      "heard": "A little souvenir."
+    },
+    "signature_2": {
+      "text": "[sneering] Keep that one.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 1.8,
+      "pitch": 101,
+      "heard": "Hmm. Keep that one."
+    },
+    "signature_3": {
+      "text": "[purring, cruel] Ooh. Deep.",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 1.91,
+      "pitch": 444,
+      "heard": "Ooh, deep."
+    },
+    "hurt_1": {
+      "text": "[sharp hiss of pain] Tsss!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 0.68,
+      "pitch": 0
+    },
+    "hurt_2": {
+      "text": "[snarling grunt] Hngh!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 0.57,
+      "pitch": 95
+    },
+    "hurt_3": {
+      "text": "[sour grunt] Ugh!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 0.68,
+      "pitch": 172
+    },
+    "effort_1": {
+      "text": "[spitting grunt] Hyuh!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 0.55,
+      "pitch": 267
+    },
+    "effort_2": {
+      "text": "[very short snarl] Rrah!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 0.73,
+      "pitch": 176
+    },
+    "effort_3": {
+      "text": "[very short sharp exhale] Hah!",
+      "voiceId": "A921zklid24OpyVy1Elb",
+      "model": "eleven_v3",
+      "seconds": 0.44,
+      "pitch": 281
+    }
+  }
+}

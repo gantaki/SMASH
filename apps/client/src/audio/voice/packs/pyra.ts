@@ -2,7 +2,8 @@ import type { VoicePack } from "../packs.ts";
 
 // Pyra: a fire mage who keeps her distance and punishes where the enemy stands. Sure of herself and always a little
 // haughty, also when she is losing: she fights to the end and never pleads, whines or panics. Nearly dead she is
-// scornful; dying, she is contemptuous. Power is a low, commanding voice, never a scream.
+// scornful; dying, she is contemptuous. Power is a low, commanding voice; only her ultimate is shouted, the loudest
+// line of the fight, kept as low in the chest as the voice allows.
 // Square brackets are delivery tags for the speech model. "shouting" and the like send this voice up to twice its
 // pitch (`maxPitch` rejects such a take): ask for "low" and "commanding" where a line has to hit hard.
 export const pyraVoice: VoicePack = {
@@ -17,7 +18,7 @@ export const pyraVoice: VoicePack = {
   lines: {
     select: ["[confident] Let's turn up the heat.", "[amused] Someone is about to get burned.", "[calm, confident] Stand back, and watch."],
     intro: ["[cold, amused] Keep your distance. I insist.", "[confident] I'll make this quick. And bright.", "[teasing] Do try not to stand still."],
-    ultimate: ["[low, excited, powerful] Take this!", "[low, excited, menacing] Burn it all!", "[low, excited, fierce] Rain fire!"],
+    ultimate: ["[fierce shout, low in the chest] TAKE THIS!!!", "[short, furious shout, low in the chest] BURN!!!", "[short, fierce shout, low voice] ASHES!!!"],
     energyFull: ["[eager] Oh, this one is going to hurt.", "[low, dangerous] The sky is ready.", "[excited] I'm burning to begin."],
     kill: ["[satisfied] Ashes. As promised.", "[dry, amused] Too slow. And far too flammable.", "[mocking] And that is why you keep moving."],
     death: ["[low, scornful, strained] You got lucky.", "[low, cold, defiant] This changes nothing.", "[low, venomous, fading] You will burn for this."],

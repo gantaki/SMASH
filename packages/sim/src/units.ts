@@ -196,7 +196,7 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
         continue;
       }
       D.hit = true;
-      if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz, { directed: true })) {
+      if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz, { directed: true, ability: a.id })) {
         knock(ctx, t, dx, dz, carry, left + a.carry.beyond / speed, u, a.carry.slamStun, a.carry.slamDamage, true);
         ctx.events.push({ t: "dashHit", unit: u.id, target: t.id, abilityId: a.id });
       }
