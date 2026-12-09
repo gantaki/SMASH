@@ -10,27 +10,43 @@ What the champions say, served at `/voice/<championId>/<event>_<n>.mp3`, and wha
 calls the match in one of two voices made with Voice Design (male or female, the player's pick in the settings). The lines are placeholders for the system to be heard working:
 rewrite and regenerate them freely.
 
-## Where they come from
+## The voices we use
 
-AI-generated with the **ElevenLabs text to speech** API, one generation per line, by `tools/voice/generate.ts`:
+Every voice in the game, and where to find it again. A voice is used by its id: a shared library voice works in text
+to speech without being added to the account (`My Voices`), so the id here is the only record of it. A library voice
+can be taken down by its author: if one stops answering, its id and description below are what to look for.
+Open one in the library at `https://elevenlabs.io/app/voice-library?voiceId=<id>`.
 
-| Champion | Voice | Model |
-|---|---|---|
-| Pyra | Eliza ("Elegant & Lovely", `4qGY1svUBZLI7l8Ei9WW`) | `eleven_v3` |
-| Rosmar (`haul/`) | Fjalar ("Gruff Scottish Dwarf Warrior", `TLS15X9bCEDl1vGoUK57`), from the shared library: used by its id, not added to the account's voices | `eleven_v3` |
-| Announcer, male (`announcer/male/`) | Arena Announcer (SMASH) (`1jOAswy1sXPzp5aZywdK`), made with Voice Design: "male arena announcer, deep resonant baritone, measured and imposing, like a herald of an ancient colosseum; dry studio recording; never shouts" | `eleven_v3` |
-| Announcer, female (`announcer/female/`) | Arena Announcer F (SMASH) (`2hJNEHLKNbQo9WlYXcdO`), made with Voice Design: "female arena announcer, around forty, low-medium pitch; calm, cold authority, deliberate, every word clean and clipped; dry studio recording, neutral American accent; never shouts" | `eleven_v3` |
+| Who | Folder | Voice (library name) | Voice id | Where from | Model and settings | Character asked of it |
+|---|---|---|---|---|---|---|
+| Pyra | `pyra/` | Eliza, "Elegant & Lovely" | `4qGY1svUBZLI7l8Ei9WW` | shared library | `eleven_v3`, defaults; `maxPitch` 300 Hz | haughty fire mage, low and commanding, never shouts |
+| Rosmar | `haul/` | Fjalar, "Gruff Scottish Dwarf Warrior" | `TLS15X9bCEDl1vGoUK57` | shared library (author's text: "a gruff, booming Scottish dwarf… deep, gravelly and broad Scots"); not in `My Voices` | `eleven_v3`, `stability: 0` ("Creative"); no `maxPitch` | loud, roaring old sea dog; the ultimate screamed |
+| Announcer, male | `announcer/male/` | Arena Announcer (SMASH) | `1jOAswy1sXPzp5aZywdK` | made with Voice Design, in `My Voices`: "male arena announcer, deep resonant baritone, measured and imposing, like a herald of an ancient colosseum; dry studio recording; never shouts" | `eleven_v3`; no `maxPitch` | herald, reports and never cheers |
+| Announcer, female | `announcer/female/` | Arena Announcer F (SMASH) | `2hJNEHLKNbQo9WlYXcdO` | made with Voice Design, in `My Voices`: "female arena announcer, around forty, low-medium pitch; calm, cold authority, deliberate, every word clean and clipped; dry studio recording, neutral American accent; never shouts" | `eleven_v3`; `maxPitch` 330 Hz | the same, cold and clipped |
 
+The pack (`tts` in `packs/<championId>.ts`, `ANNOUNCER_PACKS` in `announcer.ts`) is what the tool actually uses; this
+table is kept with it: a new or changed voice is written here in the same commit.
+
+Candidates heard and not taken, for Rosmar (December 2026): Matthew Schmitz "Old Pirate Captain"
+(`4Vl3K2x290GidNvuaLm7`), Viking Bjorn (`ljo9gAlSqKOvF6D8sOsX`), Captain Blackbeard (`6VgigPFWF0sNZy1BthVg`), Tom
+"Pirate Character" (`U4Y0Z2HmYcQYMkJB8hrg`), Gregory Grumble (`8TMmdpPgqHKvDOGYP2lN`).
+
+## How they are generated
+
+AI-generated with the **ElevenLabs text to speech** API, one generation per line, by `tools/voice/generate.ts`.
 `eleven_v3` takes delivery tags in square brackets (`[low, commanding] Look up!`); the older models read them aloud.
-Every take is different: generating a line again gives another reading, not the same file.
+Every take is different: generating a line again gives another reading, not the same file. At the default stability
+(0.5) `eleven_v3` reads the tags with restraint; `stability: 0` ("Creative") follows them furthest, which a loud
+character needs (Rosmar read flat at the default).
 
-**Do not ask this voice to shout.** `[shouting]` sent Eliza from her 180–280 Hz to 430–460 Hz: a child, not a
-witch. Power comes from `low`, `commanding`, `menacing`; the same goes for pain and fear, which also climb. The
-pack's `tts.maxPitch` (300 Hz for Pyra) makes the tool throw such a take away.
+**Whether a voice may shout depends on the voice.** `[shouting]` sent Eliza from her 180–280 Hz to 430–460 Hz: a
+child, not a witch. For her, power comes from `low`, `commanding`, `menacing`; the same goes for pain and fear, which
+also climb. The pack's `tts.maxPitch` (300 Hz for Pyra) makes the tool throw such a take away. A bass (Fjalar) stays a
+big man when it shouts: Rosmar's lines are shouted and roared, and his ultimate screamed.
 
 Post-processing (ffmpeg): leading silence trimmed at −42 dB; the end cut 60 ms after the take last comes within
 30 dB of its peak (the model lets a line out on up to half a second of breath, which no fixed threshold catches);
-sped up by the pack's `tempo` for the event, pitch kept (Pyra: ultimate ×1.15, companion ×1.1); gain set so the mean
+sped up by the pack's `tempo` for the event, pitch kept (Pyra: ultimate ×1.15, companion ×1.1; Rosmar: both ×1.1); gain set so the mean
 level is about −17 dB (peak capped at −1 dB), 3 ms fade-in and 40 ms fade-out, mono 44.1 kHz MP3 at 96 kbps.
 
 ## What a take is held to
@@ -80,9 +96,7 @@ the round), `draw`, `victory` / `defeat`. A call may be the same words in more t
 speaks, a champion's line that comes due waits for it.
 
 Rosmar's Fjalar is the same case (the tool reads 95-470 Hz off a bass voice), so his pack has no `maxPitch` either; his
-accent can blur a word for the check ("hull" was heard as "hole"): change the word rather than take it again. Unlike
-Pyra's, his voice may shout and roar (a bass stays a big man), and his pack runs `eleven_v3` at stability 0 ("Creative"):
-at the default the tags were read flat.
+accent can blur a word for the check ("hull" was heard as "hole"): change the word rather than take it again.
 
 The male announcer is a gravelly bass (70-110 Hz) that the tool's pitch measure cannot read (it reports 350-500 Hz
 off the formants), so its pack has no `maxPitch`; the female one (about 190 Hz) is held to 330 Hz. Generate them with
@@ -92,7 +106,8 @@ call costs about half a credit a character, for each voice.
 A new announcer voice: design it (Voice Design: describe the voice, have it read a few calls, save the take you
 want to the voice library), add it to `ANNOUNCER_VOICES` and `ANNOUNCER_PACKS` in `announcer.ts` and as an option of
 the "Announcer" setting (`settings/settings.ts`, with its Russian label), then `pnpm voice:gen announcer/<voice>`. An event has at least three lines in a
-pack; the same one is never said twice in a row.
+pack; the same one is never said twice in a row. A cry (a pack's `cries`: Rosmar's ultimate, always "HEAVE-HO!") is the same words in
+every line, takes of another delivery.
 
 ## Adding or changing lines
 

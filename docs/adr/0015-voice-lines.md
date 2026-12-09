@@ -43,7 +43,9 @@ choose between them; and a line that is said every time its moment comes round i
    its length (an event's `maxSeconds`) and its start. A take that fails is generated again. `lines.json` next to the
    files records the text each was made from; `voice.test.ts` fails when a line has no recording, the recording says
    an older text, or it is longer than its event allows.
-7. **A pack may leave an event out** (that champion is silent on it), but an event it voices has at least three lines.
+7. **A pack may leave an event out** (that champion is silent on it), but an event it voices has at least three lines,
+   in different words, unless the pack names the event a cry (`cries`): one battle cry in three takes of another
+   delivery (Rosmar's ultimate).
 
 ## Consequences
 

@@ -14,11 +14,12 @@ export const haulVoice: VoicePack = {
   tts: { voice: "Fjalar - Gruff Scottish Dwarf Warrior", voiceId: "TLS15X9bCEDl1vGoUK57", model: "eleven_v3", settings: { stability: 0 } },
   // The barks are sped up to fit their moment.
   tempo: { ultimate: 1.1, companion: 1.1 },
+  cries: ["ultimate"],
   lines: {
     select: ["[shouting, gleeful] Fetch me the big hook!", "[roaring] The tide's coming in, lads!", "[booming laugh] Ha! Fresh catch!"],
     intro: ["[shouting, menacing] Come here, wee fish!", "[booming, laughing] Don't wriggle! It's worse if you wriggle!", "[roaring] Plenty of room in the hold!"],
-    // The loudest moment of his fight: screamed at the top of his lungs, not roared.
-    ultimate: ["[screaming at the top of his lungs, furious] HEAVE-HO!!!", "[screaming, savage] UP YOU COME!!!", "[screaming battle cry] OVERBOARD!!!"],
+    // The loudest moment of his fight, and always the same cry (`cries`): three takes, screamed at the top of his lungs.
+    ultimate: ["[screaming at the top of his lungs, furious] HEAVE-HO!!!", "[screaming, savage] HEAVE-HO!!!", "[screaming battle cry] HEAVE-HO!!!"],
     energyFull: ["[excited, shouting] Ready to haul!", "[roaring, eager] Time to land something BIG!", "[menacing, shouting] A storm's coming!"],
     kill: ["[roaring laugh] Too small! Throw it back!", "[triumphant, shouting] Gutted and salted!", "[booming] Into the hold!"],
     death: ["[anguished roar] The line snapped!", "[pained shout] The one that got away!", "[furious, choking] Blast this cold water!"],

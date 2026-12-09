@@ -59,22 +59,22 @@
       "heard": "Heave ho!"
     },
     "ultimate_2": {
-      "text": "[screaming, savage] UP YOU COME!!!",
+      "text": "[screaming, savage] HEAVE-HO!!!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "tempo": 1.1,
-      "seconds": 0.99,
-      "pitch": 180,
-      "heard": "Up you come."
+      "seconds": 1.28,
+      "pitch": 390,
+      "heard": "Heave ho!"
     },
     "ultimate_3": {
-      "text": "[screaming battle cry] OVERBOARD!!!",
+      "text": "[screaming battle cry] HEAVE-HO!!!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "tempo": 1.1,
-      "seconds": 1.15,
-      "pitch": 235,
-      "heard": "Overboard."
+      "seconds": 1.12,
+      "pitch": 302,
+      "heard": "Heave ho!"
     },
     "energyFull_1": {
       "text": "[excited, shouting] Ready to haul!",

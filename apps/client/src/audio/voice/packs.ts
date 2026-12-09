@@ -35,6 +35,11 @@ export interface LinePack<E extends string> {
    * them (`lineText` leaves only the words). Changing a text makes its file stale: generate it again.
    */
   lines: Partial<Record<E, readonly string[]>>;
+  /**
+   * Events said as one cry: their lines may be the same words, takes of another delivery (Rosmar's "HEAVE-HO!").
+   * Elsewhere an event's lines are different words, so that no line is heard twice in a row.
+   */
+  cries?: readonly E[];
 }
 
 export interface VoicePack extends LinePack<VoiceEvent> {
