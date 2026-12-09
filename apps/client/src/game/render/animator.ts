@@ -1,5 +1,8 @@
 // Clip playback for animated champion models (ADR 0008). Two layers:
-// - locomotion: idle, walk or run, picked by the champion's ground speed, with the stride matched to it;
+// - locomotion: idle, walk or run, picked by the champion's ground speed, with the stride matched to it, and turned to
+//   the way it goes: a champion faces its aim, not where it runs, so the hips and legs are turned toward its way and
+//   the spine turned back so the chest keeps to the aim; going away from the aim it runs backwards (the clip played
+//   back to front, or a model's own `walkBack` / `runBack`). The feet stay planted whichever way it goes;
 // - one-shots (attacks, casts, hit reactions) over it. Standing, a one-shot drives the whole body; on the move it
 //   drives only the upper body, so the legs keep running under an attack.
 // Every clip is split once into a lower half (hips and legs) and an upper half (spine, arms, head) so the two layers
@@ -17,6 +20,30 @@ const WALK_MAX = 3;
  * and the four legs, as three.js names them (the glTF names lose their dot: FrontUpper.L is FrontUpperL).
  */
 const LOWER = /^(Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase)|Pelvis|(Front|Hind)(Upper|Lower|Paw)[LR])\./;
+/**
+ * The way it goes, measured from its facing (rad), past which it runs backwards, and short of which it runs forwards
+ * again: a quarter turn, with a margin either side so a sideways run does not flip from one to the other.
+ */
+const BACK_FROM = Math.PI / 2 + 0.2;
+const FORE_FROM = Math.PI / 2 - 0.2;
+/** How fast the hips turn to the way the legs go (1/s, smoothing). */
+const TWIST_RATE = 12;
+/**
+ * The bones the turn of the legs is put on, in order from the hips up, on Meshy's humanoid skeleton (every champion's):
+ * the hips take all of it, and the spine gives it back in three parts so the chest faces the aim.
+ */
+const TWIST: readonly (readonly [string, number])[] = [
+  ["Hips", 1],
+  ["Spine02", -0.4],
+  ["Spine01", -0.3],
+  ["Spine", -0.3],
+];
+/** The backward version of each locomotion clip. */
+const BACK: Record<string, string> = { walk: "walkBack", run: "runBack" };
+const UP = new THREE.Vector3(0, 1, 0);
+const q1 = new THREE.Quaternion();
+const q2 = new THREE.Quaternion();
+const axis = new THREE.Vector3();
 
 /** How fast each locomotion clip travels at time scale 1, in m/s of the drawn model (see characters.ts). */
 export interface Gait {
@@ -24,11 +51,49 @@ export interface Gait {
   run: number;
   /** The slowest a walk or run clip plays (a flyer's wingbeat never slower than its hover). Default 0. */
   minScale?: number;
+  /**
+   * How fast a model's own backward clips travel (`walkBack`, `runBack`), measured as `walk` and `run` are. Without
+   * one, the backward clip is the forward one played back to front, which travels as fast as it.
+   */
+  walkBack?: number;
+  runBack?: number;
 }
 
 interface Halves {
   lower: THREE.AnimationAction;
   upper: THREE.AnimationAction;
+}
+
+/** Wraps an angle into -PI..PI. */
+function wrap(a: number): number {
+  return a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+}
+
+/**
+ * The clip played back to front, as a clip of its own: a run reversed is a run backwards, every planted foot still
+ * planted, its stride as long. A held (step) key holds its value over the gap before it instead of after.
+ */
+export function reversed(clip: THREE.AnimationClip, name: string): THREE.AnimationClip {
+  const end = clip.duration;
+  const tracks = clip.tracks.map((t) => {
+    const n = t.times.length;
+    const size = t.getValueSize();
+    const step = t.getInterpolation() === THREE.InterpolateDiscrete;
+    const times = new Float32Array(n);
+    const values = new (t.values.constructor as Float32ArrayConstructor)(t.values.length);
+    for (let i = 0; i < n; i++) {
+      const j = n - 1 - i;
+      // A held key: the value held up to the end comes first, and each key read back marks where the one before it
+      // starts to hold.
+      times[i] = step ? (i === 0 ? 0 : end - (t.times[n - i] ?? end)) : end - (t.times[j] ?? 0);
+      values.set(t.values.subarray(j * size, (j + 1) * size), i * size);
+    }
+    const Track = t.constructor as new (name: string, times: Float32Array, values: ArrayLike<number>) => THREE.KeyframeTrack;
+    const out = new Track(t.name, times, values);
+    out.setInterpolation(t.getInterpolation());
+    return out;
+  });
+  return new THREE.AnimationClip(name, end, tracks);
 }
 
 function half(clip: THREE.AnimationClip, lower: boolean): THREE.AnimationClip {
@@ -49,6 +114,17 @@ export class Animator {
   private shotFull = false;
   /** A held one-shot (a cast being charged) stays on its last frame until released. */
   private holding = false;
+  /** Running backwards (the way it goes is behind its facing). */
+  private backward = false;
+  /** How far the hips are turned from the facing toward the way the legs go (rad), smoothed, and where it is going. */
+  private twist = 0;
+  private twistTo = 0;
+  /** The bones the turn is put on (TWIST), with the orientation of the first one's parent in the model; null if absent. */
+  private readonly twistBones: { bone: THREE.Object3D; share: number }[] | null;
+  private readonly twistBase = new THREE.Quaternion();
+  /** The turned bones as the clips posed them, before the turn; `twisted` while the turn is on them. */
+  private readonly posed = TWIST.map(() => new THREE.Quaternion());
+  private twisted = false;
 
   constructor(
     root: THREE.Object3D,
@@ -56,9 +132,19 @@ export class Animator {
     private readonly gait: Gait,
   ) {
     this.mixer = new THREE.AnimationMixer(root);
-    for (const clip of clips) {
+    const all = [...clips];
+    for (const [fore, back] of Object.entries(BACK)) {
+      const clip = clips.find((c) => c.name === fore);
+      if (clip && !clips.some((c) => c.name === back)) all.push(reversed(clip, back));
+    }
+    for (const clip of all) {
       this.clips.set(clip.name, { lower: this.mixer.clipAction(half(clip, true)), upper: this.mixer.clipAction(half(clip, false)) });
     }
+    const bones = TWIST.map(([name, share]) => ({ bone: root.getObjectByName(name), share }));
+    const chained = bones.every((b, i) => b.bone && (i === 0 || b.bone.parent === bones[i - 1]?.bone));
+    this.twistBones = chained ? (bones as { bone: THREE.Object3D; share: number }[]) : null;
+    // The hips' parents (the armature) are not animated: their turn in the model is taken once.
+    for (let p = this.twistBones?.[0]?.bone.parent; p && p !== root; p = p.parent) this.twistBase.premultiply(p.quaternion);
     this.mixer.addEventListener("finished", (e) => {
       if (this.shot && e.action === this.shot.upper && !this.holding) this.endShot();
     });
@@ -71,18 +157,30 @@ export class Animator {
 
   /**
    * Picks idle, walk or run for this ground speed and matches the stride to it. `still` is the clip played standing
-   * (the Lantern Moth's `hang` while it holds its light); a model without it stands in its idle.
+   * (the Lantern Moth's `hang` while it holds its light); a model without it stands in its idle. `heading` is the way
+   * it goes measured from the way the model faces (rad, the sim's convention: a quarter turn positive is +x of a
+   * model facing +z): the legs are turned to it, and run backwards when it is behind.
    */
-  locomote(speed: number, still = "idle"): void {
-    if (speed < STILL) return this.setBase(still, 1);
+  locomote(speed: number, still = "idle", heading = 0): void {
+    if (speed < STILL) {
+      this.twistTo = 0;
+      return this.setBase(still, 1);
+    }
     // A one-shot that began standing hands the legs back as soon as the champion moves.
     if (this.shot && this.shotFull) {
       this.shot.lower.fadeOut(FADE);
       this.shotFull = false;
     }
+    const off = Math.abs(wrap(heading));
+    const canTurn = this.twistBones !== null;
+    this.backward = canTurn && (this.backward ? off > FORE_FROM : off > BACK_FROM);
+    this.twistTo = canTurn ? wrap(this.backward ? heading - Math.PI : heading) : 0;
     const least = this.gait.minScale ?? 0;
-    if (speed < WALK_MAX || !this.clips.has("run")) return this.setBase("walk", Math.max(least, speed / this.gait.walk));
-    this.setBase("run", Math.max(least, speed / this.gait.run));
+    const walk = speed < WALK_MAX || !this.clips.has("run");
+    const g = this.gait;
+    const stride = walk ? (this.backward ? (g.walkBack ?? g.walk) : g.walk) : this.backward ? (g.runBack ?? g.run) : g.run;
+    const fore = walk ? "walk" : "run";
+    this.setBase(this.backward ? (BACK[fore] ?? fore) : fore, Math.max(least, speed / stride));
   }
 
   /**
@@ -147,7 +245,33 @@ export class Animator {
   }
 
   update(dt: number): void {
+    // The mixer writes a bone only when its clip's value changed since it last wrote it: the turn put on last time is
+    // taken off first, or a pose held still (a stun) would be turned again every frame.
+    this.untwist();
     this.mixer.update(dt);
+    this.twist = wrap(this.twist + wrap(this.twistTo - this.twist) * Math.min(1, dt * TWIST_RATE));
+    this.turnLegs();
+  }
+
+  /** Turns the hips by `twist` about the model's up and the spine back by as much, over the pose the clips gave. */
+  private turnLegs(): void {
+    if (!this.twistBones || Math.abs(this.twist) < 1e-4) return;
+    // The orientation in the model of the parent of the bone being turned: up is the model's +y taken into it.
+    const parent = q1.copy(this.twistBase);
+    for (const [i, { bone, share }] of this.twistBones.entries()) {
+      this.posed[i]?.copy(bone.quaternion);
+      axis.copy(UP).applyQuaternion(q2.copy(parent).invert());
+      bone.quaternion.premultiply(q2.setFromAxisAngle(axis, this.twist * share));
+      parent.multiply(bone.quaternion);
+    }
+    this.twisted = true;
+  }
+
+  /** Puts the bones back as the clips posed them. */
+  private untwist(): void {
+    if (!this.twisted || !this.twistBones) return;
+    this.twistBones.forEach(({ bone }, i) => this.posed[i] && bone.quaternion.copy(this.posed[i]));
+    this.twisted = false;
   }
 
   private fadeHalves(h: Halves, t: number, lower: boolean): void {
@@ -173,6 +297,10 @@ export class Animator {
     if (next === this.base) return;
     const prev = this.base;
     this.base = next;
+    // A turn between a clip and its backward version picks up where the other left off, the same pose read back to
+    // front, so the feet do not change step.
+    const prevName = prev?.lower.getClip().name.replace(/\.lower$/, "");
+    const mirrored = prev && prevName && (BACK[prevName] === name || BACK[name] === prevName) ? prev.lower.getClip().duration - prev.lower.time : null;
     // The lower half always follows the locomotion state unless a standing one-shot holds it; the upper half only
     // when no one-shot is playing.
     const halves: THREE.AnimationAction[] = [];
@@ -180,6 +308,7 @@ export class Animator {
     if (!this.shot) halves.push(next.upper);
     for (const a of halves) {
       a.reset().play();
+      if (mirrored !== null) a.time = mirrored;
       const from = a === next.lower ? prev?.lower : prev?.upper;
       if (from && fade > 0) a.crossFadeFrom(from, fade, false);
     }

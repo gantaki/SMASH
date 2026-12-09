@@ -23,8 +23,9 @@ import type { Gait } from "./animator.ts";
  * - `weapon`: the bone the weapon hangs from; the wind-up glow sits on it.
  * - `gait`: how fast the walk and run clips travel at time scale 1, in m/s as drawn (the view's ×1.22 included),
  *   measured on the built clip's planted foot: the backward speed, relative to the hips, of the sole's contact patch
- *   while it is within 2 cm of the floor (median over quarter-frame samples). The client matches the stride to the
- *   champion's speed with it.
+ *   while it is within 2 cm of the floor (median over quarter-frame samples; tools/blender/gait.py), and checked in
+ *   the game, where it is the stride the feet slide least at (tools/characters/foot_slip.cjs --fit). The client matches
+ *   the stride to the champion's speed with it, whichever way the legs run (animator.ts).
  * - `abilities`: ability id -> clip it plays, or the clip and where in it the blow falls (`strike`, a fraction of the
  *   clip; Units.ts assumes one when not given). A channel's, dash's, brace's, roll's or bristle stance's clip with
  *   `hold` is kept on its last pose to the state's end (a dash's, a brace's and a roll's are fitted to its length; a
@@ -170,7 +171,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "x",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.28, run: 7.6 },
+      gait: { walk: 2.28, run: 7.9 },
       abilities: {
         // Measured with clip_review.py: the right hand reaches ahead (shard), both hands meet ahead in the lunge
         // (push), both hands hit the floor (maelstrom). Repulse goes off at once: its thrust comes early.
@@ -189,7 +190,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       weapon: "RightHand",
       // Short legs: a shorter stride than the rest of the roster.
-      gait: { walk: 1.9, run: 5.3 },
+      gait: { walk: 1.6, run: 6.25 },
       abilities: {
         // Every clip of his is keyed by hand (key_clips.py), the strike where the blow lands in it: both paws shoved
         // out for the spray (frame 8 of 19), the javelin throw of the long quill (let go at 13.5 of 30, the paw passing his shoulder), the bow that flings the
@@ -211,7 +212,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // The revolver rides her right hand (a helper bone under it, hidden while the rifle is out); the rifle rides her
       // back, and a second copy rides the right hand in the Longshot and Drumfire clips (anim_import.py `carry`).
       weapon: "RightHand",
-      gait: { walk: 2.4, run: 7.7 },
+      gait: { walk: 2.4, run: 8.5 },
       abilities: {
         // Measured with clip_review.py. The shot opens on the aim and the recoil throws the gun up over frames 0-3 of
         // 20 (the hand fastest at frame 1, 3.4 m/s; still again by frame 3): 0.12 (frame 2.4) lands the bullet in that
@@ -318,7 +319,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // The lantern hangs from her right hand, kept hanging through every clip (anim_import.py "staff" from the rest
       // pose); the wind-up glow sits on it.
       weapon: "RightHand",
-      gait: { walk: 2.49, run: 7.62 },
+      gait: { walk: 2.49, run: 8.2 },
       abilities: {
         // Measured with clip_review.py. Mothdust (and the Swarm): the lantern hand flicked out ahead at frame 12 of
         // 32. Lullaby: the lantern thrust toward the circle, ahead by frame 9 of 34, then held. Flit: the feet leave
@@ -446,7 +447,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // hit retargeted from Jana's build with the feet planted (retarget_clips.py --plant), the Fork stood upright in
       // them (key_clips.py `carry`); the rest keyed by hand (key_clips.py). The right hand is free.
       weapon: "LeftHand",
-      gait: { walk: 2.15, run: 5.78 },
+      gait: { walk: 2.15, run: 7.4 },
       stow: "Fork",
       abilities: {
         // Measured with clip_review.py. Note: the Fork thrust out ahead, prongs first, at frame 7 of 16. Aria: both
