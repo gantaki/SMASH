@@ -6,7 +6,7 @@ import { ABILITY_SLOTS, crane, fold, playableChampions, rules, type Ability, typ
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, gateOf, hasStatus, immaterialPhase, isImmaterial, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { botInput } from "./bot.ts";
 import { applyOnHit, hurt } from "./combat.ts";
-import { applyStatus } from "./status.ts";
+import { applyStatus, statusSpeedFactor } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 
@@ -479,17 +479,19 @@ describe("Pleat", () => {
     expect(s.a.energy).toBeCloseTo(QUARTER - rules.energy.exCost + bolt * rules.energy.perDamage);
   });
 
-  it("does nothing to a melee blow: the blade lands, on the shield she gets with it", () => {
+  it("does nothing to a melee blow, and gives her no shield: the blade lands in full", () => {
     const s = scene("grakk");
     place(s.a, -3, 9);
     place(s.b, -1, 9);
     s.press(0, "q", 3, 9);
     s.press(1, "primary", -3, 9);
     const ev = s.run(1);
+    expect(of(ev, "abilityFire").filter((e) => e.unit === s.a.id && e.abilityId === pleat.id)).toHaveLength(1);
+    expect(hasStatus(s.a, "shield")).toBe(false);
     const blows = of(ev, "damage").filter((e) => e.target === s.a.id);
     expect(blows.length).toBeGreaterThan(0);
-    expect(blows.reduce((sum, e) => sum + e.amount + e.absorbed, 0)).toBeGreaterThan(0);
-    expect(blows.reduce((sum, e) => sum + e.absorbed, 0)).toBeGreaterThan(0);
+    expect(blows.reduce((sum, e) => sum + e.amount, 0)).toBeGreaterThan(0);
+    expect(blows.reduce((sum, e) => sum + e.absorbed, 0)).toBe(0);
   });
 });
 
@@ -530,6 +532,33 @@ describe("Paper Frog", () => {
     // And it attacks again.
     s.press(1, "primary", s.b.x + 1, 4.5);
     expect(of(s.run(0.1), "castStart").filter((e) => e.unit === s.b.id)).toHaveLength(1);
+  });
+
+  it("slows the frog by its own steady 30%, which goes with it when it breaks", () => {
+    const s = frogged();
+    expect(frog.slow).toBe(0.3);
+    // Steady: the same at the start and late in its time (it does not wear off).
+    expect(statusSpeedFactor(s.b)).toBeCloseTo(1 - frog.slow!);
+    s.run(frog.duration * 0.8);
+    expect(hasStatus(s.b, "frog")).toBe(true);
+    expect(statusSpeedFactor(s.b)).toBeCloseTo(1 - frog.slow!);
+    // Broken by damage: he walks at his own speed again.
+    hurt(ctxOf(s.state), s.b, frog.amount!, s.a);
+    expect(hasStatus(s.b, "frog")).toBe(false);
+    expect(statusSpeedFactor(s.b)).toBe(1);
+  });
+
+  it("a frog walks slower than he would: about 30% less ground in the same time", () => {
+    const free = scene("grakk");
+    place(free.b, 0, 4.5);
+    free.inputs[1]!.move = { x: 1, z: 0 };
+    free.run(1);
+    const walked = free.b.x;
+    const s = frogged();
+    const x = s.b.x;
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    s.run(1);
+    expect((s.b.x - x) / walked).toBeCloseTo(1 - frog.slow!, 1);
   });
 
   it("ends once its bearer has taken 20 damage since it was put on: not at 12, and a touch of 0 does not count", () => {
