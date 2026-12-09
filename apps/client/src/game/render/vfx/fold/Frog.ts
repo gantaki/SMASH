@@ -7,12 +7,19 @@
 // Presentation only: the frog goes where the sim has him; each hop lands on him (a short hop, so he is never far off).
 
 import * as THREE from "three";
+import { abilityById } from "@smash/content";
 import { hasStatus, onField, type MatchState, type SimEvent } from "@smash/sim";
 import type { FxCtx } from "../kits.ts";
 import { greenMaterials } from "./parts.ts";
 import { Flock, UP, V, ZZ, arc, clamp01, easeOut, frogGeo, seg, smooth, tail, type Paper } from "./engine.ts";
 
 /** The frog she throws: its scale, where her hand is (m: to her side, in front, high). */
+/** A delayed ability's own delay, for when its thing is not in the state the event came with. */
+const delayOf = (id: string): number => {
+  const a = abilityById(id);
+  return a && "delay" in a && typeof a.delay === "number" ? a.delay : 0;
+};
+
 const SMALL = { s: 2.2, side: 0.3, fwd: 0.45, y: 1.2 };
 /** Its way to the circle: three hops over this long (s), their heights (m), how far short of the middle it sits (m), the gather before the leap (s). */
 const TO = { time: 0.45, hops: [0.9, 0.6, 0.35], seat: 0.7, gather: 0.16, leap: 0.12 };
@@ -93,7 +100,7 @@ export class Frog {
     const len = _d.length();
     const seat = len > 1e-3 ? centre.clone().addScaledVector(_d, Math.min(TO.seat, len) / len) : centre.clone();
     if (o) this.hands.delete(o.id);
-    this.thrown.set(e.id, { owner: g?.owner ?? -1, from, seat, centre, r: e.radius, t: 0, leap: null, delay: g?.delay ?? 0.9 });
+    this.thrown.set(e.id, { owner: g?.owner ?? -1, from, seat, centre, r: e.radius, t: 0, leap: null, delay: g?.delay ?? delayOf(e.abilityId) });
   }
 
   /** The circle closes: the frog leaps and is gone. */

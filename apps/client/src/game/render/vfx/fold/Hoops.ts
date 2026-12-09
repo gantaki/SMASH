@@ -68,6 +68,14 @@ export class Hoops {
     }
   }
 
+  private place(x: End, c: { x: number; z: number }, to: { x: number; z: number }): void {
+    x.c.set(c.x, 0, c.z);
+    x.n.set(to.x - c.x, 0, to.z - c.z);
+    if (x.n.lengthSq() < 1e-6) x.n.set(0, 0, 1);
+    x.n.normalize();
+    x.u.copy(sideOf(x.n));
+  }
+
   private track(state: MatchState): void {
     for (const pr of this.pairs.values()) pr.seen = false;
     for (const g of state.gates) {
@@ -84,6 +92,10 @@ export class Hoops {
         this.pairs.set(g.id, (pr = { ends: [end(g.a, g.b), end(g.b, g.a)], r: g.radius, owner: g.owner, o: 0, gone: null, open: false, seen: true }));
       }
       pr.seen = true;
+      // The Crease sent again moves its ring under the same gate: the hoops go with it.
+      this.place(pr.ends[0], g.a, g.b);
+      this.place(pr.ends[1], g.b, g.a);
+      pr.r = g.radius;
       if (g.open && !pr.open) for (const x of pr.ends) this.p.pop(_c.copy(x.c).setY(pr.r + HOOP.lift), 1.4, 0.24, 1, 0.8);
       pr.open = g.open;
     }

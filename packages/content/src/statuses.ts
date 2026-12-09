@@ -372,7 +372,8 @@ export interface StatusSpec {
   /**
    * A `frog` only: how much slower its bearer walks while it lasts (the fraction of its speed taken off). Steady, it
    * does not wear off, and it goes with the frog: broken or run out, he walks at his own speed again. (A frog's
-   * `amount` is already what breaks it, so the slow is a number of its own.)
+   * `amount` is already what breaks it, so the slow is a number of its own.) Haste does not hold it off: it is the
+   * frog's body, not a `slow` status, and only cleansing the frog ends it.
    */
   slow?: number;
 }

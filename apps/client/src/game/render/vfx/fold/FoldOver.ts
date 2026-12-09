@@ -9,7 +9,7 @@
 // The view's plain telegraph (Fx.makeFold: the shaded far side in the team colour, the arrow) stays under it.
 
 import * as THREE from "three";
-import type { FoldOverAbility } from "@smash/content";
+import { abilityById, type FoldOverAbility } from "@smash/content";
 import { reach, type MatchState, type SimEvent } from "@smash/sim";
 import { rand, TAU } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
@@ -19,6 +19,12 @@ import { Flock, Sheet, UP, V, clamp01, easeIn, easeOut, seg, tail, type Paper } 
 /** The page's pleats: their height (m), a metre apart; the turn over the crease (s); its fade once it has landed (s);
  * how far in from the fold's outline its edges stay (m: the view's team-coloured outline shows round it); the height
  * its lights are drawn at, over the page (m). */
+/** A delayed ability's own delay, for when its thing is not in the state the event came with. */
+const delayOf = (id: string): number => {
+  const a = abilityById(id);
+  return a && "delay" in a && typeof a.delay === "number" ? a.delay : 0;
+};
+
 const PAGE = { amp: 0.32, flip: 0.22, fade: 0.8, inset: 0.12, over: 0.07 };
 /** Darts circling her in the wind-up, darts thrown out where each lands, sparks off the crease (one every so many s). */
 const UB = { orbit: 8, burst: 14, spark: 0.022 };
@@ -138,7 +144,7 @@ export class FoldOver {
     this.folds.set(e.id, {
       line: lineOf(e.x, e.z, e.ux, e.uz, e.nx, e.nz, e.halfLength, e.depth),
       owner: e.unit,
-      delay: f?.delay ?? 0.8,
+      delay: f?.delay ?? delayOf(e.abilityId),
       t: 0,
       burst: null,
       moved: [],
@@ -165,9 +171,7 @@ export class FoldOver {
 
   /** Whether a fold has just turned over: a foldMove now is one it carried. */
   carries(): boolean {
-    if (this.last) return true;
-    for (const f of this.folds.values()) if (f.burst != null && f.burst < 0.1) return true;
-    return false;
+    return this.last != null;
   }
 
   /** Whoever the page carries is out of sight while it turns. */

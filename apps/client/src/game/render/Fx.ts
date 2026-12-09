@@ -325,7 +325,6 @@ export class Fx {
     return !!id && codeOn(abilityById(id)?.vfx?.code, "kit");
   }
 
-  /** Whether a champion's module draws event `e` itself: the view then leaves out its plain particles and flashes. */
   /** How much of champion `unit`'s body is shown (ChampionFx.presence): the least any module says, 1 when none speaks. */
   presence(unit: number): number {
     let p = 1;
@@ -336,6 +335,7 @@ export class Fx {
     return Math.max(0, p);
   }
 
+  /** Whether a champion's module draws event `e` itself: the view then leaves out its plain particles and flashes. */
   claims(e: SimEvent, state: MatchState): boolean {
     this.lastState = state;
     this.ctx = this.makeCtx(state, this.kit.time, this.ctx.pos);

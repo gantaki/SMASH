@@ -6,6 +6,7 @@
 // crane in, a soft flash. Called off before the blink, the flock folds back into her where she stands.
 
 import * as THREE from "three";
+import { abilityById } from "@smash/content";
 import type { SimEvent } from "@smash/sim";
 import { rand, TAU } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
@@ -14,7 +15,8 @@ import { Flock, V, clamp01, craneGeo, easeIn, lerp, sideOf, smooth, type Paper }
 /** The flock: cranes, the height of her body (m), the swirl's radius at first and full (m), its spin (rad/s), each crane's scale. */
 const FLOCK = { n: 16, h: 1.75, r0: 0.45, r1: 0.95, spin: 9, scale: 0.55 };
 /** Her wind-up (s, the ability's castTime) and the share of it she takes to come apart. */
-const CAST = { time: 0.3, apart: 0.85 };
+// The wind-up is Slip's own (content); she is gone by `apart` of it.
+const CAST = { time: abilityById("fold.slip")?.castTime ?? 0, apart: 0.85 };
 /** After the blink: the spread of the cranes' leaving (s), the flight to the spot (s), the circling in (s), the arc (m). */
 const FLY = { spread: 0.1, go: 0.14, gather: 0.13, lift: 0.9, swing: 0.7 };
 /** A crane's wing beat (rad/s). Two poses, wings up and down: each crane shows one by its own beat. */
