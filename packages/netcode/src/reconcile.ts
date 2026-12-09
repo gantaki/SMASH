@@ -27,12 +27,6 @@ const UNSENT_FIELDS: ReadonlySet<string> = new Set(["config", "training"]);
 /** What each player slot held during one tick (null for bots, which decide for themselves). */
 type TickInputs = (PlayerInput | null)[];
 
-/**
- * How far an online sim catches up at once after it was held up (a long frame, a busy thread), in ticks: half a
- * second. Time beyond it is dropped rather than run in one burst that would hold everything up again.
- */
-export const ONLINE_CATCH_UP_TICKS = 30;
-
 /** The host's player slot. */
 export const HOST_SLOT = 0;
 /** The guest's player slot: the other team in a duel, the host's team in co-op. */
@@ -278,6 +272,14 @@ export class GuestSession {
   private missedSnapshot = false;
   /** Snapshots so far that could not be applied: one before them was missed (NetMeter.ts). */
   missedCount = 0;
+  /**
+   * The host has played the ticks of our commands up to this one already, on the command it held (RemoteInputBuffer):
+   * a page held up long enough runs them after the snapshot that says so, and they are in its state. They are sent
+   * (the host drops them as late) but not predicted again.
+   */
+  private playedThrough = 0;
+  /** Presses of commands not predicted (`playedThrough`): the host carries them on to the next command, and so do we. */
+  private carried: { press: PlayerInput["press"][number][]; ex: PlayerInput["ex"][number][]; cancel: boolean } | null = null;
 
   constructor(private readonly cfg: OnlineMatchConfig, private readonly localSlot: number) {
     this.state = buildOnlineMatch(cfg);
@@ -318,7 +320,25 @@ export class GuestSession {
   /** Predicts one tick with the local input. Returns the input to send. */
   stepLocal(localInput: PlayerInput): NetInput {
     this.localEvents = [];
-    const net = toNetInput(this.cfg.matchId, this.nextSeq++, localInput);
+    const seq = this.nextSeq++;
+    if (seq <= this.playedThrough) {
+      const c = (this.carried ??= { press: [], ex: [], cancel: false });
+      for (const slot of localInput.press) if (!c.press.includes(slot)) c.press.push(slot);
+      for (const slot of localInput.ex) if (!c.ex.includes(slot)) c.ex.push(slot);
+      c.cancel ||= localInput.cancel;
+      return toNetInput(this.cfg.matchId, seq, localInput);
+    }
+    if (this.carried) {
+      const c = this.carried;
+      this.carried = null;
+      localInput = {
+        ...localInput,
+        press: [...c.press, ...localInput.press.filter((slot) => !c.press.includes(slot))],
+        ex: [...c.ex, ...localInput.ex.filter((slot) => !c.ex.includes(slot))],
+        cancel: c.cancel || localInput.cancel,
+      };
+    }
+    const net = toNetInput(this.cfg.matchId, seq, localInput);
     this.pendingInputs.push(net);
     if (this.pendingInputs.length > MAX_PENDING_INPUTS) this.pendingInputs.shift();
     if (this.state.phase !== "matchEnd") {
@@ -351,6 +371,8 @@ export class GuestSession {
       : applyStatePatch(this.lastAuth, snap.state as StatePatch);
     this.lastAuth = auth;
     this.pendingInputs = this.pendingInputs.filter((i) => i.seq > ack.seq);
+    // The latest word, not the highest: a host that takes up a longer delay plays some commands after all.
+    this.playedThrough = ack.seq;
 
     const rebuilt = structuredClone(auth);
     this.updateRemoteInputs(auth);
