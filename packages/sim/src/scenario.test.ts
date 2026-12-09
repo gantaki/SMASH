@@ -2670,12 +2670,33 @@ describe("training mode", () => {
     expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
   });
 
+  it("the enemy dummy walks the same strafe with and without an allied dummy", () => {
+    const track = (ally: boolean) => {
+      const state = createMatch({ testGround: true, seed: 2, mode: "training", players: [
+        { champion: "pyra", controller: "human" }, { champion: "dummy", controller: "dummy" },
+        ...(ally ? [{ champion: "dummy", controller: "dummy" as const }] : []),
+      ] });
+      trainingCommand(state, { t: "toggleDummyMove" });
+      const foe = championOfSlot(state, 1);
+      const positions: number[] = [];
+      for (let tick = 0; tick < 180; tick++) {
+        step(state, []);
+        positions.push(foe.x);
+      }
+      return positions;
+    };
+    const alone = track(false);
+    expect(Math.max(...alone) - Math.min(...alone)).toBeGreaterThan(3);
+    expect(track(true)).toEqual(alone);
+  });
+
   it("the range can strike the dummy down on the spot, whatever the damage tuning, and it comes back", () => {
     const s = scene("pyra", "dummy", { mode: "training" });
     // Neither the range's damage at 0% nor a weakened player keeps it standing, and the blow earns no energy.
     s.state.tuning.damage = 0;
     applyStatus(ctxOf(s.state), s.a, { id: "weaken", duration: 5, amount: 0.5 }, { source: s.b });
     s.a.energy = 10;
+    applyStatus(ctxOf(s.state), s.b, { id: "shield", duration: 4, amount: 30 }, { source: s.b });
     const ev = trainingCommand(s.state, { t: "killDummy" });
     expect(s.b.dead).toBe(true);
     expect(s.a.energy).toBe(10);

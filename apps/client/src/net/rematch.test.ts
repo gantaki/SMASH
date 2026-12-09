@@ -266,6 +266,10 @@ describe("the players of a server room's match", () => {
     expect(fightersAfterRoom(["a", "b"], room(true, "a"), false).interrupted).toBe(true);
   });
 
+  it("accepts a replacement when the other fighter leaves on the deciding tick", () => {
+    expect(fightersAfterRoom(["a", "b"], { ...room(false, "a", "c"), decided: true }, true)).toEqual({ fighters: ["a"], interrupted: false });
+  });
+
   it("let one leave once the match is over, and play on with whoever takes the seat", () => {
     expect(fightersAfterRoom(["a", "b"], room(false, "a", "c"), false)).toEqual({ fighters: ["a"], interrupted: false });
   });

@@ -24,7 +24,7 @@ export interface CenterHold {
 export function centerHold(state: MatchState): CenterHold {
   const radius = daisRadius(state);
   const everywhere = radius <= 0 && state.config.mode === "training";
-  const on = radius > 0 || everywhere ? champions(state).filter((u) => !u.dead && u.inside < 0 && u.controller !== "dummy" && (everywhere || Math.hypot(u.x, u.z) <= radius)) : [];
+  const on = radius > 0 || everywhere ? champions(state).filter((u) => !u.dead && u.inside < 0 && u.controller !== "dummy" && (everywhere ? u.controller === "human" : Math.hypot(u.x, u.z) <= radius)) : [];
   const teams = new Set(on.map((u) => u.team));
   if (teams.size !== 1) return { team: -1, contested: teams.size > 1, holders: [] };
   return { team: on[0]!.team, contested: false, holders: on };

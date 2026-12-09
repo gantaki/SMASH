@@ -178,7 +178,7 @@ export function useOnlineRoom(initialChampion: ChampionPick, arena: ArenaId = "c
       setStatus("waiting");
       setRole(wantsHost ? "host" : null);
       setError(null);
-      history.replaceState(null, "", `/r/${roomCode}`);
+      history.replaceState(null, "", `/r/${roomCode}?p2p=1`);
 
       const room = createP2PRoom(roomCode);
       roomRef.current = room;

@@ -21,6 +21,9 @@ import { applyStatePatch, diffState, type StatePatch } from "./statePatch.ts";
  */
 export type GameSnapshot = NetSnapshot<Partial<MatchState> | StatePatch, SimEvent>;
 
+/** The last snapshot travels reliably because a frozen match may never produce another delta. */
+export const isFinalSnapshot = (snap: GameSnapshot): boolean => snap.base === -1 && snap.state.phase === "matchEnd";
+
 /** Never sent: the guest builds them itself from the match config. */
 const UNSENT_FIELDS: ReadonlySet<string> = new Set(["config", "training"]);
 
@@ -163,6 +166,7 @@ export class SnapshotStream {
   /** The recipient missed a snapshot (it asked with `resync`): the next one is full. */
   requestFull(): void {
     this.lastSent = null;
+    this.snapshotOwed = true;
   }
 
   /** A full snapshot of the state as it is, whatever the tick: for a player back after its match ended (ADR 0055). */
@@ -170,6 +174,7 @@ export class SnapshotStream {
     this.pendingEvents.length = 0;
     this.lastSent = structuredClone(state);
     this.lastSentTick = state.tick;
+    this.snapshotOwed = false;
     return { matchId: this.matchId, tick: state.tick, base: -1, inputAcks, state: allFields(state), events: [] };
   }
 
@@ -188,11 +193,14 @@ export class SnapshotStream {
     sent: () => MatchState = () => structuredClone(state),
   ): GameSnapshot | null {
     this.pendingEvents.push(...events);
+    if (events.some((e) => e.t === "matchEnd")) this.requestFull();
+    if (this.lastSentTick === state.tick && !this.snapshotOwed && !this.pendingEvents.length) return null;
     const shouldSnap = this.snapshotOwed ||
       state.tick % NET_SNAPSHOT_EVERY_TICKS === 0 || events.some((e) => CRITICAL_EVENTS.has(e.t));
-    this.snapshotOwed = shouldSnap && !canSend;
+    // A final full state has its own reliable path. A busy fast channel must not hold it past the match's lifetime.
+    this.snapshotOwed = shouldSnap && !canSend && state.phase !== "matchEnd";
     if (this.snapshotOwed) this.heldTicks++;
-    if (!shouldSnap || !canSend) return null;
+    if (!shouldSnap || this.snapshotOwed) return null;
     // The bots' memory goes too (co-op): the players step them in their prediction and must decide as the host does.
     const full = this.lastSent === null;
     const snapshot: GameSnapshot = {

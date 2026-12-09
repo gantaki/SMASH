@@ -2,7 +2,7 @@
 
 import { OBSTACLES, arena } from "@smash/content";
 import { clamp, type Vec2 } from "./math.ts";
-import { wallPenetration } from "./floor.ts";
+import { arenaShape, wallPenetration, wallReach } from "./floor.ts";
 import { liesAsCover, type MatchState, type Obstacle } from "./state.ts";
 
 export interface Penetration {
@@ -15,6 +15,8 @@ export interface Penetration {
 const EPS = 1e-4;
 /** An aim point is kept this far inside the arena wall. */
 const REACH_WALL = 1;
+const PLACEMENT_DIRECTIONS = 16;
+const MIN_PLACEMENT_STEP = 0.25;
 
 /** Too tall to fly over (and to see over, see vision.ts): concrete, pillars and raised walls. Wood barriers and crates are low (OBSTACLES: `tall`). */
 export const tall = (o: Obstacle): boolean => OBSTACLES[o.kind].tall;
@@ -175,8 +177,8 @@ export function polylineDistance(points: readonly Vec2[], x: number, z: number):
 }
 
 /** True if a circle at (x, z) overlaps a solid obstacle, the orb (unless `skipOrb`: the circle is the orb's own), a resting cover companion, or the arena wall. */
-export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; skipOrb?: boolean }): boolean {
-  if (wallPenetration(state, x, z, arena.wallMargin)) return true;
+export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; skipOrb?: boolean; wallMargin?: number }): boolean {
+  if (wallPenetration(state, x, z, opts?.wallMargin ?? arena.wallMargin)) return true;
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
     if (obstaclePenetration(o, x, z, radius)) return true;
@@ -191,11 +193,44 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
 }
 
 /**
+ * Finds a landing for an entire circle. A single projection can push a body out of a building and then back into
+ * it at the arena wall. In that case try nearby points, validating every result against all the solids together.
+ * Only blinks and gate casts need this search. Ordinary movement keeps its contact response.
+ */
+export function placeCircle(state: MatchState, at: Vec2, radius: number, wallMargin: number = arena.wallMargin,
+  accepts?: (p: Vec2) => boolean): Vec2 | null {
+  const tryAt = (x: number, z: number): Vec2 | null => {
+    const p = resolveSolid(state, x, z, radius + EPS, { wallMargin: wallMargin + EPS });
+    return (!accepts || accepts(p)) && !hitsSolid(state, p.x, p.z, radius, { wallMargin }) ? p : null;
+  };
+  const wanted = tryAt(at.x, at.z);
+  if (wanted) return wanted;
+  const extent = 2 * wallReach(arenaShape(state));
+  const increment = Math.max(MIN_PLACEMENT_STEP, radius / 2);
+  for (let distance = increment; distance <= extent; distance += increment) {
+    let best: Vec2 | null = null;
+    let nearest = Infinity;
+    for (let i = 0; i < PLACEMENT_DIRECTIONS; i++) {
+      const angle = 2 * Math.PI * i / PLACEMENT_DIRECTIONS;
+      const found = tryAt(at.x + distance * Math.cos(angle), at.z + distance * Math.sin(angle));
+      if (!found) continue;
+      const d = Math.hypot(found.x - at.x, found.z - at.z);
+      if (d < nearest) {
+        nearest = d;
+        best = found;
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+/**
  * Pushes a circle out of obstacles, the orb, resting cover companions, and the arena wall. `shoving`: what a slide
  * that shoves throws aside (crates and the orb, ScurryAbility.shoves) does not push it back. `skipOrb`: the circle is
  * the orb's own.
  */
-export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; shoving?: boolean; skipOrb?: boolean }): Vec2 {
+export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; shoving?: boolean; skipOrb?: boolean; wallMargin?: number }): Vec2 {
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
     if (opts?.shoving && OBSTACLES[o.kind].movable) continue;
@@ -227,7 +262,7 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
       z = u.z + (d > EPS ? dz / d : 0) * m;
     }
   }
-  const wall = wallPenetration(state, x, z, arena.wallMargin);
+  const wall = wallPenetration(state, x, z, opts?.wallMargin ?? arena.wallMargin);
   if (wall) {
     x += wall.nx * wall.depth;
     z += wall.nz * wall.depth;

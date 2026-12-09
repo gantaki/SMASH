@@ -196,7 +196,7 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
         continue;
       }
       D.hit = true;
-      if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz, { directed: true })) {
+      if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz, { directed: true, pierces: true })) {
         knock(ctx, t, dx, dz, carry, left + a.carry.beyond / speed, u, a.carry.slamStun, a.carry.slamDamage, true);
         ctx.events.push({ t: "dashHit", unit: u.id, target: t.id, abilityId: a.id });
       }
@@ -564,6 +564,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   for (const s of ABILITY_SLOTS) {
     u.cooldowns[s] = dec(u.cooldowns[s], pace);
     u.exCooldowns[s] = dec(u.exCooldowns[s], pace);
+    if (u.chargeLocks?.[s]) u.chargeLocks[s] = dec(u.chargeLocks[s]!, pace);
     if (u.spent[s] > 0 && u.cooldowns[s] <= 0) recharge(ctx, u, s);
   }
   u.recovery = dec(u.recovery, dt);

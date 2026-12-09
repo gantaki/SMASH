@@ -32,8 +32,8 @@ interface Scene {
 }
 
 /** Gochu against Grakk on the test ground, the countdown skipped, Grakk's hound away. */
-function scene(): Scene {
-  const state = createMatch({ testGround: true, seed: 7, mode: "duel", players: [{ champion: "gochu", controller: "human" }, { champion: "grakk", controller: "human" }] });
+function scene(sparringBot = false): Scene {
+  const state = createMatch({ testGround: true, seed: 7, mode: "duel", players: [{ champion: "gochu", controller: "human" }, { champion: sparringBot ? "pyra" : "grakk", controller: sparringBot ? "bot" : "human" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
   const run = (seconds: number): SimEvent[] => {
     const out: SimEvent[] = [];
@@ -99,6 +99,14 @@ function hide(s: Scene): void {
 }
 
 describe("the Kimchi Jar", () => {
+  it("a bot attacks a visible occupied jar when its owner is the last enemy", () => {
+    const s = scene(true);
+    hide(s);
+    place(s.b, 0, 8);
+    const before = s.jar.hp;
+    expect(of(s.run(2), "damage").some((e) => e.target === s.jar.id && e.source === s.b.id)).toBe(true);
+    expect(s.jar.hp).toBeLessThan(before);
+  });
   it("is thrown to the point and stands there as cover, with its health, for its time; then it is gone, spilling nothing", () => {
     const s = scene();
     place(s.a, 4, 12);

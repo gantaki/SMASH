@@ -7,7 +7,6 @@ import type { ArenaShape } from "@smash/content";
 import { blocksSight, overWalls, sightRange, wallReach, watchers, type MatchState } from "@smash/sim";
 import { FOE, G, basic, discard, freeMaterial } from "./gfx.ts";
 
-const MAX_EYES = 6;
 // Enough for the arena's walls and everything four Kroms can have standing at once (a Colosseum is ten pieces, plus
 // two raised walls each): 6 + 4 × 12 = 54. Past the limit the nearest blockers to the eyes are drawn first.
 const MAX_BOXES = 64;
@@ -49,10 +48,10 @@ void main() {
 }`;
 
 /** 1 where no eye of the team has a line to, 0 where one has; four taps a texel, so the edge does not crawl as eyes move. */
-const maskFragment = /* glsl */ `
+const maskFragment = (maxEyes: number) => /* glsl */ `
 // xy: where the eye is; z: how far it reaches (a blinded unit sees only so far; otherwise further than the arena is wide);
 // w: 1 for an eye that looks down from above (up on a perch: status overWalls), which no wall cuts.
-uniform vec4 uEyes[${MAX_EYES}];
+uniform vec4 uEyes[${maxEyes}];
 uniform int uEyeCount;
 uniform vec4 uBoxes[${MAX_BOXES}];
 uniform vec2 uHalf[${MAX_BOXES}];
@@ -95,7 +94,7 @@ bool cut(vec2 a, vec2 b) {
 // meters of an eye's reach (never over more than a part of a short reach: a blinded eye's few meters keep an edge).
 float dark(vec2 p) {
   float seen = 0.0;
-  for (int i = 0; i < ${MAX_EYES}; i++) {
+  for (int i = 0; i < ${maxEyes}; i++) {
     if (i >= uEyeCount) break;
     float reach = uEyes[i].z;
     float d = distance(uEyes[i].xy, p);
@@ -184,7 +183,7 @@ export class Fog {
   private readonly quadScene = new THREE.Scene();
   private readonly quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly texel: number;
-  private readonly eyes = Array.from({ length: MAX_EYES }, () => new THREE.Vector4());
+  private readonly eyes: THREE.Vector4[];
   private readonly boxes = Array.from({ length: MAX_BOXES }, () => new THREE.Vector4());
   private readonly half = Array.from({ length: MAX_BOXES }, () => new THREE.Vector2());
   private readonly circles = Array.from({ length: MAX_CIRCLES }, () => new THREE.Vector3());
@@ -195,7 +194,9 @@ export class Fog {
   constructor(
     shape: ArenaShape,
     private readonly renderer: THREE.WebGLRenderer,
+    maxEyes: number,
   ) {
+    this.eyes = Array.from({ length: maxEyes }, () => new THREE.Vector4());
     const reach = wallReach(shape);
     const size = Math.max(MASK_MIN, Math.min(MASK_MAX, Math.ceil((2 * reach * SOFT_TEXELS) / FOG_SOFT)));
     this.texel = (2 * reach) / size;
@@ -203,7 +204,7 @@ export class Fog {
     this.maskB = target(size);
     this.maskMat = new THREE.ShaderMaterial({
       vertexShader: quadVertex,
-      fragmentShader: maskFragment,
+      fragmentShader: maskFragment(maxEyes),
       depthTest: false,
       depthWrite: false,
       uniforms: {
@@ -304,7 +305,6 @@ export class Fog {
       const m = this.maskMat.uniforms;
       let n = 0;
       for (const eye of eyes) {
-        if (n >= MAX_EYES) break;
         const p = pose(eye);
         const reach = Math.min(sightRange(eye), NO_LIMIT);
         // Up on a perch it looks down from above: no wall cuts its sight (the sim's rule, vision.ts eyeSees).

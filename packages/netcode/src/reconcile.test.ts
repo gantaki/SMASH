@@ -7,6 +7,8 @@ import {
   GuestSession,
   HostSession,
   MatchHost,
+  SnapshotStream,
+  isFinalSnapshot,
   guestSlotOf,
   isBotSlot,
   pickBots,
@@ -19,6 +21,26 @@ const CFG: OnlineMatchConfig = {
   champions: ["pyra", "grakk"],
   matchId: 1,
 };
+
+it("delivers a standalone result, and resends a requested full state even on a frozen off-cadence tick", () => {
+  const host = new HostSession(CFG);
+  const stream = new SnapshotStream(CFG.matchId);
+  const state = host.state;
+  const acks = state.config.players.map(() => ({ seq: 0, queueDepth: 0 }));
+  stream.fullNow(state, acks);
+  state.tick = 7;
+  state.phase = "matchEnd";
+  state.winner = 0;
+  state.score = [3, 1];
+  const final = stream.afterTick(state, [{ t: "matchEnd", winner: 0, score: [3, 1] }], acks, false)!;
+  expect(isFinalSnapshot(final)).toBe(true);
+  expect(new GuestSession(CFG, 1).applySnapshot(final)?.authState.score).toEqual([3, 1]);
+  expect(stream.afterTick(state, [], acks)).toBeNull();
+  stream.requestFull();
+  const resent = stream.afterTick(state, [], acks)!;
+  expect(isFinalSnapshot(resent)).toBe(true);
+  expect(resent.events).toEqual([]);
+});
 
 const moveInput = (x: number, z: number, aimX = 0, aimZ = 0): PlayerInput => ({
   move: { x, z },

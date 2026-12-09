@@ -176,6 +176,7 @@ export class Game {
   private begun: boolean;
   /** All remote players have confirmed loading this match. */
   private peerLoaded = false;
+  private resultShown = false;
   private onPeerLoaded: (() => void) | null = null;
 
   constructor(private readonly opts: GameOptions) {
@@ -374,21 +375,23 @@ export class Game {
         if (k === "KeyN" && !e.repeat) this.opts.audio.setMusicEnabled(!this.opts.audio.musicEnabled);
         return;
       }
+      if (!e.repeat) {
+        if (k === "Escape" || k === "KeyP") return this.setPaused(!this.isPaused);
+        if (k === "KeyM") return this.opts.audio.setMuted(!this.opts.audio.muted);
+        if (k === "KeyN") return this.opts.audio.setMusicEnabled(!this.opts.audio.musicEnabled);
+      }
+      if (this.controls.menuOpen) return;
       if (k === "Space" || k.startsWith("Arrow")) e.preventDefault();
       // Tab held: the whole kit over the slots (Hud.showKit), not the browser's focus going round the page.
       if (k === "Tab") {
         e.preventDefault();
-        this.hud?.showKit(!this.controls.menuOpen);
+        this.hud?.showKit(true);
         return;
       }
       if (e.repeat) {
         this.controls.keyDown(k, true);
         return;
       }
-      if (k === "Escape" || k === "KeyP") return this.setPaused(!this.isPaused);
-      if (k === "KeyM") return this.opts.audio.setMuted(!this.opts.audio.muted);
-      if (k === "KeyN") return this.opts.audio.setMusicEnabled(!this.opts.audio.musicEnabled);
-      if (this.controls.menuOpen) return;
       this.controls.keyDown(k, false, e.shiftKey);
       const cmd = TRAINING_KEYS[k];
       if (cmd) this.command(cmd);
@@ -465,8 +468,8 @@ export class Game {
 
   /** Training range commands (cooldowns, energy, dummy, sudden death, tuning; what the floor shows). */
   command(cmd: RangeCommand): void {
+    if (this.opts.mode !== "training") return;
     if (cmd.t === "toggleBasicTelegraphs") {
-      if (this.opts.mode !== "training") return;
       this.basicTelegraphs = !this.basicTelegraphs;
       this.view.setBasicTelegraphs(this.basicTelegraphs);
       this.pushStats();
@@ -496,18 +499,21 @@ export class Game {
   }
 
   private track(events: SimEvent[], auth: MatchState = this.state): void {
+    // A returning guest may receive the final state without the event that ended the match.
+    if (auth.phase === "matchEnd" && this.opts.mode !== "demo" && !this.resultShown) {
+      this.resultShown = true;
+      this.opts.audio.stopMusic(this);
+      this.opts.onMatchEnd?.(auth.winner === this.viewerTeam, [...auth.score], { rows: summarizeMatch(auth), rounds: [...auth.stats.rounds], roundRows: summarizeRounds(auth), viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
+    }
+    if (this.opts.mode !== "training") return;
     const dummy = championOfSlot(this.state, 1);
     for (const e of events) {
-      if (e.t === "matchEnd") {
-        this.opts.audio.stopMusic(this);
-        this.opts.onMatchEnd?.(e.winner === this.viewerTeam, e.score, { rows: summarizeMatch(auth), rounds: [...auth.stats.rounds], roundRows: summarizeRounds(auth), viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
-      }
-      if (this.opts.mode === "training" && e.t === "damage" && e.target === dummy.id) {
+      if (e.t === "damage" && e.target === dummy.id) {
         this.hits.push({ t: this.time, amount: e.amount + e.absorbed });
         this.totalDamage += e.amount + e.absorbed;
         this.lastHit = e.amount + e.absorbed;
       }
-      if (this.opts.mode === "training" && e.t === "damage" && e.target === championOfSlot(this.state, this.viewerSlot).id) this.taken += e.amount + e.absorbed;
+      if (e.t === "damage" && e.target === championOfSlot(this.state, this.viewerSlot).id) this.taken += e.amount + e.absorbed;
     }
   }
 
@@ -530,13 +536,15 @@ export class Game {
     });
   }
 
+  private updateAim(): void {
+    if (this.opts.mode !== "demo") this.aim = this.view.aimAt(this.mouse.x, this.mouse.y) ?? this.aim;
+  }
+
   private frame = (now: number): void => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
-    const aim = this.view.aimAt(this.mouse.x, this.mouse.y);
-    if (aim && this.opts.mode !== "demo") this.aim = aim;
     // performance.now(), not the frame's own time stamp, which can be older than the ticker's last beat.
-    this.pump(performance.now());
+    this.pump(performance.now(), true);
     const paused = this.simPaused;
     const { elapsed, visualDt: dt } = this.clock.advanceFrame(now, paused);
     this.time += this.opts.mode === "online" ? elapsed : dt;
@@ -581,7 +589,7 @@ export class Game {
    * (simTicker.ts), so a hidden tab or slow frames do not hold the match up for the other player. While the tab is
    * hidden nothing is drawn, so the fight's effects and sounds are not started either: they would pile up undrawn.
    */
-  private pump(now: number): void {
+  private pump(now: number, rendering = false): void {
     if (this.disposed) return;
     const { ticks, scale } = this.clock.advanceSim(now, this.simPaused, (realDt) => {
       // Real time, not the clamped frame: on slow frames the slow motion would last many times its length.
@@ -590,6 +598,7 @@ export class Game {
       return (this.guestSession?.clockScale ?? 1) * deathScale;
     });
     this.simScale = scale;
+    if (ticks > 0 || rendering) this.updateAim();
     if (ticks === 0) return;
     this.ticksRun += ticks;
     const shown = !document.hidden;

@@ -4,7 +4,7 @@
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { describe, expect, it } from "vitest";
 import { feint, fold, gulp, haul, hush, latch, lune, rules, trill, wick, type AbilitySlot } from "@smash/content";
-import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, gateOf, hasStatus, seenBy, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, gateOf, hasStatus, isReady, seenBy, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hurt, pull } from "./combat.ts";
@@ -52,6 +52,110 @@ const place = (u: { x: number; z: number }, x: number, z: number) => {
 };
 const ctxOf = (state: MatchState): Ctx => ({ state, events: [], rng: createRng(1), dt: TICK_DT });
 const fired = (ev: SimEvent[], abilityId: string) => ev.some((e) => e.t === "abilityFire" && e.abilityId === abilityId);
+
+describe("directed attacks and defensive stances across kits", () => {
+  it.each(["cairn", "haul"])("%s breaks a counter as it carries or slides its target", (champion) => {
+    const s = scene(champion, "grakk");
+    const [attacker, defender] = s.c as [ChampionUnit, ChampionUnit];
+    place(attacker, -3.1, 4.5);
+    place(defender, 0, 4.5);
+    s.press(1, "q", attacker.x, attacker.z);
+    s.press(0, "mobility", defender.x, defender.z);
+    const events = s.run(0.67);
+    expect(events).toContainEqual({ t: "counterBroken", unit: defender.id, attacker: attacker.id });
+    expect(hasStatus(defender, "counter")).toBe(false);
+    expect(events.some((e) => e.t === "counter")).toBe(false);
+  });
+
+  it("the Wisp does not acquire a veiled enemy whose location its team cannot see", () => {
+    const s = scene("pyra", "gochu");
+    const [pyra, gochu] = s.c as [ChampionUnit, ChampionUnit];
+    place(pyra, 4, 12);
+    place(gochu, -6, 8);
+    pyra.energy = 100;
+    s.press(0, "companion", 4, 8);
+    s.run(0.85);
+    s.press(1, "q", 3, 8);
+    s.run(0.05);
+    place(gochu, -0.5, 8);
+    expect(visibleTo(s.state, pyra.team, gochu)).toBe(false);
+    expect(s.run(0.75).some((e) => e.t === "companionAttack" && e.target === gochu.id)).toBe(false);
+    expect(hasStatus(gochu, "veil")).toBe(true);
+  });
+
+  it("punishes the Wisp that shot from within counter range while its champion is far away", () => {
+    const s = scene("pyra", "grakk");
+    const [pyra, grakk] = s.c as [ChampionUnit, ChampionUnit];
+    place(pyra, -10, 4.5);
+    place(grakk, 0, 4.5);
+    pyra.energy = 100;
+    s.press(0, "companion", -2.5, 4.5);
+    const wisp = companionOf(s.state, pyra)!;
+    let fired = false;
+    for (let t = 0; t < 120 && !fired; t++) fired = s.run(TICK_DT).some((e) => e.t === "companionAttack");
+    expect(fired).toBe(true);
+    s.press(1, "q", wisp.x, wisp.z);
+    const events = s.run(0.6);
+    expect(events).toContainEqual({ t: "counter", unit: grakk.id, attacker: wisp.id });
+    expect(wisp.hp).toBeLessThan(wisp.maxHp);
+    expect(pyra.hp).toBe(pyra.maxHp);
+  });
+
+  it("catches an enemy tongue in an open maw", () => {
+    const s = scene("gulp", "gulp");
+    const [a, b] = s.c as [ChampionUnit, ChampionUnit];
+    place(a, -4, 4.5);
+    place(b, 1, 4.5);
+    s.press(0, "secondary", b.x, b.z);
+    s.run(0.35);
+    s.press(1, "q", a.x, a.z);
+    const events = s.run(0.75);
+    expect(events).toContainEqual(expect.objectContaining({ t: "swallow", unit: b.id, what: "shots" }));
+    expect(b.hp).toBe(b.maxHp);
+  });
+
+  it("a Tadpole takes the shot but its host still loses Veil and its ambush", () => {
+    const s = scene("gulp", "pyra", "gochu", "grakk");
+    const [gulp, pyra, gochu, grakk] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(gulp, -2, 4.5);
+    place(pyra, 5, 4.5);
+    place(gochu, 0, 4.5);
+    place(grakk, -9, -7);
+    gulp.energy = 100;
+    s.press(0, "companion", gochu.x, gochu.z);
+    s.run(0.65);
+    const pet = companionOf(s.state, gulp)!;
+    expect(pet.inside).toBe(gochu.id);
+    s.press(2, "q", pyra.x, pyra.z);
+    s.press(1, "primary", gochu.x, gochu.z);
+    const events = s.run(0.65);
+    expect(events).toContainEqual(expect.objectContaining({ t: "damage", target: pet.id, source: pyra.id }));
+    expect(events).toContainEqual({ t: "unveil", unit: gochu.id });
+    expect(gochu.hp).toBe(gochu.maxHp);
+    expect(hasStatus(gochu, "empowered")).toBe(false);
+  });
+
+  it("Jinx locks Aria through the end of silence without spending a charge", () => {
+    const s = scene("wick", "trill");
+    const [tenebra, trill] = s.c as [ChampionUnit, ChampionUnit];
+    place(tenebra, -6, 4.5);
+    place(trill, 0, 4.5);
+    s.press(0, "e", trill.x, trill.z);
+    s.run(0.65);
+    s.press(1, "secondary", trill.x, trill.z);
+    expect(s.run(TICK_DT)).toContainEqual(expect.objectContaining({ t: "fizzle", unit: trill.id, slot: "secondary" }));
+    s.run(2.03);
+    expect(hasStatus(trill, "silence")).toBe(false);
+    expect(isReady(trill, "secondary")).toBe(false);
+    expect(trill.spent.secondary).toBe(0);
+    s.press(1, "secondary", trill.x, trill.z);
+    expect(fired(s.run(0.4), "trill.aria")).toBe(false);
+    s.run(0.8);
+    expect(isReady(trill, "secondary")).toBe(true);
+    s.press(1, "secondary", trill.x, trill.z);
+    expect(fired(s.run(0.6), "trill.aria")).toBe(true);
+  });
+});
 
 const dragline = latch.abilities.secondary!;
 const tongue = gulp.abilities.secondary!;
