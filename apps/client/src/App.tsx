@@ -173,6 +173,12 @@ export function App() {
   // this tab would freeze too.
   useEffect(() => holdCompiles(() => inMenu.current && roomInAnotherTab()), []);
   const lobbyRoom = online.lobby?.room ?? null;
+  const roomPick = lobbyRoom ? online.me.champion : null;
+  useEffect(() => {
+    if (!roomPick) return;
+    setRandom(roomPick === RANDOM_PICK);
+    if (roomPick !== RANDOM_PICK) setChampion(roomPick);
+  }, [roomPick]);
   const inRoom = useRef(false);
   inRoom.current = lobbyRoom !== null;
   // Whose side a message is from: by the sender's team where the server says it, else (the P2P rooms) a duel's other
@@ -496,13 +502,13 @@ export function App() {
     // nobody to answer it: the demo fight goes on with the champion shown last.
     voice.clear();
     if (id === RANDOM_PICK) {
-      if (random) return;
+      if ((roomPick ?? chosen) === RANDOM_PICK) return;
       setRandom(true);
       online.setChampion(RANDOM_PICK);
       return;
     }
     voice.say(MENU_SPEAKER, id, "select");
-    if (id === champion && !random) return;
+    if (id === (roomPick ?? chosen)) return;
     setRandom(false);
     online.setChampion(id);
     if (id === champion) return;
@@ -694,7 +700,7 @@ export function App() {
           score={displayScore}
           summary={result.summary}
           label={matchLabel}
-          champion={chosen}
+          champion={roomPick ?? chosen}
           onlineRole={lastOnlineRole}
           onlineCoop={coop}
           online={online}

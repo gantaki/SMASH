@@ -8,7 +8,7 @@ import type { Ctx } from "./context.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { angleDiff } from "./math.ts";
 import { mouthBlocks } from "./mouth.ts";
-import { abilityOf, companionOf, creditOf, isDouble, isEffigy, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, companionOf, creditOf, isDouble, isEffigy, kitAbility, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
 
@@ -507,7 +507,11 @@ export function jinxFizzle(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ability
   removeStatus(ctx, u, "jinx", "consumed");
   ctx.events.push({ t: "fizzle", unit: u.id, slot, abilityId });
   if (s.fizzle) {
-    u.cooldowns[slot] = Math.max(u.cooldowns[slot], s.fizzle.cooldown * ctx.state.tuning.cooldown);
+    const cooldown = s.fizzle.cooldown * ctx.state.tuning.cooldown;
+    if (kitAbility(u, slot)?.uses) {
+      const locks = u.chargeLocks ??= {};
+      locks[slot] = Math.max(locks[slot] ?? 0, cooldown);
+    } else u.cooldowns[slot] = Math.max(u.cooldowns[slot], cooldown);
     applyStatus(ctx, u, { id: "silence", duration: s.fizzle.silence }, { source: unitById(ctx.state, s.source) ?? null });
   }
   return true;

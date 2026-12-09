@@ -159,6 +159,7 @@ export function updateObstacles(ctx: Ctx): void {
     const speed = Math.hypot(o.vx, o.vz);
     if (speed <= CRATE_REST_SPEED) {
       o.vx = o.vz = 0;
+      o.hookFold = undefined;
       continue;
     }
     const next = Math.max(0, speed - crateFriction(state, o) * dt);
@@ -173,7 +174,9 @@ export function updateObstacles(ctx: Ctx): void {
       if (!pen) continue;
       o.x += pen.nx * pen.depth;
       o.z += pen.nz * pen.depth;
+      o.hookFold = undefined;
       if (q.kind === "crate") {
+        q.hookFold = undefined;
         q.vx += o.vx * cfg.crateTransfer;
         q.vz += o.vz * cfg.crateTransfer;
         q.pusher = o.pusher;
@@ -196,6 +199,7 @@ export function updateObstacles(ctx: Ctx): void {
     if (wall) {
       o.x += wall.nx * wall.depth;
       o.z += wall.nz * wall.depth;
+      o.hookFold = undefined;
       o.vx *= -cfg.crateWallBounce;
       o.vz *= -cfg.crateWallBounce;
     }

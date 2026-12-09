@@ -189,6 +189,7 @@ export class GameView {
   private readonly fog: Fog;
   /** Enemy units the fog of war hides from the viewer right now. */
   private readonly hidden = new Set<number>();
+  private readonly lastVisible = new Map<number, { x: number; z: number }>();
   /** Atrax's Frenzy on the viewer's own champion: the screen dark but for the enemy champions (FrenzySight.ts). */
   private readonly frenzy = new FrenzySight();
   /** The units whose bars are hidden while it is on (the fog's and everything it does not show). */
@@ -325,7 +326,7 @@ export class GameView {
 
     this.latest = state;
     this.world = new World(state, this.particles, this.turned);
-    this.fog = new Fog(arenaOutline(state), this.renderer);
+    this.fog = new Fog(arenaOutline(state), this.renderer, state.units.filter((u) => u.team === this.viewerTeam).length);
     this.fx = new Fx(this.particles, viewerTeam);
     this.fx.hidden = this.hidden;
     this.fx.seenAt = (s, id, x, z) => {
@@ -837,18 +838,17 @@ export class GameView {
       // (A rider on its host is drawn: its bubble round the host is its whole look.)
       if (u.kind === "champion" && u.inside >= 0 && !u.dead) {
         this.hidden.add(u.id);
+        this.lastVisible.delete(u.id);
         view.root.visible = false;
         continue;
       }
       // What the viewer's own champion sees: its side's sight, and what it smells by itself (Frenzy: `seenBy`).
       const hide = fogTeam !== null && !u.dead && !seenBy(state, me, u);
       if (hide) {
-        if (!this.hidden.has(u.id)) {
-          this.hidden.add(u.id);
-          const p = this.pose(u);
-          // (An enemy's double leaves the mark its champion would.)
-          if (u.kind === "champion" || twin) this.fog.lastSeen(p.x, p.z, u.radius);
-        }
+        this.hidden.add(u.id);
+        const last = this.lastVisible.get(u.id);
+        if (last) this.fog.lastSeen(last.x, last.z, u.radius);
+        this.lastVisible.delete(u.id);
         view.root.visible = false;
         continue;
       }
@@ -876,6 +876,14 @@ export class GameView {
           (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !seenBy(state, me, victim)) ? this.pose(victim) : null, !!victim && !victim.dead);
         }
       }
+      if (fogTeam !== null && u.team !== fogTeam && !u.dead && view.root.visible && (u.kind === "champion" || twin)) {
+        const { x, z } = view.root.position;
+        const last = this.lastVisible.get(u.id);
+        if (last) {
+          last.x = x;
+          last.z = z;
+        } else this.lastVisible.set(u.id, { x, z });
+      } else this.lastVisible.delete(u.id);
       this.wade(state, u, view.root, dt);
     }
     this.fog.update(state, fogTeam, this.pose, realDt);
@@ -1172,6 +1180,8 @@ export class GameView {
     this.flights.clear();
     this.prev.clear();
     this.drift.clear();
+    this.hidden.clear();
+    this.lastVisible.clear();
     this.snapshot(state);
     const me = championOfSlot(state, this.viewerSlot);
     this.camTarget.x = me.x;

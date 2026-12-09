@@ -1178,8 +1178,8 @@ export class Fx {
             v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
           } else if (a.kind === "blink") {
-            // (A blink that goes to its caster's companion arrives beside it, wherever the cursor is.)
-            const t = a.toCompanion ? blinkTarget(state, u, a) : reach(state, u, u.aim, a.maxRange);
+            // Draw the same legal landing the cast will use, including a blink to the caster's companion.
+            const t = blinkTarget(state, u, a);
             v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, (a.arrival?.radius ?? u.radius) * k));
           } else if (a.kind === "wall" || a.kind === "firewall") {

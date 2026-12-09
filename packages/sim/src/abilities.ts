@@ -39,7 +39,7 @@ import type { Ctx } from "./context.ts";
 import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { startGust } from "./gust.ts";
-import { hitsSolid, obstacleDistance, reach, resolveSolid } from "./geometry.ts";
+import { hitsSolid, obstacleDistance, placeCircle, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen, topLanding } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
@@ -142,10 +142,12 @@ export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"bl
     const nx = d > 0.05 ? dx / d : Math.sin(u.face);
     const nz = d > 0.05 ? dz / d : Math.cos(u.face);
     const off = (cmd?.kind === "gate" ? cmd.radius : pet.radius) + u.radius + BESIDE_GAP;
-    return { ...resolveSolid(state, cx + nx * off, cz + nz * off, u.radius), folded: true };
+    const p = placeCircle(state, { x: cx + nx * off, z: cz + nz * off }, u.radius);
+    return { x: p?.x ?? u.x, z: p?.z ?? u.z, folded: !!p };
   }
   const reached = reach(state, u, u.aim, a.maxRange);
-  return { ...resolveSolid(state, reached.x, reached.z, u.radius), folded: false };
+  const p = placeCircle(state, reached, u.radius, undefined, (pos) => Math.hypot(pos.x - u.x, pos.z - u.z) <= a.maxRange + 1e-4);
+  return { x: p?.x ?? u.x, z: p?.z ?? u.z, folded: false };
 }
 
 /**
@@ -162,8 +164,13 @@ export function chargesLeft(u: ChampionUnit, slot: AbilitySlot): number | null {
  * button with a charge left is waiting for nothing; with none, for the next one to come back.
  */
 function cooldownLeft(u: ChampionUnit, slot: AbilitySlot, a: Ability): number {
-  const own = (chargesLeft(u, slot) ?? 0) > 0 ? 0 : u.cooldowns[slot];
+  const own = slotCooldown(u, slot);
   return a.exCooldown ? Math.max(own, u.exCooldowns[slot]) : own;
+}
+
+/** Base button availability, including any Jinx lock independent of its charge recovery. */
+export function slotCooldown(u: ChampionUnit, slot: AbilitySlot): number {
+  return Math.max(u.chargeLocks?.[slot] ?? 0, chargesLeft(u, slot) ? 0 : u.cooldowns[slot]);
 }
 
 /** Cooldown over and enough energy for the slot's ability as a press would start it (`ex`: its EX version). */
