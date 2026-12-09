@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { getChampion, playableChampions, score as scoreRules, type ChampionId } from "@smash/content";
+import { getChampion, playableChampions, score as scoreRules } from "@smash/content";
+import { RANDOM_PICK, type ChampionPick } from "@smash/protocol";
 import type { SummaryRow } from "@smash/sim";
 import type { MatchSummary } from "../game/Game.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
@@ -7,7 +8,8 @@ import { championRole } from "../i18n/content.ts";
 import { fixed, t, tKey } from "../i18n/t.ts";
 import { LOGO, PORTRAITS, TILES } from "./art.ts";
 import { CHAMPION_EMBLEMS } from "./icons.ts";
-import { RandomChampTile } from "./menuParts.tsx";
+import { pickedChampion } from "../net/championPick.ts";
+import { RandomChampTile, pickName } from "./menuParts.tsx";
 
 export interface EndScreenProps {
   won: boolean;
@@ -17,8 +19,8 @@ export interface EndScreenProps {
   summary: MatchSummary;
   /** What was played, as the line under the score says it (App's `matchLabel`). */
   label: string;
-  /** The champion picked for the rematch. */
-  champion: ChampionId;
+  /** The champion picked for the rematch, or the random pick. */
+  champion: ChampionPick;
   onlineRole: "host" | "guest" | null;
   /** Online: the two players were a team against bots. */
   onlineCoop: boolean;
@@ -51,12 +53,12 @@ export function EndScreen({
   /** Which table is shown: the whole match (null, what the screen opens on) or one round. */
   const [round, setRound] = useState<number | null>(null);
   const rows = round === null ? summary.rows : (summary.roundRows[round] ?? summary.rows);
-  const picked = getChampion(champion);
+  const picked = pickedChampion(champion);
   const onlineConnected = onlineRole !== null && online.status === "connected";
   const canPick = !onlineRole || onlineConnected;
   // The champion the viewer fought with, not the one picked for the rematch.
-  const played = summary.rows.find((r) => r.slot === summary.viewerSlot)?.champion ?? champion;
-  const portrait = PORTRAITS[played];
+  const played = summary.rows.find((r) => r.slot === summary.viewerSlot)?.champion ?? picked?.id;
+  const portrait = played ? PORTRAITS[played] : undefined;
 
   // A server room: everyone who played, from its seats (a 2v2 or a 3v3 has more than one other player).
   const room = online.lobby?.room ?? null;
@@ -66,7 +68,7 @@ export function EndScreen({
   const counted = asking !== undefined && seated !== undefined && seated > 2 ? ` (${asking}/${seated})` : "";
 
   return (
-    <div className="screen end-screen" style={{ "--c": getChampion(played).color } as React.CSSProperties}>
+    <div className="screen end-screen" style={{ "--c": played ? getChampion(played).color : "var(--gold)" } as React.CSSProperties}>
       <img className="end-logo" src={LOGO} alt="SMASH" draggable={false} />
       {portrait && <img className="end-portrait" src={portrait} alt="" draggable={false} />}
 
@@ -94,7 +96,7 @@ export function EndScreen({
             <div className="end-pick-head">
               <span>{t("Champion for the rematch")}</span>
               <b>
-                {picked.name} · {championRole(picked)}
+                {picked ? `${picked.name} · ${championRole(picked)}` : t("Random")}
               </b>
             </div>
             <div className="champs end-champs" role="group" aria-label={t("Champion for the rematch")}>
@@ -129,9 +131,9 @@ export function EndScreen({
                 );
               })}
               <RandomChampTile
-                current={champion}
-                onPick={(id) => {
-                  onChampion(id);
+                pressed={champion === RANDOM_PICK}
+                onPick={() => {
+                  onChampion(RANDOM_PICK);
                   setPicking(false);
                 }}
               />
@@ -145,7 +147,7 @@ export function EndScreen({
           <ul className="players end-players">
             <li className="ally">
               <span>
-                {online.me.name} · {picked.name}
+                {online.me.name} · {pickName(champion)}
               </span>
               <i className={online.rematchState.mine ? "ready" : ""}>{online.rematchState.mine ? t("ready for a rematch") : t("picking")}</i>
             </li>
@@ -153,7 +155,7 @@ export function EndScreen({
               ? others.map((p) => (
                   <li key={p.id} className={p.team === myTeam ? "ally" : "enemy"}>
                     <span>
-                      {p.name} · {getChampion(p.champion).name}
+                      {p.name} · {pickName(p.champion)}
                     </span>
                     <i className={p.rematch ? "ready" : ""}>{p.rematch ? t("ready for a rematch") : t("picking")}</i>
                   </li>
@@ -161,7 +163,7 @@ export function EndScreen({
               : online.opponent && (
                   <li className={onlineCoop ? "ally" : "enemy"}>
                     <span>
-                      {online.opponent.name} · {getChampion(online.opponent.champion).name}
+                      {online.opponent.name} · {pickName(online.opponent.champion)}
                     </span>
                     <i className={online.rematchState.theirs ? "ready" : ""}>{online.rematchState.theirs ? t("ready for a rematch") : t("picking")}</i>
                   </li>

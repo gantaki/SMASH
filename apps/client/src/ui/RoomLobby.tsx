@@ -3,14 +3,13 @@
 // seat; nobody shuffles the teams.
 
 import { useEffect, useRef, useState } from "react";
-import { getChampion, type BotDifficulty } from "@smash/content";
+import type { BotDifficulty } from "@smash/content";
 import { ROOM_SPECTATORS, createChatLimiter, freeTeamOf, sanitizeChatText, teamSeatsOf, CHAT_MAX_LENGTH, type Opponents, type RoomPlayer, type RoomState } from "@smash/protocol";
 import type { ServerLobby } from "../net/serverLobby.ts";
 import type { RoomError } from "../net/useOnlineRoom.ts";
 import { t } from "../i18n/t.ts";
-import { TILES } from "./art.ts";
 import type { ChatLine } from "./chatLog.ts";
-import { ArenaCard, ArenaChooser, DifficultyPips, Seg, SizeSeg, Skull, difficultyLabels } from "./menuParts.tsx";
+import { ArenaCard, ArenaChooser, DifficultyPips, PickFace, Seg, SizeSeg, Skull, difficultyLabels, pickColor, pickName } from "./menuParts.tsx";
 import { roomTitle } from "./Rooms.tsx";
 
 export interface RoomLobbyProps {
@@ -171,18 +170,18 @@ function TeamColumn({ room, team, myId, onSit }: { room: RoomState; team: 0 | 1;
 }
 
 function SeatRow({ player, me, host, showReady }: { player: RoomPlayer; me: boolean; host: boolean; showReady: boolean }) {
-  const champion = getChampion(player.champion);
-  const tile = TILES[player.champion];
   const tags = [me && t("you"), host && t("host")].filter(Boolean).join(", ");
   return (
-    <div className={me ? "seat me" : "seat"} style={{ "--c": champion.color } as React.CSSProperties}>
-      <span className="seat-face">{tile && <img src={tile} alt="" draggable={false} />}</span>
+    <div className={me ? "seat me" : "seat"} style={{ "--c": pickColor(player.champion) } as React.CSSProperties}>
+      <span className="seat-face">
+        <PickFace pick={player.champion} />
+      </span>
       <span className="seat-text">
         <b>
           {player.name}
           {tags && <small> · {tags}</small>}
         </b>
-        <span>{champion.name}</span>
+        <span>{pickName(player.champion)}</span>
       </span>
       {typeof player.away === "number" ? (
         <span className="chip warn">{t("Away")}</span>

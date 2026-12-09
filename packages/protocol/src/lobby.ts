@@ -1,9 +1,20 @@
 // What a room or a quick match plays (its format), how a room is listed, and the matchmaking queue's terms (ADR 0058).
 // Shared by the authoritative server and the client; the P2P rooms keep their two modes (net.ts `OnlineMode`).
 
-import { ARENA_IDS, isArenaId, type ArenaId, type ChampionId } from "@smash/content";
+import { ARENA_IDS, getChampion, isArenaId, isChampionId, type ArenaId, type ChampionId } from "@smash/content";
 import { sanitizeChatText } from "./chat.ts";
 import type { OnlineMode } from "./net.ts";
+
+/**
+ * The random pick: a player who picks it plays a champion drawn when the match starts (by the server, as it draws the
+ * bots' champions), and until then nobody knows which, the player included.
+ */
+export const RANDOM_PICK = "random";
+/** What a player picked in a room or the queue: a champion, or the random pick. */
+export type ChampionPick = ChampionId | typeof RANDOM_PICK;
+/** A playable champion's id, or the random pick. */
+export const isPlayablePick = (v: unknown): v is ChampionPick =>
+  v === RANDOM_PICK || (typeof v === "string" && isChampionId(v) && getChampion(v).playable);
 
 /** Champions on each team: a duel, 2v2 or 3v3 (the sim takes two, four or six players). */
 export type TeamSize = 1 | 2 | 3;
@@ -69,8 +80,8 @@ export interface RoomSummary {
   hostName: string;
   format: RoomFormat;
   arena: ArenaId;
-  /** Who sits where: each seated player's team and champion, in seat order. */
-  players: { team: 0 | 1; champion: ChampionId }[];
+  /** Who sits where: each seated player's team and pick, in seat order. */
+  players: { team: 0 | 1; champion: ChampionPick }[];
   /** People watching, waiting for a seat. */
   spectators: number;
   /** A match is being played: whoever joins now waits in the room, as a spectator, for it to end. */

@@ -2,12 +2,11 @@
 // starts. Shown from the server's matchFound until its matchStart; a match called off takes it away.
 
 import { useEffect, useState } from "react";
-import { getChampion } from "@smash/content";
 import type { PlayerId, RoomState } from "@smash/protocol";
 import { arenaName } from "../i18n/content.ts";
 import { t } from "../i18n/t.ts";
-import { ARENA_THUMBS, TILES } from "./art.ts";
-import { sizeLabel } from "./menuParts.tsx";
+import { ARENA_THUMBS } from "./art.ts";
+import { PickFace, pickColor, pickName, sizeLabel } from "./menuParts.tsx";
 
 export function MatchFound({ room, myId, until }: { room: RoomState; myId: PlayerId | null; until: number }) {
   const [now, setNow] = useState(() => performance.now());
@@ -43,12 +42,13 @@ function FoundSide({ players, myId, ally }: { players: RoomState["players"]; myI
   return (
     <div className={ally ? "found-side ally" : "found-side foe"}>
       {players.map((p) => {
-        const tile = TILES[p.champion];
         return (
-          <div key={p.id} className={p.id === myId ? "found-player me" : "found-player"} style={{ "--c": getChampion(p.champion).color } as React.CSSProperties}>
-            <span className="seat-face">{tile && <img src={tile} alt="" draggable={false} />}</span>
+          <div key={p.id} className={p.id === myId ? "found-player me" : "found-player"} style={{ "--c": pickColor(p.champion) } as React.CSSProperties}>
+            <span className="seat-face">
+              <PickFace pick={p.champion} />
+            </span>
             <b>{p.name}</b>
-            <small>{getChampion(p.champion).name}</small>
+            <small>{pickName(p.champion)}</small>
           </div>
         );
       })}

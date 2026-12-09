@@ -18,17 +18,18 @@ import {
   chatReaches,
   createChatLimiter,
   decode,
+  isPlayablePick,
   isTeamSize,
   pickMatchArena,
   sanitizeArenaPool,
   sanitizeChatPacket,
   sanitizePlayerName,
 } from "@smash/protocol";
-import type { ArenaId, ChampionId } from "@smash/content";
-import type { ClientMessage, DropReport, LobbyStats, PlayerId, ServerErrorCode, ServerMessage, TeamSize } from "@smash/protocol";
+import type { ArenaId } from "@smash/content";
+import type { ChampionPick, ClientMessage, DropReport, LobbyStats, PlayerId, ServerErrorCode, ServerMessage, TeamSize } from "@smash/protocol";
 import type { GameSnapshot } from "@smash/netcode";
 import { ServerMatch, type MatchPlayerLink } from "./match.ts";
-import { RoomRegistry, isPlayableChampion, type Room } from "./room.ts";
+import { RoomRegistry, type Room } from "./room.ts";
 import type { PeerSignals } from "./peer.ts";
 
 /** What the server needs of a player's WebSocket. */
@@ -93,7 +94,7 @@ interface QueueEntry {
   /** When it joined the queue, on the server's clock (ms). */
   since: number;
   arenas: ArenaId[];
-  champion: ChampionId;
+  champion: ChampionPick;
 }
 
 /** A quick match found and showing its splash: its room and its players' places in the queue, should it fall through. */
@@ -376,7 +377,7 @@ export class GameServer {
       case "pick": {
         // In the queue, the pick is the champion it will play.
         const entry = this.queueEntryOf(player.id);
-        if (entry && isPlayableChampion(msg.champion)) entry.champion = msg.champion;
+        if (entry && isPlayablePick(msg.champion)) entry.champion = msg.champion;
         if (entry && !this.rooms.roomOf(player.id)) return;
         return this.inRoom(player, (room) => {
           if (!room.pick(player.id, msg.champion)) return;
@@ -736,7 +737,7 @@ export class GameServer {
   /** Into the quick-match queue (out of its room and any other queue first); a match is made if enough are waiting. */
   private enqueue(player: Player, msg: Extract<ClientMessage, { t: "queue" }>): void {
     if (!isTeamSize(msg.size)) return this.error(player, "bad_message", "No such team size");
-    const champion = isPlayableChampion(msg.champion) ? msg.champion : null;
+    const champion = isPlayablePick(msg.champion) ? msg.champion : null;
     if (!champion) return this.error(player, "bad_message", "Pick a champion first");
     this.unqueue(player, false);
     // Searching takes the player out of their room (the last quick match's, say), and they are told so.

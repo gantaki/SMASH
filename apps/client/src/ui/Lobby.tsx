@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { BOT_DIFFICULTIES, getChampion, type BotDifficulty, type ChampionId } from "@smash/content";
-import type { OnlineMode } from "@smash/protocol";
+import { BOT_DIFFICULTIES, type BotDifficulty } from "@smash/content";
+import type { ChampionPick, OnlineMode } from "@smash/protocol";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { t, tKey } from "../i18n/t.ts";
+import { pickName } from "./menuParts.tsx";
 
 export interface LobbyProps {
-  champion: ChampionId;
+  champion: ChampionPick;
   online: OnlineRoomHandle;
   /** Co-op: how well the bots play (the host's pick). */
   difficulty: BotDifficulty;
@@ -104,14 +105,14 @@ export function Lobby({ champion, online, difficulty, onDifficulty, difficultyLa
           <ul className="players">
             <li className="ally">
               <span>
-                {online.me.name} · {getChampion(online.me.champion).name}
+                {online.me.name} · {pickName(online.me.champion)}
               </span>
               <i className={online.me.ready ? "ready" : ""}>{online.me.ready ? t("ready") : online.role === "host" ? t("you, host") : t("you")}</i>
             </li>
             {online.opponent && (
               <li className={coop ? "ally" : "enemy"}>
                 <span>
-                  {online.opponent.name} · {getChampion(online.opponent.champion).name}
+                  {online.opponent.name} · {pickName(online.opponent.champion)}
                 </span>
                 <i className={online.opponent.ready ? "ready" : ""}>{online.opponent.ready ? t("ready") : online.role === "guest" ? t("host") : t("picking")}</i>
               </li>

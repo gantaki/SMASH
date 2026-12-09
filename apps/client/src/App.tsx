@@ -14,11 +14,12 @@ import type { KitPatch } from "./game/kitTuning.ts";
 import { arenaName } from "./i18n/content.ts";
 import { useLang } from "./i18n/locale.ts";
 import { t } from "./i18n/t.ts";
+import { drawChampion } from "./net/championPick.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import { benchedAfterMatch } from "./net/rematch.ts";
 import { roomInAnotherTab } from "./net/reconnect.ts";
 import { useServerRoom } from "./net/useServerRoom.ts";
-import { sanitizeChatText, type ChatChannel, type TeamSize } from "@smash/protocol";
+import { RANDOM_PICK, sanitizeChatText, type ChampionPick, type ChatChannel, type TeamSize } from "@smash/protocol";
 import type { ChatSide } from "./ui/chatLog.ts";
 import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
@@ -86,7 +87,13 @@ export function App() {
   const covered = useRef(true);
   const reveal = useCallback(() => (covered.current = false), []);
   const [warmup, setWarmup] = useState<ArenaWarmup | null>(null);
+  // The champion shown in the menu (its demo fight, its kit) and played, unless the random pick is on: then the menu shows
+  // a question mark and the champion is drawn when a match starts (by the server online, here for Practice).
   const [champion, setChampion] = useState<ChampionId>(defaultChampion);
+  const [random, setRandom] = useState(false);
+  const chosen: ChampionPick = random ? RANDOM_PICK : champion;
+  // The champion of the match being played offline (the random pick drawn), for the training range's panel.
+  const [inPlay, setInPlay] = useState<ChampionId>(champion);
   // The menu's open sheet: a link to a room opens on the rooms.
   const [view, setView] = useState<MenuView>(() => (location.pathname.startsWith("/r/") ? "rooms" : "home"));
   const [prefs, setPrefsState] = useState<MenuPrefs>(loadPrefs);
@@ -151,7 +158,7 @@ export function App() {
   const [fadeIn, setFadeIn] = useState(true);
   const swap = useRef(0);
 
-  const online = useRoom(champion, arenaId, difficulty);
+  const online = useRoom(chosen, arenaId, difficulty);
 
   const [chat, setChat] = useState<ChatLine[]>([]);
   const chatId = useRef(0);
@@ -315,8 +322,13 @@ export function App() {
   useEffect(() => {
     if (opponentLeft || !canvas.current || !overlay.current || !hud.current) return;
     const active = isOnlineMatch ? online.activeMatch : null;
+    // The random pick is drawn for every match the page runs itself; online the server draws it.
+    // A restart from the range's own panel (another opponent, the ally dummy) keeps the champion drawn.
+    const restart = gameMode === "training" && rangeCarry.current !== null;
+    const mine = random && gameMode !== "demo" && gameMode !== "online" ? (restart ? inPlay : drawChampion()) : champion;
+    if (gameMode !== "demo") setInPlay(mine);
     // Bots play someone else from the roster, drawn afresh for every match (without repeats while there are enough).
-    const others = playableChampions.map((c) => c.id).filter((id) => id !== champion);
+    const others = playableChampions.map((c) => c.id).filter((id) => id !== mine);
     for (let i = others.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [others[i], others[j]] = [others[j]!, others[i]!];
@@ -328,7 +340,7 @@ export function App() {
     let g: Game | null = null;
     const players = {
       mode: gameMode,
-      champion,
+      champion: mine,
       teamSize,
       others,
       difficulty,
@@ -475,15 +487,24 @@ export function App() {
   crossFadeRef.current = crossFade;
 
   const pick = (id: string) => {
-    if (!isChampionId(id)) return;
+    if (id !== RANDOM_PICK && !isChampionId(id)) return;
     audio.unlock();
     audio.play("ui_click");
-    // The champion answers the pick, also when it is picked again; whoever was talking stops.
+    // The champion answers the pick, also when it is picked again; whoever was talking stops. The random pick has
+    // nobody to answer it: the demo fight goes on with the champion shown last.
     voice.clear();
+    if (id === RANDOM_PICK) {
+      if (random) return;
+      setRandom(true);
+      online.setChampion(RANDOM_PICK);
+      return;
+    }
     voice.say(MENU_SPEAKER, id, "select");
+    if (id === champion && !random) return;
+    setRandom(false);
+    online.setChampion(id);
     if (id === champion) return;
     setChampion(id);
-    online.setChampion(id);
     crossFade();
   };
 
@@ -567,6 +588,7 @@ export function App() {
       {screen === "menu" && (
         <Menu
           champion={champion}
+          random={random}
           view={view}
           prefs={prefs}
           difficulty={difficulty}
@@ -591,7 +613,7 @@ export function App() {
 
       {screen === "game" && load.gone && gameMode === "training" && !paused && (
         <TrainingPanel
-          champion={champion}
+          champion={inPlay}
           stats={stats}
           tuning={tuning}
           feel={feel}
@@ -610,9 +632,10 @@ export function App() {
             nextRun();
           }}
           onChampion={(id) => {
-            if (!isChampionId(id) || id === champion) return;
+            if (!isChampionId(id) || id === inPlay) return;
             rangeCarry.current = { dummyMoves: stats.dummyMoves, dummyAttacks: stats.dummyAttacks, lab: stats.lab };
-            // The menu's pick follows, so the menu opens on the champion last played.
+            // The menu's pick follows, so the menu opens on the champion last played (not on the random pick).
+            setRandom(false);
             setChampion(id);
             online.setChampion(id);
             setStats(EMPTY_STATS);
@@ -669,7 +692,7 @@ export function App() {
           score={displayScore}
           summary={result.summary}
           label={matchLabel}
-          champion={champion}
+          champion={chosen}
           onlineRole={lastOnlineRole}
           onlineCoop={coop}
           online={online}

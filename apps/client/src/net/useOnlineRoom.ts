@@ -16,9 +16,11 @@ import {
   createChatLimiter,
   sanitizeChatPacket,
   sanitizePlayerName,
+  type ChampionPick,
   type ChatPacket,
   type OnlineMatchConfig,
 } from "@smash/protocol";
+import { championOf } from "./championPick.ts";
 import { tKey, type Vars } from "../i18n/t.ts";
 import { guestSlotOf, pickCoopBots } from "@smash/netcode";
 import { bindRoomControl } from "./roomControl.ts";
@@ -49,11 +51,22 @@ export type ChatListener = (packet: ChatPacket, from: string, team?: 0 | 1 | -1)
 export interface OnlinePlayer {
   id: string;
   name: string;
-  champion: ChampionId;
+  /** Its pick: a server room shows the random pick as it is (the server draws it when the match starts). */
+  champion: ChampionPick;
   ready: boolean;
   /** Its connection dropped: the server holds its seat until then (performance.now(), ms). Server rooms only. */
   awayUntil?: number;
 }
+
+/** This player, as the room shows it. */
+export interface OnlineMe {
+  name: string;
+  champion: ChampionPick;
+  ready: boolean;
+}
+
+/** The other player of a P2P room: its pick is always a champion (the random pick is drawn by the page that made it). */
+type PeerPlayer = OnlinePlayer & { champion: ChampionId };
 
 /** In a duel the host plays team 0 and the guest team 1; in co-op both play team 0. */
 const selfTeam = (role: "host" | "guest" | null, mode: OnlineMode): 0 | 1 => (mode === "duel" && role === "guest" ? 1 : 0);
@@ -77,7 +90,7 @@ function useRoomState<T>(initial: T) {
   return [value, publish, current] as const;
 }
 
-export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "classic", difficulty: BotDifficulty = "normal") {
+export function useOnlineRoom(initialChampion: ChampionPick, arena: ArenaId = "classic", difficulty: BotDifficulty = "normal") {
   const arenaRef = useRef(arena);
   arenaRef.current = arena;
   const difficultyRef = useRef(difficulty);
@@ -90,10 +103,11 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   const [pingMs, setPingMs] = useState<number | null>(null);
   const [me, setMe, meRef] = useRoomState<{ name: string; champion: ChampionId; ready: boolean }>({
     name,
-    champion: initialChampion,
+    // A P2P room has no server to draw the random pick at the start: it is drawn here, and the other player sees it.
+    champion: championOf(initialChampion),
     ready: false,
   });
-  const [opponent, setOpponent, opponentRef] = useRoomState<OnlinePlayer | null>(null);
+  const [opponent, setOpponent, opponentRef] = useRoomState<PeerPlayer | null>(null);
   const [activeMatch, setActiveMatch, activeMatchRef] = useRoomState<ActiveOnlineMatch | null>(null);
   const [rematchState, setRematchState, rematchRef] = useRoomState<RematchState>(EMPTY_REMATCH);
   const [error, setError] = useState<RoomError | null>(null);
@@ -104,7 +118,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   const pingListenerRef = useRef<((ms: number | null) => void) | null>(null);
   const chatListenerRef = useRef<ChatListener | null>(null);
 
-  const startMatchAsHost = useCallback((room: P2PRoom, opp: OnlinePlayer) => {
+  const startMatchAsHost = useCallback((room: P2PRoom, opp: PeerPlayer) => {
     const seed = (Math.random() * 0xffffffff) >>> 0;
     const mode = modeRef.current;
     const human = meRef.current.champion;
@@ -240,7 +254,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
           if (msg.t === "state") {
             const prev = opponentRef.current;
             const champion = isPlayableChampionId(msg.champion) ? msg.champion : (prev?.champion ?? "pyra");
-            const opp: OnlinePlayer = {
+            const opp: PeerPlayer = {
               id: fromId,
               name: sanitizePlayerName(msg.name),
               champion,
@@ -366,8 +380,8 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   }, []);
 
   const createRoom = useCallback(
-    (champion: ChampionId) => {
-      const nextMe = { ...meRef.current, champion, ready: false };
+    (pick: ChampionPick) => {
+      const nextMe = { ...meRef.current, champion: championOf(pick), ready: false };
       setMe(nextMe);
       const nextCode = generateRoomCode((n) => Math.floor(Math.random() * n));
       connectRoom(nextCode, true);
@@ -376,13 +390,13 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   );
 
   const joinRoomByCode = useCallback(
-    (rawCode: string, champion: ChampionId) => {
+    (rawCode: string, pick: ChampionPick) => {
       const normalized = rawCode.trim().toUpperCase();
       if (!isRoomCode(normalized)) {
         setError({ text: tKey("Wrong room code (it has 4 characters).") });
         return;
       }
-      const nextMe = { ...meRef.current, champion, ready: false };
+      const nextMe = { ...meRef.current, champion: championOf(pick), ready: false };
       setMe(nextMe);
       connectRoom(normalized, false);
     },
@@ -394,8 +408,8 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     teardownRoom(true);
   }, [teardownRoom]);
 
-  const setChampion = useCallback((champion: ChampionId) => {
-    const res = applyLocalChampionPick(meRef.current, rematchRef.current, champion, activeMatchRef.current?.matchId);
+  const setChampion = useCallback((pick: ChampionPick) => {
+    const res = applyLocalChampionPick(meRef.current, rematchRef.current, championOf(pick), activeMatchRef.current?.matchId);
     if (!res.changed) return;
     setMe(res.me);
     if (res.rematch !== rematchRef.current) {
@@ -476,8 +490,8 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     status,
     role,
     pingMs,
-    me,
-    opponent,
+    me: me as OnlineMe,
+    opponent: opponent as OnlinePlayer | null,
     activeMatch,
     rematchState,
     error,
