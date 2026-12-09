@@ -449,6 +449,8 @@ export function App() {
     setPaused(false);
     setLastOnlineRole(null);
     setResult(null);
+    // A range restarted from its panel and left before it was built: what it was to carry is not for the next one.
+    rangeCarry.current = null;
     setScreen("menu");
     setChat([]);
     setFadeIn(true);
