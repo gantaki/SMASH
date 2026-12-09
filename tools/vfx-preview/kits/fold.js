@@ -606,7 +606,7 @@ K.kit("fold", {
 });
 
 // What the rest of her kit (fold_kit.js) is built from.
-K.foldLib = { quads, engine, paperMats, twoSided, plan, pathAt, pieces, strip, stripPool, aimStrip, tail, dartLife, darted, makeStage, figReach,
+K.foldLib = { quads, engine, paperMats, twoSided, setDart, dartGeo, plan, pathAt, pieces, strip, stripPool, aimStrip, tail, dartLife, darted, makeStage, figReach,
   wallReach, place, fireAll, stage: () => ({ wall, crane }), PAL, PAPER, RGB, BODY, DART, DART_SCALE, HAND_Y, GATE_R, GATES, HERO_AT, FOE_AT, WALL,
   VARY, AX_VERT, FLAT_VERT, BB_VERT, STRIP_VERT, GLOW_FRAG, CREASE_FRAG, CREASE_UNDER_FRAG, SHADOW_FRAG, THREAD_FRAG, ZZ, UP };
 })();

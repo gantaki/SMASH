@@ -7,8 +7,8 @@
 (() => {
 const { THREE, V, rand, TAU, easeOut, clamp01 } = K;
 const L = K.foldLib;
-const { quads, engine, paperMats, twoSided, plan, pathAt, pieces, strip, aimStrip, tail, dartLife, makeStage, figReach, stage,
-  PAL, HAND_Y, GATE_R, GATES, HERO_AT, FOE_AT, WALL, VARY, FLAT_VERT, BB_VERT, STRIP_VERT, CREASE_FRAG, CREASE_UNDER_FRAG, GLOW_FRAG, THREAD_FRAG, UP } = L;
+const { quads, engine, paperMats, twoSided, setDart, dartGeo, plan, pathAt, pieces, strip, aimStrip, tail, dartLife, makeStage, figReach, stage,
+  PAL, DART_SCALE, HAND_Y, GATE_R, GATES, HERO_AT, FOE_AT, WALL, VARY, FLAT_VERT, BB_VERT, STRIP_VERT, CREASE_FRAG, CREASE_UNDER_FRAG, GLOW_FRAG, THREAD_FRAG, UP } = L;
 const { PALU, END, LOCAL_VERT } = K.GLSL;
 const lerp = (a, b, k) => a + (b - a) * k;
 const seg = (t, a, b) => clamp01((t - a) / (b - a));
@@ -429,6 +429,104 @@ const seamSlip = {
     } else K.hero.scale.setScalar(1);
   },
 };
+
+// ---------- a flock: many small paper things on one instanced pair ----------
+// begin(), put(p, dir, { roll, up, s }), end(): nose along dir; `up` (optional) sets where the top of its wings faces.
+function flockMesh(geo, mats, max) {
+  const ms = mats.map((m) => { const x = new THREE.InstancedMesh(geo, m, max); x.frustumCulled = false; x.count = 0; x.visible = false; return K.hold(x); });
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _s = V(), _x = V(), _y = V(), _z = V();
+  let n = 0;
+  return {
+    begin() { n = 0; },
+    put(p, dir, { roll = 0, up = null, s = 1 } = {}) {
+      if (n >= max || s < 0.01) return;
+      _z.copy(dir).normalize();
+      if (up) { _x.crossVectors(up, _z).normalize(); _y.crossVectors(_z, _x); _m.makeBasis(_x, _y, _z); _q.setFromRotationMatrix(_m); }
+      else _q.setFromUnitVectors(Z, _z);
+      if (roll) _q.multiply(_r.setFromAxisAngle(Z, roll));
+      _m.compose(p, _q, _s.setScalar(s)); for (const x of ms) x.setMatrixAt(n, _m); n++;
+    },
+    end() { for (const x of ms) { x.count = n; x.visible = n > 0; x.instanceMatrix.needsUpdate = true; } },
+  };
+}
+// A small dart (the Paper Dart's own folds) and a small crane with its wings at a (radians, up > 0), as one geometry.
+const smallDartGeo = () => { const g = dartGeo(); setDart(g); return g; };
+function smallCraneGeo(a) {
+  const body = [
+    0, 0.05, 0.2, 0, 0.5, 0.62, -0.07, -0.1, 0.02, 0, 0.05, 0.2, 0.07, -0.1, 0.02, 0, 0.5, 0.62,
+    0, 0.05, -0.2, -0.07, -0.1, -0.02, 0, 0.42, -0.66, 0, 0.05, -0.2, 0, 0.42, -0.66, 0.07, -0.1, -0.02,
+    -0.07, -0.1, 0.02, 0, 0.05, 0.2, 0, 0.05, -0.2, -0.07, -0.1, 0.02, 0, 0.05, -0.2, -0.07, -0.1, -0.02,
+    0.07, -0.1, 0.02, 0, 0.05, -0.2, 0, 0.05, 0.2, 0.07, -0.1, 0.02, 0.07, -0.1, -0.02, 0, 0.05, -0.2,
+    0, 0.5, 0.62, 0.025, 0.44, 0.6, 0, 0.42, 0.8,
+  ];
+  for (const sg of [-1, 1]) {
+    const w = [0, 0, 0.24, 0, 0, -0.2, sg * 0.5, 0.02, 0.16, sg * 0.5, 0.02, 0.16, 0, 0, -0.2, sg * 0.95, 0.06, -0.22], th = sg * a, c = Math.cos(th), sn = Math.sin(th);
+    for (let i = 0; i < w.length; i += 3) body.push(w[i] * c - w[i + 1] * sn, w[i] * sn + w[i + 1] * c + 0.05, w[i + 2]);
+  }
+  return triGeo(body);
+}
+
+// Take A/B «Стая»: she comes apart from the head down into a flock of small paper darts (or cranes) that swirl round
+// her, fly to the spot in a stream, circle it and fold back into her from the feet up.
+const FLK = { n: 16, H: 1.75, r0: 0.45, r1: 0.95, spin: 9, go: 0.14, gather: 0.13 };
+const flockSlip = (kind) => ({
+  make(e, st) {
+    if (kind === "crane") { st.fa = flockMesh(smallCraneGeo(0.75), e.mats, FLK.n); st.fb = flockMesh(smallCraneGeo(-0.25), e.mats, FLK.n); }
+    else st.fa = flockMesh(smallDartGeo(), e.mats, FLK.n);
+    st.birds = Array.from({ length: FLK.n }, (_, i) => ({ i, ang: i * 2.4, side: i % 2 ? 1 : -1, ph: rand(0, TAU), r: rand(0.85, 1.15) }));
+  },
+  clear(e, st) { for (const f of [st.fa, st.fb]) if (f) { f.begin(); f.end(); } },
+  start(e, st, b) { b.popped = false; b.inAll = false; e.pop(b.from.clone().setY(FLK.H), 0.8, 0.18, { hot: 0.8, a: 0.6 }); },
+  // Times of bird i in blink b: out of her (top first), off to the spot, there, inside her again (feet first).
+  times(b, i) {
+    const t0 = b.t0, ta = t0 + SL.cast, q = i / FLK.n;
+    const out = t0 + SL.cast * 0.85 * q, go = ta - 0.05 + 0.1 * q, at = go + FLK.go, enter = at + FLK.gather;
+    return { out, go, at, enter };
+  },
+  orbit(c, bd, tt, r, y) { const a = bd.ang + FLK.spin * tt; return c.clone().add(V(Math.cos(a) * r * bd.r, y, Math.sin(a) * r * bd.r)); },
+  where(b, bd, t) {
+    const T = this.times(b, bd.i), q = bd.i / FLK.n, yOut = FLK.H * (1 - q) * 0.95 + 0.05, yIn = 0.15 + (FLK.H - 0.25) * q;
+    const pA = (tt) => this.orbit(b.from, bd, tt - T.out, lerp(FLK.r0, FLK.r1, clamp01((tt - T.out) / 0.2)), yOut + 0.35 * clamp01((tt - T.out) / 0.25));
+    const pC = (tt) => { const k = clamp01((tt - T.at) / FLK.gather); return this.orbit(b.to, bd, tt - T.at + 0.4, lerp(FLK.r1, 0.12, easeIn(k)), lerp(yOut + 0.2, yIn, k)); };
+    if (t < T.out) return null;
+    if (t < T.go) return { p: pA(t), s: Math.min(1, (t - T.out) / 0.06) };
+    if (t < T.at) {
+      const k = (t - T.go) / FLK.go, a = pA(T.go), z = pC(T.at), d = z.clone().sub(a);
+      const side = sideOf(d.clone().setY(0).normalize()).multiplyScalar(bd.side * 0.7 * Math.sin(Math.PI * k));
+      return { p: a.lerp(z, smooth(k)).add(side).add(V(0, 0.9 * Math.sin(Math.PI * k), 0)), s: 1, fly: true };
+    }
+    if (t < T.enter) return { p: pC(t), s: 1 - 0.7 * easeIn((t - T.at) / FLK.gather) };
+    return null;
+  },
+  draw(e, st, b, t) {
+    for (const f of [st.fa, st.fb]) if (f) f.begin();
+    let inside = 0;
+    for (const bd of st.birds) {
+      const T = this.times(b, bd.i); if (t >= T.enter) inside++;
+      const w = this.where(b, bd, t); if (!w) continue;
+      const w2 = this.where(b, bd, t + 0.012), dir = w2 ? w2.p.clone().sub(w.p) : V(0, 0, 1); if (dir.lengthSq() < 1e-8) dir.set(0, 0, 1);
+      const roll = Math.sin(t * 11 + bd.ph) * 0.35 - bd.side * 0.5;
+      if (kind === "crane") { const up = Math.sin(t * 24 + bd.ph) > 0; (up ? st.fa : st.fb).put(w.p, dir, { roll, s: 0.36 * w.s }); }
+      else st.fa.put(w.p, dir, { roll, s: 0.62 * DART_SCALE * w.s });
+      if (w.fly) { const d = dir.clone().normalize(); e.AXC.ax(w.p.clone().addScaledVector(d, -0.45), d, 0.9, 0.06, 0.55, 0.35); }
+    }
+    for (const f of [st.fa, st.fb]) if (f) f.end();
+    return inside / FLK.n;
+  },
+  cast(e, st, b, k) {
+    // From the head down: she is gone as fast as the flock comes out of her.
+    const t = b.t0 + k * SL.cast; this.draw(e, st, b, t);
+    const g = 1 - clamp01(k / 0.85); K.hero.visible = g > 0.04; K.hero.scale.set(lerp(0.75, 1, g), Math.max(0.04, g), lerp(0.75, 1, g));
+  },
+  release(e, st, b) { K.hero.visible = false; },
+  fly(e, st, b, q) { this.draw(e, st, b, b.t0 + SL.cast + q * SL.fly); },
+  land(e, st, b, u) {
+    const t = b.t0 + SL.cast + SL.fly + u * SL.after, f = this.draw(e, st, b, t);
+    // From the feet up as the flock folds back in.
+    const g = easeOut(f); K.hero.visible = g > 0.04; K.hero.scale.set(lerp(0.75, 1, g), Math.max(0.04, g), lerp(0.75, 1, g));
+    if (f >= 1 && !b.popped) { b.popped = true; e.pop(b.to.clone().setY(1.0), 1.2, 0.22, { hot: 1.1, a: 0.85 }); }
+  },
+});
 const SL_NOW = "Сейчас в игре: общая вспышка частиц в начале и в конце прыжка, звук blink; неуязвимые кадры ничем не отмечены.";
 const SL_TIME = "Замах 0,3 с (движение ×0,8) · до 7 м · неуязвима (*Immaterial*) с нажатия до 0,3 с после прибытия · кд 7,5 с. С Журавлём в 14 м — к его вратам, сбоку от них со стороны курсора.";
 const slipTake = (style, o) => mk({
@@ -533,14 +631,57 @@ const pleatTake = (style, o) => mk({
 // ======================================================================================================
 // E · Paper Frog: a circle up to 9 m away; after 0.9 s, enemies in it are a frog for 2 s, until 20 damage.
 // ======================================================================================================
-const FR = { cast: 0.3, delay: 0.9, r: 2.2, t0: 0.1, darts: [2.15, 2.5], dartSpd: 30 };
+const FR = { cast: 0.3, delay: 0.9, r: 2.2, t0: 0.1, darts: [2.55, 2.9], dartSpd: 30 };
 const FR_REL = FR.t0 + FR.cast, FR_SNAP = FR_REL + FR.delay, FR_T = V(0, 0, -4);
-const frogHome = (st) => { K.hero.position.set(0, 0, 4); K.foe.position.copy(FR_T); K.face(K.hero, FR_T); K.face(K.foe, K.hero.position); st.hits = 0; };
+// The enemy is a frog: he walks across (2.4 m/s here), is turned in the middle of the circle, hops slowly (0.9 m/s:
+// the speed is the owner's to choose, the status has no slow yet) and walks on once he is broken.
+const FB = { walk: 2.4, s: 4.4, turn: 0.14, back: 0.16, hop: 0.5, air: 0.62, len: 0.45, h: 0.36 };
+const FR_START = FR_T.clone().addScaledVector(X, -FB.walk * (FR_SNAP + 0.1));
+const frogHome = (st) => { K.hero.position.set(0, 0, 4); K.foe.position.copy(FR_START); K.face(K.hero, FR_T); K.face(K.foe, FR_START.clone().add(X)); st.hits = 0;
+  st.frogT = st.unT = null; st.now = 0; K.foe.visible = true; K.foe.scale.setScalar(1); if (st.big) st.big.visible = false; };
+const hopOff = (u) => { if (u <= 0) return 0; const n = Math.floor(u / FB.hop); return (n + smooth(clamp01((u - n * FB.hop) / (FB.hop * FB.air)))) * FB.len; };
+const frogged = (st) => st.frogT != null && st.unT == null;
+// Where he is along his walk at time t, and what he is: himself, turning, a frog hopping, turning back.
+function frogBody(e, st, t) {
+  const f = st.big, fT = st.frogT, uT = st.unT;
+  let x = FB.walk * t;
+  if (fT != null && t >= fT) { const xf = FB.walk * fT, hopAt = (tt) => hopOff(tt - fT - FB.turn);
+    x = uT == null || t < uT ? xf + hopAt(t) : xf + hopAt(uT) + FB.walk * Math.max(0, t - uT - FB.back); }
+  const pos = FR_START.clone().addScaledVector(X, x); K.foe.position.copy(pos);
+  f.rotation.order = "YXZ"; f.rotation.set(0, Math.PI / 2, 0); f.position.copy(pos);
+  // A soft green glow under the frog, so it reads as him under a status, not a creature of hers.
+  const on = fT == null || t < fT ? 0 : uT == null || t < uT ? Math.min(1, (t - fT) / FB.turn) : Math.max(0, 1 - (t - uT) / FB.back);
+  showDisc(st.under, pos, 0.55 * on);
+  if (fT == null || t < fT) { K.foe.visible = true; K.foe.scale.setScalar(1); f.visible = false; return; }
+  if (uT == null || t < uT) {
+    const u = t - fT;
+    if (u < FB.turn) {
+      // He is folded down into it: squashed, and the frog opens out of him.
+      const k = u / FB.turn; K.foe.visible = k < 0.9; K.foe.scale.set(1 - 0.5 * k, 1 - 0.9 * k, 1 - 0.5 * k);
+      const g = clamp01((k - 0.3) / 0.7), over = 1 + 0.25 * Math.sin(Math.PI * g); f.visible = g > 0; f.scale.setScalar(FB.s * g * over);
+      return;
+    }
+    K.foe.visible = false; f.visible = true;
+    const v = u - FB.turn, n = Math.floor(v / FB.hop), ph = (v - n * FB.hop) / FB.hop;
+    if (ph < FB.air) { const ka = ph / FB.air; f.position.y = 4 * FB.h * ka * (1 - ka); f.rotation.x = -0.45 * Math.cos(Math.PI * ka); f.scale.setScalar(FB.s); }
+    else { const sq = Math.sin(Math.PI * (ph - FB.air) / (1 - FB.air)); f.rotation.x = 0; f.scale.set(FB.s * (1 + 0.1 * sq), FB.s * (1 - 0.22 * sq), FB.s * (1 + 0.1 * sq)); }
+    return;
+  }
+  const k = (t - uT) / FB.back;
+  if (k < 1) { f.visible = true; f.scale.set(FB.s * (1 + 0.5 * k), FB.s * (1 - k), FB.s * (1 + 0.5 * k)); K.foe.visible = true; const g = easeOut(k); K.foe.scale.set(0.5 + 0.5 * g, 0.1 + 0.9 * g, 0.5 + 0.5 * g); }
+  else { f.visible = false; K.foe.visible = true; K.foe.scale.setScalar(1); }
+}
+// Broken: the frog unfolds flat and he stands up out of it; green paper torn off.
+function unfrog(e, st) {
+  st.unT = st.now; const p = K.foe.position.clone().setY(0.6);
+  e.live(0.24, (k) => { const s = 1.6 * (0.55 + 0.6 * easeOut(Math.min(1, k * 2.5))); e.GG.bb(p, s, s, tail(k, 0), 1.2 * (1 - k)); });
+  st.S.burst(p, UP, 14, 3.5);
+}
 // Her darts that break the frog: 10 damage each, the second breaks it.
 function frogDarts(e, st, t, ev, style) {
   for (const td of FR.darts) if (ev(td)) {
     const x = e.takeDart(); if (!x) continue;
-    const p = K.hand(K.hero, HAND_Y), tgt = K.foe.position.clone().setY(1.15), dir = tgt.clone().sub(p).normalize(), D = p.distanceTo(tgt) - 0.5;
+    const p = K.hand(K.hero, HAND_Y), tgt = K.foe.position.clone().addScaledVector(X, frogged(st) ? 0.25 : 0.65).setY(frogged(st) ? 0.55 : 1.15), dir = tgt.clone().sub(p).normalize(), D = p.distanceTo(tgt) - 0.5;
     e.live(D / FR.dartSpd, (k) => { const q = p.clone().addScaledVector(dir, D * k); e.putDart(x, q, dir, { roll: Math.sin(k * 5) * 0.25 });
       e.AXC.ax(q.clone().addScaledVector(dir, -1.0), dir, 1.9, 0.12, 0.85, 0.4); }, 0, () => {
       e.giveDart(x); const h = p.clone().addScaledVector(dir, D + 0.2); e.pop(h, 1.4, 0.22, { hot: 1.5, a: 1 }); dartLife.tear(e, h, dir, 6, 5);
@@ -587,7 +728,7 @@ const hopper = {
 };
 // The moment the enemy is turned: a green flash on him, green paper torn off him.
 function snapFrog(e, st) {
-  const c = K.foe.position.clone().setY(1.1);
+  st.frogT = st.now; const c = K.foe.position.clone().setY(1.1);
   e.live(0.26, (k) => { const s = 1.7 * (0.55 + 0.6 * easeOut(Math.min(1, k * 2.5))); e.GG.bb(c, s, s, tail(k, 0) ** 1.2, 1.4 * (1 - k)); });
   e.live(0.32, (k) => { const s = 2.6 * (0.55 + 0.6 * easeOut(Math.min(1, k * 2.5))); e.GG.bb(c, s, s, 0.5 * tail(k, 0) ** 1.2, 0.3 * (1 - k)); });
   st.S.burst(c, K.dirTo(K.hero.position, c), 13, 4);
@@ -634,11 +775,13 @@ const pattern = {
 };
 const FR_NOW = "Сейчас в игре: простая метка круга (кольцо цвета команды с заливкой), общие частицы на срабатывании; сама лягушка — только тег FROG над полосой здоровья (метки над головой хозяин убрал, модель не превращается).";
 const FR_TIME = "Замах 0,3 с (движение ×0,6) · до 9 м · r 2,2 м · через 0,9 с — [frog] 2 с: нет способностей и атаки · кончается от 20 урона · кд 10 с. Здесь его ломают два её дротика (10 + 10).";
-const frogTake = (style, o) => mk({
-  slot: "E", loop: 3.7, now: FR_NOW, time: FR_TIME, stageOpts: { gates: false, walls: false },
-  cam: { pos: [0, 9.6, 10.6], look: [0, 0.4, -0.6] },
-  make: style.make, clear: style.clear, home: frogHome, play: (e, st, t, dt, ev) => style.play(e, st, t, dt, ev), ...o,
-});
+const frogTake = (style, o) => { const s2 = Object.assign(Object.create(style), { broken: unfrog }); return mk({
+  slot: "E", loop: 4.0, now: FR_NOW, time: FR_TIME, stageOpts: { gates: false, walls: false },
+  cam: { pos: [0.5, 8.6, 9.0], look: [0.3, 0.3, -0.9] },
+  make: (e, st) => { style.make(e, st); st.big = frogModel(frogMats()); st.under = disc(SOFT_FRAG, FROG_PAL, 1.0, true); },
+  clear: (e, st) => { style.clear(e, st); st.big.visible = false; st.under.visible = false; K.foe.visible = true; K.foe.scale.setScalar(1); },
+  home: frogHome, play: (e, st, t, dt, ev) => { st.now = t; s2.play(e, st, t, dt, ev); frogBody(e, st, t); }, ...o,
+}); };
 
 // ======================================================================================================
 // R · Crane: flies up to 11 m at 14 m/s and hangs 5 s; a gate under it and one where she stood (r 1.1 m).
@@ -674,7 +817,7 @@ const cranePlay = (style) => (e, st, t, dt, ev) => {
   // An enemy walks into the Crane's ring and comes out of hers.
   if (t >= FOE_WALK.t0) {
     const d = (t - FOE_WALK.t0) * FOE_WALK.spd, p = FOE_WALK.from.clone().addScaledVector(FOE_DIR, d), inB = p.distanceTo(GATES.b) < GATE_R - 0.55 && o > 0.5;
-    if (inB && !st.passed) { st.passed = true; st.off = GATES.a.clone().sub(GATES.b); e.seam(p); e.seam(p.clone().add(st.off), { delay: 0.02 });
+    if (inB && !st.passed) { st.passed = true; st.off = GATES.a.clone().sub(GATES.b); style.pass?.(e, st, t); e.seam(p); e.seam(p.clone().add(st.off), { delay: 0.02 });
       const side = sideOf(FOE_DIR); e.floorCrease(GATES.b, side, GATE_R * 2); e.floorCrease(GATES.a, side, GATE_R * 2, { delay: 0.02 }); }
     K.foe.position.copy(st.passed ? p.add(st.off) : p); K.face(K.foe, K.foe.position.clone().add(FOE_DIR));
   }
@@ -729,6 +872,53 @@ const crown = {
       floorLine(e, a.clone().addScaledVector(d, s0), a.clone().addScaledVector(d, s1), 0.1, al, 0.12); }
   },
 };
+// Take A/B «Обруч»: each gate a standing hoop: twelve of her darts nose to tail running round it, motes of light
+// running round the other way, a slow swirl of her colours inside; on the floor the ring stays (the gate is entered from
+// any side: the hoop is only its picture). A: both hoops turned to the camera. B: the two hoops face each other.
+const SWIRL_FRAG = `uniform float uA, uFlash, uTime; ${PALU} varying vec2 vUv; varying vec3 vL;
+void main(){ vec2 q=(vUv-0.5)*2.0; float r=length(q); float a=atan(q.y,q.x);
+  float sw=0.5+0.5*sin(a*3.0-r*7.0+uTime*2.4);
+  vec3 c=mix(uDark*0.5,uEdge,smoothstep(0.1,0.95,r)*0.7+sw*0.3*r);
+  c=mix(c,uMid,smoothstep(0.8,0.98,r)*0.8); c=mix(c,uCore,uFlash*(1.0-r*0.6)*0.7);
+  float al=smoothstep(1.0,0.94,r)*uA*(0.72+0.18*sw);
+  gl_FragColor=vec4(c,al);
+  ${END}`;
+const HOOP = { n: 12, spin: 2.2, motes: 22, moteSpin: -4.0, lift: 0.1 };
+const portal = (face) => ({
+  make(e, st) {
+    st.rim = flockMesh(smallDartGeo(), e.mats, HOOP.n * 2);
+    st.po = [GATES.a, GATES.b].map((c, j) => {
+      const m = K.timed(K.mat(LOCAL_VERT, SWIRL_FRAG, { uA: { value: 0 }, uFlash: { value: 0 } }, { additive: false, side: THREE.DoubleSide }));
+      const o = new THREE.Mesh(new THREE.CircleGeometry(1, 48), m); o.visible = false; o.frustumCulled = false; o.renderOrder = 5; K.hold(o);
+      const n = face === "cam" ? V(DART_CAM.pos[0] - c.x, 0, DART_CAM.pos[2] - c.z).normalize() : (j ? GATES.a : GATES.b).clone().sub(c).setY(0).normalize();
+      return { c, o, n, u: sideOf(n).normalize(), flash: -9, glow: disc(SOFT_FRAG, PAL, GATE_R, true) };
+    });
+    st.motes = Array.from({ length: HOOP.motes }, () => ({ a: rand(0, TAU), r: rand(0.88, 1.12), w: rand(0.8, 1.2), s: rand(0.1, 0.2) }));
+  },
+  clear(e, st) { st.rim.begin(); st.rim.end(); for (const g of st.po) { g.o.visible = false; g.glow.visible = false; g.flash = -9; } },
+  arrive(e, st) { for (const g of st.po) e.pop(g.c.clone().setY(GATE_R + HOOP.lift), 1.4, 0.24, { hot: 1, a: 0.8 }); },
+  pass(e, st, t) { for (const g of st.po) g.flash = t; },
+  gates(e, st, o, u, gone, t) {
+    st.rim.begin();
+    for (const g of st.po) {
+      const show = u >= 0 && gone < 1; g.o.visible = show; showDisc(g.glow, g.c, show ? 0.3 * o * (1 - gone) : 0); if (!show) continue;
+      const R = GATE_R * (0.15 + 0.85 * o) * (1 + 0.35 * easeOut(gone)), al = 1 - gone, cen = g.c.clone().setY(GATE_R + HOOP.lift);
+      const fl = Math.max(0, 1 - (t - g.flash) / 0.35);
+      g.o.position.copy(cen); g.o.lookAt(cen.clone().add(g.n)); g.o.scale.setScalar(R * 0.94);
+      g.o.material.uniforms.uA.value = 0.9 * Math.min(1, o * 1.3) * al; g.o.material.uniforms.uFlash.value = fl;
+      // The darts, nose to tail round the hoop, their wings in its plane.
+      for (let i = 0; i < HOOP.n; i++) {
+        const a = i / HOOP.n * TAU + HOOP.spin * t, ca = Math.cos(a), sa = Math.sin(a);
+        const p = cen.clone().addScaledVector(g.u, ca * R).addScaledVector(UP, sa * R), tan = g.u.clone().multiplyScalar(-sa).addScaledVector(UP, ca);
+        st.rim.put(p, tan, { up: g.n, s: 0.62 * DART_SCALE * Math.min(1, o * 1.2) * al });
+      }
+      // Motes of light run round the other way, faster.
+      for (const m of st.motes) { const a = m.a + HOOP.moteSpin * m.w * t, rr = R * m.r;
+        e.G.bb(cen.clone().addScaledVector(g.u, Math.cos(a) * rr).addScaledVector(UP, Math.sin(a) * rr), m.s, m.s, 0.75 * o * al, 0.5 + 0.6 * fl); }
+    }
+    st.rim.end();
+  },
+});
 const CN_NOW = "Сейчас в игре: журавль-заглушка из кода (Units.ts); врата — плоское кольцо цвета команды, бледная заливка её цвета, вращающееся светлое кольцо и тонкая нить между вратами; проход сквозь врата ничем не отмечен.";
 const CN_TIME = "25 энергии · кд 13 с · летит до 11 м со скоростью 14 м/с и висит 5 с (здесь 3 с, чтобы петля была короче) · врата r 1,1 м: под ним и там, где она стояла · журавль 30 здоровья, атаки нет; убит или улетел — закрываются обе.";
 const craneTake = (style, o) => mk({
@@ -804,6 +994,73 @@ const imprint = {
     if (ev(FO_LAND)) foSlam(e);
   },
 };
+// Take C, lit as an ultimate: the accordion of C with light all through it. The wind-up: a column of light on her, eight
+// darts circling up round her; two darts ride out along the crease as it is drawn. The 0.8 s: the ridges of the pleats
+// lit, hotter as they rise, sparks going up off the crease. The turn: a blade of light along the page's free edge, a
+// band of light standing on the crease. Landing: a big flash on him, a wave of light rolling over the near side, a burst
+// of darts and a storm of scraps.
+const UB = { orbit: 8, burst: 14, spark: 0.022 };
+const brightPage = () => {
+  const base = pageTake(true);
+  return {
+    make(e, st) { base.make(e, st); st.fd = flockMesh(smallDartGeo(), e.mats, UB.orbit + 2 + UB.burst); st.acc = 0;
+      st.bd = Array.from({ length: UB.burst }, (_, i) => { const a = i / UB.burst * Math.PI + rand(-0.1, 0.1); return { v: V(Math.cos(a) * rand(5, 8), rand(3, 6), Math.sin(a) * rand(4, 7)), r: rand(-2, 2) }; }); },
+    clear(e, st) { base.clear(e, st); st.fd.begin(); st.fd.end(); st.acc = 0; },
+    play(e, st, t, dt, ev) {
+      base.play(e, st, t, dt, ev);
+      const hero = K.hero.position, fd = st.fd; fd.begin();
+      // The wind-up: the column and the darts circling up round her.
+      if (t >= FO.t0 && t < FO_LINE + 0.15) {
+        const k = seg(t, FO.t0, FO_LINE), out = t > FO_LINE ? 1 - (t - FO_LINE) / 0.15 : 1;
+        e.AXC.ax(hero.clone().setY(2.2), UP, 4.6 * (0.4 + 0.6 * easeOut(k)), 1.5, out, 0.5 + 0.7 * k);
+        e.G.bb(hero.clone().setY(1.0), 2.6, 2.6, 0.55 * out, 0.4 * k);
+        for (let i = 0; i < UB.orbit; i++) { const a = i / UB.orbit * TAU + 7 * (t - FO.t0), r = 1.25 - 0.3 * k, y = 0.4 + 2.0 * ((i / UB.orbit + k) % 1);
+          const p = hero.clone().add(V(Math.cos(a) * r, y, Math.sin(a) * r)), tan = V(-Math.sin(a), 0.25, Math.cos(a));
+          fd.put(p, tan, { up: UP, s: 0.85 * DART_SCALE * out }); }
+        e.G.bb(K.hand(K.hero, 1.9), 1.6, 1.6, 0.7 + 0.3 * k, 0.8 * k);
+      }
+      // Two darts ride the ends of the crease out as it is drawn.
+      if (t >= FO.t0 && t < FO_LINE + 0.12) {
+        const k = seg(t, FO.t0, FO_LINE), w = FO.half * easeOut(k), out = t > FO_LINE ? 1 - (t - FO_LINE) / 0.12 : 1;
+        for (const sg of [-1, 1]) { const d = X.clone().multiplyScalar(sg), p = FO_C.clone().addScaledVector(X, sg * w).setY(0.35);
+          fd.put(p, d, { roll: sg * 0.4, s: 0.8 * DART_SCALE * out }); e.AXC.ax(p.clone().addScaledVector(d, -0.9), d, 1.8, 0.16, 0.9 * out, 0.7); e.G.bb(p, 0.7, 0.7, 0.5 * out, 0.6); }
+      }
+      // The 0.8 s: ridges lit (at 1, 3, 5 m out, as high as the pleats stand), sparks rising off the crease.
+      if (t >= FO_LINE && t < FO_FOLD) {
+        const k = seg(t, FO_LINE + 0.05, FO_FOLD), amp = 0.32 * easeOut(k);
+        for (const d of [1, 3, 5]) e.AXC.ax(FO_C.clone().addScaledVector(FO_FAR, d).setY(0.06 + amp), X, FO.half * 2 + 0.6, 0.3 + 0.3 * k, 0.5 + 0.5 * k, 0.3 + 0.9 * k);
+        // The page's rim lit: the reach of the fold, plain to see while it counts down.
+        const rim = 0.35 + 0.5 * k, far = FO_C.clone().addScaledVector(FO_FAR, FO.depth);
+        floorLine(e, far.clone().addScaledVector(X, -FO.half), far.clone().addScaledVector(X, FO.half), 0.22, rim, 0.3 + 0.6 * k);
+        for (const sg of [-1, 1]) floorLine(e, FO_C.clone().addScaledVector(X, sg * FO.half), far.clone().addScaledVector(X, sg * FO.half), 0.22, rim, 0.3 + 0.6 * k);
+        st.acc += dt;
+        while (st.acc > UB.spark) { st.acc -= UB.spark; const p = FO_C.clone().addScaledVector(X, rand(-FO.half, FO.half)).setY(0.1), v = rand(1.6, 2.8), sz = rand(0.12, 0.22);
+          e.live(rand(0.4, 0.6), (q) => e.G.bb(p.clone().setY(0.1 + v * q * 0.5), sz, sz, 0.9 * tail(q, 0.4), 0.6 * (1 - q))); }
+      }
+      // The turn: the blade of light on the free edge, the band standing on the crease.
+      if (t >= FO_FOLD && t < FO_LAND + 0.05) {
+        const k = seg(t, FO_FOLD, FO_LAND), th = Math.PI * easeIn(k), al = V(0, Math.sin(th), -Math.cos(th));
+        e.AXC.ax(FO_C.clone().addScaledVector(al, FO.depth).setY(Math.max(0.1, FO.depth * Math.sin(th))), X, FO.half * 2 + 1, 1.0, 1, 1.4);
+        e.AXC.ax(FO_C.clone().setY(0.7), X, FO.half * 2, 2.6, 0.8, 0.8);
+      }
+      // Landing: the burst of darts from where he lands.
+      if (t >= FO_LAND && t < FO_LAND + 0.6) {
+        const q = (t - FO_LAND) / 0.6, tt = t - FO_LAND;
+        for (const b of st.bd) { const p = FO_M.clone().setY(1.0).addScaledVector(b.v, tt).add(V(0, -2.2 * tt * tt, 0)), d = b.v.clone().add(V(0, -4.4 * tt, 0));
+          fd.put(p, d, { roll: b.r * tt * 4, s: 0.7 * DART_SCALE * tail(q, 0.5) }); }
+      }
+      fd.end();
+      if (ev(FO_LAND)) {
+        e.pop(FO_M.clone().setY(1.0), 3.8, 0.34, { hot: 1.8, a: 1 }); e.pop(FO_M.clone().setY(1.0), 6, 0.45, { hot: 0.5, a: 0.5 });
+        for (const sg of [-1, 1]) e.pop(FO_C.clone().addScaledVector(X, sg * FO.half).setY(0.5), 1.8, 0.3, { hot: 1.2, a: 0.8 });
+        // The wave: a crease of light rolling from the crease over the near side.
+        e.live(0.4, (k) => floorLine(e, FO_C.clone().addScaledVector(X, -FO.half).setZ(FO_C.z + FO.depth * easeOut(k)), FO_C.clone().addScaledVector(X, FO.half).setZ(FO_C.z + FO.depth * easeOut(k)), 0.5, tail(k, 0.3), 1.2 * (1 - k)));
+        for (let i = 0; i < 30; i++) e.scrap(FO_C.clone().addScaledVector(X, rand(-FO.half, FO.half)).setZ(FO_C.z + rand(0, FO.depth)).setY(0.1), V(rand(-1.5, 1.5), rand(2.5, 5.5), rand(-1, 1.5)), { size: rand(0.2, 0.34), life: rand(1.0, 1.5) });
+        K.hop(0.28);
+      }
+    },
+  };
+};
 const FO_NOW = "Сейчас в игре: простой рисунок (makeFold): линия сгиба поперёк прицела и затенённая дальняя сторона, заполняется за 0,8 с; перенос врага ничем не отмечен.";
 const FO_TIME = "100 энергии · замах 0,4 с (движение ×0) · сгиб через точку до 6 м, длина 14 м · через 0,8 с враги до 6 м за линией — зеркально на её ближнюю сторону: 30 урона, [stun] 1 с; в стену — удар о стену.";
 const ultTake = (style, o) => mk({
@@ -815,7 +1072,7 @@ const ultTake = (style, o) => mk({
 // ---------- the takes ----------
 const PARTS_PAPER = "Бумага — стандартные материалы двух сторон (персик снаружи, крем изнутри), меши в пулах, вершины пересчитываются в кадре; свет — инстанс-квады (по одному вызову на вид); клочки — один инстанс-набор.";
 const creaseA = creaseTake(SHEET, {
-  name: "Crease · A «Лист»", short: "Crease A", key: "ПКМ · Crease · вариант A",
+  name: "Crease · A «Лист» — утверждён", short: "Crease A", key: "ПКМ · Crease · вариант A",
   neu: "Замах 0,55 с: ладони расходятся — между ними из сложенной полоски раскрывается лист бумаги (1,6 × 1 м), его средний сгиб загорается. Полёт: лист стоит поперёк полёта, согнутый по середине неглубоким углом, сгиб светится; по полу за ним остаётся светлая линия сгиба, остывающая на 3 м. Через врата лист захлопывается по сгибу у кольца и раскрывается из второго, шов света у обоих. Попадание: лист обхватывает тело, тот отлетает на 3,5 м, и лист рвётся с него вспышкой и клочками. Удар о стену: вспышка и вертикальный сгиб света на камне, клочки назад. Промах: лист теряет ход, падает плашмя, проезжает и исчезает.",
   parts: "Лист: 8×4 граней на выстрел (пул 3). " + PARTS_PAPER, cost: "Лёгкий: ни одного нового меша или материала на выстрел.",
   summary: "Лист бумаги поперёк полёта, сгиб светится; обхватывает и рвётся о цель",
@@ -845,7 +1102,7 @@ const pleatA = pleatTake(screen, {
   summary: "Ширма из створок ловит снаряды; EX — возвращает их дротиками",
 });
 const pleatB = pleatTake(fan, {
-  name: "Pleat / Return to Sender · B «Веер»", short: "Pleat B", key: "Q · Pleat, Shift+Q · Return to Sender · вариант B",
+  name: "Pleat / Return to Sender · B «Веер» — утверждён", short: "Pleat B", key: "Q · Pleat, Shift+Q · Return to Sender · вариант B",
   neu: "Нажатие: перед ней раскрывается полукругом бумажный веер в 14 складок (радиус 2 м), наклонённый к врагу; рёбра светятся. Снаряд, долетев до веера, складывается в него: свет бежит по складке к оси веера. Через 2 с веер захлопывается в планку. EX: рёбра ярче, веер захлопывается рывком — и проглоченное вылетает обратно её дротиками, каждый из своей точки.",
   parts: "Веер: 14 треугольников. Дротики возврата — пул дротиков ЛКМ. " + PARTS_PAPER, cost: "Лёгкий.",
   summary: "Веер ловит снаряды, свет бежит к оси; EX — возвращает их дротиками",
@@ -893,10 +1150,57 @@ const ultC = ultTake(pageTake(true), {
   summary: "Дальняя сторона собирается гармошкой; переворачивается и хлопает плашмя",
 });
 
+// ---------- the reworked takes (the owner's picks: Crease A and Pleat B approved; Slip, Frog, Crane, X redone) ----------
+const flockDarts = slipTake(flockSlip("dart"), {
+  name: "Slip · «Стая дротиков»", short: "Slip · дротики", key: "Пробел · Slip · стая дротиков",
+  neu: "Замах 0,3 с: она рассыпается сверху вниз — из головы, плеч, рук вылетают маленькие бумажные дротики (16) и кружат вокруг неё; к концу замаха её нет, есть вихрь. Прыжок: стая потоком, дугами в обе стороны, за 0,14 с перелетает в точку, у каждого дротика короткая линия сгиба за хвостом. Прибытие: стая кружит над точкой и ныряет в неё, она собирается снизу вверх — это и есть её 0,3 с неуязвимости после; последний дротик — мягкая вспышка. Второй прыжок — к вратам Журавля, кольцо вспыхивает сгибом.",
+  parts: "Стая: один инстанс-набор дротиков (16) из геометрии дротика ЛКМ; следы — квады света. " + PARTS_PAPER, cost: "Лёгкий: один вызов на стаю.",
+  summary: "Рассыпается стаей дротиков, стая перелетает и собирает её снизу вверх",
+});
+const flockCranes = slipTake(flockSlip("crane"), {
+  name: "Slip · «Стая журавликов»", short: "Slip · журавлики", key: "Пробел · Slip · стая журавликов",
+  neu: "То же, что «Стая дротиков», но стая — маленькие журавлики (16), машут крыльями; рифмуется с её R (Журавль). Дротик острее и быстрее читается в бою; журавлики мягче и узнаваемее как оригами, но на мелком масштабе камеры их взмахи видны хуже.",
+  parts: "Стая: два инстанс-набора журавликов (крылья вверх и вниз — взмах), 16 штук. " + PARTS_PAPER, cost: "Лёгкий: два вызова на стаю.",
+  summary: "Рассыпается стаей журавликов, стая перелетает и собирает её",
+});
+const FROG_TURN = " В 0,9 с враг сам становится бумажной лягушкой (зелёная, его роста в длину): его сминает вниз, из него раскрывается лягушка, и она не ходит, а прыгает — короткими прыжками, медленно (здесь 0,9 м/с против его 2,4: в игре у [frog] сейчас замедления нет, число нужно утвердить). Сломан (20 урона — два её дротика): лягушка разворачивается плашмя, он встаёт из неё, зелёные клочки — и идёт дальше обычным шагом.";
+const frogHop = frogTake(hopper, {
+  name: "Paper Frog · A «Лягушка» (превращение)", short: "Frog A", key: "E · Paper Frog · вариант A",
+  neu: "Замах 0,3 с: в руке зелёный квадрат складывается в маленькую лягушку. Бросок: она тремя прыжками скачет в середину круга, круг мягко светится зелёным, разгораясь к сроку; перед сроком лягушка подбирается и прыгает на врага." + FROG_TURN,
+  parts: "Лягушка-метка и лягушка-враг — две модели зелёной бумаги; круг — диск пола; клочки — свой набор. В игре враг-лягушка — это вид статуса (как метки статусов, statusLooks), не новый юнит. " + PARTS_PAPER, cost: "Лёгкий.",
+  summary: "Враг сам становится бумажной лягушкой и медленно скачет",
+});
+const frogPat = frogTake(pattern, {
+  name: "Paper Frog · B «Узор сгибов» (превращение)", short: "Frog B", key: "E · Paper Frog · вариант B",
+  neu: "Замах 0,3 с: в руке зелёный огонёк. Бросок: на полу зелёным светом чертится узор сгибов лягушки в три шага-отсчёта (квадрат, диагонали, ромб); в 0,9 с четыре угла складываются над врагом и хлопают." + FROG_TURN,
+  parts: "Узор — линии пола, углы — 4 треугольника, враг-лягушка — модель зелёной бумаги. " + PARTS_PAPER, cost: "Лёгкий.",
+  summary: "Узор сгибов складывается над врагом — и он скачет лягушкой",
+});
+const HOOP_NOTE = " Врата в игре — круг на полу, входят в них с любой стороны; обруч — только картинка над кругом, поэтому кольцо на полу остаётся (оно и есть граница входа).";
+const hoopCam = craneTake(portal("cam"), {
+  name: "Crane · A «Обруч» (к камере)", short: "Crane A", key: "R · Crane · вариант A",
+  neu: "Журавль улетает в точку, как раньше. Долетел: над каждым кольцом раскрывается вертикальный обруч в рост (Ø 2,2 м) — от точки в воздухе до полного за 0,3 с. Обод — 12 её дротиков нос к хвосту, бегут по кругу; навстречу им быстрее бегут искры; внутри медленно вращается спираль её цветов (тёмная середина, терракота, персиковый край). Оба обруча повёрнуты к камере — читаются всегда. Проход врага: вспышка в обоих обручах и шов. Время вышло: обручи расширяются и гаснут, журавль рвётся." + HOOP_NOTE,
+  parts: "Обручи: инстанс-набор дротиков (24 на двоих), искры — квады света, спираль — один диск-шейдер на обруч. " + PARTS_PAPER, cost: "Лёгкий; шейдер спирали — один, прогрев в warm.ts.",
+  summary: "Вертикальные обручи из бегущих дротиков и искр, повёрнуты к камере",
+});
+const hoopFace = craneTake(portal("pair"), {
+  name: "Crane · B «Обруч» (друг к другу)", short: "Crane B", key: "R · Crane · вариант B",
+  neu: "То же, но два обруча смотрят друг на друга, как две двери одного прохода: видно, что они связаны. Цена — с камеры обруч часто виден под углом, тоньше." + HOOP_NOTE,
+  parts: "Как A.", cost: "Как A.",
+  summary: "Обручи смотрят друг на друга — две двери одного прохода",
+});
+const ultLit = ultTake(brightPage(), {
+  name: "Fold Over · C «Гармошка» (яркая)", short: "X · C", key: "X · Fold Over · вариант C",
+  neu: "Гармошка C, вся в свете. Замах 0,4 с: столб света на ней, восемь дротиков спиралью поднимаются вокруг; линия сгиба проводится двумя дротиками, летящими по её концам в обе стороны. 0,8 с: складки гармошки поднимаются, их гребни горят всё ярче (отсчёт), с линии сгиба вверх летят искры. Сгиб: по свободному краю переворачивающегося листа — лезвие света, на линии стоит полоса света. Удар: большая вспышка на враге, вспышки на концах линии, волна света катится по ближней стороне, из точки удара веером вылетают 14 дротиков, буря клочков по всей стороне, тряска сильнее обычной.",
+  parts: "Страница: 14×12 граней; дротики — один инстанс-набор (24); свет — квады. " + PARTS_PAPER, cost: "Средний для ульты: один лист, один набор дротиков, до ~60 квадов света в пике.",
+  summary: "Гармошка со столбом света, горящими гребнями и взрывом дротиков",
+});
+
 // ---------- the order on the page: the approved dart first, then the rest of the kit, the dart's B and C last ----------
 const T = K.kits.fold.takes;
 const { dart, fold: dartB, pleat: dartC } = T;
 for (const k of Object.keys(T)) delete T[k];
-Object.assign(T, { dart }, { creaseA, creaseB, slipA, slipB, pleatA, pleatB, frogA, frogB, craneA, craneB, ultA, ultB, ultC }, { fold: dartB, pleat: dartC });
-K.kits.fold.note = "Язык Сенбы утверждён по Paper Dart (вариант A «Дротик»): бумага как предмет (персиковая снаружи, кремовая изнутри, освещена ареной), свет — только в сгибах, вспышках и шве врат, рваные клочки. На нём — остальные кнопки, по два варианта (три для X), различаются тем, во что складывается бумага. Дротик ЛКМ уже в игре. Номера и время — из данных.";
+void [creaseB, slipA, slipB, pleatA, frogA, frogB, craneA, craneB, ultA, ultB, ultC, dartB, dartC];
+Object.assign(T, { dart, creaseA, flockDarts, flockCranes, pleatB, frogHop, frogPat, hoopCam, hoopFace, ultLit });
+K.kits.fold.note = "Язык Сенбы утверждён по Paper Dart (A «Дротик», уже в игре). Утверждены Crease A «Лист» и Pleat B «Веер» — идут в игру следующими. Переделано по выбору: Slip — она рассыпается стаей (дротики или журавлики) и собирается в точке; Frog — враг сам становится бумажной лягушкой и медленно скачет (скорость не утверждена: в игре у статуса нет замедления); Crane — вертикальные обручи из бегущих дротиков и искр (кольцо на полу остаётся); X — гармошка C с ярким сопровождением. Номера и время — из данных.";
 })();
