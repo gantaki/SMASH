@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ABILITY_SLOTS, getChampion, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { RANDOM_PICK } from "@smash/protocol";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { abilityDescription, championBlurb, championRole, keyLabel } from "../i18n/content.ts";
@@ -11,7 +12,7 @@ import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
 import { LangPicker } from "./LangPicker.tsx";
 import { Lobby } from "./Lobby.tsx";
-import { ArenaChip, ArenaChooser, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
+import { ArenaChip, ArenaChooser, RandomChampTile, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
 import type { MenuPrefs } from "./menuPrefs.ts";
 import { NameField } from "./NameField.tsx";
 import { CloseButton, Practice } from "./Practice.tsx";
@@ -29,7 +30,10 @@ export { difficultyLabels };
 const PORTRAIT_FADE_MS = 220;
 
 interface Props {
+  /** The champion shown (and played, unless the pick is random): the demo fight's, the last one picked. */
   champion: ChampionId;
+  /** The random pick is on: the menu shows a question mark, and the champion is drawn when the match starts. */
+  random: boolean;
   view: MenuView;
   prefs: MenuPrefs;
   difficulty: BotDifficulty;
@@ -72,9 +76,9 @@ export function AbilityIcon({ icon }: { icon: string }) {
   return art ? <img src={art} alt="" draggable={false} /> : <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ABILITY_ICONS[icon] ?? "" }} />;
 }
 
-/** The champion that was shown before the current one, for as long as its portrait takes to fade out. */
-function usePrevious(id: ChampionId): ChampionId | null {
-  const [prev, setPrev] = useState<ChampionId | null>(null);
+/** What was shown before (a champion, or the random pick), for as long as its portrait takes to fade out. */
+function usePrevious<T extends string>(id: T): T | null {
+  const [prev, setPrev] = useState<T | null>(null);
   const current = useRef(id);
   // Layout effect: the outgoing portrait must be back in the tree before the browser paints the new one.
   useLayoutEffect(() => {
@@ -101,14 +105,15 @@ export function Menu(p: Props) {
   // A sheet over the stage: the portrait steps aside for it.
   const sheet = p.view === "rooms";
   const c = getChampion(p.champion);
-  const prev = usePrevious(p.champion);
+  const showing = p.random ? RANDOM_PICK : c.id;
+  const prev = usePrevious(showing);
   const base = c.abilities[slot] ?? c.abilities.primary;
   const shown = shift && base?.ex ? base.ex : base;
-  const portrait = PORTRAITS[c.id];
-  const leaving = prev ? PORTRAITS[prev] : undefined;
+  const portrait = p.random ? undefined : PORTRAITS[c.id];
+  const leaving = prev && prev !== RANDOM_PICK ? PORTRAITS[prev] : undefined;
 
   return (
-    <div className="menu" style={{ "--c": c.color } as React.CSSProperties}>
+    <div className="menu" style={{ "--c": p.random ? "var(--gold)" : c.color } as React.CSSProperties}>
       <header className="menu-top" inert={modal}>
         <img className="logo" src={LOGO} alt="SMASH" draggable={false} />
         <div className="menu-tools">
@@ -135,7 +140,7 @@ export function Menu(p: Props) {
             {playableChampions.map((ch) => {
               const tile = TILES[ch.id];
               return (
-                <button key={ch.id} className="champ" aria-pressed={ch.id === p.champion} style={{ "--c": ch.color } as React.CSSProperties} onClick={() => p.onChampion(ch.id)}>
+                <button key={ch.id} className="champ" aria-pressed={!p.random && ch.id === p.champion} style={{ "--c": ch.color } as React.CSSProperties} onClick={() => p.onChampion(ch.id)}>
                   <span className="champ-face">
                     {tile ? (
                       <img src={tile} alt="" draggable={false} />
@@ -147,71 +152,82 @@ export function Menu(p: Props) {
                 </button>
               );
             })}
+            <RandomChampTile pressed={p.random} onPick={() => p.onChampion(RANDOM_PICK)} />
           </div>
 
-          {/* Keyed by champion: the block replays its entrance when the pick changes. */}
-          <div className="hero-info" key={c.id}>
-            <div>
-              <div className="eyebrow">{championRole(c)}</div>
-              <h1 className="hero-name">{c.name}</h1>
-            </div>
-
-            <p className="hero-blurb">{championBlurb(c)}</p>
-
-            <div className="kit">
-              <div className="kit-row">
-                {ABILITY_SLOTS.map((s) => {
-                  const a = c.abilities[s];
-                  if (!a) return null;
-                  // The version on the button right now: its EX with Shift held.
-                  const v = shift && a.ex ? a.ex : a;
-                  const state = a.ex ? (shift ? " has-ex ex-on" : " has-ex") : "";
-                  return (
-                    <div className={`kit-slot ${s}${state}`} key={s}>
-                      <button
-                        className="tile"
-                        aria-pressed={v === shown}
-                        aria-label={`${v.name}, ${a.ex && shift ? `${EX_KEY_LABEL} + ` : ""}${keyLabel(s)}`}
-                        style={{ "--c": v.color } as React.CSSProperties}
-                        onPointerEnter={() => setSlot(s)}
-                        onFocus={() => setSlot(s)}
-                        onClick={() => setSlot(s)}
-                      >
-                        <AbilityIcon icon={v.icon} />
-                      </button>
-                      <kbd>{keyLabel(s)}</kbd>
-                    </div>
-                  );
-                })}
+          {/* Keyed by the pick: the block replays its entrance when the pick changes. */}
+          {p.random ? (
+            <div className="hero-info" key={RANDOM_PICK}>
+              <div>
+                <div className="eyebrow">{t("Random pick")}</div>
+                <h1 className="hero-name">{t("Random")}</h1>
               </div>
-              {/* A fixed four lines high, whatever the ability: the panel above does not jump as the pointer moves along the row. */}
-              {shown && (
-                <p className="kit-info">
-                  <b>{shown.name}</b>
-                  {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={abilityDescription(shown)} />
-                </p>
-              )}
-              {/* Two quiet lines under it, kept even when they are empty (the panel must not jump): a button's plain
-                  version says that it has another one, and a button says what it works with (R and the buttons that
-                  do something with what it puts on the field: content's links.ts). */}
-              <p className="kit-alt">
-                <span>
-                  {shown && shown === base && base.ex && (
-                    <>
-                      {t("Hold {{key}} for its EX version:", { key: EX_KEY_LABEL })} <b>{base.ex.name}</b>.
-                    </>
-                  )}
-                </span>
-                <span>
-                  {worksWithNames(c, slot).length > 0 && (
-                    <>
-                      {t("Works with:")} <b>{worksWithNames(c, slot).join(", ")}</b>
-                    </>
-                  )}
-                </span>
-              </p>
+              <p className="hero-blurb">{t("A champion is drawn when the match starts. Until then nobody knows who it is, you included.")}</p>
             </div>
-          </div>
+          ) : (
+            <div className="hero-info" key={c.id}>
+              <div>
+                <div className="eyebrow">{championRole(c)}</div>
+                <h1 className="hero-name">{c.name}</h1>
+              </div>
+
+              <p className="hero-blurb">{championBlurb(c)}</p>
+
+              <div className="kit">
+                <div className="kit-row">
+                  {ABILITY_SLOTS.map((s) => {
+                    const a = c.abilities[s];
+                    if (!a) return null;
+                    // The version on the button right now: its EX with Shift held.
+                    const v = shift && a.ex ? a.ex : a;
+                    const state = a.ex ? (shift ? " has-ex ex-on" : " has-ex") : "";
+                    return (
+                      <div className={`kit-slot ${s}${state}`} key={s}>
+                        <button
+                          className="tile"
+                          aria-pressed={v === shown}
+                          aria-label={`${v.name}, ${a.ex && shift ? `${EX_KEY_LABEL} + ` : ""}${keyLabel(s)}`}
+                          style={{ "--c": v.color } as React.CSSProperties}
+                          onPointerEnter={() => setSlot(s)}
+                          onFocus={() => setSlot(s)}
+                          onClick={() => setSlot(s)}
+                        >
+                          <AbilityIcon icon={v.icon} />
+                        </button>
+                        <kbd>{keyLabel(s)}</kbd>
+                      </div>
+                    );
+                  })}
+                </div>
+                {/* A fixed four lines high, whatever the ability: the panel above does not jump as the pointer moves along the row. */}
+                {shown && (
+                  <p className="kit-info">
+                    <b>{shown.name}</b>
+                    {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={abilityDescription(shown)} />
+                  </p>
+                )}
+                {/* Two quiet lines under it, kept even when they are empty (the panel must not jump): a button's plain
+                    version says that it has another one, and a button says what it works with (R and the buttons that
+                    do something with what it puts on the field: content's links.ts). */}
+                <p className="kit-alt">
+                  <span>
+                    {shown && shown === base && base.ex && (
+                      <>
+                        {t("Hold {{key}} for its EX version:", { key: EX_KEY_LABEL })} <b>{base.ex.name}</b>.
+                      </>
+                    )}
+                  </span>
+                  <span>
+                    {worksWithNames(c, slot).length > 0 && (
+                      <>
+                        {t("Works with:")} <b>{worksWithNames(c, slot).join(", ")}</b>
+                      </>
+                    )}
+                  </span>
+                </p>
+              </div>
+            </div>
+          )}
         </section>
 
         <PlayArea {...p} />
@@ -291,7 +307,7 @@ function PlayArea(p: Props) {
               }}
             />
           </div>
-          <Lobby champion={p.champion} online={p.online} difficulty={p.difficulty} onDifficulty={p.onDifficulty} difficultyLabels={difficultyLabels()} />
+          <Lobby champion={p.random ? RANDOM_PICK : p.champion} online={p.online} difficulty={p.difficulty} onDifficulty={p.onDifficulty} difficultyLabels={difficultyLabels()} />
         </section>
       );
     }

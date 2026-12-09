@@ -2,21 +2,24 @@
 // they are ready, what the room plays (its format, arena, bots) and the match it plays next. Transport-free, so it can
 // be tested without sockets; game.ts runs it, match.ts plays it.
 
-import { getChampion, isArenaId, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { isArenaId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import { pickBots } from "@smash/netcode";
 import {
   DEFAULT_FORMAT,
+  RANDOM_PICK,
   ROOM_SPECTATORS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   isBotDifficulty,
   isChosenVisibility,
+  isPlayablePick,
   isRoomCode,
   isRoomFormat,
   sanitizePlayerName,
   sanitizeRoomName,
   seatsOf,
   slotOfSeat,
+  type ChampionPick,
   type OnlineMatchConfig,
   type PlayerId,
   type RoomFormat,
@@ -33,10 +36,16 @@ export type JoinError = "room_not_found" | "room_full";
 /** Why a change of the room was refused: not the host, a match being played, or a quick match's room (fixed). */
 export type SetupError = "not_host" | "playing" | "matched";
 
-export const isPlayableChampion = (v: unknown): v is ChampionId =>
-  typeof v === "string" && isChampionId(v) && getChampion(v).playable;
-
 const FALLBACK_CHAMPION = (playableChampions[0]?.id ?? "pyra") as ChampionId;
+
+/** The random picks among a match's slots, each replaced by a champion drawn among those not picked (in place). */
+export function resolvePicks(slots: (ChampionPick | null)[], random: () => number): void {
+  const randomSlots = slots.flatMap((c, slot) => (c === RANDOM_PICK ? [slot] : []));
+  if (randomSlots.length === 0) return;
+  const picked = slots.filter((c): c is ChampionId => c !== null && c !== RANDOM_PICK);
+  const drawn = pickBots(picked, randomSlots.length, random);
+  randomSlots.forEach((slot, i) => (slots[slot] = drawn[i]!));
+}
 
 /** A match the room starts: its config, and the slot each player plays. */
 export interface MatchPlan {
@@ -125,7 +134,7 @@ export class Room {
     this.players.push({
       id,
       name: sanitizePlayerName(name),
-      champion: isPlayableChampion(champion) ? champion : FALLBACK_CHAMPION,
+      champion: isPlayablePick(champion) ? champion : FALLBACK_CHAMPION,
       ready: false,
       rematch: false,
       team: this.players.length === 0 ? 0 : null,
@@ -164,7 +173,7 @@ export class Room {
 
   pick(id: PlayerId, champion: unknown): boolean {
     const p = this.player(id);
-    if (!p || !isPlayableChampion(champion)) return false;
+    if (!p || !isPlayablePick(champion)) return false;
     if (p.champion !== champion) p.rematch = false;
     p.champion = champion;
     p.ready = false;
@@ -231,7 +240,7 @@ export class Room {
   setRematch(id: PlayerId, ready: boolean, champion?: unknown, settings: RoomSettings = {}): boolean {
     const p = this.player(id);
     if (!p || this.playing || this.matchId === 0 || p.team === null) return false;
-    if (isPlayableChampion(champion)) p.champion = champion;
+    if (isPlayablePick(champion)) p.champion = champion;
     if (id === this.hostId && this.applySettings(settings)) this.takeBackOthers(id);
     p.rematch = ready;
     return this.canStart("rematch");
@@ -245,12 +254,13 @@ export class Room {
 
   /**
    * The next match. Each seated player plays its seat's slot (a team's players in list order, `slotOfSeat`); bots play
-   * every other slot, with champions none of the players picked. Spectators play nothing.
+   * every other slot, with champions none of the players picked. Spectators play nothing. A player on the random pick
+   * plays a champion drawn here, as the bots' are: one nobody else picked, while there are enough.
    */
   startMatch(random: () => number, seed: number): MatchPlan {
     if (this.seated().length === 0) throw new Error("A match needs a player");
     const total = 2 * this.format.size;
-    const champions: (ChampionId | null)[] = Array.from({ length: total }, () => null);
+    const champions: (ChampionPick | null)[] = Array.from({ length: total }, () => null);
     const slots = new Map<PlayerId, number>();
     for (const team of [0, 1] as const) {
       this.onTeam(team).forEach((p, i) => {
@@ -259,8 +269,9 @@ export class Room {
         slots.set(p.id, slot);
       });
     }
+    resolvePicks(champions, random);
     const bots = champions.flatMap((c, slot) => (c === null ? [slot] : []));
-    const botChampions = pickBots(this.seated().map((p) => p.champion), bots.length, random);
+    const botChampions = pickBots(champions.filter((c): c is ChampionId => c !== null), bots.length, random);
     bots.forEach((slot, i) => (champions[slot] = botChampions[i]!));
     this.matchId++;
     this.playing = true;
@@ -333,7 +344,7 @@ export class Room {
 export interface MatchedPlayer {
   id: PlayerId;
   name: string;
-  champion: ChampionId;
+  champion: ChampionPick;
 }
 
 /** The rooms by code, and which room each player is in. */

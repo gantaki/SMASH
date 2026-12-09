@@ -634,6 +634,18 @@ describe("game server: rooms of every format, the list and the quick match", () 
     expect(server.lobbyStats().searching[1]).toBe(0);
   });
 
+  it("queues the random pick, shows it on the splash, and draws the champion only when the match starts", () => {
+    const { a, b, time } = setup();
+    a.say({ t: "queue", size: 1, champion: "random" });
+    expect(a.last("queue")).toMatchObject({ queued: true });
+    b.say({ t: "queue", size: 1, champion: "grakk" });
+    expect(a.last("room")!.room.players.find((p) => p.name === "Alice")?.champion).toBe("random");
+    time.pass(MATCH_FOUND_MS);
+    const { champions } = a.last("matchStart")!;
+    expect(champions[a.slot!]).not.toBe("random");
+    expect(champions[a.slot!]).not.toBe("grakk");
+  });
+
   it("fills a 2v2 quick match from the queue's first four, the fifth waiting on", () => {
     const { server, all, time } = crowd(5);
     for (const c of all) c.say({ t: "queue", size: 2, champion: "pyra" });

@@ -5,7 +5,8 @@
 // and the server's snapshots) goes over that WebRTC connection's data channels, on UDP; until they open, or if they
 // never do, it goes over the WebSocket instead (`in`, `snap`).
 
-import type { ArenaId, BotDifficulty, ChampionId } from "@smash/content";
+import type { ArenaId, BotDifficulty } from "@smash/content";
+import type { ChampionPick } from "./lobby.ts";
 import type { ChatChannel, ChatPacket } from "./chat.ts";
 import type { LobbyStats, RoomFormat, RoomSummary, RoomVisibility, TeamSize } from "./lobby.ts";
 import type { NetInput, OnlineMatchConfig, PingPacket } from "./net.ts";
@@ -40,7 +41,8 @@ export const CLOSE_TAKEN_OVER = 4002;
 export interface RoomPlayer {
   id: PlayerId;
   name: string;
-  champion: ChampionId;
+  /** Its pick: a champion, or the random pick (`RANDOM_PICK`), drawn when a match starts and shown to nobody before. */
+  champion: ChampionPick;
   ready: boolean;
   /** At the end of a match: wants to play again. */
   rematch: boolean;
@@ -127,9 +129,9 @@ export type ClientMessage =
        */
       ifAway?: boolean;
     }
-  | ({ t: "create"; champion: ChampionId } & RoomSetup)
-  | { t: "join"; code: string; champion: ChampionId }
-  | { t: "pick"; champion: ChampionId }
+  | ({ t: "create"; champion: ChampionPick } & RoomSetup)
+  | { t: "join"; code: string; champion: ChampionPick }
+  | { t: "pick"; champion: ChampionPick }
   | ({ t: "ready"; ready: boolean } & RoomSettings)
   /** The host changes what the room plays (a format change takes back everyone's ready). */
   | ({ t: "settings" } & RoomSetup)
@@ -140,9 +142,9 @@ export type ClientMessage =
   /** The menu shows the room list (`on`) or stopped showing it: the server sends `rooms` while it is shown. */
   | { t: "browse"; on: boolean }
   /** Joins the quick-match queue for a match of this team size against players, in one of these arenas (none: any). */
-  | { t: "queue"; size: TeamSize; arenas?: ArenaId[]; champion: ChampionId }
+  | { t: "queue"; size: TeamSize; arenas?: ArenaId[]; champion: ChampionPick }
   | { t: "unqueue" }
-  | ({ t: "rematch"; ready: boolean; champion?: ChampionId } & RoomSettings)
+  | ({ t: "rematch"; ready: boolean; champion?: ChampionPick } & RoomSettings)
   | { t: "leave" }
   | { t: "chat"; channel: ChatChannel; text: string }
   /** The loading screen is done (ADR 0028). */

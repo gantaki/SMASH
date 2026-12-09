@@ -568,4 +568,11 @@ export const RU_UI: Readonly<Record<string, string>> = {
   Choose: "Выбрать",
   "The match is played on one of them. None picked: any arena.": "Матч пройдёт на одной из них. Ни одна не выбрана — любая арена.",
   Done: "Готово",
+  Random: "Случайный",
+  "A champion drawn when the match starts": "Чемпион выпадет при старте матча",
+
+  // ui/Menu.tsx (the random pick)
+  "Random pick": "Случайный выбор",
+  "A champion is drawn when the match starts. Until then nobody knows who it is, you included.":
+    "Чемпион выпадет при старте матча. До тех пор никто не знает, кто это, даже вы.",
 };
