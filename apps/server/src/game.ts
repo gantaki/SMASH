@@ -27,7 +27,7 @@ import {
 } from "@smash/protocol";
 import type { ArenaId } from "@smash/content";
 import type { ChampionPick, ClientMessage, DropReport, LobbyStats, PlayerId, ServerErrorCode, ServerMessage, TeamSize } from "@smash/protocol";
-import { isFinalSnapshot, type GameSnapshot } from "@smash/netcode";
+import { isFinalSnapshot, snapshotJson, type GameSnapshot } from "@smash/netcode";
 import { ServerMatch, type MatchPlayerLink } from "./match.ts";
 import { RoomRegistry, type Room } from "./room.ts";
 import type { PeerSignals } from "./peer.ts";
@@ -150,7 +150,7 @@ class Player implements MatchPlayerLink {
 
   sendSnapshot(snap: GameSnapshot): void {
     if (!this.socket) return;
-    const json = JSON.stringify(snap);
+    const json = snapshotJson(snap);
     if (!isFinalSnapshot(snap) && this.peer?.isOpen && this.peer.sendSnap(json)) return this.count("udp", json.length);
     this.count("tcp", json.length);
     // The snapshot is serialized once on either path: here it is wrapped as the `snap` message as it is.

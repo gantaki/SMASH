@@ -4,3 +4,4 @@ export * from "./pacing.ts";
 export * from "./reconcile.ts";
 export * from "./remoteInput.ts";
 export * from "./statePatch.ts";
+export * from "./wire.ts";

@@ -22,7 +22,7 @@ import type { AudioEngine } from "../audio/AudioEngine.ts";
 import { MUSIC_IDS, MUSIC_MIX } from "../audio/manifest.ts";
 import type { VoiceDirector } from "../audio/voice/VoiceDirector.ts";
 import type { ActiveOnlineMatch } from "../net/p2p.ts";
-import { GuestSession, HostSession } from "@smash/netcode";
+import { GuestSession, HostSession, type GameSnapshot } from "@smash/netcode";
 import { settings } from "../settings/settings.ts";
 import { MatchClock } from "./MatchClock.ts";
 import { NetMeter, type NetSample } from "./NetMeter.ts";
@@ -166,6 +166,8 @@ export class Game {
   private netMeter: NetMeter | null = null;
   /** Guest: when the last snapshot came, and the longest wait between two in the readout's window. */
   private lastSnapAt: number | null = null;
+  /** Snapshots come in, not yet taken in (`takeSnapshots`). */
+  private snapQueue: GameSnapshot[] = [];
   private worstSnapGapMs = 0;
   /** Ticks the sim has run, and the time scale of the last advance (the death slow motion, the guest's clock). */
   private ticksRun = 0;
@@ -308,33 +310,12 @@ export class Game {
       this.cleanup.push(
         room.onSnap((snap, fromId) => {
           if (fromId !== peerIds[0]) return;
-          const before = this.state;
           const arrived = performance.now();
           if (this.lastSnapAt !== null) this.worstSnapGapMs = Math.max(this.worstSnapGapMs, arrived - this.lastSnapAt);
           this.lastSnapAt = arrived;
-          const res = this.guestSession!.applySnapshot(snap);
-          if (!res) {
-            // A missed snapshot: the deltas after it cannot be applied until the host sends a full one. Asked again
-            // now and then, in case the request itself is lost with the connection's hiccup.
-            const now = performance.now();
-            if (this.guestSession!.needsFull && now - this.resyncAskedAt > RESYNC_ASK_EVERY_MS) {
-              this.resyncAskedAt = now;
-              this.resyncsAsked++;
-              room.sendControl({ t: "resync", matchId: online.matchId });
-            }
-            return;
-          }
-          this.begin();
-          this.state = this.guestSession!.state;
-          // From the host's state, not the prediction: the guest slows with the host, not ticks ahead of it (it
-          // would stop sending inputs while the host still runs at full speed), and never for a death it mispredicted.
-          // The host has been slowing for the snapshot's trip already: the guest starts that far into it, in step.
-          if (this.deathSlow.observe(res.authState) && this.pingMs) this.deathSlow.advance(this.pingMs / 2000);
-          this.track(res.events, res.authState);
-          if (!document.hidden) {
-            this.view.correct(before, this.state);
-            this.view.handle(res.events, res.authState);
-          }
+          // Taken in on the next pump: snapshots that come in together (a link's hiccup, a slow frame) cost one
+          // rewind and replay, not one each (ADR 0061).
+          this.snapQueue.push(snap);
         }),
       );
     }
@@ -585,12 +566,51 @@ export class Game {
   }
 
   /**
+   * The snapshots that came in since the last pump, taken in together: each one's patch on the server's state, then a
+   * single rewind and replay of the prediction when the state is next read, then their events in order.
+   */
+  private takeSnapshots(): void {
+    const guest = this.guestSession;
+    if (!guest || this.snapQueue.length === 0) return;
+    const snaps = this.snapQueue;
+    this.snapQueue = [];
+    const before = this.state;
+    const taken: { events: SimEvent[]; authState: MatchState }[] = [];
+    for (const snap of snaps) {
+      const res = guest.applySnapshot(snap);
+      if (res) taken.push(res);
+    }
+    // A missed snapshot: the deltas after it cannot be applied until the host sends a full one. Asked again now and
+    // then, in case the request itself is lost with the connection's hiccup.
+    const now = performance.now();
+    if (guest.needsFull && now - this.resyncAskedAt > RESYNC_ASK_EVERY_MS) {
+      this.resyncAskedAt = now;
+      this.resyncsAsked++;
+      this.opts.online!.room.sendControl({ t: "resync", matchId: this.opts.online!.matchId });
+    }
+    if (taken.length === 0) return;
+    this.begin();
+    this.state = guest.state;
+    const shown = !document.hidden;
+    if (shown) this.view.correct(before, this.state);
+    for (const res of taken) {
+      // From the host's state, not the prediction: the guest slows with the host, not ticks ahead of it (it
+      // would stop sending inputs while the host still runs at full speed), and never for a death it mispredicted.
+      // The host has been slowing for the snapshot's trip already: the guest starts that far into it, in step.
+      if (this.deathSlow.observe(res.authState) && this.pingMs) this.deathSlow.advance(this.pingMs / 2000);
+      this.track(res.events, res.authState);
+      if (shown) this.view.handle(res.events, res.authState);
+    }
+  }
+
+  /**
    * Runs the ticks that are due: from every frame and, online, from the sim's own ticker between frames
    * (simTicker.ts), so a hidden tab or slow frames do not hold the match up for the other player. While the tab is
    * hidden nothing is drawn, so the fight's effects and sounds are not started either: they would pile up undrawn.
    */
   private pump(now: number, rendering = false): void {
     if (this.disposed) return;
+    this.takeSnapshots();
     const { ticks, scale } = this.clock.advanceSim(now, this.simPaused, (realDt) => {
       // Real time, not the clamped frame: on slow frames the slow motion would last many times its length.
       this.deathSlow.advance(realDt);

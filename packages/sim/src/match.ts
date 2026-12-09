@@ -170,13 +170,20 @@ function updatePhase(ctx: Ctx): void {
   }
 }
 
+export interface StepOptions {
+  /** A bot whose slot has an input plays it instead of deciding (a player's prediction, ADR 0061). */
+  botsPlayInputs?: boolean;
+}
+
 /**
  * Advances the match by one fixed tick (TICK_DT). Mutates `state` in place and returns what happened.
  * `inputs[slot]` is used for human-controlled champions (the slot is the player's index in config.players; in a duel
- * it is the team); bots and the training dummy make their own.
+ * it is the team); bots and the training dummy make their own. With `opts.botsPlayInputs`, a bot given an input plays
+ * it instead of deciding: a player's prediction carries the server's bots on with their last command, as it does the
+ * other players, so their minds run on the server only (ADR 0061).
  * Deterministic: the same state and inputs always give the same result.
  */
-export function step(state: MatchState, inputs: readonly (PlayerInput | null)[]): SimEvent[] {
+export function step(state: MatchState, inputs: readonly (PlayerInput | null)[], opts: StepOptions = {}): SimEvent[] {
   if (state.phase === "matchEnd") return [];
   const ctx: Ctx = { state, events: [], rng: createRng(state.rng), dt: TICK_DT };
   const dt = ctx.dt;
@@ -206,7 +213,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   for (const u of champs) {
     if (u.dead) continue;
     const input =
-      u.controller === "human" ? (inputs[u.slot] ?? emptyInput()) : u.controller === "bot" ? botInput(ctx, u) : dummyInput(state, u);
+      u.controller === "human" ? (inputs[u.slot] ?? emptyInput()) : u.controller === "bot" ? ((opts.botsPlayInputs ? inputs[u.slot] : null) ?? botInput(ctx, u)) : dummyInput(state, u);
     applyInput(ctx, u, input);
   }
   for (const u of champs) updateChampion(ctx, u);

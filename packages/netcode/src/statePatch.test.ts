@@ -48,11 +48,12 @@ describe("state patches", () => {
   });
 
   it("over 40 s of a co-op match the guest's authoritative state is the host's, byte for byte, after every snapshot", () => {
-    // Co-op: two bots on the host, with their memory, companions, projectiles and the floor all moving.
+    // Co-op: two bots on the host, companions, projectiles and the floor all moving.
     const cfg: OnlineMatchConfig = { matchId: 3, seed: 4242, champions: ["lune", "feint", "gulp", "hush"], mode: "coop", difficulty: "hard" };
     const host = new HostSession(cfg);
     const guest = new GuestSession(cfg, 2);
-    const fields = (s: MatchState) => JSON.stringify({ ...s, config: undefined, training: undefined });
+    // The bots' memory stays on the host (ADR 0061).
+    const fields = (s: MatchState) => JSON.stringify({ ...s, config: undefined, training: undefined, bots: undefined });
     let checked = 0;
     for (let t = 0; t < 60 * 40 && host.state.phase !== "matchEnd"; t++) {
       const move = { ...emptyInput(), move: { x: Math.sin(t / 40), z: Math.cos(t / 55) }, press: t % 37 === 0 ? (["primary"] as const).slice() : [] };
