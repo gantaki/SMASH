@@ -80,7 +80,9 @@ the round), `draw`, `victory` / `defeat`. A call may be the same words in more t
 speaks, a champion's line that comes due waits for it.
 
 Rosmar's Fjalar is the same case (the tool reads 95-470 Hz off a bass voice), so his pack has no `maxPitch` either; his
-accent can blur a word for the check ("hull" was heard as "hole"): change the word rather than take it again.
+accent can blur a word for the check ("hull" was heard as "hole"): change the word rather than take it again. Unlike
+Pyra's, his voice may shout and roar (a bass stays a big man), and his pack runs `eleven_v3` at stability 0 ("Creative"):
+at the default the tags were read flat.
 
 The male announcer is a gravelly bass (70-110 Hz) that the tool's pitch measure cannot read (it reports 350-500 Hz
 off the formants), so its pack has no `maxPitch`; the female one (about 190 Hz) is held to 330 Hz. Generate them with

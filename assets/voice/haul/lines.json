@@ -2,250 +2,250 @@
   "voice": "Fjalar - Gruff Scottish Dwarf Warrior",
   "lines": {
     "select_1": {
-      "text": "[low, gruff] Fetch the big hook.",
+      "text": "[shouting, gleeful] Fetch me the big hook!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 1.49,
-      "pitch": 457,
-      "heard": "Fetch the big hook."
+      "seconds": 1.59,
+      "pitch": 291,
+      "heard": "Fetch me the big hook."
     },
     "select_2": {
-      "text": "[low, unhurried] Tide's coming in.",
+      "text": "[roaring] The tide's coming in, lads!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 0.97,
-      "pitch": 97,
-      "heard": "Tide's coming in."
+      "seconds": 1.7,
+      "pitch": 225,
+      "heard": "The tide's coming in, lads."
     },
     "select_3": {
-      "text": "[gruff, satisfied] Good. Fresh catch.",
+      "text": "[booming laugh] Ha! Fresh catch!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 2.06,
-      "pitch": 444,
-      "heard": "Good. Fresh catch."
+      "seconds": 1.91,
+      "pitch": 471,
+      "heard": "Fresh catch."
     },
     "intro_1": {
-      "text": "[low, gruff] Come here, wee fish.",
+      "text": "[shouting, menacing] Come here, wee fish!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 1.38,
-      "pitch": 151,
+      "seconds": 1.65,
+      "pitch": 205,
       "heard": "Come here, wee fish."
     },
     "intro_2": {
-      "text": "[unhurried] Don't wriggle. It's worse if you wriggle.",
+      "text": "[booming, laughing] Don't wriggle! It's worse if you wriggle!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 2.87,
-      "pitch": 372,
+      "seconds": 2.95,
+      "pitch": 205,
       "heard": "Don't wriggle. It's worse if you wriggle."
     },
     "intro_3": {
-      "text": "[dry] Plenty of room in the hold.",
+      "text": "[roaring] Plenty of room in the hold!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 1.62,
-      "pitch": 150,
+      "seconds": 1.41,
+      "pitch": 172,
       "heard": "Plenty of room in the hold."
     },
     "ultimate_1": {
-      "text": "[low, sharp, powerful] Heave-ho!",
+      "text": "[roaring, powerful] HEAVE-HO!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "tempo": 1.1,
-      "seconds": 1.07,
-      "pitch": 410,
-      "heard": "Heave ho."
+      "seconds": 1.28,
+      "pitch": 254,
+      "heard": "Heave ho!"
     },
     "ultimate_2": {
-      "text": "[low, growling] Up you come!",
+      "text": "[roaring] UP YOU COME!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "tempo": 1.1,
-      "seconds": 0.97,
-      "pitch": 137,
+      "seconds": 0.91,
+      "pitch": 150,
       "heard": "Up you come."
     },
     "ultimate_3": {
-      "text": "[low, powerful] Over the side!",
+      "text": "[battle cry] OVERBOARD!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "tempo": 1.1,
-      "seconds": 1.12,
-      "pitch": 364,
-      "heard": "Over the side."
+      "seconds": 1.02,
+      "pitch": 232,
+      "heard": "Overboard."
     },
     "energyFull_1": {
-      "text": "[low, gruff] Ready to haul.",
+      "text": "[excited, shouting] Ready to haul!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 0.91,
-      "pitch": 107,
+      "seconds": 1.44,
+      "pitch": 246,
       "heard": "Ready to haul."
     },
     "energyFull_2": {
-      "text": "[low, dry] Time to land something big.",
-      "voiceId": "TLS15X9bCEDl1vGoUK57",
-      "model": "eleven_v3",
-      "seconds": 2.09,
-      "pitch": 121,
-      "heard": "Time to land something big."
-    },
-    "energyFull_3": {
-      "text": "[low] Weather's turning.",
-      "voiceId": "TLS15X9bCEDl1vGoUK57",
-      "model": "eleven_v3",
-      "seconds": 1.78,
-      "pitch": 190,
-      "heard": "Weather's turning."
-    },
-    "kill_1": {
-      "text": "[dry] Too small. Throwing it back.",
-      "voiceId": "TLS15X9bCEDl1vGoUK57",
-      "model": "eleven_v3",
-      "seconds": 1.8,
-      "pitch": 120,
-      "heard": "Too small. Throwing it back."
-    },
-    "kill_2": {
-      "text": "[satisfied] Gutted and salted.",
-      "voiceId": "TLS15X9bCEDl1vGoUK57",
-      "model": "eleven_v3",
-      "seconds": 1.59,
-      "pitch": 150,
-      "heard": "Gutted and salted."
-    },
-    "kill_3": {
-      "text": "[gruff] Into the hold.",
-      "voiceId": "TLS15X9bCEDl1vGoUK57",
-      "model": "eleven_v3",
-      "seconds": 1.02,
-      "pitch": 101,
-      "heard": "Into the hold."
-    },
-    "death_1": {
-      "text": "[low, annoyed, fading] Line... snapped.",
+      "text": "[roaring, eager] Time to land something BIG!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "seconds": 2.22,
-      "pitch": 340,
-      "heard": "Line snapped."
+      "pitch": 111,
+      "heard": "Time to land something big."
     },
-    "death_2": {
-      "text": "[low, wry, strained] The one that got away.",
+    "energyFull_3": {
+      "text": "[menacing, shouting] A storm's coming!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 1.59,
-      "pitch": 95,
+      "seconds": 1.52,
+      "pitch": 136,
+      "heard": "A storm's coming."
+    },
+    "kill_1": {
+      "text": "[roaring laugh] Too small! Throw it back!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 3.03,
+      "pitch": 281,
+      "heard": "Too small. Throw it back."
+    },
+    "kill_2": {
+      "text": "[triumphant, shouting] Gutted and salted!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 1.67,
+      "pitch": 242,
+      "heard": "Gutted and salted."
+    },
+    "kill_3": {
+      "text": "[booming] Into the hold!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 1.1,
+      "pitch": 158,
+      "heard": "Into the hold."
+    },
+    "death_1": {
+      "text": "[anguished roar] The line snapped!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 1.12,
+      "pitch": 124,
+      "heard": "The line snapped."
+    },
+    "death_2": {
+      "text": "[pained shout] The one that got away!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 1.99,
+      "pitch": 174,
       "heard": "The one that got away."
     },
     "death_3": {
-      "text": "[low, grunting] Bah. Cold water.",
+      "text": "[furious, choking] Blast this cold water!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 1.85,
-      "pitch": 296,
-      "heard": "Bah, cold water."
+      "seconds": 1.67,
+      "pitch": 157,
+      "heard": "Blast this cold water."
     },
     "victory_1": {
-      "text": "[satisfied] Good haul today.",
+      "text": "[roaring, triumphant] A GOOD HAUL, LADS!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 1.25,
-      "pitch": 410,
-      "heard": "Good haul today."
+      "seconds": 1.83,
+      "pitch": 286,
+      "heard": "A good haul, lads."
     },
     "victory_2": {
-      "text": "[dry] Net's full. Home we go.",
+      "text": "[laughing heartily] Ha ha! Net's full! Home we go!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 2.09,
-      "pitch": 136,
+      "seconds": 3.42,
+      "pitch": 242,
       "heard": "Net's full. Home we go."
     },
     "victory_3": {
-      "text": "[gruff, amused] Weigh them. Salt them.",
+      "text": "[triumphant shout] Weigh them and salt them!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 1.96,
-      "pitch": 471,
-      "heard": "Weigh them, salt them."
+      "seconds": 1.57,
+      "pitch": 235,
+      "heard": "Weigh them and salt them."
     },
     "slam_1": {
-      "text": "[dry] Ran aground.",
+      "text": "[shouting, gleeful] Ran aground!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 0.99,
-      "pitch": 94,
+      "seconds": 1.31,
+      "pitch": 239,
       "heard": "Ran aground."
     },
     "slam_2": {
-      "text": "[gruff] Mind your head.",
+      "text": "[booming laugh] Mind your head!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 1.04,
-      "pitch": 119,
+      "seconds": 1.72,
+      "pitch": 195,
       "heard": "Mind your head."
     },
     "slam_3": {
-      "text": "[low, amused] Rocks ahead.",
+      "text": "[roaring] Rocks ahead!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 1.15,
-      "pitch": 471,
+      "seconds": 1.1,
+      "pitch": 219,
       "heard": "Rocks ahead."
     },
     "companion_1": {
-      "text": "[low, sharp] Drop anchor!",
+      "text": "[shouting] Drop anchor!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "tempo": 1.1,
-      "seconds": 0.84,
-      "pitch": 154,
+      "seconds": 1.02,
+      "pitch": 184,
       "heard": "Drop anchor."
     },
     "companion_2": {
-      "text": "[low, sharp] Stand clear!",
+      "text": "[shouting] Stand clear!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "tempo": 1.1,
-      "seconds": 0.89,
-      "pitch": 216,
+      "seconds": 0.99,
+      "pitch": 333,
       "heard": "Stand clear."
     },
     "companion_3": {
-      "text": "[low, sharp] Look out below!",
+      "text": "[shouting] Look out below!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "tempo": 1.1,
       "seconds": 1.07,
-      "pitch": 198,
+      "pitch": 242,
       "heard": "Look out below."
     },
     "lowHealth_1": {
-      "text": "[low, gruff] Seen worse storms.",
+      "text": "[growling, defiant] I've seen worse storms!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 1.31,
-      "pitch": 116,
-      "heard": "Seen worse storms."
+      "seconds": 1.93,
+      "pitch": 109,
+      "heard": "I've seen worse storms."
     },
     "lowHealth_2": {
-      "text": "[low, growling] Plenty of fat left.",
+      "text": "[roaring, defiant] Plenty of fat left!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "seconds": 1.36,
-      "pitch": 327,
+      "pitch": 213,
       "heard": "Plenty of fat left."
     },
     "lowHealth_3": {
-      "text": "[low, menacing] Still got my hook.",
+      "text": "[furious growl] I've still got my hook!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
-      "seconds": 2.43,
-      "pitch": 99,
-      "heard": "Still got my hook."
+      "seconds": 1.72,
+      "pitch": 130,
+      "heard": "I've still got my hook."
     }
   }
 }
