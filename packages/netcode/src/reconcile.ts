@@ -371,7 +371,8 @@ export class GuestSession {
       : applyStatePatch(this.lastAuth, snap.state as StatePatch);
     this.lastAuth = auth;
     this.pendingInputs = this.pendingInputs.filter((i) => i.seq > ack.seq);
-    this.playedThrough = Math.max(this.playedThrough, ack.seq);
+    // The latest word, not the highest: a host that takes up a longer delay plays some commands after all.
+    this.playedThrough = ack.seq;
 
     const rebuilt = structuredClone(auth);
     this.updateRemoteInputs(auth);

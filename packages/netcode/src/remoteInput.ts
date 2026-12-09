@@ -40,11 +40,13 @@ export function fromNetInput(net: NetInput): PlayerInput {
  * A tick that finds no command plays the one held, and stands for the player's next command: the player's own sim ran
  * that tick too, on the command it sent for it. When that command comes in late (the player's page stalled and sent the
  * stall's commands at once after it, or a packet came late), its tick has been played already: it is dropped, its
- * presses carried on to the next command kept. The acknowledgement names the last command a tick stood for
- * (`covered`), so the player's prediction replays only the commands after it. Queued and played late instead, as they
- * used to be, they were counted twice in the player's prediction (in the snapshot's state, played on the held command,
- * and again from its own list), then cut off by the queue's bound: the champion jumped ahead and was pulled back after
- * every stall, and a page that stalled often (the fight's first seconds, still loading) twitched on the spot.
+ * presses carried on to the next command kept; if no command waits by the next tick, it is played after all (the
+ * commands are coming later than they did: the queue takes up the delay). The acknowledgement names the last command
+ * a tick stood for (`covered`), so the player's prediction replays only the commands after it. Queued and played late
+ * instead, as they used to be, they were counted twice in the player's prediction (in the snapshot's state, played on
+ * the held command, and again from its own list), then cut off by the queue's bound: the champion jumped ahead and was
+ * pulled back after every stall, and a page that stalled often (the fight's first seconds, still loading) twitched on
+ * the spot.
  */
 export class RemoteInputBuffer {
   private readonly queue: NetInput[] = [];
@@ -52,7 +54,10 @@ export class RemoteInputBuffer {
   private consumed = 0;
   /** Ticks since the last command played that found none waiting. */
   private missingTicks = 0;
-  /** Presses of commands dropped as late, for the next command kept. */
+  /**
+   * The newest command dropped as late since the last tick, with the presses of those dropped before it: for the next
+   * command kept, or played itself if none waits by the next tick.
+   */
   private carried: NetInput | null = null;
   /** Ticks so far that found no command waiting and played the last one held (NetMeter.ts). */
   starved = 0;
@@ -97,7 +102,11 @@ export class RemoteInputBuffer {
   }
 
   next(): PlayerInput {
-    const net = this.queue.shift();
+    // Late commands and none waiting: the player's commands are coming, later than they did (a link that got slower
+    // for good, a page behind the match's clock). The newest is played rather than none, so the queue takes up the new
+    // delay; dropped, every command after it would be one tick late too, and the champion would stand still.
+    const net = this.queue.shift() ?? this.carried;
+    this.carried = null;
     if (net) {
       this.consumed = net.seq;
       this.missingTicks = 0;

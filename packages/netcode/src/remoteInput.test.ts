@@ -57,3 +57,22 @@ it("bounds memory between host ticks and preserves each buffered ability in pres
   expect(buffer.acknowledgement.queueDepth).toBeLessThanOrEqual(6);
   expect(buffer.next()).toMatchObject({ press: ["q", "e"], cancel: true });
 });
+
+it("plays the newest late command when none waits, so a link that got slower for good keeps the player's moves", () => {
+  const buffer = new RemoteInputBuffer(4, { x: 0, z: 0 });
+  const walk = (seq: number, x: number, press: PlayerInput["press"] = []) =>
+    toNetInput(4, seq, { ...emptyInput(), move: { x, z: 0 }, press });
+  buffer.push(walk(1, 1));
+  expect(buffer.next()).toMatchObject({ move: { x: 1, z: 0 } });
+  // The link gets slower: a tick finds nothing and stands for command 2, which comes in after it…
+  buffer.next();
+  buffer.push(walk(2, -1, ["q"]));
+  expect(buffer.acknowledgement).toEqual({ seq: 2, queueDepth: 0 });
+  // …and is played on the next tick, nothing else waiting: the next command, as late, is not late any more.
+  expect(buffer.next()).toMatchObject({ move: { x: -1, z: 0 }, press: ["q"] });
+  expect(buffer.acknowledgement).toEqual({ seq: 2, queueDepth: 0 });
+  buffer.push(walk(3, -1));
+  expect(buffer.next()).toMatchObject({ move: { x: -1, z: 0 }, press: [] });
+  expect(buffer.acknowledgement).toEqual({ seq: 3, queueDepth: 0 });
+  expect(buffer.starved).toBe(1);
+});

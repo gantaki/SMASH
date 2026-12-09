@@ -143,6 +143,30 @@ describe("netcode reconciliation", () => {
     });
   }
 
+  it("keeps a walking guest's moves when its link gets slower for good", () => {
+    const host = new HostSession(CFG);
+    const guest = new GuestSession(CFG, 1);
+    const inputs: { at: number; net: unknown }[] = [];
+    const snaps: { at: number; snap: GameSnapshot }[] = [];
+    const fightAt = rules.countdown * rules.tickRate;
+    const slowerAt = fightAt + 60;
+    let stood = 0;
+    for (let t = 0; t < fightAt + 240; t++) {
+      // Commands take 3 ticks, then 7 from `slowerAt` on; the ones in flight keep their time (they come in order).
+      const delay = t < slowerAt ? 3 : 7;
+      while (inputs.length && inputs[0]!.at <= t) host.pushInput(1, inputs.shift()!.net);
+      while (snaps.length && snaps[0]!.at <= t) guest.applySnapshot(snaps.shift()!.snap);
+      const walking = t >= fightAt && t < fightAt + 200;
+      inputs.push({ at: t + delay, net: guest.stepLocal(moveInput(walking ? 1 : 0, 0, 10, 0)) });
+      const { snapshot } = host.stepTick(emptyInput());
+      if (snapshot) snaps.push({ at: t + 3, snap: snapshot });
+      // Once its first step has come in, the host walks the champion every tick the guest did.
+      if (t >= fightAt + 10 && t < fightAt + 200 && championOfSlot(host.state, 1).move.x === 0) stood++;
+    }
+    expect(stood).toBe(0);
+    expect(championOfSlot(guest.state, 1).x).toBeCloseTo(championOfSlot(host.state, 1).x, 6);
+  });
+
   it("converges Guest and Host state under simulated latency", () => {
     const host = new HostSession(CFG);
     const guest = new GuestSession(CFG, 1);
