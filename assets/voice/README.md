@@ -5,7 +5,7 @@ What the champions say, served at `/voice/<championId>/<event>_<n>.mp3`, and wha
 (`apps/client/src/audio/voice/packs/<championId>.ts`), the rules by which a line gets said are in
 `apps/client/src/audio/voice/events.ts`, and the decision behind it all is [ADR 0015](../../docs/adr/0015-voice-lines.md).
 
-**Status: a test voiceover.** Only Pyra speaks, in a stock synthetic voice, and the announcer
+**Status: a test voiceover.** Pyra and Rosmar speak, each in a stock voice from the library, and the announcer
 ([ADR 0042](../../docs/adr/0042-announcer.md); `announcer/`, texts and rules in `apps/client/src/audio/voice/announcer.ts`)
 calls the match in one of two voices made with Voice Design (male or female, the player's pick in the settings). The lines are placeholders for the system to be heard working:
 rewrite and regenerate them freely.
@@ -17,6 +17,7 @@ AI-generated with the **ElevenLabs text to speech** API, one generation per line
 | Champion | Voice | Model |
 |---|---|---|
 | Pyra | Eliza ("Elegant & Lovely", `4qGY1svUBZLI7l8Ei9WW`) | `eleven_v3` |
+| Rosmar (`haul/`) | Fjalar ("Gruff Scottish Dwarf Warrior", `TLS15X9bCEDl1vGoUK57`), from the shared library: used by its id, not added to the account's voices | `eleven_v3` |
 | Announcer, male (`announcer/male/`) | Arena Announcer (SMASH) (`1jOAswy1sXPzp5aZywdK`), made with Voice Design: "male arena announcer, deep resonant baritone, measured and imposing, like a herald of an ancient colosseum; dry studio recording; never shouts" | `eleven_v3` |
 | Announcer, female (`announcer/female/`) | Arena Announcer F (SMASH) (`2hJNEHLKNbQo9WlYXcdO`), made with Voice Design: "female arena announcer, around forty, low-medium pitch; calm, cold authority, deliberate, every word clean and clipped; dry studio recording, neutral American accent; never shouts" | `eleven_v3` |
 
@@ -77,6 +78,9 @@ viewer's team): the round over its countdown (`round1`-`round5`, or `matchPoint`
 `fight`, `suddenDeath`, `orbAlly` / `orbEnemy`, `allyDown` / `enemyDown` / `lastStanding` (a fall that does not end
 the round), `draw`, `victory` / `defeat`. A call may be the same words in more than one take. While the announcer
 speaks, a champion's line that comes due waits for it.
+
+Rosmar's Fjalar is the same case (the tool reads 95-470 Hz off a bass voice), so his pack has no `maxPitch` either; his
+accent can blur a word for the check ("hull" was heard as "hole"): change the word rather than take it again.
 
 The male announcer is a gravelly bass (70-110 Hz) that the tool's pitch measure cannot read (it reports 350-500 Hz
 off the formants), so its pack has no `maxPitch`; the female one (about 190 Hz) is held to 330 Hz. Generate them with

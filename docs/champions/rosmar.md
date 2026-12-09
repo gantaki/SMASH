@@ -110,5 +110,5 @@ two iron weights whirling on a hemp line that coil round the legs and lie either
 on whom it strikes (a little water off them) and dents the floor where it lies; the groove goes from its start to its
 end in a second (`vfx/haul/AnchorThrow.ts`). Heave-Ho opens a slowly turning whirlpool under him while he spins the
 catch, collapses it into a ring of foam when he throws, and the catch bursts water where it slams
-(`vfx/haul/Whirlpool.ts`). The Anchor is a placeholder model. He has a portrait, a tile and painted ability icons; no sounds or
-voice of his own. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).
+(`vfx/haul/Whirlpool.ts`). The Anchor is a placeholder model. He has a portrait, a tile and painted ability icons, and a test voiceover (an old
+whaler, dry and unhurried, in the voice Fjalar: `audio/voice/packs/haul.ts`); no sounds of his own. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).

@@ -5,6 +5,7 @@
 import type { ChampionId } from "@smash/content";
 import type { SoundDef } from "../manifest.ts";
 import { VOICE_EVENTS, VOICE_MIX, type VoiceEvent } from "./events.ts";
+import { haulVoice } from "./packs/haul.ts";
 import { pyraVoice } from "./packs/pyra.ts";
 
 /** The synthetic voice a pack's lines are generated with (ElevenLabs text to speech). */
@@ -42,6 +43,7 @@ export interface VoicePack extends LinePack<VoiceEvent> {
 
 export const VOICE_PACKS: Partial<Record<ChampionId, VoicePack>> = {
   pyra: pyraVoice,
+  haul: haulVoice,
 };
 
 export const voicePack = (champion: string): VoicePack | undefined => (VOICE_PACKS as Record<string, VoicePack | undefined>)[champion];
