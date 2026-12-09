@@ -50,30 +50,30 @@
       "heard": "Plenty of room in the hold."
     },
     "ultimate_1": {
-      "text": "[roaring, powerful] HEAVE-HO!",
+      "text": "[screaming at the top of his lungs, furious] HEAVE-HO!!!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "tempo": 1.1,
-      "seconds": 1.28,
-      "pitch": 254,
+      "seconds": 1.36,
+      "pitch": 333,
       "heard": "Heave ho!"
     },
     "ultimate_2": {
-      "text": "[roaring] UP YOU COME!",
+      "text": "[screaming, savage] UP YOU COME!!!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "tempo": 1.1,
-      "seconds": 0.91,
-      "pitch": 150,
+      "seconds": 0.99,
+      "pitch": 180,
       "heard": "Up you come."
     },
     "ultimate_3": {
-      "text": "[battle cry] OVERBOARD!",
+      "text": "[screaming battle cry] OVERBOARD!!!",
       "voiceId": "TLS15X9bCEDl1vGoUK57",
       "model": "eleven_v3",
       "tempo": 1.1,
-      "seconds": 1.02,
-      "pitch": 232,
+      "seconds": 1.15,
+      "pitch": 235,
       "heard": "Overboard."
     },
     "energyFull_1": {
