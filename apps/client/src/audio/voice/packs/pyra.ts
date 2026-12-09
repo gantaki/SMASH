@@ -10,6 +10,10 @@ export const pyraVoice: VoicePack = {
   // Her spoken lines sit at 180-280 Hz.
   tts: { voice: "Eliza", voiceId: "4qGY1svUBZLI7l8Ei9WW", model: "eleven_v3", maxPitch: 300 },
   tempo: { ultimate: 1.15, companion: 1.1 },
+  // A Fireball landing is her moment; she puts her weight into the Fireball and Flash Fire. Pain climbs in this voice
+  // too: low, annoyed grunts, never a cry.
+  signature: ["pyra.fireball"],
+  efforts: ["pyra.fireball", "pyra.blink.ex"],
   lines: {
     select: ["[confident] Let's turn up the heat.", "[amused] Someone is about to get burned.", "[calm, confident] Stand back, and watch."],
     intro: ["[cold, amused] Keep your distance. I insist.", "[confident] I'll make this quick. And bright.", "[teasing] Do try not to stand still."],
@@ -21,5 +25,9 @@ export const pyraVoice: VoicePack = {
     slam: ["[sharp, mocking] Mind the wall!", "[commanding] Back off!", "[amused] Walls hurt, don't they?"],
     companion: ["[low, sharp, commanding] Light them up!", "[low, sharp, commanding] Burn them!", "[low, sharp, commanding] Get them!"],
     lowHealth: ["[low, cold, scornful] Is that all you have?", "[low, dangerous] I am not finished with you.", "[low, haughty, amused] Enjoy it while it lasts."],
+    signature: ["[low, amused] Warm enough?", "[low, mocking] Feel that?", "[satisfied] Direct hit."],
+    // Wordless: the letters only tell the model how to sound.
+    hurt: ["[low, annoyed grunt] Hmph!", "[low, pained hiss] Tch!", "[low, pained] Ngh!"],
+    effort: ["[low, sharp exhale] Hah!", "[low, sharp effort] Hup!", "[low, short sharp breath] Hff!"],
   },
 };

@@ -82,7 +82,8 @@ describe("MatchVoice", () => {
     voice.handle(slam, state);
     hidden.on = true;
     wait(1);
-    expect(played).toEqual([]);
+    // (The viewer's own champion grunts at once, at being thrown: not the enemy's line.)
+    expect(played).toEqual(["voice/pyra/hurt"]);
   });
 
   it("the announcer calls the round and the fight, and the champion's intro comes after its fight", () => {

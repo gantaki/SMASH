@@ -5,7 +5,7 @@
 // Adding an event: add its id and rule here, emit it (matchCues.ts for anything that happens in a fight), write its
 // lines in the packs and generate them (`pnpm voice:gen`). A pack without lines for an event stays silent on it.
 
-export const VOICE_EVENTS = ["select", "intro", "ultimate", "energyFull", "kill", "death", "victory", "slam", "companion", "lowHealth"] as const;
+export const VOICE_EVENTS = ["select", "intro", "ultimate", "energyFull", "kill", "death", "victory", "slam", "companion", "lowHealth", "signature", "hurt", "effort"] as const;
 
 export type VoiceEvent = (typeof VOICE_EVENTS)[number];
 
@@ -40,6 +40,11 @@ export interface VoiceRule {
    * looks (only the side it comes from is kept): a warning every player must hear, not a remark from across the arena.
    */
   arena?: boolean;
+  /**
+   * A sound, not words (a grunt, a gasp): the generator does not hold the take to the line's letters, which only tell
+   * the speech model how to sound, nor to the pack's `maxPitch` (breath reads as a high pitch to its measure).
+   */
+  wordless?: boolean;
 }
 
 export const VOICE_RULES: Record<VoiceEvent, VoiceRule> = {
@@ -57,6 +62,11 @@ export const VOICE_RULES: Record<VoiceEvent, VoiceRule> = {
   slam: { about: "Threw an enemy champion into a wall.", priority: 2, chance: 0.75, cooldown: 8, delay: 0.25, who: "anyone" },
   companion: { about: "Sends the companion out. An order snapped mid-fight: two or three words, no names.", priority: 1, chance: 0.5, cooldown: 12, delay: 0, who: "anyone", maxSeconds: 1.2 },
   lowHealth: { about: "Nearly dead and well behind, in a lull of the fight (VOICE_MIX.lowHealth). Defiance, not fear.", priority: 3, chance: 1, cooldown: 30, delay: 0, who: "anyone" },
+  // Every few hits at most: the moment that is the champion's own, not a running commentary.
+  signature: { about: "Its signature ability (the pack's `signature`) hit an enemy champion. Two or three words.", priority: 2, chance: 0.4, cooldown: 12, delay: 0.15, who: "anyone", maxSeconds: 2 },
+  // Wordless: grunts under the fight, lower than any line; a pain grunt cuts an effort.
+  hurt: { about: "Took a heavy blow (VOICE_MIX.hurt) or was thrown into a wall. A grunt of pain, no words.", priority: 1, chance: 0.8, cooldown: 4, delay: 0, who: "anyone", maxSeconds: 1, wordless: true },
+  effort: { about: "Released a heavy blow (the pack's `efforts`). A grunt of effort, no words.", priority: 0, chance: 0.5, cooldown: 3, delay: 0, who: "anyone", maxSeconds: 1, wordless: true },
 };
 
 /** Mix and thresholds of the voice system (presentation: none of it reaches the simulation). */
@@ -72,6 +82,8 @@ export const VOICE_MIX = {
    * seconds, while an enemy champion still has `enemy` of its own or more: losing, and with a breath to say so.
    */
   lowHealth: { self: 0.2, quiet: 3, enemy: 0.5 },
+  /** `hurt` is grunted on one hit of at least `minDamage` that is not damage over time, and on a slam. */
+  hurt: { minDamage: 18 },
   /** Seconds a hit keeps the credit for a kill, and for a slam. */
   killCredit: 4,
   slamCredit: 1.5,

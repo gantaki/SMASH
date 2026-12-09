@@ -246,6 +246,72 @@
       "seconds": 1.72,
       "pitch": 130,
       "heard": "I've still got my hook."
+    },
+    "signature_1": {
+      "text": "[roaring, gleeful] Fish on!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 1.93,
+      "pitch": 314,
+      "heard": "Fish on."
+    },
+    "signature_2": {
+      "text": "[gleeful shout] Hooked!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 0.6,
+      "pitch": 286,
+      "heard": "Hooked."
+    },
+    "signature_3": {
+      "text": "[shouting, gleeful] Come to papa!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 1.38,
+      "pitch": 296,
+      "heard": "Come to papa."
+    },
+    "hurt_1": {
+      "text": "[pained grunt] Oof!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 0.5,
+      "pitch": 163
+    },
+    "hurt_2": {
+      "text": "[angry roar of pain] Argh!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 0.94,
+      "pitch": 271
+    },
+    "hurt_3": {
+      "text": "[winded growl] Hngh!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 0.39,
+      "pitch": 235
+    },
+    "effort_1": {
+      "text": "[heaving grunt] Hup!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 0.29,
+      "pitch": 232
+    },
+    "effort_2": {
+      "text": "[straining growl] Hrrgh!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 0.99,
+      "pitch": 242
+    },
+    "effort_3": {
+      "text": "[sharp exhale] Hah!",
+      "voiceId": "TLS15X9bCEDl1vGoUK57",
+      "model": "eleven_v3",
+      "seconds": 0.37,
+      "pitch": 127
     }
   }
 }

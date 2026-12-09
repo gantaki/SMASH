@@ -57,8 +57,12 @@ The tool measures every take and generates it again (up to `--takes`, 5 by defau
 |---|---|
 | words | the transcript (ElevenLabs speech to text) is not the line's words: a tag read aloud, a word dropped |
 | register | median pitch is over the pack's `tts.maxPitch` |
-| length | longer than the event's `maxSeconds` (`ultimate` 1.4 s, `companion` 1.2 s) |
+| length | longer than the event's `maxSeconds` (`ultimate` 1.4 s, `companion` 1.2 s, `signature` 2 s, `hurt` and `effort` 1 s) |
 | start | more than 0.2 s before the first loud sound |
+
+A wordless line (`hurt`, `effort`: `VoiceRule.wordless`) is a grunt: its letters ("Oof!", "Hngh!") only tell the model
+how to sound, so it is not held to its words, nor to `maxPitch` (breath reads as a high pitch, or as none). Only its
+length and its start are checked: listen to it.
 
 If no take passes, the best one is kept and the tool exits with an error naming what is wrong with it: change the
 line's text or its tag. None of the checks can hear acting; they only keep the measurable failures out.
@@ -86,6 +90,9 @@ line's text or its tag. None of the checks can hear acting; they only keep the m
 | `slam` | threw an enemy champion into a wall | anyone |
 | `companion` | sent the companion out (every other time at most) | anyone |
 | `lowHealth` | at 20% health or less, not hurt for 3 s, and an enemy champion still has half its health or more | anyone |
+| `signature` | its signature ability hit an enemy champion (the pack's `signature`: Rosmar's Harpoon and Keelhaul, Pyra's Fireball); 40%, once in 12 s at most | anyone |
+| `hurt` | wordless: took one hit of 18 damage or more (not damage over time), or was thrown into a wall | anyone |
+| `effort` | wordless: let a heavy blow go (the pack's `efforts`: an ability's release, a carry's throw, or a charged blow as it lands); half the time, once in 3 s at most | anyone |
 
 Chance, cooldown, delay and priority of each: `VOICE_RULES` in `events.ts`.
 
@@ -128,5 +135,9 @@ Needs `ffmpeg`, `curl` and `ELEVENLABS_API_KEY` in the environment.
 3. `pnpm test`: `voice.test.ts` fails on a line without a recording, a recording made from an older text, or a
    recording whose line is gone.
 
-A new champion's voice: a pack file with its `tts` voice (the voice has to be in the ElevenLabs account's library),
-an entry in `VOICE_PACKS` (`packs.ts`), then `pnpm voice:gen <championId>`. A new event: `events.ts` says how.
+A new champion's voice: a pack file with its `tts` voice (a voice of the account's `My Voices`, or of the shared
+library by its id), a row of "The voices we use" above, an entry in `VOICE_PACKS` (`packs.ts`), then
+`pnpm voice:gen <championId>`. Its pack also names its `signature` (the abilities whose hit is its own moment, by id,
+an EX by its own) and its `efforts` (the heavy blows it grunts at: an ability's id for its release and a carry's
+throw, `{ ability, charged: true }` for a charged blow as it lands). Written texts for the champions that have no
+voice yet: [`docs/VOICE_SCRIPTS.md`](../../docs/VOICE_SCRIPTS.md). A new event: `events.ts` says how.

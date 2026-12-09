@@ -42,8 +42,18 @@ export interface LinePack<E extends string> {
   cries?: readonly E[];
 }
 
+/** What makes a champion grunt (`effort`): the release of an ability, by its id (an EX by its own), or only its charged blow as it lands. */
+export type EffortTrigger = string | { ability: string; charged: true };
+
 export interface VoicePack extends LinePack<VoiceEvent> {
   champion: ChampionId;
+  /** Abilities whose hit on an enemy champion is the champion's own moment (`signature`), by id (an EX by its own). */
+  signature?: readonly string[];
+  /**
+   * Heavy blows that get a grunt of effort (`effort`): the release of an ability (its `abilityFire`, and a carry's
+   * throw), or with `charged`, only its charged blow as it lands (an empowered strike, a chain's finisher).
+   */
+  efforts?: readonly EffortTrigger[];
 }
 
 export const VOICE_PACKS: Partial<Record<ChampionId, VoicePack>> = {

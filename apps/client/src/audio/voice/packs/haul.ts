@@ -15,6 +15,10 @@ export const haulVoice: VoicePack = {
   // The barks are sped up to fit their moment.
   tempo: { ultimate: 1.1, companion: 1.1 },
   cries: ["ultimate"],
+  // The harpoon landing is his moment; the grunts are his heavy blows: the Gaff's hooking thrust, the harpoon thrown,
+  // the catch thrown off Heave-Ho. (The Anchor has its order, `companion`.)
+  signature: ["haul.harpoon", "haul.harpoon.ex"],
+  efforts: [{ ability: "haul.gaff", charged: true }, "haul.harpoon", "haul.harpoon.ex", "haul.heaveHo"],
   lines: {
     select: ["[shouting, gleeful] Fetch me the big hook!", "[roaring] The tide's coming in, lads!", "[booming laugh] Ha! Fresh catch!"],
     intro: ["[shouting, menacing] Come here, wee fish!", "[booming, laughing] Don't wriggle! It's worse if you wriggle!", "[roaring] Plenty of room in the hold!"],
@@ -27,5 +31,9 @@ export const haulVoice: VoicePack = {
     slam: ["[shouting, gleeful] Ran aground!", "[booming laugh] Mind your head!", "[roaring] Rocks ahead!"],
     companion: ["[shouting] Drop anchor!", "[shouting] Stand clear!", "[shouting] Look out below!"],
     lowHealth: ["[growling, defiant] I've seen worse storms!", "[roaring, defiant] Plenty of fat left!", "[furious growl] I've still got my hook!"],
+    signature: ["[roaring, gleeful] Fish on!", "[gleeful shout] Hooked!", "[shouting, gleeful] Come to papa!"],
+    // Wordless: the letters only tell the model how to sound.
+    hurt: ["[pained grunt] Oof!", "[angry roar of pain] Argh!", "[winded growl] Hngh!"],
+    effort: ["[heaving grunt] Hup!", "[straining growl] Hrrgh!", "[sharp exhale] Hah!"],
   },
 };

@@ -56,6 +56,15 @@ choose between them; and a line that is said every time its moment comes round i
   after it again. Accepted for texts that read as plain arrays; if hand-picked takes become precious, lines get ids.
 - The test voiceover is synthetic, and the generator's checks only keep measurable failures out. Whether a line is
   acted well, and whether Eliza is Pyra's voice at all, is the owner's call after hearing it in a fight.
-- Not built yet: a voice volume slider or a "voices off" setting (the `voice` bus is where it would go), subtitles
-  (`lineText` gives a line's words without its tags), wordless efforts (grunts on a hit), lines addressed to a
-  particular enemy champion.
+- Not built yet: subtitles (`lineText` gives a line's words without its tags), lines addressed to a particular enemy
+  champion.
+
+## Later additions
+
+- **The signature and the grunts.** `signature`: the hit of a champion's own ability on an enemy champion, named by
+  its pack (`VoicePack.signature`), read off the damage event's `abilityId` (a shot's hit reports its ability:
+  `HurtOptions.ability`, presentation only, determinism untouched). `hurt` and `effort` are wordless
+  (`VoiceRule.wordless`): a grunt at one heavy hit or a slam, and at a heavy blow let go (`VoicePack.efforts`). The
+  generator holds a wordless take to its length and start only.
+- **A cry and the arena.** A pack may name an event a cry (`cries`: one battle cry in several takes). An ultimate's cry
+  is heard by the whole arena at full volume (`VoiceRule.arena`).
