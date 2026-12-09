@@ -54,9 +54,10 @@ primary_region = "fra"
   port = 9091
   path = "/metrics"
 
-# A dedicated core (ADR 0061). A shared CPU runs 5 ms in every 80 at its baseline once its burst balance is spent (and
-# a machine woken from suspend starts with a few seconds of it): a 3v3 with bots wants more than that, and the loop
-# froze for most of every 80 ms. Billed by the second while it runs; it still suspends (suspend takes up to 2 GB).
+# Four shared vCPUs (ADR 0061). A shared CPU runs 5 ms in every 80 a vCPU at its baseline once its burst balance is
+# spent (and a machine woken from suspend starts with a few seconds of it): one vCPU's 6.25% is less than a 3v3 with
+# bots wants, and the loop froze for most of every 80 ms. Four give the machine 25% of a core to share. A dedicated
+# core (performance-1x) would be better still, but the organization is not allowed one (Fly's billing must lift it).
 [[vm]]
-  size = "performance-1x"
-  memory = "2048mb"
+  size = "shared-cpu-4x"
+  memory = "1024mb"

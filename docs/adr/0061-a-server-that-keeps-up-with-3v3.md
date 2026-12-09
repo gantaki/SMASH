@@ -27,8 +27,11 @@ player's prediction, and on a core of its own the 3v3 costs a few percent of it.
 
 ## Decision
 
-1. **The server runs on a dedicated core**: `performance-1x` with 2 GB (`fly.toml`), the most a machine can have and
-   still be suspended. It is billed by the second while it runs and still sleeps between games.
+1. **The server runs on four shared vCPUs**: `shared-cpu-4x` with 1 GB (`fly.toml`). The baseline quota is counted a
+   vCPU, so the machine has 25 % of a core where it had 6.25 %, and four times the burst balance. It is billed by the
+   second while it runs and still sleeps between games. A dedicated core (`performance-1x`, 2 GB, the most a machine
+   can have and still be suspended) was the first choice; Fly refused it: the organization is restricted from
+   performance machines until its billing team lifts that.
 2. **A prediction never runs a bot's mind.** The guest carries every champion but its own on with the command it last
    played, the bots as the other players (`GuestSession`), through `step(state, inputs, { botsPlayInputs: true })`: a
    bot given an input plays it. The bots' memory (`bots`) is no longer sent. Bots are drawn as the other players are:
@@ -44,7 +47,7 @@ player's prediction, and on a core of its own the 3v3 costs a few percent of it.
 ## Consequences
 
 - The 3v3 replay costs 41 ms a second of match where it cost 143 (the same measure), and a snapshot is 2.3 KB where it
-  was 3.9 KB. The server's tick costs the same, but on a core of its own it is a few percent of it.
+  was 3.9 KB. The server's tick costs the same, but now well inside its quota.
 - A bot in a prediction no longer turns or casts ahead of the snapshots; it can no longer be predicted exactly when
   the players' inputs are, either (the test that held that is replaced by one that holds the bots to their last
   command).

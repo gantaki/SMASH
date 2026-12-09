@@ -20,7 +20,7 @@ part of the client and the server lives. The rules that hold it together are the
 | Serialization | JSON, state deltas, fractions to four places | A binary codec is still open ([ADR 0061](adr/0061-a-server-that-keeps-up-with-3v3.md)). |
 | Audio | Web Audio API | Effects, music, voice lines, announcer ([ADR 0015](adr/0015-voice-lines.md), [ADR 0042](adr/0042-announcer.md)). |
 | Tests | **Vitest**, **Playwright** | Sim scenarios and unit tests; online e2e (`tests/e2e`); bot batches and the smoke run only on request. |
-| Hosting | **Vercel** (client), **Fly.io** (server) | Vercel deploys `main` and a preview per PR; Fly runs one machine in Frankfurt, on a dedicated core, that sleeps between games ([ADR 0050](adr/0050-signaling-relay-on-fly.md), [ADR 0061](adr/0061-a-server-that-keeps-up-with-3v3.md)). |
+| Hosting | **Vercel** (client), **Fly.io** (server) | Vercel deploys `main` and a preview per PR; Fly runs one machine in Frankfurt, on four shared vCPUs, that sleeps between games ([ADR 0050](adr/0050-signaling-relay-on-fly.md), [ADR 0061](adr/0061-a-server-that-keeps-up-with-3v3.md)). |
 | Desktop (later) | Tauri or Electron | Only if Steam becomes a goal. |
 
 ## Simulation core
