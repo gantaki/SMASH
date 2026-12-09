@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isChampionId } from "@smash/content";
 import { ANNOUNCER_EVENTS, ANNOUNCER_PACKS, ANNOUNCER_RULES, ANNOUNCER_VOICES, announcerFolder, announcerSounds } from "./announcer.ts";
-import { VOICE_EVENTS, VOICE_MIX, VOICE_RULES } from "./events.ts";
+import { VOICE_EVENTS, VOICE_MIX, VOICE_RULES, type VoiceEvent } from "./events.ts";
 import { VOICE_PACKS, lineKey, lineText, voiceSoundId, voiceSounds } from "./packs.ts";
 
 const ASSETS = join(import.meta.dirname, "../../../../../assets/voice");
@@ -43,7 +43,8 @@ describe("voice packs", () => {
           expect(lines.length, event).toBeGreaterThanOrEqual(VOICE_MIX.minLines);
           const said = lines.map(lineText);
           for (const text of said) expect(text, event).not.toBe("");
-          expect(new Set(said).size, event).toBe(said.length);
+          // A cry is the same words in every take; anything else is different words.
+          if (!pack.cries?.includes(event as VoiceEvent)) expect(new Set(said).size, event).toBe(said.length);
         }
       });
 

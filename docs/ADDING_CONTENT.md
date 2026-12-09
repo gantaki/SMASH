@@ -196,8 +196,12 @@ A line, a voiced event or a champion's voice ([ADR 0015](adr/0015-voice-lines.md
 
 - The texts are in `apps/client/src/audio/voice/packs/<championId>.ts`; `pnpm voice:gen` generates the recordings
   into `assets/voice/` (`assets/voice/README.md`).
+- A new champion's voice: its character, voice brief and lines are drafted in [`VOICE_SCRIPTS.md`](VOICE_SCRIPTS.md);
+  the pack names its `signature` (abilities whose hit is its own moment) and its `efforts` (heavy blows it grunts at),
+  and its voice is a row of "The voices we use" in `assets/voice/README.md`.
 - A new event: its id and rule in `audio/voice/events.ts`, its trigger in `audio/voice/matchCues.ts` (with a case in
-  `matchCues.test.ts`), its lines in the packs.
+  `matchCues.test.ts`), its lines in the packs. A sound and not words (a grunt) is `wordless`: the generator then
+  holds it to its length only.
 
 ### Translation
 

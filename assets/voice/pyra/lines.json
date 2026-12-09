@@ -50,31 +50,31 @@
       "pitch": 216
     },
     "ultimate_1": {
-      "text": "[low, excited, powerful] Take this!",
+      "text": "[fierce shout, low in the chest] TAKE THIS!!!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "tempo": 1.15,
       "seconds": 1.36,
-      "pitch": 205,
+      "pitch": 225,
       "heard": "Take this."
     },
     "ultimate_2": {
-      "text": "[low, excited, menacing] Burn it all!",
+      "text": "[short, furious shout, low in the chest] BURN!!!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "tempo": 1.15,
-      "seconds": 1.23,
-      "pitch": 182,
-      "heard": "Burn it all."
+      "seconds": 0.89,
+      "pitch": 276,
+      "heard": "Burn."
     },
     "ultimate_3": {
-      "text": "[low, excited, fierce] Rain fire!",
+      "text": "[short, fierce shout, low voice] ASHES!!!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "tempo": 1.15,
-      "seconds": 1.23,
-      "pitch": 219,
-      "heard": "Rain fire."
+      "seconds": 1.1,
+      "pitch": 296,
+      "heard": "Ashes."
     },
     "energyFull_1": {
       "text": "[eager] Oh, this one is going to hurt.",
@@ -246,6 +246,72 @@
       "seconds": 2.12,
       "pitch": 203,
       "heard": "Enjoy it while it lasts."
+    },
+    "signature_1": {
+      "text": "[low, amused] Warm enough?",
+      "voiceId": "4qGY1svUBZLI7l8Ei9WW",
+      "model": "eleven_v3",
+      "seconds": 1.62,
+      "pitch": 163,
+      "heard": "Warm enough?"
+    },
+    "signature_2": {
+      "text": "[low, mocking] Feel that?",
+      "voiceId": "4qGY1svUBZLI7l8Ei9WW",
+      "model": "eleven_v3",
+      "seconds": 1.72,
+      "pitch": 174,
+      "heard": "Feel that?"
+    },
+    "signature_3": {
+      "text": "[satisfied] Direct hit.",
+      "voiceId": "4qGY1svUBZLI7l8Ei9WW",
+      "model": "eleven_v3",
+      "seconds": 1.65,
+      "pitch": 182,
+      "heard": "Direct hit."
+    },
+    "hurt_1": {
+      "text": "[low, annoyed grunt] Hmph!",
+      "voiceId": "4qGY1svUBZLI7l8Ei9WW",
+      "model": "eleven_v3",
+      "seconds": 0.5,
+      "pitch": 235
+    },
+    "hurt_2": {
+      "text": "[low, pained hiss] Tch!",
+      "voiceId": "4qGY1svUBZLI7l8Ei9WW",
+      "model": "eleven_v3",
+      "seconds": 0.47,
+      "pitch": 0
+    },
+    "hurt_3": {
+      "text": "[low, pained] Ngh!",
+      "voiceId": "4qGY1svUBZLI7l8Ei9WW",
+      "model": "eleven_v3",
+      "seconds": 0.97,
+      "pitch": 232
+    },
+    "effort_1": {
+      "text": "[low, sharp exhale] Hah!",
+      "voiceId": "4qGY1svUBZLI7l8Ei9WW",
+      "model": "eleven_v3",
+      "seconds": 0.65,
+      "pitch": 390
+    },
+    "effort_2": {
+      "text": "[low, sharp effort] Hup!",
+      "voiceId": "4qGY1svUBZLI7l8Ei9WW",
+      "model": "eleven_v3",
+      "seconds": 0.5,
+      "pitch": 348
+    },
+    "effort_3": {
+      "text": "[low, short sharp breath] Hff!",
+      "voiceId": "4qGY1svUBZLI7l8Ei9WW",
+      "model": "eleven_v3",
+      "seconds": 0.65,
+      "pitch": 500
     }
   }
 }

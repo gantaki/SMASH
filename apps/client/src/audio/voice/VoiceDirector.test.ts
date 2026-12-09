@@ -100,12 +100,21 @@ describe("VoiceDirector", () => {
   it("only the player's own champion says a viewer's line, and another champion speaks quieter from where it stands", () => {
     const { director, played } = setup();
     expect(director.say(2, "pyra", "energyFull", { own: false })).toBe(false);
-    director.say(2, "pyra", "ultimate", { own: false, place: () => ({ volume: 0.5, pan: -0.4 }) });
+    director.say(2, "pyra", "death", { own: false, place: () => ({ volume: 0.5, pan: -0.4 }) });
     expect(played[0]!.opts.volume).toBeCloseTo(0.5 * VOICE_MIX.others);
     expect(played[0]!.opts.pan).toBe(-0.4);
-    director.say(1, "pyra", "ultimate");
+    director.say(1, "pyra", "death");
     expect(played[1]!.opts.volume).toBe(1);
     expect(played[1]!.opts.pan).toBeUndefined();
+  });
+
+  it("an ultimate's cry is heard by the whole arena as loud as the player's own line, from its side", () => {
+    expect(VOICE_RULES.ultimate.arena).toBe(true);
+    const { director, played } = setup();
+    // An enemy at the far end of the arena, off to the left.
+    director.say(2, "pyra", "ultimate", { own: false, place: () => ({ volume: 0.35, pan: -0.8 }) });
+    expect(played[0]!.opts.volume).toBe(1);
+    expect(played[0]!.opts.pan).toBe(-0.8);
   });
 
   it("hush silences one speaker: the line being said and the ones waiting", () => {

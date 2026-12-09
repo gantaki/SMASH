@@ -69,3 +69,6 @@ Landslide (`Ram.ts`), slabs and runes round Stoneskin (`Stoneskin.ts`), a crack 
 (`FaultLine.ts`), a scrape and dust behind the rolling Boulder (`Boulder.ts`; the rock turns over about its own middle, eases round on a
 bounce, squashes on a knock and settles upright when it stops, `Units.ts`), rings and runes for the Colosseum
 (`Colosseum.ts`).
+
+Voiceover: slow and unhurried, every line drawn out with pauses, never loud except the Colosseum, which he roars; in the
+voice Mossbeard (`audio/voice/packs/cairn.ts`; [`assets/voice/README.md`](../../assets/voice/README.md)).

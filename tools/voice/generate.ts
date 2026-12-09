@@ -12,7 +12,8 @@
 // Each take is post-processed like the sound effects (silence trimmed, and the breath the model trails off on; mean
 // level about -17 dB with the peak capped at -1 dB, short fades, mono 44.1 kHz MP3; sped up where the pack says so)
 // and then held to what can be measured:
-//   - it says its words: transcribed back (the model sometimes reads a delivery tag aloud or drops a word);
+//   - it says its words: transcribed back (the model sometimes reads a delivery tag aloud or drops a word); not a
+//     wordless line (a grunt: VoiceRule.wordless), whose letters only tell the model how to sound;
 //   - it is in the voice's register: median pitch under the pack's `tts.maxPitch` (a shouted take climbs out of it);
 //   - it fits its moment: no longer than the event's `maxSeconds`;
 //   - it starts at once: no breath or pause before the first word.
@@ -92,11 +93,13 @@ interface Source {
   pack: LinePack<string>;
   events: readonly string[];
   maxSeconds: (event: string) => number | undefined;
+  /** A sound, not words (VoiceRule.wordless): not held to its letters. */
+  wordless: (event: string) => boolean;
 }
 
 const SOURCES: Source[] = [
-  ...Object.values(VOICE_PACKS).map((pack): Source => ({ id: pack.champion, pack, events: VOICE_EVENTS, maxSeconds: (e) => VOICE_RULES[e as VoiceEvent].maxSeconds })),
-  ...ANNOUNCER_VOICES.map((voice): Source => ({ id: announcerFolder(voice), pack: ANNOUNCER_PACKS[voice], events: ANNOUNCER_EVENTS, maxSeconds: (e) => ANNOUNCER_RULES[e as AnnouncerEvent].maxSeconds })),
+  ...Object.values(VOICE_PACKS).map((pack): Source => ({ id: pack.champion, pack, events: VOICE_EVENTS, maxSeconds: (e) => VOICE_RULES[e as VoiceEvent].maxSeconds, wordless: (e) => VOICE_RULES[e as VoiceEvent].wordless === true })),
+  ...ANNOUNCER_VOICES.map((voice): Source => ({ id: announcerFolder(voice), pack: ANNOUNCER_PACKS[voice], events: ANNOUNCER_EVENTS, maxSeconds: (e) => ANNOUNCER_RULES[e as AnnouncerEvent].maxSeconds, wordless: () => false })),
 ];
 
 /** A source is asked for by its folder, or by the folder above it (`announcer`: every voice of the announcer). */
@@ -209,7 +212,7 @@ const words = (s: string): string =>
 let made = 0;
 const suspect: string[] = [];
 
-for (const { id, pack, events, maxSeconds: limit } of SOURCES) {
+for (const { id, pack, events, maxSeconds: limit, wordless } of SOURCES) {
   if (!asked(id)) continue;
   const dir = join(OUT, id);
   const sidecarPath = join(dir, "lines.json");
@@ -249,12 +252,15 @@ for (const { id, pack, events, maxSeconds: limit } of SOURCES) {
         const { pitch, lead } = measure(take);
         const record: LineRecord = { text: line, voiceId: pack.tts.voiceId, model: pack.tts.model, ...(tempo !== 1 ? { tempo } : {}), seconds: length, pitch };
         const wrong: string[] = [];
-        if (check) {
+        // A grunt is not held to its letters ("Oof!" only tells the model how to sound).
+        const sound = wordless(event);
+        if (check && !sound) {
           record.heard = transcribe(take, tmp);
           if (words(record.heard) !== words(lineText(line))) wrong.push(`heard "${record.heard}"`);
         }
         let over = 0;
-        if (pack.tts.maxPitch !== undefined) {
+        // A grunt is not held to the register: breath in it reads as a high pitch, or as none.
+        if (pack.tts.maxPitch !== undefined && !sound) {
           // A take with nothing voiced in it (a whisper) cannot be held to the register: not passed unheard.
           if (pitch === 0) wrong.push("no pitch could be measured");
           else if (pitch > pack.tts.maxPitch) {

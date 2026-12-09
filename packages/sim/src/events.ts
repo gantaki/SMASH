@@ -83,6 +83,8 @@ export type SimEvent =
        */
       fromX?: number;
       fromZ?: number;
+      /** The ability whose hit it was, where the hit knows it (a shot: HurtOptions.ability). For presentation (a voice line). */
+      abilityId?: string;
     }
   | { t: "meleeHit"; source: number; target: number; abilityId: string; empowered: boolean }
   /** A status was put on (or a stronger / longer one replaced it). `source`: champion credited with it, or -1. */

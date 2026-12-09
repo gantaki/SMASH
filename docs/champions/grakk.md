@@ -47,3 +47,6 @@ flat. Spine: the Cleave's slash and hit, the axe's throw and hit, the Leap's lan
 the Hound's bite and pin, the Whirlwind's loop, tick and end. In code (`render/vfx/grakk/`): a crescent on the floor and
 gold dripping from his hand while empowered, a streak of air behind the axe and the Hooked Axe's chain, a wall of air
 over Shield Bash, a ward of gold plates for Counter, and a low wall of wind round the Whirlwind.
+
+Voiceover: a grinning shield-line sergeant, loud and alive, his Whirlwind screamed, in the voice George
+(`audio/voice/packs/grakk.ts`; [`assets/voice/README.md`](../../assets/voice/README.md)).
