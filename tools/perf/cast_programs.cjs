@@ -26,7 +26,11 @@ const url = process.argv[3] ?? "http://localhost:5173/";
   // After the loading screen before the fight (ui/MatchLoading.tsx) and the countdown.
   await pg.waitForFunction(() => window.__smash?.state?.phase === "fight", null, { timeout: 120000 });
   for (const k of ["Digit6", "Digit1", "Digit2"]) { await pg.keyboard.press(k); await pg.waitForTimeout(200); }
-  // The warm-up compiles in the background: wait for the count to settle.
+  // The loading screen's prepare() runs to its end (GameView.prepared). The fight can start before it is done (the
+  // loading screen's maximum, which a software renderer reaches): what it compiles after that is not a cast's.
+  await pg.waitForFunction(() => window.__smash.view.prepared, null, { timeout: 300000, polling: 500 });
+  // Then whatever compiles in the background after it (a view of the title screen's arena warm-up still finishing):
+  // wait for the count to settle.
   let prev = -1;
   for (let i = 0; i < 60; i++) { const n = await pg.evaluate(() => window.__smash.view.renderer.info.programs.length); if (n === prev) break; prev = n; await pg.waitForTimeout(2000); }
   console.log(`${champ}: ${prev} programs after the warm-up`);

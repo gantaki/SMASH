@@ -37,7 +37,9 @@ What the game does about it, and what you must keep true:
 
 **Check:** in the training range, cast every ability twice and read `window.__smash.view.renderer.info.programs.length`
 before and after each cast: it must not change. `node tools/perf/cast_programs.cjs <Champion>` (with the dev client
-running) casts every button twice and reports what compiled or was dropped; it must end with OK.
+running) casts every button twice and reports what compiled or was dropped; it must end with OK. It starts casting
+only once the loading screen's `prepare()` has run to its end (`GameView.prepared`): on a slow renderer the fight starts
+at the loading screen's maximum with the warm-up unfinished, and what compiles after that is the warm-up's, not a cast's.
 
 ## 2. Effects
 

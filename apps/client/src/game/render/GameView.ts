@@ -175,6 +175,11 @@ export class GameView {
   private readonly stageTone: ArenaLook["tone"];
   /** The scene's hidden objects are to be warmed after the next frame (warmHidden). */
   private hiddenWarm = true;
+  /**
+   * prepare() has run to its end. The fight can start before (the loading screen's maximum, Game.load): the check of
+   * the warm-up (tools/perf/cast_programs.cjs) waits for this, not for the fight.
+   */
+  prepared = false;
   /** The scene's programs are compiled: no frame is drawn before (the first would compile them all at once). */
   private sceneCompiled = false;
   /** Shader compiles started for this match (the warm-ups): the loading screen before a fight waits for them all. */
@@ -447,6 +452,14 @@ export class GameView {
     // The whole scene once more, with everything in: every program and every texture the fight starts with.
     this.hiddenWarm = false;
     await warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms, { alive: this.alive });
+    // Frenzy's passes drawn once over the frame (FrenzySight.ts): their programs, and the red one for every champion's
+    // model, compiled now and not on the frame it is cast. Before the void's: a handful of programs that a fight can
+    // need before its sudden death, and the void's warm-up is the longest step, the one the loading screen's maximum
+    // cuts short on a slow machine (what is left then finishes in the fight).
+    if (this.drawn) {
+      this.frenzy.warm(this.renderer, this.camera, [...this.champs.values(), ...this.doubles.values()]);
+      keepPrograms(this.renderer, this.keptPrograms);
+    }
     // Sudden death's void switches every toon program to its variant that cuts (zone.ts): the whole scene's and the
     // effects' compiled now as well, so that switch compiles nothing.
     const under = inVoid(true);
@@ -454,15 +467,10 @@ export class GameView {
     if (this.warm) voided.push(compileInSlices(this.renderer, this.warm, this.camera, this.scene, this.keptPrograms, { under, alive: this.alive }).catch((e: unknown) => console.warn("[void warm-up]", e)));
     await Promise.all(voided);
     if (this.disposed) return;
-    // Frenzy's passes drawn once over the frame (FrenzySight.ts): their programs, and the red one for every champion's
-    // model, compiled now and not on the frame it is cast.
-    if (this.drawn) {
-      this.frenzy.warm(this.renderer, this.camera, [...this.champs.values(), ...this.doubles.values()]);
-      keepPrograms(this.renderer, this.keptPrograms);
-    }
     // Every program checked and its uniforms looked up now, not on the frame that first draws with it (vfx/warm.ts).
     finishPrograms(this.renderer);
     await this.nextFrames(1);
+    this.prepared = true;
     tick();
   }
 
