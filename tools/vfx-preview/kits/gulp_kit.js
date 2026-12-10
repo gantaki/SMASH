@@ -39,6 +39,12 @@ void main(){ vec3 N=normalize(vN), Vv=normalize(vV); float f=1.0-abs(dot(N,Vv));
   vec2 sq=vec2(atan(vO.z,vO.x)*1.6,vO.y*2.4); c=mix(c,mix(uSpec,uRim,0.25),specks(sq,uSeed)*uSpeck*(1.0-f));
   c=mix(c,uSpec,clamp(sp,0.0,1.0)); c=mix(c,uSpec,pow(f,5.0)*0.3*uTrans);
   float a=(mix(0.9,mix(0.12+0.4*uThick,0.92,pow(f,1.5)),uTrans)+sp)*uA;
+  // Not flat: clouds of denser jelly drifting slowly through it, and pale veins where it folds (fixed to the shell,
+  // moving slowly: nothing flickers).
+  float cl=smoothstep(0.42,0.7,fbm(vO*2.3+vec3(uSeed,uTime*0.22,uSeed*0.5)));
+  float vein=smoothstep(0.07,0.0,abs(fbm(vO*2.6+vec3(uSeed+3.0,-uTime*0.18,1.0))-0.5))*(1.0-f*0.6);
+  c=mix(c,uShade,cl*0.5); c=mix(c,uRim,cl*cl*0.2); c=mix(c,mix(uBody,uSpec,0.6),vein*0.35);
+  a+=(cl*0.22+vein*0.1)*uA;
   c=mix(c,uBody,uPlain); a=mix(a,(0.24+0.2*uThick)*uA,uPlain); // the Tadpole's bubble in the game: flat, 24%
   gl_FragColor=vec4(c,clamp(a,0.0,1.0));
   ${END}`;
@@ -130,7 +136,8 @@ function jelly(e) {
   e.jreset = () => { for (const m of [...e.shellMeshes, ...e.crowns, e.bog, e.circleTel, e.coneTel, e.bigTongue]) give(m); };
 
   // The size of a shell round a figure: the squat toad, or a standing champion.
-  const fitOf = (fig) => (fig === K.hero ? { r: 0.85, h: 0.8, y: 0.66 } : { r: 0.62, h: 1.08, y: 1.0 });
+  // Round, never an oval (the owner's call): a sphere that holds the whole body.
+  const fitOf = (fig) => (fig === K.hero ? { r: 0.9, h: 0.9, y: 0.62 } : { r: 1.02, h: 1.02, y: 0.95 });
   // A shell closed round `fig` for `life` s: it springs open, quivers, takes dents; at its end it melts down the body
   // (end "melt": onEnd fires as the last of it sinks in) or bursts into drops (end "burst").
   e.shell = (fig, life, { end = "melt", thick = 0, grow = 1, onEnd, delay = 0 } = {}) => {
@@ -138,14 +145,14 @@ function jelly(e) {
     const mesh = takeFrom(e.shellMeshes); if (!mesh) return h;
     mesh.visible = false;
     const u = mesh.material.uniforms; u.uSeed.value = rand(0, 40); u.uThick.value = thick;
-    const MELT = 0.35;
+    const MELT = 0.22;
     h.dent = (dir, drain = 0.12, k = 1) => { const loc = dir.clone().negate().normalize(); u.uDent.value.copy(loc); u.uDentK.value = k; h.size = Math.max(0.6, h.size - drain); };
     e.live(life, (k, age, dt) => {
       mesh.visible = true;
       const f = fitOf(fig), sc = fig.scale.x / (fig === K.hero ? SQUAT[0] : 1);
-      const open = 1 - Math.exp(-age * 9) * Math.cos(age * 17), left = life - age;
+      const open = 1 - Math.exp(-age * 18) * Math.cos(age * 24), left = life - age;
       const melt = end === "melt" ? clamp01(1 - left / MELT) : 0;
-      u.uDentK.value = Math.max(0, u.uDentK.value - dt * 3.5);
+      u.uDentK.value = Math.max(0, u.uDentK.value - dt * 7);
       const s = open * h.size * grow * sc;
       mesh.position.set(fig.position.x, fig.position.y + f.y * sc * (1 - 0.55 * melt), fig.position.z);
       mesh.scale.set(f.r * s * (1 + 0.15 * melt), f.h * s * (1 - 0.7 * melt), f.r * s * (1 + 0.15 * melt));
@@ -167,8 +174,8 @@ function jelly(e) {
     const u = m.material.uniforms; u.uSeed.value = rand(0, 40); m.position.set(p.x, 0, p.z); m.rotation.y = rand(0, TAU);
     let thrown = false;
     e.live(life, (k) => {
-      const r = 0.45 + (R - 0.45) * easeOut(Math.min(1, k / 0.55)) ** 0.8, up = easeOut(Math.min(1, k / 0.3)) * (1 - smooth01((k - 0.4) / 0.6));
-      m.scale.set(r, Math.max(0.01, h * up), r); u.uBreak.value = smooth01((k - 0.3) / 0.7) * 0.95; u.uA.value = Math.min(1, k * 12) * tail(k, 0.5);
+      const r = 0.45 + (R - 0.45) * easeOut(Math.min(1, k / 0.5)) ** 0.8, up = easeOut(Math.min(1, k / 0.28)) * (1 - smooth01((k - 0.3) / 0.45));
+      m.scale.set(r, Math.max(0.01, h * up), r); u.uBreak.value = smooth01((k - 0.25) / 0.5) * 0.95; u.uA.value = Math.min(1, k * 12) * tail(k, 0.5);
       if (!thrown && k > 0.3) { thrown = true;
         for (let i = 0; i < drops; i++) { const a = rand(0, TAU), at = V(p.x + Math.cos(a) * r, h * 0.8, p.z + Math.sin(a) * r);
           e.fling(e.GOO, at, V(Math.cos(a) * rand(1.5, 3), rand(1, 2.5), Math.sin(a) * rand(1.5, 3)), rand(0.05, 0.09)); } }
@@ -188,9 +195,9 @@ function jelly(e) {
     e.live(dur, (k, age, dt) => { p.copy(a).lerp(to.clone().setY(0.9), k); p.y += Math.sin(Math.PI * k) * apex;
       e.GOO.bb(p, 0.95, 1, seed, 1); if (Math.random() < 0.4) e.fling(e.GOO, p, V(rand(-0.5, 0.5), -1, rand(-0.5, 0.5)), 0.06); }, 0, () => {
       fig.visible = true; fig.position.set(to.x, 0, to.z); fig.scale.setScalar(1);
-      e.live(0.25, (k) => { const s = 1 - Math.exp(-k * 7) * Math.cos(k * 14) * 0.5; fig.scale.set(1 / Math.max(0.6, s), s, 1 / Math.max(0.6, s)); }, 0, () => fig.scale.setScalar(1));
+      e.live(0.16, (k) => { const s = 1 - Math.exp(-k * 7) * Math.cos(k * 14) * 0.5; fig.scale.set(1 / Math.max(0.6, s), s, 1 / Math.max(0.6, s)); }, 0, () => fig.scale.setScalar(1));
       // The glob bursts off the body as it lands: a small crown, drops that are gone at the floor.
-      e.crown(to, 0.9, 0.35, { h: 0.7, drops: 8 });
+      e.crown(to, 0.9, 0.24, { h: 0.7, drops: 8 });
       if (shield) e.shell(fig, shield);
       if (kb) { K.pushDir(kb, GULP.kb - 2, 0.15); K.hop(0.15); }
     });
@@ -238,8 +245,8 @@ function flop(e, to, { ex = false, riders = [] } = {}) {
     drip += dt; if (drip > 0.09) { drip = 0; e.fling(e.GOO, K.hero.position.clone().setY(K.hero.position.y + 0.25), V(rand(-0.4, 0.4), -1.5, rand(-0.4, 0.4)), rand(0.05, 0.08)); }
   }, 0, () => {
     K.hero.position.copy(to).setY(0);
-    e.live(0.3, (k) => { const s = 1 - Math.exp(-k * 6) * Math.cos(k * 16) * 0.35; K.hero.scale.set(SQUAT[0] / Math.sqrt(s), SQUAT[1] * s, SQUAT[2] / Math.sqrt(s)); }, 0, () => squat());
-    e.crown(to, FLOP.r, 0.5, { h: 1.0, drops: 18 });
+    e.live(0.18, (k) => { const s = 1 - Math.exp(-k * 6) * Math.cos(k * 16) * 0.35; K.hero.scale.set(SQUAT[0] / Math.sqrt(s), SQUAT[1] * s, SQUAT[2] / Math.sqrt(s)); }, 0, () => squat());
+    e.crown(to, FLOP.r, 0.34, { h: 1.0, drops: 18 });
     e.flecks(to.clone().setY(0.5), 10, { spd: [3, 5], up: [0.8, 1.6], size: [0.06, 0.1] });
     const f = K.foe.position;
     if (K.foe.visible && Math.hypot(f.x - to.x, f.z - to.z) <= FLOP.r + 0.5) { K.push(to, FLOP.kb, FLOP.kbDur); K.hop(0.15);
@@ -298,7 +305,7 @@ T.save = scene({
         if (k >= 1) { ally.visible = false; ally.scale.setScalar(1); e.tg = null; e.ring(m, 0.15, 0.55, 0.18, { w: 0.04, a: 0.4 }); } }
       if (e.tg) { setStrip(e.tongue, m, g.tip, { w: 0.2, taper: 0.4, wave: g.phase === "out" ? 0.04 : 0, ph: g.t * 30 }); e.TNG.bb(g.tip, 0.26, 1, 1.3, 0.25); }
     }
-    const aim = V(4.1, 0, 1.6);
+    const aim = V(3.6, 0, -0.2);
     if (ev(2.0)) { K.face(K.hero, aim); e.live(SPITOUT.cast, (k) => { e.GOO.bb(e.mouth().addScaledVector(e.fwd(), 0.15 * k), 0.15 + 0.6 * easeOut(k), Math.min(1, k * 5), 3.3, 1); }, 0, () => {
       e.spitFig(ally, K.hero.position.clone().addScaledVector(K.dirTo(K.hero.position, aim), SPITOUT.ally), SPITOUT.allyDur, { apex: 1.3, shield: SPITOUT.shield }); }); }
   },
@@ -483,5 +490,5 @@ T.tadGame = scene({
 // Into his kit: his chosen take first, then a take per button, then the takes not chosen.
 const kit = K.kits.gulp, old = kit.takes;
 kit.takes = { goo: old.goo, ...T, bubbles: old.bubbles, pond: old.pond };
-kit.note = "Третий проход (10 декабря 2026): Головастик в игре выглядит лучше — весь кит показан в его виде. Стиль «Головастик» + оттенок «Пузырь Головастика»: всё, что он плюёт, — плоская бледно-голубая масса (#aeeaff, цвет Головастика), видная насквозь, без света и блика, как пузырь Головастика в игре; щиты, которые он даёт, — тот же пузырь (24%) вокруг тела; язык — плоский розовый. Последняя вкладка — сам Головастик как в игре, для сравнения. Переключатели под сценой по-прежнему меняют весь кит: «Кобальт» + «Желе» — прошлый вариант. На полу при приземлениях ничего не остаётся; Big Gulp — огромный извивающийся язык, обвивает каждого в конусе. Вкладки: основной цикл (Spitball, Tongue, Open Wide), Belly Flop и Hitchhiker, Spit Out (союзник через Tongue), Bog, Big Gulp, Tadpole (как в игре). Телеграфы игры нарисованы для контекста. B «Пузыри» и C «Пруд» оставлены для сравнения.";
+kit.note = "Четвёртый проход (10 декабря 2026): вернули «Кобальт» + «Желе». Волны оседают быстрее: венец приземления поднимается и опадает за 0,34 с (у выплюнутого союзника 0,24 с), оболочка-щит раскрывается без долгого раскачивания, вмятины от ударов выпрямляются вдвое быстрее, стекание в конце короче, кольцо лечения быстрее, отскок тела при приземлении короче. Щиты круглые — шар вокруг всего тела, а не овал; внутри щита шум: облака более плотного желе медленно плывут, светлые прожилки там, где оно складывается — щит больше не плоский и не однородный. На полу при приземлениях ничего не остаётся; Big Gulp — огромный извивающийся язык. Вкладки: основной цикл (Spitball, Tongue, Open Wide), Belly Flop и Hitchhiker, Spit Out (союзник через Tongue), Bog, Big Gulp, Tadpole (как в игре). Стиль «Головастик» остался в переключателях. Телеграфы игры нарисованы для контекста. B «Пузыри» и C «Пруд» оставлены для сравнения.";
 })();

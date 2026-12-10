@@ -52,10 +52,10 @@ const STYLES = {
   // As the Tadpole's bubble is drawn in the game: flat, unlit, see-through, no highlight (plain: 1 in every shader).
   tadpole: { name: "Головастик", trans: 0, glossP: 10, glossK: 0, speck: 0, yolk: 0, wob: 0.35, wobF: 0.8, strand: 0.8, splat: 0.6, drip: 0.8, plain: 1 },
 };
-const LOOK = { tint: "bubble", style: "tadpole", cycle: false, near: false };
+const LOOK = { tint: "cobalt", style: "jelly", cycle: false, near: false };
 // Take A's cameras: the usual one, and a close one on the enemy, where the spit lands and sticks.
 const CAM_A = { pos: [6.4, 4.8, 6.4], look: [-0.4, 0.5, 0.5] }, CAM_NEAR = { pos: [2.9, 2.1, -0.4], look: [0.2, 1.0, -3.0] };
-try { const v = JSON.parse(localStorage.getItem("gulp.look3") || "{}"); if (TINTS[v.tint]) LOOK.tint = v.tint; if (STYLES[v.style]) LOOK.style = v.style; } catch {}
+try { const v = JSON.parse(localStorage.getItem("gulp.look4") || "{}"); if (TINTS[v.tint]) LOOK.tint = v.tint; if (STYLES[v.style]) LOOK.style = v.style; } catch {}
 const ST = () => STYLES[LOOK.style];
 // The uniforms every material of the spit shares: setting them changes every glob, blot and string at once.
 // uPlain is one uniform for every material (the Tadpole's flat look is a switch of the whole kit at once).
@@ -67,7 +67,7 @@ function applyLook() {
   GOO_U.uBody.value.set(t.body); GOO_U.uShade.value.set(t.shade); GOO_U.uRim.value.set(t.rim); GOO_U.uSpec.value.set(t.spec); GOO_U.uYolkCol.value.set(t.yolk);
   for (const k of ["trans", "glossP", "glossK", "speck", "yolk", "wob", "wobF"]) GOO_U["u" + k[0].toUpperCase() + k.slice(1)].value = o[k];
   GOO_U.uFlat.value = o.flat ?? 0; PLAIN.value = o.plain ?? 0;
-  try { localStorage.setItem("gulp.look3", JSON.stringify({ tint: LOOK.tint, style: LOOK.style })); } catch {}
+  try { localStorage.setItem("gulp.look4", JSON.stringify({ tint: LOOK.tint, style: LOOK.style })); } catch {}
 }
 applyLook();
 const TONGUE = { body: "#ff8fa3", shade: "#c24763", rim: "#7a1f36", spec: "#fff0f2" };
@@ -319,7 +319,7 @@ function engine(style) {
     for (let i = 0; i < 3 + Math.round(size * 8); i++) { const v = V(rand(-1, 1), rand(-0.2, 1), rand(-1, 1)).normalize().multiplyScalar(rand(1.5, 3) * (0.5 + size * 2)); e.fling(e.GOO, p, v, Math.max(0.025, size * 0.16), { life: 0.35, wob: 0, grav: 6 }); } };
   // Heal motes rising round a body.
   // His heal: a soft ring of his light opening on the floor round him, motes rising.
-  e.healRing = (fig) => { K.wave(fig.position.x, fig.position.z, 0.5, 1.25, 0.45, 0.12, 0.65); };
+  e.healRing = (fig) => { K.wave(fig.position.x, fig.position.z, 0.5, 1.25, 0.3, 0.12, 0.65); };
   e.healMotes = (fig, n = 14) => { for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = rand(0.5, 0.9), p = fig.position;
     K.P.emit(p.x + Math.cos(a) * r, rand(0.3, 1.2), p.z + Math.sin(a) * r, { col: RGB.hot, col2: RGB.main, size: 0.16, life: 0.7, vy: rand(1.2, 2.2), drag: 1.5 }); } };
 
