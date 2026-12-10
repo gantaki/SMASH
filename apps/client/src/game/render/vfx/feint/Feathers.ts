@@ -72,9 +72,9 @@ const GATHER_PACE = [1.0, 0.86, 1.12, 0.93, 1.06, 0.82, 1.17];
 const WOBBLE = { surge: 0.4, drift: 0.2, bob: 0.14, tip: 0.7, roll: 2.5 };
 /**
  * Lure's wind-up: hearts drawn in to the hand (how many, times in over the wind-up, from how far (m), how far round
- * (turns), their size (m)), a pink halo round the hand (m) and its motes (a frame, size m).
+ * (turns), their size (m)), a pink halo round the hand (m) and its motes (a second, size m).
  */
-const LURE_CAST = { hearts: 6, laps: 1.1, from: 1.2, turns: 0.45, size: 0.36, halo: 1.3, motes: 3, moteSize: 0.13 };
+const LURE_CAST = { hearts: 6, laps: 1.1, from: 1.2, turns: 0.45, size: 0.36, halo: 1.3, motes: 180, moteSize: 0.13 };
 /** The hearts drawn at most by wind-ups in one frame (her, a double and a hall of copies). */
 const MAX_CAST_HEARTS = 48;
 /** Pincer's shove: its shock ring (m, s, width, alpha), its skid (m long, alpha, s), how long a target counts as shoved (s). */
@@ -223,7 +223,9 @@ export class Feathers {
       this.castHearts.put(_e.set(hand.x + Math.sin(th) * r, hand.y + y, hand.z + Math.cos(th) * r), L.size * (0.55 + 0.45 * w), a, 0.35 * Math.sin(t * 8 + i * 1.3));
     }
     if (dt <= 0) return;
-    for (let n = 0; n < L.motes; n++) {
+    // As many a second at any frame rate.
+    const count = Math.floor(L.motes * dt + Math.random());
+    for (let n = 0; n < count; n++) {
       const o = V(rand(-1, 1), rand(-0.6, 1), rand(-1, 1)).normalize().multiplyScalar(rand(0.6, 1.1));
       const v = o.clone().multiplyScalar(-1 / 0.24);
       const s = v.length();

@@ -496,8 +496,10 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
 - **Phalena** (`hush/`, foxfire, moth dust and ash): Mothdust, Lullaby's pool, Flit's ray-marched cloud (at both
   ends), Moonpollen's hanging cloud (the same volume, low, over a pool of light), Wingbeat's wind (ash billows and pale
   motes swept round her for as long as it blows), Eyespots (shelved), the Lantern Moth's cone, Vigil's wings of light.
-- **Jana** (`feint/`, feathers and tricks of the eye): a drawn feather in a violet halo, mirror glints and panes. Her
-  doubles throw and pop the same, so nothing in an effect tells the real one.
+- **Jana** (`feint/`, feathers and tricks of the eye): a drawn feather in a violet halo, mirror glints and panes;
+  feathers whirling in to the hand through Pincer's wind-up and hearts through Lure's; an upright diamond in front of
+  a hit; BoneGyre enhancers over all of it (§10). Her doubles throw and pop the same, so nothing in an effect tells the
+  real one.
 - **Rosmar** (`haul/`, seawater, chain and iron on stone): the Gaff's soft straight smear (no cone), its hit's blink and streaks, and its hook's jet,
   bright hit and wet drag; the Harpoon's chain and catch; Belly Slide's wet streak; Blubber's drips; Tangle's bola
   (iron weights on a hemp line, coiled round the legs while grounded); the Anchor whirled on the chain, its groove,
@@ -553,6 +555,39 @@ the motion needs a trace, make it a near-transparent ribbon (or a floor strip) w
 pinned to the ground or the path travelled and scrolling slowly, the alpha low (0.1–0.3 at its head), fading softly to
 nothing along its length and over its life. Never a stretched glow sprite.
 
+A strip of light on the floor (a skid, a scorch drawn out) has no hard edge anywhere: never `discard` where its alpha is
+still above zero. It fades in from nothing over its first fifth, out at its tip, and to nothing at its sides; thin
+(Pincer's skid is a few centimetres to each side of its middle), ragged by noise along its edges, not by its width.
+
+### What marks a hit stands at the hit
+
+A shape that marks where a shot struck (Jana's diamond) is drawn upright at the point of the hit, facing the camera
+and pushed some way toward the eye (`standDiamond` in `feint/parts.ts`: a quad turned in its vertex shader by the
+view's right and up, its centre moved `uPush` m toward `cameraPosition`), so it reads in front of whoever was hit. On
+the floor under them it hides under the figure and reads as a shadow. It is additive, has no dark pass, and is about
+as tall as the figure's chest to its knees, no taller. What belongs to the ground (a shock ring, a skid along a shove)
+stays on the floor.
+
+### A wind-up that gathers
+
+What is drawn in to the hand through a wind-up (Pincer's feathers, Lure's hearts, `feint/Feathers.ts`) is placed from
+the wind-up's progress `k` alone, every frame: no particles to keep, nothing left behind when it is cut short, and a
+double's wind-up drawn exactly as hers. Each element runs `t = frac(k · laps · pace + i / n)`, fading in from `t = 0`
+and out as it reaches the hand. What made it read as a whirl and not a row of straight lines:
+
+- a spiral round the hand, the radius closing as `(1 − t)^1.1`, the angle turning faster as it nears (`t^1.6`, as in a
+  whirlpool), a funnel in height too (some below the hand, some above);
+- one pace per element, so they do not come in together, and the whole slow enough to be seen: Pincer's make one turn
+  over the whole wind-up;
+- sway off the spiral that dies out at the hand: surging ahead and lagging round it, drifting out and in, bobbing;
+- a feather pointed along its own path (the next point minus this one, from the same function), tipped off it, and
+  turning over (its width times `|cos roll|`), as a feather in a draught does;
+- afterimages: two or three faint halos back along the way it came, from the same function at earlier `t`, so the
+  curve shows in a still frame.
+
+Motes beside them are emitted by the second (`rate · dt`, the remainder by chance), never one a frame, or they double
+at a high frame rate.
+
 ### Shaders
 
 - `THREE.ShaderMaterial`, not tone-mapped (no tone-mapping chunk); every fragment shader ends with
@@ -598,6 +633,13 @@ publishing; its README says how.
     // A held effect lives on the sim: wait on `state.tick`, not on the clock (60 ticks a second).
     ```
 
+  - *Step the clock.* To grab the frames of a real cast, install Playwright's clock before the page loads
+    (`page.clock.install()`), and once the fight is ready `page.clock.pauseAt(…)` it and step it a frame at a time with
+    `page.clock.runFor(16)`, a screenshot where you want one. Sim, effects and particles all move on it.
+  - *Look at the code half alone.* In a hybrid, mute Spine (`view.spine.play = () => false`) to judge what the code
+    draws; a Spine flash over it hides whether the code is right.
+  - *Know the range's own glows.* In the training range, giving a champion energy (`a.energy = 100`) raises the gold
+    column of `EnergyPillar.ts` round them: a glow that is not the effect's. Give energy only to cast what needs it.
   - *Every direction.* An effect that has a direction (a wall, a jump) is looked at across the screen, along it and
     at a slant: a flat shape that reads one way can vanish edge-on another.
 - Zoom into a screenshot of the effect's edges before calling it done: grain and bands show there first.
