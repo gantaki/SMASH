@@ -522,7 +522,17 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   hopping to the circle; whoever it turns is drawn as a hopping green paper frog until he is himself again. The
   Crane's gates, a standing hoop over each ring, the two facing each other, a rim of darts running round with motes of
   light. Fold Over, a pleated page turned over the crease, lit as an ultimate, carrying who it takes out of sight.
-- **Chanchu, Atrax**: no effects of their own yet; the view's plain rings, discs and particles.
+- **Chanchu** (`gulp/`, his spit: a translucent cobalt jelly lit as a body, «Кобальт» + «Желе» in
+  `tools/vfx-preview/kits/gulp.js` and `gulp_kit.js`; his tongue the one warm accent): every button but the Tadpole,
+  which keeps its look. The Spitball, a glob let go on a string of spit, stretched in flight, dripping, sticking to a
+  body and sliding down. The Tongue drawn from his mouth to its tip (`flight` and `chain`: no core, no thread), sticking
+  with strings of spit as it pulls. What he swallows goes in as a glob; a friend he spits flies out in one (the
+  `presence` hook) and lands in a small crown of spit; shots he spits back are his globs (the `head` hook). Open Wide
+  draws air and spit in from its arc. Belly Flop's landing throws up a crown of jelly, torn into drops gone at the floor:
+  nothing lies where he lands. The Bog, his jelly over pale mud with an irregular edge, a foe stuck in it by strings to
+  the floor. Big Gulp, a huge tongue lashing out writhing, a coil round everyone in the cone, reeled in; a thick shell
+  round him while he holds them. Every shield he gives is a round marbled shell of his jelly (the `shell` hook).
+- **Atrax**: no effects of his own yet; the view's plain rings, discs and particles.
 - **The arenas' portal pairs** (`Portal.ts`, built by `Lab.ts` with its layout's set): Омут, standing, the take
   approved in `tools/vfx-preview/kits/portal.js`. An oval over the sim's ring facing the camera (turned with the view
   for team 1), a dark well under a spiral of the pair's light, specks drawn into it, a spill on the floor; a passage

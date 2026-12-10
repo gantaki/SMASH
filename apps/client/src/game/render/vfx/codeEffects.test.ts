@@ -19,8 +19,9 @@ function makes(a: Ability, hook: CodeHook): boolean {
       return a.kind === "nova" && !!a.self?.some((s) => s.id === "shield");
     case "guard":
       return a.kind === "buff" && a.status.some((s) => s.id === "guard");
+    // A buff's shield, or every shield a champion gives (Big Gulp's allies', with his other shields).
     case "shell":
-      return a.kind === "buff" && a.status.some((s) => s.id === "shield");
+      return (a.kind === "buff" && a.status.some((s) => s.id === "shield")) || (a.kind === "gulp" && a.allyRelease.some((s) => s.id === "shield"));
     case "smash":
       return a.kind === "smash";
     case "wall":
@@ -35,9 +36,9 @@ function makes(a: Ability, hook: CodeHook): boolean {
       return a.kind === "ring";
     case "kit":
       return true;
-    // A line to draw: a hook's or a tether's.
+    // A line to draw: a hook's, a tether's, a tongue's (thrown as a hook).
     case "chain":
-      return a.kind === "projectile" && (!!a.hook || !!a.tether);
+      return a.kind === "projectile" && (!!a.hook || !!a.tether || !!a.tongue);
     case "companion":
     case "roll":
       return false;

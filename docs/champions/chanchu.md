@@ -122,5 +122,12 @@ the floor between steps; a slow breathing idle, the flinch,
 a spit thrown from the chest (Spitball, Spit Out), the tongue lashed out with a lunge of the head, a crouch and spring
 for Belly Flop, a wide-armed stance held while the maw is open, a stamp for the Bog, a beckon for the Tadpole, and the
 lunge and shut of a Big Gulp. His back lost most of the black blotches in Tripo: plain cobalt with faint smudges.
-Where the thumb was cut free of the belly a few tiny holes show up close. No code or Spine effects of his own, shared
-sounds, no voice.
+Where the thumb was cut free of the belly a few tiny holes show up close. Shared sounds, no voice.
+
+Effects in code (`apps/client/src/game/render/vfx/gulp/`, approved in `tools/vfx-preview/kits/gulp.js` and
+`gulp_kit.js`): everything he does is his spit, a translucent cobalt jelly lit as a body with small bubbles caught in
+it, that strings, sticks to a body and slides down; his tongue is pink flesh. Nothing lies on the floor where a body
+lands: a landing throws up a crown of jelly whose drops are gone at the floor (only the Spitball's drips and splashes
+leave small blots that dry). The shields he gives are round shells of his jelly, marbled, dented where a hit lands,
+melting at their end. Big Gulp is a huge writhing tongue that coils round everyone in the cone. The Bog is his jelly
+over pale mud, its edge irregular, no outline. The Tadpole keeps its look (a toy tadpole in a flat bubble).
