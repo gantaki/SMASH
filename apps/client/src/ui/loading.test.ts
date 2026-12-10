@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseRich } from "@smash/content";
-import { LOADING_MAX_S, LOADING_MIN_S, loadingAssets, loadingDone, loadingNeedsGesture, loadingProgress, loadingTips } from "./loading.ts";
-import { LOGO, PORTRAITS, TILES } from "./art.ts";
+import { LOADING_MAX_S, LOADING_MIN_S, loadingAssets, loadingDone, loadingNeedsGesture, loadingProgress, loadingTips, menuPortraits } from "./loading.ts";
+import { LOGO, PORTRAITS, PORTRAITS_SMALL, TILES } from "./art.ts";
 
 describe("loading screen", () => {
   it("stays its minimum even when everything is in at once", () => {
@@ -31,6 +31,18 @@ describe("loading screen", () => {
     for (const t of Object.values(TILES)) expect(images).toContain(t);
     expect(images).toContain(PORTRAITS.pyra);
     expect(images).not.toContain(PORTRAITS.grakk);
+  });
+
+  it("loads every champion's small portrait: any of them can stand on the loading screen before a fight", () => {
+    const { images } = loadingAssets("pyra");
+    expect(Object.keys(PORTRAITS_SMALL).sort()).toEqual(Object.keys(PORTRAITS).sort());
+    for (const p of Object.values(PORTRAITS_SMALL)) expect(images).toContain(p);
+  });
+
+  it("leaves the other portraits to the menu, in the roster's order and without the one already shown", () => {
+    expect(menuPortraits("grakk", ["pyra", "grakk", "cairn", "dummy"])).toEqual([PORTRAITS.pyra, PORTRAITS.cairn]);
+    const roster = Object.keys(PORTRAITS);
+    expect([...menuPortraits(roster[0]!, roster), PORTRAITS[roster[0]!]].sort()).toEqual(Object.values(PORTRAITS).sort());
   });
 
   it("waits for a click only when the browser holds the sound back and the player wants the music", () => {

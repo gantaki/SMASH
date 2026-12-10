@@ -2,7 +2,7 @@
 
 import { arena, rules } from "@smash/content";
 import { t } from "../i18n/t.ts";
-import { ABILITY_ART, LOADING_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
+import { ABILITY_ART, LOADING_ART, LOGO, MODE_ART, PORTRAITS, PORTRAITS_SMALL, TILES } from "./art.ts";
 
 /** Shown at least this long, so that on a fast line it reads as a title card and not as a flash. Seconds. */
 export const LOADING_MIN_S = 2;
@@ -34,14 +34,32 @@ export const LOADING_WEIGHT = { image: 1, font: 1, music: 8, sounds: 8, models: 
 
 /**
  * The images the main menu shows first: the logo, the mode icons, every champion's tile, the first champion's
- * portrait and the ability icons (small). The other portraits load behind the menu. The menu's track, the sounds and
- * the featured model are loaded by the screen too (LoadingScreen.tsx), the track first of all.
+ * portrait and the ability icons (small); and every champion's small portrait, which the loading screen before a
+ * fight shows (any champion can stand in a line-up, and its screen must not wait for a face). The other portraits
+ * load behind the menu, one after another (`menuPortraits`, App.tsx). The menu's track, the sounds and the featured
+ * model are loaded by the screen too (LoadingScreen.tsx), the track first of all.
  */
 export function loadingAssets(firstChampion: string): { images: string[] } {
-  const images = new Set<string>([LOGO, ...Object.values(LOADING_ART), ...Object.values(MODE_ART), ...Object.values(TILES), ...Object.values(ABILITY_ART)]);
+  const images = new Set<string>([
+    LOGO,
+    ...Object.values(LOADING_ART),
+    ...Object.values(MODE_ART),
+    ...Object.values(TILES),
+    ...Object.values(ABILITY_ART),
+    ...Object.values(PORTRAITS_SMALL),
+  ]);
   const portrait = PORTRAITS[firstChampion];
   if (portrait) images.add(portrait);
   return { images: [...images] };
+}
+
+/**
+ * The portraits the menu has not shown yet, in the order they are fetched behind it: the champion on screen is in
+ * already (`loadingAssets`), the rest follow in the roster's order, so that a pick shows its portrait at once and the
+ * end of a match has the one that was played.
+ */
+export function menuPortraits(shown: string, roster: readonly string[]): string[] {
+  return roster.filter((id) => id !== shown).flatMap((id) => PORTRAITS[id] ?? []);
 }
 
 /** Whether the loading screen may go: everything is in and the minimum is up, or the maximum is up anyway. */

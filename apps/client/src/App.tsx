@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { defaultTuning, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
+import { defaultTuning, getChampion, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { MENU_MUSIC } from "./audio/manifest.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
@@ -7,9 +7,10 @@ import { teamOfSlot } from "@smash/sim";
 import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
 import { warmArenas, type ArenaWarmup } from "./game/render/arenaWarmup.ts";
+import { loadCharacters } from "./game/render/characters.ts";
 import { holdCompiles } from "./game/render/programs.ts";
 import { dropStage } from "./game/render/stage.ts";
-import { MATCH_PORTRAIT_WAIT_S, lineupFor, type Lineup } from "./game/matchLoading.ts";
+import { MATCH_PORTRAIT_WAIT_S, lineupFor, roomPicks, type Lineup } from "./game/matchLoading.ts";
 import type { KitPatch } from "./game/kitTuning.ts";
 import { arenaName } from "./i18n/content.ts";
 import { useLang } from "./i18n/locale.ts";
@@ -23,9 +24,10 @@ import { RANDOM_PICK, sanitizeChatText, type ChampionPick, type ChatChannel, typ
 import type { ChatSide } from "./ui/chatLog.ts";
 import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
-import { PORTRAITS } from "./ui/art.ts";
+import { PORTRAITS_SMALL } from "./ui/art.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
-import { loadImages } from "./ui/images.ts";
+import { loadImages, loadImagesInTurn } from "./ui/images.ts";
+import { menuPortraits } from "./ui/loading.ts";
 import { LoadingScreen } from "./ui/LoadingScreen.tsx";
 import { MatchLoading } from "./ui/MatchLoading.tsx";
 import { NetBanner } from "./ui/NetBanner.tsx";
@@ -292,6 +294,28 @@ export function App() {
   useEffect(() => voice.preload(playableChampions.map((c) => c.id), ["select"]), [voice]);
   useEffect(() => voice.preload([champion]), [voice, champion]);
 
+  // The menu's other portraits come in behind it once the title card is gone, one at a time and only while the menu
+  // is up: a pick then shows its portrait at once, and the end of a match has the one that was played.
+  useEffect(() => {
+    if (loading) return;
+    return loadImagesInTurn(menuPortraits(champion, playableChampions.map((c) => c.id)), () => inMenu.current);
+    // The champion on screen when the title card goes; a later pick changes nothing about what is left to fetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
+
+  // A room shows who will fight before the match starts: the picks' models (their companions' and thrown weapons'
+  // too) are fetched while it waits, and on a quick match's splash, where the picks stand, their voices as well, so
+  // the match's loading screen has less left to do. A voice pack is not fetched for every pick tried on in a room:
+  // decoded, it is megabytes kept for the session.
+  const picks = lobbyRoom ? roomPicks(lobbyRoom.players).join() : "";
+  const picksStand = lobbyRoom?.visibility === "matched";
+  useEffect(() => {
+    if (!picks) return;
+    const ids = picks.split(",");
+    void loadCharacters(ids, ids.flatMap((id) => getChampion(id).companion?.id ?? []));
+    if (picksStand) voice.preload(ids);
+  }, [picks, picksStand, voice]);
+
   useEffect(() => {
     if (!online.activeMatch) return;
     dropLeaving();
@@ -410,7 +434,8 @@ export function App() {
     };
     // The demo starts at once. A match is built once its loading screen is on screen with the line-up's portraits
     // drawn: building it (the warm-ups start there) holds the page for a moment, and a portrait still on its way then
-    // would show only after, the models it starts loading competing for the line.
+    // would show only after, the models it starts loading competing for the line. The small portraits it shows came
+    // with the title screen (ui/loading.ts), so there is nothing to wait for unless that screen gave up before them.
     let frame = 0;
     let later = 0;
     let gone = false;
@@ -418,7 +443,7 @@ export function App() {
     else {
       const lineup = lineupFor(players);
       loadOf(r, { lineup });
-      const faces = [...lineup.allies, ...lineup.foes].flatMap((id) => PORTRAITS[id] ?? []);
+      const faces = [...lineup.allies, ...lineup.foes].flatMap((id) => PORTRAITS_SMALL[id] ?? []);
       void loadImages(faces, MATCH_PORTRAIT_WAIT_S).then(() => {
         if (!gone) frame = requestAnimationFrame(() => (later = window.setTimeout(setUp, 0)));
       });

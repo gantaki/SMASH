@@ -43,6 +43,13 @@ export const ABILITY_ART: Record<string, string> = index("abilities", ABILITY_IC
 /** Champion id → waist-up cutout on a transparent background. */
 export const PORTRAITS: Record<string, string> = index("portraits", PORTRAIT_IDS);
 
+/**
+ * Champion id → the same cutout at 400 × 600, a fifth of its bytes: what the loading screen before a fight shows (its
+ * frames are small), fetched with the title screen so that a line-up never waits for its faces. Made from the
+ * portraits by `pnpm portraits:small` (assets/art/README.md).
+ */
+export const PORTRAITS_SMALL: Record<string, string> = index("portraits-small", PORTRAIT_IDS);
+
 /** Champion id → square close-up for the champion-select tile. */
 export const TILES: Record<string, string> = index("tiles", PORTRAIT_IDS);
 

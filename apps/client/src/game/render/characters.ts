@@ -555,11 +555,15 @@ export function loadCharacter(id: string): Promise<void> {
   return request;
 }
 
+/** The props of these champions, by model id: what a match with them can throw or stand on the field. */
+export function propsOf(heroes: readonly string[]): string[] {
+  return Object.keys(PROP_OWNERS).filter((id) => heroes.includes(PROP_OWNERS[id]!));
+}
+
 /** The match waits for its own assets. Background downloads use a separate loading manager from arena assets. */
 export function preloadMatchCharacters(heroes: readonly string[], companions: readonly string[]) {
   const roster = ++latestRoster;
-  const props = Object.keys(PROP_OWNERS).filter((id) => heroes.includes(PROP_OWNERS[id]!));
-  const extras = [...companions, ...props];
+  const extras = [...companions, ...propsOf(heroes)];
   const wanted = new Set([...heroes, ...extras]);
   for (const id of wanted) if (cache.get(id) === null) cache.delete(id);
 
@@ -580,8 +584,7 @@ export function preloadMatchCharacters(heroes: readonly string[], companions: re
  * match's own models, and what it loads after them, keep their place.
  */
 export function loadCharacters(heroes: readonly string[], companions: readonly string[]): Promise<void> {
-  const props = Object.keys(PROP_OWNERS).filter((id) => heroes.includes(PROP_OWNERS[id]!));
-  return Promise.all([...heroes, ...companions, ...props].map(loadCharacter)).then(() => undefined);
+  return Promise.all([...heroes, ...companions, ...propsOf(heroes)].map(loadCharacter)).then(() => undefined);
 }
 
 /** A copy of a prop scaled to `length` meters (its long axis), or null when it is not loaded (yet). */
