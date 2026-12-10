@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { arena, boulder, testGround, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, dummy, type Ability, type AbilitySlot } from "@smash/content";
+import { arena, boulder, testGround, pyra, grakk, hound, hush, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, dummy, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   buildObstacles,
@@ -30,7 +30,7 @@ import {
   type SimEvent,
 } from "./index.ts";
 import { wallBehind } from "./bot.ts";
-import { applyOnHit, knock } from "./combat.ts";
+import { applyOnHit, knock, pull } from "./combat.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { stopSuddenDeath } from "./hazards.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
@@ -521,6 +521,61 @@ describe("cancelling a cast", () => {
     knock(ctxOf(s.state), s.a, 1, 0, rules.impact.minShove, 0.3, s.b);
     s.run(TICK_DT);
     expect(s.a.burst).toBeNull();
+  });
+
+  describe("a channel under forced movement", () => {
+    const vigil = hush.abilities.ultimate!;
+    if (vigil.kind !== "channel" || vigil.unstoppable) throw new Error("unexpected Vigil: these tests need a channel that can be stopped");
+    const channelling = () => {
+      const s = scene("hush", "grakk");
+      place(s.a, 0, 0);
+      place(s.b, 0, 3);
+      s.a.energy = 100;
+      s.press(0, "ultimate", 0, 3);
+      s.run((vigil.castTime ?? 0) + 0.2);
+      expect(s.a.channel?.slot).toBe("ultimate");
+      return s;
+    };
+
+    it("is ended by a strong shove, with no finale", () => {
+      const s = channelling();
+      const ctx = ctxOf(s.state);
+      knock(ctx, s.a, -1, 0, rules.impact.minShove, 0.3, s.b);
+      expect(s.a.channel).toBeNull();
+      expect(of(ctx.events, "channelEnd").map((e) => e.unit)).toEqual([s.a.id]);
+      s.run(vigil.duration);
+      expect(hasStatus(s.b, "sleep")).toBe(false);
+    });
+
+    it("goes on under a weak shove", () => {
+      const s = channelling();
+      const ctx = ctxOf(s.state);
+      knock(ctx, s.a, -1, 0, rules.impact.minShove - 0.5, 0.3, s.b);
+      expect(of(ctx.events, "channelEnd")).toHaveLength(0);
+      s.run(0.4);
+      expect(s.a.channel?.slot).toBe("ultimate");
+    });
+
+    it("is ended by a pull", () => {
+      const s = channelling();
+      const ctx = ctxOf(s.state);
+      pull(ctx, s.a, s.b.x, s.b.z, 1, 0.3, s.b.id);
+      expect(s.a.channel).toBeNull();
+      expect(of(ctx.events, "channelEnd").map((e) => e.unit)).toEqual([s.a.id]);
+    });
+
+    it("is not moved or ended when it cannot be stopped (Whirlwind)", () => {
+      const s = scene("grakk", "pyra");
+      place(s.a, 0, 0);
+      s.a.energy = 100;
+      s.press(0, "ultimate", 0, 0);
+      s.run(0.3);
+      expect(s.a.channel).not.toBeNull();
+      const ctx = ctxOf(s.state);
+      knock(ctx, s.a, -1, 0, rules.impact.minShove + 1, 0.3, s.b);
+      expect(s.a.forced).toBeNull();
+      expect(s.a.channel).not.toBeNull();
+    });
   });
 });
 
