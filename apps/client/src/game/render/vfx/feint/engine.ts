@@ -12,7 +12,7 @@ import { tex, type Kit } from "../kit.ts";
 import { AxSet, Streaks, aimStrip, glint, standDiamond, rgbOf, ringWave, type Pal, type Streak } from "./parts.ts";
 
 /** The most of each part drawn in one frame (up to six of her on the field: her, her Double, the Hall's copies). */
-const MAX = { feathers: 192, glows: 224, sparks: 256, panes: 40 };
+const MAX = { feathers: 192, glows: 288, sparks: 256, panes: 40 };
 
 interface Spark {
   p: THREE.Vector3;

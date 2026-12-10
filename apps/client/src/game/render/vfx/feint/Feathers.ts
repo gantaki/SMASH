@@ -1,7 +1,7 @@
 // Her thrown feathers (the approved preview tools/vfx-preview/kits/feint.js, take «Хромовый росчерк»): Quick
 // Feather, Pincer (the same feather, heavier) and Lure (the same feather in the lure's magenta, twinkling).
 // Through the wind-up a feather rises in her hand and turns toward the aim, motes drawn in (Pincer's small and violet,
-// with small feathers swirling in to the hand among them), its halo growing. On the
+// with small feathers whirling in to the hand among them), its halo growing. On the
 // release a star glint and a spray of diamond sparks. In flight the feather itself (this module draws the
 // projectile's head: no core) in a halo, leading a white-hot streak in a wide ribbon, small feathers peeling off on
 // the way (Lure's twinkles instead). Where it lands: the burst every feather of hers makes (engine.ts), a diamond
@@ -54,18 +54,15 @@ const CATCH_UP = 0.12;
 /** The hand a feather is held in: to her right and in front (m), at this height. */
 const HAND = { side: 0.35, fwd: 0.5, y: 1.35 };
 /**
- * The feathers drawn in to the hand through a wind-up: how many, how many times each comes in over the wind-up, how far
- * out it starts (m, times the look's scale), how long it is (m, the same), how far round it swirls on the way (radians).
- * Where each is comes from the wind-up's progress alone, so it is drawn the same at her and at every double.
+ * The feathers drawn in to the hand through a wind-up, a vortex round it: how many, how many times each comes in over
+ * the wind-up, how far out it starts (m, times the look's scale), how long it is (m, the same), how many turns it makes
+ * round the hand on the way (faster as it nears, as in a whirlpool), and the afterimages behind each (how many, how far
+ * back along its way as a share of it). Where each is comes from the wind-up's progress alone, so it is drawn the same
+ * at her and at every double.
  */
-const GATHER = { n: 6, laps: 2.2, from: 1.15, len: 0.34, swirl: 1.4 };
-/** Where each gathered feather starts, round the hand in her own frame (x to her side, y up, z ahead). */
-const GATHER_FROM = Array.from({ length: GATHER.n }, (_, i) => {
-  const a = i * 2.39996;
-  const y = 0.85 - (1.4 * (i + 0.5)) / GATHER.n;
-  const r = Math.sqrt(1 - y * y);
-  return V(Math.cos(a) * r, y, Math.sin(a) * r - 0.25).normalize();
-});
+const GATHER = { n: 7, laps: 1.4, from: 1.25, len: 0.34, turns: 1.3, trail: 3, trailGap: 0.035 };
+/** Height each gathered feather starts at, from the hand (m, times the look's scale): a funnel, some below, some above. */
+const GATHER_Y = [-0.55, 0.35, -0.2, 0.55, -0.45, 0.15, -0.05];
 /** Pincer's shove: its shock ring (m, s, width, alpha), its skid (m long, alpha, s), how long a target counts as shoved (s). */
 const SHOVE = { r0: 0.3, r1: 2.4, dur: 0.3, w: 0.13, a: 0.8, skid: 3.2, skidA: 1.3, skidDur: 0.75, once: 0.5 };
 /** Lure's hit ring drawing in (m, s, width, alpha). */
@@ -99,6 +96,8 @@ const _c = V();
 const _d = V();
 const _e = V();
 const _f = V();
+const _g = V();
+const _h = V();
 
 export class Feathers {
   private readonly flying = new Map<number, Flying>();
@@ -142,27 +141,37 @@ export class Feathers {
     }
   }
 
-  /** The feathers drawn in to the hand at progress k of the wind-up, tip first, swirling in and fading out at it. */
+  /** The feathers drawn in to the hand at progress k of the wind-up: spiralling in round it, faster as they near, fading at it. */
   private gather(eng: Engine, look: Look, hand: THREE.Vector3, dx: number, dz: number, k: number): void {
     const fade = Math.min(1, k * 4) * Math.min(1, (1 - k) * 8);
+    const face = Math.atan2(dx, dz);
     for (let i = 0; i < GATHER.n; i++) {
       const t = (k * GATHER.laps + i / GATHER.n) % 1;
-      const a = Math.min(1, t * 4) * Math.min(1, (1 - t) * 5) * fade;
+      const a = Math.min(1, t * 5) * Math.min(1, (1 - t) * 6) * fade;
       if (a <= 0.01) continue;
-      const o = GATHER_FROM[i]!;
-      const sw = GATHER.swirl * (1 - t);
-      const ox = o.x * Math.cos(sw) - o.z * Math.sin(sw);
-      const oz = o.x * Math.sin(sw) + o.z * Math.cos(sw);
-      const r = GATHER.from * look.scale * (1 - t) ** 1.3;
-      // Her frame to the world: x to her side (-dz, dx), z ahead (dx, dz).
-      const p = _e.set(hand.x + (-dz * ox + dx * oz) * r, hand.y + o.y * r, hand.z + (dx * ox + dz * oz) * r);
-      const axis = _f.subVectors(hand, p);
-      if (axis.lengthSq() < 1e-6) continue;
+      const len = GATHER.len * look.scale * (1 - 0.45 * t);
+      const p = this.vortexAt(_e, hand, look, face, i, t);
+      const axis = _f.subVectors(this.vortexAt(_g, hand, look, face, i, Math.min(1, t + 0.02)), p);
+      if (axis.lengthSq() < 1e-8) continue;
       axis.normalize();
-      const len = GATHER.len * look.scale * (1 - 0.4 * t);
       eng.feathers.put(p, axis, len, len * 0.27, a, 0.6);
-      eng.glows.put(p, axis, len * 1.6, len * 0.7, a * 0.5, 0.25);
+      eng.glows.put(p, axis, len * 1.5, len * 0.6, a * 0.5, 0.25);
+      // Afterimages back along its way: the curve it is drawn in on reads as a whirl, not a straight line.
+      for (let j = 1; j <= GATHER.trail && t - j * GATHER.trailGap > 0; j++) {
+        const q = this.vortexAt(_g, hand, look, face, i, t - j * GATHER.trailGap);
+        const qa = this.vortexAt(_h, hand, look, face, i, t - (j - 1) * GATHER.trailGap).sub(q);
+        const d = qa.length();
+        if (d < 1e-4) continue;
+        eng.glows.put(q.addScaledVector(qa, 0.5), qa.divideScalar(d), d * 1.6, len * 0.35 * (1 - j / (GATHER.trail + 1)), a * 0.5 * (1 - j / (GATHER.trail + 1)), 0.15);
+      }
     }
+  }
+
+  /** Where gathered feather i is at t (0 out, 1 in the hand): round the hand, turning faster as it nears, the funnel closing. */
+  private vortexAt(out: THREE.Vector3, hand: THREE.Vector3, look: Look, face: number, i: number, t: number): THREE.Vector3 {
+    const r = GATHER.from * look.scale * (1 - t) ** 1.1;
+    const th = face + (i / GATHER.n) * Math.PI * 2 + GATHER.turns * Math.PI * 2 * t ** 1.6;
+    return out.set(hand.x + Math.sin(th) * r, hand.y + GATHER_Y[i % GATHER_Y.length]! * look.scale * (1 - t) ** 1.5, hand.z + Math.cos(th) * r);
   }
 
   // ---------- in flight ----------
