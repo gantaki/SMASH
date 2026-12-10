@@ -132,6 +132,16 @@ export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted
   u.cast = null;
 }
 
+/**
+ * A channel ends, cut short (no finale): what forced movement does to it. One that cannot be stopped never gets here,
+ * as its champion cannot be moved (`movable`).
+ */
+export function breakChannel(ctx: Ctx, u: Unit): void {
+  if (u.kind !== "champion" || !u.channel) return;
+  u.channel = null;
+  ctx.events.push({ t: "channelEnd", unit: u.id });
+}
+
 export function addEnergy(u: ChampionUnit, amount: number): void {
   u.energy = Math.min(rules.energy.max, u.energy + amount);
 }
@@ -558,10 +568,7 @@ export function carry(ctx: Ctx, t: Unit, by: ChampionUnit, time: number): boolea
   t.forced = { vx: 0, vz: 0, time, total: time, kind: "carry", source: by.id, slamStun: 0, slamDamage: 0, through: by.id };
   cancelCast(ctx, t);
   // A channel that can be stopped ends in his hands (one that cannot is not caught at all).
-  if (t.kind === "champion" && t.channel) {
-    t.channel = null;
-    ctx.events.push({ t: "channelEnd", unit: t.id });
-  }
+  breakChannel(ctx, t);
   return true;
 }
 
@@ -736,7 +743,12 @@ export function knock(
     // body's light or the floor then make of it.
     ...(shoveImpacts(distance, carried) ? {} : { weak: true as const }),
   };
-  cancelCast(ctx, t);
+  // Only a strong shove interrupts, a wind-up and a channel alike: a weak one moves the body, and a wind-up goes on
+  // (units.ts holds it back until the shove is over), a channel too.
+  if (!t.forced.weak) {
+    cancelCast(ctx, t);
+    breakChannel(ctx, t);
+  }
 }
 
 /** The way through a gate pair a pull goes (Projectile.gate): into the ring at `enter`, out of the one at `exit`. */
@@ -775,6 +787,7 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
     t.forced.slamStun = rules.slam.stun;
   }
   cancelCast(ctx, t);
+  breakChannel(ctx, t);
 }
 
 /**

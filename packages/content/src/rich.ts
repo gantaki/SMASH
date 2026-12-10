@@ -17,7 +17,7 @@ export type RichTone = "damage" | "time" | "heal" | "value";
 
 /**
  * The words a value may be instead of a number. Only one is left: `{light}`, said of a *Knockback* of fewer metres than
- * KNOCKBACK_LIGHT, which makes no impact on what it runs into (a light shove cannot slam). Every other distance is said
+ * KNOCKBACK_LIGHT, which makes no impact on what it runs into (a light shove cannot slam) and interrupts no wind-up, volley or channel. Every other distance is said
  * in metres (docs/WRITING.md "Distances"), each word standing for the band of metres it may be said of.
  */
 export const SHOVE_WORDS = {

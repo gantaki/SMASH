@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { arena, boulder, testGround, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, dummy, type Ability, type AbilitySlot } from "@smash/content";
+import { arena, boulder, testGround, pyra, grakk, hound, hush, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, dummy, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   buildObstacles,
@@ -30,7 +30,7 @@ import {
   type SimEvent,
 } from "./index.ts";
 import { wallBehind } from "./bot.ts";
-import { applyOnHit, knock } from "./combat.ts";
+import { applyOnHit, knock, pull } from "./combat.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { stopSuddenDeath } from "./hazards.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
@@ -470,6 +470,112 @@ describe("cancelling a cast", () => {
     applyStatus(ctx, s.b, { id: "stun", duration: 0.5 }, { source: s.a });
     expect(of(ctx.events, "castCancel").map((e) => e.reason)).toEqual(["interrupted"]);
     expect(s.b.cast).toBeNull();
+  });
+
+  it("goes on with a wind-up under a weak shove and lets it off once the shove is over", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, 5, 10);
+    place(s.b, 5, 8);
+    s.press(1, "secondary", 5, 10);
+    s.run(0.1);
+    expect(s.b.cast?.slot).toBe("secondary");
+    // Its wind-up runs out in the middle of the shove: it waits for the shove to end.
+    s.b.cast!.time = 0.05;
+    const ctx = ctxOf(s.state);
+    knock(ctx, s.b, -1, 0, rules.impact.minShove - 0.5, 0.3, s.a);
+    expect(s.b.forced?.weak).toBe(true);
+    expect(of(ctx.events, "castCancel")).toHaveLength(0);
+    const during = s.run(0.15);
+    expect(s.b.cast?.slot).toBe("secondary");
+    expect(of(during, "abilityFire").filter((e) => e.unit === s.b.id)).toHaveLength(0);
+    const after = s.run(0.3);
+    expect(s.b.forced).toBeNull();
+    expect(of(after, "castCancel")).toHaveLength(0);
+    expect(of(after, "abilityFire").filter((e) => e.unit === s.b.id).map((e) => e.slot)).toEqual(["secondary"]);
+  });
+
+  it("is interrupted by a strong shove", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, 5, 10);
+    place(s.b, 5, 8);
+    s.press(1, "secondary", 5, 10);
+    s.run(0.1);
+    const ctx = ctxOf(s.state);
+    knock(ctx, s.b, -1, 0, rules.impact.minShove, 0.3, s.a);
+    expect(of(ctx.events, "castCancel").map((e) => e.reason)).toEqual(["interrupted"]);
+    expect(s.b.cast).toBeNull();
+  });
+
+  it("keeps a volley going under a weak shove; a strong one cuts it short", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, 0, 4);
+    place(s.b, 10, -10);
+    const shard = lune.abilities.primary!;
+    if (shard.kind !== "projectile" || !shard.burst) throw new Error("unexpected Moonshard");
+    s.press(0, "primary", 0, 10);
+    s.run(shard.castTime! + TICK_DT);
+    const left = s.a.burst!.left;
+    knock(ctxOf(s.state), s.a, 1, 0, rules.impact.minShove - 0.5, 0.3, s.b);
+    s.run(shard.burst.interval + TICK_DT);
+    expect(s.a.burst?.left).toBeLessThan(left);
+    knock(ctxOf(s.state), s.a, 1, 0, rules.impact.minShove, 0.3, s.b);
+    s.run(TICK_DT);
+    expect(s.a.burst).toBeNull();
+  });
+
+  describe("a channel under forced movement", () => {
+    const vigil = hush.abilities.ultimate!;
+    if (vigil.kind !== "channel" || vigil.unstoppable) throw new Error("unexpected Vigil: these tests need a channel that can be stopped");
+    const channelling = () => {
+      const s = scene("hush", "grakk");
+      place(s.a, 0, 0);
+      place(s.b, 0, 3);
+      s.a.energy = 100;
+      s.press(0, "ultimate", 0, 3);
+      s.run((vigil.castTime ?? 0) + 0.2);
+      expect(s.a.channel?.slot).toBe("ultimate");
+      return s;
+    };
+
+    it("is ended by a strong shove, with no finale", () => {
+      const s = channelling();
+      const ctx = ctxOf(s.state);
+      knock(ctx, s.a, -1, 0, rules.impact.minShove, 0.3, s.b);
+      expect(s.a.channel).toBeNull();
+      expect(of(ctx.events, "channelEnd").map((e) => e.unit)).toEqual([s.a.id]);
+      s.run(vigil.duration);
+      expect(hasStatus(s.b, "sleep")).toBe(false);
+    });
+
+    it("goes on under a weak shove", () => {
+      const s = channelling();
+      const ctx = ctxOf(s.state);
+      knock(ctx, s.a, -1, 0, rules.impact.minShove - 0.5, 0.3, s.b);
+      expect(of(ctx.events, "channelEnd")).toHaveLength(0);
+      s.run(0.4);
+      expect(s.a.channel?.slot).toBe("ultimate");
+    });
+
+    it("is ended by a pull", () => {
+      const s = channelling();
+      const ctx = ctxOf(s.state);
+      pull(ctx, s.a, s.b.x, s.b.z, 1, 0.3, s.b.id);
+      expect(s.a.channel).toBeNull();
+      expect(of(ctx.events, "channelEnd").map((e) => e.unit)).toEqual([s.a.id]);
+    });
+
+    it("is not moved or ended when it cannot be stopped (Whirlwind)", () => {
+      const s = scene("grakk", "pyra");
+      place(s.a, 0, 0);
+      s.a.energy = 100;
+      s.press(0, "ultimate", 0, 0);
+      s.run(0.3);
+      expect(s.a.channel).not.toBeNull();
+      const ctx = ctxOf(s.state);
+      knock(ctx, s.a, -1, 0, rules.impact.minShove + 1, 0.3, s.b);
+      expect(s.a.forced).toBeNull();
+      expect(s.a.channel).not.toBeNull();
+    });
   });
 });
 

@@ -1744,7 +1744,7 @@ export class GameView {
           }
           if (e.amount > 0) {
             const color = mine ? "#ff7b6b" : byMe ? "#fff4d6" : "#ffcf9e";
-            if (numbered) overlay.floatDamage(tally, e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, color, 25);
+            if (numbered) overlay.floatDamage(tally, e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, color);
             if (mine && !e.dot) this.sound("hurt");
           }
           // Only a big blow shakes the view, the viewer's own or one the viewer takes: a basic attack does not.
@@ -1789,7 +1789,7 @@ export class GameView {
         case "heal": {
           const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
-          overlay.floatText(e.x + rand(-0.3, 0.3), 2.5, e.z, `+${Math.max(1, Math.round(e.amount))}`, "#9dff9a");
+          overlay.floatHeal(e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, "#9dff9a");
           break;
         }
         case "buff": {
@@ -2426,7 +2426,7 @@ export class GameView {
           this.sound("orb_break", e.x, e.z);
           const u = unit(e.by);
           if (!u) break;
-          overlay.floatText(u.x, 2.9, u.z, `+${e.heal}`, "#7dffa0", true);
+          overlay.floatHeal(u.x, 2.9, u.z, e.heal, "#7dffa0");
           this.cb.message(u.id === me.id ? t("Orb is yours: +{{heal}} health, +{{energy}} energy", { heal: e.heal, energy: e.energy }) : t("The opponent took the orb"), 1.8);
           break;
         }
@@ -2469,7 +2469,10 @@ export class GameView {
           fx.wave(e.x, e.z, 1.3, col, 0.3, true);
           this.sound("shard_take", e.x, e.z);
           const u = unit(e.unit);
-          if (u && !this.hidden.has(u.id)) overlay.floatText(u.x, 2.9, u.z, `+${e.amount}`, e.kind === "health" ? "#7dffa0" : "#ffd35a", u.id === me.id);
+          if (u && !this.hidden.has(u.id)) {
+            if (e.kind === "health") overlay.floatHeal(u.x, 2.9, u.z, e.amount, "#7dffa0");
+            else overlay.floatText(u.x, 2.9, u.z, `+${e.amount}`, "#ffd35a", u.id === me.id);
+          }
           break;
         }
         // ---------- the mechanics lab ----------
@@ -2740,7 +2743,7 @@ export class GameView {
           p.emit(e.fromX, 1.2, e.fromZ, { n: 20, spd: 1.6, vy: 1, col: col[0], col2: col[1], life: 0.5, size: 0.4, jit: 0.5 });
           fx.wave(e.toX, e.toZ, 1.5, color, 0.45, true);
           p.emit(e.toX, 1.2, e.toZ, { n: 30, spd: 2.6, vy: 1.8, col: rgb(color), col2: col[1], life: 0.6, size: 0.36, jit: 0.4 });
-          if (e.health >= 1) overlay.floatText(e.toX, 2.9, e.toZ, `+${Math.round(e.health)}`, "#9dff9a", true);
+          if (e.health >= 1) overlay.floatHeal(e.toX, 2.9, e.toZ, e.health, "#9dff9a");
           break;
         }
         default:
