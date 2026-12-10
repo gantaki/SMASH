@@ -27,6 +27,42 @@ const PAL = { hot: "#f6f2e6", yel: "#d9e2ff", main: "#7d9dff", deep: "#2a48b0", 
 // Substances, each lit as a body: body (lit side), shade (away from the light), rim (the edge, for a read on the pale
 // floor), spec (the wet highlight).
 const GOO = { body: "#eef1fb", shade: "#8fa4e0", rim: "#3556b8", spec: "#ffffff" };
+// Take A's spit, to play with (the owner's call of 10 December 2026: «Слюна», with its shades and styles still open).
+// A shade is the four tones of the spit (and `yolk`, the seed of the frogspawn style); a style is how it is rendered
+// and how it moves: trans (how much of the floor shows through its middle), glossP/glossK (the highlight: sharp and
+// wet, or soft and creamy), speck (small bubbles caught in it), yolk (a dark seed in each glob, frogspawn), wob/wobF
+// (how much and how fast its outline quivers), strand (the strings' width), splat (the blots' size), drip (how long
+// a glob stays stuck to a body).
+const TINTS = {
+  milk: { name: "Молоко", body: "#eef1fb", shade: "#8fa4e0", rim: "#3556b8", spec: "#ffffff", yolk: "#14205a" },
+  cobalt: { name: "Кобальт", body: "#a9c0ff", shade: "#4468d8", rim: "#1c338f", spec: "#f4f7ff", yolk: "#0b1440" },
+  glass: { name: "Стекло", body: "#e4eeff", shade: "#b4c8f4", rim: "#4d7dff", spec: "#ffffff", yolk: "#16246a" },
+  cream: { name: "Сливки (брюхо)", body: "#f7efd9", shade: "#c8b996", rim: "#3556b8", spec: "#fffdf6", yolk: "#1a2a66" },
+  rose: { name: "Розоватая (язык)", body: "#fbe7ec", shade: "#d99fb1", rim: "#8a3d5b", spec: "#ffffff", yolk: "#3a1424" },
+  silt: { name: "Ил", body: "#c3cedf", shade: "#66789a", rim: "#26314e", spec: "#f3f6fb", yolk: "#101828" },
+};
+const STYLES = {
+  gloss: { name: "Глянец", trans: 0.08, glossP: 18, glossK: 1.1, speck: 0, yolk: 0, wob: 1, wobF: 1, strand: 1, splat: 1, drip: 1 },
+  jelly: { name: "Желе", trans: 0.6, glossP: 40, glossK: 1.25, speck: 0.8, yolk: 0, wob: 1.25, wobF: 1.7, strand: 0.8, splat: 0.9, drip: 0.9 },
+  thick: { name: "Густая", trans: 0, glossP: 5, glossK: 0.3, speck: 0, yolk: 0, wob: 2.4, wobF: 0.5, strand: 1.7, splat: 1.4, drip: 1.6, flat: 0.6 },
+  spawn: { name: "Икра", trans: 0.55, glossP: 32, glossK: 1.15, speck: 0, yolk: 1, wob: 0.6, wobF: 1, strand: 0.9, splat: 0.9, drip: 1 },
+};
+const LOOK = { tint: "milk", style: "gloss", cycle: false, near: false };
+// Take A's cameras: the usual one, and a close one on the enemy, where the spit lands and sticks.
+const CAM_A = { pos: [6.4, 4.8, 6.4], look: [-0.4, 0.5, 0.5] }, CAM_NEAR = { pos: [2.9, 2.1, -0.4], look: [0.2, 1.0, -3.0] };
+try { const v = JSON.parse(localStorage.getItem("gulp.look") || "{}"); if (TINTS[v.tint]) LOOK.tint = v.tint; if (STYLES[v.style]) LOOK.style = v.style; } catch {}
+const ST = () => STYLES[LOOK.style];
+// The uniforms every material of the spit shares: setting them changes every glob, blot and string at once.
+const styleU = (o = STYLES.gloss, yolk = "#14205a") => ({ uFlat: { value: o.flat ?? 0 }, uTrans: { value: o.trans }, uGlossP: { value: o.glossP }, uGlossK: { value: o.glossK }, uSpeck: { value: o.speck }, uYolk: { value: o.yolk }, uWob: { value: o.wob }, uWobF: { value: o.wobF }, uYolkCol: { value: new THREE.Color(yolk) } });
+const GOO_U = { uBody: { value: new THREE.Color() }, uShade: { value: new THREE.Color() }, uRim: { value: new THREE.Color() }, uSpec: { value: new THREE.Color() }, ...styleU() };
+function applyLook() {
+  const t = TINTS[LOOK.tint], o = ST();
+  GOO_U.uBody.value.set(t.body); GOO_U.uShade.value.set(t.shade); GOO_U.uRim.value.set(t.rim); GOO_U.uSpec.value.set(t.spec); GOO_U.uYolkCol.value.set(t.yolk);
+  for (const k of ["trans", "glossP", "glossK", "speck", "yolk", "wob", "wobF"]) GOO_U["u" + k[0].toUpperCase() + k.slice(1)].value = o[k];
+  GOO_U.uFlat.value = o.flat ?? 0;
+  try { localStorage.setItem("gulp.look", JSON.stringify({ tint: LOOK.tint, style: LOOK.style })); } catch {}
+}
+applyLook();
 const TONGUE = { body: "#ff8fa3", shade: "#c24763", rim: "#7a1f36", spec: "#fff0f2" };
 const BUBBLE = { body: "#f6f2e6", shade: "#bccbf5", rim: "#2f55c9", spec: "#ffffff" };
 const POND = { body: "#7f9ff0", shade: "#3352b8", rim: "#182c74", spec: "#fdfaf0" };
@@ -74,30 +110,44 @@ void main(){ vUv=uv; vA=instanceColor.r; vT=instanceColor.g; vS=instanceColor.b;
   mat4 M=modelMatrix*instanceMatrix; vec3 c=M[3].xyz; float S=length(M[0].xyz);
   vec2 q=(uv-0.5)*S; float cs=cos(vS), sn=sin(vS); q=vec2(cs*q.x-sn*q.y,sn*q.x+cs*q.y);
   gl_Position=projectionMatrix*viewMatrix*vec4(c+vec3(q.x,0.0,q.y),1.0); }`;
-const BODYU = `${PALU} uniform vec3 uBody,uShade,uRim,uSpec; uniform float uTime;`;
+const BODYU = `${PALU} uniform vec3 uBody,uShade,uRim,uSpec,uYolkCol; uniform float uTime,uTrans,uGlossP,uGlossK,uSpeck,uYolk,uWob,uWobF,uFlat;`;
+// Small bubbles caught in the spit (uSpeck), a few per glob, fixed to it (vT its seed): never flickering.
+const SPECK = `float specks(vec2 q,float seed){ vec2 g=q*3.0+seed*7.13; vec2 id=floor(g); vec2 f=fract(g)-0.5; float h=fract(sin(dot(id,vec2(12.9898,78.233)))*43758.5453);
+  vec2 o=vec2(h-0.5,fract(h*13.7)-0.5)*0.5; float d=length(f-o); return (smoothstep(0.14,0.09,d)-smoothstep(0.07,0.03,d)*0.6)*step(0.5,h); }`;
 // A lit, wet body: a sphere seen in its quad, its outline wobbling by vS (0 a bead, 1 a glob of goo), a shade in his
 // cobalt, a rim for the read on the pale floor, one wet highlight. Normal blend. vT: its seed.
-const BLOB_FRAG = `${BODYU} ${VARY} ${NOISE}
+const BLOB_FRAG = `${BODYU} ${VARY} ${NOISE} ${SPECK}
 void main(){ vec2 q=(vUv-0.5)*2.0; float ang=atan(q.y,q.x);
-  float wob=1.0-0.16*vS*(noise(vec3(cos(ang)*1.4+vT*5.0,sin(ang)*1.4,uTime*2.6+vT))-0.5)*2.0;
+  float wob=1.0-0.16*vS*uWob*(noise(vec3(cos(ang)*1.4+vT*5.0,sin(ang)*1.4,uTime*2.6*uWobF+vT))-0.5)*2.0;
   float r=length(q)/wob; if(r>1.0) discard;
   vec3 n=vec3(q/wob,sqrt(max(0.0,1.0-r*r)));
   vec3 L=normalize(vec3(vLt,0.7)); float dif=clamp(dot(n,L)*0.75+0.35,0.0,1.0);
-  vec3 c=mix(uShade,uBody,smoothstep(0.15,0.95,dif));
-  c=mix(c,uRim,smoothstep(0.72,1.0,r)*0.75);
-  float sp=pow(clamp(dot(reflect(-L,n),vec3(0.0,0.0,1.0)),0.0,1.0),18.0);
-  c=mix(c,uSpec,clamp(sp*1.1,0.0,1.0));
-  gl_FragColor=vec4(c,vA*smoothstep(1.0,0.86,r)*0.96);
+  vec3 c=mix(uShade,uBody,mix(smoothstep(0.15,0.95,dif),0.55+0.45*smoothstep(0.0,0.9,dif),uFlat));
+  float edge=smoothstep(0.55,1.0,r);
+  c=mix(c,uRim,smoothstep(0.72,1.0,r)*0.75*(1.0-0.45*uTrans));
+  // Jelly: the light gathers at the rim, the middle lets the floor through.
+  c=mix(c,uSpec,uTrans*smoothstep(0.7,0.97,r)*0.3);
+  c=mix(c,mix(uSpec,uRim,0.25),specks(q,vT)*uSpeck*smoothstep(0.92,0.45,r));
+  // Frogspawn: a dark seed in the jelly, a glint on it.
+  vec2 yq=(q-vec2(0.06,-0.08))/0.36; float yd=length(yq); float yolk=smoothstep(1.0,0.78,yd)*uYolk;
+  c=mix(c,uYolkCol,yolk*0.95); c=mix(c,uSpec,yolk*exp(-dot(yq-vec2(-0.35,0.4),yq-vec2(-0.35,0.4))*14.0)*0.7);
+  float sp=pow(clamp(dot(reflect(-L,n),vec3(0.0,0.0,1.0)),0.0,1.0),uGlossP);
+  c=mix(c,uSpec,clamp(sp*uGlossK,0.0,1.0));
+  float a=vA*smoothstep(1.0,0.86,r)*mix(0.96,mix(0.32,0.97,edge*edge),uTrans);
+  a=max(a,vA*clamp(yolk+sp*uGlossK,0.0,0.97));
+  gl_FragColor=vec4(c,a);
   ${END}`;
 // A splat of goo lying on the floor: an uneven blob, domed, glossy while wet (vT), going as vA does.
-const SPLAT_FRAG = `${BODYU} ${VARY} ${NOISE}
+const SPLAT_FRAG = `${BODYU} ${VARY} ${NOISE} ${SPECK}
 void main(){ vec2 q=(vUv-0.5)*2.0; float r=length(q); float ang=atan(q.y,q.x);
   float e=0.72+0.26*(noise(vec3(cos(ang)*1.7,sin(ang)*1.7,vS*3.1))-0.5)*2.0;
   float d=r/e; float a=smoothstep(1.0,0.84,d)*vA; if(a<0.01) discard;
   float h=sqrt(max(0.0,1.0-d*d));
   vec3 c=mix(uRim,uShade,smoothstep(0.0,0.35,h)); c=mix(c,uBody,smoothstep(0.3,0.85,h));
-  vec2 hp=q-vec2(-0.28,0.32)*e; c=mix(c,uSpec,exp(-dot(hp,hp)*20.0)*0.85*vT);
-  gl_FragColor=vec4(c,a*0.92);
+  c=mix(c,uSpec,specks(q*1.3,vS)*uSpeck*0.7*smoothstep(0.9,0.4,d));
+  float yolk=smoothstep(0.34,0.24,length(q-vec2(0.05,-0.04)))*uYolk; c=mix(c,uYolkCol,yolk*0.9);
+  vec2 hp=q-vec2(-0.28,0.32)*e; float hl=exp(-dot(hp,hp)*(10.0+uGlossP*0.6))*min(1.0,uGlossK)*vT; c=mix(c,uSpec,hl*0.9);
+  float tr=mix(0.92,mix(0.4,0.92,1.0-h),uTrans); gl_FragColor=vec4(c,max(a*tr,a*yolk*0.9));
   ${END}`;
 // A bubble: clear inside, a thin rim in his cobalt with a pale band inside it, a crescent of light and a glint.
 const BUBBLE_FRAG = `${BODYU} ${VARY} ${NOISE}
@@ -143,7 +193,7 @@ void main(){ vec2 q=(vUv-0.5)*2.0; float r=length(q);
   ${END}`;
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q0 = new THREE.Quaternion(), _s = V(), _d = V(), ZZ = V(0, 0, 1);
-const bodyUniforms = (p) => ({ uBody: { value: C(p.body) }, uShade: { value: C(p.shade) }, uRim: { value: C(p.rim) }, uSpec: { value: C(p.spec) } });
+const bodyUniforms = (p) => p === GOO ? GOO_U : ({ uBody: { value: C(p.body) }, uShade: { value: C(p.shade) }, uRim: { value: C(p.rim) }, uSpec: { value: C(p.spec) }, ...styleU() });
 function quads(vert, frag, max, { additive = false, gain = 1, order = 5, pal = PAL, extra = {} } = {}) {
   const m = K.mat(vert, frag, extra, { additive, side: THREE.DoubleSide, pal });
   m.uniforms.uGain.value = gain; K.timed(m);
@@ -187,8 +237,8 @@ void main(){ vUv=uv; float u=uv.y; vec3 c=mix(uA,uB,u); float bell=sin(3.14159*u
 const TUBE_FRAG = `${BODYU} uniform float uAlpha; varying vec2 vUv; varying float vW;
 void main(){ float x=(vUv.x-0.5)*2.0; float n=sqrt(max(0.0,1.0-x*x));
   vec3 c=mix(uRim,uShade,smoothstep(0.0,0.5,n)); c=mix(c,uBody,smoothstep(0.4,0.95,n));
-  c=mix(c,uSpec,exp(-pow((x+0.38)*5.0,2.0))*0.8);
-  float a=uAlpha*smoothstep(1.0,0.8,abs(x))*smoothstep(0.03,0.2,vW);
+  c=mix(c,uSpec,exp(-pow((x+0.38)*(3.0+uGlossP*0.12),2.0))*0.8*min(1.0,uGlossK));
+  float a=uAlpha*smoothstep(1.0,0.8,abs(x))*smoothstep(0.03,0.2,vW)*mix(1.0,0.45+0.55*abs(x),uTrans);
   if(a<0.01) discard; gl_FragColor=vec4(c,a);
   ${END}`;
 function strip(pal, w, { order = 6 } = {}) {
@@ -246,7 +296,7 @@ function engine(style) {
       if (p.y <= 0.04) { done = true; land?.(p.clone().setY(0.03)); return; }
       const sp = v.length(); q.ax(p, v, size * (1 + Math.min(1.2, sp * 0.06)), size, 1, seed, wob); }, delay); };
   // A splat of goo on the floor that is glossy, then dries and goes.
-  e.splat = (at, size, { life = 1.2, delay = 0 } = {}) => { const s = size * rand(0.85, 1.15), seed = rand(0, 9), rot = rand(0, TAU);
+  e.splat = (at, size, { life = 1.2, delay = 0 } = {}) => { const s = size * rand(0.85, 1.15) * (e.style === gooTake ? ST().splat : 1), seed = rand(0, 9), rot = rand(0, TAU);
     e.live(life, (k) => e.SPL.lie(at, s * (0.6 + 0.4 * easeOut(Math.min(1, k * 7))), tail(k, 0.5), 1 - k * 0.7, seed + rot), delay); };
   // A bubble that rises a little and wobbles, then pops (pop(p) where it does).
   e.bubble = (p, v, size, life, { delay = 0, popAt = true, follow = null } = {}) => { p = p.clone(); v = v.clone(); const ph = rand(0, TAU), off = follow ? p.clone().sub(follow()) : null;
@@ -377,7 +427,7 @@ const gooTake = {
     // A string of spit from his lips to the glob, stretching, then snapping; the two ends spring back.
     const st = e.takeStrand(); if (!st) return; const a0 = from.clone();
     e.live(0.2, (k) => { const m = e.mouth(); const b = a0.clone().addScaledVector(dir, Math.min(0.9, k * 6)); const neck = clamp01((k - 0.35) / 0.4);
-      setStrip(st, m, b, { w: 0.06, sag: 0.1 * Math.min(1, k * 3), neck, alpha: k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25 }); }, 0, () => e.giveStrand(st));
+      setStrip(st, m, b, { w: 0.06 * ST().strand, sag: 0.1 * Math.min(1, k * 3), neck, alpha: k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25 }); }, 0, () => e.giveStrand(st));
   },
   spitFly(e, s, head, d, dt) {
     // The glob, stretched along its flight, two smaller drops following it on a thread; now and then a drop falls off.
@@ -391,9 +441,10 @@ const gooTake = {
     // to the sides and land as glossy blots.
     const h = s.hit.clone().addScaledVector(s.dir, -0.15), off = h.clone().sub(K.foe.position), seed = rand(0, 9);
     e.pop(h, 0.7, 0.12, { a: 0.55 });
-    e.live(0.55, (k) => { const p = K.foe.position.clone().add(off); p.y -= 0.22 * easeOut(k);
+    const stuck = 0.55 * ST().drip;
+    e.live(stuck, (k) => { const p = K.foe.position.clone().add(off); p.y -= 0.22 * easeOut(k);
       const sp = easeOut(Math.min(1, k * 6)); e.GOO.bb(p, 0.26 + 0.2 * sp, tail(k, 0.55), seed, 1, (0.3 + 0.12 * sp) * (1 + 0.25 * k)); });
-    e.later(0.25, () => e.fling(e.GOO, K.foe.position.clone().add(off).setY(0.8), V(0, -0.5, 0), 0.06, { land: (at) => e.splat(at, 0.2) }));
+    e.later(0.25 * ST().drip, () => e.fling(e.GOO, K.foe.position.clone().add(off).setY(0.8), V(0, -0.5, 0), 0.06, { land: (at) => e.splat(at, 0.2) }));
     for (let i = 0; i < 6; i++) { const v = V(rand(-1, 1), rand(0.3, 1.4), rand(-1, 1)).normalize().multiplyScalar(rand(2.2, 4)).addScaledVector(s.dir, -rand(0.5, 2));
       e.fling(e.GOO, h, v, rand(0.06, 0.1), { land: (at) => e.splat(at, rand(0.26, 0.42)) }); }
   },
@@ -419,7 +470,7 @@ const gooTake = {
     // Two strings hanging between the tongue and the mouth, sagging as it pulls; a drip off them.
     const m = e.mouth();
     s.strands.forEach((st, i) => { if (!st) return; const a = m.clone().addScaledVector(UP, -0.04 - 0.05 * i), b = tip.clone().lerp(m, 0.15 + 0.25 * i).addScaledVector(UP, -0.03);
-      setStrip(st, a, b, { w: 0.04 - 0.01 * i, sag: 0.18 + 0.1 * i, neck: k > 0.85 ? (k - 0.85) / 0.15 : 0 }); });
+      setStrip(st, a, b, { w: (0.04 - 0.01 * i) * ST().strand, sag: 0.18 + 0.1 * i, neck: k > 0.85 ? (k - 0.85) / 0.15 : 0 }); });
     if (k >= 0.99 && s.strands) { s.strands.forEach((st) => e.giveStrand(st)); s.strands = null; e.fling(e.GOO, tip, V(0, -0.5, 0), 0.07, { land: (at) => e.splat(at, 0.24) }); e._stick = null; }
   },
   heal(e, m) {
@@ -439,7 +490,7 @@ const gooTake = {
     const base = e.mouth();
     if (!e._lips) e._lips = [e.takeStrand(), e.takeStrand()];
     e._lips.forEach((st, i) => { if (!st) return; const side = V(Math.cos(f), 0, -Math.sin(f)).multiplyScalar(i ? 0.14 : -0.12);
-      setStrip(st, base.clone().add(side).addScaledVector(UP, 0.14), base.clone().add(side).addScaledVector(UP, -0.14), { w: 0.03, sag: 0, wave: 0.02, ph: k * 9 + i, alpha: fade }); });
+      setStrip(st, base.clone().add(side).addScaledVector(UP, 0.14), base.clone().add(side).addScaledVector(UP, -0.14), { w: 0.03 * ST().strand, sag: 0, wave: 0.02, ph: k * 9 + i, alpha: fade }); });
   },
   mawShut(e) { if (e._lips) { e._lips.forEach((st) => e.giveStrand(st)); e._lips = null; } },
   swallow(e, p) {
@@ -631,7 +682,7 @@ const take = (style, o) => (() => {
     cam: { pos: [6.4, 4.8, 6.4], look: [-0.4, 0.5, 0.5] },
     ...o,
     init() { place(); e = engine(style); },
-    restart() { e.reset(); place(); },
+    restart() { e.reset(); place(); o.onRestart?.(); },
     frame(t, dt, ev) {
       if (ev(T.spit1) || ev(T.spit2)) e.spitball();
       if (ev(T.tongue)) e.tongueGo();
@@ -644,16 +695,42 @@ const take = (style, o) => (() => {
   return self;
 })();
 
+let TAKE_A = null;
+const lookName = () => `${TINTS[LOOK.tint].name} + ${STYLES[LOOK.style].name}`;
+// ---------- the panel under the stage: take A's shade and style, switched live ----------
+const panel = (() => {
+  const stage = document.getElementById("stage"); if (!stage) return null;
+  const box = document.createElement("div"); box.className = "bar"; box.hidden = true;
+  const seg = (id, label, items) => `<div class="grp"><span class="lbl">${label}</span><div class="seg" data-look="${id}" role="group" aria-label="${label}">${Object.entries(items).map(([k, v]) => `<button data-v="${k}">${v.name}</button>`).join("")}</div></div>`;
+  box.innerHTML = seg("tint", "Оттенок", TINTS) + seg("style", "Стиль", STYLES) +
+    `<div class="grp"><div class="seg" data-look="cycle" role="group" aria-label="Перебор"><button data-v="cycle">Оттенки по кругу</button><button data-v="near">Крупно</button></div></div><span class="lbl" data-look="name"></span>`;
+  stage.after(box);
+  box.addEventListener("click", (ev) => { const b = ev.target.closest("button"), g = b?.closest("[data-look]"); if (!b || !g) return;
+    const k = g.dataset.look; if (k === "cycle") { if (b.dataset.v === "near") LOOK.near = !LOOK.near; else LOOK.cycle = !LOOK.cycle; } else { LOOK[k] = b.dataset.v; if (k === "tint") LOOK.cycle = false; }
+    applyLook(); syncPanel(); });
+  setInterval(() => { const on = window.__kit?.ui.skill === "gulp.goo"; if (box.hidden === on) box.hidden = !on; }, 250);
+  return box;
+})();
+function syncPanel() {
+  if (TAKE_A) TAKE_A.name = "A «Слюна» · " + lookName();
+  if (!panel) return;
+  for (const g of panel.querySelectorAll("[data-look]")) { const k = g.dataset.look;
+    if (k === "name") { g.textContent = "Сейчас: " + lookName(); continue; }
+    for (const b of g.querySelectorAll("button")) b.setAttribute("aria-pressed", String(k === "cycle" ? LOOK[b.dataset.v] : LOOK[k] === b.dataset.v)); }
+  if (TAKE_A) TAKE_A.cam = LOOK.near ? CAM_NEAR : CAM_A;
+}
+
 K.kit("gulp", {
   name: "Chanchu", body: BODY, pal: PAL,
-  note: "Три варианта языка эффектов Чанчу — выбери один (или скажи, что взять из других), и в его языке будут сделаны остальные кнопки: Belly Flop и Hitchhiker, Bog, Tadpole, Big Gulp, Spit Out. Цикл одинаковый во всех трёх: два Spitball по врагу (попадание и короткое замедление), Tongue (до врага, тянет его на 4 м, он лечится), Open Wide (враг стреляет двумя снарядами в открытый рот, оба проглочены и на закрытии через 1 с летят обратно веером — уже его). Язык во всех трёх один: розовый, мокрый, освещённый, от рта до кончика (единственный акцент кита); варианты отличаются тем, что на нём, вокруг и что остаётся. Почему не свет: его кобальт стоит между тёмно-синим Гракка и союзным голубым, а аддитивное кобальтовое свечение — это лунный свет Луны. Поэтому все три варианта — вещество, освещённое как тело (обычное смешивание, блик, тень в его кобальте), а свет — только вспышка в момент попадания. И не морская вода Росмара (бледно-голубые капли с тёмным краем, мокрый пол). Его основной цвет #4d7dff пока заглушка.",
+  note: "Выбран вариант A «Слюна» (10 декабря 2026); открыты его оттенок и стиль — под сценой переключатели, они меняют всё сразу: сгусток в полёте, прилипший к телу, капли, кляксы на полу, нитки слюны. Оттенки: Молоко (молочная с кобальтовой тенью — как было), Кобальт (слюна в его синем), Стекло (почти прозрачная, кобальтовый край), Сливки (цвет его брюха; рядом с воском Тенебры — проверить), Розоватая (тронута цветом языка), Ил (серо-синяя, мутная). Стили: Глянец (плотная, острый мокрый блик — как было), Желе (сквозь середину видно пол, свет собирается по краю, внутри пузырьки, дрожит быстрее), Густая (непрозрачная, мягкий кремовый блик, тянется толстыми нитками, большие кляксы, дольше держится на теле), Икра (прозрачное желе с тёмным зёрнышком в каждом сгустке и капле — как лягушачья икра). «Оттенки по кругу» меняет оттенок на каждом круге. Выбор запоминается в этом браузере; назови мне пару из строки «Сейчас». B и C оставлены для сравнения. Цикл одинаковый во всех трёх: два Spitball по врагу (попадание и короткое замедление), Tongue (до врага, тянет его на 4 м, он лечится), Open Wide (враг стреляет двумя снарядами в открытый рот, оба проглочены и на закрытии через 1 с летят обратно веером — уже его). Язык во всех трёх один: розовый, мокрый, освещённый, от рта до кончика (единственный акцент кита); варианты отличаются тем, что на нём, вокруг и что остаётся. Почему не свет: его кобальт стоит между тёмно-синим Гракка и союзным голубым, а аддитивное кобальтовое свечение — это лунный свет Луны. Поэтому все три варианта — вещество, освещённое как тело (обычное смешивание, блик, тень в его кобальте), а свет — только вспышка в момент попадания. И не морская вода Росмара (бледно-голубые капли с тёмным краем, мокрый пол). Его основной цвет #4d7dff пока заглушка.",
   takes: {
-    goo: take(gooTake, {
-      letter: "A", name: "A «Слюна»", short: "A · Слюна",
+    goo: TAKE_A = take(gooTake, {
+      letter: "A", name: "A «Слюна»", short: "A · Слюна ✓",
+      onRestart() { if (!LOOK.cycle) return; const ks = Object.keys(TINTS); LOOK.tint = ks[(ks.indexOf(LOOK.tint) + 1) % ks.length]; applyLook(); syncPanel(); },
       neu: "Его плевок — вязкая слюна: молочный сгусток с кобальтовой тенью и мокрым бликом. Замах: сгусток набухает на губах. Выстрел: от губ к сгустку тянется нитка слюны и рвётся, концы отскакивают. Полёт: сгусток вытянут и колышется, за ним на нитке две капли поменьше; по пути с него падают капли и ложатся на пол блестящими кляксами, которые подсыхают и исчезают. Попадание: сгусток расплющивается на теле и прилипает на время замедления, сползает вниз и капает; брызги разлетаются назад и в стороны и ложатся кляксами. Tongue: с губ срывается капля; на кончике языка — капля слюны; при попадании язык прилипает (клякса вокруг кончика на теле), пока тянет — две нитки слюны провисают между языком и ртом и рвутся в конце. Лечение: глоток — мягкое кольцо вокруг него и искорки вверх. Open Wide: в рот со всей дуги втягивается воздух — бледные штрихи; между губами — нитки слюны. Проглоченный снаряд обволакивает слюна, и его втягивает в рот. Обратно летит большой сгусток его слюны, а внутри светится огонь врага; на враге сгусток лопается, огонь вспыхивает.",
       parts: "Сгустки, капли: инстанс-квады с освещённой «каплей» (сфера в квадрате, колышущийся край, тень в кобальте, блик), обычное смешивание; кляксы на полу: инстанс-квады; нитки слюны и язык: полоса-шейдер «трубка» (провис, перетяжка, разрыв); штрихи втягивания и вспышки: аддитивные квады.",
       cost: "Лёгкий: каждая часть — один инстанс-вызов; нитки и язык — полосы из пула (6 + 1); ничего не создаётся на попадание.",
-      summary: "Вязкая слюна: сгусток тянется ниткой, прилипает к телу на время замедления и капает, кляксы на полу; обратно — снаряд врага в его слюне",
+      summary: "Выбран; оттенок и стиль — переключателями. Вязкая слюна: сгусток тянется ниткой, прилипает к телу на время замедления и капает, кляксы на полу; обратно — снаряд врага в его слюне",
     }),
     bubbles: take(bubbleTake, {
       letter: "B", name: "B «Пузыри»", short: "B · Пузыри",
@@ -671,4 +748,5 @@ K.kit("gulp", {
     }),
   },
 });
+syncPanel();
 })();
