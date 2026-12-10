@@ -69,6 +69,8 @@ export const rules: MatchRules = {
   // The countdown's spawn zone: a half disc against the team's own wall, reaching this far past its spawn.
   spawnZone: { ahead: 3 },
   cancelCast: { cooldown: 1 },
+  // Every counter (docs/MECHANICS.md "Counters and stances"): one tenth of a second to raise, up 0.8 to 1.2 s, rooted.
+  counter: { castTime: 0.1, minDuration: 0.8, maxDuration: 1.2 },
   pressGrace: 0.1,
   // Battlerite's PostCastTime medians (ranged M1 0.1, melee M1 0.25, other buttons 0.2) and its 0.2 s global cooldown.
   afterCast: { basicRanged: 0.1, basicMelee: 0.25, other: 0.2 },

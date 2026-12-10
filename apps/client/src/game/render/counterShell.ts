@@ -1,8 +1,10 @@
 // The counter's shell: while a champion stands in a counter (status `counter`, or a Fake Out its own team sees), its
-// model is drawn a second time, a little swollen, in light added onto it: a rim in the counter's colour (the one
-// signal every counter shares, the colour of its COUNTER tag) with a fill and a slow pattern in the champion's own
-// palette (Grakk's gold plates, Tenebra's wax running down, Atrax's silk threads, Jana's violet shards). A pass of the
-// skinned meshes on the same skeleton, as the ink hull is (toon.ts `addInk`), so it bends with every clip.
+// model turns to a hologram: the body itself goes see-through (ChampionView, HOLO_OPACITY) and is drawn a second time,
+// a little swollen, in light added onto it: a rim in the counter's colour (the one signal every counter shares, the
+// colour of its COUNTER tag) with a fill, scan lines climbing it and a slow pattern in the champion's own palette
+// (Grakk's gold plates, Tenebra's wax running down, Atrax's silk threads, Jana's violet shards). Its motes move round
+// it (counterAura.ts). A pass of the skinned meshes on the same skeleton, as the ink hull is (toon.ts `addInk`), so it
+// bends with every clip.
 //
 // Only the counter class has it ("counter" in docs/MECHANICS.md "Counters and stances"): a stance that holds (a
 // bristle, a veil) shows its own status, never this. Presentation only; drawn, never a light; nothing flickers: the
@@ -32,16 +34,16 @@ export interface CounterLook {
 /** Each counter champion's look, from its palette (docs/ART_STYLE.md); any other one gets its colour, plain. */
 export const COUNTER_LOOKS: Readonly<Record<string, CounterLook>> = {
   grakk: { accent: "#ffc93c", hot: "#ffe073", pattern: "plates" },
-  wick: { accent: "#ff8a2a", hot: "#ffb347", pattern: "drips", fill: 0.04 },
-  latch: { accent: "#e3c07e", hot: "#fff6e2", pattern: "threads", fill: 0.05 },
+  wick: { accent: "#ff8a2a", hot: "#ffb347", pattern: "drips", fill: 0.1 },
+  latch: { accent: "#e3c07e", hot: "#fff6e2", pattern: "threads", fill: 0.07 },
   feint: { accent: "#9a7cff", hot: "#f76cff", pattern: "shards" },
 };
 
 /** How far the shell stands off the body (metres, along the normal), and how much more at the peak of a flash. */
 const PUSH = 0.018;
 const SWELL = 0.05;
-/** The even fill over the whole body (opacity of the added shell), under the rim and the pattern. */
-const FILL = 0.1;
+/** The even fill over the whole body (opacity of the added shell), under the rim and the pattern: the hologram's tint. */
+const FILL = 0.18;
 /** Seconds it takes to come up when the counter starts, and to fade over the counter's last moments. */
 const RISE = 0.12;
 const FADE = 0.15;
@@ -118,10 +120,12 @@ const FRAG = /* glsl */ `
     }
     // The band every counter has: a bright ring climbing the body, slowly: "it is up".
     float band = line(h * 0.55 - uTime * 0.9, 0.08);
+    // The hologram's scan lines: thin, close and even, climbing at one steady pace.
+    float scan = line(h * 16.0 - uTime * 1.6, 0.14);
     vec3 col = mix(uAccent, uRim, rim);
     col = mix(col, vec3(1.0), rim * 0.4);
-    col = mix(col, uHot, max(p, band) * 0.8);
-    float alpha = rim * 1.1 + uFill + p * 0.45 + band * 0.3;
+    col = mix(col, uHot, max(max(p, band), scan * 0.6) * 0.8);
+    float alpha = rim * 1.1 + uFill + p * 0.45 + band * 0.3 + scan * 0.16;
     // Countered: the whole shell lit, white then the accent. Broken: the accent alone, going out.
     alpha = mix(alpha, 1.0, max(uFlash, uBreak));
     col = mix(col, mix(uHot, vec3(1.0), uFlash), max(uFlash, uBreak) * 0.85);
@@ -146,6 +150,7 @@ export class CounterShell {
   /** Seconds left of a flash (countered) or of the going out (broken). */
   private flashT = 0;
   private breakT = 0;
+  private lvl = 0;
 
   constructor(model: THREE.Object3D, look: CounterLook) {
     this.mat = new THREE.ShaderMaterial({
@@ -193,6 +198,11 @@ export class CounterShell {
     return COUNTER_LOOKS[championId] ?? { accent: color, hot: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.5), pattern: "plain" };
   }
 
+  /** How far the stance's hologram is up (0..1): the model's body fades by it (ChampionView). Not the flash. */
+  get level(): number {
+    return this.lvl;
+  }
+
   /** A blow was countered: it flashes and swells as it goes. */
   answered(): void {
     this.flashT = FLASH;
@@ -218,7 +228,8 @@ export class CounterShell {
     const flash = this.flashT / FLASH;
     const broke = this.breakT / BREAK;
     // A flash outlasts the stance it answers for (a counter ends on its answer): it carries the shell itself.
-    const alpha = Math.max(this.up * ending, flash, broke * 0.8) * show;
+    this.lvl = this.up * ending;
+    const alpha = Math.max(this.lvl, flash, broke * 0.8) * show;
     const u = this.mat.uniforms;
     u.uAlpha!.value = alpha;
     u.uFlash!.value = flash * flash;
@@ -232,7 +243,7 @@ export class CounterShell {
 
   /** Off at once (a death, a new round). */
   reset(): void {
-    this.up = this.flashT = this.breakT = 0;
+    this.up = this.flashT = this.breakT = this.lvl = 0;
     this.mat.uniforms.uAlpha!.value = 0;
     for (const s of this.shells) s.visible = false;
   }

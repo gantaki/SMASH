@@ -238,6 +238,11 @@ export class GameView {
   private alpha = 1;
   /** Wind-up cues still playing, by unit id: cut short if the cast is cancelled or interrupted. */
   private readonly castSounds = new Map<number, () => void>();
+  /**
+   * The counter's held sound (`counter_stance`), by unit id: every counter's, the same one, faded out the moment the
+   * stance ends, however it ends (answered, broken, run out, a death). docs/MECHANICS.md "Counters and stances".
+   */
+  private readonly counterSounds = new Map<number, () => void>();
   /** The last direct hit each champion took: where it came from and how hard. Launches the ragdoll on death. */
   private readonly lastHit = new Map<number, Blow>();
   /**
@@ -893,6 +898,7 @@ export class GameView {
         champ.presence = this.fx.presence(u.id);
         // A fake-out is a stance the other team is not shown.
         champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.heldPose(state, u), time, dt);
+        if (this.counterSounds.has(u.id) && (u.dead || (!hasStatus(u, "counter") && !u.fakeOut))) this.endCounterSound(u.id);
       } else if (twin) this.drawDouble(state, u, twin, time, dt);
       else {
         (view as CompanionView).occupied = state.units.some((t) => t.kind === "champion" && t.inside === u.id && !!t.hide);
@@ -1268,6 +1274,12 @@ export class GameView {
     return this.world.portalPassage(state, { x: e.fromX, z: e.fromZ }, { x: e.toX, z: e.toZ }, ox, oz, vx / d, vz / d, e.unit < 0);
   }
 
+  /** The counter's held sound stops: its stance is over. */
+  private endCounterSound(unit: number): void {
+    this.counterSounds.get(unit)?.();
+    this.counterSounds.delete(unit);
+  }
+
   private sound(id: string | undefined, x?: number, z?: number, volume = 1): (() => void) | null {
     if (!id || !this.audio) return null;
     if (x === undefined || z === undefined) return this.audio.play(id, { volume });
@@ -1450,7 +1462,11 @@ export class GameView {
           if ((a.kind === "fakeOut" || a.kind === "switch") && u.team !== this.viewerTeam) break;
           const col = this.palette(u, state);
           this.champs.get(e.unit)?.attack(a);
-          this.sound(a.sfx?.fire, e.x, e.z);
+          const fired = this.sound(a.sfx?.fire, e.x, e.z);
+          if (fired && (a.kind === "counter" || a.kind === "fakeOut")) {
+            this.endCounterSound(e.unit);
+            this.counterSounds.set(e.unit, fired);
+          }
           const face = Math.atan2(e.aimX - e.x, e.aimZ - e.z);
           const dx = Math.sin(face);
           const dz = Math.cos(face);
@@ -1791,6 +1807,9 @@ export class GameView {
           const u = unit(e.unit);
           if (!u) break;
           this.champs.get(u.id)?.counterBroken();
+          // Every counter's own crack (the same for all), in place of its held sound.
+          this.endCounterSound(u.id);
+          this.sound("counter_break", u.x, u.z);
           if (!this.unseen(state, u)) overlay.floatText(u.x, 2.8, u.z, t("Broken!"), STATUSES.counter.color, true);
           break;
         }
@@ -1816,6 +1835,7 @@ export class GameView {
             fx.wave(u.x, u.z, 2.6, GOLD, 0.3, true);
             fx.disc(u.x, u.z, 1.6, GOLD, 0.25, 0.5);
           }
+          this.endCounterSound(u.id);
           this.sound("counter_trigger", u.x, u.z);
           break;
         }
@@ -2058,6 +2078,7 @@ export class GameView {
           const u = unit(e.unit);
           if (!u) break;
           if (e.double < 0) this.popDouble(fx, p, e.x, e.z, 1);
+          this.endCounterSound(u.id);
           this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
           if (u.team === this.viewerTeam) overlay.floatText(e.toX, 2.9, e.toZ, t("Fake out!"), "#e9eef5", true);
           break;

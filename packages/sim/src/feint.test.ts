@@ -402,11 +402,14 @@ describe("Switch", () => {
 });
 
 describe("Fake Out", () => {
+  /** Every counter takes a tenth of a second to raise (rules.counter), then it is up. */
+  const RAISE = (FAKE.castTime ?? 0) + TICK_DT;
+
   it("with a Double out, the hit pops her: no damage, no status; she stands where the Double stood, and it is spent", () => {
     const s = scene();
     const d = stand(s, 7, -2);
     s.press(0, "q", 0, 0);
-    s.run(TICK_DT);
+    s.run(RAISE);
     expect(s.a.fakeOut).not.toBeNull();
     const ctx = ctxOf(s.state);
     const landed = applyOnHit(ctx, s.a, { damage: 20, status: [{ id: "stun", duration: 1 }], knockback: { distance: 3, duration: 0.2 } }, s.b, s.b.x, s.b.z);
@@ -428,7 +431,7 @@ describe("Fake Out", () => {
   it("without one, he steps toward his aim under a veil, as Gochu's steam hides", () => {
     const s = scene();
     s.press(0, "q", 5, 6);
-    s.run(TICK_DT);
+    s.run(RAISE);
     const ctx = ctxOf(s.state);
     expect(hurt(ctx, s.a, 20, s.b, { from: { x: 0, z: 0 } })).toBe(false);
     expect(s.a.hp).toBe(s.a.maxHp);
@@ -449,16 +452,16 @@ describe("Fake Out", () => {
   it("turns only a direct hit: a ground strike, a burn or a slam lands, and the stance runs out by itself", () => {
     const s = scene();
     s.press(0, "q", 0, 0);
-    s.run(TICK_DT);
+    s.run(RAISE);
     expect(hurt(ctxOf(s.state), s.a, 10, s.b, { ground: true })).toBe(true);
     expect(hurt(ctxOf(s.state), s.a, 5, s.b, { dot: true })).toBe(true);
     expect(s.a.hp).toBe(s.a.maxHp - 15);
     expect(s.a.fakeOut).not.toBeNull();
-    // She walks slower in it.
+    // She stands still in it, as in every counter.
     s.inputs[0]!.move = { x: 1, z: 0 };
     const x = s.a.x;
     s.run(0.5);
-    expect(s.a.x - x).toBeCloseTo(rules.movement.speed * FAKE.moveMultiplier * 0.5, 0);
+    expect(s.a.x).toBeCloseTo(x, 5);
     s.inputs[0]!.move = { x: 0, z: 0 };
     s.run(FAKE.duration - 0.5);
     expect(s.a.fakeOut).toBeNull();
@@ -473,7 +476,7 @@ describe("Fake Out", () => {
     // The attacker next to her, inside the cloud.
     place(s.b, 0, 6 - (cloud!.radius - 1));
     s.press(0, "q", 0, 0, true);
-    s.run(TICK_DT);
+    s.run(RAISE);
     expect(s.a.energy).toBe(QUARTER - rules.energy.exCost);
     const ctx = ctxOf(s.state);
     expect(hurt(ctx, s.a, 20, s.b)).toBe(false);
@@ -486,7 +489,7 @@ describe("Fake Out", () => {
     stand(t, 7, -2);
     place(t.b, 0, 4);
     t.press(0, "q", 0, 0);
-    t.run(TICK_DT);
+    t.run(RAISE);
     hurt(ctxOf(t.state), t.a, 20, t.b);
     expect(hasStatus(t.b, "blind")).toBe(false);
   });

@@ -33,9 +33,10 @@ see:
 It also counts the events of the newer mechanics. **A count at or near zero means the bots never got there, and the
 run says nothing about that mechanic.**
 
-The last run (3 December 2026, 105 matches, hard bots) found no problem, but it predates wood that gives
-([ADR 0029](adr/0029-wood-gives.md)), an EX's own cooldown and match-scoped input
-([ADR 0030](adr/0030-match-scoped-player-input.md)); a rerun would be worth it.
+The last run (10 December 2026, `all`, 210 matches of 90 s, hard bots, after every counter took the shared rule:
+raised in 0.1 s, stood still in) found no problem. Counters were answered 386 times and broken through 28 times, Fake
+Out went off 171 times and Backflip vaulted 112 times. Never reached, so the run says nothing about them: `encore`,
+`domeSpawn`, `rewind`, `webSpin`, `stick`.
 
 ## The last bot batch
 
