@@ -7,6 +7,7 @@ for anything not listed there.
 | Kind | File | Format |
 |---|---|---|
 | Portrait | `portraits/<championId>.webp` | 1024×1536, transparent background, waist-up cutout cropped by the bottom edge only |
+| Small portrait | `portraits-small/<championId>.webp` | 400×600, the portrait scaled down by `pnpm portraits:small`; the match loading screen's line-up |
 | Select tile | `tiles/<championId>.webp` | 512×512, opaque, head-and-shoulders close-up on the palette's background |
 | Ability icon | `abilities/<iconId>.webp` | 192×192, opaque, shown at 52–72 px |
 | Interface icon | `ui/<name>.webp` | 160×160, transparent, trimmed to the object (the `mode-*` icons of the play bar) |
@@ -298,6 +299,7 @@ when an arena's look changes; a new arena needs one before the test passes.
 ## Post-processing
 
 - Portraits: alpha below 16/255 set to zero (the model leaves a faint haze around a cutout), saved as WebP quality 90 with alpha. No drop shadow is added in the client either: a soft dark halo around an inked cutout reads as a bad key.
+- Small portraits: never drawn, always made from the portrait: `pnpm portraits:small` (`tools/art/small-portraits.ts`, ffmpeg) scales each to 400×600 (Lanczos), WebP quality 82 with alpha, and writes the hash of the portrait it was made from to `portraits-small/made-from.json`. Run it after adding or redrawing a portrait (`[champion ...]` for some, `--force` for all again): `art.test.ts` fails on a missing one or one made from an older portrait. The full portrait is 300–650 KB, too heavy to fetch all fifteen with the title screen; the small ones are about 1.2 MB together.
 - Select tiles: downscaled 1024 → 512 px (Lanczos), WebP quality 88. A tile is redrawn whenever its champion's portrait is (Krom's and Lune's were, on 30 November 2026, after their portraits had been redesigned without them).
 - Icons: downscaled 1024 → 192 px (Lanczos), WebP quality 90.
 - Interface icons: alpha cleaned as for portraits, cropped to the object, padded to a square, 160 px.

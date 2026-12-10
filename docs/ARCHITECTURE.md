@@ -216,7 +216,7 @@ packages/
   content/       champions, abilities, arenas, statuses, match rules (data)
   protocol/      messages between client and server, and between P2P peers
 assets/
-  art/           portraits, tiles, ability and interface icons, arena drawings (WebP) + recipe
+  art/           portraits (and their small copies), tiles, ability and interface icons, arena drawings (WebP) + recipe
   characters/    champion and companion models (packed .glb)
   props/         prop models
   vfx/           Spine exports
@@ -235,6 +235,6 @@ docs/
   adr/                 architecture decision records
 prototype/       single-file prototype (reference for feel and numbers)
 scripts/         bot batch, smoke run, static copy, prototype server
-tools/           Blender, model packing, perf, sfx, voice, i18n, Grafana, VFX preview
+tools/           Blender, model packing, small portraits, perf, sfx, voice, i18n, Grafana, VFX preview
 tests/           repo-wide guards (architecture, assets, bot batch) and e2e tests
 ```

@@ -1,7 +1,7 @@
 // The loading screen before a fight (ADR 0028): how long it shows, and who stands on it. Pure: Game.ts does the
 // loading, ui/MatchLoading.tsx draws it.
 
-import type { BotDifficulty } from "@smash/content";
+import { isChampionId, type BotDifficulty } from "@smash/content";
 import { teamOfSlot, type PlayerSetup } from "@smash/sim";
 import type { GameMode } from "./Game.ts";
 
@@ -13,7 +13,9 @@ export const MATCH_LOAD_MAX_S = 25;
 export const PEER_LOAD_WAIT_S = 20;
 /**
  * How long a match waits, its loading screen up, for the portraits of its line-up before it is built: building it
- * holds the page, and a portrait that has not arrived by then is drawn only once it lets go. Seconds.
+ * holds the page, and a portrait that has not arrived by then is drawn only once it lets go. The small portraits it
+ * shows are in since the title screen (ui/loading.ts), so this is no wait at all unless that screen gave up on a
+ * slow line before they came. Seconds.
  */
 export const MATCH_PORTRAIT_WAIT_S = 1.2;
 /** Online guest: how often it says again that it has loaded, until the host starts the fight. Seconds. */
@@ -67,6 +69,15 @@ export function lineupOfSlots(bySlot: readonly string[], viewerSlot: number): Li
     allies: [bySlot[viewerSlot]!, ...others.filter((p) => teamOfSlot(p.slot) === team).map((p) => p.champion)],
     foes: others.filter((p) => teamOfSlot(p.slot) !== team).map((p) => p.champion),
   };
+}
+
+/**
+ * The champions a room's seated players have picked, each once: who a match of that room will show, known while the
+ * room still waits (a random pick is drawn only when the match starts). The page fetches what they need ahead of the
+ * match's loading screen (App.tsx).
+ */
+export function roomPicks(players: readonly { team: 0 | 1 | null; champion: string }[]): string[] {
+  return [...new Set(players.filter((p) => p.team !== null && isChampionId(p.champion)).map((p) => p.champion))];
 }
 
 /** The line-up of a match before it is built, so that the loading screen shows it, faces loaded, from its first frame. */
