@@ -227,11 +227,11 @@ Drawings an arena's look uses as textures (`apps/client/src/game/render/arenaLoo
 | File | What | Format |
 |---|---|---|
 | `arena/floor-garden.webp` | The Stone Arena's paving, the whole floor from above | 2048×2048, opaque, WebP quality 82; laid from wall to wall (36 m), so the rings must be centred |
-| `arena/floor-forge.webp` | The Forge's floor: dark slate laid as a radial star, three bands of riveted iron | 2048×2048, opaque, WebP quality 82; laid over the hexagon out to its corners (41.6 m) |
+| `arena/floor-forge.webp` | The Forge's floor: dark slate laid as a radial star, three bands of riveted iron | 2048×2048, opaque, WebP quality 82; laid over the hexagon out to its corners (48.5 m) |
 | `arena/floor-frost.webp` | The Frost Gates' floor: lake ice over old paving, blown snow toward the edges | 2048×2048, opaque, WebP quality 84; laid over the octagon out to its corners (41.1 m) |
 | `arena/basalt.webp` | Basalt blocks bound with two riveted iron straps (the Forge's anvil walls), repeats both ways | 512×512, opaque |
 | `arena/ice-wall.webp` | Sawn blocks of frosted ice (the Frost Gates' walls), repeats both ways | 512×512, opaque |
-| `arena/quay-atlas.webp` | The Mill Quay's houses: four fronts across the top (512 px each), the town gate and a timbered gable under them | 2048×1024, opaque, WebP quality 88; cells are named in `render/sets/Quay.ts`, with what stands out of each front (`RELIEF`) |
+| `arena/quay-atlas.webp` | The Mill Quay's houses: four fronts across the top (512 px each), a town gate (not used) and a timbered gable under them | 2048×1024, opaque, WebP quality 88; cells are named in `render/sets/Quay.ts`, with what stands out of each front (`RELIEF`) |
 | `arena/roof-tiles.webp`, `arena/cobbles.webp` | Clay roof tiles; street setts in courses. Repeat both ways | 512×512, opaque |
 | `arena/ripples.webp` | The water's ripples: white brush strokes on black, a mask the shader reads twice (`render/Water.ts`) | 256×256, greyscale |
 | `arena/tree.webp` | A garden tree seen from above and a little from the front, isolated | 512×512, transparent |
