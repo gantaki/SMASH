@@ -23,7 +23,9 @@ describe("menu art", () => {
 });
 
 describe("small portraits (pnpm portraits:small)", () => {
-  const madeFrom = JSON.parse(readFileSync(served("/art/portraits-small/made-from.json"), "utf8")) as Record<string, string>;
+  // No record at all reads as no copy made: each champion's test then says what to run.
+  const record = served("/art/portraits-small/made-from.json");
+  const madeFrom = (existsSync(record) ? JSON.parse(readFileSync(record, "utf8")) : {}) as Record<string, string>;
 
   it.each(Object.keys(PORTRAITS))("%s has one, made from its portrait as it is now", (id) => {
     const small = served(PORTRAITS_SMALL[id]!);

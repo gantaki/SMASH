@@ -1,15 +1,16 @@
 // Makes the small copies of the champions' portraits, the ones the loading screen before a fight shows
-// (assets/art/README.md "Small portraits"):
+// (assets/art/README.md "Post-processing"):
 //   pnpm portraits:small              every portrait that is new or was redrawn
 //   pnpm portraits:small pyra hush    these champions'
 //   pnpm portraits:small --force      all of them again
 // It scales assets/art/portraits/<id>.webp down to assets/art/portraits-small/<id>.webp with ffmpeg (which must be
-// installed) and records what each copy was made from (made-from.json: the portrait's SHA-256). tests/assets.test.ts
-// compares each portrait with that record and fails on a copy that is missing or made from an older drawing.
+// installed) and records what each copy was made from (made-from.json: the portrait's SHA-256).
+// apps/client/src/ui/art.test.ts compares each portrait with that record and fails on a copy that is missing or made
+// from an older drawing.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ART = join(import.meta.dirname, "../../assets/art");
@@ -42,10 +43,11 @@ try {
 }
 mkdirSync(TO, { recursive: true });
 
+const wanted = asked.length ? asked : all;
 let made = 0;
-for (const id of asked.length ? asked : all) {
+for (const id of wanted) {
   const hash = createHash("sha256").update(readFileSync(join(FROM, `${id}.webp`))).digest("hex");
-  if (!force && record[id] === hash) continue;
+  if (!force && record[id] === hash && existsSync(join(TO, `${id}.webp`))) continue;
   execFileSync("ffmpeg", [
     ...["-v", "error", "-y", "-i", join(FROM, `${id}.webp`)],
     ...["-vf", `scale=${SIZE.width}:${SIZE.height}:flags=lanczos`, "-c:v", "libwebp", "-quality", String(QUALITY)],
@@ -55,7 +57,13 @@ for (const id of asked.length ? asked : all) {
   made++;
   console.log(`  ${id}`);
 }
-// A portrait taken away takes its record with it.
+// A portrait taken away takes its copy and its record with it.
+let gone = 0;
+for (const f of readdirSync(TO)) {
+  if (!f.endsWith(".webp") || all.includes(f.slice(0, -".webp".length))) continue;
+  rmSync(join(TO, f));
+  gone++;
+}
 for (const id of Object.keys(record)) if (!all.includes(id)) delete record[id];
 writeFileSync(RECORD, `${JSON.stringify(Object.fromEntries(Object.entries(record).sort()), null, 2)}\n`);
-console.log(`${made} small portrait${made === 1 ? "" : "s"} made, ${all.length - made} up to date.`);
+console.log(`${made} small portrait${made === 1 ? "" : "s"} made, ${wanted.length - made} up to date${gone ? `, ${gone} removed` : ""}.`);

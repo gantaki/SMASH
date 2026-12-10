@@ -24,9 +24,9 @@ import { RANDOM_PICK, sanitizeChatText, type ChampionPick, type ChatChannel, typ
 import type { ChatSide } from "./ui/chatLog.ts";
 import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
-import { PORTRAITS_SMALL } from "./ui/art.ts";
+import { PORTRAITS, PORTRAITS_SMALL } from "./ui/art.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
-import { loadImages, loadImagesInTurn } from "./ui/images.ts";
+import { loadImage, loadImages, loadImagesInTurn } from "./ui/images.ts";
 import { menuPortraits } from "./ui/loading.ts";
 import { LoadingScreen } from "./ui/LoadingScreen.tsx";
 import { MatchLoading } from "./ui/MatchLoading.tsx";
@@ -444,6 +444,11 @@ export function App() {
       const lineup = lineupFor(players);
       loadOf(r, { lineup });
       const faces = [...lineup.allies, ...lineup.foes].flatMap((id) => PORTRAITS_SMALL[id] ?? []);
+      // The end of the match shows the full portrait of the champion that was played (ui/EndScreen.tsx). The menu
+      // has not shown it when the pick was random, and the portraits coming in behind the menu wait while a match
+      // is on: asked for now, not waited for.
+      const played = PORTRAITS[lineup.allies[0] ?? ""];
+      if (played) void loadImage(played);
       void loadImages(faces, MATCH_PORTRAIT_WAIT_S).then(() => {
         if (!gone) frame = requestAnimationFrame(() => (later = window.setTimeout(setUp, 0)));
       });
