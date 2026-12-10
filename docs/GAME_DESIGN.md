@@ -284,7 +284,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 Rules that follow from this:
 
 - **Cooldown and energy are paid when the ability fires**, not when the wind-up starts. An interrupted wind-up (stun,
-  knockback, pull) costs nothing but the time.
+  a strong knockback, pull) costs nothing but the time.
 - The tick rate is **60 Hz** and rendering interpolates between ticks, so input never waits more than one frame.
 - **Cast cancelling (C)** aborts your own wind-up or channel. A cancelled wind-up costs nothing; a cancelled channel is
   not refunded. The cancel has a 1 s cooldown, so it is a feint, not a stutter-step.
