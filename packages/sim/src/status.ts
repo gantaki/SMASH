@@ -26,6 +26,28 @@ const HELD_OFF_BY = Object.fromEntries(
   STATUS_IDS.map((id) => [id, STATUS_IDS.filter((by) => STATUSES[by].suppresses?.includes(id))]),
 ) as unknown as Record<StatusId, readonly StatusId[]>;
 
+// The statuses that have each property, in STATUS_IDS's order: a query walks only those, not all of them, and in the
+// same order as before (a product of factors is the same to the last bit only multiplied in the same order).
+const idsWhere = (has: (def: (typeof STATUSES)[StatusId]) => unknown): readonly StatusId[] => STATUS_IDS.filter((id) => has(STATUSES[id]));
+const BLOCKING = new Map<keyof StatusBlocks, readonly StatusId[]>();
+const blocking = (what: keyof StatusBlocks): readonly StatusId[] => {
+  let ids = BLOCKING.get(what);
+  if (!ids) BLOCKING.set(what, (ids = idsWhere((d) => d.blocks[what])));
+  return ids;
+};
+const SEES_ENEMIES = idsWhere((d) => d.seesEnemies === true);
+const OVER_WALLS = idsWhere((d) => d.overWalls === true);
+const WALKING = idsWhere((d) => d.walks);
+const KEEPING = idsWhere((d) => d.keeps);
+const PERIODIC = idsWhere((d) => d.tickInterval);
+const ON_TIMER = idsWhere((d) => !d.tickInterval);
+const MODIFYING = new Map<StatusStat, readonly StatusId[]>();
+const modifying = (stat: StatusStat): readonly StatusId[] => {
+  let ids = MODIFYING.get(stat);
+  if (!ids) MODIFYING.set(stat, (ids = idsWhere((d) => d.modifies?.[stat])));
+  return ids;
+};
+
 /**
  * On the unit, its clock running, but held off by another status (StatusDef.suppresses: a slow under a haste): it
  * does nothing until that one ends. A status that holds others off is never held off itself, so this reads them raw.
@@ -46,9 +68,9 @@ export const statusOf = (u: Unit, id: StatusId): StatusState | undefined => {
 
 export const hasStatus = (u: Unit, id: StatusId): boolean => !!statusOf(u, id);
 /** Under a status that sees every enemy champion (`seesEnemies`: Atrax's Frenzy). */
-export const seesEnemies = (u: Unit): boolean => STATUS_IDS.some((id) => STATUSES[id].seesEnemies === true && !!statusOf(u, id));
+export const seesEnemies = (u: Unit): boolean => SEES_ENEMIES.some((id) => !!statusOf(u, id));
 /** Under a status that puts it up above the walls (`overWalls`: Atrax up on a perch): no wall cuts a line of sight from it or to it. */
-export const overWalls = (u: Unit): boolean => STATUS_IDS.some((id) => STATUSES[id].overWalls === true && !!statusOf(u, id));
+export const overWalls = (u: Unit): boolean => OVER_WALLS.some((id) => !!statusOf(u, id));
 
 /** Seconds left, 0 when the unit is not under it. */
 export const statusTime = (u: Unit, id: StatusId): number => statusOf(u, id)?.time ?? 0;
@@ -71,15 +93,16 @@ export const currentSlow = (u: Unit): number => statusStrength(u, "slow");
  */
 export function statFactor(u: Unit, stat: StatusStat): number {
   let f = 1;
-  for (const id of STATUS_IDS) {
-    const way = STATUSES[id].modifies?.[stat];
-    if (!way) continue;
+  for (const id of modifying(stat)) {
+    if (!u.status[id]) continue;
+    const way = STATUSES[id].modifies![stat];
     const k = strengthOf(statusOf(u, id));
     if (k > 0) f *= way === "less" ? Math.max(0, 1 - k) : 1 + k;
   }
   // A slow a status carries of its own, beside its amount (a frog: StatusSpec.slow), steady while it lasts.
   if (stat === "moveSpeed") {
     for (const id of STATUS_IDS) {
+      if (!u.status[id]) continue;
       const s = statusOf(u, id);
       if (s?.slow && s.time > 0) f *= Math.max(0, 1 - s.slow);
     }
@@ -113,10 +136,9 @@ export const sightRange = (u: Unit): number => Math.min(rules.vision.range, stat
  * toward it: toward that champion's Double if it is out (the `double` command), and stands once it has got there.
  */
 export function drivenWalk(state: MatchState, u: ChampionUnit): { x: number; z: number } | null {
-  for (const id of STATUS_IDS) {
+  for (const id of WALKING) {
     const way = STATUSES[id].walks;
-    if (!way) continue;
-    const s = statusOf(u, id);
+    const s = u.status[id] && statusOf(u, id);
     if (!s) continue;
     const from = unitById(state, s.source);
     if (!from) return { x: 0, z: 0 };
@@ -233,8 +255,8 @@ export function canReceive(u: Unit, id: StatusId): boolean {
 /** The status that stops the unit from doing this right now, if one does: of several, the one that reads first (the highest rank). */
 export function blockerOf(u: Unit, what: keyof StatusBlocks): StatusId | null {
   let best: StatusId | null = null;
-  for (const id of STATUS_IDS) {
-    if (!STATUSES[id].blocks[what] || !hasStatus(u, id)) continue;
+  for (const id of blocking(what)) {
+    if (!u.status[id] || !hasStatus(u, id)) continue;
     if (!best || STATUSES[id].rank > STATUSES[best].rank) best = id;
   }
   return best;
@@ -242,7 +264,7 @@ export function blockerOf(u: Unit, what: keyof StatusBlocks): StatusId | null {
 
 /** Some status the unit is under stops it from doing this. */
 export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
-  for (const id of STATUS_IDS) if (STATUSES[id].blocks[what] && hasStatus(u, id)) return true;
+  for (const id of blocking(what)) if (u.status[id] && hasStatus(u, id)) return true;
   return false;
 }
 
@@ -557,9 +579,9 @@ function interrupt(ctx: Ctx, u: Unit, id: StatusId): void {
  * unit (a dead one too, so nothing is left over when it stands up again on the training range).
  */
 export function runDownStatuses(ctx: Ctx, u: Unit): void {
-  for (const id of STATUS_IDS) {
+  for (const id of ON_TIMER) {
     const s = u.status[id];
-    if (!s || STATUSES[id].tickInterval) continue;
+    if (!s) continue;
     s.time = dec(s.time, ctx.dt);
     if (s.time > 0) continue;
     removeStatus(ctx, u, id, "expired");
@@ -568,20 +590,20 @@ export function runDownStatuses(ctx: Ctx, u: Unit): void {
   }
   // What a status keeps on (a frenzy, an empowered strike): put back once spent, for the time the keeper has left.
   if (u.dead) return;
-  for (const id of STATUS_IDS) {
-    const kept = STATUSES[id].keeps;
+  for (const id of KEEPING) {
+    const kept = STATUSES[id].keeps!;
     const s = u.status[id];
-    if (kept && s && !u.status[kept]) applyStatus(ctx, u, { id: kept, duration: s.time }, { source: unitById(ctx.state, s.source) ?? null });
+    if (s && !u.status[kept]) applyStatus(ctx, u, { id: kept, duration: s.time }, { source: unitById(ctx.state, s.source) ?? null });
   }
 }
 
 /** The statuses that act on a clock (`periodic`: burn, regen) act and run down. Only for a living unit while the round is fought. */
 export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
   if (ctx.state.phase !== "fight") return;
-  for (const id of STATUS_IDS) {
+  for (const id of PERIODIC) {
     const s = u.status[id];
-    const interval = STATUSES[id].tickInterval;
-    if (!s || !interval || u.dead) continue;
+    const interval = STATUSES[id].tickInterval!;
+    if (!s || u.dead) continue;
     s.time = dec(s.time, ctx.dt);
     s.tick -= ctx.dt;
     if (s.tick <= 0) {

@@ -22,6 +22,11 @@ const MIN_PLACEMENT_STEP = 0.25;
 export const tall = (o: Obstacle): boolean => OBSTACLES[o.kind].tall;
 
 /** Overlap of a circle with an obstacle, or null. */
+/** The radius of the circle round a box of these half sizes (for broad tests only: sqrt, not the slower hypot). */
+const boxRadius = (halfWidth: number, halfDepth: number): number => Math.sqrt(halfWidth * halfWidth + halfDepth * halfDepth);
+/** Room to spare in a broad test, far above rounding: what it rules out is clear of the exact test by more than this. */
+const BROAD_SLACK = 1e-6;
+
 export function obstaclePenetration(o: Obstacle, x: number, z: number, r: number): Penetration | null {
   if (!o.alive) return null;
   if (o.shape === "circle") {
@@ -32,10 +37,13 @@ export function obstaclePenetration(o: Obstacle, x: number, z: number, r: number
     if (d >= m) return null;
     return d > EPS ? { nx: dx / d, nz: dz / d, depth: m - d } : { nx: 1, nz: 0, depth: m };
   }
-  const co = Math.cos(o.rot);
-  const si = Math.sin(o.rot);
   const dx = x - o.x;
   const dz = z - o.z;
+  // Clear of the circle round the box (with room to spare for rounding): it cannot touch the box either.
+  const reach = boxRadius(o.halfWidth, o.halfDepth) + r;
+  if (dx * dx + dz * dz > reach * reach + BROAD_SLACK) return null;
+  const co = Math.cos(o.rot);
+  const si = Math.sin(o.rot);
   const lx = dx * co + dz * si;
   const lz = -dx * si + dz * co;
   const ex = lx - clamp(lx, -o.halfWidth, o.halfWidth);
@@ -77,6 +85,17 @@ export function obstacleDistance(o: Obstacle, x: number, z: number): number {
   return Math.hypot(lx - clamp(lx, -o.halfWidth, o.halfWidth), lz - clamp(lz, -o.halfDepth, o.halfDepth));
 }
 
+/** The square of pointSegmentDistance, up to rounding: for broad tests, which leave room for it. */
+const pointSegmentDistance2 = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const l2 = vx * vx + vz * vz;
+  const t = l2 > 0 ? clamp(((px - ax) * vx + (pz - az) * vz) / l2, 0, 1) : 0;
+  const ex = px - ax - vx * t;
+  const ez = pz - az - vz * t;
+  return ex * ex + ez * ez;
+};
+
 const pointSegmentDistance = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
   const vx = bx - ax;
   const vz = bz - az;
@@ -87,31 +106,29 @@ const pointSegmentDistance = (px: number, pz: number, ax: number, az: number, bx
 
 export function segmentHitsObstacle(o: Obstacle, a: Vec2, b: Vec2, pad: number): boolean {
   if (o.shape === "circle") return pointSegmentDistance(o.x, o.z, a.x, a.z, b.x, b.z) < o.radius + pad;
+  // A line that passes clear of the circle round the padded box cannot cross the box.
+  const clear = boxRadius(o.halfWidth + pad, o.halfDepth + pad) + BROAD_SLACK;
+  if (pointSegmentDistance2(o.x, o.z, a.x, a.z, b.x, b.z) > clear * clear) return false;
   const co = Math.cos(o.rot);
   const si = Math.sin(o.rot);
   const x0 = (a.x - o.x) * co + (a.z - o.z) * si;
   const z0 = -(a.x - o.x) * si + (a.z - o.z) * co;
   const x1 = (b.x - o.x) * co + (b.z - o.z) * si;
   const z1 = -(b.x - o.x) * si + (b.z - o.z) * co;
-  let t0 = 0;
-  let t1 = 1;
-  const axes: [number, number, number][] = [
-    [x0, x1 - x0, o.halfWidth + pad],
-    [z0, z1 - z0, o.halfDepth + pad],
-  ];
-  for (const [p0, d, h] of axes) {
-    if (Math.abs(d) < 1e-9) {
-      if (p0 < -h || p0 > h) return false;
-    } else {
-      let ta = (-h - p0) / d;
-      let tb = (h - p0) / d;
-      if (ta > tb) [ta, tb] = [tb, ta];
-      t0 = Math.max(t0, ta);
-      t1 = Math.min(t1, tb);
-      if (t0 > t1) return false;
-    }
-  }
-  return true;
+  // The slab test, one axis of the box at a time (unrolled: no arrays made for a test run thousands of times a tick).
+  const span = { t0: 0, t1: 1 };
+  return slab(span, x0, x1 - x0, o.halfWidth + pad) && slab(span, z0, z1 - z0, o.halfDepth + pad);
+}
+
+/** Narrows the part of the line inside one axis's slab (`p0` + t·`d`, within ±`h`); false once nothing is left. */
+function slab(span: { t0: number; t1: number }, p0: number, d: number, h: number): boolean {
+  if (Math.abs(d) < 1e-9) return !(p0 < -h || p0 > h);
+  let ta = (-h - p0) / d;
+  let tb = (h - p0) / d;
+  if (ta > tb) [ta, tb] = [tb, ta];
+  span.t0 = Math.max(span.t0, ta);
+  span.t1 = Math.min(span.t1, tb);
+  return !(span.t0 > span.t1);
 }
 
 /** The obstacle an end of a line is up on, when that end is a champion on a perch (status `perch`), or -1. */

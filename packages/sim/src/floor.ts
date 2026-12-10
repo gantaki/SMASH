@@ -127,7 +127,16 @@ interface WallSide {
 }
 
 /** The straight sides of a polygonal or rectangular wall (none for a circle), in order round the arena from +z toward +x. */
-function wallSides(shape: ArenaShape): WallSide[] {
+/** The sides of each wall shape, worked out once: a body near the wall asks for them every tick. */
+const SIDES = new WeakMap<ArenaShape, readonly WallSide[]>();
+
+function wallSides(shape: ArenaShape): readonly WallSide[] {
+  let sides = SIDES.get(shape);
+  if (!sides) SIDES.set(shape, (sides = sidesOf(shape)));
+  return sides;
+}
+
+function sidesOf(shape: ArenaShape): WallSide[] {
   if (shape.kind === "circle") return [];
   if (shape.kind === "rect") {
     return [
