@@ -54,7 +54,7 @@ export const DEFAULT_FEEL: Readonly<ViewFeel> = {
   kickDirection: -1,
   shake: 1,
   bigHit: 18,
-  bigHitShake: 0.45,
+  bigHitShake: 0.5,
   bigHitShakePerDamage: 0.01,
   shakeDecay: 2.2,
   follow: 4.5,
@@ -115,11 +115,11 @@ export function kickAmount(feel: ViewFeel, damage: number): number {
 }
 
 /** The most a single big hit shakes the view, in meters (before `shake`): reached at 48 damage by default. */
-export const BIG_HIT_SHAKE_MAX = 0.75;
+export const BIG_HIT_SHAKE_MAX = 0.8;
 
 /**
  * How hard a direct hit of `damage` dealt or taken by the viewer shakes the view: nothing below `bigHit`, then
- * `bigHitShake` growing by `bigHitShakePerDamage` a point (18: 0.45 m, 30: 0.57 m, 45: 0.72 m by default).
+ * `bigHitShake` growing by `bigHitShakePerDamage` a point (18: 0.5 m, 30: 0.62 m, 45: 0.77 m by default).
  */
 export function bigHitShake(feel: ViewFeel, damage: number): number {
   if (damage < feel.bigHit) return 0;
