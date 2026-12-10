@@ -298,28 +298,28 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
 `quay`. One signature mechanic: **the canals carry.**
 
 ```
- ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ houses ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓     ▓  houses (they close the courts in too)
- ▓▓▓▓▓█ ───h───────O──────────────────────e───── █▓▓▓▓▓     ─  far bank, 3 m wide, past each canal
- ▓▓▓▓▓█ ~~>~~~~~~~~>~~~~.________.~~~>~~~~~~~>~~ █▓▓▓▓▓     ~  canal, 6 m wide, knee-deep, 2.5 m/s
- ▓    █      ▌  ═══   ╱ H        H ╲    ═══      █    ▓     ▌  wall across half the street (concrete)
- ▓ A  ╎      ▌  c     │ S  (orb)  S │     c  ▌   ╎  B ▓     ═  market stall along the bank (wood), four
- ▓    █      ═══      ╲ H        H ╱   ═══   ▌   █    ▓     S  guardian (a statue: stone); H  hedge against it
- ▓▓▓▓▓█ ~~<~~~~~~~~<~~~~`‾‾‾‾‾‾‾‾´~~~<~~~~~~~<~~ █▓▓▓▓▓     h e  health and energy, on the far banks
- ▓▓▓▓▓█ ─────e──────────────────────O───────h─── █▓▓▓▓▓     O  jump pad: over the canal onto the dais
- ░░░░░░░░░░░ low wall, the lower town's roofs ░░░░░░░░░░     █ ╎  town gate and its gateway    A B  spawns
+ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ houses ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓     ▓  houses (they close the courts in, and the
+ ▓▓▓▓▓▓ ───h───────O──────────────────────e───── ▓▓▓▓▓▓        canals and the far banks at their ends)
+ ▓▓▓▓▓▓ ~~>~~~~~~~~>~~~~.________.~~~>~~~~~~~>~~ ▓▓▓▓▓▓     ─  far bank, 3 m wide, past each canal
+ ▓           ▌        ╱ H        H ╲    ═══           ▓     ~  canal, 6 m wide, knee-deep, 2.5 m/s
+ ▓ A         ▌        │ S  (orb)  S │        ▌      B ▓     ▌  wall across half the street (concrete)
+ ▓           ═══      ╲ H        H ╱        ▌         ▓     ═  market stall along the bank (wood), two
+ ▓▓▓▓▓▓ ~~<~~~~~~~~<~~~~`‾‾‾‾‾‾‾‾´~~~<~~~~~~~<~~ ▓▓▓▓▓▓     S  guardian (a statue: stone); H  hedge against it
+ ▓▓▓▓▓▓ ─────e──────────────────────O───────h─── ▓▓▓▓▓▓     h e  health and energy, on the far banks
+ ░░░░░░░░░░░ low wall, the lower town's roofs ░░░░░░░░░░     O  jump pad: over the canal onto the dais   A B  spawns
 ```
 
 - **A street, not a ring**: a rectangle 60 m long and 35 m across ([ADR 0025](adr/0025-streets-and-scenery.md)); the
-  street between the gates is 44 m. The teams fight along the screen rather than up and down it. It was 23 m across:
+  street from court to court is 43 m. The teams fight along the screen rather than up and down it. It was 23 m across:
   the quay and the canals are a third wider, and a bank was added past each canal.
-- **The quay** is the middle 17 m; a **canal** 6 m wide runs along each side of it, from gate to gate. Whoever stands in
+- **The quay** is the middle 17 m; a **canal** 6 m wide runs along each side of it, from court to court. Whoever stands in
   the water is **carried 2.5 m/s** along the quay, slowed 15%, has a burn put out and is shoved 20% less far. A body
   being shoved is not carried; crates are, until they beach.
 - **The two canals run opposite ways** (the far one east, the near one west): shoved into one, a body is delivered to
   its enemies; into the other, it is taken out of the fight toward its own end.
-- **A far bank past each canal**, 3 m wide, from gate to gate, against the houses on the far side and the low wall on
+- **A far bank past each canal**, 3 m wide, from court to court, against the houses on the far side and the low wall on
   the near one: a ledge between water and a wall, reached by wading. Every shove there ends in the canal or in a slam.
-- **The shards lie on the far banks**, 1.2 m from the water: on the far bank health 16 m toward the west gate and
+- **The shards lie on the far banks**, 1.2 m from the water: on the far bank health 16 m toward the west end and
   energy 12 m toward the east one, on the near bank the other way round. Each team has one of each on its own half,
   each across a canal: the health one across the canal that carries it forward.
 - **A jump pad on each far bank**, 7 m along it on the side of its health shard: it throws whoever steps on it over
@@ -329,23 +329,22 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
 - **A round mill yard** (11 m) widens the quay in the middle, with the dais (4 m) on it; it leaves 3.5 m of water past
   it on each side.
 - **Two guardians** (stone statues, 1.5 m in radius) stand on the street's line at the yard's edge (x = ±10), each
-  between a gate and the dais, **a hedge (3 m) against each on either side**: a whole line 8.8 m long across the
+  between a court and the dais, **a hedge (3 m) against each on either side**: a whole line 8.8 m long across the
   middle of the street, as on the Stone Arena's flanks. It hides what is behind it and slams, shots go through its
   hedges, and the way round it is 4 m of street at either end.
 - **A wall across half the street** 15.5 m out on each side (concrete, 7.5 m from the bank to a metre short of the
   middle): the far half on the west side, the near half on the east. With the guardians, **no straight shot runs from
-  gate to gate**; the canal beside a wall is a way round it, with the current or against it.
-- **Four market stalls** (wood: they break) stand along the banks, their counters running with the current, 2 m in
-  from the water, one in each quarter of the street: in the two quarters a wall stands in, between the wall and the
-  yard (11.6 m out); in the other two, by the gate (16.5 m out). The layout is point-symmetric (neither team is
+  court to court**; the canal beside a wall is a way round it, with the current or against it.
+- **Two market stalls** (wood: they break) stand along the banks, their counters running with the current, 2 m in
+  from the water and 16.5 m out, one in each of the two quarters of the street that no wall stands in (a stall
+  between a wall and the yard left bots and bodies nowhere to go). The layout is point-symmetric (neither team is
   favoured), but not a mirror image side to side. A stall takes the shove that would have ended in the water.
-- **A town gate at each end** (x = ±22): a wall 1.4 m thick from side to side, over both canals and both far banks
-  (concrete), with a **gateway 7 m wide**. **The doors are drawn, not ruled**: shut through the countdown, they swing
-  open as the fight starts (nobody can move before then) and stay open until the next countdown.
-- **A dead-end court behind each gate**, about 7 m deep and as wide as the street, closed in by buildings: **a team
-  starts there** (x = ±26.5) and comes out through the gateway.
-- **Ten crates** on the street.
-- **Four powder barrels**: one behind each street wall, on its gate side, so its blast throws whoever stands there
+- **A dead-end court at each end** (from x = ±21.5), 8.5 m deep and as wide as the street, closed in by buildings:
+  **a team starts there** (x = ±26.5). **No gate stands before it**: the street runs into the court on one floor,
+  and no wall juts into the way out (a gateway's jambs caught whoever came out along the side). The court's
+  buildings close the canals and the far banks at their ends.
+- **Six crates** on the street: two on the yard each side of the dais, one beside each stall.
+- **Four powder barrels**: one behind each street wall, on its court side, so its blast throws whoever stands there
   into the wall; one on the yard's rim over each canal, the water past it. The canals carry them as they carry crates.
 - **The camera keeps to the arena** (`cameraKeep` in the look), so the view does not slide off into the town. The
   arena is wider than the view is deep: from one bank the other is off the screen.

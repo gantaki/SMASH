@@ -718,7 +718,7 @@ describe("the Mill Quay", () => {
     expect(shape.kind).toBe("rect");
     if (shape.kind !== "rect") return;
     expect(shape.halfWidth).toBeGreaterThan(shape.halfDepth * 1.5);
-    // The street between its canals is still narrower than it is long from the yard to a gate.
+    // The street between its canals is still narrower than it is long from the yard to a court.
     expect(bank * 2).toBeLessThan(shape.halfWidth);
     const s = scene("grakk", "quay");
     expect(arenaShape(s.state)).toEqual(shape);
@@ -766,37 +766,52 @@ describe("the Mill Quay", () => {
     }
   });
 
-  it("has a gate at each end: a wall across street, canals and far banks with a gateway in the middle, and a dead-end court behind it", () => {
+  it("runs into a dead-end court at each end, as wide as the street: no gate, and nothing juts into the way out", () => {
     const s = scene("grakk", "quay");
-    const walls = s.state.obstacles.filter((o) => o.kind === "concrete" && o.x > 20 && Math.abs(o.rot) > 1);
-    expect(walls).toHaveLength(2);
-    const gate = walls[0]!.x;
-    const opening = Math.abs(walls[0]!.z) - walls[0]!.halfWidth;
+    // Nothing stands across the street: the only walls across it are the two half walls by the yard.
+    const across = quay.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.rotDeg) === 90);
+    expect(across).toHaveLength(2);
+    for (const o of across) expect(Math.abs(o.x)).toBeLessThan(yard + 6);
+    // The buildings round a court, and where the street ends.
+    const blocks = s.state.obstacles.filter((o) => o.kind === "concrete" && o.x > 0 && Math.abs(o.rot) < 0.1);
+    expect(blocks).toHaveLength(2);
+    const court = blocks[0]!.x - blocks[0]!.halfWidth;
+    for (const o of blocks) {
+      // Flush with the bank, from the street's end to the end of the arena, out to its side.
+      expect(Math.abs(o.z) - o.halfDepth).toBeCloseTo(bank, 9);
+      expect(Math.abs(o.z) + o.halfDepth).toBeCloseTo(side, 9);
+      expect(o.x + o.halfWidth).toBeCloseTo(shape.kind === "rect" ? shape.halfWidth : 0, 9);
+    }
+    expect(quay.spawns![1].x).toBeGreaterThan(court + 3);
     place(s.b, -13.5, 0);
-    // Out of the court through the gateway.
-    place(s.a, quay.spawns![1].x, 0);
-    s.input.move = { x: -1, z: 0 };
-    s.run(1.5);
-    expect(s.a.x).toBeLessThan(gate - 2);
-    // Not through the wall beside it: on the street, in a canal or on a far bank.
-    for (const z of [opening + 1.2, -(bank + farBank) / 2, (farBank + side) / 2]) {
-      place(s.a, gate - 3, z);
+    // Out of the court along either of its sides, a hand from the building: straight on, nothing to catch on.
+    for (const sz of [-1, 1]) {
+      const z = sz * (bank - s.a.radius - 0.1);
+      place(s.a, quay.spawns![1].x, z);
+      s.input.move = { x: -1, z: 0 };
+      s.run(1.4);
+      expect(s.a.x, `${sz}`).toBeLessThan(court - 0.5);
+      expect(s.a.z, `${sz}`).toBeCloseTo(z, 6);
+    }
+    // The canals and the far banks end at the court's buildings.
+    for (const z of [-(bank + farBank) / 2, (farBank + side) / 2]) {
+      place(s.a, court - 3, z);
       s.input.move = { x: 1, z: 0 };
       s.run(2);
-      expect(s.a.x, `${z}`).toBeLessThan(gate - walls[0]!.halfDepth);
+      expect(s.a.x, `${z}`).toBeLessThanOrEqual(court - s.a.radius + 1e-6);
     }
     // The court is closed in at its sides: a step off the street's line is a building.
     place(s.a, quay.spawns![1].x, 0);
     s.input.move = { x: 0, z: 1 };
     s.run(3);
     expect(s.a.z).toBeLessThan(bank);
-    // The courts are dry, and the wall cuts sight: from the street the corner of the enemy's court is not seen.
-    expect(surfaceAt(s.state, 26, bank + 2)).toBe(surfaces.stone);
-    expect(sightLine(s.state, { x: 0, z: 5 }, { x: gate + 3, z: -5 })).toBe(false);
-    expect(sightLine(s.state, { x: 12, z: 0 }, { x: gate + 3, z: 0 })).toBe(true);
+    // The courts are dry. The street looks straight into one; a far bank does not.
+    expect(surfaceAt(s.state, 26, bank - 1)).toBe(surfaces.stone);
+    expect(sightLine(s.state, { x: 12, z: 0 }, { x: court + 4, z: 0 })).toBe(true);
+    expect(sightLine(s.state, { x: court - 3.5, z: -(farBank + 1) }, { x: court + 5.5, z: -(farBank - 8) })).toBe(false);
   });
 
-  it("has canals with straight banks from gate to gate, a far bank past each, and a round yard that bulges into them", () => {
+  it("has canals with straight banks from court to court, a far bank past each, and a round yard that bulges into them", () => {
     const s = scene("grakk", "quay");
     const on = (x: number, z: number) => surfaceAt(s.state, x, z);
     expect(farBank).toBeGreaterThan(bank + 4);
@@ -821,11 +836,11 @@ describe("the Mill Quay", () => {
     expect(on(yard * 0.7, bank + 0.3)).toBe(canal);
   });
 
-  it("breaks the line from gate to gate: a guardian between hedges each side of the dais, a wall across half the street beyond it", () => {
+  it("breaks the line from court to court: a guardian between hedges each side of the dais, a wall across half the street beyond it", () => {
     const s = scene("grakk", "quay");
     const guardians = s.state.obstacles.filter((o) => o.kind === "stone");
     expect(guardians.map((o) => [o.x, o.z]).sort()).toEqual([[-10, 0], [10, 0]]);
-    const walls = s.state.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.x) < 20);
+    const walls = s.state.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.rot) > 1);
     expect(walls).toHaveLength(2);
     // A hedge against each guardian on either side: a whole line, no gap to slip through.
     const hedges = s.state.obstacles.filter((o) => o.kind === "hedge");
@@ -856,13 +871,17 @@ describe("the Mill Quay", () => {
     expect(sightLine(s.state, { x: -20, z: -(lineEnd + 0.8) }, { x: 0, z: -(lineEnd + 0.8) })).toBe(false);
     expect(sightLine(s.state, { x: -20, z: lineEnd + 0.8 }, { x: 0, z: lineEnd + 0.8 })).toBe(true);
     expect(sightLine(s.state, { x: 20, z: lineEnd + 0.8 }, { x: 0, z: lineEnd + 0.8 })).toBe(false);
-    expect(s.state.obstacles.filter((o) => o.kind === "crate" && !o.explosive)).toHaveLength(10);
+    expect(s.state.obstacles.filter((o) => o.kind === "crate" && !o.explosive)).toHaveLength(6);
   });
 
-  it("has four market stalls along the banks, one in each quarter, their counters running with the current, not a mirror image", () => {
+  it("has two market stalls along the banks, in the quarters no wall stands in, their counters running with the current, not a mirror image", () => {
     const stalls = quay.obstacles.filter((o) => o.kind === "wood");
-    expect(stalls).toHaveLength(4);
-    expect(stalls.map((o) => `${Math.sign(o.x)},${Math.sign(o.z)}`).sort()).toEqual(["-1,-1", "-1,1", "1,-1", "1,1"]);
+    expect(stalls).toHaveLength(2);
+    const quarter = (o: { x: number; z: number }) => `${Math.sign(o.x)},${Math.sign(o.z)}`;
+    expect(stalls.map(quarter).sort()).toEqual(["-1,1", "1,-1"]);
+    // None by a wall: bots and bodies had nowhere to go between the two.
+    const walled = quay.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.rotDeg) === 90).map(quarter);
+    for (const o of stalls) expect(walled).not.toContain(quarter(o));
     for (const o of stalls) {
       if (o.kind !== "wood") continue;
       // Along the street, on dry stone, with room to walk between it and the water.

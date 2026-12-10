@@ -237,7 +237,7 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
     fire in the braziers and a blue glow in the chasm, snow falling.
   - **The Mill Quay, a street in an old town** (`render/sets/Quay.ts`, [ADR 0025](adr/0025-streets-and-scenery.md)):
     cobbles in courses and in rings round the yard, masonry banks, half-timbered houses standing out of the far canal,
-    a town gate at each end with a dead-end court behind it, and on the near side only a low wall with lanterns:
+    a dead-end court between buildings at each end, and on the near side only a low wall with lanterns:
     the town lies lower there, and the camera looks down on rows of its roofs, each row lower and darker than the
     last. Nothing on the near side stands high enough to hide the near bank. Lantern light at dusk; the water is greyed teal, darker than the paving.
 - **Shape is geometry, surface is a drawing.** What gives a building its silhouette and its shadows is modelled, in
