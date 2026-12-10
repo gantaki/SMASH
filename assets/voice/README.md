@@ -24,6 +24,7 @@ Open one in the library at `https://elevenlabs.io/app/voice-library?voiceId=<id>
 | Grakk | `grakk/` | George, "War-torn Seargant" (sic) | `GLSWsaquVBsIPLPPRi2s` | shared library (author's text: "War-torn. Tough. Commanding. A boots-on-the-ground voice with the edge of a sergeant"), middle-aged American; not in `My Voices` | `eleven_v3`, `stability: 0` ("Creative"); no `maxPitch` | grinning shield-line sergeant, loud and alive; the ultimate screamed |
 | Krom | `cairn/` | Mossbeard, "The God of the Wild" | `bFrjFL4nlpeYNwNRhXxq` | shared library (author's text: "Gnarly voice of an ancient creature. Creaking subharmonics. Bark-textured bass"), old, Scottish; not in `My Voices` | `eleven_v3`, `stability: 0` ("Creative"); no `maxPitch` | slow, unhurried old mason, drawn out with pauses; shouts only on the ultimate |
 | Hystrix | `quill/` | Dracon, "Feral, Demonic & Dangerous" | `A921zklid24OpyVy1Elb` | shared library (author's text: "Villain voice - feral and threatening with a fierce, predatory edge. Gravelly, Deep, Sardonic"), middle-aged British; not in `My Voices` | `eleven_v3`, `stability: 0` ("Creative"); no `maxPitch` | cunning, silky villain; the ultimate screamed |
+| Lune | `lune/` | Elariel X, "Epic Queen Ethereal" | `ksryVoNAGZT8GxWCTiVm` | shared library (author's text: "An ethereal, powerful voice that embodies epic feminine authority. Ideal for queens, warrioresses, high priestesses"), middle-aged British; not in `My Voices` | `eleven_v3`, `stability: 0` ("Creative"); no `maxPitch` (she stays at 130–220 Hz even crying out) | sonorous tide priestess, slow and grand with a dry irony; cries out only her ultimate |
 | Announcer, male | `announcer/male/` | Arena Announcer (SMASH) | `1jOAswy1sXPzp5aZywdK` | made with Voice Design, in `My Voices`: "male arena announcer, deep resonant baritone, measured and imposing, like a herald of an ancient colosseum; dry studio recording; never shouts" | `eleven_v3`; no `maxPitch` | herald, reports and never cheers |
 | Announcer, female | `announcer/female/` | Arena Announcer F (SMASH) | `2hJNEHLKNbQo9WlYXcdO` | made with Voice Design, in `My Voices`: "female arena announcer, around forty, low-medium pitch; calm, cold authority, deliberate, every word clean and clipped; dry studio recording, neutral American accent; never shouts" | `eleven_v3`; `maxPitch` 330 Hz | the same, cold and clipped |
 
@@ -38,6 +39,12 @@ For Grakk: John North "Northern Englishman" (`7rQX8r6PVq3gfJ8rZzyE`), Gideon "Ru
 (`2HmIg4yvRgcH2ZDgiwGz`), Gravel Midnight "Deep Grit Character Voice" (`M5E055lOUxMi0kJpGyE9`), David Zhelezny "Deep
 and Engaging" (`Ga0Zjw9ZBbevb3wIda0V`). For Hystrix: Bubba Marshal "Southern and Raspy" (`YEkUdc7PezGaXaRslSHB`),
 Rusty Wade "Cowboy / Prospector" (`B5nXKjaYRMU7hmcu1Fhk`), Mountain Man (old American, warm and weary).
+For Lune: Cate "Resonant, Deep and Elegant" (`J64VNrjLE6uKFBKlxfSJ`), Mariana "Intimacy with Authority"
+(`OB0Jj6v9DGLLgz8dD57i`), Morgaine "Deep, Dark & Dramatic Female" (`BMLpHVZqLTDQfQalqMJJ`). For Gochu, none taken yet:
+Oira "Unique anime character" (`Mw7z4OZeUftXQhplQJxC`), Cyrien "The Charming Rogue" (`AFkIMdmeB0MMrr1tgGds`), Valf
+"Goblin, Raspy, Fantasy Monster" (`zauh4pbY6h1ZRErsRiAJ`), Kai "Energetic Anime Hero" (`S0ypc51SmsvcKXTWvjqJ`). For
+Chanchu, none taken yet: Edgar "Gentle Cartoon Character" (`t2zWZYsCOBrT1IoVhmQP`), Nicholas "Jolly Christmas
+Character" (`gsyjHDIEpn9vn4nglhM6`), Laz (`V9nqzC5CH3k65H4HrO1D`), Gregory Grumble (above).
 
 ## How they are generated
 
@@ -59,7 +66,7 @@ it can keep under its `maxPitch`.
 
 Post-processing (ffmpeg): leading silence trimmed at −42 dB; the end cut 60 ms after the take last comes within
 30 dB of its peak (the model lets a line out on up to half a second of breath, which no fixed threshold catches);
-sped up by the pack's `tempo` for the event, pitch kept (Pyra: ultimate ×1.15, companion ×1.1; Krom: ultimate ×1.15, companion ×1.1; Rosmar, Grakk, Hystrix: both ×1.1); gain set so the mean
+sped up by the pack's `tempo` for the event, pitch kept (Pyra: ultimate ×1.15, companion ×1.1; Krom: ultimate ×1.3, companion ×1.25; Lune: ultimate ×1.15, companion ×1.2; Rosmar: both ×1.1; Grakk: ultimate ×1.2, companion ×1.1; Hystrix: ultimate ×1.25, companion ×1.1); gain set so the mean
 level is about −17 dB (peak capped at −1 dB), 3 ms fade-in and 40 ms fade-out, mono 44.1 kHz MP3 at 96 kbps.
 
 ## What a take is held to
