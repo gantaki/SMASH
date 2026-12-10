@@ -69,9 +69,9 @@ export const SOUNDS: Record<string, SoundDef> = {
   heavy_hit: s("heavy_hit", 0.7, 0.05, 60, 5),
   // Every counter's signal, the same for all (docs/MECHANICS.md "Counters and stances"): held while it is up (cut when
   // it ends), answered, broken through.
-  counter_stance: s("counter_stance", 0.55),
+  counter_stance: s("counter_stance", 0.6),
   counter_trigger: s("counter_trigger", 0.9),
-  counter_break: s("counter_break", 0.8),
+  counter_break: s("counter_break", 1),
   whirlwind: s("whirlwind", 0.8),
   // Companions
   wisp_shot: s("wisp_shot", 0.3, 0.1, 80),
