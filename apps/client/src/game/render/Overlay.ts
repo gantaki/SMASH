@@ -14,7 +14,7 @@ import { abilityBlocked, abilityOf, castProgress, centerIncome, magazineOf, seco
 import { keyLabel } from "../../i18n/content.ts";
 import { BlockBar } from "./blockBar.ts";
 import { denialIcon } from "./denial.ts";
-import { damageText, mergeTarget, type Tally } from "./floatMerge.ts";
+import { amountScale, damageText, mergeTarget, type Tally } from "./floatMerge.ts";
 import { unitTag } from "./statusTags.ts";
 import { INTERRUPT, drawsWindUp } from "./telegraph.ts";
 
@@ -84,6 +84,11 @@ interface Float extends Tally {
 }
 
 const FLOAT_LIFE = 0.9;
+
+/** Sizes a number by its amount: the `.ft` font times amountScale, through `--k` (a font size, so the text stays sharp). */
+function sizeByAmount(f: Float): void {
+  f.el.style.setProperty("--k", amountScale(f.amount).toFixed(3));
+}
 /** How long a refused press stays beside the bar, and the last part of it, in which it fades. */
 const DENY_LIFE = 0.9;
 const DENY_FADE = 0.3;
@@ -262,21 +267,30 @@ export class Overlay {
   }
 
   /**
-   * A damage number. Under a `key` (who hit whom), a blow landing within MERGE_WINDOW of the last number under the
-   * same key adds to it instead of showing a number of its own: two quills of one volley read 8, not 4 and 4.
+   * A damage number, drawn bigger the more it took (amountScale). Under a `key` (who hit whom), a blow landing within
+   * MERGE_WINDOW of the last number under the same key adds to it instead of showing a number of its own: two quills
+   * of one volley read 8, not 4 and 4, and the number grows to the size of 8.
    */
-  floatDamage(key: string | undefined, x: number, y: number, z: number, amount: number, color: string, bigAt = Infinity): void {
+  floatDamage(key: string | undefined, x: number, y: number, z: number, amount: number, color: string): void {
     const f = key === undefined ? undefined : mergeTarget(this.floats, key);
     if (f) {
       f.amount += amount;
       f.el.textContent = damageText(f.amount);
-      f.el.classList.toggle("big", f.amount >= bigAt);
+      sizeByAmount(f);
       f.pop = f.t;
       return;
     }
-    const made = this.floatText(x, y, z, damageText(amount), color, amount >= bigAt);
+    const made = this.floatText(x, y, z, damageText(amount), color);
     made.key = key;
     made.amount = amount;
+    sizeByAmount(made);
+  }
+
+  /** A heal number ("+12"), drawn bigger the more it brought back, as a damage number is. */
+  floatHeal(x: number, y: number, z: number, amount: number, color: string): void {
+    const made = this.floatText(x, y, z, `+${Math.max(1, Math.round(amount))}`, color);
+    made.amount = amount;
+    sizeByAmount(made);
   }
 
   private place(bar: Bar, show: boolean, x: number, y: number, z: number): boolean {
