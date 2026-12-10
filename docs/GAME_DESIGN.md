@@ -346,11 +346,14 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   thing on the floor.
 - **Every wind-up shows on the caster**: a cast bar under the health bar (not for the basic attack), a charge glow on the
   weapon, the ability's slot lit.
-- **A counter shows on the model**: while a champion stands in one, its body wears a see-through shell, a rim in the
-  COUNTER colour (the same for every counter, so it reads at a glance) with a fill and a slow pattern in the champion's
-  own palette. It flashes when it answers a blow and goes out when a directed shove breaks it. A stance that holds (a
-  bristle, a veil) is not a counter and keeps its own tag and drawing ([`MECHANICS.md`](MECHANICS.md) "Counters and
-  stances"). A Fake Out's shell is seen by its own team only, as the stance is.
+- **A counter shows on the model, and sounds the same everywhere**: while a champion stands in one, it is a hologram:
+  its body goes see-through under a glowing shell, a rim in the COUNTER colour (the same for every counter, so it reads
+  at a glance) with a fill, scan lines and a slow pattern in the champion's own palette, and its own motes move round
+  it. Every counter is raised in 0.1 s, lasts 0.8 to 1.2 s and is stood still in, and every counter makes the same
+  sounds: one held while it is up, one when it answers, one when it is broken through. It flashes when it answers a
+  blow and goes out when a directed shove breaks it. A stance that holds (a bristle, a veil) is not a counter and keeps
+  its own tag and drawing ([`MECHANICS.md`](MECHANICS.md) "Counters and stances"). A Fake Out's hologram is seen, and
+  its held sound heard, by its own team only, as the stance is.
 - **The dock's buttons are drawn in named layers**, so the key, the energy plates and the EX mark always read on top
   (CLAUDE.md, `.slot` in `styles.css`, `hudLayers.test.ts`).
 - **A second press is shown while it is open** (Atrax's second leap, Tenebra's Melt cut short): the button's icon hangs

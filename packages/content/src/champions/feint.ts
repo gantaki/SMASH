@@ -101,15 +101,18 @@ export const feint: Champion = {
         description: "For {1.2 s}, the next direct hit ends her *Double* instead of her: no damage, and she stands where it stood. With none out, it misses: she blinks {3 m} under [veil] for {2 s}.",
         icon: "fakeOut",
         cooldown: 10,
+        // Every counter: a tenth of a second to raise, rooted through it and the stance (rules.counter).
+        castTime: 0.1,
+        castMoveMultiplier: 0,
         duration: 1.2,
-        moveMultiplier: 0.8,
+        moveMultiplier: 0,
         step: 3,
         // Hidden as Gochu's steam hides: unseen unless an enemy eye is within 2 m.
         veil: { duration: 2, revealRange: 2, moveMultiplier: 1 },
         color: WHITE,
         // Shards round the chest through the stance, the shared pop, Double Bluff's cloud (render/vfx/feint/Tricks.ts).
         vfx: { code: "feint_fake_out" },
-        sfx: { fire: "counter_stance", hit: "blink" },
+        sfx: { fire: "counter_stance", hit: "counter_trigger" },
       },
       {
         id: "feint.fakeOut.ex",

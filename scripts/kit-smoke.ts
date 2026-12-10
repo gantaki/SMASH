@@ -36,6 +36,8 @@ const WATCHED = [
   ...["gateOpen", "wellReturn", "foldBurst", "foldMove"],
   ...["tether", "perch", "vault", "webSpin", "stick"],
   ...["heaveGrab", "heaveThrow", "slam"],
+  // Every counter (rules.counter: raised in 0.1 s, stood still in): answered, broken through.
+  ...["counter", "counterBroken"],
 ];
 
 const problems = new Map<string, string>();

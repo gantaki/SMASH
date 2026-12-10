@@ -95,8 +95,11 @@ export const grakk: Champion = {
       description: "A [counter] stance for {1 s}. The next direct hit is blocked: an attacker within {8 m} takes {12 damage} and [stun] for {0.75 s}, and the *Hound* goes for it.",
       icon: "counter",
       cooldown: 9.5,
+      // Every counter: a tenth of a second to raise, rooted through it and the stance (rules.counter).
+      castTime: 0.1,
+      castMoveMultiplier: 0,
       duration: 1,
-      moveMultiplier: 0.8,
+      moveMultiplier: 0,
       punishRange: 8,
       punish: { damage: 12, status: [{ id: "stun", duration: 0.75 }] },
       // Nothing to empower: the punish and the Hound are the answer.

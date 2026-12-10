@@ -523,7 +523,8 @@ describe("Wax Seal: whoever strikes it gets a candle", () => {
   /** Tenebra raises her seal and stands in it. */
   const raiseSeal = (s: Scene) => {
     s.press(0, "q", 0, 0);
-    s.run(TICK_DT * 2);
+    // Every counter takes a tenth of a second to raise (rules.counter).
+    s.run((seal.castTime ?? 0) + TICK_DT * 2);
     expect(hasStatus(s.a, "counter")).toBe(true);
   };
 

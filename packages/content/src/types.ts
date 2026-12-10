@@ -2001,6 +2001,12 @@ export interface MatchRules {
    */
   impact: { structureDamage: number; crateImpulse: number; minShove: number };
   /**
+   * What every counter shares (CounterAbility, FakeOutAbility), so one reads like another: a wind-up of `castTime`
+   * (rooted, castMoveMultiplier 0), a stance of `minDuration` to `maxDuration` seconds, and no walking in it
+   * (moveMultiplier 0). Held by content.test.ts; docs/MECHANICS.md "Counters and stances".
+   */
+  counter: { castTime: number; minDuration: number; maxDuration: number };
+  /**
    * How much further than its distance forced movement carries a unit: every stack of `light` (OnHit.light) adds
    * `lightPerStack` of the distance, and what changes `displacement` (`adrift`) multiplies on top; together never more
    * than `cap` times the distance. It applies to shoves, tugs and drags, not to a charge that carries.

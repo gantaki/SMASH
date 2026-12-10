@@ -47,9 +47,9 @@ One rule: **stone, concrete and the hedges do not break; wood does, and so does 
 |---|---|---|
 | **Concrete** walls (0.7 m thick, taller than a champion) | hard | Block movement, projectiles and **sight** ("Fog of war"). Stand all match. |
 | **Stone** pillars and columns (round) | hard | As concrete. On the Stone Arena's flanks, the Forge, the Mill Quay (its guardians) and the Press. |
-| **Hedges** (3 m long, in a waist-high stone planter) | hard | Block movement and **sight**, and a body shoved into one is **slammed** against its stone; but **shots go through** its leaves (`shotsPass`): a hedge hides who is behind it, never protects him. They do not break. On the Stone Arena. |
+| **Hedges** (3 m long, in a waist-high stone planter) | hard | Block movement and **sight**, and a body shoved into one is **slammed** against its stone; but **shots go through** its leaves (`shotsPass`): a hedge hides who is behind it, never protects him. They do not break. On the Stone Arena and the Mill Quay. |
 | **Wood** barriers (low, **60 HP**) | soft | Block movement and projectiles, **not sight**. Everything that hits one damages it (a projectile it stops, a blow or blast that reaches it, a body thrown into it: 20). At 0 it is **gone for the round**. It darkens as it wears. |
-| **Spiked** walls (low) | hard, spiked | An iron-bound beam: low like a barrier, but it does not break, and a slam into it deals **+15**. On the Forge and the lab. A layout can make the whole arena wall spiked (`spikedWall`: the Frost Gates, the Press). |
+| **Spiked** walls (low) | hard, spiked | An iron-bound beam: low like a barrier, but it does not break, and a slam into it deals **+15**. On the Forge (in its flank pockets and before its spawns) and the lab. A layout can make the whole arena wall spiked (`spikedWall`: the Frost Gates, the Press). |
 | **Bumpers** | springy | Touching one kicks you **2.2 m** away (a weak shove, so a wall beside it stuns nobody); a body shoved into one bounces **4.5 m** instead of slamming. On the lab. |
 | **Crates** (**40 HP**) | soft | Pushed by a shove, pulled by a hook. Faster than 3.5 m/s, a crate bumps the enemy it hits as wood does a body thrown into it: **5 damage and a fading 60% slow over 0.6 s** (`rules.bump`), no knockback; the orb takes the 5 damage. Everything that hits one damages it; a broken crate is **gone for the round**: ammunition that runs out. |
 | **Powder barrels** (**40 HP**, no health bar) | soft | A crate that blows up. Hurt down to **20** it **catches** and burns the rest away in **2 s** (10 a second); whatever hurts it meanwhile burns it down sooner, and at 0 it explodes, **at once** if all 40 go in one go (a heavy blow, two blows in a tick). Burning, it can still be pushed, thrown, lifted. The blast, **3.5 m**: **15 damage and a 4 m knockback** to everyone, both teams, and the orb, and 20 to crates, raised walls and other barrels (a whole barrel in it catches; one already burning low goes off with it). Credited to whoever last moved or struck it, so shooting one beside an enemy is your blast. It is **lighter than a crate**: every blow that hurts it rolls it at least **3.4 m/s** away (about half a metre; a nudge rams nobody), and it rolls on 90% of a crate's friction. It is drawn as a red powder keg (a model, shoulder high, as wide as its body), its fuse bent off to one side. What it shows instead of a bar: only whether it burns. Burning, the tip of its fuse flames, a white-hot core with a halo, larger as it burns down; the barrel flashes faster, and its blast is drawn on the floor, filling toward the edge. **Four on every arena**, two mirrored pairs, each laid where its blast throws a body into something (a wall, the fire, a gate, the water, the spikes), never by a spawn or on the dais. |
@@ -218,38 +218,42 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
 `forge`. One signature mechanic: **fire in the floor.**
 
 ```
-            ___________spawn___________
-           ╱         ═╲   ·   ╱═        ╲         ═  wood barriers, a chevron open in the middle
-          ╱   e                      h   ╲        ~  trough (a spoke of fire, 6.3 to 10.9 m out)
-         ╱      S ~~~~~~╲      ╱~~~~~~ S   ╲       ▌  anvil wall along its trough (concrete)
-        ╱          ▌▌▌▌        ▌▌▌▌         ╲      S  furnace pillar closing the trough
-       ⟨   ▓   c      ·  (orb)  ·      c   ▓  ⟩     ▓  spiked wall, deep in the flank pocket
-        ╲          ▌▌▌▌        ▌▌▌▌         ╱      h e  shards, behind the pillars
-         ╲      S ~~~~~~╱      ╲~~~~~~ S   ╱       c  crate
-          ╲   h                      e   ╱        ·  clear ways to the orb
-           ╲_________═╱___·___╲═________╱
-                       spawn
+            ____________spawn____________
+           ╱              ·              ╲         ▓  spiked wall: one before each spawn, one deep
+          ╱   e          ▓▓▓          h   ╲           in each flank pocket
+         ╱      S ~~~~~~~╲     ╱~~~~~~~ S   ╲       ~  trough (a spoke of fire, 6.3 to 13.3 m out)
+        ╱          ▌▌▌▌▌       ▌▌▌▌▌         ╲      ▌  anvil wall along its trough (concrete)
+       ⟨   ▓   c      ·  (orb)  ·      c   ▓  ⟩     S  furnace pillar closing the trough
+        ╲          ▌▌▌▌▌       ▌▌▌▌▌         ╱      h e  shards, behind the pillars
+         ╲      S ~~~~~~~╱     ╲~~~~~~~ S   ╱       c  crate
+          ╲   h          ▓▓▓          e   ╱        ·  ways to the orb clear of fire
+           ╲______________·______________╱
+                        spawn
 ```
 
-- **A hexagon**, 18 m from the centre to each side (20.8 m to a corner), a flat side behind each spawn and a corner on
-  each flank. Nothing stands where the Stone Arena has something of its kind.
+- **A hexagon**, 21 m from the centre to each side (24.2 m to a corner), a flat side behind each spawn and a corner on
+  each flank: the floor of the Stone Arena, a third more than the 18 m it had. The teams start 14.5 m out. The middle
+  is where it was: the room was made by running the troughs further out, so the fire grew with the floor. Nothing
+  stands where the Stone Arena has something of its kind.
 - **Four troughs** run out from the dais like spokes, 30° either side of the east-west axis, straight, from 6.3 m to
-  10.9 m out, **a metre of fire wide** (narrow enough to step over in a stride, wide enough that a body stunned against
-  the wall beside it burns). They part the floor into a wide part before each spawn (120°) and a narrow pocket on each
-  flank (60°). A trough is a rift ("Mechanics lab"): **dormant 4 s → sparks 1.5 s → eruption 0.9 s**, 8 damage every
+  13.3 m out (7 m each), **a metre of fire wide** (narrow enough to step over in a stride, wide enough that a body
+  stunned against the wall beside it burns). They part the floor into a wide part before each spawn (120°) and a
+  narrow pocket on each flank (60°). A trough is a rift ("Mechanics lab"): **dormant 4 s → sparks 1.5 s → eruption 0.9 s**, 8 damage every
   0.3 s and a 30% slow. The warning is sparks out of the crack, nothing laid on the floor; where the fire reaches is the
   trough's iron frame, painted into the floor.
 - **They erupt in turn**: opposite troughs together, the two pairs half a cycle apart (3.2 s), the first 2 s into the
   round. There is always one pair about to go.
-- **The straight ways are clear**: from a spawn to the orb and from a flank to the orb there is no fire. To go from one
-  part of the floor to the next is to cross a trough, go over the dais, or round a trough's far end past its pillar.
-- **An anvil wall stands along each trough** (concrete, 4.4 m long, 1.4 m to one side of it; the same side all the
+- **No fire lies on the straight ways**: from a spawn to the orb and from a flank to the orb. To go from one part of
+  the floor to the next is to cross a trough, go over the dais, or round a trough's far end past its pillar.
+- **An anvil wall stands along each trough** (concrete, 5.6 m long, 1.4 m to one side of it; the same side all the
   way round, a pinwheel): a body shoved across the trough into it is stunned with its feet on the trough's edge. That
   is the arena's play: bash them across the fire into the anvil. The walls cut sight.
-- **A furnace pillar** past each trough's far end (12.6 m out), and a **shard** behind it against the wall (14.6 m out):
+- **A furnace pillar** past each trough's far end (15 m out), and a **shard** behind it against the wall (17.4 m out):
   health behind the north-east and south-west pillars, energy behind the other two.
-- **A spiked wall deep in each flank pocket** (x = ±15). **A chevron of two low wood barriers** before each spawn, open
-  in the middle; two crates, one in each flank pocket.
+- **A spiked wall deep in each flank pocket** (x = ±18), and **one before each spawn** (4 m long, 9.6 m out, across
+  the straight way to the orb): it is low, so shots pass over it, it does not break, and a body shoved into it is
+  slammed on its spikes; the way to the orb is round either end of it. The Forge has no wood barrier. Two crates, one
+  in each flank pocket.
 - **Four powder barrels**: one in each flank pocket, across the way to the spikes from its crate; one by the outer end
   of a trough on each wide part, a blast away from the fire.
 - **The dais** is 4.2 m: the troughs begin two metres outside it.
@@ -294,45 +298,61 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
 `quay`. One signature mechanic: **the canals carry.**
 
 ```
- ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ houses ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓     ▓  houses (they close the courts in too)
- ▓▓▓▓▓█ ~~>~~~~~~~~>~~~.________.~~~>~~~~~~~>~~ █▓▓▓▓▓     ~  canal, 5 m wide, knee-deep, 2.5 m/s
- ▓    █ ──h─▌║────────╱          ╲───────────── █    ▓     ▌  wall across half the street (concrete)
- ▓ A  ╎   e ▌║  c  S  │   (orb)   │  S  c  ║▌ e  ╎  B ▓     ║  market stall leaning on its yard side (wood)
- ▓    █ ──────────────╲          ╱────────║▌─h── █    ▓     h e  health and energy, behind the wall
- ▓▓▓▓▓█ ~~<~~~~~~~~<~~~`‾‾‾‾‾‾‾‾´~~~<~~~~~~~<~~ █▓▓▓▓▓     S  guardian (a statue: stone)    c  crate (ten)
- ░░░░░░░░░░░ low wall, the lower town's roofs ░░░░░░░░░     █ ╎  town gate and its gateway    A B  spawns
+ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ houses ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓     ▓  houses (they close the courts in, and the
+ ▓▓▓▓▓▓ ───h───────O──────────────────────e───── ▓▓▓▓▓▓        canals and the far banks at their ends)
+ ▓▓▓▓▓▓ ~~>~~~~~~~~>~~~~.________.~~~>~~~~~~~>~~ ▓▓▓▓▓▓     ─  far bank, 3 m wide, past each canal
+ ▓           ▌        ╱ H        H ╲    ═══           ▓     ~  canal, 6 m wide, knee-deep, 2.5 m/s
+ ▓ A         ▌        │ S  (orb)  S │        ▌      B ▓     ▌  wall across half the street (concrete)
+ ▓           ═══      ╲ H        H ╱        ▌         ▓     ═  market stall along the bank (wood), two
+ ▓▓▓▓▓▓ ~~<~~~~~~~~<~~~~`‾‾‾‾‾‾‾‾´~~~<~~~~~~~<~~ ▓▓▓▓▓▓     S  guardian (a statue: stone); H  hedge against it
+ ▓▓▓▓▓▓ ─────e──────────────────────O───────h─── ▓▓▓▓▓▓     h e  health and energy, on the far banks
+ ░░░░░░░░░░░ low wall, the lower town's roofs ░░░░░░░░░░     O  jump pad: over the canal onto the dais   A B  spawns
 ```
 
-- **A street, not a ring**: a rectangle 60 m long and 23 m across ([ADR 0025](adr/0025-streets-and-scenery.md)); the
-  street between the gates is 44 m. The teams fight along the screen rather than up and down it.
-- **The quay** is the middle 13 m; a **canal** 5 m wide runs along each side of it, from gate to gate. Whoever stands in
+- **A street, not a ring**: a rectangle 60 m long and 35 m across ([ADR 0025](adr/0025-streets-and-scenery.md)); the
+  street from court to court is 43 m. The teams fight along the screen rather than up and down it. It was 23 m across:
+  the quay and the canals are a third wider, and a bank was added past each canal.
+- **The quay** is the middle 17 m; a **canal** 6 m wide runs along each side of it, from court to court. Whoever stands in
   the water is **carried 2.5 m/s** along the quay, slowed 15%, has a burn put out and is shoved 20% less far. A body
   being shoved is not carried; crates are, until they beach.
 - **The two canals run opposite ways** (the far one east, the near one west): shoved into one, a body is delivered to
   its enemies; into the other, it is taken out of the fight toward its own end.
-- **A round mill yard** (9 m) widens the quay in the middle, with the dais (4 m) on it; it leaves 2.5 m of water past
+- **A far bank past each canal**, 3 m wide, from court to court, against the houses on the far side and the low wall on
+  the near one: a ledge between water and a wall, reached by wading. Every shove there ends in the canal or in a slam.
+- **The shards lie on the far banks**, 1.2 m from the water: on the far bank health 16 m toward the west end and
+  energy 12 m toward the east one, on the near bank the other way round. Each team has one of each on its own half,
+  each across a canal: the health one across the canal that carries it forward.
+- **A jump pad on each far bank**, 7 m along it on the side of its health shard: it throws whoever steps on it over
+  the canal onto the dais, beside the orb (1.9 m from the middle), in 0.8 s, and the landing's blow reaches the orb
+  where it stands ("Mechanics lab", the jump pad). The pad is nearly as wide as the ledge it lies on: to walk past it
+  is to hug the wall.
+- **A round mill yard** (11 m) widens the quay in the middle, with the dais (4 m) on it; it leaves 3.5 m of water past
   it on each side.
-- **Two guardians** (stone statues, 1.5 m in radius) stand on the street's line at the yard's edge (x = ±8), each
-  between a gate and the dais.
-- **A wall across half the street** 13 m out on each side (concrete, 5.5 m from the bank to a metre short of the middle):
-  the far half on the west side, the near half on the east. With the guardians, **no straight shot runs from gate to
-  gate**; the canal beside a wall is a way round it, with the current or against it.
-- **A market stall leans on each wall's yard side** (wood: it breaks), and **behind each wall, on its gate side, lie a
-  health and an energy shard**: each team has its pair close to its own gate, out of sight of the dais; to take the
-  enemy's is to go round their wall.
-- **A town gate at each end** (x = ±22): a wall 1.4 m thick across the street and over both canals (concrete), with a
-  **gateway 6 m wide**. **The doors are drawn, not ruled**: shut through the countdown, they swing open as the fight
-  starts (nobody can move before then) and stay open until the next countdown.
-- **A dead-end court behind each gate**, about 7 m deep, closed in by buildings: **a team starts there** (x = ±26.5)
-  and comes out through the gateway.
-- **Ten crates** on the street.
-- **Four powder barrels**: one on the gate side of each pair of shards, so its blast throws whoever takes them into the
-  wall; one on the yard's rim over each canal, the water past it. The canals carry them as they carry crates.
-- **The camera keeps to the arena** (`cameraKeep` in the look), so the view does not slide off into the town.
-- **No mechanics lab**: the training range opens on the quay itself.
-- At sudden death the zone closes from the corners (32 m), and the last of a long round is fought on the yard.
+- **Two guardians** (stone statues, 1.5 m in radius) stand on the street's line at the yard's edge (x = ±10), each
+  between a court and the dais, **a hedge (3 m) against each on either side**: a whole line 8.8 m long across the
+  middle of the street, as on the Stone Arena's flanks. It hides what is behind it and slams, shots go through its
+  hedges, and the way round it is 4 m of street at either end.
+- **A wall across half the street** 15.5 m out on each side (concrete, 7.5 m from the bank to a metre short of the
+  middle): the far half on the west side, the near half on the east. With the guardians, **no straight shot runs from
+  court to court**; the canal beside a wall is a way round it, with the current or against it.
+- **Two market stalls** (wood: they break) stand along the banks, their counters running with the current, 2 m in
+  from the water and 16.5 m out, one in each of the two quarters of the street that no wall stands in (a stall
+  between a wall and the yard left bots and bodies nowhere to go). The layout is point-symmetric (neither team is
+  favoured), but not a mirror image side to side. A stall takes the shove that would have ended in the water.
+- **A dead-end court at each end** (from x = ±21.5), 8.5 m deep and as wide as the street, closed in by buildings:
+  **a team starts there** (x = ±26.5). **No gate stands before it**: the street runs into the court on one floor,
+  and no wall juts into the way out (a gateway's jambs caught whoever came out along the side). The court's
+  buildings close the canals and the far banks at their ends.
+- **Six crates** on the street: two on the yard each side of the dais, one beside each stall.
+- **Four powder barrels**: one behind each street wall, on its court side, so its blast throws whoever stands there
+  into the wall; one on the yard's rim over each canal, the water past it. The canals carry them as they carry crates.
+- **The camera keeps to the arena** (`cameraKeep` in the look), so the view does not slide off into the town. The
+  arena is wider than the view is deep: from one bank the other is off the screen.
+- **No mechanics lab**: the training range opens on the quay itself (17.5 m to its side walls, kept under the 18 m
+  the lab needs).
+- At sudden death the zone closes from the corners (35 m), and the last of a long round is fought on the yard.
 - Bots know the quay only as floor and wall: they do not yet avoid the current, use it, or shove an enemy into it on
-  purpose.
+  purpose; they wade to a shard on a far bank as they walk to any shard, and take a jump pad only by stepping on it.
 
 ### The Press
 

@@ -16,7 +16,7 @@ Throw, the Leap) and one shove, Shield Bash. High health.
 | RMB | Axe Throw | Throws his axe. Points the Hound, if it is out, at whoever it hits | Wind-up 0.45 s (move ×0.4), 34 m/s, 11 m, hitbox 0.45 m, 12 dmg + fading slow 60% over 1.5 s, cd 7 s |
 | Shift+RMB | Hooked Axe (EX) | The same throw, and the target is dragged toward him, no further than up against him | 25 energy. 12 dmg, the slow, pull 3 m |
 | Space | Leap | An arc jump with its landing marker shown; *Immaterial* in the air but for take-off and landing. The landing hits around him | Up to 8 m in 0.55 s. Landing r 2.4 m: 12 dmg + slow 40% for 1.5 s. cd 8 s |
-| Q | Counter | A stance. The next direct hit is blocked: the attacker is punished and the Hound goes for it. Nothing is empowered | 1 s, move ×0.8. Attacker within 8 m: 12 dmg + stun 0.75 s. cd 9.5 s |
+| Q | Counter | A stance. The next direct hit is blocked: the attacker is punished and the Hound goes for it. Nothing is empowered | Raised in 0.1 s, then 1 s, rooted (every counter). Attacker within 8 m: 12 dmg + stun 0.75 s. cd 9.5 s |
 | E | Shield Bash | A shield blow straight ahead; his free shove | Wind-up 0.25 s (move ×0.6), 3 m, ±35°, 12 dmg + knockback 3 m (0.25 s), cd 8 s |
 | R | Hound | Companion, 35 HP, runs at 6.5 m/s. Sprints to a point and pounces on the nearest enemy within 5 m: a pin and the scent (seen through fog and veils). Then fights | 25 energy, up to 10 m. Pounce: 5 dmg + root 1 s + revealed 4 s; then 5 dmg/s for 4 s (4 s of searching if it found nobody). cd 11 s |
 | X | Whirlwind | A spin he walks with; *Unstoppable* | 100 energy, 2.4 s, move ×1.15, 7 dmg every 0.3 s within 3.2 m |

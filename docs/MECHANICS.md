@@ -256,9 +256,19 @@ What breaks which:
   it (`breaksOnControl` on the status row; Open Wide's maw closes on the same rule).
 - **Control never ends a counter**: a counter is only spent by what it answers, or broken by a directed shove.
 - **Buffs** (guard, shield, haste) are neither: nothing here touches them.
-- **How it shows**: a counter is drawn as a shell over its champion's model, a rim in the COUNTER colour with a fill
-  and a slow pattern in the champion's own palette; it flashes when it answers and goes out when it is broken
-  (`render/counterShell.ts`). A stance that holds keeps its own drawing and tag.
+- **Every counter is raised the same way** (`rules.counter`, held by `content.test.ts`): a wind-up of 0.1 s, a stance
+  of 0.8 to 1.2 s, and the champion walks neither in the wind-up nor in the stance (`castMoveMultiplier` and
+  `moveMultiplier` 0). A counter is a commitment that both sides read at once: it is never walked about in.
+- **How it shows**: while a counter is up its champion is a hologram: the model goes see-through
+  (`HOLO_OPACITY` in `render/Units.ts`) under a shell, a rim in the COUNTER colour with a fill, scan lines and a slow
+  pattern in the champion's own palette (`render/counterShell.ts`), and the champion's own motes move round it
+  (`render/counterAura.ts`: Grakk's gold plates, Tenebra's wax embers, Atrax's silk needles, Jana's shards). It
+  flashes and the motes are flung out when it answers; it goes out when it is broken. A Fake Out shows all of it to its
+  own team only. A stance that holds keeps its own drawing and tag.
+- **How it sounds**, the same for every counter, a signal and not a champion's own: `counter_stance` held while it is
+  up (cut the moment it ends), `counter_trigger` when it answers a blow, `counter_break` when a directed shove breaks
+  through it (`GameView.ts`; the counters' `sfx` are held by `content.test.ts`). A Fake Out is heard by its own team
+  only until it answers.
 
 ### How a status reads
 
