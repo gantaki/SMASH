@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
+import { FREE_CAM, ZOOM_CAM, keptLookPoint, panLookPoint, wheelZoom, zoomFloor, zoomHidesOverlay, zoomPose } from "./zoomCam.ts";
 
 describe("close-up camera", () => {
-  it("is never allowed in a fight", () => {
-    expect(zoomAllowed("fight")).toBe(false);
-    expect(zoomAllowed("countdown")).toBe(true);
-    expect(zoomAllowed("roundEnd")).toBe(true);
-    expect(zoomAllowed("matchEnd")).toBe(true);
+  it("goes no further out than the gameplay camera while the champion stands", () => {
+    expect(zoomFloor(false)).toBe(0);
+    expect(wheelZoom(0, 500, 0, zoomFloor(false))).toBe(0);
+  });
+
+  it("hides the bars and the reach outside the fight only", () => {
+    expect(zoomHidesOverlay(1, "fight")).toBe(false);
+    expect(zoomHidesOverlay(1, "countdown")).toBe(true);
+    expect(zoomHidesOverlay(1, "roundEnd")).toBe(true);
+    expect(zoomHidesOverlay(ZOOM_CAM.hideOverlay / 2, "countdown")).toBe(false);
+    expect(zoomHidesOverlay(-1, "matchEnd")).toBe(false);
   });
 
   it("zooms in on scroll up and stays between 0 and 1", () => {
@@ -25,6 +31,47 @@ describe("close-up camera", () => {
     expect(Math.hypot(near.dy, near.dz)).toBeCloseTo(ZOOM_CAM.distance);
     expect((Math.atan2(near.dy, near.dz) * 180) / Math.PI).toBeCloseTo(ZOOM_CAM.pitchDeg);
     expect(near.lookY).toBeCloseTo(ZOOM_CAM.lookHeight);
+  });
+});
+
+describe("free look, the champion down", () => {
+  it("lets the wheel take the camera out past the gameplay camera, down to its floor", () => {
+    expect(zoomFloor(true)).toBe(FREE_CAM.minZoom);
+    expect(wheelZoom(0, 100, 0, zoomFloor(true))).toBeLessThan(0);
+    expect(wheelZoom(0, 1e6, 0, zoomFloor(true))).toBe(FREE_CAM.minZoom);
+  });
+
+  it("keeps the gameplay camera's pitch further out, and grows its distance", () => {
+    const near = zoomPose(0, 26, 12.5);
+    const far = zoomPose(FREE_CAM.minZoom, 26, 12.5);
+    expect(Math.hypot(far.dy, far.dz)).toBeCloseTo(Math.hypot(26, 12.5) * FREE_CAM.outDistance);
+    expect(Math.atan2(far.dy, far.dz)).toBeCloseTo(Math.atan2(near.dy, near.dz));
+    expect(far.lookY).toBe(0);
+    // Continuous through zoom 0.
+    const just = zoomPose(-1e-6, 26, 12.5);
+    expect(just.dy).toBeCloseTo(near.dy);
+    expect(just.dz).toBeCloseTo(near.dz);
+  });
+
+  // A round arena 20 m across: how far inside the wall a point is.
+  const round = (x: number, z: number): number => 20 - Math.hypot(x, z);
+
+  it("moves the point looked at freely inside the arena", () => {
+    expect(panLookPoint({ x: 0, z: 0 }, 3, -4, round)).toEqual({ x: 3, z: -4 });
+  });
+
+  it("stops it a little past the wall, sliding along it", () => {
+    const at = { x: 0, z: 21.9 };
+    const next = panLookPoint(at, 1, 5, round, 2);
+    expect(next.z).toBe(21.9);
+    expect(next.x).toBe(1);
+    expect(round(next.x, next.z)).toBeGreaterThanOrEqual(-2);
+  });
+
+  it("lets a point that is already out come back in, never further out", () => {
+    const at = { x: 0, z: 30 };
+    expect(panLookPoint(at, 0, -1, round, 2)).toEqual({ x: 0, z: 29 });
+    expect(panLookPoint(at, 0, 1, round, 2)).toEqual(at);
   });
 });
 

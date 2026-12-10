@@ -63,20 +63,29 @@ export class MatchInput {
     }
   }
 
-  /** `turned`: the view is turned half round (turnedView.ts), so W walks toward the top of the screen, which is +z. */
-  read(aim: PlayerInput["aim"], turned = false): PlayerInput {
+  /**
+   * The movement keys held, as a world direction of length 1 (or 0): what the champion walks, and what moves the camera
+   * in free look. `turned`: the view is turned half round (turnedView.ts), so W is toward the top of the screen, +z.
+   */
+  moveDir(turned = false): { x: number; z: number } {
     const k = this.keys;
     const way = turned ? -1 : 1;
     const x = way * (Number(k.has("KeyD") || k.has("ArrowRight")) - Number(k.has("KeyA") || k.has("ArrowLeft"))) || 0;
     const z = way * (Number(k.has("KeyS") || k.has("ArrowDown")) - Number(k.has("KeyW") || k.has("ArrowUp"))) || 0;
     const length = Math.hypot(x, z);
+    return length ? { x: x / length, z: z / length } : { x: 0, z: 0 };
+  }
+
+  /** `turned`: as for `moveDir`. */
+  read(aim: PlayerInput["aim"], turned = false): PlayerInput {
+    const k = this.keys;
     const made = this.presses.splice(0);
     const cancel = this.cancel;
     this.cancel = false;
     const held = [...k].map((code) => KEY_SLOTS[code]).filter((slot): slot is AbilitySlot => slot !== undefined);
     for (const [bit, slot] of BUTTONS) if (this.activeButtons & bit && !held.includes(slot)) held.push(slot);
     return {
-      move: length ? { x: x / length, z: z / length } : { x: 0, z: 0 },
+      move: this.moveDir(turned),
       aim: { ...aim }, press: made.map((p) => p.slot), ex: made.filter((p) => p.ex).map((p) => p.slot),
       holdPrimary: (this.activeButtons & 1) !== 0, held, cancel,
     };

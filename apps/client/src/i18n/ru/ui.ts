@@ -21,10 +21,11 @@ export const RU_UI: Readonly<Record<string, string>> = {
 
   // game/Hud.ts
   bot: "бот",
-  "{{ex}} + key EX · Tab kit · C cancel wind-up · Esc or P menu · M sound · Enter chat":
-    "{{ex}} + клавиша — EX · Tab — способности · C — отмена подготовки · Esc или P — меню · M — звук · Enter — чат",
-  "{{ex}} + key EX · Tab kit · C cancel wind-up · Esc or P pause · M sound · Enter chat":
-    "{{ex}} + клавиша — EX · Tab — способности · C — отмена подготовки · Esc или P — пауза · M — звук · Enter — чат",
+  "{{ex}} + key EX · Tab kit and score · C cancel wind-up · Esc or P menu · M sound · Enter chat":
+    "{{ex}} + клавиша — EX · Tab — способности и счёт · C — отмена подготовки · Esc или P — меню · M — звук · Enter — чат",
+  "{{ex}} + key EX · Tab kit and score · C cancel wind-up · Esc or P pause · M sound · Enter chat":
+    "{{ex}} + клавиша — EX · Tab — способности и счёт · C — отмена подготовки · Esc или P — пауза · M — звук · Enter — чат",
+  "You are down: WASD or a drag looks round the arena, the wheel zooms": "Вы выбыли: WASD или перетаскивание — обзор арены, колесо — масштаб",
   "{{ex}}: EX versions": "{{ex}} — EX-версии",
   "{{ms}} ms": "{{ms}} мс",
   Training: "Полигон",

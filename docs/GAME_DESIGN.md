@@ -235,7 +235,9 @@ Open:
 | X | Ultimate (100 energy) |
 | Shift + a button | That button's **EX version**, where it has one (25 energy; "EX abilities") |
 | C | Cancel your own wind-up or channel; drops a bristle stance |
-| Tab (held) | The whole kit over the slots; with Shift, the EX versions. Resting the pointer on a slot shows that button's card |
+| Tab (held) | The whole kit over the slots; with Shift, the EX versions. Beside each champion's frame, the match score so far: score, damage, protection, control (the numbers of the end-of-match table). Resting the pointer on a slot shows that button's card |
+| Mouse wheel | Brings the camera in toward your champion, in a fight too; never further out than the gameplay camera while you stand, so the wide view is the same for everyone. Outside the fight a deep close-up hides the bars and the reach on the floor; in a fight they stay |
+| While down | The camera is yours (free look): WASD or a left-button drag moves it round the arena, and the wheel also takes it out past the gameplay camera, to watch the rest of the round. It is your champion's camera again when the champion is up |
 | Esc / P | Pause (local) / menu |
 | M | Sound on or off (effects, cues, voices; not the music) |
 | N | Music on or off |

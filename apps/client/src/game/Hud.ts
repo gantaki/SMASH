@@ -1,11 +1,11 @@
 // In-match HUD: round wins and clock, the two teams' frames (portrait, health, an ally's energy), ability slots,
 // centre message, and what each button does: a card over the slot the pointer rests on, the whole kit while Tab is
-// held. A champion's own health and energy are read over its head (Overlay.ts), as in Battlerite: there is
+// held, with the match score so far beside each champion's frame. A champion's own health and energy are read over its head (Overlay.ts), as in Battlerite: there is
 // no bar at the bottom of the screen. Plain DOM, updated every frame.
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
-import { abilityBlocker, centerIncome, chargesLeft, championOfTeam, hasStatus, kitAbility, mouthBlocks, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { abilityBlocker, centerIncome, chargesLeft, championOfTeam, hasStatus, kitAbility, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -72,6 +72,9 @@ interface Frame {
   /** A team-mate's status tag under its portrait (team fights; the viewer's own is over its champion). */
   tag: HTMLElement | null;
   tagShown: string;
+  /** The match score so far beside the frame, shown while Tab is held: score, damage, protection, control. */
+  stats: HTMLElement[];
+  statsShown: string;
 }
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -118,6 +121,9 @@ export class Hud {
     // (The range's ally dummy is no team-mate: it has no frame.)
     const teams = champs.filter((u) => u.team === me.team && u.controller !== "dummy").length > 1;
     this.teams = teams;
+    // The match score so far (stats.ts), beside each frame while Tab is held: the same numbers as the table at the end.
+    const statRow = (label: string): string => `<div class="fs-row"><small>${esc(label)}</small><b></b></div>`;
+    const statsHtml = `<div class="fst"><div class="fs-score"><b></b><small>${esc(t("Score"))}</small></div>${statRow(t("Damage"))}${statRow(t("Protection"))}${statRow(t("Control"))}</div>`;
     const frameHtml = (u: ChampionUnit): string => {
       const c = getChampion(u.champion);
       const ally = u.team === me.team;
@@ -126,7 +132,7 @@ export class Hud {
       const name = esc(c.name) + (u.controller === "bot" ? ` · ${t("bot")}` : "");
       return `<div class="frame${u.id === me.id ? " you" : ""}" data-unit="${u.id}">
         <b>${name}</b><div class="face">${face}</div>${teams && ally && u.id !== me.id ? `<em class="st" hidden></em>` : ""}
-        <div class="fhp"><div class="blks"></div><span></span></div>${ally ? `<div class="fen"><div class="blks"></div></div>` : ""}</div>`;
+        <div class="fhp"><div class="blks"></div><span></span></div>${ally ? `<div class="fen"><div class="blks"></div></div>` : ""}${statsHtml}</div>`;
     };
     const team = (mine: boolean): string =>
       champs
@@ -170,8 +176,8 @@ export class Hud {
       })
       .join("");
     const hint = online
-      ? `${esc(t("{{ex}} + key EX · Tab kit · C cancel wind-up · Esc or P menu · M sound · Enter chat", { ex: EX_KEY_LABEL }))} · <span class="net-ping"></span>`
-      : esc(t("{{ex}} + key EX · Tab kit · C cancel wind-up · Esc or P pause · M sound · Enter chat", { ex: EX_KEY_LABEL }));
+      ? `${esc(t("{{ex}} + key EX · Tab kit and score · C cancel wind-up · Esc or P menu · M sound · Enter chat", { ex: EX_KEY_LABEL }))} · <span class="net-ping"></span>`
+      : esc(t("{{ex}} + key EX · Tab kit and score · C cancel wind-up · Esc or P pause · M sound · Enter chat", { ex: EX_KEY_LABEL }));
     root.innerHTML = `
       <div class="hurt"></div>
       <div class="top">
@@ -184,6 +190,7 @@ export class Hud {
       <div class="team me">${team(true)}</div>
       <div class="team foe">${team(false)}</div>
       <div class="msg"></div>
+      <div class="free-look" hidden>${esc(t("You are down: WASD or a drag looks round the arena, the wheel zooms"))}</div>
       <div class="round-title"><div class="rt-over"></div><div class="rt-big"></div></div>
       <div class="round-end"><div class="re-title"></div><div class="re-card" hidden></div></div>
       <div class="dock">
@@ -206,6 +213,8 @@ export class Hud {
         shown: "",
         tag: el.querySelector<HTMLElement>(".st"),
         tagShown: "",
+        stats: [...el.querySelectorAll<HTMLElement>(".fst b")],
+        statsShown: "",
       });
     }
     for (const el of root.querySelectorAll<HTMLElement>(".slot")) {
@@ -281,6 +290,7 @@ export class Hud {
   showKit(on: boolean): void {
     if (this.sheet.hidden !== on) return;
     this.sheet.hidden = !on;
+    this.root.classList.toggle("kit-open", on);
     if (on) this.hideTip();
   }
 
@@ -347,6 +357,7 @@ export class Hud {
         f.shown = shown;
       }
       f.el.classList.toggle("dead", u.dead);
+      if (!this.sheet.hidden) this.frameStats(state, f);
       if (f.tag) {
         const tag = u.dead ? null : unitTag(u);
         const key = tag ? `${tag.text}|${tag.color}` : "";
@@ -380,6 +391,10 @@ export class Hud {
         el.lastElementChild!.textContent = share;
       }
     }
+    // Down in a fight: the camera is the viewer's own (GameView free look), and the line over the slots says how to move it.
+    const freeLook = me.dead && state.phase === "fight" && !this.training;
+    const fl = this.q(".free-look");
+    if (fl.hidden === freeLook) fl.hidden = !freeLook;
     // Nearly dead: the edge of the screen says so, wherever the eyes are.
     this.q(".hurt").classList.toggle("on", state.phase === "fight" && !me.dead && me.hp <= me.maxHp * LOW_HEALTH);
     const full = me.energy >= rules.energy.max;
@@ -586,6 +601,17 @@ export class Hud {
       stat(t("Protection"), String(Math.round(row.protection))) +
       stat(t("Control"), esc(t("{{n}} s", { n: fixed(row.control, 1) })));
     return plate(row.champion, this.teams, stats);
+  }
+
+  /** A frame's match score so far (stats.ts), written only when a number changed. */
+  private frameStats(state: MatchState, f: Frame): void {
+    const p = state.stats.players.find((x) => x.unit === f.id);
+    if (!p || f.stats.length < 4) return;
+    const values = [String(scoreOf(p)), String(Math.round(p.damage)), String(Math.round(p.protection)), t("{{n}} s", { n: fixed(p.control, 1) })];
+    const key = values.join("|");
+    if (key === f.statsShown) return;
+    f.statsShown = key;
+    values.forEach((v, i) => (f.stats[i]!.textContent = v));
   }
 
   /** The pointer is no longer on any slot. */

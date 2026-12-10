@@ -393,6 +393,8 @@ export class Game {
     // while another is still down, comes as a pointermove. So every pointer event goes through `onButtons`, which reads
     // the presses and releases from the change in `buttons`.
     this.listen(window, "pointermove", (e) => {
+      // Free look (the viewer's champion is down): dragging with the left button over the arena moves the camera.
+      if (this.begun && !this.isPaused && e.buttons & 1 && e.target === canvas && this.view.freeLook) this.view.dragLook(this.mouse.x, this.mouse.y, e.clientX, e.clientY);
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
       this.exHeld = e.shiftKey;
@@ -414,7 +416,8 @@ export class Game {
       if (e.button === 1) e.preventDefault();
     });
     this.listen(window, "contextmenu", (e) => e.preventDefault());
-    // The wheel brings the camera close to the viewer's champion, outside the fight only (render/zoomCam.ts).
+    // The wheel brings the camera close to the viewer's champion, or, while it is down, in and out round the free
+    // look (render/zoomCam.ts).
     // Not passive, so the page does not scroll (and the browser does not pinch-zoom on ctrl+wheel).
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault();
@@ -537,6 +540,8 @@ export class Game {
       return;
     }
     const me = championOfSlot(this.state, this.viewerSlot);
+    // The keys held move the camera in free look (GameView.setPan); the sim ignores a fallen champion's walk.
+    this.view.setPan(this.opts.mode === "demo" ? { x: 0, z: 0 } : this.controls.moveDir(this.view.turned));
     this.view.render(this.state, paused ? 1 : this.clock.alpha, simDt, this.time, this.aim, dt);
     this.hud?.update(this.state, me, dt, !this.controls.menuOpen && this.exHeld);
     this.statsTimer -= dt;
