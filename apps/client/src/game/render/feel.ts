@@ -27,10 +27,12 @@ export interface ViewFeel extends DeathPacing {
   shake: number;
   /**
    * A direct hit the viewer deals or takes shakes the view, and one the viewer deals kicks it, only from this much
-   * damage on (a basic attack does not; an empowered strike, a Fireball, a Longshot, an ultimate do). The shake is
-   * `bigHitShakePerDamage` meters per point.
+   * damage on (a basic attack does not; an empowered strike, a Fireball, a Longshot, an ultimate do). A hit of
+   * `bigHit` shakes it `bigHitShake` meters, and every point above that adds `bigHitShakePerDamage`: a bigger hit
+   * shakes a little harder, up to BIG_HIT_SHAKE_MAX.
    */
   bigHit: number;
+  bigHitShake: number;
   bigHitShakePerDamage: number;
   /** How fast a shake dies down, in meters of shake per second. */
   shakeDecay: number;
@@ -52,7 +54,8 @@ export const DEFAULT_FEEL: Readonly<ViewFeel> = {
   kickDirection: -1,
   shake: 1,
   bigHit: 18,
-  bigHitShakePerDamage: 0.025,
+  bigHitShake: 0.45,
+  bigHitShakePerDamage: 0.01,
   shakeDecay: 2.2,
   follow: 4.5,
   lookAhead: 0.3,
@@ -111,12 +114,15 @@ export function kickAmount(feel: ViewFeel, damage: number): number {
   return Math.min(feel.kickMax, Math.max(0, feel.kick + feel.kickPerDamage * damage));
 }
 
-/** The most a single big hit shakes the view, in meters (before `shake`). */
-const BIG_HIT_SHAKE_MAX = 0.6;
+/** The most a single big hit shakes the view, in meters (before `shake`): reached at 48 damage by default. */
+export const BIG_HIT_SHAKE_MAX = 0.75;
 
-/** How hard a direct hit of `damage` dealt or taken by the viewer shakes the view: nothing below `bigHit`. */
+/**
+ * How hard a direct hit of `damage` dealt or taken by the viewer shakes the view: nothing below `bigHit`, then
+ * `bigHitShake` growing by `bigHitShakePerDamage` a point (18: 0.45 m, 30: 0.57 m, 45: 0.72 m by default).
+ */
 export function bigHitShake(feel: ViewFeel, damage: number): number {
   if (damage < feel.bigHit) return 0;
-  return Math.min(BIG_HIT_SHAKE_MAX, damage * feel.bigHitShakePerDamage);
+  return Math.min(BIG_HIT_SHAKE_MAX, feel.bigHitShake + (damage - feel.bigHit) * feel.bigHitShakePerDamage);
 }
 

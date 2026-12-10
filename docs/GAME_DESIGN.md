@@ -305,7 +305,7 @@ Rules that follow from this:
   A cancelled or interrupted wind-up cuts its cue short.
 - **Your own big hit kicks the camera**: a blow you land of at least 18 damage, with a direction, jolts the picture a
   little against the way it went; a smaller hit leaves the camera still. A blow of 18 or more dealt or taken by you
-  shakes it, and so do slams, falling ultimates, breaking obstacles, explosions and deaths, whoever they belong to.
+  shakes it, a little harder the bigger it is (18 at 0.45 m, 30 at 0.57 m, 45 at 0.72 m, at most 0.75 m), and so do slams, falling ultimates, breaking obstacles, explosions and deaths, whoever they belong to.
   Presentation only (`render/feel.ts`, the training range's Camera tab), off with `prefers-reduced-motion`.
 - Copied from Battlerite besides: EX abilities, recovery health (the heal cap), the small orbs by the walls (shards).
 
