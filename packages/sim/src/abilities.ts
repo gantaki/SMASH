@@ -618,7 +618,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const d = Math.hypot(dx, dz);
       if (d > a.range + pos.radius) continue;
       if (d > 0.3 && Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) > half + Math.atan2(pos.radius, d)) continue;
-      if (applyOnHit(ctx, t, onHit, u, u.x, u.z, { directed: true }) && t !== "orb") {
+      if (applyOnHit(ctx, t, onHit, u, u.x, u.z, { directed: true, ability: a.id }) && t !== "orb") {
         ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
         if (t.kind === "champion" && !isDouble(ctx.state, t)) hitChampion = true;
       }
@@ -652,7 +652,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
       if (Math.hypot(pos.x - cx, pos.z - cz) >= radius + pos.radius * rules.areaBodyFactor) continue;
-      if (applyOnHit(ctx, t, onHit, u, u.x, u.z, { directed: true }) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
+      if (applyOnHit(ctx, t, onHit, u, u.x, u.z, { directed: true, ability: a.id }) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
     }
     damageStructuresInArea(ctx, cx, cz, radius, onHit.damage, u);
     if (a.cratePush) {
@@ -855,7 +855,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       // whoever stands right on it).
       const ox = Math.abs(c.off) < LINE_EPS ? c.px - sx * LINE_EPS : c.px;
       const oz = Math.abs(c.off) < LINE_EPS ? c.pz - sz * LINE_EPS : c.pz;
-      if (applyOnHit(ctx, t, a.onHit, u, ox, oz) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered: false });
+      if (applyOnHit(ctx, t, a.onHit, u, ox, oz, { ability: a.id }) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered: false });
     }
     for (const o of ctx.state.obstacles) {
       if (!o.alive) continue;
@@ -927,7 +927,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
       if (!inCone(pos.x, pos.z, pos.radius)) continue;
-      if (applyOnHit(ctx, t, a.cone.onHit, u, u.x, u.z, { directed: true }) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered: false });
+      if (applyOnHit(ctx, t, a.cone.onHit, u, u.x, u.z, { directed: true, ability: a.id }) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered: false });
     }
     for (const o of ctx.state.obstacles) {
       if (!o.alive || obstacleDistance(o, u.x, u.z) > a.cone.range) continue;

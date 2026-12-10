@@ -261,6 +261,17 @@ describe("Gochu's Pinch Toss", () => {
     // He faced -z: the enemy lands on his +z side.
     expect(s.b.z).toBeGreaterThan(s.a.z + 1);
   });
+
+  it("its hit names the Pinch Toss in the damage event (a voice line is chosen by it)", () => {
+    const s = scene("gochu", "grakk");
+    place(s.a, -10, 2);
+    place(s.b, -10, 0.4);
+    s.press(0, "e", -10, 0.4);
+    const ev = s.run(gochu.abilities.e!.castTime! + 0.6);
+    const hits = ev.filter((e) => e.t === "damage" && e.target === s.b.id && e.source === s.a.id);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0]).toMatchObject({ abilityId: "gochu.pinchToss" });
+  });
 });
 
 describe("Grakk: Shield Bash and the Hound's links", () => {

@@ -8,6 +8,7 @@ import { VOICE_EVENTS, VOICE_MIX, type VoiceEvent } from "./events.ts";
 import { cairnVoice } from "./packs/cairn.ts";
 import { grakkVoice } from "./packs/grakk.ts";
 import { haulVoice } from "./packs/haul.ts";
+import { luneVoice } from "./packs/lune.ts";
 import { quillVoice } from "./packs/quill.ts";
 import { pyraVoice } from "./packs/pyra.ts";
 
@@ -65,6 +66,7 @@ export const VOICE_PACKS: Partial<Record<ChampionId, VoicePack>> = {
   grakk: grakkVoice,
   cairn: cairnVoice,
   quill: quillVoice,
+  lune: luneVoice,
 };
 
 export const voicePack = (champion: string): VoicePack | undefined => (VOICE_PACKS as Record<string, VoicePack | undefined>)[champion];
