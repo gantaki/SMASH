@@ -61,6 +61,8 @@ round Allegro with Presto (a purge for his whole side, with tempo). Any of them 
 - Is 0.25 s a note readable, on either side, or only felt in sum?
 - Is a 3 s cooldown freeze on a piercing ultimate too much in 2v2, where it can catch both?
 - Aria, Tacet and Ritardando borrow the old icons (Encore, Fermata, Da Capo): icons of their own are owed.
+- Aria flies as the Note (`trill_note`) and its jump is not drawn: «Хор» (`Aria.ts`) and its clip were made for the
+  circle it was, and a chord's own effect and clip are owed.
 - Sforzando's wind-up is 0.1 s, its shove announced by the leap itself: is a 4 m shove that quick fair to the diver?
 
 ## Look

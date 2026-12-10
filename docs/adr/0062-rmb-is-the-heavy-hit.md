@@ -35,3 +35,10 @@ A study of all 28 Battlerite RMBs (`BATTLERITE_REFERENCE.md` §8) against our fi
 - Wind-ups and cooldowns run longer or slower than BATTLERITE_FEEL's medians only where a kit's page says why.
 - Non-projectile RMBs (Krom's wall, Atrax's Dragline, the supports' heals) are outside the damage budget; the supports
   get their own pass.
+
+## Done
+
+By mid-December 2026 every RMB shot was moved (the pilot, then waves A–D), each champion's page giving its numbers.
+The supports' pass gave their heals shapes of their own (Moonpollen a cloud a friend touches, Aria a chord that jumps
+to the other side), and what follows a hit (the jump, the cloud, the nail, the dealer's heal, the hunter) was made to
+take the orb as an enemy (`orbAsEnemy.test.ts`, `FOLLOW_UPS`). No bot batch has been run since.

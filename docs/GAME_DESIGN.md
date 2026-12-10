@@ -554,7 +554,9 @@ thing on R, a status) stays and is paid for out of its damage and its cooldown. 
 - **Outside the budget**: an RMB that is not a shot (Krom's wall, Atrax's Dragline) and a support's heal, which keep
   4–8 s and are judged on their own.
 
-Kits are moved onto this one at a time; a champion's page gives its numbers as they stand.
+Every RMB shot is on it (December 2026), each page giving its numbers and where it leaves the table and why
+(Gochu's Tteokbokki deals less because it splashes every enemy within 2 m; Hystrix's Long Quill is short, a nail for
+his close range; Tala's Longshot reaches 17 m from a standing wind-up). Krom's wall, Atrax's Dragline and the two supports' heals stay outside it.
 
 ### Descriptions
 

@@ -12,7 +12,7 @@ const ROSIN = "#f3e2a8";
  * (Notes and Tacet put time on the enemy's cooldowns, Ritardando stops them for three seconds). One heal, Aria, that has
  * to be landed; one shield, Allegro, that the cursor puts on whoever it is nearest, himself included. His damage is low
  * and his shoves are the Fork's pulse and his EX leap: he is beaten by killing the Fork, by diving him while Flutter
- * and Allegro are down, and by walking out of Aria's circle.
+ * and Allegro are down, and by keeping him away from his friends, so Aria's chord has nobody to jump to.
  *
  * His first kit (an Encore that gave a button back, a Fermata dome that slowed shots, the Da Capo undo, a Note that
  * flew on through friends) waits on the shelf, in packages/sim/src/testKinds.ts.
