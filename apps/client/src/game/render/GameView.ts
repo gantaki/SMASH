@@ -70,7 +70,7 @@ import { PerfMeter } from "./post/PerfMeter.ts";
 import { WADE_KNEE } from "./Water.ts";
 import { World } from "./World.ts";
 import { turnedView } from "./turnedView.ts";
-import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
+import { FREE_CAM, ZOOM_CAM, keptLookPoint, panLookPoint, wheelZoom, zoomFloor, zoomHidesOverlay, zoomPose } from "./zoomCam.ts";
 import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 import { denialIcon, denialText } from "./denial.ts";
 import { keyLabel } from "../../i18n/content.ts";
@@ -239,6 +239,12 @@ export class GameView {
   /** Close-up on the viewer's champion (zoomCam.ts): where the wheel asked for, and where the camera is now. */
   private zoomGoal = 0;
   private zoom = 0;
+  /**
+   * Free look (zoomCam.ts): the viewer's champion is down, so the camera is the viewer's to move round the arena, with
+   * the movement keys (`pan`: a world direction, set every frame by Game) or a drag, and to take further out.
+   */
+  private free = false;
+  private readonly pan = { x: 0, z: 0 };
   private alpha = 1;
   /** Wind-up cues still playing, by unit id: cut short if the cast is cancelled or interrupted. */
   private readonly castSounds = new Map<number, () => void>();
@@ -829,15 +835,49 @@ export class GameView {
     },
   };
 
-  /** A mouse wheel turn over the arena: zooms toward the viewer's champion, outside the fight only. */
   /** Shows on the floor what the viewer's button with this ability id covers, or nothing (Hud.onPreview). */
   previewReach(abilityId: string | null): void {
     this.reachPreview.show(abilityId);
   }
 
+  /** A mouse wheel turn over the arena: zooms toward the viewer's champion, or, in free look, round where the camera is. */
   wheel(deltaY: number, deltaMode: number): void {
-    if (this.orbit || !zoomAllowed(this.latest.phase)) return;
-    this.zoomGoal = wheelZoom(this.zoomGoal, deltaY, deltaMode);
+    if (this.orbit) return;
+    this.zoomGoal = wheelZoom(this.zoomGoal, deltaY, deltaMode, this.zoomFloorNow());
+  }
+
+  /** The viewer's champion is down and the camera is the viewer's own (free look). */
+  get freeLook(): boolean {
+    return this.free;
+  }
+
+  /** The movement keys held, as a world direction (MatchInput.moveDir): in free look they move the camera. */
+  setPan(dir: { x: number; z: number }): void {
+    this.pan.x = dir.x;
+    this.pan.z = dir.z;
+  }
+
+  /** A drag over the arena in free look, from one screen point to the next: the ground under the pointer stays under it. */
+  dragLook(fromX: number, fromY: number, toX: number, toY: number): void {
+    if (!this.free) return;
+    const a = this.aimAt(fromX, fromY);
+    const b = a && this.aimAt(toX, toY);
+    if (!a || !b) return;
+    const next = this.panLook(a.x - b.x, a.z - b.z);
+    this.camTarget.x = next.x;
+    this.camTarget.z = next.z;
+  }
+
+  /** In free look, further out than the gameplay camera; never on an arena that keeps the camera to its scene. */
+  private zoomFloorNow(): number {
+    return zoomFloor(this.free && !this.cameraKeep);
+  }
+
+  /** The free look's point moved by dx, dz: kept to the arena (on an arena that keeps the camera, to its limits). */
+  private panLook(dx: number, dz: number): { x: number; z: number } {
+    const keep = this.cameraKeep;
+    if (keep) return panLookPoint(this.camTarget, dx, dz, (x, z) => Math.min(keep.x - Math.abs(x), z - keep.z0, keep.z1 - z), 0);
+    return panLookPoint(this.camTarget, dx, dz, (x, z) => wallDistance(arenaOutline(this.latest), x, z).distance);
   }
 
   /** Ground point under a screen position, for aiming. */
@@ -953,28 +993,43 @@ export class GameView {
       this.camera.position.set(Math.sin(a) * 24, 13, Math.cos(a) * 24);
       this.camera.lookAt(0, 1, 0);
     } else {
-      // Close-up: follows the wheel, and goes back to the gameplay camera as soon as a fight starts.
-      const zoomable = zoomAllowed(state.phase);
-      if (!zoomable) this.zoomGoal = 0;
-      const zk = Math.min(1, realDt * (zoomable ? ZOOM_CAM.follow : ZOOM_CAM.release));
+      // Free look while the viewer's champion is down: the camera starts where it was (over the body) and is the
+      // viewer's to move. Up again (the next round, a respawn on the range), it is the champion's camera again, and no
+      // further out than the gameplay camera.
+      this.free = me.dead;
+      const floor = this.zoomFloorNow();
+      if (this.zoomGoal < floor) this.zoomGoal = floor;
+      // Close-up: follows the wheel, in a fight too; back out of free look, it comes in at the release's pace.
+      const zk = Math.min(1, realDt * (this.zoom < floor ? ZOOM_CAM.release : ZOOM_CAM.follow));
       this.zoom += (this.zoomGoal - this.zoom) * zk;
       if (Math.abs(this.zoom - this.zoomGoal) < 1e-3) this.zoom = this.zoomGoal;
       const feel = this.feel;
-      const k = Math.min(1, dt * feel.follow);
-      // Zoomed in, the camera centers on the champion instead of looking ahead toward the cursor.
-      const ahead = feel.lookAhead * (1 - this.zoom);
-      const ax = clamp((aim.x - mePose.x) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
-      const az = clamp((aim.z - mePose.z) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
-      // Where the look keeps the camera to its arena, the point looked at stops short of the wall: for the gameplay
-      // camera. The close-up stays on the champion, wherever it stands.
-      const keep = this.cameraKeep;
-      const goalX = keep ? keptLookPoint(mePose.x + ax, -keep.x, keep.x, this.zoom) : mePose.x + ax;
-      const goalZ = keep ? keptLookPoint(mePose.z + az, keep.z0, keep.z1, this.zoom) : mePose.z + az;
-      this.camTarget.x += (goalX - this.camTarget.x) * k;
-      this.camTarget.z += (goalZ - this.camTarget.z) * k;
       // Narrow windows: pull back so the same width of arena stays visible.
       const asp = this.camera.aspect;
       const s = (asp < 1.3 ? Math.pow(1.3 / asp, 0.8) : 1) * feel.distance;
+      if (this.free) {
+        // The keys move the point looked at, faster the further out the camera is; on wall-clock time, so the death's
+        // slow motion does not hold it.
+        const out = this.zoom < 0 ? Math.pow(FREE_CAM.outDistance, this.zoom / FREE_CAM.minZoom) : zoomPose(this.zoom, CAMERA.height, CAMERA.back).dy / CAMERA.height;
+        const step = FREE_CAM.panSpeed * s * out * realDt;
+        const next = this.panLook(this.pan.x * step, this.pan.z * step);
+        this.camTarget.x = next.x;
+        this.camTarget.z = next.z;
+      } else {
+        const k = Math.min(1, dt * feel.follow);
+        // Zoomed in, the camera centers on the champion instead of looking ahead toward the cursor.
+        const ahead = feel.lookAhead * (1 - Math.max(0, this.zoom));
+        const ax = clamp((aim.x - mePose.x) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
+        const az = clamp((aim.z - mePose.z) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
+        // Where the look keeps the camera to its arena, the point looked at stops short of the wall: for the gameplay
+        // camera. The close-up stays on the champion, wherever it stands.
+        const keep = this.cameraKeep;
+        const inZoom = Math.max(0, this.zoom);
+        const goalX = keep ? keptLookPoint(mePose.x + ax, -keep.x, keep.x, inZoom) : mePose.x + ax;
+        const goalZ = keep ? keptLookPoint(mePose.z + az, keep.z0, keep.z1, inZoom) : mePose.z + az;
+        this.camTarget.x += (goalX - this.camTarget.x) * k;
+        this.camTarget.z += (goalZ - this.camTarget.z) * k;
+      }
       this.shake = Math.max(0, this.shake - dt * feel.shakeDecay);
       const sh = this.reducedMotion ? 0 : this.shake * feel.shake;
       const sx = (Math.random() - 0.5) * sh;
@@ -999,7 +1054,7 @@ export class GameView {
       this.camera.updateProjectionMatrix();
     }
     if (this.statusScreen) this.statusScreen.draw(this.blindCircle(mePose));
-    const closeUp = !this.orbit && this.zoom > ZOOM_CAM.hideOverlay;
+    const closeUp = !this.orbit && zoomHidesOverlay(this.zoom, state.phase);
     // Nothing is drawn on the floor at the point of aim: the cursor is the sight (game/cursor.ts).
     // While the pointer is on the HUD the aim is down there too: an area cast at a point is shown up the screen,
     // the way the camera looks, where nothing covers it.
@@ -1220,6 +1275,7 @@ export class GameView {
     const me = championOfSlot(state, this.viewerSlot);
     this.camTarget.x = me.x;
     this.camTarget.z = me.z + (this.viewerTeam === 0 ? -3 : 3);
+    this.free = false;
     this.shake = 0;
     this.kick.reset();
   }
