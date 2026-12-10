@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bigHitShake, CameraKick, DEFAULT_FEEL, DeathSlowMo, deathTimeScale, kickAmount } from "./feel.ts";
+import { BIG_HIT_SHAKE_MAX, bigHitShake, CameraKick, DEFAULT_FEEL, DeathSlowMo, deathTimeScale, kickAmount } from "./feel.ts";
 
 const settle = (kick: CameraKick, seconds: number, frame: number) => {
   for (let i = 0, n = Math.round(seconds / frame); i < n; i++) kick.update(frame, DEFAULT_FEEL.kickReturn, DEFAULT_FEEL.kickDamping);
@@ -21,6 +21,19 @@ describe("camera kick", () => {
     expect(kickAmount(f, 14)).toBe(0);
     expect(kickAmount(f, f.bigHit)).toBeGreaterThan(0);
     expect(bigHitShake(f, f.bigHit - 1)).toBe(0);
+  });
+
+  it("shakes a little harder for a bigger hit, dealt or taken, up to its cap", () => {
+    const f = DEFAULT_FEEL;
+    expect(bigHitShake(f, f.bigHit)).toBeCloseTo(f.bigHitShake);
+    // The big hits of the roster (24, 28, 30, 45) each shake harder than the one before, not all at the cap.
+    expect(bigHitShake(f, 24)).toBeGreaterThan(bigHitShake(f, 20));
+    expect(bigHitShake(f, 30)).toBeGreaterThan(bigHitShake(f, 24));
+    expect(bigHitShake(f, 45)).toBeGreaterThan(bigHitShake(f, 30));
+    expect(bigHitShake(f, 45)).toBeLessThan(BIG_HIT_SHAKE_MAX);
+    // A little: a hit twice the threshold shakes well under twice as hard.
+    expect(bigHitShake(f, f.bigHit * 2)).toBeLessThan(bigHitShake(f, f.bigHit) * 1.5);
+    expect(bigHitShake(f, 1e4)).toBe(BIG_HIT_SHAKE_MAX);
   });
 
   it("knocks the camera along the blow, keeps it within the cap, and springs back to rest", () => {

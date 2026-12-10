@@ -26,3 +26,19 @@ export function mergeTarget<T extends Tally>(floats: readonly T[], key: string):
 export function damageText(amount: number): string {
   return String(amount > 0 ? Math.max(1, Math.round(amount)) : 0);
 }
+
+/** The amount a damage or heal number is drawn at its plain size (the `.ft` font), and how much each point adds to it. */
+export const SIZE_AT = 10;
+export const SIZE_PER_POINT = 0.025;
+/** The bounds of that scale: a burn's tick still reads, a summed volley does not cover the screen. */
+export const SIZE_MIN = 0.75;
+export const SIZE_MAX = 2;
+
+/**
+ * How big a damage or heal number is drawn, against the plain `.ft` size: it grows in proportion to the amount
+ * (10 reads at 1, 20 at 1.25, 30 at 1.5), held between SIZE_MIN and SIZE_MAX.
+ */
+export function amountScale(amount: number): number {
+  const k = 1 + (Math.max(0, amount) - SIZE_AT) * SIZE_PER_POINT;
+  return Math.min(SIZE_MAX, Math.max(SIZE_MIN, k));
+}

@@ -305,7 +305,7 @@ Rules that follow from this:
   A cancelled or interrupted wind-up cuts its cue short.
 - **Your own big hit kicks the camera**: a blow you land of at least 18 damage, with a direction, jolts the picture a
   little against the way it went; a smaller hit leaves the camera still. A blow of 18 or more dealt or taken by you
-  shakes it, and so do slams, falling ultimates, breaking obstacles, explosions and deaths, whoever they belong to.
+  shakes it, a little harder the bigger it is (18 at 0.5 m, 30 at 0.62 m, 45 at 0.77 m, at most 0.8 m), and so do slams, falling ultimates, breaking obstacles, explosions and deaths, whoever they belong to.
   Presentation only (`render/feel.ts`, the training range's Camera tab), off with `prefers-reduced-motion`.
 - Copied from Battlerite besides: EX abilities, recovery health (the heal cap), the small orbs by the walls (shards).
 
@@ -387,6 +387,9 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   ones on its companion, as in Battlerite: white for damage you deal, red for damage you take. A blow between two
   others is left to the health bars. Blows from one attacker on one target
   within 0.12 s show as one number, their sum; a burn, a zone or a slam keeps a number of its own.
+  A number is drawn bigger the more it took, in proportion: 10 at the plain size, 20 a quarter bigger, 30 half again,
+  between three quarters of it (a burn's tick still reads) and twice it (a summed volley does not cover the screen).
+  A heal's green number grows the same way.
 - The dais and the shards: "Objectives". Status tags: [`MECHANICS.md`](MECHANICS.md) "Status effects".
 
 ---
