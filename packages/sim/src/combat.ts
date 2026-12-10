@@ -36,6 +36,7 @@ import {
   removeStatus,
   snuffDoom,
   prolongStatus,
+  stacksOf,
   stanceAbility,
   statusOf,
   statusSlot,
@@ -852,9 +853,15 @@ export function shoveDistance(k: NonNullable<OnHit["knockback"]>, far: number): 
  */
 export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions = {}): boolean {
   if (target !== "orb" && target.kind === "companion" && isEffigy(target)) return hitEffigy(ctx, target, onHit, source, ox, oz, opts);
+  // The light it spends (OnHit.spendsLight): its champion's own stacks on the target, at least `min` of them.
+  const spend = onHit.spendsLight;
+  const lit = spend && target !== "orb" ? stacksOf(target, "light", creditOf(ctx.state, source ?? undefined)?.id ?? -1) : 0;
+  const spent = !!spend && lit >= spend.min;
+  const shove = spent && spend.knockback ? spend.knockback : onHit.knockback;
+  const damage = spent ? onHit.damage + spend.damagePerStack * lit : onHit.damage;
   // A directed blow that shoves breaks through a counter stance (HurtOptions.directed).
-  const pierces = !!opts.directed && (!!onHit.knockback || !!opts.pierces);
-  if (!hurt(ctx, target, onHit.damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
+  const pierces = !!opts.directed && (!!shove || !!opts.pierces);
+  if (!hurt(ctx, target, damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
     // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in; a burn burns it.
     const orb = ctx.state.orb;
@@ -901,11 +908,11 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const anchor = onHit.pull.slamsIntoCompanion && puller ? puller.companion : -1;
     pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, puller?.id ?? -1, anchor, opts.via);
   }
-  if (onHit.knockback) {
+  if (shove) {
     const dx = target.x - ox;
     const dz = target.z - oz;
     const d = Math.hypot(dx, dz) || 1;
-    const k = onHit.knockback;
+    const k = shove;
     const far = shoveDistance(k, d);
     if (k.over !== undefined && source) {
       // A throw over the source: toward it, through it (a shove passes bodies), to land `over` behind it.
@@ -923,6 +930,8 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
       knock(ctx, target, -dx / d, -dz / d, far, k.duration, source, k.slamStun, k.slamDamage, false, gap);
     } else knock(ctx, target, dx / d, dz / d, far, k.duration, source, k.slamStun, k.slamDamage);
   }
+  // After the shove: the light it spends has carried it.
+  if (spent) removeStatus(ctx, target, "light", "consumed");
   // The blow points its champion's hunter at whoever it hit.
   if (onHit.sendsCompanion && source?.kind === "champion" && !target.dead) sicCompanion(ctx, source, target);
   return true;

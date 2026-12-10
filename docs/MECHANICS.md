@@ -99,6 +99,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
 | `healsCaster` | Off an enemy champion, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
 | `barbs`, `light` | Stacks of `quills` or `light` on the target. | Hystrix's hits, Moonshard |
+| `spendsLight` | With at least `min` of the same champion's `light` on the target: `damagePerStack` more for each, its `knockback` in place of the hit's own (carried by that light), and the stacks are gone. Below `min`, nothing is spent. | Ebb, Undertow |
 | `sendsCompanion` | Points the champion's hunting companion at whoever it hits. | Axe Throw, Counter |
 | `feedsDoom`, `fillsDoom`, `snuffsDoom` | Feed the same champion's doom, fill it at once, or set it off now. | Drip, Wax Seal, Melt's rise |
 

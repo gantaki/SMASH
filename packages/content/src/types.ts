@@ -95,6 +95,13 @@ export interface OnHit {
   /** Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`). */
   light?: { maxStacks: number; duration: number };
   /**
+   * Spends the `light` the same champion left on the target (status `light`): with at least `min` of its stacks on, the
+   * hit deals `damagePerStack` more for each, lands `knockback` (carried further by that light) in place of its own,
+   * and the stacks are gone. Below `min`, nothing is spent and the hit is as it is (Lune's Ebb: a wave that throws only
+   * a body she has made light; Battlerite's Storm Mace, which spends its own Static).
+   */
+  spendsLight?: { min: number; damagePerStack: number; knockback?: OnHit["knockback"] };
+  /**
    * Feeds a `doom` the same champion put on the target: its damage grows by `damage`, at most `times` times a doom
    * (a candle that is fed burns down to a bigger burst). Nothing on a target without one.
    */

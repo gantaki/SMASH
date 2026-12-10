@@ -53,18 +53,21 @@ export const lune: Champion = {
         kind: "projectile",
         id: "lune.ebb",
         name: "Ebb",
-        description: "A moon wave ({11 m}): {14 damage} and *Knockback* {3 m} along its flight. A crate in its path flies on and hits like a thrown one.",
+        description: "A moon wave ({13 m}): {18 damage}. On {3} or more stacks of her [light], it spends them: {2 damage} more each and *Knockback* {3 m}.",
         icon: "ebb",
-        cooldown: 7,
-        castTime: 0.6,
+        // The heavy hit (ADR 0062): a status row of the budget, the shove earned by light already on the target.
+        cooldown: 5,
+        castTime: 0.75,
         castMoveMultiplier: 0.2,
-        speed: 36,
-        range: 11,
+        speed: 40,
+        range: 13,
         radius: 0.5,
-        // 8 + up to 12 from the old marks before; the marks are gone, so the wave carries the damage itself.
-        onHit: { damage: 14, knockback: { distance: 3, duration: 0.2 } },
+        // Two steps on one button (Battlerite's Storm Mace): a heavy wave on its own; on a body she has made light (three
+        // stacks: one full volley, or a second in her Moonring) it spends the light for damage and throws, the light
+        // carrying the throw further as it goes (3.9 m on three stacks, 4.5 m on five).
+        onHit: { damage: 18, spendsLight: { min: 3, damagePerStack: 2, knockback: { distance: 3, duration: 0.2 } } },
         visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.34, heavy: true },
-        // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 11 m.
+        // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 13 m.
         cratePush: 14,
         color: LILAC,
         sfx: { cast: "windup_fire", fire: "nova", hit: "hook_throw" },
@@ -74,10 +77,11 @@ export const lune: Champion = {
       {
         id: "lune.ebb.ex",
         name: "Undertow",
-        description: "As *Ebb*, but the wave pulls: {14 damage}, and the target is dragged {3 m} back toward Lune along its flight, never past her.",
+        description: "As *Ebb*, but the wave always pulls: the target is dragged {3 m} back toward Lune along its flight, never past her. Her [light] still adds damage.",
         // Into the Moon, under the Collapse, out of cover. What the wave passed the body mostly passes too, so it rarely
-        // slams: it is a tool for position, not for the wall.
-        onHit: { damage: 14, knockback: { distance: 3, duration: 0.2, toward: true } },
+        // slams: it is a tool for position, not for the wall. The energy buys the move without the light; the light it
+        // spends adds damage and carries the drag further.
+        onHit: { damage: 18, knockback: { distance: 3, duration: 0.2, toward: true }, spendsLight: { min: 3, damagePerStack: 2 } },
       },
     ),
     mobility: {

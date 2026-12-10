@@ -21,7 +21,7 @@ import { abilityOf, canAct, castChargeShare, castTimeLeft, chargeOf, chargedLeng
 import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
 import { shoveImpacts } from "./solids.ts";
-import { abilityBlocked, blocked, doomOf, hasStatus, isMobility, statusTime } from "./status.ts";
+import { abilityBlocked, blocked, displacementFactor, doomOf, hasStatus, isMobility, stacksOf, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { inJar } from "./jar.ts";
 import { casterIsThere } from "./projectiles.ts";
@@ -1723,6 +1723,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // A pull is a gap closer. One that slams into the bot's companion is the kit's catch: thrown from nearer, and more readily.
           const catcher = !!a.onHit.pull.slamsIntoCompanion;
           if (targetIsEnemy && clear && d > (catcher ? 3 : 3.5) && d < a.range - 0.5 && rng.next() < dt * (catcher ? 2 : 1.1) * D.rate) return press(slot, lead(d));
+        } else if (a.onHit.spendsLight && targetIsEnemy && clear && td < a.range - 1) {
+          // A shot that spends the bot's light (Lune's Ebb): readily once the enemy carries enough of it, eagerly when the
+          // throw it then makes would end in a wall or the enemy is on top of the bot; now and then for its damage alone.
+          const sp = a.onHit.spendsLight;
+          const lit = stacksOf(p, "light", b.id) >= sp.min;
+          const shove = lit && sp.knockback ? sp.knockback.distance * displacementFactor(p) : 0;
+          const eager = lit && (td < 4 || (shove > 0 && wallBehind(state, b, p, shove)));
+          if (rng.next() < dt * (eager ? 6 : lit ? 2.5 : 0.5) * D.rate) return press(slot, lead(td));
         } else if (a.onHit.knockback && targetIsEnemy && clear && td < a.range - 1) {
           // A shove shot: eagerly at an enemy on top of the bot, or with a wall behind them.
           const shove = a.onHit.knockback.distance;

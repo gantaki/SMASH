@@ -139,7 +139,7 @@ describe("the EX abilities", () => {
     // Dragged toward him by the hook's distance, and no further than his reach.
     expect(s.b.x).toBeLessThan(4 - pull!.distance * 0.9);
     expect(s.b.x).toBeGreaterThan(s.a.x);
-    expect(s.b.hp).toBeCloseTo(s.b.maxHp - 12);
+    expect(s.b.hp).toBeCloseTo(s.b.maxHp - (felling.kind === "projectile" ? felling.onHit.damage : 0));
 
     // The plain throw moves nobody.
     const o = scene("grakk");
@@ -148,7 +148,7 @@ describe("the EX abilities", () => {
     o.press(0, "secondary", 4, 4.5);
     o.run(1.2);
     expect(o.b.x).toBeCloseTo(4);
-    expect(o.b.hp).toBeCloseTo(o.b.maxHp - 12);
+    expect(o.b.hp).toBeCloseTo(o.b.maxHp - (axe.kind === "projectile" ? axe.onHit.damage : 0));
   });
 
   it("Gochu, Pepper Ambush: the pinch out of the EX veil blinds; out of the plain veil it is the heavy pinch", () => {
@@ -300,6 +300,29 @@ describe("the EX abilities", () => {
     o.run(1.2);
     expect(o.b.x).toBeGreaterThanOrEqual(3 + o.a.radius + o.b.radius - 0.05);
     expect(o.b.x).toBeLessThan(5);
+  });
+
+  it("Lune, Undertow: pulls a body without her light too; on three of it, spends them for damage, the light carrying the drag", () => {
+    const ex = lune.abilities.secondary!.ex!;
+    if (ex.kind !== "projectile") throw new Error("expected a projectile");
+    const spend = ex.onHit.spendsLight!;
+    const pulled = (stacks: number) => {
+      const s = scene("lune", "grakk");
+      place(s.a, -4, 2);
+      place(s.b, 5, 2);
+      if (stacks) applyStatus(ctxOf(s.state), s.b, { id: "light", duration: 2, amount: stacks }, { source: s.a });
+      s.a.energy = cost;
+      s.press(0, "secondary", 5, 2, true);
+      s.run(1.4);
+      return s;
+    };
+    const plain = pulled(0);
+    expect(plain.b.hp).toBe(plain.b.maxHp - ex.onHit.damage);
+    expect(plain.b.x).toBeCloseTo(5 - ex.onHit.knockback!.distance, 1);
+    const lit = pulled(spend.min);
+    expect(lit.b.hp).toBe(lit.b.maxHp - ex.onHit.damage - spend.damagePerStack * spend.min);
+    expect(lit.b.x).toBeCloseTo(5 - ex.onHit.knockback!.distance * (1 + rules.displacement.lightPerStack * spend.min), 1);
+    expect(hasStatus(lit.b, "light")).toBe(false);
   });
 
   it("Hystrix, Barbed Bristle: a shot into his back is answered with one Long Quill that reaches the shooter", () => {

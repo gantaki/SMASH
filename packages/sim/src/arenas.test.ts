@@ -96,8 +96,8 @@ const orbOut = (state: MatchState) => {
 };
 
 describe("the orb", () => {
-  it("is shoved by a knockback: Lune's Ebb sends it sliding further than it shoves a champion", () => {
-    const s = scene("lune");
+  it("is shoved by a knockback: Jana's Pincer sends it sliding further than it shoves a champion", () => {
+    const s = scene("feint");
     orbOut(s.state);
     place(s.a, 0, 4, Math.PI);
     place(s.b, 12, 12);
@@ -105,8 +105,8 @@ describe("the orb", () => {
     s.input.press = ["secondary"];
     const events = s.run(2.5);
     expect(of(events, "orbShove").length).toBe(1);
-    const ebb = getChampion("lune").abilities.secondary!;
-    const distance = ebb.kind === "projectile" ? ebb.onHit.knockback!.distance : 0;
+    const pincer = getChampion("feint").abilities.secondary!;
+    const distance = pincer.kind === "projectile" ? pincer.onHit.knockback!.distance : 0;
     expect(distance).toBeGreaterThan(0);
     // Along the shot, about distanceFactor × the shove.
     expect(Math.abs(s.state.orb.x)).toBeLessThan(0.05);
