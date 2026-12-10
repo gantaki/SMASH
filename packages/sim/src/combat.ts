@@ -14,7 +14,7 @@ import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { contactAt, coverContact, shoveImpacts } from "./solids.ts";
-import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -857,17 +857,25 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   const pierces = !!opts.directed && (!!onHit.knockback || !!opts.pierces);
   if (!hurt(ctx, target, onHit.damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
-    // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in; a burn burns it.
+    // The orb is everyone's enemy (docs/ARENAS.md): what shoves a champion shoves it (a tug tugs it); a hook drags it
+    // in; a nail drives it into what stands within reach behind it; a burn burns it; a blow that heals its dealer off an
+    // enemy heals them off the orb; one that sends its dealer's hunter sends it at the orb. It has no other status.
     const orb = ctx.state.orb;
     burnOrb(ctx, onHit.status, source);
+    const dx = orb.x - ox;
+    const dz = orb.z - oz;
+    const d = Math.hypot(dx, dz);
     if (onHit.pull) pullOrb(ctx, ox, oz, onHit.pull.stopDistance, source);
     else if (onHit.knockback) {
-      const dx = orb.x - ox;
-      const dz = orb.z - oz;
-      const d = Math.hypot(dx, dz);
       const way = onHit.knockback.toward ? -1 : 1;
       if (d > 1e-6) shoveOrb(ctx, (way * dx) / d, (way * dz) / d, shoveDistance(onHit.knockback, d) * rules.orbPush.distanceFactor, source);
     }
+    if (onHit.pin && d > 1e-6 && solidWithin(ctx.state, orb, dx / d, dz / d, onHit.pin.reach)) shoveOrb(ctx, dx / d, dz / d, onHit.pin.reach * rules.orbPush.distanceFactor, source);
+    if (onHit.healsCaster) {
+      const dealer = creditOf(ctx.state, source ?? undefined);
+      if (dealer) heal(ctx, dealer, onHit.healsCaster, dealer);
+    }
+    if (onHit.sendsCompanion && source?.kind === "champion") sicCompanion(ctx, source, "orb");
     return true;
   }
   // Before what it puts on: a burn it keeps going is the one that ran, not one it lights.
@@ -876,7 +884,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   // The doom it carries is not put on again over the one it fills (that would start its clock over).
   const filled = onHit.fillsDoom && doomOf(target, creditOf(ctx.state, source ?? undefined)?.id ?? -1) ? onHit.fillsDoom : undefined;
   applyStatuses(ctx, target, filled ? onHit.status?.filter((st) => st.id !== "doom") : onHit.status, { source });
-  // A blow that heals whoever dealt it (OnHit.healsCaster): only off an enemy champion.
+  // A blow that heals whoever dealt it (OnHit.healsCaster): off an enemy champion (or the orb, above), not a companion.
   if (onHit.healsCaster && target.kind === "champion") {
     const dealer = creditOf(ctx.state, source ?? undefined);
     if (dealer && dealer.team !== target.team) heal(ctx, dealer, onHit.healsCaster, dealer);
@@ -935,6 +943,21 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   // The blow points its champion's hunter at whoever it hit.
   if (onHit.sendsCompanion && source?.kind === "champion" && !target.dead) sicCompanion(ctx, source, target);
   return true;
+}
+
+/** Meters between two looks along a line for something solid (solidWithin): a numerical step, not balance. */
+const SOLID_STEP = 0.1;
+
+/**
+ * Whether something solid (an obstacle that stands, a unit lying as cover, the arena wall) lies within `reach` meters
+ * of a round body along (nx, nz): what a nail drives the orb into (OnHit.pin). A champion's nail asks shoveOutcome.
+ */
+function solidWithin(state: MatchState, body: { x: number; z: number; radius: number }, nx: number, nz: number, reach: number): boolean {
+  for (let done = 0; done < reach - 1e-9; ) {
+    done = Math.min(reach, done + SOLID_STEP);
+    if (contactAt(state, body.x + nx * done, body.z + nz * done, body.radius)) return true;
+  }
+  return false;
 }
 
 // ---------- obstacles taking damage ----------

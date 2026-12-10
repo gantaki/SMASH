@@ -159,6 +159,7 @@ export type SimEvent =
   /** A companion opened a gravity well. */
   | { t: "companionWell"; unit: number; x: number; z: number; radius: number; duration: number }
   | { t: "companionCommand"; unit: number; x: number; z: number }
+  /** A companion struck `target` (-1: the orb, everyone's enemy) at (x, z); `heavy`: a pounce or a fling, not a bite. */
   | { t: "companionAttack"; unit: number; target: number; heavy: boolean; x: number; z: number }
   | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill" | "stamp" | "ring" | "fling"; unit: number; x: number; z: number }
   /** A line on its owner's companion (CompanionInteraction `fling`): hooked, swung at the end of the latch, or let go of. */
@@ -183,6 +184,7 @@ export type SimEvent =
   /** A jar was thrown over its owner (ConeAbility.tossesCompanion) along (dx, dz). */
   | { t: "companionToss"; unit: number; x: number; z: number; dx: number; dz: number }
   /** A hunting companion was sent at a unit (OnHit.sendsCompanion, CounterAbility.sendsCompanion). */
+  /** A blow sent its champion's hunter at `target` (-1: the orb), seen at (x, z) (OnHit.sendsCompanion). */
   | { t: "companionSic"; unit: number; target: number; x: number; z: number }
   /** A fault line's shock (FaultLineAbility): from (x0, z0) to (x1, z1). */
   | { t: "faultLine"; unit: number; x0: number; z0: number; x1: number; z1: number; abilityId: string }

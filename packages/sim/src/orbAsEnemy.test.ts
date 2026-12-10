@@ -194,6 +194,52 @@ const FOLLOW_UPS: Record<string, { has: (a: Ability) => boolean; check: (champio
       expect(events.some((e) => e.t === "damage" && e.target === foe.id)).toBe(true);
     },
   },
+  // A nail drives the orb into what stands within its reach behind it, and only then (as it does a champion).
+  pin: {
+    has: (a) => a.kind === "projectile" && !!a.onHit.pin,
+    check: (champion, slot, ex) => {
+      const open = field(champion, { x: 0, z: -2 });
+      open.cast(slot, { x: 0, z: -2 }, ex);
+      open.run(1.5);
+      expect(hurt(open.state)).toBeGreaterThan(0);
+      expect(open.events.some((e) => e.t === "orbShove")).toBe(false);
+      const walled = field(champion, { x: 0, z: -2 });
+      const a = playableChampions.find((c) => c.id === champion)!.abilities[slot]!;
+      const reach = a.kind === "projectile" && a.onHit.pin ? a.onHit.pin.reach : 0;
+      // A stone whose face is a step short of the nail's reach behind the orb.
+      walled.state.obstacles = buildObstacles([{ kind: "stone", x: 0, z: -2 - walled.state.orb.radius - reach + 0.3 - 1, radius: 1 }], () => walled.state.nextId++);
+      walled.cast(slot, { x: 0, z: -2 }, ex);
+      walled.run(1.5);
+      expect(walled.events.some((e) => e.t === "orbShove")).toBe(true);
+    },
+  },
+  // A blow that heals its dealer off an enemy champion heals them off the orb.
+  healsCaster: {
+    has: (a) => a.kind === "projectile" && !!a.onHit.healsCaster,
+    check: (champion, slot, ex) => {
+      const { state, me, events, run, cast, ctx } = field(champion, { x: 0, z: 2 });
+      hurtUnit(ctx(), me, 30, null);
+      const hp = me.hp;
+      cast(slot, { x: 0, z: 2 }, ex);
+      run(1.5);
+      expect(hurt(state)).toBeGreaterThan(0);
+      expect(events.some((e) => e.t === "heal" && e.unit === me.id)).toBe(true);
+      expect(me.hp).toBeGreaterThan(hp);
+    },
+  },
+  // A blow that sends its dealer's hunter sends it at the orb: it pounces on it and bites it.
+  sendsCompanion: {
+    has: (a) => a.kind === "projectile" && !!a.onHit.sendsCompanion,
+    check: (champion, slot, ex) => {
+      const { state, me, events, run, cast } = field(champion, { x: 0, z: 0 });
+      const hunter = companionOf(state, me)!;
+      Object.assign(hunter, { dead: false, respawn: 0, sent: false, mode: "follow", x: 1.5, z: 6 });
+      cast(slot, { x: 0, z: 0 }, ex);
+      run(3);
+      expect(events.some((e) => e.t === "companionSic" && e.target === -1)).toBe(true);
+      expect(events.some((e) => e.t === "companionAttack" && e.unit === hunter.id && e.target === -1)).toBe(true);
+    },
+  },
   // A cloud the orb lies in, or is moved into, gives it what it gives an enemy (an orb takes only damage and burns).
   cloud: {
     has: (a) => a.kind === "groundAoe" && !!a.cloud,

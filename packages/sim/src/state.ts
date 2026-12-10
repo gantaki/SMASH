@@ -468,6 +468,11 @@ export interface CompanionUnit extends UnitBase {
   attackTimer: number;
   /** Unit id of the engage target, or -1. */
   target: number;
+  /**
+   * Sent at the orb by its owner's blow (OnHit.sendsCompanion): it goes for the orb, everyone's enemy, pounces on it and
+   * bites it, in place of a `target`.
+   */
+  atOrb: boolean;
   slideTime: number;
   slideDir: number;
   riftTick: number;
@@ -1216,6 +1221,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     tz: p.z,
     attackTimer: 0,
     target: -1,
+    atOrb: false,
     slideTime: 0,
     slideDir: 1,
     riftTick: 0,

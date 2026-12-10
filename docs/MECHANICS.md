@@ -99,10 +99,10 @@ What a designer adds to a kind, rather than a kind of its own.
 | `prolongs` | A status the target already has runs longer, never past its first length. | Fire Bolt |
 | `cutsCooldown` | Off an enemy champion, the dealer waits less for one of its buttons. | Cleave |
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
-| `healsCaster` | Off an enemy champion, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
+| `healsCaster` | Off an enemy champion or the orb, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
 | `barbs`, `light` | Stacks of `quills` or `light` on the target (`light.stacks` of them at once, before the hit's shove). | Hystrix's hits, Moonshard, Undertow (three) |
-| `pin` | A nail in place of a shove: with something solid within `reach` behind the target along the blow, it is driven into it, a strong impact whatever the distance (a slam with `stun`, a bump into wood); with nothing there, only the damage. | Long Quill |
-| `sendsCompanion` | Points the champion's hunting companion at whoever it hits. | Axe Throw, Counter |
+| `pin` | A nail in place of a shove: with something solid within `reach` behind the target along the blow, it is driven into it, a strong impact whatever the distance (a slam with `stun`, a bump into wood); with nothing there, only the damage. The orb with something solid within `reach` behind it is driven at it as a shove sends it (it has no stun). | Long Quill |
+| `sendsCompanion` | Points the champion's hunting companion at whoever it hits; at the orb, it pounces on it and bites it (`CompanionUnit.atOrb`). | Axe Throw, Counter |
 | `feedsDoom`, `fillsDoom`, `snuffsDoom` | Feed the same champion's doom, fill it at once, or set it off now. | Drip, Wax Seal, Melt's rise |
 
 **On any kind and on the kinds that reach allies:**
