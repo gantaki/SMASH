@@ -257,6 +257,22 @@ const FOLLOW_UPS: Record<string, { has: (a: Ability) => boolean; check: (champio
   },
 };
 
+describe("the hunter sent at the orb", () => {
+  it("goes where its owner's next command sends it, not back to the orb", () => {
+    const { state, me, run, cast } = field("grakk", { x: 0, z: 0 });
+    const hound = companionOf(state, me)!;
+    Object.assign(hound, { dead: false, respawn: 0, sent: false, mode: "follow", x: 1.5, z: 6 });
+    cast("secondary", { x: 0, z: 0 });
+    run(1.2);
+    expect(hound.atOrb).toBe(true);
+    cast("companion", { x: -6, z: 8 });
+    run(0.3);
+    expect(hound.atOrb).toBe(false);
+    expect(hound.tx).toBeCloseTo(-6, 0);
+    expect(hound.tz).toBeCloseTo(8, 0);
+  });
+});
+
 describe("what a button does off an enemy it has struck, it does off the orb", () => {
   for (const [field, row] of Object.entries(FOLLOW_UPS)) {
     const found: string[] = [];

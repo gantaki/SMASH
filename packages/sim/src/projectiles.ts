@@ -14,7 +14,7 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, dragFactor } from "./status.ts";
-import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, unitById, type ChampionUnit, type Firewall, type GravityWell, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -174,14 +174,16 @@ function passThrough(ctx: Ctx, p: Projectile, id: number): void {
 
 /**
  * Its burst where it stopped (ProjectileSpec.splash): every enemy within the radius of that point but the one it
- * struck (`struck`: its id, -1 the orb) takes what the shot carries, as a blast from there: no shove, no pull.
+ * struck (`struck`: its id, -1 the orb) and those it went through on the way (`passed`) takes what the shot carries, as a
+ * blast from there: no shove, no pull.
  */
 function burst(ctx: Ctx, p: Projectile, struck: number | null): void {
   if (p.splash <= 0) return;
   const source = unitById(ctx.state, p.owner) ?? unitById(ctx.state, p.credit) ?? null;
   const { knockback: _shove, pull: _pull, ...onHit } = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
   for (const t of hittables(ctx, p.team)) {
-    if ((t === "orb" ? -1 : t.id) === struck) continue;
+    const key = t === "orb" ? -1 : t.id;
+    if (key === struck || p.passed.includes(key)) continue;
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - p.x, pos.z - p.z) >= p.splash + pos.radius * rules.areaBodyFactor) continue;
     applyOnHit(ctx, t, onHit, source, p.x, p.z, { ground: true, ...(p.abilityId ? { ability: p.abilityId } : {}) });
@@ -657,8 +659,8 @@ export function updateProjectiles(ctx: Ctx): void {
       if (p.volley >= 0) for (const q of state.projectiles) if (q.volley === p.volley && q !== p) q.hits.push(key);
       // A line that hit somebody reels its caster in to them.
       if (landed && p.tether) reelToTarget(ctx, p, t);
-      // On to the most hurt ally (ProjectileAbility.jump): off an enemy champion or the orb.
-      if (landed && p.jump > 0 && (t === "orb" || t.kind === "champion")) jumpToAlly(ctx, p, t, credit ?? owner ?? null);
+      // On to the most hurt ally (ProjectileAbility.jump): off an enemy champion (or what passes for one, a double) or the orb.
+      if (landed && p.jump > 0 && (t === "orb" || seemsChampion(state, t))) jumpToAlly(ctx, p, t, credit ?? owner ?? null);
       // A piercing shot goes on through them; the next in its way is hit for less.
       if (pierces(p)) {
         passThrough(ctx, p, key);
@@ -685,6 +687,8 @@ const targetKey = (t: Target): number => (t === "orb" ? -1 : t.id);
  */
 function jumpToAlly(ctx: Ctx, p: Projectile, from: Target, source: Unit | null): void {
   const { state } = ctx;
+  // Only in a fight, its statuses as its heal.
+  if (state.phase !== "fight") return;
   const at = targetPos(ctx, from);
   const lost = (u: ChampionUnit) => 1 - u.hp / u.maxHp;
   let to: ChampionUnit | null = null;
@@ -694,19 +698,19 @@ function jumpToAlly(ctx: Ctx, p: Projectile, from: Target, source: Unit | null):
   }
   if (!to) return;
   if (p.throughAlly) applyStatuses(ctx, to, p.throughAlly, { source });
-  if (p.allyHeal > 0 && state.phase === "fight") heal(ctx, to, p.allyHeal, source);
+  if (p.allyHeal > 0) heal(ctx, to, p.allyHeal, source);
   ctx.events.push({ t: "shotJump", from: targetKey(from), to: to.id, ally: true, abilityId: p.abilityId ?? "" });
 }
 
 /**
  * A shot that jumps (ProjectileAbility.jump) stopped on ally `from`: the nearest enemy champion within its jump, or the
- * orb if it is nearer (everyone's enemy), takes its on-hit.
+ * orb if it is nearer (everyone's enemy), takes its on-hit. A double passes for a champion here too (seemsChampion).
  */
 function jumpToEnemy(ctx: Ctx, p: Projectile, from: ChampionUnit, source: Unit | null): void {
   let to: Target | null = null;
   let best = Infinity;
   for (const t of hittables(ctx, p.team)) {
-    if (t !== "orb" && t.kind !== "champion") continue;
+    if (t !== "orb" && !seemsChampion(ctx.state, t)) continue;
     const pos = targetPos(ctx, t);
     const d = Math.hypot(pos.x - from.x, pos.z - from.z);
     if (d < p.jump + pos.radius && d < best) {

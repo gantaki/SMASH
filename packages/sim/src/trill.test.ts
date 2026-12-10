@@ -444,6 +444,24 @@ describe("Aria: a chord that strikes one side and jumps to the other", () => {
     expect(hasStatus(s.a, "tempo")).toBe(false);
   });
 
+  it("a Double passes for a champion: struck, it jumps on as it would off her, so it tells nobody which is which", () => {
+    const s = scene("feint");
+    s.b.energy = rules.energy.max;
+    s.press(1, "companion", s.b.x, s.b.z + 2);
+    s.run(1);
+    const double = companionOf(s.state, s.b)!;
+    expect(double.dead).toBe(false);
+    place(s.b, 10, -8);
+    place(double, 0, 4.5);
+    place(s.a, -4, 4.5);
+    hurt(ctxOf(s.state), s.a, 30, s.b);
+    const hp = s.a.hp;
+    s.press(0, "secondary", 0, 4.5);
+    const ev = s.run(flight(4));
+    expect(of(ev, "shotJump")).toMatchObject([{ from: double.id, to: s.a.id, ally: true }]);
+    expect(s.a.hp).toBe(hp + aria.allyHeal!);
+  });
+
   it("he is a friend of his own: the most hurt one within its jump, it comes back to him", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -3, 4.5);

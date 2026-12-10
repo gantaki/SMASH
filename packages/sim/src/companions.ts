@@ -99,6 +99,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   // A split double just summoned: the owner splits in two where it stands.
   if (cmd.kind === "double" && cmd.split && summoned) return splitRun(ctx, c, owner, aim, cmd.split);
   c.target = -1;
+  // A command of its own: no longer after the orb it was sent at (sicCompanion).
+  c.atOrb = false;
   // A new command may pin, and be sent at somebody, again.
   c.pinned = false;
   c.sent = false;
