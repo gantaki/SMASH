@@ -39,6 +39,7 @@ void main(){ vec3 N=normalize(vN), Vv=normalize(vV); float f=1.0-abs(dot(N,Vv));
   vec2 sq=vec2(atan(vO.z,vO.x)*1.6,vO.y*2.4); c=mix(c,mix(uSpec,uRim,0.25),specks(sq,uSeed)*uSpeck*(1.0-f));
   c=mix(c,uSpec,clamp(sp,0.0,1.0)); c=mix(c,uSpec,pow(f,5.0)*0.3*uTrans);
   float a=(mix(0.9,mix(0.12+0.4*uThick,0.92,pow(f,1.5)),uTrans)+sp)*uA;
+  c=mix(c,uBody,uPlain); a=mix(a,(0.24+0.2*uThick)*uA,uPlain); // the Tadpole's bubble in the game: flat, 24%
   gl_FragColor=vec4(c,clamp(a,0.0,1.0));
   ${END}`;
 // ---------- the crown of a landing ----------
@@ -59,6 +60,7 @@ void main(){ float top=1.0-0.42*noise(vec3(vAng*4.0,uSeed,0.0))-0.2*noise(vec3(v
   float edge=smoothstep(top-0.12,top,vY); c=mix(c,uSpec,edge*0.6*min(1.0,uGlossK));
   vec3 Ld=normalize(vec3(-0.5,0.8,0.6)); float sp=pow(max(dot(reflect(-Ld,N),Vv),0.0),uGlossP)*uGlossK; c=mix(c,uSpec,clamp(sp,0.0,1.0));
   float a=(mix(0.9,mix(0.3,0.85,pow(f,1.2)),uTrans)+edge*0.3+sp)*uA*smoothstep(0.0,0.3,vY);
+  c=mix(c,uBody,uPlain); a=mix(a,(0.3+edge*0.15)*uA*smoothstep(0.0,0.3,vY),uPlain);
   gl_FragColor=vec4(c,clamp(a,0.0,1.0));
   ${END}`;
 // ---------- his big tongue: a ribbon along any curve ----------
@@ -80,6 +82,7 @@ void main(){ vec2 p=vL.xz; float r=length(p); float en=(fbm(vec3(p*2.0,uSeed))-0
   vec3 c=mix(mud,uShade,film*0.45*wet); c=mix(c,uBody,ridge*0.5*wet); c=mix(c,uSpec,ridge*0.4*min(1.0,uGlossK)*wet);
   float rr=r+en; c=mix(c,uBody,smoothstep(0.07,0.0,abs(rr-R*0.92))*0.75*wet); c=mix(c,uSpec,smoothstep(0.025,0.0,abs(rr-R*0.895))*0.5*wet);
   c=mix(c,uRim,smoothstep(R*0.86,R,rr)*0.45);
+  c=mix(c,mix(mud,uBody,(0.15+0.4*film)*wet),uPlain);
   gl_FragColor=vec4(c,body*uA*0.94);
   ${END}`;
 
@@ -420,8 +423,65 @@ T.gulp = scene({
   },
 });
 
+// The Tadpole as the game draws it now (Units.ts, kind "tadpole"), for the owner's call of 10 December 2026: it looks
+// better than the first take in the spit, so the rest of the kit is offered in its look (style «Головастик»). A dark
+// blue toy tadpole with a pale belly and two eyes; its bubble a flat sphere (#aeeaff at 24%, unlit), 0.5 m drifting,
+// 1.5 m closed round its host, breathing 3%, swelling 0.12 m on each blow while the tadpole flashes.
+const TADG = { h: 1.25, small: 0.5, ride: 1.5, spd: 12, dur: 4, flash: 0.15 };
+function tadModel() {
+  const g = new THREE.Group(), body = new THREE.Group(), sph = new THREE.SphereGeometry(1, 18, 12);
+  const mats = [];
+  const M = (c) => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }); mats.push(m); return m; };
+  const add = (m, x, y, z, s) => { const o = new THREE.Mesh(sph, m); o.position.set(x, y, z); o.scale.set(...s); body.add(o); };
+  const skin = M(0x2b469c);
+  add(skin, 0, 0, 0.06, [0.17, 0.15, 0.2]); add(M(0xd7e4ff), 0, -0.05, 0.08, [0.13, 0.1, 0.15]); add(skin, 0, 0, -0.24, [0.04, 0.1, 0.22]);
+  for (const sx of [-1, 1]) add(M(0x16181f), sx * 0.09, 0.07, 0.19, [0.03, 0.035, 0.025]);
+  const halo = new THREE.Mesh(sph, new THREE.MeshBasicMaterial({ color: 0xaeeaff, transparent: true, opacity: 0.24, depthWrite: false }));
+  halo.renderOrder = 8; g.add(body, halo); K.hold(g);
+  g.body = body; g.halo = halo; g.mats = mats; g.size = TADG.small; g.flashT = 0;
+  return g;
+}
+T.tadGame = scene({
+  name: "Tadpole (как в игре)", short: "Tadpole · игра", slot: "R", key: "R · компаньон: Головастик (как в игре сейчас)", loop: 6.4,
+  now: "Это и есть игра сейчас (Units.ts): модель головастика и плоский пузырь. Нарисовано здесь для сравнения со стилем «Головастик» у остальных умений.",
+  time: "Летит к своему чемпиону, ближайшему к курсору, 12 м/с (до 10 м), едет 4 с; 40 здоровья пузыря принимают весь урон носителя; езда до конца — половина оставшегося лечит носителя.",
+  neu: "Тёмно-синий головастик с бледным брюшком и глазками в пузыре: пузырь — плоская бледно-голубая сфера, видная насквозь (24%), без света и блика, слегка дышит. Команда: летит к союзнику, на нём пузырь раздувается до 1,5 м и закрывает его целиком, головастик плавает внутри по кругу. Удар по носителю — пузырь вздувается на миг, головастик вспыхивает. Езда до конца — лечение, головастик возвращается к Чанчу.",
+  parts: "Модель из сфер (тун в игре), пузырь — MeshBasic сфера, прозрачность 0,24.",
+  cost: "Лёгкий.",
+  summary: "Как в игре сейчас: головастик в плоском бледно-голубом пузыре, на союзнике пузырь закрывает его целиком, на ударе вздувается",
+  place() { squat(); K.hero.position.set(0, 0, 4); K.ally.visible = true; K.ally.position.set(-2.4, 0, 0.4); K.foe.position.set(1.8, 0, -4.2); K.face(K.foe, K.ally.position); K.face(K.ally, K.foe.position); K.face(K.hero, K.ally.position); },
+  make(e) { if (!e.tadM) e.tadM = tadModel(); e.tad = { mode: "follow" }; e.tadM.size = TADG.small; e.tadM.halo.scale.setScalar(TADG.small); },
+  script(e, t, dt, ev) {
+    const m = e.tadM, g = e.tad, ally = K.ally;
+    const home = K.hero.position.clone().addScaledVector(fwdOf(K.hero.rotation.y + (140 * Math.PI) / 180), 1.4).setY(TADG.h);
+    if (!g.p) g.p = home.clone();
+    const host = V(ally.position.x, TADG.h, ally.position.z);
+    if (ev(0.3)) g.mode = "go";
+    if (g.mode === "follow") g.p.lerp(home, Math.min(1, dt * 6));
+    if (g.mode === "go") { const d = host.clone().sub(g.p), l = d.length(), st = TADG.spd * dt; if (l <= st) { g.p.copy(host); g.mode = "ride"; g.t0 = t; } else g.p.addScaledVector(d, st / l); }
+    if (g.mode === "ride") { g.p.copy(host); if (t - g.t0 >= TADG.dur) { g.mode = "back"; e.healRing(ally); e.healMotes(ally, 14); } }
+    if (g.mode === "back") { const d = home.clone().sub(g.p), l = d.length(), st = 7 * dt; if (l <= st) { g.p.copy(home); g.mode = "follow"; } else g.p.addScaledVector(d, st / l); }
+    const riding = g.mode === "ride", time = K.time;
+    m.position.set(g.p.x, g.p.y + Math.sin(time * 3) * 0.06, g.p.z);
+    const size = riding ? TADG.ride : TADG.small;
+    m.flashT = Math.max(0, m.flashT - dt);
+    const s = m.halo.scale.x + (size * (1 + Math.sin(time * 5) * 0.03) + (m.flashT > 0 ? 0.12 : 0) - m.halo.scale.x) * Math.min(1, dt * 12);
+    m.halo.scale.setScalar(s);
+    const a = time * 2.6, r = riding ? TADG.ride * 0.72 : 0;
+    m.body.position.set(Math.sin(a) * r, riding ? Math.sin(time * 1.7) * 0.3 : 0, Math.cos(a) * r);
+    m.body.rotation.y = (riding ? a + Math.PI / 2 : Math.atan2(K.hero.position.x - g.p.x, K.hero.position.z - g.p.z) * 0 + K.hero.rotation.y) + Math.sin(time * 14) * 0.25;
+    const f = (m.flashT / TADG.flash) * 0.9; for (const mt of m.mats) mt.emissive.setRGB(f, f * 0.85, f * 0.7);
+    // The enemy shoots the host: the bubble takes it.
+    if (ev(1.6) || ev(2.5) || ev(3.3)) { K.face(K.foe, ally.position); const from = K.hand(K.foe, 1.1), to = V(ally.position.x, 1.1, ally.position.z), dir = to.clone().sub(from).setY(0).normalize();
+      e.pop(from, 0.6, 0.12, { foe: true, a: 0.8 });
+      e.shoot({ from, dir, len: Math.hypot(to.x - from.x, to.z - from.z) - 1.4, spd: 22,
+        fly: (sh, h) => { e.EST.ax(h.clone().addScaledVector(sh.dir, -0.25), sh.dir, 0.7, 0.22, 1, 0.6); e.EG.bb(h, 0.55, 0.9, 0.7); },
+        end: (sh) => { m.flashT = TADG.flash; e.pop(sh.hit, 0.6, 0.12, { foe: true, a: 0.6 }); } }); }
+  },
+});
+
 // Into his kit: his chosen take first, then a take per button, then the takes not chosen.
 const kit = K.kits.gulp, old = kit.takes;
 kit.takes = { goo: old.goo, ...T, bubbles: old.bubbles, pond: old.pond };
-kit.note = "Язык Чанчу: вариант A «Слюна», оттенок «Кобальт», стиль «Желе» — полупрозрачное кобальтовое желе, освещённое как тело. Второй проход по замечаниям 10 декабря 2026: на полу при приземлениях ничего не остаётся — Belly Flop выбрасывает вверх венец желе, который рвётся на капли; выплюнутый союзник приземляется с маленьким венцом. Big Gulp — огромный язык: выхлёстывает, извиваясь, обвивает кольцом каждого в конусе и втягивает всех в рот. Tadpole остаётся как в игре. Вкладки: основной цикл (Spitball, Tongue, Open Wide), Belly Flop и Hitchhiker, Spit Out (союзник через Tongue), Bog, Big Gulp. Оболочка из желе — щит, который он даёт (Hitchhiker, Spit Out, союзники после Big Gulp): дрожит, на ударе прогибается, в конце стекает. Болото — зона на полу по самой механике: грязь под плёнкой его желе. Переключатели оттенка и стиля под сценой работают на всех вкладках. Телеграфы игры (круг, конус, дуга) нарисованы для контекста. B «Пузыри» и C «Пруд» оставлены для сравнения.";
+kit.note = "Третий проход (10 декабря 2026): Головастик в игре выглядит лучше — весь кит показан в его виде. Стиль «Головастик» + оттенок «Пузырь Головастика»: всё, что он плюёт, — плоская бледно-голубая масса (#aeeaff, цвет Головастика), видная насквозь, без света и блика, как пузырь Головастика в игре; щиты, которые он даёт, — тот же пузырь (24%) вокруг тела; язык — плоский розовый. Последняя вкладка — сам Головастик как в игре, для сравнения. Переключатели под сценой по-прежнему меняют весь кит: «Кобальт» + «Желе» — прошлый вариант. На полу при приземлениях ничего не остаётся; Big Gulp — огромный извивающийся язык, обвивает каждого в конусе. Вкладки: основной цикл (Spitball, Tongue, Open Wide), Belly Flop и Hitchhiker, Spit Out (союзник через Tongue), Bog, Big Gulp, Tadpole (как в игре). Телеграфы игры нарисованы для контекста. B «Пузыри» и C «Пруд» оставлены для сравнения.";
 })();

@@ -41,27 +41,33 @@ const TINTS = {
   cream: { name: "Сливки (брюхо)", body: "#f7efd9", shade: "#c8b996", rim: "#3556b8", spec: "#fffdf6", yolk: "#1a2a66" },
   rose: { name: "Розоватая (язык)", body: "#fbe7ec", shade: "#d99fb1", rim: "#8a3d5b", spec: "#ffffff", yolk: "#3a1424" },
   silt: { name: "Ил", body: "#c3cedf", shade: "#66789a", rim: "#26314e", spec: "#f3f6fb", yolk: "#101828" },
+  // The Tadpole's own bubble in the game (companions.ts `tadpole` colour, Units.ts: a flat sphere at 24%).
+  bubble: { name: "Пузырь Головастика", body: "#aeeaff", shade: "#7fc9ee", rim: "#3d8fc7", spec: "#ffffff", yolk: "#2b469c" },
 };
 const STYLES = {
   gloss: { name: "Глянец", trans: 0.08, glossP: 18, glossK: 1.1, speck: 0, yolk: 0, wob: 1, wobF: 1, strand: 1, splat: 1, drip: 1 },
   jelly: { name: "Желе", trans: 0.6, glossP: 40, glossK: 1.25, speck: 0.8, yolk: 0, wob: 1.25, wobF: 1.7, strand: 0.8, splat: 0.9, drip: 0.9 },
   thick: { name: "Густая", trans: 0, glossP: 5, glossK: 0.3, speck: 0, yolk: 0, wob: 2.4, wobF: 0.5, strand: 1.7, splat: 1.4, drip: 1.6, flat: 0.6 },
   spawn: { name: "Икра", trans: 0.55, glossP: 32, glossK: 1.15, speck: 0, yolk: 1, wob: 0.6, wobF: 1, strand: 0.9, splat: 0.9, drip: 1 },
+  // As the Tadpole's bubble is drawn in the game: flat, unlit, see-through, no highlight (plain: 1 in every shader).
+  tadpole: { name: "Головастик", trans: 0, glossP: 10, glossK: 0, speck: 0, yolk: 0, wob: 0.35, wobF: 0.8, strand: 0.8, splat: 0.6, drip: 0.8, plain: 1 },
 };
-const LOOK = { tint: "cobalt", style: "jelly", cycle: false, near: false };
+const LOOK = { tint: "bubble", style: "tadpole", cycle: false, near: false };
 // Take A's cameras: the usual one, and a close one on the enemy, where the spit lands and sticks.
 const CAM_A = { pos: [6.4, 4.8, 6.4], look: [-0.4, 0.5, 0.5] }, CAM_NEAR = { pos: [2.9, 2.1, -0.4], look: [0.2, 1.0, -3.0] };
-try { const v = JSON.parse(localStorage.getItem("gulp.look2") || "{}"); if (TINTS[v.tint]) LOOK.tint = v.tint; if (STYLES[v.style]) LOOK.style = v.style; } catch {}
+try { const v = JSON.parse(localStorage.getItem("gulp.look3") || "{}"); if (TINTS[v.tint]) LOOK.tint = v.tint; if (STYLES[v.style]) LOOK.style = v.style; } catch {}
 const ST = () => STYLES[LOOK.style];
 // The uniforms every material of the spit shares: setting them changes every glob, blot and string at once.
-const styleU = (o = STYLES.gloss, yolk = "#14205a") => ({ uFlat: { value: o.flat ?? 0 }, uTrans: { value: o.trans }, uGlossP: { value: o.glossP }, uGlossK: { value: o.glossK }, uSpeck: { value: o.speck }, uYolk: { value: o.yolk }, uWob: { value: o.wob }, uWobF: { value: o.wobF }, uYolkCol: { value: new THREE.Color(yolk) } });
+// uPlain is one uniform for every material (the Tadpole's flat look is a switch of the whole kit at once).
+const PLAIN = { value: 0 };
+const styleU = (o = STYLES.gloss, yolk = "#14205a") => ({ uPlain: PLAIN, uFlat: { value: o.flat ?? 0 }, uTrans: { value: o.trans }, uGlossP: { value: o.glossP }, uGlossK: { value: o.glossK }, uSpeck: { value: o.speck }, uYolk: { value: o.yolk }, uWob: { value: o.wob }, uWobF: { value: o.wobF }, uYolkCol: { value: new THREE.Color(yolk) } });
 const GOO_U = { uBody: { value: new THREE.Color() }, uShade: { value: new THREE.Color() }, uRim: { value: new THREE.Color() }, uSpec: { value: new THREE.Color() }, ...styleU() };
 function applyLook() {
   const t = TINTS[LOOK.tint], o = ST();
   GOO_U.uBody.value.set(t.body); GOO_U.uShade.value.set(t.shade); GOO_U.uRim.value.set(t.rim); GOO_U.uSpec.value.set(t.spec); GOO_U.uYolkCol.value.set(t.yolk);
   for (const k of ["trans", "glossP", "glossK", "speck", "yolk", "wob", "wobF"]) GOO_U["u" + k[0].toUpperCase() + k.slice(1)].value = o[k];
-  GOO_U.uFlat.value = o.flat ?? 0;
-  try { localStorage.setItem("gulp.look2", JSON.stringify({ tint: LOOK.tint, style: LOOK.style })); } catch {}
+  GOO_U.uFlat.value = o.flat ?? 0; PLAIN.value = o.plain ?? 0;
+  try { localStorage.setItem("gulp.look3", JSON.stringify({ tint: LOOK.tint, style: LOOK.style })); } catch {}
 }
 applyLook();
 const TONGUE = { body: "#ff8fa3", shade: "#c24763", rim: "#7a1f36", spec: "#fff0f2" };
@@ -111,7 +117,7 @@ void main(){ vUv=uv; vA=instanceColor.r; vT=instanceColor.g; vS=instanceColor.b;
   mat4 M=modelMatrix*instanceMatrix; vec3 c=M[3].xyz; float S=length(M[0].xyz);
   vec2 q=(uv-0.5)*S; float cs=cos(vS), sn=sin(vS); q=vec2(cs*q.x-sn*q.y,sn*q.x+cs*q.y);
   gl_Position=projectionMatrix*viewMatrix*vec4(c+vec3(q.x,0.0,q.y),1.0); }`;
-const BODYU = `${PALU} uniform vec3 uBody,uShade,uRim,uSpec,uYolkCol; uniform float uTime,uTrans,uGlossP,uGlossK,uSpeck,uYolk,uWob,uWobF,uFlat;`;
+const BODYU = `${PALU} uniform vec3 uBody,uShade,uRim,uSpec,uYolkCol; uniform float uTime,uTrans,uGlossP,uGlossK,uSpeck,uYolk,uWob,uWobF,uFlat,uPlain;`;
 // Small bubbles caught in the spit (uSpeck), a few per glob, fixed to it (vT its seed): never flickering.
 const SPECK = `float specks(vec2 q,float seed){ vec2 g=q*3.0+seed*7.13; vec2 id=floor(g); vec2 f=fract(g)-0.5; float h=fract(sin(dot(id,vec2(12.9898,78.233)))*43758.5453);
   vec2 o=vec2(h-0.5,fract(h*13.7)-0.5)*0.5; float d=length(f-o); return (smoothstep(0.14,0.09,d)-smoothstep(0.07,0.03,d)*0.6)*step(0.5,h); }`;
@@ -136,6 +142,8 @@ void main(){ vec2 q=(vUv-0.5)*2.0; float ang=atan(q.y,q.x);
   c=mix(c,uSpec,clamp(sp*uGlossK,0.0,1.0));
   float a=vA*smoothstep(1.0,0.86,r)*mix(0.96,mix(0.32,0.97,edge*edge),uTrans);
   a=max(a,vA*clamp(yolk+sp*uGlossK,0.0,0.97));
+  // The Tadpole's look: flat, see-through, a slightly firmer edge so a drop still reads.
+  c=mix(c,mix(uBody,uShade,0.35*smoothstep(0.82,1.0,r)),uPlain); a=mix(a,vA*smoothstep(1.0,0.9,r)*(0.6+0.3*smoothstep(0.8,1.0,r)),uPlain);
   gl_FragColor=vec4(c,a);
   ${END}`;
 // A splat of goo lying on the floor: an uneven blob, domed, glossy while wet (vT), going as vA does.
@@ -148,7 +156,8 @@ void main(){ vec2 q=(vUv-0.5)*2.0; float r=length(q); float ang=atan(q.y,q.x);
   c=mix(c,uSpec,specks(q*1.3,vS)*uSpeck*0.7*smoothstep(0.9,0.4,d));
   float yolk=smoothstep(0.34,0.24,length(q-vec2(0.05,-0.04)))*uYolk; c=mix(c,uYolkCol,yolk*0.9);
   vec2 hp=q-vec2(-0.28,0.32)*e; float hl=exp(-dot(hp,hp)*(10.0+uGlossP*0.6))*min(1.0,uGlossK)*vT; c=mix(c,uSpec,hl*0.9);
-  float tr=mix(0.92,mix(0.4,0.92,1.0-h),uTrans); gl_FragColor=vec4(c,max(a*tr,a*yolk*0.9));
+  float tr=mix(0.92,mix(0.4,0.92,1.0-h),uTrans); float fa=max(a*tr,a*yolk*0.9);
+  c=mix(c,uBody,uPlain); fa=mix(fa,a*0.3,uPlain); gl_FragColor=vec4(c,fa);
   ${END}`;
 // A bubble: clear inside, a thin rim in his cobalt with a pale band inside it, a crescent of light and a glint.
 const BUBBLE_FRAG = `${BODYU} ${VARY} ${NOISE}
@@ -240,6 +249,7 @@ void main(){ float x=(vUv.x-0.5)*2.0; float n=sqrt(max(0.0,1.0-x*x));
   vec3 c=mix(uRim,uShade,smoothstep(0.0,0.5,n)); c=mix(c,uBody,smoothstep(0.4,0.95,n));
   c=mix(c,uSpec,exp(-pow((x+0.38)*(3.0+uGlossP*0.12),2.0))*0.8*min(1.0,uGlossK));
   float a=uAlpha*smoothstep(1.0,0.8,abs(x))*smoothstep(0.03,0.2,vW)*mix(1.0,0.45+0.55*abs(x),uTrans);
+  c=mix(c,mix(uBody,uShade,0.4*smoothstep(0.6,1.0,abs(x))),uPlain); a=mix(a,uAlpha*smoothstep(1.0,0.8,abs(x))*smoothstep(0.03,0.2,vW)*0.95,uPlain);
   if(a<0.01) discard; gl_FragColor=vec4(c,a);
   ${END}`;
 function strip(pal, w, { order = 6 } = {}) {
