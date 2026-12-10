@@ -16,7 +16,7 @@ push the model toward synthetic-sounding results. Real sources can then be layer
 weight plus brightness; avoid pitch/vibrato/echo effects in ffmpeg, they sound synthetic too.
 
 Exception: the musical cues `countdown_tick`, `round_start`, `round_win`, `round_lose`, the knockout `death` and the
-full-bar chime `energy_full`, the pickup `shard_take` and the refused press `denied` are synthesized by `tools/sfx/synth.mjs` (stereo, 128 kbps; `node tools/sfx/synth.mjs [id ...]` re-renders them). AI
+full-bar chime `energy_full`, the pickup `shard_take`, the refused press `denied` and the counter's signal `counter_stance` and `counter_break` are synthesized by `tools/sfx/synth.mjs` (stereo, 128 kbps; `node tools/sfx/synth.mjs [id ...]` re-renders them). AI
 generators handle tonal stingers poorly; code gives clean, retunable tones with no license question.
 
 From Kenney packs (CC0, kenney.nl), five variants each: `hurt`, `heavy_hit`, `shield_block`, `ui_click`. `tools/sfx/import-kenney.mjs` maps them and applies the same post-processing; the zips go
@@ -49,8 +49,9 @@ Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set
 | | `ground_slam` | landing slam |
 | | `shield_bash` | shield bash |
 | | `heavy_hit` | heavy blunt impact |
-| | `counter_stance` | guard raised |
-| | `counter_trigger` | parry and riposte |
+| | `counter_stance` | every counter, held while it is up (a glass bell and its hum, 1.3 s, cut when the stance ends); synthesized |
+| | `counter_trigger` | every counter answering a blow: parry and riposte |
+| | `counter_break` | every counter broken through by a directed shove: the same glass cracking; synthesized |
 | | `whirlwind` | spinning blades (about 2 s) |
 | Companions | `wisp_shot` | spark shot |
 | | `hound_bite` | bite |

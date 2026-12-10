@@ -3,7 +3,7 @@
 // and a shot that only holds are answered, a ground strike passes under it and leaves it up. A stance that holds (a
 // bristle, a veil, an open maw) is ended by control that shuts abilities, never by a shove.
 import { describe, expect, it } from "vitest";
-import { lune, rules, type AbilitySlot, type OnHit } from "@smash/content";
+import { getChampion, lune, rules, type AbilitySlot, type OnHit } from "@smash/content";
 import { TICK_DT, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -14,6 +14,7 @@ interface Scene {
   state: MatchState;
   /** The champions by player slot: slot 0 is team 0, slot 1 team 1. */
   c: ChampionUnit[];
+  inputs: PlayerInput[];
   press(who: number, slot: AbilitySlot, x: number, z: number): void;
   run(seconds: number): SimEvent[];
 }
@@ -25,6 +26,7 @@ function scene(...champions: string[]): Scene {
   const s: Scene = {
     state,
     c: players.map((_, slot) => state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === slot)!),
+    inputs,
     press(who, slot, x, z) {
       inputs[who]!.press = [slot];
       inputs[who]!.aim = { x, z };
@@ -55,6 +57,32 @@ const SILENCE: OnHit = { damage: 10, status: [{ id: "silence", duration: 1 }] };
 const STUN: OnHit = { damage: 10, status: [{ id: "stun", duration: 0.5 }] };
 
 describe("a counter", () => {
+  it.each(["grakk", "wick", "latch", "feint"])("%s raises it in a tenth of a second and stands still through the raise and the stance", (champion) => {
+    const s = scene(champion, "lune");
+    const [u] = s.c as [ChampionUnit];
+    const a = getChampion(champion).abilities.q!;
+    expect(a.kind === "counter" || a.kind === "fakeOut").toBe(true);
+    if (a.kind !== "counter" && a.kind !== "fakeOut") return;
+    const up = () => hasStatus(u, "counter") || !!u.fakeOut;
+    // Its player holds a direction the whole time: none of it is walked.
+    s.inputs[0]!.move = { x: 1, z: 0 };
+    const x0 = u.x;
+    const z0 = u.z;
+    s.press(0, "q", 0, 0);
+    s.run(rules.counter.castTime - 2 * TICK_DT);
+    expect(u.cast?.slot).toBe("q");
+    expect(up()).toBe(false);
+    s.run(3 * TICK_DT);
+    expect(u.cast).toBeNull();
+    expect(up()).toBe(true);
+    s.run(a.duration - 3 * TICK_DT);
+    expect(up()).toBe(true);
+    expect(u.x).toBeCloseTo(x0, 5);
+    expect(u.z).toBeCloseTo(z0, 5);
+    s.run(4 * TICK_DT);
+    expect(up()).toBe(false);
+  });
+
   it("is broken through by a directed shove: the stance is gone, the blow lands whole and nobody is answered", () => {
     const { state, c } = scene("grakk", "lune");
     const [g, l] = c as [ChampionUnit, ChampionUnit];

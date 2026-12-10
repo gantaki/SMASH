@@ -113,12 +113,14 @@ export const latch: Champion = {
       kind: "counter",
       id: "latch.backflip",
       name: "Backflip",
-      description: "A [counter] stance for {0.7 s}. The next direct hit is blocked: he vaults over the attacker to land behind it, [empowered] for {3 s}. If it is past {13 m}, he hops toward his aim.",
+      description: "A [counter] stance for {0.8 s}. The next direct hit is blocked: he vaults over the attacker to land behind it, [empowered] for {3 s}. If it is past {13 m}, he hops toward his aim.",
       icon: "backflip",
       cooldown: 11,
-      duration: 0.7,
-      // All but rooted in the stance: a stance to be read, not walked through.
-      moveMultiplier: 0.1,
+      // Every counter: a tenth of a second to raise, rooted through it and the stance (rules.counter).
+      castTime: 0.1,
+      castMoveMultiplier: 0,
+      duration: 0.8,
+      moveMultiplier: 0,
       // The vault is the whole answer: the attacker is neither hurt nor stunned.
       punishRange: 0,
       punish: { damage: 0 },

@@ -239,6 +239,21 @@ describe("champion content", () => {
         expect(rules.energy.max % rules.energy.exCost).toBe(0);
       });
 
+      it("raises every counter alike: a tenth of a second, rooted, 0.8 to 1.2 s, and the shared sounds", () => {
+        // A counter is a signal both sides read the same way (docs/MECHANICS.md "Counters and stances"): the same short
+        // wind-up, no walking while it is raised or held, a stance of the same order of length, the same sounds.
+        const { castTime, minDuration, maxDuration } = rules.counter;
+        for (const a of ABILITY_SLOTS.flatMap((slot) => versions(c.abilities[slot]!))) {
+          if (a.kind !== "counter" && a.kind !== "fakeOut") continue;
+          expect(a.castTime, a.id).toBe(castTime);
+          expect(a.castMoveMultiplier, a.id).toBe(0);
+          expect(a.moveMultiplier, a.id).toBe(0);
+          expect(a.duration, a.id).toBeGreaterThanOrEqual(minDuration);
+          expect(a.duration, a.id).toBeLessThanOrEqual(maxDuration);
+          expect(a.sfx, a.id).toEqual({ fire: "counter_stance", hit: "counter_trigger" });
+        }
+      });
+
       it("has sane numbers", () => {
         expect(c.stats.hp).toBeGreaterThan(0);
         for (const a of ABILITY_SLOTS.flatMap((slot) => versions(c.abilities[slot]!))) {
