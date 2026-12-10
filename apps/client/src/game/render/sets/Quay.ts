@@ -109,6 +109,10 @@ export class QuayScene implements Ground {
     const W = shape.halfDepth;
     const canals = layout.surfaces.filter((p) => p.surface === "canal" && p.shape === "rect");
     const S = Math.min(...canals.map((p) => (p.shape === "rect" ? Math.abs(p.z) - p.halfDepth : W)));
+    /** The canals' far edge: where the water ends, at the arena's side or at a far bank short of it. */
+    const B = Math.min(W, Math.max(...canals.map((p) => (p.shape === "rect" ? Math.abs(p.z) + p.halfDepth : 0)), 0) || W);
+    /** A far bank: a strip of quay between a canal and the houses (or the low wall), walked on like the street. */
+    const banked = W - B > 0.5;
     const yard = layout.surfaces.find((p) => p.surface === "stone" && p.shape === "circle");
     const Y = yard?.shape === "circle" ? yard.radius : 0;
     const landings = layout.surfaces.filter((p) => p.surface === "stone" && p.shape === "rect");
@@ -196,6 +200,16 @@ export class QuayScene implements Ground {
         const arc = new THREE.CylinderGeometry(Y, Y, bank, 24, 1, true, (side > 0 ? 0 : Math.PI) - half, half * 2);
         scaleUv(arc, (2 * half * Y) / MASONRY_TILE, bank / MASONRY_TILE);
         set.place(masonry, arc, { y: -bank / 2 }, { cast: false });
+      }
+    }
+    // --- The far banks: a strip of the same cobbles past each canal, from gate to gate, its masonry facing the water.
+    if (banked) {
+      const length = GI * 2;
+      const depth = W - B;
+      for (const side of [1, -1]) {
+        set.place(cobbles, floorQuad(length, depth, [0, 0, length / COBBLE_TILE, depth / COBBLE_TILE]), { z: (side * (B + W)) / 2 }, { cast: false });
+        set.place(masonry, wallQuadUv(length, bank, [0, 0, length / MASONRY_TILE, bank / MASONRY_TILE]), { y: -bank, z: side * B, ry: side > 0 ? Math.PI : 0 }, { cast: false });
+        set.place(kerb, floorQuad(length, 0.4), { z: side * (B + 0.2) }, { cast: false });
       }
     }
     // --- The landings: blocks of masonry standing in the water, paved on top.
@@ -308,7 +322,8 @@ export class QuayScene implements Ground {
     let hx = -GI;
     row.forEach((h, i) => {
       // The fronts do not stand in one line: each house a little further back than the wall.
-      house(i, hx + (h.width * fit) / 2, -W - h.back, h.width * fit, h.eaves, h.gable, level - 0.3);
+      // They stand out of the canal, or on the far bank where there is one.
+      house(i, hx + (h.width * fit) / 2, -W - h.back, h.width * fit, h.eaves, h.gable, banked ? 0 : level - 0.3);
       hx += h.width * fit;
     });
 
@@ -383,11 +398,11 @@ export class QuayScene implements Ground {
           lantern(lx, ly, tz);
         }
         // Where the canal runs out under the wall: a dark mouth at the water, framed in stone that stands proud.
-        const mouth = side * (S + W) * 0.5;
+        const mouth = side * (S + B) * 0.5;
         const inward = (-end * Math.PI) / 2;
-        set.place(flat, floorQuad(W - S - 0.9, 1.25).rotateX(Math.PI / 2), { x: street - end * 0.012, y: level + 0.57, z: mouth, ry: inward }, { cast: false, color: ARCH_DARK });
-        set.place(flat, box(0.3, 0.3, W - S - 0.3), { x: street - end * 0.1, y: level + 1.2, z: mouth }, { ink: true, color: STONE_PALE });
-        for (const jamb of [-1, 1]) set.place(masonry, box(0.3, bank + 1.3, 0.36, { tile: MASONRY_TILE }), { x: street - end * 0.1, y: -bank, z: mouth + jamb * ((W - S) / 2 - 0.28) }, { ink: true });
+        set.place(flat, floorQuad(B - S - 0.9, 1.25).rotateX(Math.PI / 2), { x: street - end * 0.012, y: level + 0.57, z: mouth, ry: inward }, { cast: false, color: ARCH_DARK });
+        set.place(flat, box(0.3, 0.3, B - S - 0.3), { x: street - end * 0.1, y: level + 1.2, z: mouth }, { ink: true, color: STONE_PALE });
+        for (const jamb of [-1, 1]) set.place(masonry, box(0.3, bank + 1.3, 0.36, { tile: MASONRY_TILE }), { x: street - end * 0.1, y: -bank, z: mouth + jamb * ((B - S) / 2 - 0.28) }, { ink: true });
 
         // The door: hinged on the tower's street corner. Closed, it reaches the middle of the gateway; open, it has
         // swung out through the street and lies back against the tower.
@@ -458,16 +473,17 @@ export class QuayScene implements Ground {
       this.group.add(dais);
     }
 
-    // --- The water: wherever the layout says canal, on to the houses' feet on the far side and under the wall on
-    // the near one.
+    // --- The water: wherever the layout says canal; where a canal reaches the arena's side, on to the houses' feet
+    // on the far side and under the wall on the near one.
     const clampX = (v: number) => Math.max(-GI + 0.05, Math.min(GI - 0.05, v));
+    const beyond = banked ? { far: 0, near: 0 } : { far: 1.5, near: 0.5 };
     this.water = new Water({
       x0: -GI,
       x1: GI,
-      z0: -W - 1.5,
-      z1: W + 0.5,
+      z0: -W - beyond.far,
+      z1: W + beyond.near,
       level,
-      wet: (wx, wz) => (wz <= -W ? wz > -W - 1.5 : wz >= W ? wz < W + 0.5 : surfaceAt(state, clampX(wx), wz) === surfaces.canal),
+      wet: (wx, wz) => (wz <= -W ? wz > -W - beyond.far : wz >= W ? wz < W + beyond.near : surfaceAt(state, clampX(wx), wz) === surfaces.canal),
       flow: (wx, wz) => flowAt(state, clampX(wx), Math.max(-W + 0.05, Math.min(W - 0.05, wz))),
       colors: WATER,
     });
