@@ -10,7 +10,7 @@
 //   veil: feathers shaken off and a short streak, for her own team (the other team sees only the pop).
 // - Double Bluff: where the bluff popped, a cloud of feathers circling slowly down, a violet haze, a ring at its edge.
 // - Double: summoned, the same entrance at her and at the Double (so it tells neither): a tall pane over a narrow
-//   one, a big glint and flare, a spiral of feathers rising, diamond sparks thrown out, a ring and a diamond on the floor.
+//   one, a big glint and flare, a spiral of feathers rising, diamond sparks thrown out, a ring on the floor, a diamond standing in front.
 // The shared pop is the engine's (engine.ts): every unit of hers that pops or goes is drawn by it.
 // Over each, the Spine effect its ability names (spineManifest.ts, FxCtx.spine): Switch's `fire` (a slit of mirror
 // light) at both ends, the Double's `fire` (its pane splitting in two) at her and at it, the Double's `end` (glass
@@ -210,7 +210,7 @@ export class Tricks {
     }
     this.eng.motes(c, S.motes, 5, 0.5);
     this.eng.ring(x, z, 0.3, S.ring, S.ringDur, 0.16, 1.3);
-    this.eng.diamond(x, z, rand(0, TAU), S.diamond, 1.4, 0.45);
+    this.eng.diamond(V(x, CHEST, z), S.diamond, 1.4, 0.45);
   }
 
   /** Whether unit `id` is one of the doubles of a champion whose kit is Jana's (her Double, an image, a Hall copy). */

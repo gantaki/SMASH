@@ -9,7 +9,7 @@ import type { FxCtx } from "../kits.ts";
 export const FEINT_CODES = {
   /** A feather turning in the hand; the feather in flight leading a white-hot streak in a violet ribbon; a star glint, diamond sparks and feathers fluttering down where it lands (Feathers.ts). */
   feint_quick_feather: { on: ["kit", "flight"], module: "feint/Feathers.ts" },
-  /** The same feather, heavier: a wider streak, more feathers peeling off; where it lands a shock ring, and on the first shove a skid of light along it (Feathers.ts). */
+  /** The same feather, heavier, small feathers swirling in to the hand as it winds up: a wider streak, more feathers peeling off; where it lands a shock ring, and on the first shove a skid of light along it (Feathers.ts). */
   feint_pincer: { on: ["kit", "flight"], module: "feint/Feathers.ts" },
   /** The feather in the lure's magenta, twinkling on its way; hearts burst out of the hit, circle the head and float up while the lure lasts, a glint leads the enemy on (Feathers.ts, Lure.ts). */
   feint_lure: { on: ["kit", "flight"], module: "feint/Lure.ts" },

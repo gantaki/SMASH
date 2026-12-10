@@ -1,10 +1,11 @@
 // Her thrown feathers (the approved preview tools/vfx-preview/kits/feint.js, take «Хромовый росчерк»): Quick
 // Feather, Pincer (the same feather, heavier) and Lure (the same feather in the lure's magenta, twinkling).
-// Through the wind-up a feather rises in her hand and turns toward the aim, motes drawn in, its halo growing. On the
+// Through the wind-up a feather rises in her hand and turns toward the aim, motes drawn in (Pincer's small and violet,
+// with small feathers swirling in to the hand among them), its halo growing. On the
 // release a star glint and a spray of diamond sparks. In flight the feather itself (this module draws the
 // projectile's head: no core) in a halo, leading a white-hot streak in a wide ribbon, small feathers peeling off on
 // the way (Lure's twinkles instead). Where it lands: the burst every feather of hers makes (engine.ts), a diamond
-// opening on the floor; Pincer's shove a shock ring and a skid of light along it; Lure's charm takes over from there (Lure.ts).
+// opening upright in front of whoever was hit; Pincer's shove a shock ring and a thin skid of light along it; Lure's charm takes over from there (Lure.ts).
 // A double's shot (and its wind-up) is drawn exactly as hers: nothing in the effect may tell the real one.
 
 import * as THREE from "three";
@@ -32,12 +33,14 @@ interface Look {
   peel: number;
   twinkle: number;
   lure: boolean;
+  /** Feathers drawn in to the hand through the wind-up (GATHER), its motes small and violet. */
+  gather: boolean;
 }
 /** The preview's three feathers (QUICK, PINCER, LURE_SHOT). */
 const LOOK: Record<"feint_quick_feather" | "feint_pincer" | "feint_lure", Look> = {
-  feint_quick_feather: { flen: 1.0, fw: 0.27, core: 0.1, halo: 0.42, scale: 1, peel: 1.5, twinkle: 0, lure: false },
-  feint_pincer: { flen: 1.45, fw: 0.39, core: 0.16, halo: 0.62, scale: 1.35, peel: 0.9, twinkle: 0, lure: false },
-  feint_lure: { flen: 1.1, fw: 0.3, core: 0.11, halo: 0.46, scale: 1.1, peel: 0, twinkle: 1.4, lure: true },
+  feint_quick_feather: { flen: 1.0, fw: 0.27, core: 0.1, halo: 0.42, scale: 1, peel: 1.5, twinkle: 0, lure: false, gather: false },
+  feint_pincer: { flen: 1.45, fw: 0.39, core: 0.16, halo: 0.62, scale: 1.35, peel: 0.9, twinkle: 0, lure: false, gather: true },
+  feint_lure: { flen: 1.1, fw: 0.3, core: 0.11, halo: 0.46, scale: 1.1, peel: 0, twinkle: 1.4, lure: true, gather: false },
 };
 export type FeatherCode = keyof typeof LOOK;
 export const isFeather = (code: FeintCode | undefined): code is FeatherCode => !!code && Object.hasOwn(LOOK, code);
@@ -50,6 +53,19 @@ const STREAK = { core: 2.4, ribbon: 3.0 };
 const CATCH_UP = 0.12;
 /** The hand a feather is held in: to her right and in front (m), at this height. */
 const HAND = { side: 0.35, fwd: 0.5, y: 1.35 };
+/**
+ * The feathers drawn in to the hand through a wind-up: how many, how many times each comes in over the wind-up, how far
+ * out it starts (m, times the look's scale), how long it is (m, the same), how far round it swirls on the way (radians).
+ * Where each is comes from the wind-up's progress alone, so it is drawn the same at her and at every double.
+ */
+const GATHER = { n: 6, laps: 2.2, from: 1.15, len: 0.34, swirl: 1.4 };
+/** Where each gathered feather starts, round the hand in her own frame (x to her side, y up, z ahead). */
+const GATHER_FROM = Array.from({ length: GATHER.n }, (_, i) => {
+  const a = i * 2.39996;
+  const y = 0.85 - (1.4 * (i + 0.5)) / GATHER.n;
+  const r = Math.sqrt(1 - y * y);
+  return V(Math.cos(a) * r, y, Math.sin(a) * r - 0.25).normalize();
+});
 /** Pincer's shove: its shock ring (m, s, width, alpha), its skid (m long, alpha, s), how long a target counts as shoved (s). */
 const SHOVE = { r0: 0.3, r1: 2.4, dur: 0.3, w: 0.13, a: 0.8, skid: 3.2, skidA: 1.3, skidDur: 0.75, once: 0.5 };
 /** Lure's hit ring drawing in (m, s, width, alpha). */
@@ -81,6 +97,8 @@ const _a = V();
 const _b = V();
 const _c = V();
 const _d = V();
+const _e = V();
+const _f = V();
 
 export class Feathers {
   private readonly flying = new Map<number, Flying>();
@@ -113,12 +131,37 @@ export class Feathers {
     const c = _c.copy(hand).addScaledVector(UP, 0.28 * (1 - e)).addScaledVector(axis, -look.flen * (0.15 + 0.2 * (look.scale - 1)));
     eng.feathers.put(c, axis, look.flen * (0.7 + 0.3 * e), look.fw, Math.min(1, k * 3), 0.5 * e);
     eng.glows.put(c, axis, look.flen * 1.7, (0.5 + 0.4 * e) * look.scale, 0.35 + 0.65 * e, 0.3 * e);
-    // Motes drawn in to the hand.
+    if (look.gather) this.gather(eng, look, hand, dx, dz, Math.min(1, k));
+    // Motes drawn in to the hand: where feathers gather, smaller and violet among them.
     if (dt > 0 && Math.random() < 0.7 * look.scale) {
       const o = V(rand(-1, 1), rand(-0.6, 1), rand(-1, 1)).normalize().multiplyScalar(rand(0.7, 1) * look.scale);
       const v = o.clone().multiplyScalar(-1 / 0.22);
       const s = v.length();
-      eng.kit.particles.emit(hand.x + o.x, hand.y + o.y, hand.z + o.z, { spd: s, dx: v.x / s, dz: v.z / s, cone: 0, vy: v.y, col: eng.col.hot, col2: eng.col.main, life: 0.2, size: 0.15 });
+      const col = look.gather ? { col: eng.col.lit, col2: eng.col.main, size: 0.09 } : { col: eng.col.hot, col2: eng.col.main, size: 0.15 };
+      eng.kit.particles.emit(hand.x + o.x, hand.y + o.y, hand.z + o.z, { spd: s, dx: v.x / s, dz: v.z / s, cone: 0, vy: v.y, life: 0.2, ...col });
+    }
+  }
+
+  /** The feathers drawn in to the hand at progress k of the wind-up, tip first, swirling in and fading out at it. */
+  private gather(eng: Engine, look: Look, hand: THREE.Vector3, dx: number, dz: number, k: number): void {
+    const fade = Math.min(1, k * 4) * Math.min(1, (1 - k) * 8);
+    for (let i = 0; i < GATHER.n; i++) {
+      const t = (k * GATHER.laps + i / GATHER.n) % 1;
+      const a = Math.min(1, t * 4) * Math.min(1, (1 - t) * 5) * fade;
+      if (a <= 0.01) continue;
+      const o = GATHER_FROM[i]!;
+      const sw = GATHER.swirl * (1 - t);
+      const ox = o.x * Math.cos(sw) - o.z * Math.sin(sw);
+      const oz = o.x * Math.sin(sw) + o.z * Math.cos(sw);
+      const r = GATHER.from * look.scale * (1 - t) ** 1.3;
+      // Her frame to the world: x to her side (-dz, dx), z ahead (dx, dz).
+      const p = _e.set(hand.x + (-dz * ox + dx * oz) * r, hand.y + o.y * r, hand.z + (dx * ox + dz * oz) * r);
+      const axis = _f.subVectors(hand, p);
+      if (axis.lengthSq() < 1e-6) continue;
+      axis.normalize();
+      const len = GATHER.len * look.scale * (1 - 0.4 * t);
+      eng.feathers.put(p, axis, len, len * 0.27, a, 0.6);
+      eng.glows.put(p, axis, len * 1.6, len * 0.7, a * 0.5, 0.25);
     }
   }
 
@@ -189,7 +232,7 @@ export class Feathers {
     const angle = Math.atan2(dir.x, dir.z);
     if (code === "feint_quick_feather") {
       eng.burst(h, dir);
-      eng.diamond(h.x, h.z, angle);
+      eng.diamond(h);
     } else if (code === "feint_pincer") {
       eng.burst(h, dir, look.scale);
       eng.ring(h.x, h.z, SHOVE.r0, SHOVE.r1, SHOVE.dur, SHOVE.w, SHOVE.a);
@@ -200,8 +243,8 @@ export class Feathers {
         this.shoved.set(t, c.time);
         skid(eng.kit, h.x, h.z, angle, SHOVE.skid, SHOVE.skidA, SHOVE.skidDur);
         for (let i = 0; i < 8; i++) eng.spark(V(h.x, 0.15, h.z), V(dir.x, 0, dir.z).multiplyScalar(rand(4, 9)).add(V(rand(-1.5, 1.5), rand(0.5, 2), rand(-1.5, 1.5))), 0.3, 0.12, rand(0.25, 0.4));
-        eng.diamond(h.x, h.z, angle, 1.35, 1.2, 0.42);
-      } else eng.diamond(h.x, h.z, angle, 1.1);
+        eng.diamond(h, 1.35, 1.2, 0.42);
+      } else eng.diamond(h, 1.1);
     } else {
       eng.burst(h, dir, look.scale);
       eng.ring(h.x, h.z, LURE_RING.r0, LURE_RING.r1, LURE_RING.dur, LURE_RING.w, LURE_RING.a);
