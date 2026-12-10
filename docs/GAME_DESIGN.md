@@ -133,10 +133,12 @@ goes on while anyone of a team stands. The menu offers them in three ways ([ADR 
 
 The menu's play area, under the champion's kit: a status line (players online, searching, open rooms), the quick
 match plate (the format, the arenas the player accepts, the **Quick match** button; while it searches, the clock and
-Cancel in its place), and two doors under it, **Rooms** and **Practice**, each opening a sheet over the menu. The
+Cancel in its place), and two doors under it, **Rooms** and **Practice**, each opening a sheet over the menu (an
+arrow in the sheet's head leads back; Practice takes the bar's place, doors and all). The rooms' sheet is the list of
+open rooms, with the way in by a code and one button that makes a room, in a window of its own. The
 player's name is a field in the top bar, kept in the browser; the menu's choices (format, arenas, practice) are kept
-too. A room's lobby lists both teams side by side, the spectators under them, the host's settings, one main button
-(Take a seat, Start or Ready) and the room's chat. The champion is picked in the menu the whole time, also in a room
+too. A room's lobby says what the room plays (the host's controls; a line to read for the rest), then lists both
+teams side by side, the spectators under them, one main button (Take a seat, Start or Ready) and the room's chat. The champion is picked in the menu the whole time, also in a room
 and while searching.
 
 Bots come in three difficulties and play a champion drawn from the rest of the roster. Online matches run on an

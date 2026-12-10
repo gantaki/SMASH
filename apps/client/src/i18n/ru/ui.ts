@@ -500,6 +500,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
 
   // ui/Practice.tsx
   Practice: "Тренировка",
+  Back: "Назад",
   "You against a bot": "Вы против бота",
   "You and a bot ally against two bots": "Вы и бот-союзник против двух ботов",
   "You and two bot allies against three bots": "Вы и два бота-союзника против трёх ботов",
@@ -511,7 +512,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   Public: "Открытая",
   Spectators: "Зрители",
   "Nobody watching": "Никто не смотрит",
-  "Only the host changes the room": "Настройки комнаты меняет только хост",
+  "Seats taken": "Занято мест",
+  "{{name}} is the host and sets the room up": "{{name}} — хост и настраивает комнату",
   "Your team": "Ваша команда",
   "Team 1": "Команда 1",
   "Team 2": "Команда 2",
@@ -546,7 +548,13 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "{{count}} open": "открыто: {{count}}",
   "Server offline": "Сервер недоступен",
   "Hide full": "Скрыть полные",
-  "No open rooms yet: make the first one.": "Открытых комнат пока нет: создайте первую.",
+  "No open rooms yet": "Открытых комнат пока нет",
+  "Make the first one, or join a friend's room by its code.": "Создайте первую или войдите в комнату друга по её коду.",
+  "Join by code": "Войти по коду",
+  Show: "Показать",
+  "Any format": "Любой формат",
+  "Any opponent": "Любой соперник",
+  "{{taken}} of {{seats}} seats": "мест: {{taken}} из {{seats}}",
   "No room matches these filters.": "Под эти фильтры комнат нет.",
   "Host: {{name}}": "Хост: {{name}}",
   "vs bots": "против ботов",
@@ -556,9 +564,15 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Every seat is taken: you would watch": "Все места заняты: вы будете зрителем",
   "Room name": "Название комнаты",
   "Vs players": "Против игроков",
-  "Private: by code only": "Закрытая: только по коду",
+  "Private room": "Закрытая комната",
+  "Not in the list: friends come in by its code or its link": "Её нет в списке: друзья входят по коду или по ссылке",
   Create: "Создать",
   Code: "Код",
+
+  // ui/RichText.tsx (a status's popup)
+  Debuff: "Ослабление",
+  Buff: "Усиление",
+  Stance: "Стойка",
 
   // ui/menuParts.tsx
   Format: "Формат",

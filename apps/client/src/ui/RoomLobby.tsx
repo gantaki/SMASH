@@ -1,15 +1,18 @@
-// Inside a room on the game server (ADR 0058): the two teams' seats, the spectators, the host's settings, Ready (against
-// players) or the host's Start (against bots), and the room's chat. Whoever comes in watches until they take a free
-// seat; nobody shuffles the teams.
+// Inside a room on the game server (ADR 0058): what the room plays (the host's controls; for everyone else a line that
+// says it, not greyed controls), the two teams' seats, the spectators, Ready (against players) or the host's Start
+// (against bots), and the room's chat. Whoever comes in watches until they take a free seat; nobody shuffles the teams.
 
 import { useEffect, useRef, useState } from "react";
 import type { BotDifficulty } from "@smash/content";
 import { ROOM_SPECTATORS, createChatLimiter, freeTeamOf, sanitizeChatText, teamSeatsOf, CHAT_MAX_LENGTH, type Opponents, type RoomPlayer, type RoomState } from "@smash/protocol";
 import type { ServerLobby } from "../net/serverLobby.ts";
 import type { RoomError } from "../net/useOnlineRoom.ts";
+import { arenaName } from "../i18n/content.ts";
 import { t } from "../i18n/t.ts";
+import { ARENA_THUMBS } from "./art.ts";
 import type { ChatLine } from "./chatLog.ts";
-import { ArenaCard, ArenaChooser, DifficultyPips, PickFace, Seg, SizeSeg, Skull, difficultyLabels, pickColor, pickName } from "./menuParts.tsx";
+import { ArenaCard, ArenaChooser, DifficultyPips, PickFace, Seg, SizeSeg, Skull, difficultyLabels, pickColor, pickName, sizeLabel } from "./menuParts.tsx";
+import { BackButton } from "./Practice.tsx";
 import { roomTitle } from "./Rooms.tsx";
 
 export interface RoomLobbyProps {
@@ -44,12 +47,13 @@ export function RoomLobby({ lobby, room, error, chat, onSend, onReady, onLeave }
     <section className="sheet room-lobby" aria-label={roomTitle(room.name, hostName)}>
       <div className="sheet-head">
         <div className="row">
+          <BackButton label={t("Leave")} text onClick={onLeave} />
           <h2>{roomTitle(room.name, hostName)}</h2>
           <span className="chip gold code" title={t("Room code")}>
             {room.code}
           </span>
           <span className="chip">{room.visibility === "private" ? t("Private") : t("Public")}</span>
-          <span className="chip">
+          <span className="chip" title={t("Seats taken")}>
             {seated.length} / {seats}
           </span>
         </div>
@@ -57,15 +61,57 @@ export function RoomLobby({ lobby, room, error, chat, onSend, onReady, onLeave }
           <button className="ghost sm" onClick={copy}>
             {copied ? t("Copied") : t("Copy link")}
           </button>
-          <button className="ghost sm" onClick={onLeave}>
-            {t("Leave")}
-          </button>
         </div>
       </div>
 
       <div className="lobby-body">
         <div className="lobby-main">
           <div className="lobby-scroll">
+            {host ? (
+              <div className={bots ? "room-settings with-bots" : "room-settings"}>
+                <div className="field">
+                  <span>{t("Format")}</span>
+                  <SizeSeg value={room.format.size} onChange={(size) => lobby.configure({ format: { ...room.format, size } })} />
+                </div>
+                <div className="field">
+                  <span>{t("Against")}</span>
+                  <Seg<Opponents>
+                    value={room.format.vs}
+                    label={t("Against")}
+                    options={[
+                      { id: "players", label: t("Players") },
+                      { id: "bots", label: t("Bots") },
+                    ]}
+                    onChange={(vs) => lobby.configure({ format: { ...room.format, vs } })}
+                  />
+                </div>
+                {bots && (
+                  <div className="field">
+                    <span>{t("Bot difficulty")}</span>
+                    <DifficultyPips value={room.difficulty} onChange={(difficulty) => lobby.configure({ difficulty })} />
+                  </div>
+                )}
+                <div className="field">
+                  <span>{t("Arena")}</span>
+                  <ArenaCard arena={room.arena} onClick={() => setChoosing(true)} />
+                </div>
+              </div>
+            ) : (
+              // Not the host's: what the room plays as a line to read, never as controls that do not answer.
+              <div className="room-plays">
+                <span className="arena-thumb" style={{ backgroundImage: `url(${ARENA_THUMBS[room.arena]})` }} />
+                <span className="room-plays-text">
+                  <b>
+                    <span className="chip gold">{sizeLabel(room.format.size)}</span>
+                    <span className={bots ? "chip bots" : "chip"}>{bots ? t("vs bots") : t("vs players")}</span>
+                    {bots && <span className="chip">{difficultyLabels()[room.difficulty]}</span>}
+                    {arenaName(room.arena)}
+                  </b>
+                  <small>{t("{{name}} is the host and sets the room up", { name: hostName })}</small>
+                </span>
+              </div>
+            )}
+
             <div className={bots ? "teams vs-bots" : "teams"}>
               <TeamColumn room={room} team={0} myId={lobby.myId} onSit={() => lobby.sit(0)} />
               <div className="vs" aria-hidden="true">
@@ -91,36 +137,6 @@ export function RoomLobby({ lobby, room, error, chat, onSend, onReady, onLeave }
                   {t("Watch")}
                 </button>
               )}
-            </div>
-
-            <div className={bots ? "room-settings with-bots" : "room-settings"} title={host ? undefined : t("Only the host changes the room")}>
-              <label className="field">
-                <span>{t("Format")}</span>
-                <SizeSeg value={room.format.size} disabled={!host} onChange={(size) => lobby.configure({ format: { ...room.format, size } })} />
-              </label>
-              <label className="field">
-                <span>{t("Against")}</span>
-                <Seg<Opponents>
-                  value={room.format.vs}
-                  label={t("Against")}
-                  disabled={!host}
-                  options={[
-                    { id: "players", label: t("Players") },
-                    { id: "bots", label: t("Bots") },
-                  ]}
-                  onChange={(vs) => lobby.configure({ format: { ...room.format, vs } })}
-                />
-              </label>
-              {bots && (
-                <label className="field">
-                  <span>{t("Bot difficulty")}</span>
-                  <DifficultyPips value={room.difficulty} disabled={!host} onChange={(difficulty) => lobby.configure({ difficulty })} />
-                </label>
-              )}
-              <div className="field">
-                <span>{t("Arena")}</span>
-                <ArenaCard arena={room.arena} disabled={!host} onClick={() => setChoosing(true)} />
-              </div>
             </div>
 
           </div>
@@ -178,8 +194,8 @@ function SeatRow({ player, me, host, showReady }: { player: RoomPlayer; me: bool
       </span>
       <span className="seat-text">
         <b>
-          {player.name}
-          {tags && <small> · {tags}</small>}
+          <span>{player.name}</span>
+          {tags && <small>· {tags}</small>}
         </b>
         <span>{pickName(player.champion)}</span>
       </span>
