@@ -1,0 +1,317 @@
+{
+  "voice": "Elariel X - Epic Queen Ethereal",
+  "lines": {
+    "select_1": {
+      "text": "[warm, grand] The moon is rising.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 2.46,
+      "pitch": 142,
+      "heard": "The moon is rising."
+    },
+    "select_2": {
+      "text": "[serene, amused] Everything falls. I only choose where.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 5.49,
+      "pitch": 139,
+      "heard": "Everything falls. I only choose where."
+    },
+    "select_3": {
+      "text": "[grand, inviting] Come. Let the tide take you.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 3.74,
+      "pitch": 144,
+      "heard": "Come, let the tide take you."
+    },
+    "intro_1": {
+      "text": "[low, serene] Let us see which way you fall.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 2.51,
+      "pitch": 145,
+      "heard": "Let us see which way you fall."
+    },
+    "intro_2": {
+      "text": "[warm, ironic] Feel that? The floor is tilting.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 4.36,
+      "pitch": 143,
+      "heard": "Feel that? The floor is tilting."
+    },
+    "intro_3": {
+      "text": "[amused, unhurried] Light on your feet, I hope. You will be.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 4.52,
+      "pitch": 139,
+      "heard": "Light on your feet, I hope. You will be."
+    },
+    "ultimate_1": {
+      "text": "[short, thundering, commanding cry] KNEEL!!!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "tempo": 1.15,
+      "seconds": 1.04,
+      "pitch": 205,
+      "heard": "Kneel."
+    },
+    "ultimate_2": {
+      "text": "[short, full-voiced, furious cry] COME TO ME!!!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "tempo": 1.15,
+      "seconds": 1.28,
+      "pitch": 198,
+      "heard": "Come to me."
+    },
+    "ultimate_3": {
+      "text": "[short cry, grand fury] FALL!!!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "tempo": 1.15,
+      "seconds": 1.1,
+      "pitch": 216,
+      "heard": "Fall."
+    },
+    "energyFull_1": {
+      "text": "[pleased, low] The moon is full.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 2.12,
+      "pitch": 143,
+      "heard": "The moon is full."
+    },
+    "energyFull_2": {
+      "text": "[serene, ominous] Tonight, everything falls.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 3.24,
+      "pitch": 138,
+      "heard": "Tonight, everything falls."
+    },
+    "energyFull_3": {
+      "text": "[amused, unhurried] Feel that pull? That is me.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 3.89,
+      "pitch": 137,
+      "heard": "Feel that pull? That is me."
+    },
+    "kill_1": {
+      "text": "[serene, satisfied] Out with the tide.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 1.85,
+      "pitch": 145,
+      "heard": "out with the tide."
+    },
+    "kill_2": {
+      "text": "[dry, amused] As all things fall.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 2.14,
+      "pitch": 142,
+      "heard": "As all things fall."
+    },
+    "kill_3": {
+      "text": "[low, final] Gravity always wins.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 2.69,
+      "pitch": 140,
+      "heard": "Gravity always wins."
+    },
+    "death_1": {
+      "text": "[soft, wistful, fading] Even the moon... sets...",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 4.1,
+      "pitch": 162,
+      "heard": "Even the moon sets."
+    },
+    "death_2": {
+      "text": "[low, wry, fading] Well. That fell... badly...",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 5.22,
+      "pitch": 140,
+      "heard": "Well, that fell badly."
+    },
+    "death_3": {
+      "text": "[breathless, fading] So heavy... suddenly...",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 3.08,
+      "pitch": 134,
+      "heard": "So heavy suddenly."
+    },
+    "victory_1": {
+      "text": "[warm, amused] Everything falls eventually. You simply fell first.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 5.62,
+      "pitch": 140,
+      "heard": "Everything falls eventually. You simply fell first."
+    },
+    "victory_2": {
+      "text": "[serene, satisfied] The tide went my way. It always does.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 4.94,
+      "pitch": 138,
+      "heard": "The tide went my way. It always does."
+    },
+    "victory_3": {
+      "text": "[grand, content] The sea is calm again.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 2.66,
+      "pitch": 139,
+      "heard": "The sea is calm again."
+    },
+    "slam_1": {
+      "text": "[dry, amused] Down you go.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 1.44,
+      "pitch": 195,
+      "heard": "Down you go."
+    },
+    "slam_2": {
+      "text": "[ironic] Hard landing.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 1.49,
+      "pitch": 131,
+      "heard": "Hard landing."
+    },
+    "slam_3": {
+      "text": "[serene] The wall caught you.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 1.65,
+      "pitch": 150,
+      "heard": "The wall caught you."
+    },
+    "companion_1": {
+      "text": "[sharp, low command] Rise!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "tempo": 1.2,
+      "seconds": 0.91,
+      "pitch": 132,
+      "heard": "rise."
+    },
+    "companion_2": {
+      "text": "[crisp, low command] Pull them in!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "tempo": 1.2,
+      "seconds": 1.2,
+      "pitch": 150,
+      "heard": "Pull them in."
+    },
+    "companion_3": {
+      "text": "[sharp command] Now, pull!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "tempo": 1.2,
+      "seconds": 1.12,
+      "pitch": 152,
+      "heard": "Now pull."
+    },
+    "lowHealth_1": {
+      "text": "[low, serene, defiant] The tide always comes back.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 3.13,
+      "pitch": 140,
+      "heard": "The tide always comes back."
+    },
+    "lowHealth_2": {
+      "text": "[low, dry] Waning is not the same as gone.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 3.27,
+      "pitch": 131,
+      "heard": "Waning is not the same as gone."
+    },
+    "lowHealth_3": {
+      "text": "[low, defiant] I have moved heavier things than you.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 3.03,
+      "pitch": 130,
+      "heard": "I have moved heavier things than you."
+    },
+    "signature_1": {
+      "text": "[low, amused] Tide takes you.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 1.52,
+      "pitch": 145,
+      "heard": "tide takes you."
+    },
+    "signature_2": {
+      "text": "[serene] Swept away.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 1.33,
+      "pitch": 154,
+      "heard": "Swept away."
+    },
+    "signature_3": {
+      "text": "[dry] Mind the current.",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 1.54,
+      "pitch": 147,
+      "heard": "Mind the current."
+    },
+    "hurt_1": {
+      "text": "[low, pained gasp] Ah!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 0.55,
+      "pitch": 356
+    },
+    "hurt_2": {
+      "text": "[low, pained hiss] Sss!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 0.91,
+      "pitch": 0
+    },
+    "hurt_3": {
+      "text": "[low, winded] Hnn!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 0.86,
+      "pitch": 145
+    },
+    "effort_1": {
+      "text": "[low, sharp exhale] Haa!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 0.91,
+      "pitch": 271
+    },
+    "effort_2": {
+      "text": "[low, firm push] Hhah!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 0.57,
+      "pitch": 170
+    },
+    "effort_3": {
+      "text": "[low, short effort] Hm!",
+      "voiceId": "ksryVoNAGZT8GxWCTiVm",
+      "model": "eleven_v3",
+      "seconds": 0.39,
+      "pitch": 258
+    }
+  }
+}

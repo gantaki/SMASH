@@ -75,3 +75,6 @@ strip, dragged back for Undertow (`Ebb.ts`); a wall of tide rushing out and a do
 (`Repulse.ts`); a small moon in her hand and a pool of moonlight, its streaks drifting outward, where the circle closes (`Moonring.ts`); a half-lit moon
 with tide flowing inward over the floor (`Moon.ts`); a spiral, a wall of tide closing in and a column of light for the
 Collapse (`Collapse.ts`).
+
+Voiceover: a sonorous tide priestess, slow and grand with a dry irony, who cries out only her Collapse; in the voice
+Elariel X (`audio/voice/packs/lune.ts`; [`assets/voice/README.md`](../../assets/voice/README.md)).
