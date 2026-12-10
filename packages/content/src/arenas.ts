@@ -144,20 +144,30 @@ const classic: ArenaLayout = {
 
 const DEG = Math.PI / 180;
 
-/** The Forge: a regular hexagon, this far from the centre to each side (flat sides north and south, corners east and west). */
-const FORGE_APOTHEM = 18;
+/**
+ * The Forge: a regular hexagon, this far from the centre to each side (flat sides north and south, corners east and
+ * west): the floor of the Stone Arena, a third more than the 18 m it had. The middle is where it was; the room was
+ * made by running the troughs further out, so the fire grew with the floor.
+ */
+const FORGE_APOTHEM = 21;
+/** Where the teams start: six and a half metres in from the wall, as on the Stone Arena. */
+const FORGE_SPAWN = 14.5;
 /** Its four troughs run out from the dais like spokes, this many degrees either side of the east-west axis. */
 const FORGE_SPOKE = 30;
-/** A trough runs the length of its anvil wall: there is room to walk between its near end and the dais. */
-const FORGE_TROUGH = [6.3, 10.9] as const;
+/** A trough begins two metres outside the dais (there is room to walk between them) and runs 7 m out. */
+const FORGE_TROUGH = [6.3, 13.3] as const;
 /** The pillar at the end of each trough, and the shard behind it. */
-const FORGE_PILLAR = 12.6;
-const FORGE_SHARD = 14.6;
+const FORGE_PILLAR = 15;
+const FORGE_SHARD = 17.4;
 /**
  * An anvil wall runs along each trough, this far to one side of it (the same side all round, a pinwheel) and centred
  * this far out: a body shoved across the trough into it is stunned with its feet on the trough's edge.
  */
-const FORGE_ANVIL = { offset: 1.4, out: 8.6, halfWidth: 2.2 } as const;
+const FORGE_ANVIL = { offset: 1.4, out: 9.8, halfWidth: 2.8 } as const;
+/** A spiked wall deep in each flank pocket, this far out toward its corner. */
+const FORGE_SPIKES = { x: 18, halfWidth: 1.8, halfDepth: 0.4 } as const;
+/** One spiked barrier before each spawn, across the straight way to the orb: low (shots pass over), and a slam. */
+const FORGE_BARRIER = { z: 9.6, halfWidth: 2, halfDepth: 0.4 } as const;
 /** The two pairs of troughs erupt in turn: half the cycle apart. */
 const FORGE_FIRST = 2;
 const FORGE_TURN = (rules.rifts.cycle.dormant + rules.rifts.cycle.warn + rules.rifts.cycle.erupt) / 2;
@@ -191,18 +201,24 @@ const pillar = (deg: number, flip: boolean): ObstacleDef => {
  * side all the way round, stands an anvil wall: a body shoved across the fire into it is stunned on the trough's
  * edge. Nothing here is where the Stone Arena has it: no ring, no wall across a diagonal, no round rim.
  *
- *   - Hexagon, 18 m to each side (ADR 0018), flat sides behind the spawns, a corner on each flank.
- *   - Troughs: 30° either side of the east-west axis, from 6.3 m to 10.9 m out, straight, a metre of fire wide. Opposite ones erupt together, the
- *     two pairs in turn. The ways to the orb straight from a spawn and straight from a flank are clear.
+ *   - Hexagon, 21 m to each side (ADR 0018), flat sides behind the spawns, a corner on each flank; the teams start
+ *     14.5 m out.
+ *   - Troughs: 30° either side of the east-west axis, from 6.3 m to 13.3 m out, straight, a metre of fire wide. Opposite ones erupt together, the
+ *     two pairs in turn. The ways to the orb straight from a spawn and straight from a flank are clear of fire.
  *   - Four anvil walls (concrete: cover and the fog of war), one along each trough, a pinwheel.
  *   - A furnace pillar closes each trough's outer end; a shard lies behind it, against the wall.
- *   - A spiked wall deep in each flank pocket; a chevron of two low wood barriers before each spawn; two crates.
+ *   - A spiked wall deep in each flank pocket, and one before each spawn, across the straight way to the orb; two
+ *     crates.
  *   - Four powder barrels: one in each flank pocket, one by the outer end of a trough on each wide side.
  */
 const forge: ArenaLayout = {
   name: "The Forge",
-  description: "A six-sided foundry. Troughs of fire run out from the orb like spokes and erupt in turn; an anvil wall stands along each one, spikes wait in the pockets on the flanks.",
+  description: "A six-sided foundry. Troughs of fire run out from the orb like spokes and erupt in turn; an anvil wall stands along each one, spikes wait on the flanks and before each spawn.",
   shape: { kind: "polygon", sides: 6, apothem: FORGE_APOTHEM },
+  spawns: [
+    { x: 0, z: FORGE_SPAWN },
+    { x: 0, z: -FORGE_SPAWN },
+  ],
   orbDais: 4.2,
   surfaces: [],
   obstacles: [
@@ -214,19 +230,17 @@ const forge: ArenaLayout = {
     pillar(NE, true),
     pillar(SE, false),
     pillar(SE, true),
-    { kind: "spikes", x: 15, z: 0, halfWidth: 1.8, halfDepth: 0.4, rotDeg: 90 },
-    { kind: "spikes", x: -15, z: 0, halfWidth: 1.8, halfDepth: 0.4, rotDeg: 90 },
-    // A chevron before each spawn, open in the middle: the straight way to the orb is not walled off.
-    { kind: "wood", x: 2.7, z: 8.4, halfWidth: 1.5, halfDepth: 0.35, rotDeg: -20, hp: 60 },
-    { kind: "wood", x: -2.7, z: -8.4, halfWidth: 1.5, halfDepth: 0.35, rotDeg: -20, hp: 60 },
-    { kind: "wood", x: -2.7, z: 8.4, halfWidth: 1.5, halfDepth: 0.35, rotDeg: 20, hp: 60 },
-    { kind: "wood", x: 2.7, z: -8.4, halfWidth: 1.5, halfDepth: 0.35, rotDeg: 20, hp: 60 },
-    { kind: "crate", x: 12, z: 2.6, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -12, z: -2.6, radius: 0.75, hp: 40 },
+    { kind: "spikes", x: FORGE_SPIKES.x, z: 0, halfWidth: FORGE_SPIKES.halfWidth, halfDepth: FORGE_SPIKES.halfDepth, rotDeg: 90 },
+    { kind: "spikes", x: -FORGE_SPIKES.x, z: 0, halfWidth: FORGE_SPIKES.halfWidth, halfDepth: FORGE_SPIKES.halfDepth, rotDeg: 90 },
+    // One before each spawn: it does not break, a shove into it is a slam on spikes, and the way to the orb is round it.
+    { kind: "spikes", x: 0, z: FORGE_BARRIER.z, halfWidth: FORGE_BARRIER.halfWidth, halfDepth: FORGE_BARRIER.halfDepth, rotDeg: 0 },
+    { kind: "spikes", x: 0, z: -FORGE_BARRIER.z, halfWidth: FORGE_BARRIER.halfWidth, halfDepth: FORGE_BARRIER.halfDepth, rotDeg: 0 },
+    { kind: "crate", x: 13.5, z: 2.8, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -13.5, z: -2.8, radius: 0.75, hp: 40 },
     // Powder barrels: one in each flank pocket, across the way to the spikes from its crate; one by the outer end of
     // each trough on the wide side, a blast away from the fire.
-    ...barrels(12, -2.6),
-    ...barrels(-9.6, 9),
+    ...barrels(13.5, -2.8),
+    ...barrels(-11, 10.6),
   ],
   portals: [],
   pads: [],
@@ -315,53 +329,86 @@ const frost: ArenaLayout = {
   ],
 };
 
-/** The Mill Quay: half its length (east to west, the courts behind the gates included) and half its width from the far bank to the near one. */
-const QUAY_HALF = { length: 30, width: 11.5 } as const;
-/** The quay itself is this far across, half of it either side of the middle; a canal runs along each side of it. */
-const QUAY_STREET = 6.5;
-/** The round mill yard in the middle bulges into both canals and leaves two and a half meters of water past it. */
-const QUAY_YARD = 9;
 /**
- * Two guardians: statues on the street's line at the yard's edge, one between each gate and the dais (stone: solid,
- * and they cut sight).
+ * The Mill Quay: half its length (east to west, the courts at its two ends included) and half its width from the far
+ * houses to the near wall. Under 18 m: the mechanics lab stands only on an arena that wide to its nearest wall.
  */
-const QUAY_GUARDIAN = { x: 8, radius: 1.5 } as const;
+const QUAY_HALF = { length: 30, width: 17.5 } as const;
+/** The quay itself is this far across, half of it either side of the middle (17 m); a canal runs along each side of it. */
+const QUAY_STREET = 8.5;
+/** A canal is this wide; past it, against the houses on one side and the low wall on the other, lies a bank 3 m wide. */
+const QUAY_CANAL = 6;
+/** Where a far bank's shards and its jump pad lie: a step from the water's edge, clear of the wall behind. */
+const QUAY_BANK = QUAY_STREET + QUAY_CANAL + 1.2;
+/** The round mill yard in the middle bulges into both canals and leaves three and a half meters of water past it. */
+const QUAY_YARD = 11;
+/**
+ * Two guardians: statues on the street's line at the yard's edge, one between each court and the dais (stone: solid,
+ * and they cut sight), a hedge against each on either side (3 m, its end tucked `tuck` m into the statue's round):
+ * a whole line across the middle of the street that cuts sight and the walk, never the fire.
+ */
+const QUAY_GUARDIAN = { x: 10, radius: 1.5, hedge: { halfWidth: 1.5, halfDepth: 0.5 }, tuck: 0.1 } as const;
 /**
  * A wall across half the street on each side of the yard, from the bank to a metre short of the middle: the far half
- * on the west side, the near half on the east. A market stall leans on its yard side; a health and an energy shard
- * lie behind it, on its gate side.
+ * on the west side, the near half on the east.
  */
-const QUAY_WALL = { x: 13, halfLength: 2.75, halfThickness: 0.45, stall: 0.85, shards: 2.2 } as const;
+const QUAY_WALL = { x: 15.5, halfLength: 3.75, halfThickness: 0.45 } as const;
 /**
- * A town gate stands across the street this far from the middle: a wall from bank to bank and over both canals, this
- * thick, with a gateway this wide in the middle of it. Its doors are drawn (they open as the fight starts) and are
- * not in the rules: nobody moves before then.
+ * Two market stalls along the banks, a walk's width in from the water (`z`), `x` m out: one in each of the two
+ * quarters of the street that no wall stands in. Point-symmetric (neither team is favoured), not a mirror image.
  */
-const QUAY_GATE = { x: 22, halfThickness: 0.7, halfOpening: 3 } as const;
-/** Behind each gate is a dead-end court, as wide as the street, where a team starts. */
+const QUAY_STALL = { x: 16.5, z: 6.3, halfWidth: 2 } as const;
+/**
+ * The canals and the far banks end this far from the middle, at the buildings; the street runs on between them, as
+ * wide as it was, into a dead-end court where a team starts. Nothing stands across it: no gate, no narrowing.
+ */
+const QUAY_COURT = 21.5;
 const QUAY_SPAWN = 26.5;
+/** On each far bank: a health shard `health` m toward one end, an energy shard `energy` m toward the other. */
+const QUAY_SHARD = { health: 16, energy: 12 } as const;
+/**
+ * A jump pad on each far bank, `x` m along it on the side of its health shard: it throws whoever steps on it over
+ * the canal onto the dais, to `land`, beside where the orb stands, so its landing's blow reaches the orb.
+ */
+const QUAY_PAD = { x: 7, radius: 1, land: { x: 0.5, z: 1.8 }, airTime: 0.8 } as const;
 
 const canal = (z: number, flowDeg: number): ArenaLayout["surfaces"][number] => {
-  const halfDepth = (QUAY_HALF.width - QUAY_STREET) / 2;
-  // From gate to gate: the courts behind the gates are dry.
-  return { surface: "canal", shape: "rect", x: 0, z: z * (QUAY_STREET + halfDepth), halfWidth: QUAY_GATE.x - QUAY_GATE.halfThickness, halfDepth, rotDeg: 0, flowDeg };
+  const halfDepth = QUAY_CANAL / 2;
+  // From court to court: the courts are dry.
+  return { surface: "canal", shape: "rect", x: 0, z: z * (QUAY_STREET + halfDepth), halfWidth: QUAY_COURT, halfDepth, rotDeg: 0, flowDeg };
 };
-/** The gate's wall on one side of its gateway: from the gateway's edge to the arena's side. */
-const gateWall = (sx: number, sz: number): ObstacleDef => {
-  const halfWidth = (QUAY_HALF.width - QUAY_GATE.halfOpening) / 2;
-  return { kind: "concrete", x: sx * QUAY_GATE.x, z: sz * (QUAY_GATE.halfOpening + halfWidth), halfWidth, halfDepth: QUAY_GATE.halfThickness, rotDeg: 90 };
-};
-/** The buildings that close a court in at its sides: everything behind a gate that is not street. */
+/** The buildings that close a court in at its sides, and the canals and far banks at their ends: everything past the street's end that is not street. */
 const courtBlock = (sx: number, sz: number): ObstacleDef => {
-  const from = QUAY_GATE.x + QUAY_GATE.halfThickness;
-  const halfWidth = (QUAY_HALF.length - from) / 2;
+  const halfWidth = (QUAY_HALF.length - QUAY_COURT) / 2;
   const halfDepth = (QUAY_HALF.width - QUAY_STREET) / 2;
-  return { kind: "concrete", x: sx * (from + halfWidth), z: sz * (QUAY_STREET + halfDepth), halfWidth, halfDepth, rotDeg: 0 };
+  return { kind: "concrete", x: sx * (QUAY_COURT + halfWidth), z: sz * (QUAY_STREET + halfDepth), halfWidth, halfDepth, rotDeg: 0 };
 };
 /** Where a street wall's middle lies across the street: it runs from the bank inward. */
 const QUAY_WALL_Z = QUAY_STREET - QUAY_WALL.halfLength;
 /** The wall on the west side (`sx` -1) stands on the far half of the street, the one on the east on the near half. */
 const streetWall = (sx: number): ObstacleDef => ({ kind: "concrete", x: sx * QUAY_WALL.x, z: sx * QUAY_WALL_Z, halfWidth: QUAY_WALL.halfLength, halfDepth: QUAY_WALL.halfThickness, rotDeg: 90 });
+/** A hedge of a guardian's line: beside the (sx) guardian, on its (sz) side, running across the street against it. */
+const guardianHedge = (sx: number, sz: number): ObstacleDef => ({
+  kind: "hedge",
+  x: sx * QUAY_GUARDIAN.x,
+  z: sz * (QUAY_GUARDIAN.radius + QUAY_GUARDIAN.hedge.halfWidth - QUAY_GUARDIAN.tuck),
+  halfWidth: QUAY_GUARDIAN.hedge.halfWidth,
+  halfDepth: QUAY_GUARDIAN.hedge.halfDepth,
+  rotDeg: 90,
+});
+/** A market stall along the bank at (x, z) and its image across the centre: its counter runs with the current. */
+const stalls = (x: number, z: number, halfWidth: number): ObstacleDef[] => [
+  { kind: "wood", x, z, halfWidth, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+  { kind: "wood", x: -x, z: -z, halfWidth, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+];
+/** The jump pad on the far (`s` -1) or the near (`s` 1) bank, and where it lands: each is the other's image across the centre. */
+const quayPad = (s: number): JumpPadDef => ({
+  x: s * QUAY_PAD.x,
+  z: s * QUAY_BANK,
+  radius: QUAY_PAD.radius,
+  to: { x: s * QUAY_PAD.land.x, z: s * QUAY_PAD.land.z },
+  airTime: QUAY_PAD.airTime,
+});
 const corners = <T>(make: (sx: number, sz: number) => T): T[] => [make(1, 1), make(-1, -1), make(1, -1), make(-1, 1)];
 const crates = (x: number, z: number): ObstacleDef[] => [
   { kind: "crate", x, z, radius: 0.75, hp: 40 },
@@ -371,26 +418,32 @@ const crates = (x: number, z: number): ObstacleDef[] => [
 /**
  * The Mill Quay. One signature mechanic: **the canals carry.** A street in the old quarter of a town: a stone quay
  * between two canals that run opposite ways. The water is knee-deep: whoever is shoved or walks into a canal is
- * carried along the quay, toward the enemy's end in one canal and toward their own in the other. The teams start in
- * dead-end courts behind the town gates at the two ends of the street, and come out through them.
+ * carried along the quay, toward the enemy's end in one canal and toward their own in the other. Past each canal
+ * lies a narrow bank: the shards are there, and a jump pad that throws back over the water onto the orb. The teams
+ * start in dead-end courts at the two ends of the street, which runs into them as wide as it is.
  *
- *   - A rectangle, 60 m long and 23 m across (ADR 0025). The quay is the middle 13 m, a canal 5 m wide each side of
- *     it, from gate to gate (44 m).
+ *   - A rectangle, 60 m long and 35 m across (ADR 0025). The quay is the middle 17 m, a canal 6 m wide each side of
+ *     it and a bank 3 m wide past each canal, from court to court (43 m).
  *   - The far canal runs east, the near one west, 2.5 m/s: each team has a canal that takes it to the middle and on
  *     to the enemy, and one that brings the enemy to it. Water also slows by 15%, shortens a shove and puts fire out.
- *   - A round mill yard in the middle (9 m) with the dais (4 m): the current washes up against it, and squeezes past
- *     it through two and a half meters of water.
- *   - Two guardians stand on the street's line at the yard's edge (statues: stone), and a wall crosses half the
- *     street 13 m out on each side, the far half on the west and the near half on the east: no straight shot runs
- *     from gate to gate. A market stall leans on each wall's yard side; a health and an energy shard lie behind it.
- *   - A gate at each end: a wall across street and canals (concrete: it cuts sight) with a gateway 6 m wide. Behind
- *     it a court 7 m deep, closed in by buildings: the spawn, and a dead end.
- *   - Ten crates on the street; the canals carry the ones that end up in them.
- *   - Four powder barrels: one behind each street wall, by its shards; one on the yard's rim over each canal.
+ *   - A round mill yard in the middle (11 m) with the dais (4 m): the current washes up against it, and squeezes past
+ *     it through three and a half meters of water.
+ *   - Two guardians stand on the street's line at the yard's edge (statues: stone), a hedge against each on either
+ *     side (a line 8.8 m long: it hides and slams, shots go through its hedges), and a wall crosses half the street
+ *     15.5 m out on each side, the far half on the west and the near half on the east: no straight shot runs from
+ *     court to court.
+ *   - Two market stalls stand along the banks, their counters running with the current, one in each quarter of the
+ *     street that no wall stands in.
+ *   - On each far bank: a health shard toward one end, an energy shard toward the other, and a jump pad that throws
+ *     over the canal onto the dais, beside the orb.
+ *   - A court at each end, 8.5 m deep and as wide as the street, closed in by buildings: the spawn, and a dead end.
+ *     No gate stands before it and nothing juts into the way out of it.
+ *   - Six crates on the street; the canals carry the ones that end up in them.
+ *   - Four powder barrels: one behind each street wall, on its court side; one on the yard's rim over each canal.
  */
 const quay: ArenaLayout = {
   name: "Mill Quay",
-  description: "A street between two canals that run opposite ways. The water is knee-deep and carries whoever is in it along the quay. Two walls and two stone guardians break the line from gate to gate.",
+  description: "A street between two canals that run opposite ways. The water is knee-deep and carries whoever is in it. Past each canal lies a narrow bank: shards, and a jump pad that throws onto the orb.",
   shape: { kind: "rect", halfWidth: QUAY_HALF.length, halfDepth: QUAY_HALF.width },
   spawns: [
     { x: -QUAY_SPAWN, z: 0 },
@@ -405,33 +458,33 @@ const quay: ArenaLayout = {
     { surface: "stone", shape: "circle", x: 0, z: 0, radius: QUAY_YARD },
   ],
   obstacles: [
-    ...corners(gateWall),
     ...corners(courtBlock),
     { kind: "stone", x: -QUAY_GUARDIAN.x, z: 0, radius: QUAY_GUARDIAN.radius },
     { kind: "stone", x: QUAY_GUARDIAN.x, z: 0, radius: QUAY_GUARDIAN.radius },
+    ...corners(guardianHedge),
     streetWall(-1),
     streetWall(1),
-    { kind: "wood", x: -(QUAY_WALL.x - QUAY_WALL.stall), z: -QUAY_WALL_Z, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
-    { kind: "wood", x: QUAY_WALL.x - QUAY_WALL.stall, z: QUAY_WALL_Z, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
-    ...crates(-9.6, 4.8),
-    ...crates(-4.6, -7),
-    ...crates(-19.2, 4.4),
-    ...crates(-16.4, 1.6),
-    ...crates(-5.8, 4.2),
-    // Powder barrels: one on the gate side of each pair of shards (clear of the gate's open door), its blast throws
-    // whoever takes them into the wall; one on the yard's rim over each canal, the water past it.
-    ...barrels(-16.8, -4.4),
-    ...barrels(-3, 7.5),
+    // The far-west and near-east quarters have a wall; a stall stands in each of the other two.
+    ...stalls(QUAY_STALL.x, -QUAY_STALL.z, QUAY_STALL.halfWidth),
+    // Two on the yard each side of the dais, one beside each stall.
+    ...crates(-5.4, -8.6),
+    ...crates(-12.6, 6.6),
+    ...crates(-6.6, 5.6),
+    // Powder barrels: one behind each street wall, on its court side, its blast throws whoever stands there into the
+    // wall; one on the yard's rim over each canal, the water past it.
+    ...barrels(-18.6, -5.6),
+    ...barrels(-3.6, 9.6),
   ],
   portals: [],
-  pads: [],
+  pads: [quayPad(-1), quayPad(1)],
   rifts: [],
-  // Behind each wall, on its gate side: health nearer the bank, energy nearer the middle of the street.
+  // On the far banks: on the far one health toward the west end and energy toward the east, on the near one the
+  // other way round, so each team has one of each on its own half, across a canal.
   shards: [
-    { kind: "health", x: -(QUAY_WALL.x + QUAY_WALL.shards), z: -(QUAY_WALL_Z + 1.3) },
-    { kind: "health", x: QUAY_WALL.x + QUAY_WALL.shards, z: QUAY_WALL_Z + 1.3 },
-    { kind: "energy", x: -(QUAY_WALL.x + QUAY_WALL.shards), z: -(QUAY_WALL_Z - 1.3) },
-    { kind: "energy", x: QUAY_WALL.x + QUAY_WALL.shards, z: QUAY_WALL_Z - 1.3 },
+    { kind: "health", x: -QUAY_SHARD.health, z: -QUAY_BANK },
+    { kind: "health", x: QUAY_SHARD.health, z: QUAY_BANK },
+    { kind: "energy", x: QUAY_SHARD.energy, z: -QUAY_BANK },
+    { kind: "energy", x: -QUAY_SHARD.energy, z: QUAY_BANK },
   ],
 };
 

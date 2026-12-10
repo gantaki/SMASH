@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { arena, playableChampions, rules, type ArenaShape, type SurfaceKind } from "@smash/content";
 import { arenaOf, arenaOutline, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
 import { arenaArtUrl, hash, lookOf, type ArenaArtId, type ArenaLook } from "./arenaLook.ts";
+import { trackLoad } from "./loadTracker.ts";
 import { G, TAU, basic, canvasTexture, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 import { clockRadius, runeBand } from "./OrbClock.ts";
@@ -304,11 +305,18 @@ function paintBase(g: CanvasRenderingContext2D, S: number, reach: number): void 
 
 const pavings = new Map<ArenaArtId, HTMLImageElement>();
 
-/** The painting of a look's paving; `ready` is called when it has loaded (at once if it already has). */
+/**
+ * The painting of a look's paving; `ready` is called when it has loaded (at once if it already has). Its load is
+ * counted (loadTracker.ts): the loading screen before a fight waits for it, so the floor is not repainted and its
+ * texture not uploaded again in the middle of the fight.
+ */
 function pavingImage(id: ArenaArtId, ready: () => void): HTMLImageElement {
   let img = pavings.get(id);
   if (!img) {
     img = new Image();
+    const over = trackLoad(arenaArtUrl(id));
+    img.addEventListener("load", over, { once: true });
+    img.addEventListener("error", over, { once: true });
     img.src = arenaArtUrl(id);
     pavings.set(id, img);
   }

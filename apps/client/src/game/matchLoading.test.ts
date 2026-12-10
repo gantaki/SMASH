@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { championOfSlot, createMatch } from "@smash/sim";
-import { MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, MATCH_PORTRAIT_WAIT_S, PEER_LOAD_WAIT_S, lineupFor, lineupOfSlots, matchLoadProgress, offlinePlayers } from "./matchLoading.ts";
+import { MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, MATCH_PORTRAIT_WAIT_S, PEER_LOAD_WAIT_S, lineupFor, lineupOfSlots, matchLoadProgress, offlinePlayers, roomPicks } from "./matchLoading.ts";
 
 describe("match loading screen", () => {
   it("shows the viewer's side first, the viewer first on it", () => {
@@ -41,5 +41,18 @@ describe("match loading screen", () => {
     expect(MATCH_LOAD_MAX_S).toBeLessThanOrEqual(30);
     // The portraits hold the build only a moment: they are what the screen shows, not what the fight needs.
     expect(MATCH_PORTRAIT_WAIT_S).toBeLessThan(MATCH_LOAD_MIN_S);
+  });
+
+  it("knows a room's line-up before its match: the seated players' picks, each once, without the random ones", () => {
+    const players = [
+      { team: 0 as const, champion: "pyra" },
+      { team: 1 as const, champion: "grakk" },
+      { team: 0 as const, champion: "random" },
+      { team: 1 as const, champion: "pyra" },
+      // A spectator's pick is not in the match.
+      { team: null, champion: "cairn" },
+    ];
+    expect(roomPicks(players)).toEqual(["pyra", "grakk"]);
+    expect(roomPicks([])).toEqual([]);
   });
 });

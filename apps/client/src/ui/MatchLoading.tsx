@@ -3,13 +3,14 @@ import { getChampion } from "@smash/content";
 import { MATCH_LOAD_FADE_S, matchLoadProgress, type Lineup } from "../game/matchLoading.ts";
 import { championRole } from "../i18n/content.ts";
 import { t } from "../i18n/t.ts";
-import { PORTRAITS } from "./art.ts";
+import { PORTRAITS_SMALL } from "./art.ts";
 import { loadingTips } from "./loading.ts";
 import { RichText } from "./RichText.tsx";
 
 function Fighter({ id, side }: { id: string; side: "ally" | "foe" }) {
   const def = getChampion(id);
-  const portrait = PORTRAITS[id];
+  // The small cutout: the frame is small, and every champion's is in since the title screen (ui/loading.ts).
+  const portrait = PORTRAITS_SMALL[id];
   return (
     <figure className={`ml-fighter ${side}`}>
       <div className="ml-art">{portrait ? <img src={portrait} alt="" draggable={false} /> : <span aria-hidden="true">{def.name.slice(0, 1)}</span>}</div>

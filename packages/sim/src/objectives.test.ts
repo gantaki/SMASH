@@ -390,6 +390,11 @@ describe("wood", () => {
 
   it("a wooden barrier takes every hit that lands on it and is gone for the round when its health runs out", () => {
     for (const id of ARENA_IDS) {
+      // The Forge has none: what stands before its spawns is spiked iron, which does not break.
+      if (!arenas[id].obstacles.some((o) => o.kind === "wood")) {
+        expect(id).toBe("forge");
+        continue;
+      }
       const s = scene(2, id);
       const [a, b] = s.units as [ChampionUnit, ChampionUnit];
       const wood = barrier(s);

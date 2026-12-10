@@ -41,7 +41,7 @@ import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
 import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
-import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, releaseOwned, rgb, type RGB } from "./gfx.ts";
+import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, releaseOwned, rgb, texturesOf, type RGB } from "./gfx.ts";
 import { setInkAmbient, setInkViewport, setStageTone } from "./toon.ts";
 import { resetZone, setVoid, voidIsOn } from "./zone.ts";
 import { Hazards } from "./Hazards.ts";
@@ -60,7 +60,7 @@ import { ReachPreview } from "./ReachPreview.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, fainterLook, type Pose, type VeilLook } from "./Units.ts";
 import { anchorLine } from "./anchorLay.ts";
-import { characterModelStatus, loadCharacters, preloadMatchCharacters } from "./characters.ts";
+import { characterModelStatus, loadCharacters, preloadMatchCharacters, propModel, propsOf } from "./characters.ts";
 import { loadsSettled } from "./loadTracker.ts";
 import { settings } from "../../settings/settings.ts";
 import { lookOf, type ArenaLook } from "./arenaLook.ts";
@@ -382,6 +382,7 @@ export class GameView {
         if (view) this.upgradePlaceholder(u, view);
       }
       this.warmCompanions();
+      this.warmProps();
     });
 
     const rr = new THREE.Mesh(G.ring, basic(ALLY, 0.85));
@@ -570,6 +571,26 @@ export class GameView {
       if (!effigyAbilityOf(u.champion)) continue;
       const doll = new CompanionView(stub, u.team === this.viewerTeam, false, this.particles, EFFIGY);
       this.warmAside(doll.root, "[effigy warm-up]", () => doll.dispose());
+    }
+  }
+
+  /**
+   * Each champion's props (a thrown weapon drawn as the one in hand: Grakk's axe, Rosmar's harpoon), which the scene
+   * holds only while one flies: their pictures are uploaded and their programs compiled now, not on the first throw
+   * of the fight (docs/PERFORMANCE.md §1). Once the models are in: a prop has no placeholder.
+   */
+  private warmProps(): void {
+    for (const id of propsOf(this.latest.config.players.map((p) => p.champion))) {
+      const prop = propModel(id, 1);
+      if (!prop) continue;
+      const textures = new Set<THREE.Texture>();
+      prop.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        for (const mat of m ? (Array.isArray(m) ? m : [m]) : []) texturesOf(mat, textures);
+      });
+      for (const t of textures) this.renderer.initTexture(t);
+      // Its geometry and materials are the model's, shared for the session: the copy has nothing of its own to free.
+      this.warmAside(prop, "[prop warm-up]", () => {});
     }
   }
 

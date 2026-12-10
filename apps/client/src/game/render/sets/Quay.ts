@@ -1,10 +1,10 @@
 // The Mill Quay (docs/ARENAS.md "Arenas"): a street in the old quarter of a town, between two canals. Half-timbered houses
-// stand out of the far canal; a town gate closes each end, with a dead-end court behind it where a team starts; on
-// the near side the town lies lower, and the camera looks down on its roofs over a low wall, so nothing stands
-// between it and the fight. Everything is read off the layout (the wall, the canals, the yard, the walls, the statues, the
-// gates, the courts), so the picture cannot drift from the rules.
+// stand along the far side; the street runs on at each end into a dead-end court between buildings, where a team
+// starts; on the near side the town lies lower, and the camera looks down on its roofs over a low wall, so nothing
+// stands between it and the fight. Everything is read off the layout (the wall, the canals, the yard, the walls, the
+// statues, the courts), so the picture cannot drift from the rules.
 //
-// It is built to be cheap. All of it but the gates' doors is static and welded by material (kit/StaticSet.ts): the
+// It is built to be cheap. All of it is static and welded by material (kit/StaticSet.ts): the
 // whole quarter is about a dozen draw calls, however many houses stand in it. A house is a few simple volumes under
 // a drawing (sets/houses.ts). The water is one more draw call (Water.ts).
 
@@ -43,15 +43,12 @@ const LANTERN_GLOW = 0xff9a3c;
 /** Greyed teal, darker than the paving: the water is a hazard to read, not the brightest thing on the screen. */
 const WATER = { deep: 0x243f45, shallow: 0x30585a, ripple: 0x7fa6a0, foam: 0xcfe0d8 } as const;
 
-/** The house atlas (2048 × 1024): four fronts across the top, the gate and a timbered gable under them. */
+/** The house atlas (2048 × 1024): four fronts across the top, a gate (not used) and a timbered gable under them. */
 const A = (x: number, y: number, w: number, h: number): UvRect => atlasRect(2048, 1024, x, y, w, h);
 const FRONTS = [A(0, 0, 512, 512), A(512, 0, 512, 512), A(1024, 0, 512, 512), A(1536, 0, 512, 512)] as const;
 const GABLE = A(512, 512, 512, 370);
-/** Plain timbered plaster out of the gable, for the sides nobody studies; one leaf of the gate's planks out of its drawing. */
+/** Plain timbered plaster out of the gable, for the sides nobody studies. */
 const PLASTER = A(520, 700, 150, 170);
-const DOOR_LEAF = A(104, 512 + 250, 150, 250);
-/** A plank of it, for a door's edges and its top: what the camera sees of a door from above. */
-const DOOR_EDGE = A(150, 512 + 300, 40, 150);
 
 /** The far row: each house's width, the height of its eaves, how far back from the wall it stands, and whether its gable or its eaves face the street. */
 const HOUSES = [
@@ -78,27 +75,13 @@ const LOWER_ROWS = [
   { gap: 1.6, depth: 7.5, ground: -4, eaves: -0.3, rise: 2.2, roof: 0xb9aea8, wall: 0x8f857c, detail: false },
   { gap: 1.6, depth: 8, ground: -5, eaves: -1.4, rise: 2.2, roof: 0x8f8580, wall: 0x6f665f, detail: false },
 ] as const;
-/** A gate's doors: how tall, how thick, and how long they take to swing open when the fight starts (seconds). */
-const DOOR = { height: 2.9, thickness: 0.3, swing: 0.9 } as const;
 /** A wall that cuts sight stands this tall, here as on every arena: taller than a champion. */
 const WALL_HEIGHT = 3;
-/** A gate tower's height on the far side of the gateway and on the near one (lower: it stands toward the camera). */
-const TOWER = { far: 4.7, near: 3.1, size: 1.9 } as const;
-
-interface Door {
-  pivot: THREE.Group;
-  closed: number;
-  open: number;
-}
 
 export class QuayScene implements Ground {
   readonly group = new THREE.Group();
   readonly braziers: { x: number; y: number; z: number }[] = [];
   private readonly water: Water;
-  private readonly doors: Door[] = [];
-  /** How far open the gates are, 0 to 1, and when that was last moved on. */
-  private opened = 1;
-  private lastTime = 0;
 
   constructor(state: MatchState) {
     const layout = arenaOf(state);
@@ -109,20 +92,18 @@ export class QuayScene implements Ground {
     const W = shape.halfDepth;
     const canals = layout.surfaces.filter((p) => p.surface === "canal" && p.shape === "rect");
     const S = Math.min(...canals.map((p) => (p.shape === "rect" ? Math.abs(p.z) - p.halfDepth : W)));
+    /** The canals' far edge: where the water ends, at the arena's side or at a far bank short of it. */
+    const B = Math.min(W, Math.max(...canals.map((p) => (p.shape === "rect" ? Math.abs(p.z) + p.halfDepth : 0)), 0) || W);
+    /** A far bank: a strip of quay between a canal and the houses (or the low wall), walked on like the street. */
+    const banked = W - B > 0.5;
     const yard = layout.surfaces.find((p) => p.surface === "stone" && p.shape === "circle");
     const Y = yard?.shape === "circle" ? yard.radius : 0;
     const landings = layout.surfaces.filter((p) => p.surface === "stone" && p.shape === "rect");
-    // The gates: the walls across the street (their long side lies along z).
-    const across = layout.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.rotDeg) === 90);
-    const G = Math.max(...across.map((o) => Math.abs(o.x)), 0) || L;
-    const gateWalls = across.filter((o) => Math.abs(o.x) === G);
+    /** Where the street ends and a court begins: the canals and the far banks end there, at the court's buildings. */
+    const GI = Math.max(...canals.map((p) => (p.shape === "rect" ? p.halfWidth : 0)), 0) || L;
     /** The walls that stand out on the street, and the statues: the scene draws whatever of its layout never breaks. */
-    const streetWalls = layout.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.x) < G - 2);
+    const streetWalls = layout.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.rotDeg) === 90);
     const statues = layout.obstacles.filter((o) => o.kind === "stone");
-    const T = gateWalls[0]?.kind === "concrete" ? gateWalls[0].halfDepth : 0.7;
-    const O = gateWalls[0]?.kind === "concrete" ? Math.abs(gateWalls[0].z) - gateWalls[0].halfWidth : 3;
-    /** The street side of a gate's wall: where the canals end. */
-    const GI = G - T;
     const bed = surfaces.canal.depth ?? 0.8;
     // Whoever wades stands on the bed with the water up to the knee: its surface lies well under the paving (Water.ts).
     const level = waterLevel(bed);
@@ -196,6 +177,16 @@ export class QuayScene implements Ground {
         const arc = new THREE.CylinderGeometry(Y, Y, bank, 24, 1, true, (side > 0 ? 0 : Math.PI) - half, half * 2);
         scaleUv(arc, (2 * half * Y) / MASONRY_TILE, bank / MASONRY_TILE);
         set.place(masonry, arc, { y: -bank / 2 }, { cast: false });
+      }
+    }
+    // --- The far banks: a strip of the same cobbles past each canal, from gate to gate, its masonry facing the water.
+    if (banked) {
+      const length = GI * 2;
+      const depth = W - B;
+      for (const side of [1, -1]) {
+        set.place(cobbles, floorQuad(length, depth, [0, 0, length / COBBLE_TILE, depth / COBBLE_TILE]), { z: (side * (B + W)) / 2 }, { cast: false });
+        set.place(masonry, wallQuadUv(length, bank, [0, 0, length / MASONRY_TILE, bank / MASONRY_TILE]), { y: -bank, z: side * B, ry: side > 0 ? Math.PI : 0 }, { cast: false });
+        set.place(kerb, floorQuad(length, 0.4), { z: side * (B + 0.2) }, { cast: false });
       }
     }
     // --- The landings: blocks of masonry standing in the water, paved on top.
@@ -285,7 +276,7 @@ export class QuayScene implements Ground {
       sum += HOUSES[i % HOUSES.length]!.width;
     }
     const fit = (GI * 2) / row.reduce((sum, h) => sum + h.width, 0);
-    const house = (i: number, x: number, z: number, width: number, eaves: number, gable: boolean, foot: number) => {
+    const house = (i: number, x: number, z: number, width: number, eaves: number, gable: boolean, foot: number, depth = HOUSE_DEPTH) => {
       const flip = i % 8 >= 4;
       const front = (i + (flip ? 1 : 0)) % 4;
       addHouse(set, mats, {
@@ -294,7 +285,7 @@ export class QuayScene implements Ground {
         z,
         width,
         eaves,
-        depth: HOUSE_DEPTH,
+        depth,
         gable,
         front: flip ? mirrored(FRONTS[front]!) : FRONTS[front]!,
         mirrored: flip,
@@ -308,19 +299,31 @@ export class QuayScene implements Ground {
     let hx = -GI;
     row.forEach((h, i) => {
       // The fronts do not stand in one line: each house a little further back than the wall.
-      house(i, hx + (h.width * fit) / 2, -W - h.back, h.width * fit, h.eaves, h.gable, level - 0.3);
+      // They stand out of the canal, or on the far bank where there is one.
+      house(i, hx + (h.width * fit) / 2, -W - h.back, h.width * fit, h.eaves, h.gable, banked ? 0 : level - 0.3);
       hx += h.width * fit;
     });
 
-    // --- The courts behind the gates: the street goes on between buildings and ends at a house. A dead end.
+    // --- The courts: the street goes on between buildings, as wide as it is, and ends at a house. A dead end.
     for (const end of [1, -1]) {
-      const from = G + T;
-      const length = L - from;
-      const mid = end * (from + length / 2);
-      // Far side: a tall house with its front to the court. Near side: a low one, its roof toward the camera.
-      house(end > 0 ? 2 : 5, mid, -S, length, 6.3, end > 0, 0);
+      const length = L - GI;
+      const mid = end * (GI + length / 2);
+      // Far side: a tall house with its front to the court, as deep as the canal and the bank it closes. Near side:
+      // a low one, its roof toward the camera.
+      house(end > 0 ? 2 : 5, mid, -S, length, 6.3, end > 0, 0, W - S + 1);
       addRoofHouse(set, mats, { x: mid, z: S, width: length, depth: W - S + 2.2, ground: 0, eaves: 2.0, rise: 1.5, front: PLASTER, plaster: PLASTER, roofTint: ROOF_TINTS[1], wallTint: 0xd8cdbf, detail: true, seed: end * 7 });
-      // The end of the street: two houses with their fronts to it, turned to face the gate.
+      // Where a canal runs out under the buildings: the quay's masonry across its end, a low dark mouth at the water
+      // under a lintel of pale stone.
+      const inward = (-end * Math.PI) / 2;
+      const open = Math.min(1.25, -level - 0.14);
+      for (const side of [1, -1]) {
+        const mouth = (side * (S + B)) / 2;
+        const across = B - S;
+        set.place(masonry, wallQuadUv(across, bank, [0, 0, across / MASONRY_TILE, bank / MASONRY_TILE]), { x: end * GI, y: -bank, z: mouth, ry: inward }, { cast: false });
+        if (open > 0.1) set.place(flat, floorQuad(across - 0.9, open).rotateX(Math.PI / 2), { x: end * (GI - 0.012), y: level + open / 2 - 0.02, z: mouth, ry: inward }, { cast: false, color: ARCH_DARK });
+        set.place(flat, box(0.3, 0.14, across), { x: end * (GI - 0.1), y: -0.14, z: mouth }, { ink: true, color: STONE_PALE });
+      }
+      // The end of the street: two houses with their fronts to it, turned to face down it.
       set.base = new THREE.Matrix4().makeRotationY((-end * Math.PI) / 2).setPosition(end * L, 0, 0);
       house(end > 0 ? 0 : 3, -S / 2, 0, S, 6.6, false, 0);
       house(end > 0 ? 1 : 2, S / 2, 0, S, 5.8, true, 0);
@@ -350,60 +353,6 @@ export class QuayScene implements Ground {
     }
     // The ground it all stands on, so that no gap between two houses shows the sky.
     set.place(flat, floorQuad((far + 10) * 2, (W + BEYOND + 20) * 2), { y: -5.2 }, { cast: false, color: GROUND_DARK });
-
-    // --- The gates: a wall across street and canals, a tower each side of the gateway, and two doors that open as
-    // the fight starts. The gateway has no arch over it: whoever walks through is seen from above.
-    const leaf = box(O, DOOR.height, DOOR.thickness, { front: DOOR_LEAF, back: mirrored(DOOR_LEAF), left: DOOR_EDGE, right: DOOR_EDGE, top: DOOR_EDGE, skip: ["bottom"] }).translate(O / 2, 0, 0);
-    // The atlas's material reads a colour from the vertices (the welded houses are tinted by it): white here.
-    leaf.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(leaf.getAttribute("position").count * 3).fill(1), 3));
-    const doorInk = inkMaterial(ENV_INK);
-    for (const end of [1, -1]) {
-      const gx = end * G;
-      const street = gx - end * T;
-      for (const side of [1, -1]) {
-        const tall = side < 0;
-        const height = tall ? 3.5 : 2.5;
-        const span = W - O + 1.2;
-        const mid = side * (O + span / 2);
-        set.place(masonry, box(T * 2, bank + height, span, { tile: MASONRY_TILE }), { x: gx, y: -bank, z: mid }, { ink: true });
-        set.place(flat, box(T * 2 + 0.3, 0.14, span + 0.1), { x: gx, y: height, z: mid }, { ink: true, color: STONE_PALE });
-        if (tall) for (let k = 0; k < 6; k++) set.place(masonry, box(T * 2 - 0.1, 0.5, 0.75, { tile: MASONRY_TILE }), { x: gx, y: height + 0.14, z: side * (O + TOWER.size + 0.9 + k * 1.35) }, { ink: true });
-        // The tower at the gateway's edge, a slate cap on it.
-        const top = tall ? TOWER.far : TOWER.near;
-        const tz = side * (O + TOWER.size / 2);
-        set.place(masonry, box(TOWER.size, bank + top, TOWER.size, { tile: MASONRY_TILE }), { x: gx, y: -bank, z: tz }, { ink: true });
-        set.place(flat, box(TOWER.size + 0.3, 0.16, TOWER.size + 0.3), { x: gx, y: top, z: tz }, { ink: true, color: STONE_PALE });
-        set.place(flat, pyramid(TOWER.size + 0.5, 1.3), { x: gx, y: top + 0.16, z: tz }, { ink: true, color: SLATE });
-        // A lantern on an iron arm out of the tower's face, on the street side and on the court's, clear of the door.
-        for (const face of [-1, 1]) {
-          const lx = gx + face * (TOWER.size / 2 + 0.5);
-          const ly = Math.min(top - 0.5, DOOR.height + 0.45);
-          set.place(flat, box(0.62, 0.07, 0.07), { x: gx + face * (TOWER.size / 2 + 0.3), y: ly + 0.78, z: tz }, { color: IRON });
-          set.place(flat, box(0.05, 0.16, 0.05), { x: lx, y: ly + 0.62, z: tz }, { color: IRON });
-          lantern(lx, ly, tz);
-        }
-        // Where the canal runs out under the wall: a dark mouth at the water, framed in stone that stands proud.
-        const mouth = side * (S + W) * 0.5;
-        const inward = (-end * Math.PI) / 2;
-        set.place(flat, floorQuad(W - S - 0.9, 1.25).rotateX(Math.PI / 2), { x: street - end * 0.012, y: level + 0.57, z: mouth, ry: inward }, { cast: false, color: ARCH_DARK });
-        set.place(flat, box(0.3, 0.3, W - S - 0.3), { x: street - end * 0.1, y: level + 1.2, z: mouth }, { ink: true, color: STONE_PALE });
-        for (const jamb of [-1, 1]) set.place(masonry, box(0.3, bank + 1.3, 0.36, { tile: MASONRY_TILE }), { x: street - end * 0.1, y: -bank, z: mouth + jamb * ((W - S) / 2 - 0.28) }, { ink: true });
-
-        // The door: hinged on the tower's street corner. Closed, it reaches the middle of the gateway; open, it has
-        // swung out through the street and lies back against the tower.
-        const pivot = new THREE.Group();
-        pivot.position.set(gx - end * (TOWER.size / 2 + DOOR.thickness / 2 + 0.02), 0, side * O);
-        const mesh = new THREE.Mesh(leaf, atlas);
-        mesh.castShadow = mesh.receiveShadow = true;
-        pivot.add(mesh);
-        const closed = (side * Math.PI) / 2;
-        this.doors.push({ pivot, closed, open: closed + end * side * Math.PI * 0.985 });
-        this.group.add(pivot);
-      }
-      // A stone sill across the gateway, flush with the street.
-      set.place(kerb, floorQuad(T * 2 + 0.6, O * 2), { x: gx }, { cast: false });
-    }
-    for (const d of this.doors) addInk(d.pivot, doorInk, true);
 
     // --- The guardians: a stone knight and a stone miller, each on the street's line, facing the dais between them.
     statues.forEach((o, i) => {
@@ -458,16 +407,17 @@ export class QuayScene implements Ground {
       this.group.add(dais);
     }
 
-    // --- The water: wherever the layout says canal, on to the houses' feet on the far side and under the wall on
-    // the near one.
+    // --- The water: wherever the layout says canal; where a canal reaches the arena's side, on to the houses' feet
+    // on the far side and under the wall on the near one.
     const clampX = (v: number) => Math.max(-GI + 0.05, Math.min(GI - 0.05, v));
+    const beyond = banked ? { far: 0, near: 0 } : { far: 1.5, near: 0.5 };
     this.water = new Water({
       x0: -GI,
       x1: GI,
-      z0: -W - 1.5,
-      z1: W + 0.5,
+      z0: -W - beyond.far,
+      z1: W + beyond.near,
       level,
-      wet: (wx, wz) => (wz <= -W ? wz > -W - 1.5 : wz >= W ? wz < W + 0.5 : surfaceAt(state, clampX(wx), wz) === surfaces.canal),
+      wet: (wx, wz) => (wz <= -W ? wz > -W - beyond.far : wz >= W ? wz < W + beyond.near : surfaceAt(state, clampX(wx), wz) === surfaces.canal),
       flow: (wx, wz) => flowAt(state, clampX(wx), Math.max(-W + 0.05, Math.min(W - 0.05, wz))),
       colors: WATER,
     });
@@ -475,27 +425,15 @@ export class QuayScene implements Ground {
 
     // Lantern light where the braziers of the other arenas stand: over the street, high enough that no house front
     // or roof right beside one is bleached by it, and one over each court.
-    for (const [lx, lz] of [[-G * 0.5, -S], [G * 0.5, -S], [-G * 0.5, S], [G * 0.5, S], [-(G + L) / 2, 0], [(G + L) / 2, 0]] as const) {
+    for (const [lx, lz] of [[-GI * 0.5, -S], [GI * 0.5, -S], [-GI * 0.5, S], [GI * 0.5, S], [-(GI + L) / 2, 0], [(GI + L) / 2, 0]] as const) {
       const light = new THREE.PointLight(LANTERN_GLOW, 80, 30, 1.8);
       light.position.set(lx, 7, lz);
       this.group.add(light);
     }
   }
 
-  update(state: MatchState, time: number): void {
+  update(_state: MatchState, time: number): void {
     this.water.update(time);
-    // The gates stand shut while the teams wait behind them and swing open when the fight starts.
-    const dt = Math.min(0.1, Math.max(0, time - this.lastTime));
-    this.lastTime = time;
-    const target = state.phase === "countdown" ? 0 : 1;
-    if (this.opened !== target) {
-      // Shut at once (the round is being set up); opened with a swing.
-      this.opened = target === 0 ? 0 : Math.min(1, this.opened + dt / DOOR.swing);
-      // Heavy doors: slow to start, a little bounce where they meet the wall.
-      const t = this.opened;
-      const eased = 1 - Math.pow(1 - t, 3) * Math.cos(t * Math.PI * 1.5);
-      for (const d of this.doors) d.pivot.rotation.y = d.closed + (d.open - d.closed) * eased;
-    }
   }
 }
 

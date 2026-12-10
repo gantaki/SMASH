@@ -81,3 +81,12 @@ it("keeps the fallback on failure and retries a missing model when a later match
   expect(load.mock.calls.slice(firstRequests)).toEqual([["/characters/pyra.glb"]]);
   expect(characterModelStatus("pyra")).toBe("ready");
 });
+
+it("names the props a line-up can throw or stand on the field, and loads them with a warm-up's models", async () => {
+  const { loadCharacters, propsOf } = await import("./characters.ts");
+  expect(propsOf(["pyra", "lune"])).toEqual([]);
+  expect(propsOf(["grakk", "haul", "pyra"]).sort()).toEqual(["grakk_axe", "haul_harpoon"]);
+  load.mockResolvedValue({ scene: new Group(), animations: [] });
+  await loadCharacters(["trill"], []);
+  expect(load.mock.calls.map(([url]) => url).sort()).toEqual(["/characters/trill.glb", "/characters/trill_fork.glb"]);
+});
