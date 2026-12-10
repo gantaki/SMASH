@@ -55,4 +55,14 @@ player's prediction, and on a core of its own the 3v3 costs a few percent of it.
 - What to look at in Fly's Grafana when it lags: in the machine's own dashboard, the CPU's throttling and its quota
   balance; in `tools/grafana/smash-server.json`, `smash_dropped_ticks_total`, `smash_loop_seconds` and the event loop's
   delay.
-- Still open: the bots cost the server half its tick; a binary codec.
+- A binary codec is still open.
+
+## Addendum: the same sim, cheaper
+
+A tick was then cut by half without changing a single decision: the status queries walk only the statuses that have
+the property asked (`status.ts`, in the same order, so every product is the same to the last bit); a bot asks what it
+sees once a unit while it decides (`botInput`) and leads its target without copying the whole unit; a wall's sides are
+worked out once a shape (`floor.ts`); a box obstacle is tested against the circle round it before the exact test
+(`geometry.ts`, held to the exact test by `geometryBroad.test.ts`). Fifteen all-bot matches on every arena, a minute
+each, give the same state and events to the hash before and after, in 53 % less time; on the server a 3v3 with four
+bots went from 0.50 to about 0.25 ms a tick, a duel from 0.05 to 0.03.

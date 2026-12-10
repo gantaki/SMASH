@@ -67,8 +67,11 @@ export const SOUNDS: Record<string, SoundDef> = {
   ground_slam: s("ground_slam", 0.85, 0.04),
   shield_bash: s("shield_bash", 0.75, 0.04),
   heavy_hit: s("heavy_hit", 0.7, 0.05, 60, 5),
-  counter_stance: s("counter_stance", 0.7),
+  // Every counter's signal, the same for all (docs/MECHANICS.md "Counters and stances"): held while it is up (cut when
+  // it ends), answered, broken through.
+  counter_stance: s("counter_stance", 0.55),
   counter_trigger: s("counter_trigger", 0.9),
+  counter_break: s("counter_break", 0.8),
   whirlwind: s("whirlwind", 0.8),
   // Companions
   wisp_shot: s("wisp_shot", 0.3, 0.1, 80),

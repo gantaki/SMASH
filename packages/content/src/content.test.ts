@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, ARENA_WALL, IMMATERIAL_PHASES, immaterialOf, immaterialTime, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_LIGHT, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, ARENA_WALL, IMMATERIAL_PHASES, immaterialOf, immaterialTime, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_LIGHT, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_DESCRIPTION_MAX_LENGTH, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -237,6 +237,21 @@ describe("champion content", () => {
           expect(exBaseOf(base.id), base.id).toBeUndefined();
         }
         expect(rules.energy.max % rules.energy.exCost).toBe(0);
+      });
+
+      it("raises every counter alike: a tenth of a second, rooted, 0.8 to 1.2 s, and the shared sounds", () => {
+        // A counter is a signal both sides read the same way (docs/MECHANICS.md "Counters and stances"): the same short
+        // wind-up, no walking while it is raised or held, a stance of the same order of length, the same sounds.
+        const { castTime, minDuration, maxDuration } = rules.counter;
+        for (const a of ABILITY_SLOTS.flatMap((slot) => versions(c.abilities[slot]!))) {
+          if (a.kind !== "counter" && a.kind !== "fakeOut") continue;
+          expect(a.castTime, a.id).toBe(castTime);
+          expect(a.castMoveMultiplier, a.id).toBe(0);
+          expect(a.moveMultiplier, a.id).toBe(0);
+          expect(a.duration, a.id).toBeGreaterThanOrEqual(minDuration);
+          expect(a.duration, a.id).toBeLessThanOrEqual(maxDuration);
+          expect(a.sfx, a.id).toEqual({ fire: "counter_stance", hit: "counter_trigger" });
+        }
       });
 
       it("has sane numbers", () => {
@@ -1194,6 +1209,12 @@ describe("arena", () => {
     for (const id of STATUS_IDS) {
       const def = STATUSES[id];
       expect(def.label, id).not.toBe("");
+      // What the menu's popup says of it: a line or two, no numbers (the ability gives them), no story words.
+      expect(def.description.trim(), id).toBe(def.description);
+      expect(def.description.length, id).toBeGreaterThan(10);
+      expect(def.description.length, `${id}: its description is too long for the popup`).toBeLessThanOrEqual(STATUS_DESCRIPTION_MAX_LENGTH);
+      expect(def.description, id).not.toMatch(/\d/);
+      for (const word of NARRATIVE_WORDS) expect(def.description, id).not.toMatch(word);
       // A status that acts on a clock does something with its amount every tick.
       if (def.tickInterval !== undefined) {
         expect(def.tickInterval, id).toBeGreaterThan(0);

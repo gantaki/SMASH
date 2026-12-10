@@ -22,6 +22,7 @@
     "sim:smoke": "node scripts/kit-smoke.ts",
     "voice:gen": "node tools/voice/generate.ts",
     "i18n:sync": "node tools/i18n/sync.ts",
+    "portraits:small": "node tools/art/small-portraits.ts",
     "models:pack": "node tools/characters/pack.ts"
   },
   "devDependencies": {

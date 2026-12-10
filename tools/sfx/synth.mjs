@@ -1,5 +1,5 @@
 // Procedural sound synth for the musical cues: an overdriven power-chord "band" for the round start and win, soft
-// tones for the countdown and the loss, a body thump for the knockout, a quick rising chime for a full energy bar, two small bells for a shard picked up, a muted two-note "nope" for a refused press. AI generators are poor at tonal stingers, so
+// tones for the countdown and the loss, a body thump for the knockout, a quick rising chime for a full energy bar, two small bells for a shard picked up, a muted two-note "nope" for a refused press, the counter's held glass hum and its crack when it is broken. AI generators are poor at tonal stingers, so
 // these are rendered from code: deterministic, license-free, easy to retune.
 //
 // Usage: node tools/sfx/synth.mjs [id ...]      (no ids = all)
@@ -343,6 +343,48 @@ const SOUNDS = {
       b.add(mul(t, env(len, { attack: 0.003, decay: i ? 0.06 : 0.035 })), at, 0.55);
     });
     room(b, { mix: 0.05, size: 0.3 });
+    return b;
+  },
+
+  /**
+   * A counter raised: the one sound every counter makes while it is up, so both sides hear "a counter" at once
+   * (docs/MECHANICS.md "Counters and stances"). A struck glass bell, then a held hum in the same A, with a breath of
+   * air over it, as long as the longest counter (1.2 s): the game fades it out the moment the stance ends.
+   */
+  counter_stance() {
+    const len = 1.3;
+    const b = new Buf(len);
+    // The strike: a bright bell, its octave below as a body.
+    b.add(mul(tone(midi(81), 0.5, BELL, { glide: 1.02, glideTime: 0.015 }), env(0.5, { attack: 0.002, decay: 0.12 })), 0, 0.45);
+    b.add(mul(tone(midi(69), 0.5, SOFT), env(0.5, { attack: 0.003, decay: 0.1 })), 0, 0.25);
+    // The hum: A and E, each a hair apart on the two sides so it beats slowly and evenly; it swells in, then holds.
+    const hold = { attack: 0.12, hold: 1.0, decay: 0.3, release: 0.12 };
+    [[57, -0.3, 1.0], [57.07, 0.3, 1.0], [64, -0.15, 0.55], [64.06, 0.15, 0.55], [69, 0, 0.3]].forEach(([n, pan, g]) => {
+      const t = tone(midi(n), len, [[1, 1], [2, 0.3], [3, 0.12]], { vibrato: 0.002, vibRate: 4.2 });
+      biquad(t, "lp", 2600);
+      b.add(mul(t, env(len, hold)), 0.02, 0.13 * g, pan);
+    });
+    // Air held over it, like breath across the rim of a glass.
+    const air = biquad(noise(len, 41), "bp", 3400, 2.2);
+    b.add(mul(air, env(len, { attack: 0.2, hold: 0.9, decay: 0.3, release: 0.12 })), 0, 0.045);
+    room(b, { mix: 0.16, size: 0.8 });
+    return b;
+  },
+
+  /**
+   * A counter broken through (a directed shove): the same glass, cracked. A sharp crack and a scatter of grit, the
+   * bell's A falling away a tritone, a dull knock under it. The sound of the stance failing, in the stance's own key.
+   */
+  counter_break() {
+    const b = new Buf(0.7);
+    b.add(hit(0.05, 51, { lp: 12000, hp: 2500, decay: 0.008 }), 0, 0.55);
+    b.add(hit(0.35, 52, { lp: 9000, hp: 3500, decay: 0.07 }), 0.01, 0.3);
+    const fall = tone(midi(81), 0.5, BELL, { glide: 1, glideTime: 0.01 });
+    // The pitch falls a tritone over the ring: drawn as a second tone below, crossfaded in.
+    b.add(mul(fall, env(0.5, { attack: 0.002, decay: 0.05 })), 0, 0.35);
+    b.add(mul(tone(midi(75), 0.5, BELL, { glide: 1.06, glideTime: 0.12 }), env(0.5, { attack: 0.03, decay: 0.12 })), 0.03, 0.3);
+    b.add(kick(0.3, { f0: 180, f1: 70, tc: 0.03, decay: 0.08 }), 0, 0.4);
+    room(b, { mix: 0.14, size: 0.7 });
     return b;
   },
 

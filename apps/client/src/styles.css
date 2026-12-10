@@ -52,7 +52,8 @@ body,
   height: 100%;
   display: block;
   outline: none;
-  cursor: crosshair;
+  /* The arena's drawn cursor (game/cursor.ts sets the variable); the plain crosshair until it has. */
+  cursor: var(--aim-cursor, crosshair);
   touch-action: none;
 }
 /* A status on the viewer's champion, over the picture and under the health bars (render/StatusScreen.ts). */
@@ -455,6 +456,8 @@ body,
   position: fixed;
   inset: 0;
   pointer-events: none;
+  /* One cursor over the whole fight: the HUD's parts that take the pointer (the dock) keep the arena's. */
+  cursor: var(--aim-cursor, crosshair);
 }
 .hud .top {
   position: absolute;
@@ -2636,6 +2639,79 @@ a,
   color: var(--soft);
   font-weight: 500;
 }
+/* A status that says what it does when pointed at (the menu): a dotted rule under its tag, and its popup (RichText.tsx). */
+.rt-status.has-tip {
+  border-radius: 3px;
+  text-decoration: underline dotted color-mix(in srgb, var(--sc) 70%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: help;
+  outline: none;
+}
+.rt-status.has-tip:hover,
+.rt-status.has-tip:focus-visible {
+  text-decoration-style: solid;
+  text-decoration-color: var(--sc);
+}
+/* The popup: an inked plate like every other (ART_STYLE §7), its status's colour down the left edge, a tip toward its word. */
+.status-tip {
+  position: fixed;
+  z-index: 20;
+  width: max-content;
+  max-width: 300px;
+  padding: 10px 14px 11px 17px;
+  border-radius: 12px;
+  border: 2.5px solid var(--outline);
+  background: linear-gradient(90deg, var(--sc) 5px, #2b1a11 5px);
+  box-shadow: 0 5px 0 var(--outline);
+  pointer-events: none;
+  animation: tip-in 0.12s ease-out;
+}
+.status-tip::after {
+  content: "";
+  position: absolute;
+  left: clamp(16px, var(--tip-x), calc(100% - 16px));
+  bottom: -8.5px;
+  width: 12px;
+  height: 12px;
+  border: solid var(--outline);
+  border-width: 0 2.5px 2.5px 0;
+  background: #2b1a11;
+  transform: translateX(-50%) rotate(45deg);
+}
+.status-tip.below::after {
+  top: -8.5px;
+  bottom: auto;
+  border-width: 2.5px 0 0 2.5px;
+}
+.status-tip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 18px;
+}
+.status-tip-head .rt-status {
+  font-size: 15px;
+  text-shadow: 0 2px 0 var(--outline);
+}
+.status-tip-head span {
+  font: 400 10px/1 "Russo One", sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.status-tip p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--soft);
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
 
 /* ---------- play area: the quick match plate and the doors at the bottom centre ---------- */
 /* Drawn like the champion tiles (ART_STYLE §7): rounded, ink outline, a hard-edged highlight band over the upper half,
@@ -4080,15 +4156,6 @@ input.tp-value {
   transform: translateY(2px);
   box-shadow: 0 2px 0 var(--outline);
 }
-.door[aria-pressed="true"] {
-  background: linear-gradient(#fff4e2 0, #fff4e2 46%, #ecd8ba 46%);
-  color: #1c0f08;
-  transform: translateY(-3px);
-  box-shadow: 0 7px 0 var(--outline);
-}
-.door[aria-pressed="true"] small {
-  color: #5a4030;
-}
 .door:disabled {
   opacity: 0.5;
   cursor: default;
@@ -4127,29 +4194,49 @@ input.tp-value {
   gap: 10px;
   flex-wrap: wrap;
 }
-.close {
-  display: grid;
-  place-items: center;
+/* The way back out of a sheet: a round arrow in front of the title; `.wide` carries a label too (Leave). */
+.back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 40px;
   height: 40px;
   padding: 0;
-  border-radius: 50%;
+  border-radius: 20px;
   border: 2.5px solid var(--outline);
   background: var(--plate);
   box-shadow: 0 3px 0 var(--outline);
   color: var(--ink);
+  font: 400 13px/1 "Russo One", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   cursor: pointer;
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s,
+    filter 0.12s;
 }
-.close:hover {
+.back.wide {
+  width: auto;
+  padding: 0 16px 0 12px;
+}
+.back:hover {
   filter: brightness(1.25);
 }
-.close svg {
-  width: 14px;
-  height: 14px;
+.back:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--outline);
+}
+.back svg {
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.4;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .tabs {
   display: grid;
@@ -4431,8 +4518,7 @@ input.tp-value {
   background: #1c0f08;
 }
 .room-actions .go.big,
-.practice .go.big,
-.create-room .go {
+.practice .go.big {
   width: 100%;
 }
 .go.sm,
@@ -4479,14 +4565,98 @@ input.tp-value {
   grid-column: 2;
   width: 540px;
 }
-.filters .levels {
-  min-width: 220px;
-}
+/* The list is the screen: the filters over it (only while there is a room to filter), then the rows. A row is laid
+   out by the sheet's own width (`rooms` below), which a wide window's champion column also takes from. */
 .rooms-body {
+  container: rooms / inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 20px;
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
   min-height: 0;
+}
+.rooms-body:has(.rooms-empty) {
+  align-content: stretch;
+}
+.rooms-body > .keys {
+  margin: 0;
+}
+.rooms .sheet-head .go {
+  min-height: 44px;
+  margin-left: 6px;
+  padding: 0 22px;
+  font-size: 15px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+/* Filters are not settings: quiet chips on the sheet itself, the picked one bone on ink, never the gold strip. */
+.room-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 0 4px 10px;
+  border-bottom: 2px solid var(--line);
+}
+.room-filters .field-label {
+  padding: 0;
+}
+.room-filters .rule {
+  width: 2px;
+  height: 18px;
+  background: var(--line);
+}
+.room-filters .switch-row {
+  margin-left: auto;
+}
+.levels.quiet {
+  grid-auto-columns: auto;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.levels.quiet button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 2px solid transparent;
+  border-radius: 15px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.levels.quiet button[aria-pressed="true"] {
+  border-color: var(--outline);
+  background: #140c08;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 222, 176, 0.32);
+  color: var(--ink);
+}
+/* No room yet: the one thing to do stands in the middle. */
+.rooms-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+  border-radius: 14px;
+  border: 2px dashed var(--line);
+  text-align: center;
+}
+.rooms-empty img {
+  width: 72px;
+  height: 72px;
+}
+.rooms-empty b {
+  font: 400 20px/1.1 "Russo One", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.rooms-empty p {
+  margin: 0 0 10px;
+  max-width: 340px;
+  font-size: 14px;
+  color: var(--mut);
 }
 .room-list {
   display: grid;
@@ -4503,9 +4673,9 @@ input.tp-value {
 }
 .room-row {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr) auto auto 96px;
+  grid-template-columns: 104px minmax(0, 1fr) auto 150px 104px;
   align-items: center;
-  gap: 14px;
+  gap: 18px;
   min-height: 68px;
   padding: 6px 12px 6px 6px;
   border-radius: 14px;
@@ -4519,21 +4689,19 @@ input.tp-value {
 .room-row .arena-thumb {
   width: 100%;
 }
-.room-row .arena-thumb b {
-  position: absolute;
-  left: 4px;
-  bottom: 3px;
-  font: 400 9px/1 "Russo One", sans-serif;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-shadow:
-    0 1px 0 var(--outline),
-    0 0 3px var(--outline);
+/* A room nobody can sit in (full, or in a match) steps back; its button stays as it is. */
+.room-row.shut > :not(.room-act) {
+  opacity: 0.6;
 }
 .room-name b {
   display: block;
   overflow: hidden;
-  font: 600 15px/1.2 Rubik, sans-serif;
+  font: 600 16px/1.2 Rubik, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-name small {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4557,10 +4725,10 @@ input.tp-value {
   gap: 3px;
 }
 .seat-team i {
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 7px;
   border: 2px solid var(--outline);
   background: #1a100a;
 }
@@ -4580,38 +4748,62 @@ input.tp-value {
   display: flex;
   justify-content: flex-end;
 }
-.create-room {
-  display: grid;
-  align-content: start;
-  gap: 11px;
-  padding: 16px;
-  border-radius: 14px;
-  border: 2.5px solid var(--outline);
-  background: #25160f;
+.room-act .go,
+.room-act .ghost {
+  min-width: 96px;
 }
-.create-room h3 {
-  margin: 0;
-  font: 400 17px/1 "Russo One", sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.create-room .arena-card {
-  min-height: 54px;
-}
-.create-room .arena-thumb {
-  width: 70px;
-}
+/* The way in by a code, in the sheet's head: the field and its button as one piece. */
 .join-code {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  margin-top: 6px;
-  padding-top: 14px;
-  border-top: 2px solid var(--line);
+  display: flex;
+  gap: 6px;
+}
+.join-code .field-input {
+  width: 96px;
+  padding: 0 8px;
+  text-align: center;
 }
 .join-code .ghost {
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 16px;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+/* The window that makes a room: a narrow panel, one field under another, over a sheet dimmed evenly (the list's own
+   Create button is not left showing beside it). */
+.create-room.screen {
+  background: rgba(12, 7, 4, 0.8);
+}
+.create-room .panel {
+  width: min(480px, 100%);
+  display: grid;
+  gap: 16px;
+}
+.create-room .field-input {
+  width: 100%;
+}
+.create-room .switch-row {
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0 6px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.create-room .switch {
+  flex: none;
+  margin-top: 1px;
+}
+.create-room .switch-row small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--mut);
+}
+.create-room .keys {
+  margin: 0;
+}
+.create-room .panel-foot .go {
+  min-width: 150px;
 }
 
 /* Inside a room: the teams' seats, the spectators, the host's settings, the action, and the room's chat. */
@@ -4728,14 +4920,19 @@ input.tp-value {
   width: 28px;
   height: 28px;
 }
+/* The name gives way, never what says whose seat it is (you, host). */
 .seat-text b {
-  display: block;
-  overflow: hidden;
+  display: flex;
+  gap: 5px;
   font: 600 15px/1.2 Rubik, sans-serif;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+.seat-text b span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .seat-text b small {
+  flex: none;
   font-weight: 500;
   color: var(--mut);
 }
@@ -4781,11 +4978,45 @@ input.tp-value {
   font-size: 13px;
   color: var(--mut);
 }
+/* What the room plays, over the teams: the host's controls on a plate of their own... */
 .room-settings {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.3fr);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 1.5fr);
   gap: 12px;
   align-items: start;
+  padding: 12px 12px 14px;
+  border-radius: 14px;
+  border: 2.5px solid var(--outline);
+  background: #25160f;
+}
+/* ...and for everyone else the same as a line to read. */
+.room-plays {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 8px 8px;
+  border-radius: 14px;
+  border: 2.5px solid var(--outline);
+  background: #25160f;
+}
+.room-plays .arena-thumb {
+  flex: none;
+  width: 84px;
+}
+.room-plays-text b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font: 400 15px/1.1 "Russo One", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.room-plays-text small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--mut);
 }
 /* Against bots there is a fourth setting: two rows of two. */
 .room-settings.with-bots {
@@ -4842,14 +5073,6 @@ input.tp-value {
   width: 100%;
 }
 
-/* A short window: the form scrolls inside its plate, so Create is always reached. */
-.rooms-body {
-  grid-template-rows: minmax(0, 1fr);
-}
-.create-room {
-  min-height: 0;
-  overflow: auto;
-}
 /* A narrow window: the sheets cover the champion column, which has no room beside them. */
 @media (max-width: 1100px) {
   .sheet.rooms,
@@ -4857,18 +5080,31 @@ input.tp-value {
     left: clamp(16px, 3.4vw, 48px);
   }
 }
-/* Narrower still: one column. The rooms' list stands over the form and the whole body scrolls; in a room the chat
-   is a short strip under the seats, and the main button stays at the bottom of the sheet. */
+/* A narrow sheet: a room's name keeps its place, and what says the least goes first: the arena's still (its name is
+   under the room's), then "vs players" (the rule; "vs bots" stays), then the seats' tiles (their count is in the row
+   above them, so the row keeps it as a line). */
+@container rooms (max-width: 860px) {
+  .room-row {
+    grid-template-columns: minmax(0, 1fr) auto 150px auto;
+    gap: 12px;
+    padding-left: 14px;
+  }
+  .room-row .arena-thumb,
+  .room-format .chip:not(.gold, .bots) {
+    display: none;
+  }
+}
+@container rooms (max-width: 560px) {
+  .room-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .room-row .room-seats {
+    display: none;
+  }
+}
+/* Narrower still: in a room the chat is a short strip under the seats, and the main button stays at the bottom of
+   the sheet. */
 @media (max-width: 860px) {
-  .rooms-body {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    overflow: auto;
-  }
-  .rooms-body .room-list,
-  .rooms-body .create-room {
-    overflow: visible;
-  }
   .lobby-body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 150px);

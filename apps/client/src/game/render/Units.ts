@@ -11,6 +11,7 @@ import { EMBER_A, EMBER_B, StatusMarks } from "./statusMarks.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
+import { CounterAura } from "./counterAura.ts";
 import { CounterShell } from "./counterShell.ts";
 import { CandleFlames } from "./candleFlames.ts";
 import { DOOM_CANDLE, candleFlame, candleTall } from "./doomCandle.ts";
@@ -1289,6 +1290,12 @@ const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: 
 export type VeilLook = "none" | "ghost" | "shimmer" | "gone";
 const VEIL_OPACITY: Record<VeilLook, number> = { none: 1, ghost: 0.35, shimmer: 0.12, gone: 0.1 };
 
+/**
+ * How much of the body still shows at the height of a counter's hologram (render/counterShell.ts): the model goes
+ * see-through under its shell, on top of any veil look. The same program as a veil look (warmed with the model).
+ */
+const HOLO_OPACITY = 0.42;
+
 /** Of two looks, the one that shows less of the champion. */
 export const fainterLook = (a: VeilLook, b: VeilLook): VeilLook => (VEIL_OPACITY[b] < VEIL_OPACITY[a] ? b : a);
 
@@ -1314,6 +1321,11 @@ export class ChampionView {
   private readonly flames: CandleFlames | null;
   /** The shell drawn over the model while it stands in a counter (render/counterShell.ts), when its kit has one. */
   private readonly counterShell: CounterShell | null;
+  /** Its motes round it while it stands in a counter (render/counterAura.ts), with the shell. */
+  private readonly counterAura: CounterAura | null;
+  /** The opacity factor and see-through state its materials were last given (the veil look times the hologram). */
+  private shownK = 1;
+  private shownSeeThrough = false;
   /** The bone of the R's thing in hand (`stow` in characters.ts), when the model carries one: Trill's Fork. */
   private readonly stowBone: THREE.Object3D | null;
   /** The R's thing stands on the field, so the one in hand is hidden (set by GameView from the match). */
@@ -1485,17 +1497,21 @@ export class ChampionView {
     this.marks = new StatusMarks(this.root, HEAD_HEIGHT);
     // After the veil's list: the shell is never see-through by the veil's rule, it fades by its own.
     const counters = Object.values(this.champion.abilities).some((a) => a.kind === "counter" || a.kind === "fakeOut" || a.ex?.kind === "counter" || a.ex?.kind === "fakeOut");
-    this.counterShell = counters ? new CounterShell(this.body, CounterShell.lookOf(this.champion.id, this.champion.color)) : null;
+    const look = CounterShell.lookOf(this.champion.id, this.champion.color);
+    this.counterShell = counters ? new CounterShell(this.body, look) : null;
+    this.counterAura = counters ? new CounterAura(this.root, look) : null;
   }
 
   /** A blow struck its counter and was answered (event `counter`): the shell flashes. */
   counterAnswered(): void {
     this.counterShell?.answered();
+    this.counterAura?.answered();
   }
 
   /** A directed shove broke its counter (event `counterBroken`): the shell goes out. */
   counterBroken(): void {
     this.counterShell?.broken();
+    this.counterAura?.broken();
   }
 
   /** A champion who died in sudden death's void: its body melts away into it, with the void's burning lip. */
@@ -1518,12 +1534,28 @@ export class ChampionView {
   setVeil(look: VeilLook): void {
     if (look === this.veilLook) return;
     this.veilLook = look;
-    const k = VEIL_OPACITY[look];
+    this.applyOpacity();
+  }
+
+  /**
+   * Gives every material of the model the veil look's opacity times the counter's hologram. The see-through state
+   * (and with it `needsUpdate`) changes only when the model goes from solid to see-through or back; in between only the
+   * opacity uniform moves.
+   */
+  private applyOpacity(): void {
+    const holo = this.counterShell?.level ?? 0;
+    const k = VEIL_OPACITY[this.veilLook] * (1 - (1 - HOLO_OPACITY) * holo);
+    const see = this.veilLook !== "none" || holo > 0;
+    if (Math.abs(k - this.shownK) < 1e-3 && see === this.shownSeeThrough) return;
+    const flip = see !== this.shownSeeThrough;
+    this.shownK = k;
+    this.shownSeeThrough = see;
     for (const v of this.veilMats) {
       v.mat.opacity = v.opacity * k;
-      v.mat.transparent = look === "none" ? v.transparent : true;
+      if (!flip) continue;
+      v.mat.transparent = see ? true : v.transparent;
       // See-through parts must not hide each other by depth: they would cut holes in the model in draw order.
-      v.mat.depthWrite = look === "none" ? v.depthWrite : false;
+      v.mat.depthWrite = see ? false : v.depthWrite;
       v.mat.needsUpdate = true;
     }
   }
@@ -1994,7 +2026,11 @@ export class ChampionView {
     // A counter is drawn as its shell over the model (render/counterShell.ts) when its kit has one.
     const counter = statusOf(u, "counter");
     const countering = (!!counter || !!u.fakeOut) && !u.dead;
-    this.counterShell?.update(countering, counter ? counter.time : (u.fakeOut?.time ?? 0), this.root.position.y, time, dt, VEIL_OPACITY[this.veilLook]);
+    const counterLeft = counter ? counter.time : (u.fakeOut?.time ?? 0);
+    this.counterShell?.update(countering, counterLeft, this.root.position.y, time, dt, VEIL_OPACITY[this.veilLook]);
+    this.counterAura?.update(countering, counterLeft, time, dt, VEIL_OPACITY[this.veilLook]);
+    // The body goes see-through under the shell: a hologram (HOLO_OPACITY).
+    if (this.counterShell) this.applyOpacity();
     // Its other statuses round the model (statusLooks.ts). A shield or a guard its own code effect draws (Flame
     // Shield's shell of heat, Blubber's water) gets no shell on top when it put it on itself, nor a shield its giver's
     // module draws (Allegro's); a puddle none either (its tag says IMMUNE, and there is nothing standing to guard). A

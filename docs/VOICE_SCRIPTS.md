@@ -4,7 +4,7 @@ What every champion says, written before it has a voice: its character as its li
 designing its voice, and its lines by event. The system, the events and their rules: [ADR 0015](adr/0015-voice-lines.md),
 `apps/client/src/audio/voice/events.ts`, [`assets/voice/README.md`](../assets/voice/README.md). A champion that has a
 voice keeps its lines in its pack (`apps/client/src/audio/voice/packs/<championId>.ts`), which wins over this page:
-Pyra, Rosmar, Grakk, Krom and Hystrix are there.
+Pyra, Rosmar, Grakk, Krom, Hystrix and Lune are there.
 
 How a script is written (the same rules as the packs):
 
@@ -36,7 +36,7 @@ casting: the owner picks the voice by ear, and the row then moves to "The voices
 | Hystrix | a cunning, silky villain who hates being touched and purrs his threats | gravelly British villain (Dracon) | the ultimate screamed |
 | Gochu | a cocky young chili crab who got out of the pot; kitchen talk, "chef" | light, quick, husky tenor, early twenties | never: fast and hissed; only the ultimate, a hoarse scream |
 | Chanchu | a huge, unhurried toad, a protective "bathhouse uncle" with an appetite | deep, round, croaking bass-baritone, fifties | booms; screams only the ultimate, a full bellow |
-| Lune | a high priestess of the tides, grand, with a dry motherly irony | rich, warm contralto, early fifties, polished British | never: low and grand, except the ultimate: cried out |
+| Lune | a high priestess of the tides, grand, with a dry motherly irony | ethereal, regal British (Elariel X) | only the ultimate, cried out |
 | Phalena | an ageless moth, nursemaid of the night: tender to her ally, eerily gentle to her foes | soft, breathy, velvety mezzo | never: a hushed order, except the ultimate: a rising scream |
 | Tenebra | an old candle witch, a pawnbroker of curses, poisonously sweet ("dearie") | raspy, cracked old contralto, faint West Country | a hoarse growl at most; the ultimate screamed, low and cracked |
 | Senba | a courteous young origami sorceress who talks like a folding diagram | light, clear mezzo-soprano, soft Japanese accent | never: crisp, except the ultimate: a battle cry |
@@ -47,10 +47,9 @@ casting: the owner picks the voice by ear, and the row then moves to "The voices
 
 ## Before a script is voiced
 
-- **A signature is read off a hit that deals damage and names its ability.** Today a shot's hit does
-  (`HurtOptions.ability`). A dash names it too (Krom's Ram). Two signatures are neither: Gochu's Pinch Toss (a cone; its
-  `meleeHit` event already names it) and Atrax's Pounce (a leap's landing). Voicing them first makes that kind's hit
-  name its ability too, with a sim test. A button that deals no damage (Lullaby, Paper Frog) cannot be a signature.
+- **A signature is read off a hit that deals damage and names its ability.** Today a shot, a dash and a
+  melee blow (a cone, a smash, a line) do (`HurtOptions.ability`): Gochu's Pinch Toss is ready. Atrax's Pounce (a
+  leap's landing) is not: voicing him first makes a leap's landing name its ability too, with a sim test. A button that deals no damage (Lullaby, Paper Frog) cannot be a signature.
 - **Phalena's signature is her basic attack** (Mothdust): her rule's chance and cooldown keep it to one line in a dozen
   seconds at most, but it is her most frequent line; listen to it in a fight.
 - **Some `slam` lines will be rare**: Phalena and Atrax shove nobody themselves, so theirs come only when an enemy they
@@ -104,30 +103,6 @@ casting: the owner picks the voice by ear, and the row then moves to "The voices
 | `signature` | `[smacking lips] Mm, come here.` · `[slow, pleased] Got a taste.` · `[deep, amused] Closer, morsel.` |
 | `hurt` | `[deep croaking grunt] Hurk!` · `[winded, deep] Oof!` · `[low wet grunt] Gluh!` |
 | `effort` | `[deep heave] Hup!` · `[puffed exhale] Bwah!` · `[low grunt] Hngh!` |
-
-## Lune (`lune`): Moon priestess · controller
-
-**Character.** A high priestess of the tides in her fifties, who has spent her life reading the moon's pull on the sea and has come to see people the same way: things that fall wherever she tilts the floor. She speaks like a sermon from the temple steps, slow, rolling and sonorous, in full sentences about tides, weight and falling, and under the grandeur runs a dry, motherly irony, as if the enemy were a novice who has not yet learned which way is down. Winning, she is serene and gently amused, the tide went as she said it would; losing, she is unshaken, certain the tide comes back; dying, she accepts it with a wry, almost courtly grace. Off-limits: Pyra's haughty scorn, a sly purr or flirting (that is Jana), raising her voice outside the ultimate, anything rushed or shrill.
-
-**Voice brief.** Female, apparent age early fifties, rich contralto, a light, polished British accent, warm, dark and resonant, with a sonorous, legato roll; never shouts, power from low, grand and commanding; the one exception is her ultimate, Collapse, cried out at full voice, still low, dark and grand, never shrill. "A mature high priestess in her fifties with a rich, warm, resonant contralto and a light polished British accent, slow and sonorous like a sermon, with dry, gentle irony under the grandeur; dry studio recording". Search: "rich contralto narrator", "regal mature female", "warm British storyteller".
-
-**Signature:** `lune.ebb` (Ebb), `lune.ebb.ex` (Undertow): the wave that moves a body where she wants it is her whole craft in one hit. **Efforts:** `lune.ebb`, `lune.ebb.ex`, `lune.repulse`
-
-| Event | Lines |
-|---|---|
-| `select` | `[warm, grand] The moon is rising.` · `[serene, amused] Everything falls. I only choose where.` · `[grand, inviting] Come. Let the tide take you.` |
-| `intro` | `[low, serene] Let us see which way you fall.` · `[warm, ironic] Feel that? The floor is tilting.` · `[amused, unhurried] Light on your feet, I hope. You will be.` |
-| `ultimate` | `[thundering, commanding cry] EVERYTHING FALLS!!!` · `[full-voiced, furious cry] COME TO ME!!!` · `[screaming, grand fury] FALL TOGETHER!!!` |
-| `energyFull` | `[pleased, low] The moon is full.` · `[serene, ominous] Tonight, everything falls.` · `[amused, unhurried] Feel that pull? That is me.` |
-| `kill` | `[serene, satisfied] Out with the tide.` · `[dry, amused] As all things fall.` · `[low, final] Gravity always wins.` |
-| `death` | `[soft, wistful, fading] Even the moon... sets...` · `[low, wry, fading] Well. That fell... badly...` · `[breathless, fading] So heavy... suddenly...` |
-| `victory` | `[warm, amused] Everything falls eventually. You simply fell first.` · `[serene, satisfied] The tide went my way. It always does.` · `[grand, content] The sea is calm again.` |
-| `slam` | `[dry, amused] Down you go.` · `[ironic] Hard landing.` · `[serene] The wall caught you.` |
-| `companion` | `[low, commanding] Rise and pull.` · `[low, grand] Draw them in.` · `[commanding] Pull them close.` |
-| `lowHealth` | `[low, serene, defiant] The tide always comes back.` · `[low, dry] Waning is not the same as gone.` · `[low, defiant] I have moved heavier things than you.` |
-| `signature` | `[low, amused] Tide takes you.` · `[serene] Swept away.` · `[dry] Mind the current.` |
-| `hurt` | `[low, pained gasp] Ah!` · `[low, pained hiss] Sss!` · `[low, winded] Hnn!` |
-| `effort` | `[low, sharp exhale] Haa!` · `[low, firm push] Hhah!` · `[low, short effort] Hm!` |
 
 ## Phalena (`hush`): Moth of the lantern · support
 

@@ -7,9 +7,11 @@ for anything not listed there.
 | Kind | File | Format |
 |---|---|---|
 | Portrait | `portraits/<championId>.webp` | 1024×1536, transparent background, waist-up cutout cropped by the bottom edge only |
+| Small portrait | `portraits-small/<championId>.webp` | 400×600, the portrait scaled down by `pnpm portraits:small`; the match loading screen's line-up |
 | Select tile | `tiles/<championId>.webp` | 512×512, opaque, head-and-shoulders close-up on the palette's background |
 | Ability icon | `abilities/<iconId>.webp` | 192×192, opaque, shown at 52–72 px |
 | Interface icon | `ui/<name>.webp` | 160×160, transparent, trimmed to the object (the `mode-*` icons of the play bar) |
+| Cursor | `ui/cursors/aim.png`, `aim@2x.png` | 56×56 and 112×112, transparent, the point of aim in the middle; drawn in code, not generated: `node tools/art/cursors.ts` (source: `art-source/ui/cursors/aim.svg`) |
 
 `<iconId>` is the ability's `icon` field in `packages/content`, so two abilities that share an icon id share the art.
 
@@ -226,11 +228,11 @@ Drawings an arena's look uses as textures (`apps/client/src/game/render/arenaLoo
 | File | What | Format |
 |---|---|---|
 | `arena/floor-garden.webp` | The Stone Arena's paving, the whole floor from above | 2048×2048, opaque, WebP quality 82; laid from wall to wall (36 m), so the rings must be centred |
-| `arena/floor-forge.webp` | The Forge's floor: dark slate laid as a radial star, three bands of riveted iron | 2048×2048, opaque, WebP quality 82; laid over the hexagon out to its corners (41.6 m) |
+| `arena/floor-forge.webp` | The Forge's floor: dark slate laid as a radial star, three bands of riveted iron | 2048×2048, opaque, WebP quality 82; laid over the hexagon out to its corners (48.5 m) |
 | `arena/floor-frost.webp` | The Frost Gates' floor: lake ice over old paving, blown snow toward the edges | 2048×2048, opaque, WebP quality 84; laid over the octagon out to its corners (41.1 m) |
 | `arena/basalt.webp` | Basalt blocks bound with two riveted iron straps (the Forge's anvil walls), repeats both ways | 512×512, opaque |
 | `arena/ice-wall.webp` | Sawn blocks of frosted ice (the Frost Gates' walls), repeats both ways | 512×512, opaque |
-| `arena/quay-atlas.webp` | The Mill Quay's houses: four fronts across the top (512 px each), the town gate and a timbered gable under them | 2048×1024, opaque, WebP quality 88; cells are named in `render/sets/Quay.ts`, with what stands out of each front (`RELIEF`) |
+| `arena/quay-atlas.webp` | The Mill Quay's houses: four fronts across the top (512 px each), a town gate (not used) and a timbered gable under them | 2048×1024, opaque, WebP quality 88; cells are named in `render/sets/Quay.ts`, with what stands out of each front (`RELIEF`) |
 | `arena/roof-tiles.webp`, `arena/cobbles.webp` | Clay roof tiles; street setts in courses. Repeat both ways | 512×512, opaque |
 | `arena/ripples.webp` | The water's ripples: white brush strokes on black, a mask the shader reads twice (`render/Water.ts`) | 256×256, greyscale |
 | `arena/tree.webp` | A garden tree seen from above and a little from the front, isolated | 512×512, transparent |
@@ -298,6 +300,7 @@ when an arena's look changes; a new arena needs one before the test passes.
 ## Post-processing
 
 - Portraits: alpha below 16/255 set to zero (the model leaves a faint haze around a cutout), saved as WebP quality 90 with alpha. No drop shadow is added in the client either: a soft dark halo around an inked cutout reads as a bad key.
+- Small portraits: never drawn, always made from the portrait: `pnpm portraits:small` (`tools/art/small-portraits.ts`, ffmpeg) scales each to 400×600 (Lanczos), WebP quality 82 with alpha, and writes the hash of the portrait it was made from to `portraits-small/made-from.json`. Run it after adding or redrawing a portrait (`[champion ...]` for some, `--force` for all again): `art.test.ts` fails on a missing one or one made from an older portrait. The full portrait is 300–650 KB, too heavy to fetch all fifteen with the title screen; the small ones are about 1.2 MB together.
 - Select tiles: downscaled 1024 → 512 px (Lanczos), WebP quality 88. A tile is redrawn whenever its champion's portrait is (Krom's and Lune's were, on 30 November 2026, after their portraits had been redesigned without them).
 - Icons: downscaled 1024 → 192 px (Lanczos), WebP quality 90.
 - Interface icons: alpha cleaned as for portraits, cropped to the object, padded to a square, 160 px.

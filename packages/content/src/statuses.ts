@@ -112,6 +112,9 @@ export type StatusRank = 0 | 1 | 2 | 3 | 4;
 export const LABEL_MAX_LETTERS = 6;
 export const LABEL_MAX_LETTERS_HARD = 7;
 
+/** A status's description is a line or two of the menu's popup: plain text, at most this long. */
+export const STATUS_DESCRIPTION_MAX_LENGTH = 120;
+
 /** What a status stops its unit from doing. */
 export interface StatusBlocks {
   /** Walking. Forced movement (knockback, pull, a charge carrying it) still moves it. */
@@ -203,6 +206,13 @@ export interface StatusDef {
    * "stunned"), at most LABEL_MAX_LETTERS letters. Ability descriptions name a status by its id, `[stun]`, and show this word (rich.ts).
    */
   label: string;
+  /**
+   * What it does to whoever is under it, in a line: what the menu's popup over a `[status]` in a description says
+   * (apps/client/src/ui/RichText.tsx). Plain text, at most STATUS_DESCRIPTION_MAX_LENGTH characters, no numbers: how
+   * strong and how long is the ability's own to say. Written as docs/WRITING.md has it; its translations are
+   * `i18n/<lang>/statuses.ts`.
+   */
+  description: string;
   /** The tag's colour (#rrggbb), its own for every status: the word is recognised by its colour before it is read. */
   color: string;
   /** Which status takes the one slot over the health bar; see StatusRank. */
@@ -210,113 +220,113 @@ export interface StatusDef {
 }
 
 export const STATUSES: Record<StatusId, StatusDef> = {
-  stun: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, companions: true, mote: "head", label: "stun", color: "#ffd23f", rank: 4 },
+  stun: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, companions: true, mote: "head", description: "Can't walk, turn, attack or use abilities. Stops what was being cast.", label: "stun", color: "#ffd23f", rank: 4 },
   /** Cannot walk or use mobility, can still cast. */
-  root: { category: "control", stacking: "longest", blocks: { move: true, mobility: true }, companions: true, mote: "feet", label: "root", color: "#9be564", rank: 3 },
+  root: { category: "control", stacking: "longest", blocks: { move: true, mobility: true }, companions: true, mote: "feet", description: "Can't walk or use mobility. Still turns, attacks and casts.", label: "root", color: "#9be564", rank: 3 },
   /** Cannot use abilities; can walk and use the basic attack. Not for companions: what they do is their owner's command. */
-  silence: { category: "control", stacking: "longest", blocks: { abilities: true }, interrupts: true, mote: "head", label: "mute", color: "#d98cff", rank: 3 },
+  silence: { category: "control", stacking: "longest", blocks: { abilities: true }, interrupts: true, mote: "head", description: "Can't use abilities. Still walks and uses the basic attack.", label: "mute", color: "#d98cff", rank: 3 },
   /** Cannot use the basic attack. A companion cannot bite or shoot. */
-  disarm: { category: "control", stacking: "longest", blocks: { basic: true }, interrupts: true, companions: true, mote: "head", label: "disarm", color: "#b9c8dc", rank: 3 },
+  disarm: { category: "control", stacking: "longest", blocks: { basic: true }, interrupts: true, companions: true, mote: "head", description: "Can't use the basic attack. Everything else works.", label: "disarm", color: "#b9c8dc", rank: 3 },
   /** Move speed × (1 − amount). `fading`: wears off linearly. */
-  slow: { category: "control", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: {}, companions: true, mote: "feet", label: "slow", color: "#80ccff", rank: 1 },
+  slow: { category: "control", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: {}, companions: true, mote: "feet", description: "Walks slower. A fading one wears off evenly over its time.", label: "slow", color: "#80ccff", rank: 1 },
   /**
    * Adrift: cannot walk or use mobility (it casts and attacks), and whatever moves it moves it further (`amount`, a
    * fraction more; under rules.displacement.cap). Lune's Adrift.
    */
-  adrift: { category: "control", stacking: "longest", amount: "fraction", modifies: { displacement: "more" }, blocks: { move: true, mobility: true }, companions: true, mote: "feet", label: "adrift", color: "#7f6bff", rank: 3 },
+  adrift: { category: "control", stacking: "longest", amount: "fraction", modifies: { displacement: "more" }, blocks: { move: true, mobility: true }, companions: true, mote: "feet", description: "Can't walk or use mobility, and every shove, pull or drag carries it further.", label: "adrift", color: "#7f6bff", rank: 3 },
   /** Cannot use mobility (blink, leap, dash, scurry, roll, flight); walks, attacks and casts as ever. What has started finishes. */
-  ground: { category: "control", stacking: "longest", blocks: { mobility: true }, mote: "feet", label: "ground", color: "#d2a679", rank: 3 },
+  ground: { category: "control", stacking: "longest", blocks: { mobility: true }, mote: "feet", description: "Can't use mobility. Still walks, attacks and casts.", label: "ground", color: "#d2a679", rank: 3 },
   /** A stun that any damage ends: nothing can be done under it, and the first hit (or a burn's tick) wakes the unit. */
-  sleep: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, breaksOnDamage: true, companions: true, mote: "head", label: "sleep", color: "#5f6fd9", rank: 4 },
+  sleep: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, breaksOnDamage: true, companions: true, mote: "head", description: "Can't do anything, as under a stun. Any damage ends it.", label: "sleep", color: "#5f6fd9", rank: 4 },
   /** Walks away from the champion that put it on, and can do nothing else: no abilities, no basic attack, no aiming. */
-  fear: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "away", mote: "head", label: "fear", color: "#39c6d6", rank: 4 },
+  fear: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "away", mote: "head", description: "Walks away from whoever put it on. Can't attack, cast or aim.", label: "fear", color: "#39c6d6", rank: 4 },
 
   /** Takes `amount` damage per second, in ticks. Does not give a veiled champion away. */
-  burn: { category: "debuff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", mote: "body", label: "burn", color: "#ff8a3d", rank: 1 },
+  burn: { category: "debuff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", mote: "body", description: "Takes damage every half second while it lasts.", label: "burn", color: "#ff8a3d", rank: 1 },
   /** Seen by the enemy through the fog of war and through a veil. */
-  revealed: { category: "debuff", stacking: "longest", blocks: {}, companions: true, mote: "head", label: "reveal", color: "#f4f0dc", rank: 2 },
+  revealed: { category: "debuff", stacking: "longest", blocks: {}, companions: true, mote: "head", description: "Seen by the enemy through the fog of war and through a veil.", label: "reveal", color: "#f4f0dc", rank: 2 },
   /**
    * OnHit.barbs: `amount` of `source`'s quills stuck in the unit (Champion.barbs). The next slam or bump that champion
    * causes drives them in and spends them (packages/sim/src/status.ts addBarbs, combat.ts slam, bump). Not for companions.
    */
-  quills: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "quill", color: "#e455c8", rank: 2 },
+  quills: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, description: "Stacks. The next slam or bump from the same champion drives them in: more damage and a longer stun for each.", label: "quill", color: "#e455c8", rank: 2 },
   /**
    * OnHit.light: `amount` stacks of moonlight from `source`'s hits. Every stack carries anybody's shove, tug or drag
    * rules.displacement.lightPerStack (a share of its distance) further (packages/sim/src/status.ts displacementFactor). Not for
    * companions. Its stacks are drawn by Lune's shards, an orb circling the target for each (render/vfx/lune/Moonshard.ts).
    */
-  light: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, mote: "head", label: "light", color: "#e9e4ff", rank: 2 },
+  light: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, mote: "head", description: "Stacks. Each one makes every shove, pull or drag carry it further.", label: "light", color: "#e9e4ff", rank: 2 },
   /**
    * Sees no further than `amount` meters: beyond that the fog of war hides everything from this unit's eyes, line of
    * sight or not (packages/sim/src/vision.ts). Its team's other eyes (a companion, an ally) see as ever.
    */
-  blind: { category: "debuff", stacking: "replace", amount: "meters", blocks: {}, companions: true, mote: "head", label: "blind", color: "#8a93a6", rank: 3 },
+  blind: { category: "debuff", stacking: "replace", amount: "meters", blocks: {}, companions: true, mote: "head", description: "Its own eyes see only a short way. Its team's other eyes see as ever.", label: "blind", color: "#8a93a6", rank: 3 },
   /** Its direct hits take `amount` (a fraction) less off. Burns, zones and slams it has already caused are not changed. */
-  weaken: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { damageDealt: "less" }, blocks: {}, companions: true, mote: "head", label: "weak", color: "#a8b56a", rank: 3 },
+  weaken: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { damageDealt: "less" }, blocks: {}, companions: true, mote: "head", description: "Its direct hits deal less damage.", label: "weak", color: "#a8b56a", rank: 3 },
   /**
    * When its time runs out: `amount` damage, credited to whoever put it on. Cleansed in time, it does nothing. A
    * heavier one takes over with its own time; a lighter one changes nothing.
    */
-  doom: { category: "debuff", stacking: "strongest", amount: "damage", blocks: {}, onExpire: "damage", mote: "head", label: "doom", color: "#e0424a", rank: 2 },
+  doom: { category: "debuff", stacking: "strongest", amount: "damage", blocks: {}, onExpire: "damage", mote: "head", description: "Takes damage when its time runs out. Removed before that, it does nothing.", label: "doom", color: "#e0424a", rank: 2 },
 
   /**
    * Move speed × (1 + amount). `fading`: wears off linearly. While it lasts it holds off every slow, whatever its
    * strength (`suppresses`): a slow put on meanwhile runs its clock and takes hold only if time is left when the haste ends.
    */
-  haste: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: {}, suppresses: ["slow"], companions: true, mote: "feet", label: "haste", color: "#c6f36b", rank: 1 },
+  haste: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: {}, suppresses: ["slow"], companions: true, mote: "feet", description: "Walks faster. Holds off every slow while it lasts.", label: "haste", color: "#c6f36b", rank: 1 },
   /** Heals `amount` per second, in ticks. */
-  regen: { category: "buff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "heal", mote: "head", label: "regen", color: "#7dffa0", rank: 1 },
+  regen: { category: "buff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "heal", mote: "head", description: "Restores health every half second while it lasts.", label: "regen", color: "#7dffa0", rank: 1 },
   /** Absorbs up to `amount` damage; gone when used up or when the time runs out. */
-  shield: { category: "buff", stacking: "replace", amount: "absorb", blocks: {}, label: "shield", color: "#ffffff", rank: 0 },
+  shield: { category: "buff", stacking: "replace", amount: "absorb", blocks: {}, description: "Takes damage in place of health until it is used up or its time runs out.", label: "shield", color: "#ffffff", rank: 0 },
   /** The next empowered strike (a cone's `empoweredOnHit`) is ready. */
-  empowered: { category: "buff", stacking: "replace", blocks: {}, label: "power", color: "#ffe066", rank: 2 },
+  empowered: { category: "buff", stacking: "replace", blocks: {}, description: "The next strike that can use it is its heavy version.", label: "power", color: "#ffe066", rank: 2 },
   /** Ignores control: stun, root, silence, disarm, slow, knockback, pull. */
-  unstoppable: { category: "buff", stacking: "longest", blocks: {}, companions: true, mote: "feet", label: "steady", color: "#ff9457", rank: 3 },
+  unstoppable: { category: "buff", stacking: "longest", blocks: {}, companions: true, mote: "feet", description: "Ignores all control, knockback and pulls.", label: "steady", color: "#ff9457", rank: 3 },
   /** Takes no damage, no control and no debuffs. */
-  invulnerable: { category: "buff", stacking: "longest", blocks: {}, companions: true, label: "immune", color: "#e6f0ff", rank: 3 },
+  invulnerable: { category: "buff", stacking: "longest", blocks: {}, companions: true, description: "Takes no damage, no control and no debuffs.", label: "immune", color: "#e6f0ff", rank: 3 },
   /**
    * Damage reduction: every hit takes `amount` (a fraction) less off, whatever it is and wherever it comes from
    * (packages/sim/src/status.ts damageTaken). Control and forced movement are not damage: a shove still shoves.
    */
-  guard: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { damageTaken: "less" }, blocks: {}, companions: true, label: "guard", color: "#7fa8ff", rank: 3 },
+  guard: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { damageTaken: "less" }, blocks: {}, companions: true, description: "Every hit deals less damage to it. A shove still shoves, a slam still stuns.", label: "guard", color: "#7fa8ff", rank: 3 },
 
   /** CounterAbility: the next direct hit is negated and punished. Moves at the ability's moveMultiplier. */
-  counter: { category: "stance", stacking: "replace", blocks: {}, label: "counter", color: "#4fe3c1", rank: 3 },
+  counter: { category: "stance", stacking: "replace", blocks: {}, description: "The next direct hit is negated and punished. A directed shove breaks it.", label: "counter", color: "#4fe3c1", rank: 3 },
   /** VeilAbility: unseen by enemies beyond the ability's revealRange. Moves at its moveMultiplier. */
-  veil: { category: "stance", stacking: "replace", blocks: {}, breaksOnControl: true, label: "hidden", color: "#ffd0de", rank: 2 },
+  veil: { category: "stance", stacking: "replace", blocks: {}, breaksOnControl: true, description: "Unseen by enemies from afar. Control that shuts abilities ends it.", label: "hidden", color: "#ffd0de", rank: 2 },
   /** HoverAbility: off the ground (no knockback, pull or fall) and cannot cast. Moves at its moveMultiplier. */
-  hover: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, label: "float", color: "#b9a4ff", rank: 2 },
+  hover: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, description: "Off the ground: no knockback or pull takes hold. Can't attack or cast.", label: "float", color: "#b9a4ff", rank: 2 },
   /**
    * BristleAbility: direct hits that come from inside the ability's arc (around the facing) take its `reduction` less
    * off and are answered with a volley. Cannot attack or cast; walks at the ability's moveMultiplier, turns slowly.
    */
-  bristle: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, breaksOnControl: true, label: "spines", color: "#ff6b8b", rank: 3 },
+  bristle: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, breaksOnControl: true, description: "Direct hits into the spines deal less damage and are answered. Can't attack or cast.", label: "spines", color: "#ff6b8b", rank: 3 },
   /**
    * ProjectileAbility.magazine: the drum is empty and being filled. No basic attack until it is; everything else works.
    * Put on by the sim when the last round is fired, for the magazine's `reload`; a recoil that `reloads` takes it off.
    * A stance in the sense that it belongs to a slot (the basic attack) and nothing but its own rule ends it early: no
    * cleanse, no immunity.
    */
-  reload: { category: "stance", stacking: "replace", blocks: { basic: true }, mote: "head", label: "reload", color: "#c9a53c", rank: 3 },
+  reload: { category: "stance", stacking: "replace", blocks: { basic: true }, mote: "head", description: "The drum is empty and filling: no basic attack until it is full.", label: "reload", color: "#c9a53c", rank: 3 },
   /**
    * The mirror of a fear (control; listed last so that rows added side by side merge): walks toward the champion that
    * put it on (toward that champion's double, if one is out), and can do nothing else: no abilities, no basic attack,
    * no aiming. Jana's Lure.
    */
-  lure: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "toward", mote: "head", label: "lure", color: "#f76cff", rank: 4 },
+  lure: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "toward", mote: "head", description: "Walks toward whoever put it on. Can't attack, cast or aim.", label: "lure", color: "#f76cff", rank: 4 },
   /**
    * A bubble closed on the unit (a rider spat at an enemy, the `ride` command's `bubble`): it can do nothing, as under
    * a stun, and the bubble takes the next `amount` damage in its place. Beaten off, or its time up, the unit is free:
    * a hold that hitting the victim ends early (packages/sim/src/combat.ts hurt). Not for companions.
    */
-  bubble: { category: "control", stacking: "longest", amount: "absorb", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, mote: "body", label: "bubble", color: "#aeeaff", rank: 4 },
+  bubble: { category: "control", stacking: "longest", amount: "absorb", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, mote: "body", description: "Can't do anything, as under a stun, inside a bubble that takes the hits. Ends when the bubble is beaten off.", label: "bubble", color: "#aeeaff", rank: 4 },
   /**
    * The next ability its bearer starts while it lasts (any button but the basic attack) does not happen: the button
    * goes on the spec's `fizzle.cooldown` instead, the bearer is silenced for `fizzle.silence`, and the jinx is spent
    * (packages/sim/src/abilities.ts tryCast). A wind-up already running is not touched; pressing nothing, it runs out
    * and nothing happens. It blocks nothing by itself: the trap is the bearer's own press. Champions only.
    */
-  jinx: { category: "debuff", stacking: "replace", blocks: {}, mote: "head", label: "jinx", color: "#9dff00", rank: 3 },
+  jinx: { category: "debuff", stacking: "replace", blocks: {}, mote: "head", description: "The next ability it starts fails: the button goes on cooldown and its abilities are shut for a while.", label: "jinx", color: "#9dff00", rank: 3 },
   /**
    * ProjectileAbility.tether (or a leap onto a top): up on what it stuck to, on its top (on the arena wall, beside it).
    * Off the ground: it cannot walk, no shove, pull or drag takes hold, and zones and ground strikes do not reach it;
@@ -324,17 +334,17 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * (`overWalls`): it sees over them and is seen over them. The basic attack's button, a leap or the time running out
    * brings it down, to the spot beside it it came up from (packages/sim/src/perch.ts).
    */
-  perch: { category: "stance", stacking: "replace", blocks: { move: true }, overWalls: true, mote: "feet", label: "perch", color: "#a98b5d", rank: 2 },
+  perch: { category: "stance", stacking: "replace", blocks: { move: true }, overWalls: true, mote: "feet", description: "Up on a wall: can't walk or be shoved. Ground effects don't reach it, shots and blows do.", label: "perch", color: "#a98b5d", rank: 2 },
   /**
    * A polymorph (Senba's Paper Frog): no abilities and no basic attack; it still walks, slower by its StatusSpec.slow. It ends once its bearer has
    * taken `amount` damage since it was put on, or when its time is up. Champions only.
    */
-  frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "head", label: "frog", color: "#3fae5a", rank: 3 },
+  frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "head", description: "Turned into a frog: walks slower, can't attack or cast. Ends after enough damage.", label: "frog", color: "#3fae5a", rank: 3 },
 
   /** Every cooldown of the champion runs `amount` (a fraction) faster. Champions only: a companion has no cooldowns. */
-  tempo: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "more" }, blocks: {}, mote: "head", label: "tempo", color: "#b06bff", rank: 1 },
+  tempo: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "more" }, blocks: {}, mote: "head", description: "Every cooldown runs faster.", label: "tempo", color: "#b06bff", rank: 1 },
   /** Every cooldown of the champion runs `amount` (a fraction) slower. It holds nobody; a cleanse takes it off. */
-  lento: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "less" }, blocks: {}, mote: "head", label: "lento", color: "#5c7a99", rank: 2 },
+  lento: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "less" }, blocks: {}, mote: "head", description: "Every cooldown runs slower.", label: "lento", color: "#5c7a99", rank: 2 },
   /**
    * A frenzy (Atrax's ultimate): it walks `amount` (a fraction) faster and every strike of its basic attack is the
    * heavy one (it keeps `empowered` on), but no other button of its works, the companion command included: a buff that
@@ -342,7 +352,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * itself, every enemy champion wherever it is (`seesEnemies`); its own player sees little else (render/FrenzySight.ts).
    * Champions only.
    */
-  frenzy: { category: "buff", stacking: "longest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: { abilities: true }, keeps: "empowered", seesEnemies: true, mote: "head", label: "frenzy", color: "#c8322f", rank: 3 },
+  frenzy: { category: "buff", stacking: "longest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: { abilities: true }, keeps: "empowered", seesEnemies: true, mote: "head", description: "Walks faster, every strike is heavy, sees every enemy champion. No button but the basic attack.", label: "frenzy", color: "#c8322f", rank: 3 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

@@ -133,10 +133,12 @@ goes on while anyone of a team stands. The menu offers them in three ways ([ADR 
 
 The menu's play area, under the champion's kit: a status line (players online, searching, open rooms), the quick
 match plate (the format, the arenas the player accepts, the **Quick match** button; while it searches, the clock and
-Cancel in its place), and two doors under it, **Rooms** and **Practice**, each opening a sheet over the menu. The
+Cancel in its place), and two doors under it, **Rooms** and **Practice**, each opening a sheet over the menu (an
+arrow in the sheet's head leads back; Practice takes the bar's place, doors and all). The rooms' sheet is the list of
+open rooms, with the way in by a code and one button that makes a room, in a window of its own. The
 player's name is a field in the top bar, kept in the browser; the menu's choices (format, arenas, practice) are kept
-too. A room's lobby lists both teams side by side, the spectators under them, the host's settings, one main button
-(Take a seat, Start or Ready) and the room's chat. The champion is picked in the menu the whole time, also in a room
+too. A room's lobby says what the room plays (the host's controls; a line to read for the rest), then lists both
+teams side by side, the spectators under them, one main button (Take a seat, Start or Ready) and the room's chat. The champion is picked in the menu the whole time, also in a room
 and while searching.
 
 Bots come in three difficulties and play a champion drawn from the rest of the roster. Online matches run on an
@@ -344,11 +346,14 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   thing on the floor.
 - **Every wind-up shows on the caster**: a cast bar under the health bar (not for the basic attack), a charge glow on the
   weapon, the ability's slot lit.
-- **A counter shows on the model**: while a champion stands in one, its body wears a see-through shell, a rim in the
-  COUNTER colour (the same for every counter, so it reads at a glance) with a fill and a slow pattern in the champion's
-  own palette. It flashes when it answers a blow and goes out when a directed shove breaks it. A stance that holds (a
-  bristle, a veil) is not a counter and keeps its own tag and drawing ([`MECHANICS.md`](MECHANICS.md) "Counters and
-  stances"). A Fake Out's shell is seen by its own team only, as the stance is.
+- **A counter shows on the model, and sounds the same everywhere**: while a champion stands in one, it is a hologram:
+  its body goes see-through under a glowing shell, a rim in the COUNTER colour (the same for every counter, so it reads
+  at a glance) with a fill, scan lines and a slow pattern in the champion's own palette, and its own motes move round
+  it. Every counter is raised in 0.1 s, lasts 0.8 to 1.2 s and is stood still in, and every counter makes the same
+  sounds: one held while it is up, one when it answers, one when it is broken through. It flashes when it answers a
+  blow and goes out when a directed shove breaks it. A stance that holds (a bristle, a veil) is not a counter and keeps
+  its own tag and drawing ([`MECHANICS.md`](MECHANICS.md) "Counters and stances"). A Fake Out's hologram is seen, and
+  its held sound heard, by its own team only, as the stance is.
 - **The dock's buttons are drawn in named layers**, so the key, the energy plates and the EX mark always read on top
   (CLAUDE.md, `.slot` in `styles.css`, `hudLayers.test.ts`).
 - **A second press is shown while it is open** (Atrax's second leap, Tenebra's Melt cut short): the button's icon hangs

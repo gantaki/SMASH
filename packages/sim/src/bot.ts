@@ -284,7 +284,11 @@ function leadPoint(D: BotDifficultyConfig, t: Target, time: number): Vec2 {
  */
 function leadAim(b: ChampionUnit, ai: BotState, D: BotDifficultyConfig, t: Target, time: number): Vec2 {
   const tracked = t.id !== undefined && t.id === ai.trackId;
-  const { x: px, z: pz } = leadPoint(D, tracked ? { ...t, vx: ai.trackVx, vz: ai.trackVz } : t, time);
+  // The two velocities only, not a copy of the whole unit: this runs for every shot a bot weighs, every tick.
+  const vx = tracked ? ai.trackVx : t.vx;
+  const vz = tracked ? ai.trackVz : t.vz;
+  const px = t.x + vx * time * D.lead;
+  const pz = t.z + vz * time * D.lead;
   const dx = px - b.x;
   const dz = pz - b.z;
   const d = Math.hypot(dx, dz) || 1;
@@ -428,6 +432,25 @@ const walledOff = (o: Obstacle | null): boolean => !!o && !breakable(o);
  * pressed, then held until the charge is as long as the move it planned.
  */
 export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
+  // What this bot sees, asked once a unit while it decides: nothing it decides moves a unit (the input is applied after).
+  seen = new Map();
+  try {
+    return choose(ctx, b);
+  } finally {
+    seen = null;
+  }
+}
+
+/** Whether the deciding bot sees `u`, remembered for the rest of its decision (`botInput`). */
+let seen: Map<number, boolean> | null = null;
+function botSees(state: MatchState, b: ChampionUnit, u: Unit): boolean {
+  if (!seen) return seenBy(state, b, u);
+  let v = seen.get(u.id);
+  if (v === undefined) seen.set(u.id, (v = seenBy(state, b, u)));
+  return v;
+}
+
+function choose(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const input = decide(ctx, b);
   holdUnderJinx(ctx, b, input);
   holdAgainstParry(ctx, b, input);
@@ -474,7 +497,7 @@ function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
   const ai = ctx.state.bots[b.slot];
   if (!ai) return;
   const foe = champions(ctx.state)
-    .filter((c) => c.team !== b.team && onField(c) && seenBy(ctx.state, b, c))
+    .filter((c) => c.team !== b.team && onField(c) && botSees(ctx.state, b, c))
     .reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
   if (!foe || !(hasStatus(foe, "counter") || foe.maw)) {
     ai.parrySeen = ai.parryHold = false;
@@ -651,18 +674,18 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // Fog of war: one it can see, if there is one.
   // (Not one inside another unit: swallowed, it is not on the field.)
   const standing = champions(state).filter((c) => c.team !== b.team && onField(c));
-  const inSight = standing.filter((c) => seenBy(state, b, c));
+  const inSight = standing.filter((c) => botSees(state, b, c));
   const foes = inSight.length ? inSight : standing;
   const foe = foes.reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
   if (state.phase !== "fight" || b.dead) return input;
   if (!foe) {
-    const jar = state.units.find((u): u is CompanionUnit => u.kind === "companion" && u.team !== b.team && onField(u) && !!inJar(state, u) && seenBy(state, b, u));
+    const jar = state.units.find((u): u is CompanionUnit => u.kind === "companion" && u.team !== b.team && onField(u) && !!inJar(state, u) && botSees(state, b, u));
     return outOfSight(ctx, b, input, jar);
   }
   const ai = state.bots[b.slot]!;
   // An enemy with doubles out (the `double` command): the bot cannot tell which of them is the champion. Of those it
   // sees it takes one for it, by lot, and draws again whenever a double appears or is gone. A harder bot is no wiser.
-  const looks = doublesOf(state, foe).filter((c) => seenBy(state, b, c));
+  const looks = doublesOf(state, foe).filter((c) => botSees(state, b, c));
   const faces = [...(inSight.includes(foe) ? [foe] : []), ...looks];
   const key = looks.length ? faces.map((u) => u.id).join(",") : "";
   if (key !== ai.doubleKey) {

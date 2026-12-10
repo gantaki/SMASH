@@ -128,7 +128,7 @@ Paths are under `apps/client/src/`.
   - Camera and feel: `feel.ts`, `turnedView.ts`, `zoomCam.ts`. Ragdolls: `Ragdoll.ts`, `BoneRagdoll.ts`
     (client only, the sim knows nothing of them). Post effects: `post/`.
 - **`ui/`**: `Menu.tsx` (over the demo fight; its play area: the quick match plate and the doors), `Practice.tsx`,
-  `Rooms.tsx` (the list and the form), `RoomLobby.tsx` (seats, spectators, settings, chat), `MatchFound.tsx`,
+  `Rooms.tsx` (the list, and the window that makes a room), `RoomLobby.tsx` (what the room plays, seats, spectators, chat), `RichText.tsx` (a description's markup; in the menu a status's popup), `MatchFound.tsx`,
   `NameField.tsx`, `menuParts.tsx` (switches, pips, arena chip, card and chooser), `menuPrefs.ts`, `HowToPlay.tsx`, `LoadingScreen.tsx`, `MatchLoading.tsx`
   ([ADR 0028](adr/0028-loading-screens.md)), `Lobby.tsx`, `EndScreen.tsx`, `PauseMenu.tsx`, `TrainingPanel.tsx`,
   `Settings.tsx`, `LangPicker.tsx`, `Chat.tsx` (team and all channels, as `ChatPacket` from
@@ -216,7 +216,7 @@ packages/
   content/       champions, abilities, arenas, statuses, match rules (data)
   protocol/      messages between client and server, and between P2P peers
 assets/
-  art/           portraits, tiles, ability and interface icons, arena drawings (WebP) + recipe
+  art/           portraits (and their small copies), tiles, ability and interface icons, arena drawings (WebP) + recipe
   characters/    champion and companion models (packed .glb)
   props/         prop models
   vfx/           Spine exports
@@ -235,6 +235,6 @@ docs/
   adr/                 architecture decision records
 prototype/       single-file prototype (reference for feel and numbers)
 scripts/         bot batch, smoke run, static copy, prototype server
-tools/           Blender, model packing, perf, sfx, voice, i18n, Grafana, VFX preview
+tools/           Blender, model packing, small portraits, perf, sfx, voice, i18n, Grafana, VFX preview
 tests/           repo-wide guards (architecture, assets, bot batch) and e2e tests
 ```

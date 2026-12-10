@@ -110,9 +110,11 @@ async function duel(browser, playwright, baseURL, testInfo, path) {
     let guest = await openClient(secondBrowser, baseURL, errors, { webrtc, routePlay: true });
     await openMenu(host, "/");
     // The host makes a room (a duel against a player, the form's default) and takes its first seat; the guest comes
-    // in by its link as a spectator and takes the free seat.
+    // in by its link as a spectator and takes the free seat. The form is a window of its own, opened from the sheet's
+    // head (an empty list offers the same button in its middle: the first is the head's).
     await host.getByRole("button", { name: /^Rooms/ }).click();
-    await host.getByRole("button", { name: "Create", exact: true }).click();
+    await host.getByRole("button", { name: "Create room", exact: true }).first().click();
+    await host.getByRole("dialog", { name: "Create room" }).getByRole("button", { name: "Create", exact: true }).click();
     await expect(host).toHaveURL(/\/r\/[A-Z2-9]{4}$/);
     await openMenu(guest, host.url());
     await guest.getByRole("button", { name: "Take a seat", exact: true }).click();
@@ -165,7 +167,7 @@ test("a wrong room code is refused and leaves the lobby as it was", async ({ bro
     await expect(page.getByText("There is no room ZZZZ")).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
     // The link opened the rooms sheet: it stays open with the refusal, to make a room or join another.
-    await expect(page.getByRole("button", { name: "Create", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create room", exact: true }).first()).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     await page.context().close();

@@ -41,7 +41,7 @@ import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
 import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
-import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, releaseOwned, rgb, type RGB } from "./gfx.ts";
+import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, releaseOwned, rgb, texturesOf, type RGB } from "./gfx.ts";
 import { setInkAmbient, setInkViewport, setStageTone } from "./toon.ts";
 import { resetZone, setVoid, voidIsOn } from "./zone.ts";
 import { Hazards } from "./Hazards.ts";
@@ -60,7 +60,7 @@ import { ReachPreview } from "./ReachPreview.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, fainterLook, type Pose, type VeilLook } from "./Units.ts";
 import { anchorLine } from "./anchorLay.ts";
-import { characterModelStatus, loadCharacters, preloadMatchCharacters } from "./characters.ts";
+import { characterModelStatus, loadCharacters, preloadMatchCharacters, propModel, propsOf } from "./characters.ts";
 import { loadsSettled } from "./loadTracker.ts";
 import { settings } from "../../settings/settings.ts";
 import { lookOf, type ArenaLook } from "./arenaLook.ts";
@@ -221,7 +221,6 @@ export class GameView {
   private readonly prev = new Map<number, Pose>();
   /** Online guest: how far each unit is still drawn from its simulated spot after a correction (see correct()). */
   private readonly drift = new Map<number, { x: number; z: number }>();
-  private readonly reticle = new THREE.Group();
   /** What a button covers, on the floor while the pointer rests on its slot (ReachPreview.ts). */
   private readonly reachPreview: ReachPreview;
   private readonly camTarget = { x: 0, z: 7 };
@@ -243,6 +242,11 @@ export class GameView {
   private alpha = 1;
   /** Wind-up cues still playing, by unit id: cut short if the cast is cancelled or interrupted. */
   private readonly castSounds = new Map<number, () => void>();
+  /**
+   * The counter's held sound (`counter_stance`), by unit id: every counter's, the same one, faded out the moment the
+   * stance ends, however it ends (answered, broken, run out, a death). docs/MECHANICS.md "Counters and stances".
+   */
+  private readonly counterSounds = new Map<number, () => void>();
   /** The last direct hit each champion took: where it came from and how hard. Launches the ragdoll on death. */
   private readonly lastHit = new Map<number, Blow>();
   /**
@@ -382,14 +386,8 @@ export class GameView {
         if (view) this.upgradePlaceholder(u, view);
       }
       this.warmCompanions();
+      this.warmProps();
     });
-
-    const rr = new THREE.Mesh(G.ring, basic(ALLY, 0.85));
-    rr.scale.setScalar(0.45);
-    const rd = new THREE.Mesh(G.circle, basic(ALLY, 0.9));
-    rd.scale.setScalar(0.07);
-    this.reticle.add(rr, rd);
-    scene.add(this.reticle);
 
     this.spine = new SpineFx(scene);
     // A channel's own effect turns around the champion for as long as the channel lasts.
@@ -573,6 +571,26 @@ export class GameView {
       if (!effigyAbilityOf(u.champion)) continue;
       const doll = new CompanionView(stub, u.team === this.viewerTeam, false, this.particles, EFFIGY);
       this.warmAside(doll.root, "[effigy warm-up]", () => doll.dispose());
+    }
+  }
+
+  /**
+   * Each champion's props (a thrown weapon drawn as the one in hand: Grakk's axe, Rosmar's harpoon), which the scene
+   * holds only while one flies: their pictures are uploaded and their programs compiled now, not on the first throw
+   * of the fight (docs/PERFORMANCE.md §1). Once the models are in: a prop has no placeholder.
+   */
+  private warmProps(): void {
+    for (const id of propsOf(this.latest.config.players.map((p) => p.champion))) {
+      const prop = propModel(id, 1);
+      if (!prop) continue;
+      const textures = new Set<THREE.Texture>();
+      prop.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        for (const mat of m ? (Array.isArray(m) ? m : [m]) : []) texturesOf(mat, textures);
+      });
+      for (const t of textures) this.renderer.initTexture(t);
+      // Its geometry and materials are the model's, shared for the session: the copy has nothing of its own to free.
+      this.warmAside(prop, "[prop warm-up]", () => {});
     }
   }
 
@@ -880,6 +898,7 @@ export class GameView {
         champ.presence = this.fx.presence(u.id);
         // A fake-out is a stance the other team is not shown.
         champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.heldPose(state, u), time, dt);
+        if (this.counterSounds.has(u.id) && (u.dead || (!hasStatus(u, "counter") && !u.fakeOut))) this.endCounterSound(u.id);
       } else if (twin) this.drawDouble(state, u, twin, time, dt);
       else {
         (view as CompanionView).occupied = state.units.some((t) => t.kind === "champion" && t.inside === u.id && !!t.hide);
@@ -979,11 +998,10 @@ export class GameView {
     }
     if (this.statusScreen) this.statusScreen.draw(this.blindCircle(mePose));
     const closeUp = !this.orbit && this.zoom > ZOOM_CAM.hideOverlay;
-    this.reticle.visible = !this.orbit && !closeUp && (state.phase === "fight" || state.phase === "countdown");
-    this.reticle.position.set(aim.x, 0.05, aim.z);
+    // Nothing is drawn on the floor at the point of aim: the cursor is the sight (game/cursor.ts).
     // While the pointer is on the HUD the aim is down there too: an area cast at a point is shown up the screen,
     // the way the camera looks, where nothing covers it.
-    this.reachPreview.root.visible = this.reticle.visible && onField(me);
+    this.reachPreview.root.visible = !this.orbit && !closeUp && (state.phase === "fight" || state.phase === "countdown") && onField(me);
     if (this.reachPreview.showing) this.reachPreview.update(mePose.x, mePose.z, this.camTarget.x - this.camera.position.x, this.camTarget.z - this.camera.position.z);
 
     this.spine.update(this.camera, dt);
@@ -1255,6 +1273,12 @@ export class GameView {
     return this.world.portalPassage(state, { x: e.fromX, z: e.fromZ }, { x: e.toX, z: e.toZ }, ox, oz, vx / d, vz / d, e.unit < 0);
   }
 
+  /** The counter's held sound stops: its stance is over. */
+  private endCounterSound(unit: number): void {
+    this.counterSounds.get(unit)?.();
+    this.counterSounds.delete(unit);
+  }
+
   private sound(id: string | undefined, x?: number, z?: number, volume = 1): (() => void) | null {
     if (!id || !this.audio) return null;
     if (x === undefined || z === undefined) return this.audio.play(id, { volume });
@@ -1437,7 +1461,11 @@ export class GameView {
           if ((a.kind === "fakeOut" || a.kind === "switch") && u.team !== this.viewerTeam) break;
           const col = this.palette(u, state);
           this.champs.get(e.unit)?.attack(a);
-          this.sound(a.sfx?.fire, e.x, e.z);
+          const fired = this.sound(a.sfx?.fire, e.x, e.z);
+          if (fired && (a.kind === "counter" || a.kind === "fakeOut")) {
+            this.endCounterSound(e.unit);
+            this.counterSounds.set(e.unit, fired);
+          }
           const face = Math.atan2(e.aimX - e.x, e.aimZ - e.z);
           const dx = Math.sin(face);
           const dz = Math.cos(face);
@@ -1778,6 +1806,9 @@ export class GameView {
           const u = unit(e.unit);
           if (!u) break;
           this.champs.get(u.id)?.counterBroken();
+          // Every counter's own crack (the same for all), in place of its held sound.
+          this.endCounterSound(u.id);
+          this.sound("counter_break", u.x, u.z);
           if (!this.unseen(state, u)) overlay.floatText(u.x, 2.8, u.z, t("Broken!"), STATUSES.counter.color, true);
           break;
         }
@@ -1803,6 +1834,7 @@ export class GameView {
             fx.wave(u.x, u.z, 2.6, GOLD, 0.3, true);
             fx.disc(u.x, u.z, 1.6, GOLD, 0.25, 0.5);
           }
+          this.endCounterSound(u.id);
           this.sound("counter_trigger", u.x, u.z);
           break;
         }
@@ -2045,6 +2077,7 @@ export class GameView {
           const u = unit(e.unit);
           if (!u) break;
           if (e.double < 0) this.popDouble(fx, p, e.x, e.z, 1);
+          this.endCounterSound(u.id);
           this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
           if (u.team === this.viewerTeam) overlay.floatText(e.toX, 2.9, e.toZ, t("Fake out!"), "#e9eef5", true);
           break;

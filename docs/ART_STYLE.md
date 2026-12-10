@@ -170,15 +170,40 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
   **Practice**: umber plates with the mode's drawn icon, a label in Russo One capitals and a line under it, an arrow.
   Every control is drawn like the champion tiles: rounded, ink outline, the hard-edged highlight band, a solid ink
   shadow. Chosen in December 2026 from mockups (variant A of three: one main button over two doors).
-- **Sheets** (Rooms, Practice): a panel over the menu's right side, the kit staying in sight; a round close button in
-  its corner, Esc closes it. Practice: tabs (bone for the open one), format, skull pips, the arena as a card with its
-  still, and the main button. Rooms: filters (format, against, hide full) over the list, each room a row (name,
-  host, format and against as chips, seats as dots in team colours, a button: Join, Watch or Playing), and beside it
-  the form that makes a room (name, format, against, arena, a private switch, Create) and a field for a code.
-- **Room lobby**: the room's name in the title face, its code as a gold key chip, then the two teams side by side
-  with VS between them, each a column of seat rows (the team colour down the left edge, the champion's tile, the
-  name, a tag: Picking, Ready, Away, Bot); an open seat is dashed with "Sit here". The spectators a dashed band under
-  them; the settings below (the host's only, greyed for the rest); one main button; the chat on the right.
+- **Sheets** (Rooms, Practice): a panel over the menu's right side, the kit staying in sight; a round arrow in front
+  of its title leads back, Esc too. No cross: a sheet is a place one came into, not a window to dismiss. Practice
+  stands in the play bar's place and the two doors go while it is open (they lead out of the bar, and beside an open
+  sheet they only pull the eye): tabs (bone for the open one), format, skull pips, the arena as a card with its
+  still, and the main button.
+- **Rooms**: the list is the screen. In the sheet's head, after the title and the count of open rooms: the way in by
+  a code (a field and its button) and the one fire button, **Create room**. The form that makes a room is a window of
+  its own over the sheet (name, format, against, arena, a private switch; Cancel and Create), so the format's strip
+  is on the screen once at a time: with the form beside the list, the list's filters and the form's settings were the
+  same gold strips twice and read as one control. The filters are drawn as what they are, not as settings: a line of
+  quiet chips over the list (`.levels.quiet`: no plate, the picked one bone on ink, never gold), each group opening
+  with its own "any" ("Any format", "Any opponent"), "Hide full" at the right end; they are there only while a room
+  is. Each room is a row: the arena's still, the name over the arena and the host, the format and the opponents as
+  chips, the seats as tiles in team colours with their count, and one button: **Join** in fire, **Watch** as a plain
+  plate for a full room (another action, another button), a "Playing" chip for one in a match; a row nobody can sit
+  in steps back. No room yet: the doors' icon, a line and the same Create button in the middle of the sheet.
+- **Room lobby**: a labelled arrow, **Leave**, in front of the room's name in the title face, its code as a gold key
+  chip, Copy link on the right. Under the head, what the room plays: for the host the controls on a plate of their
+  own (format, against, the bots' difficulty, the arena); for everyone else the same as a line to read (the arena's
+  still, the format and opponents as chips, the arena's name, who the host is), never as greyed controls. Then the
+  two teams side by side with VS between them, each a column of seat rows (the team colour down the left edge, the
+  champion's tile, the name, a tag: Picking, Ready, Away, Bot; a long name gives way, "you" and "host" never do); an
+  open seat is dashed with "Sit here". The spectators a dashed band under them; one main button; the chat on the
+  right.
+- **A status's popup** (`ui/RichText.tsx`, the menu's kit panel): a status in a description carries a dotted rule
+  in its colour; pointed at or focused, a small inked plate stands over it (under it where there is no room), a tip
+  toward the word: the status's colour down its left edge, its tag as over a health bar, its kind in small capitals
+  (control, debuff, buff, stance) and what it does in a line (`StatusDef.description`). Only in the menu: in a fight
+  the pointer aims.
+- **Cursor** (`game/cursor.ts`, drawn by `tools/art/cursors.ts`): one drawn crosshair for every champion, over the
+  fight and its HUD, 56 px with the point of aim in its middle: four blades pointing in, the interface's ink outline
+  (a little heavier than a button's, to hold on fire and ice), bone fill lit from the upper left. Nothing in the
+  middle, so that what is aimed at is seen between the points; no team colour in it (cyan and red say whose a thing
+  is) and no glow. It is the only sight: nothing is drawn on the floor under it.
 - **Match found** (`ui/MatchFound.tsx`): the menu dimmed, "Match found" in the title face in gold, the two teams'
   tiles (the viewer's own ringed gold) with VS between them, the arena's still with its name, and the seconds left.
 - **Arena stills** (`assets/art/arena-thumbs/<id>.webp`, 480 × 270): what the pickers show of an arena, taken from
@@ -237,7 +262,7 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
     fire in the braziers and a blue glow in the chasm, snow falling.
   - **The Mill Quay, a street in an old town** (`render/sets/Quay.ts`, [ADR 0025](adr/0025-streets-and-scenery.md)):
     cobbles in courses and in rings round the yard, masonry banks, half-timbered houses standing out of the far canal,
-    a town gate at each end with a dead-end court behind it, and on the near side only a low wall with lanterns:
+    a dead-end court between buildings at each end, and on the near side only a low wall with lanterns:
     the town lies lower there, and the camera looks down on rows of its roofs, each row lower and darker than the
     last. Nothing on the near side stands high enough to hide the near bank. Lantern light at dusk; the water is greyed teal, darker than the paving.
 - **Shape is geometry, surface is a drawing.** What gives a building its silhouette and its shadows is modelled, in
@@ -288,7 +313,7 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
 ## 9. Checklist for a new champion
 
 1. Palette chosen, checked against the table in §3, added to it.
-2. Cutout portrait, then the select tile from it.
+2. Cutout portrait, then the select tile from it, then `pnpm portraits:small` for the loading screen's copy.
 3. Six icons: four plain ones on the palette's background, the companion's portrait, the ultimate on its sunburst. Laid out in a row at 52 px, every silhouette is different and the ultimate is the loudest.
 4. Model colours in `Units.ts` and the signature `color` in content match the palette.
 5. Files registered in `apps/client/src/ui/art.ts`; looked at in the menu and in the HUD.

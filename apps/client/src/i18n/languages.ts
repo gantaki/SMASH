@@ -2,13 +2,14 @@
 // and agrees a word with one, and how much of its text the menu's fixed panels hold. English is the source and has no
 // row. A language of `LANGS` (locale.ts) without a row here does not compile; i18n.test.ts runs every check on each row.
 
-import { DESCRIPTION_MAX_LENGTH, type ArenaId, type ChampionId, type ShoveWord, type SurfaceKind } from "@smash/content";
+import { DESCRIPTION_MAX_LENGTH, type ArenaId, type ChampionId, type ShoveWord, type StatusId, type SurfaceKind } from "@smash/content";
 import type { Lang } from "./locale.ts";
 import { RU_ARENAS } from "./ru/arenas.ts";
 import { RU_CHAMPIONS } from "./ru/champions/index.ts";
 import type { ChampionText } from "./ru/champions/types.ts";
 import { RU_KEYS } from "./ru/keys.ts";
 import { ruPlural } from "./ru/plural.ts";
+import { RU_STATUSES } from "./ru/statuses.ts";
 import { RU_SURFACES } from "./ru/surfaces.ts";
 import { RU_NARRATIVE_WORDS, RU_SHOVE_WORDS, RU_TERMS } from "./ru/terms.ts";
 import { RU_UI } from "./ru/ui.ts";
@@ -22,6 +23,8 @@ export interface Translation {
   champions: Partial<Readonly<Record<ChampionId, ChampionText>>>;
   arenas: Readonly<Record<ArenaId, { name: string; description: string }>>;
   surfaces: Readonly<Record<SurfaceKind, { name: string; description: string }>>;
+  /** What each status does, in a line (the popup over a status in a description); its tag stays English. */
+  statuses: Readonly<Record<StatusId, string>>;
   /** The mechanics in the language (lower case, every form), each standing for its English term (docs/WRITING.md). */
   terms: Readonly<Record<string, string>>;
   /** The language's word for a light shove (rich.ts: SHOVE_WORDS), in every form. */
@@ -46,6 +49,7 @@ export const TRANSLATIONS: Readonly<Record<Exclude<Lang, "en">, Translation>> = 
     champions: RU_CHAMPIONS,
     arenas: RU_ARENAS,
     surfaces: RU_SURFACES,
+    statuses: RU_STATUSES,
     terms: RU_TERMS,
     shoveWords: RU_SHOVE_WORDS,
     narrative: RU_NARRATIVE_WORDS,

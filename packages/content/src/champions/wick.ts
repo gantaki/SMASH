@@ -123,8 +123,10 @@ export const wick: Champion = {
       description: "Stands still in a [counter] stance for {1 s}. The next direct hit is blocked, and the attacker gets her *Hex Candle*; one already burning on them is fed {3} times at once.",
       icon: "waxSeal",
       cooldown: 10,
+      // Every counter: a tenth of a second to raise, rooted through it and the stance (rules.counter).
+      castTime: 0.1,
+      castMoveMultiplier: 0,
       duration: 1,
-      // She stands like a candle: nothing else holds her in place, and nothing else is so plain to see.
       moveMultiplier: 0,
       // Whoever broke the seal, from wherever they struck it: further than any shot in the game flies (17 m).
       punishRange: 18,

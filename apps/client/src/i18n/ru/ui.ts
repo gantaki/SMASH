@@ -210,8 +210,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
     "С {{at}}-й секунды начинается внезапная смерть: безопасная зона сжимается, и все, кто за ней, получают урон.",
   "The Forge: troughs of fire run out from the orb like spokes. Each throws sparks for {{warn}} s, then erupts and burns everyone standing on it. They erupt in turn for the whole match: shove your foe across one into the anvil wall along it.":
     "Кузня: огненные желоба расходятся от сферы, как спицы. Каждый {{warn}} с сыплет искрами, а потом извергается и обжигает всех, кто на нём стоит. Желоба извергаются по очереди весь матч: толкните врага через желоб в стену-наковальню вдоль него.",
-  "The Mill Quay: a canal runs along each side of the street, one each way. The water is knee-deep and carries whoever is in it at {{flow}} m/s. A wall and a stone guardian stand between each gate and the middle; the shards lie behind the walls.":
-    "Мельничная набережная: по обе стороны улицы текут каналы, в разные стороны. Вода по колено и уносит всех, кто в ней, со скоростью {{flow}} м/с. Между каждыми воротами и центром стоят стена и каменный страж; осколки лежат за стенами.",
+  "The Mill Quay: a canal runs along each side of the street, one each way. The water is knee-deep and carries whoever is in it at {{flow}} m/s. Past each canal lies a narrow bank: the shards are there, and a jump pad that throws back over the water onto the orb.":
+    "Мельничная набережная: по обе стороны улицы текут каналы, в разные стороны. Вода по колено и уносит всех, кто в ней, со скоростью {{flow}} м/с. За каждым каналом узкий берег: там лежат осколки и прыжковая площадка, которая перебрасывает обратно через воду к сфере.",
   "Knocked back into something hard (stone, concrete, the arena wall, a raised wall or a companion lying as cover), a fighter is slammed: stunned for {{stun}} s and hurt for {{damage}}, more only where a kit is built on it (Hystrix's quills and Long Quill). Wood gives: knocked into a barrier or a crate, a fighter is not stunned, only slowed for a moment and hurt for {{bump}}. A light shove does neither: it is only stopped there. Where you stand relative to the walls matters as much as your health.":
     "Отброшенный во что-то твёрдое (камень, бетон, стену арены, поднятую стену или компаньона-укрытие) боец бьётся о стену: оглушение на {{stun}} с и {{damage}} урона, больше — только у тех, чей набор на этом построен (иглы Hystrix и Long Quill). Дерево поддаётся: врезавшись в барьер или ящик, боец не оглушается, а лишь ненадолго замедляется и получает {{bump}} урона. Лёгкий толчок не даёт ни того, ни другого: боец просто останавливается у преграды. Где вы стоите относительно стен, важно не меньше, чем запас здоровья.",
   "Stone and concrete never break. Everything wooden does: a barrier is cover until it is chopped or shot down, crates can also be pushed and thrown at the enemy. What breaks is gone until the round ends.":
@@ -500,6 +500,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
 
   // ui/Practice.tsx
   Practice: "Тренировка",
+  Back: "Назад",
   "You against a bot": "Вы против бота",
   "You and a bot ally against two bots": "Вы и бот-союзник против двух ботов",
   "You and two bot allies against three bots": "Вы и два бота-союзника против трёх ботов",
@@ -511,7 +512,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   Public: "Открытая",
   Spectators: "Зрители",
   "Nobody watching": "Никто не смотрит",
-  "Only the host changes the room": "Настройки комнаты меняет только хост",
+  "Seats taken": "Занято мест",
+  "{{name}} is the host and sets the room up": "{{name}} — хост и настраивает комнату",
   "Your team": "Ваша команда",
   "Team 1": "Команда 1",
   "Team 2": "Команда 2",
@@ -546,7 +548,13 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "{{count}} open": "открыто: {{count}}",
   "Server offline": "Сервер недоступен",
   "Hide full": "Скрыть полные",
-  "No open rooms yet: make the first one.": "Открытых комнат пока нет: создайте первую.",
+  "No open rooms yet": "Открытых комнат пока нет",
+  "Make the first one, or join a friend's room by its code.": "Создайте первую или войдите в комнату друга по её коду.",
+  "Join by code": "Войти по коду",
+  Show: "Показать",
+  "Any format": "Любой формат",
+  "Any opponent": "Любой соперник",
+  "{{taken}} of {{seats}} seats": "мест: {{taken}} из {{seats}}",
   "No room matches these filters.": "Под эти фильтры комнат нет.",
   "Host: {{name}}": "Хост: {{name}}",
   "vs bots": "против ботов",
@@ -556,9 +564,15 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Every seat is taken: you would watch": "Все места заняты: вы будете зрителем",
   "Room name": "Название комнаты",
   "Vs players": "Против игроков",
-  "Private: by code only": "Закрытая: только по коду",
+  "Private room": "Закрытая комната",
+  "Not in the list: friends come in by its code or its link": "Её нет в списке: друзья входят по коду или по ссылке",
   Create: "Создать",
   Code: "Код",
+
+  // ui/RichText.tsx (a status's popup)
+  Debuff: "Ослабление",
+  Buff: "Усиление",
+  Stance: "Стойка",
 
   // ui/menuParts.tsx
   Format: "Формат",

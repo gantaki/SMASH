@@ -33,15 +33,17 @@ see:
 It also counts the events of the newer mechanics. **A count at or near zero means the bots never got there, and the
 run says nothing about that mechanic.**
 
-The last run (3 December 2026, 105 matches, hard bots) found no problem, but it predates wood that gives
-([ADR 0029](adr/0029-wood-gives.md)), an EX's own cooldown and match-scoped input
-([ADR 0030](adr/0030-match-scoped-player-input.md)); a rerun would be worth it.
+The last run (10 December 2026, `all`, 210 matches of 90 s, hard bots, after every counter took the shared rule:
+raised in 0.1 s, stood still in) found no problem. Counters were answered 386 times and broken through 28 times, Fake
+Out went off 171 times and Backflip vaulted 112 times. Never reached, so the run says nothing about them: `encore`,
+`domeSpawn`, `rewind`, `webSpin`, `stick`.
 
 ## The last bot batch
 
 **4 December 2026**, commits ef55d80 and 190fef5. Normal bots, 40 matches a pairing, the Stone Arena and the Forge.
 Overall win rates run from 24% to 79%; 99 pairings at 80% or more, both arenas counted. Rounds last 30.9 s and 30.0 s
-on average, and 44% and 39% of them reach sudden death. Strong skews (Stone Arena / Forge):
+on average, and 44% and 39% of them reach sudden death. The Forge it was run on was the 18 m one, before it grew to
+21 m. Strong skews (Stone Arena / Forge):
 
 - **Grakk** is on top (79% / 78%) and beats Rosmar, Tenebra, Senba and Atrax 95–98%.
 - **Gochu** beats Tenebra, Trill and Senba 95–98%; **Atrax** beats Trill 98%.
@@ -132,6 +134,13 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
   during the round?
 - **The Forge.** Rifts rest 4 s, warn for 1.5 s, erupt for 0.9 s, 8 damage every 0.3 s: pressure or noise? Are the
   pillars beside them too strong an anvil? Bots step off a rift but do not shove an enemy onto one.
+- **The larger Forge** (21 m, troughs 7 m long). Is a trough now a wall of fire that keeps the four parts of the
+  floor apart for too long, and is the spiked barrier before each spawn a hazard a team is shoved into in the first
+  seconds of a round, where the wood chevron only gave way?
+- **The Mill Quay's far banks.** A ledge 3 m wide behind 6 m of running water: a place to take a shard at a risk, or
+  a moat a ranged champion fights from? Is the jump pad a way onto the orb or only a way off the ledge? With the
+  quay 17 m across, is the water still close enough to matter in a fight on the street (less of it lies within a
+  shove of a bank than on the 13 m quay)?
 - **Which lab mechanic gets the next arena?** Not yet on any arena: bumpers, mud,
   conveyors. One at a time, each as an answer to "what happens when a body is thrown here".
 - Should an unused piece come back as a hazard rather than a rule: a pit as one arena's edge, with a fall that costs

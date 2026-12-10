@@ -60,8 +60,10 @@ describe("directed attacks and defensive stances across kits", () => {
     place(attacker, -3.1, 4.5);
     place(defender, 0, 4.5);
     s.press(1, "q", attacker.x, attacker.z);
+    // The counter is raised (rules.counter) before the blow is sent.
+    const raised = s.run(rules.counter.castTime + TICK_DT);
     s.press(0, "mobility", defender.x, defender.z);
-    const events = s.run(0.67);
+    const events = [...raised, ...s.run(0.67)];
     expect(events).toContainEqual({ t: "counterBroken", unit: defender.id, attacker: attacker.id });
     expect(hasStatus(defender, "counter")).toBe(false);
     expect(events.some((e) => e.t === "counter")).toBe(false);
@@ -94,8 +96,10 @@ describe("directed attacks and defensive stances across kits", () => {
     let fired = false;
     for (let t = 0; t < 120 && !fired; t++) fired = s.run(TICK_DT).some((e) => e.t === "companionAttack");
     expect(fired).toBe(true);
+    // Raised (rules.counter) in time for the Wisp's next shot.
+    s.run(0.4);
     s.press(1, "q", wisp.x, wisp.z);
-    const events = s.run(0.6);
+    const events = s.run(0.9);
     expect(events).toContainEqual({ t: "counter", unit: grakk.id, attacker: wisp.id });
     expect(wisp.hp).toBeLessThan(wisp.maxHp);
     expect(pyra.hp).toBe(pyra.maxHp);
@@ -380,7 +384,7 @@ describe("a rider on a champion, and that champion's own stance", () => {
     const ctx = ctxOf(s.state);
     rideOn(ctx, pet, g, ally, 5, pet.maxHp);
     s.press(2, "q", foe.x, foe.z);
-    s.run(0.1);
+    s.run(rules.counter.castTime + 0.1);
     expect(hasStatus(ally, "counter")).toBe(true);
     const hp = pet.hp;
     const landed = hurt(ctxOf(s.state), ally, 12, foe);

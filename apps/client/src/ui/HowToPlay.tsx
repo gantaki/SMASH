@@ -118,7 +118,7 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
           </li>
           <li>
             {t(
-              "The Mill Quay: a canal runs along each side of the street, one each way. The water is knee-deep and carries whoever is in it at {{flow}} m/s. A wall and a stone guardian stand between each gate and the middle; the shards lie behind the walls.",
+              "The Mill Quay: a canal runs along each side of the street, one each way. The water is knee-deep and carries whoever is in it at {{flow}} m/s. Past each canal lies a narrow bank: the shards are there, and a jump pad that throws back over the water onto the orb.",
               { flow: surfaces.canal.flow ?? 0 },
             )}
           </li>

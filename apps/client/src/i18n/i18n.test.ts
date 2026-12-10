@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SHOVE_WORDS, parseRich, playableChampions, type ArenaId, type Champion, type ChampionId, type ShoveWord, type SurfaceKind } from "@smash/content";
+import { SHOVE_WORDS, STATUS_DESCRIPTION_MAX_LENGTH, STATUS_IDS, parseRich, playableChampions, type ArenaId, type Champion, type ChampionId, type ShoveWord, type StatusId, type SurfaceKind } from "@smash/content";
 import { TRANSLATIONS, type Translation } from "./languages.ts";
 import { LANGS, LangStore, initialLang } from "./locale.ts";
 import { ruPlural } from "./ru/plural.ts";
@@ -85,6 +85,7 @@ function translated(tr: Translation, key: string): string | undefined {
   if (kind === "champion") return tr.champions[id as ChampionId]?.[field as "role" | "blurb"];
   if (kind === "arena") return tr.arenas[id as ArenaId]?.[field as "name" | "description"];
   if (kind === "surface") return tr.surfaces[id as SurfaceKind]?.[field as "name" | "description"];
+  if (kind === "status") return tr.statuses[id as StatusId];
   return undefined;
 }
 
@@ -155,6 +156,17 @@ describe.each(LANGUAGES)("%s", (id, tr) => {
       const wrong = keys.filter((k) => numbersOf(translated(tr, k) ?? "").join() !== numbersOf(now[k]!).join());
       expect(wrong).toEqual([]);
     });
+  });
+
+  it("says what every status does, in the language and within the popup", () => {
+    expect(Object.keys(tr.statuses).sort()).toEqual([...STATUS_IDS].sort());
+    for (const s of STATUS_IDS) {
+      const text = tr.statuses[s];
+      // A translation runs longer than the English, as a description does (`fit`).
+      expect(text.length, `${s}: too long for the popup`).toBeLessThanOrEqual(STATUS_DESCRIPTION_MAX_LENGTH + 20);
+      expect(latinWords(text), `${s}: write it in the language`).toEqual([]);
+      expect(text, s).not.toMatch(/\d/);
+    }
   });
 
   describe("the champions", () => {
