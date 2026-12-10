@@ -736,7 +736,9 @@ export function knock(
     // body's light or the floor then make of it.
     ...(shoveImpacts(distance, carried) ? {} : { weak: true as const }),
   };
-  cancelCast(ctx, t);
+  // Only a strong shove interrupts: a weak one moves the body, and a wind-up goes on (units.ts holds it back until the
+  // shove is over).
+  if (!t.forced.weak) cancelCast(ctx, t);
 }
 
 /** The way through a gate pair a pull goes (Projectile.gate): into the ring at `enter`, out of the one at `exit`. */

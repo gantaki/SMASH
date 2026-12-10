@@ -213,7 +213,7 @@ The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet
 - **What a status blocks** is data (`blocks`: move, mobility, abilities, basic, turn). An `interrupts` status also stops
   what it blocks that is already under way: a wind-up in a blocked slot, a ground dash, a channel that can be stopped.
   A root does not interrupt: a mobility wind-up started before it still goes off. Forced movement cancels any cast in
-  progress.
+  progress, except a weak shove ("Knockback and the slam").
 - **What a row can say beyond blocking** ([ADR 0014](adr/0014-status-modifiers-and-hooks.md)): `modifies` (move
   speed, damage taken or dealt, displacement, cooldown rate, "less" or "more" by `amount`; statuses on the same number
   multiply), `keeps`, `seesEnemies`, `breaksOnDamage`, `breaksAfterDamage`, `onExpire`, `walks`, `periodic`. A new
@@ -309,6 +309,9 @@ weak shove is only stopped ([ADR 0029](adr/0029-wood-gives.md), [ADR 0041](adr/0
   stops it, takes nothing, and is not sent off. The line is the distance the ability gives (after a `falloff`), not
   what light, adrift or the floor make of it. A description says a weak shove `{light}`. What carries or throws a body
   is always strong: a charge's carry, a throw over the thrower (`knockback.over`).
+- **Only a strong shove interrupts.** A weak one moves the body and a wind-up goes on: one that runs out meanwhile goes
+  off as soon as the shove is over, and a volley keeps firing. There are more shoves here than in Battlerite, and a
+  nudge that cannot slam should not cost a cast either. A pull and a carry always interrupt.
 - **Every solid thing says what it is made of** (its `Body`): a row of `OBSTACLES` for an obstacle kind, `ARENA_WALL`
   for the arena wall, `CompanionDef.cover` for what an R leaves lying, `EffigyAbility.cover` for an effigy.
   `BODY_IMPACT` turns that into the outcome: hard is a slam, soft a bump, springy a bounce.
@@ -351,7 +354,7 @@ Rules that keep it fair:
 - **There is no weight** ([ADR 0052](adr/0052-no-speed-or-weight-stats.md)): a shove moves every champion the distance
   on the ability. Only `light`, `adrift` and the floor change it, and light and adrift together never carry it more
   than half as far again (`rules.displacement.cap`). `unstoppable` ignores knockback and pull.
-- **Forced movement cancels a cast in progress**, so a shove is also an interrupt.
+- **Forced movement cancels a cast in progress**, so a strong shove is also an interrupt; a weak one is not.
 - **Typical distance is 3–4.5 m**: enough to reach a wall that was within reach, not enough to cross the arena.
 - **Arenas are built for it**: something to be pushed into stands within about 6 m of where fights happen; in the
   middle it may be wood, for bumps, with the stone for slams on the edges ([ARENAS.md "The stone arena"](ARENAS.md#the-stone-arena)).

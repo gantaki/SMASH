@@ -471,6 +471,57 @@ describe("cancelling a cast", () => {
     expect(of(ctx.events, "castCancel").map((e) => e.reason)).toEqual(["interrupted"]);
     expect(s.b.cast).toBeNull();
   });
+
+  it("goes on with a wind-up under a weak shove and lets it off once the shove is over", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, 5, 10);
+    place(s.b, 5, 8);
+    s.press(1, "secondary", 5, 10);
+    s.run(0.1);
+    expect(s.b.cast?.slot).toBe("secondary");
+    // Its wind-up runs out in the middle of the shove: it waits for the shove to end.
+    s.b.cast!.time = 0.05;
+    const ctx = ctxOf(s.state);
+    knock(ctx, s.b, -1, 0, rules.impact.minShove - 0.5, 0.3, s.a);
+    expect(s.b.forced?.weak).toBe(true);
+    expect(of(ctx.events, "castCancel")).toHaveLength(0);
+    const during = s.run(0.15);
+    expect(s.b.cast?.slot).toBe("secondary");
+    expect(of(during, "abilityFire").filter((e) => e.unit === s.b.id)).toHaveLength(0);
+    const after = s.run(0.3);
+    expect(s.b.forced).toBeNull();
+    expect(of(after, "castCancel")).toHaveLength(0);
+    expect(of(after, "abilityFire").filter((e) => e.unit === s.b.id).map((e) => e.slot)).toEqual(["secondary"]);
+  });
+
+  it("is interrupted by a strong shove", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, 5, 10);
+    place(s.b, 5, 8);
+    s.press(1, "secondary", 5, 10);
+    s.run(0.1);
+    const ctx = ctxOf(s.state);
+    knock(ctx, s.b, -1, 0, rules.impact.minShove, 0.3, s.a);
+    expect(of(ctx.events, "castCancel").map((e) => e.reason)).toEqual(["interrupted"]);
+    expect(s.b.cast).toBeNull();
+  });
+
+  it("keeps a volley going under a weak shove; a strong one cuts it short", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, 0, 4);
+    place(s.b, 10, -10);
+    const shard = lune.abilities.primary!;
+    if (shard.kind !== "projectile" || !shard.burst) throw new Error("unexpected Moonshard");
+    s.press(0, "primary", 0, 10);
+    s.run(shard.castTime! + TICK_DT);
+    const left = s.a.burst!.left;
+    knock(ctxOf(s.state), s.a, 1, 0, rules.impact.minShove - 0.5, 0.3, s.b);
+    s.run(shard.burst.interval + TICK_DT);
+    expect(s.a.burst?.left).toBeLessThan(left);
+    knock(ctxOf(s.state), s.a, 1, 0, rules.impact.minShove, 0.3, s.b);
+    s.run(TICK_DT);
+    expect(s.a.burst).toBeNull();
+  });
 });
 
 describe("slows", () => {
