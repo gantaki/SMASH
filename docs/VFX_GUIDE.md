@@ -459,7 +459,9 @@ view without editing `Fx.ts` or `GameView.ts`:
 An ability names its effect through `vfx.code` with the `kit` hook (`on: ["kit"]`, plus `flight` when the module draws
 the projectile's head); a companion through its own `vfx.code`. Spine ids stay beside the code id in a hybrid. The
 module checks the ability's or the companion's code to know what is its own; `c.palette(unitId)` gives the champion's
-colours, `c.pos(unit)` where a unit is drawn this frame, `c.hidden` what the fog hides.
+colours, `c.pos(unit)` where a unit is drawn this frame, `c.hidden` what the fog hides. `c.spine(id, x, z, dx, dz)`
+plays a Spine effect once, for an event of the kit the view plays no Spine effect for itself (a swap, a double's pop,
+a summon): the module lays it over its own code effect, the id read off the ability's `vfx` (a hybrid, §10).
 
 ### What is in the game
 
@@ -638,3 +640,19 @@ To add one:
    The Spine fallback (`play` returned false) still stands for the Spine half; the code half does not depend on it.
 5. Keep the two from doing the same job. The Meteor's Spine warning was dropped when its code effect began to warm
    the floor and count down with rings: two warnings at once is noise.
+
+The other way round, a champion whose effects are all code (a module, §9) can take Spine **enhancers** over them:
+small BoneGyre effects that add what the code lacks (a cut along the blow, a crisp ring, sharp shards, lines of
+speed or pull), not a second copy of what it draws. Jana's are the first (`assets/vfx/feint_hits_fx/`,
+`feint_skills_fx/`, `docs/champions/jana.md` "Look"). Her feathers name theirs through `vfx.fire` and `vfx.hit`, which
+the view plays by itself (beside a module's claim: a claim mutes plain particles, never Spine); the events only her
+module draws (a swap, a pop, a summon, the hall going up) name theirs in the ability's `vfx` too, and the module plays
+them with `c.spine`. Three things learned on them:
+
+- Over a code effect that is already near white, an additive enhancer burns into one white disc on a pale floor: give
+  it no core of its own, keep its rings thin and half transparent, and give a shape that must read (a hook, cracks)
+  a darker partner in the normal blend under it.
+- Whatever repeats a move (her doubles) plays its enhancer too: the view plays a repeated shot's `vfx.fire` at every
+  double that throws it, or the release would tell her apart.
+- The enhancer goes on every place the code effect goes, under the same rule of who sees it (her Switch only for her
+  own team, as its panes).

@@ -27,6 +27,12 @@ export interface FxCtx {
   readonly viewerTeam: 0 | 1;
   /** A unit's champion (a companion's owner's): its two particle colours and its signature colour. */
   palette(unitId: number): { col: [RGB, RGB]; hex: string };
+  /**
+   * Plays the Spine effect `id` (vfx/spineManifest.ts) once at (x, z), its blow along the unit vector (dx, dz): for an
+   * event of the kit that the view plays no Spine effect for itself, so a module lays a BoneGyre effect over its own
+   * code effect (a hybrid). The id comes from the ability's `vfx`. False when there is none (or it is not loaded).
+   */
+  spine(id: string | undefined, x: number, z: number, dx?: number, dz?: number): boolean;
 }
 
 export interface ChampionFx {

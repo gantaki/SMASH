@@ -390,6 +390,8 @@ export class GameView {
     });
 
     this.spine = new SpineFx(scene);
+    // A champion's module lays a Spine effect over its own code effect (FxCtx.spine).
+    this.fx.playSpine = (id, x, z, dx, dz) => this.spine.play(id, this.camera, x, z, dx, dz);
     // A channel's own effect turns around the champion for as long as the channel lasts.
     this.fx.onChannel = (id, x, z, a) => this.spine.hold(a.vfx?.loop, id, this.camera, x, z);
     // A wind-up's own effect is held along the aim and grows as the wind-up fills.
@@ -1483,6 +1485,8 @@ export class GameView {
               if (repeats || c.team !== this.viewerTeam) view.attack(a);
               if (!repeats) continue;
               const fa = Math.atan2(e.aimX - c.x, e.aimZ - c.z);
+              // Its own release effect too, as the champion's below: a release only she had would tell her apart.
+              this.spine.play(a.vfx?.fire, this.camera, c.x, c.z, Math.sin(fa), Math.cos(fa));
               p.emit(c.x + Math.sin(fa) * 0.9, 1.15, c.z + Math.cos(fa) * 0.9, { n: 10, spd: 3.5, dx: Math.sin(fa), dz: Math.cos(fa), cone: 0.45, col: col[0], col2: col[1], life: 0.3, size: 0.4 });
             }
           }

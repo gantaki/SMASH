@@ -119,6 +119,8 @@ export class HallOfMirrors {
     eng.flare(mid, ENTRY.flare, ENTRY.flareDur);
     eng.ring(e.x, e.z, ENTRY.wave, e.radius + ENTRY.wave, ENTRY.waveDur, ENTRY.waveW, ENTRY.waveA);
     eng.diamond(e.x, e.z, 0, ENTRY.diamond, 1.6, 0.45);
+    // Over it, its Spine effects (FxCtx.spine): the ring landing on the circle, and the slit at every figure below.
+    c.spine(a.vfx?.fire, e.x, e.z);
     // From where she cast to every one of the places: none of them is told apart. Nothing is drawn at a figure the fog
     // hides, and no streak leaves a spot it hid (that would show where she or a copy stands).
     const from = this.castFrom.get(e.unit);
@@ -128,6 +130,7 @@ export class HallOfMirrors {
       if (!u || c.hidden.has(id)) continue;
       if (from) eng.streak(V(from.x, CHEST, from.z), V(u.x, CHEST, u.z), ENTRY.streak, ENTRY.core, ENTRY.halo);
       eng.pane(u.x, u.z, { h: ENTRY.paneH, w: ENTRY.paneW, dur: ENTRY.paneDur, a: 1 });
+      c.spine(a.vfx?.hit, u.x, u.z);
       eng.glint(V(u.x, CHEST, u.z), ENTRY.glint, 0.3);
       eng.shake(u.x, u.z, ENTRY.feathers);
     }

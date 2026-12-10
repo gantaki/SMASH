@@ -1,0 +1,43 @@
+
+feint_skills_fx.png
+size: 738,1751
+filter: Linear,Linear
+pma: false
+smash_jana_skills_fx/n_bigring
+  bounds: 0,0,478,478
+smash_jana_skills_fx/n_cracks_0
+  bounds: 480,0,256,256
+smash_jana_skills_fx/n_ring_0
+  bounds: 0,480,242,242
+smash_jana_skills_fx/n_ring_1
+  bounds: 244,480,242,242
+smash_jana_skills_fx/n_ring_2
+  bounds: 488,480,242,242
+smash_jana_skills_fx/n_ring_3
+  bounds: 0,724,242,242
+smash_jana_skills_fx/n_ring_4
+  bounds: 244,724,242,242
+smash_jana_skills_fx/n_ring_5
+  bounds: 488,724,242,242
+smash_jana_skills_fx/n_ring_6
+  bounds: 0,968,242,242
+smash_jana_skills_fx/n_ring_7
+  bounds: 244,968,242,242
+smash_jana_skills_fx/n_hook
+  bounds: 488,968,239,241
+smash_jana_skills_fx/n_cracks_4
+  bounds: 0,1212,228,233
+smash_jana_skills_fx/n_cracks_5
+  bounds: 230,1212,228,233
+smash_jana_skills_fx/n_cracks_3
+  bounds: 460,1212,223,231
+smash_jana_skills_fx/n_cracks_2
+  bounds: 0,1447,205,214
+smash_jana_skills_fx/n_cracks_1
+  bounds: 207,1447,172,176
+smash_jana_skills_fx/n_shard
+  bounds: 381,1447,122,122
+smash_jana_skills_fx/n_twinkle
+  bounds: 505,1447,118,118
+smash_jana_skills_fx/n_cut
+  bounds: 0,1663,468,86

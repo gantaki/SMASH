@@ -1,8 +1,10 @@
 // Jana's code effect ids: what an ability names through `vfx.code`, the hooks, the module.
 // All are drawn by her module (index.ts, the `kit` hook), from the parts in engine.ts and parts.ts.
 
-import { abilityById } from "@smash/content";
+import { abilityById, getChampion, type AbilitySlot, type AbilityVfx } from "@smash/content";
+import type { Unit } from "@smash/sim";
 import type { CodeHook } from "../codeEffects.ts";
+import type { FxCtx } from "../kits.ts";
 
 export const FEINT_CODES = {
   /** A feather turning in the hand; the feather in flight leading a white-hot streak in a violet ribbon; a star glint, diamond sparks and feathers fluttering down where it lands (Feathers.ts). */
@@ -24,6 +26,22 @@ export const FEINT_CODES = {
 export type FeintCode = keyof typeof FEINT_CODES;
 
 export const isFeintCode = (code: string | undefined): code is FeintCode => !!code && Object.hasOwn(FEINT_CODES, code);
+
+/** The champion whose moves a unit's are: its own, or its owner's for a double (a status's source may be either). */
+export function championOf(c: FxCtx, id: number): Unit | undefined {
+  const u = c.state.units.find((x) => x.id === id);
+  if (u?.kind === "companion") return c.state.units.find((x) => x.id === u.owner);
+  return u;
+}
+
+/**
+ * The Spine effect a hook of slot `slot` names (its ability's `vfx`), for the champion whose moves unit `id`'s are:
+ * what the module lays over its own code effect for an event the view plays no Spine effect for (FxCtx.spine).
+ */
+export function slotVfx(c: FxCtx, id: number, slot: AbilitySlot, hook: Exclude<keyof AbilityVfx, "code">): string | undefined {
+  const src = championOf(c, id);
+  return src?.kind === "champion" ? getChampion(src.champion).abilities[slot]?.vfx?.[hook] : undefined;
+}
 
 /** The code effect of ability `id` when it is one of Jana's, else undefined. */
 export function feintCode(id: string | null | undefined): FeintCode | undefined {

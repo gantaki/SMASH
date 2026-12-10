@@ -110,6 +110,27 @@ const drumfire = (animation: string, place: SpinePlacement, height: number, extr
   ...extra,
 });
 
+/** Jana's thrown feathers (BoneGyre "SMASH Jana FX"): laid over her code effects (render/vfx/feint), not in place of them. */
+const feintHit = (animation: string, place: SpinePlacement, height: number, offset: number): SpineEffectDef => ({
+  file: "feint_hits_fx",
+  animation,
+  place,
+  height,
+  offset,
+});
+
+/** Jana's tricks (BoneGyre "SMASH Jana Skills FX"), over her code effects too; each is drawn round its own centre. */
+const feintSkill = (animation: string, place: SpinePlacement, height: number): SpineEffectDef => ({
+  file: "feint_skills_fx",
+  animation: `smash_jana_skills_fx_${animation}`,
+  place,
+  height,
+  offset: 0,
+});
+
+/** Meters above the floor of a figure's middle: where a pane of hers flashes as she comes or goes. */
+const FIGURE_MID = 1.05;
+
 /** Meters from Tala to the muzzle of her shouldered rifle, along the aim. */
 const RIFLE_MUZZLE = 1.1;
 
@@ -175,6 +196,20 @@ export const SPINE_VFX = {
   tally_drumfire_loop: drumfire("drumfire_loop", "floor", SHOT_HEIGHT, { loop: true, coreSize: 0.075 }),
   tally_drumfire_hit: drumfire("drumfire_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
   tally_drumfire_last_hit: drumfire("drumfire_last_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
+  // Jana's enhancers, over the code effect of each (docs/champions/jana.md "Look"). Her feathers: a quill cut through
+  // the body hit, Pincer's crossed cuts and shove front, Pincer's crescent on the floor where it leaves the hand (at
+  // every double that throws it too), Lure's hook and pull, on the body a little toward her.
+  feint_quick_hit: feintHit("quick_hit", "billboard", SHOT_HEIGHT, -0.35),
+  feint_pincer_hit: feintHit("pincer_hit", "billboard", SHOT_HEIGHT, -0.35),
+  feint_pincer_fire: feintHit("pincer_fire", "floor", ON_FLOOR, 0),
+  feint_lure_hit: { ...feintSkill("lure_hit", "billboard", SHOT_HEIGHT), offset: -0.35 },
+  // Her tricks, played by her module (render/vfx/feint), never telling a double from her: a slit of mirror light where
+  // she switches (both ends) and where a figure stands as her hall goes up; the double stepping out of a pane; the one
+  // pop of every double, image and copy of hers; the hall's ring landing at 5 m on the floor.
+  feint_switch_flash: feintSkill("switch_flash", "billboard", FIGURE_MID),
+  feint_double_summon: feintSkill("double_summon", "billboard", FIGURE_MID),
+  feint_double_pop: feintSkill("double_pop", "billboard", SHOT_HEIGHT),
+  feint_hall_enter: feintSkill("hall_enter", "floor", ON_FLOOR),
 } satisfies Record<string, SpineEffectDef>;
 
 export type SpineVfxId = keyof typeof SPINE_VFX;

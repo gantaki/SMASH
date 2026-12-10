@@ -198,6 +198,8 @@ export class Fx {
   viewer: number | null = null;
   /** Whether the viewer sees (x, z) as unit `id` would be seen there, by `state` now (set by GameView: fog of war). */
   seenAt?: (state: MatchState, id: number, x: number, z: number) => boolean;
+  /** Plays a Spine effect once (set by GameView: its SpineFx and camera), for a module's FxCtx.spine. */
+  playSpine?: (id: string | undefined, x: number, z: number, dx: number, dz: number) => boolean;
   readonly fireShots: FireShots;
   readonly flameShield: FlameShield;
   /** A champion of the viewer's team fills its energy bar: a column of the bar's gold around it (vfx/EnergyPillar.ts). */
@@ -315,6 +317,7 @@ export class Fx {
       time,
       viewerTeam: this.viewerTeam,
       palette: (id) => this.paletteOf(state ?? this.lastState!, id, "#ffffff"),
+      spine: (id, x, z, dx = 1, dz = 0) => this.playSpine?.(id, x, z, dx, dz) ?? false,
     };
   }
 
