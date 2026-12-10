@@ -1,5 +1,6 @@
 // Jana's code effects (docs/VFX_GUIDE.md §9, "A champion's module"; the approved preview tools/vfx-preview/kits/feint.js).
-// Her effects are feathers and tricks of the eye: a real feather (a drawing) in a violet halo, glints like a mirror
+// Her effects are feathers and tricks of the eye (with BoneGyre's Spine effects laid over them, a hybrid: the view
+// plays her feathers' through `vfx.fire` and `vfx.hit`, this module the rest through FxCtx.spine): a real feather (a drawing) in a violet halo, glints like a mirror
 // catching the light, diamond sparks, panes of mirror light, feathers fluttering down. Every shot of hers is thrown by
 // her doubles too, and every unit of hers that pops pops the same: nothing in an effect tells the real one.
 // One file per effect beside this one: Feathers (her three thrown feathers), Lure (its charm), Tricks (Switch, Fake
@@ -7,22 +8,15 @@
 // parts (palettes, shaders, the feather, the hearts); figures (who plays a move of hers).
 
 import { abilityById, getChampion, type Ability } from "@smash/content";
-import type { Projectile, SimEvent, Unit } from "@smash/sim";
+import type { Projectile, SimEvent } from "@smash/sim";
 import type { ChampionFxFactory, FxCtx } from "../kits.ts";
-import { feintCode } from "./codes.ts";
+import { championOf, feintCode, slotVfx } from "./codes.ts";
 import { Engine } from "./engine.ts";
 import { Feathers, isFeather } from "./Feathers.ts";
 import { HallOfMirrors } from "./Hall.ts";
 import { LureCharm } from "./Lure.ts";
 import { LURE, VIOLET } from "./parts.ts";
 import { Tricks } from "./Tricks.ts";
-
-/** The champion whose shots a unit's are: its own, or its owner's for a double (a status's source may be either). */
-function championOf(c: FxCtx, id: number): Unit | undefined {
-  const u = c.state.units.find((x) => x.id === id);
-  if (u?.kind === "companion") return c.state.units.find((x) => x.id === u.owner);
-  return u;
-}
 
 /** The code effect of slot `slot` of the champion whose shots unit `id`'s are. */
 function slotCode(c: FxCtx, id: number, slot: "primary" | "e"): ReturnType<typeof feintCode> {
@@ -111,7 +105,10 @@ export const feintFx: ChampionFxFactory = (kit) => {
         // Every unit of hers that pops (hit, or spent by her Fake Out) or goes (its time up, her hall over): the one pop.
         case "doublePop":
         case "companionLeave":
-          if (Tricks.feintDouble(c, e.unit) && !c.hidden.has(e.unit)) violet.pop(e.x, e.z);
+          if (Tricks.feintDouble(c, e.unit) && !c.hidden.has(e.unit)) {
+            violet.pop(e.x, e.z);
+            c.spine(slotVfx(c, e.unit, "companion", "end"), e.x, e.z);
+          }
           break;
         default:
           break;

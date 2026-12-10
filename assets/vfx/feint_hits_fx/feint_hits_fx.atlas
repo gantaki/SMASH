@@ -1,0 +1,35 @@
+
+feint_hits_fx.png
+size: 501,1751
+filter: Linear,Linear
+pma: false
+n_crescent
+  bounds: 0,0,301,480
+n_front
+  bounds: 303,0,196,256
+n_ring_0
+  bounds: 0,482,242,242
+n_ring_1
+  bounds: 244,482,242,242
+n_ring_2
+  bounds: 0,726,242,242
+n_ring_3
+  bounds: 244,726,242,242
+n_ring_4
+  bounds: 0,970,242,242
+n_ring_5
+  bounds: 244,970,242,242
+n_ring_6
+  bounds: 0,1214,242,242
+n_ring_7
+  bounds: 244,1214,242,242
+n_dark
+  bounds: 0,1458,122,200
+n_shard
+  bounds: 124,1458,124,124
+n_glow
+  bounds: 250,1458,124,124
+n_twinkle
+  bounds: 376,1458,110,110
+n_cut
+  bounds: 0,1660,470,89

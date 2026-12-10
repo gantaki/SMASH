@@ -47,8 +47,9 @@ export const feint: Champion = {
       visual: { core: WHITE, glow: INK, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 2,
       color: WHITE,
-      // The feather (a drawing) leading a white-hot streak in a violet ribbon (render/vfx/feint/Feathers.ts).
-      vfx: { code: "feint_quick_feather" },
+      // The feather (a drawing) leading a white-hot streak in a violet ribbon (render/vfx/feint/Feathers.ts); a quill
+      // cut over its hit (Spine, assets/vfx/feint_hits_fx).
+      vfx: { code: "feint_quick_feather", hit: "feint_quick_hit" },
       sfx: { cast: "windup_swing", fire: "wisp_shot", hit: "blade_hit" },
     },
     secondary: {
@@ -71,8 +72,9 @@ export const feint: Champion = {
       cratePush: 9,
       // (Not the ink itself: a telegraph and an icon in it would not show on the floor or the dark slots.)
       color: SHEEN,
-      // The same feather, heavier; a shock ring and a skid of light where it shoves (render/vfx/feint/Feathers.ts).
-      vfx: { code: "feint_pincer" },
+      // The same feather, heavier; a shock ring and a skid of light where it shoves (render/vfx/feint/Feathers.ts);
+      // crossed cuts over its hit and a crescent on the floor as it leaves the hand (Spine, assets/vfx/feint_hits_fx).
+      vfx: { code: "feint_pincer", fire: "feint_pincer_fire", hit: "feint_pincer_hit" },
       sfx: { cast: "windup_fire", fire: "hook_throw", hit: "heavy_hit" },
     },
     mobility: {
@@ -91,8 +93,9 @@ export const feint: Champion = {
       // Whoever dives the one that turns out to be her meets a shield (a support's answer to a diver).
       self: [{ id: "shield", amount: 20, duration: 2 }],
       color: WHITE,
-      // Panes of mirror light at both ends and a streak between them, for her own team (render/vfx/feint/Tricks.ts).
-      vfx: { code: "feint_switch" },
+      // Panes of mirror light at both ends and a streak between them, for her own team (render/vfx/feint/Tricks.ts);
+      // a slit of mirror light over each end (Spine, assets/vfx/feint_skills_fx, played by her module).
+      vfx: { code: "feint_switch", fire: "feint_switch_flash" },
       sfx: { fire: "blink" },
     },
     q: withEx<FakeOutAbility>(
@@ -140,8 +143,9 @@ export const feint: Champion = {
       visual: { core: "#ffe3ff", glow: GLINT, size: 0.2 },
       cratePush: 1,
       color: GLINT,
-      // The feather in magenta, twinkling; hearts of the charm and a glint leading the enemy (render/vfx/feint/Lure.ts).
-      vfx: { code: "feint_lure" },
+      // The feather in magenta, twinkling; hearts of the charm and a glint leading the enemy (render/vfx/feint/Lure.ts);
+      // a hook drawn back toward her over its hit (Spine, assets/vfx/feint_skills_fx).
+      vfx: { code: "feint_lure", hit: "feint_lure_hit" },
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
     },
     companion: {
@@ -155,8 +159,9 @@ export const feint: Champion = {
       cooldown: 12,
       energyCost: 25,
       color: WHITE,
-      // A pane where the Double steps out; the shared pop for every double of hers (render/vfx/feint/Tricks.ts).
-      vfx: { code: "feint_double" },
+      // A pane where the Double steps out; the shared pop for every double of hers (render/vfx/feint/Tricks.ts);
+      // over them the pane splitting in two (`fire`) and glass cracking (`end`): Spine, played by her module.
+      vfx: { code: "feint_double", fire: "feint_double_summon", end: "feint_double_pop" },
       sfx: { fire: "companion_command" },
     },
     ultimate: {
@@ -177,8 +182,9 @@ export const feint: Champion = {
       // While the hall stands she goes from mirror to mirror.
       switchCooldown: 1,
       color: WHITE,
-      // The circle drawn, the floor's pentagon and diamonds, panes at the places (render/vfx/feint/Hall.ts).
-      vfx: { code: "feint_hall" },
+      // The circle drawn, the floor's pentagon and diamonds, panes at the places (render/vfx/feint/Hall.ts);
+      // over them a ring landing on the circle (`fire`) and Switch's slit at every figure (`hit`): Spine, by her module.
+      vfx: { code: "feint_hall", fire: "feint_hall_enter", hit: "feint_switch_flash" },
       sfx: { cast: "ult_cast", fire: "blink" },
     },
   },

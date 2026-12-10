@@ -509,11 +509,14 @@ function heave(ctx: Ctx, u: ChampionUnit): void {
   if (thrown) thrown.through = u.id;
 }
 
-/** The rest of a volley (ProjectileAbility.burst). A stun or forced movement cuts it short, as it cancels a wind-up. */
+/**
+ * The rest of a volley (ProjectileAbility.burst). A stun or forced movement cuts it short, as it cancels a wind-up; a
+ * weak shove does not (rules.impact.minShove).
+ */
 function volley(ctx: Ctx, u: ChampionUnit): void {
   const b = u.burst!;
   const a = abilityOf(u, b.slot);
-  if (a?.kind !== "projectile" || !a.burst || abilityBlocked(u, b.slot, a) || u.forced || ctx.state.phase !== "fight") {
+  if (a?.kind !== "projectile" || !a.burst || abilityBlocked(u, b.slot, a) || (u.forced && !u.forced.weak) || ctx.state.phase !== "fight") {
     u.burst = null;
     return;
   }
@@ -671,7 +674,10 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     // (Not scaled by the range's wind-up slider: at 0% every tap would go its whole length.)
     const time = spec?.time ?? 0;
     const charging = !!c.charge && holdCharge(c.charge, u.held.includes(c.slot), time, dt);
-    if (c.time <= 0 && !charging) {
+    // Under a weak shove (the only forced movement a wind-up lives through) it goes off once the shove is over, held
+    // at its end meanwhile.
+    if (u.forced && !c.charge) c.time = Math.max(0, c.time);
+    if (c.time <= 0 && !charging && !u.forced) {
       const slot = c.slot;
       u.chargeShare = c.charge ? chargeShareOf(c.charge, time) : 1;
       u.cast = null;

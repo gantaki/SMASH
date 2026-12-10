@@ -390,6 +390,8 @@ export class GameView {
     });
 
     this.spine = new SpineFx(scene);
+    // A champion's module lays a Spine effect over its own code effect (FxCtx.spine).
+    this.fx.playSpine = (id, x, z, dx, dz) => this.spine.play(id, this.camera, x, z, dx, dz);
     // A channel's own effect turns around the champion for as long as the channel lasts.
     this.fx.onChannel = (id, x, z, a) => this.spine.hold(a.vfx?.loop, id, this.camera, x, z);
     // A wind-up's own effect is held along the aim and grows as the wind-up fills.
@@ -1483,6 +1485,8 @@ export class GameView {
               if (repeats || c.team !== this.viewerTeam) view.attack(a);
               if (!repeats) continue;
               const fa = Math.atan2(e.aimX - c.x, e.aimZ - c.z);
+              // Its own release effect too, as the champion's below: a release only she had would tell her apart.
+              this.spine.play(a.vfx?.fire, this.camera, c.x, c.z, Math.sin(fa), Math.cos(fa));
               p.emit(c.x + Math.sin(fa) * 0.9, 1.15, c.z + Math.cos(fa) * 0.9, { n: 10, spd: 3.5, dx: Math.sin(fa), dz: Math.cos(fa), cone: 0.45, col: col[0], col2: col[1], life: 0.3, size: 0.4 });
             }
           }
@@ -1740,7 +1744,7 @@ export class GameView {
           }
           if (e.amount > 0) {
             const color = mine ? "#ff7b6b" : byMe ? "#fff4d6" : "#ffcf9e";
-            if (numbered) overlay.floatDamage(tally, e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, color, 25);
+            if (numbered) overlay.floatDamage(tally, e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, color);
             if (mine && !e.dot) this.sound("hurt");
           }
           // Only a big blow shakes the view, the viewer's own or one the viewer takes: a basic attack does not.
@@ -1785,7 +1789,7 @@ export class GameView {
         case "heal": {
           const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
-          overlay.floatText(e.x + rand(-0.3, 0.3), 2.5, e.z, `+${Math.max(1, Math.round(e.amount))}`, "#9dff9a");
+          overlay.floatHeal(e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, "#9dff9a");
           break;
         }
         case "buff": {
@@ -2422,7 +2426,7 @@ export class GameView {
           this.sound("orb_break", e.x, e.z);
           const u = unit(e.by);
           if (!u) break;
-          overlay.floatText(u.x, 2.9, u.z, `+${e.heal}`, "#7dffa0", true);
+          overlay.floatHeal(u.x, 2.9, u.z, e.heal, "#7dffa0");
           this.cb.message(u.id === me.id ? t("Orb is yours: +{{heal}} health, +{{energy}} energy", { heal: e.heal, energy: e.energy }) : t("The opponent took the orb"), 1.8);
           break;
         }
@@ -2465,7 +2469,10 @@ export class GameView {
           fx.wave(e.x, e.z, 1.3, col, 0.3, true);
           this.sound("shard_take", e.x, e.z);
           const u = unit(e.unit);
-          if (u && !this.hidden.has(u.id)) overlay.floatText(u.x, 2.9, u.z, `+${e.amount}`, e.kind === "health" ? "#7dffa0" : "#ffd35a", u.id === me.id);
+          if (u && !this.hidden.has(u.id)) {
+            if (e.kind === "health") overlay.floatHeal(u.x, 2.9, u.z, e.amount, "#7dffa0");
+            else overlay.floatText(u.x, 2.9, u.z, `+${e.amount}`, "#ffd35a", u.id === me.id);
+          }
           break;
         }
         // ---------- the mechanics lab ----------
@@ -2736,7 +2743,7 @@ export class GameView {
           p.emit(e.fromX, 1.2, e.fromZ, { n: 20, spd: 1.6, vy: 1, col: col[0], col2: col[1], life: 0.5, size: 0.4, jit: 0.5 });
           fx.wave(e.toX, e.toZ, 1.5, color, 0.45, true);
           p.emit(e.toX, 1.2, e.toZ, { n: 30, spd: 2.6, vy: 1.8, col: rgb(color), col2: col[1], life: 0.6, size: 0.36, jit: 0.4 });
-          if (e.health >= 1) overlay.floatText(e.toX, 2.9, e.toZ, `+${Math.round(e.health)}`, "#9dff9a", true);
+          if (e.health >= 1) overlay.floatHeal(e.toX, 2.9, e.toZ, e.health, "#9dff9a");
           break;
         }
         default:

@@ -2021,8 +2021,8 @@ export interface MatchRules {
    * wooden barrier, a raised wall, a companion lying as cover), and a crate is sent off at `crateImpulse` m/s.
    * `minShove`: only a strong shove makes an impact. A shove of fewer meters than this, as its ability gives it
    * (after a `falloff`), with the metres the target's light adds (rules.displacement; before adrift and the floor), is
-   * a weak one: what it runs into only stops it. No slam,
-   * no bump, no bounce, and the thing takes nothing. It is where the word `weak` ends in a description
+   * a weak one: what it runs into only stops it. No slam, no bump, no bounce, and the thing takes nothing; nor does it
+   * interrupt a wind-up or a volley. It is where the word `weak` ends in a description
    * (KNOCKBACK_WEAK), so a player reads off the button whether its shove can slam. What carries or throws a body (a
    * charge's carry, a throw over the thrower, a throw to the wall) is always strong.
    */

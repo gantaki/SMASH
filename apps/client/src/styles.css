@@ -431,7 +431,8 @@ body,
   position: absolute;
   left: 0;
   top: 0;
-  font: 700 18px/1 Rubik, sans-serif;
+  /* --k: a damage or heal number's size by its amount (floatMerge.ts amountScale). */
+  font: 700 calc(18px * var(--k, 1))/1 Rubik, sans-serif;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
   white-space: nowrap;
   will-change: transform, opacity;

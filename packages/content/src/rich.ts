@@ -18,7 +18,8 @@ export type RichTone = "damage" | "time" | "heal" | "value";
 /**
  * The words a value may be instead of a number. Only one is left: `{weak}`, said of a *Knockback* of fewer metres than
  * KNOCKBACK_WEAK, which makes no impact on what it runs into (a weak shove cannot slam, unless Lune's light carries it
- * past that line: rules.displacement). Not `light`, which is her status. Every other distance is said
+ * past that line: rules.displacement) and interrupts no wind-up, volley or channel. Not `light`, which is her status.
+ * Every other distance is said
  * in metres (docs/WRITING.md "Distances"), each word standing for the band of metres it may be said of.
  */
 export const SHOVE_WORDS = {
