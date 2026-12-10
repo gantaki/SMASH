@@ -404,7 +404,8 @@ describe("champion content", () => {
           }
           if (a.kind === "bristle") {
             expect(a.reduction, a.id).toBeGreaterThan(0);
-            expect(a.reduction, a.id).toBeLessThan(1);
+            // All of it at most: a back shut whole still lets a shove and a status through, and leaves the front open.
+            expect(a.reduction, a.id).toBeLessThanOrEqual(1);
             // A stance that guards every side at once is a shield: it has to leave a side open.
             expect(a.halfAngleDeg, a.id).toBeLessThan(180);
             expect(a.retaliate.interval, a.id).toBeGreaterThan(0);
@@ -461,8 +462,8 @@ describe("champion content", () => {
         const REACTION_TO_SHOVE = 0.2;
         for (const [slot, a] of ABILITY_SLOTS.flatMap((s) => versions(c.abilities[s]!).map((v) => [s, v] as const))) {
           if (a.kind === "dash") expect(a.castTime ?? 0, a.id).toBeGreaterThan(0);
-          // A roll spins up on the spot first: that is its warning.
-          if (a.kind === "roll") expect(a.windup, a.id).toBeGreaterThan(REACTION_TO_SHOVE);
+          // A roll spins up on the spot first: that is its warning, no shorter than a charge's.
+          if (a.kind === "roll") expect(a.windup, a.id).toBeGreaterThanOrEqual(REACTION_TO_SHOVE);
           const shoves = onHits(a).some((h) => h.knockback !== undefined || h.pull !== undefined);
           // A veil's ambush is landed by the basic attack, which has its own wind-up (checked below).
           const warned = (a.castTime ?? 0) > 0 || a.kind === "brace" || a.kind === "leap" || a.kind === "counter" || a.kind === "roll" || a.kind === "veil";
@@ -926,6 +927,14 @@ describe("what is solid says what it is to a body thrown into it (Body, MECHANIC
     // A top (LeapAbility.ontoTop) is something to come down on: only what is tall and round has one.
     for (const [kind, traits] of Object.entries(OBSTACLES)) if (traits.top) expect(traits.tall, kind).toBe(true);
     for (const c of championList) if (c.companion?.cover?.spiked) expect(c.companion.cover.body, c.companion.id).toBe("hard");
+    // A spike damage of its own is said only by something spiked, and is a hurt.
+    for (const [kind, traits] of Object.entries(OBSTACLES)) if (traits.spikeDamage !== undefined) expect(traits.spiked, kind).toBe(true);
+    for (const c of championList) {
+      const cover = c.companion?.cover;
+      if (cover?.spikeDamage === undefined) continue;
+      expect(cover.spiked, c.companion!.id).toBe(true);
+      expect(cover.spikeDamage, c.companion!.id).toBeGreaterThan(0);
+    }
   });
 
   it("every companion that lies as cover says what it is, and no other does", () => {

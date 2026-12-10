@@ -54,7 +54,7 @@ export function shoveImpact(ctx: Ctx, t: Unit, c: Contact): void {
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);
-  const spikes = c.spiked ? rules.spikes.slamDamage : 0;
+  const spikes = c.spiked ? (c.spikeDamage ?? rules.spikes.slamDamage) : 0;
   hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes + barbs.damage) * factor, source, { dot: true, blow: true });
 }
 

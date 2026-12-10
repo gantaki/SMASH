@@ -24,20 +24,20 @@ const SHORT_QUILL: ProjectileSpec = {
 
 /**
  * The Long Quill: what RMB throws, and what the Barbed Bristle (the EX stance) answers a hit in the back with. It
- * shoves nobody (the owner's call, ADR 0062): it nails. Anything solid within 2 m behind whoever it hits, they are
+ * shoves nobody (the owner's call, ADR 0062): it nails. Anything solid within 2.5 m behind whoever it hits, they are
  * driven into it, a slam with its own stun (OnHit.pin); with nothing there it only hurts.
  */
 const LONG_QUILL: ProjectileSpec = {
   speed: 40,
   range: 11,
   radius: 0.3,
-  onHit: { damage: 22, pin: { reach: 2, duration: 0.15, stun: 0.8 }, barbs: 1 },
+  onHit: { damage: 20, pin: { reach: 2.5, duration: 0.15, stun: 0.8 }, barbs: 1 },
   visual: { core: BONE, glow: VENOM, size: 0.11, heavy: true, shape: "quill", length: 1.5 },
   cratePush: 8,
 };
 
-/** The fan the short quills fly in: five of them, nine degrees apart. */
-const SPRAY: FanSpec = { count: 5, spreadDeg: 9 };
+/** The fan the short quills fly in: five of them, six degrees apart (tight: three still land at full reach). */
+const SPRAY: FanSpec = { count: 5, spreadDeg: 6 };
 
 /** What the curled-up Hoglet fires when the Quillburst goes off: a smaller ring of its own, a second centre. */
 const ECHO_QUILL: ProjectileSpec = {
@@ -51,9 +51,9 @@ const ECHO_QUILL: ProjectileSpec = {
 
 /**
  * Porcupine bruiser. Backs into the enemy: at arm's length a fan of quills lands whole, a long quill nails them to
- * whatever is behind them, and a hit in his bristling back takes half and is answered with a volley. Two of his
+ * whatever is behind them, and a hit in his bristling back takes a quarter and is answered with a volley. Two of his
  * buttons cut damage, none of them stops a shove: he is hard to burn down and as easy to throw as anyone. Weak to
- * being kited (one quill of five reaches at range) and to ground strikes (they come from below the quills).
+ * being kited (his spray stops at 7 m) and to ground strikes (they come from below the quills).
  * Every hit leaves a quill stuck in the enemy (up to five): the next time he throws them into a wall or wood, they are driven in.
  */
 export const quill: Champion = {
@@ -73,7 +73,7 @@ export const quill: Champion = {
       kind: "projectile",
       id: "quill.quillSpray",
       name: "Quill Spray",
-      description: "A fan of {5} short quills ({7 m}): {4 damage} each. Point-blank all five hit, further off three, at full reach one. Each hit sticks a [quills] in.",
+      description: "A fan of {5} short quills ({7 m}): {4 damage} each. Up close all five hit, further off three. Each hit sticks a [quills] in.",
       icon: "spray",
       cooldown: 0.45,
       castTime: 0.3,
@@ -88,12 +88,12 @@ export const quill: Champion = {
       kind: "projectile",
       id: "quill.longQuill",
       name: "Long Quill",
-      description: "A long quill ({11 m}): {22 damage}. With a wall or the *Hoglet* up to {2 m} behind the target, it is nailed to it: a *Wall slam*, [stun] {0.8 s}, every stuck [quills] driven in.",
+      description: "A long quill ({11 m}): {20 damage}. With a wall or the *Hoglet* up to {2.5 m} behind the target, it is nailed to it: a *Wall slam*, [stun] {0.8 s}, every stuck [quills] driven in.",
       icon: "needle",
-      // The heavy hit (ADR 0062): 22 (was 14), wind-up 0.7 s (was 0.6), 5 s (was 5.5), and a nail in place of a shove.
+      // The heavy hit (ADR 0062): 20 (was 14), wind-up 0.7 s (was 0.6), 5 s (was 5.5), and a nail in place of a shove.
       cooldown: 5,
       castTime: 0.7,
-      castMoveMultiplier: 0.3,
+      castMoveMultiplier: 0.2,
       ...LONG_QUILL,
       color: VENOM,
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
@@ -103,14 +103,14 @@ export const quill: Champion = {
       kind: "roll",
       id: "quill.tumble",
       name: "Tumble",
-      description: "Spins for {0.35 s}, then rolls up to {9 m} under [guard] ({50%} less damage). First enemy hit: {12 damage} and *Knockback* {3 m}. Rolling into the curled *Hoglet* launches it.",
+      description: "Spins for {0.2 s}, then rolls up to {10 m} under [guard] ({50%} less damage). First enemy hit: {12 damage} and *Knockback* {3 m}. Rolling into the curled *Hoglet* launches it.",
       icon: "tumble",
       cooldown: 8,
-      recovery: 0.1,
-      windup: 0.35,
+      recovery: 0.2,
+      windup: 0.2,
       minRange: 3,
-      maxRange: 9,
-      duration: 0.4,
+      maxRange: 10,
+      duration: 0.5,
       guard: 0.5,
       onHit: { damage: 12, knockback: { distance: 3, duration: 0.2 }, barbs: 1 },
       cratePush: 9,
@@ -124,7 +124,7 @@ export const quill: Champion = {
         kind: "bristle",
         id: "quill.bristle",
         name: "Bristle",
-        description: "[bristle] for {1.5 s}, his back turned to the cursor: hits from behind deal {50%} less damage and are answered with a *Quill Spray*. Can't attack; C ends it.",
+        description: "[bristle] for {1.5 s}, his back turned to the cursor: hits from behind deal {75%} less damage and are answered with a *Quill Spray*. Can't attack; C ends it.",
         icon: "bristle",
         cooldown: 9.5,
         castTime: 0.3,
@@ -132,7 +132,7 @@ export const quill: Champion = {
         duration: 1.5,
         moveMultiplier: 0.6,
         halfAngleDeg: 75,
-        reduction: 0.5,
+        reduction: 0.75,
         turnRateDeg: 100,
         retaliate: { interval: 0.3, fan: SPRAY, projectile: SHORT_QUILL },
         color: BONE,
@@ -142,7 +142,9 @@ export const quill: Champion = {
       {
         id: "quill.bristle.ex",
         name: "Barbed Bristle",
-        description: "As *Bristle*, but a hit from behind is answered with a *Long Quill*: {14 damage}, once every {0.6 s}; with a wall up to {2 m} behind them, nailed to it: [stun] {0.8 s}.",
+        description: "As *Bristle*, but hits from behind deal no damage and are answered with a *Long Quill*: {14 damage}, once every {0.6 s}; with a wall up to {2.5 m} behind, nailed to it: [stun] {0.8 s}.",
+        // The back shut whole (the owner's call): what reaches him from behind is the shove and the status, never damage.
+        reduction: 1,
         // An answer that reaches whoever shot him: the spray's seven meters were never enough against a ranged champion.
         // The same nail as his RMB, at the old 14: an answer every 0.6 s is not to hit like the heavy hit.
         retaliate: { interval: 0.6, projectile: { ...LONG_QUILL, onHit: { ...LONG_QUILL.onHit, damage: 14 } } },
@@ -152,13 +154,13 @@ export const quill: Champion = {
       kind: "groundAoe",
       id: "quill.quillRain",
       name: "Quill Rain",
-      description: "Fires a sheaf of quills into the air; {0.9 s} later they fall within {2.5 m} of a point up to {8 m} away: {14 damage}, [root] for {1 s} and a [quills].",
+      description: "Fires a sheaf of quills into the air; {0.9 s} later they fall within {2.5 m} of a point up to {10 m} away: {14 damage}, [root] for {1 s} and a [quills].",
       icon: "quillrain",
       // At 9 s, Krom and Grakk won 83–85% against him in a bot batch on both arenas.
       cooldown: 8,
       castTime: 0.35,
       castMoveMultiplier: 0.4,
-      maxRange: 8,
+      maxRange: 10,
       radius: 2.5,
       delay: 0.9,
       onHit: { damage: 14, status: [{ id: "root", duration: 1 }], barbs: 1 },
@@ -173,7 +175,7 @@ export const quill: Champion = {
       kind: "companionCommand",
       id: "quill.hoglet",
       name: "Hoglet",
-      description: "Runs up to {9 m} and curls up there as cover for {5 s}. An enemy slammed into it takes {+15 damage}. *Tumble* launches it; with *Quillburst* it fires {18} quills.",
+      description: "Runs up to {9 m} and curls up there as cover for {5 s}. An enemy slammed into it takes {+10 damage}. *Tumble* launches it; with *Quillburst* it fires {18} quills.",
       icon: "hoglet",
       cooldown: 13,
       energyCost: 25,

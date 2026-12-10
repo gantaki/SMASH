@@ -1545,7 +1545,7 @@ export interface CompanionDef {
   command: CompanionCommand;
   /**
    * What it is to a body thrown into it while it lies as cover (a `roll`, `post` or `jar` command): hard is a slam, soft a
-   * bump; `spiked` adds rules.spikes.slamDamage, like a spiked wall. Every companion that lies as cover says so, and
+   * bump; `spiked` adds rules.spikes.slamDamage, like a spiked wall (or its own `spikeDamage`). Every companion that lies as cover says so, and
    * no other has one (content.test.ts): what does not lie as cover stops no body.
    */
   cover?: SolidTraits;
@@ -1652,6 +1652,8 @@ export interface SolidTraits {
   body: Body;
   /** A slam into it deals rules.spikes.slamDamage on top (a spiked wall, a curled-up hoglet). */
   spiked?: boolean;
+  /** What a slam into it deals on top when it is spiked, in place of rules.spikes.slamDamage (the Hoglet's 10). */
+  spikeDamage?: number;
 }
 
 /**

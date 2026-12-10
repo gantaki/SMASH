@@ -18,6 +18,8 @@ export interface Contact extends Penetration {
   body: Body;
   /** A slam into it is a spiked one (rules.spikes). */
   spiked: boolean;
+  /** What a spiked slam into it deals on top, when not rules.spikes.slamDamage (SolidTraits.spikeDamage). */
+  spikeDamage?: number;
 }
 
 export interface SolidsQuery {
@@ -72,7 +74,7 @@ export function coverContact(state: MatchState, u: Unit, x: number, z: number, r
   const min = u.radius + radius;
   if (d >= min) return null;
   const traits = coverTraits(state, u);
-  return { nx: d > EPS ? dx / d : 1, nz: d > EPS ? dz / d : 0, depth: min - d, solid: { what: "unit", unit: u }, body: traits.body, spiked: !!traits.spiked };
+  return { nx: d > EPS ? dx / d : 1, nz: d > EPS ? dz / d : 0, depth: min - d, solid: { what: "unit", unit: u }, body: traits.body, spiked: !!traits.spiked, spikeDamage: traits.spikeDamage };
 }
 
 /**
@@ -88,7 +90,7 @@ export function contactAt(state: MatchState, x: number, z: number, radius: numbe
     if (q.skipMovable && traits.movable) continue;
     const pen = obstaclePenetration(o, x, z, radius);
     if (!pen) continue;
-    const c: Contact = { ...pen, solid: { what: "obstacle", obstacle: o }, body: traits.body, spiked: !!traits.spiked };
+    const c: Contact = { ...pen, solid: { what: "obstacle", obstacle: o }, body: traits.body, spiked: !!traits.spiked, spikeDamage: traits.spikeDamage };
     if (better(c, best, pick)) best = c;
   }
   for (const u of state.units) {

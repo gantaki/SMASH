@@ -218,9 +218,10 @@ export const hoglet: CompanionDef = {
     kind: "post",
     maxRange: 9,
     coverTime: 5,
-    launch: { distance: 8, speed: 24, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.25 }, barbs: 1 }, cratePush: 9 },
+    launch: { distance: 8, speed: 24, onHit: { damage: 10, knockback: { distance: 3.5, duration: 0.25 }, barbs: 1 }, cratePush: 9 },
   },
-  cover: { body: "hard", spiked: true },
+  // Spiked, but less than a spiked wall: a slam into it deals 10 on top, not rules.spikes.slamDamage.
+  cover: { body: "hard", spiked: true, spikeDamage: 10 },
   color: "#c9b48a",
   // Its light (the dust it runs in, the ring it lies on as cover, its echo) is drawn by Hystrix's module.
   vfx: { code: "quill_hoglet" },
