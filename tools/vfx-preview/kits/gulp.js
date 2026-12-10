@@ -27,7 +27,8 @@ const PAL = { hot: "#f6f2e6", yel: "#d9e2ff", main: "#7d9dff", deep: "#2a48b0", 
 // Substances, each lit as a body: body (lit side), shade (away from the light), rim (the edge, for a read on the pale
 // floor), spec (the wet highlight).
 const GOO = { body: "#eef1fb", shade: "#8fa4e0", rim: "#3556b8", spec: "#ffffff" };
-// Take A's spit, to play with (the owner's call of 10 December 2026: «Слюна», with its shades and styles still open).
+// Take A's spit (the owner's calls of 10 December 2026: «Слюна», then its shade «Кобальт» and its style «Желе»; the
+// switches stay, to look at the rest of the kit in another pair).
 // A shade is the four tones of the spit (and `yolk`, the seed of the frogspawn style); a style is how it is rendered
 // and how it moves: trans (how much of the floor shows through its middle), glossP/glossK (the highlight: sharp and
 // wet, or soft and creamy), speck (small bubbles caught in it), yolk (a dark seed in each glob, frogspawn), wob/wobF
@@ -47,10 +48,10 @@ const STYLES = {
   thick: { name: "Густая", trans: 0, glossP: 5, glossK: 0.3, speck: 0, yolk: 0, wob: 2.4, wobF: 0.5, strand: 1.7, splat: 1.4, drip: 1.6, flat: 0.6 },
   spawn: { name: "Икра", trans: 0.55, glossP: 32, glossK: 1.15, speck: 0, yolk: 1, wob: 0.6, wobF: 1, strand: 0.9, splat: 0.9, drip: 1 },
 };
-const LOOK = { tint: "milk", style: "gloss", cycle: false, near: false };
+const LOOK = { tint: "cobalt", style: "jelly", cycle: false, near: false };
 // Take A's cameras: the usual one, and a close one on the enemy, where the spit lands and sticks.
 const CAM_A = { pos: [6.4, 4.8, 6.4], look: [-0.4, 0.5, 0.5] }, CAM_NEAR = { pos: [2.9, 2.1, -0.4], look: [0.2, 1.0, -3.0] };
-try { const v = JSON.parse(localStorage.getItem("gulp.look") || "{}"); if (TINTS[v.tint]) LOOK.tint = v.tint; if (STYLES[v.style]) LOOK.style = v.style; } catch {}
+try { const v = JSON.parse(localStorage.getItem("gulp.look2") || "{}"); if (TINTS[v.tint]) LOOK.tint = v.tint; if (STYLES[v.style]) LOOK.style = v.style; } catch {}
 const ST = () => STYLES[LOOK.style];
 // The uniforms every material of the spit shares: setting them changes every glob, blot and string at once.
 const styleU = (o = STYLES.gloss, yolk = "#14205a") => ({ uFlat: { value: o.flat ?? 0 }, uTrans: { value: o.trans }, uGlossP: { value: o.glossP }, uGlossK: { value: o.glossK }, uSpeck: { value: o.speck }, uYolk: { value: o.yolk }, uWob: { value: o.wob }, uWobF: { value: o.wobF }, uYolkCol: { value: new THREE.Color(yolk) } });
@@ -60,7 +61,7 @@ function applyLook() {
   GOO_U.uBody.value.set(t.body); GOO_U.uShade.value.set(t.shade); GOO_U.uRim.value.set(t.rim); GOO_U.uSpec.value.set(t.spec); GOO_U.uYolkCol.value.set(t.yolk);
   for (const k of ["trans", "glossP", "glossK", "speck", "yolk", "wob", "wobF"]) GOO_U["u" + k[0].toUpperCase() + k.slice(1)].value = o[k];
   GOO_U.uFlat.value = o.flat ?? 0;
-  try { localStorage.setItem("gulp.look", JSON.stringify({ tint: LOOK.tint, style: LOOK.style })); } catch {}
+  try { localStorage.setItem("gulp.look2", JSON.stringify({ tint: LOOK.tint, style: LOOK.style })); } catch {}
 }
 applyLook();
 const TONGUE = { body: "#ff8fa3", shade: "#c24763", rim: "#7a1f36", spec: "#fff0f2" };
@@ -401,6 +402,7 @@ function engine(style) {
     for (const q of all) q.begin();
     stepShots(dt);
     stepTongue(dt);
+    e.during?.(t, dt); // a take's own drawing, after the wipe (gulp_kit.js)
     for (let i = lives.length - 1; i >= 0; i--) {
       const l = lives[i]; l.age += dt; if (l.age < 0) continue;
       const k = l.age / l.life; if (k >= 1) { lives.splice(i, 1); l.done?.(); continue; }
@@ -708,7 +710,8 @@ const panel = (() => {
   box.addEventListener("click", (ev) => { const b = ev.target.closest("button"), g = b?.closest("[data-look]"); if (!b || !g) return;
     const k = g.dataset.look; if (k === "cycle") { if (b.dataset.v === "near") LOOK.near = !LOOK.near; else LOOK.cycle = !LOOK.cycle; } else { LOOK[k] = b.dataset.v; if (k === "tint") LOOK.cycle = false; }
     applyLook(); syncPanel(); });
-  setInterval(() => { const on = window.__kit?.ui.skill === "gulp.goo"; if (box.hidden === on) box.hidden = !on; }, 250);
+  // Every take of his in the spit's language shows the switches (not B and C).
+  setInterval(() => { const sk = window.__kit?.ui.skill ?? ""; const on = sk.startsWith("gulp.") && sk !== "gulp.bubbles" && sk !== "gulp.pond"; if (box.hidden === on) box.hidden = !on; }, 250);
   return box;
 })();
 function syncPanel() {
@@ -749,4 +752,7 @@ K.kit("gulp", {
   },
 });
 syncPanel();
+// What gulp_kit.js (the rest of his kit, in the spit's language) builds on.
+K.gulpLib = { engine, gooTake, quads, strip, setStrip, bodyUniforms, styleU, GOO_U, LOOK, ST, applyLook, syncPanel, PAL, GOO, TONGUE, FOE_PAL, RGB, SQUAT, SHOT_Y, HIT_R,
+  SPIT, TNG, MAW, FOE_SHOT, tail, smooth, fwdOf, C, QUAD_VERT, LIE_VERT, BLOB_FRAG, BODYU, SPECK, VARY, CAM_NEAR };
 })();
