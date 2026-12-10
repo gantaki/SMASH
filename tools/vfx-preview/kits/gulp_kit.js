@@ -15,7 +15,7 @@ const { engine, gooTake, setStrip, bodyUniforms, GOO_U, SQUAT, tail, fwdOf, BODY
 const { PALU, NOISE, END } = K.GLSL;
 const UP = V(0, 1, 0);
 // The Bog's mud (content: gulp.ts MUD #7c6a4a) under his jelly.
-const MUD = { base: "#7c6a4a", dark: "#3b2f1f" };
+const MUD = { base: "#7c6a4a", light: "#b8a27c" };
 // His numbers (packages/content/src/champions/gulp.ts).
 const FLOP = { dur: 0.55, r: 2.4, kb: 3, kbDur: 0.2, hitch: 2, shield: 2, apex: 1.6 };
 const SPITOUT = { cast: 0.5, ally: 5, allyDur: 0.4, shield: 2, tadSpd: 16 };
@@ -79,17 +79,27 @@ void main(){ vUv=uv; vW=1.0; vec3 c=position; vec3 s=normalize(cross(normalize(a
 // Spreading to uR, drying (uDry); the mud's own patches, a film of jelly turning slowly over it (cobalt where it
 // ridges, a highlight on it), a thick rim of jelly round its edge.
 const BOG_FRAG = `${BODYU} uniform float uR,uA,uSeed,uDry; uniform vec3 uMud,uMudD; varying vec3 vL; ${NOISE}
-void main(){ vec2 p=vL.xz; float r=length(p); float en=(fbm(vec3(p*2.0,uSeed))-0.5)*0.16;
-  float R=uR*(1.0-0.2*uDry); float body=smoothstep(R,R-0.05,r+en); if(body<0.01) discard;
-  float n=fbm(vec3(p*2.6,uSeed+1.0)); vec3 mud=mix(uMudD,uMud,smoothstep(0.25,0.75,n));
-  float ang=uTime*0.06; vec2 q=mat2(cos(ang),-sin(ang),sin(ang),cos(ang))*p;
-  float m=fbm(vec3(q*2.4,uSeed+uTime*0.08)); float film=smoothstep(0.5,0.62,m); float ridge=smoothstep(0.035,0.0,abs(m-0.56));
+void main(){ vec2 p=vL.xz; float r=length(p); vec2 dir=r>1e-4?p/r:vec2(1.0,0.0);
+  // Its outline: lobes round the edge and bays into it (noise on the direction and on the place), no rim drawn.
+  float R=max(uR*(1.0-0.25*uDry),1e-3);
+  float d=r/R+(fbm(vec3(dir*1.7,uSeed))-0.5)*0.55+(fbm(vec3(p*1.6,uSeed+4.0))-0.5)*0.35;
+  float body=smoothstep(0.93,0.885,d); if(body<0.01) discard;
+  // Light: his jelly over the floor, with soft patches of pale mud in it, turning slowly.
+  float ang=uTime*0.05; vec2 q=mat2(cos(ang),-sin(ang),sin(ang),cos(ang))*p;
+  float mudP=smoothstep(0.45,0.72,fbm(vec3(p*1.1,uSeed+1.0)));
+  vec3 mud=mix(uMudD,uMud,fbm(vec3(p*3.0,uSeed+2.0)));
+  float m=fbm(vec3(q*1.9,uSeed+uTime*0.06)); float ridge=smoothstep(0.05,0.0,abs(m-0.55));
   float wet=1.0-uDry;
-  vec3 c=mix(mud,uShade,film*0.45*wet); c=mix(c,uBody,ridge*0.5*wet); c=mix(c,uSpec,ridge*0.4*min(1.0,uGlossK)*wet);
-  float rr=r+en; c=mix(c,uBody,smoothstep(0.07,0.0,abs(rr-R*0.92))*0.75*wet); c=mix(c,uSpec,smoothstep(0.025,0.0,abs(rr-R*0.895))*0.5*wet);
-  c=mix(c,uRim,smoothstep(R*0.86,R,rr)*0.45);
-  c=mix(c,mix(mud,uBody,(0.15+0.4*film)*wet),uPlain);
-  gl_FragColor=vec4(c,body*uA*0.94);
+  vec3 c=mix(uBody,uShade,0.42+0.22*smoothstep(0.4,0.7,m));
+  c=mix(c,mud,mudP*0.4);
+  c=mix(c,mix(uBody,uSpec,0.5),ridge*0.45*min(1.0,uGlossK)*wet);
+  // The edge: a little deeper just inside it and a wet lip, both broken by noise; then it simply fades out.
+  float lip=smoothstep(0.1,0.0,abs(d-0.8))*smoothstep(0.35,0.6,fbm(vec3(p*2.4,uSeed+6.0)));
+  c=mix(c,uShade,smoothstep(0.7,0.9,d)*0.25); c=mix(c,uSpec,lip*0.35*wet);
+  c=mix(c,mix(mud,uBody,0.55),uDry*0.6);
+  c=mix(c,mix(mud,uBody,(0.15+0.4*ridge)*wet),uPlain);
+  float a=body*uA*mix(0.74,0.88,mudP)*(1.0-0.3*uDry);
+  gl_FragColor=vec4(c,a);
   ${END}`;
 
 const smooth01 = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
@@ -122,7 +132,7 @@ function jelly(e) {
     const m = new THREE.Mesh(wall, K.timed(K.mat(CROWN_VERT, CROWN_FRAG, { ...GOO_U, uA: { value: 0 }, uBreak: { value: 0 }, uFlare: { value: 0.5 } }, { additive: false, side: THREE.DoubleSide })));
     m.renderOrder = 8; m.visible = false; return K.hold(m);
   });
-  e.bog = K.hold(K.floorMesh(BOG_FRAG, 1, { ...GOO_U, uR: { value: 0 }, uA: { value: 0 }, uDry: { value: 0 }, uMud: { value: new THREE.Color(MUD.base) }, uMudD: { value: new THREE.Color(MUD.dark) } }, { additive: false, order: 1 }));
+  e.bog = K.hold(K.floorMesh(BOG_FRAG, 1, { ...GOO_U, uR: { value: 0 }, uA: { value: 0 }, uDry: { value: 0 }, uMud: { value: new THREE.Color(MUD.light) }, uMudD: { value: new THREE.Color(MUD.base) } }, { additive: false, order: 1 }));
   e.bog.visible = false;
   e.bigTongue = rope(240);
   // The game's own telegraphs (Fx.ts, team colour), under the effects: a circle, a cone.
@@ -490,5 +500,5 @@ T.tadGame = scene({
 // Into his kit: his chosen take first, then a take per button, then the takes not chosen.
 const kit = K.kits.gulp, old = kit.takes;
 kit.takes = { goo: old.goo, ...T, bubbles: old.bubbles, pond: old.pond };
-kit.note = "Четвёртый проход (10 декабря 2026): вернули «Кобальт» + «Желе». Волны оседают быстрее: венец приземления поднимается и опадает за 0,34 с (у выплюнутого союзника 0,24 с), оболочка-щит раскрывается без долгого раскачивания, вмятины от ударов выпрямляются вдвое быстрее, стекание в конце короче, кольцо лечения быстрее, отскок тела при приземлении короче. Щиты круглые — шар вокруг всего тела, а не овал; внутри щита шум: облака более плотного желе медленно плывут, светлые прожилки там, где оно складывается — щит больше не плоский и не однородный. На полу при приземлениях ничего не остаётся; Big Gulp — огромный извивающийся язык. Вкладки: основной цикл (Spitball, Tongue, Open Wide), Belly Flop и Hitchhiker, Spit Out (союзник через Tongue), Bog, Big Gulp, Tadpole (как в игре). Стиль «Головастик» остался в переключателях. Телеграфы игры нарисованы для контекста. B «Пузыри» и C «Пруд» оставлены для сравнения.";
+kit.note = "Пятый проход (10 декабря 2026): болото светлее и чище — его полупрозрачное кобальтовое желе поверх пола с едва заметными пятнами светлой грязи, медленные светлые разводы на плёнке; без обводки по краю: край неровный (лопасти и заливы по шуму), чуть глубже у самого края и мокрая кромка с разрывами, потом просто тает. Четвёртый проход: «Кобальт» + «Желе»; волны оседают быстрее (венец, раскачивание щита, вмятины, стекание, кольцо лечения, отскок тела); щиты круглые, внутри — медленные облака плотнее и мягкие светлые складки. На полу при приземлениях ничего не остаётся; Big Gulp — огромный извивающийся язык. Вкладки: основной цикл (Spitball, Tongue, Open Wide), Belly Flop и Hitchhiker, Spit Out (союзник через Tongue), Bog, Big Gulp, Tadpole (как в игре). Стиль «Головастик» остался в переключателях. Телеграфы игры нарисованы для контекста. B «Пузыри» и C «Пруд» оставлены для сравнения.";
 })();
