@@ -22,12 +22,16 @@ const SHORT_QUILL: ProjectileSpec = {
   cratePush: 0.5,
 };
 
-/** The Long Quill: what RMB throws, and what the Barbed Bristle (the EX stance) answers a hit in the back with. */
+/**
+ * The Long Quill: what RMB throws, and what the Barbed Bristle (the EX stance) answers a hit in the back with. It
+ * shoves nobody (the owner's call, ADR 0062): it nails. Anything solid within 2 m behind whoever it hits, they are
+ * driven into it, a slam with its own stun (OnHit.pin); with nothing there it only hurts.
+ */
 const LONG_QUILL: ProjectileSpec = {
   speed: 40,
   range: 11,
   radius: 0.3,
-  onHit: { damage: 14, knockback: { distance: 3, duration: 0.2, slamStun: 1 }, barbs: 1 },
+  onHit: { damage: 22, pin: { reach: 2, duration: 0.15, stun: 0.8 }, barbs: 1 },
   visual: { core: BONE, glow: VENOM, size: 0.11, heavy: true, shape: "quill", length: 1.5 },
   cratePush: 8,
 };
@@ -84,10 +88,11 @@ export const quill: Champion = {
       kind: "projectile",
       id: "quill.longQuill",
       name: "Long Quill",
-      description: "A long quill ({11 m}): {14 damage} and *Knockback* {3 m}. Into a wall or the *Hoglet*: [stun] for {1 s}. Into anything solid, wood too, every stuck [quills] is driven in.",
+      description: "A long quill ({11 m}): {22 damage}. With a wall or the *Hoglet* up to {2 m} behind the target, it is nailed to it: a *Wall slam*, [stun] {0.8 s}, every stuck [quills] driven in.",
       icon: "needle",
-      cooldown: 5.5,
-      castTime: 0.6,
+      // The heavy hit (ADR 0062): 22 (was 14), wind-up 0.7 s (was 0.6), 5 s (was 5.5), and a nail in place of a shove.
+      cooldown: 5,
+      castTime: 0.7,
       castMoveMultiplier: 0.3,
       ...LONG_QUILL,
       color: VENOM,
@@ -137,9 +142,10 @@ export const quill: Champion = {
       {
         id: "quill.bristle.ex",
         name: "Barbed Bristle",
-        description: "As *Bristle*, but a hit from behind is answered with a *Long Quill*: {14 damage} and *Knockback* {3 m}, once every {0.6 s}. Into a wall: [stun] for {1 s}.",
+        description: "As *Bristle*, but a hit from behind is answered with a *Long Quill*: {14 damage}, once every {0.6 s}; with a wall up to {2 m} behind them, nailed to it: [stun] {0.8 s}.",
         // An answer that reaches whoever shot him: the spray's seven meters were never enough against a ranged champion.
-        retaliate: { interval: 0.6, projectile: LONG_QUILL },
+        // The same nail as his RMB, at the old 14: an answer every 0.6 s is not to hit like the heavy hit.
+        retaliate: { interval: 0.6, projectile: { ...LONG_QUILL, onHit: { ...LONG_QUILL.onHit, damage: 14 } } },
       },
     ),
     e: {

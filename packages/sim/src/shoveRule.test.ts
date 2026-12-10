@@ -10,8 +10,6 @@ import { launchCompanion } from "./companions.ts";
 const EXEMPT: Record<string, string> = {
   // The punish strikes back at whoever struck the stance: the orb and a crate never strike.
   "grakk.counter": "answers a blow",
-  // The same: the quill flies back at whoever struck him from behind.
-  "quill.bristle.ex": "answers a blow",
   // The command only sends it out as cover; it shoves when Tumble launches it (tested on its own below).
   "quill.hoglet": "shoves when launched",
   // It throws only those it swallowed, and what a mouth holds is champions: the orb is left out, a crate goes in by the Tongue.

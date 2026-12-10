@@ -295,8 +295,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   counter: { category: "stance", stacking: "replace", blocks: {}, description: "The next direct hit is negated and punished. A directed shove breaks it.", label: "counter", color: "#4fe3c1", rank: 3 },
   /** VeilAbility: unseen by enemies beyond the ability's revealRange. Moves at its moveMultiplier. */
   veil: { category: "stance", stacking: "replace", blocks: {}, breaksOnControl: true, description: "Unseen by enemies from afar. Control that shuts abilities ends it.", label: "hidden", color: "#ffd0de", rank: 2 },
-  /** HoverAbility: off the ground (no knockback, pull or fall) and cannot cast. Moves at its moveMultiplier. */
-  hover: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, description: "Off the ground: no knockback or pull takes hold. Can't attack or cast.", label: "float", color: "#b9a4ff", rank: 2 },
+  /** HoverAbility: off the ground (no knockback, pull or fall); attacks and casts as ever (the owner's call). Moves at its moveMultiplier. */
+  hover: { category: "stance", stacking: "replace", blocks: {}, description: "Off the ground: no knockback or pull takes hold. Still attacks and casts.", label: "float", color: "#b9a4ff", rank: 2 },
   /**
    * BristleAbility: direct hits that come from inside the ability's arc (around the facing) take its `reduction` less
    * off and are answered with a volley. Cannot attack or cast; walks at the ability's moveMultiplier, turns slowly.

@@ -889,7 +889,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   if (onHit.barbs && !opts.noBarbs) addBarbs(ctx, target, onHit.barbs, source);
   // Before the shove: the light this hit leaves already carries it.
   if (onHit.light) {
-    const on = addStacks(ctx, target, "light", 1, onHit.light.maxStacks, onHit.light.duration, source);
+    const on = addStacks(ctx, target, "light", onHit.light.stacks ?? 1, onHit.light.maxStacks, onHit.light.duration, source);
     if (on) ctx.events.push({ t: "lighten", unit: target.id, source: on.owner, stacks: on.stacks });
   }
   // A doom its own champion put on the target: fed by this hit (or filled), or snuffed (it goes off now).
@@ -923,6 +923,14 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
       const gap = source ? Math.max(0, Math.hypot(target.x - source.x, target.z - source.z) - target.radius - source.radius) : Infinity;
       knock(ctx, target, -dx / d, -dz / d, far, k.duration, source, k.slamStun, k.slamDamage, false, gap);
     } else knock(ctx, target, dx / d, dz / d, far, k.duration, source, k.slamStun, k.slamDamage);
+  }
+  if (onHit.pin) {
+    // A nail: driven along the blow into what stands within reach behind the target, and only then (OnHit.pin).
+    const dx = target.x - ox;
+    const dz = target.z - oz;
+    const d = Math.hypot(dx, dz) || 1;
+    const p = onHit.pin;
+    if (shoveOutcome(ctx.state, target, dx / d, dz / d, p.reach, true).impact) knock(ctx, target, dx / d, dz / d, p.reach, p.duration, source, p.stun, 0, true);
   }
   // The blow points its champion's hunter at whoever it hit.
   if (onHit.sendsCompanion && source?.kind === "champion" && !target.dead) sicCompanion(ctx, source, target);

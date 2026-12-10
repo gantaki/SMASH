@@ -25,10 +25,10 @@ that is the only stun: 5 + 15 dmg and 0.3 s. Only his own quills count; his firs
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Quill Spray | Fan of 5 quills, 9° apart, 4 dmg each: all five land within about 2.7 m, three within 5.5 m, one beyond | Wind-up 0.3 s (move ×0.6), 32 m/s, 7 m, cd 0.45 s |
-| RMB | Long Quill | Heavy projectile: 14 dmg + knockback 3 m along its flight. **Slam: stun 1 s** ("nailed") | Wind-up 0.6 s (move ×0.3), 40 m/s, 11 m, r 0.3 m, cd 5.5 s |
+| RMB | Long Quill | Heavy projectile, 22 dmg, that **shoves nobody: it nails** (`OnHit.pin`). With anything solid within 2 m behind the target along its flight (a wall, a crate, the Hoglet, the arena wall), the target is driven into it: a slam with **stun 0.8 s** (a bump into wood), its quills driven in. With nothing there, only the damage | Wind-up 0.7 s (move ×0.3), 40 m/s, 11 m, r 0.3 m, cd 5 s |
 | Space | Tumble | **Spins on the spot 0.35 s**, then rolls, under guard (50% less damage) from the press to the end. First enemy: 12 dmg + knockback 3 m; the roll ends there. Launches the curled Hoglet | 3–9 m in 0.4 s, cd 8 s (paid at the press) |
 | Q | Bristle | Stance, his back to the cursor, turning at 100°/s. Direct hits into the 150° arc of his back: **−50%**, each answered with a Quill Spray. Ground strikes pass. No attacks; C drops it | Wind-up 0.3 s (move ×0.6), 1.5 s at move ×0.6, an answer at most every 0.3 s, cd 9.5 s |
-| Shift+Q | Barbed Bristle (EX) | The same stance; each answer is one Long Quill, which reaches a ranged attacker | 25 energy, an answer at most every 0.6 s |
+| Shift+Q | Barbed Bristle (EX) | The same stance; each answer is one Long Quill, which reaches a ranged attacker | 25 energy, an answer at most every 0.6 s; 14 dmg, the same nail |
 | E | Quill Rain | Delayed falling AoE: quills rise off his back and come down on a circle: 14 dmg + **root 1 s** + a quill | Wind-up 0.35 s (move ×0.4), up to 8 m, r 2.5 m, delay 0.9 s, cd 8 s |
 | R | Hoglet | 40 HP. Runs to a point and curls up there as **spiked cover**: blocks movement and enemy projectiles; a slam into it deals 15 more | Up to 9 m, 5 s, cd 13 s, 25 energy |
 | X | Quillburst | Ring of 16 long quills, 22.5° apart: 28 dmg + knockback 4.5 m, one quill a target. The curled Hoglet fires a ring too | 100 energy, wind-up 1 s standing still, 36 m/s, 10 m |
@@ -38,7 +38,8 @@ Quill's own stun is 1 s.
 
 ## How it plays
 
-**The Hoglet** is a wall where there is none: a Long Quill, a Tumble or the Quillburst drives the enemy into it.
+**The Hoglet** is a wall where there is none: a Long Quill nails the enemy to it, a Tumble or the Quillburst drives
+them into it.
 **Tumbled into, it goes off as a spiked ball**: 8 m straight at 24 m/s (faster than the roll behind it), 14 dmg +
 knockback 3.5 m + a quill to everyone it runs over, then lies for the cover time it had left. **With the Quillburst it
 fires a ring of 18** quills 20° apart, 8 m, 14 dmg + knockback 3.5 m: a second centre for the ultimate.
@@ -63,11 +64,11 @@ Decisions behind the numbers:
 
 Combos the kit is built around:
 
-- **Nail and roll**: Long Quill into a wall (stun 1 s) → Tumble at once: the spin and the roll take 0.75 s, and he
-  arrives while the stun holds, into an enemy still against the wall (a second slam) → Quill Spray point-blank. Needs a
-  wall and both cooldowns; the one to watch in playtests.
-- **Pin cushion**: sprays point-blank (a quill each) → Long Quill into the wall behind them: the slam drives them all
-  in. After a few sprays it hits for 14 + 10 + 15 and nails for 1.3 s.
+- **Nail and roll**: Long Quill nails an enemy to a wall (stun 0.8 s) → Tumble at once: the spin and the roll take
+  0.75 s, and he arrives while the stun holds, into an enemy still against the wall (a second slam) → Quill Spray
+  point-blank. Needs a wall and both cooldowns; the one to watch in playtests.
+- **Pin cushion**: sprays point-blank (a quill each) → Long Quill with the wall behind them: the nail drives them all
+  in. After a few sprays it hits for 22 + 10 + 15 and nails for 1.1 s.
 - **Rooted**: Quill Rain → the rooted enemy cannot walk out of a Long Quill's line or away from a Hoglet he is about to
   Tumble into, and its quill pays off on the next slam.
 - **A wall of his own**: Hoglet behind the enemy → Long Quill, Tumble or Quillburst into it (slam + 15).
@@ -81,6 +82,9 @@ Combos the kit is built around:
   ball, a second ring for the ultimate). If it proves too much in play, the first lever is the spiked slam bonus
   (15 → 10, the default), then the ball's knockback (3.5 → 3 m).
 - Is the Barbed Bristle's answer too much against a ranged kit (up to three Long Quills a stance)?
+- The Long Quill nails instead of shoving (ADR 0062: three RMBs were the same shove shot): 22 dmg, and a stun only with
+  something solid within 2 m behind the target. He moves nobody from RMB now; his shoves are Tumble and the
+  Quillburst, and the Hoglet is the wall he brings. Does he land the nail often enough? The first lever is its reach.
 
 ## Look
 

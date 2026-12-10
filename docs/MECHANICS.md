@@ -42,7 +42,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `dash` | A charge after a wind-up. The first enemy touched takes `onHit` and is carried to the end and `carry.beyond` further: into something hard a slam, into wood a bump. `charge`: the key held sets the length ([ADR 0027](adr/0027-hold-to-charge.md)). | The path, as wide as the charger, growing with the hold | `minRange`, `maxRange`, `duration`, `carry`, `unstoppable`, `companionPush` | Ram, Landslide |
 | `brace` | Stands still taking nothing (no damage, no control; reads IMMUNE), then hits everyone in `radius`. Walking into it moves the walker. | The burst's area, filling | `duration`, `onHit` | Stoneskin |
 | `ring` | A ring of `segments` wall pieces round a point, each a raised wall. Inside it, slam damage is multiplied by `slamMultiplier` (1 on the Colosseum). | Where the ring will stand | `maxRange`, `radius`, `halfDepth`, `hp`, `duration` | Colosseum |
-| `hover` | Off the ground (status `hover`): no shove, pull or drag; passes over crates, wood and erupting rifts; cannot attack or cast. Tall walls, the orb and the arena wall still stop it. | None | `duration`, `moveMultiplier` | Flight |
+| `hover` | Off the ground (status `hover`): no shove, pull or drag; passes over crates, wood and erupting rifts; attacks and casts as ever. Tall walls, the orb and the arena wall still stop it. | None | `duration`, `moveMultiplier` | Flight |
 | `gravityWell` | A circle `distance` ahead: enemy shots that enter are swallowed. Moves nobody. `returns`: as it closes, each swallowed shot flies back the way it came, from where it went in, as the caster's, with a fresh range. | None (it opens at once) | `radius`, `duration` | Pleat, Return to Sender |
 | `scurry` | A fast ground dash that slips past champions. `trail`: zones left on the way. `shoves`: it shoves enemies and the orb aside instead, and sends crates off; neither stops it. `held`: the cursor gives the way, and it slides while the key is held. | None | `minRange`, `maxRange`, `duration`, `companionCarry` | Side Scuttle, Belly Slide |
 | `recoil` | A cone toward the aim, and the caster is thrown `distance` back along the ground: it stops at anything solid and slips past champions; with `arc`, through the air instead, as a leap flies, over anything, a tall wall included (no blow where it lands). A mobility: a root or a ground forbids it. `reloads`: the drum is full again. `kicksCompanion`: its mine in the cone is kicked on. | The cone and the way back | `duration`, `cone` | Kickback |
@@ -93,13 +93,14 @@ What a designer adds to a kind, rather than a kind of its own.
 
 | Option | What it does | Example |
 |---|---|---|
-| `knockback` | A shove ("Knockback and the slam" below): `distance`, `duration`, `slamStun`, `slamDamage`, `toward` (a tug back toward the source), `falloff` (full up close, down to `min` far off), `over` (thrown through the source to land behind it, always strong). | Long Quill, Fanfire, Pinch Toss, Keelhaul |
+| `knockback` | A shove ("Knockback and the slam" below): `distance`, `duration`, `slamStun`, `slamDamage`, `toward` (a tug back toward the source), `falloff` (full up close, down to `min` far off), `over` (thrown through the source to land behind it, always strong). | Pincer, Fanfire, Pinch Toss, Keelhaul |
 | `pull` | Drags the target to `stopDistance` from the source. A pull does not slam, unless `slamsIntoCompanion`: a drag that runs into the puller's own companion lying as cover is a slam there. | Harpoon, Gaff's combo |
 | `prolongs` | A status the target already has runs longer, never past its first length. | Fire Bolt |
 | `cutsCooldown` | Off an enemy champion, the dealer waits less for one of its buttons. | Cleave |
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
 | `healsCaster` | Off an enemy champion, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
-| `barbs`, `light` | Stacks of `quills` or `light` on the target. | Hystrix's hits, Moonshard |
+| `barbs`, `light` | Stacks of `quills` or `light` on the target (`light.stacks` of them at once, before the hit's shove). | Hystrix's hits, Moonshard, Undertow (three) |
+| `pin` | A nail in place of a shove: with something solid within `reach` behind the target along the blow, it is driven into it, a strong impact whatever the distance (a slam with `stun`, a bump into wood); with nothing there, only the damage. | Long Quill |
 | `sendsCompanion` | Points the champion's hunting companion at whoever it hits. | Axe Throw, Counter |
 | `feedsDoom`, `fillsDoom`, `snuffsDoom` | Feed the same champion's doom, fill it at once, or set it off now. | Drip, Wax Seal, Melt's rise |
 
@@ -187,7 +188,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `frenzy` | FRENZY (3) | buff | longest | Move speed × (1 + `amount`); no button of its own but the basic attack; keeps `empowered` on; sees every enemy champion through fog, grass and veil, while its own screen is a blood haze. Champions only | Frenzy |
 | `counter` | COUNTER (3) | stance | replace | The next direct hit is negated and punished; a directed shove breaks it (below) | Counter, Wax Seal, Backflip |
 | `veil` | HIDDEN (2) | stance | replace | Unseen beyond the ability's reveal range; ends on control that shuts abilities | Broth Steam, Pepper Ambush, Fake Out's step |
-| `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); no abilities or basic attack | Flight |
+| `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); attacks and casts as ever | Flight |
 | `bristle` | SPINES (3) | stance | replace | Direct hits from inside the arc take its `reduction` less off and are answered; no attack or cast; ends on control that shuts abilities | Bristle, Barbed Bristle |
 | `reload` | RELOAD (3) | stance | replace | The drum is empty and filling: no basic attack. Nothing ends it early but a recoil that `reloads`: no cleanse, no immunity | Six-Shooter, Fanfire |
 | `perch` | PERCH (2) | stance | replace | Up on top of what it clings to (beside the arena wall): cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do (the wall under it does not stop a shot headed for it). It is above the walls (`overWalls`): sees and is seen over them within reach. The basic attack's button drops it to the spot it came up from, a leap leaves from it any way | Dragline, Pounce onto a stake |

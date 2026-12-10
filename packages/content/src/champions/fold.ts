@@ -53,15 +53,17 @@ export const fold: Champion = {
       kind: "projectile",
       id: "fold.crease",
       name: "Crease",
-      description: "A wide wave ({12 m}): {12 damage} and *Knockback* {3.5 m} along its flight; into a wall, a *Wall slam*. The wave and whoever it threw pass through a gate.",
+      description: "A wide wave ({13 m}): {18 damage} and *Knockback* {3.5 m} along its flight; into a wall, a *Wall slam*. The wave and whoever it threw pass through a gate.",
       icon: "crease",
-      cooldown: 7,
-      castTime: 0.55,
+      // The heavy hit (ADR 0062), a shove row of its budget: 18 (was 12), wind-up 0.7 s (was 0.55), 13 m, 6.5 s (was 7).
+      // It keeps its shove: the wave and whoever it threw go through her gates.
+      cooldown: 6.5,
+      castTime: 0.7,
       castMoveMultiplier: 0.3,
-      speed: 36,
-      range: 12,
+      speed: 40,
+      range: 13,
       radius: 0.6,
-      onHit: { damage: 12, knockback: { distance: 3.5, duration: 0.25 } },
+      onHit: { damage: 18, knockback: { distance: 3.5, duration: 0.25 } },
       visual: { core: SHEET, glow: CREASE, size: 0.3, heavy: true },
       // A sheet of paper standing across the flight, its crease lit, the floor creased behind it (render/vfx/fold/Crease.ts).
       vfx: { code: "fold_crease" },

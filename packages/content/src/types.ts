@@ -92,8 +92,18 @@ export interface OnHit {
    * and Ruh Kaan: a support or a bruiser that lives off its own blows).
    */
   healsCaster?: number;
-  /** Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`). */
-  light?: { maxStacks: number; duration: number };
+  /**
+   * Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`):
+   * `stacks` of them (one if not given), before any shove of the same hit, which they then carry (Undertow's three).
+   */
+  light?: { maxStacks: number; duration: number; stacks?: number };
+  /**
+   * Nails the target to what is behind it instead of shoving it: with something solid within `reach` meters behind it
+   * along the blow, it is driven into it in `duration` seconds, a strong impact whatever the distance (a slam with
+   * `stun`, a bump into wood), as a throw is; with nothing there the hit only hurts. Neither light nor the floor
+   * changes it (Hystrix's Long Quill).
+   */
+  pin?: { reach: number; duration: number; stun: number };
   /**
    * Feeds a `doom` the same champion put on the target: its damage grows by `damage`, at most `times` times a doom
    * (a candle that is fed burns down to a bigger burst). Nothing on a target without one.

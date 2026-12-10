@@ -55,16 +55,18 @@ export const feint: Champion = {
       kind: "projectile",
       id: "feint.pincer",
       name: "Pincer",
-      description: "A weighted feather ({10 m}): {14 damage} and *Knockback* {3 m} along its flight. Her *Double* throws one too, shoving along its own flight; a target is shoved only once.",
+      description: "A weighted feather ({12 m}): {16 damage} and *Knockback* {3 m} along its flight. Her *Double* throws one too, shoving along its own flight; a target is shoved only once.",
       icon: "pincer",
-      cooldown: 7,
-      castTime: 0.55,
-      castMoveMultiplier: 0.35,
-      speed: 34,
-      range: 10,
+      // The heavy hit (ADR 0062), a shove row of its budget, a little under the row's damage: her Double throws one too
+      // (16 each, 32 from both). 16 (was 14), wind-up 0.65 s (was 0.55), 12 m (was 10), 6.5 s (was 7).
+      cooldown: 6.5,
+      castTime: 0.65,
+      castMoveMultiplier: 0.3,
+      speed: 38,
+      range: 12,
       radius: 0.4,
       // The shove goes the way the feather flies: a Double behind the enemy throws them toward her.
-      onHit: { damage: 14, knockback: { distance: 3, duration: 0.2 } },
+      onHit: { damage: 16, knockback: { distance: 3, duration: 0.2 } },
       visual: { core: WHITE, glow: INK, size: 0.2, heavy: true, shape: "quill", length: 1.1 },
       cratePush: 9,
       // (Not the ink itself: a telegraph and an icon in it would not show on the floor or the dark slots.)

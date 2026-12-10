@@ -447,9 +447,9 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Pyra | Shift + Space | **Flash Fire** | The Blink lands in a blast: 6 damage and a 3 m knockback within 2.5 m |
 | Grakk | Shift + RMB | **Hooked Axe** | The axe also drags whoever it hits 3 m toward him |
 | Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
-| Lune | Shift + RMB | **Undertow** | The Ebb pulls the target 2 m back toward her instead of nudging it, further on light |
+| Lune | Shift + RMB | **Undertow** | A wider Ebb that leaves three stacks of light before it lands: always a strong throw |
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
-| Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back is answered with a Long Quill (14 damage, 3 m knockback), at most once per 0.6 s |
+| Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back is answered with a Long Quill (14 damage, nailing to a wall within 2 m), at most once per 0.6 s |
 | Tala | Shift + LMB | **Fanfire** | The whole drum at once, 6° apart, as one blast: 8 damage, knockback 4.5 m point-blank down to 1.5 m at 8.5 m |
 | Phalena | Shift + LMB | **Swarm** | Five dusts at once, 8° apart; an ally they pass heals 6, once |
 | Jana | Shift + Q | **Double Bluff** | The Fake Out's hit also leaves a cloud that blinds enemies within 3 m for 2 s |
@@ -524,7 +524,7 @@ Why seven and not more: a kit whose buttons, and the thing on R, play off each o
 than a kit where two buttons do the same job; and the game is meant to be picked up from a link in fifteen seconds.
 
 **Where the knockback sits** is a choice, and every kit can move an enemy ([`MECHANICS.md`](MECHANICS.md) "Knockback and
-the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Long Quill, Pincer, Crease; Ebb's only once her light makes it strong), on the defensive Q as a
+the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Pincer, Crease; Ebb's only once her light makes it strong; the Long Quill nails instead), on the defensive Q as a
 "get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
 R (Boulder, Ticker, Anchor) or on the EX (Flash Fire, Fanfire).
 

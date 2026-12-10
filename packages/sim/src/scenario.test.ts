@@ -2168,22 +2168,25 @@ describe("Lune", () => {
     expect(6 - c.b.z).toBeCloseTo((1 + 3 * rules.displacement.lightPerStack) * rules.displacement.cap, 1);
   });
 
-  it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
+  it("flies: cannot be shoved, is not burned by a rift under her, and casts as ever", () => {
     // Her own Flight, on Space.
-    // Hystrix's Long Quill would throw her 3 m.
-    const s = scene("lune", "quill");
+    // Jana's Pincer would throw her 3 m.
+    const s = scene("lune", "feint");
     place(s.a, -4.5, 8);
     place(s.b, -4.5, 6);
     s.press(0, "mobility", -4.5, 6);
     s.run(0.05);
     s.press(1, "secondary", -4.5, 8);
-    s.run(0.7);
+    s.run(0.8);
     expect(s.a.forced).toBeNull();
     expect(s.a.z).toBeCloseTo(8);
     // Damage still lands: it is not a shield.
     expect(s.a.hp).toBeLessThan(s.a.maxHp);
+    // Still in the air, she shoots (the owner's call): Flight does not shut her buttons.
+    expect(hasStatus(s.a, "hover")).toBe(true);
     s.press(0, "primary", -4.5, 6);
-    expect(of(s.run(0.2), "castStart").filter((e) => e.unit === s.a.id)).toHaveLength(0);
+    expect(of(s.run(0.2), "castStart").filter((e) => e.unit === s.a.id)).toHaveLength(1);
+    expect(hasStatus(s.a, "hover")).toBe(true);
 
     const h = scene("lune", "grakk");
     place(h.a, -4.5, 8);
@@ -3142,17 +3145,27 @@ describe("Hystrix", () => {
     }
   });
 
-  it("Long Quill throws the enemy along its flight; into a wall it nails them there for a second", () => {
+  it("Long Quill moves nobody in the open; with a wall within its reach behind them it nails them to it", () => {
     const s = scene("quill", "grakk");
     place(s.a, -6, -4);
     place(s.b, -6, 2);
     s.press(0, "secondary", -6, 2);
     s.run(1);
     expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage);
-    expect(s.b.z).toBeCloseTo(2 + longQuill.onHit.knockback!.distance, 1);
+    expect(s.b.z).toBeCloseTo(2, 1);
     expect(hasStatus(s.b, "stun")).toBe(false);
 
-    // Into the concrete wall beside the middle.
+    // The concrete wall at x = 8 just past its reach behind them: still nothing.
+    const far = scene("quill", "grakk");
+    const pin = longQuill.onHit.pin!;
+    const face = 8 - 0.35;
+    place(far.a, 0, 2);
+    place(far.b, face - far.b.radius - pin.reach - 0.3, 2);
+    far.press(0, "secondary", 8, 2);
+    expect(of(far.run(0.9), "slam")).toHaveLength(0);
+    expect(hasStatus(far.b, "stun")).toBe(false);
+
+    // Within it (1.95 m from the wall's face).
     const w = scene("quill", "grakk");
     place(w.a, 1, 2);
     place(w.b, 5, 2);
@@ -3160,7 +3173,9 @@ describe("Hystrix", () => {
     const ev = w.run(0.9);
     expect(of(ev, "slam").some((e) => e.unit === w.b.id)).toBe(true);
     // The quill it left in him is driven in by the slam.
-    expect(statusOf(w.b, "stun")?.total).toBeCloseTo(longQuill.onHit.knockback!.slamStun! + barbs.slamStun);
+    expect(statusOf(w.b, "stun")?.total).toBeCloseTo(longQuill.onHit.pin!.stun + barbs.slamStun);
+    // Driven to the wall's face.
+    expect(w.b.x).toBeCloseTo(face - w.b.radius, 1);
     expect(w.b.hp).toBe(w.b.maxHp - longQuill.onHit.damage - rules.slam.damage - barbs.slamDamage);
     expect(of(ev, "slam").find((e) => e.unit === w.b.id)?.stacks).toBe(1);
     expect(hasStatus(w.b, "quills")).toBe(false);
@@ -3201,7 +3216,7 @@ describe("Hystrix", () => {
     const full = hitWall(barbs.maxStacks - 1);
     expect(none.max - none.hp).toBe(longQuill.onHit.damage + rules.slam.damage + barbs.slamDamage);
     expect(full.max - full.hp).toBe(longQuill.onHit.damage + rules.slam.damage + barbs.maxStacks * barbs.slamDamage);
-    expect(full.stun).toBeCloseTo(longQuill.onHit.knockback!.slamStun! + barbs.maxStacks * barbs.slamStun);
+    expect(full.stun).toBeCloseTo(longQuill.onHit.pin!.stun + barbs.maxStacks * barbs.slamStun);
     expect(full.left).toBe(false);
   });
 

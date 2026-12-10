@@ -78,18 +78,21 @@ export const lune: Champion = {
       {
         id: "lune.ebb.ex",
         name: "Undertow",
-        description: "As *Ebb*, but the wave pulls: the target is dragged {2 m} back toward Lune along its flight, never past her, and {0.5 m} further for each stack of [light].",
-        // Into the Moon, under the Collapse, out of cover. What the wave passed the body mostly passes too, so it rarely
-        // slams: it is a tool for position, not for the wall. The energy buys a move without the light (2 m); her light
-        // carries the drag further, as it carries a shove (4.5 m on five stacks).
-        onHit: { damage: 20, knockback: { distance: 2, duration: 0.2, toward: true } },
+        description: "As *Ebb*, but a wider wave that leaves {3} stacks of [light] before it lands: always enough for a *Wall slam*.",
+        // The owner's call (it pulled, as Grakk's Hooked Axe does: two EX that were the same change, ADR 0062): the
+        // energy buys the setup her shards or her Moonring would. Three stacks first, so the 1 m nudge is 2.5 m and
+        // strong (rules.displacement); more on top of light already there, up to five. Wider (0.8 m, the wave drawn
+        // bigger with it) and the same damage: a surer hit and a sure throw, not a harder one.
+        radius: 0.8,
+        visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.5, heavy: true },
+        onHit: { damage: 20, light: { maxStacks: 5, duration: 2, stacks: 3 }, knockback: { distance: 1, duration: 0.2 } },
       },
     ),
     mobility: {
       kind: "hover",
       id: "lune.flight",
       name: "Flight",
-      description: "[hover] for {2 s} at {125%} speed: passes over crates and wooden barriers, and can't be knocked back or pulled. Tall walls still block. No casting; C lands at once.",
+      description: "[hover] for {2 s} at {125%} speed: passes over crates and wooden barriers, and can't be knocked back or pulled. Tall walls still block. She can cast; C lands at once.",
       icon: "float",
       cooldown: 7,
       // Her escape, on the owner's request.

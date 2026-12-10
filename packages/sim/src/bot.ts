@@ -1724,6 +1724,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // A pull is a gap closer. One that slams into the bot's companion is the kit's catch: thrown from nearer, and more readily.
           const catcher = !!a.onHit.pull.slamsIntoCompanion;
           if (targetIsEnemy && clear && d > (catcher ? 3 : 3.5) && d < a.range - 0.5 && rng.next() < dt * (catcher ? 2 : 1.1) * D.rate) return press(slot, lead(d));
+        } else if (a.onHit.pin && targetIsEnemy && clear && td < a.range - 1) {
+          // A nail (Long Quill): eagerly at an enemy with something hard within its reach behind them, now and then for
+          // its damage alone.
+          const eager = wallBehind(state, b, p, a.onHit.pin.reach, true);
+          if (rng.next() < dt * (eager ? 6 : 1.2) * D.rate) return press(slot, lead(td));
         } else if (a.onHit.knockback && targetIsEnemy && clear && td < a.range - 1) {
           // A shove shot: eagerly at an enemy on top of the bot, or with a wall behind them.
           const shove = a.onHit.knockback.distance;

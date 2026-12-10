@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { BODY_IMPACT, OBSTACLES, quill, rules, tally, type ObstacleKind } from "@smash/content";
 import { TICK_DT, championOfTeam, createMatch, createRng, emptyInput, shoveOutcome, step, type ChampionUnit, type MatchState, type Obstacle, type SimEvent } from "./index.ts";
 import { wallBehind } from "./bot.ts";
-import { knock, shoveDistance, shoveProgress } from "./combat.ts";
+import { applyOnHit, knock, shoveDistance, shoveProgress } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { addBarbs, addStacks, barbStacks, currentSlow, statusOf } from "./status.ts";
 
@@ -136,11 +136,11 @@ describe("what a body is shoved into", () => {
     place(s.b, wood.x, wood.z - 1.5);
     addBarbs(s.ctx, s.b, 3, s.a);
     expect(barbStacks(s.b, s.a.id)).toBe(3);
-    // The Long Quill's shove, which nails into what is hard: its own longer stun is not a bump's.
+    // The Long Quill's nail, driven into wood: its own longer stun is a slam's, not a bump's.
     const longQuill = quill.abilities.secondary!;
-    const kb = longQuill.kind === "projectile" ? longQuill.onHit.knockback! : null;
-    expect(kb?.slamStun).toBeGreaterThan(rules.slam.stun);
-    knock(s.ctx, s.b, 0, 1, kb!.distance, kb!.duration, s.a, kb!.slamStun, kb!.slamDamage);
+    const pin = longQuill.kind === "projectile" ? longQuill.onHit.pin! : null;
+    expect(pin?.stun).toBeGreaterThan(rules.slam.stun);
+    applyOnHit(s.ctx, s.b, { damage: 0, pin: pin! }, s.a, wood.x, wood.z - 6);
     const ev = s.run(TICK_DT * 15);
     expect(of(ev, "bump")).toEqual([expect.objectContaining({ unit: s.b.id, stacks: 3 })]);
     expect(of(ev, "slam")).toHaveLength(0);
