@@ -1,5 +1,5 @@
 // Procedural sound synth for the musical cues: an overdriven power-chord "band" for the round start and win, soft
-// tones for the countdown and the loss, a body thump for the knockout, a quick rising chime for a full energy bar, two small bells for a shard picked up, a muted two-note "nope" for a refused press, the counter's crack when it is broken. AI generators are poor at tonal stingers, so
+// tones for the countdown and the loss, a body thump for the knockout, a quick rising chime for a full energy bar, two small bells for a shard picked up and a muted two-note "nope" for a refused press. AI generators are poor at tonal stingers, so
 // these are rendered from code: deterministic, license-free, easy to retune.
 //
 // Usage: node tools/sfx/synth.mjs [id ...]      (no ids = all)
@@ -343,23 +343,6 @@ const SOUNDS = {
       b.add(mul(t, env(len, { attack: 0.003, decay: i ? 0.06 : 0.035 })), at, 0.55);
     });
     room(b, { mix: 0.05, size: 0.3 });
-    return b;
-  },
-
-  /**
-   * A counter broken through (a directed shove): the same glass, cracked. A sharp crack and a scatter of grit, the
-   * bell's A falling away a tritone, a dull knock under it. The sound of the stance failing, in the stance's own key.
-   */
-  counter_break() {
-    const b = new Buf(0.7);
-    b.add(hit(0.05, 51, { lp: 12000, hp: 2500, decay: 0.008 }), 0, 0.55);
-    b.add(hit(0.35, 52, { lp: 9000, hp: 3500, decay: 0.07 }), 0.01, 0.3);
-    const fall = tone(midi(81), 0.5, BELL, { glide: 1, glideTime: 0.01 });
-    // The pitch falls a tritone over the ring: drawn as a second tone below, crossfaded in.
-    b.add(mul(fall, env(0.5, { attack: 0.002, decay: 0.05 })), 0, 0.35);
-    b.add(mul(tone(midi(75), 0.5, BELL, { glide: 1.06, glideTime: 0.12 }), env(0.5, { attack: 0.03, decay: 0.12 })), 0.03, 0.3);
-    b.add(kick(0.3, { f0: 180, f1: 70, tc: 0.03, decay: 0.08 }), 0, 0.4);
-    room(b, { mix: 0.14, size: 0.7 });
     return b;
   },
 

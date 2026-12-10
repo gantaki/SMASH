@@ -71,7 +71,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   // it ends), answered, broken through.
   counter_stance: s("counter_stance", 0.6),
   counter_trigger: s("counter_trigger", 0.9),
-  counter_break: s("counter_break", 0.8),
+  counter_break: s("counter_break", 1),
   whirlwind: s("whirlwind", 0.8),
   // Companions
   wisp_shot: s("wisp_shot", 0.3, 0.1, 80),
