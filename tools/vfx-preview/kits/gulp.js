@@ -754,5 +754,5 @@ K.kit("gulp", {
 syncPanel();
 // What gulp_kit.js (the rest of his kit, in the spit's language) builds on.
 K.gulpLib = { engine, gooTake, quads, strip, setStrip, bodyUniforms, styleU, GOO_U, LOOK, ST, applyLook, syncPanel, PAL, GOO, TONGUE, FOE_PAL, RGB, SQUAT, SHOT_Y, HIT_R,
-  SPIT, TNG, MAW, FOE_SHOT, tail, smooth, fwdOf, C, QUAD_VERT, LIE_VERT, BLOB_FRAG, BODYU, SPECK, VARY, CAM_NEAR };
+  SPIT, TNG, MAW, FOE_SHOT, tail, smooth, fwdOf, C, QUAD_VERT, LIE_VERT, BLOB_FRAG, BODYU, SPECK, VARY, CAM_NEAR, TUBE_FRAG };
 })();
