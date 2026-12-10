@@ -288,7 +288,7 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
 ## 9. Checklist for a new champion
 
 1. Palette chosen, checked against the table in §3, added to it.
-2. Cutout portrait, then the select tile from it.
+2. Cutout portrait, then the select tile from it, then `pnpm portraits:small` for the loading screen's copy.
 3. Six icons: four plain ones on the palette's background, the companion's portrait, the ultimate on its sunburst. Laid out in a row at 52 px, every silhouette is different and the ultimate is the loudest.
 4. Model colours in `Units.ts` and the signature `color` in content match the palette.
 5. Files registered in `apps/client/src/ui/art.ts`; looked at in the menu and in the HUD.
