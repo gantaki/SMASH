@@ -11,7 +11,7 @@ export const FEINT_CODES = {
   feint_quick_feather: { on: ["kit", "flight"], module: "feint/Feathers.ts" },
   /** The same feather, heavier, small feathers whirling in to the hand in a vortex as it winds up: a wider streak, more feathers peeling off; where it lands a shock ring, and on the first shove a skid of light along it (Feathers.ts). */
   feint_pincer: { on: ["kit", "flight"], module: "feint/Feathers.ts" },
-  /** The feather in the lure's magenta, twinkling on its way; hearts burst out of the hit, circle the head and float up while the lure lasts, a glint leads the enemy on (Feathers.ts, Lure.ts). */
+  /** Pink hearts and motes drawn in to the hand as it winds up; the feather in the lure's magenta, twinkling on its way; hearts burst out of the hit, circle the head and float up while the lure lasts, a glint leads the enemy on (Feathers.ts, Lure.ts). */
   feint_lure: { on: ["kit", "flight"], module: "feint/Lure.ts" },
   /** Panes of mirror light at both ends and a streak between them, for her own team (Tricks.ts). */
   feint_switch: { on: ["kit"], module: "feint/Tricks.ts" },
