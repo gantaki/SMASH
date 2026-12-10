@@ -53,6 +53,8 @@ R (a second skill), F (the ultimate). Ranges are min / median / max over its 28 
 
 Here (the rule is `GAME_DESIGN.md` §5 "Character design guide"): a ranged basic shot keeps 0.2 of
 the run, 0.1 from 10 damage, 0 from 14 or a shove; a melee basic attack 0.75–0.85; an E shot 0.1–0.2; an ultimate 0.
+An RMB shot follows its budget (`GAME_DESIGN.md` §5 "RMB is the heavy hit", ADR 0062): 0.6–1.0 s at ×0–0.3, on 4–7 s,
+around Battlerite's M2 median of 0.7 s at 0.3 and 5 s.
 
 Global, from the `Ability` and `AbilityStateSystem` templates:
 
@@ -143,7 +145,10 @@ the floor for anyone. Here (`render/telegraph.ts`):
    sound.
 6. **A shove: decide strong or light before the distance** (§5). Light (under 2.25 m, `{light}` in the description)
    makes room and can be quick; strong uses walls, so it gets the heavier wind-up of rule 3 and a telegraph.
-7. **Check the test that holds shots to walls** (`projectiles do not pass through what they should hit`) before
+7. **An RMB shot: read its row of the budget** (`GAME_DESIGN.md` §5 "RMB is the heavy hit") by what it carries
+   besides damage, and design its wind-up effect with the numbers: what gathers, how big at the end of the wind-up,
+   what it swells into in the last 0.15 s (`VFX_GUIDE.md` §0 "The wind-up gathers").
+8. **Check the test that holds shots to walls** (`projectiles do not pass through what they should hit`) before
    going past 48 m/s.
 
 ## 8. Taken, and what is left

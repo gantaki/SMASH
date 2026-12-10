@@ -513,7 +513,7 @@ defaults, not laws: break one only when the kit still has an escape, a defensive
 | Slot | Key | Role | Usual forms | Typical cooldown |
 |---|---|---|---|---|
 | primary | LMB | Basic attack: spammable, the main energy source | projectile, melee cone, ground smash | 0.2–0.7 s, after a 0.15–0.4 s wind-up |
-| secondary | RMB | **The signature skill**: what the kit is known for; often its shove | heavy projectile, shove shot, bash, raised wall | 4–8 s |
+| secondary | RMB | **The heavy hit** and the kit's signature: a landed shot wins a trade by its damage ("RMB is the heavy hit") | heavy projectile, a shot that carries a status, a shove or a pull, bash, raised wall | 4–6 s for a shot, up to 7 with a shove or a pull |
 | mobility | Space | Escape or repositioning | blink, leap, charge, scurry, roll, recoil | 5.5–9 s |
 | q | Q | **Defence**: the answer to the enemy's move | counter, shield with a shove, brace, veil, a stance that guards one side, a well that eats shots, a purge with a sprint | 9–10 s |
 | e | E | **Control**: holds, moves or shuts down the enemy ("E is control") | delayed area with a status, control shot, grab or shove, zone or wall that leaves a status | 7–10 s |
@@ -527,6 +527,37 @@ than a kit where two buttons do the same job; and the game is meant to be picked
 the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Ebb, Long Quill), on the defensive Q as a
 "get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
 R (Boulder, Ticker, Anchor) or on the EX (Flash Fire, Fanfire).
+
+### RMB is the heavy hit
+
+An RMB shot is the kit's heavy hit ([ADR 0062](adr/0062-rmb-is-the-heavy-hit.md)): landed, it wins a trade by its damage
+alone, at least two basic hits' worth, whatever else it does. What makes it the kit's signature (a shove, a pull, the
+thing on R, a status) stays and is paid for out of its damage and its cooldown. Battlerite's RMBs are read in
+[`BATTLERITE_REFERENCE.md`](BATTLERITE_REFERENCE.md) §8; its timings in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §3.
+
+**The budget**, by what the shot carries besides its damage (health is 170–240):
+
+| It carries | Damage | Wind-up | Move while winding up | Cooldown |
+|---|---|---|---|---|
+| Nothing (it may pierce) | 24–30 | 0.8–1.0 s | ×0–0.2 | 5–6 s |
+| A status: a burn, a slow, a doom, a mark | 18–24 | 0.6–0.8 s | ×0.2–0.3 | 4–6 s |
+| A strong shove (2.25 m and up) | 16–20 | 0.65–0.8 s | ×0.3 or less | 6–7 s |
+| A pull | 14–18 | 0.6–0.7 s | ×0.3 | 6–7 s |
+
+- **Range 12–14 m**, about 1.25× the kit's basic shot (Battlerite's ratio); **speed 38–48 m/s** (48 is the cap the wall
+  test holds, `BATTLERITE_FEEL.md` §4).
+- **A shot that combos runs faster**: an RMB that only pays off on a status already on the target, or that its basic
+  attacks make ready sooner (Cleave's cut off Axe Throw), may sit on 3–4 s.
+- **No two RMBs share a shape.** A strong shove stays on an RMB where the kit is built on it (Senba's gates, Jana's
+  Double); elsewhere it is earned, by a status already on the target or a wall behind it (Battlerite's Storm Mace), or
+  sits on another button. Two EX versions are not the same change ("the same shot, pulling").
+- **Its wind-up gathers** what it will release, growing and brightening on the champion until the last 0.15 s, when it
+  swells once: the enemy's cue to step aside ([`VFX_GUIDE.md`](VFX_GUIDE.md) §0 "The wind-up gathers"). The effect is
+  designed with the numbers, not after them.
+- **Outside the budget**: an RMB that is not a shot (Krom's wall, Atrax's Dragline) and a support's heal, which keep
+  4–8 s and are judged on their own.
+
+Kits are moved onto this one at a time; a champion's page gives its numbers as they stand.
 
 ### Descriptions
 

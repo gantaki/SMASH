@@ -49,11 +49,41 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
   a crack, no grain. Motion is flames rising, a ring growing, heat breathing as a whole.
 - **The champion's palette** (§1, "The palette comes first"). Team cyan and red belong to telegraphs only.
 - **No longer than the ability's own rhythm**, and something visible on the event's own frame: the character's
-  wind-up is the anticipation.
+  wind-up is the anticipation. A release or a hit does not build a wind-up of its own; the wind-up has its own effect,
+  the gather (below).
 - **It reads from the game camera** (about 60° down, gameplay zoom). Dark, small elements (an ink puff, a thin dark
   line) get lost from above and on dark targets: check contrast and size at gameplay zoom before calling it done.
 - **The order of work:** show the effect first (a BoneGyre draft, or for code a live preview page), **stop for the
   owner's approval**, and only then wire it into the game, check it in the browser and commit.
+
+### The wind-up gathers
+
+What an ability will release gathers on the champion through its wind-up, so the enemy reads when to step aside
+([ADR 0062](adr/0062-rmb-is-the-heavy-hit.md); Battlerite does it on every heavy shot). It is designed with the
+ability's numbers, never after them. One curve for the whole game, `render/vfx/gather.ts` (`gatherLook`), from the
+wind-up's progress `k` (0..1) and its length:
+
+| Part | What it does | The curve's number |
+|---|---|---|
+| Where | In the hand, on the weapon, or at the mouth: the rig's `focus` or `weapon` (`characters.ts`). Not on the floor: the floor's shot line is the caster's alone (`BATTLERITE_FEEL.md` §6) | — |
+| Size | Grows from a third of its full size, slow at first, fast at the end | `size` 0.3 → 1, as `k`^1.5 |
+| How big at the end | A longer wind-up gathers something bigger: a basic attack's is small, a heavy RMB's is the shot itself at its size in flight or more | `weight` 0.45 at 0.3 s or less → 1 at 0.9 s or more |
+| Brightness | From dim to full; its white-hot core lights last | `glow` 0.4 → 1; `core` from `k` 0.45 |
+| Sparks | Drawn in from about 1 m, more of them and faster as it fills | `pull` 0.3 → 1 (a share of the effect's own rate and speed) |
+| Ready | The last 0.15 s: it swells once by about 15% and holds, a soft ring closing on it. **The cue to step aside.** Only a wind-up of 0.45 s or more has it; a shorter one is all cue | `ready` 0 → 1 |
+| Release | The `fire` flash on the frame the shot leaves, and what flies is what grew (the same ball, axe, moon, sheet) | — |
+| Cut short | Puffs out in 0.2 s, spreading a little as it fades, with the red flash of the telegraph (`castCancel`) | `gatherFade` |
+
+- **The champion's object, on the shared curve.** Each kit gathers its own thing (Pyra's ball of fire, an axe heating
+  up, a crescent filling to a full moon, a sheet of paper folding itself); `gather.ts` says only how it grows, so every
+  wind-up in the game is read the same way.
+- **Smooth.** No tremble, no random brightness: it grows and brightens as a whole (the rule above). Sparks come at a
+  rate, each one moving smoothly in.
+- **The pose goes with it**: the wind-up's clip reaches its drawn-back pose over the wind-up and holds it there
+  (`charge` in `characters.ts`), so the arm and the energy arrive together.
+- **What exists**: Pyra's Fireball gathers this way (`FireShots.ts`); the common glow every champion has
+  (`Units.ts`, a sphere at `focus`) is older, grows in a straight line and trembles, and is moved onto the curve once the
+  owner approves the look (`tools/vfx-preview/kits`, the "Wind-up" tab).
 
 The order of work for Spine, always:
 

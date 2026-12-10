@@ -6,6 +6,7 @@ anything goes into the game (`docs/VFX_GUIDE.md` §9 "Preview first").
 | File | What |
 |---|---|
 | `index.html` | The page: champion tabs, ability tabs, camera, speed, the card, the overview table |
+| `gather.js` | Not a champion: the "Wind-up" tab, the standard every wind-up follows (`docs/VFX_GUIDE.md` §0 "The wind-up gathers", its curve copied from `render/vfx/gather.ts`) against what the game draws now |
 | `core.js` | The game's camera, lights, floor, figures, particles, and the parts drawn as light (`window.K`) |
 | `<championId>.js` | One champion: palette, takes (one per button); a long kit goes on in `<championId>_*.js` (Trill's `trill_kit.js`, built from what `trill.js` hands over in `K.trillLib`, and `trill_vote.js`, the ballot that saves a choice per button to the published artifact's db) |
 | `page.js` | The page's wiring |
