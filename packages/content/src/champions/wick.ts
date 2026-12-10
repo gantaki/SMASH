@@ -67,8 +67,8 @@ export const wick: Champion = {
         description: "Lights a candle over the enemy it hits ({13 m}): {8 damage} and [doom] for {3 s}. Then it burns out: {14 damage}, and she heals {50%} of it.",
         icon: "hexCandle",
         // The heavy hit (ADR 0062), held back because the candle heals her (the owner's call): the burst stays 14, the
-        // hit is 8 (was 6), the wind-up 0.7 s (was 0.6); it comes back sooner (6 s, was 7.5) and flies further.
-        cooldown: 6,
+        // hit is 8 (was 6), the wind-up 0.7 s (was 0.6); it comes back a little sooner (7 s, was 7.5) and flies further.
+        cooldown: 7,
         castTime: 0.7,
         castMoveMultiplier: 0.2,
         speed: 40,
