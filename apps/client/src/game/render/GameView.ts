@@ -216,7 +216,6 @@ export class GameView {
   private readonly prev = new Map<number, Pose>();
   /** Online guest: how far each unit is still drawn from its simulated spot after a correction (see correct()). */
   private readonly drift = new Map<number, { x: number; z: number }>();
-  private readonly reticle = new THREE.Group();
   /** What a button covers, on the floor while the pointer rests on its slot (ReachPreview.ts). */
   private readonly reachPreview: ReachPreview;
   private readonly camTarget = { x: 0, z: 7 };
@@ -384,13 +383,6 @@ export class GameView {
       this.warmCompanions();
       this.warmProps();
     });
-
-    const rr = new THREE.Mesh(G.ring, basic(ALLY, 0.85));
-    rr.scale.setScalar(0.45);
-    const rd = new THREE.Mesh(G.circle, basic(ALLY, 0.9));
-    rd.scale.setScalar(0.07);
-    this.reticle.add(rr, rd);
-    scene.add(this.reticle);
 
     this.spine = new SpineFx(scene);
     // A channel's own effect turns around the champion for as long as the channel lasts.
@@ -998,11 +990,10 @@ export class GameView {
     }
     if (this.statusScreen) this.statusScreen.draw(this.blindCircle(mePose));
     const closeUp = !this.orbit && this.zoom > ZOOM_CAM.hideOverlay;
-    this.reticle.visible = !this.orbit && !closeUp && (state.phase === "fight" || state.phase === "countdown");
-    this.reticle.position.set(aim.x, 0.05, aim.z);
+    // Nothing is drawn on the floor at the point of aim: the cursor is the sight (game/cursor.ts).
     // While the pointer is on the HUD the aim is down there too: an area cast at a point is shown up the screen,
     // the way the camera looks, where nothing covers it.
-    this.reachPreview.root.visible = this.reticle.visible && onField(me);
+    this.reachPreview.root.visible = !this.orbit && !closeUp && (state.phase === "fight" || state.phase === "countdown") && onField(me);
     if (this.reachPreview.showing) this.reachPreview.update(mePose.x, mePose.z, this.camTarget.x - this.camera.position.x, this.camTarget.z - this.camera.position.z);
 
     this.spine.update(this.camera, dt);

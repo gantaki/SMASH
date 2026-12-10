@@ -11,6 +11,7 @@ for anything not listed there.
 | Select tile | `tiles/<championId>.webp` | 512×512, opaque, head-and-shoulders close-up on the palette's background |
 | Ability icon | `abilities/<iconId>.webp` | 192×192, opaque, shown at 52–72 px |
 | Interface icon | `ui/<name>.webp` | 160×160, transparent, trimmed to the object (the `mode-*` icons of the play bar) |
+| Cursor | `ui/cursors/aim.png`, `aim@2x.png` | 56×56 and 112×112, transparent, the point of aim in the middle; drawn in code, not generated: `node tools/art/cursors.ts` (source: `art-source/ui/cursors/aim.svg`) |
 
 `<iconId>` is the ability's `icon` field in `packages/content`, so two abilities that share an icon id share the art.
 

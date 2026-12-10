@@ -15,7 +15,7 @@ import { Lobby } from "./Lobby.tsx";
 import { ArenaChip, ArenaChooser, RandomChampTile, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
 import type { MenuPrefs } from "./menuPrefs.ts";
 import { NameField } from "./NameField.tsx";
-import { CloseButton, Practice } from "./Practice.tsx";
+import { BackButton, Practice } from "./Practice.tsx";
 import { RichText } from "./RichText.tsx";
 import { RoomLobby } from "./RoomLobby.tsx";
 import { Rooms } from "./Rooms.tsx";
@@ -203,7 +203,7 @@ export function Menu(p: Props) {
                 {shown && (
                   <p className="kit-info">
                     <b>{shown.name}</b>
-                    {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={abilityDescription(shown)} />
+                    {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={abilityDescription(shown)} tips />
                   </p>
                 )}
                 {/* Two quiet lines under it, kept even when they are empty (the panel must not jump): a button's plain
@@ -260,7 +260,7 @@ export const clock = (ms: number): string => {
 /**
  * The bottom centre (docs/GAME_DESIGN.md §2 "Modes", ART_STYLE §7): the lobby's numbers, the quick match's plate (its
  * format, its arenas, the big button, or the search under way), and the two doors, Rooms and Practice. A door opens
- * its sheet: Practice in the bar's place, the rooms over the stage.
+ * its sheet: Practice in the bar's place (the doors gone with it: its arrow leads back), the rooms over the stage.
  */
 function PlayArea(p: Props) {
   const lobby = p.online.lobby;
@@ -299,13 +299,15 @@ function PlayArea(p: Props) {
       return (
         <section className="sheet p2p-rooms" aria-label={t("Rooms")}>
           <div className="sheet-head">
-            <h2>{t("Rooms")}</h2>
-            <CloseButton
-              onClick={() => {
-                p.online.leaveRoom();
-                p.onView("home");
-              }}
-            />
+            <div className="row">
+              <BackButton
+                onClick={() => {
+                  p.online.leaveRoom();
+                  p.onView("home");
+                }}
+              />
+              <h2>{t("Rooms")}</h2>
+            </div>
           </div>
           <Lobby champion={p.random ? RANDOM_PICK : p.champion} online={p.online} difficulty={p.difficulty} onDifficulty={p.onDifficulty} difficultyLabels={difficultyLabels()} />
         </section>
@@ -414,24 +416,27 @@ function PlayArea(p: Props) {
         </>
       )}
 
-      <div className="doors">
-        <button className="door" disabled={searching !== null} onClick={() => p.onView("rooms")}>
-          <img src={MODE_ART.rooms} alt="" draggable={false} />
-          <span>
-            <b>{t("Rooms")}</b>
-            <small>{lobby?.up && stats ? t("{{count}} open · create or join", { count: stats.rooms }) : t("Create or join")}</small>
-          </span>
-          <Chevron />
-        </button>
-        <button className="door" aria-pressed={p.view === "practice"} disabled={searching !== null} onClick={() => p.onView(p.view === "practice" ? "home" : "practice")}>
-          <img src={MODE_ART.practice} alt="" draggable={false} />
-          <span>
-            <b>{t("Practice")}</b>
-            <small>{t("Vs bots · training range")}</small>
-          </span>
-          <Chevron />
-        </button>
-      </div>
+      {/* The doors lead out of the play bar: with Practice open in its place they are gone, and its arrow leads back. */}
+      {p.view === "home" && (
+        <div className="doors">
+          <button className="door" disabled={searching !== null} onClick={() => p.onView("rooms")}>
+            <img src={MODE_ART.rooms} alt="" draggable={false} />
+            <span>
+              <b>{t("Rooms")}</b>
+              <small>{lobby?.up && stats ? t("{{count}} open · create or join", { count: stats.rooms }) : t("Create or join")}</small>
+            </span>
+            <Chevron />
+          </button>
+          <button className="door" disabled={searching !== null} onClick={() => p.onView("practice")}>
+            <img src={MODE_ART.practice} alt="" draggable={false} />
+            <span>
+              <b>{t("Practice")}</b>
+              <small>{t("Vs bots · training range")}</small>
+            </span>
+            <Chevron />
+          </button>
+        </div>
+      )}
 
       {choosing && <ArenaChooser many selected={p.prefs.quickArenas} onChange={(quickArenas) => p.onPrefs({ quickArenas })} onClose={() => setChoosing(false)} />}
     </section>

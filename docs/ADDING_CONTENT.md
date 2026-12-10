@@ -87,7 +87,9 @@ A row in `STATUSES` (`packages/content/src/statuses.ts`; [ADR 0009](adr/0009-sta
 
 1. Category, stacking, what it blocks.
 2. How it reads: its `label` (one bare word of at most 6 letters), a `color` no other status has, its `rank` (which
-   status gets the one slot over the health bar).
+   status gets the one slot over the health bar), and its `description`: what it does in a line, without numbers (the
+   ability gives them), shown in the menu's popup over the status in a description. Its Russian line goes in
+   `apps/client/src/i18n/ru/statuses.ts` ([Translation](#translation)).
 3. What its strength changes (`modifies`), what ends it early (`breaksOnDamage`), what its end does (`onExpire`),
    where it walks its champion (`walks`), where the model shows it (`mote`: feet, body or head).
    Then its look there, a row of `LOOKS` in `apps/client/src/game/render/statusLooks.ts` (a mark on the floor, embers
@@ -210,6 +212,7 @@ A line, a voiced event or a champion's voice ([ADR 0015](adr/0015-voice-lines.md
 - A new champion gets `apps/client/src/i18n/ru/champions/<id>.ts` (its role, blurb and every description, EX and
   mouth included, by ability id) and a line in that folder's `index.ts`.
 - A new interface text goes through `t()`, with its line in `i18n/ru/ui.ts`.
+- A new status gets its line in `i18n/ru/statuses.ts` (what it does; its tag stays the English word).
 - `i18n.test.ts` holds a Russian description to the English one's numbers, distance bands, statuses and terms, and
   every translated text to the English it was made from (`i18n/ru/translated-from.json`). A new or reworded English
   text fails it until the Russian is redone and `pnpm i18n:sync` records the new English.

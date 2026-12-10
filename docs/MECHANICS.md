@@ -191,6 +191,9 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `reload` | RELOAD (3) | stance | replace | The drum is empty and filling: no basic attack. Nothing ends it early but a recoil that `reloads`: no cleanse, no immunity | Six-Shooter, Fanfire |
 | `perch` | PERCH (2) | stance | replace | Up on top of what it clings to (beside the arena wall): cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do (the wall under it does not stop a shot headed for it). It is above the walls (`overWalls`): sees and is seen over them within reach. The basic attack's button drops it to the spot it came up from, a leap leaves from it any way | Dragline, Pounce onto a stake |
 
+Every row also says what the status does in a line for the player (`description`, no numbers: the ability gives
+them; its Russian in `i18n/ru/statuses.ts`): the menu shows it in a popup over the status in a description.
+
 The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet approved.
 
 ### Rules

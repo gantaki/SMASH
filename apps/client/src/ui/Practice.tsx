@@ -34,8 +34,10 @@ export function Practice(p: PracticeProps) {
   return (
     <section className="sheet practice" aria-label={t("Practice")}>
       <div className="sheet-head">
-        <h2>{t("Practice")}</h2>
-        <CloseButton onClick={p.onClose} />
+        <div className="row">
+          <BackButton onClick={p.onClose} />
+          <h2>{t("Practice")}</h2>
+        </div>
       </div>
       <div className="tabs" role="tablist">
         {(["bots", "training"] as const).map((k) => (
@@ -71,13 +73,18 @@ export function Practice(p: PracticeProps) {
   );
 }
 
-/** The cross in a sheet's corner. */
-export function CloseButton({ onClick, label }: { onClick(): void; label?: string }) {
+/**
+ * The way back out of a sheet, in front of its title: an arrow to where the player came from (the play bar, the room
+ * list). With `text` the arrow carries its label, for a way back that gives something up (leaving a room).
+ */
+export function BackButton({ onClick, label, text }: { onClick(): void; label?: string; text?: boolean }) {
+  const name = label ?? t("Back");
   return (
-    <button className="close" aria-label={label ?? t("Close")} title={label ?? t("Close")} onClick={onClick}>
+    <button className={text ? "back wide" : "back"} aria-label={name} title={text ? undefined : name} onClick={onClick}>
       <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M4 4l8 8M12 4l-8 8" />
+        <path d="M9.5 3L4.5 8l5 5M5 8h8" />
       </svg>
+      {text && name}
     </button>
   );
 }

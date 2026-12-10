@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, ARENA_WALL, IMMATERIAL_PHASES, immaterialOf, immaterialTime, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_LIGHT, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, ARENA_WALL, IMMATERIAL_PHASES, immaterialOf, immaterialTime, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_LIGHT, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_DESCRIPTION_MAX_LENGTH, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -1209,6 +1209,12 @@ describe("arena", () => {
     for (const id of STATUS_IDS) {
       const def = STATUSES[id];
       expect(def.label, id).not.toBe("");
+      // What the menu's popup says of it: a line or two, no numbers (the ability gives them), no story words.
+      expect(def.description.trim(), id).toBe(def.description);
+      expect(def.description.length, id).toBeGreaterThan(10);
+      expect(def.description.length, `${id}: its description is too long for the popup`).toBeLessThanOrEqual(STATUS_DESCRIPTION_MAX_LENGTH);
+      expect(def.description, id).not.toMatch(/\d/);
+      for (const word of NARRATIVE_WORDS) expect(def.description, id).not.toMatch(word);
       // A status that acts on a clock does something with its amount every tick.
       if (def.tickInterval !== undefined) {
         expect(def.tickInterval, id).toBeGreaterThan(0);
