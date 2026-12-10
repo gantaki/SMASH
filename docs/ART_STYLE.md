@@ -200,10 +200,10 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
   (control, debuff, buff, stance) and what it does in a line (`StatusDef.description`). Only in the menu: in a fight
   the pointer aims.
 - **Cursor** (`game/cursor.ts`, drawn by `tools/art/cursors.ts`): one drawn crosshair for every champion, over the
-  fight and its HUD, 40 px with the point of aim in its middle: the interface's ink outline, bone fill lit from the
-  upper left, one accent in the middle. No team colour in it (cyan and red say whose a thing is) and no glow; its
-  middle stays open so that what is aimed at is seen. Being chosen from six drawings (four blades, the default; a
-  sight ring; arrowheads; a wind rose; brush strokes; a point): `?cursor=<id>` tries another.
+  fight and its HUD, 56 px with the point of aim in its middle: four blades pointing in, the interface's ink outline
+  (a little heavier than a button's, to hold on fire and ice), bone fill lit from the upper left. Nothing in the
+  middle, so that what is aimed at is seen between the points; no team colour in it (cyan and red say whose a thing
+  is) and no glow. It is the only sight: nothing is drawn on the floor under it.
 - **Match found** (`ui/MatchFound.tsx`): the menu dimmed, "Match found" in the title face in gold, the two teams'
   tiles (the viewer's own ringed gold) with VS between them, the arena's still with its name, and the seconds left.
 - **Arena stills** (`assets/art/arena-thumbs/<id>.webp`, 480 × 270): what the pickers show of an arena, taken from

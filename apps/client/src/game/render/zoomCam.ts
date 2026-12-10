@@ -19,7 +19,7 @@ export const ZOOM_CAM = {
   /** How fast the camera follows the wheel, and how fast it goes back when a fight starts (1/s). */
   follow: 8,
   release: 6,
-  /** Above this zoom the reticle and the bars over the units are hidden, so they do not cover the model. */
+  /** Above this zoom a button's reach on the floor and the bars over the units are hidden, so they do not cover the model. */
   hideOverlay: 0.35,
 } as const;
 
