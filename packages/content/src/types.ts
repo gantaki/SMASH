@@ -95,13 +95,6 @@ export interface OnHit {
   /** Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`). */
   light?: { maxStacks: number; duration: number };
   /**
-   * Spends the `light` the same champion left on the target (status `light`): with at least `min` of its stacks on, the
-   * hit deals `damagePerStack` more for each, lands `knockback` (carried further by that light) in place of its own,
-   * and the stacks are gone. Below `min`, nothing is spent and the hit is as it is (Lune's Ebb: a wave that throws only
-   * a body she has made light; Battlerite's Storm Mace, which spends its own Static).
-   */
-  spendsLight?: { min: number; damagePerStack: number; knockback?: OnHit["knockback"] };
-  /**
    * Feeds a `doom` the same champion put on the target: its damage grows by `damage`, at most `times` times a doom
    * (a candle that is fed burns down to a bigger burst). Nothing on a target without one.
    */
@@ -2001,9 +1994,10 @@ export interface MatchRules {
    * What a body thrown into something does to it, slam or bump: `structureDamage` to what can be broken (a crate, a
    * wooden barrier, a raised wall, a companion lying as cover), and a crate is sent off at `crateImpulse` m/s.
    * `minShove`: only a strong shove makes an impact. A shove of fewer meters than this, as its ability gives it
-   * (after a `falloff`; before light, adrift and the floor), is a weak one: what it runs into only stops it. No slam,
-   * no bump, no bounce, and the thing takes nothing. It is where the word `light` ends in a description
-   * (KNOCKBACK_LIGHT), so a player reads off the button whether its shove can slam. What carries or throws a body (a
+   * (after a `falloff`), with the metres the target's light adds (rules.displacement; before adrift and the floor), is
+   * a weak one: what it runs into only stops it. No slam,
+   * no bump, no bounce, and the thing takes nothing. It is where the word `weak` ends in a description
+   * (KNOCKBACK_WEAK), so a player reads off the button whether its shove can slam. What carries or throws a body (a
    * charge's carry, a throw over the thrower, a throw to the wall) is always strong.
    */
   impact: { structureDamage: number; crateImpulse: number; minShove: number };
@@ -2014,11 +2008,11 @@ export interface MatchRules {
    */
   counter: { castTime: number; minDuration: number; maxDuration: number };
   /**
-   * How much further than its distance forced movement carries a unit: every stack of `light` (OnHit.light) adds
-   * `lightPerStack` of the distance, and what changes `displacement` (`adrift`) multiplies on top; together never more
-   * than `cap` times the distance. It applies to shoves, tugs and drags, not to a charge that carries.
+   * How much further than its distance forced movement carries a unit. Every stack of `light` (OnHit.light) adds
+   * `lightPerStack` meters to a shove or a tug (and counts toward `impact.minShove`), and makes a drag `dragPerStack`
+   * faster; what changes `displacement` (`adrift`) multiplies on top, never more than `cap` times. Not a charge that carries.
    */
-  displacement: { lightPerStack: number; cap: number };
+  displacement: { lightPerStack: number; dragPerStack: number; cap: number };
   /** Area effects reach a target's centre within their radius plus this fraction of the target's radius. */
   areaBodyFactor: number;
   projectile: {

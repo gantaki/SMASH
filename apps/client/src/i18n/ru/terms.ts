@@ -38,13 +38,13 @@ export const RU_TERMS: Readonly<Record<string, string>> = {
   бесплотной: "Immaterial",
 };
 
-/** The word of a light shove (rich.ts: SHOVE_WORDS), declined. */
+/** The word of a weak shove (rich.ts: SHOVE_WORDS), declined. */
 export const RU_SHOVE_WORDS: Readonly<Record<string, ShoveWord>> = {
-  лёгкий: "light",
-  лёгкое: "light",
-  лёгким: "light",
-  лёгкую: "light",
-  лёгкая: "light",
+  слабый: "weak",
+  слабое: "weak",
+  слабым: "weak",
+  слабую: "weak",
+  слабая: "weak",
 };
 
 /**

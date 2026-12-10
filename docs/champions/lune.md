@@ -12,32 +12,35 @@ draws them in, and her Collapse throws everything out at once. Her E is the one 
 ([ADR 0021](../adr/0021-e-is-control.md)): the owner's call, it is a setup for the shoves of the rest of her kit.
 
 She is weak to whoever gets past Repulse and stays on her: her health and her damage are low, and every throw of hers
-needs a wall, the Moon or the Collapse to land in.
+needs a wall, the Moon or the Collapse to land in. Her own shoves are short on purpose: her light is what makes them
+throws.
 
 ## Kit
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Moonshard | A volley of shards, each aimed at the cursor as it is then. Each hit leaves a stack of `light`. A stun, a shove or her own cancel cuts the volley short | Wind-up 0.2 s (move ×0.2, also while the volley is out). 3 shards 0.12 s apart, 30 m/s, 9 m, hitbox 0.38 m, 4 dmg + 1 stack of light (up to 5, 2 s). cd 0.7 s from the first shot: a volley every 0.9 s |
-| RMB | Ebb | A heavy wave, in two steps (`spendsLight`): on its own it only hurts; on a body with **3 or more of her light** it spends them for more damage and throws along its flight, the light carrying the throw. A crate in its way is sent on and hits like a thrown one | Wind-up 0.75 s (move ×0.2), 40 m/s, 13 m, hitbox 0.5 m, 18 dmg; on 3+ light +2 dmg a stack and knockback 3 m (3.9 m on three stacks, 4.5 m on five), the stacks spent. cd 5 s |
-| Shift+RMB | Undertow (EX) | The same wave, always pulling, light or not: the target is dragged back toward her, never past her. Her light on it is spent for damage and carries the drag | 25 energy. 18 dmg, pull 3 m; on 3+ light +2 dmg a stack |
+| RMB | Ebb | A heavy wave with a weak nudge that her light turns into a throw: from **three stacks** it is strong and slams. The light stays on. A crate in its way is sent on and hits like a thrown one | Wind-up 0.75 s (move ×0.2), 40 m/s, 13 m, hitbox 0.5 m, 20 dmg + knockback 1 m (2 m on two stacks: only stopped at a wall; 2.5 m on three: a slam; 3.5 m on five). cd 5 s |
+| Shift+RMB | Undertow (EX) | The same wave, pulling: the target is dragged back toward her, never past her, further for each stack of light | 25 energy. 20 dmg, pull 2 m (weak; 4.5 m on five stacks) |
 | Space | Flight | `hover`: off the ground, so no shove, pull or drag takes hold; passes over crates, wooden barriers and erupting rifts. Tall walls, the orb and the arena wall still stop her. No casting; C lands her at once | 2 s at 125% speed, cd 7 s |
-| Q | Repulse | Instant nova: a shove and a shield, and for a moment enemy shots near her turn away and become hers | Within 4 m: 4 dmg + knockback 3.5 m (0.3 s). Shield 20 for 2.5 s. Turns shots within 3.5 m for 0.4 s. cd 9.5 s |
+| Q | Repulse | Instant nova: a shove and a shield, and for a moment enemy shots near her turn away and become hers | Within 4 m: 4 dmg + knockback 2.5 m (0.3 s; 5 m on five stacks). Shield 20 for 2.5 s. Turns shots within 3.5 m for 0.4 s. cd 9.5 s |
 | E | Moonring | A circle at a point, drawn for its delay; then a pool of moonlight lies there: every tick, enemies in it are hurt and made lighter. No wall and no slow: it holds nobody in | Wind-up 0.3 s (move ×0.3), up to 8 m, r 3 m, 0.5 s delay. Pool 3 s: every 0.5 s 4 dmg + 1 stack of light (the shards' own: up to 5, 2 s; five after 2 s in it, up to 24 dmg for one who stays). cd 9 s |
 | R | Moon | Flying companion, 45 HP. Flies to a point and is a gravity well: enemies drift in, crates are flung in and hit who is in the way. Catches her shards in orbit and curves her other shots | 25 energy, up to 11 m, 4 s, r 5 m. Enemies pulled at 2.6 m/s, crates at 10 m/s. Up to 8 shards circling 1.8 m out at 16 m/s; other shots turn 90°/s. cd 12 s |
-| X | Collapse | A delayed area that drags enemies to its middle, faster than a walk, then throws them all out | 100 energy, wind-up 0.3 s (move ×0), up to 11 m, r 4 m. 0.9 s of drag at 7 m/s (a walk is 6.6), then 30 dmg + knockback 4 m outward |
+| X | Collapse | A delayed area that drags enemies to its middle, faster than a walk, then throws them all out | 100 energy, wind-up 0.3 s (move ×0), up to 11 m, r 4 m. 0.9 s of drag at 7 m/s (a walk is 6.6), then 30 dmg + knockback 3 m outward (5.5 m on five stacks) |
 
-**Light** ([MECHANICS.md "Status effects"](../MECHANICS.md#status-effects)): each stack carries **anybody's** shove, tug
-or drag 10% of its distance further: hers, her ally's, her Moon's pull, the Collapse's drag, a slam's shove. Light and
-`adrift` together carry a shove at most ×1.5 of its distance (`rules.displacement.cap`), so five stacks reach the cap
-and none is wasted. A carry (the Ram's) is not changed. The shove forecast bots use counts light too.
+**Light** ([MECHANICS.md "Status effects"](../MECHANICS.md#status-effects)): each stack adds **0.5 m** to **anybody's**
+shove or tug (hers, her ally's, a slam's shove), up to 2.5 m on five, and those meters count toward whether the shove
+is strong (`rules.impact.minShove`, 2.25 m): a 1 m shove on three stacks slams. A drag has no distance to add to (her
+Moon's pull, the Collapse's drag): each stack makes it 10% faster. `adrift` multiplies on top, never past ×1.5
+(`rules.displacement.cap`). A carry (the Ram's) is not changed. The shove forecast bots use counts light too.
+Meters rather than a share, on the owner's call: a share is worth nothing on a short shove, and her shoves are short.
 
 ## How it plays
 
 - **Moonring loads a place for the throw.** Every half second whoever stands in the pool takes a little damage and a
   stack of light, the same stacks her shards leave; it does not hold them in or slow them, and a shove across its edge
   is only a shove, carried further. Laid where the enemy has to stand (by a wall, under the Moon, where the Collapse
-  will drag), it makes the throw that follows go further: two seconds in it is the cap.
+  will drag), it makes the throw that follows go further: a second in it makes Ebb strong, two seconds is the cap.
 - **The Moon is her sling and her lens.** It drags the enemy off the spot they chose (faster when light), toward a
   wall, under a Collapse, or into the path of the crates it pulls. Undertow drags into it.
 - **Shards feed the Moon's ring.** A Moonshard that heads into its pull closes in to 1.8 m and goes round it the way it
@@ -48,15 +51,16 @@ and none is wasted. A carry (the Ram's) is not changed. The shove forecast bots 
   Repulse turns curve the same way, but never orbit.
 - **Repulse answers a dive and a volley on one timed press.** A turned shot flies on with what it carries, hits her
   foes and what can be broken, credited to her. Its shove is unannounced, so it is as long as an unannounced defensive
-  Q may be (3.5 m, held by `content.test.ts`).
+  Q may be (`content.test.ts`); 2.5 m since light became meters, so it is not a 6 m throw on five stacks.
 - **Ebb is the heavy hit, and the throw is earned** ([ADR 0062](../adr/0062-rmb-is-the-heavy-hit.md)). On its own it
-  is 18 damage on 5 s and moves nobody. Three of her light (a full volley that lands, or a second in her Moonring) turn
-  it into a throw: 24–28 damage and 3.9–4.5 m, the stacks gone. So the order is shards or the pool, then the wave; the
-  enemy can count the stacks over their head and step out of the line before it lands. Only her own light counts.
+  is 20 damage on 5 s and a 1 m nudge that slams nobody. Three stacks of light (a full volley that lands, or a second in
+  her Moonring) make it 2.5 m and strong: a slam into anything hard. So the order is shards or the pool, then the wave;
+  the enemy can count the stacks over their head and step out of the line before it lands. The light stays on for the
+  next shove, hers or an ally's.
 - **Undertow is a tool for position, not for the wall**: what the wave passed the body mostly passes too, so it rarely
-  slams. The energy buys the move without the light.
+  slams. The energy buys a 2 m move without the light; the light drags it further.
 - **The Collapse drags faster than a walk** (7 against 6.6 m/s), so it cannot simply be walked out of; in Flight no drag
-  takes hold. In, then out: slams all round, further on light targets. It was 8 m/s and 34 damage, cut on the owner's
+  takes hold. In, then out: slams all round, further on light targets (3 m, 5.5 m out of a Moonring). It was 8 m/s and 34 damage, cut on the owner's
   call: it hauled too hard for what it then dealt. On a target lit by Moonring the drag carries further.
 - **Against her**: get past Repulse (bait it, or wait out its 0.4 s) and stay on her; step out of the Moonring's 0.5 s
   circle, or out of the pool; kill the Moon (45 HP, +20 energy for the killer).
@@ -66,9 +70,9 @@ and none is wasted. A carry (the Ram's) is not changed. The shove forecast bots 
 - Repulse's turning of shots may keep her ahead of ranged kits; the first lever is to drop the turning and keep the
   shove.
 - Is the curving of her shots readable? It needs its curve drawn.
-- Ebb went from a 14-damage shove on 7 s to an 18-damage hit on 5 s that throws only on three of her light (24 on three,
-  28 on five): does she still throw often enough, and is three the right count? The first levers are the count and the
-  damage a stack. Unverified.
+- Ebb went from a 14-damage, 3 m shove on 7 s to a 20-damage hit on 5 s with a 1 m nudge that her light makes a throw
+  (strong from three stacks), and her other shoves were cut to match (Repulse 3.5 → 2.5 m, Collapse 4 → 3 m, Undertow
+  3 → 2 m): does she still throw often enough? The first levers are light's 0.5 m a stack and Ebb's 1 m. Unverified.
 - Moonring lost its wall (ADR 0056), then its slow: her shoves need the map again, and nothing of hers holds a body
   still. Does she still slam enough, and does she get peeled off by a diver she can no longer slow?
 - The volley went from 4 shards at 10 m to 3 at 9 m, quicker to start: her damage is lower still (12 a volley).

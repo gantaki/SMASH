@@ -13,7 +13,7 @@ import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { allyNearCursor, championById, champions, chargeShareOf, companionOf, effigyAbilityOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
-import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { applyStatus, blocked, clearStatuses, dragFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 import { breakJar, climbOut, inJar } from "./jar.ts";
 
@@ -995,7 +995,7 @@ function well(ctx: Ctx, c: CompanionUnit, def: CompanionDef, owner: ChampionUnit
     const d = Math.hypot(dx, dz);
     if (d >= cmd.radius || d <= WELL_STOP) continue;
     // A light or adrift body drifts in faster (rules.displacement).
-    const move = Math.min(d - WELL_STOP, cmd.unitPull * displacementFactor(e) * ctx.dt);
+    const move = Math.min(d - WELL_STOP, cmd.unitPull * dragFactor(e) * ctx.dt);
     e.x += (dx / d) * move;
     e.z += (dz / d) * move;
   }

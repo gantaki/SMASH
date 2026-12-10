@@ -77,7 +77,7 @@ export const tally: Champion = {
       {
         id: "tally.sixShooter.ex",
         name: "Fanfire",
-        description: "As *Six-Shooter*, but all bullets left fire at once, {6°} apart; one hits an enemy: {8 damage}, *Knockback* {4.5 m} point-blank, down to a {light} {1.5 m} at {8.5 m}. Empties the drum.",
+        description: "As *Six-Shooter*, but all bullets left fire at once, {6°} apart; one hits an enemy: {8 damage}, *Knockback* {4.5 m} point-blank, down to a {weak} {1.5 m} at {8.5 m}. Empties the drum.",
         // A beat longer than a single shot: the whole drum is a blow worth seeing coming.
         castTime: 0.25,
         castMoveMultiplier: 0,

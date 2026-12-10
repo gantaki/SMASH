@@ -27,7 +27,7 @@ export interface Translation {
   statuses: Readonly<Record<StatusId, string>>;
   /** The mechanics in the language (lower case, every form), each standing for its English term (docs/WRITING.md). */
   terms: Readonly<Record<string, string>>;
-  /** The language's word for a light shove (rich.ts: SHOVE_WORDS), in every form. */
+  /** The language's word for a weak shove (rich.ts: SHOVE_WORDS), in every form. */
   shoveWords: Readonly<Record<string, ShoveWord>>;
   /** Words a description in the language does not use: the language's NARRATIVE_WORDS (rich.ts). */
   narrative: readonly RegExp[];

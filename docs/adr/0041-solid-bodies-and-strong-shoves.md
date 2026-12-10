@@ -45,3 +45,12 @@ The owner asked for a clear line between what is hard (a wall slam) and what is 
 - Crates are still asked for by kind where a rule is about crates as such (what an ability pushes, what flies and rams): `movable` is read where a thrown body meets one.
 - Tests: `packages/sim/src/solids.test.ts` (the query, the Anchor, the single outcome, where the rules meet: a weak shove into cover and the arena wall, depth deciding, the jar, a carry for the bots), `impact.test.ts` (the weak shove), `content.test.ts` (the table, the companions' `cover`, the line and the word `{light}`).
 - The bots have not played it: a cross-kit smoke run would be worth one, if the owner asks (CLAUDE.md, rule 6).
+
+## Amended (10 December 2026)
+
+On the owner's call Lune's `light` adds meters instead of a share (0.5 m a stack, `rules.displacement.lightPerStack`),
+and **those meters count toward the line**: a shove is strong when the distance its ability gives plus what the
+target's light adds reaches `rules.impact.minShove`. Adrift and the floor still do not count. So her 1 m Ebb is weak on
+its own and strong on three stacks (`litDistance` in `packages/sim/src/status.ts`, read by `knock`, `shoveOutcome` and
+the bots' `wallBehind`). A drag has no distance to add to: each stack makes it 10% faster (`dragPerStack`). The word a
+description says a weak shove with is now `{weak}` (`{слабое}`), not `{light}`, which read as her status.

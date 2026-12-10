@@ -46,3 +46,8 @@ Three things about ability text were not working, seen on Jana's Fake Out card i
 - The test found what the old one let through: a key letter (C) in the prose is allowed, any other Latin word is not.
 - A third language brings its own glossary, story words and unit of distance (`terms`, `shoveWords`, `narrative`,
   `metre` in its row of `TRANSLATIONS`).
+
+## Amended (10 December 2026)
+
+The one word left is `{weak}` (`SHOVE_WORDS`, `KNOCKBACK_WEAK`; Russian `{слабое}`), renamed from `{light}`: Lune's
+status is `[light]`, and "a light *Knockback*; each stack of light…" read as one thing. See ADR 0041, amended the same day.

@@ -115,7 +115,7 @@ on an `OnHit`. Its **distance decides what it is** ([ADR 0041](adr/0041-solid-bo
 [`MECHANICS.md`](MECHANICS.md) "Knockback and the slam"):
 
 - Under `rules.impact.minShove` (2.25 m) it is weak: only stopped by what it runs into. Its description says a
-  `{light}` *Knockback*.
+  `{weak}` *Knockback*. Lune's light on the target adds its meters (0.5 m a stack) and can make it strong.
 - From there up it slams and bumps. The description gives its metres (`*Knockback* {3 m}`).
 
 `content.test.ts` holds the metres and the word to the distance, so the number, the description and the Russian line

@@ -99,7 +99,6 @@ What a designer adds to a kind, rather than a kind of its own.
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
 | `healsCaster` | Off an enemy champion, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
 | `barbs`, `light` | Stacks of `quills` or `light` on the target. | Hystrix's hits, Moonshard |
-| `spendsLight` | With at least `min` of the same champion's `light` on the target: `damagePerStack` more for each, its `knockback` in place of the hit's own (carried by that light), and the stacks are gone. Below `min`, nothing is spent. | Ebb, Undertow |
 | `sendsCompanion` | Points the champion's hunting companion at whoever it hits. | Axe Throw, Counter |
 | `feedsDoom`, `fillsDoom`, `snuffsDoom` | Feed the same champion's doom, fill it at once, or set it off now. | Drip, Wax Seal, Melt's rise |
 
@@ -169,7 +168,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, zones, rifts, a bump |
 | `burn` | BURN (1) | debuff | most | `amount` damage a second in 0.5 s ticks; does not give a veil away. Champions only | Pyra's shots, Firewall and Wisp; Gochu's Tteokbokki, trail, Crab Ramen and Kimchi Jar; hot stone |
 | `revealed` | REVEAL (2) | debuff | longest | Seen through the fog and through a veil | the Hound |
-| `light` | LIGHT (2) | debuff | replace | Stacks (`OnHit.light`): each carries anybody's shove, tug or drag 10% further (`rules.displacement.lightPerStack`). Motes circle the head. Champions only | Moonshard |
+| `light` | LIGHT (2) | debuff | replace | Stacks (`OnHit.light`): each adds 0.5 m to anybody's shove or tug (`rules.displacement.lightPerStack`), which counts toward a strong shove, and makes a drag 10% faster (`dragPerStack`). Motes circle the head. Champions only | Moonshard |
 | `quills` | QUILL (2) | debuff | replace | Stacks (`OnHit.barbs`). The next slam or bump the same champion causes drives them all in: more damage and stun per stack, and they are spent. Champions only | every hit of Hystrix's |
 | `blind` | BLIND (3) | debuff | replace | Its own eyes see no further than `amount` metres; its team's other eyes see as ever | Flit, Pepper Ambush, Double Bluff |
 | `weaken` | WEAK (3) | debuff | strongest | Its direct hits take `amount` less off | Wingbeat |
@@ -307,8 +306,9 @@ champion, into anything hard is a slam, a short stun and a follow-up. Wood gives
 weak shove is only stopped ([ADR 0029](adr/0029-wood-gives.md), [ADR 0041](adr/0041-solid-bodies-and-strong-shoves.md)).
 
 - **Strong and weak.** A shove of fewer than `rules.impact.minShove` metres (2.25) is weak: what it runs into only
-  stops it, takes nothing, and is not sent off. The line is the distance the ability gives (after a `falloff`), not
-  what light, adrift or the floor make of it. A description says a weak shove `{light}`. What carries or throws a body
+  stops it, takes nothing, and is not sent off. The line is the distance the ability gives (after a `falloff`) with
+  the meters the target's `light` adds, not what adrift or the floor make of it: Lune's 1 m Ebb is weak on its own and
+  strong on three stacks (2.5 m). A description says a weak shove `{weak}`. What carries or throws a body
   is always strong: a charge's carry, a throw over the thrower (`knockback.over`).
 - **Every solid thing says what it is made of** (its `Body`): a row of `OBSTACLES` for an obstacle kind, `ARENA_WALL`
   for the arena wall, `CompanionDef.cover` for what an R leaves lying, `EffigyAbility.cover` for an effigy.

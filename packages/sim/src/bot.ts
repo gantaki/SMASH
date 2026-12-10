@@ -21,7 +21,7 @@ import { abilityOf, canAct, castChargeShare, castTimeLeft, chargeOf, chargedLeng
 import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
 import { shoveImpacts } from "./solids.ts";
-import { abilityBlocked, blocked, displacementFactor, doomOf, hasStatus, isMobility, stacksOf, statusTime } from "./status.ts";
+import { abilityBlocked, blocked, doomOf, hasStatus, isMobility, litDistance, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { inJar } from "./jar.ts";
 import { casterIsThere } from "./projectiles.ts";
@@ -62,8 +62,8 @@ const WALL_BEHIND_SLACK = 0.3;
 
 /**
  * True if `target`, knocked straight away from `from` by `dist` meters, would be slammed: the shove's own forecast
- * (shoveOutcome: the same path, the same solids), a little further than the distance and with nothing that changes it
- * counted (light, adrift, the floor), since a bot asks before it has landed the blow. Wood (a bump) and a bumper do
+ * (shoveOutcome: the same path, the same solids), a little further than the distance. The light already on the target
+ * counts (its meters and whether they make the shove strong); adrift and the floor do not. Wood (a bump) and a bumper do
  * not count, and a weak shove slams nobody, wall or no wall (rules.impact.minShove). `carried`: what carries or throws
  * the body (a charge's carry, a throw over the bot), which is strong whatever its distance.
  */
@@ -71,7 +71,8 @@ export function wallBehind(state: MatchState, from: Vec2, target: Unit, dist: nu
   const dx = target.x - from.x;
   const dz = target.z - from.z;
   const d = Math.hypot(dx, dz) || 1;
-  return shoveImpacts(dist, carried) && shoveOutcome(state, target, dx / d, dz / d, dist + WALL_BEHIND_SLACK, true).slam;
+  const reach = carried ? dist : litDistance(target, dist);
+  return shoveImpacts(reach, carried) && shoveOutcome(state, target, dx / d, dz / d, reach + WALL_BEHIND_SLACK, true).slam;
 }
 const PUSH_ALIGN = 0.94;
 const CANCEL_RATE = 12;
@@ -1723,14 +1724,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // A pull is a gap closer. One that slams into the bot's companion is the kit's catch: thrown from nearer, and more readily.
           const catcher = !!a.onHit.pull.slamsIntoCompanion;
           if (targetIsEnemy && clear && d > (catcher ? 3 : 3.5) && d < a.range - 0.5 && rng.next() < dt * (catcher ? 2 : 1.1) * D.rate) return press(slot, lead(d));
-        } else if (a.onHit.spendsLight && targetIsEnemy && clear && td < a.range - 1) {
-          // A shot that spends the bot's light (Lune's Ebb): readily once the enemy carries enough of it, eagerly when the
-          // throw it then makes would end in a wall or the enemy is on top of the bot; now and then for its damage alone.
-          const sp = a.onHit.spendsLight;
-          const lit = stacksOf(p, "light", b.id) >= sp.min;
-          const shove = lit && sp.knockback ? sp.knockback.distance * displacementFactor(p) : 0;
-          const eager = lit && (td < 4 || (shove > 0 && wallBehind(state, b, p, shove)));
-          if (rng.next() < dt * (eager ? 6 : lit ? 2.5 : 0.5) * D.rate) return press(slot, lead(td));
         } else if (a.onHit.knockback && targetIsEnemy && clear && td < a.range - 1) {
           // A shove shot: eagerly at an enemy on top of the bot, or with a wall behind them.
           const shove = a.onHit.knockback.distance;

@@ -110,15 +110,30 @@ export function statFactor(u: Unit, stat: StatusStat): number {
   return f;
 }
 
+/** The meters the unit's `light` adds to a shove or a tug (rules.displacement.lightPerStack a stack), anybody's. */
+export function lightReach(u: Unit): number {
+  return rules.displacement.lightPerStack * (statusOf(u, "light")?.amount ?? 0);
+}
+
 /**
- * How much further than its distance a shove, a tug or a drag carries the unit (rules.displacement): each `light`
- * stack adds a share, what changes `displacement` (adrift) multiplies on top, and together never past the cap.
+ * A shove's or a tug's distance once the target's light has added its meters: what decides whether it is strong
+ * (rules.impact.minShove), before adrift and the floor scale it.
  */
-export function displacementFactor(u: Unit): number {
+export const litDistance = (u: Unit, distance: number): number => distance + lightReach(u);
+
+/** What adrift multiplies a shove's or a tug's distance by, after its light (rules.displacement.cap at most). */
+export function adriftFactor(u: Unit): number {
+  return Math.min(rules.displacement.cap, statFactor(u, "displacement"));
+}
+
+/**
+ * How much faster than its speed a drag pulls the unit (a pull that has no distance: the Moon, a dragging shot, a
+ * gust): each `light` stack adds rules.displacement.dragPerStack, adrift multiplies on top, never past the cap.
+ */
+export function dragFactor(u: Unit): number {
   const cfg = rules.displacement;
   const stacks = statusOf(u, "light")?.amount ?? 0;
-  const lighter = 1 + cfg.lightPerStack * stacks;
-  return Math.min(cfg.cap, lighter * statFactor(u, "displacement"));
+  return Math.min(cfg.cap, (1 + cfg.dragPerStack * stacks) * statFactor(u, "displacement"));
 }
 
 /** Move speed multiplier from the statuses that change it (slow, haste). */

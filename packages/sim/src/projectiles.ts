@@ -13,7 +13,7 @@ import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCo
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
-import { applyStatuses, displacementFactor } from "./status.ts";
+import { applyStatuses, dragFactor } from "./status.ts";
 import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, unitById, type ChampionUnit, type Firewall, type GravityWell, type HealCloud, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
@@ -770,7 +770,7 @@ export function updateGrounds(ctx: Ctx): void {
           const d = Math.hypot(dx, dz);
           if (d >= g.radius + t.radius * rules.areaBodyFactor || d < DRAG_STOP) continue;
           // A light or adrift body is dragged in faster (rules.displacement).
-          const move = Math.min(d - DRAG_STOP, g.drag * displacementFactor(t) * dt);
+          const move = Math.min(d - DRAG_STOP, g.drag * dragFactor(t) * dt);
           t.x += (dx / d) * move;
           t.z += (dz / d) * move;
         }

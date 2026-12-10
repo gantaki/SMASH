@@ -18,7 +18,8 @@ import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, on
 import {
   addBarbs,
   addStacks,
-  displacementFactor,
+  adriftFactor,
+  litDistance,
   applyStatus,
   applyStatuses,
   blocked,
@@ -36,7 +37,6 @@ import {
   removeStatus,
   snuffDoom,
   prolongStatus,
-  stacksOf,
   stanceAbility,
   statusOf,
   statusSlot,
@@ -720,9 +720,9 @@ export function knock(
   clearGroundDash(ctx, t);
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so the floor does not change it.
-  // Lune's light and adrift carry it further (rules.displacement), a charge's carry excepted.
-  const lighter = carried ? 1 : displacementFactor(t);
-  const d = Math.min(carried ? distance : distance * ctx.state.tuning.knockback * lighter * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
+  // Lune's light adds its meters and adrift multiplies (rules.displacement), a charge's carry excepted.
+  const lit = carried ? distance : litDistance(t, distance);
+  const d = Math.min(carried ? distance : lit * ctx.state.tuning.knockback * adriftFactor(t) * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -733,9 +733,9 @@ export function knock(
     slamStun: slamStun || rules.slam.stun,
     slamDamage,
     ...(carried ? { steady: true as const } : {}),
-    // Only a strong shove makes an impact (rules.impact.minShove): the distance its ability gives it, not what the
-    // body's light or the floor then make of it.
-    ...(shoveImpacts(distance, carried) ? {} : { weak: true as const }),
+    // Only a strong shove makes an impact (rules.impact.minShove): the distance its ability gives it with the meters
+    // the body's light adds, not what adrift or the floor then make of it.
+    ...(shoveImpacts(lit, carried) ? {} : { weak: true as const }),
   };
   cancelCast(ctx, t);
 }
@@ -853,15 +853,9 @@ export function shoveDistance(k: NonNullable<OnHit["knockback"]>, far: number): 
  */
 export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions = {}): boolean {
   if (target !== "orb" && target.kind === "companion" && isEffigy(target)) return hitEffigy(ctx, target, onHit, source, ox, oz, opts);
-  // The light it spends (OnHit.spendsLight): its champion's own stacks on the target, at least `min` of them.
-  const spend = onHit.spendsLight;
-  const lit = spend && target !== "orb" ? stacksOf(target, "light", creditOf(ctx.state, source ?? undefined)?.id ?? -1) : 0;
-  const spent = !!spend && lit >= spend.min;
-  const shove = spent && spend.knockback ? spend.knockback : onHit.knockback;
-  const damage = spent ? onHit.damage + spend.damagePerStack * lit : onHit.damage;
   // A directed blow that shoves breaks through a counter stance (HurtOptions.directed).
-  const pierces = !!opts.directed && (!!shove || !!opts.pierces);
-  if (!hurt(ctx, target, damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
+  const pierces = !!opts.directed && (!!onHit.knockback || !!opts.pierces);
+  if (!hurt(ctx, target, onHit.damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
     // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in; a burn burns it.
     const orb = ctx.state.orb;
@@ -908,11 +902,11 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const anchor = onHit.pull.slamsIntoCompanion && puller ? puller.companion : -1;
     pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, puller?.id ?? -1, anchor, opts.via);
   }
-  if (shove) {
+  if (onHit.knockback) {
     const dx = target.x - ox;
     const dz = target.z - oz;
     const d = Math.hypot(dx, dz) || 1;
-    const k = shove;
+    const k = onHit.knockback;
     const far = shoveDistance(k, d);
     if (k.over !== undefined && source) {
       // A throw over the source: toward it, through it (a shove passes bodies), to land `over` behind it.
@@ -930,8 +924,6 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
       knock(ctx, target, -dx / d, -dz / d, far, k.duration, source, k.slamStun, k.slamDamage, false, gap);
     } else knock(ctx, target, dx / d, dz / d, far, k.duration, source, k.slamStun, k.slamDamage);
   }
-  // After the shove: the light it spends has carried it.
-  if (spent) removeStatus(ctx, target, "light", "consumed");
   // The blow points its champion's hunter at whoever it hit.
   if (onHit.sendsCompanion && source?.kind === "champion" && !target.dead) sicCompanion(ctx, source, target);
   return true;

@@ -68,8 +68,9 @@ What to give, when the ability has it:
 - **An area: its radius**, said as "within". `{7 damage} to every enemy within {3 m}.` / `{7 урона} всем врагам в радиусе {3 м}.`
 - **A blink or a dash: how far.** `Blinks {5 m}.` / `Переносится на {5 м}.`
 - **A shove: always, where the description names its `*Knockback*`.** `*Knockback* {3 m}` / `*отбрасывание* на {3 м}`.
-  It is what the player plans a wall slam by. A shove of fewer than 2.25 m (`KNOCKBACK_LIGHT`, `rules.impact.minShove`)
-  makes no impact on a wall: say `{light}` before it (`a {light} *Knockback* {2 m}`, `{лёгкое} *отбрасывание* на {2 м}`).
+  It is what the player plans a wall slam by. A shove of fewer than 2.25 m (`KNOCKBACK_WEAK`, `rules.impact.minShove`)
+  makes no impact on a wall: say `{weak}` before it (`a {weak} *Knockback* {2 m}`, `{слабое} *отбрасывание* на {2 м}`).
+  Not "light": that is Lune's status, which can make a weak shove strong (0.5 m a stack).
 
 Do not give a metre the player cannot use (a projectile's own width, how far behind the target a carry ends) unless the
 kit is about it. The old scale of words ("mid range", "a wide circle", "недалеко") is gone: a test refuses it.
@@ -131,7 +132,7 @@ One word for one thing, in every kit. Add a row when a new mechanic needs one.
 ## 9. What the tests hold
 
 - `packages/content/src/content.test.ts` ("ability descriptions"): every number marked and the champion's own; every
-  `{… m}` one of the ability's distances; a named `*Knockback*` gives its metres, a light one says `{light}`; no word of
+  `{… m}` one of the ability's distances; a named `*Knockback*` gives its metres, a weak one says `{weak}`; no word of
   the old distance scale; no `NARRATIVE_WORDS` (`rich.ts`); no two values side by side; a capital at the start, a full stop at the end; the length.
 - `apps/client/src/i18n/i18n.test.ts` (per language): the same numbers, metres, statuses and terms as the English
   (terms read through the language's glossary); metres in the language's unit; no Latin word in the prose but a name

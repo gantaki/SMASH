@@ -1948,30 +1948,34 @@ describe("Lune", () => {
     return { s, ev };
   };
 
-  it("Ebb on a body with fewer than three of her light: its damage, no shove, and the light stays", () => {
-    const { s } = ebbAt(2);
+  it("Ebb on its own: its damage and a weak nudge of its own distance", () => {
+    const { s } = ebbAt(0);
     expect(s.b.hp).toBe(s.b.maxHp - ebb.onHit.damage);
-    expect(s.b.z).toBeCloseTo(6, 3);
-    expect(statusOf(s.b, "light")?.amount).toBe(2);
+    expect(ebb.onHit.knockback!.distance).toBeLessThan(rules.impact.minShove);
+    expect(6 - s.b.z).toBeCloseTo(ebb.onHit.knockback!.distance, 1);
   });
 
-  it("Ebb on three or more of her light spends them: more damage for each, and a shove the light carries further", () => {
-    const spend = ebb.onHit.spendsLight!;
-    for (const stacks of [spend.min, 5]) {
-      const { s, ev } = ebbAt(stacks);
-      expect(s.b.hp, `${stacks}`).toBe(s.b.maxHp - ebb.onHit.damage - spend.damagePerStack * stacks);
-      // Thrown away from her along the flight, by the shove's distance and the share each stack of light adds.
-      expect(s.b.z, `${stacks}`).toBeCloseTo(6 - spend.knockback!.distance * (1 + rules.displacement.lightPerStack * stacks), 1);
-      expect(statusOf(s.b, "light"), `${stacks}`).toBeUndefined();
-      expect(of(ev, "statusEnd").some((e) => e.unit === s.b.id && e.status === "light" && e.reason === "consumed")).toBe(true);
+  it("Ebb on a body made light: each stack adds its meters, the damage stays, and the light stays on", () => {
+    for (const stacks of [2, 3, 5]) {
+      const { s } = ebbAt(stacks);
+      expect(s.b.hp, `${stacks}`).toBe(s.b.maxHp - ebb.onHit.damage);
+      expect(6 - s.b.z, `${stacks}`).toBeCloseTo(ebb.onHit.knockback!.distance + stacks * rules.displacement.lightPerStack, 1);
+      expect(statusOf(s.b, "light")?.amount, `${stacks}`).toBe(stacks);
     }
   });
 
-  it("Ebb spends only her own light: another champion's stacks are left and throw nothing", () => {
-    const { s } = ebbAt(5, 999);
-    expect(s.b.hp).toBe(s.b.maxHp - ebb.onHit.damage);
-    expect(s.b.z).toBeCloseTo(6, 3);
-    expect(statusOf(s.b, "light")?.amount).toBe(5);
+  it("Ebb into the arena wall: on two stacks only stopped there, on three a slam", () => {
+    for (const [stacks, slams] of [[2, false], [3, true]] as const) {
+      const s = scene("lune", "grakk");
+      const edge = arena.radius - arena.wallMargin;
+      place(s.a, 0, edge - 8);
+      place(s.b, 0, edge - 0.8);
+      setStatus(s.b, "light", { time: 3, amount: stacks, source: s.a.id });
+      s.press(0, "secondary", 0, edge);
+      const ev = s.run(ebb.castTime! + 0.6);
+      expect(of(ev, "slam").some((e) => e.unit === s.b.id), `${stacks}`).toBe(slams);
+      expect(hasStatus(s.b, "stun"), `${stacks}`).toBe(slams);
+    }
   });
 
   it("Ebb sends a crate in its way on", () => {
@@ -2142,26 +2146,26 @@ describe("Lune", () => {
       const ev = s.run(0.4);
       expect(of(ev, "slam")).toHaveLength(0);
       expect(hasStatus(s.b, "stun")).toBe(false);
-      expect(6 - s.b.z).toBeCloseTo(3 * (1 + 2 * rules.displacement.lightPerStack), 1);
+      expect(6 - s.b.z).toBeCloseTo(3 + 2 * rules.displacement.lightPerStack, 1);
     });
   });
 
-  it("light from her shards carries any shove further, up to the cap", () => {
+  it("light from her shards adds its meters to any shove, and adrift multiplies them, up to the cap", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 6);
     setStatus(s.b, "light", { time: 3, amount: 3, source: s.a.id });
     knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a);
     s.run(0.3);
-    expect(6 - s.b.z).toBeCloseTo(2 * (1 + 3 * rules.displacement.lightPerStack), 1);
-    // With adrift on top, never past the cap.
+    expect(6 - s.b.z).toBeCloseTo(2 + 3 * rules.displacement.lightPerStack, 1);
+    // With adrift on top, the lit distance multiplied, never past the cap.
     const c = scene("lune", "grakk");
     place(c.b, -4.5, 6);
     setStatus(c.b, "light", { time: 3, amount: 3, source: c.a.id });
-    setStatus(c.b, "adrift", { time: 1, amount: 0.5 });
-    knock(ctxOf(c.state), c.b, 0, -1, 2, 0.2, c.a);
+    setStatus(c.b, "adrift", { time: 1, amount: 0.8 });
+    knock(ctxOf(c.state), c.b, 0, -1, 1, 0.2, c.a);
     c.run(0.3);
-    expect(6 - c.b.z).toBeCloseTo((2 * rules.displacement.cap), 1);
+    expect(6 - c.b.z).toBeCloseTo((1 + 3 * rules.displacement.lightPerStack) * rules.displacement.cap, 1);
   });
 
   it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
@@ -2480,7 +2484,7 @@ describe("Lune: Moonshard volley and light", () => {
     expect(s.a.burst).toBeNull();
   });
 
-  it("Ebb throws an enemy she has made light, and a plain one not at all", () => {
+  it("Ebb nudges a plain enemy and throws one she has made light", () => {
     const ebb = lune.abilities.secondary!;
     if (ebb.kind !== "projectile") throw new Error("expected a projectile");
     const thrown = (lit: boolean) => {
@@ -2490,8 +2494,8 @@ describe("Lune: Moonshard volley and light", () => {
       s.run((ebb.castTime ?? 0) + 0.7);
       return 7 - s.b.z;
     };
-    expect(thrown(false)).toBeCloseTo(0, 3);
-    expect(thrown(true)).toBeGreaterThan(ebb.onHit.spendsLight!.knockback!.distance);
+    expect(thrown(false)).toBeCloseTo(ebb.onHit.knockback!.distance, 1);
+    expect(thrown(true)).toBeGreaterThanOrEqual(rules.impact.minShove);
   });
 });
 

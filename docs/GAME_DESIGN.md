@@ -447,7 +447,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Pyra | Shift + Space | **Flash Fire** | The Blink lands in a blast: 6 damage and a 3 m knockback within 2.5 m |
 | Grakk | Shift + RMB | **Hooked Axe** | The axe also drags whoever it hits 3 m toward him |
 | Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
-| Lune | Shift + RMB | **Undertow** | The Ebb always pulls the target 3 m back toward her, light or not |
+| Lune | Shift + RMB | **Undertow** | The Ebb pulls the target 2 m back toward her instead of nudging it, further on light |
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
 | Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back is answered with a Long Quill (14 damage, 3 m knockback), at most once per 0.6 s |
 | Tala | Shift + LMB | **Fanfire** | The whole drum at once, 6° apart, as one blast: 8 damage, knockback 4.5 m point-blank down to 1.5 m at 8.5 m |
@@ -524,7 +524,7 @@ Why seven and not more: a kit whose buttons, and the thing on R, play off each o
 than a kit where two buttons do the same job; and the game is meant to be picked up from a link in fifteen seconds.
 
 **Where the knockback sits** is a choice, and every kit can move an enemy ([`MECHANICS.md`](MECHANICS.md) "Knockback and
-the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Long Quill, Pincer, Crease; Ebb's only on a body she has made light), on the defensive Q as a
+the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Long Quill, Pincer, Crease; Ebb's only once her light makes it strong), on the defensive Q as a
 "get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
 R (Boulder, Ticker, Anchor) or on the EX (Flash Fire, Fanfire).
 
@@ -566,8 +566,8 @@ as a referee would say it. How it is written, the word list and the Russian: [`W
   tag), a mechanic or another ability or companion is a `*term*`. `content.test.ts` checks every value against the
   champion's data, so a balance change that forgets its description fails the tests.
 - **A distance is a value in metres**, `{8 m}`, held to the ability's own distances (exactly or to the half metre). A
-  description that names its *Knockback* gives how far it throws; a shove under 2.25 m says `{light}` before it (it
-  cannot slam).
+  description that names its *Knockback* gives how far it throws; a shove under 2.25 m says `{weak}` before it (it
+  cannot slam, unless Lune's light carries it past the line).
 - **It fits four lines** of the menu's ability panel (`DESCRIPTION_MAX_LENGTH`), so the menu does not jump between
   abilities. The same text is the card over a hovered slot in a fight and the kit sheet on Tab: written once, for both.
 - **Lead with what the player does and what it does to the enemy**, then the conditions (a wall, the thing on R, the
@@ -712,8 +712,9 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
 - **Give the kit a way to move an enemy** and decide what it combines with: a wall (the slam), something R leaves lying,
   a rift, the zone, a delayed area ([`MECHANICS.md`](MECHANICS.md) "Knockback and the slam"). A knockback with nothing to
   push into is a wasted button, so the kit should also have a way to get the enemy near a wall, or to bring one.
-- **Decide whether a shove is strong or light, and say it.** A shove of 2.25 m or more slams into what is hard and bumps
-  into wood; a shorter one is only stopped there, and its description says `{light}`. Light is for a shove that makes
+- **Decide whether a shove is strong or weak, and say it.** A shove of 2.25 m or more slams into what is hard and bumps
+  into wood; a shorter one is only stopped there, and its description says `{weak}` (Lune's light adds 0.5 m a stack
+  and can make it strong: that is what her short shoves are built on). Weak is for a shove that makes
   room and nothing else (a peel on a short cooldown, a nudge on a basic attack, a blow that only answers being struck);
   strong is for the one the kit's wall play is built on, and it is paid for like one: a wind-up, a cooldown, a telegraph.
   Pick the job first, then a distance well inside its band, never just over or under the line. A shove with a `falloff`

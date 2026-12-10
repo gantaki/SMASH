@@ -5,8 +5,8 @@ import { withEx } from "./ex.ts";
 const LILAC = "#b9a4ff";
 
 /**
- * Moon priestess, built on pull and push: she decides which way things fall. Her shards make the enemy light (anybody's
- * shove carries them further), her wave throws them, Moonring makes them light where they stand, her Moon draws them in and
+ * Moon priestess, built on pull and push: she decides which way things fall. Her shards make the enemy light (every
+ * stack adds 0.5 m to anybody's shove, and three make her short ones strong), her wave throws them, Moonring makes them light where they stand, her Moon draws them in and
  * curves her shots toward itself, and the Collapse pulls everything in and throws it out at once. Weak to whoever gets
  * past Repulse and stays on her: her health and her damage are low.
  */
@@ -26,7 +26,7 @@ export const lune: Champion = {
       kind: "projectile",
       id: "lune.moonshard",
       name: "Moonshard",
-      description: "A volley of {3} shards ({9 m}), {4 damage} each; every hit leaves a stack of [light] (up to {5}, for {2 s}): each stack carries anybody's shove {10%} further.",
+      description: "A volley of {3} shards ({9 m}), {4 damage} each; every hit leaves a stack of [light] (up to {5}, for {2 s}): each stack carries anybody's shove {0.5 m} further.",
       icon: "shard",
       // Cooldown runs from the first shot: wind-up 0.2 + cooldown 0.7 = a volley every 0.9 s.
       cooldown: 0.7,
@@ -39,7 +39,8 @@ export const lune: Champion = {
       range: 9,
       // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.38,
-      // Little damage on its own (12 a volley): what it is for is the light, which carries every shove further.
+      // Little damage on its own (12 a volley): what it is for is the light, which carries every shove further. One volley
+      // that lands whole is three stacks: enough to make her 1 m Ebb strong (rules.displacement).
       onHit: { damage: 4, light: { maxStacks: 5, duration: 2 } },
       visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.12 },
       cratePush: 1,
@@ -53,19 +54,19 @@ export const lune: Champion = {
         kind: "projectile",
         id: "lune.ebb",
         name: "Ebb",
-        description: "A moon wave ({13 m}): {18 damage}. On {3} or more stacks of her [light], it spends them: {2 damage} more each and *Knockback* {3 m}.",
+        description: "A moon wave ({13 m}): {20 damage} and a {weak} *Knockback* {1 m}. Each stack of [light] on the target adds {0.5 m}; with {3} or more it is a *Wall slam*.",
         icon: "ebb",
-        // The heavy hit (ADR 0062): a status row of the budget, the shove earned by light already on the target.
+        // The heavy hit (ADR 0062): a status row of the budget, its shove earned by the light already on the target.
         cooldown: 5,
         castTime: 0.75,
         castMoveMultiplier: 0.2,
         speed: 40,
         range: 13,
         radius: 0.5,
-        // Two steps on one button (Battlerite's Storm Mace): a heavy wave on its own; on a body she has made light (three
-        // stacks: one full volley, or a second in her Moonring) it spends the light for damage and throws, the light
-        // carrying the throw further as it goes (3.9 m on three stacks, 4.5 m on five).
-        onHit: { damage: 18, spendsLight: { min: 3, damagePerStack: 2, knockback: { distance: 3, duration: 0.2 } } },
+        // On the owner's call: a 1 m nudge on its own, which her light makes a throw. Every stack adds 0.5 m and counts
+        // toward a strong shove (rules.displacement, rules.impact.minShove): two stacks are 2 m and only stop at a wall,
+        // three (one full volley, or a second in her Moonring) are 2.5 m and slam, five are 3.5 m. The light stays on.
+        onHit: { damage: 20, knockback: { distance: 1, duration: 0.2 } },
         visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.34, heavy: true },
         // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 13 m.
         cratePush: 14,
@@ -77,11 +78,11 @@ export const lune: Champion = {
       {
         id: "lune.ebb.ex",
         name: "Undertow",
-        description: "As *Ebb*, but the wave always pulls: the target is dragged {3 m} back toward Lune along its flight, never past her. Her [light] still adds damage.",
+        description: "As *Ebb*, but the wave pulls: the target is dragged {2 m} back toward Lune along its flight, never past her, and {0.5 m} further for each stack of [light].",
         // Into the Moon, under the Collapse, out of cover. What the wave passed the body mostly passes too, so it rarely
-        // slams: it is a tool for position, not for the wall. The energy buys the move without the light; the light it
-        // spends adds damage and carries the drag further.
-        onHit: { damage: 18, knockback: { distance: 3, duration: 0.2, toward: true }, spendsLight: { min: 3, damagePerStack: 2 } },
+        // slams: it is a tool for position, not for the wall. The energy buys a move without the light (2 m); her light
+        // carries the drag further, as it carries a shove (4.5 m on five stacks).
+        onHit: { damage: 20, knockback: { distance: 2, duration: 0.2, toward: true } },
       },
     ),
     mobility: {
@@ -101,13 +102,14 @@ export const lune: Champion = {
       kind: "nova",
       id: "lune.repulse",
       name: "Repulse",
-      description: "Enemies within {4 m}: {4 damage} and *Knockback* {3.5 m}. She gets a [shield] of {20} for {2.5 s}. For {0.4 s}, enemy shots that come within {3.5 m} turn away and become hers.",
+      description: "Enemies within {4 m}: {4 damage} and *Knockback* {2.5 m}. She gets a [shield] of {20} for {2.5 s}. For {0.4 s}, enemy shots that come within {3.5 m} turn away and become hers.",
       icon: "surge",
       cooldown: 9.5,
       recovery: 0.15,
       radius: 4,
-      // Instant and without a telegraph, so the shove is short (the defensive Q's rule, content.test.ts).
-      onHit: { damage: 4, knockback: { distance: 3.5, duration: 0.3 } },
+      // Instant and without a telegraph, so the shove is short (the defensive Q's rule, content.test.ts). 2.5 m, still
+      // strong on its own: her light adds 0.5 m a stack (5 m on five), so it was cut from 3.5 when light became meters.
+      onHit: { damage: 4, knockback: { distance: 2.5, duration: 0.3 } },
       // What she keeps for herself when the diver is on her (Pyra's Flame Shield has 25).
       self: [{ id: "shield", duration: 2.5, amount: 20 }],
       deflect: { radius: 3.5, duration: 0.4 },
@@ -158,7 +160,7 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.collapse",
       name: "Collapse",
-      description: "At a point up to {11 m} away, drags enemies within {4 m} to its middle for {0.9 s}, faster than they can walk, then goes off: {30 damage} and *Knockback* {4 m} outward.",
+      description: "At a point up to {11 m} away, drags enemies within {4 m} to its middle for {0.9 s}, faster than they can walk, then goes off: {30 damage} and *Knockback* {3 m} outward.",
       icon: "maelstrom",
       cooldown: 0,
       energyCost: 100,
@@ -171,7 +173,8 @@ export const lune: Champion = {
       delay: 0.9,
       drag: 7,
       // In, then out: the tide pulls them together and throws them all ways at once, into whatever stands around.
-      onHit: { damage: 30, knockback: { distance: 4, duration: 0.25 } },
+      // 3 m (it was 4): her light adds 0.5 m a stack, and a Moonring under it is five, so 5.5 m out of a lit pool.
+      onHit: { damage: 30, knockback: { distance: 3, duration: 0.25 } },
       cratePush: 10,
       color: "#8f73ff",
       sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "meteor_impact" },

@@ -122,7 +122,7 @@ export const haul: Champion = {
       kind: "scurry",
       id: "haul.bellySlide",
       name: "Belly Slide",
-      description: "Slides on his belly while the key is held, {3 m} to {8 m}. Enemies on the way get a {light} *Knockback* {2 m} aside, crates and the orb too. Anything else solid stops him.",
+      description: "Slides on his belly while the key is held, {3 m} to {8 m}. Enemies on the way get a {weak} *Knockback* {2 m} aside, crates and the orb too. Anything else solid stops him.",
       icon: "bellyslide",
       // A slide with no blow is cheaper than a leap that lands one (Grakk's, 8 s): 7 s.
       cooldown: 7,

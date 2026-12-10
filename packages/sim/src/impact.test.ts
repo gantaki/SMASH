@@ -225,7 +225,7 @@ describe("only a strong shove makes an impact (rules.impact.minShove)", () => {
     expect(crate.hp).toBe(crate.maxHp);
   });
 
-  it("the line is the shove's own distance: at it, a slam; what its body's light makes of a weak one changes nothing", () => {
+  it("the line is the shove's own distance and its body's light: at it, a slam; light that falls short of it changes nothing", () => {
     const s = scene("lune");
     const wall = concrete(s);
     place(s.a, wall.x - 6, 0);
@@ -234,17 +234,22 @@ describe("only a strong shove makes an impact (rules.impact.minShove)", () => {
     expect(s.b.forced?.weak).toBeUndefined();
     expect(of(s.run(0.25), "slam").map((e) => e.unit)).toEqual([s.b.id]);
 
-    // Light carries a shove further (rules.displacement), but a weak one stays weak however far it then goes.
-    const t = scene("lune");
-    const far = concrete(t);
-    place(t.a, far.x - 8, 0);
-    place(t.b, far.x - 2.6, 0);
-    addStacks(t.ctx, t.b, "light", 5, 5, 4, t.a);
-    knock(t.ctx, t.b, 1, 0, WEAK, 0.2, t.a);
-    expect(Math.hypot(t.b.forced!.vx, t.b.forced!.vz) * t.b.forced!.total).toBeGreaterThan(rules.impact.minShove);
-    const ev = t.run(0.25);
-    expect(of(ev, "slam")).toHaveLength(0);
-    expect(t.b.x).toBeCloseTo(far.x - far.halfDepth - t.b.radius, 1);
+    // Light adds its meters (rules.displacement) and counts toward the line: a 1 m shove on three stacks (2.5 m) is
+    // strong and slams, on two (2 m) it is weak and only stopped, however close the wall.
+    const per = rules.displacement.lightPerStack;
+    for (const [stacks, slams] of [[2, 0], [3, 1]] as const) {
+      const t = scene("lune");
+      const far = concrete(t);
+      place(t.a, far.x - 8, 0);
+      place(t.b, far.x - 1.2, 0);
+      addStacks(t.ctx, t.b, "light", stacks, 5, 4, t.a);
+      knock(t.ctx, t.b, 1, 0, 1, 0.2, t.a);
+      expect(Math.hypot(t.b.forced!.vx, t.b.forced!.vz) * t.b.forced!.total, `${stacks}`).toBeCloseTo(1 + stacks * per, 3);
+      expect(t.b.forced!.weak, `${stacks}`).toBe(slams ? undefined : true);
+      const ev = t.run(0.25);
+      expect(of(ev, "slam"), `${stacks}`).toHaveLength(slams);
+      if (!slams) expect(t.b.x).toBeCloseTo(far.x - far.halfDepth - t.b.radius, 1);
+    }
   });
 
   it("what carries a body is always strong: a charge that catches its enemy a step from the wall still slams it", () => {
@@ -266,6 +271,10 @@ describe("only a strong shove makes an impact (rules.impact.minShove)", () => {
     expect(out.x).toBeCloseTo(wall.x - wall.halfDepth - s.b.radius, 1);
     expect(wallBehind(s.state, { x: wall.x - 5, z: 0 }, s.b, WEAK)).toBe(false);
     expect(wallBehind(s.state, { x: wall.x - 5, z: 0 }, s.b, rules.impact.minShove)).toBe(true);
+    // The light already on the body counts, in the forecast and for a bot: a 1 m shove on three stacks slams.
+    addStacks(s.ctx, s.b, "light", 3, 5, 4, s.a);
+    expect(shoveOutcome(s.state, s.b, 1, 0, 1).slam).toBe(true);
+    expect(wallBehind(s.state, { x: wall.x - 5, z: 0 }, s.b, 1)).toBe(true);
   });
 
   it("Tala's Fanfire throws hardest at the muzzle: there it slams, at the end of its reach it only nudges", () => {

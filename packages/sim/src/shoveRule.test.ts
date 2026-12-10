@@ -20,9 +20,6 @@ const EXEMPT: Record<string, string> = {
   "trill.fork": "shoves when rung",
   // Its own catch is a drag; the shove is the Anchor's, when the line rips it out (haul.test.ts, "Harpoon, rule 2").
   "haul.harpoon": "shoves with the Anchor it rips out",
-  // Throws only a body that carries three of her light (OnHit.spendsLight), which the orb and a crate never do; the
-  // crate it meets is sent on all the same (cratePush).
-  "lune.ebb": "throws only what she has made light",
 };
 
 /** Whether `a` (not its EX version) can shove: a knockback anywhere in its data, or a charge that carries. A command shoves when its companion's does. */

@@ -9,7 +9,7 @@ import { onField, type ChampionUnit, type MatchState, type Unit } from "./state.
 import type { Vec2 } from "./math.ts";
 import { visibleTo } from "./vision.ts";
 import { openPortals, surfaceAt } from "./surfaces.ts";
-import { displacementFactor } from "./status.ts";
+import { adriftFactor, litDistance } from "./status.ts";
 
 /** The path of a shove is walked in steps this long (numerical: well under a body's radius). */
 const STEP = 0.1;
@@ -28,15 +28,16 @@ const ended = (x: number, z: number, impact: Impact | null): ShoveOutcome => ({ 
 
 /**
  * Where a shove of `distance` meters along (nx, nz) would take `t` as things stand. As in knock(): the distance is
- * carried further by its light and adrift (displacementFactor) and scaled by the floor
+ * carried further by its light (litDistance) and adrift (adriftFactor) and scaled by the floor
  * it starts on, unless it is `carried` (a charge). Whatever it runs into ends the path: wood with a bump, a bumper
  * with a bounce (it throws the body back out, which is not followed), anything hard with a slam; a weak shove (fewer
  * than rules.impact.minShove meters, and not `carried`) is only stopped, with no impact. A portal on the way takes the body through, as
  * updatePortalsAndPads() does. `limit`: the body goes no further than this (a tug).
  */
 export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number, distance: number, carried = false, limit = Infinity): ShoveOutcome {
-  const total = Math.min(carried ? distance : distance * state.tuning.knockback * displacementFactor(t) * surfaceAt(state, t.x, t.z).knockback, limit);
-  const strong = shoveImpacts(distance, carried);
+  const lit = carried ? distance : litDistance(t, distance);
+  const total = Math.min(carried ? distance : lit * state.tuning.knockback * adriftFactor(t) * surfaceAt(state, t.x, t.z).knockback, limit);
+  const strong = shoveImpacts(lit, carried);
   let x = t.x;
   let z = t.z;
   // The layout's own portals, and the gate pairs held open right now (MatchState.gates).

@@ -6,7 +6,7 @@ import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
 import { knock } from "./combat.ts";
-import { applyStatus } from "./status.ts";
+import { applyStatus, statusOf } from "./status.ts";
 
 interface Scene {
   state: MatchState;
@@ -262,19 +262,23 @@ describe("the EX abilities", () => {
     expect(of(plain, "slam")).toHaveLength(0);
   });
 
-  it("Lune, Undertow: a body dragged back into something the wave cleared is stopped against it", () => {
+  it("Lune, Undertow: a body dragged back into something the wave cleared is stopped against it; a lit one bumps it", () => {
     // Along x = 5.3 the wave (r 0.5) clears the crate at (4, 0); a body (r 0.7) pulled back past it does not. A
-    // crate is wood: a bump, not a slam.
-    const s = scene("lune", "grakk");
-    place(s.a, 5.3, -4);
-    place(s.b, 5.3, 1.6);
-    s.a.energy = cost;
-    s.press(0, "secondary", 5.3, 1.6, true);
-    const ev = s.run(1.2);
-    expect(of(ev, "bump").filter((e) => e.unit === s.b.id)).toHaveLength(1);
-    expect(of(ev, "slam")).toHaveLength(0);
-    expect(s.b.z).toBeLessThan(1.6);
-    expect(s.b.z).toBeGreaterThan(0);
+    // crate is wood: a bump, not a slam, and only from a strong pull: 2 m on its own is weak, one stack of light
+    // (2.5 m) makes it strong.
+    for (const stacks of [0, 1]) {
+      const s = scene("lune", "grakk");
+      place(s.a, 5.3, -4);
+      place(s.b, 5.3, 1.6);
+      if (stacks) applyStatus(ctxOf(s.state), s.b, { id: "light", duration: 2, amount: stacks }, { source: s.a });
+      s.a.energy = cost;
+      s.press(0, "secondary", 5.3, 1.6, true);
+      const ev = s.run(1.2);
+      expect(of(ev, "bump").filter((e) => e.unit === s.b.id), `${stacks}`).toHaveLength(stacks);
+      expect(of(ev, "slam")).toHaveLength(0);
+      expect(s.b.z).toBeLessThan(1.6);
+      expect(s.b.z).toBeGreaterThan(0);
+    }
   });
 
   it("Lune, Undertow: the wave pulls the target back along its flight, by the shove's distance, never past her", () => {
@@ -302,10 +306,9 @@ describe("the EX abilities", () => {
     expect(o.b.x).toBeLessThan(5);
   });
 
-  it("Lune, Undertow: pulls a body without her light too; on three of it, spends them for damage, the light carrying the drag", () => {
+  it("Lune, Undertow: pulls a body without her light too, and her light drags it further, a stack's meters at a time", () => {
     const ex = lune.abilities.secondary!.ex!;
     if (ex.kind !== "projectile") throw new Error("expected a projectile");
-    const spend = ex.onHit.spendsLight!;
     const pulled = (stacks: number) => {
       const s = scene("lune", "grakk");
       place(s.a, -4, 2);
@@ -319,10 +322,10 @@ describe("the EX abilities", () => {
     const plain = pulled(0);
     expect(plain.b.hp).toBe(plain.b.maxHp - ex.onHit.damage);
     expect(plain.b.x).toBeCloseTo(5 - ex.onHit.knockback!.distance, 1);
-    const lit = pulled(spend.min);
-    expect(lit.b.hp).toBe(lit.b.maxHp - ex.onHit.damage - spend.damagePerStack * spend.min);
-    expect(lit.b.x).toBeCloseTo(5 - ex.onHit.knockback!.distance * (1 + rules.displacement.lightPerStack * spend.min), 1);
-    expect(hasStatus(lit.b, "light")).toBe(false);
+    const lit = pulled(3);
+    expect(lit.b.hp).toBe(lit.b.maxHp - ex.onHit.damage);
+    expect(lit.b.x).toBeCloseTo(5 - ex.onHit.knockback!.distance - 3 * rules.displacement.lightPerStack, 1);
+    expect(statusOf(lit.b, "light")?.amount).toBe(3);
   });
 
   it("Hystrix, Barbed Bristle: a shot into his back is answered with one Long Quill that reaches the shooter", () => {
