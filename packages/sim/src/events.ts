@@ -138,11 +138,11 @@ export type SimEvent =
   | { t: "companionPush"; unit: number; x: number; z: number; dx: number; dz: number }
   /**
    * Champion or companion `unit` came into cloud `id` (GroundAoeAbility.cloud), at (x, z) of `radius`, and got what it
-   * gives: an ally (`ally`) its gift for allies, an enemy its on-hit.
+   * gives: an ally (`ally`) its gift for allies, an enemy its on-hit; -1 is the orb, which takes what an enemy does.
    */
   /**
    * A shot that jumps (ProjectileAbility.jump) went on from champion `from`, where it landed, to champion `to` of the
-   * other side: an ally (`ally`) healed, or an enemy struck.
+   * other side: an ally (`ally`) healed, or an enemy struck. -1 is the orb, everyone's enemy (it is jumped off and to).
    */
   | { t: "shotJump"; from: number; to: number; ally: boolean; abilityId: string }
   | { t: "cloudTouch"; id: number; unit: number; ally: boolean; x: number; z: number; radius: number; abilityId: string }

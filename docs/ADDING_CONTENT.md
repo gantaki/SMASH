@@ -40,6 +40,14 @@ If it moves a body, it goes through `knock` (`combat.ts`), where a shove learns 
 for a wall itself ([New shove](#new-shove)). See also [New way out](#new-way-out) and
 [New second press](#new-second-press).
 
+**The orb is an enemy to it.** The orb belongs to no side and is everyone's enemy (`ARENAS.md`): whatever the new
+mechanic does to an enemy, or does once it has struck one, it does to the orb, unless it picks a champion by itself or
+only answers a blow. Choose what to strike from `hittables` (`combat.ts`: enemy units and the orb) and keep the orb in
+it; do not narrow it to `kind === "champion"` without a reason written beside it. A target goes by its id, the orb by
+-1 (`targetKey` in `projectiles.ts`, and in events). A follow-up off a hit (a jump on to the other side, a burst where it
+landed, a cloud that gives to whoever comes in) is a row of `FOLLOW_UPS` in `packages/sim/src/orbAsEnemy.test.ts`, which
+plays it off the orb for every button that has it; what a hit does to the orb itself is held by `shoveRule.test.ts`.
+
 ### New second press
 
 A button pressed again within a window after its first press: a leap's second leap, a recast that ends an action
@@ -106,7 +114,9 @@ place: a speed effect in `statusSpeedFactor` (`status.ts`), a sight rule in `vis
 ### New on-hit effect
 
 One that is not a status (a new kind of displacement): add a field to `OnHit` and handle it in `applyOnHit`
-(`combat.ts`).
+(`combat.ts`), and say there what it does to the orb (its `target === "orb"` branch: it takes damage, burns and shoves,
+and nothing else). One that follows the hit (something more happens because it landed) is a row of `FOLLOW_UPS` in
+`orbAsEnemy.test.ts` ([New mechanic](#new-mechanic)).
 
 ### New shove
 

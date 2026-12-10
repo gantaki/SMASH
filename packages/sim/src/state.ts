@@ -766,7 +766,8 @@ export interface Deflector {
 /**
  * A cloud left where a ground effect went off (GroundAoeAbility.cloud): it hangs `time` seconds more (of `duration`),
  * and whoever comes into it gets what the effect gave those inside as it went off, once each: an allied champion
- * `allies`, an enemy `onHit`. `touched`: the ids of those it has given it to (those inside as it went off too).
+ * `allies`, an enemy `onHit` (the orb too). `touched`: the ids of those it has given it to (those inside as it went off
+ * too), -1 for the orb.
  */
 export interface Cloud {
   id: number;

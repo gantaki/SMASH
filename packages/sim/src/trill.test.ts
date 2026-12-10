@@ -501,6 +501,33 @@ describe("Aria: a chord that strikes one side and jumps to the other", () => {
     expect(lone.ally!.hp).toBe(hp);
   });
 
+  it("the orb is an enemy to it both ways: jumped off to a hurt friend, and jumped to from a friend when it is the nearest", () => {
+    const s = scene("grakk", "pyra");
+    Object.assign(s.state.orb, { alive: true, x: 0, z: 4.5, vx: 0, vz: 0, hp: 1e6, maxHp: 1e6, nextAt: 1e9 });
+    place(s.a, -6, 4.5);
+    place(s.ally!, 1, 2.5);
+    place(s.b, 6, -10);
+    hurt(ctxOf(s.state), s.ally!, 30, s.b);
+    const hpAlly = s.ally!.hp;
+    s.press(0, "secondary", 0, 4.5);
+    const off = s.run(flight(6));
+    expect(of(off, "shotJump")).toMatchObject([{ from: -1, to: s.ally!.id, ally: true }]);
+    expect(s.ally!.hp).toBe(hpAlly + aria.allyHeal!);
+    expect(s.state.orb.hp).toBe(1e6 - aria.onHit.damage);
+
+    const on = scene("grakk", "pyra");
+    Object.assign(on.state.orb, { alive: true, x: -2, z: 2, vx: 0, vz: 0, hp: 1e6, maxHp: 1e6, nextAt: 1e9 });
+    place(on.a, -6, 4.5);
+    place(on.ally!, -2, 4.5);
+    // The enemy within the jump too, but further than the orb.
+    place(on.b, -2, 4.5 + aria.jump!.radius - 1);
+    on.press(0, "secondary", 3, 4.5);
+    const ev = on.run(flight(4));
+    expect(of(ev, "shotJump")).toMatchObject([{ from: on.ally!.id, to: -1, ally: false }]);
+    expect(on.state.orb.hp).toBe(1e6 - aria.onHit.damage);
+    expect(damageTo(ev, on.b)).toBe(0);
+  });
+
   it("one at a time: no charges, its cooldown", () => {
     const s = scene();
     place(s.a, -6, 4.5);

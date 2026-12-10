@@ -85,7 +85,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `allyCooldown` | Passes through an allied champion and moves its running cooldowns on RMB, Space, Q and E forward this many seconds. | Note |
 | `allyHeal` | Passes through an allied champion and heals it this much at once, once a shot (once a volley for a fan with `onePerTarget`). | Mothdust |
 | `stopsOnAlly` | With `allyCooldown` or `throughAlly`: the shot ends on the first allied champion it reaches instead of flying on. | Note |
-| `jump` | Where the shot lands it jumps once to a champion of the other side within `radius` of the one it reached (Battlerite's Blood Kunai): off an enemy champion to the most hurt allied champion, the caster too, who gets `allyHeal` and `throughAlly`; stopped on an ally (`stopsOnAlly`), to the nearest enemy champion, who takes `onHit`. Nobody within it: no jump (the `shotJump` event). | Aria |
+| `jump` | Where the shot lands it jumps once to a champion of the other side within `radius` of the one it reached (Battlerite's Blood Kunai): off an enemy champion to the most hurt allied champion, the caster too, who gets `allyHeal` and `throughAlly`; stopped on an ally (`stopsOnAlly`), to the nearest enemy champion, who takes `onHit`. The orb is an enemy to it both ways: jumped off, and jumped to when it is the nearest. Nobody within it: no jump (the `shotJump` event). | Aria |
 | `tongue` | Ends at the aim point with a line back to the mouth. An enemy takes its hit; a crate, its own companion or the ally nearest its tip (within `allyRadius`) is swallowed. Not while the mouth is full. `allyHeal`: the ally it swallows is healed this much at once. | Tongue |
 | `tether` | Sticks to the first thing it meets. Something tall: the caster is pulled to it and perches for up to `perch`. An enemy: its hit, and the caster is pulled to it. `landed`: statuses when that brings it down. | Dragline |
 | `companionEcho` | Its companion, if it lies as cover, fires a volley of its own from there at the same moment. | Quillburst |
@@ -111,7 +111,7 @@ What a designer adds to a kind, rather than a kind of its own.
 |---|---|---|
 | `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | — |
 | `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside, as that many Mothdust through it would. | Moonpollen |
-| `cloud` (`GroundAoeAbility`) | It hangs as a cloud for `duration` once it has gone off: whoever comes into it gets what it gave those inside, once each (an allied champion `allies`, an enemy `onHit`), and keeps it when they step out (`MatchState.clouds`, the `cloudTouch` event). | Moonpollen |
+| `cloud` (`GroundAoeAbility`) | It hangs as a cloud for `duration` once it has gone off: whoever comes into it gets what it gave those inside, once each (an allied champion `allies`, an enemy `onHit`, the orb as an enemy), and keeps it when they step out (`MatchState.clouds`, the `cloudTouch` event). | Moonpollen |
 | `target` (`BuffAbility`) | No area: the buff goes at once on the allied champion nearest the cursor within `range`, or on the caster when nobody is nearer (`allyNearCursor` in `state.ts`, the same pick as Rosmar's ride). | Allegro |
 | `takeoff` (`LeapAbility`) | A blow round where the leap starts, before the champion leaves the ground: `radius`, `onHit`, `cratePush`. | Sforzando |
 | `ringsCompanion` (`LeapAbility`) | Landing within this many metres of its own standing companion rings it, as a `ring` shot does. | Flutter |
@@ -349,7 +349,9 @@ Rules that keep it fair:
   **whatever hurts a champion hurts the orb**: every ability with damage or a burn in its data is cast at the orb and
   has to hurt it, with its own list of exceptions (counters, an ambush, a companion that picks a champion, the
   Doubles' and mirrors' share of her shots). What reaches the orb some other way (a barrel, a crate, zones and
-  firewalls of either team, a whirl's and a well's drag, a fold, a stamp) is `orbAsEnemy.test.ts`.
+  firewalls of either team, a whirl's and a well's drag, a fold, a stamp) is `orbAsEnemy.test.ts`, and so is **whatever a
+  button does off an enemy it has struck, it does off the orb** (a jump, a splash, a cloud: its `FOLLOW_UPS`, a row for
+  each such field, played for every button that has it).
 - **Shoves are telegraphed** like every attack: a wind-up, a shape on the ground, a sound. `content.test.ts` holds it:
   a charge has a wind-up, a roll spins up first, and the only shove allowed without warning is a short one (3.5 m at
   most) on the defensive Q.

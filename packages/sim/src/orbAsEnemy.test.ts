@@ -2,9 +2,9 @@
 // "The orb"). The abilities that strike it head on are held by shoveRule.test.ts ("whatever hurts a champion hurts the
 // orb"); these are the ones that reach it some other way: what the arena throws, what lies on the floor, what drags.
 import { describe, expect, it } from "vitest";
-import { rules, type AbilitySlot, type ZoneSpec } from "@smash/content";
+import { ABILITY_SLOTS, playableChampions, rules, type Ability, type AbilitySlot, type ZoneSpec } from "@smash/content";
 import { TICK_DT, buildObstacles, championOfTeam, companionOf, createMatch, createRng, emptyInput, step, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
-import { damageObstacle } from "./combat.ts";
+import { damageObstacle, hurt as hurtUnit } from "./combat.ts";
 import { stampCompanion } from "./companions.ts";
 import { spawnZone } from "./projectiles.ts";
 import type { Ctx } from "./context.ts";
@@ -20,6 +20,7 @@ function field(champion: string, orb: { x: number; z: number }) {
     for (let i = 0; i < Math.round(seconds / TICK_DT); i++) {
       events.push(...step(state, inputs));
       inputs[0].press = [];
+      inputs[0].ex = [];
     }
   };
   run(rules.countdown + TICK_DT);
@@ -34,8 +35,8 @@ function field(champion: string, orb: { x: number; z: number }) {
   state.obstacles = [];
   Object.assign(state.orb, { alive: true, x: orb.x, z: orb.z, vx: 0, vz: 0, hp: ORB_HP, maxHp: ORB_HP, nextAt: 1e9 });
   events.length = 0;
-  const cast = (slot: AbilitySlot, aim: { x: number; z: number }) => {
-    inputs[0] = { ...emptyInput(), press: [slot], aim: { ...aim }, held: [slot] };
+  const cast = (slot: AbilitySlot, aim: { x: number; z: number }, ex = false) => {
+    inputs[0] = { ...emptyInput(), press: [slot], ex: ex ? [slot] : [], aim: { ...aim }, held: [slot] };
   };
   const ctx = (): Ctx => ({ state, events, rng: createRng(1), dt: TICK_DT });
   return { state, me, events, run, cast, ctx };
@@ -157,4 +158,74 @@ describe("what strikes enemies in an area strikes the orb in it", () => {
     // Mirrored across the crease (z = 3.5): 1.5 m before it, 1.5 m past it.
     expect(state.orb.z).toBeCloseTo(5, 0);
   });
+});
+
+/**
+ * What a button does once it has struck an enemy, besides the blow itself, it does once it has struck the orb, which is
+ * everyone's enemy (docs/ARENAS.md): a jump on to the other side, a burst round where it landed, a cloud that gives to
+ * whoever comes into it. Each such field of the data is a row here, played for every button (and EX) that has it; a
+ * new follow-up off a hit adds its row (docs/ADDING_CONTENT.md).
+ */
+const FOLLOW_UPS: Record<string, { has: (a: Ability) => boolean; check: (champion: string, slot: AbilitySlot, ex: boolean) => void }> = {
+  // Off the orb on to the most hurt friend within the jump: the caster himself here, the only friend on the field.
+  jump: {
+    has: (a) => a.kind === "projectile" && !!a.jump,
+    check: (champion, slot, ex) => {
+      const { state, me, events, run, cast, ctx } = field(champion, { x: 0, z: 2 });
+      hurtUnit(ctx(), me, 30, null);
+      const hp = me.hp;
+      cast(slot, { x: 0, z: 2 }, ex);
+      run(2);
+      expect(events.some((e) => e.t === "shotJump" && e.from === -1 && e.to === me.id && e.ally)).toBe(true);
+      expect(me.hp).toBeGreaterThan(hp);
+      expect(hurt(state)).toBeGreaterThan(0);
+    },
+  },
+  // A burst where it struck the orb: the enemy beside it is caught.
+  splash: {
+    has: (a) => a.kind === "projectile" && !!a.splash,
+    check: (champion, slot, ex) => {
+      const { state, events, run, cast } = field(champion, { x: 0, z: 2 });
+      const foe = championOfTeam(state, 1);
+      Object.assign(foe, { x: 1.4, z: 1.6 });
+      cast(slot, { x: 0, z: 2 }, ex);
+      run(2);
+      expect(hurt(state)).toBeGreaterThan(0);
+      expect(events.some((e) => e.t === "damage" && e.target === foe.id)).toBe(true);
+    },
+  },
+  // A cloud the orb lies in, or is moved into, gives it what it gives an enemy (an orb takes only damage and burns).
+  cloud: {
+    has: (a) => a.kind === "groundAoe" && !!a.cloud,
+    check: (champion, slot, ex) => {
+      const { state, events, run, cast } = field(champion, { x: 0, z: -2 });
+      cast(slot, { x: 0, z: 2 }, ex);
+      run(1);
+      expect(events.some((e) => e.t === "cloudTouch" && e.unit === -1)).toBe(false);
+      Object.assign(state.orb, { x: 0, z: 2 });
+      run(0.2);
+      expect(events.filter((e) => e.t === "cloudTouch" && e.unit === -1)).toHaveLength(1);
+      run(0.5);
+      expect(events.filter((e) => e.t === "cloudTouch" && e.unit === -1)).toHaveLength(1);
+    },
+  },
+};
+
+describe("what a button does off an enemy it has struck, it does off the orb", () => {
+  for (const [field, row] of Object.entries(FOLLOW_UPS)) {
+    const found: string[] = [];
+    for (const c of playableChampions) {
+      for (const slot of ABILITY_SLOTS) {
+        const base = c.abilities[slot];
+        if (!base) continue;
+        for (const [a, ex] of [[base, false], ...(base.ex ? [[base.ex, true] as const] : [])] as const) {
+          if (!row.has(a)) continue;
+          found.push(a.id);
+          it(`${field}: ${a.id}`, () => row.check(c.id, slot, ex));
+        }
+      }
+    }
+    // A row no button uses any more is dead: drop it or give it a button.
+    it(`${field}: some button has it`, () => expect(found.length).toBeGreaterThan(0));
+  }
 });
