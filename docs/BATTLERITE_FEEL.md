@@ -146,8 +146,7 @@ the floor for anyone. Here (`render/telegraph.ts`):
 6. **A shove: decide strong or light before the distance** (§5). Light (under 2.25 m, `{light}` in the description)
    makes room and can be quick; strong uses walls, so it gets the heavier wind-up of rule 3 and a telegraph.
 7. **An RMB shot: read its row of the budget** (`GAME_DESIGN.md` §5 "RMB is the heavy hit") by what it carries
-   besides damage, and design its wind-up effect with the numbers: what gathers, how big at the end of the wind-up,
-   what it swells into in the last 0.15 s (`VFX_GUIDE.md` §0 "The wind-up gathers").
+   besides damage.
 8. **Check the test that holds shots to walls** (`projectiles do not pass through what they should hit`) before
    going past 48 m/s.
 

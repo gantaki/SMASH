@@ -551,9 +551,6 @@ thing on R, a status) stays and is paid for out of its damage and its cooldown. 
 - **No two RMBs share a shape.** A strong shove stays on an RMB where the kit is built on it (Senba's gates, Jana's
   Double); elsewhere it is earned, by a status already on the target or a wall behind it (Battlerite's Storm Mace), or
   sits on another button. Two EX versions are not the same change ("the same shot, pulling").
-- **Its wind-up gathers** what it will release, growing and brightening on the champion until the last 0.15 s, when it
-  swells once: the enemy's cue to step aside ([`VFX_GUIDE.md`](VFX_GUIDE.md) §0 "The wind-up gathers"). The effect is
-  designed with the numbers, not after them.
 - **Outside the budget**: an RMB that is not a shot (Krom's wall, Atrax's Dragline) and a support's heal, which keep
   4–8 s and are judged on their own.
 
