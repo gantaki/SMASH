@@ -1,8 +1,8 @@
 // Jana's parts (docs/VFX_GUIDE.md §9; the approved preview tools/vfx-preview/kits/feint.js, take «Хромовый росчерк»):
 // her palette, the feather (a drawing, assets/vfx/feint_fx/feather.webp) and the parts drawn as light round it, every
 // one of the same kind drawn as one instanced quad (docs/PERFORMANCE.md §2): feathers, their halos, diamond sparks.
-// A white-hot streak and a violet ribbon behind each feather in flight; the star of a glint; a diamond and a thin ring
-// on the floor, with a dark pass under them so they keep their violet on the pale floor.
+// A white-hot streak and a violet ribbon behind each feather in flight; the star of a glint; an upright diamond drawn in
+// front of a hit; a thin ring on the floor, with a dark pass under it so it keeps its violet on the pale floor.
 // Light, not ink: additive glow, no bands, nothing that flickers.
 
 import * as THREE from "three";
@@ -41,7 +41,8 @@ export const MAGENTA = VIOLET.accent;
 
 const toRgb = (c: THREE.Color): RGB => [c.r, c.g, c.b];
 /** Particle colours of a palette: hot, main, deep. */
-export const rgbOf = (p: Pal): { hot: RGB; main: RGB; deep: RGB } => ({ hot: toRgb(p.hot), main: toRgb(p.main), deep: toRgb(p.deep) });
+/** A palette as particle colours; `lit` is halfway from white-hot to main, a bright violet. */
+export const rgbOf = (p: Pal): { hot: RGB; lit: RGB; main: RGB; deep: RGB } => ({ hot: toRgb(p.hot), lit: toRgb(p.hot.clone().lerp(p.main, 0.5)), main: toRgb(p.main), deep: toRgb(p.deep) });
 
 /** A palette as uniforms for palCol (a material owns its uniforms; the colours are never changed). */
 const palU = (p: Pal): Record<string, THREE.IUniform> => ({
@@ -391,13 +392,28 @@ const LOCAL_VERT = /* glsl */ `varying vec3 vL; void main(){ vL = position; gl_P
 const OUT = /* glsl */ `
   gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * 1.3) * smoothstep(0.02, 0.2, v), 1.0);
 ${END}`;
-/** A diamond opening along the shot (local +z) on a square uR m to its edge: its outline at uK m, a soft fill inside. */
+/**
+ * A quad turned to face the camera and drawn uPush m nearer the eye than where it stands: what stands at a hit is
+ * drawn in front of the figure hit, not inside it.
+ */
+const STAND_VERT = /* glsl */ `
+uniform float uPush;
+varying vec3 vL;
+void main() {
+  vL = position;
+  vec3 c = modelMatrix[3].xyz; float s = length(modelMatrix[0].xyz);
+  c += normalize(cameraPosition - c) * uPush;
+  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  gl_Position = projectionMatrix * viewMatrix * vec4(c + (right * position.x + up * position.y) * s, 1.0);
+}`;
+/** An upright diamond on a square uR m to its edge, taller than wide: its outline at uK m, a soft fill inside. */
 const DIAMOND_FRAG = /* glsl */ `
 uniform float uK, uA, uR;
 ${HEAD}
 varying vec3 vL;
 void main() {
-  vec2 p = vL.xz * uR; float d = abs(p.x) / 0.62 + abs(p.y);
+  vec2 p = vL.xy * uR; float d = abs(p.x) / 0.62 + abs(p.y);
   float v = (exp(-pow((d - uK) * 7.0, 2.0)) * 1.1 + smoothstep(uK, uK * 0.2, d) * 0.18) * uA;
 ${OUT}`;
 /** A thin ring on the unit disc at radius uK, uWid wide: a shock ring. */
@@ -410,18 +426,18 @@ void main() {
   float v = exp(-d * d) * uA;
 ${OUT}`;
 /**
- * A skid of light along local +z, from the centre out to uL (as a share of the square), uW wide (the same share):
- * drawn out to uK of its length, brightest at its start, ragged at its edges.
+ * A thin skid of light along local +z, from the centre out to the square's edge: drawn out to uK of its length,
+ * fading in from nothing at its start and out to nothing at its tip and sides (no edge anywhere), ragged along them.
  */
 const SKID_FRAG = /* glsl */ `
 uniform float uK, uA;
 ${HEAD}
 varying vec3 vL;
 void main() {
-  float u = vL.z; float w = abs(vL.x) / 0.18;
-  if (u < 0.0 || u > uK) discard;
+  float u = vL.z; float w = abs(vL.x) / 0.075;
+  if (u < -0.02 || u > uK || w > 3.0) discard;
   float n = noise(vec3(u * 9.0, vL.x * 14.0, 0.0));
-  float v = exp(-w * w * (2.0 + n)) * (1.0 - u * 0.6) * smoothstep(uK, uK - 0.12, u) * uA;
+  float v = exp(-w * w * (2.2 + n)) * smoothstep(-0.02, 0.22, u) * (1.0 - u * 0.55) * smoothstep(uK, uK - 0.2, u) * uA;
 ${OUT}`;
 /**
  * The Hall of Mirrors on the floor, on a square uS m to its edge: a circle of radius uR, a pentagon joining the five
@@ -464,21 +480,31 @@ function floorMesh(frag: string, uniforms: Record<string, THREE.IUniform>, dark:
   return under(m, dark);
 }
 
-/** How the floor's diamond opens: half-size of its square (m), seconds, dark pass, how bright. */
-const DIAMOND = { r: 1.7, dur: 0.34, dark: 0.5, a: 1.5 };
+/** How the diamond at a hit opens: half-size of its square (m), seconds, how bright, how far in front of the hit (m). */
+const DIAMOND = { r: 0.85, dur: 0.34, a: 1.5, push: 0.7 };
+const UPRIGHT = new THREE.PlaneGeometry(2, 2);
 
 /**
- * The diamond where a feather lands or something of hers pops, opening along `angle` (radians, 0 = +z): `size` times
- * the Quick Feather's, as bright as `a`, over `dur` s.
+ * The diamond where a feather lands or something of hers pops: upright at `at`, facing the camera and drawn in front of
+ * whoever stands there; `size` times the Quick Feather's, as bright as `a`, over `dur` s.
  */
-export function floorDiamond(kit: Kit, x: number, z: number, angle: number, o: { size?: number; a?: number; dur?: number; pal?: Pal } = {}): void {
-  const m = floorMesh(DIAMOND_FRAG, { uK: { value: 0.25 }, uA: { value: 0 }, uR: { value: DIAMOND.r } }, DIAMOND.dark, o.pal);
-  m.position.set(x, 0.05, z);
-  m.rotation.y = angle;
+export function standDiamond(kit: Kit, at: THREE.Vector3, o: { size?: number; a?: number; dur?: number; pal?: Pal } = {}): void {
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: STAND_VERT,
+    fragmentShader: DIAMOND_FRAG,
+    uniforms: { ...palU(o.pal ?? VIOLET), uK: { value: 0.25 }, uA: { value: 0 }, uR: { value: 1.7 }, uPush: { value: DIAMOND.push } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const m = new THREE.Mesh(UPRIGHT, mat);
+  m.renderOrder = 10;
+  m.frustumCulled = false;
+  m.position.copy(at);
   m.scale.setScalar(DIAMOND.r * (o.size ?? 1));
-  const u = m.material.uniforms;
+  const u = mat.uniforms;
   const a = o.a ?? DIAMOND.a;
-  kit.fade(m, mats(m), o.dur ?? DIAMOND.dur, (k) => {
+  kit.fade(m, [mat], o.dur ?? DIAMOND.dur, (k) => {
     u.uK!.value = 0.25 + 1.2 * (1 - (1 - k) ** 2);
     u.uA!.value = a * (1 - k) ** 1.3;
   });

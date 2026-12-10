@@ -79,4 +79,10 @@ A harlequin in a cape of magpie feathers with a hand mirror. Animated model `ass
 ([ADR 0040](../adr/0040-tripo-bodies-hand-keyed-clips.md)), made in Tripo from four drawn views in `art-source/characters/feint/`; her
 doubles play every clip she plays, wind-up included, for the other team. Portrait, tile and drawn ability icons. Code
 effects in `apps/client/src/game/render/vfx/feint/`: violet light, feathers and panes of mirror light; a double's shot
-and wind-up are drawn exactly as hers. Shared sounds, no voice of her own.
+and wind-up are drawn exactly as hers. Small feathers whirl in to her hand in a vortex through Pincer's wind-up, swaying and turning over; through Lure's, pink hearts drift in round a pink halo; the diamond of a
+hit or a pop stands upright in front of whoever is there, never on the floor under them. Over them, BoneGyre enhancers (a hybrid, `docs/VFX_GUIDE.md` §10), each where
+the code effect is and to whoever sees it: a quill cut, a thin ring, speed lines and sharp shards on a Quick Feather's
+hit; Pincer's crossed cuts and shove front, and its crescent on the floor where it leaves the hand (hers and every
+double's); Lure's hook and lines pulling back toward her; a slit of mirror light at both ends of a Switch and at every
+figure of her hall; the Double's pane splitting in two at her and at it; glass cracking over every pop; the hall's
+ring landing on its 5 m circle (`assets/vfx/feint_hits_fx/`, `feint_skills_fx/`). Shared sounds, no voice of her own.

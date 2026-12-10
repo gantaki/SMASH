@@ -9,10 +9,10 @@ import * as THREE from "three";
 import { rand, TAU } from "../../gfx.ts";
 import { flareAt } from "../light.ts";
 import { tex, type Kit } from "../kit.ts";
-import { AxSet, Streaks, aimStrip, floorDiamond, glint, rgbOf, ringWave, type Pal, type Streak } from "./parts.ts";
+import { AxSet, Streaks, aimStrip, glint, standDiamond, rgbOf, ringWave, type Pal, type Streak } from "./parts.ts";
 
 /** The most of each part drawn in one frame (up to six of her on the field: her, her Double, the Hall's copies). */
-const MAX = { feathers: 192, glows: 224, sparks: 256, panes: 40 };
+const MAX = { feathers: 192, glows: 288, sparks: 256, panes: 40 };
 
 interface Spark {
   p: THREE.Vector3;
@@ -177,8 +177,9 @@ export class Engine {
     o.s.halo.material.uniforms.uTime!.value = time;
   }
 
-  diamond(x: number, z: number, angle: number, size = 1, a = 1.5, dur = 0.34): void {
-    floorDiamond(this.kit, x, z, angle, { size, a, dur, pal: this.pal });
+  /** The diamond upright at `at`, drawn in front of whoever stands there (parts.ts, standDiamond). */
+  diamond(at: THREE.Vector3, size = 1, a = 1.5, dur = 0.34): void {
+    standDiamond(this.kit, at, { size, a, dur, pal: this.pal });
   }
 
   ring(x: number, z: number, r0: number, r1: number, dur: number, w = 0.12, a = 1.1): void {
@@ -216,7 +217,7 @@ export class Engine {
     }
     for (let i = 0; i < 10; i++) this.flut(V(x + rand(-0.3, 0.3), 1.1 + rand(-0.5, 0.6), z + rand(-0.3, 0.3)), V(rand(-2.2, 2.2), rand(0.8, 2.6), rand(-2.2, 2.2)), rand(0.32, 0.45), rand(1.0, 1.4));
     this.motes(c, 24, 4.5, 0.5);
-    this.diamond(x, z, rand(0, TAU), 1.15, 1.05, 0.4);
+    this.diamond(c, 1.15, 1.05, 0.4);
   }
 
   // ---------- every frame ----------
