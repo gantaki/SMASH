@@ -29,7 +29,7 @@ export const ZOOM_CAM = {
 export const FREE_CAM = {
   /** How far out the wheel goes past the gameplay camera: the zoom's floor, and the distance at that floor (× the gameplay camera's). */
   minZoom: -1,
-  outDistance: 1.7,
+  outDistance: 2.2,
   /** How fast the keys move the point looked at (m/s), at the gameplay camera's distance (it scales with the distance). */
   panSpeed: 16,
   /** How far past the arena's wall the point looked at may go (m). */
