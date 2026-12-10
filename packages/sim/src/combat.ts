@@ -14,11 +14,12 @@ import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { contactAt, coverContact, shoveImpacts } from "./solids.ts";
-import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
-  displacementFactor,
+  adriftFactor,
+  litDistance,
   applyStatus,
   applyStatuses,
   blocked,
@@ -726,9 +727,9 @@ export function knock(
   clearGroundDash(ctx, t);
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so the floor does not change it.
-  // Lune's light and adrift carry it further (rules.displacement), a charge's carry excepted.
-  const lighter = carried ? 1 : displacementFactor(t);
-  const d = Math.min(carried ? distance : distance * ctx.state.tuning.knockback * lighter * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
+  // Lune's light adds its meters and adrift multiplies (rules.displacement), a charge's carry excepted.
+  const lit = carried ? distance : litDistance(t, distance);
+  const d = Math.min(carried ? distance : lit * ctx.state.tuning.knockback * adriftFactor(t) * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -739,9 +740,9 @@ export function knock(
     slamStun: slamStun || rules.slam.stun,
     slamDamage,
     ...(carried ? { steady: true as const } : {}),
-    // Only a strong shove makes an impact (rules.impact.minShove): the distance its ability gives it, not what the
-    // body's light or the floor then make of it.
-    ...(shoveImpacts(distance, carried) ? {} : { weak: true as const }),
+    // Only a strong shove makes an impact (rules.impact.minShove): the distance its ability gives it with the meters
+    // the body's light adds, not what adrift or the floor then make of it.
+    ...(shoveImpacts(lit, carried) ? {} : { weak: true as const }),
   };
   // Only a strong shove interrupts, a wind-up and a channel alike: a weak one moves the body, and a wind-up goes on
   // (units.ts holds it back until the shove is over), a channel too.
@@ -869,17 +870,25 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   const pierces = !!opts.directed && (!!onHit.knockback || !!opts.pierces);
   if (!hurt(ctx, target, onHit.damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
-    // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in; a burn burns it.
+    // The orb is everyone's enemy (docs/ARENAS.md): what shoves a champion shoves it (a tug tugs it); a hook drags it
+    // in; a nail drives it into what stands within reach behind it; a burn burns it; a blow that heals its dealer off an
+    // enemy heals them off the orb; one that sends its dealer's hunter sends it at the orb. It has no other status.
     const orb = ctx.state.orb;
     burnOrb(ctx, onHit.status, source);
+    const dx = orb.x - ox;
+    const dz = orb.z - oz;
+    const d = Math.hypot(dx, dz);
     if (onHit.pull) pullOrb(ctx, ox, oz, onHit.pull.stopDistance, source);
     else if (onHit.knockback) {
-      const dx = orb.x - ox;
-      const dz = orb.z - oz;
-      const d = Math.hypot(dx, dz);
       const way = onHit.knockback.toward ? -1 : 1;
       if (d > 1e-6) shoveOrb(ctx, (way * dx) / d, (way * dz) / d, shoveDistance(onHit.knockback, d) * rules.orbPush.distanceFactor, source);
     }
+    if (onHit.pin && d > 1e-6 && solidWithin(ctx.state, orb, dx / d, dz / d, onHit.pin.reach)) shoveOrb(ctx, dx / d, dz / d, onHit.pin.reach * rules.orbPush.distanceFactor, source);
+    if (onHit.healsCaster) {
+      const dealer = creditOf(ctx.state, source ?? undefined);
+      if (dealer) heal(ctx, dealer, onHit.healsCaster, dealer);
+    }
+    if (onHit.sendsCompanion && source?.kind === "champion") sicCompanion(ctx, source, "orb");
     return true;
   }
   // Before what it puts on: a burn it keeps going is the one that ran, not one it lights.
@@ -888,7 +897,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   // The doom it carries is not put on again over the one it fills (that would start its clock over).
   const filled = onHit.fillsDoom && doomOf(target, creditOf(ctx.state, source ?? undefined)?.id ?? -1) ? onHit.fillsDoom : undefined;
   applyStatuses(ctx, target, filled ? onHit.status?.filter((st) => st.id !== "doom") : onHit.status, { source });
-  // A blow that heals whoever dealt it (OnHit.healsCaster): only off an enemy champion.
+  // A blow that heals whoever dealt it (OnHit.healsCaster): off an enemy champion (or the orb, above), not a companion.
   if (onHit.healsCaster && target.kind === "champion") {
     const dealer = creditOf(ctx.state, source ?? undefined);
     if (dealer && dealer.team !== target.team) heal(ctx, dealer, onHit.healsCaster, dealer);
@@ -901,7 +910,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   if (onHit.barbs && !opts.noBarbs) addBarbs(ctx, target, onHit.barbs, source);
   // Before the shove: the light this hit leaves already carries it.
   if (onHit.light) {
-    const on = addStacks(ctx, target, "light", 1, onHit.light.maxStacks, onHit.light.duration, source);
+    const on = addStacks(ctx, target, "light", onHit.light.stacks ?? 1, onHit.light.maxStacks, onHit.light.duration, source);
     if (on) ctx.events.push({ t: "lighten", unit: target.id, source: on.owner, stacks: on.stacks });
   }
   // A doom its own champion put on the target: fed by this hit (or filled), or snuffed (it goes off now).
@@ -936,9 +945,32 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
       knock(ctx, target, -dx / d, -dz / d, far, k.duration, source, k.slamStun, k.slamDamage, false, gap);
     } else knock(ctx, target, dx / d, dz / d, far, k.duration, source, k.slamStun, k.slamDamage);
   }
+  if (onHit.pin) {
+    // A nail: driven along the blow into what stands within reach behind the target, and only then (OnHit.pin).
+    const dx = target.x - ox;
+    const dz = target.z - oz;
+    const d = Math.hypot(dx, dz) || 1;
+    const p = onHit.pin;
+    if (shoveOutcome(ctx.state, target, dx / d, dz / d, p.reach, true).impact) knock(ctx, target, dx / d, dz / d, p.reach, p.duration, source, p.stun, 0, true);
+  }
   // The blow points its champion's hunter at whoever it hit.
   if (onHit.sendsCompanion && source?.kind === "champion" && !target.dead) sicCompanion(ctx, source, target);
   return true;
+}
+
+/** Meters between two looks along a line for something solid (solidWithin): a numerical step, not balance. */
+const SOLID_STEP = 0.1;
+
+/**
+ * Whether something solid (an obstacle that stands, a unit lying as cover, the arena wall) lies within `reach` meters
+ * of a round body along (nx, nz): what a nail drives the orb into (OnHit.pin). A champion's nail asks shoveOutcome.
+ */
+function solidWithin(state: MatchState, body: { x: number; z: number; radius: number }, nx: number, nz: number, reach: number): boolean {
+  for (let done = 0; done < reach - 1e-9; ) {
+    done = Math.min(reach, done + SOLID_STEP);
+    if (contactAt(state, body.x + nx * done, body.z + nz * done, body.radius)) return true;
+  }
+  return false;
 }
 
 // ---------- obstacles taking damage ----------

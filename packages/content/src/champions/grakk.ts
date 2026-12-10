@@ -44,16 +44,18 @@ export const grakk: Champion = {
         kind: "projectile",
         id: "grakk.axeThrow",
         name: "Axe Throw",
-        description: "Throws his axe ({11 m}): {12 damage} and a fading {60%} [slow] for {1.5 s}. The *Hound*, if it is on the field, goes for whoever the axe hits.",
+        description: "Throws his axe ({13 m}): {22 damage} and a fading {60%} [slow] for {1.5 s}. The *Hound*, if it is on the field, goes for whoever the axe hits.",
         icon: "axethrow",
-        cooldown: 7,
-        castTime: 0.45,
-        castMoveMultiplier: 0.4,
-        speed: 34,
-        range: 11,
+        // The heavy hit (ADR 0062), a status row of the budget: on 5 s, and every Cleave that lands takes 0.5 s off, so
+        // staying on a foe throws it every 3 s or so (Battlerite's Bakko).
+        cooldown: 5,
+        castTime: 0.65,
+        castMoveMultiplier: 0.3,
+        speed: 38,
+        range: 13,
         radius: 0.45,
         // The axe points the Hound, if it is out, at whoever it hits (no second pin a command).
-        onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.6, fading: true }], sendsCompanion: true },
+        onHit: { damage: 22, status: [{ id: "slow", duration: 1.5, amount: 0.6, fading: true }], sendsCompanion: true },
         // Grakk's own axe, twice as large as in his hand (1.1 m drawn): seen from the tilted camera it lies flat and
         // looks shorter than it is, and it has to read at a glance as it spins.
         visual: { core: "#dfe6f0", glow: GOLD, size: 2.2, shape: "prop", prop: "grakk_axe" },
@@ -68,7 +70,7 @@ export const grakk: Champion = {
         name: "Hooked Axe",
         description: "As *Axe Throw*; the axe also pulls whoever it hits {3 m} toward him.",
         // "Catches up and doesn't let go": the shove came back on Shield Bash, so the EX pulls instead (ADR 0021).
-        onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.6, fading: true }], knockback: { distance: 3, duration: 0.22, toward: true }, sendsCompanion: true },
+        onHit: { damage: 22, status: [{ id: "slow", duration: 1.5, amount: 0.6, fading: true }], knockback: { distance: 3, duration: 0.22, toward: true }, sendsCompanion: true },
       },
     ),
     mobility: {

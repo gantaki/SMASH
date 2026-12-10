@@ -88,12 +88,14 @@ export const rules: MatchRules = {
   shards: { radius: 0.55, firstAt: 10, respawn: 20, health: 10, energy: 10 },
   slam: { stun: 0.6, damage: 10 },
   bump: BUMP,
-  // minShove: the top of `light` in a description (rich.ts). Every shove a kit has today is 2.5 m or more but Rosmar's
-  // Belly Slide (2 m); what is weak is that, a bumper's kick and the far end of Tala's Fanfire.
+  // minShove: the top of `weak` in a description (rich.ts). Every shove a kit has today is 2.5 m or more but Rosmar's
+  // Belly Slide (2 m), Cairn's Fault Line (2 m), Lune's Ebb (1 m); what is weak is those, a bumper's kick and the far
+  // end of Tally's volley. Lune's light counts toward it (rules.displacement): three stacks make a 1 m shove strong.
   impact: { structureDamage: 20, crateImpulse: 4, minShove: 2.25 },
-  // Lune's light (+10% of a shove's distance a stack, up to 5) and adrift: together never more than half as far again.
-  // Five stacks reach the cap, so none is wasted.
-  displacement: { lightPerStack: 0.1, cap: 1.5 },
+  // Lune's light, on the owner's call: every stack (up to 5) adds 0.5 m to a shove or a tug, anybody's, and counts toward
+  // whether it is strong (minShove), so her short shoves are what it is for: a 1 m Ebb on three stacks is 2.5 m and
+  // slams. A drag has no distance to add to: each stack makes it 10% faster. Adrift multiplies either, never past `cap`.
+  displacement: { lightPerStack: 0.5, dragPerStack: 0.1, cap: 1.5 },
   areaBodyFactor: 0.5,
   projectile: {
     muzzleOffset: 0.7,

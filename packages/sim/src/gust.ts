@@ -7,7 +7,7 @@ import { blowOrb, movable, pushCrates } from "./combat.ts";
 import { blowCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { companionOf, enemiesOf, isAirborne, liesAsCover, onField, unitById, type ChampionUnit } from "./state.ts";
-import { applyStatuses, displacementFactor } from "./status.ts";
+import { applyStatuses, dragFactor } from "./status.ts";
 
 /** Meters: a body closer than this to the middle of the wind is blown along its owner's facing (it has no "away"). */
 const GUST_CORE = 0.05;
@@ -58,7 +58,7 @@ export function updateGusts(ctx: Ctx): void {
       const nx = d > GUST_CORE ? dx / d : Math.sin(owner.face);
       const nz = d > GUST_CORE ? dz / d : Math.cos(owner.face);
       // Never blown past the edge of the wind in one tick.
-      const move = Math.min(g.radius + t.radius * rules.areaBodyFactor - d, g.speed * displacementFactor(t) * dt);
+      const move = Math.min(g.radius + t.radius * rules.areaBodyFactor - d, g.speed * dragFactor(t) * dt);
       t.x += nx * move;
       t.z += nz * move;
     }

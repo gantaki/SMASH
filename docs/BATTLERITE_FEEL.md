@@ -53,6 +53,8 @@ R (a second skill), F (the ultimate). Ranges are min / median / max over its 28 
 
 Here (the rule is `GAME_DESIGN.md` §5 "Character design guide"): a ranged basic shot keeps 0.2 of
 the run, 0.1 from 10 damage, 0 from 14 or a shove; a melee basic attack 0.75–0.85; an E shot 0.1–0.2; an ultimate 0.
+An RMB shot follows its budget (`GAME_DESIGN.md` §5 "RMB is the heavy hit", ADR 0062): 0.6–1.0 s at ×0–0.3, on 4–7 s,
+around Battlerite's M2 median of 0.7 s at 0.3 and 5 s.
 
 Global, from the `Ability` and `AbilityStateSystem` templates:
 
@@ -95,8 +97,8 @@ running to step out of a basic shot's line.
   `shoveProgress`).
 - **Distances**: most of Battlerite's are short, 0.5–1.2 units (0.9–2 m here) in 0.15–0.25 s; the big ones 3–7 units in
   0.25–0.45 s. Ours are longer (3 m in 0.25 s is common) on purpose: walls and slams are what this game is about.
-- **Their short ones are our light ones**: a shove under **2.25 m** (`rules.impact.minShove`) is only stopped by what
-  it runs into, with no slam and no bump, and its description says `{light}` (`MECHANICS.md` "Knockback and the slam", ADR 0041). So
+- **Their short ones are our weak ones**: a shove under **2.25 m** (`rules.impact.minShove`) is only stopped by what
+  it runs into, with no slam and no bump, and its description says `{weak}` (`MECHANICS.md` "Knockback and the slam", ADR 0041). So
   Battlerite's 0.9–2 m nudges can be carried over as they are, as shoves that make room; a shove meant to use a wall
   starts at 2.25 m and is usually 3 m or more.
 - **A kill slows the game**: 1 s at ≈8% speed, back in the last 0.2 s; the round's last kill 1.8 s at ≈2%. Ours is
@@ -141,9 +143,11 @@ the floor for anyone. Here (`render/telegraph.ts`):
    (and the description's damage a second) stay what they were.
 5. **A faster shot needs a longer warning**, not a brighter line: the warning is the wind-up, the animation and the
    sound.
-6. **A shove: decide strong or light before the distance** (§5). Light (under 2.25 m, `{light}` in the description)
+6. **A shove: decide strong or weak before the distance** (§5). Weak (under 2.25 m, `{weak}` in the description)
    makes room and can be quick; strong uses walls, so it gets the heavier wind-up of rule 3 and a telegraph.
-7. **Check the test that holds shots to walls** (`projectiles do not pass through what they should hit`) before
+7. **An RMB shot: read its row of the budget** (`GAME_DESIGN.md` §5 "RMB is the heavy hit") by what it carries
+   besides damage.
+8. **Check the test that holds shots to walls** (`projectiles do not pass through what they should hit`) before
    going past 48 m/s.
 
 ## 8. Taken, and what is left

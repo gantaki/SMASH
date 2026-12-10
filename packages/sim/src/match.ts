@@ -13,7 +13,7 @@ import { updateCenter, updateShards } from "./objectives.ts";
 import { seenBy } from "./vision.ts";
 import { updateObstacles } from "./obstacles.ts";
 import { updateGusts } from "./gust.ts";
-import { updateDomes, updateGrounds, updateHealClouds, updateProjectiles, updateZones } from "./projectiles.ts";
+import { updateDomes, updateGrounds, updateClouds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
 import { buildObstacles, dummyPost, emptyInput, kitAbility, magazineOf, onField, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
@@ -24,11 +24,16 @@ import { collide, updateChampion } from "./units.ts";
 
 const finite = (v: number): number => (Number.isFinite(v) ? v : 0);
 
+/** How far past 1 a move's length may be before it is cut back (a numerical tolerance, not balance). */
+const MOVE_LENGTH_SLACK = 1e-9;
+
 function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   let mx = finite(input.move.x);
   let mz = finite(input.move.z);
   const l = Math.hypot(mx, mz);
-  if (l > 1) {
+  // Only past a rounding error: a vector already cut to length 1 can measure a hair over it, and cutting it again moves
+  // its last digit, so a guest replaying the move a snapshot gave it (ADR 0061) would drift from the host that cut it.
+  if (l > 1 + MOVE_LENGTH_SLACK) {
     mx /= l;
     mz /= l;
   }
@@ -232,7 +237,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[],
   });
   updateProjectiles(ctx);
   // Before the ground effects: a cloud laid this tick has given its first heal and starts its clock on the next.
-  updateHealClouds(ctx);
+  updateClouds(ctx);
   updateGrounds(ctx);
   updateZones(ctx);
   updateDomes(ctx);

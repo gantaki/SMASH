@@ -17,7 +17,7 @@ shell he hides in and the thing he throws.
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Sear Claw | Melee cone. The first pinch out of Broth Steam is an **ambush**: 20 dmg + slow 45% for 1 s | Wind-up 0.25 s (move ×0.85), 2.75 m, ±55°, 10 dmg, cd 0.3 s |
-| RMB | Spicy Tteokbokki | Projectile: 12 dmg + burn 4/s for 3 s. Through his standing Kimchi Jar, it breaks the jar into brine | Wind-up 0.5 s (move ×0.1), 28 m/s, 11 m, cd 7 s |
+| RMB | Spicy Tteokbokki | Projectile that **splashes** (`ProjectileSpec.splash`): where it stops on an enemy or against anything solid, every enemy within 2 m takes 14 dmg + burn 4/s for 3 s; not at the end of its range. Through his standing Kimchi Jar, it breaks the jar into brine | Wind-up 0.6 s (move ×0.2), 36 m/s, 12.5 m, hitbox 0.4 m, splash r 2 m, cd 6 s |
 | Space | Side Scuttle | Scurry dash that slips past champions, *Immaterial* in the middle. Shield 20 for 2 s (his shell). Leaves 3 chili-sauce zones (r 1.5 m, 3 s): burn 3/s + slow 25% every 0.5 s, no damage of their own. Into his standing Kimchi Jar, it **hides him in it** | 3–7 m in 0.28 s, cd 7 s |
 | Q | Broth Steam | Veil: unseen by enemies farther than 2.5 m (closer, they see a shimmer), move ×1.25, empowers the next Sear Claw for 3.5 s. A steam cloud marks where it starts | Instant, 2.2 s, cd 9 s |
 | Shift+Q | Pepper Ambush (EX) | The same veil; its ambush pinch deals 18 dmg + blind 2.5 s (they see 4 m) instead of 26 dmg + slow | 25 energy |
@@ -74,6 +74,9 @@ he hides in it gets 1 s on a stunned crab in brine.
 
 - The jar now only defends: it lost the roll's knockback, so his one shove is Pinch Toss. Whether the shell and the
   toss's stun make up for it is for people to say.
+- Tteokbokki is the one RMB that splashes (ADR 0062: no two RMBs share a shape; Pyra's Fireball is the single-target
+  burn). As an area hit it carries less than a single one (14 + 12 burn a target, under the budget's 30), and it flies
+  slower than a mage's shot (36 m/s). Does the splash make a wall worth aiming at, and is 2 m too wide? Unverified.
 - Balance: bots play him among the weakest kits. No number moves before people have played him
   ([`OPEN_QUESTIONS.md`](../OPEN_QUESTIONS.md) "How to read a bot batch").
 

@@ -26,7 +26,10 @@ Every arena is a slab of stone with a wall round it, the orb in the middle and s
   - **It is everyone's enemy.** What hurts, shoves or drags an enemy champion does it to the orb, whichever side does
     it: a barrel's blast, a crate sent flying, a burning zone or a firewall of either team, a burn (it keeps burning
     as a champion would; the orb has no other status), a whirl or a well that drags, a crease that folds it over, a
-    blow through a circle. What it is not: something that only answers a blow (a counter), springs on one who walks
+    blow through a circle; and what a button does once it has struck an enemy it does once it has struck the orb
+    (Aria jumps off it to a hurt friend, and from a friend to it when it is the nearest enemy; Tteokbokki bursts where it
+    hits it; a Moonpollen cloud gives it what it gives an enemy; the Long Quill nails it into a wall within reach behind
+    it; a blow that heals its dealer heals them off it; Axe Throw sends the Hound to pounce on it and bite it). What it is not: something that only answers a blow (a counter), springs on one who walks
     in (an ambush), or picks a champion by itself (a companion's own attack, a pounce); a line on the floor it would
     have to cross; the arena's own hazards.
   - **It rams.** Faster than 4 m/s, it hits the first enemy of whoever moved it: **10 damage and a 3 m knockback**

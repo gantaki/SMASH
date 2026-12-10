@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, ARENA_WALL, IMMATERIAL_PHASES, immaterialOf, immaterialTime, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_LIGHT, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_DESCRIPTION_MAX_LENGTH, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, ARENA_WALL, IMMATERIAL_PHASES, immaterialOf, immaterialTime, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_WEAK, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_DESCRIPTION_MAX_LENGTH, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type ProjectileAbility, type StatusId, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -708,8 +708,17 @@ describe("what works with R (links.ts)", () => {
 });
 
 describe("rules a description names", () => {
-  it("Moonshard's description gives light's share as the rule has it (rules.displacement, not Lune's own numbers)", () => {
-    expect(abilityById("lune.moonshard")?.description).toContain(`{${Math.round(rules.displacement.lightPerStack * 100)}%}`);
+  it("Moonshard's description gives light's meters as the rule has it (rules.displacement, not Lune's own numbers)", () => {
+    expect(abilityById("lune.moonshard")?.description).toContain(`{${rules.displacement.lightPerStack} m}`);
+  });
+  it("Ebb is weak on its own and strong from the third stack of light, as its description says", () => {
+    const ebb = abilityById("lune.ebb") as ProjectileAbility;
+    const k = ebb.onHit.knockback!.distance;
+    const lit = (stacks: number) => k + stacks * rules.displacement.lightPerStack;
+    expect(k).toBeLessThan(rules.impact.minShove);
+    expect(lit(2)).toBeLessThan(rules.impact.minShove);
+    expect(lit(3)).toBeGreaterThanOrEqual(rules.impact.minShove);
+    expect(ebb.description).toContain("with {3} or more");
   });
 });
 
@@ -884,8 +893,8 @@ describe("what is solid says what it is to a body thrown into it (Body, MECHANIC
     }
   });
 
-  it("only a strong shove makes an impact: the line is where a description stops saying {light}", () => {
-    expect(rules.impact.minShove).toBe(KNOCKBACK_LIGHT);
+  it("only a strong shove makes an impact: the line is where a description stops saying {weak}", () => {
+    expect(rules.impact.minShove).toBe(KNOCKBACK_WEAK);
     // What throws a body about the arena by rule is strong: the orb, a barrel, a bumper's bounce. (A flying crate
     // throws nobody: it bumps.)
     expect(rules.obstacles.crateHit.knockback).toBeUndefined();
@@ -933,15 +942,17 @@ describe("what is solid says what it is to a body thrown into it (Body, MECHANIC
 
 describe("ability descriptions (rich.ts)", () => {
   // A description may also name a rule its ability runs into: the default wall slam, a spiked companion.
-  // (The rules a description quotes: the slam's, the spikes', the share light adds to a shove.)
+  // (The rules a description quotes: the slam's, the spikes', what light adds to a shove; and the meters light adds,
+  // which a button that leaves light or is carried by it may say.)
   const shared = numbersIn([rules.slam, rules.spikes, rules.displacement]);
+  const sharedMetres = [rules.displacement.lightPerStack];
   for (const c of championList) {
     const own = numbersIn(c, new Set(shared));
     for (const a of Object.values(c.abilities).flatMap((b) => (b ? versions(b) : []))) {
       it(`${a.id}: marks its numbers, which are the champion's own, and fits the menu's four lines`, () => {
         const segments = parseRich(a.description);
         const subject = a.kind === "companionCommand" ? [a, c.companion] : a;
-        const has = abilityDistances(c, a);
+        const has = [...abilityDistances(c, a), ...sharedMetres];
         for (const s of segments) {
           // Every number goes in a {value}: that is what lets this test hold it to the data.
           if (s.kind === "text") expect(s.text, `${a.id}: a bare number in "${s.text}"`).not.toMatch(/\d/);
@@ -951,7 +962,7 @@ describe("ability descriptions (rich.ts)", () => {
           if (s.metres !== undefined) expect(has.some((d) => saysDistance(s.metres!, d)), `${a.id}: {${s.text}} is none of its distances (${has.join(", ")} m)`).toBe(true);
           else if (s.number !== null) expect(own.has(s.number), `${a.id}: {${s.text}} is none of ${c.name}'s numbers`).toBe(true);
           else {
-            // The one word a value may be: {light}, of a shove too weak to make an impact.
+            // The one word a value may be: {weak}, of a shove too weak to make an impact.
             expect(s.word, `${a.id}: {${s.text}} is neither a number, metres nor a word of SHOVE_WORDS`).toBeDefined();
             const [min, max] = SHOVE_WORDS[s.word!];
             expect(weakestShovesIn(subject).some((d) => d >= min && d < max), `${a.id}: {${s.text}}, and it has no shove of ${min}–${max} m`).toBe(true);
@@ -965,7 +976,7 @@ describe("ability descriptions (rich.ts)", () => {
         for (const w of NARRATIVE_WORDS) expect(plain, `${a.id}: "${w.source}" tells a story; say what happens`).not.toMatch(w);
         const shoves = knockbacksIn(subject);
         if (segments.some((s) => s.kind === "term" && s.text === "Knockback") && shoves.length) {
-          // A *Knockback* it names gives its metres, in the next value after it ({light} aside): how far it throws is
+          // A *Knockback* it names gives its metres, in the next value after it ({weak} aside): how far it throws is
           // what the player plans a wall slam by. An area's radius elsewhere in the text does not count.
           const said = segments.flatMap((s, i) => {
             if (s.kind !== "term" || s.text !== "Knockback") return [];
@@ -973,9 +984,9 @@ describe("ability descriptions (rich.ts)", () => {
             return next?.kind === "value" && next.metres !== undefined ? [next.metres] : [];
           });
           expect(said.some((m) => [...shoves, ...weakestShovesIn(subject)].some((d) => saysDistance(m, d))), `${a.id}: names its *Knockback* and does not say how far right after it (${shoves.join(", ")} m)`).toBe(true);
-          // And a shove too weak to make an impact (rules.impact.minShove) is said {light}: the button says it cannot slam.
-          if (!segments.some((s) => s.kind === "value" && s.word === "light"))
-            expect(Math.min(Infinity, ...weakestShovesIn(subject)), `${a.id}: a light shove, not said {light}`).toBeGreaterThanOrEqual(KNOCKBACK_LIGHT);
+          // And a shove too weak to make an impact (rules.impact.minShove) is said {weak}: the button says it cannot slam.
+          if (!segments.some((s) => s.kind === "value" && s.word === "weak"))
+            expect(Math.min(Infinity, ...weakestShovesIn(subject)), `${a.id}: a weak shove, not said {weak}`).toBeGreaterThanOrEqual(KNOCKBACK_WEAK);
         }
         // The name and the cost go in front of it in the same box (Menu.tsx).
         expect(richToPlain(a.description).length, a.id).toBeLessThanOrEqual(DESCRIPTION_MAX_LENGTH);

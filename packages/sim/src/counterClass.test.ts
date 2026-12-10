@@ -3,7 +3,7 @@
 // and a shot that only holds are answered, a ground strike passes under it and leaves it up. A stance that holds (a
 // bristle, a veil, an open maw) is ended by control that shuts abilities, never by a shove.
 import { describe, expect, it } from "vitest";
-import { getChampion, lune, rules, type AbilitySlot, type OnHit } from "@smash/content";
+import { feint, getChampion, rules, type AbilitySlot, type OnHit } from "@smash/content";
 import { TICK_DT, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -98,11 +98,11 @@ describe("a counter", () => {
     expect(hasStatus(l, "stun")).toBe(false);
   });
 
-  it("is broken through by a real shot that shoves (Lune's Ebb)", () => {
-    const { state, c, press, run } = scene("grakk", "lune");
+  it("is broken through by a real shot that shoves (Jana's Pincer)", () => {
+    const { state, c, press, run } = scene("grakk", "feint");
     const [g] = c as [ChampionUnit];
-    const ebb = lune.abilities.secondary!;
-    expect(ebb.kind === "projectile" && ebb.onHit.knockback).toBeTruthy();
+    const pincer = feint.abilities.secondary!;
+    expect(pincer.kind === "projectile" && pincer.onHit.knockback).toBeTruthy();
     setStatus(g, "counter", { time: 3, slot: "q" });
     press(1, "secondary", g.x, g.z);
     const ev = run(1.5);

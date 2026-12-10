@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { arena, boulder, testGround, pyra, grakk, hound, hush, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, dummy, type Ability, type AbilitySlot } from "@smash/content";
+import { arena, boulder, testGround, pyra, grakk, hound, hush, moon, cairn, rules, lune, feint, gochu, kimchiJar, hoglet, owl, quill, training, wisp, dummy, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   buildObstacles,
@@ -613,7 +613,7 @@ describe("slows", () => {
     const heavier = Math.min(0.95, axeSlow + 0.1);
     setStatus(s.b, "slow", { time: 1.5, amount: heavier });
     s.press(0, "secondary", 5, 0);
-    s.run(0.6);
+    s.run((axe.castTime ?? 0) + 2 / axe.speed + 0.05);
     expect(s.b.hp).toBeLessThan(s.b.maxHp);
     expect(statusOf(s.b, "slow")?.fading).toBe(false);
     expect(currentSlow(s.b)).toBe(heavier);
@@ -787,12 +787,13 @@ describe("energy and shoves", () => {
   });
 
   it("the same shove moves every champion the distance on the ability: there is no weight", () => {
-    const ebb = lune.abilities.secondary!;
-    if (ebb.kind !== "projectile" || !ebb.onHit.knockback) throw new Error("expected a shove shot");
-    const distance = ebb.onHit.knockback.distance;
+    // Jana's Pincer: a plain shove shot.
+    const pincer = feint.abilities.secondary!;
+    if (pincer.kind !== "projectile" || !pincer.onHit.knockback) throw new Error("expected a shove shot");
+    const distance = pincer.onHit.knockback.distance;
     // Out in the open: nothing to slam into.
     const shove = (target: "pyra" | "grakk" | "cairn") => {
-      const s = scene("lune", target);
+      const s = scene("feint", target);
       place(s.a, 5, 7);
       place(s.b, 5, 10);
       s.press(0, "secondary", 5, 10);
@@ -873,16 +874,16 @@ describe("melee and control", () => {
   });
 
   it("a shove into the arena wall is a slam: a stun and extra damage, the stun right after the slam", () => {
-    const ebb = lune.abilities.secondary!;
-    if (ebb.kind !== "projectile") throw new Error("expected a projectile");
-    const s = scene("lune", "pyra");
+    const pincer = feint.abilities.secondary!;
+    if (pincer.kind !== "projectile") throw new Error("expected a projectile");
+    const s = scene("feint", "pyra");
     const edge = arena.radius - arena.wallMargin;
     place(s.a, 0, edge - 4);
     place(s.b, 0, edge - 0.5);
     s.press(0, "secondary", 0, edge);
     const ev = s.run(0.8);
     expect(of(ev, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - ebb.onHit.damage - rules.slam.damage);
+    expect(s.b.hp).toBe(s.b.maxHp - pincer.onHit.damage - rules.slam.damage);
     // The slam comes right before the stun it causes: the client keys the wall-stun sound on that order.
     const at = ev.findIndex((e) => e.t === "slam");
     expect(ev[at + 1]).toMatchObject({ t: "status", unit: s.b.id, status: "stun", duration: rules.slam.stun });
@@ -1227,7 +1228,7 @@ describe("the arena stands", () => {
     const edge = arena.radius - arena.wallMargin;
     for (const angle of [0, 1.3, 2.9, 4.4]) {
       const at = (r: number) => ({ x: Math.sin(angle) * r, z: Math.cos(angle) * r });
-      const s = scene("lune", "pyra");
+      const s = scene("feint", "pyra");
       place(s.a, at(edge - 4.5).x, at(edge - 4.5).z);
       place(s.b, at(edge - 0.5).x, at(edge - 0.5).z);
       // Twice against the same stretch of wall: it does not give way.
@@ -2041,17 +2042,49 @@ describe("Lune", () => {
     s.inputs[0].holdPrimary = false;
   });
 
-  it("Ebb shoves the enemy along its flight and sends a crate in its way on", () => {
+  /** Ebb at a Grakk 8 m off with `stacks` of light on him, `source`'s (Lune's own by default). */
+  const ebbAt = (stacks: number, source?: number) => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 14);
     place(s.b, -4.5, 6);
+    if (stacks > 0) setStatus(s.b, "light", { time: 2, amount: stacks, source: source ?? s.a.id });
     s.press(0, "secondary", -4.5, 6);
     const ev = s.run(ebb.castTime! + 0.8);
     expect(of(ev, "projectileEnd").filter((e) => e.abilityId === ebb.id)[0]!.reason).toBe("hit");
-    expect(s.b.hp).toBe(s.b.maxHp - ebb.onHit.damage);
-    // Shoved away from her, by the distance on the ability.
-    expect(s.b.z).toBeCloseTo(6 - ebb.onHit.knockback!.distance, 1);
+    return { s, ev };
+  };
 
+  it("Ebb on its own: its damage and a weak nudge of its own distance", () => {
+    const { s } = ebbAt(0);
+    expect(s.b.hp).toBe(s.b.maxHp - ebb.onHit.damage);
+    expect(ebb.onHit.knockback!.distance).toBeLessThan(rules.impact.minShove);
+    expect(6 - s.b.z).toBeCloseTo(ebb.onHit.knockback!.distance, 1);
+  });
+
+  it("Ebb on a body made light: each stack adds its meters, the damage stays, and the light stays on", () => {
+    for (const stacks of [2, 3, 5]) {
+      const { s } = ebbAt(stacks);
+      expect(s.b.hp, `${stacks}`).toBe(s.b.maxHp - ebb.onHit.damage);
+      expect(6 - s.b.z, `${stacks}`).toBeCloseTo(ebb.onHit.knockback!.distance + stacks * rules.displacement.lightPerStack, 1);
+      expect(statusOf(s.b, "light")?.amount, `${stacks}`).toBe(stacks);
+    }
+  });
+
+  it("Ebb into the arena wall: on two stacks only stopped there, on three a slam", () => {
+    for (const [stacks, slams] of [[2, false], [3, true]] as const) {
+      const s = scene("lune", "grakk");
+      const edge = arena.radius - arena.wallMargin;
+      place(s.a, 0, edge - 8);
+      place(s.b, 0, edge - 0.8);
+      setStatus(s.b, "light", { time: 3, amount: stacks, source: s.a.id });
+      s.press(0, "secondary", 0, edge);
+      const ev = s.run(ebb.castTime! + 0.6);
+      expect(of(ev, "slam").some((e) => e.unit === s.b.id), `${stacks}`).toBe(slams);
+      expect(hasStatus(s.b, "stun"), `${stacks}`).toBe(slams);
+    }
+  });
+
+  it("Ebb sends a crate in its way on", () => {
     const c = scene("lune", "grakk");
     place(c.a, -4.5, 12);
     place(c.b, -4.5, 2);
@@ -2219,44 +2252,47 @@ describe("Lune", () => {
       const ev = s.run(0.4);
       expect(of(ev, "slam")).toHaveLength(0);
       expect(hasStatus(s.b, "stun")).toBe(false);
-      expect(6 - s.b.z).toBeCloseTo(3 * (1 + 2 * rules.displacement.lightPerStack), 1);
+      expect(6 - s.b.z).toBeCloseTo(3 + 2 * rules.displacement.lightPerStack, 1);
     });
   });
 
-  it("light from her shards carries any shove further, up to the cap", () => {
+  it("light from her shards adds its meters to any shove, and adrift multiplies them, up to the cap", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 6);
     setStatus(s.b, "light", { time: 3, amount: 3, source: s.a.id });
     knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a);
     s.run(0.3);
-    expect(6 - s.b.z).toBeCloseTo(2 * (1 + 3 * rules.displacement.lightPerStack), 1);
-    // With adrift on top, never past the cap.
+    expect(6 - s.b.z).toBeCloseTo(2 + 3 * rules.displacement.lightPerStack, 1);
+    // With adrift on top, the lit distance multiplied, never past the cap.
     const c = scene("lune", "grakk");
     place(c.b, -4.5, 6);
     setStatus(c.b, "light", { time: 3, amount: 3, source: c.a.id });
-    setStatus(c.b, "adrift", { time: 1, amount: 0.5 });
-    knock(ctxOf(c.state), c.b, 0, -1, 2, 0.2, c.a);
+    setStatus(c.b, "adrift", { time: 1, amount: 0.8 });
+    knock(ctxOf(c.state), c.b, 0, -1, 1, 0.2, c.a);
     c.run(0.3);
-    expect(6 - c.b.z).toBeCloseTo((2 * rules.displacement.cap), 1);
+    expect(6 - c.b.z).toBeCloseTo((1 + 3 * rules.displacement.lightPerStack) * rules.displacement.cap, 1);
   });
 
-  it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
+  it("flies: cannot be shoved, is not burned by a rift under her, and casts as ever", () => {
     // Her own Flight, on Space.
-    // Hystrix's Long Quill would throw her 3 m.
-    const s = scene("lune", "quill");
+    // Jana's Pincer would throw her 3 m.
+    const s = scene("lune", "feint");
     place(s.a, -4.5, 8);
     place(s.b, -4.5, 6);
     s.press(0, "mobility", -4.5, 6);
     s.run(0.05);
     s.press(1, "secondary", -4.5, 8);
-    s.run(0.7);
+    s.run(0.8);
     expect(s.a.forced).toBeNull();
     expect(s.a.z).toBeCloseTo(8);
     // Damage still lands: it is not a shield.
     expect(s.a.hp).toBeLessThan(s.a.maxHp);
+    // Still in the air, she shoots (the owner's call): Flight does not shut her buttons.
+    expect(hasStatus(s.a, "hover")).toBe(true);
     s.press(0, "primary", -4.5, 6);
-    expect(of(s.run(0.2), "castStart").filter((e) => e.unit === s.a.id)).toHaveLength(0);
+    expect(of(s.run(0.2), "castStart").filter((e) => e.unit === s.a.id)).toHaveLength(1);
+    expect(hasStatus(s.a, "hover")).toBe(true);
 
     const h = scene("lune", "grakk");
     place(h.a, -4.5, 8);
@@ -2557,7 +2593,7 @@ describe("Lune: Moonshard volley and light", () => {
     expect(s.a.burst).toBeNull();
   });
 
-  it("Ebb carries a light enemy further than a plain one", () => {
+  it("Ebb nudges a plain enemy and throws one she has made light", () => {
     const ebb = lune.abilities.secondary!;
     if (ebb.kind !== "projectile") throw new Error("expected a projectile");
     const thrown = (lit: boolean) => {
@@ -2567,7 +2603,8 @@ describe("Lune: Moonshard volley and light", () => {
       s.run((ebb.castTime ?? 0) + 0.7);
       return 7 - s.b.z;
     };
-    expect(thrown(true)).toBeGreaterThan(thrown(false) + 0.5);
+    expect(thrown(false)).toBeCloseTo(ebb.onHit.knockback!.distance, 1);
+    expect(thrown(true)).toBeGreaterThanOrEqual(rules.impact.minShove);
   });
 });
 
@@ -2834,9 +2871,9 @@ describe("training mode", () => {
   });
 
   it("the range's combat tuning scales damage and shoves", () => {
-    const ebb = lune.abilities.secondary!;
-    if (ebb.kind !== "projectile" || !ebb.onHit.knockback) throw new Error("expected a shove shot");
-    const s = scene("lune", "pyra");
+    const pincer = feint.abilities.secondary!;
+    if (pincer.kind !== "projectile" || !pincer.onHit.knockback) throw new Error("expected a shove shot");
+    const s = scene("feint", "pyra");
     Object.assign(s.state.tuning, { damage: 2, knockback: 1.5 });
     // Out in the open: nothing to slam into.
     place(s.a, 5, 7);
@@ -2844,12 +2881,12 @@ describe("training mode", () => {
     s.press(0, "secondary", 5, 10);
     const ev = s.run(1);
     expect(of(ev, "slam")).toHaveLength(0);
-    expect(s.b.hp).toBeCloseTo(s.b.maxHp - ebb.onHit.damage * 2, 6);
-    expect(Math.abs(s.b.z - 10 - (ebb.onHit.knockback.distance * 1.5))).toBeLessThan(0.15);
+    expect(s.b.hp).toBeCloseTo(s.b.maxHp - pincer.onHit.damage * 2, 6);
+    expect(Math.abs(s.b.z - 10 - (pincer.onHit.knockback.distance * 1.5))).toBeLessThan(0.15);
   });
 
   it("the range's slam stun tuning scales the stun of a slam", () => {
-    const s = scene("lune", "pyra");
+    const s = scene("feint", "pyra");
     s.state.tuning.slamStun = 0.5;
     const edge = arena.radius - arena.wallMargin;
     place(s.a, 0, edge - 4);
@@ -3171,7 +3208,7 @@ describe("damage reduction (status `guard`)", () => {
   });
 
   it("does not stop a shove", () => {
-    const s = scene("lune", "grakk");
+    const s = scene("feint", "grakk");
     place(s.a, -6, -4);
     place(s.b, -6, 0);
     setStatus(s.b, "guard", { time: 5, amount: 0.5 });
@@ -3214,17 +3251,27 @@ describe("Hystrix", () => {
     }
   });
 
-  it("Long Quill throws the enemy along its flight; into a wall it nails them there for a second", () => {
+  it("Long Quill moves nobody in the open; with a wall within its reach behind them it nails them to it", () => {
     const s = scene("quill", "grakk");
     place(s.a, -6, -4);
     place(s.b, -6, 2);
     s.press(0, "secondary", -6, 2);
     s.run(1);
     expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage);
-    expect(s.b.z).toBeCloseTo(2 + longQuill.onHit.knockback!.distance, 1);
+    expect(s.b.z).toBeCloseTo(2, 1);
     expect(hasStatus(s.b, "stun")).toBe(false);
 
-    // Into the concrete wall beside the middle.
+    // The concrete wall at x = 8 just past its reach behind them: still nothing.
+    const far = scene("quill", "grakk");
+    const pin = longQuill.onHit.pin!;
+    const face = 8 - 0.35;
+    place(far.a, 0, 2);
+    place(far.b, face - far.b.radius - pin.reach - 0.3, 2);
+    far.press(0, "secondary", 8, 2);
+    expect(of(far.run(0.9), "slam")).toHaveLength(0);
+    expect(hasStatus(far.b, "stun")).toBe(false);
+
+    // Within it (1.95 m from the wall's face).
     const w = scene("quill", "grakk");
     place(w.a, 1, 2);
     place(w.b, 5, 2);
@@ -3232,7 +3279,9 @@ describe("Hystrix", () => {
     const ev = w.run(0.9);
     expect(of(ev, "slam").some((e) => e.unit === w.b.id)).toBe(true);
     // The quill it left in him is driven in by the slam.
-    expect(statusOf(w.b, "stun")?.total).toBeCloseTo(longQuill.onHit.knockback!.slamStun! + barbs.slamStun);
+    expect(statusOf(w.b, "stun")?.total).toBeCloseTo(longQuill.onHit.pin!.stun + barbs.slamStun);
+    // Driven to the wall's face.
+    expect(w.b.x).toBeCloseTo(face - w.b.radius, 1);
     expect(w.b.hp).toBe(w.b.maxHp - longQuill.onHit.damage - rules.slam.damage - barbs.slamDamage);
     expect(of(ev, "slam").find((e) => e.unit === w.b.id)?.stacks).toBe(1);
     expect(hasStatus(w.b, "quills")).toBe(false);
@@ -3273,7 +3322,7 @@ describe("Hystrix", () => {
     const full = hitWall(barbs.maxStacks - 1);
     expect(none.max - none.hp).toBe(longQuill.onHit.damage + rules.slam.damage + barbs.slamDamage);
     expect(full.max - full.hp).toBe(longQuill.onHit.damage + rules.slam.damage + barbs.maxStacks * barbs.slamDamage);
-    expect(full.stun).toBeCloseTo(longQuill.onHit.knockback!.slamStun! + barbs.maxStacks * barbs.slamStun);
+    expect(full.stun).toBeCloseTo(longQuill.onHit.pin!.stun + barbs.maxStacks * barbs.slamStun);
     expect(full.left).toBe(false);
   });
 

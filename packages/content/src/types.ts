@@ -92,8 +92,18 @@ export interface OnHit {
    * and Ruh Kaan: a support or a bruiser that lives off its own blows).
    */
   healsCaster?: number;
-  /** Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`). */
-  light?: { maxStacks: number; duration: number };
+  /**
+   * Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`):
+   * `stacks` of them (one if not given), before any shove of the same hit, which they then carry (Undertow's three).
+   */
+  light?: { maxStacks: number; duration: number; stacks?: number };
+  /**
+   * Nails the target to what is behind it instead of shoving it: with something solid within `reach` meters behind it
+   * along the blow, it is driven into it in `duration` seconds, a strong impact whatever the distance (a slam with
+   * `stun`, a bump into wood), as a throw is; with nothing there the hit only hurts. Neither light nor the floor
+   * changes it (Hystrix's Long Quill).
+   */
+  pin?: { reach: number; duration: number; stun: number };
   /**
    * Feeds a `doom` the same champion put on the target: its damage grows by `damage`, at most `times` times a doom
    * (a candle that is fed burns down to a bigger burst). Nothing on a target without one.
@@ -161,6 +171,12 @@ export interface ProjectileSpec {
    * the shot it split from was.
    */
   kindled?: { radius?: number; onHit: OnHit };
+  /**
+   * Bursts where it stops on something it hits, an enemy or anything solid (an obstacle, the arena wall; not at the end
+   * of its range): every other enemy within `radius` of that point takes its `onHit` too, as a blast (no shove, no
+   * pull). An area shot, so it carries less than a single one (Gochu's Tteokbokki, ADR 0062).
+   */
+  splash?: { radius: number };
 }
 
 /**
@@ -456,6 +472,13 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    * there, instead of flying on through: a shot for a friend is a shot not fired at the enemy (Trill's Note).
    */
   stopsOnAlly?: boolean;
+  /**
+   * Where it lands it jumps once to a champion of the other side within `radius` of the one it reached (Trill's Aria,
+   * Battlerite's Blood Kunai): off an enemy champion to the most hurt allied champion, its caster too, who gets what
+   * the shot gives allies (`allyHeal`, `throughAlly`); off an ally (with `stopsOnAlly`) to the nearest enemy champion,
+   * who takes `onHit`. No one within it: no jump.
+   */
+  jump?: { radius: number };
 }
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
@@ -489,15 +512,18 @@ export interface GroundAoeAbility extends AbilityCommon {
   allies?: {
     heal: number;
     status?: readonly StatusSpec[];
-    /** It also feeds the caster's lantern if the lantern hangs inside when it goes off (as Mothdust through it does). */
-    feedsCompanion?: boolean;
     /**
-     * Not all at once: it hangs as a cloud for `duration` seconds from when it goes off, and as it goes off and then
-     * every `interval`, every allied champion inside heals `heal` (a tick); whoever steps out heals no more. `status`
-     * and the lantern's feed come once, as it goes off.
+     * It also feeds the caster's lantern if the lantern hangs inside when it goes off: as this many Mothdust through it
+     * would (CompanionDef lantern's `feed`, each up to its most).
      */
-    over?: { duration: number; interval: number };
+    feedsCompanion?: number;
   };
+  /**
+   * It hangs as a cloud for `duration` seconds from when it goes off (Phalena's Moonpollen): whoever comes into it in
+   * that time gets what it gave those inside as it went off, once each: an allied champion `allies` (its caster too),
+   * an enemy `onHit`. What they got stays with them when they step out.
+   */
+  cloud?: { duration: number };
 }
 
 export interface ConeAbility extends AbilityCommon {
@@ -1994,9 +2020,10 @@ export interface MatchRules {
    * What a body thrown into something does to it, slam or bump: `structureDamage` to what can be broken (a crate, a
    * wooden barrier, a raised wall, a companion lying as cover), and a crate is sent off at `crateImpulse` m/s.
    * `minShove`: only a strong shove makes an impact. A shove of fewer meters than this, as its ability gives it
-   * (after a `falloff`; before light, adrift and the floor), is a weak one: what it runs into only stops it. No slam,
-   * no bump, no bounce, and the thing takes nothing; nor does it interrupt a wind-up or a volley. It is where the word `light` ends in a description
-   * (KNOCKBACK_LIGHT), so a player reads off the button whether its shove can slam. What carries or throws a body (a
+   * (after a `falloff`), with the metres the target's light adds (rules.displacement; before adrift and the floor), is
+   * a weak one: what it runs into only stops it. No slam, no bump, no bounce, and the thing takes nothing; nor does it
+   * interrupt a wind-up or a volley. It is where the word `weak` ends in a description
+   * (KNOCKBACK_WEAK), so a player reads off the button whether its shove can slam. What carries or throws a body (a
    * charge's carry, a throw over the thrower, a throw to the wall) is always strong.
    */
   impact: { structureDamage: number; crateImpulse: number; minShove: number };
@@ -2007,11 +2034,11 @@ export interface MatchRules {
    */
   counter: { castTime: number; minDuration: number; maxDuration: number };
   /**
-   * How much further than its distance forced movement carries a unit: every stack of `light` (OnHit.light) adds
-   * `lightPerStack` of the distance, and what changes `displacement` (`adrift`) multiplies on top; together never more
-   * than `cap` times the distance. It applies to shoves, tugs and drags, not to a charge that carries.
+   * How much further than its distance forced movement carries a unit. Every stack of `light` (OnHit.light) adds
+   * `lightPerStack` meters to a shove or a tug (and counts toward `impact.minShove`), and makes a drag `dragPerStack`
+   * faster; what changes `displacement` (`adrift`) multiplies on top, never more than `cap` times. Not a charge that carries.
    */
-  displacement: { lightPerStack: number; cap: number };
+  displacement: { lightPerStack: number; dragPerStack: number; cap: number };
   /** Area effects reach a target's centre within their radius plus this fraction of the target's radius. */
   areaBodyFactor: number;
   projectile: {

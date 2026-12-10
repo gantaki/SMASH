@@ -450,9 +450,9 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Pyra | Shift + Space | **Flash Fire** | The Blink lands in a blast: 6 damage and a 3 m knockback within 2.5 m |
 | Grakk | Shift + RMB | **Hooked Axe** | The axe also drags whoever it hits 3 m toward him |
 | Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
-| Lune | Shift + RMB | **Undertow** | The Ebb pulls the target 3 m back toward her instead of pushing |
+| Lune | Shift + RMB | **Undertow** | A wider Ebb that leaves three stacks of light before it lands: always a strong throw |
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
-| Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back is answered with a Long Quill (14 damage, 3 m knockback), at most once per 0.6 s |
+| Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back is answered with a Long Quill (14 damage, nailing to a wall within 2 m), at most once per 0.6 s |
 | Tala | Shift + LMB | **Fanfire** | The whole drum at once, 6° apart, as one blast: 8 damage, knockback 4.5 m point-blank down to 1.5 m at 8.5 m |
 | Phalena | Shift + LMB | **Swarm** | Five dusts at once, 8° apart; an ally they pass heals 6, once |
 | Jana | Shift + Q | **Double Bluff** | The Fake Out's hit also leaves a cloud that blinds enemies within 3 m for 2 s |
@@ -516,7 +516,7 @@ defaults, not laws: break one only when the kit still has an escape, a defensive
 | Slot | Key | Role | Usual forms | Typical cooldown |
 |---|---|---|---|---|
 | primary | LMB | Basic attack: spammable, the main energy source | projectile, melee cone, ground smash | 0.2–0.7 s, after a 0.15–0.4 s wind-up |
-| secondary | RMB | **The signature skill**: what the kit is known for; often its shove | heavy projectile, shove shot, bash, raised wall | 4–8 s |
+| secondary | RMB | **The heavy hit** and the kit's signature: a landed shot wins a trade by its damage ("RMB is the heavy hit") | heavy projectile, a shot that carries a status, a shove or a pull, bash, raised wall | 4–6 s for a shot, up to 7 with a shove or a pull |
 | mobility | Space | Escape or repositioning | blink, leap, charge, scurry, roll, recoil | 5.5–9 s |
 | q | Q | **Defence**: the answer to the enemy's move | counter, shield with a shove, brace, veil, a stance that guards one side, a well that eats shots, a purge with a sprint | 9–10 s |
 | e | E | **Control**: holds, moves or shuts down the enemy ("E is control") | delayed area with a status, control shot, grab or shove, zone or wall that leaves a status | 7–10 s |
@@ -527,9 +527,39 @@ Why seven and not more: a kit whose buttons, and the thing on R, play off each o
 than a kit where two buttons do the same job; and the game is meant to be picked up from a link in fifteen seconds.
 
 **Where the knockback sits** is a choice, and every kit can move an enemy ([`MECHANICS.md`](MECHANICS.md) "Knockback and
-the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Ebb, Long Quill), on the defensive Q as a
+the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Pincer, Crease; Ebb's only once her light makes it strong; the Long Quill nails instead), on the defensive Q as a
 "get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
 R (Boulder, Ticker, Anchor) or on the EX (Flash Fire, Fanfire).
+
+### RMB is the heavy hit
+
+An RMB shot is the kit's heavy hit ([ADR 0062](adr/0062-rmb-is-the-heavy-hit.md)): landed, it wins a trade by its damage
+alone, at least two basic hits' worth, whatever else it does. What makes it the kit's signature (a shove, a pull, the
+thing on R, a status) stays and is paid for out of its damage and its cooldown. Battlerite's RMBs are read in
+[`BATTLERITE_REFERENCE.md`](BATTLERITE_REFERENCE.md) §8; its timings in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §3.
+
+**The budget**, by what the shot carries besides its damage (health is 170–240):
+
+| It carries | Damage | Wind-up | Move while winding up | Cooldown |
+|---|---|---|---|---|
+| Nothing (it may pierce) | 24–30 | 0.8–1.0 s | ×0–0.2 | 5–6 s |
+| A status: a burn, a slow, a doom, a mark | 18–24 | 0.6–0.8 s | ×0.2–0.3 | 4–6 s |
+| A strong shove (2.25 m and up) | 16–20 | 0.65–0.8 s | ×0.3 or less | 6–7 s |
+| A pull | 14–18 | 0.6–0.7 s | ×0.3 | 6–7 s |
+
+- **Range 12–14 m**, about 1.25× the kit's basic shot (Battlerite's ratio); **speed 38–48 m/s** (48 is the cap the wall
+  test holds, `BATTLERITE_FEEL.md` §4).
+- **A shot that combos runs faster**: an RMB that only pays off on a status already on the target, or that its basic
+  attacks make ready sooner (Cleave's cut off Axe Throw), may sit on 3–4 s.
+- **No two RMBs share a shape.** A strong shove stays on an RMB where the kit is built on it (Senba's gates, Jana's
+  Double); elsewhere it is earned, by a status already on the target or a wall behind it (Battlerite's Storm Mace), or
+  sits on another button. Two EX versions are not the same change ("the same shot, pulling").
+- **Outside the budget**: an RMB that is not a shot (Krom's wall, Atrax's Dragline) and a support's heal, which keep
+  4–8 s and are judged on their own.
+
+Every RMB shot is on it (December 2026), each page giving its numbers and where it leaves the table and why
+(Gochu's Tteokbokki deals less because it splashes every enemy within 2 m; Hystrix's Long Quill is short, a nail for
+his close range; Tala's Longshot reaches 17 m from a standing wind-up). Krom's wall, Atrax's Dragline and the two supports' heals stay outside it.
 
 ### Descriptions
 
@@ -541,8 +571,8 @@ as a referee would say it. How it is written, the word list and the Russian: [`W
   tag), a mechanic or another ability or companion is a `*term*`. `content.test.ts` checks every value against the
   champion's data, so a balance change that forgets its description fails the tests.
 - **A distance is a value in metres**, `{8 m}`, held to the ability's own distances (exactly or to the half metre). A
-  description that names its *Knockback* gives how far it throws; a shove under 2.25 m says `{light}` before it (it
-  cannot slam).
+  description that names its *Knockback* gives how far it throws; a shove under 2.25 m says `{weak}` before it (it
+  cannot slam, unless Lune's light carries it past the line).
 - **It fits four lines** of the menu's ability panel (`DESCRIPTION_MAX_LENGTH`), so the menu does not jump between
   abilities. The same text is the card over a hovered slot in a fight and the kit sheet on Tab: written once, for both.
 - **Lead with what the player does and what it does to the enemy**, then the conditions (a wall, the thing on R, the
@@ -687,8 +717,9 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
 - **Give the kit a way to move an enemy** and decide what it combines with: a wall (the slam), something R leaves lying,
   a rift, the zone, a delayed area ([`MECHANICS.md`](MECHANICS.md) "Knockback and the slam"). A knockback with nothing to
   push into is a wasted button, so the kit should also have a way to get the enemy near a wall, or to bring one.
-- **Decide whether a shove is strong or light, and say it.** A shove of 2.25 m or more slams into what is hard and bumps
-  into wood; a shorter one is only stopped there, and its description says `{light}`. Light is for a shove that makes
+- **Decide whether a shove is strong or weak, and say it.** A shove of 2.25 m or more slams into what is hard and bumps
+  into wood; a shorter one is only stopped there, and its description says `{weak}` (Lune's light adds 0.5 m a stack
+  and can make it strong: that is what her short shoves are built on). Weak is for a shove that makes
   room and nothing else (a peel on a short cooldown, a nudge on a basic attack, a blow that only answers being struck);
   strong is for the one the kit's wall play is built on, and it is paid for like one: a wind-up, a cooldown, a telegraph.
   Pick the job first, then a distance well inside its band, never just over or under the line. A shove with a `falloff`
@@ -731,7 +762,8 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
   whatever a support gives "allies" it gives itself too (a heal, a shield, a haste on landing). As in Battlerite, a
   support can win a duel: a heal on itself, blows of its own, control and its ultimate. Supports lean different ways
   (heals, shields, control, a fighter's blows, a tank's body), each with its one heal. A heal is a skill shot to be
-  landed, mostly on LMB or RMB and often a small circle on charges (`uses`); a shield or a buff on one friend needs no
+  landed, mostly on LMB or RMB, each support's of its own shape (Moonpollen's cloud a friend touches, Aria's chord
+  that jumps, the Tongue); a shield or a buff on one friend needs no
   aim: it goes at once on the ally nearest the cursor, or on the caster when nobody is nearer (`BuffAbility.target`).
 - **Every basic attack gives the kit something to do between cooldowns.** If it is weak by design, it sets up the rest of
   the kit, so the player is never only waiting.

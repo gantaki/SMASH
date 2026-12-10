@@ -13,7 +13,7 @@ Throw, the Leap) and one shove, Shield Bash. High health.
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Cleave | A chop straight ahead, a narrow wedge. Every chop that lands takes 0.5 s off Axe Throw's cooldown | Wind-up 0.3 s (move ×0.8), 3 m, ±25°, 12 dmg, cd 0.4 s |
-| RMB | Axe Throw | Throws his axe. Points the Hound, if it is out, at whoever it hits | Wind-up 0.45 s (move ×0.4), 34 m/s, 11 m, hitbox 0.45 m, 12 dmg + fading slow 60% over 1.5 s, cd 7 s |
+| RMB | Axe Throw | His heavy hit: throws his axe. Points the Hound, if it is out, at whoever it hits | Wind-up 0.65 s (move ×0.3), 38 m/s, 13 m, hitbox 0.45 m, 22 dmg + fading slow 60% over 1.5 s, cd 5 s |
 | Shift+RMB | Hooked Axe (EX) | The same throw, and the target is dragged toward him, no further than up against him | 25 energy. 12 dmg, the slow, pull 3 m |
 | Space | Leap | An arc jump with its landing marker shown; *Immaterial* in the air but for take-off and landing. The landing hits around him | Up to 8 m in 0.55 s. Landing r 2.4 m: 12 dmg + slow 40% for 1.5 s. cd 8 s |
 | Q | Counter | A stance. The next direct hit is blocked: the attacker is punished and the Hound goes for it. Nothing is empowered | Raised in 0.1 s, then 1 s, rooted (every counter). Attacker within 8 m: 12 dmg + stun 0.75 s. cd 9.5 s |
@@ -24,7 +24,9 @@ Throw, the Leap) and one shove, Shield Bash. High health.
 ## How it plays
 
 - **Staying on a foe is how he throws again.** Each Cleave that lands brings the axe 0.5 s sooner (as Battlerite's
-  Bakko does), so the 7 s Axe Throw comes back faster the longer he chops.
+  Bakko does), so the 5 s Axe Throw comes back faster the longer he chops: about every 3 s while every chop lands.
+  It is his heavy hit ([ADR 0062](../adr/0062-rmb-is-the-heavy-hit.md)): 22 damage, almost two chops, after a wind-up
+  long enough to be stepped out of.
 - **The chop is narrow** (±25°): it rewards aim and costs him in human play more than against bots, which aim it almost
   perfectly.
 - **The Hound holds the enemy where his narrow blows land.** A pinned enemy cannot step out of the Cleave's wedge or

@@ -251,8 +251,9 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    */
   quills: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, description: "Stacks. The next slam or bump from the same champion drives them in: more damage and a longer stun for each.", label: "quill", color: "#e455c8", rank: 2 },
   /**
-   * OnHit.light: `amount` stacks of moonlight from `source`'s hits. Every stack carries anybody's shove, tug or drag
-   * rules.displacement.lightPerStack (a share of its distance) further (packages/sim/src/status.ts displacementFactor). Not for
+   * OnHit.light: `amount` stacks of moonlight from `source`'s hits. Every stack carries anybody's shove or tug
+   * rules.displacement.lightPerStack meters further, which counts toward a strong shove, and a drag dragPerStack faster
+   * (packages/sim/src/status.ts lightReach, dragFactor). Not for
    * companions. Its stacks are drawn by Lune's shards, an orb circling the target for each (render/vfx/lune/Moonshard.ts).
    */
   light: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, mote: "head", description: "Stacks. Each one makes every shove, pull or drag carry it further.", label: "light", color: "#e9e4ff", rank: 2 },
@@ -294,8 +295,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   counter: { category: "stance", stacking: "replace", blocks: {}, description: "The next direct hit is negated and punished. A directed shove breaks it.", label: "counter", color: "#4fe3c1", rank: 3 },
   /** VeilAbility: unseen by enemies beyond the ability's revealRange. Moves at its moveMultiplier. */
   veil: { category: "stance", stacking: "replace", blocks: {}, breaksOnControl: true, description: "Unseen by enemies from afar. Control that shuts abilities ends it.", label: "hidden", color: "#ffd0de", rank: 2 },
-  /** HoverAbility: off the ground (no knockback, pull or fall) and cannot cast. Moves at its moveMultiplier. */
-  hover: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, description: "Off the ground: no knockback or pull takes hold. Can't attack or cast.", label: "float", color: "#b9a4ff", rank: 2 },
+  /** HoverAbility: off the ground (no knockback, pull or fall); attacks and casts as ever (the owner's call). Moves at its moveMultiplier. */
+  hover: { category: "stance", stacking: "replace", blocks: {}, description: "Off the ground: no knockback or pull takes hold. Still attacks and casts.", label: "float", color: "#b9a4ff", rank: 2 },
   /**
    * BristleAbility: direct hits that come from inside the ability's arc (around the facing) take its `reduction` less
    * off and are answered with a volley. Cannot attack or cast; walks at the ability's moveMultiplier, turns slowly.

@@ -16,7 +16,7 @@ The simplest kit in the roster on purpose: three rules, almost all from kinds th
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Gaff | Melee thrust (`cone`), a chain. Every 4th thrust in a row hooks (`combo`): 16 dmg + fading slow 50% over 1 s + a pull to 1.5 m in front of him (0.2 s). Misses count; 2.5 s without a thrust started starts the chain over | Wind-up 0.35 s (move ×0.7), 4 m, ±22°, 13 dmg, cd 0.4 s |
-| RMB | Harpoon | Projectile, hook: 10 dmg + fading slow 60% over 1.3 s + pull to 1.5 m in front of him (0.3 s). Yanks a crate to his feet and pulls the orb. Into his Anchor lying as cover: the swing (rule 2, below). A catch dragged into the Anchor is slammed into it (rule 3, `pull.slamsIntoCompanion`) | Wind-up 0.5 s (move ×0.3), 26 m/s, 10 m, r 0.45 m, cd 7 s |
+| RMB | Harpoon | Projectile, hook: 16 dmg + fading slow 60% over 1.3 s + pull to 1.5 m in front of him (0.3 s). Yanks a crate to his feet and pulls the orb. Into his Anchor lying as cover: the swing (rule 2, below). A catch dragged into the Anchor is slammed into it (rule 3, `pull.slamsIntoCompanion`) | Wind-up 0.65 s (move ×0.3), 30 m/s, 12 m, r 0.45 m, cd 7 s |
 | Shift+RMB | Keelhaul (EX) | The same harpoon, but the catch is thrown over him to land 4 m behind him (`knockback.over`, 0.4 s); what is on the way ends it as any shove. A crate or the orb is swung past his side to rest as far behind him. Into his Anchor: the full circle | 25 energy |
 | Space | Belly Slide | Scurry, held (`held`): he slides the way the cursor gave at the press for as long as Space is held. Shoves aside what is on its way (`shoves`): an enemy 2 m off its line with no damage (a light shove: it slams nobody), the orb the same, a crate sent sideways. Anything else solid stops him | 3–8 m at 13.3 m/s, recovery 0.3 s, cd 7 s |
 | Q | Blubber | Instant, on himself: `guard` 50% for 2 s and `regen` 4/s for 3 s. Stops no shove, no pull and no control | cd 10 s |
@@ -25,13 +25,15 @@ The simplest kit in the roster on purpose: three rules, almost all from kinds th
 | X | Heave-Ho | Grabs the nearest movable enemy champion in a cone, spins it overhead 0.9 s (he is `unstoppable`, walks at ×0.4), then throws it 8 m along his aim at the release (0.35 s): 24 dmg, and what it hits ends the throw as any shove. A miss costs the energy | 100 energy, wind-up 0.4 s (move ×0), 3.5 m, ±40° |
 
 The Harpoon and Keelhaul are below the shot-speed floor of
-[`BATTLERITE_FEEL.md`](../BATTLERITE_FEEL.md) §4 on purpose (the owner's pick), and so is Tangle.
+[`BATTLERITE_FEEL.md`](../BATTLERITE_FEEL.md) §4 on purpose (the owner's pick), and so is Tangle. The Harpoon is a pull on
+the RMB budget ([ADR 0062](../adr/0062-rmb-is-the-heavy-hit.md)) at 16 damage, under two Gaff thrusts (26): a melee
+kit's pull is paid in what follows it, the catch slowed at his feet in the Gaff's reach.
 
 ## The swing (rule 2)
 
 The Harpoon into his own Anchor lying as cover (`throughCompanion: fling`):
 
-- **The latch.** The line holds the Anchor for 0.7 s. He can start nothing else and walks at ×0.4.
+- **The latch.** The line holds the Anchor for 0.3 s. He can start nothing else and walks at ×0.4.
 - **The swing.** Then he swings it round himself toward the cursor's direction at that moment, the shorter way, half
   a circle at most (Keelhaul: the full circle, the cursor's side choosing the way), at 30 m/s. He stays busy (×0.4), it
   goes round him where he walks, and he turns with it.

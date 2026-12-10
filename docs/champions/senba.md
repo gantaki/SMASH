@@ -17,7 +17,7 @@ arm's length: one shove, no blast around her, 185 health.
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Paper Dart | Projectile. Through a gate it flies on from the other ring; its range keeps counting | Wind-up 0.25 s (move ×0.1), 30 m/s, 11 m, r 0.4 m, 10 dmg, cd 0.4 s |
-| RMB | Crease | A wide wave that shoves along its flight (a wall slam as any shove). Through a gate both the wave and whoever it threw pass and fly on | Wind-up 0.55 s (move ×0.3), 36 m/s, 12 m, r 0.6 m, 12 dmg + knockback 3.5 m, cd 7 s |
+| RMB | Crease | A wide wave that shoves along its flight (a wall slam as any shove). Through a gate both the wave and whoever it threw pass and fly on | Wind-up 0.7 s (move ×0.3), 40 m/s, 13 m, r 0.6 m, 18 dmg + knockback 3.5 m, cd 6.5 s |
 | Space | Slip | Blink, *Immaterial* from the press, through the wind-up, and 0.3 s after she arrives (starting another ability ends that at once). With the Crane out within 14 m she folds to it instead, landing beside its gate on the cursor's side | Wind-up 0.3 s (move ×0.8), up to 7 m, cd 7.5 s; frames 0.3 s + 0.3 s |
 | Q | Pleat | Gravity well: a fold in the air in front of her swallows enemy shots that enter it. It stops no melee blow, and gives her nothing against one (no shield) | Instant, 2 m ahead, r 2 m, 2 s; cd 9.5 s |
 | Shift+Q | Return to Sender (EX) | The same, and when it closes the shots it swallowed fly back out the way they came, as hers, with a fresh range from where each went in. A fan comes back as single shots | 25 energy |

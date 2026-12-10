@@ -124,7 +124,7 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
           </li>
           <li>
             {t(
-              "Knocked back into something hard (stone, concrete, the arena wall, a raised wall or a companion lying as cover), a fighter is slammed: stunned for {{stun}} s and hurt for {{damage}}, more only where a kit is built on it (Hystrix's quills and Long Quill). Wood gives: knocked into a barrier or a crate, a fighter is not stunned, only slowed for a moment and hurt for {{bump}}. A light shove does neither: it is only stopped there, and it does not interrupt a wind-up. Where you stand relative to the walls matters as much as your health.",
+              "Knocked back into something hard (stone, concrete, the arena wall, a raised wall or a companion lying as cover), a fighter is slammed: stunned for {{stun}} s and hurt for {{damage}}, more only where a kit is built on it (Hystrix's quills and Long Quill). Wood gives: knocked into a barrier or a crate, a fighter is not stunned, only slowed for a moment and hurt for {{bump}}. A weak shove does neither: it is only stopped there, and it does not interrupt a wind-up. Where you stand relative to the walls matters as much as your health.",
               { stun: rules.slam.stun, damage: rules.slam.damage, bump: rules.bump.damage },
             )}
           </li>

@@ -45,17 +45,20 @@ export const gochu: Champion = {
       kind: "projectile",
       id: "gochu.tteokbokki",
       name: "Spicy Tteokbokki",
-      description: "Throws a scalding tteokbokki ({11 m}): {12 damage} and [burn] for {3 s} ({4 damage} a second).",
+      description: "Throws a scalding tteokbokki ({12.5 m}). Where it hits an enemy or a wall, all enemies within {2 m}: {14 damage} and [burn] for {3 s} ({4 damage} a second).",
       icon: "tteok",
-      // A slower, rarer throw that roots him in place while he winds it up (the owner's call): the burn is what it
-      // leaves, not the hit.
-      cooldown: 7,
-      castTime: 0.5,
-      castMoveMultiplier: 0.1,
-      speed: 28,
-      range: 11,
+      // The heavy hit (ADR 0062), and the one RMB that splashes (the owner's call): it bursts where it stops on an
+      // enemy or a wall, so a group or a body against cover all burn. An area hit carries less than a single one: 14 and
+      // the burn (26 a target) under the status row's 30. Slower than a mage's shot (36 m/s, not 38–48): he is melee,
+      // and his ranged hit is not to be better than Pyra's.
+      cooldown: 6,
+      castTime: 0.6,
+      castMoveMultiplier: 0.2,
+      speed: 36,
+      range: 12.5,
       radius: 0.4,
-      onHit: { damage: 12, status: [{ id: "burn", duration: 3, amount: 4 }] },
+      onHit: { damage: 14, status: [{ id: "burn", duration: 3, amount: 4 }] },
+      splash: { radius: 2 },
       throughCompanion: { kind: "spill" },
       visual: { core: "#fff0d6", glow: "#ff4f79", size: 0.28, heavy: true },
       cratePush: 4,

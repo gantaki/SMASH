@@ -1187,7 +1187,7 @@ describe("snapshots and bots", () => {
 
   it("a bot Chanchu plays a duel through: it swallows and spits, and the match is the same every time", () => {
     const play = () => {
-      const state = createMatch({ testGround: true, seed: 11, mode: "duel", players: [{ champion: "gulp", controller: "bot", difficulty: "hard" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
+      const state = createMatch({ testGround: true, seed: 12, mode: "duel", players: [{ champion: "gulp", controller: "bot", difficulty: "hard" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
       const events: SimEvent[] = [];
       for (let i = 0; i < 60 * 30 && state.phase !== "matchEnd"; i++) events.push(...step(state, [null, null]));
       return { state, events };

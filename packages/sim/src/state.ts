@@ -468,6 +468,11 @@ export interface CompanionUnit extends UnitBase {
   attackTimer: number;
   /** Unit id of the engage target, or -1. */
   target: number;
+  /**
+   * Sent at the orb by its owner's blow (OnHit.sendsCompanion): it goes for the orb, everyone's enemy, pounces on it and
+   * bites it, in place of a `target`.
+   */
+  atOrb: boolean;
   slideTime: number;
   slideDir: number;
   riftTick: number;
@@ -609,6 +614,8 @@ export interface Projectile {
   /** What crossing its owner's firewall makes of it (ProjectileSpec.kindled), or null; `kindled`: it has crossed one. */
   kindle: { radius?: number; onHit: OnHit } | null;
   kindled: boolean;
+  /** The radius it bursts in where it stops on something it hits (ProjectileSpec.splash); 0: it does not. */
+  splash: number;
   /**
    * What the shot puts on an allied champion it passes through (ProjectileSpec.throughAlly), or null: it ignores
    * allies. `helped`: the allies it (or, for a volley that shares its targets, any shot of the volley) has already
@@ -637,6 +644,8 @@ export interface Projectile {
   allyHeal: number;
   /** It ends on the first allied champion it gives something to, instead of flying on (ProjectileAbility.stopsOnAlly). */
   stopsOnAlly: boolean;
+  /** Meters it jumps to a champion of the other side where it lands (ProjectileAbility.jump); 0: none. */
+  jump: number;
   /**
    * A shot only allies catch (EncoreAbility), or null: the slot it was thrown from (never given back, and the one
    * whose cooldown is cut when there was nothing to give back) and that shorter cooldown. `enemyCooldown`: it hits
@@ -667,6 +676,8 @@ export interface GroundEffect {
   leaveZone: ZoneSpec | null;
   /** What it gives its own side's champions inside when it goes off, the caster included (GroundAoeAbility.allies), or null. */
   allies: GroundAoeAbility["allies"] | null;
+  /** Seconds it hangs as a cloud once it has gone off (GroundAoeAbility.cloud), or 0. */
+  cloud: number;
   abilityId: string;
 }
 
@@ -758,23 +769,23 @@ export interface Deflector {
 }
 
 /**
- * A cloud that heals over time (GroundAoeAbility.allies.over): it hangs `time` seconds more, and `left` times more,
- * every `interval` (`next`: seconds to the next), every allied champion inside, its caster included, heals `heal`.
- * One who has stepped out heals no more. It started healing as it settled.
+ * A cloud left where a ground effect went off (GroundAoeAbility.cloud): it hangs `time` seconds more (of `duration`),
+ * and whoever comes into it gets what the effect gave those inside as it went off, once each: an allied champion
+ * `allies`, an enemy `onHit` (the orb too). `touched`: the ids of those it has given it to (those inside as it went off
+ * too), -1 for the orb.
  */
-export interface HealCloud {
+export interface Cloud {
   id: number;
   owner: number;
   team: Team;
   x: number;
   z: number;
   radius: number;
-  heal: number;
-  interval: number;
-  next: number;
-  left: number;
   time: number;
   duration: number;
+  onHit: OnHit;
+  allies: GroundAoeAbility["allies"] | null;
+  touched: number[];
   abilityId: string;
 }
 
@@ -1054,7 +1065,7 @@ export interface MatchState {
   wells: GravityWell[];
   firewalls: Firewall[];
   deflectors: Deflector[];
-  healClouds: HealCloud[];
+  clouds: Cloud[];
   gusts: Gust[];
   /** Gate pairs held by companions (the `gate` command), and creases waiting to fold over (FoldOverAbility). */
   gates: Gate[];
@@ -1210,6 +1221,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     tz: p.z,
     attackTimer: 0,
     target: -1,
+    atOrb: false,
     slideTime: 0,
     slideDir: 1,
     riftTick: 0,
@@ -1344,7 +1356,7 @@ export function createMatch(config: MatchConfig): MatchState {
     wells: [],
     firewalls: [],
     deflectors: [],
-    healClouds: [],
+    clouds: [],
     gusts: [],
     gates: [],
     folds: [],
@@ -1404,7 +1416,7 @@ export function startRound(state: MatchState): void {
   state.wells = [];
   state.firewalls = [];
   state.deflectors = [];
-  state.healClouds = [];
+  state.clouds = [];
   state.gusts = [];
   state.gates = [];
   state.folds = [];

@@ -7,7 +7,7 @@
 //                  Its tone comes from its unit: "… damage" is damage, "… s" is a time, "… health" is healing.
 //   {8 m}          a distance, in metres ("8 м" in Russian): content.test.ts checks that the ability has that distance
 //                  (a reach, a radius, a shove), or one that rounds to it to the half metre.
-//   {light}        the one word a value may be: a shove too weak to make an impact (SHOVE_WORDS).
+//   {weak}         the one word a value may be: a shove too short to make an impact on its own (SHOVE_WORDS).
 //   [stun]         a status, by its id in statuses.ts: drawn as the tag the unit gets over its health bar.
 //   *Knockback*    a term: a mechanic, another ability or a companion named in the text.
 
@@ -16,21 +16,23 @@ import { STATUSES, type StatusId } from "./statuses.ts";
 export type RichTone = "damage" | "time" | "heal" | "value";
 
 /**
- * The words a value may be instead of a number. Only one is left: `{light}`, said of a *Knockback* of fewer metres than
- * KNOCKBACK_LIGHT, which makes no impact on what it runs into (a light shove cannot slam) and interrupts no wind-up, volley or channel. Every other distance is said
+ * The words a value may be instead of a number. Only one is left: `{weak}`, said of a *Knockback* of fewer metres than
+ * KNOCKBACK_WEAK, which makes no impact on what it runs into (a weak shove cannot slam, unless Lune's light carries it
+ * past that line: rules.displacement) and interrupts no wind-up, volley or channel. Not `light`, which is her status.
+ * Every other distance is said
  * in metres (docs/WRITING.md "Distances"), each word standing for the band of metres it may be said of.
  */
 export const SHOVE_WORDS = {
-  light: [0.5, 2.25],
+  weak: [0.5, 2.25],
 } as const satisfies Record<string, readonly [min: number, max: number]>;
 
 export type ShoveWord = keyof typeof SHOVE_WORDS;
 
 /**
- * A shove of fewer metres than this is a light one: a description that names its *Knockback* says `{light}`, and it
+ * A shove of fewer metres than this is a weak one: a description that names its *Knockback* says `{weak}`, and it
  * makes no impact on what it runs into (rules.impact.minShove is this number: content.test.ts).
  */
-export const KNOCKBACK_LIGHT = SHOVE_WORDS.light[1];
+export const KNOCKBACK_WEAK = SHOVE_WORDS.weak[1];
 
 /** The units a distance is said in: metres, in English and in the client's translations ("8 м"). */
 const METRES = /^(\d+(?:[.,]\d+)?) (m|м)$/;

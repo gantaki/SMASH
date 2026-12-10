@@ -136,8 +136,16 @@ export type SimEvent =
   | { t: "companionCover"; unit: number; x: number; z: number; duration: number }
   /** A companion lying as cover was knocked on by its owner and rolls again, along (dx, dz). */
   | { t: "companionPush"; unit: number; x: number; z: number; dx: number; dz: number }
-  /** A heal cloud's tick: allied champions inside healed (GroundAoeAbility.allies.over). */
-  | { t: "healCloudTick"; id: number; x: number; z: number; radius: number; abilityId: string }
+  /**
+   * Champion or companion `unit` came into cloud `id` (GroundAoeAbility.cloud), at (x, z) of `radius`, and got what it
+   * gives: an ally (`ally`) its gift for allies, an enemy its on-hit; -1 is the orb, which takes what an enemy does.
+   */
+  /**
+   * A shot that jumps (ProjectileAbility.jump) went on from champion `from`, where it landed, to champion `to` of the
+   * other side: an ally (`ally`) healed, or an enemy struck. -1 is the orb, everyone's enemy (it is jumped off and to).
+   */
+  | { t: "shotJump"; from: number; to: number; ally: boolean; abilityId: string }
+  | { t: "cloudTouch"; id: number; unit: number; ally: boolean; x: number; z: number; radius: number; abilityId: string }
   /** A puff of dust where a champion blinked from, or landed (BlinkAbility.departure). */
   | { t: "puff"; unit: number; x: number; z: number; radius: number; abilityId: string; landing?: boolean }
   /** A lantern began to hang and shine where it was sent (the `lantern` command). */
@@ -151,6 +159,7 @@ export type SimEvent =
   /** A companion opened a gravity well. */
   | { t: "companionWell"; unit: number; x: number; z: number; radius: number; duration: number }
   | { t: "companionCommand"; unit: number; x: number; z: number }
+  /** A companion struck `target` (-1: the orb, everyone's enemy) at (x, z); `heavy`: a pounce or a fling, not a bite. */
   | { t: "companionAttack"; unit: number; target: number; heavy: boolean; x: number; z: number }
   | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill" | "stamp" | "ring" | "fling"; unit: number; x: number; z: number }
   /** A line on its owner's companion (CompanionInteraction `fling`): hooked, swung at the end of the latch, or let go of. */
@@ -175,6 +184,7 @@ export type SimEvent =
   /** A jar was thrown over its owner (ConeAbility.tossesCompanion) along (dx, dz). */
   | { t: "companionToss"; unit: number; x: number; z: number; dx: number; dz: number }
   /** A hunting companion was sent at a unit (OnHit.sendsCompanion, CounterAbility.sendsCompanion). */
+  /** A blow sent its champion's hunter at `target` (-1: the orb), seen at (x, z) (OnHit.sendsCompanion). */
   | { t: "companionSic"; unit: number; target: number; x: number; z: number }
   /** A fault line's shock (FaultLineAbility): from (x0, z0) to (x1, z1). */
   | { t: "faultLine"; unit: number; x0: number; z0: number; x1: number; z1: number; abilityId: string }

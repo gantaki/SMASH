@@ -13,7 +13,7 @@ import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { allyNearCursor, championById, champions, chargeShareOf, companionOf, effigyAbilityOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
-import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { applyStatus, blocked, clearStatuses, dragFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 import { breakJar, climbOut, inJar } from "./jar.ts";
 
@@ -50,6 +50,7 @@ function leave(ctx: Ctx, c: CompanionUnit): void {
   c.inside = -1;
   c.forced = null;
   c.target = -1;
+  c.atOrb = false;
   c.vx = c.vz = 0;
   ctx.events.push({ t: "companionLeave", unit: c.id, x: c.x, z: c.z });
 }
@@ -98,6 +99,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   // A split double just summoned: the owner splits in two where it stands.
   if (cmd.kind === "double" && cmd.split && summoned) return splitRun(ctx, c, owner, aim, cmd.split);
   c.target = -1;
+  // A command of its own: no longer after the orb it was sent at (sicCompanion).
+  c.atOrb = false;
   // A new command may pin, and be sent at somebody, again.
   c.pinned = false;
   c.sent = false;
@@ -279,17 +282,22 @@ export function spillCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
  * (without a second pin in the same command). Once a command: it does not keep the Hound out on and on. Returns
  * whether it went.
  */
-export function sicCompanion(ctx: Ctx, owner: ChampionUnit, target: Unit): boolean {
+export function sicCompanion(ctx: Ctx, owner: ChampionUnit, target: Unit | "orb"): boolean {
   const c = companionOf(ctx.state, owner);
   const def = c ? companionDef(ctx.state, c) : undefined;
-  if (!c || c.dead || c.sent || !def || def.command.kind !== "pounce" || c.forced || target.dead || target.team === owner.team) return false;
+  if (!c || c.dead || c.sent || !def || def.command.kind !== "pounce" || c.forced) return false;
+  // The orb is everyone's enemy: the blow sends it at the orb as at an enemy champion.
+  const orb = target === "orb";
+  if (orb ? !ctx.state.orb.alive : target.dead || target.team === owner.team) return false;
+  const at = orb ? ctx.state.orb : target;
   c.sent = true;
   c.mode = "go";
   c.target = -1;
-  c.tx = target.x;
-  c.tz = target.z;
-  c.modeTime = (Math.hypot(target.x - c.x, target.z - c.z) / def.commandSpeed) * GO_PATIENCE + 1;
-  ctx.events.push({ t: "companionSic", unit: c.id, target: target.id, x: target.x, z: target.z });
+  c.atOrb = orb;
+  c.tx = at.x;
+  c.tz = at.z;
+  c.modeTime = (Math.hypot(at.x - c.x, at.z - c.z) / def.commandSpeed) * GO_PATIENCE + 1;
+  ctx.events.push({ t: "companionSic", unit: c.id, target: orb ? -1 : target.id, x: at.x, z: at.z });
   return true;
 }
 
@@ -995,7 +1003,7 @@ function well(ctx: Ctx, c: CompanionUnit, def: CompanionDef, owner: ChampionUnit
     const d = Math.hypot(dx, dz);
     if (d >= cmd.radius || d <= WELL_STOP) continue;
     // A light or adrift body drifts in faster (rules.displacement).
-    const move = Math.min(d - WELL_STOP, cmd.unitPull * displacementFactor(e) * ctx.dt);
+    const move = Math.min(d - WELL_STOP, cmd.unitPull * dragFactor(e) * ctx.dt);
     e.x += (dx / d) * move;
     e.z += (dz / d) * move;
   }
@@ -1100,6 +1108,22 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       const cmd = def.command;
       c.modeTime -= dt;
       if (c.modeTime <= 0) return leave(ctx, c);
+      if (cmd.kind === "pounce" && fight && c.atOrb) {
+        // Sent at the orb: it goes where the orb is now, and pounces on it at a touch.
+        const orb = state.orb;
+        if (!orb.alive) return leave(ctx, c);
+        gx = c.tx = orb.x;
+        gz = c.tz = orb.z;
+        if (Math.hypot(orb.x - c.x, orb.z - c.z) < c.radius + orb.radius + rules.companion.pounceTouchPad) {
+          applyOnHit(ctx, "orb", pounceOnHit(c, cmd.onHit), c, c.x, c.z, { directed: true });
+          c.face = Math.atan2(orb.x - c.x, orb.z - c.z);
+          ctx.events.push({ t: "companionAttack", unit: c.id, target: -1, heavy: true, x: orb.x, z: orb.z });
+          c.mode = "engage";
+          c.modeTime = cmd.engageTime;
+          c.attackTimer = def.attack.kind === "melee" ? def.attack.interval : 0;
+        }
+        break;
+      }
       if (cmd.kind === "pounce" && fight) {
         // (What passes for a champion, a double, is pounced on as one.)
         const t = enemies.find((e) => seemsChampion(state, e) && !isImmaterial(e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
@@ -1212,9 +1236,23 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       break;
     }
     case "engage": {
-      target = c.target >= 0 ? unitById(state, c.target) : undefined;
       c.modeTime -= dt;
       const leash = def.attack.kind === "melee" ? def.attack.leash : Infinity;
+      if (c.atOrb) {
+        // On the orb (sent at it): it bites the orb as it would an enemy.
+        const orb = state.orb;
+        if (!orb.alive || c.modeTime <= 0 || Math.hypot(c.x - owner.x, c.z - owner.z) > leash) return leave(ctx, c);
+        gx = orb.x;
+        gz = orb.z;
+        speed = def.moveSpeed * rules.companion.engageSpeedFactor;
+        if (fight && def.attack.kind === "melee" && c.attackTimer <= 0 && !blocked(c, "basic") && Math.hypot(orb.x - c.x, orb.z - c.z) < c.radius + orb.radius + rules.companion.bitePad) {
+          hurt(ctx, "orb", def.attack.damage, c, { from: { x: c.x, z: c.z } });
+          ctx.events.push({ t: "companionAttack", unit: c.id, target: -1, heavy: false, x: orb.x, z: orb.z });
+          c.attackTimer = def.attack.interval;
+        }
+        break;
+      }
+      target = c.target >= 0 ? unitById(state, c.target) : undefined;
       if (!target || target.dead || c.modeTime <= 0 || Math.hypot(c.x - owner.x, c.z - owner.z) > leash) return leave(ctx, c);
       gx = target.x;
       gz = target.z;

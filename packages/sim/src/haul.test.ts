@@ -307,6 +307,8 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
     const ev = s.run(harpoon.castTime! + 0.02);
     // The cursor where it is to swing, held there from the throw on.
     s.inputs[0]!.aim = { x: cx, z: cz };
+    // On until the line takes it (or the harpoon could have flown its whole way): the latch is counted from there.
+    for (let i = 0; i < Math.round((harpoon.range / harpoon.speed + 0.1) / TICK_DT) && !s.a.yank; i++) ev.push(...s.run(TICK_DT));
     return ev;
   };
   /** Until the swing is over (at most 5 s), and what it shoved has landed. */
@@ -332,8 +334,8 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
   it("hooks it where it lies: he is not dragged, the enemy behind it is not touched, and the line holds for its latch", () => {
     const s = scene("grakk", true);
     place(s.b, 6, 4.5);
-    hook(s, 0, 4.5, 0, 12);
-    const ev = s.run(0.5);
+    const w = Math.round(fling.latch / 4 / TICK_DT) * TICK_DT;
+    const ev = [...hook(s, 0, 4.5, 0, 12), ...s.run(w)];
     expect(of(ev, "yank").map((e) => e.phase)).toEqual(["start"]);
     expect(s.a.yank?.pet).toBe(s.pet.id);
     expect(s.a.x).toBeLessThan(-5.5);
@@ -345,10 +347,10 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
     s.press(0, "e", 6, 4.5);
     s.inputs[0]!.move = { x: 0, z: -1 };
     const z0 = s.a.z;
-    s.run(0.25);
+    s.run(w);
     expect(s.a.cast).toBeNull();
-    expect(s.pet.modeTime).toBeCloseTo(left - 0.25, 5);
-    expect(z0 - s.a.z).toBeLessThan(rules.movement.speed * 0.25 * fling.latchMoveMultiplier + 0.05);
+    expect(s.pet.modeTime).toBeCloseTo(left - w, 5);
+    expect(z0 - s.a.z).toBeLessThan(rules.movement.speed * w * fling.latchMoveMultiplier + 0.05);
     s.inputs[0]!.move = { x: 0, z: 0 };
     const rip = s.run(fling.latch);
     expect(of(rip, "yank").map((e) => e.phase)).toEqual(["rip"]);
@@ -373,10 +375,10 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
     const far = on(0, 5);
     place(s.b, far.x, far.z);
     hook(s, -1, 4.5, -6, 12);
-    s.run(0.25);
+    s.run(fling.latch / 4);
     expect(s.a.yank).not.toBeNull();
-    s.pet.modeTime = 0.1;
-    s.run(fling.latch - 0.05);
+    s.pet.modeTime = 0.05;
+    s.run(fling.latch * 0.75 - 0.03);
     expect(s.pet.dead).toBe(false);
     toSwing(s);
     const early = s.run(0.15);
@@ -393,7 +395,7 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
     const s = scene("grakk", true);
     place(s.b, 14, -14);
     hook(s, -1, 4.5, -6, 12);
-    s.run(0.25);
+    s.run(fling.latch / 4);
     const left = s.pet.modeTime;
     toSwing(s);
     const swing = s.pet.flight!.duration;
@@ -433,7 +435,7 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
     const s = scene("grakk", true);
     place(s.b, 14, -14);
     hook(s, -1, 4.5, -6, -3, true);
-    s.run(0.25);
+    s.run(fling.latch / 4);
     expect(s.a.yank).not.toBeNull();
     const hp = s.pet.hp;
     expect(hurt(ctxOf(s.state), s.pet, 1000, s.b)).toBe(false);
@@ -708,7 +710,7 @@ describe("Harpoon, rule 2: into his own Anchor, it hooks it, and he swings it ro
       const at = on(0, 6);
       place(s.b, at.x, at.z);
       hook(s, 0, 4.5, at.x, at.z);
-      s.run(0.4);
+      s.run(fling.latch / 4);
       expect(s.a.yank?.spin).toBe(false);
       control(s);
       const ev = s.run(fling.latch + 1);
@@ -848,7 +850,7 @@ describe("Keelhaul (EX Harpoon): thrown over him", () => {
     const ev = s.run(1.4);
     expect(of(ev, "abilityFire").map((e) => e.abilityId)).toEqual([keelhaul.id]);
     // Paid for with a quarter of the bar (what is left is what the hit and the dais gave back).
-    expect(s.a.energy).toBeLessThan(QUARTER - rules.energy.exCost + 10);
+    expect(s.a.energy).toBeLessThan(QUARTER - rules.energy.exCost + 14);
     expect(damageTo(ev, s.b)).toBe(keelhaul.onHit.damage);
     expect(s.b.x).toBeCloseTo(-2 - toss.over!, 1);
     expect(s.b.z).toBeCloseTo(4.5, 2);

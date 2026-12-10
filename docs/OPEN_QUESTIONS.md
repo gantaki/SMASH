@@ -50,6 +50,9 @@ on average, and 44% and 39% of them reach sudden death. The Forge it was run on 
 - **The bottom**: Rosmar 24% / 23%, Tenebra 28% / 26%, Chanchu 28% / 35%. The ranged kits without a shield or a heal
   of their own lose to the divers.
 
+It predates the RMB rework ([ADR 0062](adr/0062-rmb-is-the-heavy-hit.md)): every RMB shot has new numbers since, and
+none of the skews above can be read as standing.
+
 ## Open questions
 
 ### The match
@@ -57,7 +60,9 @@ on average, and 44% and 39% of them reach sudden death. The Forge it was run on 
 - **First to three.** A match is three to five rounds, each followed by the round's end and a countdown. Is that
   still "a few minutes from a link", and does a 0:2 start leave the third round worth playing?
 - **Round length.** A game about position needs rounds long enough for position to matter (30–60 s). If rounds are a
-  burst race once people dodge, raise health or lower damage across the board rather than adding a mechanic.
+  burst race once people dodge, raise health or lower damage across the board rather than adding a mechanic. The RMB
+  rework ([ADR 0062](adr/0062-rmb-is-the-heavy-hit.md)) roughly doubled an RMB's damage a second on purpose: the
+  playtest decides whether basic attacks give some back.
 - **Is the slam enough of a payoff** (0.6 s stun and 10 damage by default)? It decides nothing alone; it buys the
   follow-up. Levers if it is too little: the stun, the slam's damage, more spiked walls.
 - **Basic attacks do not slow.** Can melee still stay on a ranged foe, and can ranged still keep melee off? Is a 1 s
@@ -113,10 +118,12 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
 - **2v2**: a Colosseum or a Maelstrom catches two. Should allies' walls block allies?
 - **More companions per champion**: chosen before the match, or swapped mid-match?
 - **Supports that win a duel** (`GAME_DESIGN.md` §5, "A support heals"): Trill is rebuilt that way, and the last batch
-  predates it (it had him losing 98% to Atrax). Phalena is rebuilt as the healer (Moonpollen on charges, Vigil that
+  predates it (it had him losing 98% to Atrax). Phalena is rebuilt as the healer (Moonpollen's cloud, Vigil that
   ends in a sleep); Chanchu heals through his Tongue and his Tadpole's leftover bubble, his one shove still his one
   escape (he was at the bottom of the last batch).
-  Is a 12-health circle on two charges, inside the heal cap, enough for a support to outlast a diver?
+  Is Moonpollen (8 health and 16 of regen to each friend who touches the cloud, every 5.5 s, inside the heal cap) enough
+  for a support to outlast a diver, and is its 2.5 m blind on whoever walks in too strong (the lever: 2 m)? Aria heals
+  only off a hit or with a friend near the enemy: does Trill heal enough when his side spreads out?
 - **Time on the enemy's cooldowns** (Trill's Note and Ritardando): does a quarter second a note read at all, and is a
   three-second freeze from the ultimate too much on a kit that also hastes and heals?
 

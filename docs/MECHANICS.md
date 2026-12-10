@@ -42,7 +42,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `dash` | A charge after a wind-up. The first enemy touched takes `onHit` and is carried to the end and `carry.beyond` further: into something hard a slam, into wood a bump. `charge`: the key held sets the length ([ADR 0027](adr/0027-hold-to-charge.md)). | The path, as wide as the charger, growing with the hold | `minRange`, `maxRange`, `duration`, `carry`, `unstoppable`, `companionPush` | Ram, Landslide |
 | `brace` | Stands still taking nothing (no damage, no control; reads IMMUNE), then hits everyone in `radius`. Walking into it moves the walker. | The burst's area, filling | `duration`, `onHit` | Stoneskin |
 | `ring` | A ring of `segments` wall pieces round a point, each a raised wall. Inside it, slam damage is multiplied by `slamMultiplier` (1 on the Colosseum). | Where the ring will stand | `maxRange`, `radius`, `halfDepth`, `hp`, `duration` | Colosseum |
-| `hover` | Off the ground (status `hover`): no shove, pull or drag; passes over crates, wood and erupting rifts; cannot attack or cast. Tall walls, the orb and the arena wall still stop it. | None | `duration`, `moveMultiplier` | Flight |
+| `hover` | Off the ground (status `hover`): no shove, pull or drag; passes over crates, wood and erupting rifts; attacks and casts as ever. Tall walls, the orb and the arena wall still stop it. | None | `duration`, `moveMultiplier` | Flight |
 | `gravityWell` | A circle `distance` ahead: enemy shots that enter are swallowed. Moves nobody. `returns`: as it closes, each swallowed shot flies back the way it came, from where it went in, as the caster's, with a fresh range. | None (it opens at once) | `radius`, `duration` | Pleat, Return to Sender |
 | `scurry` | A fast ground dash that slips past champions. `trail`: zones left on the way. `shoves`: it shoves enemies and the orb aside instead, and sends crates off; neither stops it. `held`: the cursor gives the way, and it slides while the key is held. | None | `minRange`, `maxRange`, `duration`, `companionCarry` | Side Scuttle, Belly Slide |
 | `recoil` | A cone toward the aim, and the caster is thrown `distance` back along the ground: it stops at anything solid and slips past champions; with `arc`, through the air instead, as a leap flies, over anything, a tall wall included (no blow where it lands). A mobility: a root or a ground forbids it. `reloads`: the drum is full again. `kicksCompanion`: its mine in the cone is kicked on. | The cone and the way back | `duration`, `cone` | Kickback |
@@ -78,12 +78,14 @@ What a designer adds to a kind, rather than a kind of its own.
 | `magazine` | Fired from a drum of `rounds`. The last round puts the champion under `reload`; left alone for `idle` with rounds missing, it is topped up. The rounds left are shown to everyone. `damage`: a number per round, hotter as it empties. `unload` (with a fan): one press fires every round left. | Six-Shooter, Fanfire |
 | `pierce` | Goes through up to `count` units, crates and wood barriers, each taking `damageLoss` off the next hit. Stone, concrete, raised walls and the arena wall stop it. | Longshot |
 | `kindled` | What the shot becomes after crossing its owner's firewall. | Fire Bolt, Fireball |
+| `splash` | Bursts where it stops on an enemy or against anything solid (not at the end of its range): every other enemy within `radius` of that point takes its `onHit` too, as a blast (no shove, no pull). | Spicy Tteokbokki |
 | `hook` | With `OnHit.pull`: the first enemy hit is dragged to `stopDistance` in front of the caster; a crate is yanked to his feet, the orb pulled in. | Harpoon |
 | `throughCompanion` | What the shot does at its owner's companion: `split` (into shards), `spill`, `feed`, `stamp`, `ring`, `nudge`, `detonate`, `fling` (hooks it as cover and swings it round the caster), `pullCaster` (unused). | Fireball, Mothdust, Hex Candle, Note, Harpoon |
 | `throughAlly` | Passes through an allied champion and puts these statuses on it, once a shot. | none now (Mothdust's regen was) |
 | `allyCooldown` | Passes through an allied champion and moves its running cooldowns on RMB, Space, Q and E forward this many seconds. | Note |
 | `allyHeal` | Passes through an allied champion and heals it this much at once, once a shot (once a volley for a fan with `onePerTarget`). | Mothdust |
 | `stopsOnAlly` | With `allyCooldown` or `throughAlly`: the shot ends on the first allied champion it reaches instead of flying on. | Note |
+| `jump` | Where the shot lands it jumps once to a champion of the other side within `radius` of the one it reached (Battlerite's Blood Kunai): off an enemy champion to the most hurt allied champion, the caster too, who gets `allyHeal` and `throughAlly`; stopped on an ally (`stopsOnAlly`), to the nearest enemy champion, who takes `onHit`. The orb is an enemy to it both ways: jumped off, and jumped to when it is the nearest. Nobody within it: no jump (the `shotJump` event). | Aria |
 | `tongue` | Ends at the aim point with a line back to the mouth. An enemy takes its hit; a crate, its own companion or the ally nearest its tip (within `allyRadius`) is swallowed. Not while the mouth is full. `allyHeal`: the ally it swallows is healed this much at once. | Tongue |
 | `tether` | Sticks to the first thing it meets. Something tall: the caster is pulled to it and perches for up to `perch`. An enemy: its hit, and the caster is pulled to it. `landed`: statuses when that brings it down. | Dragline |
 | `companionEcho` | Its companion, if it lies as cover, fires a volley of its own from there at the same moment. | Quillburst |
@@ -92,22 +94,24 @@ What a designer adds to a kind, rather than a kind of its own.
 
 | Option | What it does | Example |
 |---|---|---|
-| `knockback` | A shove ("Knockback and the slam" below): `distance`, `duration`, `slamStun`, `slamDamage`, `toward` (a tug back toward the source), `falloff` (full up close, down to `min` far off), `over` (thrown through the source to land behind it, always strong). | Long Quill, Fanfire, Pinch Toss, Keelhaul |
+| `knockback` | A shove ("Knockback and the slam" below): `distance`, `duration`, `slamStun`, `slamDamage`, `toward` (a tug back toward the source), `falloff` (full up close, down to `min` far off), `over` (thrown through the source to land behind it, always strong). | Pincer, Fanfire, Pinch Toss, Keelhaul |
 | `pull` | Drags the target to `stopDistance` from the source. A pull does not slam, unless `slamsIntoCompanion`: a drag that runs into the puller's own companion lying as cover is a slam there. | Harpoon, Gaff's combo |
 | `prolongs` | A status the target already has runs longer, never past its first length. | Fire Bolt |
 | `cutsCooldown` | Off an enemy champion, the dealer waits less for one of its buttons. | Cleave |
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
-| `healsCaster` | Off an enemy champion, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
-| `barbs`, `light` | Stacks of `quills` or `light` on the target. | Hystrix's hits, Moonshard |
-| `sendsCompanion` | Points the champion's hunting companion at whoever it hits. | Axe Throw, Counter |
+| `healsCaster` | Off an enemy champion or the orb, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
+| `barbs`, `light` | Stacks of `quills` or `light` on the target (`light.stacks` of them at once, before the hit's shove). | Hystrix's hits, Moonshard, Undertow (three) |
+| `pin` | A nail in place of a shove: with something solid within `reach` behind the target along the blow, it is driven into it, a strong impact whatever the distance (a slam with `stun`, a bump into wood); with nothing there, only the damage. The orb with something solid within `reach` behind it is driven at it as a shove sends it (it has no stun). | Long Quill |
+| `sendsCompanion` | Points the champion's hunting companion at whoever it hits; at the orb, it pounces on it and bites it (`CompanionUnit.atOrb`). | Axe Throw, Counter |
 | `feedsDoom`, `fillsDoom`, `snuffsDoom` | Feed the same champion's doom, fill it at once, or set it off now. | Drip, Wax Seal, Melt's rise |
 
 **On any kind and on the kinds that reach allies:**
 
 | Option | What it does | Example |
 |---|---|---|
-| `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | Aria |
-| `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside. `over`: the heal is not at once: the circle hangs as a cloud for `duration`, and as it goes off and every `interval` after, whoever of its side is inside heals `heal`; whoever steps out heals no more (`MatchState.healClouds`). | Aria, Moonpollen (`over`) |
+| `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | — |
+| `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside, as that many Mothdust through it would. | Moonpollen |
+| `cloud` (`GroundAoeAbility`) | It hangs as a cloud for `duration` once it has gone off: whoever comes into it gets what it gave those inside, once each (an allied champion `allies`, an enemy `onHit`, the orb as an enemy), and keeps it when they step out (`MatchState.clouds`, the `cloudTouch` event). | Moonpollen |
 | `target` (`BuffAbility`) | No area: the buff goes at once on the allied champion nearest the cursor within `range`, or on the caster when nobody is nearer (`allyNearCursor` in `state.ts`, the same pick as Rosmar's ride). | Allegro |
 | `takeoff` (`LeapAbility`) | A blow round where the leap starts, before the champion leaves the ground: `radius`, `onHit`, `cratePush`. | Sforzando |
 | `ringsCompanion` (`LeapAbility`) | Landing within this many metres of its own standing companion rings it, as a `ring` shot does. | Flutter |
@@ -168,7 +172,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, zones, rifts, a bump |
 | `burn` | BURN (1) | debuff | most | `amount` damage a second in 0.5 s ticks; does not give a veil away. Champions only | Pyra's shots, Firewall and Wisp; Gochu's Tteokbokki, trail, Crab Ramen and Kimchi Jar; hot stone |
 | `revealed` | REVEAL (2) | debuff | longest | Seen through the fog and through a veil | the Hound |
-| `light` | LIGHT (2) | debuff | replace | Stacks (`OnHit.light`): each carries anybody's shove, tug or drag 10% further (`rules.displacement.lightPerStack`). Motes circle the head. Champions only | Moonshard |
+| `light` | LIGHT (2) | debuff | replace | Stacks (`OnHit.light`): each adds 0.5 m to anybody's shove or tug (`rules.displacement.lightPerStack`), which counts toward a strong shove, and makes a drag 10% faster (`dragPerStack`). Motes circle the head. Champions only | Moonshard |
 | `quills` | QUILL (2) | debuff | replace | Stacks (`OnHit.barbs`). The next slam or bump the same champion causes drives them all in: more damage and stun per stack, and they are spent. Champions only | every hit of Hystrix's |
 | `blind` | BLIND (3) | debuff | replace | Its own eyes see no further than `amount` metres; its team's other eyes see as ever | Flit, Pepper Ambush, Double Bluff |
 | `weaken` | WEAK (3) | debuff | strongest | Its direct hits take `amount` less off | Wingbeat |
@@ -186,7 +190,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `frenzy` | FRENZY (3) | buff | longest | Move speed × (1 + `amount`); no button of its own but the basic attack; keeps `empowered` on; sees every enemy champion through fog, grass and veil, while its own screen is a blood haze. Champions only | Frenzy |
 | `counter` | COUNTER (3) | stance | replace | The next direct hit is negated and punished; a directed shove breaks it (below) | Counter, Wax Seal, Backflip |
 | `veil` | HIDDEN (2) | stance | replace | Unseen beyond the ability's reveal range; ends on control that shuts abilities | Broth Steam, Pepper Ambush, Fake Out's step |
-| `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); no abilities or basic attack | Flight |
+| `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); attacks and casts as ever | Flight |
 | `bristle` | SPINES (3) | stance | replace | Direct hits from inside the arc take its `reduction` less off and are answered; no attack or cast; ends on control that shuts abilities | Bristle, Barbed Bristle |
 | `reload` | RELOAD (3) | stance | replace | The drum is empty and filling: no basic attack. Nothing ends it early but a recoil that `reloads`: no cleanse, no immunity | Six-Shooter, Fanfire |
 | `perch` | PERCH (2) | stance | replace | Up on top of what it clings to (beside the arena wall): cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do (the wall under it does not stop a shot headed for it). It is above the walls (`overWalls`): sees and is seen over them within reach. The basic attack's button drops it to the spot it came up from, a leap leaves from it any way | Dragline, Pounce onto a stake |
@@ -306,8 +310,9 @@ champion, into anything hard is a slam, a short stun and a follow-up. Wood gives
 weak shove is only stopped ([ADR 0029](adr/0029-wood-gives.md), [ADR 0041](adr/0041-solid-bodies-and-strong-shoves.md)).
 
 - **Strong and weak.** A shove of fewer than `rules.impact.minShove` metres (2.25) is weak: what it runs into only
-  stops it, takes nothing, and is not sent off. The line is the distance the ability gives (after a `falloff`), not
-  what light, adrift or the floor make of it. A description says a weak shove `{light}`. What carries or throws a body
+  stops it, takes nothing, and is not sent off. The line is the distance the ability gives (after a `falloff`) with
+  the meters the target's `light` adds, not what adrift or the floor make of it: Lune's 1 m Ebb is weak on its own and
+  strong on three stacks (2.5 m). A description says a weak shove `{weak}`. What carries or throws a body
   is always strong: a charge's carry, a throw over the thrower (`knockback.over`).
 - **Only a strong shove interrupts**: a wind-up, a volley and a channel. A weak one moves the body and all of them go on:
   a wind-up that runs out meanwhile goes off as soon as the shove is over. There are more shoves here than in Battlerite, and a
@@ -347,7 +352,9 @@ Rules that keep it fair:
   **whatever hurts a champion hurts the orb**: every ability with damage or a burn in its data is cast at the orb and
   has to hurt it, with its own list of exceptions (counters, an ambush, a companion that picks a champion, the
   Doubles' and mirrors' share of her shots). What reaches the orb some other way (a barrel, a crate, zones and
-  firewalls of either team, a whirl's and a well's drag, a fold, a stamp) is `orbAsEnemy.test.ts`.
+  firewalls of either team, a whirl's and a well's drag, a fold, a stamp) is `orbAsEnemy.test.ts`, and so is **whatever a
+  button does off an enemy it has struck, it does off the orb** (a jump, a splash, a cloud: its `FOLLOW_UPS`, a row for
+  each such field, played for every button that has it).
 - **Shoves are telegraphed** like every attack: a wind-up, a shape on the ground, a sound. `content.test.ts` holds it:
   a charge has a wind-up, a roll spins up first, and the only shove allowed without warning is a short one (3.5 m at
   most) on the defensive Q.

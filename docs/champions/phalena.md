@@ -6,16 +6,17 @@
 
 **Puts to sleep whoever presses, and keeps her ally on their feet.** The roster's healer, with sleep for control. As
 every support ([GAME_DESIGN.md §5](../GAME_DESIGN.md#character-design-guide), "A support heals"), she is an ally of her
-own. Her heals: dust through a friend, pollen she has to land and her friend has to stay in, the lantern's light,
+own. Her heals: dust through a friend, a pollen cloud her friend has only to touch, the lantern's light,
 Vigil. She uses the support's statuses (`sleep`, `regen`, `weaken`, `blind`) and adds no status of her own; no shield on
 a friend (that is Trill's).
 
 **The kit is played on the light.** The Lantern Moth hangs where she sends it and heals whoever stands in its light.
 Her dust passes through friends and through the lantern, and every Mothdust that passes through it makes the light
 stronger and patches the lantern up. So her basic attack is a poke at the enemy and fuel for the light at once, and
-where she stands decides which: in line with the lantern and the enemy, it is both. Moonpollen is the heal she has to
-land, on charges, and it heals over 2 s: on her ally, or under her own feet in a duel, and whoever is chased out of the
-cloud gets less.
+where she stands decides which: in line with the lantern and the enemy, it is both. Moonpollen is the heal she puts down
+for her friend to touch: a cloud that hangs 2.5 s, gives whoever of her side comes into it a heal and a regen they keep
+when they step out, and blinds whoever of the enemy's comes into it, so a diver who follows her friend in loses them:
+on her ally, under her own feet in a duel, or across the way a diver must come.
 
 Every heal of hers is held back by the heal cap (`GAME_DESIGN.md` "Resources"): a heal brings a champion back to at most
 the lowest health it has had this round plus 40. She wipes off a scratch whole and never a beating: she buys time for
@@ -27,7 +28,7 @@ her ally, not a second bar.
 |---|---|---|---|
 | LMB | Mothdust | Dust bolt that passes through her ally and the Lantern Moth. On an enemy champion she heals 2. Her ally heals 4 at once (`allyHeal`), every dust; the lantern is fed | Wind-up 0.4 s (move ×0.2), 30 m/s, 11 m, r 0.4. 8 dmg. cd 0.25 s (a shot every 0.65 s: about 12 dmg/s; about 6 health a second to an ally in her line). Lantern: +1/s light, +5 HP |
 | Shift+LMB | Swarm (EX) | Five dusts in a fan, each a Mothdust. An ally heals 6 once, however many dusts pass (one volley). Each dust through the lantern feeds it: a fan through it is a full light at once | 25 energy. Wind-up 0.35 s (move ×0.2), 5 dusts 8° apart, 8 dmg each |
-| RMB | Moonpollen | Circle at a point on **2 charges** (`uses`), a charge back every 8 s. It settles into a cloud that hangs 2 s (`allies.over`): allies inside, her included, heal 4 as it settles and every 0.5 s after (four ticks, 16 to whoever stays in it); whoever steps out heals no more. The lantern inside is fed once, as it settles (`allies.feedsCompanion`). Nothing for the enemy: it wakes no sleeper | Wind-up 0.3 s (move ×0.6), up to 10 m, r 2 m, settles 0.4 s after, hangs 2 s, 4 health a tick every 0.5 s |
+| RMB | Moonpollen | Circle at a point that settles into a cloud and hangs 2.5 s (`cloud`). Whoever comes into it, as it settles or while it hangs, gets it once and keeps it when they step out: an ally, her included, 8 health at once and `regen` 8/s for 2 s (24 in all); an enemy, companions too, `blind` 1.5 s (they see 4 m), no damage, so it wakes no sleeper. Over her hanging lantern as it settles, it feeds it as four Mothdust would (`allies.feedsCompanion` 4): the light at its full | Wind-up 0.45 s (move ×0.6), up to 10 m, r 2.5 m, settles 0.2 s after, hangs 2.5 s, cd 5.5 s |
 | Space | Flit | Blink, *Immaterial* as she fades out. A puff of dust where she was and another where she lands (`departure.atArrival`) blind the enemies in them | Wind-up 0.2 s (move ×0.8), recovery 0.15 s, up to 7 m. Each puff r 2.5 m: `blind` 2 s (they see 4 m). cd 7 s |
 | Q | Wingbeat | A wind round her for 1.5 s (`gust`, Battlerite's Gust without turning shots): it goes with her, and enemies inside are blown away from her, faster than they walk. Not a shove: no damage, no slam. Each enemy champion it first catches is weakened; she gets a shield. A hanging Lantern Moth inside is blown on along her aim; crates and the orb are blown off | Wind-up 0.15 s (move ×0.5), r 3 m, 1.5 s, 9 m/s. `weaken` 35% for 2.5 s, once. Self `shield` 25 for 2.5 s. Lantern blown 5 m. cd 9 s |
 | E | Lullaby | Delayed circle on the ground; enemies inside fall asleep, companions included. Any damage wakes them | Wind-up 0.25 s (move ×0.6), up to 10 m, r 2.4 m, delay 0.8 s. 0 dmg, `sleep` 2 s. cd 8 s |
@@ -56,10 +57,10 @@ her ally, not a second bar.
   enemy shoots on through it, since it turns no shots. It ends after 1.5 s: a melee champion who waits it out has her.
 - **Send the light.** Her ally retreats past her; Wingbeat with the lantern beside her blows it 5 m after them and
   keeps the chaser off her.
-- **Land the pollen, and keep the friend in it.** Two charges, 16 each to whoever stays the whole 2 s: on the ally the
-  enemy is chasing (led like a shot), under her own feet when she is the one dived, or where the lantern hangs to feed
-  it too. A friend who has to run out of it gets only the ticks so far: the enemy answers it by chasing them out. It
-  does nothing to the enemy, so it can go on a fight where an enemy sleeps without waking them.
+- **Put the pollen where the friend will touch it.** One cloud every 5.5 s, 24 health to whoever of her side touches it
+  in its 2.5 s, and theirs to keep: on the ally the enemy is chasing (led like a shot), under her own feet when she is
+  the one dived, or where the lantern hangs to fill its light. The diver who runs into it after them is blinded: in the
+  fog they lose whoever they chased. It deals nothing, so it can go on a fight where an enemy sleeps without waking them.
 - **Flit and vanish.** A melee champion on her: Flit 7 m, the puff blinds them to 4 m, and she is in the fog unless
   their ally or a companion keeps an eye on her. A second puff where she lands blinds whoever waits there (the ranged
   enemy she runs past, or one she flits onto to peel for her ally). Neither puff is a hit: no damage, and they do not
@@ -71,8 +72,7 @@ her ally, not a second bar.
 - **Low damage, on purpose.** About 12 dmg/s and no shove: her kills are made by her ally, or by her ally's slam after
   a sleep. In a duel her pressure is the lantern: an enemy who leaves it alive fights against 40 health more.
 
-How she is beaten: kill the lantern (40 HP, and its killer gets 20 energy); walk out of the filling circle; chase her
-ally out of the pollen; bait Wingbeat and wait out its 1.5 s, then dive; shoot through it; stun, silence or shove her out of Vigil, or walk out of it before it ends; pin her against a wall; out-damage the heal cap.
+How she is beaten: kill the lantern (40 HP, and its killer gets 20 energy); walk out of the filling circle; keep out of her pollen, or walk in knowing you are blind for 1.5 s; bait Wingbeat and wait out its 1.5 s, then dive; shoot through it; stun, silence or shove her out of Vigil, or walk out of it before it ends; pin her against a wall; out-damage the heal cap.
 
 ## Open
 

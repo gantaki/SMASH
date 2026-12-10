@@ -335,11 +335,22 @@ describe("a rewind and a swallow end what another kit's champion was in the midd
     place(g, -3, 4);
     const pet = companionOf(s.state, h)!;
     Object.assign(pet, { dead: false, respawn: 0, mode: "cover", modeTime: 6, x: 0, z: -1, tx: 0, tz: -1 });
+    const harpoon = haul.abilities.secondary!;
+    if (harpoon.kind !== "projectile" || harpoon.throughCompanion?.kind !== "fling") throw new Error("Rosmar's Harpoon changed shape");
+    // The tongue pressed so that it reaches him halfway through the latch: the harpoon's wind-up and its 5 m to the
+    // Anchor, less the tongue's wind-up and its 3 m to him.
+    const lead = harpoon.castTime! + 5 / harpoon.speed + harpoon.throughCompanion.latch / 2 - (tongue.castTime! + 3 / tongue.speed);
     s.press(2, "secondary", pet.x, pet.z);
-    s.run(haul.abilities.secondary!.castTime! + 0.25);
-    expect(h.yank?.pet).toBe(pet.id);
+    s.run(Math.round(lead / TICK_DT) * TICK_DT);
     s.press(0, "secondary", h.x, h.z);
-    const ev = s.run(tongue.castTime! + 1.2);
+    const ev: SimEvent[] = [];
+    let held = false;
+    for (let i = 0; i < Math.round((tongue.castTime! + 1.2) / TICK_DT); i++) {
+      ev.push(...s.run(TICK_DT));
+      if (h.inside !== g.id) held = h.yank?.pet === pet.id;
+    }
+    // Held on the line until the very tick he was taken in.
+    expect(held).toBe(true);
     expect(h.inside).toBe(g.id);
     expect(h.yank).toBeNull();
     expect(ev.some((e) => e.t === "companionFling")).toBe(false);

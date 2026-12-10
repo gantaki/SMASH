@@ -27,7 +27,7 @@ Overwind lasts longer the more rounds it is fed; the Kickback gives all six back
 |---|---|---|---|
 | LMB | Six-Shooter | A drum of 6, each round harder: **3, 4, 5, 6, 7, 8 dmg** (33 a drum). The sixth shot puts her under `reload` (no basic attack); 1.2 s without a shot refills it too. A full drum starts cold | Wind-up 0.04 s (move ×0.2), 36 m/s, 8.5 m, r 0.3 m, cd 0.1 s (a shot every 0.14 s), reload 1.2 s |
 | Shift+LMB | Fanfire (EX) | Every round left at once, 6° apart; one hit a target: 8 dmg + knockback 4.5 m within 2 m, falling to 1.5 m at 8.5 m. Empties the drum | 25 energy, wind-up 0.25 s (move ×0), its own cooldown 6 s (`exCooldown`) |
-| RMB | Longshot | Rifle shot, 28 dmg. **Pierces up to 2** enemies, crates or wood, 7 dmg less each; stone, concrete and raised walls stop it. Sets her Ticker off | Wind-up **0.9 s standing still** (move ×0), 48 m/s, 17 m, r 0.35 m, cd 7 s |
+| RMB | Longshot | Rifle shot, 28 dmg. **Pierces up to 2** enemies, crates or wood, 7 dmg less each; stone, concrete and raised walls stop it. Sets her Ticker off | Wind-up **0.9 s standing still** (move ×0), 48 m/s, 17 m, r 0.35 m, cd 6 s |
 | Space | Kickback | Recoil: cone ahead, 8 dmg + knockback 3 m; she **jumps back in an arc, over anything, a tall wall included**, *Immaterial* in the middle. **The drum is full again** | Wind-up 0.2 s (move ×0.6), cone 3.5 m ±35°, 7 m back through the air in 0.4 s, cd 8 s |
 | Q | Overwind | **Spends the rounds left**: a cleanse (control and debuffs), then haste 35% for 0.4 s a round (2.4 s on a full drum); the drum reloads | Instant, cd 8.9 s |
 | E | Wire Net | Projectile: 4 dmg + **root 1 s** on the first enemy hit (a companion too) | Wind-up 0.25 s (move ×0.1), 34 m/s, 9 m, r 0.35 m, cd 9.5 s |

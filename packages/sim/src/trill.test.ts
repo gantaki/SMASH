@@ -94,8 +94,8 @@ const tacet = trill.abilities.e!;
 const ritardando = trill.abilities.ultimate!;
 const presto = roundAllegro.ex!;
 const fork = tuningFork.command;
-if (note.kind !== "projectile" || aria.kind !== "groundAoe" || flutter.kind !== "leap" || sforzando.kind !== "leap" || allegro.kind !== "buff" || tacet.kind !== "projectile" || ritardando.kind !== "projectile" || presto.kind !== "buff" || fork.kind !== "fork") {
-  throw new Error("Trill's kit changed shape: these tests are written for a shot, a healing circle, a leap, a buff, a shot, a wave and a fork");
+if (note.kind !== "projectile" || aria.kind !== "projectile" || !aria.jump || flutter.kind !== "leap" || sforzando.kind !== "leap" || allegro.kind !== "buff" || tacet.kind !== "projectile" || ritardando.kind !== "projectile" || presto.kind !== "buff" || fork.kind !== "fork") {
+  throw new Error("Trill's kit changed shape: these tests are written for a shot, a chord that jumps, a leap, a buff, a shot, a wave and a fork");
 }
 const tempo = fork.aura.status.find((st) => st.id === "tempo")!;
 const lento = fermata.status.find((st) => st.id === "lento")!;
@@ -416,67 +416,147 @@ describe("Encore: a shot allies catch, and enemies take (shelved)", () => {
   });
 });
 
-describe("Aria: a heal on charges that has to be landed", () => {
-  it("heals him and the allies in its circle and gives them tempo; enemies inside take its blow and lento; nobody outside", () => {
+describe("Aria: a chord that strikes one side and jumps to the other", () => {
+  const tempoOf = aria.throughAlly!.find((st) => st.id === "tempo")!;
+  const lentoOf = aria.onHit.status!.find((st) => st.id === "lento")!;
+  /** From the press until a chord thrown `far` meters has landed. */
+  const flight = (far: number) => aria.castTime! + far / aria.speed + 0.1;
+
+  it("off an enemy: its blow and lento, then on to the most hurt friend within its jump, who heals and gets tempo", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
-    place(s.ally!, -5, 5.5);
-    place(s.b, -4.5, 3.8);
+    place(s.b, 0, 4.5);
+    place(s.ally!, 1, 2.5);
     const ctx = ctxOf(s.state);
-    hurt(ctx, s.a, 30, s.b);
+    hurt(ctx, s.a, 10, s.b);
     hurt(ctx, s.ally!, 30, s.b);
     const hpA = s.a.hp;
     const hpAlly = s.ally!.hp;
-    s.press(0, "secondary", -5.2, 4.6);
-    const ev = s.run(aria.castTime! + aria.delay + 0.1);
-    expect(of(ev, "groundBurst")).toHaveLength(1);
-    expect(s.a.hp).toBe(hpA + aria.allies!.heal);
-    expect(s.ally!.hp).toBe(hpAlly + aria.allies!.heal);
-    for (const u of [s.a, s.ally!]) expect(statusOf(u, "tempo")?.amount).toBe(aria.allies!.status!.find((st) => st.id === "tempo")!.amount);
+    s.press(0, "secondary", 0, 4.5);
+    const ev = s.run(flight(6));
     expect(damageTo(ev, s.b)).toBe(aria.onHit.damage);
-    expect(statusOf(s.b, "lento")?.amount).toBe(aria.onHit.status!.find((st) => st.id === "lento")!.amount);
-    expect(hasStatus(s.b, "tempo")).toBe(false);
-    expect(hasStatus(s.a, "lento")).toBe(false);
-    // The heal pays his bar as damage does.
-    expect(s.a.energy).toBeGreaterThan(rules.energy.start);
-
-    const away = scene("grakk", "pyra");
-    place(away.a, -6, 4.5);
-    place(away.ally!, -1, 4.5);
-    place(away.b, 6, -10);
-    hurt(ctxOf(away.state), away.ally!, 30, away.b);
-    const hp = away.ally!.hp;
-    away.press(0, "secondary", -6, 4.5);
-    away.run(aria.castTime! + aria.delay + 0.1);
-    expect(away.ally!.hp).toBe(hp);
-    expect(hasStatus(away.ally!, "tempo")).toBe(false);
+    expect(statusOf(s.b, "lento")?.amount).toBe(lentoOf.amount);
+    expect(of(ev, "shotJump")).toMatchObject([{ from: s.b.id, to: s.ally!.id, ally: true, abilityId: aria.id }]);
+    expect(s.ally!.hp).toBe(hpAlly + aria.allyHeal!);
+    expect(statusOf(s.ally!, "tempo")?.amount).toBe(tempoOf.amount);
+    // Further from the enemy than its jump, and less hurt: he gets nothing.
+    expect(s.a.hp).toBe(hpA);
+    expect(hasStatus(s.a, "tempo")).toBe(false);
   });
 
-  it("holds two charges: two in a row, a third waits for the first one back, and each comes back after its cooldown", () => {
+  it("a Double passes for a champion: struck, it jumps on as it would off her, so it tells nobody which is which", () => {
+    const s = scene("feint");
+    s.b.energy = rules.energy.max;
+    s.press(1, "companion", s.b.x, s.b.z + 2);
+    s.run(1);
+    const double = companionOf(s.state, s.b)!;
+    expect(double.dead).toBe(false);
+    place(s.b, 10, -8);
+    place(double, 0, 4.5);
+    place(s.a, -4, 4.5);
+    hurt(ctxOf(s.state), s.a, 30, s.b);
+    const hp = s.a.hp;
+    s.press(0, "secondary", 0, 4.5);
+    const ev = s.run(flight(4));
+    expect(of(ev, "shotJump")).toMatchObject([{ from: double.id, to: s.a.id, ally: true }]);
+    expect(s.a.hp).toBe(hp + aria.allyHeal!);
+  });
+
+  it("he is a friend of his own: the most hurt one within its jump, it comes back to him", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -3, 4.5);
+    place(s.b, 1, 4.5);
+    place(s.ally!, 2, 2.5);
+    const ctx = ctxOf(s.state);
+    hurt(ctx, s.a, 30, s.b);
+    hurt(ctx, s.ally!, 10, s.b);
+    const hpA = s.a.hp;
+    s.press(0, "secondary", 1, 4.5);
+    const ev = s.run(flight(4));
+    expect(of(ev, "shotJump")).toMatchObject([{ from: s.b.id, to: s.a.id, ally: true }]);
+    expect(s.a.hp).toBe(hpA + aria.allyHeal!);
+    expect(hasStatus(s.a, "tempo")).toBe(true);
+  });
+
+  it("stopped on a friend: they heal and get tempo, and it jumps on to the nearest enemy within its jump", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.ally!, -2, 4.5);
+    place(s.b, -2, 2);
+    hurt(ctxOf(s.state), s.ally!, 30, s.b);
+    const hpAlly = s.ally!.hp;
+    s.press(0, "secondary", 3, 4.5);
+    const ev = s.run(flight(4));
+    expect(s.ally!.hp).toBe(hpAlly + aria.allyHeal!);
+    expect(statusOf(s.ally!, "tempo")?.amount).toBe(tempoOf.amount);
+    expect(of(ev, "shotJump")).toMatchObject([{ from: s.ally!.id, to: s.b.id, ally: false }]);
+    expect(damageTo(ev, s.b)).toBe(aria.onHit.damage);
+    expect(statusOf(s.b, "lento")?.amount).toBe(lentoOf.amount);
+  });
+
+  it("with no one of the other side within its jump, it does only what it does where it lands", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.ally!, -2, 4.5);
+    place(s.b, -2, 4.5 - aria.jump!.radius - 1.5);
+    hurt(ctxOf(s.state), s.ally!, 30, s.b);
+    s.press(0, "secondary", 3, 4.5);
+    const ev = s.run(flight(4));
+    expect(of(ev, "shotJump")).toHaveLength(0);
+    expect(damageTo(ev, s.b)).toBe(0);
+
+    // Off an enemy with every friend, him too, beyond its jump.
+    const lone = scene("grakk", "pyra");
+    place(lone.a, -8, 4.5);
+    place(lone.b, 0, 4.5);
+    place(lone.ally!, 0, 4.5 - aria.jump!.radius - 1.5);
+    hurt(ctxOf(lone.state), lone.ally!, 30, lone.b);
+    const hp = lone.ally!.hp;
+    lone.press(0, "secondary", 0, 4.5);
+    const hit = lone.run(flight(8));
+    expect(damageTo(hit, lone.b)).toBe(aria.onHit.damage);
+    expect(of(hit, "shotJump")).toHaveLength(0);
+    expect(lone.ally!.hp).toBe(hp);
+  });
+
+  it("the orb is an enemy to it both ways: jumped off to a hurt friend, and jumped to from a friend when it is the nearest", () => {
+    const s = scene("grakk", "pyra");
+    Object.assign(s.state.orb, { alive: true, x: 0, z: 4.5, vx: 0, vz: 0, hp: 1e6, maxHp: 1e6, nextAt: 1e9 });
+    place(s.a, -6, 4.5);
+    place(s.ally!, 1, 2.5);
+    place(s.b, 6, -10);
+    hurt(ctxOf(s.state), s.ally!, 30, s.b);
+    const hpAlly = s.ally!.hp;
+    s.press(0, "secondary", 0, 4.5);
+    const off = s.run(flight(6));
+    expect(of(off, "shotJump")).toMatchObject([{ from: -1, to: s.ally!.id, ally: true }]);
+    expect(s.ally!.hp).toBe(hpAlly + aria.allyHeal!);
+    expect(s.state.orb.hp).toBe(1e6 - aria.onHit.damage);
+
+    const on = scene("grakk", "pyra");
+    Object.assign(on.state.orb, { alive: true, x: -2, z: 2, vx: 0, vz: 0, hp: 1e6, maxHp: 1e6, nextAt: 1e9 });
+    place(on.a, -6, 4.5);
+    place(on.ally!, -2, 4.5);
+    // The enemy within the jump too, but further than the orb.
+    place(on.b, -2, 4.5 + aria.jump!.radius - 1);
+    on.press(0, "secondary", 3, 4.5);
+    const ev = on.run(flight(4));
+    expect(of(ev, "shotJump")).toMatchObject([{ from: on.ally!.id, to: -1, ally: false }]);
+    expect(on.state.orb.hp).toBe(1e6 - aria.onHit.damage);
+    expect(damageTo(ev, on.b)).toBe(0);
+  });
+
+  it("one at a time: no charges, its cooldown", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 6, -10);
-    expect(aria.uses).toBe(2);
+    expect(aria.uses).toBeUndefined();
     s.press(0, "secondary", -6, 11);
     s.run(aria.castTime! + rules.afterCast.other + 0.05);
-    expect(s.a.spent.secondary).toBe(1);
+    expect(s.a.cooldowns.secondary).toBeGreaterThan(aria.cooldown - 1);
     s.press(0, "secondary", -6, 11);
-    let ev = s.run(aria.castTime! + rules.afterCast.other + 0.05);
-    expect(of(ev, "abilityFire").filter((e) => e.slot === "secondary")).toHaveLength(1);
-    expect(s.a.spent.secondary).toBe(2);
-    // None left: the press does nothing.
-    s.press(0, "secondary", -6, 11);
-    ev = s.run(0.3);
+    const ev = s.run(0.3);
     expect(of(ev, "castStart").filter((e) => e.slot === "secondary")).toHaveLength(0);
-    // The first one back a cooldown after the first press; the clock starts again for the second.
-    // (The clock started when the first one went off, at the end of its wind-up.)
-    const firstBack = aria.cooldown - (rules.afterCast.other + 0.05) - (aria.castTime! + rules.afterCast.other + 0.05) - 0.3;
-    s.run(firstBack + 0.05);
-    expect(s.a.spent.secondary).toBe(1);
-    expect(s.a.cooldowns.secondary).toBeGreaterThan(aria.cooldown - 0.2);
-    s.run(aria.cooldown);
-    expect(s.a.spent.secondary).toBe(0);
-    expect(s.a.cooldowns.secondary).toBe(0);
   });
 });
 
@@ -906,17 +986,16 @@ describe("Da Capo: the last two seconds never happened (shelved)", () => {
 });
 
 describe("snapshots", () => {
-  it("continues identically from a JSON copy with an Aria on the ground, a charge spent, the Fork out and a Ritardando in flight", () => {
+  it("continues identically from a JSON copy with an Aria thrown, the Fork out and a Ritardando in flight", () => {
     const s = scene("pyra", "grakk");
     // Clear of the wall's end at (-8, 3), which the wave's edge would touch as it sets off.
     place(s.a, -5, 4);
     place(s.ally!, -6, 6);
     place(s.b, 5, 4);
     standFork(s, -6, 6.5);
-    s.press(0, "secondary", -6, 5.5);
-    s.run(aria.castTime! + 0.1);
-    expect(s.state.grounds.some((g) => g.allies)).toBe(true);
-    expect(s.a.spent.secondary).toBe(1);
+    s.press(0, "secondary", 5, 4);
+    s.run(aria.castTime! + 0.05);
+    expect(s.state.projectiles.some((p) => p.abilityId === aria.id)).toBe(true);
     s.run(rules.afterCast.other);
     s.a.energy = rules.energy.max;
     s.press(0, "ultimate", 5, 4);
@@ -982,24 +1061,23 @@ function presses(ctx: Ctx, bot: ChampionUnit, slot: AbilitySlot, tries = 900): P
 }
 
 describe("Trill's bot", () => {
-  it("lands Aria on itself when it has health to take back, and keeps its charges while it has not", () => {
+  it("throws Aria at the enemy when it has health to take back and stands within the chord's jump of them", () => {
     const { bot, units, ctx } = botScene(["grakk"]);
     const foe = units[1]!;
-    place(bot, -8, 4.5);
+    place(bot, -4, 4.5);
     place(foe, 0, 4.5);
-    expect(presses(ctx, bot, "secondary", 600)).toBeNull();
     hurt(ctx, bot, 30, foe);
     const input = presses(ctx, bot, "secondary");
     expect(input).not.toBeNull();
-    expect(Math.hypot(input!.aim.x - bot.x, input!.aim.z - bot.z)).toBeLessThan(0.01);
+    expect(Math.hypot(input!.aim.x - foe.x, input!.aim.z - foe.z)).toBeLessThan(1);
   });
 
-  it("throws Aria at a hurt ally in its reach", () => {
+  it("throws Aria at a hurt ally in its reach with an enemy beside them, out of its own reach", () => {
     const { bot, units, ctx } = botScene(["grakk", "pyra", "cairn"]);
     const [, foe, ally, far] = units as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
     place(bot, -8, 4.5);
-    place(ally, -3, 4.5);
-    place(foe, 2, 4.5);
+    place(ally, 1, 4.5);
+    place(foe, 5, 4.5);
     place(far, -12, -8);
     hurt(ctx, ally, 40, foe);
     const input = presses(ctx, bot, "secondary");
@@ -1045,7 +1123,6 @@ describe("Trill's bot", () => {
     // The Fork off the line to the enemy: a note at the enemy would not pass through it.
     Object.assign(pet, { dead: false, respawn: 0, mode: "stand", modeTime: 5, x: -2, z: 2.5, tx: -2, tz: 2.5 });
     bot.cooldowns.secondary = bot.cooldowns.e = bot.cooldowns.q = bot.cooldowns.mobility = bot.cooldowns.ultimate = 99;
-    bot.spent.secondary = aria.uses!;
     const rings = (): boolean => {
       for (let i = 0; i < 900; i++) {
         const input = botInput(ctx, bot);

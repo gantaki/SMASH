@@ -128,7 +128,7 @@ export const cairn: Champion = {
       kind: "faultLine",
       id: "cairn.faultLine",
       name: "Fault Line",
-      description: "A shock along the ground ({10 m}): {14 damage} and a {light} *Knockback* {2 m} out to its sides. A furrow opens on the line for {3 s}: no one walks across it, shots fly over.",
+      description: "A shock along the ground ({10 m}): {14 damage} and a {weak} *Knockback* {2 m} out to its sides. A furrow opens on the line for {3 s}: no one walks across it, shots fly over.",
       icon: "shatter",
       cooldown: 9,
       castTime: 0.45,

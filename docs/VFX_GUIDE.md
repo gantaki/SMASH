@@ -507,7 +507,8 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
 - **Trill** (`trill/`, music played fast: his violet warm with ivory): every button. The Note, an eighth note in his
   chitin with the stave opening behind it; where it strikes a burst of magic, and what it does to a body's cooldowns in
   the status's own colour (lento on an enemy, tempo on a friend, normal blend), a band of the stave sliding along the
-  body; on a wall a soft ring of sound. Aria: the circle closing in as five voices come down into it, a column of light.
+  body; on a wall a soft ring of sound. Aria: the circle closing in as five voices come down into it, a column of light (made for the circle Aria was; since it
+  became a chord it flies as the Note, `trill_note`, until a take of its own: `Aria.ts` waits for it).
   Flutter: wings of light, haste in its lime on landing; Sforzando: a wavy sound wave as he leaves. Allegro: a run of
   notes to the friend and a cage of the stave for its shield (the `shell` hook: no bubble on top). Tacet: a rest, the
   sound shut off round the enemy, notes hanging still. The Fork: rings of tempo on its hum's beat, a soft shock when

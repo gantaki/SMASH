@@ -11,7 +11,7 @@ Battlerite gives every champion seven buttons and up to three EX versions.
 | Battlerite | Role there | Here (after [ADR 0021](adr/0021-e-is-control.md)) |
 |---|---|---|
 | LMB | Basic attack, the energy source | LMB: the same |
-| RMB | The heavy skill-shot, or the support's heal with charges | RMB: the signature skill |
+| RMB | The heavy skill-shot, or the support's heal (§8) | RMB: the heavy hit, and the kit's signature ([ADR 0062](adr/0062-rmb-is-the-heavy-hit.md)) |
 | Space | Mobility, almost always with a moment of being immaterial | Space: mobility, with immaterial frames on a leap, a blink and a dash that only gets away ([ADR 0047](adr/0047-immaterial-frames.md)) |
 | Q | Defence: a counter, a block, a cloak, a shield on an ally | Q: defence |
 | **E** | **Control**: 24 of the 28 E's stun, root, silence, petrify, panic, pull or shove (§2) | **E: control** |
@@ -153,3 +153,63 @@ The identity, and the one mechanic most worth remembering.
 - **Seven buttons plus three EX and loadout perks (Battlerites).** We keep one EX a champion and no perks: the game is picked up from a link.
 - **Damage over time that cannot kill** (Ignite, Toxin). Our burns can finish a round; the heal cap and the zone keep rounds short instead.
 - **Wall stuns on a few abilities only.** Here it is a rule of the arena: every strong shove (2.25 m and up) into anything hard is a slam, and into wood a bump; only a light one is merely stopped (`MECHANICS.md` "Knockback and the slam"). That is the point of difference.
+
+## 8. The RMB button: the heavy hit
+
+Every RMB in the game, with its EX version where it has one on RMB. Read on 10 December 2026 from the wiki's ability
+table (game versions 2.2–2.3). Wind-up and cooldown in seconds.
+
+| Champion | RMB | Form | What it does | Wind-up, cd | EX on RMB |
+|---|---|---|---|---|---|
+| Alysia | Ice Lance | Shot | 22 + Chill; **+6 on a target already chilled** | 0.7, 4 | — |
+| Ashka | Fire Storm | Three shots in a row | 16 + Ignite each (48 if all land) | 1.0, 7 | — |
+| Bakko | Blood Axe | Thrown axe | 16, **+4 a weapon charge** (his basic attacks charge it) | 0.5, 3.5 | — |
+| Blossom | Nourish | Heal at a point | The ally nearest the point: 12 + Butterflies (heal over time) | 0.45, 4 | — |
+| Croak | Toxin Muck | Area at a point | 6 + Toxin; heals him 6 | 0.2, 5 | Sludge Spit: a shot, 10 + Toxin + Blind |
+| Destiny | Charged Bolt | **Hold to charge** up to 1.2 s | 8–30 + Spell Block (a press within it is cancelled and silenced) | up to 1.2, 7 | Transform Weapon: a defensive stance, a shield |
+| Ezmo | Chaos Grip | **Hold to charge** up to 1.3 s | 12–22; **close: knocks back; far: pulls** | up to 1.3, 8 | — |
+| Freya | Storm Mace | Thrown mace | 12 + Static; **on a target with Static: takes it, knockback, incapacitate into a wall** | 0.3, 3 | — |
+| Iva | Rocket X-67 | Shot that explodes | 26, and 12 around it; sets her Oil on fire | 0.7, 4 | — |
+| Jade | Snipe | Piercing shot | **38 + stun**, standing still | 1.6, 6 | Snap Shot: 0.4 s, 12 + root, pierces |
+| Jamila | Shuriken | Bouncing shot | 20 / 14 / 8 + snare, one bounce a target | 0.5, 5 | Blood Kunai: 8 + weaken, then bounces to the weakest ally and heals 20 |
+| Jumong | Steady Shot | Shot | 28 | 1.0, 6 | Seeker's Arrow: 12, pierces, turns back to hit the same target twice more |
+| Lucie | Healing Potion | Heal at a point | The ally nearest: 14 + Revitalize | 0.5, 6 | — |
+| Oldur | Rejuvenating Sand | Heal at a point | The ally nearest: 12 + Rejuvenate | 0.5, 6 | — |
+| Pearl | Healing Wave | Short channel | The ally nearest: 21 over 0.3 s | 0.4, 7 | — |
+| Pestilus | Bloodsucker | Shot, both sides | 30 to an enemy, or heals an ally 30; **costs him 15** (it cannot kill him) | 0.7, 4 | Vomit: a cone, 10 + knockback + root |
+| Poloma | Other Side | On an ally | The ally goes into the spirit realm: +40% speed, immaterial, no abilities; heals those near it 12 at the end | 0.1, 12 | — |
+| Raigon | Retribution | Dash and cleave | 11, heals him 7; +3 and +2 a weapon charge | 0.1, 5 | — |
+| Rook | Crushing Blow | Leap and slam | 18 + Armor Break + stun around where he lands | 0.1, 7 | — |
+| Ruh Kaan | Shadow Bolt | Shot | 30 | 1.0, 5 | — (his ultimate swaps it for a claw that pulls) |
+| Shen Rao | Storm Bolt | Shot | 10 + Storm Struck: **a slow that grows with how far the shot flew** | 0.75, 8 | — |
+| Shifu | Impale | Lunge and thrust | A line, pierces: 10, +5 a weapon charge | 0.3, **2** | — |
+| Sirius | Sunlight | Heal at a point | The ally nearest: 14 | 0.5, 5.5 | — |
+| Taya | X-Strike | **Two boomerangs on arcs** | 12 each + stun on the way out; **+6 where the two cross** | 0.7, 6 | Spinning Boomerang: 16, pierces, comes back after 0.5 s for 24 + stun |
+| Thorn | Leeching Thorns | Two shots | 12 + Thorns each | 0.6, 6 | Thorn Barrage: four |
+| Ulric | Holy Light | Heal at a point | The ally nearest: 14 | 0.5, 5.5 | — |
+| Varesh | Hand of Judgement | Shot | 22 + Judgement (one of his two marks) | 0.9, **2** | Hand of Punishment: 16, both marks, heals him 6 |
+| Zander | Grand Conjuration | Piercing shot | 28 + Arcane Catalyst | 1.0, 6 | Spotlight: a heal at a point, 24 over 2 s, cleanses |
+
+What the table says:
+
+- **RMB is the heavy hit.** Of the 21 that are not a heal, most deal 22–38 to one target: two to four basic hits, with
+  health of 140–260. Landing it wins a trade by itself.
+- **The longer the wind-up, the harder it hits.** 1.0–1.6 s for 28–38 (Jade, Jumong, Ruh Kaan, Zander); 0.7 s for
+  22–26 (Alysia, Iva); 0.3–0.5 s for 12–16 that the basic attacks build up (Bakko, Freya, Shifu).
+- **Hardly any shoves.** Two, and both conditional: Storm Mace on a target with Static, Chaos Grip charged at close
+  range. Hard control is paid for: Jade's stun with 1.6 s standing still, Taya's by the geometry of two arcs, Rook's
+  from a leap into melee.
+- **Forms, by how often:** a heavy shot (11), a support's heal (7, six of them "the ally nearest the point" with a rider
+  of their own), a blow with a dash or a leap (3), two or three shots (3), hold to charge (2), a bounce, an area.
+- **Cooldowns 2–8 s, most 4–6.** The 2–3.5 s ones are fed by something: basic attacks charge the weapon (Bakko, Shifu),
+  the shot marks for another button (Varesh), or it takes a status off the target (Freya).
+- **Two steps on one button.** Storm Mace marks, then the next one detonates the mark; Ice Lance hits a chilled target
+  harder; the rocket lights Iva's own oil. The enemy can see the step coming.
+- **Geometry, not only a line.** Two arcs crossing (Taya), a bounce from target to target (Jamila), a slow that grows
+  with the distance flown (Shen Rao), close or far deciding a shove or a pull (Ezmo).
+- **An EX on RMB changes the button's job**, not its rider: a quick weak version of a slow strong one (Jade 1.6 s → 0.4
+  s), a heal out of a damage button (Jamila, Zander), a return that stuns (Taya), a homing shot (Jumong).
+- **Even the heals differ**: each "ally nearest the point" heal has its own rider; Pestilus pays health for his,
+  Poloma's saves instead of healing.
+
+What we took from it: [ADR 0062](adr/0062-rmb-is-the-heavy-hit.md) and `GAME_DESIGN.md` §5 "RMB is the heavy hit".
