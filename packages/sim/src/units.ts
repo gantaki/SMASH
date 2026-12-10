@@ -674,7 +674,9 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     // (Not scaled by the range's wind-up slider: at 0% every tap would go its whole length.)
     const time = spec?.time ?? 0;
     const charging = !!c.charge && holdCharge(c.charge, u.held.includes(c.slot), time, dt);
-    // Under a weak shove (the only forced movement a wind-up lives through) it goes off once the shove is over.
+    // Under a weak shove (the only forced movement a wind-up lives through) it goes off once the shove is over, held
+    // at its end meanwhile.
+    if (u.forced && !c.charge) c.time = Math.max(0, c.time);
     if (c.time <= 0 && !charging && !u.forced) {
       const slot = c.slot;
       u.chargeShare = c.charge ? chargeShareOf(c.charge, time) : 1;
