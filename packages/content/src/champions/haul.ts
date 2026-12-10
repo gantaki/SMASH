@@ -8,14 +8,14 @@ const TUSK = "#f1ead6";
 const IRON = "#4d5d6b";
 
 /**
- * The Harpoon into his own Anchor (CompanionInteraction `fling`): held 0.7 s on the line, then swung round him at
+ * The Harpoon into his own Anchor (CompanionInteraction `fling`): held 0.3 s on the line, then swung round him at
  * 30 m/s, as far round as the cursor's direction, half a circle at most; Keelhaul's goes the
  * full circle. It strikes every enemy on its way (the first only, and gone after, until the owner played it). The
  * swing's radius may bend 2.5 m in toward him, 0.6 m out. A crate is sent on faster than it swings.
  */
 const FLING = {
   kind: "fling",
-  latch: 0.7,
+  latch: 0.3,
   latchMoveMultiplier: 0.4,
   sweep: 180,
   range: 9,
@@ -32,7 +32,7 @@ const FLING = {
  * almost all of the kit is kinds that existed: the Harpoon drags the enemy to him; the Harpoon into his own Anchor
  * hooks it, and he swings it round him; and an enemy dragged into the Anchor is slammed into it. The EX throws the catch over him
  * instead, into whatever is behind him, and the ultimate carries it overhead and throws it where he likes. Weak to
- * whoever stays out of the Harpoon's line (cover, a sidestep in its half second of wind-up) and keeps him at range for
+ * whoever stays out of the Harpoon's line (cover, a sidestep in its two thirds of a second of wind-up) and keeps him at range for
  * its seven seconds of cooldown: his slide only nudges and his guard stops no shove.
  */
 export const haul: Champion = {
@@ -78,20 +78,21 @@ export const haul: Champion = {
         kind: "projectile",
         id: "haul.harpoon",
         name: "Harpoon",
-        description: "A harpoon ({10 m}): {10 damage}, a fading {60%} [slow], and pulls the enemy to him. Into his *Anchor*: {0.7 s} later he swings it to the cursor: {24 damage}, *Knockback* {4 m} to all hit.",
+        description: "A harpoon ({12 m}): {16 damage}, a fading {60%} [slow], and pulls the enemy to him. Into his *Anchor*: {0.3 s} later he swings it to the cursor: {24 damage}, *Knockback* {4 m} to all hit.",
         icon: "harpoon",
-        // Battlerite's Claw of the Wicked: 0.5 s and 7 s.
+        // A pull on ADR 0062's budget: 16 damage, a 0.65 s wind-up, 12 m, 7 s. Slower than the floor on purpose
+        // (the owner's pick): 0.4 s to its full length, a heavy iron thing a sidestep beats.
         cooldown: 7,
-        castTime: 0.5,
+        castTime: 0.65,
         castMoveMultiplier: 0.3,
-        speed: 26,
-        range: 10,
+        speed: 30,
+        range: 12,
         radius: 0.45,
         // Rule 1 and rule 3: dragged to him, and slammed into his Anchor if the drag runs into it.
         // The slow outlasts the 0.3 s drag by about a second: the catch is still in the Gaff's reach when it lands.
-        onHit: { damage: 10, status: [{ id: "slow", duration: 1.3, amount: 0.6, fading: true }], pull: { stopDistance: 1.5, duration: 0.3, slamsIntoCompanion: true } },
+        onHit: { damage: 16, status: [{ id: "slow", duration: 1.3, amount: 0.6, fading: true }], pull: { stopDistance: 1.5, duration: 0.3, slamsIntoCompanion: true } },
         hook: true,
-        // Rule 2: into his own Anchor, it hooks it, and 0.7 s on he
+        // Rule 2: into his own Anchor, it hooks it, and 0.3 s on he
         // swings it round himself on the line toward the cursor, half a circle at most (the owner's pick of four ways
         // tried on the range), 24 damage and a strong shove to every enemy on the arc; then it lies where it stopped
         // for what its cover time has left (gone if that ran out on the line). The arc's
@@ -113,7 +114,7 @@ export const haul: Champion = {
         name: "Keelhaul",
         description: "As *Harpoon*, but the enemy is thrown over him and lands behind him: anything hard on the way is a *Wall slam*. His *Anchor* swings a full circle round him.",
         // Thrown over him, as Gochu's Pinch Toss lands: no pull, the throw is the whole of it.
-        onHit: { damage: 10, knockback: { distance: 0, duration: 0.4, over: 4 } },
+        onHit: { damage: 16, knockback: { distance: 0, duration: 0.4, over: 4 } },
         // Into his Anchor: the whole way round him, the cursor's side choosing the way.
         throughCompanion: { ...FLING, sweep: 360 },
       },

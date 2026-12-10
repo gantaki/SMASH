@@ -84,17 +84,18 @@ export const gulp: Champion = {
       kind: "projectile",
       id: "gulp.tongue",
       name: "Tongue",
-      description: "A tongue ({10 m}). An enemy: {12 damage}, pulled {4 m} in; he heals {12 health}. An ally at its tip is swallowed for {1.5 s} and heals {15 health}; a crate or his *Tadpole*, for {4 s}.",
+      description: "A tongue ({12 m}). An enemy: {16 damage}, pulled {4 m} in; he heals {16 health}. An ally at its tip is swallowed for {1.5 s} and heals {15 health}; a crate or his *Tadpole*, for {4 s}.",
       icon: "tongue",
+      // A pull on ADR 0062's budget: 16 damage, a 0.6 s wind-up, 12 m; 6 s, the short end, as it saves an ally too.
       cooldown: 6,
-      castTime: 0.45,
-      castMoveMultiplier: 0.35,
-      speed: 36,
-      range: 10,
+      castTime: 0.6,
+      castMoveMultiplier: 0.3,
+      speed: 40,
+      range: 12,
       radius: 0.4,
       // A drag, not a throw: back along the tongue, never past him. (A tug in the sim: something solid on the way is a slam.)
       // It heals him for what it deals: Battlerite's Claw of the Wicked.
-      onHit: { damage: 12, knockback: { distance: 4, duration: 0.3, toward: true }, healsCaster: 12 },
+      onHit: { damage: 16, knockback: { distance: 4, duration: 0.3, toward: true }, healsCaster: 16 },
       // Either way a heal: his own off an enemy, the ally's when it saves them (then a shield as they are spat out).
       tongue: { allyRadius: 1.2, allyHeal: 15 },
       visual: { core: "#ff9aa8", glow: "#d9506a", size: 0.2 },

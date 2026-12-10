@@ -56,7 +56,7 @@ function moves(champion: string, slot: AbilitySlot | null, ex: boolean, thing: T
   return Math.hypot(crate.x - crate.homeX, crate.z - crate.homeZ) > 0.2;
 }
 
-/** Casts `slot` (its EX with `ex`) at the orb or a crate standing at `target`, aimed at `aim`; the match after 4.5 s and what happened in it. */
+/** Casts `slot` (its EX with `ex`) at the orb or a crate standing at `target`, aimed at `aim`; the match after 5 s and what happened in it. */
 function castAt(champion: string, slot: AbilitySlot | null, ex: boolean, thing: Thing, before?: (state: MatchState) => void, target = TARGET, aim = AIM): { state: MatchState; events: SimEvent[] } {
   const state = createMatch({ testGround: true, seed: 5, mode: "training", players: [{ champion, controller: "human" }, { champion: "dummy", controller: "dummy" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
@@ -100,8 +100,9 @@ function castAt(champion: string, slot: AbilitySlot | null, ex: boolean, thing: 
   before?.(state);
   events.length = 0;
   if (slot) inputs[0] = { ...emptyInput(), press: [slot], ex: ex ? [slot] : [], aim: { ...aim }, holdPrimary: slot === "primary" };
-  // Long enough for a mine to be thrown, lie armed and go off at the end of its fuse.
-  run(4.5);
+  // Long enough for a mine to be thrown, lie armed and go off at the end of its fuse, and for a crate the Tongue
+  // swallowed to be spat out at the end of its time in the mouth.
+  run(5);
   return { state, events };
 }
 

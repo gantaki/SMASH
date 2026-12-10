@@ -1218,8 +1218,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
     const own = companionOf(state, b);
     if (a?.kind === "projectile" && a.throughCompanion && own && onField(own) && Math.hypot(b.castAt.x - own.x, b.castAt.z - own.z) < own.radius + 0.5) {
-      // A shot pressed at its own companion (to go through it, or to hook it) stays on it, not on the enemy.
+      // A shot pressed at its own companion (to go through it, or to hook it) stays on it, not on the enemy. One that
+      // hooks it to swing it round him is waited out standing: the swing's circle was chosen from where he stands.
       input.aim = { ...b.aim };
+      if (a.throughCompanion.kind === "fling") input.move = { x: 0, z: 0 };
       return input;
     }
     if (a?.kind === "groundAoe" && a.allies) {
