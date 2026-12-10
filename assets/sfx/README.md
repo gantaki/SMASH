@@ -16,7 +16,7 @@ push the model toward synthetic-sounding results. Real sources can then be layer
 weight plus brightness; avoid pitch/vibrato/echo effects in ffmpeg, they sound synthetic too.
 
 Exception: the musical cues `countdown_tick`, `round_start`, `round_win`, `round_lose`, the knockout `death` and the
-full-bar chime `energy_full`, the pickup `shard_take`, the refused press `denied` and the counter's signal `counter_stance` and `counter_break` are synthesized by `tools/sfx/synth.mjs` (stereo, 128 kbps; `node tools/sfx/synth.mjs [id ...]` re-renders them). AI
+full-bar chime `energy_full`, the pickup `shard_take`, the refused press `denied` and the counter's `counter_break` are synthesized by `tools/sfx/synth.mjs` (stereo, 128 kbps; `node tools/sfx/synth.mjs [id ...]` re-renders them). AI
 generators handle tonal stingers poorly; code gives clean, retunable tones with no license question.
 
 From Kenney packs (CC0, kenney.nl), five variants each: `hurt`, `heavy_hit`, `shield_block`, `ui_click`. `tools/sfx/import-kenney.mjs` maps them and applies the same post-processing; the zips go
@@ -24,6 +24,14 @@ to `art-source/sfx/kenney/` (git-ignored) and are unzipped to `extracted/` next 
 
 Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set so the mean level is about −17 dB
 (peak capped at −1 dB), 3 ms fade-in and up to 50 ms fade-out, encoded mono 44.1 kHz MP3 at 96 kbps.
+
+### Layered sounds
+
+`counter_stance` is two ElevenLabs takes laid together, each cut and levelled as above (mono): "Wet finger circling the
+rim of a crystal wine glass, steady singing tone, close-miked recording" (1.4 s, prompt influence 0.6) at full level
+with everything under 300 Hz cut, and "Low electric hum charging and holding at a steady level, smooth tension, no
+clicks, sci-fi game sound" (1.4 s, 0.5) 6 dB under it with everything over 1.8 kHz cut; the mix is levelled to a mean
+of about −17 dB. The takes are kept in `art-source/sfx/counter/` (git-ignored).
 
 ## Ids
 
@@ -49,7 +57,7 @@ Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set
 | | `ground_slam` | landing slam |
 | | `shield_bash` | shield bash |
 | | `heavy_hit` | heavy blunt impact |
-| | `counter_stance` | every counter, held while it is up (a glass bell and its hum, 1.3 s, cut when the stance ends); synthesized |
+| | `counter_stance` | every counter, held while it is up (1.4 s, cut when the stance ends): a singing glass over a low electric drone. Two ElevenLabs takes layered (see below) |
 | | `counter_trigger` | every counter answering a blow: parry and riposte |
 | | `counter_break` | every counter broken through by a directed shove: the same glass cracking; synthesized |
 | | `whirlwind` | spinning blades (about 2 s) |
