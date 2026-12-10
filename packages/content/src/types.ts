@@ -161,6 +161,12 @@ export interface ProjectileSpec {
    * the shot it split from was.
    */
   kindled?: { radius?: number; onHit: OnHit };
+  /**
+   * Bursts where it stops on something it hits, an enemy or anything solid (an obstacle, the arena wall; not at the end
+   * of its range): every other enemy within `radius` of that point takes its `onHit` too, as a blast (no shove, no
+   * pull). An area shot, so it carries less than a single one (Gochu's Tteokbokki, ADR 0062).
+   */
+  splash?: { radius: number };
 }
 
 /**

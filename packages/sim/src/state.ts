@@ -609,6 +609,8 @@ export interface Projectile {
   /** What crossing its owner's firewall makes of it (ProjectileSpec.kindled), or null; `kindled`: it has crossed one. */
   kindle: { radius?: number; onHit: OnHit } | null;
   kindled: boolean;
+  /** The radius it bursts in where it stops on something it hits (ProjectileSpec.splash); 0: it does not. */
+  splash: number;
   /**
    * What the shot puts on an allied champion it passes through (ProjectileSpec.throughAlly), or null: it ignores
    * allies. `helped`: the allies it (or, for a volley that shares its targets, any shot of the volley) has already

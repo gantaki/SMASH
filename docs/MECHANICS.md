@@ -78,6 +78,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `magazine` | Fired from a drum of `rounds`. The last round puts the champion under `reload`; left alone for `idle` with rounds missing, it is topped up. The rounds left are shown to everyone. `damage`: a number per round, hotter as it empties. `unload` (with a fan): one press fires every round left. | Six-Shooter, Fanfire |
 | `pierce` | Goes through up to `count` units, crates and wood barriers, each taking `damageLoss` off the next hit. Stone, concrete, raised walls and the arena wall stop it. | Longshot |
 | `kindled` | What the shot becomes after crossing its owner's firewall. | Fire Bolt, Fireball |
+| `splash` | Bursts where it stops on an enemy or against anything solid (not at the end of its range): every other enemy within `radius` of that point takes its `onHit` too, as a blast (no shove, no pull). | Spicy Tteokbokki |
 | `hook` | With `OnHit.pull`: the first enemy hit is dragged to `stopDistance` in front of the caster; a crate is yanked to his feet, the orb pulled in. | Harpoon |
 | `throughCompanion` | What the shot does at its owner's companion: `split` (into shards), `spill`, `feed`, `stamp`, `ring`, `nudge`, `detonate`, `fling` (hooks it as cover and swings it round the caster), `pullCaster` (unused). | Fireball, Mothdust, Hex Candle, Note, Harpoon |
 | `throughAlly` | Passes through an allied champion and puts these statuses on it, once a shot. | none now (Mothdust's regen was) |

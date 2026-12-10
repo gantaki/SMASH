@@ -99,7 +99,9 @@ export const tally: Champion = {
       name: "Longshot",
       description: "After a {0.9 s} wind-up, one rifle shot ({17 m}): {28 damage}. Passes through up to {2} enemies, crates or wood, {7 damage} less each time. Sets off her *Ticker* in its path.",
       icon: "longshot",
-      cooldown: 7,
+      // The heavy hit with nothing else on it (ADR 0062): 28 and a pierce on 6 s (was 7). Its 17 m is past the budget's
+      // 12–14 on purpose: a rifle, paid for with the longest wind-up, standing still.
+      cooldown: 6,
       castTime: 0.9,
       // She stands still to aim it.
       castMoveMultiplier: 0,

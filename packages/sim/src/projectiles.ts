@@ -98,6 +98,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     helped: [],
     kindle: spec.kindled ?? null,
     kindled: false,
+    splash: spec.splash?.radius ?? 0,
     shove: opts.shove ?? -1,
     shoved: [],
     tether: opts.tether ?? null,
@@ -166,6 +167,22 @@ function passThrough(ctx: Ctx, p: Projectile, id: number): void {
   p.passed.push(id);
   p.pierced++;
   ctx.events.push({ t: "projectilePierce", id: p.id, x: p.x, z: p.z, abilityId: p.abilityId, team: p.team });
+}
+
+/**
+ * Its burst where it stopped (ProjectileSpec.splash): every enemy within the radius of that point but the one it
+ * struck (`struck`: its id, -1 the orb) takes what the shot carries, as a blast from there: no shove, no pull.
+ */
+function burst(ctx: Ctx, p: Projectile, struck: number | null): void {
+  if (p.splash <= 0) return;
+  const source = unitById(ctx.state, p.owner) ?? unitById(ctx.state, p.credit) ?? null;
+  const { knockback: _shove, pull: _pull, ...onHit } = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
+  for (const t of hittables(ctx, p.team)) {
+    if ((t === "orb" ? -1 : t.id) === struck) continue;
+    const pos = targetPos(ctx, t);
+    if (Math.hypot(pos.x - p.x, pos.z - p.z) >= p.splash + pos.radius * rules.areaBodyFactor) continue;
+    applyOnHit(ctx, t, onHit, source, p.x, p.z, { ground: true, ...(p.abilityId ? { ability: p.abilityId } : {}) });
+  }
 }
 
 function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason): void {
@@ -374,6 +391,7 @@ export function updateProjectiles(ctx: Ctx): void {
       p.x += wall.nx * wall.depth;
       p.z += wall.nz * wall.depth;
       if (p.tether) stickLine(ctx, p, { kind: "wall", id: -1 });
+      burst(ctx, p, null);
       endProjectile(ctx, i, "blocked");
       continue;
     }
@@ -545,6 +563,7 @@ export function updateProjectiles(ctx: Ctx): void {
       break;
     }
     if (blocked) {
+      burst(ctx, p, null);
       endProjectile(ctx, i, "blocked");
       continue;
     }
@@ -589,6 +608,7 @@ export function updateProjectiles(ctx: Ctx): void {
     }
 
     let hit = false;
+    let struck: number | null = null;
     for (const t of hittables(ctx, p.team)) {
       const key = t === "orb" ? -1 : t.id;
       // Already hit by another shot of its volley, or gone through by this one.
@@ -638,9 +658,13 @@ export function updateProjectiles(ctx: Ctx): void {
         continue;
       }
       hit = true;
+      struck = key;
       break;
     }
-    if (hit) endProjectile(ctx, i, "hit");
+    if (hit) {
+      burst(ctx, p, struck);
+      endProjectile(ctx, i, "hit");
+    }
   }
 }
 

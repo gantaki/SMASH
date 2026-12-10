@@ -64,16 +64,18 @@ export const wick: Champion = {
         kind: "projectile",
         id: "wick.hexCandle",
         name: "Hex Candle",
-        description: "Lights a candle over the enemy it hits ({12 m}): {6 damage} and [doom] for {3 s}. Then it burns out: {14 damage}, and she heals {50%} of it.",
+        description: "Lights a candle over the enemy it hits ({13 m}): {8 damage} and [doom] for {3 s}. Then it burns out: {14 damage}, and she heals {50%} of it.",
         icon: "hexCandle",
-        cooldown: 7.5,
-        castTime: 0.6,
+        // The heavy hit (ADR 0062), held back because the candle heals her (the owner's call): the burst stays 14, the
+        // hit is 8 (was 6), the wind-up 0.7 s (was 0.6); it comes back sooner (6 s, was 7.5) and flies further.
+        cooldown: 6,
+        castTime: 0.7,
         castMoveMultiplier: 0.2,
-        speed: 36,
-        range: 12,
+        speed: 40,
+        range: 13,
         radius: 0.4,
         // The clock: three seconds to feed it, fill it or set it off early, while its bearer looks for a cleanse.
-        onHit: { damage: 6, status: [CANDLE] },
+        onHit: { damage: 8, status: [CANDLE] },
         visual: { core: "#fff6dc", glow: FLAME, size: 0.24, heavy: true },
         // A molten drop with a wick burning on it; the candle it lights and its burst (render/vfx/wick/).
         vfx: { code: "wick_hex" },
@@ -88,8 +90,8 @@ export const wick: Champion = {
         name: "Short Wick",
         description: "As *Hex Candle*, but faster, with *Knockback* {3 m} along its flight; [doom] lasts {1.5 s}.",
         // The owner's call: the EX shoves too, and flies a sixth faster, so a short wick can be put on a runner.
-        speed: 42,
-        onHit: { damage: 6, status: [{ ...CANDLE, duration: 1.5 }], knockback: { distance: 3, duration: 0.22 } },
+        speed: 46,
+        onHit: { damage: 8, status: [{ ...CANDLE, duration: 1.5 }], knockback: { distance: 3, duration: 0.22 } },
         // What shoves a champion sends a crate as far (the shove rule).
         cratePush: 9,
       },
