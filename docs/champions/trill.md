@@ -8,7 +8,7 @@
 
 A quick support built on tempo. His side gets `haste` (his leap, his shield), `tempo` (his heal, the Fork's hum) and
 time off its cooldowns (a Note on a friend); the other side gets `lento` and time on its cooldowns (a Note, Tacet,
-Ritardando). One heal, Aria, that has to be landed; one shield, Allegro, that the cursor puts on a friend. As every
+Ritardando). One heal, Aria, a chord that strikes one side and jumps to the other; one shield, Allegro, that the cursor puts on a friend. As every
 support ([GAME_DESIGN.md §5](../GAME_DESIGN.md#character-design-guide), "A support heals"), he is an ally of his own:
 what he gives allies he gives himself. `tempo` and `lento` are statuses that change how fast every cooldown of the
 champion runs down ([MECHANICS.md "Status effects"](../MECHANICS.md#status-effects)). `haste` is always 25% for 1.5 s.
@@ -18,7 +18,7 @@ champion runs down ([MECHANICS.md "Status effects"](../MECHANICS.md#status-effec
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Note | Projectile. An enemy: 10 dmg, and its running cooldowns on RMB, Space, Q and E are 0.25 s longer (`delaysCooldowns`; ready buttons stay ready). It stops on the first ally it reaches (`stopsOnAlly`) and takes 0.25 s off theirs, no damage. Through his standing Fork, it rings it | Wind-up 0.4 s (move ×0.1), 30 m/s, 11 m, r 0.4 m, cd 0.3 s |
-| RMB | Aria | Circle at a point, on **2 charges** (`uses`), a charge back every 7 s. Allies inside, him included: 12 health and `tempo` 30% for 1.5 s. Enemies inside: 8 dmg and `lento` 30% for 1.5 s | Wind-up 0.3 s (move ×0.6), up to 9 m, r 2 m, bursts 0.35 s after |
+| RMB | Aria | Projectile, a chord to the first champion it meets, either side, then a jump (`jump`) to one of the other side within 6 m of it. Off an enemy (14 dmg + `lento` 30% for 1.5 s) to the most hurt allied champion, him included: 12 health + `tempo` 30% for 1.5 s. Stopped on an ally (`stopsOnAlly`: the heal and tempo), on to the nearest enemy champion: the blow and lento. Nobody within 6 m: no jump | Wind-up 0.5 s (move ×0.3), 38 m/s, 11 m, r 0.45 m, cd 5 s |
 | Space | Flutter | Leap, `immaterial` in the air. Landing: `haste` 25% for 1.5 s for him always, and for allies within 3 m. Landing within 2 m of his Fork rings it (`ringsCompanion`) | Up to 7 m in 0.5 s, cd 6 s |
 | Shift+Space | Sforzando (EX) | Flutter, but first a blow where he takes off (`takeoff`): enemies within 3 m take 8 dmg and a 4 m knockback (a slam into something hard). The diver on him is thrown off and he is gone | Wind-up 0.1 s (move ×0.7), 25 energy |
 | Q | Allegro | Instant, no aim: on the ally nearest the cursor within 8 m, or on him (`target`). Removes control and debuffs, then `haste` 25% for 1.5 s and `shield` 20 for 2 s | cd 9.5 s |
@@ -28,9 +28,10 @@ champion runs down ([MECHANICS.md "Status effects"](../MECHANICS.md#status-effec
 
 ## How it plays
 
-**The heal is aimed.** Aria is Battlerite's support heal: a small circle on charges, put where a friend will stand, or
-under his own feet. Both charges are 24 health, inside the heal cap's 40. Its circle also hurts and slows the buttons
-of an enemy inside, so a fight in one spot is a good Aria either way.
+**The heal is a chord.** Aria is Battlerite's Blood Kunai on a support: one shot that strikes one side and jumps to the
+other. At the enemy his friend is fighting, it hits them and heals the friend (or him, if he is the one hurt and close);
+at a friend with an enemy on them, it heals the friend and hits the enemy. 12 health every 5 s, and the blow on top. A
+friend far from every enemy, or an enemy far from every friend, gets only half of it.
 
 **The shield is not.** Allegro goes on whoever the cursor is nearest, himself included, the moment it is pressed. It
 also breaks control: a friend held by a stun or a root walks out of it.
@@ -45,8 +46,8 @@ his kit's shove. Its warning is its reach drawn on the ground, the Note's wind-u
 **Shoves.** The Fork's pulse (3 m) and Sforzando (4 m) are both strong: a slam into a wall. Sforzando's comes as he
 leaves, so it answers a dive instead of starting one.
 
-**How he is beaten:** kill the Fork (35 HP); dive him while Flutter, Sforzando's energy and Allegro are down; walk out
-of Aria's circle; step aside from Ritardando's wind-up.
+**How he is beaten:** kill the Fork (35 HP); dive him while Flutter, Sforzando's energy and Allegro are down; keep away
+from his friend, so Aria has no one to jump to; step aside from Ritardando's wind-up.
 
 ## The shelf
 

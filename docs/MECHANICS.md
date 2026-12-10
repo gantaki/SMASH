@@ -85,6 +85,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `allyCooldown` | Passes through an allied champion and moves its running cooldowns on RMB, Space, Q and E forward this many seconds. | Note |
 | `allyHeal` | Passes through an allied champion and heals it this much at once, once a shot (once a volley for a fan with `onePerTarget`). | Mothdust |
 | `stopsOnAlly` | With `allyCooldown` or `throughAlly`: the shot ends on the first allied champion it reaches instead of flying on. | Note |
+| `jump` | Where the shot lands it jumps once to a champion of the other side within `radius` of the one it reached (Battlerite's Blood Kunai): off an enemy champion to the most hurt allied champion, the caster too, who gets `allyHeal` and `throughAlly`; stopped on an ally (`stopsOnAlly`), to the nearest enemy champion, who takes `onHit`. Nobody within it: no jump (the `shotJump` event). | Aria |
 | `tongue` | Ends at the aim point with a line back to the mouth. An enemy takes its hit; a crate, its own companion or the ally nearest its tip (within `allyRadius`) is swallowed. Not while the mouth is full. `allyHeal`: the ally it swallows is healed this much at once. | Tongue |
 | `tether` | Sticks to the first thing it meets. Something tall: the caster is pulled to it and perches for up to `perch`. An enemy: its hit, and the caster is pulled to it. `landed`: statuses when that brings it down. | Dragline |
 | `companionEcho` | Its companion, if it lies as cover, fires a volley of its own from there at the same moment. | Quillburst |
@@ -108,8 +109,9 @@ What a designer adds to a kind, rather than a kind of its own.
 
 | Option | What it does | Example |
 |---|---|---|
-| `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | Aria |
-| `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside. `over`: the heal is not at once: the circle hangs as a cloud for `duration`, and as it goes off and every `interval` after, whoever of its side is inside heals `heal`; whoever steps out heals no more (`MatchState.healClouds`). | Aria, Moonpollen (`over`) |
+| `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | — |
+| `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside, as that many Mothdust through it would. | Moonpollen |
+| `cloud` (`GroundAoeAbility`) | It hangs as a cloud for `duration` once it has gone off: whoever comes into it gets what it gave those inside, once each (an allied champion `allies`, an enemy `onHit`), and keeps it when they step out (`MatchState.clouds`, the `cloudTouch` event). | Moonpollen |
 | `target` (`BuffAbility`) | No area: the buff goes at once on the allied champion nearest the cursor within `range`, or on the caster when nobody is nearer (`allyNearCursor` in `state.ts`, the same pick as Rosmar's ride). | Allegro |
 | `takeoff` (`LeapAbility`) | A blow round where the leap starts, before the champion leaves the ground: `radius`, `onHit`, `cratePush`. | Sforzando |
 | `ringsCompanion` (`LeapAbility`) | Landing within this many metres of its own standing companion rings it, as a `ring` shot does. | Flutter |

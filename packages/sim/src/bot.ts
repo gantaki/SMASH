@@ -628,8 +628,8 @@ function carryGulp(ctx: Ctx, b: ChampionUnit, input: PlayerInput): PlayerInput |
 /** A landed heal is aimed at the reachable friend who can recover the most health, even while the enemy is hidden. */
 function healAim(ctx: Ctx, b: ChampionUnit, a: Extract<Ability, { kind: "groundAoe" }>, difficulty: BotDifficultyConfig): Vec2 | null {
   if (!a.allies) return null;
-  const over = a.allies.over;
-  const whole = a.allies.heal * (over ? Math.max(1, Math.round(over.duration / over.interval)) : 1);
+  // At once and over time (a regen it leaves).
+  const whole = a.allies.heal + (a.allies.status ?? []).reduce((sum, st) => sum + (st.id === "regen" ? (st.amount ?? 0) * st.duration : 0), 0);
   const worth = champions(ctx.state)
     .filter((t) => t.team === b.team && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < a.maxRange && t.healCap - t.hp >= whole * LANDED_HEAL_SHARE)
     .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
@@ -1666,8 +1666,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       // channel does not touch it.
       const kb = "onHit" in a ? a.onHit.knockback : undefined;
       const slams = !!kb && (a.kind === "cone" || a.kind === "projectile") && wallBehind(state, b, p, kb.distance);
-      // Nor does a heal circle that deals nothing (Moonpollen).
-      const gentle = a.kind === "groundAoe" && !!a.allies && a.onHit.damage <= 0 && !a.onHit.status?.length;
+      // Nor does a heal circle that deals nothing (Moonpollen: its blind is a touch, no damage).
+      const gentle = a.kind === "groundAoe" && !!a.allies && a.onHit.damage <= 0;
       if (!slams && !gentle && !(a.kind === "channel" && a.allyTick)) continue;
     }
     switch (a.kind) {
@@ -1711,6 +1711,20 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const held = controlled || hasStatus(p, "slow") || td < 2.5;
           const chance = !held ? dt * 0.3 : shove && wallBehind(state, b, p, shove) ? dt * 8 : dt * 2.5;
           if (rng.next() < chance) return press(slot, lead(td));
+        } else if (a.jump) {
+          // A chord that jumps to the other side (Aria): at the enemy when a friend who has health to take back (the bot
+          // too) stands within its jump of them; at such a friend in reach, first in line, when an enemy stands within
+          // its jump of them; now and then at the enemy for its blow alone.
+          const jump = a.jump.radius;
+          const owed = (t: ChampionUnit) => t.healCap - t.hp >= (a.allyHeal ?? 0) * LANDED_HEAL_SHARE;
+          const friends = champions(state).filter((t) => t.team === b.team && onField(t) && owed(t));
+          const foes = champions(state).filter((t) => t.team !== b.team && onField(t));
+          if (targetIsEnemy && clear && td < a.range - 0.5 && friends.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < jump) && rng.next() < dt * 4 * D.rate) return press(slot, lead(td));
+          const friend = friends
+            .filter((t) => t !== b && Math.hypot(t.x - b.x, t.z - b.z) < a.range - 0.5 && foes.some((e) => Math.hypot(e.x - t.x, e.z - t.z) < jump) && clearLine(state, b, t))
+            .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
+          if (friend && rng.next() < dt * 4 * D.rate) return press(slot, leadPoint(D, friend, timeToHit(a, Math.hypot(friend.x - b.x, friend.z - b.z), castScale, speedScale)));
+          if (targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * 0.6 * D.rate) return press(slot, lead(td));
         } else if (a.onHit.pull) {
           // A hook that would run into the bot's own companion on the way drags the bot there instead: not thrown then,
           // unless the bot stands at it already. Then the hook flies on over it and the catch is dragged into it: thrown

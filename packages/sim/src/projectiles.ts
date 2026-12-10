@@ -14,14 +14,14 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, dragFactor } from "./status.ts";
-import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, unitById, type ChampionUnit, type Firewall, type GravityWell, type HealCloud, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, unitById, type ChampionUnit, type Firewall, type GravityWell, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
 /** Things dragged toward a point stop this close to it (numerical: they do not pile onto one spot). */
 const DRAG_STOP = 0.3;
-/** Seconds: a heal cloud's clock is a sum of fixed ticks, so its tick and its end are allowed this much early. */
-const HEAL_CLOCK_SLACK = 1e-6;
+/** Seconds: a cloud's clock is a sum of fixed ticks, so its end is allowed this much early. */
+const CLOUD_CLOCK_SLACK = 1e-6;
 
 export interface ProjectileOptions {
   /** Distance from the shooter's centre at which the projectile appears. */
@@ -47,6 +47,8 @@ export interface ProjectileOptions {
   allyHeal?: number;
   /** It ends on the first allied champion it gives something to (ProjectileAbility.stopsOnAlly). */
   stopsOnAlly?: boolean;
+  /** Meters it jumps to a champion of the other side where it lands (ProjectileAbility.jump). */
+  jump?: number;
   /** A shot only allies catch (Projectile.encore). */
   encore?: { slot: AbilitySlot; emptyCooldown: number; enemyCooldown?: number };
 }
@@ -105,6 +107,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     allyCooldown: opts.allyCooldown ?? 0,
     allyHeal: opts.allyHeal ?? 0,
     stopsOnAlly: !!opts.stopsOnAlly,
+    jump: opts.jump ?? 0,
     encore: opts.encore ?? null,
   };
   // Fired from up on a wall (status `perch`): it starts over that wall, not in it.
@@ -582,6 +585,8 @@ export function updateProjectiles(ctx: Ctx): void {
         ctx.events.push({ t: "throughAlly", unit: a.id, x: a.x, z: a.z, abilityId: p.abilityId });
         for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.helped.push(a.id);
         if (p.stopsOnAlly) {
+          // On to the nearest enemy (ProjectileAbility.jump).
+          if (p.jump > 0) jumpToEnemy(ctx, p, a, owner ?? credit ?? null);
           stopped = true;
           break;
         }
@@ -652,6 +657,8 @@ export function updateProjectiles(ctx: Ctx): void {
       if (p.volley >= 0) for (const q of state.projectiles) if (q.volley === p.volley && q !== p) q.hits.push(key);
       // A line that hit somebody reels its caster in to them.
       if (landed && p.tether) reelToTarget(ctx, p, t);
+      // On to the most hurt ally (ProjectileAbility.jump).
+      if (landed && p.jump > 0 && t !== "orb" && t.kind === "champion") jumpToAlly(ctx, p, t, credit ?? owner ?? null);
       // A piercing shot goes on through them; the next in its way is hit for less.
       if (pierces(p)) {
         passThrough(ctx, p, key);
@@ -666,6 +673,40 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "hit");
     }
   }
+}
+
+/**
+ * A shot that jumps (ProjectileAbility.jump) landed on enemy champion `from`: the allied champion within its jump of
+ * them who has lost the most of their health, its caster too, gets what it gives allies.
+ */
+function jumpToAlly(ctx: Ctx, p: Projectile, from: ChampionUnit, source: Unit | null): void {
+  const { state } = ctx;
+  const lost = (u: ChampionUnit) => 1 - u.hp / u.maxHp;
+  let to: ChampionUnit | null = null;
+  for (const a of champions(state)) {
+    if (a.team !== p.team || !onField(a) || Math.hypot(a.x - from.x, a.z - from.z) >= p.jump + a.radius) continue;
+    if (!to || lost(a) > lost(to) || (lost(a) === lost(to) && Math.hypot(a.x - from.x, a.z - from.z) < Math.hypot(to.x - from.x, to.z - from.z))) to = a;
+  }
+  if (!to) return;
+  if (p.throughAlly) applyStatuses(ctx, to, p.throughAlly, { source });
+  if (p.allyHeal > 0 && state.phase === "fight") heal(ctx, to, p.allyHeal, source);
+  ctx.events.push({ t: "shotJump", from: from.id, to: to.id, ally: true, abilityId: p.abilityId ?? "" });
+}
+
+/** A shot that jumps (ProjectileAbility.jump) stopped on ally `from`: the nearest enemy champion within its jump takes its on-hit. */
+function jumpToEnemy(ctx: Ctx, p: Projectile, from: ChampionUnit, source: Unit | null): void {
+  let to: ChampionUnit | null = null;
+  let best = Infinity;
+  for (const t of hittables(ctx, p.team)) {
+    if (t === "orb" || t.kind !== "champion") continue;
+    const d = Math.hypot(t.x - from.x, t.z - from.z);
+    if (d < p.jump + t.radius && d < best) {
+      to = t;
+      best = d;
+    }
+  }
+  if (!to) return;
+  if (applyOnHit(ctx, to, p.onHit, source, from.x, from.z, p.abilityId ? { ability: p.abilityId } : {})) ctx.events.push({ t: "shotJump", from: from.id, to: to.id, ally: false, abilityId: p.abilityId ?? "" });
 }
 
 /**
@@ -689,6 +730,7 @@ export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.allyCooldown = 0;
   p.allyHeal = 0;
   p.stopsOnAlly = false;
+  p.jump = 0;
   p.encore = null;
   p.volley = -1;
   p.salvo = -1;
@@ -804,25 +846,28 @@ export function updateGrounds(ctx: Ctx): void {
       continue;
     }
     const owner = unitById(state, g.owner) ?? null;
+    // Those it gave something to: a cloud it leaves gives the rest of them only (GroundAoeAbility.cloud).
+    const touched: number[] = [];
     for (const t of hittables(ctx, g.team)) {
       const pos = targetPos(ctx, t);
-      if (Math.hypot(pos.x - g.x, pos.z - g.z) < g.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, g.onHit, owner, g.x, g.z, { ground: true });
+      if (Math.hypot(pos.x - g.x, pos.z - g.z) >= g.radius + pos.radius * rules.areaBodyFactor) continue;
+      if (applyOnHit(ctx, t, g.onHit, owner, g.x, g.z, { ground: true }) && t !== "orb") touched.push(t.id);
     }
     // Its own side inside, its caster too, gets what it carries for them (GroundAoeAbility.allies).
     if (g.allies && state.phase === "fight") {
       for (const t of champions(state)) {
         if (t.team !== g.team || !onField(t) || Math.hypot(t.x - g.x, t.z - g.z) >= g.radius + t.radius * rules.areaBodyFactor) continue;
-        // A cloud that heals over time gives its first tick below, as it is laid.
-        if (!g.allies.over) heal(ctx, t, g.allies.heal, owner);
-        applyStatuses(ctx, t, g.allies.status, { source: owner });
+        giveAllies(ctx, t, g.allies, owner);
+        touched.push(t.id);
       }
-      if (g.allies.over) spawnHealCloud(ctx, g, g.allies.heal, g.allies.over);
       // Its caster's lantern hanging inside is fed (GroundAoeAbility.allies.feedsCompanion).
-      if (g.allies.feedsCompanion && owner?.kind === "champion") {
+      const feeds = g.allies.feedsCompanion ?? 0;
+      if (feeds > 0 && owner?.kind === "champion") {
         const pet = companionOf(state, owner);
-        if (pet && !pet.dead && Math.hypot(pet.x - g.x, pet.z - g.z) < g.radius + pet.radius) feedCompanion(ctx, owner);
+        if (pet && !pet.dead && Math.hypot(pet.x - g.x, pet.z - g.z) < g.radius + pet.radius) for (let k = 0; k < feeds; k++) feedCompanion(ctx, owner);
       }
     }
+    if (g.cloud > 0) spawnCloud(ctx, g, touched);
     damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage, owner ?? null);
     if (g.cratePush && owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);
     ctx.events.push({ t: "groundBurst", id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
@@ -831,51 +876,66 @@ export function updateGrounds(ctx: Ctx): void {
   }
 }
 
-/** A cloud that heals over time where a ground effect went off (GroundAoeAbility.allies.over); its first tick at once. */
-function spawnHealCloud(ctx: Ctx, g: MatchState["grounds"][number], amount: number, over: { duration: number; interval: number }): void {
-  const cloud: HealCloud = {
+/** What a ground effect gives an allied champion (GroundAoeAbility.allies): its heal (the heal cap holds it) and its statuses. */
+function giveAllies(ctx: Ctx, t: ChampionUnit, allies: NonNullable<GroundEffect["allies"]>, owner: Unit | null): void {
+  if (allies.heal > 0) heal(ctx, t, allies.heal, owner);
+  applyStatuses(ctx, t, allies.status, { source: owner });
+}
+
+/** The cloud a ground effect leaves where it went off (GroundAoeAbility.cloud); `touched`: those it gave to as it went off. */
+function spawnCloud(ctx: Ctx, g: GroundEffect, touched: number[]): void {
+  const cloud: Cloud = {
     id: ctx.state.nextId++,
     owner: g.owner,
     team: g.team,
     x: g.x,
     z: g.z,
     radius: g.radius,
-    heal: amount,
-    interval: over.interval,
-    next: 0,
-    left: Math.max(1, Math.round(over.duration / over.interval)),
-    time: over.duration,
-    duration: over.duration,
+    time: g.cloud,
+    duration: g.cloud,
+    onHit: g.onHit,
+    allies: g.allies,
+    touched,
     abilityId: g.abilityId,
   };
-  ctx.state.healClouds.push(cloud);
-  healTick(ctx, cloud);
-}
-
-/** One tick of a heal cloud: every allied champion inside, its caster included, heals. */
-function healTick(ctx: Ctx, c: HealCloud): void {
-  const { state } = ctx;
-  c.left--;
-  c.next = c.interval;
-  if (state.phase !== "fight") return;
-  const owner = unitById(state, c.owner) ?? null;
-  for (const t of champions(state)) {
-    if (t.team !== c.team || !onField(t) || Math.hypot(t.x - c.x, t.z - c.z) >= c.radius + t.radius * rules.areaBodyFactor) continue;
-    heal(ctx, t, c.heal, owner);
+  ctx.state.clouds.push(cloud);
+  // Those inside as it went off got theirs with the blast.
+  for (const id of touched) {
+    const u = unitById(ctx.state, id);
+    if (u) ctx.events.push({ t: "cloudTouch", id: cloud.id, unit: id, ally: u.team === g.team, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId });
   }
-  ctx.events.push({ t: "healCloudTick", id: c.id, x: c.x, z: c.z, radius: c.radius, abilityId: c.abilityId });
 }
 
-/** Heal clouds: each ticks on its own clock while it has ticks left, and goes when its time is up. */
-export function updateHealClouds(ctx: Ctx): void {
+/**
+ * Clouds: whoever has come into one gets what it gives, once (an enemy its on-hit, an allied champion its gift for
+ * allies), and keeps it when they step out; each goes when its time is up.
+ */
+export function updateClouds(ctx: Ctx): void {
   const { state, dt } = ctx;
-  for (let i = state.healClouds.length - 1; i >= 0; i--) {
-    const c = state.healClouds[i]!;
+  for (let i = state.clouds.length - 1; i >= 0; i--) {
+    const c = state.clouds[i]!;
     c.time -= dt;
-    c.next -= dt;
     // (A tolerance: the clock is a sum of fixed ticks.)
-    if (c.left > 0 && c.next <= HEAL_CLOCK_SLACK) healTick(ctx, c);
-    if (c.time <= HEAL_CLOCK_SLACK) state.healClouds.splice(i, 1);
+    if (c.time <= CLOUD_CLOCK_SLACK) {
+      state.clouds.splice(i, 1);
+      continue;
+    }
+    const owner = unitById(state, c.owner) ?? null;
+    for (const t of hittables(ctx, c.team)) {
+      if (t === "orb" || c.touched.includes(t.id)) continue;
+      const pos = targetPos(ctx, t);
+      if (Math.hypot(pos.x - c.x, pos.z - c.z) >= c.radius + pos.radius * rules.areaBodyFactor) continue;
+      if (!applyOnHit(ctx, t, c.onHit, owner, c.x, c.z, { ground: true })) continue;
+      c.touched.push(t.id);
+      ctx.events.push({ t: "cloudTouch", id: c.id, unit: t.id, ally: false, x: c.x, z: c.z, radius: c.radius, abilityId: c.abilityId });
+    }
+    if (!c.allies || state.phase !== "fight") continue;
+    for (const t of champions(state)) {
+      if (t.team !== c.team || !onField(t) || c.touched.includes(t.id) || Math.hypot(t.x - c.x, t.z - c.z) >= c.radius + t.radius * rules.areaBodyFactor) continue;
+      giveAllies(ctx, t, c.allies, owner);
+      c.touched.push(t.id);
+      ctx.events.push({ t: "cloudTouch", id: c.id, unit: t.id, ally: true, x: c.x, z: c.z, radius: c.radius, abilityId: c.abilityId });
+    }
   }
 }
 

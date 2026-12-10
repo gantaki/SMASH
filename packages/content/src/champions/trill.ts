@@ -57,28 +57,31 @@ export const trill: Champion = {
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
     },
     secondary: {
-      kind: "groundAoe",
+      kind: "projectile",
       id: "trill.aria",
       name: "Aria",
-      description: "A chord up to {9 m} away, {2} charges, bursts after {0.35 s} within {2 m}: allies and he heal {12 health} and get [tempo] {30%}; enemies take {8 damage} and [lento] {30%}. Both last {1.5 s}.",
+      description: "A chord ({11 m}): the first champion it meets, then one of the other side within {6 m}. Enemy: {14 damage}, [lento] {30%}; ally or he: {12 health}, [tempo] {30%}. Both {1.5 s}.",
       // A placeholder until Aria has an icon of its own.
       icon: "encore",
-      // Battlerite's support heal: a small circle on charges that has to be landed. A charge comes back in 7 s.
-      cooldown: 7,
-      uses: 2,
-      // With the delay, 0.65 s from the press to the burst: long enough to step out of (content.test.ts).
-      castTime: 0.3,
-      castMoveMultiplier: 0.6,
-      maxRange: 9,
-      radius: 2,
-      delay: 0.35,
-      onHit: { damage: 8, status: [{ id: "lento", amount: 0.3, duration: 1.5 }] },
-      // "A little heal": 24 health from both charges, inside the heal cap's 40 (rules.healCap).
-      allies: { heal: 12, status: [{ id: "tempo", amount: 0.3, duration: 1.5 }] },
-      // The circle closing in as five voices come down into it, a column of light (render/vfx/trill/Aria.ts).
-      vfx: { code: "trill_aria" },
+      // Battlerite's Blood Kunai on a support: one shot that strikes one side and heals the other. Off an enemy it
+      // jumps to the most hurt friend near them, himself too; stopped on a friend, to the enemy nearest them. In a 2v2
+      // the friend is mostly at the enemy, so most chords do both. 12 health every 5 s, the hit 14.
+      cooldown: 5,
+      castTime: 0.5,
+      castMoveMultiplier: 0.3,
+      speed: 38,
+      range: 11,
+      radius: 0.45,
+      onHit: { damage: 14, status: [{ id: "lento", amount: 0.3, duration: 1.5 }] },
+      allyHeal: 12,
+      throughAlly: [{ id: "tempo", amount: 0.3, duration: 1.5 }],
+      stopsOnAlly: true,
+      jump: { radius: 6 },
+      // The Note's own look, larger, until the chord has its own (a separate task).
+      visual: { core: ROSIN, glow: VIOLET, size: 0.22 },
+      vfx: { code: "trill_note" },
       color: ROSIN,
-      sfx: { cast: "windup_fire", fire: "blink", hit: "counter_stance" },
+      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
     },
     mobility: withEx<LeapAbility>(
       {

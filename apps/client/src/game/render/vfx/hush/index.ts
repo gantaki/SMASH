@@ -120,7 +120,7 @@ class HushFx implements ChampionFx {
       case "puff":
       case "throughAlly":
       case "channelTick":
-      case "healCloudTick":
+      case "cloudTouch":
         return !!codeOf(e.abilityId);
       case "projectileEnd":
         return !!codeOf(e.abilityId);
@@ -230,18 +230,14 @@ class HushFx implements ChampionFx {
         this.mothdust.through(q.x, q.z, l.p);
         break;
       }
-      case "healCloudTick": {
-        if (codeOf(e.abilityId) !== "hush_moonpollen") break;
-        const cloud = state.healClouds.find((x) => x.id === e.id);
+      case "cloudTouch": {
+        if (!e.ally || codeOf(e.abilityId) !== "hush_moonpollen") break;
+        const cloud = state.clouds.find((x) => x.id === e.id);
         const l = cloud ? this.lookOfUnit(state, cloud.owner) : undefined;
+        const friend = unit(e.unit);
         if (!cloud || !l) break;
-        // The friends it healed (its own side inside), where the viewer sees them.
-        const friends: { x: number; z: number }[] = [];
-        for (const u of state.units) {
-          if (u.kind !== "champion" || u.dead || u.team !== cloud.team || c.hidden.has(u.id)) continue;
-          const q = c.pos(u);
-          if (Math.hypot(q.x - e.x, q.z - e.z) <= e.radius + u.radius) friends.push(q);
-        }
+        // The friend it gave to, where the viewer sees them.
+        const friends = friend && !c.hidden.has(friend.id) ? [c.pos(friend)] : [];
         this.moonpollen.tick(e.x, e.z, e.radius, friends, l.p);
         break;
       }
@@ -355,8 +351,8 @@ class HushFx implements ChampionFx {
       this.wingbeat.hold(g.id, q.x, q.z, g.radius, g.time / Math.max(1e-6, g.duration), l.p, l.d, frame, dt);
     }
     this.wingbeat.endFrame(frame);
-    // Her heal clouds, each while it hangs in the sim (a danger or a help on the floor: drawn whatever the fog).
-    for (const h of state.healClouds) {
+    // Her clouds, each while it hangs in the sim (a danger or a help on the floor: drawn whatever the fog).
+    for (const h of state.clouds) {
       if (codeOf(h.abilityId) !== "hush_moonpollen") continue;
       const l = this.lookOfUnit(state, h.owner);
       if (l) this.moonpollen.hold(h.id, h.x, h.z, h.radius, h.time, h.duration, l.p, frame, time, dt);

@@ -91,7 +91,7 @@ const flit = hush.abilities.mobility!;
 const wingbeat = hush.abilities.q!;
 const vigil = hush.abilities.ultimate!;
 const lamp = lanternMoth.command;
-if (dust.kind !== "projectile" || swarm.kind !== "projectile" || lullaby.kind !== "groundAoe" || pollen.kind !== "groundAoe" || !pollen.allies || !pollen.uses || !vigil_finale() || flit.kind !== "blink" || !flit.departure || wingbeat.kind !== "gust" || vigil.kind !== "channel" || lamp.kind !== "lantern") {
+if (dust.kind !== "projectile" || swarm.kind !== "projectile" || lullaby.kind !== "groundAoe" || pollen.kind !== "groundAoe" || !pollen.allies || !pollen.cloud || !vigil_finale() || flit.kind !== "blink" || !flit.departure || wingbeat.kind !== "gust" || vigil.kind !== "channel" || lamp.kind !== "lantern") {
   throw new Error("Phalena's kit changed shape: these tests are written for a shot, a fan, a healing circle on charges, a delayed circle, a blink, a wind round her, a channel that ends in a sleep and a lantern");
 }
 function vigil_finale(): boolean {
@@ -267,8 +267,14 @@ describe("Lullaby: sleep that any damage breaks", () => {
   });
 });
 
-describe("Moonpollen: a heal she has to land, on charges", () => {
-  it("heals her and her ally inside when it settles, not the enemy, and wakes no sleeper", () => {
+describe("Moonpollen: a cloud whoever touches gets it from", () => {
+  const allies = pollen.allies!;
+  const regen = allies.status!.find((st) => st.id === "regen")!;
+  /** Health a friend gets from it all told: at once, then the regen it leaves. */
+  const whole = allies.heal + regen.amount! * regen.duration;
+  const settle = (pollen.castTime ?? 0) + pollen.delay;
+
+  it("as it settles: she and her ally inside heal and get [regen]; the enemy inside is blinded, not hurt, and sleeps on", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
     place(s.ally!, -5, 4.5);
@@ -279,51 +285,72 @@ describe("Moonpollen: a heal she has to land, on charges", () => {
     applyStatus(ctx, s.b, { id: "sleep", duration: 3 }, { source: s.a });
     const enemyHp = s.b.hp;
     s.press(0, "secondary", -5.5, 5);
-    const ev = s.run((pollen.castTime ?? 0) + pollen.delay + 0.1);
-    // The first tick, as it settles.
-    expect(healOf(ev, s.a)).toBe(pollen.allies!.heal);
-    expect(healOf(ev, s.ally!)).toBe(pollen.allies!.heal);
+    const ev = s.run(settle + TICK_DT);
+    expect(healOf(ev, s.a)).toBe(allies.heal);
+    expect(healOf(ev, s.ally!)).toBe(allies.heal);
+    expect(hasStatus(s.a, "regen")).toBe(true);
+    expect(hasStatus(s.ally!, "regen")).toBe(true);
+    expect(hasStatus(s.b, "blind")).toBe(true);
     expect(s.b.hp).toBe(enemyHp);
     expect(hasStatus(s.b, "sleep")).toBe(true);
   });
 
-  it("heals over time: a tick as it settles and every interval while it hangs, and no more", () => {
+  it("what a friend got stays with them when they step out: the whole heal, once", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
     place(s.ally!, -5, 4.5);
     place(s.b, 6, -10);
-    const ctx = ctxOf(s.state);
-    hurt(ctx, s.a, 35, s.b);
-    hurt(ctx, s.ally!, 35, s.b);
-    const over = pollen.allies!.over!;
-    const ticks = Math.round(over.duration / over.interval);
-    s.press(0, "secondary", -5.5, 4.5);
-    const ev = s.run((pollen.castTime ?? 0) + pollen.delay + over.duration + 0.5);
-    expect(of(ev, "healCloudTick")).toHaveLength(ticks);
-    expect(healOf(ev, s.a)).toBe(pollen.allies!.heal * ticks);
-    expect(healOf(ev, s.ally!)).toBe(pollen.allies!.heal * ticks);
-    expect(s.state.healClouds).toHaveLength(0);
-  });
-
-  it("whoever steps out of the cloud heals no more", () => {
-    const s = scene("grakk", "pyra");
-    place(s.a, -6, 4.5);
-    place(s.ally!, -5, 4.5);
-    place(s.b, 6, -10);
-    const ctx = ctxOf(s.state);
-    hurt(ctx, s.ally!, 35, s.b);
-    const over = pollen.allies!.over!;
+    hurt(ctxOf(s.state), s.ally!, 35, s.b);
     s.press(0, "secondary", -5, 4.5);
-    const first = s.run((pollen.castTime ?? 0) + pollen.delay + 0.1);
-    expect(healOf(first, s.ally!)).toBe(pollen.allies!.heal);
-    // Out of it (well past its edge): the ticks that come pass the ally by.
+    const first = s.run(settle + TICK_DT);
+    // Out of it at once (well past its edge), and back in while it still hangs: nothing more.
     place(s.ally!, -5 + pollen.radius + 2, 4.5);
-    const rest = s.run(over.duration);
-    expect(of(rest, "healCloudTick").length).toBeGreaterThan(0);
-    expect(healOf(rest, s.ally!)).toBe(0);
+    const out = s.run(pollen.cloud!.duration / 2);
+    place(s.ally!, -5, 4.5);
+    const back = s.run(pollen.cloud!.duration);
+    expect(healOf([...first, ...out, ...back], s.ally!)).toBe(whole);
+    expect(of(back, "cloudTouch")).toHaveLength(0);
   });
 
-  it("holds two charges: two in a row, then the button waits for the first to come back", () => {
+  it("whoever comes into it while it hangs gets it, once: a friend the heal, an enemy the blind", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -10, 4.5);
+    place(s.ally!, -5 + pollen.radius + 2, 4.5);
+    place(s.b, -5, 4.5 - pollen.radius - 2);
+    hurt(ctxOf(s.state), s.ally!, 35, s.b);
+    s.press(0, "secondary", -5, 4.5);
+    const settled = s.run(settle + TICK_DT);
+    expect(healOf(settled, s.ally!)).toBe(0);
+    expect(hasStatus(s.b, "blind")).toBe(false);
+    // A second in, both walk into it.
+    s.run(1);
+    place(s.ally!, -5.5, 4.5);
+    place(s.b, -4.5, 4.5);
+    const came = s.run(TICK_DT);
+    expect(of(came, "cloudTouch").map((e) => [e.unit, e.ally])).toEqual(expect.arrayContaining([[s.ally!.id, true], [s.b.id, false]]));
+    expect(healOf(came, s.ally!)).toBe(allies.heal);
+    expect(hasStatus(s.ally!, "regen")).toBe(true);
+    expect(statusOf(s.b, "blind")?.time).toBeCloseTo(pollen.onHit.status![0]!.duration, 1);
+    // Its time out, it is gone, and gives nothing more.
+    s.run(pollen.cloud!.duration);
+    expect(s.state.clouds).toHaveLength(0);
+  });
+
+  it("after its time no one who walks in gets anything", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -10, 4.5);
+    place(s.ally!, -5 + pollen.radius + 2, 4.5);
+    place(s.b, 6, -10);
+    hurt(ctxOf(s.state), s.ally!, 35, s.b);
+    s.press(0, "secondary", -5, 4.5);
+    s.run(settle + pollen.cloud!.duration + 0.1);
+    place(s.ally!, -5, 4.5);
+    const late = s.run(0.5);
+    expect(healOf(late, s.ally!)).toBe(0);
+    expect(of(late, "cloudTouch")).toHaveLength(0);
+  });
+
+  it("one at a time: pressed again before its cooldown, nothing", () => {
     const s = scene("grakk");
     place(s.a, -6, 4.5);
     place(s.b, 6, -10);
@@ -331,25 +358,22 @@ describe("Moonpollen: a heal she has to land, on charges", () => {
     s.run(0.8);
     s.press(0, "secondary", -4, 4.5);
     const second = s.run(0.8);
-    expect(of(second, "groundSpawn").filter((e) => e.abilityId === pollen.id)).toHaveLength(1);
-    expect(s.a.spent.secondary).toBe(pollen.uses);
+    expect(of(second, "groundSpawn").filter((e) => e.abilityId === pollen.id)).toHaveLength(0);
+    s.run(pollen.cooldown);
     s.press(0, "secondary", -4, 4.5);
     const third = s.run(0.8);
-    expect(of(third, "groundSpawn").filter((e) => e.abilityId === pollen.id)).toHaveLength(0);
-    s.run(pollen.cooldown);
-    expect(s.a.spent.secondary).toBeLessThan(pollen.uses!);
+    expect(of(third, "groundSpawn").filter((e) => e.abilityId === pollen.id)).toHaveLength(1);
   });
 
-  it("feeds the lantern hanging inside", () => {
+  it("over her hanging lantern it feeds it as four Mothdust would: the light at its full", () => {
     const s = scene("grakk");
     place(s.a, -6, 4.5);
     place(s.b, 6, -10);
     hangLantern(s, -4, 4.5);
-    const light = s.pet.light;
     s.press(0, "secondary", -4, 4.5);
-    const ev = s.run((pollen.castTime ?? 0) + pollen.delay + 0.1);
-    expect(of(ev, "companionFeed")).toHaveLength(1);
-    expect(s.pet.light).toBeGreaterThan(light);
+    const ev = s.run(settle + TICK_DT);
+    expect(of(ev, "companionFeed")).toHaveLength(allies.feedsCompanion!);
+    expect(s.pet.light).toBe(lamp.light.max);
   });
 });
 

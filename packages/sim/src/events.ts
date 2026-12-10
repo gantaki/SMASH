@@ -136,8 +136,16 @@ export type SimEvent =
   | { t: "companionCover"; unit: number; x: number; z: number; duration: number }
   /** A companion lying as cover was knocked on by its owner and rolls again, along (dx, dz). */
   | { t: "companionPush"; unit: number; x: number; z: number; dx: number; dz: number }
-  /** A heal cloud's tick: allied champions inside healed (GroundAoeAbility.allies.over). */
-  | { t: "healCloudTick"; id: number; x: number; z: number; radius: number; abilityId: string }
+  /**
+   * Champion or companion `unit` came into cloud `id` (GroundAoeAbility.cloud), at (x, z) of `radius`, and got what it
+   * gives: an ally (`ally`) its gift for allies, an enemy its on-hit.
+   */
+  /**
+   * A shot that jumps (ProjectileAbility.jump) went on from champion `from`, where it landed, to champion `to` of the
+   * other side: an ally (`ally`) healed, or an enemy struck.
+   */
+  | { t: "shotJump"; from: number; to: number; ally: boolean; abilityId: string }
+  | { t: "cloudTouch"; id: number; unit: number; ally: boolean; x: number; z: number; radius: number; abilityId: string }
   /** A puff of dust where a champion blinked from, or landed (BlinkAbility.departure). */
   | { t: "puff"; unit: number; x: number; z: number; radius: number; abilityId: string; landing?: boolean }
   /** A lantern began to hang and shine where it was sent (the `lantern` command). */

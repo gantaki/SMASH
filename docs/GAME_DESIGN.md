@@ -757,7 +757,8 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
   whatever a support gives "allies" it gives itself too (a heal, a shield, a haste on landing). As in Battlerite, a
   support can win a duel: a heal on itself, blows of its own, control and its ultimate. Supports lean different ways
   (heals, shields, control, a fighter's blows, a tank's body), each with its one heal. A heal is a skill shot to be
-  landed, mostly on LMB or RMB and often a small circle on charges (`uses`); a shield or a buff on one friend needs no
+  landed, mostly on LMB or RMB, each support's of its own shape (Moonpollen's cloud a friend touches, Aria's chord
+  that jumps, the Tongue); a shield or a buff on one friend needs no
   aim: it goes at once on the ally nearest the cursor, or on the caster when nobody is nearer (`BuffAbility.target`).
 - **Every basic attack gives the kit something to do between cooldowns.** If it is weak by design, it sets up the rest of
   the kit, so the player is never only waiting.

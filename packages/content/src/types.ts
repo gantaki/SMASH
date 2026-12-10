@@ -472,6 +472,13 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    * there, instead of flying on through: a shot for a friend is a shot not fired at the enemy (Trill's Note).
    */
   stopsOnAlly?: boolean;
+  /**
+   * Where it lands it jumps once to a champion of the other side within `radius` of the one it reached (Trill's Aria,
+   * Battlerite's Blood Kunai): off an enemy champion to the most hurt allied champion, its caster too, who gets what
+   * the shot gives allies (`allyHeal`, `throughAlly`); off an ally (with `stopsOnAlly`) to the nearest enemy champion,
+   * who takes `onHit`. No one within it: no jump.
+   */
+  jump?: { radius: number };
 }
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
@@ -505,15 +512,18 @@ export interface GroundAoeAbility extends AbilityCommon {
   allies?: {
     heal: number;
     status?: readonly StatusSpec[];
-    /** It also feeds the caster's lantern if the lantern hangs inside when it goes off (as Mothdust through it does). */
-    feedsCompanion?: boolean;
     /**
-     * Not all at once: it hangs as a cloud for `duration` seconds from when it goes off, and as it goes off and then
-     * every `interval`, every allied champion inside heals `heal` (a tick); whoever steps out heals no more. `status`
-     * and the lantern's feed come once, as it goes off.
+     * It also feeds the caster's lantern if the lantern hangs inside when it goes off: as this many Mothdust through it
+     * would (CompanionDef lantern's `feed`, each up to its most).
      */
-    over?: { duration: number; interval: number };
+    feedsCompanion?: number;
   };
+  /**
+   * It hangs as a cloud for `duration` seconds from when it goes off (Phalena's Moonpollen): whoever comes into it in
+   * that time gets what it gave those inside as it went off, once each: an allied champion `allies` (its caster too),
+   * an enemy `onHit`. What they got stays with them when they step out.
+   */
+  cloud?: { duration: number };
 }
 
 export interface ConeAbility extends AbilityCommon {

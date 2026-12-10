@@ -70,23 +70,24 @@ export const hush: Champion = {
       kind: "groundAoe",
       id: "hush.moonpollen",
       name: "Moonpollen",
-      description: "A cloud of pollen up to {10 m} away, {2} charges, settles after {0.4 s} within {2 m} and hangs {2 s}: allies and she inside heal {4 health} every {0.5 s}.",
+      description: "A cloud up to {10 m} away settles within {2.5 m} after {0.2 s} and hangs {2.5 s}. An ally who touches it: {8 health} and [regen] {8} a second for {2 s}; an enemy: [blind] {1.5 s}.",
       // A placeholder until Moonpollen has an icon of its own.
       icon: "well",
-      // Battlerite's support heal: a circle on charges that has to be landed, on a friend or under her own feet. A charge
-      // comes back in 8 s. Not at once: 4 health as it settles and every half second while it hangs, 16 to whoever
-      // stays in it the whole 2 s, so a friend who is chased out of it (or runs) gets less; both charges are 32, inside
-      // the heal cap's 40 (rules.healCap). Nothing for the enemy: it wakes no sleeper, and Trill's Aria is the heal
-      // that cuts both ways.
-      cooldown: 8,
-      uses: 2,
-      castTime: 0.3,
+      // Her heal on ADR 0062's support pass: a cloud whoever comes into gets it from, once, and keeps it when they step
+      // out (GroundAoeAbility.cloud), so a friend has only to touch it. 24 health to a friend, 8 at once and 16 over
+      // 2 s, inside the heal cap's 40 (rules.healCap); one cloud every 5.5 s, Battlerite's support heals' rhythm. An
+      // enemy who comes into it is blinded (Ulric's Holy Light answers a diver so): a peel, and no damage, so it wakes no
+      // sleeper. Over her hanging lantern, it feeds it as four Mothdust would: the light at its full.
+      cooldown: 5.5,
+      castTime: 0.45,
       castMoveMultiplier: 0.6,
       maxRange: 10,
-      radius: 2,
-      delay: 0.4,
-      onHit: { damage: 0 },
-      allies: { heal: 4, feedsCompanion: true, over: { duration: 2, interval: 0.5 } },
+      radius: 2.5,
+      // With the wind-up, 0.65 s from the press: a blind is walked out of like any delayed circle (content.test.ts).
+      delay: 0.2,
+      onHit: { damage: 0, status: [{ id: "blind", amount: 4, duration: 1.5 }] },
+      allies: { heal: 8, status: [{ id: "regen", amount: 8, duration: 2 }], feedsCompanion: 4 },
+      cloud: { duration: 2.5 },
       color: PALE,
       sfx: { cast: "windup_fire", fire: "blink", hit: "counter_stance" },
       vfx: { code: "hush_moonpollen" },
