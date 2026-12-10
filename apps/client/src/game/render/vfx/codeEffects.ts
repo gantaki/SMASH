@@ -8,6 +8,7 @@ import { FEINT_CODES } from "./feint/codes.ts";
 import { FOLD_CODES } from "./fold/codes.ts";
 import { GOCHU_CODES } from "./gochu/codes.ts";
 import { GRAKK_CODES } from "./grakk/codes.ts";
+import { GULP_CODES } from "./gulp/codes.ts";
 import { HAUL_CODES } from "./haul/codes.ts";
 import { HUSH_CODES } from "./hush/codes.ts";
 import { LATCH_CODES } from "./latch/codes.ts";
@@ -29,8 +30,9 @@ import { WICK_CODES } from "./wick/codes.ts";
  * `kit`: drawn by its champion's module (kits.ts): every event and frame of the ability, the events it claims in place
  * of the view's plain particles. List `flight` beside it for a projectile whose head the module draws (no core).
  * `chain`: the module draws the line of a hook (to the shot, the catch, a companion held on it) in place of the view's
- * plain thread. `shell`: the shield a buff puts on someone (Allegro's), drawn by the giver's module on whoever holds it
- * in place of the plain bubble (`shellOn`).
+ * plain thread. `shell`: the shield a buff puts on someone (Allegro's), or every shield a champion gives (Chanchu's:
+ * his Big Gulp's code lists it), drawn by the giver's module on whoever holds it in place of the plain bubble
+ * (`shellOn`).
  */
 export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "guard" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll" | "kit" | "chain" | "shell";
 
@@ -48,6 +50,7 @@ export const CODE_VFX = {
   ...TRILL_CODES,
   ...WICK_CODES,
   ...FOLD_CODES,
+  ...GULP_CODES,
   /** Three ribbons of fire braided along the jump; Flash Fire's blast is a ring of flames (BlinkTrail.ts, light.ts). */
   pyra_blink: { on: ["blink", "nova"], module: "BlinkTrail.ts" },
   /** A small ball of fire with a ribbon of flame behind it (FireShots.ts). */
@@ -90,8 +93,9 @@ export function codeOn(id: string | undefined, hook: CodeHook): boolean {
 }
 
 /**
- * The code effect that draws the shield unit `u` holds, when whoever gave it has one on the `shell` hook (Trill's
- * Allegro): the view then draws no bubble round `u`, the giver's module draws its shell.
+ * The code effect that draws the shield unit `u` holds, when whoever gave it has one on the `shell` hook: a buff that
+ * gives shields (Trill's Allegro), or any other ability on it, whose module then draws every shield its champion gives
+ * (Chanchu's Big Gulp). The view then draws no bubble round `u`, the giver's module draws its shell.
  */
 export function shellOn(state: MatchState, u: Unit): CodeVfxId | undefined {
   if (statusStrength(u, "shield") <= 0) return undefined;
@@ -100,7 +104,7 @@ export function shellOn(state: MatchState, u: Unit): CodeVfxId | undefined {
   if (from?.kind !== "champion") return undefined;
   for (const a of Object.values(getChampion(from.champion).abilities)) {
     const code = a.vfx?.code;
-    if (a.kind === "buff" && a.status.some((s) => s.id === "shield") && codeOn(code, "shell")) return code as CodeVfxId;
+    if (codeOn(code, "shell") && (a.kind !== "buff" || a.status.some((s) => s.id === "shield"))) return code as CodeVfxId;
   }
   return undefined;
 }

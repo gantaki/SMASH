@@ -6,6 +6,7 @@ import { foldFx } from "./fold/index.ts";
 import { gochuFx } from "./gochu/index.ts";
 import { haulFx } from "./haul/index.ts";
 import { grakkFx } from "./grakk/index.ts";
+import { gulpFx } from "./gulp/index.ts";
 import { hushFx } from "./hush/index.ts";
 import { latchFx } from "./latch/index.ts";
 import { luneFx } from "./lune/index.ts";
@@ -14,4 +15,4 @@ import { tallyFx } from "./tally/index.ts";
 import { trillFx } from "./trill/index.ts";
 import { wickFx } from "./wick/index.ts";
 
-export const CHAMPION_FX: readonly ChampionFxFactory[] = [grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx, haulFx, latchFx, trillFx, wickFx, foldFx];
+export const CHAMPION_FX: readonly ChampionFxFactory[] = [grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx, haulFx, latchFx, trillFx, wickFx, foldFx, gulpFx];

@@ -54,6 +54,7 @@ export const gulp: Champion = {
       companion: { speed: 16, range: 9, radius: 0.4, visual: { core: "#f2fbff", glow: SPIT, size: 0.3 } },
       color: SPIT,
       sfx: { cast: "windup_bash", fire: "shield_bash" },
+      vfx: { code: "gulp_spitout" },
     },
   },
   abilities: {
@@ -77,6 +78,7 @@ export const gulp: Champion = {
       cratePush: 1,
       color: SPIT,
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+      vfx: { code: "gulp_spit" },
     },
     secondary: {
       kind: "projectile",
@@ -98,6 +100,7 @@ export const gulp: Champion = {
       visual: { core: "#ff9aa8", glow: "#d9506a", size: 0.2 },
       color: "#ff8fa3",
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
+      vfx: { code: "gulp_tongue" },
     },
     mobility: withEx<LeapAbility>(
       {
@@ -115,6 +118,7 @@ export const gulp: Champion = {
         landing: { radius: 2.4, onHit: { damage: 10, knockback: { distance: 3, duration: 0.2 } }, cratePush: 8 },
         color: POND,
         sfx: { fire: "leap", hit: "ground_slam" },
+        vfx: { code: "gulp_flop" },
       },
       {
         id: "gulp.bellyFlop.ex",
@@ -140,6 +144,7 @@ export const gulp: Champion = {
       punish: [{ id: "root", duration: 0.8 }],
       color: POND,
       sfx: { fire: "counter_stance", hit: "counter_trigger" },
+      vfx: { code: "gulp_maw" },
     },
     e: {
       kind: "groundAoe",
@@ -158,6 +163,7 @@ export const gulp: Champion = {
       leaveZone: { radius: 3, duration: 3.5, tickInterval: 0.5, onTick: BOGGED, color: MUD },
       color: MUD,
       sfx: { cast: "windup_fire", fire: "aoe_mark" },
+      vfx: { code: "gulp_bog" },
     },
     companion: {
       kind: "companionCommand",
@@ -199,6 +205,7 @@ export const gulp: Champion = {
       cough: 40,
       color: POND,
       sfx: { cast: "ult_cast", fire: "ground_slam" },
+      vfx: { code: "gulp_gulp" },
     },
   },
 };
