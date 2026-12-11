@@ -27,13 +27,13 @@ import { inJar } from "./jar.ts";
 import { casterIsThere } from "./projectiles.ts";
 import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
-import { shardUseful } from "./objectives.ts";
+import { essenceUseful, shardUseful } from "./objectives.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
 import { seenBy, visibleTo } from "./vision.ts";
 import { leapReach, perchable } from "./perch.ts";
 import { pressTarget } from "./press.ts";
-import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Shard, type Unit } from "./state.ts";
+import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Unit } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
 /** Room a bot keeps from where the Press's walls are about to come (press.ts), past the wall's own margin. */
@@ -94,7 +94,8 @@ const CENTER_PULL = 0.4;
  * A bot goes for a shard it can use from this close, and only while it is out of the fight: the enemy out of sight,
  * or further than `SHARD_SAFE` and than the bot's own reach (`SHARD_DISENGAGED` past its keep range). Badly hurt
  * (below `SHARD_HURT` of its health) it leaves a fight for a health shard once the enemy is `SHARD_SAFE` away.
- * On its way it walks at the shard (`SHARD_PULL`) and what else it wanted only nudges it (`SHARD_REST`).
+ * On its way it walks at the shard (`SHARD_PULL`) and what else it wanted only nudges it (`SHARD_REST`). A fallen
+ * team-mate's essence (rules.essence) is a shard of health to it, whatever energy it holds besides.
  */
 const SHARD_REACH = 8;
 const SHARD_SAFE = 5;
@@ -815,10 +816,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
   // A shard close by that the bot can use, while it is out of the fight (or badly hurt and after health): go and
   // take it, round whatever stands in the way. The zone must not have passed over it.
-  let shard: Shard | null = null;
-  for (const s of state.shards) {
-    if (!s.alive || !shardUseful(b, s) || Math.hypot(s.x, s.z) >= zone) continue;
-    const hurt = s.kind === "health" && b.hp < b.maxHp * SHARD_HURT;
+  // A fallen team-mate's essence is taken the same way: it always has health in it, and its energy.
+  let shard: Vec2 | null = null;
+  const pickups = [
+    ...state.shards.filter((s) => s.alive && shardUseful(b, s)).map((s) => ({ x: s.x, z: s.z, health: s.kind === "health" })),
+    ...state.essences.filter((e) => essenceUseful(b, e)).map((e) => ({ x: e.x, z: e.z, health: true })),
+  ];
+  for (const s of pickups) {
+    if (Math.hypot(s.x, s.z) >= zone) continue;
+    const hurt = s.health && b.hp < b.maxHp * SHARD_HURT;
     if (!(d > SHARD_SAFE && (hurt || !sees || d > profile.keepRange.max + SHARD_DISENGAGED))) continue;
     if (!shard || Math.hypot(s.x - b.x, s.z - b.z) < Math.hypot(shard.x - b.x, shard.z - b.z)) shard = s;
   }

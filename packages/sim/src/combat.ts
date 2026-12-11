@@ -10,6 +10,7 @@ import { onLine } from "./fling.ts";
 import { shoveImpact } from "./impact.ts";
 import { breakJar, jarCommand } from "./jar.ts";
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
+import { dropEssence } from "./objectives.ts";
 import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
 import { isImmaterial } from "./immaterial.ts";
@@ -454,6 +455,8 @@ export function strikeDown(ctx: Ctx, u: ChampionUnit, player: ChampionUnit): voi
 function die(ctx: Ctx, u: ChampionUnit): void {
   u.dead = true;
   u.deadTime = 0;
+  // Its energy is left lying for its team-mates, if any still stand (objectives.ts).
+  dropEssence(ctx, u);
   // What its mouth held comes out; inside somebody else's, it lies where that one stands.
   mouthOnDeath(ctx, u);
   cancelCast(ctx, u);

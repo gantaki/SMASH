@@ -86,6 +86,9 @@ export const rules: MatchRules = {
   energy: { max: 100, start: 0, commandCost: 25, exCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, perHeal: 0.55, center: { perSecond: 2 } },
   healCap: { margin: 40 },
   shards: { radius: 0.55, firstAt: 10, respawn: 20, health: 10, energy: 10 },
+  // Battlerite's death orb: the fallen's energy rounded up to 25s, and 24 health of its 12 + 12 true healing, here 20, as
+  // the orb's: what the arena gives is never held back by the heal cap. 0.5 m round empty, 1.1 m with a full bar.
+  essence: { step: 25, health: 20, radius: 0.5, radiusPerStep: 0.15 },
   slam: { stun: 0.6, damage: 10 },
   bump: BUMP,
   // minShove: the top of `weak` in a description (rich.ts). Every shove a kit has today is 2.5 m or more but Rosmar's

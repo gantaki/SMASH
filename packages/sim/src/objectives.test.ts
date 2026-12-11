@@ -2,8 +2,8 @@
 // shards away from it, and the heal cap that damage takes down.
 import { describe, expect, it } from "vitest";
 import { ARENA_IDS, arena, arenas, getChampion, lab, orbHp, playableChampions, rules, type ArenaId } from "@smash/content";
-import { TICK_DT, champions, createMatch, createRng, daisRadius, emptyInput, wallDistance, step, trainingCommand, type ChampionUnit, type MatchMode, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
-import { breakable, heal, hurt, knock } from "./combat.ts";
+import { TICK_DT, champions, createMatch, createRng, daisRadius, emptyInput, essenceRadius, wallDistance, step, trainingCommand, type ChampionUnit, type MatchMode, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { breakable, heal, hurt, knock, strikeDown } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
 
@@ -302,6 +302,137 @@ describe("shards", () => {
   });
 });
 
+describe("the essence of the fallen", () => {
+  /** A 2v2 with everybody well away from the dais and the shards: a0 and a1 one team, b0 and b1 the other. */
+  const twoOnTwo = () => {
+    const s = scene(4);
+    const [a0, b0, a1, b1] = s.units as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(a0, -8, 8);
+    place(a1, 8, 8);
+    place(b0, 8, -8);
+    place(b1, -8, -8);
+    return { s, a0, b0, a1, b1 };
+  };
+  const kill = (s: Scene, u: ChampionUnit, by: ChampionUnit) => {
+    hurt(s.ctx, u, u.hp + 1000, by, { exact: true });
+    expect(u.dead).toBe(true);
+  };
+
+  it("lies where a champion fell while a team-mate stands, with its energy rounded up to a step", () => {
+    for (const [had, holds] of [[0, 0], [1, 25], [30, 50], [50, 50], [74.9, 75], [100, 100]] as const) {
+      const { s, b0, a1 } = twoOnTwo();
+      a1.energy = had;
+      kill(s, a1, b0);
+      expect(s.state.essences, `${had}`).toHaveLength(1);
+      const e = s.state.essences[0]!;
+      expect(e.energy, `${had}`).toBe(holds);
+      expect([e.x, e.z, e.team, e.from]).toEqual([a1.x, a1.z, a1.team, a1.id]);
+      expect(of(s.ctx.events, "essenceDrop")).toHaveLength(1);
+    }
+  });
+
+  it("is wider the more energy it holds", () => {
+    expect(essenceRadius({ energy: 0 })).toBe(rules.essence.radius);
+    expect(essenceRadius({ energy: 100 })).toBeCloseTo(rules.essence.radius + 4 * rules.essence.radiusPerStep);
+  });
+
+  it("is left by nobody in a duel: the round is over", () => {
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    a.energy = 60;
+    kill(s, a, b);
+    expect(s.state.essences).toHaveLength(0);
+  });
+
+  it("is taken by a team-mate walking over it, not by an enemy: health past the heal cap and its energy", () => {
+    const { s, a0, b0, a1 } = twoOnTwo();
+    a1.energy = 40;
+    kill(s, a1, b0);
+    const e = s.state.essences[0]!;
+    // An enemy stands on it: it stays.
+    b0.hp = 50;
+    place(b0, e.x, e.z);
+    s.run(0.5);
+    expect(s.state.essences).toHaveLength(1);
+    expect(b0.hp).toBe(50);
+    place(b0, 8, -8);
+    // The team-mate, hurt below its heal cap's reach, walks onto it.
+    hurt(s.ctx, a0, 100, b0, { exact: true });
+    a0.energy = 10;
+    // Healed as far as its heal cap lets it: a heal would give nothing more.
+    a0.healCap = a0.hp;
+    const hp = a0.hp;
+    place(a0, e.x + essenceRadius(e) + a0.radius - 0.05, e.z);
+    const took = of(s.run(TICK_DT * 2), "essenceTake");
+    expect(took).toHaveLength(1);
+    expect(took[0]!.unit).toBe(a0.id);
+    expect(a0.hp).toBeCloseTo(hp + rules.essence.health);
+    expect(took[0]!.health).toBeCloseTo(rules.essence.health);
+    expect(a0.energy).toBeCloseTo(10 + 50);
+    expect(took[0]!.energy).toBeCloseTo(50);
+    expect(s.state.essences).toHaveLength(0);
+  });
+
+  it("is left lying by a team-mate that can use none of it; what does not fit is lost", () => {
+    const { s, a0, b0, a1 } = twoOnTwo();
+    a1.energy = 75;
+    kill(s, a1, b0);
+    const e = s.state.essences[0]!;
+    a0.hp = a0.maxHp;
+    a0.energy = rules.energy.max;
+    place(a0, e.x, e.z);
+    s.run(0.5);
+    expect(s.state.essences).toHaveLength(1);
+    // Room for 10 energy, full health: it takes the essence, and 10 of its 75.
+    place(a0, -8, 8);
+    a0.energy = rules.energy.max - 10;
+    place(a0, e.x, e.z);
+    const took = of(s.run(TICK_DT * 2), "essenceTake");
+    expect(took).toHaveLength(1);
+    expect(took[0]!.energy).toBeCloseTo(10);
+    expect(took[0]!.health).toBe(0);
+    expect(a0.energy).toBe(rules.energy.max);
+  });
+
+  it("lies where its holder stands when the champion fell inside one", () => {
+    const { s, b0, a1 } = twoOnTwo();
+    a1.inside = b0.id;
+    place(a1, 0, 0);
+    // Nothing hurts a champion inside another: it dies there only by what kills outright.
+    strikeDown(s.ctx, a1, b0);
+    const e = s.state.essences[0]!;
+    expect([e.x, e.z]).toEqual([b0.x, b0.z]);
+  });
+
+  it("is gone untaken where the arena's wall stands now (the Press's, closing in)", () => {
+    const { s, b0, a1 } = twoOnTwo();
+    kill(s, a1, b0);
+    // Past the wall as if it had closed over it.
+    s.state.essences[0]!.x = 1000;
+    const gone = of(s.run(TICK_DT * 2), "essenceVoid");
+    expect(gone).toHaveLength(1);
+    expect(s.state.essences).toHaveLength(0);
+  });
+
+  it("is gone untaken where sudden death's void has come", () => {
+    const { s, a0, b0, a1, b1 } = twoOnTwo();
+    // Nobody else dies of the zone's ticks meanwhile.
+    for (const u of [a0, b0, b1]) u.maxHp = u.hp = u.healCap = 1e6;
+    place(a1, 11, 11);
+    kill(s, a1, b0);
+    const e = s.state.essences[0]!;
+    s.state.roundTime = arena.suddenDeath.startAt;
+    s.run(0.05);
+    expect(s.state.essences).toHaveLength(1);
+    // The void at the last circle.
+    s.state.suddenDeath.startedAt -= 1000;
+    const gone = of(s.run(0.05), "essenceVoid");
+    expect(Math.hypot(e.x, e.z) + essenceRadius(e)).toBeGreaterThan(s.state.suddenDeath.voidRadius);
+    expect(gone.map((g) => g.id)).toEqual([e.id]);
+    expect(s.state.essences).toHaveLength(0);
+  });
+});
+
 describe("the orb", () => {
   it("has more health the bigger the teams: 40 in a duel, 10 more for each champion a team has beyond one", () => {
     for (const [players, hp] of [[2, 40], [4, 50], [6, 60]] as const) {
@@ -487,6 +618,23 @@ describe("bots and the objectives", () => {
     expect(Math.hypot(wall.x, wall.z)).toBeLessThan(Math.hypot(health.x, health.z));
     const ev = s.run(6);
     expect(of(ev, "shardTake").some((e) => e.unit === bot.id && e.kind === "health")).toBe(true);
+  });
+
+  it("a bot out of the fight goes to take a fallen team-mate's essence", () => {
+    const s = scene(4, undefined, "duel", "grakk");
+    const [bot, foe, mate, foe2] = s.units as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    expect(mate.team).toBe(bot.team);
+    for (const u of [foe, foe2]) immortal(u);
+    place(bot, -6, 10);
+    place(mate, -1, 12);
+    place(foe, 10, -12);
+    place(foe2, 12, -10);
+    mate.energy = 60;
+    hurt(s.ctx, mate, mate.hp + 1000, foe, { exact: true });
+    expect(s.state.essences).toHaveLength(1);
+    bot.hp = bot.maxHp - 40;
+    const ev = s.run(4);
+    expect(of(ev, "essenceTake").some((e) => e.unit === bot.id && e.energy > 0)).toBe(true);
   });
 
   it("a bot in a fight does not leave it for a shard", () => {

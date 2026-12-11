@@ -976,6 +976,19 @@ export interface Shard {
   nextAt: number;
 }
 
+/**
+ * A fallen champion's essence (rules.essence): it lies where `from` died, for its team-mates of `team` to take, with
+ * `energy` in it (the fallen's, rounded up to a step) and the rule's health.
+ */
+export interface Essence {
+  id: number;
+  team: Team;
+  from: number;
+  energy: number;
+  x: number;
+  z: number;
+}
+
 export type RiftPhase = "dormant" | "warn" | "erupt";
 
 /** A rift of the layout (RiftDef) and where it is in its cycle: dormant → warn → erupt → dormant, for the whole round. */
@@ -1071,6 +1084,8 @@ export interface MatchState {
   press: PressState | null;
   rifts: Rift[];
   shards: Shard[];
+  /** Essences of the fallen, lying to be taken (objectives.ts). */
+  essences: Essence[];
   arenas: ArenaZone[];
   wells: GravityWell[];
   firewalls: Firewall[];
@@ -1362,6 +1377,7 @@ export function createMatch(config: MatchConfig): MatchState {
     press: null,
     rifts: [],
     shards: [],
+    essences: [],
     arenas: [],
     wells: [],
     firewalls: [],
@@ -1398,6 +1414,7 @@ export function startRound(state: MatchState): void {
     time: def.delay,
     total: def.delay,
   }));
+  state.essences = [];
   // The layout's shards, none of them out yet.
   state.shards = layoutShards(layoutIdOf(state)).map((def) => ({ id: state.nextId++, kind: def.kind, x: def.x, z: def.z, alive: false, nextAt: rules.shards.firstAt }));
   const all = champions(state);

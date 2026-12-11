@@ -51,7 +51,7 @@ part of the client and the server lives. The rules that hold it together are the
 | `projectiles.ts`, `companions.ts`, `obstacles.ts` | Shots and ground effects; companions; raised walls and crates |
 | `mouth.ts`, `perch.ts`, `fling.ts` | One kit's mechanic each that other kits meet |
 | `floor.ts`, `surfaces.ts`, `geometry.ts` | Floor tiles and the arena wall; a layout's surfaces and fixtures; collision queries |
-| `hazards.ts`, `press.ts`, `objectives.ts` | Orb, sudden death, rifts; the Press's walls; the dais and shards |
+| `hazards.ts`, `press.ts`, `objectives.ts` | Orb, sudden death, rifts; the Press's walls; the dais, shards and the essence of the fallen |
 | `vision.ts` | Fog of war, a pure query for bots and the client ([ADR 0006](adr/0006-fog-of-war.md)) |
 | `preview.ts` | Where a shove would end (`shoveOutcome`), for bots |
 | `stats.ts` | The match score |
@@ -201,8 +201,8 @@ cooldowns, does not press what a status forbids, and sees only what its team see
 How a bot moves comes from the champion's `BotProfile` (`style`, `keepRange`). What it presses is decided **per
 ability kind**, not per champion, so a champion built from existing kinds gets a working bot with no new code; a new
 kind gets its rule in `packages/sim/src/bot.ts`. A bot keeps its range, strafes, dodges, contests the orb and the
-dais, picks up shards, avoids sudden death and rifts, commands its companion, and looks for slams by asking
-`shoveOutcome` whether a shove would end in something solid. In 2v2 it fights the nearest enemy still standing.
+dais, picks up shards and a fallen team-mate's essence, avoids sudden death and rifts, commands its companion, and
+looks for slams by asking `shoveOutcome` whether a shove would end in something solid. In 2v2 it fights the nearest enemy still standing.
 
 Difficulty (`packages/content/src/bots.ts`: easy, normal, hard) scales reaction time, aim error, target leading,
 how late the bot makes out a turn in the enemy's walk (`tracking`: it leads by the velocity it has seen, not the one

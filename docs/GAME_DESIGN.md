@@ -182,9 +182,11 @@ A round is fought over three things, and they pull in opposite directions.
 | **The dais** | The middle, all round long | **2 energy a second** (`rules.energy.center`) | Each champion of the team that stands on it **alone**, the whole rate each, not shared. With champions of both teams on it, nobody |
 | **The orb** | The middle, from 15 s; back 20 s after it is broken. 40 health in a duel, 50 in 2v2, 60 in 3v3 (`arena.orb`: more hands break it faster) | +20 health, +25 energy | Whoever lands the last hit |
 | **Shards** | Out by the rim, from 10 s; each back 20 s after it is taken | +10 health (green) or +10 energy (amber) (`rules.shards`) | Whoever walks over it: a green one only if they can use all of it, an amber one unless their bar is full |
+| **Essence** | Where a champion fell, while a team-mate of theirs still stands; lies there for the rest of the round | +20 health and the fallen's energy, rounded up to 25 (0, 25, 50, 75 or 100) (`rules.essence`) | A team-mate of the fallen who walks over it, while they can use any of it; never an enemy |
 
 - **Energy does not come with time.** Time gives energy only on the dais. Everywhere else it comes from hits, healing,
-  the orb, a companion kill and the energy shards ("Resources"). Holding the middle is paid; hiding is not.
+  the orb, a companion kill, the energy shards and a fallen team-mate's essence ("Resources"). Holding the middle is
+  paid; hiding is not.
 - **Holding is being there alone.** Living champions count, by where their centre is. A companion and the training dummy
   neither hold nor contest (a summon is not a way to block a charge). One enemy champion on the dais stops the whole
   team's charge. Each champion on it charges the whole rate: a team that brings more of itself onto the dais charges
@@ -199,6 +201,17 @@ A round is fought over three things, and they pull in opposite directions.
   ahead cannot walk a health shard away from the side that needs it, and none of a shard is wasted.
 - **How a shard looks**: a small ball of light hovering over its spot, green for health, amber for energy, with a ring
   on the floor where it is taken. While it is away only the ring stays, so the spots are learned once.
+- **The essence of the fallen** (Battlerite's death orb): a champion who falls while a team-mate still stands leaves
+  their energy where they fell, rounded **up** to a step of 25 (12 energy is 25, 50 stays 50), with **20 health**
+  that the heal cap does not hold back (as the orb's and a shard's). Only that team takes it, by walking over it while
+  it can use any of it (health it is missing, room in its bar); what does not fit is lost. Nothing else takes it away:
+  an enemy cannot, so it is a reason to go back for the fallen, and a place the enemy can wait at. It lies there until
+  it is taken or the round ends, or until sudden death's void (or the Press's wall) passes over it. **Why**: losing a
+  team-mate in 2v2 and 3v3 is a hole that grows; the essence pays some of it back, most to the side that had banked
+  energy, and puts it where the fight was, not by the rim. In a duel nobody is left to take it, and none is left.
+- **How an essence looks**: a shard's ball of light, amber with a green rim (energy and health), **larger the more
+  energy it holds**: as wide as a shard's empty, twice as wide with a full bar in it; its pickup circle grows with it
+  (0.5 m to 1.1 m). A ring on the floor in its team's colour says whose it is.
 - **Sudden death passes over the shards**: once its zone has closed past them the fight is over the middle only, and
   when its void reaches them they are gone for the rest of the round ([`ARENAS.md`](ARENAS.md) "Sudden death").
 - **Why both.** The dais and the orb reward the side that controls the middle, which is usually the side that is

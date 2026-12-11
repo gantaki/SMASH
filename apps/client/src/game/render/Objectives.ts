@@ -1,12 +1,12 @@
 // What a round is fought over besides the orb: the edge of the dais, lit in the colour of the team that is charging
-// its energy on it, and the shards away from the middle. Presentation only: who holds the dais is the sim's
-// `centerHold`, the shards are `state.shards`.
+// its energy on it, the shards away from the middle, and the essences the fallen leave. Presentation only: who holds
+// the dais is the sim's `centerHold`, the shards are `state.shards`, the essences `state.essences`.
 
 import * as THREE from "three";
 import { rules, type ShardKind } from "@smash/content";
-import { centerHold, daisRadius, type MatchState } from "@smash/sim";
+import { centerHold, daisRadius, essenceRadius, type Essence, type MatchState } from "@smash/sim";
 import { ALLY, FOE, FLOOR_MARK_ORDER, G, basic, discard } from "./gfx.ts";
-import { ShardOrb, haloTexture } from "./ShardOrb.ts";
+import { LOOK, ShardOrb, haloTexture } from "./ShardOrb.ts";
 
 const IDLE = 0xe8c98a;
 const CONTESTED = 0xfff2d6;
@@ -29,6 +29,26 @@ const RING_LIFT = 0.035;
 /** Width of the dais's edge line, meters. */
 const EDGE = 0.14;
 
+/**
+ * A fallen champion's essence is a shard's ball, amber with a green rim, as much larger than a shard's as its pickup
+ * circle is: twice as wide with a full bar in it. It floats higher as it grows, so a large one does not sink into the
+ * floor. Its ring on the floor is in its team's colour: only that team takes it.
+ */
+const ESSENCE_HALO = LOOK.essence.halo;
+const ESSENCE_LIFT = 0.55;
+
+interface EssenceView {
+  id: number;
+  group: THREE.Group;
+  ball: ShardOrb;
+  glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  mark: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  radius: number;
+  /** 0 → 1 as it appears; back to 0 once it is taken or gone, then it is removed. */
+  shown: number;
+  gone: boolean;
+}
+
 interface ShardView {
   id: number;
   group: THREE.Group;
@@ -48,6 +68,7 @@ export class ObjectivesView {
   private readonly target = new THREE.Color(IDLE);
   private level = 0;
   private shards: ShardView[] = [];
+  private readonly essences = new Map<number, EssenceView>();
 
   constructor(private readonly viewerTeam: 0 | 1) {
     this.edge = new THREE.Mesh(new THREE.BufferGeometry(), basic(IDLE, 0.3, true));
@@ -66,6 +87,30 @@ export class ObjectivesView {
       sample.visible = false;
       this.group.add(sample);
     }
+    // And an essence's, whose halo is a colour of its own.
+    const sample = new THREE.Group();
+    const glow = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ map: haloTexture(ESSENCE_HALO), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    sample.add(glow, new ShardOrb("essence", BALL_SIZE / 2).group);
+    sample.visible = false;
+    this.group.add(sample);
+  }
+
+  private buildEssence(e: Essence): EssenceView {
+    const radius = essenceRadius(e);
+    const group = new THREE.Group();
+    group.position.set(e.x, 0, e.z);
+    const glow = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ map: haloTexture(ESSENCE_HALO), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    glow.position.y = RING_LIFT;
+    const mark = new THREE.Mesh(G.ring, basic(e.team === this.viewerTeam ? ALLY : FOE, 0));
+    mark.scale.setScalar(radius);
+    mark.position.y = RING_LIFT;
+    const ball = new ShardOrb("essence", (BALL_SIZE / 2) * (radius / rules.shards.radius));
+    mark.renderOrder = glow.renderOrder = FLOOR_MARK_ORDER;
+    group.add(mark, glow, ball.group);
+    this.group.add(group);
+    const v: EssenceView = { id: e.id, group, ball, glow, mark, radius, shown: 0, gone: false };
+    this.essences.set(e.id, v);
+    return v;
   }
 
   private buildShards(state: MatchState): void {
@@ -129,5 +174,25 @@ export class ObjectivesView {
       v.glow.material.opacity = 0.55 + 0.1 * bob;
       v.mark.material.opacity = 0.1 + 0.18 * out;
     });
+
+    // ---------- essences of the fallen ----------
+    for (const v of this.essences.values()) v.gone = true;
+    for (const e of state.essences) (this.essences.get(e.id) ?? this.buildEssence(e)).gone = false;
+    for (const v of this.essences.values()) {
+      v.shown += ((v.gone ? 0 : 1) - v.shown) * (1 - Math.exp(-dt * (v.gone ? 14 : 6)));
+      if (v.gone && v.shown < 0.02) {
+        discard(this.group, v.group);
+        this.essences.delete(v.id);
+        continue;
+      }
+      const out = v.shown;
+      const bob = Math.sin(time * 2 + v.id * 1.3);
+      const r = (BALL_SIZE / 2) * (v.radius / rules.shards.radius);
+      v.ball.update(time, out, Math.max(BALL_HEIGHT, r + ESSENCE_LIFT) + BALL_BOB * Math.sin(time * 1.4 + v.id), bob);
+      v.glow.visible = out > 0.02;
+      v.glow.scale.setScalar(v.radius * (POOL + 0.12 * bob) * out);
+      v.glow.material.opacity = 0.55 + 0.1 * bob;
+      v.mark.material.opacity = (0.3 + 0.1 * bob) * out;
+    }
   }
 }
