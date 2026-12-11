@@ -2,7 +2,7 @@
 // They are plain data and carry positions so presentation never has to diff sim state.
 
 import type { AbilitySlot, ObstacleKind, ShardKind, StatusId } from "@smash/content";
-import type { Phase } from "./state.ts";
+import type { Phase, Team } from "./state.ts";
 import type { StatusEndReason } from "./status.ts";
 
 /** A status effect (statuses.ts), or "brace", reported when a champion braces (an action, not a status). */
@@ -248,6 +248,12 @@ export type SimEvent =
   | { t: "shardTake"; id: number; kind: ShardKind; unit: number; amount: number; x: number; z: number }
   /** Sudden death's void came to a shard: it is gone, untaken (objectives.ts). */
   | { t: "shardVoid"; id: number; kind: ShardKind; x: number; z: number }
+  /** A champion fell with a team-mate standing: its essence lies where it died, holding `energy` (objectives.ts). */
+  | { t: "essenceDrop"; id: number; team: Team; from: number; energy: number; x: number; z: number }
+  /** A team-mate walked over an essence and took it: what it gave, `health` and `energy` (what fit, not what it held). */
+  | { t: "essenceTake"; id: number; team: Team; unit: number; health: number; energy: number; x: number; z: number }
+  /** An essence is gone untaken: sudden death's void came to it, or the Press's wall passed over it. */
+  | { t: "essenceVoid"; id: number; x: number; z: number }
   | { t: "suddenDeath" }
   | { t: "riftWarn"; id: number }
   | { t: "riftErupt"; id: number }

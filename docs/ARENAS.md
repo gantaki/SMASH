@@ -405,7 +405,7 @@ and no sounds of its own (a rift's warning, a stone breaking).
 circle's radius, a polygon's or a rectangle's corner) **until there is none left**. Outside it: **5 damage every 0.5 s**.
 A second circle follows it **6 m further out** and stops with it, 6 m round the middle where the orb is: beyond it is
 the **void**, **25 damage every 0.5 s** in place of the zone's 5, and what stood there (crates, barriers, concrete,
-raised walls; the shards from the moment it reaches them) is **out of the fight**, gone without breaking, until the
+raised walls; the shards from the moment it reaches them, a fallen champion's essence for good) is **out of the fight**, gone without breaking, until the
 next round brings it back. An obstacle goes once the void has passed all of it. The arena's own wall stays (nobody
 lives long enough out there to reach it). Numbers in `arena.suddenDeath`; the sim in `packages/sim/src/hazards.ts`.
 

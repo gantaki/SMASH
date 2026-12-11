@@ -1,16 +1,21 @@
 // A shard drawn as a small ball of light hovering over its spot: a translucent sphere with a slow swirl inside, a
 // bright rim, a soft halo around it and a pool of its light on the floor under it (the pool, not the ball, is where it
-// is taken). Presentation only.
+// is taken). A fallen champion's essence is the same ball, amber with a green rim (energy and health), and larger the
+// more energy it holds. Presentation only.
 
 import * as THREE from "three";
 import type { ShardKind } from "@smash/content";
 import { canvasTexture, share, shareTexture } from "./gfx.ts";
 import { NOISE } from "./vfx/kit.ts";
 
-/** Per kind: light and dark of the inside, the rim, and the halo's colour. */
-const LOOK: Record<ShardKind, { light: string; dark: string; rim: string; halo: string }> = {
+/** What a ball stands for: a shard of either kind, or a fallen champion's essence. */
+export type OrbLook = ShardKind | "essence";
+
+/** Per look: light and dark of the inside, the rim, and the halo's colour. */
+export const LOOK: Record<OrbLook, { light: string; dark: string; rim: string; halo: string }> = {
   health: { light: "#d8ffe2", dark: "#0f8a3c", rim: "#7dffa8", halo: "#2fd46a" },
   energy: { light: "#fff4c2", dark: "#c96a06", rim: "#ffd25a", halo: "#ffb21f" },
+  essence: { light: "#fff8d8", dark: "#b8740a", rim: "#7dffa8", halo: "#ffc94a" },
 };
 /** How opaque the inside is, how much the swirl shows, how strong the halo is and how wide (in ball radii). */
 const FILL = 0.8;
@@ -85,7 +90,7 @@ export class ShardOrb {
   private readonly halo: THREE.Sprite;
 
   /** `radius`: the ball's, meters. */
-  constructor(kind: ShardKind, private readonly radius: number) {
+  constructor(kind: OrbLook, private readonly radius: number) {
     const look = LOOK[kind];
     this.ball = new THREE.Mesh(
       sphere,
