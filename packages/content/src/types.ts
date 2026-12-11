@@ -2008,6 +2008,13 @@ export interface MatchRules {
    */
   shards: { radius: number; firstAt: number; respawn: number; health: number; energy: number };
   /**
+   * A fallen champion's essence (Battlerite's death orb): a ball left where a champion died while a team-mate of its
+   * still stands, holding the energy it had, rounded up to a multiple of `step`, and `health` (not held back by the
+   * heal cap). Only a team-mate takes it, by walking over it while it can use any of it; it lies there for the rest of
+   * the round. Its pickup circle is `radius` meters and grows `radiusPerStep` with every step of energy in it.
+   */
+  essence: { step: number; health: number; radius: number; radiusPerStep: number };
+  /**
    * A shove into something hard (Body "hard": stone, concrete, spikes, a raised wall, a companion lying as
    * cover, the arena wall): a stun and damage. Abilities can add to both (Knockback.slamStun, slamDamage).
    */

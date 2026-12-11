@@ -9,7 +9,7 @@ import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { startSuddenDeath, stopSuddenDeath, updateOrb, updateRifts, updateSuddenDeath } from "./hazards.ts";
-import { updateCenter, updateShards } from "./objectives.ts";
+import { updateCenter, updateEssences, updateShards } from "./objectives.ts";
 import { seenBy } from "./vision.ts";
 import { updateObstacles } from "./obstacles.ts";
 import { updateGusts } from "./gust.ts";
@@ -246,6 +246,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[],
     updateSuddenDeath(ctx);
     updateCenter(ctx);
     updateShards(ctx);
+    updateEssences(ctx);
   }
 
   if (state.config.mode === "training") updateTraining(ctx);

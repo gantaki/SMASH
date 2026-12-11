@@ -129,6 +129,8 @@ const GOLDEN: [RGB, RGB] = [rgb("#fff299"), rgb("#e6800d")];
 const ORB_SPARK = ["#9fc4ff", "#4a4adf"] as const;
 /** A shard's colour, by what it gives (as in Objectives.ts). */
 const SHARD_COLOR = { health: 0x2fd46a, energy: 0xffb21f } as const;
+/** A fallen champion's essence: the amber of its ball's halo (ShardOrb.ts). */
+const ESSENCE_COLOR = 0xffc94a;
 
 export interface ViewCallbacks {
   message(text: string, seconds: number, big?: boolean): void;
@@ -2317,6 +2319,7 @@ export class GameView {
         }
         case "obstacleVoid":
         case "shardVoid":
+        case "essenceVoid":
           // Eaten by the void (zone.ts; a shard at its touch): a few sparks of the void's light where it stood.
           p.emit(e.x, 0.6, e.z, { n: 14, spd: 0.6, vy: 1.2, col: VOID_SPARK[0], col2: VOID_SPARK[1], life: 1.2, size: 0.16, jit: 0.8 });
           break;
@@ -2528,6 +2531,26 @@ export class GameView {
           if (u && !this.hidden.has(u.id)) {
             if (e.kind === "health") overlay.floatHeal(u.x, 2.9, u.z, e.amount, "#7dffa0");
             else overlay.floatText(u.x, 2.9, u.z, `+${e.amount}`, "#ffd35a", u.id === me.id);
+          }
+          break;
+        }
+        case "essenceDrop": {
+          // The fallen's light gathers where it fell: a ring in the essence's amber, wider the more it holds.
+          const size = 1.2 + e.energy / 100;
+          fx.wave(e.x, e.z, size, ESSENCE_COLOR, 0.4, true);
+          p.emit(e.x, 0.6, e.z, { n: 10 + Math.round(e.energy / 10), spd: 0.8, vy: 1.6, col: rgb("#fff8d8"), col2: rgb("#ffc94a"), life: 0.7, size: 0.3, drag: 2, jit: 0.6 });
+          break;
+        }
+        case "essenceTake": {
+          p.emit(e.x, 0.9, e.z, { n: 22, spd: 2.4, vy: 3.2, col: rgb("#ffffff"), col2: rgb("#ffc94a"), life: 0.5, size: 0.45, drag: 2, jit: 0.6 });
+          fx.wave(e.x, e.z, 1.6, ESSENCE_COLOR, 0.35, true);
+          this.sound("shard_take", e.x, e.z);
+          const u = unit(e.unit);
+          if (u && !this.hidden.has(u.id)) {
+            // Both side by side, health to the left, so the two numbers do not run into each other.
+            const apart = e.health > 0 && e.energy > 0 ? 0.8 : 0;
+            if (e.health > 0) overlay.floatHeal(u.x - apart, 2.9, u.z, e.health, "#7dffa0");
+            if (e.energy > 0) overlay.floatText(u.x + apart, 2.9, u.z, `+${Math.round(e.energy)}`, "#ffd35a", u.id === me.id);
           }
           break;
         }
