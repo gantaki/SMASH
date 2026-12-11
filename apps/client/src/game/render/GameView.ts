@@ -2536,9 +2536,9 @@ export class GameView {
         }
         case "essenceDrop": {
           // The fallen's light gathers where it fell: a ring in the essence's amber, wider the more it holds.
-          const size = 1.2 + e.energy / 100;
-          fx.wave(e.x, e.z, size, ESSENCE_COLOR, 0.4, true);
-          p.emit(e.x, 0.6, e.z, { n: 10 + Math.round(e.energy / 10), spd: 0.8, vy: 1.6, col: rgb("#fff8d8"), col2: rgb("#ffc94a"), life: 0.7, size: 0.3, drag: 2, jit: 0.6 });
+          const full = e.energy / rules.energy.max;
+          fx.wave(e.x, e.z, 1.2 + full, ESSENCE_COLOR, 0.4, true);
+          p.emit(e.x, 0.6, e.z, { n: 10 + Math.round(full * 10), spd: 0.8, vy: 1.6, col: rgb("#fff8d8"), col2: rgb("#ffc94a"), life: 0.7, size: 0.3, drag: 2, jit: 0.6 });
           break;
         }
         case "essenceTake": {

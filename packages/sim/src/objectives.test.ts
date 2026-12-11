@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { ARENA_IDS, arena, arenas, getChampion, lab, orbHp, playableChampions, rules, type ArenaId } from "@smash/content";
 import { TICK_DT, champions, createMatch, createRng, daisRadius, emptyInput, essenceRadius, wallDistance, step, trainingCommand, type ChampionUnit, type MatchMode, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
-import { breakable, heal, hurt, knock } from "./combat.ts";
+import { breakable, heal, hurt, knock, strikeDown } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
 
@@ -392,6 +392,26 @@ describe("the essence of the fallen", () => {
     expect(took[0]!.energy).toBeCloseTo(10);
     expect(took[0]!.health).toBe(0);
     expect(a0.energy).toBe(rules.energy.max);
+  });
+
+  it("lies where its holder stands when the champion fell inside one", () => {
+    const { s, b0, a1 } = twoOnTwo();
+    a1.inside = b0.id;
+    place(a1, 0, 0);
+    // Nothing hurts a champion inside another: it dies there only by what kills outright.
+    strikeDown(s.ctx, a1, b0);
+    const e = s.state.essences[0]!;
+    expect([e.x, e.z]).toEqual([b0.x, b0.z]);
+  });
+
+  it("is gone untaken where the arena's wall stands now (the Press's, closing in)", () => {
+    const { s, b0, a1 } = twoOnTwo();
+    kill(s, a1, b0);
+    // Past the wall as if it had closed over it.
+    s.state.essences[0]!.x = 1000;
+    const gone = of(s.run(TICK_DT * 2), "essenceVoid");
+    expect(gone).toHaveLength(1);
+    expect(s.state.essences).toHaveLength(0);
   });
 
   it("is gone untaken where sudden death's void has come", () => {
