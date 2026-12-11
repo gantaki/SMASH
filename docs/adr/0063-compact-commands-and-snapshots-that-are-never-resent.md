@@ -1,7 +1,8 @@
 # ADR 0063: Compact commands, and snapshots that are never resent
 
 Status: accepted in December 2026. It changes ADR 0051's transport (point 3): the `snap` channel, and what a command
-packet holds.
+packet holds. Point 2 is amended by [ADR 0064](0064-snapshots-that-never-wait-in-sctp.md): snapshots live 150 ms, and a
+backed-up link gets fewer.
 
 ## Context
 
