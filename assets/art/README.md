@@ -337,7 +337,7 @@ when an arena's look changes; a new arena needs one before the test passes.
   portrait as the only reference ("Draw the same character again … Change only his face and expression" / "Change her
   expression, bearing and pose"), `background: transparent`, then their tiles from the new portraits. Krom: "calm,
   still and unhurried, like an old mountain: NOT smiling, NO grin, NO teeth showing, mouth closed in a level, firm line
-  hidden in his beard"; Lune: "a moon goddess: serious, dominant, imperious and utterly calm. NO smile … Her chin is
+  hidden in his beard" read as sad (half-lowered lids, brows raised at the inner ends), so he was drawn once more as "a calm, confident GIANT … Head held HIGH … Eyes fully OPEN, steady and direct … Brows LEVEL and LOW, … NOT raised at the inner ends, NOT furrowed … NOT smiling … but NOT sad, NOT tired, NOT gloomy, NOT angry" (of three takes, two came out scowling); Lune: "a moon goddess: serious, dominant, imperious and utterly calm. NO smile … Her chin is
   raised and she looks DOWN at the viewer through half-lowered lids … Her pale silver eyes glow faintly". Saying what
   must stay, piece by piece, kept the outfits as they were, so the models did not need to change.
 - Icons: downscaled 1024 → 192 px (Lanczos), WebP quality 90.
