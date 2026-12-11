@@ -83,7 +83,7 @@ export const latch: Champion = {
         // Immaterial frames (ADR 0047): high in the air, the second leap too: out of reach but for the take-off and the landing.
         immaterial: { phase: "travel", skipStart: 0.08, skipEnd: 0.08 },
         name: "Pounce",
-        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {50%} [slow] within {2 m}. Again in {1.5 s}: a {5 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
+        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {50%} [slow] within {2 m}. Again in {2 s}: a {5 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
         icon: "pounce",
         cooldown: 8,
         maxRange: 6,
@@ -92,7 +92,7 @@ export const latch: Champion = {
         landed: LANDED,
         // A way out: the second leap is shorter, lands on nobody and does not arm the next Fang (an escape
         // that left him empowered would pay him for running). The cooldown runs from the first.
-        recast: { window: 1.5, maxRange: 5 },
+        recast: { window: 2, maxRange: 5 },
         // From a perch, or from beside a wall and aimed away from it.
         offWall: { within: 1.2, reach: 3, status: [{ id: "stun", duration: 0.7 }] },
         // Aimed at a stake, either leap comes down on its top (the owner's call): an aim a metre off still finds it.
@@ -105,7 +105,7 @@ export const latch: Champion = {
         id: "latch.pounce.ex",
         name: "Wallrunner",
         description: "As *Pounce*, but both leaps count as off a wall wherever he is: each reaches {3 m} further and lands with {10 damage}, the [slow] and [stun] for {0.7 s}.",
-        recast: { window: 1.5, maxRange: 5, blow: true },
+        recast: { window: 2, maxRange: 5, blow: true },
         offWall: { within: 1.2, reach: 3, status: [{ id: "stun", duration: 0.7 }], always: true },
       },
     ),
