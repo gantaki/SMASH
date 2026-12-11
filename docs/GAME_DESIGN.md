@@ -520,7 +520,7 @@ defaults, not laws: break one only when the kit still has an escape, a defensive
 | primary | LMB | Basic attack: spammable, the main energy source | projectile, melee cone, ground smash | 0.2–0.7 s, after a 0.15–0.4 s wind-up |
 | secondary | RMB | **The heavy hit** and the kit's signature: a landed shot wins a trade by its damage ("RMB is the heavy hit") | heavy projectile, a shot that carries a status, a shove or a pull, bash, raised wall | 4–6 s for a shot, up to 7 with a shove or a pull |
 | mobility | Space | Escape or repositioning | blink, leap, charge, scurry, roll, recoil | 5.5–9 s |
-| q | Q | **Defence**: the answer to the enemy's move | counter, shield with a shove, brace, veil, a stance that guards one side, a well that eats shots, a purge with a sprint | 9–10 s |
+| q | Q | **Defence**: the answer to the enemy's move | counter, a frontal shield, shield with a shove, brace, veil, a stance that guards one side, a well that eats shots, a purge with a sprint, a shove placed at a point after a short delay | 9–10 s |
 | e | E | **Control**: holds, moves or shuts down the enemy ("E is control") | delayed area with a status, control shot, grab or shove, zone or wall that leaves a status | 7–10 s |
 | companion | R / middle mouse | Puts the kit's own thing on the field with one command ("R"); 25 energy | sentry, pounce, roll, post, well, mine, lantern, fork, circle, gate, rider, double, stake | 10–15 s |
 | ultimate | X | The whole energy bar (100) | big area, channel, ring of walls, ring of quills | none |
@@ -530,7 +530,7 @@ than a kit where two buttons do the same job; and the game is meant to be picked
 
 **Where the knockback sits** is a choice, and every kit can move an enemy ([`MECHANICS.md`](MECHANICS.md) "Knockback and
 the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Pincer, Crease; Ebb's only once her light makes it strong; the Long Quill nails instead), on the defensive Q as a
-"get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
+"get off me" (Flame Shield, Stoneskin) or placed at a point, which way it throws chosen by where it is laid (Repulse), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
 R (Boulder, Ticker, Anchor) or on the EX (Flash Fire, Fanfire).
 
 ### RMB is the heavy hit

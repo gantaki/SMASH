@@ -628,6 +628,12 @@ export interface LeapAbility extends AbilityCommon {
    * (status `perch`). Dropping off it is a landing, and the first leap's `landed` is what it gives.
    */
   ontoTop?: { snap: number; perch: number };
+  /**
+   * The quarry (Grakk's Leap on his Hound's scent): aimed within `snap` meters of an enemy champion under `status`
+   * (the scent the Hound leaves, `revealed`) whose middle is within `reach` meters of the caster, the leap goes to it,
+   * further than `maxRange`, and comes down beside it on the side the caster leapt from (`quarryLanding` in the sim).
+   */
+  quarry?: { status: StatusId; reach: number; snap: number };
 }
 
 export interface NovaAbility extends AbilityCommon {
@@ -977,6 +983,24 @@ export interface BristleAbility extends AbilityCommon {
 }
 
 /**
+ * A shield raised to the aim (status `block`): for `duration` the caster holds its guarded side, `halfAngleDeg` either
+ * side of its facing, toward the cursor, turning at `turnRateDeg` and walking at `moveMultiplier`. A direct hit from
+ * inside that arc is stopped whole: no damage, no status, no shove or pull, a shot ends on it (a piercing one too); a
+ * blow that is not a shot gets its dealer `punish` (Battlerite's Bulwark). Unlike a counter it is not spent by the
+ * first hit and a shove does not break it; it is walked round, struck from below (ground strikes) or waited out.
+ * Burns, zones and slams have no side. The caster cannot attack or cast meanwhile. Cancelling (C) drops it.
+ */
+export interface BlockAbility extends AbilityCommon {
+  kind: "block";
+  duration: number;
+  moveMultiplier: number;
+  halfAngleDeg: number;
+  /** Degrees per second. */
+  turnRateDeg: number;
+  punish: OnHit;
+}
+
+/**
  * Puts status effects on the caster, and on every ally within `radius` (0: the caster alone). `cleanse` first removes
  * control and debuffs from all of them. A haste sprint, a team shield, a purge: all data, no new sim code.
  */
@@ -1286,6 +1310,7 @@ export type Ability =
   | RecoilAbility
   | RollAbility
   | BristleAbility
+  | BlockAbility
   | BuffAbility
   | FirewallAbility
   | FaultLineAbility

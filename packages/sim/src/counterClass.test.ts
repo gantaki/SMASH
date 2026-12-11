@@ -2,13 +2,19 @@
 // Backflip, Fake Out) answers the first blow it meets and is over; a directed shove breaks through it, an area shove
 // and a shot that only holds are answered, a ground strike passes under it and leaves it up. A stance that holds (a
 // bristle, a veil, an open maw) is ended by control that shuts abilities, never by a shove.
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { feint, getChampion, rules, type AbilitySlot, type OnHit } from "@smash/content";
 import { TICK_DT, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit } from "./combat.ts";
 import { applyStatuses, setStatus } from "./status.ts";
+import { grakkCounter, lend } from "./testKinds.ts";
+
+// Grakk's Counter, shelved when Shield Wall took his Q, is the counter these scenarios stand on (testKinds.ts).
+let giveBack: () => void = () => {};
+beforeAll(() => void (giveBack = lend("grakk", "q", grakkCounter)));
+afterAll(() => giveBack());
 
 interface Scene {
   state: MatchState;

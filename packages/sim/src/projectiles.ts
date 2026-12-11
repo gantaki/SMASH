@@ -13,7 +13,7 @@ import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCo
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
-import { applyStatuses, dragFactor } from "./status.ts";
+import { applyStatuses, dragFactor, inBlockArc } from "./status.ts";
 import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
@@ -661,8 +661,9 @@ export function updateProjectiles(ctx: Ctx): void {
       if (landed && p.tether) reelToTarget(ctx, p, t);
       // On to the most hurt ally (ProjectileAbility.jump): off an enemy champion (or what passes for one, a double) or the orb.
       if (landed && p.jump > 0 && (t === "orb" || seemsChampion(state, t))) jumpToAlly(ctx, p, t, credit ?? owner ?? null);
-      // A piercing shot goes on through them; the next in its way is hit for less.
-      if (pierces(p)) {
+      // A piercing shot goes on through them; the next in its way is hit for less. A raised shield stops it.
+      const shielded = !landed && t !== "orb" && t.kind === "champion" && inBlockArc(t, { from: origin });
+      if (pierces(p) && !shielded) {
         passThrough(ctx, p, key);
         continue;
       }

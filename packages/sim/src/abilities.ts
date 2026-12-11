@@ -41,7 +41,7 @@ import { arenaShape, wallDistance } from "./floor.ts";
 import { startGust } from "./gust.ts";
 import { hitsSolid, obstacleDistance, placeCircle, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
-import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen, topLanding } from "./perch.ts";
+import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, quarryLanding, recastOpen, topLanding } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
@@ -389,20 +389,20 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
 }
 
 /**
- * The player aborts their own wind-up, channel, bristle stance or flight. Nothing was paid for a wind-up (costs are paid on fire), so the
+ * The player aborts their own wind-up, channel, bristle or shield stance or flight. Nothing was paid for a wind-up (costs are paid on fire), so the
  * only price is the time spent and the cancel's own cooldown. A cancelled channel keeps what it already cost; a flight
  * cut short comes down where it is, its cooldown spent.
  */
 export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
-  const bristling = hasStatus(u, "bristle");
+  const bristling = hasStatus(u, "bristle") || hasStatus(u, "block");
   const flying = hasStatus(u, "hover");
   if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel && !u.burst && !bristling && !flying)) return false;
   if (flying && !u.cast) {
     // Down at once, where she is (over a crate, she is pushed off it as at the end of any flight).
     removeStatus(ctx, u, "hover", "broken");
   } else if (bristling && !u.cast) {
-    // The quills come down early: the stance is given up (its cooldown is not).
-    removeStatus(ctx, u, "bristle", "broken");
+    // The quills (or the shield) come down early: the stance is given up (its cooldown is not).
+    removeStatus(ctx, u, hasStatus(u, "bristle") ? "bristle" : "block", "broken");
   } else if (u.burst) {
     // The rest of a volley is dropped; what has been fired stays fired.
     // The rest of the volley's wait goes, the moment after a cast (rules.afterCast) does not: no other ability in the
@@ -698,7 +698,10 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // Aimed at a stake (LeapAbility.ontoTop), it comes down on its top: asked before he lets go of the one he is on.
     const aimed = reach(ctx.state, u, u.aim, leapReach(a, off));
     const top = topLanding(ctx.state, u, a, aimed);
-    const p = top ?? aimed;
+    // Aimed at the quarry (LeapAbility.quarry: the Hound's scent), it goes to it, past its own range: read off the
+    // cursor itself, which may be further than the leap's own reach.
+    const quarry = top ? null : quarryLanding(ctx.state, u, a, u.aim);
+    const p = top ?? quarry ?? aimed;
     leavePerch(ctx, u);
     if (a.takeoff) takeOff(ctx, u, a.takeoff, a.id);
     u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, ...(off ? { offWall: true } : {}), ...(top ? { onto: top.id } : {}) };
@@ -976,6 +979,10 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   bristle(ctx, u, a, slot) {
     applyStatus(ctx, u, { id: "bristle", duration: a.duration }, { slot });
     u.retaliate = { pending: false, timer: 0 };
+  },
+
+  block(ctx, u, a, slot) {
+    applyStatus(ctx, u, { id: "block", duration: a.duration }, { slot });
   },
 
   companionCommand(ctx, u) {

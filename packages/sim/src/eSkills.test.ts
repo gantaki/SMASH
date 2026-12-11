@@ -341,44 +341,122 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     expect(of(second, "companionSic")).toHaveLength(0);
   });
 
-  it("a Counter struck from beyond its punish range does not send the Hound", () => {
-    const counter = grakk.abilities.q!;
-    if (counter.kind !== "counter") throw new Error("expected a counter");
-    const s = scene("grakk", "pyra", true);
-    const dog = companionOf(s.state, s.a)!;
-    place(s.a, -10, 6);
-    place(s.b, -10, 6 - counter.punishRange - 2);
-    dog.dead = false;
-    dog.respawn = 0;
-    dog.mode = "engage";
-    dog.modeTime = 3;
-    dog.target = s.b.id;
-    place(dog, -4, 6);
-    s.press(0, "q", s.b.x, s.b.z);
-    s.run(2 * TICK_DT);
-    s.press(1, "primary", -10, 6);
-    const ev = s.run(0.9);
-    expect(of(ev, "counter")).toHaveLength(1);
-    expect(of(ev, "companionSic")).toHaveLength(0);
+});
+
+describe("Grakk: Leap to the Hound's quarry", () => {
+  const leap = grakk.abilities.mobility!;
+  if (leap.kind !== "leap" || !leap.quarry || !leap.landing) throw new Error("expected a Leap with a quarry");
+  const quarry = leap.quarry;
+  const landing = leap.landing;
+  /** Grakk at (-10, 8) leaps at Pyra 10 m off at (-10, -2), aiming a metre short of her. */
+  const jump = (scented: boolean) => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -10, 8);
+    place(s.b, -10, -2);
+    if (scented) setStatus(s.b, quarry.status, { time: 3 });
+    s.press(0, "mobility", -10, -1);
+    s.run(leap.duration + 0.2);
+    return s;
+  };
+
+  it("reaches a [revealed] enemy beyond his own reach and lands beside them", () => {
+    const s = jump(true);
+    const d = Math.hypot(s.a.x - s.b.x, s.a.z - s.b.z);
+    expect(d).toBeLessThan(s.a.radius + s.b.radius + 0.3);
+    expect(s.b.hp).toBe(s.b.maxHp - landing.onHit.damage);
+    // The landing is a blow and nothing held.
+    expect(hasStatus(s.b, "slow")).toBe(false);
   });
 
-  it("a struck Counter sets the Hound on the attacker", () => {
-    const s = scene("grakk", "pyra", true);
-    const dog = companionOf(s.state, s.a)!;
+  it("without the scent he leaps only his own reach", () => {
+    const s = jump(false);
+    expect(8 - s.a.z).toBeCloseTo(leap.maxRange, 1);
+    expect(s.a.z - s.b.z).toBeGreaterThan(1.5);
+  });
+});
+
+describe("Grakk: Shield Wall", () => {
+  const wall = grakk.abilities.q!;
+  if (wall.kind !== "block") throw new Error("expected Shield Wall");
+  /** Grakk at (-10, 4) with his shield up toward -z, the other at `z` on the same lane. */
+  const raised = (other: string, z: number, companions = false) => {
+    const s = scene("grakk", other, companions);
     place(s.a, -10, 4);
-    place(s.b, -10, -2);
+    place(s.b, -10, z);
+    s.a.face = Math.PI;
+    s.press(0, "q", -10, -4);
+    s.run((wall.castTime ?? 0) + 2 * TICK_DT);
+    expect(hasStatus(s.a, "block")).toBe(true);
+    return s;
+  };
+
+  it("stops a shot from in front whole, and its dealer is not punished", () => {
+    const s = raised("pyra", -2);
+    s.press(1, "primary", -10, 4);
+    const ev = s.run(0.7);
+    expect(of(ev, "shieldBlock").filter((e) => e.unit === s.a.id && !e.blow).length).toBeGreaterThanOrEqual(1);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    expect(s.state.projectiles.filter((p) => p.team === s.b.team)).toHaveLength(0);
+  });
+
+  it("stops a shot that passes through bodies: it ends on the shield", () => {
+    const s = raised("tally", -2);
+    const rifle = tally.abilities.secondary!;
+    if (rifle.kind !== "projectile" || !rifle.pierce) throw new Error("expected Tala's Longshot to pierce");
+    s.press(1, "secondary", -10, 4);
+    const ev = s.run((rifle.castTime ?? 0) + 0.15);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    const end = of(ev, "projectileEnd").find((e) => e.abilityId === rifle.id);
+    expect(end).toBeDefined();
+    expect(end!.z).toBeLessThan(4);
+    expect(s.state.projectiles.filter((p) => p.team === s.b.team)).toHaveLength(0);
+  });
+
+  it("a shot from behind lands", () => {
+    const s = raised("pyra", 8.5);
+    s.press(1, "primary", -10, 4);
+    const ev = s.run(0.7);
+    expect(of(ev, "shieldBlock")).toHaveLength(0);
+    expect(s.a.hp).toBeLessThan(s.a.maxHp);
+  });
+
+  it("a blow on it, even a shove, is stopped whole: its dealer is stunned and the Hound goes for them", () => {
+    const s = raised("grakk", 2.5, true);
+    // The Hound out, by his side.
+    const dog = companionOf(s.state, s.a)!;
     dog.dead = false;
     dog.respawn = 0;
     dog.mode = "engage";
     dog.modeTime = 3;
     dog.target = s.b.id;
     place(dog, -4, 4);
-    s.press(0, "q", -10, -2);
-    s.run(2 * TICK_DT);
-    s.press(1, "primary", -10, 4);
-    const ev = s.run(0.9);
-    expect(of(ev, "counter")).toHaveLength(1);
+    s.press(1, "e", -10, 4);
+    const ev = s.run(0.7);
+    expect(of(ev, "shieldBlock").filter((e) => e.unit === s.a.id && e.blow)).toHaveLength(1);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    expect(s.a.z).toBeCloseTo(4, 1);
+    expect(hasStatus(s.b, "stun")).toBe(true);
     expect(of(ev, "companionSic").filter((e) => e.target === s.b.id)).toHaveLength(1);
+  });
+
+  it("a strike on the ground passes under it", () => {
+    const s = raised("lune", -2);
+    s.press(1, "q", -10, 4);
+    s.run(0.8);
+    expect(s.a.hp).toBeLessThan(s.a.maxHp);
+  });
+
+  it("holds him to a slow walk, and drops when it runs out", () => {
+    const s = raised("pyra", -8);
+    const z = s.a.z;
+    s.inputs[0].move = { x: 0, z: 1 };
+    s.run(0.5);
+    const walked = s.a.z - z;
+    expect(walked).toBeGreaterThan(0);
+    expect(walked).toBeLessThan(0.5 * rules.movement.speed * wall.moveMultiplier + 0.05);
+    s.run(wall.duration);
+    expect(hasStatus(s.a, "block")).toBe(false);
   });
 });
 

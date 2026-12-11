@@ -175,7 +175,7 @@ export function drivenWalk(state: MatchState, u: ChampionUnit): { x: number; z: 
 }
 
 /** The stance's ability, when the unit is a champion under it and the slot still holds an ability of that kind. */
-export function stanceAbility<K extends "counter" | "veil" | "hover" | "bristle">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
+export function stanceAbility<K extends "counter" | "veil" | "hover" | "bristle" | "block">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
   const slot = statusSlot(u, id);
   if (u.kind !== "champion" || !slot) return undefined;
   const a = abilityOf(u, slot);
@@ -222,6 +222,20 @@ export function inBristleArc(u: Unit, hit: HitShape): boolean {
   const dz = hit.from.z - u.z;
   // Right on top of it there is no side to speak of: the quills take it.
   if (Math.hypot(dx, dz) < 1e-6) return true;
+  return Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) <= a.halfAngleDeg * DEG;
+}
+
+/**
+ * The hit comes from inside the arc a raised shield guards (BlockAbility, around its facing): it is stopped whole
+ * (combat.ts hurt). Only a direct hit has a side; a ground strike comes from below.
+ */
+export function inBlockArc(u: Unit, hit: HitShape): boolean {
+  const a = stanceAbility(u, "block");
+  if (!a || hit.dot || hit.ground || !hit.from) return false;
+  const dx = hit.from.x - u.x;
+  const dz = hit.from.z - u.z;
+  // Struck from right where it stands, there is no side: the shield does not take it.
+  if (Math.hypot(dx, dz) < 1e-6) return false;
   return Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) <= a.halfAngleDeg * DEG;
 }
 

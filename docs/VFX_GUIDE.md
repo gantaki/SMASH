@@ -483,7 +483,7 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   every floor layer; thin cracks, small grit. His raised walls are world objects, toon like the arena: plain boxes
   whose roughness is a texture (`stoneTextures()`), the cracks glowing in the ability's colour.
 - **Grakk** (`grakk/`, gold and navy): Cleave's crescent on the floor, the axe's streak and the Hooked Axe's chain,
-  Leap's cracked landing, Counter's dome of hex plates, Shield Bash's gusts, the Hound's pin ring, Whirlwind's
+  Leap's cracked landing, Shield Wall's dome of hex plates, Shield Bash's gusts, the Hound's pin ring, Whirlwind's
   ray-marched wall of wind beside its Spine loop.
 - **Lune** (`lune/`, moonlight and tide, blue-violet so it does not go pink on the warm floor): Moonshard's needles,
   Ebb's crest, Repulse's tide wall, Moonring, the Moon's half-lit body and the tide it pulls in, Collapse's spiral.

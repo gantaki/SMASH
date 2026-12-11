@@ -2,7 +2,7 @@
 // model turns to a hologram: the body itself goes see-through (ChampionView, HOLO_OPACITY) and is drawn a second time,
 // a little swollen, in light added onto it: a rim in the counter's colour (the one signal every counter shares, the
 // colour of its COUNTER tag) with a fill, scan lines climbing it and a slow pattern in the champion's own palette
-// (Grakk's gold plates, Tenebra's wax running down, Atrax's silk threads, Jana's violet shards). Its motes move round
+// (Tenebra's wax running down, Atrax's silk threads, Jana's violet shards; the plates were Grakk's Counter's, kept for a counter to come). Its motes move round
 // it (counterAura.ts). A pass of the skinned meshes on the same skeleton, as the ink hull is (toon.ts `addInk`), so it
 // bends with every clip.
 //
@@ -33,7 +33,6 @@ export interface CounterLook {
 
 /** Each counter champion's look, from its palette (docs/ART_STYLE.md); any other one gets its colour, plain. */
 export const COUNTER_LOOKS: Readonly<Record<string, CounterLook>> = {
-  grakk: { accent: "#ffc93c", hot: "#ffe073", pattern: "plates" },
   wick: { accent: "#ff8a2a", hot: "#ffb347", pattern: "drips", fill: 0.1 },
   latch: { accent: "#e3c07e", hot: "#fff6e2", pattern: "threads", fill: 0.07 },
   feint: { accent: "#9a7cff", hot: "#f76cff", pattern: "shards" },

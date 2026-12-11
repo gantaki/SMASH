@@ -21,7 +21,7 @@ import { abilityOf, canAct, castChargeShare, castTimeLeft, chargeOf, chargedLeng
 import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
 import { shoveImpacts } from "./solids.ts";
-import { abilityBlocked, blocked, doomOf, hasStatus, isMobility, litDistance, statusTime } from "./status.ts";
+import { abilityBlocked, blocked, doomOf, hasStatus, inBlockArc, isMobility, litDistance, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { inJar } from "./jar.ts";
 import { casterIsThere } from "./projectiles.ts";
@@ -490,7 +490,7 @@ function holdUnderJinx(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
 const DIRECT_KINDS: ReadonlySet<Ability["kind"]> = new Set(["projectile", "cone", "smash", "dash", "roll", "recoil", "heave", "gulp", "channel", "nova", "spit"]);
 
 /**
- * The nearest enemy holds a parry (`counter`: Counter, Backflip) or an open maw: a person stops swinging into it until
+ * The nearest enemy holds a parry (`counter`: Backflip, Wax Seal), an open maw or a shield turned to the bot: a person stops swinging into it until
  * it is over. Whether the bot sees it in time is rolled once a stance, the likelier the harder the bot; one that does
  * holds every direct blow (it still moves, and still uses what does not hit the enemy directly).
  */
@@ -500,7 +500,8 @@ function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
   const foe = champions(ctx.state)
     .filter((c) => c.team !== b.team && onField(c) && botSees(ctx.state, b, c))
     .reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
-  if (!foe || !(hasStatus(foe, "counter") || foe.maw)) {
+  // A raised shield (BlockAbility) is the same to whoever stands in front of it: nothing goes in.
+  if (!foe || !(hasStatus(foe, "counter") || foe.maw || inBlockArc(foe, { from: b }))) {
     ai.parrySeen = ai.parryHold = false;
     return;
   }
@@ -922,7 +923,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil" || a.kind === "switch" || (a.kind === "melt" && a.moveMultiplier > 1));
   // A buff that guards (a share off every hit for a moment): raised against a blow it sees coming, like a counter.
   const guardSlot = findSlot(b, (a) => a.kind === "buff" && a.status.some((st) => st.id === "guard"));
-  const bristleSlot = findSlot(b, (a) => a.kind === "bristle");
+  // (A raised shield is turned to a blow the same way: Grakk's Shield Wall.)
+  const bristleSlot = findSlot(b, (a) => a.kind === "bristle" || a.kind === "block");
   const bristle = bristleSlot ? kitAbility(b, bristleSlot) : undefined;
   // The EX stance answers with a shot that reaches a ranged attacker: paid for against one, below the cap.
   const bristleEx = !!bristleSlot && !!exOf(bristleSlot) && d > EX_BRISTLE_RANGE && b.energy < EX_ENERGY_CAP;
@@ -1813,6 +1815,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             const onto = jump(slot, { x: p.x - nx, z: p.z - nz });
             if (onto) return onto;
           }
+        }
+        // Its quarry (LeapAbility.quarry: the Hound's scent on the enemy): it reaches further, and comes down beside them.
+        const quarry = !!a.quarry && hasStatus(p, a.quarry.status) && d < a.quarry.reach - 0.5;
+        if (quarry && d > 4.5 && rng.next() < dt * 3 * D.rate) {
+          const onto = jump(slot, { x: p.x, z: p.z });
+          if (onto) return onto;
         }
         if (d > 4.5 && d < a.maxRange + 0.5 && rng.next() < dt * 1.5 * D.rate) {
           const onto = jump(slot, lead(d));

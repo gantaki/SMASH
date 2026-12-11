@@ -1722,7 +1722,7 @@ export class ChampionView {
     // spin is the time the pose is reached in) or a bristle stance.
     const timed = u.dash ?? u.brace ?? u.roll;
     const stance = this.heldStance(u);
-    const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? stance ?? null;
+    const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? statusOf(u, "block") ?? stance ?? null;
     const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
     // A slide that its own wind-up led into (Tala's Kickback: the blast, then thrown back) goes on with the clip the
     // wind-up started, fitted so the blast fell as it went off; it is not started again. Only while that clip still

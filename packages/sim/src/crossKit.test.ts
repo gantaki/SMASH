@@ -2,15 +2,22 @@
 // each tested alone): what one kit's button does to a champion in the middle of another kit's action. One scenario for
 // every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
-import { describe, expect, it } from "vitest";
-import { feint, fold, gulp, haul, hush, latch, lune, rules, trill, wick, type AbilitySlot } from "@smash/content";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { feint, fold, grakk, gulp, haul, hush, latch, lune, rules, trill, wick, type AbilitySlot } from "@smash/content";
 import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, gateOf, hasStatus, isReady, seenBy, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hurt, pull } from "./combat.ts";
 import { applyStatuses } from "./status.ts";
 import { placeDouble, rideOn } from "./companions.ts";
-import { daCapo, fermata, lend } from "./testKinds.ts";
+import { daCapo, fermata, grakkCounter, lend } from "./testKinds.ts";
+
+// Grakk's Counter, shelved when Shield Wall took his Q, is the counter these scenarios stand on (testKinds.ts); his own
+// Shield Wall is put back for the scenarios about it.
+const shieldWall = grakk.abilities.q!;
+let giveBack: () => void = () => {};
+beforeAll(() => void (giveBack = lend("grakk", "q", grakkCounter)));
+afterAll(() => giveBack());
 
 interface Scene {
   state: MatchState;
@@ -196,6 +203,38 @@ function perchOnWall(s: Scene, who: number): ChampionUnit {
   expect(hasStatus(l, "perch")).toBe(true);
   return l;
 }
+
+describe("a hook meets Grakk's Shield Wall", () => {
+  /** Grakk at (-10, 4) with his shield raised toward -z; Rosmar harpoons him from (-10, z). */
+  const harpooned = (z: number) => {
+    onTestFinished(lend("grakk", "q", shieldWall));
+    const s = scene("grakk", "haul");
+    const [g, h] = s.c as [ChampionUnit, ChampionUnit];
+    place(g, -10, 4);
+    place(h, -10, z);
+    g.face = Math.PI;
+    s.press(0, "q", -10, -4);
+    s.run(0.15);
+    expect(hasStatus(g, "block")).toBe(true);
+    s.press(1, "secondary", -10, 4);
+    const ev = s.run(0.95);
+    return { g, h, ev };
+  };
+
+  it("from in front the harpoon stops on the shield: no drag, no slow, no damage", () => {
+    const { g, ev } = harpooned(-2);
+    expect(ev.some((e) => e.t === "shieldBlock" && e.unit === g.id)).toBe(true);
+    expect(g.hp).toBe(g.maxHp);
+    expect(g.z).toBeCloseTo(4, 1);
+    expect(hasStatus(g, "slow")).toBe(false);
+  });
+
+  it("from behind it takes him: he is dragged to Rosmar", () => {
+    const { g, h } = harpooned(8.5);
+    expect(g.hp).toBeLessThan(g.maxHp);
+    expect(Math.hypot(g.x - h.x, g.z - h.z)).toBeLessThan(3);
+  });
+});
 
 describe("other kits' shots and a champion up on a wall", () => {
   it("an enemy's bolt from the far side of the wall Atrax sits on hits him; an ally's bolt lined up through him is still stopped by it", () => {

@@ -43,6 +43,7 @@ export type StatusId =
   | "veil"
   | "hover"
   | "bristle"
+  | "block"
   // ...and one that comes with a magazine (ProjectileAbility.magazine) instead of an ability kind
   | "reload"
   // control, again: a bubble closed on the unit (the `ride` command's `bubble`)
@@ -302,6 +303,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * off and are answered with a volley. Cannot attack or cast; walks at the ability's moveMultiplier, turns slowly.
    */
   bristle: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, breaksOnControl: true, description: "Direct hits into the spines deal less damage and are answered. Can't attack or cast.", label: "spines", color: "#ff6b8b", rank: 3 },
+  /**
+   * BlockAbility: a shield raised to the aim. Direct hits from inside the ability's arc are stopped whole (no damage,
+   * no status, no shove); a blow that is not a shot is punished. Cannot attack or cast; walks at the ability's
+   * moveMultiplier, turns slowly, so it is walked round.
+   */
+  block: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, breaksOnControl: true, description: "Hits from in front are stopped whole: no damage, no control, no shove. Can't attack or cast.", label: "block", color: "#e0a030", rank: 3 },
   /**
    * ProjectileAbility.magazine: the drum is empty and being filled. No basic attack until it is; everything else works.
    * Put on by the sim when the last round is fired, for the magazine's `reload`; a recoil that `reloads` takes it off.

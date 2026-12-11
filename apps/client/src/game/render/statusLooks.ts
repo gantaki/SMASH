@@ -63,10 +63,11 @@ export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
 
 /**
  * Statuses the model draws in its own way (Units.ts): quills standing out of the body, the glow of an empowered strike,
- * the steam of a veil, a champion lifted off the ground (a float, a perch), a bristling back, the candle of a doom; and
+ * the steam of a veil, a champion lifted off the ground (a float, a perch), a bristling back, a raised shield (its arc,
+ * Fx.ts, and the plates of the kit that raises it), the candle of a doom; and
  * one drawn in its place by the kit that puts it on: a frog (Senba's module, vfx/fold/Frog.ts).
  */
-export const BY_HAND: readonly StatusId[] = ["quills", "empowered", "veil", "hover", "bristle", "doom", "perch", "frog"];
+export const BY_HAND: readonly StatusId[] = ["quills", "empowered", "veil", "hover", "bristle", "block", "doom", "perch", "frog"];
 
 /**
  * Statuses the tag over the health bar alone shows: the rest of what lives at the head. A sign for each read as a row
