@@ -22,6 +22,7 @@ export type StatusId =
   | "sleep"
   | "fear"
   | "lure"
+  | "tied"
   // debuffs: an enemy does it to you; only invulnerable keeps them off
   | "burn"
   | "revealed"
@@ -43,6 +44,7 @@ export type StatusId =
   | "veil"
   | "hover"
   | "bristle"
+  | "block"
   // ...and one that comes with a magazine (ProjectileAbility.magazine) instead of an ability kind
   | "reload"
   // control, again: a bubble closed on the unit (the `ride` command's `bubble`)
@@ -163,6 +165,13 @@ export interface StatusDef {
   breaksAfterDamage?: boolean;
   /** What happens when its time runs out, and only then (not when it is cleansed): `amount` damage, credited to its source. */
   onExpire?: "damage";
+  /**
+   * A rope to the champion that put it on, `amount` meters long (needs `amount: "meters"`): it holds nothing while its
+   * unit stays within reach, and once its unit is further off than that, however it got there (walked, thrown, leapt,
+   * or left behind by a jump of its holder's), the rope snaps: it ends and its unit gets the spec's `snap`. It ends with
+   * nothing when its holder leaves the field. Only for champions.
+   */
+  tether?: boolean;
   /**
    * While it is on, it keeps this other status on its unit too: put back the tick after it is spent or ends, for the
    * time this one has left (Atrax's Frenzy keeps `empowered` on: every strike of his is the heavy one).
@@ -303,6 +312,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    */
   bristle: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, breaksOnControl: true, description: "Direct hits into the spines deal less damage and are answered. Can't attack or cast.", label: "spines", color: "#ff6b8b", rank: 3 },
   /**
+   * BlockAbility: a shield raised to the aim. Direct hits from inside the ability's arc are stopped whole (no damage,
+   * no status, no shove); a blow that is not a shot is punished. Cannot attack or cast; walks at the ability's
+   * moveMultiplier, turns slowly, so it is walked round.
+   */
+  block: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, breaksOnControl: true, description: "Hits from in front are stopped whole: no damage, no control, no shove. Can't attack or cast.", label: "block", color: "#e0a030", rank: 3 },
+  /**
    * ProjectileAbility.magazine: the drum is empty and being filled. No basic attack until it is; everything else works.
    * Put on by the sim when the last round is fired, for the magazine's `reload`; a recoil that `reloads` takes it off.
    * A stance in the sense that it belongs to a slot (the basic attack) and nothing but its own rule ends it early: no
@@ -314,6 +329,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * put it on (toward that champion's double, if one is out), and can do nothing else: no abilities, no basic attack,
    * no aiming. Jana's Lure.
    */
+  /** Tala's Lasso: a rope to her; past its end it snaps into a root. */
+  tied: { category: "control", stacking: "replace", amount: "meters", blocks: {}, tether: true, mote: "feet", description: "Tied to whoever put it on. Going further from them than the rope reaches snaps it into a root.", label: "tied", color: "#c98a4b", rank: 3 },
   lure: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "toward", mote: "head", description: "Walks toward whoever put it on. Can't attack, cast or aim.", label: "lure", color: "#f76cff", rank: 4 },
   /**
    * A bubble closed on the unit (a rider spat at an enemy, the `ride` command's `bubble`): it can do nothing, as under
@@ -380,6 +397,13 @@ export interface StatusSpec {
   drain?: number;
   /** A `jinx` only: what the ability it fizzles costs its bearer: that button's cooldown, and a silence, in seconds. */
   fizzle?: { cooldown: number; silence: number };
+  /** A rope (`StatusDef.tether`, a `tied`) only: what its bearer gets when it snaps. */
+  snap?: StatusSpec;
+  /**
+   * Put on only a target that already bears this status when the hit lands: control earned by a condition (the E
+   * button's rule 4; Grakk's Shield Bash stuns only one his Hound has `revealed`). Without it, nothing of this spec.
+   */
+  ifOn?: StatusId;
   /**
    * A `frog` only: how much slower its bearer walks while it lasts (the fraction of its speed taken off). Steady, it
    * does not wear off, and it goes with the frog: broken or run out, he walks at his own speed again. (A frog's

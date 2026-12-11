@@ -38,13 +38,18 @@ const WATCHED = [
   ...["heaveGrab", "heaveThrow", "slam"],
   // Every counter (rules.counter: raised in 0.1 s, stood still in): answered, broken through.
   ...["counter", "counterBroken"],
+  // The Q/E/Space pass: a shield struck (Shield Wall, Wax Seal), a shot through the Pleat to the Crane's gate.
+  ...["shieldBlock", "wellPass"],
 ];
+/** Counted off other events or off the state: the Lasso's rope put on and snapped, an enemy sunk in the Bog. */
+const DERIVED = ["tied", "tiedSnapped", "bogSink"];
 
 const problems = new Map<string, string>();
 const report = (kind: string, label: string, detail: string) => {
   if (!problems.has(kind)) problems.set(kind, `${label}: ${detail}`);
 };
 const used: Record<string, number> = {};
+const sunk = new Set<string>();
 
 /** The first number in `v` (however deep) that is not finite, as a path; or null. */
 function notFinite(v: unknown, path = ""): string | null {
@@ -76,7 +81,12 @@ function play(champions: readonly string[], arena: (typeof ARENA_IDS)[number], s
   const ticks = Math.round(seconds / TICK_DT);
   try {
     for (let t = 0; t < ticks && a.phase !== "matchEnd"; t++) {
-      for (const e of step(a, [])) if (WATCHED.includes(e.t)) used[e.t] = (used[e.t] ?? 0) + 1;
+      for (const e of step(a, [])) {
+        if (WATCHED.includes(e.t)) used[e.t] = (used[e.t] ?? 0) + 1;
+        if (e.t === "status" && e.status === "tied") used.tied = (used.tied ?? 0) + 1;
+        if (e.t === "statusEnd" && e.status === "tied" && e.reason === "snapped") used.tiedSnapped = (used.tiedSnapped ?? 0) + 1;
+      }
+      for (const z of a.zones) for (const id of z.sunk) sunk.add(`${seed}.${arena}.${z.id}.${id}`);
       step(b, []);
       // Half way, the second copy goes through what a snapshot goes through.
       if (t === Math.round(ticks / 2)) b = JSON.parse(JSON.stringify(b)) as MatchState;
@@ -129,6 +139,7 @@ const mine = matches.filter((m, i) => i % shards === shard - 1 && (which === "ne
 const started = Date.now();
 mine.forEach((m, i) => play(m, ARENA_IDS[i % ARENA_IDS.length]!, 1 + i * shards + shard));
 console.log(`${mine.length} matches of ${seconds} s (shard ${shard}/${shards}, ${Math.round((Date.now() - started) / 1000)} s of wall time)`);
-console.log(`mechanics used: ${WATCHED.map((t) => `${t} ${used[t] ?? 0}`).join(", ")}`);
+used.bogSink = sunk.size;
+console.log(`mechanics used: ${[...WATCHED, ...DERIVED].map((t) => `${t} ${used[t] ?? 0}`).join(", ")}`);
 console.log(`problems: ${problems.size}`);
 for (const [kind, first] of problems) console.log(` - ${kind}\n     first: ${first}`);

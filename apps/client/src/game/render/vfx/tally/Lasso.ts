@@ -1,8 +1,10 @@
-// Wire Net (code: it had nothing of its own). Through the short wind-up a glint of brass in her hand. In flight, the
-// net folded: a small cone of brass wire spinning about its flight, a short patina tracer behind it (this module draws
-// the projectile's head: no core). On the hit it opens over the enemy and drops as a tent, diamonds of wire with knots
-// and a weighted hem, and the same net opens on the floor under it, for as long as the root holds. Then it sags, dims
-// and goes out, brass sparks falling off its hem. A net that hits no one (a crate, a wall) spills open on the floor.
+// Lasso (code; it was Wire Net, and keeps its wire). Through the short wind-up a glint of brass in her hand. In flight
+// the loop, coiled: a small cone of brass wire spinning about its flight, a short patina tracer behind it (this module
+// draws the projectile's head: no core). On the catch a flash and a ring of brass, and then the wire itself, a taut
+// line from her hand to the catch's waist for as long as `tied` holds: dim while there is rope to spare, brighter and
+// hotter the nearer the catch is to its end. When it snaps, a flash and a spray of brass where it broke, and the wire
+// that is left coils round the catch's legs for the root: the tent and the net on the floor (the old Wire Net's).
+// A loop that catches no one throws a few sparks where it falls.
 
 import * as THREE from "three";
 import { statusOf, type Projectile, type Unit } from "@smash/sim";
@@ -12,14 +14,15 @@ import type { Kit } from "../kit.ts";
 import type { FloorMesh } from "../earth.ts";
 import { SHOT_Y, aimBeam, beam, flare, floorNet, mats2, muzzle, ring, setU, tent, type Beam, type Tent, type Tones } from "./parts.ts";
 
-/** The folded net in flight: its size (share of the tent), how fast it spins (rad/s), how far behind the head it sits. */
+/** The coiled loop in flight: its size (share of the tent), how fast it spins (rad/s), how far behind the head it sits. */
 const FOLDED = { size: 0.22, spin: 30, back: 0.3, trail: 0.9 };
-/** The open net: floor radius (m), seconds to open, to sag and go out once the root is over. */
+/** The wire coiled round the legs for the root: floor radius (m), seconds to open, to sag and go out once the root is over. */
 const OPEN = { r: 1.2, open: 0.14, slack: 0.35 };
-/** A net that caught no one: seconds it lies open on the floor. */
-const SPILL = 0.5;
-/** A hit this near a unit rooted in the same batch (m) is that root's net. */
-const CATCH = 2;
+/**
+ * The wire while it holds: its width (m), the height of her hand and of the catch's waist (m), its brightness with rope
+ * to spare and at the rope's end, and the share of the rope from which it starts to warm.
+ */
+const WIRE = { width: 0.06, hand: 1.25, waist: 1.0, slackGain: 0.35, tautGain: 1.6, warm: 0.7 };
 
 interface Flying {
   tones: Tones;
@@ -27,6 +30,12 @@ interface Flying {
   trail: Beam;
   dist: number;
   seen: boolean;
+}
+
+interface Wire {
+  beam: Beam;
+  holder: number;
+  tones: Tones;
 }
 
 interface Caught {
@@ -47,11 +56,11 @@ const H = new THREE.Vector3();
 const Q = new THREE.Quaternion();
 const SPINQ = new THREE.Quaternion();
 
-export class WireNet {
+export class Lasso {
   private readonly flying = new Map<number, Flying>();
   private readonly caught = new Map<number, Caught>();
-  /** Where her nets hit this frame, waiting for the root that follows (same batch). */
-  private readonly landed: { x: number; z: number; tones: Tones }[] = [];
+  /** The wire to each champion `tied` by a lasso of this code, by that champion's id. */
+  private readonly wires = new Map<number, Wire>();
   private readonly rooted: { unit: number; tones: Tones }[] = [];
 
   constructor(private readonly kit: Kit) {}
@@ -89,22 +98,67 @@ export class WireNet {
     aimBeam(f.trail, head.addScaledVector(D, -FOLDED.back * 0.9), D, Math.min(FOLDED.trail, f.dist));
   }
 
-  /** Her net stopped at (x, z): `hit` it caught something. */
+  /** Her loop stopped at (x, z): `hit` it caught something. */
   end(id: number, x: number, z: number, hit: boolean, t: Tones): void {
     this.dropFlying(id);
     if (!hit) {
-      this.spill(x, z, t);
+      this.kit.particles.emit(x, 0.2, z, { n: 5, spd: 1.2, vy: 0.6, col: t.rgb.brass, col2: t.rgb.deep, life: 0.3, size: 0.14 });
       return;
     }
     flare(this.kit, x, SHOT_Y, z, 1.2, 0.1, t.hot);
     ring(this.kit, t, "brass", x, z, 0.3, 1.4, 0.25, 0.15, 0.6);
     this.kit.particles.emit(x, SHOT_Y, z, { n: 10, spd: 3, col: t.rgb.hot, col2: t.rgb.brass, life: 0.25, size: 0.18 });
-    this.landed.push({ x, z, tones: t });
   }
 
-  /** A root from her net went on `unit` (before or after the hit in the same batch: they are paired in `frame`). */
+  /** The rope on `u` snapped: a flash and a spray of brass where it broke (only a wire drawn here). */
+  snap(u: Unit, c: FxCtx): void {
+    const t = this.wires.get(u.id)?.tones;
+    if (!t || c.hidden.has(u.id)) return;
+    const p = c.pos(u);
+    flare(this.kit, p.x, WIRE.waist, p.z, 1.1, 0.1, t.hot);
+    this.kit.particles.emit(p.x, WIRE.waist, p.z, { n: 12, spd: 3.5, vy: 1, col: t.rgb.hot, col2: t.rgb.brass, life: 0.3, size: 0.16 });
+  }
+
+  /** A root from her lasso's snap went on `unit`: the wire coils round its legs. */
   root(u: Unit, t: Tones): void {
     this.rooted.push({ unit: u.id, tones: t });
+  }
+
+  /**
+   * The wire from `holder` to every champion it holds `tied` (from the state, every frame): taut and brighter the nearer
+   * the catch is to the rope's end. `holds` says whether a holder's lasso is one of this code.
+   */
+  private hold(c: FxCtx, holds: (holder: Unit) => Tones | undefined): void {
+    const seen = new Set<number>();
+    for (const u of c.state.units) {
+      const s = u.kind === "champion" ? statusOf(u, "tied") : undefined;
+      if (!s || u.dead) continue;
+      const holder = c.state.units.find((x) => x.id === s.source);
+      const t = holder ? holds(holder) : undefined;
+      if (!holder || !t) continue;
+      seen.add(u.id);
+      let w = this.wires.get(u.id);
+      if (!w || w.holder !== holder.id) {
+        if (w) this.dropWire(u.id, w);
+        const b = beam(t, "wire", WIRE.width, WIRE.slackGain, 1.2, 0);
+        setU(b, "uFlat", 1);
+        this.kit.group.add(b);
+        w = { beam: b, holder: holder.id, tones: t };
+        this.wires.set(u.id, w);
+      }
+      const a = c.pos(holder);
+      const b = c.pos(u);
+      H.set(b.x, WIRE.waist, b.z);
+      D.set(b.x - a.x, WIRE.waist - WIRE.hand, b.z - a.z);
+      const len = D.length();
+      D.multiplyScalar(1 / Math.max(len, 1e-4));
+      aimBeam(w.beam, H, D, len);
+      const share = s.amount > 0 ? Math.hypot(b.x - a.x, b.z - a.z) / s.amount : 0;
+      const taut = Math.min(1, Math.max(0, (share - WIRE.warm) / (1 - WIRE.warm)));
+      setU(w.beam, "uGain", WIRE.slackGain + (WIRE.tautGain - WIRE.slackGain) * taut);
+      w.beam.visible = !c.hidden.has(u.id) && !c.hidden.has(holder.id);
+    }
+    for (const [id, w] of this.wires) if (!seen.has(id)) this.dropWire(id, w);
   }
 
   private catchOn(id: number, t: Tones, c: FxCtx): void {
@@ -119,25 +173,15 @@ export class WireNet {
     this.caught.set(id, { tones: t, unit: id, tent: tn, floor: fl, t: 0, slack: -1, x: p.x, z: p.z });
   }
 
-  frame(c: FxCtx, dt: number): void {
+  frame(c: FxCtx, dt: number, holds: (holder: Unit) => Tones | undefined): void {
     for (const [id, f] of this.flying) {
       if (!f.seen) this.dropFlying(id);
       else f.seen = false;
     }
-    // Each root opens the net over its unit; a net that hit and rooted no one (a crate, an immune foe) spills.
-    for (const r of this.rooted) {
-      this.catchOn(r.unit, r.tones, c);
-      const u = c.state.units.find((x) => x.id === r.unit);
-      let best = -1;
-      for (let i = 0; i < this.landed.length; i++) {
-        const l = this.landed[i]!;
-        if (u && Math.hypot(l.x - u.x, l.z - u.z) < CATCH && (best < 0 || Math.hypot(l.x - u.x, l.z - u.z) < Math.hypot(this.landed[best]!.x - u.x, this.landed[best]!.z - u.z))) best = i;
-      }
-      if (best >= 0) this.landed.splice(best, 1);
-    }
+    this.hold(c, holds);
+    // Each root from a snap coils the wire round its unit's legs.
+    for (const r of this.rooted) this.catchOn(r.unit, r.tones, c);
     this.rooted.length = 0;
-    for (const l of this.landed) this.spill(l.x, l.z, l.tones);
-    this.landed.length = 0;
     for (const [id, n] of this.caught) {
       const u = c.state.units.find((x) => x.id === id);
       n.t += dt;
@@ -170,16 +214,6 @@ export class WireNet {
     }
   }
 
-  /** The net opens on the floor and goes out. */
-  private spill(x: number, z: number, t: Tones): void {
-    const fl = floorNet(t, OPEN.r * 0.85);
-    fl.position.set(x, 0.04, z);
-    this.kit.fade(fl, mats2(fl), SPILL, (k) => {
-      setU(fl, "uOpen", 1 - (1 - Math.min(1, k * 4)) ** 3);
-      setU(fl, "uA", 0.6 * (1 - k));
-    });
-  }
-
   private dropFlying(id: number): void {
     const f = this.flying.get(id);
     if (!f) return;
@@ -187,6 +221,12 @@ export class WireNet {
     f.folded.material.dispose();
     f.trail.material.dispose();
     this.flying.delete(id);
+  }
+
+  private dropWire(id: number, w: Wire): void {
+    this.kit.group.remove(w.beam);
+    w.beam.material.dispose();
+    this.wires.delete(id);
   }
 
   private dropCaught(id: number, n: Caught): void {
@@ -199,12 +239,11 @@ export class WireNet {
   clear(): void {
     for (const id of [...this.flying.keys()]) this.dropFlying(id);
     for (const [id, n] of this.caught) this.dropCaught(id, n);
-    this.landed.length = 0;
+    for (const [id, w] of this.wires) this.dropWire(id, w);
     this.rooted.length = 0;
   }
 
   warm(t: Tones): void {
-    this.kit.group.add(tent(t), floorNet(t, OPEN.r), beam(t, "patina", 0.1, 0.9, 1.2, 0.3));
-    this.spill(0, 0, t);
+    this.kit.group.add(tent(t), floorNet(t, OPEN.r), beam(t, "patina", 0.1, 0.9, 1.2, 0.3), beam(t, "wire", WIRE.width, WIRE.slackGain, 1.2, 0));
   }
 }

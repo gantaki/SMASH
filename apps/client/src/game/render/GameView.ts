@@ -2187,6 +2187,21 @@ export class GameView {
           if (e.how !== "out") this.sound(e.how === "cough" ? "heavy_hit" : "shield_bash", e.x, e.z, 0.6);
           break;
         }
+        case "shieldBlock": {
+          // A raised shield stopped a hit: sparks off its face, toward whoever struck it; a blow it punishes rings.
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const by = unit(e.attacker);
+          const bdx = by ? by.x - u.x : Math.sin(u.face);
+          const bdz = by ? by.z - u.z : Math.cos(u.face);
+          const bd = Math.hypot(bdx, bdz) || 1;
+          const sx = u.x + (bdx / bd) * 0.9;
+          const sz = u.z + (bdz / bd) * 0.9;
+          p.emit(sx, 1.2, sz, { n: e.blow ? 26 : 12, spd: 5, dx: bdx / bd, dz: bdz / bd, cone: 0.6, col: GOLDEN[0], col2: GOLDEN[1], life: 0.3, size: 0.3, drag: 3 });
+          if (e.blow) overlay.floatText(u.x, 2.8, u.z, t("Blocked!"), "#ffe066", true);
+          this.sound(e.blow ? "counter_trigger" : "shield_bash", u.x, u.z, e.blow ? 1 : 0.6);
+          break;
+        }
         case "mawBlock": {
           // An open mouth swallowed a blow: a ring on it, as a parry that caught one.
           const u = unit(e.unit);
@@ -2598,6 +2613,12 @@ export class GameView {
             p.emit(x, 0.3, z, { n: 10, spd: 1.5, up: 0.6, vy: 1, col: rgb("#fff4ec"), col2: rgb("#c9655a"), life: 0.4, size: 0.26, jit: 0.6 });
           }
           break;
+        case "wellPass": {
+          // Through the fold and out of her far gate: a puff of paper where it comes out.
+          fx.wave(e.x, e.z, 1.2, this.hexOf(unit(e.unit), state, 0xffb6a3), 0.25, true);
+          this.sound("wisp_shot", e.x, e.z);
+          break;
+        }
         case "wellReturn": {
           // The fold opens again: what it swallowed comes back out.
           fx.wave(e.x, e.z, 2, this.hexOf(unit(e.unit), state, 0xffb6a3), 0.35, true);

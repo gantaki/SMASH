@@ -119,21 +119,24 @@ export const wick: Champion = {
       sfx: { fire: "blink" },
     },
     q: {
-      kind: "counter",
+      // A seal of wax set hard over her front (a `block`, as Grakk's Shield Wall, paid in her own coin): it was a
+      // counter that rooted her for one hit. Now every hit from in front is the enemy's mistake: a shot or a blow, it
+      // stops in the wax and lights her candle on whoever dealt it, or fills the one already burning. She can walk
+      // behind it, slowly; it is taken from the side, from below, or waited out.
+      kind: "block",
       id: "wick.waxSeal",
       name: "Wax Seal",
-      description: "Stands still in a [counter] stance for {1 s}. The next direct hit is blocked, and the attacker gets her *Hex Candle*; one already burning on them is fed {3} times at once.",
+      description: "Sets a seal of wax to the cursor for {1 s}: hits from in front stop in it. Whoever strikes it, shot or blow, gets her *Hex Candle*; one already burning is fed {3} times.",
       icon: "waxSeal",
       cooldown: 10,
-      // Every counter: a tenth of a second to raise, rooted through it and the stance (rules.counter).
       castTime: 0.1,
-      castMoveMultiplier: 0,
+      castMoveMultiplier: 0.3,
       duration: 1,
-      moveMultiplier: 0,
-      // Whoever broke the seal, from wherever they struck it: further than any shot in the game flies (17 m).
-      punishRange: 18,
+      moveMultiplier: 0.3,
+      halfAngleDeg: 60,
+      turnRateDeg: 150,
       punish: { damage: 0, status: [CANDLE], fillsDoom: FEED },
-      empowerDuration: 0,
+      punishShots: true,
       color: WAX,
       sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },

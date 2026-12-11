@@ -151,7 +151,7 @@ export const gulp: Champion = {
       kind: "groundAoe",
       id: "gulp.bog",
       name: "Bog",
-      description: "After {0.5 s} a bog opens within {3 m} of a point up to {8 m} away, for {3.5 s}. Enemies standing in it get a {30%} [slow] and [ground]: no blink, leap or dash out of it.",
+      description: "After {0.5 s}, a bog within {3 m} of a point up to {8 m} away, for {3.5 s}: enemies in it get a {30%} [slow] and [ground]. One in it {1 s} on end sinks: [root] for {0.8 s}.",
       icon: "bog",
       cooldown: 10,
       castTime: 0.3,
@@ -161,7 +161,10 @@ export const gulp: Champion = {
       // It opens half a second after the cast: a diver has that long to be somewhere else.
       delay: 0.5,
       onHit: BOGGED,
-      leaveZone: { radius: 3, duration: 3.5, tickInterval: 0.5, onTick: BOGGED, color: MUD },
+      // It sucks in (the E button's rule 4, control earned): a slow that grows into a root for whoever stays a second
+      // on end, once a bog. Walked straight out from its middle at the slowed pace, it takes about 0.65 s: the root is
+      // for whoever stood and fought in it, and holds them for the Big Gulp.
+      leaveZone: { radius: 3, duration: 3.5, tickInterval: 0.5, onTick: BOGGED, color: MUD, sink: { after: 1, status: [{ id: "root", duration: 0.8 }] } },
       color: MUD,
       sfx: { cast: "windup_fire", fire: "aoe_mark" },
       vfx: { code: "gulp_bog" },

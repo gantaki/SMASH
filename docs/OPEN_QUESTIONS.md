@@ -33,10 +33,12 @@ see:
 It also counts the events of the newer mechanics. **A count at or near zero means the bots never got there, and the
 run says nothing about that mechanic.**
 
-The last run (10 December 2026, `all`, 210 matches of 90 s, hard bots, after every counter took the shared rule:
-raised in 0.1 s, stood still in) found no problem. Counters were answered 386 times and broken through 28 times, Fake
-Out went off 171 times and Backflip vaulted 112 times. Never reached, so the run says nothing about them: `encore`,
-`domeSpawn`, `rewind`, `webSpin`, `stick`.
+The last run (11 December 2026, `all`, 210 matches of 90 s, hard bots, after the Q/E/Space pass: Shield Wall and the
+Wax Seal as shields, the Lasso, the Bog's sink, the Pleat through the Crane's gates) found no problem. Shields stopped
+394 hits; the Pleat passed 99 shots out of the Crane's gate; the Lasso tied 115 times and snapped 58; the Bog sank 118
+enemies; the counters left (Backflip, Fake Out) were answered 121 times and broken through 15. Never reached, so the run
+says nothing about them: `encore`, `domeSpawn`, `rewind`, `webSpin`, `stick`. Not counted at all: Rosmar's slide to
+his Anchor (the bots do not aim it) and Grakk's Leap to the Hound's quarry (no event of its own).
 
 ## The last bot batch
 

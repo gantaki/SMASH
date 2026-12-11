@@ -11,7 +11,7 @@ export const grakk: Champion = {
   id: "grakk",
   name: "Grakk",
   role: "Warrior · melee",
-  blurb: "Closes the gap with a leap, cuts you down with a thrown axe and doesn't let go: counters a hit, sends his hound after a runner. High health.",
+  blurb: "Sends his hound after a runner and leaps to whoever it scents, cuts them down with a thrown axe, stops the answer with a raised shield. High health.",
   playable: true,
   stats: { hp: 205, radius: 0.7 },
   color: GOLD,
@@ -79,36 +79,42 @@ export const grakk: Champion = {
       // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
       immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Leap",
-      description: "Leaps up to {8 m}, *Immaterial* in the air. The landing hits every enemy within {2.5 m}: {12 damage} and a {40%} [slow] for {1.5 s}.",
+      description: "Leaps up to {8 m}, *Immaterial* in the air. At an enemy the *Hound* has [revealed], up to {11 m}: he lands beside it. The landing: {12 damage} to every enemy within {2.5 m}.",
       icon: "leap",
       cooldown: 8,
       maxRange: 8,
       duration: 0.55,
-      landing: { radius: 2.4, onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4 }] }, cratePush: 8 },
+      // A blow and nothing held: the slow went (Atrax's Pounce lands a slow; Grakk's is on the axe). What he gets
+      // instead is the reach to the Hound's quarry.
+      landing: { radius: 2.4, onHit: { damage: 12 }, cratePush: 8 },
+      // "Catches up": the Hound takes the scent (its pounce, or a bite the axe or the shield sent it to), and he leaps
+      // to whoever carries it (Battlerite's Raigon leaps to the enemy he knocked up, Shifu to his javelin's mark).
+      quarry: { status: "revealed", reach: 11, snap: 2 },
       color: GOLD,
       // Spine landing; in code the flow of air along the arc and the cracks, dust and smoke where he lands.
       vfx: { hit: "grakk_leap_land", code: "grakk_leap" },
       sfx: { fire: "leap", hit: "ground_slam" },
     },
     q: {
-      kind: "counter",
-      id: "grakk.counter",
-      name: "Counter",
-      description: "A [counter] stance for {1 s}. The next direct hit is blocked: an attacker within {8 m} takes {12 damage} and [stun] for {0.75 s}, and the *Hound* goes for it.",
+      kind: "block",
+      id: "grakk.shieldWall",
+      name: "Shield Wall",
+      description: "Raises his shield to the cursor for {1.2 s}: hits from in front stop on it whole. A blow on it, not a shot: [stun] for {0.5 s} to its dealer, and the *Hound* goes for them.",
       icon: "counter",
-      cooldown: 9.5,
-      // Every counter: a tenth of a second to raise, rooted through it and the stance (rules.counter).
+      cooldown: 9,
+      // Up at once (a defence answers), but the arm is seen going up: the stance is the warning.
       castTime: 0.1,
-      castMoveMultiplier: 0,
-      duration: 1,
-      moveMultiplier: 0,
-      punishRange: 8,
-      punish: { damage: 12, status: [{ id: "stun", duration: 0.75 }] },
-      // Nothing to empower: the punish and the Hound are the answer.
-      empowerDuration: 0,
-      sendsCompanion: true,
+      castMoveMultiplier: 0.4,
+      duration: 1.2,
+      // He walks behind it at a crawl, and it turns slowly: flanked, it guards nothing (Battlerite's Bulwark).
+      moveMultiplier: 0.4,
+      halfAngleDeg: 60,
+      turnRateDeg: 180,
+      // A shield-line sergeant: the one who swings into the shield is held there, the Hound sent on him. A shot only
+      // stops. Short and free of damage: it can land more than once in the 1.2 s.
+      punish: { damage: 0, status: [{ id: "stun", duration: 0.5 }], sendsCompanion: true },
       color: GOLD,
-      // Spine stance and answer; in code the ward of gold plates, its burst and the cut to the attacker.
+      // The Counter's stance and answer for now (Spine), and in code the ward of gold plates; a shield of its own is owed.
       vfx: { fire: "grakk_counter_stance", hit: "grakk_counter_hit", code: "grakk_counter" },
       sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },
@@ -116,15 +122,16 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.shieldBash",
       name: "Shield Bash",
-      description: "After a {0.25 s} wind-up, a shield blow straight ahead: {12 damage} and *Knockback* {3 m}.",
+      description: "After a {0.25 s} wind-up, a shield blow straight ahead: {12 damage} and *Knockback* {3 m}. An enemy the *Hound* has [revealed] is also [stun] for {0.5 s}.",
       icon: "bash",
       cooldown: 8,
       castTime: 0.25,
       castMoveMultiplier: 0.6,
       range: 3,
       halfAngleDeg: 35,
-      // Back from the cut (ADR 0021) without the 0.5 s stun of its own: the Hound's pin and Counter's punish hold already.
-      onHit: { damage: 12, knockback: { distance: 3, duration: 0.25 } },
+      // Its stun is earned (the E button's rule 4): only on the Hound's quarry, so the hunt is what makes it hard
+      // control. The Hound's root (1 s) has ended by then if the Leap was spent first; 4 s of scent leave the time.
+      onHit: { damage: 12, knockback: { distance: 3, duration: 0.25 }, status: [{ id: "stun", duration: 0.5, ifOn: "revealed" }] },
       cratePush: 12,
       color: "#fff0b0",
       // Drawn in code alone: the shield hand filling, a wall of air over the cone, cracks on the wall a slam meets.

@@ -38,7 +38,7 @@ import type { Ctx } from "./context.ts";
 import { applyStatus, statusSpeedFactor } from "./status.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
-import { drift, gravityWell, lend } from "./testKinds.ts";
+import { drift, gravityWell, grakkCounter, lend, novaRepulse } from "./testKinds.ts";
 import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
 
 interface Scene {
@@ -903,7 +903,8 @@ describe("melee and control", () => {
     expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(rules.slam.stun);
   });
 
-  it("Counter negates the hit and stuns the attacker, and empowers nothing", () => {
+  it("Counter (shelved) negates the hit and stuns the attacker, and empowers nothing", () => {
+    onTestFinished(lend("grakk", "q", grakkCounter));
     const s = scene("grakk", "pyra");
     place(s.a, 5, 10);
     place(s.b, 5, 4);
@@ -2016,7 +2017,7 @@ describe("Lune", () => {
   if (fly.kind !== "hover") throw new Error("expected Lune's Flight");
   const ring = lune.abilities.e!;
   const collapse = lune.abilities.ultimate!;
-  if (ebb.kind !== "projectile" || repulse.kind !== "nova" || ring.kind !== "groundAoe" || collapse.kind !== "groundAoe") throw new Error("unexpected Lune kit");
+  if (ebb.kind !== "projectile" || repulse.kind !== "groundAoe" || ring.kind !== "groundAoe" || collapse.kind !== "groundAoe") throw new Error("unexpected Lune kit");
   const crateAt = (s: Scene, x: number, z: number) => {
     const c = s.state.obstacles.find((o) => o.kind === "crate")!;
     c.x = x;
@@ -2137,14 +2138,37 @@ describe("Lune", () => {
     expect(plain.z - carried.z).toBeCloseTo(drift.companionCarry, 0);
   });
 
-  it("Repulse throws enemies back and turns their shots away for a moment: a turned shot is hers", () => {
+  it("Repulse bursts at a point after its delay: the side she lays it on says which way the enemy is thrown, and she gets no shield", () => {
+    if (repulse.kind !== "groundAoe") return;
+    const burst = (atZ: number) => {
+      const s = scene("lune", "grakk");
+      place(s.a, -4.5, 12);
+      place(s.b, -4.5, 6);
+      s.press(0, "q", -4.5, atZ);
+      // Before it goes off nothing is touched.
+      s.run((repulse.castTime ?? 0) + repulse.delay - 0.1);
+      expect(s.b.hp).toBe(s.b.maxHp);
+      s.run(0.1 + repulse.onHit.knockback!.duration + 0.1);
+      expect(s.b.hp).toBe(s.b.maxHp - repulse.onHit.damage);
+      expect(hasStatus(s.a, "shield")).toBe(false);
+      return s.b.z;
+    };
+    // Laid between them, it throws him away from her; laid past him, it throws him to her.
+    expect(burst(7)).toBeLessThan(6 - 1.5);
+    expect(burst(5)).toBeGreaterThan(6 + 1.5);
+    expect(repulse.onHit.knockback!.distance).toBeGreaterThanOrEqual(rules.impact.minShove);
+  });
+
+  // Her first Repulse, a nova that turned shots (testKinds.ts): the deflect stays in the game for a kit to come.
+  it("a deflecting nova throws enemies back and turns their shots away for a moment: a turned shot is hers", () => {
+    onTestFinished(lend("lune", "q", novaRepulse));
     const s = scene("lune", "pyra");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 10);
     s.press(0, "q", -4.5, 10);
     s.run(0.3);
     expect(s.b.z).toBeLessThan(10 - 1.5);
-    expect(s.b.hp).toBe(s.b.maxHp - repulse.onHit.damage);
+    expect(s.b.hp).toBe(s.b.maxHp - novaRepulse.onHit.damage);
 
     // A bolt arriving while the deflect holds is turned away and misses.
     const d = scene("lune", "pyra");
@@ -2166,7 +2190,8 @@ describe("Lune", () => {
     expect(back[0]!.amount + back[0]!.absorbed).toBe(bolt.onHit.damage);
   });
 
-  it("a shot Repulse turns becomes hers: a crate it hits is damaged and sent on as hers", () => {
+  it("a shot the deflecting nova turns becomes hers: a crate it hits is damaged and sent on as hers", () => {
+    onTestFinished(lend("lune", "q", novaRepulse));
     const s = scene("lune", "pyra");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 6);

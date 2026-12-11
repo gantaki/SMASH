@@ -1,10 +1,15 @@
 // Bots and a parry (Counter, Backflip) or an open maw: a person stops swinging into a stance that turns the blow and
 // punishes it; a bot that sees the stance does the same, one that does not walks into it.
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { abilityById, rules, type ChampionId } from "@smash/content";
 import { TICK_DT, championOfTeam, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type PlayerInput, type SimEvent } from "./index.ts";
 import { setStatus } from "./status.ts";
-import { encoreShot, lend } from "./testKinds.ts";
+import { encoreShot, grakkCounter, lend } from "./testKinds.ts";
+
+// Grakk's Counter, shelved when Shield Wall took his Q, is the counter these scenarios stand on (testKinds.ts).
+let giveBack: () => void = () => {};
+beforeAll(() => void (giveBack = lend("grakk", "q", grakkCounter)));
+afterAll(() => giveBack());
 
 const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
 const fired = (ev: SimEvent[], u: { id: number }) => of(ev, "abilityFire").filter((e) => e.unit === u.id).map((e) => e.abilityId);

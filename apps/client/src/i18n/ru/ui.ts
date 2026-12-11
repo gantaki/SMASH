@@ -39,6 +39,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Draw: the round is replayed": "Ничья: раунд переигрывается",
   cancel: "отмена",
   "Countered!": "Контрудар!",
+  "Blocked!": "Блок!",
   "Broken!": "Пробит!",
   // A double popped by a hit.
   pop: "хлоп",

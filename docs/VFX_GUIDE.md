@@ -483,7 +483,7 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   every floor layer; thin cracks, small grit. His raised walls are world objects, toon like the arena: plain boxes
   whose roughness is a texture (`stoneTextures()`), the cracks glowing in the ability's colour.
 - **Grakk** (`grakk/`, gold and navy): Cleave's crescent on the floor, the axe's streak and the Hooked Axe's chain,
-  Leap's cracked landing, Counter's dome of hex plates, Shield Bash's gusts, the Hound's pin ring, Whirlwind's
+  Leap's cracked landing, Shield Wall's dome of hex plates, Shield Bash's gusts, the Hound's pin ring, Whirlwind's
   ray-marched wall of wind beside its Spine loop.
 - **Lune** (`lune/`, moonlight and tide, blue-violet so it does not go pink on the warm floor): Moonshard's needles,
   Ebb's crest, Repulse's tide wall, Moonring, the Moon's half-lit body and the tide it pulls in, Collapse's spiral.
@@ -492,7 +492,7 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
 - **Hystrix** (`quill/`, venom): one instanced set draws every quill (tracers, stuck quills, Quill Rain); Spray's
   floor fan, the Long Quill nailed into a wall, Tumble, Bristle's guarded arc, the Hoglet's cover ring, Quillburst.
 - **Tala** (`tally/`, patina and brass): halos along the bullets' real paths, the drum that counts a reload, Longshot's
-  cooling line, Overwind's spring, the Wire Net, the Ticker's fuse ring, Drumfire; her Spine shots on top.
+  cooling line, Overwind's spring, the Lasso (its wire held between her hand and the bearer while it holds), the Ticker's fuse ring, Drumfire; her Spine shots on top.
 - **Phalena** (`hush/`, foxfire, moth dust and ash): Mothdust, Lullaby's pool, Flit's ray-marched cloud (at both
   ends), Moonpollen's hanging cloud (the same volume, low, over a pool of light), Wingbeat's wind (ash billows and pale
   motes swept round her for as long as it blows), Eyespots (shelved), the Lantern Moth's cone, Vigil's wings of light.

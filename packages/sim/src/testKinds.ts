@@ -3,7 +3,9 @@
 // `companionCarry`), Lune's last numbers for them; a Flight (`hover`) of her first numbers, which her own has since
 // outgrown; and Trill's first kit, each at its last numbers: a Note that flies on through friends (`allyCooldown`
 // without `stopsOnAlly`), the Encore (`encore`), a round Allegro with Presto (a team purge), the Fermata dome
-// (`slowDome`) and the Da Capo undo (`rewind`); Phalena's first E, Eyespots (a fear shot). Lent into a champion's slot with `lend`, any of them can be played.
+// (`slowDome`) and the Da Capo undo (`rewind`); Phalena's first E, Eyespots (a fear shot); Grakk's Counter, the counter
+// most stance tests stand on, and Lune's first Repulse (a nova that turns shots, `deflect`). Lent into a champion's slot
+// with `lend`, any of them can be played.
 import { getChampion, withEx, type Ability, type AbilitySlot, type BuffAbility } from "@smash/content";
 
 export const flight = {
@@ -44,6 +46,42 @@ export const gravityWell = {
   distance: 2.6,
   radius: 1.8,
   duration: 2,
+  color: "#8f73ff",
+} satisfies Ability;
+
+/** Grakk's Counter at its last numbers, before Shield Wall took his Q: the counter that sends the Hound. */
+export const grakkCounter = {
+  kind: "counter",
+  id: "test.grakkCounter",
+  name: "Counter",
+  description: "",
+  icon: "counter",
+  cooldown: 9.5,
+  castTime: 0.1,
+  castMoveMultiplier: 0,
+  duration: 1,
+  moveMultiplier: 0,
+  punishRange: 8,
+  punish: { damage: 12, status: [{ id: "stun", duration: 0.75 }] },
+  empowerDuration: 0,
+  sendsCompanion: true,
+  color: "#e0a030",
+} satisfies Ability;
+
+/** Lune's first Repulse, before it became a burst at a point: a nova round her, a shield, and shots turned away. */
+export const novaRepulse = {
+  kind: "nova",
+  id: "test.novaRepulse",
+  name: "Repulse",
+  description: "",
+  icon: "surge",
+  cooldown: 9.5,
+  recovery: 0.15,
+  radius: 4,
+  onHit: { damage: 4, knockback: { distance: 2.5, duration: 0.3 } },
+  self: [{ id: "shield", duration: 2.5, amount: 20 }],
+  deflect: { radius: 3.5, duration: 0.4 },
+  cratePush: 10,
   color: "#8f73ff",
 } satisfies Ability;
 

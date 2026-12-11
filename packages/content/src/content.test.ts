@@ -135,8 +135,11 @@ describe("champion content", () => {
         const purge = q!.kind === "buff" && !!q!.cleanse;
         // A wind round her that blows the attacker off for a while defends too (Wingbeat).
         const gust = q!.kind === "gust";
-        // A blast that also turns shots away from her defends against both a dive and a volley (Lune's Repulse).
+        // A blast that also turns shots away defends against both a dive and a volley (a shelved Repulse, testKinds.ts).
         const repulse = q!.kind === "nova" && !!q!.deflect;
+        // A quick burst at a point that throws enemies out of it is a peel (Battlerite's Clarity Potion, Lune's Repulse):
+        // it answers a dive on her or on an ally, a breath after the press.
+        const peel = q!.kind === "groundAoe" && !!q!.onHit.knockback && q!.delay <= 0.5;
         // A stance that turns the next direct hit into a popped double defends as a counter does (Jana's Fake Out).
         // A mouth held open swallows the shot or the blow that comes at it from in front (Chanchu's Open Wide).
         const maw = q!.kind === "maw";
@@ -145,14 +148,15 @@ describe("champion content", () => {
         // A buff that guards (a share off every hit for a moment) defends too, as long as it is only that: it stops no
         // shove and no control, so the answer to it is to move him (Rosmar's Blubber).
         const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard");
-        expect(q!.kind === "fakeOut" || guards || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust || maw || melt, q!.id).toBe(true);
+        expect(q!.kind === "fakeOut" || guards || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || q!.kind === "block" || peel || purge || gust || maw || melt, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
       it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §5)", () => {
         const e = c.abilities.e!;
         // (A jinx shuts down the enemy's next button and ends in a silence: control earned by their own press.)
-        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog"]);
+        // (A rope holds the enemy within its reach and snaps into a root past it: control of where it can go, Tala's Lasso.)
+        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog", "tied"]);
         const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
         // A dome that slows the enemy's shots is control of a ranged kit (the control budget's rule 6: Trill's Fermata).
@@ -169,6 +173,7 @@ describe("champion content", () => {
         expect(e.castTime ?? 0, e.id).toBeGreaterThan(0);
         // Free hard control is short (the control budget's rule 1): what holds outright lasts at most 1.2 s.
         for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
+        for (const h of onHits(e)) for (const st of h.status ?? []) if (st.snap) expect(st.snap.duration, e.id).toBeLessThanOrEqual(1.2);
         // The silence a jinx ends in is the enemy's own press (rule 4), so it may hold longer: 2 s at most (the owner's
         // call, on Tenebra's Jinx).
         for (const h of onHits(e)) for (const st of h.status ?? []) if (st.fizzle) expect(st.fizzle.silence, e.id).toBeLessThanOrEqual(2);
@@ -455,7 +460,7 @@ describe("champion content", () => {
 
       it("announces every shove: a wind-up, or a short shove from the defensive slot", () => {
         // A shove that comes with no warning is allowed only on Q, the defensive answer, and only a short one.
-        // 3.5: Lune's Repulse (the owner's number).
+        // 3.5: the owner's number, set for Lune's first Repulse (an instant nova).
         const UNANNOUNCED_SHOVE = 3.5;
         /** The shortest wind-up a shove is announced with anywhere else in the game (a charge). */
         const REACTION_TO_SHOVE = 0.2;
@@ -700,9 +705,9 @@ describe("what works with R (links.ts)", () => {
     }
   });
 
-  it("Rosmar's Harpoon works with his Anchor, read off its data", () => {
+  it("Rosmar's Harpoon and Belly Slide work with his Anchor, read off their data", () => {
     const haul = playableChampions.find((c) => c.id === "haul")!;
-    expect(companionLinks(haul)).toEqual(["secondary"]);
+    expect(companionLinks(haul)).toEqual(["secondary", "mobility"]);
     expect(haul.companion?.links).toBeUndefined();
   });
 });

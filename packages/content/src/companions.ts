@@ -48,6 +48,9 @@ export const wisp: CompanionDef = {
 export const hound: CompanionDef = {
   id: "hound",
   name: "Hound",
+  // Its scent (`revealed`) is what Grakk's Leap reaches further for (LeapAbility.quarry) and what his Shield Bash
+  // stuns (StatusSpec.ifOn), both read off a status, not off the Hound.
+  links: ["mobility", "e"],
   hp: 35,
   radius: 0.5,
   moveSpeed: 6.5,
@@ -408,8 +411,8 @@ export const stake: CompanionDef = {
 export const crane: CompanionDef = {
   id: "crane",
   name: "Crane",
-  // Her darts and her Crease fly through its gates.
-  links: ["primary", "secondary"],
+  // Her darts and her Crease fly through its gates; her Pleat sends what it swallows out of the one under it.
+  links: ["primary", "secondary", "q"],
   hp: 30,
   radius: 0.4,
   moveSpeed: 7,

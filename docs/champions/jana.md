@@ -15,7 +15,7 @@ a double is held in the sim, and who knows which is real: [ADR 0034](../adr/0034
 |---|---|---|---|
 | LMB | Quick Feather | Fast feather. The Double throws the same one from where it stands, at her cursor | Wind-up 0.35 s (move ×0.1), 32 m/s, 9 m, r 0.35. 12 dmg (Double 6). cd 0.2 s (a shot every 0.55 s: ~22 dmg/s alone, ~33 with the Double) |
 | RMB | Pincer | Weighted feather that shoves along its flight. The Double's copy shoves along its own flight, so a Double behind the enemy throws them toward her. One shove a target a press | Wind-up 0.65 s (move ×0.3), 38 m/s, 12 m, r 0.4. 16 dmg (Double 8), knockback 3 m. cd 6.5 s |
-| Space | Switch | Fades out, *Immaterial*, then trades places with her Double. With none out: a blink that leaves a still image of her (pops on any hit, does not shoot). Either way she gets a shield | Wind-up 0.15 s (move ×0.8). Blink 6 m, image 1 s. `shield` 20 for 2 s. cd 6.5 s |
+| Space | Switch | Fades out, *Immaterial*, then trades places with her Double. With none out: a blink that leaves a still image of her (pops on any hit, does not shoot) | Wind-up 0.15 s (move ×0.8). Blink 6 m, image 1 s. cd 6.5 s |
 | Q | Fake Out | A stance the other team is not shown. The next direct hit pops "her": no damage, no status, no shove. Double out: she was the Double, stands where it stood, and it pops where the hit was. None out: she steps aside under `veil` | Raised in 0.1 s, then 1.2 s, rooted (every counter). Step 3 m; `veil` 2 s (seen only by an enemy eye within 2 m). cd 10 s |
 | Shift+Q | Double Bluff (EX) | As Fake Out; the one that pops leaves a cloud of feathers that blinds | 25 energy. Cloud r 3 m: `blind` 2 s (they see 4 m) |
 | E | Lure | Glinting feather: the enemy walks toward her Double (toward her with none out) and can do nothing else | Wind-up 0.35 s (move ×0.1), 34 m/s, 9 m, r 0.35. 10 dmg, `lure` 1.2 s. cd 10 s |
@@ -52,7 +52,7 @@ a champion. The edge-of-screen arrow points at the nearest enemy champion or dou
 
 **Combos.** Double behind the enemy, then Pincer: its feather shoves them toward her (the first feather to arrive
 shoves, the other only hits). Lure toward a Double standing by a wall, then Pincer. Switch trades her out of a dive
-and leaves the diver on the copy; the shield meets whoever dives the one that turns out to be her.
+and leaves the diver on the copy.
 
 **How she is beaten.** Hit both: anything that hurts a double pops it. Ground strikes and blasts pop every double they
 reach and pass her Fake Out, as they pass a Counter (burns, zones and slams are not turned either); a directed shove breaks it and lands whole. Press her in the
@@ -63,6 +63,8 @@ seconds her Double is down.
 - Is a second line of fire at 50% (LMB ~22 → ~33 dmg/s while both land) too much for a quarter of the bar, or the right
   price for a body that pops on a touch?
 - Should a double be solid to enemy bodies, so walking into it does not test it?
+- The Switch lost its 20 shield (the Space pass: a shield as an extra on a Space made eight buttons alike). It was
+  given as a support's answer to a diver (4 December 2026); is the swap, with Fake Out, answer enough?
 - Should the copy draw a fake line for the Lure (a bluff, or a lie the readability rules forbid)?
 - Does the Hall lose too many places on a cluttered arena (pushing a copy out beside the crate would be kinder)?
 - Is 1.2 s of `lure` toward a Double she can stand behind a wall too strong with Pincer waiting?

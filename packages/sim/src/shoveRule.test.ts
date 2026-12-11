@@ -8,8 +8,6 @@ import { launchCompanion } from "./companions.ts";
 
 /** Abilities that hold a knockback but cannot be aimed at the orb or a crate, and why. */
 const EXEMPT: Record<string, string> = {
-  // The punish strikes back at whoever struck the stance: the orb and a crate never strike.
-  "grakk.counter": "answers a blow",
   // The command only sends it out as cover; it shoves when Tumble launches it (tested on its own below).
   "quill.hoglet": "shoves when launched",
   // It throws only those it swallowed, and what a mouth holds is champions: the orb is left out, a crate goes in by the Tongue.
@@ -122,8 +120,7 @@ describe("whatever shoves a champion shoves the orb and the crates", () => {
 
 /** Abilities whose data holds damage that cannot be aimed at the orb, and why. */
 const HURT_EXEMPT: Record<string, string> = {
-  // A counter answers a blow, and the orb never strikes.
-  "grakk.counter": "answers a blow",
+  // A counter or a shield answers a blow (or a shot), and the orb never strikes.
   "wick.waxSeal": "answers a blow",
   "quill.bristle": "answers a blow",
   "quill.bristle.ex": "answers a blow",

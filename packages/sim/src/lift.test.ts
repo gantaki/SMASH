@@ -1,13 +1,14 @@
 // The December 2026 lift of the supports and the weaker kits (docs/OPEN_QUESTIONS.md): a blow that heals whoever dealt it
 // (OnHit.healsCaster), shields on the defence of kits whose defence is no full block, a regen on Rosmar's Blubber and a
 // slow after his Harpoon's drag. Numbers come from the content; these hold what the sim does with them.
-import { describe, expect, it } from "vitest";
-import { cairn, feint, gochu, gulp, haul, hush, latch, lune, playableChampions, rules, trill, type AbilitySlot, type ChampionId } from "@smash/content";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { cairn, gulp, haul, hush, latch, playableChampions, rules, trill, type AbilitySlot, type ChampionId } from "@smash/content";
 import { TICK_DT, createMatch, emptyInput, hasStatus, statusOf, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { heal, hurt } from "./combat.ts";
 import { createRng } from "./rng.ts";
 import { setStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
+import { lend, novaRepulse } from "./testKinds.ts";
 
 interface Scene {
   state: MatchState;
@@ -52,7 +53,7 @@ const healOf = (ev: SimEvent[], u: { id: number }) => of(ev, "heal").filter((e) 
 const dust = hush.abilities.primary!;
 const tongue = gulp.abilities.secondary!;
 const allegro = trill.abilities.q!;
-const repulse = lune.abilities.q!;
+const repulse = novaRepulse;
 const blubber = haul.abilities.q!;
 const harpoon = haul.abilities.secondary!;
 if (dust.kind !== "projectile" || tongue.kind !== "projectile" || allegro.kind !== "buff" || blubber.kind !== "buff" || harpoon.kind !== "projectile") {
@@ -160,7 +161,9 @@ describe("shields on the defence", () => {
     expect(statusOf(a, "shield")?.amount).toBe(shieldOf(allegro.status));
   });
 
-  it("Lune's Repulse gives her a shield that takes the next blow", () => {
+  it("a nova's shield for its caster takes the next blow (Lune's first Repulse)", () => {
+    const back = lend("lune", "q", novaRepulse);
+    onTestFinished(back);
     const s = scene(["lune", "grakk"]);
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
     place(a, -6, 4.5);
@@ -240,16 +243,6 @@ describe("the divers' answer to a shield", () => {
     expect(healOf(ev, a)).toBe(fang.empoweredOnHit.healsCaster);
   });
 
-  it("Gochu's Side Scuttle pulls him into his shell: a shield as he goes", () => {
-    const s = scene(["gochu", "pyra"]);
-    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
-    place(a, -6, 4.5);
-    place(b, 8, -8);
-    s.press(0, "mobility", -1, 4.5);
-    s.run(0.1);
-    expect(statusOf(a, "shield")?.amount).toBe(shieldOf(gochu.abilities.mobility!.self));
-  });
-
   it("Krom's Stoneskin leaves him a shield after the stance", () => {
     const skin = cairn.abilities.q!;
     if (skin.kind !== "brace") throw new Error("Stoneskin is a brace");
@@ -267,15 +260,5 @@ describe("the divers' answer to a shield", () => {
   });
 });
 
-// The third pass (4 December 2026): the ranged kits the divers came back for.
-describe("the ranged kits' answer to a diver", () => {
-  it("Jana's Switch leaves her with a shield, where she lands", () => {
-    const s = scene(["feint", "grakk"]);
-    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
-    place(a, -6, 4.5);
-    place(b, 8, -8);
-    s.press(0, "mobility", -3, 4.5);
-    s.run(0.4);
-    expect(statusOf(a, "shield")?.amount).toBe(shieldOf(feint.abilities.mobility!.self));
-  });
-});
+// The third pass (4 December 2026) gave Jana's Switch a shield as the ranged kits' answer to a diver; the Space pass
+// (wave C) took it off again, and Gochu's: the swap with her Double is her answer, his jar and trail are his.

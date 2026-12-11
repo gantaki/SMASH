@@ -147,13 +147,14 @@ void main() {
 }`;
 /** Clean: no noise at all, only a core and a halo fading toward the tail. */
 const BEAM_FRAG = /* glsl */ `
-uniform float uGain, uFade, uHot; varying vec2 vUv;
+uniform float uGain, uFade, uHot, uFlat; varying vec2 vUv;
 ${HEAD}
 void main() {
   float u = 1.0 - vUv.y;
   float a = abs(vUv.x - 0.5) * 2.0;
   float core = exp(-a * a * 18.0), halo = exp(-a * a * 3.0) * 0.45;
-  float v = (core * uHot + halo) * pow(1.0 - u, 1.4);
+  // A tracer fades toward its tail; a wire held between two points (uFlat 1) is as bright its whole length.
+  float v = (core * uHot + halo) * mix(pow(1.0 - u, 1.4), 1.0, uFlat);
   gl_FragColor = vec4(palCol(v * 1.35) * v * uGain * uFade, 1.0);
   ${END}`;
 
@@ -163,7 +164,7 @@ export type Beam = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 export function beam(t: Tones, kind: PalKind, width: number, gain: number, hot = 1, taper = 0.25): Beam {
   const m = new THREE.Mesh(
     BEAM_GEO,
-    mat(BEAM_VERT, BEAM_FRAG, { ...palU(t, kind), uHead: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uLen: { value: 0.01 }, uW: { value: width }, uTaper: { value: taper }, uFade: { value: 1 }, uHot: { value: hot } }, { side: THREE.DoubleSide }),
+    mat(BEAM_VERT, BEAM_FRAG, { ...palU(t, kind), uHead: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uLen: { value: 0.01 }, uW: { value: width }, uTaper: { value: taper }, uFade: { value: 1 }, uHot: { value: hot }, uFlat: { value: 0 } }, { side: THREE.DoubleSide }),
   );
   m.material.uniforms.uGain!.value = gain;
   m.frustumCulled = false;
@@ -364,7 +365,7 @@ export function coil(t: Tones): Coil {
   return m;
 }
 
-// ---------- the net (Wire Net) ----------
+// ---------- the net (the Lasso's wire coiled round the legs) ----------
 
 /** A net of brass wire as a tent: diamond mesh along a cone, knots at the crossings, a weighted hem. */
 const TENT_FRAG = /* glsl */ `

@@ -2,15 +2,22 @@
 // each tested alone): what one kit's button does to a champion in the middle of another kit's action. One scenario for
 // every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
-import { describe, expect, it } from "vitest";
-import { feint, fold, gulp, haul, hush, latch, lune, rules, trill, wick, type AbilitySlot } from "@smash/content";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { feint, fold, grakk, gulp, haul, hush, latch, lune, rules, tally, trill, wick, type AbilitySlot } from "@smash/content";
 import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, gateOf, hasStatus, isReady, seenBy, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hurt, pull } from "./combat.ts";
 import { applyStatuses } from "./status.ts";
 import { placeDouble, rideOn } from "./companions.ts";
-import { daCapo, fermata, lend } from "./testKinds.ts";
+import { daCapo, fermata, grakkCounter, lend } from "./testKinds.ts";
+
+// Grakk's Counter, shelved when Shield Wall took his Q, is the counter these scenarios stand on (testKinds.ts); his own
+// Shield Wall is put back for the scenarios about it.
+const shieldWall = grakk.abilities.q!;
+let giveBack: () => void = () => {};
+beforeAll(() => void (giveBack = lend("grakk", "q", grakkCounter)));
+afterAll(() => giveBack());
 
 interface Scene {
   state: MatchState;
@@ -196,6 +203,38 @@ function perchOnWall(s: Scene, who: number): ChampionUnit {
   expect(hasStatus(l, "perch")).toBe(true);
   return l;
 }
+
+describe("a hook meets Grakk's Shield Wall", () => {
+  /** Grakk at (-10, 4) with his shield raised toward -z; Rosmar harpoons him from (-10, z). */
+  const harpooned = (z: number) => {
+    onTestFinished(lend("grakk", "q", shieldWall));
+    const s = scene("grakk", "haul");
+    const [g, h] = s.c as [ChampionUnit, ChampionUnit];
+    place(g, -10, 4);
+    place(h, -10, z);
+    g.face = Math.PI;
+    s.press(0, "q", -10, -4);
+    s.run(0.15);
+    expect(hasStatus(g, "block")).toBe(true);
+    s.press(1, "secondary", -10, 4);
+    const ev = s.run(0.95);
+    return { g, h, ev };
+  };
+
+  it("from in front the harpoon stops on the shield: no drag, no slow, no damage", () => {
+    const { g, ev } = harpooned(-2);
+    expect(ev.some((e) => e.t === "shieldBlock" && e.unit === g.id)).toBe(true);
+    expect(g.hp).toBe(g.maxHp);
+    expect(g.z).toBeCloseTo(4, 1);
+    expect(hasStatus(g, "slow")).toBe(false);
+  });
+
+  it("from behind it takes him: he is dragged to Rosmar", () => {
+    const { g, h } = harpooned(8.5);
+    expect(g.hp).toBeLessThan(g.maxHp);
+    expect(Math.hypot(g.x - h.x, g.z - h.z)).toBeLessThan(3);
+  });
+});
 
 describe("other kits' shots and a champion up on a wall", () => {
   it("an enemy's bolt from the far side of the wall Atrax sits on hits him; an ally's bolt lined up through him is still stopped by it", () => {
@@ -650,6 +689,25 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     expect(hasStatus(ally, "haste")).toBe(false);
   });
 
+  it("Tala's rope on a champion its own Chanchu swallows ends there: carried off, it snaps into nothing", () => {
+    const s = scene("tally", "gulp", "cairn", "grakk");
+    const [t, g, , k] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(s.c[2]!, -12, -8);
+    place(t, -9, 4.5);
+    place(g, -3, 4.5);
+    const lasso = tally.abilities.e!;
+    if (lasso.kind !== "projectile") throw new Error("expected Tala's Lasso to be a shot");
+    applyStatuses(ctxOf(s.state), k, lasso.onHit.status, { source: t });
+    expect(hasStatus(k, "tied")).toBe(true);
+    gulpDown(s, 1, 3);
+    s.run(2 * TICK_DT);
+    expect(hasStatus(k, "tied")).toBe(false);
+    // Carried far off inside his ally, nothing snaps: no root waits for him when he is spat out.
+    place(g, 8, 4.5);
+    s.run(0.3);
+    expect(hasStatus(k, "root")).toBe(false);
+  });
+
   it("the Fork's hum gives no tempo to Trill's ally held in an enemy Chanchu beside it", () => {
     const s = scene("trill", "gulp", "cairn", "pyra");
     const [t, g, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
@@ -854,6 +912,37 @@ describe("a hook or a line through Senba's gate pair (an ally's or an enemy's al
     expect(gateOf(t.state, t.c[0]!.id)).toBeUndefined();
     expect(hasStatus(t.c[2]!, "perch")).toBe(false);
     expect(dist(t.c[2]!, pair.b)).toBeLessThan(1);
+  });
+});
+
+describe("Senba's Pleat with her gates open, and another kit's shot that is more than a shot", () => {
+  it("Rosmar's Harpoon swallowed by the fold comes out of the Crane's gate as hers and strikes him: his line is gone", () => {
+    const s = scene("fold", "haul");
+    const [senba, rosmar] = s.c as [ChampionUnit, ChampionUnit];
+    place(rosmar, 0, -10);
+    place(senba, -3, 4.5);
+    senba.energy = rules.energy.max;
+    s.press(0, "companion", 6.5, 9);
+    s.run(1.2);
+    expect(gateOf(s.state, senba.id)?.open).toBe(true);
+    place(senba, -3, 9);
+    place(rosmar, 3, 9);
+    senba.face = Math.PI / 2;
+    const harpoon = haul.abilities.secondary!;
+    s.press(1, "secondary", -3, 9);
+    // The fold goes up while the harpoon winds up.
+    const wind = s.run(harpoon.castTime! - 0.2);
+    s.press(0, "q", 3, 9);
+    const ev = [...wind, ...s.run(1.5)];
+    expect(ev.some((e) => e.t === "wellPass")).toBe(true);
+    const hits = ev.filter((e): e is Extract<SimEvent, { t: "damage" }> => e.t === "damage" && e.target === rosmar.id);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((e) => e.source === senba.id)).toBe(true);
+    expect(senba.hp).toBe(senba.maxHp);
+    // Nothing of his own throw holds him: he can act again.
+    s.run(1);
+    expect(rosmar.forced).toBeNull();
+    expect(s.state.projectiles).toHaveLength(0);
   });
 });
 

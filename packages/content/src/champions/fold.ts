@@ -96,13 +96,17 @@ export const fold: Champion = {
         kind: "gravityWell",
         id: "fold.pleat",
         name: "Pleat",
-        description: "For {2 s}, a fold in the air {2 m} in front of her swallows the enemy shots that fly into it. It stops no melee blow.",
+        description: "For {2 s}, a fold {2 m} in front of her swallows enemy shots. With the *Crane*'s gates open, they fly on out of the gate under it, as hers. It stops no melee blow.",
         icon: "pleat",
         cooldown: 9.5,
         distance: 2,
         radius: 2,
         duration: 2,
         // A fold stops no blade, and gives her nothing against one (the owner's call, 9 December 2026: no shield).
+        // A fold is a gate of her own: with the Crane's pair open, what it swallows goes through it at once (`throughGate`)
+        // and comes out of the gate under the Crane, flying on the way it flew, hers. Placed behind the shooter, the
+        // Crane gives them their own shot in the back.
+        throughGate: true,
         color: PAPER,
         // A pleated paper fan over the fold; the EX gives back what it swallowed as her darts (render/vfx/fold/Pleat.ts).
         vfx: { code: "fold_pleat" },
@@ -111,7 +115,7 @@ export const fold: Champion = {
       {
         id: "fold.pleat.ex",
         name: "Return to Sender",
-        description: "As *Pleat*, and when it closes after {2 s}, the shots it swallowed fly back out the way they came, as her own.",
+        description: "As *Pleat*, but it keeps what it swallows, gates or not: when it closes after {2 s}, the shots fly back out the way they came, as her own.",
         returns: true,
       },
     ),

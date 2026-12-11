@@ -49,6 +49,7 @@ function speedMultiplier(u: ChampionUnit): number {
     if (a?.kind === "fakeOut") m *= a.moveMultiplier;
   }
   m *= stanceAbility(u, "bristle")?.moveMultiplier ?? 1;
+  m *= stanceAbility(u, "block")?.moveMultiplier ?? 1;
   m *= mouthMoveFactor(u);
   if (u.melt) {
     const a = abilityOf(u, u.melt.slot);
@@ -738,9 +739,9 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     const az = u.aim.z - u.z;
     if (Math.hypot(ax, az) > 0.05) {
       const want = angleDiff(Math.atan2(ax, az), u.face);
-      const stance = stanceAbility(u, "bristle");
+      const stance = stanceAbility(u, "bristle") ?? stanceAbility(u, "block");
       if (stance) {
-        // Bristling, it turns at a steady, slow rate: the guarded side can be walked round.
+        // Bristling or behind a shield, it turns at a steady, slow rate: the guarded side can be walked round.
         const max = stance.turnRateDeg * DEG * dt;
         u.face += Math.max(-max, Math.min(max, want));
       } else {

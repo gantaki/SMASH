@@ -937,6 +937,47 @@ describe("Belly Slide", () => {
     expect(s.a.scurry).toBeNull();
   });
 
+  it("aimed at his Anchor lying in reach, slides all the way to it and ends against it, key held or not", () => {
+    const to = slide.toCompanion!;
+    const s = scene("grakk", true);
+    place(s.a, -6, 4.5);
+    place(s.b, 14, -14);
+    layAnchor(s, -6 + to.reach - 1, 4.5);
+    // Pressed and let go at once, the cursor a metre off the Anchor.
+    s.press(0, "mobility", s.pet.x - 1, 5);
+    s.run((to.reach - 1) / speed + 0.4);
+    expect(s.a.scurry).toBeNull();
+    expect(gap(s.a, s.pet)).toBeCloseTo(s.a.radius + s.pet.radius, 0);
+    expect(s.a.z).toBeCloseTo(4.5, 1);
+  });
+
+  it("an Anchor beyond reach, or the cursor off it, is the plain slide", () => {
+    const to = slide.toCompanion!;
+    for (const [ax, aimX] of [[-6 + to.reach + 1.5, -6 + to.reach + 1.5], [-6 + 8, -6 + 8 - to.snap - 1.5]] as const) {
+      const s = scene("grakk", true);
+      place(s.a, -6, 4.5);
+      place(s.b, 14, -14);
+      layAnchor(s, ax, 4.5);
+      s.press(0, "mobility", aimX, 4.5);
+      s.run(slide.duration + 0.5);
+      // Pressed and let go: the shortest slide.
+      expect(s.a.x, `Anchor at ${ax}, cursor at ${aimX}`).toBeCloseTo(-6 + slide.minRange, 0);
+    }
+  });
+
+  it("at the Anchor he is set for rule 3: the next Harpoon flies on over it and slams its catch into it", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    layAnchor(s, 2, 4.5);
+    place(s.b, 9, 4.5);
+    s.press(0, "mobility", 2, 4.5);
+    s.run(0.9);
+    expect(gap(s.a, s.pet)).toBeLessThan(s.a.radius + s.pet.radius + 0.2);
+    s.press(0, "secondary", s.b.x, s.b.z);
+    const ev = s.run(1.4);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+  });
+
   it("let go, stops where he is; let go at once, still slides its shortest", () => {
     const s = scene("grakk", true);
     place(s.a, -6, 4.5);

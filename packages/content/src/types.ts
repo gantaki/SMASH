@@ -488,6 +488,11 @@ export interface ZoneSpec {
   tickInterval: number;
   onTick: OnHit;
   color: string;
+  /**
+   * Whoever of the other side stands in it `after` seconds on end (on the ground, without stepping out) sinks: gets
+   * `status`, once a zone (Chanchu's Bog: a slow that grows into a root, after Battlerite's Chill and Freeze).
+   */
+  sink?: { after: number; status: readonly StatusSpec[] };
 }
 
 export interface GroundAoeAbility extends AbilityCommon {
@@ -628,6 +633,12 @@ export interface LeapAbility extends AbilityCommon {
    * (status `perch`). Dropping off it is a landing, and the first leap's `landed` is what it gives.
    */
   ontoTop?: { snap: number; perch: number };
+  /**
+   * The quarry (Grakk's Leap on his Hound's scent): aimed within `snap` meters of an enemy champion under `status`
+   * (the scent the Hound leaves, `revealed`) whose middle is within `reach` meters of the caster, the leap goes to it,
+   * further than `maxRange`, and comes down beside it on the side the caster leapt from (`quarryLanding` in the sim).
+   */
+  quarry?: { status: StatusId; reach: number; snap: number };
 }
 
 export interface NovaAbility extends AbilityCommon {
@@ -856,6 +867,12 @@ export interface GravityWellAbility extends AbilityCommon {
    * caster's: they hit the caster's enemies, credited to it, with a fresh range.
    */
   returns?: boolean;
+  /**
+   * With its caster's companion holding a gate pair open (the `gate` command), a shot it swallows goes on through at
+   * once: out of the gate under the companion, flying on the way it flew, as the caster's, with the range it had
+   * left (Senba's Pleat and her Crane). `returns` wins: what is kept is not passed.
+   */
+  throughGate?: boolean;
 }
 
 /**
@@ -888,6 +905,11 @@ export interface ScurryAbility extends AbilityCommon {
    * before `minRange`: the key let go of early is read when the shortest slide is over.
    */
   held?: boolean;
+  /**
+   * To its caster's own companion lying as cover (Rosmar's Anchor): pressed with the cursor within `snap` meters of
+   * it and the companion within `reach`, the slide goes to it, at the same speed, and ends against it, held or not.
+   */
+  toCompanion?: { reach: number; snap: number };
 }
 
 /**
@@ -974,6 +996,26 @@ export interface BristleAbility extends AbilityCommon {
   turnRateDeg: number;
   /** `fan`: the answer is a fan of these; without it, one projectile. */
   retaliate: { interval: number; fan?: FanSpec; projectile: ProjectileSpec };
+}
+
+/**
+ * A shield raised to the aim (status `block`): for `duration` the caster holds its guarded side, `halfAngleDeg` either
+ * side of its facing, toward the cursor, turning at `turnRateDeg` and walking at `moveMultiplier`. A direct hit from
+ * inside that arc is stopped whole: no damage, no status, no shove or pull, a shot ends on it (a piercing one too); a
+ * blow that is not a shot gets its dealer `punish` (Battlerite's Bulwark); with `punishShots`, a shot's dealer gets it
+ * too, wherever it stood (Tenebra's Wax Seal: whoever strikes it gets her candle). Unlike a counter it is not spent by the
+ * first hit and a shove does not break it; it is walked round, struck from below (ground strikes) or waited out.
+ * Burns, zones and slams have no side. The caster cannot attack or cast meanwhile. Cancelling (C) drops it.
+ */
+export interface BlockAbility extends AbilityCommon {
+  kind: "block";
+  duration: number;
+  moveMultiplier: number;
+  halfAngleDeg: number;
+  /** Degrees per second. */
+  turnRateDeg: number;
+  punish: OnHit;
+  punishShots?: boolean;
 }
 
 /**
@@ -1286,6 +1328,7 @@ export type Ability =
   | RecoilAbility
   | RollAbility
   | BristleAbility
+  | BlockAbility
   | BuffAbility
   | FirewallAbility
   | FaultLineAbility
