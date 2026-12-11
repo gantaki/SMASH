@@ -11,8 +11,8 @@ export const TALLY_CODES = {
   tally_kickback: { on: ["kit"], module: "tally/Kickback.ts" },
   /** A spring of brass light round her, a turn a round fed, letting a turn go with a click every round of haste (Overwind.ts). */
   tally_overwind: { on: ["kit"], module: "tally/Overwind.ts" },
-  /** The folded net in flight (its head: no core), a tent of wire and a net on the floor for the root (WireNet.ts). */
-  tally_wire_net: { on: ["kit", "flight"], module: "tally/WireNet.ts" },
+  /** The coiled loop in flight (its head: no core), the wire to the catch while it is tied, its snap, and the wire coiled round the legs for the root (Lasso.ts). */
+  tally_lasso: { on: ["kit", "flight"], module: "tally/Lasso.ts" },
   /** Throw sparks, a fuse ring burning down a dash a tick, key sparks; the blast's cogs, smoke ring and stain (Ticker.ts). */
   tally_ticker: { on: ["kit"], module: "tally/Ticker.ts" },
   /** A drum of four brass chambers at her feet counting the slugs, brass halos along their paths, casings, smoke (Drumfire.ts). */

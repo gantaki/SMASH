@@ -461,7 +461,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Chanchu | Shift + Space | **Hitchhiker** | Belly Flop 1 m further; allies within 2 m ride along in his mouth and land beside him, and he and they get a 20 shield for 2 s |
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
 | Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage, the slow and a 0.7 s stun |
-| Senba | Shift + Q | **Return to Sender** | When the Pleat closes, the shots it swallowed fly back out as hers |
+| Senba | Shift + Q | **Return to Sender** | The Pleat keeps what it swallows, gates or not; when it closes, the shots fly back out as hers |
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
@@ -520,7 +520,7 @@ defaults, not laws: break one only when the kit still has an escape, a defensive
 | primary | LMB | Basic attack: spammable, the main energy source | projectile, melee cone, ground smash | 0.2–0.7 s, after a 0.15–0.4 s wind-up |
 | secondary | RMB | **The heavy hit** and the kit's signature: a landed shot wins a trade by its damage ("RMB is the heavy hit") | heavy projectile, a shot that carries a status, a shove or a pull, bash, raised wall | 4–6 s for a shot, up to 7 with a shove or a pull |
 | mobility | Space | Escape or repositioning | blink, leap, charge, scurry, roll, recoil | 5.5–9 s |
-| q | Q | **Defence**: the answer to the enemy's move | counter, shield with a shove, brace, veil, a stance that guards one side, a well that eats shots, a purge with a sprint | 9–10 s |
+| q | Q | **Defence**: the answer to the enemy's move | counter, a frontal shield, shield with a shove, brace, veil, a stance that guards one side, a well that eats shots, a purge with a sprint, a shove placed at a point after a short delay | 9–10 s |
 | e | E | **Control**: holds, moves or shuts down the enemy ("E is control") | delayed area with a status, control shot, grab or shove, zone or wall that leaves a status | 7–10 s |
 | companion | R / middle mouse | Puts the kit's own thing on the field with one command ("R"); 25 energy | sentry, pounce, roll, post, well, mine, lantern, fork, circle, gate, rider, double, stake | 10–15 s |
 | ultimate | X | The whole energy bar (100) | big area, channel, ring of walls, ring of quills | none |
@@ -530,7 +530,7 @@ than a kit where two buttons do the same job; and the game is meant to be picked
 
 **Where the knockback sits** is a choice, and every kit can move an enemy ([`MECHANICS.md`](MECHANICS.md) "Knockback and
 the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Pincer, Crease; Ebb's only once her light makes it strong; the Long Quill nails instead), on the defensive Q as a
-"get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
+"get off me" (Flame Shield, Stoneskin) or placed at a point, which way it throws chosen by where it is laid (Repulse), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
 R (Boulder, Ticker, Anchor) or on the EX (Flash Fire, Fanfire).
 
 ### RMB is the heavy hit
@@ -626,15 +626,15 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Champion | E | Control |
 |---|---|---|
 | Pyra | Firewall | a stripe that burns and slows whoever crosses it; kindles her shots and her Wisp |
-| Grakk | Shield Bash | knockback 3 m |
+| Grakk | Shield Bash | knockback 3 m; on the Hound's quarry (`revealed`) also `stun` 0.5 s |
 | Krom | Fault Line | a light knockback (2 m, no slam) out to both sides, and a furrow no body crosses |
 | Lune | Moonring | none of its own (the owner's call): a pool for 3 s that hurts and adds a stack of `light` every 0.5 s, so her shoves carry further |
 | Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
-| Tala | Wire Net | a shot: `root` 1 s |
+| Tala | Lasso | a shot: `tied` 2 s by 8 m of wire; going further snaps it into `root` 0.75 s |
 | Phalena | Lullaby | a delayed area: `sleep` 2 s, broken by any damage |
 | Jana | Lure | a shot: `lure` 1.2 s, toward her Double |
-| Chanchu | Bog | a delayed area: `slow` and `ground` |
+| Chanchu | Bog | a delayed area: `slow` and `ground`; a second in it on end sinks into `root` 0.8 s |
 | Tenebra | Jinx | a shot: `jinx`, ending in a `silence` if they press |
 | Atrax | Silk Spray | a cone: a fading 80% `slow` |
 | Senba | Paper Frog | a delayed area: `frog` 2 s, broken by 20 damage |

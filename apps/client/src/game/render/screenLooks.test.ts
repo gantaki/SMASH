@@ -7,7 +7,7 @@ const on = (time: number, total = time, amount = 0) => ({ time, total, amount })
 describe("status on screen", () => {
   it("leaves out what the rest of the picture already says, and draws the rest", () => {
     // Shown by the buttons, the model, the health bar or the tag; a slow and a burn are on nearly all fight long.
-    const left: StatusId[] = ["slow", "burn", "disarm", "ground", "revealed", "quills", "light", "haste", "regen", "shield", "empowered", "unstoppable", "invulnerable", "guard", "counter", "hover", "bristle", "reload", "perch", "tempo", "lento", "frenzy"];
+    const left: StatusId[] = ["slow", "burn", "disarm", "ground", "revealed", "quills", "light", "haste", "regen", "shield", "empowered", "unstoppable", "invulnerable", "guard", "counter", "hover", "bristle", "block", "tied", "reload", "perch", "tempo", "lento", "frenzy"];
     for (const id of STATUS_IDS) expect(id in SCREEN_LOOKS, id).toBe(!left.includes(id));
   });
 

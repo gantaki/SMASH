@@ -31,6 +31,7 @@ import {
   doomOf,
   feedDoom,
   hasStatus,
+  inBlockArc,
   inBristleArc,
   isInvulnerable,
   isUnstoppable,
@@ -195,6 +196,12 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Inside another unit (swallowed, a rider on its host): out of the fight for everything that does not reach in.
   if (target !== "orb" && target.inside >= 0 && !opts.inside) return false;
 
+  // A raised shield (BlockAbility) stops a direct hit from in front whole, before anything else is asked: no damage,
+  // nothing it carries (a status, a shove, a pull), a touch that deals nothing included. A blow is punished.
+  if (source && target !== "orb" && target.kind === "champion" && source.team !== target.team && !target.dead && inBlockArc(target, opts)) {
+    shieldHit(ctx, target, source, !opts.shot);
+    return false;
+  }
   // A touch that deals nothing (a lullaby's circle, a vigil's slowing tick) is not a blow: it wakes nobody, breaks no
   // veil, is not turned by a parry and gives nobody away. What it carries (its statuses) still lands, unless the
   // target takes nothing at all.
@@ -359,6 +366,18 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
     const attacker = source.kind === "companion" ? championById(ctx.state, source.owner) : source;
     if (a.sendsCompanion && attacker && !attacker.dead) sicCompanion(ctx, t, attacker);
   }
+}
+
+/**
+ * A raised shield takes a direct hit from in front (BlockAbility): stopped whole, the stance stays up. A blow that is
+ * not a shot gets its dealer the stance's `punish` (which may send the champion's hunter after it); with `punishShots`
+ * a shot's dealer gets it too.
+ */
+function shieldHit(ctx: Ctx, t: ChampionUnit, source: Unit, blow: boolean): void {
+  ctx.events.push({ t: "shieldBlock", unit: t.id, attacker: source.id, blow });
+  const a = stanceAbility(t, "block");
+  if (!a || (!blow && !a.punishShots) || source.dead) return;
+  applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
 }
 
 /**

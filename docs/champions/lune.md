@@ -11,7 +11,7 @@
 draws them in, and her Collapse throws everything out at once. Her E is the one that is not control
 ([ADR 0021](../adr/0021-e-is-control.md)): the owner's call, it is a setup for the shoves of the rest of her kit.
 
-She is weak to whoever gets past Repulse and stays on her: her health and her damage are low, and every throw of hers
+She is weak to whoever stays on her once Repulse is spent: her health and her damage are low, and every throw of hers
 needs a wall, the Moon or the Collapse to land in. Her own shoves are short on purpose: her light is what makes them
 throws.
 
@@ -23,7 +23,7 @@ throws.
 | RMB | Ebb | A heavy wave with a weak nudge that her light turns into a throw: from **three stacks** it is strong and slams. The light stays on. A crate in its way is sent on and hits like a thrown one | Wind-up 0.75 s (move ×0.2), 40 m/s, 13 m, hitbox 0.5 m, 20 dmg + knockback 1 m (2 m on two stacks: only stopped at a wall; 2.5 m on three: a slam; 3.5 m on five). cd 5 s |
 | Shift+RMB | Undertow (EX) | A wider wave that **brings its own light**: three stacks before it lands, so its 1 m nudge is always a strong 2.5 m throw (more on light already there, up to five) | 25 energy. 20 dmg, hitbox 0.8 m (Ebb 0.5), the wave drawn bigger; knockback 1 m + 3 stacks = 2.5 m (3.5 m on five) |
 | Space | Flight | `hover`: off the ground, so no shove, pull or drag takes hold; passes over crates, wooden barriers and erupting rifts. Tall walls, the orb and the arena wall still stop her. **She attacks and casts in the air** (the owner's call); C lands her at once | 2 s at 125% speed, cd 7 s |
-| Q | Repulse | Instant nova: a shove and a shield, and for a moment enemy shots near her turn away and become hers | Within 4 m: 4 dmg + knockback 2.5 m (0.3 s; 5 m on five stacks). Shield 20 for 2.5 s. Turns shots within 3.5 m for 0.4 s. cd 9.5 s |
+| Q | Repulse | A burst of moonlight at a point she picks, under her own feet too, after a short delay drawn on the floor: everything inside is thrown out from its middle | Cast 0.1 s (move ×0.6), up to 7 m, after 0.35 s, r 3 m: 4 dmg + knockback 2.5 m (0.3 s; 5 m on five stacks). cd 9 s |
 | E | Moonring | A circle at a point, drawn for its delay; then a pool of moonlight lies there: every tick, enemies in it are hurt and made lighter. No wall and no slow: it holds nobody in | Wind-up 0.3 s (move ×0.3), up to 8 m, r 3 m, 0.5 s delay. Pool 3 s: every 0.5 s 4 dmg + 1 stack of light (the shards' own: up to 5, 2 s; five after 2 s in it, up to 24 dmg for one who stays). cd 9 s |
 | R | Moon | Flying companion, 45 HP. Flies to a point and is a gravity well: enemies drift in, crates are flung in and hit who is in the way. Catches her shards in orbit and curves her other shots | 25 energy, up to 11 m, 4 s, r 5 m. Enemies pulled at 2.6 m/s, crates at 10 m/s. Up to 8 shards circling 1.8 m out at 16 m/s; other shots turn 90°/s. cd 12 s |
 | X | Collapse | A delayed area that drags enemies to its middle, faster than a walk, then throws them all out | 100 energy, wind-up 0.3 s (move ×0), up to 11 m, r 4 m. 0.9 s of drag at 7 m/s (a walk is 6.6), then 30 dmg + knockback 3 m outward (5.5 m on five stacks) |
@@ -47,11 +47,13 @@ Meters rather than a share, on the owner's call: a share is worth nothing on a s
   was heading, its range held, hitting what it meets: 1.8 m reaches whoever the pull holds at its middle. When the well
   closes, the shards fly off along their circle with the range they had left. A shard she fires out of the pull from
   inside it goes out.
-- **Her other shots curve toward the Moon** inside its pull (90° a second): round cover, at what it holds. Shots her
-  Repulse turns curve the same way, but never orbit.
-- **Repulse answers a dive and a volley on one timed press.** A turned shot flies on with what it carries, hits her
-  foes and what can be broken, credited to her. Its shove is unannounced, so it is as long as an unannounced defensive
-  Q may be (`content.test.ts`); 2.5 m since light became meters, so it is not a 6 m throw on five stacks.
+- **Her other shots curve toward the Moon** inside its pull (90° a second): round cover, at what it holds.
+- **Repulse decides which way things fall, at a point.** Laid between her and a diver it throws him off her; laid past
+  an enemy it throws him toward her, into a wall behind him or into the Moon's pull; laid under a crate it sends the
+  crate. Its 0.35 s is drawn on the floor, so it can be stepped out of; that pays for a shove placed where she wants it
+  (Battlerite's Alysia and Pestilus place their peel the same way). It was an instant nova round her with a shield and a
+  dome that turned shots: three answers on one button, and the one nova Q left in the roster; the turning of shots is
+  kept in the game for a kit to come (`testKinds.ts`). 2.5 m, strong on its own, 5 m on five stacks of light.
 - **Ebb is the heavy hit, and the throw is earned** ([ADR 0062](../adr/0062-rmb-is-the-heavy-hit.md)). On its own it
   is 20 damage on 5 s and a 1 m nudge that slams nobody. Three stacks of light (a full volley that lands, or a second in
   her Moonring) make it 2.5 m and strong: a slam into anything hard. So the order is shards or the pool, then the wave;
@@ -65,13 +67,13 @@ Meters rather than a share, on the owner's call: a share is worth nothing on a s
 - **The Collapse drags faster than a walk** (7 against 6.6 m/s), so it cannot simply be walked out of; in Flight no drag
   takes hold. In, then out: slams all round, further on light targets (3 m, 5.5 m out of a Moonring). It was 8 m/s and 34 damage, cut on the owner's
   call: it hauled too hard for what it then dealt. On a target lit by Moonring the drag carries further.
-- **Against her**: get past Repulse (bait it, or wait out its 0.4 s) and stay on her; step out of the Moonring's 0.5 s
+- **Against her**: watch the floor for Repulse's circle and step out of it, then stay on her: she has no shield; step out of the Moonring's 0.5 s
   circle, or out of the pool; kill the Moon (45 HP, +20 energy for the killer).
 
 ## Open
 
-- Repulse's turning of shots may keep her ahead of ranged kits; the first lever is to drop the turning and keep the
-  shove.
+- Repulse lost its shield (20) and its turning of shots for a shove she places: is she now too easy to dive? The first
+  lever is the delay (0.35 s), then its radius; the shield is not to come back on this button.
 - Is the curving of her shots readable? It needs its curve drawn.
 - Ebb went from a 14-damage, 3 m shove on 7 s to a 20-damage hit on 5 s with a 1 m nudge that her light makes a throw
   (strong from three stacks), and her other shoves were cut to match (Repulse 3.5 → 2.5 m, Collapse 4 → 3 m); Undertow
@@ -86,7 +88,7 @@ Meters rather than a share, on the owner's call: a share is worth nothing on a s
 
 Model `assets/characters/lune.glb`. Every effect is in code (`render/vfx/lune/`): needles of light with dust left
 hanging, and a spark circling the target for each stack of light (`Moonshard.ts`); the crest of a moon wave over a tide
-strip, dragged back for Undertow (`Ebb.ts`); a wall of tide rushing out and a dome of moonlight that turns shots
+strip, dragged back for Undertow (`Ebb.ts`); a wall of tide rushing out from the point of the burst
 (`Repulse.ts`); a small moon in her hand and a pool of moonlight, its streaks drifting outward, where the circle closes (`Moonring.ts`); a half-lit moon
 with tide flowing inward over the floor (`Moon.ts`); a spiral, a wall of tide closing in and a column of light for the
 Collapse (`Collapse.ts`).

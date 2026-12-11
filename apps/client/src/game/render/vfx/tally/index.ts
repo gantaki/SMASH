@@ -13,7 +13,7 @@ import { Longshot } from "./Longshot.ts";
 import { Overwind } from "./Overwind.ts";
 import { SixShooter } from "./SixShooter.ts";
 import { Ticker } from "./Ticker.ts";
-import { WireNet } from "./WireNet.ts";
+import { Lasso } from "./Lasso.ts";
 import { casingPool, cogPool, tonesOf, type Tones } from "./parts.ts";
 import { Shots } from "./shots.ts";
 import { TALLY_CODES as CODES } from "./codes.ts";
@@ -53,7 +53,7 @@ export const tallyFx: ChampionFxFactory = (kit) => {
   const longshot = new Longshot(kit, shots);
   const kickback = new Kickback(kit);
   const overwind = new Overwind(kit);
-  const net = new WireNet(kit);
+  const net = new Lasso(kit);
   const ticker = new Ticker(kit, cogs);
   const drumfire = new Drumfire(kit, shots, casings);
   const tones = (u: ChampionUnit): Tones => tonesOf(getChampion(u.champion));
@@ -69,12 +69,12 @@ export const tallyFx: ChampionFxFactory = (kit) => {
         // Not the Drumfire's: its fire carries every ultimate's announcement, which stays.
         case "abilityFire": {
           const code = codeOf(e.abilityId);
-          return is(code, "tally_six") || is(code, "tally_longshot") || is(code, "tally_kickback") || is(code, "tally_wire_net");
+          return is(code, "tally_six") || is(code, "tally_longshot") || is(code, "tally_kickback") || is(code, "tally_lasso");
         }
         case "burstShot":
           return is(codeOf(e.abilityId), "tally_drumfire");
         case "projectileEnd":
-          return is(codeOf(e.abilityId), "tally_wire_net");
+          return is(codeOf(e.abilityId), "tally_lasso");
         case "buff":
           return is(codeOf(e.abilityId), "tally_overwind");
         case "companionKick":
@@ -102,7 +102,7 @@ export const tallyFx: ChampionFxFactory = (kit) => {
           else if (is(code, "tally_kickback") && a.kind === "recoil") {
             kickback.fire(u, e, a as RecoilAbility, tones(u), c.hidden.has(u.id));
             six.refillOnLanding(u);
-          } else if (is(code, "tally_wire_net")) net.fire(e.x, e.z, dx, dz, tones(u));
+          } else if (is(code, "tally_lasso")) net.fire(e.x, e.z, dx, dz, tones(u));
           else if (is(code, "tally_drumfire")) drumfire.shot(u, e.aimX, e.aimZ, c);
           break;
         }
@@ -113,7 +113,7 @@ export const tallyFx: ChampionFxFactory = (kit) => {
         }
         case "projectileEnd": {
           shots.end(e.id, e.x, e.z);
-          if (is(codeOf(e.abilityId), "tally_wire_net")) {
+          if (is(codeOf(e.abilityId), "tally_lasso")) {
             const ch = champOfAbility(e.abilityId);
             if (ch) net.end(e.id, e.x, e.z, e.reason === "hit", tonesOf(ch));
           }
@@ -125,8 +125,15 @@ export const tallyFx: ChampionFxFactory = (kit) => {
           if (e.status === "reload" && u.kind === "champion" && is(slotCode(u, "primary"), "tally_six")) six.reload(u, c);
           if (e.status === "root") {
             const src = champion(s, e.source);
-            if (src && is(slotCode(src, "e"), "tally_wire_net")) net.root(u, tones(src));
+            if (src && is(slotCode(src, "e"), "tally_lasso")) net.root(u, tones(src));
           }
+          break;
+        }
+        case "statusEnd": {
+          if (e.status !== "tied" || e.reason !== "snapped") break;
+          // Only a wire this module draws (its holder's lasso of this code) snaps here.
+          const u = s.units.find((x) => x.id === e.unit);
+          if (u) net.snap(u, c);
           break;
         }
         case "buff": {
@@ -180,7 +187,7 @@ export const tallyFx: ChampionFxFactory = (kit) => {
       }
       ticker.retain(alivePets);
       kickback.frame(mine, c, dt);
-      net.frame(c, dt);
+      net.frame(c, dt, (holder) => (holder.kind === "champion" && is(slotCode(holder, "e"), "tally_lasso") ? tones(holder) : undefined));
     },
 
     projectile(p: Projectile, x: number, z: number, dx: number, dz: number, c: FxCtx, dt: number): boolean {
@@ -191,7 +198,7 @@ export const tallyFx: ChampionFxFactory = (kit) => {
       if (is(code, "tally_six")) six.fly(p, x, z, dx, dz, owner, p.abilityId === getChampion(owner.champion).abilities.primary?.ex?.id);
       else if (is(code, "tally_longshot")) longshot.fly(p, x, z, dx, dz, tones(owner));
       else if (is(code, "tally_drumfire")) drumfire.fly(p, x, z, dx, dz, owner);
-      else if (is(code, "tally_wire_net")) net.fly(p, x, z, dx, dz, tones(owner), dt);
+      else if (is(code, "tally_lasso")) net.fly(p, x, z, dx, dz, tones(owner), dt);
       else return false;
       return true;
     },
@@ -202,7 +209,7 @@ export const tallyFx: ChampionFxFactory = (kit) => {
       const u = champion(c.state, unit);
       if (!u) return;
       if (is(code, "tally_six") && ability.id === getChampion(u.champion).abilities.primary?.ex?.id) six.gather(u, x, z, dx, dz, k, c, dt);
-      else if (is(code, "tally_wire_net")) net.cast(x, z, dx, dz, tones(u), c.hidden.has(unit), dt);
+      else if (is(code, "tally_lasso")) net.cast(x, z, dx, dz, tones(u), c.hidden.has(unit), dt);
       else if (is(code, "tally_drumfire")) drumfire.cast(u);
     },
 

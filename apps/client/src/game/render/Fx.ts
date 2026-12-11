@@ -600,8 +600,8 @@ export class Fx {
       }
       this.group.add(group);
       return { group, abilityId: a.id, progress: rays[0]!, kind: a.kind, rays };
-    } else if (a.kind === "bristle") {
-      // The side the quills will guard.
+    } else if (a.kind === "bristle" || a.kind === "block") {
+      // The side the quills (or the shield) will guard.
       const half = a.halfAngleDeg * DEG;
       const base = new THREE.Mesh(sector(half), basic(team, 0.2));
       base.scale.setScalar(BRISTLE_ARC);
@@ -1249,7 +1249,7 @@ export class Fx {
             else if (a.kind === "rewind" || a.kind === "gust") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
             else if (a.kind === "cone" || a.kind === "gulp" || a.kind === "heave") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
-            else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
+            else if (a.kind === "bristle" || a.kind === "block") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
             else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, smashRadius(u, a) * k));
             else if (a.kind === "effigy") {
               v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
@@ -1468,7 +1468,8 @@ export class Fx {
     seen.clear();
     for (const u of state.units) {
       const maw = u.kind === "champion" && !u.dead && u.inside < 0 && u.maw ? abilityOf(u, u.maw.slot) : undefined;
-      const a = u.kind === "champion" && !u.dead ? (stanceAbility(u, "bristle") ?? (maw?.kind === "maw" ? maw : undefined)) : undefined;
+      // A raised shield (BlockAbility) too: the side it stops, at the bristle's reach.
+      const a = u.kind === "champion" && !u.dead ? (stanceAbility(u, "bristle") ?? stanceAbility(u, "block") ?? (maw?.kind === "maw" ? maw : undefined)) : undefined;
       if (!a || u.kind !== "champion") continue;
       const arc = a.kind === "maw" ? a.reach : BRISTLE_ARC;
       seen.add(u.id);
@@ -1487,7 +1488,7 @@ export class Fx {
       const p = pos(u);
       v.group.position.set(p.x, 0.035, p.z);
       v.group.rotation.y = u.face;
-      v.fill?.scale.setScalar(Math.max(0.01, arc * Math.min(1, (a.kind === "maw" ? (u.maw?.time ?? 0) : statusTime(u, "bristle")) / a.duration)));
+      v.fill?.scale.setScalar(Math.max(0.01, arc * Math.min(1, (a.kind === "maw" ? (u.maw?.time ?? 0) : statusTime(u, a.kind)) / a.duration)));
     }
     this.prune(this.bristles, seen);
 

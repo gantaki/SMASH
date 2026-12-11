@@ -7,7 +7,7 @@ import { cancelCast, movableOffPerch, pull, type Target } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallDistance, arenaShape } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid, tall } from "./geometry.ts";
-import { abilityOf, companionOf, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PerchOn, type Projectile, type Unit } from "./state.ts";
+import { abilityOf, champions, companionOf, onField, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PerchOn, type Projectile, type Unit } from "./state.ts";
 import { applyStatus, applyStatuses, blocked, hasStatus, removeStatus } from "./status.ts";
 
 type LeapAbility = Extract<Ability, { kind: "leap" }>;
@@ -284,6 +284,35 @@ export function topLanding(state: MatchState, u: ChampionUnit, a: LeapAbility, p
   const out = best.radius + u.radius + 0.05;
   const at = resolveSolid(state, best.x + nx * out, best.z + nz * out, u.radius, { skipUnitId: u.id });
   return { x: at.x, z: at.z, id: best.id };
+}
+
+/**
+ * Where a leap aimed at `p` comes down when it goes to its quarry (LeapAbility.quarry): the enemy champion under the
+ * quarry's status whose middle is nearest `p`, within its `snap` of it and within its `reach` of the caster. The leap
+ * ends beside it, on the side the caster leapt from (as `topLanding` does), so the landing's blow takes it in.
+ */
+export function quarryLanding(state: MatchState, u: ChampionUnit, a: LeapAbility, p: { x: number; z: number }): { x: number; z: number } | null {
+  const spec = a.quarry;
+  if (!spec) return null;
+  let best: ChampionUnit | null = null;
+  let bestGap = spec.snap;
+  for (const t of champions(state)) {
+    if (t.team === u.team || !onField(t) || !hasStatus(t, spec.status)) continue;
+    if (Math.hypot(t.x - u.x, t.z - u.z) > spec.reach) continue;
+    const gap = Math.hypot(t.x - p.x, t.z - p.z);
+    if (gap <= bestGap) {
+      best = t;
+      bestGap = gap;
+    }
+  }
+  if (!best) return null;
+  const dx = u.x - best.x;
+  const dz = u.z - best.z;
+  const d = Math.hypot(dx, dz);
+  const nx = d > 1e-6 ? dx / d : -Math.sin(u.face);
+  const nz = d > 1e-6 ? dz / d : -Math.cos(u.face);
+  const out = best.radius + u.radius + 0.05;
+  return resolveSolid(state, best.x + nx * out, best.z + nz * out, u.radius, { skipUnitId: u.id });
 }
 
 /**

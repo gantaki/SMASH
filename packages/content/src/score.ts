@@ -30,6 +30,8 @@ export const score = {
     disarm: 0.6,
     slow: 0.6,
     lure: 1,
+    // A rope holds nothing until its end, where it snaps into a root (counted as a root): little on its own.
+    tied: 0.2,
     // A stun with a shield on the victim: nothing can be done under it for as long as it holds.
     bubble: 1,
     // No abilities and no basic attack, but it walks: a silence and a disarm at once.

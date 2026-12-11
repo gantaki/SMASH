@@ -30,7 +30,7 @@ Overwind lasts longer the more rounds it is fed; the Kickback gives all six back
 | RMB | Longshot | Rifle shot, 28 dmg. **Pierces up to 2** enemies, crates or wood, 7 dmg less each; stone, concrete and raised walls stop it. Sets her Ticker off | Wind-up **0.9 s standing still** (move ×0), 48 m/s, 17 m, r 0.35 m, cd 6 s |
 | Space | Kickback | Recoil: cone ahead, 8 dmg + knockback 3 m; she **jumps back in an arc, over anything, a tall wall included**, *Immaterial* in the middle. **The drum is full again** | Wind-up 0.2 s (move ×0.6), cone 3.5 m ±35°, 7 m back through the air in 0.4 s, cd 8 s |
 | Q | Overwind | **Spends the rounds left**: a cleanse (control and debuffs), then haste 35% for 0.4 s a round (2.4 s on a full drum); the drum reloads | Instant, cd 8.9 s |
-| E | Wire Net | Projectile: 4 dmg + **root 1 s** on the first enemy hit (a companion too) | Wind-up 0.25 s (move ×0.1), 34 m/s, 9 m, r 0.35 m, cd 9.5 s |
+| E | Lasso | Projectile: 4 dmg + **`tied` 2 s** on the first enemy champion hit (a companion takes the damage only): tied to her by 8 m of wire. Going further from her than 8 m (walking, a dash, a shove, or her own Kickback away) snaps it into **`root` 0.75 s**. Her death, or the bearer leaving the field, ends it with nothing | Wind-up 0.25 s (move ×0.1), 34 m/s, 9 m, r 0.35 m, cd 9 s |
 | R | Ticker | 30 HP. A mine, **thrown**; **lies 0.5 s** in plain sight, then runs 3 s at 6.5 m/s at an enemy champion within 3 m. **Blows up on touch or at the end**: r 2.2 m, 16 dmg + knockback 3 m, enemies only. Killed first, it does not | Up to 9 m, cd 10 s, 25 energy |
 | X | Drumfire | **4 slugs 0.35 s apart**, each aimed anew. Three: 14 dmg + fading slow 50% over 1 s; **the last: 20 dmg + knockback 4 m**. Standing still; a stun or a shove cuts it short | 100 energy, wind-up 0.4 s, 34 m/s, 14 m, r 0.5 m |
 
@@ -55,13 +55,14 @@ Decisions behind the numbers:
   costs a quarter of the bar and the drum, reaches 8.5 m and leaves her where she stands; its own cooldown keeps every
   reload from being another blast.
 - **Longshot does not shove or slow.** It is damage bought with a setup (a slam, a mine about to go off, a Drumfire
-  slow, the net), and it reaches through things: crates, wood and companions are not cover from it.
+  slow, the Lasso's snap), and it reaches through things: crates, wood and companions are not cover from it.
 - **Drumfire's first three slugs slow, the fourth throws**: one slam at the end, not four against the same wall.
 - **The mine hurts enemies only**, or it would stun her against her own wall every time she used it as a way out.
 - **The Overwind is paid in rounds.** A free cleanse and sprint would be the best Q in the roster; hers is worth the
   most when the drum is worth the least (full and cold).
-- **The Wire Net** is a short root from a quick shot, no shove (she has two): it holds a melee champion where the
-  Kickback reaches, or an enemy over a Ticker.
+- **The Lasso** holds nobody still; it keeps them in her revolver's reach (8.5 m) or makes leaving it cost a root.
+  It replaced a 1 s root: a trap would have repeated her Ticker, and a plain root was the same E as Quill Rain's. Its
+  root is earned twice over: by the enemy walking out, or by her own Kickback throwing her 9 m from a tied target.
 
 Combos the kit is built around:
 
@@ -69,7 +70,7 @@ Combos the kit is built around:
   drum → Longshot.
 - **Two drums**: six bullets → Kickback → six more: 66 dmg in two and a half seconds, and no way out for eight.
 - **The mine**: shoot it a step at a time toward the enemy; kick it 6 m into them with the Kickback; set it off beside
-  them with a Longshot through it; or net them and throw it under them.
+  them with a Longshot through it; or tie them and throw it under them.
 - **The far wall**: an enemy 3 or 4 m from a wall, out of the Kickback's reach → Fanfire.
 - **Cold run**: slowed or pinned with a fresh drum → Overwind: free, fast for 2.4 s, shooting again in 1.2 s. Two
   rounds left are 15 dmg or 0.8 s of speed and a cleanse, not both.
@@ -87,6 +88,8 @@ root keeps her from recoiling, a silence from overwinding.
 - Is the Overwind (a cleanse and a sprint, cd 8.9 s) the strongest Q in the roster, or is the drum a real price?
 - Do an 8.5 m revolver, bullets that do not slow and a 1.2 s reload make her reachable enough for melee kits?
 - A 7 m jump over any wall on an 8 s cooldown: is she too hard to pin down?
+- The Lasso against melee: a tied melee champion walks *toward* her and never snaps it. Does she miss the old 1 s
+  root, or does the Kickback (which snaps it) make up for it?
 - Is the Kickback too much on one button? Is a recoil away from the aim readable? Does she need two shoving cones?
 - The Ticker: worth a quarter of the bar, or a mine nobody has time to play? Is 6.5 m/s too slow to threaten?
 - Does the Longshot through wood make wood worthless as cover against her? Does Drumfire hold too long?
@@ -98,5 +101,7 @@ a winding key, a patina hat and duster, a revolver and a lever-action rifle. Ani
 ([`MODELS.md`](../MODELS.md)); the rifle is slung on her back and shouldered for the Longshot and Drumfire. Shots are
 drawn as bullets (`visual.shape: "bullet"`); the Longshot's is the heavy one, its head, tracer and halo twice a
 revolver bullet's. Spine effects in `assets/vfx/tally_*` and code effects in
-`apps/client/src/game/render/vfx/tally/`. The Ticker is a placeholder built in code. Wire Net has a line icon; she
+`apps/client/src/game/render/vfx/tally/`. The Ticker is a placeholder built in code. The Lasso has the old Wire Net's line icon; its wire is
+drawn from her hand to the bearer's waist while it holds, brightening as it nears its 8 m, and flares where it
+snaps (`vfx/tally/Lasso.ts`); she
 borrows other champions' sounds and has no voice lines yet. Palette: [`ART_STYLE.md`](../ART_STYLE.md) §3.

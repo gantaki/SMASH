@@ -221,7 +221,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Shots come faster than the clip, and each starts it again from the aim, so a drum is the arm held out and
         // kicking. Fanfire's draw snaps up and the hammer is fanned from frame 13 of 32.
         "tally.sixShooter": { clip: "shot", strike: 0.12 },
-        "tally.wireNet": { clip: "shot", strike: 0.12 },
+        "tally.lasso": { clip: "shot", strike: 0.12 },
         "tally.sixShooter.ex": { clip: "fan", strike: 0.4 },
         // The rifle shouldered: the hold is reached over the wind-up and held; every shot (each slug of the Drumfire)
         // plays the kick from it, the chest and the muzzle snapping up.

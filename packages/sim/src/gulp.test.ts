@@ -624,6 +624,38 @@ describe("Bog", () => {
     s.press(1, "mobility", 6, 6);
     expect(of(s.run(0.5), "blink")).toHaveLength(1);
   });
+
+  const sink = bog.leaveZone!.sink!;
+  const sunk = sink.status.find((st) => st.id === "root")!;
+
+  it("sucks in: one who stays in it a second on end sinks, [root] for 0.8 s, once a bog", () => {
+    const s = scene("pyra");
+    s.press(0, "e", s.b.x, s.b.z);
+    s.run(bog.castTime! + bog.delay + TICK_DT);
+    expect(hasStatus(s.b, "root")).toBe(false);
+    const ev = s.run(sink.after);
+    const roots = of(ev, "status").filter((e) => e.unit === s.b.id && e.status === "root");
+    expect(roots).toHaveLength(1);
+    expect(roots[0]!.duration).toBe(sunk.duration);
+    // Out of the root and still in the bog: it does not sink them twice.
+    const after = s.run(bog.leaveZone!.duration - sink.after - 0.2);
+    expect(of(after, "status").filter((e) => e.unit === s.b.id && e.status === "root")).toHaveLength(0);
+  });
+
+  it("stepping out starts the count over: in and out, nobody sinks", () => {
+    const s = scene("pyra");
+    const x = s.b.x;
+    const z = s.b.z;
+    s.press(0, "e", x, z);
+    s.run(bog.castTime! + bog.delay + TICK_DT);
+    let ev = s.run(sink.after - 0.3);
+    place(s.b, x + bog.radius + 2, z);
+    ev = ev.concat(s.run(0.2));
+    place(s.b, x, z);
+    ev = ev.concat(s.run(sink.after - 0.3));
+    expect(of(ev, "status").filter((e) => e.unit === s.b.id && e.status === "root")).toHaveLength(0);
+    expect(of(s.run(0.4), "status").filter((e) => e.unit === s.b.id && e.status === "root")).toHaveLength(1);
+  });
 });
 
 describe("the Tadpole", () => {

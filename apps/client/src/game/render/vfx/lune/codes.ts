@@ -11,7 +11,7 @@ export const LUNE_CODES = {
   lune_ebb: { on: ["kit"], module: "lune/Ebb.ts" },
   /** A weightless glide: a faint tide flowing on the floor behind her, silver dust hanging, a thin bubble while she is unstoppable (lune/Drift.ts). */
   lune_drift: { on: ["kit"], module: "lune/Drift.ts" },
-  /** A low smooth wall of tide rushing out, a dome of moonlight that turns shots away (lune/Repulse.ts). */
+  /** A low smooth wall of tide rushing out from where the burst goes off (lune/Repulse.ts). */
   lune_repulse: { on: ["kit"], module: "lune/Repulse.ts" },
   /** A small moon in her hand; a pool of moonlight on the floor where the circle closed, for as long as its zone lasts (lune/Moonring.ts). */
   lune_moonring: { on: ["kit"], module: "lune/Moonring.ts" },

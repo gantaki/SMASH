@@ -18,7 +18,7 @@ The simplest kit in the roster on purpose: three rules, almost all from kinds th
 | LMB | Gaff | Melee thrust (`cone`), a chain. Every 4th thrust in a row hooks (`combo`): 16 dmg + fading slow 50% over 1 s + a pull to 1.5 m in front of him (0.2 s). Misses count; 2.5 s without a thrust started starts the chain over | Wind-up 0.35 s (move ×0.7), 4 m, ±22°, 13 dmg, cd 0.4 s |
 | RMB | Harpoon | Projectile, hook: 16 dmg + fading slow 60% over 1.3 s + pull to 1.5 m in front of him (0.3 s). Yanks a crate to his feet and pulls the orb. Into his Anchor lying as cover: the swing (rule 2, below). A catch dragged into the Anchor is slammed into it (rule 3, `pull.slamsIntoCompanion`) | Wind-up 0.65 s (move ×0.3), 30 m/s, 12 m, r 0.45 m, cd 7 s |
 | Shift+RMB | Keelhaul (EX) | The same harpoon, but the catch is thrown over him to land 4 m behind him (`knockback.over`, 0.4 s); what is on the way ends it as any shove. A crate or the orb is swung past his side to rest as far behind him. Into his Anchor: the full circle | 25 energy |
-| Space | Belly Slide | Scurry, held (`held`): he slides the way the cursor gave at the press for as long as Space is held. Shoves aside what is on its way (`shoves`): an enemy 2 m off its line with no damage (a light shove: it slams nobody), the orb the same, a crate sent sideways. Anything else solid stops him | 3–8 m at 13.3 m/s, recovery 0.3 s, cd 7 s |
+| Space | Belly Slide | Scurry, held (`held`): he slides the way the cursor gave at the press for as long as Space is held. Shoves aside what is on its way (`shoves`): an enemy 2 m off its line with no damage (a light shove: it slams nobody), the orb the same, a crate sent sideways. Anything else solid stops him. Aimed at his Anchor lying as cover (the cursor within 2 m of it, the Anchor within 12 m: `toCompanion`), he slides all the way to it, held or not, and ends against it | 3–8 m at 13.3 m/s (to the Anchor up to 12 m), recovery 0.3 s, cd 7 s |
 | Q | Blubber | Instant, on himself: `guard` 50% for 2 s and `regen` 4/s for 3 s. Stops no shove, no pull and no control | cd 10 s |
 | E | Tangle | Projectile: 10 dmg + `ground` 2.5 s + fading slow 70% over 1.5 s | Wind-up 0.35 s (move ×0.2), 28 m/s, 9 m, r 0.35 m, cd 9 s |
 | R | Anchor | Companion, HP 60. Spun overhead 0.3 s, then thrown along the ground (`roll`, `stopsOnHit`, no bounce). The first enemy it hits: 14 dmg, `stun` 0.8 s, knockback 3 m, and it stops there. A crate or a barrel on its way is flung off its line to its own side at 9 m/s (`cratesAside`) and does not stop it. Where it stops it lies 6 s as solid cover (`cover: hard`): it blocks movement and enemy shots, and a body thrown into it is slammed | 3–9 m at 20 m/s, 6 s, cd 12 s, 25 energy |
@@ -74,7 +74,9 @@ thrusts; one started inside the 2.5 s window hooks.
 **Tangle before the Harpoon:** `ground` takes the blink or the leap off the table.
 
 **Belly Slide** is held, and at about twice his run, so that letting go is a choice and not a twitch. It clears his
-path; it is not a blow.
+path; it is not a blow. Aimed at his Anchor it hauls him home along the floor, as a walrus slides back to its ice: he
+ends against it, which is the plain set-up for rule 3 (the next Harpoon flies on over the Anchor, and its catch is
+dragged into it). So the Anchor thrown far is a place to come back to, not only a wall to slam into.
 
 **Blubber** is a guard and a heal off his fat, as Battlerite's Rook eats. It stops no shove and no control, so the
 answer to it is to move him (`content.test.ts` allows a Q that only guards for this reason).
@@ -95,6 +97,8 @@ and he has no swing and no slam to drag into.
   differently (the harpoon only stops at the Anchor when it is aimed at it)?
 - Should Keelhaul's swing of a crate past him hit an enemy behind him? It does, as any flying crate.
 - Is a 50% guard on a 220 HP body too much?
+- The slide to the Anchor is a 12 m way in on a 7 s cooldown, toward where he threw it: too long a reach for a
+  tank who already has a pull? The bots do not use it yet.
 
 ## Look
 

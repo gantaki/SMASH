@@ -162,24 +162,26 @@ export const tally: Champion = {
     },
     e: {
       kind: "projectile",
-      id: "tally.wireNet",
-      name: "Wire Net",
-      description: "A wire net ({9 m}). The first enemy it hits: {4 damage} and [root] for {1 s}.",
+      id: "tally.lasso",
+      name: "Lasso",
+      description: "A wire lasso ({9 m}). The first enemy it hits: {4 damage}, [tied] to her for {2 s} by {8 m} of wire. Further from her than that, the wire snaps: [root] for {0.75 s}.",
       icon: "net",
-      cooldown: 9.5,
+      cooldown: 9,
       castTime: 0.25,
       castMoveMultiplier: 0.1,
-      // Fast and narrow, out to the revolver's range: a short root from a quick shot (the control budget's rule 1).
+      // The sheriff ropes the runner: for two seconds the catch stays inside her revolver's 8.5 m, or is pulled up short
+      // (a root earned by the enemy's own move, the control budget's rule 4). Her own Kickback away snaps it too: lasso,
+      // then jump back, and the catch is held where it stood. It was a net, a plain 1 s root.
       speed: 34,
       range: 9,
       radius: 0.35,
-      onHit: { damage: 4, status: [{ id: "root", duration: 1 }] },
+      onHit: { damage: 4, status: [{ id: "tied", duration: 2, amount: 8, snap: { id: "root", duration: 0.75 } }] },
       visual: { core: "#e8e2c8", glow: BRASS, size: 0.3 },
       cratePush: 2,
       color: BRASS,
       sfx: { cast: "windup_fire", fire: "hook_throw", hit: "blade_hit" },
-      // Drawn in code: the folded net in flight, the tent and the floor net while the root holds.
-      vfx: { code: "tally_wire_net" },
+      // Drawn in code: the coiled loop in flight, the wire to her while it holds, and its snap.
+      vfx: { code: "tally_lasso" },
     },
     companion: {
       kind: "companionCommand",

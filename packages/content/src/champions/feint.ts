@@ -83,15 +83,14 @@ export const feint: Champion = {
       // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Switch",
-      description: "Fades out for {0.15 s}, *Immaterial*, then trades places with her *Double* and gets a [shield] of {20} for {2 s}. With none out: blinks {6 m}, leaving an image for {1 s} a hit breaks.",
+      description: "Fades out for {0.15 s}, *Immaterial*, then trades places with her *Double*. With none out: blinks {6 m}, leaving an image for {1 s} a hit breaks.",
       icon: "switch",
       cooldown: 6.5,
       castTime: 0.15,
       castMoveMultiplier: 0.8,
       maxRange: 6,
       image: 1,
-      // Whoever dives the one that turns out to be her meets a shield (a support's answer to a diver).
-      self: [{ id: "shield", amount: 20, duration: 2 }],
+      // No shield of its own (wave C of the Space pass): the swap with her Double is the answer to a diver.
       color: WHITE,
       // Panes of mirror light at both ends and a streak between them, for her own team (render/vfx/feint/Tricks.ts);
       // a slit of mirror light over each end (Spine, assets/vfx/feint_skills_fx, played by her module).

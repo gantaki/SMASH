@@ -479,6 +479,38 @@ describe("Pleat", () => {
     expect(s.a.energy).toBeCloseTo(QUARTER - rules.energy.exCost + bolt * rules.energy.perDamage);
   });
 
+  it("with the Crane's gates open, a shot it swallows flies on out of the gate under the Crane, as hers: in the shooter's back", () => {
+    const s = scene("pyra");
+    // Her gate at (-3, 4.5), off the bolt's line; the Crane's at (6.5, 9), behind Pyra; Senba put back at (-3, 9).
+    const gate = openGates(s, -3, 4.5, 6.5, 9, { x: -3, z: 9 });
+    place(s.b, 3, 9);
+    s.a.face = Math.PI / 2;
+    s.press(1, "primary", -3, 9);
+    s.press(0, "q", 3, 9);
+    const ev = s.run(1.5);
+    expect(of(ev, "projectileEnd").map((e) => e.reason)[0]).toBe("swallowed");
+    const out = of(ev, "wellPass");
+    expect(out).toHaveLength(1);
+    expect(dist(out[0]!, gate.a)).toBeLessThan(1e-6);
+    const hits = of(ev, "damage").filter((e) => e.target === s.b.id);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.source).toBe(s.a.id);
+    expect(s.a.hp).toBe(s.a.maxHp);
+  });
+
+  it("Return to Sender keeps what it swallows even with the gates open: nothing goes through", () => {
+    const s = scene("pyra");
+    openGates(s, -3, 4.5, 6.5, 9, { x: -3, z: 9 });
+    place(s.b, 3, 9);
+    s.a.face = Math.PI / 2;
+    s.a.energy = rules.energy.max;
+    s.press(1, "primary", -3, 9);
+    s.press(0, "q", 3, 9, true);
+    const ev = s.run(pleat.duration - 0.2);
+    expect(of(ev, "wellPass")).toHaveLength(0);
+    expect(s.state.wells[0]!.kept).toHaveLength(1);
+  });
+
   it("does nothing to a melee blow, and gives her no shield: the blade lands in full", () => {
     const s = scene("grakk");
     place(s.a, -3, 9);

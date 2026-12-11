@@ -102,24 +102,28 @@ export const lune: Champion = {
       sfx: { fire: "counter_stance" },
     },
     q: {
-      kind: "nova",
+      kind: "groundAoe",
       id: "lune.repulse",
       name: "Repulse",
-      description: "Enemies within {4 m}: {4 damage} and *Knockback* {2.5 m}. She gets a [shield] of {20} for {2.5 s}. For {0.4 s}, enemy shots that come within {3.5 m} turn away and become hers.",
+      description: "After {0.35 s}, moonlight bursts at a point up to {7 m} away, under her own feet too: enemies within {3 m} take {4 damage} and *Knockback* {2.5 m} out from its middle.",
       icon: "surge",
-      cooldown: 9.5,
-      recovery: 0.15,
-      radius: 4,
-      // Instant and without a telegraph, so the shove is short (the defensive Q's rule, content.test.ts). 2.5 m, still
-      // strong on its own: her light adds 0.5 m a stack (5 m on five), so it was cut from 3.5 when light became meters.
+      cooldown: 9,
+      // The tide going out, where she puts it (Battlerite's Lucie throws her Clarity Potion): she decides which way the
+      // diver falls, and an ally can be peeled too. On her own feet it is the old answer, a breath later. No shield and
+      // no turned shots any more: the nova and its shield were Pyra's Flame Shield, the turned shots a third way of
+      // catching shots after Chanchu's mouth and Senba's Pleat (the Space and Q pass, December 2026).
+      castTime: 0.1,
+      castMoveMultiplier: 0.6,
+      maxRange: 7,
+      radius: 3,
+      // Short, as a defence must be: the circle closes in 0.35 s (a strong shove is announced, BATTLERITE_FEEL §7).
+      delay: 0.35,
+      // 2.5 m, strong on its own; her light adds 0.5 m a stack (5 m on five).
       onHit: { damage: 4, knockback: { distance: 2.5, duration: 0.3 } },
-      // What she keeps for herself when the diver is on her (Pyra's Flame Shield has 25).
-      self: [{ id: "shield", duration: 2.5, amount: 20 }],
-      deflect: { radius: 3.5, duration: 0.4 },
       cratePush: 10,
       color: "#8f73ff",
       sfx: { fire: "nova" },
-      // A wall of tide rushing out, a dome of moonlight that turns shots (render/vfx/lune).
+      // A wall of tide rushing out from where it bursts (render/vfx/lune).
       vfx: { code: "lune_repulse" },
     },
     e: {

@@ -61,9 +61,10 @@ export const grakkFx: ChampionFxFactory = (kit) => {
           return e.reason === "hit" && codeOf(e.abilityId) === "grakk_axe";
         case "leapLand":
           return codeOf(e.abilityId) === "grakk_leap";
-        case "counter": {
+        case "counter":
+        case "shieldBlock": {
           const u = unitOf(s, e.unit);
-          return u?.kind === "champion" && kitHas(u.champion, "grakk_counter");
+          return u?.kind === "champion" && kitHas(u.champion, "grakk_counter") && (e.t === "counter" || e.blow);
         }
         case "meleeHit":
           return codeOf(e.abilityId) === "grakk_bash";
@@ -119,9 +120,12 @@ export const grakkFx: ChampionFxFactory = (kit) => {
           leap.land(e.x, e.z, e.radius, col, hex);
           return;
         }
-        case "counter": {
+        case "counter":
+        case "shieldBlock": {
+          // A blow stopped on the raised shield (Shield Wall) is answered as the Counter was, toward its dealer.
           const u = unitOf(s, e.unit);
           if (u?.kind !== "champion" || !kitHas(u.champion, "grakk_counter")) return;
+          if (e.t === "shieldBlock" && !e.blow) return;
           const by = unitOf(s, e.attacker);
           const p = c.pos(u);
           const b = by ? c.pos(by) : { x: p.x, z: p.z - 3 };
@@ -205,7 +209,8 @@ export const grakkFx: ChampionFxFactory = (kit) => {
               leap.fly(u.id, l.x0, l.z0, l.x1, l.z1, Math.min(1, l.t / l.duration), a.landing.radius, hidden, col, hex, c.time, dt);
             }
           }
-          const st = statusOf(u, "counter");
+          // The ward of plates stands for the stance: the Counter's, or the shield raised in its place (Shield Wall).
+          const st = statusOf(u, "counter") ?? statusOf(u, "block");
           if (st && !hidden && is(st.slot ? abilityOf(u, st.slot) : undefined, "grakk_counter")) {
             const { col, hex } = c.palette(u.id);
             counter.hold(u.id, p.x, p.z, col, hex, c.time, dt);
