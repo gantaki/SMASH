@@ -454,7 +454,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
 | Lune | Shift + RMB | **Undertow** | A wider Ebb that leaves three stacks of light before it lands: always a strong throw |
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
-| Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back is answered with a Long Quill (14 damage, nailing to a wall within 2 m), at most once per 0.6 s |
+| Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back loses 90% of its damage and is answered with a Long Quill (14 damage, nailing to a wall within 2.5 m), at most once per 0.6 s |
 | Tala | Shift + LMB | **Fanfire** | The whole drum at once, 6° apart, as one blast: 8 damage, knockback 4.5 m point-blank down to 1.5 m at 8.5 m |
 | Phalena | Shift + LMB | **Swarm** | Five dusts at once, 8° apart; an ally they pass heals 6, once |
 | Jana | Shift + Q | **Double Bluff** | The Fake Out's hit also leaves a cloud that blinds enemies within 3 m for 2 s |
@@ -693,8 +693,8 @@ The **Owl** has no champion: a flying sentry that sees veiled champions within 6
 
 Open:
 - The Hoglet buys the most a quarter of the bar buys in the roster (spiked cover, a launched ball, a second ring for the
-  ultimate). Nothing moves before people play it; if it proves too much, the first lever is the spike bonus of a slam
-  into it (15), then the ball's knockback (3.5 m → 3 m).
+  ultimate). Its first lever is pulled: the spike bonus of a slam into it is 10 (a spiked wall's is 15) and the
+  ball hits for 10; if it is still too much, the next is the ball's knockback (3.5 m → 3 m).
 
 ### Character design guide
 

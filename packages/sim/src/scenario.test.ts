@@ -3234,11 +3234,11 @@ describe("Hystrix", () => {
     expect(hasStatus(s.a, "bristle")).toBe(true);
   };
 
-  it("Quill Spray is a fan of five: all of them land point-blank, three at mid range, one from afar", () => {
+  it("Quill Spray is a tight fan of five: all of them land up close, three out to its full reach", () => {
     for (const [dist, quills] of [
       [2, 5],
-      [4, 3],
-      [6.5, 1],
+      [4, 5],
+      [6.5, 3],
     ] as const) {
       const s = scene("quill", "grakk");
       place(s.a, -6, -4);
@@ -3360,6 +3360,25 @@ describe("Hystrix", () => {
     expect(of(open, "retaliate")).toHaveLength(0);
   });
 
+  it("Barbed Bristle: a shot into his back loses nearly all of its damage and is answered with a Long Quill", () => {
+    const barbed = bristle.ex!;
+    if (barbed.kind !== "bristle") throw new Error("expected the EX stance");
+    expect(barbed.reduction).toBeGreaterThan(bristle.reduction);
+    const s = scene("quill", "pyra");
+    place(s.a, -6, 2);
+    place(s.b, -6, 10);
+    s.a.energy = rules.energy.max;
+    s.press(1, "primary", -6, 2);
+    s.inputs[0].ex = ["q"];
+    bristled(s, -6, 10);
+    s.inputs[0].ex = [];
+    const ev = s.run(0.8);
+    expect(s.a.hp).toBeCloseTo(s.a.maxHp - 11 * (1 - barbed.reduction));
+    expect(of(ev, "damage").find((e) => e.target === s.a.id)!.reduced).toBeCloseTo(11 * barbed.reduction);
+    expect(of(ev, "retaliate")).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp - barbed.retaliate.projectile.onHit.damage);
+  });
+
   it("Bristle: a melee swing into the quills is halved too, and the answer lands on the swinger", () => {
     const s = scene("quill", "grakk");
     place(s.a, -6, 0);
@@ -3454,14 +3473,18 @@ describe("Hystrix", () => {
     const s = scene("quill", "grakk");
     place(s.a, -6, -4);
     place(s.b, -6, -1.5);
-    s.press(0, "mobility", -6, -1.5);
+    // Grakk's swing is already halfway through its wind-up when the spin starts.
+    const cleave = grakk.abilities.primary!.castTime!;
     s.press(1, "primary", -6, -4);
+    s.run(cleave - tumble.windup / 2);
+    s.press(0, "mobility", -6, -1.5);
     s.run(TICK_DT);
     expect(s.a.cooldowns.mobility).toBeGreaterThan(0);
     expect(s.a.roll?.phase).toBe("spin");
     expect(statusOf(s.a, "guard")?.amount).toBe(tumble.guard);
-    // Grakk's swing (0.28 s) lands while he spins (0.35 s): half of it gets through. He has not moved.
-    s.run(0.3);
+    // The swing lands while he spins: what the guard leaves of it gets through. He has not moved.
+    s.run(tumble.windup / 2);
+    expect(s.a.roll?.phase).toBe("spin");
     expect(s.a.hp).toBe(s.a.maxHp - CLEAVE_DAMAGE * (1 - tumble.guard));
     expect(s.a.z).toBeCloseTo(-4);
     const ev = s.run(tumble.windup + tumble.duration);
@@ -3572,7 +3595,10 @@ describe("Hystrix", () => {
     s.press(0, "secondary", -6, 0);
     const hit = s.run(0.9);
     expect(of(hit, "slam").some((e) => e.unit === s.b.id)).toBe(true);
-    expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage - rules.slam.damage - rules.spikes.slamDamage - barbs.slamDamage);
+    // Its spikes are its own (CompanionDef.cover.spikeDamage), less than a spiked wall's.
+    const spikes = hoglet.cover!.spikeDamage!;
+    expect(spikes).toBeLessThan(rules.spikes.slamDamage);
+    expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage - rules.slam.damage - spikes - barbs.slamDamage);
     expect(wallBehind(s.state, s.a, { ...s.b, x: -6, z: 0 }, 3)).toBe(true);
     // Its time up, it leaves.
     s.run(hoglet.command.kind === "post" ? hoglet.command.coverTime : 0);

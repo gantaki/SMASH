@@ -158,7 +158,7 @@ A bench, a hay bale, an iron gate:
    `radius`; one that breaks its `hp`.
 2. **Its row in `OBSTACLES`** (`packages/content/src/arena.ts`), the whole of what it is to the fight: `body` (`hard`:
    a slam; `soft`: a bump; `springy`: a bounce), `breaks`, `tall` (blocks sight and what flies), `movable` (a body
-   thrown into it sends it off), `spiked` (a slam into it adds `rules.spikes.slamDamage`; hard only), `groundOnly`
+   thrown into it sends it off), `spiked` (a slam into it adds `rules.spikes.slamDamage`, or its own `spikeDamage`; hard only), `groundOnly`
    (shots and sight pass over it). TypeScript refuses to compile until the row exists.
 3. Place it in a layout (`arenas.ts`).
 4. Draw it in `apps/client/src/game/render/World.ts`, and its break or bump in `GameView.ts` if it has a look of its own.
@@ -184,7 +184,7 @@ swallows the body, or lets it through). It is a decision about the rules: write 
    of `CompanionCommand` in `types.ts`).
 2. A model for its id in `CompanionView` (`apps/client/src/game/render/Units.ts`).
 3. **One that lies on the field as something solid** (a `roll` or a `post` command) declares what it is to a body
-   thrown into it: `cover: { body: "hard" }`, `{ body: "soft" }`, or `{ body: "hard", spiked: true }`.
+   thrown into it: `cover: { body: "hard" }`, `{ body: "soft" }`, or `{ body: "hard", spiked: true }` (with `spikeDamage` for spikes of its own strength, the Hoglet's 10).
    `content.test.ts` fails on one that lies without it and on a `cover` on one that never lies. Slams into it, the
    bots' forecast and the damage it takes (20 from a body thrown into it, `rules.impact.structureDamage`) follow.
 4. A rolling companion its owner should be able to knock on while it lies: `companionPush` (metres) on the owner's
