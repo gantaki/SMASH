@@ -31,6 +31,8 @@ export interface MatchPlayerLink {
 export const LOAD_WAIT_S = 30;
 /** The match runs on this long after it is decided, so the last snapshots reach the players, in seconds. */
 export const AFTER_END_S = 2;
+/** The clock the snapshot streams time their players' confirmations on (ADR 0064): monotonic, in milliseconds. */
+const monotonicMs = (): number => performance.now();
 
 type Phase = "loading" | "running" | "over";
 
@@ -73,7 +75,7 @@ export class ServerMatch {
   ) {
     this.host = new MatchHost(config);
     for (const [id, { slot, link }] of players) {
-      this.seats.set(id, { slot, link, stream: new SnapshotStream(config.matchId, "acked"), loaded: false, state: "on", reloadingFor: 0 });
+      this.seats.set(id, { slot, link, stream: new SnapshotStream(config.matchId, "acked", monotonicMs), loaded: false, state: "on", reloadingFor: 0 });
     }
     this.deathSlow.reset(this.host.state);
   }
@@ -98,6 +100,16 @@ export class ServerMatch {
   get inputStarved(): number {
     let n = 0;
     for (const seat of this.seats.values()) n += this.host.inputStats(seat.slot)?.starved ?? 0;
+    return n;
+  }
+
+  /** `pacedTicks` of the streams replaced when a player came back on a new connection. */
+  private pacedBefore = 0;
+
+  /** Ticks a snapshot due was held back because its player's link was backed up (ADR 0064), all players together. */
+  get pacedTicks(): number {
+    let n = this.pacedBefore;
+    for (const seat of this.seats.values()) n += seat.stream.backedUpTicks;
     return n;
   }
 
@@ -160,7 +172,8 @@ export class ServerMatch {
     const seat = this.seats.get(playerId);
     if (!seat) return true;
     seat.link = link;
-    seat.stream = new SnapshotStream(this.config.matchId, "acked");
+    this.pacedBefore += seat.stream.backedUpTicks;
+    seat.stream = new SnapshotStream(this.config.matchId, "acked", monotonicMs);
     seat.stream.requestFull();
     if (matchId === this.config.matchId) {
       seat.state = "on";

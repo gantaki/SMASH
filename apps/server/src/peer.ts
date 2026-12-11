@@ -1,6 +1,7 @@
 // The WebRTC connection from the server to one player (ADR 0051): two data channels over UDP, set up through the
-// player's WebSocket, both unordered and never resent (ADR 0063). libdatachannel (node-datachannel) runs every connection on one UDP port (ICE UDP mux), so the
-// host needs one port open, not a range: Fly.io routes UDP only to the ports it is told of.
+// player's WebSocket, both unordered; commands are never resent, snapshots live 150 ms at most (ADR 0063, ADR 0064).
+// libdatachannel (node-datachannel) runs every connection on one UDP port (ICE UDP mux), so the host needs one port
+// open, not a range: Fly.io routes UDP only to the ports it is told of.
 
 import nodeDataChannel from "node-datachannel";
 import { SERVER_CHANNELS } from "@smash/protocol";
@@ -20,6 +21,14 @@ export interface UdpConfig {
 
 /** The server holds back a snapshot while more than this is still waiting to go (as the P2P host does, p2p.ts). */
 const SNAP_BACKLOG_BYTES = 16 * 1024;
+/**
+ * How long a snapshot may wait in SCTP's own queue before it is dropped unsent, in milliseconds (ADR 0064). After a
+ * loss SCTP shrinks its congestion window and queues what the match keeps sending, below `bufferedAmount`, where the
+ * backlog check above never sees it; without a limit a snapshot waited there 0.4 s and more. A dropped one costs
+ * nothing but itself (ADR 0063), and by then a newer one is on its way. Counted from when it is handed to SCTP, so it
+ * does not depend on the player's round trip: one already sent is never called back.
+ */
+export const SNAP_LIFETIME_MS = 150;
 
 let sctpTuned = false;
 /**
@@ -78,13 +87,14 @@ export class ServerPeer {
       unordered: true,
       maxRetransmits: 0,
     });
-    // Unordered and never resent (ADR 0063): each snapshot builds on one the player has confirmed, so one lost costs
-    // nothing but itself, and none waits behind it.
+    // Unordered and short-lived (ADR 0063, ADR 0064): each snapshot builds on one the player has confirmed, so one lost
+    // costs nothing but itself, none waits behind it, and none goes out stale. The lifetime is the sender's own rule
+    // (PR-SCTP): the player's end of this negotiated channel keeps its own options.
     this.snap = this.pc.createDataChannel(SERVER_CHANNELS.snap.label, {
       negotiated: true,
       id: SERVER_CHANNELS.snap.id,
       unordered: true,
-      maxRetransmits: 0,
+      maxPacketLifeTime: SNAP_LIFETIME_MS,
     });
     this.input.onMessage((msg) => {
       if (typeof msg === "string") this.on.input(msg);

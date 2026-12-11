@@ -174,6 +174,20 @@ export type SnapshotBaseline = "sent" | "acked";
 const ACKED_HISTORY = 32;
 /** The events an "acked" stream keeps for a recipient that has acknowledged none of them (a dead link): the latest. */
 const MAX_EVENT_LOG = 512;
+/**
+ * An "acked" stream's link is backed up when its oldest unconfirmed snapshot has waited longer than the quickest
+ * confirmation lately seen by more than this, in milliseconds. A single lost snapshot never trips it: the next one's
+ * confirmation comes a snapshot later and stands for both.
+ */
+export const ACK_SLACK_MS = 150;
+/** While the link is backed up, an "acked" stream sends one snapshot in this many ticks (5 a second), not every one. */
+export const BACKED_UP_EVERY_TICKS = 12;
+/**
+ * The confirmations whose lag gives the link's quickest (a minimum over the last ten seconds of snapshots). Lags are
+ * measured on the clock, not in ticks: a paused fight or the slow motion of a death stops or slows the ticks, never
+ * the network.
+ */
+const ACK_LAG_WINDOW = 200;
 
 /**
  * The snapshots of one match for one recipient. Each is a patch from an earlier one (SnapshotBaseline); a recipient
@@ -185,16 +199,25 @@ export class SnapshotStream {
   /** The state as last sent, and its tick: a "sent" stream's next snapshot is a patch from it. Null: the next one is full. */
   private lastSent: MatchState | null = null;
   private lastSentTick = -1;
-  /** An "acked" stream's sent states, by tick, oldest first. */
-  private readonly sentStates = new Map<number, MatchState>();
+  /** An "acked" stream's sent states, by tick, oldest first, with when each went (`clock`). */
+  private readonly sentStates = new Map<number, { state: MatchState; at: number }>();
   /** The newest snapshot the recipient has applied, -1 for none (or none it can still build on). */
   private ackedTick = -1;
   /** A snapshot fell due while the link was busy: the next tick it is clear sends one. */
   private snapshotOwed = false;
   /** Ticks so far that held back a snapshot due (NetMeter.ts). */
   heldTicks = 0;
+  /** How many milliseconds each recent confirmation came after the snapshot it confirms, oldest first (ACK_LAG_WINDOW). */
+  private readonly ackLags: number[] = [];
+  /** Snapshots held back because the link was backed up (`backedUp`), so far. */
+  backedUpTicks = 0;
 
-  constructor(private readonly matchId: number, private readonly baseline: SnapshotBaseline = "sent") {}
+  /** `clock`: milliseconds, for how long confirmations take (`backedUp`); the server gives a monotonic one. */
+  constructor(
+    private readonly matchId: number,
+    private readonly baseline: SnapshotBaseline = "sent",
+    private readonly clock: () => number = Date.now,
+  ) {}
 
   /** The recipient cannot apply our deltas (it asked with `resync`): the next one is full. */
   requestFull(): void {
@@ -205,11 +228,35 @@ export class SnapshotStream {
   }
 
   /**
+   * An "acked" stream's link is backed up: the oldest snapshot not yet confirmed has waited longer than confirmations
+   * take on this link (the quickest lately) and ACK_SLACK_MS more. Snapshots then queue somewhere on the way, out of
+   * the sender's sight (SCTP keeps its own queue below the data channel's `bufferedAmount`), and each one sent would
+   * reach the player later than the last and grow the next delta: so the stream sends fewer until the confirmations
+   * catch up (ADR 0064).
+   */
+  backedUp(): boolean {
+    if (this.baseline !== "acked" || this.ackLags.length === 0) return false;
+    for (const [t, sent] of this.sentStates) {
+      if (t > this.ackedTick) return this.clock() - sent.at > Math.min(...this.ackLags) + ACK_SLACK_MS;
+    }
+    return false;
+  }
+
+  /**
    * An "acked" stream: the recipient has applied the snapshot of `tick`. Later deltas build on it, and the events up to
    * it are not sent again. One this stream did not send, or older than the last, is ignored.
    */
   ack(tick: number): void {
-    if (this.baseline !== "acked" || !Number.isSafeInteger(tick) || tick <= this.ackedTick || !this.sentStates.has(tick)) return;
+    if (this.baseline !== "acked" || !Number.isSafeInteger(tick) || tick <= this.ackedTick) return;
+    const sent = this.sentStates.get(tick);
+    if (!sent) return;
+    this.ackLags.push(this.clock() - sent.at);
+    if (this.ackLags.length > ACK_LAG_WINDOW) this.ackLags.shift();
+    this.confirm(tick);
+  }
+
+  /** The recipient has the snapshot of `tick`: later deltas build on it, the events up to it are not sent again. */
+  private confirm(tick: number): void {
     this.ackedTick = tick;
     for (const t of this.sentStates.keys()) {
       if (t >= tick) break;
@@ -254,8 +301,12 @@ export class SnapshotStream {
     if (this.lastSentTick === state.tick && !this.snapshotOwed && !unsentEvents) return null;
     const shouldSnap = this.snapshotOwed ||
       state.tick % NET_SNAPSHOT_EVERY_TICKS === 0 || events.some((e) => CRITICAL_EVENTS.has(e.t));
+    // A backed-up link (`backedUp`) still gets a snapshot now and then: one may be all that reaches the player, and its
+    // confirmation is what ends the wait.
+    const paced = shouldSnap && canSend && this.backedUp() && state.tick - this.lastSentTick < BACKED_UP_EVERY_TICKS;
+    if (paced) this.backedUpTicks++;
     // A final full state has its own reliable path. A busy fast channel must not hold it past the match's lifetime.
-    this.snapshotOwed = shouldSnap && !canSend && state.phase !== "matchEnd";
+    this.snapshotOwed = shouldSnap && (!canSend || paced) && state.phase !== "matchEnd";
     if (this.snapshotOwed) this.heldTicks++;
     if (!shouldSnap || this.snapshotOwed) return null;
     return this.baseline === "acked" ? this.ackedSnapshot(state, inputAcks, sent) : this.sentSnapshot(state, inputAcks, sent);
@@ -277,7 +328,7 @@ export class SnapshotStream {
   }
 
   private ackedSnapshot(state: MatchState, inputAcks: GameSnapshot["inputAcks"], sent: () => MatchState): GameSnapshot {
-    const base = this.ackedTick >= 0 ? this.sentStates.get(this.ackedTick) : undefined;
+    const base = this.ackedTick >= 0 ? this.sentStates.get(this.ackedTick)?.state : undefined;
     const snapshot: GameSnapshot = {
       matchId: this.matchId,
       tick: state.tick,
@@ -287,12 +338,12 @@ export class SnapshotStream {
       events: this.pendingEvents.map((e) => e.event),
       eventTicks: this.pendingEvents.map((e) => e.tick),
     };
-    this.sentStates.set(state.tick, sent());
+    this.sentStates.set(state.tick, { state: sent(), at: this.clock() });
     while (this.sentStates.size > ACKED_HISTORY) this.sentStates.delete(this.sentStates.keys().next().value!);
     this.lastSentTick = state.tick;
     // The final snapshot goes over the reliable path (isFinalSnapshot): the recipient will have it, and the match is
     // frozen, so nothing after it builds on anything.
-    if (isFinalSnapshot(snapshot)) this.ack(state.tick);
+    if (isFinalSnapshot(snapshot)) this.confirm(state.tick);
     return snapshot;
   }
 }
