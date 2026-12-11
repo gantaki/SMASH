@@ -114,6 +114,7 @@ metrics.add(new Collected("smash_matches_finished_total", "Matches over: played 
 metrics.add(new Collected("smash_ticks_total", "Simulation ticks run", () => game.totals().ticks, "counter"));
 metrics.add(new Collected("smash_dropped_ticks_total", "Ticks of time dropped because the server fell behind", () => game.totals().droppedTicks, "counter"));
 metrics.add(new Collected("smash_input_starved_ticks_total", "Ticks run without a fresh command from a player: late or lost packets, or a client sending none (a hidden tab)", () => game.totals().inputStarved, "counter"));
+metrics.add(new Collected("smash_snapshot_paced_ticks_total", "Ticks a snapshot due was held back because the player's link was backed up: its confirmations lagged (ADR 0064)", () => game.totals().pacedTicks, "counter"));
 metrics.add(new Collected("smash_snapshots_total", "Snapshots sent, by path", () => byPath(game.totals().traffic.snapshots), "counter"));
 metrics.add(new Collected("smash_snapshot_bytes_total", "Bytes of snapshots sent, by path", () => byPath(game.totals().traffic.snapshotBytes), "counter"));
 metrics.add(new Collected("smash_input_packets_total", "Packets of commands received, by path", () => byPath(game.totals().traffic.inputPackets), "counter"));

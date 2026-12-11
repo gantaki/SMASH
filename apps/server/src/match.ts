@@ -101,6 +101,16 @@ export class ServerMatch {
     return n;
   }
 
+  /** `pacedTicks` of the streams replaced when a player came back on a new connection. */
+  private pacedBefore = 0;
+
+  /** Ticks a snapshot due was held back because its player's link was backed up (ADR 0064), all players together. */
+  get pacedTicks(): number {
+    let n = this.pacedBefore;
+    for (const seat of this.seats.values()) n += seat.stream.backedUpTicks;
+    return n;
+  }
+
   /** The fight is paused for a player who is not there. */
   get isHeld(): boolean {
     return this.held;
@@ -160,6 +170,7 @@ export class ServerMatch {
     const seat = this.seats.get(playerId);
     if (!seat) return true;
     seat.link = link;
+    this.pacedBefore += seat.stream.backedUpTicks;
     seat.stream = new SnapshotStream(this.config.matchId, "acked");
     seat.stream.requestFull();
     if (matchId === this.config.matchId) {

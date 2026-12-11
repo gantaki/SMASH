@@ -217,7 +217,7 @@ export class GameServer {
     inputPackets: { udp: 0, tcp: 0 },
   };
   /** Totals of the matches that are over; the running ones are added when asked (stats). */
-  private readonly finished = { played: 0, abandoned: 0, ticks: 0, droppedTicks: 0, inputStarved: 0 };
+  private readonly finished = { played: 0, abandoned: 0, ticks: 0, droppedTicks: 0, inputStarved: 0, pacedTicks: 0 };
   private matchesStarted = 0;
   /** Players looking at the room list (`browse`). */
   private readonly browsers = new Set<PlayerId>();
@@ -278,6 +278,7 @@ export class GameServer {
       t.ticks += m.ticks;
       t.droppedTicks += m.droppedTicks;
       t.inputStarved += m.inputStarved;
+      t.pacedTicks += m.pacedTicks;
     }
     return t;
   }
@@ -594,6 +595,7 @@ export class GameServer {
       this.finished.ticks += match.ticks;
       this.finished.droppedTicks += match.droppedTicks;
       this.finished.inputStarved += match.inputStarved;
+      this.finished.pacedTicks += match.pacedTicks;
       room.endMatch(match.decided);
       this.broadcast(room);
       this.opts.onMatchesChanged?.(this.matches.size);

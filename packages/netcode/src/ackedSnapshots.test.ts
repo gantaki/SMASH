@@ -227,3 +227,107 @@ describe("snapshots that may be lost or come out of order (ADR 0063)", () => {
     expect(mine.z).toBeCloseTo(server.z, 3);
   });
 });
+
+describe("a link that backs up (ADR 0064)", () => {
+  /**
+   * A server stream whose snapshots each come back confirmed `lag` ticks after they were sent, except those `lost`
+   * says are lost and while `stalled` says the confirmations are held up. Returns the ticks a snapshot went on.
+   */
+  function confirmations(ticks: number, lag: number, lost: (tick: number) => boolean, stalled: (t: number) => boolean) {
+    const host = new MatchHost(CFG);
+    const stream = new SnapshotStream(CFG.matchId, "acked");
+    const sentAt: number[] = [];
+    const pending: { at: number; tick: number }[] = [];
+    for (let t = 0; t < ticks; t++) {
+      if (!stalled(t)) {
+        // Confirmations held up during a stall all come in once it ends, the newest last (as the player's packets would).
+        while (pending.length && pending[0]!.at <= t) stream.ack(pending.shift()!.tick);
+      }
+      const events = host.step();
+      const snap = stream.afterTick(host.state, events, host.acks());
+      if (!snap || isFinalSnapshot(snap)) continue;
+      sentAt.push(snap.tick);
+      if (!lost(snap.tick)) pending.push({ at: t + lag, tick: snap.tick });
+    }
+    return { stream, sentAt };
+  }
+  const gaps = (ticks: number[]) => ticks.slice(1).map((t, i) => t - ticks[i]!);
+
+  it("sends every snapshot on a link whose confirmations keep pace, at any round trip", () => {
+    for (const lag of [4, 15, 30]) {
+      const { stream, sentAt } = confirmations(600, lag, () => false, () => false);
+      expect(stream.backedUpTicks).toBe(0);
+      expect(Math.max(...gaps(sentAt.filter((t) => t > 60)))).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it("is not tripped by a lost snapshot, nor by three in a row: the next one's confirmation stands for them", () => {
+    const { stream } = confirmations(600, 8, (tick) => tick % 60 < 9, () => false);
+    expect(stream.backedUpTicks).toBe(0);
+  });
+
+  it("sends one snapshot in twelve ticks while confirmations lag, and every one again once they catch up", () => {
+    // Confirmations take 8 ticks, then none come for a second: the link is backed up from 8 + 9 ticks after the last
+    // confirmed snapshot was sent, and the stream sends a snapshot every 12 ticks until the confirmations come back.
+    const stalled = (t: number) => t >= 300 && t < 360;
+    const { stream, sentAt } = confirmations(600, 8, () => false, stalled);
+    expect(stream.backedUpTicks).toBeGreaterThan(0);
+    const during = sentAt.filter((t) => t > 320 && t < 360);
+    expect(Math.min(...gaps(during))).toBeGreaterThanOrEqual(12);
+    expect(during.length).toBeGreaterThan(0);
+    const after = sentAt.filter((t) => t > 400);
+    expect(Math.max(...gaps(after))).toBeLessThanOrEqual(3);
+  });
+
+  it("never paces a P2P host's reliable stream", () => {
+    const host = new MatchHost(CFG);
+    const stream = new SnapshotStream(CFG.matchId, "sent");
+    for (let t = 0; t < 300; t++) stream.afterTick(host.state, host.step(), host.acks());
+    expect(stream.backedUp(host.state.tick)).toBe(false);
+    expect(stream.backedUpTicks).toBe(0);
+  });
+
+  it("still delivers every event once while it paces: they ride until a confirmed snapshot carries them", () => {
+    // The lossy match of the first block, its confirmations held up for a second now and then.
+    const { hostEvents, guestEvents } = playLossyStalled(2400);
+    expect(hostEvents.length).toBeGreaterThan(50);
+    expect(guestEvents).toEqual(JSON.parse(snapshotJson(hostEvents)));
+  });
+});
+
+/** As `playLossy`, but every third second the player's packets are lost for a second: its confirmations stall. */
+function playLossyStalled(ticks: number) {
+  const rng = createRng(7).next;
+  const host = new MatchHost(CFG);
+  const stream = new SnapshotStream(CFG.matchId, "acked");
+  const guest = new GuestSession(CFG, GUEST);
+  const hostEvents: SimEvent[] = [];
+  const guestEvents: SimEvent[] = [];
+  const snaps: Flight<string>[] = [];
+  const packets: Flight<string>[] = [];
+  const recent: ReturnType<GuestSession["stepLocal"]>[] = [];
+  const take = (wire: string) => {
+    const res = guest.applySnapshot(JSON.parse(wire) as GameSnapshot);
+    if (res) guestEvents.push(...res.events);
+  };
+  const serve = (wire: string) => {
+    const packet = unpackInputs(JSON.parse(wire))!;
+    for (const input of packet.inputs) host.pushInput(GUEST, input);
+    if (packet.ack !== null) stream.ack(packet.ack);
+  };
+  for (let t = 0; t < ticks + 60; t++) {
+    deliver(packets, t, serve);
+    deliver(snaps, t, take);
+    recent.push(guest.stepLocal(t < ticks ? walk(t) : emptyInput()));
+    if (recent.length > 4) recent.shift();
+    const stall = t < ticks && t % 180 >= 120;
+    if (!stall) packets.push({ at: t + 4, payload: JSON.stringify(packInputs(recent, guest.ackTick)) });
+    const events = host.step();
+    hostEvents.push(...events);
+    const snap = stream.afterTick(host.state, events, host.acks());
+    if (!snap) continue;
+    if (t >= ticks || rng() >= 0.1) snaps.push({ at: t + 2 + Math.floor(rng() * 4), payload: snapshotJson(snap) });
+  }
+  expect(stream.backedUpTicks).toBeGreaterThan(0);
+  return { hostEvents, guestEvents };
+}
