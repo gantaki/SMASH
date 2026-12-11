@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { arenaTexture, hash } from "./arenaLook.ts";
 import { masonryBox } from "./ArenaWalls.ts";
 import { ivyClump, ivyCurtain, ivyDrape, ivyTuft } from "./Ivy.ts";
+import { dressedBlock, dressedMasonry } from "./kit/drawn.ts";
 import { toon } from "./toon.ts";
 
 const MASONRY_TINT = 0xf2ece2;
@@ -40,12 +41,13 @@ export function buildIvyWall(g: THREE.Group, width: number, depth: number, heigh
   const rnd = (i: number): number => hash(seed * 13.7 + i * 1.31);
 
   const stone = toon(MASONRY_TINT, arenaTexture("masonry", THREE.RepeatWrapping));
-  solid(new THREE.BoxGeometry(width + 0.3, FOOTING_HEIGHT, depth + 0.3), toon(FOOTING), FOOTING_HEIGHT / 2);
+  solid(masonryBox(width + 0.3, FOOTING_HEIGHT, depth + 0.3), dressedMasonry(FOOTING), FOOTING_HEIGHT / 2);
   solid(masonryBox(width, height, depth), stone, height / 2);
   // Coping stones of slightly different thickness: the lit top a cel drawing shows brightest, and a broken line
   // against the floor instead of a ruled one.
   const stones = Math.max(2, Math.round(width / COPING_LENGTH));
-  const coping = toon(COPING);
+  // Each coping stone carries the drawing of one dressed block, in the coping's tone.
+  const coping = dressedBlock(COPING);
   const length = (width + COPING_OVERHANG * 2) / stones;
   for (let i = 0; i < stones; i++) {
     const h = COPING_HEIGHT * (0.8 + rnd(40 + i) * 0.5);
@@ -55,16 +57,17 @@ export function buildIvyWall(g: THREE.Group, width: number, depth: number, heigh
 
   // Buttresses against both faces and a few stones standing proud of them: the wall has a shape of its own under
   // the drawing of its blocks, and throws the shadows of one.
-  const buttress = toon(BUTTRESS);
+  const buttress = dressedMasonry(BUTTRESS);
+  const proud = dressedBlock(BUTTRESS);
   for (const side of [1, -1]) {
     for (const along of [-0.3, 0.3]) {
-      const b = solid(new THREE.BoxGeometry(0.6, height * 0.72, BUTTRESS_DEPTH), buttress, (height * 0.72) / 2);
+      const b = solid(masonryBox(0.6, height * 0.72, BUTTRESS_DEPTH), buttress, (height * 0.72) / 2);
       b.position.set(along * width, (height * 0.72) / 2, side * (depth / 2 + BUTTRESS_DEPTH / 2));
       const cap = solid(new THREE.BoxGeometry(0.7, 0.12, BUTTRESS_DEPTH + 0.08), coping, height * 0.72 + 0.06);
       cap.position.set(along * width, height * 0.72 + 0.06, side * (depth / 2 + BUTTRESS_DEPTH / 2));
     }
     for (let i = 0; i < 5; i++) {
-      const block = solid(new THREE.BoxGeometry(0.5 + rnd(60 + i) * 0.4, 0.34, 0.07), buttress, 0);
+      const block = solid(new THREE.BoxGeometry(0.5 + rnd(60 + i) * 0.4, 0.34, 0.07), proud, 0);
       block.position.set((rnd(70 + i + side) - 0.5) * (width - 1), 0.6 + rnd(80 + i) * (height - 1.4), side * (depth / 2 + 0.035));
     }
   }

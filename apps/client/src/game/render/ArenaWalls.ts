@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { arenaTexture, hash } from "./arenaLook.ts";
 import { G, basic } from "./gfx.ts";
+import { IRON_PLATE_MEAN, underDrawing } from "./kit/drawn.ts";
 import { toon } from "./toon.ts";
 
 /** A wall's drawing covers this many meters each way: five courses of blocks, each a little under half a meter. */
@@ -34,8 +35,8 @@ function solid(g: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.M
 }
 
 const IRON = 0x3d3735;
-/** The cap is worn steel, lighter than the floor: a dark top on a floor reads as a hole (ART_STYLE §8). */
-const STEEL = 0x96918f;
+/** The cap is worn steel plate (its drawing as drawn), lighter than the floor: a dark top on a floor reads as a hole (ART_STYLE §8). */
+const STEEL_TILE = 2.4;
 const TOOTH = 0x5a5352;
 const EMBER = 0xff7a2b;
 /** A tooth is this wide at its foot and this tall; one stands about every this many meters. */
@@ -44,11 +45,12 @@ const TOOTH_STEP = 0.72;
 
 /** Builds an anvil wall into `g` and returns the material of its stone. */
 export function buildAnvilWall(g: THREE.Group, width: number, depth: number, height: number): THREE.MeshToonMaterial {
-  const iron = toon(IRON);
+  // The footing is riveted iron (its drawing tinted to the iron's tone), laid in meters like the stone over it.
+  const iron = toon(underDrawing(IRON, IRON_PLATE_MEAN), arenaTexture("iron-plate", THREE.RepeatWrapping));
   const stone = toon(0xffffff, arenaTexture("basalt", THREE.RepeatWrapping));
-  solid(g, new THREE.BoxGeometry(width + 0.34, 0.3, depth + 0.34), iron, 0.15);
+  solid(g, masonryBox(width + 0.34, 0.3, depth + 0.34), iron, 0.15);
   solid(g, masonryBox(width, height, depth), stone, height / 2);
-  solid(g, new THREE.BoxGeometry(width + 0.24, 0.18, depth + 0.26), toon(STEEL), height + 0.09);
+  solid(g, masonryBox(width + 0.24, 0.18, depth + 0.26, STEEL_TILE), toon(0xffffff, arenaTexture("steel", THREE.RepeatWrapping)), height + 0.09);
   // Teeth along the cap: square pyramids, their edges to the wall's faces.
   const count = Math.max(3, Math.round(width / TOOTH_STEP));
   const teeth = new THREE.InstancedMesh(new THREE.ConeGeometry(TOOTH_SIZE[0], TOOTH_SIZE[1], 4), toon(TOOTH), count);
@@ -73,7 +75,8 @@ export function buildAnvilWall(g: THREE.Group, width: number, depth: number, hei
   return stone;
 }
 
-const SNOW = 0xf2f6fa;
+/** The snow's drawing (drifts seen from above) covers this many meters each way. */
+const SNOW_TILE = 1.6;
 const ICICLE = 0xdff4ff;
 /** Ice takes a little light of its own, so a wall of it does not go grey in the shade. */
 const ICE_GLOW = 0x2f6fa8;
@@ -82,19 +85,19 @@ const ICICLE_STEP = 0.42;
 /** Builds an ice wall into `g` and returns the material of its ice. `seed` decides how its snow lies. */
 export function buildIceWall(g: THREE.Group, width: number, depth: number, height: number, seed: number): THREE.MeshToonMaterial {
   const rnd = (i: number): number => hash(seed * 9.1 + i * 1.7);
-  const snow = toon(SNOW);
+  const snow = toon(0xffffff, arenaTexture("snow", THREE.RepeatWrapping));
   const ice = toon(0xffffff, arenaTexture("ice-wall", THREE.RepeatWrapping));
   ice.emissive.set(ICE_GLOW);
   ice.emissiveIntensity = 0.22;
   // A bank of snow blown against its foot.
-  solid(g, new THREE.BoxGeometry(width + 0.5, 0.2, depth + 0.7), snow, 0.1);
+  solid(g, masonryBox(width + 0.5, 0.2, depth + 0.7, SNOW_TILE), snow, 0.1);
   solid(g, masonryBox(width, height, depth), ice, height / 2);
   // Snow on top, in slabs of uneven thickness.
   const slabs = Math.max(2, Math.round(width / 1.5));
   const length = (width + 0.2) / slabs;
   for (let i = 0; i < slabs; i++) {
     const h = 0.18 + rnd(i) * 0.16;
-    const slab = solid(g, new THREE.BoxGeometry(length - 0.02, h, depth + 0.22 + rnd(i + 20) * 0.1), snow, height + h / 2);
+    const slab = solid(g, masonryBox(length - 0.02, h, depth + 0.22 + rnd(i + 20) * 0.1, SNOW_TILE), snow, height + h / 2);
     slab.position.x = -width / 2 - 0.1 + (i + 0.5) * length;
   }
   // Icicles under the snow's edge on both faces, long and short.

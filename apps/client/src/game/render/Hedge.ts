@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { arenaTexture } from "./arenaLook.ts";
 import { masonryBox } from "./ArenaWalls.ts";
+import { dressedGrain, dressedMasonry } from "./kit/drawn.ts";
 import { toon } from "./toon.ts";
 
 /** From the floor to the hedge's clipped top: a head taller than a champion, a step lower than a wall. */
@@ -26,6 +27,8 @@ const LEAF_TILE = 2.6;
 const MASONRY_TINT = 0xf2ece2;
 const FOOTING = 0x6b655d;
 const COPING = 0x9a9387;
+/** The coping runs the planter's length in one piece: the stone's grain laid over it, this many meters to a repeat. */
+const COPING_TILE = 1.4;
 /**
  * The leaves: the sides a shade quieter than the drawing, as ivy is (darker and greyer than Krom's moss); the clipped
  * top lighter, the face a cel drawing shows brightest (a dark top on a light floor reads as a hole).
@@ -44,9 +47,9 @@ export function buildHedge(g: THREE.Group, width: number, depth: number): THREE.
   };
   const pw = width + PLANTER.out * 2;
   const pd = depth + PLANTER.out * 2;
-  solid(new THREE.BoxGeometry(pw + 0.16, 0.16, pd + 0.16), toon(FOOTING), 0.08);
+  solid(masonryBox(pw + 0.16, 0.16, pd + 0.16), dressedMasonry(FOOTING), 0.08);
   solid(masonryBox(pw, PLANTER.height, pd), toon(MASONRY_TINT, arenaTexture("masonry", THREE.RepeatWrapping)), PLANTER.height / 2);
-  solid(new THREE.BoxGeometry(pw + 0.1, PLANTER.coping, pd + 0.1), toon(COPING), PLANTER.height + PLANTER.coping / 2);
+  solid(masonryBox(pw + 0.1, PLANTER.coping, pd + 0.1, COPING_TILE), dressedGrain(COPING), PLANTER.height + PLANTER.coping / 2);
 
   const leaves = toon(0xffffff, arenaTexture("hedge", THREE.RepeatWrapping));
   leaves.vertexColors = true;
