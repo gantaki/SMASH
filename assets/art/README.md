@@ -242,6 +242,13 @@ Drawings an arena's look uses as textures (`apps/client/src/game/render/arenaLoo
 | `arena/ivy-clump.webp` | A mat of ivy seen from above, isolated (lies on a wall's coping; stood up, it hides a curtain's end) | 768×768, transparent |
 | `arena/hedge.webp` | The clipped face of a box hedge (the Stone Arena's hedges, `render/Hedge.ts`): small leaves in rounded tufts, repeats both ways | 512×512, opaque, WebP quality 86; a tile is 1.6 m |
 | `arena/fence-iron.webp` | One section of wrought-iron fence, rails running off both sides at the same heights (mirrored at each seam) | 512×512, transparent |
+| `arena/planks.webp` | Six horizontal boards with nails (a wooden barrier's face, a stall's counter), repeats both ways | 512×512, opaque, WebP quality 86; a tile is 1.3 m, the barrier's height |
+| `arena/timber.webp` | Dark timber grain running top to bottom (posts, beams, a brazier's pedestal), repeats up and down, mirrored across | 512×512, opaque; a tile is 1.1 m |
+| `arena/crate.webp` | One face of a crate: a frame of boards, a diagonal brace, planks behind, drawn whole to the edges | 512×512, opaque; laid once on each face of a crate |
+| `arena/stone-block.webp` | One dressed stone block, light neutral grey, bevelled edges, drawn whole to the edges (the rim's blocks and corner piers, a fence's plinth, a jump pad), tinted to each wall's stone | 512×512, opaque |
+| `arena/iron-plate.webp` | Riveted plates of blackened iron in offset rows (a spiked beam, the Forge's and the Press's pillar plinths and beams), repeats both ways | 512×512, opaque |
+| `arena/steel.webp` | Worn steel plates with riveted joints across (the cap of an anvil wall), repeats both ways | 512×512, opaque; a tile is 2.4 m |
+| `arena/snow.webp` | Packed snow from above, soft drifts outlined in pale blue-grey (snow on the Frost Gates' rim and on its ice walls), repeats both ways | 512×512, opaque; a tile is 1.6 m on a wall |
 
 Generated with `/v1/images/generations` (`gpt-image-2.6-sunburst`, quality `high`, `background: transparent` for the
 cutouts), no reference image: the look is held by a texture style line used in every prompt:
@@ -269,6 +276,19 @@ then the subject. What each subject has to say, or the result cannot be used:
   Gates' floor: "pale blue-white ice … #d3e8f3, #bddbed and #a8cee6 … Under the ice, very faint, the concentric rings
   and radial joints of an old stone paving show through", "Light, cold and calm: nothing dark, nothing saturated".
 - **Big shapes**: "big readable leaves, not tiny noise", "bars are thick and readable, not hair-thin".
+- **Wood, iron, a block, snow** (December 2026; two takes each, the one that repeats cleaner kept): the boards "Horizontal
+  planks stacked edge to edge, exactly six planks from the top of the image to the bottom … the top edge of the image
+  and the bottom edge of the image fall exactly on such a gap, so the picture repeats seamlessly top to bottom";
+  timber "strong wood grain lines running straight from the top edge to the bottom edge … No boards, no gaps, no
+  nails, no edges of the post"; the crate and the block "the front face of ONE wooden crate / dressed stone block …
+  fills the whole image edge to edge, a square", the crate "a thick frame of four boards runs along all four edges of
+  the image … one diagonal brace board from the bottom-left corner to the top-right corner", the block "light neutral
+  grey stone, almost no colour (#bdb9b3, #aeaaa4, #a09b95)" so one drawing is tinted to every wall's stone; iron
+  "blackened iron (#4f4744, #433c3a, #5c5452) … rust (#6e4d3a)", steel "worn light steel grey (#a19c99, #938e8b,
+  #b0aba7) … butt joints running straight from the top edge to the bottom edge"; snow "snow white (#f4f8fb), pale cold
+  blue-grey shade (#d9e4ee, #c3d3e2), ink lines #8aa0b6, nothing darker". Wood colours "weathered warm brown
+  (#8f6e4f, #7d5f43, #9c7c5b)"; the model draws them more orange than asked, so the boards, the timber and the crate
+  are taken to 72% of their colour when saved (luminance kept).
 - **A house front** (through `/v1/images/edits`, the chosen mockup of the arena as the reference "ONLY for the look of
   its houses, roofs, stone and cobbles"): "the front wall of ONE old half-timbered town house, drawn straight on …
   No roof, no sky, no ground, no neighbours: the wall alone fills the whole image edge to edge, a plain rectangle. Two

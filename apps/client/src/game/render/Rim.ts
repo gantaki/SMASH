@@ -6,7 +6,9 @@ import * as THREE from "three";
 import { arenaTexture, hash } from "./arenaLook.ts";
 import { FLOOR_DEPTH, glowTexture } from "./Floor.ts";
 import { ivyClump, ivyDrape, ivyTuft } from "./Ivy.ts";
+import { masonryBox } from "./ArenaWalls.ts";
 import { G, TAU } from "./gfx.ts";
+import { MASONRY_MEAN, STONE_BLOCK_MEAN, underDrawing } from "./Timber.ts";
 import { weld } from "./kit/StaticSet.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 
@@ -65,16 +67,17 @@ export function buildFence(radius: number, ivy: boolean): THREE.Group {
   // The plinth stands on a foundation that hangs on the side of the slab, like the ring of blocks it replaces.
   const plinthR = radius + PLINTH_DEPTH / 2;
   const blockWidth = (TAU * (plinthR + PLINTH_DEPTH / 2)) / PLINTH_BLOCKS;
-  ring(G.box, toon(PLINTH), PLINTH_BLOCKS, (i) => ({ a: ((i + 0.5) / PLINTH_BLOCKS) * TAU, r: plinthR, y: (PLINTH_HEIGHT - FLOOR_DEPTH) / 2, sx: blockWidth * 1.01, sy: PLINTH_HEIGHT + FLOOR_DEPTH, sz: PLINTH_DEPTH }));
+  // Each plinth block carries the drawing of one dressed block; the piers are the garden walls' masonry, laid in meters.
+  ring(G.box, toon(underDrawing(PLINTH, STONE_BLOCK_MEAN), arenaTexture("stone-block")), PLINTH_BLOCKS, (i) => ({ a: ((i + 0.5) / PLINTH_BLOCKS) * TAU, r: plinthR, y: (PLINTH_HEIGHT - FLOOR_DEPTH) / 2, sx: blockWidth * 1.01, sy: PLINTH_HEIGHT + FLOOR_DEPTH, sz: PLINTH_DEPTH }));
   ring(G.box, toon(PLINTH_COPING), PLINTH_BLOCKS, (i) => ({ a: ((i + 0.5) / PLINTH_BLOCKS) * TAU, r: plinthR, y: PLINTH_HEIGHT + 0.05, sx: blockWidth * 1.01, sy: 0.1, sz: PLINTH_DEPTH + 0.1 }));
 
   // Piers, their inner face flush with the wall's.
   const pierR = radius + PIER_WIDTH / 2;
   const pierAngle = (i: number): number => (i / SECTIONS) * TAU;
-  const pier = toon(PIER);
+  const pier = toon(underDrawing(PIER, MASONRY_MEAN), arenaTexture("masonry", THREE.RepeatWrapping));
   const cap = toon(PIER_CAP);
-  ring(G.box, pier, SECTIONS, (i) => ({ a: pierAngle(i), r: pierR, y: (PIER_HEIGHT - FLOOR_DEPTH) / 2, sx: PIER_WIDTH, sy: PIER_HEIGHT + FLOOR_DEPTH, sz: PIER_WIDTH }));
-  ring(G.box, pier, SECTIONS, (i) => ({ a: pierAngle(i), r: pierR, y: 0.16, sx: PIER_WIDTH + 0.16, sy: 0.32, sz: PIER_WIDTH + 0.16 }));
+  ring(masonryBox(PIER_WIDTH, PIER_HEIGHT + FLOOR_DEPTH, PIER_WIDTH), pier, SECTIONS, (i) => ({ a: pierAngle(i), r: pierR, y: (PIER_HEIGHT - FLOOR_DEPTH) / 2, sx: 1, sy: 1, sz: 1 }));
+  ring(masonryBox(PIER_WIDTH + 0.16, 0.32, PIER_WIDTH + 0.16), pier, SECTIONS, (i) => ({ a: pierAngle(i), r: pierR, y: 0.16, sx: 1, sy: 1, sz: 1 }));
   ring(G.box, cap, SECTIONS, (i) => ({ a: pierAngle(i), r: pierR, y: PIER_HEIGHT + 0.07, sx: PIER_WIDTH + 0.2, sy: 0.14, sz: PIER_WIDTH + 0.2 }));
   const capTop = PIER_HEIGHT + 0.14;
   // A pyramid on the plain piers, a lantern on the others.

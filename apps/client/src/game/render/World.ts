@@ -5,12 +5,13 @@ import * as THREE from "three";
 import { gltfLoader } from "./gltf.ts";
 import { abilityById, arena, rules, type ArenaShape } from "@smash/content";
 import { arenaOutline, surfaceAt, wallReach, type MatchState, type Obstacle } from "@smash/sim";
-import { hash, lookOf, type Ambience, type ArenaLook } from "./arenaLook.ts";
+import { arenaTexture, hash, lookOf, type Ambience, type ArenaLook } from "./arenaLook.ts";
 import { FLOOR_DEPTH, Floor, type Ground } from "./Floor.ts";
 import { roofSlopes } from "./kit/lowpoly.ts";
 import { weld } from "./kit/StaticSet.ts";
 import { QuayScene, awningStripes } from "./sets/Quay.ts";
-import { buildAnvilWall, buildIceWall } from "./ArenaWalls.ts";
+import { MASONRY_TILE, buildAnvilWall, buildIceWall, masonryBox } from "./ArenaWalls.ts";
+import { IRON_PLATE_MEAN, crateFaces, cylinderInMetres, planks, planksBox, timber, timberBox, underDrawing } from "./Timber.ts";
 import { buildGardenColumn } from "./GardenColumn.ts";
 import { buildIvyWall } from "./IvyWall.ts";
 import { buildHedge } from "./Hedge.ts";
@@ -60,7 +61,8 @@ interface ObstacleView {
 // The arena's palette (docs/ART_STYLE.md §8): quiet, greyed stone and wood, so the champions' colours carry the scene.
 const WOOD_FRESH = new THREE.Color(0xffffff);
 const WOOD_WORN = new THREE.Color(0x5a4232);
-const STONE_FRESH = new THREE.Color(0xa08872);
+/** A pillar's stone and trim where the look names none: the walls' masonry warmed to sandstone, dark timber. */
+const PILLAR_MASONRY = 0xf6e2cc;
 /**
  * Krom's raised walls: his stone texture (strata, a few cracks, moss at the foot) on plain blocks, a hint of his green
  * in the tint, the cracks glowing in the ability's colour. The tint darkens as the wall loses health.
@@ -70,12 +72,12 @@ const WALL_WORN = new THREE.Color(0x6a6a58);
 /** The glow in a raised wall's cracks while it stands, the flare as it comes up, and how fast that flare dies (1/s). */
 const WALL_GLOW = { rest: 0.22, flare: 1.5, decay: 5 };
 const WALL_HEIGHT = 1.7;
-const SPIKES_FRESH = new THREE.Color(0x6a6d72);
+/** The spiked beam: riveted iron (iron-plate), lifted toward the grey it was drawn flat in, so it reads on a dark floor. */
+const SPIKES_FRESH = underDrawing(0x6a6d72, IRON_PLATE_MEAN);
 const CONCRETE_FRESH = new THREE.Color(0x8c8780);
 const CONCRETE_TRIM = 0x5a5650;
 const CONCRETE_CAP = 0x9b968d;
-/** Posts, beams, plinths and the braziers' pedestals; the braziers' bowls. */
-const DARK_WOOD = 0x5c4636;
+/** The braziers' bowls. */
 const IRON = 0x3a302a;
 const PEDESTAL = 0x9c8a72;
 const PEDESTAL_RIM = 0x6e5c4a;
@@ -202,27 +204,6 @@ function abyssFloorTexture(tones: Ambience["abyssFloor"]): THREE.CanvasTexture {
   });
 }
 
-function planks(g: CanvasRenderingContext2D, w: number, h: number, n: number, base: string): void {
-  g.fillStyle = base;
-  g.fillRect(0, 0, w, h);
-  for (let i = 0; i < n; i++) {
-    const x = (i * w) / n;
-    g.fillStyle = `rgba(${i % 2 ? 40 : 255},${i % 2 ? 22 : 220},${i % 2 ? 8 : 170},${rand(0.04, 0.1)})`;
-    g.fillRect(x, 0, w / n, h);
-    g.strokeStyle = "rgba(60,32,12,.25)";
-    g.lineWidth = 1;
-    for (let k = 0; k < 5; k++) {
-      g.beginPath();
-      const gx = x + rand(3, w / n - 3);
-      g.moveTo(gx, 0);
-      g.bezierCurveTo(gx + rand(-4, 4), h * 0.3, gx + rand(-4, 4), h * 0.7, gx + rand(-3, 3), h);
-      g.stroke();
-    }
-    g.fillStyle = "rgba(40,20,6,.85)";
-    g.fillRect(x, 0, 2, h);
-  }
-}
-
 /** Metres inside the void's drawn edge at which what it cannot eat (not toon) is hidden, and a fire goes out. */
 const VOID_HIDE = 0.45;
 
@@ -233,14 +214,13 @@ export class World {
   private readonly lab: LabView;
   private readonly fires: Fire[] = [];
   private readonly obstacles = new Map<number, ObstacleView>();
-  private readonly dark = keep(toon(DARK_WOOD));
+  /** Posts, beams and the braziers' pedestals: dark timber (Timber.ts). */
+  private readonly dark = keep(timber());
   private readonly metal = keep(toon(IRON));
   /** A brazier's coals: lit in the constructor to the colour of this arena's fire. */
   private readonly coalMat = keep(basic(0xff6a1c));
   /** The arena's outline (ART_STYLE §8). */
   private readonly ink = keep(inkMaterial(ENV_INK));
-  private woodTex!: THREE.CanvasTexture;
-  private crateTex!: THREE.CanvasTexture;
   private awningTex: THREE.CanvasTexture | null = null;
   /** How this arena dresses what stands in it (arenaLook.ts). */
   private readonly look: ArenaLook;
@@ -292,29 +272,6 @@ export class World {
     if (!scene) this.surround(shape, R, air);
 
     const { dark, metal, coalMat, ink } = this;
-    this.woodTex = canvasTexture(256, 128, (g, w, h) => {
-      planks(g, w, h, 6, "#86603e");
-      g.fillStyle = "#3b2a1c";
-      for (const y of [h * 0.22, h * 0.78]) {
-        for (let i = 0; i < 6; i++) {
-          g.beginPath();
-          g.arc(((i + 0.5) * w) / 6, y, 2.5, 0, TAU);
-          g.fill();
-        }
-      }
-    });
-    this.crateTex = canvasTexture(128, 128, (g, w, h) => {
-      planks(g, w, h, 4, "#94693f");
-      g.strokeStyle = "#4a3020";
-      g.lineWidth = 12;
-      g.strokeRect(6, 6, w - 12, h - 12);
-      g.lineWidth = 10;
-      g.beginPath();
-      g.moveTo(10, h - 10);
-      g.lineTo(w - 10, 10);
-      g.stroke();
-    });
-
     for (const o of state.obstacles) this.addObstacle(o);
     this.ready = loadBarrel().then(() => this.barrelsArrived());
 
@@ -424,7 +381,7 @@ export class World {
       const x = Math.cos(a) * (R + CHASM + 1.2);
       const z = Math.sin(a) * (R + CHASM + 1.2);
       const y = 1.4;
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 2.4, 12), dark);
+      const ped = new THREE.Mesh(cylinderInMetres(new THREE.CylinderGeometry(0.5, 0.65, 2.4, 12), 1.1), dark);
       ped.position.set(x, y + 1.2, z);
       ped.castShadow = true;
       add(ped);
@@ -463,13 +420,15 @@ export class World {
       view.mat = buildGardenColumn(g, o.radius, hash(o.x * 1.7 + o.z * 3.1) * 100);
     } else if (o.kind === "stone") {
       const k = o.radius / 1.3;
-      const stone = toon(this.look.pillar?.stone ?? STONE_FRESH);
-      // Its plinth and beam: dark wood, or whatever the look builds them of.
-      const trim = this.look.pillar ? toon(this.look.pillar.trim) : dark;
+      // Its shaft: the look's walls' stone (basalt bound in iron where it names a pillar), laid in meters; its plinth
+      // and beam riveted iron, or dark timber.
+      const pillar = this.look.pillar;
+      const stone = pillar ? toon(0xffffff, arenaTexture("basalt", THREE.RepeatWrapping)) : toon(PILLAR_MASONRY, arenaTexture("masonry", THREE.RepeatWrapping));
+      const trim = pillar ? toon(underDrawing(pillar.trim, IRON_PLATE_MEAN), arenaTexture("iron-plate", THREE.RepeatWrapping)) : dark;
       view.mat = stone;
-      part(new THREE.CylinderGeometry(1.65 * k, 1.75 * k, 0.45, 20), trim, 0.22);
-      part(new THREE.CylinderGeometry(1.2 * k, 1.3 * k, 2.2, 20), stone, 1.55);
-      part(new THREE.BoxGeometry(2.8 * k, 0.4, 2.8 * k), trim, 2.85);
+      part(cylinderInMetres(new THREE.CylinderGeometry(1.65 * k, 1.75 * k, 0.45, 20), MASONRY_TILE), trim, 0.22);
+      part(cylinderInMetres(new THREE.CylinderGeometry(1.2 * k, 1.3 * k, 2.2, 20), MASONRY_TILE), stone, 1.55);
+      part(pillar ? masonryBox(2.8 * k, 0.4, 2.8 * k) : timberBox(2.8 * k, 0.4, 2.8 * k, "x"), trim, 2.85);
       part(new THREE.CylinderGeometry(0.75 * k, 0.45 * k, 0.45, 14), metal, 3.27);
       const coal = new THREE.Mesh(G.circle, coalMat);
       coal.scale.setScalar(0.66 * k);
@@ -481,12 +440,11 @@ export class World {
       // the stall is chopped down: from above it is most of what shows.
       const w = o.halfWidth * 2;
       const d = o.halfDepth * 2;
-      const counter = part(G.box, toon(0xffffff, this.woodTex), 0.5);
-      counter.scale.set(w, 1.0, d);
+      part(planksBox(w, 1.0, d), planks(), 0.5);
+      const postGeometry = timberBox(0.14, STALL_EAVES, 0.14, "y");
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-          const post = part(G.box, dark, STALL_EAVES / 2);
-          post.scale.set(0.14, STALL_EAVES, 0.14);
+          const post = part(postGeometry, dark, STALL_EAVES / 2);
           post.position.set(sx * (w / 2 - 0.07), STALL_EAVES / 2, sz * (STALL_DEPTH / 2 - 0.12));
         }
       }
@@ -497,16 +455,15 @@ export class World {
       g.rotation.y = -o.rot;
       view.mat = awning;
     } else if (o.kind === "wood") {
-      const mat = toon(0xffffff, this.woodTex);
-      const wall = part(G.box, mat, 0.65);
-      wall.scale.set(o.halfWidth * 2, 1.3, o.halfDepth * 2);
+      // Boards between two posts, a beam across their middle. The boards are what darkens as it is chopped down.
+      const mat = planks();
+      part(planksBox(o.halfWidth * 2, 1.3, o.halfDepth * 2), mat, 0.65);
+      const postGeometry = timberBox(0.32, 1.55, o.halfDepth * 2 + 0.16, "y");
       for (const sx of [-1, 1]) {
-        const post = part(G.box, dark, 0.78);
-        post.scale.set(0.32, 1.55, o.halfDepth * 2 + 0.16);
+        const post = part(postGeometry, dark, 0.78);
         post.position.x = sx * (o.halfWidth - 0.1);
       }
-      const beam = part(G.box, dark, 1.0);
-      beam.scale.set(o.halfWidth * 2, 0.16, o.halfDepth * 2 + 0.08);
+      part(timberBox(o.halfWidth * 2, 0.16, o.halfDepth * 2 + 0.08, "x"), dark, 1.0);
       g.rotation.y = -o.rot;
       view.mat = mat;
     } else if (o.kind === "concrete" && this.look.walls !== "slab") {
@@ -583,9 +540,8 @@ export class World {
       view.mat = band;
     } else if (o.kind === "spikes") {
       // A low iron-bound beam with spikes along both long faces.
-      const mat = toon(SPIKES_FRESH.getHex());
-      const beam = part(G.box, mat, 0.4);
-      beam.scale.set(o.halfWidth * 2, 0.8, o.halfDepth * 2);
+      const mat = toon(SPIKES_FRESH, arenaTexture("iron-plate", THREE.RepeatWrapping));
+      part(masonryBox(o.halfWidth * 2, 0.8, o.halfDepth * 2), mat, 0.4);
       const spike = toon(0xd6d9de);
       const cone = new THREE.ConeGeometry(0.12, 0.55, 8);
       const n = Math.max(2, Math.round(o.halfWidth * 2.4));
@@ -619,7 +575,8 @@ export class World {
       }
       view.blast = this.blastMark();
     } else {
-      const mat = toon(0xffffff, this.crateTex);
+      // A crate: the drawing of one face whole on each of its sides.
+      const mat = crateFaces();
       const c = part(G.box, mat, 0.525);
       c.scale.set(o.radius * 1.6, 1.05, o.radius * 1.6);
       view.mat = mat;

@@ -8,13 +8,14 @@
 import * as THREE from "three";
 import { arena, playableChampions, rules, type ArenaShape, type SurfaceKind } from "@smash/content";
 import { arenaOf, arenaOutline, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
-import { arenaArtUrl, hash, lookOf, type ArenaArtId, type ArenaLook } from "./arenaLook.ts";
+import { arenaArtUrl, arenaTexture, hash, lookOf, type ArenaArtId, type ArenaLook } from "./arenaLook.ts";
 import { trackLoad } from "./loadTracker.ts";
 import { G, TAU, basic, canvasTexture, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 import { clockRadius, runeBand } from "./OrbClock.ts";
 import { weld } from "./kit/StaticSet.ts";
 import { buildFence } from "./Rim.ts";
+import { STONE_BLOCK_MEAN, underDrawing } from "./Timber.ts";
 
 /** How thick the slab is, and how far down the wall's foundation goes. */
 export const FLOOR_DEPTH = 1.1;
@@ -36,7 +37,6 @@ export const RIM_IRON = 0x3f3836;
 /** A wall's blocks are of two heights, turn about. */
 const RIM_HEIGHTS = [0.85, 1.25] as const;
 const RIM_FORGED_HEIGHTS = [0.95, 1.35] as const;
-const RIM_SNOW = 0xf2f6fa;
 /** A pier stands this tall on each corner of a dressed wall, under its brazier or its crystal. */
 const CORNER_PIER = 1.7;
 const BRAZIER_GLOW = 0xff8a3a;
@@ -759,7 +759,11 @@ export class Floor implements Ground {
     const heights = style === "forged" ? RIM_FORGED_HEIGHTS : RIM_HEIGHTS;
     const ink = inkMaterial(ENV_INK);
     const dressed = new THREE.Group();
-    const rim = new THREE.InstancedMesh(G.box, toon(stone), blocks.length);
+    // Every block carries the drawing of one dressed block on each face, tinted to the wall's stone.
+    const blockStone = toon(underDrawing(stone, STONE_BLOCK_MEAN), arenaTexture("stone-block"));
+    const rim = new THREE.InstancedMesh(G.box, blockStone, blocks.length);
+    // The snow on a frozen wall's blocks and corners: its drawing (drifts seen from above), once on each.
+    const snowMat = style === "frozen" ? toon(0xffffff, arenaTexture("snow", THREE.RepeatWrapping)) : null;
     rim.castShadow = rim.receiveShadow = true;
     blocks.forEach((p, i) => {
       const height = heights[i % 2]!;
@@ -788,7 +792,7 @@ export class Floor implements Ground {
       dressed.add(teeth);
     } else if (style === "frozen") {
       // Snow lying on every block.
-      const snow = new THREE.InstancedMesh(G.box, toon(RIM_SNOW), blocks.length);
+      const snow = new THREE.InstancedMesh(G.box, snowMat!, blocks.length);
       blocks.forEach((p, i) => {
         const thick = 0.14 + hash(i * 3.3) * 0.12;
         dummy.position.set(p.x, heights[i % 2]! + thick / 2, p.z);
@@ -820,7 +824,7 @@ export class Floor implements Ground {
         corner.add(mesh);
         return mesh;
       };
-      part(G.box, toon(stone), (CORNER_PIER - FLOOR_DEPTH) / 2, 1.5, CORNER_PIER + FLOOR_DEPTH, 1.5);
+      part(G.box, blockStone, (CORNER_PIER - FLOOR_DEPTH) / 2, 1.5, CORNER_PIER + FLOOR_DEPTH, 1.5);
       let lit = CORNER_PIER;
       if (style === "forged") {
         part(G.box, toon(RIM_IRON), CORNER_PIER + 0.08, 1.7, 0.16, 1.7);
@@ -830,7 +834,7 @@ export class Floor implements Ground {
         lit = CORNER_PIER + 0.7;
         this.braziers.push({ x, y: lit, z });
       } else {
-        part(G.box, toon(RIM_SNOW), CORNER_PIER + 0.1, 1.6, 0.2, 1.6);
+        part(G.box, snowMat!, CORNER_PIER + 0.1, 1.6, 0.2, 1.6);
         const crystal = toon(CRYSTAL);
         crystal.emissive.set(CRYSTAL_GLOW);
         crystal.emissiveIntensity = 0.9;

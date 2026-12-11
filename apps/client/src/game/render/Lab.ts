@@ -6,8 +6,10 @@
 import * as THREE from "three";
 import { arenas, lab, type LayoutConfig } from "@smash/content";
 import { layoutIdOf, type LayoutId, type MatchState } from "@smash/sim";
+import { arenaTexture } from "./arenaLook.ts";
 import { G, basic } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
+import { STONE_BLOCK_MEAN, underDrawing } from "./Timber.ts";
 import { toon } from "./toon.ts";
 import { PORTAL_PAIRS, PortalGate } from "./vfx/Portal.ts";
 
@@ -63,7 +65,8 @@ export class LabView {
       // with a bronze arrow carved toward where it throws. No glow of its own but a faint warm line round the face.
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.08, r * 1.14, 0.12, 32), toon(PAD.rim));
       rim.position.y = 0.06;
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 0.16, 32), toon(PAD.stone));
+      // A dressed stone plate: the drawing of one block laid over its top, round the dark face.
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 0.16, 32), toon(underDrawing(PAD.stone, STONE_BLOCK_MEAN), arenaTexture("stone-block")));
       plate.position.y = 0.08;
       const face = new THREE.Mesh(G.circle, basic(PAD.face, 1));
       face.scale.setScalar(r * 0.74);

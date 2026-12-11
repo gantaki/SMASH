@@ -270,9 +270,13 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   roof's fascia and barge boards, a dormer, a chimney; a gate's buttresses and battlements; a wall's buttresses. A
   front that is only a picture on a box looks flat from every camera but the one it was drawn for. What is flat on
   the real thing stays a drawing: plaster, beams between posts, glass, planks, joints of masonry.
-- **Drawn detail is a drawing.** Where a surface needs more than a flat tone (paving, masonry, ironwork, leaves), it
-  gets a hand-inked drawing as its texture, in the champions' line and flat cel fills, never a photo texture and never
-  noise. The drawing carries its own ink line, so a card of ivy or iron gets no outline hull; solid blocks keep
+- **Drawn detail is a drawing.** Where a surface needs more than a flat tone (paving, masonry, ironwork, leaves,
+  boards, timber, a crate, riveted iron, steel plate, snow), it gets a hand-inked drawing as its texture, in the
+  champions' line and flat cel fills, never a photo texture, never noise and never a pattern painted on a canvas in
+  code. A drawing that repeats is laid in meters (`masonryBox` in `render/ArenaWalls.ts`, `timberBox` and
+  `cylinderInMetres` in `render/Timber.ts`), the grain of wood along the post or beam; one drawn whole (a crate's face, one
+  dressed block of the rim) is laid once on each face. Where it replaces a flat tone, it is tinted to keep that tone
+  (`underDrawing`), so the arena's values do not move. The drawing carries its own ink line, so a card of ivy or iron gets no outline hull; solid blocks keep
   theirs. Leaves and ironwork are flat cards cut out by alpha (hard edges, no blending), cel-shaded like the rest.
 
 - **Same look.** Every solid part is cel-shaded with the champions' toon material and lined with the same ink
