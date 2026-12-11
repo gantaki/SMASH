@@ -1,5 +1,5 @@
-// Counters and the stances that hold (docs/MECHANICS.md "Counters and stances"). A counter (Counter, Wax Seal,
-// Backflip, Fake Out) answers the first blow it meets and is over; a directed shove breaks through it, an area shove
+// Counters and the stances that hold (docs/MECHANICS.md "Counters and stances"). A counter (Backflip, Fake Out, and
+// Grakk's shelved Counter) answers the first blow it meets and is over; a directed shove breaks through it, an area shove
 // and a shot that only holds are answered, a ground strike passes under it and leaves it up. A stance that holds (a
 // bristle, a veil, an open maw) is ended by control that shuts abilities, never by a shove.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -63,7 +63,7 @@ const SILENCE: OnHit = { damage: 10, status: [{ id: "silence", duration: 1 }] };
 const STUN: OnHit = { damage: 10, status: [{ id: "stun", duration: 0.5 }] };
 
 describe("a counter", () => {
-  it.each(["grakk", "wick", "latch", "feint"])("%s raises it in a tenth of a second and stands still through the raise and the stance", (champion) => {
+  it.each(["grakk", "latch", "feint"])("%s raises it in a tenth of a second and stands still through the raise and the stance", (champion) => {
     const s = scene(champion, "lune");
     const [u] = s.c as [ChampionUnit];
     const a = getChampion(champion).abilities.q!;

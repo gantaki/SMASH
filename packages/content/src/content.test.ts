@@ -155,7 +155,8 @@ describe("champion content", () => {
       it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §5)", () => {
         const e = c.abilities.e!;
         // (A jinx shuts down the enemy's next button and ends in a silence: control earned by their own press.)
-        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog"]);
+        // (A rope holds the enemy within its reach and snaps into a root past it: control of where it can go, Tala's Lasso.)
+        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog", "tied"]);
         const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
         // A dome that slows the enemy's shots is control of a ranged kit (the control budget's rule 6: Trill's Fermata).
@@ -172,6 +173,7 @@ describe("champion content", () => {
         expect(e.castTime ?? 0, e.id).toBeGreaterThan(0);
         // Free hard control is short (the control budget's rule 1): what holds outright lasts at most 1.2 s.
         for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
+        for (const h of onHits(e)) for (const st of h.status ?? []) if (st.snap) expect(st.snap.duration, e.id).toBeLessThanOrEqual(1.2);
         // The silence a jinx ends in is the enemy's own press (rule 4), so it may hold longer: 2 s at most (the owner's
         // call, on Tenebra's Jinx).
         for (const h of onHits(e)) for (const st of h.status ?? []) if (st.fizzle) expect(st.fizzle.silence, e.id).toBeLessThanOrEqual(2);
@@ -703,9 +705,9 @@ describe("what works with R (links.ts)", () => {
     }
   });
 
-  it("Rosmar's Harpoon works with his Anchor, read off its data", () => {
+  it("Rosmar's Harpoon and Belly Slide work with his Anchor, read off their data", () => {
     const haul = playableChampions.find((c) => c.id === "haul")!;
-    expect(companionLinks(haul)).toEqual(["secondary"]);
+    expect(companionLinks(haul)).toEqual(["secondary", "mobility"]);
     expect(haul.companion?.links).toBeUndefined();
   });
 });

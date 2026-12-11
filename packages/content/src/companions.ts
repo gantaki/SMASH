@@ -48,6 +48,8 @@ export const wisp: CompanionDef = {
 export const hound: CompanionDef = {
   id: "hound",
   name: "Hound",
+  // Its scent (`revealed`) is what Grakk's Leap reaches further for (LeapAbility.quarry, read in code).
+  links: ["mobility"],
   hp: 35,
   radius: 0.5,
   moveSpeed: 6.5,

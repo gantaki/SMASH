@@ -3,7 +3,7 @@
 // every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { feint, fold, grakk, gulp, haul, hush, latch, lune, rules, trill, wick, type AbilitySlot } from "@smash/content";
+import { feint, fold, grakk, gulp, haul, hush, latch, lune, rules, tally, trill, wick, type AbilitySlot } from "@smash/content";
 import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, gateOf, hasStatus, isReady, seenBy, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -687,6 +687,25 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     // He is an ally of his own: the haste is his wherever he lands.
     expect(hasStatus(t, "haste")).toBe(true);
     expect(hasStatus(ally, "haste")).toBe(false);
+  });
+
+  it("Tala's rope on a champion its own Chanchu swallows ends there: carried off, it snaps into nothing", () => {
+    const s = scene("tally", "gulp", "cairn", "grakk");
+    const [t, g, , k] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(s.c[2]!, -12, -8);
+    place(t, -9, 4.5);
+    place(g, -3, 4.5);
+    const lasso = tally.abilities.e!;
+    if (lasso.kind !== "projectile") throw new Error("expected Tala's Lasso to be a shot");
+    applyStatuses(ctxOf(s.state), k, lasso.onHit.status, { source: t });
+    expect(hasStatus(k, "tied")).toBe(true);
+    gulpDown(s, 1, 3);
+    s.run(2 * TICK_DT);
+    expect(hasStatus(k, "tied")).toBe(false);
+    // Carried far off inside his ally, nothing snaps: no root waits for him when he is spat out.
+    place(g, 8, 4.5);
+    s.run(0.3);
+    expect(hasStatus(k, "root")).toBe(false);
   });
 
   it("the Fork's hum gives no tempo to Trill's ally held in an enemy Chanchu beside it", () => {

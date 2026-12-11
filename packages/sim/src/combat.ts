@@ -370,12 +370,13 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
 
 /**
  * A raised shield takes a direct hit from in front (BlockAbility): stopped whole, the stance stays up. A blow that is
- * not a shot gets its dealer the stance's `punish` (which may send the champion's hunter after it).
+ * not a shot gets its dealer the stance's `punish` (which may send the champion's hunter after it); with `punishShots`
+ * a shot's dealer gets it too.
  */
 function shieldHit(ctx: Ctx, t: ChampionUnit, source: Unit, blow: boolean): void {
   ctx.events.push({ t: "shieldBlock", unit: t.id, attacker: source.id, blow });
   const a = stanceAbility(t, "block");
-  if (!a || !blow || source.dead) return;
+  if (!a || (!blow && !a.punishShots) || source.dead) return;
   applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
 }
 

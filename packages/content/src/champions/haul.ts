@@ -123,7 +123,7 @@ export const haul: Champion = {
       kind: "scurry",
       id: "haul.bellySlide",
       name: "Belly Slide",
-      description: "Slides on his belly while the key is held, {3 m} to {8 m}. Enemies on the way get a {weak} *Knockback* {2 m} aside, crates and the orb too. Anything else solid stops him.",
+      description: "Slides on his belly while the key is held, {3 m} to {8 m}; aimed at his *Anchor* up to {12 m} away, all the way to it. Enemies on the way get a {weak} *Knockback* {2 m} aside.",
       icon: "bellyslide",
       // A slide with no blow is cheaper than a leap that lands one (Grakk's, 8 s): 7 s.
       cooldown: 7,
@@ -134,6 +134,9 @@ export const haul: Champion = {
       maxRange: 8,
       duration: 0.6,
       held: true,
+      // Hauls himself along the chain to his Anchor lying within 12 m, the cursor on it (2 m): he ends against it, so
+      // a Harpoon then flies on over it and drags its catch into it (rule 3), or the Anchor thrown away is his way out.
+      toCompanion: { reach: 12, snap: 2 },
       // Nothing on the way stops him: it is thrown aside (the owner's pick). No damage, and a light
       // shove (under rules.impact.minShove): it clears his path, it slams nobody.
       shoves: { onHit: { damage: 0, knockback: { distance: 2, duration: 0.2 } }, cratePush: 10 },

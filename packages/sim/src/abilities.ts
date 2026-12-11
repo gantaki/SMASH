@@ -905,6 +905,13 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   scurry(ctx, u, a, slot) {
+    // To its own companion lying as cover, aimed at it: the slide goes there and ends against it (ScurryAbility.toCompanion).
+    const to = slideToCompanion(ctx.state, u, a);
+    if (to) {
+      u.scurry = { slot, ...to, dropped: 0 };
+      u.mvx = u.mvz = 0;
+      return;
+    }
     // Held to slide: the cursor gives the direction only, the key let go of gives where it ends (units.ts).
     const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration, a.held ? a.maxRange : undefined);
     let dropped = 0;
@@ -1224,6 +1231,30 @@ export function rewindOf(state: MatchState, team: 0 | 1): Extract<Ability, { kin
   }
   return undefined;
 }
+
+/**
+ * A scurry's way to its caster's own companion lying as cover (ScurryAbility.toCompanion), when the cursor is on it and
+ * it is in reach: the velocity at the scurry's own speed and the time to come up against it; null otherwise (and when
+ * the caster is up against it already).
+ */
+export function slideToCompanion(state: MatchState, u: ChampionUnit, a: Extract<Ability, { kind: "scurry" }>): { vx: number; vz: number; time: number; total: number } | null {
+  const spec = a.toCompanion;
+  const pet = spec ? companionOf(state, u) : undefined;
+  if (!spec || !pet || !liesAsCover(pet)) return null;
+  const dx = pet.x - u.x;
+  const dz = pet.z - u.z;
+  const d = Math.hypot(dx, dz);
+  if (d > spec.reach || Math.hypot(u.aim.x - pet.x, u.aim.z - pet.z) > spec.snap) return null;
+  const length = d - u.radius - pet.radius - CONTACT_GAP;
+  if (length < MIN_SLIDE) return null;
+  const speed = a.maxRange / a.duration;
+  const total = length / speed;
+  return { vx: (dx / d) * speed, vz: (dz / d) * speed, time: total, total };
+}
+
+/** Meters left between two bodies set against each other, and the least slide worth starting: numerical tolerances. */
+const CONTACT_GAP = 0.05;
+const MIN_SLIDE = 0.3;
 
 /** Velocity and duration for ground dashes (`dash`, `scurry` and `roll`) aimed at `u.aim` within `[minRange, maxRange]`. */
 export function dashVector(

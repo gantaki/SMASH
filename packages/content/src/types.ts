@@ -894,6 +894,11 @@ export interface ScurryAbility extends AbilityCommon {
    * before `minRange`: the key let go of early is read when the shortest slide is over.
    */
   held?: boolean;
+  /**
+   * To its caster's own companion lying as cover (Rosmar's Anchor): pressed with the cursor within `snap` meters of
+   * it and the companion within `reach`, the slide goes to it, at the same speed, and ends against it, held or not.
+   */
+  toCompanion?: { reach: number; snap: number };
 }
 
 /**
@@ -986,7 +991,8 @@ export interface BristleAbility extends AbilityCommon {
  * A shield raised to the aim (status `block`): for `duration` the caster holds its guarded side, `halfAngleDeg` either
  * side of its facing, toward the cursor, turning at `turnRateDeg` and walking at `moveMultiplier`. A direct hit from
  * inside that arc is stopped whole: no damage, no status, no shove or pull, a shot ends on it (a piercing one too); a
- * blow that is not a shot gets its dealer `punish` (Battlerite's Bulwark). Unlike a counter it is not spent by the
+ * blow that is not a shot gets its dealer `punish` (Battlerite's Bulwark); with `punishShots`, a shot's dealer gets it
+ * too, wherever it stood (Tenebra's Wax Seal: whoever strikes it gets her candle). Unlike a counter it is not spent by the
  * first hit and a shove does not break it; it is walked round, struck from below (ground strikes) or waited out.
  * Burns, zones and slams have no side. The caster cannot attack or cast meanwhile. Cancelling (C) drops it.
  */
@@ -998,6 +1004,7 @@ export interface BlockAbility extends AbilityCommon {
   /** Degrees per second. */
   turnRateDeg: number;
   punish: OnHit;
+  punishShots?: boolean;
 }
 
 /**

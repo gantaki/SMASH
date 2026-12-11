@@ -8,12 +8,12 @@ import type { Ctx } from "./context.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { angleDiff } from "./math.ts";
 import { mouthBlocks } from "./mouth.ts";
-import { abilityOf, companionOf, creditOf, isDouble, isEffigy, kitAbility, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, companionOf, creditOf, isDouble, isEffigy, kitAbility, onField, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
 
 /** Why a status came off before (or when) its time ran out. Reported in the statusEnd event. */
-export type StatusEndReason = "expired" | "consumed" | "broken" | "cleansed";
+export type StatusEndReason = "expired" | "consumed" | "broken" | "cleansed" | "snapped";
 
 const dec = (v: number, dt: number): number => (v > dt ? v - dt : 0);
 
@@ -38,6 +38,7 @@ const blocking = (what: keyof StatusBlocks): readonly StatusId[] => {
 const SEES_ENEMIES = idsWhere((d) => d.seesEnemies === true);
 const OVER_WALLS = idsWhere((d) => d.overWalls === true);
 const WALKING = idsWhere((d) => d.walks);
+const TETHERS = idsWhere((d) => d.tether);
 const KEEPING = idsWhere((d) => d.keeps);
 const PERIODIC = idsWhere((d) => d.tickInterval);
 const ON_TIMER = idsWhere((d) => !d.tickInterval);
@@ -383,6 +384,7 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   const on = u.status[id];
   if (on && spec.drain) on.drain = spec.drain;
   if (on && spec.fizzle) on.fizzle = spec.fizzle;
+  if (on && spec.snap) on.snap = spec.snap;
   if (on && spec.slow) on.slow = spec.slow;
   if (def.interrupts) interrupt(ctx, u, id);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration, source });
@@ -619,10 +621,30 @@ export function runDownStatuses(ctx: Ctx, u: Unit): void {
   }
   // What a status keeps on (a frenzy, an empowered strike): put back once spent, for the time the keeper has left.
   if (u.dead) return;
+  holdTethers(ctx, u);
   for (const id of KEEPING) {
     const kept = STATUSES[id].keeps!;
     const s = u.status[id];
     if (s && !u.status[kept]) applyStatus(ctx, u, { id: kept, duration: s.time }, { source: unitById(ctx.state, s.source) ?? null });
+  }
+}
+
+/**
+ * A rope to its holder (StatusDef.tether): further off than its length, however its bearer got there, it snaps into
+ * its `snap` (StatusSpec.snap); its holder or its bearer gone from the field (dead, swallowed), it simply ends.
+ */
+function holdTethers(ctx: Ctx, u: Unit): void {
+  for (const id of TETHERS) {
+    const s = u.status[id];
+    if (!s) continue;
+    const holder = unitById(ctx.state, s.source);
+    if (!holder || !onField(holder) || !onField(u)) {
+      removeStatus(ctx, u, id, "broken");
+      continue;
+    }
+    if (Math.hypot(u.x - holder.x, u.z - holder.z) <= s.amount) continue;
+    removeStatus(ctx, u, id, "snapped");
+    if (s.snap) applyStatus(ctx, u, s.snap, { source: holder });
   }
 }
 

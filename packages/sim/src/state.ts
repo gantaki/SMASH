@@ -153,6 +153,8 @@ export interface StatusState {
   fed?: number;
   /** A jinx: what the ability it fizzles costs its bearer (StatusSpec.fizzle). */
   fizzle?: { cooldown: number; silence: number };
+  /** A rope (StatusDef.tether): what its bearer gets when it snaps (StatusSpec.snap). */
+  snap?: StatusSpec;
   /** A frog: how much slower its bearer walks (StatusSpec.slow), steady. */
   slow?: number;
 }

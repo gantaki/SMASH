@@ -492,7 +492,7 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
 - **Hystrix** (`quill/`, venom): one instanced set draws every quill (tracers, stuck quills, Quill Rain); Spray's
   floor fan, the Long Quill nailed into a wall, Tumble, Bristle's guarded arc, the Hoglet's cover ring, Quillburst.
 - **Tala** (`tally/`, patina and brass): halos along the bullets' real paths, the drum that counts a reload, Longshot's
-  cooling line, Overwind's spring, the Wire Net, the Ticker's fuse ring, Drumfire; her Spine shots on top.
+  cooling line, Overwind's spring, the Lasso (its wire held between her hand and the bearer while it holds), the Ticker's fuse ring, Drumfire; her Spine shots on top.
 - **Phalena** (`hush/`, foxfire, moth dust and ash): Mothdust, Lullaby's pool, Flit's ray-marched cloud (at both
   ends), Moonpollen's hanging cloud (the same volume, low, over a pool of light), Wingbeat's wind (ash billows and pale
   motes swept round her for as long as it blows), Eyespots (shelved), the Lantern Moth's cone, Vigil's wings of light.

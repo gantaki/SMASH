@@ -131,8 +131,8 @@ const seal = wick.abilities.q!;
 const jinx = wick.abilities.e!;
 const effigy = wick.abilities.ultimate!;
 const command = votive.command;
-if (drip.kind !== "projectile" || candle.kind !== "projectile" || shortWick.kind !== "projectile" || melt.kind !== "melt" || seal.kind !== "counter" || jinx.kind !== "projectile" || effigy.kind !== "effigy" || command.kind !== "circle") {
-  throw new Error("Tenebra's kit changed shape: these tests are written for three shots, a melt, a counter, an effigy and a circle");
+if (drip.kind !== "projectile" || candle.kind !== "projectile" || shortWick.kind !== "projectile" || melt.kind !== "melt" || seal.kind !== "block" || jinx.kind !== "projectile" || effigy.kind !== "effigy" || command.kind !== "circle") {
+  throw new Error("Tenebra's kit changed shape: these tests are written for three shots, a melt, a shield, an effigy and a circle");
 }
 const ring = command;
 const doom = candle.onHit.status!.find((st) => st.id === "doom")!;
@@ -520,53 +520,54 @@ describe("Melt: Battlerite's Burrow, in wax", () => {
 });
 
 describe("Wax Seal: whoever strikes it gets a candle", () => {
-  /** Tenebra raises her seal and stands in it. */
+  if (seal.kind !== "block") return;
+  /** Tenebra at (-6, 4.5) sets her seal toward +x (where the other one stands) and holds it. */
   const raiseSeal = (s: Scene) => {
-    s.press(0, "q", 0, 0);
-    // Every counter takes a tenth of a second to raise (rules.counter).
+    place(s.a, -6, 4.5);
+    s.a.face = Math.PI / 2;
+    s.press(0, "q", 0, 4.5);
     s.run((seal.castTime ?? 0) + TICK_DT * 2);
-    expect(hasStatus(s.a, "counter")).toBe(true);
+    expect(hasStatus(s.a, "block")).toBe(true);
   };
 
-  it("holds her in place for its time", () => {
+  it("lets her walk behind it, slowly, for its time", () => {
     const s = scene();
-    place(s.a, -6, 4.5);
     place(s.b, 12, -12);
     raiseSeal(s);
-    s.inputs[0]!.move = { x: 1, z: 0 };
-    s.run(seal.duration - 0.1);
-    expect(s.a.x).toBeCloseTo(-6, 1);
-    expect(hasStatus(s.a, "counter")).toBe(true);
-    s.run(0.3);
-    expect(hasStatus(s.a, "counter")).toBe(false);
+    s.inputs[0]!.move = { x: 0, z: 1 };
+    s.run(seal.duration - 0.2);
+    const walked = s.a.z - 4.5;
+    expect(walked).toBeGreaterThan(0);
+    expect(walked).toBeLessThan((seal.duration - 0.2) * rules.movement.speed * seal.moveMultiplier + 0.05);
+    expect(hasStatus(s.a, "block")).toBe(true);
+    s.run(0.4);
+    expect(hasStatus(s.a, "block")).toBe(false);
   });
 
-  it("blocks the next direct hit, and lights her candle on the attacker, however far away it stood", () => {
+  it("stops a shot from in front and lights her candle on whoever fired it, however far it stood; it is not spent", () => {
     const s = scene();
-    place(s.a, -6, 4.5);
-    place(s.b, 6, 4.5);
+    place(s.b, 8, 4.5);
     raiseSeal(s);
     const hp = s.a.hp;
     const ctx = ctxOf(s.state);
-    expect(hurt(ctx, s.a, 20, s.b, { from: s.b })).toBe(false);
+    expect(hurt(ctx, s.a, 20, s.b, { from: s.b, shot: true })).toBe(false);
     expect(s.a.hp).toBe(hp);
-    expect(of(ctx.events, "counter")[0]).toMatchObject({ unit: s.a.id, attacker: s.b.id });
+    expect(of(ctx.events, "shieldBlock")[0]).toMatchObject({ unit: s.a.id, attacker: s.b.id, blow: false });
     expect(statusOf(s.b, "doom")).toMatchObject({ amount: burst, source: s.a.id });
     expect(statusOf(s.b, "doom")!.fed ?? 0).toBe(0);
-    // Spent: the next blow lands. Nothing of hers is empowered.
-    expect(hasStatus(s.a, "counter")).toBe(false);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    // Still up: the next hit stops too, and fills the candle the first one lit.
+    expect(hasStatus(s.a, "block")).toBe(true);
+    expect(hurt(ctx, s.a, 20, s.b, { from: s.b, shot: true })).toBe(false);
+    expect(statusOf(s.b, "doom")!.fed).toBe(feed.times);
   });
 
-  it("fills a candle already burning on the attacker: every feed left at once, and its clock runs on", () => {
+  it("fills a candle already burning on whoever strikes it: every feed left at once, and its clock runs on", () => {
     const s = scene();
-    place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);
+    raiseSeal(s);
     light(s);
     applyOnHit(ctxOf(s.state), s.b, drip.onHit, s.a, s.b.x - 1, s.b.z);
-    s.run(1);
     const left = statusOf(s.b, "doom")!.time;
-    raiseSeal(s);
     const ctx = ctxOf(s.state);
     hurt(ctx, s.a, 10, s.b, { from: s.b });
     const lit = statusOf(s.b, "doom")!;
@@ -576,9 +577,17 @@ describe("Wax Seal: whoever strikes it gets a candle", () => {
     expect(of(ctx.events, "doomFed").map((e) => e.fed)).toEqual([feed.times]);
   });
 
+  it("a hit from behind lands, and lights nothing", () => {
+    const s = scene();
+    place(s.b, -12, 4.5);
+    raiseSeal(s);
+    expect(hurt(ctxOf(s.state), s.a, 10, s.b, { from: s.b, shot: true })).toBe(true);
+    expect(s.a.hp).toBeLessThan(s.a.maxHp);
+    expect(hasStatus(s.b, "doom")).toBe(false);
+  });
+
   it("a ground strike comes from below it: no candle", () => {
     const s = scene();
-    place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);
     raiseSeal(s);
     const ctx = ctxOf(s.state);

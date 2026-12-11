@@ -36,7 +36,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `gust` | A wind round the caster for `duration`, going where it goes (Battlerite's Gust, without turning shots): enemies on the ground within `radius` are blown away from it at `speed` m/s, faster than a walk. Not a shove: it stops at what it meets, slams nobody and breaks no wind-up. `status` on each enemy champion it first catches (not a hit). `blowsCompanion`: a hanging lantern inside goes on along the aim; `cratePush`. | The circle round the caster | `status` | Wingbeat |
 | `firewall` | A stripe across the aim that blocks nothing. Enemies in it take `onTick`. Its owner's shots that cross it are kindled once (`ProjectileSpec.kindled`); its owner's companion that touches it is charged (`CompanionDef.charged`). | The stripe, filling from one end | `maxRange`, `halfLength`, `halfWidth`, `duration`, `tickInterval` | Firewall |
 | `faultLine` | A shock `range` long: everyone within `hitHalfWidth` of the line takes `onHit`, thrown out to their side. Then a furrow opens on the line: solid to bodies on the ground, not to shots, sight, leaps or flight; it cannot be broken. | The line, and an arrow out to each side | `furrow` (`halfWidth`, `duration`, `opensAfter`) | Fault Line |
-| `counter` | A stance: the next direct hit is negated and the attacker within `punishRange` takes `punish`; the caster is then empowered. Ground strikes, burns, zones and slams are not turned. `vault`: it leaps over the attacker instead of punishing. | The COUNTER tag | `duration`, `moveMultiplier`, `empowerDuration`, `sendsCompanion` | Wax Seal, Backflip (Grakk's first Counter, `testKinds.ts`) |
+| `counter` | A stance: the next direct hit is negated and the attacker within `punishRange` takes `punish`; the caster is then empowered. Ground strikes, burns, zones and slams are not turned. `vault`: it leaps over the attacker instead of punishing. | The COUNTER tag | `duration`, `moveMultiplier`, `empowerDuration`, `sendsCompanion` | Backflip (Grakk's first Counter and Tenebra's first Wax Seal were counters, kept in `testKinds.ts`) |
 | `channel` | Pulses `onTick` round the caster while it lasts. Unless `unstoppable`, a stun, a silence, a strong shove or a pull ends it (a weak shove does not). `allyTick`: statuses on allies inside, the caster included. `feedsCompanion`: feeds its lantern inside. `finale`: what the enemies still inside take when it runs its whole length (nothing when it is stopped). | Its circle round the caster | `duration`, `moveMultiplier`, `tickInterval`, `radius` | Whirlwind, Vigil |
 | `wall` | Raises a wall across the aim for `duration`: blocks both sides, can be broken, is hard to a body thrown into it. One more than `maxActive` crumbles the oldest. | Its footprint, growing | `maxRange`, `halfWidth`, `halfDepth`, `hp` | Raise Wall |
 | `dash` | A charge after a wind-up. The first enemy touched takes `onHit` and is carried to the end and `carry.beyond` further: into something hard a slam, into wood a bump. `charge`: the key held sets the length ([ADR 0027](adr/0027-hold-to-charge.md)). | The path, as wide as the charger, growing with the hold | `minRange`, `maxRange`, `duration`, `carry`, `unstoppable`, `companionPush` | Ram, Landslide |
@@ -44,11 +44,11 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `ring` | A ring of `segments` wall pieces round a point, each a raised wall. Inside it, slam damage is multiplied by `slamMultiplier` (1 on the Colosseum). | Where the ring will stand | `maxRange`, `radius`, `halfDepth`, `hp`, `duration` | Colosseum |
 | `hover` | Off the ground (status `hover`): no shove, pull or drag; passes over crates, wood and erupting rifts; attacks and casts as ever. Tall walls, the orb and the arena wall still stop it. | None | `duration`, `moveMultiplier` | Flight |
 | `gravityWell` | A circle `distance` ahead: enemy shots that enter are swallowed. Moves nobody. `returns`: as it closes, each swallowed shot flies back the way it came, from where it went in, as the caster's, with a fresh range. | None (it opens at once) | `radius`, `duration` | Pleat, Return to Sender |
-| `scurry` | A fast ground dash that slips past champions. `trail`: zones left on the way. `shoves`: it shoves enemies and the orb aside instead, and sends crates off; neither stops it. `held`: the cursor gives the way, and it slides while the key is held. | None | `minRange`, `maxRange`, `duration`, `companionCarry` | Side Scuttle, Belly Slide |
+| `scurry` | A fast ground dash that slips past champions. `trail`: zones left on the way. `shoves`: it shoves enemies and the orb aside instead, and sends crates off; neither stops it. `held`: the cursor gives the way, and it slides while the key is held. `toCompanion`: aimed at its caster's own companion lying as cover (the cursor within `snap` of it, the companion within `reach`), it slides all the way to it at the same speed and ends against it, held or not. | None | `minRange`, `maxRange`, `duration`, `companionCarry` | Side Scuttle, Belly Slide |
 | `recoil` | A cone toward the aim, and the caster is thrown `distance` back along the ground: it stops at anything solid and slips past champions; with `arc`, through the air instead, as a leap flies, over anything, a tall wall included (no blow where it lands). A mobility: a root or a ground forbids it. `reloads`: the drum is full again. `kicksCompanion`: its mine in the cone is kicked on. | The cone and the way back | `duration`, `cone` | Kickback |
 | `roll` | Spins on the spot for `windup`, then rolls to the aim point as it is then; the cooldown is paid at the press. The first enemy in the way takes `onHit`, thrown on, and the roll ends. Under `guard` throughout; a stun or a shove ends it. `launchCompanion`: rolling into its companion lying as cover sends it on ahead. | The path, following the cursor | `minRange`, `maxRange`, `duration` | Tumble |
 | `bristle` | A stance with a side: a direct hit from inside the arc takes `reduction` less off and is answered with a volley, once per `interval`. Ground strikes, burns, zones and slams are not turned. No attack or cast; walks and turns slowly; C drops it. | The guarded arc, thinning out | `duration`, `moveMultiplier`, `halfAngleDeg`, `turnRateDeg`, `retaliate` | Bristle, Barbed Bristle |
-| `block` | A frontal shield held toward the cursor for `duration` (Battlerite's Bulwark): every hit from inside the arc is stopped whole, damage, statuses, shove and pull; a shot ends on it, a piercing one too (event `shieldBlock`). A blow struck on it that is not a shot gets its dealer `punish` (`sendsCompanion` sets the hunter on them). Ground strikes, burns, zones and slams pass. Not a counter: nothing breaks it but control that shuts abilities, and it is not spent. No attack or cast; walks and turns slowly; C drops it. | The guarded arc, thinning out | `duration`, `moveMultiplier`, `halfAngleDeg`, `turnRateDeg`, `punish` | Shield Wall |
+| `block` | A frontal shield held toward the cursor for `duration` (Battlerite's Bulwark): every hit from inside the arc is stopped whole, damage, statuses, shove and pull; a shot ends on it, a piercing one too (event `shieldBlock`). A blow struck on it that is not a shot gets its dealer `punish` (`sendsCompanion` sets the hunter on them); with `punishShots`, a shot's shooter too, wherever it stands. Ground strikes, burns, zones and slams pass. Not a counter: nothing breaks it but control that shuts abilities, and it is not spent. No attack or cast; walks and turns slowly; C drops it. | The guarded arc, thinning out | `duration`, `moveMultiplier`, `halfAngleDeg`, `turnRateDeg`, `punish`, `punishShots` | Shield Wall, Wax Seal |
 | `buff` | Statuses on the caster and allies within `radius`, after a `cleanse` if set. `spendsMagazine`: every round left is spent, each status lasting `perRound` seconds a round. A buff may block its caster's buttons only as a priced ultimate (`PRICED_BUFFS` in `content.test.ts`). | None | `status` | Overwind, Allegro, Blubber, Frenzy |
 | `veil` | Unseen by enemies unless one is within `revealRange`; walks faster; the next empowered strike is ready. Another ability or a direct hit ends it; the cloud where it began stays visible. `ambush`: what that strike lands instead. | None | `duration`, `moveMultiplier`, `empowerDuration` | Broth Steam, Pepper Ambush |
 | `switch` | Trades places at once with the caster's double that shoots and stands nearest the cursor. With none out: a blink of `maxRange` that leaves a still image for `image` seconds. A mobility. | None shown to the other team | - | Switch |
@@ -163,8 +163,9 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `sleep` | SLEEP (4) | control | longest | A stun that any damage ends, a burn's tick included; the hit that put it on does not | Lullaby, Vigil's end |
 | `fear` | FEAR (4) | control | longest | Walks away from the champion that put it on; no abilities, basic attack or aiming. Champions only | Eyespots (shelved) |
 | `lure` | LURE (4) | control | longest | Walks toward the champion that put it on (to its double, if one is out) and stops there; no abilities, basic attack or aiming. Champions only | Lure |
+| `tied` | TIED (3) | control | replace | Tied to whoever put it on by `amount` meters of rope; blocks nothing. Further from them than that, it snaps into what the spec's `snap` says (a status row with `tether`). Its holder dead or off the field, it ends with nothing. Champions only | the Lasso (snaps into a 0.75 s `root`) |
 | `bubble` | BUBBLE (4) | control | longest | A stun with a shield on the victim: the bubble takes the next `amount` damage. It ends when that is beaten off or its time is up. Champions only | the Tadpole spat at an enemy |
-| `root` | ROOT (3) | control | longest | No walking and no mobility; can still cast. Does not interrupt | the Hound, Maul's heavy blow, Quill Rain, Wire Net, Open Wide's punish, Melt's rise |
+| `root` | ROOT (3) | control | longest | No walking and no mobility; can still cast. Does not interrupt | the Hound, Maul's heavy blow, Quill Rain, the Lasso's snap, Open Wide's punish, Melt's rise |
 | `silence` | MUTE (3) | control | longest | No abilities; the basic attack and walking still work. Interrupts an ability's wind-up and a channel that can be stopped. Champions only | Jinx (what a fizzled press ends in) |
 | `disarm` | DISARM (3) | control | longest | No basic attack (a companion cannot bite or shoot); interrupts a basic attack's wind-up | unused |
 | `ground` | GROUND (3) | control | longest | No mobility; walks, attacks and casts. Does not interrupt. Champions only | Bog, Tangle |
@@ -189,18 +190,18 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `invulnerable` | IMMUNE (3) | buff | longest | No damage, no control, no debuffs | Melt; a brace counts as it |
 | `guard` | GUARD (3) | buff | strongest | Every hit takes `amount` less off. Not control: a shove still shoves, a slam still stuns | Tumble, Blubber |
 | `frenzy` | FRENZY (3) | buff | longest | Move speed × (1 + `amount`); no button of its own but the basic attack; keeps `empowered` on; sees every enemy champion through fog, grass and veil, while its own screen is a blood haze. Champions only | Frenzy |
-| `counter` | COUNTER (3) | stance | replace | The next direct hit is negated and punished; a directed shove breaks it (below) | Wax Seal, Backflip |
+| `counter` | COUNTER (3) | stance | replace | The next direct hit is negated and punished; a directed shove breaks it (below) | Backflip |
 | `veil` | HIDDEN (2) | stance | replace | Unseen beyond the ability's reveal range; ends on control that shuts abilities | Broth Steam, Pepper Ambush, Fake Out's step |
 | `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); attacks and casts as ever | Flight |
 | `bristle` | SPINES (3) | stance | replace | Direct hits from inside the arc take its `reduction` less off and are answered; no attack or cast; ends on control that shuts abilities | Bristle, Barbed Bristle |
-| `block` | BLOCK (3) | stance | replace | Hits from inside the arc are stopped whole: no damage, control or shove; no attack or cast; ends on control that shuts abilities | Shield Wall |
+| `block` | BLOCK (3) | stance | replace | Hits from inside the arc are stopped whole: no damage, control or shove; no attack or cast; ends on control that shuts abilities | Shield Wall, Wax Seal |
 | `reload` | RELOAD (3) | stance | replace | The drum is empty and filling: no basic attack. Nothing ends it early but a recoil that `reloads`: no cleanse, no immunity | Six-Shooter, Fanfire |
 | `perch` | PERCH (2) | stance | replace | Up on top of what it clings to (beside the arena wall): cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do (the wall under it does not stop a shot headed for it). It is above the walls (`overWalls`): sees and is seen over them within reach. The basic attack's button drops it to the spot it came up from, a leap leaves from it any way | Dragline, Pounce onto a stake |
 
 Every row also says what the status does in a line for the player (`description`, no numbers: the ability gives
 them; its Russian in `i18n/ru/statuses.ts`): the menu shows it in a popup over the status in a description.
 
-The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet approved.
+The tag colours of `frog`, `lure`, `bubble`, `jinx` and `tied` are placeholders, not yet approved.
 
 ### Rules
 
@@ -241,10 +242,10 @@ The tag colours of `frog`, `lure`, `bubble` and `jinx` are placeholders, not yet
 Two sorts of stance answer being struck, and they break differently.
 
 - **A counter** is a trigger: the first blow that strikes it sets it off at once, and the stance is spent.
-  Wax Seal, Backflip (status `counter`, tag COUNTER) and Fake Out (its own action, shown to its own team only) are
+  Backflip (status `counter`, tag COUNTER) and Fake Out (its own action, shown to its own team only) are
   counters.
 - **A stance that holds** works for as long as its champion keeps it up: Bristle's spines, Shield Wall, Broth Steam's
-  veil, Open Wide's maw. It shows its own status (SPINES, BLOCK, HIDDEN), never COUNTER. A shield (`block`) differs
+  veil, Open Wide's maw, Wax Seal. It shows its own status (SPINES, BLOCK, HIDDEN), never COUNTER. A shield (`block`) differs
   from the others in what it stops: everything from in front, a shove and a pull included, so a directed shove does
   not get through it either.
 
@@ -350,8 +351,8 @@ Rules that keep it fair:
   Short Wick.
 - **Whatever shoves a champion shoves the orb and the crates too**: every ability, EX and companion blow that can throw
   an enemy moves the orb and sends a crate it touches flying (`cratePush`). `packages/sim/src/shoveRule.test.ts` casts
-  each at the orb and at a crate and names the exceptions: a blow that only answers being struck (Wax Seal, Barbed
-  Bristle, Shield Wall), what throws only whom it swallowed (Big Gulp), commands that shove when launched or rung (the Hoglet, the
+  each at the orb and at a crate and names the exceptions: a blow that only answers being struck (Wax Seal's and Shield Wall's punish, Barbed
+  Bristle), what throws only whom it swallowed (Big Gulp), commands that shove when launched or rung (the Hoglet, the
   Fork, tested on their own), and the Harpoon, whose catch is a drag. Pulls are not held to it. The same file holds
   **whatever hurts a champion hurts the orb**: every ability with damage or a burn in its data is cast at the orb and
   has to hurt it, with its own list of exceptions (counters, an ambush, a companion that picks a champion, the

@@ -55,7 +55,7 @@ heap and the heap scaled evenly, the view's own squash (`Units.ts`, `MELT_FLAT`)
 functions of time by `tools/blender/wick_clips.py` (as Rosmar's by `haul_clips.py`): an idle, a glide whose lobes ooze
 ahead in turn (nothing is planted, so its gait in `characters.ts` is set in the script, not measured), a flinch, and a
 clip for each button. The Wax Seal's and the Melt's are held for the stance and the time under the floor (`hold` on a
-counter or a melt; a model whose counter has no held clip plays its attack motion), and the Melt's `rise` is played as
+stance, a shield or a melt; a model whose counter has no held clip plays its attack motion), and the Melt's `rise` is played as
 she comes up.
 
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is

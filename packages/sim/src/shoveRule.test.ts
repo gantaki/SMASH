@@ -120,7 +120,7 @@ describe("whatever shoves a champion shoves the orb and the crates", () => {
 
 /** Abilities whose data holds damage that cannot be aimed at the orb, and why. */
 const HURT_EXEMPT: Record<string, string> = {
-  // A counter answers a blow, and the orb never strikes.
+  // A counter or a shield answers a blow (or a shot), and the orb never strikes.
   "wick.waxSeal": "answers a blow",
   "quill.bristle": "answers a blow",
   "quill.bristle.ex": "answers a blow",

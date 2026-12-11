@@ -8,7 +8,7 @@ waits for you to make the mistake.** She uses two statuses no other kit uses (`d
 own, `jinx`. Her damage is low and comes late: the candle's burst, which heals her.
 
 1. **The candle is three seconds of her health against theirs.** Lit, it can be fed by her drips (+12 at most),
-   filled at once by a blow into her seal, or set off early: by rising from the Melt beside its bearer, or when its
+   filled at once by a hit into her seal, or set off early: by rising from the Melt beside its bearer, or when its
    bearer crosses the circle of her Votives. Every burst heals her half of what it deals.
 2. **She holds more than she moves.** Her one shove is her EX, Short Wick; the rest holds (the root of her rise, the
    stun of her circle, a jinx's silence), for an ally's wall in 2v2 and for her own drips in the duel.
@@ -21,7 +21,7 @@ own, `jinx`. Her damage is low and comes late: the candle's burst, which heals h
 | RMB | Hex Candle | Projectile that lights `doom`, a candle burning down over the head. Burnt out: 14 dmg plus what was fed, and she heals 50% of it (`StatusSpec.drain`; the heal cap holds it). A cleanse puts it out. Shot at her Votives, it is stamped on every enemy in their circle | Wind-up 0.7 s (move ×0.2), 40 m/s, 13 m, r 0.4 m, 8 dmg + `doom` 3 s; burst 14 (fed full 26, heal 7 to 13), cd 7 s |
 | Shift+RMB | Short Wick (EX) | The same candle on a short wick, on a faster shot that shoves: the same burst and heal, half the time to find a cleanse, and the target thrown back along the flight (into a wall: a slam) | 25 energy, 46 m/s, `doom` 1.5 s, knockback 3 m in 0.22 s |
 | Space | Melt | A puddle of wax under the floor (after Battlerite's Burrow): invulnerable, slips past champions, going under throws off a slow or a root (`frees`), nothing else can be done. Rising sets off her candle on whoever it touches. With her Votives within 10 m she rises beside them. Its button again rises at once. A root or a ground holds it | Instant, 1.2 s at move ×1.3 (10.3 m at most); rise r 2.5 m: 10 dmg + `root` 1 s; second press after 0.25 s; cd 9 s |
-| Q | Wax Seal | `counter` stance, standing still. The next direct hit is blocked and the attacker gets her candle. One already burning on them is fed to the full at once (`fillsDoom`; its clock is not restarted). No damage. Ground strikes come from below it | Raised in 0.1 s, then 1 s, rooted (every counter); reach 18 m (further than any shot flies), cd 10 s |
+| Q | Wax Seal | `block` with `punishShots`: a seal of wax held toward the cursor. Every hit from in front (±60°), shot or blow, stops in it, and whoever dealt it gets her candle; one already burning on them is fed to the full at once (`fillsDoom`; its clock is not restarted). It is not spent by a hit: two shooters both get candles. No damage. Hits from behind land; ground strikes come from below it | Raised in 0.1 s (move ×0.3), then 1 s at move ×0.3, turning 150°/s; cd 10 s |
 | E | Jinx | Projectile that lays `jinx`: the next ability the target starts (not the basic attack) is lost, its button waits 3 s (or its own cooldown if longer), and the target is silenced. A press that could not have started anyway spends no jinx | Wind-up 0.3 s (move ×0.2), 34 m/s, 9 m, r 0.35 m, 10 dmg + `jinx` 1.5 s; `silence` 2 s; cd 9 s |
 | R | Votives | Companion, flies (30 HP): a cluster of candles on a pewter dish, called up beside her. Flies to a point, sets down there and draws a circle round itself, a glyph of light. Whoever walks out while it closes is free. The first enemy champion to cross its line on the ground, either way, is stunned, her candle on them goes off, and the circle breaks. Blocks nothing, no attack | 25 energy, cd 12 s; up to 10 m at 14 m/s; r 2.8 m, 0.6 s to close, stands 3 s; `stun` 1 s |
 | X | Effigy | Effigy raised 2.5 m in front of her, toward her aim. It stands for the nearest enemy champion within 6 m of it that her side sees, looked for again every moment: walk out of the 6 m and you are free, walk back in and you are taken again, and a nearer enemy takes your place. A veil does not loosen it; the fog (out of sight, tall grass) does. What her side does to it is done to the victim: 75% of the damage, every status, every shove and pull as the same displacement. Standing for nobody, it carries nothing and her shots fly through it. Solid and never moved; a body thrown into it is slammed. The victim's side breaks it by hitting it ([ADR 0033](../adr/0033-effigy-forwarded-hits.md)) | 100 energy, wind-up 0.5 s (move ×0), link 6 m, 2.5 m in front, 4 s, 50 HP; refused when nobody is within 6 m of where it would rise |
@@ -50,14 +50,15 @@ for the next drop of wax. The Jinx leaves the candle alone: its price is the ene
   holds it back as any heal: a candle heals her little while she is barely hurt.
 - **Drip keeps ×0.2 of the walk**, past the rule for a 10-damage basic shot (`WALK_EXCEPTIONS` in `content.test.ts`).
 
-How she is beaten: get on top of her once the Melt is spent (her seal holds her in place, hurts nobody and only lights
-a candle; a ground strike goes under it, and a directed shove breaks it); cleanse the candle (Tala's Overwind); kill the Votives (30 HP) or simply
+How she is beaten: get on top of her once the Melt is spent (her seal faces one way, hurts nobody and only lights
+a candle; walk round it, or strike the ground under it); cleanse the candle (Tala's Overwind); kill the Votives (30 HP) or simply
 stand still in their circle for 3 s; under a jinx press nothing but the basic attack for 1.5 s, or spend a cheap button on it; walk
 more than 6 m from the effigy, or break it (50 HP).
 
 ## Open
 
-- Q is a stand-in while it is thought over.
+- The Wax Seal was a counter; it is a shield now (the Battlerite pattern: a block whose payoff is the kit's own), so
+  every shot into it lights a candle. Is that too strong against ranged kits, who now feed her by shooting?
 - Is a silence the victim walks into (2 s, with 1.5 s to see the tag) inside the control budget, or does a 9 s
   cooldown make it a tax on every escape?
 - The circle stuns across its line either way: should only walking out set off her candle?
@@ -68,7 +69,7 @@ more than 6 m from the effigy, or break it (50 HP).
 - A stun that ends with the jinx still on (her circle's) leaves little time to read the tag: should the jinx wait out a stun?
 - Is a root of 1 s and 10 damage on the Melt's rise too much for a mobility, with the candle going off in the same
   moment?
-- Should the seal's candle reach an attacker 18 m away, or only one within a shot's reach of her?
+- The seal's candle reaches whoever struck it, however far: should it, or only within a shot's reach of her?
 - Two candles of hers on one target: the heavier one stays, so a Short Wick does not shorten a candle already burning.
   Should a second candle do anything?
 - The jinx's colour (`#9dff00`) was assigned to be told apart, not approved.

@@ -460,15 +460,59 @@ describe("Grakk: Shield Wall", () => {
   });
 });
 
-describe("Tala's Wire Net, Phalena's Eyespots, Hystrix's Quill Rain", () => {
-  it("Wire Net roots the first enemy it hits for a second", () => {
+describe("Tala's Lasso, Phalena's Eyespots, Hystrix's Quill Rain", () => {
+  const lasso = tally.abilities.e!;
+  if (lasso.kind !== "projectile") throw new Error("expected Tala's Lasso to be a shot");
+  const tie = lasso.onHit.status!.find((x) => x.id === "tied")!;
+  /** Tala at (-10, 6) ropes Grakk 6 m off at (-10, 0). */
+  const roped = () => {
     const s = scene("tally", "grakk");
     place(s.a, -10, 6);
     place(s.b, -10, 0);
     s.press(0, "e", -10, 0);
-    s.run(tally.abilities.e!.castTime! + 0.3);
-    expect(statusTime(s.b, "root")).toBeGreaterThan(0.5);
-    expect(statusTime(s.b, "root")).toBeLessThanOrEqual(1);
+    s.run(lasso.castTime! + 0.3);
+    expect(statusOf(s.b, "tied")).toMatchObject({ amount: tie.amount, source: s.a.id });
+    return s;
+  };
+
+  it("Lasso ties the first enemy it hits to her: inside the wire's reach it holds nothing", () => {
+    const s = roped();
+    expect(s.b.hp).toBe(s.b.maxHp - lasso.onHit.damage);
+    s.inputs[1].move = { x: 0, z: 1 };
+    s.run(0.4);
+    s.inputs[1].move = { x: 0, z: 0 };
+    expect(s.b.z).toBeGreaterThan(1.5);
+    expect(hasStatus(s.b, "root")).toBe(false);
+    expect(hasStatus(s.b, "tied")).toBe(true);
+  });
+
+  it("walking out past the wire's end snaps it into a root, where it snapped", () => {
+    const s = roped();
+    s.inputs[1].move = { x: 0, z: -1 };
+    const ev = s.run(0.8);
+    expect(of(ev, "statusEnd").some((e) => e.unit === s.b.id && e.status === "tied" && e.reason === "snapped")).toBe(true);
+    expect(hasStatus(s.b, "tied")).toBe(false);
+    expect(statusTime(s.b, "root")).toBeGreaterThan(0);
+    expect(statusTime(s.b, "root")).toBeLessThanOrEqual(tie.snap!.duration);
+    // Held where the wire ran out: 8 m from her, give or take a step.
+    expect(Math.hypot(s.b.x - s.a.x, s.b.z - s.a.z)).toBeLessThan(tie.amount! + 0.5);
+  });
+
+  it("snaps however the two come apart: her own way off counts as well", () => {
+    const s = roped();
+    place(s.a, -10, 9.5);
+    s.run(2 * TICK_DT);
+    expect(hasStatus(s.b, "tied")).toBe(false);
+    expect(hasStatus(s.b, "root")).toBe(true);
+  });
+
+  it("ends with nothing when she leaves the field", () => {
+    const s = roped();
+    s.a.dead = true;
+    const ev = s.run(2 * TICK_DT);
+    expect(hasStatus(s.b, "tied")).toBe(false);
+    expect(hasStatus(s.b, "root")).toBe(false);
+    expect(of(ev, "statusEnd").some((e) => e.unit === s.b.id && e.status === "tied" && e.reason === "broken")).toBe(true);
   });
 
   it("Eyespots (shelved) puts the enemy in fear of her", () => {

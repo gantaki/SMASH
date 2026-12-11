@@ -631,7 +631,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Lune | Moonring | none of its own (the owner's call): a pool for 3 s that hurts and adds a stack of `light` every 0.5 s, so her shoves carry further |
 | Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
-| Tala | Wire Net | a shot: `root` 1 s |
+| Tala | Lasso | a shot: `tied` 2 s by 8 m of wire; going further snaps it into `root` 0.75 s |
 | Phalena | Lullaby | a delayed area: `sleep` 2 s, broken by any damage |
 | Jana | Lure | a shot: `lure` 1.2 s, toward her Double |
 | Chanchu | Bog | a delayed area: `slow` and `ground` |
