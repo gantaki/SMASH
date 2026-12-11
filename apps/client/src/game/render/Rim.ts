@@ -8,7 +8,7 @@ import { FLOOR_DEPTH, glowTexture } from "./Floor.ts";
 import { ivyClump, ivyDrape, ivyTuft } from "./Ivy.ts";
 import { masonryBox } from "./ArenaWalls.ts";
 import { G, TAU } from "./gfx.ts";
-import { MASONRY_MEAN, STONE_BLOCK_MEAN, underDrawing } from "./Timber.ts";
+import { IRON_PLATE_MEAN, MASONRY_MEAN, STONE_BLOCK_MEAN, dressedBlock, dressedGrain, laidInMetres, underDrawing } from "./kit/drawn.ts";
 import { weld } from "./kit/StaticSet.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 
@@ -69,13 +69,15 @@ export function buildFence(radius: number, ivy: boolean): THREE.Group {
   const blockWidth = (TAU * (plinthR + PLINTH_DEPTH / 2)) / PLINTH_BLOCKS;
   // Each plinth block carries the drawing of one dressed block; the piers are the garden walls' masonry, laid in meters.
   ring(G.box, toon(underDrawing(PLINTH, STONE_BLOCK_MEAN), arenaTexture("stone-block")), PLINTH_BLOCKS, (i) => ({ a: ((i + 0.5) / PLINTH_BLOCKS) * TAU, r: plinthR, y: (PLINTH_HEIGHT - FLOOR_DEPTH) / 2, sx: blockWidth * 1.01, sy: PLINTH_HEIGHT + FLOOR_DEPTH, sz: PLINTH_DEPTH }));
-  ring(G.box, toon(PLINTH_COPING), PLINTH_BLOCKS, (i) => ({ a: ((i + 0.5) / PLINTH_BLOCKS) * TAU, r: plinthR, y: PLINTH_HEIGHT + 0.05, sx: blockWidth * 1.01, sy: 0.1, sz: PLINTH_DEPTH + 0.1 }));
+  ring(G.box, dressedBlock(PLINTH_COPING), PLINTH_BLOCKS, (i) => ({ a: ((i + 0.5) / PLINTH_BLOCKS) * TAU, r: plinthR, y: PLINTH_HEIGHT + 0.05, sx: blockWidth * 1.01, sy: 0.1, sz: PLINTH_DEPTH + 0.1 }));
 
   // Piers, their inner face flush with the wall's.
   const pierR = radius + PIER_WIDTH / 2;
   const pierAngle = (i: number): number => (i / SECTIONS) * TAU;
   const pier = toon(underDrawing(PIER, MASONRY_MEAN), arenaTexture("masonry", THREE.RepeatWrapping));
-  const cap = toon(PIER_CAP);
+  // The caps: one dressed block each (a box with its faces 0..1); the pyramids on them in the stone's grain.
+  const cap = dressedBlock(PIER_CAP);
+  const capStone = dressedGrain(PIER_CAP);
   ring(masonryBox(PIER_WIDTH, PIER_HEIGHT + FLOOR_DEPTH, PIER_WIDTH), pier, SECTIONS, (i) => ({ a: pierAngle(i), r: pierR, y: (PIER_HEIGHT - FLOOR_DEPTH) / 2, sx: 1, sy: 1, sz: 1 }));
   ring(masonryBox(PIER_WIDTH + 0.16, 0.32, PIER_WIDTH + 0.16), pier, SECTIONS, (i) => ({ a: pierAngle(i), r: pierR, y: 0.16, sx: 1, sy: 1, sz: 1 }));
   ring(G.box, cap, SECTIONS, (i) => ({ a: pierAngle(i), r: pierR, y: PIER_HEIGHT + 0.07, sx: PIER_WIDTH + 0.2, sy: 0.14, sz: PIER_WIDTH + 0.2 }));
@@ -83,11 +85,11 @@ export function buildFence(radius: number, ivy: boolean): THREE.Group {
   // A pyramid on the plain piers, a lantern on the others.
   const plain = Array.from({ length: SECTIONS }, (_, i) => i).filter((i) => i % LANTERN_EVERY !== 0);
   const lit = Array.from({ length: SECTIONS }, (_, i) => i).filter((i) => i % LANTERN_EVERY === 0);
-  const pyramid = new THREE.ConeGeometry(0.62, 0.36, 4);
-  ring(pyramid, cap, plain.length, (k) => ({ a: pierAngle(plain[k]!), r: pierR, y: capTop + 0.18, sx: 1, sy: 1, sz: 1, turn: Math.PI / 4 }));
+  const pyramid = laidInMetres(new THREE.ConeGeometry(0.62, 0.36, 4), 1.4);
+  ring(pyramid, capStone, plain.length, (k) => ({ a: pierAngle(plain[k]!), r: pierR, y: capTop + 0.18, sx: 1, sy: 1, sz: 1, turn: Math.PI / 4 }));
   // A lantern is glass under a glass roof, so that from the game camera, which looks down on it, it is a lit square
   // and not a dark lid.
-  const iron = toon(IRON);
+  const iron = toon(underDrawing(IRON, IRON_PLATE_MEAN), arenaTexture("iron-plate", THREE.RepeatWrapping));
   const glass = toon(LANTERN_GLASS);
   glass.emissive.set(LANTERN_GLOW);
   glass.emissiveIntensity = 1.1;

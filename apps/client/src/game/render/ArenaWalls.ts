@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { arenaTexture, hash } from "./arenaLook.ts";
 import { G, basic } from "./gfx.ts";
+import { IRON_PLATE_MEAN, underDrawing } from "./kit/drawn.ts";
 import { toon } from "./toon.ts";
 
 /** A wall's drawing covers this many meters each way: five courses of blocks, each a little under half a meter. */
@@ -44,9 +45,10 @@ const TOOTH_STEP = 0.72;
 
 /** Builds an anvil wall into `g` and returns the material of its stone. */
 export function buildAnvilWall(g: THREE.Group, width: number, depth: number, height: number): THREE.MeshToonMaterial {
-  const iron = toon(IRON);
+  // The footing is riveted iron (its drawing tinted to the iron's tone), laid in meters like the stone over it.
+  const iron = toon(underDrawing(IRON, IRON_PLATE_MEAN), arenaTexture("iron-plate", THREE.RepeatWrapping));
   const stone = toon(0xffffff, arenaTexture("basalt", THREE.RepeatWrapping));
-  solid(g, new THREE.BoxGeometry(width + 0.34, 0.3, depth + 0.34), iron, 0.15);
+  solid(g, masonryBox(width + 0.34, 0.3, depth + 0.34), iron, 0.15);
   solid(g, masonryBox(width, height, depth), stone, height / 2);
   solid(g, masonryBox(width + 0.24, 0.18, depth + 0.26, STEEL_TILE), toon(0xffffff, arenaTexture("steel", THREE.RepeatWrapping)), height + 0.09);
   // Teeth along the cap: square pyramids, their edges to the wall's faces.

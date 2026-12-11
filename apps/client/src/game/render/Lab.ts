@@ -9,7 +9,7 @@ import { layoutIdOf, type LayoutId, type MatchState } from "@smash/sim";
 import { arenaTexture } from "./arenaLook.ts";
 import { G, basic } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
-import { STONE_BLOCK_MEAN, underDrawing } from "./Timber.ts";
+import { STEEL_MEAN, STONE_BLOCK_MEAN, cylinderInMetres, underDrawing } from "./kit/drawn.ts";
 import { toon } from "./toon.ts";
 import { PORTAL_PAIRS, PortalGate } from "./vfx/Portal.ts";
 
@@ -22,6 +22,8 @@ interface Pair {
 
 /** A jump pad's tones: sandstone, a sunk face a shade darker, bronze, and the faint warm line round its face. */
 const PAD = { stone: 0xcbbb9c, face: 0x8e7f68, rim: 0x9a7440, line: 0xf0d79a } as const;
+/** The pad's rim is a band of worn metal (the steel drawing tinted to bronze), laid this many meters to a repeat. */
+const PAD_TILE = 1.2;
 
 export class LabView {
   readonly group = new THREE.Group();
@@ -63,7 +65,7 @@ export class LabView {
       const r = pad.radius;
       // A round plate of dressed stone, as quiet as the paving it is set in, in a bronze rim; a darker sunk face
       // with a bronze arrow carved toward where it throws. No glow of its own but a faint warm line round the face.
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.08, r * 1.14, 0.12, 32), toon(PAD.rim));
+      const rim = new THREE.Mesh(cylinderInMetres(new THREE.CylinderGeometry(r * 1.08, r * 1.14, 0.12, 32), PAD_TILE), toon(underDrawing(PAD.rim, STEEL_MEAN), arenaTexture("steel", THREE.RepeatWrapping)));
       rim.position.y = 0.06;
       // A dressed stone plate: the drawing of one block laid over its top, round the dark face.
       const plate = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 0.16, 32), toon(underDrawing(PAD.stone, STONE_BLOCK_MEAN), arenaTexture("stone-block")));

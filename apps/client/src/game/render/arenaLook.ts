@@ -9,7 +9,7 @@ import { shareTexture } from "./gfx.ts";
 import { asset } from "../../asset.ts";
 
 /** The drawings in assets/art/arena/ (recipe: assets/art/README.md, "Arena"); arenaLook.test.ts checks each is there. */
-export const ARENA_ART = ["floor-garden", "floor-forge", "floor-frost", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry", "basalt", "ice-wall", "quay-atlas", "roof-tiles", "cobbles", "ripples", "tree", "hedge", "planks", "timber", "crate", "stone-block", "iron-plate", "snow", "steel"] as const;
+export const ARENA_ART = ["floor-garden", "floor-forge", "floor-frost", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry", "basalt", "ice-wall", "quay-atlas", "roof-tiles", "cobbles", "ripples", "tree", "hedge", "planks", "timber", "crate", "stone-block", "iron-plate", "snow", "steel", "stone-grain", "awning", "floor-press"] as const;
 export type ArenaArtId = (typeof ARENA_ART)[number];
 
 /** The light an arena stands in, and what lies round it: the sky, the stands across the chasm and the chasm itself. */
@@ -168,9 +168,10 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
     },
   },
   // An iron works' press hall: the Forge's soot and iron without its fire in the floor, its side walls spiked plates
-  // on rails (PressWalls.ts). No painting of its own yet: the plain slabs.
+  // on rails (PressWalls.ts). Its floor: worn flagstones in straight courses, crossed by bands of riveted iron.
   press: {
-    pavingMute: 0,
+    paving: "floor-press",
+    pavingMute: 0.15,
     pavingEdge: "#b8aca4",
     dais: ["#bdb4ae", "#aaa19b", "#948c87"],
     rim: "forged",

@@ -271,12 +271,14 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   front that is only a picture on a box looks flat from every camera but the one it was drawn for. What is flat on
   the real thing stays a drawing: plaster, beams between posts, glass, planks, joints of masonry.
 - **Drawn detail is a drawing.** Where a surface needs more than a flat tone (paving, masonry, ironwork, leaves,
-  boards, timber, a crate, riveted iron, steel plate, snow), it gets a hand-inked drawing as its texture, in the
+  boards, timber, a crate, riveted iron, steel plate, snow, carved stone, an awning's canvas), it gets a hand-inked drawing as its texture, in the
   champions' line and flat cel fills, never a photo texture, never noise and never a pattern painted on a canvas in
-  code. A drawing that repeats is laid in meters (`masonryBox` in `render/ArenaWalls.ts`, `timberBox` and
-  `cylinderInMetres` in `render/Timber.ts`), the grain of wood along the post or beam; one drawn whole (a crate's face, one
+  code. A drawing that repeats is laid in meters (`masonryBox` in `render/ArenaWalls.ts`, `timberBox`,
+  `cylinderInMetres` and, for any other shape, `laidInMetres` in `render/kit/drawn.ts`), the grain of wood along the post or beam; one drawn whole (a crate's face, one
   dressed block of the rim) is laid once on each face. Where it replaces a flat tone, it is tinted to keep that tone
-  (`underDrawing`), so the arena's values do not move. The drawing carries its own ink line, so a card of ivy or iron gets no outline hull; solid blocks keep
+  (`underDrawing`), so the arena's values do not move; in a welded scene whose parts each have their own colour (a
+  house's beams, a statue's stone, a yard's grass), the part keeps its colour as a vertex tint over one shared drawing
+  (`drawnPaint`, `underDrawingPart`), so the scene still welds into one mesh per drawing. The drawing carries its own ink line, so a card of ivy or iron gets no outline hull; solid blocks keep
   theirs. Leaves and ironwork are flat cards cut out by alpha (hard edges, no blending), cel-shaded like the rest.
 
 - **Same look.** Every solid part is cel-shaded with the champions' toon material and lined with the same ink

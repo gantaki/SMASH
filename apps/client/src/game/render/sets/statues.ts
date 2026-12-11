@@ -1,13 +1,15 @@
 // Stone guardians for a scene (sets/Quay.ts): a figure twice a champion's height on a stepped plinth. Like the
 // houses, they are simple geometry welded into the scene's meshes (kit/StaticSet.ts): a robe, a torso, shoulders,
 // a head under a helm or a hood, a cloak down the back, and the one thing that says who it is: a great sword point
-// down before a knight, a lantern held up by a miller with a millstone at his side. Some forty parts each.
+// down before a knight, a lantern held up by a miller with a millstone at his side. Some forty parts each, the
+// weathered stone's drawing laid over every one in meters, in its tone.
 //
 // Built facing +z, standing on y = 0 with the plinth's axis on the origin: set `StaticSet.base` to stand it somewhere.
 
 import * as THREE from "three";
 import type { StaticSet } from "../kit/StaticSet.ts";
 import { box } from "../kit/lowpoly.ts";
+import { underDrawingPart, type Drawing } from "../kit/drawn.ts";
 
 export type Guardian = "knight" | "miller";
 
@@ -21,7 +23,8 @@ const STEPS = [0.42, 0.62] as const;
 const UPPER = 0.78;
 
 export interface StatueMaterials {
-  paint: THREE.Material;
+  /** The weathered stone's grain (`stone-grain`), each part tinted to its tone. */
+  stone: Drawing;
   glass: THREE.Material;
 }
 
@@ -31,7 +34,8 @@ export interface StatueMaterials {
  */
 export function addGuardian(set: StaticSet, m: StatueMaterials, kind: Guardian, radius: number): { x: number; y: number; z: number } | null {
   const part = (geometry: THREE.BufferGeometry, color: number, at: { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number; sx?: number; sy?: number; sz?: number }) => {
-    set.place(m.paint, geometry, at, { ink: true, color });
+    const laid = underDrawingPart(m.stone, geometry, color);
+    set.place(m.stone.material, laid.geometry, at, { ink: true, color: laid.color });
     geometry.dispose();
   };
   // The plinth: eight-sided, two steps, a pale band under the figure's feet.

@@ -8,11 +8,18 @@ import * as THREE from "three";
 import { arenaOf, arenaOutline, type MatchState } from "@smash/sim";
 import { rules } from "@smash/content";
 import { ICICLE_HEIGHTS, ICICLE_LENGTH, ICICLE_RADIUS, ICICLE_STEP, RIM_IRON } from "./Floor.ts";
-import { FLOOR_MARK_ORDER, G, basic } from "./gfx.ts";
+import { arenaTexture } from "./arenaLook.ts";
+import { masonryBox } from "./ArenaWalls.ts";
+import { FLOOR_MARK_ORDER, basic } from "./gfx.ts";
+import { IRON_PLATE_MEAN, underDrawing } from "./kit/drawn.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 
-/** The block's iron, a shade lighter than the rim's so its face reads against it, and how tall it stands. */
+/**
+ * The block's riveted iron (iron-plate), a shade lighter than the rim's so its face reads against it, the drawing laid
+ * this many meters to a repeat; and how tall it stands.
+ */
 const BLOCK_IRON = 0x4d4542;
+const BLOCK_TILE = 2.4;
 const BLOCK_HEIGHT = 1.15;
 /** The floor a step will cover: a warm red, laid in over the warning to this opacity and held while the wall moves. */
 const MARK_COLOUR = 0xff5a36;
@@ -35,6 +42,13 @@ export class PressWalls {
   /** How far out the moving walls stand at rest (the outline's side), in the group's frame, where they close along x. */
   private readonly out: number;
   private readonly markMat = basic(MARK_COLOUR, MARK_OPACITY);
+  /**
+   * The blocks' box, one meter thick and stretched to the block's thickness: the faces that thickness runs across
+   * (its top and its ends) have their u laid again as it changes (`lay`), so the iron's drawing does not stretch.
+   */
+  private readonly blockGeometry: THREE.BoxGeometry;
+  private readonly blockUv: Float32Array;
+  private laidFor = -1;
 
   /** The walls of the Press, or null on an arena whose walls stand. */
   static of(state: MatchState): PressWalls | null {
@@ -52,7 +66,9 @@ export class PressWalls {
     this.out = out;
     this.group.rotation.y = turn;
     const ink = inkMaterial(ENV_INK);
-    const iron = toon(BLOCK_IRON);
+    const iron = toon(underDrawing(BLOCK_IRON, IRON_PLATE_MEAN), arenaTexture("iron-plate", THREE.RepeatWrapping));
+    this.blockGeometry = masonryBox(1, BLOCK_HEIGHT, along * 2, BLOCK_TILE);
+    this.blockUv = (this.blockGeometry.getAttribute("uv").array as Float32Array).slice();
     const spikeIron = toon(RIM_IRON);
     const cone = new THREE.ConeGeometry(ICICLE_RADIUS, ICICLE_LENGTH, 6);
     this.markMat.polygonOffset = true;
@@ -63,7 +79,7 @@ export class PressWalls {
     const dummy = new THREE.Object3D();
     for (const sign of [1, -1]) {
       const face = new THREE.Group();
-      const block = new THREE.Mesh(G.box, iron);
+      const block = new THREE.Mesh(this.blockGeometry, iron);
       block.castShadow = block.receiveShadow = true;
       block.position.y = BLOCK_HEIGHT / 2;
       face.add(block);
@@ -112,6 +128,7 @@ export class PressWalls {
     const thick = Math.max(MIN_THICK, this.out - half);
     const band = Math.max(MIN_THICK, half - target);
     this.markMat.opacity = MARK_OPACITY * mark;
+    this.lay(thick);
     for (const s of this.sides) {
       s.face.position.x = s.sign * half;
       s.block.scale.x = thick;
@@ -119,5 +136,15 @@ export class PressWalls {
       s.mark.scale.x = band;
       s.mark.position.x = s.sign * (target + band / 2);
     }
+  }
+
+  /** Lays the iron's u across the block's thickness again, when it has changed (only while a wall moves). */
+  private lay(thick: number): void {
+    if (thick === this.laidFor) return;
+    this.laidFor = thick;
+    const uv = this.blockGeometry.getAttribute("uv") as THREE.BufferAttribute;
+    // BoxGeometry's faces: +x, -x, +y, -y, +z, -z, four vertices each; x runs along u on the last four.
+    for (let i = 2 * 4; i < 6 * 4; i++) uv.setX(i, this.blockUv[i * 2]! * thick);
+    uv.needsUpdate = true;
   }
 }

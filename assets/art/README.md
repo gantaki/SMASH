@@ -230,6 +230,7 @@ Drawings an arena's look uses as textures (`apps/client/src/game/render/arenaLoo
 | `arena/floor-garden.webp` | The Stone Arena's paving, the whole floor from above | 2048×2048, opaque, WebP quality 82; laid from wall to wall (36 m), so the rings must be centred |
 | `arena/floor-forge.webp` | The Forge's floor: dark slate laid as a radial star, three bands of riveted iron | 2048×2048, opaque, WebP quality 82; laid over the hexagon out to its corners (48.5 m) |
 | `arena/floor-frost.webp` | The Frost Gates' floor: lake ice over old paving, blown snow toward the edges | 2048×2048, opaque, WebP quality 84; laid over the octagon out to its corners (41.1 m) |
+| `arena/floor-press.webp` | The Press's floor: small flagstones in staggered courses, crossed by bands of riveted iron plate | 2048×2048, opaque, WebP quality 82; laid over the hall out to its corners |
 | `arena/basalt.webp` | Basalt blocks bound with two riveted iron straps (the Forge's anvil walls), repeats both ways | 512×512, opaque |
 | `arena/ice-wall.webp` | Sawn blocks of frosted ice (the Frost Gates' walls), repeats both ways | 512×512, opaque |
 | `arena/quay-atlas.webp` | The Mill Quay's houses: four fronts across the top (512 px each), a town gate (not used) and a timbered gable under them | 2048×1024, opaque, WebP quality 88; cells are named in `render/sets/Quay.ts`, with what stands out of each front (`RELIEF`) |
@@ -248,7 +249,9 @@ Drawings an arena's look uses as textures (`apps/client/src/game/render/arenaLoo
 | `arena/stone-block.webp` | One dressed stone block, light neutral grey, bevelled edges, drawn whole to the edges (the rim's blocks and corner piers, a fence's plinth, a jump pad), tinted to each wall's stone | 512×512, opaque |
 | `arena/iron-plate.webp` | Riveted plates of blackened iron in offset rows (a spiked beam, the Forge's and the Press's pillar plinths and beams), repeats both ways | 512×512, opaque |
 | `arena/steel.webp` | Worn steel plates with riveted joints across (the cap of an anvil wall), repeats both ways | 512×512, opaque; a tile is 2.4 m |
-| `arena/snow.webp` | Packed snow from above, soft drifts outlined in pale blue-grey (snow on the Frost Gates' rim and on its ice walls), repeats both ways | 512×512, opaque; a tile is 1.6 m on a wall |
+| `arena/snow.webp` | Packed snow from above, soft drifts outlined in pale blue-grey (snow on the Frost Gates' rim, its ice walls and its patches of snowed-over stone), repeats both ways | 512×512, opaque; a tile is 1.6 m on a wall |
+| `arena/stone-grain.webp` | The weathered surface of carved stone, no joints: fine pits, hairline cracks, pale lichen (statues, copings, a column's plinth and urn, the Mill Quay's kerbs and pale stone), repeats both ways | 512×512, opaque; a tile is 1.4 m |
+| `arena/awning.webp` | A market awning's canvas: four stripes, faded ochre and moss green, creased and stained (the Mill Quay's stalls), repeats both ways | 512×512, opaque |
 
 Generated with `/v1/images/generations` (`gpt-image-2.6-sunburst`, quality `high`, `background: transparent` for the
 cutouts), no reference image: the look is held by a texture style line used in every prompt:
@@ -289,6 +292,14 @@ then the subject. What each subject has to say, or the result cannot be used:
   blue-grey shade (#d9e4ee, #c3d3e2), ink lines #8aa0b6, nothing darker". Wood colours "weathered warm brown
   (#8f6e4f, #7d5f43, #9c7c5b)"; the model draws them more orange than asked, so the boards, the timber and the crate
   are taken to 72% of their colour when saved (luminance kept).
+- **Carved stone, canvas, the Press's floor** (December 2026): carved stone "the weathered surface of an old carved
+  stone statue … No blocks, no joints, no carving, no edges: only the surface … light neutral grey-green stone, little
+  colour (#b4b2a6, #a5a397, #c0beb3)", light so it is tinted to every pale stone it stands for; the awning "Exactly
+  four broad vertical stripes of equal width … faded ochre (#cfa95e), moss green (#6f7a4c)"; the Press's floor "Worn
+  rectangular flagstones laid in straight courses … the flagstones are VERY SMALL in the picture: about forty
+  flagstones side by side across each row" (asked for less, the model draws them a metre and a half long or more),
+  "Every so often a straight band of riveted iron floor plate crosses the whole floor", and the Forge's "Completely
+  unlit cold stone and iron" line.
 - **A house front** (through `/v1/images/edits`, the chosen mockup of the arena as the reference "ONLY for the look of
   its houses, roofs, stone and cobbles"): "the front wall of ONE old half-timbered town house, drawn straight on …
   No roof, no sky, no ground, no neighbours: the wall alone fills the whole image edge to edge, a plain rectangle. Two

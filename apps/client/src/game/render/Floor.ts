@@ -15,7 +15,8 @@ import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 import { clockRadius, runeBand } from "./OrbClock.ts";
 import { weld } from "./kit/StaticSet.ts";
 import { buildFence } from "./Rim.ts";
-import { STONE_BLOCK_MEAN, underDrawing } from "./Timber.ts";
+import { IRON_PLATE_MEAN, STONE_BLOCK_MEAN, cylinderInMetres, underDrawing } from "./kit/drawn.ts";
+import { masonryBox } from "./ArenaWalls.ts";
 
 /** How thick the slab is, and how far down the wall's foundation goes. */
 export const FLOOR_DEPTH = 1.1;
@@ -34,6 +35,8 @@ const RIM_FROZEN = 0x56697a;
 /** The same wall round a foundry: soot-dark basalt, iron teeth on it, taller. */
 const RIM_FORGED = 0x554c4a;
 export const RIM_IRON = 0x3f3836;
+/** The iron plate's drawing covers this many meters each way. */
+const IRON_TILE = 1.2;
 /** A wall's blocks are of two heights, turn about. */
 const RIM_HEIGHTS = [0.85, 1.25] as const;
 const RIM_FORGED_HEIGHTS = [0.95, 1.35] as const;
@@ -510,18 +513,29 @@ function paintIceSheet(g: CanvasRenderingContext2D, S: number): void {
 
 /** Stone under packed snow, where a floor of ice leaves paving bare of it: snow-white slabs with grey seams. */
 const SNOW_FILL = "rgba(250,251,252,.98)";
+/** The snow's drawing on the floor covers this many meters each way. */
+const SNOW_TILE = 1.6;
 
 /**
  * Paints the layout's surfaces over the floor: a fill per tile and a texture that says what it does. Tiles of the
  * layout's own floor are left as painted (`base`); on a floor of ice, stone is drawn as paving under packed snow.
  */
-function paintSurfaces(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number, base: SurfaceKind): void {
+function paintSurfaces(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number, base: SurfaceKind, snow: HTMLImageElement | null): void {
+  // Stone on a floor of ice is stone under snow: the snow's drawing (drifts from above) laid in meters, once it is in.
+  let snowFill: string | CanvasPattern = SNOW_FILL;
+  if (snow?.complete && snow.naturalWidth > 0) {
+    const pattern = g.createPattern(snow, "repeat");
+    if (pattern) {
+      pattern.setTransform(new DOMMatrix().scaleSelf((SNOW_TILE * k) / snow.naturalWidth));
+      snowFill = pattern;
+    }
+  }
   floorTiles.forEach((t, i) => {
     const kind = surfaceOfTile(state, i);
     if (kind === base) return;
     if (kind === "stone") {
       tilePath(g, t, k, m);
-      g.fillStyle = SNOW_FILL;
+      g.fillStyle = snowFill;
       g.fill();
       g.strokeStyle = "rgba(120,140,155,.45)";
       g.lineWidth = 2;
@@ -683,6 +697,8 @@ export class Floor implements Ground {
   private readonly reach: number;
   /** The look's painting of the paving, where it has one (drawn once it has loaded; the plain slabs until then). */
   private readonly paving: HTMLImageElement | null;
+  /** The snow's drawing, for stone on a floor of ice (null on any other floor). */
+  private readonly snow: HTMLImageElement | null;
   private readonly look: ArenaLook;
   /** Where the wall's braziers burn: the world lights their fires (it owns the particles). */
   readonly braziers: { x: number; y: number; z: number }[] = [];
@@ -708,6 +724,12 @@ export class Floor implements Ground {
           this.layout = null;
         })
       : null;
+    this.snow =
+      arenaOf(state).floor === "ice"
+        ? pavingImage("snow", () => {
+            this.layout = null;
+          })
+        : null;
     paintBase(this.canvas.getContext("2d")!, TEXTURE_SIZE, this.reach);
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
@@ -809,6 +831,8 @@ export class Floor implements Ground {
     // Something stands on every corner of a dressed wall: a brazier on a forged one, an ice crystal on a frozen one.
     const corners = style === "forged" || style === "frozen" ? wallCorners(shape) : [];
     const glow = corners.length ? new THREE.SpriteMaterial({ map: glowTexture(), color: style === "forged" ? BRAZIER_GLOW : CRYSTAL_GLOW, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }) : null;
+    // A forged wall's corner plate and brazier bowl: iron plate, one material for every corner so they weld.
+    const forgedIron = style === "forged" ? toon(underDrawing(RIM_IRON, IRON_PLATE_MEAN), arenaTexture("iron-plate", THREE.RepeatWrapping)) : null!;
     for (const c of corners) {
       const out = Math.hypot(c.x, c.z);
       const x = (c.x / out) * (out + 0.55);
@@ -827,8 +851,8 @@ export class Floor implements Ground {
       part(G.box, blockStone, (CORNER_PIER - FLOOR_DEPTH) / 2, 1.5, CORNER_PIER + FLOOR_DEPTH, 1.5);
       let lit = CORNER_PIER;
       if (style === "forged") {
-        part(G.box, toon(RIM_IRON), CORNER_PIER + 0.08, 1.7, 0.16, 1.7);
-        part(new THREE.CylinderGeometry(0.72, 0.42, 0.5, 12), toon(RIM_IRON), CORNER_PIER + 0.41);
+        part(masonryBox(1.7, 0.16, 1.7, IRON_TILE), forgedIron, CORNER_PIER + 0.08);
+        part(cylinderInMetres(new THREE.CylinderGeometry(0.72, 0.42, 0.5, 12), IRON_TILE), forgedIron, CORNER_PIER + 0.41);
         const coal = part(G.circle, basic(0xff6a1c), CORNER_PIER + 0.67, 0.6, 1, 0.6);
         coal.castShadow = false;
         lit = CORNER_PIER + 0.7;
@@ -894,7 +918,7 @@ export class Floor implements Ground {
     else if (base === "ice") paintIceSheet(g, TEXTURE_SIZE);
     else paintBase(g, TEXTURE_SIZE, this.reach);
     if (this.look.troughs) paintTroughs(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2);
-    paintSurfaces(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, base);
+    paintSurfaces(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, base, this.snow);
     paintDais(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, this.look.dais);
     this.texture.needsUpdate = true;
   }
