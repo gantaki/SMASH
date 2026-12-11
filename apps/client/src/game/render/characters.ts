@@ -17,6 +17,7 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { keep, share, shareTexture, texturesOf } from "./gfx.ts";
 import { toonCopy, toonFrom } from "./toon.ts";
 import type { Gait } from "./animator.ts";
+import { asset } from "../../asset.ts";
 
 /**
  * An animated model (ADR 0008): Meshy's humanoid skeleton with named clips (idle, walk, run, attack…).
@@ -526,7 +527,7 @@ export function loadCharacter(id: string): Promise<void> {
   const pending = inFlight.get(id);
   if (pending) return pending;
   const isProp = Object.hasOwn(PROP_OWNERS, id);
-  const request = loader.loadAsync(`/characters/${id}.glb`).then((gltf) => {
+  const request = loader.loadAsync(asset(`/characters/${id}.glb`)).then((gltf) => {
     // The model's geometry and pictures are the cache's, for the session: every copy of it draws with them, and a
     // view going away leaves them on the renderer (gfx.ts `release`). A copy's materials are its own (toonCopy).
     const textures = new Set<THREE.Texture>();

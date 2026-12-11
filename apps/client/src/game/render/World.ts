@@ -27,6 +27,7 @@ import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
 import { isZoned } from "./zone.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { stoneBox, stoneMaterial } from "./vfx/earth.ts";
+import { asset } from "../../asset.ts";
 
 interface Fire {
   x: number;
@@ -139,7 +140,7 @@ const REBUILD = { time: 0.55, stagger: 0.45, moved: 0.3, sink: { crate: 1.25, wo
 const REBUILD_DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 /** The orb's model (assets/props/orb.glb, built by tools/blender/prop_import.py one meter tall): a blue crystal in
  * rune rings. Scaled to about its hitbox's diameter, it hovers with its middle at ORB_HOVER. */
-const ORB_MODEL = "/props/orb.glb";
+const ORB_MODEL = asset("/props/orb.glb");
 const ORB_SIZE = 1.9;
 const ORB_HOVER = 1.5;
 /** The model's own colours, lit from inside: the crystal and the runes glow, a hit makes the whole of it flare. */

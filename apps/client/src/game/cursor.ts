@@ -3,10 +3,12 @@
 // drawn on the floor under it. Presentation only. The picture is drawn by tools/art/cursors.ts into
 // assets/art/ui/cursors/ at CURSOR_SIZE and twice that; the browser picks by the screen's density.
 
+import { asset } from "../asset.ts";
+
 /** The cursor's side in CSS pixels; its hot spot (the point of aim) is the middle. */
 export const CURSOR_SIZE = 56;
 
-export const cursorImage = (scale: 1 | 2 = 1): string => `/art/ui/cursors/aim${scale === 2 ? "@2x" : ""}.png`;
+export const cursorImage = (scale: 1 | 2 = 1): string => asset(`/art/ui/cursors/aim${scale === 2 ? "@2x" : ""}.png`);
 
 /**
  * The CSS `cursor` value: the sharper picture on a dense screen where the browser can choose (`dense`), the plain

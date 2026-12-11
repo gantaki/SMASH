@@ -20,6 +20,7 @@ import {
 import { shareTexture } from "./gfx.ts";
 import { compileInSlices } from "./programs.ts";
 import { SPINE_PX_PER_M, SPINE_VFX, isSpineVfx, spineFiles, type SpineEffectDef } from "./vfx/spineManifest.ts";
+import { asset } from "../../asset.ts";
 
 const MAX_VERTICES = 8192;
 const MAX_INDICES = 12288;
@@ -317,11 +318,11 @@ function loadFile(base: string, file: string): Promise<SpineFile> {
   let pending = files.get(url(""));
   if (pending) return pending;
   const get = async (ext: string) => {
-    const r = await fetch(url(ext));
+    const r = await fetch(asset(url(ext)));
     if (!r.ok) throw new Error(`${url(ext)}: ${r.status}`);
     return r;
   };
-  pending = Promise.all([get("atlas").then((r) => r.text()), get("skel").then((r) => r.arrayBuffer()), new THREE.TextureLoader().loadAsync(url("png"))]).then(([atlasText, skel, texture]) => {
+  pending = Promise.all([get("atlas").then((r) => r.text()), get("skel").then((r) => r.arrayBuffer()), new THREE.TextureLoader().loadAsync(asset(url("png")))]).then(([atlasText, skel, texture]) => {
     const { atlas, data } = parseSpine(atlasText, new Uint8Array(skel));
     if (atlas.pages.length !== 1) throw new Error(`${url("atlas")}: ${atlas.pages.length} pages, one is supported`);
     // Spine UVs count from the top-left of the page.

@@ -11,6 +11,7 @@ import { haulVoice } from "./packs/haul.ts";
 import { luneVoice } from "./packs/lune.ts";
 import { quillVoice } from "./packs/quill.ts";
 import { pyraVoice } from "./packs/pyra.ts";
+import { asset } from "../../asset.ts";
 
 /** The synthetic voice a pack's lines are generated with (ElevenLabs text to speech). */
 export interface VoiceTts {
@@ -90,7 +91,7 @@ export function packSounds<E extends string>(folder: string, pack: LinePack<E>, 
     const lines = pack.lines[event];
     if (!lines?.length) continue;
     out[voiceSoundId(folder, event)] = {
-      files: lines.map((_, i) => `/voice/${folder}/${lineKey(event, i)}.mp3`),
+      files: lines.map((_, i) => asset(`/voice/${folder}/${lineKey(event, i)}.mp3`)),
       volume: pack.volume ?? VOICE_MIX.volume,
       bus: "voice",
     };
