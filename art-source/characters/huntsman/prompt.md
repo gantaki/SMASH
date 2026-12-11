@@ -29,3 +29,21 @@ The reference image is ONLY the style guide: match its hand-inked line work, hat
 ## concept_f
 
 The reference image is ONLY the style guide: match its hand-inked line work, hatching, flat cel colouring and framing exactly. Do not copy its character, face, outfit, pose or colours: no helmet, no shield, no axe, no gold, no navy blue. Hand-drawn character illustration for a fantasy gladiator-arena hero brawler: bold black ink outlines with lively, variable line weight, angular brush-pen strokes, cross-hatching and dry-brush ink in the shadows, flat saturated colour fills with hard-edged cel shading and very few soft gradients, slight paper grain, the visible energy of a hand-inked comic or concept-art drawing. Slightly exaggerated heroic proportions, crisp readable silhouette. No text, no letters, no signature, no logo, no frame, no border, no watermark. Character portrait, waist-up, three-quarter view turned slightly to the left, looking at the viewer. An original champion with the bold, instantly readable archetype design of a MOBA or arena-brawler hero: a huntress, the forest warden who runs the royal hunt with her hound and her traps. An adult woman, athletic, strong shoulders and arms, a pronounced feminine figure and a deep neckline. Face: about forty, a weathered, sun-darkened, lined face with strong cheekbones and a broad nose, crow's feet, a missing notch in one ear, three parallel healed claw scars down one cheek. Hair: thick black hair streaked with grey, cut short and blunt at the jaw, a little wild. Expression: a loud, delighted, raucous laugh with her head tilted back slightly, eyes squeezed half shut with laughter, the joy of the chase. Outfit: a deep hooded half-cape of dark spruce green, the hood thrown back, with a thick collar of russet fox fur; a laced russet leather bodice over a cream linen shirt with rolled sleeves; a heavy short hunting crossbow propped on her right shoulder; a hunting horn of pale antler on a strap at her hip; a leather glove and bracer on her left arm, and in her left hand she holds up an iron jaw trap with jagged teeth by its short chain, showing it to the viewer. Her personal palette: dark spruce green, russet fox-red, cream white, with blackened silver as the one metal and pale antler-ivory. No gold, no navy blue, no purple, no brass, no orange glow. NO earrings, no jewellery, no makeup, no lipstick, no hand on the hip, no long flowing hair, no red or copper hair, no blonde or white hair. Her face must NOT be the usual pretty heroine face with half-lidded eyes and a sly closed-lip smirk.  Transparent background, the character is a clean cutout with nothing behind it. The figure is cropped by the bottom edge of the image only: leave an empty transparent margin at the left, right and top edges.
+
+# D, chosen (11 December 2026): the crossbow redrawn
+
+The owner took D. Its crossbow was drawn wrong (no clear bow across the stock, the string going nowhere), so it was
+redrawn through `/v1/images/edits` with D itself as the only image. Prompts that spelled out a loaded bolt, a trigger
+and the trap's teeth were refused by the moderation ("violence"); this one went through and changed nothing but the
+crossbow:
+
+> Hand-inked character illustration. Keep this picture the same: same woman, same face, soot stripe, hair, clothes,
+> colours and line style. Only fix the crossbow resting on her right shoulder: draw it complete and well made, clearly
+> readable. A straight walnut stock held in her right hand, a symmetrical curved steel bow fixed across the front end
+> of the stock, both tips visible, one cream string from tip to tip hooked on the catch on top of the stock, a small
+> stirrup loop at the front. The front of the crossbow points up to the upper left, away from her face, nothing cut
+> off by the image edge. Transparent background, cutout, cropped by the bottom edge only.
+
+The Hound goes to her and is drawn in her palette: `assets/characters/hound.glb` (its texture recoloured in place:
+navy cloth to spruce green, gold to blackened silver, the tan coat to russet) and the `paw` icon (redrawn with the old
+one as the style guide and a render of the recoloured model as the second reference, on bright fox orange #f5913e).

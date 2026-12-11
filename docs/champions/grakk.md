@@ -53,7 +53,9 @@ shove, Shield Bash. High health.
 
 ## Look
 
-Model `assets/characters/grakk.glb`; the Hound is `assets/characters/hound.glb`. The thrown axe is his own, cut from his
+Model `assets/characters/grakk.glb`; the Hound is `assets/characters/hound.glb`, already drawn (model and `paw` icon) in the palette of
+the huntress it goes to when the Hound kit is split off him (russet coat, spruce-green cloth, blackened silver;
+`art-source/characters/huntsman/`). The thrown axe is his own, cut from his
 model (`assets/characters/grakk_axe.glb`, a projectile with `visual.shape: "prop"`), drawn twice its size and spinning
 flat. Spine: the Cleave's slash and hit, the axe's throw and hit, the Leap's landing, the old Counter's stance and answer (raised with the Shield Wall for now),
 the Hound's bite and pin, the Whirlwind's loop, tick and end. In code (`render/vfx/grakk/`): a crescent on the floor, a

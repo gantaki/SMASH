@@ -104,7 +104,7 @@ the tier must be readable before the picture is.
 | Tier | Slots | Background | Colour | Shape in the UI |
 |---|---|---|---|---|
 | **Plain** | LMB, RMB, Space, Q | The palette's dark flat background, empty | Three colours plus ink | Square |
-| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Krom: spring green; Lune: periwinkle blue; Gochu: coral-rose; Hystrix: tawny ochre; Tala: canvas cream; Phalena: bright foxfire lime; Chanchu: azure blue; Trill: peach; Tenebra: dusky rose; Jana: silver-white; Senba: light peach; Atrax: warm sand; Rosmar: sea-slate blue) | Full colour, four or five | **Round** |
+| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow, but the Hound's `paw` is on bright fox orange `#f5913e`, the huntress's, who takes it; Krom: spring green; Lune: periwinkle blue; Gochu: coral-rose; Hystrix: tawny ochre; Tala: canvas cream; Phalena: bright foxfire lime; Chanchu: azure blue; Trill: peach; Tenebra: dusky rose; Jana: silver-white; Senba: light peach; Atrax: warm sand; Rosmar: sea-slate blue) | Full colour, four or five | **Round** |
 | **Ultimate** | R | **Bright sunburst** of wide inked rays in the palette's hot colours | Full colour plus a white-hot highlight | **Bigger square in a gold frame** |
 
 Rules for every tier:
