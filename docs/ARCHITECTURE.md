@@ -221,7 +221,8 @@ assets/
   props/         prop models
   vfx/           Spine exports
   sfx/ music/ voice/   sound effects, music loops, voice lines and announcer calls
-art-source/      reference images and raw meshes (meshes git-ignored)
+art-source/      what the assets are made from: references, stripped Tripo exports, rigs and unpacked model builds
+                 (raw Meshy meshes and other meshes git-ignored: art-source/README.md)
 docs/
   GAME_DESIGN.md       vision, the match, controls, resources, kits, roadmap
   MECHANICS.md         ability kinds, statuses, knockback, immaterial frames

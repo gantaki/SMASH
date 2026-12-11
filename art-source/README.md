@@ -2,12 +2,18 @@
 
 Inputs for generated game assets. Not served and not part of the build (`assets/` is).
 
+What `.gitignore` here keeps out: raw Meshy meshes, the task JSON beside them and any other mesh, except the unpacked
+build of a model (`characters/<id>/build/<id>.glb`), a Tripo body's cleaned rig (`characters/<id>/tripo/rig.glb`) and
+the stripped Tripo exports (`characters/<id>/tripo/*_tripo.glb`, `props/<id>/tripo/*_tripo.glb`), which are kept
+(`docs/MODELS.md` §2, §8).
+
 - `ui/cursors/aim.svg`: the arena's cursor, written with the pictures the game loads by
   `node tools/art/cursors.ts` (the drawing is that file's code; change it there).
 - `characters/<id>/reference.png`: the image the 3D model was generated from.
 - `characters/<id>/meshy.glb`: the raw image-to-3D mesh (git-ignored with the task JSON: size and signed URLs). Turn it into the game model
   with `blender -b --factory-startup --python tools/blender/rig_import.py -- <id> art-source/characters/<id>/meshy.glb assets/characters/<id>.glb`.
-- `characters/<id>/tripo/<id>_tripo.glb`: a body generated and rigged in Tripo (Mixamo preset; git-ignored). Its rig,
+- `characters/<id>/tripo/<id>_tripo.glb`: a body generated and rigged in Tripo (Mixamo preset; kept, stripped of the
+  maps the build never reads, `docs/MODELS.md` §2). Its rig,
   carried-over clips and hand-keyed clips are built by `tripo_rig.py`, `retarget_clips.py` and `key_clips.py`: the steps
   and commands are in `docs/MODELS.md`.
 - `props/<id>/reference_*.png`: references for a prop made in Tripo (image to model), with the `prompt.txt` they were
