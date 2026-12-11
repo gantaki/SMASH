@@ -2,7 +2,7 @@
 // a P2P room (net.ts, ADR 0003). JSON for now.
 
 /** Bumped when a client and a server of two builds could not play together. */
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 export const DEFAULT_SERVER_PORT = 2567;
 
 /** Room codes avoid look-alike characters (0/O, 1/I/L). */
@@ -27,6 +27,7 @@ export function decode<T extends { t: string }>(raw: string): T | null {
 }
 
 export * from "./chat.ts";
+export * from "./inputPacket.ts";
 export * from "./lobby.ts";
 export * from "./net.ts";
 export * from "./server.ts";

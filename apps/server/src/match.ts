@@ -1,5 +1,6 @@
 // One match on the authoritative server (ADR 0051): the sim at 60 ticks a second, paced by the death slow motion,
-// from the players' commands, and a stream of snapshots to each player. No rendering, no browser timers: the loop
+// from the players' commands, and a stream of snapshots to each player, each a delta from the newest snapshot that
+// player has applied (ADR 0063). No rendering, no browser timers: the loop
 // is the server's own, so a player's slow machine or hidden tab no longer holds the match up for the other.
 //
 // Transport-free: the players are links that take snapshots, and time comes from the caller (index.ts runs it on a
@@ -72,7 +73,7 @@ export class ServerMatch {
   ) {
     this.host = new MatchHost(config);
     for (const [id, { slot, link }] of players) {
-      this.seats.set(id, { slot, link, stream: new SnapshotStream(config.matchId), loaded: false, state: "on", reloadingFor: 0 });
+      this.seats.set(id, { slot, link, stream: new SnapshotStream(config.matchId, "acked"), loaded: false, state: "on", reloadingFor: 0 });
     }
     this.deathSlow.reset(this.host.state);
   }
@@ -119,6 +120,14 @@ export class ServerMatch {
     if (seat) this.host.pushInput(seat.slot, raw);
   }
 
+  /**
+   * The player has applied the snapshot of `tick` (it says so with its commands): its later snapshots build on it
+   * (SnapshotStream.ack, ADR 0063).
+   */
+  ack(playerId: string, matchId: number, tick: number): void {
+    if (matchId === this.config.matchId) this.seats.get(playerId)?.stream.ack(tick);
+  }
+
   /** The player's loading screen is done. */
   loaded(playerId: string, matchId: number): void {
     const seat = this.seats.get(playerId);
@@ -151,7 +160,7 @@ export class ServerMatch {
     const seat = this.seats.get(playerId);
     if (!seat) return true;
     seat.link = link;
-    seat.stream = new SnapshotStream(this.config.matchId);
+    seat.stream = new SnapshotStream(this.config.matchId, "acked");
     seat.stream.requestFull();
     if (matchId === this.config.matchId) {
       seat.state = "on";

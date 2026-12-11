@@ -9,6 +9,7 @@ import {
   PROTOCOL_VERSION,
   SERVER_CHANNELS,
   decode,
+  packInputs,
   type ClientMessage,
   type DropReport,
   type NetInput,
@@ -400,7 +401,13 @@ export class ServerConnection {
           ordered: false,
           maxRetransmits: 0,
         });
-        this.snapDc = pc.createDataChannel(SERVER_CHANNELS.snap.label, { negotiated: true, id: SERVER_CHANNELS.snap.id, ordered: true });
+        // Unordered and never resent, as the server sends them (ADR 0063): a lost snapshot is passed over.
+        this.snapDc = pc.createDataChannel(SERVER_CHANNELS.snap.label, {
+          negotiated: true,
+          id: SERVER_CHANNELS.snap.id,
+          ordered: false,
+          maxRetransmits: 0,
+        });
         this.inputDc.onmessage = (ev) => {
           this.watch.heard(performance.now());
           const m = typeof ev.data === "string" ? decode<ServerMessage>(ev.data) : null;
@@ -412,7 +419,7 @@ export class ServerConnection {
           try {
             this.snapArrived(JSON.parse(ev.data) as GameSnapshot, ev.data.length);
           } catch {
-            // A malformed snapshot is dropped; the next delta asks for a full one.
+            // A malformed snapshot is dropped; the next one builds on one we have.
           }
         };
         pc.onicecandidate = (ev) => {
@@ -471,20 +478,22 @@ export class ServerConnection {
         if (msg.t === "loaded" || msg.t === "resync") this.send({ t: msg.t, matchId: msg.matchId });
       },
       onControl: (fn) => this.control.on(fn),
-      sendInput: (input) => {
-        if (this.recentInputs[0]?.matchId !== input.matchId) this.recentInputs.length = 0;
+      sendInput: (input, _hostId, ack = -1) => {
+        // A packet holds commands of consecutive seqs (InputPacket): another match, or a gap, starts it over.
+        const last = this.recentInputs[this.recentInputs.length - 1];
+        if (last && (last.matchId !== input.matchId || last.seq + 1 !== input.seq)) this.recentInputs.length = 0;
         this.recentInputs.push(input);
         if (this.recentInputs.length > INPUT_REDUNDANCY) this.recentInputs.shift();
         if (this.onUdp) {
           try {
-            this.inputDc!.send(JSON.stringify({ t: "in", inputs: this.recentInputs }));
+            this.inputDc!.send(JSON.stringify(packInputs(this.recentInputs, ack)));
             return;
           } catch {
             // The channel just closed: the WebSocket.
           }
         }
         // The WebSocket loses nothing: the latest command is enough.
-        this.send({ t: "in", inputs: [input] });
+        this.send(packInputs([input], ack));
       },
       // The server sends the snapshots; a player never receives commands.
       onInput: () => () => {},

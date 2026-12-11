@@ -24,6 +24,7 @@ import {
   sanitizeArenaPool,
   sanitizeChatPacket,
   sanitizePlayerName,
+  unpackInputs,
 } from "@smash/protocol";
 import type { ArenaId } from "@smash/content";
 import type { ChampionPick, ClientMessage, DropReport, LobbyStats, PlayerId, ServerErrorCode, ServerMessage, TeamSize } from "@smash/protocol";
@@ -81,7 +82,6 @@ export type PeerFactory = (playerId: string, signals: PeerSignals) => PlayerPeer
 /** Over the WebSocket, the server holds back a snapshot while more than this waits to go (TCP's own queue on top). */
 const WS_SNAP_BACKLOG_BYTES = 64 * 1024;
 /** Commands in one packet: the client sends its last four (p2p.ts's redundancy); more is a misbehaving client. */
-const MAX_INPUTS_PER_PACKET = 8;
 const MAX_MESSAGE_CHARS = 64 * 1024;
 /** The room list and the lobby's numbers go out at most this often while they change, in milliseconds. */
 export const LIST_PUSH_MS = 500;
@@ -457,11 +457,12 @@ export class GameServer {
         return;
       }
       case "in": {
-        if (!Array.isArray(msg.inputs)) return;
-        const inputs = msg.inputs.slice(-MAX_INPUTS_PER_PACKET);
+        const packet = unpackInputs(msg);
+        if (!packet) return;
         return this.inMatch(player, (match) => {
           this.traffic.inputPackets[viaPeer ? "udp" : "tcp"]++;
-          for (const input of inputs) match.pushInput(player.id, input);
+          for (const input of packet.inputs) match.pushInput(player.id, input);
+          if (packet.ack !== null && typeof packet.matchId === "number") match.ack(player.id, packet.matchId, packet.ack);
         });
       }
       case "ping": {

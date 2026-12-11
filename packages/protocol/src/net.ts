@@ -56,6 +56,12 @@ export interface NetSnapshot<TState = unknown, TEvent = unknown> {
   inputAcks: ({ seq: number; queueDepth: number } | null)[];
   state: TState;
   events: TEvent[];
+  /**
+   * The tick each of `events` happened on, where they may come again (the server's snapshots, ADR 0063): every event
+   * since the snapshot a delta builds on rides until the player has applied a later one, so it plays only those after
+   * the newest snapshot it had. Absent: each event comes once.
+   */
+  eventTicks?: number[];
 }
 
 /**

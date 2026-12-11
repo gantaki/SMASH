@@ -1,4 +1,4 @@
-import { sanitizeNetInput, type NetInput } from "@smash/protocol";
+import { canonicalInput, sanitizeNetInput, type NetInput } from "@smash/protocol";
 import { emptyInput, type PlayerInput } from "@smash/sim";
 
 /** Smooth short packet gaps. At 60 Hz nine missing ticks are 150 ms. */
@@ -13,14 +13,18 @@ export const ONLINE_CATCH_UP_TICKS = 30;
 const MAX_QUEUE = 6;
 const TRIM_QUEUE_TO = 4;
 
+/**
+ * The command as it is sent and as the host plays it (inputPacket.ts): its numbers to a thousandth, its slots in a
+ * set order. The player predicts with this, not with its raw input, so prediction and host play the same command.
+ */
 export function toNetInput(matchId: number, seq: number, input: PlayerInput): NetInput {
-  return {
+  return canonicalInput({
     matchId, seq,
     moveX: input.move.x, moveZ: input.move.z,
     aimX: input.aim.x, aimZ: input.aim.z,
     press: [...input.press], holdPrimary: input.holdPrimary, cancel: input.cancel,
     ex: [...input.ex], held: [...input.held],
-  };
+  });
 }
 
 export function fromNetInput(net: NetInput): PlayerInput {

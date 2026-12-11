@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GuestSession, type GameSnapshot } from "@smash/netcode";
-import { CLOSE_TAKEN_OVER, MATCH_FOUND_MS, PROTOCOL_VERSION, RESUME_GRACE_MS, type ClientMessage, type OnlineMatchConfig, type ServerMessage } from "@smash/protocol";
+import { CLOSE_TAKEN_OVER, MATCH_FOUND_MS, PROTOCOL_VERSION, RESUME_GRACE_MS, packInputs, type ClientMessage, type OnlineMatchConfig, type ServerMessage } from "@smash/protocol";
 import type { ChampionId } from "@smash/content";
 import { championOfSlot, createRng, emptyInput, TICK_DT } from "@smash/sim";
 import { GameServer, LIST_PUSH_MS, type CloseInfo, type PlayerConnection } from "./game.ts";
@@ -143,7 +143,7 @@ function play(server: GameServer, clients: FakeClient[], ticks: number, input = 
   for (let t = 0; t < ticks; t++) {
     for (const c of clients) {
       const net = c.session!.stepLocal(input(c, t));
-      c.say({ t: "in", inputs: [net] });
+      c.say(packInputs([net], c.session!.ackTick));
     }
     server.advance(TICK_DT);
   }
@@ -218,6 +218,26 @@ describe("game server", () => {
     const after = server.totals();
     expect(after).toMatchObject({ abandoned: 1, played: 0 });
     expect(after.ticks).toBe(during.ticks);
+  });
+
+  it("builds each player's snapshots on the newest one it confirmed with its commands (ADR 0063)", () => {
+    const { server, a, b } = startDuel();
+    for (const c of [a, b]) c.say({ t: "loaded", matchId: c.matchId });
+    play(server, [a, b], 60);
+    const confirmed = b.session!.ackTick;
+    expect(confirmed).toBeGreaterThan(0);
+    // b's confirmations stop getting through (its snapshots are lost): every delta to it still builds on the last.
+    for (let t = 0; t < 30; t++) {
+      a.say(packInputs([a.session!.stepLocal(emptyInput())], a.session!.ackTick));
+      b.say(packInputs([b.session!.stepLocal(emptyInput())], confirmed));
+      server.advance(TICK_DT);
+    }
+    const toB = b.last("snap")!.snap as GameSnapshot;
+    const toA = a.last("snap")!.snap as GameSnapshot;
+    expect(toB.base).toBe(confirmed);
+    expect(toA.base).toBeGreaterThan(confirmed);
+    expect(toB.eventTicks).toHaveLength(toB.events.length);
+    expect(b.session!.missedCount).toBe(0);
   });
 
   it("sends a full snapshot to a player that asks for one", () => {

@@ -5,9 +5,12 @@
 // recipient (the server keeps one per player, so a slow link holds back only its own player's snapshots).
 // HostSession is the P2P host: a MatchHost that also plays slot 0 itself, with one stream to its guest.
 //
-// Snapshots are deltas: a patch of what changed since the previous snapshot, down to the field of a unit
+// Snapshots are deltas: a patch of what changed since an earlier snapshot, down to the field of a unit
 // (statePatch.ts; the obstacles and the floor are most of the state and rarely change). Each names the snapshot it
-// builds on (`base`); a guest that missed one asks for a full snapshot (`resync`) and waits for it.
+// builds on (`base`). Over a reliable, ordered link (a P2P room) that is the previous one sent. The server sends them
+// unreliably and unordered (ADR 0063): each builds on the newest snapshot the player says it has applied (the tick
+// rides on its commands), so a lost one is simply passed over, and every event since that snapshot rides again until
+// the player has it. A guest that cannot apply a delta still asks for a full snapshot (`resync`) and waits for it.
 
 import { playableChampions, type ChampionId } from "@smash/content";
 import { NET_SNAPSHOT_EVERY_TICKS, type OnlineMatchConfig, type NetInput, type NetSnapshot } from "@smash/protocol";
@@ -56,6 +59,11 @@ const MAX_PENDING_INPUTS = 60;
 const REMOTE_EXTRAPOLATION_TICKS = 4;
 const REMOTE_STEP_SLACK = NET_SNAPSHOT_EVERY_TICKS + 6;
 const MAX_REMOTE_EXTRAPOLATION_TICKS = 40;
+/**
+ * Applied snapshots a guest keeps to apply later deltas on: more than the server keeps to build them on (ACKED_HISTORY),
+ * so a delta it builds can always be applied.
+ */
+const AUTH_HISTORY = 40;
 /** A prediction plays every slot's input, the bots' included (ADR 0061). */
 const PREDICTION = { botsPlayInputs: true } as const;
 /** Target buffered guest inputs on the host and gentle guest clock sync parameters. */
@@ -153,25 +161,67 @@ export class MatchHost {
 }
 
 /**
- * The snapshots of one match for one recipient. Each is a patch from the last one sent to it; a recipient that missed
- * one asks for a full one (`requestFull`).
+ * What a stream's deltas build on. "sent": the last snapshot sent, for a link that loses nothing and keeps the order
+ * (a P2P room's channel). "acked": the newest snapshot the recipient says it has applied (`ack`), for a link that may
+ * lose or reorder them (the server's, ADR 0063); every event since that snapshot is sent again, with its tick.
+ */
+export type SnapshotBaseline = "sent" | "acked";
+
+/**
+ * The sent states an "acked" stream keeps to build on, by tick: a second and a half of snapshots. An acknowledgement
+ * older than that (a link stalled for longer) finds none, and the next snapshot is full.
+ */
+const ACKED_HISTORY = 32;
+/** The events an "acked" stream keeps for a recipient that has acknowledged none of them (a dead link): the latest. */
+const MAX_EVENT_LOG = 512;
+
+/**
+ * The snapshots of one match for one recipient. Each is a patch from an earlier one (SnapshotBaseline); a recipient
+ * that cannot apply one asks for a full one (`requestFull`).
  */
 export class SnapshotStream {
-  private readonly pendingEvents: SimEvent[] = [];
-  /** The state as last sent, and its tick: the next snapshot is a patch from it. Null: the next one is full. */
+  /** Events not yet known to be with the recipient, with the tick each happened on. */
+  private readonly pendingEvents: { tick: number; event: SimEvent }[] = [];
+  /** The state as last sent, and its tick: a "sent" stream's next snapshot is a patch from it. Null: the next one is full. */
   private lastSent: MatchState | null = null;
   private lastSentTick = -1;
+  /** An "acked" stream's sent states, by tick, oldest first. */
+  private readonly sentStates = new Map<number, MatchState>();
+  /** The newest snapshot the recipient has applied, -1 for none (or none it can still build on). */
+  private ackedTick = -1;
   /** A snapshot fell due while the link was busy: the next tick it is clear sends one. */
   private snapshotOwed = false;
   /** Ticks so far that held back a snapshot due (NetMeter.ts). */
   heldTicks = 0;
 
-  constructor(private readonly matchId: number) {}
+  constructor(private readonly matchId: number, private readonly baseline: SnapshotBaseline = "sent") {}
 
-  /** The recipient missed a snapshot (it asked with `resync`): the next one is full. */
+  /** The recipient cannot apply our deltas (it asked with `resync`): the next one is full. */
   requestFull(): void {
     this.lastSent = null;
+    this.ackedTick = -1;
+    this.sentStates.clear();
     this.snapshotOwed = true;
+  }
+
+  /**
+   * An "acked" stream: the recipient has applied the snapshot of `tick`. Later deltas build on it, and the events up to
+   * it are not sent again. One this stream did not send, or older than the last, is ignored.
+   */
+  ack(tick: number): void {
+    if (this.baseline !== "acked" || !Number.isSafeInteger(tick) || tick <= this.ackedTick || !this.sentStates.has(tick)) return;
+    this.ackedTick = tick;
+    for (const t of this.sentStates.keys()) {
+      if (t >= tick) break;
+      this.sentStates.delete(t);
+    }
+    this.dropEventsThrough(tick);
+  }
+
+  private dropEventsThrough(tick: number): void {
+    let n = 0;
+    while (n < this.pendingEvents.length && this.pendingEvents[n]!.tick <= tick) n++;
+    this.pendingEvents.splice(0, n);
   }
 
   /** A full snapshot of the state as it is, whatever the tick: for a player back after its match ended (ADR 0055). */
@@ -197,15 +247,21 @@ export class SnapshotStream {
     canSend = true,
     sent: () => MatchState = () => structuredClone(state),
   ): GameSnapshot | null {
-    this.pendingEvents.push(...events);
+    for (const event of events) this.pendingEvents.push({ tick: state.tick, event });
+    if (this.pendingEvents.length > MAX_EVENT_LOG) this.pendingEvents.splice(0, this.pendingEvents.length - MAX_EVENT_LOG);
     if (events.some((e) => e.t === "matchEnd")) this.requestFull();
-    if (this.lastSentTick === state.tick && !this.snapshotOwed && !this.pendingEvents.length) return null;
+    const unsentEvents = this.pendingEvents.length > 0 && this.pendingEvents[this.pendingEvents.length - 1]!.tick > this.lastSentTick;
+    if (this.lastSentTick === state.tick && !this.snapshotOwed && !unsentEvents) return null;
     const shouldSnap = this.snapshotOwed ||
       state.tick % NET_SNAPSHOT_EVERY_TICKS === 0 || events.some((e) => CRITICAL_EVENTS.has(e.t));
     // A final full state has its own reliable path. A busy fast channel must not hold it past the match's lifetime.
     this.snapshotOwed = shouldSnap && !canSend && state.phase !== "matchEnd";
     if (this.snapshotOwed) this.heldTicks++;
     if (!shouldSnap || this.snapshotOwed) return null;
+    return this.baseline === "acked" ? this.ackedSnapshot(state, inputAcks, sent) : this.sentSnapshot(state, inputAcks, sent);
+  }
+
+  private sentSnapshot(state: MatchState, inputAcks: GameSnapshot["inputAcks"], sent: () => MatchState): GameSnapshot {
     const full = this.lastSent === null;
     const snapshot: GameSnapshot = {
       matchId: this.matchId,
@@ -213,10 +269,30 @@ export class SnapshotStream {
       base: full ? -1 : this.lastSentTick,
       inputAcks,
       state: full ? allFields(state) : structuredClone(diffState(this.lastSent!, state, UNSENT_FIELDS)),
-      events: this.pendingEvents.splice(0),
+      events: this.pendingEvents.splice(0).map((e) => e.event),
     };
     this.lastSent = sent();
     this.lastSentTick = state.tick;
+    return snapshot;
+  }
+
+  private ackedSnapshot(state: MatchState, inputAcks: GameSnapshot["inputAcks"], sent: () => MatchState): GameSnapshot {
+    const base = this.ackedTick >= 0 ? this.sentStates.get(this.ackedTick) : undefined;
+    const snapshot: GameSnapshot = {
+      matchId: this.matchId,
+      tick: state.tick,
+      base: base ? this.ackedTick : -1,
+      inputAcks,
+      state: base ? structuredClone(diffState(base, state, UNSENT_FIELDS)) : allFields(state),
+      events: this.pendingEvents.map((e) => e.event),
+      eventTicks: this.pendingEvents.map((e) => e.tick),
+    };
+    this.sentStates.set(state.tick, sent());
+    while (this.sentStates.size > ACKED_HISTORY) this.sentStates.delete(this.sentStates.keys().next().value!);
+    this.lastSentTick = state.tick;
+    // The final snapshot goes over the reliable path (isFinalSnapshot): the recipient will have it, and the match is
+    // frozen, so nothing after it builds on anything.
+    if (isFinalSnapshot(snapshot)) this.ack(state.tick);
     return snapshot;
   }
 }
@@ -281,6 +357,12 @@ export class GuestSession {
   private remoteHold: TickInputs = [];
   /** The latest authoritative state, without any prediction on top. */
   private lastAuth: MatchState;
+  /**
+   * The authoritative states of the snapshots applied lately, by tick, oldest first: a delta builds on one of them, not
+   * always the latest (the server's builds on the newest we had told it of, ADR 0063). Shared with each other where
+   * unchanged (applyStatePatch builds anew only what a patch changes), so keeping them costs little.
+   */
+  private readonly authHistory = new Map<number, MatchState>();
   /** Ticks remote champions have been predicted past the latest snapshot. */
   private remoteTicks = 0;
   private remoteCap = REMOTE_EXTRAPOLATION_TICKS;
@@ -326,6 +408,11 @@ export class GuestSession {
     this.remoteTicks = 0;
   }
 
+  /** The tick of the newest snapshot applied, -1 before the first: sent with the commands (InputPacket's `a`). */
+  get ackTick(): number {
+    return this.lastSnapTick;
+  }
+
   /** A snapshot was missed: deltas cannot be applied until a full one comes (the client asks with `resync`). */
   get needsFull(): boolean {
     return this.missedSnapshot;
@@ -369,8 +456,9 @@ export class GuestSession {
     const net = toNetInput(this.cfg.matchId, seq, localInput);
     this.pendingInputs.push(net);
     if (this.pendingInputs.length > MAX_PENDING_INPUTS) this.pendingInputs.shift();
+    // The command as sent, not as read: the host plays its rounded numbers, and so must the prediction.
     if (state.phase !== "matchEnd") {
-      this.localEvents = step(state, this.predictionInputs(localInput), PREDICTION);
+      this.localEvents = step(state, this.predictionInputs(fromNetInput(net)), PREDICTION);
     }
     return net;
   }
@@ -386,24 +474,34 @@ export class GuestSession {
     const ack = snap.inputAcks?.[this.localSlot];
     if (!ack || !Number.isSafeInteger(ack.seq) || ack.seq < 0 || !Number.isSafeInteger(ack.queueDepth) || ack.queueDepth < 0) return null;
     const full = snap.base === -1;
-    if (!full && snap.base !== this.lastSnapTick) {
+    const base = full ? undefined : this.authHistory.get(snap.base);
+    if (!full && !base) {
       this.missedSnapshot = true;
       this.missedCount++;
       return null;
     }
+    // Events that may come again carry their ticks: those up to the newest snapshot applied were played with it.
+    const ticks = snap.eventTicks;
+    const events = Array.isArray(ticks) && ticks.length === snap.events.length
+      ? snap.events.filter((_, i) => !(ticks[i]! <= this.lastSnapTick))
+      : snap.events;
     this.missedSnapshot = false;
     this.lastSnapTick = snap.tick;
     this.emaQueue = this.emaQueue * (1 - QUEUE_EMA_ALPHA) + ack.queueDepth * QUEUE_EMA_ALPHA;
     const auth = full
       ? { ...this.lastAuth, ...(snap.state as Partial<MatchState>) } as MatchState
-      : applyStatePatch(this.lastAuth, snap.state as StatePatch);
+      : applyStatePatch(base!, snap.state as StatePatch);
     this.lastAuth = auth;
+    // Kept after a full one too: the server may have sent a delta on one before it (full snapshots repeat until one is
+    // confirmed, and the confirmation of an earlier one can be on its way).
+    this.authHistory.set(snap.tick, auth);
+    while (this.authHistory.size > AUTH_HISTORY) this.authHistory.delete(this.authHistory.keys().next().value!);
     this.pendingInputs = this.pendingInputs.filter((i) => i.seq > ack.seq);
     // The latest word, not the highest: a host that takes up a longer delay plays some commands after all.
     this.playedThrough = ack.seq;
 
     this.stale = true;
-    return { events: snap.events, authState: auth };
+    return { events, authState: auth };
   }
 
   /** Rewinds to the latest snapshot and replays the commands it has not played yet. */
