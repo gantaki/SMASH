@@ -915,6 +915,37 @@ describe("a hook or a line through Senba's gate pair (an ally's or an enemy's al
   });
 });
 
+describe("Senba's Pleat with her gates open, and another kit's shot that is more than a shot", () => {
+  it("Rosmar's Harpoon swallowed by the fold comes out of the Crane's gate as hers and strikes him: his line is gone", () => {
+    const s = scene("fold", "haul");
+    const [senba, rosmar] = s.c as [ChampionUnit, ChampionUnit];
+    place(rosmar, 0, -10);
+    place(senba, -3, 4.5);
+    senba.energy = rules.energy.max;
+    s.press(0, "companion", 6.5, 9);
+    s.run(1.2);
+    expect(gateOf(s.state, senba.id)?.open).toBe(true);
+    place(senba, -3, 9);
+    place(rosmar, 3, 9);
+    senba.face = Math.PI / 2;
+    const harpoon = haul.abilities.secondary!;
+    s.press(1, "secondary", -3, 9);
+    // The fold goes up while the harpoon winds up.
+    const wind = s.run(harpoon.castTime! - 0.2);
+    s.press(0, "q", 3, 9);
+    const ev = [...wind, ...s.run(1.5)];
+    expect(ev.some((e) => e.t === "wellPass")).toBe(true);
+    const hits = ev.filter((e): e is Extract<SimEvent, { t: "damage" }> => e.t === "damage" && e.target === rosmar.id);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((e) => e.source === senba.id)).toBe(true);
+    expect(senba.hp).toBe(senba.maxHp);
+    // Nothing of his own throw holds him: he can act again.
+    s.run(1);
+    expect(rosmar.forced).toBeNull();
+    expect(s.state.projectiles).toHaveLength(0);
+  });
+});
+
 describe("Phalena's wind and a champion in the middle of another kit's action", () => {
   const wingbeat = hush.abilities.q!;
   if (wingbeat.kind !== "gust") throw new Error("A kit changed shape: this test is written for Wingbeat, a wind round its caster");

@@ -400,6 +400,11 @@ export interface StatusSpec {
   /** A rope (`StatusDef.tether`, a `tied`) only: what its bearer gets when it snaps. */
   snap?: StatusSpec;
   /**
+   * Put on only a target that already bears this status when the hit lands: control earned by a condition (the E
+   * button's rule 4; Grakk's Shield Bash stuns only one his Hound has `revealed`). Without it, nothing of this spec.
+   */
+  ifOn?: StatusId;
+  /**
    * A `frog` only: how much slower its bearer walks while it lasts (the fraction of its speed taken off). Steady, it
    * does not wear off, and it goes with the frog: broken or run out, he walks at his own speed again. (A frog's
    * `amount` is already what breaks it, so the slow is a number of its own.) Haste does not hold it off: it is the

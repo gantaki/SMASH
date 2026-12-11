@@ -122,15 +122,16 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.shieldBash",
       name: "Shield Bash",
-      description: "After a {0.25 s} wind-up, a shield blow straight ahead: {12 damage} and *Knockback* {3 m}.",
+      description: "After a {0.25 s} wind-up, a shield blow straight ahead: {12 damage} and *Knockback* {3 m}. An enemy the *Hound* has [revealed] is also [stun] for {0.5 s}.",
       icon: "bash",
       cooldown: 8,
       castTime: 0.25,
       castMoveMultiplier: 0.6,
       range: 3,
       halfAngleDeg: 35,
-      // Back from the cut (ADR 0021) without the 0.5 s stun of its own: the Hound's pin and Counter's punish hold already.
-      onHit: { damage: 12, knockback: { distance: 3, duration: 0.25 } },
+      // Its stun is earned (the E button's rule 4): only on the Hound's quarry, so the hunt is what makes it hard
+      // control. The Hound's root (1 s) has ended by then if the Leap was spent first; 4 s of scent leave the time.
+      onHit: { damage: 12, knockback: { distance: 3, duration: 0.25 }, status: [{ id: "stun", duration: 0.5, ifOn: "revealed" }] },
       cratePush: 12,
       color: "#fff0b0",
       // Drawn in code alone: the shield hand filling, a wall of air over the cone, cracks on the wall a slam meets.

@@ -900,6 +900,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       abilityId: a.id,
       returns: !!a.returns,
       kept: [],
+      throughGate: !!a.throughGate,
     });
     ctx.events.push({ t: "wellOpen", id, unit: u.id, x: p.x, z: p.z, radius: a.radius, duration: a.duration, abilityId: a.id });
   },

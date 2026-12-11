@@ -112,7 +112,7 @@ describe("Pyra's Firewall", () => {
     s.press(0, "e", -10, 3);
     s.run(wall.castTime! + 2 * TICK_DT);
     // A zone of no damage under the enemy (a spill of brine would be one): the firewall's slow still lands.
-    s.state.zones.push({ id: 999, owner: s.a.id, team: s.a.team, x: -10, z: 3, radius: 2, time: 3, duration: 3, tickInterval: 0.5, onTick: { damage: 0 }, color: "#ffffff", abilityId: "test" });
+    s.state.zones.push({ id: 999, owner: s.a.id, team: s.a.team, x: -10, z: 3, radius: 2, time: 3, duration: 3, tickInterval: 0.5, onTick: { damage: 0 }, color: "#ffffff", abilityId: "test", sink: null, inside: [], sunk: [] });
     s.run(0.6);
     expect(hasStatus(s.b, "slow")).toBe(true);
   });
@@ -275,7 +275,7 @@ describe("Gochu's Pinch Toss", () => {
 });
 
 describe("Grakk: Shield Bash and the Hound's links", () => {
-  it("Shield Bash shoves without a stun of its own", () => {
+  it("Shield Bash shoves without a stun on an enemy the Hound has not scented", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -10, 4);
     place(s.b, -10, 2);
@@ -283,6 +283,43 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     s.run(grakk.abilities.e!.castTime! + 0.4);
     expect(s.b.z).toBeLessThan(0);
     expect(hasStatus(s.b, "stun")).toBe(false);
+  });
+
+  it("Shield Bash on the Hound's quarry ([revealed]) stuns as it shoves", () => {
+    const bash = grakk.abilities.e!;
+    if (bash.kind !== "cone") throw new Error("Shield Bash is a cone");
+    const stun = bash.onHit.status?.find((st) => st.id === "stun");
+    expect(stun?.ifOn).toBe("revealed");
+    const s = scene("grakk", "pyra");
+    place(s.a, -10, 4);
+    place(s.b, -10, 2);
+    setStatus(s.b, "revealed", { time: 3 });
+    s.press(0, "e", -10, 2);
+    const ev = s.run(bash.castTime! + 2 * TICK_DT);
+    expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(stun!.duration);
+    s.run(0.35);
+    // The shove carries it all the same.
+    expect(s.b.z).toBeLessThan(0);
+  });
+
+  it("the hunt in one go: the Hound's pounce, the Leap to its quarry, the Bash that stuns", () => {
+    const s = scene("grakk", "pyra", true);
+    const dog = companionOf(s.state, s.a)!;
+    dog.dead = false;
+    dog.respawn = 0;
+    place(s.a, -10, 9);
+    place(dog, -10, 8);
+    place(s.b, -10, -1);
+    s.a.energy = 100;
+    s.press(0, "companion", -10, -1);
+    s.run(1.2);
+    expect(hasStatus(s.b, "revealed")).toBe(true);
+    s.press(0, "mobility", -10, 0);
+    s.run(grakk.abilities.mobility!.kind === "leap" ? grakk.abilities.mobility!.duration + 0.15 : 0);
+    expect(Math.hypot(s.a.x - s.b.x, s.a.z - s.b.z)).toBeLessThan(2);
+    s.press(0, "e", s.b.x, s.b.z);
+    const ev = s.run(grakk.abilities.e!.castTime! + 2 * TICK_DT);
+    expect(of(ev, "status").some((e) => e.unit === s.b.id && e.status === "stun")).toBe(true);
   });
 
   it("Shield Bash into a wall: the rule's slam, as every shove's", () => {

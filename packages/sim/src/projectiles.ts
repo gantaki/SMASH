@@ -8,13 +8,13 @@ import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
-import { portalProjectile, rollCrateTo } from "./surfaces.ts";
+import { gateOf, portalProjectile, rollCrateTo } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, dragFactor, inBlockArc } from "./status.ts";
-import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -405,6 +405,7 @@ export function updateProjectiles(ctx: Ctx): void {
     if (well) {
       // One that gives back what it swallows keeps the shot as it went in.
       if (well.returns) well.kept.push({ ...p });
+      else if (well.throughGate) passThroughGate(ctx, well, p);
       endProjectile(ctx, i, "swallowed");
       continue;
     }
@@ -759,6 +760,23 @@ export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
 }
 
 /**
+ * A well that is a gate of its owner's (GravityWellAbility.throughGate) swallows `p` while the owner's companion holds
+ * its gate pair open: the shot comes out of the ring under the companion at once, flying on the way it flew, as the
+ * owner's, with the range it had left. It is taken as having just come through, so that ring does not take it back.
+ */
+function passThroughGate(ctx: Ctx, w: GravityWell, p: Projectile): void {
+  const { state } = ctx;
+  const by = unitById(state, w.owner);
+  const g = gateOf(state, w.owner);
+  if (!by || by.dead || !g?.open) return;
+  const out: Projectile = { ...p, id: state.nextId++, x: g.a.x, z: g.a.z, inPortal: true, passed: [], helped: [] };
+  stolenBy(ctx, out, by);
+  state.projectiles.push(out);
+  ctx.events.push({ t: "projectileSpawn", id: out.id, owner: by.id, abilityId: out.abilityId, x: out.x, z: out.z });
+  ctx.events.push({ t: "wellPass", id: w.id, unit: by.id, x: out.x, z: out.z });
+}
+
+/**
  * A gravity well that gives back (GravityWellAbility.returns) closes: every shot it swallowed flies back out from
  * where it went in, the way it came, as its owner's (stolenBy), with its whole range before it again.
  */
@@ -970,6 +988,9 @@ export function spawnZone(ctx: Ctx, ownerId: number, team: 0 | 1, x: number, z: 
     onTick: spec.onTick,
     color: spec.color,
     abilityId,
+    sink: spec.sink ?? null,
+    inside: [],
+    sunk: [],
   });
   ctx.events.push({ t: "zoneSpawn", id, x, z, radius: spec.radius, abilityId });
 }
@@ -980,6 +1001,7 @@ export function updateZones(ctx: Ctx): void {
     const z = state.zones[i]!;
     z.time -= dt;
     if (z.time <= 0) state.zones.splice(i, 1);
+    else if (z.sink) sinkInZone(ctx, z, z.sink);
   }
   for (const u of state.units) {
     if (u.dead || isAirborne(state, u)) continue;
@@ -1007,6 +1029,27 @@ export function updateZones(ctx: Ctx): void {
     }
   }
   tickOrbInZones(ctx);
+}
+
+/**
+ * A zone that sinks (ZoneSpec.sink): every unit of the other side standing in it on the ground counts its time in it
+ * on end; stepping out (or leaping, or being swallowed) starts it over. At `after` seconds it sinks, once a zone.
+ */
+function sinkInZone(ctx: Ctx, z: HazardZone, sink: NonNullable<HazardZone["sink"]>): void {
+  const { state, dt } = ctx;
+  const now: HazardZone["inside"] = [];
+  for (const u of state.units) {
+    if (u.team === z.team || !onField(u) || isAirborne(state, u) || z.sunk.includes(u.id)) continue;
+    if (Math.hypot(u.x - z.x, u.z - z.z) >= z.radius + u.radius * rules.areaBodyFactor) continue;
+    const time = (z.inside.find((e) => e.unit === u.id)?.time ?? 0) + dt;
+    if (time + 1e-9 < sink.after) {
+      now.push({ unit: u.id, time });
+      continue;
+    }
+    z.sunk.push(u.id);
+    applyStatuses(ctx, u, sink.status, { source: unitById(state, z.owner) ?? null });
+  }
+  z.inside = now;
 }
 
 /** The orb belongs to no side: a firewall or a zone of either team burns it, on the orb's own clocks, as it does an enemy. */

@@ -349,6 +349,8 @@ export interface ApplyOptions {
 export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOptions = {}): boolean {
   const { id, duration } = spec;
   if (duration <= 0 || !canReceive(u, id)) return false;
+  // Earned by a condition (StatusSpec.ifOn): only on a bearer of that status.
+  if (spec.ifOn && !u.status[spec.ifOn]) return false;
   const def = STATUSES[id];
   // A stance does its work through its ability's own numbers (stanceAbility): without the slot it would half-work.
   if (def.category === "stance" && !opts.slot) return false;

@@ -488,6 +488,11 @@ export interface ZoneSpec {
   tickInterval: number;
   onTick: OnHit;
   color: string;
+  /**
+   * Whoever of the other side stands in it `after` seconds on end (on the ground, without stepping out) sinks: gets
+   * `status`, once a zone (Chanchu's Bog: a slow that grows into a root, after Battlerite's Chill and Freeze).
+   */
+  sink?: { after: number; status: readonly StatusSpec[] };
 }
 
 export interface GroundAoeAbility extends AbilityCommon {
@@ -862,6 +867,12 @@ export interface GravityWellAbility extends AbilityCommon {
    * caster's: they hit the caster's enemies, credited to it, with a fresh range.
    */
   returns?: boolean;
+  /**
+   * With its caster's companion holding a gate pair open (the `gate` command), a shot it swallows goes on through at
+   * once: out of the gate under the companion, flying on the way it flew, as the caster's, with the range it had
+   * left (Senba's Pleat and her Crane). `returns` wins: what is kept is not passed.
+   */
+  throughGate?: boolean;
 }
 
 /**

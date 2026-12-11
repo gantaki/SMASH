@@ -73,14 +73,13 @@ export const gochu: Champion = {
       // Immaterial frames (ADR 0047): a scuttle that only gets away: out of reach in the middle of it.
       immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Side Scuttle",
-      description: "Dashes {3 m} to {7 m}, slipping past fighters, *Immaterial* on the way, with a [shield] of {20} for {2 s}. Leaves a chili trail for {3 s}: [slow] and [burn] every {0.5 s}.",
+      description: "Dashes {3 m} to {7 m}, slipping past fighters, *Immaterial* on the way. Leaves a chili trail for {3 s}: [slow] and [burn] every {0.5 s}.",
       icon: "scuttle",
       cooldown: 7,
       recovery: 0.1,
       // Into his standing jar, he goes in (the jar's `hide`).
       hidesInCompanion: true,
-      // His shell: what he dives in with is a shield, not health.
-      self: [{ id: "shield", duration: 2, amount: 20 }],
+      // No shield of its own (wave C of the Space pass): what he dives in with is his jar and his trail.
       minRange: 3,
       maxRange: 7,
       duration: 0.28,

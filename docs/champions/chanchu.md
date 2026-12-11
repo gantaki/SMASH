@@ -28,7 +28,7 @@ The kit is played on his **mouth** ([`MECHANICS.md`](../MECHANICS.md) "Ability k
 | Space | Belly Flop | Leap, *Immaterial* in the air, mouth full or not (full of a Big Gulp too: everyone inside comes along). The landing shoves every enemy away from where he lands. Shoves crates | Up to 7 m in 0.55 s. Landing r 2.4 m: 10 dmg, knockback 3 m. cd 8 s |
 | Shift+Space | Hitchhiker (EX) | As Belly Flop, 1 m further. Every ally within 2 m as he takes off rides along in his mouth (none if it is full) and is set down beside him; he and they land with a shield. A dive for two | 25 energy. Up to 8 m. Hitch r 2 m. `shield` 20 for 2 s, his whether he carried anybody or not |
 | Q | Open Wide | Mouth open toward the aim for its whole time. Every enemy shot into the arc is swallowed; as it shuts they are all spat back along the aim at once (a fan 10° apart), each his own with its whole range. Shut early by a stun or a silence, they are lost. A direct blow that is not a shot or a ground strike, from inside the arc, is negated and its dealer rooted | 1 s, move ×0.7, ±60°, reach 2 m. `root` 0.8 s. cd 9.5 s. No EX |
-| E | Bog | Delayed circle that opens into a bog. Enemies standing in it are slowed and cannot blink, leap or dash | Wind-up 0.3 s (move ×0.6), up to 8 m, r 3 m, opens after 0.5 s, lasts 3.5 s. 0 dmg; `slow` 30% and `ground`, put on every 0.5 s for 0.75 s. cd 10 s |
+| E | Bog | Delayed circle that opens into a bog. Enemies standing in it are slowed and cannot blink, leap or dash. One who stays in it a second on end sinks: rooted (`ZoneSpec.sink`) | Wind-up 0.3 s (move ×0.6), up to 8 m, r 3 m, opens after 0.5 s, lasts 3.5 s. 0 dmg; `slow` 30% and `ground`, put on every 0.5 s for 0.75 s; after 1 s on end `root` 0.8 s, once a bog. cd 10 s |
 | R | Tadpole | Companion, flies, HP 40. Drifts to the champion of his side nearest the cursor, himself included, and rides on it in a bubble: what would hurt the host hurts the Tadpole (statuses and shoves still land on the host). Burst, it is dead like any companion | 25 energy, cd 13 s. Up to 10 m, 12 m/s, rides 4 s; when its time is up, half of what is left of its health heals the host, uncapped (`leftoverHeal` 0.5: up to 20). Spat at an enemy: `bubble` 1.8 s with a shield of its health left, at most 20 |
 | X | Big Gulp | Everything in the cone is inside him: every champion, friend and foe, every crate and barrel, the orb. He swells, cannot be stopped, walks slower; Space, E and R still work, LMB, RMB and Q do not. Enemies inside take damage, allies heal. X again or the time up: everything is spat out ahead, each its own way at random inside the cone: enemies thrown (slam), allies land at a point of the cone with a shield, crates and barrels fly, the orb is set down. Enough damage taken, or his death, lets everything out with nothing more | 100 energy. Wind-up 0.5 s (move ×0), cone 4.5 m, ±45°, up to 2 s. Radius ×1.4, move ×0.85. Enemies 7 dmg every 0.5 s; release 10 dmg, knockback 5 m. Allies `regen` 10/s; land 2.25–4.5 m out in 0.4 s, `shield` 20 for 2 s. Crates 14 m/s. Coughed up at 40 damage |
 
@@ -64,7 +64,10 @@ The kit is played on his **mouth** ([`MECHANICS.md`](../MECHANICS.md) "Ability k
   Spit Out sends it on, to petrify an enemy in its bubble or to ride the friend it passes. Everything else of his
   happens next to him; the Tadpole is the part that reaches.
 - **Bog** opens half a second after the cast: a diver has that long to be somewhere else, and one caught in it cannot
-  blink out.
+  blink out. It sucks in: a slow that grows into a root (after Battlerite's Chill and Freeze), for whoever stays a
+  second on end, so walking straight out (about 0.65 s from its middle at the slowed pace) is the answer, and standing
+  to fight in it is what is punished. The root holds them still for the Big Gulp's cone. Once a bog, so it never
+  roots the same enemy twice. It was a second `slow` and `ground` beside Rosmar's Tangle; the sink makes it his own.
 - **Big Gulp.** With something in the mouth, it drops it first (a crate dropped in the cone goes back in with the
   rest). It takes enemies as a shove does: not one that no control stops, nor one floating or in the air. With nothing
   in the cone the bar is spent on nothing. The regen inside heals on the status's own clock: the first tick comes 0.5 s
@@ -100,6 +103,8 @@ spent he has no escape.
 - Whether enemies should read the mouth's content at all.
 - A counter to Big Gulp other than damage (40 in 2 s is a lot to ask of one enemy).
 - Whether Spit Out should keep the Spitball's 0.35 s cooldown.
+- The Bog's sink: is 1 s on end too short to read (no mark counts it down yet), or 0.8 s of root on top of `ground` too
+  much for an E with a 3 m circle?
 - Whether Open Wide's auto-spit is too strong against volley kits (Phalena, Tala) now that it takes every shot.
 - His palette (`#4d7dff`, a placeholder) and the `bubble` colour; his design (two concepts wait in
   `art-source/characters/gulp/`).

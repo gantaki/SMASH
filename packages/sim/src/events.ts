@@ -338,6 +338,8 @@ export type SimEvent =
   | { t: "gateClose"; id: number; ax: number; az: number; bx: number; bz: number }
   /** A gravity well closed and gave back the shots it had swallowed (GravityWellAbility.returns): `count` of them. */
   | { t: "wellReturn"; id: number; unit: number; x: number; z: number; count: number }
+  /** A gravity well that is a gate (GravityWellAbility.throughGate) let a shot it swallowed out at (x, z), its owner's gate. */
+  | { t: "wellPass"; id: number; unit: number; x: number; z: number }
   /** A crease was drawn (FoldOverAbility): through (x, z), along (ux, uz), its far side toward (nx, nz). */
   | { t: "foldSpawn"; id: number; unit: number; x: number; z: number; ux: number; uz: number; nx: number; nz: number; halfLength: number; depth: number; abilityId: string }
   /** The floor beyond a crease folded over. */

@@ -2590,6 +2590,12 @@ export class GameView {
             p.emit(x, 0.3, z, { n: 10, spd: 1.5, up: 0.6, vy: 1, col: rgb("#fff4ec"), col2: rgb("#c9655a"), life: 0.4, size: 0.26, jit: 0.6 });
           }
           break;
+        case "wellPass": {
+          // Through the fold and out of her far gate: a puff of paper where it comes out.
+          fx.wave(e.x, e.z, 1.2, this.hexOf(unit(e.unit), state, 0xffb6a3), 0.25, true);
+          this.sound("wisp_shot", e.x, e.z);
+          break;
+        }
         case "wellReturn": {
           // The fold opens again: what it swallowed comes back out.
           fx.wave(e.x, e.z, 2, this.hexOf(unit(e.unit), state, 0xffb6a3), 0.35, true);

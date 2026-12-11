@@ -697,6 +697,12 @@ export interface HazardZone {
   onTick: OnHit;
   color: string;
   abilityId: string;
+  /** What standing in it long enough does (ZoneSpec.sink), or null. */
+  sink: { after: number; status: readonly StatusSpec[] } | null;
+  /** For a zone that sinks: the units of the other side in it now, and for how long on end. */
+  inside: { unit: number; time: number }[];
+  /** For a zone that sinks: the units it has sunk already (once a zone). */
+  sunk: number[];
 }
 
 export interface Obstacle {
@@ -869,6 +875,8 @@ export interface GravityWell {
   /** It gives back what it swallowed when it closes (GravityWellAbility.returns): the shots it holds, as they went in. */
   returns: boolean;
   kept: Projectile[];
+  /** What it swallows goes on out of its owner's gate pair, when one is open (GravityWellAbility.throughGate). */
+  throughGate: boolean;
 }
 
 /**
