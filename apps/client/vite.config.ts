@@ -5,7 +5,7 @@ import { assetVersionsPlugin } from "./assetVersions.ts";
 
 export default defineConfig({
   // Every asset gets a version, a hash of its bytes, so the CDN can let browsers keep it (assetVersions.ts, vercel.json).
-  plugins: [react(), assetVersionsPlugin(fileURLToPath(new URL("../../assets", import.meta.url)))],
+  plugins: [react(), ...assetVersionsPlugin(fileURLToPath(new URL("../../assets", import.meta.url)))],
   server: { port: 5173 },
   // Repo-level assets/ is served as-is: assets/sfx/x.mp3 → /sfx/x.mp3, assets/vfx/… → /vfx/….
   publicDir: "../../assets",

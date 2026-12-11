@@ -45,25 +45,38 @@ export function versionLiterals(text: string, versions: Readonly<Record<string, 
 
 /**
  * At build time: hands the versions to the client (`__ASSET_VERSIONS__`, read by src/asset.ts) and versions the paths
- * written in the page and the stylesheets. The dev server has none: there `asset()` returns the plain path.
+ * written in the stylesheets and the page. The dev server has none: there `asset()` returns the plain path.
+ *
+ * Two plugins, because the two are written at different moments. A stylesheet is versioned as its source is read,
+ * before Vite names the emitted file by a hash of its content: that file is kept for a year (vercel.json), so a new
+ * font must give it a new name too. The page is not hashed, and its inline styles are only put in as it is written
+ * out, so it is versioned last.
  */
-export function assetVersionsPlugin(root: string): Plugin {
+export function assetVersionsPlugin(root: string): Plugin[] {
   let versions: Record<string, string> = {};
-  return {
-    name: "smash-asset-versions",
-    config(_, { command }) {
-      if (command !== "build") return;
-      versions = assetVersions(root);
-      return { define: { __ASSET_VERSIONS__: JSON.stringify(versions) } };
+  return [
+    {
+      name: "smash-asset-versions",
+      enforce: "pre",
+      config(_, { command }) {
+        if (command !== "build") return;
+        versions = assetVersions(root);
+        return { define: { __ASSET_VERSIONS__: JSON.stringify(versions) } };
+      },
+      transform(code, id) {
+        if (/\.css(\?|$)/.test(id)) return { code: versionLiterals(code, versions), map: null };
+      },
     },
-    // After Vite's own: the page as written out, its inline styles in, and the stylesheets as emitted.
-    enforce: "post",
-    generateBundle(_, bundle) {
-      for (const out of Object.values(bundle)) {
-        if (out.type === "asset" && /\.(css|html)$/.test(out.fileName) && typeof out.source === "string") {
-          out.source = versionLiterals(out.source, versions);
+    {
+      name: "smash-asset-versions-page",
+      enforce: "post",
+      generateBundle(_, bundle) {
+        for (const out of Object.values(bundle)) {
+          if (out.type === "asset" && out.fileName.endsWith(".html") && typeof out.source === "string") {
+            out.source = versionLiterals(out.source, versions);
+          }
         }
-      }
+      },
     },
-  };
+  ];
 }

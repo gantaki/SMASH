@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { VERSIONED_DIRS, assetVersions, versionLiterals } from "../apps/client/assetVersions.ts";
+import { VERSIONED_DIRS, assetVersions, assetVersionsPlugin, versionLiterals } from "../apps/client/assetVersions.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const CLIENT = join(ROOT, "apps/client/src");
@@ -37,6 +37,17 @@ describe("asset versions", () => {
     expect(versionLiterals(`url("/art/ui/missing.webp") url("/art/ui/a.webp?v=old") "/other/a.webp"`, v)).toBe(
       `url("/art/ui/missing.webp") url("/art/ui/a.webp?v=old") "/other/a.webp"`,
     );
+  });
+
+  it("a stylesheet is versioned as its source is read, before Vite names the file by its content", () => {
+    // Done after the naming, a new font would leave the stylesheet's name, and a browser its year-old copy, as they were.
+    const [sheets] = assetVersionsPlugin(join(ROOT, "assets"));
+    expect(sheets!.enforce).toBe("pre");
+    (sheets!.config as (c: object, e: { command: string }) => unknown)({}, { command: "build" });
+    const transform = sheets!.transform as (code: string, id: string) => { code: string } | undefined;
+    const font = "/fonts/title-cyrillic.woff2";
+    expect(transform(`src: url("${font}")`, "/src/styles.css")?.code).toBe(`src: url("${font}?v=${versions[font]}")`);
+    expect(transform(`"${font}"`, "/src/main.ts")).toBeUndefined();
   });
 
   it("every asset path in the client's code goes through asset()", () => {
