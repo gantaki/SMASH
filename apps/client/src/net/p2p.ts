@@ -66,7 +66,11 @@ export interface NetCounters {
 export interface MatchLink {
   sendControl(msg: PeerControlMessage): void;
   onControl(fn: (msg: PeerControlMessage, fromId: string) => void): () => void;
-  sendInput(input: NetInput, hostId: string): void;
+  /**
+   * `ack`: the tick of the newest snapshot the guest has applied (GuestSession.ackTick); the server builds its deltas
+   * on it (ADR 0063). A P2P host sends over a reliable channel and needs none.
+   */
+  sendInput(input: NetInput, hostId: string, ack?: number): void;
   onInput(fn: (input: NetInput, fromId: string) => void): () => void;
   sendSnap(snap: GameSnapshot): void;
   /** False while earlier snapshots are still waiting to go: the host holds the next one (HostSession.stepTick). */

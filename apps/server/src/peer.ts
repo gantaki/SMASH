@@ -1,5 +1,5 @@
 // The WebRTC connection from the server to one player (ADR 0051): two data channels over UDP, set up through the
-// player's WebSocket. libdatachannel (node-datachannel) runs every connection on one UDP port (ICE UDP mux), so the
+// player's WebSocket, both unordered and never resent (ADR 0063). libdatachannel (node-datachannel) runs every connection on one UDP port (ICE UDP mux), so the
 // host needs one port open, not a range: Fly.io routes UDP only to the ports it is told of.
 
 import nodeDataChannel from "node-datachannel";
@@ -23,8 +23,9 @@ const SNAP_BACKLOG_BYTES = 16 * 1024;
 
 let sctpTuned = false;
 /**
- * Snapshots are resent when lost (they are deltas): resend sooner than SCTP's defaults, which are made for bulk
- * transfers (a second or more before the first retry). Called once, before the first connection.
+ * Resend sooner than SCTP's defaults, which are made for bulk transfers (a second or more before the first retry). The
+ * match's own channels resend nothing (ADR 0063), but the connection's control does. Called once, before the first
+ * connection.
  */
 function tuneSctp(): void {
   if (sctpTuned) return;
@@ -77,7 +78,14 @@ export class ServerPeer {
       unordered: true,
       maxRetransmits: 0,
     });
-    this.snap = this.pc.createDataChannel(SERVER_CHANNELS.snap.label, { negotiated: true, id: SERVER_CHANNELS.snap.id });
+    // Unordered and never resent (ADR 0063): each snapshot builds on one the player has confirmed, so one lost costs
+    // nothing but itself, and none waits behind it.
+    this.snap = this.pc.createDataChannel(SERVER_CHANNELS.snap.label, {
+      negotiated: true,
+      id: SERVER_CHANNELS.snap.id,
+      unordered: true,
+      maxRetransmits: 0,
+    });
     this.input.onMessage((msg) => {
       if (typeof msg === "string") this.on.input(msg);
     });

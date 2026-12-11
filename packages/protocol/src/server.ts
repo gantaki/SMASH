@@ -9,16 +9,17 @@ import type { ArenaId, BotDifficulty } from "@smash/content";
 import type { ChampionPick } from "./lobby.ts";
 import type { ChatChannel, ChatPacket } from "./chat.ts";
 import type { LobbyStats, RoomFormat, RoomSummary, RoomVisibility, TeamSize } from "./lobby.ts";
-import type { NetInput, OnlineMatchConfig, PingPacket } from "./net.ts";
+import type { InputPacket } from "./inputPacket.ts";
+import type { OnlineMatchConfig, PingPacket } from "./net.ts";
 import type { PlayerId } from "./index.ts";
 
 /** The WebSocket path of the game server. */
 export const PLAY_PATH = "/play";
 
 /**
- * The data channels to the server, negotiated by both sides (no in-band announcement). `inp`: the player's commands
- * (the last few in each packet) and pings, both ways, unordered and never resent. `snap`: the server's snapshots,
- * reliable and ordered (they are deltas).
+ * The data channels to the server, negotiated by both sides (no in-band announcement), both unordered and never
+ * resent. `inp`: the player's commands (the last few in each packet, with the newest snapshot it applied) and pings,
+ * both ways. `snap`: the server's snapshots, each a delta from one the player confirmed (ADR 0063).
  */
 export const SERVER_CHANNELS = {
   input: { label: "inp", id: 100 },
@@ -105,11 +106,6 @@ export interface RoomSetup extends RoomSettings {
   visibility?: "public" | "private";
 }
 
-/** Commands, the latest last; the server plays those it has not had yet. */
-export interface InputBundle {
-  t: "in";
-  inputs: NetInput[];
-}
 
 export type ClientMessage =
   /** The first message on a socket; said again later, it only changes the player's name. */
@@ -153,7 +149,8 @@ export type ClientMessage =
   | { t: "loaded"; matchId: number }
   /** A snapshot was missed: the next one is full. */
   | { t: "resync"; matchId: number }
-  | InputBundle
+  /** Commands, the latest last, and the newest snapshot applied (inputPacket.ts, ADR 0063). */
+  | InputPacket
   | ({ t: "ping" } & PingPacket)
   /** WebRTC setup: the answer to the server's offer, or one of the player's ICE candidates. */
   | { t: "rtc"; sdp?: string; candidate?: string; mid?: string };

@@ -650,7 +650,7 @@ export class Game {
         if (shown) this.view.denied(this.guestSession.localEvents, this.state);
         if (net) {
           const online = this.opts.online!;
-          online.room.sendInput(net, online.peerIds[0]!);
+          online.room.sendInput(net, online.peerIds[0]!, this.guestSession.ackTick);
         }
         continue;
       }

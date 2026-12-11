@@ -16,7 +16,7 @@ part of the client and the server lives. The rules that hold it together are the
 | Animation | `THREE.AnimationMixer` + own clip player | `render/animator.ts` ([ADR 0008](adr/0008-animated-champion-models.md)). |
 | VFX | Spine 4.2 effects, code effects, one particle cloud | [ADR 0011](adr/0011-spine-effects-runtime.md), [ADR 0022](adr/0022-effects-in-code-spine-or-both.md), [`VFX_GUIDE.md`](VFX_GUIDE.md). |
 | Server | **Node.js**, `ws` + `node-datachannel` | `apps/server`. |
-| Transport | WebRTC data channels on UDP, WebSocket fallback | [ADR 0051](adr/0051-authoritative-server.md). |
+| Transport | WebRTC data channels on UDP, WebSocket fallback | [ADR 0051](adr/0051-authoritative-server.md); both channels unreliable since [ADR 0063](adr/0063-compact-commands-and-snapshots-that-are-never-resent.md). |
 | Serialization | JSON, state deltas, fractions to four places | A binary codec is still open ([ADR 0061](adr/0061-a-server-that-keeps-up-with-3v3.md)). |
 | Audio | Web Audio API | Effects, music, voice lines, announcer ([ADR 0015](adr/0015-voice-lines.md), [ADR 0042](adr/0042-announcer.md)). |
 | Tests | **Vitest**, **Playwright** | Sim scenarios and unit tests; online e2e (`tests/e2e`); bot batches and the smoke run only on request. |
@@ -79,17 +79,22 @@ Online play runs on the authoritative server ([ADR 0051](adr/0051-authoritative-
 `packages/netcode`, pure like the sim; the server and the browser's P2P host are both built from it.
 
 1. **Commands.** Each player sends its input every tick (move, aim, pressed and held buttons, EX, cancel, a sequence
-   number, the match id). On UDP each packet repeats the last four commands; nothing is resent.
+   number, the match id) as a compact array, numbers to three places (`InputPacket`, about 150 bytes for four
+   commands; [ADR 0063](adr/0063-compact-commands-and-snapshots-that-are-never-resent.md)). On UDP each packet
+   repeats the last four commands; nothing is resent. Each packet also confirms the last snapshot taken in. The
+   player predicts with the command as the server reads it, rounding included.
 2. **The authoritative side** runs the sim at 60 Hz. `MatchHost` keeps a `RemoteInputBuffer` per remote slot: through
    a gap it holds the last movement and held buttons for nine ticks (150 ms), then keeps only the aim. Each player's
    clock is nudged so its buffer stays about two commands deep. A tick played on the held command stands for the
    player's next command: one that comes in after its tick is dropped as late, its presses carried on
    ([ADR 0060](adr/0060-acknowledged-commands-are-the-ticks-played.md)).
 3. **Snapshots** go out every third tick (20 Hz, `NET_SNAPSHOT_EVERY_TICKS`), and at once on a phase change, a round's
-   or match's end and a death. They are deltas against the last one sent (`statePatch.ts`); a receiver that missed
-   one asks for a full one (`resync`). Each receiver has its own `SnapshotStream`, so a slow link delays only its own
-   player. The server writes their fractional numbers to four places (`wire.ts`); the bots' memory is not sent
-   ([ADR 0061](adr/0061-a-server-that-keeps-up-with-3v3.md)).
+   or match's end and a death. They are deltas (`statePatch.ts`). The server's are never resent: each builds on the
+   newest snapshot its player confirmed, and carries every event since, with their ticks, so a lost snapshot is
+   simply passed over (ADR 0063). The P2P host's are deltas against the last one sent, on a reliable channel. A
+   receiver that cannot apply one asks for a full one (`resync`). Each receiver has its own `SnapshotStream`, so a
+   slow link delays only its own player. The server writes their fractional numbers to four places (`wire.ts`); the
+   bots' memory is not sent ([ADR 0061](adr/0061-a-server-that-keeps-up-with-3v3.md)).
 4. **Prediction** (`GuestSession`). Each player runs its own champion ahead and, on a snapshot, rewinds to the
    server's state and replays its unacknowledged commands: those after the last its ticks stood for (ADR 0060). Other
    champions, the bots included, are carried on with their last commands for about a round trip, then held still: a
@@ -178,7 +183,9 @@ rooms' signaling relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)), on Fly.
   a JSON line in the server's log, with the close code, the heartbeat and the client's own report of the drop.
 - **Transport** (`game.ts`, `peer.ts`): a WebSocket per player at `/play` for the room and control
   (`packages/protocol/src/server.ts`); commands and snapshots on two WebRTC data channels over one UDP port (3478),
-  or on the WebSocket until they open or where they never do. The HUD tags the path (UDP, TCP, P2P).
+  both unordered and never resent (ADR 0063), or on the WebSocket until they open or where they never do. The HUD
+  tags the path (UDP, TCP, P2P). `bench/lossbench.ts` runs a match through a lossy UDP proxy and measures what the
+  player sees.
 - **Relay** (`relay.ts`) at `/nostr`; `/health` for the platform.
 - **Metrics** (`metrics.ts`): Prometheus at `/metrics` on `METRICS_PORT` (9091 on Fly), into Fly's Grafana; dashboard
   `tools/grafana/smash-server.json`.
