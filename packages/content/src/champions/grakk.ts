@@ -93,7 +93,7 @@ export const grakk: Champion = {
       color: GOLD,
       // Spine landing; in code the flow of air along the arc and the cracks, dust and smoke where he lands.
       vfx: { hit: "grakk_leap_land", code: "grakk_leap" },
-      sfx: { fire: "leap", hit: "ground_slam" },
+      sfx: { hit: "ground_slam" },
     },
     q: {
       kind: "block",
@@ -116,7 +116,7 @@ export const grakk: Champion = {
       color: GOLD,
       // The Counter's stance and answer for now (Spine), and in code the ward of gold plates; a shield of its own is owed.
       vfx: { fire: "grakk_counter_stance", hit: "grakk_counter_hit", code: "grakk_counter" },
-      sfx: { fire: "counter_stance", hit: "counter_trigger" },
+      sfx: { hit: "counter_trigger" },
     },
     e: {
       kind: "cone",

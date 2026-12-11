@@ -116,7 +116,6 @@ export const wick: Champion = {
       frees: true,
       recastAfter: 0.25,
       color: WAX,
-      sfx: { fire: "blink" },
     },
     q: {
       // A seal of wax set hard over her front (a `block`, as Grakk's Shield Wall, paid in her own coin): it was a
@@ -138,7 +137,7 @@ export const wick: Champion = {
       punish: { damage: 0, status: [CANDLE], fillsDoom: FEED },
       punishShots: true,
       color: WAX,
-      sfx: { fire: "counter_stance", hit: "counter_trigger" },
+      sfx: { hit: "counter_trigger" },
     },
     e: {
       kind: "projectile",

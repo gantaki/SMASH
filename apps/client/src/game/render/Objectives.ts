@@ -32,9 +32,13 @@ const EDGE = 0.14;
 /**
  * A fallen champion's essence is a shard's ball, amber with a green rim, as much larger than a shard's as its pickup
  * circle is: twice as wide with a full bar in it. It floats higher as it grows, so a large one does not sink into the
- * floor. Its ring on the floor is in its team's colour: only that team takes it.
+ * floor. Its ring on the floor is in its team's colour: only that team takes it. The other team's is drawn without
+ * colour, ball, halo and ring, so the viewer reads at a glance that it is not theirs to take.
  */
 const ESSENCE_HALO = LOOK.essence.halo;
+const ESSENCE_FOE_HALO = LOOK.essenceFoe.halo;
+/** The ring under the other team's essence: grey, as its ball. */
+const ESSENCE_FOE_RING = 0x9a9a9a;
 const ESSENCE_LIFT = 0.55;
 
 interface EssenceView {
@@ -87,24 +91,27 @@ export class ObjectivesView {
       sample.visible = false;
       this.group.add(sample);
     }
-    // And an essence's, whose halo is a colour of its own.
-    const sample = new THREE.Group();
-    const glow = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ map: haloTexture(ESSENCE_HALO), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
-    sample.add(glow, new ShardOrb("essence", BALL_SIZE / 2).group);
-    sample.visible = false;
-    this.group.add(sample);
+    // And an essence's, either team's, whose halos are colours of their own.
+    for (const [look, halo] of [["essence", ESSENCE_HALO], ["essenceFoe", ESSENCE_FOE_HALO]] as const) {
+      const sample = new THREE.Group();
+      const glow = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ map: haloTexture(halo), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+      sample.add(glow, new ShardOrb(look, BALL_SIZE / 2).group);
+      sample.visible = false;
+      this.group.add(sample);
+    }
   }
 
   private buildEssence(e: Essence): EssenceView {
     const radius = essenceRadius(e);
+    const ours = e.team === this.viewerTeam;
     const group = new THREE.Group();
     group.position.set(e.x, 0, e.z);
-    const glow = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ map: haloTexture(ESSENCE_HALO), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    const glow = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ map: haloTexture(ours ? ESSENCE_HALO : ESSENCE_FOE_HALO), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
     glow.position.y = RING_LIFT;
-    const mark = new THREE.Mesh(G.ring, basic(e.team === this.viewerTeam ? ALLY : FOE, 0));
+    const mark = new THREE.Mesh(G.ring, basic(ours ? ALLY : ESSENCE_FOE_RING, 0));
     mark.scale.setScalar(radius);
     mark.position.y = RING_LIFT;
-    const ball = new ShardOrb("essence", (BALL_SIZE / 2) * (radius / rules.shards.radius));
+    const ball = new ShardOrb(ours ? "essence" : "essenceFoe", (BALL_SIZE / 2) * (radius / rules.shards.radius));
     mark.renderOrder = glow.renderOrder = FLOOR_MARK_ORDER;
     group.add(mark, glow, ball.group);
     this.group.add(group);

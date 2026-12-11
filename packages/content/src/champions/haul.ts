@@ -143,7 +143,6 @@ export const haul: Champion = {
       // A faint wet streak left by his belly, drying away, and spray off his sides (vfx/haul/BellySlide.ts).
       vfx: { code: "haul_belly_slide" },
       color: ICE,
-      sfx: { fire: "leap" },
     },
     q: {
       kind: "buff",
@@ -158,7 +157,6 @@ export const haul: Champion = {
       color: TUSK,
       // He shakes the sea off himself; drips run off him while the guard holds (vfx/haul/Blubber.ts).
       vfx: { code: "haul_blubber" },
-      sfx: { fire: "counter_stance" },
     },
     e: {
       kind: "projectile",

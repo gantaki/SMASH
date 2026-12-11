@@ -101,7 +101,6 @@ export const pyra: Champion = {
         // A hybrid: Spine flashes where she leaves and lands; in code three ribbons of fire braided along the jump, and the
         // ring of flames Flash Fire arrives in.
         vfx: { fire: "pyra_blink_out", hit: "pyra_blink_in", code: "pyra_blink" },
-        sfx: { fire: "blink" },
       },
       {
         id: "pyra.blink.ex",
@@ -109,7 +108,7 @@ export const pyra: Champion = {
         description: "As *Blink*, and she lands in a blast: enemies within {2.5 m} take {6 damage} and *Knockback* {3 m} away from her.",
         // The mage's own slam, and it costs her the escape: she has to land next to them, on the side away from the wall.
         arrival: { radius: 2.5, onHit: { damage: 6, knockback: { distance: 3, duration: 0.2 } }, cratePush: 10 },
-        sfx: { fire: "blink", hit: "nova" },
+        sfx: { hit: "nova" },
       },
     ),
     q: {
