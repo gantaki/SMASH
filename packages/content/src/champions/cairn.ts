@@ -94,7 +94,7 @@ export const cairn: Champion = {
         color: MOSS,
         // In code (vfx/Ram.ts): a bow wave of light, a scrape and dust; Landslide's ram of slabs.
         vfx: { code: "cairn_ram" },
-        sfx: { cast: "windup_bash", fire: "leap", hit: "shield_bash" },
+        sfx: { cast: "windup_bash", hit: "shield_bash" },
       },
       {
         id: "cairn.ram.ex",
@@ -122,7 +122,7 @@ export const cairn: Champion = {
       color: MOSS,
       // In code (vfx/Stoneskin.ts): slabs stand round him, runes count the second, the burst throws them.
       vfx: { code: "cairn_stoneskin" },
-      sfx: { fire: "counter_stance", hit: "nova" },
+      sfx: { hit: "nova" },
     },
     e: {
       kind: "faultLine",

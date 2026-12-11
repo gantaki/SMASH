@@ -2400,12 +2400,11 @@ export class GameView {
           break;
         }
         case "rollGo": {
-          // Off it goes: a kick of dust behind, and the whoosh.
+          // Off it goes: a kick of dust behind (no whoosh: Space presses are silent for now).
           const dx = e.toX - e.x;
           const dz = e.toZ - e.z;
           const d = Math.hypot(dx, dz) || 1;
           p.emit(e.x, 0.4, e.z, { n: 22, spd: 5, dx: -dx / d, dz: -dz / d, cone: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.5 });
-          this.sound("leap", e.x, e.z);
           break;
         }
         case "rollHit": {

@@ -99,7 +99,7 @@ export const latch: Champion = {
         ontoTop: { snap: 1, perch: 1.5 },
         color: SILK,
         vfx: { code: "latch_pounce" },
-        sfx: { fire: "leap", hit: "ground_slam" },
+        sfx: { hit: "ground_slam" },
       },
       {
         id: "latch.pounce.ex",

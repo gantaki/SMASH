@@ -118,7 +118,7 @@ export const gulp: Champion = {
         // His one shove and his one escape: spent on a slam, he walks out of the next dive.
         landing: { radius: 2.4, onHit: { damage: 10, knockback: { distance: 3, duration: 0.2 } }, cratePush: 8 },
         color: POND,
-        sfx: { fire: "leap", hit: "ground_slam" },
+        sfx: { hit: "ground_slam" },
         vfx: { code: "gulp_flop" },
       },
       {
@@ -144,7 +144,7 @@ export const gulp: Champion = {
       reach: 2,
       punish: [{ id: "root", duration: 0.8 }],
       color: POND,
-      sfx: { fire: "counter_stance", hit: "counter_trigger" },
+      sfx: { hit: "counter_trigger" },
       vfx: { code: "gulp_maw" },
     },
     e: {

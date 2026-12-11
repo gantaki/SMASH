@@ -89,7 +89,7 @@ export const hush: Champion = {
       allies: { heal: 8, status: [{ id: "regen", amount: 8, duration: 2 }], feedsCompanion: 4 },
       cloud: { duration: 2.5 },
       color: PALE,
-      sfx: { cast: "windup_fire", fire: "blink", hit: "counter_stance" },
+      sfx: { cast: "windup_fire", fire: "blink" },
       vfx: { code: "hush_moonpollen" },
     },
     mobility: {
@@ -108,7 +108,6 @@ export const hush: Champion = {
       // The chaser who was on top of her loses her in the fog; whoever waits where she lands is blinded too.
       departure: { radius: 2.5, status: [{ id: "blind", amount: 4, duration: 2 }], atArrival: true },
       color: FOXFIRE,
-      sfx: { fire: "blink" },
       vfx: { code: "hush_flit" },
     },
     q: {
@@ -153,7 +152,7 @@ export const hush: Champion = {
       delay: 0.8,
       onHit: { damage: 0, status: [{ id: "sleep", duration: 2 }] },
       color: FOXFIRE,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "counter_stance" },
+      sfx: { cast: "windup_fire", fire: "wisp_shot" },
       vfx: { code: "hush_lullaby" },
     },
     companion: {
@@ -189,7 +188,7 @@ export const hush: Champion = {
       allyTick: [{ id: "regen", amount: 10, duration: 0.75 }],
       feedsCompanion: true,
       color: FOXFIRE,
-      sfx: { cast: "ult_cast", fire: "counter_stance" },
+      sfx: { cast: "ult_cast" },
       vfx: { code: "hush_vigil" },
     },
   },

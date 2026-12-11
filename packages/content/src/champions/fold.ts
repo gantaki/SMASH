@@ -89,7 +89,6 @@ export const fold: Champion = {
       color: PAPER,
       // She comes apart into a flock of paper cranes that flies to the spot and folds back into her (render/vfx/fold/Slip.ts).
       vfx: { code: "fold_slip" },
-      sfx: { fire: "blink" },
     },
     q: withEx<GravityWellAbility>(
       {
@@ -110,7 +109,6 @@ export const fold: Champion = {
         color: PAPER,
         // A pleated paper fan over the fold; the EX gives back what it swallowed as her darts (render/vfx/fold/Pleat.ts).
         vfx: { code: "fold_pleat" },
-        sfx: { fire: "counter_stance" },
       },
       {
         id: "fold.pleat.ex",
@@ -138,7 +136,7 @@ export const fold: Champion = {
       color: "#3fae5a",
       // A paper frog hops to the circle; an enemy it turns is drawn as one, hopping (render/vfx/fold/Frog.ts).
       vfx: { code: "fold_frog" },
-      sfx: { cast: "windup_fire", fire: "aoe_mark", hit: "counter_stance" },
+      sfx: { cast: "windup_fire", fire: "aoe_mark" },
     },
     companion: {
       kind: "companionCommand",

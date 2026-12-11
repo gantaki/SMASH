@@ -97,7 +97,6 @@ export const gochu: Champion = {
       color: CHILI,
       // In code (vfx/gochu/scuttle.ts: a glossy strip of chili sauce laid down behind him).
       vfx: { code: "gochu_scuttle" },
-      sfx: { fire: "leap" },
     },
     q: withEx<VeilAbility>(
       {
@@ -114,7 +113,6 @@ export const gochu: Champion = {
         color: "#ffe3ec",
         // In code (vfx/gochu/steam.ts): a cloud where he vanished, a wake of steam; Pepper Ambush's chili and haze.
         vfx: { code: "gochu_steam" },
-        sfx: { fire: "counter_stance" },
       },
       {
         id: "gochu.brothSteam.ex",

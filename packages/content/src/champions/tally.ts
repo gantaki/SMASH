@@ -141,7 +141,7 @@ export const tally: Champion = {
       reloads: true,
       kicksCompanion: true,
       color: BRASS,
-      sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
+      sfx: { cast: "windup_bash", hit: "heavy_hit" },
       vfx: { fire: "tally_kickback", code: "tally_kickback" },
     },
     q: {
@@ -157,7 +157,6 @@ export const tally: Champion = {
       cleanse: true,
       spendsMagazine: { perRound: 0.4 },
       color: PATINA,
-      sfx: { fire: "counter_stance" },
       vfx: { fire: "tally_overwind", code: "tally_overwind" },
     },
     e: {
