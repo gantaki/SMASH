@@ -142,9 +142,9 @@ export const quill: Champion = {
       {
         id: "quill.bristle.ex",
         name: "Barbed Bristle",
-        description: "As *Bristle*, but hits from behind deal no damage and are answered with a *Long Quill*: {14 damage}, once every {0.6 s}; with a wall up to {2.5 m} behind, nailed to it: [stun] {0.8 s}.",
-        // The back shut whole (the owner's call): what reaches him from behind is the shove and the status, never damage.
-        reduction: 1,
+        description: "As *Bristle*, but hits from behind deal {90%} less and are answered with a *Long Quill*: {14 damage}, once every {0.6 s}; with a wall up to {2.5 m} behind, nailed to it: [stun] {0.8 s}.",
+        // Nearly shut (the owner's call): 90%, not all of it, so a reduction stays a reduction and focus still tells.
+        reduction: 0.9,
         // An answer that reaches whoever shot him: the spray's seven meters were never enough against a ranged champion.
         // The same nail as his RMB, at the old 14: an answer every 0.6 s is not to hit like the heavy hit.
         retaliate: { interval: 0.6, projectile: { ...LONG_QUILL, onHit: { ...LONG_QUILL.onHit, damage: 14 } } },

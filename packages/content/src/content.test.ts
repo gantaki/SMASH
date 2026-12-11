@@ -404,8 +404,7 @@ describe("champion content", () => {
           }
           if (a.kind === "bristle") {
             expect(a.reduction, a.id).toBeGreaterThan(0);
-            // All of it at most: a back shut whole still lets a shove and a status through, and leaves the front open.
-            expect(a.reduction, a.id).toBeLessThanOrEqual(1);
+            expect(a.reduction, a.id).toBeLessThan(1);
             // A stance that guards every side at once is a shield: it has to leave a side open.
             expect(a.halfAngleDeg, a.id).toBeLessThan(180);
             expect(a.retaliate.interval, a.id).toBeGreaterThan(0);

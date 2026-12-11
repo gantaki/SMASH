@@ -3360,10 +3360,10 @@ describe("Hystrix", () => {
     expect(of(open, "retaliate")).toHaveLength(0);
   });
 
-  it("Barbed Bristle: a shot into his back deals nothing and is answered with a Long Quill", () => {
+  it("Barbed Bristle: a shot into his back loses nearly all of its damage and is answered with a Long Quill", () => {
     const barbed = bristle.ex!;
     if (barbed.kind !== "bristle") throw new Error("expected the EX stance");
-    expect(barbed.reduction).toBe(1);
+    expect(barbed.reduction).toBeGreaterThan(bristle.reduction);
     const s = scene("quill", "pyra");
     place(s.a, -6, 2);
     place(s.b, -6, 10);
@@ -3373,8 +3373,8 @@ describe("Hystrix", () => {
     bristled(s, -6, 10);
     s.inputs[0].ex = [];
     const ev = s.run(0.8);
-    expect(s.a.hp).toBe(s.a.maxHp);
-    expect(of(ev, "damage").find((e) => e.target === s.a.id)!.reduced).toBeCloseTo(11);
+    expect(s.a.hp).toBeCloseTo(s.a.maxHp - 11 * (1 - barbed.reduction));
+    expect(of(ev, "damage").find((e) => e.target === s.a.id)!.reduced).toBeCloseTo(11 * barbed.reduction);
     expect(of(ev, "retaliate")).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - barbed.retaliate.projectile.onHit.damage);
   });

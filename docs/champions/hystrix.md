@@ -28,7 +28,7 @@ that is the only stun: 5 + 15 dmg and 0.3 s. Only his own quills count; his firs
 | RMB | Long Quill | Heavy projectile, 20 dmg, that **shoves nobody: it nails** (`OnHit.pin`). With anything solid within 2.5 m behind the target along its flight (a wall, a crate, the Hoglet, the arena wall), the target is driven into it: a slam with **stun 0.8 s** (a bump into wood), its quills driven in. With nothing there, only the damage | Wind-up 0.7 s (move ×0.2), 40 m/s, 11 m, r 0.3 m, cd 5 s |
 | Space | Tumble | **Spins on the spot 0.2 s**, then rolls, under guard (50% less damage) from the press to the end. First enemy: 12 dmg + knockback 3 m; the roll ends there. Launches the curled Hoglet | 3–10 m in 0.5 s, recovery 0.2 s, cd 8 s (paid at the press) |
 | Q | Bristle | Stance, his back to the cursor, turning at 100°/s. Direct hits into the 150° arc of his back: **−75%**, each answered with a Quill Spray. Ground strikes pass. No attacks; C drops it | Wind-up 0.3 s (move ×0.6), 1.5 s at move ×0.6, an answer at most every 0.3 s, cd 9.5 s |
-| Shift+Q | Barbed Bristle (EX) | The same stance, but a direct hit into his back deals **no damage** (a shove and a status still land); each answer is one Long Quill, which reaches a ranged attacker | 25 energy, an answer at most every 0.6 s; 14 dmg, the same nail (2.5 m) |
+| Shift+Q | Barbed Bristle (EX) | The same stance, but a direct hit into his back loses **90%** (a shove and a status land whole); each answer is one Long Quill, which reaches a ranged attacker | 25 energy, an answer at most every 0.6 s; 14 dmg, the same nail (2.5 m) |
 | E | Quill Rain | Delayed falling AoE: quills rise off his back and come down on a circle: 14 dmg + **root 1 s** + a quill | Wind-up 0.35 s (move ×0.4), up to 10 m, r 2.5 m, delay 0.9 s, cd 8 s |
 | R | Hoglet | 40 HP. Runs to a point and curls up there as **spiked cover**: blocks movement and enemy projectiles; a slam into it deals 10 more (a spiked wall: 15) | Up to 9 m, 5 s, cd 13 s, 25 energy |
 | X | Quillburst | Ring of 16 long quills, 22.5° apart: 28 dmg + knockback 4.5 m, one quill a target. The curled Hoglet fires a ring too | 100 energy, wind-up 1 s standing still, 36 m/s, 10 m |
@@ -81,8 +81,8 @@ Combos the kit is built around:
 - **The Hoglet**: the most a quarter of the bar buys in the roster (spiked cover, a launched ball, a second ring for
   the ultimate). Its first lever is pulled: the spiked slam bonus is its own 10 (`cover.spikeDamage`; spiked walls keep
   15) and the ball hits for 10 (was 14). If it is still too much, the next is the ball's knockback (3.5 → 3 m).
-- Is the Barbed Bristle too much: his back shut whole for 1.5 s, and up to three Long Quills a stance against a ranged
-  kit? The answer to it is a shove, a status, a ground strike or his front; the first lever is the reduction (100% → 90%).
+- Is the Barbed Bristle too much: his back nearly shut (−90%) for 1.5 s, and up to three Long Quills a stance against a
+  ranged kit? The answer to it is a shove, a status, a ground strike or his front; the first lever is the reduction.
 - The Long Quill nails instead of shoving (ADR 0062: three RMBs were the same shove shot): 20 dmg, and a stun only with
   something solid within 2.5 m behind the target. He moves nobody from RMB now; his shoves are Tumble and the
   Quillburst, and the Hoglet is the wall he brings. Does he land the nail often enough? Its reach went 2 → 2.5 m; the next lever is the same.
