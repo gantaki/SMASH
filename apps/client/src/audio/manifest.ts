@@ -5,6 +5,8 @@
 // ability casts 0.5-0.7, big impacts and cues 0.7-1. Files themselves sit near the same loudness, so the tier
 // is what keeps a click from being as loud as a meteor.
 
+import { asset } from "../asset.ts";
+
 /**
  * "sfx": world and UI sounds. "cue": round-flow stingers and the knockout; they play on their own bus and duck "sfx"
  * (and the music) while they ring. A ducking sound must not sit on "sfx" itself, or it would duck itself.
@@ -26,7 +28,7 @@ export interface SoundDef {
 }
 
 const files = (id: string, variants: number): string[] =>
-  Array.from({ length: variants }, (_, i) => (i === 0 ? `/sfx/${id}.mp3` : `/sfx/${id}_${i + 1}.mp3`));
+  Array.from({ length: variants }, (_, i) => asset(`/sfx/${id}${i === 0 ? "" : `_${i + 1}`}.mp3`));
 
 const s = (id: string, volume: number, variance?: number, throttleMs?: number, variants = 1): SoundDef => ({
   files: files(id, variants),
@@ -121,7 +123,7 @@ export interface MusicDef {
   volume: number;
 }
 
-const m = (id: string, volume: number): MusicDef => ({ file: `/music/${id}.ogg`, volume });
+const m = (id: string, volume: number): MusicDef => ({ file: asset(`/music/${id}.ogg`), volume });
 
 /** Files are loudness-matched to -16 LUFS by tools/sfx/import-music.mjs, so one volume fits all. */
 export const MUSIC: Record<string, MusicDef> = {

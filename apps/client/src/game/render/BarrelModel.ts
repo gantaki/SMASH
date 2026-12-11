@@ -9,8 +9,9 @@ import * as THREE from "three";
 import { gltfLoader } from "./gltf.ts";
 import { share, shareTexture, texturesOf } from "./gfx.ts";
 import { toonCopy, toonFrom } from "./toon.ts";
+import { asset } from "../../asset.ts";
 
-const URL = "/props/powder_barrel.glb";
+const URL = asset("/props/powder_barrel.glb");
 
 /**
  * The tip of the fuse in the model, where its flame burns: in the model's own units (1 = its height), from its middle.

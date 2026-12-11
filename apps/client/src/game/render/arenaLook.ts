@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { ArenaId } from "@smash/content";
 import type { MatchState } from "@smash/sim";
 import { shareTexture } from "./gfx.ts";
+import { asset } from "../../asset.ts";
 
 /** The drawings in assets/art/arena/ (recipe: assets/art/README.md, "Arena"); arenaLook.test.ts checks each is there. */
 export const ARENA_ART = ["floor-garden", "floor-forge", "floor-frost", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry", "basalt", "ice-wall", "quay-atlas", "roof-tiles", "cobbles", "ripples", "tree", "hedge"] as const;
@@ -197,7 +198,7 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
 /** The look of the arena a match is fought in (the training range's lab stands inside it and shares it). */
 export const lookOf = (state: MatchState): ArenaLook => ARENA_LOOKS[state.config.arena ?? "classic"];
 
-export const arenaArtUrl = (id: ArenaArtId): string => `/art/arena/${id}.webp`;
+export const arenaArtUrl = (id: ArenaArtId): string => asset(`/art/arena/${id}.webp`);
 
 const textures = new Map<ArenaArtId, THREE.Texture>();
 

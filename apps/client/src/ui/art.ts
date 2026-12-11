@@ -2,6 +2,7 @@
 // An id without an entry falls back to the line icons in icons.ts, so new content works before its art exists.
 
 import { ARENA_IDS, type ArenaId } from "@smash/content";
+import { asset } from "../asset.ts";
 
 const ABILITY_ICON_IDS = [
   ...["bolt", "orb", "blink", "shield", "wisp", "meteor"],
@@ -35,7 +36,7 @@ const ABILITY_ICON_IDS = [
 // art-source/characters/<id>/) and drawn ability icons (above).
 const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally", "hush", "gulp", "trill", "wick", "feint", "fold", "latch", "haul"] as const;
 
-const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, `/art/${dir}/${id}.webp`]));
+const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, asset(`/art/${dir}/${id}.webp`)]));
 
 /** Ability icon id → square drawn icon. */
 export const ABILITY_ART: Record<string, string> = index("abilities", ABILITY_ICON_IDS);
@@ -54,28 +55,28 @@ export const PORTRAITS_SMALL: Record<string, string> = index("portraits-small", 
 export const TILES: Record<string, string> = index("tiles", PORTRAIT_IDS);
 
 /** The game's brushed wordmark (ART_STYLE §7). */
-export const LOGO = "/art/ui/logo.webp";
+export const LOGO = asset("/art/ui/logo.webp");
 
 /**
  * The loading screen's pictures (also linked from index.html, which draws the screen before the script arrives): the
  * logo without its swoosh, the swoosh alone on the same canvas (the bar), and the dark arena floor behind them.
  */
 export const LOADING_ART = {
-  word: "/art/ui/logo-plain.webp",
-  swoosh: "/art/ui/logo-swoosh.webp",
-  background: "/art/ui/loading-bg.webp",
+  word: asset("/art/ui/logo-plain.webp"),
+  swoosh: asset("/art/ui/logo-swoosh.webp"),
+  background: asset("/art/ui/loading-bg.webp"),
 } as const;
 
 /** The menu's doors and Practice's tabs → drawn icon. */
 export const MODE_ART: Record<"quick" | "rooms" | "practice" | "bots" | "training", string> = {
   // The crossed swords: a fight against people.
-  quick: "/art/ui/mode-duel.webp",
-  rooms: "/art/ui/mode-online.webp",
+  quick: asset("/art/ui/mode-duel.webp"),
+  rooms: asset("/art/ui/mode-online.webp"),
   // A clockwork gladiator, the bot you fight.
-  practice: "/art/ui/mode-bot.webp",
-  bots: "/art/ui/mode-bot.webp",
-  training: "/art/ui/mode-training.webp",
+  practice: asset("/art/ui/mode-bot.webp"),
+  bots: asset("/art/ui/mode-bot.webp"),
+  training: asset("/art/ui/mode-training.webp"),
 };
 
 /** Arena id → a still of the arena from above, as its demo fight shows it, for the arena pickers (assets/art/README.md). */
-export const ARENA_THUMBS: Record<ArenaId, string> = Object.fromEntries(ARENA_IDS.map((id) => [id, `/art/arena-thumbs/${id}.webp`])) as Record<ArenaId, string>;
+export const ARENA_THUMBS: Record<ArenaId, string> = Object.fromEntries(ARENA_IDS.map((id) => [id, asset(`/art/arena-thumbs/${id}.webp`)])) as Record<ArenaId, string>;

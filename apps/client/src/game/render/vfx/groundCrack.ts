@@ -7,12 +7,13 @@ import * as THREE from "three";
 import { loadImage } from "./imageLoads.ts";
 import { shareTexture } from "../gfx.ts";
 import type { Kit } from "./kit.ts";
+import { asset } from "../../../asset.ts";
 
 export type CrackKind = "ring" | "burst";
 
 const URLS: Record<CrackKind, string> = {
-  ring: "/vfx/ground_cracks/crack_ring.webp",
-  burst: "/vfx/ground_cracks/crack_burst.webp",
+  ring: asset("/vfx/ground_cracks/crack_ring.webp"),
+  burst: asset("/vfx/ground_cracks/crack_burst.webp"),
 };
 
 /** Held whole this long, then gone over as long again (seconds). */

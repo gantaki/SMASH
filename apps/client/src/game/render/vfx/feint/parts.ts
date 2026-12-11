@@ -10,6 +10,7 @@ import { loadImage } from "../imageLoads.ts";
 import { TAU, rand, shareTexture, type RGB } from "../../gfx.ts";
 import { NOISE, type Kit } from "../kit.ts";
 import { mats, under, type FloorMesh } from "../earth.ts";
+import { asset } from "../../../../asset.ts";
 
 // ---------- the palettes ----------
 
@@ -137,7 +138,7 @@ ${END}`;
 // ---------- the feather's drawing ----------
 
 /** Jana's feather (gpt-image, 512 × 128, the quill's root at the left, the white tip at the right). */
-const FEATHER_URL = "/vfx/feint_fx/feather.webp";
+const FEATHER_URL = asset("/vfx/feint_fx/feather.webp");
 let featherTex: THREE.Texture | null = null;
 /** Loaded once, when the warm-up first builds the module; the warm-up waits for it and uploads it (imageLoads.ts). */
 export function featherTexture(): THREE.Texture {
