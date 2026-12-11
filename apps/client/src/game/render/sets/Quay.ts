@@ -21,7 +21,8 @@ import { StaticSet, weld } from "../kit/StaticSet.ts";
 import { atlasRect, box, floorQuad, mirrored, pyramid, roofSlopes, type UvRect } from "../kit/lowpoly.ts";
 import { ENV_INK, addInk, inkMaterial, paintToon, toon } from "../toon.ts";
 import { Water, waterLevel } from "../Water.ts";
-import { addHouse, addRoofHouse, addTree, type FrontRelief, type HouseMaterials } from "./houses.ts";
+import { addHouse, addRoofHouse, addTree, placePainted, type FrontRelief, type HouseMaterials } from "./houses.ts";
+import { COBBLES_MEAN, HEDGE_MEAN, ROOF_TILES_MEAN, STONE_GRAIN_MEAN, TIMBER_MEAN, drawnPaint, laidInMetres, underDrawing, underDrawingPart, type Drawing } from "../kit/drawn.ts";
 import { addGuardian } from "./statues.ts";
 
 /** How far the town goes on past each end of the arena and past its sides: further than the camera ever sees. */
@@ -36,6 +37,13 @@ const IRON = 0x3a302a;
 const ARCH_DARK = 0x1a2022;
 const GROUND_DARK = 0x2a211c;
 const LANE = 0x4a4038;
+/** A yard's grass where a house of the lower town is missing (the hedge's leaves, tinted). */
+const YARD_GRASS = 0x566043;
+/** The stone's grain (kerbs, sills, copings, the far town's walls) covers this many meters each way. */
+const STONE_GRAIN_TILE = 1.4;
+/** The far town's roofs: tiles at the houses' scale, a fifth darker than its walls. */
+const TOWN_ROOF_TILE = 3.2;
+const townRoof = (wall: number): THREE.Color => underDrawing(new THREE.Color(wall).multiplyScalar(0.8), ROOF_TILES_MEAN);
 /** The town behind the houses and past the gates: darker with distance, unlined, so it stays behind (ART_STYLE §8). */
 const TOWN_BEHIND = [0x4a3a32, 0x40322c, 0x372b26] as const;
 const LANTERN_GLASS = 0xffc66e;
@@ -119,7 +127,7 @@ export class QuayScene implements Ground {
     // The pale stone laid into the paving (the kerbs, the gates' sills) lies in the paving's own plane, over it: it wins
     // it by a hair of depth, as the dais does. At one height and no offset the two would flicker through each other.
     // A constant offset only: one scaled by the slope would come to a centimeter and cover the telegraphs.
-    const kerb = toon(STONE_PALE, null, "ground");
+    const kerb = toon(underDrawing(STONE_PALE, STONE_GRAIN_MEAN), arenaTexture("stone-grain", THREE.RepeatWrapping), "ground");
     kerb.polygonOffset = true;
     kerb.polygonOffsetUnits = -2;
     const glass = toon(LANTERN_GLASS);
@@ -128,7 +136,25 @@ export class QuayScene implements Ground {
     const awning = toon(0xffffff, awningStripes());
     awning.side = THREE.DoubleSide;
     for (const m of [atlas, roof]) m.vertexColors = true;
-    const mats: HouseMaterials = { atlas, roof, masonry, paint: flat, glass, awning };
+    // What was a plain tone is laid under a drawing that keeps the tone: timber, the stone's grain, the hedge's leaves.
+    const drawing = (id: "timber" | "stone-grain" | "hedge" | "cobbles", mean: Drawing["mean"], tile: number, grain = false): Drawing => ({ material: drawnPaint(id), mean, tile, grain });
+    const mats: HouseMaterials = {
+      atlas,
+      roof,
+      masonry,
+      paint: flat,
+      glass,
+      awning,
+      wood: drawing("timber", TIMBER_MEAN, 1.1, true),
+      stone: drawing("stone-grain", STONE_GRAIN_MEAN, STONE_GRAIN_TILE),
+      leaves: drawing("hedge", HEDGE_MEAN, 1.6),
+    };
+    const lanes = drawing("cobbles", COBBLES_MEAN, COBBLE_TILE);
+    /** Places a part of a plain tone under a drawing, keeping its tone. */
+    const drawn = (d: Drawing, geometry: THREE.BufferGeometry, at: Parameters<StaticSet["place"]>[2], options: { ink?: boolean; cast?: boolean; color: THREE.ColorRepresentation }) => {
+      const part = underDrawingPart(d, geometry, options.color);
+      set.place(d.material, part.geometry, at, { ...options, color: part.color });
+    };
     const set = new StaticSet();
 
     // --- The street: cobbles from court to court. The yard is wider than the street, so it cuts the street in two:
@@ -160,7 +186,7 @@ export class QuayScene implements Ground {
       const around = Math.round((Math.PI * (inner + edge)) / COBBLE_TILE);
       for (let i = 0; i < uv.count; i++) uv.setXY(i, ((i % 73) / 72) * around, Math.hypot(pos.getX(i), pos.getY(i)) / COBBLE_TILE);
       set.add(cobbles, rings.rotateX(-Math.PI / 2), undefined, { cast: false });
-      set.place(kerb, new THREE.RingGeometry(edge, Y, 72).rotateX(-Math.PI / 2), {}, { cast: false });
+      set.place(kerb, laidInMetres(new THREE.RingGeometry(edge, Y, 72).rotateX(-Math.PI / 2), STONE_GRAIN_TILE), {}, { cast: false });
     }
 
     // --- The banks: masonry from the quay's edge down under the water, straight along the street and round the yard.
@@ -170,7 +196,7 @@ export class QuayScene implements Ground {
         const face = wallQuadUv(length, bank, [0, 0, length / MASONRY_TILE, bank / MASONRY_TILE]);
         set.place(masonry, face, { x: (x0 + x1) / 2, y: -bank, z: side * S, ry: side > 0 ? 0 : Math.PI }, { cast: false });
         // A kerb along the edge, flush with the paving.
-        set.place(kerb, floorQuad(length, 0.4), { x: (x0 + x1) / 2, z: side * (S - 0.2) }, { cast: false });
+        set.place(kerb, laidInMetres(floorQuad(length, 0.4), STONE_GRAIN_TILE), { x: (x0 + x1) / 2, z: side * (S - 0.2) }, { cast: false });
       }
       if (Y > S) {
         const half = Math.acos(S / Y);
@@ -186,7 +212,7 @@ export class QuayScene implements Ground {
       for (const side of [1, -1]) {
         set.place(cobbles, floorQuad(length, depth, [0, 0, length / COBBLE_TILE, depth / COBBLE_TILE]), { z: (side * (B + W)) / 2 }, { cast: false });
         set.place(masonry, wallQuadUv(length, bank, [0, 0, length / MASONRY_TILE, bank / MASONRY_TILE]), { y: -bank, z: side * B, ry: side > 0 ? Math.PI : 0 }, { cast: false });
-        set.place(kerb, floorQuad(length, 0.4), { z: side * (B + 0.2) }, { cast: false });
+        set.place(kerb, laidInMetres(floorQuad(length, 0.4), STONE_GRAIN_TILE), { z: side * (B + 0.2) }, { cast: false });
       }
     }
     // --- The landings: blocks of masonry standing in the water, paved on top.
@@ -194,7 +220,7 @@ export class QuayScene implements Ground {
       if (p.shape !== "rect") continue;
       set.place(masonry, box(p.halfWidth * 2, bank, p.halfDepth * 2, { tile: MASONRY_TILE, skip: ["bottom", "top"] }), { x: p.x, y: -bank, z: p.z }, { ink: true });
       set.place(cobbles, floorQuad(p.halfWidth * 2, p.halfDepth * 2, [0, 0, (p.halfWidth * 2) / COBBLE_TILE, (p.halfDepth * 2) / COBBLE_TILE]), { x: p.x, z: p.z }, { cast: false });
-      set.place(flat, box(p.halfWidth * 2 + 0.16, 0.06, p.halfDepth * 2 + 0.16, { skip: ["bottom", "top"] }), { x: p.x, y: -0.06, z: p.z }, { cast: false, color: STONE_PALE });
+      placePainted(set, mats, box(p.halfWidth * 2 + 0.16, 0.06, p.halfDepth * 2 + 0.16, { skip: ["bottom", "top"] }), { x: p.x, y: -0.06, z: p.z }, { cast: false, color: STONE_PALE });
     }
 
     // --- Lanterns: glass under a glass roof on an iron foot, a soft glow round each.
@@ -212,14 +238,14 @@ export class QuayScene implements Ground {
     // --- The near side of the street: a low wall with piers and lanterns over the lower town, ivy hanging on it.
     const wallHeight = 0.9;
     set.place(masonry, box(GI * 2, bank + wallHeight, 0.7, { tile: MASONRY_TILE }), { y: -bank, z: W + 0.35 }, { ink: true });
-    set.place(flat, box(GI * 2, 0.1, 0.9), { y: wallHeight, z: W + 0.35 }, { ink: true, color: STONE_PALE });
+    placePainted(set, mats, box(GI * 2, 0.1, 0.9), { y: wallHeight, z: W + 0.35 }, { ink: true, color: STONE_PALE });
     const piers = Math.round((GI * 2) / 7.2);
     for (let i = 0; i <= piers; i++) {
       const x = -GI + 0.45 + (i * (GI * 2 - 0.9)) / piers;
       set.place(masonry, box(0.9, bank + 1.35, 0.9, { tile: MASONRY_TILE }), { x, y: -bank, z: W + 0.35 }, { ink: true });
-      set.place(flat, box(1.1, 0.12, 1.1), { x, y: 1.35, z: W + 0.35 }, { ink: true, color: STONE_PALE });
+      placePainted(set, mats, box(1.1, 0.12, 1.1), { x, y: 1.35, z: W + 0.35 }, { ink: true, color: STONE_PALE });
       if (i % 2 === 0) lantern(x, 1.47, W + 0.35);
-      else set.place(flat, pyramid(0.9, 0.34), { x, y: 1.47, z: W + 0.35 }, { ink: true, color: STONE_PALE });
+      else placePainted(set, mats, pyramid(0.9, 0.34), { x, y: 1.47, z: W + 0.35 }, { ink: true, color: STONE_PALE });
       if (i < piers && hash(i * 5.3) < 0.65) {
         const drape = ivyDrape(i * 2.1, 0.8);
         drape.position.set(x + 3.6 + (hash(i) - 0.5) * 2, wallHeight + 0.12, W - 0.03);
@@ -235,14 +261,14 @@ export class QuayScene implements Ground {
     let rowZ = W + 0.7;
     LOWER_ROWS.forEach((row, r) => {
       rowZ += row.gap;
-      set.place(flat, floorQuad((far + 8) * 2, row.gap + 0.4), { y: row.ground + 0.02, z: rowZ - row.gap / 2 }, { cast: false, color: LANE });
+      drawn(lanes, floorQuad((far + 8) * 2, row.gap + 0.4), { y: row.ground + 0.02, z: rowZ - row.gap / 2 }, { cast: false, color: LANE });
       for (let k = 0, x = -far - 4 + hash(r * 9.1) * 3; x < far + 4; k++) {
         const width = 5.6 + hash(r * 31 + k * 3.3) * 2.6;
         const centre = x + width / 2;
         // Every so often a yard instead of a house, with a tree standing in it (the first row only: it is seen).
         const open = row.detail && hash(r * 13 + k * 7.7) < 0.2;
         if (open) {
-          set.place(flat, floorQuad(width, row.depth), { x: centre, y: row.ground + 0.03, z: rowZ + row.depth / 2 }, { cast: false, color: 0x566043 });
+          drawn(mats.leaves, floorQuad(width, row.depth), { x: centre, y: row.ground + 0.03, z: rowZ + row.depth / 2 }, { cast: false, color: YARD_GRASS });
           set.place(masonry, box(width, 1.3, 0.4, { tile: MASONRY_TILE }), { x: centre, y: row.ground, z: rowZ + row.depth - 0.2 }, { ink: true });
           addTree(set, mats, centre + (hash(k) - 0.5) * 1.5, row.ground, rowZ + row.depth * 0.45, 1.25 + hash(k * 3.1) * 0.3, k * 5 + r);
         } else {
@@ -321,7 +347,7 @@ export class QuayScene implements Ground {
         const across = B - S;
         set.place(masonry, wallQuadUv(across, bank, [0, 0, across / MASONRY_TILE, bank / MASONRY_TILE]), { x: end * GI, y: -bank, z: mouth, ry: inward }, { cast: false });
         if (open > 0.1) set.place(flat, floorQuad(across - 0.9, open).rotateX(Math.PI / 2), { x: end * (GI - 0.012), y: level + open / 2 - 0.02, z: mouth, ry: inward }, { cast: false, color: ARCH_DARK });
-        set.place(flat, box(0.3, 0.14, across), { x: end * (GI - 0.1), y: -0.14, z: mouth }, { ink: true, color: STONE_PALE });
+        placePainted(set, mats, box(0.3, 0.14, across), { x: end * (GI - 0.1), y: -0.14, z: mouth }, { ink: true, color: STONE_PALE });
       }
       // The end of the street: two houses with their fronts to it, turned to face down it.
       set.base = new THREE.Matrix4().makeRotationY((-end * Math.PI) / 2).setPosition(end * L, 0, 0);
@@ -334,8 +360,8 @@ export class QuayScene implements Ground {
         for (let k = 0, z = -W - 9; z < W + 2; k++) {
           const depth = 6 + hash(col * 31 + k * 3.7 + end) * 3;
           const eaves = 6.4 + col * 1.2 + hash(col * 17 + k * 5.1) * 2;
-          set.place(flat, box(7, eaves + 3, depth, { skip: ["bottom", "top"] }), { x, y: -3, z: z + depth / 2 }, { cast: false, color: TOWN_BEHIND[col] });
-          set.place(flat, roofSlopes(7.3, depth + 0.3, 2.6, "z", 1), { x, y: eaves - 0.1, z: z + depth / 2 }, { cast: false, color: new THREE.Color(TOWN_BEHIND[col]).multiplyScalar(0.8) });
+          drawn(mats.stone, box(7, eaves + 3, depth, { skip: ["bottom", "top"] }), { x, y: -3, z: z + depth / 2 }, { cast: false, color: TOWN_BEHIND[col]! });
+          set.place(roof, roofSlopes(7.3, depth + 0.3, 2.6, "z", TOWN_ROOF_TILE), { x, y: eaves - 0.1, z: z + depth / 2 }, { cast: false, color: townRoof(TOWN_BEHIND[col]!) });
           z += depth;
         }
       }
@@ -346,8 +372,8 @@ export class QuayScene implements Ground {
       for (let k = 0, bx = -far - 6; bx < far + 6; k++) {
         const width = 6 + hash(r * 31 + k * 3.3) * 3;
         const eaves = 8 + r * 2.4 + hash(r * 17 + k * 5.1) * 2.2;
-        set.place(flat, box(width, eaves, 6, { skip: ["back", "bottom", "top"] }), { x: bx + width / 2, z }, { cast: false, color: TOWN_BEHIND[r] });
-        set.place(flat, roofSlopes(width + 0.3, 7, 2.6, "x", 1, "front"), { x: bx + width / 2, y: eaves - 0.1, z }, { cast: false, color: new THREE.Color(TOWN_BEHIND[r]).multiplyScalar(0.8) });
+        drawn(mats.stone, box(width, eaves, 6, { skip: ["back", "bottom", "top"] }), { x: bx + width / 2, z }, { cast: false, color: TOWN_BEHIND[r]! });
+        set.place(roof, roofSlopes(width + 0.3, 7, 2.6, "x", TOWN_ROOF_TILE, "front"), { x: bx + width / 2, y: eaves - 0.1, z }, { cast: false, color: townRoof(TOWN_BEHIND[r]!) });
         bx += width;
       }
     }
@@ -359,7 +385,7 @@ export class QuayScene implements Ground {
       if (o.kind !== "stone") return;
       const facing = Math.atan2(-o.x, -o.z || 1e-9);
       set.base = new THREE.Matrix4().makeRotationY(facing).setPosition(o.x, 0, o.z);
-      const lit = addGuardian(set, { paint: flat, glass }, o.x < 0 || i % 2 === 0 ? "knight" : "miller", o.radius);
+      const lit = addGuardian(set, { stone: mats.stone, glass }, o.x < 0 || i % 2 === 0 ? "knight" : "miller", o.radius);
       if (lit) {
         const at = new THREE.Vector3(lit.x, lit.y, lit.z).applyMatrix4(set.base);
         const halo = new THREE.Sprite(glow);
@@ -448,16 +474,5 @@ function wallQuadUv(width: number, height: number, rect: UvRect): THREE.BufferGe
   return box(width, height, 0, { front: rect, skip: ["back", "left", "right", "top", "bottom"] });
 }
 
-/** A shop awning's canvas: broad stripes of faded ochre and moss with an ink line between them. */
-export function awningStripes(): THREE.CanvasTexture {
-  const t = canvasTexture(128, 64, (g, w, h) => {
-    for (let i = 0; i < 4; i++) {
-      g.fillStyle = i % 2 ? "#6f7a4c" : "#cfa95e";
-      g.fillRect((i * w) / 4, 0, w / 4, h);
-      g.fillStyle = "rgba(46,21,25,.55)";
-      g.fillRect((i * w) / 4 - 1, 0, 2.5, h);
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
+/** A shop awning's canvas: four broad stripes of faded ochre and moss, woven and stained (the `awning` drawing). */
+export const awningStripes = (): THREE.Texture => arenaTexture("awning", THREE.RepeatWrapping);

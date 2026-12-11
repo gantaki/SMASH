@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { arenaTexture, hash } from "./arenaLook.ts";
 import { MASONRY_TILE } from "./ArenaWalls.ts";
 import { ivyClump, ivyDrape, ivyTuft } from "./Ivy.ts";
+import { cylinderInMetres, dressedGrain, laidInMetres } from "./kit/drawn.ts";
 import { toon } from "./toon.ts";
 
 const MASONRY_TINT = 0xf2ece2;
@@ -17,6 +18,8 @@ const STEP = 0x8f887c;
 const COPING = 0x9a9387;
 /** Eight sides: the plinth and the abacus are cut as octagons, which stay inside the sim's circle better than squares. */
 const OCTAGON = 8;
+/** The stone's grain on the steps, the mouldings and the urn covers this many meters each way. */
+const GRAIN_TILE = 1.4;
 /**
  * The column's parts, from the floor up, in fractions of the sim's radius across and in meters up. The shaft stands
  * close to the radius, so a champion stopped by the column stands against its stone; the steps below it are low
@@ -56,11 +59,12 @@ export function buildGardenColumn(g: THREE.Group, radius: number, seed: number):
   const ring = (rad: number, tube: number): THREE.TorusGeometry => {
     const geo = new THREE.TorusGeometry(rad, tube, 6, 28);
     geo.rotateX(Math.PI / 2);
-    return geo;
+    return laidInMetres(geo, GRAIN_TILE);
   };
 
-  for (const step of PLINTH) solid(octagon(r(step.radius), step.height), toon(step.tone), step.from + step.height / 2);
-  const coping = toon(COPING);
+  // The plinth's steps, the mouldings and the urn: the stone's grain laid in meters, each in its tone.
+  for (const step of PLINTH) solid(laidInMetres(octagon(r(step.radius), step.height), GRAIN_TILE), dressedGrain(step.tone), step.from + step.height / 2);
+  const coping = dressedGrain(COPING);
   // A round moulding where the shaft meets the plinth.
   solid(ring(r(SHAFT.bottom) + 0.02, 0.09), coping, SHAFT.from + 0.06);
 
@@ -75,16 +79,16 @@ export function buildGardenColumn(g: THREE.Group, radius: number, seed: number):
 
   // The capital: a necking ring, a bell flaring out to the abacus, the abacus a lit octagon.
   solid(ring(r(CAPITAL.neck), 0.06), coping, CAPITAL.from - 0.1);
-  solid(new THREE.CylinderGeometry(r(CAPITAL.bell), r(CAPITAL.neck), CAPITAL.height, 24), coping, CAPITAL.from + CAPITAL.height / 2);
+  solid(cylinderInMetres(new THREE.CylinderGeometry(r(CAPITAL.bell), r(CAPITAL.neck), CAPITAL.height, 24), GRAIN_TILE), coping, CAPITAL.from + CAPITAL.height / 2);
   const abacusFrom = CAPITAL.from + CAPITAL.height;
-  solid(octagon(r(ABACUS.radius), ABACUS.height), coping, abacusFrom + ABACUS.height / 2);
+  solid(laidInMetres(octagon(r(ABACUS.radius), ABACUS.height), GRAIN_TILE), coping, abacusFrom + ABACUS.height / 2);
   const top = abacusFrom + ABACUS.height;
 
   // The urn.
-  const urnStone = toon(STEP);
-  solid(new THREE.CylinderGeometry(URN.foot * 0.8, URN.foot, URN.footHeight, 14), urnStone, top + URN.footHeight / 2);
+  const urnStone = dressedGrain(STEP);
+  solid(cylinderInMetres(new THREE.CylinderGeometry(URN.foot * 0.8, URN.foot, URN.footHeight, 14), GRAIN_TILE), urnStone, top + URN.footHeight / 2);
   const bowlFrom = top + URN.footHeight;
-  solid(new THREE.CylinderGeometry(URN.top, URN.bottom, URN.height, 18), urnStone, bowlFrom + URN.height / 2);
+  solid(cylinderInMetres(new THREE.CylinderGeometry(URN.top, URN.bottom, URN.height, 18), GRAIN_TILE), urnStone, bowlFrom + URN.height / 2);
   const rim = bowlFrom + URN.height;
   solid(ring(URN.top, 0.06), coping, rim);
 
