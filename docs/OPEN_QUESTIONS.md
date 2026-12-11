@@ -42,18 +42,21 @@ his Anchor (the bots do not aim it) and Grakk's Leap to the Hound's quarry (no e
 
 ## The last bot batch
 
-**4 December 2026**, commits ef55d80 and 190fef5. Normal bots, 40 matches a pairing, the Stone Arena and the Forge.
-Overall win rates run from 24% to 79%; 99 pairings at 80% or more, both arenas counted. Rounds last 30.9 s and 30.0 s
-on average, and 44% and 39% of them reach sudden death. The Forge it was run on was the 18 m one, before it grew to
-21 m. Strong skews (Stone Arena / Forge):
+**11 December 2026**, commit 11a8982 (after the Q/E/Space pass, waves A–C). Normal bots, 40 matches a pairing,
+1v1 only (the 2v2 table was left out), the Stone Arena and the Forge. Overall win rates run from 1% to 93%; 62 and 64
+of the 105 pairings at 85% or more. Rounds last 34 s and 35 s on average, and 48% and 45% of them reach sudden death.
+Strong skews (Stone Arena / Forge):
 
-- **Grakk** is on top (79% / 78%) and beats Rosmar, Tenebra, Senba and Atrax 95–98%.
-- **Gochu** beats Tenebra, Trill and Senba 95–98%; **Atrax** beats Trill 98%.
-- **The bottom**: Rosmar 24% / 23%, Tenebra 28% / 26%, Chanchu 28% / 35%. The ranged kits without a shield or a heal
-  of their own lose to the divers.
+- **The top**: Hystrix 93% / 92% (beats nearly everyone 90–100%, Pyra 90%) and Pyra 83% / 84%.
+- **The bottom is the melee divers**: Grakk 25% / 26%, Gochu 7% / 8%, Atrax 1% / 0.5%. Atrax deals 90–150 damage a
+  round to his foes' 200 or more; he wins only his mirror.
+- **Not from the pass**: a control run at the commit before wave A (24bf19f; Atrax, Gochu and Grakk, the Stone
+  Arena, 20 a pairing) gave the same table to within a few points, damage a round included. The divers' collapse came
+  in with the RMB rework ([ADR 0062](adr/0062-rmb-is-the-heavy-hit.md)) or lies in how the melee bots chase; the
+  bots play none of the pass's combos (the hunt's stun, the slide to the Anchor, the Crane behind a shooter).
 
-It predates the RMB rework ([ADR 0062](adr/0062-rmb-is-the-heavy-hit.md)): every RMB shot has new numbers since, and
-none of the skews above can be read as standing.
+Whether ranged kits truly out-trade melee since the RMB rework, or only the bots' chasing fails, is for a playtest:
+no number is tuned toward this table.
 
 ## Open questions
 
