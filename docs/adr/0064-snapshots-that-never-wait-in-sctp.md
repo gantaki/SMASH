@@ -34,9 +34,11 @@ not ours. Both fixes are on the server.
    is never called back. The player's end of the negotiated channel keeps its options (`serverLink.ts`); the command
    channel is unchanged.
 2. **A backed-up link gets five snapshots a second** (`SnapshotStream.backedUp`, `"acked"` streams only). The stream
-   learns how long confirmations take on its link: the quickest of the last 200 (ten seconds of snapshots), in ticks
-   from a snapshot to its confirmation. When the oldest snapshot not yet confirmed has waited longer than that and
-   `ACK_SLACK_TICKS` more (9 ticks, 150 ms), snapshots are queuing somewhere on the way, and the stream sends one
+   learns how long confirmations take on its link: the quickest of the last 200 (ten seconds of snapshots), in
+   milliseconds from a snapshot to its confirmation. It measures on the clock, not in ticks, because a paused fight or
+   a death's slow motion stops or slows the ticks while the network goes on: a lag counted in ticks would read too
+   short there and throttle a healthy link afterwards. When the oldest snapshot not yet confirmed has waited longer than
+   that and `ACK_SLACK_MS` more (150 ms), snapshots are queuing somewhere on the way, and the stream sends one
    every `BACKED_UP_EVERY_TICKS` (12 ticks) until the confirmations catch up. A lost snapshot never trips it: the next
    one's confirmation stands for both. It keeps sending some, because one may be all that gets through and its
    confirmation is what ends the wait. Held snapshots are held as a busy link's are (`snapshotOwed`): the next one
@@ -58,7 +60,7 @@ snapshot came in, less half the round trip):
 | 3 %                      | 5 → 4             | 0 → 0             | 187 → 143 ms   | 0.18 → 0.19 m  | 1016 → 1003 B  |
 | 2 %, in bursts of 3      | 19 → 0            | 0 → 0             | 231 → 27 ms    | 0.18 → 0.21 m  | 1032 → 965 B   |
 | 2 %, in bursts of 5      | 108 → 4           | 59 → 2            | 732 → 16 ms    | 0.43 → 0.25 m  | 1119 → 989 B   |
-| 2 %, 250 ms round trip   | 158 → 11          | 116 → 0           | 29.4 s → 226 ms| 4.6 → 0.45 m   | 11.3 → 1.3 KB  |
+| 2 %, 250 ms round trip   | 158 → 21          | 116 → 0           | 29.4 s → 247 ms| 4.6 → 0.43 m   | 11.3 → 1.2 KB  |
 
 Runs differ a lot, the slow ones most. Over every run made while looking into this, at 3 % loss `main` had 5–151
 snapshots a minute more than 200 ms late (six runs) and this change 0–4 (three runs); in bursts of five, `main` 41–202
@@ -71,8 +73,11 @@ left 0–23 a minute in bursts of five; the pacing alone left 5–25; together t
   s late. A lower ceiling on that timer (`maxRetransmitTimeout` 400 ms instead of 1000) took the worst of five runs in
   bursts of five from 1.4 s to 0.57 s, but every player with a round trip near 400 ms would then time out for nothing
   and shrink its window at every loss; it is not done.
-- At a 250 ms round trip and 2 % loss the link is backed up a good part of the time (1300 held ticks a minute):
-  about 6 stalls over 200 ms a minute, against a match that could not be played before.
+- At a 250 ms round trip and 2 % loss the link is backed up now and then (120–210 held ticks a minute): 21–33
+  snapshots a minute more than 200 ms late and 8–12 stalls over 200 ms over four runs, none past half a second,
+  against a match that could not be played before. An earlier draft that counted the confirmations' lag in ticks held
+  back far more there (1300 ticks a minute) for about the same lateness; a pause or a death's slow motion also made it
+  throttle a healthy link afterwards, hence the clock.
 - No change without loss; down traffic slightly lower under loss (fewer big deltas).
 - Commands lost in a burst longer than the four a packet repeats still starve the server's tick
   (`serverInputStarvedPerMin`, 20–100 a minute in bursts): the loss itself, unchanged here.
