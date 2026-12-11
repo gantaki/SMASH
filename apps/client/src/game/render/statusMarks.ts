@@ -96,11 +96,19 @@ void main(){ vec2 q=(vUv-0.5)*2.6; float r=length(q); float a=atan(q.y,q.x); vec
 
 // ---------- the shell ----------
 
-const SHELL_VERT = /* glsl */ `varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vV=-mv.xyz; vN=normalMatrix*normal; gl_Position=projectionMatrix*mv; }`;
-const SHELL_FRAG = /* glsl */ `uniform float uA,uT; uniform vec3 uC; varying vec3 vN,vV;
+const SHELL_VERT = /* glsl */ `varying vec3 vN,vV,vP; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vV=-mv.xyz; vN=normalMatrix*normal; vP=position; gl_Position=projectionMatrix*mv; }`;
+// uNet: the shell drawn as a net thrown over the body (a net's cords in diamonds, held still), not a glow. One program
+// either way, so a net compiles nothing of its own.
+const SHELL_FRAG = /* glsl */ `uniform float uA,uT,uNet; uniform vec3 uC; varying vec3 vN,vV,vP;
 void main(){ float ndv=abs(dot(normalize(vN),normalize(vV))); float f=pow(1.0-ndv,2.2);
   float al=f*0.95+0.04+0.06*(0.6+0.4*f);
-  gl_FragColor=vec4(mix(uC,vec3(1.0),0.25*f),clamp(al,0.0,1.0)*uA*(0.92+0.08*sin(uT*2.0)));
+  vec4 glow=vec4(mix(uC,vec3(1.0),0.25*f),clamp(al,0.0,1.0)*uA*(0.92+0.08*sin(uT*2.0)));
+  float a=atan(vP.z,vP.x)*1.9099; float h=vP.y*3.2;
+  vec2 g=abs(fract(vec2(a+h,a-h))-0.5);
+  float cord=1.0-smoothstep(0.05,0.11,min(g.x,g.y));
+  float knot=1.0-smoothstep(0.08,0.16,length(g-0.5));
+  vec4 net=vec4(mix(uC*0.55,uC,ndv),clamp(max(cord,knot)*0.95+f*0.15,0.0,1.0)*uA);
+  gl_FragColor=mix(glow,net,uNet);
   #include <colorspace_fragment>
 }`;
 
@@ -251,7 +259,7 @@ export class StatusMarks {
       new THREE.ShaderMaterial({
         vertexShader: SHELL_VERT,
         fragmentShader: SHELL_FRAG,
-        uniforms: { uA: { value: 0 }, uT: { value: 0 }, uC: { value: new THREE.Color() } },
+        uniforms: { uA: { value: 0 }, uT: { value: 0 }, uNet: { value: 0 }, uC: { value: new THREE.Color() } },
         transparent: true,
         depthWrite: false,
       }),
@@ -332,6 +340,7 @@ export class StatusMarks {
       (su.uC!.value as THREE.Color).set(STATUSES[sh.id].color);
       su.uA!.value = sh.k * f.opacity;
       su.uT!.value = f.time;
+      su.uNet!.value = LOOKS[sh.id]?.shell === "net" ? 1 : 0;
     }
 
     // The signs round the head.

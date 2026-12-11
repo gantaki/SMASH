@@ -1,64 +1,62 @@
 # Grakk — Warrior, melee
 
 > id `grakk` · data [`packages/content/src/champions/grakk.ts`](../../packages/content/src/champions/grakk.ts),
-> the Hound in [`packages/content/src/companions.ts`](../../packages/content/src/companions.ts) · tests
-> `packages/sim/src/eSkills.test.ts` ("Grakk: Shield Bash and the Hound's links", "Leap to the Hound's quarry", "Shield
+> the Standard in [`packages/content/src/companions.ts`](../../packages/content/src/companions.ts) · tests
+> `packages/sim/src/eSkills.test.ts` ("Grakk: Shield Bash and his Standard", "Grakk: Leap to his Standard", "Shield
 > Wall"), `packages/sim/src/crossKit.test.ts` (a hook meets the Shield Wall), `packages/sim/src/scenario.test.ts` (Cleave
-> and the axe) · status: art and playtested, HP 205; the Leap's quarry and Shield Wall not yet playtested
+> and the axe) · status: art and playtested, HP 205; the Standard (placeholder model) and the slowed Bash not yet
+> playtested
 
-The front of a shield line: he holds the blow off, sends the Hound after the one who runs and leaps to whoever it has
-scented. His control is the Hound's pin, the Shield Wall's stun for a blow struck on it, the Axe Throw's slow and one
-shove, Shield Bash. High health.
+A legion veteran, the front of a shield line: he plants his standard and fights round it, slows a runner with a thrown
+axe and leaps after it, stops the answer with his shield. His control is the axe's slow, Shield Bash's shove and its
+stun on a slowed enemy, and the Shield Wall's stun for a blow struck on it. High health. The Hound and the hunt were
+his until they were split off into Borza ([borza](borza.md)).
 
 ## Kit
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Cleave | A chop straight ahead, a narrow wedge. Every chop that lands takes 0.5 s off Axe Throw's cooldown | Wind-up 0.3 s (move ×0.8), 3 m, ±25°, 12 dmg, cd 0.4 s |
-| RMB | Axe Throw | His heavy hit: throws his axe. Points the Hound, if it is out, at whoever it hits | Wind-up 0.65 s (move ×0.3), 38 m/s, 13 m, hitbox 0.45 m, 22 dmg + fading slow 60% over 1.5 s, cd 5 s |
-| Shift+RMB | Hooked Axe (EX) | The same throw, and the target is dragged toward him, no further than up against him | 25 energy. 12 dmg, the slow, pull 3 m |
-| Space | Leap | An arc jump with its landing marker shown; *Immaterial* in the air but for take-off and landing. Aimed at an enemy the Hound has `revealed`, it reaches further and lands beside them. The landing hits around him | Up to 8 m in 0.55 s; to a revealed enemy within 11 m whose body is within 2 m of the cursor, beside them. Landing r 2.4 m: 12 dmg, nothing held. cd 8 s |
-| Q | Shield Wall | Raises his shield toward the cursor and walks behind it. Every hit from in front (±60°) stops on it whole: no damage, no status, no shove or pull; a shot ends on it, even one that passes through bodies. A blow struck on it (not a shot) stuns its dealer and sets the Hound on them. Ground strikes pass under it; he can't attack or cast while it is up | Raised in 0.1 s (move ×0.4), held 1.2 s, move ×0.4, turns 180°/s. Blow on it: stun 0.5 s + the Hound. cd 9 s |
-| E | Shield Bash | A shield blow straight ahead; his free shove | Wind-up 0.25 s (move ×0.6), 3 m, ±35°, 12 dmg + knockback 3 m (0.25 s); on an enemy `revealed` (the Hound's quarry) also `stun` 0.5 s (`StatusSpec.ifOn`), cd 8 s |
-| R | Hound | Companion, 35 HP, runs at 6.5 m/s. Sprints to a point and pounces on the nearest enemy within 5 m: a pin and the scent (seen through fog and veils). Then fights | 25 energy, up to 10 m. Pounce: 5 dmg + root 1 s + revealed 4 s; then 5 dmg/s for 4 s (4 s of searching if it found nobody). cd 11 s |
+| LMB | Cleave | A chop straight ahead, a narrow wedge. Every chop that lands takes 0.5 s off Axe Throw's cooldown, 1 s within his Standard's ring | Wind-up 0.3 s (move ×0.8), 3 m, ±25°, 12 dmg, cd 0.4 s; 1 s off within 4 m of the Standard |
+| RMB | Axe Throw | His heavy hit: throws his axe, and the slow it leaves sets up the Bash's stun | Wind-up 0.65 s (move ×0.3), 38 m/s, 13 m, hitbox 0.45 m, 22 dmg + fading slow 60% over 1.5 s, cd 5 s |
+| Shift+RMB | Hooked Axe (EX) | The same throw, and the target is dragged toward him, no further than up against him | 25 energy. 22 dmg, the slow, pull 3 m |
+| Space | Leap | An arc jump with its landing marker shown; *Immaterial* in the air but for take-off and landing. Aimed at his Standard, it reaches further and lands beside it. The landing hits around him | Up to 8 m in 0.55 s; to his Standard within 11 m when the cursor is within 2 m of it, beside it. Landing r 2.4 m: 12 dmg, nothing held. cd 8 s |
+| Q | Shield Wall | Raises his shield toward the cursor and walks behind it. Every hit from in front (±60°) stops on it whole: no damage, no status, no shove or pull; a shot ends on it, even one that passes through bodies. A blow struck on it (not a shot) stuns its dealer. Ground strikes pass under it; he can't attack or cast while it is up | Raised in 0.1 s (move ×0.4), held 1.2 s, move ×0.4, turns 180°/s. Blow on it: stun 0.5 s. cd 9 s |
+| E | Shield Bash | A shield blow straight ahead; his free shove | Wind-up 0.25 s (move ×0.6), 3 m, ±35°, 12 dmg + knockback 3 m (0.25 s); on an enemy under a `slow` also `stun` 0.5 s (`StatusSpec.ifOn`), cd 8 s |
+| R | Standard | His legion's standard, thrown and planted: hard cover (a wall to slam into) with a ring of guard round it for his side | 25 energy, up to 9 m, stands 6 s, 60 HP. Within 4 m: `guard` 20% for him and his allies. cd 12 s |
 | X | Whirlwind | A spin he walks with; *Unstoppable* | 100 energy, 2.4 s, move ×1.15, 7 dmg every 0.3 s within 3.2 m |
 
 ## How it plays
 
 - **Staying on a foe is how he throws again.** Each Cleave that lands brings the axe 0.5 s sooner (as Battlerite's
-  Bakko does), so the 5 s Axe Throw comes back faster the longer he chops: about every 3 s while every chop lands.
-  It is his heavy hit ([ADR 0062](../adr/0062-rmb-is-the-heavy-hit.md)): 22 damage, almost two chops, after a wind-up
-  long enough to be stepped out of.
+  Bakko does), 1 s within 4 m of his Standard, so the 5 s Axe Throw comes back faster the longer he chops, and fastest
+  where he chose to stand. It is his heavy hit ([ADR 0062](../adr/0062-rmb-is-the-heavy-hit.md)): 22 damage, almost two
+  chops, after a wind-up long enough to be stepped out of.
 - **The chop is narrow** (±25°): it rewards aim and costs him in human play more than against bots, which aim it almost
   perfectly.
-- **The Hound holds the enemy where his narrow blows land.** A pinned enemy cannot step out of the Cleave's wedge or
-  the Axe Throw's path.
-- **The axe and the shield point the Hound, and the Hound points the Leap.** The Axe Throw (or the Hooked Axe) sets it
-  on whoever it hits; a blow on the Shield Wall sets it on the one who struck. It breaks off, runs there and bites again
-  (5 dmg and the scent), without a second pin, once a command. Whoever carries its scent (`revealed`, 4 s from a
-  pounce or a bite) is in reach of the Leap from 11 m instead of 8, and he lands beside them: the hunter sent ahead,
-  the sergeant on its heels (Battlerite's Raigon and Croak leap to a mark of their own the same way).
+- **The axe sets up the Bash.** The Axe Throw's fading slow is the condition Shield Bash stuns on: axe, then bash, is
+  a 0.5 s stun earned by a hit that could have been stepped out of (the E button's rule 4). On anyone else the Bash is
+  a plain shove; into a wall, or into his Standard, it still ends in the slam
+  ([MECHANICS.md "Knockback and the slam"](../MECHANICS.md#knockback-and-the-slam)).
+- **The Standard is where he fights.** Planted up to 9 m away, it is a wall of his own choosing (a Bash into it
+  slams), a 20% guard for his side within 4 m, a faster axe for his Cleave within its ring, and a place to leap to from
+  11 m. Thrown ahead it is a line to hold; thrown behind, a way back.
 - **Shield Wall is a frontal block, not a counter** (Battlerite's Bulwark and Shield of Faith, not a parry): it lasts
   its 1.2 s whatever hits it, he walks behind it, and it answers only a blow struck on it, with a short stun. It is
   taken from the side or the back, by a strike on the ground, or by waiting it out; a shove does not break it, unlike
   a counter. It is the roster's one frontal shield.
-- **Shield Bash stuns only the Hound's quarry**: control earned by a condition (the E button's rule 4). The hunt is
-  one line: the Hound pounces (root, scent), the Leap reaches the scented further, the Bash stuns them. On anyone else
-  it is a plain shove. A shove into a wall still ends in the rule's slam ([MECHANICS.md "Knockback and the slam"](../MECHANICS.md#knockback-and-the-slam)).
-- **The Hooked Axe pulls instead of shoving**: with Shield Bash on E, the EX is "catches up and doesn't let go". It
-  makes Lune's Undertow no longer the one pull in the roster.
-- **Against him**: don't swing into the raised shield (a blow on it stuns you and brings the Hound); walk round it, hit
-  the ground under it or wait out its 1.2 s; kill the Hound (35 HP, +20 energy for the killer), or keep its scent off
-  you, and he can't reach you from beyond 8 m.
+- **The Hooked Axe pulls instead of shoving**: with Shield Bash on E, the EX is "catches up and doesn't let go".
+- **Against him**: don't swing into the raised shield (a blow on it stuns you); walk round it, hit the ground under it
+  or wait out its 1.2 s; dodge the axe and the Bash is only a shove; fight him away from his Standard, or break it
+  (60 HP).
 
 ## Look
 
-Model `assets/characters/grakk.glb`; the Hound is `assets/characters/hound.glb`, already drawn (model and `paw` icon) in the palette of
-the huntress it goes to when the Hound kit is split off him (russet coat, spruce-green cloth, blackened silver;
-`art-source/characters/huntsman/`). The thrown axe is his own, cut from his
+Model `assets/characters/grakk.glb`. The Standard is a placeholder drawn in code (`Units.ts`: an oak pole with a
+crossbar, red cloth with a gold border, a gold boss) with its ring of guard on the floor; its model and its icon
+(`standard`, a line icon for now) are owed. The thrown axe is his own, cut from his
 model (`assets/characters/grakk_axe.glb`, a projectile with `visual.shape: "prop"`), drawn twice its size and spinning
 flat. Spine: the Cleave's slash and hit, the axe's throw and hit, the Leap's landing, the old Counter's stance and answer (raised with the Shield Wall for now),
-the Hound's bite and pin, the Whirlwind's loop, tick and end. In code (`render/vfx/grakk/`): a crescent on the floor, a
+the Whirlwind's loop, tick and end. In code (`render/vfx/grakk/`): a crescent on the floor, a
 streak of air behind the axe and the Hooked Axe's chain, a wall of air
 over Shield Bash, a ward of gold plates while the Shield Wall is up (with the guarded arc on the floor, and its burst
 toward whoever strikes it), and a low wall of wind round the Whirlwind. Owed: the Shield Wall's own icon (it borrows the
@@ -68,9 +66,10 @@ Counter's) and a clip of the shield raised (the model holds its idle).
 
 - Shield Wall's numbers (1.2 s, ±60°, a 0.5 s stun) are first guesses, not playtested; whether a 0.5 s stun is enough
   of a threat to make melee walk round, or whether a cheap damage reflect fits him better, is open.
-- The Leap lost its slow; with the quarry reach it may now be too sure a gap-closer after a landed pounce.
-- The whole hunt (pounce root 1 s, Leap, Bash stun 0.5 s with a shove) is 1.5 s of hard control off one R: within the
-  control budget, or does the Bash's stun need the root to have ended first?
+- The Standard's numbers (9 m, 6 s, 20% guard in 4 m, 60 HP) are first guesses. Whether the guard ring is enough of a
+  reason to fight where it stands, or it needs a second property, is the question to playtest.
+- The Leap to the Standard is a way out as much as a way in; whether 11 m is too sure an escape is open.
+- His voice lines still speak to a dog ("Good dog", "Hold them, boy"): they want rewriting for the Standard.
 
 Voiceover: a grinning shield-line sergeant, loud and alive, his Whirlwind screamed, in the voice George
 (`audio/voice/packs/grakk.ts`; [`assets/voice/README.md`](../../assets/voice/README.md)).

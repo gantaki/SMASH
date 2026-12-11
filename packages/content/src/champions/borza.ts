@@ -1,0 +1,188 @@
+import { hound } from "../companions.ts";
+import type { StatusSpec } from "../statuses.ts";
+import type { Champion, ProjectileAbility } from "../types.ts";
+import { withEx } from "./ex.ts";
+
+// Fox orange: her fur cap and the Hound's coat (docs/ART_STYLE.md, Borza's palette).
+const FOX = "#f5913e";
+const RUSSET = "#c8632c";
+
+/** The quarry's mark: every hit on it, from anybody, deals 15% more, for 3 s. */
+const PREY: StatusSpec = { id: "prey", duration: 3, amount: 0.15 };
+
+/**
+ * Borza, the huntress: a crossbow, a jaw trap and a hound. Her kit is a hunt: whatever she lands marks the quarry
+ * (PREY), the Hound drives it, the Snare holds it, and the full draw of her Windlass shoves it into a wall.
+ */
+export const borza: Champion = {
+  id: "borza",
+  name: "Borza",
+  role: "Hunter · ranged",
+  blurb: "Marks her quarry with a run of bolts, sets a jaw trap where it runs and sends her hound after it; a full draw of her crossbow slams it.",
+  playable: true,
+  stats: { hp: 185, radius: 0.65 },
+  color: FOX,
+  particles: ["#ffb36b", "#8a3a14"],
+  companion: hound,
+  bot: { style: "ranged", keepRange: { min: 6, max: 10 } },
+  abilities: {
+    primary: {
+      kind: "projectile",
+      id: "borza.bolt",
+      name: "Bolt",
+      description: "After a {0.3 s} wind-up, a crossbow bolt ({11 m}): {9 damage}. Every third hit in a row on one enemy, the *Hound*'s bites included, puts [prey] on it for {3 s}.",
+      icon: "crossbolt",
+      cooldown: 0.4,
+      castTime: 0.3,
+      castMoveMultiplier: 0.1,
+      speed: 34,
+      range: 11,
+      radius: 0.36,
+      onHit: { damage: 9 },
+      // Three in a row on the same enemy marks it (her own bolts and the Hound's bites count; anybody else starts it again).
+      streak: { every: 3, status: [PREY] },
+      visual: { core: "#f2e4c4", glow: FOX, size: 0.14, shape: "bullet", length: 0.9 },
+      cratePush: 3,
+      color: FOX,
+      sfx: { cast: "hook_windup", fire: "wisp_shot", hit: "hook_hit" },
+    },
+    secondary: withEx<ProjectileAbility>(
+      {
+        kind: "projectile",
+        id: "borza.windlass",
+        name: "Windlass",
+        description: "Held to draw, up to {1.2 s}: a bolt of {10 damage} at {10 m} up to {22 damage} at {15 m}. Fully drawn it goes through enemies and *Knockback* {2.5 m}.",
+        icon: "windlass",
+        cooldown: 6,
+        // The shortest draw: a tap still winds the crank this long.
+        castTime: 0.2,
+        // She all but stands while she winds it.
+        castMoveMultiplier: 0.2,
+        speed: 38,
+        range: 15,
+        radius: 0.4,
+        onHit: { damage: 22 },
+        charge: {
+          time: 1.2,
+          range: { min: 10 },
+          damage: { min: 10 },
+          // The full draw: a shove strong enough to slam (2.5 m, over rules.impact.minShove), through whoever it hits.
+          full: { damage: 22, knockback: { distance: 2.5, duration: 0.18 } },
+          fullPierce: { count: 2, damageLoss: 4 },
+        },
+        visual: { core: "#fff0d2", glow: RUSSET, size: 0.2, shape: "bullet", length: 1.6 },
+        cratePush: 8,
+        color: RUSSET,
+        sfx: { cast: "fire_charge", fire: "hook_throw", hit: "heavy_hit" },
+      },
+      {
+        id: "borza.windlass.ex",
+        name: "Net Bolt",
+        description: "After a {0.5 s} wind-up, a weighted bolt ({12 m}): {8 damage} and a [net] for up to {2.5 s}. {20 damage} on the netted enemy cuts it free.",
+        icon: "netbolt",
+        castTime: 0.5,
+        castMoveMultiplier: 0.2,
+        range: 12,
+        speed: 30,
+        radius: 0.45,
+        charge: undefined,
+        onHit: { damage: 8, status: [{ id: "net", duration: 2.5, amount: 20 }] },
+        visual: { core: "#e8dcb0", glow: "#9c8a5a", size: 0.3 },
+      },
+    ),
+    mobility: {
+      kind: "leap",
+      id: "borza.bound",
+      // Immaterial frames (ADR 0047): high in the air, out of reach but for the take-off and the landing.
+      immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
+      name: "Bound",
+      description: "Leaps up to {7 m}, *Immaterial* in the air. Where she takes off she leaves caltrops for {3 s}: enemies within {2.5 m} take {2 damage} and a {35%} [slow] every {0.5 s}.",
+      icon: "bound",
+      cooldown: 8,
+      maxRange: 7,
+      duration: 0.5,
+      // A way out: no blow where she lands.
+      landing: { radius: 0, onHit: { damage: 0 } },
+      // Whoever follows her steps into them.
+      takeoffZone: { radius: 2.5, duration: 3, tickInterval: 0.5, onTick: { damage: 2, status: [{ id: "slow", duration: 0.6, amount: 0.35 }] }, color: "#8a7a5a" },
+      color: FOX,
+      sfx: { fire: "leap" },
+    },
+    q: {
+      kind: "counter",
+      id: "borza.cloakToss",
+      name: "Cloak Toss",
+      description: "Holds her cloak up for {0.8 s}: the next hit lands on it, and she has a {40%} [haste] for {1.5 s}. A blow from within {4 m}: its dealer is [blind] for {1.5 s}.",
+      icon: "cloak",
+      cooldown: 10,
+      castTime: 0.1,
+      castMoveMultiplier: 0,
+      duration: 0.8,
+      moveMultiplier: 0,
+      punishRange: 4,
+      // The cloak over the attacker's head: its own eyes see 2.5 m (status `blind`), while she runs.
+      punish: { damage: 0, status: [{ id: "blind", duration: 1.5, amount: 2.5 }] },
+      empowerDuration: 0,
+      answered: [{ id: "haste", duration: 1.5, amount: 0.4 }],
+      color: FOX,
+      sfx: { fire: "counter_stance", hit: "counter_trigger" },
+    },
+    e: {
+      kind: "trap",
+      id: "borza.snare",
+      name: "Snare",
+      description: "Sets a jaw trap up to {8 m} away. It arms in {0.6 s}, then hides. The first enemy to step on it: {6 damage}, [root] for {1.3 s} and [prey] for {3 s}. Two at most.",
+      icon: "snare",
+      cooldown: 9,
+      castTime: 0.25,
+      castMoveMultiplier: 0.5,
+      maxRange: 8,
+      radius: 0.8,
+      armTime: 0.6,
+      duration: 20,
+      revealRange: 2.5,
+      maxActive: 2,
+      // Earned control (the E button's rule 4): it holds only whoever walks onto it, so it may hold a little longer.
+      onHit: { damage: 6, status: [{ id: "root", duration: 1.3 }, PREY] },
+      color: "#b8a27a",
+      sfx: { fire: "aoe_mark", hit: "hook_hit" },
+    },
+    companion: {
+      kind: "companionCommand",
+      id: "borza.hound",
+      name: "Hound",
+      description: "Runs to the point ({12 m}), pounces on the nearest enemy: {6 damage}, {1 damage} more a metre run, up to {16 damage}, and [fear] {0.8 s}. R again within {5 s}: a new point.",
+      icon: "paw",
+      cooldown: 11,
+      energyCost: 25,
+      color: RUSSET,
+      sfx: { fire: "companion_command" },
+    },
+    ultimate: {
+      kind: "pack",
+      id: "borza.pack",
+      name: "Pack",
+      description: "After a {0.4 s} wind-up, three hounds run in from the arena wall behind the cursor: {10 damage}, {1 damage} more a metre run, up to {24 damage}, [prey] and a [lure] for {1 s}.",
+      icon: "pack",
+      cooldown: 0,
+      energyCost: 100,
+      castTime: 0.4,
+      castMoveMultiplier: 0,
+      count: 3,
+      spreadDeg: 25,
+      projectile: {
+        speed: 9,
+        range: 40,
+        // A hound's width and a little: it turns aside for whoever stands just off its line. Solid things stop it.
+        radius: 0.8,
+        onHit: { damage: 10, status: [PREY, { id: "lure", duration: 1 }] },
+        growth: { perMeter: 1, max: 24 },
+        visual: { core: "#c8632c", glow: "#3d5a3a", size: 0.9, shape: "prop", prop: "hound", spin: false },
+      },
+      // X again within 2 s: the hounds still running turn toward the cursor.
+      redirect: { window: 2 },
+      color: RUSSET,
+      sfx: { cast: "ult_cast", fire: "companion_command", hit: "blade_hit" },
+    },
+  },
+};

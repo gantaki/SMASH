@@ -13,7 +13,7 @@ import { updateCenter, updateEssences, updateShards } from "./objectives.ts";
 import { seenBy } from "./vision.ts";
 import { updateObstacles } from "./obstacles.ts";
 import { updateGusts } from "./gust.ts";
-import { updateDomes, updateGrounds, updateClouds, updateProjectiles, updateZones } from "./projectiles.ts";
+import { updateDomes, updateGrounds, updateClouds, updateProjectiles, updateTraps, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
 import { buildObstacles, dummyPost, emptyInput, kitAbility, magazineOf, onField, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
@@ -239,6 +239,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[],
   // Before the ground effects: a cloud laid this tick has given its first heal and starts its clock on the next.
   updateClouds(ctx);
   updateGrounds(ctx);
+  updateTraps(ctx);
   updateZones(ctx);
   updateDomes(ctx);
   if (state.phase === "fight") {

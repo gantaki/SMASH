@@ -247,7 +247,9 @@ export function inBlockArc(u: Unit, hit: HitShape): boolean {
  */
 export function damageTaken(u: Unit, hit: HitShape): number {
   const bristle = inBristleArc(u, hit) ? (stanceAbility(u, "bristle")?.reduction ?? 0) : 0;
-  return Math.max(0, Math.min(statFactor(u, "damageTaken"), 1 - bristle));
+  const f = statFactor(u, "damageTaken");
+  // (What makes it take more, a `prey`, counts in full where no bristle stands in the way.)
+  return Math.max(0, bristle > 0 ? Math.min(f, 1 - bristle) : f);
 }
 
 /** A roll is over, however it ended (it arrived, hit someone, was stopped): the guard it came with goes too. */

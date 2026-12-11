@@ -12,7 +12,6 @@ export const COMPANION_LINK_FIELDS = [
   "companionEcho",
   "blowsCompanion",
   "toCompanion",
-  "sendsCompanion",
   "feedsCompanion",
   "companionPush",
   "companionCarry",
@@ -23,6 +22,7 @@ export const COMPANION_LINK_FIELDS = [
   "ringsCompanion",
   "hidesInCompanion",
   "tossesCompanion",
+  "byCompanion",
 ] as const;
 
 /** Whether `v` holds a link field with a value that is on (not false, 0 or absent), at any depth. */

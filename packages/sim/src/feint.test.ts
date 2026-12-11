@@ -700,7 +700,7 @@ describe("what the other side is told about a double", () => {
 
 describe("what hunts champions is fooled by a double", () => {
   it("a Hound pounces on it as on a champion, and pops it", () => {
-    const s = scene("grakk");
+    const s = scene("borza");
     place(s.a, 0, 14);
     const d = stand(s, 0, 5);
     s.press(1, "companion", 0, 5);

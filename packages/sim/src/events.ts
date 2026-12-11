@@ -183,9 +183,21 @@ export type SimEvent =
   | { t: "jarOut"; unit: number; jar: number; how: "out" | "time" | "broken" | "spilled"; x: number; z: number }
   /** A jar was thrown over its owner (ConeAbility.tossesCompanion) along (dx, dz). */
   | { t: "companionToss"; unit: number; x: number; z: number; dx: number; dz: number }
-  /** A hunting companion was sent at a unit (OnHit.sendsCompanion, CounterAbility.sendsCompanion). */
-  /** A blow sent its champion's hunter at `target` (-1: the orb), seen at (x, z) (OnHit.sendsCompanion). */
-  | { t: "companionSic"; unit: number; target: number; x: number; z: number }
+  /** Its owner whistled its hunter to a new point (the `pounce` command's `whistle`). */
+  | { t: "companionWhistle"; unit: number; x: number; z: number }
+  /** A run of hits on one enemy reached its count (ProjectileAbility.streak): its statuses went on `target`. */
+  | { t: "streak"; unit: number; target: number; x: number; z: number }
+  /** A trap was set (TrapAbility): in plain sight until it arms. */
+  | { t: "trapSet"; id: number; owner: number; x: number; z: number; radius: number; abilityId: string }
+  /** A trap is gone: `sprung` on someone (an onHit follows), or worn out, or replaced by a newer one. */
+  | { t: "trapEnd"; id: number; x: number; z: number; sprung: boolean; abilityId: string }
+  /**
+   * A pack is winding up (PackAbility): the lines its runners will come in along, each from the arena wall (`from`) to
+   * where the caster stands (`to`). Drawn on the floor through the wind-up.
+   */
+  | { t: "packLines"; unit: number; lines: { fx: number; fz: number; tx: number; tz: number }[]; time: number; abilityId: string }
+  /** The runners of a pack still running were turned toward (x, z) (PackAbility.redirect). */
+  | { t: "packTurn"; unit: number; x: number; z: number }
   /** A fault line's shock (FaultLineAbility): from (x0, z0) to (x1, z1). */
   | { t: "faultLine"; unit: number; x0: number; z0: number; x1: number; z1: number; abilityId: string }
   /** A hit left moonlight on a unit (OnHit.light): `stacks` of `source`'s now on it. */

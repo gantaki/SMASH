@@ -49,6 +49,8 @@ export const SCREEN_LOOKS: Readonly<Partial<Record<StatusId, ScreenLook>>> = {
   lure: { vignette: 0.3, inner: 0.48, saturate: 0.8, motion: "drift" },
   // Shut in a bubble: a stun's edge, still (the bubble holds, it does not daze).
   bubble: { vignette: 0.3, inner: 0.52, kick: 0.3, saturate: 0.9 },
+  // Caught in a net: a stun's edge, still (it holds, it does not daze), until it is cut.
+  net: { vignette: 0.3, inner: 0.52, kick: 0.3, saturate: 0.9 },
   frog: { vignette: 0.26, inner: 0.55, kick: 0.3, saturate: 0.85 },
   // It blocks nothing yet: a light edge that says the next press is a trap.
   jinx: { vignette: 0.18, inner: 0.6, kick: 0.2 },

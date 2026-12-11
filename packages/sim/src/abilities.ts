@@ -41,7 +41,8 @@ import { arenaShape, wallDistance } from "./floor.ts";
 import { startGust } from "./gust.ts";
 import { hitsSolid, obstacleDistance, placeCircle, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
-import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, quarryLanding, recastOpen, topLanding } from "./perch.ts";
+import { huntPress, openWhistle, packLines } from "./hunt.ts";
+import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, companionLanding, recastOpen, topLanding } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
@@ -217,8 +218,11 @@ export function smashRadius(u: ChampionUnit, a: AbilityOf<"smash">): number {
  */
 function cutCooldown(ctx: Ctx, u: ChampionUnit, onHit: OnHit, hitChampion: boolean): void {
   if (!onHit.cutsCooldown || !hitChampion) return;
-  const { slot, seconds } = onHit.cutsCooldown;
-  u.cooldowns[slot] = Math.max(0, u.cooldowns[slot] - seconds);
+  const { slot, seconds, byCompanion } = onHit.cutsCooldown;
+  // Within the ring of its own companion standing as cover (Grakk's Standard), it takes more off.
+  const pet = byCompanion ? companionOf(ctx.state, u) : undefined;
+  const near = !!pet && !!byCompanion && liesAsCover(pet) && Math.hypot(pet.x - u.x, pet.z - u.z) < byCompanion.radius + u.radius * rules.areaBodyFactor;
+  u.cooldowns[slot] = Math.max(0, u.cooldowns[slot] - (near ? byCompanion!.seconds : seconds));
 }
 
 /** One swing of a chain (ConeAbility.combo): counted, and true when it is the one that ends it. */
@@ -327,6 +331,9 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     u.melt.time = 0;
     return true;
   }
+  // Her whistle and her pack's turn (hunt.ts): the button again inside its window.
+  const hunt = huntPress(ctx, u, slot);
+  if (hunt !== null) return hunt;
   // A second press inside a leap's recast window (LeapAbility.recast): the second leap of the version in play, on
   // the cooldown the first one started and with nothing more to pay.
   const again = recastOpen(u, slot);
@@ -382,6 +389,8 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (castTime > 0 || charged) {
     u.cast = { slot, time: castTime, total: castTime, ...(charged ? { charge: { held: 0, released: false } } : {}) };
     ctx.events.push({ t: "castStart", unit: u.id, slot, abilityId: a.id });
+    // A pack shows the lines it will come in along for as long as it winds up (fixed at the press: she stands).
+    if (a.kind === "pack") ctx.events.push({ t: "packLines", unit: u.id, lines: packLines(ctx.state, u, a, u.castAt), time: castTime, abilityId: a.id });
   } else {
     fire(ctx, u, slot);
   }
@@ -538,6 +547,17 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   projectile(ctx, u, a, slot) {
     // A tongue is thrown by its own rule (it ends at the aim point and swallows what it reaches).
     if (a.tongue) return lash(ctx, u, a);
+    // Drawn back by holding its key (ShotCharge): as far and as hard as the share held; a full draw lands its own blow.
+    if (a.charge) {
+      const share = u.chargeShare;
+      u.chargeShare = 1;
+      const full = share >= 1 - 1e-9;
+      const range = a.charge.range.min + (a.range - a.charge.range.min) * share;
+      const onHit = full ? a.charge.full : { ...a.onHit, damage: a.charge.damage.min + (a.onHit.damage - a.charge.damage.min) * share };
+      const pierce = full ? a.charge.fullPierce : a.pierce;
+      shoot(ctx, u, { ...a, range, onHit, ...(pierce ? { pierce } : {}) }, undefined, undefined, slot);
+      return;
+    }
     if (a.magazine) {
       // From the drum: one round a shot, or all that is left at once. The last one out starts the reload.
       const rounds = a.unload ? u.ammo : 1;
@@ -698,12 +718,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // Aimed at a stake (LeapAbility.ontoTop), it comes down on its top: asked before he lets go of the one he is on.
     const aimed = reach(ctx.state, u, u.aim, leapReach(a, off));
     const top = topLanding(ctx.state, u, a, aimed);
-    // Aimed at the quarry (LeapAbility.quarry: the Hound's scent), it goes to it, past its own range: read off the
-    // cursor itself, which may be further than the leap's own reach.
-    const quarry = top ? null : quarryLanding(ctx.state, u, a, u.aim);
-    const p = top ?? quarry ?? aimed;
+    // Aimed at its own companion (LeapAbility.toCompanion: Grakk's Standard), it goes to it, past its own range: read
+    // off the cursor itself, which may be further than the leap's own reach.
+    const back = top ? null : companionLanding(ctx.state, u, a, u.aim);
+    const p = top ?? back ?? aimed;
     leavePerch(ctx, u);
     if (a.takeoff) takeOff(ctx, u, a.takeoff, a.id);
+    // What it leaves where it takes off (LeapAbility.takeoffZone: Borza's caltrops).
+    if (a.takeoffZone) spawnZone(ctx, u.id, u.team, u.x, u.z, a.takeoffZone, a.id);
     u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, ...(off ? { offWall: true } : {}), ...(top ? { onto: top.id } : {}) };
     u.mvx = u.mvz = 0;
     // Allies close by ride along in its mouth (LeapAbility.hitch).
@@ -995,7 +1017,39 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   companionCommand(ctx, u) {
     const pet = companionOf(ctx.state, u);
-    if (pet && pet.respawn <= 0) commandCompanion(ctx, pet, u, u.aim);
+    if (pet && pet.respawn <= 0) {
+      commandCompanion(ctx, pet, u, u.aim);
+      // A hunter that answers a whistle: the key again sends it on (hunt.ts).
+      openWhistle(u);
+    }
+  },
+
+  trap(ctx, u, a) {
+    const p = reach(ctx.state, u, u.aim, a.maxRange);
+    const id = ctx.state.nextId++;
+    ctx.state.traps.push({ id, owner: u.id, team: u.team, x: p.x, z: p.z, radius: a.radius, age: 0, armTime: a.armTime, duration: a.duration, revealRange: a.revealRange, onHit: a.onHit, abilityId: a.id });
+    ctx.events.push({ t: "trapSet", id, owner: u.id, x: p.x, z: p.z, radius: a.radius, abilityId: a.id });
+    // The oldest goes when there are too many.
+    const mine = ctx.state.traps.filter((t) => t.owner === u.id && t.abilityId === a.id);
+    for (const old of mine.slice(0, Math.max(0, mine.length - a.maxActive))) {
+      ctx.state.traps = ctx.state.traps.filter((t) => t !== old);
+      ctx.events.push({ t: "trapEnd", id: old.id, x: old.x, z: old.z, sprung: false, abilityId: old.abilityId });
+    }
+  },
+
+  pack(ctx, u, a, slot) {
+    // From the arena wall back toward where she stands, along the lines shown at the press; one runner a target.
+    const volley = ctx.state.nextId++;
+    const runners: number[] = [];
+    for (const l of packLines(ctx.state, u, a, u.castAt)) {
+      const dx = l.tx - l.fx;
+      const dz = l.tz - l.fz;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.5) continue;
+      const p = spawnProjectile(ctx, u, { ...a.projectile, range: Math.min(a.projectile.range, d) }, dx, dz, { offset: 0, from: { x: l.fx, z: l.fz }, abilityId: a.id, volley });
+      runners.push(p.id);
+    }
+    if (a.redirect && runners.length > 0) u.pack = { slot, time: a.redirect.window, runners };
   },
 
   foldOver(ctx, u, a) {
@@ -1281,8 +1335,8 @@ export function dashVector(
   return { vx: (dx / d) * speed, vz: (dz / d) * speed, total: dist / speed };
 }
 
-/** What an ability is charged by holding its key, if it is (ChargeSpec): a charge (dash) can be. */
-export const chargeOf = (a: Ability): ChargeSpec | undefined => (a.kind === "dash" ? a.charge : undefined);
+/** What an ability is charged by holding its key, if it is (ChargeSpec): a charge (dash) can be, and a drawn shot (ShotCharge). */
+export const chargeOf = (a: Ability): ChargeSpec | undefined => (a.kind === "dash" || a.kind === "projectile" ? a.charge : undefined);
 
 /** How far a charged move goes for the share of its charge held. */
 export const chargedLength = (minRange: number, maxRange: number, share: number): number => minRange + (maxRange - minRange) * Math.max(0, Math.min(1, share));

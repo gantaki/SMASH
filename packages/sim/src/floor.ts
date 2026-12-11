@@ -189,6 +189,25 @@ export function wallAlong(shape: ArenaShape, dx: number, dz: number): number {
   return best;
 }
 
+/**
+ * How far a ray from (x, z), inside the arena, along the unit direction (dx, dz), runs before it meets the wall (as
+ * `wallAlong`, from any point).
+ */
+export function wallFrom(shape: ArenaShape, x: number, z: number, dx: number, dz: number): number {
+  if (shape.kind === "circle") {
+    // |p + t·d| = r, the root ahead of p.
+    const b = x * dx + z * dz;
+    const c = x * x + z * z - shape.radius * shape.radius;
+    return -b + Math.sqrt(Math.max(0, b * b - c));
+  }
+  let best = Infinity;
+  for (const side of wallSides(shape)) {
+    const toward = dx * side.nx + dz * side.nz;
+    if (toward > 1e-9) best = Math.min(best, Math.max(0, (side.out - (x * side.nx + z * side.nz)) / toward));
+  }
+  return best;
+}
+
 export interface SpawnZone {
   /** Its centre: on the wall, behind the team's spawn. */
   x: number;

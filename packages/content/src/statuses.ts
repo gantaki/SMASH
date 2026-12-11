@@ -59,7 +59,10 @@ export type StatusId =
   | "tempo"
   | "lento"
   // a buff that is also a price: every strike heavy, every other button shut (Atrax's Frenzy)
-  | "frenzy";
+  | "frenzy"
+  // added with Borza: a quarry marked for everyone's blows, and a net that holds until it is cut
+  | "prey"
+  | "net";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -371,6 +374,16 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * Champions only.
    */
   frenzy: { category: "buff", stacking: "longest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: { abilities: true }, keeps: "empowered", seesEnemies: true, mote: "head", description: "Walks faster, every strike is heavy, sees every enemy champion. No button but the basic attack.", label: "frenzy", color: "#c8322f", rank: 3 },
+  /**
+   * Marked as the hunt's quarry (Borza): every hit on it, from anybody, takes `amount` (a fraction) more off. Put on by a
+   * run of her shots, her Snare and her Pack.
+   */
+  prey: { category: "debuff", stacking: "longest", amount: "fraction", modifies: { damageTaken: "more" }, blocks: {}, companions: true, mote: "feet", description: "Every hit on it, from anybody, deals more damage.", label: "prey", color: "#e0522b", rank: 2 },
+  /**
+   * Caught in a net (Borza's Net Bolt): it can do nothing, as under a stun, until its time is up or it has taken
+   * `amount` damage since the net closed (cut out of it). Champions only.
+   */
+  net: { category: "control", stacking: "replace", amount: "damage", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, breaksAfterDamage: true, mote: "body", description: "Caught in a net: can't do anything, as under a stun. Ends after enough damage cuts it.", label: "net", color: "#c7b98a", rank: 4 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

@@ -287,25 +287,15 @@ export function topLanding(state: MatchState, u: ChampionUnit, a: LeapAbility, p
 }
 
 /**
- * Where a leap aimed at `p` comes down when it goes to its quarry (LeapAbility.quarry): the enemy champion under the
- * quarry's status whose middle is nearest `p`, within its `snap` of it and within its `reach` of the caster. The leap
- * ends beside it, on the side the caster leapt from (as `topLanding` does), so the landing's blow takes it in.
+ * Where a leap aimed at `p` comes down when it goes back to its caster's own companion (LeapAbility.toCompanion): the
+ * companion out on the field, if its middle is within the spec's `snap` of `p` and its `reach` of the caster. The leap
+ * ends beside it, on the side the caster leapt from (as `topLanding` does).
  */
-export function quarryLanding(state: MatchState, u: ChampionUnit, a: LeapAbility, p: { x: number; z: number }): { x: number; z: number } | null {
-  const spec = a.quarry;
-  if (!spec) return null;
-  let best: ChampionUnit | null = null;
-  let bestGap = spec.snap;
-  for (const t of champions(state)) {
-    if (t.team === u.team || !onField(t) || !hasStatus(t, spec.status)) continue;
-    if (Math.hypot(t.x - u.x, t.z - u.z) > spec.reach) continue;
-    const gap = Math.hypot(t.x - p.x, t.z - p.z);
-    if (gap <= bestGap) {
-      best = t;
-      bestGap = gap;
-    }
-  }
-  if (!best) return null;
+export function companionLanding(state: MatchState, u: ChampionUnit, a: LeapAbility, p: { x: number; z: number }): { x: number; z: number } | null {
+  const spec = a.toCompanion;
+  const best = companionOf(state, u);
+  if (!spec || !best || !onField(best)) return null;
+  if (Math.hypot(best.x - u.x, best.z - u.z) > spec.reach || Math.hypot(best.x - p.x, best.z - p.z) > spec.snap) return null;
   const dx = u.x - best.x;
   const dz = u.z - best.z;
   const d = Math.hypot(dx, dz);

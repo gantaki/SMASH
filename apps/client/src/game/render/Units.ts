@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { getChampion, kimchiJar, lanternMoth, moon, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
+import { getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
@@ -2558,6 +2558,29 @@ export class CompanionView {
       shell.scale.setScalar(0.78);
       body.add(core, this.halo, shell);
       body.position.y = 1.8;
+    } else if (kind === "standard") {
+      // Grakk's legion Standard (a placeholder): an iron-shod oak pole with a crossbar, the legion's cloth hanging from
+      // it in red with a gold border, a gold boss on top. No face: it is a thing. Its ring of guard is drawn round it
+      // on the floor while it stands (update).
+      const { M, add } = builder(body, this.mats);
+      const oak = M(0x5a3b22);
+      const iron = M(0x3b3d42);
+      const cloth = M(0xa8231f);
+      const gold = M(0xffc93c);
+      add(new THREE.ConeGeometry(0.07, 0.3, 6), iron, 0, 0.15, 0).rotation.x = Math.PI;
+      add(new THREE.CylinderGeometry(0.05, 0.06, 2.5, 8), oak, 0, 1.55, 0);
+      add(G.box, oak, 0, 2.55, 0, [0.95, 0.07, 0.07]);
+      add(G.box, cloth, 0, 1.95, 0.04, [0.82, 1.1, 0.03]);
+      add(G.box, gold, 0, 1.38, 0.04, [0.84, 0.08, 0.035]);
+      for (const sx of [-1, 1]) add(G.box, gold, sx * 0.41, 1.95, 0.04, [0.05, 1.1, 0.035]);
+      add(G.sphere, gold, 0, 2.82, 0, [0.12, 0.12, 0.12]);
+      if (standard.command.kind === "post" && standard.command.aura) {
+        this.lightRing = new THREE.Mesh(G.ring, basic(0xffc93c, 0.5));
+        this.lightRing.scale.setScalar(standard.command.aura.radius);
+        this.lightRing.position.y = 0.05;
+        this.lightRing.visible = false;
+        root.add(this.lightRing);
+      }
     } else if (this.animatedModel(kind)) {
       // The animated model is in the body now.
     } else {
@@ -2759,6 +2782,21 @@ export class CompanionView {
     this.body.rotation.y = pose.face;
     // A companion has no drawing of its own for any status: all it can be under show as motes (a stun and a slow too).
     emitStatusMotes(this.particles, c, pose.x, pose.z, this.flying ? COMPANION_HEAD_FLYING : COMPANION_HEAD, time, dt);
+    if (this.kind === "standard") {
+      // Flying to where it is planted, it leans along its throw; planted, its ring of guard shows on the floor.
+      const standing = c.mode === "cover";
+      this.body.rotation.x = standing ? 0 : 0.5;
+      // The arc of the throw: highest half way, by how far it still has to go.
+      const left = Math.hypot(c.tx - c.x, c.tz - c.z);
+      this.body.position.y = standing ? 0 : Math.min(1.2, left * 0.25);
+      if (this.lightRing) this.lightRing.visible = standing;
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
     if (this.kind === "lanternMoth") {
       // Bobbing on quick wingbeats; the bulb and the light on the ground grow with what it was fed.
       const cmd = lanternMoth.command;

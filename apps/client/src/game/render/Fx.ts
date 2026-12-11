@@ -4,15 +4,18 @@
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, trapVisibleTo, stanceAbility, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 /** Where a thrown stake will go in: a ring this much wider than the post, filling as it gets there. */
 const STAKE_MARK = 0.35;
+/** The height a projectile flies at (m): the rim under it is drawn this far down, a creature runs this far down. */
+const FLIGHT_Y = 1.15;
 /** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */
 const REWIND_LINE = 0.35;
-import { propModel } from "./characters.ts";
+import { characterModel, modelAnim, propModel } from "./characters.ts";
+import { Animator } from "./animator.ts";
 import type { Particles } from "./Particles.ts";
 import { Boulder } from "./vfx/Boulder.ts";
 import { CHAMPION_FX } from "./vfx/champions.ts";
@@ -69,6 +72,8 @@ interface ProjectileView {
   prop?: THREE.Object3D;
   /** A prop that flies point first instead (a harpoon): turned to the way it flies, not spun. */
   propPointFirst?: boolean;
+  /** A prop that is an animated creature (Borza's Pack, drawn as her Hound): its clips, run at its speed. */
+  runner?: Animator;
   chain?: THREE.Line;
   col: [RGB, RGB];
   heavy: boolean;
@@ -132,6 +137,19 @@ interface YankView {
 
 /** A full circle of a swing is drawn in this many legs (a shorter one in its share of them, two at least). */
 const YANK_LEGS = 24;
+
+/** A jaw trap's look: its jaws' share of its trigger radius, how many teeth stand round them, iron and teeth. */
+const TRAP_JAW = 0.55;
+const TRAP_TEETH = 10;
+const TRAP_IRON = 0x3d3a36;
+const TRAP_TOOTH = 0xb9b2a4;
+
+interface TrapView {
+  group: THREE.Group;
+  edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  iron: THREE.MeshBasicMaterial[];
+}
 
 interface ZoneView {
   group: THREE.Group;
@@ -236,6 +254,8 @@ export class Fx {
   private readonly projectiles = new Map<number, ProjectileView>();
   private readonly grounds = new Map<number, GroundView>();
   private readonly zones = new Map<number, ZoneView>();
+  /** Jaw traps (TrapAbility): the iron jaws on the floor, and the ring that fills while they arm. */
+  private readonly traps = new Map<number, TrapView>();
   private readonly casts = new Map<number, CastView>();
   /** Telegraphs of wind-ups cut short, turned red and fading (INTERRUPT), with the opacity each mesh had. */
   private readonly cuts: { group: THREE.Group; t: number; base: [THREE.MeshBasicMaterial, number][] }[] = [];
@@ -456,7 +476,13 @@ export class Fx {
     const quill = !drawn && p.visual.shape === "quill";
     const bullet = !drawn && p.visual.shape === "bullet";
     // Until the prop's model has loaded it is drawn as a plain core.
-    const prop = !drawn && p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
+    // A creature for a prop (an animated model, not a cut one) runs on the floor on its own clips.
+    const creature = !drawn && p.visual.shape === "prop" && p.visual.prop && modelAnim(p.visual.prop) ? characterModel(p.visual.prop) : null;
+    const runner = creature?.clips.length ? new Animator(creature.model, creature.clips, modelAnim(p.visual.prop!)!.gait) : undefined;
+    if (creature && runner) {
+      creature.model.position.y = -FLIGHT_Y;
+    }
+    const prop = creature && runner ? creature.model : !drawn && p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
     const coreSize = p.visual.shape === "prop" ? PROP_CORE : p.visual.size;
     // A shot drawn by a code effect in flight has no core: the effect draws its head.
     const core = quill || bullet || prop || drawn ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
@@ -514,6 +540,7 @@ export class Fx {
       bullet,
       prop: spin,
       propPointFirst: p.visual.spin === false,
+      runner,
       col: champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(p.visual.glow), rgb(p.visual.glow)],
       heavy: !!p.visual.heavy,
     };
@@ -945,6 +972,31 @@ export class Fx {
     return { group, fill, edge, voice: this.voiceOf(z.team, z.owner) };
   }
 
+  private makeTrap(t: Trap): TrapView {
+    const group = new THREE.Group();
+    const edge = new THREE.Mesh(edgeRing(t.radius, LINGER.edge), basic(this.teamColor(t.team), 0));
+    edge.scale.setScalar(t.radius);
+    edge.position.y = 0.01;
+    const fill = new THREE.Mesh(G.circle, basic(this.teamColor(t.team), 0, true));
+    // The jaws: an iron hoop, and teeth standing round it.
+    const ironMat = basic(TRAP_IRON, 0.99);
+    const toothMat = basic(TRAP_TOOTH, 0.99);
+    const hoop = new THREE.Mesh(G.band, ironMat);
+    hoop.scale.setScalar(t.radius * TRAP_JAW);
+    hoop.position.y = 0.02;
+    group.add(fill, edge, hoop);
+    for (let i = 0; i < TRAP_TEETH; i++) {
+      const a = (i / TRAP_TEETH) * TAU;
+      const tooth = new THREE.Mesh(G.cone, toothMat);
+      tooth.scale.set(0.06, 0.18, 0.06);
+      tooth.position.set(Math.sin(a) * t.radius * TRAP_JAW * 0.9, 0.09, Math.cos(a) * t.radius * TRAP_JAW * 0.9);
+      group.add(tooth);
+    }
+    group.position.set(t.x, 0.025, t.z);
+    this.group.add(group);
+    return { group, edge, fill, iron: [ironMat, toothMat] };
+  }
+
   private prune<V extends { group: THREE.Object3D }>(map: Map<number, V>, alive: Set<number>, extra?: (v: V) => void): void {
     for (const [id, v] of map) {
       if (alive.has(id)) continue;
@@ -1008,12 +1060,16 @@ export class Fx {
       let v = this.projectiles.get(p.id);
       if (!v) this.projectiles.set(p.id, (v = this.makeProjectile(p, state)));
       const q = pos(p);
-      v.group.position.set(q.x, 1.15, q.z);
+      v.group.position.set(q.x, FLIGHT_Y, q.z);
       const speed = Math.hypot(p.vx, p.vz) || 1;
       // A quill points the way it flies (a bounce or a reflection turns it). A core is a head, longer along its
       // flight; what trails behind it is the view's (a Spine loop) or sparks.
       if (v.quill || v.bullet) v.group.rotation.y = Math.atan2(p.vx, p.vz);
-      else if (v.prop) v.prop.rotation.y = v.propPointFirst ? Math.atan2(p.vx, p.vz) : -time * PROP_SPIN * Math.PI * 2;
+      else if (v.prop) v.prop.rotation.y = v.propPointFirst || v.runner ? Math.atan2(p.vx, p.vz) : -time * PROP_SPIN * Math.PI * 2;
+      if (v.runner) {
+        v.runner.locomote(Math.hypot(p.vx, p.vz));
+        v.runner.update(dt);
+      }
       else if (v.core) {
         v.core.group.rotation.y = Math.atan2(p.vx, p.vz);
         v.core.update(time);
@@ -1128,6 +1184,22 @@ export class Fx {
     }
     this.prune(this.zones, seen);
     this.ramen.retainSimmers(seen);
+
+    // Jaw traps: open on the floor while they arm, where everyone sees them; then hidden from the enemy, who sees one
+    // only up close (trapVisibleTo), and faint to its own team.
+    seen.clear();
+    for (const t of state.traps) {
+      seen.add(t.id);
+      let v = this.traps.get(t.id);
+      if (!v) this.traps.set(t.id, (v = this.makeTrap(t)));
+      const arming = t.age < t.armTime;
+      v.group.visible = trapVisibleTo(state, this.viewerTeam, t);
+      v.fill.scale.setScalar(t.radius * Math.min(1, t.age / Math.max(t.armTime, 1e-3)));
+      v.fill.material.opacity = arming ? 0.28 : 0;
+      v.edge.material.opacity = arming ? 0.85 : t.team === this.viewerTeam ? 0.35 : 0.7;
+      for (const m of v.iron) m.opacity = arming || t.team !== this.viewerTeam ? 1 : 0.55;
+    }
+    this.prune(this.traps, seen);
 
     // Wind-ups, leap landing markers, channel areas.
     seen.clear();
@@ -1815,6 +1887,7 @@ export class Fx {
     this.kit.clear();
     for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.maul, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
     this.prune(this.zones, none);
+    this.prune(this.traps, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);
     this.prune(this.channels, none);

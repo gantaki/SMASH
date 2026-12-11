@@ -1,7 +1,7 @@
 // Companions. A companion is not on the field until its owner commands it: it appears beside the owner, carries the
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
-import { OBSTACLES, arena, getChampion, rules, type Ability, type AbilitySlot, type CompanionDef, type OnHit } from "@smash/content";
+import { OBSTACLES, arena, getChampion, rules, type Ability, type AbilitySlot, type CompanionDef, type OnHit, type StatusSpec } from "@smash/content";
 import { applyOnHit, damageObstacle, damageStructuresInArea, dragOrb, heal, hittables, hurt, movable, moveForced, pushCrates, raisePost, removeObstacle, sendCrate, targetPos } from "./combat.ts";
 import { flightPoint, flingOf, heldOnLine, planFlight, type FlingSpec } from "./fling.ts";
 import { contactAt } from "./solids.ts";
@@ -16,6 +16,7 @@ import { allyNearCursor, championById, champions, chargeShareOf, companionOf, ef
 import { applyStatus, blocked, clearStatuses, dragFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 import { breakJar, climbOut, inJar } from "./jar.ts";
+import { countStreak, streakOf } from "./streak.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
 const SLIDE_TIME = 0.6;
@@ -50,7 +51,6 @@ function leave(ctx: Ctx, c: CompanionUnit): void {
   c.inside = -1;
   c.forced = null;
   c.target = -1;
-  c.atOrb = false;
   c.vx = c.vz = 0;
   ctx.events.push({ t: "companionLeave", unit: c.id, x: c.x, z: c.z });
 }
@@ -99,11 +99,9 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   // A split double just summoned: the owner splits in two where it stands.
   if (cmd.kind === "double" && cmd.split && summoned) return splitRun(ctx, c, owner, aim, cmd.split);
   c.target = -1;
-  // A command of its own: no longer after the orb it was sent at (sicCompanion).
-  c.atOrb = false;
-  // A new command may pin, and be sent at somebody, again.
+  // A new command may pin again; its run-up starts from here.
   c.pinned = false;
-  c.sent = false;
+  c.run = 0;
   if (cmd.kind === "roll") {
     // A straight line from where it is, whatever lies on it.
     const dx = t.x - c.x;
@@ -276,31 +274,6 @@ export function spillCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
   return true;
 }
 
-/**
- * Its owner points its hunting companion (the `pounce` command) at `target` (OnHit.sendsCompanion,
- * CounterAbility.sendsCompanion): if it is out, it breaks off and runs at them, and bites again when it gets there
- * (without a second pin in the same command). Once a command: it does not keep the Hound out on and on. Returns
- * whether it went.
- */
-export function sicCompanion(ctx: Ctx, owner: ChampionUnit, target: Unit | "orb"): boolean {
-  const c = companionOf(ctx.state, owner);
-  const def = c ? companionDef(ctx.state, c) : undefined;
-  if (!c || c.dead || c.sent || !def || def.command.kind !== "pounce" || c.forced) return false;
-  // The orb is everyone's enemy: the blow sends it at the orb as at an enemy champion.
-  const orb = target === "orb";
-  if (orb ? !ctx.state.orb.alive : target.dead || target.team === owner.team) return false;
-  const at = orb ? ctx.state.orb : target;
-  c.sent = true;
-  c.mode = "go";
-  c.target = -1;
-  c.atOrb = orb;
-  c.tx = at.x;
-  c.tz = at.z;
-  c.modeTime = (Math.hypot(at.x - c.x, at.z - c.z) / def.commandSpeed) * GO_PATIENCE + 1;
-  ctx.events.push({ t: "companionSic", unit: c.id, target: orb ? -1 : target.id, x: at.x, z: at.z });
-  return true;
-}
-
 /** The champion's doubles on the field that repeat its shots (the `double` command): not a still image. */
 export const repeatersOf = (state: Ctx["state"], owner: ChampionUnit): CompanionUnit[] =>
   state.units.filter((u): u is CompanionUnit => u.kind === "companion" && u.owner === owner.id && !u.dead && u.echo > 0);
@@ -348,10 +321,14 @@ export function popDouble(ctx: Ctx, c: CompanionUnit, by: number, x = c.x, z = c
   ctx.events.push({ t: "doublePop", unit: c.id, x, z, by });
 }
 
-/** What a hunter's pounce lands: its onHit, without what holds (a root, a stun) once it has pinned this command. */
-function pounceOnHit(c: CompanionUnit, onHit: OnHit): OnHit {
+/**
+ * What a hunter's pounce lands: its onHit, with what its run-up adds (the `pounce` command's `runUp`), and without what
+ * holds (a root, a stun, a fear) once it has pinned this command.
+ */
+function pounceOnHit(c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "pounce" }>): OnHit {
+  const onHit = cmd.runUp ? { ...cmd.onHit, damage: Math.min(cmd.runUp.max, cmd.onHit.damage + cmd.runUp.perMeter * c.run) } : cmd.onHit;
   if (!c.pinned) return onHit;
-  return { ...onHit, status: onHit.status?.filter((x) => x.id !== "root" && x.id !== "stun") };
+  return { ...onHit, status: onHit.status?.filter((x) => x.id !== "root" && x.id !== "stun" && x.id !== "fear") };
 }
 
 /** The owner sets its mine off (a shot with `throughCompanion: detonate`): at once, awake or not. Returns whether it went. */
@@ -571,11 +548,11 @@ function shine(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"],
 }
 
 /** A fork's hum falls on its side: allied champions within its reach (its owner too) get what its aura carries, for a moment. */
-function hum(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "fork" }>, owner: ChampionUnit): void {
+function hum(ctx: Ctx, c: CompanionUnit, aura: { radius: number; status: readonly StatusSpec[] }, owner: ChampionUnit): void {
   for (const u of ctx.state.units) {
     if (u.kind !== "champion" || u.team !== c.team || !onField(u)) continue;
-    if (Math.hypot(u.x - c.x, u.z - c.z) >= cmd.aura.radius + u.radius * rules.areaBodyFactor) continue;
-    for (const spec of cmd.aura.status) applyStatus(ctx, u, spec, { source: owner });
+    if (Math.hypot(u.x - c.x, u.z - c.z) >= aura.radius + u.radius * rules.areaBodyFactor) continue;
+    for (const spec of aura.status) applyStatus(ctx, u, spec, { source: owner });
   }
 }
 
@@ -1097,7 +1074,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   let speed = def.moveSpeed;
   let target: Unit | undefined;
   // A mine on its way to the point was thrown: it passes over what a walker goes round. So was a fork, and a stake.
-  const thrown = def.command.kind === "chase" || def.command.kind === "fork" || def.command.kind === "stake" || def.command.kind === "jar";
+  const thrown = def.command.kind === "chase" || def.command.kind === "fork" || def.command.kind === "stake" || def.command.kind === "jar" || (def.command.kind === "post" && !!def.command.thrown);
   const aloft = def.flying || (thrown && c.mode === "go");
 
   switch (c.mode) {
@@ -1108,27 +1085,11 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       const cmd = def.command;
       c.modeTime -= dt;
       if (c.modeTime <= 0) return leave(ctx, c);
-      if (cmd.kind === "pounce" && fight && c.atOrb) {
-        // Sent at the orb: it goes where the orb is now, and pounces on it at a touch.
-        const orb = state.orb;
-        if (!orb.alive) return leave(ctx, c);
-        gx = c.tx = orb.x;
-        gz = c.tz = orb.z;
-        if (Math.hypot(orb.x - c.x, orb.z - c.z) < c.radius + orb.radius + rules.companion.pounceTouchPad) {
-          applyOnHit(ctx, "orb", pounceOnHit(c, cmd.onHit), c, c.x, c.z, { directed: true });
-          c.face = Math.atan2(orb.x - c.x, orb.z - c.z);
-          ctx.events.push({ t: "companionAttack", unit: c.id, target: -1, heavy: true, x: orb.x, z: orb.z });
-          c.mode = "engage";
-          c.modeTime = cmd.engageTime;
-          c.attackTimer = def.attack.kind === "melee" ? def.attack.interval : 0;
-        }
-        break;
-      }
       if (cmd.kind === "pounce" && fight) {
         // (What passes for a champion, a double, is pounced on as one.)
         const t = enemies.find((e) => seemsChampion(state, e) && !isImmaterial(e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
         if (t) {
-          applyOnHit(ctx, t, pounceOnHit(c, cmd.onHit), c, c.x, c.z, { directed: true });
+          applyOnHit(ctx, t, pounceOnHit(c, cmd), c, c.x, c.z, { directed: true });
           c.pinned = true;
           c.face = Math.atan2(t.x - c.x, t.z - c.z);
           ctx.events.push({ t: "companionAttack", unit: c.id, target: t.id, heavy: true, x: t.x, z: t.z });
@@ -1162,6 +1123,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           // Where it was sent, it curls up and stays (a jar: lands and stands): cover, and something to be thrown into.
           c.mode = "cover";
           c.modeTime = cmd.coverTime;
+          // A post with an aura (Grakk's Standard) holds it at once, then every interval.
+          c.attackTimer = 0;
           ctx.events.push({ t: "companionCover", unit: c.id, x: c.x, z: c.z, duration: cmd.coverTime });
         } else if (cmd.kind === "well") {
           c.mode = "well";
@@ -1238,20 +1201,6 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     case "engage": {
       c.modeTime -= dt;
       const leash = def.attack.kind === "melee" ? def.attack.leash : Infinity;
-      if (c.atOrb) {
-        // On the orb (sent at it): it bites the orb as it would an enemy.
-        const orb = state.orb;
-        if (!orb.alive || c.modeTime <= 0 || Math.hypot(c.x - owner.x, c.z - owner.z) > leash) return leave(ctx, c);
-        gx = orb.x;
-        gz = orb.z;
-        speed = def.moveSpeed * rules.companion.engageSpeedFactor;
-        if (fight && def.attack.kind === "melee" && c.attackTimer <= 0 && !blocked(c, "basic") && Math.hypot(orb.x - c.x, orb.z - c.z) < c.radius + orb.radius + rules.companion.bitePad) {
-          hurt(ctx, "orb", def.attack.damage, c, { from: { x: c.x, z: c.z } });
-          ctx.events.push({ t: "companionAttack", unit: c.id, target: -1, heavy: false, x: orb.x, z: orb.z });
-          c.attackTimer = def.attack.interval;
-        }
-        break;
-      }
       target = c.target >= 0 ? unitById(state, c.target) : undefined;
       if (!target || target.dead || c.modeTime <= 0 || Math.hypot(c.x - owner.x, c.z - owner.z) > leash) return leave(ctx, c);
       gx = target.x;
@@ -1259,7 +1208,9 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       speed = def.moveSpeed * rules.companion.engageSpeedFactor;
       // (A target in its immaterial frames, ADR 0047, is not bitten: the bite waits for it.)
       if (fight && def.attack.kind === "melee" && c.attackTimer <= 0 && !blocked(c, "basic") && !isImmaterial(target) && Math.hypot(target.x - c.x, target.z - c.z) < c.radius + target.radius + rules.companion.bitePad) {
-        hurt(ctx, target, def.attack.damage, c, { from: { x: c.x, z: c.z } });
+        const bit = hurt(ctx, target, def.attack.damage, c, { from: { x: c.x, z: c.z } });
+        // Its bites count toward its owner's run of hits (CompanionDef.streak).
+        if (bit && def.streak) countStreak(ctx, owner, target, streakOf(owner));
         ctx.events.push({ t: "companionAttack", unit: c.id, target: target.id, heavy: false, x: target.x, z: target.z });
         c.attackTimer = def.attack.interval;
       }
@@ -1277,6 +1228,11 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
         // A jar's time runs out with its owner in it: out he climbs, as by his key (jar.ts).
         const hid = inJar(state, c);
         return hid ? climbOut(ctx, hid, c, "time") : leave(ctx, c);
+      }
+      // A post with an aura (PostCommand.aura: Grakk's Standard) holds it over its own side round it.
+      if (fight && def.command.kind === "post" && def.command.aura && c.attackTimer <= 0) {
+        hum(ctx, c, def.command.aura, owner);
+        c.attackTimer = def.command.aura.interval;
       }
       pushOut(ctx, c, def.flying);
       finish();
@@ -1404,7 +1360,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       // It stands where it landed, its clock running down, and hums.
       c.modeTime -= dt;
       if (fight && c.attackTimer <= 0) {
-        hum(ctx, c, cmd, owner);
+        hum(ctx, c, cmd.aura, owner);
         c.attackTimer = cmd.aura.interval;
       }
       if (c.modeTime <= 0) return leave(ctx, c);
@@ -1448,6 +1404,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
 
   const mx = c.x - ox;
   const mz = c.z - oz;
+  // On its way to the point: the meters count toward a pounce's run-up.
+  if (c.mode === "go") c.run += Math.hypot(mx, mz);
   let ta: number | null = Math.hypot(mx, mz) > 0.01 * (dt * 60) ? Math.atan2(mx, mz) : null;
   if (target) ta = Math.atan2(target.x - c.x, target.z - c.z);
   if (ta !== null) c.face += angleDiff(ta, c.face) * Math.min(1, dt * TURN_RATE);

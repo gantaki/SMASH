@@ -44,6 +44,7 @@ accents) all come from it.
 | Senba | peach-salmon paper, cream paper, charcoal ink grey | none: black lacquer clasps | dark terracotta `#5a2a22` | `#ffb6a3` |
 | Atrax | tawny sand fur with soot-black bands, bone white; pale silk | none: bone hooks | dark ochre brown `#4a3a1c` | `#c7a36a` |
 | Rosmar | storm slate blue-grey hide, ivory tusks, tar-black oilskin; hemp rope | rusted iron | dark slate blue `#24384a` | `#8fb3c9` |
+| Borza | dark spruce green, russet fox-red, cream white; antler-ivory and bone | blackened silver | dark russet brown `#43200f` | `#f5913e` |
 
 Rules for a new palette:
 
@@ -51,6 +52,10 @@ Rules for a new palette:
   one on the colour wheel, pick another.
 - Reserved, not available as a champion's glow colour: ally cyan `#39d0ff`, enemy red `#ff4d3d`.
 - The palette is decided before any art is made and is written into the table above.
+- Borza's fox orange breaks the first rule, and is open: her signature `color` sits next to Pyra's ember orange on
+  the wheel (her coat's spruce green is her largest colour, but it sits on Tala's patina, and her cream and ivory on
+  Tenebra's and Jana's). The fox was in the art the owner chose (her cap, the Hound's coat) before the palette was
+  written in. Until it is settled, check her telegraphs and shots beside Pyra's.
 - Tala's patina green is the closest call in the table: it sits between Krom's moss and the ally cyan, her brass is
   next to Grakk's gold, and her icon background next to Krom's. It was taken because the gap it sits in is the widest
   one left on the wheel. Her slot icons were checked at 52 px beside Krom's and hold: her background reads teal, his

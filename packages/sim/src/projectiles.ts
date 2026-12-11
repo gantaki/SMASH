@@ -13,6 +13,7 @@ import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCo
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
+import { countStreak, streakOfAbility } from "./streak.ts";
 import { applyStatuses, dragFactor, inBlockArc } from "./status.ts";
 import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
@@ -101,6 +102,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     kindle: spec.kindled ?? null,
     kindled: false,
     splash: spec.splash?.radius ?? 0,
+    growth: spec.growth ?? null,
     shove: opts.shove ?? -1,
     shoved: [],
     tether: opts.tether ?? null,
@@ -634,6 +636,8 @@ export function updateProjectiles(ctx: Ctx): void {
       // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
       const noBarbs = p.barbed.includes(key);
       let onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
+      // A run-up (ProjectileSpec.growth): the further it has come, the harder it lands.
+      if (p.growth) onHit = { ...onHit, damage: Math.min(p.growth.max, onHit.damage + p.growth.perMeter * p.dist) };
       // Of the shots of one press (a champion's and its doubles'), the first to arrive shoves; the rest only hit.
       // (Marked once the blow has landed: a shot that a parry turned shoved nobody, and leaves the shove to the next.)
       const shoves = p.shove >= 0 && !!onHit.knockback && !p.shoved.includes(key);
@@ -645,6 +649,8 @@ export function updateProjectiles(ctx: Ctx): void {
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
       const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId } : {}) });
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
+      // A run of hits on one enemy (ProjectileAbility.streak): this one counts.
+      if (landed && t !== "orb" && credit?.kind === "champion") countStreak(ctx, credit, t, streakOfAbility(p.abilityId));
       // An encore that landed on an enemy: its button goes on that cooldown instead of its own.
       if (landed && p.encore?.enemyCooldown !== undefined && owner?.kind === "champion") {
         owner.cooldowns[p.encore.slot] = Math.min(owner.cooldowns[p.encore.slot], p.encore.enemyCooldown * state.tuning.cooldown);
@@ -850,6 +856,29 @@ function foldOrb(ctx: Ctx, f: MatchState["folds"][number], owner: Unit | null): 
   orb.x = to.x;
   orb.z = to.z;
   orb.vx = orb.vz = 0;
+}
+
+/**
+ * Traps on the floor (TrapAbility): each one ages; worn out, it is gone. Armed, the first enemy on the ground that steps
+ * on it (a champion or a companion, not what flies or leaps) takes its onHit, from below, and it is gone.
+ */
+export function updateTraps(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  for (let i = state.traps.length - 1; i >= 0; i--) {
+    const t = state.traps[i]!;
+    t.age += dt;
+    if (t.age > t.armTime + t.duration) {
+      state.traps.splice(i, 1);
+      ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: false, abilityId: t.abilityId });
+      continue;
+    }
+    if (t.age < t.armTime || state.phase !== "fight") continue;
+    const victim = state.units.find((u) => u.team !== t.team && onField(u) && !isAirborne(state, u) && Math.hypot(u.x - t.x, u.z - t.z) < t.radius + u.radius * rules.areaBodyFactor);
+    if (!victim) continue;
+    state.traps.splice(i, 1);
+    ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: true, abilityId: t.abilityId });
+    applyOnHit(ctx, victim, t.onHit, unitById(state, t.owner) ?? null, t.x, t.z, { ground: true, ability: t.abilityId });
+  }
 }
 
 export function updateGrounds(ctx: Ctx): void {

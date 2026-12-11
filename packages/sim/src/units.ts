@@ -14,6 +14,7 @@ import { contactAt } from "./solids.ts";
 import { TICK_DT } from "./tick.ts";
 import { angleDiff } from "./math.ts";
 import { landOnTop, touchDown, updatePerch } from "./perch.ts";
+import { runHuntWindows } from "./hunt.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, companionOf, enemiesOf, holdCharge, kitAbility, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
@@ -657,6 +658,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   if (u.dead) return;
   // A line that has reeled it in, a perch that is over, a recast window (perch.ts).
   updatePerch(ctx, u);
+  // A whistle, a pack's turn (hunt.ts).
+  runHuntWindows(ctx, u);
   if (u.brace) brace(ctx, u);
   if (u.melt) melt(ctx, u);
   if (u.heave) heave(ctx, u);

@@ -303,7 +303,7 @@ describe("what statuses block", () => {
   });
 
   it("a disarmed companion does not bite", () => {
-    const s = scene(["grakk", "pyra"]);
+    const s = scene(["borza", "pyra"]);
     const pet = s.state.units.find((u) => u.kind === "companion" && u.team === 0)!;
     if (pet.kind !== "companion") throw new Error("expected a companion");
     Object.assign(pet, { dead: false, respawn: 0, mode: "engage", modeTime: 5, target: s.b.id, attackTimer: 0 });

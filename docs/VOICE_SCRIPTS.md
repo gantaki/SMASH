@@ -31,7 +31,7 @@ casting: the owner picks the voice by ear, and the row then moves to "The voices
 |---|---|---|---|
 | Pyra | a haughty fire mage, scornful to the end | light female, low and commanding (Eliza) | only the ultimate, kept low |
 | Rosmar | a loud, roaring old sea dog who laughs in a storm | gruff Scottish bass (Fjalar) | yes; the ultimate screamed |
-| Grakk | a grinning shield-line sergeant, drill-yard bark, gallows humour; the Hound is the last of his company | war-torn American sergeant (George) | yes; the ultimate screamed |
+| Grakk | a grinning shield-line sergeant, drill-yard bark, gallows humour; his standard is the last of his company | war-torn American sergeant (George) | yes; the ultimate screamed |
 | Krom | an ancient master mason slowly turning to stone; slow, drawn out, few words, all of his trade | old, creaking Scottish bass (Mossbeard) | only the ultimate, roared |
 | Hystrix | a cunning, silky villain who hates being touched and purrs his threats | gravelly British villain (Dracon) | the ultimate screamed |
 | Gochu | a cocky young chili crab who got out of the pot; kitchen talk, "chef" | light, quick, husky tenor, early twenties | never: fast and hissed; only the ultimate, a hoarse scream |

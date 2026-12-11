@@ -18,12 +18,12 @@
       "heard": "Point me at them."
     },
     "select_3": {
-      "text": "[amused] Run if you like. The dog enjoys it.",
+      "text": "[amused] Run if you like. I'll be right behind you.",
       "voiceId": "GLSWsaquVBsIPLPPRi2s",
       "model": "eleven_v3",
-      "seconds": 2.85,
-      "pitch": 110,
-      "heard": "Run if you like. The dog enjoys it."
+      "seconds": 2.95,
+      "pitch": 113,
+      "heard": "Run if you like. I'll be right behind you."
     },
     "intro_1": {
       "text": "[shouting, grinning] Go on, then! Run!",
@@ -133,12 +133,12 @@
       "heard": "Hold the line."
     },
     "death_2": {
-      "text": "[low, rueful] Run, boy... run...",
+      "text": "[low, rueful] Keep... it... flying...",
       "voiceId": "GLSWsaquVBsIPLPPRi2s",
       "model": "eleven_v3",
-      "seconds": 2.61,
-      "pitch": 101,
-      "heard": "Run, boy. Run."
+      "seconds": 3.03,
+      "pitch": 110,
+      "heard": "Keep it flying."
     },
     "death_3": {
       "text": "[gasping, defiant] Not... yet...",
@@ -149,12 +149,12 @@
       "heard": "Not yet."
     },
     "victory_1": {
-      "text": "[laughing, triumphant] Ha! Good dog! Good fight!",
+      "text": "[laughing, triumphant] Ha! The standard stands! Good fight!",
       "voiceId": "GLSWsaquVBsIPLPPRi2s",
       "model": "eleven_v3",
-      "seconds": 2.93,
-      "pitch": 200,
-      "heard": "Good dog. Good fight."
+      "seconds": 4.26,
+      "pitch": 195,
+      "heard": "The standard stands. Good fight."
     },
     "victory_2": {
       "text": "[shouting, satisfied] That's the job done! Who's buying?",
@@ -197,31 +197,31 @@
       "heard": "Stay down there."
     },
     "companion_1": {
-      "text": "[barking an order] Hunt them!",
-      "voiceId": "GLSWsaquVBsIPLPPRi2s",
-      "model": "eleven_v3",
-      "tempo": 1.1,
-      "seconds": 0.99,
-      "pitch": 262,
-      "heard": "Ah, hunt them."
-    },
-    "companion_2": {
-      "text": "[sharp] Bring them down!",
+      "text": "[barking an order] Plant it!",
       "voiceId": "GLSWsaquVBsIPLPPRi2s",
       "model": "eleven_v3",
       "tempo": 1.1,
       "seconds": 0.89,
-      "pitch": 182,
-      "heard": "Bring them down."
+      "pitch": 235,
+      "heard": "Uh, plant it."
     },
-    "companion_3": {
-      "text": "[sharp] Hold them, boy!",
+    "companion_2": {
+      "text": "[sharp] Form on the standard!",
       "voiceId": "GLSWsaquVBsIPLPPRi2s",
       "model": "eleven_v3",
       "tempo": 1.1,
-      "seconds": 0.78,
-      "pitch": 200,
-      "heard": "Hold them, boy."
+      "seconds": 1.18,
+      "pitch": 154,
+      "heard": "Form on the standard."
+    },
+    "companion_3": {
+      "text": "[sharp] We hold here!",
+      "voiceId": "GLSWsaquVBsIPLPPRi2s",
+      "model": "eleven_v3",
+      "tempo": 1.1,
+      "seconds": 1.04,
+      "pitch": 176,
+      "heard": "We hold here."
     },
     "lowHealth_1": {
       "text": "[grinning through pain] Still standing. Still swinging.",
@@ -240,12 +240,12 @@
       "heard": "I've bled worse in drills."
     },
     "lowHealth_3": {
-      "text": "[gruff, scornful] That all? My dog bites harder.",
+      "text": "[gruff, scornful] That all? Recruits hit harder.",
       "voiceId": "GLSWsaquVBsIPLPPRi2s",
       "model": "eleven_v3",
-      "seconds": 2.87,
-      "pitch": 111,
-      "heard": "That all? My dog bites harder."
+      "seconds": 2.46,
+      "pitch": 130,
+      "heard": "That all? Recruits hit harder."
     },
     "signature_1": {
       "text": "[grinning, fierce] Got you now!",
