@@ -1650,7 +1650,7 @@ export type Impact = "slam" | "bump" | "bounce";
 /** What a solid thing is to a body thrown into it. */
 export interface SolidTraits {
   body: Body;
-  /** A slam into it deals rules.spikes.slamDamage on top (a spiked wall, a curled-up hoglet). */
+  /** A slam into it deals rules.spikes.slamDamage on top, or its own `spikeDamage` (a spiked wall, a curled-up hoglet). */
   spiked?: boolean;
   /** What a slam into it deals on top when it is spiked, in place of rules.spikes.slamDamage (the Hoglet's 10). */
   spikeDamage?: number;

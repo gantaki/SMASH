@@ -17,6 +17,9 @@ import { applyStatuses, barbStacks, removeStatus, statusTime } from "./status.ts
 export const solidId = (s: Solid): SolidId =>
   s.what === "obstacle" ? { kind: "obstacle", id: s.obstacle.id } : s.what === "unit" ? { kind: "unit", id: s.unit.id } : { kind: "wall", id: -1 };
 
+/** What spikes add to a slam into `c`: its own strength (SolidTraits.spikeDamage), else rules.spikes; nothing when it has none. */
+const spikesOf = (c: Contact): number => (c.spiked ? (c.spikeDamage ?? rules.spikes.slamDamage) : 0);
+
 /**
  * A shove (or a drag that slams) has run `t` into something solid: `c`, with `t` already set back beside it. The shove
  * ends there, and what the thing is made of decides how (BODY_IMPACT).
@@ -54,8 +57,7 @@ export function shoveImpact(ctx: Ctx, t: Unit, c: Contact): void {
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);
-  const spikes = c.spiked ? (c.spikeDamage ?? rules.spikes.slamDamage) : 0;
-  hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes + barbs.damage) * factor, source, { dot: true, blow: true });
+  hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikesOf(c) + barbs.damage) * factor, source, { dot: true, blow: true });
 }
 
 /**
@@ -89,7 +91,7 @@ export function pressStrike(ctx: Ctx, t: Unit, c: Contact): void {
   t.forced = null;
   ctx.events.push({ t: "slam", unit: t.id, into: solidId(c.solid), x: t.x - c.nx * t.radius, z: t.z - c.nz * t.radius, stacks: 0 });
   stun(ctx, t, rules.slam.stun * ctx.state.tuning.slamStun, null);
-  hurt(ctx, t, rules.slam.damage + (c.spiked ? rules.spikes.slamDamage : 0), null, { dot: true, blow: true });
+  hurt(ctx, t, rules.slam.damage + spikesOf(c), null, { dot: true, blow: true });
 }
 
 /**
