@@ -127,6 +127,8 @@ interface LaneHead {
   line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** The head filled in the ability's colour: a hold's fill runs on into it, the whole of it at a full hold. */
+  filled: THREE.Mesh;
   /** The head's length: the lane's edges stop this far short of the end. */
   long: number;
   team: THREE.Color;
@@ -900,9 +902,13 @@ export class Fx {
     glow.position.y = 0.006;
     const line = new THREE.Mesh(headLine(width, OUTLINE.core), basic(tc, 0.95, true));
     line.position.y = 0.009;
-    root.add(fill, glow, line);
+    // (Plain, not added: added light on a pale floor all but vanishes, and a filled head has to read at a glance.)
+    const litFill = new THREE.Mesh(headFill(width), basic(color, 0.95));
+    litFill.position.y = 0.005;
+    litFill.visible = false;
+    root.add(fill, litFill, glow, line);
     group.add(root);
-    const head: LaneHead = { root, line, glow, fill, long: headSize(width).long, team: new THREE.Color(tc), lit: new THREE.Color(color) };
+    const head: LaneHead = { root, line, glow, fill, filled: litFill, long: headSize(width).long, team: new THREE.Color(tc), lit: new THREE.Color(color) };
     if (parts.chevrons) {
       head.chevrons = [];
       for (let z = OUTLINE.chevronEvery; z < parts.chevrons; z += OUTLINE.chevronEvery) {
@@ -939,7 +945,13 @@ export class Fx {
     const colour = full ? h.lit : h.team;
     h.line.material.color.copy(colour);
     h.glow.material.color.copy(colour);
-    if (held) v.fill.scale.z = Math.max(0.01, Math.min(1, length / Math.max(0.01, lane)));
+    if (held) {
+      v.fill.scale.z = Math.max(0.01, Math.min(1, length / Math.max(0.01, lane)));
+      // Past the lane's end the fill runs on into the head, from its base to its point at a full hold.
+      const into = Math.min(1, (length - lane) / Math.max(0.01, end - lane));
+      h.filled.visible = into > 0.01;
+      h.filled.scale.z = Math.max(0.01, into);
+    } else h.filled.visible = false;
     if (h.chevrons) for (const ch of h.chevrons) ch.visible = ch.position.z < lane - 0.15;
   }
 

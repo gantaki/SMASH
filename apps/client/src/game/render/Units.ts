@@ -2122,6 +2122,11 @@ export class ChampionView {
       // Embers off a burning body (statusMarks.ts says when).
       particles.emit(pose.x + rand(-0.25, 0.25), this.height + rand(0.7, 1.5), pose.z + rand(-0.25, 0.25), { spd: 0.25, vy: 1.4, col: EMBER_COL, col2: EMBER_COL2, life: 0.7, size: 0.2, jit: 0.5 });
     }
+    if (Math.random() < dt * this.marks.drops) {
+      // Drops off a bleeding body (statusMarks.ts says when), falling to the floor.
+      const col = rgb(this.marks.dropColor);
+      particles.emit(pose.x + rand(-0.3, 0.3), this.height + rand(0.5, 1.2), pose.z + rand(-0.3, 0.3), { spd: 0.3, vy: -0.4, grav: 9, col, col2: col, life: 0.45, size: 0.13, size1: 0.08, jit: 0.15 });
+    }
     const stuck = Math.round(statusStrength(u, "quills"));
     this.stuck.forEach((q, i) => (q.visible = i < stuck));
     if (u.roll && Math.random() < dt * (u.roll.phase === "go" ? 70 : 30)) {

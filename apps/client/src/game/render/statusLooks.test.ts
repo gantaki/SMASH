@@ -22,15 +22,15 @@ describe("status looks", () => {
       const look = LOOKS[id];
       if (!look) continue;
       if (look.shell) {
-        expect(look.glyph ?? look.floor ?? look.embers, `${id}: a shell is all it is`).toBeUndefined();
+        expect(look.glyph ?? look.floor ?? look.embers ?? look.drops, `${id}: a shell is all it is`).toBeUndefined();
         continue;
       }
       const place = placeOf(id);
       expect(place, `${id}: a look needs a place (\`mote\` in its row)`).toBeDefined();
-      // One thing, the one its place draws: a mark on the floor, embers off the body, signs round the head.
-      const drawn = { feet: look.floor, body: look.embers, head: look.glyph };
+      // One thing, the one its place draws: a mark on the floor, embers or drops off the body, signs round the head.
+      const drawn = { feet: look.floor, body: look.embers ?? look.drops, head: look.glyph };
       expect(drawn[place!], `${id}: what its place (${place}) draws`).toBeTruthy();
-      expect([look.floor, look.embers, look.glyph].filter(Boolean).length, `${id}: one thing`).toBe(1);
+      expect([look.floor, look.embers, look.drops, look.glyph].filter(Boolean).length, `${id}: one thing`).toBe(1);
       // Only a unit that can do nothing stands still.
       if (look.freeze) expect(STATUSES[id].rank, id).toBe(4);
     }

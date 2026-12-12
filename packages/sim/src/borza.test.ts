@@ -1,5 +1,5 @@
 // Borza, the huntress (docs/champions/borza.md): a run of bolts that marks the quarry (PREY), a crossbow drawn by holding
-// its key (its full draw shoves and goes through) and its Net Bolt that roots, a bound that leaves caltrops, a chase
+// its key (its full draw shoves and goes through) and its Barbed Bolt that bleeds, a bound that leaves caltrops, a chase
 // that throws off a root and hastens her and the Hound, a jaw trap, a Hound sent and whistled on, and a circle where
 // hounds burst up and hang on.
 import { describe, expect, it } from "vitest";
@@ -68,14 +68,14 @@ const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter(
 
 const bolt = borza.abilities.primary!;
 const windlass = borza.abilities.secondary!;
-const netBolt = windlass.ex!;
+const barbedBolt = windlass.ex!;
 const bound = borza.abilities.mobility!;
 const giveChase = borza.abilities.q!;
 const snare = borza.abilities.e!;
 const runToGround = borza.abilities.ultimate!;
 if (bolt.kind !== "projectile" || !bolt.streak) throw new Error("expected the Bolt's run");
 if (windlass.kind !== "projectile" || !windlass.charge) throw new Error("expected a drawn Windlass");
-if (netBolt.kind !== "projectile") throw new Error("expected the Net Bolt");
+if (barbedBolt.kind !== "projectile") throw new Error("expected the Barbed Bolt");
 if (bound.kind !== "leap" || !bound.takeoffZone) throw new Error("expected a Bound with caltrops");
 if (giveChase.kind !== "buff" || !giveChase.longerNear) throw new Error("expected Give Chase");
 if (snare.kind !== "trap") throw new Error("expected the Snare");
@@ -90,21 +90,24 @@ function shoot(s: Scene): SimEvent[] {
 }
 
 describe("Borza: Bolt and PREY", () => {
-  it("the second bolt in a row on one enemy marks it [prey], and every hit after keeps it on", () => {
+  it("the third bolt in a row on one enemy marks it [prey], and every third after renews it", () => {
     const s = scene();
     place(s.a, 0, 6);
     place(s.b, 0, 0);
+    shoot(s);
     shoot(s);
     expect(hasStatus(s.b, "prey")).toBe(false);
     const ev = shoot(s);
     expect(hasStatus(s.b, "prey")).toBe(true);
     expect(of(ev, "streak")).toHaveLength(1);
-    // Kept up: the mark is put on again with each hit, so it outlasts its own 3 s; the run is told once.
-    s.run(2);
+    // Kept up: the fourth and fifth only keep the run going, the sixth puts the mark on again before it runs out.
     let later: SimEvent[] = [];
-    for (let i = 0; i < 3; i++) later = later.concat(shoot(s), s.run(0.5));
-    expect(hasStatus(s.b, "prey")).toBe(true);
+    for (let i = 0; i < 2; i++) later = later.concat(shoot(s));
     expect(of(later, "streak")).toHaveLength(0);
+    expect(hasStatus(s.b, "prey")).toBe(true);
+    later = shoot(s);
+    expect(of(later, "streak")).toHaveLength(1);
+    expect(statusOf(s.b, "prey")?.time).toBeGreaterThan(2.5);
   });
 
   it("a gap longer than the run's window starts it again", () => {
@@ -112,7 +115,9 @@ describe("Borza: Bolt and PREY", () => {
     place(s.a, 0, 6);
     place(s.b, 0, 0);
     shoot(s);
+    shoot(s);
     s.run(bolt.streak!.within + 0.3);
+    shoot(s);
     shoot(s);
     expect(hasStatus(s.b, "prey")).toBe(false);
     shoot(s);
@@ -136,7 +141,8 @@ describe("Borza: Bolt and PREY", () => {
     place(s.a, 0, 5.5);
     place(s.b, 0, 0);
     shoot(s);
-    // The Hound bites once: the second hit in a row.
+    shoot(s);
+    // The Hound bites once: the third hit in a row.
     Object.assign(s.pet, { dead: false, respawn: 0, mode: "engage", modeTime: 5, target: s.b.id, attackTimer: 0 });
     place(s.pet, 0, 0.9);
     s.run(0.2);
@@ -196,20 +202,81 @@ describe("Borza: Windlass", () => {
   });
 });
 
-describe("Borza: Net Bolt", () => {
-  it("roots the enemy where it stands and marks it [prey]", () => {
+describe("Borza: Barbed Bolt", () => {
+  it("a fast bolt, not drawn, that leaves the enemy [bleed]ing", () => {
     const s = scene();
     place(s.a, 0, 5.5);
     place(s.b, 0, 0);
     s.a.energy = rules.energy.max;
     s.press(0, "secondary", 0, 0, { ex: true });
-    s.run((netBolt.castTime ?? 0) + 0.5);
-    expect(hasStatus(s.b, "root")).toBe(true);
-    expect(hasStatus(s.b, "prey")).toBe(true);
-    // Walking is held.
-    s.inputs[1]!.move = { x: 1, z: 0 };
-    s.run(0.4);
-    expect(s.b.x).toBeCloseTo(0, 1);
+    s.run((barbedBolt.castTime ?? 0) + 2 * TICK_DT);
+    // Not held: it flies its whole length at once, faster than the drawn bolt.
+    const shot = s.state.projectiles.find((p) => p.abilityId === barbedBolt.id);
+    expect(shot?.range).toBe(barbedBolt.range);
+    expect(barbedBolt.speed).toBeGreaterThan(windlass.speed);
+    s.run(0.3);
+    expect(hasStatus(s.b, "bleed")).toBe(true);
+    expect(hasStatus(s.b, "root")).toBe(false);
+  });
+});
+
+describe("Borza: [bleed]", () => {
+  /** What a 4-a-second bleed takes off the enemy over `seconds`, with `act` playing it meanwhile. */
+  const bled = (seconds: number, act: (s: Scene) => void, foe = "pyra") => {
+    const s = scene(foe);
+    place(s.a, 0, 8);
+    place(s.b, 0, 0);
+    applyStatus({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, { id: "bleed", duration: 3, amount: 4 }, { source: s.a });
+    act(s);
+    const ev = s.run(seconds);
+    return of(ev, "damage").filter((e) => e.target === s.b.id).reduce((n, e) => n + e.amount, 0);
+  };
+
+  it("ticks twice as often while its champion walks", () => {
+    // (A tick on the 2 s mark lands with the last step: a little over 2 s takes it in.)
+    const still = bled(2.1, () => {});
+    const walking = bled(2.1, (s) => (s.inputs[1]!.move = { x: 1, z: 0 }));
+    expect(still).toBeCloseTo(8, 0);
+    expect(walking).toBeCloseTo(2 * still, 0);
+  });
+
+  it("a leap is not walking: it bleeds at its standing pace through the air", () => {
+    const air = bled(0.5, (s) => s.press(1, "mobility", 6, 0), "borza");
+    const still = bled(0.5, () => {}, "borza");
+    expect(air).toBeCloseTo(still, 0);
+  });
+
+  it("a slide is not walking either, though it set off at a run (Gochu's Side Scuttle)", () => {
+    const s = scene("gochu");
+    place(s.a, 0, 8);
+    place(s.b, 0, 0);
+    s.inputs[1]!.move = { x: 0, z: -1 };
+    s.run(0.3);
+    expect(Math.hypot(s.b.mvx, s.b.mvz)).toBeGreaterThan(1);
+    applyStatus({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, { id: "bleed", duration: 3, amount: 4 }, { source: s.a });
+    s.inputs[1]!.move = { x: 0, z: 0 };
+    s.press(1, "mobility", s.b.x, s.b.z - 6);
+    let slid = 0;
+    for (let i = 0; i < 30 && slid < 4; i++) {
+      const before = statusOf(s.b, "bleed")!.tick;
+      const sliding = !!s.b.scurry;
+      s.run(TICK_DT);
+      const after = statusOf(s.b, "bleed")!.tick;
+      if (sliding && s.b.scurry && after < before) {
+        // Its clock runs at the standing pace through the slide.
+        expect(before - after).toBeCloseTo(TICK_DT, 5);
+        slid++;
+      }
+    }
+    expect(slid).toBeGreaterThan(0);
+  });
+
+  it("held by a root, it does not count as walking, whatever is pressed", () => {
+    const rooted = bled(1.1, (s) => {
+      applyStatus({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, { id: "root", duration: 2 });
+      s.inputs[1]!.move = { x: 1, z: 0 };
+    });
+    expect(rooted).toBeCloseTo(4, 0);
   });
 });
 
@@ -273,8 +340,9 @@ describe("Borza: Snare", () => {
     place(s.b, 0, 2);
     const ev = s.run(0.1);
     expect(of(ev, "trapEnd").filter((e) => e.sprung)).toHaveLength(1);
-    expect(statusOf(s.b, "root")?.time).toBeGreaterThan(1.1);
-    expect(hasStatus(s.b, "prey")).toBe(true);
+    expect(statusOf(s.b, "root")?.time).toBeGreaterThan(0.85);
+    expect(hasStatus(s.b, "bleed")).toBe(true);
+    expect(hasStatus(s.b, "prey")).toBe(false);
     expect(s.state.traps).toHaveLength(0);
   });
 

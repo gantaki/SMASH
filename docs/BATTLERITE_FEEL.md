@@ -133,8 +133,8 @@ the floor for anyone. Here (`render/telegraph.ts`):
   a charge's path has chevrons along it. A circle, and a cone's arc, has a finer second ring 30 cm inside its edge,
   and a circle of a metre or more small teeth on its edge pointing in. A held telegraph (a charged dash or shot, a
   roll curled up by holding) shows the full hold's outline and head from the start; its fill grows with the hold to
-  the reach the sim will give it at the release (`chargedReach`), and its head turns the ability's colour when the
-  hold is full. A double's copy of its champion's wind-up (Jana's) is drawn at `TELEGRAPH.double` (30%) of hers.
+  the reach the sim will give it at the release (`chargedReach`), runs on into the head over the last of the hold, and
+  the head's outline turns the ability's colour when the hold is full. A double's copy of its champion's wind-up (Jana's) is drawn at `TELEGRAPH.double` (30%) of hers.
 - A delayed area keeps one clock, the ring closing in on its edge; the edge does not pulse.
 - An area that lies once it has landed holds its full look for 0.4 s, then settles over 0.3 s to a third of its edge
   and a little over half its fill, with an edge 4 cm wide (`LINGER`). Its particles stay as they are.

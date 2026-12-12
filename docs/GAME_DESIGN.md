@@ -466,7 +466,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 |---|---|---|---|
 | Pyra | Shift + Space | **Flash Fire** | The Blink lands in a blast: 6 damage and a 3 m knockback within 2.5 m |
 | Grakk | Shift + RMB | **Hooked Axe** | The axe also drags whoever it hits 3 m toward him |
-| Borza | Shift + RMB | **Net Bolt** | A weighted bolt in place of the draw: 8 damage and a `net` for up to 2.5 s, cut by 20 damage |
+| Borza | Shift + RMB | **Barbed Bolt** | A fast bolt, never drawn, in place of the draw: 8 damage and a `bleed` that ticks twice as often while the enemy walks |
 | Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
 | Lune | Shift + RMB | **Undertow** | A wider Ebb that leaves three stacks of light before it lands: always a strong throw |
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
@@ -629,8 +629,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
    0.7 s, or a skill-shot with a wind-up of at least 0.5 s. A quick shot carries short control.
 4. **Hard control is best earned by a condition**: a wall (the slam does this for every shove), a status already on the
    target, or the enemy's own mistake (a press it punishes, an area that stuns whoever walks out of it). A silence the
-   enemy presses into (a jinx's) may hold up to 2 s, and a trap the enemy walks onto, set where it was seen arming, a
-   root of up to 1.3 s (`content.test.ts`).
+   enemy presses into (a jinx's) may hold up to 2 s (`content.test.ts`).
 5. **One button, two steps** is welcome: a small circle that roots and then a wider one that silences; a seed that nudges
    on hit and stuns when it blooms.
 6. **Control of shots counts**: a zone that slows, turns or swallows enemy projectiles controls a ranged kit as a root
@@ -644,7 +643,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 |---|---|---|
 | Pyra | Firewall | a stripe that burns and slows whoever crosses it; kindles her shots and her Wisp |
 | Grakk | Shield Bash | knockback 3 m; on an enemy under a `slow` (his axe's) also `stun` 0.5 s |
-| Borza | Snare | a jaw trap, hidden once armed: `root` 1.3 s and `prey` on whoever steps on it |
+| Borza | Snare | a jaw trap, hidden once armed: `root` 1 s and `bleed` on whoever steps on it |
 | Krom | Fault Line | a light knockback (2 m, no slam) out to both sides, and a furrow no body crosses |
 | Lune | Moonring | none of its own (the owner's call): a pool for 3 s that hurts and adds a stack of `light` every 0.5 s, so her shoves carry further |
 | Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
