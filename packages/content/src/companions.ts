@@ -48,7 +48,7 @@ export const wisp: CompanionDef = {
 export const hound: CompanionDef = {
   id: "hound",
   name: "Hound",
-  // Its bites count toward her Bolt's run of three (CompanionDef.streak): the Hound on a target is how PREY comes sooner.
+  // Its bites count toward her Bolt's run (CompanionDef.streak): the Hound on a target is how PREY comes sooner and stays.
   streak: true,
   links: ["primary"],
   hp: 35,

@@ -93,7 +93,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `tether` | Sticks to the first thing it meets. Something tall: the caster is pulled to it and perches for up to `perch`. An enemy: its hit, and the caster is pulled to it. `landed`: statuses when that brings it down. | Dragline |
 | `companionEcho` | Its companion, if it lies as cover, fires a volley of its own from there at the same moment. | Quillburst |
 | `charge` | Held to draw ([ADR 0027](adr/0027-hold-to-charge.md)): the wind-up lasts as long as the key is held, to `time`; range and damage go from their `min` to the shot's own by the share held. `full`: what a full draw lands instead; `fullPierce`: it goes through as `pierce` says. | Windlass |
-| `streak` | Every `every`-th hit in a row on one enemy puts these statuses on it; a hit by the same champion's companion counts when its `CompanionDef.streak` says so, and a hit on another enemy starts the count over. | Bolt |
+| `streak` | From the `hits`-th hit in a row on one enemy on, every hit puts these statuses on it again, so a run kept up keeps them on; a hit is in the run within `within` seconds of the one before. A hit by the same champion's companion counts when its `CompanionDef.streak` says so; a hit on another enemy, or a longer gap, starts the count over. | Bolt |
 | `growth` (`ProjectileSpec`) | The hit is `perMeter` more for every metre the shot ran, up to `max`. | Pack |
 
 **On a hit** (`OnHit`):

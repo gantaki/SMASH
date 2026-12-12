@@ -434,11 +434,13 @@ export interface ShotCharge extends ChargeSpec {
 }
 
 /**
- * Every `every`-th hit in a row on the same enemy (its own shots and, with CompanionDef.streak, its companion's bites)
- * puts `status` on it and starts the count again. A hit on anybody else starts it again on that one.
+ * A run of hits on one enemy (its own shots and, with CompanionDef.streak, its companion's bites): from the `hits`-th
+ * in a row on, every hit puts `status` on it (again, so a run kept up keeps it on). A hit is in the run if it comes
+ * within `within` seconds of the one before; a hit on anybody else starts it again on that one.
  */
 export interface StreakSpec {
-  every: number;
+  hits: number;
+  within: number;
   status: readonly StatusSpec[];
 }
 

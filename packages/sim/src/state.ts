@@ -382,10 +382,10 @@ export interface ChampionUnit extends UnitBase {
   /** A leap's second press is open (LeapAbility.recast): the slot, and the seconds left of its window. */
   recast: { slot: AbilitySlot; time: number } | null;
   /**
-   * The run of hits its basic attack has on one enemy (ProjectileAbility.streak): whose (a unit id, -1 for none) and
-   * how many in a row.
+   * The run of hits its basic attack has on one enemy (ProjectileAbility.streak): whose (a unit id, -1 for none), how
+   * many in a row, and the tick of the last.
    */
-  streak: { target: number; count: number };
+  streak: { target: number; count: number; tick: number };
   /**
    * Its hunter's whistle is open (the `pounce` command's `whistle`): the command key again sends it to a new point.
    * The seconds left of the window.
@@ -1245,7 +1245,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     perch: null,
     reel: null,
     recast: null,
-    streak: { target: -1, count: 0 },
+    streak: { target: -1, count: 0, tick: 0 },
     whistle: null,
     pack: null,
     recent: [],

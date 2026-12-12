@@ -70,7 +70,7 @@ const bound = borza.abilities.mobility!;
 const cloak = borza.abilities.q!;
 const snare = borza.abilities.e!;
 const pack = borza.abilities.ultimate!;
-if (bolt.kind !== "projectile" || !bolt.streak) throw new Error("expected the Bolt's run of three");
+if (bolt.kind !== "projectile" || !bolt.streak) throw new Error("expected the Bolt's run");
 if (windlass.kind !== "projectile" || !windlass.charge) throw new Error("expected a drawn Windlass");
 if (netBolt.kind !== "projectile") throw new Error("expected the Net Bolt");
 if (bound.kind !== "leap" || !bound.takeoffZone) throw new Error("expected a Bound with caltrops");
@@ -87,16 +87,33 @@ function shoot(s: Scene): SimEvent[] {
 }
 
 describe("Borza: Bolt and PREY", () => {
-  it("every third bolt in a row on one enemy marks it [prey]", () => {
+  it("the second bolt in a row on one enemy marks it [prey], and every hit after keeps it on", () => {
     const s = scene();
     place(s.a, 0, 6);
     place(s.b, 0, 0);
-    shoot(s);
     shoot(s);
     expect(hasStatus(s.b, "prey")).toBe(false);
     const ev = shoot(s);
     expect(hasStatus(s.b, "prey")).toBe(true);
     expect(of(ev, "streak")).toHaveLength(1);
+    // Kept up: the mark is put on again with each hit, so it outlasts its own 3 s; the run is told once.
+    s.run(2);
+    let later: SimEvent[] = [];
+    for (let i = 0; i < 3; i++) later = later.concat(shoot(s), s.run(0.5));
+    expect(hasStatus(s.b, "prey")).toBe(true);
+    expect(of(later, "streak")).toHaveLength(0);
+  });
+
+  it("a gap longer than the run's window starts it again", () => {
+    const s = scene();
+    place(s.a, 0, 6);
+    place(s.b, 0, 0);
+    shoot(s);
+    s.run(bolt.streak!.within + 0.3);
+    shoot(s);
+    expect(hasStatus(s.b, "prey")).toBe(false);
+    shoot(s);
+    expect(hasStatus(s.b, "prey")).toBe(true);
   });
 
   it("[prey] makes every hit on it deal more, from anybody", () => {
@@ -111,13 +128,12 @@ describe("Borza: Bolt and PREY", () => {
     expect(hit(true)).toBeCloseTo(hit(false) * 1.15, 5);
   });
 
-  it("the Hound's bites count toward the run of three", () => {
+  it("the Hound's bites count toward the run", () => {
     const s = scene();
     place(s.a, 0, 5.5);
     place(s.b, 0, 0);
     shoot(s);
-    shoot(s);
-    // The Hound bites once: the third hit in a row.
+    // The Hound bites once: the second hit in a row.
     Object.assign(s.pet, { dead: false, respawn: 0, mode: "engage", modeTime: 5, target: s.b.id, attackTimer: 0 });
     place(s.pet, 0, 0.9);
     s.run(0.2);

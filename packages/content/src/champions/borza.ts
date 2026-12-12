@@ -30,17 +30,19 @@ export const borza: Champion = {
       kind: "projectile",
       id: "borza.bolt",
       name: "Bolt",
-      description: "After a {0.3 s} wind-up, a crossbow bolt ({11 m}): {9 damage}. Every third hit in a row on one enemy, the *Hound*'s bites included, puts [prey] on it for {3 s}.",
+      description: "After a {0.35 s} wind-up, a bolt ({11 m}): {14 damage}. Two hits in a row on one enemy within {3 s}, *Hound* bites too: [prey] for {3 s}, renewed by each hit after.",
       icon: "crossbolt",
       cooldown: 0.4,
-      castTime: 0.3,
-      castMoveMultiplier: 0.1,
+      // A crossbow: slower to loose than a bow, and heavier; at 14 damage she stands to shoot (content.test.ts).
+      castTime: 0.35,
+      castMoveMultiplier: 0,
       speed: 34,
       range: 11,
       radius: 0.36,
-      onHit: { damage: 9 },
-      // Three in a row on the same enemy marks it (her own bolts and the Hound's bites count; anybody else starts it again).
-      streak: { every: 3, status: [PREY] },
+      onHit: { damage: 14 },
+      // Two in a row on the same enemy, each within 3 s of the one before, marks it, and each hit after keeps the mark
+      // on (her own bolts and the Hound's bites count; anybody else, or a longer gap, starts it again).
+      streak: { hits: 2, within: 3, status: [PREY] },
       visual: { core: "#f2e4c4", glow: FOX, size: 0.14, shape: "bullet", length: 0.9 },
       cratePush: 3,
       color: FOX,
@@ -51,11 +53,11 @@ export const borza: Champion = {
         kind: "projectile",
         id: "borza.windlass",
         name: "Windlass",
-        description: "Held to draw, up to {1.2 s}: a bolt of {10 damage} at {10 m} up to {22 damage} at {15 m}. Fully drawn it goes through enemies and *Knockback* {2.5 m}.",
+        description: "Held to draw, up to {1.2 s}: a bolt of {15 damage} at {10 m} up to {22 damage} at {15 m}. Fully drawn it goes through enemies and *Knockback* {2.5 m}.",
         icon: "windlass",
         cooldown: 6,
         // The shortest draw: a tap still winds the crank this long.
-        castTime: 0.2,
+        castTime: 0.3,
         // She all but stands while she winds it.
         castMoveMultiplier: 0.2,
         speed: 38,
@@ -65,7 +67,8 @@ export const borza: Champion = {
         charge: {
           time: 1.2,
           range: { min: 10 },
-          damage: { min: 10 },
+          // A tap still hits harder than a Bolt (RMB is the heavy hit).
+          damage: { min: 15 },
           // The full draw: a shove strong enough to slam (2.5 m, over rules.impact.minShove), through whoever it hits.
           full: { damage: 22, knockback: { distance: 2.5, duration: 0.18 } },
           fullPierce: { count: 2, damageLoss: 4 },
@@ -137,7 +140,7 @@ export const borza: Champion = {
       castTime: 0.25,
       castMoveMultiplier: 0.5,
       maxRange: 8,
-      radius: 0.8,
+      radius: 1,
       armTime: 0.6,
       duration: 20,
       revealRange: 2.5,
