@@ -349,7 +349,8 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 - **Team colours**: ally cyan `#39d0ff`, enemy red `#ff4d3d`, used for the ring under the feet, telegraph outlines and
   health bars.
 - **Every cast or delayed ability has a telegraph**: an outline in the team colour, a fill in the ability's colour, the
-  fill's progress the time left. The basic attack has none (as in Battlerite): it is read off the champion, its cast
+  fill's progress the time left. The outline carries it, as in Battlerite: a bright edge with a glow, a head at the
+  end of a lane, a second finer ring and teeth on a circle; a held one grows with the hold to where it will reach. The basic attack has none (as in Battlerite): it is read off the champion, its cast
   bar and its sound; its EX and Spit Out keep theirs. Nor does a melee basic attack flash its reach on the floor when it
   lands; the training range's **LMB reach** switch (key 7) draws both. Telegraphs are light (`render/telegraph.ts`), and a wind-up cut
   short (a stun, a shove, a silence; not a cancel) flashes red and fades. A shot's line (a skill-shot, a fan) is its
