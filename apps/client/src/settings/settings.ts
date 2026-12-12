@@ -4,8 +4,9 @@
 // A setting is one row of SETTINGS: its default, its text in the settings panel and, where it has one, the name it
 // answers to in the page's address (`?bloom=1`). The store keeps the values in the browser, lets an address override
 // them for the visit, and tells whoever listens when one changes. To add a setting: a field in `Settings`, a row in
-// SETTINGS, and a reader where it takes effect (`settings.subscribe`); the panel draws it by itself: a switch for a
-// yes-or-no setting, a slider for a level (a number from 0 to 1), a row of buttons for a choice (a row with `options`).
+// SETTINGS (its `section` is the panel's tab), and a reader where it takes effect (`settings.subscribe`); the panel
+// draws it by itself: a switch for a yes-or-no setting, a slider for a level (a number from 0 to 1), a row of buttons
+// for a choice (a row with `options`).
 
 import { tKey } from "../i18n/t.ts";
 
@@ -18,9 +19,9 @@ export interface Settings {
   netStats: boolean;
   /** A stun, a sleep, a blind and the like on your champion tint the edge of the screen, and some sway the camera (render/screenLooks.ts). */
   statusScreen: boolean;
-  /** Effects, cues and voices (audio/AudioEngine.ts). Not the music, which has its own switch. */
+  /** Everything the game plays, the music too (audio/AudioEngine.ts): the menu's speaker button and the M key. */
   sound: boolean;
-  /** The menu's and the fight's music (audio/AudioEngine.ts). */
+  /** The menu's and the fight's music (audio/AudioEngine.ts), heard while the sound is on. */
   music: boolean;
   /** Levels, 0..1 (audio/AudioEngine.ts): everything the game plays; under it the world's sounds and the round's cues, the voices (champions and announcer), the music. */
   volume: number;
@@ -35,7 +36,8 @@ export type SettingKey = keyof Settings;
 
 export interface SettingRow<K extends SettingKey = SettingKey> {
   key: K;
-  section: "Graphics" | "Audio" | "Network";
+  /** The panel's tab it is on (ui/Settings.tsx), in the order of the tabs. */
+  section: (typeof SECTIONS)[number];
   /** English, marked for translation (i18n/t.ts): the panel shows it through `t`. */
   label: string;
   hint: string;
@@ -46,12 +48,11 @@ export interface SettingRow<K extends SettingKey = SettingKey> {
   options?: readonly { value: string; label: string }[];
 }
 
+/** The settings panel's tabs, in order. */
+export const SECTIONS = ["Audio", "Graphics", "Interface"] as const;
+
 export const SETTINGS: readonly SettingRow[] = [
-  { key: "bloom", section: "Graphics", label: tKey("Bloom"), hint: tKey("Fire, lanterns and spells glow. Costs a little on a laptop's built-in graphics."), default: false, query: "bloom" },
-  { key: "statusScreen", section: "Graphics", label: tKey("Status on screen"), hint: tKey("A stun, a sleep, a blind and the like on your champion, or standing outside the sudden-death zone, tint the edge of the screen; a stun sways it."), default: true, query: "statusfx" },
-  { key: "perf", section: "Graphics", label: tKey("Frame time"), hint: tKey("Shows frames a second and what a frame costs, in a corner of the fight."), default: false, query: "perf" },
-  { key: "netStats", section: "Network", label: tKey("Network stats"), hint: tKey("In an online fight, shows the ping and how the updates and commands between the two players are doing, in a corner."), default: false, query: "net" },
-  { key: "sound", section: "Audio", label: tKey("Sound"), hint: tKey("Hits, spells, cues and voices. The music has a switch of its own. Key: M."), default: true, query: "sound" },
+  { key: "sound", section: "Audio", label: tKey("Sound"), hint: tKey("Turns off everything the game plays, the music too. Key: M."), default: true, query: "sound" },
   { key: "music", section: "Audio", label: tKey("Music"), hint: tKey("The menu's and the fight's music. Key: N."), default: true, query: "music" },
   { key: "volume", section: "Audio", label: tKey("Master volume"), hint: tKey("Everything the game plays, the music included."), default: 0.9 },
   { key: "effectsVolume", section: "Audio", label: tKey("Effects volume"), hint: tKey("Hits, spells, the interface and the round's cues."), default: 1 },
@@ -69,6 +70,10 @@ export const SETTINGS: readonly SettingRow[] = [
       { value: "off", label: tKey("Off") },
     ],
   },
+  { key: "bloom", section: "Graphics", label: tKey("Bloom"), hint: tKey("Fire, lanterns and spells glow. Costs a little on a laptop's built-in graphics."), default: false, query: "bloom" },
+  { key: "statusScreen", section: "Graphics", label: tKey("Status on screen"), hint: tKey("A stun, a sleep, a blind and the like on your champion, or standing outside the sudden-death zone, tint the edge of the screen; a stun sways it."), default: true, query: "statusfx" },
+  { key: "perf", section: "Interface", label: tKey("Frame time"), hint: tKey("Shows frames a second and what a frame costs, in a corner of the fight."), default: false, query: "perf" },
+  { key: "netStats", section: "Interface", label: tKey("Network stats"), hint: tKey("In an online fight, shows the ping and how the updates and commands between the two players are doing, in a corner."), default: false, query: "net" },
 ];
 
 /** A level setting (a slider) rather than a switch. */

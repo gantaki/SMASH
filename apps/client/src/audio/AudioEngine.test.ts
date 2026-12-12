@@ -18,12 +18,13 @@ describe("AudioEngine mute", () => {
     expect(audio.muted).toBe(false);
   });
 
-  it("keeps the sound and the music apart, and follows the settings panel", () => {
+  it("the Sound switch silences the music too, and leaves the Music switch as it was; follows the settings panel", () => {
     const store = new SettingsStore(null);
     const audio = new AudioEngine(store);
     audio.setMuted(true);
     expect(store.get()).toMatchObject({ sound: false, music: true });
     expect(audio.musicEnabled).toBe(true);
+    // Music off by choice stays off when the sound comes back.
     audio.setMusicEnabled(false);
     audio.setMuted(false);
     expect(store.get()).toMatchObject({ sound: true, music: false });

@@ -14,8 +14,8 @@ champions, abilities, statuses and effects keeping their names.
 
 1. **English stays the source.** Code, comments, docs, commit messages and the content's data are written in English
    as before. A translation is laid over the English text where it is shown; a missing one falls back to English.
-2. **The language is presentation only** (`apps/client/src/i18n/locale.ts`): picked with the switch in the main
-   menu's toolbar (`ui/LangPicker.tsx`), kept in the browser (`smash.lang`), set for a visit by `?lang=ru`, and on a
+2. **The language is presentation only** (`apps/client/src/i18n/locale.ts`): picked in the settings panel (the
+   Language row heading its Interface tab, `ui/Settings.tsx`; first on the main menu's toolbar), kept in the browser (`smash.lang`), set for a visit by `?lang=ru`, and on a
    first visit taken from the browser's language when the game has it. The sim, the content and the network never see
    it: two players in one room may play in two languages.
 3. **The interface's text is keyed by its English text** (`i18n/t.ts`): `t("Fight")`, with `{{placeholders}}` for

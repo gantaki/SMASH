@@ -82,8 +82,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "In an online fight, shows the ping and how the updates and commands between the two players are doing, in a corner.":
     "В онлайн-бою показывает в углу пинг и то, как идут обновления и команды между игроками.",
   Sound: "Звук",
-  "Hits, spells, cues and voices. The music has a switch of its own. Key: M.":
-    "Удары, заклинания, сигналы и голоса. У музыки свой переключатель. Клавиша: M.",
+  "Turns off everything the game plays, the music too. Key: M.": "Выключает всё, что звучит в игре, и музыку тоже. Клавиша: M.",
   Music: "Музыка",
   "The menu's and the fight's music. Key: N.": "Музыка меню и боя. Клавиша: N.",
   "Master volume": "Общая громкость",
@@ -222,9 +221,6 @@ export const RU_UI: Readonly<Record<string, string>> = {
     "Туман войны. За бетонной стеной врага не видно: он исчезает, а там, где его видели последний раз, ненадолго остаётся метка. Снаряды и зоны ударов видны всегда. Кто нанёс или получил урон, остаётся видимым {{reveal}} с. Деревянные барьеры обзор не закрывают.",
   "Old prototype": "Старый прототип",
 
-  // ui/LangPicker.tsx
-  Language: "Язык",
-
   // ui/LoadingScreen.tsx
   Loading: "Загрузка",
   "Click to start": "Нажмите, чтобы начать",
@@ -279,9 +275,11 @@ export const RU_UI: Readonly<Record<string, string>> = {
   resume: "продолжить",
 
   // ui/Settings.tsx
-  Graphics: "Графика",
   Audio: "Звук",
-  Network: "Сеть",
+  Graphics: "Графика",
+  Interface: "Интерфейс",
+  Language: "Язык",
+  "The interface and the champions' texts. Names stay in English.": "Интерфейс и тексты чемпионов. Имена остаются на английском.",
   "Set by this page's address (?{{query}}) for this visit.": "На этот визит задано адресом страницы (?{{query}}).",
   On: "Вкл",
   Off: "Выкл",
@@ -291,6 +289,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
 
   // ui/SoundToggle.tsx
   "Sound (M)": "Звук (M)",
+  Mute: "Выключить звук",
   "Sound off": "Звук выкл",
   "Sound on": "Звук вкл",
 

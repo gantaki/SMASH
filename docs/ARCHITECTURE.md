@@ -138,7 +138,7 @@ Paths are under `apps/client/src/`.
   `Rooms.tsx` (the list, and the window that makes a room), `RoomLobby.tsx` (what the room plays, seats, spectators, chat), `RichText.tsx` (a description's markup; in the menu a status's popup), `MatchFound.tsx`,
   `NameField.tsx`, `menuParts.tsx` (switches, pips, arena chip, card and chooser), `menuPrefs.ts`, `HowToPlay.tsx`, `LoadingScreen.tsx`, `MatchLoading.tsx`
   ([ADR 0028](adr/0028-loading-screens.md)), `Lobby.tsx`, `EndScreen.tsx`, `PauseMenu.tsx`, `TrainingPanel.tsx`,
-  `Settings.tsx`, `LangPicker.tsx`, `Chat.tsx` (team and all channels, as `ChatPacket` from
+  `Settings.tsx` (tabs: Audio, Graphics, Interface with the language), `Chat.tsx` (team and all channels, as `ChatPacket` from
   `packages/protocol/src/chat.ts`), `RichText.tsx`, `abilityText.ts`, `icons.ts`, `art.ts`.
 - **`net/`**: `serverLink.ts`, `useServerRoom.ts`, `serverLobby.ts` (the game server: one connection while the menu
   shows, the room list, the room, the queue), `playerName.ts`; `p2p.ts`, `useOnlineRoom.ts`, `signalRelays.ts`

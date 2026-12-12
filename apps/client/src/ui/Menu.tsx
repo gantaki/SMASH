@@ -10,7 +10,6 @@ import { ABILITY_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 import type { ChatLine } from "./chatLog.ts";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
-import { LangPicker } from "./LangPicker.tsx";
 import { Lobby } from "./Lobby.tsx";
 import { ArenaChip, ArenaChooser, RandomChampTile, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
 import type { MenuPrefs } from "./menuPrefs.ts";
@@ -118,9 +117,6 @@ export function Menu(p: Props) {
         <img className="logo" src={LOGO} alt="SMASH" draggable={false} />
         <div className="menu-tools">
           <NameField online={p.online} />
-          <LangPicker />
-          <SoundToggle audio={p.audio} />
-          <SettingsButton onClick={() => setSettingsOpen(true)} />
           <button className="pill" onClick={() => setHelp(true)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
@@ -128,6 +124,9 @@ export function Menu(p: Props) {
             </svg>
             {t("How to play")}
           </button>
+          {/* The corner: the sound and the settings, icons alone (their names are in their tooltips). */}
+          <SoundToggle audio={p.audio} bare />
+          <SettingsButton bare onClick={() => setSettingsOpen(true)} />
         </div>
       </header>
 
