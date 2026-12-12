@@ -1029,3 +1029,125 @@ describe("the Mill Quay", () => {
     expect(runBotMatch({ seed: 8, champions: ["quill", "lune", "tally", "gochu"], arena: "quay" }).winner).not.toBe(-1);
   }, BOT_MATCH_TIMEOUT_MS * 2);
 });
+
+describe("Thunder Court", () => {
+  const drum = (s: Scene, sign: number) => s.state.obstacles.find((o) => o.kind === "bumper" && o.x * sign > 0)!;
+  function ring(s: Scene, sign = -1): SimEvent[] {
+    const ctx = { state: s.state, events: [] as SimEvent[], rng: createRng(1), dt: TICK_DT };
+    damageObstacle(ctx, drum(s, sign), 1, { by: s.a });
+    return ctx.events;
+  }
+
+  it.each([-1, 1])("answers a Fire Bolt from the opposite drum and moves the orb once (side %i)", (sign) => {
+    const s = scene("pyra", "thunder");
+    const hit = drum(s, sign);
+    const other = drum(s, -sign);
+    expect(Math.abs(hit.x) - hit.radius).toBeCloseTo(arenas.thunder.echo!.reach);
+    place(s.a, hit.x, 5, Math.PI);
+    s.input.aim = { x: hit.x, z: 0 };
+    s.input.press = ["primary"];
+    orbOut(s.state);
+    const initial = s.state.orb.hp;
+    const events = s.run(3.5);
+    expect(of(events, "drum")).toEqual([
+      { t: "drum", id: hit.id, x: hit.x, answer: false },
+      { t: "drum", id: other.id, x: other.x, answer: true },
+    ]);
+    expect(of(events, "orbShove")).toHaveLength(1);
+    expect(s.state.orb.x * sign).toBeCloseTo(rules.echo.distance * rules.orbPush.distanceFactor, 0);
+    expect(s.state.orb.pusher).toBe(s.a.id);
+    expect(s.state.orb.hp).toBe(initial);
+    expect(hit.alive && other.alive).toBe(true);
+  });
+
+  it("warns, then sweeps both teams in order, with a shared cooldown and no direct damage", () => {
+    const s = scene("pyra", "thunder");
+    place(s.a, -3, -1);
+    place(s.b, 3, 1);
+    const hp = [s.a.hp, s.b.hp];
+    expect(of(ring(s), "drum")).toHaveLength(1);
+    expect(ring(s, 1)).toHaveLength(0);
+    expect(of(s.run(rules.echo.warn - TICK_DT), "drum")).toHaveLength(0);
+    expect(of(s.run(TICK_DT), "drum")[0]?.answer).toBe(true);
+    expect(s.state.echo?.hit).toEqual([]);
+    s.run(rules.echo.travel / 2);
+    expect(s.state.echo?.hit).toEqual([s.b.id]);
+    const copy = JSON.parse(JSON.stringify(s.state)) as MatchState;
+    s.run(1);
+    for (let i = 0; i < Math.round(1 / TICK_DT); i++) step(copy, [emptyInput(), null]);
+    expect(copy.echo).toEqual(s.state.echo);
+    expect(copy.units).toEqual(s.state.units);
+    expect(s.state.echo?.hit).toEqual([s.b.id, s.a.id]);
+    expect(s.a.x).toBeCloseTo(-3 - rules.echo.distance, 1);
+    expect(s.b.x).toBeCloseTo(3 - rules.echo.distance, 1);
+    expect([s.a.hp, s.b.hp]).toEqual(hp);
+    expect(ring(s)).toHaveLength(0);
+    s.run(rules.echo.cooldown - rules.echo.warn - rules.echo.travel / 2 - 1);
+    expect(s.state.echo).toBeNull();
+    expect(of(ring(s, 1), "drum")).toHaveLength(1);
+  });
+
+  it("leaves the flanks clear and bounces a body off the struck drum while recharging", () => {
+    const s = scene("pyra", "thunder");
+    place(s.a, 0, 3.5);
+    place(s.b, -5.3, 0);
+    ring(s);
+    const events = s.run(2.2);
+    expect(s.state.echo?.hit).toEqual([s.b.id]);
+    expect(of(events, "bumper").some((e) => e.unit === s.b.id)).toBe(true);
+    expect(s.b.x).toBeGreaterThan(-4);
+    expect(s.a.x).toBe(0);
+  });
+
+  it("keeps ordinary contact passive while the drums are ready", () => {
+    const s = scene("pyra", "thunder");
+    const o = drum(s, 1);
+    place(s.a, o.x, o.z + o.radius + s.a.radius);
+    const contact = s.run(.4);
+    expect(of(contact, "bumper")).toHaveLength(1);
+    expect(of(contact, "drum")).toHaveLength(0);
+    expect(s.state.echo).toBeNull();
+  });
+
+  it("lets Lune fly over an answering wave", () => {
+    const s = scene("lune", "thunder");
+    place(s.a, 0, 0);
+    ring(s);
+    s.input.press = ["mobility"];
+    s.run(TICK_DT);
+    expect(hasStatus(s.a, "hover")).toBe(true);
+    expect(of(s.run(rules.echo.warn + rules.echo.travel), "drum")).toHaveLength(1);
+    expect(s.state.echo?.hit).toEqual([]);
+    expect(s.a.x).toBe(0);
+  });
+
+  it("cancels the warning when the void swallows the drums", () => {
+    const s = scene("pyra", "thunder");
+    place(s.a, -1, 0);
+    place(s.b, 1, 0);
+    const sd = arena.suddenDeath;
+    const reach = wallReach(arenaShape(s.state));
+    s.state.suddenDeath.active = true;
+    s.state.suddenDeath.startedAt = s.state.roundTime - (reach + sd.void.gap - arenas.thunder.echo!.reach) / sd.zone.shrinkSpeed;
+    expect(of(ring(s), "drum")).toHaveLength(1);
+    const events = s.run(rules.echo.warn + TICK_DT);
+    expect(of(events, "obstacleVoid").filter((e) => e.kind === "bumper")).toHaveLength(2);
+    expect(of(events, "drum")).toHaveLength(0);
+    expect(s.state.echo).toBeNull();
+    expect(ring(s)).toHaveLength(0);
+  });
+
+  it("keeps the lab passive and clears the wave on reset", () => {
+    const s = scene("pyra", "thunder");
+    s.state.config.mode = "training";
+    ring(s);
+    trainingCommand(s.state, { t: "toggleLab" });
+    expect(s.state.training.lab).toBe(true);
+    expect(s.state.echo).toBeNull();
+    expect(ring(s)).toHaveLength(0);
+    trainingCommand(s.state, { t: "toggleLab" });
+    expect(of(ring(s), "drum")).toHaveLength(1);
+    trainingCommand(s.state, { t: "resetArena" });
+    expect(s.state.echo).toBeNull();
+  });
+});

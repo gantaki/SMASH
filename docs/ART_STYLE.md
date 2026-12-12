@@ -243,10 +243,9 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 
 ## 8. Arena
 
-The arena is drawn in the champions' style, but as a stage: it frames the fight and never competes with it. In
-code: `render/World.ts` (obstacles, stands, orb) and `render/Floor.ts` (paving and wall), on the materials from
-`render/toon.ts`; what one arena is dressed as is its **look** (`render/arenaLook.ts`), and the drawings a look uses
-are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
+The arena frames the fight. `render/World.ts` draws obstacles and the orb, `render/Floor.ts` handles paving and
+walls, and `render/sets/Scenery.ts` builds the surroundings. Each look in `render/arenaLook.ts` uses drawings from
+`assets/art/arena/` (see the Arena section in `assets/art/README.md`).
 
 - **A look per arena** ([ADR 0024](adr/0024-arena-looks.md)). The layout (`packages/content`) says what stands where
   and what it does; the look says what it is drawn as, and changes nothing in a fight. Each is drawn after a
@@ -257,19 +256,23 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
     the same masonry, their top edges cut back and their tops the lighter tone (`render/Hedge.ts`), its columns the
     same masonry in courses on an octagonal plinth, an urn of ivy on the capital in place of a brazier
     (`render/GardenColumn.ts`), and on the arena wall a low stone plinth with stone piers, wrought-iron panels and
-    lanterns (`render/Rim.ts`). Warm dusk light.
+    lanterns (`render/Rim.ts`). Flowering arches frame a garden valley with drifting petals and haze.
   - **The Forge, a foundry under the ground** (Blackstone Arena by day, Mount Araz's fire grates): a radial floor of
     dark slate banded with iron, the rifts in iron-bound troughs painted into it, anvil walls of basalt bound in iron
     with a row of teeth on a steel cap and a seam of embers at the foot (`render/ArenaWalls.ts`), a toothed wall
-    with a brazier on each corner, embers rising. Firelight; the glow in the chasm is brighter here.
+    with a brazier on each corner, embers rising. Chains and smoking crucibles hang over rivers of molten metal.
   - **The Frost Gates, a frozen court** (Blackstone by night, under ice): lake ice over old paving, walls of sawn ice
     under snow with icicles, the arena wall under snow with a glowing ice crystal on each corner, cold light, blue
-    fire in the braziers and a blue glow in the chasm, snow falling.
+    fire in the braziers and falling snow. Faceted glacier spurs overlook floes and the aurora reflected in the fjord.
   - **The Mill Quay, a street in an old town** (`render/sets/Quay.ts`, [ADR 0025](adr/0025-streets-and-scenery.md)):
     cobbles in courses and in rings round the yard, masonry banks, half-timbered houses standing out of the far canal,
-    a dead-end court between buildings at each end, and on the near side only a low wall with lanterns:
-    the town lies lower there, and the camera looks down on rows of its roofs, each row lower and darker than the
-    last. Nothing on the near side stands high enough to hide the near bank. Lantern light at dusk; the water is greyed teal, darker than the paving.
+    a dead-end court between buildings at each end, and a low wall with lanterns on the near side.
+    Two oak waterwheels turn behind the far bank. Pennants fly above their awnings. The canals wind between
+    the roofs of the lower town.
+  - **The Press** sits inside a brass and iron machine hall. Four gears flank the moving walls and turn with
+    the mechanism. Steam drifts up from the pipes beyond the playable floor.
+  - **Thunder Court** is a lantern-lit mountaintop temple. Maple leaves drift across layers of low cloud.
+    Banners ripple and bell cords swing. The two drums keep their bright bands for the bounce and reply cues.
 - **Shape is geometry, surface is a drawing.** What gives a building its silhouette and its shadows is modelled, in
   simple shapes: an upper storey that juts out, corner posts, sills and shutters, an awning, a sign on a bracket, a
   roof's fascia and barge boards, a dormer, a chimney; a gate's buttresses and battlements; a wall's buttresses. A
@@ -321,7 +324,11 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   is the other way round: a wall under snow, lighter than the floor, with the dark of its stone and the chasm behind
   it). A fence keeps that: its plinth is the dark band, the piers and their lit caps mark the line, and the iron is seen through.
   Nothing on the wall is tall enough, from the game camera, to stand in front of a champion on the floor.
-- **The background recedes.** The stands across the chasm are cel-shaded but unlined and get darker with each tier.
+- **The background recedes.** Classic, Frost and Quay use top-down paintings projected onto a lower surface
+  by the game camera. Use these for scenery with visible ground, including streets, ponds and ice.
+  The background moves with the camera and the foundation shades the surface below. Reserve screen-space
+  panoramas for distant scenery. Keep movement slow and local to the scenery. Check the silhouette of a champion at the wall from the play camera, especially near wheels and arches.
+  Batch repeated mechanisms and use the shared scenery clock for wind, mist and fabric. Reduced motion freezes it.
 - **Damage is shown as wear**: worn parts darken toward the palette's dark tone (and wood sags), never by turning
   a champion's or a team colour.
 

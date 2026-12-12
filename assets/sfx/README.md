@@ -15,6 +15,8 @@ acoustic sound, no electronic or synthesized elements"). Words like "stylized", 
 push the model toward synthetic-sounding results. Real sources can then be layered (aligned on their peaks) for
 weight plus brightness; avoid pitch/vibrato/echo effects in ffmpeg, they sound synthetic too.
 
+The rising resonance of Thunder Court’s answering drum (`drum_charge`) is synthesized with the same script as the musical cues below.
+
 Exception: the musical cues `countdown_tick`, `round_start`, `round_win`, `round_lose`, the knockout `death` and the
 full-bar chime `energy_full`, the pickup `shard_take` and the refused press `denied` are synthesized by `tools/sfx/synth.mjs` (stereo, 128 kbps; `node tools/sfx/synth.mjs [id ...]` re-renders them). AI
 generators handle tonal stingers poorly; code gives clean, retunable tones with no license question.

@@ -235,6 +235,15 @@ function band(b, t, root, len, { chordGain = 0.55, mute = false, kickGain = 0.8,
 // ---------- the sounds ----------
 
 const SOUNDS = {
+  // Thunder Court. Resonance builds in the answering drum until its downbeat (rules.echo.warn).
+  drum_charge() {
+    const b = new Buf(0.8);
+    const skin = tone(110, 0.8, [[1, 1], [1.59, 0.48], [2.14, 0.29], [2.92, 0.18], [4.3, 0.08]], { glide: 0.86, glideTime: 0.78 });
+    b.add(mul(skin, env(0.8, { attack: 0.72, release: 0.065 })), 0);
+    const roll = biquad(noise(0.8, 37), "bp", (t) => 190 + 650 * t, 1.1);
+    b.add(mul(roll, env(0.8, { attack: 0.68, release: 0.07 })), 0, 0.55);
+    return b;
+  },
   /** One clean, short bell blip per count. Quiet by design: it repeats three times. */
   countdown_tick() {
     const b = new Buf(0.4);
