@@ -91,9 +91,6 @@ const onHits = (a: Ability): OnHit[] => {
     case "trap":
       // What it springs on the first enemy to step on it.
       return [a.onHit];
-    case "pack":
-      // What each runner lands.
-      return [a.projectile.onHit];
     case "gust":
       // What the wind leaves on each enemy it first catches: a touch, no damage.
       return a.status ? [{ damage: 0, status: a.status }] : [];
@@ -139,7 +136,7 @@ describe("champion content", () => {
         expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt"], mobility!.id).toContain(mobility!.kind);
         if (mobility!.kind === "melt") expect(mobility!.moveMultiplier, mobility!.id).toBeGreaterThan(1);
         // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
-        const purge = q!.kind === "buff" && !!q!.cleanse;
+        const purge = q!.kind === "buff" && (!!q!.cleanse || !!q!.frees);
         // A wind round her that blows the attacker off for a while defends too (Wingbeat).
         const gust = q!.kind === "gust";
         // A blast that also turns shots away defends against both a dive and a volley (a shelved Repulse, testKinds.ts).

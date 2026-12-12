@@ -102,7 +102,6 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     kindle: spec.kindled ?? null,
     kindled: false,
     splash: spec.splash?.radius ?? 0,
-    growth: spec.growth ?? null,
     shove: opts.shove ?? -1,
     shoved: [],
     tether: opts.tether ?? null,
@@ -636,8 +635,6 @@ export function updateProjectiles(ctx: Ctx): void {
       // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
       const noBarbs = p.barbed.includes(key);
       let onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
-      // A run-up (ProjectileSpec.growth): the further it has come, the harder it lands.
-      if (p.growth) onHit = { ...onHit, damage: Math.min(p.growth.max, onHit.damage + p.growth.perMeter * p.dist) };
       // Of the shots of one press (a champion's and its doubles'), the first to arrive shoves; the rest only hit.
       // (Marked once the blow has landed: a shot that a parry turned shoved nobody, and leaves the shove to the next.)
       const shoves = p.shove >= 0 && !!onHit.knockback && !p.shoved.includes(key);

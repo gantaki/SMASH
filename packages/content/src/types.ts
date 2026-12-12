@@ -177,11 +177,6 @@ export interface ProjectileSpec {
    * pull). An area shot, so it carries less than a single one (Gochu's Tteokbokki, ADR 0062).
    */
   splash?: { radius: number };
-  /**
-   * Hits harder the further it has come: `perMeter` damage more for every meter it has flown when it lands, up to
-   * `max` in all (Borza's Pack, run in from the arena wall).
-   */
-  growth?: { perMeter: number; max: number };
 }
 
 /**
@@ -1069,6 +1064,18 @@ export interface BuffAbility extends AbilityCommon {
   status: readonly StatusSpec[];
   cleanse?: boolean;
   /**
+   * First throws off what holds back a walk (a slow, a root, a ground, adrift; not a stun, a fear or a lure), as
+   * MeltAbility.frees does: a purge for a sprint.
+   */
+  frees?: boolean;
+  /** Its statuses go on the caster's companion too, wherever it is (Borza's Hound runs the chase with her). */
+  companion?: boolean;
+  /**
+   * The statuses last `duration` seconds instead of their own while an enemy within `range` meters of the caster has
+   * the status `on` (Borza's Give Chase is longer with a quarry in [prey] near).
+   */
+  longerNear?: { on: StatusId; range: number; duration: number };
+  /**
    * Paid for with the caster's drum (ProjectileAbility.magazine): every round left in it is spent, and each status
    * lasts `perRound` seconds a round instead of its own duration (which is written for a full drum). The drum is
    * empty after it and reloads. It does not start on an empty drum.
@@ -1359,22 +1366,6 @@ export interface TrapAbility extends AbilityCommon {
   onHit: OnHit;
 }
 
-/**
- * A pack set on the enemy from the edge of the arena (Borza's ultimate). After the wind-up, `count` runners come in
- * from the arena wall: each from where the wall meets a line out of the caster toward the aim, the lines `spreadDeg`
- * apart, and each runs back along its line toward where the caster stood, as a projectile (`projectile`: its speed, its
- * reach and what it lands; it is gone on the first enemy it meets, and the pack shares its targets: one runner a
- * target). Their lines are drawn on the floor through the wind-up. `redirect`: the button again within `window` seconds
- * turns every runner still running toward the cursor.
- */
-export interface PackAbility extends AbilityCommon {
-  kind: "pack";
-  count: number;
-  spreadDeg: number;
-  projectile: ProjectileSpec;
-  redirect?: { window: number };
-}
-
 export type Ability =
   | ProjectileAbility
   | GroundAoeAbility
@@ -1395,7 +1386,6 @@ export type Ability =
   | VeilAbility
   | ScurryAbility
   | TrapAbility
-  | PackAbility
   | RecoilAbility
   | RollAbility
   | BristleAbility

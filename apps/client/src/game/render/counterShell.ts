@@ -35,8 +35,6 @@ export interface CounterLook {
 export const COUNTER_LOOKS: Readonly<Record<string, CounterLook>> = {
   latch: { accent: "#e3c07e", hot: "#fff6e2", pattern: "threads", fill: 0.07 },
   feint: { accent: "#9a7cff", hot: "#f76cff", pattern: "shards" },
-  // Her cloak held up: fox-orange cloth with the weave's threads in a pale straw.
-  borza: { accent: "#d9762b", hot: "#ffe2b0", pattern: "threads", fill: 0.12 },
 };
 
 /** How far the shell stands off the body (metres, along the normal), and how much more at the peak of a flash. */

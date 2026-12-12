@@ -44,10 +44,5 @@ export function secondPressOf(u: ChampionUnit): SecondPress | null {
     const cmd = getChampion(u.champion).companion?.command;
     if (cmd?.kind === "pounce" && cmd.whistle) return { slot: "companion", left: u.whistle.time, window: cmd.whistle.window, open: true };
   }
-  // A pack still running can be turned (PackAbility.redirect).
-  if (u.pack) {
-    const a = abilityOf(u, u.pack.slot);
-    if (a?.kind === "pack" && a.redirect) return { slot: u.pack.slot, left: u.pack.time, window: a.redirect.window, open: true };
-  }
   return null;
 }

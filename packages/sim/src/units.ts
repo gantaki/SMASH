@@ -658,7 +658,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   if (u.dead) return;
   // A line that has reeled it in, a perch that is over, a recast window (perch.ts).
   updatePerch(ctx, u);
-  // A whistle, a pack's turn (hunt.ts).
+  // A whistle (hunt.ts).
   runHuntWindows(ctx, u);
   if (u.brace) brace(ctx, u);
   if (u.melt) melt(ctx, u);

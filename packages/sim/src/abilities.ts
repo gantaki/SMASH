@@ -41,10 +41,10 @@ import { arenaShape, wallDistance } from "./floor.ts";
 import { startGust } from "./gust.ts";
 import { hitsSolid, obstacleDistance, placeCircle, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
-import { huntPress, openWhistle, packLines } from "./hunt.ts";
+import { huntPress, openWhistle } from "./hunt.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, companionLanding, recastOpen, topLanding } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityOf, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
 import { seenBy } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
@@ -389,8 +389,6 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (castTime > 0 || charged) {
     u.cast = { slot, time: castTime, total: castTime, ...(charged ? { charge: { held: 0, released: false } } : {}) };
     ctx.events.push({ t: "castStart", unit: u.id, slot, abilityId: a.id });
-    // A pack shows the lines it will come in along for as long as it winds up (fixed at the press: she stands).
-    if (a.kind === "pack") ctx.events.push({ t: "packLines", unit: u.id, lines: packLines(ctx.state, u, a, u.castAt), time: castTime, abilityId: a.id });
   } else {
     fire(ctx, u, slot);
   }
@@ -816,11 +814,19 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // Paid for with the drum: every round left buys its share of the time, and the drum reloads.
     const mag = a.spendsMagazine ? magazineOf(u.champion) : undefined;
     const spent = mag ? u.ammo : 0;
-    const status = mag && a.spendsMagazine ? a.status.map((s) => ({ ...s, duration: a.spendsMagazine!.perRound * spent })) : a.status;
+    // Longer with a quarry near (BuffAbility.longerNear): an enemy in reach that has the status.
+    const near = a.longerNear;
+    const longer = near && enemiesOf(ctx.state, u.team).some((e) => hasStatus(e, near.on) && Math.hypot(e.x - u.x, e.z - u.z) <= near.range + e.radius);
+    const timed = mag && a.spendsMagazine ? a.status.map((s) => ({ ...s, duration: a.spendsMagazine!.perRound * spent })) : a.status;
+    const status = longer ? timed.map((s) => ({ ...s, duration: near.duration })) : timed;
     // On one friend (BuffAbility.target): the one nearest the cursor, the caster among them.
-    const on = a.target ? [allyNearCursor(ctx.state, u, u.aim, a.target.range)] : a.radius > 0 ? team : [u];
+    const on: Unit[] = a.target ? [allyNearCursor(ctx.state, u, u.aim, a.target.range)] : a.radius > 0 ? team : [u];
+    // Its companion runs with it (BuffAbility.companion), wherever it is.
+    const pet = a.companion ? companionOf(ctx.state, u) : undefined;
+    if (pet && onField(pet) && !on.includes(pet)) on.push(pet);
     for (const t of on) {
       if (a.cleanse) cleanse(ctx, t);
+      if (a.frees) freeMovement(ctx, t);
       applyStatuses(ctx, t, status, { source: u });
     }
     if (mag) {
@@ -1035,21 +1041,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       ctx.state.traps = ctx.state.traps.filter((t) => t !== old);
       ctx.events.push({ t: "trapEnd", id: old.id, x: old.x, z: old.z, sprung: false, abilityId: old.abilityId });
     }
-  },
-
-  pack(ctx, u, a, slot) {
-    // From the arena wall back toward where she stands, along the lines shown at the press; one runner a target.
-    const volley = ctx.state.nextId++;
-    const runners: number[] = [];
-    for (const l of packLines(ctx.state, u, a, u.castAt)) {
-      const dx = l.tx - l.fx;
-      const dz = l.tz - l.fz;
-      const d = Math.hypot(dx, dz);
-      if (d < 0.5) continue;
-      const p = spawnProjectile(ctx, u, { ...a.projectile, range: Math.min(a.projectile.range, d) }, dx, dz, { offset: 0, from: { x: l.fx, z: l.fz }, abilityId: a.id, volley });
-      runners.push(p.id);
-    }
-    if (a.redirect && runners.length > 0) u.pack = { slot, time: a.redirect.window, runners };
   },
 
   foldOver(ctx, u, a) {

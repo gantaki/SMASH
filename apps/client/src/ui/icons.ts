@@ -22,7 +22,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   windlass: '<circle cx="8" cy="16" r="4"/><path d="M8 16l3-3"/><path d="M11 13 20 4"/><path d="M16 4h4v4"/>',
   netbolt: '<path d="M4 12l8-8 8 8-8 8z"/><path d="M8 8l8 8M16 8l-8 8"/>',
   bound: '<path d="M5 18c2-8 12-10 15-4"/><path d="M17 11l3 3 2-4"/><path d="M3 21l1-2 1 2 1-2 1 2"/>',
-  cloak: '<path d="M8 3h8l-1 3c3 3 5 8 5 15H4c0-7 2-12 5-15z"/><path d="M12 6v15"/>',
+  chase: '<path d="M4 18c3-1 5-4 6-8M10 10l4-5 3 3-4 4"/><path d="M3 9h4M2 13h4M5 5h4"/>',
   snare: '<path d="M3 14c3 4 15 4 18 0"/><path d="M3 14l3-5 3 4 3-5 3 5 3-4 3 5"/>',
   pack: '<path d="M3 4l7 7M21 4l-7 7M12 3v8"/><circle cx="12" cy="16" r="4"/>',
   // Krom

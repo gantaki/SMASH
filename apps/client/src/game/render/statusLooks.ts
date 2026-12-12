@@ -72,7 +72,7 @@ export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
  * those drawn in their place by the kit that puts them on: a frog (Senba's module, vfx/fold/Frog.ts), the wire of a
  * lasso to its holder (Tala's, vfx/tally/Lasso.ts).
  */
-export const BY_HAND: readonly StatusId[] = ["quills", "empowered", "veil", "hover", "bristle", "block", "doom", "perch", "frog", "tied"];
+export const BY_HAND: readonly StatusId[] = ["quills", "empowered", "veil", "hover", "bristle", "block", "doom", "perch", "frog", "tied", "maul"];
 
 /**
  * Statuses the tag over the health bar alone shows: the rest of what lives at the head. A sign for each read as a row

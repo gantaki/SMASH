@@ -1,6 +1,7 @@
 // Borza, the huntress (docs/champions/borza.md): a run of bolts that marks the quarry (PREY), a crossbow drawn by holding
-// its key (its full draw shoves and goes through) and its Net Bolt, a bound that leaves caltrops, a cloak held up to a
-// blow, a jaw trap, a Hound sent and whistled on, and a pack run in from the arena wall.
+// its key (its full draw shoves and goes through) and its Net Bolt that roots, a bound that leaves caltrops, a chase
+// that throws off a root and hastens her and the Hound, a jaw trap, a Hound sent and whistled on, and a circle where
+// hounds burst up and hang on.
 import { describe, expect, it } from "vitest";
 import { borza, hound, rules, type AbilitySlot } from "@smash/content";
 import { TICK_DT, castChargeShare, chargedReach, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, statusOf, step, trapVisibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
@@ -67,16 +68,16 @@ const bolt = borza.abilities.primary!;
 const windlass = borza.abilities.secondary!;
 const netBolt = windlass.ex!;
 const bound = borza.abilities.mobility!;
-const cloak = borza.abilities.q!;
+const giveChase = borza.abilities.q!;
 const snare = borza.abilities.e!;
-const pack = borza.abilities.ultimate!;
+const runToGround = borza.abilities.ultimate!;
 if (bolt.kind !== "projectile" || !bolt.streak) throw new Error("expected the Bolt's run");
 if (windlass.kind !== "projectile" || !windlass.charge) throw new Error("expected a drawn Windlass");
 if (netBolt.kind !== "projectile") throw new Error("expected the Net Bolt");
 if (bound.kind !== "leap" || !bound.takeoffZone) throw new Error("expected a Bound with caltrops");
-if (cloak.kind !== "counter" || !cloak.answered) throw new Error("expected the Cloak Toss");
+if (giveChase.kind !== "buff" || !giveChase.longerNear) throw new Error("expected Give Chase");
 if (snare.kind !== "trap") throw new Error("expected the Snare");
-if (pack.kind !== "pack") throw new Error("expected the Pack");
+if (runToGround.kind !== "groundAoe") throw new Error("expected Run to Ground");
 
 /** Fires the Bolt at the enemy and waits for it to land. */
 function shoot(s: Scene): SimEvent[] {
@@ -194,23 +195,19 @@ describe("Borza: Windlass", () => {
 });
 
 describe("Borza: Net Bolt", () => {
-  it("nets the enemy: nothing it can do until enough damage cuts it free", () => {
-    const net = netBolt.onHit.status!.find((st) => st.id === "net")!;
+  it("roots the enemy where it stands and marks it [prey]", () => {
     const s = scene();
     place(s.a, 0, 5.5);
     place(s.b, 0, 0);
     s.a.energy = rules.energy.max;
     s.press(0, "secondary", 0, 0, { ex: true });
     s.run((netBolt.castTime ?? 0) + 0.5);
-    expect(hasStatus(s.b, "net")).toBe(true);
+    expect(hasStatus(s.b, "root")).toBe(true);
+    expect(hasStatus(s.b, "prey")).toBe(true);
     // Walking is held.
     s.inputs[1]!.move = { x: 1, z: 0 };
     s.run(0.4);
     expect(s.b.x).toBeCloseTo(0, 1);
-    // Cut free by enough damage.
-    for (let i = 0; i < 4 && hasStatus(s.b, "net"); i++) shoot(s);
-    expect(hasStatus(s.b, "net")).toBe(false);
-    expect(s.b.maxHp - s.b.hp).toBeGreaterThanOrEqual(net.amount! - 1e-6);
   });
 });
 
@@ -227,18 +224,35 @@ describe("Borza: Bound", () => {
   });
 });
 
-describe("Borza: Cloak Toss", () => {
-  it("a blow on it: its dealer is [blind], and she runs off hastened", () => {
-    const s = scene("grakk");
-    place(s.a, 0, 2);
-    place(s.b, 0, 0.4);
+describe("Borza: Give Chase", () => {
+  const haste = (u: ChampionUnit | CompanionUnit) => statusOf(u, "haste")?.time ?? 0;
+
+  it("throws off a root and a slow, and hastens her and her Hound", () => {
+    const s = scene();
+    place(s.a, 0, 4);
+    place(s.b, 0, -8);
+    s.a.status.root = { time: 2, total: 2, amount: 0, source: s.b.id, tick: 0, slot: null } as never;
+    s.a.status.slow = { time: 2, total: 2, amount: 0.5, source: s.b.id, tick: 0, slot: null } as never;
+    // The Hound out on the field, away from her.
+    Object.assign(s.pet, { dead: false, respawn: 0 });
+    place(s.pet, 6, -2);
     s.press(0, "q", 0, 0);
-    s.run(0.15);
-    s.press(1, "primary", 0, 2);
-    s.run(0.5);
-    expect(s.a.hp).toBe(s.a.maxHp);
-    expect(hasStatus(s.b, "blind")).toBe(true);
-    expect(hasStatus(s.a, "haste")).toBe(true);
+    s.run(TICK_DT * 2);
+    expect(hasStatus(s.a, "root")).toBe(false);
+    expect(hasStatus(s.a, "slow")).toBe(false);
+    expect(haste(s.a)).toBeGreaterThan(1.3);
+    expect(haste(s.a)).toBeLessThanOrEqual(1.5);
+    expect(hasStatus(s.pet, "haste")).toBe(true);
+  });
+
+  it("runs longer with an enemy in [prey] near", () => {
+    const s = scene();
+    place(s.a, 0, 4);
+    place(s.b, 0, -4);
+    s.b.status.prey = { time: 3, amount: 0.15, source: s.a.id, tick: 0, slot: null } as never;
+    s.press(0, "q", 0, 0);
+    s.run(TICK_DT * 2);
+    expect(haste(s.a)).toBeGreaterThan(2.3);
   });
 });
 
@@ -296,41 +310,31 @@ describe("Borza: the Hound's whistle", () => {
   });
 });
 
-describe("Borza: Pack", () => {
-  it("three runners come in from the wall behind the enemy: they hit harder for their run, mark and draw it to her", () => {
+describe("Borza: Run to Ground", () => {
+  it("after its delay, every enemy inside runs from her in [fear], marked, with a hound biting it wherever it runs", () => {
     const s = scene();
-    // Along a lane clear of the test ground's barriers.
-    place(s.a, -6, 4.5);
-    place(s.b, 2, 4.5);
+    place(s.a, 0, 6);
+    place(s.b, 0, 0);
     s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", 2, 4.5);
-    const lines = of(s.run(0.1), "packLines")[0]!;
-    expect(lines.lines).toHaveLength(pack.count);
-    // Every line starts at the wall, beyond the enemy.
-    for (const l of lines.lines) expect(l.fx).toBeGreaterThan(2);
-    const ev = s.run(4);
-    const hits = of(ev, "damage").filter((e) => e.target === s.b.id && e.source === s.a.id);
-    // One runner a target.
-    expect(hits).toHaveLength(1);
-    expect(hits[0]!.amount).toBeGreaterThan(pack.projectile.onHit.damage);
-    expect(hits[0]!.amount).toBeLessThanOrEqual(pack.projectile.growth!.max * 1.15 + 1e-6);
-    expect(of(ev, "status").some((e) => e.unit === s.b.id && e.status === "prey")).toBe(true);
-    expect(of(ev, "status").some((e) => e.unit === s.b.id && e.status === "lure")).toBe(true);
-  });
-
-  it("X again turns the runners still running toward the cursor", () => {
-    const s = scene();
-    place(s.a, 0, 8);
-    place(s.b, 12, -12);
-    s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", 0, -2);
-    s.run((pack.castTime ?? 0) + 0.2);
-    expect(secondPressOf(s.a)?.slot).toBe("ultimate");
-    s.press(0, "ultimate", 8, 0);
-    const ev = s.run(TICK_DT * 2);
-    expect(of(ev, "packTurn")).toHaveLength(1);
-    const runners = s.state.projectiles.filter((p) => p.abilityId === pack.id);
-    expect(runners.length).toBeGreaterThan(0);
-    for (const p of runners) expect((8 - p.x) * p.vx + (0 - p.z) * p.vz).toBeGreaterThan(0);
+    s.press(0, "ultimate", 0, 0);
+    s.run((runToGround.castTime ?? 0) + runToGround.delay * 0.5);
+    // Not yet: the circle is still on the floor.
+    expect(hasStatus(s.b, "fear")).toBe(false);
+    s.run(runToGround.delay * 0.5 + 0.1);
+    expect(hasStatus(s.b, "fear")).toBe(true);
+    expect(hasStatus(s.b, "prey")).toBe(true);
+    expect(hasStatus(s.b, "maul")).toBe(true);
+    const hp = s.b.hp;
+    const z = s.b.z;
+    s.run(1.5);
+    // It ran away from her (she stands at +z), bitten as it went.
+    expect(s.b.z).toBeLessThan(z - 1);
+    expect(s.b.hp).toBeLessThan(hp);
+    s.run(2);
+    expect(hasStatus(s.b, "maul")).toBe(false);
+    // About the whole bite, its [prey] counted.
+    const maul = runToGround.onHit.status!.find((st) => st.id === "maul")!;
+    expect(hp - s.b.hp).toBeGreaterThan(maul.amount! * maul.duration * 0.8);
+    expect(hp - s.b.hp).toBeLessThanOrEqual(maul.amount! * maul.duration * 1.15 + 1e-6);
   });
 });

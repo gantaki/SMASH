@@ -392,11 +392,6 @@ export interface ChampionUnit extends UnitBase {
    */
   whistle: { time: number } | null;
   /**
-   * A pack it set running can still be turned (PackAbility.redirect): the slot, the seconds left of the window, and the
-   * projectile ids of the runners.
-   */
-  pack: { slot: AbilitySlot; time: number; runners: number[] } | null;
-  /**
    * The cooldown buttons (COOLDOWN_SLOTS) in the order they were last used, the latest first: what an Encore gives
    * back is the first of them still on cooldown (EncoreAbility).
    */
@@ -646,8 +641,6 @@ export interface Projectile {
   kindled: boolean;
   /** The radius it bursts in where it stops on something it hits (ProjectileSpec.splash); 0: it does not. */
   splash: number;
-  /** Damage it gains for every meter flown, and the most it hits for (ProjectileSpec.growth), or null. */
-  growth: { perMeter: number; max: number } | null;
   /**
    * What the shot puts on an allied champion it passes through (ProjectileSpec.throughAlly), or null: it ignores
    * allies. `helped`: the allies it (or, for a volley that shares its targets, any shot of the volley) has already
@@ -1247,7 +1240,6 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     recast: null,
     streak: { target: -1, count: 0, tick: 0 },
     whistle: null,
-    pack: null,
     recent: [],
     past: [],
   } satisfies Partial<ChampionUnit>);

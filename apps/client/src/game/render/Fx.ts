@@ -2,7 +2,7 @@
 // Readability rules (docs/GAME_DESIGN.md §3 "Readability rules"): outline = team colour, fill = ability colour, fill progress = time left.
 
 import * as THREE from "three";
-import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
+import { STATUSES, abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, onField, reach, trapVisibleTo, stanceAbility, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
@@ -152,6 +152,24 @@ interface StripView {
   /** Scaled along z from 0 to 1 as the moment comes. */
   fill: THREE.Mesh;
 }
+
+/**
+ * A hound hung on a unit in [maul] (Borza's Run to Ground): the Hound's model at its side, behind the way it runs,
+ * turned to it, running with it and biting every half second.
+ */
+interface MaulView {
+  group: THREE.Group;
+  runner?: Animator;
+  /** Seconds to the next bite. */
+  bite: number;
+  /** The side it hangs on: the angle from the unit to the hound (the facing convention), turned to behind its run. */
+  side: number;
+  last: { x: number; z: number };
+}
+
+/** How far out from a body's edge a hound hangs on (m), and how fast it swings round to behind its run (1/s). */
+const MAUL_HOLD = 0.35;
+const MAUL_SWING = 6;
 
 interface AreaView {
   group: THREE.Group;
@@ -319,6 +337,8 @@ export class Fx {
   private readonly folds = new Map<number, AreaView>();
   /** A catch held overhead (a grab): the path it will be thrown along. */
   private readonly heaves = new Map<number, StripView>();
+  /** A hound hung on whoever is in [maul] (MaulView). */
+  private readonly mauls = new Map<number, MaulView>();
   /** A companion held on its owner's line before he rips it out (Rosmar's Anchor): the line, and the way it will fly. */
   private readonly yanks = new Map<number, YankView>();
 
@@ -1590,6 +1610,50 @@ export class Fx {
       v.fill.scale.z = Math.max(0.01, 1 - u.heave.time / a.hold);
     }
     this.prune(this.heaves, seen);
+
+    // A hound hung on whoever is in [maul] (Borza's Run to Ground): at its side, biting wherever it runs.
+    seen.clear();
+    for (const u of state.units) {
+      if (!onField(u) || !hasStatus(u, "maul")) continue;
+      const p = pos(u);
+      let v = this.mauls.get(u.id);
+      if (!v) {
+        const creature = characterModel("hound");
+        if (!creature) continue;
+        const group = new THREE.Group().add(creature.model);
+        const gait = modelAnim("hound")?.gait;
+        const runner = creature.clips.length && gait ? new Animator(creature.model, creature.clips, gait) : undefined;
+        this.group.add(group);
+        // It comes up on the side away from the one who set it on.
+        this.mauls.set(u.id, (v = { group, runner, bite: 0, side: Math.atan2(p.x - u.x, p.z - u.z) + Math.PI, last: { x: p.x, z: p.z } }));
+      }
+      seen.add(u.id);
+      const vx = dt > 0 ? (p.x - v.last.x) / dt : 0;
+      const vz = dt > 0 ? (p.z - v.last.z) / dt : 0;
+      v.last = { x: p.x, z: p.z };
+      const speed = Math.hypot(vx, vz);
+      if (speed > 0.5 && dt > 0) {
+        // Swung round to behind the way it runs: dragged along.
+        const behind = Math.atan2(-vx, -vz);
+        const turn = Math.atan2(Math.sin(behind - v.side), Math.cos(behind - v.side));
+        v.side += turn * Math.min(1, MAUL_SWING * dt);
+      }
+      const off = u.radius + MAUL_HOLD;
+      v.group.position.set(p.x + Math.sin(v.side) * off, 0, p.z + Math.cos(v.side) * off);
+      // Hidden with the one it hangs on (the fog of war, a veil).
+      v.group.visible = !this.hidden.has(u.id);
+      v.group.rotation.y = v.side + Math.PI;
+      if (v.runner) {
+        v.runner.locomote(speed);
+        v.bite -= dt;
+        if (v.bite <= 0) {
+          v.runner.play("bite", speed > 0.5);
+          v.bite = STATUSES.maul.tickInterval ?? 0.5;
+        }
+        v.runner.update(dt);
+      }
+    }
+    this.prune(this.mauls, seen);
 
     // A companion held on its owner's line (Rosmar's Harpoon in his Anchor): the line, and the swing he will give it if
     // the latch ends now, toward his aim, laid out by the sim's own planFlight; it fills as the latch runs out. Once

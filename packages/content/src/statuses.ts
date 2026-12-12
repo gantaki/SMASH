@@ -62,7 +62,9 @@ export type StatusId =
   | "frenzy"
   // added with Borza: a quarry marked for everyone's blows, and a net that holds until it is cut
   | "prey"
-  | "net";
+  | "net"
+  // a hound hung on, biting (Borza's Run to Ground)
+  | "maul";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -384,6 +386,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * `amount` damage since the net closed (cut out of it). Champions only.
    */
   net: { category: "control", stacking: "replace", amount: "damage", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, breaksAfterDamage: true, mote: "body", description: "Caught in a net: can't do anything, as under a stun. Ends after enough damage cuts it.", label: "net", color: "#c7b98a", rank: 4 },
+  /**
+   * A hound hung on it, biting (Borza's Run to Ground): `amount` damage a second, a bite every half second, wherever it
+   * runs, for as long as it lasts. Drawn as the hound itself, at its side (render/Fx.ts).
+   */
+  maul: { category: "debuff", stacking: "longest", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", companions: true, description: "A hound hangs on it and bites every half second while it lasts.", label: "maul", color: "#9a6a3c", rank: 1 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

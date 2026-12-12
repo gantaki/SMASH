@@ -12,7 +12,8 @@ const PREY: StatusSpec = { id: "prey", duration: 3, amount: 0.15 };
 
 /**
  * Borza, the huntress: a crossbow, a jaw trap and a hound. Her kit is a hunt: whatever she lands marks the quarry
- * (PREY), the Hound drives it, the Snare holds it, and the full draw of her Windlass shoves it into a wall.
+ * (PREY), the Hound drives it (FEAR), the Snare and the Net Bolt hold it (ROOT), she runs it down (HASTE), and the
+ * full draw of her Windlass shoves it into a wall.
  */
 export const borza: Champion = {
   id: "borza",
@@ -81,15 +82,16 @@ export const borza: Champion = {
       {
         id: "borza.windlass.ex",
         name: "Net Bolt",
-        description: "After a {0.5 s} wind-up, a weighted bolt ({12 m}): {8 damage} and a [net] for up to {2.5 s}. {20 damage} on the netted enemy cuts it free.",
+        description: "After a {0.4 s} wind-up, a weighted bolt ({12 m}): {8 damage}, [root] for {1.2 s} and [prey] for {3 s}.",
         icon: "netbolt",
-        castTime: 0.5,
+        castTime: 0.4,
         castMoveMultiplier: 0.2,
         range: 12,
         speed: 30,
         radius: 0.45,
         charge: undefined,
-        onHit: { damage: 8, status: [{ id: "net", duration: 2.5, amount: 20 }] },
+        // The net round the legs: it holds where it stands, and marks it for the hunt.
+        onHit: { damage: 8, status: [{ id: "root", duration: 1.2 }, PREY] },
         visual: { core: "#e8dcb0", glow: "#9c8a5a", size: 0.3 },
       },
     ),
@@ -112,23 +114,21 @@ export const borza: Champion = {
       sfx: { fire: "leap" },
     },
     q: {
-      kind: "counter",
-      id: "borza.cloakToss",
-      name: "Cloak Toss",
-      description: "Holds her cloak up for {0.8 s}: the next hit lands on it, and she has a {40%} [haste] for {1.5 s}. A blow from within {4 m}: its dealer is [blind] for {1.5 s}.",
-      icon: "cloak",
+      kind: "buff",
+      id: "borza.giveChase",
+      name: "Give Chase",
+      description: "Throws off what slows or roots her. She and the *Hound* get a {40%} [haste] for {1.5 s}, or {2.5 s} with an enemy in [prey] within {10 m}.",
+      icon: "chase",
       cooldown: 10,
-      castTime: 0.1,
-      castMoveMultiplier: 0,
-      duration: 0.8,
-      moveMultiplier: 0,
-      punishRange: 4,
-      // The cloak over the attacker's head: its own eyes see 2.5 m (status `blind`), while she runs.
-      punish: { damage: 0, status: [{ id: "blind", duration: 1.5, amount: 2.5 }] },
-      empowerDuration: 0,
-      answered: [{ id: "haste", duration: 1.5, amount: 0.4 }],
+      // At once (no wind-up): an answer to a snare, and the start of a run.
+      radius: 0,
+      frees: true,
+      companion: true,
+      status: [{ id: "haste", duration: 1.5, amount: 0.4 }],
+      // A quarry marked near: the chase is on, and runs longer.
+      longerNear: { on: "prey", range: 10, duration: 2.5 },
       color: FOX,
-      sfx: { fire: "counter_stance", hit: "counter_trigger" },
+      sfx: { fire: "counter_stance" },
     },
     e: {
       kind: "trap",
@@ -162,28 +162,21 @@ export const borza: Champion = {
       sfx: { fire: "companion_command" },
     },
     ultimate: {
-      kind: "pack",
-      id: "borza.pack",
-      name: "Pack",
-      description: "After a {0.4 s} wind-up, three hounds run in from the arena wall behind the cursor: {10 damage}, {1 damage} more a metre run, up to {24 damage}, [prey] and a [lure] for {1 s}.",
+      kind: "groundAoe",
+      id: "borza.runToGround",
+      name: "Run to Ground",
+      description: "After a {0.3 s} wind-up, a circle up to {10 m} away goes off in {0.5 s}. Enemies within {3.5 m}: [fear] {1.5 s}, [prey] {4 s}, and a hound hangs on: [maul] {16} a second for {3 s}.",
       icon: "pack",
       cooldown: 0,
       energyCost: 100,
-      castTime: 0.4,
+      castTime: 0.3,
       castMoveMultiplier: 0,
-      count: 3,
-      spreadDeg: 25,
-      projectile: {
-        speed: 9,
-        range: 40,
-        // A hound's width and a little: it turns aside for whoever stands just off its line. Solid things stop it.
-        radius: 0.8,
-        onHit: { damage: 10, status: [PREY, { id: "lure", duration: 1 }] },
-        growth: { perMeter: 1, max: 24 },
-        visual: { core: "#c8632c", glow: "#3d5a3a", size: 0.9, shape: "prop", prop: "hound", spin: false },
-      },
-      // X again within 2 s: the hounds still running turn toward the cursor.
-      redirect: { window: 2 },
+      maxRange: 10,
+      radius: 3.5,
+      delay: 0.5,
+      // The hounds burst up from the ground: whoever is inside runs from her, marked, with a hound at its side biting
+      // wherever it runs (the [maul] is drawn as the hound, render/Fx.ts).
+      onHit: { damage: 0, status: [{ id: "fear", duration: 1.5 }, { ...PREY, duration: 4 }, { id: "maul", duration: 3, amount: 16 }] },
       color: RUSSET,
       sfx: { cast: "ult_cast", fire: "companion_command", hit: "blade_hit" },
     },

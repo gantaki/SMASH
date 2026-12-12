@@ -112,10 +112,8 @@ const UNLOAD_RANGE = 3.6;
 const UNLOAD_ROUNDS = 2;
 /** A fan that does not shove is a shotgun: worth its quarter of the bar from this close, where most of it lands. */
 const SHOTGUN_RANGE = 5;
-/** Meters: a net (Borza's Net Bolt) is thrown eagerly at an enemy this close, coming in. */
+/** Meters: a shot that holds (Borza's Net Bolt) is loosed eagerly at an enemy this close, coming in. */
 const NET_RANGE = 5;
-/** Meters: the pack is set on an enemy in sight this close (its lines run from the wall behind them to the bot). */
-const PACK_RANGE = 11;
 /**
  * A sleeping enemy is not woken by a stray hit: the bot holds its blows until the sleep is about to end anyway (this
  * many seconds left), or until a shove would throw the sleeper into something solid.
@@ -1514,9 +1512,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (!a) continue;
       switch (a.kind) {
         case "projectile": {
-          if (a.onHit.status?.some((st) => st.id === "net")) {
-            // A net (Borza's Net Bolt): at an enemy coming in close, or now and then below the cap; never at one held already.
-            if (block || d > a.range - 1 || hasStatus(p, "net") || hasStatus(p, "stun") || sleeper) break;
+          if (a.onHit.status?.some((st) => st.id === "net" || st.id === "root")) {
+            // A shot that holds (a net; Borza's Net Bolt, a root): at an enemy coming in close, or now and then below
+            // the cap; never at one held already.
+            if (block || d > a.range - 1 || hasStatus(p, "net") || hasStatus(p, "root") || hasStatus(p, "stun") || sleeper) break;
             const chance = d < NET_RANGE ? dt * 3 * D.rate : b.energy < EX_ENERGY_CAP ? dt * 0.8 * D.rate : 0;
             if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
@@ -1924,12 +1923,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (rng.next() < dt * (coming ? 2.5 : 0.5) * D.rate) return press(slot, at);
         break;
       }
-      case "pack": {
-        // The pack from the wall behind the enemy: at one in sight within reach, eagerly at one held or slowed.
-        if (!targetIsEnemy || !sees || d > PACK_RANGE) break;
-        if (rng.next() < (controlled || hasStatus(p, "slow") ? dt * 4 : dt * 0.8)) return press(slot, { x: p.x, z: p.z });
-        break;
-      }
       case "ring": {
         // Around both of them when they are close, so that every shove inside is a slam.
         if (!targetIsEnemy || d > a.radius * 1.4 || rng.next() > dt * 0.8) break;
@@ -1986,7 +1979,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         // A purge that costs no drum is kept for what holds its side: it is not spent on the way in.
-        if (held || (!a.cleanse && targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
+        if (held || (!a.cleanse && !a.frees && targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
+        // A sprint that throws off what holds a walk (BuffAbility.frees): the moment the bot is rooted or slowed, or to
+        // run down a quarry its buff runs longer for (BuffAbility.longerNear) as it gets away.
+        if (a.frees) {
+          const stuck = hasStatus(b, "root") || hasStatus(b, "slow") || hasStatus(b, "ground");
+          const near = a.longerNear;
+          const quarry = !!near && targetIsEnemy && hasStatus(p, near.on) && d < near.range && d > 6;
+          if (stuck || (quarry && rng.next() < dt * 1.5 * D.rate)) return press(slot, p);
+        }
         break;
       }
       case "encore": {
