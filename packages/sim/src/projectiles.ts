@@ -424,7 +424,7 @@ export function updateProjectiles(ctx: Ctx): void {
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const p = state.projectiles[i]!;
     p.age += dt;
-    if (holdingDisc(ctx, p)) continue;
+    const suspended = holdingDisc(ctx, p);
     // Where it was before this tick's move: a firewall is crossed between there and here.
     const x0 = p.x;
     const z0 = p.z;
@@ -433,14 +433,14 @@ export function updateProjectiles(ctx: Ctx): void {
       ? Math.min(domePace(state, p), Math.max(0, p.range - p.dist) / (dt * p.speed))
       : domePace(state, p);
     // Circling its owner's Moon it goes round it, its range held; otherwise straight on.
-    if (!orbitStep(ctx, p, pace)) {
+    if (!suspended && !orbitStep(ctx, p, pace)) {
       p.x += p.vx * dt * pace;
       p.z += p.vz * dt * pace;
       p.dist += p.speed * dt * pace;
     }
     const xm = p.x;
     const zm = p.z;
-    portalProjectile(ctx, p);
+    if (!suspended) portalProjectile(ctx, p);
     // A portal that took it elsewhere this tick: no line was crossed on the way.
     const jumped = Math.hypot(p.x - xm, p.z - zm) > 1e-6;
     // A mouth (mouth.ts): a tongue swallows what it has reached, a rider lands on a friend, an enemy's open maw
@@ -474,6 +474,9 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "swallowed");
       continue;
     }
+    // Stationary discs can still be swallowed by a maw or well. Directional
+    // deflection and damage require motion, so wait until the return starts.
+    if (suspended) continue;
     // An enemy's push for shots around its owner turns it away, thrown outward, and makes it theirs (stolenBy).
     for (const d of state.deflectors) {
       if (d.team === p.team) continue;

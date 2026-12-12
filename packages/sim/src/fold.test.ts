@@ -436,6 +436,21 @@ describe("Slip", () => {
 });
 
 describe("Pleat", () => {
+  it.each([[1.1, "pause"], [1.4, "locked"]] as const)("swallows a stationary disc at %ss (%s)", (time, phase) => {
+    const s = scene("ferro");
+    place(s.a, -3, 9);
+    place(s.b, 5, 9);
+    s.a.face = Math.PI / 2;
+    s.press(1, "secondary", -1, 9);
+    s.run(time);
+    expect(s.state.projectiles[0]?.disc?.phase).toBe(phase);
+    s.press(0, "q", -1, 9);
+    const ev = s.run(0.05);
+    expect(of(ev, "projectileEnd").map(e => e.reason)).toEqual(["swallowed"]);
+    expect(s.state.projectiles).toHaveLength(0);
+  });
+
+
   /** Pyra at (3, 9) shoots a bolt west at Senba at (-3, 9), who folds the air in front of her as it flies (off the dais: no energy comes with time there). */
   function shotAt(ex: boolean) {
     const s = scene("pyra");

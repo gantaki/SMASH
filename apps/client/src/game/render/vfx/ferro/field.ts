@@ -23,7 +23,7 @@ void main(){
 const prelude = /* glsl */`
 varying vec3 N,P,tint;
 uniform vec3 source;
-uniform float time, strength, flash;
+uniform float time, strength, flash, visibility;
 const vec3 cyan = vec3(.012,1.,.84);
 float sq(float x){return x*x;}
 void main(){
@@ -36,7 +36,7 @@ void main(){
   vec3 col;
 `;
 const output = /* glsl */`
-  gl_FragColor=vec4(col+vec3(1.,.85,.72)*flash,1.);
+  gl_FragColor=vec4(col+vec3(1.,.85,.72)*flash,visibility);
   #include <colorspace_fragment>
 }`;
 const forge = /* glsl */`
@@ -90,7 +90,7 @@ void main(){
 }`;
 const glowFragment = /* glsl */`
 varying vec2 v;
-uniform float time,strength;
+uniform float time,strength,visibility;
 void main(){
   float r=length(v);
   float a=atan(v.y,v.x);
@@ -101,7 +101,7 @@ void main(){
   float haze=exp(-4.4*r)*smoothstep(.19,.27,r)*(1.3+.15*cos(a*9.+time));
   float white=.3*exp(-10.*r);
   vec3 glow=vec3(.015,.94,.84)*(rays+torus*.35+haze)+vec3(.2,1.,1.)*white;
-  gl_FragColor=vec4(glow*strength*pulse*(1.-smoothstep(.76,1.,r)),0.);
+  gl_FragColor=vec4(glow*strength*visibility*pulse*(1.-smoothstep(.76,1.,r)),0.);
 }`;
 // Weld normals only for the outline so the faceted enamel remains crisp.
 function silhouette(body:T.SkinnedMesh) {
@@ -142,11 +142,11 @@ function filings(root:T.Object3D,core:T.Object3D,uniforms:Record<string,T.IUnifo
       }`,
       fragmentShader:`
       varying vec2 v;
-      uniform float strength;
+      uniform float strength,visibility;
       void main(){
         float d=length(v);
         vec3 c=vec3(.035,.98,.85)*pow(max(0.,1.-d),4.)+vec3(.55,.98,1.)*(1.-smoothstep(.045,.14,d));
-        gl_FragColor=vec4(c*strength,0.);
+        gl_FragColor=vec4(c*strength*visibility,0.);
       }`
     }),ends.length*count);
   dots.frustumCulled=false;
@@ -175,12 +175,12 @@ function filings(root:T.Object3D,core:T.Object3D,uniforms:Record<string,T.IUnifo
 }
 
 export function coreMaterial(){
-  return new T.ShaderMaterial({uniforms:{time:{value:0},strength:{value:1.32},flash:{value:0},source:{value:new T.Vector3()}},vertexShader:vertex,fragmentShader:prelude+plasma+output});
+  return new T.ShaderMaterial({uniforms:{visibility:{value:1},time:{value:0},strength:{value:1.32},flash:{value:0},source:{value:new T.Vector3()}},vertexShader:vertex,fragmentShader:prelude+plasma+output});
 }
 
 export function attachField(root:T.Object3D, game=false){
   const core=root.getObjectByName('Core')!;
-  const uniforms={flash:{value:0},time:{value:0},strength:{value:1},source:{value:new T.Vector3()}};
+  const uniforms={visibility:{value:1},flash:{value:0},time:{value:0},strength:{value:1},source:{value:new T.Vector3()}};
   const layers:Record<string,string>={Forge:forge,Ion:light,Lodestone:plasma,Flux:arc};
   const swaps:[T.SkinnedMesh<T.BufferGeometry,T.Material>,T.Material,boolean][]=[];
   root.traverse(mesh=>{
@@ -202,6 +202,8 @@ export function attachField(root:T.Object3D, game=false){
   const ink=game ? null : silhouette(swaps.find(([,m])=>m.name==='Forge')![0]);
   const motes=filings(root,core,uniforms);
   return {
+    // One scalar drives the opaque armour and both premultiplied additive layers.
+    setOpacity(value:number){ uniforms.visibility.value=value; },
     update(time:number,strength=1,flash=0){
       uniforms.flash.value=flash;
       uniforms.time.value=time;

@@ -1551,6 +1551,7 @@ export class ChampionView {
     const see = this.veilLook !== "none" || holo > 0;
     if (Math.abs(k - this.shownK) < 1e-3 && see === this.shownSeeThrough) return;
     const flip = see !== this.shownSeeThrough;
+    this.field?.setOpacity(k);
     this.shownK = k;
     this.shownSeeThrough = see;
     for (const v of this.veilMats) {
