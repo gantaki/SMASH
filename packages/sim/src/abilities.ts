@@ -498,8 +498,11 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   // (A plain shot: a fan is not repeated.)
   const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
-  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
-  const spec = onHit ? { ...a, onHit } : a;
+  const opts = { offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
+  const shot = onHit ? { ...a, onHit } : a;
+  const spec = a.magneticReturn && !a.fan
+    ? { ...shot, range: Math.min(a.range, Math.max(u.radius, Math.hypot(u.aim.x - u.x, u.aim.z - u.z))) }
+    : shot;
   for (const c of doubles) {
     const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
     c.face = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
@@ -690,8 +693,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   blink(ctx, u, a) {
     const p = blinkTarget(ctx.state, u, a);
+    if (a.remanence) for (const shot of ctx.state.projectiles) {
+      const disc = shot.disc;
+      if (shot.owner !== u.id || !disc || disc.address) continue;
+      disc.mark = { x: u.x, z: u.z };
+      disc.markUntil = shot.age + a.remanence;
+    }
     if (a.departure) blinkPuff(ctx, u, a, a.departure);
-    ctx.events.push({ t: "blink", unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
+    ctx.events.push({ t: "blink", abilityId: a.id, unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
     u.x = p.x;
     u.z = p.z;
     u.mvx = u.mvz = 0;
@@ -861,6 +870,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       duration: a.duration,
       tickInterval: a.tickInterval,
       onTick: a.onTick,
+      ...(a.once ? { touched: [] } : {}),
       abilityId: a.id,
     });
     ctx.events.push({ t: "firewallSpawn", id, x: p.x, z: p.z, ux, uz, halfLength: a.halfLength, abilityId: a.id });

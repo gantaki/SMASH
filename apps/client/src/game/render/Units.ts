@@ -1,6 +1,7 @@
 // Champion and companion models: the glTF model where characters.ts lists one, a placeholder of primitives otherwise.
 // Views read sim state and animate; they never write to it.
 
+import { attachField } from "./vfx/ferro/field.ts";
 import * as THREE from "three";
 import { getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
@@ -1314,6 +1315,7 @@ export class ChampionView {
   private readonly mats: Mats = [];
   private readonly rig: Rig;
   /** Clip playback for an animated model, or null for pivots driven in code. */
+  private readonly field?: ReturnType<typeof attachField>;
   private readonly animator: Animator | null;
   /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
   private readonly weaponGlow: WeaponGlow | null;
@@ -1433,6 +1435,7 @@ export class ChampionView {
     this.root.add(this.candle);
     this.candleFlame = CandleFlames.on([this.candleWick], WICK_FLAME, this.candle);
     this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
+    if (u.champion === "ferro" && this.rig.anim) this.field = attachField(this.rig.anim.root, true);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
 
@@ -1522,7 +1525,7 @@ export class ChampionView {
   flash(): void {
     this.flashT = FLASH_TIME;
     // A flinch, unless an attack is playing: the blow being dealt matters more than the one taken.
-    if (this.animator && !this.animator.busy) this.animator.play("hit", true);
+    if (this.animator && !this.animator.busy) this.animator.play(this.field ? "flinch" : "hit", true);
   }
 
   /** The veil look its materials have now. */
@@ -1699,6 +1702,7 @@ export class ChampionView {
   /** The view is going away: give back what the ragdoll took out of it (a placeholder's parts sit in the scene). */
   dispose(): void {
     this.endRagdoll();
+    this.field?.dispose();
   }
 
   private endRagdoll(): void {
@@ -1809,7 +1813,7 @@ export class ChampionView {
     this.lastAction = mark;
     // Up on a perch, a model that has a crouch for it stands in it instead of the idle.
     const perch = this.rig.anim?.setup.perch;
-    animator.locomote(speed, perch && hasStatus(u, "perch") ? perch : "idle", heading);
+    animator.locomote(speed, this.field && this.stowed ? "suspend" : perch && hasStatus(u, "perch") ? perch : "idle", heading);
     // A stun or a sleep all but stops it (statusMarks.ts).
     animator.update(dt * this.marks.animRate);
   }
@@ -1903,6 +1907,7 @@ export class ChampionView {
         this.animate(u, moving ? speed : 0, heading, dt);
         // After the clips: they key every bone's scale, the thing in hand's included.
         this.stowBone?.scale.setScalar(this.stowed ? 0 : 1);
+        this.field?.update(time, this.stowed ? 0.45 : u.cast ? 2.2 : 1.55, this.flashT / FLASH_TIME);
       } else body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
       // A roll: curled up, turning over about its middle. On the spot first, then with the ground it covers.
       this.tumble = u.roll ? this.tumble + dt * (u.roll.phase === "spin" ? TUMBLE_SPIN * (1.4 - u.roll.time) : TUMBLE_ROLL) : 0;
@@ -2242,6 +2247,7 @@ export class CompanionView {
     ring.position.y = 0.03;
     ring.name = "ground-ring";
     root.add(ring);
+    if (kind === "lodestone") return; // Drawn by the magnetic field effect.
     if (kind === "lanternMoth" && this.animatedModel(kind)) {
       // The animated moth (lantern_moth_rig.py) is in the body: its glowing abdomen is the lantern, brighter the
       // stronger the light (update). Its reach is drawn on the ground while it hangs, as below.
@@ -2787,6 +2793,7 @@ export class CompanionView {
     this.body.rotation.y = pose.face;
     // A companion has no drawing of its own for any status: all it can be under show as motes (a stun and a slow too).
     emitStatusMotes(this.particles, c, pose.x, pose.z, this.flying ? COMPANION_HEAD_FLYING : COMPANION_HEAD, time, dt);
+    if (this.kind === "lodestone") return;
     if (this.kind === "standard") {
       // Flying to where it is planted, it leans along its throw; planted, its ring of guard shows on the floor.
       const standing = c.mode === "cover";

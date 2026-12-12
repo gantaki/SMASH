@@ -2,7 +2,7 @@
 // her command key again is read in (secondPress.ts).
 
 import { getChampion, type AbilitySlot } from "@smash/content";
-import { commandCompanion } from "./companions.ts";
+import { commandCompanion, leave } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { companionOf, onField, type ChampionUnit } from "./state.ts";
 
@@ -25,6 +25,10 @@ export function huntPress(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean
     const pet = companionOf(ctx.state, u);
     u.whistle = null;
     if (!pet || !onField(pet) || ctx.state.phase !== "fight") return true;
+    if (getChampion(u.champion).companion?.command.kind === "magnet") {
+      leave(ctx, pet);
+      return true;
+    }
     // Off at once to the new point, to pounce there as on a command (nothing paid, nothing waited for).
     commandCompanion(ctx, pet, u, u.aim);
     ctx.events.push({ t: "companionWhistle", unit: pet.id, x: u.aim.x, z: u.aim.z });
@@ -36,5 +40,6 @@ export function huntPress(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean
 /** The whistle a command opens, if its companion has one (the `pounce` command's `whistle`). */
 export function openWhistle(u: ChampionUnit): void {
   const cmd = getChampion(u.champion).companion?.command;
+  if (cmd?.kind === "magnet") u.whistle = { time: cmd.duration };
   if (cmd?.kind === "pounce" && cmd.whistle) u.whistle = { time: cmd.whistle.window };
 }

@@ -5,7 +5,7 @@
 // Adding an event: add its id and rule here, emit it (matchCues.ts for anything that happens in a fight), write its
 // lines in the packs and generate them (`pnpm voice:gen`). A pack without lines for an event stays silent on it.
 
-export const VOICE_EVENTS = ["select", "intro", "ultimate", "energyFull", "kill", "death", "victory", "slam", "companion", "lowHealth", "signature", "hurt", "effort"] as const;
+export const VOICE_EVENTS = ["select", "intro", "ultimate", "energyFull", "kill", "death", "victory", "slam", "companion", "lowHealth", "signature", "hurt", "effort", "primary", "secondary", "mobility", "mobilityEx", "guard", "control"] as const;
 
 export type VoiceEvent = (typeof VOICE_EVENTS)[number];
 
@@ -47,7 +47,17 @@ export interface VoiceRule {
   wordless?: boolean;
 }
 
+const bark = (about: string, cooldown: number, chance = 1): VoiceRule => ({
+  about, priority: 1, chance, cooldown, delay: 0, who: "anyone", maxSeconds: 1.2,
+});
+
 export const VOICE_RULES: Record<VoiceEvent, VoiceRule> = {
+  primary: bark("Basic attack.", 16, 0.15),
+  secondary: bark("Secondary release.", 10),
+  mobility: bark("Movement ability.", 12),
+  mobilityEx: bark("EX movement ability.", 12),
+  guard: bark("Defensive ability.", 12),
+  control: bark("Control ability.", 12),
   select: { about: "Picked in the champion select.", priority: 5, chance: 1, cooldown: 0, delay: 0, who: "viewer" },
   // After the announcer's first "Fight!" (a line that comes due while the announcer speaks waits for it anyway).
   intro: { about: "The match begins: right after the first round's \"Fight!\".", priority: 2, chance: 1, cooldown: 0, delay: 0.8, who: "viewer" },

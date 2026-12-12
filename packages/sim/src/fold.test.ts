@@ -256,7 +256,8 @@ describe("the Crane's gate pair", () => {
       const ex = a !== c.abilities[slot];
       const hp = { senba: s.a.hp, ally: ally.hp, enemy: s.b.hp };
       s.press(2, slot, -1, 4.5, ex);
-      const ev = s.run(1.5);
+      // A fan that only strikes on its way back needs the outward flight and the lock first.
+      const ev = s.run(a.magneticReturn?.repeatDamage !== undefined ? 2.3 : 1.5);
       const label = `${c.id}: ${a.id}`;
       expect(of(ev, "projectileSpawn").some((e) => e.owner === ally.id), label).toBe(true);
       expect(of(ev, "portal").some((e) => e.unit === -1 && dist({ x: e.fromX, z: e.fromZ }, gate.b) < 1e-6), label).toBe(true);

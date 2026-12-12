@@ -42,6 +42,25 @@ const s = (id: string, volume: number, variance?: number, throttleMs?: number, v
 const cue = (id: string, volume: number, duck: number): SoundDef => ({ files: files(id, 1), volume, bus: "cue", duck });
 
 export const SOUNDS: Record<string, SoundDef> = {
+  // Ferro. Five simultaneous discs share the lock, return and catch transients.
+  ferro_disc: s("ferro_disc", 0.43, 0.05, 45),
+  ferro_hit: s("ferro_hit", 0.44, 0.1, 50),
+  ferro_wind: s("ferro_wind", 0.4, 0.02, 90),
+  ferro_heavy: s("ferro_heavy", 0.62, 0.04, 90),
+  ferro_slam: s("ferro_slam", 0.72, 0.05, 88),
+  ferro_split: s("ferro_split", 0.41, 0.04, 80),
+  ferro_blink: s("ferro_blink", 0.64, 0.03, 80),
+  ferro_echo: s("ferro_echo", 0.68, 0.02, 80),
+  ferro_armor: s("ferro_armor", 0.62, 0.03, 90),
+  ferro_flux: s("ferro_flux", 0.63, 0.03, 90),
+  ferro_core: s("ferro_core", 0.66, 0.02, 90),
+  ferro_recall: s("ferro_recall", 0.51, 0.04, 90),
+  ferro_charge: s("ferro_charge", 0.53, 0.01, 90),
+  ferro_fan: s("ferro_fan", 0.72, 0.03, 100),
+  ferro_collapse: s("ferro_collapse", 0.83, 0.02, 160),
+  ferro_lock: s("ferro_lock", 0.47, 0, 150),
+  ferro_catch: s("ferro_catch", 0.38, 0.05, 110),
+  ferro_return: s("ferro_return", 0.5, 0.035, 100),
   // Wind-ups: quiet cues that start on the key press, so an attack is never silent until it lands.
   windup_fire: s("windup_fire", 0.3, 0.08),
   windup_swing: s("windup_swing", 0.32, 0.08),

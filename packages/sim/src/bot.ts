@@ -1385,6 +1385,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       } else if (cmd.kind === "double" && d < cmd.maxRange + DOUBLE_FLANK) return press(cmdSlot, { x: p.x - nz * DOUBLE_FLANK * ai.strafe, z: p.z + nx * DOUBLE_FLANK * ai.strafe });
       // A fork stands where the bot's side fights: on an ally close by, or in front of the bot toward the enemy, near
       // enough that the bot stands in its hum and an enemy who comes in is inside its pulse.
+      if (cmd.kind === "magnet" && d < cmd.maxRange && pet.dead) {
+        return press(cmdSlot, { x: b.x - nz * ai.strafe * 3, z: b.z + nx * ai.strafe * 3 });
+      }
       if (cmd.kind === "fork" && d < 12) {
         const ally = champions(state).find((t) => t.team === b.team && t !== b && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < FORK_ALLY_RANGE);
         const k = Math.min(cmd.maxRange, Math.max(FORK_MIN, Math.min(d - FORK_SHORT, cmd.aura.radius - FORK_HUM_SLACK)));
@@ -1574,6 +1577,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         case "blink": {
+          // Leave the return lane intact while dodging sideways.
+          if (a.remanence && !blocked(b, "mobility") && b.energy < EX_ENERGY_CAP &&
+              state.projectiles.some(q => q.owner === b.id && (q.disc?.phase === "pause" || q.disc?.phase === "out")) &&
+              rng.next() < dt * 5 * D.rate) {
+            return press(slot, { x: b.x - nz * a.maxRange, z: b.z + nx * a.maxRange }, true);
+          }
           // Arrive just short of the enemy, on the bot's side of them: the blast throws them on, into what is behind.
           const kb = a.arrival?.onHit.knockback;
           const gap = b.radius + p.radius + EX_BLINK_GAP;

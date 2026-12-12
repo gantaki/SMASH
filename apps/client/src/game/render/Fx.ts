@@ -1851,6 +1851,7 @@ export class Fx {
     // Firewalls: a fissure of fire along their line (vfx/Firewall.ts).
     seen.clear();
     for (const w of state.firewalls) {
+      if (w.touched) continue;
       seen.add(w.id);
       this.firewall.burn(w, dt, this.paletteOf(state, w.owner, "#ff6a1a").col);
     }

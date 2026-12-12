@@ -2,7 +2,7 @@
 // reason to speak. It decides nothing about whether the line is said (VoiceDirector and the rules in events.ts do).
 // Pure: no audio, no randomness, so it is tested like the simulation.
 
-import { rules } from "@smash/content";
+import { abilityById, rules } from "@smash/content";
 import { champions, type ChampionUnit, type MatchState, type SimEvent } from "@smash/sim";
 import { VOICE_MIX, type VoiceEvent } from "./events.ts";
 import { voicePack } from "./packs.ts";
@@ -56,10 +56,16 @@ export class MatchCues {
           break;
         case "castStart":
         case "abilityFire": {
-          // An ultimate with a wind-up is announced as the wind-up starts; the line's cooldown keeps its release quiet.
+          // Announce a wind-up once, even when a slow frame outlasts the audio cooldown.
           const u = champion(e.unit);
-          if (u && e.slot === "ultimate") out.push(cue(u, "ultimate"));
-          if (u && e.t === "abilityFire" && releases(u, e.abilityId)) out.push(cue(u, "effort"));
+          if (u && e.slot === "ultimate" && (e.t === "castStart" || !abilityById(e.abilityId)?.castTime)) {
+            out.push(cue(u, "ultimate"));
+          }
+          if (u && e.t === "abilityFire") {
+            const call = voicePack(u.champion)?.calls?.[e.abilityId];
+            if (call) out.push(cue(u, call));
+            else if (releases(u, e.abilityId)) out.push(cue(u, "effort"));
+          }
           break;
         }
         case "heaveThrow": {

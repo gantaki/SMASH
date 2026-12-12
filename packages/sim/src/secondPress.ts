@@ -42,6 +42,7 @@ export function secondPressOf(u: ChampionUnit): SecondPress | null {
   // Her whistle (the `pounce` command's `whistle`): the command key sends the Hound on to a new point.
   if (u.whistle) {
     const cmd = getChampion(u.champion).companion?.command;
+    if (cmd?.kind === "magnet") return { slot: "companion", left: u.whistle.time, window: cmd.duration, open: true };
     if (cmd?.kind === "pounce" && cmd.whistle) return { slot: "companion", left: u.whistle.time, window: cmd.whistle.window, open: true };
   }
   return null;

@@ -1,6 +1,14 @@
 // Ability and champion icons as inline SVG path markup (24×24 and 48×48 viewBox). Keyed by the ids used in content.
 
 export const ABILITY_ICONS: Record<string, string> = {
+  ferroDisc: '<ellipse cx="12" cy="12" rx="10" ry="6" transform="rotate(-32 12 12)"/><circle cx="12" cy="12" r="2"/>',
+  polarity: '<ellipse cx="12" cy="7" rx="9" ry="4"/><path d="M3 12Q12 20 21 12M3 17Q12 25 21 17"/>',
+  disassemble: '<path d="m11 3 9 9-9 9-5-9zM2 5h5M2 17h4"/>',
+  plating: '<path d="M2 5 12 9 22 5 12 21ZM3 11l9 5 9-5"/>',
+  ferroFlux: '<path d="M3 4v16M21 4v16M3 12Q7 4 12 12T21 12"/>',
+  lodestone: '<circle cx="12" cy="12" r="6"/><path d="M8 2 2 12l6 10M16 2l6 10-6 10"/>',
+  singularity: '<path d="M2 2 22 22M2 22 22 2M12 2v20M2 12h20"/><circle cx="12" cy="12" r="5"/>',
+  remanence: '<path d="M1 6h10M1 12h6M1 18h10M10 12l6-8 6 8-6 8z"/>',
   bolt: '<path d="M4 20 15 9"/><path d="M10 5h9v9"/>',
   orb: '<circle cx="14" cy="10" r="6"/><path d="M4 20l5-5M3 15l3-2M9 21l2-3"/>',
   blink: '<path d="M5 6l6 6-6 6M13 6l6 6-6 6"/>',
@@ -204,6 +212,7 @@ export const ABILITY_ICONS: Record<string, string> = {
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
+  ferro: '<path d="M24 4 41 19 24 44 7 19ZM8 18l16 10 16-10"/><circle cx="24" cy="16" r="5"/>',
   // A candle burning on the crown of a wide hat.
   wick:
     '<path d="M24 3c3 4 4 7 0 10-4-3-3-6 0-10z"/><path d="M20 13h8l3 15H17z"/><path d="M4 31c7-5 33-5 40 0-7 4-33 4-40 0z"/><path d="M15 34c0 6 4 10 9 10s9-4 9-10"/><path d="M20 20c1 2 2 2 3 0"/>',

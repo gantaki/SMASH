@@ -5,7 +5,9 @@ Short one-shots, served at `/sfx/<id>.mp3`. Mix settings (volume, pitch variance
 
 ## Where they come from
 
-AI-generated with the **ElevenLabs sound effects** API (`/v1/sound-generation`), one generation per id. The first set
+Ferro's `ferro_*.mp3` effects are original procedural sounds. Run `python tools/ferro/sound.py sfx` from the repository root to render them. The script uses filtered noise, swept oscillators and damped plate modes. The piercing hits, return lock and collapse each have a throttle so a volley produces one accent per phase.
+
+The first set was AI-generated with the **ElevenLabs sound effects** API (`/v1/sound-generation`), one generation per id. The first set
 was prompted as "punchy stylized fantasy arena-brawler SFX, dry, no reverb tail, no music, no voice"; those are
 placeholders of usable quality: replace any of them freely.
 

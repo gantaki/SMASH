@@ -46,7 +46,7 @@ export const companionDef = (state: Ctx["state"], c: CompanionUnit): CompanionDe
 };
 
 /** The command is over (or the owner is dead): the companion leaves the field unharmed. */
-function leave(ctx: Ctx, c: CompanionUnit): void {
+export function leave(ctx: Ctx, c: CompanionUnit): void {
   c.dead = true;
   c.inside = -1;
   c.forced = null;
@@ -1155,6 +1155,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.mode = "arm";
           c.modeTime = cmd.armTime;
           c.target = -1;
+        } else if (cmd.kind === "magnet") {
+          c.mode = "stand";
+          c.modeTime = cmd.duration;
+          owner.whistle = { time: cmd.duration };
         } else if (cmd.kind === "fork") {
           // Down where it was thrown: it stands and hums, at once and then every interval.
           c.mode = "stand";
@@ -1356,6 +1360,14 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     }
     case "stand": {
       const cmd = def.command;
+      if (cmd.kind === "magnet") {
+        c.modeTime -= dt;
+        if (c.modeTime <= 0) return leave(ctx, c);
+        gx = c.tx;
+        gz = c.tz;
+        speed = def.commandSpeed;
+        break;
+      }
       if (cmd.kind !== "fork") return leave(ctx, c);
       // It stands where it landed, its clock running down, and hums.
       c.modeTime -= dt;
