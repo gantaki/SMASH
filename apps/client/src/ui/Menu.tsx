@@ -12,7 +12,6 @@ import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
 import { Lobby } from "./Lobby.tsx";
 import { ArenaChip, ArenaChooser, RandomChampTile, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
 import type { MenuPrefs } from "./menuPrefs.ts";
-import { NameField } from "./NameField.tsx";
 import { BackButton, Practice } from "./Practice.tsx";
 import { RichText } from "./RichText.tsx";
 import { RoomLobby } from "./RoomLobby.tsx";
@@ -114,7 +113,6 @@ export function Menu(p: Props) {
       <header className="menu-top" inert={modal}>
         <img className="logo" src={LOGO} alt="SMASH" draggable={false} />
         <div className="menu-tools">
-          <NameField online={p.online} />
           {/* The corner: the sound and the settings, icons alone (their names are in their tooltips). */}
           <SoundToggle audio={p.audio} bare />
           <SettingsButton bare onClick={() => setSettingsOpen(true)} />
@@ -223,7 +221,7 @@ export function Menu(p: Props) {
         <PlayArea {...p} />
       </main>
 
-      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsPanel online={p.online} onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

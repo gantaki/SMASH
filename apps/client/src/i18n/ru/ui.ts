@@ -69,32 +69,27 @@ export const RU_UI: Readonly<Record<string, string>> = {
 
   // settings/settings.ts
   Bloom: "Свечение",
-  "Fire, lanterns and spells glow. Costs a little on a laptop's built-in graphics.":
-    "Огонь, фонари и заклинания светятся. Немного нагружает встроенную графику ноутбука.",
+  "Fire and spells glow. Costs a little on weak graphics.": "Огонь и заклинания светятся. Слабой графике чуть тяжелее.",
   "Status on screen": "Статусы на экране",
-  "A stun, a sleep, a blind and the like on your champion, or standing outside the sudden-death zone, tint the edge of the screen; a stun sways it.":
-    "Оглушение, сон, ослепление и подобное на вашем чемпионе, а также пребывание вне зоны внезапной смерти подкрашивают края экрана; оглушение его покачивает.",
+  "A stun or a blind on you tints the screen's edge.": "Оглушение или ослепление подкрашивает края экрана.",
   "Frame time": "Время кадра",
-  "Shows frames a second and what a frame costs, in a corner of the fight.": "Показывает в углу боя кадры в секунду и цену кадра.",
+  "Frames a second and a frame's cost, in a corner.": "Кадры в секунду и цена кадра, в углу.",
   "Network stats": "Сетевая статистика",
   "Copy log": "Копировать лог",
   "Could not copy": "Не удалось скопировать",
-  "In an online fight, shows the ping and how the updates and commands between the two players are doing, in a corner.":
-    "В онлайн-бою показывает в углу пинг и то, как идут обновления и команды между игроками.",
+  "Ping and the link's health in an online fight.": "Пинг и состояние связи в онлайн-бою.",
   Sound: "Звук",
   "Turns off everything the game plays, the music too. Key: M.": "Выключает всё, что звучит в игре, и музыку тоже. Клавиша: M.",
-  Music: "Музыка",
-  "The menu's and the fight's music. Key: N.": "Музыка меню и боя. Клавиша: N.",
   "Master volume": "Общая громкость",
-  "Everything the game plays, the music included.": "Всё, что звучит в игре, включая музыку.",
+  "Everything, music included.": "Всё, включая музыку.",
   "Effects volume": "Громкость эффектов",
-  "Hits, spells, the interface and the round's cues.": "Удары, заклинания, интерфейс и сигналы раунда.",
+  "Hits, spells, the interface and cues.": "Удары, заклинания и сигналы.",
   "Voice volume": "Громкость голосов",
-  "What the champions and the announcer say.": "Реплики чемпионов и комментатора.",
+  "The champions and the announcer.": "Чемпионы и комментатор.",
   "Music volume": "Громкость музыки",
-  "The menu's and the fight's music.": "Музыка меню и боя.",
+  "The menu and the fight. Key N: on or off.": "Меню и бой. Клавиша N: вкл/выкл.",
   Announcer: "Комментатор",
-  "The voice that calls the round, the fight, a fall and the end.": "Голос, который объявляет раунд, начало боя, павших и итог.",
+  "Calls the rounds, the falls and the end.": "Объявляет раунды, павших и итог.",
   Male: "Мужской",
   Female: "Женский",
 
@@ -166,7 +161,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   you: "вы",
   "{{n}} s": "{{n}} с",
 
-  // ui/HowToPlay.tsx
+  // ui/Controls.tsx
   Mouse: "Мышь",
   LMB: "ЛКМ",
   RMB: "ПКМ",
@@ -188,38 +183,10 @@ export const RU_UI: Readonly<Record<string, string>> = {
   pause: "пауза",
   "chat to your team; Shift+Enter: to everyone, Tab switches the channel (a duel has only the chat to everyone)":
     "чат команды; Shift+Enter — чат для всех, Tab меняет канал (в дуэли есть только чат для всех)",
-  sound: "звук",
-  music: "музыка",
-  "How to play": "Как играть",
+  "sound on or off, the music too": "звук вкл/выкл, и музыка тоже",
+  "music on or off": "музыка вкл/выкл",
   Close: "Закрыть",
   Controls: "Управление",
-  "A 1v1 duel or a 2v2 fight (with bots), first to {{rounds}} rounds. In 2v2 a round goes on while anyone on a team is alive.":
-    "Дуэль 1 на 1 или бой 2 на 2 (с ботами) до {{rounds}} побед в раундах. В 2 на 2 раунд идёт, пока в команде жив хоть кто-то.",
-  "What R puts on the field (a companion, a spirit, a totem) is not there until it is called: it appears, does its one thing and leaves, and the champion's other buttons play off it while it is out. A round starts with no energy: the first call is earned, by landing hits or holding the dais. Killed, it cannot be called again for {{respawn}} s.":
-    "То, что ставит R (компаньон, дух, тотем), появляется только по вызову: приходит, делает своё дело и уходит, а остальные кнопки чемпиона работают в связке с ним, пока он на поле. Раунд начинается без энергии: первый вызов надо заработать попаданиями или удерживая помост. Если его убили, вызвать снова можно только через {{respawn}} с.",
-  "Every attack has a wind-up: it shows as a strip on the ground, and you can step out of it.":
-    "У каждой атаки есть подготовка: она видна полосой на земле, и из неё можно выйти.",
-  "Energy comes from landing hits, and from the stone dais in the middle: while only one team stands on it, each of its fighters there charges {{rate}} energy a second. With both teams on it, nobody charges.":
-    "Энергия копится от попаданий и на каменном помосте в центре: пока на нём стоит только одна команда, каждый её боец на помосте получает {{rate}} энергии в секунду. Если на нём обе команды, не копит никто.",
-  "Away from the middle lie shards, from {{first}} s on: walk over a green one for {{health}} health, a gold one for {{energy}} energy. One comes back {{respawn}} s after it is taken. A green one is left lying by a fighter who is missing less than it gives, a gold one only by a full bar.":
-    "Вдали от центра с {{first}}-й секунды лежат осколки: зелёный даёт {{health}} здоровья, золотой — {{energy}} энергии. Подобранный осколок возвращается через {{respawn}} с. Зелёный не подбирает боец, которому не хватает меньше, чем он даёт, золотой — только боец с полной шкалой.",
-  "Damage wears health down for good: a heal brings it back only to {{margin}} above the lowest it has been this round, the faint part of the bar after the health. The orb and the shards are not held back by this.":
-    "Урон снижает здоровье надолго: лечение возвращает его не выше чем на {{margin}} над минимумом за раунд — это бледная часть полоски после здоровья. На сферу и осколки это не распространяется.",
-  "At {{at}} s an orb appears in the middle. Whoever breaks it gets {{heal}} health and {{energy}} energy. Shoves push the orb and hooks pull it: an orb going fast knocks an enemy off their feet.":
-    "На {{at}}-й секунде в центре появляется сфера. Разбивший её получает {{heal}} здоровья и {{energy}} энергии. Толчки двигают сферу, а крюки тянут: разогнанная сфера сбивает врага с ног.",
-  "From {{at}} s sudden death begins: the safe zone shrinks, and whoever is outside it takes damage.":
-    "С {{at}}-й секунды начинается внезапная смерть: безопасная зона сжимается, и все, кто за ней, получают урон.",
-  "The Forge: troughs of fire run out from the orb like spokes. Each throws sparks for {{warn}} s, then erupts and burns everyone standing on it. They erupt in turn for the whole match: shove your foe across one into the anvil wall along it.":
-    "Кузня: огненные желоба расходятся от сферы, как спицы. Каждый {{warn}} с сыплет искрами, а потом извергается и обжигает всех, кто на нём стоит. Желоба извергаются по очереди весь матч: толкните врага через желоб в стену-наковальню вдоль него.",
-  "The Mill Quay: a canal runs along each side of the street, one each way. The water is knee-deep and carries whoever is in it at {{flow}} m/s. Past each canal lies a narrow bank: the shards are there, and a jump pad that throws back over the water onto the orb.":
-    "Мельничная набережная: по обе стороны улицы текут каналы, в разные стороны. Вода по колено и уносит всех, кто в ней, со скоростью {{flow}} м/с. За каждым каналом узкий берег: там лежат осколки и прыжковая площадка, которая перебрасывает обратно через воду к сфере.",
-  "Knocked back into something hard (stone, concrete, the arena wall, a raised wall or a companion lying as cover), a fighter is slammed: stunned for {{stun}} s and hurt for {{damage}}, more only where a kit is built on it (Hystrix's quills and Long Quill). Wood gives: knocked into a barrier or a crate, a fighter is not stunned, only slowed for a moment and hurt for {{bump}}. A weak shove does neither: it is only stopped there, and it does not interrupt a wind-up. Where you stand relative to the walls matters as much as your health.":
-    "Отброшенный во что-то твёрдое (камень, бетон, стену арены, поднятую стену или компаньона-укрытие) боец бьётся о стену: оглушение на {{stun}} с и {{damage}} урона, больше — только у тех, чей набор на этом построен (иглы Hystrix и Long Quill). Дерево поддаётся: врезавшись в барьер или ящик, боец не оглушается, а лишь ненадолго замедляется и получает {{bump}} урона. Слабый толчок не даёт ни того, ни другого: боец просто останавливается у преграды, а его подготовка не прерывается. Где вы стоите относительно стен, важно не меньше, чем запас здоровья.",
-  "Stone and concrete never break. Everything wooden does: a barrier is cover until it is chopped or shot down, crates can also be pushed and thrown at the enemy. What breaks is gone until the round ends.":
-    "Камень и бетон не ломаются никогда. Всё деревянное ломается: барьер — укрытие, пока его не разрубят или не расстреляют, а ящики можно ещё и толкать, и бросать во врага. Сломанное пропадает до конца раунда.",
-  "Fog of war. Behind a concrete wall the enemy can't be seen: they vanish, and a mark stays briefly where they were last seen. Projectiles and strike areas are always visible. Whoever dealt or took damage stays visible for {{reveal}} s. Wooden barriers don't block sight.":
-    "Туман войны. За бетонной стеной врага не видно: он исчезает, а там, где его видели последний раз, ненадолго остаётся метка. Снаряды и зоны ударов видны всегда. Кто нанёс или получил урон, остаётся видимым {{reveal}} с. Деревянные барьеры обзор не закрывают.",
-  "Old prototype": "Старый прототип",
 
   // ui/LoadingScreen.tsx
   Loading: "Загрузка",
@@ -275,13 +242,15 @@ export const RU_UI: Readonly<Record<string, string>> = {
   resume: "продолжить",
 
   // ui/Settings.tsx
-  Audio: "Звук",
+  General: "Общие",
   Graphics: "Графика",
-  Interface: "Интерфейс",
+  Audio: "Звук",
   Language: "Язык",
-  "The interface and the champions' texts. Names stay in English.": "Интерфейс и тексты чемпионов. Имена остаются на английском.",
+  "Names stay in English.": "Имена остаются на английском.",
+  Name: "Имя",
+  "As other players see it.": "Каким его видят другие игроки.",
+  Defaults: "По умолчанию",
   "Set by this page's address (?{{query}}) for this visit.": "На этот визит задано адресом страницы (?{{query}}).",
-  On: "Вкл",
   Off: "Выкл",
   Settings: "Настройки",
   "Kept in this browser. They change only how the game looks and sounds on this machine, never the fight.":
@@ -461,6 +430,19 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Tip: break the orb in the middle for {{{heal}} health} and {{{energy}} energy}.":
     "Совет: разбейте сферу в центре — получите {{{heal}} здоровья} и {{{energy}} энергии}.",
   "Tip: E is control: it holds, moves or shuts down your foe.": "Совет: E — это контроль: держит, двигает или выключает врага.",
+  "Tip: the first to win {{{rounds}} rounds} takes the match.": "Совет: матч берёт тот, кто первым выиграет {{{rounds}} раунда}.",
+  "Tip: a round starts with no energy. Land hits or hold the dais to earn your first R.":
+    "Совет: раунд начинается без энергии. Попадайте или держите помост, чтобы заработать первый R.",
+  "Tip: shards lie away from the middle: green for {{{health}} health}, gold for {{{energy}} energy}.":
+    "Совет: вдали от центра лежат осколки: зелёный даёт {{{health}} здоровья}, золотой — {{{energy}} энергии}.",
+  "Tip: a heal brings health back only to {{{margin}} health} above the lowest it has been this round.":
+    "Совет: лечение возвращает здоровье не выше чем на {{{margin}} здоровья} над минимумом за раунд.",
+  "Tip: from {{{at}} s} sudden death shrinks the safe zone. Outside it you take damage.":
+    "Совет: с {{{at}} с} внезапная смерть сжимает безопасную зону. За ней вы получаете урон.",
+  "Tip: on the Forge a trough of fire throws sparks for {{{warn}} s}, then erupts. Shove your foe across it.":
+    "Совет: в Кузне огненный желоб {{{warn}} с} сыплет искрами, потом извергается. Толкните врага через него.",
+  "Tip: on the Mill Quay the canals carry whoever is in them at {{{flow}} m/s}, each its own way.":
+    "Совет: на Мельничной набережной каналы уносят всех, кто в воде, со скоростью {{{flow}} м/с}, каждый в свою сторону.",
 
   // App.tsx
   "Online · {{format}} against bots ({{level}})": "Онлайн · {{format}} против ботов ({{level}})",

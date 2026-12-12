@@ -39,6 +39,27 @@ describe("settings", () => {
     for (const row of SETTINGS) if (row.options) expect(row.options.map((o) => o.value), row.key).toContain(row.default);
   });
 
+  it("carries an older version's Music switch, stored off, over as the music's volume at nothing", () => {
+    expect(parseSettings({ music: false, musicVolume: 0.8 }).musicVolume).toBe(0);
+    expect(parseSettings({ music: true, musicVolume: 0.8 }).musicVolume).toBe(0.8);
+  });
+
+  it("puts a tab's settings back to their defaults, and says when they are", () => {
+    const store = new SettingsStore(memory(), "?perf=1");
+    store.set("volume", 0.3);
+    store.set("sound", false);
+    expect(store.atDefaults(["volume", "sound"])).toBe(false);
+    store.reset(["volume", "sound", "perf"]);
+    expect(store.get()).toEqual(DEFAULT_SETTINGS);
+    expect(store.overridden("perf")).toBe(false);
+    expect(store.atDefaults(["volume", "sound", "perf"])).toBe(true);
+  });
+
+  it("draws a row inside another only as that row's switch", () => {
+    for (const row of SETTINGS.filter((r) => r.inRow)) expect(SETTINGS.some((r) => r.mute === row.key), row.key).toBe(true);
+    for (const row of SETTINGS.filter((r) => r.mute)) expect(SETTINGS.find((r) => r.key === row.mute)?.inRow, row.key).toBe(true);
+  });
+
   it("reads the page's address: on, off, and a bare name", () => {
     expect(queryOverrides("?bloom=1&perf=0")).toEqual({ bloom: true, perf: false });
     expect(queryOverrides("?bloom")).toEqual({ bloom: true });

@@ -2915,7 +2915,7 @@ a,
 }
 
 /* ---------- loading: its styles are in index.html, so the screen shows before this file and the script arrive ---------- */
-/* ---------- how to play ---------- */
+/* ---------- the settings panel's frame and its Controls tab ---------- */
 .panel.how {
   width: min(640px, 100%);
 }
@@ -2955,14 +2955,6 @@ a,
 }
 .controls dd {
   margin: 0;
-  font-size: 14px;
-  color: var(--soft);
-}
-.how-rules {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
   font-size: 14px;
   color: var(--soft);
 }
@@ -3698,10 +3690,23 @@ input.tp-value {
   color: var(--ink);
   border-bottom-color: var(--fire);
 }
+/* One height for every tab, so the panel does not jump when another is opened; a longer tab (Controls) scrolls in it. */
+.settings-page {
+  height: 400px;
+  max-height: calc(100dvh - 260px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Room for the slider's thumb and a focus ring at the edges. */
+  padding: 2px 6px 2px 2px;
+  margin: -2px -6px -2px -2px;
+}
+.settings-page .controls div {
+  grid-template-columns: 132px minmax(0, 1fr);
+}
+.settings-page .controls dd {
+  font-size: 13px;
+}
 .settings-rows {
-  /* As tall as the longest tab, so the panel does not jump when another is opened. */
-  min-height: 470px;
-  align-content: start;
   display: grid;
   gap: 14px;
   margin: 0;
@@ -3727,11 +3732,48 @@ input.tp-value {
   font-style: normal;
   opacity: 0.8;
 }
-/* A switch: lit when on, quiet when off, and wide enough that "On" and "Off" do not move it. */
-.settings-rows .pill {
+/* A switch: a track with a knob, the knob to the right and the track lit when on. */
+.settings-rows .switch {
   flex: none;
-  min-width: 68px;
-  justify-content: center;
+  position: relative;
+  width: 52px;
+  height: 30px;
+  padding: 0;
+  border-radius: 15px;
+  border: 2.5px solid var(--outline);
+  background: var(--plate);
+  box-shadow: 0 3px 0 var(--outline);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.settings-rows .switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--mut);
+  transition:
+    transform 0.15s,
+    background-color 0.15s;
+}
+.settings-rows .switch[aria-checked="true"] {
+  background: var(--fire);
+}
+.settings-rows .switch[aria-checked="true"]::after {
+  transform: translateX(22px);
+  background: var(--ink);
+}
+.settings-rows .switch:hover {
+  filter: brightness(1.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-rows .switch,
+  .settings-rows .switch::after {
+    transition: none;
+  }
 }
 /* A choice: its buttons side by side, narrower than a switch. */
 .settings-rows .choice {
@@ -3743,10 +3785,10 @@ input.tp-value {
   min-width: 0;
   padding-inline: 12px;
 }
-.settings-rows .pill[aria-checked="false"] {
+.settings-rows .choice .pill[aria-checked="false"] {
   color: var(--mut);
 }
-.settings-rows .pill[aria-checked="true"] {
+.settings-rows .choice .pill[aria-checked="true"] {
   color: var(--outline);
   background: var(--fire);
 }
@@ -3762,6 +3804,38 @@ input.tp-value {
   accent-color: var(--fire);
   cursor: pointer;
 }
+/* The speaker before a level that can be silenced: crossed and the slider dimmed while it is. */
+.settings-rows .speaker {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.settings-rows .speaker:hover {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.settings-rows .speaker svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.settings-rows .level.off .speaker {
+  color: var(--fire);
+}
+.settings-rows .level.off input,
+.settings-rows .level.off output {
+  opacity: 0.4;
+}
 .settings-rows .level output {
   min-width: 38px;
   text-align: right;
@@ -3769,10 +3843,38 @@ input.tp-value {
   font-variant-numeric: tabular-nums;
   color: var(--mut);
 }
+/* The name field in its row: as wide as a slider with its percentage. */
+.settings-rows .name-field {
+  flex: none;
+  width: 210px;
+}
+.settings-rows .name-field input {
+  width: 100%;
+  min-width: 0;
+}
+/* Under the tab: the note, and the tab's Defaults on the right. */
+.settings-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 22px;
+}
 .settings-note {
-  margin: 22px 0 0;
+  margin: 0;
   font-size: 12px;
   color: var(--mut);
+}
+.settings-foot .defaults {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.settings-foot .defaults:disabled {
+  opacity: 0.4;
+  cursor: default;
+  filter: none;
 }
 
 /* The frame-time readout (the "Frame time" setting): one line in a corner, out of the way of the fight's own bars. */

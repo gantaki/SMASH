@@ -37,4 +37,4 @@ of objects, which the owner turned down. The slot's meaning, not the drawings, w
   else that is a thing does.
 - Ability descriptions still open an R with "Companion." as they open an ultimate with "Ultimate.": the word names the
   slot there. If it reads wrong on a fork or an anchor in play, it is one word to change on fifteen descriptions.
-- The interface's "How to play" says what R does in these terms.
+- The interface says what R does in these terms (the Controls tab of the settings, a loading tip).

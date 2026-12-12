@@ -254,7 +254,7 @@ Open:
 | While down | The camera is yours (free look): WASD or a left-button drag moves it round the arena, and the wheel also takes it out past the gameplay camera, to watch the rest of the round. It is your champion's camera again when the champion is up |
 | Esc / P | Pause (local) / menu |
 | M | Sound on or off: everything, the music too (the speaker beside the gear in the menu's corner) |
-| N | Music on or off (heard while the sound is on) |
+| N | Music on or off: its volume to nothing and back (heard while the sound is on) |
 | Enter | Chat to your team; Shift+Enter to everyone; Tab switches the channel, Esc closes. With no team-mate both open the chat to everyone |
 | 1–8 | Training range commands |
 

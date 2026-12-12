@@ -4,12 +4,12 @@
 // while the "Sound" setting is off) → compressor (gentle limiter) → destination. A cue with `duck` lowers the "sfx" bus while it rings.
 // The sounds of manifest.ts load as soon as the context exists (`prime` on the loading screen, or the first gesture);
 // a set registered later (a champion's voice pack) loads when asked for.
-// Music streams from an <audio> element: element → fade gain (the "Music" setting) → dim gain (pause) → duck
-// gain → music level (the "Music volume") → master, so the "Sound" switch silences the music too. The switches and the
-// levels are settings (settings/settings.ts, ADR 0026): the engine follows the store, and the M and N keys, the menu's
-// speaker button and the settings panel all set it.
+// Music streams from an <audio> element: element → fade gain (a track's own fade in and out) → dim gain (pause) → duck
+// gain → music level (the "Music volume") → master, so the "Sound" switch silences the music too. The switch and the
+// levels are settings (settings/settings.ts, ADR 0026): the engine follows the store, and the M key (the sound), the N
+// key (the music's volume to nothing and back), the speaker buttons and the settings panel all set it.
 
-import { settings as globalSettings, type Settings, type SettingsStore } from "../settings/settings.ts";
+import { DEFAULT_SETTINGS, settings as globalSettings, type Settings, type SettingsStore } from "../settings/settings.ts";
 import { MUSIC, MUSIC_MIX, SOUNDS, SOUND_IDS, type SoundBus, type SoundDef } from "./manifest.ts";
 
 export interface PlayOptions {
@@ -61,9 +61,10 @@ export class AudioEngine {
   private readonly lastVariant = new Map<string, number>();
   private readonly lastPlayed = new Map<string, number>();
   private voices = 0;
-  /** The switches as last applied, to tell which one a change of the store was. */
+  /** The "Sound" switch as last applied, to tell whether a change of the store was it. */
   private soundOn: boolean;
-  private musicOn: boolean;
+  /** The music's volume before N took it to nothing: what N brings back. */
+  private musicBefore: number | null = null;
   /** The levels as last applied, to tell whether a change of the store moved one. */
   private lastLevels = "";
   private readonly muteListeners = new Set<() => void>();
@@ -79,25 +80,24 @@ export class AudioEngine {
         // It was the master gain itself; the setting is heard squared (applyLevels): the same loudness is its root.
         if (typeof saved.volume === "number" && Number.isFinite(saved.volume)) store.set("volume", Math.sqrt(clamp(saved.volume, 0, 1)));
         if (saved.muted === true) store.set("sound", false);
-        if (saved.music === false) store.set("music", false);
+        if (saved.music === false) store.set("musicVolume", 0);
         localStorage.removeItem(STORAGE_KEY);
       }
     } catch {
       // Storage unavailable or corrupt: keep defaults.
     }
     this.soundOn = store.get().sound;
-    this.musicOn = store.get().music;
     this.unsubscribe = store.subscribe(() => this.follow());
   }
 
-  /** Whether everything is silent, the music too (the "Sound" setting off). The "Music" switch is left as it was. */
+  /** Whether everything is silent, the music too (the "Sound" setting off). The levels are left as they were. */
   get muted(): boolean {
     return !this.soundOn;
   }
 
-  /** The "Music" switch. Heard only while the sound is on (`muted` false). */
-  get musicEnabled(): boolean {
-    return this.musicOn;
+  /** Whether the music is meant to be heard: the sound on and the music's volume above nothing. */
+  get musicAudible(): boolean {
+    return this.soundOn && this.store.get().musicVolume > 0;
   }
 
   /** The "Master volume" setting, 0..1. */
@@ -331,9 +331,13 @@ export class AudioEngine {
     if (ctx && this.music) this.music.dim.gain.setTargetAtTime(this.musicDim, ctx.currentTime, 0.15);
   }
 
-  /** Turns the music on or off: the "Music" setting. */
-  setMusicEnabled(on: boolean): void {
-    this.store.set("music", on);
+  /** The N key: the music's volume to nothing, or back to what it was before (the default, if it was never set). */
+  toggleMusic(): void {
+    const level = this.store.get().musicVolume;
+    if (level > 0) {
+      this.musicBefore = level;
+      this.store.set("musicVolume", 0);
+    } else this.store.set("musicVolume", this.musicBefore ?? DEFAULT_SETTINGS.musicVolume);
   }
 
   /** Sets the "Master volume" setting. */
@@ -341,7 +345,7 @@ export class AudioEngine {
     this.store.set("volume", clamp(Number.isFinite(v) ? v : 0, 0, 1));
   }
 
-  /** Silences everything, the music too, or lets it be heard again: the "Sound" setting. The levels and the "Music" switch stay as they are. */
+  /** Silences everything, the music too, or lets it be heard again: the "Sound" setting. The levels stay as they are. */
   setMuted(m: boolean): void {
     if (m === !this.soundOn) return;
     this.store.set("sound", !m);
@@ -349,7 +353,7 @@ export class AudioEngine {
 
   /** Brings the engine to the store's switches, after a change from anywhere: a button, a key, the settings panel. */
   private follow(): void {
-    const { sound, music, volume, effectsVolume, voiceVolume, musicVolume } = this.store.get();
+    const { sound, volume, effectsVolume, voiceVolume, musicVolume } = this.store.get();
     const levels = `${sound}:${volume}:${effectsVolume}:${voiceVolume}:${musicVolume}`;
     const soundChanged = sound !== this.soundOn;
     this.soundOn = sound;
@@ -359,15 +363,6 @@ export class AudioEngine {
       this.applyLevels(true);
     }
     if (soundChanged) for (const fn of this.muteListeners) fn();
-    if (music !== this.musicOn) {
-      this.musicOn = music;
-      const ctx = this.ctx;
-      const m = this.music;
-      if (ctx && m) {
-        m.fade.gain.cancelScheduledValues(ctx.currentTime);
-        m.fade.gain.setTargetAtTime(music ? MUSIC[m.id]!.volume : 0, ctx.currentTime, 0.2);
-      }
-    }
   }
 
   /** Calls `fn` whenever the "Sound" setting changes, from a button, the M key or the settings panel; returns the unsubscribe. */
@@ -426,7 +421,7 @@ export class AudioEngine {
       duck.connect(this.levels?.music ?? master);
       const now = ctx.currentTime;
       fade.gain.setValueAtTime(0, now);
-      if (this.musicOn) fade.gain.linearRampToValueAtTime(def.volume, now + MUSIC_MIX.fadeIn);
+      fade.gain.linearRampToValueAtTime(def.volume, now + MUSIC_MIX.fadeIn);
       dim.gain.value = this.musicDim;
       this.music = { el, fade, dim, duck, id };
       void el.play().catch(() => undefined);

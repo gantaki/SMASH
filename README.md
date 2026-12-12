@@ -29,7 +29,7 @@ Also in: the training range's **mechanics lab** (floor surfaces: ice, water, mud
 The arena itself is solid: no floor breaks away under anybody ([`docs/adr/0012-solid-arena-six-buttons.md`](docs/adr/0012-solid-arena-six-buttons.md)). Stone and concrete stand for the whole match; everything wooden (crates, barriers) breaks ([`docs/adr/0016-wood-breaks.md`](docs/adr/0016-wood-breaks.md)). Each champion has one EX ability: a version of one of its buttons, played with Shift for a quarter of the energy bar ([`docs/adr/0013-ex-abilities.md`](docs/adr/0013-ex-abilities.md)).
 Champions are getting voices: a test voiceover for Pyra, and the system for the rest ([`docs/adr/0015-voice-lines.md`](docs/adr/0015-voice-lines.md)); an announcer calls the match, in a male or a female voice or not at all ([`docs/adr/0042-announcer.md`](docs/adr/0042-announcer.md)).
 
-**Languages**: English and Russian, switched in the settings (the gear, Interface tab) or by `?lang=ru`; champion and ability names, statuses and effects stay English ([`docs/adr/0037-interface-languages.md`](docs/adr/0037-interface-languages.md)).
+**Languages**: English and Russian, switched in the settings (the gear, General tab) or by `?lang=ru`; champion and ability names, statuses and effects stay English ([`docs/adr/0037-interface-languages.md`](docs/adr/0037-interface-languages.md)).
 
 **Settings** (the gear in the menu and in the pause menu, kept in the browser): graphics (bloom, the status tint at the screen's edge, a frame-time readout), network stats, sound and music with their volumes, and the announcer's voice. An address can set one for a visit: add `?bloom=1&perf=1` to any link, preview links included, to see what bloom costs on the machine at hand ([`docs/adr/0026-settings-and-bloom.md`](docs/adr/0026-settings-and-bloom.md)).
 
@@ -42,7 +42,7 @@ pnpm install
 pnpm dev          # client on http://localhost:5173, server on ws://localhost:2567
 ```
 
-Open the client, pick a champion from the tiles on the left, pick a mode in the bar at the bottom — **Vs bot** (duel vs a bot), **2v2** (you and a bot against two bots), **Online** (create a room or share `/r/CODE` over WebRTC P2P; the host picks **1v1** or **2v2 vs bots**, the two of you against two bots) or **Training** (practice range; opens on the mechanics lab, **6** switches to the arena) — and press the big button. Controls and arena rules are under **How to play** in the pause menu (Esc).
+Open the client, pick a champion from the tiles on the left, pick a mode in the bar at the bottom — **Vs bot** (duel vs a bot), **2v2** (you and a bot against two bots), **Online** (create a room or share `/r/CODE` over WebRTC P2P; the host picks **1v1** or **2v2 vs bots**, the two of you against two bots) or **Training** (practice range; opens on the mechanics lab, **6** switches to the arena) — and press the big button. The keys are in the settings (the gear in the corner, or Esc in a fight), tab **Controls**; the arena's rules come up as tips on the loading screens.
 
 | Command | What it does |
 |---|---|

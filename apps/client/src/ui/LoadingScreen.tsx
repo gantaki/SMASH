@@ -41,7 +41,7 @@ export function LoadingScreen({ champion, audio, warmup, onReveal, onDone }: { c
   // The arenas' warm-up is read as it goes (the interval below draws the screen again every tick).
   const have = loaded + W.arenas * (warmup?.share() ?? 0);
   const ready = loadingDone(elapsed, have, total);
-  const gate = ready && !gestured && loadingNeedsGesture(audible, audio.musicEnabled && !audio.muted);
+  const gate = ready && !gestured && loadingNeedsGesture(audible, audio.musicAudible);
   const done = ready && !gate;
 
   useEffect(() => {
