@@ -113,7 +113,7 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
   }
   // A charge reaches as far as it is held so far while it is wound up, and as far as it could be held before.
   const winding = u.cast && abilityOf(u, u.cast.slot) === a;
-  const length = a.charge ? chargedLength(a.minRange, a.maxRange, winding ? castChargeShare(state, u) : 1) : undefined;
+  const length = chargedReach(a, winding ? castChargeShare(state, u) : 1);
   const { vx, vz, total } = dashVector(state, u, a.minRange, a.maxRange, a.duration, length);
   const to = { x: u.x + vx * total, z: u.z + vz * total };
   if (segmentDistance(c, u, to) >= u.radius + c.radius + PUSH_PAD) return null;
@@ -552,7 +552,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const share = u.chargeShare;
       u.chargeShare = 1;
       const full = share >= 1 - 1e-9;
-      const range = a.charge.range.min + (a.range - a.charge.range.min) * share;
+      const range = chargedReach(a, share)!;
       const onHit = full ? a.charge.full : { ...a.onHit, damage: a.charge.damage.min + (a.onHit.damage - a.charge.damage.min) * share };
       const pierce = full ? a.charge.fullPierce : a.pierce;
       shoot(ctx, u, { ...a, range, onHit, ...(pierce ? { pierce } : {}) }, undefined, undefined, slot);
@@ -773,7 +773,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   dash(ctx, u, a, slot) {
     // Charged: as far as the key was held, toward the cursor (ChargeSpec); otherwise to the cursor.
-    const length = a.charge ? chargedLength(a.minRange, a.maxRange, u.chargeShare) : undefined;
+    const length = chargedReach(a, u.chargeShare);
     const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration, length);
     u.dash = { slot, vx, vz, time: total, total, hit: false };
     u.mvx = u.mvz = 0;
@@ -1340,6 +1340,16 @@ export const chargeOf = (a: Ability): ChargeSpec | undefined => (a.kind === "das
 
 /** How far a charged move goes for the share of its charge held. */
 export const chargedLength = (minRange: number, maxRange: number, share: number): number => minRange + (maxRange - minRange) * Math.max(0, Math.min(1, share));
+
+/**
+ * How far a held ability reaches for the share of its charge held (a charge's path, a drawn shot's flight), or
+ * undefined for one that is not held. What it does and what its wind-up's telegraph shows read this one rule.
+ */
+export function chargedReach(a: Ability, share: number): number | undefined {
+  if (a.kind === "dash") return a.charge ? chargedLength(a.minRange, a.maxRange, share) : undefined;
+  if (a.kind === "projectile") return a.charge ? chargedLength(a.charge.range.min, a.range, share) : undefined;
+  return undefined;
+}
 
 /** Where a charge being wound up stands now (0..1): what the wind-up's telegraph and a bot read. 1 for a wind-up that is not charged. */
 export function castChargeShare(state: MatchState, u: ChampionUnit): number {

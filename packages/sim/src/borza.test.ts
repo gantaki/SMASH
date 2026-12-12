@@ -3,7 +3,7 @@
 // blow, a jaw trap, a Hound sent and whistled on, and a pack run in from the arena wall.
 import { describe, expect, it } from "vitest";
 import { borza, hound, rules, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, statusOf, step, trapVisibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, castChargeShare, chargedReach, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, statusOf, step, trapVisibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { secondPressOf } from "./secondPress.ts";
 
 interface Scene {
@@ -147,6 +147,24 @@ describe("Borza: Windlass", () => {
     const { s, hit } = fire(true);
     expect(hit?.amount).toBe(windlass.charge!.full.damage);
     expect(s.b.z).toBeLessThan(-4);
+  });
+
+  it("flies as far as its wind-up shows: the reach grows with the draw, and the shot keeps the reach shown at the release", () => {
+    const s = scene();
+    place(s.a, 0, 5.5);
+    place(s.b, 6, 5.5);
+    s.press(0, "secondary", 0, -10, { hold: true });
+    s.run(0.15);
+    const early = chargedReach(windlass, castChargeShare(s.state, s.a))!;
+    s.run(0.35);
+    const shown = chargedReach(windlass, castChargeShare(s.state, s.a))!;
+    expect(shown).toBeGreaterThan(early);
+    expect(shown).toBeGreaterThan(windlass.charge!.range.min);
+    expect(shown).toBeLessThan(windlass.range);
+    s.inputs[0]!.held = [];
+    s.run(TICK_DT * 2);
+    const bolt = s.state.projectiles.find((p) => p.abilityId === windlass.id);
+    expect(bolt?.range).toBeCloseTo(shown, 0);
   });
 
   it("a tap reaches no further than its shortest range", () => {

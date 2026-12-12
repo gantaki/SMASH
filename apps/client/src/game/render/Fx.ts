@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, trapVisibleTo, stanceAbility, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, onField, reach, trapVisibleTo, stanceAbility, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
@@ -100,6 +100,8 @@ interface CastView {
   kind: Ability["kind"];
   /** For a telegraph whose length follows the cursor (a charge): the part that is stretched along it. */
   stretch?: THREE.Object3D;
+  /** A held one's head (ChargeArrow). */
+  arrow?: ChargeArrow;
   /** A fan of shots: the fill of every ray (`progress` is one of them); they grow together. */
   rays?: THREE.Object3D[];
   /**
@@ -114,9 +116,50 @@ interface CastView {
   mark?: THREE.Object3D;
 }
 
+/**
+ * The head of a held telegraph (a charge, a drawn shot, a curling roll): it rides the end of the path as the hold
+ * makes it longer, and lights up when the hold is full. Styles under trial (?chargeArrow=head|ghost|chevrons|spear).
+ */
+type ArrowStyle = "head" | "ghost" | "chevrons" | "spear";
+const ARROW_STYLES: readonly ArrowStyle[] = ["head", "ghost", "chevrons", "spear"];
+const ARROW_STYLE: ArrowStyle = (() => {
+  const q = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("chargeArrow");
+  return ARROW_STYLES.includes(q as ArrowStyle) ? (q as ArrowStyle) : "head";
+})();
+/** Shapes laid on the floor pointing +z, from (x, z) points. */
+const floorShape = (pts: [number, number][]): THREE.BufferGeometry => {
+  const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+  return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2);
+};
+/** An arrowhead 1 m wide and 1 m long, its base at z = 0 and its point at z = 1. */
+const HEAD = floorShape([[-0.5, 0], [0, 1], [0.5, 0], [0, 0.28]]);
+/** A chevron 1 m wide, pointing +z, its tip at z = 0.5. */
+const CHEVRON = floorShape([[-0.5, 0], [0, 0.5], [0.5, 0], [0.5, -0.22], [0, 0.28], [-0.5, -0.22]]);
+/** Chevrons along a lane: one every this many metres. */
+const CHEVRON_STEP = 1.1;
+
+interface ChargeArrow {
+  root: THREE.Group;
+  head: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** The lane's width, and the head's size. */
+  width: number;
+  headW: number;
+  headL: number;
+  team: THREE.Color;
+  lit: THREE.Color;
+  /** The path still to be had at a full hold, drawn faint (style "ghost"). */
+  ghost?: THREE.Group;
+  ghostHead?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  chevrons?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
+  /** A thin middle line (style "spear", which keeps only the edges of the lane). */
+  spine?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+}
+
 /** A strip on the ground from a point along a direction: the path of a charge, a roll, a pounce. */
 interface StripView {
   group: THREE.Group;
+  /** A held one's head (ChargeArrow). */
+  arrow?: ChargeArrow;
   /** Scaled along z to the strip's length. */
   stretch: THREE.Group;
   /** Scaled along z from 0 to 1 as the moment comes. */
@@ -649,6 +692,11 @@ export class Fx {
       // What is spat out goes along the aim: a strip, as long as the thing held goes (set every frame).
       const strip = this.makeStrip(u.team, a.color, SPIT_WIDTH);
       return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch };
+    } else if (a.kind === "projectile" && a.charge) {
+      // A drawn shot: its lane grows with the draw (chargedReach), the head at the end of it.
+      const strip = this.makeStrip(u.team, a.color, Math.max(a.radius * 2, 0.5));
+      this.addArrow(strip, u.team, a.color, Math.max(a.radius * 2, 0.5), a.range);
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, arrow: strip.arrow };
     } else if (a.kind === "projectile" || a.kind === "encore") {
       const range = a.range;
       const w = Math.max(a.radius * 2, 0.5);
@@ -749,7 +797,8 @@ export class Fx {
     } else if (a.kind === "dash") {
       // The path of the charge, as wide as the charger: it follows the cursor, so its length is set every frame.
       const strip = this.makeStrip(u.team, a.color, u.radius * 2);
-      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch };
+      if (a.charge) this.addArrow(strip, u.team, a.color, u.radius * 2, a.maxRange);
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, arrow: strip.arrow };
     } else if (a.kind === "firewall") {
       // The stripe of fire to come: across the line of aim, filling from one end.
       const base = new THREE.Mesh(G.line, basic(team, 0.6));
@@ -860,6 +909,99 @@ export class Fx {
     soften(group);
     this.group.add(group);
     return { group, stretch, fill };
+  }
+
+  /** The head of a held telegraph, put in `strip`'s group (ChargeArrow); `max` is the path at a full hold. */
+  private addArrow(strip: StripView, team: 0 | 1, color: THREE.ColorRepresentation, width: number, max: number): ChargeArrow {
+    const tc = new THREE.Color(this.teamColor(team));
+    const lit = new THREE.Color(color);
+    const root = new THREE.Group();
+    const headW = Math.max(width * 1.7, 1);
+    const headL = headW * (ARROW_STYLE === "spear" ? 1.4 : 0.75);
+    const head = new THREE.Mesh(HEAD, basic(tc, 0.85));
+    head.scale.set(headW, 1, headL);
+    head.position.y = 0.012;
+    root.add(head);
+    const arrow: ChargeArrow = { root, head, width, headW, headL, team: tc, lit };
+    if (ARROW_STYLE === "ghost") {
+      const ghost = new THREE.Group();
+      const base = new THREE.Mesh(G.line, basic(tc, 0.07));
+      base.scale.set(width, 1, 1);
+      ghost.add(base);
+      for (const sx of [-1, 1]) {
+        const side = new THREE.Mesh(G.line, basic(tc, 0.28));
+        side.scale.set(TELEGRAPH.side, 1, 1);
+        side.position.set((sx * width) / 2, 0.008, 0);
+        ghost.add(side);
+      }
+      const ghostHead = new THREE.Mesh(HEAD, basic(tc, 0.22));
+      ghostHead.scale.set(headW, 1, headL);
+      ghostHead.position.y = 0.01;
+      root.add(ghost, ghostHead);
+      arrow.ghost = ghost;
+      arrow.ghostHead = ghostHead;
+    }
+    if (ARROW_STYLE === "chevrons") {
+      arrow.chevrons = [];
+      for (let i = 0; i < Math.ceil(max / CHEVRON_STEP); i++) {
+        const ch = new THREE.Mesh(CHEVRON, basic(tc, 0.5));
+        ch.scale.set(width * 0.8, 1, width * 0.8);
+        ch.position.set(0, 0.011, (i + 0.6) * CHEVRON_STEP);
+        root.add(ch);
+        arrow.chevrons.push(ch);
+      }
+    }
+    if (ARROW_STYLE === "spear") {
+      // Only the lane's edges stay: the strip's fill and base go.
+      strip.fill.visible = false;
+      strip.stretch.children.forEach((o) => {
+        if (o !== strip.fill && (o as THREE.Mesh).scale.x > TELEGRAPH.side * 1.5) o.visible = false;
+      });
+      const spine = new THREE.Mesh(G.line, basic(tc, 0.6));
+      spine.scale.set(0.09, 1, 1);
+      spine.position.y = 0.01;
+      root.add(spine);
+      arrow.spine = spine;
+    }
+    soften(root);
+    strip.group.add(root);
+    strip.arrow = arrow;
+    return arrow;
+  }
+
+  /**
+   * Every frame: the path is `length` long now, `max` at a full hold, held `share` of the way (1: full, and lit).
+   * The strip's own stretch is set here too, so the head never runs ahead of it.
+   */
+  private setArrow(arrow: ChargeArrow, stretch: THREE.Object3D, length: number, max: number, share: number): void {
+    const full = share >= 1 - 1e-6;
+    // The point of the head is the end of the path; the lane runs under it to its middle.
+    const tipAt = Math.max(arrow.headL, length);
+    stretch.scale.z = Math.max(0.01, tipAt - arrow.headL * 0.45);
+    const grow = full ? 1.15 : 1;
+    arrow.head.scale.set(arrow.headW * grow, 1, arrow.headL * grow);
+    arrow.head.position.z = tipAt - arrow.headL * grow;
+    arrow.head.material.color.copy(full ? arrow.lit : arrow.team);
+    arrow.head.material.opacity = (full ? 1 : 0.55 + 0.3 * share) * TELEGRAPH.alpha;
+    if (arrow.ghost && arrow.ghostHead) {
+      const rest = max - tipAt;
+      arrow.ghost.visible = arrow.ghostHead.visible = rest > 0.05;
+      arrow.ghost.position.z = tipAt;
+      arrow.ghost.scale.z = Math.max(0.01, rest - arrow.headL * 0.45);
+      arrow.ghostHead.position.z = max - arrow.headL;
+    }
+    if (arrow.chevrons) {
+      const lane = tipAt - arrow.headL;
+      for (const ch of arrow.chevrons) {
+        ch.visible = ch.position.z + 0.3 < lane;
+        ch.material.color.copy(full ? arrow.lit : arrow.team);
+        ch.material.opacity = (full ? 0.9 : 0.45) * TELEGRAPH.alpha;
+      }
+    }
+    if (arrow.spine) {
+      arrow.spine.scale.z = Math.max(0.01, tipAt - arrow.headL);
+      arrow.spine.material.color.copy(full ? arrow.lit : arrow.team);
+    }
   }
 
   private makeYank(team: 0 | 1, color: string, width: number): YankView {
@@ -1310,9 +1452,18 @@ export class Fx {
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             // Charged, the path grows with the key held; otherwise it reaches for the cursor.
             const t = reach(state, u, u.aim, a.maxRange);
-            const length = a.charge ? chargedLength(a.minRange, a.maxRange, castChargeShare(state, u)) : Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
-            if (v.stretch) v.stretch.scale.z = length;
+            const share = castChargeShare(state, u);
+            const length = chargedReach(a, share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
+            if (v.arrow && v.stretch) this.setArrow(v.arrow, v.stretch, length, a.maxRange, share);
+            else if (v.stretch) v.stretch.scale.z = length;
             v.progress.scale.z = Math.max(0.01, k);
+          } else if (a.kind === "projectile" && a.charge) {
+            v.group.position.set(p.x, 0.04, p.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            const share = castChargeShare(state, u);
+            if (v.arrow && v.stretch) this.setArrow(v.arrow, v.stretch, chargedReach(a, share)!, a.range, share);
+            // The fill is the draw: the whole lane at a full draw.
+            v.progress.scale.z = Math.max(0.01, share);
           } else {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
@@ -1791,17 +1942,29 @@ export class Fx {
       if (c.mode === "cover" && !push) continue;
       seen.add(c.id);
       let v = this.paths.get(c.id);
-      if (!v) this.paths.set(c.id, (v = this.voiced(this.makeStrip(c.team, def.color, c.radius * 2), c.team, c.owner)));
+      if (!v) {
+        v = this.voiced(this.makeStrip(c.team, def.color, c.radius * 2), c.team, c.owner);
+        // A roll that is curled up by holding its key grows its path, with the head of a held telegraph on it.
+        if (cmd.kind === "roll" && cmd.charge) this.addArrow(v, c.team, def.color, c.radius * 2, cmd.maxRange);
+        this.paths.set(c.id, v);
+      }
       const q = pos(c);
       v.group.position.set(q.x, 0.04, q.z);
       if (push && winding) {
+        if (v.arrow) v.arrow.root.visible = false;
         v.group.rotation.y = Math.atan2(push.nx, push.nz);
         v.stretch.scale.z = Math.max(0.01, push.distance);
         // (Clamped: a charged wind-up runs on past its time while its key is held.)
         v.fill.scale.z = Math.max(0.01, Math.min(1, winding.cast!.total > 0 ? 1 - winding.cast!.time / winding.cast!.total : 1));
       } else if (cmd.kind === "roll") {
         v.group.rotation.y = Math.atan2(c.rollX, c.rollZ);
-        v.stretch.scale.z = Math.max(0.01, c.travel);
+        if (v.arrow) {
+          // While it curls up under its owner's held key, the head lights at the full roll; rolling, it shows what is left.
+          const share = c.chargeHold ? (c.travel - cmd.minRange) / Math.max(1e-6, cmd.maxRange - cmd.minRange) : 0;
+          v.arrow.root.visible = c.mode === "roll";
+          this.setArrow(v.arrow, v.stretch, c.travel, c.chargeHold ? cmd.maxRange : c.travel, share);
+          if (!v.arrow.root.visible) v.stretch.scale.z = Math.max(0.01, c.travel);
+        } else v.stretch.scale.z = Math.max(0.01, c.travel);
         // (A charged curl-up runs on past its windup while the key is held: the fill stays full, the path grows.)
         v.fill.scale.z = cmd.windup > 0 ? Math.max(0.01, Math.min(1, 1 - Math.max(0, c.modeTime) / cmd.windup)) : 1;
       } else {
