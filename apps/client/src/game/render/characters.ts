@@ -114,6 +114,20 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  ferro: {
+    swingAxis: "y",
+    anim: {
+      weapon: "RightHand", stow: "Core", gait: { walk: 2.3, run: 7.6 },
+      abilities: {
+        "ferro.disc": { clip: "attack", strike: 0.56 },
+        "ferro.polarity": { clip: "polarity", strike: 0.56 },
+        "ferro.disassemble": { clip: "disassemble", strike: 0.45 },
+        "ferro.disassemble.ex": { clip: "disassemble", strike: 0.45 },
+        "ferro.plating": "plating", "ferro.flux": { clip: "flux", strike: 0.56 },
+        "ferro.core": "deploy", "ferro.singularity": { clip: "singularity", strike: 0.35 },
+      },
+    },
+  },
   grakk: {
     swingAxis: "y",
     anim: {

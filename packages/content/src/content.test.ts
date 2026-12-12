@@ -40,7 +40,7 @@ const onHits = (a: Ability): OnHit[] => {
   switch (a.kind) {
     case "projectile":
       // A drawn shot lands its full draw's onHit too (Borza's Windlass).
-      return [a.onHit, ...(a.burst?.last ? [a.burst.last] : []), ...(a.charge ? [a.charge.full] : [])];
+      return [a.onHit, ...(a.magneticReturn ? [a.magneticReturn.onHit] : []), ...(a.burst?.last ? [a.burst.last] : []), ...(a.charge ? [a.charge.full] : [])];
     case "nova":
     case "brace":
     case "smash":
@@ -151,7 +151,7 @@ describe("champion content", () => {
         const melt = q!.kind === "melt";
         // A buff that guards (a share off every hit for a moment) defends too, as long as it is only that: it stops no
         // shove and no control, so the answer to it is to move him (Rosmar's Blubber).
-        const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard");
+        const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard" || s.id === "shield");
         expect(q!.kind === "fakeOut" || guards || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || q!.kind === "block" || peel || purge || gust || maw || melt, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });

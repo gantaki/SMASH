@@ -50,6 +50,7 @@ export type SimEvent =
   | { t: "abilityFire"; unit: number; slot: AbilitySlot; abilityId: string; x: number; z: number; aimX: number; aimZ: number; empowered: boolean }
   /** A later shot of a volley (ProjectileAbility.burst); the first one is the abilityFire. */
   | { t: "burstShot"; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
+  | { t: "discPhase"; phase: "lock" | "return" | "catch"; abilityId: string; x: number; z: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   /** A shot was caught in orbit round its owner's companion's well (the `well` command's orbit). */
   | { t: "projectileOrbit"; id: number; unit: number }
@@ -113,7 +114,7 @@ export type SimEvent =
    * none).
    */
   | { t: "bump"; unit: number; into: SolidId; x: number; z: number; stacks: number }
-  | { t: "blink"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
+  | { t: "blink"; abilityId?: string; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }
   /** A wind rose round a champion, to blow for `duration` (GustAbility; MatchState.gusts while it lasts). */

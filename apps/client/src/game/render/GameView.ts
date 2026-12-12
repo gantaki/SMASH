@@ -1664,6 +1664,9 @@ export class GameView {
             p.emit(u.x + dx * 0.9, 1.15, u.z + dz * 0.9, { n: 8, spd: 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.25, size: 0.35 });
           break;
         }
+        case "discPhase":
+          this.sound(abilityById(e.abilityId)?.sfx?.[e.phase], e.x, e.z);
+          break;
         case "projectileEnd": {
           const a = e.abilityId ? abilityById(e.abilityId) : undefined;
           const owner = state.units.find((u) => u.kind === "champion" && u.team === e.team);
@@ -2126,6 +2129,10 @@ export class GameView {
         case "companionLeave": {
           const c = unit(e.unit);
           if (!c) break;
+          const owner = c.kind === "companion" ? unit(c.owner) : undefined;
+          if (owner?.kind === "champion" && !this.hidden.has(c.id)) {
+            this.sound(getChampion(owner.champion).abilities.companion?.sfx?.recall, e.x, e.z);
+          }
           if (this.doubles.has(c.id)) {
             // A double whose time is up comes apart like one that was hit, quietly.
             if (!this.hidden.has(c.id)) this.popDouble(fx, p, e.x, e.z, 0.5);
@@ -2350,7 +2357,8 @@ export class GameView {
             p.emit(e.x, 1.1, e.z, { n: 12, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.25, size: 0.3 });
             fx.wave(e.x, e.z, 0.8, a?.color ?? 0xffffff, 0.18);
           }
-          this.sound("blade_hit", e.x, e.z, 0.7);
+          const impact = a?.kind === "projectile" && a.magneticReturn ? a.sfx?.hit : undefined;
+          this.sound(impact ?? "blade_hit", e.x, e.z, 0.7);
           break;
         }
         case "companionInteract": {

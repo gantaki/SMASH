@@ -18,6 +18,7 @@ import {
   type CompanionInteraction,
   type GroundAoeAbility,
   type MagazineSpec,
+  type MagneticReturn,
   type ObstacleDef,
   type ObstacleKind,
   type OnHit,
@@ -136,6 +137,7 @@ export interface Forced {
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
 export interface StatusState {
+  catches?: number;
   /** Seconds left, and the full length it was put on for (fading strength, progress in the interface). */
   time: number;
   total: number;
@@ -583,6 +585,16 @@ export interface Trap {
 }
 
 export interface Projectile {
+  /** The address is fixed once, before the return warning starts. */
+  disc?: {
+    spec: MagneticReturn;
+    phase: "out" | "pause" | "locked" | "back";
+    time: number;
+    address?: Vec2;
+    mark?: Vec2;
+    markUntil?: number;
+    personal?: boolean;
+  };
   id: number;
   /** Unit that fired it (champion or companion). */
   owner: number;
@@ -858,6 +870,7 @@ export interface SlowDome {
 
 /** A stripe of fire (FirewallAbility): (x, z) its middle, (ux, uz) along it. */
 export interface Firewall {
+  touched?: number[];
   id: number;
   owner: number;
   team: Team;

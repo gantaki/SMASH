@@ -28,6 +28,8 @@ Open one in the library at `https://elevenlabs.io/app/voice-library?voiceId=<id>
 | Announcer, male | `announcer/male/` | Arena Announcer (SMASH) | `1jOAswy1sXPzp5aZywdK` | made with Voice Design, in `My Voices`: "male arena announcer, deep resonant baritone, measured and imposing, like a herald of an ancient colosseum; dry studio recording; never shouts" | `eleven_v3`; no `maxPitch` | herald, reports and never cheers |
 | Announcer, female | `announcer/female/` | Arena Announcer F (SMASH) | `2hJNEHLKNbQo9WlYXcdO` | made with Voice Design, in `My Voices`: "female arena announcer, around forty, low-medium pitch; calm, cold authority, deliberate, every word clean and clipped; dry studio recording, neutral American accent; never shouts" | `eleven_v3`; `maxPitch` 330 Hz | the same, cold and clipped |
 
+Ferro uses a local voice. FFmpeg's Flite filter renders CMU's US English `rms` voice. Rubber Band shifts its register and two frequency-shifted copies of the vowel band give it a metallic beat. Render all 39 lines and their metadata with `python tools/ferro/sound.py voice`. The ElevenLabs generator skips this pack, including with `--force`.
+
 The pack (`tts` in `packs/<championId>.ts`, `ANNOUNCER_PACKS` in `announcer.ts`) is what the tool actually uses; this
 table is kept with it: a new or changed voice is written here in the same commit.
 
