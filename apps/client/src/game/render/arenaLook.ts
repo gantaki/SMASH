@@ -94,17 +94,14 @@ export interface ArenaLook {
   ambience: Ambience;
 }
 
-/** The stage's tone in every arena unless its look says otherwise. */
-const QUIET = { saturation: 0.72, value: 0.88 };
-
 /** Warm dusk over sun-baked stone, a glow far below: the Stone Arena's light, and what the others start from. */
 const DUSK: Ambience = {
   background: 0x160e0a,
-  sun: 0xffdcb0,
-  sunIntensity: 2.5,
-  sky: 0xfff0dc,
+  sun: 0xffedc6,
+  sunIntensity: 2.8,
+  sky: 0xaecaff,
   ground: 0x3a2416,
-  skyIntensity: 1.25,
+  skyIntensity: 1.64,
   stands: [0x5a4a3e, 0x4e4036, 0x43372e, 0x392f28],
   abyssWall: ["#1b110b", "#150906", "#34100a", "#6e260c"],
   abyssFloor: ["#8a3410", "#551a08", "#260a04"],
@@ -115,28 +112,28 @@ const DUSK: Ambience = {
 
 export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
   // An overgrown garden court.
-  classic: { paving: "floor-garden", pavingMute: 0.3, pavingEdge: "#c4b6a6", pavingCentre: [-19 / 2048, -1 / 2048], rim: "fence", walls: "ivy", tone: QUIET, ambience: DUSK },
+  classic: { paving: "floor-garden", pavingMute: 0.3, pavingEdge: "#829e92", dais: ["#f5dfad", "#d8b67d", "#b88966"], pavingCentre: [-19 / 2048, -1 / 2048], rim: "fence", walls: "ivy", tone: { saturation: 0.88, value: 0.92 }, ambience: DUSK },
   // A foundry under the ground (Battlerite's Blackstone Arena by day): soot-dark stone and iron, lit by its own fire.
   forge: {
     paving: "floor-forge",
     pavingMute: 0.15,
     pavingWash: "rgba(214,200,190,.2)",
-    pavingEdge: "#c2b6b0",
-    dais: ["#bdb4ae", "#aaa19b", "#948c87"],
+    pavingEdge: "#987d84",
+    dais: ["#c7b6ac", "#b1a09a", "#9c8883"],
     rim: "forged",
     walls: "anvil",
     pillar: { stone: 0x6b6464, trim: 0x3a3432 },
     troughs: true,
     motes: "embers",
-    tone: QUIET,
+    tone: { saturation: 0.86, value: 0.94 },
     ambience: {
       ...DUSK,
       background: 0x120807,
-      sun: 0xffc9a0,
-      sunIntensity: 2.3,
-      sky: 0xffe2cc,
+      sun: 0xffd6ac,
+      sunIntensity: 2.36,
+      sky: 0xa8b9f5,
       ground: 0x3a1a10,
-      skyIntensity: 1.15,
+      skyIntensity: 1.49,
       stands: [0x4a3a36, 0x40312e, 0x362927, 0x2c2120],
       abyssWall: ["#170b08", "#190806", "#4a1408", "#a8380c"],
       abyssFloor: ["#c2500f", "#7a2208", "#2e0a04"],
@@ -146,19 +143,19 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
   frost: {
     paving: "floor-frost",
     pavingMute: 0,
-    pavingEdge: "#b9cfe2",
-    dais: ["#e6eef4", "#d6e2ec", "#bfd1df"],
+    pavingEdge: "#7082d0",
+    dais: ["#e6eef4", "#ccd9f5", "#a5b4d7"],
     rim: "frozen",
     walls: "ice",
     motes: "snow",
-    tone: QUIET,
+    tone: { saturation: 0.92, value: 0.83 },
     ambience: {
       background: 0x0a1018,
-      sun: 0xe6efff,
-      sunIntensity: 2.3,
-      sky: 0xe8f2ff,
+      sun: 0xddeeff,
+      sunIntensity: 2.1,
+      sky: 0xa9b1ff,
       ground: 0x24364a,
-      skyIntensity: 1.3,
+      skyIntensity: 1.58,
       stands: [0x46525e, 0x3c4752, 0x323c46, 0x29323b],
       abyssWall: ["#0d141c", "#0a1018", "#11304e", "#2a6a9e"],
       abyssFloor: ["#3f8fc4", "#1c4a74", "#0a1a2c"],
@@ -172,28 +169,28 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
   press: {
     paving: "floor-press",
     pavingMute: 0.15,
-    pavingEdge: "#b8aca4",
-    dais: ["#bdb4ae", "#aaa19b", "#948c87"],
+    pavingEdge: "#727c92",
+    dais: ["#dcd4be", "#bcb2af", "#938588"],
     rim: "forged",
     walls: "anvil",
     pillar: { stone: 0x6b6464, trim: 0x3a3432 },
     motes: "embers",
-    tone: QUIET,
+    tone: { saturation: 0.91, value: 0.9 },
     ambience: {
       ...DUSK,
       background: 0x100c0b,
-      sun: 0xffd6b4,
-      sunIntensity: 2.4,
-      sky: 0xffe8d6,
+      sun: 0xe5eeff,
+      sunIntensity: 2.36,
+      sky: 0x81a0de,
       ground: 0x32201a,
-      skyIntensity: 1.2,
+      skyIntensity: 1.73,
       stands: [0x4a3e3a, 0x403532, 0x362d2a, 0x2c2522],
       abyssWall: ["#140c0a", "#170a07", "#3a1409", "#86300d"],
       abyssFloor: ["#a2440f", "#6a2008", "#2a0a04"],
     },
   },
   // A street in the old quarter of a town, between two canals: lantern light at dusk. Built by its own set.
-  quay: { scene: "quay", stalls: true, cameraKeep: { side: 15, far: 7.5, near: 6 }, pavingMute: 0, pavingEdge: "#ffffff", rim: "blocks", walls: "scene", tone: QUIET, ambience: { ...DUSK, background: 0x14100e, sun: 0xffd9b0, sunIntensity: 2.4, skyIntensity: 1.3 } },
+  quay: { scene: "quay", stalls: true, cameraKeep: { side: 15, far: 7.5, near: 6 }, pavingMute: 0, pavingEdge: "#ffffff", rim: "blocks", walls: "scene", tone: { saturation: 0.81, value: 0.89 }, ambience: { ...DUSK, background: 0x14100e, sun: 0xffe3c7, sunIntensity: 2.2, sky: 0x92acff, skyIntensity: 1.65 } },
 };
 
 /** The look of the arena a match is fought in (the training range's lab stands inside it and shares it). */

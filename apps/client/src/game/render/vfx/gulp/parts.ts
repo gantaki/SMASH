@@ -136,14 +136,14 @@ void main() {
   float r = length(q) / wob; if (r > 1.0) discard;
   vec3 n = vec3(q / wob, sqrt(max(0.0, 1.0 - r * r)));
   vec3 L = normalize(vec3(vLt, 0.7)); float dif = clamp(dot(n, L) * 0.75 + 0.35, 0.0, 1.0);
-  vec3 c = mix(uShade, uBody, smoothstep(0.15, 0.95, dif));
+  vec3 c = mix(uShade, uBody, smoothstep(0.22, 0.94, dif));
   float edge = smoothstep(0.55, 1.0, r);
   c = mix(c, uRim, smoothstep(0.72, 1.0, r) * 0.75 * (1.0 - 0.45 * uTrans));
-  c = mix(c, uSpec, uTrans * smoothstep(0.7, 0.97, r) * 0.3);
+  c = mix(c, uSpec, uTrans * smoothstep(0.76, 0.98, r) * 0.38);
   c = mix(c, mix(uSpec, uRim, 0.25), specks(q, vT) * uSpeck * smoothstep(0.92, 0.45, r));
   float sp = pow(clamp(dot(reflect(-L, n), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), uGlossP);
   c = mix(c, uSpec, clamp(sp * uGlossK, 0.0, 1.0));
-  float a = vA * smoothstep(1.0, 0.86, r) * mix(0.96, mix(0.32, 0.97, edge * edge), uTrans);
+  float a = vA * (1.0 - smoothstep(0.86, 1.0, r)) * mix(0.96, mix(0.24, 0.97, edge * edge), uTrans);
   a = max(a, vA * clamp(sp * uGlossK, 0.0, 0.97));
   gl_FragColor = vec4(c, a);
 ${END}`;

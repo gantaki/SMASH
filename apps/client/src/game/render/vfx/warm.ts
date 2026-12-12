@@ -23,6 +23,9 @@ import { FireShots } from "./FireShots.ts";
 import { Firewall } from "./Firewall.ts";
 import { EnergyPillar } from "./EnergyPillar.ts";
 import { FlameShield } from "./FlameShield.ts";
+import { contact } from "./CombatLight.ts";
+import { ARENA_LOOKS } from "../arenaLook.ts";
+import { impactSurface, slamBurst, wake } from "./impacts.ts";
 import { groundCrack } from "./groundCrack.ts";
 import { imagesLoaded } from "./imageLoads.ts";
 import { compileInSlices, type SliceOptions } from "../programs.ts";
@@ -63,6 +66,12 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
       console.warn("[vfx warm-up]", e);
     }
   };
+  quiet(() => {
+    slamBurst(kit, 0, 0, 1, 0, impactSurface(ARENA_LOOKS.press, "rim"), true);
+    wake(kit, 0, 0, 0);
+    kit.swing(0, 0, 0, 3, 0.8, HEX, 0.55);
+    contact(kit, 0, 0, 0, 1, new THREE.Color(HEX), true);
+  });
   // Pyra's.
   quiet(() => new BlinkTrail(kit).play(0, 0, 4, 0, COL));
   quiet(() => {
@@ -157,7 +166,7 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
   });
   // A raised wall (World.ts) is a plain mesh of his stone, not instanced: its own program variant. Chips plain too.
   quiet(() => extra.push(new THREE.Mesh(stoneBox(1, 1, 1), stoneMaterial(0xffffff, HEX, 0.3)), new THREE.Mesh(stoneBox(1, 1, 1), chipMaterial())));
-  // The plain flashes and rings every effect falls back on (Fx's transients, Kit.wave and decals): basic materials
+  // The plain flashes and rings every effect falls back on (Fx's transients and decals): basic materials
   // with and without fog (additive ones have none), with and without a map.
   quiet(() => {
     for (const m of [basic(0xffffff, 0.5), basic(0xffffff, 0.5, true), basic(0xffffff), flatMat(0xffffff), flatMat(0xffffff, { additive: true, map: tex().glow })]) extra.push(new THREE.Mesh(G.circle, m));

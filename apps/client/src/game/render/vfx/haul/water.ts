@@ -55,8 +55,8 @@ void main() {
   if (r > 1.0) discard;
   vec3 c = mix(uBody, uRim, smoothstep(0.5, 0.68, r));
   // A glint up and to the left, where the arena's light comes from.
-  c = mix(c, uGlint, smoothstep(0.32, 0.12, length(vUv - vec2(-0.3, 0.32))));
-  gl_FragColor = vec4(c, 0.95 * smoothstep(1.0, 0.85, r));
+  c = mix(c, uGlint, 1.0 - smoothstep(0.12, 0.38, length(vUv - vec2(-0.3, 0.32))));
+  gl_FragColor = vec4(c, 0.95 * (1.0 - smoothstep(0.85, 1.0, r)));
   #include <colorspace_fragment>
 }`;
 
@@ -82,7 +82,7 @@ void main() {
   float a0 = atan(vUv.y, vUv.x);
   float e = 0.62 + 0.3 * (noise(vec3(cos(a0) * 1.6, sin(a0) * 1.6, vSeed)) - 0.5) * 2.0;
   float r = length(vUv) / e;
-  float spot = smoothstep(1.0, 0.86, r);
+  float spot = 1.0 - smoothstep(0.86, 1.0, r);
   if (spot < 0.01) discard;
   float rim = smoothstep(0.62, 0.86, r) * (1.0 - vAge) * (1.0 - vAge);
   vec3 c = mix(uWet, uSheen, rim * 0.8);
@@ -385,9 +385,10 @@ void main() {
   float arm = 0.5 + 0.5 * sin(s);
   float n = noise(vec3(cos(s / 3.0) * 2.2, sin(s / 3.0) * 2.2, r * 5.0 + uSeed));
   float foam = smoothstep(0.62, 0.92, arm * 0.7 + n * 0.45) * smoothstep(0.1, 0.32, r) * smoothstep(edge, edge * 0.6, r);
-  float rim = exp(-pow((r - edge * 0.9) * 11.0, 2.0)) * (0.45 + 0.6 * noise(vec3(dir * 3.0, uSeed + uTime * 0.3)));
+  float lip = (r - edge * 0.9) * 13.0;
+  float rim = exp(-lip * lip) * (0.45 + 0.6 * noise(vec3(dir * 3.0, uSeed + uTime * 0.3)));
   float eye = 1.0 - smoothstep(0.06, 0.3, r);
-  vec3 col = mix(uDeep, uEye, eye * 0.8);
+  vec3 col = mix(uDeep, uEye, eye * 0.92);
   float al = 0.42 + 0.3 * eye;
   float f = clamp(foam * 0.9 + rim, 0.0, 1.0);
   col = mix(col, uSheen, f);

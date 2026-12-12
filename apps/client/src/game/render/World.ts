@@ -126,6 +126,8 @@ const EMBER_A = rgb("#ffcf7a");
 const EMBER_B = rgb("#c8320a");
 const SNOW_A = rgb("#ffffff");
 const SNOW_B = rgb("#cfe6f7");
+const FROST_MIST = rgb("#16233c");
+const CLEAR = rgb("#000000");
 /** Taller than a champion: what stands behind it cannot be seen (fog of war). */
 const CONCRETE_HEIGHT = 3;
 /** Seconds a raised wall takes to come up out of the floor. */
@@ -225,6 +227,8 @@ export class World {
   /** The arena's outline (ART_STYLE §8). */
   private readonly ink = keep(inkMaterial(ENV_INK));
   private awningTex: THREE.Texture | null = null;
+  /** Leave room for combat effects on lower-powered devices. */
+  economy = false;
   /** How this arena dresses what stands in it (arenaLook.ts). */
   private readonly look: ArenaLook;
   /** Fire in this arena's braziers, hot to cool. */
@@ -664,13 +668,14 @@ export class World {
   /** The look's motes: embers rising off a foundry's floor, snow coming down on a frozen one. */
   private drift(dt: number): void {
     const motes = this.look.motes;
-    if (!motes) return;
+    if (!motes || this.economy || this.particles.crowded) return;
     const n = Math.floor(MOTE_RATE[motes] * dt + Math.random());
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU;
       const r = Math.sqrt(Math.random()) * (this.reach + 3);
       const x = Math.sin(a) * r;
       const z = Math.cos(a) * r;
+      if (r > this.voidR - VOID_HIDE) continue;
       if (motes === "embers") this.particles.emit(x, rand(0.1, 0.6), z, { spd: 0.25, vy: rand(0.7, 1.5), col: EMBER_A, col2: EMBER_B, life: rand(1.6, 2.8), size: rand(0.1, 0.18), drag: 0.15 });
       else this.particles.emit(x, rand(5, 9), z, { spd: 0.5, vy: -rand(1.6, 2.6), col: SNOW_A, col2: SNOW_B, life: rand(2.4, 3.4), size: rand(0.1, 0.2), drag: 0.05 });
     }
@@ -766,19 +771,29 @@ export class World {
   update(state: MatchState, time: number, dt: number, pos: (o: { id: number; x: number; z: number }) => { x: number; z: number }): void {
     this.floor.update(state, time);
     this.lab.update(state, time, dt);
-    this.press?.update(state);
+    this.press?.update(state, this.particles);
     this.clock.update(state, time, dt);
     this.drift(dt);
     const standing = new Set(state.obstacles.filter((o) => o.alive).map((o) => o.id));
     for (const f of this.fires) {
       if (f.obstacle !== undefined && !standing.has(f.obstacle)) continue;
       if (Math.hypot(f.x, f.z) > this.voidR - VOID_HIDE) continue;
-      const n = Math.floor(f.rate * dt + Math.random());
+      const n = Math.floor(f.rate * (this.particles.crowded ? 0.3 : 1) * dt + Math.random());
       if (n) this.particles.emit(f.x, f.y, f.z, { n, spd: 0.6, vy: 2.2, col: this.fireA, col2: this.fireB, life: 0.7, size: f.size, jit: 0.5, drag: 0.5 });
     }
     const present = new Set<number>();
     for (const o of state.obstacles) {
       present.add(o.id);
+      // A few low wisps by the frozen walls. Very dim additive points leave the floor visible.
+      if (!this.economy && this.look.walls === "ice" && o.kind === "concrete" && o.alive && !this.particles.crowded && dt > 0 && Math.random() < 3 * dt) {
+        const along = rand(-o.halfWidth, o.halfWidth);
+        const side = Math.random() < 0.5 ? -0.68 : 0.68;
+        const x = o.x + along * Math.cos(o.rot) - side * Math.sin(o.rot);
+        const z = o.z + along * Math.sin(o.rot) + side * Math.cos(o.rot);
+        if (Math.hypot(x, z) < this.voidR - VOID_HIDE) {
+          this.particles.emit(x, 0.18, z, { spd: 0.22, vy: 0.17, col: FROST_MIST, col2: CLEAR, size: 0.45, size1: 2.2, life: 1.6 });
+        }
+      }
       // A wall raised since the last frame gets its model now.
       const v = this.obstacles.get(o.id) ?? this.addObstacle(o);
       // How much health is left, for what has any (crates, wooden barriers, raised walls); stone and concrete never wear.

@@ -1,5 +1,5 @@
 // Running water, drawn as cheaply as it can be and still run: one opaque mesh in one draw call, lit by nothing, with
-// no reflection, no refraction, no transparency and no second pass. Everything that would cost per pixel is baked into
+// painted lantern reflections, no refraction, no transparency and no second pass. Everything that would cost per pixel is baked into
 // the vertices when the mesh is built (which way the water runs there, and how far it is to the bank); the shader
 // reads one small drawing of ripples twice, sliding it downstream at two speeds, and puts a line of foam along the
 // bank. Per frame it takes one number: the time.
@@ -18,6 +18,8 @@ export interface WaterSpec {
   /** Whether a point is water, and the velocity it runs at there (m/s; anything where it is not water). */
   wet(x: number, z: number): boolean;
   flow(x: number, z: number): { x: number; z: number };
+  /** Lantern positions on the banks, used once to bake the light on the water. */
+  lamps: readonly { x: number; z: number }[];
   colors: { deep: number; shallow: number; ripple: number; foam: number };
 }
 
@@ -40,9 +42,11 @@ const SHORE_RAYS = 12;
 const vertex = /* glsl */ `
 attribute vec2 aFlow;
 attribute float aShore;
+attribute float aLamp;
 varying vec2 vAlong;
 varying float vSpeed;
 varying float vShore;
+varying float vLamp;
 #include <fog_pars_vertex>
 void main() {
   // The ripples lie along the current: u runs downstream, v across it.
@@ -51,6 +55,7 @@ void main() {
   vAlong = vec2(dot(position.xz, dir), dot(position.xz, vec2(-dir.y, dir.x)));
   vSpeed = speed;
   vShore = aShore;
+  vLamp = aLamp;
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -66,6 +71,7 @@ uniform vec3 uFoam;
 varying vec2 vAlong;
 varying float vSpeed;
 varying float vShore;
+varying float vLamp;
 #include <fog_pars_fragment>
 void main() {
   float run = vSpeed * uTime;
@@ -75,6 +81,8 @@ void main() {
   // Flat tones with hard edges, as the rest of the arena is drawn: deep water, paler shallows, ink-white ripples.
   vec3 color = mix(uShallow, uDeep, step(0.34, vShore + (far - 0.2) * 0.3));
   color = mix(color, uRipple, step(0.5, near) * 0.7 + step(0.5, far) * 0.3 * (1.0 - step(0.5, near)));
+  // Break the warm reflection on the same crests as the running water.
+  color = mix(color, vec3(1.0, 0.47, 0.12), vLamp * (0.12 + 0.74 * smoothstep(0.28, 0.68, near + far * 0.28)));
   // Foam along the bank, its edge broken by the ripples running past.
   color = mix(color, uFoam, step(vShore + (near - 0.3) * 0.12, 0.13));
   gl_FragColor = vec4(color, 1.0);
@@ -99,6 +107,7 @@ export class Water {
     const position: number[] = [];
     const flow: number[] = [];
     const shore: number[] = [];
+    const lamp: number[] = [];
     const indices: number[] = [];
     const vertexOf = (i: number, j: number): number => {
       const key = corner(i, j);
@@ -115,6 +124,13 @@ export class Water {
         f = spec.flow(p.x + Math.cos(a) * CELL * 1.5, p.z + Math.sin(a) * CELL * 1.5);
       }
       flow.push(f.x, f.z);
+      let light = 0;
+      for (const l of spec.lamps) {
+        const dx = (p.x - l.x) / 1.7;
+        const dz = (p.z - l.z) / 5;
+        light = Math.max(light, 1 - dx * dx - dz * dz);
+      }
+      lamp.push(light * light);
       shore.push(wetCorner[key] ? this.shore(spec, p.x, p.z) : 0);
       return v;
     };
@@ -132,6 +148,7 @@ export class Water {
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
     geometry.setAttribute("aFlow", new THREE.Float32BufferAttribute(flow, 2));
     geometry.setAttribute("aShore", new THREE.Float32BufferAttribute(shore, 1));
+    geometry.setAttribute("aLamp", new THREE.Float32BufferAttribute(lamp, 1));
     geometry.setIndex(indices);
     const ripples = arenaTexture("ripples", THREE.MirroredRepeatWrapping);
     // A mask, not a colour: read as drawn.

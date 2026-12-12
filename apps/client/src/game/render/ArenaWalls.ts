@@ -48,6 +48,8 @@ export function buildAnvilWall(g: THREE.Group, width: number, depth: number, hei
   // The footing is riveted iron (its drawing tinted to the iron's tone), laid in meters like the stone over it.
   const iron = toon(underDrawing(IRON, IRON_PLATE_MEAN), arenaTexture("iron-plate", THREE.RepeatWrapping));
   const stone = toon(0xffffff, arenaTexture("basalt", THREE.RepeatWrapping));
+  stone.emissive.set(0xff6810);
+  stone.emissiveIntensity = 0.07;
   solid(g, masonryBox(width + 0.34, 0.3, depth + 0.34), iron, 0.15);
   solid(g, masonryBox(width, height, depth), stone, height / 2);
   solid(g, masonryBox(width + 0.24, 0.18, depth + 0.26, STEEL_TILE), toon(0xffffff, arenaTexture("steel", THREE.RepeatWrapping)), height + 0.09);
@@ -79,7 +81,7 @@ export function buildAnvilWall(g: THREE.Group, width: number, depth: number, hei
 const SNOW_TILE = 1.6;
 const ICICLE = 0xdff4ff;
 /** Ice takes a little light of its own, so a wall of it does not go grey in the shade. */
-const ICE_GLOW = 0x2f6fa8;
+const ICE_GLOW = 0x418fff;
 const ICICLE_STEP = 0.42;
 
 /** Builds an ice wall into `g` and returns the material of its ice. `seed` decides how its snow lies. */
@@ -88,7 +90,7 @@ export function buildIceWall(g: THREE.Group, width: number, depth: number, heigh
   const snow = toon(0xffffff, arenaTexture("snow", THREE.RepeatWrapping));
   const ice = toon(0xffffff, arenaTexture("ice-wall", THREE.RepeatWrapping));
   ice.emissive.set(ICE_GLOW);
-  ice.emissiveIntensity = 0.22;
+  ice.emissiveIntensity = 0.38;
   // A bank of snow blown against its foot.
   solid(g, masonryBox(width + 0.5, 0.2, depth + 0.7, SNOW_TILE), snow, 0.1);
   solid(g, masonryBox(width, height, depth), ice, height / 2);

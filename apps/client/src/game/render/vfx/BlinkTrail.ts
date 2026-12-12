@@ -17,7 +17,7 @@ const HEIGHT = 1.0;
 const AMP = 0.55;
 const TWIST = 1.25;
 /** Three ribbons, a little different in width, so the braid does not look stamped. */
-const WIDTHS = [0.66, 0.56, 0.48];
+const STRANDS = [{ width: 0.66, gain: 1.04 }, { width: 0.52, gain: 0.81 }, { width: 0.42, gain: 0.68 }];
 /** The heads fade in over this many metres instead of ending in a hard edge. */
 const HEAD_SOFT = 0.6;
 /** Embers shed along the path, per metre of jump. */
@@ -35,9 +35,9 @@ export class BlinkTrail {
     if (span < 0.05) return;
     dir.divideScalar(span);
     const head = new THREE.Vector3();
-    WIDTHS.forEach((width, i) => {
-      const r = ribbon(col, width, 0.45, 0.95, HEAD_SOFT);
-      helixRibbon(r, from, span, AMP, (i / WIDTHS.length) * TAU, TWIST);
+    STRANDS.forEach(({ width, gain }, i) => {
+      const r = ribbon(col, width, 0.45, gain, HEAD_SOFT);
+      helixRibbon(r, from, span, AMP, (i / STRANDS.length) * TAU, TWIST);
       kit.fade(r, [r.material], TRAVEL + FOLLOW, (k) => {
         const t = k * (TRAVEL + FOLLOW);
         const reach = span * Math.min(1, t / TRAVEL);

@@ -20,6 +20,19 @@ describe("StaticSet", () => {
     expect(triangles((group.children[1] as THREE.Mesh).geometry)).toBe(30 * 4);
   });
 
+  it("preserves the painted top and sides of a welded part unless an explicit tint replaces them", () => {
+    const mat = new THREE.MeshToonMaterial({ vertexColors: true });
+    const quad = new THREE.PlaneGeometry();
+    quad.setAttribute("color", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 0.25, 0, 0, 0.25, 0], 3));
+    const set = new StaticSet().add(mat, quad).add(mat, quad, undefined, { color: 0xff0000 });
+    const mesh = set.build().children[0] as THREE.Mesh;
+    const colors = mesh.geometry.getAttribute("color");
+    expect(colors.getY(0)).toBe(1);
+    expect(colors.getY(1)).toBe(0.25);
+    expect(colors.getX(6)).toBe(1);
+    expect(colors.getY(6)).toBe(0);
+  });
+
   it("puts each part where it was placed and paints it its own colour", () => {
     const paint = new THREE.MeshBasicMaterial({ vertexColors: true });
     const group = new StaticSet().place(paint, wallQuad(2, 1), { x: 10, y: 3 }, { color: 0xff0000 }).place(paint, wallQuad(2, 1), { x: -10 }, { color: 0x0000ff }).build();

@@ -300,7 +300,7 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   (`LEAF_SIDE`, `LEAF_TOP` in `render/Hedge.ts`), and stand in stone planters, never on the bare paving.
 - **The stage is toned down under the champions.** Whatever the drawings and colours, everything the arena is built
   of (floor, walls, rim, scenery, a scene's houses) is laid down a little greyer and a little darker than drawn: the
-  look's `tone` (`render/arenaLook.ts`; by default 72% of its colour and 88% of its light), applied in the stage's
+  look's `tone` (each arena sets its own saturation and value in `render/arenaLook.ts`), applied in the stage's
   toon material (`toon()` in `render/toon.ts`). What is read against the arena keeps its colour: the champions and
   their companions, effects, the orb, the powder barrels and bumpers, the training stake (`toon(…, stage = false)`).
 - **Lit tops are the lightest face.** From the game camera most of what shows is tops: a wall's cap is its light
@@ -313,6 +313,10 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   or more saturated than a champion. A rift's crack is the darkest mark on the floor either way, and a rift's warning is sparks out of the crack, not a shape laid on the floor: where it burns is shown by the iron frame it runs in. A dark floor (the
   Forge's slate) is lifted with a wash when it is laid (`pavingWash`): champions and their shadows are read against
   the floor, so it stays a middle value in every arena, and the dais is its lightest part.
+- **Light stays local.** `paintFootprints` bakes contact shadows and the warm or icy spill of permanent cover
+  into the paving before painting channels, surfaces and objectives. Keep destructible and moving objects out
+  of it. The Quay weights lantern reflections at the water vertices and breaks them up with its two ripple samples.
+  The garden's ivy, leaf fall and cloud shade share one vertex animation clock, held still for reduced motion.
 - **The edge reads.** The wall is darker than the paving, so the edge of the arena is clear at a glance (on ice it
   is the other way round: a wall under snow, lighter than the floor, with the dark of its stone and the chasm behind
   it). A fence keeps that: its plinth is the dark band, the piers and their lit caps mark the line, and the iron is seen through.
@@ -328,3 +332,5 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
 3. Six icons: four plain ones on the palette's background, the companion's portrait, the ultimate on its sunburst. Laid out in a row at 52 px, every silhouette is different and the ultimate is the loudest.
 4. Model colours in `Units.ts` and the signature `color` in content match the palette.
 5. Files registered in `apps/client/src/ui/art.ts`; looked at in the menu and in the HUD.
+6. Set the colour, number of rays, speed and lift in `render/vfx/CombatLight.ts`. Check the hit, EX release
+   and death against pale paving. Keep the blue shield ripple and green healing lights consistent across heroes.

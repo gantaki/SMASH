@@ -55,10 +55,6 @@ interface Transient {
   t: number;
   dur: number;
   opacity: number;
-  s0: number;
-  s1: number;
-  /** Ease-out growth (shockwaves) or none (decals). */
-  grow: boolean;
 }
 
 interface ProjectileView {
@@ -445,24 +441,22 @@ export class Fx {
 
   // ---------- transient effects ----------
 
-  private transient(mesh: Transient["mesh"], dur: number, s0: number, s1: number, grow: boolean, scaleY = false): void {
-    mesh.scale.set(s0, scaleY ? s0 : 1, s0);
+  private transient(mesh: Transient["mesh"], dur: number): void {
     this.group.add(mesh);
-    this.transients.push({ mesh, t: 0, dur, opacity: mesh.material.opacity, s0, s1, grow });
+    this.transients.push({ mesh, t: 0, dur, opacity: mesh.material.opacity });
   }
 
   /** Expanding ring. */
   wave(x: number, z: number, r: number, color: THREE.ColorRepresentation, dur = 0.35, thick = false): void {
-    const m = new THREE.Mesh(thick ? G.band : G.ring, basic(color, 0.85, true));
-    m.position.set(x, 0.07, z);
-    this.transient(m, dur, r * 0.3, r, true);
+    this.kit.wave(x, z, r * 0.3, r, dur, color, 0.85, thick, 0.07);
   }
 
   /** Filled circle that flashes and fades: shows exactly what area was hit. */
   disc(x: number, z: number, r: number, color: THREE.ColorRepresentation, dur = 0.3, opacity = 0.5): void {
     const m = new THREE.Mesh(G.circle, basic(color, opacity, true));
     m.position.set(x, 0.06, z);
-    this.transient(m, dur, r, r, false);
+    m.scale.set(r, 1, r);
+    this.transient(m, dur);
   }
 
   /** A rectangle that flashes and fades: `width` across, `length` along `face` from (x, z). */
@@ -471,8 +465,7 @@ export class Fx {
     m.position.set(x, 0.06, z);
     m.rotation.y = face;
     m.scale.set(width, 1, length);
-    this.group.add(m);
-    this.transients.push({ mesh: m, t: 0, dur, opacity, s0: 1, s1: 1, grow: false });
+    this.transient(m, dur);
   }
 
   /** A thin thread in the air between two points that fades: a line reeling somebody in. */
@@ -480,8 +473,8 @@ export class Fx {
     const m = new THREE.Mesh(G.line, basic(color, 0.9, true));
     m.position.set(x0, 1.15, z0);
     m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
-    this.transient(m, dur, 1, 1, false);
     m.scale.set(0.07, 1, Math.max(0.01, Math.hypot(x1 - x0, z1 - z0)));
+    this.transient(m, dur);
   }
 
   /** Dark burn mark left on the floor. */
@@ -489,20 +482,13 @@ export class Fx {
     const m = new THREE.Mesh(G.circle, basic(0x180b05, 0.4));
     m.position.set(x, 0.021, z);
     m.renderOrder = -1;
-    this.transient(m, dur, r, r, false);
+    m.scale.set(r, 1, r);
+    this.transient(m, dur);
   }
 
   /** Melee arc flash. */
   cone(x: number, z: number, face: number, range: number, half: number, color: THREE.ColorRepresentation, opacity = 0.55): void {
-    const m = new THREE.Mesh(sector(half), basic(color, opacity, true));
-    m.position.set(x, 0.065, z);
-    m.rotation.y = face;
-    this.transient(m, 0.22, range * 0.6, range, true);
-    // A second, slower outline so the swing's reach lingers for a moment.
-    const edge = new THREE.Mesh(sector(half), basic(color, 0.16, true));
-    edge.position.set(x, 0.06, z);
-    edge.rotation.y = face;
-    this.transient(edge, 0.34, range, range, false);
+    this.kit.swing(x, z, face, range, half, color, opacity);
   }
 
   /** Explosion: debris, hot core, shockwave, area flash. */
@@ -564,11 +550,11 @@ export class Fx {
       const r = p.visual.size;
       const head = new THREE.Mesh(G.sphere, basic(p.visual.core));
       head.scale.set(r * 1.5, r * 1.5, r * 2.6);
-      const glow = new THREE.Mesh(QUILL.cone, basic(p.visual.glow, 0.55, true));
-      glow.scale.set(r * 2.2, r * 2.2, len);
+      const glow = new THREE.Mesh(QUILL.cone, basic(p.visual.glow, 0.38, true));
+      glow.scale.set(r * 2.35, r * 2.35, len);
       glow.rotation.y = Math.PI;
       const streak = new THREE.Mesh(QUILL.cone, basic(p.visual.core, 0.9, true));
-      streak.scale.set(r * 0.9, r * 0.9, len * 0.7);
+      streak.scale.set(r * 0.7, r * 0.7, len * 0.81);
       streak.rotation.y = Math.PI;
       group.add(glow, streak, head);
     } else if (core) group.add(core.group);
@@ -1191,10 +1177,6 @@ export class Fx {
       f.t += dt;
       const k = Math.min(1, f.t / f.dur);
       f.mesh.material.opacity = f.opacity * (1 - k * k);
-      if (f.grow) {
-        const s = f.s0 + (f.s1 - f.s0) * Math.sqrt(k);
-        f.mesh.scale.set(s, 1, s);
-      }
       if (k >= 1) {
         discard(this.group, f.mesh);
         this.transients.splice(i, 1);
