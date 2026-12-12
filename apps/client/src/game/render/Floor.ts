@@ -370,6 +370,73 @@ const TROUGH_STYLE: "plate" | "kerbs" = "plate";
 /** The dark channel down the middle, where the crack opens (meters wide). */
 const TROUGH_CHANNEL = 0.44;
 
+/** Small folded leaves, one draw for the entire garden. Their fall uses the ivy clock in toon.ts. */
+function gardenLeaves(state: MatchState): THREE.InstancedMesh {
+  const hedges = arenaOf(state).obstacles.filter((o) => o.kind === "hedge");
+  const leaf = new THREE.BufferGeometry();
+  leaf.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, -0.16, -0.09, 0, 0, 0, 0.045, 0, 0.09, 0, 0, 0, 0, 0.12], 3));
+  leaf.setIndex([0, 1, 2, 0, 2, 3, 1, 4, 2, 2, 4, 3]);
+  leaf.computeVertexNormals();
+  const material = toon(0xffffff, null, "thing", true, "leaves");
+  const leaves = new THREE.InstancedMesh(leaf, material, hedges.length * 8);
+  const m = new THREE.Matrix4();
+  const color = new THREE.Color();
+  let i = 0;
+  for (const h of hedges) {
+    const a = (h.rotDeg * Math.PI) / 180;
+    for (let j = 0; j < 8; j++, i++) {
+      const u = (2 * hash(i + 12) - 1) * h.halfWidth;
+      const v = (j % 2 ? -1 : 1) * (h.halfDepth + 0.36 + hash(i + 26) * 0.95);
+      m.makeRotationY(hash(i + 8) * TAU);
+      m.setPosition(h.x + u * Math.cos(a) - v * Math.sin(a), 0.018, h.z + u * Math.sin(a) + v * Math.cos(a));
+      leaves.setMatrixAt(i, m);
+      leaves.setColorAt(i, color.setHex(i % 3 ? 0x79984c : 0xd49940));
+    }
+  }
+  return leaves;
+}
+
+/** Paint only permanent footprints, in the same coordinates as the paving. This runs on layout changes,
+ * before the channels and surface markings, so dormant rifts stay dark. The Quay has its own ground. */
+function paintFootprints(g: CanvasRenderingContext2D, state: MatchState, look: ArenaLook, k: number, m: number): void {
+  if (layoutIdOf(state) === "lab" || layoutIdOf(state) === "test") return;
+  const hot = look.walls === "anvil";
+  const frozen = look.walls === "ice";
+  for (const o of arenaOf(state).obstacles) {
+    if (o.kind !== "stone" && o.kind !== "concrete" && o.kind !== "hedge") continue;
+    const pillar = o.kind === "stone";
+    const w = pillar ? o.radius : o.halfWidth;
+    const d = pillar ? o.radius : o.halfDepth;
+    g.save();
+    g.translate(m + k * o.x, m - k * o.z);
+    if (!pillar) g.rotate((-o.rotDeg * Math.PI) / 180);
+    g.scale(k, k);
+    if (hot || frozen) {
+      g.save();
+      const reach = pillar ? 2.65 : 1.45;
+      g.scale(w + reach, d + reach);
+      g.globalCompositeOperation = "screen";
+      const light = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      light.addColorStop(0, hot ? "#ff9828" : "#75c8ffbb");
+      light.addColorStop(0.32, hot ? "#ff6d05d8" : "#699dff88");
+      light.addColorStop(0.65, hot ? "#ff4b055d" : "#597eff33");
+      light.addColorStop(1, hot ? "#ff2e0000" : "#597eff00");
+      g.fillStyle = light;
+      g.fillRect(-1, -1, 2, 2);
+      g.restore();
+    }
+    // The tight shadow at the foot anchors even the side facing the sun.
+    g.fillStyle = "#1c102417";
+    for (const out of [0.36, 0.21, 0.12]) {
+      g.beginPath();
+      if (pillar) g.arc(0, 0, w + out, 0, TAU);
+      else g.roundRect(-w - out, -d - out, 2 * (w + out), 2 * (d + out), out);
+      g.fill();
+    }
+    g.restore();
+  }
+}
+
 /**
  * The troughs a look's rifts run in: iron along each one, with a paler worn lip and a row of rivets down both sides.
  * The crack and its fire are drawn over it (Hazards.ts); this is the floor round them, so a rift at rest reads as a
@@ -736,11 +803,12 @@ export class Floor implements Ground {
     this.texture.anisotropy = 8;
     // Cel-shaded, the picture laid over the top, vertex colours darkening the cut faces.
     // The ground: sudden death's void does not cut it, its floor lies over it (ZoneFloor.ts).
-    const material = toon(0xffffff, this.texture, "ground");
+    const material = toon(0xffffff, this.texture, "ground", true, look.walls === "ivy" ? "clouds" : undefined);
     material.vertexColors = true;
     const mesh = new THREE.Mesh(toGeometry(b), material);
     mesh.receiveShadow = true;
     this.group.add(mesh);
+    if (look.walls === "ivy") this.group.add(gardenLeaves(state));
 
     const dummy = new THREE.Object3D();
     if (look.rim === "fence" && shape.kind === "circle") this.group.add(buildFence(shape.radius, look.walls === "ivy"));
@@ -917,6 +985,7 @@ export class Floor implements Ground {
     if (this.paving?.complete && this.paving.naturalWidth > 0) paintPaving(g, TEXTURE_SIZE, this.paving, this.look);
     else if (base === "ice") paintIceSheet(g, TEXTURE_SIZE);
     else paintBase(g, TEXTURE_SIZE, this.reach);
+    paintFootprints(g, state, this.look, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2);
     if (this.look.troughs) paintTroughs(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2);
     paintSurfaces(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, base, this.snow);
     paintDais(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, this.look.dais);

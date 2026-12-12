@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { Particles } from "./Particles.ts";
+import { Kit } from "./vfx/kit.ts";
+import { ARENA_LOOKS } from "./arenaLook.ts";
+import { impactSurface, slamBurst } from "./vfx/impacts.ts";
+
+const white: [number, number, number] = [1, 1, 1];
+
+describe("particle pool", () => {
+  it("moves survivors into holes and uploads the live prefix even after several updates without a draw", () => {
+    const p = new Particles();
+    const geo = p.points.geometry;
+    expect(geo.drawRange.count).toBe(0);
+    p.emit(0, 2, 0, { n: 3, life: 0.01, col: white });
+    p.emit(7, 2, 0, { n: 2, life: 2, col: white });
+    p.update(0);
+    expect(geo.drawRange.count).toBe(5);
+    p.update(0.1);
+    expect(geo.drawRange.count).toBe(2);
+    for (const a of Object.values(geo.attributes)) {
+      expect((a as THREE.BufferAttribute).updateRanges).toEqual([{ start: 0, count: 2 * a.itemSize }]);
+    }
+    expect(geo.getAttribute("position").getX(0)).toBe(7);
+    expect(geo.getAttribute("position").getX(1)).toBe(7);
+    p.update(3);
+    expect(geo.drawRange.count).toBe(0);
+    p.dispose();
+  });
+
+  it("keeps new hits when full and starts a fresh round with no stale particles", () => {
+    const p = new Particles();
+    const geo = p.points.geometry;
+    const capacity = geo.getAttribute("position").count;
+    p.emit(0, 1, 0, { n: capacity, col: white });
+    p.emit(9, 1, 0, { col: white });
+    p.update(0);
+    expect(p.crowded).toBe(true);
+    expect(geo.drawRange.count).toBe(capacity);
+    expect(geo.getAttribute("position").getX(0)).toBe(9);
+    p.clear();
+    expect(p.crowded).toBe(false);
+    expect(geo.drawRange.count).toBe(0);
+    p.emit(3, 1, 0, { col: white });
+    p.update(0);
+    expect(geo.drawRange.count).toBe(1);
+    expect(geo.getAttribute("position").getX(0)).toBe(3);
+    p.dispose();
+  });
+
+  it("spends the same 30 points on a directional slam with flashes suppressed", () => {
+    const p = new Particles();
+    const kit = new Kit(p);
+    const iron = impactSurface(ARENA_LOOKS.press, "concrete");
+    expect(iron).toBe(impactSurface(ARENA_LOOKS.forge, "rim"));
+    expect(iron).not.toBe(impactSurface(ARENA_LOOKS.frost, "concrete"));
+    expect(impactSurface(ARENA_LOOKS.frost, "wall")).toBe(impactSurface(ARENA_LOOKS.classic, "stone"));
+    slamBurst(kit, 0, 0, -1, 0, iron, false);
+    p.update(0.1);
+    expect(kit.group.children).toHaveLength(0);
+    expect(p.points.geometry.drawRange.count).toBe(30);
+    const pos = p.points.geometry.getAttribute("position");
+    for (let i = 0; i < 30; i++) expect(pos.getX(i)).toBeLessThan(0);
+    p.dispose();
+  });
+});

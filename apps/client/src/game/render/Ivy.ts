@@ -16,7 +16,7 @@ const CURTAIN_DROP = 2.1;
 const DRAPE_WIDTH = 1.5;
 const CLUMP_SIZE = 1.7;
 /** Ivy is a shade quieter than its drawing, so a champion in green still stands out against it (ART_STYLE §8). */
-const IVY_TINT = 0xd8d2c0;
+const IVY_TINT = 0x96d0aa;
 
 const materials = new Map<string, THREE.MeshToonMaterial>();
 
@@ -25,7 +25,7 @@ function ivyMaterial(id: ArenaArtId, wrap: THREE.Wrapping = THREE.ClampToEdgeWra
   const key = `${id}:${wrap}`;
   let m = materials.get(key);
   if (!m) {
-    m = keep(toon(IVY_TINT, arenaTexture(id, wrap)));
+    m = keep(toon(IVY_TINT, arenaTexture(id, wrap), "thing", true, id === "ivy-clump" ? undefined : "ivy"));
     m.alphaTest = CUTOUT;
     m.side = THREE.DoubleSide;
     materials.set(key, m);

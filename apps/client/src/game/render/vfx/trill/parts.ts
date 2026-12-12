@@ -153,7 +153,7 @@ ${VARY}
 void main() {
   vec2 q = (vUv - 0.5) * 2.0; float r = length(q);
   float d = (r - 0.86) / max(vE, 0.01); float un = 0.65 + 0.35 * noise(vec3(q * 2.6, vE * 40.0));
-  float line = (exp(-d * d) * 0.5 + exp(-d * d / 9.0) * 0.3 + exp(-d * d / 36.0) * 0.12) * un; float fill = smoothstep(0.86, 0.2, r) * 0.03;
+  float line = (exp(-d * d) * 0.67 + exp(-d * d / 9.0) * 0.24 + exp(-d * d / 36.0) * 0.08) * un; float fill = (1.0 - smoothstep(0.2, 0.86, r)) * 0.03;
   float v = (line + fill) * vA;
   if (uSolid > 0.5) gl_FragColor = vec4(mix(uMid, uYel, line), clamp(line * vA * uGain * 1.3, 0.0, 1.0));
   else gl_FragColor = vec4(palCol(v * 1.2 + vT * 0.4) * v * uGain, 1.0);
@@ -179,7 +179,7 @@ ${VARY}
 void main() {
   vec4 tx = texture2D(uMap, ${CELL}); float a = tx.a * vA; if (a < 0.01) discard;
   float L = dot(tx.rgb, vec3(0.3, 0.59, 0.11));
-  vec3 re = mix(uDark, uEdge, smoothstep(0.0, 0.22, L)); re = mix(re, uMid, smoothstep(0.2, 0.5, L)); re = mix(re, uCore, smoothstep(0.6, 0.95, L));
+  vec3 re = mix(uDark, uEdge, smoothstep(0.0, 0.22, L)); re = mix(re, uMid, smoothstep(0.2, 0.5, L)); re = mix(re, uCore, smoothstep(0.72, 0.98, L));
   gl_FragColor = vec4(mix(mix(tx.rgb, re, uRemap), uCore, vT), a);
 ${END}`;
 /** The glow behind a note (its blurred shape); uSolid: a soft halo of a status's colour in normal blend. */

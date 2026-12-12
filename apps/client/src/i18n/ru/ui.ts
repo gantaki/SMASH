@@ -68,6 +68,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Wrong room code (it has 4 characters).": "Неверный код комнаты (в нём 4 символа).",
 
   // settings/settings.ts
+  "Lightweight graphics": "Облегчённая графика",
+  "Reduces scenery particles and limits 3D resolution on high-density screens.": "Меньше фоновых частиц и ниже разрешение 3D на экранах с высокой плотностью пикселей.",
   Bloom: "Свечение",
   "Fire and spells glow. Costs a little on weak graphics.": "Огонь и заклинания светятся. Слабой графике чуть тяжелее.",
   "Status on screen": "Статусы на экране",

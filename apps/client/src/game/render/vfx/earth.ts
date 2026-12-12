@@ -125,14 +125,15 @@ void main() {
   }
   float mask = smoothstep(0.03, 0.18, r);
   crack *= mask; edge *= mask;
-  float rev = smoothstep(uK + 0.02, uK - 0.07, r);
-  float front = exp(-pow((r - uK) * uR * 2.6, 2.0)) * step(r, uK + 0.05) * (1.0 - uCool);
+  float rev = 1.0 - smoothstep(uK - 0.07, uK + 0.02, r);
+  float gap = (r - uK) * uR * 2.6;
+  float front = exp(-gap * gap) * step(r, uK + 0.05) * (1.0 - uCool);
   float heart = exp(-r * r * 9.0) * rev;
   if (uUnder > 0.0) {
-    gl_FragColor = vec4(uDark, clamp((edge * rev * 0.85 + heart * 0.3) * uA, 0.0, 1.0) * uUnder);
+    gl_FragColor = vec4(uDark, clamp((edge * rev + heart * 0.3) * uA, 0.0, 1.0) * uUnder);
   } else {
     float v = (crack * rev * (1.0 - 0.85 * uCool) * 0.7 + crack * front * 0.45 + heart * 0.2 * (1.0 - uCool)) * uA;
-    gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
+    gl_FragColor = vec4(palCol(v), smoothstep(0.02, 0.22, v) * (0.76 + 0.24 * front));
   }
   #include <colorspace_fragment>
 }`;
@@ -223,7 +224,7 @@ void main() {
   float n = noise(vec3(vL.xz / max(l, 0.001) * 2.5, uSeed));
   float g = exp(-d * d) * (0.8 + 0.3 * n) * uA;
   if (uUnder > 0.0) gl_FragColor = vec4(uDark, clamp(g, 0.0, 1.0) * uUnder);
-  else gl_FragColor = vec4(palCol(g * 0.75) * g, 1.0);
+  else gl_FragColor = vec4(palCol(g), g * (0.62 + 0.62 * smoothstep(0.0, 0.8, 1.0 - abs(d))));
   #include <colorspace_fragment>
 }`;
 

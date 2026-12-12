@@ -116,9 +116,11 @@ void main() {
   float n = fbm(vec3(p * 2.4 + vec2(uTime * 0.07, uTime * 0.11), uSeed));
   float fall = exp(-r * r * 2.0);
   float body = filled * (0.05 + 0.3 * fall * (0.7 + 0.6 * uK)) * (0.4 + 0.9 * smoothstep(0.25, 0.75, n)) * uBody;
-  float front = exp(-pow((r - fe) * 20.0, 2.0)) * step(0.02, fe) * filled * 0.6;
-  float rim = exp(-pow((r - 0.978) * 48.0, 2.0)) * uRim;
-  float v = (body + front * 0.3 + rim * 0.32) * uA + uBurst * exp(-r * r * 1.6) * (0.7 + 0.5 * n);
+  float gap = (r - fe) * 23.0;
+  float lip = (r - 0.978) * 48.0;
+  float front = exp(-gap * gap) * step(0.02, fe) * filled * 0.6;
+  float rim = exp(-lip * lip) * uRim;
+  float v = (body * 0.88 + front * 0.45 + rim * 0.39) * uA + uBurst * exp(-r * r * 1.6) * (0.7 + 0.5 * n);
   gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v * 2.2, 0.0, 1.0) * uUnder) : vec4(palCol(v * 1.3) * v * 1.25 * uGain, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -144,7 +146,7 @@ void main() {
   float n = noise(vec3(vL.xz / max(l, 0.001) * 2.5, uSeed));
   float g = exp(-d * d) * (0.8 + 0.35 * n) * uA;
   if (uUnder > 0.0) gl_FragColor = vec4(uDark, clamp(g, 0.0, 1.0) * uUnder);
-  else gl_FragColor = vec4(palCol(g * 0.9) * g, 1.0);
+  else gl_FragColor = vec4(palCol(g * 1.04), g);
   #include <colorspace_fragment>
 }`;
 

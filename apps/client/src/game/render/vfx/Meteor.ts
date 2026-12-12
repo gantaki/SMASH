@@ -7,6 +7,7 @@
 
 import * as THREE from "three";
 import { TAU, rand, type RGB } from "../gfx.ts";
+import { fling, type FlingItem } from "./earth.ts";
 import { HOT, tex, type Kit } from "./kit.ts";
 import { aimRibbon, cracks, fireBall, flareAt, lavaRockMaterial, ribbon, ringWave, scorch, smokeTexture, type Cracks, type FireBall, type Ribbon } from "./light.ts";
 
@@ -152,10 +153,14 @@ export class Meteor {
     flareAt(kit, tex().glow, x, 0.8, z, 6, 0.18, HOT);
 
     // The fireball: its flames stream upward, it grows fast, rises a little and burns away, cooling as it goes.
-    const ball = fireBall(col, { tail: 1.6, steps: 40, gain: 0.62, flow: 1.4 });
+    const ball = fireBall(col, { tail: 1.6, steps: 28, gain: 0.62, flow: 1.4 });
     ball.rotation.x = Math.PI / 2;
     ball.position.set(x, 0.2, z);
     const bu = ball.material.uniforms;
+    // Keep a saturated middle between the small white core and the cooler, charred rim.
+    bu.uMid!.value.set(0xff6817);
+    bu.uYel!.value.set(0xffac22);
+    bu.uEdge!.value.set(0xe8310b);
     kit.fade(ball, [ball.material], BLAST_TIME, (k) => {
       const grow = 1 - (1 - Math.min(1, k * 3)) ** 3;
       ball.scale.setScalar(r * BLAST_SIZE * (0.3 + 0.7 * grow));
@@ -170,24 +175,31 @@ export class Meteor {
     scorch(kit, x, z, r * 1.05, CRATER_TIME, col);
 
     // Debris, still glowing, shedding embers.
+    const chips: FlingItem[] = [];
     const n = 12;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + rand(-0.25, 0.25);
       const sp = rand(4, 9);
-      const chip = new THREE.Mesh(this.rockGeo, this.chipMat);
-      kit.chunk(chip, x + Math.cos(a) * 0.6, 0.5, z + Math.sin(a) * 0.6, new THREE.Vector3(Math.cos(a) * sp, rand(6, 11), Math.sin(a) * sp), rand(0.16, 0.38), rand(0.9, 1.3), col);
+      const size = rand(0.16, 0.38);
+      chips.push({
+        p: new THREE.Vector3(x + Math.cos(a) * 0.6, 0.5, z + Math.sin(a) * 0.6),
+        v: new THREE.Vector3(Math.cos(a) * sp, rand(6, 11), Math.sin(a) * sp),
+        s: size, floor: size, life: rand(0.9, 1.3),
+      });
     }
+    fling(kit, chips, this.rockGeo, this.chipMat, col);
 
     // Smoke: a ring rolling outward, then a column rising once the fireball has burnt through. Soft, no edge.
     const smoke = smokeTexture();
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * TAU + rand(-0.2, 0.2);
+    const puffs = 6;
+    for (let i = 0; i < puffs; i++) {
+      const a = (i / puffs) * TAU + rand(-0.2, 0.2);
       const v = new THREE.Vector3(Math.cos(a) * 4, 0.6, Math.sin(a) * 4);
       kit.puff(x + Math.cos(a) * r * 0.55, 0.5, z + Math.sin(a) * r * 0.55, { v, life: rand(0.8, 1.1), s0: 1, s1: 2.4, tint: 0x6a5650, opacity: 0.35, delay: 0.1, map: smoke });
     }
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       const v = new THREE.Vector3(rand(-0.4, 0.4), rand(2.5, 3.5), rand(-0.4, 0.4));
-      kit.puff(x + rand(-0.8, 0.8), 2 + i * 0.5, z + rand(-0.8, 0.8), { v, life: rand(1.2, 1.6), s0: 1.2, s1: 3, tint: 0x5a4840, opacity: 0.32, delay: BLAST_TIME * 0.5, map: smoke });
+      kit.puff(x + rand(-0.8, 0.8), 2 + i * 0.85, z + rand(-0.8, 0.8), { v, life: rand(1.2, 1.6), s0: 1.2, s1: 3, tint: 0x5a4840, opacity: 0.32, delay: BLAST_TIME * 0.5, map: smoke });
     }
 
     // Embers.

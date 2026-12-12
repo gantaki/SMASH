@@ -48,8 +48,9 @@ varying vec2 vUv;
 ${HEAD}
 void main() {
   float x = (vUv.x - 0.5) * 2.0;
-  float v = (exp(-x * x * 14.0) + exp(-x * x * 2.5) * 0.3) * smoothstep(0.0, 0.03, vUv.y) * smoothstep(1.0, 0.97, vUv.y);
-  gl_FragColor = vec4(palCol(v * 1.3) * v * uGain * uFade, 1.0);
+  float ends = smoothstep(0.0, 0.04, min(vUv.y, 1.0 - vUv.y));
+  float v = (exp(-x * x * 19.0) + exp(-x * x * 3.2) * 0.34) * ends;
+  gl_FragColor = vec4(palCol(v * 1.18), v * uGain * uFade);
   #include <colorspace_fragment>
 }`;
 

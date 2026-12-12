@@ -49,7 +49,7 @@ const TOWN_BEHIND = [0x4a3a32, 0x40322c, 0x372b26] as const;
 const LANTERN_GLASS = 0xffc66e;
 const LANTERN_GLOW = 0xff9a3c;
 /** Greyed teal, darker than the paving: the water is a hazard to read, not the brightest thing on the screen. */
-const WATER = { deep: 0x243f45, shallow: 0x30585a, ripple: 0x7fa6a0, foam: 0xcfe0d8 } as const;
+const WATER = { deep: 0x153958, shallow: 0x226571, ripple: 0x61bbaa, foam: 0xe4eeda } as const;
 
 /** The house atlas (2048 × 1024): four fronts across the top, a gate (not used) and a timbered gable under them. */
 const A = (x: number, y: number, w: number, h: number): UvRect => atlasRect(2048, 1024, x, y, w, h);
@@ -225,7 +225,9 @@ export class QuayScene implements Ground {
 
     // --- Lanterns: glass under a glass roof on an iron foot, a soft glow round each.
     const glow = new THREE.SpriteMaterial({ map: glowTexture(), color: LANTERN_GLOW, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const lamps: { x: number; z: number }[] = [];
     const lantern = (x: number, y: number, z: number) => {
+      lamps.push({ x, z: B });
       set.place(flat, box(0.44, 0.1, 0.44), { x, y, z }, { ink: true, color: IRON });
       set.place(glass, box(0.34, 0.4, 0.34, { skip: ["bottom", "top"] }), { x, y: y + 0.1, z }, { ink: true, cast: false });
       set.place(glass, pyramid(0.5, 0.26), { x, y: y + 0.5, z }, { ink: true, cast: false });
@@ -437,7 +439,10 @@ export class QuayScene implements Ground {
     // on the far side and under the wall on the near one.
     const clampX = (v: number) => Math.max(-GI + 0.05, Math.min(GI - 0.05, v));
     const beyond = banked ? { far: 0, near: 0 } : { far: 1.5, near: 0.5 };
+    const streetLights = [[-GI * 0.5, -S], [GI * 0.5, -S], [-GI * 0.5, S], [GI * 0.5, S], [-(GI + L) / 2, 0], [(GI + L) / 2, 0]] as const;
+    for (const [x, z] of streetLights) lamps.push({ x, z });
     this.water = new Water({
+      lamps,
       x0: -GI,
       x1: GI,
       z0: -W - beyond.far,
@@ -451,7 +456,7 @@ export class QuayScene implements Ground {
 
     // Lantern light where the braziers of the other arenas stand: over the street, high enough that no house front
     // or roof right beside one is bleached by it, and one over each court.
-    for (const [lx, lz] of [[-GI * 0.5, -S], [GI * 0.5, -S], [-GI * 0.5, S], [GI * 0.5, S], [-(GI + L) / 2, 0], [(GI + L) / 2, 0]] as const) {
+    for (const [lx, lz] of streetLights) {
       const light = new THREE.PointLight(LANTERN_GLOW, 80, 30, 1.8);
       light.position.set(lx, 7, lz);
       this.group.add(light);

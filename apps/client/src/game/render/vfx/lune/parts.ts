@@ -146,8 +146,11 @@ function floorMesh(frag: string, uniforms: Record<string, THREE.IUniform>, o: { 
 /** A ring of light on the floor (unit square; uK its radius, uWid its width, both as shares). Varies only around itself. */
 const RING_FRAG = /* glsl */ `uniform float uK, uWid, uA, uSeed; ${HEAD} varying vec3 vL;
 void main(){ float l = length(vL.xz); float d = (l - uK) / uWid; float n = noise(vec3(vL.xz / max(l, 0.001) * 2.5, uSeed));
-  float g = exp(-d * d) * (0.8 + 0.35 * n) * uA; vec3 c = mix(uEdge, uMid, smoothstep(0.15, 0.6, g)); c = mix(c, uYel, smoothstep(0.8, 1.2, g));
-  gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(g, 0.0, 1.0) * uUnder) : vec4(c * g, 1.0);
+  float g = exp(-d * d) * (0.85 + 0.27 * n) * uA;
+  float silver = 1.0 - smoothstep(0.0, 0.48, abs(d));
+  vec3 c = mix(uEdge, uMid, smoothstep(0.16, 0.9, g));
+  c = mix(c, uYel, silver * 0.66);
+  gl_FragColor = uUnder > 0.0 ? vec4(uDark, min(g, 1.0) * uUnder) : vec4(c, g * (0.76 + 0.36 * silver));
   ${END}`;
 
 /** A ring's dark pass: additive lilac alone drifts to pink on the warm floor. */

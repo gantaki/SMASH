@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import type { Particles } from "../Particles.ts";
-import { G, TAU, rand, shareTexture, type RGB } from "../gfx.ts";
+import { G, TAU, rand, sector, shareTexture, type RGB } from "../gfx.ts";
 
 /** The ink of the character outlines (toon.ts), so effects read as part of the same drawing. */
 export const INK = 0x2e1519;
@@ -318,6 +318,49 @@ export interface PuffOpts {
   map?: THREE.Texture;
 }
 
+/** Keep the spark density authored at 60 fps. At low frame rates skip missed emissions rather
+ * than piling them up at the current position. Each held effect owns its fractional phase. */
+export function sparkStep(source: { sparkPhase: number }, dt: number): boolean {
+  source.sparkPhase += dt * 60;
+  if (source.sparkPhase < 1) return false;
+  source.sparkPhase -= Math.floor(source.sparkPhase);
+  return true;
+}
+
+// Wave and swing share one program. The light and its faint attenuation of the floor are
+// blended together in one pass to keep the colour even over pale paving.
+const FRONT_FRAG = /* glsl */ `
+uniform vec3 uColor;
+uniform float uFront, uWidth, uAlpha, uReach;
+uniform vec2 uEnds;
+varying vec3 vP;
+void main() {
+  float r = length(vP.xz);
+  float d = (uFront - r) / uWidth;
+  float crest = 1.0 - smoothstep(0.0, 0.28, abs(d - 0.25));
+  float wake = smoothstep(0.0, 0.22, d) * (1.0 - smoothstep(0.22, 1.0, d));
+  float a = (0.68 * wake + 0.56 * crest) * uAlpha;
+  if (uEnds.y > uEnds.x) {
+    // The whole sector is faintly visible from the first frame.
+    float ends = smoothstep(uEnds.x, uEnds.y, vP.z / max(r, 0.001));
+    a = (a + uReach * (0.09 + 0.35 * smoothstep(0.7, 1.0, r))) * (0.2 + 0.8 * ends);
+  }
+  vec3 c = mix(uColor, vec3(1.0), 0.09 * crest);
+  gl_FragColor = vec4(c, 0.64 * a);
+  #include <colorspace_fragment>
+  gl_FragColor.rgb *= a;
+}`;
+
+function front(c: THREE.ColorRepresentation | RGB, width: number, half = 0): THREE.ShaderMaterial {
+  const m = shader(FRONT_FRAG, {
+    uColor: { value: color(c) }, uFront: { value: 1 }, uWidth: { value: width },
+    uAlpha: { value: 1 }, uReach: { value: 0 },
+    uEnds: { value: new THREE.Vector2(Math.cos(half), Math.cos(half * 0.82)) },
+  }, { transparent: true });
+  m.premultipliedAlpha = true;
+  return m;
+}
+
 export class Kit {
   readonly group = new THREE.Group();
   private readonly fades: Fade[] = [];
@@ -339,12 +382,27 @@ export class Kit {
 
   /** An expanding ring on the ground. */
   wave(x: number, z: number, r0: number, r1: number, dur: number, c: THREE.ColorRepresentation | RGB, opacity = 0.9, thick = true, y = 0.08): void {
-    const mat = flatMat(color(c), { additive: true });
+    const mat = front(c, thick ? 0.22 : 0.1);
     const m = new THREE.Mesh(thick ? G.band : G.ring, mat);
     m.position.set(x, y, z);
     this.fade(m, [mat], dur, (k) => {
       m.scale.setScalar(r0 + (r1 - r0) * (1 - (1 - k) ** 2));
-      mat.opacity = opacity * (1 - k);
+      mat.uniforms.uAlpha!.value = opacity * (1 - k * k);
+    });
+  }
+
+  /** A melee swing and the last trace of its reach, both on the same sector. */
+  swing(x: number, z: number, face: number, range: number, half: number, c: THREE.ColorRepresentation, opacity: number): void {
+    const mat = front(c, 0.42, half);
+    const m = new THREE.Mesh(sector(half), mat);
+    m.position.set(x, 0.065, z);
+    m.rotation.y = face;
+    m.scale.set(range, 1, range);
+    this.fade(m, [mat], 0.34, (k) => {
+      const travel = Math.min(1, k * 0.34 / 0.22);
+      mat.uniforms.uFront!.value = 1 - 0.4 * (1 - travel) ** 2;
+      mat.uniforms.uAlpha!.value = opacity * (1 - travel ** 3);
+      mat.uniforms.uReach!.value = opacity * (1 - k * k);
     });
   }
 
@@ -440,6 +498,8 @@ export class Kit {
   clear(): void {
     for (const f of this.fades) {
       this.group.remove(f.obj);
+      // A round reset can preempt the last step, which normally releases the instance buffers.
+      if (f.obj instanceof THREE.InstancedMesh) f.obj.dispose();
       for (const m of f.mats) m.dispose();
       for (const g of f.geos) g.dispose();
     }
