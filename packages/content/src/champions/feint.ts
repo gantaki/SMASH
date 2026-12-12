@@ -95,7 +95,6 @@ export const feint: Champion = {
       // Panes of mirror light at both ends and a streak between them, for her own team (render/vfx/feint/Tricks.ts);
       // a slit of mirror light over each end (Spine, assets/vfx/feint_skills_fx, played by her module).
       vfx: { code: "feint_switch", fire: "feint_switch_flash" },
-      sfx: { fire: "blink" },
     },
     q: withEx<FakeOutAbility>(
       {

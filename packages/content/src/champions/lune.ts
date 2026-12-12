@@ -99,7 +99,6 @@ export const lune: Champion = {
       duration: 2,
       moveMultiplier: 1.25,
       color: LILAC,
-      sfx: { fire: "counter_stance" },
     },
     q: {
       kind: "groundAoe",

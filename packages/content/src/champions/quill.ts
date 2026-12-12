@@ -116,7 +116,7 @@ export const quill: Champion = {
       cratePush: 9,
       launchCompanion: true,
       color: VENOM,
-      sfx: { fire: "windup_bash", hit: "shield_bash" },
+      sfx: { hit: "shield_bash" },
       vfx: { code: "quill_tumble" },
     },
     q: withEx<BristleAbility>(
@@ -136,7 +136,7 @@ export const quill: Champion = {
         turnRateDeg: 100,
         retaliate: { interval: 0.3, fan: SPRAY, projectile: SHORT_QUILL },
         color: BONE,
-        sfx: { cast: "windup_swing", fire: "counter_stance", hit: "counter_trigger" },
+        sfx: { cast: "windup_swing", hit: "counter_trigger" },
         vfx: { code: "quill_bristle" },
       },
       {

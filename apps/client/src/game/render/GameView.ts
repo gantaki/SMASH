@@ -131,6 +131,8 @@ const ORB_SPARK = ["#9fc4ff", "#4a4adf"] as const;
 const SHARD_COLOR = { health: 0x2fd46a, energy: 0xffb21f } as const;
 /** A fallen champion's essence: the amber of its ball's halo (ShardOrb.ts). */
 const ESSENCE_COLOR = 0xffc94a;
+/** The other team's essence: grey, as its ball (ShardOrb.ts "essenceFoe"). */
+const ESSENCE_FOE_COLOR = 0x8c8c8c;
 
 export interface ViewCallbacks {
   message(text: string, seconds: number, big?: boolean): void;
@@ -2398,12 +2400,11 @@ export class GameView {
           break;
         }
         case "rollGo": {
-          // Off it goes: a kick of dust behind, and the whoosh.
+          // Off it goes: a kick of dust behind (no whoosh: Space presses are silent for now).
           const dx = e.toX - e.x;
           const dz = e.toZ - e.z;
           const d = Math.hypot(dx, dz) || 1;
           p.emit(e.x, 0.4, e.z, { n: 22, spd: 5, dx: -dx / d, dz: -dz / d, cone: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.5 });
-          this.sound("leap", e.x, e.z);
           break;
         }
         case "rollHit": {
@@ -2550,10 +2551,12 @@ export class GameView {
           break;
         }
         case "essenceDrop": {
-          // The fallen's light gathers where it fell: a ring in the essence's amber, wider the more it holds.
+          // The fallen's light gathers where it fell: a ring in the essence's amber, wider the more it holds; grey for
+          // the other team's, as its ball.
           const full = e.energy / rules.energy.max;
-          fx.wave(e.x, e.z, 1.2 + full, ESSENCE_COLOR, 0.4, true);
-          p.emit(e.x, 0.6, e.z, { n: 10 + Math.round(full * 10), spd: 0.8, vy: 1.6, col: rgb("#fff8d8"), col2: rgb("#ffc94a"), life: 0.7, size: 0.3, drag: 2, jit: 0.6 });
+          const ours = e.team === this.viewerTeam;
+          fx.wave(e.x, e.z, 1.2 + full, ours ? ESSENCE_COLOR : ESSENCE_FOE_COLOR, 0.4, true);
+          p.emit(e.x, 0.6, e.z, { n: 10 + Math.round(full * 10), spd: 0.8, vy: 1.6, col: rgb(ours ? "#fff8d8" : "#e4e4e4"), col2: rgb(ours ? "#ffc94a" : "#8c8c8c"), life: 0.7, size: 0.3, drag: 2, jit: 0.6 });
           break;
         }
         case "essenceTake": {

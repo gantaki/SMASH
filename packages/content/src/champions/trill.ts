@@ -101,7 +101,6 @@ export const trill: Champion = {
         // Wings of light; haste on landing; Sforzando's sound wave (render/vfx/trill/Flutter.ts; the EX keeps it).
         vfx: { code: "trill_flutter" },
         color: VIOLET,
-        sfx: { fire: "blink" },
       },
       {
         id: "trill.flutter.ex",
@@ -112,7 +111,7 @@ export const trill: Champion = {
         castTime: 0.1,
         castMoveMultiplier: 0.7,
         takeoff: { radius: 3, onHit: { damage: 8, knockback: { distance: 4, duration: 0.2 } }, cratePush: 7 },
-        sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
+        sfx: { cast: "windup_bash", hit: "heavy_hit" },
       },
     ),
     q: {
@@ -130,7 +129,6 @@ export const trill: Champion = {
       // A run of notes to the friend; the shield's cage of the stave, in place of the plain bubble (render/vfx/trill/Allegro.ts).
       vfx: { code: "trill_allegro" },
       color: LILAC,
-      sfx: { fire: "counter_stance" },
     },
     e: {
       kind: "projectile",
@@ -157,7 +155,7 @@ export const trill: Champion = {
       // A rest in flight; the sound shut off round the enemy, notes hanging still (render/vfx/trill/Tacet.ts).
       vfx: { code: "trill_tacet" },
       color: "#5c7a99",
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "counter_stance" },
+      sfx: { cast: "windup_fire", fire: "wisp_shot" },
     },
     companion: {
       kind: "companionCommand",
@@ -199,7 +197,7 @@ export const trill: Champion = {
       // The conductor and the score written ahead; a wave with a river of notes (render/vfx/trill/Ritardando.ts).
       vfx: { code: "trill_ritardando" },
       color: ROSIN,
-      sfx: { cast: "ult_cast", fire: "counter_stance", hit: "heavy_hit" },
+      sfx: { cast: "ult_cast", hit: "heavy_hit" },
     },
   },
 };

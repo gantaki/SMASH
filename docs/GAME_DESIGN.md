@@ -211,7 +211,8 @@ A round is fought over three things, and they pull in opposite directions.
   energy, and puts it where the fight was, not by the rim. In a duel nobody is left to take it, and none is left.
 - **How an essence looks**: a shard's ball of light, amber with a green rim (energy and health), **larger the more
   energy it holds**: as wide as a shard's empty, twice as wide with a full bar in it; its pickup circle grows with it
-  (0.5 m to 1.1 m). A ring on the floor in its team's colour says whose it is.
+  (0.5 m to 1.1 m). A ring on the floor in its team's colour says whose it is. The other team's essence is drawn
+  without colour (a grey ball, halo and ring): it is nothing to the one looking at it.
 - **Sudden death passes over the shards**: once its zone has closed past them the fight is over the middle only, and
   when its void reaches them they are gone for the rest of the round ([`ARENAS.md`](ARENAS.md) "Sudden death").
 - **Why both.** The dais and the orb reward the side that controls the middle, which is usually the side that is

@@ -266,6 +266,14 @@ describe("champion content", () => {
         }
       });
 
+      it("keeps the counter's held sound to counters", () => {
+        // counter_stance is the counter's signal: heard on anything else it says a counter is up when none is.
+        for (const a of ABILITY_SLOTS.flatMap((slot) => versions(c.abilities[slot]!))) {
+          if (a.kind === "counter" || a.kind === "fakeOut") continue;
+          expect(Object.values(a.sfx ?? {}), a.id).not.toContain("counter_stance");
+        }
+      });
+
       it("has sane numbers", () => {
         expect(c.stats.hp).toBeGreaterThan(0);
         for (const a of ABILITY_SLOTS.flatMap((slot) => versions(c.abilities[slot]!))) {
