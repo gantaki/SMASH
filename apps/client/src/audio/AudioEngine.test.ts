@@ -18,23 +18,38 @@ describe("AudioEngine mute", () => {
     expect(audio.muted).toBe(false);
   });
 
-  it("keeps the sound and the music apart, and follows the settings panel", () => {
+  it("the Sound switch silences everything and leaves the levels as they were; follows the settings panel", () => {
     const store = new SettingsStore(null);
     const audio = new AudioEngine(store);
+    store.set("musicVolume", 0.4);
     audio.setMuted(true);
-    expect(store.get()).toMatchObject({ sound: false, music: true });
-    expect(audio.musicEnabled).toBe(true);
-    audio.setMusicEnabled(false);
+    expect(store.get()).toMatchObject({ sound: false, musicVolume: 0.4 });
+    expect(audio.musicAudible).toBe(false);
     audio.setMuted(false);
-    expect(store.get()).toMatchObject({ sound: true, music: false });
+    expect(audio.musicAudible).toBe(true);
     // A switch thrown in the panel reaches the engine.
     let calls = 0;
     audio.onMuteChange(() => calls++);
     store.set("sound", false);
-    store.set("music", true);
+    store.set("volume", 0.5);
     expect(audio.muted).toBe(true);
-    expect(audio.musicEnabled).toBe(true);
     expect(calls).toBe(1);
+  });
+
+  it("the N key takes the music's volume to nothing and back to where it was", () => {
+    const store = new SettingsStore(null);
+    const audio = new AudioEngine(store);
+    store.set("musicVolume", 0.35);
+    audio.toggleMusic();
+    expect(store.get().musicVolume).toBe(0);
+    expect(audio.musicAudible).toBe(false);
+    audio.toggleMusic();
+    expect(store.get().musicVolume).toBe(0.35);
+    // Brought to nothing by the slider: N brings back the default.
+    store.set("musicVolume", 0);
+    const fresh = new AudioEngine(store);
+    fresh.toggleMusic();
+    expect(store.get().musicVolume).toBe(1);
   });
 });
 

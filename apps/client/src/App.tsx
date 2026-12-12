@@ -69,7 +69,7 @@ const defaultChampion = (): ChampionId => {
 };
 
 export function App() {
-  // The whole tree is drawn again in a newly picked language (the menu's switch, ui/LangPicker.tsx).
+  // The whole tree is drawn again in a newly picked language (the Language row of the settings panel, ui/Settings.tsx).
   const language = useLang();
   useEffect(() => {
     document.documentElement.lang = language;

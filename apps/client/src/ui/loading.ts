@@ -1,6 +1,6 @@
 // What the loading screen waits for, and for how long. Pure: the component (LoadingScreen.tsx) does the fetching.
 
-import { arena, rules } from "@smash/content";
+import { arena, rules, surfaces } from "@smash/content";
 import { t } from "../i18n/t.ts";
 import { ABILITY_ART, LOADING_ART, LOGO, MODE_ART, PORTRAITS, PORTRAITS_SMALL, TILES } from "./art.ts";
 
@@ -105,5 +105,12 @@ export function loadingTips(): string[] {
     t("Tip: wood breaks, stone does not. Crates can be pushed and thrown at the enemy."),
     t("Tip: break the orb in the middle for {{{heal}} health} and {{{energy}} energy}.", { heal: arena.orb.reward.heal, energy: arena.orb.reward.energy }),
     t("Tip: E is control: it holds, moves or shuts down your foe."),
+    t("Tip: the first to win {{{rounds}} rounds} takes the match.", { rounds: rules.roundsToWin }),
+    t("Tip: a round starts with no energy. Land hits or hold the dais to earn your first R."),
+    t("Tip: shards lie away from the middle: green for {{{health}} health}, gold for {{{energy}} energy}.", { health: rules.shards.health, energy: rules.shards.energy }),
+    t("Tip: a heal brings health back only to {{{margin}} health} above the lowest it has been this round.", { margin: rules.healCap.margin }),
+    t("Tip: from {{{at}} s} sudden death shrinks the safe zone. Outside it you take damage.", { at: arena.suddenDeath.startAt }),
+    t("Tip: on the Forge a trough of fire throws sparks for {{{warn}} s}, then erupts. Shove your foe across it.", { warn: rules.rifts.cycle.warn }),
+    t("Tip: on the Mill Quay the canals carry whoever is in them at {{{flow}} m/s}, each its own way.", { flow: surfaces.canal.flow ?? 0 }),
   ];
 }

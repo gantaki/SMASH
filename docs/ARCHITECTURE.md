@@ -136,9 +136,9 @@ Paths are under `apps/client/src/`.
     (client only, the sim knows nothing of them). Post effects: `post/`.
 - **`ui/`**: `Menu.tsx` (over the demo fight; its play area: the quick match plate and the doors), `Practice.tsx`,
   `Rooms.tsx` (the list, and the window that makes a room), `RoomLobby.tsx` (what the room plays, seats, spectators, chat), `RichText.tsx` (a description's markup; in the menu a status's popup), `MatchFound.tsx`,
-  `NameField.tsx`, `menuParts.tsx` (switches, pips, arena chip, card and chooser), `menuPrefs.ts`, `HowToPlay.tsx`, `LoadingScreen.tsx`, `MatchLoading.tsx`
+  `NameField.tsx` (drawn in the settings' General tab), `menuParts.tsx` (switches, pips, arena chip, card and chooser), `menuPrefs.ts`, `Controls.tsx` (the settings' Controls tab), `LoadingScreen.tsx`, `MatchLoading.tsx`
   ([ADR 0028](adr/0028-loading-screens.md)), `Lobby.tsx`, `EndScreen.tsx`, `PauseMenu.tsx`, `TrainingPanel.tsx`,
-  `Settings.tsx`, `LangPicker.tsx`, `Chat.tsx` (team and all channels, as `ChatPacket` from
+  `Settings.tsx` (tabs: General with the name and the language, Graphics, Audio, Controls), `Chat.tsx` (team and all channels, as `ChatPacket` from
   `packages/protocol/src/chat.ts`), `RichText.tsx`, `abilityText.ts`, `icons.ts`, `art.ts`.
 - **`net/`**: `serverLink.ts`, `useServerRoom.ts`, `serverLobby.ts` (the game server: one connection while the menu
   shows, the room list, the room, the queue), `playerName.ts`; `p2p.ts`, `useOnlineRoom.ts`, `signalRelays.ts`
@@ -156,7 +156,7 @@ Rules the client keeps:
   cursor (`feel.ts`). **Each team sees its own side at the bottom**: team 1 sees the arena turned half round, keys,
   stereo and camera with it (`turnedView.ts`), unless the arena is a scene built for one side (`cameraKeep`).
 - Death slow motion: [`GAME_DESIGN.md`](GAME_DESIGN.md) "Death slow motion" and `render/feel.ts`.
-- Reference text never goes on the menu's front page: descriptions show one at a time, the rest is in "How to play".
+- Reference text never goes on the menu's front page: descriptions show one at a time, the keys are in the settings' Controls tab, the arena's rules in the loading tips (`ui/loading.ts`).
 - An ability names its effects and sounds in its data (`vfx`, `sfx`); one without effects gets plain particles.
 - The dev client exposes the running `Game` as `window.__smash` for Playwright checks.
 

@@ -220,7 +220,7 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
   "LOADING" under it in Russo One capitals with the ink drop, and one tip at the bottom (`loadingTips`, numbers from
   the rules, in the descriptions' markup).
 - **Pause** (`ui/PauseMenu.tsx`): one narrow panel centred over the dimmed fight: the title with a short rule under it,
-  then the buttons stacked full width: **Resume** (the main action), Sound, How to play, Leave match; a bone keycap hint
+  then the buttons stacked full width: **Resume** (the main action), Sound, Settings, Leave match; a bone keycap hint
   under them (`Esc` resume). No portrait: the player is in the middle of a fight and the panel stays small.
 - **Between rounds** (`game/Hud.ts`, chosen in December 2026 from mockups: a centred card over a quieter one at the
   MVP's frame): the round's title in the title face (gold won, enemy red lost), and under it one inked plate, the side's
