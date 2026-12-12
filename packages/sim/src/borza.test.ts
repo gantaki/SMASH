@@ -246,6 +246,31 @@ describe("Borza: [bleed]", () => {
     expect(air).toBeCloseTo(still, 0);
   });
 
+  it("a slide is not walking either, though it set off at a run (Gochu's Side Scuttle)", () => {
+    const s = scene("gochu");
+    place(s.a, 0, 8);
+    place(s.b, 0, 0);
+    s.inputs[1]!.move = { x: 0, z: -1 };
+    s.run(0.3);
+    expect(Math.hypot(s.b.mvx, s.b.mvz)).toBeGreaterThan(1);
+    applyStatus({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, { id: "bleed", duration: 3, amount: 4 }, { source: s.a });
+    s.inputs[1]!.move = { x: 0, z: 0 };
+    s.press(1, "mobility", s.b.x, s.b.z - 6);
+    let slid = 0;
+    for (let i = 0; i < 30 && slid < 4; i++) {
+      const before = statusOf(s.b, "bleed")!.tick;
+      const sliding = !!s.b.scurry;
+      s.run(TICK_DT);
+      const after = statusOf(s.b, "bleed")!.tick;
+      if (sliding && s.b.scurry && after < before) {
+        // Its clock runs at the standing pace through the slide.
+        expect(before - after).toBeCloseTo(TICK_DT, 5);
+        slid++;
+      }
+    }
+    expect(slid).toBeGreaterThan(0);
+  });
+
   it("held by a root, it does not count as walking, whatever is pressed", () => {
     const rooted = bled(1.1, (s) => {
       applyStatus({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, { id: "root", duration: 2 });

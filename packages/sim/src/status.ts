@@ -655,16 +655,17 @@ function holdTethers(ctx: Ctx, u: Unit): void {
   }
 }
 
-/** The statuses that act on a clock (`periodic`: burn, regen) act and run down. Only for a living unit while the round is fought. */
 /**
  * Whether a champion is walking now (StatusDef.walking): moving under its own legs, its own steps or driven ones (a
- * fear walks it). A leap, a dash, a blink or a shove is not walking, nor is standing rooted.
+ * fear walks it). A leap, a dash, a slide (scurry), a roll, a blink or a shove is not walking, nor is standing rooted
+ * or being carried inside another unit (asked by name, not left to `mvx` being cleared when each starts).
  */
 function walking(u: Unit): boolean {
-  if (u.kind !== "champion" || u.forced || u.leap || u.dash || blocked(u, "move")) return false;
+  if (u.kind !== "champion" || u.inside >= 0 || u.forced || u.leap || u.dash || u.scurry || u.roll || blocked(u, "move")) return false;
   return Math.hypot(u.mvx, u.mvz) > WALK_EPS;
 }
 
+/** The statuses that act on a clock (`periodic`: burn, regen) act and run down. Only for a living unit while the round is fought. */
 export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
   if (ctx.state.phase !== "fight") return;
   for (const id of PERIODIC) {
