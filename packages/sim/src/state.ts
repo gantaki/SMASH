@@ -382,6 +382,16 @@ export interface ChampionUnit extends UnitBase {
   /** A leap's second press is open (LeapAbility.recast): the slot, and the seconds left of its window. */
   recast: { slot: AbilitySlot; time: number } | null;
   /**
+   * The run of hits its basic attack has on one enemy (ProjectileAbility.streak): whose (a unit id, -1 for none), how
+   * many in a row, and the tick of the last.
+   */
+  streak: { target: number; count: number; tick: number };
+  /**
+   * Its hunter's whistle is open (the `pounce` command's `whistle`): the command key again sends it to a new point.
+   * The seconds left of the window.
+   */
+  whistle: { time: number } | null;
+  /**
    * The cooldown buttons (COOLDOWN_SLOTS) in the order they were last used, the latest first: what an Encore gives
    * back is the first of them still on cooldown (EncoreAbility).
    */
@@ -470,11 +480,6 @@ export interface CompanionUnit extends UnitBase {
   attackTimer: number;
   /** Unit id of the engage target, or -1. */
   target: number;
-  /**
-   * Sent at the orb by its owner's blow (OnHit.sendsCompanion): it goes for the orb, everyone's enemy, pounces on it and
-   * bites it, in place of a `target`.
-   */
-  atOrb: boolean;
   slideTime: number;
   slideDir: number;
   riftTick: number;
@@ -501,8 +506,8 @@ export interface CompanionUnit extends UnitBase {
   charged: boolean;
   /** A hunter (the `pounce` command) has pinned somebody this command: sent at a target again, it bites without holding. */
   pinned: boolean;
-  /** A hunter sent at a unit this command (OnHit.sendsCompanion): once a command, so a command does not run on and on. */
-  sent: boolean;
+  /** Meters it has run toward its point on this command (the `pounce` command's `runUp`). */
+  run: number;
   /** Curling up for a roll its owner charges by holding the command key (the roll command's `charge`): the hold so far. */
   chargeHold: ChargeHold | null;
   /**
@@ -558,6 +563,24 @@ export type Unit = ChampionUnit | CompanionUnit;
  * place that says when a unit is solid: nothing else reads `mode` to ask it.
  */
 export const liesAsCover = (u: Unit): boolean => u.kind === "companion" && !u.dead && u.mode === "cover";
+
+/** A trap set by an ability (TrapAbility): armed after `armTime`, then hidden from the enemy until stepped on. */
+export interface Trap {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  radius: number;
+  /** Seconds since it was set. */
+  age: number;
+  armTime: number;
+  /** Seconds it lies once armed. */
+  duration: number;
+  revealRange: number;
+  onHit: OnHit;
+  abilityId: string;
+}
 
 export interface Projectile {
   id: number;
@@ -1072,6 +1095,8 @@ export interface MatchState {
   units: Unit[];
   projectiles: Projectile[];
   grounds: GroundEffect[];
+  /** Traps on the floor (TrapAbility). */
+  traps: Trap[];
   zones: HazardZone[];
   obstacles: Obstacle[];
   orb: Orb;
@@ -1213,6 +1238,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     perch: null,
     reel: null,
     recast: null,
+    streak: { target: -1, count: 0, tick: 0 },
+    whistle: null,
     recent: [],
     past: [],
   } satisfies Partial<ChampionUnit>);
@@ -1246,7 +1273,6 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     tz: p.z,
     attackTimer: 0,
     target: -1,
-    atOrb: false,
     slideTime: 0,
     slideDir: 1,
     riftTick: 0,
@@ -1261,7 +1287,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     light: 0,
     charged: false,
     pinned: false,
-    sent: false,
+    run: 0,
     chargeHold: null,
     echo: 0,
     ringed: [],
@@ -1370,6 +1396,7 @@ export function createMatch(config: MatchConfig): MatchState {
     units,
     projectiles: [],
     grounds: [],
+    traps: [],
     zones: [],
     obstacles,
     orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: orbHp(config.players.length), nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1, fireTick: 0, hazardTick: 0, burn: null },
@@ -1405,6 +1432,7 @@ export function startRound(state: MatchState): void {
   const isTraining = state.config.mode === "training";
   state.projectiles = [];
   state.grounds = [];
+  state.traps = [];
   state.zones = [];
   // The layout's rifts, quiet until their first warning is due.
   state.rifts = layoutRifts(layoutIdOf(state)).map((def) => ({

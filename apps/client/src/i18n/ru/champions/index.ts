@@ -1,5 +1,6 @@
 // Every playable champion's text in Russian (ADR 0037): one file a champion, as in packages/content/src/champions.
 import type { ChampionId } from "@smash/content";
+import { borza } from "./borza.ts";
 import { cairn } from "./cairn.ts";
 import { feint } from "./feint.ts";
 import { fold } from "./fold.ts";
@@ -35,4 +36,5 @@ export const RU_CHAMPIONS: Readonly<Partial<Record<ChampionId, ChampionText>>> =
   fold,
   trill,
   haul,
+  borza,
 };

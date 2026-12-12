@@ -13,6 +13,7 @@ import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCo
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
+import { countStreak, streakOfAbility } from "./streak.ts";
 import { applyStatuses, dragFactor, inBlockArc } from "./status.ts";
 import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
@@ -645,6 +646,8 @@ export function updateProjectiles(ctx: Ctx): void {
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
       const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId } : {}) });
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
+      // A run of hits on one enemy (ProjectileAbility.streak): this one counts.
+      if (landed && t !== "orb" && credit?.kind === "champion") countStreak(ctx, credit, t, streakOfAbility(p.abilityId));
       // An encore that landed on an enemy: its button goes on that cooldown instead of its own.
       if (landed && p.encore?.enemyCooldown !== undefined && owner?.kind === "champion") {
         owner.cooldowns[p.encore.slot] = Math.min(owner.cooldowns[p.encore.slot], p.encore.enemyCooldown * state.tuning.cooldown);
@@ -850,6 +853,34 @@ function foldOrb(ctx: Ctx, f: MatchState["folds"][number], owner: Unit | null): 
   orb.x = to.x;
   orb.z = to.z;
   orb.vx = orb.vz = 0;
+}
+
+/**
+ * Traps on the floor (TrapAbility): each one ages; worn out, it is gone. Armed, the first enemy on the ground that steps
+ * on it (a champion, a companion or the orb; not what flies or leaps, nor a body in its immaterial frames) takes its
+ * onHit, from below, and it is gone.
+ */
+export function updateTraps(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  for (let i = state.traps.length - 1; i >= 0; i--) {
+    const t = state.traps[i]!;
+    t.age += dt;
+    if (t.age > t.armTime + t.duration) {
+      state.traps.splice(i, 1);
+      ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: false, abilityId: t.abilityId });
+      continue;
+    }
+    if (t.age < t.armTime || state.phase !== "fight") continue;
+    // What can be struck (hittables: the orb too, not a body in its immaterial frames), and of it what is on the ground.
+    const victim = hittables(ctx, t.team).find((h) => {
+      const at = targetPos(ctx, h);
+      return (h === "orb" || !isAirborne(state, h)) && Math.hypot(at.x - t.x, at.z - t.z) < t.radius + at.radius * rules.areaBodyFactor;
+    });
+    if (victim === undefined) continue;
+    state.traps.splice(i, 1);
+    ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: true, abilityId: t.abilityId });
+    applyOnHit(ctx, victim, t.onHit, unitById(state, t.owner) ?? null, t.x, t.z, { ground: true, ability: t.abilityId });
+  }
 }
 
 export function updateGrounds(ctx: Ctx): void {

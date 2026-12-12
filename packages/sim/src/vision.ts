@@ -4,7 +4,7 @@
 import { OBSTACLES, getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
-import { championById, isAirborne, onField, seemsChampion, unitById, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
+import { championById, isAirborne, onField, seemsChampion, unitById, type MatchState, type Obstacle, type Team, type Trap, type Unit } from "./state.ts";
 import { hasStatus, seesEnemies, overWalls, sightRange, veilOf } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
@@ -39,6 +39,16 @@ function revealReach(state: MatchState, w: Unit, range: number): number {
 /** Some eye of `team` is close enough to make out a hidden thing at `p` that shows itself within `range`. */
 const closeEye = (state: MatchState, team: Team, p: Vec2, range: number): boolean =>
   watchers(state, team).some((w) => Math.hypot(w.x - p.x, w.z - p.z) <= revealReach(state, w, range));
+
+/**
+ * Whether `team` sees a trap (TrapAbility). Its own side always; the enemy while it arms (it is set in plain sight),
+ * and after that only from within its reveal range. Unlike a unit it is not seen from afar along a line of sight:
+ * hidden is the point of it.
+ */
+export function trapVisibleTo(state: MatchState, team: Team, t: Trap): boolean {
+  if (t.team === team || t.age < t.armTime) return true;
+  return closeEye(state, team, t, t.revealRange);
+}
 
 /**
  * A veiled champion (VeilAbility) is out of sight of every eye further than the veil's reveal range, line of sight or

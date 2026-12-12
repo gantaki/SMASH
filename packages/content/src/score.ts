@@ -36,5 +36,7 @@ export const score = {
     bubble: 1,
     // No abilities and no basic attack, but it walks: a silence and a disarm at once.
     frog: 1,
+    // A stun that damage cuts short.
+    net: 1,
   } satisfies Partial<Record<StatusId, number>> as Partial<Record<StatusId, number>>,
 };

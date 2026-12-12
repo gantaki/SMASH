@@ -1,6 +1,6 @@
 // The control skills on E (ADR 0021) and the companion links that came with them: one scripted scenario each.
 import { describe, expect, it } from "vitest";
-import { cairn, gochu, grakk, pyra, quill, tally, wisp, type AbilitySlot } from "@smash/content";
+import { cairn, gochu, grakk, pyra, quill, standard, tally, wisp, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, setStatus, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { rules } from "@smash/content";
 import { startRound } from "./state.ts";
@@ -274,8 +274,16 @@ describe("Gochu's Pinch Toss", () => {
   });
 });
 
-describe("Grakk: Shield Bash and the Hound's links", () => {
-  it("Shield Bash shoves without a stun on an enemy the Hound has not scented", () => {
+describe("Grakk: Shield Bash and his Standard", () => {
+  /** His Standard planted at (x, z), standing as cover for `time` seconds. */
+  const plant = (s: ReturnType<typeof scene>, x: number, z: number, time = 5) => {
+    const flag = companionOf(s.state, s.a)!;
+    Object.assign(flag, { dead: false, respawn: 0, mode: "cover", modeTime: time, attackTimer: 0 });
+    place(flag, x, z);
+    return flag;
+  };
+
+  it("Shield Bash shoves without a stun on an enemy that is not slowed", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -10, 4);
     place(s.b, -10, 2);
@@ -285,15 +293,15 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     expect(hasStatus(s.b, "stun")).toBe(false);
   });
 
-  it("Shield Bash on the Hound's quarry ([revealed]) stuns as it shoves", () => {
+  it("Shield Bash on an enemy under a [slow] stuns as it shoves", () => {
     const bash = grakk.abilities.e!;
     if (bash.kind !== "cone") throw new Error("Shield Bash is a cone");
     const stun = bash.onHit.status?.find((st) => st.id === "stun");
-    expect(stun?.ifOn).toBe("revealed");
+    expect(stun?.ifOn).toBe("slow");
     const s = scene("grakk", "pyra");
     place(s.a, -10, 4);
     place(s.b, -10, 2);
-    setStatus(s.b, "revealed", { time: 3 });
+    setStatus(s.b, "slow", { time: 1, amount: 0.3 });
     s.press(0, "e", -10, 2);
     const ev = s.run(bash.castTime! + 2 * TICK_DT);
     expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(stun!.duration);
@@ -302,22 +310,15 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     expect(s.b.z).toBeLessThan(0);
   });
 
-  it("the hunt in one go: the Hound's pounce, the Leap to its quarry, the Bash that stuns", () => {
-    const s = scene("grakk", "pyra", true);
-    const dog = companionOf(s.state, s.a)!;
-    dog.dead = false;
-    dog.respawn = 0;
-    place(s.a, -10, 9);
-    place(dog, -10, 8);
-    place(s.b, -10, -1);
-    s.a.energy = 100;
-    s.press(0, "companion", -10, -1);
-    s.run(1.2);
-    expect(hasStatus(s.b, "revealed")).toBe(true);
-    s.press(0, "mobility", -10, 0);
-    s.run(grakk.abilities.mobility!.kind === "leap" ? grakk.abilities.mobility!.duration + 0.15 : 0);
-    expect(Math.hypot(s.a.x - s.b.x, s.a.z - s.b.z)).toBeLessThan(2);
-    s.press(0, "e", s.b.x, s.b.z);
+  it("the axe, then the shield: the throw's slow is what the Bash stuns", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -10, 8);
+    place(s.b, -10, 1);
+    s.press(0, "secondary", -10, 1);
+    s.run(grakk.abilities.secondary!.castTime! + 0.3);
+    expect(hasStatus(s.b, "slow")).toBe(true);
+    place(s.a, -10, 3);
+    s.press(0, "e", -10, 1);
     const ev = s.run(grakk.abilities.e!.castTime! + 2 * TICK_DT);
     expect(of(ev, "status").some((e) => e.unit === s.b.id && e.status === "stun")).toBe(true);
   });
@@ -335,80 +336,81 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(rules.slam.stun);
   });
 
-  it("the Axe Throw points the Hound at whoever it hits, and it bites without a second pin", () => {
+  it("the Standard holds a [guard] over him within its ring, and none beyond it", () => {
+    const cmd = standard.command;
+    if (cmd.kind !== "post" || !cmd.aura) throw new Error("expected a Standard with an aura");
     const s = scene("grakk", "pyra", true);
-    const dog = companionOf(s.state, s.a)!;
-    place(s.a, -10, 8);
-    place(s.b, -10, 0);
-    // The Hound out somewhere else, having pinned this command already.
-    dog.dead = false;
-    dog.respawn = 0;
-    dog.mode = "engage";
-    dog.modeTime = 3;
-    dog.target = s.b.id;
-    dog.pinned = true;
-    place(dog, -4, 8);
-    s.press(0, "secondary", -10, 0);
-    const ev = s.run(grakk.abilities.secondary!.castTime! + 0.6);
-    expect(of(ev, "companionSic")).toHaveLength(1);
-    expect(["go", "engage"]).toContain(dog.mode as string);
-    const bite = s.run(1.5);
-    expect(of(bite, "companionAttack").some((e) => e.target === s.b.id)).toBe(true);
-    expect(hasStatus(s.b, "root")).toBe(false);
-    expect(hasStatus(s.b, "revealed")).toBe(true);
+    place(s.a, -10, 4);
+    place(s.b, 10, 10);
+    plant(s, -10, 4 - (cmd.aura.radius - 1));
+    s.run(0.2);
+    expect(hasStatus(s.a, "guard")).toBe(true);
+    place(s.a, -10, 4 + cmd.aura.radius + 2);
+    s.run(1);
+    expect(hasStatus(s.a, "guard")).toBe(false);
   });
 
-  it("sends the Hound once a command: a second axe does not keep it out", () => {
-    const s = scene("grakk", "pyra", true);
-    const dog = companionOf(s.state, s.a)!;
-    place(s.a, -10, 8);
-    place(s.b, -10, 0);
-    dog.dead = false;
-    dog.respawn = 0;
-    dog.mode = "engage";
-    dog.modeTime = 3;
-    dog.target = s.b.id;
-    place(dog, -4, 8);
-    s.press(0, "secondary", -10, 0);
-    const first = s.run(grakk.abilities.secondary!.castTime! + 0.6);
-    expect(of(first, "companionSic")).toHaveLength(1);
-    s.a.cooldowns.secondary = 0;
-    s.press(0, "secondary", s.b.x, s.b.z);
-    const second = s.run(grakk.abilities.secondary!.castTime! + 0.6);
-    expect(of(second, "companionSic")).toHaveLength(0);
+  it("a Cleave within the Standard's ring brings the axe back sooner than one away from it", () => {
+    const cleave = grakk.abilities.primary!;
+    if (cleave.kind !== "cone" || !cleave.onHit.cutsCooldown?.byCompanion) throw new Error("expected a Cleave that reads the Standard");
+    const cut = cleave.onHit.cutsCooldown;
+    const after = (planted: boolean) => {
+      const s = scene("grakk", "pyra", true);
+      place(s.a, -10, 4);
+      place(s.b, -10, 2);
+      if (planted) plant(s, -12, 4);
+      s.a.cooldowns.secondary = 4;
+      s.press(0, "primary", -10, 2);
+      s.run(cleave.castTime! + 2 * TICK_DT);
+      return s.a.cooldowns.secondary;
+    };
+    const away = after(false);
+    const near = after(true);
+    expect(near).toBeCloseTo(away - (cut.byCompanion!.seconds - cut.seconds), 1);
   });
 
+  it("the Standard is hard: a Shield Bash into it is a slam", () => {
+    const s = scene("grakk", "pyra", true);
+    place(s.a, -10, 4);
+    place(s.b, -10, 2.2);
+    plant(s, -10, 0.6);
+    s.press(0, "e", -10, 2);
+    const ev = s.run(grakk.abilities.e!.castTime! + 0.5);
+    expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
+  });
 });
 
-describe("Grakk: Leap to the Hound's quarry", () => {
+describe("Grakk: Leap to his Standard", () => {
   const leap = grakk.abilities.mobility!;
-  if (leap.kind !== "leap" || !leap.quarry || !leap.landing) throw new Error("expected a Leap with a quarry");
-  const quarry = leap.quarry;
-  const landing = leap.landing;
-  /** Grakk at (-10, 8) leaps at Pyra 10 m off at (-10, -2), aiming a metre short of her. */
-  const jump = (scented: boolean) => {
-    const s = scene("grakk", "pyra");
+  if (leap.kind !== "leap" || !leap.toCompanion) throw new Error("expected a Leap to the Standard");
+  const back = leap.toCompanion;
+  /** Grakk at (-10, 8) leaps toward (-10, -1), 9 m off; his Standard, if planted, stands at (-10, -2). */
+  const jump = (planted: boolean) => {
+    const s = scene("grakk", "pyra", true);
     place(s.a, -10, 8);
-    place(s.b, -10, -2);
-    if (scented) setStatus(s.b, quarry.status, { time: 3 });
+    place(s.b, 10, 10);
+    const flag = companionOf(s.state, s.a)!;
+    if (planted) {
+      flag.dead = false;
+      flag.respawn = 0;
+      flag.mode = "cover";
+      flag.modeTime = 5;
+      place(flag, -10, -2);
+    }
     s.press(0, "mobility", -10, -1);
     s.run(leap.duration + 0.2);
-    return s;
+    return { s, flag };
   };
 
-  it("reaches a [revealed] enemy beyond his own reach and lands beside them", () => {
-    const s = jump(true);
-    const d = Math.hypot(s.a.x - s.b.x, s.a.z - s.b.z);
-    expect(d).toBeLessThan(s.a.radius + s.b.radius + 0.3);
-    expect(s.b.hp).toBe(s.b.maxHp - landing.onHit.damage);
-    // The landing is a blow and nothing held.
-    expect(hasStatus(s.b, "slow")).toBe(false);
+  it("reaches his Standard beyond his own reach and lands beside it", () => {
+    const { s, flag } = jump(true);
+    expect(10).toBeLessThanOrEqual(back.reach);
+    expect(Math.hypot(s.a.x - flag.x, s.a.z - flag.z)).toBeLessThan(s.a.radius + flag.radius + 0.3);
   });
 
-  it("without the scent he leaps only his own reach", () => {
-    const s = jump(false);
+  it("without it he leaps only his own reach", () => {
+    const { s } = jump(false);
     expect(8 - s.a.z).toBeCloseTo(leap.maxRange, 1);
-    expect(s.a.z - s.b.z).toBeGreaterThan(1.5);
   });
 });
 
@@ -458,23 +460,14 @@ describe("Grakk: Shield Wall", () => {
     expect(s.a.hp).toBeLessThan(s.a.maxHp);
   });
 
-  it("a blow on it, even a shove, is stopped whole: its dealer is stunned and the Hound goes for them", () => {
-    const s = raised("grakk", 2.5, true);
-    // The Hound out, by his side.
-    const dog = companionOf(s.state, s.a)!;
-    dog.dead = false;
-    dog.respawn = 0;
-    dog.mode = "engage";
-    dog.modeTime = 3;
-    dog.target = s.b.id;
-    place(dog, -4, 4);
+  it("a blow on it, even a shove, is stopped whole: its dealer is stunned", () => {
+    const s = raised("grakk", 2.5);
     s.press(1, "e", -10, 4);
     const ev = s.run(0.7);
     expect(of(ev, "shieldBlock").filter((e) => e.unit === s.a.id && e.blow)).toHaveLength(1);
     expect(s.a.hp).toBe(s.a.maxHp);
     expect(s.a.z).toBeCloseTo(4, 1);
     expect(hasStatus(s.b, "stun")).toBe(true);
-    expect(of(ev, "companionSic").filter((e) => e.target === s.b.id)).toHaveLength(1);
   });
 
   it("a strike on the ground passes under it", () => {

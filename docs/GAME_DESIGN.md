@@ -350,7 +350,8 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 - **Team colours**: ally cyan `#39d0ff`, enemy red `#ff4d3d`, used for the ring under the feet, telegraph outlines and
   health bars.
 - **Every cast or delayed ability has a telegraph**: an outline in the team colour, a fill in the ability's colour, the
-  fill's progress the time left. The basic attack has none (as in Battlerite): it is read off the champion, its cast
+  fill's progress the time left. The outline carries it, as in Battlerite: a bright edge with a glow, a head at the
+  end of a lane, a second finer ring and teeth on a circle; a held one shows its full reach at once and fills to where it would reach now; a double's copy is much fainter. The basic attack has none (as in Battlerite): it is read off the champion, its cast
   bar and its sound; its EX and Spit Out keep theirs. Nor does a melee basic attack flash its reach on the floor when it
   lands; the training range's **LMB reach** switch (key 7) draws both. Telegraphs are light (`render/telegraph.ts`), and a wind-up cut
   short (a stun, a shove, a silence; not a cancel) flashes red and fades. A shot's line (a skill-shot, a fan) is its
@@ -465,6 +466,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 |---|---|---|---|
 | Pyra | Shift + Space | **Flash Fire** | The Blink lands in a blast: 6 damage and a 3 m knockback within 2.5 m |
 | Grakk | Shift + RMB | **Hooked Axe** | The axe also drags whoever it hits 3 m toward him |
+| Borza | Shift + RMB | **Net Bolt** | A weighted bolt in place of the draw: 8 damage and a `net` for up to 2.5 s, cut by 20 damage |
 | Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
 | Lune | Shift + RMB | **Undertow** | A wider Ebb that leaves three stacks of light before it lands: always a strong throw |
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
@@ -627,7 +629,8 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
    0.7 s, or a skill-shot with a wind-up of at least 0.5 s. A quick shot carries short control.
 4. **Hard control is best earned by a condition**: a wall (the slam does this for every shove), a status already on the
    target, or the enemy's own mistake (a press it punishes, an area that stuns whoever walks out of it). A silence the
-   enemy presses into (a jinx's) may hold up to 2 s (`content.test.ts`).
+   enemy presses into (a jinx's) may hold up to 2 s, and a trap the enemy walks onto, set where it was seen arming, a
+   root of up to 1.3 s (`content.test.ts`).
 5. **One button, two steps** is welcome: a small circle that roots and then a wider one that silences; a seed that nudges
    on hit and stuns when it blooms.
 6. **Control of shots counts**: a zone that slows, turns or swallows enemy projectiles controls a ranged kit as a root
@@ -640,7 +643,8 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Champion | E | Control |
 |---|---|---|
 | Pyra | Firewall | a stripe that burns and slows whoever crosses it; kindles her shots and her Wisp |
-| Grakk | Shield Bash | knockback 3 m; on the Hound's quarry (`revealed`) also `stun` 0.5 s |
+| Grakk | Shield Bash | knockback 3 m; on an enemy under a `slow` (his axe's) also `stun` 0.5 s |
+| Borza | Snare | a jaw trap, hidden once armed: `root` 1.3 s and `prey` on whoever steps on it |
 | Krom | Fault Line | a light knockback (2 m, no slam) out to both sides, and a furrow no body crosses |
 | Lune | Moonring | none of its own (the owner's call): a pool for 3 s that hurts and adds a stack of `light` every 0.5 s, so her shoves carry further |
 | Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
@@ -687,7 +691,8 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Companion | Owner | Command |
 |---|---|---|
 | Wisp (flies) | [Pyra](champions/pyra.md) | holds a point 6 s as a sentry, shooting sparks |
-| Hound | [Grakk](champions/grakk.md) | sprints to a point, bites, pins 1 s and marks with its scent, then fights 4 s |
+| Hound | [Borza](champions/borza.md) | sprints to a point and pounces, the harder the longer its run, with a `fear`; R again sends it to a new point; then fights 4 s |
+| Standard | [Grakk](champions/grakk.md) | thrown up to 9 m, stands 6 s as hard cover; a guard for his side within 4 m |
 | Boulder | [Krom](champions/krom.md) | curls up while R is held, then rolls, bouncing off walls; lies as cover 5 s |
 | Moon (flies) | [Lune](champions/lune.md) | a gravity well 4 s: pulls enemies and crates, bends and orbits her shots |
 | Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (12 damage, stun); broken, it spills brine |
@@ -786,13 +791,13 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
 
 ### Roster
 
-Fifteen champions. "Art" is a portrait, a select tile, drawn ability icons and an animated model. A first draft has a
+Sixteen champions. "Art" is a portrait, a select tile, drawn ability icons and an animated model. A first draft has a
 portrait, a tile and drawn icons, starting values, and no playtest or bot batch yet.
 
 | Champion | Role | R | Status | Page |
 |---|---|---|---|---|
 | Pyra | Fire mage · ranged | Wisp | Art; voice lines (test) | [pyra](champions/pyra.md) |
-| Grakk | Warrior · melee | Hound | Art | [grakk](champions/grakk.md) |
+| Grakk | Warrior · melee | Standard | Art; placeholder Standard | [grakk](champions/grakk.md) |
 | Krom | Mason · melee | Boulder | Art | [krom](champions/krom.md) |
 | Lune | Moon priestess · controller | Moon | Art | [lune](champions/lune.md) |
 | Gochu | Crab infiltrator · melee | Kimchi Jar | Art | [gochu](champions/gochu.md) |
@@ -806,6 +811,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 | Senba | Origami sorceress · control of space | Crane | First draft; placeholder model | [senba](champions/senba.md) |
 | Trill | Cricket fiddler · tempo support | Fork | First draft; placeholder model | [trill](champions/trill.md) |
 | Rosmar | Walrus harpooner · melee | Anchor | First draft; animated model | [rosmar](champions/rosmar.md) |
+| Borza | Hunter · ranged | Hound | First draft: portrait and tile, line icons, placeholder model | [borza](champions/borza.md) |
 
 ---
 

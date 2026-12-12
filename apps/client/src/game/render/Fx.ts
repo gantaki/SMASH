@@ -2,17 +2,21 @@
 // Readability rules (docs/GAME_DESIGN.md §3 "Readability rules"): outline = team colour, fill = ability colour, fill progress = time left.
 
 import * as THREE from "three";
-import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
+import { STATUSES, abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, onField, reach, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
+import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 /** Where a thrown stake will go in: a ring this much wider than the post, filling as it gets there. */
 const STAKE_MARK = 0.35;
+/** The height a projectile flies at (m): the rim under it is drawn this far down, a creature runs this far down. */
+const FLIGHT_Y = 1.15;
 /** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */
 const REWIND_LINE = 0.35;
-import { propModel } from "./characters.ts";
+import { characterModel, modelAnim, propModel } from "./characters.ts";
+import { Animator } from "./animator.ts";
 import type { Particles } from "./Particles.ts";
 import { Boulder } from "./vfx/Boulder.ts";
 import { CHAMPION_FX } from "./vfx/champions.ts";
@@ -69,6 +73,8 @@ interface ProjectileView {
   prop?: THREE.Object3D;
   /** A prop that flies point first instead (a harpoon): turned to the way it flies, not spun. */
   propPointFirst?: boolean;
+  /** A prop that is an animated creature (Borza's Pack, drawn as her Hound): its clips, run at its speed. */
+  runner?: Animator;
   chain?: THREE.Line;
   col: [RGB, RGB];
   heavy: boolean;
@@ -95,6 +101,8 @@ interface CastView {
   kind: Ability["kind"];
   /** For a telegraph whose length follows the cursor (a charge): the part that is stretched along it. */
   stretch?: THREE.Object3D;
+  /** A lane's head (LaneHead). */
+  head?: LaneHead;
   /** A fan of shots: the fill of every ray (`progress` is one of them); they grow together. */
   rays?: THREE.Object3D[];
   /**
@@ -109,14 +117,57 @@ interface CastView {
   mark?: THREE.Object3D;
 }
 
+/**
+ * The head at the end of a lane (telegraphShapes.ts): it rides the end of the path as it grows. A held one (a charge, a
+ * drawn shot, a curling roll) stands at the end of a full hold from the start, and lights up in its ability's colour
+ * when the hold is full; a charge's path has chevrons in it.
+ */
+interface LaneHead {
+  root: THREE.Group;
+  line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** The head's length: the lane's edges stop this far short of the end. */
+  long: number;
+  team: THREE.Color;
+  lit: THREE.Color;
+  chevrons?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
+}
+
+/** What a lane is drawn with besides its edges: a head, chevrons (out to `chevrons` metres). */
+interface LaneParts {
+  head?: boolean;
+  chevrons?: number;
+}
+
 /** A strip on the ground from a point along a direction: the path of a charge, a roll, a pounce. */
 interface StripView {
   group: THREE.Group;
+  /** Its head (LaneHead); with one, its length is set by `setLane`. */
+  head?: LaneHead;
   /** Scaled along z to the strip's length. */
   stretch: THREE.Group;
   /** Scaled along z from 0 to 1 as the moment comes. */
   fill: THREE.Mesh;
 }
+
+/**
+ * A hound hung on a unit in [maul] (Borza's Run to Ground): the Hound's model at its side, behind the way it runs,
+ * turned to it, running with it and biting every half second.
+ */
+interface MaulView {
+  group: THREE.Group;
+  runner?: Animator;
+  /** Seconds to the next bite. */
+  bite: number;
+  /** The side it hangs on: the angle from the unit to the hound (the facing convention), turned to behind its run. */
+  side: number;
+  last: { x: number; z: number };
+}
+
+/** How far out from a body's edge a hound hangs on (m), and how fast it swings round to behind its run (1/s). */
+const MAUL_HOLD = 0.35;
+const MAUL_SWING = 6;
 
 interface AreaView {
   group: THREE.Group;
@@ -132,6 +183,19 @@ interface YankView {
 
 /** A full circle of a swing is drawn in this many legs (a shorter one in its share of them, two at least). */
 const YANK_LEGS = 24;
+
+/** A jaw trap's look: its jaws' share of its trigger radius, how many teeth stand round them, iron and teeth. */
+const TRAP_JAW = 0.55;
+const TRAP_TEETH = 10;
+const TRAP_IRON = 0x3d3a36;
+const TRAP_TOOTH = 0xb9b2a4;
+
+interface TrapView {
+  group: THREE.Group;
+  edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  iron: THREE.MeshBasicMaterial[];
+}
 
 interface ZoneView {
   group: THREE.Group;
@@ -236,6 +300,8 @@ export class Fx {
   private readonly projectiles = new Map<number, ProjectileView>();
   private readonly grounds = new Map<number, GroundView>();
   private readonly zones = new Map<number, ZoneView>();
+  /** Jaw traps (TrapAbility): the iron jaws on the floor, and the ring that fills while they arm. */
+  private readonly traps = new Map<number, TrapView>();
   private readonly casts = new Map<number, CastView>();
   /** Telegraphs of wind-ups cut short, turned red and fading (INTERRUPT), with the opacity each mesh had. */
   private readonly cuts: { group: THREE.Group; t: number; base: [THREE.MeshBasicMaterial, number][] }[] = [];
@@ -269,6 +335,8 @@ export class Fx {
   private readonly folds = new Map<number, AreaView>();
   /** A catch held overhead (a grab): the path it will be thrown along. */
   private readonly heaves = new Map<number, StripView>();
+  /** A hound hung on whoever is in [maul] (MaulView). */
+  private readonly mauls = new Map<number, MaulView>();
   /** A companion held on its owner's line before he rips it out (Rosmar's Anchor): the line, and the way it will fly. */
   private readonly yanks = new Map<number, YankView>();
 
@@ -456,7 +524,13 @@ export class Fx {
     const quill = !drawn && p.visual.shape === "quill";
     const bullet = !drawn && p.visual.shape === "bullet";
     // Until the prop's model has loaded it is drawn as a plain core.
-    const prop = !drawn && p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
+    // A creature for a prop (an animated model, not a cut one) runs on the floor on its own clips.
+    const creature = !drawn && p.visual.shape === "prop" && p.visual.prop && modelAnim(p.visual.prop) ? characterModel(p.visual.prop) : null;
+    const runner = creature?.clips.length ? new Animator(creature.model, creature.clips, modelAnim(p.visual.prop!)!.gait) : undefined;
+    if (creature && runner) {
+      creature.model.position.y = -FLIGHT_Y;
+    }
+    const prop = creature && runner ? creature.model : !drawn && p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
     const coreSize = p.visual.shape === "prop" ? PROP_CORE : p.visual.size;
     // A shot drawn by a code effect in flight has no core: the effect draws its head.
     const core = quill || bullet || prop || drawn ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
@@ -514,6 +588,7 @@ export class Fx {
       bullet,
       prop: spin,
       propPointFirst: p.visual.spin === false,
+      runner,
       col: champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(p.visual.glow), rgb(p.visual.glow)],
       heavy: !!p.visual.heavy,
     };
@@ -533,17 +608,14 @@ export class Fx {
     const team = this.teamColor(g.team);
     const color = a?.color ?? "#ff7a2b";
     const group = new THREE.Group();
-    const base = new THREE.Mesh(G.circle, basic(team, 0.14));
-    base.scale.setScalar(g.radius);
+    const rim = this.rim(g.radius, team, 0.14);
+    const edge = rim.userData.edge as GroundView["edge"];
     const fill = new THREE.Mesh(G.circle, basic(color, 0.42, true));
-    fill.position.y = 0.006;
-    const edge = new THREE.Mesh(edgeRing(g.radius), basic(team, 0.95));
-    edge.scale.setScalar(g.radius);
-    edge.position.y = 0.012;
+    fill.position.y = 0.004;
     // A ring that closes in on the edge: reaching it = detonation.
     const closing = new THREE.Mesh(G.hairline, basic(0xffffff, 0.0, true));
     closing.position.y = 0.018;
-    group.add(base, fill, edge, closing);
+    group.add(rim, fill, closing);
     soften(group);
     const voice = this.voiceOf(g.team, g.owner);
     hush(group, voice);
@@ -556,9 +628,9 @@ export class Fx {
   }
 
   /** A wind-up's telegraph, drawn as telegraph.ts says (lighter than it is made). */
-  private makeCast(u: ChampionUnit, a: Ability): CastView | null {
+  private makeCast(u: ChampionUnit, a: Ability, quiet = 1): CastView | null {
     const v = this.buildCast(u, a);
-    if (v) this.voiced(v, u.team, u.id);
+    if (v) this.voiced(v, u.team, u.id, quiet);
     return v;
   }
 
@@ -567,10 +639,10 @@ export class Fx {
     return telegraphVoice(team, owner, this.viewerTeam, this.viewer);
   }
 
-  /** A telegraph drawn as telegraph.ts says: lighter than it is made, and an ally's quieter still. */
-  private voiced<V extends { group: THREE.Object3D }>(v: V, team: 0 | 1, owner: number): V {
+  /** A telegraph drawn as telegraph.ts says: lighter than it is made, and an ally's quieter still (`quiet`: quieter yet, a double's copy). */
+  private voiced<V extends { group: THREE.Object3D }>(v: V, team: 0 | 1, owner: number, quiet = 1): V {
     soften(v.group);
-    hush(v.group, this.voiceOf(team, owner));
+    hush(v.group, this.voiceOf(team, owner) * quiet);
     return v;
   }
 
@@ -620,44 +692,31 @@ export class Fx {
       return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, tip };
     } else if (a.kind === "spit") {
       // What is spat out goes along the aim: a strip, as long as the thing held goes (set every frame).
-      const strip = this.makeStrip(u.team, a.color, SPIT_WIDTH);
-      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch };
+      const strip = this.makeStrip(u.team, a.color, SPIT_WIDTH, { head: true });
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, head: strip.head };
+    } else if (a.kind === "projectile" && a.charge) {
+      // A drawn shot: its lane grows with the draw (chargedReach), the head at the end of it.
+      const strip = this.makeStrip(u.team, a.color, Math.max(a.radius * 2, 0.5), { head: true });
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, head: strip.head };
     } else if (a.kind === "projectile" || a.kind === "encore") {
-      const range = a.range;
-      const w = Math.max(a.radius * 2, 0.5);
-      const base = new THREE.Mesh(G.line, basic(team, 0.2));
-      base.scale.set(w, 1, range);
-      const fill = new THREE.Mesh(G.line, basic(a.color, 0.5, true));
-      fill.scale.set(w, 1, 0.01);
-      fill.position.y = 0.005;
-      const tip = new THREE.Mesh(G.line, basic(team, 0.9));
-      tip.scale.set(w, 1, 0.12);
-      tip.position.set(0, 0.008, range - 0.12);
-      for (const sx of [-1, 1]) {
-        const side = new THREE.Mesh(G.line, basic(team, 0.7));
-        side.scale.set(TELEGRAPH.side, 1, range);
-        side.position.set((sx * w) / 2, 0.008, 0);
-        group.add(side);
-      }
-      group.add(base, fill, tip);
-      progress = fill;
+      // A skill-shot's lane, as wide as its hitbox, to its range, with a head at the end.
+      const strip = this.makeStrip(u.team, a.color, Math.max(a.radius * 2, 0.5), { head: true });
+      this.setLane(strip, a.range);
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, head: strip.head };
     } else if (a.kind === "cone" || a.kind === "gulp" || a.kind === "heave") {
       // (A Big Gulp takes whoever stands in its cone, as a blow would hit them.)
       // (A grab reaches as a cone does: the sector its catch has to stand in.)
       const half = a.halfAngleDeg * DEG;
-      const base = new THREE.Mesh(sector(half), basic(team, 0.22));
-      base.scale.setScalar(a.range);
-      const fill = new THREE.Mesh(sector(half), basic(a.color, 0.5, true));
+      const fill = new THREE.Mesh(sector(half), basic(a.color, 0.45, true));
       fill.position.y = 0.005;
-      group.add(base, fill);
+      group.add(this.coneRim(a.range, half, team, 0.14), fill);
       progress = fill;
     } else if (a.kind === "recoil") {
       // The blast in front, and behind the caster the way it will be thrown (along the ground, or over it in an arc:
       // RecoilAbility.arc), as wide as it is, to where it comes to rest.
       const half = a.cone.halfAngleDeg * DEG;
-      const base = new THREE.Mesh(sector(half), basic(team, 0.22));
-      base.scale.setScalar(a.cone.range);
-      const fill = new THREE.Mesh(sector(half), basic(a.color, 0.5, true));
+      const base = this.coneRim(a.cone.range, half, team, 0.14);
+      const fill = new THREE.Mesh(sector(half), basic(a.color, 0.45, true));
       fill.position.y = 0.005;
       const back = new THREE.Mesh(G.line, basic(team, 0.14));
       back.scale.set(u.radius * 2, 1, a.distance);
@@ -671,45 +730,29 @@ export class Fx {
       // The circle the blow lands on, ahead of the caster along the aim (the group turns with it).
       // (A charged blow's own circle, when it is charged: SmashAbility.empoweredRadius.)
       const radius = smashRadius(u, a);
-      const base = new THREE.Mesh(G.circle, basic(team, 0.2));
-      base.scale.setScalar(radius);
-      const edge = new THREE.Mesh(edgeRing(radius), basic(team, 0.8));
-      edge.scale.setScalar(radius);
-      edge.position.y = 0.008;
-      const fill = new THREE.Mesh(G.circle, basic(a.color, 0.5, true));
+      const edge = this.rim(radius, team, 0.14);
+      const fill = new THREE.Mesh(G.circle, basic(a.color, 0.45, true));
       fill.position.y = 0.005;
-      for (const m of [base, edge, fill]) m.position.z = a.distance;
-      group.add(base, edge, fill);
+      for (const m of [edge, fill]) m.position.z = a.distance;
+      group.add(edge, fill);
       progress = fill;
     } else if (a.kind === "rewind" || a.kind === "gust") {
       // Who is inside this circle when it fills goes back with her; the wind that will blow round her.
-      const base = new THREE.Mesh(G.circle, basic(team, 0.06));
-      base.scale.setScalar(a.radius);
-      const edge = new THREE.Mesh(edgeRing(a.radius), basic(team, 0.8));
-      edge.scale.setScalar(a.radius);
       const fill = new THREE.Mesh(G.ring, basic(a.color, 0.9, true));
       fill.position.y = 0.005;
-      group.add(base, edge, fill);
+      group.add(this.rim(a.radius, team, 0.06), fill);
       progress = fill;
     } else if (a.kind === "groundAoe" || a.kind === "slowDome") {
-      const base = new THREE.Mesh(G.circle, basic(team, 0.1));
-      base.scale.setScalar(a.radius);
-      const edge = new THREE.Mesh(edgeRing(a.radius), basic(team, 0.8));
-      edge.scale.setScalar(a.radius);
       const fill = new THREE.Mesh(G.circle, basic(a.color, 0.3, true));
       fill.position.y = 0.005;
-      group.add(base, edge, fill);
+      group.add(this.rim(a.radius, team, 0.1), fill);
       progress = fill;
     } else if (a.kind === "blink") {
       // Where the caster will arrive: a spot its own size, or the reach of the blast it arrives in.
       const r = a.arrival?.radius ?? u.radius;
-      const base = new THREE.Mesh(G.circle, basic(team, a.arrival ? 0.14 : 0.08));
-      base.scale.setScalar(r);
-      const edge = new THREE.Mesh(edgeRing(r), basic(team, 0.8));
-      edge.scale.setScalar(r);
       const fill = new THREE.Mesh(G.circle, basic(a.color, a.arrival ? 0.4 : 0.25, true));
       fill.position.y = 0.005;
-      group.add(base, edge, fill);
+      group.add(this.rim(r, team, a.arrival ? 0.12 : 0.08), fill);
       progress = fill;
     } else if (a.kind === "ring") {
       // Where the ring of walls will stand.
@@ -721,8 +764,8 @@ export class Fx {
       progress = fill;
     } else if (a.kind === "dash") {
       // The path of the charge, as wide as the charger: it follows the cursor, so its length is set every frame.
-      const strip = this.makeStrip(u.team, a.color, u.radius * 2);
-      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch };
+      const strip = this.makeStrip(u.team, a.color, u.radius * 2, { head: true, chevrons: a.maxRange });
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, head: strip.head };
     } else if (a.kind === "firewall") {
       // The stripe of fire to come: across the line of aim, filling from one end.
       const base = new THREE.Mesh(G.line, basic(team, 0.6));
@@ -776,21 +819,17 @@ export class Fx {
     } else if (a.kind === "effigy") {
       // Where the effigy will rise, in front of the caster (the group turns with the aim), and a mark on whoever it
       // will stand for: the mark is put on that champion every frame (sync).
-      const base = new THREE.Mesh(G.circle, basic(team, 0.18));
-      base.scale.setScalar(a.radius);
-      const edge = new THREE.Mesh(edgeRing(a.radius), basic(team, 0.8));
-      edge.scale.setScalar(a.radius);
-      edge.position.y = 0.008;
+      const edge = this.rim(a.radius, team, 0.14);
       const fill = new THREE.Mesh(G.circle, basic(a.color, 0.5, true));
       fill.position.y = 0.005;
-      for (const m of [base, edge, fill]) m.position.z = a.distance;
+      for (const m of [edge, fill]) m.position.z = a.distance;
       const mark = new THREE.Mesh(G.band, basic(a.color, 0.85, true));
       mark.position.y = 0.012;
       // Its link (EffigyAbility.link): whoever stands inside when it rises, and after, is the one it takes.
       const link = new THREE.Mesh(G.ring, basic(a.color, 0.35, true));
       link.scale.setScalar(a.link);
       link.position.set(0, 0.006, a.distance);
-      group.add(base, edge, fill, mark, link);
+      group.add(edge, fill, mark, link);
       this.group.add(group);
       return { group, abilityId: a.id, progress: fill, kind: a.kind, mark };
     } else if (a.kind === "foldOver") {
@@ -812,27 +851,101 @@ export class Fx {
     return { group, abilityId: a.id, progress, kind: a.kind };
   }
 
-  /** A strip of the given width starting at the group's origin and running along +z; its length is `stretch.scale.z`. */
-  private makeStrip(team: 0 | 1, color: THREE.ColorRepresentation, width: number): StripView {
+  /**
+   * A lane of the given width starting at the group's origin and running along +z: a faint floor, two bright edges
+   * with a glow under them, and the fill of the moment coming; its length is `stretch.scale.z`, or with a head
+   * (`parts`), `setLane`'s.
+   */
+  private makeStrip(team: 0 | 1, color: THREE.ColorRepresentation, width: number, parts: LaneParts = {}): StripView {
     const tc = this.teamColor(team);
     const group = new THREE.Group();
     const stretch = new THREE.Group();
-    const base = new THREE.Mesh(G.line, basic(tc, 0.2));
+    const base = new THREE.Mesh(G.line, basic(tc, 0.12));
     base.scale.set(width, 1, 1);
-    const fill = new THREE.Mesh(G.line, basic(color, 0.5, true));
+    const fill = new THREE.Mesh(G.line, basic(color, 0.45, true));
     fill.scale.set(width, 1, 0.01);
     fill.position.y = 0.005;
-    for (const sx of [-1, 1]) {
-      const side = new THREE.Mesh(G.line, basic(tc, 0.7));
-      side.scale.set(TELEGRAPH.side, 1, 1);
-      side.position.set((sx * width) / 2, 0.008, 0);
-      stretch.add(side);
-    }
-    stretch.add(base, fill);
+    stretch.add(base, fill, ...this.laneEdges(tc, width, 1));
     group.add(stretch);
+    const view: StripView = { group, stretch, fill };
+    if (parts.head) view.head = this.laneHead(group, tc, color, width, parts);
     soften(group);
     this.group.add(group);
-    return { group, stretch, fill };
+    return view;
+  }
+
+  /**
+   * A lane's two edges, `width` apart, along +z from 0 to 1 (scaled to its length): a bright line over a faint glow.
+   * (`sides`: [0] for one line down the middle.)
+   */
+  private laneEdges(tc: THREE.ColorRepresentation, width: number, loud: number, sides: readonly number[] = [-1, 1]): THREE.Mesh[] {
+    const out: THREE.Mesh[] = [];
+    for (const sx of sides) {
+      const glow = new THREE.Mesh(G.line, basic(tc, 0.32 * loud));
+      glow.scale.set(OUTLINE.glow, 1, 1);
+      glow.position.set((sx * width) / 2, 0.006, 0);
+      const line = new THREE.Mesh(G.line, basic(tc, 0.95 * loud, true));
+      line.scale.set(OUTLINE.core, 1, 1);
+      line.position.set((sx * width) / 2, 0.009, 0);
+      out.push(glow, line);
+    }
+    return out;
+  }
+
+  /** The head of a lane, put in its group (LaneHead). */
+  private laneHead(group: THREE.Group, tc: THREE.ColorRepresentation, color: THREE.ColorRepresentation, width: number, parts: LaneParts): LaneHead {
+    const root = new THREE.Group();
+    const fill = new THREE.Mesh(headFill(width), basic(tc, 0.14));
+    const glow = new THREE.Mesh(headLine(width, OUTLINE.glow), basic(tc, 0.32));
+    glow.position.y = 0.006;
+    const line = new THREE.Mesh(headLine(width, OUTLINE.core), basic(tc, 0.95, true));
+    line.position.y = 0.009;
+    root.add(fill, glow, line);
+    group.add(root);
+    const head: LaneHead = { root, line, glow, fill, long: headSize(width).long, team: new THREE.Color(tc), lit: new THREE.Color(color) };
+    if (parts.chevrons) {
+      head.chevrons = [];
+      for (let z = OUTLINE.chevronEvery; z < parts.chevrons; z += OUTLINE.chevronEvery) {
+        const ch = new THREE.Mesh(chevron(width, OUTLINE.core * 1.2), basic(tc, 0.75, true));
+        ch.position.set(0, 0.008, z);
+        group.add(ch);
+        head.chevrons.push(ch);
+      }
+    }
+    return head;
+  }
+
+  /**
+   * Every frame, for a lane with a head: it is `length` long now, `max` at a full hold, held `share` of the way (1:
+   * full, and its head lit). The head's point is the end of the path; the edges stop at its base. A hold (`max` past
+   * `length`, or `share` above 0) draws its outline and head at `max` from the start, and the fill out to `length`: the
+   * longest it can go is shown at once, and how far it would go now fills it.
+   */
+  private setLane(v: StripView, length: number, max = length, share = 0): void {
+    const h = v.head;
+    if (!h) {
+      v.stretch.scale.z = Math.max(0.01, length);
+      return;
+    }
+    const held = share > 0 || max > length + 1e-6;
+    const full = share >= 1 - 1e-6;
+    const end = held ? Math.max(length, max) : length;
+    // A path shorter than the head draws a smaller head.
+    const k = Math.min(1, Math.max(0.01, end) / h.long) * (full ? 1.12 : 1);
+    const lane = Math.max(0, end - h.long * k);
+    v.stretch.scale.z = Math.max(0.01, lane);
+    h.root.position.z = lane;
+    h.root.scale.setScalar(k);
+    const colour = full ? h.lit : h.team;
+    h.line.material.color.copy(colour);
+    h.glow.material.color.copy(colour);
+    if (held) v.fill.scale.z = Math.max(0.01, Math.min(1, length / Math.max(0.01, lane)));
+    if (h.chevrons) for (const ch of h.chevrons) ch.visible = ch.position.z < lane - 0.15;
+  }
+
+  /** A wind-up's lane (CastView with a stretch): as `setLane`. */
+  private setCastLane(v: CastView, length: number, max = length, share = 0): void {
+    if (v.stretch) this.setLane({ group: v.group, stretch: v.stretch as THREE.Group, fill: v.progress as THREE.Mesh, head: v.head }, length, max, share);
   }
 
   private makeYank(team: 0 | 1, color: string, width: number): YankView {
@@ -848,14 +961,68 @@ export class Fx {
     return { group, chain, legs };
   }
 
+  /**
+   * The outline of a circle on the floor (telegraphShapes.ts OUTLINE): a faint floor at `floor`, the bright edge over its
+   * glow, and from a radius of a metre up a finer ring inside it and small teeth on the edge pointing in.
+   */
+  private rim(radius: number, tc: THREE.ColorRepresentation, floor: number): THREE.Group {
+    const group = new THREE.Group();
+    const base = new THREE.Mesh(G.circle, basic(tc, floor));
+    base.scale.setScalar(radius);
+    const glowOut = radius - OUTLINE.core / 2 + OUTLINE.glow / 2;
+    const glow = new THREE.Mesh(ringBand(glowOut - OUTLINE.glow, glowOut), basic(tc, 0.32));
+    glow.position.y = 0.006;
+    const edge = new THREE.Mesh(ringBand(radius - OUTLINE.core, radius), basic(tc, 0.95, true));
+    edge.position.y = 0.009;
+    group.add(base, glow, edge);
+    group.userData.edge = edge;
+    if (radius >= OUTLINE.plainBelow) {
+      const innerOut = radius - OUTLINE.innerAt;
+      const inner = new THREE.Mesh(ringBand(innerOut - OUTLINE.inner, innerOut), basic(tc, 0.55));
+      inner.position.y = 0.008;
+      const tooth = new THREE.Mesh(teeth(radius), basic(tc, 0.95));
+      tooth.position.y = 0.008;
+      group.add(inner, tooth);
+    }
+    return group;
+  }
+
+  /**
+   * The outline of a cone on the floor, pointing +z, `half` radians to each side, `range` metres long: as `rim`, its
+   * bright edge over a glow round the arc and down both sides, and a finer arc inside the outer one.
+   */
+  private coneRim(range: number, half: number, tc: THREE.ColorRepresentation, floor: number): THREE.Group {
+    const group = new THREE.Group();
+    const base = new THREE.Mesh(sector(half), basic(tc, floor));
+    base.scale.setScalar(range);
+    const glowOut = range - OUTLINE.core / 2 + OUTLINE.glow / 2;
+    const glow = new THREE.Mesh(arcBand(glowOut - OUTLINE.glow, glowOut, half), basic(tc, 0.32));
+    glow.position.y = 0.006;
+    const edge = new THREE.Mesh(arcBand(range - OUTLINE.core, range, half), basic(tc, 0.95, true));
+    edge.position.y = 0.009;
+    group.add(base, glow, edge);
+    if (range >= OUTLINE.plainBelow) {
+      const innerOut = range - OUTLINE.innerAt;
+      const inner = new THREE.Mesh(arcBand(innerOut - OUTLINE.inner, innerOut, half), basic(tc, 0.55));
+      inner.position.y = 0.008;
+      group.add(inner);
+    }
+    // Its sides, unless it is a whole circle.
+    if (half < Math.PI - 1e-3) {
+      for (const side of [-1, 1]) {
+        const ray = new THREE.Group();
+        ray.rotation.y = side * half;
+        ray.add(...this.laneEdges(tc, 0, 1, [0]));
+        ray.scale.z = range;
+        group.add(ray);
+      }
+    }
+    return group;
+  }
+
   private makeArea(radius: number, team: 0 | 1, color: string, withFill: boolean): AreaView {
     const group = new THREE.Group();
-    const base = new THREE.Mesh(G.circle, basic(this.teamColor(team), 0.1));
-    base.scale.setScalar(radius);
-    const edge = new THREE.Mesh(edgeRing(radius), basic(this.teamColor(team), 0.9));
-    edge.scale.setScalar(radius);
-    edge.position.y = 0.01;
-    group.add(base, edge);
+    group.add(this.rim(radius, this.teamColor(team), 0.1));
     const view: AreaView = { group };
     if (withFill) {
       view.fill = new THREE.Mesh(G.circle, basic(color, 0.35, true));
@@ -945,6 +1112,31 @@ export class Fx {
     return { group, fill, edge, voice: this.voiceOf(z.team, z.owner) };
   }
 
+  private makeTrap(t: Trap): TrapView {
+    const group = new THREE.Group();
+    const edge = new THREE.Mesh(edgeRing(t.radius, LINGER.edge), basic(this.teamColor(t.team), 0));
+    edge.scale.setScalar(t.radius);
+    edge.position.y = 0.01;
+    const fill = new THREE.Mesh(G.circle, basic(this.teamColor(t.team), 0, true));
+    // The jaws: an iron hoop, and teeth standing round it.
+    const ironMat = basic(TRAP_IRON, 0.99);
+    const toothMat = basic(TRAP_TOOTH, 0.99);
+    const hoop = new THREE.Mesh(G.band, ironMat);
+    hoop.scale.setScalar(t.radius * TRAP_JAW);
+    hoop.position.y = 0.02;
+    group.add(fill, edge, hoop);
+    for (let i = 0; i < TRAP_TEETH; i++) {
+      const a = (i / TRAP_TEETH) * TAU;
+      const tooth = new THREE.Mesh(G.cone, toothMat);
+      tooth.scale.set(0.06, 0.18, 0.06);
+      tooth.position.set(Math.sin(a) * t.radius * TRAP_JAW * 0.9, 0.09, Math.cos(a) * t.radius * TRAP_JAW * 0.9);
+      group.add(tooth);
+    }
+    group.position.set(t.x, 0.025, t.z);
+    this.group.add(group);
+    return { group, edge, fill, iron: [ironMat, toothMat] };
+  }
+
   private prune<V extends { group: THREE.Object3D }>(map: Map<number, V>, alive: Set<number>, extra?: (v: V) => void): void {
     for (const [id, v] of map) {
       if (alive.has(id)) continue;
@@ -1008,12 +1200,16 @@ export class Fx {
       let v = this.projectiles.get(p.id);
       if (!v) this.projectiles.set(p.id, (v = this.makeProjectile(p, state)));
       const q = pos(p);
-      v.group.position.set(q.x, 1.15, q.z);
+      v.group.position.set(q.x, FLIGHT_Y, q.z);
       const speed = Math.hypot(p.vx, p.vz) || 1;
       // A quill points the way it flies (a bounce or a reflection turns it). A core is a head, longer along its
       // flight; what trails behind it is the view's (a Spine loop) or sparks.
       if (v.quill || v.bullet) v.group.rotation.y = Math.atan2(p.vx, p.vz);
-      else if (v.prop) v.prop.rotation.y = v.propPointFirst ? Math.atan2(p.vx, p.vz) : -time * PROP_SPIN * Math.PI * 2;
+      else if (v.prop) v.prop.rotation.y = v.propPointFirst || v.runner ? Math.atan2(p.vx, p.vz) : -time * PROP_SPIN * Math.PI * 2;
+      if (v.runner) {
+        v.runner.locomote(Math.hypot(p.vx, p.vz));
+        v.runner.update(dt);
+      }
       else if (v.core) {
         v.core.group.rotation.y = Math.atan2(p.vx, p.vz);
         v.core.update(time);
@@ -1129,6 +1325,22 @@ export class Fx {
     this.prune(this.zones, seen);
     this.ramen.retainSimmers(seen);
 
+    // Jaw traps: open on the floor while they arm, where everyone sees them; then hidden from the enemy, who sees one
+    // only up close (trapVisibleTo), and faint to its own team.
+    seen.clear();
+    for (const t of state.traps) {
+      seen.add(t.id);
+      let v = this.traps.get(t.id);
+      if (!v) this.traps.set(t.id, (v = this.makeTrap(t)));
+      const arming = t.age < t.armTime;
+      v.group.visible = trapVisibleTo(state, this.viewerTeam, t);
+      v.fill.scale.setScalar(t.radius * Math.min(1, t.age / Math.max(t.armTime, 1e-3)));
+      v.fill.material.opacity = arming ? 0.28 : 0;
+      v.edge.material.opacity = arming ? 0.85 : t.team === this.viewerTeam ? 0.35 : 0.7;
+      for (const m of v.iron) m.opacity = arming || t.team !== this.viewerTeam ? 1 : 0.55;
+    }
+    this.prune(this.traps, seen);
+
     // Wind-ups, leap landing markers, channel areas.
     seen.clear();
     const leaping = new Set<number>();
@@ -1230,7 +1442,7 @@ export class Fx {
             const held = u.mouth?.content.kind;
             const tip = a.kind === "projectile" ? reach(state, u, u.aim, a.range) : u;
             const length = a.kind === "spit" ? (held === "ally" ? a.ally.distance : held === "companion" ? a.companion.range : SPIT_REACH) : Math.max(TONGUE_MIN_MARK, Math.hypot(tip.x - u.x, tip.z - u.z));
-            if (v.stretch) v.stretch.scale.z = length;
+            this.setCastLane(v, length);
             if (v.tip) v.tip.position.z = length;
             v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "dash") {
@@ -1238,14 +1450,22 @@ export class Fx {
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             // Charged, the path grows with the key held; otherwise it reaches for the cursor.
             const t = reach(state, u, u.aim, a.maxRange);
-            const length = a.charge ? chargedLength(a.minRange, a.maxRange, castChargeShare(state, u)) : Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
-            if (v.stretch) v.stretch.scale.z = length;
-            v.progress.scale.z = Math.max(0.01, k);
+            const share = castChargeShare(state, u);
+            const length = chargedReach(a, share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
+            this.setCastLane(v, length, a.charge ? a.maxRange : length, a.charge ? share : 0);
+            // (Charged, the fill is the reach now, set by setCastLane.)
+            if (!a.charge) v.progress.scale.z = Math.max(0.01, k);
+          } else if (a.kind === "projectile" && a.charge) {
+            v.group.position.set(p.x, 0.04, p.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            const share = castChargeShare(state, u);
+            // The outline is the full draw from the start; the fill is how far the shot would go now.
+            this.setCastLane(v, chargedReach(a, share)!, a.range, share);
           } else {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
-            else if (a.kind === "projectile" || a.kind === "encore") v.progress.scale.z = Math.max(0.01, a.range * k);
+            else if (a.kind === "projectile" || a.kind === "encore") v.progress.scale.z = Math.max(0.01, k);
             else if (a.kind === "rewind" || a.kind === "gust") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
             else if (a.kind === "cone" || a.kind === "gulp" || a.kind === "heave") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
@@ -1283,7 +1503,7 @@ export class Fx {
             w = undefined;
           }
           if (!w) {
-            const made = this.makeCast(u, shot);
+            const made = this.makeCast(u, shot, TELEGRAPH.double);
             if (made) this.casts.set(c.id, (w = made));
           }
           if (!w) continue;
@@ -1291,7 +1511,8 @@ export class Fx {
           const q = pos(c);
           w.group.position.set(q.x, 0.04, q.z);
           w.group.rotation.y = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
-          w.progress.scale.z = Math.max(0.01, shot.range * castProgress(state, u));
+          // (The fill is a share of the lane, which is scaled to its length already.)
+          w.progress.scale.z = Math.max(0.01, castProgress(state, u));
         }
       }
       // A jump pad's flight has no landing blow to telegraph (its landing spot is marked on the floor).
@@ -1369,14 +1590,61 @@ export class Fx {
       if (a?.kind !== "heave" || !kb) continue;
       seen.add(u.id);
       let v = this.heaves.get(u.id);
-      if (!v) this.heaves.set(u.id, (v = this.voiced(this.makeStrip(u.team, a.color, u.radius * 2), u.team, u.id)));
+      if (!v) this.heaves.set(u.id, (v = this.voiced(this.makeStrip(u.team, a.color, u.radius * 2, { head: true }), u.team, u.id)));
       const p = pos(u);
       v.group.position.set(p.x, 0.04, p.z);
       v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
-      v.stretch.scale.z = kb.distance;
+      this.setLane(v, kb.distance);
       v.fill.scale.z = Math.max(0.01, 1 - u.heave.time / a.hold);
     }
     this.prune(this.heaves, seen);
+
+    // A hound hung on whoever is in [maul] (Borza's Run to Ground): at its side, biting wherever it runs.
+    seen.clear();
+    for (const u of state.units) {
+      if (!onField(u) || !hasStatus(u, "maul")) continue;
+      const p = pos(u);
+      let v = this.mauls.get(u.id);
+      if (!v) {
+        const creature = characterModel("hound");
+        if (!creature) continue;
+        const group = new THREE.Group().add(creature.model);
+        const gait = modelAnim("hound")?.gait;
+        const runner = creature.clips.length && gait ? new Animator(creature.model, creature.clips, gait) : undefined;
+        this.group.add(group);
+        // It comes up on the side away from Borza (the champion that set it on), or behind the unit with none to find.
+        const by = statusOf(u, "maul")?.source;
+        const from = by !== undefined && by >= 0 ? state.units.find((o) => o.id === by) : undefined;
+        const side = from ? Math.atan2(p.x - from.x, p.z - from.z) : u.face + Math.PI;
+        this.mauls.set(u.id, (v = { group, runner, bite: 0, side, last: { x: p.x, z: p.z } }));
+      }
+      seen.add(u.id);
+      const vx = dt > 0 ? (p.x - v.last.x) / dt : 0;
+      const vz = dt > 0 ? (p.z - v.last.z) / dt : 0;
+      v.last = { x: p.x, z: p.z };
+      const speed = Math.hypot(vx, vz);
+      if (speed > 0.5 && dt > 0) {
+        // Swung round to behind the way it runs: dragged along.
+        const behind = Math.atan2(-vx, -vz);
+        const turn = Math.atan2(Math.sin(behind - v.side), Math.cos(behind - v.side));
+        v.side += turn * Math.min(1, MAUL_SWING * dt);
+      }
+      const off = u.radius + MAUL_HOLD;
+      v.group.position.set(p.x + Math.sin(v.side) * off, 0, p.z + Math.cos(v.side) * off);
+      // Hidden with the one it hangs on (the fog of war, a veil).
+      v.group.visible = !this.hidden.has(u.id);
+      v.group.rotation.y = v.side + Math.PI;
+      if (v.runner) {
+        v.runner.locomote(speed);
+        v.bite -= dt;
+        if (v.bite <= 0) {
+          v.runner.play("bite", speed > 0.5);
+          v.bite = STATUSES.maul.tickInterval ?? 0.5;
+        }
+        v.runner.update(dt);
+      }
+    }
+    this.prune(this.mauls, seen);
 
     // A companion held on its owner's line (Rosmar's Harpoon in his Anchor): the line, and the swing he will give it if
     // the latch ends now, toward his aim, laid out by the sim's own planFlight; it fills as the latch runs out. Once
@@ -1500,12 +1768,12 @@ export class Fx {
       if (a?.kind !== "roll") continue;
       seen.add(u.id);
       let v = this.rolls.get(u.id);
-      if (!v) this.rolls.set(u.id, (v = this.voiced(this.makeStrip(u.team, a.color, u.radius * 2), u.team, u.id)));
+      if (!v) this.rolls.set(u.id, (v = this.voiced(this.makeStrip(u.team, a.color, u.radius * 2, { head: true, chevrons: a.maxRange }), u.team, u.id)));
       const p = pos(u);
       const t = reach(state, u, u.aim, a.maxRange);
       v.group.position.set(p.x, 0.04, p.z);
       v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
-      v.stretch.scale.z = Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
+      this.setLane(v, Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z)));
       v.fill.scale.z = Math.max(0.01, 1 - u.roll.time / (a.windup * state.tuning.castTime || 1));
     }
     this.prune(this.rolls, seen);
@@ -1719,23 +1987,30 @@ export class Fx {
       if (c.mode === "cover" && !push) continue;
       seen.add(c.id);
       let v = this.paths.get(c.id);
-      if (!v) this.paths.set(c.id, (v = this.voiced(this.makeStrip(c.team, def.color, c.radius * 2), c.team, c.owner)));
+      if (!v) {
+        // A roll that is curled up by holding its key grows its path, with the faint rest of a full roll past it.
+        v = this.voiced(this.makeStrip(c.team, def.color, c.radius * 2, { head: true }), c.team, c.owner);
+        this.paths.set(c.id, v);
+      }
       const q = pos(c);
       v.group.position.set(q.x, 0.04, q.z);
       if (push && winding) {
         v.group.rotation.y = Math.atan2(push.nx, push.nz);
-        v.stretch.scale.z = Math.max(0.01, push.distance);
+        this.setLane(v, push.distance);
         // (Clamped: a charged wind-up runs on past its time while its key is held.)
         v.fill.scale.z = Math.max(0.01, Math.min(1, winding.cast!.total > 0 ? 1 - winding.cast!.time / winding.cast!.total : 1));
       } else if (cmd.kind === "roll") {
         v.group.rotation.y = Math.atan2(c.rollX, c.rollZ);
-        v.stretch.scale.z = Math.max(0.01, c.travel);
-        // (A charged curl-up runs on past its windup while the key is held: the fill stays full, the path grows.)
-        v.fill.scale.z = cmd.windup > 0 ? Math.max(0.01, Math.min(1, 1 - Math.max(0, c.modeTime) / cmd.windup)) : 1;
+        // While it curls up under its owner's held key, the head lights at the full roll; rolling, it shows what is left.
+        const curling = !!cmd.charge && !!c.chargeHold;
+        const share = curling ? (c.travel - cmd.minRange) / Math.max(1e-6, cmd.maxRange - cmd.minRange) : 0;
+        // Curling, the outline is the full roll and the fill how far it would go now (set by setLane).
+        this.setLane(v, c.travel, curling ? cmd.maxRange : c.travel, share);
+        if (!curling) v.fill.scale.z = cmd.windup > 0 ? Math.max(0.01, Math.min(1, 1 - Math.max(0, c.modeTime) / cmd.windup)) : 1;
       } else {
         const d = Math.hypot(c.tx - q.x, c.tz - q.z);
         v.group.rotation.y = Math.atan2(c.tx - q.x, c.tz - q.z);
-        v.stretch.scale.z = Math.max(0.01, d);
+        this.setLane(v, d);
         v.fill.scale.z = 1;
       }
     }
@@ -1815,6 +2090,7 @@ export class Fx {
     this.kit.clear();
     for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.maul, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
     this.prune(this.zones, none);
+    this.prune(this.traps, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);
     this.prune(this.channels, none);

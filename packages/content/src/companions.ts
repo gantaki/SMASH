@@ -48,9 +48,9 @@ export const wisp: CompanionDef = {
 export const hound: CompanionDef = {
   id: "hound",
   name: "Hound",
-  // Its scent (`revealed`) is what Grakk's Leap reaches further for (LeapAbility.quarry) and what his Shield Bash
-  // stuns (StatusSpec.ifOn), both read off a status, not off the Hound.
-  links: ["mobility", "e"],
+  // Its bites count toward her Bolt's run (CompanionDef.streak): the Hound on a target is how PREY comes sooner and stays.
+  streak: true,
+  links: ["primary"],
   hp: 35,
   radius: 0.5,
   moveSpeed: 6.5,
@@ -60,17 +60,51 @@ export const hound: CompanionDef = {
   attack: { kind: "melee", interval: 1, damage: 5, leash: 14 },
   command: {
     kind: "pounce",
-    maxRange: 10,
-    // It has the scent: whoever it pinned is seen through fog and steam for as long as it would go on biting.
-    onHit: { damage: 5, status: [{ id: "root", duration: 1 }, { id: "revealed", duration: 4 }] },
+    maxRange: 12,
+    // A dog that comes out of nowhere: whoever it lands on runs for a moment, from the huntress (a fear is its champion's).
+    onHit: { damage: 6, status: [{ id: "fear", duration: 0.8 }] },
+    // The run-up: 1 more for every meter it ran, to 16 in all. Sent from afar it hits hard; set on someone at her feet, little.
+    runUp: { perMeter: 1, max: 16 },
+    // Her whistle: R again while it is out, within 5 s of the command, and it breaks off and runs to the new point.
+    whistle: { window: 5 },
     // 4 s: a summon on a long cooldown has to stay a while to be worth the bar.
     engageTime: 4,
     searchRange: 5,
     searchEngageTime: 4,
   },
-  color: "#c9a04a",
-  // Spine bite and pin; in code the flow of air behind its run, the collar of the root and the column of the scent.
+  color: "#c8632c",
+  // Spine bite and pin; in code the flow of air behind its run, the collar of the hold and the column over its quarry.
   vfx: { attack: "grakk_hound_bite", command: "grakk_hound_pin", code: "grakk_hound" },
+};
+
+/**
+ * Grakk's legion standard: a pole with his legion's colours, planted in the floor. It stands as solid cover (a wall to
+ * slam into) and holds a guard over its own side round it; his Cleave within its ring brings his axe back sooner, and
+ * his Leap reaches it from further.
+ */
+export const standard: CompanionDef = {
+  id: "standard",
+  name: "Standard",
+  hp: 60,
+  radius: 0.45,
+  // It never walks: a summoned Standard is thrown and then stands.
+  moveSpeed: 6.5,
+  // Thrown, not walked: 9 m in under half a second.
+  commandSpeed: 20,
+  flying: false,
+  follow: { angleDeg: 0, distance: 0.9 },
+  attack: { kind: "none" },
+  command: {
+    kind: "post",
+    maxRange: 9,
+    coverTime: 6,
+    thrown: true,
+    // Put on again every half second, for a little longer than that: step out of the ring and it is soon over.
+    aura: { radius: 4, interval: 0.5, status: [{ id: "guard", amount: 0.2, duration: 0.75 }] },
+  },
+  // Iron-shod oak driven into the floor: a body thrown into it is slammed.
+  cover: { body: "hard" },
+  color: "#ffc93c",
 };
 
 export const boulder: CompanionDef = {

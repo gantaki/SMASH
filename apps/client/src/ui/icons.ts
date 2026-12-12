@@ -14,6 +14,17 @@ export const ABILITY_ICONS: Record<string, string> = {
   counter: '<circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/>',
   whirl: '<path d="M12 12a2 2 0 1 1 2 2 4 4 0 1 1-4-6 6 6 0 1 1-6 6"/>',
   wisp: '<path d="M12 21c-4 0-6-3-6-6 0-4 4-5 4-10 3 2 4 4 4 7 1-1 2-2 2-4 2 2 2 4 2 7 0 3-2 6-6 6z"/><circle cx="12" cy="16" r="1.6"/>',
+  // Grakk's Standard: a banner on its pole.
+  standard: '<path d="M6 21V3"/><path d="M6 4h12l-3 4 3 4H6"/>',
+  // Borza, until her icons are drawn: a crossbow bolt, the windlass's crank and its shot, a net, a leap off caltrops,
+  // a cloak, a jaw trap, three runners meeting.
+  crossbolt: '<path d="M4 20 18 6"/><path d="M14 5h5v5"/><path d="M4 16l4 4M6 14l4 4"/>',
+  windlass: '<circle cx="8" cy="16" r="4"/><path d="M8 16l3-3"/><path d="M11 13 20 4"/><path d="M16 4h4v4"/>',
+  netbolt: '<path d="M4 12l8-8 8 8-8 8z"/><path d="M8 8l8 8M16 8l-8 8"/>',
+  bound: '<path d="M5 18c2-8 12-10 15-4"/><path d="M17 11l3 3 2-4"/><path d="M3 21l1-2 1 2 1-2 1 2"/>',
+  chase: '<path d="M4 18c3-1 5-4 6-8M10 10l4-5 3 3-4 4"/><path d="M3 9h4M2 13h4M5 5h4"/>',
+  snare: '<path d="M3 14c3 4 15 4 18 0"/><path d="M3 14l3-5 3 4 3-5 3 5 3-4 3 5"/>',
+  pack: '<path d="M3 4l7 7M21 4l-7 7M12 3v8"/><circle cx="12" cy="16" r="4"/>',
   // Krom
   maul: '<path d="M4 20 14 10"/><path d="M11 7l6-4 4 4-4 6z"/>',
   wall: '<path d="M3 8h18v10H3z"/><path d="M3 13h18M9 8v5M15 8v5M12 13v5"/>',

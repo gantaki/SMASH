@@ -112,6 +112,8 @@ const UNLOAD_RANGE = 3.6;
 const UNLOAD_ROUNDS = 2;
 /** A fan that does not shove is a shotgun: worth its quarter of the bar from this close, where most of it lands. */
 const SHOTGUN_RANGE = 5;
+/** Meters: a shot that holds (Borza's Net Bolt) is loosed eagerly at an enemy this close, coming in. */
+const NET_RANGE = 5;
 /**
  * A sleeping enemy is not woken by a stray hit: the bot holds its blows until the sleep is about to end anyway (this
  * many seconds left), or until a shove would throw the sleeper into something solid.
@@ -551,6 +553,8 @@ function holdCharges(state: MatchState, b: ChampionUnit, input: PlayerInput): vo
   // A charge wound up: held until it reaches the length the bot aims at (the aim's distance, as before charges).
   const c = b.cast;
   const a = c?.charge && !c.charge.released ? abilityOf(b, c.slot) : undefined;
+  // A shot drawn by holding its key (ShotCharge): drawn in full, its hardest and furthest (and only a full draw shoves).
+  if (c && a?.kind === "projectile" && a.charge && castChargeShare(state, b) < 1) held.add(c.slot);
   if (c && a?.kind === "dash" && a.charge) {
     const want = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(input.aim.x - b.x, input.aim.z - b.z)));
     if (chargedLength(a.minRange, a.maxRange, castChargeShare(state, b)) < want - CHARGE_SLACK * (a.maxRange - a.minRange)) held.add(c.slot);
@@ -1508,6 +1512,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (!a) continue;
       switch (a.kind) {
         case "projectile": {
+          if (a.onHit.status?.some((st) => st.id === "net" || st.id === "root")) {
+            // A shot that holds (a net; Borza's Net Bolt, a root): at an enemy coming in close, or now and then below
+            // the cap; never at one held already.
+            if (block || d > a.range - 1 || hasStatus(p, "net") || hasStatus(p, "root") || hasStatus(p, "stun") || sleeper) break;
+            const chance = d < NET_RANGE ? dt * 3 * D.rate : b.energy < EX_ENERGY_CAP ? dt * 0.8 * D.rate : 0;
+            if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+            break;
+          }
           if (a.unload) {
             // The drum unloaded at once is a shove, hardest up close: when it would end in something solid, or (below
             // the cap) to get an enemy that close off the bot.
@@ -1753,6 +1765,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // its damage alone.
           const eager = wallBehind(state, b, p, a.onHit.pin.reach, true);
           if (rng.next() < dt * (eager ? 6 : 1.2) * D.rate) return press(slot, lead(td));
+        } else if (a.charge && targetIsEnemy && clear && td < a.range - 1) {
+          // A shot drawn by holding its key (Windlass): drawn in full at an enemy with a wall behind them (its full draw
+          // shoves), now and then for its damage alone (held as long as the distance asks: holdCharges).
+          const full = a.charge.full.knockback;
+          const eager = !!full && wallBehind(state, b, p, full.distance);
+          if (rng.next() < dt * (eager ? 4 : 1) * D.rate) return press(slot, lead(td));
         } else if (a.onHit.knockback && targetIsEnemy && clear && td < a.range - 1) {
           // A shove shot: eagerly at an enemy on top of the bot, or with a wall behind them.
           const shove = a.onHit.knockback.distance;
@@ -1822,10 +1840,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             if (onto) return onto;
           }
         }
-        // Its quarry (LeapAbility.quarry: the Hound's scent on the enemy): it reaches further, and comes down beside them.
-        const quarry = !!a.quarry && hasStatus(p, a.quarry.status) && d < a.quarry.reach - 0.5;
-        if (quarry && d > 4.5 && rng.next() < dt * 3 * D.rate) {
-          const onto = jump(slot, { x: p.x, z: p.z });
+        // Back to its own companion (LeapAbility.toCompanion: Grakk's Standard) when the enemy fights beside it: it
+        // reaches further, and comes down beside it.
+        const pet = a.toCompanion ? companionOf(state, b) : undefined;
+        const besidePet = !!pet && onField(pet) && Math.hypot(pet.x - p.x, pet.z - p.z) < 3 && Math.hypot(pet.x - b.x, pet.z - b.z) < a.toCompanion!.reach - 0.5;
+        if (besidePet && d > 4.5 && rng.next() < dt * 3 * D.rate) {
+          const onto = jump(slot, { x: pet!.x, z: pet!.z });
           if (onto) return onto;
         }
         if (d > 4.5 && d < a.maxRange + 0.5 && rng.next() < dt * 1.5 * D.rate) {
@@ -1895,6 +1915,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (rng.next() < chance) return press(slot, p);
         break;
       }
+      case "trap": {
+        // A jaw trap where the enemy will step: under an enemy coming in, or on the way between them now and then.
+        if (!targetIsEnemy || d > a.maxRange + 2 || p.leap) break;
+        const coming = d < 5;
+        const at = d <= a.maxRange ? { x: p.x, z: p.z } : { x: b.x + nx * a.maxRange, z: b.z + nz * a.maxRange };
+        if (rng.next() < dt * (coming ? 2.5 : 0.5) * D.rate) return press(slot, at);
+        break;
+      }
       case "ring": {
         // Around both of them when they are close, so that every shove inside is a slam.
         if (!targetIsEnemy || d > a.radius * 1.4 || rng.next() > dt * 0.8) break;
@@ -1951,7 +1979,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         // A purge that costs no drum is kept for what holds its side: it is not spent on the way in.
-        if (held || (!a.cleanse && targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
+        if (held || (!a.cleanse && !a.frees && targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
+        // A sprint that throws off what holds a walk (BuffAbility.frees): the moment the bot is rooted or slowed, or to
+        // run down a quarry its buff runs longer for (BuffAbility.longerNear) as it gets away.
+        if (a.frees) {
+          const stuck = hasStatus(b, "root") || hasStatus(b, "slow") || hasStatus(b, "ground");
+          const near = a.longerNear;
+          const quarry = !!near && targetIsEnemy && hasStatus(p, near.on) && d < near.range && d > 6;
+          if (stuck || (quarry && rng.next() < dt * 1.5 * D.rate)) return press(slot, p);
+        }
         break;
       }
       case "encore": {

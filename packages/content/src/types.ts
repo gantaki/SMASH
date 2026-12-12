@@ -47,7 +47,12 @@ export interface OnHit {
    * brings another button back sooner. Once a blow, however many it hit, and only if one was an enemy champion (a
    * double is not); read by the cone (`cutCooldown` in abilities.ts).
    */
-  cutsCooldown?: { slot: AbilitySlot; seconds: number };
+  cutsCooldown?: {
+    slot: AbilitySlot;
+    seconds: number;
+    /** Dealt within `radius` of its champion's own companion standing as cover: `seconds` instead (Grakk's Standard). */
+    byCompanion?: { radius: number; seconds: number };
+  };
   /**
    * Drags the target toward the source, stopping `stopDistance` away. Pulls do not slam, with one exception a pull
    * asks for itself. `slamsIntoCompanion`: a body whose drag runs into the puller's own companion lying as cover is
@@ -76,11 +81,6 @@ export interface OnHit {
      */
     over?: number;
   };
-  /**
-   * The blow points its champion's companion at whoever it hits: one that is out and hunts (the `pounce` command)
-   * breaks off, runs at them and bites again (its onHit without the statuses that hold: no second pin a command).
-   */
-  sendsCompanion?: boolean;
   /**
    * Quills left stuck in the target: this many stacks of the source champion's `barbs` (Champion.barbs) are added
    * (status `quills`). The next slam the same champion causes drives them in and spends them all.
@@ -414,8 +414,37 @@ export interface TetherSpec {
   landed?: readonly StatusSpec[];
 }
 
+/**
+ * A shot drawn back by holding its key (ChargeSpec): `time` seconds of holding, from the press, take it from its
+ * shortest to its full draw. The wind-up (castTime) still runs its full length, so a tap is the shortest shot; held to
+ * the end of `time`, it goes on its own. Range and damage grow evenly with the share held, from `range.min` and
+ * `damage.min` to the ability's own `range` and `onHit.damage`; a full draw lands `full` in place of `onHit` and goes
+ * through what it hits (`fullPierce`). The aim at the moment it goes gives the direction (Borza's Windlass).
+ */
+export interface ShotCharge extends ChargeSpec {
+  range: { min: number };
+  damage: { min: number };
+  full: OnHit;
+  fullPierce?: { count: number; damageLoss: number };
+}
+
+/**
+ * A run of hits on one enemy (its own shots and, with CompanionDef.streak, its companion's bites): from the `hits`-th
+ * in a row on, every hit puts `status` on it (again, so a run kept up keeps it on). A hit is in the run if it comes
+ * within `within` seconds of the one before; a hit on anybody else starts it again on that one.
+ */
+export interface StreakSpec {
+  hits: number;
+  within: number;
+  status: readonly StatusSpec[];
+}
+
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   kind: "projectile";
+  /** Drawn back by holding its key (ShotCharge). */
+  charge?: ShotCharge;
+  /** What a run of hits on one enemy puts on it (StreakSpec). */
+  streak?: StreakSpec;
   /** The ability is fired from a drum of rounds (see MagazineSpec): each shot takes one. */
   magazine?: MagazineSpec;
   /**
@@ -601,6 +630,8 @@ export interface LeapAbility extends AbilityCommon {
    * Sforzando).
    */
   takeoff?: { radius: number; onHit: OnHit; cratePush?: number };
+  /** A zone left where it takes off, as it leaves the ground (Borza's caltrops: whoever follows her steps into them). */
+  takeoffZone?: ZoneSpec;
   /**
    * The caster's mouth (Champion.mouth) takes its allies along: every allied champion within `radius` as it leaves the
    * ground rides the leap inside it (none when the mouth is full), and is set down beside it where it lands. The caster
@@ -634,11 +665,11 @@ export interface LeapAbility extends AbilityCommon {
    */
   ontoTop?: { snap: number; perch: number };
   /**
-   * The quarry (Grakk's Leap on his Hound's scent): aimed within `snap` meters of an enemy champion under `status`
-   * (the scent the Hound leaves, `revealed`) whose middle is within `reach` meters of the caster, the leap goes to it,
-   * further than `maxRange`, and comes down beside it on the side the caster leapt from (`quarryLanding` in the sim).
+   * Back to its own companion (Grakk's Leap to his Standard): aimed within `snap` meters of the caster's companion out
+   * on the field, whose middle is within `reach` meters of the caster, the leap goes to it, further than `maxRange`, and
+   * comes down beside it on the side the caster leapt from (`companionLanding` in the sim).
    */
-  quarry?: { status: StatusId; reach: number; snap: number };
+  toCompanion?: { reach: number; snap: number };
 }
 
 export interface NovaAbility extends AbilityCommon {
@@ -710,8 +741,8 @@ export interface CounterAbility extends AbilityCommon {
   punishRange: number;
   punish: OnHit;
   empowerDuration: number;
-  /** A counter that is struck sends the champion's hunting companion at the attacker (OnHit.sendsCompanion). */
-  sendsCompanion?: boolean;
+  /** Statuses the caster puts on itself when the stance is struck, whoever struck it from wherever (Borza's haste). */
+  answered?: readonly StatusSpec[];
   /**
    * A counter that is struck vaults instead of punishing: the caster leaps (`duration` seconds in the air) over the
    * attacker to land `behind` meters behind it; an attacker further than `reach` away is not vaulted over: the leap
@@ -1033,6 +1064,18 @@ export interface BuffAbility extends AbilityCommon {
   status: readonly StatusSpec[];
   cleanse?: boolean;
   /**
+   * First throws off what holds back a walk (a slow, a root, a ground, adrift; not a stun, a fear or a lure), as
+   * MeltAbility.frees does: a purge for a sprint.
+   */
+  frees?: boolean;
+  /** Its statuses go on the caster's companion too, wherever it is (Borza's Hound runs the chase with her). */
+  companion?: boolean;
+  /**
+   * The statuses last `duration` seconds instead of their own while an enemy within `range` meters of the caster has
+   * the status `on` (Borza's Give Chase is longer with a quarry in [prey] near).
+   */
+  longerNear?: { on: StatusId; range: number; duration: number };
+  /**
    * Paid for with the caster's drum (ProjectileAbility.magazine): every round left in it is spent, and each status
    * lasts `perRound` seconds a round instead of its own duration (which is written for a full drum). The drum is
    * empty after it and reloads. It does not start on an empty drum.
@@ -1306,6 +1349,23 @@ export interface HeaveAbility extends AbilityCommon {
   cratePush?: number;
 }
 
+/**
+ * Sets a trap on the floor at the aim point (up to `maxRange` away). It is seen by everyone while it arms (`armTime`),
+ * then only by its own side and by enemies within `revealRange` of it. The first enemy that walks onto it after that
+ * (a champion, a companion; not what flies or leaps) takes `onHit`, and it is gone. It lies `duration` seconds once
+ * armed. A trap past `maxActive` of the same ability takes the oldest away (Borza's Snare, Battlerite's Bear Trap).
+ */
+export interface TrapAbility extends AbilityCommon {
+  kind: "trap";
+  maxRange: number;
+  radius: number;
+  armTime: number;
+  duration: number;
+  revealRange: number;
+  maxActive: number;
+  onHit: OnHit;
+}
+
 export type Ability =
   | ProjectileAbility
   | GroundAoeAbility
@@ -1325,6 +1385,7 @@ export type Ability =
   | GravityWellAbility
   | VeilAbility
   | ScurryAbility
+  | TrapAbility
   | RecoilAbility
   | RollAbility
   | BristleAbility
@@ -1361,7 +1422,22 @@ export type CompanionCommand =
   /** Flies to the point and holds it for `duration`, shooting at enemies in range. */
   | { kind: "sentry"; maxRange: number; duration: number; interval: number; range: number }
   /** Sprints to the point; the first enemy champion touched takes onHit, then the companion fights for engageTime. */
-  | { kind: "pounce"; maxRange: number; onHit: OnHit; engageTime: number; searchRange: number; searchEngageTime: number }
+  | {
+      kind: "pounce";
+      maxRange: number;
+      onHit: OnHit;
+      engageTime: number;
+      searchRange: number;
+      searchEngageTime: number;
+      /** The pounce lands `perMeter` damage more for every meter it ran on this command, up to `max` in all (a run-up). */
+      runUp?: { perMeter: number; max: number };
+      /**
+       * Its owner's command key again within `window` seconds of the command, while it is out: it breaks off whatever
+       * it is doing and runs to the new point, to pounce there as on the first command (nothing paid, no cooldown).
+       * Once a command. The window is shown as a second press (`secondPressOf`).
+       */
+      whistle?: { window: number };
+    }
   /**
    * Curls up for `windup` seconds where it appeared (the telegraph: its path is drawn on the ground), then rolls in a
    * straight line toward the point (at least `minRange`), bouncing off obstacles and the arena wall up to `bounces` times
@@ -1425,7 +1501,19 @@ export type CompanionCommand =
    * rolls `distance` meters straight at `speed` m/s, enemies it runs into take `onHit` thrown the way it rolls, and it
    * lies again for the cover time it had left.
    */
-  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit; cratePush?: number } }
+  | {
+      kind: "post";
+      maxRange: number;
+      coverTime: number;
+      launch?: { distance: number; speed: number; onHit: OnHit; cratePush?: number };
+      /** Thrown to the point over whatever stands between, instead of walking there. */
+      thrown?: boolean;
+      /**
+       * While it stands as cover, every `interval` seconds it puts `status` on allied champions within `radius` (its
+       * owner included); each lasts a little longer than the interval, so stepping out ends it soon after.
+       */
+      aura?: { radius: number; interval: number; status: readonly StatusSpec[] };
+    }
   /**
    * A jar (ADR 0059). Thrown to the point over whatever stands between (at the companion's commandSpeed), it stands
    * there as solid cover for `coverTime`. Broken however it breaks (enemy damage, its owner's shot through it, a body
@@ -1594,6 +1682,8 @@ export interface CompanionDef {
   cover?: SolidTraits;
   /** While it is on the field it sees veiled champions within this many meters (an eye that misses nothing). */
   revealRange?: number;
+  /** Its bites count toward its owner's basic attack's run of hits (ProjectileAbility.streak). */
+  streak?: boolean;
   /**
    * Charged by its owner's firewall (it flies through one, or is out where one goes up): for the rest of its time out a
    * sentry shoots every `interval` seconds, with `projectile` in place of its attack's.

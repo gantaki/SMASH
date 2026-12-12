@@ -21,6 +21,11 @@ export const TELEGRAPH = {
    * the other team's are: nobody steps out of an ally's blow, and in a 3v3 two of the five other champions are allies.
    */
   ally: 0.5,
+  /**
+   * A double's copy of its champion's wind-up (Jana's doubles throw what she throws) is drawn at this share of hers:
+   * the shot is the same, and the champion's own lane, the one that says who is throwing, stays the loudest.
+   */
+  double: 0.3,
 };
 
 /**

@@ -159,7 +159,7 @@ export const grakkFx: ChampionFxFactory = (kit) => {
           return;
         }
         case "companionCommand":
-        case "companionSic": {
+        case "companionWhistle": {
           const u = unitOf(s, e.unit);
           if (u && isHound(s, u) && !c.hidden.has(u.id)) hound.pushOff(u.x, u.z);
           return;

@@ -39,7 +39,8 @@ const validOnHit = (h: OnHit, where = "onHit") => {
 const onHits = (a: Ability): OnHit[] => {
   switch (a.kind) {
     case "projectile":
-      return a.burst?.last ? [a.onHit, a.burst.last] : [a.onHit];
+      // A drawn shot lands its full draw's onHit too (Borza's Windlass).
+      return [a.onHit, ...(a.burst?.last ? [a.burst.last] : []), ...(a.charge ? [a.charge.full] : [])];
     case "nova":
     case "brace":
     case "smash":
@@ -87,6 +88,9 @@ const onHits = (a: Ability): OnHit[] => {
     case "heave":
       // What the throw lands when the catch leaves his hands.
       return [a.onHit];
+    case "trap":
+      // What it springs on the first enemy to step on it.
+      return [a.onHit];
     case "gust":
       // What the wind leaves on each enemy it first catches: a touch, no damage.
       return a.status ? [{ damage: 0, status: a.status }] : [];
@@ -132,7 +136,7 @@ describe("champion content", () => {
         expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt"], mobility!.id).toContain(mobility!.kind);
         if (mobility!.kind === "melt") expect(mobility!.moveMultiplier, mobility!.id).toBeGreaterThan(1);
         // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
-        const purge = q!.kind === "buff" && !!q!.cleanse;
+        const purge = q!.kind === "buff" && (!!q!.cleanse || !!q!.frees);
         // A wind round her that blows the attacker off for a while defends too (Wingbeat).
         const gust = q!.kind === "gust";
         // A blast that also turns shots away defends against both a dive and a volley (a shelved Repulse, testKinds.ts).
@@ -172,7 +176,10 @@ describe("champion content", () => {
         expect(e.cooldown, e.id).toBeGreaterThanOrEqual(7);
         expect(e.castTime ?? 0, e.id).toBeGreaterThan(0);
         // Free hard control is short (the control budget's rule 1): what holds outright lasts at most 1.2 s.
-        for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
+        // A trap holds a little longer: 1.3 s at most, since the enemy walks into it, and it was set and seen arming
+        // (the owner's call, on Borza's Snare; Jumong's Bear Trap is the reference).
+        const hard = e.kind === "trap" ? 1.3 : 1.2;
+        for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(hard);
         for (const h of onHits(e)) for (const st of h.status ?? []) if (st.snap) expect(st.snap.duration, e.id).toBeLessThanOrEqual(1.2);
         // The silence a jinx ends in is the enemy's own press (rule 4), so it may hold longer: 2 s at most (the owner's
         // call, on Tenebra's Jinx).

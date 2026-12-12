@@ -1,0 +1,75 @@
+# Borza — Hunter, ranged
+
+> id `borza` · data [`packages/content/src/champions/borza.ts`](../../packages/content/src/champions/borza.ts), the
+> Hound in [`packages/content/src/companions.ts`](../../packages/content/src/companions.ts) · tests
+> `packages/sim/src/borza.test.ts`, `packages/sim/src/scenario.test.ts` (the pounce's run-up) · status: first draft,
+> portrait and tile, line icons, no model of her own, not playtested
+
+A huntress who runs a hunt rather than a fight: whatever she lands marks the quarry, the Hound drives it, the jaw trap
+holds it and the full draw of her crossbow slams it into a wall. Split off Grakk, who kept the shield, the axe and the
+legion; she took the Hound. Battlerite's Jumong is the reference for the trap and the drawn shot.
+
+## Kit
+
+| Slot | Ability | What it does | Key numbers |
+|---|---|---|---|
+| LMB | Bolt | A crossbow bolt. The second hit in a row on one enemy within 3 s, the Hound's bites included, marks it `prey`; every hit after renews the mark | Wind-up 0.35 s (stands), 34 m/s, 11 m, 14 dmg, cd 0.4 s. Prey 3 s |
+| RMB | Windlass | Held to draw: further and harder the longer. The full draw goes through enemies and shoves | Draw 0.3–1.2 s (move ×0.2), 15 dmg at 10 m up to 22 dmg at 15 m; full: through 2, knockback 2.5 m. cd 6 s |
+| Shift+RMB | Net Bolt (EX) | A weighted bolt in place of the draw: it roots and marks | 25 energy. Wind-up 0.4 s, 12 m, 8 dmg, `root` 1.2 s + `prey` 3 s |
+| Space | Bound | A leap, *Immaterial* in the air but for take-off and landing; caltrops where she took off | Up to 7 m in 0.5 s. Caltrops r 2.5 m, 3 s: 2 dmg + slow 35% every 0.5 s. cd 8 s |
+| Q | Give Chase | At once: throws off slows and roots; she and the Hound run faster, longer with a marked enemy near | `haste` 40% 1.5 s, or 2.5 s with an enemy in `prey` within 10 m. The Hound too, if it is out. cd 10 s |
+| E | Snare | A jaw trap set at a point. Seen by everyone while it arms; then only her side sees it, and an enemy up close | Up to 8 m, wind-up 0.25 s, arms 0.6 s, lies 20 s, r 1 m, seen from 2.5 m; two at most. 6 dmg + `root` 1.3 s + `prey` 3 s. cd 9 s |
+| R | Hound | Companion, 35 HP, 6.5 m/s. Sprints to the point and pounces on the nearest enemy: the longer its run, the harder; a short `fear`. R again within 5 s: it breaks off and runs to the new point (her whistle). Then fights | 25 energy, up to 12 m. Pounce: 6 dmg + 1 a metre run, up to 16; `fear` 0.8 s; then 5 dmg/s for 4 s. cd 11 s |
+| X | Run to Ground | A circle at a point goes off after a visible delay: everyone inside flees her, is marked, and a hound hangs on each | 100 energy, wind-up 0.3 s, up to 10 m, r 3.5 m, delay 0.5 s. `fear` 1.5 s, `prey` 4 s, `maul` 3 s: 8 dmg every 0.5 s (24 in all) |
+
+`prey`: every hit on its bearer, from anybody, deals 15% more. `maul`: a hound hangs on its bearer and bites every half
+second (damage over time, drawn as a hound beside it).
+
+## How it plays
+
+- **The mark is the hunt.** Two in a row on one target (no more than 3 s apart), the Snare, the Net Bolt or Run to Ground put `prey` on
+  it: her side's damage on it counts 15% more. Every hit after renews it, so a hunt kept up keeps the mark on; three
+  seconds without a hit and it falls off. The Hound's bites count toward the run, so the Hound on a target keeps the
+  mark on while she repositions.
+- **The Windlass is the choice between now and later.** A tap (0.3 s at the least) is a 15-damage poke at 10 m, still more than a Bolt; the full 1.2 s draw is 22,
+  reaches 15 m, goes through two bodies and shoves 2.5 m: into a wall, a slam. It is her one shove and the reason she
+  wants the quarry near a wall.
+- **The Snare is earned control.** It holds 1.3 s, longer than a free root may (the control budget's rule 1), because
+  the enemy walks onto it, after seeing where it was set: it is visible while it arms and lies still afterwards. Two at
+  once let her close a lane or cover her own escape; Bound's caltrops and the Hound's fear drive the quarry onto them.
+- **The Hound is sent, then steered.** Sent from afar it hits hardest (up to 16); its fear makes the target run from
+  her for 0.8 s, which buys her distance or turns it toward a trap. R again within 5 s sends it elsewhere without a
+  second cooldown: after a runner that changed course, or onto a second target.
+- **Give Chase is the hunt's legs, not a shield.** It takes no blow: it throws off what holds her feet and runs her
+  and the Hound 40% faster. With a marked enemy within 10 m the run lasts 2.5 s instead of 1.5: it rewards keeping the
+  mark on, both to close on the quarry and to get away from a diver.
+- **Run to Ground breaks a fight up.** The circle shows for half a second before it goes off, so it is caught by
+  standing where the enemy must go (a trap, a wall, Bound's caltrops). Whoever is caught runs from her for 1.5 s with a
+  hound on it, marked for 4 s: the Windlass's full draw has time to come.
+- **Against her**: stay out of 11 m and the bolts do not reach; break line of sight for 3 s and the mark falls off; watch where a
+  trap was set; kill the Hound (35 HP, +20 energy for the killer); stand off the walls when she draws.
+
+## Look
+
+Portrait and tile: `assets/art/portraits/borza.webp`, `assets/art/tiles/borza.webp` (sources and prompts in
+`art-source/characters/borza/`; the portrait is the owner's own drawing): a royal huntress in a spruce-green hunting
+coat with cream frogging and a shaggy fur collar, a russet fox-fur cap, a soot stripe across her eyes, a fang on a
+cord, the crossbow on her right shoulder, an antler horn on a chain, a quiver of bolts, a folded net and an iron trap at
+her belt. Her palette: dark spruce green, russet fox-red, cream white,
+blackened silver, antler-ivory and bone. The Hound is `assets/characters/hound.glb`, recoloured to her palette; the
+hound of `maul` is a copy of it at the bearer's side, biting (`Fx.ts`). In the fight: a jaw trap on the floor (`Fx.ts`)
+and the `prey` ring at the feet (`render/statusLooks.ts`).
+
+Owed: her 3D model (no model of her own: the placeholder), her ability icons (line icons for now), her own sounds
+(she borrows others'), her voice, and effects for the bolts, the draw, Run to Ground's circle and the caltrops.
+
+## Open
+
+- The Snare's 1.3 s root is an exception to the free-control rule (`content.test.ts`); whether a hidden trap reads
+  fairly in play is the question to playtest.
+- Run to Ground's fear is 1.5 s on everyone in 3.5 m: strong control on an ultimate, priced at 100 energy and a
+  visible circle. Whether a caught pair of enemies is too much is the question to playtest.
+- The Hound is stopped by obstacles.
+- The fear runs from her, not from the Hound (a fear is its champion's): sent from behind the target, the Hound drives
+  it away from her.
+- Whether 15% is felt, and whether `prey` from three sources at once is too easy to keep up.

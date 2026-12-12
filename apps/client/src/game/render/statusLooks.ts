@@ -11,7 +11,7 @@
 //
 // One status shows in each place: the one of highest rank, the table's order between equals (as the tag chooses). A
 // protection (an immunity, a parry, a shield, a bubble closed on it) is a shell round the body instead, a guard four
-// shields circling it. A stun or a sleep all but stops the model's animation.
+// shields circling it; a net is a shell too, drawn as cords. A stun or a sleep all but stops the model's animation.
 //
 // A status drawn in its own way (quills standing out of the body, the glow of an empowered strike, a candle over the
 // head...) is listed in BY_HAND; one the tag alone shows, in TAG_ONLY. statusLooks.test.ts holds every status to
@@ -24,8 +24,8 @@ import { hasStatus, statusStrength, type Unit } from "@smash/sim";
 export type FloorKind = "frost" | "vines" | "swirl" | "cracks" | "streaks" | "ring";
 /** A sign round the head. */
 export type Glyph = "star" | "z";
-/** Round the body: a shell of plain light, or shields circling it (a guard). */
-export type ShellKind = "plain" | "shields";
+/** Round the body: a shell of plain light, shields circling it (a guard), or a net thrown over it. */
+export type ShellKind = "plain" | "shields" | "net";
 export type Place = "feet" | "body" | "head";
 
 export interface StatusLook {
@@ -59,6 +59,10 @@ export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
   guard: { shell: "shields" },
   counter: { shell: "plain" },
   bubble: { shell: "plain" },
+  // A marked quarry: a ring at its feet in the mark's colour, seen by everyone who could shoot at it.
+  prey: { floor: "ring" },
+  // Caught: a net over the whole body, and the model all but still under it.
+  net: { shell: "net", freeze: true },
 };
 
 /**
@@ -68,7 +72,7 @@ export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
  * those drawn in their place by the kit that puts them on: a frog (Senba's module, vfx/fold/Frog.ts), the wire of a
  * lasso to its holder (Tala's, vfx/tally/Lasso.ts).
  */
-export const BY_HAND: readonly StatusId[] = ["quills", "empowered", "veil", "hover", "bristle", "block", "doom", "perch", "frog", "tied"];
+export const BY_HAND: readonly StatusId[] = ["quills", "empowered", "veil", "hover", "bristle", "block", "doom", "perch", "frog", "tied", "maul"];
 
 /**
  * Statuses the tag over the health bar alone shows: the rest of what lives at the head. A sign for each read as a row

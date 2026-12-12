@@ -125,8 +125,16 @@ the floor for anyone. Here (`render/telegraph.ts`):
   for its allies either (`seesWindUp`); what lands on a place (a circle, a cone, a wall, a charge's path) for everyone.
 - A wind-up cut short (a stun, a shove, a silence; not a cancel) turns its telegraph and its cast bar red and fades
   them over 0.2 s (`INTERRUPT`).
-- Every telegraph is drawn at 60% of the opacity it is made with, and a circle's edge is about 8 cm wide whatever its
-  radius. An ally's (the viewer's team, not the viewer's own) at half that again (`TELEGRAPH.ally`).
+- Every telegraph is drawn at 60% of the opacity it is made with; an ally's (the viewer's team, not the viewer's own)
+  at half that again (`TELEGRAPH.ally`).
+- The look follows Battlerite's, not to the letter (`render/telegraphShapes.ts`, `OUTLINE`): the outline carries it,
+  the floor under it is faint. An edge is a bright line 7 cm wide over a faint glow 26 cm wide. A lane (a skill-shot,
+  a charge's path, a roll, a throw) ends in a head whose sides step out past the lane in barbs and meet in a point;
+  a charge's path has chevrons along it. A circle, and a cone's arc, has a finer second ring 30 cm inside its edge,
+  and a circle of a metre or more small teeth on its edge pointing in. A held telegraph (a charged dash or shot, a
+  roll curled up by holding) shows the full hold's outline and head from the start; its fill grows with the hold to
+  the reach the sim will give it at the release (`chargedReach`), and its head turns the ability's colour when the
+  hold is full. A double's copy of its champion's wind-up (Jana's) is drawn at `TELEGRAPH.double` (30%) of hers.
 - A delayed area keeps one clock, the ring closing in on its edge; the edge does not pulse.
 - An area that lies once it has landed holds its full look for 0.4 s, then settles over 0.3 s to a third of its edge
   and a little over half its fill, with an edge 4 cm wide (`LINGER`). Its particles stay as they are.

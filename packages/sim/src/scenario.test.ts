@@ -819,7 +819,7 @@ describe("damage events", () => {
   });
 
   it("report a companion's bite from the companion, while its owner gets the credit", () => {
-    const s = scene("grakk", "pyra", { companions: true });
+    const s = scene("borza", "pyra", { companions: true });
     // Owner to the left of the victim, hound on its right (within the hound's leash).
     place(s.a, -2, -4);
     place(s.b, 6, -4);
@@ -1428,24 +1428,26 @@ describe("companions are summoned", () => {
     expect(hound.command.kind).toBe("pounce");
   });
 
-  it("the Hound's pounce roots its prey and has its scent: seen through steam for as long as it bites", () => {
-    const s = scene("grakk", "gochu", { companions: true });
-    place(s.a, -4.5, 13);
-    place(s.b, -4.5, 6);
-    s.a.energy = rules.energy.max;
-    s.press(0, "companion", s.b.x, s.b.z);
-    s.run(1.2);
-    expect(hasStatus(s.b, "revealed")).toBe(true);
-    expect(statusTime(s.b, "revealed")).toBeGreaterThan(1.5);
-    // The crab goes into its steam with the Hound called off and Grakk far away: still seen.
-    const pet = companionOf(s.state, s.a)!;
-    Object.assign(pet, { dead: true, respawn: 99 });
-    s.b.status.root = undefined;
-    s.press(1, "q", 0, 0);
-    s.run(0.1);
-    expect(hasStatus(s.b, "veil")).toBe(true);
-    expect(veiledFrom(s.state, s.a.team, s.b)).toBe(false);
-    expect(visibleTo(s.state, s.a.team, s.b)).toBe(true);
+  it("the Hound's pounce: its prey runs from the huntress, and the longer its run, the harder it lands", () => {
+    const cmd = hound.command;
+    if (cmd.kind !== "pounce" || !cmd.runUp) throw new Error("expected a pounce with a run-up");
+    const pounce = (from: number) => {
+      const s = scene("borza", "pyra", { companions: true });
+      place(s.a, -4.5, from);
+      place(s.b, -4.5, 2);
+      s.a.energy = rules.energy.max;
+      s.press(0, "companion", s.b.x, s.b.z);
+      let hit: Extract<SimEvent, { t: "damage" }> | undefined;
+      for (let i = 0; i < 40 && !hit; i++) hit = of(s.run(0.05), "damage").find((e) => e.target === s.b.id);
+      return { s, hit: hit! };
+    };
+    const near = pounce(5);
+    const far = pounce(13);
+    expect(far.hit.amount).toBeGreaterThan(near.hit.amount);
+    expect(far.hit.amount).toBeLessThanOrEqual(cmd.runUp.max);
+    // It runs from the huntress: a fear is her champion's, whoever lands it.
+    expect(hasStatus(far.s.b, "fear")).toBe(true);
+    expect(statusOf(far.s.b, "fear")?.source).toBe(far.s.a.id);
   });
 });
 

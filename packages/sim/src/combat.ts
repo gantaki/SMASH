@@ -5,7 +5,7 @@ import { COOLDOWN_SLOTS, OBSTACLES, STATUSES, arena, rules, type ObstacleKind, t
 import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { nearestRepeater, popDouble, riderOf, sicCompanion } from "./companions.ts";
+import { nearestRepeater, popDouble, riderOf } from "./companions.ts";
 import { onLine } from "./fling.ts";
 import { shoveImpact } from "./impact.ts";
 import { breakJar, jarCommand } from "./jar.ts";
@@ -361,11 +361,10 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   if (a.vault && slot) return vault(ctx, t, source, a, slot);
   // (A counter with nothing to empower, Wax Seal, has an empowerDuration of 0.)
   if (a.empowerDuration > 0) applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
+  // What the caster gets for a stance that was struck, whoever struck it (CounterAbility.answered: Borza's haste).
+  applyStatuses(ctx, t, a.answered, { source: t });
   if (!source.dead && Math.hypot(source.x - t.x, source.z - t.z) < a.punishRange) {
     applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
-    // Its hunter, if out, is set on whoever struck the stance from within reach (the champion behind a companion's blow).
-    const attacker = source.kind === "companion" ? championById(ctx.state, source.owner) : source;
-    if (a.sendsCompanion && attacker && !attacker.dead) sicCompanion(ctx, t, attacker);
   }
 }
 
@@ -910,7 +909,6 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
       const dealer = creditOf(ctx.state, source ?? undefined);
       if (dealer) heal(ctx, dealer, onHit.healsCaster, dealer);
     }
-    if (onHit.sendsCompanion && source?.kind === "champion") sicCompanion(ctx, source, "orb");
     return true;
   }
   // Before what it puts on: a burn it keeps going is the one that ran, not one it lights.
@@ -975,8 +973,6 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const p = onHit.pin;
     if (shoveOutcome(ctx.state, target, dx / d, dz / d, p.reach, true).impact) knock(ctx, target, dx / d, dz / d, p.reach, p.duration, source, p.stun, 0, true);
   }
-  // The blow points its champion's hunter at whoever it hit.
-  if (onHit.sendsCompanion && source?.kind === "champion" && !target.dead) sicCompanion(ctx, source, target);
   return true;
 }
 

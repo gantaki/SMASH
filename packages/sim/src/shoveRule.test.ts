@@ -2,7 +2,7 @@
 // ability (and EX version) whose data holds a knockback is cast at the orb, then at a crate, and has to move it. And the
 // orb is an enemy to both sides: every ability that holds damage or a burn is cast at it and has to hurt it.
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, playableChampions, rules, type Ability, type AbilitySlot, type Champion } from "@smash/content";
+import { ABILITY_SLOTS, getChampion, playableChampions, rules, type Ability, type AbilitySlot, type Champion } from "@smash/content";
 import { TICK_DT, buildObstacles, championOfTeam, companionOf, createMatch, createRng, emptyInput, step, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { launchCompanion } from "./companions.ts";
 
@@ -97,7 +97,12 @@ function castAt(champion: string, slot: AbilitySlot | null, ex: boolean, thing: 
   orb.nextAt = 1e9;
   before?.(state);
   events.length = 0;
-  if (slot) inputs[0] = { ...emptyInput(), press: [slot], ex: ex ? [slot] : [], aim: { ...aim }, holdPrimary: slot === "primary" };
+  // A shot drawn by holding its key (ShotCharge) is held to its full draw: only that one shoves.
+  const drawn = slot && !ex && (() => {
+    const a = getChampion(champion).abilities[slot];
+    return a?.kind === "projectile" && !!a.charge;
+  })();
+  if (slot) inputs[0] = { ...emptyInput(), press: [slot], ex: ex ? [slot] : [], held: drawn ? [slot] : [], aim: { ...aim }, holdPrimary: slot === "primary" };
   // Long enough for a mine to be thrown, lie armed and go off at the end of its fuse, and for a crate the Tongue
   // swallowed to be spat out at the end of its time in the mouth.
   run(5);
@@ -128,7 +133,9 @@ const HURT_EXEMPT: Record<string, string> = {
   "gochu.brothSteam.ex": "springs on one who walks in",
   // A companion that attacks on its own picks an enemy champion: the sentry's sparks, the hound's pounce.
   "pyra.wisp": "picks a champion",
-  "grakk.hound": "picks a champion",
+  "borza.hound": "picks a champion",
+  // A trap springs on an enemy who walks onto it; the orb does not walk.
+  "borza.snare": "springs on one who walks onto it",
   // It swallows champions only (see EXEMPT).
   "gulp.bigGulp": "throws whoever it swallowed",
   // What they deal is their owner's shots, repeated: `damage` is the share (her shots hit the orb on their own).

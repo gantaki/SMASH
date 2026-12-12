@@ -1,0 +1,372 @@
+// Borza, the huntress (docs/champions/borza.md): a run of bolts that marks the quarry (PREY), a crossbow drawn by holding
+// its key (its full draw shoves and goes through) and its Net Bolt that roots, a bound that leaves caltrops, a chase
+// that throws off a root and hastens her and the Hound, a jaw trap, a Hound sent and whistled on, and a circle where
+// hounds burst up and hang on.
+import { describe, expect, it } from "vitest";
+import { borza, hound, rules, type AbilitySlot } from "@smash/content";
+import { TICK_DT, castChargeShare, chargedReach, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, statusOf, step, trapVisibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { secondPressOf } from "./secondPress.ts";
+import { createRng } from "./rng.ts";
+import { applyStatus } from "./status.ts";
+
+interface Scene {
+  state: MatchState;
+  /** Borza (team 0). */
+  a: ChampionUnit;
+  /** The enemy (team 1). */
+  b: ChampionUnit;
+  pet: CompanionUnit;
+  inputs: PlayerInput[];
+  press(who: number, slot: AbilitySlot, x: number, z: number, opts?: { ex?: boolean; hold?: boolean }): void;
+  run(seconds: number): SimEvent[];
+}
+
+/** Borza (slot 0) against `foe`, both human and standing still. */
+function scene(foe = "pyra"): Scene {
+  const players = [
+    { champion: "borza", controller: "human" as const },
+    { champion: foe, controller: "human" as const },
+  ];
+  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players });
+  const inputs = players.map(() => emptyInput());
+  const a = championOfTeam(state, 0);
+  const s: Scene = {
+    state,
+    a,
+    b: championOfTeam(state, 1),
+    pet: companionOf(state, a)!,
+    inputs,
+    press(who, slot, x, z, opts = {}) {
+      inputs[who]!.press = [slot];
+      inputs[who]!.aim = { x, z };
+      inputs[who]!.ex = opts.ex ? [slot] : [];
+      inputs[who]!.held = opts.hold ? [slot] : [];
+    },
+    run(seconds) {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) {
+        out.push(...step(state, inputs));
+        for (const input of inputs) {
+          input.press = [];
+          input.ex = [];
+        }
+      }
+      return out;
+    },
+  };
+  s.run(rules.countdown + 0.1);
+  expect(state.phase).toBe("fight");
+  return s;
+}
+
+const place = (u: { x: number; z: number }, x: number, z: number) => {
+  u.x = x;
+  u.z = z;
+};
+
+const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
+
+const bolt = borza.abilities.primary!;
+const windlass = borza.abilities.secondary!;
+const netBolt = windlass.ex!;
+const bound = borza.abilities.mobility!;
+const giveChase = borza.abilities.q!;
+const snare = borza.abilities.e!;
+const runToGround = borza.abilities.ultimate!;
+if (bolt.kind !== "projectile" || !bolt.streak) throw new Error("expected the Bolt's run");
+if (windlass.kind !== "projectile" || !windlass.charge) throw new Error("expected a drawn Windlass");
+if (netBolt.kind !== "projectile") throw new Error("expected the Net Bolt");
+if (bound.kind !== "leap" || !bound.takeoffZone) throw new Error("expected a Bound with caltrops");
+if (giveChase.kind !== "buff" || !giveChase.longerNear) throw new Error("expected Give Chase");
+if (snare.kind !== "trap") throw new Error("expected the Snare");
+if (runToGround.kind !== "groundAoe") throw new Error("expected Run to Ground");
+
+/** Fires the Bolt at the enemy and waits for it to land. */
+function shoot(s: Scene): SimEvent[] {
+  s.a.cooldowns.primary = 0;
+  s.a.recovery = 0;
+  s.press(0, "primary", s.b.x, s.b.z);
+  return s.run((bolt.castTime ?? 0) + 0.45);
+}
+
+describe("Borza: Bolt and PREY", () => {
+  it("the second bolt in a row on one enemy marks it [prey], and every hit after keeps it on", () => {
+    const s = scene();
+    place(s.a, 0, 6);
+    place(s.b, 0, 0);
+    shoot(s);
+    expect(hasStatus(s.b, "prey")).toBe(false);
+    const ev = shoot(s);
+    expect(hasStatus(s.b, "prey")).toBe(true);
+    expect(of(ev, "streak")).toHaveLength(1);
+    // Kept up: the mark is put on again with each hit, so it outlasts its own 3 s; the run is told once.
+    s.run(2);
+    let later: SimEvent[] = [];
+    for (let i = 0; i < 3; i++) later = later.concat(shoot(s), s.run(0.5));
+    expect(hasStatus(s.b, "prey")).toBe(true);
+    expect(of(later, "streak")).toHaveLength(0);
+  });
+
+  it("a gap longer than the run's window starts it again", () => {
+    const s = scene();
+    place(s.a, 0, 6);
+    place(s.b, 0, 0);
+    shoot(s);
+    s.run(bolt.streak!.within + 0.3);
+    shoot(s);
+    expect(hasStatus(s.b, "prey")).toBe(false);
+    shoot(s);
+    expect(hasStatus(s.b, "prey")).toBe(true);
+  });
+
+  it("[prey] makes every hit on it deal more, from anybody", () => {
+    const hit = (marked: boolean) => {
+      const s = scene();
+      place(s.a, 0, 6);
+      place(s.b, 0, 0);
+      if (marked) s.b.status.prey = { time: 3, amount: 0.15, source: s.a.id, tick: 0, slot: null } as never;
+      const ev = shoot(s);
+      return of(ev, "damage").find((e) => e.target === s.b.id)!.amount;
+    };
+    expect(hit(true)).toBeCloseTo(hit(false) * 1.15, 5);
+  });
+
+  it("the Hound's bites count toward the run", () => {
+    const s = scene();
+    place(s.a, 0, 5.5);
+    place(s.b, 0, 0);
+    shoot(s);
+    // The Hound bites once: the second hit in a row.
+    Object.assign(s.pet, { dead: false, respawn: 0, mode: "engage", modeTime: 5, target: s.b.id, attackTimer: 0 });
+    place(s.pet, 0, 0.9);
+    s.run(0.2);
+    expect(hasStatus(s.b, "prey")).toBe(true);
+  });
+});
+
+describe("Borza: Windlass", () => {
+  const fire = (hold: boolean) => {
+    const s = scene();
+    // (The test ground's wood barriers stand at z = ±6.5: the lane between them is clear.)
+    place(s.a, 0, 5.5);
+    place(s.b, 0, -2.5);
+    s.press(0, "secondary", 0, 0, { hold });
+    const ev = s.run(windlass.charge!.time + 1);
+    s.inputs[0]!.held = [];
+    return { s, ev, hit: of(ev, "damage").find((e) => e.target === s.b.id) };
+  };
+
+  it("a tap is the shortest draw: its least damage, and no shove", () => {
+    const { s, hit } = fire(false);
+    expect(hit?.amount).toBeCloseTo(windlass.charge!.damage.min, 0);
+    expect(s.b.z).toBeCloseTo(-2.5, 1);
+  });
+
+  it("drawn in full it hits hardest and shoves", () => {
+    const { s, hit } = fire(true);
+    expect(hit?.amount).toBe(windlass.charge!.full.damage);
+    expect(s.b.z).toBeLessThan(-4);
+  });
+
+  it("flies as far as its wind-up shows: the reach grows with the draw, and the shot keeps the reach shown at the release", () => {
+    const s = scene();
+    place(s.a, 0, 5.5);
+    place(s.b, 6, 5.5);
+    s.press(0, "secondary", 0, -10, { hold: true });
+    s.run(0.15);
+    const early = chargedReach(windlass, castChargeShare(s.state, s.a))!;
+    s.run(0.35);
+    const shown = chargedReach(windlass, castChargeShare(s.state, s.a))!;
+    expect(shown).toBeGreaterThan(early);
+    expect(shown).toBeGreaterThan(windlass.charge!.range.min);
+    expect(shown).toBeLessThan(windlass.range);
+    s.inputs[0]!.held = [];
+    s.run(TICK_DT * 2);
+    const bolt = s.state.projectiles.find((p) => p.abilityId === windlass.id);
+    expect(bolt?.range).toBeCloseTo(shown, 0);
+  });
+
+  it("a tap reaches no further than its shortest range", () => {
+    const s = scene();
+    place(s.a, -6, 3.5);
+    place(s.b, -6 + windlass.charge!.range.min + 2, 3.5);
+    s.press(0, "secondary", s.b.x, s.b.z);
+    const ev = s.run(1.2);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id)).toHaveLength(0);
+  });
+});
+
+describe("Borza: Net Bolt", () => {
+  it("roots the enemy where it stands and marks it [prey]", () => {
+    const s = scene();
+    place(s.a, 0, 5.5);
+    place(s.b, 0, 0);
+    s.a.energy = rules.energy.max;
+    s.press(0, "secondary", 0, 0, { ex: true });
+    s.run((netBolt.castTime ?? 0) + 0.5);
+    expect(hasStatus(s.b, "root")).toBe(true);
+    expect(hasStatus(s.b, "prey")).toBe(true);
+    // Walking is held.
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    s.run(0.4);
+    expect(s.b.x).toBeCloseTo(0, 1);
+  });
+});
+
+describe("Borza: Bound", () => {
+  it("leaves caltrops where she takes off: an enemy there is slowed and hurt", () => {
+    const s = scene();
+    place(s.a, 0, 4);
+    place(s.b, 0, 5);
+    s.press(0, "mobility", 0, -3);
+    s.run(1);
+    expect(s.a.z).toBeLessThan(-1);
+    expect(hasStatus(s.b, "slow")).toBe(true);
+    expect(s.b.hp).toBeLessThan(s.b.maxHp);
+  });
+});
+
+describe("Borza: Give Chase", () => {
+  const haste = (u: ChampionUnit | CompanionUnit) => statusOf(u, "haste")?.time ?? 0;
+
+  it("throws off a root and a slow, and hastens her and her Hound", () => {
+    const s = scene();
+    place(s.a, 0, 4);
+    place(s.b, 0, -8);
+    s.a.status.root = { time: 2, total: 2, amount: 0, source: s.b.id, tick: 0, slot: null } as never;
+    s.a.status.slow = { time: 2, total: 2, amount: 0.5, source: s.b.id, tick: 0, slot: null } as never;
+    // The Hound out on the field, away from her.
+    Object.assign(s.pet, { dead: false, respawn: 0 });
+    place(s.pet, 6, -2);
+    s.press(0, "q", 0, 0);
+    s.run(TICK_DT * 2);
+    expect(hasStatus(s.a, "root")).toBe(false);
+    expect(hasStatus(s.a, "slow")).toBe(false);
+    expect(haste(s.a)).toBeGreaterThan(1.3);
+    expect(haste(s.a)).toBeLessThanOrEqual(1.5);
+    expect(hasStatus(s.pet, "haste")).toBe(true);
+  });
+
+  it("runs longer with an enemy in [prey] near", () => {
+    const s = scene();
+    place(s.a, 0, 4);
+    place(s.b, 0, -4);
+    s.b.status.prey = { time: 3, amount: 0.15, source: s.a.id, tick: 0, slot: null } as never;
+    s.press(0, "q", 0, 0);
+    s.run(TICK_DT * 2);
+    expect(haste(s.a)).toBeGreaterThan(2.3);
+  });
+});
+
+describe("Borza: Snare", () => {
+  it("arms, hides from an enemy beyond its reveal range, and holds the first one to step on it", () => {
+    const s = scene();
+    place(s.a, 0, 8);
+    place(s.b, 6, 0);
+    s.press(0, "e", 0, 2);
+    s.run((snare.castTime ?? 0) + TICK_DT);
+    const trap = s.state.traps[0]!;
+    expect(trapVisibleTo(s.state, s.b.team, trap)).toBe(true);
+    s.run(snare.armTime + 0.1);
+    expect(trapVisibleTo(s.state, s.b.team, trap)).toBe(false);
+    // She walks onto it.
+    place(s.b, 0, 2);
+    const ev = s.run(0.1);
+    expect(of(ev, "trapEnd").filter((e) => e.sprung)).toHaveLength(1);
+    expect(statusOf(s.b, "root")?.time).toBeGreaterThan(1.1);
+    expect(hasStatus(s.b, "prey")).toBe(true);
+    expect(s.state.traps).toHaveLength(0);
+  });
+
+  it("two at most: a third takes the oldest away", () => {
+    const s = scene();
+    place(s.a, 0, 8);
+    place(s.b, 12, -12);
+    for (const x of [-4, 0, 4]) {
+      s.a.cooldowns.e = 0;
+      s.press(0, "e", x, 4);
+      s.run((snare.castTime ?? 0) + 0.3);
+    }
+    expect(s.state.traps.map((t) => t.x)).toEqual([0, 4]);
+  });
+
+  it("is not sprung by a body in its immaterial frames, which runs on over it", () => {
+    const s = scene("gochu");
+    place(s.a, 0, 8);
+    place(s.b, -3.5, 0);
+    s.press(0, "e", 0, 0);
+    s.run((snare.castTime ?? 0) + snare.armTime + 0.1);
+    expect(s.state.traps).toHaveLength(1);
+    // Gochu's Side Scuttle: immaterial in the middle of the way, right where the trap lies.
+    s.press(1, "mobility", 3.5, 0);
+    const ev = s.run(0.6);
+    expect(of(ev, "trapEnd").filter((e) => e.sprung)).toHaveLength(0);
+    expect(hasStatus(s.b, "root")).toBe(false);
+    expect(s.state.traps).toHaveLength(1);
+  });
+});
+
+describe("Borza: the Hound's whistle", () => {
+  it("R again while it is out sends it to a new point, and the window is a second press", () => {
+    const cmd = hound.command;
+    if (cmd.kind !== "pounce" || !cmd.whistle) throw new Error("expected a whistle");
+    const s = scene();
+    place(s.a, 0, 8);
+    place(s.b, 12, -12);
+    s.a.energy = rules.energy.max;
+    s.press(0, "companion", -6, 2);
+    s.run(0.3);
+    expect(secondPressOf(s.a)?.slot).toBe("companion");
+    const energy = s.a.energy;
+    s.press(0, "companion", 6, 2);
+    const ev = s.run(0.1);
+    expect(of(ev, "companionWhistle")).toHaveLength(1);
+    expect(s.pet.tx).toBeCloseTo(6, 0);
+    expect(s.a.energy).toBe(energy);
+    expect(secondPressOf(s.a)).toBeNull();
+  });
+
+  it("is not blown while she is stunned: the window waits", () => {
+    const s = scene();
+    place(s.a, 0, 8);
+    place(s.b, 12, -12);
+    s.a.energy = rules.energy.max;
+    s.press(0, "companion", -6, 2);
+    s.run(0.3);
+    applyStatus({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.a, { id: "stun", duration: 0.3 });
+    s.press(0, "companion", 6, 2);
+    const ev = s.run(0.1);
+    expect(of(ev, "companionWhistle")).toHaveLength(0);
+    expect(s.pet.tx).not.toBeCloseTo(6, 0);
+    expect(secondPressOf(s.a)?.slot).toBe("companion");
+  });
+});
+
+describe("Borza: Run to Ground", () => {
+  it("after its delay, every enemy inside runs from her in [fear], marked, with a hound biting it wherever it runs", () => {
+    const s = scene();
+    place(s.a, 0, 6);
+    place(s.b, 0, 0);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 0);
+    s.run((runToGround.castTime ?? 0) + runToGround.delay * 0.5);
+    // Not yet: the circle is still on the floor.
+    expect(hasStatus(s.b, "fear")).toBe(false);
+    s.run(runToGround.delay * 0.5 + 0.1);
+    expect(hasStatus(s.b, "fear")).toBe(true);
+    expect(hasStatus(s.b, "prey")).toBe(true);
+    expect(hasStatus(s.b, "maul")).toBe(true);
+    const hp = s.b.hp;
+    const z = s.b.z;
+    s.run(1.5);
+    // It ran away from her (she stands at +z), bitten as it went.
+    expect(s.b.z).toBeLessThan(z - 1);
+    expect(s.b.hp).toBeLessThan(hp);
+    s.run(2);
+    expect(hasStatus(s.b, "maul")).toBe(false);
+    // About the whole bite, its [prey] counted.
+    const maul = runToGround.onHit.status!.find((st) => st.id === "maul")!;
+    expect(hp - s.b.hp).toBeGreaterThan(maul.amount! * maul.duration * 0.8);
+    expect(hp - s.b.hp).toBeLessThanOrEqual(maul.amount! * maul.duration * 1.15 + 1e-6);
+  });
+});
