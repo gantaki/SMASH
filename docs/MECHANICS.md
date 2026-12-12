@@ -92,7 +92,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `tether` | Sticks to the first thing it meets. Something tall: the caster is pulled to it and perches for up to `perch`. An enemy: its hit, and the caster is pulled to it. `landed`: statuses when that brings it down. | Dragline |
 | `companionEcho` | Its companion, if it lies as cover, fires a volley of its own from there at the same moment. | Quillburst |
 | `charge` | Held to draw ([ADR 0027](adr/0027-hold-to-charge.md)): the wind-up lasts as long as the key is held, to `time`; range and damage go from their `min` to the shot's own by the share held. `full`: what a full draw lands instead; `fullPierce`: it goes through as `pierce` says. | Windlass |
-| `streak` | From the `hits`-th hit in a row on one enemy on, every hit puts these statuses on it again, so a run kept up keeps them on; a hit is in the run within `within` seconds of the one before. A hit by the same champion's companion counts when its `CompanionDef.streak` says so; a hit on another enemy, or a longer gap, starts the count over. | Bolt |
+| `streak` | Every `hits`-th hit in a row on one enemy puts these statuses on it (again), so a run kept up keeps them on; a hit is in the run within `within` seconds of the one before. A hit by the same champion's companion counts when its `CompanionDef.streak` says so; a hit on another enemy, or a longer gap, starts the count over. | Bolt |
 
 **On a hit** (`OnHit`):
 
@@ -168,7 +168,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `tied` | TIED (3) | control | replace | Tied to whoever put it on by `amount` meters of rope; blocks nothing. Further from them than that, it snaps into what the spec's `snap` says (a status row with `tether`). Its holder dead or off the field, it ends with nothing. Champions only | the Lasso (snaps into a 0.75 s `root`) |
 | `net` | NET (4) | control | replace | Nothing at all, as under a stun; interrupts. Ends once its bearer has taken `amount` damage, or with its time | none now (Net Bolt's first version) |
 | `bubble` | BUBBLE (4) | control | longest | A stun with a shield on the victim: the bubble takes the next `amount` damage. It ends when that is beaten off or its time is up. Champions only | the Tadpole spat at an enemy |
-| `root` | ROOT (3) | control | longest | No walking and no mobility; can still cast. Does not interrupt | the Snare, Net Bolt, Maul's heavy blow, Quill Rain, the Lasso's snap, Open Wide's punish, Melt's rise, the Bog's sink |
+| `root` | ROOT (3) | control | longest | No walking and no mobility; can still cast. Does not interrupt | the Snare, Maul's heavy blow, Quill Rain, the Lasso's snap, Open Wide's punish, Melt's rise, the Bog's sink |
 | `silence` | MUTE (3) | control | longest | No abilities; the basic attack and walking still work. Interrupts an ability's wind-up and a channel that can be stopped. Champions only | Jinx (what a fizzled press ends in) |
 | `disarm` | DISARM (3) | control | longest | No basic attack (a companion cannot bite or shoot); interrupts a basic attack's wind-up | unused |
 | `ground` | GROUND (3) | control | longest | No mobility; walks, attacks and casts. Does not interrupt. Champions only | Bog, Tangle |
@@ -177,8 +177,9 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, zones, rifts, a bump |
 | `burn` | BURN (1) | debuff | most | `amount` damage a second in 0.5 s ticks; does not give a veil away. Champions only | Pyra's shots, Firewall and Wisp; Gochu's Tteokbokki, trail, Crab Ramen and Kimchi Jar; hot stone |
 | `maul` | MAUL (1) | debuff | longest | `amount` damage a second in 0.5 s ticks; a hound drawn at its side, biting | Run to Ground |
+| `bleed` | BLEED (1) | debuff | most | `amount` damage a second in 0.5 s ticks; the ticks come twice as often (`walking`) while its champion walks, under its own legs or driven (a fear), not in a leap, a dash, a blink or a shove, nor rooted. Champions only | Barbed Bolt, Snare |
 | `revealed` | REVEAL (2) | debuff | longest | Seen through the fog and through a veil | unused (the Hound's old scent) |
-| `prey` | PREY (2) | debuff | longest | Every hit on it, from anybody, deals `amount` more (a "more" factor on damage taken, counted in full) | Bolt's second hit in a row, Snare, Net Bolt, Run to Ground |
+| `prey` | PREY (2) | debuff | longest | Every hit on it, from anybody, deals `amount` more (a "more" factor on damage taken, counted in full) | Bolt's third hit in a row, Run to Ground |
 | `light` | LIGHT (2) | debuff | replace | Stacks (`OnHit.light`): each adds 0.5 m to anybody's shove or tug (`rules.displacement.lightPerStack`), which counts toward a strong shove, and makes a drag 10% faster (`dragPerStack`). Motes circle the head. Champions only | Moonshard |
 | `quills` | QUILL (2) | debuff | replace | Stacks (`OnHit.barbs`). The next slam or bump the same champion causes drives them all in: more damage and stun per stack, and they are spent. Champions only | every hit of Hystrix's |
 | `blind` | BLIND (3) | debuff | replace | Its own eyes see no further than `amount` metres; its team's other eyes see as ever | Flit, Pepper Ambush, Double Bluff |

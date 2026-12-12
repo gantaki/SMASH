@@ -4,7 +4,7 @@
 // - On the floor: the mark of the status at the feet (one ShaderMaterial, the kind a uniform).
 // - Round the head: signs (sprites cut from one drawn sheet): stars circling a stun, Zs rising off a sleep.
 // - Round the body: a shell for a protection (one ShaderMaterial), four shields circling it for a guard
-//   (guardOrbit.ts); embers off a burning body (Units.ts emits them).
+//   (guardOrbit.ts); embers off a burning body and drops off a bleeding one (Units.ts emits them).
 // - A stun or a sleep all but stops the model's animation (`animRate`).
 //
 // Light, not ink: no outlines, nothing flickers (docs/VFX_GUIDE.md §0). Everything here is made when the view is,
@@ -45,6 +45,8 @@ const GLYPH_RISE = 0.55;
 const WHITE = new THREE.Color(1, 1, 1);
 /** Embers off a burning body: a second, their colours. */
 const EMBER_RATE = 34;
+/** Drops off a bleeding body: a second. */
+const DROP_RATE = 18;
 export const EMBER_A = "#ffb24d";
 export const EMBER_B = "#8a1e00";
 
@@ -223,6 +225,9 @@ export class StatusMarks {
   animRate = 1;
   /** Embers a second rising off the body now (a burn shown on it). */
   embers = 0;
+  /** Drops a second falling off the body now (a bleed shown on it), and their colour (the status's). */
+  drops = 0;
+  dropColor = "#ffffff";
 
   private readonly places: Record<Place, Fading> = { feet: { id: null, k: 0 }, body: { id: null, k: 0 }, head: { id: null, k: 0 } };
   private readonly shellFade: Fading = { id: null, k: 0 };
@@ -314,6 +319,8 @@ export class StatusMarks {
 
     const body = this.places.body;
     this.embers = body.id && LOOKS[body.id]?.embers ? body.k * EMBER_RATE : 0;
+    this.drops = body.id && LOOKS[body.id]?.drops ? body.k * DROP_RATE : 0;
+    if (body.id) this.dropColor = STATUSES[body.id].color;
 
     // The floor.
     const feet = this.places.feet;
@@ -380,6 +387,7 @@ export class StatusMarks {
     this.frozen = 0;
     this.animRate = 1;
     this.embers = 0;
+    this.drops = 0;
     for (const o of this.parts) o.visible = false;
   }
 }

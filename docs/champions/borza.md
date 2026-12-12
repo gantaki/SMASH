@@ -13,12 +13,12 @@ legion; she took the Hound. Battlerite's Jumong is the reference for the trap an
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Bolt | A crossbow bolt. The second hit in a row on one enemy within 3 s, the Hound's bites included, marks it `prey`; every hit after renews the mark | Wind-up 0.35 s (stands), 34 m/s, 11 m, 14 dmg, cd 0.4 s. Prey 3 s |
+| LMB | Bolt | A crossbow bolt. Every third hit in a row on one enemy, each within 3 s of the last, the Hound's bites included, marks it `prey` (again) | Wind-up 0.35 s (stands), 34 m/s, 10 m, 14 dmg, cd 0.5 s. Prey 3 s |
 | RMB | Windlass | Held to draw: further and harder the longer. The full draw goes through enemies and shoves | Draw 0.3–1.2 s (move ×0.2), 15 dmg at 10 m up to 22 dmg at 15 m; full: through 2, knockback 2.5 m. cd 6 s |
-| Shift+RMB | Net Bolt (EX) | A weighted bolt in place of the draw: it roots and marks | 25 energy. Wind-up 0.4 s, 12 m, 8 dmg, `root` 1.2 s + `prey` 3 s |
+| Shift+RMB | Barbed Bolt (EX) | A fast barbed bolt in place of the draw, never drawn: the wound bleeds, faster while the enemy walks | 25 energy. Wind-up 0.4 s, 52 m/s, 12 m, 8 dmg + `bleed` 3 s: 4 dmg/s standing, 8 walking (12–24) |
 | Space | Bound | A leap, *Immaterial* in the air but for take-off and landing; caltrops where she took off | Up to 7 m in 0.5 s. Caltrops r 2.5 m, 3 s: 2 dmg + slow 35% every 0.5 s. cd 8 s |
 | Q | Give Chase | At once: throws off slows and roots; she and the Hound run faster, longer with a marked enemy near | `haste` 40% 1.5 s, or 2.5 s with an enemy in `prey` within 10 m. The Hound too, if it is out. cd 10 s |
-| E | Snare | A jaw trap set at a point. Seen by everyone while it arms; then only her side sees it, and an enemy up close | Up to 8 m, wind-up 0.25 s, arms 0.6 s, lies 20 s, r 1 m, seen from 2.5 m; two at most. 6 dmg + `root` 1.3 s + `prey` 3 s. cd 9 s |
+| E | Snare | A jaw trap set at a point. Seen by everyone while it arms; then only her side sees it, and an enemy up close | Up to 8 m, wind-up 0.25 s, arms 0.6 s, lies 20 s, r 1 m, seen from 2.5 m; two at most. 6 dmg + `root` 1 s + `bleed` 3 s (3 dmg/s, 6 walking). cd 9 s |
 | R | Hound | Companion, 35 HP, 6.5 m/s. Sprints to the point and pounces on the nearest enemy: the longer its run, the harder; a short `fear`. R again within 5 s: it breaks off and runs to the new point (her whistle). Then fights | 25 energy, up to 12 m. Pounce: 6 dmg + 1 a metre run, up to 16; `fear` 0.8 s; then 5 dmg/s for 4 s. cd 11 s |
 | X | Run to Ground | A circle at a point goes off after a visible delay: everyone inside flees her, is marked, and a hound hangs on each | 100 energy, wind-up 0.3 s, up to 10 m, r 3.5 m, delay 0.5 s. `fear` 1.5 s, `prey` 4 s, `maul` 3 s: 8 dmg every 0.5 s (24 in all) |
 
@@ -27,16 +27,19 @@ second (damage over time, drawn as a hound beside it).
 
 ## How it plays
 
-- **The mark is the hunt.** Two in a row on one target (no more than 3 s apart), the Snare, the Net Bolt or Run to Ground put `prey` on
-  it: her side's damage on it counts 15% more. Every hit after renews it, so a hunt kept up keeps the mark on; three
-  seconds without a hit and it falls off. The Hound's bites count toward the run, so the Hound on a target keeps the
-  mark on while she repositions.
+- **The mark is the hunt.** Three in a row on one target (each no more than 3 s after the last) or Run to Ground put
+  `prey` on it: her side's damage on it counts 15% more. Every third hit after puts it on again, so a hunt kept up
+  (a bolt about every 0.85 s) keeps the mark on; a gap of three seconds starts the run over. The Hound's bites count
+  toward the run, so the Hound on a target keeps the mark coming while she repositions.
+- **The wound punishes running.** The Barbed Bolt and the Snare leave `bleed`: its ticks come twice as often while
+  the enemy walks (a leap, a dash or a blink is not walking). Standing still halves it, and standing still in front
+  of a crossbow is what she wants.
 - **The Windlass is the choice between now and later.** A tap (0.3 s at the least) is a 15-damage poke at 10 m, still more than a Bolt; the full 1.2 s draw is 22,
   reaches 15 m, goes through two bodies and shoves 2.5 m: into a wall, a slam. It is her one shove and the reason she
   wants the quarry near a wall.
-- **The Snare is earned control.** It holds 1.3 s, longer than a free root may (the control budget's rule 1), because
-  the enemy walks onto it, after seeing where it was set: it is visible while it arms and lies still afterwards. Two at
-  once let her close a lane or cover her own escape; Bound's caltrops and the Hound's fear drive the quarry onto them.
+- **The Snare is earned control.** It holds 1 s, and its bleed runs on once the enemy walks off it: it is visible
+  while it arms and lies still afterwards. Two at once let her close a lane or cover her own escape; Bound's caltrops
+  and the Hound's fear drive the quarry onto them.
 - **The Hound is sent, then steered.** Sent from afar it hits hardest (up to 16); its fear makes the target run from
   her for 0.8 s, which buys her distance or turns it toward a trap. R again within 5 s sends it elsewhere without a
   second cooldown: after a runner that changed course, or onto a second target.
@@ -46,7 +49,7 @@ second (damage over time, drawn as a hound beside it).
 - **Run to Ground breaks a fight up.** The circle shows for half a second before it goes off, so it is caught by
   standing where the enemy must go (a trap, a wall, Bound's caltrops). Whoever is caught runs from her for 1.5 s with a
   hound on it, marked for 4 s: the Windlass's full draw has time to come.
-- **Against her**: stay out of 11 m and the bolts do not reach; break line of sight for 3 s and the mark falls off; watch where a
+- **Against her**: stay out of 10 m and the bolts do not reach; bleeding, stand still or blink rather than walk; break line of sight for 3 s and the mark falls off; watch where a
   trap was set; kill the Hound (35 HP, +20 energy for the killer); stand off the walls when she draws.
 
 ## Look
@@ -65,8 +68,8 @@ Owed: her 3D model (no model of her own: the placeholder), her ability icons (li
 
 ## Open
 
-- The Snare's 1.3 s root is an exception to the free-control rule (`content.test.ts`); whether a hidden trap reads
-  fairly in play is the question to playtest.
+- Whether a hidden trap reads fairly in play is the question to playtest.
+- Whether a bleed that doubles on the move is read: nothing but the drops and the tag says so.
 - Run to Ground's fear is 1.5 s on everyone in 3.5 m: strong control on an ultimate, priced at 100 energy and a
   visible circle. Whether a caught pair of enemies is too much is the question to playtest.
 - The Hound is stopped by obstacles.

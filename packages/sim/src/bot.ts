@@ -112,7 +112,7 @@ const UNLOAD_RANGE = 3.6;
 const UNLOAD_ROUNDS = 2;
 /** A fan that does not shove is a shotgun: worth its quarter of the bar from this close, where most of it lands. */
 const SHOTGUN_RANGE = 5;
-/** Meters: a shot that holds (Borza's Net Bolt) is loosed eagerly at an enemy this close, coming in. */
+/** Meters: a shot that holds (a net or a root) is loosed eagerly at an enemy this close, coming in. */
 const NET_RANGE = 5;
 /**
  * A sleeping enemy is not woken by a stray hit: the bot holds its blows until the sleep is about to end anyway (this
@@ -1512,8 +1512,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (!a) continue;
       switch (a.kind) {
         case "projectile": {
+          if (a.onHit.status?.some((st) => st.id === "bleed")) {
+            // A shot that bleeds (Borza's Barbed Bolt): below the cap, at an enemy not bleeding yet; eagerly at one on
+            // the run, whose wound bleeds the faster for it.
+            if (block || d > a.range - 1 || hasStatus(p, "bleed") || sleeper || b.energy >= EX_ENERGY_CAP) break;
+            const running = Math.hypot(p.mvx, p.mvz) > 1 && !blocked(p, "move");
+            if (rng.next() < dt * (running ? 2 : 0.6) * D.rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+            break;
+          }
           if (a.onHit.status?.some((st) => st.id === "net" || st.id === "root")) {
-            // A shot that holds (a net; Borza's Net Bolt, a root): at an enemy coming in close, or now and then below
+            // A shot that holds (a net, a root): at an enemy coming in close, or now and then below
             // the cap; never at one held already.
             if (block || d > a.range - 1 || hasStatus(p, "net") || hasStatus(p, "root") || hasStatus(p, "stun") || sleeper) break;
             const chance = d < NET_RANGE ? dt * 3 * D.rate : b.energy < EX_ENERGY_CAP ? dt * 0.8 * D.rate : 0;

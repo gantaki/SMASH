@@ -176,10 +176,7 @@ describe("champion content", () => {
         expect(e.cooldown, e.id).toBeGreaterThanOrEqual(7);
         expect(e.castTime ?? 0, e.id).toBeGreaterThan(0);
         // Free hard control is short (the control budget's rule 1): what holds outright lasts at most 1.2 s.
-        // A trap holds a little longer: 1.3 s at most, since the enemy walks into it, and it was set and seen arming
-        // (the owner's call, on Borza's Snare; Jumong's Bear Trap is the reference).
-        const hard = e.kind === "trap" ? 1.3 : 1.2;
-        for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(hard);
+        for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
         for (const h of onHits(e)) for (const st of h.status ?? []) if (st.snap) expect(st.snap.duration, e.id).toBeLessThanOrEqual(1.2);
         // The silence a jinx ends in is the enemy's own press (rule 4), so it may hold longer: 2 s at most (the owner's
         // call, on Tenebra's Jinx).

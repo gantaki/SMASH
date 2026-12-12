@@ -64,7 +64,9 @@ export type StatusId =
   | "prey"
   | "net"
   // a hound hung on, biting (Borza's Run to Ground)
-  | "maul";
+  | "maul"
+  // a wound that bleeds faster the more it walks (Borza's Barbed Bolt and Snare)
+  | "bleed";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -155,6 +157,11 @@ export interface StatusDef {
   tickInterval?: number;
   /** What a tick does with `amount`: damage credited to the status's source (it does not give a veil away), or healing. */
   periodic?: "damage" | "heal";
+  /**
+   * Its ticks come this many times as often while its champion walks (a bleed): its own walking only, under its own
+   * legs or driven (a fear); not a leap, a dash, a blink or a shove. Each tick is the same; it does not last longer.
+   */
+  walking?: number;
   /** Any damage the unit takes ends it (a sleep). The hit that put it on has already landed, and does not. */
   breaksOnDamage?: boolean;
   /**
@@ -378,7 +385,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   frenzy: { category: "buff", stacking: "longest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: { abilities: true }, keeps: "empowered", seesEnemies: true, mote: "head", description: "Walks faster, every strike is heavy, sees every enemy champion. No button but the basic attack.", label: "frenzy", color: "#c8322f", rank: 3 },
   /**
    * Marked as the hunt's quarry (Borza): every hit on it, from anybody, takes `amount` (a fraction) more off. Put on by a
-   * run of her shots, her Snare, her Net Bolt and Run to Ground.
+   * run of her shots and by Run to Ground.
    */
   prey: { category: "debuff", stacking: "longest", amount: "fraction", modifies: { damageTaken: "more" }, blocks: {}, companions: true, mote: "feet", description: "Every hit on it, from anybody, deals more damage.", label: "prey", color: "#e0522b", rank: 2 },
   /**
@@ -391,6 +398,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * runs, for as long as it lasts. Drawn as the hound itself, at its side (render/Fx.ts).
    */
   maul: { category: "debuff", stacking: "longest", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", companions: true, description: "A hound hangs on it and bites every half second while it lasts.", label: "maul", color: "#9a6a3c", rank: 1 },
+  /**
+   * A bleeding wound (Borza's Barbed Bolt and Snare): `amount` damage a second in 0.5 s ticks standing still, and ticks
+   * twice as often while it walks (`walking`): running from it costs blood. Does not give a veiled champion away.
+   * Champions only.
+   */
+  bleed: { category: "debuff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", walking: 2, mote: "body", description: "Takes damage every half second while it lasts, twice as often while it walks.", label: "bleed", color: "#b0142c", rank: 1 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */
