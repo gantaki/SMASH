@@ -128,7 +128,7 @@ export const borza: Champion = {
       // A quarry marked near: the chase is on, and runs longer.
       longerNear: { on: "prey", range: 10, duration: 2.5 },
       color: FOX,
-      sfx: { fire: "counter_stance" },
+      sfx: { fire: "blink" },
     },
     e: {
       kind: "trap",
