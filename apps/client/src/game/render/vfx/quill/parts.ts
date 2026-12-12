@@ -98,11 +98,12 @@ void main() {
   vec2 p = vL.xz; float r = length(p); float a = atan(p.x, p.y);
   float edge = uArc * uK; float inA = 1.0 - smoothstep(edge - 0.12, edge + 0.01, abs(a));
   float band = smoothstep(uIn, uIn + 0.3, r) * (1.0 - smoothstep(0.88, 0.99, r));
-  float rim = exp(-pow((r - 0.93) * 26.0, 2.0));
+  float gap = (r - 0.93) * 30.0;
+  float rim = exp(-gap * gap);
   float f = a / uArc * uSp * 0.5; float sp = abs(fract(f + 0.5) - 0.5) * 2.0;
   float len = 0.72 + 0.2 * hash(vec3(floor(f + 0.5), uSeed, 1.0));
   float stroke = exp(-sp * sp * 22.0 / max(r, 0.2)) * smoothstep(uIn, uIn + 0.2, r) * (1.0 - smoothstep(len - 0.12, len, r));
-  float v = (band * 0.16 + rim * 0.55 + stroke * 0.5) * inA * uA * (1.0 - smoothstep(0.99, 1.0, r));
+  float v = (band * 0.105 + rim * 0.62 + stroke * 0.72) * inA * uA * (1.0 - smoothstep(0.99, 1.0, r));
   ${OUT(1.25)}`;
 
 /**
@@ -131,8 +132,8 @@ ${HEAD}
 void main() {
   vec2 p = vL.xz; float s = length(p); float a = atan(p.x, p.y);
   float f = a / 6.2831853 * uN; float dm = abs(fract(f + 0.5) - 0.5) * 6.2831853 / uN * s * uR;
-  float line = exp(-dm * dm * 130.0); float dd = uK - s;
-  float tail = dd < 0.0 ? exp(-dd * dd * uR * uR * 12.0) : exp(-dd * uR / 2.5);
+  float line = exp(-dm * dm * 155.0); float dd = uK - s;
+  float tail = dd < 0.0 ? exp(-dd * dd * uR * uR * 12.0) : exp(-dd * uR / 2.0);
   float v = line * tail * smoothstep(0.05, 0.1, s) * (1.0 - smoothstep(0.97, 1.0, s)) * uA + exp(-s * s * uR * uR * 0.8) * uA * 0.25 * (1.0 - uK);
   ${OUT(1.25)}`;
 

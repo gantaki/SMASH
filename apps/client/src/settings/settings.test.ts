@@ -19,6 +19,7 @@ describe("settings", () => {
 
   it("is off by default for what costs frame time", () => {
     expect(DEFAULT_SETTINGS.bloom).toBe(false);
+    expect(DEFAULT_SETTINGS.economy).toBe(false);
   });
 
   it("drops what it cannot read: a wrong kind, an unknown setting, a broken store", () => {
@@ -62,6 +63,7 @@ describe("settings", () => {
 
   it("reads the page's address: on, off, and a bare name", () => {
     expect(queryOverrides("?bloom=1&perf=0")).toEqual({ bloom: true, perf: false });
+    expect(queryOverrides("?economy=1")).toEqual({ economy: true });
     expect(queryOverrides("?bloom")).toEqual({ bloom: true });
     expect(queryOverrides("?bloom=maybe&other=1")).toEqual({});
     expect(queryOverrides("")).toEqual({});

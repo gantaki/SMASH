@@ -5,7 +5,7 @@
 
 import * as THREE from "three";
 import { TAU, rand, type RGB } from "../gfx.ts";
-import { tex, type Kit } from "./kit.ts";
+import { sparkStep, tex, type Kit } from "./kit.ts";
 import { aimRibbon, fireBall, flareAt, ribbon, ringWave, scorch, smokeTexture, type FireBall, type Ribbon } from "./light.ts";
 
 /** The ball's radius and its ribbon's width, in core sizes (the projectile's `visual.size`). */
@@ -23,6 +23,7 @@ const GATHER = { radius: 0.45, forward: 0.6, height: 1.35 };
 const BLAST = { size: 3.4, time: 0.7 };
 
 interface Flight {
+  sparkPhase: number;
   head: FireBall;
   trail: Ribbon;
   /** Frame it was last drawn: one not drawn this frame has landed or gone. */
@@ -37,6 +38,7 @@ interface Flight {
 }
 
 interface Gather {
+  sparkPhase: number;
   ball: FireBall;
   frame: number;
 }
@@ -54,9 +56,9 @@ export class FireShots {
     const s = size * (kindled ? KINDLED : 1);
     if (!f) {
       const head = fireBall(col, { tail: 2.4, steps: heavy ? 22 : 16, gain: heavy ? 1.1 : 1.2, flow: heavy ? 7 : 9 });
-      const trail = ribbon(col, s * WIDTH, 0.6, heavy ? 1.1 : 1.2);
+      const trail = ribbon(col, s * WIDTH, 0.57, heavy ? 0.92 : 1.05);
       this.kit.group.add(head, trail);
-      this.flights.set(id, (f = { head, trail, frame: this.frame, dist: 0, x, z, dx, dz, heavy, col }));
+      this.flights.set(id, (f = { head, trail, sparkPhase: 0.5, frame: this.frame, dist: 0, x, z, dx, dz, heavy, col }));
     } else f.dist += Math.hypot(x - f.x, z - f.z);
     Object.assign(f, { frame: this.frame, x, z, dx, dz });
     const time = this.kit.time;
@@ -67,8 +69,7 @@ export class FireShots {
     f.trail.material.uniforms.uW!.value = s * WIDTH;
     aimRibbon(f.trail, f.head.position, new THREE.Vector3(dx, 0, dz), Math.min(f.dist, s * LENGTH), f.dist, time);
     if (dt > 0) {
-      const p = this.kit.particles;
-      p.emit(x, y, z, { n: heavy ? 2 : 1, spd: heavy ? 1 : 0.6, col: [1, 0.92, 0.7], col2: col[1], life: heavy ? 0.4 : 0.25, size: heavy ? 0.45 : 0.3, jit: s });
+      if (sparkStep(f, dt)) this.kit.particles.emit(x, y, z, { n: heavy ? 2 : 1, spd: heavy ? 1 : 0.6, col: [1, 0.92, 0.7], col2: col[1], life: heavy ? 0.4 : 0.25, size: heavy ? 0.45 : 0.3, jit: s });
       if (heavy && Math.random() < dt * 14) {
         this.kit.puff(x - dx, y + 0.2, z - dz, { v: new THREE.Vector3(-dx * 0.8, 0.6, -dz * 0.8), life: 0.7, s0: 0.5, s1: 1.3, tint: 0x5a4840, opacity: 0.25, map: smokeTexture() });
       }
@@ -82,7 +83,7 @@ export class FireShots {
       const ball = fireBall(col, { tail: 1.4, steps: 18, gain: 1.1, flow: 4 });
       ball.rotation.x = Math.PI / 2;
       this.kit.group.add(ball);
-      this.gathers.set(id, (g = { ball, frame: this.frame }));
+      this.gathers.set(id, (g = { ball, sparkPhase: 0.5, frame: this.frame }));
     }
     g.frame = this.frame;
     const hx = x + dx * GATHER.forward;
@@ -90,7 +91,7 @@ export class FireShots {
     g.ball.position.set(hx, GATHER.height, hz);
     g.ball.scale.setScalar(0.08 + (GATHER.radius - 0.08) * k * k);
     g.ball.material.uniforms.uTime!.value = this.kit.time;
-    if (dt > 0) {
+    if (sparkStep(g, dt)) {
       // Sparks drawn in to the hand, turning as they come.
       for (let i = 0; i < 3; i++) {
         const a = rand(0, TAU);
@@ -109,9 +110,11 @@ export class FireShots {
     const kit = this.kit;
     const r = size * BLAST.size;
     flareAt(kit, tex().glow, x, 1.15, z, r * 2.6, 0.18);
-    const ball = fireBall(col, { tail: 1.6, steps: 32, gain: 0.75, flow: 1.4 });
+    const ball = fireBall(col, { tail: 1.6, steps: 32, gain: 0.69, flow: 1.4 });
     ball.rotation.x = Math.PI / 2;
     const bu = ball.material.uniforms;
+    bu.uMid!.value.set(0xff6817);
+    bu.uYel!.value.set(0xffac22);
     kit.fade(ball, [ball.material], BLAST.time, (k) => {
       ball.scale.setScalar(r * (0.3 + 0.7 * (1 - (1 - Math.min(1, k * 3)) ** 3)));
       ball.position.set(x, 0.7 + 0.5 * k * r, z);
@@ -122,8 +125,8 @@ export class FireShots {
     scorch(kit, x, z, r * 1.07, 1.4, col);
     kit.particles.emit(x, 1.15, z, { n: 40, spd: 7, up: 1, vy: 2, col: [1, 0.95, 0.78], col2: col[0], life: 0.6, size: 0.45, drag: 1.6, grav: 6 });
     const smoke = smokeTexture();
-    for (let i = 0; i < 4; i++) {
-      kit.puff(x + rand(-0.5, 0.5), 1.6, z + rand(-0.5, 0.5), { v: new THREE.Vector3(rand(-1, 1), rand(1.5, 2.5), rand(-1, 1)), life: 1, s0: 0.8, s1: 2, tint: 0x5a4840, opacity: 0.3, delay: 0.2, map: smoke });
+    for (let i = 0; i < 3; i++) {
+      kit.puff(x + rand(-0.5, 0.5), 1.6, z + rand(-0.5, 0.5), { v: new THREE.Vector3(rand(-1, 1), rand(1.5, 2.5), rand(-1, 1)), life: 1, s0: 0.8, s1: 2, tint: 0x5a4840, opacity: 0.25, delay: 0.2, map: smoke });
     }
   }
 

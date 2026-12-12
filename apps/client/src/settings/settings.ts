@@ -13,6 +13,8 @@ import { tKey } from "../i18n/t.ts";
 export interface Settings {
   /** Light bleeds from what glows: fire, lanterns, the orb, spells (render/post/Bloom.ts). */
   bloom: boolean;
+  /** Cap high DPI rendering and skip ambient snow, embers and frost mist. */
+  economy: boolean;
   /** A readout in the corner of the fight: frames a second, the time a frame takes, draw calls. */
   perf: boolean;
   /** A readout in the corner of an online fight: ping, snapshots and inputs a second, what is late or held (game/NetMeter.ts). */
@@ -58,6 +60,7 @@ export const SETTINGS: readonly SettingRow[] = [
   { key: "netStats", section: "General", label: tKey("Network stats"), hint: tKey("Ping and the link's health in an online fight."), default: false, query: "net" },
   { key: "bloom", section: "Graphics", label: tKey("Bloom"), hint: tKey("Fire and spells glow. Costs a little on weak graphics."), default: false, query: "bloom" },
   { key: "statusScreen", section: "Graphics", label: tKey("Status on screen"), hint: tKey("A stun or a blind on you tints the screen's edge."), default: true, query: "statusfx" },
+  { key: "economy", section: "Graphics", label: tKey("Lightweight graphics"), hint: tKey("Reduces scenery particles and limits 3D resolution on high-density screens."), default: false, query: "economy" },
   { key: "sound", section: "Audio", label: tKey("Sound"), hint: tKey("Turns off everything the game plays, the music too. Key: M."), default: true, query: "sound", inRow: true },
   { key: "volume", section: "Audio", label: tKey("Master volume"), hint: tKey("Everything, music included."), default: 0.9, mute: "sound" },
   { key: "effectsVolume", section: "Audio", label: tKey("Effects volume"), hint: tKey("Hits, spells, the interface and cues."), default: 1 },

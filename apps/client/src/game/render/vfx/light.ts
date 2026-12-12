@@ -149,8 +149,13 @@ void main() {
   float v = (1.0 - u) * (1.0 - a * a) * 1.4 + (n - 0.5) * 0.9;
   // A ribbon whose head is in the open (not inside a ball of fire) fades in over its first metres.
   if (uHeadSoft > 0.0) v *= smoothstep(0.0, uHeadSoft / max(uLen, 0.01), u);
-  gl_FragColor = vec4(fireCol(v) * smoothstep(0.05, 0.35, v) * uGain * uFade, 1.0);
+  // Feather the sides even where a bright tongue of flame reaches the edge of the strip.
+  float coverage = (1.0 - smoothstep(0.62, 1.0, a)) * smoothstep(0.04, 0.44, v) * uFade;
+  vec3 c = fireCol(v * 0.93);
+  c = mix(uEdge, c, smoothstep(0.14, 0.83, v));
+  gl_FragColor = vec4(c, 0.47 * coverage);
   #include <colorspace_fragment>
+  gl_FragColor.rgb *= coverage * uGain;
 }`;
 
 export type Ribbon = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -181,7 +186,8 @@ export function ribbon(col: [RGB, RGB], width: number, taper = 0.6, gain = 1, he
     },
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    // A little of the floor drops out under the light, as for a swing (kit.ts).
+    premultipliedAlpha: true,
     side: THREE.DoubleSide,
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 2, 28), mat);
@@ -224,10 +230,11 @@ void main() {
   float d = (l - uK) / uWid;
   vec2 dir = vL.xz / max(l, 0.001);
   float n = noise(vec3(dir * 2.5, uSeed));
-  float g = exp(-d * d) * (0.8 + 0.35 * n) * uA;
-  vec3 c = mix(uEdge, uMid, smoothstep(0.15, 0.6, g));
-  c = mix(c, uYel, smoothstep(0.8, 1.2, g));
-  gl_FragColor = vec4(c * g, 1.0);
+  // A narrow yellow crest cools to the signature edge on both sides.
+  float g = exp(-d * d * 1.45) * (0.8 + 0.35 * n);
+  vec3 c = mix(uEdge, uMid, smoothstep(0.25, 0.92, g));
+  c = mix(c, uYel, smoothstep(0.89, 1.16, g));
+  gl_FragColor = vec4(c, g * uA);
   #include <colorspace_fragment>
 }`;
 
@@ -476,10 +483,11 @@ void main() {
   float rim = 1.0 - abs(dot(normalize(vN), normalize(vV)));
   float n = fbm(vec3(vW.x * 2.2, vW.y * 2.0 - uTime * 2.4, vW.z * 2.2 + uSeed));
   float lick = smoothstep(0.35, 0.95, n + (0.2 - vW.y) * 0.9);
-  float g = (pow(rim, 2.6) * 0.9 + lick * 0.55 * rim + 0.05) * uA;
-  vec3 c = mix(uEdge, uMid, smoothstep(0.1, 0.5, g));
-  c = mix(c, uYel, smoothstep(0.55, 0.95, g));
-  gl_FragColor = vec4(c * g, 1.0);
+  // Keep the face and team ring clear through the centre of the shield.
+  float g = (smoothstep(0.33, 0.96, rim) * 0.86 + lick * 0.6 * rim + 0.025) * uA;
+  vec3 c = mix(uEdge, uMid, smoothstep(0.16, 0.58, g));
+  c = mix(c, uYel, smoothstep(0.61, 1.0, g));
+  gl_FragColor = vec4(c, min(1.0, g));
   #include <colorspace_fragment>
 }`;
 

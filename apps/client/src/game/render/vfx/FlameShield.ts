@@ -3,7 +3,7 @@
 // licking up its lower half and embers turning around it; when the shield goes it bursts into sparks.
 
 import type { RGB } from "../gfx.ts";
-import type { Kit } from "./kit.ts";
+import { sparkStep, type Kit } from "./kit.ts";
 import { heatShell, ringWave, type Shell } from "./light.ts";
 
 /** The shell: radius (m) around her middle, how much taller than wide, the height of its middle (m). */
@@ -12,6 +12,7 @@ const SHELL = { radius: 1.25, tall: 1.15, height: 1.0 };
 const RISE = 0.15;
 
 interface Held {
+  sparkPhase: number;
   shell: Shell;
   /** Seconds it has stood. */
   t: number;
@@ -34,7 +35,7 @@ export class FlameShield {
       const shell = heatShell(col);
       shell.scale.set(SHELL.radius, SHELL.radius * SHELL.tall, SHELL.radius);
       this.kit.group.add(shell);
-      this.held.set(id, (h = { shell, t: 0, frame: this.frame, x, z, col }));
+      this.held.set(id, (h = { shell, sparkPhase: 0.5, t: 0, frame: this.frame, x, z, col }));
     }
     h.t += dt;
     Object.assign(h, { frame: this.frame, x, z });
@@ -42,8 +43,8 @@ export class FlameShield {
     h.shell.position.set(x, SHELL.height, z);
     const u = h.shell.material.uniforms;
     u.uTime!.value = time;
-    u.uA!.value = Math.min(1, h.t / RISE) * (0.9 + 0.1 * Math.sin(time * 17));
-    if (dt > 0) {
+    u.uA!.value = Math.min(1, h.t / RISE) * (0.96 + 0.04 * Math.sin(time * 5));
+    if (sparkStep(h, dt)) {
       for (const q of [time * 2.3, time * 2.3 + Math.PI]) {
         this.kit.particles.emit(x + Math.cos(q) * SHELL.radius, SHELL.height + Math.sin(time * 3 + q) * 0.4, z + Math.sin(q) * SHELL.radius, { spd: 0.2, vy: 0.6, col: [1, 0.95, 0.78], col2: col[0], life: 0.35, size: 0.3 });
       }

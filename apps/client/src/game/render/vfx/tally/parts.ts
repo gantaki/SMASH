@@ -152,10 +152,10 @@ ${HEAD}
 void main() {
   float u = 1.0 - vUv.y;
   float a = abs(vUv.x - 0.5) * 2.0;
-  float core = exp(-a * a * 18.0), halo = exp(-a * a * 3.0) * 0.45;
+  float core = exp(-a * a * 23.0), halo = exp(-a * a * 3.5) * 0.42;
   // A tracer fades toward its tail; a wire held between two points (uFlat 1) is as bright its whole length.
   float v = (core * uHot + halo) * mix(pow(1.0 - u, 1.4), 1.0, uFlat);
-  gl_FragColor = vec4(palCol(v * 1.35) * v * uGain * uFade, 1.0);
+  gl_FragColor = vec4(palCol(v * 1.17), v * uGain * uFade * (1.0 - smoothstep(0.7, 1.0, a)));
   ${END}`;
 
 export type Beam = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
