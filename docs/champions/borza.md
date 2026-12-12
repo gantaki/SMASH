@@ -53,8 +53,9 @@ second (damage over time, drawn as a hound beside it).
 
 Portrait and tile: `assets/art/portraits/borza.webp`, `assets/art/tiles/borza.webp` (sources and prompts in
 `art-source/characters/borza/`; the portrait is the owner's own drawing): a royal huntress in a spruce-green hunting
-coat with cream frogging and a shaggy fur collar, a russet fox-fur cap, a soot stripe across her eyes, the crossbow on
-her right shoulder, an antler horn on a chain, a quiver, a folded net and an iron trap at her belt. Her palette: dark spruce green, russet fox-red, cream white,
+coat with cream frogging and a shaggy fur collar, a russet fox-fur cap, a soot stripe across her eyes, a fang on a
+cord, the crossbow on her right shoulder, an antler horn on a chain, a quiver of bolts, a folded net and an iron trap at
+her belt. Her palette: dark spruce green, russet fox-red, cream white,
 blackened silver, antler-ivory and bone. The Hound is `assets/characters/hound.glb`, recoloured to her palette; the
 hound of `maul` is a copy of it at the bearer's side, biting (`Fx.ts`). In the fight: a jaw trap on the floor (`Fx.ts`)
 and the `prey` ring at the feet (`render/statusLooks.ts`).
