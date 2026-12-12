@@ -92,12 +92,26 @@ Hand-inked character illustration. Keep this picture the same: the same woman, t
 
 # Borza: the crossbow taken off (12 December 2026)
 
-She is named Borza (`borza`), and this folder was `huntsman` until then. The owner had the crossbow taken out of the picture altogether: her bolts and her windlass are in the kit, not in the portrait. An edit of the last R3 with it as the only image; of two takes, one was refused by the moderation (violence), and the other is `portrait.webp`, served as `assets/art/portraits/borza.webp`.
+She is named Borza (`borza`), and this folder was `huntsman` until then. The owner had the crossbow taken out of the picture altogether: her bolts and her windlass are in the kit, not in the portrait. An edit of the last R3 with it as the only image; of two takes, one was refused by the moderation (violence), and the other was `portrait.webp` until the owner's own drawing replaced it, and is kept as `portrait_r3.webp`.
 
 Hand-inked character illustration. Keep this picture exactly the same: the same woman, face, black soot stripe, grin, short black hair, russet fox-fur cap with the fox tail, spruce-green hunting coat with cream frogging and cuffs, the antler horn on its chain, the belt with the folded net and the iron trap, her relaxed right arm, the leather glove and the bone whistle in her raised left hand, the same line work, hatching, flat colours and paper grain. Change only this: remove the crossbow completely. Nothing sticks out behind her hips or her back: no wooden stock, no crank, no steel bow, no stirrup, no string. Where it showed, draw her coat's skirt and the empty background. Transparent background, the figure is a clean cutout, cropped by the bottom edge only. No text, no frame.
 
 ## The tile
 
-Drawn from `portrait.webp` as the only reference, the third of four takes: `tile.webp` (1024 px; the tile of D before it is `tile_d.webp`), served at 512 px as `assets/art/tiles/borza.webp`.
+Drawn from `portrait.webp` as the only reference, the third of four takes: `tile_r3.webp` (1024 px; the tile of D before it is `tile_d.webp`).
 
 The reference image shows the character. Draw the same character again, in exactly the same hand-inked style, same face, black soot stripe across her eyes, open grin, short messy black hair, russet fox-fur cap with its fox tail hanging to her shoulder, high-collared spruce-green hunting coat with cream frogging, and the same colours, as a close-up for a character-select tile. Hand-drawn character illustration for a fantasy gladiator-arena hero brawler: bold black ink outlines with lively, variable line weight, angular brush-pen strokes, cross-hatching and dry-brush ink in the shadows, flat saturated colour fills with hard-edged cel shading and very few soft gradients, slight paper grain, the visible energy of a hand-inked comic or concept-art drawing. Slightly exaggerated heroic proportions, crisp readable silhouette. No text, no letters, no signature, no logo, no frame, no border, no watermark. Square close-up bust portrait: head and shoulders only, three-quarter view turned slightly to the left, looking at the viewer. The face is large, about half the height of the image; the hair may be cropped by the top edge. No weapons or hands in frame, no crossbow, no trap. No earrings. Background: opaque, flat dark russet brown (#43200f), with one big simple darker angular shape behind the head.
+
+# The owner's portrait (12 December 2026)
+
+The owner brought a portrait of their own (`portrait.webp`, 1332×2000, already a transparent cutout): the same face,
+cap and coat as R3, now with a shaggy fur collar, her left hand on her hip, a quiver at her right hip and the crossbow
+back on her right shoulder, front up to the upper right. Served scaled to 1024×1536 (WebP quality 90) as
+`assets/art/portraits/borza.webp`.
+
+## The tile
+
+Drawn from it (on white, as the only reference), the first of two takes: `tile.webp` (1024 px), served at 512 px,
+WebP quality 88, as `assets/art/tiles/borza.webp`.
+
+The reference image shows the character. Draw the same character again, in exactly the same hand-inked style, same face, black soot stripe across her eyes, confident toothy grin, short messy black hair, russet fox-fur cap with its fox tail hanging down to her shoulder, spruce-green hunting coat with a thick shaggy fur collar and cream frogging, and the same colours, as a close-up for a character-select tile. Hand-drawn character illustration for a fantasy gladiator-arena hero brawler: bold black ink outlines with lively, variable line weight, angular brush-pen strokes, cross-hatching and dry-brush ink in the shadows, flat saturated colour fills with hard-edged cel shading and very few soft gradients, slight paper grain, the visible energy of a hand-inked comic or concept-art drawing. Slightly exaggerated heroic proportions, crisp readable silhouette. No text, no letters, no signature, no logo, no frame, no border, no watermark. Square close-up bust portrait: head and shoulders only, three-quarter view turned slightly to the left, looking at the viewer. The face is large, about half the height of the image; the hair may be cropped by the top edge. No weapons or hands in frame, no crossbow, no trap. No earrings. Background: opaque, flat dark russet brown (#43200f), with one big simple darker angular shape behind the head.
