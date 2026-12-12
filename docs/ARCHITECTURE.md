@@ -156,7 +156,7 @@ Rules the client keeps:
   cursor (`feel.ts`). **Each team sees its own side at the bottom**: team 1 sees the arena turned half round, keys,
   stereo and camera with it (`turnedView.ts`), unless the arena is a scene built for one side (`cameraKeep`).
 - Death slow motion: [`GAME_DESIGN.md`](GAME_DESIGN.md) "Death slow motion" and `render/feel.ts`.
-- Reference text never goes on the menu's front page: descriptions show one at a time, the rest is in "How to play".
+- Reference text never goes on the menu's front page: descriptions show one at a time, the rest is in "How to play" (the pause menu).
 - An ability names its effects and sounds in its data (`vfx`, `sfx`); one without effects gets plain particles.
 - The dev client exposes the running `Game` as `window.__smash` for Playwright checks.
 

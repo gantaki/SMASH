@@ -42,7 +42,7 @@ pnpm install
 pnpm dev          # client on http://localhost:5173, server on ws://localhost:2567
 ```
 
-Open the client, pick a champion from the tiles on the left, pick a mode in the bar at the bottom — **Vs bot** (duel vs a bot), **2v2** (you and a bot against two bots), **Online** (create a room or share `/r/CODE` over WebRTC P2P; the host picks **1v1** or **2v2 vs bots**, the two of you against two bots) or **Training** (practice range; opens on the mechanics lab, **6** switches to the arena) — and press the big button. Controls and arena rules are under **How to play**.
+Open the client, pick a champion from the tiles on the left, pick a mode in the bar at the bottom — **Vs bot** (duel vs a bot), **2v2** (you and a bot against two bots), **Online** (create a room or share `/r/CODE` over WebRTC P2P; the host picks **1v1** or **2v2 vs bots**, the two of you against two bots) or **Training** (practice range; opens on the mechanics lab, **6** switches to the arena) — and press the big button. Controls and arena rules are under **How to play** in the pause menu (Esc).
 
 | Command | What it does |
 |---|---|

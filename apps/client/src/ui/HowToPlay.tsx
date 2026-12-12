@@ -27,7 +27,7 @@ const CONTROLS: readonly { keys: readonly string[]; text: string; vars?: Vars }[
   { keys: ["N"], text: tKey("music") },
 ];
 
-/** Controls and arena rules: everything the menu used to print on its front page. */
+/** Controls and arena rules, opened from the pause menu. */
 export function HowToPlay({ onClose }: { onClose(): void }) {
   const close = useRef<HTMLButtonElement>(null);
   const sd = arena.suddenDeath;
