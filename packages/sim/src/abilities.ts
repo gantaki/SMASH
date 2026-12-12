@@ -46,7 +46,7 @@ import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, companio
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
-import { seenBy } from "./vision.ts";
+import { seenBy, visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
 
 export { abilityOf, kitAbility };
@@ -331,7 +331,9 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     u.melt.time = 0;
     return true;
   }
-  // Her whistle and her pack's turn (hunt.ts): the button again inside its window.
+  // Her whistle (hunt.ts): the command key again inside its window. Held as a command is: not while what blocks the
+  // button (a stun, a silence, a net) holds her, nor while she is thrown or braced.
+  if (u.whistle && slot === "companion" && (u.dead || u.forced || u.brace || abilityBlocked(u, slot, a))) return false;
   const hunt = huntPress(ctx, u, slot);
   if (hunt !== null) return hunt;
   // A second press inside a leap's recast window (LeapAbility.recast): the second leap of the version in play, on
@@ -816,7 +818,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const spent = mag ? u.ammo : 0;
     // Longer with a quarry near (BuffAbility.longerNear): an enemy in reach that has the status.
     const near = a.longerNear;
-    const longer = near && enemiesOf(ctx.state, u.team).some((e) => hasStatus(e, near.on) && Math.hypot(e.x - u.x, e.z - u.z) <= near.range + e.radius);
+    // (Only one her side sees: the run does not tell her of a quarry hidden in the fog.)
+    const longer = near && enemiesOf(ctx.state, u.team).some((e) => hasStatus(e, near.on) && Math.hypot(e.x - u.x, e.z - u.z) <= near.range + e.radius && visibleTo(ctx.state, u.team, e));
     const timed = mag && a.spendsMagazine ? a.status.map((s) => ({ ...s, duration: a.spendsMagazine!.perRound * spent })) : a.status;
     const status = longer ? timed.map((s) => ({ ...s, duration: near.duration })) : timed;
     // On one friend (BuffAbility.target): the one nearest the cursor, the caster among them.

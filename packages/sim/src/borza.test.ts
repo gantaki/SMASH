@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { borza, hound, rules, type AbilitySlot } from "@smash/content";
 import { TICK_DT, castChargeShare, chargedReach, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, statusOf, step, trapVisibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { secondPressOf } from "./secondPress.ts";
+import { createRng } from "./rng.ts";
+import { applyStatus } from "./status.ts";
 
 interface Scene {
   state: MatchState;
@@ -287,6 +289,21 @@ describe("Borza: Snare", () => {
     }
     expect(s.state.traps.map((t) => t.x)).toEqual([0, 4]);
   });
+
+  it("is not sprung by a body in its immaterial frames, which runs on over it", () => {
+    const s = scene("gochu");
+    place(s.a, 0, 8);
+    place(s.b, -3.5, 0);
+    s.press(0, "e", 0, 0);
+    s.run((snare.castTime ?? 0) + snare.armTime + 0.1);
+    expect(s.state.traps).toHaveLength(1);
+    // Gochu's Side Scuttle: immaterial in the middle of the way, right where the trap lies.
+    s.press(1, "mobility", 3.5, 0);
+    const ev = s.run(0.6);
+    expect(of(ev, "trapEnd").filter((e) => e.sprung)).toHaveLength(0);
+    expect(hasStatus(s.b, "root")).toBe(false);
+    expect(s.state.traps).toHaveLength(1);
+  });
 });
 
 describe("Borza: the Hound's whistle", () => {
@@ -307,6 +324,21 @@ describe("Borza: the Hound's whistle", () => {
     expect(s.pet.tx).toBeCloseTo(6, 0);
     expect(s.a.energy).toBe(energy);
     expect(secondPressOf(s.a)).toBeNull();
+  });
+
+  it("is not blown while she is stunned: the window waits", () => {
+    const s = scene();
+    place(s.a, 0, 8);
+    place(s.b, 12, -12);
+    s.a.energy = rules.energy.max;
+    s.press(0, "companion", -6, 2);
+    s.run(0.3);
+    applyStatus({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.a, { id: "stun", duration: 0.3 });
+    s.press(0, "companion", 6, 2);
+    const ev = s.run(0.1);
+    expect(of(ev, "companionWhistle")).toHaveLength(0);
+    expect(s.pet.tx).not.toBeCloseTo(6, 0);
+    expect(secondPressOf(s.a)?.slot).toBe("companion");
   });
 });
 

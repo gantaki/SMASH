@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { STATUSES, abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, onField, reach, trapVisibleTo, stanceAbility, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, onField, reach, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -1612,8 +1612,11 @@ export class Fx {
         const gait = modelAnim("hound")?.gait;
         const runner = creature.clips.length && gait ? new Animator(creature.model, creature.clips, gait) : undefined;
         this.group.add(group);
-        // It comes up on the side away from the one who set it on.
-        this.mauls.set(u.id, (v = { group, runner, bite: 0, side: Math.atan2(p.x - u.x, p.z - u.z) + Math.PI, last: { x: p.x, z: p.z } }));
+        // It comes up on the side away from Borza (the champion that set it on), or behind the unit with none to find.
+        const by = statusOf(u, "maul")?.source;
+        const from = by !== undefined && by >= 0 ? state.units.find((o) => o.id === by) : undefined;
+        const side = from ? Math.atan2(p.x - from.x, p.z - from.z) : u.face + Math.PI;
+        this.mauls.set(u.id, (v = { group, runner, bite: 0, side, last: { x: p.x, z: p.z } }));
       }
       seen.add(u.id);
       const vx = dt > 0 ? (p.x - v.last.x) / dt : 0;
