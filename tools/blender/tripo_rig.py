@@ -57,9 +57,10 @@ CONFIGS = {
         "repaint": [{"name": "collar", "lo": (-0.26, -0.32, -0.26), "hi": (0.0, -0.06, 0.0), "off": 0.07, "sat": 0.36, "hue": 25}],
         # Tripo hung the iron traps and the quiver at her belt on the thighs, and the horn on her chest partly on the
         # arms: each rides its bones whole (x across, ahead, up from the Hips joint), the traps and the quiver with a
-        # share on the thigh beside them, so they swing a little with the stride without bending.
+        # share on the thigh beside them, so they swing a little with the stride without bending. The quiver's box
+        # reaches out to the bolts' fletchings, which stick out 0.44 m to her right, beside the forearm.
         "rigid": [
-            {"name": "quiver", "lo": (-0.42, -0.32, -0.34), "hi": (-0.10, 0.17, 0.15), "bones": {"Hips": 0.75, "RightUpLeg": 0.25}},
+            {"name": "quiver", "lo": (-0.46, -0.32, -0.34), "hi": (-0.10, 0.17, 0.15), "bones": {"Hips": 0.75, "RightUpLeg": 0.25}},
             {"name": "front trap", "lo": (0.06, 0.06, -0.34), "hi": (0.40, 0.34, 0.01), "bones": {"Hips": 0.7, "LeftUpLeg": 0.3}},
             {"name": "back trap", "lo": (0.0, -0.33, -0.30), "hi": (0.33, -0.12, 0.05), "bones": {"Hips": 0.75, "LeftUpLeg": 0.25}},
             {"name": "horn", "lo": (-0.25, 0.15, 0.16), "hi": (0.31, 0.37, 0.47), "bones": {"Spine1": 1.0}},
