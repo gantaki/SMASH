@@ -17,7 +17,7 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 | Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`), or keyed too (Chanchu); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Hystrix, Jana, Senba, Trill, Chanchu and Atrax | Hystrix, Jana, Senba, Trill, Chanchu, Atrax |
+| Champions | all but Hystrix, Jana, Senba, Trill, Chanchu, Atrax and Borza | Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
@@ -195,6 +195,16 @@ unless the config names it:
 
 - `cut_pieces` (optional): whole connected pieces of the mesh by a joint, within `radius` of it across the floor and
   reaching more than `above` over it: a prop Tripo modelled in a fist as a piece of its own (Trill's fork, 600 faces).
+  With `behind`, only a piece wholly behind the joint by more than that: Borza's second fox tail, down her back from
+  under the cap, beside the one over her shoulder.
+- `repaint` (optional): where a cut piece lay on the body, Tripo painted its colour there too (the fox tail's orange
+  on the back of Borza's fur collar). On the faces inside a box round the Head joint and further than `off` from its
+  vertical, the pixels of that colour (`sat`, `hue`) take the median colour of the rest of those faces at their own
+  relative brightness. Look at it close up: the thresholds are read off the texture.
+- `rigid` (optional): whole connected pieces inside a box round the Hips joint ride the listed bones with the same
+  weights at every vertex, so they keep their shape: the iron traps and the quiver at Borza's belt, which the thigh's
+  capsule bent and swung with the leg (a share on the thigh lets them swing a little without bending), and the horn on
+  her chest (on `Spine1` alone). Tripo's bone names, before the renaming (`Spine1`, `LeftUpLeg`).
 - `props` (optional): a prop made on its own, saved beside the body (§2 step 5), put in place of a cut piece (`fit`,
   its index): turned onto the piece's long axis through the fist, scaled to its length, its foot where the piece's was,
   on a bone of its own (`bone`, a child of `parent`) that carries it alone. Its colour map goes into a strip under the
@@ -370,7 +380,8 @@ blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>
 
 (Jana: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`. Senba: Jana's committed build,
 `art-source/characters/feint/build/feint.glb`, with `--plant`; her idle and flinch are keyed again on her own stance,
-the legs set with `thigh`, `shin` and `level`, so a donor's stance is not carried into every clip. Trill: the same build of Jana's, with `--plant`.)
+the legs set with `thigh`, `shin` and `level`, so a donor's stance is not carried into every clip. Trill: the same build of Jana's, with `--plant`. Borza: Senba's committed build,
+`art-source/characters/fold/build/fold.glb`, with `--plant`; her idle and flinch keyed again.)
 
 ```bash
 blender -b --factory-startup --python tools/blender/key_clips.py -- <id> $S/<id>_rt.glb $S/<id>_keyed.glb

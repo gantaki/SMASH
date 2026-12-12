@@ -42,6 +42,46 @@ from mathutils import Matrix, Vector
 from mathutils.geometry import intersect_point_line
 
 CONFIGS = {
+    "borza": {
+        # The fox-fur cap stands 0.15 over her head.
+        "height": 2.35,
+        "texture": 1024,
+        # Tripo's 33 k, collapsed to the budget; the face (the soot stripe, the eyes) spared.
+        "tris": 13000,
+        "keep_face": {"ahead": 0.11, "factor": 0.7},
+        # The cap has two fox tails: one over her left shoulder to the chest (the portrait's) and one down her back,
+        # from under the cap's right side. The one down the back is a piece of its own, wholly behind the Head joint:
+        # it goes (the owner's call), and the cap reads as the portrait's.
+        "cut_pieces": [{"near": "Head", "radius": 0.4, "above": 0.1, "behind": 0.05}],
+        # The tail lay on the back of the fur collar, and Tripo painted the fox's orange there: painted cream again.
+        "repaint": [{"name": "collar", "lo": (-0.26, -0.32, -0.26), "hi": (0.0, -0.06, 0.0), "off": 0.07, "sat": 0.36, "hue": 25}],
+        # Tripo hung the iron traps and the quiver at her belt on the thighs, and the horn on her chest partly on the
+        # arms: each rides its bones whole (x across, ahead, up from the Hips joint), the traps and the quiver with a
+        # share on the thigh beside them, so they swing a little with the stride without bending.
+        "rigid": [
+            {"name": "quiver", "lo": (-0.42, -0.32, -0.34), "hi": (-0.10, 0.17, 0.15), "bones": {"Hips": 0.75, "RightUpLeg": 0.25}},
+            {"name": "front trap", "lo": (0.06, 0.06, -0.34), "hi": (0.40, 0.34, 0.01), "bones": {"Hips": 0.7, "LeftUpLeg": 0.3}},
+            {"name": "back trap", "lo": (0.0, -0.33, -0.30), "hi": (0.33, -0.12, 0.05), "bones": {"Hips": 0.75, "LeftUpLeg": 0.25}},
+            {"name": "horn", "lo": (-0.25, 0.15, 0.16), "hi": (0.31, 0.37, 0.47), "bones": {"Spine1": 1.0}},
+        ],
+        "limbs": {
+            # Tripo hung the shaggy fur collar on the clavicles and the upper arms, down to the middle of the chest
+            # and the shoulder blades: the clavicle keeps only the shoulder, the collar goes to the chest.
+            "clavicle": (0.07, 0.11),
+            # The sleeve is 0.08-0.12 from the arm's line; the cream cuffs at the elbow and the leather bracers stand
+            # out to 0.11.
+            "upper_arm": (0.10, 0.14),
+            "forearm": (0.11, 0.15),
+            "hand": (0.12, 0.16),
+            # The coat's skirt hangs to above the knee, 0.12-0.30 from the thigh's line, slit in front and at the
+            # sides: it keeps part of the thigh, less the further out, as Jana's cape does, so a stride carries it.
+            "thigh": (0.13, 0.34),
+            "shin": (0.09, 0.13),
+            "foot": (0.09, 0.13),
+        },
+        # The cap rides the head, its brim behind included; the fur collar behind the neck does not.
+        "head": {"up": 0.13, "ahead": -0.02, "radii": (0.21, 0.21, 0.22), "blend": 0.05},
+    },
     "quill": {
         "height": 2.3,
         "texture": 1024,
@@ -362,6 +402,10 @@ if cfg.get("cut_pieces"):
         vs = {v.co.copy().freeze() for i in piece for v in bm.faces[i].verts}
         for c in cfg["cut_pieces"]:
             j = J[c["near"]]
+            # `behind` (optional): the whole piece behind the joint by more than this (Borza's second fox tail, down
+            # her back, beside the one over her shoulder).
+            if "behind" in c and min(v.y for v in vs) < j.y + c["behind"]:
+                continue
             if all(math.hypot(v.x - j.x, v.y - j.y) < c["radius"] for v in vs) and max(v.z for v in vs) > j.z + c["above"]:
                 cut_faces.update(piece)
                 lo_b = Vector([min(v[i] for v in vs) for i in range(3)])
@@ -652,6 +696,50 @@ if cfg.get("tris") and not cfg.get("collapse_first"):
     # Applying a modifier leaves the vertex group handles taken above stale.
     groups = {g.index: g.name[len(PRE) :] for g in body.vertex_groups}
     by_name = {g.name[len(PRE) :]: g for g in body.vertex_groups}
+
+# ---------- rigid pieces ----------
+# `rigid`: whole connected pieces of the mesh that lie inside a box (x across, ahead, up: metres from the Hips joint,
+# `lo` and `hi` corners) ride these bones with the same weights at every vertex, so they keep their shape: an iron trap
+# or a quiver hung at the belt, which the thigh's capsule bent and dragged along with the leg. A share on a thigh lets
+# it swing a little with the stride without bending.
+
+if cfg.get("rigid"):
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.verts.ensure_lookup_table()
+    seen = set()
+    pieces = []
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        stack, piece = [v], []
+        seen.add(v.index)
+        while stack:
+            x = stack.pop()
+            piece.append(x.index)
+            for e in x.link_edges:
+                o = e.other_vert(x)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+        pieces.append(piece)
+    bm.free()
+    for rp in cfg["rigid"]:
+        lo_r, hi_r = (J["Hips"] + Vector((c[0], -c[1], c[2])) for c in (rp["lo"], rp["hi"]))
+        box_lo = Vector([min(lo_r[i], hi_r[i]) for i in range(3)])
+        box_hi = Vector([max(lo_r[i], hi_r[i]) for i in range(3)])
+        n_p = n_v = 0
+        for piece in pieces:
+            if not all(box_lo[i] <= body.data.vertices[vi].co[i] <= box_hi[i] for vi in piece for i in range(3)):
+                continue
+            n_p += 1
+            n_v += len(piece)
+            for vi in piece:
+                for g in list(body.data.vertices[vi].groups):
+                    body.vertex_groups[g.group].remove([vi])
+                for n, x in rp["bones"].items():
+                    group(n).add([vi], x, "REPLACE")
+        print(f"[tripo] rigid {rp['name']}: {n_p} pieces, {n_v} vertices on {rp['bones']}")
 
 # ---------- helpers ----------
 # `helpers`: bones of the champion's own that the view drives (Chanchu's throat pouch, swollen while his mouth is full),
@@ -1018,6 +1106,61 @@ for img in list(bpy.data.images):
 for img in bpy.data.images:
     if img.size[0] > cfg["texture"]:
         img.scale(cfg["texture"], cfg["texture"])
+
+# ---------- repaint ----------
+# `repaint`: where a piece was cut, Tripo had painted its colour on what lay under it (Borza's fox tail down the back,
+# baked onto the fur collar). On the faces inside a box (x across, ahead, up: metres from the Head joint) and further
+# than `off` across the floor from the Head joint (the collar, not the neck), the pixels of the cut piece's colour
+# (saturation over `sat`, hue under `hue` degrees: the fox's orange) take the median colour of the rest of those faces
+# (the cream fur: yellower, duller and lighter), each as much brighter or darker than it as it was than the patch's median,
+# so the fur's shading stays.
+
+for rp in cfg.get("repaint", []):
+    import colorsys
+
+    import numpy as np
+
+    me = body.data
+    uvl = me.uv_layers.active.data
+    img = next(n.image for n in me.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
+    W, H = img.size
+    px = np.empty(W * H * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(H, W, 4)
+    lo_r, hi_r = (J["Head"] + Vector((c[0], -c[1], c[2])) for c in (rp["lo"], rp["hi"]))
+    box_lo = Vector([min(lo_r[i], hi_r[i]) for i in range(3)])
+    box_hi = Vector([max(lo_r[i], hi_r[i]) for i in range(3)])
+    hj = J["Head"]
+    cells = set()
+    for poly in me.polygons:
+        c = poly.center
+        if not all(box_lo[i] <= c[i] <= box_hi[i] for i in range(3)) or math.hypot(c.x - hj.x, c.y - hj.y) < rp["off"]:
+            continue
+        uv = [Vector((uvl[li].uv[0] * (W - 1), uvl[li].uv[1] * (H - 1))) for li in poly.loop_indices]
+        for k in range(1, len(uv) - 1):
+            a, b, d = uv[0], uv[k], uv[k + 1]
+            x0, x1 = int(math.floor(min(a.x, b.x, d.x))), int(math.ceil(max(a.x, b.x, d.x)))
+            y0, y1 = int(math.floor(min(a.y, b.y, d.y))), int(math.ceil(max(a.y, b.y, d.y)))
+            den = (b.y - d.y) * (a.x - d.x) + (d.x - b.x) * (a.y - d.y)
+            if abs(den) < 1e-9:
+                continue
+            for yy in range(max(y0, 0), min(y1, H - 1) + 1):
+                for xx in range(max(x0, 0), min(x1, W - 1) + 1):
+                    l1 = ((b.y - d.y) * (xx - d.x) + (d.x - b.x) * (yy - d.y)) / den
+                    l2 = ((d.y - a.y) * (xx - d.x) + (a.x - d.x) * (yy - d.y)) / den
+                    if l1 >= -0.05 and l2 >= -0.05 and 1 - l1 - l2 >= -0.05:
+                        cells.add((yy, xx))
+    cells = sorted(cells)
+    hsv = [colorsys.rgb_to_hsv(*px[yy, xx, :3]) for yy, xx in cells]
+    bad = [(cell, v) for cell, (h, s, v) in zip(cells, hsv) if s > rp["sat"] and (h * 360 < rp["hue"] or h * 360 > 345)]
+    good = np.array([px[yy, xx, :3] for (yy, xx), (h, s, v) in zip(cells, hsv) if h * 360 >= rp["hue"] and s < rp["sat"] - 0.06 and v > 0.45])
+    fur = np.median(good, axis=0)
+    bad_v = float(np.median([v for _, v in bad]))
+    for (yy, xx), v in bad:
+        px[yy, xx, :3] = np.clip(fur * (v / bad_v), 0, 1)
+    img.pixels.foreach_set(px.ravel())
+    img.update()
+    print(f"[tripo] repaint {rp['name']}: {len(bad)} of {len(cells)} pixels to {tuple(round(float(x), 2) for x in fur)}")
 
 # ---------- atlas_after ----------
 # A prop's colour map in a strip under the body's (one material, one draw): the image grows by `atlas` rows, the

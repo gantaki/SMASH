@@ -468,6 +468,35 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  borza: {
+    swingAxis: "x",
+    anim: {
+      // Made in Tripo (tripo_rig.py: the second fox tail of her cap, down her back, cut; the traps, the quiver and the
+      // horn rigid on their bones). Walk, run and hit retargeted from Senba's build with the feet planted
+      // (retarget_clips.py --plant); the idle (the left hand on her hip, the crossbow fist at her right shoulder), the
+      // flinch and every button keyed by hand (key_clips.py). The crossbow will ride the right hand.
+      weapon: "RightHand",
+      // The stride the planted feet slide least at in the game (foot_slip.cjs --fit: 0.22 and 0.53 m/s); gait.py reads
+      // 2.04 and 6.45 on the build.
+      gait: { walk: 2.09, run: 6.62 },
+      abilities: {
+        // Measured with clip_review.py. Bolt: swung down off the shoulder into the aim at chest height, loosed at
+        // frame 7 of 18 as it kicks. The Windlass: the aim set low, the right elbow drawn back on the crank, reached
+        // over the draw and held; the loose kicks at once (its Net Bolt plays the same). Bound is played over the leap
+        // (the spring, the knees tucked, a crouch to land). Snare: the trap lobbed underhand from the left hand, let go
+        // at 7 of 18. Run to Ground: the left arm raised high, swept down at the circle at 10 of 26. Give Chase (a
+        // runner's start, the left arm flung ahead) and the Hound (sic 'em: the left hand drawn to the right shoulder
+        // and flung out along the aim) have no wind-up and play as they go.
+        "borza.bolt": { clip: "shot", strike: 0.39 },
+        "borza.windlass": { clip: "loose", charge: "draw" },
+        "borza.bound": "bound",
+        "borza.giveChase": "chase",
+        "borza.snare": { clip: "snare", strike: 0.39 },
+        "borza.hound": "sic",
+        "borza.runToGround": { clip: "call", strike: 0.38 },
+      },
+    },
+  },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
   // pounce, hit). Drawn unscaled, so its gait is as built: the planted paws' speed the script prints.
   hound: {
