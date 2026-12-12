@@ -812,7 +812,7 @@ export class Floor implements Ground {
 
     const dummy = new THREE.Object3D();
     if (look.rim === "fence" && shape.kind === "circle") this.group.add(buildFence(shape.radius, look.walls === "ivy"));
-    else this.addBlocks(state, shape, dummy);
+    else if (look.rim !== "lanterns") this.addBlocks(state, shape, dummy);
     this.addIcicles(state, shape, dummy);
   }
 

@@ -215,6 +215,8 @@ export type SimEvent =
   | { t: "pressWarn"; half: number }
   /** The Press's walls start moving in. */
   | { t: "pressMove"; half: number }
+  /** A drum was struck, or its partner answered at the end of the warning. */
+  | { t: "drum"; id: number; x: number; answer: boolean }
   /** What an ability raised (a wall, a furrow, a stake) was taken down: its time was up, or a newer one replaced it. */
   | { t: "wallExpire"; id: number; kind: ObstacleKind; x: number; z: number }
   /** A gravity well opened at (x, z). */

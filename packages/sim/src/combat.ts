@@ -4,6 +4,7 @@
 import { COOLDOWN_SLOTS, OBSTACLES, STATUSES, arena, rules, type ObstacleKind, type OnHit, type StatusSpec } from "@smash/content";
 import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
+import { arenaOf } from "./floor.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { nearestRepeater, popDouble, riderOf } from "./companions.ts";
 import { onLine } from "./fling.ts";
@@ -1012,7 +1013,16 @@ export interface ObstacleBlow {
 
 /** What can be broken loses health and breaks; stone and concrete take nothing. A raised wall is taken off the field. */
 export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number, blow?: ObstacleBlow): void {
-  if (!o.alive || !fighting(ctx) || !breakable(o)) return;
+  if (!o.alive || !fighting(ctx)) return;
+  // A damaging blow rings the pair. Walking into a bumper and bouncing off it stay passive.
+  if (o.kind === "bumper" && damage > 0 && blow?.by) {
+    const s = ctx.state;
+    if (!s.training.lab && arenaOf(s).echo && (!s.echo || s.roundTime - s.echo.at >= rules.echo.cooldown - 1e-9)) {
+      s.echo = { at: s.roundTime, dir: o.x < 0 ? -1 : 1, source: creditOf(s, blow.by)?.id ?? blow.by.id, hit: [], orb: false };
+      ctx.events.push({ t: "drum", id: o.id, x: o.x, answer: false });
+    }
+  }
+  if (!breakable(o)) return;
   if (o.explosive) return hurtBarrel(ctx, o, damage, blow);
   o.hp -= damage;
   if (o.hp <= 0) {

@@ -558,8 +558,38 @@ const press: ArenaLayout = {
   ],
 };
 
+// Thunder Court. The four short screens break sight from the spawns to the drums.
+// The long way round either drum stays open, even when its wave crosses the middle.
+const DRUM = { x: 10, radius: 1.35 };
+const thunder: ArenaLayout = {
+  name: "Thunder Court",
+  description: "Strike one drum and the other pulses gold, then sends a wave back across the orb. Dodge to the side or ride the wave into a bounce.",
+  shape: { kind: "polygon", sides: 8, apothem: 18.5 },
+  spawns: [{ x: 0, z: 12.5 }, { x: 0, z: -12.5 }],
+  orbDais: 5.6,
+  echo: { reach: DRUM.x - DRUM.radius },
+  obstacles: [
+    ...[-1, 1].map((s): ObstacleDef => ({ kind: "bumper", x: s * DRUM.x, z: 0, radius: DRUM.radius })),
+    ...[-1, 1].flatMap((x) => [-1, 1].map((z): ObstacleDef => ({
+      kind: "concrete", x: x * 4.75, z: z * 6.2, halfWidth: 2.6, halfDepth: 0.55, rotDeg: -38 * x * z,
+    }))),
+    ...barrels(13.5, 8.7),
+    ...barrels(13.5, -8.7),
+  ],
+  shards: [
+    { kind: "health", x: 9.5, z: 8.8 },
+    { kind: "health", x: -9.5, z: -8.8 },
+    { kind: "energy", x: -9.5, z: 8.8 },
+    { kind: "energy", x: 9.5, z: -8.8 },
+  ],
+  surfaces: [],
+  portals: [],
+  pads: [],
+  rifts: [],
+};
+
 /** Register a new arena here; the menu, the sim and the renderer pick it up from this map. */
-export const arenas = { classic, forge, frost, quay, press } satisfies Record<string, ArenaLayout>;
+export const arenas = { classic, forge, frost, quay, press, thunder } satisfies Record<string, ArenaLayout>;
 
 export type ArenaId = keyof typeof arenas;
 

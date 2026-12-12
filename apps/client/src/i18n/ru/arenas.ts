@@ -2,6 +2,10 @@ import type { ArenaId } from "@smash/content";
 
 /** Each arena's name and description in Russian (packages/content/src/arenas.ts). */
 export const RU_ARENAS: Readonly<Record<ArenaId, { name: string; description: string }>> = {
+  thunder: {
+    name: "Двор грома",
+    description: "Ударьте по барабану. Второй вспыхнет золотым и пошлёт встречную волну через сферу. Уйдите в сторону или поймайте волну, чтобы отскочить от барабана.",
+  },
   classic: {
     name: "Каменная арена",
     description: "Песчаник, стены, за которыми туман войны, а на каждом фланге колонна между изгородями: они прячут, но пропускают выстрелы. Прыжковая площадка перебрасывает через них; сфера появляется в открытом центре.",

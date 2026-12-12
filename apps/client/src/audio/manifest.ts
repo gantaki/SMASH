@@ -85,6 +85,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   hook_throw: s("hook_throw", 0.65, 0.04),
   hook_hit: s("hook_hit", 0.75, 0.04),
   leap: s("leap", 0.6, 0.04),
+  drum_charge: s("drum_charge", 0.57),
   ground_slam: s("ground_slam", 0.85, 0.04),
   shield_bash: s("shield_bash", 0.75, 0.04),
   heavy_hit: s("heavy_hit", 0.7, 0.05, 60, 5),

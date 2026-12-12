@@ -1120,6 +1120,8 @@ export interface MatchState {
   suddenDeath: { active: boolean; startedAt: number; zoneRadius: number; voidRadius: number };
   /** The Press's moving walls (press.ts, ADR 0044); null on every other arena. */
   press: PressState | null;
+  /** Round time of the last drum strike, shared by both drums. Remember contacts across snapshots. */
+  echo: { at: number; dir: -1 | 1; source: number; hit: number[]; orb: boolean } | null;
   rifts: Rift[];
   shards: Shard[];
   /** Essences of the fallen, lying to be taken (objectives.ts). */
@@ -1415,6 +1417,7 @@ export function createMatch(config: MatchConfig): MatchState {
     orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: orbHp(config.players.length), nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1, fireTick: 0, hazardTick: 0, burn: null },
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, voidRadius: arena.radius },
     press: null,
+    echo: null,
     rifts: [],
     shards: [],
     essences: [],
@@ -1508,6 +1511,7 @@ export function startRound(state: MatchState): void {
   state.orb.nextAt = arena.orb.spawnAt;
   state.orb.lastHitter = -1;
   resetOrbMotion(state.orb);
+  state.echo = null;
   state.press = restingPress(arenaOf(state));
   const reach = wallReach(arenaOutline(state));
   state.suddenDeath = { active: false, startedAt: 0, zoneRadius: reach, voidRadius: reach };

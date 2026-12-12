@@ -180,6 +180,8 @@
   "arena:quay.description": "A street between two canals that run opposite ways. The water is knee-deep and carries whoever is in it. Past each canal lies a narrow bank: shards, and a jump pad that throws onto the orb.",
   "arena:press.name": "The Press",
   "arena:press.description": "A long hall between two spiked walls. When sudden death comes they close in, step by step, and crush whatever stands in their way.",
+  "arena:thunder.name": "Thunder Court",
+  "arena:thunder.description": "Strike one drum and the other pulses gold, then sends a wave back across the orb. Dodge to the side or ride the wave into a bounce.",
   "surface:stone.name": "Stone",
   "surface:stone.description": "Plain floor.",
   "surface:ice.name": "Ice",

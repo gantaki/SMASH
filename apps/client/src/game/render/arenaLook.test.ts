@@ -8,7 +8,10 @@ const assets = fileURLToPath(new URL("../../../../../assets", import.meta.url));
 
 describe("arena looks", () => {
   it("has a look for every arena", () => {
-    for (const id of ARENA_IDS) expect(ARENA_LOOKS[id], id).toBeDefined();
+    for (const id of ARENA_IDS) {
+      expect(ARENA_LOOKS[id].scene).toBe(id);
+      expect(ARENA_ART).toContain(`${id}-sky`);
+    }
   });
 
   it("has every drawing it names on disk", () => {

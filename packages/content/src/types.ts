@@ -1996,6 +1996,8 @@ export interface ArenaLayout extends LayoutConfig {
    * a rectangle; the zone still closes, but no void follows it.
    */
   press?: PressConfig;
+  /** Twin drums on the x axis. A wave runs between their inner edges. */
+  echo?: { reach: number };
 }
 
 /**
@@ -2279,6 +2281,7 @@ export interface MatchRules {
    * walls then move (m/s, slower than a run, so whoever is free to walk gets out of the way).
    */
   press: { warn: number; speed: number };
+  echo: { warn: number; travel: number; halfWidth: number; distance: number; duration: number; cooldown: number };
   /**
    * Powder barrel (explosive crate) of `hp` health. Down to `lightAt` it is lit and burns `burnRate` health a second;
    * at 0 (burnt down, or hurt down) it blows up: `onHit` on every unit within `radius`, `structureDamage` to what

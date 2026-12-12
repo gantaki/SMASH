@@ -225,8 +225,20 @@ all four sides."
 Drawings an arena's look uses as textures (`apps/client/src/game/render/arenaLook.ts`; what they should look like:
 `docs/ART_STYLE.md` §8), served at `/art/arena/<id>.webp`. `arenaLook.test.ts` fails if one a look names is missing.
 
+The `arena/<id>-sky.webp` files contain two kinds of scenery. Classic, Frost and Quay use top-down
+paintings on horizontal planes below the playing surface. Their scale and elevation in `ArenaSky.ts`
+control the parallax. The remaining arenas use panoramas. The temple banner seams and bell cords
+in `SkyCloth.ts` use positions in the Thunder painting. Quay pennants attach to the mill roof masts.
+
 | File | What | Format |
 |---|---|---|
+| `arena/<id>-sky.webp` | Terrain for Classic, Frost and Quay | 1254×1254, opaque WebP |
+| `arena/<id>-sky.webp` | Panoramas for Thunder, Forge and Press | Thunder 2048×1024, others 1254×624 |
+| `arena/roses.webp` | Rose foliage on the garden arches | 512×512, opaque WebP |
+| `arena/glacial-ice.webp` | Veins and highlights on the faceted ice spires | 512×512, opaque WebP |
+| `arena/oak.webp` | Wheel paddles, beams and timber rims, grain along v | 512×512, opaque WebP |
+| `arena/bronze.webp` | Worn gear teeth, rivets and fittings | 512×512, opaque WebP |
+| `arena/floor-thunder.webp` | Slate paving and gold inlay for Thunder Court | 1024×1024, opaque WebP |
 | `arena/floor-garden.webp` | The Stone Arena's paving, the whole floor from above | 2048×2048, opaque, WebP quality 82; laid from wall to wall (36 m), so the rings must be centred |
 | `arena/floor-forge.webp` | The Forge's floor: dark slate laid as a radial star, three bands of riveted iron | 2048×2048, opaque, WebP quality 82; laid over the hexagon out to its corners (48.5 m) |
 | `arena/floor-frost.webp` | The Frost Gates' floor: lake ice over old paving, blown snow toward the edges | 2048×2048, opaque, WebP quality 84; laid over the octagon out to its corners (41.1 m) |
@@ -323,10 +335,9 @@ never fringes pale) and saved as WebP quality 88–90 with alpha quality 95; opa
 
 ## Arena stills
 
-`arena-thumbs/<arenaId>.webp` (480×270, WebP): what the menu's arena pickers show (`ARENA_THUMBS` in
-`apps/client/src/ui/art.ts`, held by `art.test.ts`). Not drawn: a screenshot of the arena's demo fight behind the menu,
-the camera from above, the menu hidden, cropped to 16:9 round the middle of the floor and scaled down. Take a new one
-when an arena's look changes; a new arena needs one before the test passes.
+`arena-thumbs/<arenaId>.webp` (480×270, WebP) shows the arena in the menu pickers (`ARENA_THUMBS` in
+`apps/client/src/ui/art.ts`, checked by `art.test.ts`). Capture the rendered arena from above in 16:9 with the UI
+hidden, showing the full boundary and its surroundings. Refresh the still when the look changes.
 
 ## Post-processing
 

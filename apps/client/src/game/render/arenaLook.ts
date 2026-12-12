@@ -9,10 +9,10 @@ import { shareTexture } from "./gfx.ts";
 import { asset } from "../../asset.ts";
 
 /** The drawings in assets/art/arena/ (recipe: assets/art/README.md, "Arena"); arenaLook.test.ts checks each is there. */
-export const ARENA_ART = ["floor-garden", "floor-forge", "floor-frost", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry", "basalt", "ice-wall", "quay-atlas", "roof-tiles", "cobbles", "ripples", "tree", "hedge", "planks", "timber", "crate", "stone-block", "iron-plate", "snow", "steel", "stone-grain", "awning", "floor-press"] as const;
+export const ARENA_ART = ["floor-garden", "floor-forge", "floor-frost", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry", "basalt", "ice-wall", "quay-atlas", "roof-tiles", "cobbles", "ripples", "tree", "hedge", "planks", "timber", "crate", "stone-block", "iron-plate", "snow", "steel", "stone-grain", "awning", "floor-press", "floor-thunder", "roses", "glacial-ice", "oak", "bronze", "thunder-sky", "classic-sky", "forge-sky", "frost-sky", "quay-sky", "press-sky"] as const;
 export type ArenaArtId = (typeof ARENA_ART)[number];
 
-/** The light an arena stands in, and what lies round it: the sky, the stands across the chasm and the chasm itself. */
+/** The light on the arena and the colours of its braziers. */
 export interface Ambience {
   /** What is behind everything, and what the distance fades into. */
   background: number;
@@ -22,26 +22,17 @@ export interface Ambience {
   sky: number;
   ground: number;
   skyIntensity: number;
-  /** The stands' tiers across the chasm, nearest first: darker and greyer with distance. */
-  stands: readonly [number, number, number, number];
-  /** The chasm's rock from its lip down to the glow at the bottom, and the bottom itself from its middle out. */
-  abyssWall: readonly [string, string, string, string];
-  abyssFloor: readonly [string, string, string];
   /** Fire in the braziers, hot to cool, the coals under it and the light it throws. */
   fire: readonly [string, string];
   coals: number;
-  fireLight: number;
 }
 
 /** What drifts in the air over the arena: sparks rising from below, or snow coming down. */
 export type Motes = "embers" | "snow";
 
 export interface ArenaLook {
-  /**
-   * The arena is a scene of its own (render/sets/): its ground, its wall and what stands round it are built by that
-   * set, and none of the paving, the rim, the stands or the chasm below apply.
-   */
-  scene?: "quay";
+  /** Which set dresses the ground and frames the fight (render/sets/). */
+  scene: ArenaId;
   /**
    * The camera keeps to the arena: the point it looks at stays this far inside the wall at the two ends (`side`),
    * at the far side and at the near one, so the view never slides off into what lies round the arena. For an arena
@@ -72,14 +63,14 @@ export interface ArenaLook {
    * low plinth (round arenas). `forged`: dark blocks with iron teeth, a brazier on each corner. `frozen`: blocks under
    * snow, an ice crystal on each corner.
    */
-  rim: "blocks" | "fence" | "forged" | "frozen";
+  rim: "lanterns" | "blocks" | "fence" | "forged" | "frozen";
   /**
    * What a wall that cuts sight is built of. `slab`: cast concrete. `ivy`: old masonry grown over with ivy (it hangs
    * on a fence too; a column is the same masonry with an urn of ivy on top, GardenColumn.ts). `anvil`: basalt bound in iron, toothed, lit from under. `ice`: sawn ice under snow. `scene`: the look's own scene
    * draws them, and the layout's stone with them (the buildings round a court, a wall across the
    * street, a statue): the world builds nothing for them.
    */
-  walls: "slab" | "ivy" | "anvil" | "ice" | "scene";
+  walls: "temple" | "slab" | "ivy" | "anvil" | "ice" | "scene";
   /** A pillar's stone and the trim of its plinth and beam, where they are not the sandstone and dark wood. */
   pillar?: { stone: number; trim: number };
   /** Rifts run in iron-bound troughs painted into the floor. */
@@ -94,7 +85,7 @@ export interface ArenaLook {
   ambience: Ambience;
 }
 
-/** Warm dusk over sun-baked stone, a glow far below: the Stone Arena's light, and what the others start from. */
+/** Warm dusk over sun-baked stone, the Stone Arena's light, and what the others start from. */
 const DUSK: Ambience = {
   background: 0x160e0a,
   sun: 0xffedc6,
@@ -102,19 +93,16 @@ const DUSK: Ambience = {
   sky: 0xaecaff,
   ground: 0x3a2416,
   skyIntensity: 1.64,
-  stands: [0x5a4a3e, 0x4e4036, 0x43372e, 0x392f28],
-  abyssWall: ["#1b110b", "#150906", "#34100a", "#6e260c"],
-  abyssFloor: ["#8a3410", "#551a08", "#260a04"],
   fire: ["#ffb84d", "#bf1f05"],
   coals: 0xff6a1c,
-  fireLight: 0xff8a3a,
 };
 
 export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
   // An overgrown garden court.
-  classic: { paving: "floor-garden", pavingMute: 0.3, pavingEdge: "#829e92", dais: ["#f5dfad", "#d8b67d", "#b88966"], pavingCentre: [-19 / 2048, -1 / 2048], rim: "fence", walls: "ivy", tone: { saturation: 0.88, value: 0.92 }, ambience: DUSK },
+  classic: { scene: "classic", paving: "floor-garden", pavingMute: 0.3, pavingEdge: "#829e92", dais: ["#f5dfad", "#d8b67d", "#b88966"], pavingCentre: [-19 / 2048, -1 / 2048], rim: "fence", walls: "ivy", tone: { saturation: 0.88, value: 0.92 }, ambience: DUSK },
   // A foundry under the ground (Battlerite's Blackstone Arena by day): soot-dark stone and iron, lit by its own fire.
   forge: {
+    scene: "forge",
     paving: "floor-forge",
     pavingMute: 0.15,
     pavingWash: "rgba(214,200,190,.2)",
@@ -134,13 +122,11 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
       sky: 0xa8b9f5,
       ground: 0x3a1a10,
       skyIntensity: 1.49,
-      stands: [0x4a3a36, 0x40312e, 0x362927, 0x2c2120],
-      abyssWall: ["#170b08", "#190806", "#4a1408", "#a8380c"],
-      abyssFloor: ["#c2500f", "#7a2208", "#2e0a04"],
     },
   },
   // A frozen court on a mountain (Blackstone by night, under ice): blue-grey stone, snow, cold light from below.
   frost: {
+    scene: "frost",
     paving: "floor-frost",
     pavingMute: 0,
     pavingEdge: "#7082d0",
@@ -156,17 +142,14 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
       sky: 0xa9b1ff,
       ground: 0x24364a,
       skyIntensity: 1.58,
-      stands: [0x46525e, 0x3c4752, 0x323c46, 0x29323b],
-      abyssWall: ["#0d141c", "#0a1018", "#11304e", "#2a6a9e"],
-      abyssFloor: ["#3f8fc4", "#1c4a74", "#0a1a2c"],
       fire: ["#d6f0ff", "#2f7fd6"],
       coals: 0x9fd4ff,
-      fireLight: 0x6ab4ff,
     },
   },
   // An iron works' press hall: the Forge's soot and iron without its fire in the floor, its side walls spiked plates
   // on rails (PressWalls.ts). Its floor: worn flagstones in straight courses, crossed by bands of riveted iron.
   press: {
+    scene: "press",
     paving: "floor-press",
     pavingMute: 0.15,
     pavingEdge: "#727c92",
@@ -184,10 +167,19 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
       sky: 0x81a0de,
       ground: 0x32201a,
       skyIntensity: 1.73,
-      stands: [0x4a3e3a, 0x403532, 0x362d2a, 0x2c2522],
-      abyssWall: ["#140c0a", "#170a07", "#3a1409", "#86300d"],
-      abyssFloor: ["#a2440f", "#6a2008", "#2a0a04"],
     },
+  },
+  thunder: {
+    scene: "thunder",
+    paving: "floor-thunder",
+    pavingCentre: [0, -0.025],
+    pavingMute: 0.06,
+    pavingEdge: "#d0d5e2",
+    dais: ["#ab906d", "#88705b", "#393341"],
+    rim: "lanterns",
+    walls: "temple",
+    tone: { saturation: 0.9, value: 0.96 },
+    ambience: { ...DUSK, background: 0x675f8a, sky: 0xd2e2ff, ground: 0x7286be, skyIntensity: 1.65, sun: 0xffe4c4, sunIntensity: 2.35 },
   },
   // A street in the old quarter of a town, between two canals: lantern light at dusk. Built by its own set.
   quay: { scene: "quay", stalls: true, cameraKeep: { side: 15, far: 7.5, near: 6 }, pavingMute: 0, pavingEdge: "#ffffff", rim: "blocks", walls: "scene", tone: { saturation: 0.81, value: 0.89 }, ambience: { ...DUSK, background: 0x14100e, sun: 0xffe3c7, sunIntensity: 2.2, sky: 0x92acff, skyIntensity: 1.65 } },

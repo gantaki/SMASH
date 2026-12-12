@@ -99,7 +99,8 @@ at the loading screen's maximum with the warm-up unfinished, and what compiles a
 ## 5. How to check
 
 - **Lightweight graphics** (`?economy=1`) caps the 3D buffer at 1.5 device pixels per CSS pixel instead of 2.
-  The interface stays at native resolution. It drops ambient snow, rising embers and ice mist. Even at full
+  The interface stays at native resolution. It drops ambient snow, embers, mist, petals, maple leaves, spray and steam.
+  The drum warning and wave stay visible. Even at full
   quality, the shared particle pool cuts back on scenery at 65% occupancy. Only live points are drawn and
   updated. Check the same camera and ability with each setting, keeping Bloom fixed.
 - **Swings and waves** share a single prewarmed shader in `vfx/kit.ts`. Check that a melee sector and a

@@ -344,7 +344,8 @@ export class GameView {
     this.stageTone = look.tone;
     setStageTone(look.tone);
     const sun = new THREE.DirectionalLight(air.sun, air.sunIntensity);
-    sun.position.set(-14, 30, 12);
+    if (look.scene === "thunder") sun.position.set(-20, 33, -13);
+    else sun.position.set(-14, 30, 12);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 1, far: 80 });
@@ -353,7 +354,7 @@ export class GameView {
     scene.add(sun);
 
     this.latest = state;
-    this.world = new World(state, this.particles, this.turned);
+    this.world = new World(state, this.particles, this.turned, this.reducedMotion);
     this.fog = new Fog(arenaOutline(state), this.renderer, state.units.filter((u) => u.team === this.viewerTeam).length);
     this.fx = new Fx(this.particles, viewerTeam);
     this.combatLight = new CombatLight(this.fx.kit, this.reducedMotion);
@@ -2573,6 +2574,14 @@ export class GameView {
           this.cb.message(t("Sudden death!"), 2.2, true);
           this.sound("sudden_death");
           this.shake = Math.max(this.shake, 0.5);
+          break;
+        case "drum":
+          this.world.obstacleHit(e.id);
+          if (e.answer) this.sound("ground_slam", e.x, 0, 0.85);
+          else {
+            this.sound("shield_block", e.x, 0, 0.75);
+            this.sound("drum_charge", -e.x, 0);
+          }
           break;
         case "pressWarn":
           // The Press's walls about to close in (PressWalls.ts marks the floor): the same warning a rift gives.

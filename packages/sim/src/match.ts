@@ -12,6 +12,7 @@ import { startSuddenDeath, stopSuddenDeath, updateOrb, updateRifts, updateSudden
 import { updateCenter, updateEssences, updateShards } from "./objectives.ts";
 import { seenBy } from "./vision.ts";
 import { updateObstacles } from "./obstacles.ts";
+import { updateEcho } from "./echo.ts";
 import { updateGusts } from "./gust.ts";
 import { updateDomes, updateGrounds, updateClouds, updateProjectiles, updateTraps, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
@@ -245,6 +246,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[],
   if (state.phase === "fight") {
     updateRifts(ctx);
     updateSuddenDeath(ctx);
+    if (state.echo) updateEcho(ctx);
     updateCenter(ctx);
     updateShards(ctx);
     updateEssences(ctx);

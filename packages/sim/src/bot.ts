@@ -28,7 +28,7 @@ import { casterIsThere } from "./projectiles.ts";
 import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
 import { essenceUseful, shardUseful } from "./objectives.ts";
-import { arenaShape, wallDistance } from "./floor.ts";
+import { arenaOf, arenaShape, wallDistance } from "./floor.ts";
 import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
 import { seenBy, visibleTo } from "./vision.ts";
 import { leapReach, perchable } from "./perch.ts";
@@ -1163,6 +1163,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     ai.dodgeTime -= dt;
     fx = fx * 0.35 + ai.dodgeX * 2.2;
     fz = fz * 0.35 + ai.dodgeZ * 2.2;
+  }
+  // The answering drum can be heard through fog. Sidestep only if the front is still coming.
+  const wave = state.echo;
+  if (wave && !wave.hit.includes(b.id)) {
+    const reach = arenaOf(state).echo!.reach;
+    const arrive = rules.echo.warn + rules.echo.travel * (1 + wave.dir * b.x / reach) / 2;
+    if (Math.abs(b.x) < reach && Math.abs(b.z) < rules.echo.halfWidth + b.radius && state.roundTime - wave.at < arrive) {
+      fx *= 0.25;
+      fz = b.z === 0 ? (b.team === 0 ? 1 : -1) : Math.sign(b.z);
+    }
   }
   const fl = Math.hypot(fx, fz);
   if (fl > 0.05) input.move = { x: fx / fl, z: fz / fl };
