@@ -46,7 +46,7 @@ export { centerHold, centerIncome, essenceRadius, essenceUseful, shardUseful, ty
 export { shoveOutcome, type ShoveOutcome } from "./preview.ts";
 export { contactAt, coverContact, coverTraits, type Contact, type Solid, type SolidsQuery } from "./solids.ts";
 export { leapReach, leapsOffWall, perchable, recastOpen } from "./perch.ts";
-export { seamPath } from "./stitch.ts";
+export { seamPath, tripPath, needlePosition, type NeedleFlight } from "./stitch.ts";
 export { secondPressOf, type SecondPress } from "./secondPress.ts";
 export { createStats, recordStats, scoreOf, summarizeLastRound, summarizeMatch, summarizeRounds, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";

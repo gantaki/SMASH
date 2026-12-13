@@ -8,7 +8,7 @@ const shot = {
   visual: { core: ROSE, glow: "#fff4dc", size: 0.085, shape: "quill" as const, length: 1.3 },
 };
 const unravel = {
-  hits: 2, status: { id: "weaken", amount: 0.35, duration: 2.5 },
+  range: 8, interval: 0.1, travel: 0.2, hits: 2, status: { id: "weaken", amount: 0.35, duration: 2.5 },
   distance: 4, returnCompanion: { delay: 0.5, damage: 4 },
 } as const;
 
@@ -34,8 +34,8 @@ export const nagi: Champion = {
     },
     secondary: withEx<GroundAoeAbility>({
       kind: "groundAoe", id: "nagi.baste", name: "Unravel", icon: "nagiBaste",
-      description: "Draws all pins to the cursor ({10 m}) after {0.35 s}. Each deals {7 damage}. At least {2} hits apply [weaken] {35%} for {2.5 s}.",
-      cooldown: 6, castTime: 0.3, castMoveMultiplier: 0.25, maxRange: 10, radius: 0.42, delay: 0.35,
+      description: "After {0.25 s}, pins fly up to {8 m} toward the cursor ({10 m}), {0.1 s} apart. Each deals {7 damage}. At {2} hits, apply [weaken] {35%} for {2.5 s}.",
+      cooldown: 6, castTime: 0.3, castMoveMultiplier: 0.25, maxRange: 10, radius: 0.42, delay: 0.25,
       unravel, onHit: { damage: 7 }, color: GOLD, sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "heavy_hit" },
     }, {
       id: "nagi.baste.ex", name: "Cross Stitch",
@@ -44,17 +44,18 @@ export const nagi: Champion = {
     }),
     mobility: {
       kind: "blink", id: "nagi.backstitch", name: "Slip Stitch", icon: "nagiBackstitch",
-      description: "Blinks {5 m}, *Immaterial*. Swap with a pin ({9 m}) to leave a thread for {1.5 s}. First foe takes {6 damage} and {50%} [slow] for {1 s}. Can blink to *Shuttle*.",
-      cooldown: 8, maxRange: 5, castTime: 0.2, castMoveMultiplier: 0,
+      description: "Blinks up to {7 m}, *Immaterial*. Pins both ends. Blink to an existing pin for a thread ({8 m}, {1.5 s}). First foe takes {6 damage} and {50%} [slow] for {1 s}.",
+      cooldown: 8, maxRange: 7, castTime: 0.2, castMoveMultiplier: 0,
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
-      needleStep: { range: 9, snap: 1.1, duration: 1.5, radius: 0.4, viaCompanion: true,
+      needleStep: { range: 8, snap: 1.1, duration: 1.5, radius: 0.4, viaCompanion: true,
         onHit: { damage: 6, status: [{ id: "slow", amount: 0.5, duration: 1 }] } },
       color: GOLD, sfx: { fire: "blink" },
     },
     q: {
       kind: "counter", id: "nagi.snare", name: "Tight Knot", icon: "nagiSnare",
-      description: "Holds [counter] for {0.8 s}. Ties the attacker to her for {2 s}. Move {2 m} farther apart to plant a pin, deal {8 damage} and inflict [silence] for {1 s}.",
+      description: "[counter] for {0.8 s}. On block, gain {40%} [haste] for {1 s} and tie the attacker for {2 s}. Move {2 m} farther apart to plant a pin, deal {8 damage} and [silence] for {1 s}.",
       cooldown: 10, castTime: 0.1, castMoveMultiplier: 0, duration: 0.8, moveMultiplier: 0,
+      answered: [{ id: "haste", amount: 0.4, duration: 1 }],
       knot: { duration: 2, distance: 2 }, punishRange: 0, punish: { damage: 8, status: [{ id: "silence", duration: 1 }] },
       empowerDuration: 0, color: GOLD, sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },
@@ -68,7 +69,7 @@ export const nagi: Champion = {
     },
     companion: {
       kind: "companionCommand", id: "nagi.spool", name: "Shuttle", icon: "nagiSpool",
-      description: "Plants the *Shuttle* ({9 m}, {35 health}, {6 s}). Blocks foes and bends *Sealed Lips*. Returns pins after *Unravel* in {0.5 s} for {4 damage} each.",
+      description: "The *Shuttle* ({9 m}, {35 health}, {6 s}) blocks foes and bends *Sealed Lips*. Shoot through it for {2} needles. *Unravel* pins return after {0.5 s} for {4 damage} each.",
       cooldown: 12, energyCost: 25, color: GOLD, sfx: { fire: "companion_command" },
     },
     ultimate: {

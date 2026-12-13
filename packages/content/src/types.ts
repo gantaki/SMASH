@@ -544,7 +544,7 @@ export interface ZoneSpec {
 
 export interface GroundAoeAbility extends AbilityCommon {
   /** Line effects use radius as half-width and delay as their warning or second press window. */
-  unravel?: { hits: number; status: StatusSpec; extras?: number; distance: number; returnCompanion?: { delay: number; damage: number } };
+  unravel?: { range: number; interval: number; travel: number; hits: number; status: StatusSpec; extras?: number; distance: number; returnCompanion?: { delay: number; damage: number } };
   seam?: { bends: number; viaCompanion?: boolean; silence: number; distance: number; pullDuration: number };
   embroidery?: { count: number; maxHits: number };
   kind: "groundAoe";
@@ -785,7 +785,7 @@ export interface CounterAbility extends AbilityCommon {
   punishRange: number;
   punish: OnHit;
   empowerDuration: number;
-  /** Statuses the caster puts on itself when the stance is struck, whoever struck it from wherever (Borza's haste). */
+  /** Statuses the caster puts on itself when the stance is struck, whoever struck it from wherever (Zari's haste). */
   answered?: readonly StatusSpec[];
   /**
    * A counter that is struck vaults instead of punishing: the caster leaps (`duration` seconds in the air) over the

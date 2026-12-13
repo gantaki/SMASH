@@ -368,6 +368,8 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   removeStatus(ctx, t, "counter", "consumed");
   ctx.events.push({ t: "counter", unit: t.id, attacker: source.id });
   if (!a) return;
+  // The caster earns the response on the block, even if the punishment comes later.
+  applyStatuses(ctx, t, a.answered, { source: t });
   // A counter that vaults (CounterAbility.vault) punishes nobody: it is over the attacker, and empowered when it lands.
   if (a.vault && slot) return vault(ctx, t, source, a, slot);
   if (a.knot && slot && t.kind === "champion" && t.sewing && !source.dead) {
@@ -377,8 +379,6 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   }
   // (A counter with nothing to empower, Wax Seal, has an empowerDuration of 0.)
   if (a.empowerDuration > 0) applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
-  // What the caster gets for a stance that was struck, whoever struck it (CounterAbility.answered: Borza's haste).
-  applyStatuses(ctx, t, a.answered, { source: t });
   if (!source.dead && Math.hypot(source.x - t.x, source.z - t.z) < a.punishRange) {
     applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
   }
