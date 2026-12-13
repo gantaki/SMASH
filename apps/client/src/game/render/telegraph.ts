@@ -1,7 +1,7 @@
 // How wind-ups and areas are drawn on the ground: how strong, how thin, and which wind-ups are drawn at all.
 // Presentation only: what the sim does with a wind-up is not touched by any of it.
 import type * as THREE from "three";
-import type { Ability, AbilitySlot, Champion } from "@smash/content";
+import { rules, type Ability, type AbilitySlot, type Champion } from "@smash/content";
 import type { Team } from "@smash/sim";
 import { G } from "./gfx.ts";
 
@@ -82,6 +82,15 @@ export function projectileMark(
  * over `time` (Battlerite's aim preview: InterruptColorIntense, PostInterruptDuration 0.2 s). A cancel (C) does not.
  */
 export const INTERRUPT = { color: 0xff2a1a, css: "#ff2a1a", time: 0.2 };
+
+/**
+ * Whether a hold (a charged dash or shot, a roll curled up by holding) is drawn as full: `share` of its full charge
+ * reached, `time` its seconds to full. The sim lets a full hold go on the very tick it fills, so no frame ever shows
+ * share 1: a hold one tick short of full is drawn as full, or its head would never light.
+ */
+export function holdFull(share: number, time: number): boolean {
+  return share >= 1 - 1 / (rules.tickRate * Math.max(time, 1e-6)) - 1e-6;
+}
 
 /** The ring and the facing arrow under every champion: team colour, but under the body, not over the fight. */
 export const HERO_MARK = { ring: 0.5, arrow: 0.45 };
