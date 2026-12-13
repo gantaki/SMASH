@@ -65,6 +65,19 @@ CONFIGS = {
             {"name": "back trap", "lo": (0.0, -0.33, -0.30), "hi": (0.33, -0.12, 0.05), "bones": {"Hips": 0.75, "LeftUpLeg": 0.25}},
             {"name": "horn", "lo": (-0.25, 0.15, 0.16), "hi": (0.31, 0.37, 0.47), "bones": {"Spine1": 1.0}},
         ],
+        # Her crossbow (art-source/characters/borza/tripo/crossbow_tripo.glb, made on its own), decimated to a prop's
+        # budget and laid in her right fist by the knuckles, held at the wrist of the stock just behind the trigger,
+        # on a bone of its own; its colour map in a strip under the body's.
+        "props": [
+            {
+                "src": "crossbow_tripo.glb",
+                "bone": "Crossbow",
+                "parent": "RightHand",
+                "tris": 1800,
+                "place": {"length": 0.8, "grip": (0.0, -0.31, 0.115), "tilt": 60, "top": "palm", "palm": 0.03, "back": 0.0},
+                "atlas": 256,
+            }
+        ],
         "limbs": {
             # Tripo hung the shaggy fur collar on the clavicles and the upper arms, down to the middle of the chest
             # and the shoulder blades: the clavicle keeps only the shoulder, the collar goes to the chest.
@@ -994,26 +1007,12 @@ print(f"[tripo] bones: {len(rig.data.bones)}, every vertex on a bone")
 # ---------- props ----------
 # `props`: a prop made on its own (Tripo, unrigged), put where the piece `fit` of `cut_pieces` was (scaled to its
 # height, centred on it across the floor, standing on its lowest point), on a bone of its own (`bone`, a child of
-# `parent`, from the grip up along the prop) that carries it alone. Joined into the body; its colour map is laid in a
-# strip under the body's in `atlas_after` below.
+# `parent`, from the grip up along the prop) that carries it alone; or, with no piece in the fist to fit to, laid in
+# the hand by its knuckles (`place`, below). `tris` decimates it first (a prop under 2 k, docs/PERFORMANCE.md). Joined
+# into the body; its colour map is laid in a strip under the body's in `atlas_after` below.
 
-PROP_FACES = []
-for pc in cfg.get("props", []):
-    import os
-
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(src), pc["src"]))
-    bpy.context.view_layer.update()
-    new = [o for o in bpy.data.objects if o not in before]
-    prop = next(o for o in new if o.type == "MESH")
-    mw = prop.matrix_world.copy()
-    prop.parent = None
-    prop.matrix_world = mw
-    for o in new:
-        if o is not prop:
-            bpy.data.objects.remove(o)
-    select_only(prop)
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+def fit_prop(prop, pc):
+    """Lays the prop where the piece `fit` of `cut_pieces` was: its axis, its grip in the fist, its length."""
     pts = CUT_BOUNDS[pc["fit"]]
     # The piece's long axis (its points' principal direction, pointing up) and where it passes through the fist: the
     # point on that axis nearest the fist's middle (the stem in the grip).
@@ -1051,6 +1050,65 @@ for pc in cfg.get("props", []):
     foot = through + axis * lo_t
     prop.data.transform(Matrix.Translation(foot) @ turn_p @ Matrix.Scale(k_p, 4) @ Matrix.Translation(-c_p))
     print(f"[tripo] piece's axis {tuple(round(x, 3) for x in axis)} through the grip at {tuple(round(x, 3) for x in through)}")
+    return through, axis, lo_t, hi_t, k_p
+
+
+PROP_FACES = []
+for pc in cfg.get("props", []):
+    import os
+
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(src), pc["src"]))
+    bpy.context.view_layer.update()
+    new = [o for o in bpy.data.objects if o not in before]
+    prop = next(o for o in new if o.type == "MESH")
+    mw = prop.matrix_world.copy()
+    prop.parent = None
+    prop.matrix_world = mw
+    for o in new:
+        if o is not prop:
+            bpy.data.objects.remove(o)
+    select_only(prop)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if pc.get("tris"):
+        n_tri = sum(len(p.vertices) - 2 for p in prop.data.polygons)
+        if n_tri > pc["tris"]:
+            dec = prop.modifiers.new("dec", "DECIMATE")
+            dec.ratio = pc["tris"] / n_tri
+            bpy.ops.object.modifier_apply(modifier=dec.name)
+            print(f"[tripo] prop {pc['src']}: triangles {n_tri} -> {sum(len(p.vertices) - 2 for p in prop.data.polygons)}")
+    if "place" in pc:
+        # No piece in the fist to fit to: the prop is laid in the hand's rest pose by the knuckles. Its own frame: +y
+        # its front, +z its top, scaled so it is `length` long front to back; `grip` (in its own frame, as exported)
+        # is the point the fist closes round. The rod through a fist runs along the knuckles from the pinky to the
+        # index, tipped `tilt` degrees off square toward the finger tips, as a gripped haft lies across the palm; the
+        # grip lies `palm` metres off the knuckles on the palm side and `back` metres toward the wrist. Its top faces
+        # out of the palm (`top`: "palm") or out of the back of the hand ("back"); a pose turns the hand, not this.
+        pl = pc["place"]
+        hand = pc["parent"]
+        hj = J[hand]
+        kn = [J[hand + f + "1"] for f in ("Index", "Middle", "Ring", "Pinky")]
+        kmid = sum(kn, Vector()) / 4
+        H = (kmid - hj).normalized()
+        nrm = (kn[0] - hj).cross(kn[3] - hj).normalized()
+        nrm = -nrm if hand.startswith("Left") else nrm
+        across_k = kn[0] - kn[3]
+        across_k = (across_k - H * across_k.dot(H) - nrm * across_k.dot(nrm)).normalized()
+        t = math.radians(pl["tilt"])
+        axis = (H * math.cos(t) + across_k * math.sin(t)).normalized()
+        top = nrm if pl["top"] == "palm" else -nrm
+        side_v = axis.cross(top)
+        turn_p = Matrix((side_v, axis, top)).transposed().to_4x4()
+        py = [v.co.y for v in prop.data.vertices]
+        k_p = pl["length"] / (max(py) - min(py))
+        g = Vector(pl["grip"])
+        through = kmid + nrm * pl["palm"] - H * pl["back"]
+        prop.data.transform(Matrix.Translation(through) @ turn_p @ Matrix.Scale(k_p, 4) @ Matrix.Translation(-g))
+        hi_t = (max(py) - g.y) * k_p
+        lo_t = (min(py) - g.y) * k_p
+        print(f"[tripo] prop laid in {hand}: axis {tuple(round(x, 3) for x in axis)}, top {tuple(round(x, 3) for x in top)}")
+    else:
+        through, axis, lo_t, hi_t, k_p = fit_prop(prop, pc)
     bm = bmesh.new()
     bm.from_mesh(prop.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
@@ -1077,6 +1135,7 @@ for pc in cfg.get("props", []):
     bpy.ops.object.join()
     PROP_FACES.append((prop_mat.name, prop_img, pc["atlas"]))
     print(f"[tripo] prop {pc['src']}: {n_prop} faces, x{k_p:.3f}, on {pc['bone']} from the grip at {tuple(round(x, 3) for x in grip)}, {round(hi_t - lo_t, 3)} m long")
+
 
 # ---------- materials ----------
 

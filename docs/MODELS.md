@@ -209,7 +209,13 @@ unless the config names it:
   its index): turned onto the piece's long axis through the fist, scaled to its length, its foot where the piece's was,
   on a bone of its own (`bone`, a child of `parent`) that carries it alone. Its colour map goes into a strip under the
   body's (`atlas` pixels square), so the model keeps one material. A thrown thing the client hides in the hand while it
-  stands on the field is named by `stow` in `characters.ts` (§7).
+  stands on the field is named by `stow` in `characters.ts` (§7). `tris` decimates the prop first (under 2 k,
+  `docs/PERFORMANCE.md`). With no piece in the fist to fit to (Borza's crossbow), `place` lays it in the rest pose by
+  the knuckles instead: its own frame is +y its front and +z its top, scaled to `length`; `grip` (in its own frame, as
+  exported) is the point the fist closes round, put `palm` metres off the knuckles on the palm side and `back` toward
+  the wrist; its axis runs along the knuckles from the pinky to the index, tipped `tilt` degrees off square toward the
+  finger tips, as a gripped haft lies across the palm, its top out of the palm (`top`: "palm") or the back of the
+  hand. Only the grip has to be right: the poses turn the hand to lay the prop (`prop` in `key_clips.py`, §8).
 
 What a cape or a held prop asks of the capsules (Jana): a mantle over the shoulders goes to the chest only if the
 arm's capsules are as thin as the arm, or it tears into spikes when the arms rise; a cape's panels behind the thighs
@@ -244,7 +250,10 @@ scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `
 - Keep only what the game plays: what the old build had for abilities is dropped in the next step (`drop`).
 - **A prop held another way.** The donor's hand held its own thing its own way (Jana's mirror, flat ahead); Trill's
   Fork, put in the same hand, came out level, like a spatula. `key_clips.py`'s `carry` turns that hand in every frame
-  of the carried-over clips so the prop's bone stands along a direction (upright, a little ahead).
+  of the carried-over clips so the prop's bone stands along a direction (upright, a little ahead). With `pose` in
+  place of `dir` it holds the whole arm on that side as the named pose holds it (its arm, forearm, hand, fingers and
+  `prop`), in every frame, in the frame the hips face then: Borza's crossbow stays on her shoulder through Senba's walk
+  and run, whose swinging right hand had put it through her thigh, the left arm still swinging.
 - **`--plant`, for a donor of another build.** Turned bone for bone, a leg of other proportions does not put its
   foot where the donor's was: Jana on Lune's walk sank 8.6 cm into the floor. With `--plant` the hips' height is
   scaled as before, then each ankle stands off its own hip joint as the donor's stands off its (scaled like the hips),

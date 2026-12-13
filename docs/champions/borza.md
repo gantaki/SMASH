@@ -3,7 +3,7 @@
 > id `borza` · data [`packages/content/src/champions/borza.ts`](../../packages/content/src/champions/borza.ts), the
 > Hound in [`packages/content/src/companions.ts`](../../packages/content/src/companions.ts) · tests
 > `packages/sim/src/borza.test.ts`, `packages/sim/src/scenario.test.ts` (the pounce's run-up) · status: first draft,
-> portrait and tile, line icons, her model and clips (no crossbow in hand yet), not playtested
+> portrait and tile, line icons, her model and clips, the crossbow in her hand, not playtested
 
 A huntress who runs a hunt rather than a fight: whatever she lands marks the quarry, the Hound drives it, the jaw trap
 holds it and the full draw of her crossbow slams it into a wall. Split off Grakk, who kept the shield, the axe and the
@@ -61,18 +61,21 @@ hound of `maul` is a copy of it at the bearer's side, biting (`Fx.ts`). In the f
 and the `prey` ring at the feet (`render/statusLooks.ts`).
 
 Model: `assets/characters/borza.glb`, made in Tripo from the owner's model (`art-source/characters/borza/tripo/`),
-rigged by `tools/blender/tripo_rig.py` (13 k triangles): the second fox tail of the cap, down her back, cut (the one over
+rigged by `tools/blender/tripo_rig.py` (13 k triangles, and 1.8 k her crossbow's): the second fox tail of the cap, down her back, cut (the one over
 her left shoulder stays, as in the portrait) and its orange painted off the collar; the iron traps and the quiver at
-her belt ride the hips whole, with a share on the thigh beside them, and the horn rides her chest. Walk, run and hit
-from Senba's build; every other clip keyed by `tools/blender/key_clips.py`:
+her belt ride the hips whole, with a share on the thigh beside them, and the horn rides her chest. Her crossbow, made
+in Tripo on its own (`crossbow_tripo.glb`), rides a bone of its own (`Crossbow`) in her right fist, held at the wrist of
+the stock behind the trigger, 0.8 m long; its colour map is a strip under the body's, so the model keeps one material.
+Walk and run from Senba's build, the crossbow kept on her shoulder in them; every other clip keyed by
+`tools/blender/key_clips.py`, each pose laying the crossbow where it points:
 
 - **idle**: the portrait's stance, the left hand on her hip and the right fist before her right shoulder, where the
   crossbow rests;
-- **shot** (Bolt): swung down off the shoulder into the aim at chest height, the left hand under the fore-end, a kick
-  as it looses;
+- **shot** (Bolt): swung off the shoulder, out to her right (never before her face), into the aim at chest height, the
+  left hand under the fore-end, a kick as it looses;
 - **draw** and **loose** (the Windlass, and the Net Bolt): the aim set low, the right elbow drawn back on the crank,
   held while she draws; the loose kicks her back;
-- **bound**: the spring, the knees tucked in the air, a crouch to land;
+- **bound**: the spring, the knees tucked in the air, the crossbow held up ahead, a crouch to land;
 - **chase** (Give Chase): a runner's start, the left arm flung ahead;
 - **snare**: the trap lobbed underhand from the left hand;
 - **sic** (the Hound and its whistle): the left hand drawn to the right shoulder and flung out along the aim;
@@ -80,7 +83,7 @@ from Senba's build; every other clip keyed by `tools/blender/key_clips.py`:
 
 The fox tail over her left shoulder is why the left arm reaches ahead from below, the elbow down.
 
-Owed: the crossbow in her right hand (a bone of its own; the poses hold its grip), her ability icons (line icons for now), her own sounds
+Owed: her ability icons (line icons for now), her own sounds
 (she borrows others'), her voice, and effects for the bolts, the draw, Run to Ground's circle and the caltrops.
 
 ## Open
