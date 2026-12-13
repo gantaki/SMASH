@@ -78,7 +78,7 @@ more than 6 m from the effigy, or break it (50 HP).
 ## Look
 
 Portrait and select tile in `assets/art/portraits/wick.webp` and `assets/art/tiles/wick.webp`; painted ability icons
-in `assets/art/abilities/` (the Wax Seal and the Votives have line icons only; the Snuffer's painted icon, drawn for the
+in `assets/art/abilities/` (the Snuffer's painted icon, drawn for the
 bell the Votives replaced, is kept, unused). The model is built after the portrait: a hunched heap of melted ivory candles under a tall crooked oxblood
 hat, flames on its brim and for eyes. The Votives are five ivory candles of uneven height on a pewter dish, four of them
 burning in her own flame (`render/candleFlames.ts`, the flames on her model), floating on their way; set down, their

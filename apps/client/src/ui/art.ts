@@ -5,19 +5,20 @@ import { ARENA_IDS, type ArenaId } from "@smash/content";
 import { asset } from "../asset.ts";
 
 const ABILITY_ICON_IDS = [
+  ...["crossbolt", "windlass", "netbolt", "bound", "chase", "snare", "paw", "pack"],
   ...["nagiNeedle", "nagiBaste", "nagiBackstitch", "nagiSnare", "nagiSeam", "nagiSpool", "nagiCut"],
   // Ferro: `remanence` was drawn for his old EX on Space (the EX is Flux Gate now, on E, under Flux's icon) and is unused.
   ...["ferroDisc", "polarity", "disassemble", "plating", "ferroFlux", "lodestone", "singularity", "remanence"],
   ...["bolt", "orb", "blink", "shield", "wisp", "meteor"],
-  ...["cleave", "axethrow", "leap", "counter", "paw", "whirl"],
+  ...["cleave", "axethrow", "leap", "counter", "standard", "whirl"],
   ...["maul", "wall", "ram", "stoneskin", "boulder", "colosseum"],
   ...["shard", "ebb", "float", "well", "moon", "maelstrom"],
   ...["claw", "tteok", "scuttle", "steam", "kimchi", "ramen"],
   // Hystrix: the fan of quills (spray), the single quill (needle) and the curled-up porcupine (tumble) were drawn for his
   // first kit and kept where they still say what the button does. The great spike (impaler) is drawn and unused.
-  ...["spray", "needle", "tumble", "bristle", "hoglet", "quillburst"],
+  ...["spray", "needle", "tumble", "bristle", "quillrain", "hoglet", "quillburst"],
   // Tala: `longshot` is hers; the icon of that id drawn for Hystrix's first kit was replaced.
-  ...["bullet", "longshot", "kickback", "overwind", "ticker", "drumfire"],
+  ...["bullet", "longshot", "kickback", "overwind", "net", "ticker", "drumfire"],
   ...["mothdust", "lullaby", "flit", "wingbeat", "lanternMoth", "vigil"],
   // Drawn for the old seventh buttons and used again by the E skills (ADR 0021): the shield (Shield
   // Bash), the cracked slab (Fault Line), the claw (Pinch Toss), the ring of fire (Firewall), the lifting hand (Adrift),
@@ -28,9 +29,7 @@ const ABILITY_ICON_IDS = [
   ...["spitball", "tongue", "bellyflop", "openwide", "bog", "tadpole", "biggulp", "spitout"],
   ...["note", "encore", "flutter", "allegro", "fermata", "tuningFork", "daCapo"],
   ...["solarSpark", "giftOfLife", "sunrise", "solarCover", "solarFlare", "secondSun", "secondDawn", "solarWind"],
-  // Tenebra's Votives have their line icon until theirs is drawn (the Snuffer's, drawn for the R they replaced, is
-  // kept in assets/art/abilities/ and unused).
-  ...["drip", "hexCandle", "smoke", "melt", "jinx", "effigy"],
+  ...["drip", "hexCandle", "smoke", "melt", "waxSeal", "jinx", "votives", "effigy"],
   ...["quickFeather", "pincer", "switch", "fakeOut", "lure", "double", "mirrors"],
   ...["paperDart", "crease", "slip", "pleat", "paperFrog", "crane", "foldOver"],
   ...["fang", "dragline", "pounce", "backflip", "silkspray", "stake", "frenzy"],
