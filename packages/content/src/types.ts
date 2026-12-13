@@ -455,7 +455,6 @@ export interface StreakSpec {
 }
 
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
-  gift?: { cost: number; fullHeal: number };
   /** Plant a movable pin at the end of the shot, or distance beyond its first victim. */
   needle?: { limit: number; duration: number; distance: number; push: number; radius: number };
   kind: "projectile";
@@ -566,6 +565,8 @@ export interface GroundAoeAbility extends AbilityCommon {
    * cap, rules.healCap) and gets `status`: a heal that has to be landed (Battlerite's support heals; Trill's Aria).
    */
   allies?: {
+    /** Instant ally-only bloom. A full hold spends health for the larger circle. */
+    bloom?: ChargeSpec & { cost: number; heal: number; radius: number; shield: number; duration: number };
     heal: number;
     status?: readonly StatusSpec[];
     /**

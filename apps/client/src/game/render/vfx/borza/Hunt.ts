@@ -5,13 +5,10 @@ import type { Kit } from "../kit.ts";
 import { HeldLayers, layer, pose } from "../layer.ts";
 import { FOX } from "./Bolts.ts";
 
-// A recessed pad, four toe prints and a crown of teeth. During the warning the teeth fold in.
+// Two curved fangs and a crown of teeth. During the warning the teeth fold in.
 // The team marker and its closing ring remain the only boundary and clock.
 const PACK = /* glsl */ `
 uniform float uBurst;
-float pad(vec2 p, vec2 axes) {
-  return length(p / axes) - 1.;
-}
 void main() {
   vec2 p = vP.xz;
   float r = length(p);
@@ -22,13 +19,13 @@ void main() {
   float teeth = soft(edge, .043) * (.42 + .58 * tooth);
   float gold = soft(edge, .145) * .35;
   vec2 q = vec2(abs(p.x), p.y) / (.78 + .22 * k);
-  float heel = pad(vec2(q.x, q.y - .16 + q.x * q.x * .65 + .09 * soft(q.x, .21) * smoothstep(.13, .38, q.y)), vec2(.32, .26));
-  float inner = pad(q - vec2(.135, -.285), vec2(.104, .16));
-  float outer = pad(turn(.55) * (q - vec2(.37, -.11)), vec2(.097, .143));
-  float paw = min(heel, min(inner, outer));
-  const float pawStrength = .45;
-  float rim = pawStrength * soft(paw, .26);
-  float stamp = pawStrength * (1. - smoothstep(-.15, .14, paw));
+  // Mirror one canine. Its broad root narrows and hooks inward at the tip.
+  float t = sat((q.y + .36) / .82);
+  float spine = .34 + .12 * t - .32 * t * t;
+  float width = .145 * (1. - t * t);
+  float fang = max(abs(q.x - spine) - width, max(-.36 - q.y + .32 * (q.x - .34), q.y - .46));
+  float rim = .52 * soft(fang, .047);
+  float stamp = .64 * (1. - smoothstep(-.018, .018, fang));
   float light = sat(teeth + .84 * rim + .38 * stamp + gold);
   float soil = .21 * soft(r, .96) + .4 * soft(edge, .12);
   float flash = uBurst * soft(r - (.18 + .72 * uAge), .25);
@@ -224,6 +221,6 @@ export class Hunt {
     this.beds.draw(0);
     this.tufts.draw(0);
     this.snap(0, 0, 1, 0);
-    this.burst(0, 0, 3.5);
+    this.burst(0, 0, 4);
   }
 }

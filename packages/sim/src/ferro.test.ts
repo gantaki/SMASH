@@ -123,7 +123,7 @@ describe("Ferro", () => {
 
   it("Disassemble magnetises the enemies where he left, not those far from it", () => {
     const near = arena();
-    near.foe.x = -2.6;
+    near.foe.x = near.hero.x + 2.95;
     near.run(.6, "mobility", -4, 10);
     expect(near.hero.z).toBeGreaterThan(8);
     expect(hasStatus(near.foe, "magnet")).toBe(true);
@@ -202,7 +202,7 @@ describe("Ferro", () => {
     expect(state.projectiles).toHaveLength(5);
     expect(foe.hp).toBe(hp);
     run(.58);
-    expect(hp - foe.hp).toBe(30 + 4 * 8);
+    expect(hp - foe.hp).toBe(28 + 4 * 6);
     expect(hasStatus(foe, "root")).toBe(true);
   });
 });

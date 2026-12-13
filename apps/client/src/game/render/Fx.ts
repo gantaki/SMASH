@@ -1,6 +1,7 @@
 // Everything readable on the ground: wind-up telegraphs, AoE markers, projectiles, shockwaves, scorch marks.
 // Readability rules (docs/GAME_DESIGN.md §3 "Readability rules"): outline = team colour, fill = ability colour, fill progress = time left.
 
+import { trapGeometry } from "./trap.ts";
 import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { STATUSES, abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
@@ -185,17 +186,11 @@ interface YankView {
 /** A full circle of a swing is drawn in this many legs (a shorter one in its share of them, two at least). */
 const YANK_LEGS = 24;
 
-/** A jaw trap's look: its jaws' share of its trigger radius, how many teeth stand round them, iron and teeth. */
-const TRAP_JAW = 0.55;
-const TRAP_TEETH = 10;
-const TRAP_IRON = 0x3d3a36;
-const TRAP_TOOTH = 0xb9b2a4;
-
 interface TrapView {
   group: THREE.Group;
   edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  iron: THREE.MeshBasicMaterial[];
+  iron: THREE.MeshBasicMaterial;
 }
 
 interface ZoneView {
@@ -728,10 +723,16 @@ export class Fx {
       fill.position.y = 0.005;
       group.add(this.rim(a.radius, team, 0.06), fill);
       progress = fill;
-    } else if (a.kind === "groundAoe" || a.kind === "slowDome") {
+    } else if (a.kind === "groundAoe" || a.kind === "slowDome" || a.kind === "trap") {
       const fill = new THREE.Mesh(G.circle, basic(a.color, 0.3, true));
       fill.position.y = 0.005;
       group.add(this.rim(a.radius, team, 0.1), fill);
+      if (a.kind === "groundAoe" && a.allies?.bloom) {
+        // A faint outer guide shows where the full charge will reach.
+        const outer = new THREE.Mesh(G.fineRing, basic(a.color, 0.52, true));
+        outer.scale.setScalar(a.allies.bloom.radius);
+        group.add(outer);
+      }
       progress = fill;
     } else if (a.kind === "blink") {
       // Where the caster will arrive: a spot its own size, or the reach of the blast it arrives in.
@@ -1113,23 +1114,14 @@ export class Fx {
     edge.scale.setScalar(t.radius);
     edge.position.y = 0.01;
     const fill = new THREE.Mesh(G.circle, basic(this.teamColor(t.team), 0, true));
-    // The jaws: an iron hoop, and teeth standing round it.
-    const ironMat = basic(TRAP_IRON, 0.99);
-    const toothMat = basic(TRAP_TOOTH, 0.99);
-    const hoop = new THREE.Mesh(G.band, ironMat);
-    hoop.scale.setScalar(t.radius * TRAP_JAW);
-    hoop.position.y = 0.02;
-    group.add(fill, edge, hoop);
-    for (let i = 0; i < TRAP_TEETH; i++) {
-      const a = (i / TRAP_TEETH) * TAU;
-      const tooth = new THREE.Mesh(G.cone, toothMat);
-      tooth.scale.set(0.06, 0.18, 0.06);
-      tooth.position.set(Math.sin(a) * t.radius * TRAP_JAW * 0.9, 0.09, Math.cos(a) * t.radius * TRAP_JAW * 0.9);
-      group.add(tooth);
-    }
+    const iron = basic(0xffffff, 0.99);
+    iron.vertexColors = true;
+    const jaws = new THREE.Mesh(trapGeometry, iron);
+    jaws.scale.setScalar(t.radius);
+    group.add(fill, edge, jaws);
     group.position.set(t.x, 0.025, t.z);
     this.group.add(group);
-    return { group, edge, fill, iron: [ironMat, toothMat] };
+    return { group, edge, fill, iron };
   }
 
   private prune<V extends { group: THREE.Object3D }>(map: Map<number, V>, alive: Set<number>, extra?: (v: V) => void): void {
@@ -1343,7 +1335,7 @@ export class Fx {
       v.fill.scale.setScalar(t.radius * Math.min(1, t.age / Math.max(t.armTime, 1e-3)));
       v.fill.material.opacity = arming ? 0.28 : 0;
       v.edge.material.opacity = arming ? 0.85 : t.team === this.viewerTeam ? 0.35 : 0.7;
-      for (const m of v.iron) m.opacity = arming || t.team !== this.viewerTeam ? 1 : 0.55;
+      v.iron.opacity = arming || t.team !== this.viewerTeam ? 1 : 0.55;
     }
     this.prune(this.traps, seen);
 
@@ -1394,10 +1386,12 @@ export class Fx {
           const ax = u.aim.x - u.x;
           const az = u.aim.z - u.z;
           const ad = Math.hypot(ax, az);
-          if (a.kind === "groundAoe" || a.kind === "ring" || a.kind === "slowDome") {
+          if (a.kind === "groundAoe" || a.kind === "ring" || a.kind === "slowDome" || a.kind === "trap") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
-            v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
+            const bloom = a.kind === "groundAoe" && a.allies?.bloom;
+            const fill = bloom ? a.radius + (bloom.radius - a.radius) * k : a.radius * k;
+            v.progress.scale.setScalar(Math.max(0.01, fill));
           } else if (a.kind === "blink") {
             // Draw the same legal landing the cast will use, including a blink to the caster's companion.
             const t = blinkTarget(state, u, a);

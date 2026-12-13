@@ -39,10 +39,10 @@ export const ferro: Champion = {
     },
     mobility: {
       kind: "blink", id: "ferro.disassemble", name: "Disassemble", icon: "disassemble",
-      description: "Blinks up to {6 m}. *Immaterial* during the {0.35 s} wind-up. Enemies within {2.5 m} of where he left get [magnet] for {2.5 s}.",
+      description: "Blinks up to {6 m}. *Immaterial* during the {0.35 s} wind-up. Enemies within {3 m} of where he left get [magnet] for {2.5 s}.",
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       cooldown: 7, castTime: 0.35, castMoveMultiplier: 0, maxRange: 6,
-      departure: { radius: 2.5, status: [magnet] }, color: FIELD,
+      departure: { radius: 3, status: [magnet] }, color: FIELD,
       sfx: { cast: "ferro_split", fire: "ferro_blink" },
     },
     q: {
@@ -75,10 +75,10 @@ export const ferro: Champion = {
     },
     ultimate: {
       kind: "projectile", id: "ferro.singularity", name: "Singularity", icon: "singularity",
-      description: "A fan of {5} discs flies {12 m}. After {1 s} they return. The first to hit each enemy deals {30 damage} and [root] for {0.6 s}, the rest {8 damage} each.",
+      description: "A fan of {5} discs flies {12 m}. After {1 s} they return. The first to hit each enemy deals {28 damage} and [root] for {0.6 s}, the rest {6 damage} each.",
       cooldown: 0, energyCost: 100, castTime: 0.55, castMoveMultiplier: 0,
       fan: { count: 5, spreadDeg: 20 }, speed: 34, range: 12, radius: 0.6, onHit: { damage: 0 },
-      magneticReturn: { pause: 0.6, warning: 0.4, onHit: { damage: 30, status: [{ id: "root", duration: 0.6 }] }, repeatDamage: 8 },
+      magneticReturn: { pause: 0.6, warning: 0.4, onHit: { damage: 28, status: [{ id: "root", duration: 0.6 }] }, repeatDamage: 6 },
       visual: { core: COPPER, glow: FIELD, size: 0.58, heavy: true }, color: FIELD,
       sfx: { cast: "ferro_charge", fire: "ferro_fan", hit: "ferro_slam", lock: "ferro_lock", return: "ferro_collapse", catch: "ferro_catch" },
     },

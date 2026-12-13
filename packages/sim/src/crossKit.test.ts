@@ -998,7 +998,7 @@ describe("Solara's cover across kits", () => {
 });
 
 describe("Zari against a support", () => {
-  it("Unravel reduces Solara's Gift of Life to an ally and to herself", () => {
+  it("Unravel reduces Solara's Solar Bloom to an ally and to herself", () => {
     for (const self of [false, true]) {
       const s = scene("nagi", "solara", "grakk", "pyra");
       const [zari, solara, far, ally] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
@@ -1018,7 +1018,7 @@ describe("Zari against a support", () => {
       const before = recipient.hp;
       s.press(1, "secondary", recipient.x, recipient.z);
       s.run(0.8);
-      expect(recipient.hp - before).toBeCloseTo(14 * 0.65);
+      expect(recipient.hp - before).toBeCloseTo(12 * 0.65);
     }
   });
 

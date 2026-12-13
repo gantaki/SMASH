@@ -599,6 +599,12 @@ describe("champion content", () => {
           const cast = a.castTime ?? 0;
           if (a.kind === "projectile") expect(cast + a.range / 2 / a.speed, a.id).toBeGreaterThan(REACTION);
           if (a.kind === "groundAoe") {
+            // An instant bloom only affects allies. Keep the reaction window for every hostile area.
+            if (a.allies?.bloom) {
+              expect(a.onHit, a.id).toEqual({ damage: 0 });
+              expect(a.delay, a.id).toBe(0);
+              continue;
+            }
             // Unravel's delay ends at launch. The first needle reaches mid-path halfway through its flight.
             const travel = a.unravel?.travel ?? 0;
             expect(cast + a.delay + travel / 2, a.id).toBeGreaterThan(REACTION * 2);

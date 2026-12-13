@@ -32,7 +32,7 @@ describe("telegraphs", () => {
     const every = playableChampions.flatMap((c) => Object.values(c.abilities).flatMap((a) => (a ? [a, ...(a.ex ? [a.ex] : [])] : [])));
     const direct = new Set(["projectile", "encore", "spit", "cone", "gulp", "heave", "recoil", "dash", "bristle", "block"]);
     for (const a of every) if (direct.has(a.kind)) expect(seenByOthers(a), a.id).toBe(false);
-    for (const a of every) if (a.kind === "groundAoe" || a.kind === "firewall" || a.kind === "smash") expect(seenByOthers(a), a.id).toBe(true);
+    for (const a of every) if (a.kind === "groundAoe" || a.kind === "trap" || a.kind === "firewall" || a.kind === "smash") expect(seenByOthers(a), a.id).toBe(true);
     // A blink: its spot is the caster's aim; the circle of a blast it lands in is an area.
     const blink = pyra.abilities.mobility!;
     expect(seenByOthers(blink)).toBe(false);

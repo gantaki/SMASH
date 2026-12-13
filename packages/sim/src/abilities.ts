@@ -49,7 +49,7 @@ import { huntPress, openWhistle } from "./hunt.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, companionLanding, recastOpen, topLanding } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
-import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
+import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statFactor, statusOf, statusSlot } from "./status.ts";
 import { seenBy, visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
 
@@ -522,7 +522,7 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   // (A plain shot: a fan is not repeated.)
   const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
-  const opts = { offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, alliesOnly: !!a.gift, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
+  const opts = { offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
   const shot = onHit ? { ...a, onHit } : a;
   const spec = a.magneticReturn && !a.fan
     ? { ...shot, range: Math.min(a.range, Math.max(u.radius, Math.hypot(u.aim.x - u.x, u.aim.z - u.z))) }
@@ -579,16 +579,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const share = u.chargeShare;
       u.chargeShare = 1;
       const full = share >= 1 - 1e-9;
-      if (a.gift) {
-        const charged = full && canSacrifice(ctx, u, a.gift.cost);
-        if (charged) sacrifice(ctx, u, a.gift.cost);
-        const amount = charged ? a.gift.fullHeal : a.allyHeal!;
-        if (Math.hypot(u.aim.x - u.x, u.aim.z - u.z) <= u.radius) {
-          heal(ctx, u, amount, u);
-          ctx.events.push({ t: "throughAlly", unit: u.id, x: u.x, z: u.z, abilityId: a.id });
-        } else shoot(ctx, u, { ...a, allyHeal: amount }, undefined, undefined, slot);
-        return;
-      }
       const range = chargedReach(a, share)!;
       const onHit = full ? a.charge.full : { ...a.onHit, damage: a.charge.damage.min + (a.onHit.damage - a.charge.damage.min) * share };
       const pierce = full ? a.charge.fullPierce : a.pierce;
@@ -616,6 +606,27 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   groundAoe(ctx, u, a, slot) {
     const p = reach(ctx.state, u, u.aim, a.maxRange);
+    // Resolve at release, without a hostile ground hit or a projectile.
+    if (a.allies?.bloom) {
+      const bloom = a.allies.bloom;
+      const full = u.chargeShare >= 1 - 1e-9 && canSacrifice(ctx, u, bloom.cost);
+      u.chargeShare = 1;
+      if (full) sacrifice(ctx, u, bloom.cost);
+      const radius = full ? bloom.radius : a.radius;
+      const amount = full ? bloom.heal : a.allies.heal;
+      // Reduced healing never comes back as a shield.
+      const available = amount * statFactor(u, "healingDealt");
+      for (const t of champions(ctx.state)) {
+        if (t.team !== u.team || !onField(t) || Math.hypot(t.x - p.x, t.z - p.z) >= radius + t.radius * rules.areaBodyFactor) continue;
+        const healed = heal(ctx, t, amount, u);
+        const overflow = Math.min(bloom.shield, available - healed);
+        if (overflow > (statusOf(t, "shield")?.amount ?? 0)) {
+          applyStatus(ctx, t, { id: "shield", duration: bloom.duration, amount: overflow }, { source: u });
+        }
+      }
+      ctx.events.push({ t: "groundBurst", id: ctx.state.nextId++, x: p.x, z: p.z, radius, abilityId: a.id, falling: false });
+      return;
+    }
     if (startThreads(ctx, u, a, slot, p)) return;
     const id = ctx.state.nextId++;
     ctx.state.grounds.push({
@@ -1385,7 +1396,7 @@ export function dashVector(
 }
 
 /** What an ability is charged by holding its key, if it is (ChargeSpec): a charge (dash) can be, and a drawn shot (ShotCharge). */
-export const chargeOf = (a: Ability): ChargeSpec | undefined => (a.kind === "dash" || a.kind === "projectile" ? a.charge : undefined);
+export const chargeOf = (a: Ability): ChargeSpec | undefined => (a.kind === "dash" || a.kind === "projectile" ? a.charge : a.kind === "groundAoe" ? a.allies?.bloom : undefined);
 
 /** How far a charged move goes for the share of its charge held. */
 export const chargedLength = (minRange: number, maxRange: number, share: number): number => minRange + (maxRange - minRange) * Math.max(0, Math.min(1, share));

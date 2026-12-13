@@ -599,7 +599,6 @@ export interface Projectile {
     /** It turned back toward an enemy under `magnet` (STATUSES.magnet): nobody catches it at its address. */
     magnet?: boolean;
   };
-  alliesOnly?: boolean;
   id: number;
   /** Unit that fired it (champion or companion). */
   owner: number;

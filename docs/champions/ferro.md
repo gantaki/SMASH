@@ -12,12 +12,12 @@ Core when it is out, or to an enemy he has magnetised.
 | --- | --- | --- | --- |
 | LMB | Disc | 0.3 s wind-up. A disc flies 10.5 m through enemies for 8 damage, waits 0.25 s and returns for 6 damage. | 0.4 s |
 | RMB | Polarity | 0.7 s wind-up. A heavy disc flies 13 m for 8 damage, waits 0.45 s, shows its way back for 0.3 s, then returns for 12 damage and a 3.5 m knockback. | 6.5 s |
-| Space | Disassemble | Blink up to 6 m, immaterial for most of the 0.35 s wind-up. Enemies within 2.5 m of where he left get MAGNET for 2.5 s. | 7 s |
+| Space | Disassemble | Blink up to 6 m, immaterial for most of the 0.35 s wind-up. Enemies within 3 m of where he left get MAGNET for 2.5 s. | 7 s |
 | Q | Plating | A 12 shield for 3 s. Enemies within 2.5 m are pushed back a weak 1.5 m. Each disc he catches himself adds 4 to the shield, up to 3 times. | 9 s |
 | E | Flux | 0.5 s wind-up. A field 6 m across, up to 8 m away, for 3 s. On first contact each enemy gets a 50% SLOW for 1 s and MAGNET for 2.5 s. | 9 s |
 | Shift + E | Flux Gate | 25 energy. Flux 8 m across, thicker, magenta, and GROUND for 1.2 s as well. Each ally who crosses it, Ferro included, gets a 10 shield for 2 s. His discs that fly through it turn magenta: 3 more damage on every hit, both ways, and MAGNET on whoever they hit. | Shared with Flux |
 | R | Core | 25 energy. Sends the Core (30 health) up to 10 m away for 5 s. Press again to recall it. | 12 s |
-| X | Singularity | 100 energy, 0.55 s wind-up. Five discs 20° apart fly 12 m and return after 1 s. The first to hit an enemy deals 30 damage and ROOT for 0.6 s, the rest 8 each. | Energy |
+| X | Singularity | 100 energy, 0.55 s wind-up. Five discs 20° apart fly 12 m and return after 1 s. The first to hit an enemy deals 28 damage and ROOT for 0.6 s, the rest 6 each. | Energy |
 
 **Where a disc returns.** When a disc turns back it picks, in this order: the magnetised enemy nearest to it, his Core
 if it is out, Ferro. The point is fixed at that moment, as every return is: whoever it flies at can step out of the way.
