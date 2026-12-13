@@ -50,7 +50,6 @@ export const CODE_VFX = {
   ...LATCH_CODES,
   ...HAUL_CODES,
   ...TRILL_CODES,
-  solara_shot: { on: ["kit", "flight"], module: "Solara.ts" },
   solara_sun: { on: ["kit"], module: "Solara.ts" },
   ...WICK_CODES,
   ...FOLD_CODES,

@@ -105,6 +105,23 @@ const wave = /* glsl */ `
   light(.48+inside,hot+.6*rays,.34*haze(d,.047)+.09*inside,rim+tail+rays*.85);
 `;
 
+// Second Dawn: a continuous gold front with a scalloped corona trailing inside.
+// Keep the crest at the gameplay radius even as the rays lengthen.
+const dawnFront = /* glsl */ `
+  float d=.845-r;
+  float spoke=fract(a*32./TAU+.5)-.5;
+  float pulse=.5+.5*cos(16.*a);
+  float depth=.12+.16*pulse+.04*sin(8.*a+phase*5.);
+  float rays=gem(vec2(spoke,d/depth),vec2(.28,1.))*smoothstep(-.018,.014,d);
+  float corona=d-.065-.048*pulse;
+  float edge=band(d,.023);
+  float hot=band(d,.009)+.48*haze(corona,.012)+.55*rays;
+  float wake=smoothstep(0.,.03,d)*haze(d,.104);
+  float glow=haze(d,.04);
+  light(.26+.65*glow,hot,.42*glow+.14*rays,
+        edge+.9*rays+.76*wake+.74*band(corona,.008));
+`;
+
 // Arched blades of light: a pair of wings drawn with eight curved quills per side.
 const wings = /* glsl */ `
   vec2 q=vec2(abs(p.x),p.y);
@@ -136,14 +153,15 @@ const flow = /* glsl */ `
     fall*(.54*haze(dist,.22)+stream+bead));
 `;
 
-const trail = /* glsl */ `
-  float u=vUv.y;
-  float track=(u-1.)*span;
-  float arm=p.x-.28*sin(track*3.3+time*4.)*(1.-u);
-  float silk=abs(abs(arm)-.42*(1.-u));
-  float hot=haze(arm,.055)+.63*band(silk,.024);
-  float tail=u*u;
-  light(u,hot*tail,.62*tail*haze(arm,.3),tail*(hot+.65*haze(arm,.28))+.48*u*band(silk,.025));
+// Eight petals unfold inside a fixed healing boundary.
+const bloom = /* glsl */ `
+  float open=1.-sq(1.-sat(phase*2.5));
+  float petal=.5+.5*cos(8.*a);
+  float d=r-(.19+.68*open)*(.43+.57*petal);
+  float rim=band(r-.92,.017);
+  float edge=band(d,.014)*open;
+  float fill=(1.-smoothstep(.88,.92,r))*(.16+.3*petal*open);
+  light(.72,edge+.6*rim,.21*haze(d,.075)+.16*haze(r-.92,.032),rim+edge+fill);
 `;
 
 // A pinched solar lens and vertical shafts. A different phase for each strand.
@@ -180,7 +198,7 @@ const sparks = /* glsl */ `
   light(.85,starlet,.43*tail,.68*tail+starlet);
 `;
 
-const passes = { sweep, sun, seal, wave, wings, flow, trail, column, shield, sparks };
+const passes = { sweep, sun, seal, wave, dawnFront, wings, flow, bloom, column, shield, sparks };
 type Pass = keyof typeof passes;
 type Piece = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 

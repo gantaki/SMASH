@@ -104,7 +104,7 @@ export function drawsWindUp(champion: Pick<Champion, "abilities">, slot: Ability
  * wall's footprint, a hall, an effigy's spot, a fold. The only telegraphs the other side is shown.
  */
 const GROUND_AREA_KINDS: ReadonlySet<Ability["kind"]> = new Set<Ability["kind"]>([
-  "groundAoe", "slowDome", "smash", "rewind", "gust", "ring", "firewall", "faultLine", "wall", "mirrors", "effigy", "foldOver",
+  "groundAoe", "trap", "slowDome", "smash", "rewind", "gust", "ring", "firewall", "faultLine", "wall", "mirrors", "effigy", "foldOver",
 ]);
 
 /**

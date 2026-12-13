@@ -556,6 +556,14 @@ function holdCharges(state: MatchState, b: ChampionUnit, input: PlayerInput): vo
   const a = c?.charge && !c.charge.released ? abilityOf(b, c.slot) : undefined;
   // A shot drawn by holding its key (ShotCharge): drawn in full, its hardest and furthest (and only a full draw shoves).
   if (c && a?.kind === "projectile" && a.charge && castChargeShare(state, b) < 1) held.add(c.slot);
+  if (c && a?.kind === "groundAoe" && a.allies?.bloom) {
+    const bloom = a.allies.bloom;
+    // A tap is enough for light wounds. Save the longer cast for a badly hurt ally or a group.
+    const missing = champions(state).reduce((sum, t) => t.team === b.team && onField(t)
+      && Math.hypot(t.x - input.aim.x, t.z - input.aim.z) <= bloom.radius
+      ? sum + Math.min(bloom.heal, t.healCap - t.hp) : sum, 0);
+    if (missing >= bloom.heal && b.hp > bloom.cost) held.add(c.slot);
+  }
   if (c && a?.kind === "dash" && a.charge) {
     const want = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(input.aim.x - b.x, input.aim.z - b.z)));
     if (chargedLength(a.minRange, a.maxRange, castChargeShare(state, b)) < want - CHARGE_SLACK * (a.maxRange - a.minRange)) held.add(c.slot);
@@ -1794,11 +1802,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const held = controlled || hasStatus(p, "slow") || td < 2.5;
           const chance = !held ? dt * 0.3 : shove && wallBehind(state, b, p, shove) ? dt * 8 : dt * 2.5;
           if (rng.next() < chance) return press(slot, lead(td));
-        } else if (a.gift) {
-          const friend = champions(state).filter(t => t.team === b.team && onField(t) && t.healCap - t.hp >= (a.allyHeal ?? 0)
-            && (t === b || (Math.hypot(t.x - b.x, t.z - b.z) < a.range && clearLine(state, b, t))))
-            .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
-          if (friend) return press(slot, { x: friend.x, z: friend.z });
         } else if (a.jump) {
           // A chord that jumps to the other side (Aria): at the enemy when a friend who has health to take back (the bot
           // too) stands within its jump of them; at such a friend in reach, first in line, when an enemy stands within

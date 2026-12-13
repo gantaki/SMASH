@@ -16,11 +16,11 @@ legion; she took the Hound. Battlerite's Jumong is the reference for the trap an
 | LMB | Bolt | A crossbow bolt. Every third hit in a row on one enemy, each within 3 s of the last, the Hound's bites included, marks it `prey` (again) | Wind-up 0.35 s (stands), 34 m/s, 10 m, 14 dmg, cd 0.5 s. Prey 3 s |
 | RMB | Windlass | Held to draw: further and harder the longer. The full draw goes through enemies and shoves | Draw 0.3–1.2 s (move ×0.2), 15 dmg at 10 m up to 22 dmg at 15 m; full: through 2, knockback 2.5 m. cd 6 s |
 | Shift+RMB | Barbed Bolt (EX) | A fast barbed bolt in place of the draw, never drawn: the wound bleeds, faster while the enemy walks | 25 energy. Wind-up 0.4 s, 52 m/s, 12 m, 8 dmg + `bleed` 3 s: 4 dmg/s standing, 8 walking (12–24) |
-| Space | Bound | A leap, *Immaterial* in the air but for take-off and landing; caltrops where she took off | Up to 7 m in 0.5 s. Caltrops r 2.5 m, 3 s: 2 dmg + slow 35% every 0.5 s. cd 8 s |
+| Space | Bound | A leap, *Immaterial* in the air but for take-off and landing; caltrops where she took off | Up to 8 m in 0.5 s. Caltrops r 2.5 m, 3 s: 2 dmg + slow 35% every 0.5 s. cd 8 s |
 | Q | Give Chase | At once: throws off slows and roots; she and the Hound run faster, longer with a marked enemy near | `haste` 40% 1.5 s, or 2.5 s with an enemy in `prey` within 10 m. The Hound too, if it is out. cd 10 s |
-| E | Snare | A jaw trap set at a point. Seen by everyone while it arms; then only her side sees it, and an enemy up close | Up to 8 m, wind-up 0.25 s, arms 0.6 s, lies 20 s, r 1 m, seen from 2.5 m; two at most. 6 dmg + `root` 1 s + `bleed` 3 s (3 dmg/s, 6 walking). cd 9 s |
+| E | Snare | A jaw trap set at a point. Seen by everyone while it arms; then only her side sees it, and an enemy up close | Up to 8 m, wind-up 0.3 s, arms 0.6 s, lies 20 s, r 1.2 m, seen from 2.5 m; two at most. 6 dmg + `root` 1 s + `bleed` 3 s (3 dmg/s, 6 walking). cd 8 s |
 | R | Hound | Companion, 35 HP, 6.5 m/s. Sprints to the point and pounces on the nearest enemy: the longer its run, the harder; a short `fear`. R again within 5 s: it breaks off and runs to the new point (her whistle). Then fights | 25 energy, up to 12 m. Pounce: 6 dmg + 1 a metre run, up to 16; `fear` 0.8 s; then 5 dmg/s for 4 s. cd 11 s |
-| X | Run to Ground | A circle at a point goes off after a visible delay: everyone inside flees her, is marked, and a hound hangs on each | 100 energy, wind-up 0.3 s, up to 10 m, r 3.5 m, delay 0.5 s. `fear` 1.5 s, `prey` 4 s, `maul` 3 s: 8 dmg every 0.5 s (24 in all) |
+| X | Run to Ground | A circle at a point goes off after a visible delay: everyone inside flees her, is marked, and a hound hangs on each | 100 energy, wind-up 0.4 s, up to 9 m, r 4 m, delay 0.6 s. `fear` 1.5 s, `prey` 3 s, `maul` 3 s: 5 dmg every 0.5 s before PREY |
 
 `prey`: every hit on its bearer, from anybody, deals 15% more. `maul`: a hound hangs on its bearer and bites every half
 second (damage over time, drawn as a hound beside it).
@@ -46,9 +46,9 @@ second (damage over time, drawn as a hound beside it).
 - **Give Chase is the hunt's legs, not a shield.** It takes no blow: it throws off what holds her feet and runs her
   and the Hound 40% faster. With a marked enemy within 10 m the run lasts 2.5 s instead of 1.5: it rewards keeping the
   mark on, both to close on the quarry and to get away from a diver.
-- **Run to Ground breaks a fight up.** The circle shows for half a second before it goes off, so it is caught by
+- **Run to Ground breaks a fight up.** The circle shows for 0.6 s before it goes off, so it is caught by
   standing where the enemy must go (a trap, a wall, Bound's caltrops). Whoever is caught runs from her for 1.5 s with a
-  hound on it, marked for 4 s: the Windlass's full draw has time to come.
+  hound on it, marked for 3 s: the Windlass's full draw has time to come.
 - **Against her**: stay out of 10 m and the bolts do not reach; bleeding, stand still or blink rather than walk; break line of sight for 3 s and the mark falls off; watch where a
   trap was set; kill the Hound (35 HP, +20 energy for the killer); stand off the walls when she draws.
 
@@ -90,8 +90,8 @@ The fox tail over her left shoulder is why the left arm reaches ahead from below
 
 Her code effects live in `render/vfx/borza/`. The limbs and string close as she draws. A full Windlass carries an
 ivory diamond through each target, and Barbed Bolt trails two red barbs. The Hound and Borza sprout swept tufts
-during Give Chase. Bound throws a cluster of caltrops that settle inside the slow zone. The trap opens while it
-arms and snaps only when sprung. Run to Ground stamps a paw inside the closing marker and lifts sparks at the burst.
+during Give Chase. Bound throws a cluster of caltrops that settle inside the slow zone. The cast outlines the trap’s full radius. The trap opens while it
+arms and snaps only when sprung. Run to Ground shows two fangs inside the closing marker and lifts sparks at the burst.
 
 Owed: her own sounds (she borrows others') and her voice.
 
@@ -99,7 +99,7 @@ Owed: her own sounds (she borrows others') and her voice.
 
 - Whether a hidden trap reads fairly in play is the question to playtest.
 - Whether a bleed that doubles on the move is read: nothing but the drops and the tag says so.
-- Run to Ground's fear is 1.5 s on everyone in 3.5 m: strong control on an ultimate, priced at 100 energy and a
+- Run to Ground's fear is 1.5 s on everyone in 4 m: strong control on an ultimate, priced at 100 energy and a
   visible circle. Whether a caught pair of enemies is too much is the question to playtest.
 - The Hound is stopped by obstacles.
 - The fear runs from her, not from the Hound (a fear is its champion's): sent from behind the target, the Hound drives

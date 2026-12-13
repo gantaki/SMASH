@@ -429,7 +429,7 @@ describe("Borza: Run to Ground", () => {
     s.run(1.5);
     // It ran away from her (she stands at +z), bitten as it went.
     expect(s.b.z).toBeLessThan(z - 1);
-    expect(s.b.hp).toBeLessThan(hp);
+    expect(hp - s.b.hp).toBeCloseTo(3 * 5 * 1.15);
     s.run(2);
     expect(hasStatus(s.b, "maul")).toBe(false);
     // About the whole bite, its [prey] counted.

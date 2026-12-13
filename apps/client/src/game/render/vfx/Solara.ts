@@ -17,7 +17,7 @@ const gold = rgb("#ffac23"),
   cream = rgb("#fffad6");
 const floor = -Math.PI / 2;
 const ease = (t: number) => 1 - (1 - t) ** 2;
-const claimed = new Set(["abilityFire", "meleeHit", "buff", "projectileEnd", "throughAlly", "leapLand", "groundBurst", "nova"]);
+const claimed = new Set(["abilityFire", "meleeHit", "buff", "leapLand", "groundBurst", "nova"]);
 
 export const solaraFx: ChampionFxFactory = (kit) => {
   const light = new Sunlight(kit);
@@ -127,12 +127,6 @@ export const solaraFx: ChampionFxFactory = (kit) => {
           if (target && !c.hidden.has(e.target)) impact(target.x, target.z, 1.86);
           break;
         }
-        case "projectileEnd":
-          if (e.reason !== "hit") impact(e.x, e.z, e.reason === "expired" ? 0.6 : 1.1, 1);
-          break;
-        case "throughAlly":
-          if (!c.hidden.has(e.unit)) bless(e.x, e.z);
-          break;
         case "buff": {
           const who = unitById(c.state, e.target ?? e.unit);
           if (who && !c.hidden.has(who.id)) bless(who.x, who.z, 1.42);
@@ -150,6 +144,15 @@ export const solaraFx: ChampionFxFactory = (kit) => {
           break;
         }
         case "groundBurst":
+          if (e.abilityId === gift.id && gift.kind === "groundAoe") {
+            const full = e.radius > gift.radius;
+            play(0.55, (k) => {
+              draw("bloom", e.x, 0.1, e.z, e.radius / 0.92, 1 - k * k, 1, k);
+              if (full) draw("seal", e.x, 0.08, e.z, e.radius / 0.84, 0.78 * (1 - k));
+              spark(e.x, 0.35 + ease(k), e.z, 0.85 + k, 1, 1 - k);
+            });
+            break;
+          }
           impact(e.x, e.z, 2.65);
           ring(e.x, e.z, e.radius, 0);
           play(0.48, (k) => {
@@ -166,13 +169,18 @@ export const solaraFx: ChampionFxFactory = (kit) => {
               shaft(e.x, e.z, 6.5, 2.36, 0, 0.9 * (1 - k));
               draw("wings", e.x, 2.1 + k, e.z, 1, 1 - k, 0, k, 0, -1.04).scale.set(4.18 + 1.64 * ease(k), 2.5, 1);
             });
-            play(dur + 0.18, (k) => {
-              const r = e.radius * Math.min(1, (k * (dur + 0.18)) / dur);
-              draw("wave", e.x, 0.127, e.z, r / 0.845, 1 - k ** 6, 0, k);
-              draw("wave", e.x, 0.095, e.z, r * 0.97, 0.68 * (1 - k ** 4), 1, k);
+            // Hold the last crest at full reach while it fades, never beyond the hit radius.
+            const fade = 0.16;
+            play(dur + fade, (k) => {
+              const elapsed = k * (dur + fade);
+              const travel = Math.min(1, elapsed / dur);
+              const r = e.radius * travel;
+              const alpha = 1 - Math.max(0, (elapsed - dur) / fade) ** 2;
+              draw("dawnFront", e.x, 0.127, e.z, r / 0.845, alpha, 0, travel);
+              draw("wave", e.x, 0.095, e.z, r * 0.95, 0.84 * alpha, 1, travel);
               for (let i = 0; i < 8; i++) {
                 const a = (i * Math.PI) / 4;
-                spark(e.x + Math.sin(a) * r, 0.31, e.z + Math.cos(a) * r, 0.28 + 0.38 * k, 0, Math.sin(Math.PI * k));
+                spark(e.x + Math.sin(a) * r, 0.31, e.z + Math.cos(a) * r, 0.34 + 0.48 * travel, 0, alpha * travel);
               }
             });
           }
@@ -194,20 +202,6 @@ export const solaraFx: ChampionFxFactory = (kit) => {
         spark(x + 0.66 * dx, 1.37, z + 0.66 * dz, 0.33 + k * 0.84, heal ? 1 : 0);
         if (heal) draw("seal", x, 0.06, z, 1.7 - 0.52 * k, 0.36 + 0.6 * k, 1);
       }
-    },
-    projectile(p, x, z, dx, dz) {
-      if (p.abilityId !== gift.id || gift.kind !== "projectile") return false;
-      const charged = p.allyHeal === gift.gift?.fullHeal;
-      const len = Math.min(p.dist, Math.hypot(x - p.ox, z - p.oz), charged ? 4.1 : 2.8);
-      if (len > 0.01)
-        draw("trail", x - dx * len * 0.5, 1.18, z - dz * len * 0.5, 1, 1, 1, 0, Math.atan2(-dx, -dz), floor, len).scale.set(
-          charged ? 0.66 : 0.41,
-          len * 0.5,
-          1,
-        );
-      spark(x, 1.18, z, charged ? 1.14 : 0.77, 1);
-      if (charged) draw("seal", x, 1.18, z, 0.53, 0.94, 0, 0, 0, -1);
-      return true;
     },
     frame(c, dt) {
       for (let i = flashes.length - 1; i >= 0; i--) {
