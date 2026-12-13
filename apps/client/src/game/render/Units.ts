@@ -1375,6 +1375,8 @@ export class ChampionView {
   /** The opacity factor and see-through state its materials were last given (the veil look times the hologram). */
   private shownK = 1;
   private shownSeeThrough = false;
+  private fieldWasOut = false;
+  private readonly fieldSocket?: THREE.Vector3;
   /** The bone of the R's thing in hand (`stow` in characters.ts), when the model carries one: Trill's Fork. */
   private readonly stowBone: THREE.Object3D | null;
   /** The R's thing stands on the field, so the one in hand is hidden (set by GameView from the match). */
@@ -1525,6 +1527,7 @@ export class ChampionView {
     this.flames = flames && flameColor ? CandleFlames.build(this.rig.anim!.root, flames.bones, flameColor, this.root, BODY_SCALE) : null;
     const stow = this.rig.anim?.setup.stow;
     this.stowBone = stow ? (this.rig.anim!.root.getObjectByName(stow) ?? null) : null;
+    if (this.field && this.stowBone) this.fieldSocket = this.stowBone.position.clone();
     // After the outline: a quill this thin is not lined.
     this.stuck = buildStuck(this.body);
     const ult = this.champion.abilities.ultimate;
@@ -1952,9 +1955,17 @@ export class ChampionView {
       if (this.animator) {
         // The way it goes, from the way the model faces: its legs turn to it (not while it spins on the spot).
         const heading = moving && !spinning ? Math.atan2(u.vx, u.vz) - body.rotation.y : 0;
+        // Recall also happens on timeout. Never interrupt an attack to catch the Core.
+        if (this.field && this.fieldWasOut && !this.stowed && !u.cast && !this.animator.busy)
+          this.animator.play("recall", moving);
+        this.fieldWasOut = this.stowed;
         this.animate(u, moving ? speed : 0, heading, dt);
         // After the clips: they key every bone's scale, the thing in hand's included.
-        this.stowBone?.scale.setScalar(this.stowed ? 0 : 1);
+        if (this.stowed) {
+          this.stowBone?.scale.setScalar(0);
+          // While deployed, the filaments meet at the vacant chest socket.
+          if (this.fieldSocket) this.stowBone?.position.copy(this.fieldSocket);
+        } else if (!this.field) this.stowBone?.scale.setScalar(1);
         this.field?.update(time, this.stowed ? 0.45 : u.cast ? 2.2 : 1.55, this.flashT / FLASH_TIME);
       } else body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
       // A roll: curled up, turning over about its middle. On the spot first, then with the ground it covers.

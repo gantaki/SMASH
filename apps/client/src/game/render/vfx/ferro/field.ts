@@ -1,4 +1,4 @@
-// Runtime finish for the four material slots in ferro.glb. All field elements are
+// Runtime finish for the material slots in ferro.glb. All field elements are
 // skinned except one billboard on the Core bone. No post-processing dependency.
 import * as T from 'three';
 
@@ -6,6 +6,10 @@ const vertex = /* glsl */`
 #include <common>
 #include <skinning_pars_vertex>
 varying vec3 N, P, tint;
+#ifdef ENAMEL
+  uniform mat3 atlasMatrix;
+  varying vec2 enamelUv;
+#endif
 void main(){
   #include <beginnormal_vertex>
   #include <skinbase_vertex>
@@ -14,6 +18,9 @@ void main(){
   #include <skinning_vertex>
   N = normalize(normalMatrix * objectNormal);
   P = (modelViewMatrix*vec4(transformed,1.)).xyz;
+  #ifdef ENAMEL
+    enamelUv = (atlasMatrix * vec3(uv, 1.)).xy;
+  #endif
   tint = vec3(1.);
   #ifdef USE_COLOR
     tint = color.rgb;
@@ -22,6 +29,10 @@ void main(){
 }`;
 const prelude = /* glsl */`
 varying vec3 N,P,tint;
+#ifdef ENAMEL
+  uniform sampler2D atlas;
+  varying vec2 enamelUv;
+#endif
 uniform vec3 source;
 uniform float time, strength, flash, visibility;
 const vec3 cyan = vec3(.012,1.,.84);
@@ -40,6 +51,13 @@ const output = /* glsl */`
   #include <colorspace_fragment>
 }`;
 const forge = /* glsl */`
+  #ifdef ENAMEL
+    vec3 paint = texture2D(atlas,enamelUv).rgb;
+  #else
+    vec3 paint = tint;
+  #endif
+  // The cyan enamel of the visor and ring inlays doubles as an emission mask.
+  float ion = smoothstep(.06,.34,min(paint.g,paint.b)-paint.r);
   vec3 key=normalize(vec3(-.55,.85,.6));
   float nl=dot(n,key);
   float band=.14+.18*smoothstep(-.34,-.28,nl)+.38*smoothstep(.24,.29,nl)+.36*smoothstep(.72,.76,nl);
@@ -47,38 +65,42 @@ const forge = /* glsl */`
   float seam=pow(abs(sin(refl.y*5.+.4*refl.x+.25)),24.);
   float spec=pow(max(dot(refl,key),0.),30.);
   float kicker=max(0.,dot(n,normalize(vec3(.78,.45,-.25))));
-  vec3 bright=mix(vec3(.24,.27,.37),sqrt(tint),.74);
-  col=tint*band+bright*(.095*seam+.08*max(0.,refl.y)+1.45*spec);
+  vec3 bright=mix(vec3(.24,.27,.37),sqrt(paint),.74);
+  col=paint*(.27+.93*band)+bright*(.07*seam+.055*max(0.,refl.y)+.97*spec);
   col+=vec3(.58,.21,.08)*pow(kicker,5.)*(rim+.25);
   col+=vec3(.07,.12,.20)*pow(rim,3.);
-  col+=cyan*pulse*(.03+.44*max(0.,dot(n,normalize(delta))))/(1.+50.*sq(max(0.,d-.13)));
+  col+=cyan*ion*(.54+.68*pulse);
+  col+=cyan*pulse*(.014+.53*max(0.,dot(n,normalize(delta))))/(1.+50.*sq(max(0.,d-.13)));
 `;
 const plasma = /* glsl */`
   // Surface coordinates follow the real sphere, including oblique camera angles.
-  vec3 q=normalize(-delta);
+  vec3 radial=normalize(-delta);
+  vec3 q=radial*mat3(viewMatrix);
   float t=time*1.4;
   float curl=1.9*q.y+t*.59;
   q.xz=mat2(cos(curl),sin(curl),-sin(curl),cos(curl))*q.xz;
-  vec3 p=q*3.;
+  vec3 p=q*2.6;
   for (int i=0;i<4;i++) {
     p+=.48*sin(1.7*p.yzx+vec3(t,-t*.63,t*.31)+float(i)*1.55);
   }
   float f=sin(dot(p,vec3(1.9,1.,.7))+t*.64);
   float whirl=sin(p.y*3.5+p.x*1.2-t);
   float bands=exp(-6.*abs(f))+.58*exp(-8.*abs(whirl));
-  float heart=pow(max(dot(ray,n),0.),6.);
-  col=mix(vec3(.002,.05,.14),vec3(.008,.95,.72),.46+.42*f);
+  float facing=clamp(dot(ray,radial),0.,1.);
+  rim=1.-facing;
+  float heart=pow(facing,10.);
+  col=mix(vec3(.001,.019,.087),vec3(.008,.68,.62),.44+.43*f);
   col+=vec3(.43,1.4,1.55)*bands;
-  col+=vec3(.70,1.25,1.15)*(heart*heart*.98+pow(rim,3.5));
+  col+=vec3(.70,1.25,1.15)*(heart*heart*.78+pow(rim,3.5));
   col+=vec3(.01,.3,.52)*pow(rim,.65);
-  col*=pulse;
+  col*=1.46*pulse/(.74+pulse);
 `;
 const light = /* glsl */`
   col=vec3(.032,1.4,1.12)*(.6+.4*pulse)+vec3(.25,0.,0.)*pow(1.-rim,4.);
 `;
 const arc = /* glsl */`
-  float beam=pow(.5+.5*cos(d*30.+time*7.),8.);
-  col=vec3(.025,.96,.77)*pulse*(.63+.74*beam)+vec3(.49,.85,1.)*beam;
+  float beam=pow(.5+.5*cos(d*25.-time*5.5),6.);
+  col=vec3(.025,.96,.77)*pulse*(.51+.84*beam)+vec3(.49,.85,1.)*beam;
 `;
 const glowVertex = /* glsl */`
 varying vec2 v;
@@ -98,10 +120,10 @@ void main(){
   float ray=pow(abs(cos(a*4.+.35*sin(3.*a+time)+r*2.)),12.);
   float rays=ray*exp(-6.*r)*.52;
   float torus=exp(-72.*abs(r-.242-.006*cos(a*5.-time*3.)));
-  float haze=exp(-4.4*r)*smoothstep(.19,.27,r)*(1.3+.15*cos(a*9.+time));
-  float white=.3*exp(-10.*r);
+  float haze=.77*exp(-4.4*r)*smoothstep(.19,.27,r)*(1.3+.15*cos(a*9.+time));
+  float white=.18*exp(-10.*r);
   vec3 glow=vec3(.015,.94,.84)*(rays+torus*.35+haze)+vec3(.2,1.,1.)*white;
-  gl_FragColor=vec4(glow*strength*visibility*pulse*(1.-smoothstep(.76,1.,r)),0.);
+  gl_FragColor=vec4(glow*sqrt(strength)*visibility*pulse*(1.-smoothstep(.76,1.,r)),0.);
 }`;
 // Weld normals only for the outline so the faceted enamel remains crisp.
 function silhouette(body:T.SkinnedMesh) {
@@ -189,11 +211,17 @@ export function attachField(root:T.Object3D, game=false){
     if(!layers[slot])return;
     swaps.push([mesh,mesh.material,mesh.frustumCulled]);
     mesh.frustumCulled=false;
-    mesh.material=new T.ShaderMaterial({name:slot,uniforms,
+    // Meshopt stores the UV range in KHR_texture_transform. The full
+    // resolution viewer has the same atlas but an identity transform.
+    const map=slot==='Forge' ? (mesh.material as T.MeshStandardMaterial).map : null;
+    map?.updateMatrix();
+    mesh.material=new T.ShaderMaterial({name:slot,
+      defines:map ? {ENAMEL:1} : {},
+      uniforms:map ? {...uniforms,atlas:{value:map},atlasMatrix:{value:map.matrix}} : uniforms,
       vertexShader:vertex,fragmentShader:prelude+layers[slot]+output,
-      vertexColors:slot==='Forge',side:T.DoubleSide});
+      vertexColors:slot==='Forge' && !map,side:T.DoubleSide});
   });
-  const glow=new T.Mesh(new T.PlaneGeometry(.88,.88),new T.ShaderMaterial({
+  const glow=new T.Mesh(new T.PlaneGeometry(.87,.87),new T.ShaderMaterial({
     uniforms,vertexShader:glowVertex,fragmentShader:glowFragment,transparent:true,
     blending:T.AdditiveBlending,premultipliedAlpha:true,depthWrite:false
   }));
