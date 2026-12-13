@@ -8,7 +8,7 @@ import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, onField, reach, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
-import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
+import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 /** Where a thrown stake will go in: a ring this much wider than the post, filling as it gets there. */
 const STAKE_MARK = 0.35;
@@ -116,15 +116,17 @@ interface CastView {
 
 /**
  * The head at the end of a lane (telegraphShapes.ts): it rides the end of the path as it grows. A held one (a charge, a
- * drawn shot, a curling roll) stands at the end of a full hold from the start, and lights up in its ability's colour
- * when the hold is full; a charge's path has chevrons in it.
+ * drawn shot, a curling roll) is filled, rides the end of how far the hold would go now, and lights up in its ability's
+ * colour when the hold is full; a charge's path has chevrons in it.
  */
 interface LaneHead {
   root: THREE.Group;
   line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  /** The head filled in the ability's colour: a hold's fill runs on into it, the whole of it at a full hold. */
+  /** The head filled as its lane is, while a hold grows. */
+  holding: THREE.Mesh;
+  /** The head filled in the ability's colour, lit: a full hold. */
   filled: THREE.Mesh;
   /** The head's length: the lane's edges stop this far short of the end. */
   long: number;
@@ -894,9 +896,13 @@ export class Fx {
     const litFill = new THREE.Mesh(headFill(width), basic(color, 0.95));
     litFill.position.y = 0.005;
     litFill.visible = false;
-    root.add(fill, litFill, glow, line);
+    // A hold's head is filled as its lane is (makeStrip's fill), so the whole arrow reads as one.
+    const holding = new THREE.Mesh(headFill(width), basic(color, 0.45, true));
+    holding.position.y = 0.005;
+    holding.visible = false;
+    root.add(fill, holding, litFill, glow, line);
     group.add(root);
-    const head: LaneHead = { root, line, glow, fill, filled: litFill, long: headSize(width).long, team: new THREE.Color(tc), lit: new THREE.Color(color) };
+    const head: LaneHead = { root, line, glow, fill, holding, filled: litFill, long: headSize(width).long, team: new THREE.Color(tc), lit: new THREE.Color(color) };
     if (parts.chevrons) {
       head.chevrons = [];
       for (let z = OUTLINE.chevronEvery; z < parts.chevrons; z += OUTLINE.chevronEvery) {
@@ -910,42 +916,37 @@ export class Fx {
   }
 
   /**
-   * Every frame, for a lane with a head: it is `length` long now, `max` at a full hold, held `share` of the way (1:
-   * full, and its head lit). The head's point is the end of the path; the edges stop at its base. A hold (`max` past
-   * `length`, or `share` above 0) draws its outline and head at `max` from the start, and the fill out to `length`: the
-   * longest it can go is shown at once, and how far it would go now fills it.
+   * Every frame, for a lane with a head: it is `length` long now; its head's point is the end of the path and its edges
+   * stop at the head's base. A hold (`hold`: the share of a full hold reached, as `holdFull` reads it; undefined for a
+   * lane that is not held) is drawn filled, lane and head, and grows with the hold: it shows how far it would go now,
+   * never the longest it could go, and its head lights up in its ability's colour when the hold is full. A lane that is
+   * not held leaves its fill to the caller.
    */
-  private setLane(v: StripView, length: number, max = length, share = 0): void {
+  private setLane(v: StripView, length: number, hold?: { full: boolean }): void {
     const h = v.head;
     if (!h) {
       v.stretch.scale.z = Math.max(0.01, length);
       return;
     }
-    const held = share > 0 || max > length + 1e-6;
-    const full = share >= 1 - 1e-6;
-    const end = held ? Math.max(length, max) : length;
+    const full = !!hold?.full;
     // A path shorter than the head draws a smaller head.
-    const k = Math.min(1, Math.max(0.01, end) / h.long) * (full ? 1.12 : 1);
-    const lane = Math.max(0, end - h.long * k);
+    const k = Math.min(1, Math.max(0.01, length) / h.long) * (full ? 1.12 : 1);
+    const lane = Math.max(0, length - h.long * k);
     v.stretch.scale.z = Math.max(0.01, lane);
     h.root.position.z = lane;
     h.root.scale.setScalar(k);
     const colour = full ? h.lit : h.team;
     h.line.material.color.copy(colour);
     h.glow.material.color.copy(colour);
-    if (held) {
-      v.fill.scale.z = Math.max(0.01, Math.min(1, length / Math.max(0.01, lane)));
-      // Past the lane's end the fill runs on into the head, from its base to its point at a full hold.
-      const into = Math.min(1, (length - lane) / Math.max(0.01, end - lane));
-      h.filled.visible = into > 0.01;
-      h.filled.scale.z = Math.max(0.01, into);
-    } else h.filled.visible = false;
+    if (hold) v.fill.scale.z = 1;
+    h.holding.visible = !!hold && !full;
+    h.filled.visible = full;
     if (h.chevrons) for (const ch of h.chevrons) ch.visible = ch.position.z < lane - 0.15;
   }
 
   /** A wind-up's lane (CastView with a stretch): as `setLane`. */
-  private setCastLane(v: CastView, length: number, max = length, share = 0): void {
-    if (v.stretch) this.setLane({ group: v.group, stretch: v.stretch as THREE.Group, fill: v.progress as THREE.Mesh, head: v.head }, length, max, share);
+  private setCastLane(v: CastView, length: number, hold?: { full: boolean }): void {
+    if (v.stretch) this.setLane({ group: v.group, stretch: v.stretch as THREE.Group, fill: v.progress as THREE.Mesh, head: v.head }, length, hold);
   }
 
   private makeYank(team: 0 | 1, color: string, width: number): YankView {
@@ -1459,19 +1460,18 @@ export class Fx {
           } else if (a.kind === "dash") {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
-            // Charged, the path grows with the key held; otherwise it reaches for the cursor.
+            // Charged, the path grows with the key held, filled; otherwise it reaches for the cursor and fills with the wind-up.
             const t = reach(state, u, u.aim, a.maxRange);
             const share = castChargeShare(state, u);
             const length = chargedReach(a, share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
-            this.setCastLane(v, length, a.charge ? a.maxRange : length, a.charge ? share : 0);
-            // (Charged, the fill is the reach now, set by setCastLane.)
+            this.setCastLane(v, length, a.charge ? { full: holdFull(share, a.charge.time) } : undefined);
             if (!a.charge) v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "projectile" && a.charge) {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             const share = castChargeShare(state, u);
-            // The outline is the full draw from the start; the fill is how far the shot would go now.
-            this.setCastLane(v, chargedReach(a, share)!, a.range, share);
+            // Filled, and as long as the shot would go now: it grows with the draw.
+            this.setCastLane(v, chargedReach(a, share)!, { full: holdFull(share, a.charge.time) });
           } else {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
@@ -2016,8 +2016,8 @@ export class Fx {
         // While it curls up under its owner's held key, the head lights at the full roll; rolling, it shows what is left.
         const curling = !!cmd.charge && !!c.chargeHold;
         const share = curling ? (c.travel - cmd.minRange) / Math.max(1e-6, cmd.maxRange - cmd.minRange) : 0;
-        // Curling, the outline is the full roll and the fill how far it would go now (set by setLane).
-        this.setLane(v, c.travel, curling ? cmd.maxRange : c.travel, share);
+        // Curling, the path is filled and as long as the roll would go now (set by setLane).
+        this.setLane(v, c.travel, curling ? { full: holdFull(share, cmd.charge!.time) } : undefined);
         if (!curling) v.fill.scale.z = cmd.windup > 0 ? Math.max(0.01, Math.min(1, 1 - Math.max(0, c.modeTime) / cmd.windup)) : 1;
       } else {
         const d = Math.hypot(c.tx - q.x, c.tz - q.z);
