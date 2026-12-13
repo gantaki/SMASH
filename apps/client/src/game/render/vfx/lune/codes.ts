@@ -7,10 +7,10 @@ import type { CodeHook } from "../codeEffects.ts";
 export const LUNE_CODES = {
   /** Three thin needles of light with a moon-white head, silver dust left hanging; a spark orbits the target for each stack of light (lune/Moonshard.ts). */
   lune_moonshard: { on: ["kit"], module: "lune/Moonshard.ts" },
-  /** The crest of a moon wave over a tide strip; Undertow's tide runs back and a ribbon of current drags the target in (lune/Ebb.ts). */
+  /** The crest of a moon wave over a tide strip; the wake follows the bend and Undertow breaks in three sprays (lune/Ebb.ts). */
   lune_ebb: { on: ["kit"], module: "lune/Ebb.ts" },
-  /** A weightless glide: a faint tide flowing on the floor behind her, silver dust hanging, a thin bubble while she is unstoppable (lune/Drift.ts). */
-  lune_drift: { on: ["kit"], module: "lune/Drift.ts" },
+  /** Twin crescents and silver motes through Flight, with a tide at lift and landing. */
+  lune_flight: { on: ["kit"], module: "lune/Flight.ts" },
   /** A low smooth wall of tide rushing out from where the burst goes off (lune/Repulse.ts). */
   lune_repulse: { on: ["kit"], module: "lune/Repulse.ts" },
   /** A small moon in her hand; a pool of moonlight on the floor where the circle closed, for as long as its zone lasts (lune/Moonring.ts). */

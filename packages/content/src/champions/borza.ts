@@ -32,6 +32,7 @@ export const borza: Champion = {
     primary: {
       kind: "projectile",
       id: "borza.bolt",
+      vfx: { code: "borza_bolt" },
       name: "Bolt",
       description: "After a {0.35 s} wind-up, a bolt ({10 m}): {14 damage}. Every third hit in a row on one enemy, each within {3 s} of the last, *Hound* bites too: [prey] for {3 s}.",
       icon: "crossbolt",
@@ -55,6 +56,7 @@ export const borza: Champion = {
       {
         kind: "projectile",
         id: "borza.windlass",
+        vfx: { code: "borza_windlass" },
         name: "Windlass",
         description: "Held to draw, up to {1.2 s}: a bolt of {15 damage} at {10 m} up to {22 damage} at {15 m}. Fully drawn it goes through enemies and *Knockback* {2.5 m}.",
         icon: "windlass",
@@ -83,6 +85,7 @@ export const borza: Champion = {
       },
       {
         id: "borza.windlass.ex",
+        vfx: { code: "borza_barbed" },
         name: "Barbed Bolt",
         description: "After a {0.4 s} wind-up, a fast barbed bolt ({12 m}, not drawn): {8 damage} and [bleed] for {3 s}: {4 damage} a second, twice that while it walks.",
         icon: "netbolt",
@@ -101,6 +104,7 @@ export const borza: Champion = {
     mobility: {
       kind: "leap",
       id: "borza.bound",
+      vfx: { code: "borza_bound" },
       // Immaterial frames (ADR 0047): high in the air, out of reach but for the take-off and the landing.
       immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Bound",
@@ -119,6 +123,7 @@ export const borza: Champion = {
     q: {
       kind: "buff",
       id: "borza.giveChase",
+      vfx: { code: "borza_chase" },
       name: "Give Chase",
       description: "Throws off what slows or roots her. She and the *Hound* get a {40%} [haste] for {1.5 s}, or {2.5 s} with an enemy in [prey] within {10 m}.",
       icon: "chase",
@@ -136,6 +141,7 @@ export const borza: Champion = {
     e: {
       kind: "trap",
       id: "borza.snare",
+      vfx: { code: "borza_snare" },
       name: "Snare",
       description: "Sets a jaw trap up to {8 m} away. It arms in {0.6 s}, then hides. The first enemy to step on it: {6 damage}, [root] for {1 s} and [bleed] for {3 s}: {3 damage} a second. Two at most.",
       icon: "snare",
@@ -168,6 +174,7 @@ export const borza: Champion = {
     ultimate: {
       kind: "groundAoe",
       id: "borza.runToGround",
+      vfx: { code: "borza_pack" },
       name: "Run to Ground",
       description: "After a {0.3 s} wind-up, a circle up to {10 m} away goes off in {0.5 s}. Enemies within {3.5 m}: [fear] {1.5 s}, [prey] {4 s}, and a hound hangs on: [maul] {16} a second for {3 s}.",
       icon: "pack",

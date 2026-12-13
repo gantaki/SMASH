@@ -124,8 +124,6 @@ export function under<T extends Fm>(m: T, op: number): T {
 
 /** A flat square on the floor, −1 to 1: scale it to the radius. */
 const SQUARE = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-/** A strip along +z from 0 to 1, −1 to 1 across: scale x to the half width, z to the length. */
-const STRIP = new THREE.PlaneGeometry(2, 1, 4, 48).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
 /** A ribbon's plane (its vertices are placed in the shader). */
 const RIBBON = new THREE.PlaneGeometry(1, 1, 2, 28);
 const BEAM = new THREE.PlaneGeometry(1, 1, 2, 6);
@@ -211,28 +209,51 @@ export function slash(kit: Kit, x: number, z: number, angle: number, o: { r: num
   });
 }
 
-/**
- * A tide strip on the floor from its origin along +z (unit strip scaled to uW across, uL long): soft, streaked along
- * its length, the streaks pinned to the ground and flowing by uOff (+ outward, − back). Shown between uK0 and uK1
- * (shares of its length); uTaper fades it toward its start (a path left behind).
- */
-const TIDE_FRAG = /* glsl */ `uniform float uL, uW, uK0, uK1, uA, uOff, uTaper, uSeed; ${HEAD} varying vec3 vL;
+// A tide strip follows the positions the wave has actually visited. Each row carries the
+// centre and the perpendicular across the path. The texture still uses metres along the strip.
+const ROWS = 32;
+const STRIP = new THREE.PlaneGeometry(2, 1, 1, ROWS).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
+const TIDE_VERT = /* glsl */ `uniform vec4 uPath[${ROWS + 1}]; uniform float uW;
+varying vec3 vL;
+void main(){
+  vL = position;
+  vec4 row = uPath[int(position.z * ${ROWS}. + .5)];
+  vec2 p = row.xy + row.zw * position.x * uW;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, 0., p.y, 1.);
+}`;
+const TIDE_FRAG = /* glsl */ `uniform float uL, uK0, uK1, uA, uOff, uSeed; ${HEAD} varying vec3 vL;
 void main(){ float s = vL.z; float x = vL.x; float zm = vL.z * uL;
-  float reveal = smoothstep(uK0 - 0.02, uK0 + 0.08, s) * smoothstep(uK1 + 0.005, uK1 - 0.03, s);
+  float reveal = smoothstep(uK0 - 0.02, uK0 + 0.08, s) * (1.0 - smoothstep(uK1 - 0.03, uK1 + 0.005, s));
   float n = fbm(vec3(x * 2.4 + uSeed, (zm - uOff) * 0.5, uSeed * 0.7));
   float streak = smoothstep(0.42, 0.8, n);
   float soft = exp(-x * x * 2.8);
-  float tail = mix(1.0, smoothstep(0.0, 1.0, s / max(uK1, 0.001)), uTaper);
-  float v = soft * (0.25 + 0.85 * streak) * reveal * tail * uA;
+  float v = soft * (0.25 + 0.85 * streak) * reveal * uA;
   gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * 1.3) * smoothstep(0.0, 0.5, v), 1.0);
   ${END}`;
 
-export function tideStrip(len: number, halfWidth: number, pal: Pal = SAT): Fm {
-  const m = new THREE.Mesh(STRIP, mat(LOCAL_VERT, TIDE_FRAG, { uL: { value: len }, uW: { value: halfWidth }, uK0: { value: 0 }, uK1: { value: 0 }, uA: { value: 1 }, uOff: { value: 0 }, uTaper: { value: 0 } }, { pal }));
-  m.scale.set(halfWidth, 1, len);
+export function tideStrip(len: number, halfWidth: number): Fm {
+  const m = new THREE.Mesh(STRIP, mat(TIDE_VERT, TIDE_FRAG, {
+    uL: { value: len }, uW: { value: halfWidth }, uK0: { value: 0 }, uK1: { value: 0 }, uA: { value: 1 }, uOff: { value: 0 },
+    uPath: { value: new Float32Array(4 * (ROWS + 1)) },
+  }, { pal: SAT }));
+  m.frustumCulled = false;
   m.renderOrder = 2;
   m.position.y = 0.04;
   return m;
+}
+
+/** Keep the rows behind the head fixed. The next rows extend along the current tangent. */
+export function traceTide(m: Fm, x: number, z: number, dx: number, dz: number, dist: number, previous: number): void {
+  const u = m.material.uniforms;
+  const path = u.uPath!.value as Float32Array;
+  const spacing = u.uL!.value / ROWS;
+  for (let i = Math.floor(previous / spacing); i <= ROWS; i++) {
+    const along = i * spacing - dist;
+    path[4 * i] = x + dx * along;
+    path[4 * i + 1] = z + dz * along;
+    path[4 * i + 2] = dz;
+    path[4 * i + 3] = -dx;
+  }
 }
 
 /** A pull on the floor (unit square scaled to uR): radial streaks of noise flowing inward as uOff grows, brighter toward the middle, a faint rim. */

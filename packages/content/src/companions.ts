@@ -84,6 +84,7 @@ export const hound: CompanionDef = {
  */
 export const standard: CompanionDef = {
   id: "standard",
+  vfx: { code: "grakk_standard" },
   name: "Standard",
   hp: 60,
   radius: 0.45,

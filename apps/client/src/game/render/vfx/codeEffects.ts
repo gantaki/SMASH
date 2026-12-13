@@ -4,6 +4,7 @@
 
 import { getChampion } from "@smash/content";
 import { statusOf, statusStrength, type MatchState, type Unit } from "@smash/sim";
+import { BORZA_CODES } from "./borza/codes.ts";
 import { FEINT_CODES } from "./feint/codes.ts";
 import { FOLD_CODES } from "./fold/codes.ts";
 import { GOCHU_CODES } from "./gochu/codes.ts";
@@ -39,6 +40,7 @@ export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" |
 export const CODE_VFX = {
   // The champions with a module of their own (kits.ts) list theirs beside it.
   ...GRAKK_CODES,
+  ...BORZA_CODES,
   ...LUNE_CODES,
   ...GOCHU_CODES,
   ...QUILL_CODES,

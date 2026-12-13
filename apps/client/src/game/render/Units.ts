@@ -2587,7 +2587,7 @@ export class CompanionView {
       for (const sx of [-1, 1]) add(G.box, gold, sx * 0.41, 1.95, 0.04, [0.05, 1.1, 0.035]);
       add(G.sphere, gold, 0, 2.82, 0, [0.12, 0.12, 0.12]);
       if (standard.command.kind === "post" && standard.command.aura) {
-        this.lightRing = new THREE.Mesh(G.ring, basic(0xffc93c, 0.5));
+        this.lightRing = new THREE.Mesh(G.hairline, basic(0xffc93c, 0.5));
         this.lightRing.scale.setScalar(standard.command.aura.radius);
         this.lightRing.position.y = 0.05;
         this.lightRing.visible = false;

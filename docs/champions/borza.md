@@ -63,8 +63,12 @@ blackened silver, antler-ivory and bone. The Hound is `assets/characters/hound.g
 hound of `maul` is a copy of it at the bearer's side, biting (`Fx.ts`). In the fight: a jaw trap on the floor (`Fx.ts`)
 and the `prey` ring at the feet (`render/statusLooks.ts`).
 
-Owed: her 3D model (no model of her own: the placeholder), her ability icons (line icons for now), her own sounds
-(she borrows others'), her voice, and effects for the bolts, the draw, Run to Ground's circle and the caltrops.
+Her code effects live in `render/vfx/borza/`. The limbs and string close as she draws. A full Windlass carries an
+ivory diamond through each target, and Barbed Bolt trails two red barbs. The Hound and Borza sprout swept tufts
+during Give Chase. Bound throws a cluster of caltrops that settle inside the slow zone. The trap opens while it
+arms and snaps only when sprung. Run to Ground stamps a paw inside the closing marker and lifts sparks at the burst.
+
+Her model, ability icons, sounds and voice are still owed.
 
 ## Open
 
