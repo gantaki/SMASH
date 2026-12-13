@@ -92,6 +92,7 @@ export interface OnHit {
    * and Ruh Kaan: a support or a bruiser that lives off its own blows).
    */
   healsCaster?: number;
+  heroesOnlyDrain?: boolean;
   /**
    * Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`):
    * `stacks` of them (one if not given), before any shove of the same hit, which they then carry (Undertow's three).
@@ -454,6 +455,7 @@ export interface StreakSpec {
 }
 
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
+  gift?: { cost: number; fullHeal: number };
   kind: "projectile";
   /** Drawn back by holding its key (ShotCharge). */
   charge?: ShotCharge;
@@ -688,6 +690,7 @@ export interface LeapAbility extends AbilityCommon {
 }
 
 export interface NovaAbility extends AbilityCommon {
+  wave?: { duration: number; cost: number; heal: number };
   kind: "nova";
   radius: number;
   onHit: OnHit;
@@ -1071,6 +1074,7 @@ export interface BlockAbility extends AbilityCommon {
  */
 export interface BuffAbility extends AbilityCommon {
   reinforce?: { amount: number; limit: number };
+  redirect?: { share: number; reduction: number; range: number; duration: number };
   kind: "buff";
   radius: number;
   /**
@@ -1657,6 +1661,7 @@ export type CompanionCommand =
    * to the new point and its own gate opens there; its owner's gate stays where it is.
    */
   | { kind: "gate"; maxRange: number; duration: number; radius: number }
+  | { kind: "sanctuary"; maxRange: number; duration: number; radius: number }
   /**
    * A tuning fork. Thrown to the point (it flies there over anything, at the companion's commandSpeed) and stands
    * there for `duration`. `aura`: every `interval` seconds it puts `status` on allied champions within `radius` (its

@@ -45,6 +45,7 @@ export interface ProjectileOptions {
   /** Seconds an allied champion's cooldowns jump forward when it passes through (ProjectileAbility.allyCooldown). */
   allyCooldown?: number;
   /** Health an allied champion gets at once when it passes through (ProjectileAbility.allyHeal). */
+  alliesOnly?: boolean;
   allyHeal?: number;
   /** It ends on the first allied champion it gives something to (ProjectileAbility.stopsOnAlly). */
   stopsOnAlly?: boolean;
@@ -107,6 +108,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     shoved: [],
     tether: opts.tether ?? null,
     allyCooldown: opts.allyCooldown ?? 0,
+    ...(opts.alliesOnly ? { alliesOnly: true } : {}),
     allyHeal: opts.allyHeal ?? 0,
     stopsOnAlly: !!opts.stopsOnAlly,
     jump: opts.jump ?? 0,
@@ -689,6 +691,7 @@ export function updateProjectiles(ctx: Ctx): void {
       if (atEnd) suspendDisc(p);
       continue;
     }
+    if (p.alliesOnly) continue;
     let hit = false;
     let struck: number | null = null;
     for (const t of hittables(ctx, p.team)) {

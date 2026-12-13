@@ -25,6 +25,7 @@ const ABILITY_ICON_IDS = [
   // eighth: Spit Out, what his LMB is while his mouth is full.
   ...["spitball", "tongue", "bellyflop", "openwide", "bog", "tadpole", "biggulp", "spitout"],
   ...["note", "encore", "flutter", "allegro", "fermata", "tuningFork", "daCapo"],
+  ...["solarSpark", "giftOfLife", "sunrise", "solarCover", "solarFlare", "secondSun", "secondDawn", "solarWind"],
   // Tenebra's Votives have their line icon until theirs is drawn (the Snuffer's, drawn for the R they replaced, is
   // kept in assets/art/abilities/ and unused).
   ...["drip", "hexCandle", "smoke", "melt", "jinx", "effigy"],
@@ -35,7 +36,7 @@ const ABILITY_ICON_IDS = [
 ] as const;
 // Every champion has a portrait and a tile (for Chanchu to Rosmar, the owner's pick of two concepts each,
 // art-source/characters/<id>/) and drawn ability icons (above).
-const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally", "hush", "gulp", "trill", "wick", "feint", "fold", "latch", "haul", "borza", "ferro"] as const;
+const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally", "hush", "gulp", "trill", "wick", "feint", "fold", "latch", "haul", "borza", "ferro", "solara"] as const;
 
 const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, asset(`/art/${dir}/${id}.webp`)]));
 

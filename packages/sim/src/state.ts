@@ -231,6 +231,8 @@ export interface CastState {
 }
 
 export interface ChampionUnit extends UnitBase {
+  cover?: { owner: number; end: number; range: number; share: number; reduction: number };
+  dawn?: { x: number; z: number; elapsed: number; touched: number[] };
   kind: "champion";
   champion: string;
   controller: Controller;
@@ -595,6 +597,7 @@ export interface Projectile {
     markUntil?: number;
     personal?: boolean;
   };
+  alliesOnly?: boolean;
   id: number;
   /** Unit that fired it (champion or companion). */
   owner: number;
@@ -1191,6 +1194,8 @@ export function followPoint(owner: ChampionUnit): Vec2 {
 
 export function resetChampion(u: ChampionUnit, x: number, z: number, face: number): void {
   const stats = getChampion(u.champion).stats;
+  delete u.cover;
+  delete u.dawn;
   Object.assign(u, {
     x,
     z,

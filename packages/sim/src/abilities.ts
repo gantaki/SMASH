@@ -18,6 +18,9 @@ import {
 } from "@smash/content";
 import {
   applyOnHit,
+  canSacrifice,
+  heal,
+  sacrifice,
   breakVeil,
   cancelCast,
   carry,
@@ -288,6 +291,7 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
   const cd = cooldownLeft(u, slot, a);
   if (cd > 0) return { reason: "cooldown", time: cd };
   if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
+  if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return { reason: "blocked", time: 0 };
   // An empty drum says so, though the reload it is under is what blocks the button.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return { reason: "reload", time: 0 };
   if (abilityBlocked(u, slot, a)) return { reason: "blocked", time: 0 };
@@ -367,6 +371,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     return true;
   }
   if (!canAct(ctx, u)) return false;
+  if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return false;
   // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
   // that is paid for with the rounds left.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return false;
@@ -442,6 +447,7 @@ export function afterCast(u: ChampionUnit, slot: AbilitySlot, a: Ability): numbe
 export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   const a = abilityOf(u, slot);
   if (!a) return;
+  if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return;
   unveil(ctx, u, a);
   if (a.energyCost) u.energy = Math.max(0, u.energy - a.energyCost);
   if (chargesLeft(u, slot) !== null) {
@@ -498,7 +504,7 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   // (A plain shot: a fan is not repeated.)
   const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
-  const opts = { offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
+  const opts = { offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, alliesOnly: !!a.gift, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
   const shot = onHit ? { ...a, onHit } : a;
   const spec = a.magneticReturn && !a.fan
     ? { ...shot, range: Math.min(a.range, Math.max(u.radius, Math.hypot(u.aim.x - u.x, u.aim.z - u.z))) }
@@ -555,6 +561,16 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const share = u.chargeShare;
       u.chargeShare = 1;
       const full = share >= 1 - 1e-9;
+      if (a.gift) {
+        const charged = full && canSacrifice(ctx, u, a.gift.cost);
+        if (charged) sacrifice(ctx, u, a.gift.cost);
+        const amount = charged ? a.gift.fullHeal : a.allyHeal!;
+        if (Math.hypot(u.aim.x - u.x, u.aim.z - u.z) <= u.radius) {
+          heal(ctx, u, amount, u);
+          ctx.events.push({ t: "throughAlly", unit: u.id, x: u.x, z: u.z, abilityId: a.id });
+        } else shoot(ctx, u, { ...a, allyHeal: amount }, undefined, undefined, slot);
+        return;
+      }
       const range = chargedReach(a, share)!;
       const onHit = full ? a.charge.full : { ...a.onHit, damage: a.charge.damage.min + (a.onHit.damage - a.charge.damage.min) * share };
       const pierce = full ? a.charge.fullPierce : a.pierce;
@@ -748,6 +764,13 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   nova(ctx, u, a) {
+    if (a.wave) {
+      sacrifice(ctx, u, a.wave.cost);
+      cleanse(ctx, u);
+      u.dawn = { x: u.x, z: u.z, elapsed: 0, touched: [] };
+      ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
+      return;
+    }
     if (a.deflect) ctx.state.deflectors.push({ id: ctx.state.nextId++, owner: u.id, team: u.team, radius: a.deflect.radius, time: a.deflect.duration });
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
@@ -837,6 +860,11 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const pet = a.companion ? companionOf(ctx.state, u) : undefined;
     if (pet && onField(pet) && !on.includes(pet)) on.push(pet);
     for (const t of on) {
+      if (a.redirect && t.kind === "champion" && t !== u) {
+        const { share, range, reduction, duration } = a.redirect;
+        t.cover = { owner: u.id, share, range, reduction, end: ctx.state.roundTime + duration };
+        continue;
+      }
       if (a.cleanse) cleanse(ctx, t);
       if (a.frees) freeMovement(ctx, t);
       applyStatuses(ctx, t, status, { source: u });
@@ -1386,3 +1414,26 @@ export function castProgress(state: MatchState, u: ChampionUnit): number {
   return c.total > 0 ? Math.max(0, Math.min(1, 1 - c.time / c.total)) : 1;
 }
 
+/** A released wave stays where it began and crosses each target once, even if the caster moves. */
+export function advanceDawn(ctx: Ctx, u: ChampionUnit): void {
+  const w = u.dawn;
+  const a = abilityOf(u, "ultimate");
+  if (!w || a?.kind !== "nova" || !a.wave) return;
+  w.elapsed = Math.min(w.elapsed + ctx.dt, a.wave.duration);
+  const radius = a.radius * w.elapsed / a.wave.duration;
+  for (const t of [...hittables(ctx, u.team), ...champions(ctx.state).filter(t => t !== u && t.team === u.team && onField(t))]) {
+    const id = t === "orb" ? -1 : t.id;
+    const p = targetPos(ctx, t);
+    if (w.touched.includes(id) || Math.hypot(p.x - w.x, p.z - w.z) > radius + p.radius * rules.areaBodyFactor) continue;
+    w.touched.push(id);
+    if (t !== "orb" && t.team === u.team) {
+      cleanse(ctx, t);
+      heal(ctx, t, a.wave.heal, u);
+    } else applyOnHit(ctx, t, a.onHit, u, w.x, w.z, { ability: a.id });
+  }
+  if (w.elapsed >= a.wave.duration) {
+    damageStructuresInArea(ctx, w.x, w.z, a.radius, a.onHit.damage, u);
+    if (a.cratePush) pushCrates(ctx, w.x, w.z, a.radius, a.cratePush, u);
+    delete u.dawn;
+  }
+}
