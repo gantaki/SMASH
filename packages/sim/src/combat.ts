@@ -41,6 +41,7 @@ import {
   snuffDoom,
   prolongStatus,
   stanceAbility,
+  statFactor,
   statusOf,
   statusSlot,
 } from "./status.ts";
@@ -156,6 +157,8 @@ export function addEnergy(u: ChampionUnit, amount: number): void {
  */
 export function heal(ctx: Ctx, u: Unit, amount: number, source: Unit | null): number {
   if (u.dead || amount <= 0 || !fighting(ctx)) return 0;
+  // Reduce the healer's output before the cap. Incoming heals from other sources are unaffected.
+  if (source) amount *= statFactor(source, "healingDealt");
   const healed = Math.min(amount, (u.kind === "champion" ? u.healCap : u.maxHp) - u.hp);
   if (healed <= 0) return 0;
   u.hp += healed;
@@ -367,6 +370,11 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   if (!a) return;
   // A counter that vaults (CounterAbility.vault) punishes nobody: it is over the attacker, and empowered when it lands.
   if (a.vault && slot) return vault(ctx, t, source, a, slot);
+  if (a.knot && slot && t.kind === "champion" && t.sewing && !source.dead) {
+    const limit = Math.hypot(source.x - t.x, source.z - t.z) + a.knot.distance;
+    t.sewing.knot = { slot, target: source.id, limit, left: a.knot.duration };
+    return;
+  }
   // (A counter with nothing to empower, Wax Seal, has an empowerDuration of 0.)
   if (a.empowerDuration > 0) applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
   // What the caster gets for a stance that was struck, whoever struck it (CounterAbility.answered: Borza's haste).

@@ -21,6 +21,11 @@ export interface SecondPress {
 /** The second press the champion has now, or null. Read-only: what presentation and bots may ask. */
 export function secondPressOf(u: ChampionUnit): SecondPress | null {
   if (u.dead) return null;
+  if (u.sewing?.seam) {
+    const { slot, left } = u.sewing.seam;
+    const a = abilityOf(u, slot);
+    if (a?.kind === "groundAoe") return { slot, left, window: a.delay, open: true };
+  }
   // A leap's second leap: from the first leap's start until its window runs out (a press in the air is kept).
   if (u.recast) {
     const a = abilityOf(u, u.recast.slot);

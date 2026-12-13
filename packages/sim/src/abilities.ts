@@ -1,6 +1,7 @@
 // Ability pipeline: tryCast → (wind-up) → fire → behaviour for the ability's kind.
 // To add a mechanic: add a kind to packages/content/src/types.ts and one entry to `behaviors` below.
 
+import { closeSeam, startThreads, stepTarget, swapPin } from "./stitch.ts";
 import {
   ABILITY_SLOTS,
   COOLDOWN_SLOTS,
@@ -128,7 +129,11 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
  * within that range, beside the companion (`folded`): clear of its gate's ring, on the side of it the cursor is on
  * (the caster's own side when the cursor is on the companion). The wind-up's telegraph is drawn from this too.
  */
-export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"blink">): { x: number; z: number; folded: boolean } {
+export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"blink">): { x: number; z: number; folded: boolean; pin?: number } {
+  if (a.needleStep) {
+    const target = stepTarget(state, u, a.needleStep);
+    if (target) return target;
+  }
   const pet = a.toCompanion ? companionOf(state, u) : undefined;
   if (a.toCompanion && pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) <= a.toCompanion.range) {
     const cmd = getChampion(u.champion).companion?.command;
@@ -177,10 +182,15 @@ export function slotCooldown(u: ChampionUnit, slot: AbilitySlot): number {
   return Math.max(u.chargeLocks?.[slot] ?? 0, chargesLeft(u, slot) ? 0 : u.cooldowns[slot]);
 }
 
+function emptyRecall(u: ChampionUnit, a: Ability): boolean {
+  return a.kind === "groundAoe" && !!a.unravel && !a.unravel.extras && !u.sewing?.pins.length;
+}
+
 /** Cooldown over and enough energy for the slot's ability as a press would start it (`ex`: its EX version). */
 export function isReady(u: ChampionUnit, slot: AbilitySlot, ex = false): boolean {
   const a = kitAbility(u, slot, ex);
   if (!a) return false;
+  if (emptyRecall(u, a)) return false;
   return cooldownLeft(u, slot, a) <= 0 && (!a.energyCost || u.energy >= a.energyCost);
 }
 
@@ -292,6 +302,7 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
   if (cd > 0) return { reason: "cooldown", time: cd };
   if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
   if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return { reason: "blocked", time: 0 };
+  if (emptyRecall(u, a)) return { reason: "blocked", time: 0 };
   // An empty drum says so, though the reload it is under is what blocks the button.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return { reason: "reload", time: 0 };
   if (abilityBlocked(u, slot, a)) return { reason: "blocked", time: 0 };
@@ -340,6 +351,12 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (u.whistle && slot === "companion" && (u.dead || u.forced || u.brace || abilityBlocked(u, slot, a))) return false;
   const hunt = huntPress(ctx, u, slot);
   if (hunt !== null) return hunt;
+  if (u.sewing?.seam?.slot === slot && a.kind === "groundAoe" && a.seam) {
+    if (!canAct(ctx, u) || abilityBlocked(u, slot, a)) return false;
+    if (jinxFizzle(ctx, u, slot, a.id)) delete u.sewing.seam;
+    else closeSeam(ctx, u, a);
+    return true;
+  }
   // A second press inside a leap's recast window (LeapAbility.recast): the second leap of the version in play, on
   // the cooldown the first one started and with nothing more to pay.
   const again = recastOpen(u, slot);
@@ -446,7 +463,8 @@ export function afterCast(u: ChampionUnit, slot: AbilitySlot, a: Ability): numbe
 /** The wind-up is over (or there was none): pay the cost and run the behaviour. */
 export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   const a = abilityOf(u, slot);
-  if (!a) return;
+  // The last pin may have expired during the wind-up. Leave the cooldown untouched.
+  if (!a || emptyRecall(u, a)) return;
   if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return;
   unveil(ctx, u, a);
   if (a.energyCost) u.energy = Math.max(0, u.energy - a.energyCost);
@@ -596,8 +614,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     }
   },
 
-  groundAoe(ctx, u, a) {
+  groundAoe(ctx, u, a, slot) {
     const p = reach(ctx.state, u, u.aim, a.maxRange);
+    if (startThreads(ctx, u, a, slot, p)) return;
     const id = ctx.state.nextId++;
     ctx.state.grounds.push({
       id,
@@ -707,8 +726,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius, abilityId: a.id, empowered });
   },
 
-  blink(ctx, u, a) {
+  blink(ctx, u, a, slot) {
     const p = blinkTarget(ctx.state, u, a);
+    if (a.needleStep && p.pin !== undefined) swapPin(u, p, p.pin, slot, a.needleStep.duration);
     if (a.remanence) for (const shot of ctx.state.projectiles) {
       const disc = shot.disc;
       if (shot.owner !== u.id || !disc || disc.address) continue;

@@ -51,7 +51,7 @@ her ally, not a second bar.
   That is the 2v2 decision the kit brings: hit the sleeper now, or set up the shove that comes after. A hit that deals
   0 damage is only a touch, so Lullaby's circle and Vigil's slowing tick wake nobody.
 - **Wingbeat is her hard defence, not a shove.** For 1.5 s the diver cannot stay on her: the wind blows faster than a
-  walk, and goes where she goes. What they do next takes a third less off. A weaken rather than a bigger shield: a
+  walk, and goes where she goes. Their direct hits and outgoing heals lose 35% for 2.5 s. A weaken rather than a bigger shield: a
   second shield on top of the regen would be a second heal, and WEAK reads over the enemy. It carries nobody far and
   slams nobody into a wall (as a 3.5 m shove it set up the hardest combo in her kit, too much for a support); a ranged
   enemy shoots on through it, since it turns no shots. It ends after 1.5 s: a melee champion who waits it out has her.

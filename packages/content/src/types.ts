@@ -456,6 +456,8 @@ export interface StreakSpec {
 
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   gift?: { cost: number; fullHeal: number };
+  /** Plant a movable pin at the end of the shot, or distance beyond its first victim. */
+  needle?: { limit: number; duration: number; distance: number; push: number; radius: number };
   kind: "projectile";
   /** Drawn back by holding its key (ShotCharge). */
   charge?: ShotCharge;
@@ -541,6 +543,10 @@ export interface ZoneSpec {
 }
 
 export interface GroundAoeAbility extends AbilityCommon {
+  /** Line effects use radius as half-width and delay as their warning or second press window. */
+  unravel?: { hits: number; status: StatusSpec; extras?: number; distance: number; returnCompanion?: { delay: number; damage: number } };
+  seam?: { bends: number; viaCompanion?: boolean; silence: number; distance: number; pullDuration: number };
+  embroidery?: { count: number; maxHits: number };
   kind: "groundAoe";
   maxRange: number;
   radius: number;
@@ -609,6 +615,7 @@ export interface ConeAbility extends AbilityCommon {
 }
 
 export interface BlinkAbility extends AbilityCommon {
+  needleStep?: { range: number; snap: number; duration: number; radius: number; onHit: OnHit; viaCompanion?: boolean };
   remanence?: number;
   kind: "blink";
   /** Immaterial frames (ADR 0047). */
@@ -754,6 +761,8 @@ export interface FaultLineAbility extends AbilityCommon {
 }
 
 export interface CounterAbility extends AbilityCommon {
+  /** Defer punish until the two units move this much further apart. */
+  knot?: { duration: number; distance: number };
   kind: "counter";
   duration: number;
   moveMultiplier: number;

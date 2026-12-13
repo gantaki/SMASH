@@ -28,11 +28,10 @@ import {
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
-import { applyOnHit } from "./combat.ts";
+import { applyOnHit, heal, hurt } from "./combat.ts";
 import { addBarbs, addStacks, applyStatus, barbStacks, cleanse, prolongStatus, stacksOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { flight, lend } from "./testKinds.ts";
-import { hurt } from "./combat.ts";
 
 interface Scene {
   state: MatchState;
@@ -451,6 +450,34 @@ describe("what a status's strength changes (StatusDef.modifies)", () => {
     expect(canReceive(s.b, "lento")).toBe(true);
     setStatus(s.b, "invulnerable", { time: 5 });
     expect(canReceive(s.b, "lento")).toBe(false);
+  });
+
+  it("weaken scales outgoing healing before the cap, and pays energy on actual health restored", () => {
+    const s = scene(["trill", "nagi", "pyra", "grakk"]);
+    const ctx = s.ctx();
+    const ally = championOfSlot(s.state, 2);
+    s.a.hp -= 50;
+    ally.hp -= 20;
+    s.a.energy = 0;
+    applyStatus(ctx, s.a, { id: "weaken", duration: 3, amount: 0.4 }, { source: s.b });
+    expect(heal(ctx, ally, 20, s.a)).toBe(12);
+    expect(heal(ctx, ally, 20, s.a)).toBe(8);
+    expect(heal(ctx, s.a, 10, s.a)).toBe(6);
+    expect(s.a.energy).toBeCloseTo(26 * rules.energy.perHeal);
+    expect(of(ctx.events, "heal").map((e) => e.amount)).toEqual([12, 8, 6]);
+    expect(heal(ctx, s.a, 10, ally)).toBe(10);
+    expect(heal(ctx, s.a, 10, null)).toBe(10);
+    cleanse(ctx, s.a);
+    expect(heal(ctx, s.a, 10, s.a)).toBe(10);
+  });
+
+  it("a regeneration tick checks its healer at that tick, including after weaken ends", () => {
+    const s = scene(["hush", "nagi", "pyra", "grakk"]);
+    const ally = championOfSlot(s.state, 2);
+    ally.hp -= 50;
+    applyStatus(s.ctx(), ally, { id: "regen", duration: 2, amount: 10 }, { source: s.a });
+    applyStatus(s.ctx(), s.a, { id: "weaken", duration: 0.75, amount: 0.4 }, { source: s.b });
+    expect(of(s.run(1.1), "heal").map((e) => e.amount)).toEqual([3, 5]);
   });
 
   it("weaken: its direct hits take less off; a burn it already left burns as it did", () => {

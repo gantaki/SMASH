@@ -11,6 +11,8 @@ export const COMPANION_LINK_FIELDS = [
   "magneticReturn",
   "throughCompanion",
   "companionEcho",
+  "viaCompanion",
+  "returnCompanion",
   "blowsCompanion",
   "toCompanion",
   "feedsCompanion",

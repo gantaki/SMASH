@@ -46,6 +46,7 @@ accents) all come from it.
 | Rosmar | storm slate blue-grey hide, ivory tusks, tar-black oilskin; hemp rope | rusted iron | dark slate blue `#24384a` | `#8fb3c9` |
 | Borza | dark spruce green, russet fox-red, cream white; antler-ivory and bone | blackened silver | dark russet brown `#43200f` | `#f5913e` |
 | Solara | ivory enamel, royal blue cloth, saffron mantle | yellow gold | dark navy `#102451` | `#ffcd44` |
+| Zari | ivory porcelain, black lacquer and raspberry satin | gold joints and stitches | aubergine `#300e26` | `#f23877` |
 
 Rules for a new palette:
 

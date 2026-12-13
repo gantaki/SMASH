@@ -233,6 +233,7 @@ export interface CastState {
 export interface ChampionUnit extends UnitBase {
   cover?: { owner: number; end: number; range: number; share: number; reduction: number };
   dawn?: { x: number; z: number; elapsed: number; touched: number[] };
+  sewing?: import("./stitch.ts").Sewing;
   kind: "champion";
   champion: string;
   controller: Controller;
@@ -1193,7 +1194,9 @@ export function followPoint(owner: ChampionUnit): Vec2 {
 }
 
 export function resetChampion(u: ChampionUnit, x: number, z: number, face: number): void {
-  const stats = getChampion(u.champion).stats;
+  const { stats, abilities } = getChampion(u.champion);
+  if (abilities.primary?.kind === "projectile" && abilities.primary.needle) u.sewing = { pins: [] };
+  else delete u.sewing;
   delete u.cover;
   delete u.dawn;
   Object.assign(u, {

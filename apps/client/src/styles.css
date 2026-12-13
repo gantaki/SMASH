@@ -2310,7 +2310,9 @@ a,
     transform: translateY(10px);
   }
 }
+/* Nineteen champions plus Random fit in four rows, or three on a short screen. */
 .champs {
+  --face: 80px;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -2320,7 +2322,7 @@ a,
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  width: 84px;
+  width: var(--face, 84px);
   padding: 0;
   border: 0;
   background: none;
@@ -2331,8 +2333,8 @@ a,
 .champ-face {
   display: grid;
   place-items: center;
-  width: 84px;
-  height: 84px;
+  width: var(--face, 84px);
+  height: var(--face, 84px);
   border-radius: 16px;
   border: 2.5px solid var(--outline);
   background: var(--plate);
@@ -3566,7 +3568,7 @@ input.tp-value {
     width: min(520px, 100%);
   }
 }
-@media (max-height: 800px) {
+@media (max-height: 1120px) {
   .menu {
     gap: 12px;
     padding-top: 16px;
@@ -3582,13 +3584,33 @@ input.tp-value {
   .logo {
     height: 64px;
   }
-  .champ,
-  .champ-face {
-    width: 64px;
+}
+@media (max-height: 980px) {
+  .champs {
+    --face: 56px;
   }
-  .champ-face {
-    height: 64px;
-    border-radius: 14px;
+  .champs .champ-face {
+    border-radius: 12px;
+  }
+}
+@media (max-height: 800px) {
+  .champs {
+    --face: 52px;
+    row-gap: 6px;
+  }
+  .champs .qmark {
+    font-size: 36px;
+  }
+  .logo {
+    height: 48px;
+  }
+  .hero,
+  .hero-info,
+  .kit {
+    gap: 8px;
+  }
+  .hero-name {
+    font-size: 48px;
   }
 }
 /* A short window: the kit's rows close up, so the line under the description costs the menu no height. */
