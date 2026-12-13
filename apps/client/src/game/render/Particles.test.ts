@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { Particles } from "./Particles.ts";
 import { Kit } from "./vfx/kit.ts";
@@ -8,6 +8,30 @@ import { impactSurface, slamBurst } from "./vfx/impacts.ts";
 const white: [number, number, number] = [1, 1, 1];
 
 describe("particle pool", () => {
+  it("curves around the emission point without changing range, height or the next burst", () => {
+    const p = new Particles();
+    const pos = p.points.geometry.getAttribute("position");
+    const opts = { spd: 4, dx: 1, dz: 0, cone: 0, life: 1, grav: 4, col: white };
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      p.emit(8, 2, -3, { ...opts, swirl: 0.55 });
+      p.emit(8, 2, -3, opts);
+      p.update(0.3);
+      const dx = pos.getX(0) - 8, dz = pos.getZ(0) + 3;
+      expect(dz).toBeGreaterThan(0);
+      expect(Math.atan2(dz, dx)).toBeLessThan(0.55);
+      expect(Math.hypot(dx, dz)).toBeCloseTo(pos.getX(1) - 8);
+      expect(pos.getY(0)).toBe(pos.getY(1));
+      p.clear();
+      p.emit(8, 2, -3, opts);
+      p.update(0.3);
+      expect(pos.getZ(0)).toBe(-3);
+    } finally {
+      random.mockRestore();
+      p.dispose();
+    }
+  });
+
   it("moves survivors into holes and uploads the live prefix even after several updates without a draw", () => {
     const p = new Particles();
     const geo = p.points.geometry;

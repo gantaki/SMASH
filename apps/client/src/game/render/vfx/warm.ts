@@ -24,6 +24,7 @@ import { Firewall } from "./Firewall.ts";
 import { EnergyPillar } from "./EnergyPillar.ts";
 import { FlameShield } from "./FlameShield.ts";
 import { contact } from "./CombatLight.ts";
+import { orbBurst } from "../OrbGlow.ts";
 import { ARENA_LOOKS } from "../arenaLook.ts";
 import { impactSurface, slamBurst, wake } from "./impacts.ts";
 import { groundCrack } from "./groundCrack.ts";
@@ -69,6 +70,7 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
   quiet(() => {
     slamBurst(kit, 0, 0, 1, 0, impactSurface(ARENA_LOOKS.press, "rim"), true);
     wake(kit, 0, 0, 0);
+    orbBurst(kit, 0, 0, false);
     kit.swing(0, 0, 0, 3, 0.8, HEX, 0.55);
     contact(kit, 0, 0, 0, 1, new THREE.Color(HEX), true);
   });

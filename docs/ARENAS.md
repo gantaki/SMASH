@@ -16,10 +16,17 @@ Every arena is a slab of stone with a wall round it, the orb in the middle and s
   what a layout paints its surfaces on ("Mechanics lab").
 - **The dais**: a plate of dressed stone in the middle (`orbDais`, 3.5–5.6 m by arena), where a team **charges its
   energy** (`GAME_DESIGN.md` "Objectives"). Its ring of 24 runes is the **orb's clock**: they light one by one as the
-  orb's spawn comes closer, blink for the last 3 s and all burn while it is out (`render/OrbClock.ts`).
+  orb's spawn comes closer, blink for the last 3 s and all burn while it is out (`render/OrbClock.ts`). The edge
+  lights in the holding team's colour. When both teams stand on it, the line breaks into ivory arcs and charging
+  stops. Blue light runs in along the stone joints before the orb appears, then spreads out from the middle.
+  When the orb breaks, the runes fade together. A blue-white flash, a ripple and fans of sparks mark the spot
+  where it broke. Two glints sweep around the ripple. The blue and ice-white sparks curve in the same
+  direction, with the finer ones turning a little further as they fall.
+  The camera shakes briefly, less at a distance.
 - **The orb** (the centre) appears at **15 s** with **40 HP** in a duel (+10 for each champion a team has beyond the
   first: 50 in 2v2, 60 in 3v3). It blocks movement and projectiles. The **last hitter** gets **+20 HP and +25 energy**.
-  It comes back 20 s after it breaks, in the centre.
+  It comes back 20 s after it breaks, in the centre. Its halo pulses faster at low health. A hit on the crystal
+  makes it flash. In flight it trails light and sheds a ring when it hits a fighter (`render/OrbGlow.ts`).
   - **It moves.** Whatever shoves a champion shoves the orb **1.5× as far** (and further again on ice: the floor's
     knockback factor where it lies); a hook drags it in to its stop distance. A hit that does not shove only damages
     it. It slides, slows (friction 7 m/s²) and bounces off walls, crates and the arena wall.
