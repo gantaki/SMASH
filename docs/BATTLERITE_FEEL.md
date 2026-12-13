@@ -121,8 +121,11 @@ the floor for anyone. Here (`render/telegraph.ts`):
   champion, its swing and its sound. Nor a flash of its reach on the floor when a melee one lands: the
   swing's own effect stays. The training range can draw both (key 7, **LMB reach**), to see how far a basic attack
   reaches; no other match does.
-- A shot's line (a skill-shot, a fan, a tongue, a spit, an Encore) is drawn for the caster alone, not
-  for its allies either (`seesWindUp`); what lands on a place (a circle, a cone, a wall, a charge's path) for everyone.
+- Only an area cast on the ground (a circle, a dome, a stripe or a shock along the floor, a wall's footprint, a blink's
+  landing blast) is drawn for everyone (`seenByOthers`, `seesWindUp`). What goes from the caster along the aim (a
+  skill-shot, a fan, a tongue, a spit, an Encore, a cone, a charge's path, a recoil, a throw, a blink's spot) is drawn
+  for the caster alone, not for its allies either. Nothing is drawn under a shot in flight, and what a shot shows on
+  its way (Ferro's discs' way back) is its own side's alone.
 - A wind-up cut short (a stun, a shove, a silence; not a cancel) turns its telegraph and its cast bar red and fades
   them over 0.2 s (`INTERRUPT`).
 - Every telegraph is drawn at 60% of the opacity it is made with; an ally's (the viewer's team, not the viewer's own)
@@ -139,7 +142,7 @@ the floor for anyone. Here (`render/telegraph.ts`):
 - A delayed area keeps one clock, the ring closing in on its edge; the edge does not pulse.
 - An area that lies once it has landed holds its full look for 0.4 s, then settles over 0.3 s to a third of its edge
   and a little over half its fill, with an edge 4 cm wide (`LINGER`). Its particles stay as they are.
-- A projectile has a rim on the floor only when it is the other team's ability shot (`projectileMark`).
+- A projectile has no mark on the floor, anybody's: a shot is read off the shot itself.
 
 ## 7. When you make or retune an ability
 

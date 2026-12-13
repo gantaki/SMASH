@@ -6,6 +6,8 @@ import { flatMat, shader, tex } from "../kit.ts";
 import { coreMaterial } from "./field.ts";
 
 const ion = 0x19ffe1, copper = 0xff8835, danger = 0xff4358;
+// Flux Gate (Flux's EX): the colour of the magnet it puts on enemies (STATUSES.magnet), for both sides.
+const gate = 0xff2e9a;
 const plane = new T.PlaneGeometry();
 const hoop = new T.TorusGeometry(1, .055, 5, 40);
 const ball = new T.SphereGeometry(.44, 32, 20);
@@ -180,7 +182,8 @@ export const ferroFx: ChampionFxFactory = kit=>{
       const d=p.disc;
       if(!d && !p.abilityId?.startsWith("ferro."))return false;
       const t=c.time, back=d?.phase==="back", locked=d?.phase==="locked", still=locked||d?.phase==="pause";
-      const fx=keep("d"+p.id,disc), col=back||locked?ion:copper;
+      // A disc boosted by his Flux Gate (FirewallAbility.shotBoost) wears the gate's colour for the rest of its flight.
+      const fx=keep("d"+p.id,disc), col=p.boost?gate:back||locked?ion:copper;
       const size=p.radius*3.45, y=1.03+(still?.11*Math.sin(t*11):0);
       fx.rim.mesh.position.set(x,y,z);
       fx.rim.mesh.scale.setScalar(size);
@@ -194,10 +197,13 @@ export const ferroFx: ChampionFxFactory = kit=>{
       const len=Math.min(p.dist,back?4:3);
       strip(fx.wake,x-dx*len,z-dz*len,x,z,y,size*.78);
       fx.wake.set(t,col);
-      fx.path.mesh.visible=locked;
-      if(locked && d.address){
-        strip(fx.path,x,z,d.address.x,d.address.z,.09,p.radius*2);
-        fx.path.set(t,c.viewerTeam===p.team?ion:danger,.72+.28*Math.cos(d.time*22));
+      // The way back, shown to his own side alone: a disc is a skill-shot, and the other side gets no telegraph of one
+      // (telegraph.ts seenByOthers); it reads the disc stopping and turning.
+      const path=locked && !!d.address && c.viewerTeam===p.team;
+      fx.path.mesh.visible=path;
+      if(path){
+        strip(fx.path,x,z,d.address!.x,d.address!.z,.09,p.radius*2);
+        fx.path.set(t,ion,.72+.28*Math.cos(d.time*22));
       }
       return true;
     },
@@ -224,8 +230,9 @@ export const ferroFx: ChampionFxFactory = kit=>{
         }
       }
       for(const w of c.state.firewalls){
-        if(w.abilityId!=="ferro.flux")continue;
-        const fx=keep("e"+w.id,fence), col=w.team===c.viewerTeam?ion:danger;
+        if(w.abilityId!=="ferro.flux"&&w.abilityId!=="ferro.flux.ex")continue;
+        const fx=keep("e"+w.id,fence), own=w.team===c.viewerTeam;
+        const col=w.abilityId==="ferro.flux.ex"?gate:own?ion:danger;
         fx.group.position.set(w.x,0,w.z);
         fx.group.rotation.y=-Math.atan2(w.uz,w.ux);
         const alpha=Math.min(1,w.time*4,(w.duration-w.time+.02)*8);

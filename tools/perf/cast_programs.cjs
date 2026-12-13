@@ -45,7 +45,7 @@ const url = process.argv[3] ?? "http://localhost:5173/";
   const key = async (k, shift) => { if (shift) await pg.keyboard.down("Shift"); await pg.keyboard.down(k); await pg.waitForTimeout(50); await pg.keyboard.up(k); if (shift) await pg.keyboard.up("Shift"); };
   const btn = async (b, shift) => { if (shift) await pg.keyboard.down("Shift"); await pg.mouse.move(550, 350); await pg.mouse.down({ button: b }); await pg.waitForTimeout(50); await pg.mouse.up({ button: b }); if (shift) await pg.keyboard.up("Shift"); };
   const moves = [["LMB", () => btn("left")], ["RMB", () => btn("right")], ["Space", () => key("Space")], ["Q", () => key("KeyQ")], ["E", () => key("KeyE")], ["R", () => key("KeyR")], ["X", () => key("KeyX")],
-    ["Shift+LMB", () => btn("left", true)], ["Shift+RMB", () => btn("right", true)], ["Shift+Space", () => key("Space", true)], ["Shift+Q", () => key("KeyQ", true)]];
+    ["Shift+LMB", () => btn("left", true)], ["Shift+RMB", () => btn("right", true)], ["Shift+Space", () => key("Space", true)], ["Shift+Q", () => key("KeyQ", true)], ["Shift+E", () => key("KeyE", true)]];
   let bad = 0;
   for (const pass of [1, 2]) {
     for (const [name, f] of moves) {

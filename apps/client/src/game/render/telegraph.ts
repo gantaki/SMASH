@@ -63,21 +63,6 @@ export function telegraphVoice(team: Team, owner: number, viewerTeam: Team, view
 }
 
 /**
- * Whether a projectile in flight has a mark on the floor under it, and which. Its hitbox's circle was under every shot;
- * in a 3v3 that was dozens of circles a second, and Battlerite draws none. Kept as a thin rim under the other team's
- * ability shots only (what is worth stepping aside from); a basic attack, a companion's shot and the viewer's team's
- * own shots have none: the shot itself is read.
- */
-export function projectileMark(
-  shot: { team: Team; abilityId: string | null },
-  shooter: Pick<Champion, "abilities"> | undefined,
-  viewerTeam: Team,
-): "none" | "rim" {
-  if (shot.team === viewerTeam || !shot.abilityId || !shooter) return "none";
-  return shot.abilityId === shooter.abilities.primary?.id ? "none" : "rim";
-}
-
-/**
  * A wind-up cut short (stunned, shoved, silenced) says so: its telegraph and its cast bar turn this red and fade out
  * over `time` (Battlerite's aim preview: InterruptColorIntense, PostInterruptDuration 0.2 s). A cancel (C) does not.
  */
@@ -114,18 +99,29 @@ export function drawsWindUp(champion: Pick<Champion, "abilities">, slot: Ability
 }
 
 /**
- * Whether a wind-up's telegraph is shown to others than its caster. A shot's line (a skill-shot, a fan, a tongue, a
- * spit) is its caster's aim, shown to the caster alone, as Battlerite's aim preview is: the other side reads the
- * champion, its cast bar and its sound, and dodges the shot; an ally has nothing to step out of, and in a 3v3 two more
- * lines across the floor were noise. What lands on a place (a circle, a cone, a wall, a charge's path) is shown to
- * everyone: that is where not to stand.
+ * The kinds whose wind-up lands on an area of the ground, away from the caster or round it: a circle (a meteor, a
+ * blow's circle, a dome, a rewind's or a gust's round her), a stripe or a shock along the floor, a ring of walls, a
+ * wall's footprint, a hall, an effigy's spot, a fold. The only telegraphs the other side is shown.
+ */
+const GROUND_AREA_KINDS: ReadonlySet<Ability["kind"]> = new Set<Ability["kind"]>([
+  "groundAoe", "slowDome", "smash", "rewind", "gust", "ring", "firewall", "faultLine", "wall", "mirrors", "effigy", "foldOver",
+]);
+
+/**
+ * Whether a wind-up's telegraph is shown to others than its caster: only an area cast on the ground (GROUND_AREA_KINDS,
+ * and a blink that lands in a blast: the blast's circle). What goes from the caster along the aim (a skill-shot, a fan,
+ * a tongue, a spit, a cone, a charge's path, a recoil, a throw, a blink's spot) is the caster's own aim, shown to the
+ * caster alone, as Battlerite's aim preview is: the other side reads the champion, its cast bar and its sound, and
+ * dodges; an ally has nothing to step out of, and in a 3v3 more lines across the floor were noise. An area on the
+ * ground is shown to everyone: that is where not to stand.
  */
 export function seenByOthers(ability: Ability): boolean {
-  return ability.kind !== "projectile" && ability.kind !== "encore" && ability.kind !== "spit";
+  if (ability.kind === "blink") return !!ability.arrival;
+  return GROUND_AREA_KINDS.has(ability.kind);
 }
 
 /**
- * Whether the viewer sees a wind-up's telegraph: what lands on a place always, a shot's line only when it is the
+ * Whether the viewer sees a wind-up's telegraph: an area on the ground always, anything else only when it is the
  * viewer's own (seenByOthers). With no viewer's champion (`viewer` null) the viewer's whole team counts as its own.
  */
 export function seesWindUp(ability: Ability, team: Team, caster: number, viewerTeam: Team, viewer: number | null): boolean {

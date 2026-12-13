@@ -139,6 +139,8 @@ const HURT_EXEMPT: Record<string, string> = {
   // A companion that attacks on its own picks an enemy champion: the sentry's sparks, the hound's pounce.
   "pyra.wisp": "picks a champion",
   "borza.hound": "picks a champion",
+  // A field that deals nothing itself: its damage is what it adds to his discs that fly through it (shotBoost).
+  "ferro.flux.ex": "boosts his discs, hurts nobody itself",
   // A trap springs on an enemy who walks onto it; the orb does not walk.
   "borza.snare": "springs on one who walks onto it",
   // It swallows champions only (see EXEMPT).

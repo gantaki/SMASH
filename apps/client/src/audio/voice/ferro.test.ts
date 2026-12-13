@@ -20,7 +20,7 @@ it("gives every Ferro ability a release sound and ships every clip it names", ()
   }
 });
 
-it("plays the matching release line, distinguishing the two blinks", () => {
+it("plays the matching release line, the gate's as the field's", () => {
   const state = createMatch({ testGround: true, seed: 13, mode: "duel", players: [
     { champion: "ferro", controller: "human" }, { champion: "pyra", controller: "human" },
   ] });
@@ -35,7 +35,7 @@ it("plays the matching release line, distinguishing the two blinks", () => {
       expect(out).toContainEqual({ unit, champion: "ferro", event });
     }
   }
-  expect(ferroVoice.calls!["ferro.disassemble.ex"]).not.toBe(ferroVoice.calls!["ferro.disassemble"]);
+  expect(ferroVoice.calls!["ferro.flux.ex"]).toBe(ferroVoice.calls!["ferro.flux"]);
 });
 
 it("announces Singularity once even if the audio cooldown expires during its wind-up", () => {

@@ -544,8 +544,8 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
 }
 
 /**
- * A leap's blow where it leaves the ground (LeapAbility.takeoff): whoever stands round the caster is thrown away from
- * the spot as it goes up.
+ * A leap's blow where it leaves the ground (LeapAbility.takeoff), or a buff's as it goes on (BuffAbility.blast):
+ * whoever stands round the caster is thrown away from the spot.
  */
 function takeOff(ctx: Ctx, u: ChampionUnit, spec: NonNullable<AbilityOf<"leap">["takeoff"]>, abilityId: string): void {
   const { radius, onHit, cratePush } = spec;
@@ -729,12 +729,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   blink(ctx, u, a, slot) {
     const p = blinkTarget(ctx.state, u, a);
     if (a.needleStep && p.pin !== undefined) swapPin(u, p, p.pin, slot, a.needleStep.duration);
-    if (a.remanence) for (const shot of ctx.state.projectiles) {
-      const disc = shot.disc;
-      if (shot.owner !== u.id || !disc || disc.address) continue;
-      disc.mark = { x: u.x, z: u.z };
-      disc.markUntil = shot.age + a.remanence;
-    }
     if (a.departure) blinkPuff(ctx, u, a, a.departure);
     ctx.events.push({ t: "blink", abilityId: a.id, unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
     u.x = p.x;
@@ -894,6 +888,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       u.ammoIdle = 0;
       applyStatus(ctx, u, { id: "reload", duration: mag.reload }, { source: u, slot: "primary" });
     }
+    if (a.blast) takeOff(ctx, u, a.blast, a.id);
     ctx.events.push({ t: "buff", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id, ...(a.target ? { target: on[0]!.id } : {}) });
   },
 
@@ -919,6 +914,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       tickInterval: a.tickInterval,
       onTick: a.onTick,
       ...(a.once ? { touched: [] } : {}),
+      ...(a.allies ? { allies: a.allies } : {}),
+      ...(a.shotBoost ? { shotBoost: a.shotBoost } : {}),
       abilityId: a.id,
     });
     ctx.events.push({ t: "firewallSpawn", id, x: p.x, z: p.z, ux, uz, halfLength: a.halfLength, abilityId: a.id });

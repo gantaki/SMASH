@@ -1606,12 +1606,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         case "blink": {
-          // Leave the return lane intact while dodging sideways.
-          if (a.remanence && !blocked(b, "mobility") && b.energy < EX_ENERGY_CAP &&
-              state.projectiles.some(q => q.owner === b.id && (q.disc?.phase === "pause" || q.disc?.phase === "out")) &&
-              rng.next() < dt * 5 * D.rate) {
-            return press(slot, { x: b.x - nz * a.maxRange, z: b.z + nx * a.maxRange }, true);
-          }
           // Arrive just short of the enemy, on the bot's side of them: the blast throws them on, into what is behind.
           const kb = a.arrival?.onHit.knockback;
           const gap = b.radius + p.radius + EX_BLINK_GAP;
@@ -1682,6 +1676,13 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // ...or one that simply stands on top of the bot: its next blow is not far off, and a ranged kit this
           // close has nothing better to buy with the quarter.
           if (a.cloud && !blow && d < a.cloud.radius + p.radius && rng.next() < dt * 3 * D.rate) return press(slot, p, true);
+          break;
+        }
+        case "firewall": {
+          // A field that also gives its own side something (a gate's shield, Ferro's Flux Gate): below the cap, across
+          // where the enemy stands, as the base field is laid.
+          if (!a.allies || b.energy >= EX_ENERGY_CAP || d < 2.5 || d > a.maxRange + a.halfLength) break;
+          if (rng.next() < dt * 1.5 * D.rate) return press(slot, { x: b.x + nx * Math.min(d * 0.55, a.maxRange), z: b.z + nz * Math.min(d * 0.55, a.maxRange) }, true);
           break;
         }
         case "buff": {

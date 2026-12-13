@@ -91,24 +91,6 @@
       "model": "flite-induction-v1",
       "seconds": 0.705306
     },
-    "mobilityEx_1": {
-      "text": "Echo.",
-      "voiceId": "cmu_us_rms",
-      "model": "flite-induction-v1",
-      "seconds": 0.444082
-    },
-    "mobilityEx_2": {
-      "text": "Leave a trace.",
-      "voiceId": "cmu_us_rms",
-      "model": "flite-induction-v1",
-      "seconds": 1.044898
-    },
-    "mobilityEx_3": {
-      "text": "Remember.",
-      "voiceId": "cmu_us_rms",
-      "model": "flite-induction-v1",
-      "seconds": 0.705306
-    },
     "guard_1": {
       "text": "Seal.",
       "voiceId": "cmu_us_rms",

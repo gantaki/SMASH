@@ -15,8 +15,8 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { countStreak, streakOfAbility } from "./streak.ts";
-import { applyStatuses, dragFactor, inBlockArc, statusOf } from "./status.ts";
-import { abilityOf, champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { applyStatuses, dragFactor, hasStatus, inBlockArc, statusOf } from "./status.ts";
+import { abilityOf, champions, companionOf, creditOf, enemiesOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -378,6 +378,21 @@ function suspendDisc(p: Projectile): boolean {
   return true;
 }
 
+/** The enemy under `magnet` (STATUSES.magnet) nearest to a disc that is about to turn back, if any is on the field. */
+function magnetFor(state: MatchState, p: Projectile): Unit | undefined {
+  let best: Unit | undefined;
+  let bestD = Infinity;
+  for (const e of enemiesOf(state, p.team)) {
+    if (!hasStatus(e, "magnet")) continue;
+    const d = Math.hypot(e.x - p.x, e.z - p.z);
+    if (d < bestD) {
+      best = e;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
 function holdingDisc(ctx: Ctx, p: Projectile): boolean {
   const disc = p.disc;
   if (!disc || disc.phase === "out" || disc.phase === "back") return false;
@@ -386,10 +401,12 @@ function holdingDisc(ctx: Ctx, p: Projectile): boolean {
   if (disc.phase === "pause") {
     const owner = unitById(ctx.state, p.owner);
     const pet = owner?.kind === "champion" ? companionOf(ctx.state, owner) : null;
-    const mark = (disc.markUntil ?? 0) >= p.age ? disc.mark : undefined;
-    const target = mark ?? (pet && onField(pet) ? pet : owner);
+    // A magnetised enemy pulls it first, then his Core, then he himself.
+    const magnet = magnetFor(ctx.state, p);
+    const target = magnet ?? (pet && onField(pet) ? pet : owner);
     disc.address = target ? { x: target.x, z: target.z } : { x: p.ox, z: p.oz };
     disc.personal = target === owner;
+    disc.magnet = !!magnet;
     disc.phase = "locked";
     disc.time = disc.spec.warning;
     if (disc.time > 0) {
@@ -413,7 +430,7 @@ function holdingDisc(ctx: Ctx, p: Projectile): boolean {
 
 function catchDisc(ctx: Ctx, p: Projectile): void {
   const u = unitById(ctx.state, p.owner);
-  if (!u || u.kind !== "champion" || !onField(u)) return;
+  if (!u || u.kind !== "champion" || !onField(u) || p.disc?.magnet) return;
   const receiver = p.disc?.personal ? u : companionOf(ctx.state, u);
   if (!receiver || !onField(receiver) || Math.hypot(p.x - receiver.x, p.z - receiver.z) > receiver.radius + p.radius) return;
   if (p.abilityId) ctx.events.push({ t: "discPhase", phase: "catch", abilityId: p.abilityId, x: p.x, z: p.z });
@@ -529,6 +546,14 @@ export function updateProjectiles(ctx: Ctx): void {
     // Only a shot that crosses the stripe this tick, from one side to the other: the wall has to stand between her and
     // the target, not under her feet.
     if (p.kindle && !p.kindled && !jumped && state.firewalls.some((w) => w.owner === p.credit && crossesFirewall(w, x0, z0, p.x, p.z, p.radius))) kindle(ctx, p);
+    // Through its owner's field that boosts shots (FirewallAbility.shotBoost): boosted, once, for the rest of its flight.
+    if (!p.boost && !jumped) {
+      const gate = state.firewalls.find((w) => w.shotBoost && w.owner === p.credit && crossesFirewall(w, x0, z0, p.x, p.z, p.radius));
+      if (gate) {
+        p.boost = gate.shotBoost!;
+        ctx.events.push({ t: "shotBoost", id: p.id, x: p.x, z: p.z, abilityId: gate.abilityId });
+      }
+    }
 
     if (owner?.kind === "champion" && owner.sewing?.pins.length && !jumped) pushPins(ctx, owner, p, { x: x0, z: z0 });
     // The caster's own companion: split or hook-to-companion.
@@ -729,6 +754,7 @@ export function updateProjectiles(ctx: Ctx): void {
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
       const repeat = p.disc?.spec.repeatDamage;
       if (repeat !== undefined && p.hits.includes(key)) onHit = { damage: repeat };
+      if (p.boost) onHit = { ...onHit, damage: onHit.damage + p.boost.damage, ...(p.boost.status ? { status: [...(onHit.status ?? []), ...p.boost.status] } : {}) };
       const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId } : {}) });
       if (landed && owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p, pos);
       if (landed && repeat !== undefined && p.salvo >= 0) {
@@ -836,6 +862,7 @@ export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.hook = false;
   p.throughCompanion = null;
   p.kindle = null;
+  p.boost = null;
   p.tether = null;
   p.throughAlly = null;
   p.allyCooldown = 0;
@@ -1129,11 +1156,18 @@ export function updateZones(ctx: Ctx): void {
   }
   for (const u of state.units) {
     if (u.dead || isAirborne(state, u)) continue;
-    // One contact per target and field, independent of the fire damage timer.
+    // One contact per target and field, independent of the fire damage timer. A field that gives its own side something
+    // (FirewallAbility.allies) does it once for each allied champion too.
     for (const w of state.firewalls) {
-      if (!w.touched || w.team === u.team || w.touched.includes(u.id)) continue;
+      if (!w.touched || w.touched.includes(u.id)) continue;
+      const ally = w.team === u.team;
+      if (ally && (!w.allies || u.kind !== "champion" || !onField(u))) continue;
       if (firewallDistance(w, u.x, u.z) >= w.halfWidth + u.radius * rules.areaBodyFactor) continue;
       w.touched.push(u.id);
+      if (ally) {
+        applyStatuses(ctx, u, w.allies!, { source: unitById(state, w.owner) ?? null });
+        continue;
+      }
       applyOnHit(ctx, u, w.onTick, unitById(state, w.owner) ?? null, w.x, w.z, { ground: true, ability: w.abilityId });
     }
     // A firewall's stripe burns on its own clock, beside whatever zone the unit stands in.
