@@ -50,6 +50,8 @@ export const CODE_VFX = {
   ...LATCH_CODES,
   ...HAUL_CODES,
   ...TRILL_CODES,
+  nagi_needle: { on: ["kit", "flight"], module: "nagi/index.ts" },
+  nagi_silk: { on: ["kit"], module: "nagi/index.ts" },
   solara_sun: { on: ["kit"], module: "Solara.ts" },
   ...WICK_CODES,
   ...FOLD_CODES,

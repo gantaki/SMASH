@@ -70,3 +70,10 @@ All take the palette of the champion of the take (`K.pal`; `K.P0`, `K.P1`, `K.WH
 | `K.mat(vert, frag, uniforms, {additive})`, `K.floorMesh(frag, r, uniforms)`, `K.marched(frag, uniforms, box)`, `K.GLSL` | A shader of your own: `K.GLSL.PALU` + `K.GLSL.NOISE` give the palette uniforms, noise and `palCol(v)`; end with `K.GLSL.END` |
 
 Every material made through `K.mat` gets `uTime` each frame.
+
+## Zari
+
+Run `node tools/vfx-preview/kits/build.cjs tools/vfx-preview/kits/dist/zari.html nagi` before using the raw index
+or shooting Zari after a checkout or shader edit. This also creates `dist/nagi_silk.js` from the client's
+`vfx/nagi/silk.ts`. The review stage substitutes Three.js and the shared quad. The same GLSL, motion,
+palette and drawing functions run in both places. The full build refreshes this file too.
