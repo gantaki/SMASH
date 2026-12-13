@@ -52,7 +52,9 @@ his until they were split off into Borza ([borza](borza.md)).
 ## Look
 
 Model `assets/characters/grakk.glb`. The Standard is a placeholder drawn in code (`Units.ts`: an oak pole with a
-crossbar, red cloth with a gold border, a gold boss) with its ring of guard on the floor; its model and its icon
+crossbar, red cloth with a gold border, a gold boss) with its ring of guard on the floor. A wave spreads out
+when it lands, and the gold shields along the inside of the ring catch light on each refresh of the guard
+(`render/vfx/grakk/Standard.ts`). Its model and its icon
 (`standard`, a line icon for now) are owed. The thrown axe is his own, cut from his
 model (`assets/characters/grakk_axe.glb`, a projectile with `visual.shape: "prop"`), drawn twice its size and spinning
 flat. Spine: the Cleave's slash and hit, the axe's throw and hit, the Leap's landing, the old Counter's stance and answer (raised with the Shield Wall for now),

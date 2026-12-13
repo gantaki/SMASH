@@ -72,7 +72,7 @@ export const lune: Champion = {
         cratePush: 14,
         color: LILAC,
         sfx: { cast: "windup_fire", fire: "nova", hit: "hook_throw" },
-        // The crest of a moon wave over a tide strip; Undertow drags it back (render/vfx/lune).
+        // The crest of a moon wave over its curved wake. Undertow breaks in three sprays (render/vfx/lune).
         vfx: { code: "lune_ebb" },
       },
       {
@@ -91,6 +91,7 @@ export const lune: Champion = {
     mobility: {
       kind: "hover",
       id: "lune.flight",
+      vfx: { code: "lune_flight" },
       name: "Flight",
       description: "[hover] for {2 s} at {125%} speed: passes over crates and wooden barriers, and can't be knocked back or pulled. Tall walls still block. She can cast; C lands at once.",
       icon: "float",

@@ -1,0 +1,174 @@
+import { abilityById, rules, type AbilitySlot } from "@smash/content";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, setStatus, step } from "@smash/sim";
+import { describe, expect, it } from "vitest";
+import { Particles } from "../Particles.ts";
+import { borzaFx } from "./borza/index.ts";
+import { Standard, isStandard } from "./grakk/Standard.ts";
+import { Kit } from "./kit.ts";
+import type { FxCtx } from "./kits.ts";
+import type { Layer } from "./layer.ts";
+import { Ebb } from "./lune/Ebb.ts";
+import { Moonshard } from "./lune/Moonshard.ts";
+import { Flight } from "./lune/Flight.ts";
+
+function range(champion: string) {
+  const state = createMatch({
+    mode: "duel", seed: 5, testGround: true,
+    players: [{ champion, controller: "human" }, { champion: "pyra", controller: "human" }],
+  });
+  const inputs = [emptyInput(), emptyInput()];
+  for (let i = 0; i < (rules.countdown + 0.1) / TICK_DT; i++) step(state, inputs);
+  const u = championOfTeam(state, 0);
+  u.x = -5;
+  u.z = 4;
+  const kit = new Kit(new Particles());
+  const hidden = new Set<number>();
+  const c: FxCtx = {
+    state, kit, hidden, pos: (v) => v, seen: (id) => !hidden.has(id), viewerTeam: 0, time: 0,
+    palette: () => ({ col: [[1, 1, 1], [0, 0, 0]], hex: "#ffffff" }), spine: () => false,
+  };
+  function press(slot: AbilitySlot, ex = false) {
+    u.energy = 100;
+    inputs[0]!.aim = { x: 4, z: 4 };
+    inputs[0]!.press = [slot];
+    inputs[0]!.ex = ex ? [slot] : [];
+    step(state, inputs);
+    inputs[0] = emptyInput();
+    for (let i = 0; i < 90 && u.cast; i++) step(state, inputs);
+  }
+  return { c, kit, u, hidden, press };
+}
+
+describe("champion shader lifetimes", () => {
+  it.each([
+    ["primary", false, "borza.bolt"],
+    ["secondary", true, "borza.windlass.ex"],
+  ] as const)("draws one head for Borza's %s and releases it even without projectileEnd", (slot, ex, id) => {
+    const { c, kit, press } = range("borza");
+    const fx = borzaFx(kit);
+    const size = kit.group.children.length;
+    press(slot, ex);
+    const p = c.state.projectiles[0]!;
+    expect(p.abilityId).toBe(id);
+    const fly = () => {
+      expect(fx.projectile!(p, p.x, p.z, 1, 0, c, TICK_DT)).toBe(true);
+      fx.frame!(c, TICK_DT);
+    };
+    fly();
+    const head = kit.group.children.at(-1) as Layer;
+    let disposed = false;
+    head.material.addEventListener("dispose", () => { disposed = true; });
+    fly();
+    expect(kit.group.children.length).toBe(size + 1);
+    expect(kit.group.children.at(-1)).toBe(head);
+    fx.frame!(c, 0);
+    expect(head.parent).toBeNull();
+    expect(disposed).toBe(true);
+  });
+
+  it("drops the draw as soon as the caster is hidden and leaves expired traps silent", () => {
+    const { c, kit, u, hidden, press } = range("borza");
+    const fx = borzaFx(kit);
+    const cast = () => {
+      fx.cast!(u.id, u.x, u.z, 1, 0, abilityById("borza.windlass")!, 0.9, c, TICK_DT);
+      fx.frame!(c, TICK_DT);
+    };
+    cast();
+    expect(kit.group.children).toHaveLength(1);
+    hidden.add(u.id);
+    cast();
+    expect(kit.group.children).toHaveLength(0);
+    press("e");
+    const t = c.state.traps[0]!;
+    fx.frame!(c, TICK_DT);
+    expect(kit.group.children).toHaveLength(1);
+    t.age = t.armTime;
+    fx.frame!(c, TICK_DT);
+    expect(kit.group.children).toHaveLength(0);
+    const end = { t: "trapEnd", id: t.id, x: t.x, z: t.z, abilityId: t.abilityId } as const;
+    fx.event!({ ...end, sprung: false }, c);
+    expect(kit.group.children).toHaveLength(0);
+    fx.event!({ ...end, sprung: true }, c);
+    expect(kit.group.children).toHaveLength(1);
+    kit.update(0.5, 0.5);
+    expect(kit.group.children).toHaveLength(0);
+  });
+
+  it("draws caltrops at the sim radius and clears them on rewind", () => {
+    const { c, kit, press } = range("borza");
+    const fx = borzaFx(kit);
+    press("mobility");
+    fx.frame!(c, TICK_DT);
+    const z = c.state.zones[0]!;
+    const steel = kit.group.children.find((o) => (o as Layer).material.uniforms.uRadius) as Layer;
+    expect(steel.material.uniforms.uRadius!.value).toBe(z.radius);
+    expect(steel.position.x).toBe(z.x);
+    fx.clear();
+    expect(kit.group.children).toHaveLength(0);
+  });
+
+  it("follows Flight's hover and clears the crescents when landing early", () => {
+    const { c, kit, u, press } = range("lune");
+    const flight = new Flight(kit);
+    press("mobility");
+    flight.frame(c, 0);
+    expect(kit.group.children).toHaveLength(1);
+    u.status.hover!.time = 0;
+    flight.frame(c, 0);
+    expect(kit.group.children).toHaveLength(0);
+  });
+
+  it("shows all five stacks of light with a single layer and fades it with the target", () => {
+    const { c, kit, u, hidden } = range("lune");
+    const shard = new Moonshard(kit);
+    const light = setStatus(u, "light", { time: 2, amount: 3 });
+    shard.frame(c, 0);
+    const stars = kit.group.children[0] as Layer;
+    expect(stars.material.uniforms.uAge!.value).toBe(3);
+    light.amount = 5;
+    shard.frame(c, 0);
+    expect(kit.group.children).toHaveLength(1);
+    expect(stars.material.uniforms.uAge!.value).toBe(5);
+    hidden.add(u.id);
+    shard.frame(c, 0);
+    expect(kit.group.children).toHaveLength(0);
+  });
+
+  it("pins the wake behind a turning wave and starts a fresh path after a portal", () => {
+    const { c, kit, press } = range("lune");
+    const ebb = new Ebb(kit);
+    press("secondary", true);
+    const shot = c.state.projectiles[0]!;
+    expect(shot.abilityId).toBe("lune.ebb.ex");
+    const fly = (d: number, x: number, z: number, dx: number, dz: number) => {
+      shot.dist = d;
+      ebb.projectile(shot, x, z, dx, dz, c, 0);
+      ebb.frame(c, 0);
+    };
+    fly(2, 2, 0, 1, 0);
+    const wake = kit.group.children[0] as Layer;
+    const path = wake.material.uniforms.uPath!.value as Float32Array;
+    const origin = path.slice(0, 4);
+    fly(3, 2.8, 0.6, 0.8, 0.6);
+    expect(path.slice(0, 4)).toEqual(origin);
+    expect(path.at(-1)).toBeCloseTo(-0.8);
+    fly(3.5, -9, 5, 0, 1);
+    expect(path[0]).toBeCloseTo(-9);
+    expect(path[1]).toBeCloseTo(5);
+    ebb.clear();
+    expect(kit.group.children).toHaveLength(0);
+  });
+
+  it("keeps the Standard's aura off other cover and releases it when the Standard leaves", () => {
+    const { c, kit, u } = range("grakk");
+    const flag = companionOf(c.state, u)!;
+    expect(isStandard(flag)).toBe(true);
+    expect(isStandard(companionOf(c.state, championOfTeam(c.state, 1)))).toBe(false);
+    const standard = new Standard(kit);
+    standard.hold(flag, 1, 2);
+    standard.endFrame();
+    expect(kit.group.children).toHaveLength(1);
+    standard.endFrame();
+    expect(kit.group.children).toHaveLength(0);
+  });
+});
