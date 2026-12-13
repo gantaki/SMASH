@@ -45,6 +45,7 @@ import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, releaseOwned, rgb, tex
 import { setInkAmbient, setInkViewport, setStageTone, setWind } from "./toon.ts";
 import { resetZone, setVoid, voidIsOn } from "./zone.ts";
 import { Hazards } from "./Hazards.ts";
+import { ORB_HOVER, ORB_SPARK, orbBurst } from "./OrbGlow.ts";
 import { ObjectivesView } from "./Objectives.ts";
 import { SpawnZoneView } from "./SpawnZone.ts";
 import { Overlay } from "./Overlay.ts";
@@ -125,8 +126,6 @@ const CAST_GROW: [number, number] = [0.6, 1.3];
 /** Size of a projectile's hit effect where it goes through a target and flies on (`vfx.hit`). */
 const PIERCE_HIT = 0.7;
 const GOLDEN: [RGB, RGB] = [rgb("#fff299"), rgb("#e6800d")];
-/** The orb's sparks (as in World.ts). */
-const ORB_SPARK = ["#9fc4ff", "#4a4adf"] as const;
 /** A shard's colour, by what it gives (as in Objectives.ts). */
 const SHARD_COLOR = { health: 0x2fd46a, energy: 0xffb21f } as const;
 /** A fallen champion's essence: the amber of its ball's halo (ShardOrb.ts). */
@@ -364,7 +363,7 @@ export class GameView {
       return !this.fogOn(s) || !u || u.team === this.viewerTeam || (!veiledFrom(s, this.viewerTeam, u) && pointVisibleTo(s, this.viewerTeam, { x, z }));
     };
     this.hazards = new Hazards(this.particles);
-    this.objectives = new ObjectivesView(viewerTeam);
+    this.objectives = new ObjectivesView(viewerTeam, this.turned, this.reducedMotion);
     this.spawnZone = new SpawnZoneView(viewerTeam, this.particles);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.spawnZone.group, this.fx.group, this.particles.points);
     // Every code effect's shaders compiled in the background now, and kept for the session: a cast must not compile
@@ -2549,20 +2548,21 @@ export class GameView {
           break;
         case "orbSpawn":
           this.cb.message(t("An orb has appeared in the middle"), 1.6);
-          fx.wave(0, 0, 2.2, GOLD, 0.5, true);
           this.sound("orb_spawn", 0, 0);
           break;
         case "orbShove":
-          p.emit(e.x, 1.5, e.z, { n: 14, spd: 2.5, col: rgb(ORB_SPARK[0]), col2: rgb(ORB_SPARK[1]), life: 0.5, size: 0.35, jit: 0.6 });
+          p.emit(e.x, ORB_HOVER, e.z, { n: 14, spd: 2.5, ...ORB_SPARK, life: 0.5, size: [0.14, 0.35], jit: 0.6 });
           this.sound("stone_hit", e.x, e.z, 0.8);
           break;
         case "orbHit":
-          p.emit(e.x, 1, e.z, { n: 26, spd: 4.5, col: rgb(ORB_SPARK[0]), col2: rgb(ORB_SPARK[1]), life: 0.45, size: 0.45, jit: 0.4 });
+          this.world.orbRam();
+          p.emit(e.x, 1, e.z, { n: 26, spd: 4.5, ...ORB_SPARK, life: 0.45, size: [0.18, 0.45], jit: 0.4 });
           this.shakeAt(e.x, e.z, 0.35);
           this.sound("heavy_hit", e.x, e.z);
           break;
         case "orbBreak": {
-          fx.boom(e.x, e.z, 2.2, GOLDEN, GOLD);
+          orbBurst(fx.kit, e.x, e.z, this.reducedMotion);
+          this.shakeAt(e.x, e.z, 0.38);
           this.sound("orb_break", e.x, e.z);
           const u = unit(e.by);
           if (!u) break;

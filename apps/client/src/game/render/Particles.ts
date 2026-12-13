@@ -14,12 +14,16 @@ export interface EmitOptions {
   /** Random upward velocity, as a factor of spd. */
   up?: number;
   life?: number;
-  size?: number;
+  /** Initial size with ±30% jitter, or an explicit [min, max] range. */
+  size?: number | readonly [number, number];
   /** Size at the end of life (default 0). */
   size1?: number;
   grav?: number;
   drag?: number;
-  col: RGB;
+  /** Total turn around the emission point in radians, from +X towards +Z. */
+  swirl?: number;
+  /** A colour picker runs once for each particle, only at emission. */
+  col: RGB | (() => RGB);
   col2?: RGB;
   /** Directional emission: unit vector and how much of the random spread to keep. */
   dx?: number;
@@ -40,6 +44,7 @@ interface Particle {
   s1: number;
   g: number;
   dr: number;
+  swirl: { x: number; z: number; angle: number } | undefined;
   c: RGB;
   c2: RGB;
 }
@@ -88,7 +93,7 @@ export class Particles {
     this.points.renderOrder = 10;
     const blank: RGB = [0, 0, 0];
     for (let i = 0; i < MAX; i++) {
-      this.list.push({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 0, s1: 0, g: 0, dr: 0, c: blank, c2: blank });
+      this.list.push({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 0, s1: 0, g: 0, dr: 0, swirl: undefined, c: blank, c2: blank });
     }
   }
 
@@ -104,6 +109,10 @@ export class Particles {
 
   emit(x: number, y: number, z: number, o: EmitOptions): void {
     const n = o.n ?? 1;
+    const size = o.size ?? 0.4;
+    const min = typeof size === "number" ? size * 0.7 : size[0];
+    const span = typeof size === "number" ? size * 0.6 : size[1] - min;
+    const swirl = o.swirl ? { x, z, angle: o.swirl } : undefined;
     for (let i = 0; i < n; i++) {
       // At capacity keep new hits visible and spread replacements around the pool.
       const index = this.active < MAX ? this.active++ : this.overwrite++ % MAX;
@@ -125,12 +134,13 @@ export class Particles {
       p.vz = vz;
       p.vy = (o.vy ?? 0) + (o.up ?? 0) * s * Math.random();
       p.max = p.life = (o.life ?? 0.5) * (0.6 + Math.random() * 0.7);
-      p.s0 = (o.size ?? 0.4) * (0.7 + Math.random() * 0.6);
+      p.s0 = min + Math.random() * span;
       p.s1 = o.size1 ?? 0;
       p.g = o.grav ?? 0;
       p.dr = o.drag ?? 0;
-      p.c = o.col;
-      p.c2 = o.col2 ?? o.col;
+      p.swirl = swirl;
+      p.c = typeof o.col === "function" ? o.col() : o.col;
+      p.c2 = o.col2 ?? p.c;
     }
   }
 
@@ -159,9 +169,18 @@ export class Particles {
         p.y = 0.03;
         p.vy *= -0.3;
       }
-      pos[i * 3] = p.x;
+      // Rotate only the drawn position. The radius and fall follow the original trajectory.
+      let x = p.x, z = p.z;
+      if (p.swirl) {
+        const angle = p.swirl.angle * (1 - k * k);
+        const c = Math.cos(angle), s = Math.sin(angle);
+        const dx = x - p.swirl.x, dz = z - p.swirl.z;
+        x = p.swirl.x + dx * c - dz * s;
+        z = p.swirl.z + dx * s + dz * c;
+      }
+      pos[i * 3] = x;
       pos[i * 3 + 1] = p.y;
-      pos[i * 3 + 2] = p.z;
+      pos[i * 3 + 2] = z;
       col[i * 3] = p.c[0] + (p.c2[0] - p.c[0]) * t;
       col[i * 3 + 1] = p.c[1] + (p.c2[1] - p.c[1]) * t;
       col[i * 3 + 2] = p.c[2] + (p.c2[2] - p.c[2]) * t;

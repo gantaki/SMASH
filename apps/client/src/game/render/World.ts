@@ -19,7 +19,7 @@ import { buildHedge } from "./Hedge.ts";
 import { buildStake } from "./StakeModel.ts";
 import { barrelCopy, loadBarrel } from "./BarrelModel.ts";
 import { LabView } from "./Lab.ts";
-import { OrbClock } from "./OrbClock.ts";
+import { ORB_HOVER, ORB_SPARK, OrbGlow } from "./OrbGlow.ts";
 import { PressWalls } from "./PressWalls.ts";
 import { waterLevel } from "./Water.ts";
 import { FLOOR_MARK_ORDER, G, ORB_DAIS, TAU, basic, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
@@ -149,13 +149,11 @@ const REBUILD_DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
  * rune rings. Scaled to about its hitbox's diameter, it hovers with its middle at ORB_HOVER. */
 const ORB_MODEL = asset("/props/orb.glb");
 const ORB_SIZE = 1.9;
-const ORB_HOVER = 1.5;
 /** The model's own colours, lit from inside: the crystal and the runes glow, a hit makes the whole of it flare. */
 const ORB_GLOW = 0.12;
-const ORB_FLARE = 6;
+const ORB_FLASH_TIME = 0.12;
+const ORB_FLARE = 0.72;
 const ORB_LIGHT = 0x6a8cff;
-const ORB_SPARK_A = "#9fc4ff";
-const ORB_SPARK_B = "#4a4adf";
 /** How fast the drawn orb catches up with the sim's (1/s); a jump further than ORB_SNAP is a respawn: no glide. */
 const ORB_FOLLOW = 25;
 const ORB_SNAP = 3;
@@ -201,11 +199,11 @@ export class World {
   private readonly scenery: Scenery;
   private readonly court: ThunderCourt | null;
   private readonly orb = new THREE.Group();
+  private readonly orbGlow: OrbGlow;
   /** Lit by `flashOrb`: the model's materials once it has loaded, the placeholder's until then. */
   private orbMats: THREE.MeshToonMaterial[] = [];
   private readonly orbLight = new THREE.PointLight(ORB_LIGHT, 0, 14, 1.6);
   private readonly pedestal = new THREE.Group();
-  private readonly clock = new OrbClock();
   private orbFlash = 0;
   /** Sudden death's void as drawn, and what is not toon that it hides (setVoid). */
   private voidR = Infinity;
@@ -237,7 +235,6 @@ export class World {
     if (this.court) add(this.court.group);
     this.press = PressWalls.of(state);
     if (this.press) add(this.press.group);
-    add(this.clock.mesh);
 
     this.scenery = new Scenery(scene, shape, reducedMotion);
     add(this.scenery.group);
@@ -275,7 +272,8 @@ export class World {
     const orbInk = keep(inkMaterial());
     addInk(placeholder, orbInk, true);
     this.orbMats = [crystal];
-    this.orb.add(placeholder);
+    this.orbGlow = new OrbGlow(reducedMotion);
+    this.orb.add(placeholder, this.orbGlow.mesh);
     this.orb.position.set(0, ORB_HOVER, 0);
     this.orb.visible = false;
     add(this.orb);
@@ -621,8 +619,12 @@ export class World {
     if (v) v.hit = 0.15;
   }
 
+  orbRam(): void {
+    this.orbGlow.ram();
+  }
+
   flashOrb(): void {
-    this.orbFlash = 0.12;
+    this.orbFlash = 1;
   }
 
   /**
@@ -674,7 +676,6 @@ export class World {
     this.press?.update(state, this.particles);
     this.scenery.update(time, state.press, this.economy);
     this.court?.update(state, dt, this.particles, this.economy);
-    this.clock.update(state, time, dt);
     this.drift(dt);
     const standing = new Set(state.obstacles.filter((o) => o.alive).map((o) => o.id));
     for (const f of this.fires) {
@@ -768,24 +769,30 @@ export class World {
       this.obstacles.delete(id);
     }
     const orb = state.orb;
+    const appeared = orb.alive && !this.orb.visible;
     this.orb.visible = orb.alive;
-    this.orbFlash = Math.max(0, this.orbFlash - dt);
+    this.orbFlash = orb.alive ? Math.max(0, this.orbFlash - dt / ORB_FLASH_TIME) : 0;
+    const speed = orb.alive ? Math.hypot(orb.vx, orb.vz) : 0;
+    const flash = THREE.MathUtils.smoothstep(this.orbFlash, 0, 1);
+    this.orbGlow.update(orb, speed, time, dt, flash);
     if (orb.alive) {
       // It slides when shoved; drawn a step behind the sim so a 60 Hz position does not stutter on screen.
       const dx = orb.x - this.orb.position.x;
       const dz = orb.z - this.orb.position.z;
-      const follow = Math.hypot(dx, dz) > ORB_SNAP ? 1 : Math.min(1, dt * ORB_FOLLOW);
+      const follow = appeared || Math.hypot(dx, dz) > ORB_SNAP ? 1 : Math.min(1, dt * ORB_FOLLOW);
       this.orb.position.x += dx * follow;
       this.orb.position.z += dz * follow;
       this.orbLight.position.x = this.orb.position.x;
       this.orbLight.position.z = this.orb.position.z;
-      this.orb.rotation.y += dt * (1.3 + Math.hypot(orb.vx, orb.vz) * 0.8);
+      this.orb.rotation.y += dt * (1.3 + speed * 0.8);
       this.orb.position.y = ORB_HOVER + Math.sin(time * 2) * 0.15;
-      this.orbLight.intensity = 40 + Math.sin(time * 5) * 8;
-      for (const m of this.orbMats) m.emissiveIntensity = ORB_GLOW + this.orbFlash * ORB_FLARE;
+      for (const m of this.orbMats) m.emissiveIntensity = ORB_GLOW + flash * ORB_FLARE;
       if (Math.random() < dt * 10) {
-        this.particles.emit(this.orb.position.x + rand(-0.6, 0.6), rand(0.8, 2.2), this.orb.position.z + rand(-0.6, 0.6), { spd: 0.3, vy: 0.8, col: rgb(ORB_SPARK_A), col2: rgb(ORB_SPARK_B), life: 0.6, size: 0.22 });
+        this.particles.emit(this.orb.position.x + rand(-0.6, 0.6), rand(0.8, 2.2), this.orb.position.z + rand(-0.6, 0.6), { spd: 0.3, vy: 0.8, ...ORB_SPARK, life: 0.6, size: [0.11, 0.22] });
       }
-    } else this.orbLight.intensity = 0;
+    }
+    // Keep the hitbox visible exactly while it is live, softening only the pool of light.
+    const light = orb.alive ? 40 + Math.sin(time * 5) * 8 : 0;
+    this.orbLight.intensity = THREE.MathUtils.damp(this.orbLight.intensity, light, 16, dt);
   }
 }
