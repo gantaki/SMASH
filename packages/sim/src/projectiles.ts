@@ -7,6 +7,7 @@ import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
+import { pinShot, pushPins } from "./stitch.ts";
 import { segmentDistance } from "./math.ts";
 import { gateOf, portalProjectile, rollCrateTo } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
@@ -196,6 +197,10 @@ function burst(ctx: Ctx, p: Projectile, struck: number | null): void {
 
 function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason): void {
   const p = ctx.state.projectiles[index]!;
+  if (reason === "expired" || reason === "blocked") {
+    const owner = unitById(ctx.state, p.owner);
+    if (owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p);
+  }
   ctx.state.projectiles.splice(index, 1);
   ctx.events.push({ t: "projectileEnd", id: p.id, x: p.x, z: p.z, reason, heavy: !!p.visual.heavy, abilityId: p.abilityId, team: p.team });
 }
@@ -232,6 +237,7 @@ export function casterIsThere(owner: Unit, pet: Unit, inter: CompanionInteractio
  * on a free line (fling.ts); otherwise the shot flies on past it (one still being thrown, or swung).
  */
 function canHook(owner: Unit, pet: Unit, inter: CompanionInteraction): boolean {
+  if (inter.kind === "split" && owner.kind === "champion" && petCommand(owner)?.kind === "post") return liesAsCover(pet);
   if (inter.kind !== "fling") return true;
   return pet.kind === "companion" && liesAsCover(pet) && !(owner.kind === "champion" && owner.yank);
 }
@@ -524,6 +530,7 @@ export function updateProjectiles(ctx: Ctx): void {
     // the target, not under her feet.
     if (p.kindle && !p.kindled && !jumped && state.firewalls.some((w) => w.owner === p.credit && crossesFirewall(w, x0, z0, p.x, p.z, p.radius))) kindle(ctx, p);
 
+    if (owner?.kind === "champion" && owner.sewing?.pins.length && !jumped) pushPins(ctx, owner, p, { x: x0, z: z0 });
     // The caster's own companion: split or hook-to-companion.
     if (p.throughCompanion && owner?.kind === "champion" && p.dist > cfg.companionArmDistance) {
       const pet = companionOf(state, owner);
@@ -723,6 +730,7 @@ export function updateProjectiles(ctx: Ctx): void {
       const repeat = p.disc?.spec.repeatDamage;
       if (repeat !== undefined && p.hits.includes(key)) onHit = { damage: repeat };
       const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId } : {}) });
+      if (landed && owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p, pos);
       if (landed && repeat !== undefined && p.salvo >= 0) {
         for (const q of state.projectiles) if (q.salvo === p.salvo && !q.hits.includes(key)) q.hits.push(key);
       }

@@ -95,6 +95,10 @@ function castAt(champion: string, slot: AbilitySlot | null, ex: boolean, thing: 
   orb.vx = orb.vz = 0;
   orb.hp = orb.maxHp = 1e6;
   orb.nextAt = 1e9;
+  // A swap and a recall both need a pin on the ground.
+  if (me.sewing && (slot === "mobility" || slot === "secondary")) {
+    me.sewing.pins.push({ ...aim, id: state.nextId++, left: 4 });
+  }
   before?.(state);
   events.length = 0;
   // A shot drawn by holding its key (ShotCharge) is held to its full draw: only that one shoves.
@@ -126,6 +130,7 @@ describe("whatever shoves a champion shoves the orb and the crates", () => {
 /** Abilities whose data holds damage that cannot be aimed at the orb, and why. */
 const HURT_EXEMPT: Record<string, string> = {
   // A counter or a shield answers a blow (or a shot), and the orb never strikes.
+  "nagi.snare": "ties the attacker",
   "wick.waxSeal": "answers a blow",
   "quill.bristle": "answers a blow",
   "quill.bristle.ex": "answers a blow",

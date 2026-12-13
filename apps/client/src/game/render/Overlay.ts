@@ -154,11 +154,13 @@ export class Overlay {
     bar.again = { el: again, icon: again.querySelector<HTMLElement>(".ic")!, key: again.querySelector<HTMLElement>("kbd") ?? undefined, shown: "" };
     // A drum is counted by everyone: its rounds sit over the health bar, for the enemy as for its owner.
     const mag = magazineOf(u.champion);
-    if (mag) {
+    const primary = getChampion(u.champion).abilities.primary;
+    const count = mag?.rounds ?? (primary?.kind === "projectile" ? primary.needle?.limit : undefined);
+    if (count) {
       const row = document.createElement("div");
       row.className = "ammo";
       // A drum that runs hotter as it empties: the pips of its hardest rounds are marked, so few pips left reads as danger.
-      row.innerHTML = Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("");
+      row.innerHTML = Array.from({ length: count }, (_, i) => `<i${mag && hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("");
       bar.el.insertBefore(row, bar.el.querySelector(".tr"));
       bar.ammo = [...row.querySelectorAll<HTMLElement>("i")];
     }
@@ -338,9 +340,10 @@ export class Overlay {
         bar.energyEl.classList.toggle("full", charged);
         bar.energyEl.classList.toggle("charging", !charged && centerIncome(state, u) > 0);
       }
-      if (bar.ammo && bar.ammoShown !== u.ammo) {
-        bar.ammo.forEach((pip, i) => pip.classList.toggle("on", i < u.ammo));
-        bar.ammoShown = u.ammo;
+      const ammo = u.sewing?.pins.length ?? u.ammo;
+      if (bar.ammo && bar.ammoShown !== ammo) {
+        bar.ammo.forEach((pip, i) => pip.classList.toggle("on", i < ammo));
+        bar.ammoShown = ammo;
       }
       if (bar.cast && bar.castFill) {
         // A basic attack has no cast bar (as in Battlerite): it is read off the champion. Its EX has one.

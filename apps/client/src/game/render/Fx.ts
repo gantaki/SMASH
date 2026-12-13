@@ -1,6 +1,7 @@
 // Everything readable on the ground: wind-up telegraphs, AoE markers, projectiles, shockwaves, scorch marks.
 // Readability rules (docs/GAME_DESIGN.md §3 "Readability rules"): outline = team colour, fill = ability colour, fill progress = time left.
 
+import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { STATUSES, abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
@@ -296,6 +297,7 @@ export class Fx {
   readonly ramen: Ramen;
   private readonly transients: Transient[] = [];
   private readonly projectiles = new Map<number, ProjectileView>();
+  private readonly threads = new Map<number, Threads>();
   private readonly grounds = new Map<number, GroundView>();
   private readonly zones = new Map<number, ZoneView>();
   /** Jaw traps (TrapAbility): the iron jaws on the floor, and the ring that fills while they arm. */
@@ -1241,6 +1243,21 @@ export class Fx {
       }
     });
 
+    seen.clear();
+    for (const u of state.units) {
+      // The fog hides the champion, but ground hazards must keep their warnings (docs/ARENAS.md).
+      if (u.kind !== "champion" || !u.sewing || u.dead) continue;
+      seen.add(u.id);
+      let view = this.threads.get(u.id);
+      if (!view) {
+        view = new Threads(this.teamColor(u.team));
+        this.threads.set(u.id, view);
+        this.group.add(view.group);
+      }
+      view.sync(state, u, this.hidden);
+    }
+    this.prune(this.threads, seen);
+
     // Delayed ground effects.
     seen.clear();
     for (const g of state.grounds) {
@@ -2082,6 +2099,7 @@ export class Fx {
       if (v.chain) this.group.remove(v.chain);
     });
     this.prune(this.grounds, none);
+    this.prune(this.threads, none);
     this.kit.clear();
     for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.maul, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
     this.prune(this.zones, none);

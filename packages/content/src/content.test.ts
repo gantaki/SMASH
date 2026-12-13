@@ -67,7 +67,7 @@ const onHits = (a: Ability): OnHit[] => {
     case "bristle":
       return [a.retaliate.projectile.onHit];
     case "blink":
-      return a.arrival ? [a.arrival.onHit] : [];
+      return [...(a.arrival ? [a.arrival.onHit] : []), ...(a.needleStep ? [a.needleStep.onHit] : [])];
     case "veil":
       return a.ambush ? [a.ambush] : [];
     case "firewall":
@@ -400,6 +400,27 @@ describe("champion content", () => {
             expect(a.fan ?? a.burst ?? a.pierce, a.id).toBeUndefined();
             expect(a.tether.perch, a.id).toBeGreaterThan(0);
             expect(a.tether.stopDistance, a.id).toBeGreaterThanOrEqual(0);
+          }
+          if ((a.kind === "groundAoe" && (a.seam || a.unravel || a.embroidery)) ||
+              (a.kind === "counter" && a.knot) || (a.kind === "blink" && a.needleStep)) {
+            const primary = c.abilities.primary;
+            const pins = primary?.kind === "projectile" ? primary.needle : undefined;
+            expect(pins?.limit, a.id).toBeGreaterThan(0);
+            expect(pins?.duration, a.id).toBeGreaterThan(0);
+            if (a.kind === "groundAoe" && a.unravel) {
+              validStatus(a.unravel.status, a.id);
+              expect(a.unravel.hits, a.id).toBeLessThanOrEqual(pins!.limit);
+              if (a.unravel.extras) expect(a.unravel.extras, a.id).toBe(2);
+              if (a.unravel.returnCompanion) expect(c.companion?.command.kind, a.id).toBe("post");
+            }
+            if (a.kind === "groundAoe" && a.seam) {
+              expect(a.seam.bends, a.id).toBeLessThanOrEqual(pins!.limit);
+              expect(a.onHit.status?.some(s => s.id === "silence" && s.duration < a.seam!.silence), a.id).toBe(true);
+            }
+            if (a.kind === "groundAoe" && a.embroidery) {
+              expect(a.embroidery.count, a.id).toBeLessThanOrEqual(pins!.limit);
+              expect(a.embroidery.maxHits, a.id).toBeLessThanOrEqual(a.embroidery.count);
+            }
           }
           if (a.kind === "leap" && a.recast) {
             // The second leap is the shorter one, and its window closes before the button is ready again.

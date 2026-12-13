@@ -26,6 +26,7 @@ import type { Ctx } from "./context.ts";
 import { inJar } from "./jar.ts";
 import { casterIsThere } from "./projectiles.ts";
 import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
+import { seamPath } from "./stitch.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
 import { essenceUseful, shardUseful } from "./objectives.ts";
 import { arenaOf, arenaShape, wallDistance } from "./floor.ts";
@@ -1218,6 +1219,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // While winding up, keep tracking the target with the right lead for that ability.
   if (b.cast) {
     const a = abilityOf(b, b.cast.slot);
+    if (a?.kind === "groundAoe" && a.embroidery) {
+      // Cross the predicted escape route twice with a bow tie.
+      const to = leadAim(b, ai, D, tgt, castTimeLeft(b) + a.delay);
+      const corner = b.sewing?.draw?.length ?? 0;
+      const offset = a.radius * 3;
+      input.aim = { x: to.x + (corner % 2 ? offset : -offset), z: to.z + (corner === 1 || corner === 2 ? offset : -offset) };
+      return input;
+    }
     if (a?.kind === "dash") {
       // Keep the charge on the enemy as they move, the same length as it was planned.
       const len = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(b.aim.x - b.x, b.aim.z - b.z)));
@@ -1287,6 +1296,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
   input.aim = { x: tgt.x, z: tgt.z };
   if (blind) return outOfSight(ctx, b, input);
+
+  if (b.sewing?.seam && acting && targetIsEnemy) {
+    const { slot, left } = b.sewing.seam;
+    const a = abilityOf(b, slot);
+    if (a?.kind === "groundAoe" && left < a.delay - D.reaction && !abilityBlocked(b, slot, a)) {
+      const line = seamPath(state, b);
+      if (line.some((q, i) => i > 0 && segmentDistance(p, line[i - 1]!, q) <= a.radius + p.radius * rules.areaBodyFactor)) return press(slot, input.aim);
+    }
+  }
 
   // ---------- a mouth (Champion.mouth) ----------
   const held = b.mouth?.content;
@@ -1713,6 +1731,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
 
   for (const slot of OFFENCE_ORDER) {
     const a = kitAbility(b, slot);
+    if (a?.kind === "groundAoe" && a.unravel && (b.sewing?.pins.length ?? 0) < a.unravel.hits) {
+      if (!asleep && targetIsEnemy && d < a.maxRange && exOf(slot) && (controlled || p.hp < a.onHit.damage * a.unravel.hits))
+        return press(slot, leadAim(b, ai, D, tgt, timeToHit(a, d, castScale, speedScale)), true);
+      continue;
+    }
     // A button a status forbids (a drum being reloaded, a silence) is not pressed.
     if (!a || !isReady(b, slot) || abilityBlocked(b, slot, a)) continue;
     const lead = (dist: number) => leadAim(b, ai, D, tgt, timeToHit(a, dist, castScale, speedScale));

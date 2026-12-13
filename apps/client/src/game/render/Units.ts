@@ -1142,6 +1142,53 @@ function buildHaul(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, legs, focus: new THREE.Vector3(0.06, -0.2, 1.6), swingAxis: "y" };
 }
 
+/** Zari's silhouette from above: a black bob, a white forelock and a porcelain mask. */
+function buildZari(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  const ink = M(0x211628), rose = M(0xef124f), porcelain = M(0xfff1d6), gold = M(0xffc43a), ivory = M(0xffefce);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  add(new THREE.CylinderGeometry(0.27, 0.56, 0.62, 12), rose, 0, 0.54, -0.07);
+  add(new THREE.CylinderGeometry(0.56, 0.58, 0.07, 12), gold, 0, 0.23, -0.07);
+  add(G.sphere, ink, 0, 0.89, 0, [0.32, 0.4, 0.25]);
+  add(G.sphere, rose, 0, 1.24, 0, [0.43, 0.33, 0.3]);
+  add(new THREE.CylinderGeometry(0.35, 0.34, 0.07, 12), gold, 0, 1.03, 0);
+  add(G.sphere, ink, 0, 1.73, -0.15, [0.51, 0.55, 0.49]);
+  add(G.sphere, porcelain, 0, 1.68, 0.17, [0.39, 0.4, 0.38]);
+  for (const side of [-1, 1]) {
+    add(G.sphere, ink, side * 0.22, 0.13, 0.06, [0.16, 0.14, 0.23]);
+    add(G.sphere, ivory, side * 0.46, 1.24, 0, [0.27, 0.29, 0.27]);
+    add(G.sphere, ivory, side * 0.4, 1.56, 0.32, [0.075, 0.09, 0.075]);
+    add(G.sphere, ink, side * 0.16, 1.79, 0.5, [0.115, 0.07, 0.05]).rotation.z = side * 0.26;
+    add(G.sphere, gold, side * 0.16, 1.78, 0.535, [0.046, 0.048, 0.025]);
+    add(G.oct, ink, side * 0.39, 1.87, -0.13, [0.32, 0.46, 0.5]).rotation.z = -side * 0.47;
+    add(G.oct, ink, side * 0.28, 2.09, -0.11, [0.43, 0.29, 0.46]).rotation.z = -side * 0.36;
+    add(G.oct, ink, side * 0.35, 1.39, -0.06, [0.24, 0.34, 0.18]).rotation.z = -side * 0.78;
+    for (const angle of [-0.7, 0.7]) {
+      add(G.box, gold, side * 0.105, 1.58, 0.535, [0.026, 0.105, 0.026]).rotation.z = angle;
+    }
+  }
+  add(G.sphere, ivory, 0.19, 2.08, 0.23, [0.13, 0.18, 0.34]).rotation.y = 0.5;
+  add(G.sphere, ivory, 0.33, 1.93, 0.39, [0.1, 0.21, 0.1]).rotation.z = 0.4;
+  // She pinches the thread in one hand and raises a finger to the stitches with the other.
+  limb(body, ivory, V(-0.46, 1.23, 0), V(-0.69, 1.04, 0.24), 0.15, 0.1);
+  limb(body, ink, V(-0.69, 1.04, 0.24), V(-0.72, 1.4, 0.45), 0.11, 0.14);
+  add(G.sphere, gold, -0.72, 1.4, 0.45, [0.095, 0.095, 0.095]);
+  add(G.sphere, porcelain, -0.72, 1.53, 0.48, [0.1, 0.12, 0.09]);
+  limb(body, porcelain, V(-0.75, 1.59, 0.48), V(-0.58, 1.7, 0.51), 0.046, 0.018);
+  limb(body, porcelain, V(-0.67, 1.53, 0.5), V(-0.58, 1.68, 0.51), 0.046, 0.018);
+  const arm = new THREE.Group();
+  arm.position.set(0.43, 1.22, 0.1);
+  body.add(arm);
+  limb(arm, ivory, V(0, 0, 0), V(0.03, -0.24, 0.26), 0.14, 0.1);
+  limb(arm, ink, V(0.03, -0.24, 0.26), V(-0.27, 0.02, 0.51), 0.11, 0.14);
+  add(G.sphere, gold, -0.27, 0.02, 0.51, [0.09, 0.09, 0.09], arm);
+  add(G.sphere, porcelain, -0.36, 0.12, 0.52, [0.12, 0.115, 0.085], arm);
+  limb(arm, porcelain, V(-0.43, 0.15, 0.52), V(-0.43, 0.39, 0.49), 0.04, 0.034);
+  const focus = V(-0.43, 0.48, 0.48);
+  limb(arm, ink, V(-0.43, 0.39, 0.49), focus, 0.035, 0.005);
+  return { arm, focus, swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -1279,7 +1326,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul, nagi: buildZari };
 
 /**
  * How see-through a champion is drawn for this viewer. Veiled: `ghost` for its own side, `shimmer` for an enemy close
@@ -2596,6 +2643,15 @@ export class CompanionView {
       shell.scale.setScalar(0.78);
       body.add(core, this.halo, shell);
       body.position.y = 1.8;
+    } else if (kind === "shuttle") {
+      const { M, add } = builder(body, this.mats);
+      const gold = M(0xffbd22), ivory = M(0xffefce), rose = M(0xec1853);
+      add(new THREE.CylinderGeometry(0.15, 0.045, 1.6, 10), gold, 0, 0.8, 0);
+      const eye = add(new THREE.TorusGeometry(0.24, 0.086, 8, 16), gold, 0, 1.96, 0);
+      eye.scale.y = 1.75;
+      eye.rotation.x = -0.42;
+      add(new THREE.TorusGeometry(0.45, 0.055, 6, 20), ivory, 0, 0.08, 0).rotation.x = Math.PI / 2;
+      add(new THREE.TorusGeometry(0.28, 0.045, 6, 16), rose, 0.25, 1.92, 0).rotation.x = 1.1;
     } else if (kind === "standard") {
       // Grakk's legion Standard (a placeholder): an iron-shod oak pole with a crossbar, the legion's cloth hanging from
       // it in red with a gold border, a gold boss on top. No face: it is a thing. Its ring of guard is drawn round it
@@ -2821,7 +2877,7 @@ export class CompanionView {
     // A companion has no drawing of its own for any status: all it can be under show as motes (a stun and a slow too).
     emitStatusMotes(this.particles, c, pose.x, pose.z, this.flying ? COMPANION_HEAD_FLYING : COMPANION_HEAD, time, dt);
     if (this.kind === "lodestone") return;
-    if (this.kind === "standard") {
+    if (this.kind === "standard" || this.kind === "shuttle") {
       // Flying to where it is planted, it leans along its throw; planted, its ring of guard shows on the floor.
       const standing = c.mode === "cover";
       this.body.rotation.x = standing ? 0 : 0.5;

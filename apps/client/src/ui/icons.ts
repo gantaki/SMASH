@@ -1,6 +1,13 @@
 // Ability and champion icons as inline SVG path markup (24×24 and 48×48 viewBox). Keyed by the ids used in content.
 
 export const ABILITY_ICONS: Record<string, string> = {
+  nagiNeedle: '<path d="M2 22 16 4q5-5 6-1t-2 5ZM18 6l2-2M3 14C0 4 13 12 19 5"/>',
+  nagiBaste: '<path d="M12 22 2 9l2-2 8 15L10 3h4l-2 19L20 7l2 2Z"/>',
+  nagiBackstitch: '<path d="M4 18a8 8 0 0 1 8-12h9m-5-4 5 4-5 4M4 18l6 2"/>',
+  nagiSnare: '<path d="M2 21 9 14M14 9l8-7M4 6q4-6 11 3l5 6q0 9-8 4L4 11q-2-3 0-5ZM5 15 15 5M10 20l10-10"/>',
+  nagiSeam: '<path d="M2 12Q7 5 12 8q5-3 10 4-10 12-20 0Zm0 0h20M7 10l3 5m0-5-3 5m7-5 3 5m0-5-3 5"/>',
+  nagiSpool: '<path d="M5 23 14 5Q21-3 20 7ZM15 10l3-5M1 14q3-6 12-3t10-5"/>',
+  nagiCut: '<path d="M4 4 20 20V4L4 20ZM2 4h4M18 4h4M2 20h4M18 20h4"/>',
   ferroDisc: '<ellipse cx="12" cy="12" rx="10" ry="6" transform="rotate(-32 12 12)"/><circle cx="12" cy="12" r="2"/>',
   polarity: '<ellipse cx="12" cy="7" rx="9" ry="4"/><path d="M3 12Q12 20 21 12M3 17Q12 25 21 17"/>',
   disassemble: '<path d="m11 3 9 9-9 9-5-9zM2 5h5M2 17h4"/>',
@@ -212,6 +219,7 @@ export const ABILITY_ICONS: Record<string, string> = {
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
+  nagi: '<path d="M24 4C9 4 4 16 8 26q4 10 16 18 12-8 16-18C44 16 39 4 24 4ZM12 16l9 9q-8 0-9-9Zm24 0-9 9q8 0 9-9ZM16 30l4 4m0-4-4 4m6-4 4 4m0-4-4 4m6-4 4 4m0-4-4 4"/>',
   ferro: '<path d="M24 4 41 19 24 44 7 19ZM8 18l16 10 16-10"/><circle cx="24" cy="16" r="5"/>',
   // A candle burning on the crown of a wide hat.
   wick:

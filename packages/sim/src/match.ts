@@ -14,6 +14,7 @@ import { seenBy } from "./vision.ts";
 import { updateObstacles } from "./obstacles.ts";
 import { updateEcho } from "./echo.ts";
 import { updateGusts } from "./gust.ts";
+import { updateStitches } from "./stitch.ts";
 import { updateDomes, updateGrounds, updateClouds, updateProjectiles, updateTraps, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
@@ -241,6 +242,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[],
     if (u.dawn) advanceDawn(ctx, u);
   }
   updateProjectiles(ctx);
+  updateStitches(ctx);
   // Before the ground effects: a cloud laid this tick has given its first heal and starts its clock on the next.
   updateClouds(ctx);
   updateGrounds(ctx);

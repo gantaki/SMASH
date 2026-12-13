@@ -94,11 +94,12 @@ export type StatusStacking = "longest" | "strongest" | "most" | "replace";
  * - moveSpeed: how fast it walks (slow, haste).
  * - damageTaken: what every hit takes off it (guard).
  * - damageDealt: what its own direct hits take off others (weaken). What already burns, burns as it did.
+ * - healingDealt: how much health the unit restores, including each tick of regeneration.
  * - displacement: how far a shove, a tug or a drag carries it (adrift), under rules.displacement.cap.
  * - cooldownRate: how fast its cooldowns run down, every one of them (tempo, lento): "more" by 30% takes 1.3 s off a
  *   cooldown every second, "less" by 50% half a second.
  */
-export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt" | "displacement" | "cooldownRate";
+export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt" | "healingDealt" | "displacement" | "cooldownRate";
 
 /**
  * How much a status matters to whoever is looking at the unit. There is one slot for a status over a health bar
@@ -283,8 +284,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * sight or not (packages/sim/src/vision.ts). Its team's other eyes (a companion, an ally) see as ever.
    */
   blind: { category: "debuff", stacking: "replace", amount: "meters", blocks: {}, companions: true, mote: "head", description: "Its own eyes see only a short way. Its team's other eyes see as ever.", label: "blind", color: "#8a93a6", rank: 3 },
-  /** Its direct hits take `amount` (a fraction) less off. Burns, zones and slams it has already caused are not changed. */
-  weaken: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { damageDealt: "less" }, blocks: {}, companions: true, mote: "head", description: "Its direct hits deal less damage.", label: "weak", color: "#a8b56a", rank: 3 },
+  /** Direct damage and healing fall by the same fraction. Burns, zones and slams it has already caused are not changed. */
+  weaken: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { damageDealt: "less", healingDealt: "less" }, blocks: {}, companions: true, mote: "head", description: "Deals less direct damage and restores less health to itself and allies.", label: "weak", color: "#a8b56a", rank: 3 },
   /**
    * When its time runs out: `amount` damage, credited to whoever put it on. Cleansed in time, it does nothing. A
    * heavier one takes over with its own time; a lighter one changes nothing.

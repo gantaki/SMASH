@@ -1,6 +1,7 @@
 import { solara } from "./solara.ts";
 // Every playable champion's text in Russian (ADR 0037): one file a champion, as in packages/content/src/champions.
 import type { ChampionId } from "@smash/content";
+import { nagi } from "./nagi.ts";
 import { ferro } from "./ferro.ts";
 import { borza } from "./borza.ts";
 import { cairn } from "./cairn.ts";
@@ -41,4 +42,5 @@ export const RU_CHAMPIONS: Readonly<Partial<Record<ChampionId, ChampionText>>> =
   haul,
   borza,
   ferro,
+  nagi,
 };
