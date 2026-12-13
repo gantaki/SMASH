@@ -1011,7 +1011,7 @@ describe("Zari against a support", () => {
         s.run(0.8);
       }
       s.press(0, "secondary", solara.x, solara.z);
-      s.run(0.8);
+      s.run(1);
       expect(hasStatus(solara, "weaken")).toBe(true);
       const recipient = self ? solara : ally;
       recipient.hp -= 30;

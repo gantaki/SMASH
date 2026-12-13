@@ -414,6 +414,9 @@ describe("champion content", () => {
             expect(pins?.duration, a.id).toBeGreaterThan(0);
             if (a.kind === "groundAoe" && a.unravel) {
               validStatus(a.unravel.status, a.id);
+              expect(a.unravel.range, a.id).toBeGreaterThan(0);
+              expect(a.unravel.travel, a.id).toBeGreaterThan(0);
+              expect(a.unravel.interval, a.id).toBeGreaterThan(0);
               expect(a.unravel.hits, a.id).toBeLessThanOrEqual(pins!.limit);
               if (a.unravel.extras) expect(a.unravel.extras, a.id).toBe(2);
               if (a.unravel.returnCompanion) expect(c.companion?.command.kind, a.id).toBe("post");
@@ -594,7 +597,13 @@ describe("champion content", () => {
         for (const a of (["secondary", "ultimate"] as const).flatMap((slot) => versions(c.abilities[slot]!))) {
           const cast = a.castTime ?? 0;
           if (a.kind === "projectile") expect(cast + a.range / 2 / a.speed, a.id).toBeGreaterThan(REACTION);
-          if (a.kind === "groundAoe") expect(cast + a.delay, a.id).toBeGreaterThan(REACTION * 2);
+          if (a.kind === "groundAoe") {
+            // Unravel's delay ends at launch. The first needle reaches mid-path halfway through its flight.
+            const travel = a.unravel?.travel ?? 0;
+            expect(cast + a.delay + travel / 2, a.id).toBeGreaterThan(REACTION * 2);
+            // Even standing directly on the pins, a target has time to avoid the weakening hit.
+            if (a.unravel) expect(cast + a.delay + (a.unravel.hits - 1) * a.unravel.interval, a.id).toBeGreaterThan(REACTION * 2);
+          }
           // A fold is walked out of like a delayed circle, and its far side is as deep as a circle is wide.
           if (a.kind === "foldOver") expect(cast + a.delay, a.id).toBeGreaterThan(REACTION * 2);
         }

@@ -10,14 +10,31 @@ import { canReceive, removeStatus, statusOf } from "./status.ts";
 
 type Pin = Vec2 & { id: number; left: number };
 type Window = { slot: AbilitySlot; left: number };
+/** A single leg of a recall. A negative age is time left before the needle launches. */
+export interface NeedleFlight {
+  from: Vec2;
+  to: Vec2;
+  age: number;
+  temporary: boolean;
+  returning: boolean;
+  touched: number[];
+}
+
+interface Recall {
+  slot: AbilitySlot;
+  ex: boolean;
+  flights: NeedleFlight[];
+  hits: Record<number, number>;
+}
+
 export interface Sewing {
   pins: Pin[];
   knot?: Window & { target: number; limit: number };
-  trip?: Window & { from: Vec2; to: Vec2 };
+  trip?: Window & { from: number; to: number };
   seam?: Window & { anchor: Vec2; bends: number[] };
   draw?: Vec2[];
   pattern?: Window & { points: Vec2[] };
-  pull?: Window & { points: Vec2[]; to: Vec2; ordinary: number; returning: boolean };
+  recalls?: Recall[];
 }
 
 const point = (p: Vec2): Vec2 => ({ x: p.x, z: p.z });
@@ -31,7 +48,9 @@ function plant(ctx: Ctx, u: ChampionUnit, p: Vec2) {
   if (!u.sewing || a?.kind !== "projectile" || !a.needle || u.dead) return;
   const pins = u.sewing.pins;
   if (pins.length >= a.needle.limit) pins.shift();
-  pins.push({ ...point(p), id: ctx.state.nextId++, left: a.needle.duration });
+  const pin = { ...point(p), id: ctx.state.nextId++, left: a.needle.duration };
+  pins.push(pin);
+  return pin;
 }
 
 // Walk in steps smaller than the needle so a push cannot skip over a wall.
@@ -66,23 +85,45 @@ export function pushPins(ctx: Ctx, u: ChampionUnit, p: Projectile, from: Vec2) {
   }
 }
 
-export function stepTarget(state: MatchState, u: ChampionUnit, spec: NonNullable<BlinkAbility["needleStep"]>) {
+export function stepTarget(state: MatchState, u: ChampionUnit, a: BlinkAbility) {
+  const spec = a.needleStep!;
   const pet = spec.viaCompanion ? post(state, u) : undefined;
   const candidates = [...(u.sewing?.pins ?? []), ...(pet ? [pet] : [])];
-  const pick = candidates.filter(p => distance(u, p) <= spec.range && distance(u.aim, p) <= spec.snap)
+  const pick = candidates.filter(p => distance(u, p) <= a.maxRange && distance(u.aim, p) <= spec.snap)
     .sort((a, b) => distance(u.aim, a) - distance(u.aim, b))[0];
   if (!pick) return;
   const dest = pick === pet ? add(pet, scale(normalize(sub(u, pet)), u.radius + pet.radius)) : pick;
-  const p = placeCircle(state, dest, u.radius, undefined, q => distance(u, q) <= spec.range + 1e-4);
+  const p = placeCircle(state, dest, u.radius, undefined, q => distance(u, q) <= a.maxRange + 1e-4);
   if (p) return { ...point(p), folded: false, pin: pick === pet ? undefined : pick.id };
 }
 
-export function swapPin(u: ChampionUnit, to: Vec2, id: number, slot: AbilitySlot, duration: number) {
+/** Both ends count toward the normal pin cap. Refresh the destination first so an old pin
+ * cannot be evicted by the new takeoff pin. A plain blink never arms a trip thread. */
+export function pinBlink(ctx: Ctx, u: ChampionUnit, to: Vec2 & { pin?: number }, slot: AbilitySlot, duration: number) {
   const s = u.sewing;
-  const pin = s?.pins.find(p => p.id === id);
-  if (!s || !pin) return;
-  Object.assign(pin, point(u));
-  s.trip = { slot, left: duration, from: point(u), to: point(to) };
+  const primary = kitAbility(u, "primary");
+  if (!s || primary?.kind !== "projectile" || !primary.needle || distance(u, to) < 1e-4) return;
+  const spec = primary.needle;
+  const endpoint = (p: Vec2, id?: number) => {
+    const index = s.pins.findIndex(q => id !== undefined ? q.id === id : distance(p, q) < 1e-4);
+    if (index < 0) return plant(ctx, u, p);
+    const pin = s.pins.splice(index, 1)[0]!;
+    pin.left = spec.duration;
+    s.pins.push(pin);
+    return pin;
+  };
+  const dest = endpoint(to, to.pin);
+  const start = endpoint(u);
+  if (to.pin !== undefined && start && dest && start.id !== dest.id)
+    s.trip = { slot, left: duration, from: start.id, to: dest.id };
+}
+
+export function tripPath(s: Sewing) {
+  const trip = s.trip;
+  if (!trip) return;
+  const from = s.pins.find(p => p.id === trip.from);
+  const to = s.pins.find(p => p.id === trip.to);
+  if (from && to) return { from, to };
 }
 
 type Line = [Vec2, Vec2];
@@ -137,10 +178,10 @@ function closestPoint(p: Vec2, hits: Line[]) {
   return best;
 }
 
-// Resolve simultaneous crossings once per body. Only the outgoing pull can apply weaken.
-function strike(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, lines: Line[], returning = false) {
-  const max = a.embroidery?.maxHits ?? (a.unravel ? lines.length : 1);
-  const damage = returning ? a.unravel!.returnCompanion!.damage : a.onHit.damage;
+// A seam and a closed pattern resolve their simultaneous crossings once per body.
+function strike(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, lines: Line[]) {
+  const max = a.embroidery?.maxHits ?? 1;
+  const damage = a.onHit.damage;
   for (const t of hittables(ctx, u.team)) {
     const p = targetPos(ctx, t);
     const hits = lines.filter(([x, y]) => segmentDistance(p, x, y) <= a.radius + p.radius * rules.areaBodyFactor);
@@ -148,7 +189,6 @@ function strike(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, lines: Line[], r
     let origin = hits[0]![0];
     const hit: OnHit = { ...a.onHit, damage: damage * Math.min(max, hits.length) };
     if (a.embroidery) origin = closestPoint(p, hits);
-    if (!returning && a.unravel && hits.length >= a.unravel.hits) hit.status = [a.unravel.status];
     const spend = a.seam && t !== "orb" && statusOf(t, "weaken") && canReceive(t, "silence");
     if (a.seam && spend) {
       origin = lines[0]![0];
@@ -192,7 +232,12 @@ export function startThreads(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, slo
         points.push(reach(ctx.state, to, aim, a.unravel.distance));
       }
     }
-    s.pull = { ...window, points, ordinary, to, returning: false };
+    const spec = a.unravel;
+    const flights = points.map((from, i): NeedleFlight => ({
+      from, to: reach(ctx.state, from, to, spec.range),
+      age: -a.delay - i * spec.interval, temporary: i >= ordinary, returning: false, touched: [],
+    }));
+    (s.recalls ??= []).push({ slot, ex: u.ex.includes(slot), flights, hits: {} });
   } else if (a.seam) {
     s.seam = { ...window, anchor: to, bends: [] };
     catchPins(ctx.state, u, a);
@@ -205,13 +250,61 @@ export function startThreads(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, slo
   return true;
 }
 
+/** Same position for the simulation and the client. The travel time stays constant so
+ * the spacing between launches is also the spacing at the cursor. */
+export function needlePosition(f: NeedleFlight, travel: number, age = f.age): Vec2 {
+  return add(f.from, scale(sub(f.to, f.from), clamp(age / travel, 0, 1)));
+}
+
+// Sweep just the distance travelled this tick. A body can be hit once per needle per leg.
+// Counting landed hits per cast also prevents a third hit reapplying WEAK after E spends it.
+function advanceNeedle(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, recall: Recall, f: NeedleFlight): boolean {
+  const spec = a.unravel!;
+  const back = spec.returnCompanion;
+  if (f.returning && (!back || !post(ctx.state, u))) return false;
+  const prev = f.age;
+  f.age += ctx.dt;
+  if (f.age < -1e-8) return true;
+  const from = needlePosition(f, spec.travel, prev);
+  const to = needlePosition(f, spec.travel);
+  const damage = f.returning ? back!.damage : a.onHit.damage;
+  for (const t of hittables(ctx, u.team)) {
+    const id = t === "orb" ? -1 : t.id;
+    if (f.touched.includes(id)) continue;
+    const p = targetPos(ctx, t);
+    if (segmentDistance(p, from, to) > a.radius + p.radius * rules.areaBodyFactor) continue;
+    const hits = (recall.hits[id] ?? 0) + 1;
+    const hit = !f.returning && hits === spec.hits ? { damage, status: [spec.status] } : { damage };
+    if (!applyOnHit(ctx, t, hit, u, f.from.x, f.from.z, { ground: true, ability: a.id })) continue;
+    f.touched.push(id);
+    if (!f.returning) recall.hits[id] = hits;
+  }
+  for (const o of ctx.state.obstacles) {
+    if (!o.alive || f.touched.includes(o.id) || !segmentHitsObstacle(o, from, to, a.radius)) continue;
+    f.touched.push(o.id);
+    damageObstacle(ctx, o, damage, { by: u, x: from.x, z: from.z });
+  }
+  if (f.age < spec.travel - 1e-8) return true;
+  if (f.returning) {
+    plant(ctx, u, f.to);
+    return false;
+  }
+  if (!back || f.temporary || !post(ctx.state, u)) return false;
+  // Retrace only this pin's actual (possibly clipped) route.
+  [f.from, f.to] = [f.to, f.from];
+  f.returning = true;
+  f.age = -back.delay;
+  f.touched = [];
+  return true;
+}
+
 export function updateStitches(ctx: Ctx) {
   const { state, dt } = ctx;
   for (const u of state.units) {
     if (u.kind !== "champion" || !u.sewing) continue;
     const s = u.sewing;
     if (u.dead) {
-      if (s.pins.length || s.knot || s.trip || s.seam || s.pattern || s.pull || s.draw) u.sewing = { pins: [] };
+      if (s.pins.length || s.knot || s.trip || s.seam || s.pattern || s.recalls || s.draw) u.sewing = { pins: [] };
       continue;
     }
     for (let i = s.pins.length - 1; i >= 0; i--) if ((s.pins[i]!.left -= dt) <= 0) s.pins.splice(i, 1);
@@ -223,7 +316,7 @@ export function updateStitches(ctx: Ctx) {
       while (pts.length < count - 1 && c.total - c.time + 1e-8 >= c.total * (pts.length + 1) / count)
         pts.push(reach(state, u, u.aim, cast.maxRange));
     } else delete s.draw;
-    const { knot, trip, seam, pattern, pull } = s;
+    const { knot, trip, seam, pattern, recalls } = s;
     if (knot) {
       const t = unitById(state, knot.target);
       const a = abilityOf(u, knot.slot);
@@ -235,30 +328,28 @@ export function updateStitches(ctx: Ctx) {
     }
     if (trip) {
       const a = abilityOf(u, trip.slot);
-      if ((trip.left -= dt) <= 0 || a?.kind !== "blink" || !a.needleStep) delete s.trip;
+      const line = tripPath(s);
+      if ((trip.left -= dt) <= 0 || a?.kind !== "blink" || !a.needleStep || !line ||
+          distance(line.from, line.to) > a.needleStep.range + 1e-6) delete s.trip;
       else for (const t of hittables(ctx, u.team)) {
         const p = targetPos(ctx, t);
-        if (segmentDistance(p, trip.from, trip.to) > a.needleStep.radius + p.radius * rules.areaBodyFactor) continue;
-        if (applyOnHit(ctx, t, a.needleStep.onHit, u, trip.from.x, trip.from.z, { ground: true, ability: a.id })) {
+        if (segmentDistance(p, line.from, line.to) > a.needleStep.radius + p.radius * rules.areaBodyFactor) continue;
+        if (applyOnHit(ctx, t, a.needleStep.onHit, u, line.from.x, line.from.z, { ground: true, ability: a.id })) {
           delete s.trip;
           break;
         }
       }
     }
-    if (pull) {
-      const a = abilityOf(u, pull.slot);
-      if (a?.kind !== "groundAoe" || !a.unravel || (pull.returning && !post(state, u))) delete s.pull;
-      else if ((pull.left -= dt) <= 1e-8) {
-        strike(ctx, u, a, pull.points.map(p => pull.returning ? [pull.to, p] : [p, pull.to]), pull.returning);
-        if (!pull.returning && pull.ordinary && a.unravel.returnCompanion && post(state, u)) {
-          pull.points.length = pull.ordinary;
-          pull.returning = true;
-          pull.left = a.unravel.returnCompanion.delay;
-        } else {
-          if (pull.returning) for (const p of pull.points) plant(ctx, u, p);
-          delete s.pull;
+    if (recalls) {
+      for (let i = recalls.length - 1; i >= 0; i--) {
+        const recall = recalls[i]!;
+        const a = kitAbility(u, recall.slot, recall.ex);
+        if (a?.kind === "groundAoe" && a.unravel) {
+          recall.flights = recall.flights.filter(f => advanceNeedle(ctx, u, a, recall, f));
         }
+        if (!recall.flights.length || a?.kind !== "groundAoe" || !a.unravel) recalls.splice(i, 1);
       }
+      if (!recalls.length) delete s.recalls;
     }
     if (seam) {
       const a = abilityOf(u, seam.slot);

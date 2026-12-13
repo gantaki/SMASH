@@ -1,16 +1,19 @@
 // Ground strips share the sim's endpoints and width. The bright stroke fills as the warning runs out.
 import * as THREE from "three";
-import { abilityOf, reach, seamPath, type ChampionUnit, type MatchState } from "@smash/sim";
+import { abilityOf, kitAbility, needlePosition, reach, seamPath, tripPath, type ChampionUnit, type MatchState, type NeedleFlight } from "@smash/sim";
 import { G, basic } from "./gfx.ts";
 
 type Point = { x: number; z: number };
 const GOLD = 0xffd464;
 const ROSE = 0xff286c;
+const UP = new THREE.Vector3(0, 1, 0);
+const ease = (x: number) => x * x * (3 - 2 * x);
 
 export class Threads {
   readonly group = new THREE.Group();
   private readonly marks: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private used = 0;
+  private readonly axis = new THREE.Vector3();
 
   constructor(private team: number) {}
 
@@ -26,7 +29,7 @@ export class Threads {
     m.material.color.set(color);
     m.material.opacity = alpha;
     m.position.set(at.x, y, at.z);
-    m.rotation.y = 0;
+    m.rotation.set(0, 0, 0);
     return m;
   }
 
@@ -55,6 +58,43 @@ export class Threads {
     strip(0.16, len * Math.min(1, Math.max(0, progress)), color, 0.85, 0.02);
   }
 
+  /** The needle rises point down, tips into the flight and dives back into its socket
+   * on the return. The thin floor line is the remaining danger, the streak is in the air. */
+  private flight(f: NeedleFlight, width: number, warning: number, travel: number) {
+    const color = f.returning ? ROSE : GOLD;
+    const p = needlePosition(f, travel);
+    const progress = Math.max(0, Math.min(1, f.age / travel));
+    const windup = Math.max(0, Math.min(1, 1 + f.age / warning));
+    const dx = f.to.x - f.from.x, dz = f.to.z - f.from.z;
+    const length = Math.hypot(dx, dz);
+    // Shuttle reverses the path at impact. Keep the incoming heading while the
+    // needle dips point-first into the ground, then pull it up for the next leg.
+    const landing = f.returning ? 1 - ease(Math.min(1, windup / 0.3)) : 0;
+    const rise = f.returning ? Math.max(0, (windup - 0.3) / 0.7) : windup;
+    const lift = landing + ease(rise);
+    const dive = f.returning ? ease(Math.max(0, (progress - 0.6) / 0.4)) : 0;
+    const y = 0.47 + lift * (1 - dive) * 1.15 + 0.24 * Math.sin(Math.PI * progress);
+    const tilt = length < 0.001 ? 0 : (ease(Math.max(0, (rise - 0.3) / 0.7)) - landing) * (1 - dive) * Math.PI / 2;
+    const lean = Math.sin(tilt) / (length || 1);
+    this.axis.set(dx * lean, -Math.cos(tilt), dz * lean);
+    this.thread(p, f.to, width, windup, color);
+    this.mark(G.ring, color, 0.9, f.to, 0.095).scale.setScalar(width / 2);
+    if (f.age < 0) {
+      this.mark(G.ring, this.team, 1 - windup * 0.6, f.from, 0.09).scale.setScalar(0.42 + 0.22 * lift);
+    } else if (length > 0.001) {
+      const trail = this.mark(G.line, color, 0.8, p, y);
+      trail.rotation.y = Math.atan2(-dx, -dz);
+      trail.scale.set(0.11, 1, Math.min(length * progress, 1.9));
+    }
+    const shaft = this.mark(G.oct, 0xfff5cd, 1, p, y);
+    shaft.quaternion.setFromUnitVectors(UP, this.axis);
+    shaft.scale.set(0.095, 0.57, 0.095);
+    const eye = this.mark(G.oct, color, 1, p, y);
+    eye.position.addScaledVector(this.axis, -0.49);
+    eye.quaternion.copy(shaft.quaternion);
+    eye.scale.set(0.17, 0.215, 0.17);
+  }
+
   sync(state: MatchState, u: ChampionUnit, hidden: ReadonlySet<number>) {
     this.used = 0;
     const s = u.sewing!;
@@ -68,18 +108,15 @@ export class Threads {
     }
     if (s.trip) {
       const a = abilityOf(u, s.trip.slot);
-      if (a?.kind === "blink" && a.needleStep) this.thread(s.trip.from, s.trip.to, a.needleStep.radius * 2, s.trip.left / a.needleStep.duration, ROSE);
+      const line = tripPath(s);
+      if (line && a?.kind === "blink" && a.needleStep) this.thread(line.from, line.to, a.needleStep.radius * 2, s.trip.left / a.needleStep.duration, ROSE);
     }
-    if (s.pull) {
-      const { slot, left, points, to, returning } = s.pull;
-      const a = abilityOf(u, slot);
-      if (a?.kind === "groundAoe") {
-        const delay = returning ? a.unravel!.returnCompanion!.delay : a.delay;
-        for (const p of points) {
-          this.pin(p, 1, true);
-          this.thread(returning ? to : p, returning ? p : to, 2 * a.radius, 1 - left / delay, returning ? ROSE : GOLD);
-        }
-        this.mark(G.ring, GOLD, 1, to, 0.08).scale.setScalar(a.radius);
+    if (s.recalls) for (const recall of s.recalls) {
+      const a = kitAbility(u, recall.slot, recall.ex);
+      if (a?.kind !== "groundAoe" || !a.unravel) continue;
+      for (const f of recall.flights) {
+        const warning = f.returning ? a.unravel.returnCompanion!.delay : a.delay;
+        this.flight(f, a.radius * 2, warning, a.unravel.travel);
       }
     }
     if (s.seam) {

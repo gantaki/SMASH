@@ -1,7 +1,7 @@
 // Ability pipeline: tryCast → (wind-up) → fire → behaviour for the ability's kind.
 // To add a mechanic: add a kind to packages/content/src/types.ts and one entry to `behaviors` below.
 
-import { closeSeam, startThreads, stepTarget, swapPin } from "./stitch.ts";
+import { closeSeam, startThreads, stepTarget, pinBlink } from "./stitch.ts";
 import {
   ABILITY_SLOTS,
   COOLDOWN_SLOTS,
@@ -131,7 +131,7 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
  */
 export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"blink">): { x: number; z: number; folded: boolean; pin?: number } {
   if (a.needleStep) {
-    const target = stepTarget(state, u, a.needleStep);
+    const target = stepTarget(state, u, a);
     if (target) return target;
   }
   const pet = a.toCompanion ? companionOf(state, u) : undefined;
@@ -728,7 +728,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   blink(ctx, u, a, slot) {
     const p = blinkTarget(ctx.state, u, a);
-    if (a.needleStep && p.pin !== undefined) swapPin(u, p, p.pin, slot, a.needleStep.duration);
+    if (a.needleStep) pinBlink(ctx, u, p, slot, a.needleStep.duration);
     if (a.departure) blinkPuff(ctx, u, a, a.departure);
     ctx.events.push({ t: "blink", abilityId: a.id, unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
     u.x = p.x;
