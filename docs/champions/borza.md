@@ -3,7 +3,7 @@
 > id `borza` · data [`packages/content/src/champions/borza.ts`](../../packages/content/src/champions/borza.ts), the
 > Hound in [`packages/content/src/companions.ts`](../../packages/content/src/companions.ts) · tests
 > `packages/sim/src/borza.test.ts`, `packages/sim/src/scenario.test.ts` (the pounce's run-up) · status: first draft,
-> portrait and tile, line icons, no model of her own, not playtested
+> portrait and tile, line icons, her model and clips, the crossbow in her hand, not playtested
 
 A huntress who runs a hunt rather than a fight: whatever she lands marks the quarry, the Hound drives it, the jaw trap
 holds it and the full draw of her crossbow slams it into a wall. Split off Grakk, who kept the shield, the axe and the
@@ -63,12 +63,37 @@ blackened silver, antler-ivory and bone. The Hound is `assets/characters/hound.g
 hound of `maul` is a copy of it at the bearer's side, biting (`Fx.ts`). In the fight: a jaw trap on the floor (`Fx.ts`)
 and the `prey` ring at the feet (`render/statusLooks.ts`).
 
+Model: `assets/characters/borza.glb`, made in Tripo from the owner's model (`art-source/characters/borza/tripo/`),
+rigged by `tools/blender/tripo_rig.py` (13 k triangles, and 1.8 k her crossbow's): the second fox tail of the cap, down her back, cut (the one over
+her left shoulder stays, as in the portrait) and its orange painted off the collar; the iron traps and the quiver at
+her belt ride the hips whole, with a share on the thigh beside them, and the horn rides her chest. Her crossbow, made
+in Tripo on its own (`crossbow_tripo.glb`), rides a bone of its own (`Crossbow`) in her right fist, held overhand at
+the wrist of the stock behind the trigger, its front out of the pinky side, so the forearm lies along it and the wrist
+stays straight (the elbow and the wrist share what twist is left, under 20 degrees in the aim), 0.8 m long; its colour
+map is a strip under the body's, so the model keeps one material.
+Walk and run from Senba's build, the crossbow kept on her shoulder in them; every other clip keyed by
+`tools/blender/key_clips.py`, each pose laying the crossbow where it points:
+
+- **idle**: the portrait's stance, the left hand on her hip and the right fist before her right shoulder, where the
+  crossbow rests;
+- **shot** (Bolt): swung off the shoulder, out to her right (never before her face), into the aim at chest height, the
+  left hand on top of the fore-end, a kick as it looses;
+- **draw** and **loose** (the Windlass, and the Net Bolt): the aim set low, the right elbow drawn back on the crank,
+  held while she draws; the loose kicks her back;
+- **bound**: the spring, the knees tucked in the air, the crossbow held up ahead, a crouch to land;
+- **chase** (Give Chase): a runner's start, the left arm flung ahead;
+- **snare**: the trap lobbed underhand from the left hand;
+- **sic** (the Hound and its whistle): the left hand drawn to the right shoulder and flung out along the aim;
+- **call** (Run to Ground): the left arm raised high and swept down at the circle.
+
+The fox tail over her left shoulder is why the left arm reaches ahead from below, the elbow down.
+
 Her code effects live in `render/vfx/borza/`. The limbs and string close as she draws. A full Windlass carries an
 ivory diamond through each target, and Barbed Bolt trails two red barbs. The Hound and Borza sprout swept tufts
 during Give Chase. Bound throws a cluster of caltrops that settle inside the slow zone. The trap opens while it
 arms and snaps only when sprung. Run to Ground stamps a paw inside the closing marker and lifts sparks at the burst.
 
-Her model, ability icons, sounds and voice are still owed.
+Owed: her ability icons (line icons for now), her own sounds (she borrows others') and her voice.
 
 ## Open
 
@@ -80,3 +105,11 @@ Her model, ability icons, sounds and voice are still owed.
 - The fear runs from her, not from the Hound (a fear is its champion's): sent from behind the target, the Hound drives
   it away from her.
 - Whether 15% is felt, and whether `prey` from three sources at once is too easy to keep up.
+- **The right wrist still looks broken when she holds the crossbow** (the owner's verdict, after the fix below),
+  left as it is for now. Measured on the built clips the wrist is straight (the hand in line with the forearm, under
+  20 degrees of twist in the aim, near 0 on the shoulder), so what is wrong is not the angle between the hand and
+  forearm bones; still to look at: how the skin is weighted between `RightForeArm` and `RightHand` (a joint that bends
+  little may still pinch or stretch), where the hand bone's head sits against the mesh's wrist, the fist's fingers on
+  the stock (the curl), and whether the overhand grip itself reads as a crossbow held. The underhand grip before it
+  asked about 145 degrees of forearm twist of a rig with no twist bones; overhand, the front out of the pinky side,
+  asks under 20.

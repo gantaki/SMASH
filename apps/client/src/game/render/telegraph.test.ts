@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { gulp, playableChampions, pyra } from "@smash/content";
+import { gulp, playableChampions, pyra, rules } from "@smash/content";
 import { G } from "./gfx.ts";
-import { LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, isBasicAttack, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
+import { LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, isBasicAttack, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 describe("telegraphs", () => {
   it("draw no basic attack, and draw every other button, its EX and what a full mouth spits", () => {
@@ -104,5 +104,16 @@ describe("telegraphs", () => {
     expect(lingerLook(0).edge).toBe(0);
     // Its edge is thinner than a wind-up's.
     expect(LINGER.edge).toBeLessThan(TELEGRAPH.edge);
+  });
+
+  it("draw a hold as full from one tick short of it, the last share the sim lets anyone see", () => {
+    const time = 0.9;
+    const tick = 1 / rules.tickRate;
+    // The share on the last tick a hold is still wound up: the next one fills it and lets it go.
+    const last = Math.round(time / tick - 1) * tick / time;
+    expect(holdFull(last, time)).toBe(true);
+    expect(holdFull(1, time)).toBe(true);
+    expect(holdFull(last - tick / time, time)).toBe(false);
+    expect(holdFull(0, time)).toBe(false);
   });
 });

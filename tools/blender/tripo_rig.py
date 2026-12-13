@@ -42,6 +42,64 @@ from mathutils import Matrix, Vector
 from mathutils.geometry import intersect_point_line
 
 CONFIGS = {
+    "borza": {
+        # The fox-fur cap stands 0.15 over her head.
+        "height": 2.35,
+        "texture": 1024,
+        # Tripo's 33 k, collapsed to the budget; the face (the soot stripe, the eyes) spared.
+        "tris": 13000,
+        "keep_face": {"ahead": 0.11, "factor": 0.7},
+        # The cap has two fox tails: one over her left shoulder to the chest (the portrait's) and one down her back,
+        # from under the cap's right side. The one down the back is a piece of its own, wholly behind the Head joint:
+        # it goes (the owner's call), and the cap reads as the portrait's.
+        "cut_pieces": [{"near": "Head", "radius": 0.4, "above": 0.1, "behind": 0.05}],
+        # The tail lay on the back of the fur collar, and Tripo painted the fox's orange there: painted cream again.
+        "repaint": [{"name": "collar", "lo": (-0.26, -0.32, -0.26), "hi": (0.0, -0.06, 0.0), "off": 0.07, "sat": 0.36, "hue": 25}],
+        # Tripo hung the iron traps and the quiver at her belt on the thighs, and the horn on her chest partly on the
+        # arms: each rides its bones whole (x across, ahead, up from the Hips joint), the traps and the quiver with a
+        # share on the thigh beside them, so they swing a little with the stride without bending. The quiver's box
+        # reaches out to the bolts' fletchings, which stick out 0.44 m to her right, beside the forearm.
+        "rigid": [
+            {"name": "quiver", "lo": (-0.46, -0.32, -0.34), "hi": (-0.10, 0.17, 0.15), "bones": {"Hips": 0.75, "RightUpLeg": 0.25}},
+            {"name": "front trap", "lo": (0.06, 0.06, -0.34), "hi": (0.40, 0.34, 0.01), "bones": {"Hips": 0.7, "LeftUpLeg": 0.3}},
+            {"name": "back trap", "lo": (0.0, -0.33, -0.30), "hi": (0.33, -0.12, 0.05), "bones": {"Hips": 0.75, "LeftUpLeg": 0.25}},
+            {"name": "horn", "lo": (-0.25, 0.15, 0.16), "hi": (0.31, 0.37, 0.47), "bones": {"Spine1": 1.0}},
+        ],
+        # Her crossbow (art-source/characters/borza/tripo/crossbow_tripo.glb, made on its own), decimated to a prop's
+        # budget and laid in her right fist by the knuckles, held at the wrist of the stock just behind the trigger,
+        # overhand (the back of the hand on top), the stock's front out of the pinky side of the fist, tipped 60
+        # degrees off square: held level ahead, the forearm runs in line with the stock from the elbow at her side,
+        # so the wrist stays straight; held up on her shoulder, likewise. Underhand (the stock on the palm) it asked
+        # some 145 degrees of the forearm's twist, which this rig has no bone to take: the wrist looked broken. On a
+        # bone of its own (its z the crossbow's top); its colour map in a strip under the body's.
+        "props": [
+            {
+                "src": "crossbow_tripo.glb",
+                "bone": "Crossbow",
+                "parent": "RightHand",
+                "tris": 1800,
+                "place": {"length": 0.8, "grip": (0.0, -0.31, 0.115), "tilt": -60, "top": "back", "palm": 0.03, "back": 0.0},
+                "atlas": 256,
+            }
+        ],
+        "limbs": {
+            # Tripo hung the shaggy fur collar on the clavicles and the upper arms, down to the middle of the chest
+            # and the shoulder blades: the clavicle keeps only the shoulder, the collar goes to the chest.
+            "clavicle": (0.07, 0.11),
+            # The sleeve is 0.08-0.12 from the arm's line; the cream cuffs at the elbow and the leather bracers stand
+            # out to 0.11.
+            "upper_arm": (0.10, 0.14),
+            "forearm": (0.11, 0.15),
+            "hand": (0.12, 0.16),
+            # The coat's skirt hangs to above the knee, 0.12-0.30 from the thigh's line, slit in front and at the
+            # sides: it keeps part of the thigh, less the further out, as Jana's cape does, so a stride carries it.
+            "thigh": (0.13, 0.34),
+            "shin": (0.09, 0.13),
+            "foot": (0.09, 0.13),
+        },
+        # The cap rides the head, its brim behind included; the fur collar behind the neck does not.
+        "head": {"up": 0.13, "ahead": -0.02, "radii": (0.21, 0.21, 0.22), "blend": 0.05},
+    },
     "quill": {
         "height": 2.3,
         "texture": 1024,
@@ -362,6 +420,10 @@ if cfg.get("cut_pieces"):
         vs = {v.co.copy().freeze() for i in piece for v in bm.faces[i].verts}
         for c in cfg["cut_pieces"]:
             j = J[c["near"]]
+            # `behind` (optional): the whole piece behind the joint by more than this (Borza's second fox tail, down
+            # her back, beside the one over her shoulder).
+            if "behind" in c and min(v.y for v in vs) < j.y + c["behind"]:
+                continue
             if all(math.hypot(v.x - j.x, v.y - j.y) < c["radius"] for v in vs) and max(v.z for v in vs) > j.z + c["above"]:
                 cut_faces.update(piece)
                 lo_b = Vector([min(v[i] for v in vs) for i in range(3)])
@@ -653,6 +715,50 @@ if cfg.get("tris") and not cfg.get("collapse_first"):
     groups = {g.index: g.name[len(PRE) :] for g in body.vertex_groups}
     by_name = {g.name[len(PRE) :]: g for g in body.vertex_groups}
 
+# ---------- rigid pieces ----------
+# `rigid`: whole connected pieces of the mesh that lie inside a box (x across, ahead, up: metres from the Hips joint,
+# `lo` and `hi` corners) ride these bones with the same weights at every vertex, so they keep their shape: an iron trap
+# or a quiver hung at the belt, which the thigh's capsule bent and dragged along with the leg. A share on a thigh lets
+# it swing a little with the stride without bending.
+
+if cfg.get("rigid"):
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.verts.ensure_lookup_table()
+    seen = set()
+    pieces = []
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        stack, piece = [v], []
+        seen.add(v.index)
+        while stack:
+            x = stack.pop()
+            piece.append(x.index)
+            for e in x.link_edges:
+                o = e.other_vert(x)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+        pieces.append(piece)
+    bm.free()
+    for rp in cfg["rigid"]:
+        lo_r, hi_r = (J["Hips"] + Vector((c[0], -c[1], c[2])) for c in (rp["lo"], rp["hi"]))
+        box_lo = Vector([min(lo_r[i], hi_r[i]) for i in range(3)])
+        box_hi = Vector([max(lo_r[i], hi_r[i]) for i in range(3)])
+        n_p = n_v = 0
+        for piece in pieces:
+            if not all(box_lo[i] <= body.data.vertices[vi].co[i] <= box_hi[i] for vi in piece for i in range(3)):
+                continue
+            n_p += 1
+            n_v += len(piece)
+            for vi in piece:
+                for g in list(body.data.vertices[vi].groups):
+                    body.vertex_groups[g.group].remove([vi])
+                for n, x in rp["bones"].items():
+                    group(n).add([vi], x, "REPLACE")
+        print(f"[tripo] rigid {rp['name']}: {n_p} pieces, {n_v} vertices on {rp['bones']}")
+
 # ---------- helpers ----------
 # `helpers`: bones of the champion's own that the view drives (Chanchu's throat pouch, swollen while his mouth is full),
 # each over a region of the body: an ellipsoid (positions relative to the Head joint: x across, ahead, up; radii x
@@ -905,26 +1011,12 @@ print(f"[tripo] bones: {len(rig.data.bones)}, every vertex on a bone")
 # ---------- props ----------
 # `props`: a prop made on its own (Tripo, unrigged), put where the piece `fit` of `cut_pieces` was (scaled to its
 # height, centred on it across the floor, standing on its lowest point), on a bone of its own (`bone`, a child of
-# `parent`, from the grip up along the prop) that carries it alone. Joined into the body; its colour map is laid in a
-# strip under the body's in `atlas_after` below.
+# `parent`, from the grip up along the prop) that carries it alone; or, with no piece in the fist to fit to, laid in
+# the hand by its knuckles (`place`, below). `tris` decimates it first (a prop under 2 k, docs/PERFORMANCE.md). Joined
+# into the body; its colour map is laid in a strip under the body's in `atlas_after` below.
 
-PROP_FACES = []
-for pc in cfg.get("props", []):
-    import os
-
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(src), pc["src"]))
-    bpy.context.view_layer.update()
-    new = [o for o in bpy.data.objects if o not in before]
-    prop = next(o for o in new if o.type == "MESH")
-    mw = prop.matrix_world.copy()
-    prop.parent = None
-    prop.matrix_world = mw
-    for o in new:
-        if o is not prop:
-            bpy.data.objects.remove(o)
-    select_only(prop)
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+def fit_prop(prop, pc):
+    """Lays the prop where the piece `fit` of `cut_pieces` was: its axis, its grip in the fist, its length."""
     pts = CUT_BOUNDS[pc["fit"]]
     # The piece's long axis (its points' principal direction, pointing up) and where it passes through the fist: the
     # point on that axis nearest the fist's middle (the stem in the grip).
@@ -962,6 +1054,66 @@ for pc in cfg.get("props", []):
     foot = through + axis * lo_t
     prop.data.transform(Matrix.Translation(foot) @ turn_p @ Matrix.Scale(k_p, 4) @ Matrix.Translation(-c_p))
     print(f"[tripo] piece's axis {tuple(round(x, 3) for x in axis)} through the grip at {tuple(round(x, 3) for x in through)}")
+    return through, axis, lo_t, hi_t, k_p
+
+
+PROP_FACES = []
+for pc in cfg.get("props", []):
+    import os
+
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(src), pc["src"]))
+    bpy.context.view_layer.update()
+    new = [o for o in bpy.data.objects if o not in before]
+    prop = next(o for o in new if o.type == "MESH")
+    mw = prop.matrix_world.copy()
+    prop.parent = None
+    prop.matrix_world = mw
+    for o in new:
+        if o is not prop:
+            bpy.data.objects.remove(o)
+    select_only(prop)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if pc.get("tris"):
+        n_tri = sum(len(p.vertices) - 2 for p in prop.data.polygons)
+        if n_tri > pc["tris"]:
+            dec = prop.modifiers.new("dec", "DECIMATE")
+            dec.ratio = pc["tris"] / n_tri
+            bpy.ops.object.modifier_apply(modifier=dec.name)
+            print(f"[tripo] prop {pc['src']}: triangles {n_tri} -> {sum(len(p.vertices) - 2 for p in prop.data.polygons)}")
+    if "place" in pc:
+        # No piece in the fist to fit to: the prop is laid in the hand's rest pose by the knuckles. Its own frame: +y
+        # its front, +z its top, scaled so it is `length` long front to back; `grip` (in its own frame, as exported)
+        # is the point the fist closes round. The rod through a fist runs along the knuckles from the pinky to the
+        # index, tipped `tilt` degrees off square toward the finger tips, as a gripped haft lies across the palm; the
+        # grip lies `palm` metres off the knuckles on the palm side and `back` metres toward the wrist. Its top faces
+        # out of the palm (`top`: "palm") or out of the back of the hand ("back"); a pose turns the hand, not this.
+        pl = pc["place"]
+        hand = pc["parent"]
+        hj = J[hand]
+        kn = [J[hand + f + "1"] for f in ("Index", "Middle", "Ring", "Pinky")]
+        kmid = sum(kn, Vector()) / 4
+        H = (kmid - hj).normalized()
+        nrm = (kn[0] - hj).cross(kn[3] - hj).normalized()
+        nrm = -nrm if hand.startswith("Left") else nrm
+        across_k = kn[0] - kn[3]
+        across_k = (across_k - H * across_k.dot(H) - nrm * across_k.dot(nrm)).normalized()
+        t = math.radians(pl["tilt"])
+        axis = (H * math.cos(t) + across_k * math.sin(t)).normalized()
+        top = nrm if pl["top"] == "palm" else -nrm
+        side_v = axis.cross(top)
+        turn_p = Matrix((side_v, axis, top)).transposed().to_4x4()
+        py = [v.co.y for v in prop.data.vertices]
+        k_p = pl["length"] / (max(py) - min(py))
+        g = Vector(pl["grip"])
+        through = kmid + nrm * pl["palm"] - H * pl["back"]
+        prop.data.transform(Matrix.Translation(through) @ turn_p @ Matrix.Scale(k_p, 4) @ Matrix.Translation(-g))
+        hi_t = (max(py) - g.y) * k_p
+        lo_t = (min(py) - g.y) * k_p
+        print(f"[tripo] prop laid in {hand}: axis {tuple(round(x, 3) for x in axis)}, top {tuple(round(x, 3) for x in top)}")
+    else:
+        through, axis, lo_t, hi_t, k_p = fit_prop(prop, pc)
+        top = None
     bm = bmesh.new()
     bm.from_mesh(prop.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
@@ -981,6 +1133,9 @@ for pc in cfg.get("props", []):
     pb_.tail = grip + axis * hi_t
     pb_.parent = rig.data.edit_bones[pc["parent"]]
     pb_.use_deform = True
+    if "place" in pc:
+        # The bone's z is the prop's top: key_clips.py reads which way up it is held off it (`prop` "top").
+        pb_.align_roll(top)
     bpy.ops.object.mode_set(mode="OBJECT")
     n_body = len(body.data.polygons)
     n_prop = len(prop.data.polygons)
@@ -988,6 +1143,7 @@ for pc in cfg.get("props", []):
     bpy.ops.object.join()
     PROP_FACES.append((prop_mat.name, prop_img, pc["atlas"]))
     print(f"[tripo] prop {pc['src']}: {n_prop} faces, x{k_p:.3f}, on {pc['bone']} from the grip at {tuple(round(x, 3) for x in grip)}, {round(hi_t - lo_t, 3)} m long")
+
 
 # ---------- materials ----------
 
@@ -1018,6 +1174,61 @@ for img in list(bpy.data.images):
 for img in bpy.data.images:
     if img.size[0] > cfg["texture"]:
         img.scale(cfg["texture"], cfg["texture"])
+
+# ---------- repaint ----------
+# `repaint`: where a piece was cut, Tripo had painted its colour on what lay under it (Borza's fox tail down the back,
+# baked onto the fur collar). On the faces inside a box (x across, ahead, up: metres from the Head joint) and further
+# than `off` across the floor from the Head joint (the collar, not the neck), the pixels of the cut piece's colour
+# (saturation over `sat`, hue under `hue` degrees: the fox's orange) take the median colour of the rest of those faces
+# (the cream fur: yellower, duller and lighter), each as much brighter or darker than it as it was than the patch's median,
+# so the fur's shading stays.
+
+for rp in cfg.get("repaint", []):
+    import colorsys
+
+    import numpy as np
+
+    me = body.data
+    uvl = me.uv_layers.active.data
+    img = next(n.image for n in me.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
+    W, H = img.size
+    px = np.empty(W * H * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(H, W, 4)
+    lo_r, hi_r = (J["Head"] + Vector((c[0], -c[1], c[2])) for c in (rp["lo"], rp["hi"]))
+    box_lo = Vector([min(lo_r[i], hi_r[i]) for i in range(3)])
+    box_hi = Vector([max(lo_r[i], hi_r[i]) for i in range(3)])
+    hj = J["Head"]
+    cells = set()
+    for poly in me.polygons:
+        c = poly.center
+        if not all(box_lo[i] <= c[i] <= box_hi[i] for i in range(3)) or math.hypot(c.x - hj.x, c.y - hj.y) < rp["off"]:
+            continue
+        uv = [Vector((uvl[li].uv[0] * (W - 1), uvl[li].uv[1] * (H - 1))) for li in poly.loop_indices]
+        for k in range(1, len(uv) - 1):
+            a, b, d = uv[0], uv[k], uv[k + 1]
+            x0, x1 = int(math.floor(min(a.x, b.x, d.x))), int(math.ceil(max(a.x, b.x, d.x)))
+            y0, y1 = int(math.floor(min(a.y, b.y, d.y))), int(math.ceil(max(a.y, b.y, d.y)))
+            den = (b.y - d.y) * (a.x - d.x) + (d.x - b.x) * (a.y - d.y)
+            if abs(den) < 1e-9:
+                continue
+            for yy in range(max(y0, 0), min(y1, H - 1) + 1):
+                for xx in range(max(x0, 0), min(x1, W - 1) + 1):
+                    l1 = ((b.y - d.y) * (xx - d.x) + (d.x - b.x) * (yy - d.y)) / den
+                    l2 = ((d.y - a.y) * (xx - d.x) + (a.x - d.x) * (yy - d.y)) / den
+                    if l1 >= -0.05 and l2 >= -0.05 and 1 - l1 - l2 >= -0.05:
+                        cells.add((yy, xx))
+    cells = sorted(cells)
+    hsv = [colorsys.rgb_to_hsv(*px[yy, xx, :3]) for yy, xx in cells]
+    bad = [(cell, v) for cell, (h, s, v) in zip(cells, hsv) if s > rp["sat"] and (h * 360 < rp["hue"] or h * 360 > 345)]
+    good = np.array([px[yy, xx, :3] for (yy, xx), (h, s, v) in zip(cells, hsv) if h * 360 >= rp["hue"] and s < rp["sat"] - 0.06 and v > 0.45])
+    fur = np.median(good, axis=0)
+    bad_v = float(np.median([v for _, v in bad]))
+    for (yy, xx), v in bad:
+        px[yy, xx, :3] = np.clip(fur * (v / bad_v), 0, 1)
+    img.pixels.foreach_set(px.ravel())
+    img.update()
+    print(f"[tripo] repaint {rp['name']}: {len(bad)} of {len(cells)} pixels to {tuple(round(float(x), 2) for x in fur)}")
 
 # ---------- atlas_after ----------
 # A prop's colour map in a strip under the body's (one material, one draw): the image grows by `atlas` rows, the
