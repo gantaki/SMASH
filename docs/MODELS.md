@@ -215,7 +215,12 @@ unless the config names it:
   exported) is the point the fist closes round, put `palm` metres off the knuckles on the palm side and `back` toward
   the wrist; its axis runs along the knuckles from the pinky to the index, tipped `tilt` degrees off square toward the
   finger tips, as a gripped haft lies across the palm, its top out of the palm (`top`: "palm") or the back of the
-  hand. Only the grip has to be right: the poses turn the hand to lay the prop (`prop` in `key_clips.py`, §8).
+  hand. Only the grip has to be right: the poses turn the hand to lay the prop (`prop` in `key_clips.py`, §5.2), but
+  the grip decides what the forearm has to do. Choose it by the poses the prop is held in most: with no twist bones,
+  a forearm turned far from the hand's rest wrings the skin at the wrist or the elbow. Borza's crossbow held level
+  ahead underhand (`tilt` 60, the top out of the palm) asked about 145 degrees of twist, and the wrist looked broken;
+  overhand with the front out of the pinky side (`tilt` -60, `top` "back"), the forearm lies along the stock and
+  asks under 20. The prop's bone takes its top as its z (`align_roll`), so a pose can say which side is up.
 
 What a cape or a held prop asks of the capsules (Jana): a mantle over the shoulders goes to the chest only if the
 arm's capsules are as thin as the arm, or it tears into spikes when the arms rise; a cape's panels behind the thighs
@@ -310,7 +315,14 @@ How to key an ability's clip:
    head's face looks, and optionally by where its head is (`at`, the arm reaching for it), so a blow puts the head on
    the floor where the ability hits; `grip` puts the other hand on the haft. The log prints where the head ended up
    and how far an arm fell short of its reach. It works on a Meshy build as well: Krom's clips are keyed on his
-   (no fingers, so no `hand`, `spread` or `curl`).
+   (no fingers, so no `hand`, `spread` or `curl`). A weapon held in the fist rather than swung (Borza's crossbow)
+   takes `straight` (the forearm laid in line with the hand, the wrist never bent), `settle` (the elbow bending
+   forward and the twist shared between elbow and wrist), `top` (the face is the weapon's top, never upside down) and,
+   where its roll does not matter (on the shoulder, swung off it), `face: "any"`, which picks the roll that twists the
+   wrist least. Measure the wrist and the elbow on the built clips, the bend and the twist of each joint, frame by
+   frame: a twist of more than about 45 degrees at one joint reads as broken; and the other hand's palm on the haft
+   matters as much (Borza's left hand under the fore-end, palm up, twisted 80 at the wrist and 80 at the elbow; on top
+   of it, palm down, 10).
 7. **Drop the old clips** the game no longer plays (`drop`): `docs/PERFORMANCE.md` §4 allows no unused clip in the
    file.
 

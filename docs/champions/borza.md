@@ -64,15 +64,17 @@ Model: `assets/characters/borza.glb`, made in Tripo from the owner's model (`art
 rigged by `tools/blender/tripo_rig.py` (13 k triangles, and 1.8 k her crossbow's): the second fox tail of the cap, down her back, cut (the one over
 her left shoulder stays, as in the portrait) and its orange painted off the collar; the iron traps and the quiver at
 her belt ride the hips whole, with a share on the thigh beside them, and the horn rides her chest. Her crossbow, made
-in Tripo on its own (`crossbow_tripo.glb`), rides a bone of its own (`Crossbow`) in her right fist, held at the wrist of
-the stock behind the trigger, 0.8 m long; its colour map is a strip under the body's, so the model keeps one material.
+in Tripo on its own (`crossbow_tripo.glb`), rides a bone of its own (`Crossbow`) in her right fist, held overhand at
+the wrist of the stock behind the trigger, its front out of the pinky side, so the forearm lies along it and the wrist
+stays straight (the elbow and the wrist share what twist is left, under 20 degrees in the aim), 0.8 m long; its colour
+map is a strip under the body's, so the model keeps one material.
 Walk and run from Senba's build, the crossbow kept on her shoulder in them; every other clip keyed by
 `tools/blender/key_clips.py`, each pose laying the crossbow where it points:
 
 - **idle**: the portrait's stance, the left hand on her hip and the right fist before her right shoulder, where the
   crossbow rests;
 - **shot** (Bolt): swung off the shoulder, out to her right (never before her face), into the aim at chest height, the
-  left hand under the fore-end, a kick as it looses;
+  left hand on top of the fore-end, a kick as it looses;
 - **draw** and **loose** (the Windlass, and the Net Bolt): the aim set low, the right elbow drawn back on the crank,
   held while she draws; the loose kicks her back;
 - **bound**: the spring, the knees tucked in the air, the crossbow held up ahead, a crouch to land;

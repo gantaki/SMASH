@@ -38,8 +38,16 @@
 #          base pose for the middle of its head, reached by a two-bone reach of the arm, the elbow toward "elbow"};
 #          the head lies on the floor with U its half-height (`prop_half` in the log), so the face lands flat on it
 #          whatever the arm does;
+#          "face": "any" picks, in steps of 10 degrees round dir, the way its face looks that leaves the wrist the least
+#          twist once the arm is settled (`settle`), for a weapon carried, where its roll does not matter;
 #   grip   the other hand on the haft, this share of the way from the hand to the head's middle, by the same reach
 #          ("grip_elbow" its elbow).
+# The prop's own keys (`prop` in the config): `top` reads "face" as the side its bone's +z (the weapon's top) is on,
+# so it is never held upside down; `straight` holds the wrist straight: the hand is turned by the weapon and the
+# forearm laid in line with it, so with `at` only the upper arm is aimed (the elbow, then the forearm along the hand's
+# line, bring the head to the point); `settle` settles each arm a pose moves (`settle_arm`): the elbow bending forward,
+# and the forearm rolled by half the twist between it and the hand. This rig has no twist bones, so a twist left whole
+# at the wrist or the elbow wrings the skin there; shared, each joint takes half.
 # Bones a pose does not name keep the base pose. The prop's bone may be a bone of its own in that hand (Trill's `Fork`,
 # from tripo_rig.py `props`): its side is the hand it hangs from.
 # `carry` ({"bone", "clips", "dir"}): clips carried over from another champion (idle, walk, run, hit) whose hand held
@@ -101,7 +109,12 @@ CLIPS = {
         "drop": ["crane", "crease", "dart", "foldover", "frog", "pleat", "slip"],
         "carry": {"bone": "Crossbow", "clips": ["walk", "run"], "pose": "idle_out"},
         # Its front half (the bow, the stirrup) is the "head" the poses aim.
-        "prop": {"bone": "Crossbow", "head_from": 0.5},
+        # The pose's forearm gives way to the crossbow (`straight`): the hand laid to hold it, the forearm in line
+        # behind the hand, so the wrist never breaks; the upper arm still sets where the elbow is.
+        "prop": {"bone": "Crossbow", "head_from": 0.5, "straight": True, "top": True},
+        # Every arm a pose names is settled into a body's limits (`settle_arm`): the elbow bending forward, the twist
+        # shared by the elbow and the wrist.
+        "settle": True,
         "clips": {
             # Her idle first, so every clip after it leaves from it: the portrait's stance, the left hand on her hip and
             # the crossbow on her right shoulder, the fist before the shoulder; a slow breath. Keyed on the idle it
@@ -109,7 +122,7 @@ CLIPS = {
             "idle": {"base": "idle", "keys": [(0, "idle_out"), (22, "idle_in"), (44, "idle_out")]},
             # The flinch: thrown back, the left arm jerked out, the crossbow arm kept up, and gathered again.
             "hit": {"base": "idle", "keys": [(0, "base"), (3, "hit_recoil"), (9, "hit_recover"), (22, "base")]},
-            # Bolt: the crossbow swung off the shoulder, out to her right, into the aim, the left hand under its
+            # Bolt: the crossbow swung off the shoulder, out to her right, into the aim, the left hand on top of its
             # fore-end, the cheek to the stock; it kicks as it looses (frame 7 of 18: `strike` 0.39 over the 0.35 s wind-up) and settles.
             "shot": {"base": "idle", "keys": [(0, "base"), (2, "unshoulder"), (5, "shot_aim"), (7, "shot_aim"), (9, "shot_kick"), (12, "shot_settle"), (15, "unshoulder"), (18, "base")]},
             # Windlass, held: the stance set wide and low, the crossbow braced at the shoulder and the right elbow drawn
@@ -121,7 +134,7 @@ CLIPS = {
             # the crossbow held up ahead, out to her right, and the left arm out for balance, landing in a crouch.
             "bound": {"base": "idle", "keys": [(0, "base"), (2, "bound_spring"), (6, "bound_tuck"), (10, "bound_air"), (14, "bound_reach"), (17, "bound_land"), (20, "base")]},
             # Give Chase, instant: a runner's start, sunk and pitched forward, the left arm flung ahead; then up.
-            "chase": {"base": "idle", "keys": [(0, "base"), (3, "chase_set"), (8, "chase_hold"), (12, "unshoulder"), (15, "base")]},
+            "chase": {"base": "idle", "keys": [(0, "base"), (2, "unshoulder"), (4, "chase_set"), (8, "chase_hold"), (12, "unshoulder"), (15, "base")]},
             # Snare: the trap swung back low in the left hand and lobbed underhand to the point, let go at frame 7 of
             # 18 (`strike` 0.39 over the 0.25 s wind-up).
             "snare": {"base": "idle", "keys": [(0, "base"), (4, "snare_gather"), (7, "snare_toss"), (10, "snare_follow"), (18, "base")]},
@@ -137,7 +150,7 @@ CLIPS = {
             # front up and ahead, so it never passes before her face.
             "unshoulder": {
                 "square": 1,
-                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.7, "U": 0.65, "O": 0.25}, "face": {"O": 1}}},
+                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.6, "U": 0.6, "O": 0.5}, "face": "any", "at": {"F": 0.4, "U": 2.0, "O": 0.6}}},
             },
             "idle_out": {
                 "square": 1,
@@ -154,7 +167,7 @@ CLIPS = {
                     "forearm": {"U": 0.9, "F": 0.25, "O": -0.4},
                     "hand": ({"F": 1, "U": 0.3}, {"O": -1}),
                     "curl": 75,
-                    "prop": {"dir": {"U": 1, "F": -0.45, "O": 0.4}, "face": {"F": 1}},
+                    "prop": {"dir": {"U": 1, "F": -0.45, "O": 0.4}, "face": "any", "at": {"F": -0.05, "U": 2.25, "O": 0.48}},
                 },
             },
             "idle_in": {
@@ -172,7 +185,7 @@ CLIPS = {
                     "forearm": {"U": 0.9, "F": 0.27, "O": -0.4},
                     "hand": ({"F": 1, "U": 0.3}, {"O": -1}),
                     "curl": 75,
-                    "prop": {"dir": {"U": 1, "F": -0.45, "O": 0.4}, "face": {"F": 1}},
+                    "prop": {"dir": {"U": 1, "F": -0.45, "O": 0.4}, "face": "any", "at": {"F": -0.05, "U": 2.25, "O": 0.48}},
                 },
             },
             "hit_recoil": {
@@ -181,7 +194,7 @@ CLIPS = {
                 "lean": [("S", -14), ("U", 8)],
                 "head": [("S", -12), ("U", 6)],
                 "L": {"arm": {"O": 0.8, "U": -0.45, "F": -0.3}, "forearm": {"O": 0.6, "U": -0.3, "F": 0.5}, "hand": ({"O": 0.6, "U": -0.6}, {"F": 1}), "spread": 25, "curl": 0},
-                "R": {"arm": {"U": -0.6, "F": 0.3, "O": 0.6}, "forearm": {"U": 0.8, "O": 0.1, "F": 0.3}, "curl": 75, "prop": {"dir": {"U": 1, "F": -0.45, "O": 0.4}, "face": {"F": 1}}},
+                "R": {"arm": {"U": -0.6, "F": 0.3, "O": 0.6}, "forearm": {"U": 0.8, "O": 0.1, "F": 0.3}, "curl": 75, "prop": {"dir": {"U": 1, "F": -0.45, "O": 0.4}, "face": "any", "at": {"F": -0.05, "U": 2.25, "O": 0.48}}},
             },
             "hit_recover": {
                 "square": 1,
@@ -191,30 +204,30 @@ CLIPS = {
                 "L": {"arm": {"O": 0.6, "U": -0.75, "F": -0.1}, "forearm": {"O": -0.2, "U": -0.8, "F": 0.5}, "curl": 25},
             },
             # The aim, at chest height so it reads from above: the right fist at the grip 0.26 m ahead of her right
-            # breast, the elbow out and down; the left hand under the fore-end 0.25 m further on, a little to the left
-            # of the line, its elbow out and down (clear of the fox tail on her shoulder). Arm directions solved from
-            # those hand points by a two-bone reach.
+            # breast, the elbow out and down; the left hand on top of the fore-end 0.25 m further on, palm down (palm
+            # up, under it, twisted that forearm 160 degrees), its elbow out and down (clear of the fox tail on her
+            # shoulder). Arm directions solved from those hand points by a two-bone reach.
             "shot_aim": {
                 "square": 1,
                 "lean": [("S", 6)],
                 "head": [("S", 6)],
-                "R": {"arm": {"O": 0.44, "F": 0.38, "U": -0.81}, "forearm": {"O": -0.84, "F": 0.54, "U": 0.07}, "hand": ({"F": 1, "U": -0.3}, {"O": -1}), "curl": 70, "prop": {"dir": {"F": 1, "U": 0}, "face": {"O": 1}}},
-                "L": {"arm": {"O": -0.13, "F": 0.78, "U": -0.61}, "forearm": {"O": -0.53, "F": 0.83, "U": -0.15}, "hand": ({"F": 1, "O": -0.3}, {"U": 1}), "spread": 5, "curl": 35},
+                "R": {"arm": {"O": 0.44, "F": 0.38, "U": -0.81}, "forearm": {"O": -0.84, "F": 0.54, "U": 0.07}, "hand": ({"F": 1, "U": -0.3}, {"O": -1}), "curl": 70, "prop": {"dir": {"F": 1, "U": 0}, "face": {"O": -1}, "at": {"F": 0.85, "U": 1.55, "O": 0.12}}, "grip": 0.6, "grip_elbow": {"U": -1, "O": 0.6}},
+                "L": {"arm": {"O": -0.13, "F": 0.78, "U": -0.61}, "forearm": {"O": -0.53, "F": 0.83, "U": -0.15}, "hand": ({"F": 1, "O": -0.3}, {"U": -1}), "spread": 5, "curl": 35},
             },
             # The kick: both hands thrown up a hand's breadth and back, the chest rocked back.
             "shot_kick": {
                 "square": 1,
                 "lean": [("S", -4)],
                 "head": [("S", 2), ("U", 3)],
-                "R": {"arm": {"O": 0.49, "F": 0.39, "U": -0.78}, "forearm": {"O": -0.90, "F": 0.32, "U": 0.29}, "hand": ({"F": 1, "U": 0.1}, {"O": -1}), "curl": 70, "prop": {"dir": {"F": 1, "U": 0.25}, "face": {"O": 1}}},
-                "L": {"arm": {"O": -0.01, "F": 0.77, "U": -0.64}, "forearm": {"O": -0.68, "F": 0.69, "U": 0.25}, "hand": ({"F": 1, "U": 0.3, "O": -0.3}, {"U": 1}), "spread": 8, "curl": 30},
+                "R": {"arm": {"O": 0.49, "F": 0.39, "U": -0.78}, "forearm": {"O": -0.90, "F": 0.32, "U": 0.29}, "hand": ({"F": 1, "U": 0.1}, {"O": -1}), "curl": 70, "prop": {"dir": {"F": 1, "U": 0.25}, "face": {"O": -1}, "at": {"F": 0.78, "U": 1.63, "O": 0.13}}, "grip": 0.6, "grip_elbow": {"U": -1, "O": 0.6}},
+                "L": {"arm": {"O": -0.01, "F": 0.77, "U": -0.64}, "forearm": {"O": -0.68, "F": 0.69, "U": 0.25}, "hand": ({"F": 1, "U": 0.3, "O": -0.3}, {"U": -1}), "spread": 8, "curl": 30},
             },
             "shot_settle": {
                 "square": 1,
                 "lean": [("S", 3)],
                 "head": [("S", 4)],
-                "R": {"arm": {"O": 0.45, "F": 0.36, "U": -0.81}, "forearm": {"O": -0.86, "F": 0.49, "U": 0.13}, "hand": ({"F": 1, "U": -0.2}, {"O": -1}), "curl": 70, "prop": {"dir": {"F": 1, "U": 0.05}, "face": {"O": 1}}},
-                "L": {"arm": {"O": -0.08, "F": 0.76, "U": -0.65}, "forearm": {"O": -0.60, "F": 0.80, "U": -0.03}, "hand": ({"F": 1, "O": -0.3}, {"U": 1}), "spread": 5, "curl": 35},
+                "R": {"arm": {"O": 0.45, "F": 0.36, "U": -0.81}, "forearm": {"O": -0.86, "F": 0.49, "U": 0.13}, "hand": ({"F": 1, "U": -0.2}, {"O": -1}), "curl": 70, "prop": {"dir": {"F": 1, "U": 0.05}, "face": {"O": -1}, "at": {"F": 0.83, "U": 1.57, "O": 0.12}}, "grip": 0.6, "grip_elbow": {"U": -1, "O": 0.6}},
+                "L": {"arm": {"O": -0.08, "F": 0.76, "U": -0.65}, "forearm": {"O": -0.60, "F": 0.80, "U": -0.03}, "hand": ({"F": 1, "O": -0.3}, {"U": -1}), "spread": 5, "curl": 35},
             },
             # The Windlass: the same aim set low and wide (the knees bent), bowed over it, the right elbow drawn back on
             # the crank as the draw goes on, the left arm reaching further ahead.
@@ -223,16 +236,16 @@ CLIPS = {
                 "drop": 0.08,
                 "lean": [("S", 8)],
                 "head": [("S", 4)],
-                "R": {"arm": {"O": 0.56, "F": 0.25, "U": -0.79}, "forearm": {"O": -0.85, "F": 0.50, "U": 0.14}, "hand": ({"F": 1, "U": -0.3}, {"O": -1}), "curl": 75, "prop": {"dir": {"F": 1, "U": -0.03}, "face": {"O": 1}}},
-                "L": {"arm": {"O": -0.14, "F": 0.79, "U": -0.60}, "forearm": {"O": -0.56, "F": 0.82, "U": -0.10}, "hand": ({"F": 1, "O": -0.3}, {"U": 1}), "spread": 5, "curl": 40},
+                "R": {"arm": {"O": 0.56, "F": 0.25, "U": -0.79}, "forearm": {"O": -0.85, "F": 0.50, "U": 0.14}, "hand": ({"F": 1, "U": -0.3}, {"O": -1}), "curl": 75, "prop": {"dir": {"F": 1, "U": -0.03}, "face": {"O": -1}, "at": {"F": 0.82, "U": 1.45, "O": 0.12}}, "grip": 0.6, "grip_elbow": {"U": -1, "O": 0.6}},
+                "L": {"arm": {"O": -0.14, "F": 0.79, "U": -0.60}, "forearm": {"O": -0.56, "F": 0.82, "U": -0.10}, "hand": ({"F": 1, "O": -0.3}, {"U": -1}), "spread": 5, "curl": 40},
             },
             "draw_hold": {
                 "square": 1,
                 "drop": 0.11,
                 "lean": [("S", 11), ("U", -6)],
                 "head": [("S", 2), ("U", 4)],
-                "R": {"clav": -10, "arm": {"O": 0.63, "F": 0.04, "U": -0.78}, "forearm": {"O": -0.81, "F": 0.57, "U": 0.16}, "hand": ({"F": 1, "U": -0.3}, {"O": -1}), "curl": 75, "prop": {"dir": {"F": 1, "U": -0.03}, "face": {"O": 1}}},
-                "L": {"clav": 8, "arm": {"O": -0.20, "F": 0.84, "U": -0.50}, "forearm": {"O": -0.47, "F": 0.86, "U": -0.18}, "hand": ({"F": 1, "O": -0.3}, {"U": 1}), "spread": 5, "curl": 40},
+                "R": {"clav": -10, "arm": {"O": 0.63, "F": 0.04, "U": -0.78}, "forearm": {"O": -0.81, "F": 0.57, "U": 0.16}, "hand": ({"F": 1, "U": -0.3}, {"O": -1}), "curl": 75, "prop": {"dir": {"F": 1, "U": -0.03}, "face": {"O": -1}, "at": {"F": 0.76, "U": 1.42, "O": 0.14}}, "grip": 0.6, "grip_elbow": {"U": -1, "O": 0.6}},
+                "L": {"clav": 8, "arm": {"O": -0.20, "F": 0.84, "U": -0.50}, "forearm": {"O": -0.47, "F": 0.86, "U": -0.18}, "hand": ({"F": 1, "O": -0.3}, {"U": -1}), "spread": 5, "curl": 40},
             },
             # Loosed: the kick throws the crossbow up and rocks her back on her heels, the turn undone.
             "loose_kick": {
@@ -240,14 +253,14 @@ CLIPS = {
                 "drop": 0.08,
                 "lean": [("S", -10), ("U", 4)],
                 "head": [("S", -6)],
-                "R": {"clav": -14, "arm": {"O": 0.49, "F": 0.14, "U": -0.86}, "forearm": {"O": -0.77, "F": 0.24, "U": 0.59}, "hand": ({"F": 1, "U": 0.3}, {"O": -1}), "curl": 75, "prop": {"dir": {"F": 1, "U": 0.45}, "face": {"O": 1}}},
-                "L": {"arm": {"O": 0.01, "F": 0.78, "U": -0.62}, "forearm": {"O": -0.70, "F": 0.57, "U": 0.43}, "hand": ({"F": 1, "U": 0.4, "O": -0.3}, {"U": 1}), "spread": 10, "curl": 30},
+                "R": {"clav": -14, "arm": {"O": 0.49, "F": 0.14, "U": -0.86}, "forearm": {"O": -0.77, "F": 0.24, "U": 0.59}, "hand": ({"F": 1, "U": 0.3}, {"O": -1}), "curl": 75, "prop": {"dir": {"F": 1, "U": 0.45}, "face": {"O": -1}, "at": {"F": 0.66, "U": 1.58, "O": 0.15}}, "grip": 0.6, "grip_elbow": {"U": -1, "O": 0.6}},
+                "L": {"arm": {"O": 0.01, "F": 0.78, "U": -0.62}, "forearm": {"O": -0.70, "F": 0.57, "U": 0.43}, "hand": ({"F": 1, "U": 0.4, "O": -0.3}, {"U": -1}), "spread": 10, "curl": 30},
             },
             "loose_recover": {
                 "square": 1,
                 "drop": 0.05,
                 "lean": [("S", -2)],
-                "R": {"arm": {"O": 0.45, "F": 0.2, "U": -0.85}, "forearm": {"O": -0.6, "F": 0.35, "U": 0.7}, "curl": 75, "prop": {"dir": {"F": 0.5, "U": 0.85, "O": 0.3}, "face": {"O": 1}}},
+                "R": {"arm": {"O": 0.45, "F": 0.2, "U": -0.85}, "forearm": {"O": -0.6, "F": 0.35, "U": 0.7}, "curl": 75, "prop": {"dir": {"F": 0.5, "U": 0.85, "O": 0.3}, "face": "any", "at": {"F": 0.25, "U": 2.0, "O": 0.55}}},
                 "L": {"arm": {"F": 0.45, "O": 0.35, "U": -0.8}, "forearm": {"F": 0.75, "O": -0.3, "U": -0.1}, "curl": 30},
             },
             "bound_spring": {
@@ -257,7 +270,7 @@ CLIPS = {
                 "thigh": {"U": -1, "F": -0.25},
                 "shin": {"U": -1, "F": -0.35},
                 "L": {"arm": {"O": 0.4, "F": -0.7, "U": -0.55}, "forearm": {"F": -0.5, "U": -0.8, "O": 0.1}, "hand": ({"U": -1, "F": -0.4}, {"O": -1}), "spread": 10, "curl": 10},
-                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.7, "U": 0.65, "O": 0.25}, "face": {"O": 1}}},
+                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.6, "U": 0.6, "O": 0.5}, "face": "any"}},
             },
             "bound_tuck": {
                 "square": 1,
@@ -266,7 +279,7 @@ CLIPS = {
                 "thigh": {"F": 0.8, "U": -0.55, "O": 0.05},
                 "shin": {"F": -0.3, "U": -1},
                 "L": {"arm": {"O": 1, "U": 0.1, "F": -0.2}, "forearm": {"O": 1, "U": 0.2, "F": 0.2}, "hand": ({"O": 1, "F": 0.2}, {"U": -1}), "spread": 20, "curl": 0},
-                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.7, "U": 0.65, "O": 0.25}, "face": {"O": 1}}},
+                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.6, "U": 0.6, "O": 0.5}, "face": "any"}},
             },
             "bound_air": {
                 "square": 1,
@@ -275,7 +288,7 @@ CLIPS = {
                 "thigh": {"F": 0.7, "U": -0.7, "O": 0.05},
                 "shin": {"F": -0.35, "U": -1},
                 "L": {"arm": {"O": 1, "U": 0.2, "F": -0.15}, "forearm": {"O": 1, "U": 0.3, "F": 0.15}, "hand": ({"O": 1, "U": 0.2}, {"U": -1}), "spread": 22, "curl": 0},
-                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.7, "U": 0.65, "O": 0.25}, "face": {"O": 1}}},
+                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.6, "U": 0.6, "O": 0.5}, "face": "any"}},
             },
             "bound_reach": {
                 "square": 1,
@@ -284,7 +297,7 @@ CLIPS = {
                 "thigh": {"F": 0.35, "U": -1},
                 "shin": {"F": 0.05, "U": -1},
                 "L": {"arm": {"O": 0.85, "U": -0.2, "F": 0.2}, "forearm": {"O": 0.8, "F": 0.4}, "spread": 15, "curl": 5},
-                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.7, "U": 0.65, "O": 0.25}, "face": {"O": 1}}},
+                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.6, "U": 0.6, "O": 0.5}, "face": "any"}},
             },
             "bound_land": {
                 "square": 1,
@@ -292,7 +305,7 @@ CLIPS = {
                 "lean": [("S", 22)],
                 "head": [("S", -14)],
                 "L": {"arm": {"F": 0.45, "O": 0.6, "U": -0.6}, "forearm": {"F": 0.7, "O": 0.3, "U": -0.4}, "hand": ({"F": 0.6, "O": 0.4, "U": -0.5}, {"U": -1}), "spread": 15, "curl": 10},
-                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.7, "U": 0.65, "O": 0.25}, "face": {"O": 1}}},
+                "R": {"arm": {"U": -0.75, "F": 0.45, "O": 0.45}, "forearm": {"U": 0.55, "F": 0.75, "O": -0.1}, "curl": 75, "prop": {"dir": {"F": 0.6, "U": 0.6, "O": 0.5}, "face": "any"}},
             },
             "chase_set": {
                 "square": 1,
@@ -300,7 +313,7 @@ CLIPS = {
                 "lean": [("S", 24)],
                 "head": [("S", -18)],
                 "L": {"arm": {"F": 0.85, "O": 0.15, "U": -0.45}, "forearm": {"F": 1, "O": -0.1, "U": 0.1}, "hand": ({"F": 1}, {"U": -1}), "spread": 5, "curl": 5},
-                "R": {"arm": {"O": 0.3, "U": -0.6, "F": -0.55}, "forearm": {"U": 0.3, "F": 0.9, "O": -0.2}, "curl": 75, "prop": {"dir": {"F": 1, "U": 0.3}, "face": {"O": 1}}},
+                "R": {"arm": {"O": 0.3, "U": -0.6, "F": -0.55}, "forearm": {"U": 0.3, "F": 0.9, "O": -0.2}, "curl": 75, "prop": {"dir": {"F": 1, "U": 0.3}, "face": "any", "at": {"F": 0.6, "U": 1.35, "O": 0.32}}},
             },
             "chase_hold": {
                 "square": 1,
@@ -308,7 +321,7 @@ CLIPS = {
                 "lean": [("S", 20)],
                 "head": [("S", -15)],
                 "L": {"arm": {"F": 0.85, "O": 0.2, "U": -0.4}, "forearm": {"F": 1, "O": -0.05, "U": 0.15}, "hand": ({"F": 1}, {"U": -1}), "spread": 5, "curl": 8},
-                "R": {"arm": {"O": 0.3, "U": -0.65, "F": -0.5}, "forearm": {"U": 0.35, "F": 0.9, "O": -0.2}, "curl": 75, "prop": {"dir": {"F": 1, "U": 0.3}, "face": {"O": 1}}},
+                "R": {"arm": {"O": 0.3, "U": -0.65, "F": -0.5}, "forearm": {"U": 0.35, "F": 0.9, "O": -0.2}, "curl": 75, "prop": {"dir": {"F": 1, "U": 0.3}, "face": "any", "at": {"F": 0.6, "U": 1.35, "O": 0.32}}},
             },
             "snare_gather": {
                 "square": 1,
@@ -2023,6 +2036,14 @@ if S.dot(MW.to_3x3() @ (B["LeftArm"].head_local - B["Hips"].head_local)) < 0:
 print("[keys] ahead", tuple(round(c, 2) for c in F), "left", tuple(round(c, 2) for c in S))
 # About -F, so that a positive roll tips the top over to the left (S).
 AXES = {"S": S, "U": U, "roll": -F}
+# Each arm's joints at rest (`settle_arm`): the forearm's turn in the upper arm's frame and the hand's in the forearm's,
+# and the way the elbow bends in the upper arm's own frame: forward, as from the rest pose, palms down.
+REST_REL, LOCAL_BEND = {}, {}
+for _side in ("Left", "Right"):
+    _rot = lambda n: (MW @ B[n].matrix_local).to_3x3().normalized()
+    _up, _fa, _hd = (_rot(_side + n) for n in ("Arm", "ForeArm", "Hand"))
+    REST_REL[_side] = (_up.transposed() @ _fa, _fa.transposed() @ _hd)
+    LOCAL_BEND[_side] = _up.transposed() @ F
 
 
 def vec(d, side):
@@ -2191,6 +2212,12 @@ if cfg.get("prop"):
             best, face = spread, d
     R0 = world(bone).to_3x3().normalized().inverted()
     PROP = {"bone": bone, "mid": R0 @ (mid - h0), "along": R0 @ along, "face": R0 @ face, "half": best / 2}
+    if cfg["prop"].get("top"):
+        # The face is a line, either way along it: held by it, the prop could lie either side up. A prop whose bone's
+        # z is its top (tripo_rig.py `place`) takes the face's sign from it, so that dir x face is its top: a pose
+        # then says which way up it holds it.
+        if PROP["along"].cross(PROP["face"]).z < 0:
+            PROP["face"] = -PROP["face"]
     print("[keys] prop", bone, "head", round((mid - h0).length, 3), "m out, prop_half", round(best / 2, 3))
 
 
@@ -2204,8 +2231,35 @@ def prop_world():
 def set_prop(side, spec, ground):
     hand = side + "Hand"
     d = vec(spec["dir"], side)
-    fc = vec(spec["face"], side)
-    if "at" in spec:
+    if spec["face"] == "any":
+        # Whichever way round its own line the prop is held so the arm, settled (`settle_arm`), twists least.
+        base = d.orthogonal().normalized()
+        best = None
+        for k in range(0, 360, 10):
+            fc_k = Matrix.Rotation(math.radians(k), 3, d) @ base
+            set_prop(side, {**spec, "face": fc_k}, ground)
+            settle_arm(side, True)
+            tw = abs(wrist_twist(side))
+            if best is None or tw < best[0]:
+                best = (tw, fc_k)
+        set_prop(side, {**spec, "face": best[1]}, ground)
+        return
+    fc = spec["face"] if isinstance(spec["face"], Vector) else vec(spec["face"], side)
+    if "at" in spec and cfg["prop"].get("straight"):
+        # The wrist straight (`settle_arm` lays the forearm in line with the hand): the hand's turn fixes the
+        # forearm's line, so only the upper arm is free. It is aimed so the elbow, then the forearm along that line,
+        # bring the head's middle as near the point as the arm's lengths let it.
+        r = frame(d, fc) @ frame(PROP["along"], PROP["face"]).transposed()
+        rp = world(PROP["bone"]).to_3x3().normalized()
+        rh_now = world(hand).to_3x3().normalized()
+        rh = r @ rp.transposed() @ rh_now
+        grip_off = rh_now.transposed() @ (head_of(PROP["bone"]) - head_of(hand))
+        wrist = ground + vec_at(spec["at"], side) - r @ PROP["mid"] - rh @ grip_off
+        up, fa = side + "Arm", side + "ForeArm"
+        fdir = (rh @ REST_REL[side][1].transposed()).col[1].normalized()
+        b_len = (head_of(hand) - head_of(fa)).length
+        aim(up, fa, (wrist - fdir * b_len - head_of(up)).normalized())
+    elif "at" in spec:
         # Where the wrist has to be for the head's middle to be at the point, the hand turned as asked.
         r = frame(d, fc) @ frame(PROP["along"], PROP["face"]).transposed()
         target = ground + vec_at(spec["at"], side)
@@ -2215,6 +2269,48 @@ def set_prop(side, spec, ground):
     if "at" in spec:
         got = prop_world()[0] - ground
         print(f"[keys]   head at F {got.dot(F):+.2f} U {got.dot(U):+.2f} side {got.dot(-S if side == 'Right' else S):+.2f}")
+
+
+def twist_y(m):
+    """The twist, in degrees, about its own y (a bone's line) of a turn given as a 3x3 matrix (swing-twist split)."""
+    q = m.to_quaternion()
+    return math.degrees(2 * math.atan2(q.y, q.w) if (q.w or q.y) else 0.0)
+
+
+def wrist_twist(side):
+    """The hand's twist about its own line against the forearm, from the rest pose, in degrees."""
+    rf = world(side + "ForeArm").to_3x3().normalized()
+    return twist_y((rf @ REST_REL[side][1]).transposed() @ world(side + "Hand").to_3x3().normalized())
+
+
+def settle_arm(side, straight):
+    """Settles an arm into a body's limits, the hand left as it is turned (and, but for `straight`, where it is): the
+    upper arm rolled about its own line so the elbow bends forward, the way it does from the rest pose; the forearm
+    laid on the elbow's hinge and then rolled by half the twist between it and the hand, so the elbow and the wrist
+    share it (one forearm bone carries all the forearm's skin: a twist left whole at either joint wrings it). With
+    `straight`, the forearm in line with the hand as it lies at rest, the wrist neither bent nor twisted but by that
+    half: the hand holding a weapon is turned by the weapon, and the forearm follows it."""
+    up, fa, hand = side + "Arm", side + "ForeArm", side + "Hand"
+    rel_af, rel_fh = REST_REL[side]
+    rh = world(hand).to_3x3().normalized()
+    if straight:
+        fdir = (rh @ rel_fh.transposed()).col[1].normalized()
+    else:
+        fdir = (head_of(hand) - head_of(fa)).normalized()
+    u = (head_of(fa) - head_of(up)).normalized()
+    perp = fdir - u * u.dot(fdir)
+    if perp.length > 0.17:
+        bend = world(up).to_3x3().normalized() @ LOCAL_BEND[side]
+        bend = (bend - u * u.dot(bend)).normalized()
+        perp.normalize()
+        ang = math.atan2(bend.cross(perp).dot(u), bend.dot(perp))
+        turn(up, Matrix.Rotation(ang, 3, u))
+    rf0 = world(up).to_3x3().normalized() @ rel_af
+    rf = rf0.col[1].normalized().rotation_difference(fdir).to_matrix() @ rf0
+    tau = twist_y((rf @ rel_fh).transposed() @ rh)
+    rf = rf @ Matrix.Rotation(math.radians(tau / 2), 3, "Y")
+    turn(fa, rf @ world(fa).to_3x3().normalized().transposed())
+    turn(hand, rh @ world(hand).to_3x3().normalized().transposed())
 
 
 def vec_at(p, side):
@@ -2300,12 +2396,20 @@ def apply(basis, pose):
             set_hand(side, vec(fd, side), vec(pd, side))
         if "spread" in own or "curl" in own:
             fingers(side, own.get("spread", 0), own.get("curl", 0))
+    settle = cfg.get("settle")
     for side in ("Left", "Right"):
         own = pose.get(side[0], {})
         if "prop" in own:
             set_prop(side, own["prop"], ground)
+            if settle:
+                settle_arm(side, bool(PROP and cfg["prop"].get("straight")))
         if "grip" in own:
             set_grip(side, own["grip"], own.get("grip_elbow", {"U": -1}))
+    if settle:
+        for side in ("Left", "Right"):
+            own = {**pose, **pose.get(side[0], {})}
+            if "prop" not in pose.get(side[0], {}) and any(k in own for k in ("arm", "forearm", "hand", "grip")) | ("grip" in pose.get("L" if side == "Right" else "R", {})):
+                settle_arm(side, False)
 
 
 def smoothstep(t):
@@ -2388,7 +2492,10 @@ if cfg.get("carry"):
                 if "hand" in own:
                     set_hand(side, vec(own["hand"][0], side), vec(own["hand"][1], side))
                 fingers(side, own.get("spread", 0), own.get("curl", 0))
-                set_prop(side, own["prop"], None)
+                g0 = head_of("Hips")
+                set_prop(side, own["prop"], g0 - U * g0.dot(U))
+                if cfg.get("settle"):
+                    settle_arm(side, bool(cfg["prop"].get("straight")))
                 F, S = F0, S0
                 held = [side + "Arm", side + "ForeArm", hand] + [b.name for b in P[hand].children_recursive if b.name != pbone]
             else:
@@ -2424,7 +2531,7 @@ for name, clip in cfg["clips"].items():
         o = -S if side == "Right" else S
         at, d, fc = prop_world()
         fmt = lambda v: "{F %+.2f, U %+.2f, O %+.2f}" % (v.dot(F), v.dot(U), v.dot(o))
-        print(f"[keys] {name}: in the base pose the prop points {fmt(d)}, its face {fmt(fc)}")
+        print(f"[keys] {name}: in the base pose the prop points {fmt(d)}, its face {fmt(fc)}, its top {fmt(d.cross(fc))}")
     if name in actions:
         bpy.data.actions.remove(actions.pop(name))
     act = bpy.data.actions.new(name)

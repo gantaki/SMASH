@@ -67,14 +67,18 @@ CONFIGS = {
         ],
         # Her crossbow (art-source/characters/borza/tripo/crossbow_tripo.glb, made on its own), decimated to a prop's
         # budget and laid in her right fist by the knuckles, held at the wrist of the stock just behind the trigger,
-        # on a bone of its own; its colour map in a strip under the body's.
+        # overhand (the back of the hand on top), the stock's front out of the pinky side of the fist, tipped 60
+        # degrees off square: held level ahead, the forearm runs in line with the stock from the elbow at her side,
+        # so the wrist stays straight; held up on her shoulder, likewise. Underhand (the stock on the palm) it asked
+        # some 145 degrees of the forearm's twist, which this rig has no bone to take: the wrist looked broken. On a
+        # bone of its own (its z the crossbow's top); its colour map in a strip under the body's.
         "props": [
             {
                 "src": "crossbow_tripo.glb",
                 "bone": "Crossbow",
                 "parent": "RightHand",
                 "tris": 1800,
-                "place": {"length": 0.8, "grip": (0.0, -0.31, 0.115), "tilt": 60, "top": "palm", "palm": 0.03, "back": 0.0},
+                "place": {"length": 0.8, "grip": (0.0, -0.31, 0.115), "tilt": -60, "top": "back", "palm": 0.03, "back": 0.0},
                 "atlas": 256,
             }
         ],
@@ -1109,6 +1113,7 @@ for pc in cfg.get("props", []):
         print(f"[tripo] prop laid in {hand}: axis {tuple(round(x, 3) for x in axis)}, top {tuple(round(x, 3) for x in top)}")
     else:
         through, axis, lo_t, hi_t, k_p = fit_prop(prop, pc)
+        top = None
     bm = bmesh.new()
     bm.from_mesh(prop.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
@@ -1128,6 +1133,9 @@ for pc in cfg.get("props", []):
     pb_.tail = grip + axis * hi_t
     pb_.parent = rig.data.edit_bones[pc["parent"]]
     pb_.use_deform = True
+    if "place" in pc:
+        # The bone's z is the prop's top: key_clips.py reads which way up it is held off it (`prop` "top").
+        pb_.align_roll(top)
     bpy.ops.object.mode_set(mode="OBJECT")
     n_body = len(body.data.polygons)
     n_prop = len(prop.data.polygons)
