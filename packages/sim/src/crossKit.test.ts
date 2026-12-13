@@ -978,3 +978,21 @@ describe("Phalena's wind and a champion in the middle of another kit's action", 
     expect(hasStatus(l, "weaken")).toBe(true);
   });
 });
+
+describe("Solara's cover across kits", () => {
+  it("breaks the bond when Chanchu swallows the guard", () => {
+    const s = scene("gulp", "grakk", "solara", "cairn");
+    const [frog, enemy, guard, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(enemy, -12, 8);
+    place(frog, 0, 5);
+    place(guard, 0, 1);
+    s.press(2, "q", frog.x, frog.z);
+    s.run(0.1);
+    expect(frog.cover?.owner).toBe(guard.id);
+    s.press(0, "secondary", guard.x, guard.z);
+    s.run(tongue.castTime! + 0.5);
+    expect(guard.inside).toBe(frog.id);
+    expect(frog.cover).toBeUndefined();
+  });
+});

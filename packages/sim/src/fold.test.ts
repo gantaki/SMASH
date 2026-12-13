@@ -261,7 +261,8 @@ describe("the Crane's gate pair", () => {
       const label = `${c.id}: ${a.id}`;
       expect(of(ev, "projectileSpawn").some((e) => e.owner === ally.id), label).toBe(true);
       expect(of(ev, "portal").some((e) => e.unit === -1 && dist({ x: e.fromX, z: e.fromZ }, gate.b) < 1e-6), label).toBe(true);
-      expect(s.b.hp, label).toBeLessThan(hp.enemy);
+      if (a.gift) expect(s.b.hp, label).toBe(hp.enemy); // Still crosses the gate, then passes through enemies.
+      else expect(s.b.hp, label).toBeLessThan(hp.enemy);
       // Nothing of it turns on her side, and nobody ends up anywhere strange.
       expect(s.a.hp, label).toBe(hp.senba);
       expect(ally.hp, label).toBe(hp.ally);

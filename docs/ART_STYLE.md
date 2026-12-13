@@ -45,6 +45,7 @@ accents) all come from it.
 | Atrax | tawny sand fur with soot-black bands, bone white; pale silk | none: bone hooks | dark ochre brown `#4a3a1c` | `#c7a36a` |
 | Rosmar | storm slate blue-grey hide, ivory tusks, tar-black oilskin; hemp rope | rusted iron | dark slate blue `#24384a` | `#8fb3c9` |
 | Borza | dark spruce green, russet fox-red, cream white; antler-ivory and bone | blackened silver | dark russet brown `#43200f` | `#f5913e` |
+| Solara | ivory enamel, royal blue cloth, saffron mantle | yellow gold | dark navy `#102451` | `#ffcd44` |
 
 Rules for a new palette:
 

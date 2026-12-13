@@ -31,6 +31,7 @@ const looks = {
   haul: style("haul", 6, 4.6, 1.2, "#65bfda"),
   borza: style("borza", 3, 7.2, 0.65),
   ferro: style("ferro", 5, 7.4, 0.45),
+  solara: style("solara", 8, 5.4, 1.6),
 } satisfies Record<Exclude<ChampionId, "dummy">, ReturnType<typeof style>>;
 
 type Look = ReturnType<typeof style>;

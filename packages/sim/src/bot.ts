@@ -1398,6 +1398,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (cmd.kind === "magnet" && d < cmd.maxRange && pet.dead) {
         return press(cmdSlot, { x: b.x - nz * ai.strafe * 3, z: b.z + nx * ai.strafe * 3 });
       }
+      if (cmd.kind === "sanctuary" && d < 12 && b.energy < rules.energy.max) return press(cmdSlot, { x: b.x, z: b.z });
       if (cmd.kind === "fork" && d < 12) {
         const ally = champions(state).find((t) => t.team === b.team && t !== b && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < FORK_ALLY_RANGE);
         const k = Math.min(cmd.maxRange, Math.max(FORK_MIN, Math.min(d - FORK_SHORT, cmd.aura.radius - FORK_HUM_SLACK)));
@@ -1614,6 +1615,13 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         case "leap": {
           // A leap that throws off whoever stands on the bot as it takes off: away from an enemy within its blow,
           // eagerly when they would be thrown into something solid.
+          if (a.landing.onHit.knockback && a.landing.allies && !blocked(b, "mobility") && d < a.maxRange && !sleeper) {
+            const friend = champions(state).find(t => t.team === b.team && t !== b && onField(t)
+              && Math.hypot(t.x - b.x, t.z - b.z) <= a.maxRange && Math.hypot(t.x - p.x, t.z - p.z) < a.landing.radius);
+            if (friend || (b.energy < EX_ENERGY_CAP && rng.next() < dt * 2 * D.rate))
+              return press(slot, friend ? { x: friend.x, z: friend.z } : leadAim(b, ai, D, p, a.duration), true);
+            break;
+          }
           if (a.takeoff) {
             if (blocked(b, "mobility") || d > a.takeoff.radius + p.radius * rules.areaBodyFactor - 0.2) break;
             const kb = a.takeoff.onHit.knockback;
@@ -1718,6 +1726,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (!slams && !gentle && !(a.kind === "channel" && a.allyTick)) continue;
     }
     switch (a.kind) {
+      case "nova":
+        if (a.wave && b.hp > a.wave.cost && (d < a.radius - 1 || champions(state).some(t => t !== b && t.team === b.team
+          && onField(t) && t.healCap - t.hp >= a.wave!.heal * 0.6 && Math.hypot(t.x - b.x, t.z - b.z) < a.radius))) return press(slot, p);
+        break;
       case "groundAoe": {
         if (a.allies) {
           const aim = healAim(ctx, b, a, D);
@@ -1758,6 +1770,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const held = controlled || hasStatus(p, "slow") || td < 2.5;
           const chance = !held ? dt * 0.3 : shove && wallBehind(state, b, p, shove) ? dt * 8 : dt * 2.5;
           if (rng.next() < chance) return press(slot, lead(td));
+        } else if (a.gift) {
+          const friend = champions(state).filter(t => t.team === b.team && onField(t) && t.healCap - t.hp >= (a.allyHeal ?? 0)
+            && (t === b || (Math.hypot(t.x - b.x, t.z - b.z) < a.range && clearLine(state, b, t))))
+            .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
+          if (friend) return press(slot, { x: friend.x, z: friend.z });
         } else if (a.jump) {
           // A chord that jumps to the other side (Aria): at the enemy when a friend who has health to take back (the bot
           // too) stands within its jump of them; at such a friend in reach, first in line, when an enemy stands within

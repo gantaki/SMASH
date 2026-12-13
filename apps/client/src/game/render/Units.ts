@@ -2221,6 +2221,7 @@ export class CompanionView {
   /** An effigy's link drawn on the floor round it: brighter while it holds somebody. */
   private linkRing?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** A stake in flight: what turns it end over end, and where it was thrown from (seen first), for its arc. */
+  private readonly sunRays: Mats = [];
   private spinner?: THREE.Group;
   private thrownFrom: { x: number; z: number } | null = null;
   /** A Fork's last pulse (view time) and the lock it left, to shake it while it cannot be rung again. */
@@ -2459,6 +2460,31 @@ export class CompanionView {
       this.halo.scale.setScalar(TADPOLE_BUBBLE);
       body.add(this.halo);
       body.position.y = TADPOLE_HEIGHT;
+    } else if (kind === "sunDisc") {
+      const { M, add } = builder(body, this.mats);
+      const rim = M(0xffb429), core = M(0xfff1a2);
+      const wheel = this.spinner = new THREE.Group();
+      body.add(wheel);
+      const spoke = new THREE.BoxGeometry(1, 1, 1);
+      const vertices = spoke.attributes.position!;
+      for (let i = 0; i < vertices.count; i++) {
+        vertices.setX(i, vertices.getX(i) * (1 + .86 * vertices.getZ(i)));
+      }
+      spoke.computeVertexNormals();
+      // One separately lit panel per eighth of the disc's remaining health.
+      for (let i = 0; i < 8; i++) {
+        const a = TAU * i / 8;
+        const ray = M(0xfff2ae);
+        const panel = add(spoke, ray, 0.365 * Math.sin(a), 0, 0.365 * Math.cos(a), [0.15, 0.082, 0.42], wheel);
+        panel.rotation.y = a;
+        const clasp = add(G.box, rim, .57 * Math.sin(a), 0, .57 * Math.cos(a), [.142, .11, .113], wheel);
+        clasp.rotation.y = a;
+        this.sunRays.push(ray);
+      }
+      add(new THREE.TorusGeometry(.548, .045, 6, 48), rim, 0, 0, 0, [1, 1, 1], wheel).rotation.x = Math.PI / 2;
+      add(G.sphere, rim, 0, 0, 0, [0.246, 0.11, 0.246], wheel);
+      add(G.sphere, core, 0, .049, 0, [0.207, .113, .207], wheel);
+      add(G.oct, M(0x235abd), 0, -.11, 0, [.10, .067, .14], wheel);
     } else if (kind === "tuningFork" && this.forkModel()) {
       // His Fork (above), and a bead of light between its prongs that swells when it can be rung again. Its reach is
       // drawn on the ground while it stands (Fx.ts).
@@ -2991,6 +3017,19 @@ export class CompanionView {
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
         this.flashOn = this.flashT > 0;
       }
+      return;
+    }
+    if (this.kind === "sunDisc" && this.spinner) {
+      const thrown = c.mode === "go";
+      this.body.rotation.set(.46, 0, 0);
+      this.body.position.y = thrown ? 1.3 + Math.min(.65, Math.hypot(c.x - c.tx, c.z - c.tz) * .28) : .95 + .075 * Math.sin(3*time);
+      this.spinner.rotation.y = time * (thrown ? 6 : .6);
+      this.sunRays.forEach((ray, i) => {
+        const lit = i < c.hp / c.maxHp * this.sunRays.length;
+        ray.color.setHex(lit ? 0xfff2ae : 0x73472c);
+        ray.emissive.setHex(lit ? 0x83661c : 0x000000);
+        ray.emissive.addScalar(this.flashT / FLASH_TIME);
+      });
       return;
     }
     if (this.kind === "tuningFork") {

@@ -129,7 +129,7 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     }
     // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside (a fork too,
     // and a stake, which is driven in beside what is solid, never into it).
-    if (cmd.kind === "chase" || cmd.kind === "fork" || cmd.kind === "jar") t = resolveSolid(state, t.x, t.z, c.radius);
+    if (cmd.kind === "chase" || cmd.kind === "fork" || cmd.kind === "sanctuary" || cmd.kind === "jar") t = resolveSolid(state, t.x, t.z, c.radius);
     if (cmd.kind === "stake") t = resolveSolid(state, t.x, t.z, cmd.radius);
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
@@ -1074,7 +1074,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   let speed = def.moveSpeed;
   let target: Unit | undefined;
   // A mine on its way to the point was thrown: it passes over what a walker goes round. So was a fork, and a stake.
-  const thrown = def.command.kind === "chase" || def.command.kind === "fork" || def.command.kind === "stake" || def.command.kind === "jar" || (def.command.kind === "post" && !!def.command.thrown);
+  const thrown = def.command.kind === "chase" || def.command.kind === "fork" || def.command.kind === "sanctuary" || def.command.kind === "stake" || def.command.kind === "jar" || (def.command.kind === "post" && !!def.command.thrown);
   const aloft = def.flying || (thrown && c.mode === "go");
 
   switch (c.mode) {
@@ -1159,6 +1159,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.mode = "stand";
           c.modeTime = cmd.duration;
           owner.whistle = { time: cmd.duration };
+        } else if (cmd.kind === "sanctuary") {
+          c.mode = "stand";
+          c.modeTime = cmd.duration;
+          ctx.events.push({ t: "companionStand", unit: c.id, x: c.x, z: c.z, radius: cmd.radius, pulseRadius: 0, duration: cmd.duration });
         } else if (cmd.kind === "fork") {
           // Down where it was thrown: it stands and hums, at once and then every interval.
           c.mode = "stand";
@@ -1368,10 +1372,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
         speed = def.commandSpeed;
         break;
       }
-      if (cmd.kind !== "fork") return leave(ctx, c);
+      if (cmd.kind !== "fork" && cmd.kind !== "sanctuary") return leave(ctx, c);
       // It stands where it landed, its clock running down, and hums.
       c.modeTime -= dt;
-      if (fight && c.attackTimer <= 0) {
+      if (cmd.kind === "fork" && fight && c.attackTimer <= 0) {
         hum(ctx, c, cmd.aura, owner);
         c.attackTimer = cmd.aura.interval;
       }

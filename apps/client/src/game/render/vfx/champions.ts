@@ -14,7 +14,8 @@ import { latchFx } from "./latch/index.ts";
 import { luneFx } from "./lune/index.ts";
 import { quillFx } from "./quill/index.ts";
 import { tallyFx } from "./tally/index.ts";
+import { solaraFx } from "./Solara.ts";
 import { trillFx } from "./trill/index.ts";
 import { wickFx } from "./wick/index.ts";
 
-export const CHAMPION_FX: readonly ChampionFxFactory[] = [ferroFx, grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx, haulFx, latchFx, trillFx, wickFx, foldFx, gulpFx, borzaFx];
+export const CHAMPION_FX: readonly ChampionFxFactory[] = [ferroFx, grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx, haulFx, latchFx, trillFx, solaraFx, wickFx, foldFx, gulpFx, borzaFx];

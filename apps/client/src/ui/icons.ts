@@ -243,6 +243,7 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   fold:
     '<path d="M6 30l12-6 6-16 6 16 12 6-18 6z"/><path d="M24 8v28"/><path d="M42 30l4-8M6 30 2 24"/><path d="M8 42h32" stroke-dasharray="5 4"/>',
   // Two beamed notes with a cricket's antennae.
+  solara: '<circle cx="24" cy="24" r="10"/><path d="M24 3v8m0 26v8M3 24h8m26 0h8M9 9l6 6m18 18 6 6M9 39l6-6m18-18 6-6"/>',
   trill:
     '<circle cx="16" cy="35" r="5"/><circle cx="33" cy="31" r="5"/><path d="M21 35V15l17-4v20"/><path d="M21 21l17-4"/><path d="M21 15C18 8 12 6 7 8M38 11c1-4 4-6 8-5"/>',
   // A walrus from the front: the round head, the whiskered muzzle and the two tusks.

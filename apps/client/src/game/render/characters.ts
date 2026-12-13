@@ -454,6 +454,23 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  solara: {
+    swingAxis: "x",
+    anim: {
+      weapon: "RightHand",
+      gait: { walk: 2.6, run: 6.2 },
+      abilities: {
+        "solara.spark": { clip: "spark", strike: 0.5 },
+        "solara.gift": { clip: "gift", charge: "gather" },
+        "solara.rise": "rise",
+        "solara.rise.ex": { clip: "wind", strike: 0.2 },
+        "solara.cover": "cover",
+        "solara.flare": { clip: "flare", strike: 0.25 },
+        "solara.disc": "disc",
+        "solara.dawn": { clip: "dawn", strike: 0.5 },
+      },
+    },
+  },
   trill: {
     swingAxis: "x",
     anim: {

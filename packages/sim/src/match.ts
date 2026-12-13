@@ -2,8 +2,8 @@
 
 import { ABILITY_SLOTS, rules, training, type AbilitySlot, type Tuning } from "@smash/content";
 import { arenaShape, labFits } from "./floor.ts";
-import { cancelAction, pressDenial, tryCast } from "./abilities.ts";
-import { strikeDown } from "./combat.ts";
+import { advanceDawn, cancelAction, pressDenial, tryCast } from "./abilities.ts";
+import { coverOwner, strikeDown } from "./combat.ts";
 import { botInput } from "./bot.ts";
 import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
@@ -236,6 +236,10 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[],
     u.vx = (u.x - before[i]!.x) / dt;
     u.vz = (u.z - before[i]!.z) / dt;
   });
+  for (const u of champs) {
+    if (u.cover && !coverOwner(ctx, u)) delete u.cover;
+    if (u.dawn) advanceDawn(ctx, u);
+  }
   updateProjectiles(ctx);
   // Before the ground effects: a cloud laid this tick has given its first heal and starts its clock on the next.
   updateClouds(ctx);
