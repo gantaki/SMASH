@@ -322,7 +322,9 @@ How to key an ability's clip:
    wrist least. Measure the wrist and the elbow on the built clips, the bend and the twist of each joint, frame by
    frame: a twist of more than about 45 degrees at one joint reads as broken; and the other hand's palm on the haft
    matters as much (Borza's left hand under the fore-end, palm up, twisted 80 at the wrist and 80 at the elbow; on top
-   of it, palm down, 10).
+   of it, palm down, 10). Good numbers are not the whole check: Borza's wrist still reads as broken to the owner with a
+   straight hand and under 20 degrees of twist (`docs/champions/borza.md`, "Open"); look at the wrist close up, with
+   the skin, in the pose.
 7. **Drop the old clips** the game no longer plays (`drop`): `docs/PERFORMANCE.md` §4 allows no unused clip in the
    file.
 

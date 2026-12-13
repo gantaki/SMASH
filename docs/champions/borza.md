@@ -98,3 +98,11 @@ Owed: her ability icons (line icons for now), her own sounds
 - The fear runs from her, not from the Hound (a fear is its champion's): sent from behind the target, the Hound drives
   it away from her.
 - Whether 15% is felt, and whether `prey` from three sources at once is too easy to keep up.
+- **The right wrist still looks broken when she holds the crossbow** (the owner's verdict, after the fix below),
+  left as it is for now. Measured on the built clips the wrist is straight (the hand in line with the forearm, under
+  20 degrees of twist in the aim, near 0 on the shoulder), so what is wrong is not the angle between the hand and
+  forearm bones; still to look at: how the skin is weighted between `RightForeArm` and `RightHand` (a joint that bends
+  little may still pinch or stretch), where the hand bone's head sits against the mesh's wrist, the fist's fingers on
+  the stock (the curl), and whether the overhand grip itself reads as a crossbow held. The underhand grip before it
+  asked about 145 degrees of forearm twist of a rig with no twist bones; overhand, the front out of the pinky side,
+  asks under 20.
