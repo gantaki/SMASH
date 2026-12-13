@@ -917,8 +917,8 @@ export class Fx {
 
   /**
    * Every frame, for a lane with a head: it is `length` long now; its head's point is the end of the path and its edges
-   * stop at the head's base. A hold (`hold`: the share of a full hold reached, as `holdFull` reads it; undefined for a
-   * lane that is not held) is drawn filled, lane and head, and grows with the hold: it shows how far it would go now,
+   * stop at the head's base. A hold (`hold`: given for a held lane, `full` once the hold is full as `holdFull` reads it;
+   * undefined for a lane that is not held) is drawn filled, lane and head, and grows with the hold: it shows how far it would go now,
    * never the longest it could go, and its head lights up in its ability's colour when the hold is full. A lane that is
    * not held leaves its fill to the caller.
    */
