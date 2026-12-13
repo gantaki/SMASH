@@ -17,7 +17,7 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 | Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`), or keyed too (Chanchu); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Hystrix, Jana, Senba, Trill, Chanchu and Atrax | Hystrix, Jana, Senba, Trill, Chanchu, Atrax |
+| Champions | all but Hystrix, Jana, Senba, Trill, Chanchu, Atrax and Borza | Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
@@ -195,11 +195,32 @@ unless the config names it:
 
 - `cut_pieces` (optional): whole connected pieces of the mesh by a joint, within `radius` of it across the floor and
   reaching more than `above` over it: a prop Tripo modelled in a fist as a piece of its own (Trill's fork, 600 faces).
+  With `behind`, only a piece wholly behind the joint by more than that: Borza's second fox tail, down her back from
+  under the cap, beside the one over her shoulder.
+- `repaint` (optional): where a cut piece lay on the body, Tripo painted its colour there too (the fox tail's orange
+  on the back of Borza's fur collar). On the faces inside a box round the Head joint and further than `off` from its
+  vertical, the pixels of that colour (`sat`, `hue`) take the median colour of the rest of those faces at their own
+  relative brightness. Look at it close up: the thresholds are read off the texture.
+- `rigid` (optional): whole connected pieces inside a box round the Hips joint ride the listed bones with the same
+  weights at every vertex, so they keep their shape: the iron traps and the quiver at Borza's belt, which the thigh's
+  capsule bent and swung with the leg (a share on the thigh lets them swing a little without bending), and the horn on
+  her chest (on `Spine1` alone). Tripo's bone names, before the renaming (`Spine1`, `LeftUpLeg`).
 - `props` (optional): a prop made on its own, saved beside the body (§2 step 5), put in place of a cut piece (`fit`,
   its index): turned onto the piece's long axis through the fist, scaled to its length, its foot where the piece's was,
   on a bone of its own (`bone`, a child of `parent`) that carries it alone. Its colour map goes into a strip under the
   body's (`atlas` pixels square), so the model keeps one material. A thrown thing the client hides in the hand while it
-  stands on the field is named by `stow` in `characters.ts` (§7).
+  stands on the field is named by `stow` in `characters.ts` (§7). `tris` decimates the prop first (under 2 k,
+  `docs/PERFORMANCE.md`). With no piece in the fist to fit to (Borza's crossbow), `place` lays it in the rest pose by
+  the knuckles instead: its own frame is +y its front and +z its top, scaled to `length`; `grip` (in its own frame, as
+  exported) is the point the fist closes round, put `palm` metres off the knuckles on the palm side and `back` toward
+  the wrist; its axis runs along the knuckles from the pinky to the index, tipped `tilt` degrees off square toward the
+  finger tips, as a gripped haft lies across the palm, its top out of the palm (`top`: "palm") or the back of the
+  hand. Only the grip has to be right: the poses turn the hand to lay the prop (`prop` in `key_clips.py`, §5.2), but
+  the grip decides what the forearm has to do. Choose it by the poses the prop is held in most: with no twist bones,
+  a forearm turned far from the hand's rest wrings the skin at the wrist or the elbow. Borza's crossbow held level
+  ahead underhand (`tilt` 60, the top out of the palm) asked about 145 degrees of twist, and the wrist looked broken;
+  overhand with the front out of the pinky side (`tilt` -60, `top` "back"), the forearm lies along the stock and
+  asks under 20. The prop's bone takes its top as its z (`align_roll`), so a pose can say which side is up.
 
 What a cape or a held prop asks of the capsules (Jana): a mantle over the shoulders goes to the chest only if the
 arm's capsules are as thin as the arm, or it tears into spikes when the arms rise; a cape's panels behind the thighs
@@ -234,7 +255,10 @@ scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `
 - Keep only what the game plays: what the old build had for abilities is dropped in the next step (`drop`).
 - **A prop held another way.** The donor's hand held its own thing its own way (Jana's mirror, flat ahead); Trill's
   Fork, put in the same hand, came out level, like a spatula. `key_clips.py`'s `carry` turns that hand in every frame
-  of the carried-over clips so the prop's bone stands along a direction (upright, a little ahead).
+  of the carried-over clips so the prop's bone stands along a direction (upright, a little ahead). With `pose` in
+  place of `dir` it holds the whole arm on that side as the named pose holds it (its arm, forearm, hand, fingers and
+  `prop`), in every frame, in the frame the hips face then: Borza's crossbow stays on her shoulder through Senba's walk
+  and run, whose swinging right hand had put it through her thigh, the left arm still swinging.
 - **`--plant`, for a donor of another build.** Turned bone for bone, a leg of other proportions does not put its
   foot where the donor's was: Jana on Lune's walk sank 8.6 cm into the floor. With `--plant` the hips' height is
   scaled as before, then each ankle stands off its own hip joint as the donor's stands off its (scaled like the hips),
@@ -291,7 +315,16 @@ How to key an ability's clip:
    head's face looks, and optionally by where its head is (`at`, the arm reaching for it), so a blow puts the head on
    the floor where the ability hits; `grip` puts the other hand on the haft. The log prints where the head ended up
    and how far an arm fell short of its reach. It works on a Meshy build as well: Krom's clips are keyed on his
-   (no fingers, so no `hand`, `spread` or `curl`).
+   (no fingers, so no `hand`, `spread` or `curl`). A weapon held in the fist rather than swung (Borza's crossbow)
+   takes `straight` (the forearm laid in line with the hand, the wrist never bent), `settle` (the elbow bending
+   forward and the twist shared between elbow and wrist), `top` (the face is the weapon's top, never upside down) and,
+   where its roll does not matter (on the shoulder, swung off it), `face: "any"`, which picks the roll that twists the
+   wrist least. Measure the wrist and the elbow on the built clips, the bend and the twist of each joint, frame by
+   frame: a twist of more than about 45 degrees at one joint reads as broken; and the other hand's palm on the haft
+   matters as much (Borza's left hand under the fore-end, palm up, twisted 80 at the wrist and 80 at the elbow; on top
+   of it, palm down, 10). Good numbers are not the whole check: Borza's wrist still reads as broken to the owner with a
+   straight hand and under 20 degrees of twist (`docs/champions/borza.md`, "Open"); look at the wrist close up, with
+   the skin, in the pose.
 7. **Drop the old clips** the game no longer plays (`drop`): `docs/PERFORMANCE.md` §4 allows no unused clip in the
    file.
 
@@ -370,7 +403,8 @@ blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>
 
 (Jana: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`. Senba: Jana's committed build,
 `art-source/characters/feint/build/feint.glb`, with `--plant`; her idle and flinch are keyed again on her own stance,
-the legs set with `thigh`, `shin` and `level`, so a donor's stance is not carried into every clip. Trill: the same build of Jana's, with `--plant`.)
+the legs set with `thigh`, `shin` and `level`, so a donor's stance is not carried into every clip. Trill: the same build of Jana's, with `--plant`. Borza: Senba's committed build,
+`art-source/characters/fold/build/fold.glb`, with `--plant`; her idle and flinch keyed again.)
 
 ```bash
 blender -b --factory-startup --python tools/blender/key_clips.py -- <id> $S/<id>_rt.glb $S/<id>_keyed.glb
