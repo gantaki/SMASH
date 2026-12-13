@@ -785,7 +785,7 @@ export interface CounterAbility extends AbilityCommon {
   punishRange: number;
   punish: OnHit;
   empowerDuration: number;
-  /** Statuses the caster puts on itself when the stance is struck, whoever struck it from wherever (Borza's haste). */
+  /** Statuses the caster puts on itself when the stance is struck, whoever struck it from wherever (Zari's haste). */
   answered?: readonly StatusSpec[];
   /**
    * A counter that is struck vaults instead of punishing: the caster leaps (`duration` seconds in the air) over the

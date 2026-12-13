@@ -53,8 +53,9 @@ export const nagi: Champion = {
     },
     q: {
       kind: "counter", id: "nagi.snare", name: "Tight Knot", icon: "nagiSnare",
-      description: "Holds [counter] for {0.8 s}. Ties the attacker to her for {2 s}. Move {2 m} farther apart to plant a pin, deal {8 damage} and inflict [silence] for {1 s}.",
+      description: "[counter] for {0.8 s}. On block, gain {40%} [haste] for {1 s} and tie the attacker for {2 s}. Move {2 m} farther apart to plant a pin, deal {8 damage} and [silence] for {1 s}.",
       cooldown: 10, castTime: 0.1, castMoveMultiplier: 0, duration: 0.8, moveMultiplier: 0,
+      answered: [{ id: "haste", amount: 0.4, duration: 1 }],
       knot: { duration: 2, distance: 2 }, punishRange: 0, punish: { damage: 8, status: [{ id: "silence", duration: 1 }] },
       empowerDuration: 0, color: GOLD, sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },

@@ -108,6 +108,9 @@ export function pinBlink(ctx: Ctx, u: ChampionUnit, to: Vec2 & { pin?: number },
     const index = s.pins.findIndex(q => id !== undefined ? q.id === id : distance(p, q) < 1e-4);
     if (index < 0) return plant(ctx, u, p);
     const pin = s.pins.splice(index, 1)[0]!;
+    // Cover may force the blink beside the original pin. Keep the thread on the landing.
+    pin.x = p.x;
+    pin.z = p.z;
     pin.left = spec.duration;
     s.pins.push(pin);
     return pin;

@@ -283,6 +283,7 @@ describe("champion content", () => {
           onHits(a).forEach((h) => validOnHit(h, a.id));
           for (const st of a.self ?? []) validStatus(st, `${a.id} self`);
           if (a.kind === "buff") for (const st of a.status) validStatus(st, a.id);
+          if (a.kind === "counter") for (const st of a.answered ?? []) validStatus(st, a.id);
           // What a kit puts on its own side or leaves behind as it goes: statuses like any other.
           for (const st of a.kind === "projectile" ? (a.throughAlly ?? []) : a.kind === "channel" ? (a.allyTick ?? []) : a.kind === "blink" ? (a.departure?.status ?? []) : []) validStatus(st, a.id);
           // A cloud left where a fake-out pops is for enemies, like a blink's puff.

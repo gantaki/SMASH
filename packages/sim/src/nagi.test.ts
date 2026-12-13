@@ -5,9 +5,9 @@ import {
   type SimEvent,
 } from "./index.ts";
 
-function duel() {
+function duel(opponent = "pyra") {
   const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [
-    { champion: "nagi", controller: "human" }, { champion: "pyra", controller: "human" },
+    { champion: "nagi", controller: "human" }, { champion: opponent, controller: "human" },
   ] });
   const a = championOfSlot(state, 0), b = championOfSlot(state, 1);
   const inputs = [emptyInput(), emptyInput()];
@@ -33,7 +33,7 @@ function duel() {
   b.x = 1;
   a.z = b.z = 4.5;
   a.energy = rules.energy.max;
-  return { state, a, b, press, run, input: inputs[0]!, shuttle: companionOf(state, a)! };
+  return { state, a, b, press, run, input: inputs[0]!, opponentInput: inputs[1]!, shuttle: companionOf(state, a)! };
 }
 
 type Duel = ReturnType<typeof duel>;
@@ -215,6 +215,41 @@ describe("Threads", () => {
     expect(d.a.sewing!.trip).toBeUndefined();
   });
 
+  it("a missed counter gives no haste", () => {
+    const d = duel();
+    d.press("q");
+    d.run(0.2);
+    expect(hasStatus(d.a, "counter")).toBe(true);
+    expect(hasStatus(d.a, "haste")).toBe(false);
+    d.run(0.8);
+    expect(hasStatus(d.a, "counter")).toBe(false);
+    expect(hasStatus(d.a, "haste")).toBe(false);
+    expect(d.a.sewing!.knot).toBeUndefined();
+  });
+
+  it("a successful counter lets Zari outrun a pursuing Grakk and snap the knot without blinking", () => {
+    const d = duel("grakk");
+    d.a.x = 7;
+    d.b.x = 8.5;
+    d.press("q");
+    d.press("primary", d.a, false, 1);
+    d.run(0.35);
+    expect(d.a.hp).toBe(d.a.maxHp);
+    expect(statusStrength(d.a, "haste")).toBeCloseTo(0.4);
+    expect(statusTime(d.a, "haste")).toBeCloseTo(0.95, 1);
+    expect(d.a.sewing!.knot?.target).toBe(d.b.id);
+    expect(d.b.hp).toBe(d.b.maxHp);
+    d.input.move.x = d.opponentInput.move.x = -1;
+    d.run(0.85);
+    expect(d.a.sewing!.knot).toBeUndefined();
+    expect(hasStatus(d.b, "silence")).toBe(true);
+    expect(d.b.maxHp - d.b.hp).toBe(8);
+    expect(d.a.sewing!.pins).toHaveLength(1);
+    expect(d.a.cooldowns.mobility).toBe(0);
+    d.run(0.2);
+    expect(hasStatus(d.a, "haste")).toBe(false);
+  });
+
   for (const snap of [false, true]) it("a counter ties the attacker until expiry or a blink away, snap=" + snap, () => {
     const d = duel();
     d.press("q");
@@ -317,6 +352,17 @@ describe("Shuttle", () => {
     d.run(0.55);
     expect(d.a.sewing!.pins).toHaveLength(0);
     expect(d.b.maxHp - d.b.hp).toBe(7);
+  });
+
+  it("anchors the thread at the legal landing when cover displaces a blink to a pin", () => {
+    const d = setup();
+    const p = pin(d, d.shuttle.x - 0.8);
+    d.press("mobility", p);
+    d.run(0.4);
+    expect(d.a.x).toBeCloseTo(d.shuttle.x - d.shuttle.radius - d.a.radius);
+    expect(d.a.sewing!.trip?.to).toBe(p.id);
+    expect(p.x).toBeCloseTo(d.a.x);
+    expect(p.z).toBeCloseTo(d.a.z);
   });
 
   it("serves as an extra bend and a blink destination", () => {
