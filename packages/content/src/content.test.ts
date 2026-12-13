@@ -91,6 +91,9 @@ const onHits = (a: Ability): OnHit[] => {
     case "trap":
       // What it springs on the first enemy to step on it.
       return [a.onHit];
+    case "buff":
+      // A buff that goes on with a blow round the caster (Ferro's Plating).
+      return a.blast ? [a.blast.onHit] : [];
     case "gust":
       // What the wind leaves on each enemy it first catches: a touch, no damage.
       return a.status ? [{ damage: 0, status: a.status }] : [];
@@ -233,7 +236,7 @@ describe("champion content", () => {
           const base = c.abilities[slot]!;
           const ex = base.ex!;
           // The command and the ultimate are already paid for with energy.
-          expect(["primary", "secondary", "mobility", "q"], ex.id).toContain(slot);
+          expect(["primary", "secondary", "mobility", "q", "e"], ex.id).toContain(slot);
           expect(ex.energyCost, ex.id).toBe(rules.energy.exCost);
           // Whichever version is played, the button is on the same cooldown.
           expect(ex.cooldown, ex.id).toBe(base.cooldown);

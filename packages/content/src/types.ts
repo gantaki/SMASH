@@ -616,7 +616,6 @@ export interface ConeAbility extends AbilityCommon {
 
 export interface BlinkAbility extends AbilityCommon {
   needleStep?: { range: number; snap: number; duration: number; radius: number; onHit: OnHit; viaCompanion?: boolean };
-  remanence?: number;
   kind: "blink";
   /** Immaterial frames (ADR 0047). */
   immaterial?: ImmaterialSpec;
@@ -735,6 +734,11 @@ export interface GustAbility extends AbilityCommon {
  */
 export interface FirewallAbility extends AbilityCommon {
   once?: boolean;
+  /**
+   * What it puts on each allied champion, the caster included, the first time they touch it (needs `once`): a gate
+   * that shields its own side as they walk through.
+   */
+  allies?: readonly StatusSpec[];
   kind: "firewall";
   maxRange: number;
   halfLength: number;
@@ -1083,6 +1087,11 @@ export interface BlockAbility extends AbilityCommon {
  */
 export interface BuffAbility extends AbilityCommon {
   reinforce?: { amount: number; limit: number };
+  /**
+   * A blow round the caster as the buff goes on: every enemy within `radius` takes `onHit`, thrown away from the caster
+   * (as a leap's take-off throws them), the orb too.
+   */
+  blast?: { radius: number; onHit: OnHit; cratePush?: number };
   redirect?: { share: number; reduction: number; range: number; duration: number };
   kind: "buff";
   radius: number;

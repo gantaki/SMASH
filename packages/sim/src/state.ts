@@ -594,9 +594,9 @@ export interface Projectile {
     phase: "out" | "pause" | "locked" | "back";
     time: number;
     address?: Vec2;
-    mark?: Vec2;
-    markUntil?: number;
     personal?: boolean;
+    /** It turned back toward an enemy under `magnet` (STATUSES.magnet): nobody catches it at its address. */
+    magnet?: boolean;
   };
   alliesOnly?: boolean;
   id: number;
@@ -875,6 +875,8 @@ export interface SlowDome {
 /** A stripe of fire (FirewallAbility): (x, z) its middle, (ux, uz) along it. */
 export interface Firewall {
   touched?: number[];
+  /** What it puts on an allied champion the first time it touches it (FirewallAbility.allies). */
+  allies?: readonly StatusSpec[];
   id: number;
   owner: number;
   team: Team;

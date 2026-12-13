@@ -6,6 +6,8 @@ import { flatMat, shader, tex } from "../kit.ts";
 import { coreMaterial } from "./field.ts";
 
 const ion = 0x19ffe1, copper = 0xff8835, danger = 0xff4358;
+// Flux Gate (Flux's EX): the colour of the magnet it puts on enemies (STATUSES.magnet), for both sides.
+const gate = 0xff2e9a;
 const plane = new T.PlaneGeometry();
 const hoop = new T.TorusGeometry(1, .055, 5, 40);
 const ball = new T.SphereGeometry(.44, 32, 20);
@@ -224,8 +226,9 @@ export const ferroFx: ChampionFxFactory = kit=>{
         }
       }
       for(const w of c.state.firewalls){
-        if(w.abilityId!=="ferro.flux")continue;
-        const fx=keep("e"+w.id,fence), col=w.team===c.viewerTeam?ion:danger;
+        if(w.abilityId!=="ferro.flux"&&w.abilityId!=="ferro.flux.ex")continue;
+        const fx=keep("e"+w.id,fence), own=w.team===c.viewerTeam;
+        const col=w.abilityId==="ferro.flux.ex"?gate:own?ion:danger;
         fx.group.position.set(w.x,0,w.z);
         fx.group.rotation.y=-Math.atan2(w.uz,w.ux);
         const alpha=Math.min(1,w.time*4,(w.duration-w.time+.02)*8);

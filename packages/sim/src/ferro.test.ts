@@ -43,11 +43,11 @@ describe("Ferro", () => {
     const { hero, foe, state, run } = arena(), hp = foe.hp;
     run(.1, "q");
     run(.82, "primary");
-    expect(hp - foe.hp).toBe(6);
+    expect(hp - foe.hp).toBe(8);
     expect(state.projectiles[0]?.disc?.phase).toBe("pause");
     run(.58);
-    expect(hp - foe.hp).toBe(10);
-    expect(statusOf(hero, "shield")?.amount).toBe(20);
+    expect(hp - foe.hp).toBe(14);
+    expect(statusOf(hero, "shield")?.amount).toBe(16);
     expect(state.projectiles).toHaveLength(0);
   });
 
@@ -75,12 +75,88 @@ describe("Ferro", () => {
     expect(onField(core)).toBe(false);
   });
 
-  it("routes an unlocked disc to the EX departure point", () => {
-    const { run, state, hero } = arena();
-    run(.79, "secondary");
-    run(.73, "mobility", -4, 9, true);
-    expect(hero.z).toBeGreaterThan(8);
-    expect(state.projectiles[0]?.disc?.address).toEqual({ x: -4, z: 4.5 });
+  it("Plating shields him for 3 s and throws the enemies at his side back a little, magnetised", () => {
+    const { hero, foe, run } = arena();
+    foe.x = -2.6;
+    run(.1, "q");
+    expect(statusOf(hero, "shield")?.amount).toBe(12);
+    expect(hasStatus(foe, "magnet")).toBe(true);
+    run(.4);
+    // A weak shove: about its 1.5 m, and no slam.
+    expect(foe.x).toBeGreaterThan(-1.4);
+    expect(hasStatus(foe, "stun")).toBe(false);
+    run(2.3);
+    expect(hasStatus(hero, "shield")).toBe(true);
+    run(.3);
+    expect(hasStatus(hero, "shield")).toBe(false);
+  });
+
+  it("a magnetised enemy pulls his returning disc to it, and nobody catches it there", () => {
+    const { hero, foe, run, state, phases } = arena();
+    foe.x = -2.6;
+    run(.1, "q");
+    run(.4);
+    const hp = foe.hp;
+    // Thrown away from the enemy: the way out misses it, the way back is drawn to it.
+    run(.82, "primary", -4, 15);
+    expect(hp - foe.hp).toBe(0);
+    run(.1);
+    const disc = state.projectiles[0]!.disc!;
+    expect(disc.address).toEqual({ x: foe.x, z: foe.z });
+    expect(disc.magnet).toBe(true);
+    phases.length = 0;
+    run(.6);
+    expect(hp - foe.hp).toBe(6);
+    expect(state.projectiles).toHaveLength(0);
+    expect(phases).not.toContain("catch");
+    expect(statusOf(hero, "shield")?.amount).toBe(12);
+  });
+
+  it("draws the disc to the magnetised enemy before his Core", () => {
+    const { foe, run, state } = arena();
+    run(.6, "companion", -3, 8);
+    foe.x = -2.6;
+    run(.1, "q");
+    run(.4);
+    run(.92, "primary", -4, 15);
+    expect(state.projectiles[0]?.disc?.address).toEqual({ x: foe.x, z: foe.z });
+  });
+
+  it("Disassemble magnetises the enemies where he left, not those far from it", () => {
+    const near = arena();
+    near.foe.x = -2.6;
+    near.run(.6, "mobility", -4, 10);
+    expect(near.hero.z).toBeGreaterThan(8);
+    expect(hasStatus(near.foe, "magnet")).toBe(true);
+    const far = arena();
+    far.run(.6, "mobility", -4, 10);
+    expect(far.hero.z).toBeGreaterThan(8);
+    expect(hasStatus(far.foe, "magnet")).toBe(false);
+  });
+
+  it("Flux Gate is a wider field that magnetises enemies and shields him as he walks through", () => {
+    const { hero, foe, run, state } = arena();
+    run(.68, "e", 1, 4.5, true);
+    expect(hero.energy).toBe(rules.energy.max - rules.energy.exCost);
+    expect(state.firewalls[0]?.halfLength).toBe(3.5);
+    expect(hasStatus(foe, "ground")).toBe(true);
+    expect(hasStatus(foe, "magnet")).toBe(true);
+    expect(statusOf(foe, "shield")).toBeUndefined();
+    expect(hasStatus(hero, "shield")).toBe(false);
+    hero.x = 1;
+    hero.z = 2;
+    run(.05);
+    expect(statusOf(hero, "shield")?.amount).toBe(10);
+  });
+
+  it("the plain Flux shields nobody", () => {
+    const { hero, run, state } = arena();
+    run(.68, "e", 1);
+    expect(state.firewalls[0]?.halfLength).toBe(3);
+    hero.x = 1;
+    hero.z = 2;
+    run(.05);
+    expect(hasStatus(hero, "shield")).toBe(false);
   });
 
   it("grounds only on first contact with the same field", () => {

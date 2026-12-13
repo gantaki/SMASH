@@ -448,8 +448,8 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 **Shift** held and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25;
 [ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
 
-- **One EX per champion for now**, on any of the four cooldown buttons (LMB included), never on R or the ultimate, which
-  are paid with energy already.
+- **One EX per champion for now**, on any of the five cooldown buttons (LMB to E), never on R or the ultimate, which
+  are paid with energy already. An EX on E is still control, as its button is (Ferro's Flux Gate).
 - **Same button, same cooldown.** Whichever version is played, the button goes on its cooldown. The energy is paid when
   the ability fires (a cancelled or interrupted wind-up costs nothing). Where the button's cooldown is too short to hold
   the EX back (a basic attack's), the EX has a timer of its own (`exCooldown`): Fanfire's 6 s. With Shift held its slot
@@ -481,6 +481,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
 | Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 16 shield for nearby allies and herself |
+| Ferro | Shift + E | **Flux Gate** | Flux 7 m across instead of 6; enemies also get `magnet` for 2.5 s, and each ally who crosses it, Ferro included, a 10 shield for 2 s |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---

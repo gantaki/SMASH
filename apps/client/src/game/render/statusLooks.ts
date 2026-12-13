@@ -63,6 +63,8 @@ export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
   bubble: { shell: "plain" },
   // A marked quarry: a ring at its feet in the mark's colour, seen by everyone who could shoot at it.
   prey: { floor: "ring" },
+  // Magnetised for Ferro's discs: a ring at its feet in the status's colour, a target for whoever watches them turn.
+  magnet: { floor: "ring" },
   // Drops of blood falling off a bleeding body.
   bleed: { drops: true },
   // Caught: a net over the whole body, and the model all but still under it.

@@ -172,7 +172,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `root` | ROOT (3) | control | longest | No walking and no mobility; can still cast. Does not interrupt | the Snare, Maul's heavy blow, Quill Rain, the Lasso's snap, Open Wide's punish, Melt's rise, the Bog's sink |
 | `silence` | MUTE (3) | control | longest | No abilities; the basic attack and walking still work. Interrupts an ability's wind-up and a channel that can be stopped. Champions only | Sealed Lips, Tight Knot, Jinx (what a fizzled press ends in) |
 | `disarm` | DISARM (3) | control | longest | No basic attack (a companion cannot bite or shoot); interrupts a basic attack's wind-up | unused |
-| `ground` | GROUND (3) | control | longest | No mobility; walks, attacks and casts. Does not interrupt. Champions only | Bog, Tangle |
+| `ground` | GROUND (3) | control | longest | No mobility; walks, attacks and casts. Does not interrupt. Champions only | Bog, Tangle, Flux, Flux Gate |
 | `adrift` | ADRIFT (3) | control | longest | No walking and no mobility; every shove, tug and drag carries it `amount` further | unused |
 | `frog` | FROG (3) | control | replace | A polymorph: no abilities and no basic attack; it walks, slower by the spec's own `slow` (a steady fraction, gone with the frog). Interrupts. Ends once its bearer has taken `amount` damage, or with its time. Champions only | Paper Frog |
 | `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, zones, rifts, a bump |
@@ -180,6 +180,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `maul` | MAUL (1) | debuff | longest | `amount` damage a second in 0.5 s ticks; a hound drawn at its side, biting | Run to Ground |
 | `bleed` | BLEED (1) | debuff | most | `amount` damage a second in 0.5 s ticks; the ticks come twice as often (`walking`) while its champion walks, under its own legs or driven (a fear), not in a leap, a dash, a blink or a shove, nor rooted. Champions only | Barbed Bolt, Snare |
 | `revealed` | REVEAL (2) | debuff | longest | Seen through the fog and through a veil | unused (the Hound's old scent) |
+| `magnet` | MAGNET (2) | debuff | longest | Blocks nothing. A disc of the champion who put it on that turns back while it is on flies at the nearest magnetised enemy instead of at its Core or at him, to where that enemy stood as it turned (a fixed point, as every return), and nobody catches it there. A ring at the feet. Champions only | Plating, Disassemble, Flux Gate |
 | `prey` | PREY (2) | debuff | longest | Every hit on it, from anybody, deals `amount` more (a "more" factor on damage taken, counted in full) | Bolt's third hit in a row, Run to Ground |
 | `light` | LIGHT (2) | debuff | replace | Stacks (`OnHit.light`): each adds 0.5 m to anybody's shove or tug (`rules.displacement.lightPerStack`), which counts toward a strong shove, and makes a drag 10% faster (`dragPerStack`). Motes circle the head. Champions only | Moonshard |
 | `quills` | QUILL (2) | debuff | replace | Stacks (`OnHit.barbs`). The next slam or bump the same champion causes drives them all in: more damage and stun per stack, and they are spent. Champions only | every hit of Hystrix's |
