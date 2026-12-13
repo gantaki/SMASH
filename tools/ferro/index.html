@@ -5,39 +5,63 @@
 <link rel="icon" href="data:,">
 <title>Ferro · SMASH</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101118;color:#f7eadd;font:15px system-ui,sans-serif}
-main{height:100dvh;display:grid;grid-template-columns:1fr 276px;overflow:hidden}
-#stage{position:relative;min-height:0;min-width:0;background:radial-gradient(ellipse at center,#303643 0%,#191c28 50%,#0b0c13 94%)}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--copper:#ffa46b;--ion:#55efdc;--line:#34343f;--dim:#adafbc}
+body{margin:0;background:#101118;color:#faf0e7;font:14px system-ui,sans-serif}
+main{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 282px;overflow:hidden}
+#stage{position:relative;min-height:0;background:radial-gradient(ellipse at 50% 43%,#363949 0%,#191c28 52%,#0b0c13 94%)}
 canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 header{position:absolute;top:28px;left:32px;pointer-events:none}
-h1{font-size:clamp(32px,5vw,78px);letter-spacing:-.06em;line-height:1;margin:6px 0;font-weight:900}
-small{color:#ed9b69;letter-spacing:.18em;font:600 11px monospace;letter-spacing:.17em;text-transform:uppercase}
-aside{border-left:1px solid #393845;background:#17181ff7;overflow:auto;padding:24px 18px;}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 20px}
-button,select{background:#25262e;border:1px solid #3e4048;color:inherit;border-radius:7px;font:inherit;padding:9px;cursor:pointer}
-button:hover,select:hover{border-color:#e48651}
-button[aria-pressed=true]{background:#f0a277;color:#231814;font-weight:600}
+h1{font:1000 clamp(36px,5.4vw,88px)/1 system-ui;letter-spacing:-.066em;margin:8px 0}
+small,output,.tag,kbd{font:600 11px ui-monospace,monospace}
+small{color:var(--copper);letter-spacing:.16em;text-transform:uppercase}
+header small{display:flex;gap:10px;align-items:center}
+.tag{color:var(--ion);letter-spacing:.08em}
+aside{border-left:1px solid var(--line);background:#14151c;overflow:auto;padding:23px 18px;scrollbar-width:thin}
+nav,#bar,.row{display:flex;align-items:center;gap:6px}
+.row{justify-content:space-between}
+nav{margin:10px 0 17px}
+button,select{background:#22232c;border:1px solid var(--line);color:inherit;border-radius:6px;font:inherit;padding:8px;cursor:pointer}
+button:hover,select:hover{border-color:var(--copper)!important}
+button[aria-pressed=true]{background:var(--copper);color:#201512;font-weight:650}
 nav button{flex:auto;font-size:13px}
-#clips{display:grid;gap:3px;margin:10px 0 18px}
-#clips button{text-align:left;display:flex;justify-content:space-between;align-items:center;border-color:transparent;padding:6px 9px;font-size:14px}
-kbd{font-size:11px;opacity:.7}
+#clips{display:grid;gap:3px;margin:9px 0 16px}
+#clips button{text-align:left;display:flex;justify-content:space-between;align-items:center;border-color:transparent;padding:clamp(3px,.57vh,7px) 10px;font-size:14px}
+#clips button:nth-child(5),#clips button:nth-child(14){margin-top:6px}
+kbd{opacity:.74}
 label{display:flex;align-items:center;gap:8px;margin:10px 0;color:#cdcbd4;font-size:13px}
-input{accent-color:#52e4d2;min-width:0;flex:1}input[type=checkbox]{flex:none}
-#bar{display:flex;gap:8px}#bar>*{flex:1}
-footer{position:absolute;bottom:18px;left:24px;right:24px;color:#aaa9bb;text-align:center;font-size:12px;pointer-events:none}
-@media(max-width:760px){main{grid-template-columns:100%;grid-template-rows:59% 41%}aside{padding:12px;border:0}#clips{grid-template-columns:repeat(2,1fr)}header{left:14px;top:14px}h1{font-size:28px}footer{font-size:11px;bottom:6px}nav{margin-bottom:12px}}
+input{accent-color:var(--ion);min-width:0;flex:1;cursor:pointer}input[type=checkbox]{flex:none;margin:0}
+#bar{position:absolute;bottom:20px;left:4%;width:92%;padding:9px 12px;background:#14151cde;border:1px solid #ffffff20;border-radius:10px;gap:12px;font-size:13px}
+#bar button,#bar select{padding:6px 10px}
+#pause{width:74px}
+#impact:disabled{display:none}
+#impact{color:var(--ion)}
+output{color:var(--dim);white-space:nowrap}
+footer{position:absolute;top:26px;right:24px;color:var(--dim);text-align:center;font-size:12px;pointer-events:none}
+#save{width:100%;font-size:13px;margin-top:8px;color:var(--copper);background:transparent}
+@media(max-width:1040px){footer{display:none}}
+#stage.close header,#stage.close footer{display:none}
+@media(max-height:810px){aside{padding:12px 16px}#clips button{font-size:13px;padding:3px 8px}#clips{gap:2px}footer{display:none}#bar{bottom:10px}}
+@media(max-width:790px){main{grid-template-columns:100%;grid-template-rows:57% 43%}aside{padding:12px;border:0}#clips{grid-template-columns:repeat(2,1fr)}#clips button{font-size:12px}#clips button:nth-child(n){margin:0}header{left:14px;top:14px}h1{font-size:28px}header small{font-size:9px}footer,.tag,output{display:none}nav{margin-bottom:12px}#bar{padding:5px;gap:4px;bottom:6px;left:2%;width:96%}#bar button,#bar select{font-size:12px;padding:5px}#pause{width:54px}}
 </style>
-<main><section id="stage"><header><small>SMASH &nbsp; / &nbsp; ORBIT</small><h1>FERRO</h1></header><canvas></canvas>
-<footer>Перетаскивание — поворот · Колесо — масштаб</footer></section>
+<main><section id="stage">
+<header><small><svg width="27" height="15" viewBox="0 0 28 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="10" r="4"/><circle cx="14" cy="5" r="4"/><circle cx="23" cy="10" r="4"/></svg>SMASH &nbsp; / &nbsp; ORBIT</small><h1>FERRO</h1><span class="tag" id="caption"></span></header>
+<canvas></canvas>
+<footer>Потяните для поворота · Колесо меняет масштаб</footer>
+<div id="bar"><button id="pause">Пауза</button><input aria-label="Кадр" id="phase" type="range" min="0" max="1000" value="0">
+<output id="frame"></output><button id="impact" title="Показать ключевой кадр">Контакт</button>
+<select aria-label="Скорость" id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select></div>
+</section>
 <aside>
 <small>Камера</small>
 <nav><button data-view="front">Спереди</button><button data-view="portrait">Ядро</button><button data-view="arena">Арена</button></nav>
-<small>Движение</small><div id="clips"></div>
-<div id="bar"><button id="pause">Пауза</button><select aria-label="Скорость" id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select></div>
-<label>Фаза<input id="phase" type="range" min="0" max="1000" value="0"></label>
+<div class="row"><small>Анимации</small><output id="total"></output></div>
+<div id="clips"></div>
+<small>Отображение</small>
 <label>Поле<input id="power" type="range" min="0" max="2.5" step=".01" value="1.24"></label>
-<label><input type="checkbox" id="turn">Автоповорот</label>
+<div class="row"><label><input type="checkbox" id="turn">Автоповорот</label><label><input type="checkbox" id="bones">Скелет</label></div>
+<button id="save">Скачать модель ↓ GLB</button>
 </aside></main>
 <script>/*entry*/</script>
 </html>

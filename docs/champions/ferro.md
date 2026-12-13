@@ -56,4 +56,10 @@ and the sound of the lock. Flux and Flux Gate are areas on the ground and are dr
 
 Cyan field (`#18efd8`) and copper plates (`#ff9657`); MAGNET and Flux Gate in magenta (`#ff2e9a`).
 
+Ferro hovers with one hand raised. He alternates hands for Disc and stacks three rings for Polarity. His plates separate
+during Disassemble, then lock back together. Plating brings the rings in front of him. Flux spreads them sideways and
+Flux Gate raises them into a wider arch. The magnetic threads stay connected at the empty socket while the Core is out.
+Singularity opens two extra rings into a five-disc fan. A hit briefly knocks the plates out of alignment.
+See the [rig and clip guide](../../tools/ferro/README.md) for contact frames and viewer controls.
+
 [Champion data](../../packages/content/src/champions/ferro.ts) · [Simulation scenarios](../../packages/sim/src/ferro.test.ts)

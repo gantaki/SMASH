@@ -30,3 +30,30 @@ it("fades the armour, attached plasma, glow and iron filings together without di
   geometry.dispose();
   for (const mesh of body) mesh.material.dispose();
 });
+
+it("keeps the packed enamel UV transform and restores the original material on removal", () => {
+  const root = new T.Group();
+  for (const name of ["Core", "LeftForeArm", "RightForeArm", "LeftRib", "RightRib", "Spine", "Spine02"]) {
+    const joint = new T.Bone();
+    joint.name = name;
+    root.add(joint);
+  }
+  const map = new T.Texture();
+  map.offset.set(.02, .01);
+  map.repeat.set(15.9, 15.8);
+  const enamel = new T.MeshToonMaterial({name: "Forge", map});
+  const body = new T.SkinnedMesh<T.BufferGeometry, T.Material>(new T.BoxGeometry(), enamel);
+  root.add(body);
+  const field = attachField(root, true);
+  const finish = body.material as T.ShaderMaterial;
+  expect(finish.uniforms.atlas!.value).toBe(map);
+  expect(new T.Vector2(.05, .05).applyMatrix3(finish.uniforms.atlasMatrix!.value).x).toBeCloseTo(.815);
+  field.update(1, 1.6, .2);
+  expect(finish.uniforms.strength!.value).toBe(1.6);
+  field.dispose();
+  expect(body.material).toBe(enamel);
+  expect(body.frustumCulled).toBe(true);
+  body.geometry.dispose();
+  enamel.dispose();
+  map.dispose();
+});

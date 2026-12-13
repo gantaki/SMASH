@@ -119,11 +119,16 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       weapon: "RightHand", stow: "Core", gait: { walk: 2.3, run: 7.6 },
       abilities: {
-        "ferro.disc": { clip: "attack", strike: 0.56 },
-        "ferro.polarity": { clip: "polarity", strike: 0.56 },
-        "ferro.disassemble": { clip: "disassemble", strike: 0.45 },
-        "ferro.plating": "plating", "ferro.flux": { clip: "flux", strike: 0.56 }, "ferro.flux.ex": { clip: "flux", strike: 0.56 },
-        "ferro.core": "deploy", "ferro.singularity": { clip: "singularity", strike: 0.35 },
+        // Contact frames at 30 fps. Discs 9/18, heavy 21/37, blink 10/23,
+        // field 15/27 and five-shot fan 17/39.
+        "ferro.disc": { clip: "attack", alternate: "backhand", strike: 9 / 18 },
+        "ferro.polarity": { clip: "polarity", strike: 21 / 37 },
+        "ferro.disassemble": { clip: "disassemble", strike: 10 / 23 },
+        "ferro.plating": "plating",
+        "ferro.flux": { clip: "flux", strike: 15 / 27 },
+        "ferro.flux.ex": { clip: "fluxGate", strike: 15 / 27 },
+        "ferro.core": "deploy",
+        "ferro.singularity": { clip: "singularity", strike: 17 / 39 },
       },
     },
   },

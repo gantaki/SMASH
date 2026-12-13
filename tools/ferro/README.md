@@ -9,9 +9,9 @@ Select Ferro in Practice and open Training range. For a portable Russian build r
 The standard client uses the same simulation. Shoot past the target, then change the return angle by stepping aside or deploying the Core. The copper disc turns cyan on the way back. Arrow marks show the locked path of Polarity and Singularity. The heavy return pushes in the direction of travel.
 
 - Primary throws one disc. Secondary throws a heavy disc.
-- Space blinks. Shift + Space leaves an address for discs already in flight.
-- Q raises the plates. A catch adds six shield points up to twice during the shield.
-- E grounds and slows on first contact with each field.
+- Space blinks and magnetises nearby enemies at departure.
+- Q raises the plates and pushes nearby enemies away. A catch adds four shield points up to three times.
+- E slows and magnetises. Shift + E opens Flux Gate, which also grounds enemies, shields allies and empowers discs.
 - R deploys the Core. Press it again to recall.
 - X throws a fan of five discs. Only the return deals damage.
 
@@ -23,42 +23,43 @@ Run `python tools/ferro/sound.py` with Python 3, NumPy, SciPy, Node 22.18+ and F
 
 ## Rebuild in SMASH
 
-From the repository root with Blender 4.3, Node 22.18+ and the workspace dependencies installed, run
+The source in `art-source/characters/ferro/tripo/ferro_tripo.glb` is the supplied Tripo body processed by `tools/characters/strip_pbr.py`. The build reads its exact component order. The 4096² colour atlas includes painted lighting. SMASH shades the metal in code and does not use Tripo's normal or metallic-roughness maps.
+
+From the repository root with Blender 4.3.2, Node 22.18+ and workspace dependencies installed, run
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 --python tools/blender/ferro.py -- /tmp/ferro-build
-cp /tmp/ferro-build/ferro.glb art-source/characters/ferro/build/ferro.glb
-cp /tmp/ferro-build/ferro.glb assets/characters/ferro.glb
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/ferro.py -- /tmp/ferro-build
+node_modules/.bin/gltfpack -i /tmp/ferro-build/arena.glb -o art-source/characters/ferro/build/ferro.glb -noq -km -kn -ac -af 0 -si 0.445 -sp -se 0.006
+cp art-source/characters/ferro/build/ferro.glb assets/characters/ferro.glb
 node tools/characters/pack.ts ferro
-node tools/ferro/build.mjs /tmp/ferro-build/Ferro.html
+node tools/ferro/build.mjs /tmp/ferro-build/Ferro.html /tmp/ferro-build/Ferro.glb
 ```
 
-Open Ferro.html in a WebGL 2 browser. The document embeds Three.js and the plain GLB. It needs no web server. The packed model in assets/characters requires MeshoptDecoder. Use the plain file for import into authoring tools.
+The viewer defaults to the simplified, unpacked build if the last argument is absent. The second gltfpack pass compresses only the match file. The match version has 14,525 triangles, three material draws and a 1024² atlas. The authoring version has 28,677 triangles including the two temporary rings and the filaments.
 
 ## Animation
 
-Ferro.blend contains the generated model, camera, lights, 30 fps actions and a frame-driven material. Select the armature Ferro in the Action Editor to switch actions. The timeline opens on idle. Use F12 to see the native Cycles material and composited glow. The Blender version uses 4D noise, while the viewer uses an independent real-time shader. Their plasma patterns differ.
+Ferro.blend holds a 42-bone armature, 15 actions at 30 fps, camera, lights and procedural emission. Select Ferro in the Action Editor. Each one-shot has a Contact pose marker. Render with F12 to see the animated 4D noise and composited glow. The game and viewer use their own real-time plasma pattern.
 
-The glTF faces +Z, Y up, in metres. Each hard shell has one weight per vertex. Filaments interpolate between endpoint bones. The armature has 23 named body bones used by SMASH, plus Core, Disc0 through Disc2, LeftRib, RightRib, LeftGrip and RightGrip. Some foot bones are controls without geometry. The pointed shins never plant. The shoulder silhouette is intentionally separate from the arms.
+The glTF faces +Z, Y up, in metres. Each of the 35 original components is weighted rigidly. Only the magnetic bridges blend endpoints. The two extra rings are copies of the side discs and collapse to negligible scale outside the ultimate. The pointed shins float. The foot controls, neck and headfront let the death simulation pose the rig.
 
-| Action | Use |
-| --- | --- |
-| idle, walk, run | In-place loop with lift and trailing leg segments |
-| flinch | Recoil |
-| attack | Single disc, release near 56% |
-| polarity | Three discs stack at about 56% |
-| disassemble | Separation, twist and reassembly during the dash |
-| plating | Cross-body guard |
-| flux | Arms spread to project a field |
-| deploy | Draw out the core and return it. To chain to suspend, leave near 55% and resume at 65% for recall |
-| suspend | Loop with the core above the open palm |
-| singularity | Spread the halo, then converge near 70% |
+| Action | Gesture | Contact frame |
+| --- | --- | --- |
+| idle, walk, run | Hover, glide, forward bank with trailing shins | Loop |
+| flinch | Arm spread, chest recoil, rebound | 3 |
+| attack, backhand | Alternate throwing hands | 9 / 18 |
+| polarity | Stack three rings and push with both hands | 21 / 37 |
+| disassemble | Separate the plates and twist during blink | 10 / 23 |
+| plating | Three discs turn to guard the torso | 4 / 17 |
+| flux, fluxGate | Open the field, lifting the lateral rings higher and wider for the gate | 15 / 27 |
+| deploy, suspend, recall | Lift the Core, hold, draw back | 8 / 18, loop, 7 / 17 |
+| singularity | Open a five-ring crown and throw the fan | 17 / 39 |
 
-The model viewer animates the Core and three halo discs locally. In the game, the simulation drives the deployed Core and all projectiles. The view hides the chest orb during deployment.
+Open the self-contained HTML in a WebGL 2 browser. Click the canvas to alternate hands or right-click to wind up a heavy disc. Use the match keys for abilities, H for a flinch, and the arrow keys to step frames. In a match the simulation owns the projectile flight and the deployed Core. The residual filaments meet at the vacant socket. Recall plays when it will not interrupt a shot.
 
 ## Magnetic finish
 
-The four material names are part of the asset interface. Forge carries vertex colors. Ion is for hot inlays. Flux is weighted geometry. Lodestone is the ball. Plain glTF stores emissive fallbacks. The GLSL, particle motion, animated glints and local light spill live in field.js. Use it with Three r187 on a fresh glTF scene before any material replacement. The caller supplies elapsed seconds and intensity.
+Forge carries the colour atlas. Its cyan areas light up on the visor, knees and discs. Flux is the skinned filament geometry. Lodestone is the sphere. Plain glTF keeps static emissive fallbacks. The GLSL, traveling particles and reflected light live in `apps/client/src/game/render/vfx/ferro/field.ts`, re-exported by field.js. With Three r187 call this once per fresh glTF instance.
 
 ```js
 import { attachField } from './field.js';
@@ -67,8 +68,8 @@ const finish = attachField(gltf.scene);
 mixer.update(dt);
 finish.update(elapsedSeconds, 1.24);
 renderer.render(scene, camera);
-// Once, when removing the character
+// On removal
 finish.dispose();
 ```
 
-The preview uses an extra outline, one additive billboard and one instanced draw for iron filings. Exclude this outline if a game pass already draws an inverted hull. The single-character viewer was tested independently from match rendering.
+The viewer adds an outline, an additive billboard and an instanced draw for iron filings. Pass true as the second argument to attachField if a game pass already draws an inverted hull.
