@@ -164,8 +164,9 @@ export class Hud {
         // A chain shows the swings made toward its last one, the same way: all lit, the next swing is the chain's blow.
         const chain = a.kind === "cone" ? a.combo : undefined;
         // A button with charges (AbilityCommon.uses) shows them the same way: one pip a charge, lit while it is held.
-        const ammo = mag
-          ? `<span class="ammo">${Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>`
+        const rounds = mag?.rounds ?? (a.kind === "projectile" ? a.needle?.limit : undefined);
+        const ammo = rounds
+          ? `<span class="ammo">${Array.from({ length: rounds }, (_, i) => `<i${mag && hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>`
           : chain
             ? `<span class="ammo">${Array.from({ length: chain.every - 1 }, () => `<i class="hot"></i>`).join("")}</span>`
             : a.uses
@@ -450,7 +451,9 @@ export class Hud {
       const blocker = me.dead ? null : (abilityBlocker(me, slot, a) ?? (dry ? "reload" : null));
       // A full mouth forbids what would fill it again (and everything, full of a Big Gulp, but the button that lets
       // them out): struck through in the ability's own colour, as no status is behind it.
-      const stuffed = !me.dead && !blocker && mouthBlocks(me, a) && !(me.mouth?.content.kind === "gulp" && me.mouth.content.slot === slot);
+      const shown = exHeld && a.ex ? a.ex : a;
+      const emptyPull = shown.kind === "groundAoe" && !!shown.unravel && !shown.unravel.extras && !me.sewing?.pins.length;
+      const stuffed = !me.dead && !blocker && (emptyPull || (mouthBlocks(me, a) && !(me.mouth?.content.kind === "gulp" && me.mouth.content.slot === slot)));
       view.el.classList.toggle("blocked", !!blocker || stuffed);
       if (stuffed) {
         view.el.style.setProperty("--bar", a.color);
@@ -487,7 +490,7 @@ export class Hud {
         view.last = text;
       }
       // Rounds in the drum, or swings of a chain (the slot has one or the other).
-      const pips = a.kind === "cone" && a.combo ? me.weapon.chain : (charges ?? me.ammo);
+      const pips = a.kind === "cone" && a.combo ? me.weapon.chain : (charges ?? me.sewing?.pins.length ?? me.ammo);
       // The next swing is a chain's last (ConeAbility.combo): the slot glows, as the weapon does on the model.
       view.el.classList.toggle("primed", empowered || (a.kind === "cone" && !!a.combo && me.weapon.chain === a.combo.every - 1));
       if (view.ammo.length && view.ammoShown !== pips) {

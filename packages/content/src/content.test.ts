@@ -40,7 +40,7 @@ const onHits = (a: Ability): OnHit[] => {
   switch (a.kind) {
     case "projectile":
       // A drawn shot lands its full draw's onHit too (Borza's Windlass).
-      return [a.onHit, ...(a.burst?.last ? [a.burst.last] : []), ...(a.charge ? [a.charge.full] : [])];
+      return [a.onHit, ...(a.magneticReturn ? [a.magneticReturn.onHit] : []), ...(a.burst?.last ? [a.burst.last] : []), ...(a.charge ? [a.charge.full] : [])];
     case "nova":
     case "brace":
     case "smash":
@@ -67,7 +67,7 @@ const onHits = (a: Ability): OnHit[] => {
     case "bristle":
       return [a.retaliate.projectile.onHit];
     case "blink":
-      return a.arrival ? [a.arrival.onHit] : [];
+      return [...(a.arrival ? [a.arrival.onHit] : []), ...(a.needleStep ? [a.needleStep.onHit] : [])];
     case "veil":
       return a.ambush ? [a.ambush] : [];
     case "firewall":
@@ -151,7 +151,7 @@ describe("champion content", () => {
         const melt = q!.kind === "melt";
         // A buff that guards (a share off every hit for a moment) defends too, as long as it is only that: it stops no
         // shove and no control, so the answer to it is to move him (Rosmar's Blubber).
-        const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard");
+        const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard" || s.id === "shield");
         expect(q!.kind === "fakeOut" || guards || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || q!.kind === "block" || peel || purge || gust || maw || melt, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
@@ -176,10 +176,7 @@ describe("champion content", () => {
         expect(e.cooldown, e.id).toBeGreaterThanOrEqual(7);
         expect(e.castTime ?? 0, e.id).toBeGreaterThan(0);
         // Free hard control is short (the control budget's rule 1): what holds outright lasts at most 1.2 s.
-        // A trap holds a little longer: 1.3 s at most, since the enemy walks into it, and it was set and seen arming
-        // (the owner's call, on Borza's Snare; Jumong's Bear Trap is the reference).
-        const hard = e.kind === "trap" ? 1.3 : 1.2;
-        for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(hard);
+        for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
         for (const h of onHits(e)) for (const st of h.status ?? []) if (st.snap) expect(st.snap.duration, e.id).toBeLessThanOrEqual(1.2);
         // The silence a jinx ends in is the enemy's own press (rule 4), so it may hold longer: 2 s at most (the owner's
         // call, on Tenebra's Jinx).
@@ -403,6 +400,27 @@ describe("champion content", () => {
             expect(a.fan ?? a.burst ?? a.pierce, a.id).toBeUndefined();
             expect(a.tether.perch, a.id).toBeGreaterThan(0);
             expect(a.tether.stopDistance, a.id).toBeGreaterThanOrEqual(0);
+          }
+          if ((a.kind === "groundAoe" && (a.seam || a.unravel || a.embroidery)) ||
+              (a.kind === "counter" && a.knot) || (a.kind === "blink" && a.needleStep)) {
+            const primary = c.abilities.primary;
+            const pins = primary?.kind === "projectile" ? primary.needle : undefined;
+            expect(pins?.limit, a.id).toBeGreaterThan(0);
+            expect(pins?.duration, a.id).toBeGreaterThan(0);
+            if (a.kind === "groundAoe" && a.unravel) {
+              validStatus(a.unravel.status, a.id);
+              expect(a.unravel.hits, a.id).toBeLessThanOrEqual(pins!.limit);
+              if (a.unravel.extras) expect(a.unravel.extras, a.id).toBe(2);
+              if (a.unravel.returnCompanion) expect(c.companion?.command.kind, a.id).toBe("post");
+            }
+            if (a.kind === "groundAoe" && a.seam) {
+              expect(a.seam.bends, a.id).toBeLessThanOrEqual(pins!.limit);
+              expect(a.onHit.status?.some(s => s.id === "silence" && s.duration < a.seam!.silence), a.id).toBe(true);
+            }
+            if (a.kind === "groundAoe" && a.embroidery) {
+              expect(a.embroidery.count, a.id).toBeLessThanOrEqual(pins!.limit);
+              expect(a.embroidery.maxHits, a.id).toBeLessThanOrEqual(a.embroidery.count);
+            }
           }
           if (a.kind === "leap" && a.recast) {
             // The second leap is the shorter one, and its window closes before the button is ready again.

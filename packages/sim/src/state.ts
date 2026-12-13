@@ -18,6 +18,7 @@ import {
   type CompanionInteraction,
   type GroundAoeAbility,
   type MagazineSpec,
+  type MagneticReturn,
   type ObstacleDef,
   type ObstacleKind,
   type OnHit,
@@ -136,6 +137,7 @@ export interface Forced {
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
 export interface StatusState {
+  catches?: number;
   /** Seconds left, and the full length it was put on for (fading strength, progress in the interface). */
   time: number;
   total: number;
@@ -229,6 +231,9 @@ export interface CastState {
 }
 
 export interface ChampionUnit extends UnitBase {
+  cover?: { owner: number; end: number; range: number; share: number; reduction: number };
+  dawn?: { x: number; z: number; elapsed: number; touched: number[] };
+  sewing?: import("./stitch.ts").Sewing;
   kind: "champion";
   champion: string;
   controller: Controller;
@@ -583,6 +588,17 @@ export interface Trap {
 }
 
 export interface Projectile {
+  /** The address is fixed once, before the return warning starts. */
+  disc?: {
+    spec: MagneticReturn;
+    phase: "out" | "pause" | "locked" | "back";
+    time: number;
+    address?: Vec2;
+    mark?: Vec2;
+    markUntil?: number;
+    personal?: boolean;
+  };
+  alliesOnly?: boolean;
   id: number;
   /** Unit that fired it (champion or companion). */
   owner: number;
@@ -858,6 +874,7 @@ export interface SlowDome {
 
 /** A stripe of fire (FirewallAbility): (x, z) its middle, (ux, uz) along it. */
 export interface Firewall {
+  touched?: number[];
   id: number;
   owner: number;
   team: Team;
@@ -1107,6 +1124,8 @@ export interface MatchState {
   suddenDeath: { active: boolean; startedAt: number; zoneRadius: number; voidRadius: number };
   /** The Press's moving walls (press.ts, ADR 0044); null on every other arena. */
   press: PressState | null;
+  /** Round time of the last drum strike, shared by both drums. Remember contacts across snapshots. */
+  echo: { at: number; dir: -1 | 1; source: number; hit: number[]; orb: boolean } | null;
   rifts: Rift[];
   shards: Shard[];
   /** Essences of the fallen, lying to be taken (objectives.ts). */
@@ -1175,7 +1194,11 @@ export function followPoint(owner: ChampionUnit): Vec2 {
 }
 
 export function resetChampion(u: ChampionUnit, x: number, z: number, face: number): void {
-  const stats = getChampion(u.champion).stats;
+  const { stats, abilities } = getChampion(u.champion);
+  if (abilities.primary?.kind === "projectile" && abilities.primary.needle) u.sewing = { pins: [] };
+  else delete u.sewing;
+  delete u.cover;
+  delete u.dawn;
   Object.assign(u, {
     x,
     z,
@@ -1402,6 +1425,7 @@ export function createMatch(config: MatchConfig): MatchState {
     orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: orbHp(config.players.length), nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1, fireTick: 0, hazardTick: 0, burn: null },
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, voidRadius: arena.radius },
     press: null,
+    echo: null,
     rifts: [],
     shards: [],
     essences: [],
@@ -1495,6 +1519,7 @@ export function startRound(state: MatchState): void {
   state.orb.nextAt = arena.orb.spawnAt;
   state.orb.lastHitter = -1;
   resetOrbMotion(state.orb);
+  state.echo = null;
   state.press = restingPress(arenaOf(state));
   const reach = wallReach(arenaOutline(state));
   state.suddenDeath = { active: false, startedAt: 0, zoneRadius: reach, voidRadius: reach };

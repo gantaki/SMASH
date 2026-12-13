@@ -2,7 +2,7 @@
 // It never mutates sim state (architecture rule 4).
 
 import * as THREE from "three";
-import { STATUSES, abilityById, arena, getChampion, rules } from "@smash/content";
+import { STATUSES, abilityById, arena, exBaseOf, getChampion, rules } from "@smash/content";
 import { drawsWindUp, isBasicAttack } from "./telegraph.ts";
 import { showsDamageNumber } from "./damageNumbers.ts";
 import {
@@ -42,9 +42,10 @@ import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, releaseOwned, rgb, texturesOf, type RGB } from "./gfx.ts";
-import { setInkAmbient, setInkViewport, setStageTone } from "./toon.ts";
+import { setInkAmbient, setInkViewport, setStageTone, setWind } from "./toon.ts";
 import { resetZone, setVoid, voidIsOn } from "./zone.ts";
 import { Hazards } from "./Hazards.ts";
+import { ORB_HOVER, ORB_SPARK, orbBurst } from "./OrbGlow.ts";
 import { ObjectivesView } from "./Objectives.ts";
 import { SpawnZoneView } from "./SpawnZone.ts";
 import { Overlay } from "./Overlay.ts";
@@ -55,7 +56,7 @@ import { codeOn, shellOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
 import { compileInSlices, finishPrograms, keepPrograms } from "./programs.ts";
 import { warmEffects, warmHidden } from "./vfx/warm.ts";
-import { keptPrograms, stageRenderer } from "./stage.ts";
+import { keptPrograms, stageRatio, stageRenderer } from "./stage.ts";
 import { ReachPreview } from "./ReachPreview.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, fainterLook, type Pose, type VeilLook } from "./Units.ts";
@@ -80,6 +81,8 @@ import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./scr
 import { HEDGE_HEIGHT } from "./Hedge.ts";
 import { STAKE_TOP } from "./StakeModel.ts";
 import { FrenzySight } from "./FrenzySight.ts";
+import { CombatLight, combatLook } from "./vfx/CombatLight.ts";
+import { impactSurface, slamBurst, wake } from "./vfx/impacts.ts";
 import { groundCrack } from "./vfx/groundCrack.ts";
 
 const DEG = Math.PI / 180;
@@ -106,8 +109,6 @@ const PAD_CRACK = 0.9;
 const BLAST_CRACK = 0.75;
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
-/** Leaves knocked off a hedge. */
-const LEAVES: [RGB, RGB] = [rgb("#8aa860"), rgb("#3d5733")];
 /** Sparks and flakes off Atrax's stake (the `stake` obstacle): iron struck, driven in, broken. */
 const IRON_SPARK: [RGB, RGB] = [rgb("#fff1cf"), rgb("#8a8378")];
 const IRON_BITS: [RGB, RGB] = [rgb("#6c6a66"), rgb("#1c1b1d")];
@@ -125,8 +126,6 @@ const CAST_GROW: [number, number] = [0.6, 1.3];
 /** Size of a projectile's hit effect where it goes through a target and flies on (`vfx.hit`). */
 const PIERCE_HIT = 0.7;
 const GOLDEN: [RGB, RGB] = [rgb("#fff299"), rgb("#e6800d")];
-/** The orb's sparks (as in World.ts). */
-const ORB_SPARK = ["#9fc4ff", "#4a4adf"] as const;
 /** A shard's colour, by what it gives (as in Objectives.ts). */
 const SHARD_COLOR = { health: 0x2fd46a, energy: 0xffb21f } as const;
 /** A fallen champion's essence: the amber of its ball's halo (ShardOrb.ts). */
@@ -198,6 +197,7 @@ export class GameView {
   private readonly particles = new Particles();
   private readonly world: World;
   private readonly fx: Fx;
+  private readonly combatLight: CombatLight;
   private readonly hazards: Hazards;
   private readonly objectives: ObjectivesView;
   private readonly spawnZone: SpawnZoneView;
@@ -234,6 +234,8 @@ export class GameView {
   private readonly resizeObserver: ResizeObserver;
   private readonly reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   private shake = 0;
+  private lastSlamFlash = -Infinity;
+  private readonly wakeAt = new Map<number, number>();
   /** How the camera answers the fight (feel.ts); the training range's panel changes it live. */
   private feel: ViewFeel = { ...DEFAULT_FEEL };
   /** Basic attacks drawn on the floor too (setBasicTelegraphs): only the training range turns it on. */
@@ -341,7 +343,8 @@ export class GameView {
     this.stageTone = look.tone;
     setStageTone(look.tone);
     const sun = new THREE.DirectionalLight(air.sun, air.sunIntensity);
-    sun.position.set(-14, 30, 12);
+    if (look.scene === "thunder") sun.position.set(-20, 33, -13);
+    else sun.position.set(-14, 30, 12);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 1, far: 80 });
@@ -350,16 +353,17 @@ export class GameView {
     scene.add(sun);
 
     this.latest = state;
-    this.world = new World(state, this.particles, this.turned);
+    this.world = new World(state, this.particles, this.turned, this.reducedMotion);
     this.fog = new Fog(arenaOutline(state), this.renderer, state.units.filter((u) => u.team === this.viewerTeam).length);
     this.fx = new Fx(this.particles, viewerTeam);
+    this.combatLight = new CombatLight(this.fx.kit, this.reducedMotion);
     this.fx.hidden = this.hidden;
     this.fx.seenAt = (s, id, x, z) => {
       const u = s.units.find((o) => o.id === id);
       return !this.fogOn(s) || !u || u.team === this.viewerTeam || (!veiledFrom(s, this.viewerTeam, u) && pointVisibleTo(s, this.viewerTeam, { x, z }));
     };
     this.hazards = new Hazards(this.particles);
-    this.objectives = new ObjectivesView(viewerTeam);
+    this.objectives = new ObjectivesView(viewerTeam, this.turned, this.reducedMotion);
     this.spawnZone = new SpawnZoneView(viewerTeam, this.particles);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.spawnZone.group, this.fx.group, this.particles.points);
     // Every code effect's shaders compiled in the background now, and kept for the session: a cast must not compile
@@ -680,6 +684,8 @@ export class GameView {
   }
 
   private resize(): void {
+    const ratio = stageRatio(window.devicePixelRatio, settings.get().economy);
+    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     // Setting a canvas's size clears and reallocates its picture, even to the same size: the session's canvas is
@@ -688,7 +694,7 @@ export class GameView {
     if (size.x !== w || size.y !== h) this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.particles.setViewport(h * this.renderer.getPixelRatio(), this.camera.fov);
+    this.particles.setViewport(h * ratio, this.camera.fov);
     setInkViewport(w, h, this.renderer.getPixelRatio());
     this.bloom?.setSize();
   }
@@ -1147,6 +1153,7 @@ export class GameView {
     // The ambient is shared by every toon material: another view on the renderer may have set it since.
     setInkAmbient(this.hemi);
     setStageTone(this.stageTone);
+    setWind(this.reducedMotion ? 0 : this.fx.kit.time);
     // Counted over the whole frame, the bloom's passes included.
     renderer.info.reset();
     timer?.poll();
@@ -1185,6 +1192,8 @@ export class GameView {
   /** Takes up the player's settings: now, and again whenever one changes. */
   private applySettings(): void {
     const s = settings.get();
+    if (this.renderer.getPixelRatio() !== stageRatio(window.devicePixelRatio, s.economy)) this.resize();
+    this.world.economy = s.economy;
     if (s.statusScreen && !this.statusScreen) this.statusScreen = new StatusScreen(this.canvas);
     else if (!s.statusScreen && this.statusScreen) {
       this.statusScreen.dispose();
@@ -1239,7 +1248,6 @@ export class GameView {
     this.sound("companion_death", x, z, 0.5 * loud);
   }
 
-  /** Called when a new round starts: drop everything left over from the previous one. */
   /**
    * A unit standing in water that has a depth is drawn that much lower, wading, and kicks up spray as it moves. The
    * floor is flat to the rules: this is only where the model stands.
@@ -1248,6 +1256,7 @@ export class GameView {
     // A body thrown by the blow that killed it is the ragdoll's: it is not stood anywhere.
     if (u.dead) {
       this.wading.delete(u.id);
+      this.wakeAt.delete(u.id);
       return;
     }
     const p = this.pose(u);
@@ -1260,14 +1269,27 @@ export class GameView {
     // Its ring stays on the water, where it can be seen.
     const ring = root.getObjectByName("ground-ring");
     if (ring) ring.position.y = WADE_RING + now;
+    if (depth > 0 && dt > 0 && !this.particles.crowded && (u.forced || (u.kind === "champion" && u.dash) || before === 0)) {
+      const kit = this.fx.kit;
+      if (kit.time >= (this.wakeAt.get(u.id) ?? 0)) {
+        this.wakeAt.set(u.id, kit.time + 0.18);
+        wake(kit, p.x, WADE_KNEE - depth, p.z);
+        this.particles.emit(p.x, WADE_KNEE, p.z, { n: 9, spd: 2.8, vy: 2, col: SPRAY[0], col2: SPRAY[1], life: 0.38, size: 0.24, grav: 10 });
+      }
+    }
     if (now > depth * 0.6 && depth > 0 && dt > 0 && Math.random() < dt * WADE_SPRAY) {
       this.particles.emit(p.x, WADE_KNEE - now, p.z, { n: 2, spd: 1.1, vy: 1.4, col: SPRAY[0], col2: SPRAY[1], life: 0.35, size: 0.2, grav: 6, jit: u.radius });
     }
   }
 
+  /** Called when a new round starts: drop everything left over from the previous one. */
   reset(state: MatchState): void {
     this.fx.clear();
     this.particles.clear();
+    this.lastSlamFlash = -Infinity;
+    this.combatLight.clear();
+    this.wakeAt.clear();
+    this.wading.clear();
     this.overlay.clearFloats();
     this.spine.clear();
     this.flights.clear();
@@ -1608,11 +1630,19 @@ export class GameView {
             if (reach) fx.cone(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, a.color, 0.55);
           }
           if (a.kind === "groundAoe" && a.falling === true && !a.leaveZone) fx.meteor.flare(e.x, e.z, col);
+          // EX versions also spend energy. Give them a compact release, reserving the wide announcement
+          // for ultimates. The local cue is independent of a kit claiming the rest of the cast.
+          const ex = exBaseOf(a.id);
+          if ((ex || e.empowered) && u.kind === "champion" && !this.unseen(state, u)) {
+            const look = combatLook(u.champion);
+            if (look) this.combatLight.power(e.x, e.z, face, look);
+          }
           if (a.energyCost) {
-            // Ultimates announce themselves.
-            fx.wave(e.x, e.z, 4.5, a.color, 0.55, true);
-            fx.disc(e.x, e.z, 2.2, a.color, 0.4, 0.45);
-            p.emit(e.x, 1, e.z, { n: 50, spd: 8, up: 0.6, col: col[0], col2: col[1], life: 0.6, size: 0.5, drag: 3 });
+            if (!ex) {
+              fx.wave(e.x, e.z, 4.5, a.color, 0.55, true);
+              fx.disc(e.x, e.z, 2.2, a.color, 0.4, 0.45);
+              p.emit(e.x, 1, e.z, { n: 50, spd: 8, up: 0.6, col: col[0], col2: col[1], life: 0.6, size: 0.5, drag: 3 });
+            }
             this.shakeAt(e.x, e.z, 0.25);
             if (!a.castTime) this.sound(a.sfx?.cast, e.x, e.z);
             overlay.floatText(e.x, 3.6, e.z, a.name + "!", a.color, true);
@@ -1634,6 +1664,9 @@ export class GameView {
             p.emit(u.x + dx * 0.9, 1.15, u.z + dz * 0.9, { n: 8, spd: 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.25, size: 0.35 });
           break;
         }
+        case "discPhase":
+          this.sound(abilityById(e.abilityId)?.sfx?.[e.phase], e.x, e.z);
+          break;
         case "projectileEnd": {
           const a = e.abilityId ? abilityById(e.abilityId) : undefined;
           const owner = state.units.find((u) => u.kind === "champion" && u.team === e.team);
@@ -1791,6 +1824,12 @@ export class GameView {
           // A burn ticking on a veiled champion must not show where it is.
           const hurtUnit = unit(e.target);
           if (hurtUnit && this.unseen(state, hurtUnit)) break;
+          if (hurtUnit && blow && !e.dot) {
+            const source = unit(e.source);
+            if (source?.kind === "champion" && !this.unseen(state, source)) {
+              this.combatLight.hit(e, hurtUnit.radius, blow, combatLook(source.champion));
+            }
+          }
           this.champs.get(e.target)?.flash();
           const numbered = showsDamageNumber(e, viewer);
           if (e.absorbed > 0) {
@@ -1849,6 +1888,7 @@ export class GameView {
         case "heal": {
           const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
+          if (u.kind === "champion") this.combatLight.heal(u.id, e.x, e.z, e.amount);
           overlay.floatHeal(e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, "#9dff9a");
           break;
         }
@@ -1902,16 +1942,23 @@ export class GameView {
           this.sound("counter_trigger", u.x, u.z);
           break;
         }
-        case "slam":
+        case "slam": {
           slammed.add(e.unit);
           fx.colosseum.slam(e.x, e.z);
-          p.emit(e.x, 1, e.z, { n: 30, spd: 4, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.55, drag: 3, grav: 4, jit: 0.4 });
+          const victim = unit(e.unit);
+          if (!claimed && victim && (!this.fogOn(state) || seenBy(state, me, victim))) {
+            const kind = e.into.kind === "wall" ? "rim" : e.into.kind === "obstacle" ? state.obstacles.find((o) => o.id === e.into.id)?.kind : undefined;
+            const flash = !this.reducedMotion && fx.kit.time - this.lastSlamFlash >= 0.09;
+            if (flash) this.lastSlamFlash = fx.kit.time;
+            slamBurst(fx.kit, e.x, e.z, victim.x - e.x, victim.z - e.z, impactSurface(lookOf(state), kind), flash);
+          }
           fx.wave(e.x, e.z, 1.7, 0xffd28a, 0.3, true);
           this.shakeAt(e.x, e.z, 0.5 + 0.08 * e.stacks);
           overlay.floatText(e.x, 3, e.z, t("Wall slam!"), "#ffd28a", true);
           this.sound("slam", e.x, e.z);
           quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
+        }
         case "stakeDrive":
           // Driven into the stone: a ring of dust and chips thrown out low round its foot, cracks in the floor, a thud.
           p.emit(e.x, 0.15, e.z, { n: 34, spd: 3.4, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2.5, grav: 4, jit: 0.5 });
@@ -1970,6 +2017,9 @@ export class GameView {
             this.sound(a.sfx?.hit, e.x, e.z);
             break;
           }
+          if (!claimed && !surfaceAt(state, e.x, e.z).depth) {
+            groundCrack(fx.kit, e.x, e.z, Math.min(1.65, e.radius * 0.6), "ring");
+          }
           if (!this.spine.play(a?.vfx?.hit, this.camera, e.x, e.z, 1, 0)) fx.boom(e.x, e.z, e.radius, this.palette(unit(e.unit), state), a?.color ?? GOLD);
           this.sound(a?.sfx?.hit, e.x, e.z);
           break;
@@ -1995,6 +2045,13 @@ export class GameView {
         case "smash": {
           // A blow into the ground: the circle it landed on, dust thrown up from it, a thud.
           const a = abilityById(e.abilityId);
+          if (e.empowered) {
+            const caster = unit(e.unit);
+            if (caster?.kind === "champion" && !this.unseen(state, caster)) {
+              const look = combatLook(caster.champion);
+              if (look) this.combatLight.power(e.x, e.z, Math.atan2(e.x - caster.x, e.z - caster.z), look);
+            }
+          }
           if (codeOn(a?.vfx?.code, "smash")) {
             // A charged blow closes stone round the feet of each foe it rooted, for as long as the root holds.
             const caster = unit(e.unit);
@@ -2027,9 +2084,11 @@ export class GameView {
         case "death": {
           const u = unit(e.unit);
           if (!u) break;
-          const c: RGB = u.team === this.viewerTeam ? [0.3, 0.85, 1] : [1, 0.35, 0.25];
-          p.emit(u.x, 1, u.z, { n: 80, spd: 6, up: 0.9, vy: 1, col: c, col2: [0.3, 0.1, 0.05], life: 0.8, size: 0.5, drag: 2, grav: 4, jit: 0.6 });
-          fx.wave(u.x, u.z, 3, teamHex(u.team), 0.5, true);
+          const look = u.kind === "champion" ? combatLook(u.champion) : undefined;
+          if (!this.fogOn(state) || seenBy(state, me, u)) {
+            if (look) this.combatLight.spray(u.x, u.z, u.face, look, true);
+            fx.wave(u.x, u.z, 2.35, look?.tint ?? teamHex(u.team), 0.42, true);
+          }
           this.sound("death", u.x, u.z);
           this.shakeAt(u.x, u.z, 0.3);
           // The blow that just landed throws the body. Without one (burn, zone, rift, or a hit from a while ago
@@ -2070,6 +2129,10 @@ export class GameView {
         case "companionLeave": {
           const c = unit(e.unit);
           if (!c) break;
+          const owner = c.kind === "companion" ? unit(c.owner) : undefined;
+          if (owner?.kind === "champion" && !this.hidden.has(c.id)) {
+            this.sound(getChampion(owner.champion).abilities.companion?.sfx?.recall, e.x, e.z);
+          }
           if (this.doubles.has(c.id)) {
             // A double whose time is up comes apart like one that was hit, quietly.
             if (!this.hidden.has(c.id)) this.popDouble(fx, p, e.x, e.z, 0.5);
@@ -2294,7 +2357,8 @@ export class GameView {
             p.emit(e.x, 1.1, e.z, { n: 12, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.25, size: 0.3 });
             fx.wave(e.x, e.z, 0.8, a?.color ?? 0xffffff, 0.18);
           }
-          this.sound("blade_hit", e.x, e.z, 0.7);
+          const impact = a?.kind === "projectile" && a.magneticReturn ? a.sfx?.hit : undefined;
+          this.sound(impact ?? "blade_hit", e.x, e.z, 0.7);
           break;
         }
         case "companionInteract": {
@@ -2329,8 +2393,8 @@ export class GameView {
             this.sound("shield_block", e.x, e.z, 0.5);
             break;
           }
-          const col = stone ? STONE : e.kind === "hedge" ? LEAVES : WOOD;
-          p.emit(e.x, e.kind === "stone" || e.kind === "concrete" ? 1.5 : 0.9, e.z, { n: 9, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.35, grav: 6, jit: 1.2 });
+          const hit = impactSurface(lookOf(state), e.kind);
+          p.emit(e.x, e.kind === "stone" || e.kind === "concrete" ? 1.5 : 0.9, e.z, { n: 9, spd: hit.speed * 0.3, up: 0.8, col: hit.hot, col2: hit.cold, life: 0.45, size: 0.35, grav: 6, jit: 1.2 });
           this.sound(stone ? "stone_hit" : "wood_hit", e.x, e.z);
           break;
         }
@@ -2484,20 +2548,21 @@ export class GameView {
           break;
         case "orbSpawn":
           this.cb.message(t("An orb has appeared in the middle"), 1.6);
-          fx.wave(0, 0, 2.2, GOLD, 0.5, true);
           this.sound("orb_spawn", 0, 0);
           break;
         case "orbShove":
-          p.emit(e.x, 1.5, e.z, { n: 14, spd: 2.5, col: rgb(ORB_SPARK[0]), col2: rgb(ORB_SPARK[1]), life: 0.5, size: 0.35, jit: 0.6 });
+          p.emit(e.x, ORB_HOVER, e.z, { n: 14, spd: 2.5, ...ORB_SPARK, life: 0.5, size: [0.14, 0.35], jit: 0.6 });
           this.sound("stone_hit", e.x, e.z, 0.8);
           break;
         case "orbHit":
-          p.emit(e.x, 1, e.z, { n: 26, spd: 4.5, col: rgb(ORB_SPARK[0]), col2: rgb(ORB_SPARK[1]), life: 0.45, size: 0.45, jit: 0.4 });
+          this.world.orbRam();
+          p.emit(e.x, 1, e.z, { n: 26, spd: 4.5, ...ORB_SPARK, life: 0.45, size: [0.18, 0.45], jit: 0.4 });
           this.shakeAt(e.x, e.z, 0.35);
           this.sound("heavy_hit", e.x, e.z);
           break;
         case "orbBreak": {
-          fx.boom(e.x, e.z, 2.2, GOLDEN, GOLD);
+          orbBurst(fx.kit, e.x, e.z, this.reducedMotion);
+          this.shakeAt(e.x, e.z, 0.38);
           this.sound("orb_break", e.x, e.z);
           const u = unit(e.by);
           if (!u) break;
@@ -2509,6 +2574,14 @@ export class GameView {
           this.cb.message(t("Sudden death!"), 2.2, true);
           this.sound("sudden_death");
           this.shake = Math.max(this.shake, 0.5);
+          break;
+        case "drum":
+          this.world.obstacleHit(e.id);
+          if (e.answer) this.sound("ground_slam", e.x, 0, 0.85);
+          else {
+            this.sound("shield_block", e.x, 0, 0.75);
+            this.sound("drum_charge", -e.x, 0);
+          }
           break;
         case "pressWarn":
           // The Press's walls about to close in (PressWalls.ts marks the floor): the same warning a rift gives.

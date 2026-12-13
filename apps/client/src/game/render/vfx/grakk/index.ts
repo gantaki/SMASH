@@ -13,6 +13,7 @@ import { Cleave } from "./Cleave.ts";
 import { Counter } from "./Counter.ts";
 import { Hound } from "./Hound.ts";
 import { Leap } from "./Leap.ts";
+import { Standard, isStandard } from "./Standard.ts";
 import { ShieldBash } from "./ShieldBash.ts";
 import { Whirlwind } from "./Whirlwind.ts";
 import type { GRAKK_CODES } from "./codes.ts";
@@ -47,6 +48,7 @@ export const grakkFx: ChampionFxFactory = (kit) => {
   const counter = new Counter(kit);
   const bash = new ShieldBash(kit);
   const hound = new Hound(kit);
+  const standard = new Standard(kit);
   const whirl = new Whirlwind(kit);
 
   return {
@@ -72,6 +74,8 @@ export const grakkFx: ChampionFxFactory = (kit) => {
           return bash.owns(e.unit, c.time);
         case "channelTick":
           return codeOf(e.abilityId) === "grakk_whirl";
+        case "companionCover":
+          return isStandard(unitOf(s, e.unit));
         case "companionAttack":
           return e.heavy && isHound(s, unitOf(s, e.unit));
         default:
@@ -82,6 +86,9 @@ export const grakkFx: ChampionFxFactory = (kit) => {
     event(e, c) {
       const s = c.state;
       switch (e.t) {
+        case "companionCover":
+          if (isStandard(unitOf(s, e.unit)) && c.seen(e.unit, e.x, e.z)) standard.plant(e.x, e.z);
+          return;
         case "abilityFire": {
           const a = abilityById(e.abilityId);
           if (a?.kind !== "cone" || c.hidden.has(e.unit)) return;
@@ -215,6 +222,8 @@ export const grakkFx: ChampionFxFactory = (kit) => {
             const { col, hex } = c.palette(u.id);
             counter.hold(u.id, p.x, p.z, col, hex, c.time, dt);
           }
+        } else if (u.mode === "cover" && isStandard(u) && !hidden) {
+          standard.hold(u, p.x, p.z);
         } else if (u.mode === "go" && isHound(s, u)) {
           // A companion's colours are its owner's.
           const { col, hex } = c.palette(u.owner);
@@ -236,6 +245,7 @@ export const grakkFx: ChampionFxFactory = (kit) => {
       axe.frame((id) => at(c, id), c.time, dt);
       leap.frame();
       counter.frame();
+      standard.endFrame();
       hound.frame();
       whirl.frame();
       bash.frame(c.time);
@@ -246,6 +256,7 @@ export const grakkFx: ChampionFxFactory = (kit) => {
       leap.clear();
       counter.clear();
       bash.clear();
+      standard.clear();
       hound.clear();
       whirl.clear();
     },
@@ -272,6 +283,7 @@ export const grakkFx: ChampionFxFactory = (kit) => {
       bash.blow(0, 0, 0, 1, 3.1, 0.7, "#fff0b0", col, hex);
       bash.struck(5, 0, 2, 0, 1, 0, col);
       bash.slam(5, 0, 4, 0.7, col, hex);
+      standard.warm();
       hound.pushOff(0, 0);
       hound.run(3, 0, 0, false, col, hex, 0);
       hound.run(3, 1, 0, false, col, hex, 0);

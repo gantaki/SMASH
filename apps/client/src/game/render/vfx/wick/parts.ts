@@ -148,10 +148,10 @@ void main() {
   float w = 0.42 * pow(clamp(y / 0.28, 0.0, 1.0), 0.5) * pow(clamp((1.0 - y) / 0.72, 0.0, 1.0), 1.25);
   float d = abs(x) / max(w, 1e-3);
   float body = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.0, 0.06, y) * step(y, 1.0);
-  float core = (1.0 - smoothstep(0.0, 0.55, d)) * (1.0 - smoothstep(0.15, 0.6 + 0.15 * (fl - 1.0), y));
+  float core = (1.0 - smoothstep(0.0, 0.46, d)) * (1.0 - smoothstep(0.15, 0.6 + 0.15 * (fl - 1.0), y));
   float r = length(vec2(vUv.x - 0.5, vUv.y - 0.22)) / 0.34; float halo = pow(max(0.0, 1.0 - r), 2.2) * 0.55 * (0.7 + 0.3 * fl);
   vec3 c = mix(mix(uFEdge, uFMid, smoothstep(0.0, 0.8, 1.0 - d)), uFHot, core);
-  gl_FragColor = vec4((c * body * 1.4 + uFHalo * halo) * vA * uGain, 1.0);
+  gl_FragColor = vec4(c * body * 1.36 + uFHalo * halo * 0.78, vA * uGain);
 ${END}`;
 /**
  * A drop of wax along its flight (its head at the front): lit as a body from the upper left, a highlight on the head;

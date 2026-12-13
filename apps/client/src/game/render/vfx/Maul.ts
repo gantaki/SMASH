@@ -127,7 +127,7 @@ export class Maul {
       items.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, h: rand(...SHARDS.h), w: rand(0.16, 0.24), yaw: Math.atan2(Math.cos(a), Math.sin(a)), tilt: rand(0.3, 0.55), t0: (d / r - 0.6) * 0.1 });
     }
     heave(kit, items, ROCK, shardMaterial(hex, 0.9), { rise: 0.06, hold: 0.1, sink: 0.28 });
-    dustRing(kit, x, z, r * 0.7, 10, { speed: 3, life: 0.8, size: [0.6, 1.5], opacity: 0.36 });
+    dustRing(kit, x, z, r * 0.7, 7, { speed: 3, life: 0.72, size: [0.6, 1.4], opacity: 0.32 });
     chips(kit, x, 0.2, z, 9, chipMaterial(), { r: r * 0.38, speed: [1.5, 3.5], up: [4, 7], size: [0.06, 0.13], life: [0.6, 0.9] });
     motes(kit, x, 0.25, z, 16, col, { spd: 5, up: 0.25, life: 0.35, jit: r * 0.5 });
   }

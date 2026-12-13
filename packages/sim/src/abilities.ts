@@ -1,6 +1,7 @@
 // Ability pipeline: tryCast → (wind-up) → fire → behaviour for the ability's kind.
 // To add a mechanic: add a kind to packages/content/src/types.ts and one entry to `behaviors` below.
 
+import { closeSeam, startThreads, stepTarget, swapPin } from "./stitch.ts";
 import {
   ABILITY_SLOTS,
   COOLDOWN_SLOTS,
@@ -18,6 +19,9 @@ import {
 } from "@smash/content";
 import {
   applyOnHit,
+  canSacrifice,
+  heal,
+  sacrifice,
   breakVeil,
   cancelCast,
   carry,
@@ -125,7 +129,11 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
  * within that range, beside the companion (`folded`): clear of its gate's ring, on the side of it the cursor is on
  * (the caster's own side when the cursor is on the companion). The wind-up's telegraph is drawn from this too.
  */
-export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"blink">): { x: number; z: number; folded: boolean } {
+export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"blink">): { x: number; z: number; folded: boolean; pin?: number } {
+  if (a.needleStep) {
+    const target = stepTarget(state, u, a.needleStep);
+    if (target) return target;
+  }
   const pet = a.toCompanion ? companionOf(state, u) : undefined;
   if (a.toCompanion && pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) <= a.toCompanion.range) {
     const cmd = getChampion(u.champion).companion?.command;
@@ -174,10 +182,15 @@ export function slotCooldown(u: ChampionUnit, slot: AbilitySlot): number {
   return Math.max(u.chargeLocks?.[slot] ?? 0, chargesLeft(u, slot) ? 0 : u.cooldowns[slot]);
 }
 
+function emptyRecall(u: ChampionUnit, a: Ability): boolean {
+  return a.kind === "groundAoe" && !!a.unravel && !a.unravel.extras && !u.sewing?.pins.length;
+}
+
 /** Cooldown over and enough energy for the slot's ability as a press would start it (`ex`: its EX version). */
 export function isReady(u: ChampionUnit, slot: AbilitySlot, ex = false): boolean {
   const a = kitAbility(u, slot, ex);
   if (!a) return false;
+  if (emptyRecall(u, a)) return false;
   return cooldownLeft(u, slot, a) <= 0 && (!a.energyCost || u.energy >= a.energyCost);
 }
 
@@ -288,6 +301,8 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
   const cd = cooldownLeft(u, slot, a);
   if (cd > 0) return { reason: "cooldown", time: cd };
   if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
+  if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return { reason: "blocked", time: 0 };
+  if (emptyRecall(u, a)) return { reason: "blocked", time: 0 };
   // An empty drum says so, though the reload it is under is what blocks the button.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return { reason: "reload", time: 0 };
   if (abilityBlocked(u, slot, a)) return { reason: "blocked", time: 0 };
@@ -336,6 +351,12 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (u.whistle && slot === "companion" && (u.dead || u.forced || u.brace || abilityBlocked(u, slot, a))) return false;
   const hunt = huntPress(ctx, u, slot);
   if (hunt !== null) return hunt;
+  if (u.sewing?.seam?.slot === slot && a.kind === "groundAoe" && a.seam) {
+    if (!canAct(ctx, u) || abilityBlocked(u, slot, a)) return false;
+    if (jinxFizzle(ctx, u, slot, a.id)) delete u.sewing.seam;
+    else closeSeam(ctx, u, a);
+    return true;
+  }
   // A second press inside a leap's recast window (LeapAbility.recast): the second leap of the version in play, on
   // the cooldown the first one started and with nothing more to pay.
   const again = recastOpen(u, slot);
@@ -367,6 +388,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     return true;
   }
   if (!canAct(ctx, u)) return false;
+  if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return false;
   // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
   // that is paid for with the rounds left.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return false;
@@ -441,7 +463,9 @@ export function afterCast(u: ChampionUnit, slot: AbilitySlot, a: Ability): numbe
 /** The wind-up is over (or there was none): pay the cost and run the behaviour. */
 export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   const a = abilityOf(u, slot);
-  if (!a) return;
+  // The last pin may have expired during the wind-up. Leave the cooldown untouched.
+  if (!a || emptyRecall(u, a)) return;
+  if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return;
   unveil(ctx, u, a);
   if (a.energyCost) u.energy = Math.max(0, u.energy - a.energyCost);
   if (chargesLeft(u, slot) !== null) {
@@ -498,8 +522,11 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   // (A plain shot: a fan is not repeated.)
   const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
-  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
-  const spec = onHit ? { ...a, onHit } : a;
+  const opts = { offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, alliesOnly: !!a.gift, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
+  const shot = onHit ? { ...a, onHit } : a;
+  const spec = a.magneticReturn && !a.fan
+    ? { ...shot, range: Math.min(a.range, Math.max(u.radius, Math.hypot(u.aim.x - u.x, u.aim.z - u.z))) }
+    : shot;
   for (const c of doubles) {
     const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
     c.face = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
@@ -552,6 +579,16 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const share = u.chargeShare;
       u.chargeShare = 1;
       const full = share >= 1 - 1e-9;
+      if (a.gift) {
+        const charged = full && canSacrifice(ctx, u, a.gift.cost);
+        if (charged) sacrifice(ctx, u, a.gift.cost);
+        const amount = charged ? a.gift.fullHeal : a.allyHeal!;
+        if (Math.hypot(u.aim.x - u.x, u.aim.z - u.z) <= u.radius) {
+          heal(ctx, u, amount, u);
+          ctx.events.push({ t: "throughAlly", unit: u.id, x: u.x, z: u.z, abilityId: a.id });
+        } else shoot(ctx, u, { ...a, allyHeal: amount }, undefined, undefined, slot);
+        return;
+      }
       const range = chargedReach(a, share)!;
       const onHit = full ? a.charge.full : { ...a.onHit, damage: a.charge.damage.min + (a.onHit.damage - a.charge.damage.min) * share };
       const pierce = full ? a.charge.fullPierce : a.pierce;
@@ -577,8 +614,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     }
   },
 
-  groundAoe(ctx, u, a) {
+  groundAoe(ctx, u, a, slot) {
     const p = reach(ctx.state, u, u.aim, a.maxRange);
+    if (startThreads(ctx, u, a, slot, p)) return;
     const id = ctx.state.nextId++;
     ctx.state.grounds.push({
       id,
@@ -688,10 +726,17 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius, abilityId: a.id, empowered });
   },
 
-  blink(ctx, u, a) {
+  blink(ctx, u, a, slot) {
     const p = blinkTarget(ctx.state, u, a);
+    if (a.needleStep && p.pin !== undefined) swapPin(u, p, p.pin, slot, a.needleStep.duration);
+    if (a.remanence) for (const shot of ctx.state.projectiles) {
+      const disc = shot.disc;
+      if (shot.owner !== u.id || !disc || disc.address) continue;
+      disc.mark = { x: u.x, z: u.z };
+      disc.markUntil = shot.age + a.remanence;
+    }
     if (a.departure) blinkPuff(ctx, u, a, a.departure);
-    ctx.events.push({ t: "blink", unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
+    ctx.events.push({ t: "blink", abilityId: a.id, unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
     u.x = p.x;
     u.z = p.z;
     u.mvx = u.mvz = 0;
@@ -739,6 +784,13 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   nova(ctx, u, a) {
+    if (a.wave) {
+      sacrifice(ctx, u, a.wave.cost);
+      cleanse(ctx, u);
+      u.dawn = { x: u.x, z: u.z, elapsed: 0, touched: [] };
+      ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
+      return;
+    }
     if (a.deflect) ctx.state.deflectors.push({ id: ctx.state.nextId++, owner: u.id, team: u.team, radius: a.deflect.radius, time: a.deflect.duration });
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
@@ -828,6 +880,11 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const pet = a.companion ? companionOf(ctx.state, u) : undefined;
     if (pet && onField(pet) && !on.includes(pet)) on.push(pet);
     for (const t of on) {
+      if (a.redirect && t.kind === "champion" && t !== u) {
+        const { share, range, reduction, duration } = a.redirect;
+        t.cover = { owner: u.id, share, range, reduction, end: ctx.state.roundTime + duration };
+        continue;
+      }
       if (a.cleanse) cleanse(ctx, t);
       if (a.frees) freeMovement(ctx, t);
       applyStatuses(ctx, t, status, { source: u });
@@ -861,6 +918,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       duration: a.duration,
       tickInterval: a.tickInterval,
       onTick: a.onTick,
+      ...(a.once ? { touched: [] } : {}),
       abilityId: a.id,
     });
     ctx.events.push({ t: "firewallSpawn", id, x: p.x, z: p.z, ux, uz, halfLength: a.halfLength, abilityId: a.id });
@@ -1376,3 +1434,26 @@ export function castProgress(state: MatchState, u: ChampionUnit): number {
   return c.total > 0 ? Math.max(0, Math.min(1, 1 - c.time / c.total)) : 1;
 }
 
+/** A released wave stays where it began and crosses each target once, even if the caster moves. */
+export function advanceDawn(ctx: Ctx, u: ChampionUnit): void {
+  const w = u.dawn;
+  const a = abilityOf(u, "ultimate");
+  if (!w || a?.kind !== "nova" || !a.wave) return;
+  w.elapsed = Math.min(w.elapsed + ctx.dt, a.wave.duration);
+  const radius = a.radius * w.elapsed / a.wave.duration;
+  for (const t of [...hittables(ctx, u.team), ...champions(ctx.state).filter(t => t !== u && t.team === u.team && onField(t))]) {
+    const id = t === "orb" ? -1 : t.id;
+    const p = targetPos(ctx, t);
+    if (w.touched.includes(id) || Math.hypot(p.x - w.x, p.z - w.z) > radius + p.radius * rules.areaBodyFactor) continue;
+    w.touched.push(id);
+    if (t !== "orb" && t.team === u.team) {
+      cleanse(ctx, t);
+      heal(ctx, t, a.wave.heal, u);
+    } else applyOnHit(ctx, t, a.onHit, u, w.x, w.z, { ability: a.id });
+  }
+  if (w.elapsed >= a.wave.duration) {
+    damageStructuresInArea(ctx, w.x, w.z, a.radius, a.onHit.damage, u);
+    if (a.cratePush) pushCrates(ctx, w.x, w.z, a.radius, a.cratePush, u);
+    delete u.dawn;
+  }
+}

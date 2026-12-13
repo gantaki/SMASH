@@ -214,6 +214,10 @@ const suspect: string[] = [];
 
 for (const { id, pack, events, maxSeconds: limit, wordless } of SOURCES) {
   if (!asked(id)) continue;
+  if (pack.tts.local) {
+    console.log(`${id} uses local synthesis. See assets/voice/README.md for the render command.`);
+    continue;
+  }
   const dir = join(OUT, id);
   const sidecarPath = join(dir, "lines.json");
   const sidecar: Sidecar = existsSync(sidecarPath) ? (JSON.parse(readFileSync(sidecarPath, "utf8")) as Sidecar) : { voice: pack.tts.voice, lines: {} };

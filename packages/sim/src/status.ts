@@ -10,6 +10,9 @@ import { angleDiff } from "./math.ts";
 import { mouthBlocks } from "./mouth.ts";
 import { abilityOf, companionOf, creditOf, isDouble, isEffigy, kitAbility, onField, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
 
+/** Meters a second under which a champion counts as standing (a numerical tolerance: drift after a stop). */
+const WALK_EPS = 0.3;
+
 const DEG = Math.PI / 180;
 
 /** Why a status came off before (or when) its time ran out. Reported in the statusEnd event. */
@@ -652,6 +655,16 @@ function holdTethers(ctx: Ctx, u: Unit): void {
   }
 }
 
+/**
+ * Whether a champion is walking now (StatusDef.walking): moving under its own legs, its own steps or driven ones (a
+ * fear walks it). A leap, a dash, a slide (scurry), a roll, a blink or a shove is not walking, nor is standing rooted
+ * or being carried inside another unit (asked by name, not left to `mvx` being cleared when each starts).
+ */
+function walking(u: Unit): boolean {
+  if (u.kind !== "champion" || u.inside >= 0 || u.forced || u.leap || u.dash || u.scurry || u.roll || blocked(u, "move")) return false;
+  return Math.hypot(u.mvx, u.mvz) > WALK_EPS;
+}
+
 /** The statuses that act on a clock (`periodic`: burn, regen) act and run down. Only for a living unit while the round is fought. */
 export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
   if (ctx.state.phase !== "fight") return;
@@ -660,7 +673,9 @@ export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
     const interval = STATUSES[id].tickInterval!;
     if (!s || u.dead) continue;
     s.time = dec(s.time, ctx.dt);
-    s.tick -= ctx.dt;
+    // A bleed (StatusDef.walking) ticks faster while its champion walks.
+    const pace = STATUSES[id].walking;
+    s.tick -= pace && walking(u) ? ctx.dt * pace : ctx.dt;
     if (s.tick <= 0) {
       s.tick += interval;
       const source = unitById(ctx.state, s.source) ?? null;

@@ -7,17 +7,21 @@
 // The arenas are warmed on it on the title screen (arenaWarmup.ts).
 
 import * as THREE from "three";
+import { settings } from "../../settings/settings.ts";
 import { anchorShadersOn } from "./gfx.ts";
 
 const renderers = new WeakMap<HTMLCanvasElement, THREE.WebGLRenderer>();
 const kept = new WeakMap<THREE.WebGLRenderer, WeakSet<object>>();
+
+/** Cap the 3D buffer only. The HTML interface and aiming coordinates stay in CSS pixels. */
+export const stageRatio = (dpr: number, economy: boolean): number => Math.min(dpr || 1, economy ? 1.5 : 2);
 
 /** The renderer of `canvas`, made the first time it is asked for and kept for as long as the canvas lives. */
 export function stageRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   let renderer = renderers.get(canvas);
   if (renderer) return renderer;
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(stageRatio(window.devicePixelRatio, settings.get().economy));
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.92;

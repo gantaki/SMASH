@@ -33,8 +33,8 @@ const COPING_TILE = 1.4;
  * The leaves: the sides a shade quieter than the drawing, as ivy is (darker and greyer than Krom's moss); the clipped
  * top lighter, the face a cel drawing shows brightest (a dark top on a light floor reads as a hole).
  */
-const LEAF_SIDE = 0xa8a898;
-const LEAF_TOP = 0xd6d4c2;
+const LEAF_SIDE = 0x79a88e;
+const LEAF_TOP = 0x98d7b1;
 
 /** Builds the hedge into `g` and returns the material of its leaves. */
 export function buildHedge(g: THREE.Group, width: number, depth: number): THREE.MeshToonMaterial {

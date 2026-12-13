@@ -1,6 +1,7 @@
 // Champion and companion models: the glTF model where characters.ts lists one, a placeholder of primitives otherwise.
 // Views read sim state and animate; they never write to it.
 
+import { attachField } from "./vfx/ferro/field.ts";
 import * as THREE from "three";
 import { getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
@@ -1141,6 +1142,53 @@ function buildHaul(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, legs, focus: new THREE.Vector3(0.06, -0.2, 1.6), swingAxis: "y" };
 }
 
+/** Zari's silhouette from above: a black bob, a white forelock and a porcelain mask. */
+function buildZari(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  const ink = M(0x211628), rose = M(0xef124f), porcelain = M(0xfff1d6), gold = M(0xffc43a), ivory = M(0xffefce);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  add(new THREE.CylinderGeometry(0.27, 0.56, 0.62, 12), rose, 0, 0.54, -0.07);
+  add(new THREE.CylinderGeometry(0.56, 0.58, 0.07, 12), gold, 0, 0.23, -0.07);
+  add(G.sphere, ink, 0, 0.89, 0, [0.32, 0.4, 0.25]);
+  add(G.sphere, rose, 0, 1.24, 0, [0.43, 0.33, 0.3]);
+  add(new THREE.CylinderGeometry(0.35, 0.34, 0.07, 12), gold, 0, 1.03, 0);
+  add(G.sphere, ink, 0, 1.73, -0.15, [0.51, 0.55, 0.49]);
+  add(G.sphere, porcelain, 0, 1.68, 0.17, [0.39, 0.4, 0.38]);
+  for (const side of [-1, 1]) {
+    add(G.sphere, ink, side * 0.22, 0.13, 0.06, [0.16, 0.14, 0.23]);
+    add(G.sphere, ivory, side * 0.46, 1.24, 0, [0.27, 0.29, 0.27]);
+    add(G.sphere, ivory, side * 0.4, 1.56, 0.32, [0.075, 0.09, 0.075]);
+    add(G.sphere, ink, side * 0.16, 1.79, 0.5, [0.115, 0.07, 0.05]).rotation.z = side * 0.26;
+    add(G.sphere, gold, side * 0.16, 1.78, 0.535, [0.046, 0.048, 0.025]);
+    add(G.oct, ink, side * 0.39, 1.87, -0.13, [0.32, 0.46, 0.5]).rotation.z = -side * 0.47;
+    add(G.oct, ink, side * 0.28, 2.09, -0.11, [0.43, 0.29, 0.46]).rotation.z = -side * 0.36;
+    add(G.oct, ink, side * 0.35, 1.39, -0.06, [0.24, 0.34, 0.18]).rotation.z = -side * 0.78;
+    for (const angle of [-0.7, 0.7]) {
+      add(G.box, gold, side * 0.105, 1.58, 0.535, [0.026, 0.105, 0.026]).rotation.z = angle;
+    }
+  }
+  add(G.sphere, ivory, 0.19, 2.08, 0.23, [0.13, 0.18, 0.34]).rotation.y = 0.5;
+  add(G.sphere, ivory, 0.33, 1.93, 0.39, [0.1, 0.21, 0.1]).rotation.z = 0.4;
+  // She pinches the thread in one hand and raises a finger to the stitches with the other.
+  limb(body, ivory, V(-0.46, 1.23, 0), V(-0.69, 1.04, 0.24), 0.15, 0.1);
+  limb(body, ink, V(-0.69, 1.04, 0.24), V(-0.72, 1.4, 0.45), 0.11, 0.14);
+  add(G.sphere, gold, -0.72, 1.4, 0.45, [0.095, 0.095, 0.095]);
+  add(G.sphere, porcelain, -0.72, 1.53, 0.48, [0.1, 0.12, 0.09]);
+  limb(body, porcelain, V(-0.75, 1.59, 0.48), V(-0.58, 1.7, 0.51), 0.046, 0.018);
+  limb(body, porcelain, V(-0.67, 1.53, 0.5), V(-0.58, 1.68, 0.51), 0.046, 0.018);
+  const arm = new THREE.Group();
+  arm.position.set(0.43, 1.22, 0.1);
+  body.add(arm);
+  limb(arm, ivory, V(0, 0, 0), V(0.03, -0.24, 0.26), 0.14, 0.1);
+  limb(arm, ink, V(0.03, -0.24, 0.26), V(-0.27, 0.02, 0.51), 0.11, 0.14);
+  add(G.sphere, gold, -0.27, 0.02, 0.51, [0.09, 0.09, 0.09], arm);
+  add(G.sphere, porcelain, -0.36, 0.12, 0.52, [0.12, 0.115, 0.085], arm);
+  limb(arm, porcelain, V(-0.43, 0.15, 0.52), V(-0.43, 0.39, 0.49), 0.04, 0.034);
+  const focus = V(-0.43, 0.48, 0.48);
+  limb(arm, ink, V(-0.43, 0.39, 0.49), focus, 0.035, 0.005);
+  return { arm, focus, swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -1278,7 +1326,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul, nagi: buildZari };
 
 /**
  * How see-through a champion is drawn for this viewer. Veiled: `ghost` for its own side, `shimmer` for an enemy close
@@ -1314,6 +1362,7 @@ export class ChampionView {
   private readonly mats: Mats = [];
   private readonly rig: Rig;
   /** Clip playback for an animated model, or null for pivots driven in code. */
+  private readonly field?: ReturnType<typeof attachField>;
   private readonly animator: Animator | null;
   /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
   private readonly weaponGlow: WeaponGlow | null;
@@ -1433,6 +1482,7 @@ export class ChampionView {
     this.root.add(this.candle);
     this.candleFlame = CandleFlames.on([this.candleWick], WICK_FLAME, this.candle);
     this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
+    if (u.champion === "ferro" && this.rig.anim) this.field = attachField(this.rig.anim.root, true);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
 
@@ -1522,7 +1572,7 @@ export class ChampionView {
   flash(): void {
     this.flashT = FLASH_TIME;
     // A flinch, unless an attack is playing: the blow being dealt matters more than the one taken.
-    if (this.animator && !this.animator.busy) this.animator.play("hit", true);
+    if (this.animator && !this.animator.busy) this.animator.play(this.field ? "flinch" : "hit", true);
   }
 
   /** The veil look its materials have now. */
@@ -1548,6 +1598,7 @@ export class ChampionView {
     const see = this.veilLook !== "none" || holo > 0;
     if (Math.abs(k - this.shownK) < 1e-3 && see === this.shownSeeThrough) return;
     const flip = see !== this.shownSeeThrough;
+    this.field?.setOpacity(k);
     this.shownK = k;
     this.shownSeeThrough = see;
     for (const v of this.veilMats) {
@@ -1699,6 +1750,7 @@ export class ChampionView {
   /** The view is going away: give back what the ragdoll took out of it (a placeholder's parts sit in the scene). */
   dispose(): void {
     this.endRagdoll();
+    this.field?.dispose();
   }
 
   private endRagdoll(): void {
@@ -1809,7 +1861,7 @@ export class ChampionView {
     this.lastAction = mark;
     // Up on a perch, a model that has a crouch for it stands in it instead of the idle.
     const perch = this.rig.anim?.setup.perch;
-    animator.locomote(speed, perch && hasStatus(u, "perch") ? perch : "idle", heading);
+    animator.locomote(speed, this.field && this.stowed ? "suspend" : perch && hasStatus(u, "perch") ? perch : "idle", heading);
     // A stun or a sleep all but stops it (statusMarks.ts).
     animator.update(dt * this.marks.animRate);
   }
@@ -1903,6 +1955,7 @@ export class ChampionView {
         this.animate(u, moving ? speed : 0, heading, dt);
         // After the clips: they key every bone's scale, the thing in hand's included.
         this.stowBone?.scale.setScalar(this.stowed ? 0 : 1);
+        this.field?.update(time, this.stowed ? 0.45 : u.cast ? 2.2 : 1.55, this.flashT / FLASH_TIME);
       } else body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
       // A roll: curled up, turning over about its middle. On the spot first, then with the ground it covers.
       this.tumble = u.roll ? this.tumble + dt * (u.roll.phase === "spin" ? TUMBLE_SPIN * (1.4 - u.roll.time) : TUMBLE_ROLL) : 0;
@@ -2122,6 +2175,11 @@ export class ChampionView {
       // Embers off a burning body (statusMarks.ts says when).
       particles.emit(pose.x + rand(-0.25, 0.25), this.height + rand(0.7, 1.5), pose.z + rand(-0.25, 0.25), { spd: 0.25, vy: 1.4, col: EMBER_COL, col2: EMBER_COL2, life: 0.7, size: 0.2, jit: 0.5 });
     }
+    if (Math.random() < dt * this.marks.drops) {
+      // Drops off a bleeding body (statusMarks.ts says when), falling to the floor.
+      const col = rgb(this.marks.dropColor);
+      particles.emit(pose.x + rand(-0.3, 0.3), this.height + rand(0.5, 1.2), pose.z + rand(-0.3, 0.3), { spd: 0.3, vy: -0.4, grav: 9, col, col2: col, life: 0.45, size: 0.13, size1: 0.08, jit: 0.15 });
+    }
     const stuck = Math.round(statusStrength(u, "quills"));
     this.stuck.forEach((q, i) => (q.visible = i < stuck));
     if (u.roll && Math.random() < dt * (u.roll.phase === "go" ? 70 : 30)) {
@@ -2210,6 +2268,7 @@ export class CompanionView {
   /** An effigy's link drawn on the floor round it: brighter while it holds somebody. */
   private linkRing?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** A stake in flight: what turns it end over end, and where it was thrown from (seen first), for its arc. */
+  private readonly sunRays: Mats = [];
   private spinner?: THREE.Group;
   private thrownFrom: { x: number; z: number } | null = null;
   /** A Fork's last pulse (view time) and the lock it left, to shake it while it cannot be rung again. */
@@ -2237,6 +2296,7 @@ export class CompanionView {
     ring.position.y = 0.03;
     ring.name = "ground-ring";
     root.add(ring);
+    if (kind === "lodestone") return; // Drawn by the magnetic field effect.
     if (kind === "lanternMoth" && this.animatedModel(kind)) {
       // The animated moth (lantern_moth_rig.py) is in the body: its glowing abdomen is the lantern, brighter the
       // stronger the light (update). Its reach is drawn on the ground while it hangs, as below.
@@ -2447,6 +2507,31 @@ export class CompanionView {
       this.halo.scale.setScalar(TADPOLE_BUBBLE);
       body.add(this.halo);
       body.position.y = TADPOLE_HEIGHT;
+    } else if (kind === "sunDisc") {
+      const { M, add } = builder(body, this.mats);
+      const rim = M(0xffb429), core = M(0xfff1a2);
+      const wheel = this.spinner = new THREE.Group();
+      body.add(wheel);
+      const spoke = new THREE.BoxGeometry(1, 1, 1);
+      const vertices = spoke.attributes.position!;
+      for (let i = 0; i < vertices.count; i++) {
+        vertices.setX(i, vertices.getX(i) * (1 + .86 * vertices.getZ(i)));
+      }
+      spoke.computeVertexNormals();
+      // One separately lit panel per eighth of the disc's remaining health.
+      for (let i = 0; i < 8; i++) {
+        const a = TAU * i / 8;
+        const ray = M(0xfff2ae);
+        const panel = add(spoke, ray, 0.365 * Math.sin(a), 0, 0.365 * Math.cos(a), [0.15, 0.082, 0.42], wheel);
+        panel.rotation.y = a;
+        const clasp = add(G.box, rim, .57 * Math.sin(a), 0, .57 * Math.cos(a), [.142, .11, .113], wheel);
+        clasp.rotation.y = a;
+        this.sunRays.push(ray);
+      }
+      add(new THREE.TorusGeometry(.548, .045, 6, 48), rim, 0, 0, 0, [1, 1, 1], wheel).rotation.x = Math.PI / 2;
+      add(G.sphere, rim, 0, 0, 0, [0.246, 0.11, 0.246], wheel);
+      add(G.sphere, core, 0, .049, 0, [0.207, .113, .207], wheel);
+      add(G.oct, M(0x235abd), 0, -.11, 0, [.10, .067, .14], wheel);
     } else if (kind === "tuningFork" && this.forkModel()) {
       // His Fork (above), and a bead of light between its prongs that swells when it can be rung again. Its reach is
       // drawn on the ground while it stands (Fx.ts).
@@ -2558,6 +2643,15 @@ export class CompanionView {
       shell.scale.setScalar(0.78);
       body.add(core, this.halo, shell);
       body.position.y = 1.8;
+    } else if (kind === "shuttle") {
+      const { M, add } = builder(body, this.mats);
+      const gold = M(0xffbd22), ivory = M(0xffefce), rose = M(0xec1853);
+      add(new THREE.CylinderGeometry(0.15, 0.045, 1.6, 10), gold, 0, 0.8, 0);
+      const eye = add(new THREE.TorusGeometry(0.24, 0.086, 8, 16), gold, 0, 1.96, 0);
+      eye.scale.y = 1.75;
+      eye.rotation.x = -0.42;
+      add(new THREE.TorusGeometry(0.45, 0.055, 6, 20), ivory, 0, 0.08, 0).rotation.x = Math.PI / 2;
+      add(new THREE.TorusGeometry(0.28, 0.045, 6, 16), rose, 0.25, 1.92, 0).rotation.x = 1.1;
     } else if (kind === "standard") {
       // Grakk's legion Standard (a placeholder): an iron-shod oak pole with a crossbar, the legion's cloth hanging from
       // it in red with a gold border, a gold boss on top. No face: it is a thing. Its ring of guard is drawn round it
@@ -2575,7 +2669,7 @@ export class CompanionView {
       for (const sx of [-1, 1]) add(G.box, gold, sx * 0.41, 1.95, 0.04, [0.05, 1.1, 0.035]);
       add(G.sphere, gold, 0, 2.82, 0, [0.12, 0.12, 0.12]);
       if (standard.command.kind === "post" && standard.command.aura) {
-        this.lightRing = new THREE.Mesh(G.ring, basic(0xffc93c, 0.5));
+        this.lightRing = new THREE.Mesh(G.hairline, basic(0xffc93c, 0.5));
         this.lightRing.scale.setScalar(standard.command.aura.radius);
         this.lightRing.position.y = 0.05;
         this.lightRing.visible = false;
@@ -2782,7 +2876,8 @@ export class CompanionView {
     this.body.rotation.y = pose.face;
     // A companion has no drawing of its own for any status: all it can be under show as motes (a stun and a slow too).
     emitStatusMotes(this.particles, c, pose.x, pose.z, this.flying ? COMPANION_HEAD_FLYING : COMPANION_HEAD, time, dt);
-    if (this.kind === "standard") {
+    if (this.kind === "lodestone") return;
+    if (this.kind === "standard" || this.kind === "shuttle") {
       // Flying to where it is planted, it leans along its throw; planted, its ring of guard shows on the floor.
       const standing = c.mode === "cover";
       this.body.rotation.x = standing ? 0 : 0.5;
@@ -2978,6 +3073,19 @@ export class CompanionView {
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
         this.flashOn = this.flashT > 0;
       }
+      return;
+    }
+    if (this.kind === "sunDisc" && this.spinner) {
+      const thrown = c.mode === "go";
+      this.body.rotation.set(.46, 0, 0);
+      this.body.position.y = thrown ? 1.3 + Math.min(.65, Math.hypot(c.x - c.tx, c.z - c.tz) * .28) : .95 + .075 * Math.sin(3*time);
+      this.spinner.rotation.y = time * (thrown ? 6 : .6);
+      this.sunRays.forEach((ray, i) => {
+        const lit = i < c.hp / c.maxHp * this.sunRays.length;
+        ray.color.setHex(lit ? 0xfff2ae : 0x73472c);
+        ray.emissive.setHex(lit ? 0x83661c : 0x000000);
+        ray.emissive.addScalar(this.flashT / FLASH_TIME);
+      });
       return;
     }
     if (this.kind === "tuningFork") {

@@ -8,13 +8,10 @@ import { t } from "../i18n/t.ts";
 import { abilityCost, worksWithNames } from "./abilityText.ts";
 import { ABILITY_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 import type { ChatLine } from "./chatLog.ts";
-import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
-import { LangPicker } from "./LangPicker.tsx";
 import { Lobby } from "./Lobby.tsx";
 import { ArenaChip, ArenaChooser, RandomChampTile, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
 import type { MenuPrefs } from "./menuPrefs.ts";
-import { NameField } from "./NameField.tsx";
 import { BackButton, Practice } from "./Practice.tsx";
 import { RichText } from "./RichText.tsx";
 import { RoomLobby } from "./RoomLobby.tsx";
@@ -99,9 +96,8 @@ export function Menu(p: Props) {
   const [slot, setSlot] = useState<AbilitySlot>("primary");
   // As in a fight: with Shift held, a button that has an EX version shows that version.
   const shift = useShiftHeld();
-  const [help, setHelp] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const modal = help || settingsOpen;
+  const modal = settingsOpen;
   // A sheet over the stage: the portrait steps aside for it.
   const sheet = p.view === "rooms";
   const c = getChampion(p.champion);
@@ -117,17 +113,9 @@ export function Menu(p: Props) {
       <header className="menu-top" inert={modal}>
         <img className="logo" src={LOGO} alt="SMASH" draggable={false} />
         <div className="menu-tools">
-          <NameField online={p.online} />
-          <LangPicker />
-          <SoundToggle audio={p.audio} />
-          <SettingsButton onClick={() => setSettingsOpen(true)} />
-          <button className="pill" onClick={() => setHelp(true)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.01" />
-            </svg>
-            {t("How to play")}
-          </button>
+          {/* The corner: the sound and the settings, icons alone (their names are in their tooltips). */}
+          <SoundToggle audio={p.audio} bare />
+          <SettingsButton bare onClick={() => setSettingsOpen(true)} />
         </div>
       </header>
 
@@ -233,8 +221,7 @@ export function Menu(p: Props) {
         <PlayArea {...p} />
       </main>
 
-      {help && <HowToPlay onClose={() => setHelp(false)} />}
-      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsPanel online={p.online} onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

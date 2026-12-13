@@ -978,3 +978,67 @@ describe("Phalena's wind and a champion in the middle of another kit's action", 
     expect(hasStatus(l, "weaken")).toBe(true);
   });
 });
+
+describe("Solara's cover across kits", () => {
+  it("breaks the bond when Chanchu swallows the guard", () => {
+    const s = scene("gulp", "grakk", "solara", "cairn");
+    const [frog, enemy, guard, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(enemy, -12, 8);
+    place(frog, 0, 5);
+    place(guard, 0, 1);
+    s.press(2, "q", frog.x, frog.z);
+    s.run(0.1);
+    expect(frog.cover?.owner).toBe(guard.id);
+    s.press(0, "secondary", guard.x, guard.z);
+    s.run(tongue.castTime! + 0.5);
+    expect(guard.inside).toBe(frog.id);
+    expect(frog.cover).toBeUndefined();
+  });
+});
+
+describe("Zari against a support", () => {
+  it("Unravel reduces Solara's Gift of Life to an ally and to herself", () => {
+    for (const self of [false, true]) {
+      const s = scene("nagi", "solara", "grakk", "pyra");
+      const [zari, solara, far, ally] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+      place(zari, -4, 4.5);
+      place(solara, 1, 4.5);
+      place(far, -12, -8);
+      place(ally, 5, 4.5);
+      for (let i = 0; i < 2; i++) {
+        s.press(0, "primary", solara.x, solara.z);
+        s.run(0.8);
+      }
+      s.press(0, "secondary", solara.x, solara.z);
+      s.run(0.8);
+      expect(hasStatus(solara, "weaken")).toBe(true);
+      const recipient = self ? solara : ally;
+      recipient.hp -= 30;
+      const before = recipient.hp;
+      s.press(1, "secondary", recipient.x, recipient.z);
+      s.run(0.8);
+      expect(recipient.hp - before).toBeCloseTo(14 * 0.65);
+    }
+  });
+
+
+  it("Unravel reduces both halves of Trill's Aria, including the jump back to himself", () => {
+    const s = scene("nagi", "trill");
+    const [nagi, fiddler] = s.c as [ChampionUnit, ChampionUnit];
+    place(nagi, -4, 4.5);
+    place(fiddler, 1, 4.5);
+    for (let i = 0; i < 2; i++) {
+      s.press(0, "primary", fiddler.x, fiddler.z);
+      s.run(0.8);
+    }
+    s.press(0, "secondary", fiddler.x, fiddler.z);
+    s.run(1);
+    expect(hasStatus(fiddler, "weaken")).toBe(true);
+    const before = fiddler.hp;
+    s.press(1, "secondary", nagi.x, nagi.z);
+    s.run(1);
+    expect(nagi.maxHp - nagi.hp).toBeCloseTo(14 * 0.65);
+    expect(fiddler.hp - before).toBeCloseTo(12 * 0.65);
+  });
+});

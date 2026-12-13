@@ -1,7 +1,7 @@
 # Arenas
 
 What every arena shares, what stands on it and what each thing does to a body thrown into it, the fog of war, the
-mechanics lab, the five arenas and sudden death. Numbers live in `packages/content/src/arena.ts` (`arena`, `rules`,
+mechanics lab, the six arenas and sudden death. Numbers live in `packages/content/src/arena.ts` (`arena`, `rules`,
 `OBSTACLES`), `arenas.ts` (the layouts) and `lab.ts` (the surfaces and the lab).
 
 ## The stone arena
@@ -16,10 +16,17 @@ Every arena is a slab of stone with a wall round it, the orb in the middle and s
   what a layout paints its surfaces on ("Mechanics lab").
 - **The dais**: a plate of dressed stone in the middle (`orbDais`, 3.5–5.6 m by arena), where a team **charges its
   energy** (`GAME_DESIGN.md` "Objectives"). Its ring of 24 runes is the **orb's clock**: they light one by one as the
-  orb's spawn comes closer, blink for the last 3 s and all burn while it is out (`render/OrbClock.ts`).
+  orb's spawn comes closer, blink for the last 3 s and all burn while it is out (`render/OrbClock.ts`). The edge
+  lights in the holding team's colour. When both teams stand on it, the line breaks into ivory arcs and charging
+  stops. Blue light runs in along the stone joints before the orb appears, then spreads out from the middle.
+  When the orb breaks, the runes fade together. A blue-white flash, a ripple and fans of sparks mark the spot
+  where it broke. Two glints sweep around the ripple. The blue and ice-white sparks curve in the same
+  direction, with the finer ones turning a little further as they fall.
+  The camera shakes briefly, less at a distance.
 - **The orb** (the centre) appears at **15 s** with **40 HP** in a duel (+10 for each champion a team has beyond the
   first: 50 in 2v2, 60 in 3v3). It blocks movement and projectiles. The **last hitter** gets **+20 HP and +25 energy**.
-  It comes back 20 s after it breaks, in the centre.
+  It comes back 20 s after it breaks, in the centre. Its halo pulses faster at low health. A hit on the crystal
+  makes it flash. In flight it trails light and sheds a ring when it hits a fighter (`render/OrbGlow.ts`).
   - **It moves.** Whatever shoves a champion shoves the orb **1.5× as far** (and further again on ice: the floor's
     knockback factor where it lies); a hook drags it in to its stop distance. A hit that does not shove only damages
     it. It slides, slows (friction 7 m/s²) and bounces off walls, crates and the arena wall.
@@ -53,7 +60,7 @@ One rule: **stone, concrete and the hedges do not break; wood does, and so does 
 | **Hedges** (3 m long, in a waist-high stone planter) | hard | Block movement and **sight**, and a body shoved into one is **slammed** against its stone; but **shots go through** its leaves (`shotsPass`): a hedge hides who is behind it, never protects him. They do not break. On the Stone Arena and the Mill Quay. |
 | **Wood** barriers (low, **60 HP**) | soft | Block movement and projectiles, **not sight**. Everything that hits one damages it (a projectile it stops, a blow or blast that reaches it, a body thrown into it: 20). At 0 it is **gone for the round**. It darkens as it wears. |
 | **Spiked** walls (low) | hard, spiked | An iron-bound beam: low like a barrier, but it does not break, and a slam into it deals **+15**. On the Forge (in its flank pockets and before its spawns) and the lab. A layout can make the whole arena wall spiked (`spikedWall`: the Frost Gates, the Press). |
-| **Bumpers** | springy | Touching one kicks you **2.2 m** away (a weak shove, so a wall beside it stuns nobody); a body shoved into one bounces **4.5 m** instead of slamming. On the lab. |
+| **Bumpers** | springy | Touching one kicks you **2.2 m** away (a weak shove, so a wall beside it stuns nobody); a body shoved into one bounces **4.5 m** instead of slamming. On the lab and Thunder Court. |
 | **Crates** (**40 HP**) | soft | Pushed by a shove, pulled by a hook. Faster than 3.5 m/s, a crate bumps the enemy it hits as wood does a body thrown into it: **5 damage and a fading 60% slow over 0.6 s** (`rules.bump`), no knockback; the orb takes the 5 damage. Everything that hits one damages it; a broken crate is **gone for the round**: ammunition that runs out. |
 | **Powder barrels** (**40 HP**, no health bar) | soft | A crate that blows up. Hurt down to **20** it **catches** and burns the rest away in **2 s** (10 a second); whatever hurts it meanwhile burns it down sooner, and at 0 it explodes, **at once** if all 40 go in one go (a heavy blow, two blows in a tick). Burning, it can still be pushed, thrown, lifted. The blast, **3.5 m**: **15 damage and a 4 m knockback** to everyone, both teams, and the orb, and 20 to crates, raised walls and other barrels (a whole barrel in it catches; one already burning low goes off with it). Credited to whoever last moved or struck it, so shooting one beside an enemy is your blast. It is **lighter than a crate**: every blow that hurts it rolls it at least **3.4 m/s** away (about half a metre; a nudge rams nobody), and it rolls on 90% of a crate's friction. It is drawn as a red powder keg (a model, shoulder high, as wide as its body), its fuse bent off to one side. What it shows instead of a bar: only whether it burns. Burning, the tip of its fuse flames, a white-hot core with a halo, larger as it burns down; the barrel flashes faster, and its blast is drawn on the floor, filling toward the edge. **Four on every arena**, two mirrored pairs, each laid where its blast throws a body into something (a wall, the fire, a gate, the water, the spikes), never by a spawn or on the dais. |
 | **Raised walls** (**40 HP**) | hard | Put up by an ability (Krom's Raise Wall and Colosseum). Stand a few seconds, block both sides **and sight**, can be broken and slammed into, then come down. |
@@ -113,7 +120,7 @@ Numbers in `rules.vision`; the rule is `visibleTo` in `packages/sim/src/vision.t
 A layout of the training range for trying floor surfaces and interactive objects by hand before an arena is built
 round them. The range opens on it; **6** (or the panel's "Mechanics lab") switches between the lab and the arena's own
 layout and resets the range. It stands inside the picked arena's wall, so it exists only on an arena at least 18 m to
-its nearest wall (the Stone Arena, the Forge, the Frost Gates); on the Mill Quay and the Press **6** only resets the
+its nearest wall (the Stone Arena, the Forge, the Frost Gates and Thunder Court); on the Mill Quay and the Press **6** only resets the
 range. A real match never has it. Data in `packages/content/src/lab.ts` (surfaces, layout) and `rules.bumper`,
 `rules.spikes`, `rules.barrel`, `rules.rifts`; scenarios in `packages/sim/src/lab.test.ts`.
 
@@ -398,6 +405,24 @@ and no sounds of its own (a rift's warning, a stone breaking).
   closed in, it eats the corridor from its two ends and ends the round.
 - Bots step out of a warned band, as off a rift about to erupt; they do not yet hold an enemy in it on purpose.
 - **No mechanics lab** (it is narrower than 18 m to its side walls).
+
+### Thunder Court
+
+A mountain temple with a clear path to the orb and open flanks. A regular octagon measures 37 m across
+the flats. The teams start 12.5 m from the centre. Four short stone screens hide the approaches to the drums.
+Both left and right exits behind each drum stay open. A pair of powder barrels sits along each outer route.
+
+**Echo.** A damaging strike on either drum starts the pair's shared 12 s cooldown. The opposite drum lights up
+gold and hums for 0.8 s. A wave 5 m wide then sweeps back to the struck drum in 0.7 s.
+Watch the drum for the warning and sidestep or go airborne to dodge the wave.
+
+- The wave shoves both teams and their ground companions 3.6 m. The orb slides 5.4 m. The strike earns
+  credit for the shove. The wave itself deals no damage. Each body can be swept once per wave.
+- Both drums keep their usual 2.2 m kick on contact and 4.5 m bounce on impact throughout the cooldown.
+  Contact alone never rings the pair. The bands dim until the drums are ready again.
+- The layout supplies the reach. Timing and displacement come from `rules.echo`. The simulation tracks the
+  strike and its contacts in `MatchState.echo` and clears it when the void takes the drums or the round resets.
+  The lab keeps its ordinary bumpers even when it shares this court.
 
 ## Sudden death
 

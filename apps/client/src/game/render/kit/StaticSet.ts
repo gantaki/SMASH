@@ -50,10 +50,16 @@ export class StaticSet {
     const count = part.getAttribute("position").count;
     const uv = source.getAttribute("uv");
     part.setAttribute("uv", uv ? uv.clone() : new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
-    tint.set(color ?? 0xffffff);
-    const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) colors.set([tint.r, tint.g, tint.b], i * 3);
-    part.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    // Keep painted vertices (e.g. the lighter top of a hedge) unless a part explicitly replaces them.
+    const painted = source.getAttribute("color");
+    const colors = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+    if (painted && material.vertexColors && color === undefined) {
+      for (let i = 0; i < count; i++) colors.setXYZ(i, painted.getX(i), painted.getY(i), painted.getZ(i));
+    } else {
+      tint.set(color ?? 0xffffff);
+      for (let i = 0; i < count; i++) colors.setXYZ(i, tint.r, tint.g, tint.b);
+    }
+    part.setAttribute("color", colors);
     if (matrix) part.applyMatrix4(matrix);
     if (this.base) part.applyMatrix4(this.base);
     if (source !== geometry) source.dispose();

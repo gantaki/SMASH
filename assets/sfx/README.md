@@ -5,7 +5,9 @@ Short one-shots, served at `/sfx/<id>.mp3`. Mix settings (volume, pitch variance
 
 ## Where they come from
 
-AI-generated with the **ElevenLabs sound effects** API (`/v1/sound-generation`), one generation per id. The first set
+Ferro's `ferro_*.mp3` effects are original procedural sounds. Run `python tools/ferro/sound.py sfx` from the repository root to render them. The script uses filtered noise, swept oscillators and damped plate modes. The piercing hits, return lock and collapse each have a throttle so a volley produces one accent per phase.
+
+The first set was AI-generated with the **ElevenLabs sound effects** API (`/v1/sound-generation`), one generation per id. The first set
 was prompted as "punchy stylized fantasy arena-brawler SFX, dry, no reverb tail, no music, no voice"; those are
 placeholders of usable quality: replace any of them freely.
 
@@ -14,6 +16,8 @@ frying pan hit hard, long ringing vibration, natural room reverb, realistic clos
 acoustic sound, no electronic or synthesized elements"). Words like "stylized", "cartoon", "magical", "shimmering"
 push the model toward synthetic-sounding results. Real sources can then be layered (aligned on their peaks) for
 weight plus brightness; avoid pitch/vibrato/echo effects in ffmpeg, they sound synthetic too.
+
+The rising resonance of Thunder Court’s answering drum (`drum_charge`) is synthesized with the same script as the musical cues below.
 
 Exception: the musical cues `countdown_tick`, `round_start`, `round_win`, `round_lose`, the knockout `death` and the
 full-bar chime `energy_full`, the pickup `shard_take` and the refused press `denied` are synthesized by `tools/sfx/synth.mjs` (stereo, 128 kbps; `node tools/sfx/synth.mjs [id ...]` re-renders them). AI

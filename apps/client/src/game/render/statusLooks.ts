@@ -7,7 +7,7 @@
 // - at the feet, a mark on the floor (frost for a slow, vines for a root, cracks for a ground);
 // - at the head, signs round it: stars circling a stun, Zs rising off a sleep, and nothing else (a sign for every
 //   status at the head was noise; the tag over the bar says the rest);
-// - on the body, embers rising off it (a burn).
+// - on the body, embers rising off it (a burn), or drops falling off it (a bleed).
 //
 // One status shows in each place: the one of highest rank, the table's order between equals (as the tag chooses). A
 // protection (an immunity, a parry, a shield, a bubble closed on it) is a shell round the body instead, a guard four
@@ -36,6 +36,8 @@ export interface StatusLook {
   glyphs?: number;
   /** On the body: embers rising off it. */
   embers?: boolean;
+  /** On the body: drops falling off it, in the status's colour (a bleed). */
+  drops?: boolean;
   /** The mark is as strong as the status (a fading slow's frost melts away with it). */
   byStrength?: boolean;
   /** A shell round the body instead of a place. */
@@ -61,6 +63,8 @@ export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
   bubble: { shell: "plain" },
   // A marked quarry: a ring at its feet in the mark's colour, seen by everyone who could shoot at it.
   prey: { floor: "ring" },
+  // Drops of blood falling off a bleeding body.
+  bleed: { drops: true },
   // Caught: a net over the whole body, and the model all but still under it.
   net: { shell: "net", freeze: true },
 };

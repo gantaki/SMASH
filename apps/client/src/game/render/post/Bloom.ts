@@ -57,7 +57,9 @@ void main() {
           + texture2D(uMap, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(uMap, vUv + uTexel * vec2(1.0, 1.0)).rgb) * 0.25;
   // How bright it reads: mostly its luminance, so that sunlit warm stone (a high red, little else) stays under the
   // threshold, with a share of its brightest channel, so that a saturated blue or cyan light still counts.
-  float bright = mix(dot(c, vec3(0.2126, 0.7152, 0.0722)), max(c.r, max(c.g, c.b)), 0.3);
+  float peak = max(c.r, max(c.g, c.b));
+  float chroma = peak - min(c.r, min(c.g, c.b));
+  float bright = mix(dot(c, vec3(0.2126, 0.7152, 0.0722)), peak, 0.3 + 0.48 * chroma);
   float soft = clamp(bright - uThreshold + uKnee, 0.0, 2.0 * uKnee);
   soft = soft * soft / (4.0 * uKnee + 1e-4);
   gl_FragColor = vec4(c * max(soft, bright - uThreshold) / max(bright, 1e-4), 1.0);

@@ -1,13 +1,14 @@
 // Everything readable on the ground: wind-up telegraphs, AoE markers, projectiles, shockwaves, scorch marks.
 // Readability rules (docs/GAME_DESIGN.md §3 "Readability rules"): outline = team colour, fill = ability colour, fill progress = time left.
 
+import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { STATUSES, abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, onField, reach, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
-import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
+import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 /** Where a thrown stake will go in: a ring this much wider than the post, filling as it gets there. */
 const STAKE_MARK = 0.35;
@@ -55,10 +56,6 @@ interface Transient {
   t: number;
   dur: number;
   opacity: number;
-  s0: number;
-  s1: number;
-  /** Ease-out growth (shockwaves) or none (decals). */
-  grow: boolean;
 }
 
 interface ProjectileView {
@@ -119,14 +116,18 @@ interface CastView {
 
 /**
  * The head at the end of a lane (telegraphShapes.ts): it rides the end of the path as it grows. A held one (a charge, a
- * drawn shot, a curling roll) stands at the end of a full hold from the start, and lights up in its ability's colour
- * when the hold is full; a charge's path has chevrons in it.
+ * drawn shot, a curling roll) is filled, rides the end of how far the hold would go now, and lights up in its ability's
+ * colour when the hold is full; a charge's path has chevrons in it.
  */
 interface LaneHead {
   root: THREE.Group;
   line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** The head filled as its lane is, while a hold grows. */
+  holding: THREE.Mesh;
+  /** The head filled in the ability's colour, lit: a full hold. */
+  filled: THREE.Mesh;
   /** The head's length: the lane's edges stop this far short of the end. */
   long: number;
   team: THREE.Color;
@@ -298,6 +299,7 @@ export class Fx {
   readonly ramen: Ramen;
   private readonly transients: Transient[] = [];
   private readonly projectiles = new Map<number, ProjectileView>();
+  private readonly threads = new Map<number, Threads>();
   private readonly grounds = new Map<number, GroundView>();
   private readonly zones = new Map<number, ZoneView>();
   /** Jaw traps (TrapAbility): the iron jaws on the floor, and the ring that fills while they arm. */
@@ -443,24 +445,22 @@ export class Fx {
 
   // ---------- transient effects ----------
 
-  private transient(mesh: Transient["mesh"], dur: number, s0: number, s1: number, grow: boolean, scaleY = false): void {
-    mesh.scale.set(s0, scaleY ? s0 : 1, s0);
+  private transient(mesh: Transient["mesh"], dur: number): void {
     this.group.add(mesh);
-    this.transients.push({ mesh, t: 0, dur, opacity: mesh.material.opacity, s0, s1, grow });
+    this.transients.push({ mesh, t: 0, dur, opacity: mesh.material.opacity });
   }
 
   /** Expanding ring. */
   wave(x: number, z: number, r: number, color: THREE.ColorRepresentation, dur = 0.35, thick = false): void {
-    const m = new THREE.Mesh(thick ? G.band : G.ring, basic(color, 0.85, true));
-    m.position.set(x, 0.07, z);
-    this.transient(m, dur, r * 0.3, r, true);
+    this.kit.wave(x, z, r * 0.3, r, dur, color, 0.85, thick, 0.07);
   }
 
   /** Filled circle that flashes and fades: shows exactly what area was hit. */
   disc(x: number, z: number, r: number, color: THREE.ColorRepresentation, dur = 0.3, opacity = 0.5): void {
     const m = new THREE.Mesh(G.circle, basic(color, opacity, true));
     m.position.set(x, 0.06, z);
-    this.transient(m, dur, r, r, false);
+    m.scale.set(r, 1, r);
+    this.transient(m, dur);
   }
 
   /** A rectangle that flashes and fades: `width` across, `length` along `face` from (x, z). */
@@ -469,8 +469,7 @@ export class Fx {
     m.position.set(x, 0.06, z);
     m.rotation.y = face;
     m.scale.set(width, 1, length);
-    this.group.add(m);
-    this.transients.push({ mesh: m, t: 0, dur, opacity, s0: 1, s1: 1, grow: false });
+    this.transient(m, dur);
   }
 
   /** A thin thread in the air between two points that fades: a line reeling somebody in. */
@@ -478,8 +477,8 @@ export class Fx {
     const m = new THREE.Mesh(G.line, basic(color, 0.9, true));
     m.position.set(x0, 1.15, z0);
     m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
-    this.transient(m, dur, 1, 1, false);
     m.scale.set(0.07, 1, Math.max(0.01, Math.hypot(x1 - x0, z1 - z0)));
+    this.transient(m, dur);
   }
 
   /** Dark burn mark left on the floor. */
@@ -487,20 +486,13 @@ export class Fx {
     const m = new THREE.Mesh(G.circle, basic(0x180b05, 0.4));
     m.position.set(x, 0.021, z);
     m.renderOrder = -1;
-    this.transient(m, dur, r, r, false);
+    m.scale.set(r, 1, r);
+    this.transient(m, dur);
   }
 
   /** Melee arc flash. */
   cone(x: number, z: number, face: number, range: number, half: number, color: THREE.ColorRepresentation, opacity = 0.55): void {
-    const m = new THREE.Mesh(sector(half), basic(color, opacity, true));
-    m.position.set(x, 0.065, z);
-    m.rotation.y = face;
-    this.transient(m, 0.22, range * 0.6, range, true);
-    // A second, slower outline so the swing's reach lingers for a moment.
-    const edge = new THREE.Mesh(sector(half), basic(color, 0.16, true));
-    edge.position.set(x, 0.06, z);
-    edge.rotation.y = face;
-    this.transient(edge, 0.34, range, range, false);
+    this.kit.swing(x, z, face, range, half, color, opacity);
   }
 
   /** Explosion: debris, hot core, shockwave, area flash. */
@@ -562,11 +554,11 @@ export class Fx {
       const r = p.visual.size;
       const head = new THREE.Mesh(G.sphere, basic(p.visual.core));
       head.scale.set(r * 1.5, r * 1.5, r * 2.6);
-      const glow = new THREE.Mesh(QUILL.cone, basic(p.visual.glow, 0.55, true));
-      glow.scale.set(r * 2.2, r * 2.2, len);
+      const glow = new THREE.Mesh(QUILL.cone, basic(p.visual.glow, 0.38, true));
+      glow.scale.set(r * 2.35, r * 2.35, len);
       glow.rotation.y = Math.PI;
       const streak = new THREE.Mesh(QUILL.cone, basic(p.visual.core, 0.9, true));
-      streak.scale.set(r * 0.9, r * 0.9, len * 0.7);
+      streak.scale.set(r * 0.7, r * 0.7, len * 0.81);
       streak.rotation.y = Math.PI;
       group.add(glow, streak, head);
     } else if (core) group.add(core.group);
@@ -900,9 +892,17 @@ export class Fx {
     glow.position.y = 0.006;
     const line = new THREE.Mesh(headLine(width, OUTLINE.core), basic(tc, 0.95, true));
     line.position.y = 0.009;
-    root.add(fill, glow, line);
+    // (Plain, not added: added light on a pale floor all but vanishes, and a filled head has to read at a glance.)
+    const litFill = new THREE.Mesh(headFill(width), basic(color, 0.95));
+    litFill.position.y = 0.005;
+    litFill.visible = false;
+    // A hold's head is filled as its lane is (makeStrip's fill), so the whole arrow reads as one.
+    const holding = new THREE.Mesh(headFill(width), basic(color, 0.45, true));
+    holding.position.y = 0.005;
+    holding.visible = false;
+    root.add(fill, holding, litFill, glow, line);
     group.add(root);
-    const head: LaneHead = { root, line, glow, fill, long: headSize(width).long, team: new THREE.Color(tc), lit: new THREE.Color(color) };
+    const head: LaneHead = { root, line, glow, fill, holding, filled: litFill, long: headSize(width).long, team: new THREE.Color(tc), lit: new THREE.Color(color) };
     if (parts.chevrons) {
       head.chevrons = [];
       for (let z = OUTLINE.chevronEvery; z < parts.chevrons; z += OUTLINE.chevronEvery) {
@@ -916,36 +916,37 @@ export class Fx {
   }
 
   /**
-   * Every frame, for a lane with a head: it is `length` long now, `max` at a full hold, held `share` of the way (1:
-   * full, and its head lit). The head's point is the end of the path; the edges stop at its base. A hold (`max` past
-   * `length`, or `share` above 0) draws its outline and head at `max` from the start, and the fill out to `length`: the
-   * longest it can go is shown at once, and how far it would go now fills it.
+   * Every frame, for a lane with a head: it is `length` long now; its head's point is the end of the path and its edges
+   * stop at the head's base. A hold (`hold`: given for a held lane, `full` once the hold is full as `holdFull` reads it;
+   * undefined for a lane that is not held) is drawn filled, lane and head, and grows with the hold: it shows how far it would go now,
+   * never the longest it could go, and its head lights up in its ability's colour when the hold is full. A lane that is
+   * not held leaves its fill to the caller.
    */
-  private setLane(v: StripView, length: number, max = length, share = 0): void {
+  private setLane(v: StripView, length: number, hold?: { full: boolean }): void {
     const h = v.head;
     if (!h) {
       v.stretch.scale.z = Math.max(0.01, length);
       return;
     }
-    const held = share > 0 || max > length + 1e-6;
-    const full = share >= 1 - 1e-6;
-    const end = held ? Math.max(length, max) : length;
+    const full = !!hold?.full;
     // A path shorter than the head draws a smaller head.
-    const k = Math.min(1, Math.max(0.01, end) / h.long) * (full ? 1.12 : 1);
-    const lane = Math.max(0, end - h.long * k);
+    const k = Math.min(1, Math.max(0.01, length) / h.long) * (full ? 1.12 : 1);
+    const lane = Math.max(0, length - h.long * k);
     v.stretch.scale.z = Math.max(0.01, lane);
     h.root.position.z = lane;
     h.root.scale.setScalar(k);
     const colour = full ? h.lit : h.team;
     h.line.material.color.copy(colour);
     h.glow.material.color.copy(colour);
-    if (held) v.fill.scale.z = Math.max(0.01, Math.min(1, length / Math.max(0.01, lane)));
+    if (hold) v.fill.scale.z = 1;
+    h.holding.visible = !!hold && !full;
+    h.filled.visible = full;
     if (h.chevrons) for (const ch of h.chevrons) ch.visible = ch.position.z < lane - 0.15;
   }
 
   /** A wind-up's lane (CastView with a stretch): as `setLane`. */
-  private setCastLane(v: CastView, length: number, max = length, share = 0): void {
-    if (v.stretch) this.setLane({ group: v.group, stretch: v.stretch as THREE.Group, fill: v.progress as THREE.Mesh, head: v.head }, length, max, share);
+  private setCastLane(v: CastView, length: number, hold?: { full: boolean }): void {
+    if (v.stretch) this.setLane({ group: v.group, stretch: v.stretch as THREE.Group, fill: v.progress as THREE.Mesh, head: v.head }, length, hold);
   }
 
   private makeYank(team: 0 | 1, color: string, width: number): YankView {
@@ -1179,10 +1180,6 @@ export class Fx {
       f.t += dt;
       const k = Math.min(1, f.t / f.dur);
       f.mesh.material.opacity = f.opacity * (1 - k * k);
-      if (f.grow) {
-        const s = f.s0 + (f.s1 - f.s0) * Math.sqrt(k);
-        f.mesh.scale.set(s, 1, s);
-      }
       if (k >= 1) {
         discard(this.group, f.mesh);
         this.transients.splice(i, 1);
@@ -1246,6 +1243,21 @@ export class Fx {
         v.chain.geometry.dispose();
       }
     });
+
+    seen.clear();
+    for (const u of state.units) {
+      // The fog hides the champion, but ground hazards must keep their warnings (docs/ARENAS.md).
+      if (u.kind !== "champion" || !u.sewing || u.dead) continue;
+      seen.add(u.id);
+      let view = this.threads.get(u.id);
+      if (!view) {
+        view = new Threads(this.teamColor(u.team));
+        this.threads.set(u.id, view);
+        this.group.add(view.group);
+      }
+      view.sync(state, u, this.hidden);
+    }
+    this.prune(this.threads, seen);
 
     // Delayed ground effects.
     seen.clear();
@@ -1448,19 +1460,18 @@ export class Fx {
           } else if (a.kind === "dash") {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
-            // Charged, the path grows with the key held; otherwise it reaches for the cursor.
+            // Charged, the path grows with the key held, filled; otherwise it reaches for the cursor and fills with the wind-up.
             const t = reach(state, u, u.aim, a.maxRange);
             const share = castChargeShare(state, u);
             const length = chargedReach(a, share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
-            this.setCastLane(v, length, a.charge ? a.maxRange : length, a.charge ? share : 0);
-            // (Charged, the fill is the reach now, set by setCastLane.)
+            this.setCastLane(v, length, a.charge ? { full: holdFull(share, a.charge.time) } : undefined);
             if (!a.charge) v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "projectile" && a.charge) {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             const share = castChargeShare(state, u);
-            // The outline is the full draw from the start; the fill is how far the shot would go now.
-            this.setCastLane(v, chargedReach(a, share)!, a.range, share);
+            // Filled, and as long as the shot would go now: it grows with the draw.
+            this.setCastLane(v, chargedReach(a, share)!, { full: holdFull(share, a.charge.time) });
           } else {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
@@ -1839,6 +1850,7 @@ export class Fx {
     // Firewalls: a fissure of fire along their line (vfx/Firewall.ts).
     seen.clear();
     for (const w of state.firewalls) {
+      if (w.touched) continue;
       seen.add(w.id);
       this.firewall.burn(w, dt, this.paletteOf(state, w.owner, "#ff6a1a").col);
     }
@@ -2004,8 +2016,8 @@ export class Fx {
         // While it curls up under its owner's held key, the head lights at the full roll; rolling, it shows what is left.
         const curling = !!cmd.charge && !!c.chargeHold;
         const share = curling ? (c.travel - cmd.minRange) / Math.max(1e-6, cmd.maxRange - cmd.minRange) : 0;
-        // Curling, the outline is the full roll and the fill how far it would go now (set by setLane).
-        this.setLane(v, c.travel, curling ? cmd.maxRange : c.travel, share);
+        // Curling, the path is filled and as long as the roll would go now (set by setLane).
+        this.setLane(v, c.travel, curling ? { full: holdFull(share, cmd.charge!.time) } : undefined);
         if (!curling) v.fill.scale.z = cmd.windup > 0 ? Math.max(0.01, Math.min(1, 1 - Math.max(0, c.modeTime) / cmd.windup)) : 1;
       } else {
         const d = Math.hypot(c.tx - q.x, c.tz - q.z);
@@ -2087,6 +2099,7 @@ export class Fx {
       if (v.chain) this.group.remove(v.chain);
     });
     this.prune(this.grounds, none);
+    this.prune(this.threads, none);
     this.kit.clear();
     for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.maul, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
     this.prune(this.zones, none);

@@ -256,11 +256,13 @@ describe("the Crane's gate pair", () => {
       const ex = a !== c.abilities[slot];
       const hp = { senba: s.a.hp, ally: ally.hp, enemy: s.b.hp };
       s.press(2, slot, -1, 4.5, ex);
-      const ev = s.run(1.5);
+      // A fan that only strikes on its way back needs the outward flight and the lock first.
+      const ev = s.run(a.magneticReturn?.repeatDamage !== undefined ? 2.3 : 1.5);
       const label = `${c.id}: ${a.id}`;
       expect(of(ev, "projectileSpawn").some((e) => e.owner === ally.id), label).toBe(true);
       expect(of(ev, "portal").some((e) => e.unit === -1 && dist({ x: e.fromX, z: e.fromZ }, gate.b) < 1e-6), label).toBe(true);
-      expect(s.b.hp, label).toBeLessThan(hp.enemy);
+      if (a.gift) expect(s.b.hp, label).toBe(hp.enemy); // Still crosses the gate, then passes through enemies.
+      else expect(s.b.hp, label).toBeLessThan(hp.enemy);
       // Nothing of it turns on her side, and nobody ends up anywhere strange.
       expect(s.a.hp, label).toBe(hp.senba);
       expect(ally.hp, label).toBe(hp.ally);
@@ -435,6 +437,21 @@ describe("Slip", () => {
 });
 
 describe("Pleat", () => {
+  it.each([[1.1, "pause"], [1.4, "locked"]] as const)("swallows a stationary disc at %ss (%s)", (time, phase) => {
+    const s = scene("ferro");
+    place(s.a, -3, 9);
+    place(s.b, 5, 9);
+    s.a.face = Math.PI / 2;
+    s.press(1, "secondary", -1, 9);
+    s.run(time);
+    expect(s.state.projectiles[0]?.disc?.phase).toBe(phase);
+    s.press(0, "q", -1, 9);
+    const ev = s.run(0.05);
+    expect(of(ev, "projectileEnd").map(e => e.reason)).toEqual(["swallowed"]);
+    expect(s.state.projectiles).toHaveLength(0);
+  });
+
+
   /** Pyra at (3, 9) shoots a bolt west at Senba at (-3, 9), who folds the air in front of her as it flies (off the dais: no energy comes with time there). */
   function shotAt(ex: boolean) {
     const s = scene("pyra");

@@ -89,9 +89,10 @@ void main() {
   float band = 1.0 - smoothstep(0.0, 1.0, abs(r - mid) / max(th, 0.01));
   float streak = 0.75 + 0.5 * noise(vec3(r * 14.0, a * 1.5, uSeed));
   float lead = exp(-behind * behind * 120.0) * smoothstep(0.0, 0.6, band);
-  float v = (band * body * streak * 1.1 + lead * 0.6) * uA;
+  // A bright cutting edge with a cooler, translucent wake.
+  float v = (band * body * streak * 0.88 + lead * 0.82) * uA;
   if (uUnder > 0.0) gl_FragColor = vec4(uDark, clamp(v, 0.0, 1.0) * uUnder);
-  else gl_FragColor = vec4(palCol(v * 1.25) * smoothstep(0.02, 0.25, v), 1.0);
+  else gl_FragColor = vec4(palCol(v * 1.16), smoothstep(0.01, 0.54, v));
   #include <colorspace_fragment>
 }`;
 

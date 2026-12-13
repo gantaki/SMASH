@@ -118,8 +118,9 @@ ${HEAD}
 varying vec2 vUv; varying float vA; varying float vT;
 void main() {
   vec2 q = (vUv - 0.5) * 2.0; float d = abs(q.x) + abs(q.y);
-  float v = (smoothstep(1.0, 0.75, d) * 0.6 + exp(-d * d * 9.0) * 1.1) * vA;
-  gl_FragColor = vec4(palCol(v * 1.3 + vT * 0.5) * v * uGain, 1.0);
+  float cut = 1.0 - smoothstep(0.0, 0.16, abs(d - 0.76));
+  float v = ((1.0 - smoothstep(0.65, 1.0, d)) * 0.32 + cut * 0.38 + exp(-d * d * 10.0)) * vA;
+  gl_FragColor = vec4(palCol(v * 1.18 + vT * 0.4), v * uGain);
 ${END}`;
 /** A pane of mirror light: a tall rhombus, a bright rim, a faint fill and a band of sheen sweeping across it (vS). */
 const PANE_FRAG = /* glsl */ `

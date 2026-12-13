@@ -92,6 +92,7 @@ export interface OnHit {
    * and Ruh Kaan: a support or a bruiser that lives off its own blows).
    */
   healsCaster?: number;
+  heroesOnlyDrain?: boolean;
   /**
    * Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`):
    * `stacks` of them (one if not given), before any shove of the same hit, which they then carry (Undertow's three).
@@ -151,7 +152,15 @@ export interface ProjectileVisual {
   spin?: boolean;
 }
 
+export interface MagneticReturn {
+  pause: number;
+  warning: number;
+  onHit: OnHit;
+  repeatDamage?: number;
+}
+
 export interface ProjectileSpec {
+  magneticReturn?: MagneticReturn;
   speed: number;
   range: number;
   radius: number;
@@ -192,6 +201,12 @@ export interface FanSpec {
 
 /** Sound ids resolved by the client (apps/client/src/audio). */
 export interface AbilitySfx {
+  /** A returning projectile locks its path, reverses, then reaches its receiver. */
+  lock?: string;
+  return?: string;
+  catch?: string;
+  /** A deployed companion leaves the field. */
+  recall?: string;
   cast?: string;
   fire?: string;
   hit?: string;
@@ -440,6 +455,9 @@ export interface StreakSpec {
 }
 
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
+  gift?: { cost: number; fullHeal: number };
+  /** Plant a movable pin at the end of the shot, or distance beyond its first victim. */
+  needle?: { limit: number; duration: number; distance: number; push: number; radius: number };
   kind: "projectile";
   /** Drawn back by holding its key (ShotCharge). */
   charge?: ShotCharge;
@@ -525,6 +543,10 @@ export interface ZoneSpec {
 }
 
 export interface GroundAoeAbility extends AbilityCommon {
+  /** Line effects use radius as half-width and delay as their warning or second press window. */
+  unravel?: { hits: number; status: StatusSpec; extras?: number; distance: number; returnCompanion?: { delay: number; damage: number } };
+  seam?: { bends: number; viaCompanion?: boolean; silence: number; distance: number; pullDuration: number };
+  embroidery?: { count: number; maxHits: number };
   kind: "groundAoe";
   maxRange: number;
   radius: number;
@@ -593,6 +615,8 @@ export interface ConeAbility extends AbilityCommon {
 }
 
 export interface BlinkAbility extends AbilityCommon {
+  needleStep?: { range: number; snap: number; duration: number; radius: number; onHit: OnHit; viaCompanion?: boolean };
+  remanence?: number;
   kind: "blink";
   /** Immaterial frames (ADR 0047). */
   immaterial?: ImmaterialSpec;
@@ -673,6 +697,7 @@ export interface LeapAbility extends AbilityCommon {
 }
 
 export interface NovaAbility extends AbilityCommon {
+  wave?: { duration: number; cost: number; heal: number };
   kind: "nova";
   radius: number;
   onHit: OnHit;
@@ -709,6 +734,7 @@ export interface GustAbility extends AbilityCommon {
  * are kindled (ProjectileSpec.kindled), and its owner's companion that touches it is charged (CompanionDef.charged).
  */
 export interface FirewallAbility extends AbilityCommon {
+  once?: boolean;
   kind: "firewall";
   maxRange: number;
   halfLength: number;
@@ -735,6 +761,8 @@ export interface FaultLineAbility extends AbilityCommon {
 }
 
 export interface CounterAbility extends AbilityCommon {
+  /** Defer punish until the two units move this much further apart. */
+  knot?: { duration: number; distance: number };
   kind: "counter";
   duration: number;
   moveMultiplier: number;
@@ -1054,6 +1082,8 @@ export interface BlockAbility extends AbilityCommon {
  * control and debuffs from all of them. A haste sprint, a team shield, a purge: all data, no new sim code.
  */
 export interface BuffAbility extends AbilityCommon {
+  reinforce?: { amount: number; limit: number };
+  redirect?: { share: number; reduction: number; range: number; duration: number };
   kind: "buff";
   radius: number;
   /**
@@ -1419,6 +1449,7 @@ export type CompanionAttack =
 
 /** A companion is not on the field until it is commanded: it appears beside its owner, does this, and leaves. */
 export type CompanionCommand =
+  | { kind: "magnet"; maxRange: number; duration: number }
   /** Flies to the point and holds it for `duration`, shooting at enemies in range. */
   | { kind: "sentry"; maxRange: number; duration: number; interval: number; range: number }
   /** Sprints to the point; the first enemy champion touched takes onHit, then the companion fights for engageTime. */
@@ -1639,6 +1670,7 @@ export type CompanionCommand =
    * to the new point and its own gate opens there; its owner's gate stays where it is.
    */
   | { kind: "gate"; maxRange: number; duration: number; radius: number }
+  | { kind: "sanctuary"; maxRange: number; duration: number; radius: number }
   /**
    * A tuning fork. Thrown to the point (it flies there over anything, at the companion's commandSpeed) and stands
    * there for `duration`. `aura`: every `interval` seconds it puts `status` on allied champions within `radius` (its
@@ -1978,6 +2010,8 @@ export interface ArenaLayout extends LayoutConfig {
    * a rectangle; the zone still closes, but no void follows it.
    */
   press?: PressConfig;
+  /** Twin drums on the x axis. A wave runs between their inner edges. */
+  echo?: { reach: number };
 }
 
 /**
@@ -2261,6 +2295,7 @@ export interface MatchRules {
    * walls then move (m/s, slower than a run, so whoever is free to walk gets out of the way).
    */
   press: { warn: number; speed: number };
+  echo: { warn: number; travel: number; halfWidth: number; distance: number; duration: number; cooldown: number };
   /**
    * Powder barrel (explosive crate) of `hp` health. Down to `lightAt` it is lit and burns `burnRate` health a second;
    * at 0 (burnt down, or hurt down) it blows up: `onHit` on every unit within `radius`, `structureDamage` to what

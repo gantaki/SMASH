@@ -26,9 +26,10 @@ import type { Ctx } from "./context.ts";
 import { inJar } from "./jar.ts";
 import { casterIsThere } from "./projectiles.ts";
 import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
+import { seamPath } from "./stitch.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
 import { essenceUseful, shardUseful } from "./objectives.ts";
-import { arenaShape, wallDistance } from "./floor.ts";
+import { arenaOf, arenaShape, wallDistance } from "./floor.ts";
 import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
 import { seenBy, visibleTo } from "./vision.ts";
 import { leapReach, perchable } from "./perch.ts";
@@ -112,7 +113,7 @@ const UNLOAD_RANGE = 3.6;
 const UNLOAD_ROUNDS = 2;
 /** A fan that does not shove is a shotgun: worth its quarter of the bar from this close, where most of it lands. */
 const SHOTGUN_RANGE = 5;
-/** Meters: a shot that holds (Borza's Net Bolt) is loosed eagerly at an enemy this close, coming in. */
+/** Meters: a shot that holds (a net or a root) is loosed eagerly at an enemy this close, coming in. */
 const NET_RANGE = 5;
 /**
  * A sleeping enemy is not woken by a stray hit: the bot holds its blows until the sleep is about to end anyway (this
@@ -1164,6 +1165,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     fx = fx * 0.35 + ai.dodgeX * 2.2;
     fz = fz * 0.35 + ai.dodgeZ * 2.2;
   }
+  // The answering drum can be heard through fog. Sidestep only if the front is still coming.
+  const wave = state.echo;
+  if (wave && !wave.hit.includes(b.id)) {
+    const reach = arenaOf(state).echo!.reach;
+    const arrive = rules.echo.warn + rules.echo.travel * (1 + wave.dir * b.x / reach) / 2;
+    if (Math.abs(b.x) < reach && Math.abs(b.z) < rules.echo.halfWidth + b.radius && state.roundTime - wave.at < arrive) {
+      fx *= 0.25;
+      fz = b.z === 0 ? (b.team === 0 ? 1 : -1) : Math.sign(b.z);
+    }
+  }
   const fl = Math.hypot(fx, fz);
   if (fl > 0.05) input.move = { x: fx / fl, z: fz / fl };
 
@@ -1208,6 +1219,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // While winding up, keep tracking the target with the right lead for that ability.
   if (b.cast) {
     const a = abilityOf(b, b.cast.slot);
+    if (a?.kind === "groundAoe" && a.embroidery) {
+      // Cross the predicted escape route twice with a bow tie.
+      const to = leadAim(b, ai, D, tgt, castTimeLeft(b) + a.delay);
+      const corner = b.sewing?.draw?.length ?? 0;
+      const offset = a.radius * 3;
+      input.aim = { x: to.x + (corner % 2 ? offset : -offset), z: to.z + (corner === 1 || corner === 2 ? offset : -offset) };
+      return input;
+    }
     if (a?.kind === "dash") {
       // Keep the charge on the enemy as they move, the same length as it was planned.
       const len = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(b.aim.x - b.x, b.aim.z - b.z)));
@@ -1277,6 +1296,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
   input.aim = { x: tgt.x, z: tgt.z };
   if (blind) return outOfSight(ctx, b, input);
+
+  if (b.sewing?.seam && acting && targetIsEnemy) {
+    const { slot, left } = b.sewing.seam;
+    const a = abilityOf(b, slot);
+    if (a?.kind === "groundAoe" && left < a.delay - D.reaction && !abilityBlocked(b, slot, a)) {
+      const line = seamPath(state, b);
+      if (line.some((q, i) => i > 0 && segmentDistance(p, line[i - 1]!, q) <= a.radius + p.radius * rules.areaBodyFactor)) return press(slot, input.aim);
+    }
+  }
 
   // ---------- a mouth (Champion.mouth) ----------
   const held = b.mouth?.content;
@@ -1385,6 +1413,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       } else if (cmd.kind === "double" && d < cmd.maxRange + DOUBLE_FLANK) return press(cmdSlot, { x: p.x - nz * DOUBLE_FLANK * ai.strafe, z: p.z + nx * DOUBLE_FLANK * ai.strafe });
       // A fork stands where the bot's side fights: on an ally close by, or in front of the bot toward the enemy, near
       // enough that the bot stands in its hum and an enemy who comes in is inside its pulse.
+      if (cmd.kind === "magnet" && d < cmd.maxRange && pet.dead) {
+        return press(cmdSlot, { x: b.x - nz * ai.strafe * 3, z: b.z + nx * ai.strafe * 3 });
+      }
+      if (cmd.kind === "sanctuary" && d < 12 && b.energy < rules.energy.max) return press(cmdSlot, { x: b.x, z: b.z });
       if (cmd.kind === "fork" && d < 12) {
         const ally = champions(state).find((t) => t.team === b.team && t !== b && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < FORK_ALLY_RANGE);
         const k = Math.min(cmd.maxRange, Math.max(FORK_MIN, Math.min(d - FORK_SHORT, cmd.aura.radius - FORK_HUM_SLACK)));
@@ -1512,8 +1544,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (!a) continue;
       switch (a.kind) {
         case "projectile": {
+          if (a.onHit.status?.some((st) => st.id === "bleed")) {
+            // A shot that bleeds (Borza's Barbed Bolt): below the cap, at an enemy not bleeding yet; eagerly at one on
+            // the run, whose wound bleeds the faster for it.
+            if (block || d > a.range - 1 || hasStatus(p, "bleed") || sleeper || b.energy >= EX_ENERGY_CAP) break;
+            const running = Math.hypot(p.mvx, p.mvz) > 1 && !blocked(p, "move");
+            if (rng.next() < dt * (running ? 2 : 0.6) * D.rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+            break;
+          }
           if (a.onHit.status?.some((st) => st.id === "net" || st.id === "root")) {
-            // A shot that holds (a net; Borza's Net Bolt, a root): at an enemy coming in close, or now and then below
+            // A shot that holds (a net, a root): at an enemy coming in close, or now and then below
             // the cap; never at one held already.
             if (block || d > a.range - 1 || hasStatus(p, "net") || hasStatus(p, "root") || hasStatus(p, "stun") || sleeper) break;
             const chance = d < NET_RANGE ? dt * 3 * D.rate : b.energy < EX_ENERGY_CAP ? dt * 0.8 * D.rate : 0;
@@ -1566,6 +1606,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         case "blink": {
+          // Leave the return lane intact while dodging sideways.
+          if (a.remanence && !blocked(b, "mobility") && b.energy < EX_ENERGY_CAP &&
+              state.projectiles.some(q => q.owner === b.id && (q.disc?.phase === "pause" || q.disc?.phase === "out")) &&
+              rng.next() < dt * 5 * D.rate) {
+            return press(slot, { x: b.x - nz * a.maxRange, z: b.z + nx * a.maxRange }, true);
+          }
           // Arrive just short of the enemy, on the bot's side of them: the blast throws them on, into what is behind.
           const kb = a.arrival?.onHit.knockback;
           const gap = b.radius + p.radius + EX_BLINK_GAP;
@@ -1587,6 +1633,13 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         case "leap": {
           // A leap that throws off whoever stands on the bot as it takes off: away from an enemy within its blow,
           // eagerly when they would be thrown into something solid.
+          if (a.landing.onHit.knockback && a.landing.allies && !blocked(b, "mobility") && d < a.maxRange && !sleeper) {
+            const friend = champions(state).find(t => t.team === b.team && t !== b && onField(t)
+              && Math.hypot(t.x - b.x, t.z - b.z) <= a.maxRange && Math.hypot(t.x - p.x, t.z - p.z) < a.landing.radius);
+            if (friend || (b.energy < EX_ENERGY_CAP && rng.next() < dt * 2 * D.rate))
+              return press(slot, friend ? { x: friend.x, z: friend.z } : leadAim(b, ai, D, p, a.duration), true);
+            break;
+          }
           if (a.takeoff) {
             if (blocked(b, "mobility") || d > a.takeoff.radius + p.radius * rules.areaBodyFactor - 0.2) break;
             const kb = a.takeoff.onHit.knockback;
@@ -1678,6 +1731,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
 
   for (const slot of OFFENCE_ORDER) {
     const a = kitAbility(b, slot);
+    if (a?.kind === "groundAoe" && a.unravel && (b.sewing?.pins.length ?? 0) < a.unravel.hits) {
+      if (!asleep && targetIsEnemy && d < a.maxRange && exOf(slot) && (controlled || p.hp < a.onHit.damage * a.unravel.hits))
+        return press(slot, leadAim(b, ai, D, tgt, timeToHit(a, d, castScale, speedScale)), true);
+      continue;
+    }
     // A button a status forbids (a drum being reloaded, a silence) is not pressed.
     if (!a || !isReady(b, slot) || abilityBlocked(b, slot, a)) continue;
     const lead = (dist: number) => leadAim(b, ai, D, tgt, timeToHit(a, dist, castScale, speedScale));
@@ -1691,6 +1749,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (!slams && !gentle && !(a.kind === "channel" && a.allyTick)) continue;
     }
     switch (a.kind) {
+      case "nova":
+        if (a.wave && b.hp > a.wave.cost && (d < a.radius - 1 || champions(state).some(t => t !== b && t.team === b.team
+          && onField(t) && t.healCap - t.hp >= a.wave!.heal * 0.6 && Math.hypot(t.x - b.x, t.z - b.z) < a.radius))) return press(slot, p);
+        break;
       case "groundAoe": {
         if (a.allies) {
           const aim = healAim(ctx, b, a, D);
@@ -1731,6 +1793,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const held = controlled || hasStatus(p, "slow") || td < 2.5;
           const chance = !held ? dt * 0.3 : shove && wallBehind(state, b, p, shove) ? dt * 8 : dt * 2.5;
           if (rng.next() < chance) return press(slot, lead(td));
+        } else if (a.gift) {
+          const friend = champions(state).filter(t => t.team === b.team && onField(t) && t.healCap - t.hp >= (a.allyHeal ?? 0)
+            && (t === b || (Math.hypot(t.x - b.x, t.z - b.z) < a.range && clearLine(state, b, t))))
+            .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
+          if (friend) return press(slot, { x: friend.x, z: friend.z });
         } else if (a.jump) {
           // A chord that jumps to the other side (Aria): at the enemy when a friend who has health to take back (the bot
           // too) stands within its jump of them; at such a friend in reach, first in line, when an enemy stands within

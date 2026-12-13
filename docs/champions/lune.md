@@ -74,7 +74,7 @@ Meters rather than a share, on the owner's call: a share is worth nothing on a s
 
 - Repulse lost its shield (20) and its turning of shots for a shove she places: is she now too easy to dive? The first
   lever is the delay (0.35 s), then its radius; the shield is not to come back on this button.
-- Is the curving of her shots readable? It needs its curve drawn.
+- Is the bend toward the Moon easy to read from the wake of Ebb?
 - Ebb went from a 14-damage, 3 m shove on 7 s to a 20-damage hit on 5 s with a 1 m nudge that her light makes a throw
   (strong from three stacks), and her other shoves were cut to match (Repulse 3.5 → 2.5 m, Collapse 4 → 3 m); Undertow
   became a throw that brings its own light: does she still throw often enough? The first levers are light's 0.5 m a stack and Ebb's 1 m. Unverified.
@@ -88,7 +88,8 @@ Meters rather than a share, on the owner's call: a share is worth nothing on a s
 
 Model `assets/characters/lune.glb`. Every effect is in code (`render/vfx/lune/`): needles of light with dust left
 hanging, and a spark circling the target for each stack of light (`Moonshard.ts`); the crest of a moon wave over a tide
-strip, dragged back for Undertow (`Ebb.ts`); a wall of tide rushing out from the point of the burst
+strip following the curve of the shot, wider on Undertow (`Ebb.ts`), and two revolving crescents lifting with
+her feet through Flight (`Flight.ts`). A wall of tide rushes out from the point of the burst
 (`Repulse.ts`); a small moon in her hand and a pool of moonlight, its streaks drifting outward, where the circle closes (`Moonring.ts`); a half-lit moon
 with tide flowing inward over the floor (`Moon.ts`); a spiral, a wall of tide closing in and a column of light for the
 Collapse (`Collapse.ts`).

@@ -16,6 +16,7 @@ export const GRAKK_CODES = {
   grakk_bash: { on: ["kit"], module: "grakk/ShieldBash.ts" },
   /** A faint flow of air behind the Hound's run; a collar on the floor for the root, a column of light for the scent (Hound.ts). */
   grakk_hound: { on: ["kit"], module: "grakk/Hound.ts" },
+  grakk_standard: { on: ["kit"], module: "grakk/Standard.ts" },
   /** A low smooth wall of gold wind at the edge of the spin, a ring on each tick; it opens and dies at the end (Whirlwind.ts). */
   grakk_whirl: { on: ["kit"], module: "grakk/Whirlwind.ts" },
 } as const satisfies Record<string, { on: readonly CodeHook[]; module: string }>;

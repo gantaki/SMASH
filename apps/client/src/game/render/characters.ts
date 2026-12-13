@@ -114,6 +114,20 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  ferro: {
+    swingAxis: "y",
+    anim: {
+      weapon: "RightHand", stow: "Core", gait: { walk: 2.3, run: 7.6 },
+      abilities: {
+        "ferro.disc": { clip: "attack", strike: 0.56 },
+        "ferro.polarity": { clip: "polarity", strike: 0.56 },
+        "ferro.disassemble": { clip: "disassemble", strike: 0.45 },
+        "ferro.disassemble.ex": { clip: "disassemble", strike: 0.45 },
+        "ferro.plating": "plating", "ferro.flux": { clip: "flux", strike: 0.56 },
+        "ferro.core": "deploy", "ferro.singularity": { clip: "singularity", strike: 0.35 },
+      },
+    },
+  },
   grakk: {
     swingAxis: "y",
     anim: {
@@ -440,6 +454,23 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  solara: {
+    swingAxis: "x",
+    anim: {
+      weapon: "RightHand",
+      gait: { walk: 2.6, run: 6.2 },
+      abilities: {
+        "solara.spark": { clip: "spark", strike: 0.5 },
+        "solara.gift": { clip: "gift", charge: "gather" },
+        "solara.rise": "rise",
+        "solara.rise.ex": { clip: "wind", strike: 0.2 },
+        "solara.cover": "cover",
+        "solara.flare": { clip: "flare", strike: 0.25 },
+        "solara.disc": "disc",
+        "solara.dawn": { clip: "dawn", strike: 0.5 },
+      },
+    },
+  },
   trill: {
     swingAxis: "x",
     anim: {
@@ -474,7 +505,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // Made in Tripo (tripo_rig.py: the second fox tail of her cap, down her back, cut; the traps, the quiver and the
       // horn rigid on their bones). Walk, run and hit retargeted from Senba's build with the feet planted
       // (retarget_clips.py --plant); the idle (the left hand on her hip, the crossbow fist at her right shoulder), the
-      // flinch and every button keyed by hand (key_clips.py). The crossbow will ride the right hand.
+      // flinch and every button keyed by hand (key_clips.py). The crossbow rides a bone of its own (`Crossbow`) in the
+      // right fist.
       weapon: "RightHand",
       // The stride the planted feet slide least at in the game (foot_slip.cjs --fit: 0.22 and 0.53 m/s); gait.py reads
       // 2.04 and 6.45 on the build.

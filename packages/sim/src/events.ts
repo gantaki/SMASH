@@ -50,6 +50,7 @@ export type SimEvent =
   | { t: "abilityFire"; unit: number; slot: AbilitySlot; abilityId: string; x: number; z: number; aimX: number; aimZ: number; empowered: boolean }
   /** A later shot of a volley (ProjectileAbility.burst); the first one is the abilityFire. */
   | { t: "burstShot"; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
+  | { t: "discPhase"; phase: "lock" | "return" | "catch"; abilityId: string; x: number; z: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   /** A shot was caught in orbit round its owner's companion's well (the `well` command's orbit). */
   | { t: "projectileOrbit"; id: number; unit: number }
@@ -93,6 +94,8 @@ export type SimEvent =
   | { t: "statusEnd"; unit: number; status: StatusId; reason: StatusEndReason }
   /** Health restored (regen). `source`: champion credited, or -1. */
   | { t: "heal"; unit: number; source: number; amount: number; x: number; z: number }
+  /** Voluntary health costs have their own cue and never award damage or break stances. */
+  | { t: "sacrifice"; unit: number; amount: number; x: number; z: number }
   /** A buff ability went off around (x, z); radius 0 = the caster alone. `target`: the one friend it was put on (BuffAbility.target). */
   | { t: "buff"; unit: number; x: number; z: number; radius: number; abilityId: string; target?: number }
   | { t: "counter"; unit: number; attacker: number }
@@ -113,7 +116,7 @@ export type SimEvent =
    * none).
    */
   | { t: "bump"; unit: number; into: SolidId; x: number; z: number; stacks: number }
-  | { t: "blink"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
+  | { t: "blink"; abilityId?: string; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }
   /** A wind rose round a champion, to blow for `duration` (GustAbility; MatchState.gusts while it lasts). */
@@ -214,6 +217,8 @@ export type SimEvent =
   | { t: "pressWarn"; half: number }
   /** The Press's walls start moving in. */
   | { t: "pressMove"; half: number }
+  /** A drum was struck, or its partner answered at the end of the warning. */
+  | { t: "drum"; id: number; x: number; answer: boolean }
   /** What an ability raised (a wall, a furrow, a stake) was taken down: its time was up, or a newer one replaced it. */
   | { t: "wallExpire"; id: number; kind: ObstacleKind; x: number; z: number }
   /** A gravity well opened at (x, z). */

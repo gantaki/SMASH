@@ -353,13 +353,13 @@ export class Game {
       this.exHeld = e.shiftKey;
       if (this.state.phase === "matchEnd") {
         if (k === "KeyM" && !e.repeat) this.opts.audio.setMuted(!this.opts.audio.muted);
-        if (k === "KeyN" && !e.repeat) this.opts.audio.setMusicEnabled(!this.opts.audio.musicEnabled);
+        if (k === "KeyN" && !e.repeat) this.opts.audio.toggleMusic();
         return;
       }
       if (!e.repeat) {
         if (k === "Escape" || k === "KeyP") return this.setPaused(!this.isPaused);
         if (k === "KeyM") return this.opts.audio.setMuted(!this.opts.audio.muted);
-        if (k === "KeyN") return this.opts.audio.setMusicEnabled(!this.opts.audio.musicEnabled);
+        if (k === "KeyN") return this.opts.audio.toggleMusic();
       }
       if (this.controls.menuOpen) return;
       if (k === "Space" || k.startsWith("Arrow")) e.preventDefault();

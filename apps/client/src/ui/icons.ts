@@ -1,6 +1,21 @@
 // Ability and champion icons as inline SVG path markup (24×24 and 48×48 viewBox). Keyed by the ids used in content.
 
 export const ABILITY_ICONS: Record<string, string> = {
+  nagiNeedle: '<path d="M2 22 16 4q5-5 6-1t-2 5ZM18 6l2-2M3 14C0 4 13 12 19 5"/>',
+  nagiBaste: '<path d="M12 22 2 9l2-2 8 15L10 3h4l-2 19L20 7l2 2Z"/>',
+  nagiBackstitch: '<path d="M4 18a8 8 0 0 1 8-12h9m-5-4 5 4-5 4M4 18l6 2"/>',
+  nagiSnare: '<path d="M2 21 9 14M14 9l8-7M4 6q4-6 11 3l5 6q0 9-8 4L4 11q-2-3 0-5ZM5 15 15 5M10 20l10-10"/>',
+  nagiSeam: '<path d="M2 12Q7 5 12 8q5-3 10 4-10 12-20 0Zm0 0h20M7 10l3 5m0-5-3 5m7-5 3 5m0-5-3 5"/>',
+  nagiSpool: '<path d="M5 23 14 5Q21-3 20 7ZM15 10l3-5M1 14q3-6 12-3t10-5"/>',
+  nagiCut: '<path d="M4 4 20 20V4L4 20ZM2 4h4M18 4h4M2 20h4M18 20h4"/>',
+  ferroDisc: '<ellipse cx="12" cy="12" rx="10" ry="6" transform="rotate(-32 12 12)"/><circle cx="12" cy="12" r="2"/>',
+  polarity: '<ellipse cx="12" cy="7" rx="9" ry="4"/><path d="M3 12Q12 20 21 12M3 17Q12 25 21 17"/>',
+  disassemble: '<path d="m11 3 9 9-9 9-5-9zM2 5h5M2 17h4"/>',
+  plating: '<path d="M2 5 12 9 22 5 12 21ZM3 11l9 5 9-5"/>',
+  ferroFlux: '<path d="M3 4v16M21 4v16M3 12Q7 4 12 12T21 12"/>',
+  lodestone: '<circle cx="12" cy="12" r="6"/><path d="M8 2 2 12l6 10M16 2l6 10-6 10"/>',
+  singularity: '<path d="M2 2 22 22M2 22 22 2M12 2v20M2 12h20"/><circle cx="12" cy="12" r="5"/>',
+  remanence: '<path d="M1 6h10M1 12h6M1 18h10M10 12l6-8 6 8-6 8z"/>',
   bolt: '<path d="M4 20 15 9"/><path d="M10 5h9v9"/>',
   orb: '<circle cx="14" cy="10" r="6"/><path d="M4 20l5-5M3 15l3-2M9 21l2-3"/>',
   blink: '<path d="M5 6l6 6-6 6M13 6l6 6-6 6"/>',
@@ -204,6 +219,8 @@ export const ABILITY_ICONS: Record<string, string> = {
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
+  nagi: '<path d="M24 4C9 4 4 16 8 26q4 10 16 18 12-8 16-18C44 16 39 4 24 4ZM12 16l9 9q-8 0-9-9Zm24 0-9 9q8 0 9-9ZM16 30l4 4m0-4-4 4m6-4 4 4m0-4-4 4m6-4 4 4m0-4-4 4"/>',
+  ferro: '<path d="M24 4 41 19 24 44 7 19ZM8 18l16 10 16-10"/><circle cx="24" cy="16" r="5"/>',
   // A candle burning on the crown of a wide hat.
   wick:
     '<path d="M24 3c3 4 4 7 0 10-4-3-3-6 0-10z"/><path d="M20 13h8l3 15H17z"/><path d="M4 31c7-5 33-5 40 0-7 4-33 4-40 0z"/><path d="M15 34c0 6 4 10 9 10s9-4 9-10"/><path d="M20 20c1 2 2 2 3 0"/>',
@@ -234,6 +251,7 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   fold:
     '<path d="M6 30l12-6 6-16 6 16 12 6-18 6z"/><path d="M24 8v28"/><path d="M42 30l4-8M6 30 2 24"/><path d="M8 42h32" stroke-dasharray="5 4"/>',
   // Two beamed notes with a cricket's antennae.
+  solara: '<circle cx="24" cy="24" r="10"/><path d="M24 3v8m0 26v8M3 24h8m26 0h8M9 9l6 6m18 18 6 6M9 39l6-6m18-18 6-6"/>',
   trill:
     '<circle cx="16" cy="35" r="5"/><circle cx="33" cy="31" r="5"/><path d="M21 35V15l17-4v20"/><path d="M21 21l17-4"/><path d="M21 15C18 8 12 6 7 8M38 11c1-4 4-6 8-5"/>',
   // A walrus from the front: the round head, the whiskered muzzle and the two tusks.

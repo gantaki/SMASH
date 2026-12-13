@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import type { Ability, AbilitySlot } from "@smash/content";
 import { statusStrength, statusTime, type Projectile, type SimEvent } from "@smash/sim";
-import { TAU, rand } from "../../gfx.ts";
+import { G, rand } from "../../gfx.ts";
+import { HeldLayers, layer, pose } from "../layer.ts";
 import type { FxCtx } from "../kits.ts";
 import { LUNE, MoonGlow, SILVER, WHITE, P0, aim, beam, dust, flare, gather, spray, type Strip } from "./parts.ts";
 import { aimDir, codeOf, count, hand, kitHas, unitOf, type Kit, type Part } from "./own.ts";
@@ -14,8 +15,25 @@ const CODE = "lune_moonshard";
 const SLOT: AbilitySlot = "primary";
 /** The needle: width, taper, gain, white-hot core; its longest (m) behind the head; the head's glow (m). */
 const NEEDLE = { width: 0.2, taper: 0.5, gain: 0.6, hot: 0.6, len: 1.5, head: 0.6 };
-/** A spark of light orbiting a lit target: its glow (m), how far outside its body and how high it circles (m), turn (rad/s). */
-const ORB = { size: 0.62, out: 0.35, y: 1.45, spin: 1.9 };
+// One surface for all the sparks. Fold the polar angle into the sector of the nearest
+// stack so the work stays constant even at five stacks. Each spark leads a short silver arc.
+const ORB = { y: 1.45, spin: 1.9 };
+const STARS = /* glsl */ `
+void main() {
+  vec2 p = vP.xz;
+  float r = length(p);
+  float stepAngle = 6.283185 / max(uAge, 1.);
+  float angle = atan(p.y, p.x + .00001) - uTime;
+  float a = mod(angle + .5 * stepAngle, stepAngle) - .5 * stepAngle;
+  vec2 d = abs(vec2(r - .74, a * .74));
+  float heart = soft(length(d), .085);
+  float rays = soft(d.x + d.y + d.x * d.y * 28., .18);
+  float halo = soft(length(d), .248);
+  float tail = soft(d.x, .034) * soft(a, .58) * (1. - smoothstep(-.12, .02, a));
+  vec3 col = mix(uShade, uBody, sat(halo + tail));
+  col = mix(col, uHot, sat(rays + heart));
+  paint(col, .65 * halo + rays + .6 * tail, .46 * halo + .33 * rays + .28 * tail);
+}`;
 /** The status fades out over its last seconds. */
 const ORB_FADE = 0.3;
 const SHOT_Y = 1.15;
@@ -30,11 +48,13 @@ interface Shot {
 
 export class Moonshard implements Part {
   private readonly shots = new Map<number, Shot>();
-  private readonly orbs = new Map<number, MoonGlow[]>();
+  private readonly orbs: HeldLayers;
   private readonly v = new THREE.Vector3();
   private readonly d = new THREE.Vector3();
 
-  constructor(private readonly kit: Kit) {}
+  constructor(private readonly kit: Kit) {
+    this.orbs = new HeldLayers(kit, () => layer(STARS, [LUNE.hot, LUNE.main, LUNE.deep], G.circle));
+  }
 
   claims(e: SimEvent): boolean {
     return (e.t === "abilityFire" || e.t === "burstShot" || e.t === "projectileEnd") && codeOf(e.abilityId) === CODE;
@@ -91,38 +111,16 @@ export class Moonshard implements Part {
       else s.seen = false;
     }
     // The light stacks: a silver spark each on a slow orbit, dust rising from the feet.
-    const lit = new Set<number>();
     for (const u of c.state.units) {
       const stacks = u.dead ? 0 : Math.round(statusStrength(u, "light"));
       if (stacks <= 0 || c.hidden.has(u.id)) continue;
-      lit.add(u.id);
-      let orbs = this.orbs.get(u.id);
-      if (!orbs) {
-        orbs = [0, 1, 2].map(() => new MoonGlow(ORB.size, 0.4, 0.9, 0.4));
-        for (const o of orbs) this.kit.group.add(o.group);
-        this.orbs.set(u.id, orbs);
-      }
       const p = c.pos(u);
       const fade = Math.min(1, statusTime(u, "light") / ORB_FADE);
-      orbs.forEach((o, i) => {
-        o.group.visible = i < stacks;
-        if (!o.group.visible) return;
-        const a = c.time * ORB.spin + (i * TAU) / 3;
-        const r = u.radius + ORB.out;
-        const x = p.x + Math.cos(a) * r;
-        const y = ORB.y + 0.1 * Math.sin(a);
-        const z = p.z + Math.sin(a) * r;
-        o.group.position.set(x, y, z);
-        o.alpha(fade);
-        if (dt > 0 && fade > 0.5 && count(40, dt)) this.kit.particles.emit(x, y, z, { spd: 0, col: WHITE, col2: P0, life: 0.3, size: 0.16 });
-      });
-      if (dt > 0 && fade > 0.5 && count(15 * stacks, dt)) dust(this.kit, p.x + rand(-0.4, 0.4), 0.15, p.z + rand(-0.4, 0.4), { vy: 0.9, life: 0.8, col: SILVER, size: 0.13 });
+      pose(this.orbs.draw(u.id), p.x, ORB.y, p.z, (u.radius + 0.37) / 0.74, stacks, c.time * ORB.spin, fade);
+      const n = count(15 * stacks, dt);
+      if (n) dust(this.kit, p.x + rand(-0.4, 0.4), 0.15, p.z + rand(-0.4, 0.4), { n, vy: 0.9, life: 0.8, col: SILVER, size: 0.13 });
     }
-    for (const [id, orbs] of this.orbs) {
-      if (lit.has(id)) continue;
-      for (const o of orbs) o.dispose();
-      this.orbs.delete(id);
-    }
+    this.orbs.endFrame();
   }
 
   /** Moon dust drawn into her hand while she winds up. */
@@ -141,14 +139,14 @@ export class Moonshard implements Part {
 
   clear(): void {
     for (const [id, s] of this.shots) this.drop(id, s);
-    for (const orbs of this.orbs.values()) for (const o of orbs) o.dispose();
     this.orbs.clear();
   }
 
   warm(): void {
     const kit = this.kit;
     const s = { needle: beam(NEEDLE.width, NEEDLE.taper, NEEDLE.gain, NEEDLE.hot), head: new MoonGlow(NEEDLE.head) };
-    kit.group.add(s.needle, s.head.group, new MoonGlow(ORB.size, 0.4, 0.9, 0.4).group);
+    kit.group.add(s.needle, s.head.group);
+    this.orbs.draw(0);
     flare(kit, 0, 1, 0, 1, 0.1, LUNE.main);
   }
 }

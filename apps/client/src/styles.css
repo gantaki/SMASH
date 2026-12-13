@@ -2224,33 +2224,15 @@ a,
   display: flex;
   gap: 12px;
 }
-/* The language switch (LangPicker.tsx): one pill, a segment a language; the one in force is lit like a pressed key. */
-.lang-pick {
-  gap: 4px;
-  padding: 0 6px 0 14px;
-  cursor: default;
+/* An icon alone (the sound and the settings in the menu's corner): a round pill, its name in the tooltip. */
+.pill.icon {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
 }
-.lang-pick:hover {
-  filter: none;
-}
-.lang-pick button {
-  min-width: 38px;
-  height: 30px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 15px;
-  background: transparent;
-  color: var(--mut);
-  font: 600 13px "Russo One", Rubik, sans-serif;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-}
-.lang-pick button:hover {
-  color: var(--ink);
-}
-.lang-pick button[aria-pressed="true"] {
-  background: var(--gold);
-  color: var(--outline);
+.pill.icon svg {
+  width: 20px;
+  height: 20px;
 }
 .pill svg {
   width: 18px;
@@ -2328,7 +2310,9 @@ a,
     transform: translateY(10px);
   }
 }
+/* Nineteen champions plus Random fit in four rows, or three on a short screen. */
 .champs {
+  --face: 80px;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -2338,7 +2322,7 @@ a,
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  width: 84px;
+  width: var(--face, 84px);
   padding: 0;
   border: 0;
   background: none;
@@ -2349,8 +2333,8 @@ a,
 .champ-face {
   display: grid;
   place-items: center;
-  width: 84px;
-  height: 84px;
+  width: var(--face, 84px);
+  height: var(--face, 84px);
   border-radius: 16px;
   border: 2.5px solid var(--outline);
   background: var(--plate);
@@ -2933,7 +2917,7 @@ a,
 }
 
 /* ---------- loading: its styles are in index.html, so the screen shows before this file and the script arrive ---------- */
-/* ---------- how to play ---------- */
+/* ---------- the settings panel's frame and its Controls tab ---------- */
 .panel.how {
   width: min(640px, 100%);
 }
@@ -2973,14 +2957,6 @@ a,
 }
 .controls dd {
   margin: 0;
-  font-size: 14px;
-  color: var(--soft);
-}
-.how-rules {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
   font-size: 14px;
   color: var(--soft);
 }
@@ -3592,7 +3568,7 @@ input.tp-value {
     width: min(520px, 100%);
   }
 }
-@media (max-height: 800px) {
+@media (max-height: 1120px) {
   .menu {
     gap: 12px;
     padding-top: 16px;
@@ -3608,13 +3584,33 @@ input.tp-value {
   .logo {
     height: 64px;
   }
-  .champ,
-  .champ-face {
-    width: 64px;
+}
+@media (max-height: 980px) {
+  .champs {
+    --face: 56px;
   }
-  .champ-face {
-    height: 64px;
-    border-radius: 14px;
+  .champs .champ-face {
+    border-radius: 12px;
+  }
+}
+@media (max-height: 800px) {
+  .champs {
+    --face: 52px;
+    row-gap: 6px;
+  }
+  .champs .qmark {
+    font-size: 36px;
+  }
+  .logo {
+    height: 48px;
+  }
+  .hero,
+  .hero-info,
+  .kit {
+    gap: 8px;
+  }
+  .hero-name {
+    font-size: 48px;
   }
 }
 /* A short window: the kit's rows close up, so the line under the description costs the menu no height. */
@@ -3690,6 +3686,48 @@ input.tp-value {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* The tabs, one a section: a row of words over the rows, the one open underlined in fire. */
+.settings-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 18px;
+  border-bottom: 2px solid color-mix(in srgb, var(--mut) 30%, transparent);
+}
+.settings-tabs button {
+  margin-bottom: -2px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--mut);
+  font: 600 13px "Russo One", Rubik, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.settings-tabs button:hover {
+  color: var(--ink);
+}
+.settings-tabs button[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--fire);
+}
+/* One height for every tab, so the panel does not jump when another is opened; a longer tab (Controls) scrolls in it. */
+.settings-page {
+  height: 400px;
+  max-height: calc(100dvh - 260px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Room for the slider's thumb and a focus ring at the edges. */
+  padding: 2px 6px 2px 2px;
+  margin: -2px -6px -2px -2px;
+}
+.settings-page .controls div {
+  grid-template-columns: 132px minmax(0, 1fr);
+}
+.settings-page .controls dd {
+  font-size: 13px;
+}
 .settings-rows {
   display: grid;
   gap: 14px;
@@ -3716,11 +3754,48 @@ input.tp-value {
   font-style: normal;
   opacity: 0.8;
 }
-/* A switch: lit when on, quiet when off, and wide enough that "On" and "Off" do not move it. */
-.settings-rows .pill {
+/* A switch: a track with a knob, the knob to the right and the track lit when on. */
+.settings-rows .switch {
   flex: none;
-  min-width: 68px;
-  justify-content: center;
+  position: relative;
+  width: 52px;
+  height: 30px;
+  padding: 0;
+  border-radius: 15px;
+  border: 2.5px solid var(--outline);
+  background: var(--plate);
+  box-shadow: 0 3px 0 var(--outline);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.settings-rows .switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--mut);
+  transition:
+    transform 0.15s,
+    background-color 0.15s;
+}
+.settings-rows .switch[aria-checked="true"] {
+  background: var(--fire);
+}
+.settings-rows .switch[aria-checked="true"]::after {
+  transform: translateX(22px);
+  background: var(--ink);
+}
+.settings-rows .switch:hover {
+  filter: brightness(1.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-rows .switch,
+  .settings-rows .switch::after {
+    transition: none;
+  }
 }
 /* A choice: its buttons side by side, narrower than a switch. */
 .settings-rows .choice {
@@ -3732,10 +3807,10 @@ input.tp-value {
   min-width: 0;
   padding-inline: 12px;
 }
-.settings-rows .pill[aria-checked="false"] {
+.settings-rows .choice .pill[aria-checked="false"] {
   color: var(--mut);
 }
-.settings-rows .pill[aria-checked="true"] {
+.settings-rows .choice .pill[aria-checked="true"] {
   color: var(--outline);
   background: var(--fire);
 }
@@ -3751,6 +3826,38 @@ input.tp-value {
   accent-color: var(--fire);
   cursor: pointer;
 }
+/* The speaker before a level that can be silenced: crossed and the slider dimmed while it is. */
+.settings-rows .speaker {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.settings-rows .speaker:hover {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.settings-rows .speaker svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.settings-rows .level.off .speaker {
+  color: var(--fire);
+}
+.settings-rows .level.off input,
+.settings-rows .level.off output {
+  opacity: 0.4;
+}
 .settings-rows .level output {
   min-width: 38px;
   text-align: right;
@@ -3758,10 +3865,38 @@ input.tp-value {
   font-variant-numeric: tabular-nums;
   color: var(--mut);
 }
+/* The name field in its row: as wide as a slider with its percentage. */
+.settings-rows .name-field {
+  flex: none;
+  width: 210px;
+}
+.settings-rows .name-field input {
+  width: 100%;
+  min-width: 0;
+}
+/* Under the tab: the note, and the tab's Defaults on the right. */
+.settings-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 22px;
+}
 .settings-note {
-  margin: 22px 0 0;
+  margin: 0;
   font-size: 12px;
   color: var(--mut);
+}
+.settings-foot .defaults {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.settings-foot .defaults:disabled {
+  opacity: 0.4;
+  cursor: default;
+  filter: none;
 }
 
 /* The frame-time readout (the "Frame time" setting): one line in a corner, out of the way of the fight's own bars. */

@@ -98,6 +98,23 @@ at the loading screen's maximum with the warm-up unfinished, and what compiles a
 
 ## 5. How to check
 
+- **Lightweight graphics** (`?economy=1`) caps the 3D buffer at 1.5 device pixels per CSS pixel instead of 2.
+  The interface stays at native resolution. It drops ambient snow, embers, mist, petals, maple leaves, spray and steam.
+  The drum warning and wave stay visible. Even at full
+  quality, the shared particle pool cuts back on scenery at 65% occupancy. Only live points are drawn and
+  updated. Check the same camera and ability with each setting, keeping Bloom fixed.
+- **Swings and waves** share a single prewarmed shader in `vfx/kit.ts`. Check that a melee sector and a
+  simultaneous wave together add just two calls, even over pale stone. Both keep their maximum reach.
+  Pyra's held shield, charge and shot trail use `sparkStep` to cap each effect at 60 emissions per second,
+  skipping missed emissions on a slow frame. Compare equal spans of game time at 60 and 144 Hz.
+- **Combat feedback** in `vfx/CombatLight.ts` uses one prewarmed program. A hit, block or EX flash adds
+  one short-lived draw. Healing uses the shared particle cloud. Hit and shield cues each have a 105 ms
+  cooldown per target, healing has 240 ms. Check that rapid volleys coalesce and that reduced motion or
+  a crowded particle pool skips the flash mesh. Death uses at most 57 points plus the existing wave.
+- **Impact and debris** use `vfx/impacts.ts` and the instanced `fling` in `vfx/earth.ts`. A wall slam can add
+  two brief sprites, with a cooldown on overlapping flashes. Meteor keeps twelve rocks in one draw and
+  uses 28 volume samples on both descent and impact.
+
 - **Programs:** the count does not change when you cast (§1).
 - **Draw calls and triangles:** `renderer.info.render.calls` and `.triangles` in the training range with the effect
   playing: an effect adds a handful of calls, not dozens.

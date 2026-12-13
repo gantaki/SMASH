@@ -7,6 +7,7 @@ import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
+import { pinShot, pushPins } from "./stitch.ts";
 import { segmentDistance } from "./math.ts";
 import { gateOf, portalProjectile, rollCrateTo } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
@@ -14,8 +15,8 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { countStreak, streakOfAbility } from "./streak.ts";
-import { applyStatuses, dragFactor, inBlockArc } from "./status.ts";
-import { champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { applyStatuses, dragFactor, inBlockArc, statusOf } from "./status.ts";
+import { abilityOf, champions, companionOf, creditOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -45,6 +46,7 @@ export interface ProjectileOptions {
   /** Seconds an allied champion's cooldowns jump forward when it passes through (ProjectileAbility.allyCooldown). */
   allyCooldown?: number;
   /** Health an allied champion gets at once when it passes through (ProjectileAbility.allyHeal). */
+  alliesOnly?: boolean;
   allyHeal?: number;
   /** It ends on the first allied champion it gives something to (ProjectileAbility.stopsOnAlly). */
   stopsOnAlly?: boolean;
@@ -68,6 +70,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
   const speed = spec.speed * state.tuning.projectileSpeed;
   const p: Projectile = {
     id: state.nextId++,
+    ...(spec.magneticReturn ? { disc: { phase: "out" as const, time: 0, spec: spec.magneticReturn } } : {}),
     owner: owner.id,
     credit: creditOf(state, owner)?.id ?? -1,
     team: owner.team,
@@ -106,6 +109,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     shoved: [],
     tether: opts.tether ?? null,
     allyCooldown: opts.allyCooldown ?? 0,
+    ...(opts.alliesOnly ? { alliesOnly: true } : {}),
     allyHeal: opts.allyHeal ?? 0,
     stopsOnAlly: !!opts.stopsOnAlly,
     jump: opts.jump ?? 0,
@@ -193,6 +197,10 @@ function burst(ctx: Ctx, p: Projectile, struck: number | null): void {
 
 function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason): void {
   const p = ctx.state.projectiles[index]!;
+  if (reason === "expired" || reason === "blocked") {
+    const owner = unitById(ctx.state, p.owner);
+    if (owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p);
+  }
   ctx.state.projectiles.splice(index, 1);
   ctx.events.push({ t: "projectileEnd", id: p.id, x: p.x, z: p.z, reason, heavy: !!p.visual.heavy, abilityId: p.abilityId, team: p.team });
 }
@@ -229,6 +237,7 @@ export function casterIsThere(owner: Unit, pet: Unit, inter: CompanionInteractio
  * on a free line (fling.ts); otherwise the shot flies on past it (one still being thrown, or swung).
  */
 function canHook(owner: Unit, pet: Unit, inter: CompanionInteraction): boolean {
+  if (inter.kind === "split" && owner.kind === "champion" && petCommand(owner)?.kind === "post") return liesAsCover(pet);
   if (inter.kind !== "fling") return true;
   return pet.kind === "companion" && liesAsCover(pet) && !(owner.kind === "champion" && owner.yank);
 }
@@ -358,26 +367,88 @@ function orbitStep(ctx: Ctx, p: Projectile, pace: number): boolean {
   return true;
 }
 
+/** Stop at the first wall or the chosen distance. The outward pass and the
+ * return share one projectile id but have independent lists of victims. */
+function suspendDisc(p: Projectile): boolean {
+  const disc = p.disc;
+  if (disc?.phase !== "out") return false;
+  disc.phase = "pause";
+  // The whole fan locks together even if one disc met a wall early.
+  disc.time = disc.spec.pause + (disc.spec.repeatDamage !== undefined ? Math.max(0, p.range - p.dist) / p.speed : 0);
+  return true;
+}
+
+function holdingDisc(ctx: Ctx, p: Projectile): boolean {
+  const disc = p.disc;
+  if (!disc || disc.phase === "out" || disc.phase === "back") return false;
+  disc.time -= ctx.dt;
+  if (disc.time > 1e-8) return true;
+  if (disc.phase === "pause") {
+    const owner = unitById(ctx.state, p.owner);
+    const pet = owner?.kind === "champion" ? companionOf(ctx.state, owner) : null;
+    const mark = (disc.markUntil ?? 0) >= p.age ? disc.mark : undefined;
+    const target = mark ?? (pet && onField(pet) ? pet : owner);
+    disc.address = target ? { x: target.x, z: target.z } : { x: p.ox, z: p.oz };
+    disc.personal = target === owner;
+    disc.phase = "locked";
+    disc.time = disc.spec.warning;
+    if (disc.time > 0) {
+      if (p.abilityId) ctx.events.push({ t: "discPhase", phase: "lock", abilityId: p.abilityId, x: p.x, z: p.z });
+      return true;
+    }
+  }
+  const dx = disc.address!.x - p.x, dz = disc.address!.z - p.z;
+  disc.phase = "back";
+  if (p.abilityId) ctx.events.push({ t: "discPhase", phase: "return", abilityId: p.abilityId, x: p.x, z: p.z });
+  p.range = Math.hypot(dx, dz);
+  p.vx = p.speed * dx / (p.range || 1);
+  p.vz = p.speed * dz / (p.range || 1);
+  p.dist = p.pierced = 0;
+  p.passed = [];
+  p.onHit = disc.spec.onHit;
+  const push = p.onHit.knockback;
+  if (push) p.cratePush = push.distance / push.duration;
+  return false;
+}
+
+function catchDisc(ctx: Ctx, p: Projectile): void {
+  const u = unitById(ctx.state, p.owner);
+  if (!u || u.kind !== "champion" || !onField(u)) return;
+  const receiver = p.disc?.personal ? u : companionOf(ctx.state, u);
+  if (!receiver || !onField(receiver) || Math.hypot(p.x - receiver.x, p.z - receiver.z) > receiver.radius + p.radius) return;
+  if (p.abilityId) ctx.events.push({ t: "discPhase", phase: "catch", abilityId: p.abilityId, x: p.x, z: p.z });
+  if (receiver !== u) return;
+  const q = abilityOf(u, "q");
+  const shield = statusOf(u, "shield");
+  if (!shield || shield.source !== u.id || q?.kind !== "buff" || !q.reinforce || (shield.catches ?? 0) >= q.reinforce.limit) return;
+  shield.catches = (shield.catches ?? 0) + 1;
+  shield.amount += q.reinforce.amount;
+  ctx.events.push({ t: "buff", unit: u.id, x: u.x, z: u.z, radius: 0, abilityId: q.id });
+}
+
 export function updateProjectiles(ctx: Ctx): void {
   const { state, dt } = ctx;
   const cfg = rules.projectile;
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const p = state.projectiles[i]!;
     p.age += dt;
+    const suspended = holdingDisc(ctx, p);
     // Where it was before this tick's move: a firewall is crossed between there and here.
     const x0 = p.x;
     const z0 = p.z;
     // Inside a dome of the other team it flies slower (SlowDomeAbility): it covers less ground, and ages as ever.
-    const pace = domePace(state, p);
+    const pace = p.disc
+      ? Math.min(domePace(state, p), Math.max(0, p.range - p.dist) / (dt * p.speed))
+      : domePace(state, p);
     // Circling its owner's Moon it goes round it, its range held; otherwise straight on.
-    if (!orbitStep(ctx, p, pace)) {
+    if (!suspended && !orbitStep(ctx, p, pace)) {
       p.x += p.vx * dt * pace;
       p.z += p.vz * dt * pace;
       p.dist += p.speed * dt * pace;
     }
     const xm = p.x;
     const zm = p.z;
-    portalProjectile(ctx, p);
+    if (!suspended) portalProjectile(ctx, p);
     // A portal that took it elsewhere this tick: no line was crossed on the way.
     const jumped = Math.hypot(p.x - xm, p.z - zm) > 1e-6;
     // A mouth (mouth.ts): a tongue swallows what it has reached, a rider lands on a friend, an enemy's open maw
@@ -387,13 +458,14 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, mouth);
       continue;
     }
-    if (p.dist > p.range) {
+    if (!p.disc && p.dist > p.range) {
       endProjectile(ctx, i, "expired");
       continue;
     }
     // The arena wall stops it (a line sticks to it), where it meets it: a fast shot's last step may have taken it past.
     const wall = wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin);
     if (wall) {
+      if (suspendDisc(p)) { p.x = x0; p.z = z0; continue; }
       p.x += wall.nx * wall.depth;
       p.z += wall.nz * wall.depth;
       if (p.tether) stickLine(ctx, p, { kind: "wall", id: -1 });
@@ -410,6 +482,9 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "swallowed");
       continue;
     }
+    // Stationary discs can still be swallowed by a maw or well. Directional
+    // deflection and damage require motion, so wait until the return starts.
+    if (suspended) continue;
     // An enemy's push for shots around its owner turns it away, thrown outward, and makes it theirs (stolenBy).
     for (const d of state.deflectors) {
       if (d.team === p.team) continue;
@@ -455,6 +530,7 @@ export function updateProjectiles(ctx: Ctx): void {
     // the target, not under her feet.
     if (p.kindle && !p.kindled && !jumped && state.firewalls.some((w) => w.owner === p.credit && crossesFirewall(w, x0, z0, p.x, p.z, p.radius))) kindle(ctx, p);
 
+    if (owner?.kind === "champion" && owner.sewing?.pins.length && !jumped) pushPins(ctx, owner, p, { x: x0, z: z0 });
     // The caster's own companion: split or hook-to-companion.
     if (p.throughCompanion && owner?.kind === "champion" && p.dist > cfg.companionArmDistance) {
       const pet = companionOf(state, owner);
@@ -560,7 +636,7 @@ export function updateProjectiles(ctx: Ctx): void {
       }
       if (!p.encore) damageObstacle(ctx, o, damageNow(p), { by: unitById(state, p.credit) ?? null });
       // A piercing shot goes on through a crate or a wood barrier; anything else solid stops it.
-      if (pierces(p) && (o.kind === "crate" || o.kind === "wood")) {
+      if ((pierces(p) || p.disc) && (o.kind === "crate" || o.kind === "wood")) {
         passThrough(ctx, p, o.id);
         continue;
       }
@@ -570,6 +646,7 @@ export function updateProjectiles(ctx: Ctx): void {
       break;
     }
     if (blocked) {
+      if (suspendDisc(p)) { p.x = x0; p.z = z0; continue; }
       burst(ctx, p, null);
       endProjectile(ctx, i, "blocked");
       continue;
@@ -616,6 +693,12 @@ export function updateProjectiles(ctx: Ctx): void {
       if (p.encore.enemyCooldown === undefined) continue;
     }
 
+    const atEnd = p.disc && p.dist >= p.range - 1e-7;
+    if (p.disc?.phase === "out" && p.disc.spec.repeatDamage !== undefined) {
+      if (atEnd) suspendDisc(p);
+      continue;
+    }
+    if (p.alliesOnly) continue;
     let hit = false;
     let struck: number | null = null;
     for (const t of hittables(ctx, p.team)) {
@@ -644,7 +727,13 @@ export function updateProjectiles(ctx: Ctx): void {
       }
       // A hook that throws over its caster hauls the orb past his side (as it does a crate): only a body is thrown.
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
+      const repeat = p.disc?.spec.repeatDamage;
+      if (repeat !== undefined && p.hits.includes(key)) onHit = { damage: repeat };
       const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId } : {}) });
+      if (landed && owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p, pos);
+      if (landed && repeat !== undefined && p.salvo >= 0) {
+        for (const q of state.projectiles) if (q.salvo === p.salvo && !q.hits.includes(key)) q.hits.push(key);
+      }
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
       // A run of hits on one enemy (ProjectileAbility.streak): this one counts.
       if (landed && t !== "orb" && credit?.kind === "champion") countStreak(ctx, credit, t, streakOfAbility(p.abilityId));
@@ -667,7 +756,7 @@ export function updateProjectiles(ctx: Ctx): void {
       if (landed && p.jump > 0 && (t === "orb" || seemsChampion(state, t))) jumpToAlly(ctx, p, t, credit ?? owner ?? null);
       // A piercing shot goes on through them; the next in its way is hit for less. A raised shield stops it.
       const shielded = !landed && t !== "orb" && t.kind === "champion" && inBlockArc(t, { from: origin });
-      if (pierces(p) && !shielded) {
+      if ((pierces(p) || p.disc) && !shielded) {
         passThrough(ctx, p, key);
         continue;
       }
@@ -678,6 +767,9 @@ export function updateProjectiles(ctx: Ctx): void {
     if (hit) {
       burst(ctx, p, struck);
       endProjectile(ctx, i, "hit");
+    } else if (atEnd && !suspendDisc(p)) {
+      catchDisc(ctx, p);
+      endProjectile(ctx, i, "expired");
     }
   }
 }
@@ -734,6 +826,7 @@ function jumpToEnemy(ctx: Ctx, p: Projectile, from: ChampionUnit, source: Unit |
  * of it, what it would give the shooter's allies, the volley it shared targets with, whom it had already hit.
  */
 export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
+  p.disc = undefined;
   p.team = by.team;
   p.owner = by.id;
   p.credit = creditOf(ctx.state, by)?.id ?? by.id;
@@ -1036,10 +1129,17 @@ export function updateZones(ctx: Ctx): void {
   }
   for (const u of state.units) {
     if (u.dead || isAirborne(state, u)) continue;
+    // One contact per target and field, independent of the fire damage timer.
+    for (const w of state.firewalls) {
+      if (!w.touched || w.team === u.team || w.touched.includes(u.id)) continue;
+      if (firewallDistance(w, u.x, u.z) >= w.halfWidth + u.radius * rules.areaBodyFactor) continue;
+      w.touched.push(u.id);
+      applyOnHit(ctx, u, w.onTick, unitById(state, w.owner) ?? null, w.x, w.z, { ground: true, ability: w.abilityId });
+    }
     // A firewall's stripe burns on its own clock, beside whatever zone the unit stands in.
     u.fireTick = Math.max(0, u.fireTick - dt);
     if (u.fireTick <= 0) {
-      const fire = state.firewalls.find((w) => w.team !== u.team && firewallDistance(w, u.x, u.z) < w.halfWidth + u.radius * rules.areaBodyFactor);
+      const fire = state.firewalls.find((w) => !w.touched && w.team !== u.team && firewallDistance(w, u.x, u.z) < w.halfWidth + u.radius * rules.areaBodyFactor);
       if (fire) {
         applyOnHit(ctx, u, fire.onTick, unitById(state, fire.owner) ?? null, fire.x, fire.z, { dot: true });
         u.fireTick = fire.tickInterval;
@@ -1091,7 +1191,7 @@ function tickOrbInZones(ctx: Ctx): void {
   const pad = orb.radius * rules.areaBodyFactor;
   orb.fireTick = Math.max(0, orb.fireTick - dt);
   if (orb.fireTick <= 0) {
-    const fire = state.firewalls.find((w) => firewallDistance(w, orb.x, orb.z) < w.halfWidth + pad);
+    const fire = state.firewalls.find((w) => !w.touched && firewallDistance(w, orb.x, orb.z) < w.halfWidth + pad);
     if (fire) {
       applyOnHit(ctx, "orb", fire.onTick, unitById(state, fire.owner) ?? null, fire.x, fire.z, { dot: true });
       orb.fireTick = fire.tickInterval;

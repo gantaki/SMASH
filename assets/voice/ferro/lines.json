@@ -1,0 +1,239 @@
+{
+  "voice": "Ferro · induction",
+  "lines": {
+    "select_1": {
+      "text": "I am the core. The rest is iron.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 2.194286
+    },
+    "select_2": {
+      "text": "All pieces accounted for.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 1.750204
+    },
+    "select_3": {
+      "text": "Field stable. Release the clamps.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 2.35102
+    },
+    "intro_1": {
+      "text": "Let them try to take me apart.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 1.959184
+    },
+    "intro_2": {
+      "text": "I can feel the iron in these walls.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 1.933061
+    },
+    "intro_3": {
+      "text": "Hold still. Just for a moment.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 2.089796
+    },
+    "primary_1": {
+      "text": "Orbit.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.496327
+    },
+    "primary_2": {
+      "text": "Spin.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.574694
+    },
+    "primary_3": {
+      "text": "Cut.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.339592
+    },
+    "secondary_1": {
+      "text": "Reverse.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.783673
+    },
+    "secondary_2": {
+      "text": "Draw them in.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.835918
+    },
+    "secondary_3": {
+      "text": "Switch poles.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.966531
+    },
+    "mobility_1": {
+      "text": "Scatter.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.626939
+    },
+    "mobility_2": {
+      "text": "Reform.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.809796
+    },
+    "mobility_3": {
+      "text": "Over here.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.705306
+    },
+    "mobilityEx_1": {
+      "text": "Echo.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.444082
+    },
+    "mobilityEx_2": {
+      "text": "Leave a trace.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 1.044898
+    },
+    "mobilityEx_3": {
+      "text": "Remember.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.705306
+    },
+    "guard_1": {
+      "text": "Seal.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.574694
+    },
+    "guard_2": {
+      "text": "Lock plates.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.940408
+    },
+    "guard_3": {
+      "text": "Iron skin.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.940408
+    },
+    "control_1": {
+      "text": "Stay.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.522449
+    },
+    "control_2": {
+      "text": "Grounded.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.653061
+    },
+    "control_3": {
+      "text": "Hold fast.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.914286
+    },
+    "companion_1": {
+      "text": "Anchor here.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.862041
+    },
+    "companion_2": {
+      "text": "Core away.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.862041
+    },
+    "companion_3": {
+      "text": "New orbit.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.757551
+    },
+    "ultimate_1": {
+      "text": "All return!",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.914286
+    },
+    "ultimate_2": {
+      "text": "Collapse!",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.731429
+    },
+    "ultimate_3": {
+      "text": "Come to me!",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.757551
+    },
+    "kill_1": {
+      "text": "Spare parts.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 1.044898
+    },
+    "kill_2": {
+      "text": "Nothing left to hold.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 1.619592
+    },
+    "kill_3": {
+      "text": "You came back.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 1.097143
+    },
+    "death_1": {
+      "text": "Field lost.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.914286
+    },
+    "death_2": {
+      "text": "Let go.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.679184
+    },
+    "death_3": {
+      "text": "Core dark.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 0.731429
+    },
+    "victory_1": {
+      "text": "Every piece returns.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 1.38449
+    },
+    "victory_2": {
+      "text": "Still in one piece.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 1.253878
+    },
+    "victory_3": {
+      "text": "The field holds.",
+      "voiceId": "cmu_us_rms",
+      "model": "flite-induction-v1",
+      "seconds": 1.018776
+    }
+  }
+}

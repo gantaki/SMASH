@@ -1,5 +1,5 @@
-// A run of hits on one enemy (ProjectileAbility.streak, Borza's Bolt): from the `hits`-th hit in a row on the same
-// enemy, each no more than `within` seconds after the one before, every hit puts the spec's statuses on it. Her own
+// A run of hits on one enemy (ProjectileAbility.streak, Borza's Bolt): every `hits`-th hit in a row on the same
+// enemy, each no more than `within` seconds after the one before, puts the spec's statuses on it (again). Her own
 // shots count, and so do her companion's bites when its def says so (CompanionDef.streak). A counted hit on anybody
 // else starts the run again on that one.
 
@@ -23,8 +23,8 @@ export function streakOfAbility(abilityId: string | null): StreakSpec | undefine
 
 /**
  * A counted hit of `u`'s landed on `target`: one more in the run on it (the first, on anybody new or after too long a
- * gap), and from the run's `hits`-th on, the statuses go on it again with every hit. The orb holds no status: it is not
- * counted.
+ * gap); the run's `hits`-th puts the statuses on it and the count starts again, so every `hits`-th hit after renews
+ * them while the run lasts. The orb holds no status: it is not counted.
  */
 export function countStreak(ctx: Ctx, u: ChampionUnit | undefined, target: Unit, spec: StreakSpec | undefined): void {
   if (!u || !spec || target.dead || target.team === u.team) return;
@@ -35,7 +35,8 @@ export function countStreak(ctx: Ctx, u: ChampionUnit | undefined, target: Unit,
   s.target = target.id;
   s.tick = tick;
   if (s.count < spec.hits) return;
+  // The run goes on (its target and its last tick are kept): the next `hits` in a row renew it.
+  s.count = 0;
   applyStatuses(ctx, target, spec.status, { source: u, slot: "primary" });
-  // The run's own hit that marks it is told once (its effect); the hits that keep the mark on are not.
-  if (s.count === spec.hits) ctx.events.push({ t: "streak", unit: u.id, target: target.id, x: target.x, z: target.z });
+  ctx.events.push({ t: "streak", unit: u.id, target: target.id, x: target.x, z: target.z });
 }

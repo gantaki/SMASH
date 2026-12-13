@@ -253,8 +253,8 @@ Open:
 | Mouse wheel | Brings the camera in toward your champion, in a fight too; never further out than the gameplay camera while you stand, so the wide view is the same for everyone. Outside the fight a deep close-up hides the bars and the reach on the floor; in a fight they stay |
 | While down | The camera is yours (free look): WASD or a left-button drag moves it round the arena, and the wheel also takes it out past the gameplay camera, to watch the rest of the round. It is your champion's camera again when the champion is up |
 | Esc / P | Pause (local) / menu |
-| M | Sound on or off (effects, cues, voices; not the music) |
-| N | Music on or off |
+| M | Sound on or off: everything, the music too (the speaker beside the gear in the menu's corner) |
+| N | Music on or off: its volume to nothing and back (heard while the sound is on) |
 | Enter | Chat to your team; Shift+Enter to everyone; Tab switches the channel, Esc closes. With no team-mate both open the chat to everyone |
 | 1–8 | Training range commands |
 
@@ -466,7 +466,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 |---|---|---|---|
 | Pyra | Shift + Space | **Flash Fire** | The Blink lands in a blast: 6 damage and a 3 m knockback within 2.5 m |
 | Grakk | Shift + RMB | **Hooked Axe** | The axe also drags whoever it hits 3 m toward him |
-| Borza | Shift + RMB | **Net Bolt** | A weighted bolt in place of the draw: 8 damage and a `net` for up to 2.5 s, cut by 20 damage |
+| Borza | Shift + RMB | **Barbed Bolt** | A fast bolt, never drawn, in place of the draw: 8 damage and a `bleed` that ticks twice as often while the enemy walks |
 | Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
 | Lune | Shift + RMB | **Undertow** | A wider Ebb that leaves three stacks of light before it lands: always a strong throw |
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
@@ -479,6 +479,8 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage, the slow and a 0.7 s stun |
 | Senba | Shift + Q | **Return to Sender** | The Pleat keeps what it swallows, gates or not; when it closes, the shots fly back out as hers |
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
+| Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
+| Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 16 shield for nearby allies and herself |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---
@@ -629,8 +631,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
    0.7 s, or a skill-shot with a wind-up of at least 0.5 s. A quick shot carries short control.
 4. **Hard control is best earned by a condition**: a wall (the slam does this for every shove), a status already on the
    target, or the enemy's own mistake (a press it punishes, an area that stuns whoever walks out of it). A silence the
-   enemy presses into (a jinx's) may hold up to 2 s, and a trap the enemy walks onto, set where it was seen arming, a
-   root of up to 1.3 s (`content.test.ts`).
+   enemy presses into (a jinx's) may hold up to 2 s (`content.test.ts`).
 5. **One button, two steps** is welcome: a small circle that roots and then a wider one that silences; a seed that nudges
    on hit and stuns when it blooms.
 6. **Control of shots counts**: a zone that slows, turns or swallows enemy projectiles controls a ranged kit as a root
@@ -644,7 +645,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 |---|---|---|
 | Pyra | Firewall | a stripe that burns and slows whoever crosses it; kindles her shots and her Wisp |
 | Grakk | Shield Bash | knockback 3 m; on an enemy under a `slow` (his axe's) also `stun` 0.5 s |
-| Borza | Snare | a jaw trap, hidden once armed: `root` 1.3 s and `prey` on whoever steps on it |
+| Borza | Snare | a jaw trap, hidden once armed: `root` 1 s and `bleed` on whoever steps on it |
 | Krom | Fault Line | a light knockback (2 m, no slam) out to both sides, and a furrow no body crosses |
 | Lune | Moonring | none of its own (the owner's call): a pool for 3 s that hurts and adds a stack of `light` every 0.5 s, so her shoves carry further |
 | Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
@@ -657,6 +658,8 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Atrax | Silk Spray | a cone: a fading 80% `slow` |
 | Senba | Paper Frog | a delayed area: `frog` 2 s, broken by 20 damage |
 | Trill | Tacet | a shot: a 40% `slow` 2 s and `lento` 50% 3 s |
+| Solara | Solar Flare | a delayed flash that limits sight to 2.5 m for 1.5 s |
+| Zari | Sealed Lips | bend a thread around pins and press again for 0.7 s of silence. Spend WEAK for 1.2 s and a pull toward the pin |
 | Rosmar | Tangle | a shot: `ground` 2.5 s and a fading slow |
 
 ### R
@@ -705,6 +708,8 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
 | Crane (flies) | [Senba](champions/senba.md) | hangs 5 s; a gate under it and a gate where she stood |
 | Fork | [Trill](champions/trill.md) | stands 6 s; its hum gives tempo, a Note through it rings a pulse |
+| Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m |
+| Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles, anchors a blink and adds a bend to Sealed Lips |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
 
 The **Owl** has no champion: a flying sentry that sees veiled champions within 6 m, kept in
@@ -791,7 +796,7 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
 
 ### Roster
 
-Sixteen champions. "Art" is a portrait, a select tile, drawn ability icons and an animated model. A first draft has a
+Nineteen champions. "Art" is a portrait, a select tile, drawn ability icons and an animated model. A first draft has a
 portrait, a tile and drawn icons, starting values, and no playtest or bot batch yet.
 
 | Champion | Role | R | Status | Page |
@@ -811,7 +816,10 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 | Senba | Origami sorceress · control of space | Crane | First draft; placeholder model | [senba](champions/senba.md) |
 | Trill | Cricket fiddler · tempo support | Fork | First draft; placeholder model | [trill](champions/trill.md) |
 | Rosmar | Walrus harpooner · melee | Anchor | First draft; animated model | [rosmar](champions/rosmar.md) |
+| Zari | Seamstress · ranged control | Shuttle | First draft with portrait, tile, icons and a placeholder model | [nagi](champions/zari.md) |
 | Borza | Hunter · ranged | Hound | First draft: portrait and tile, line icons, placeholder model | [borza](champions/borza.md) |
+| Ferro | Magnetic automaton · ranged | Core | First draft with animated model | [ferro](../packages/content/src/champions/ferro.ts) |
+| Solara | Sun paladin · melee support | Second Sun | First draft with animated model | [solara](champions/solara.md) |
 
 ---
 

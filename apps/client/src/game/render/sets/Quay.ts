@@ -18,15 +18,15 @@ import { buildIvyWall } from "../IvyWall.ts";
 import { clockRadius } from "../OrbClock.ts";
 import { canvasTexture } from "../gfx.ts";
 import { StaticSet, weld } from "../kit/StaticSet.ts";
-import { atlasRect, box, floorQuad, mirrored, pyramid, roofSlopes, type UvRect } from "../kit/lowpoly.ts";
+import { atlasRect, box, floorQuad, mirrored, pyramid, type UvRect } from "../kit/lowpoly.ts";
 import { ENV_INK, addInk, inkMaterial, paintToon, toon } from "../toon.ts";
 import { Water, waterLevel } from "../Water.ts";
 import { addHouse, addRoofHouse, addTree, placePainted, type FrontRelief, type HouseMaterials } from "./houses.ts";
-import { COBBLES_MEAN, HEDGE_MEAN, ROOF_TILES_MEAN, STONE_GRAIN_MEAN, TIMBER_MEAN, drawnPaint, laidInMetres, underDrawing, underDrawingPart, type Drawing } from "../kit/drawn.ts";
+import { COBBLES_MEAN, HEDGE_MEAN, STONE_GRAIN_MEAN, TIMBER_MEAN, drawnPaint, laidInMetres, underDrawing, underDrawingPart, type Drawing } from "../kit/drawn.ts";
 import { addGuardian } from "./statues.ts";
 
-/** How far the town goes on past each end of the arena and past its sides: further than the camera ever sees. */
-const BEYOND = 24;
+/** How far the near roofs extend past each end of the arena. */
+const BEYOND = 4;
 /** A pattern drawn in meters: one repeat of the cobbles, the masonry. */
 const COBBLE_TILE = 4;
 const MASONRY_TILE = 2.4;
@@ -41,15 +41,10 @@ const LANE = 0x4a4038;
 const YARD_GRASS = 0x566043;
 /** The stone's grain (kerbs, sills, copings, the far town's walls) covers this many meters each way. */
 const STONE_GRAIN_TILE = 1.4;
-/** The far town's roofs: tiles at the houses' scale, a fifth darker than its walls. */
-const TOWN_ROOF_TILE = 3.2;
-const townRoof = (wall: number): THREE.Color => underDrawing(new THREE.Color(wall).multiplyScalar(0.8), ROOF_TILES_MEAN);
-/** The town behind the houses and past the gates: darker with distance, unlined, so it stays behind (ART_STYLE §8). */
-const TOWN_BEHIND = [0x4a3a32, 0x40322c, 0x372b26] as const;
 const LANTERN_GLASS = 0xffc66e;
 const LANTERN_GLOW = 0xff9a3c;
 /** Greyed teal, darker than the paving: the water is a hazard to read, not the brightest thing on the screen. */
-const WATER = { deep: 0x243f45, shallow: 0x30585a, ripple: 0x7fa6a0, foam: 0xcfe0d8 } as const;
+const WATER = { deep: 0x153958, shallow: 0x226571, ripple: 0x61bbaa, foam: 0xe4eeda } as const;
 
 /** The house atlas (2048 × 1024): four fronts across the top, a gate (not used) and a timbered gable under them. */
 const A = (x: number, y: number, w: number, h: number): UvRect => atlasRect(2048, 1024, x, y, w, h);
@@ -80,8 +75,6 @@ const ROOF_TINTS = [0xc4bdb8, 0xb3aca6, 0xbdb4ad, 0xa8a19c] as const;
 /** The lower town on the near side: its rows of roofs, nearest the arena first. Each is lower and darker than the last. */
 const LOWER_ROWS = [
   { gap: 1.7, depth: 7, ground: -2.6, eaves: 0.9, rise: 2.1, roof: 0xffffff, wall: 0xcfc4b8, detail: true },
-  { gap: 1.6, depth: 7.5, ground: -4, eaves: -0.3, rise: 2.2, roof: 0xb9aea8, wall: 0x8f857c, detail: false },
-  { gap: 1.6, depth: 8, ground: -5, eaves: -1.4, rise: 2.2, roof: 0x8f8580, wall: 0x6f665f, detail: false },
 ] as const;
 /** A wall that cuts sight stands this tall, here as on every arena: taller than a champion. */
 const WALL_HEIGHT = 3;
@@ -225,7 +218,9 @@ export class QuayScene implements Ground {
 
     // --- Lanterns: glass under a glass roof on an iron foot, a soft glow round each.
     const glow = new THREE.SpriteMaterial({ map: glowTexture(), color: LANTERN_GLOW, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const lamps: { x: number; z: number }[] = [];
     const lantern = (x: number, y: number, z: number) => {
+      lamps.push({ x, z: B });
       set.place(flat, box(0.44, 0.1, 0.44), { x, y, z }, { ink: true, color: IRON });
       set.place(glass, box(0.34, 0.4, 0.34, { skip: ["bottom", "top"] }), { x, y: y + 0.1, z }, { ink: true, cast: false });
       set.place(glass, pyramid(0.5, 0.26), { x, y: y + 0.5, z }, { ink: true, cast: false });
@@ -296,6 +291,8 @@ export class QuayScene implements Ground {
     });
 
     // --- The far side of the street: houses standing out of the canal (houses.ts), from gate to gate.
+    // The wheel housings sit in a recessed strip behind the back edge of the bank.
+    set.place(masonry, floorQuad(GI * 2, 3.2, [0, 0, GI * 2 / MASONRY_TILE, 1]), { y: -.03, z: -W - 1.6 }, { cast: false });
     const row: (typeof HOUSES)[number][] = [];
     for (let i = 0, sum = 0; sum < GI * 2 - 3; i++) {
       row.push(HOUSES[i % HOUSES.length]!);
@@ -326,7 +323,7 @@ export class QuayScene implements Ground {
     row.forEach((h, i) => {
       // The fronts do not stand in one line: each house a little further back than the wall.
       // They stand out of the canal, or on the far bank where there is one.
-      house(i, hx + (h.width * fit) / 2, -W - h.back, h.width * fit, h.eaves, h.gable, banked ? 0 : level - 0.3);
+      house(i, hx + (h.width * fit) / 2, -W - h.back - 1.86, h.width * fit, h.eaves, h.gable, banked ? 0 : level - 0.3);
       hx += h.width * fit;
     });
 
@@ -354,31 +351,10 @@ export class QuayScene implements Ground {
       house(end > 0 ? 0 : 3, -S / 2, 0, S, 6.6, false, 0);
       house(end > 0 ? 1 : 2, S / 2, 0, S, 5.8, true, 0);
       set.base = null;
-      // The town beyond the dead end, and past the corners of the court.
-      for (let col = 0; col < 3; col++) {
-        const x = end * (L + HOUSE_DEPTH + 3.6 + col * 7.4);
-        for (let k = 0, z = -W - 9; z < W + 2; k++) {
-          const depth = 6 + hash(col * 31 + k * 3.7 + end) * 3;
-          const eaves = 6.4 + col * 1.2 + hash(col * 17 + k * 5.1) * 2;
-          drawn(mats.stone, box(7, eaves + 3, depth, { skip: ["bottom", "top"] }), { x, y: -3, z: z + depth / 2 }, { cast: false, color: TOWN_BEHIND[col]! });
-          set.place(roof, roofSlopes(7.3, depth + 0.3, 2.6, "z", TOWN_ROOF_TILE), { x, y: eaves - 0.1, z: z + depth / 2 }, { cast: false, color: townRoof(TOWN_BEHIND[col]!) });
-          z += depth;
-        }
-      }
     }
-    // The town goes on behind the far row: darker, plainer and unlined.
-    for (let r = 0; r < TOWN_BEHIND.length; r++) {
-      const z = -W - HOUSE_DEPTH - 4.5 - r * 7;
-      for (let k = 0, bx = -far - 6; bx < far + 6; k++) {
-        const width = 6 + hash(r * 31 + k * 3.3) * 3;
-        const eaves = 8 + r * 2.4 + hash(r * 17 + k * 5.1) * 2.2;
-        drawn(mats.stone, box(width, eaves, 6, { skip: ["back", "bottom", "top"] }), { x: bx + width / 2, z }, { cast: false, color: TOWN_BEHIND[r]! });
-        set.place(roof, roofSlopes(width + 0.3, 7, 2.6, "x", TOWN_ROOF_TILE, "front"), { x: bx + width / 2, y: eaves - 0.1, z }, { cast: false, color: townRoof(TOWN_BEHIND[r]!) });
-        bx += width;
-      }
-    }
-    // The ground it all stands on, so that no gap between two houses shows the sky.
-    set.place(flat, floorQuad((far + 10) * 2, (W + BEYOND + 20) * 2), { y: -5.2 }, { cast: false, color: GROUND_DARK });
+    // Let the lit skyline show between the silhouettes of the first row. The low
+    // foundation only fills cracks under the buildings, leaving the far plane open.
+    set.place(flat, floorQuad((L + HOUSE_DEPTH) * 2, (W + HOUSE_DEPTH) * 2), { y: -5.2 }, { cast: false, color: GROUND_DARK });
 
     // --- The guardians: a stone knight and a stone miller, each on the street's line, facing the dais between them.
     statues.forEach((o, i) => {
@@ -437,7 +413,10 @@ export class QuayScene implements Ground {
     // on the far side and under the wall on the near one.
     const clampX = (v: number) => Math.max(-GI + 0.05, Math.min(GI - 0.05, v));
     const beyond = banked ? { far: 0, near: 0 } : { far: 1.5, near: 0.5 };
+    const streetLights = [[-GI * 0.5, -S], [GI * 0.5, -S], [-GI * 0.5, S], [GI * 0.5, S], [-(GI + L) / 2, 0], [(GI + L) / 2, 0]] as const;
+    for (const [x, z] of streetLights) lamps.push({ x, z });
     this.water = new Water({
+      lamps,
       x0: -GI,
       x1: GI,
       z0: -W - beyond.far,
@@ -451,7 +430,7 @@ export class QuayScene implements Ground {
 
     // Lantern light where the braziers of the other arenas stand: over the street, high enough that no house front
     // or roof right beside one is bleached by it, and one over each court.
-    for (const [lx, lz] of [[-GI * 0.5, -S], [GI * 0.5, -S], [-GI * 0.5, S], [GI * 0.5, S], [-(GI + L) / 2, 0], [(GI + L) / 2, 0]] as const) {
+    for (const [lx, lz] of streetLights) {
       const light = new THREE.PointLight(LANTERN_GLOW, 80, 30, 1.8);
       light.position.set(lx, 7, lz);
       this.group.add(light);

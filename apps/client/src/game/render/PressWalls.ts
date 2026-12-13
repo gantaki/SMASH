@@ -10,7 +10,8 @@ import { rules } from "@smash/content";
 import { ICICLE_HEIGHTS, ICICLE_LENGTH, ICICLE_RADIUS, ICICLE_STEP, RIM_IRON } from "./Floor.ts";
 import { arenaTexture } from "./arenaLook.ts";
 import { masonryBox } from "./ArenaWalls.ts";
-import { FLOOR_MARK_ORDER, basic } from "./gfx.ts";
+import type { Particles } from "./Particles.ts";
+import { FLOOR_MARK_ORDER, basic, rgb } from "./gfx.ts";
 import { IRON_PLATE_MEAN, underDrawing } from "./kit/drawn.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 
@@ -24,6 +25,8 @@ const BLOCK_HEIGHT = 1.15;
 /** The floor a step will cover: a warm red, laid in over the warning to this opacity and held while the wall moves. */
 const MARK_COLOUR = 0xff5a36;
 const MARK_OPACITY = 0.38;
+const SPARK = rgb("#ffdd89");
+const COOL = rgb("#e0450a");
 /** A thinnest block, so a wall at rest (inside the rim) still has a matrix three.js can invert. */
 const MIN_THICK = 1e-3;
 
@@ -49,6 +52,7 @@ export class PressWalls {
   private readonly blockGeometry: THREE.BoxGeometry;
   private readonly blockUv: Float32Array;
   private laidFor = -1;
+  private moving = false;
 
   /** The walls of the Press, or null on an arena whose walls stand. */
   static of(state: MatchState): PressWalls | null {
@@ -115,10 +119,24 @@ export class PressWalls {
   }
 
   /** The walls where the sim has them, and the floor they are about to cover. */
-  update(state: MatchState): void {
+  update(state: MatchState, particles: Particles): void {
     const p = state.press;
     if (!p) return;
     const moving = p.warn <= 0 && p.half !== p.target;
+    if (this.moving && !moving && p.half === p.target && state.suddenDeath.active && !particles.crowded) {
+      // A step has stopped. Four short sprays where the side plates meet the two floor rails.
+      const alongX = this.group.rotation.y === 0;
+      for (const { sign } of this.sides) {
+        for (const rail of [-5, 5]) {
+          const face = sign * (p.half - 0.15);
+          particles.emit(alongX ? face : rail, 0.32, alongX ? rail : face, {
+            n: 8, dx: alongX ? -sign : 0, dz: alongX ? 0 : -sign, cone: 0.65, spd: 5,
+            up: 0.9, life: 0.34, size: 0.28, grav: 10, col: SPARK, col2: COOL,
+          });
+        }
+      }
+    }
+    this.moving = moving;
     // Laid in over the warning, held while the wall moves, gone once it stands.
     const k = p.warn > 0 ? 1 - p.warn / rules.press.warn : moving ? 1 : 0;
     this.place(p.half, p.target, k);

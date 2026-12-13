@@ -64,7 +64,9 @@ export type StatusId =
   | "prey"
   | "net"
   // a hound hung on, biting (Borza's Run to Ground)
-  | "maul";
+  | "maul"
+  // a wound that bleeds faster the more it walks (Borza's Barbed Bolt and Snare)
+  | "bleed";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -92,11 +94,12 @@ export type StatusStacking = "longest" | "strongest" | "most" | "replace";
  * - moveSpeed: how fast it walks (slow, haste).
  * - damageTaken: what every hit takes off it (guard).
  * - damageDealt: what its own direct hits take off others (weaken). What already burns, burns as it did.
+ * - healingDealt: how much health the unit restores, including each tick of regeneration.
  * - displacement: how far a shove, a tug or a drag carries it (adrift), under rules.displacement.cap.
  * - cooldownRate: how fast its cooldowns run down, every one of them (tempo, lento): "more" by 30% takes 1.3 s off a
  *   cooldown every second, "less" by 50% half a second.
  */
-export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt" | "displacement" | "cooldownRate";
+export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt" | "healingDealt" | "displacement" | "cooldownRate";
 
 /**
  * How much a status matters to whoever is looking at the unit. There is one slot for a status over a health bar
@@ -155,6 +158,11 @@ export interface StatusDef {
   tickInterval?: number;
   /** What a tick does with `amount`: damage credited to the status's source (it does not give a veil away), or healing. */
   periodic?: "damage" | "heal";
+  /**
+   * Its ticks come this many times as often while its champion walks (a bleed): its own walking only, under its own
+   * legs or driven (a fear); not a leap, a dash, a blink or a shove. Each tick is the same; it does not last longer.
+   */
+  walking?: number;
   /** Any damage the unit takes ends it (a sleep). The hit that put it on has already landed, and does not. */
   breaksOnDamage?: boolean;
   /**
@@ -276,8 +284,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * sight or not (packages/sim/src/vision.ts). Its team's other eyes (a companion, an ally) see as ever.
    */
   blind: { category: "debuff", stacking: "replace", amount: "meters", blocks: {}, companions: true, mote: "head", description: "Its own eyes see only a short way. Its team's other eyes see as ever.", label: "blind", color: "#8a93a6", rank: 3 },
-  /** Its direct hits take `amount` (a fraction) less off. Burns, zones and slams it has already caused are not changed. */
-  weaken: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { damageDealt: "less" }, blocks: {}, companions: true, mote: "head", description: "Its direct hits deal less damage.", label: "weak", color: "#a8b56a", rank: 3 },
+  /** Direct damage and healing fall by the same fraction. Burns, zones and slams it has already caused are not changed. */
+  weaken: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { damageDealt: "less", healingDealt: "less" }, blocks: {}, companions: true, mote: "head", description: "Deals less direct damage and restores less health to itself and allies.", label: "weak", color: "#a8b56a", rank: 3 },
   /**
    * When its time runs out: `amount` damage, credited to whoever put it on. Cleansed in time, it does nothing. A
    * heavier one takes over with its own time; a lighter one changes nothing.
@@ -378,7 +386,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   frenzy: { category: "buff", stacking: "longest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: { abilities: true }, keeps: "empowered", seesEnemies: true, mote: "head", description: "Walks faster, every strike is heavy, sees every enemy champion. No button but the basic attack.", label: "frenzy", color: "#c8322f", rank: 3 },
   /**
    * Marked as the hunt's quarry (Borza): every hit on it, from anybody, takes `amount` (a fraction) more off. Put on by a
-   * run of her shots, her Snare, her Net Bolt and Run to Ground.
+   * run of her shots and by Run to Ground.
    */
   prey: { category: "debuff", stacking: "longest", amount: "fraction", modifies: { damageTaken: "more" }, blocks: {}, companions: true, mote: "feet", description: "Every hit on it, from anybody, deals more damage.", label: "prey", color: "#e0522b", rank: 2 },
   /**
@@ -391,6 +399,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * runs, for as long as it lasts. Drawn as the hound itself, at its side (render/Fx.ts).
    */
   maul: { category: "debuff", stacking: "longest", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", companions: true, description: "A hound hangs on it and bites every half second while it lasts.", label: "maul", color: "#9a6a3c", rank: 1 },
+  /**
+   * A bleeding wound (Borza's Barbed Bolt and Snare): `amount` damage a second in 0.5 s ticks standing still, and ticks
+   * twice as often while it walks (`walking`): running from it costs blood. Does not give a veiled champion away.
+   * Champions only.
+   */
+  bleed: { category: "debuff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", walking: 2, mote: "body", description: "Takes damage every half second while it lasts, twice as often while it walks.", label: "bleed", color: "#b0142c", rank: 1 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

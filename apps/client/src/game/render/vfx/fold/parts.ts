@@ -93,10 +93,11 @@ ${HEAD}
 ${VARY}
 void main() {
   float x = (vUv.x - 0.5) * 2.0; float y = (vUv.y - 0.5) * 2.0;
-  float ends = smoothstep(1.0, 0.55, abs(y)); float w = mix(1.0, 0.35, abs(y));
-  float core = exp(-pow(x / (0.1 * w), 2.0)), halo = exp(-pow(x / (0.42 * w), 2.0)) * 0.38;
+  float ends = 1.0 - smoothstep(0.55, 1.0, abs(y)); float w = mix(1.0, 0.35, abs(y));
+  float q = x / w;
+  float core = exp(-q * q * 82.0), halo = exp(-q * q * 6.4) * 0.32;
   float v = (core * (0.75 + vT) + halo) * ends * vA;
-  gl_FragColor = vec4(palCol(v * 1.3 + vT * 0.4) * v * uGain, 1.0);
+  gl_FragColor = vec4(palCol(v * 1.21 + vT * 0.32), v * uGain);
 ${END}`;
 /** The dark partner of a crease on the floor (normal blend), so its light does not burn to white on the pale floor. */
 const CREASE_UNDER_FRAG = /* glsl */ `

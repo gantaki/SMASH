@@ -14,12 +14,16 @@ export interface EmitOptions {
   /** Random upward velocity, as a factor of spd. */
   up?: number;
   life?: number;
-  size?: number;
+  /** Initial size with ±30% jitter, or an explicit [min, max] range. */
+  size?: number | readonly [number, number];
   /** Size at the end of life (default 0). */
   size1?: number;
   grav?: number;
   drag?: number;
-  col: RGB;
+  /** Total turn around the emission point in radians, from +X towards +Z. */
+  swirl?: number;
+  /** A colour picker runs once for each particle, only at emission. */
+  col: RGB | (() => RGB);
   col2?: RGB;
   /** Directional emission: unit vector and how much of the random spread to keep. */
   dx?: number;
@@ -40,6 +44,7 @@ interface Particle {
   s1: number;
   g: number;
   dr: number;
+  swirl: { x: number; z: number; angle: number } | undefined;
   c: RGB;
   c2: RGB;
 }
@@ -55,13 +60,19 @@ export class Particles {
   private readonly list: Particle[] = [];
   private readonly geo = new THREE.BufferGeometry();
   private readonly mat: THREE.ShaderMaterial;
-  private next = 0;
+  // Live particles occupy [0, active). Swap the last one into any hole left by a death.
+  private active = 0;
+  private overwrite = 0;
+  private readonly buffers: THREE.BufferAttribute[];
 
   constructor() {
     this.geo.setAttribute("position", new THREE.BufferAttribute(this.pos, 3));
     this.geo.setAttribute("pcolor", new THREE.BufferAttribute(this.col, 3));
     this.geo.setAttribute("size", new THREE.BufferAttribute(this.size, 1));
     this.geo.setAttribute("alpha", new THREE.BufferAttribute(this.alpha, 1));
+    this.geo.setDrawRange(0, 0);
+    this.buffers = Object.values(this.geo.attributes) as THREE.BufferAttribute[];
+    for (const attribute of this.buffers) attribute.setUsage(THREE.DynamicDrawUsage);
     this.mat = new THREE.ShaderMaterial({
       uniforms: { scale: { value: 800 } },
       transparent: true,
@@ -82,8 +93,13 @@ export class Particles {
     this.points.renderOrder = 10;
     const blank: RGB = [0, 0, 0];
     for (let i = 0; i < MAX; i++) {
-      this.list.push({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 0, s1: 0, g: 0, dr: 0, c: blank, c2: blank });
+      this.list.push({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 0, s1: 0, g: 0, dr: 0, swirl: undefined, c: blank, c2: blank });
     }
+  }
+
+  /** Leave room for hits, warnings and abilities when many effects overlap. */
+  get crowded(): boolean {
+    return this.active >= MAX * 0.65;
   }
 
   /** Keeps particle size constant in world units: call on resize. */
@@ -93,9 +109,14 @@ export class Particles {
 
   emit(x: number, y: number, z: number, o: EmitOptions): void {
     const n = o.n ?? 1;
+    const size = o.size ?? 0.4;
+    const min = typeof size === "number" ? size * 0.7 : size[0];
+    const span = typeof size === "number" ? size * 0.6 : size[1] - min;
+    const swirl = o.swirl ? { x, z, angle: o.swirl } : undefined;
     for (let i = 0; i < n; i++) {
-      const p = this.list[this.next]!;
-      this.next = (this.next + 1) % MAX;
+      // At capacity keep new hits visible and spread replacements around the pool.
+      const index = this.active < MAX ? this.active++ : this.overwrite++ % MAX;
+      const p = this.list[index]!;
       const a = Math.random() * TAU;
       const s = (o.spd ?? 0) * (0.35 + Math.random() * 0.65);
       const j = o.jit ?? 0;
@@ -113,25 +134,27 @@ export class Particles {
       p.vz = vz;
       p.vy = (o.vy ?? 0) + (o.up ?? 0) * s * Math.random();
       p.max = p.life = (o.life ?? 0.5) * (0.6 + Math.random() * 0.7);
-      p.s0 = (o.size ?? 0.4) * (0.7 + Math.random() * 0.6);
+      p.s0 = min + Math.random() * span;
       p.s1 = o.size1 ?? 0;
       p.g = o.grav ?? 0;
       p.dr = o.drag ?? 0;
-      p.c = o.col;
-      p.c2 = o.col2 ?? o.col;
+      p.swirl = swirl;
+      p.c = typeof o.col === "function" ? o.col() : o.col;
+      p.c2 = o.col2 ?? p.c;
     }
   }
 
   update(dt: number): void {
     const { pos, col, size, alpha } = this;
-    for (let i = 0; i < MAX; i++) {
+    for (let i = 0; i < this.active; i++) {
       const p = this.list[i]!;
+      p.life -= dt;
       if (p.life <= 0) {
-        size[i] = 0;
-        alpha[i] = 0;
+        this.list[i] = this.list[--this.active]!;
+        this.list[this.active] = p;
+        i--;
         continue;
       }
-      p.life -= dt;
       const k = Math.max(0, p.life / p.max);
       const t = 1 - k;
       const dr = Math.max(0, 1 - p.dr * dt);
@@ -146,20 +169,37 @@ export class Particles {
         p.y = 0.03;
         p.vy *= -0.3;
       }
-      pos[i * 3] = p.x;
+      // Rotate only the drawn position. The radius and fall follow the original trajectory.
+      let x = p.x, z = p.z;
+      if (p.swirl) {
+        const angle = p.swirl.angle * (1 - k * k);
+        const c = Math.cos(angle), s = Math.sin(angle);
+        const dx = x - p.swirl.x, dz = z - p.swirl.z;
+        x = p.swirl.x + dx * c - dz * s;
+        z = p.swirl.z + dx * s + dz * c;
+      }
+      pos[i * 3] = x;
       pos[i * 3 + 1] = p.y;
-      pos[i * 3 + 2] = p.z;
+      pos[i * 3 + 2] = z;
       col[i * 3] = p.c[0] + (p.c2[0] - p.c[0]) * t;
       col[i * 3 + 1] = p.c[1] + (p.c2[1] - p.c[1]) * t;
       col[i * 3 + 2] = p.c[2] + (p.c2[2] - p.c[2]) * t;
       size[i] = p.s1 + (p.s0 - p.s1) * k;
       alpha[i] = Math.min(1, k * 1.8);
     }
-    for (const name of ["position", "pcolor", "size", "alpha"]) this.geo.attributes[name]!.needsUpdate = true;
+    this.geo.setDrawRange(0, this.active);
+    if (this.active === 0) return;
+    for (const attribute of this.buffers) {
+      // Only the latest frame matters when a view is updated without being drawn.
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(0, this.active * attribute.itemSize);
+      attribute.needsUpdate = true;
+    }
   }
 
   clear(): void {
-    for (const p of this.list) p.life = 0;
+    this.active = this.overwrite = 0;
+    this.geo.setDrawRange(0, 0);
   }
 
   dispose(): void {

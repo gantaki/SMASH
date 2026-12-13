@@ -9,11 +9,13 @@ const RUSSET = "#c8632c";
 
 /** The quarry's mark: every hit on it, from anybody, deals 15% more, for 3 s. */
 const PREY: StatusSpec = { id: "prey", duration: 3, amount: 0.15 };
+/** A bleeding wound for 3 s: `amount` damage a second standing, twice that while it walks (the status's `walking`). */
+const bleed = (amount: number): StatusSpec => ({ id: "bleed", duration: 3, amount });
 
 /**
  * Borza, the huntress: a crossbow, a jaw trap and a hound. Her kit is a hunt: whatever she lands marks the quarry
- * (PREY), the Hound drives it (FEAR), the Snare and the Net Bolt hold it (ROOT), she runs it down (HASTE), and the
- * full draw of her Windlass shoves it into a wall.
+ * (PREY), the Hound drives it (FEAR), the Snare holds it (ROOT), her barbs bleed it the more it runs (BLEED), she runs
+ * it down (HASTE), and the full draw of her Windlass shoves it into a wall.
  */
 export const borza: Champion = {
   id: "borza",
@@ -30,20 +32,21 @@ export const borza: Champion = {
     primary: {
       kind: "projectile",
       id: "borza.bolt",
+      vfx: { code: "borza_bolt" },
       name: "Bolt",
-      description: "After a {0.35 s} wind-up, a bolt ({11 m}): {14 damage}. Two hits in a row on one enemy within {3 s}, *Hound* bites too: [prey] for {3 s}, renewed by each hit after.",
+      description: "After a {0.35 s} wind-up, a bolt ({10 m}): {14 damage}. Every third hit in a row on one enemy, each within {3 s} of the last, *Hound* bites too: [prey] for {3 s}.",
       icon: "crossbolt",
-      cooldown: 0.4,
+      cooldown: 0.5,
       // A crossbow: slower to loose than a bow, and heavier; at 14 damage she stands to shoot (content.test.ts).
       castTime: 0.35,
       castMoveMultiplier: 0,
       speed: 34,
-      range: 11,
+      range: 10,
       radius: 0.36,
       onHit: { damage: 14 },
-      // Two in a row on the same enemy, each within 3 s of the one before, marks it, and each hit after keeps the mark
-      // on (her own bolts and the Hound's bites count; anybody else, or a longer gap, starts it again).
-      streak: { hits: 2, within: 3, status: [PREY] },
+      // Every third in a row on the same enemy, each within 3 s of the one before, marks it (again): kept up, the run
+      // keeps the mark on (her own bolts and the Hound's bites count; anybody else, or a longer gap, starts it again).
+      streak: { hits: 3, within: 3, status: [PREY] },
       visual: { core: "#f2e4c4", glow: FOX, size: 0.14, shape: "bullet", length: 0.9 },
       cratePush: 3,
       color: FOX,
@@ -53,6 +56,7 @@ export const borza: Champion = {
       {
         kind: "projectile",
         id: "borza.windlass",
+        vfx: { code: "borza_windlass" },
         name: "Windlass",
         description: "Held to draw, up to {1.2 s}: a bolt of {15 damage} at {10 m} up to {22 damage} at {15 m}. Fully drawn it goes through enemies and *Knockback* {2.5 m}.",
         icon: "windlass",
@@ -81,23 +85,26 @@ export const borza: Champion = {
       },
       {
         id: "borza.windlass.ex",
-        name: "Net Bolt",
-        description: "After a {0.4 s} wind-up, a weighted bolt ({12 m}): {8 damage}, [root] for {1.2 s} and [prey] for {3 s}.",
+        vfx: { code: "borza_barbed" },
+        name: "Barbed Bolt",
+        description: "After a {0.4 s} wind-up, a fast barbed bolt ({12 m}, not drawn): {8 damage} and [bleed] for {3 s}: {4 damage} a second, twice that while it walks.",
         icon: "netbolt",
         castTime: 0.4,
         castMoveMultiplier: 0.2,
         range: 12,
-        speed: 30,
-        radius: 0.45,
+        // Fast and never drawn: as far as it goes at once.
+        speed: 52,
+        radius: 0.4,
         charge: undefined,
-        // The net round the legs: it holds where it stands, and marks it for the hunt.
-        onHit: { damage: 8, status: [{ id: "root", duration: 1.2 }, PREY] },
-        visual: { core: "#e8dcb0", glow: "#9c8a5a", size: 0.3 },
+        // Barbs in the wound: 12 more standing still over its 3 s, up to 24 for one who runs (8 + 12..24 in all).
+        onHit: { damage: 8, status: [bleed(4)] },
+        visual: { core: "#f4d8c8", glow: "#b0142c", size: 0.18, shape: "bullet", length: 1.4 },
       },
     ),
     mobility: {
       kind: "leap",
       id: "borza.bound",
+      vfx: { code: "borza_bound" },
       // Immaterial frames (ADR 0047): high in the air, out of reach but for the take-off and the landing.
       immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Bound",
@@ -116,6 +123,7 @@ export const borza: Champion = {
     q: {
       kind: "buff",
       id: "borza.giveChase",
+      vfx: { code: "borza_chase" },
       name: "Give Chase",
       description: "Throws off what slows or roots her. She and the *Hound* get a {40%} [haste] for {1.5 s}, or {2.5 s} with an enemy in [prey] within {10 m}.",
       icon: "chase",
@@ -133,8 +141,9 @@ export const borza: Champion = {
     e: {
       kind: "trap",
       id: "borza.snare",
+      vfx: { code: "borza_snare" },
       name: "Snare",
-      description: "Sets a jaw trap up to {8 m} away. It arms in {0.6 s}, then hides. The first enemy to step on it: {6 damage}, [root] for {1.3 s} and [prey] for {3 s}. Two at most.",
+      description: "Sets a jaw trap up to {8 m} away. It arms in {0.6 s}, then hides. The first enemy to step on it: {6 damage}, [root] for {1 s} and [bleed] for {3 s}: {3 damage} a second. Two at most.",
       icon: "snare",
       cooldown: 9,
       castTime: 0.25,
@@ -145,8 +154,9 @@ export const borza: Champion = {
       duration: 20,
       revealRange: 2.5,
       maxActive: 2,
-      // Earned control (the E button's rule 4): it holds only whoever walks onto it, so it may hold a little longer.
-      onHit: { damage: 6, status: [{ id: "root", duration: 1.3 }, PREY] },
+      // Earned control (the E button's rule 4): it holds whoever walks onto it, and the wound bleeds the faster once
+      // the root lets go and it runs (6 + 3 rooted + up to 12 after: 21 at most).
+      onHit: { damage: 6, status: [{ id: "root", duration: 1 }, bleed(3)] },
       color: "#b8a27a",
       sfx: { fire: "aoe_mark", hit: "hook_hit" },
     },
@@ -164,6 +174,7 @@ export const borza: Champion = {
     ultimate: {
       kind: "groundAoe",
       id: "borza.runToGround",
+      vfx: { code: "borza_pack" },
       name: "Run to Ground",
       description: "After a {0.3 s} wind-up, a circle up to {10 m} away goes off in {0.5 s}. Enemies within {3.5 m}: [fear] {1.5 s}, [prey] {4 s}, and a hound hangs on: [maul] {16} a second for {3 s}.",
       icon: "pack",

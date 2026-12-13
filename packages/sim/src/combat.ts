@@ -1,9 +1,10 @@
 // Damage, status effects and forced movement. Every hit in the game goes through hurt(). What a shove ends in when it
 // runs into something solid is impact.ts.
 
-import { COOLDOWN_SLOTS, OBSTACLES, STATUSES, arena, rules, type ObstacleKind, type OnHit, type StatusSpec } from "@smash/content";
+import { getChampion, COOLDOWN_SLOTS, OBSTACLES, STATUSES, arena, rules, type ObstacleKind, type OnHit, type StatusSpec } from "@smash/content";
 import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
+import { arenaOf } from "./floor.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { nearestRepeater, popDouble, riderOf } from "./companions.ts";
 import { onLine } from "./fling.ts";
@@ -40,6 +41,7 @@ import {
   snuffDoom,
   prolongStatus,
   stanceAbility,
+  statFactor,
   statusOf,
   statusSlot,
 } from "./status.ts";
@@ -155,6 +157,8 @@ export function addEnergy(u: ChampionUnit, amount: number): void {
  */
 export function heal(ctx: Ctx, u: Unit, amount: number, source: Unit | null): number {
   if (u.dead || amount <= 0 || !fighting(ctx)) return 0;
+  // Reduce the healer's output before the cap. Incoming heals from other sources are unaffected.
+  if (source) amount *= statFactor(source, "healingDealt");
   const healed = Math.min(amount, (u.kind === "champion" ? u.healCap : u.maxHp) - u.hp);
   if (healed <= 0) return 0;
   u.hp += healed;
@@ -315,6 +319,13 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     damage -= took;
     if (shield.amount <= 0) removeStatus(ctx, target, "shield", "broken");
   }
+  // Split only actual damage after barriers. A sacrifice never enters hurt again, even with reciprocal bonds.
+  const guard = coverOwner(ctx, target);
+  if (guard && target.cover && damage > 0) {
+    const { share, reduction } = target.cover;
+    const paid = sacrifice(ctx, guard, damage * share * (1 - reduction));
+    damage = Math.max(0, damage - paid / (1 - reduction));
+  }
   // Energy is paid for the health the blow takes: a killing blow pays for what was left, not for its whole size.
   const taken = Math.min(damage, Math.max(0, target.hp));
   target.hp -= damage;
@@ -359,6 +370,11 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   if (!a) return;
   // A counter that vaults (CounterAbility.vault) punishes nobody: it is over the attacker, and empowered when it lands.
   if (a.vault && slot) return vault(ctx, t, source, a, slot);
+  if (a.knot && slot && t.kind === "champion" && t.sewing && !source.dead) {
+    const limit = Math.hypot(source.x - t.x, source.z - t.z) + a.knot.distance;
+    t.sewing.knot = { slot, target: source.id, limit, left: a.knot.duration };
+    return;
+  }
   // (A counter with nothing to empower, Wax Seal, has an empowerDuration of 0.)
   if (a.empowerDuration > 0) applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
   // What the caster gets for a stance that was struck, whoever struck it (CounterAbility.answered: Borza's haste).
@@ -905,7 +921,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
       if (d > 1e-6) shoveOrb(ctx, (way * dx) / d, (way * dz) / d, shoveDistance(onHit.knockback, d) * rules.orbPush.distanceFactor, source);
     }
     if (onHit.pin && d > 1e-6 && solidWithin(ctx.state, orb, dx / d, dz / d, onHit.pin.reach)) shoveOrb(ctx, dx / d, dz / d, onHit.pin.reach * rules.orbPush.distanceFactor, source);
-    if (onHit.healsCaster) {
+    if (onHit.healsCaster && !onHit.heroesOnlyDrain) {
       const dealer = creditOf(ctx.state, source ?? undefined);
       if (dealer) heal(ctx, dealer, onHit.healsCaster, dealer);
     }
@@ -1012,7 +1028,16 @@ export interface ObstacleBlow {
 
 /** What can be broken loses health and breaks; stone and concrete take nothing. A raised wall is taken off the field. */
 export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number, blow?: ObstacleBlow): void {
-  if (!o.alive || !fighting(ctx) || !breakable(o)) return;
+  if (!o.alive || !fighting(ctx)) return;
+  // A damaging blow rings the pair. Walking into a bumper and bouncing off it stay passive.
+  if (o.kind === "bumper" && damage > 0 && blow?.by) {
+    const s = ctx.state;
+    if (!s.training.lab && arenaOf(s).echo && (!s.echo || s.roundTime - s.echo.at >= rules.echo.cooldown - 1e-9)) {
+      s.echo = { at: s.roundTime, dir: o.x < 0 ? -1 : 1, source: creditOf(s, blow.by)?.id ?? blow.by.id, hit: [], orb: false };
+      ctx.events.push({ t: "drum", id: o.id, x: o.x, answer: false });
+    }
+  }
+  if (!breakable(o)) return;
   if (o.explosive) return hurtBarrel(ctx, o, damage, blow);
   o.hp -= damage;
   if (o.hp <= 0) {
@@ -1209,4 +1234,41 @@ export function explodeBarrel(ctx: Ctx, o: Obstacle): void {
     applyOnHit(ctx, "orb", cfg.onHit, pusher, o.x, o.z, { dot: true, blow: true, from: { x: o.x, z: o.z } });
   }
   damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage, pusher);
+}
+
+/** Only a deployed disc in reach can pay. Its owner may spend down to one health. */
+function sanctuary(ctx: Ctx, u: ChampionUnit) {
+  const c = companionOf(ctx.state, u);
+  if (!c || c.dead || c.mode !== "stand") return;
+  const cmd = getChampion(u.champion).companion?.command;
+  if (cmd?.kind === "sanctuary" && Math.hypot(c.x - u.x, c.z - u.z) <= cmd.radius) return c;
+}
+
+export function canSacrifice(ctx: Ctx, u: ChampionUnit, cost: number): boolean {
+  return u.hp - 1 + (sanctuary(ctx, u)?.hp ?? 0) >= cost;
+}
+
+export function sacrifice(ctx: Ctx, u: ChampionUnit, cost: number): number {
+  const c = sanctuary(ctx, u);
+  const fromDisc = Math.min(cost, c?.hp ?? 0);
+  const fromOwner = Math.min(Math.max(0, u.hp - 1), cost - fromDisc);
+  if (c && fromDisc) {
+    ctx.events.push({ t: "sacrifice", unit: c.id, amount: fromDisc, x: c.x, z: c.z });
+    c.hp -= fromDisc;
+    if (c.hp <= 0) {
+      companionDie(ctx, c, undefined);
+      c.respawn = 0; // Voluntary depletion only spends the existing cooldown.
+    }
+  }
+  if (fromOwner > 0) ctx.events.push({ t: "sacrifice", unit: u.id, amount: fromOwner, x: u.x, z: u.z });
+  u.hp -= fromOwner;
+  u.healCap = Math.min(u.healCap, u.hp + rules.healCap.margin);
+  return fromDisc + fromOwner;
+}
+
+export function coverOwner(ctx: Ctx, t: ChampionUnit): ChampionUnit | undefined {
+  const link = t.cover;
+  if (!link || link.end <= ctx.state.roundTime || !onField(t)) return;
+  const owner = championById(ctx.state, link.owner);
+  if (owner && onField(owner) && Math.hypot(t.x - owner.x, t.z - owner.z) <= link.range) return owner;
 }

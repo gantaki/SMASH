@@ -4,12 +4,11 @@
 
 import * as THREE from "three";
 import { rules, type ShardKind } from "@smash/content";
-import { centerHold, daisRadius, essenceRadius, type Essence, type MatchState } from "@smash/sim";
-import { ALLY, FOE, FLOOR_MARK_ORDER, G, basic, discard } from "./gfx.ts";
+import { essenceRadius, type Essence, type MatchState } from "@smash/sim";
+import { ALLY, FLOOR_MARK_ORDER, G, basic, discard } from "./gfx.ts";
 import { LOOK, ShardOrb, haloTexture } from "./ShardOrb.ts";
+import { OrbClock } from "./OrbClock.ts";
 
-const IDLE = 0xe8c98a;
-const CONTESTED = 0xfff2d6;
 /**
  * A shard is a small ball of light hovering over its spot (ShardOrb.ts): green for health, amber for energy. Where it is
  * taken is drawn on the floor under it, since the tilted camera shows a floating ball a little up the screen from its
@@ -26,8 +25,6 @@ const BALL_BOB = 0.06;
 /** How far the pool of light reaches, in pickup radii. */
 const POOL = 1.6;
 const RING_LIFT = 0.035;
-/** Width of the dais's edge line, meters. */
-const EDGE = 0.14;
 
 /**
  * A fallen champion's essence is a shard's ball, amber with a green rim, as much larger than a shard's as its pickup
@@ -65,23 +62,13 @@ interface ShardView {
 
 export class ObjectivesView {
   readonly group = new THREE.Group();
-  private readonly edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly wash: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private radius = -1;
-  private readonly color = new THREE.Color(IDLE);
-  private readonly target = new THREE.Color(IDLE);
-  private level = 0;
+  private readonly clock: OrbClock;
   private shards: ShardView[] = [];
   private readonly essences = new Map<number, EssenceView>();
 
-  constructor(private readonly viewerTeam: 0 | 1) {
-    this.edge = new THREE.Mesh(new THREE.BufferGeometry(), basic(IDLE, 0.3, true));
-    this.edge.position.y = RING_LIFT;
-    this.edge.renderOrder = -1;
-    this.wash = new THREE.Mesh(G.circle, basic(IDLE, 0, true));
-    this.wash.position.y = RING_LIFT - 0.01;
-    this.wash.renderOrder = -1;
-    this.group.add(this.wash, this.edge);
+  constructor(private readonly viewerTeam: 0 | 1, turned: boolean, reducedMotion: boolean) {
+    this.clock = new OrbClock(viewerTeam, turned, reducedMotion);
+    this.group.add(this.clock.mesh);
     // A shard's ball is built only when the shard first appears, mid-fight: one of each kind lies here hidden from the
     // start, so the scene's warm-up compiles its shaders before the fight (vfx/warm.ts warmHidden).
     for (const kind of ["health", "energy"] as const) {
@@ -142,30 +129,7 @@ export class ObjectivesView {
   }
 
   update(state: MatchState, time: number, dt: number): void {
-    // ---------- the dais ----------
-    const r = daisRadius(state);
-    this.edge.visible = this.wash.visible = r > 0;
-    if (r > 0) {
-      if (r !== this.radius) {
-        this.radius = r;
-        this.edge.geometry.dispose();
-        this.edge.geometry = new THREE.RingGeometry(r - EDGE, r, 128, 1).rotateX(-Math.PI / 2);
-        this.wash.scale.setScalar(r);
-      }
-      const hold = centerHold(state);
-      const live = state.phase === "fight";
-      const held = live && hold.team !== -1;
-      this.target.set(!live ? IDLE : hold.contested ? CONTESTED : held ? (hold.team === this.viewerTeam ? ALLY : FOE) : IDLE);
-      const k = 1 - Math.exp(-dt * 10);
-      this.color.lerp(this.target, k);
-      this.level += ((held ? 1 : 0) - this.level) * k;
-      // Held: a slow breath in the holder's colour. Contested: a quick flicker, nobody's colour.
-      const pulse = held ? 0.5 + 0.5 * Math.sin(time * 3.2) : live && hold.contested ? 0.5 + 0.5 * Math.sin(time * 14) : 0;
-      this.edge.material.color.copy(this.color);
-      this.edge.material.opacity = 0.22 + this.level * (0.45 + 0.25 * pulse) + (live && hold.contested ? 0.25 * pulse : 0);
-      this.wash.material.color.copy(this.color);
-      this.wash.material.opacity = this.level * (0.035 + 0.025 * pulse);
-    }
+    this.clock.update(state, time, dt);
 
     // ---------- shards ----------
     if (this.shards.length !== state.shards.length || this.shards.some((v, i) => v.id !== state.shards[i]!.id)) this.buildShards(state);

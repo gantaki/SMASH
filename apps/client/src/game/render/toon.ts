@@ -57,6 +57,12 @@ export function setInkAmbient(hemi: THREE.HemisphereLight): void {
  * (`setStageTone`); what is not the stage (a champion, an effect, the training stake) keeps `AS_DRAWN`.
  */
 const stageTone = { value: new THREE.Vector2(1, 1) };
+// Cosmetic time shared by the garden floor and the ivy cards. Static for reduced motion.
+const wind = { value: 0 };
+export function setWind(time: number): void {
+  wind.value = time;
+}
+
 const AS_DRAWN = { value: new THREE.Vector2(1, 1) };
 
 /** Tones the stage down as the arena's look says (GameView calls it with the look). */
@@ -64,16 +70,42 @@ export function setStageTone(tone: { saturation: number; value: number }): void 
   stageTone.value.set(tone.saturation, tone.value);
 }
 
+// These are vertex-only movements. Each keeps a separate program key, including the void variant.
+const MOTION = {
+  // After welding, world coordinates keep the gust in phase across adjacent cards.
+  ivy: `
+    vec3 world = (modelMatrix * vec4(position, 1.0)).xyz;
+    transformed.x += (1.0 - uv.y) * 0.065 * sin(1.5 * uWind + dot(world.xz, vec2(0.6, 0.37)));`,
+  // The tiled garden floor interpolates shade per vertex, outside the dais.
+  clouds: `
+    float patchShade = sin(position.x * 0.37 + uWind * 0.25) + sin(position.z * 0.52 - uWind * 0.15);
+    vColor.rgb *= 1.0 - 0.095 * smoothstep(0.25, 1.7, patchShade) * smoothstep(6.0, 12.0, length(position.xz));`,
+  // Most leaves rest by their hedge. A few fall at a time and shrink before looping.
+  leaves: `
+    float phase = float(gl_InstanceID) * 0.618;
+    float age = fract(phase + uWind * 0.085);
+    float air = max(0.0, 1.0 - age * 3.0);
+    transformed *= smoothstep(0.0, 0.035, age) * (1.0 - smoothstep(0.87, 1.0, age));
+    transformed.x *= 1.0 - air * 0.85 * sin(age * 52.0 + phase);
+    transformed.xz += air * vec2(sin(age * 15.0 + phase) * 0.6, cos(age * 13.0) * 0.38);
+    transformed.y += air * 3.4;`,
+};
+
 /**
  * A toon surface: flat ambient, and sudden death's mark (zone.ts). `role` is what it is to the void: a thing is eaten
  * (the default), the ground is covered by the void's floor, a body darkens. `stage`: part of the arena, toned down
  * with it (`setStageTone`); false for what is read against the arena, which keeps its colour. Either way it is the
  * same program: only the uniform it reads differs.
  */
-export function toon(color: THREE.ColorRepresentation, map: THREE.Texture | null = null, role: ZoneRole = "thing", stage = true): THREE.MeshToonMaterial {
+export function toon(color: THREE.ColorRepresentation, map: THREE.Texture | null = null, role: ZoneRole = "thing", stage = true, motion?: keyof typeof MOTION): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ color, map, gradientMap: gradientMap() });
   const tone = stage ? stageTone : AS_DRAWN;
-  zonePatch(m, "toon-flat-ambient", true, (shader) => {
+  zonePatch(m, motion ? "toon-" + motion : "toon-flat-ambient", true, (shader) => {
+    if (motion) {
+      shader.uniforms.uWind = wind;
+      const begin = "#include <begin_vertex>";
+      shader.vertexShader = "uniform float uWind;\n" + shader.vertexShader.replace(begin, begin + MOTION[motion]);
+    }
     shader.uniforms.inkAmbient = ambient;
     shader.uniforms.inkStage = tone;
     shader.fragmentShader = shader.fragmentShader

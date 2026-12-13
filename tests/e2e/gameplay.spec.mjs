@@ -15,7 +15,7 @@ test("an online tick samples a new pointer position and the pause menu receives 
       import("/src/game/Game.ts"), import("/src/game/MatchInput.ts"), import("/src/game/Hud.ts"), import("/@id/@smash/sim"),
     ]);
     const state = sim.createMatch({ testGround: true, seed: 7, mode: "duel",
-      players: ["grakk", "pyra"].map((champion) => ({ champion, controller: "human" })) });
+      players: ["cairn", "pyra"].map((champion) => ({ champion, controller: "human" })) });
     state.phase = "fight";
     const [me, foe] = [0, 1].map((i) => sim.championOfSlot(state, i));
     const canvas = document.querySelector("canvas");
@@ -46,6 +46,30 @@ test("an online tick samples a new pointer position and the pause menu receives 
   await expect(page.locator("#settings")).toBeFocused();
 });
 
+test("Zari shows planted needles and can use EX recall on an empty field", async ({ page }) => {
+  const states = await page.evaluate(async () => {
+    const [{ Hud }, sim] = await Promise.all([import("/src/game/Hud.ts"), import("/@id/@smash/sim")]);
+    const state = sim.createMatch({ testGround: true, seed: 7, mode: "duel",
+      players: ["nagi", "solara"].map((champion) => ({ champion, controller: "human" })) });
+    state.phase = "fight";
+    const me = sim.championOfSlot(state, 0);
+    me.energy = 100;
+    const hud = new Hud(document.querySelector("#hud"), me, sim.championOfSlot(state, 1), false);
+    function read(shift) {
+      hud.update(state, me, 1 / 60, shift);
+      return {
+        blocked: document.querySelector('[data-slot="secondary"]').classList.contains("blocked"),
+        pins: document.querySelectorAll('[data-slot="primary"] .ammo .on').length,
+      };
+    }
+    const empty = read(false);
+    const ex = read(true);
+    me.sewing.pins.push({ x: 1, z: 4, id: state.nextId++, left: 4 });
+    return [empty, ex, read(false)];
+  });
+  expect(states).toEqual([{ blocked: true, pins: 0 }, { blocked: false, pins: 0 }, { blocked: false, pins: 1 }]);
+});
+
 test("a guest delivers its result once when it reconnects after the final event", async ({ page }) => {
   const results = await page.evaluate(async () => {
     const [{ Game }, { GuestSession, MatchHost, SnapshotStream }] = await Promise.all([
@@ -60,7 +84,7 @@ test("a guest delivers its result once when it reconnects after the final event"
     const results = [];
     const game = Object.assign(Object.create(Game.prototype), {
       opts: { mode: "online", audio: { stopMusic() {} }, onMatchEnd: (won, score, summary) => results.push({ won, score, slot: summary.viewerSlot }) },
-      state: guest.state, guestSession: guest, viewerSlot: 1, viewerTeam: 1, begun: true, cleanup: [], lastSnapAt: null,
+      state: guest.state, guestSession: guest, viewerSlot: 1, viewerTeam: 1, begun: true, cleanup: [], snapQueue: [], lastSnapAt: null,
       view: { correct() {}, handle() {} }, deathSlow: { observe() {} },
     });
     game.bindOnline({ ...config, room, peerIds: ["server", "server"] });
@@ -68,6 +92,8 @@ test("a guest delivers its result once when it reconnects after the final event"
     deliver(stream.fullNow(host.state, host.acks()), "server");
     host.state.tick++;
     deliver(stream.fullNow(host.state, host.acks()), "server");
+    // The guest consumes the queued snapshots together on the following tick.
+    game.takeSnapshots();
     return results;
   });
   expect(results).toEqual([{ won: true, score: [1, 3], slot: 1 }]);

@@ -45,6 +45,8 @@ accents) all come from it.
 | Atrax | tawny sand fur with soot-black bands, bone white; pale silk | none: bone hooks | dark ochre brown `#4a3a1c` | `#c7a36a` |
 | Rosmar | storm slate blue-grey hide, ivory tusks, tar-black oilskin; hemp rope | rusted iron | dark slate blue `#24384a` | `#8fb3c9` |
 | Borza | dark spruce green, russet fox-red, cream white; antler-ivory and bone | blackened silver | dark russet brown `#43200f` | `#f5913e` |
+| Solara | ivory enamel, royal blue cloth, saffron mantle | yellow gold | dark navy `#102451` | `#ffcd44` |
+| Zari | ivory porcelain, black lacquer and raspberry satin | gold joints and stitches | aubergine `#300e26` | `#f23877` |
 
 Rules for a new palette:
 
@@ -220,7 +222,7 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
   "LOADING" under it in Russo One capitals with the ink drop, and one tip at the bottom (`loadingTips`, numbers from
   the rules, in the descriptions' markup).
 - **Pause** (`ui/PauseMenu.tsx`): one narrow panel centred over the dimmed fight: the title with a short rule under it,
-  then the buttons stacked full width: **Resume** (the main action), Sound, How to play, Leave match; a bone keycap hint
+  then the buttons stacked full width: **Resume** (the main action), Sound, Settings, Leave match; a bone keycap hint
   under them (`Esc` resume). No portrait: the player is in the middle of a fight and the panel stays small.
 - **Between rounds** (`game/Hud.ts`, chosen in December 2026 from mockups: a centred card over a quieter one at the
   MVP's frame): the round's title in the title face (gold won, enemy red lost), and under it one inked plate, the side's
@@ -243,10 +245,9 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 
 ## 8. Arena
 
-The arena is drawn in the champions' style, but as a stage: it frames the fight and never competes with it. In
-code: `render/World.ts` (obstacles, stands, orb) and `render/Floor.ts` (paving and wall), on the materials from
-`render/toon.ts`; what one arena is dressed as is its **look** (`render/arenaLook.ts`), and the drawings a look uses
-are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
+The arena frames the fight. `render/World.ts` draws obstacles and the orb, `render/Floor.ts` handles paving and
+walls, and `render/sets/Scenery.ts` builds the surroundings. Each look in `render/arenaLook.ts` uses drawings from
+`assets/art/arena/` (see the Arena section in `assets/art/README.md`).
 
 - **A look per arena** ([ADR 0024](adr/0024-arena-looks.md)). The layout (`packages/content`) says what stands where
   and what it does; the look says what it is drawn as, and changes nothing in a fight. Each is drawn after a
@@ -257,19 +258,23 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
     the same masonry, their top edges cut back and their tops the lighter tone (`render/Hedge.ts`), its columns the
     same masonry in courses on an octagonal plinth, an urn of ivy on the capital in place of a brazier
     (`render/GardenColumn.ts`), and on the arena wall a low stone plinth with stone piers, wrought-iron panels and
-    lanterns (`render/Rim.ts`). Warm dusk light.
+    lanterns (`render/Rim.ts`). Flowering arches frame a garden valley with drifting petals and haze.
   - **The Forge, a foundry under the ground** (Blackstone Arena by day, Mount Araz's fire grates): a radial floor of
     dark slate banded with iron, the rifts in iron-bound troughs painted into it, anvil walls of basalt bound in iron
     with a row of teeth on a steel cap and a seam of embers at the foot (`render/ArenaWalls.ts`), a toothed wall
-    with a brazier on each corner, embers rising. Firelight; the glow in the chasm is brighter here.
+    with a brazier on each corner, embers rising. Chains and smoking crucibles hang over rivers of molten metal.
   - **The Frost Gates, a frozen court** (Blackstone by night, under ice): lake ice over old paving, walls of sawn ice
     under snow with icicles, the arena wall under snow with a glowing ice crystal on each corner, cold light, blue
-    fire in the braziers and a blue glow in the chasm, snow falling.
+    fire in the braziers and falling snow. Faceted glacier spurs overlook floes and the aurora reflected in the fjord.
   - **The Mill Quay, a street in an old town** (`render/sets/Quay.ts`, [ADR 0025](adr/0025-streets-and-scenery.md)):
     cobbles in courses and in rings round the yard, masonry banks, half-timbered houses standing out of the far canal,
-    a dead-end court between buildings at each end, and on the near side only a low wall with lanterns:
-    the town lies lower there, and the camera looks down on rows of its roofs, each row lower and darker than the
-    last. Nothing on the near side stands high enough to hide the near bank. Lantern light at dusk; the water is greyed teal, darker than the paving.
+    a dead-end court between buildings at each end, and a low wall with lanterns on the near side.
+    Two oak waterwheels turn behind the far bank. Pennants fly above their awnings. The canals wind between
+    the roofs of the lower town.
+  - **The Press** sits inside a brass and iron machine hall. Four gears flank the moving walls and turn with
+    the mechanism. Steam drifts up from the pipes beyond the playable floor.
+  - **Thunder Court** is a lantern-lit mountaintop temple. Maple leaves drift across layers of low cloud.
+    Banners ripple and bell cords swing. The two drums keep their bright bands for the bounce and reply cues.
 - **Shape is geometry, surface is a drawing.** What gives a building its silhouette and its shadows is modelled, in
   simple shapes: an upper storey that juts out, corner posts, sills and shutters, an awning, a sign on a bracket, a
   roof's fascia and barge boards, a dormer, a chimney; a gate's buttresses and battlements; a wall's buttresses. A
@@ -300,7 +305,7 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   (`LEAF_SIDE`, `LEAF_TOP` in `render/Hedge.ts`), and stand in stone planters, never on the bare paving.
 - **The stage is toned down under the champions.** Whatever the drawings and colours, everything the arena is built
   of (floor, walls, rim, scenery, a scene's houses) is laid down a little greyer and a little darker than drawn: the
-  look's `tone` (`render/arenaLook.ts`; by default 72% of its colour and 88% of its light), applied in the stage's
+  look's `tone` (each arena sets its own saturation and value in `render/arenaLook.ts`), applied in the stage's
   toon material (`toon()` in `render/toon.ts`). What is read against the arena keeps its colour: the champions and
   their companions, effects, the orb, the powder barrels and bumpers, the training stake (`toon(…, stage = false)`).
 - **Lit tops are the lightest face.** From the game camera most of what shows is tops: a wall's cap is its light
@@ -313,11 +318,19 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   or more saturated than a champion. A rift's crack is the darkest mark on the floor either way, and a rift's warning is sparks out of the crack, not a shape laid on the floor: where it burns is shown by the iron frame it runs in. A dark floor (the
   Forge's slate) is lifted with a wash when it is laid (`pavingWash`): champions and their shadows are read against
   the floor, so it stays a middle value in every arena, and the dais is its lightest part.
+- **Light stays local.** `paintFootprints` bakes contact shadows and the warm or icy spill of permanent cover
+  into the paving before painting channels, surfaces and objectives. Keep destructible and moving objects out
+  of it. The Quay weights lantern reflections at the water vertices and breaks them up with its two ripple samples.
+  The garden's ivy, leaf fall and cloud shade share one vertex animation clock, held still for reduced motion.
 - **The edge reads.** The wall is darker than the paving, so the edge of the arena is clear at a glance (on ice it
   is the other way round: a wall under snow, lighter than the floor, with the dark of its stone and the chasm behind
   it). A fence keeps that: its plinth is the dark band, the piers and their lit caps mark the line, and the iron is seen through.
   Nothing on the wall is tall enough, from the game camera, to stand in front of a champion on the floor.
-- **The background recedes.** The stands across the chasm are cel-shaded but unlined and get darker with each tier.
+- **The background recedes.** Classic, Frost and Quay use top-down paintings projected onto a lower surface
+  by the game camera. Use these for scenery with visible ground, including streets, ponds and ice.
+  The background moves with the camera and the foundation shades the surface below. Reserve screen-space
+  panoramas for distant scenery. Keep movement slow and local to the scenery. Check the silhouette of a champion at the wall from the play camera, especially near wheels and arches.
+  Batch repeated mechanisms and use the shared scenery clock for wind, mist and fabric. Reduced motion freezes it.
 - **Damage is shown as wear**: worn parts darken toward the palette's dark tone (and wood sags), never by turning
   a champion's or a team colour.
 
@@ -328,3 +341,5 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
 3. Six icons: four plain ones on the palette's background, the companion's portrait, the ultimate on its sunburst. Laid out in a row at 52 px, every silhouette is different and the ultimate is the loudest.
 4. Model colours in `Units.ts` and the signature `color` in content match the palette.
 5. Files registered in `apps/client/src/ui/art.ts`; looked at in the menu and in the HUD.
+6. Set the colour, number of rays, speed and lift in `render/vfx/CombatLight.ts`. Check the hit, EX release
+   and death against pale paving. Keep the blue shield ripple and green healing lights consistent across heroes.

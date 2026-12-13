@@ -116,12 +116,12 @@ void main() {
   vec2 q = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * p;
   q *= vec2(1.3, 1.3 / uStretch);
   float n = fbm(vec3(q, uSeed + uTime * 0.08));
-  float depth = smoothstep(1.0, 0.25, de);
+  float depth = 1.0 - smoothstep(0.25, 1.0, de);
   vec3 c = mix(uEdge * 0.55, uEdge, smoothstep(0.25, 0.6, n));
-  c = mix(c, uMid, smoothstep(0.5, 0.8, n) * 0.85);
+  c = mix(c, uMid, smoothstep(0.45, 0.75, n) * 0.92);
   c = mix(c * 0.85, c, depth);
   float ridge = pow(1.0 - abs(n * 2.0 - 1.0), 16.0);
-  c = mix(c, uCore, ridge * 0.55 * depth * uSheen);
+  c = mix(c, uCore, ridge * 0.68 * depth * uSheen);
   float fl = smoothstep(0.8, 0.86, noise(vec3(q * 4.5, uSeed + 5.0))) * uFleck;
   c = mix(c, uDark, fl * 0.7);
   float noodle = 0.0;
@@ -272,7 +272,7 @@ void main() {
   else {
     vec3 c = mix(uEdge, uMid, smoothstep(0.15, 0.6, g));
     c = mix(c, uYel, smoothstep(0.8, 1.2, g));
-    gl_FragColor = vec4(c * g, 1.0);
+    gl_FragColor = vec4(c, g);
   }
   #include <colorspace_fragment>
 }`;

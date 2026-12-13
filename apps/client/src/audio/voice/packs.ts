@@ -6,6 +6,7 @@ import type { ChampionId } from "@smash/content";
 import type { SoundDef } from "../manifest.ts";
 import { VOICE_EVENTS, VOICE_MIX, type VoiceEvent } from "./events.ts";
 import { cairnVoice } from "./packs/cairn.ts";
+import { ferroVoice } from "./packs/ferro.ts";
 import { grakkVoice } from "./packs/grakk.ts";
 import { haulVoice } from "./packs/haul.ts";
 import { luneVoice } from "./packs/lune.ts";
@@ -18,6 +19,8 @@ export interface VoiceTts {
   /** The voice's name in the voice library, for people. */
   voice: string;
   voiceId: string;
+  /** Locally rendered packs must never be sent to the cloud TTS service. */
+  local?: boolean;
   model: string;
   /** The model's voice settings (stability and the like), when its defaults do not fit. */
   settings?: Readonly<Record<string, number | boolean>>;
@@ -52,6 +55,8 @@ export type EffortTrigger = string | { ability: string; charged: true };
 
 export interface VoicePack extends LinePack<VoiceEvent> {
   champion: ChampionId;
+  /** Optional release barks indexed by ability id, including distinct EX versions. */
+  calls?: Readonly<Record<string, VoiceEvent>>;
   /** Abilities whose hit on an enemy champion is the champion's own moment (`signature`), by id (an EX by its own). */
   signature?: readonly string[];
   /**
@@ -62,6 +67,7 @@ export interface VoicePack extends LinePack<VoiceEvent> {
 }
 
 export const VOICE_PACKS: Partial<Record<ChampionId, VoicePack>> = {
+  ferro: ferroVoice,
   pyra: pyraVoice,
   haul: haulVoice,
   grakk: grakkVoice,
