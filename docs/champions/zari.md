@@ -34,3 +34,14 @@ A healer can still receive full healing from a teammate. Spending WEAK on Sealed
 Check whether the two silences give opponents time to answer, whether players can see the difference between the first and return paths, and how often the extra two EX needles turn a four-pin setup into a guaranteed hit. Compare spending energy on Shuttle with saving it for Embroidery.
 
 [Champion data](../../packages/content/src/champions/nagi.ts) · [Simulation scenarios](../../packages/sim/src/nagi.test.ts)
+
+## Effects
+
+Double Stitch uses two moving raspberry silk strands with gold and ivory highlights. One passes over the
+other, and a double cross closes at impact. Only a taut connection carries the braid. Its ends follow the needle eyes (1.127 m when planted,
+1.96 m at the Shuttle), including the last vertical drop. Tension narrows the weave. The translucent team
+strip still marks the full width on the floor. Shots and recalls have a straight glint of at most 0.33 m.
+The return glint is rose and the outbound recall is gold. A short halo and a burst of silk sparks mark
+the cast, impact and planting.
+The client and the eight review scenes in `tools/vfx-preview/kits/nagi.js` share the shader in
+`apps/client/src/game/render/vfx/nagi/silk.ts`.

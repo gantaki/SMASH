@@ -10,6 +10,7 @@ import type { Layer } from "./layer.ts";
 import { Ebb } from "./lune/Ebb.ts";
 import { Moonshard } from "./lune/Moonshard.ts";
 import { Flight } from "./lune/Flight.ts";
+import { nagiFx } from "./nagi/index.ts";
 
 function range(champion: string) {
   const state = createMatch({
@@ -170,5 +171,33 @@ describe("champion shader lifetimes", () => {
     expect(kit.group.children).toHaveLength(1);
     standard.endFrame();
     expect(kit.group.children).toHaveLength(0);
+  });
+});
+
+describe("Zari's moving double stitch", () => {
+  it("keeps only a short, reusable glint behind a flying needle", () => {
+    const { c, kit, press } = range("nagi");
+    const fx = nagiFx(kit);
+    press("primary");
+    const p = c.state.projectiles[0]!;
+    p.dist = 4;
+    function draw(time: number) {
+      const ctx = { ...c, time };
+      expect(fx.projectile!(p, p.x, p.z, 1, 0, ctx, TICK_DT)).toBe(true);
+      fx.frame!(ctx, TICK_DT);
+      return kit.group.getObjectByName("Zari trail") as Layer;
+    }
+    const trail = draw(.2);
+    expect(trail.material.uniforms.uSize!.value.x).toBeLessThanOrEqual(.33);
+    expect(kit.group.getObjectByName("Zari thread")).toBeUndefined();
+    const start = trail.position.clone();
+    expect(trail.material.uniforms.uTime!.value).toBe(.2);
+    expect(draw(.3)).toBe(trail);
+    expect(trail.position).toEqual(start);
+    expect(trail.material.uniforms.uTime!.value).toBe(.3);
+    fx.frame!(c, 0);
+    expect(trail.visible).toBe(false);
+    fx.clear();
+    expect(trail.parent).toBeNull();
   });
 });

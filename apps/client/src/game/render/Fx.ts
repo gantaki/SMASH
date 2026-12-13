@@ -1241,7 +1241,7 @@ export class Fx {
         this.threads.set(u.id, view);
         this.group.add(view.group);
       }
-      view.sync(state, u, this.hidden);
+      view.sync(state, u, this.hidden, time);
     }
     this.prune(this.threads, seen);
 

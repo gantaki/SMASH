@@ -25,7 +25,7 @@ export const nagi: Champion = {
   bot: { style: "ranged", keepRange: { min: 5, max: 9 } },
   abilities: {
     primary: {
-      kind: "projectile", id: "nagi.needle", name: "Needlework", icon: "nagiNeedle",
+      kind: "projectile", id: "nagi.needle", vfx: { code: "nagi_needle" }, name: "Needlework", icon: "nagiNeedle",
       description: "Shoots a needle ({10 m}, {9 damage}). Pins it {2 m} behind a hit or at flight’s end. Keeps up to {4} for {4 s}. Shots push pins ahead. *Shuttle* splits the shot in two.",
       cooldown: 0.3, castTime: 0.3, castMoveMultiplier: 0.2, ...shot,
       needle: { limit: 4, duration: 4, distance: 2, push: 2, radius: 0.32 },
@@ -33,7 +33,7 @@ export const nagi: Champion = {
       color: ROSE, sfx: { fire: "wisp_shot", hit: "blade_hit" },
     },
     secondary: withEx<GroundAoeAbility>({
-      kind: "groundAoe", id: "nagi.baste", name: "Unravel", icon: "nagiBaste",
+      kind: "groundAoe", id: "nagi.baste", vfx: { code: "nagi_silk" }, name: "Unravel", icon: "nagiBaste",
       description: "After {0.25 s}, pins fly up to {8 m} toward the cursor ({10 m}), {0.1 s} apart. Each deals {7 damage}. At {2} hits, apply [weaken] {35%} for {2.5 s}.",
       cooldown: 6, castTime: 0.3, castMoveMultiplier: 0.25, maxRange: 10, radius: 0.42, delay: 0.25,
       unravel, onHit: { damage: 7 }, color: GOLD, sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "heavy_hit" },
@@ -43,7 +43,7 @@ export const nagi: Champion = {
       unravel: { ...unravel, extras: 2 },
     }),
     mobility: {
-      kind: "blink", id: "nagi.backstitch", name: "Slip Stitch", icon: "nagiBackstitch",
+      kind: "blink", id: "nagi.backstitch", vfx: { code: "nagi_silk" }, name: "Slip Stitch", icon: "nagiBackstitch",
       description: "Blinks up to {7 m}, *Immaterial*. Pins both ends. Blink to an existing pin for a thread ({8 m}, {1.5 s}). First foe takes {6 damage} and {50%} [slow] for {1 s}.",
       cooldown: 8, maxRange: 7, castTime: 0.2, castMoveMultiplier: 0,
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
@@ -52,7 +52,7 @@ export const nagi: Champion = {
       color: GOLD, sfx: { fire: "blink" },
     },
     q: {
-      kind: "counter", id: "nagi.snare", name: "Tight Knot", icon: "nagiSnare",
+      kind: "counter", id: "nagi.snare", vfx: { code: "nagi_silk" }, name: "Tight Knot", icon: "nagiSnare",
       description: "[counter] for {0.8 s}. On block, gain {40%} [haste] for {1 s} and tie the attacker for {2 s}. Move {2 m} farther apart to plant a pin, deal {8 damage} and [silence] for {1 s}.",
       cooldown: 10, castTime: 0.1, castMoveMultiplier: 0, duration: 0.8, moveMultiplier: 0,
       answered: [{ id: "haste", amount: 0.4, duration: 1 }],
@@ -60,7 +60,7 @@ export const nagi: Champion = {
       empowerDuration: 0, color: GOLD, sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },
     e: {
-      kind: "groundAoe", id: "nagi.seam", name: "Sealed Lips", icon: "nagiSeam",
+      kind: "groundAoe", id: "nagi.seam", vfx: { code: "nagi_silk" }, name: "Sealed Lips", icon: "nagiSeam",
       description: "Stretch a thread ({9 m}) around {2} pins. Press again or wait {1.5 s} for {8 damage} and [silence] for {0.7 s}. Spend [weaken] for {1.2 s} of silence and a {3 m} pull.",
       cooldown: 9, castTime: 0.2, castMoveMultiplier: 0.5, maxRange: 9, radius: 0.45, delay: 1.5,
       seam: { bends: 2, viaCompanion: true, silence: 1.2, distance: 3, pullDuration: 0.25 },
@@ -68,12 +68,12 @@ export const nagi: Champion = {
       color: GOLD, sfx: { cast: "windup_swing", fire: "wisp_shot", hit: "shield_block" },
     },
     companion: {
-      kind: "companionCommand", id: "nagi.spool", name: "Shuttle", icon: "nagiSpool",
+      kind: "companionCommand", id: "nagi.spool", vfx: { code: "nagi_silk" }, name: "Shuttle", icon: "nagiSpool",
       description: "The *Shuttle* ({9 m}, {35 health}, {6 s}) blocks foes and bends *Sealed Lips*. Shoot through it for {2} needles. *Unravel* pins return after {0.5 s} for {4 damage} each.",
       cooldown: 12, energyCost: 25, color: GOLD, sfx: { fire: "companion_command" },
     },
     ultimate: {
-      kind: "groundAoe", id: "nagi.cut", name: "Embroidery", icon: "nagiCut",
+      kind: "groundAoe", id: "nagi.cut", vfx: { code: "nagi_silk" }, name: "Embroidery", icon: "nagiCut",
       description: "Draw a closed loop with {4} pins at the cursor ({10 m}) over {1.6 s}. After {0.5 s} each line pulls and deals {24 damage}, up to {2} hits per foe. The pins stay.",
       cooldown: 0, energyCost: 100, castTime: 1.6, castMoveMultiplier: 0,
       maxRange: 10, radius: 0.55, delay: 0.5, embroidery: { count: 4, maxHits: 2 },

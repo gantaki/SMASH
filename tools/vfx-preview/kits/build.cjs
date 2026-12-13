@@ -9,6 +9,21 @@ const html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
 const [head, rest] = html.split("<!--INLINE-START-->");
 const [block, tail] = rest.split("<!--INLINE-END-->");
 const only = process.argv[3];
+// Zari shares the actual client shader and pool with the standalone preview.
+if (!only || only === "nagi") {
+  const { stripTypeScriptTypes } = require("node:module");
+  const src = fs.readFileSync(path.join(dir, "../../../apps/client/src/game/render/vfx/nagi/silk.ts"), "utf8");
+  const js = stripTypeScriptTypes(src
+    .replace('import * as THREE from "three";', 'const THREE = K.THREE;')
+    .replace('import { G } from "../../gfx.ts";', 'const G = {line: Object.assign(new THREE.PlaneGeometry(), {shared: true})};')
+    .replace("export class Silk", "class Silk"));
+  fs.mkdirSync(path.join(dir, "dist"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "dist/nagi_silk.js"), `(() => {
+${js}
+K.Silk = Silk;
+})();
+`);
+}
 const mine = (f) => { const b = path.basename(f); return !only || b === "core.js" || b === "page.js" || b === `${only}.js` || b.startsWith(`${only}_`); };
 const files = [...block.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]).filter((f) => fs.existsSync(path.join(dir, f)) && mine(f));
 const inlined = files.map((f) => `<script>/* ${f} */\n${fs.readFileSync(path.join(dir, f), "utf8").replace(/<\/script/g, "<\\/script")}\n</script>`).join("\n");
