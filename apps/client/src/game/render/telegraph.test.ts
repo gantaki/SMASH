@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { gulp, playableChampions, pyra } from "@smash/content";
 import { G } from "./gfx.ts";
-import { LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, isBasicAttack, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
+import { LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, isBasicAttack, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 describe("telegraphs", () => {
   it("draw no basic attack, and draw every other button, its EX and what a full mouth spits", () => {
@@ -26,6 +26,17 @@ describe("telegraphs", () => {
       if (primary.ex) expect(isBasicAttack(c, "primary", primary.ex), c.id).toBe(false);
     }
     expect(isBasicAttack(gulp, "primary", gulp.mouth!.spit)).toBe(false);
+  });
+
+  it("show the other side an area cast on the ground, and nothing that goes from the caster along the aim", () => {
+    const every = playableChampions.flatMap((c) => Object.values(c.abilities).flatMap((a) => (a ? [a, ...(a.ex ? [a.ex] : [])] : [])));
+    const direct = new Set(["projectile", "encore", "spit", "cone", "gulp", "heave", "recoil", "dash", "bristle", "block"]);
+    for (const a of every) if (direct.has(a.kind)) expect(seenByOthers(a), a.id).toBe(false);
+    for (const a of every) if (a.kind === "groundAoe" || a.kind === "firewall" || a.kind === "smash") expect(seenByOthers(a), a.id).toBe(true);
+    // A blink: its spot is the caster's aim; the circle of a blast it lands in is an area.
+    const blink = pyra.abilities.mobility!;
+    expect(seenByOthers(blink)).toBe(false);
+    expect(seenByOthers(blink.ex!)).toBe(true);
   });
 
   it("show a shot's line to its caster alone, and where a blow lands to everyone", () => {
@@ -93,14 +104,5 @@ describe("telegraphs", () => {
     expect(lingerLook(0).edge).toBe(0);
     // Its edge is thinner than a wind-up's.
     expect(LINGER.edge).toBeLessThan(TELEGRAPH.edge);
-  });
-
-  it("mark the floor under the other team's ability shots only", () => {
-    const basic = pyra.abilities.primary!.id;
-    const skill = pyra.abilities.secondary!.id;
-    expect(projectileMark({ team: 1, abilityId: skill }, pyra, 0)).toBe("rim");
-    expect(projectileMark({ team: 1, abilityId: basic }, pyra, 0)).toBe("none");
-    expect(projectileMark({ team: 0, abilityId: skill }, pyra, 0)).toBe("none");
-    expect(projectileMark({ team: 1, abilityId: null }, pyra, 0)).toBe("none");
   });
 });

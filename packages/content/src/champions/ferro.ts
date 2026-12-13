@@ -5,7 +5,7 @@ import { withEx } from "./ex.ts";
 const FIELD = "#18efd8";
 const COPPER = "#ff9657";
 const MAGNET = "#ff2e9a";
-/** Pulls his returning discs onto whoever wears it (STATUSES.magnet). */
+/** Pulls his returning discs onto whoever wears it (STATUSES.magnet): Disassemble, Flux and Flux Gate put it on. */
 const magnet: StatusSpec = { id: "magnet", duration: 2.5 };
 const core: CompanionDef = {
   id: "lodestone", name: "Core", hp: 30, radius: 0.56, moveSpeed: 12, commandSpeed: 28, flying: true,
@@ -47,24 +47,25 @@ export const ferro: Champion = {
     },
     q: {
       kind: "buff", id: "ferro.plating", name: "Plating", icon: "plating",
-      description: "Gains a [shield] of {12} for {3 s}. Enemies within {2.5 m} get a {weak} *Knockback* {1.5 m} and [magnet] for {2.5 s}. Each disc he catches adds {4}, up to {3} times.",
+      description: "Gains a [shield] of {12} for {3 s}. Enemies within {2.5 m} get a {weak} *Knockback* {1.5 m}. Each disc he catches adds {4} to the shield, up to {3} times.",
       cooldown: 9, radius: 0, status: [{ id: "shield", amount: 12, duration: 3 }],
-      blast: { radius: 2.5, onHit: { damage: 0, knockback: { distance: 1.5, duration: 0.15 }, status: [magnet] }, cratePush: 4 },
+      blast: { radius: 2.5, onHit: { damage: 0, knockback: { distance: 1.5, duration: 0.15 } }, cratePush: 4 },
       reinforce: { amount: 4, limit: 3 }, color: COPPER, sfx: { fire: "ferro_armor" },
     },
     e: withEx<FirewallAbility>({
       kind: "firewall", id: "ferro.flux", name: "Flux", icon: "ferroFlux",
-      description: "A field {6 m} across, up to {8 m} away, lasts {3 s}. On first contact each enemy gets [ground] for {1.5 s} and a {50%} [slow] for {1 s}.",
+      description: "A field {6 m} across, up to {8 m} away, lasts {3 s}. On first contact each enemy gets a {50%} [slow] for {1 s} and [magnet] for {2.5 s}.",
       cooldown: 9, castTime: 0.5, castMoveMultiplier: 0.2, maxRange: 8,
       halfLength: 3, halfWidth: 0.4, duration: 3, tickInterval: 0.5, once: true,
-      onTick: { damage: 0, status: [{ id: "ground", duration: 1.5 }, { id: "slow", amount: 0.5, duration: 1 }] },
+      onTick: { damage: 0, status: [{ id: "slow", amount: 0.5, duration: 1 }, magnet] },
       color: FIELD, sfx: { fire: "ferro_flux" },
     }, {
       id: "ferro.flux.ex", name: "Flux Gate",
-      description: "As *Flux*, {7 m} across. Enemies also get [magnet] for {2.5 s}. Each ally who crosses it, him included, gets a [shield] of {10} for {2 s}.",
-      halfLength: 3.5, halfWidth: 0.5,
-      onTick: { damage: 0, status: [{ id: "ground", duration: 1.5 }, { id: "slow", amount: 0.5, duration: 1 }, magnet] },
+      description: "As *Flux*, {8 m} across, plus [ground] for {1.2 s}. Allies crossing it, him too, get a [shield] of {10} for {2 s}. His discs through it deal {3} more and put on [magnet].",
+      halfLength: 4, halfWidth: 0.6,
+      onTick: { damage: 0, status: [{ id: "ground", duration: 1.2 }, { id: "slow", amount: 0.5, duration: 1 }, magnet] },
       allies: [{ id: "shield", amount: 10, duration: 2 }],
+      shotBoost: { damage: 3, status: [magnet] },
       color: MAGNET, sfx: { fire: "ferro_echo" },
     }),
     companion: {

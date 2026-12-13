@@ -546,6 +546,14 @@ export function updateProjectiles(ctx: Ctx): void {
     // Only a shot that crosses the stripe this tick, from one side to the other: the wall has to stand between her and
     // the target, not under her feet.
     if (p.kindle && !p.kindled && !jumped && state.firewalls.some((w) => w.owner === p.credit && crossesFirewall(w, x0, z0, p.x, p.z, p.radius))) kindle(ctx, p);
+    // Through its owner's field that boosts shots (FirewallAbility.shotBoost): boosted, once, for the rest of its flight.
+    if (!p.boost && !jumped) {
+      const gate = state.firewalls.find((w) => w.shotBoost && w.owner === p.credit && crossesFirewall(w, x0, z0, p.x, p.z, p.radius));
+      if (gate) {
+        p.boost = gate.shotBoost!;
+        ctx.events.push({ t: "shotBoost", id: p.id, x: p.x, z: p.z, abilityId: gate.abilityId });
+      }
+    }
 
     if (owner?.kind === "champion" && owner.sewing?.pins.length && !jumped) pushPins(ctx, owner, p, { x: x0, z: z0 });
     // The caster's own companion: split or hook-to-companion.
@@ -746,6 +754,7 @@ export function updateProjectiles(ctx: Ctx): void {
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
       const repeat = p.disc?.spec.repeatDamage;
       if (repeat !== undefined && p.hits.includes(key)) onHit = { damage: repeat };
+      if (p.boost) onHit = { ...onHit, damage: onHit.damage + p.boost.damage, ...(p.boost.status ? { status: [...(onHit.status ?? []), ...p.boost.status] } : {}) };
       const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId } : {}) });
       if (landed && owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p, pos);
       if (landed && repeat !== undefined && p.salvo >= 0) {
@@ -853,6 +862,7 @@ export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.hook = false;
   p.throughCompanion = null;
   p.kindle = null;
+  p.boost = null;
   p.tether = null;
   p.throughAlly = null;
   p.allyCooldown = 0;

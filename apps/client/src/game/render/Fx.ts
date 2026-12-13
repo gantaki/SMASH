@@ -8,7 +8,7 @@ import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, onField, reach, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
-import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, lingerLook, projectileMark, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
+import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, hush, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 /** Where a thrown stake will go in: a ring this much wider than the post, filling as it gets there. */
 const STAKE_MARK = 0.35;
@@ -562,14 +562,8 @@ export class Fx {
     } else if (core) group.add(core.group);
     const owner = state.units.find((u) => u.id === p.credit);
     const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
-    // Ground marker: the hitbox's rim, in the owner's team colour, under the other team's ability shots only
-    // (telegraph.ts projectileMark).
-    if (projectileMark(p, champ, this.viewerTeam) === "rim") {
-      const rim = new THREE.Mesh(edgeRing(p.radius), basic(this.teamColor(p.team), 0.85 * TELEGRAPH.alpha));
-      rim.scale.setScalar(p.radius);
-      rim.position.y = -1.095;
-      group.add(rim);
-    }
+    // No mark on the floor under a shot in flight, anybody's: a skill-shot is read off the shot itself, not telegraphed
+    // (telegraph.ts seenByOthers).
     this.group.add(group);
     const view: ProjectileView = {
       group,

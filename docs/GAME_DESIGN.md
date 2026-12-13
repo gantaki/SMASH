@@ -287,7 +287,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 |---|---|
 | Movement independent of aim; the champion faces the cursor; near-instant acceleration | The same model and Battlerite's own numbers: full speed in 25 ms, a stop in 125 ms, the same speed in every direction |
 | Base speed 3.4–4.2 units/s; a ranged basic attack reaches about 2.1 s of walking | **6.6 m/s for every champion** ([ADR 0052](adr/0052-no-speed-or-weight-stats.md)); Fire Bolt reaches 11 m, about 1.7 s of walking |
-| Every attack has a wind-up, walked through slower | The same. Every attack has a cast bar, every one but the basic attack a ground telegraph. How much of the run each kind keeps: "Character design guide" |
+| Every attack has a wind-up, walked through slower | The same. Every attack has a cast bar, every one but the basic attack a ground telegraph for its caster; the other side sees only an area cast on the ground ("Readability rules"). How much of the run each kind keeps: "Character design guide" |
 | Basic shots fly at about 5× walking speed, nukes 6–9× | The same ratios: basic shots 30–36 m/s, skill-shots 30–40, big ones 38–48. A shot moves at most 0.8 m a tick, which the thinnest wall and the smallest body still catch (`content.test.ts`) |
 | Space: about 0.1 s cast, 8.5 s cooldown, immaterial for part of it | Blink (0.2 s, 7 s), Leap (0.55 s in the air, 8 s), with immaterial frames ([`MECHANICS.md`](MECHANICS.md) "Immaterial frames") |
 | A knockback leaves at 2.5× its average speed and eases to a stop | The same curve (`rules.shove.launch`): four fifths of the distance in the first half of its time, so a slam lands sooner. A pull and a carry keep one pace |
@@ -354,9 +354,12 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   end of a lane, a second finer ring and teeth on a circle; a held one shows its full reach at once and fills to where it would reach now; a double's copy is much fainter. The basic attack has none (as in Battlerite): it is read off the champion, its cast
   bar and its sound; its EX and Spit Out keep theirs. Nor does a melee basic attack flash its reach on the floor when it
   lands; the training range's **LMB reach** switch (key 7) draws both. Telegraphs are light (`render/telegraph.ts`), and a wind-up cut
-  short (a stun, a shove, a silence; not a cancel) flashes red and fades. A shot's line (a skill-shot, a fan) is its
-  caster's aim and is drawn for the caster alone, as in Battlerite. An ally's other telegraph is drawn at half the
-  strength of the viewer's own and the other team's: nobody steps out of an ally's blow. A delayed area's clock is its
+  short (a stun, a shove, a silence; not a cancel) flashes red and fades. **The other side sees only an area cast on the
+  ground** (a circle, a dome, a stripe or a shock along the floor, a wall's footprint, a blink's landing blast): that is
+  where not to stand. What goes from the caster along the aim (a skill-shot, a fan, a cone, a charge's path, a throw, a
+  blink's spot) is the caster's aim and is drawn for the caster alone, as in Battlerite: the other side reads the
+  champion, its cast bar and its sound, and dodges. So is what a shot shows in flight (Ferro's discs' way back). An
+  ally's area is drawn at half the strength of the viewer's own and the other team's: nobody steps out of an ally's blow. A delayed area's clock is its
   closing ring alone; its edge holds still. Numbers and reasons: [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
 - **An area that lies on the ground** (a burning trail, a puddle) says where it landed at full strength, then within
   a second settles to a faint fill and a thin edge, and nothing on it pulses: what is still to come stays the loudest
@@ -376,9 +379,8 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 - **A second press is shown while it is open** (Atrax's second leap, Tenebra's Melt cut short): the button's icon hangs
   over the champion's health bar in a ring that runs out with the window. Everyone sees it (the enemy reads that the way
   out is still there); only the owner sees the key under it (CLAUDE.md, `secondPressOf`).
-- **Projectiles** draw nothing on the floor, except the other team's ability shots: a thin rim in its team colour, the
-  size of the hitbox. A basic attack, a companion's shot and the viewer's team's shots are read off the shot itself (in
-  a 3v3, a circle under every shot was dozens a second).
+- **Projectiles** draw nothing on the floor, anybody's: a shot is read off the shot itself, not telegraphed (in a 3v3, a
+  circle under every shot was dozens a second).
 - **Area hits** flash the exact area that was hit; ultimates announce themselves with a ring, the ability's name and a
   sound.
 - **Every gameplay event has a sound**, panned and attenuated by position; round-flow cues duck the rest of the mix.
@@ -481,7 +483,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
 | Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 16 shield for nearby allies and herself |
-| Ferro | Shift + E | **Flux Gate** | Flux 7 m across instead of 6; enemies also get `magnet` for 2.5 s, and each ally who crosses it, Ferro included, a 10 shield for 2 s |
+| Ferro | Shift + E | **Flux Gate** | Flux 8 m across instead of 6, with a 1.2 s `ground` too; each ally who crosses it, Ferro included, gets a 10 shield for 2 s; his discs that fly through it deal 3 more on every hit and put on `magnet` |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---

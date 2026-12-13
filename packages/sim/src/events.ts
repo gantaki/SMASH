@@ -171,6 +171,8 @@ export type SimEvent =
   | { t: "companionFling"; unit: number; owner: number; full: boolean; x: number; z: number }
   /** A firewall goes up (FirewallAbility): its middle, the unit vector along it and its half length. */
   | { t: "firewallSpawn"; id: number; x: number; z: number; ux: number; uz: number; halfLength: number; abilityId: string }
+  /** A shot crossed its owner's field that boosts shots (FirewallAbility.shotBoost): `abilityId` is the field's. */
+  | { t: "shotBoost"; id: number; x: number; z: number; abilityId: string }
   /** A shot crossed its owner's firewall and is kindled (ProjectileSpec.kindled). */
   | { t: "kindle"; id: number; x: number; z: number }
   /** A companion touched its owner's firewall and is charged (CompanionDef.charged). */

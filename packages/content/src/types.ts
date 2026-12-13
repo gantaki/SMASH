@@ -732,6 +732,12 @@ export interface GustAbility extends AbilityCommon {
  * `duration`. It blocks nothing. Enemies inside take `onTick` every `tickInterval`. Its owner's shots that cross it
  * are kindled (ProjectileSpec.kindled), and its owner's companion that touches it is charged (CompanionDef.charged).
  */
+/** What a shot boosted by a firewall it crossed (FirewallAbility.shotBoost) adds to every hit it lands. */
+export interface ShotBoost {
+  damage: number;
+  status?: readonly StatusSpec[];
+}
+
 export interface FirewallAbility extends AbilityCommon {
   once?: boolean;
   /**
@@ -739,6 +745,12 @@ export interface FirewallAbility extends AbilityCommon {
    * that shields its own side as they walk through.
    */
   allies?: readonly StatusSpec[];
+  /**
+   * Its owner's shots that cross it are boosted from then on, on every hit they land (a disc's way back too): `damage`
+   * more, and `status` put on as well (Ferro's Flux Gate). Not the `kindled` of a shot, which any of its owner's
+   * firewalls lights and which replaces what the shot lands.
+   */
+  shotBoost?: ShotBoost;
   kind: "firewall";
   maxRange: number;
   halfLength: number;

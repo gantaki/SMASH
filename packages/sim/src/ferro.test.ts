@@ -75,12 +75,12 @@ describe("Ferro", () => {
     expect(onField(core)).toBe(false);
   });
 
-  it("Plating shields him for 3 s and throws the enemies at his side back a little, magnetised", () => {
+  it("Plating shields him for 3 s and throws the enemies at his side back a little, without a magnet", () => {
     const { hero, foe, run } = arena();
     foe.x = -2.6;
     run(.1, "q");
     expect(statusOf(hero, "shield")?.amount).toBe(12);
-    expect(hasStatus(foe, "magnet")).toBe(true);
+    expect(hasStatus(foe, "magnet")).toBe(false);
     run(.4);
     // A weak shove: about its 1.5 m, and no slam.
     expect(foe.x).toBeGreaterThan(-1.4);
@@ -93,19 +93,20 @@ describe("Ferro", () => {
 
   it("a magnetised enemy pulls his returning disc to it, and nobody catches it there", () => {
     const { hero, foe, run, state, phases } = arena();
-    foe.x = -2.6;
     run(.1, "q");
-    run(.4);
+    run(.68, "e", 1);
+    expect(hasStatus(foe, "magnet")).toBe(true);
     const hp = foe.hp;
     // Thrown away from the enemy: the way out misses it, the way back is drawn to it.
-    run(.82, "primary", -4, 15);
+    // (The press waits out the field's wind-up recovery.)
+    run(.95, "primary", -4, 15);
     expect(hp - foe.hp).toBe(0);
-    run(.1);
+    run(.15);
     const disc = state.projectiles[0]!.disc!;
     expect(disc.address).toEqual({ x: foe.x, z: foe.z });
     expect(disc.magnet).toBe(true);
     phases.length = 0;
-    run(.6);
+    run(.5);
     expect(hp - foe.hp).toBe(6);
     expect(state.projectiles).toHaveLength(0);
     expect(phases).not.toContain("catch");
@@ -115,10 +116,8 @@ describe("Ferro", () => {
   it("draws the disc to the magnetised enemy before his Core", () => {
     const { foe, run, state } = arena();
     run(.6, "companion", -3, 8);
-    foe.x = -2.6;
-    run(.1, "q");
-    run(.4);
-    run(.92, "primary", -4, 15);
+    run(.68, "e", 1);
+    run(1.02, "primary", -4, 15);
     expect(state.projectiles[0]?.disc?.address).toEqual({ x: foe.x, z: foe.z });
   });
 
@@ -134,11 +133,11 @@ describe("Ferro", () => {
     expect(hasStatus(far.foe, "magnet")).toBe(false);
   });
 
-  it("Flux Gate is a wider field that magnetises enemies and shields him as he walks through", () => {
+  it("Flux Gate is a wider field that grounds and magnetises enemies and shields him as he walks through", () => {
     const { hero, foe, run, state } = arena();
     run(.68, "e", 1, 4.5, true);
     expect(hero.energy).toBe(rules.energy.max - rules.energy.exCost);
-    expect(state.firewalls[0]?.halfLength).toBe(3.5);
+    expect(state.firewalls[0]?.halfLength).toBe(4);
     expect(hasStatus(foe, "ground")).toBe(true);
     expect(hasStatus(foe, "magnet")).toBe(true);
     expect(statusOf(foe, "shield")).toBeUndefined();
@@ -147,6 +146,32 @@ describe("Ferro", () => {
     hero.z = 2;
     run(.05);
     expect(statusOf(hero, "shield")?.amount).toBe(10);
+  });
+
+  it("boosts his discs that fly through Flux Gate: more damage, and a magnet on whoever they hit, both ways", () => {
+    const { foe, run, state } = arena();
+    foe.x = 4;
+    run(.68, "e", 1, 4.5, true);
+    expect(hasStatus(foe, "magnet")).toBe(false);
+    const hp = foe.hp;
+    run(.6, "primary");
+    expect(state.projectiles[0]?.boost?.damage).toBe(3);
+    expect(hp - foe.hp).toBe(8 + 3);
+    expect(hasStatus(foe, "magnet")).toBe(true);
+    // Magnetised by its own hit, the disc comes back into the enemy, still boosted.
+    run(.8);
+    expect(hp - foe.hp).toBe(8 + 3 + 6 + 3);
+    expect(state.projectiles).toHaveLength(0);
+  });
+
+  it("does not boost a disc through the plain Flux", () => {
+    const { foe, run, state } = arena();
+    foe.x = 4;
+    run(.68, "e", 1);
+    const hp = foe.hp;
+    run(.6, "primary");
+    expect(state.projectiles[0]?.boost ?? null).toBeNull();
+    expect(hp - foe.hp).toBe(8);
   });
 
   it("the plain Flux shields nobody", () => {
@@ -159,14 +184,15 @@ describe("Ferro", () => {
     expect(hasStatus(hero, "shield")).toBe(false);
   });
 
-  it("grounds only on first contact with the same field", () => {
+  it("slows and magnetises only on first contact with the same field", () => {
     const { foe, run, state } = arena();
     run(.68, "e", 1);
-    expect(hasStatus(foe, "ground")).toBe(true);
     expect(hasStatus(foe, "slow")).toBe(true);
+    expect(hasStatus(foe, "magnet")).toBe(true);
+    expect(hasStatus(foe, "ground")).toBe(false);
     run(1.6);
     expect(state.firewalls).toHaveLength(1);
-    expect(hasStatus(foe, "ground")).toBe(false);
+    expect(hasStatus(foe, "slow")).toBe(false);
   });
 
   it("sends five harmless discs out and pays the full root hit just once", () => {

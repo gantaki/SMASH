@@ -915,6 +915,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       onTick: a.onTick,
       ...(a.once ? { touched: [] } : {}),
       ...(a.allies ? { allies: a.allies } : {}),
+      ...(a.shotBoost ? { shotBoost: a.shotBoost } : {}),
       abilityId: a.id,
     });
     ctx.events.push({ t: "firewallSpawn", id, x: p.x, z: p.z, ux, uz, halfLength: a.halfLength, abilityId: a.id });

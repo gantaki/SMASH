@@ -19,6 +19,7 @@ import {
   type GroundAoeAbility,
   type MagazineSpec,
   type MagneticReturn,
+  type ShotBoost,
   type ObstacleDef,
   type ObstacleKind,
   type OnHit,
@@ -655,6 +656,8 @@ export interface Projectile {
   /** What crossing its owner's firewall makes of it (ProjectileSpec.kindled), or null; `kindled`: it has crossed one. */
   kindle: { radius?: number; onHit: OnHit } | null;
   kindled: boolean;
+  /** Boosted by its owner's firewall it crossed (FirewallAbility.shotBoost), or null: added to every hit it lands. */
+  boost?: ShotBoost | null;
   /** The radius it bursts in where it stops on something it hits (ProjectileSpec.splash); 0: it does not. */
   splash: number;
   /**
@@ -877,6 +880,8 @@ export interface Firewall {
   touched?: number[];
   /** What it puts on an allied champion the first time it touches it (FirewallAbility.allies). */
   allies?: readonly StatusSpec[];
+  /** What its owner's shots that cross it add to every hit from then on (FirewallAbility.shotBoost). */
+  shotBoost?: ShotBoost;
   id: number;
   owner: number;
   team: Team;
