@@ -3,7 +3,7 @@
 > id `borza` · data [`packages/content/src/champions/borza.ts`](../../packages/content/src/champions/borza.ts), the
 > Hound in [`packages/content/src/companions.ts`](../../packages/content/src/companions.ts) · tests
 > `packages/sim/src/borza.test.ts`, `packages/sim/src/scenario.test.ts` (the pounce's run-up) · status: first draft,
-> portrait and tile, line icons, her model and clips, the crossbow in her hand, not playtested
+> portrait and tile, painted ability icons, her model and clips, the crossbow in her hand, not playtested
 
 A huntress who runs a hunt rather than a fight: whatever she lands marks the quarry, the Hound drives it, the jaw trap
 holds it and the full draw of her crossbow slams it into a wall. Split off Grakk, who kept the shield, the axe and the
@@ -93,7 +93,7 @@ ivory diamond through each target, and Barbed Bolt trails two red barbs. The Hou
 during Give Chase. Bound throws a cluster of caltrops that settle inside the slow zone. The trap opens while it
 arms and snaps only when sprung. Run to Ground stamps a paw inside the closing marker and lifts sparks at the burst.
 
-Owed: her ability icons (line icons for now), her own sounds (she borrows others') and her voice.
+Owed: her own sounds (she borrows others') and her voice.
 
 ## Open
 

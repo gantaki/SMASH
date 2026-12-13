@@ -101,7 +101,7 @@ a winding key, a patina hat and duster, a revolver and a lever-action rifle. Ani
 ([`MODELS.md`](../MODELS.md)); the rifle is slung on her back and shouldered for the Longshot and Drumfire. Shots are
 drawn as bullets (`visual.shape: "bullet"`); the Longshot's is the heavy one, its head, tracer and halo twice a
 revolver bullet's. Spine effects in `assets/vfx/tally_*` and code effects in
-`apps/client/src/game/render/vfx/tally/`. The Ticker is a placeholder built in code. The Lasso has the old Wire Net's line icon; its wire is
+`apps/client/src/game/render/vfx/tally/`. The Ticker is a placeholder built in code. The Lasso’s wire is
 drawn from her hand to the bearer's waist while it holds, brightening as it nears its 8 m, and flares where it
 snaps (`vfx/tally/Lasso.ts`); she
 borrows other champions' sounds and has no voice lines yet. Palette: [`ART_STYLE.md`](../ART_STYLE.md) §3.
