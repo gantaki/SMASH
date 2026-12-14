@@ -381,8 +381,8 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   out is still there); only the owner sees the key under it (CLAUDE.md, `secondPressOf`).
 - **Projectiles** draw nothing on the floor, anybody's: a shot is read off the shot itself, not telegraphed (in a 3v3, a
   circle under every shot was dozens a second).
-- **Area hits** flash the exact area that was hit; ultimates announce themselves with a ring, the ability's name and a
-  sound.
+- **Area hits** flash the exact area that was hit; ultimates announce themselves with a ring and a sound (no text over the
+  head: the button's effect is read off the field).
 - **Every gameplay event has a sound**, panned and attenuated by position; round-flow cues duck the rest of the mix.
 - **Health and energy are read on the champion**, not at the bottom of the screen (as in Battlerite). Over every
   champion: its name or status tag, its health in blocks, the cast bar; over the viewer's team also the energy in four

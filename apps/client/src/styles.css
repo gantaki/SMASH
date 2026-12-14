@@ -101,13 +101,13 @@ body,
   position: absolute;
   left: 0;
   top: 0;
-  width: 96px;
+  width: 108px;
   text-align: center;
   will-change: transform;
 }
 .hb b {
   display: block;
-  font: 400 12px/1.2 "Russo One", sans-serif;
+  font: 400 13.5px/1.2 "Russo One", sans-serif;
   text-shadow: 0 1px 3px #000;
   margin-bottom: 2px;
   white-space: nowrap;
@@ -129,7 +129,7 @@ body,
 .hb .tr {
   display: flex;
   gap: 2px;
-  height: 9px;
+  height: 10px;
 }
 .blk {
   position: relative;
@@ -286,7 +286,7 @@ body,
 .hb .en {
   display: flex;
   gap: 2px;
-  height: 5px;
+  height: 6px;
   margin-top: 2px;
 }
 .hb .en .blk,
@@ -345,8 +345,8 @@ body,
   margin-bottom: 3px;
 }
 .hb .ammo i {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.7);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75);
@@ -367,7 +367,7 @@ body,
 }
 /* Cast bar: every wind-up is visible above the caster. */
 .hb .cast {
-  height: 5px;
+  height: 6px;
   margin-top: 3px;
   border-radius: 3px;
   background: rgba(0, 0, 0, 0.75);
@@ -389,7 +389,7 @@ body,
    than one line of text. The bar is anchored by its bottom edge: the health bar does not move when the tag comes. */
 .hb .tag {
   margin-bottom: 4px;
-  font: 400 14px/1 "Russo One", sans-serif;
+  font: 400 15.5px/1 "Russo One", sans-serif;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;

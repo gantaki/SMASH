@@ -89,6 +89,8 @@ const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
 // Pitched 66° as Battlerite's top-down camera (game data), the same 28.85 m from the point it looks at.
 const CAMERA = { fov: 45, height: 26.36, back: 11.73 };
+/** How high a champion's bar (its health, energy, name or status) floats over the top of its model, metres. */
+const CHAMPION_BAR_HEIGHT = 3.45;
 const TELEPORT_DISTANCE = 3;
 /**
  * Online guest: when a snapshot corrects the prediction, units glide to where they really are instead of jumping.
@@ -1083,7 +1085,7 @@ export class GameView {
       this.pose,
       (id) => {
         const c = this.champs.get(id) ?? this.doubles.get(id);
-        return c ? 3.1 + c.height : (this.pets.get(id)?.barHeight ?? 2);
+        return c ? CHAMPION_BAR_HEIGHT + c.height : (this.pets.get(id)?.barHeight ?? 2);
       },
       enemy,
       this.frenzy.hiddenBars(state, me, (u) => !!this.huntedView(u), this.hidden, this.frenzyHidden),
@@ -1645,7 +1647,6 @@ export class GameView {
             }
             this.shakeAt(e.x, e.z, 0.25);
             if (!a.castTime) this.sound(a.sfx?.cast, e.x, e.z);
-            overlay.floatText(e.x, 3.6, e.z, a.name + "!", a.color, true);
           }
           break;
         }
