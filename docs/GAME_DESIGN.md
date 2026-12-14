@@ -819,7 +819,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 | Senba | Origami sorceress · control of space | Crane | First draft; placeholder model | [senba](champions/senba.md) |
 | Trill | Cricket fiddler · tempo support | Fork | First draft; placeholder model | [trill](champions/trill.md) |
 | Rosmar | Walrus harpooner · melee | Anchor | First draft; animated model | [rosmar](champions/rosmar.md) |
-| Zari | Seamstress · ranged control | Shuttle | First draft with portrait, tile, icons and a placeholder model | [nagi](champions/zari.md) |
+| Zari | Seamstress · ranged control | Shuttle | First draft with portrait, tile, icons and an animated model | [nagi](champions/zari.md) |
 | Borza | Hunter · ranged | Hound | First draft: portrait and tile, line icons, placeholder model | [borza](champions/borza.md) |
 | Ferro | Magnetic automaton · ranged | Core | First draft with animated model | [ferro](../packages/content/src/champions/ferro.ts) |
 | Solara | Sun paladin · melee support | Second Sun | First draft with animated model | [solara](champions/solara.md) |

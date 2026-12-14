@@ -147,6 +147,36 @@ CONFIGS = {
         },
         "head": {"up": 0.13, "ahead": 0.03, "radii": (0.17, 0.20, 0.20), "blend": 0.05},
     },
+    "nagi": {
+        # Zari. Her spiky hair stands 0.3 over the Head joint, as tall as Jana with hers.
+        "height": 2.3,
+        "texture": 1024,
+        # Tripo's 26 k, collapsed to the budget; the porcelain face (the stitched lips, the gold lines) spared.
+        "tris": 14000,
+        "keep_face": {"ahead": 0.06, "factor": 1.0},
+        "limbs": {
+            "clavicle": (0.08, 0.13),
+            # The puffed sleeves stand 0.08-0.12 from the upper arm's line, the gold cuffs up to 0.15 from the
+            # forearm's; Tripo kept the arms' weight within 0.15 of them, off the skirt's flared hem beside the hands.
+            "upper_arm": (0.13, 0.17),
+            "forearm": (0.15, 0.19),
+            # Long porcelain fingers with dark claw tips, spread and hanging to 1 m: a capsule round each finger
+            # (`fingers`), as one round the middle finger left the claws of the others to the hips.
+            "hand": (0.08, 0.12),
+            # The bell skirt to the knee, 0.25-0.5 from the thigh's line: it keeps part of the thigh, less the further
+            # out, so a stride swings its front and the hips carry the rest.
+            "thigh": (0.12, 0.42),
+            "shin": (0.08, 0.12),
+            "foot": (0.08, 0.13),
+        },
+        # The hair: from its spikes over the ears (0.32 across) to the back (0.34 behind), down to 1.9 m behind the
+        # ears; the face below the eyes, the chin and the earrings keep Tripo's Head weight. The ellipsoid stops above
+        # the collar.
+        "fingers": True,
+        "head": {"up": 0.2, "ahead": -0.07, "radii": (0.35, 0.33, 0.21), "blend": 0.06},
+        # The standing collar (1.72-1.88 m, round the neck from the lapels to the back): on the chest and the neck.
+        "collar": {"top": 0.02, "fade": 0.04, "side": 0.09, "back": 0.03, "to": {"Spine2": 0.6, "Neck": 0.4}},
+    },
     "trill": {
         # The antennae arc 0.2 m over his head top (2.27 m): the head stands as tall as the roster's.
         "height": 2.45,
@@ -708,6 +738,54 @@ for v in body.data.vertices:
         if x / s > 1e-3:
             group(n).add([v.index], x / s, "REPLACE")
 print(f"[tripo] reweighted: {moved} vertices gave limb weight back to the spine, {headed} ride the head, {claimed} claimed")
+
+# `collar` (optional): a standing collar round the neck, which Tripo hung on the Head (two thirds of Zari's), so it
+# turned with every nod. A vertex of the body's largest connected piece lower than `top` under the Head joint (fully
+# by `fade` lower), and wider than `side` across or further than `back` behind it (fully by `fade` further), gives its
+# Head weight to the bones of `to` (their shares). The chin and the front of the neck (narrow and ahead) keep theirs,
+# and so do the earrings, pieces of their own.
+if cfg.get("collar"):
+    cc = cfg["collar"]
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.verts.ensure_lookup_table()
+    seen, largest = set(), []
+    for v0 in bm.verts:
+        if v0.index in seen:
+            continue
+        stack, piece = [v0], []
+        seen.add(v0.index)
+        while stack:
+            x = stack.pop()
+            piece.append(x.index)
+            for e in x.link_edges:
+                o = e.other_vert(x)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+        if len(piece) > len(largest):
+            largest = piece
+    bm.free()
+    hj = J["Head"]
+    head_g = by_name.get("Head")
+    given = 0
+    for vi in largest:
+        v = body.data.vertices[vi]
+        p = v.co
+        low = smooth((hj.z - cc["top"] - p.z) / cc["fade"])
+        wide = max(smooth((abs(p.x - hj.x) - cc["side"]) / cc["fade"]), smooth((p.y - hj.y - cc["back"]) / cc["fade"]))
+        k_c = low * wide
+        if k_c <= 1e-3 or head_g is None:
+            continue
+        w = {groups[g.group]: g.weight for g in v.groups if g.weight > 0}
+        moved_w = w.get("Head", 0.0) * k_c
+        if moved_w <= 1e-4:
+            continue
+        given += 1
+        head_g.add([vi], w["Head"] - moved_w, "REPLACE")
+        for n, share_ in cc["to"].items():
+            group(n).add([vi], w.get(n, 0.0) + moved_w * share_, "REPLACE")
+    print(f"[tripo] collar: {given} vertices gave their Head weight to {cc['to']}")
 
 if cfg.get("tris") and not cfg.get("collapse_first"):
     collapse()

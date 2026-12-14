@@ -82,6 +82,11 @@ export interface AbilityClip {
   leap?: string;
   /** The shortest it may be fitted to (s), when shorter than the usual shortest (Units.ts CLIP_MIN): a lightning strike. */
   min?: number;
+  /**
+   * The longest it may be fitted to (s), when longer than the usual longest (Units.ts CLIP_MAX): a wind-up long enough
+   * to be acted out in full (Zari's Embroidery, four stitches over 1.6 s before the pull).
+   */
+  max?: number;
 }
 
 /** The clip an ability plays on a model, if any. */
@@ -276,6 +281,35 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "feint.fakeOut": "bluff",
         "feint.double": "conjure",
         "feint.hallOfMirrors": { clip: "mirrors", strike: 0.46 },
+      },
+    },
+  },
+  nagi: {
+    swingAxis: "x",
+    anim: {
+      // Zari. Made in Tripo (tripo_rig.py: a capsule round each clawed finger; her standing collar given to the chest
+      // and the neck, off the Head). Walk, run and hit retargeted from Jana's build with the feet planted
+      // (retarget_clips.py --plant); the idle (the left forefinger on her stitched lips), the flinch and every button
+      // keyed by hand (key_clips.py). The right hand throws; most clips leave the left finger on her lips.
+      weapon: "RightHand",
+      // The stride the planted feet slide least at in the game (foot_slip.cjs --fit: 0.26 and 0.39 m/s); gait.py reads
+      // 2.01 and 6.93 on the build.
+      gait: { walk: 2.17, run: 7.07 },
+      abilities: {
+        // Measured with clip_review.py. Needlework: the needle cocked beside the ear and darted overhand, let go at
+        // frame 7 of 16. Unravel: the right hand reaches ahead and yanks the threads up past her shoulder at 8 of 20
+        // (Cross Stitch plays the same). Slip Stitch: a quick bow, the right hand stabbing a pin into the floor at the
+        // blink, 5 of 18. Sealed Lips: the left forefinger draws the thread from her lips and points it at the place,
+        // 7 of 20. Embroidery: four stitches into the cloth held in her left hand, then both hands draw the loop shut
+        // overhead at 40 of 56. Tight Knot (both hands before the chest, a thread pulled taut) is held for the stance;
+        // Shuttle (the gold needle hurled overhand) has no wind-up and plays as it goes.
+        "nagi.needle": { clip: "needle", strike: 0.44 },
+        "nagi.baste": { clip: "unravel", strike: 0.4 },
+        "nagi.backstitch": { clip: "slip", strike: 0.28 },
+        "nagi.snare": { clip: "knot", hold: true },
+        "nagi.seam": { clip: "seal", strike: 0.35 },
+        "nagi.spool": "shuttle",
+        "nagi.cut": { clip: "embroidery", strike: 0.71, max: 2.4 },
       },
     },
   },
