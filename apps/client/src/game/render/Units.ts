@@ -1653,7 +1653,7 @@ export class ChampionView {
   private playClip(a: Ability, duration = CLIP_INSTANT, hold = false, clip?: string): void {
     const entry = abilityClip(this.rig.anim?.setup, a.id);
     if (!this.animator || !entry) return;
-    this.animator.play(clip ?? entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(entry.min ?? CLIP_MIN, duration)), hold });
+    this.animator.play(clip ?? entry.clip, this.moving, { duration: Math.min(entry.max ?? CLIP_MAX, Math.max(entry.min ?? CLIP_MIN, duration)), hold });
   }
 
   /**

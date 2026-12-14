@@ -17,7 +17,7 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 | Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`), or keyed too (Chanchu); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Hystrix, Jana, Senba, Trill, Chanchu, Atrax and Borza | Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza |
+| Champions | all but Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza and Zari | Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza, Zari |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
@@ -170,7 +170,9 @@ For a body whose arms lie on a large trunk (Chanchu's hands on his belly), these
 unless the config names it:
 
 - `fingers`: the hand's capsule is one per finger, wrist to fingertip, plus the palm (`palm` radii, the forearm's by
-  default), not one round the hand bone: a fist against the belly no longer takes the belly's flank.
+  default), not one round the hand bone: a fist against the belly no longer takes the belly's flank. Long spread fingers
+  (Zari's claws) need it too: one capsule to the middle finger's tip left the other claws to the hips, and they
+  stretched into spikes down to the floor when the arms moved.
 - `pass_on`: what a limb lets go goes to the neighbouring limb whose capsule holds the vertex (the hand's to the
   forearm), not to the spine.
 - `free`: vertices of a colour (read off the texture, within `tol`) give up the listed limbs: the cream belly under the
@@ -201,6 +203,10 @@ unless the config names it:
   on the back of Borza's fur collar). On the faces inside a box round the Head joint and further than `off` from its
   vertical, the pixels of that colour (`sat`, `hue`) take the median colour of the rest of those faces at their own
   relative brightness. Look at it close up: the thresholds are read off the texture.
+- `collar` (optional): a standing collar Tripo hung on the Head (two thirds of Zari's), which turned with every nod.
+  Below the Head joint by more than `top` and wider than `side` across or further than `back` behind it (each faded in
+  over `fade`), a vertex of the body's largest piece gives its Head weight to the bones of `to`; the chin and the front
+  of the neck keep theirs, and so do earrings, pieces of their own.
 - `rigid` (optional): whole connected pieces inside a box round the Hips joint ride the listed bones with the same
   weights at every vertex, so they keep their shape: the iron traps and the quiver at Borza's belt, which the thigh's
   capsule bent and swung with the leg (a share on the thigh lets them swing a little without bending), and the horn on
@@ -286,7 +292,8 @@ normally `idle`, so the clip leaves and comes back to the stance the animator bl
 character's own frame**: F ahead, U up, S its left, O out to the side of a limb. Its header lists what a pose may name:
 `square` (the chest brought round from a half-turned stance), `hips`, `drop` (the feet stay planted: two-bone leg IK),
 `lean` (+S bows forward), `head`, `clav`, `arm`/`forearm` directions, `hand` (fingers and palm), `spread`, `curl`, and
-`L`/`R` for one side's own pose (a throwing arm). A run replaces clips of the same name, so it can be repeated on its
+`L`/`R` for one side's own pose (a throwing arm), and `point` for the fingers the curl leaves straight (Zari's
+forefinger on her lips). A run replaces clips of the same name, so it can be repeated on its
 own output while the poses are tuned.
 
 A walk or a run can be keyed too: a clip with `gait` instead of `keys` is made a frame at a time, each foot planted and
@@ -381,7 +388,9 @@ bones in a chain, as Meshy's humanoid skeleton has them; a model without them ru
   `PROP_OWNERS` and packed like any model.
 - `abilities`: ability id → clip, or `{ clip, strike }` with `strike` the blow's share of the clip; `hold: true` keeps
   the last pose to the state's end (a stance, a roll, a dash); `charge: "<clip>"` is reached over the wind-up and held
-  until the ability goes, when `clip` plays. An EX version plays its base ability's clip unless given its own.
+  until the ability goes, when `clip` plays. An EX version plays its base ability's clip unless given its own. A clip is
+  fitted to between 0.4 and 1.3 s (`CLIP_MIN`, `CLIP_MAX` in `Units.ts`); `min` and `max` widen that for one clip, so a
+  long wind-up is acted out in full (Zari's Embroidery: four stitches over 1.6 s, `max: 2.4`).
 
 Write in a comment over the abilities which frame each strike is, so the next change to a pose keeps them in step.
 Then update the "Look" section of the champion's page in `docs/champions/` (what each clip does) and the triangle count in
@@ -403,7 +412,7 @@ blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>
 
 (Jana: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`. Senba: Jana's committed build,
 `art-source/characters/feint/build/feint.glb`, with `--plant`; her idle and flinch are keyed again on her own stance,
-the legs set with `thigh`, `shin` and `level`, so a donor's stance is not carried into every clip. Trill: the same build of Jana's, with `--plant`. Borza: Senba's committed build,
+the legs set with `thigh`, `shin` and `level`, so a donor's stance is not carried into every clip. Trill and Zari: the same build of Jana's, with `--plant`; Zari's idle and flinch keyed again. Borza: Senba's committed build,
 `art-source/characters/fold/build/fold.glb`, with `--plant`; her idle and flinch keyed again.)
 
 ```bash

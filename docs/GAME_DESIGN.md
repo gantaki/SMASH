@@ -381,8 +381,8 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   out is still there); only the owner sees the key under it (CLAUDE.md, `secondPressOf`).
 - **Projectiles** draw nothing on the floor, anybody's: a shot is read off the shot itself, not telegraphed (in a 3v3, a
   circle under every shot was dozens a second).
-- **Area hits** flash the exact area that was hit; ultimates announce themselves with a ring, the ability's name and a
-  sound.
+- **Area hits** flash the exact area that was hit; ultimates announce themselves with a ring and a sound (no text over the
+  head: the button's effect is read off the field).
 - **Every gameplay event has a sound**, panned and attenuated by position; round-flow cues duck the rest of the mix.
 - **Health and energy are read on the champion**, not at the bottom of the screen (as in Battlerite). Over every
   champion: its name or status tag, its health in blocks, the cast bar; over the viewer's team also the energy in four
@@ -819,7 +819,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 | Senba | Origami sorceress · control of space | Crane | First draft; placeholder model | [senba](champions/senba.md) |
 | Trill | Cricket fiddler · tempo support | Fork | First draft; placeholder model | [trill](champions/trill.md) |
 | Rosmar | Walrus harpooner · melee | Anchor | First draft; animated model | [rosmar](champions/rosmar.md) |
-| Zari | Seamstress · ranged control | Shuttle | First draft with portrait, tile, icons and a placeholder model | [nagi](champions/zari.md) |
+| Zari | Seamstress · ranged control | Shuttle | First draft with portrait, tile, icons and an animated model | [nagi](champions/zari.md) |
 | Borza | Hunter · ranged | Hound | First draft: portrait and tile, line icons, placeholder model | [borza](champions/borza.md) |
 | Ferro | Magnetic automaton · ranged | Core | First draft with animated model | [ferro](../packages/content/src/champions/ferro.ts) |
 | Solara | Sun paladin · melee support | Second Sun | First draft with animated model | [solara](champions/solara.md) |

@@ -2,7 +2,7 @@
 
 **Plant needles behind an enemy and draw them back through the fight.**
 
-Zari is a porcelain seamstress with 175 health. She wears raspberry satin and gold, with a white streak in black hair. One finger rests on her stitched lips. Her current arena model and the golden needle she throws are placeholders. Her internal id is `nagi`.
+Zari is a porcelain seamstress with 175 health. She wears raspberry satin and gold, with a white streak in black hair. One finger rests on her stitched lips. The golden needle she throws is still a placeholder. Her internal id is `nagi`.
 
 ## Kit
 
@@ -45,3 +45,27 @@ The return glint is rose and the outbound recall is gold. A short halo and a bur
 the cast, impact and planting.
 The client and the eight review scenes in `tools/vfx-preview/kits/nagi.js` share the shader in
 `apps/client/src/game/render/vfx/nagi/silk.ts`.
+
+## Look
+
+Model: `assets/characters/nagi.glb`, made in Tripo from the owner's model (`art-source/characters/nagi/tripo/`), rigged
+by `tools/blender/tripo_rig.py` (14 k triangles, collapsed from Tripo's 26 k with the face spared): a capsule round each
+long clawed finger (`fingers`), so the claws stay on the hand; the standing collar given to the chest and the neck
+(`collar`), so it does not turn with her head; the bell skirt partly on the thighs, so a stride swings its front.
+Walk and run from Jana's build (`retarget_clips.py --plant`); every other clip keyed by
+`tools/blender/key_clips.py`. Most clips leave the left forefinger on her lips; the right hand throws:
+
+- **idle**: upright, heels together, the left forefinger on her stitched lips, the right arm down and out past the
+  skirt; a slow breath;
+- **needle** (Needlework): the needle cocked beside the ear and darted overhand at the aim;
+- **unravel** (Unravel, Cross Stitch): the right hand reaches ahead low, pinches the threads and yanks them up past her
+  shoulder as the pins rise;
+- **slip** (Slip Stitch): a quick bow, the right hand stabbing a pin into the floor at the blink;
+- **knot** (Tight Knot): both hands before the chest, a thread pulled taut between the pinched fingers, held for the
+  stance;
+- **seal** (Sealed Lips): the left forefinger draws the thread from her lips and points it at the place, then goes back
+  to her lips;
+- **shuttle** (Shuttle): the gold needle hurled overhand, no wind-up;
+- **embroidery** (Embroidery): the cloth held in the left hand, four stitches with the right over the 1.6 s wind-up, then
+  both hands draw the loop shut overhead as it goes off (fitted past the usual longest clip: `max` in `characters.ts`);
+- **hit**: thrown back, both arms jerked out, the finger off her lips, and gathered again.
