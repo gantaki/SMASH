@@ -1093,7 +1093,8 @@ body:has(.training.wide) .hud.spar .team.foe {
   --ring: #ff7a4d;
 }
 /* The companion's slot is round, the ultimate's is bigger and framed: both read apart from the five plain ones. */
-.slot.pet {
+.slot.pet,
+.slot.pet .agn {
   border-radius: 50%;
 }
 /* First affordable command and every subsequent one. The second press keeps its own timed ring. */
@@ -1486,6 +1487,8 @@ body:has(.training.wide) .hud.spar .team.foe {
   }
 }
 .hint {
+  /* Reserve the row so the buttons never jump when a cancellable cast begins. */
+  min-height: 21px;
   padding: 2px 9px;
   border-radius: 6px;
   background: var(--panel);
@@ -1493,11 +1496,16 @@ body:has(.training.wide) .hud.spar .team.foe {
   font: 500 12px/1.35 Rubik, sans-serif;
   white-space: nowrap;
 }
-.hint .net-ping:not(:empty) {
+.hint:not(:has(.cancel-help:not([hidden]), .net-ping:not(:empty))) {
+  visibility: hidden;
+}
+.hint .net-ping {
+  color: var(--mut);
+}
+.cancel-help:not([hidden]) + .net-ping:not(:empty) {
   margin-left: 8px;
   padding-left: 8px;
   border-left: 1px solid var(--line);
-  color: var(--mut);
 }
 .cancel-help {
   color: var(--gold);

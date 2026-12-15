@@ -718,10 +718,31 @@ test("draw and guard poses follow the clock, landings recover, and the Core can 
       }
       return { calls, frames };
     }
-    return { draw: run("borza", "secondary", 90, true), cancel: run("borza", "secondary", 90, true, true),
+    // Sample actual world rotations above the shoulder, including the seam in both directions.
+    function carry(speed, heading) {
+      const state = sim.createMatch({ mode: "duel", seed: 21, testGround: true,
+        players: ["borza", "grakk"].map(champion => ({ champion, controller: "human" })) });
+      const view = new ChampionView(sim.championOfSlot(state, 0), true, particles);
+      const a = view.animator, bow = view.root.getObjectByName("Crossbow");
+      a.locomote(speed, "idle", heading);
+      a.update(0.4);
+      const q = bow.getWorldQuaternion(bow.quaternion.clone());
+      const last = q.clone();
+      let max = 0;
+      for (let i = 0; i < 100; i++) {
+        a.update(1 / 60);
+        bow.getWorldQuaternion(q);
+        max = Math.max(max, q.angleTo(last));
+        last.copy(q);
+      }
+      return max * 180 / Math.PI;
+    }
+    return { carry: [carry(6.62, 0), carry(6.62, Math.PI), carry(2.09, 0)],
+      draw: run("borza", "secondary", 90, true), cancel: run("borza", "secondary", 90, true, true),
       tap: run("borza", "secondary"), hunter: run("borza", "companion", 0, true), guard: run("latch", "q"),
       flop: run("gulp", "mobility"), pop: run("gulp", "primary"), core: run("ferro", "companion", 0, true) };
   });
+  expect(Math.max(...result.carry)).toBeLessThan(10);
   expect(result.draw.frames[33].clip).toBe("tension");
   expect(result.draw.frames[33].progress).toBeCloseTo(0.47, 1);
   expect(result.draw.frames[60].progress).toBeGreaterThan(0.8);
@@ -991,17 +1012,20 @@ test("the combat HUD distinguishes a payable EX, reserved energy, control and a 
     controlled.ready(25);
     const hidden = root.querySelector(".you .st").hidden;
     controlled.hud.dispose();
+    await import("/src/styles.css");
     const redirect = setup("ferro");
     redirect.me.energy = 25;
     sim.step(redirect.state, [{ ...sim.emptyInput(), press: ["companion"] }, sim.emptyInput()]);
     redirect.ready(0);
     const free = root.querySelector(".pet.again:not(.broke) .cost")?.hidden;
+    const ring = getComputedStyle(root.querySelector(".pet.again .agn")).borderRadius;
+    const hint = getComputedStyle(root.querySelector(".hint")).visibility;
     redirect.hud.dispose();
-    return { low, full, hp, waiting, reserved, spare, stunned, timer, hidden, free, closed };
+    return { low, full, hp, waiting, reserved, spare, stunned, timer, hidden, free, closed, ring, hint };
   });
   expect(result).toEqual({
     low: [false, false], full: [true, true], hp: "70 / 108", waiting: [false, true],
-    reserved: [false, false], spare: [true, false], stunned: [false, false], timer: "0.50", hidden: true, free: true, closed: true,
+    reserved: [false, false], spare: [true, false], stunned: [false, false], timer: "0.50", hidden: true, free: true, closed: true, ring: "50%", hint: "hidden",
   });
 });
 

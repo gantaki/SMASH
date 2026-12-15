@@ -17,15 +17,15 @@ walls, a ground strike comes from below his quills, and a ranged champion who ke
 **Quills in the enemy** (`barbs` in the data, status `quills`). Every hit of his leaves a quill stuck in the enemy, a
 whole spray one: Quill Spray, the Bristle answer, Long Quill, Tumble, Quill Rain, the Hoglet's ball and ring,
 Quillburst. Up to **5**, each hit refreshing them to **4 s**. The next slam or bump he causes drives them all in: per
-quill **+3 dmg and +0.06 s of stun** (five: +15, +0.3 s). On a bump into wood ([ADR 0029](../adr/0029-wood-gives.md))
-that is the only stun: 5 + 15 dmg and 0.3 s. Only his own quills count; his first hit replaces another champion's.
+quill **+2 dmg and +0.06 s of stun** (five: +10, +0.3 s). On a bump into wood ([ADR 0029](../adr/0029-wood-gives.md))
+that is the only stun: 5 + 10 dmg and 0.3 s. Only his own quills count; his first hit replaces another champion's.
 
 ## Kit
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Quill Spray | Fan of 5 quills, 6° apart, 4 dmg each: all five land within about 4 m, three out to the full 7 m | Wind-up 0.3 s (move ×0.6), 32 m/s, 7 m, cd 0.45 s |
-| RMB | Long Quill | Heavy projectile, 20 dmg, that **shoves nobody: it nails** (`OnHit.pin`). With anything solid within 2.5 m behind the target along its flight (a wall, a crate, the Hoglet, the arena wall), the target is driven into it: a slam with **stun 0.8 s** (a bump into wood), its quills driven in. With nothing there, only the damage | Wind-up 0.7 s (move ×0.2), 40 m/s, 11 m, r 0.3 m, cd 5 s |
+| LMB | Quill Spray | Fan of 5 quills, 6° apart, 3 dmg each: all five land within about 4 m, three out to the full 7 m | Wind-up 0.3 s (move ×0.6), 32 m/s, 7 m, cd 0.45 s |
+| RMB | Long Quill | Heavy projectile, 20 dmg, that **shoves nobody: it nails** (`OnHit.pin`). With anything solid within 2.5 m behind the target along its flight (a wall, a crate, the Hoglet, the arena wall), the target is driven into it: a slam with **stun 0.9 s** (a bump into wood), its quills driven in. With nothing there, only the damage | Wind-up 0.7 s (move ×0.2), 40 m/s, 11 m, r 0.3 m, cd 5 s |
 | Space | Tumble | **Spins on the spot 0.2 s**, then rolls, under guard (50% less damage) from the press to the end. First enemy: 12 dmg + knockback 3 m; the roll ends there. Launches the curled Hoglet | 3–10 m in 0.5 s, recovery 0.2 s, cd 8 s (paid at the press) |
 | Q | Bristle | Stance, his back to the cursor, turning at 100°/s. Direct hits into the 150° arc of his back: **−75%**, each answered with a Quill Spray. Ground strikes pass. No attacks; C drops it | Wind-up 0.3 s (move ×0.6), 1.5 s at move ×0.6, an answer at most every 0.3 s, cd 9.5 s |
 | Shift+Q | Barbed Bristle (EX) | The same stance, but a direct hit into his back loses **90%** (a shove and a status land whole); each answer is one Long Quill, which reaches a ranged attacker | 25 energy, an answer at most every 0.6 s; 14 dmg, the same nail (2.5 m) |
@@ -33,8 +33,8 @@ that is the only stun: 5 + 15 dmg and 0.3 s. Only his own quills count; his firs
 | R | Hoglet | 40 HP. Runs to a point and curls up there as **spiked cover**: blocks movement and enemy projectiles; a slam into it deals 10 more (a spiked wall: 15) | Up to 9 m, 5 s, cd 13 s, 25 energy |
 | X | Quillburst | Ring of 16 long quills, 22.5° apart: 28 dmg + knockback 4.5 m, one quill a target. The curled Hoglet fires a ring too | 100 energy, wind-up 1 s standing still, 36 m/s, 10 m |
 
-A slam is the shared rule (stun 0.6 s, 10 dmg; [`MECHANICS.md`](../MECHANICS.md) "Knockback and the slam"); the Long
-Quill's own stun is 1 s.
+A slam is the shared rule (stun 0.7 s, 10 dmg; [`MECHANICS.md`](../MECHANICS.md) "Knockback and the slam"); the Long
+Quill's own stun is 0.9 s before stuck quills. The same target cannot slam again for 0.2 s.
 
 ## How it plays
 
@@ -50,7 +50,7 @@ Decisions behind the numbers:
   toward them, so he turns at 100°/s while it lasts: a Blink behind him or a Side Scuttle through him gets at his
   belly, and so does a second enemy in 2v2.
 - **The answer is the whole Quill Spray**, so not hitting the quills is the counter-play: a Whirlwind into them is
-  answered five times (100 dmg if every quill lands) for about 9 dealt.
+  answered five times (75 dmg if every quill lands) for about 9 dealt.
 - **The stance needs 0.3 s**: it is put up before a trade, not on reflex against a Fire Bolt.
 - **Tumble's spin is not a wind-up.** A wind-up that guards and costs nothing when cancelled would be free damage
   reduction every second; the cooldown is paid at the press. It is a way in, not a way out: 0.2 s on the spot, as
@@ -64,11 +64,11 @@ Decisions behind the numbers:
 
 Combos the kit is built around:
 
-- **Nail and roll**: Long Quill nails an enemy to a wall (stun 0.8 s) → Tumble at once: the spin and the roll take
+- **Nail and roll**: Long Quill nails an enemy to a wall (stun 0.9 s) → Tumble at once: the spin and the roll take
   0.7 s, and he arrives while the stun holds, into an enemy still against the wall (a second slam) → Quill Spray
   point-blank. Needs a wall and both cooldowns; the one to watch in playtests.
 - **Pin cushion**: sprays point-blank (a quill each) → Long Quill with the wall behind them: the nail drives them all
-  in. After a few sprays it hits for 20 + 10 + 15 and nails for 1.1 s.
+  in. After a few sprays it hits for 20 + 10 + 10 at five stacks and nails for 1.2 s.
 - **Rooted**: Quill Rain → the rooted enemy cannot walk out of a Long Quill's line or away from a Hoglet he is about to
   Tumble into, and its quill pays off on the next slam.
 - **A wall of his own**: Hoglet behind the enemy → Long Quill, Tumble or Quillburst into it (slam + 10).

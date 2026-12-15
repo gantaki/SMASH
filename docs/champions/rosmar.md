@@ -63,7 +63,7 @@ that line catches the harpoon first (rule 2) and nobody is dragged through it. R
   on the line.
 - **A step aside** in the half second of flight: the catch is dragged to where he stands when it is hit.
 
-The slam into the Anchor is the default slam (0.6 s stun, 10 dmg; [MECHANICS.md "Knockback and the
+The slam into the Anchor is the default slam (0.7 s stun, 10 dmg; [MECHANICS.md "Knockback and the
 slam"](../MECHANICS.md#knockback-and-the-slam)); it is the one pull in the game that slams. The other reliable slam is
 the EX: Anchor behind him, Keelhaul. Heave-Ho throws into the Anchor as into any wall.
 

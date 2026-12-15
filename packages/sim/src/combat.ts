@@ -931,7 +931,11 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   if (target !== "orb" && target.kind === "companion" && isEffigy(target)) return hitEffigy(ctx, target, onHit, source, ox, oz, opts);
   // A directed blow that shoves breaks through a counter stance (HurtOptions.directed).
   const pierces = !!opts.directed && (!!onHit.knockback || !!opts.pierces);
-  if (!hurt(ctx, target, onHit.damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
+  // Read sleep before damage breaks it. A single hit keeps the usual shield, energy and healing rules.
+  const wakes = onHit.wakeDamage !== undefined && target !== "orb" && target.kind === "champion"
+    && source?.kind === "champion" && target.team !== source.team && statusOf(target, "sleep")?.source === source.id;
+  const damage = wakes ? onHit.wakeDamage! : onHit.damage;
+  if (!hurt(ctx, target, damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
     // The orb is everyone's enemy (docs/ARENAS.md): what shoves a champion shoves it (a tug tugs it); a hook drags it
     // in; a nail drives it into what stands within reach behind it; a burn burns it; a blow that heals its dealer off an

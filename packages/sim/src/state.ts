@@ -181,6 +181,8 @@ interface UnitBase {
   dead: boolean;
   status: Statuses;
   forced: Forced | null;
+  /** First simulation tick when this body can take another hard impact. */
+  nextSlamTick?: number;
   /** Seconds until this unit can take another HazardZone tick (prevents overlapping zone damage stacking). */
   hazardTick: number;
   /** Seconds until this unit can take another firewall tick: a firewall burns on its own clock, beside any zone. */

@@ -781,6 +781,7 @@ describe("rules a description names", () => {
         // stand in for the hit's damage (a duration, a range, another ability's damage).
         if (!exBaseOf(a.id) && "onHit" in a && a.onHit?.damage) {
           expect(a.description, a.id).toContain(`{${a.onHit.damage} damage}`);
+          if (a.onHit.wakeDamage) expect(a.description, a.id).toContain(`{${a.onHit.wakeDamage} damage}`);
         }
       }
     }
@@ -943,8 +944,9 @@ describe("the wall slam is one rule (MECHANICS.md)", () => {
   const setsSlam = (v: unknown): boolean =>
     !!v && typeof v === "object" && ("slamStun" in v || "slamDamage" in v || Object.entries(v).some(([k, x]) => k !== "ex" && setsSlam(x)));
 
-  it("is a 0.6 s stun and 10 damage", () => {
-    expect(rules.slam.stun).toBe(0.6);
+  it("is a 0.7 s stun and 10 damage", () => {
+    expect(rules.slam.stun).toBe(0.7);
+    expect(rules.slam.repeatDelay).toBe(0.2);
     expect(rules.slam.damage).toBe(10);
   });
 

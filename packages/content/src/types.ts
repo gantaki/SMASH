@@ -35,6 +35,8 @@ export const COOLDOWN_SLOTS: readonly AbilitySlot[] = ["secondary", "mobility", 
 /** What happens to a target that gets hit. All fields are optional except damage. */
 export interface OnHit {
   damage: number;
+  /** Total damage in place of the base amount when waking an enemy champion the caster put to sleep. */
+  wakeDamage?: number;
   /** Status effects put on the target (statuses.ts), e.g. `[{ id: "stun", duration: 0.5 }]`. Only if the hit lands. */
   status?: readonly StatusSpec[];
   /**
@@ -2218,7 +2220,7 @@ export interface MatchRules {
    * A shove into something hard (Body "hard": stone, concrete, spikes, a raised wall, a companion lying as
    * cover, the arena wall): a stun and damage. Abilities can add to both (Knockback.slamStun, slamDamage).
    */
-  slam: { stun: number; damage: number };
+  slam: { stun: number; damage: number; repeatDelay: number };
   /**
    * A shove into something soft (Body "soft": wood, crates, barrels): the body stops against it, takes
    * `damage` and `status` (a fading slow), and no stun. One number for every shove: an ability's own slam numbers are

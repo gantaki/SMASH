@@ -447,10 +447,52 @@ The main bundle still triggers the existing size warning at 3.15 MB. All 25 Chro
 passed. After the Borza fix, reran the full unit suite, build and the two browser scenarios for player
 details and cast switches.
 
-## Follow-up after the four passes
+## 5. In-fight presentation and wall impacts
 
-- [ ] **5. Animation and sound review.** Record 1v1 and 3v3 clips at normal speed. Compare wind-ups,
-  interrupted poses, return to movement, overlapping attack sounds and whether enemy warnings survive
-  under voices and music. Prioritize the clips players misread on both speakers and headphones.
-- [ ] **6. Balance.** Use the 4B energy and matchup checks with human players. Separate duels from teams
-  and compare the new details with the replay before adjusting numbers.
+- [x] Remove the permanent key legend from the online and local dock. Keep network latency and
+  contextual cancellation help. Reserve the row height so the slot under the pointer never moves.
+  The second-press timer on R follows its circular outline. Verify with Ferro's free redirect in Chromium.
+- [x] The right upper arm in Borza's retargeted run rolled 129.9° between adjacent keys. At model
+  load, resample the keyed idle grip in stride time for the upper arm, forearm and hand. Keep gait,
+  clavicle motion, draw, aim, recoil and command animation. Sampling the crossbow in world space
+  120 times per stride reduced its largest step from 15.16° to 1.96° running, and from 2.06° to 0.99°
+  walking. A browser regression checks forward and backward motion and the stride seam at 60 Hz.
+- [x] Raise base hard impact stun from 0.6 to 0.7 s and the custom Long Quill pin from 0.8 to 0.9 s.
+  A 12-tick window on the target blocks repeat slams for 0.2 s. Include the Press, Fold Over and
+  impacts against allied or enemy cover. Reject duplicate damage, stun, quill spending and events.
+  Bumps, bounces and direct attack damage still work. Deploy both ends with protocol 17.
+- [ ] **Animation and sound review.** Compare interrupted poses and transitions at normal speed.
+  Check enemy warnings under music and overlapping attacks in human 1v1 and 3v3 sessions.
+
+## 6. Duel balance
+
+- [x] Check 19 kits at 2, 4, 6, 8 and 10 m against a stationary Krom. Compare 171 non-mirror
+  pairings before and after on two arenas with reversed sides. Keep arena splits, rounds, wins and
+  opponent coverage in [Duel results](DUEL_RESULTS.md). No bot decisions or score weights changed.
+- [x] **Hystrix.** A full spray dealt 20 and Bristle could answer with the same spray repeatedly.
+  Each quill now deals 3 instead of 4. A close spray hits for 15, a three-quill hit for 9.
+  Five seconds of LMB at 2 m went from 120 to 90 damage. Driving five stacks adds 10 instead of 15.
+  A fully stacked pin on a plain wall now deals 40 and stuns for 1.2 s. Check spikes and EX in teams.
+- [x] **Phalena.** Mothdust and Swarm deal 9 instead of 8, or 20 total against a champion still
+  asleep from her own Lullaby or Vigil. A fan can only hit that champion once. Keep heal amount and
+  shot cadence. Five seconds of LMB at 2 m went from 56 to 63. Average round time fell from 68.2
+  to 64.2 seconds. Her inability to end fights before sudden death remains an open question.
+- [x] **Borza.** Bolt dealt 14 before her third-hit mark. Reduce that to 12. Keep her planted
+  wind-up, Hound, mark and charged attack. Recheck kiting in the open and approaches around cover.
+- [x] **Gochu and Atrax.** At first, adding reach and lowering the approach cooldown took Gochu
+  from 7 to 11 wins and Atrax from 4 to 5 in 72 duels each. In the last run Gochu had 195 HP,
+  an 11-damage claw at 3 m and a 6 s Side Scuttle. Atrax had 200 HP, an 8-damage Fang at 2.9 m
+  and a 12-damage Dragline every 5 s. Each beat six distinct opponents, up from two.
+- [x] Extend Phalena versus Hystrix to 20 matches per difficulty per version. Phalena went from
+  0/20 to 1/20 on normal and 0/20 to 2/20 on hard. Both settings still strongly favor Hystrix.
+  Check the matchup with humans before increasing the healer’s output again.
+- [ ] Play Pyra and Borza against Atrax, Zari, Grakk, Gochu and Solara. Swap sides and players.
+  Separate losses to missed attacks from failed approaches and unsafe recoveries. Check Phalena
+  against Hystrix on both open floor and near cover. Repeat team checks before raising healing,
+  mobility or area damage. Four matches per pairing cannot establish a human win rate.
+
+Verification for this pass. Type checks, 3,043 tests in 132 files and the production build passed.
+The existing main bundle warning remains at 3.15 MB. All 25 Chromium gameplay scenarios passed
+across runs, including the last five checks of selection, casts, player controls and HUD.
+The duel experiment used 1,784 matches including intermediate passes and the focused series.
+The roster comparison itself uses 684 matched games per version.

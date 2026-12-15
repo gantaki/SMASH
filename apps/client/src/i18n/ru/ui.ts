@@ -84,8 +84,6 @@ export const RU_UI: Readonly<Record<string, string>> = {
 
   // game/Hud.ts
   bot: "бот",
-  "F EX · Tab kit and score · Esc menu · Enter chat": "F — EX · Tab — умения и счёт · Esc — меню · Enter — чат",
-  "F EX · Tab kit and score · Esc pause": "F — EX · Tab — умения и счёт · Esc — пауза",
   "C cancel wind-up": "C — отменить подготовку",
   "HP / heal cap": "Здоровье / предел лечения",
   "You are down: WASD or a drag looks round the arena, the wheel zooms": "Вы выбыли: WASD или перетаскивание — обзор арены, колесо — масштаб",

@@ -13,7 +13,7 @@ legion; she took the Hound. Battlerite's Jumong is the reference for the trap an
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Bolt | A crossbow bolt. Every third hit in a row on one enemy, each within 3 s of the last, the Hound's bites included, marks it `prey` (again) | Wind-up 0.35 s (stands), 34 m/s, 10 m, 14 dmg, cd 0.5 s. Prey 3 s |
+| LMB | Bolt | A crossbow bolt. Every third hit in a row on one enemy, each within 3 s of the last, the Hound's bites included, marks it `prey` (again) | Wind-up 0.35 s (stands), 34 m/s, 10 m, 12 dmg, cd 0.5 s. Prey 3 s |
 | RMB | Windlass | Held to draw: further and harder the longer. The full draw goes through enemies and shoves | Draw 0.3–1.2 s (move ×0.2), 15 dmg at 10 m up to 22 dmg at 15 m; full: through 2, knockback 2.5 m. cd 6 s |
 | Shift+RMB | Barbed Bolt (EX) | A fast barbed bolt in place of the draw, never drawn: the wound bleeds, faster while the enemy walks | 25 energy. Wind-up 0.4 s, 52 m/s, 12 m, 8 dmg + `bleed` 3 s: 4 dmg/s standing, 8 walking (12–24) |
 | Space | Bound | A leap, *Immaterial* in the air but for take-off and landing; caltrops where she took off | Up to 8 m in 0.5 s. Caltrops r 2.5 m, 3 s: 2 dmg + slow 35% every 0.5 s. cd 8 s |
@@ -92,6 +92,10 @@ Her code effects live in `render/vfx/borza/`. The limbs and string close as she 
 ivory diamond through each target, and Barbed Bolt trails two red barbs. The Hound and Borza sprout swept tufts
 during Give Chase. Bound throws a cluster of caltrops that settle inside the slow zone. The cast outlines the trap’s full radius. The trap opens while it
 arms and snaps only when sprung. Run to Ground shows two fangs inside the closing marker and lifts sparks at the burst.
+
+While she walks or runs the right arm, forearm and hand keep her keyed idle grip in stride time.
+The clavicle and torso still follow the gait. The retargeted run had a 130° roll between adjacent arm keys.
+The correction runs once at model load in `render/actionClips.ts` before the reverse strides are generated.
 
 The Windlass draw follows the full 1.20 s charge and stops on cancellation or release. A whistle during
 the draw leaves the charge intact. Tap, full draw and Net Bolt have distinct releases. The Hound has

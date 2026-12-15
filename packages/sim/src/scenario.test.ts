@@ -3448,6 +3448,12 @@ describe("Hystrix", () => {
     expect(hasStatus(s.a, "bristle")).toBe(true);
   };
 
+  it("limits a full spray to 15 damage, including retaliatory quills, and five driven quills to 10 more", () => {
+    expect(spray.fan!.count * quillDamage).toBe(15);
+    expect(bristle.retaliate.fan!.count * bristle.retaliate.projectile.onHit.damage).toBe(15);
+    expect(barbs.maxStacks * barbs.slamDamage).toBe(10);
+  });
+
   it("Quill Spray is a tight fan of five: all of them land up close, three out to its full reach", () => {
     for (const [dist, quills] of [
       [2, 5],

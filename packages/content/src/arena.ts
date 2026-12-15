@@ -91,7 +91,7 @@ export const rules: MatchRules = {
   // Battlerite's death orb: the fallen's energy rounded up to 25s, and 24 health of its 12 + 12 true healing, here 20, as
   // the orb's: what the arena gives is never held back by the heal cap. 0.5 m round empty, 1.1 m with a full bar.
   essence: { step: 25, health: 20, radius: 0.5, radiusPerStep: 0.15 },
-  slam: { stun: 0.6, damage: 10 },
+  slam: { stun: 0.7, damage: 10, repeatDelay: 0.2 },
   bump: BUMP,
   // minShove: the top of `weak` in a description (rich.ts). Every shove a kit has today is 2.5 m or more but Rosmar's
   // Belly Slide (2 m), Cairn's Fault Line (2 m), Lune's Ebb (1 m); what is weak is those, a bumper's kick and the far

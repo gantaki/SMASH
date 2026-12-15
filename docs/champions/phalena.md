@@ -2,7 +2,7 @@
 
 > id `hush` · data [`packages/content/src/champions/hush.ts`](../../packages/content/src/champions/hush.ts),
 > [`companions.ts`](../../packages/content/src/companions.ts) (`lanternMoth`) · tests `packages/sim/src/hush.test.ts`
-> · status: art; no playtest and no bot batch yet · HP 175
+> · status: art, simulated duels, human review pending · HP 175
 
 **Puts to sleep whoever presses, and keeps her ally on their feet.** The roster's healer, with sleep for control. As
 every support ([GAME_DESIGN.md §5](../GAME_DESIGN.md#character-design-guide), "A support heals"), she is an ally of her
@@ -26,8 +26,8 @@ her ally, not a second bar.
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Mothdust | Dust bolt that passes through her ally and the Lantern Moth. On an enemy champion she heals 2. Her ally heals 4 at once (`allyHeal`), every dust; the lantern is fed | Wind-up 0.4 s (move ×0.2), 30 m/s, 11 m, r 0.4. 8 dmg. cd 0.25 s (a shot every 0.65 s: about 12 dmg/s; about 6 health a second to an ally in her line). Lantern: +1/s light, +5 HP |
-| Shift+LMB | Swarm (EX) | Five dusts in a fan, each a Mothdust. An ally heals 6 once, however many dusts pass (one volley). Each dust through the lantern feeds it: a fan through it is a full light at once | 25 energy. Wind-up 0.35 s (move ×0.2), 5 dusts 8° apart, 8 dmg each |
+| LMB | Mothdust | Dust bolt that passes through her ally and the Lantern Moth. On an enemy champion she heals 2. Her ally heals 4 at once (`allyHeal`), every dust; the lantern is fed | Wind-up 0.4 s (move ×0.2), 30 m/s, 11 m, r 0.4. 9 dmg, 20 when waking a champion she put to sleep. cd 0.25 s (a shot every 0.65 s, about 14 dmg/s, about 6 health a second to an ally in her line). Lantern: +1/s light, +5 HP |
+| Shift+LMB | Swarm (EX) | Five dusts in a fan, each a Mothdust. An ally heals 6 once, however many dusts pass (one volley). Each dust through the lantern feeds it: a fan through it is a full light at once | 25 energy. Wind-up 0.35 s (move ×0.2), 5 dusts 8° apart, one hit per target with the same damage as Mothdust |
 | RMB | Moonpollen | Circle at a point that settles into a cloud and hangs 2.5 s (`cloud`). Whoever comes into it, as it settles or while it hangs, gets it once and keeps it when they step out: an ally, her included, 8 health at once and `regen` 8/s for 2 s (24 in all); an enemy, companions too, `blind` 1.5 s (they see 4 m), no damage, so it wakes no sleeper. Over her hanging lantern as it settles, it feeds it as four Mothdust would (`allies.feedsCompanion` 4): the light at its full | Wind-up 0.45 s (move ×0.6), up to 10 m, r 2.5 m, settles 0.2 s after, hangs 2.5 s, cd 5.5 s |
 | Space | Flit | Blink, *Immaterial* as she fades out. A puff of dust where she was and another where she lands (`departure.atArrival`) blind the enemies in them | Wind-up 0.2 s (move ×0.8), recovery 0.15 s, up to 7 m. Each puff r 2.5 m: `blind` 2 s (they see 4 m). cd 7 s |
 | Q | Wingbeat | A wind round her for 1.5 s (`gust`, Battlerite's Gust without turning shots): it goes with her, and enemies inside are blown away from her, faster than they walk. Not a shove: no damage, no slam. Each enemy champion it first catches is weakened; she gets a shield. A hanging Lantern Moth inside is blown on along her aim; crates and the orb are blown off | Wind-up 0.15 s (move ×0.5), r 3 m, 1.5 s, 9 m/s. `weaken` 35% for 2.5 s, once. Self `shield` 25 for 2.5 s. Lantern blown 5 m. cd 9 s |
@@ -69,8 +69,10 @@ her ally, not a second bar.
 - **Vigil against the enemy.** Slowed 40% in a 5 m circle for 2.5 s, an enemy has to walk out or sleep 1.5 s where it
   ends, and a sleeper then waits for her ally's shove into a wall. Stopped early, it puts nobody to
   sleep: the enemy's answer is the stun, the silence or the shove, or simply walking out in time.
-- **Low damage, on purpose.** About 12 dmg/s and no shove: her kills are made by her ally, or by her ally's slam after
-  a sleep. In a duel her pressure is the lantern: an enemy who leaves it alive fights against 40 health more.
+- **Wake a target in a duel.** A Mothdust or Swarm hit on a champion sleeping from her own Lullaby or
+  Vigil deals 20 damage instead of 9. The hit wakes them and heals her once for 2. Another player's
+  sleep gives her no bonus. A prior hit from an ally costs her the opening. She can hold the shot
+  until just before they wake, allowing for wind-up and travel time.
 
 How she is beaten: kill the lantern (40 HP, and its killer gets 20 energy); walk out of the filling circle; keep out of her pollen, or walk in knowing you are blind for 1.5 s; bait Wingbeat and wait out its 1.5 s, then dive; shoot through it; stun, silence or shove her out of Vigil, or walk out of it before it ends; pin her against a wall; out-damage the heal cap.
 

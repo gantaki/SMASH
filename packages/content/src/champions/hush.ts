@@ -11,8 +11,8 @@ const ASH = "#b9b6ae";
  * her dust passes through friends and through her Lantern Moth, so one shot can poke the enemy, heal the ally and feed
  * the lantern at once, and where she stands decides which; her pollen is the heal she has to land, on her ally or under
  * her own feet. Every heal of hers is held back by the heal cap (rules.healCap): she buys time, not a second health
- * bar. Weak to whoever kills the lantern, baits her one shove, or pins her against a wall: she is light, and her damage
- * is the lowest in the roster.
+ * bar. Weak to whoever kills the lantern, baits her one shove, or pins her against a wall: she is light, and her strongest shot
+ * needs her own sleep to land first.
  *
  * Her Eyespots (a fear shot on E) waits on the shelf, in packages/sim/src/testKinds.ts.
  */
@@ -33,10 +33,9 @@ export const hush: Champion = {
         kind: "projectile",
         id: "hush.mothdust",
         name: "Mothdust",
-        description: "A dust bolt ({11 m}): {8 damage}, and she heals {2 health}. It passes through her ally, who heals {4 health}, and through the *Lantern Moth*, which it feeds.",
+        description: "Bolt ({11 m}): {9 damage}, or {20 damage} waking a foe she put to [sleep]. Heals her for {2 health}. Passes through allies ({4 health}) and feeds the *Lantern Moth*.",
         icon: "mothdust",
-        // A shot every 0.65 s: about 12 damage a second (a support has to be able to duel, as Battlerite's did, but she
-        // was too strong a support at 0.55 s).
+        // Keep the healing cadence. A well-timed shot after Lullaby or Vigil is her heavy hit.
         cooldown: 0.25,
         castTime: 0.4,
         castMoveMultiplier: 0.2,
@@ -45,7 +44,7 @@ export const hush: Champion = {
         // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
         radius: 0.4,
         // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
-        onHit: { damage: 8, healsCaster: 2 },
+        onHit: { damage: 9, wakeDamage: 20, healsCaster: 2 },
         // A heal at once, every dust that passes (a regen did not add up: a stream of dust was 4 a second, no more).
         allyHeal: 4,
         throughCompanion: { kind: "feed" },
@@ -61,7 +60,7 @@ export const hush: Champion = {
         description: "As *Mothdust*, but {5} dusts at once, {8°} apart. An ally they pass heals {6 health}, once; each dust through the *Lantern Moth* feeds it.",
         castTime: 0.35,
         castMoveMultiplier: 0.2,
-        // A shotgun: what lands is the damage. One heal an ally, however many dusts pass it (one volley).
+        // One hit or heal per target, even at point-blank range.
         fan: { count: 5, spreadDeg: 8, onePerTarget: true },
         allyHeal: 6,
       },

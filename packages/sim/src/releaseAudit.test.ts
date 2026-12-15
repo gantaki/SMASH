@@ -108,3 +108,30 @@ it.each(empowered)("checks empowered timing, damage and control for $ability.id"
     expect(events).toContainEqual(expect.objectContaining({ t: "status", unit: foe.id, status: effect.id, duration: effect.duration }));
   }
 });
+
+describe("duel ranges and recovery", () => {
+  it.each([
+    ["gochu", 3, 11, "mobility", 6],
+    ["latch", 2.9, 8, "secondary", 5],
+  ] as const)("%s can connect at the new edge and regains its approach on time", (id, reach, damage, slot, cooldown) => {
+    for (const margin of [-0.05, 0.05]) {
+      const { advance, foe } = lane(id, reach + 0.7 + margin);
+      advance(["primary"]);
+      for (let i = 0; i < 24; i++) advance();
+      expect(foe.maxHp - foe.hp).toBe(margin < 0 ? damage : 0);
+    }
+    const { advance, u } = lane(id, 5);
+    advance([slot]);
+    for (let i = 0; i < 45 && !u.cooldowns[slot]; i++) advance();
+    expect(Math.abs(u.cooldowns[slot] - cooldown)).toBeLessThanOrEqual(TICK_DT + 1e-8);
+    for (let i = 0; i <= cooldown / TICK_DT; i++) advance();
+    expect(u.cooldowns[slot]).toBe(0);
+  });
+
+  it("Borza's opening bolt hits for 12 before the streak bonus", () => {
+    const { advance, foe } = lane("borza", 6);
+    advance(["primary"]);
+    for (let i = 0; i < 45; i++) advance();
+    expect(foe.maxHp - foe.hp).toBe(12);
+  });
+});

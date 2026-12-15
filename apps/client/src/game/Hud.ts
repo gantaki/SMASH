@@ -90,7 +90,6 @@ export class Hud {
   /** The card over a slot the pointer rests on, and the sheet of the whole kit shown while Tab is held. */
   private readonly tip: HTMLElement;
   private readonly cancelHelp: HTMLElement;
-  private readonly keysHelp: HTMLElement;
   private readonly sheet: HTMLElement;
   private tipSlot: AbilitySlot | null = null;
   /** A team fight (more than one champion a side): the round card names the MVP; in a duel, how close it was. */
@@ -177,7 +176,6 @@ export class Hud {
           ${icon}<i class="cdv"></i><i class="agn"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${keyLabel(s)}</kbd></div>`;
       })
       .join("");
-    const hint = esc(online ? t("F EX · Tab kit and score · Esc menu · Enter chat") : t("F EX · Tab kit and score · Esc pause"));
     root.innerHTML = `
       <div class="hurt"></div>
       <div class="top">
@@ -195,13 +193,12 @@ export class Hud {
       <div class="round-end"><div class="re-title"></div><div class="re-card" hidden></div></div>
       <div class="dock">
         <div class="slots">${slotHtml}</div>
-        <div class="hint"><span class="keys-help">${hint}</span><span class="cancel-help" hidden>${esc(t("C cancel wind-up"))}</span>${online ? ' <span class="net-ping"></span>' : ""}</div>
+        <div class="hint"><span class="cancel-help" hidden>${esc(t("C cancel wind-up"))}</span>${online ? ' <span class="net-ping"></span>' : ""}</div>
       </div>
       <div class="tip" hidden></div>
       <div class="kit-sheet" hidden><h4><span>${esc(champ.name)}</span><span>${esc(t("HP / heal cap"))}</span><span>${esc(t("{{ex}}: EX versions", { ex: EX_KEY_LABEL }))}</span></h4>${kit.map((s) => kitRowHtml(champ.abilities[s]!, keyLabel(s), iconOf(s), worksWithNames(champ, s))).join("")}</div>`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     this.tip = this.q(".tip");
-    this.keysHelp = this.q(".keys-help");
     this.cancelHelp = this.q(".cancel-help");
     this.sheet = this.q(".kit-sheet");
     for (const el of root.querySelectorAll<HTMLElement>(".frame")) {
@@ -342,10 +339,7 @@ export class Hud {
     // Avoid flashing help on every basic attack. Only label deliberate, cancellable wind-ups.
     const casting = !!me.cast && me.cast.slot !== "primary" && (me.cast.total >= 0.45 || !!me.cast.charge)
       && !me.dead && me.cancelLock <= 0 && this.sheet.hidden;
-    if (casting !== this.keysHelp.hidden) {
-      this.keysHelp.hidden = casting;
-      this.cancelHelp.hidden = !casting;
-    }
+    if (this.cancelHelp.hidden === casting) this.cancelHelp.hidden = !casting;
     // The floor shows what the hovered button covers: the one a press would start (its EX version while the modifier
     // is held, a full mouth's spit).
     const pressed = this.hovered ? kitAbility(me, this.hovered, exHeld) : undefined;

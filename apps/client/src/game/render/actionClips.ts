@@ -280,6 +280,20 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
     cut("prowl", "frenzy", [[0, 0.23], [0.5, 0.29], [1, 0.23]], ["idle", [[0, 0], [1, 1]]]);
   }
   if (id === "borza") {
+    // The retargeted right arm rolls by 130° between two run keys. Carry the hand-keyed
+    // shoulder grip through each stride instead. Keep the animated clavicle, torso and feet.
+    const idle = clips.find(c => c.name === "idle");
+    if (idle) for (const name of ["walk", "run"]) {
+      const i = result.findIndex(c => c.name === name);
+      if (i < 0) continue;
+      const stride = result[i]!.clone();
+      stride.tracks = stride.tracks.map(track => {
+        if (!/^Right(Arm|ForeArm|Hand)\.quaternion$/.test(track.name)) return track;
+        const grip = idle.tracks.find(t => t.name === track.name);
+        return grip?.clone().scale(stride.duration / idle.duration) ?? track;
+      });
+      result[i] = stride;
+    }
     // Set the aim in the minimum wind-up. The remaining motion is the slow pull.
     cut("tension", "draw", [[0, 0], [0.25, 0.49], [0.54, 0.65], [0.81, 0.85], [1, 1]]);
     cut("kick", "loose", [[0, 0], [0.12, 0.18], [0.32, 0.3], [0.61, 0.54], [1, 1]]);

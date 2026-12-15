@@ -34,7 +34,7 @@ Overwind lasts longer the more rounds it is fed; the Kickback gives all six back
 | R | Ticker | 30 HP. A mine, **thrown**; **lies 0.5 s** in plain sight, then runs 3 s at 6.5 m/s at an enemy champion within 3 m. **Blows up on touch or at the end**: r 2.2 m, 16 dmg + knockback 3 m, enemies only. Killed first, it does not | Up to 9 m, cd 10 s, 25 energy |
 | X | Drumfire | **4 slugs 0.35 s apart**, each aimed anew. Three: 14 dmg + fading slow 50% over 1 s; **the last: 20 dmg + knockback 4 m**. Standing still; a stun or a shove cuts it short | 100 energy, wind-up 0.4 s, 34 m/s, 14 m, r 0.5 m |
 
-A slam is the shared rule (stun 0.6 s, 10 dmg; [`MECHANICS.md`](../MECHANICS.md) "Knockback and the slam").
+A slam is the shared rule (stun 0.7 s, 10 dmg; [`MECHANICS.md`](../MECHANICS.md) "Knockback and the slam").
 
 ## How it plays
 
@@ -83,7 +83,7 @@ root keeps her from recoiling, a silence from overwinding.
 
 ## Open
 
-- **Wall, then rifle**: the slam's 0.6 s stun is shorter than the Longshot's 0.9 s wind-up. Does the combo still work?
+- **Wall, then rifle**: the slam's 0.7 s stun is shorter than the Longshot's 0.9 s wind-up. Does the combo still work?
 - Do people read the pips? Is 3 dmg on the first round too little to fire, 8 on the last too much to give up?
 - Is the Overwind (a cleanse and a sprint, cd 8.9 s) the strongest Q in the roster, or is the drum a real price?
 - Do an 8.5 m revolver, bullets that do not slow and a 1.2 s reload make her reachable enough for melee kits?

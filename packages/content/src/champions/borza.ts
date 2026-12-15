@@ -34,16 +34,16 @@ export const borza: Champion = {
       id: "borza.bolt",
       vfx: { code: "borza_bolt" },
       name: "Bolt",
-      description: "After a {0.35 s} wind-up, a bolt ({10 m}): {14 damage}. Every third hit in a row on one enemy, each within {3 s} of the last, *Hound* bites too: [prey] for {3 s}.",
+      description: "After a {0.35 s} wind-up, a bolt ({10 m}): {12 damage}. Every third hit in a row on one enemy, each within {3 s} of the last, *Hound* bites too: [prey] for {3 s}.",
       icon: "crossbolt",
       cooldown: 0.5,
-      // A crossbow: slower to loose than a bow, and heavier; at 14 damage she stands to shoot (content.test.ts).
+      // Keep the planted shot. Landing the streak and timing the hound still amplify follow-ups.
       castTime: 0.35,
       castMoveMultiplier: 0,
       speed: 34,
       range: 10,
       radius: 0.36,
-      onHit: { damage: 14 },
+      onHit: { damage: 12 },
       // Every third in a row on the same enemy, each within 3 s of the one before, marks it (again): kept up, the run
       // keeps the mark on (her own bolts and the Hound's bites count; anybody else, or a longer gap, starts it again).
       streak: { hits: 3, within: 3, status: [PREY] },

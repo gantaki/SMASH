@@ -108,6 +108,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `cutsCooldown` | Off an enemy champion, the dealer waits less for one of its buttons; `byCompanion`: more within `radius` of its own companion. | Cleave |
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
 | `healsCaster` | Off an enemy champion or the orb, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
+| `wakeDamage` | Replaces base damage on a champion still asleep from the caster's own ability. Resolve one hit before waking them. | Phalena’s Mothdust and Swarm |
 | `barbs`, `light` | Stacks of `quills` or `light` on the target (`light.stacks` of them at once, before the hit's shove). | Hystrix's hits, Moonshard, Undertow (three) |
 | `pin` | A nail in place of a shove: with something solid within `reach` behind the target along the blow, it is driven into it, a strong impact whatever the distance (a slam with `stun`, a bump into wood); with nothing there, only the damage. The orb with something solid within `reach` behind it is driven at it as a shove sends it (it has no stun). | Long Quill |
 | `feedsDoom`, `fillsDoom`, `snuffsDoom` | Feed the same champion's doom, fill it at once, or set it off now. | Drip, Wax Seal, Melt's rise |
@@ -342,7 +343,7 @@ weak shove is only stopped ([ADR 0029](adr/0029-wood-gives.md), [ADR 0041](adr/0
 
 | A strong shove into… | Result |
 |---|---|
-| Something hard: stone, concrete, a hedge's planter, a raised wall, a stake, a furrow, the arena wall | **Slam**: 0.6 s stun + 10 damage (`rules.slam`), unless the shove names its own (`slamStun`, `slamDamage`; a charge's `carry`) |
+| Something hard: stone, concrete, a hedge's planter, a raised wall, a stake, a furrow, the arena wall | **Slam**: 0.7 s stun + 10 damage (`rules.slam`), unless the shove names its own (`slamStun`, `slamDamage`; a charge's `carry`) |
 | A spiked wall | A slam, +15 damage (`rules.spikes`) |
 | A companion lying as cover (Boulder, Kimchi Jar, Hoglet, Anchor) or an effigy | A slam: all are hard. The Hoglet is spiked, less than a wall: +10 (its own `spikeDamage`) |
 | Something soft: a wood barrier, a crate | **Bump**: no stun, a fading 60% slow over 0.6 s + 5 damage (`rules.bump`). A crate flies on |
@@ -351,6 +352,11 @@ weak shove is only stopped ([ADR 0029](adr/0029-wood-gives.md), [ADR 0041](adr/0
 | An erupting rift ([ARENAS.md "Arenas"](ARENAS.md#arenas)) | 8 damage every 0.3 s while they stand on it; a slam into the pillar behind holds them there |
 | Outside the sudden-death zone ([ARENAS.md "Sudden death"](ARENAS.md#sudden-death)) | 5 damage every 0.5 s until they walk back; past the void, 25 |
 | A delayed area, theirs or yours | They take the blast they were dodging |
+
+For 0.2 s after a slam the same body cannot trigger another slam, even from a different attacker
+or hard surface. A second throw still stops there. It produces no extra stun, impact damage, quill
+consumption or slam event. Direct ability damage, bumps and bounces keep their usual rules.
+The first eligible tick is 12 ticks after contact at 60 Hz. Fold Over and the Press share this window.
 
 Slam or bump, what the body hits takes 20 damage if it can break, and a crate is sent off the way the body was going,
 credited to the shover (`rules.impact`). Hystrix's quills are driven in by either.
