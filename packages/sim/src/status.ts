@@ -2,13 +2,14 @@
 // What each status *is* (category, stacking, what it blocks) is data in packages/content/src/statuses.ts.
 // Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
 
-import { STATUSES, STATUS_IDS, getChampion, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
+import { STATUSES, STATUS_IDS, getChampion, hound, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
 import { breakVeil, burstDoom, cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
+import { blocker, resolveSolid } from "./geometry.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { angleDiff } from "./math.ts";
 import { mouthBlocks } from "./mouth.ts";
-import { abilityOf, companionOf, creditOf, isDouble, isEffigy, kitAbility, onField, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, companionOf, creditOf, isDouble, isEffigy, kitAbility, offGround, onField, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
 
 /** Meters a second under which a champion counts as standing (a numerical tolerance: drift after a stop). */
 const WALK_EPS = 0.3;
@@ -389,6 +390,15 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   }
   // What a spec adds for its one status (a doom that heals, a jinx's price) is kept with the status it put on.
   const on = u.status[id];
+  if (on && id === "maul") {
+    // Emerge beside the quarry, clear of cover. A new ultimate starts a fresh pursuit.
+    const from = opts.source;
+    const side = from ? Math.atan2(u.z - from.z, from.x - u.x) : u.face;
+    const offset = u.radius + hound.radius;
+    const at = resolveSolid(ctx.state, u.x + Math.sin(side) * offset, u.z + Math.cos(side) * offset, hound.radius);
+    on.hound = { ...at, bites: 0 };
+    on.tick = def.tickInterval!;
+  }
   if (on && spec.drain) on.drain = spec.drain;
   if (on && spec.fizzle) on.fizzle = spec.fizzle;
   if (on && spec.snap) on.snap = spec.snap;
@@ -669,6 +679,26 @@ function walking(u: Unit): boolean {
   return Math.hypot(u.mvx, u.mvz) > WALK_EPS;
 }
 
+/** A ground pursuit. Distance lost to a blink or a corner must be made up on foot. */
+function chaseQuarry(ctx: Ctx, u: Unit, dog: NonNullable<StatusState["hound"]>): void {
+  if (!onField(u) || hound.attack.kind !== "melee") return;
+  const dx = u.x - dog.x;
+  const dz = u.z - dog.z;
+  const d = Math.hypot(dx, dz);
+  const gap = d - u.radius - hound.radius / 2;
+  if (gap <= 0) return;
+  const step = Math.min(gap, hound.attack.chaseSpeed * ctx.state.tuning.moveSpeed * ctx.dt) / d;
+  const at = resolveSolid(ctx.state, dog.x + dx * step, dog.z + dz * step, hound.radius);
+  dog.x = at.x;
+  dog.z = at.z;
+}
+
+function canBite(ctx: Ctx, u: Unit, dog: StatusState["hound"]): boolean {
+  return !!dog && onField(u) && !offGround(u) && !isImmaterial(u)
+    && Math.hypot(dog.x - u.x, dog.z - u.z) <= hound.radius + u.radius + rules.companion.bitePad
+    && !blocker(ctx.state, dog, u, 0, true);
+}
+
 /** The statuses that act on a clock (`periodic`: burn, regen) act and run down. Only for a living unit while the round is fought. */
 export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
   if (ctx.state.phase !== "fight") return;
@@ -677,6 +707,7 @@ export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
     const interval = STATUSES[id].tickInterval!;
     if (!s || u.dead) continue;
     s.time = dec(s.time, ctx.dt);
+    if (s.hound) chaseQuarry(ctx, u, s.hound);
     // A bleed (StatusDef.walking) ticks faster while its champion walks.
     const pace = STATUSES[id].walking;
     const accelerated = pace && walking(u);
@@ -689,7 +720,9 @@ export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
         // The hound's bites are the damage of Run to Ground itself. Shared burns and bleeds can
         // be refreshed by unrelated abilities, so they do not inherit the last ultimate's credit.
         const metric = id === "maul" && source?.kind === "champion" ? abilityOf(source, "ultimate")?.id : undefined;
-        const landed = hurt(ctx, u, s.amount * interval, source, { dot: true, metric });
+        // Missing a bite spends that beat. Catching up never pays out missed damage.
+        const landed = (id !== "maul" || canBite(ctx, u, s.hound)) && hurt(ctx, u, s.amount * interval, source, { dot: true, metric });
+        if (landed && s.hound) s.hound.bites++;
         if (landed && id === "bleed" && accelerated) ctx.events.push({ t: "bleedStep", unit: u.id });
       } else if (STATUSES[id].periodic === "heal") heal(ctx, u, s.amount * interval, source, s.slot);
     }

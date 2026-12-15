@@ -1,6 +1,6 @@
 # Duel results
 
-Normal bots on Stone Arena and Forge. Each of the 171 distinct pairings played once on each side on both arenas, for 684 matches per version. Each champion played 72 matches, 36 on each arena. No mirrors or unfinished matches. The baseline is `0cd7bfd8`.
+Normal bots on Stone Arena and Forge. Each of the 171 distinct pairings played once on each side on both arenas, for 684 matches per version. Each champion played 72 matches, 36 on each arena. No mirrors or unfinished matches. The baseline is `0cd7bfd8`. The comparison ends at `e75e7cd9`, before the next changes to Pyra and Borza.
 
 The same arenas, seeds and starting sides were used for every comparison. For roster indices i < j in `playableChampions`, the Stone Arena seed was 1000 + 131i + 17j. Forge added 15838. Both sides used the same seed. Reproduce with `runBotMatch` in `packages/sim/src/headless.ts`. The second and third passes replayed all 204 and 140 matches affected by their kit changes. The current results use the latest run for each pair. Earlier results were retained only where neither kit changed. The first pass changed wall slams, Hystrix and Phalena. The second changed Borza, Gochu and Atrax. The third changed Gochu and Atrax again.
 
@@ -29,6 +29,27 @@ Each cell with an arrow shows the baseline and the current result. Arena columns
 | Grakk | 15 → 15 | 7 → 5 | 8 → 10 | 5 → 7 | 30% → 29% | 26.1 → 25.4 | 25% → 22% |
 | Zari | 12 → 11 | 7 → 6 | 5 → 5 | 9 → 7 | 29% → 26% | 35.3 → 35.4 | 60% → 58% |
 | Atrax | 4 → 8 | 3 → 2 | 1 → 6 | 2 → 6 | 11% → 23% | 24.9 → 24.2 | 19% → 17% |
+
+## Pyra's damage before the follow-up
+
+Replaying Pyra's 72 matches at `e75e7cd9` reproduced all winners and round scores. The table sums
+damage events credited to Pyra against opposing champions after mitigation. It excludes damage
+absorbed by shields, damage to pets and damage to objects. Killing blows include overkill.
+A burn can come from several sources and a bolt can extend it. Count each tick once under Burn.
+
+| Source | Damage share |
+|---|---:|
+| Fire Bolt, direct | 46.94% |
+| Fireball, direct including shards | 20.07% |
+| Burn, all sources | 17.65% |
+| Wisp, direct | 6.08% |
+| Meteor | 4.04% |
+| Other direct damage | 2.94% |
+| Slams | 2.28% |
+
+Meteor has the largest single hit at 45. The bots rely on repeated bolts and rarely split a
+Fireball. These shares describe those matches. A player who sets up a Wisp near a target can
+land multiple shards and change the mix.
 
 ## Focused check of Phalena against Hystrix
 

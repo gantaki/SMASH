@@ -49,10 +49,11 @@ tables and limitations. The original and final results each cover 684 matches, w
 - Hystrix went from 68 wins to 45. Phalena went from 33 to 44, but 95% of her rounds still reach
   sudden death. Her wins alone hide how little pressure she can exert early.
 - Pyra won 31/36 on each arena. Borza won 28/36 and 32/36. Each beat every opponent at least once.
-  Compare approach routes and punish windows against human ranged players before cutting damage again.
-- Atrax won 2/36 on Stone Arena and 6/36 on Forge. Zari won 6/36 and 5/36. Look at whether a player
-  can reliably convert a landing or needle placement into a second hit. The bots' choice of when to
-  leave a perch, turn a corner or recall pins may explain part of the gap.
+  These results predate the changes to Pyra's shots and Borza's hounds. Check approach routes and
+  punish windows with human players before cutting damage again.
+- Atrax won 2/36 on Stone Arena and 6/36 on Forge. A bot that stays to trade basic attacks misses
+  his intended pattern. Check a fast approach, one or two hits and an escape. Leave Atrax and Grakk
+  alone pending human playtests. Zari's kit is still in development.
 
 ## Open questions
 

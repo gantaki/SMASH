@@ -3,7 +3,7 @@
 // on the enemy's next button, a circle that must not be crossed, and an effigy through which her side strikes its victim.
 import { describe, expect, it } from "vitest";
 import { secondPressOf } from "./secondPress.ts";
-import { rules, votive, wick, type AbilitySlot, type OnHit } from "@smash/content";
+import { pyra, rules, votive, wick, type AbilitySlot, type OnHit } from "@smash/content";
 import {
   TICK_DT,
   championOfTeam,
@@ -1095,6 +1095,9 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     expect({ x: doll.x, z: doll.z }).toEqual(at);
   });
 
+  const bolt = pyra.abilities.primary;
+  if (bolt?.kind !== "projectile") throw new Error("expected Fire Bolt");
+
   it("her ally's hits go through it as well", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
@@ -1103,7 +1106,7 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     const doll = raise(s);
     s.press(2, "primary", doll.x, doll.z);
     const ev = s.run(1);
-    expect(damageTo(ev, s.b)).toBeCloseTo(11 * effigy.share);
+    expect(damageTo(ev, s.b)).toBeCloseTo(bolt.onHit.damage * effigy.share);
     expect(doll.hp).toBe(effigy.hp);
   });
 
@@ -1115,14 +1118,14 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     const hp = { a: s.a.hp, b: s.b.hp };
     s.press(1, "primary", doll.x, doll.z);
     let ev = s.run(1);
-    expect(doll.hp).toBeCloseTo(effigy.hp - 11);
-    expect(damageTo(ev, doll)).toBeCloseTo(11);
+    expect(doll.hp).toBeCloseTo(effigy.hp - bolt.onHit.damage);
+    expect(damageTo(ev, doll)).toBeCloseTo(bolt.onHit.damage);
     // A shove or a stun of theirs does nothing to wax: only the damage counts.
     const ctx = ctxOf(s.state);
     applyOnHit(ctx, doll, { damage: 5, knockback: { distance: 4, duration: 0.2 }, status: [{ id: "stun", duration: 1 }] }, s.b, doll.x + 1, doll.z);
     expect(doll.forced).toBeNull();
     expect(doll.status).toEqual({});
-    expect(doll.hp).toBeCloseTo(effigy.hp - 16);
+    expect(doll.hp).toBeCloseTo(effigy.hp - bolt.onHit.damage - 5);
     hurt(ctx, doll, 50, s.b);
     expect(doll.dead).toBe(true);
     expect(of(ctx.events, "effigy").map((e) => e.phase)).toEqual(["break"]);

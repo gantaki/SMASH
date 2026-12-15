@@ -111,7 +111,7 @@ export const rules: MatchRules = {
     pullCasterDuration: 0.24,
     hookCrateStop: 0.4,
   },
-  companion: { respawn: 15, killEnergy: 20, arriveDistance: 0.5, pounceTouchPad: 0.4, bitePad: 0.35, engageSpeedFactor: 1.1, championPriority: 3 },
+  companion: { respawn: 15, killEnergy: 20, arriveDistance: 0.5, pounceTouchPad: 0.4, bitePad: 0.35, championPriority: 3 },
   // 19 m: the arena across from a spawn is out of sight until someone walks toward it, and a long shot from the
   // dark is seen coming (projectiles are never hidden) but not who made it.
   vision: { range: 19, revealTime: 1, raisedWallsBlock: true },

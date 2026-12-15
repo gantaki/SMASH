@@ -1480,7 +1480,7 @@ export type CompanionAttack =
   | { kind: "none" }
   | { kind: "ranged"; projectile: ProjectileSpec }
   /** Bites the target it is engaged with. It gives up further than `leash` from its owner. */
-  | { kind: "melee"; interval: number; damage: number; leash: number };
+  | { kind: "melee"; interval: number; damage: number; leash: number; chaseSpeed: number };
 
 /** A companion is not on the field until it is commanded: it appears beside its owner, does this, and leaves. */
 export type CompanionCommand =
@@ -2275,8 +2275,6 @@ export interface MatchRules {
     /** Extra reach when a pouncing companion touches an enemy, and when it bites. */
     pounceTouchPad: number;
     bitePad: number;
-    /** Move speed factor while chasing its target. */
-    engageSpeedFactor: number;
     /** Enemy champions are preferred over companions by this many meters when picking a target. */
     championPriority: number;
   };

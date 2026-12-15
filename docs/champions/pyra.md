@@ -13,8 +13,8 @@ stun is the Meteor's. Low health; she punishes bad positioning.
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Fire Bolt | A bolt. On a foe that burns, the burn runs 1 s longer, never past the length it was put on for. On a foe that does not burn it lights nothing | Wind-up 0.35 s (move ×0.1), 30 m/s, 11 m, hitbox 0.44 m, 11 dmg, cd 0.4 s |
-| RMB | Fireball | A heavy ball that burns. Through the Wisp it splits into 3 | Wind-up 0.75 s (move ×0.25), 38 m/s, 13 m, 20 dmg + burn 4/s for 3 s, cd 5 s. Shards: 9 m, 12 dmg + burn 3/s for 2 s |
+| LMB | Fire Bolt | A bolt. On a foe that burns, the burn runs 1 s longer, never past the length it was put on for. On a foe that does not burn it lights nothing | Wind-up 0.35 s (move ×0.1), 30 m/s, 11 m, hitbox 0.44 m, 10 dmg, cd 0.4 s |
+| RMB | Fireball | A heavy ball that burns. Through the Wisp it splits into 3 | Wind-up 0.75 s (move ×0.25), 38 m/s, 13 m, 18 dmg + burn 4/s for 3 s, cd 5 s. Shards: 9 m, 12 dmg + burn 3/s for 2 s |
 | Space | Blink | Teleport to the cursor. The arrival spot is drawn during the wind-up, which can be interrupted. *Immaterial* as she fades out | Wind-up 0.2 s (move ×0.8), up to 8 m, cd 7 s |
 | Shift+Space | Flash Fire (EX) | Blink, and a blast where she lands; its reach is drawn during the wind-up. Flings crates | 25 energy. Within 2.5 m: 6 dmg + knockback 3 m away from her |
 | Q | Flame Shield | Instant nova: a short shove and a shield. Pushes crates | Within 3.4 m: 6 dmg + knockback 3 m. Shield 25 for 2.5 s. cd 9.5 s |
@@ -34,7 +34,9 @@ What crossing her own Firewall does (only her shots and her own Wisp; an ally's 
 ## How it plays
 
 - **The Wisp is her lens, the wall her forge.** A Fireball sent through the Wisp splits into three; a shot sent through
-  the wall is kindled. Both ask for a geometry: the Wisp or the wall has to stand between her and the target.
+  the wall is kindled. Place the Wisp close to the target. Three shards on one enemy deal 36 on
+  impact and a single burn for 6 more, or 8 through Firewall. At range the fan spreads out and a
+  single shard with its burn deals 18, or 20 through Firewall. An unsplit ball deals 30 or 36.
 - **The Fire Bolt keeps burns alight** (as Battlerite's Ashka keeps Ignite going): what the Fireball, the Firewall and
   the Wisp light, her bolts keep burning between Fireballs.
 - **The Firewall's gain is small on purpose.** Burns do not add up: `burn` stacks as *most*, so one burn runs, the one

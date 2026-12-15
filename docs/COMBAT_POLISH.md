@@ -496,3 +496,34 @@ The existing main bundle warning remains at 3.15 MB. All 25 Chromium gameplay sc
 across runs, including the last five checks of selection, casts, player controls and HUD.
 The duel experiment used 1,784 matches including intermediate passes and the focused series.
 The roster comparison itself uses 684 matched games per version.
+
+### Duel follow-up — Pyra and Borza
+
+- [x] Replay the 72 Pyra fixtures from the [roster comparison](DUEL_RESULTS.md) at `e75e7cd9`.
+  Fire Bolt accounted for 46.94% of damage to champions, Fireball impacts including shards for
+  20.07% and all burns together for 17.65%. Bolts extend burns, so keep the two numbers separate.
+- [x] Cut Fire Bolt from 11 to 10 and Fireball impact from 20 to 18. Keep Firewall, burn duration,
+  the Wisp split and Meteor. Against a stationary target, five seconds of bolts went from 66 to 60
+  at 2, 4, 6, 8 and 10 m. One Fireball with all six burn ticks went from 32 to 30, or 38 to 36
+  through Firewall. With sparks disabled and Grakk 2–3 m behind the Wisp, three shards dealt
+  42 including burn, or 44 through Firewall. At 4–5 m only one landed for 18 or 20. Keep this reward
+  for close placement. These are scripted comparisons, independent of which skills a bot chooses.
+- [x] Reduce the R hound's pounce from 6–16 to 4–14 and ordinary bites from 5 to 4.
+  Command speed drops from 11 to 10 m/s and pursuit from 7.15 to 6.15 m/s. Using a separate
+  melee chase speed keeps the reduction at exactly 1 m/s even with the previous 1.1 multiplier removed.
+- [x] Replace Run to Ground's attached damage with a three-second chase per enemy. Keep the initial
+  fear and mark. A bite deals 4 before the mark, every half second in reach. On an open straight
+  lane, Pyra took 27 if she stopped after fear, 13.8 if she kept running. A short blink bought
+  time before the hound caught up. A concrete wall prevented both movement and bites across it.
+  Protocol 18 carries each pursuer's position and landed bites. Two simultaneous hunts stayed
+  identical tick by tick after restoring the match from a JSON snapshot.
+- [ ] Test whether players can read the pursuit and choose between fleeing and returning fire.
+  Swap sides on open ground and near cover. Watch whether the initial fear does too much of the
+  escape for the defender. Check whether an R redirect still rewards predicting a turn.
+- [ ] Hold Atrax and Grakk at their current stats. Test Atrax with a fast approach, one or two
+  strikes and a retreat. Record safe exits and damage taken on the way out. A bot staying in melee
+  to trade basics is a poor proxy for this pattern. Revisit Zari after the kit is settled.
+
+Verification. Type checks, all 3,049 tests in 132 files, the production build and all 26 Chromium
+gameplay scenarios passed. The new browser check compares the drawn hound position with the
+simulated position throughout an escape. The existing main bundle size warning remains.

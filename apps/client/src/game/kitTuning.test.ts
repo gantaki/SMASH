@@ -8,6 +8,7 @@ const boltDamage = () => {
   const a = pyra().abilities.primary;
   return a?.kind === "projectile" ? a.onHit.damage : Number.NaN;
 };
+const loadedBolt = boltDamage();
 const field = (champion: string, group: string, label: string) => kitGroups(champion).find((g) => g.title.startsWith(group))?.fields.find((f) => f.label === label);
 
 afterEach(() => applyKitPatch({}));
@@ -19,7 +20,7 @@ describe("kit table", () => {
       expect(titles[0]).toBe("Stats");
       for (const key of ["LMB", "RMB", "Space", "Q", "E", "R", "X"]) expect(titles.some((t) => t.startsWith(`${key} · `)), `${c.id} ${key}`).toBe(true);
     }
-    expect(field("pyra", "LMB", "onHit · damage")).toMatchObject({ path: "abilities.primary.onHit.damage", base: 11 });
+    expect(field("pyra", "LMB", "onHit · damage")).toMatchObject({ path: "abilities.primary.onHit.damage", base: loadedBolt });
     expect(field("pyra", "RMB", "onHit · status · burn · duration")?.base).toBe(3);
     expect(field("pyra", "Stats", "hp")?.base).toBe(170);
   });
@@ -48,7 +49,7 @@ describe("kit patch", () => {
     expect(boltDamage()).toBe(13);
     expect(pyra().stats.hp).toBe(200);
     applyKitPatch({});
-    expect(boltDamage()).toBe(11);
+    expect(boltDamage()).toBe(loadedBolt);
     expect(pyra().stats.hp).toBe(170);
   });
 
@@ -75,7 +76,7 @@ describe("kit patch", () => {
     // The cooldown as loaded counts as no change.
     const patch = { pyra: { "abilities.primary.onHit.damage": 13, "abilities.primary.cooldown": pyra().abilities.primary!.cooldown } };
     expect(kitChanges(patch)).toEqual({ pyra: { "abilities.primary.onHit.damage": 13 } });
-    expect(kitChangesText(patch)).toEqual({ pyra: { "abilities.primary.onHit.damage": "11 → 13" } });
+    expect(kitChangesText(patch)).toEqual({ pyra: { "abilities.primary.onHit.damage": `${loadedBolt} → 13` } });
   });
 });
 
@@ -105,7 +106,7 @@ describe("kit patch in a match", () => {
   it("the sim deals the patched damage", () => {
     const loaded = boltOnDummy();
     expect(loaded).toBeGreaterThan(0);
-    applyKitPatch({ pyra: { "abilities.primary.onHit.damage": 33 } });
+    applyKitPatch({ pyra: { "abilities.primary.onHit.damage": loadedBolt * 3 } });
     expect(boltOnDummy()).toBeCloseTo(loaded * 3, 5);
   });
 });

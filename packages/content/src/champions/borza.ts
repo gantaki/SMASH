@@ -165,7 +165,7 @@ export const borza: Champion = {
       kind: "companionCommand",
       id: "borza.hound",
       name: "Hound",
-      description: "Runs to the point ({12 m}), pounces on the nearest enemy: {6 damage}, {1 damage} more a metre run, up to {16 damage}, and [fear] {0.8 s}. R again within {5 s}: a new point.",
+      description: "Pounces up to {12 m} for {4 damage} plus {1 damage} per metre run (up to {14 damage}) and [fear] for {0.8 s}. Bites for {4 damage} each second. R again within {5 s} redirects it.",
       icon: "paw",
       cooldown: 11,
       energyCost: 25,
@@ -177,7 +177,7 @@ export const borza: Champion = {
       id: "borza.runToGround",
       vfx: { code: "borza_pack" },
       name: "Run to Ground",
-      description: "After a {0.4 s} wind-up, a circle up to {9 m} away goes off in {0.6 s}. Enemies within {4 m}: [fear] {1.5 s}, [prey] and [maul] for {3 s}. A hound bites for {5 damage} every {0.5 s}.",
+      description: "Mark a point ({9 m}) in {0.4 s}. After {0.6 s}, foes within {4 m} get [fear] for {1.5 s}, [prey] and [maul] for {3 s}. Hounds chase and bite for {4 damage} every {0.5 s} up close.",
       icon: "pack",
       cooldown: 0,
       energyCost: 100,
@@ -186,9 +186,8 @@ export const borza: Champion = {
       maxRange: 9,
       radius: 4,
       delay: 0.6,
-      // The hounds burst up from the ground: whoever is inside runs from her, marked, with a hound at its side biting
-      // wherever it runs (the [maul] is drawn as the hound, render/Fx.ts).
-      onHit: { damage: 0, status: [{ id: "fear", duration: 1.5 }, PREY, { id: "maul", duration: 3, amount: 10 }] },
+      // Each quarry gets its own pursuer. A bite lands only if the hound is still in reach.
+      onHit: { damage: 0, status: [{ id: "fear", duration: 1.5 }, PREY, { id: "maul", duration: 3, amount: 8 }] },
       color: RUSSET,
       sfx: { cast: "ult_cast", fire: "hunt_horn", hit: "hunt_pack" },
     },

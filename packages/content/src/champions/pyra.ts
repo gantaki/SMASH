@@ -26,7 +26,7 @@ export const pyra: Champion = {
       kind: "projectile",
       id: "pyra.fireBolt",
       name: "Fire Bolt",
-      description: "After a {0.35 s} wind-up, a bolt ({11 m}): {11 damage}. On an enemy that burns, the [burn] runs {1 s} longer, never past its full length.",
+      description: "After a {0.35 s} wind-up, a bolt ({11 m}): {10 damage}. On an enemy that burns, the [burn] runs {1 s} longer, never past its full length.",
       icon: "bolt",
       cooldown: 0.4,
       castTime: 0.35,
@@ -36,9 +36,9 @@ export const pyra: Champion = {
       // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.44,
       // Keeps a burn going (Battlerite's Ashka): what her Fireball, Firewall and Wisp lit, her bolts keep alight.
-      onHit: { damage: 11, prolongs: KEEP_BURNING },
+      onHit: { damage: 10, prolongs: KEEP_BURNING },
       // Through her Firewall: a small burn on top (burns do not add up: it counts only while no bigger one runs).
-      kindled: { onHit: { damage: 11, prolongs: KEEP_BURNING, status: [KINDLE_BURN] } },
+      kindled: { onHit: { damage: 10, prolongs: KEEP_BURNING, status: [KINDLE_BURN] } },
       visual: { core: "#ffe2a0", glow: FIRE, size: 0.24 },
       cratePush: 3,
       color: FIRE,
@@ -50,7 +50,7 @@ export const pyra: Champion = {
       kind: "projectile",
       id: "pyra.fireball",
       name: "Fireball",
-      description: "After a {0.75 s} wind-up, fires {13 m} for {20 damage} and [burn] for {3 s} ({4 damage} a second). *Wisp* splits it into {3} of {12 damage}. *Firewall* raises burn to {6} a second.",
+      description: "After a {0.75 s} wind-up, fires {13 m} for {18 damage} and [burn] for {3 s} ({4 damage} a second). *Wisp* splits it into {3} of {12 damage}. *Firewall* raises burn to {6} a second.",
       icon: "orb",
       cooldown: 5,
       castTime: 0.75,
@@ -58,9 +58,9 @@ export const pyra: Champion = {
       speed: 38,
       range: 13,
       radius: 0.62,
-      onHit: { damage: 20, status: [{ id: "burn", duration: 3, amount: 4 }] },
+      onHit: { damage: 18, status: [{ id: "burn", duration: 3, amount: 4 }] },
       // Through her Firewall: easier to land, and it burns harder.
-      kindled: { radius: 0.8, onHit: { damage: 20, status: [{ id: "burn", duration: 3, amount: 6 }] } },
+      kindled: { radius: 0.8, onHit: { damage: 18, status: [{ id: "burn", duration: 3, amount: 6 }] } },
       visual: { core: "#fff0c0", glow: "#ff5a1f", size: 0.44, heavy: true },
       cratePush: 8,
       throughCompanion: {

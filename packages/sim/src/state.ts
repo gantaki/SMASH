@@ -138,6 +138,8 @@ export interface Forced {
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
 export interface StatusState {
+  /** Run to Ground. Each quarry has its own pursuer, independent of the companion slot. */
+  hound?: Vec2 & { bites: number };
   catches?: number;
   /** Seconds left, and the full length it was put on for (fading strength, progress in the interface). */
   time: number;

@@ -1,8 +1,8 @@
 {
   "champion:pyra.role": "Fire mage · ranged",
   "champion:pyra.blurb": "Keeps her distance and sets enemies alight: bolts that feed a burn, fireballs that burn, a wall of fire to shoot through. Blinks away. Low health.",
-  "ability:pyra.fireBolt": "After a {0.35 s} wind-up, a bolt ({11 m}): {11 damage}. On an enemy that burns, the [burn] runs {1 s} longer, never past its full length.",
-  "ability:pyra.fireball": "After a {0.75 s} wind-up, fires {13 m} for {20 damage} and [burn] for {3 s} ({4 damage} a second). *Wisp* splits it into {3} of {12 damage}. *Firewall* raises burn to {6} a second.",
+  "ability:pyra.fireBolt": "After a {0.35 s} wind-up, a bolt ({11 m}): {10 damage}. On an enemy that burns, the [burn] runs {1 s} longer, never past its full length.",
+  "ability:pyra.fireball": "After a {0.75 s} wind-up, fires {13 m} for {18 damage} and [burn] for {3 s} ({4 damage} a second). *Wisp* splits it into {3} of {12 damage}. *Firewall* raises burn to {6} a second.",
   "ability:pyra.blink": "After a {0.2 s} wind-up, blinks to the cursor, up to {8 m}, *Immaterial* as she fades out.",
   "ability:pyra.blink.ex": "As *Blink*, and she lands in a blast: enemies within {2.5 m} take {6 damage} and *Knockback* {3 m} away from her.",
   "ability:pyra.flameShield": "Enemies within {3.4 m}: {6 damage} and *Knockback* {3 m}; crates are thrown too. She gets a [shield] of {25} for {2.5 s}.",
@@ -158,8 +158,8 @@
   "ability:borza.bound": "Leaps up to {8 m}, *Immaterial* in the air. Where she takes off she leaves caltrops for {3 s}: enemies within {2.5 m} take {2 damage} and a {35%} [slow] every {0.5 s}.",
   "ability:borza.giveChase": "Throws off what slows or roots her. She and the *Hound* get a {40%} [haste] for {1.5 s}, or {2.5 s} with an enemy in [prey] within {10 m}.",
   "ability:borza.snare": "Sets a trap ({8 m}, radius {1.2 m}) in {0.3 s}. Arms and hides after {0.6 s}. First enemy: {6 damage}, [root] {1 s}, [bleed] {3 s} ({3 damage} a second). Two at most.",
-  "ability:borza.hound": "Runs to the point ({12 m}), pounces on the nearest enemy: {6 damage}, {1 damage} more a metre run, up to {16 damage}, and [fear] {0.8 s}. R again within {5 s}: a new point.",
-  "ability:borza.runToGround": "After a {0.4 s} wind-up, a circle up to {9 m} away goes off in {0.6 s}. Enemies within {4 m}: [fear] {1.5 s}, [prey] and [maul] for {3 s}. A hound bites for {5 damage} every {0.5 s}.",
+  "ability:borza.hound": "Pounces up to {12 m} for {4 damage} plus {1 damage} per metre run (up to {14 damage}) and [fear] for {0.8 s}. Bites for {4 damage} each second. R again within {5 s} redirects it.",
+  "ability:borza.runToGround": "Mark a point ({9 m}) in {0.4 s}. After {0.6 s}, foes within {4 m} get [fear] for {1.5 s}, [prey] and [maul] for {3 s}. Hounds chase and bite for {4 damage} every {0.5 s} up close.",
   "champion:ferro.role": "Magnetic automaton · ranged",
   "champion:ferro.blurb": "Sends discs through enemies that fly back to him or his Core. An enemy he magnetises pulls them in instead. The heavy disc shoves on its return.",
   "ability:ferro.disc": "A disc flies through enemies up to {10.5 m} for {8 damage}. After {0.25 s} it returns to him, his *Core* or a [magnet] enemy for {6 damage}.",
@@ -258,7 +258,7 @@
   "status:frenzy.description": "Walks faster, every strike is heavy, sees every enemy champion. No button but the basic attack.",
   "status:prey.description": "Every hit on it, from anybody, deals more damage.",
   "status:net.description": "Caught in a net: can't do anything, as under a stun. Ends after enough damage cuts it.",
-  "status:maul.description": "A hound hangs on it and bites every half second while it lasts.",
+  "status:maul.description": "A hound chases it and bites every half second while close. Run away or get behind cover to avoid bites.",
   "status:bleed.description": "Takes damage every half second while it lasts, twice as often while it walks.",
   "status:magnet.description": "Discs of the champion who put it on fly at it when they turn back, not at him or his Core."
 }

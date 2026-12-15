@@ -1,7 +1,7 @@
 // Borza, the huntress (docs/champions/borza.md): a run of bolts that marks the quarry (PREY), a crossbow drawn by holding
 // its key (its full draw shoves and goes through) and its Barbed Bolt that bleeds, a bound that leaves caltrops, a chase
 // that throws off a root and hastens her and the Hound, a jaw trap, a Hound sent and whistled on, and a circle where
-// hounds burst up and hang on.
+// hounds burst up and chase each quarry.
 import { describe, expect, it } from "vitest";
 import { borza, hound, rules, type AbilitySlot } from "@smash/content";
 import { TICK_DT, castChargeShare, chargedReach, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, statusOf, step, trapVisibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
@@ -389,6 +389,29 @@ describe("Borza: Snare", () => {
 });
 
 describe("Borza: the Hound's whistle", () => {
+  it("runs at 10 m/s on command, chases at 6.15 m/s and bites for 4 before the mark", () => {
+    const s = scene();
+    place(s.a, -6, 8);
+    place(s.b, -6, 0);
+    s.a.energy = rules.energy.max;
+    s.press(0, "companion", -6, 0);
+    const speed = () => {
+      const { x, z } = s.pet;
+      s.run(TICK_DT);
+      return Math.hypot(s.pet.x - x, s.pet.z - z) / TICK_DT;
+    };
+    s.run(0.3);
+    expect(s.pet.mode).toBe("go");
+    expect(speed()).toBeCloseTo(10);
+    const hits = of(s.run(0.8), "damage").filter((e) => e.target === s.b.id);
+    expect(s.pet.mode).toBe("engage");
+    expect(hits[0]?.amount).toBeCloseTo(4 + s.pet.run);
+    place(s.b, s.pet.x, s.pet.z - 3);
+    expect(speed()).toBeCloseTo(6.15);
+    const bites = of(s.run(1.5), "damage").filter((e) => e.target === s.b.id);
+    expect(bites[0]?.amount).toBe(4);
+  });
+
   it("R again while it is out sends it to a new point, and the window is a second press", () => {
     const cmd = hound.command;
     if (cmd.kind !== "pounce" || !cmd.whistle) throw new Error("expected a whistle");
@@ -425,7 +448,53 @@ describe("Borza: the Hound's whistle", () => {
 });
 
 describe("Borza: Run to Ground", () => {
-  it("after its delay, every enemy inside runs from her in [fear], marked, with a hound biting it wherever it runs", () => {
+  const hunt = () => {
+    const s = scene();
+    place(s.a, -6, 13);
+    place(s.b, -6, 6);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", s.b.x, s.b.z);
+    s.run(1.2);
+    expect(statusOf(s.b, "maul")?.hound).toBeDefined();
+    return s;
+  };
+
+  it("a runner on open ground can escape after fear without spending a movement ability", () => {
+    const s = hunt();
+    s.inputs[1]!.move = { x: 0, z: -1 };
+    const hits = of(s.run(3), "damage").filter((e) => e.target === s.b.id);
+    expect(hits).toHaveLength(3);
+    expect(hasStatus(s.b, "maul")).toBe(false);
+  });
+
+  it("a blink leaves the hound behind, and catching up never pays out missed bites", () => {
+    const s = hunt();
+    s.run(1.4);
+    expect(hasStatus(s.b, "fear")).toBe(false);
+    s.press(1, "mobility", -6, -8);
+    const missed = s.run(0.5);
+    expect(s.b.z).toBeCloseTo(-8);
+    expect(statusOf(s.b, "maul")!.hound!.z).toBeGreaterThan(s.b.z + 2);
+    expect(of(missed, "damage")).toHaveLength(0);
+    const caught = of(s.run(1.1), "damage").filter((e) => e.target === s.b.id);
+    expect(caught).toHaveLength(2);
+    expect(caught[0]?.amount).toBeCloseTo(4 * 1.15);
+  });
+
+  it("cannot follow a blink through the concrete wall or bite from the other side", () => {
+    const s = scene();
+    place(s.a, 3, 0);
+    place(s.b, 6, 0);
+    const maul = runToGround.onHit.status!.find((st) => st.id === "maul")!;
+    applyStatus({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, maul, { source: s.a });
+    s.press(1, "mobility", 10, 0);
+    const ev = s.run(1.5);
+    expect(s.b.x).toBeGreaterThan(8);
+    expect(statusOf(s.b, "maul")!.hound!.x).toBeLessThan(8);
+    expect(of(ev, "damage")).toHaveLength(0);
+  });
+
+  it("after the delay, a marked enemy runs in fear and the hound keeps biting if it stays close", () => {
     const s = scene();
     place(s.a, 0, 6);
     place(s.b, 0, 0);
@@ -443,7 +512,7 @@ describe("Borza: Run to Ground", () => {
     s.run(1.5);
     // It ran away from her (she stands at +z), bitten as it went.
     expect(s.b.z).toBeLessThan(z - 1);
-    expect(hp - s.b.hp).toBeCloseTo(3 * 5 * 1.15);
+    expect(hp - s.b.hp).toBeCloseTo(3 * 4 * 1.15);
     s.run(2);
     expect(hasStatus(s.b, "maul")).toBe(false);
     // About the whole bite, its [prey] counted.

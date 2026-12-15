@@ -1213,7 +1213,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       if (!target || target.dead || c.modeTime <= 0 || Math.hypot(c.x - owner.x, c.z - owner.z) > leash) return leave(ctx, c);
       gx = target.x;
       gz = target.z;
-      speed = def.moveSpeed * rules.companion.engageSpeedFactor;
+      if (def.attack.kind === "melee") speed = def.attack.chaseSpeed;
       // (A target in its immaterial frames, ADR 0047, is not bitten: the bite waits for it.)
       if (fight && def.attack.kind === "melee" && c.attackTimer <= 0 && !blocked(c, "basic") && !isImmaterial(target) && Math.hypot(target.x - c.x, target.z - c.z) < c.radius + target.radius + rules.companion.bitePad) {
         const bit = hurt(ctx, target, def.attack.damage, c, { from: { x: c.x, z: c.z } });

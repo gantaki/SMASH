@@ -1632,9 +1632,9 @@ describe("companions are summoned", () => {
       return { s, hit: hit! };
     };
     const near = pounce(5);
-    const far = pounce(13);
+    const far = pounce(14);
     expect(far.hit.amount).toBeGreaterThan(near.hit.amount);
-    expect(far.hit.amount).toBeLessThanOrEqual(cmd.runUp.max);
+    expect(far.hit.amount).toBe(14);
     // It runs from the huntress: a fear is her champion's, whoever lands it.
     expect(hasStatus(far.s.b, "fear")).toBe(true);
     expect(statusOf(far.s.b, "fear")?.source).toBe(far.s.a.id);
@@ -3402,6 +3402,10 @@ describe("the Owl (a companion without a champion)", () => {
   });
 });
 
+const fireBolt = pyra.abilities.primary;
+if (fireBolt?.kind !== "projectile") throw new Error("expected Fire Bolt");
+const boltDamage = fireBolt.onHit.damage;
+
 describe("damage reduction (status `guard`)", () => {
   it("takes its share off every hit, a burn tick included, and says so in the damage event", () => {
     const s = scene("pyra", "grakk");
@@ -3411,9 +3415,9 @@ describe("damage reduction (status `guard`)", () => {
     s.press(0, "primary", -6, 2);
     const ev = s.run(1);
     const hit = of(ev, "damage").find((e) => e.target === s.b.id)!;
-    expect(hit.amount).toBeCloseTo(11 * 0.7);
-    expect(hit.reduced).toBeCloseTo(11 * 0.3);
-    expect(s.b.hp).toBeCloseTo(s.b.maxHp - 11 * 0.7);
+    expect(hit.amount).toBeCloseTo(boltDamage * 0.7);
+    expect(hit.reduced).toBeCloseTo(boltDamage * 0.3);
+    expect(s.b.hp).toBeCloseTo(s.b.maxHp - boltDamage * 0.7);
     // A burn has no side and no source to face: a guard cuts it all the same.
     const before = s.b.hp;
     setStatus(s.b, "burn", { time: 0.5, amount: 4, source: s.a.id });
@@ -3563,8 +3567,8 @@ describe("Hystrix", () => {
     s.press(1, "primary", -6, 2);
     bristled(s, -6, 10);
     const ev = s.run(0.8);
-    expect(s.a.hp).toBeCloseTo(s.a.maxHp - 11 * (1 - bristle.reduction));
-    expect(of(ev, "damage").find((e) => e.target === s.a.id)!.reduced).toBeCloseTo(11 * bristle.reduction);
+    expect(s.a.hp).toBeCloseTo(s.a.maxHp - boltDamage * (1 - bristle.reduction));
+    expect(of(ev, "damage").find((e) => e.target === s.a.id)!.reduced).toBeCloseTo(boltDamage * bristle.reduction);
     expect(of(ev, "retaliate")).toHaveLength(1);
     expect(of(ev, "projectileSpawn").filter((e) => e.owner === s.a.id)).toHaveLength(bristle.retaliate.fan!.count);
 
@@ -3576,7 +3580,7 @@ describe("Hystrix", () => {
     o.press(1, "primary", -6, 2);
     bristled(o, -6, 10);
     const open = o.run(0.8);
-    expect(o.a.hp).toBe(o.a.maxHp - 11);
+    expect(o.a.hp).toBe(o.a.maxHp - boltDamage);
     expect(of(open, "retaliate")).toHaveLength(0);
   });
 
@@ -3593,8 +3597,8 @@ describe("Hystrix", () => {
     bristled(s, -6, 10);
     s.inputs[0].ex = [];
     const ev = s.run(0.8);
-    expect(s.a.hp).toBeCloseTo(s.a.maxHp - 11 * (1 - barbed.reduction));
-    expect(of(ev, "damage").find((e) => e.target === s.a.id)!.reduced).toBeCloseTo(11 * barbed.reduction);
+    expect(s.a.hp).toBeCloseTo(s.a.maxHp - boltDamage * (1 - barbed.reduction));
+    expect(of(ev, "damage").find((e) => e.target === s.a.id)!.reduced).toBeCloseTo(boltDamage * barbed.reduction);
     expect(of(ev, "retaliate")).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - barbed.retaliate.projectile.onHit.damage);
   });

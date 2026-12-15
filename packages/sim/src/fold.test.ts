@@ -2,7 +2,7 @@
 // champion and timed), a blink that goes to the Crane, a fold in the air that swallows shots and gives them back, a
 // polymorph that a set amount of damage breaks, and a crease that puts enemies at their mirror image.
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, crane, fold, playableChampions, rules, type Ability, type AbilitySlot } from "@smash/content";
+import { ABILITY_SLOTS, crane, fold, playableChampions, pyra, rules, type Ability, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, gateOf, hasStatus, immaterialPhase, isImmaterial, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { botInput } from "./bot.ts";
 import { applyOnHit, hurt } from "./combat.ts";
@@ -476,7 +476,9 @@ describe("Pleat", () => {
 
   it("Return to Sender: when it closes, the shots it swallowed fly back the way they came, as hers", () => {
     const s = shotAt(true);
-    const bolt = s.b.champion === "pyra" ? 11 : 0;
+    const primary = pyra.abilities.primary;
+    if (primary?.kind !== "projectile") throw new Error("expected Fire Bolt");
+    const bolt = primary.onHit.damage;
     const swallowed = s.run(pleat.duration - 0.2);
     expect(of(swallowed, "abilityFire").some((e) => e.unit === s.a.id && e.abilityId === pleat.ex!.id)).toBe(true);
     expect(of(swallowed, "projectileEnd").map((e) => e.reason)).toEqual(["swallowed"]);

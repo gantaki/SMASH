@@ -1104,3 +1104,40 @@ test("player details use the selected round and distinguish misses from unused b
   await dialog.getByRole("button").click();
   await expect(dialog).toHaveCount(0);
 });
+
+test("Run to Ground shows the simulated pursuit and stops biting when the quarry escapes", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const [{ Fx }, { Particles }, { loadCharacter }, sim] = await Promise.all([
+      import("/src/game/render/Fx.ts"), import("/src/game/render/Particles.ts"),
+      import("/src/game/render/characters.ts"), import("/@id/@smash/sim"),
+    ]);
+    await loadCharacter("hound");
+    const fx = new Fx(new Particles(), 0);
+    const state = sim.createMatch({ mode: "duel", seed: 21, testGround: true,
+      players: ["borza", "pyra"].map(champion => ({ champion, controller: "human" })) });
+    state.phase = "fight";
+    const u = sim.championOfSlot(state, 0), foe = sim.championOfSlot(state, 1);
+    Object.assign(u, { x: -6, z: 13, energy: 100, face: Math.PI });
+    Object.assign(foe, { x: -6, z: 6 });
+    let gap = 0, error = 0, hits = 0, bites = 0;
+    for (let i = 0; i < 4.3 / sim.TICK_DT; i++) {
+      const attack = sim.emptyInput(), flee = sim.emptyInput();
+      attack.aim = { x: -6, z: 6 };
+      if (!i) attack.press = ["ultimate"];
+      if (i * sim.TICK_DT > 1.2) flee.move.z = -1;
+      const events = sim.step(state, [attack, flee]);
+      hits += events.filter(e => e.t === "damage" && e.target === foe.id).length;
+      fx.sync(state, i * sim.TICK_DT, sim.TICK_DT, u => u);
+      const dog = sim.statusOf(foe, "maul")?.hound;
+      if (!dog) continue;
+      const view = fx.mauls.get(foe.id);
+      const p = view.group.position;
+      gap = Math.max(gap, Math.hypot(foe.x - p.x, foe.z - p.z));
+      error = Math.max(error, Math.hypot(dog.x - p.x, dog.z - p.z));
+      bites = view.bites;
+    }
+    return { hits, bites, gap, error, left: fx.mauls.size };
+  });
+  expect(result.gap).toBeGreaterThan(2);
+  expect(result).toMatchObject({ error: 0, hits: 3, bites: 3, left: 0 });
+});
