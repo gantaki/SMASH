@@ -23,7 +23,7 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.cleave",
       name: "Cleave",
-      description: "After a {0.3 s} wind-up, an axe chop straight ahead: {12 damage}, and *Axe Throw* is back {0.5 s} sooner; {1 s} sooner within {4 m} of his *Standard*.",
+      description: "After a {0.3 s} wind-up, an axe chop up to {3 m} ahead: {12 damage}, and *Axe Throw* is back {0.5 s} sooner; {1 s} sooner within {4 m} of his *Standard*.",
       icon: "cleave",
       // A chop every 0.7 s: wind-up 0.3 + cooldown 0.4.
       cooldown: 0.4,

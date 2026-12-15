@@ -128,7 +128,7 @@ export const solara: Champion = {
       name: "Solar Flare",
       icon: "solarFlare",
       description:
-        "A flash up to {9 m} away after {0.75 s}. Within {2.5 m}, {10 damage} and [blind] for {1.5 s}, limiting sight to {2.5 m}.",
+        "Cast for {0.25 s}. After another {0.5 s}, a flash up to {9 m} away. Within {2.5 m}, {10 damage} and [blind] for {1.5 s}, limiting sight to {2.5 m}.",
       maxRange: 9,
       radius: 2.5,
       castTime: 0.25,

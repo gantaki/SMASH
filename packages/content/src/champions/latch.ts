@@ -35,7 +35,7 @@ export const latch: Champion = {
       kind: "cone",
       id: "latch.fang",
       name: "Fang",
-      description: "After a {0.15 s} wind-up, a slash of one hook: {7 damage}. [empowered] after any landing: a {0.3 s} wind-up, both hooks for {18 damage}, a {40%} [slow] for {1 s}, and he heals {8 health}.",
+      description: "After a {0.15 s} wind-up, a {2.6 m} slash for {7 damage}. [empowered] on landing: a {0.3 s} wind-up, {18 damage}, a {40%} [slow] for {1 s} and he heals {8 health}.",
       icon: "fang",
       // The owner asked for 0.15, but a melee strike's moment after the cast (rules.afterCast) is 0.25 s: this is the
       // pace it is played at. Faster than 0.15 would also let a Frenzy past its 100 damage.
@@ -83,7 +83,7 @@ export const latch: Champion = {
         // Immaterial frames (ADR 0047): high in the air, the second leap too: out of reach but for the take-off and the landing.
         immaterial: { phase: "travel", skipStart: 0.08, skipEnd: 0.08 },
         name: "Pounce",
-        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {50%} [slow] within {2 m}. Again in {2 s}: a {5 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
+        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {50%} [slow] within {1.8 m}. Again in {2 s}: a {5 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
         icon: "pounce",
         cooldown: 8,
         maxRange: 6,

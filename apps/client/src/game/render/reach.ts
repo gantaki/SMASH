@@ -12,10 +12,14 @@ export interface Reach {
    * along the aim (`edge`): how big, as far as it goes.
    */
   area?: { radius: number; at: "self" | "edge" };
+  /** A second effect at takeoff while the landing is drawn at maximum reach. */
+  departure?: number;
+  /** A larger footprint after a full charge or empowerment. */
+  outer?: number;
 }
 
 /** Kinds whose `radius` is an area round the point they are cast at. */
-const AREA_AT_POINT = new Set<Ability["kind"]>(["groundAoe", "ring", "mirrors", "slowDome", "smash", "gravityWell"]);
+const AREA_AT_POINT = new Set<Ability["kind"]>(["groundAoe", "trap", "ring", "mirrors", "slowDome", "smash", "gravityWell"]);
 /** Kinds whose `radius` is an area round the champion. */
 const AREA_ROUND_SELF = new Set<Ability["kind"]>(["nova", "gust", "brace", "channel", "melt", "buff", "rewind"]);
 
@@ -43,10 +47,21 @@ export function reachOf(a: Ability, champ: Champion): Reach | null {
     out.reach = num(a, "range") ?? num(a, "maxRange") ?? num(a, "punishRange") ?? ahead ?? pick;
     // A leap that is always off a wall (Wallrunner) always reaches its wall's extra metres too (perch.ts: leapReach).
     if (a.kind === "leap" && a.offWall?.always && out.reach) out.reach += a.offWall.reach;
+    // Stitch widths describe paths, not circles centered on the endpoint.
+    if (a.kind === "groundAoe" && (a.unravel || a.seam || a.embroidery)) return out;
     const r = num(a, "radius");
-    // Where a leap comes down and a blink arrives, what it strikes there (Grakk's landing, Flash Fire's blast).
-    const there = a.kind === "leap" ? a.landing.radius : a.kind === "blink" ? a.arrival?.radius : undefined;
-    if (there && out.reach) out.area = { radius: there, at: "edge" };
+    const there = a.kind === "leap" ? a.landing.radius
+      : a.kind === "blink" ? a.arrival?.radius ?? (a.departure?.atArrival ? a.departure.radius : undefined)
+      : a.kind === "projectile" ? a.splash?.radius : undefined;
+    const here = a.kind === "blink" ? a.departure?.radius
+      : a.kind === "leap" ? a.takeoff?.radius ?? a.takeoffZone?.radius
+      : a.kind === "buff" ? a.blast?.radius : undefined;
+    const outer = a.kind === "groundAoe" ? a.allies?.bloom?.radius : a.kind === "smash" ? a.empoweredRadius : undefined;
+    if (outer && r && outer > r) out.outer = outer;
+    if (there && out.reach) {
+      out.area = { radius: there, at: "edge" };
+      if (here) out.departure = here;
+    } else if (here) out.area = { radius: here, at: "self" };
     else if (r && AREA_AT_POINT.has(a.kind)) out.area = { radius: r, at: out.reach ? "edge" : "self" };
     else if (r && AREA_ROUND_SELF.has(a.kind)) out.area = { radius: r, at: "self" };
   }

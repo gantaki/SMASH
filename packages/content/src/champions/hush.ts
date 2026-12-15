@@ -70,7 +70,7 @@ export const hush: Champion = {
       kind: "groundAoe",
       id: "hush.moonpollen",
       name: "Moonpollen",
-      description: "A cloud up to {10 m} away settles within {2.5 m} after {0.2 s} and hangs {2.5 s}. An ally who touches it: {8 health} and [regen] {8} a second for {2 s}; an enemy: [blind] {1.5 s}.",
+      description: "Cast for {0.45 s}. After {0.2 s}, a cloud (range {10 m}, radius {2.5 m}) lasts {2.5 s}. Allies get {8 health} and [regen] {8} a second for {2 s}. Enemies get [blind] for {1.5 s}.",
       // A placeholder until Moonpollen has an icon of its own.
       icon: "well",
       // Her heal on ADR 0062's support pass: a cloud whoever comes into gets it from, once, and keeps it when they step
@@ -142,7 +142,7 @@ export const hush: Champion = {
       kind: "groundAoe",
       id: "hush.lullaby",
       name: "Lullaby",
-      description: "After {0.8 s}, enemies within {2.5 m} of a point up to {10 m} away get [sleep] for {2 s}. Any damage wakes them.",
+      description: "Cast for {0.25 s}. After another {0.8 s}, enemies within {2.4 m} of a point up to {10 m} away get [sleep] for {2 s}. Any damage wakes them.",
       icon: "lullaby",
       cooldown: 8,
       castTime: 0.25,

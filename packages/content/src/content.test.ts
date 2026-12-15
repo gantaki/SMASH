@@ -786,6 +786,25 @@ describe("rules a description names", () => {
     }
   });
 
+  it("distinguishes cast from delay, reach from radius and base from conditional hits", () => {
+    for (const c of playableChampions) {
+      for (const a of Object.values(c.abilities)) {
+        if (!a) continue;
+        const quoted = (value: number, unit: string) => expect(a.description, a.id).toContain(`{${value} ${unit}}`);
+        if (a.kind === "projectile" || a.kind === "cone") quoted(a.range, "m");
+        if (a.kind === "projectile" && a.splash) quoted(a.splash.radius, "m");
+        if (a.kind === "leap" && a.landing?.radius) quoted(a.landing.radius, "m");
+        if (a.kind === "groundAoe" && !a.seam && !a.unravel && !a.embroidery) quoted(a.radius, "m");
+        if ((a.kind === "groundAoe" || a.kind === "foldOver") && a.delay) {
+          quoted(a.castTime!, "s");
+          quoted(a.delay, "s");
+        }
+        if ("empoweredOnHit" in a && a.empoweredOnHit?.damage) quoted(a.empoweredOnHit.damage, "damage");
+        if (a.kind === "projectile" && a.burst?.last?.damage) quoted(a.burst.last.damage, "damage");
+      }
+    }
+  });
+
   it("Moonshard's description gives light's meters as the rule has it (rules.displacement, not Lune's own numbers)", () => {
     expect(abilityById("lune.moonshard")?.description).toContain(`{${rules.displacement.lightPerStack} m}`);
   });

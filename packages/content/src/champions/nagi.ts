@@ -61,7 +61,7 @@ export const nagi: Champion = {
     },
     e: {
       kind: "groundAoe", id: "nagi.seam", vfx: { code: "nagi_silk" }, name: "Sealed Lips", icon: "nagiSeam",
-      description: "Stretch a thread ({9 m}) around {2} pins. Press again or wait {1.5 s} for {8 damage} and [silence] for {0.7 s}. Spend [weaken] for {1.2 s} of silence and a {3 m} pull.",
+      description: "Cast for {0.2 s}. Bend a thread ({9 m}) around {2} pins. Recast or wait {1.5 s} for {8 damage} and [silence] for {0.7 s}. Spend [weaken] for {1.2 s} of silence and a {3 m} pull.",
       cooldown: 9, castTime: 0.2, castMoveMultiplier: 0.5, maxRange: 9, radius: 0.45, delay: 1.5,
       seam: { bends: 2, viaCompanion: true, silence: 1.2, distance: 3, pullDuration: 0.25 },
       onHit: { damage: 8, status: [{ id: "silence", duration: 0.7 }] },

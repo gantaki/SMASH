@@ -110,7 +110,7 @@ export const gulp: Champion = {
         // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
         immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
         name: "Belly Flop",
-        description: "Leaps up to {7 m}, mouth full or not, *Immaterial* in the air. The landing hits every enemy within {2.5 m}: {10 damage} and *Knockback* {3 m} away from where he lands.",
+        description: "Leaps up to {7 m}, mouth full or not, *Immaterial* in the air. The landing hits every enemy within {2.4 m}: {10 damage} and *Knockback* {3 m} away from where he lands.",
         icon: "bellyflop",
         cooldown: 8,
         maxRange: 7,
@@ -151,7 +151,7 @@ export const gulp: Champion = {
       kind: "groundAoe",
       id: "gulp.bog",
       name: "Bog",
-      description: "After {0.5 s}, a bog within {3 m} of a point up to {8 m} away, for {3.5 s}: enemies in it get a {30%} [slow] and [ground]. One in it {1 s} on end sinks: [root] for {0.8 s}.",
+      description: "Cast for {0.3 s}. After {0.5 s}, a bog (radius {3 m}, range {8 m}) lasts {3.5 s}. Enemies get a {30%} [slow] and [ground]. Stay for {1 s} and get [root] for {0.8 s}.",
       icon: "bog",
       cooldown: 10,
       castTime: 0.3,
