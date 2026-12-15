@@ -855,7 +855,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 | Borza | Hunter · ranged | Hound | First draft: portrait and tile, line icons, placeholder model | [borza](champions/borza.md) |
 | Ferro | Magnetic automaton · ranged | Core | First draft with animated model | [ferro](../packages/content/src/champions/ferro.ts) |
 | Solara | Sun paladin · melee support | Second Sun | First draft with animated model | [solara](champions/solara.md) |
-| Efua | Spirit sorceress · controller | Spirit | First draft: placeholder portrait and tile cut from the concept, line icons, temporary animated model | [efua](champions/efua.md) |
+| Efua | Spirit sorceress · controller | Spirit | First draft: placeholder portrait and tile cut from the concept, line icons, animated model (Tripo) with swinging braids | [efua](champions/efua.md) |
 
 ---
 

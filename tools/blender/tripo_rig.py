@@ -42,6 +42,38 @@ from mathutils import Matrix, Vector
 from mathutils.geometry import intersect_point_line
 
 CONFIGS = {
+    "efua": {
+        # Her halo of ebony stakes stands 0.23 over the top-knot: the knot at 2.32, as tall as the tallest of the roster.
+        "height": 2.55,
+        "texture": 1024,
+        # Tripo's 35 k, collapsed to the budget; the face (the white lids, the winged liner) spared.
+        "tris": 14000,
+        "keep_face": {"ahead": 0.06, "factor": 1.0},
+        "limbs": {
+            "clavicle": (0.07, 0.11),
+            "upper_arm": (0.075, 0.105),
+            "forearm": (0.07, 0.10),
+            "hand": (0.10, 0.14),
+            "thigh": (0.13, 0.40),
+            "shin": (0.08, 0.12),
+            "foot": (0.08, 0.12),
+        },
+        "head": {"up": 0.10, "ahead": 0.02, "radii": (0.15, 0.17, 0.19), "blend": 0.05},
+        # Tripo hung the masks at her belt and their cords on the thighs: they ride the hips whole, with a share on
+        # the thigh of their side, so they swing a little with the stride without bending. The belt's cord rides
+        # the hips alone. x across, ahead, up from the Hips joint.
+        "rigid": [
+            {"name": "belt", "lo": (-0.3, -0.3, -0.1), "hi": (0.3, 0.3, 0.15), "bones": {"Hips": 1.0}},
+            {"name": "masks left", "lo": (0.0, -0.3, -0.3), "hi": (0.32, 0.3, 0.12), "bones": {"Hips": 0.8, "LeftUpLeg": 0.2}},
+            {"name": "masks right", "lo": (-0.32, -0.3, -0.3), "hi": (0.0, 0.3, 0.12), "bones": {"Hips": 0.8, "RightUpLeg": 0.2}},
+        ],
+        # Her eight braids, straight ebony spikes fanned out behind her from the back of the head down to her hands:
+        # a chain of three links each, swung by the client after the clips (render/Braids.ts).
+        "braids": {"top": 0.25, "below": 0.5, "reach": 1.3, "links": 3},
+        # The mask in her left palm, the Spirit's home (the concept's; Tripo left it out of the A-pose): a copy of the
+        # front left mask at her belt, larger, on `SpiritMask`.
+        "copies": [{"name": "spirit mask", "near": (0.135, 0.145, -0.14), "scale": 1.4, "parent": "LeftHand", "bone": "SpiritMask", "palm": 0.015, "along": 0.02}],
+    },
     "borza": {
         # The fox-fur cap stands 0.15 over her head.
         "height": 2.35,
@@ -837,6 +869,165 @@ if cfg.get("rigid"):
                     group(n).add([vi], x, "REPLACE")
         print(f"[tripo] rigid {rp['name']}: {n_p} pieces, {n_v} vertices on {rp['bones']}")
 
+
+def connected_pieces():
+    """The mesh's connected pieces, as lists of vertex indices."""
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.verts.ensure_lookup_table()
+    seen, out = set(), []
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        stack, piece = [v], []
+        seen.add(v.index)
+        while stack:
+            x = stack.pop()
+            piece.append(x.index)
+            for e in x.link_edges:
+                o = e.other_vert(x)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+        out.append(piece)
+    bm.free()
+    return out
+
+
+def principal_axes(pts):
+    """The points' mean and their axes of spread, the widest first (unit vectors, signs arbitrary)."""
+    mean = sum(pts, Vector()) / len(pts)
+    cov = Matrix(((0, 0, 0), (0, 0, 0), (0, 0, 0)))
+    for q in pts:
+        d = q - mean
+        for i in range(3):
+            for j in range(3):
+                cov[i][j] += d[i] * d[j]
+    axes = []
+    for _ in range(3):
+        a = Vector((0.3, 0.5, 0.8))
+        for _ in range(80):
+            a = cov @ a
+            for b in axes:
+                a -= b * a.dot(b)
+            a.normalize()
+        axes.append(a)
+    return mean, axes
+
+
+# ---------- braids ----------
+# `braids`: the plaits that hang from the head, each a connected piece of its own that reaches up to the head (within
+# `top` of the Head joint's height) and down more than `below` under it, all of it within `reach` of the joint. Each
+# gets a chain of `links` bones from its root to its tip along its long axis, the first a child of the Head, and a
+# last bone at the tip that carries nothing (the chain's end, for the client: render/Braids.ts swings the chain after
+# the clips). The plait's vertices ride the chain by how far along it they lie, blended over half a link on either
+# side of each joint, so a swing bends it smoothly. Named Braid<L|R><k>_<j>: k counts from the back's middle out to
+# the side, j from the root.
+
+BRAID_BONES = []
+if cfg.get("braids"):
+    bc = cfg["braids"]
+    hj = J["Head"]
+    found = []
+    for piece in connected_pieces():
+        pts = [body.data.vertices[vi].co.copy() for vi in piece]
+        if max(p.z for p in pts) < hj.z - bc["top"] or min(p.z for p in pts) > hj.z - bc["below"]:
+            continue
+        if any((p - hj).length > bc["reach"] for p in pts):
+            continue
+        mean, (axis, _, _) = principal_axes(pts)
+        t = [(p - mean).dot(axis) for p in pts]
+        ends = (mean + axis * min(t), mean + axis * max(t))
+        root, tip = ends if (ends[0] - hj).length < (ends[1] - hj).length else (ends[1], ends[0])
+        found.append((piece, root, tip))
+    n_links = bc["links"]
+    per_side = {"L": [], "R": []}
+    for piece, root, tip in found:
+        per_side["L" if tip.x > hj.x else "R"].append((piece, root, tip))
+    for side, plaits in per_side.items():
+        # From the back's middle out to the side: by how far out the tip is against how far behind.
+        plaits.sort(key=lambda b: math.atan2(abs(b[2].x - hj.x), b[2].y - hj.y))
+        for k, (piece, root, tip) in enumerate(plaits):
+            names = [f"Braid{side}{k}_{j}" for j in range(n_links + 1)]
+            joints = [root.lerp(tip, j / n_links) for j in range(n_links + 1)]
+            for j in range(n_links + 1):
+                tail = joints[j + 1] if j < n_links else tip + (tip - root) * (0.5 / n_links)
+                BRAID_BONES.append((names[j], joints[j], tail, "Head" if j == 0 else names[j - 1], j < n_links))
+            length = (tip - root).length
+            d = (tip - root) / length
+            for vi in piece:
+                v = body.data.vertices[vi]
+                u = max(0.0, min(1.0, (v.co - root).dot(d) / length)) * n_links
+                b = min(n_links - 1, int(u))
+                s = u - b
+                w = {b: 1.0}
+                if s < 0.5 and b > 0:
+                    w = {b - 1: 0.5 - s, b: 0.5 + s}
+                elif s > 0.5 and b < n_links - 1:
+                    w = {b: 1.5 - s, b + 1: s - 0.5}
+                for g in list(v.groups):
+                    body.vertex_groups[g.group].remove([vi])
+                for b_, x in w.items():
+                    if x > 1e-4:
+                        group(names[b_]).add([vi], x, "REPLACE")
+            print(f"[tripo] braid {names[0][:-2]}: {len(piece)} vertices, {length:.2f} m from {tuple(round(c, 2) for c in root)}")
+    print(f"[tripo] braids: {len(found)} plaits, {n_links} links each")
+
+# ---------- copies ----------
+# `copies`: a piece of the mesh copied into a hand, on a bone of its own that carries it alone (Efua's mask in her
+# left palm, a copy of one hung at her belt, `scale` times as large): the piece whose middle is nearest `near` (x
+# across, ahead, up: metres from the Hips joint). Its back is laid on the palm (`palm` metres off the knuckles on the
+# palm side, `along` metres on from them toward the finger tips), its face out of the palm and its top toward the
+# finger tips. The piece's own frame: its top its longest axis (upward), its face its thinnest (away from the hips'
+# vertical). The client hides the bone while the Spirit is out (`stow` in characters.ts).
+
+COPY_BONES = []
+for cp in cfg.get("copies", []):
+    near = J["Hips"] + Vector((cp["near"][0], -cp["near"][1], cp["near"][2]))
+    pieces_ = connected_pieces()
+    piece = min(pieces_, key=lambda pc: (sum((body.data.vertices[vi].co for vi in pc), Vector()) / len(pc) - near).length)
+    pts = [body.data.vertices[vi].co.copy() for vi in piece]
+    mean, (up_s, _, face_s) = principal_axes(pts)
+    if up_s.z < 0:
+        up_s = -up_s
+    outward = mean - J["Hips"]
+    outward.z = 0
+    if face_s.dot(outward) < 0:
+        face_s = -face_s
+    face_s = (face_s - up_s * face_s.dot(up_s)).normalized()
+    src_frame = Matrix((up_s.cross(face_s), up_s, face_s)).transposed()
+    hand = cp["parent"]
+    kn = [J[hand + f + "1"] for f in ("Index", "Middle", "Ring", "Pinky")]
+    kmid = sum(kn, Vector()) / 4
+    Hd = (kmid - J[hand]).normalized()
+    nrm = (kn[0] - J[hand]).cross(kn[3] - J[hand]).normalized()
+    nrm = -nrm if hand.startswith("Left") else nrm
+    nrm = (nrm - Hd * nrm.dot(Hd)).normalized()
+    dst_frame = Matrix((Hd.cross(nrm), Hd, nrm)).transposed()
+    R = (dst_frame @ src_frame.transposed()).to_4x4()
+    back = min((p - mean).dot(face_s) for p in pts) * cp["scale"]
+    at = kmid + nrm * (cp["palm"] - back) + Hd * cp["along"]
+    xf = Matrix.Translation(at) @ R @ Matrix.Scale(cp["scale"], 4) @ Matrix.Translation(-mean)
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    pset = set(piece)
+    faces = [f for f in bm.faces if all(v.index in pset for v in f.verts)]
+    dup = bmesh.ops.duplicate(bm, geom=faces)
+    new_verts = [g for g in dup["geom"] if isinstance(g, bmesh.types.BMVert)]
+    bmesh.ops.transform(bm, matrix=xf, verts=new_verts)
+    dl = bm.verts.layers.deform.verify()
+    gi = group(cp["bone"]).index
+    for v in new_verts:
+        v[dl].clear()
+        v[dl][gi] = 1.0
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
+    COPY_BONES.append((cp["bone"], at, at + Hd * 0.1, hand, True))
+    print(f"[tripo] copy {cp['name']}: {len(piece)} vertices, x{cp['scale']} into {hand} at {tuple(round(c, 3) for c in at)}")
+
 # ---------- helpers ----------
 # `helpers`: bones of the champion's own that the view drives (Chanchu's throat pouch, swollen while his mouth is full),
 # each over a region of the body: an ellipsoid (positions relative to the Head joint: x across, ahead, up; radii x
@@ -1064,6 +1255,12 @@ for hp in cfg.get("helpers", []):
     hb.head = at
     hb.tail = at + Vector((0, -0.1, 0))
     hb.parent = eb[PRE + hp["parent"]]
+for name, at, tail, parent, deforms in BRAID_BONES + COPY_BONES:
+    nb = eb.new(PRE + name)
+    nb.head = at
+    nb.tail = tail
+    nb.parent = eb[PRE + parent]
+    nb.use_deform = deforms
 if cfg.get("mouth"):
     jb = eb.new(PRE + "Jaw")
     at = rel("Head", cfg["mouth"]["hinge"])

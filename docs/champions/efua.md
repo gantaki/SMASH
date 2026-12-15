@@ -1,7 +1,7 @@
 # Efua — Spirit sorceress, controller
 
 > id `efua` · data [`efua.ts`](../../packages/content/src/champions/efua.ts), the Spirit in [`companions.ts`](../../packages/content/src/companions.ts) (`spirit`) · sim [`spirit.ts`](../../packages/sim/src/spirit.ts) · tests [`efua.test.ts`](../../packages/sim/src/efua.test.ts), `crossKit.test.ts` · [ADR 0065](../adr/0065-a-spirit-that-sits-without-being-inside.md) ·
-> status: **first draft with a temporary animated model, no playtest and no bot batch yet**; the kit was agreed with the owner on
+> status: **first draft with its animated model, no playtest and no bot batch yet**; the kit was agreed with the owner on
 > 2026-12-15, its numbers are starting values · HP 170
 
 A sorceress whose Spirit decides which way a body goes. The Spirit either **hangs** where she sent it, and then
@@ -68,30 +68,42 @@ changed the skin, rejected). Owed in a redraw of B: only the raised hand, more f
 Portrait and tile: `assets/art/portraits/efua.webp`, `assets/art/tiles/efua.webp`, placeholders cut from the concept
 (keyed off its background and cropped) by `art-source/characters/efua/make_portrait.py`, not drawn as portraits.
 
-Her temporary animated model is built from the B drawing by `tools/blender/efua_rig.py`. The supplied
-`Shaman_GLB.glb` still needs to be imported. The primitive figure in `buildEfua` remains the loading fallback.
-The Spirit on the field still uses its primitive mask. Her buttons use line icons and the standard telegraphs.
+Her model is the owner's Tripo body (`Shaman_GLB.glb`, rigged in Tripo with the Mixamo preset), kept stripped as
+`art-source/characters/efua/tripo/efua_tripo.glb` (its 4096 px PNG colour map saved again as a JPEG, `strip_pbr.py
+--jpeg`), cleaned by `tools/blender/tripo_rig.py` (config `efua`) and collapsed to 14 k triangles, the face spared.
+The cowrie belt and the masks hanging from it ride the hips whole (`rigid`), so a stride does not bend them. The body
+came with no mask in her hand, which the Spirit needs: `copies` lays a copy of one belt mask, a little larger, on the
+left palm, on a joint of its own (`SpiritMask`), which the client scales to nothing while the Spirit is out (`stow`).
+The primitive figure in `buildEfua` remains the loading fallback. The Spirit on the field still uses its primitive
+mask. Her buttons use line icons and the standard telegraphs.
 
 The right hand alternates an overhand throw and an underhand flick. Both hands gather and drive the Rush forward,
 fold across the face for Shroud, spread wide for Dread, reach high for Terror and stamp the Mask Circle down.
 The left hand sends the mask and curls a finger back as the Spirit leaves. The mask stays hidden until the Spirit
 returns. Masquerade takes the full second to bow, cover the face and raise both hands before the outward sweep.
-The release frames in `render/characters.ts` match the poses in `tools/blender/key_clips.py`.
+The release frames in `render/characters.ts` match the poses in `tools/blender/key_clips.py`; the clips are the ones
+first keyed on her temporary figure, set again on this body. Her gait (walk 1.9, run 5.38) is the one
+`tools/characters/foot_slip.cjs Efua --fit` measures on it.
 
-To rebuild the temporary model with Blender 4.3, run from the repository root.
+Her eight braids are straight ebony locks, fanned out behind her head down to her hands; Tripo left each a piece of
+its own on the Head. `braids` in `tripo_rig.py` finds them (pieces hanging from the back of the head, all within reach
+of it) and lays a chain down each: `BraidL0_0` to `BraidL0_3` (and `L1`–`L3`, `R0`–`R3`), the first a child of `Head`,
+three links and a joint at the tip that only marks the end, the weights blended along the chain. The clips key them
+at rest. `render/Braids.ts` swings them after the clip has played: the end of each link is a damped spring in the
+world drawn toward where the clip holds it, stiffer at the root than at the tip, and no link turns more than a quarter
+of a radian, so they trail behind a run and settle after a stop without swinging round. The springs belong to the
+view, are stepped at a fixed rate (the same at any frame rate) and reset on a blink or a long frame
+(`Braids.test.ts`).
+
+To rebuild with Blender 4.3, from the repository root (the first line only from the owner's export):
 
 ```sh
-build="$PWD/art-source/characters/efua/build/efua.glb"
-blender -b --factory-startup --python-exit-code 1 -P tools/blender/efua_rig.py -- /tmp/efua-rest.glb
-blender -b --factory-startup --python-exit-code 1 -P tools/blender/key_clips.py -- efua /tmp/efua-rest.glb "$build"
-cp "$build" assets/characters/efua.glb
+python3 tools/characters/strip_pbr.py Shaman_GLB.glb art-source/characters/efua/tripo/efua_tripo.glb --jpeg
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/tripo_rig.py -- efua art-source/characters/efua/tripo/efua_tripo.glb art-source/characters/efua/tripo/rig.glb
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/key_clips.py -- efua art-source/characters/efua/tripo/rig.glb "$PWD/art-source/characters/efua/build/efua.glb"
+cp art-source/characters/efua/build/efua.glb assets/characters/efua.glb
 pnpm models:pack efua
 ```
-
-The clips expect the game's humanoid skeleton with finger joints. The `SpiritMask` joint carries only the mask.
-Each pair of braids is weighted along three joints starting with `Braid`, the first a child of `Head`.
-`render/Braids.ts` drives these joints after clip playback. The motion stays local to each view and resets on large
-position jumps. The GLB alone contains the weighted joints and the poses. The springs run in the client.
 
 ## Open
 
@@ -122,4 +134,6 @@ position jumps. The GLB alone contains the weighted joints and the poses. The sp
 - `weaken`'s strength (25%), the haste (25%), Masquerade's 2 s and 3 s, the Rush's 12 damage and 6 s: starting values.
 - **The bot** sends the Spirit onto the enemy and plays the rest by kind; it does not set up the hanging Spirit for a
   Dread or a Rush. No bot batch and no smoke run yet.
-- The model: a floor-length dress hides the legs from an auto-rig (`docs/MODELS.md` §1).
+- The model: the Spirit on the field is still a primitive mask, not the one in her hand (a copy of a belt mask), and
+  her portrait and tile are still cut from the concept. The braids' springs (`render/Braids.ts`) are a first setting:
+  a sharp start swings their tips about half a metre; whether they should swing more is to look at in play.

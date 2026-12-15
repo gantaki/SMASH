@@ -1436,7 +1436,7 @@ export class ChampionView {
   private readonly fieldSocket?: THREE.Vector3;
   /** The bone of the R's thing in hand (`stow` in characters.ts), when the model carries one: Trill's Fork. */
   private readonly stowBone: THREE.Object3D | null;
-  private readonly braids?: Braids;
+  private readonly braids: Braids | null;
   /** The R's thing stands on the field, so the one in hand is hidden (set by GameView from the match). */
   stowed = false;
   /** Time left on Wingbeat. The wind outlasts the hand motion and can overlap another cast. */
@@ -1549,8 +1549,7 @@ export class ChampionView {
     this.root.add(this.candle);
     this.candleFlame = CandleFlames.on([this.candleWick], WICK_FLAME, this.candle);
     this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
-    const head = u.champion === "efua" && this.rig.anim?.root.getObjectByName("Head");
-    if (head) this.braids = new Braids(head);
+    this.braids = Braids.of(this.rig.anim?.root.getObjectByName("Head"));
     if (u.champion === "ferro" && this.rig.anim) this.field = attachField(this.rig.anim.root, true);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     if (u.champion === "hush" && this.rig.anim && !reducedMotion) this.moth = mothMotion(this.rig.anim.root);
