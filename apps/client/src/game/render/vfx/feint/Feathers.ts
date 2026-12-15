@@ -87,6 +87,8 @@ interface Flying {
   eng: Engine;
   streak: Streak;
   dist: number;
+  x: number;
+  z: number;
   peel: number;
   tw: number;
   seen: boolean;
@@ -243,7 +245,7 @@ export class Feathers {
     if (!f) {
       const look = LOOK[code];
       const eng = this.engOf(look);
-      f = { look, eng, streak: eng.streaks.take(look.core, look.halo), dist: Math.max(0, p.dist), peel: 0, tw: 0, seen: true, dx, dz };
+      f = { look, eng, streak: eng.streaks.take(look.core, look.halo), dist: 0, x, z, peel: 0, tw: 0, seen: true, dx, dz };
       this.flying.set(p.id, f);
       this.release(f, head, dir);
     }
@@ -251,7 +253,14 @@ export class Feathers {
     f.seen = true;
     f.dx = dx;
     f.dz = dz;
-    f.dist += p.speed * dt;
+    // Only shed feathers along the visible path. A late snapshot or a portal must not
+    // paint the missing flight behind a newly visible shot, nor connect two gates.
+    const step = Math.hypot(x - f.x, z - f.z);
+    if (step > Math.max(1, p.speed * dt * 2) || step > STREAK.ribbon * look.scale) {
+      f.dist = f.peel = f.tw = 0;
+    } else f.dist += step;
+    f.x = x;
+    f.z = z;
     eng.feathers.put(_c.copy(head).addScaledVector(dir, -look.flen / 2), dir, look.flen, look.fw, 1, SHEEN);
     eng.glows.put(_c.copy(head).addScaledVector(dir, -look.flen * 0.45), dir, look.flen * HALO.len, look.fw * HALO.w, 1, 0.5);
     aimStrip(f.streak.core, _c.copy(head).addScaledVector(dir, -look.flen * 0.55), dir, Math.min(f.dist, STREAK.core * look.scale), 1);

@@ -84,7 +84,7 @@ export interface HurtOptions {
   directed?: boolean;
   /** A directed blow that shoves (applyOnHit): a counter or a fake-out it meets is broken, and the blow lands whole. */
   pierces?: boolean;
-  /** The ability whose hit it is, reported in the damage event (for presentation only: a voice line). */
+  /** The ability whose hit it is, reported in the damage event for presentation (voice lines and impact sounds). */
   ability?: string;
   /** A shot that went through a gate pair: its pull drags the target back through it (`pull`'s `via`). */
   via?: PullVia;
@@ -229,7 +229,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (!orb.alive) return false;
     orb.hp -= damage;
     orb.lastHitter = creditId;
-    events.push({ t: "damage", target: -1, targetKind: "orb", source: creditId, amount: damage, absorbed: 0, reduced: 0, x: orb.x, z: orb.z, dot, ...origin });
+    events.push({ t: "damage", target: -1, targetKind: "orb", source: creditId, amount: damage, absorbed: 0, reduced: 0, x: orb.x, z: orb.z, dot, ...origin, ...ability });
     if (orb.hp <= 0) breakOrb(ctx);
     return true;
   }
@@ -947,7 +947,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   // Before the shove: the light this hit leaves already carries it.
   if (onHit.light) {
     const on = addStacks(ctx, target, "light", onHit.light.stacks ?? 1, onHit.light.maxStacks, onHit.light.duration, source);
-    if (on) ctx.events.push({ t: "lighten", unit: target.id, source: on.owner, stacks: on.stacks });
+    if (on) ctx.events.push({ t: "lighten", unit: target.id, source: on.owner, stacks: on.stacks, ...(on.refresh && { refresh: true }) });
   }
   // A doom its own champion put on the target: fed by this hit (or filled), or snuffed (it goes off now).
   if (onHit.feedsDoom) feedDoom(ctx, target, onHit.feedsDoom, source);
@@ -1028,9 +1028,9 @@ export interface ObstacleBlow {
 
 /** What can be broken loses health and breaks; stone and concrete take nothing. A raised wall is taken off the field. */
 export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number, blow?: ObstacleBlow): void {
-  if (!o.alive || !fighting(ctx)) return;
+  if (!o.alive || damage <= 0 || !fighting(ctx)) return;
   // A damaging blow rings the pair. Walking into a bumper and bouncing off it stay passive.
-  if (o.kind === "bumper" && damage > 0 && blow?.by) {
+  if (o.kind === "bumper" && blow?.by) {
     const s = ctx.state;
     if (!s.training.lab && arenaOf(s).echo && (!s.echo || s.roundTime - s.echo.at >= rules.echo.cooldown - 1e-9)) {
       s.echo = { at: s.roundTime, dir: o.x < 0 ? -1 : 1, source: creditOf(s, blow.by)?.id ?? blow.by.id, hit: [], orb: false };

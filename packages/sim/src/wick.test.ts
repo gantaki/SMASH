@@ -192,6 +192,18 @@ describe("Tenebra's numbers", () => {
 });
 
 describe("Hex Candle: a clock over the head", () => {
+  it("warns once in the last 0.6 s of either candle, independently of its initial duration", () => {
+    for (const spec of [doom, shortDoom]) {
+      const s = scene();
+      light(s, s.b, spec);
+      expect(of(s.run(spec.duration - 0.65), "doomWarning")).toHaveLength(0);
+      expect(of(s.run(0.1), "doomWarning")).toEqual([{ t: "doomWarning", unit: s.b.id, source: s.a.id }]);
+      const rest = s.run(0.7);
+      expect(of(rest, "doomWarning")).toHaveLength(0);
+      expect(of(rest, "doomBurst")).toHaveLength(1);
+    }
+  });
+
   it("burns out: its damage on the bearer, half of it back to Tenebra as health, and nobody is moved", () => {
     const s = scene();
     place(s.a, -6, 4.5);
@@ -251,6 +263,7 @@ describe("Hex Candle: a clock over the head", () => {
     s.press(1, "q", 0, 9);
     const ev = s.run(doom.duration + 0.5);
     expect(fired(ev, s.b)).toEqual(["tally.overwind"]);
+    expect(of(ev, "doomWarning")).toHaveLength(0);
     expect(of(ev, "doomBurst")).toEqual([]);
     expect(s.b.hp).toBe(hp);
     expect(of(ev, "heal").filter((e) => e.unit === s.a.id)).toEqual([]);

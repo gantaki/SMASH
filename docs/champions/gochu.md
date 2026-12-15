@@ -84,8 +84,8 @@ he hides in it gets 1 s on a stunned crab in brine.
 
 ## Look
 
-Animated model `assets/characters/gochu.glb` ([ADR 0008](../adr/0008-animated-champion-models.md)); Pinch Toss borrows
-the Sear Claw clip until it has its own. The Kimchi Jar is a placeholder built in code. Effects are drawn in code
+Animated model `assets/characters/gochu.glb` ([ADR 0008](../adr/0008-animated-champion-models.md)); Pinch Toss uses the `toss` cut of the heavy gesture. Scuttle uses the short `sidestep` loop.
+The `pot` gesture sends out the jar. Steam is heard at departure and the jar rattles where it lands. The Kimchi Jar is a placeholder built in code. Effects are drawn in code
 (`apps/client/src/game/render/vfx/gochu/`): two jaws closing with a snap and a sear (the ambush hotter), a glazed cake
 with a ribbon of heat, a glossy strip of chili sauce behind the scuttle, a steam cloud and wake (chili haze for Pepper
 Ambush), a jar that tumbles through the air and rattles with steam while he hides in it, a thin brine

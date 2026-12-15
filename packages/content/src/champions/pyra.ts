@@ -44,7 +44,7 @@ export const pyra: Champion = {
       color: FIRE,
       // A hybrid: Spine flashes where she casts and where it lands; in flight a ball of fire and a ribbon in code.
       vfx: { fire: "pyra_cast", hit: "pyra_bolt_hit", code: "pyra_fire_bolt" },
-      sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_hit" },
+      sfx: { cast: "ember_draw", fire: "ember_bolt", hit: "fire_hit" },
     },
     secondary: {
       kind: "projectile",
@@ -80,12 +80,13 @@ export const pyra: Champion = {
       color: "#ff5a1f",
       // A hybrid: the Spine flash of the release; the ball gathered in her hand, its flight and its blast in code.
       vfx: { fire: "pyra_cast_big", code: "pyra_fireball" },
-      sfx: { cast: "fire_charge", fire: "fireball", hit: "fire_explosion" },
+      sfx: { cast: "inferno_draw", fire: "inferno", split: "wisp_split", hit: "fire_explosion" },
     },
     mobility: withEx<BlinkAbility>(
       {
         kind: "blink",
         id: "pyra.blink",
+        sfx: { fire: "ember_step" },
         // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
         immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
         name: "Blink",
@@ -146,7 +147,7 @@ export const pyra: Champion = {
       // Put on again every half second while they stand in it: stepping out ends the slow within a second.
       onTick: { damage: 0, status: [{ id: "burn", duration: 2, amount: 3 }, { id: "slow", duration: 1, amount: 0.5, fading: true }] },
       color: "#ff6a1a",
-      sfx: { cast: "windup_fire", fire: "fireball", hit: "fire_hit" },
+      sfx: { cast: "ember_draw", fire: "flame_front", hit: "fire_hit" },
     },
     companion: {
       kind: "companionCommand",
@@ -157,7 +158,7 @@ export const pyra: Champion = {
       cooldown: 11,
       energyCost: 25,
       color: FIRE,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "wisp_call" },
     },
     ultimate: {
       kind: "groundAoe",

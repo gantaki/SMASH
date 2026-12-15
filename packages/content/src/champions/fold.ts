@@ -47,7 +47,7 @@ export const fold: Champion = {
       color: PAPER,
       // A paper dart folded in her hand, a crease of light behind it, paper torn where it strikes (render/vfx/fold/Dart.ts).
       vfx: { code: "fold_dart" },
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "blade_hit" },
+      sfx: { fire: "paper_dart", hit: "paper_cut" },
     },
     secondary: {
       kind: "projectile",
@@ -69,11 +69,12 @@ export const fold: Champion = {
       vfx: { code: "fold_crease" },
       cratePush: 8,
       color: CREASE,
-      sfx: { cast: "windup_bash", fire: "fire_bolt", hit: "heavy_hit" },
+      sfx: { cast: "paper_fold", fire: "paper_crease", hit: "paper_tear" },
     },
     mobility: {
       kind: "blink",
       id: "fold.slip",
+      sfx: { fire: "paper_slip" },
       // Immaterial frames (ADR 0047), the owner's call (8 December 2026): from the press, through the whole wind-up, and
       // 0.3 s after she arrives, while she unfolds again (the paper flight to come is drawn over those); acting again
       // brings her back at once. Longer than the rule's half second: content.test.ts lists it.
@@ -94,6 +95,7 @@ export const fold: Champion = {
       {
         kind: "gravityWell",
         id: "fold.pleat",
+        sfx: { fire: "pleat" },
         name: "Pleat",
         description: "For {2 s}, a fold {2 m} in front of her swallows enemy shots. With the *Crane*'s gates open, they fly on out of the gate under it, as hers. It stops no melee blow.",
         icon: "pleat",
@@ -136,7 +138,7 @@ export const fold: Champion = {
       color: "#3fae5a",
       // A paper frog hops to the circle; an enemy it turns is drawn as one, hopping (render/vfx/fold/Frog.ts).
       vfx: { code: "fold_frog" },
-      sfx: { cast: "windup_fire", fire: "aoe_mark" },
+      sfx: { cast: "paper_fold", fire: "paper_hop" },
     },
     companion: {
       kind: "companionCommand",
@@ -147,7 +149,7 @@ export const fold: Champion = {
       cooldown: 13,
       energyCost: 25,
       color: PAPER,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "crane_wing" },
     },
     ultimate: {
       kind: "foldOver",
@@ -167,7 +169,7 @@ export const fold: Champion = {
       color: CREASE,
       // A pleated page turned over the crease, lit as an ultimate (render/vfx/fold/FoldOver.ts).
       vfx: { code: "fold_over" },
-      sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "ground_slam" },
+      sfx: { cast: "ult_cast", fire: "fold_mark", hit: "fold_crush" },
     },
   },
 };

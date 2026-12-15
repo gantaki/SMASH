@@ -84,7 +84,10 @@ hat, flames on its brim and for eyes. The Votives are five ivory candles of unev
 burning in her own flame (`render/candleFlames.ts`, the flames on her model), floating on their way; set down, their
 circle is a thin glyph of light (`render/glyphRing.ts`: two lines and a band of runes, traced round while it closes); the effigy a wax doll with a pin, a thread along the floor to its
 victim and a faint ring of its 6 m link; a `doom` is a candle over the bearer's head that shortens with its time, burning in
-the same flame, bigger with every feed. No sounds or voice of her own (borrowed sounds).
+the same flame, bigger with every feed. An ignition, a feed and a two-note warning in the last 0.6 s
+mark the candle. A cleanse and an outlived candle hiss. A damaging early detonation has a shorter
+impact than a full burn. Wax Seal reaches its clasp as protection starts and relaxes over the last
+quarter second. She has no voice pack.
 
 ## Effects
 

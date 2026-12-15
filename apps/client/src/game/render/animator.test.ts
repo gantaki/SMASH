@@ -19,10 +19,49 @@ function setup(gait: Gait) {
   }
   const animator = new Animator(root, ["idle", "walk", "run", "kickback", "hit"].map(clip), gait);
   const clips = (animator as unknown as { clips: Map<string, { lower: THREE.AnimationAction }> }).clips;
-  return { animator, scale: (name: string) => clips.get(name)!.lower.timeScale };
+  return { animator, time: (name: string) => clips.get(name)!.lower.time, scale: (name: string) => clips.get(name)!.lower.timeScale };
 }
 
 describe("animator", () => {
+  it("crosses the strike on time even across a long frame and a late first snapshot", () => {
+    const { animator, time } = setup({ walk: 2, run: 8 });
+    animator.play("kickback", false, { duration: 1.3, timing: { fraction: 0.44, seconds: 0.75, elapsed: 0.2 } });
+    animator.update(0.5);
+    expect(time("kickback")).toBeCloseTo(0.44 * 0.7 / 0.75);
+    animator.update(0.1);
+    expect(time("kickback")).toBeCloseTo(0.44 + 0.05 / 1.3);
+    animator.update(0.1);
+    expect(time("kickback")).toBeCloseTo(0.44 + 0.15 / 1.3);
+  });
+
+  it.each([true, false])("cancels without advancing the strike, then restarts cleanly (held %s)", (hold) => {
+    const { animator, time } = setup({ walk: 2, run: 8 });
+    animator.play("hit", false, { hold, timing: { fraction: 0.5, seconds: 1, elapsed: 0 } });
+    animator.update(0.2);
+    animator.cancel();
+    animator.update(0.25);
+    expect(animator.current).toBeNull();
+    expect(time("hit")).toBeCloseTo(0.1);
+    animator.play("hit", false);
+    animator.update(0.2);
+    expect(time("hit")).toBeCloseTo(0.2);
+  });
+
+  it("pulses a held pose only after reaching it and leaves its replacement alone", () => {
+    const { animator, time } = setup({ walk: 2, run: 8 });
+    animator.play("hit", false, { hold: true });
+    animator.pulse("hit", 0.7);
+    animator.update(0.2);
+    expect(time("hit")).toBeCloseTo(0.2);
+    animator.update(1);
+    animator.pulse("hit", 0.7);
+    animator.update(0.1);
+    expect(time("hit")).toBeCloseTo(0.7);
+    animator.play("kickback", false);
+    animator.pulse("hit", 0.8);
+    expect(time("kickback")).toBe(0);
+  });
+
   it("matches the stride to the speed", () => {
     const { animator, scale } = setup({ walk: 2, run: 8 });
     animator.locomote(1);
@@ -85,9 +124,8 @@ describe("animator", () => {
 
   describe("turned to the way it goes", () => {
     /** A champion's chain, hips to chest, with clips that hold every bone straight (as a clip sets them afresh). */
-    function chain() {
+    function chain(names = ["Hips", "Spine02", "Spine01", "Spine"]) {
       const root = new THREE.Object3D();
-      const names = ["Hips", "Spine02", "Spine01", "Spine"];
       let parent = root;
       for (const name of names) {
         const bone = new THREE.Object3D();
@@ -117,6 +155,15 @@ describe("animator", () => {
       };
       return { animator, clips, yaw, run, playing };
     }
+
+    it("turns Solara's hips with the spine numbered from bottom to top", () => {
+      const { yaw, run, playing } = chain(["Hips", "Spine", "Spine01", "Spine02"]);
+      run(6.6, Math.PI / 2);
+      expect(yaw("Hips")).toBeCloseTo(Math.PI / 2, 2);
+      expect(yaw("Spine02")).toBeCloseTo(0, 2);
+      run(6.6, Math.PI);
+      expect(playing("runBack")).toBe(true);
+    });
 
     it("runs sideways with the hips turned to the way and the chest kept to the aim", () => {
       const { yaw, run, playing } = chain();

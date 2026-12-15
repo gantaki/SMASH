@@ -13,6 +13,10 @@ import { DEFAULT_SETTINGS, settings as globalSettings, type Settings, type Setti
 import { MUSIC, MUSIC_MIX, SOUNDS, SOUND_IDS, type SoundBus, type SoundDef } from "./manifest.ts";
 
 export interface PlayOptions {
+  /** Stable unit id. A fan shares a throttle, two champions do not. */
+  emitter?: number;
+  /** A local action or an ultimate may displace a quieter world sound. */
+  focus?: "local" | "ultimate";
   /** Multiplies the manifest volume. */
   volume?: number;
   /** Playback rate multiplier (before the manifest's random variance). */
@@ -25,6 +29,25 @@ export interface PlayOptions {
 
 const STORAGE_KEY = "smash.audio";
 const MAX_VOICES = 24;
+
+interface ActiveVoice {
+  rank: number;
+  stop: () => void;
+}
+
+const CONTROL = new Set(["wall_contact", "iron_contact", "drum_ready", "cable_snap", "slam", "stun_wall", "stun", "counter_trigger", "counter_break", "hurt", "shield_block", "energy_full",
+  "hex_warn", "ferro_lock", "ferro_collapse", "hunt_mark", "hunt_snap", "pleat_out", "pleat_return"]);
+// Confirmed changes of state beat ordinary releases when every source is occupied.
+const STATE_CUES = new Set(["web_hang", "web_land", "gulp_chomp", "gulp_shot", "gulp_eject", "heave_grip", "anchor_clang", "seal_stop"]);
+const AMBIENT = new Set(["stone_hit", "wood_hit", "wood_break", "stone_break", "crate_bump"]);
+
+function voiceRank(id: string, def: SoundDef, opts: PlayOptions): number {
+  if (def.bus === "cue" || id === "ult_cast" || opts.focus === "ultimate") return 5;
+  if (opts.focus === "local" || CONTROL.has(id)) return 4;
+  if (def.bus === "voice" || STATE_CUES.has(id)) return 3;
+  if (AMBIENT.has(id)) return 0;
+  return (opts.volume ?? 1) < 0.55 ? 1 : 2;
+}
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
@@ -60,7 +83,7 @@ export class AudioEngine {
   private readonly buffers = new Map<string, AudioBuffer[]>();
   private readonly lastVariant = new Map<string, number>();
   private readonly lastPlayed = new Map<string, number>();
-  private voices = 0;
+  private readonly active = new Set<ActiveVoice>();
   /** The "Sound" switch as last applied, to tell whether a change of the store was it. */
   private soundOn: boolean;
   /** The music's volume before N took it to nothing: what N brings back. */
@@ -238,15 +261,23 @@ export class AudioEngine {
     const buses = this.buses;
     if (!ctx || !buses || !this.soundOn || this.disposed || ctx.state !== "running") return null;
     const def = this.defs.get(id);
-    const buffer = this.pickVariant(id);
-    if (!def || !buffer) return null;
-    if (this.voices >= MAX_VOICES) return null;
+    if (!def || !this.buffers.has(id)) return null;
     const now = ctx.currentTime * 1000;
+    const key = opts.emitter === undefined ? id : `${id}:${opts.emitter}`;
     if (def.throttleMs !== undefined) {
-      const last = this.lastPlayed.get(id);
+      const last = this.lastPlayed.get(key);
       if (last !== undefined && now - last < def.throttleMs) return null;
     }
-    this.lastPlayed.set(id, now);
+    const rank = voiceRank(id, def, opts);
+    let victim: ActiveVoice | undefined;
+    if (this.active.size >= MAX_VOICES) {
+      for (const v of this.active) {
+        if (v.rank < (victim?.rank ?? rank)) victim = v;
+      }
+      if (!victim) return null;
+    }
+    const buffer = this.pickVariant(id);
+    if (!buffer) return null;
     try {
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -269,23 +300,32 @@ export class AudioEngine {
         this.duck(ctx, buses.sfx, def.duck, seconds);
         if (this.music) this.duckMusic(ctx, this.music.duck, seconds);
       }
-      this.voices++;
+      // Free the slot immediately, including on a manual cancel. The short release tail
+      // still owns its nodes until onended. It must never free a replacement's slot.
+      const voice: ActiveVoice = {
+        rank,
+        stop: () => {
+          if (!this.active.delete(voice)) return;
+          try {
+            gain.gain.setTargetAtTime(0, ctx.currentTime, STOP_FADE);
+            source.stop(ctx.currentTime + STOP_FADE * 5);
+          } catch {
+            // Already stopped.
+          }
+        },
+      };
       source.onended = () => {
-        this.voices = Math.max(0, this.voices - 1);
+        this.active.delete(voice);
         source.disconnect();
         gain.disconnect();
         if (tail !== gain) tail.disconnect();
         opts.onEnded?.();
       };
       source.start();
-      return () => {
-        try {
-          gain.gain.setTargetAtTime(0, ctx.currentTime, STOP_FADE);
-          source.stop(ctx.currentTime + STOP_FADE * 5);
-        } catch {
-          // Already stopped.
-        }
-      };
+      victim?.stop();
+      this.active.add(voice);
+      if (def.throttleMs !== undefined) this.lastPlayed.set(key, now);
+      return voice.stop;
     } catch {
       // Never let audio break the frame.
       return null;
@@ -379,6 +419,7 @@ export class AudioEngine {
     this.buffers.clear();
     this.loads.clear();
     this.lastPlayed.clear();
+    this.active.clear();
     const ctx = this.ctx;
     this.ctx = null;
     this.master = null;

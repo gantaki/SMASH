@@ -16,6 +16,8 @@ import { gltfLoader } from "./gltf.ts";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { keep, share, shareTexture, texturesOf } from "./gfx.ts";
 import { toonCopy, toonFrom } from "./toon.ts";
+import { rigMoth } from "./mothRig.ts";
+import { actionClips } from "./actionClips.ts";
 import type { Gait } from "./animator.ts";
 import { asset } from "../../asset.ts";
 
@@ -68,6 +70,10 @@ export interface AbilityClip {
   clip: string;
   strike?: number;
   hold?: boolean;
+  /** Turn the model during a spinning channel, in radians per second. */
+  spin?: number;
+  /** Fraction of the end of a held clip to ease through between channel ticks. */
+  pulse?: number;
   charge?: string;
   carry?: string;
   toss?: string;
@@ -78,6 +84,8 @@ export interface AbilityClip {
   empowered?: { clip: string; strike: number };
   /** Played instead of `clip` every other time the ability is pressed (one hook and then the other), with the same strike. */
   alternate?: string;
+  /** Same contact time, longer recovery as the last round leaves the drum. */
+  lastRound?: string;
   /** The clip of a leap out of the ability (a counter's vault), fitted to the leap; `clip` stays the stance's. */
   leap?: string;
   /** The shortest it may be fitted to (s), when shorter than the usual shortest (Units.ts CLIP_MIN): a lightning strike. */
@@ -106,15 +114,15 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.38, run: 8.7 },
+      gait: { walk: 2.52, run: 8.53 },
       abilities: {
         // Strike points measured with clip_review.py: the claw-arm's slash crosses straight ahead at frame 10.5 of
         // 22, the throw lets go at 12.5 of 25 and the two-handed slam that calls the pot down hits the bottom at
         // 11.5 of 20.
         "gochu.searClaw": { clip: "attack", strike: 0.48 },
         "gochu.tteokbokki": { clip: "throw", strike: 0.5 },
-        // The E skills (ADR 0021) borrow a clip of their kit until they have their own.
-        "gochu.pinchToss": { clip: "attack", strike: 0.48 },
+        "gochu.pinchToss": { clip: "toss", strike: 0.45 },
+        "gochu.kimchiJar": "pot",
         "gochu.crabRamen": { clip: "cast", strike: 0.57 },
       },
     },
@@ -126,14 +134,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // Contact frames at 30 fps. Discs 9/18, heavy 21/37, blink 10/23,
         // field 15/27 and five-shot fan 17/39.
-        "ferro.disc": { clip: "attack", alternate: "backhand", strike: 9 / 18 },
+        "ferro.disc": { clip: "castRight", alternate: "castLeft", strike: 9 / 18 },
         "ferro.polarity": { clip: "polarity", strike: 21 / 37 },
         "ferro.disassemble": { clip: "disassemble", strike: 10 / 23 },
         "ferro.plating": "plating",
         "ferro.flux": { clip: "flux", strike: 15 / 27 },
         "ferro.flux.ex": { clip: "fluxGate", strike: 15 / 27 },
         "ferro.core": "deploy",
-        "ferro.singularity": { clip: "singularity", strike: 17 / 39 },
+        "ferro.singularity": { clip: "scatter", strike: 17 / 39 },
       },
     },
   },
@@ -141,16 +149,18 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.28, run: 8.2 },
+      gait: { walk: 2.28, run: 7.87 },
       abilities: {
         // The chop starts with the axe raised overhead; the axe meets the ground at frame 12 of 21 (clip_review.py).
         "grakk.cleave": { clip: "attack", strike: 0.57 },
         // Cut and measured with clip_review.py: the over-shoulder throw's release comes halfway.
         "grakk.axeThrow": { clip: "cast", strike: 0.52 },
-        "grakk.shieldBash": { clip: "attack", strike: 0.57 },
+        "grakk.shieldBash": { clip: "shove", strike: 0.5 },
+        "grakk.shieldWall": { clip: "guard", hold: true, min: 0.1 },
+        "grakk.standard": "plant",
         "grakk.leap": "leap",
         // The axe swung out wide, held while the view spins the body for the whole Whirlwind.
-        "grakk.whirlwind": { clip: "spin", hold: true },
+        "grakk.whirlwind": { clip: "spin", hold: true, spin: 16 },
       },
     },
   },
@@ -163,8 +173,10 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // Measured with clip_review.py: the casting hand's fastest frame, where the spell leaves it.
         "pyra.fireBolt": { clip: "bolt", strike: 0.39 },
-        "pyra.fireball": { clip: "fireball", strike: 0.44 },
-        "pyra.firewall": { clip: "meteor", strike: 0.55 },
+        "pyra.fireball": { clip: "fireball", strike: 0.49 },
+        "pyra.blink": { clip: "vanish", strike: 0.4 },
+        "pyra.wisp": "kindle",
+        "pyra.firewall": { clip: "ring", strike: 0.6 },
         // No wind-up: the clip opens on the arms flung out as the nova goes off.
         "pyra.flameShield": "shield",
         // The arms come down from the sky into a crouch at frame 15 of 28 (the rest settles into the idle).
@@ -184,10 +196,10 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Stoneskin guard last as long as the dash and the brace.
         "cairn.maul": { clip: "attack", strike: 0.435, empowered: { clip: "slam", strike: 0.53 } },
         "cairn.ram": { clip: "ram", hold: true },
-        "cairn.raiseWall": { clip: "stomp", strike: 0.5 },
-        "cairn.faultLine": { clip: "stomp", strike: 0.5 },
+        "cairn.raiseWall": { clip: "raise", strike: 0.5 },
+        "cairn.faultLine": { clip: "drive", strike: 0.5 },
         "cairn.stoneskin": { clip: "brace", hold: true },
-        "cairn.colosseum": { clip: "stomp", strike: 0.5 },
+        "cairn.colosseum": { clip: "arena", strike: 0.5 },
       },
     },
   },
@@ -199,11 +211,12 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // Measured with clip_review.py: the right hand reaches ahead (shard), both hands meet ahead in the lunge
         // (push), both hands hit the floor (maelstrom). Repulse goes off at once: its thrust comes early.
-        "lune.moonshard": { clip: "shard", strike: 0.5 },
+        "lune.moonshard": { clip: "volley", strike: 0.4 },
+        "lune.moon": "orbit",
         // Ebb is a shove at range: a two-handed push. Moonring is a shot of moonlight: the reaching hand.
         "lune.ebb": { clip: "push", strike: 0.52 },
-        "lune.moonring": { clip: "shard", strike: 0.5 },
-        "lune.repulse": "well",
+        "lune.moonring": { clip: "halo", strike: 0.5 },
+        "lune.repulse": { clip: "well", strike: 0.25 },
         // The Collapse is drawn as the Maelstrom was: both hands on the floor.
         "lune.collapse": { clip: "maelstrom", strike: 0.52 },
       },
@@ -214,7 +227,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       weapon: "RightHand",
       // Short legs: a shorter stride than the rest of the roster.
-      gait: { walk: 1.6, run: 6.25 },
+      gait: { walk: 1.6, run: 6.832 },
       abilities: {
         // Every clip of his is keyed by hand (key_clips.py), the strike where the blow lands in it: both paws shoved
         // out for the spray (frame 8 of 19), the javelin throw of the long quill (let go at 13.5 of 30, the paw passing his shoulder), the bow that flings the
@@ -226,6 +239,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "quill.quillRain": { clip: "rain", strike: 0.41 },
         "quill.tumble": { clip: "tuck", hold: true },
         "quill.bristle": { clip: "bristle", hold: true },
+        "quill.hoglet": "send",
         "quill.quillburst": { clip: "release", charge: "coil" },
       },
     },
@@ -238,13 +252,9 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.4, run: 8.5 },
       abilities: {
-        // Measured with clip_review.py. The shot opens on the aim and the recoil throws the gun up over frames 0-3 of
-        // 20 (the hand fastest at frame 1, 3.4 m/s; still again by frame 3): 0.12 (frame 2.4) lands the bullet in that
-        // kick, past its start, so a 0.08 s wind-up plays the clip in 0.67 s rather than stretching it to CLIP_MAX.
-        // Shots come faster than the clip, and each starts it again from the aim, so a drum is the arm held out and
-        // kicking. Fanfire's draw snaps up and the hammer is fanned from frame 13 of 32.
-        "tally.sixShooter": { clip: "shot", strike: 0.12 },
-        "tally.lasso": { clip: "shot", strike: 0.12 },
+        // The 40 ms cast ends on the aimed pose. The quick and final takes recoil after release.
+        "tally.sixShooter": { clip: "quick", lastRound: "last", strike: 0.08, min: 0.5 },
+        "tally.lasso": { clip: "lasso", strike: 0.4 },
         "tally.sixShooter.ex": { clip: "fan", strike: 0.4 },
         // The rifle shouldered: the hold is reached over the wind-up and held; every shot (each slug of the Drumfire)
         // plays the kick from it, the chest and the muzzle snapping up.
@@ -265,22 +275,22 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // (retarget_clips.py --plant), the rest keyed by hand (key_clips.py). The hand mirror rides her left hand in
       // every clip; the right hand throws.
       weapon: "RightHand",
-      gait: { walk: 2.07, run: 7.14 },
+      gait: { walk: 2.194, run: 7.14 },
       abilities: {
         // The strike is where the throwing hand arrives: the backhand flick of the Quick Feather (frame 8 of 18), the
         // overhand dart of the Pincer (15 of 28), the underhand toss of the Lure with the mirror flashed (9 of 22),
-        // the cape wrapped round her in the Switch (3 of 14; her doubles wrap with her, so it gives none of them
-        // away), both arms flung up for the Hall of Mirrors (12 of 26). The Fake Out and the Double have no wind-up:
+        // the cape wrapped round her in the Switch (3 of 14; only her team sees the wrap), both arms flung up for the
+        // Hall of Mirrors (12 of 26). The Double is instant. Fake Out has a 0.1 s wind-up:
         // the bluff (the mirror up before her face, the other hand flourished) plays as the stance begins, for her own
         // team only (the other team is shown no Fake Out); the Double's reveal (the hand swept out ahead, palm up)
         // plays for everyone, made with her by every double the other team sees.
-        "feint.quickFeather": { clip: "flick", strike: 0.44 },
-        "feint.pincer": { clip: "dart", strike: 0.54 },
+        "feint.quickFeather": { clip: "backhand", strike: 0.44 },
+        "feint.pincer": { clip: "overarm", strike: 0.54 },
         "feint.lure": { clip: "lure", strike: 0.41 },
-        "feint.switch": { clip: "switch", strike: 0.21 },
+        "feint.switch": { clip: "wrap", strike: 0.21 },
         "feint.fakeOut": "bluff",
         "feint.double": "conjure",
-        "feint.hallOfMirrors": { clip: "mirrors", strike: 0.46 },
+        "feint.hallOfMirrors": { clip: "fan", strike: 0.46 },
       },
     },
   },
@@ -298,18 +308,19 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // Measured with clip_review.py. Needlework: the needle cocked beside the ear and darted overhand, let go at
         // frame 7 of 16. Unravel: the right hand reaches ahead and yanks the threads up past her shoulder at 8 of 20
-        // (Cross Stitch plays the same). Slip Stitch: a quick bow, the right hand stabbing a pin into the floor at the
+        // (Cross Stitch yanks twice). Slip Stitch: a quick bow, the right hand stabbing a pin into the floor at the
         // blink, 5 of 18. Sealed Lips: the left forefinger draws the thread from her lips and points it at the place,
         // 7 of 20. Embroidery: four stitches into the cloth held in her left hand, then both hands draw the loop shut
-        // overhead at 40 of 56. Tight Knot (both hands before the chest, a thread pulled taut) is held for the stance;
+        // overhead after the fourth point. Tight Knot (both hands before the chest, a thread pulled taut) is held for the stance;
         // Shuttle (the gold needle hurled overhand) has no wind-up and plays as it goes.
         "nagi.needle": { clip: "needle", strike: 0.44 },
         "nagi.baste": { clip: "unravel", strike: 0.4 },
+        "nagi.baste.ex": { clip: "cross", strike: 0.4 },
         "nagi.backstitch": { clip: "slip", strike: 0.28 },
         "nagi.snare": { clip: "knot", hold: true },
         "nagi.seam": { clip: "seal", strike: 0.35 },
         "nagi.spool": "shuttle",
-        "nagi.cut": { clip: "embroidery", strike: 0.71, max: 2.4 },
+        "nagi.cut": { clip: "stitch", strike: 0.7, max: 2.5 },
       },
     },
   },
@@ -320,22 +331,21 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // (retarget_clips.py --plant), the idle and the flinch keyed again on her own upright stance and every button
       // keyed by hand (key_clips.py). Her throwing hand is the right.
       weapon: "RightHand",
-      // Measured on the planted sole by a scratch script that read Jana's build at 2.21 and 7.09 against her 2.07 and
-      // 7.14: scaled by the same ratio. Look for sliding feet before trusting it to the centimetre.
-      gait: { walk: 2.01, run: 7.02 },
+      // Fitted across five headings on the shipped rig (foot_slip.cjs).
+      gait: { walk: 2.131, run: 7.16 },
       abilities: {
         // The strike is where the hand lets go: the overhand Paper Dart from beside her ear (frame 7 of 18), both palms
         // driven out ahead and apart for the Crease (13 of 28), the underhand lob of the Paper Frog, the left hand
         // pointing (7 of 18), both arms brought down over the front for the Fold Over (12 of 30). Slip folds her up,
         // arms crossed and sunk, at the blink (5 of 20) and opens her out where she lands. The Pleat (palms thrown up
         // before her) and the Crane (cupped hands, then the right arm sends it up) have no wind-up: they play as they go.
-        "fold.paperDart": { clip: "dart", strike: 0.39 },
-        "fold.crease": { clip: "crease", strike: 0.46 },
-        "fold.slip": { clip: "slip", strike: 0.25 },
+        "fold.paperDart": { clip: "snap", strike: 0.39 },
+        "fold.crease": { clip: "press", strike: 0.46 },
+        "fold.slip": { clip: "tuck", strike: 0.25 },
         "fold.pleat": "pleat",
         "fold.paperFrog": { clip: "frog", strike: 0.39 },
         "fold.crane": "crane",
-        "fold.foldOver": { clip: "foldover", strike: 0.4 },
+        "fold.foldOver": { clip: "flatten", strike: 0.4 },
       },
     },
   },
@@ -355,14 +365,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Bog's stamp of the right foot (8 of 20), Big Gulp's lunge into the cone (12 of 26). The Belly Flop is fitted
         // to the whole leap and lands belly first at its end. Open Wide's gape (the head tipped back, the arms spread
         // like a goalkeeper's) is held for the stance. The Tadpole has no wind-up: the hand sweeps it on, palm up.
-        "gulp.spitball": { clip: "spit", strike: 0.44 },
+        "gulp.spitball": { clip: "pop", strike: 0.44 },
         "gulp.spitOut": { clip: "spitout", strike: 0.5 },
-        "gulp.tongue": { clip: "tongue", strike: 0.46 },
-        "gulp.bellyFlop": "flop",
+        "gulp.tongue": { clip: "lash", strike: 0.46 },
+        "gulp.bellyFlop": "belly",
         "gulp.openWide": { clip: "maw", hold: true },
         "gulp.bog": { clip: "bog", strike: 0.4 },
         "gulp.tadpole": "beckon",
-        "gulp.bigGulp": { clip: "gulp", strike: 0.46 },
+        "gulp.bigGulp": { clip: "inhale", strike: 0.46 },
       },
     },
   },
@@ -380,14 +390,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // hands meet ahead at frame 11 of 24.
         "hush.mothdust": { clip: "dust", strike: 0.36 },
         "hush.lullaby": { clip: "lull", strike: 0.27 },
-        // Moonpollen is thrown as the Lullaby is: the lantern thrust toward the circle (its own clip is owed).
-        "hush.moonpollen": { clip: "lull", strike: 0.27 },
+        // Sweep across the field for pollen. Keep the straight thrust for sleep.
+        "hush.moonpollen": { clip: "pollen", strike: 0.45 },
         "hush.flit": { clip: "flit", strike: 0.34 },
         "hush.wingbeat": { clip: "beat", strike: 0.46 },
         // No wind-up: the lantern sweeps across the front as the moth goes.
         "hush.lanternMoth": "moth",
         // The lantern raised high with both arms, held through the channel.
-        "hush.vigil": { clip: "vigil", hold: true },
+        "hush.vigil": { clip: "vigil", hold: true, pulse: 0.24 },
       },
     },
   },
@@ -398,7 +408,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // (retarget_clips.py --plant): a half-turned fighter's crouch. The rest keyed by hand (key_clips.py). The hooks
       // ride his forearms; the right one swings first.
       weapon: "RightHand",
-      gait: { walk: 2.21, run: 7.78 },
+      gait: { walk: 2.21, run: 7.313 },
       // Crouched on the wall's top, hands on it, while his perch lasts.
       perch: "perch",
       abilities: {
@@ -408,12 +418,12 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // right arm flung straight out along the aim on frame 10 of 22. Silk Spray: both wrists thrust out low on
         // frame 8 of 18. The Pounce is fitted to the leap (spring, tuck, the legs reaching, down in a crouch). The
         // Backflip's guard (forearms crossed upright before the face) is held for the stance, and its vault is a
-        // tucked back somersault fitted to the 0.3 s in the air. The stake (no wind-up) is hurled overhand as the
+        // tucked back somersault fitted to the 0.5 s in the air. The stake (no wind-up) is hurled overhand as the
         // clip starts; the Frenzy is a hunch and a roar.
-        "latch.fang": { clip: "fang_r", alternate: "fang_l", strike: 0.5, min: 0.25, empowered: { clip: "fang_heavy", strike: 0.58 } },
-        "latch.dragline": { clip: "dragline", strike: 0.45 },
-        "latch.pounce": "pounce",
-        "latch.backflip": { clip: "guard", hold: true, leap: "flip" },
+        "latch.fang": { clip: "fang_r", alternate: "fang_l", strike: 0.5, min: 0.25, empowered: { clip: "rend", strike: 0.58 } },
+        "latch.dragline": { clip: "line", strike: 0.45 },
+        "latch.pounce": "spring",
+        "latch.backflip": { clip: "guard", hold: true, min: 0.1, leap: "vault" },
         "latch.silkspray": { clip: "spray", strike: 0.44 },
         "latch.stake": "stake",
         "latch.frenzy": "frenzy",
@@ -438,20 +448,20 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // (the telegraph), thrown from the shoulder at 0.45, where the harpoon in his fist is hidden (a helper bone
         // scaled to 0) while the one cut from it flies; both hands then yank the line in, and it is back in his fist at
         // 0.88.
-        "haul.gaff": { clip: "gaff", strike: 0.43 },
-        "haul.harpoon": { clip: "harpoon", strike: 0.45 },
+        "haul.gaff": { clip: "thrust", strike: 0.43 },
+        "haul.harpoon": { clip: "reel", strike: 0.45 },
         // The Anchor: no wind-up of his own (the Anchor's is its own 0.3 s), so the clip plays in 0.55 s: whirled once
         // round on its chain in a flat circle over his left shoulder, slung low ahead at 0.55, as the Anchor goes.
         "haul.anchor": "anchor",
         // Heave-Ho: both flippers thrown wide and clapped shut on the catch as the wind-up ends (0.6), heaved up over
         // his head and held there for the hold, then flung out ahead.
-        "haul.heaveHo": { clip: "grab", strike: 0.6, carry: "hoist", toss: "hurl" },
+        "haul.heaveHo": { clip: "catch", strike: 0.6, carry: "lift", toss: "pitch" },
         // Tangle: a sidearm flick of the coil with his free flipper, drawn back out behind him on his left through the
         // wind-up (outside his silhouette from above: the telegraph) and flicked flat round to straight ahead at 0.42.
         "haul.tangle": { clip: "tangle", strike: 0.42 },
         // Belly Slide: flopped forward onto his belly with a little hop and carried flat by the scurry, head up, arms swept
         // back and the harpoon laid along him, then up again after it (the slide is the first half of the clip).
-        "haul.bellySlide": { clip: "slide", slide: 0.5 },
+        "haul.bellySlide": { clip: "coast", slide: 0.5 },
         // Blubber: he tenses his fat, fists in to his belly and elbows wide, his whole body swelling with a wobble (the
         // hips' and spine's scale): the read from above is his silhouette growing.
         "haul.blubber": "blubber",
@@ -472,14 +482,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // Measured with clip_review.py. Drip: the right hand drawn up by her chest, pinched round the drop, flicked out
         // ahead at 0.45, the fingers snapping open.
-        "wick.drip": { clip: "drip", strike: 0.45 },
+        "wick.drip": { clip: "drop", strike: 0.45 },
         // Hex Candle (and its EX): the right hand reaches up to the candle on her brim and pinches its flame, draws it
         // back past her head with the body twisted away (the telegraph) and throws it overhand at 0.55.
-        "wick.hexCandle": { clip: "hex", strike: 0.55 },
+        "wick.hexCandle": { clip: "pinch", strike: 0.55 },
         // Jinx: the left hand drawn in by her shoulder, then jabbed out ahead at 0.45, one finger pointing.
         "wick.jinx": { clip: "jinx", strike: 0.45 },
         // Wax Seal: hands brought together before her chest and held for the stance, like a candle.
-        "wick.waxSeal": { clip: "seal", hold: true },
+        "wick.waxSeal": { clip: "seal", hold: true, min: 0.1 },
         // Melt: slumps into the heap, arms laid out on it, held under the floor (the view flattens the body too); out
         // of it she bursts up, arms wide, and settles.
         "wick.melt": { clip: "melt", hold: true, rise: "rise" },
@@ -488,7 +498,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "wick.votives": "snuff",
         // Effigy: both hands lifted high, fingers hooked like a puppeteer's (the wind-up), then thrust down ahead at
         // 0.55 as the effigy rises before her.
-        "wick.effigy": { clip: "effigy", strike: 0.55 },
+        "wick.effigy": { clip: "bind", strike: 0.55 },
       },
     },
   },
@@ -496,7 +506,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "x",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.6, run: 6.2 },
+      gait: { walk: 2.34, run: 6.94 },
       abilities: {
         "solara.spark": { clip: "spark", strike: 0.5 },
         "solara.gift": { clip: "gift", charge: "gather" },
@@ -505,7 +515,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "solara.cover": "cover",
         "solara.flare": { clip: "flare", strike: 0.25 },
         "solara.disc": "disc",
-        "solara.dawn": { clip: "dawn", strike: 0.5 },
+        "solara.dawn": { clip: "sunburst", strike: 0.5 },
       },
     },
   },
@@ -531,9 +541,9 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "trill.flutter": "flutter",
         "trill.flutter.ex": { clip: "flutter", strike: 0.19 },
         "trill.allegro": "allegro",
-        "trill.tacet": { clip: "tacet", strike: 0.41 },
+        "trill.tacet": { clip: "cutoff", strike: 0.41 },
         "trill.fork": "fork",
-        "trill.ritardando": { clip: "ritardando", strike: 0.42 },
+        "trill.ritardando": { clip: "downbeat", strike: 0.42 },
       },
     },
   },
@@ -552,17 +562,18 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // Measured with clip_review.py. Bolt: swung down off the shoulder into the aim at chest height, loosed at
         // frame 7 of 18 as it kicks. The Windlass: the aim set low, the right elbow drawn back on the crank, reached
-        // over the draw and held; the loose kicks at once (its Net Bolt plays the same). Bound is played over the leap
+        // over the draw and held; the loose kicks at once (Barbed Bolt uses the short draw). Bound is played over the leap
         // (the spring, the knees tucked, a crouch to land). Snare: the trap lobbed underhand from the left hand, let go
         // at 7 of 18. Run to Ground: the left arm raised high, swept down at the circle at 10 of 26. Give Chase (a
         // runner's start, the left arm flung ahead) and the Hound (sic 'em: the left hand drawn to the right shoulder
         // and flung out along the aim) have no wind-up and play as they go.
-        "borza.bolt": { clip: "shot", strike: 0.39 },
-        "borza.windlass": { clip: "loose", charge: "draw" },
+        "borza.bolt": { clip: "snap", strike: 0.39 },
+        "borza.windlass": { clip: "kick", charge: "tension" },
+        "borza.windlass.ex": { clip: "kick", charge: "draw" },
         "borza.bound": "bound",
         "borza.giveChase": "chase",
         "borza.snare": { clip: "snare", strike: 0.39 },
-        "borza.hound": "sic",
+        "borza.hound": "signal",
         "borza.runToGround": { clip: "call", strike: 0.38 },
       },
     },
@@ -646,7 +657,8 @@ export function loadCharacter(id: string): Promise<void> {
       const size = new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3());
       props.set(id, { scene: gltf.scene, length: Math.max(size.x, size.z) });
     }
-    cache.set(id, { scene: gltf.scene, clips: gltf.animations });
+    if (id === "hush") rigMoth(gltf.scene);
+    cache.set(id, { scene: gltf.scene, clips: actionClips(id, gltf.scene, gltf.animations) });
   }).catch((err: unknown) => {
     cache.set(id, null);
     console.warn(`[characters] ${id}.glb not loaded, using the placeholder`, err);

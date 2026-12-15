@@ -50,7 +50,7 @@ export const borza: Champion = {
       visual: { core: "#f2e4c4", glow: FOX, size: 0.14, shape: "bullet", length: 0.9 },
       cratePush: 3,
       color: FOX,
-      sfx: { cast: "hook_windup", fire: "wisp_shot", hit: "hook_hit" },
+      sfx: { cast: "hunt_draw", fire: "hunt_bolt", hit: "hunt_hit" },
     },
     secondary: withEx<ProjectileAbility>(
       {
@@ -81,7 +81,7 @@ export const borza: Champion = {
         visual: { core: "#fff0d2", glow: RUSSET, size: 0.2, shape: "bullet", length: 1.6 },
         cratePush: 8,
         color: RUSSET,
-        sfx: { cast: "fire_charge", fire: "hook_throw", hit: "heavy_hit" },
+        sfx: { cast: "hunt_tension", fire: "hunt_loose", hit: "hunt_hit" },
       },
       {
         id: "borza.windlass.ex",
@@ -96,6 +96,7 @@ export const borza: Champion = {
         speed: 52,
         radius: 0.4,
         charge: undefined,
+        sfx: { cast: "hunt_draw", fire: "hunt_barb", hit: "hunt_hit" },
         // Barbs in the wound: 12 more standing still over its 3 s, up to 24 for one who runs (8 + 12..24 in all).
         onHit: { damage: 8, status: [bleed(4)] },
         visual: { core: "#f4d8c8", glow: "#b0142c", size: 0.18, shape: "bullet", length: 1.4 },
@@ -118,7 +119,7 @@ export const borza: Champion = {
       // Whoever follows her steps into them.
       takeoffZone: { radius: 2.5, duration: 3, tickInterval: 0.5, onTick: { damage: 2, status: [{ id: "slow", duration: 0.6, amount: 0.35 }] }, color: "#8a7a5a" },
       color: FOX,
-      sfx: { fire: "leap" },
+      sfx: { fire: "hunt_bound" },
     },
     q: {
       kind: "buff",
@@ -136,7 +137,7 @@ export const borza: Champion = {
       // A quarry marked near: the chase is on, and runs longer.
       longerNear: { on: "prey", range: 10, duration: 2.5 },
       color: FOX,
-      sfx: { fire: "blink" },
+      sfx: { fire: "hunt_chase" },
     },
     e: {
       kind: "trap",
@@ -158,7 +159,7 @@ export const borza: Champion = {
       // the root lets go and it runs (6 + 3 rooted + up to 12 after: 21 at most).
       onHit: { damage: 6, status: [{ id: "root", duration: 1 }, bleed(3)] },
       color: "#b8a27a",
-      sfx: { fire: "aoe_mark", hit: "hook_hit" },
+      sfx: { fire: "hunt_set", hit: "hunt_snap" },
     },
     companion: {
       kind: "companionCommand",
@@ -169,7 +170,7 @@ export const borza: Champion = {
       cooldown: 11,
       energyCost: 25,
       color: RUSSET,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "hunt_whistle" },
     },
     ultimate: {
       kind: "groundAoe",
@@ -189,7 +190,7 @@ export const borza: Champion = {
       // wherever it runs (the [maul] is drawn as the hound, render/Fx.ts).
       onHit: { damage: 0, status: [{ id: "fear", duration: 1.5 }, PREY, { id: "maul", duration: 3, amount: 10 }] },
       color: RUSSET,
-      sfx: { cast: "ult_cast", fire: "companion_command", hit: "blade_hit" },
+      sfx: { cast: "ult_cast", fire: "hunt_horn", hit: "hunt_pack" },
     },
   },
 };

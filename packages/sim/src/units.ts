@@ -529,7 +529,7 @@ function volley(ctx: Ctx, u: ChampionUnit): void {
     if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
     // The last one out may land a blow of its own (three to pin, the fourth throws).
     shoot(ctx, u, a, b.left === 1 ? a.burst.last : undefined);
-    ctx.events.push({ t: "burstShot", unit: u.id, slot: b.slot, abilityId: a.id, aimX: u.aim.x, aimZ: u.aim.z });
+    ctx.events.push({ t: "burstShot", shot: a.burst.count - b.left + 1, unit: u.id, slot: b.slot, abilityId: a.id, aimX: u.aim.x, aimZ: u.aim.z });
     b.left--;
     b.timer += a.burst.interval;
   }
@@ -544,13 +544,19 @@ function magazine(ctx: Ctx, u: ChampionUnit): void {
   const mag = magazineOf(u.champion);
   if (!mag || u.ammo >= mag.rounds) return;
   if (u.ammo <= 0) {
-    if (!hasStatus(u, "reload")) u.ammo = mag.rounds;
+    if (!hasStatus(u, "reload")) {
+      u.ammo = mag.rounds;
+      ctx.events.push({ t: "magazineFull", unit: u.id, idle: false });
+    }
     return;
   }
   // A wind-up of the basic attack is a shot on its way, not a pause.
   if (u.cast?.slot === "primary") return;
   u.ammoIdle += ctx.dt;
-  if (u.ammoIdle >= mag.idle) u.ammo = mag.rounds;
+  if (u.ammoIdle >= mag.idle) {
+    u.ammo = mag.rounds;
+    ctx.events.push({ t: "magazineFull", unit: u.id, idle: true });
+  }
 }
 
 /**

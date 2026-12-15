@@ -93,7 +93,10 @@ ivory diamond through each target, and Barbed Bolt trails two red barbs. The Hou
 during Give Chase. Bound throws a cluster of caltrops that settle inside the slow zone. The cast outlines the trap’s full radius. The trap opens while it
 arms and snaps only when sprung. Run to Ground shows two fangs inside the closing marker and lifts sparks at the burst.
 
-Owed: her own sounds (she borrows others') and her voice.
+The Windlass draw follows the full 1.20 s charge and stops on cancellation or release. A whistle during
+the draw leaves the charge intact. Tap, full draw and Net Bolt have distinct releases. The Hound has
+separate summon, redirect, pounce and bite sounds. The third hit, moving bleed damage and a sprung
+trap use confirmed events. No voice pack yet.
 
 ## Open
 

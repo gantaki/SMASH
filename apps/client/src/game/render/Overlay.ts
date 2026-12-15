@@ -16,7 +16,7 @@ import { BlockBar } from "./blockBar.ts";
 import { denialIcon } from "./denial.ts";
 import { amountScale, damageText, mergeTarget, type Tally } from "./floatMerge.ts";
 import { unitTag } from "./statusTags.ts";
-import { INTERRUPT, drawsWindUp } from "./telegraph.ts";
+import { INTERRUPT, drawsWindUp, privateCast } from "./telegraph.ts";
 
 /**
  * Whether the pip at `index` stands for one of a drum's hot rounds. Pips go out from the last to the first, so pip 0
@@ -52,6 +52,7 @@ interface AgainSlot {
 export const AGAIN_CLOSING = 0.4;
 
 interface Bar {
+  ally?: boolean;
   el: HTMLElement;
   /** The health, in equal blocks (healthBlocks); a champion's also shows its shield after the health. */
   health: BlockBar;
@@ -145,6 +146,7 @@ export class Overlay {
   /** `viewer`: the viewer's own champion, whose second press also names its key. */
   addChampion(u: ChampionUnit, name: string, ally: boolean, viewer = false): void {
     const bar = this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true, ally);
+    bar.ally = ally;
     this.bars.set(u.id, bar);
     const again = document.createElement("div");
     again.className = "again";
@@ -348,7 +350,7 @@ export class Overlay {
       if (bar.cast && bar.castFill) {
         // A basic attack has no cast bar (as in Battlerite): it is read off the champion. Its EX has one.
         const a = u.cast ? abilityOf(u, u.cast.slot) : undefined;
-        const shown = !!u.cast && !!a && drawsWindUp(getChampion(u.champion), u.cast.slot, a);
+        const shown = !!u.cast && !!a && (bar.ally || !privateCast(a)) && drawsWindUp(getChampion(u.champion), u.cast.slot, a);
         bar.cut = Math.max(0, (bar.cut ?? 0) - dt);
         const cut = !shown && bar.cut > 0;
         bar.cast.style.visibility = shown || cut ? "visible" : "hidden";

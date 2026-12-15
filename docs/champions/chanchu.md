@@ -127,7 +127,10 @@ the floor between steps; a slow breathing idle, the flinch,
 a spit thrown from the chest (Spitball, Spit Out), the tongue lashed out with a lunge of the head, a crouch and spring
 for Belly Flop, a wide-armed stance held while the maw is open, a stamp for the Bog, a beckon for the Tadpole, and the
 lunge and shut of a Big Gulp. His back lost most of the black blotches in Tripo: plain cobalt with faint smudges.
-Where the thumb was cut free of the belly a few tiny holes show up close. Shared sounds, no voice.
+Where the thumb was cut free of the belly a few tiny holes show up close. The throat expands with stored
+shots and the jaw opens on release. Belly Flop compresses the body briefly at touchdown with normal motion.
+The mouth has separate sounds for a shot, a champion, a passenger and a crate. A spray, an ejection,
+a drop and a cough each have their own release. A passenger leaving voluntarily is silent. No voice pack yet.
 
 Effects in code (`apps/client/src/game/render/vfx/gulp/`, approved in `tools/vfx-preview/kits/gulp.js` and
 `gulp_kit.js`): everything he does is his spit, a translucent cobalt jelly lit as a body with small bubbles caught in

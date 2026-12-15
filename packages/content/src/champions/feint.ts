@@ -50,7 +50,7 @@ export const feint: Champion = {
       // The feather (a drawing) leading a white-hot streak in a violet ribbon (render/vfx/feint/Feathers.ts); a quill
       // cut over its hit (Spine, assets/vfx/feint_hits_fx).
       vfx: { code: "feint_quick_feather", hit: "feint_quick_hit" },
-      sfx: { cast: "windup_swing", fire: "wisp_shot", hit: "blade_hit" },
+      sfx: { fire: "feather_flick", hit: "feather_hit" },
     },
     secondary: {
       kind: "projectile",
@@ -75,11 +75,12 @@ export const feint: Champion = {
       // The same feather, heavier; a shock ring and a skid of light where it shoves (render/vfx/feint/Feathers.ts);
       // crossed cuts over its hit and a crescent on the floor as it leaves the hand (Spine, assets/vfx/feint_hits_fx).
       vfx: { code: "feint_pincer", fire: "feint_pincer_fire", hit: "feint_pincer_hit" },
-      sfx: { cast: "windup_fire", fire: "hook_throw", hit: "heavy_hit" },
+      sfx: { cast: "feather_draw", fire: "feather_pincer", hit: "feather_hit" },
     },
     mobility: {
       kind: "switch",
       id: "feint.switch",
+      sfx: { fire: "switch" },
       // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Switch",
@@ -144,7 +145,7 @@ export const feint: Champion = {
       // The feather in magenta, twinkling; hearts of the charm and a glint leading the enemy (render/vfx/feint/Lure.ts);
       // a hook drawn back toward her over its hit (Spine, assets/vfx/feint_skills_fx).
       vfx: { code: "feint_lure", hit: "feint_lure_hit" },
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+      sfx: { cast: "feather_draw", fire: "feather_lure", hit: "feather_hit" },
     },
     companion: {
       kind: "companionCommand",
@@ -160,7 +161,7 @@ export const feint: Champion = {
       // A pane where the Double steps out; the shared pop for every double of hers (render/vfx/feint/Tricks.ts);
       // over them the pane splitting in two (`fire`) and glass cracking (`end`): Spine, played by her module.
       vfx: { code: "feint_double", fire: "feint_double_summon", end: "feint_double_pop" },
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "mirror_split" },
     },
     ultimate: {
       kind: "mirrors",
@@ -183,7 +184,7 @@ export const feint: Champion = {
       // The circle drawn, the floor's pentagon and diamonds, panes at the places (render/vfx/feint/Hall.ts);
       // over them a ring landing on the circle (`fire`) and Switch's slit at every figure (`hit`): Spine, by her module.
       vfx: { code: "feint_hall", fire: "feint_hall_enter", hit: "feint_switch_flash" },
-      sfx: { cast: "ult_cast", fire: "blink" },
+      sfx: { cast: "ult_cast", fire: "mirror_hall" },
     },
   },
 };

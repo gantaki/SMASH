@@ -96,5 +96,9 @@ like a javelin, the bow that flings the Quill Rain off his back, a ball that bur
 (`apps/client/src/game/render/vfx/quill/`). The portrait and select tile come from an earlier marksman design and are
 kept. The Hoglet is a placeholder built in code.
 
+The client adjusts toe clearance and thigh rotation during the run and plays `send` for the Hoglet.
+One spray gives a single impact scaled by the number of early hits. The separate rising accent
+reports the new quill count. A refresh at five keeps the timer alive without another stack cue.
+
 Voiceover: a cunning, silky villain who purrs his threats and screams the Quillburst, in the voice Dracon
 (`audio/voice/packs/quill.ts`; [`assets/voice/README.md`](../../assets/voice/README.md)).

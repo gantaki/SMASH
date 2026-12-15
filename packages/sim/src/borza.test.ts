@@ -163,13 +163,15 @@ describe("Borza: Windlass", () => {
   };
 
   it("a tap is the shortest draw: its least damage, and no shove", () => {
-    const { s, hit } = fire(false);
+    const { s, hit, ev } = fire(false);
+    expect(of(ev, "abilityFire")[0]?.fullDraw).toBeUndefined();
     expect(hit?.amount).toBeCloseTo(windlass.charge!.damage.min, 0);
     expect(s.b.z).toBeCloseTo(-2.5, 1);
   });
 
   it("drawn in full it hits hardest and shoves", () => {
-    const { s, hit } = fire(true);
+    const { s, hit, ev } = fire(true);
+    expect(of(ev, "abilityFire")[0]?.fullDraw).toBe(true);
     expect(hit?.amount).toBe(windlass.charge!.full.damage);
     expect(s.b.z).toBeLessThan(-4);
   });
@@ -231,6 +233,18 @@ describe("Borza: [bleed]", () => {
     const ev = s.run(seconds);
     return of(ev, "damage").filter((e) => e.target === s.b.id).reduce((n, e) => n + e.amount, 0);
   };
+
+  it("signals the faster bleed only on damage ticks while walking", () => {
+    const s = scene();
+    place(s.b, 0, 0);
+    applyStatus({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, { id: "bleed", duration: 3, amount: 4 }, { source: s.a });
+    expect(of(s.run(0.6), "bleedStep")).toHaveLength(0);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const run = s.run(0.7);
+    const ticks = of(run, "damage").filter(e => e.dot && e.target === s.b.id);
+    expect(ticks.length).toBeGreaterThan(1);
+    expect(of(run, "bleedStep").map(e => e.unit)).toEqual(ticks.map(e => e.target));
+  });
 
   it("ticks twice as often while its champion walks", () => {
     // (A tick on the 2 s mark lands with the last step: a little over 2 s takes it in.)

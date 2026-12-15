@@ -37,7 +37,7 @@ export const grakk: Champion = {
       color: GOLD,
       // Spine slash and hit; in code a crescent on the floor.
       vfx: { fire: "grakk_cleave_slash", hit: "grakk_cleave_hit", code: "grakk_cleave" },
-      sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
+      sfx: { cast: "strap", fire: "axe_cut", hit: "axe_bite" },
     },
     secondary: withEx<ProjectileAbility>(
       {
@@ -78,7 +78,7 @@ export const grakk: Champion = {
       // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
       immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Leap",
-      description: "Leaps up to {8 m}, *Immaterial* in the air. Aimed at his *Standard*, up to {11 m}: he lands beside it. The landing: {12 damage} to every enemy within {2.5 m}.",
+      description: "Leaps up to {8 m}, *Immaterial* in the air. Aimed at his *Standard*, up to {11 m}: he lands beside it. The landing: {12 damage} to every enemy within {2.4 m}.",
       icon: "leap",
       cooldown: 8,
       maxRange: 8,
@@ -115,7 +115,7 @@ export const grakk: Champion = {
       color: GOLD,
       // The Counter's stance and answer for now (Spine), and in code the ward of gold plates; a shield of its own is owed.
       vfx: { fire: "grakk_counter_stance", hit: "grakk_counter_hit", code: "grakk_counter" },
-      sfx: { hit: "counter_trigger" },
+      sfx: { fire: "brace", hit: "shield_stop" },
     },
     e: {
       kind: "cone",
@@ -135,7 +135,7 @@ export const grakk: Champion = {
       color: "#fff0b0",
       // Drawn in code alone: the shield hand filling, a wall of air over the cone, cracks on the wall a slam meets.
       vfx: { code: "grakk_bash" },
-      sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
+      sfx: { cast: "strap", fire: "shield_drive", hit: "shield_stop" },
     },
     companion: {
       kind: "companionCommand",
@@ -146,13 +146,13 @@ export const grakk: Champion = {
       cooldown: 12,
       energyCost: 25,
       color: GOLD,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "standard_unfurl" },
     },
     ultimate: {
       kind: "channel",
       id: "grakk.whirlwind",
       name: "Whirlwind",
-      description: "Spins for {2.4 s} at {115%} speed: {7 damage} every {0.3 s} to every enemy within {3 m}. *Unstoppable*: no control can stop him.",
+      description: "Spins for {2.4 s} at {115%} speed: {7 damage} every {0.3 s} to every enemy within {3.2 m}. *Unstoppable*: no control can stop him.",
       icon: "whirl",
       cooldown: 0,
       energyCost: 100,
@@ -165,7 +165,7 @@ export const grakk: Champion = {
       color: GOLD,
       // Spine loop, tick and end; in code the low wall of wind at the edge and a ring on each tick.
       vfx: { loop: "grakk_whirlwind_loop", tick: "grakk_whirlwind_tick", end: "grakk_whirlwind_end", code: "grakk_whirl" },
-      sfx: { cast: "ult_cast", fire: "whirlwind", hit: "blade_hit" },
+      sfx: { cast: "ult_cast", fire: "whirlwind", tick: "axe_cut", hit: "axe_bite" },
     },
   },
 };

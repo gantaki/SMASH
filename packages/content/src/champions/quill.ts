@@ -73,7 +73,7 @@ export const quill: Champion = {
       kind: "projectile",
       id: "quill.quillSpray",
       name: "Quill Spray",
-      description: "A fan of {5} short quills ({7 m}): {4 damage} each. Up close all five hit, further off three. Each hit sticks a [quills] in.",
+      description: "A fan of {5} short quills ({7 m}): {4 damage} each. Up close all five hit, further off three. The fan adds one [quills] stack per target hit.",
       icon: "spray",
       cooldown: 0.45,
       castTime: 0.3,
@@ -81,7 +81,7 @@ export const quill: Champion = {
       ...SHORT_QUILL,
       fan: SPRAY,
       color: VENOM,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "blade_hit" },
+      sfx: { cast: "spine_draw", fire: "spine_fan" },
       vfx: { code: "quill_spray" },
     },
     secondary: {
@@ -96,7 +96,7 @@ export const quill: Champion = {
       castMoveMultiplier: 0.2,
       ...LONG_QUILL,
       color: VENOM,
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
+      sfx: { cast: "spine_draw", fire: "spine_long", hit: "spine_hit" },
       vfx: { code: "quill_long" },
     },
     mobility: {
@@ -116,7 +116,7 @@ export const quill: Champion = {
       cratePush: 9,
       launchCompanion: true,
       color: VENOM,
-      sfx: { hit: "shield_bash" },
+      sfx: { hit: "spine_hit" },
       vfx: { code: "quill_tumble" },
     },
     q: withEx<BristleAbility>(
@@ -136,7 +136,7 @@ export const quill: Champion = {
         turnRateDeg: 100,
         retaliate: { interval: 0.3, fan: SPRAY, projectile: SHORT_QUILL },
         color: BONE,
-        sfx: { cast: "windup_swing", hit: "counter_trigger" },
+        sfx: { cast: "spine_draw", hit: "spine_fan" },
         vfx: { code: "quill_bristle" },
       },
       {
@@ -168,7 +168,7 @@ export const quill: Champion = {
       // Not animated in flight: they leave his back upward, and new ones come down on the circle (the owner's direction).
       falling: "quills",
       color: VENOM,
-      sfx: { cast: "windup_swing", fire: "hook_throw", hit: "blade_hit" },
+      sfx: { cast: "spine_draw", fire: "spine_long", hit: "spine_rain" },
       vfx: { code: "quill_rain" },
     },
     companion: {
@@ -180,7 +180,7 @@ export const quill: Champion = {
       cooldown: 13,
       energyCost: 25,
       color: "#c9b48a",
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "hoglet" },
     },
     ultimate: {
       kind: "projectile",
@@ -201,7 +201,7 @@ export const quill: Champion = {
       visual: { core: BONE, glow: VENOM, size: 0.12, heavy: true, shape: "quill", length: 1.65 },
       cratePush: 10,
       color: VENOM,
-      sfx: { cast: "ult_cast", fire: "hook_throw", hit: "heavy_hit" },
+      sfx: { cast: "ult_cast", fire: "spine_burst", hit: "spine_hit" },
       vfx: { code: "quill_burst" },
     },
   },

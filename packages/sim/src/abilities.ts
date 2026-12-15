@@ -487,7 +487,11 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
     if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
   }
   const empowered = a.kind === "cone" && coneOnHit(u, a).empowered;
-  ctx.events.push({ t: "abilityFire", unit: u.id, slot, abilityId: a.id, x: u.x, z: u.z, aimX: u.aim.x, aimZ: u.aim.z, empowered });
+  // Count at release, before the behavior spends rounds. Several shots can arrive in one snapshot.
+  const drum = (a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine);
+  ctx.events.push({ t: "abilityFire", unit: u.id, slot, abilityId: a.id, x: u.x, z: u.z, aimX: u.aim.x, aimZ: u.aim.z, empowered,
+    ...(a.kind === "projectile" && a.charge && u.chargeShare >= 1 - 1e-9 ? { fullDraw: true } : {}),
+    ...(drum ? { ammoBefore: u.ammo } : {}) });
   // Before the behaviour: a shield that comes with a nova is already up if the nova runs into a counter.
   applyStatuses(ctx, u, a.self, { source: u, slot });
   (behaviors[a.kind] as Behavior<AbilityKind>)(ctx, u, a, slot);
@@ -624,7 +628,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
           applyStatus(ctx, t, { id: "shield", duration: bloom.duration, amount: overflow }, { source: u });
         }
       }
-      ctx.events.push({ t: "groundBurst", id: ctx.state.nextId++, x: p.x, z: p.z, radius, abilityId: a.id, falling: false });
+      ctx.events.push({ t: "groundBurst", owner: u.id, id: ctx.state.nextId++, x: p.x, z: p.z, radius, abilityId: a.id, falling: false });
       return;
     }
     if (startThreads(ctx, u, a, slot, p)) return;
@@ -1055,6 +1059,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // The drum is full again: a round in every chamber, whatever the reload still had to run.
     const mag = a.reloads ? magazineOf(u.champion) : undefined;
     if (mag) {
+      if (u.ammo < mag.rounds) ctx.events.push({ t: "magazineFull", unit: u.id, idle: false });
       u.ammo = mag.rounds;
       u.ammoIdle = 0;
       removeStatus(ctx, u, "reload", "consumed");

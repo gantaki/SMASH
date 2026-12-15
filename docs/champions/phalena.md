@@ -33,7 +33,7 @@ her ally, not a second bar.
 | Q | Wingbeat | A wind round her for 1.5 s (`gust`, Battlerite's Gust without turning shots): it goes with her, and enemies inside are blown away from her, faster than they walk. Not a shove: no damage, no slam. Each enemy champion it first catches is weakened; she gets a shield. A hanging Lantern Moth inside is blown on along her aim; crates and the orb are blown off | Wind-up 0.15 s (move ×0.5), r 3 m, 1.5 s, 9 m/s. `weaken` 35% for 2.5 s, once. Self `shield` 25 for 2.5 s. Lantern blown 5 m. cd 9 s |
 | E | Lullaby | Delayed circle on the ground; enemies inside fall asleep, companions included. Any damage wakes them | Wind-up 0.25 s (move ×0.6), up to 10 m, r 2.4 m, delay 0.8 s. 0 dmg, `sleep` 2 s. cd 8 s |
 | R | Lantern Moth | Companion, flies, HP 40. Flies to a point and hangs there. She and her ally in its light get `regen` at the light's strength, put on again every 0.5 s for 0.75 s, so stepping out ends it at once. Fed by her dust; no attack; blocks enemy shots like every companion | 25 energy, cd 14 s. Up to 10 m, hangs 6 s, light r 3.5 m. Light 3/s, +1/s per Mothdust up to 7/s; +5 HP per Mothdust up to 40 |
-| X | Vigil | Channel round her: allies inside (herself too) get `regen`, enemies are slowed, and run its whole length, the enemies still inside fall asleep (`finale`). Every tick feeds the lantern if it is in the circle. Can be stopped by a stun, a silence or a shove: then nobody sleeps | 100 energy. 2.5 s, move ×0.4, r 5 m, a tick every 0.5 s. `regen` 10/s (about 25 health over the channel), `slow` 40%, at the end `sleep` 1.5 s |
+| X | Vigil | Channel round her: allies inside (herself too) get `regen`, enemies are slowed, and run its whole length, the enemies still inside fall asleep (`finale`). Every tick feeds the lantern if it is in the circle. Can be stopped by a stun, a silence or a shove: then nobody sleeps | 100 energy. 2.5 s, move ×0.4, r 5 m, a tick every 0.5 s. `regen` 10/s (30 health in the range test including the regen tail), `slow` 40%, at the end `sleep` 1.5 s |
 
 ## How it plays
 
@@ -65,7 +65,7 @@ her ally, not a second bar.
   their ally or a companion keeps an eye on her. A second puff where she lands blinds whoever waits there (the ranged
   enemy she runs past, or one she flits onto to peel for her ally). Neither puff is a hit: no damage, and they do not
   give her away.
-- **Vigil on the lantern.** The five ticks feed it to full; when the channel ends, the light keeps healing at 7/s.
+- **Vigil on the lantern.** The six ticks, including one at each endpoint, feed it to full; when the channel ends, the light keeps healing at 7/s.
 - **Vigil against the enemy.** Slowed 40% in a 5 m circle for 2.5 s, an enemy has to walk out or sleep 1.5 s where it
   ends, and a sleeper then waits for her ally's shove into a wall. Stopped early, it puts nobody to
   sleep: the enemy's answer is the stun, the silence or the shove, or simply walking out in time.
@@ -76,10 +76,9 @@ How she is beaten: kill the lantern (40 HP, and its killer gets 20 energy); walk
 
 ## Open
 
-- Moonpollen borrows a placeholder icon and Lullaby's throw. Its own icon and clip are owed; its effect is a cloud of
-  her own (the hanging pollen over a pool of light).
-- Wingbeat is now a wind, not a shove: she has no slam of her own (`content.test.ts` lists her among the kits that
-  cannot shove). Its icon and its clip (`beat`) are the old cone's: a clip held for the 1.5 s would read better.
+- Moonpollen still needs a dedicated icon. Its `pollen` clip sweeps the lantern across the aim.
+- Wingbeat starts with the old cone gesture (`beat`). The wings keep moving for the 1.5 s gust, leaving
+  the arms free to cast. Review the coverage of the floor telegraph in a team fight.
 - Watch the wind against ranged dives: it turns no shots, by choice.
 - Her first E, Eyespots (a fear shot), waits on the shelf in `packages/sim/src/testKinds.ts`. Without it she has no
   peel at range but Lullaby: does she need one back?
@@ -97,5 +96,4 @@ feathered antennae, four thin arms (two hold the lantern, one hushes), wings spr
 Animated model `assets/characters/hush.glb`; the Lantern Moth is `assets/characters/lanternMoth.glb`, modelled from
 above like a pinned specimen so the camera sees its wings whole, its glowing abdomen the lantern, brighter the stronger
 its light. Concepts in `art-source/characters/hush/`. Portrait, tile and six drawn ability icons; Eyespots has a line
-icon. Code effects in `apps/client/src/game/render/vfx/hush/` (foxfire and pale dust, ash billows for Wingbeat's wind). Shared sounds,
-no voice of her own. Palette: [`ART_STYLE.md`](../ART_STYLE.md) §3.
+icon. Code effects in `apps/client/src/game/render/vfx/hush/` (foxfire and pale dust, ash billows for Wingbeat's wind). The client adds independent wings and a lantern pivot in `mothRig.ts`. Dust, pollen, sleep and the lantern use original procedural sounds. Vigil resolves only on a completed channel. She has no voice of her own. Palette: [`ART_STYLE.md`](../ART_STYLE.md) §3.

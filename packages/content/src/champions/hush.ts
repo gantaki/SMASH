@@ -52,7 +52,7 @@ export const hush: Champion = {
         visual: { core: PALE, glow: FOXFIRE, size: 0.13 },
         cratePush: 1,
         color: FOXFIRE,
-        sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+        sfx: { cast: "moth_draw", fire: "moth_dust", hit: "moth_touch" },
         vfx: { code: "hush_mothdust" },
       },
       {
@@ -89,12 +89,13 @@ export const hush: Champion = {
       allies: { heal: 8, status: [{ id: "regen", amount: 8, duration: 2 }], feedsCompanion: 4 },
       cloud: { duration: 2.5 },
       color: PALE,
-      sfx: { cast: "windup_fire", fire: "blink" },
+      sfx: { cast: "moth_draw", fire: "pollen" },
       vfx: { code: "hush_moonpollen" },
     },
     mobility: {
       kind: "blink",
       id: "hush.flit",
+      sfx: { fire: "flit" },
       // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Flit",
@@ -134,7 +135,7 @@ export const hush: Champion = {
       // A support's defence holds something back for herself too (Battlerite's Pestilus 28, Lucie 50 on an ally; Pyra 25).
       self: [{ id: "shield", duration: 2.5, amount: 25 }],
       color: ASH,
-      sfx: { cast: "windup_bash", fire: "shield_bash" },
+      sfx: { cast: "moth_draw", fire: "wing_snap" },
       vfx: { code: "hush_wingbeat" },
     },
     e: {
@@ -152,7 +153,7 @@ export const hush: Champion = {
       delay: 0.8,
       onHit: { damage: 0, status: [{ id: "sleep", duration: 2 }] },
       color: FOXFIRE,
-      sfx: { cast: "windup_fire", fire: "wisp_shot" },
+      sfx: { cast: "moth_draw", fire: "lull" },
       vfx: { code: "hush_lullaby" },
     },
     companion: {
@@ -164,7 +165,7 @@ export const hush: Champion = {
       cooldown: 14,
       energyCost: 25,
       color: FOXFIRE,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "lantern" },
       vfx: { code: "hush_lantern" },
     },
     ultimate: {
@@ -188,7 +189,7 @@ export const hush: Champion = {
       allyTick: [{ id: "regen", amount: 10, duration: 0.75 }],
       feedsCompanion: true,
       color: FOXFIRE,
-      sfx: { cast: "ult_cast" },
+      sfx: { cast: "ult_cast", tick: "vigil_pulse", hit: "vigil_sleep" },
       vfx: { code: "hush_vigil" },
     },
   },

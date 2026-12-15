@@ -236,6 +236,8 @@ export function attachField(root:T.Object3D, game=false){
       uniforms.flash.value=flash;
       uniforms.time.value=time;
       uniforms.strength.value=strength;
+      glow.visible=motes.dots.visible=strength>0;
+      if(strength===0)return;
       core.getWorldPosition(uniforms.source.value);
       motes.update(time);
     },

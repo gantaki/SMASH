@@ -1,0 +1,334 @@
+# SMASH combat polish
+
+Baseline [04168c34](https://github.com/gantaki/SMASH/commit/04168c34). Work in four passes. Reuse the existing
+training range, dummy, kit picker, tuning controls and replayable input scenarios. Keep tutorials, challenges,
+a separate character editor and another arena out of scope. Keep gameplay numbers stable while changing presentation.
+A checked item has an implementation and a verification result. The roster table tracks the subsequent art passes.
+
+## 1. Repair the shared systems
+
+- [x] Support both spine hierarchies. On Solara at 6.6 m/s the measured foot slip was 9.65 m/s sideways
+  and 13.70 backwards. Repeat the five directions with the shipped GLBs and check that aim stays fixed.
+- [x] Separate wind-up speed from recovery. The old clamp brought contact forward by 178 ms on Fireball,
+  115 on Long Quill, 102 on Crease, 100 on Second Dawn, 99 on Moonpollen, 94 on Lasso, 74 on Ebb,
+  65 on Harpoon and 54 on Ritardando. Target at most two ticks at 60 Hz between authored strike and release.
+  Check a short cast, charge, slide, EX, interruption and repeated action too.
+- [x] End the current cast pose on cancellation without cutting a successful follow-through or a replacement.
+  At baseline 70 of 78 cancelled casts still played 250 ms later.
+- [x] Keep Whirlwind spinning. Give Vigil its own held pose and pulse audio. Suppress zero-damage knocks on wood.
+  Test actual channel counts, healing and damage before making a balance decision.
+- [x] Resolve impacts for piercing shots and Zari's travelling needles, seam and pattern. Include EX.
+- [x] Scope sound throttles to the emitter. Group a fan or volley from the same emitter. Prioritize cues,
+  local actions, control and nearby threats ahead of debris under the 24-source limit. Verify stereo separation,
+  releasing a stopped voice, and six simultaneous shots. Keep hidden actions private.
+- [x] Verify at normal speed and frame by frame in the browser. Run typecheck, tests and build.
+- [ ] Review levels on headphones and speakers in 1v1 and 3v3 separately from automated checks.
+
+### First pass results
+
+| Check | Result | Limit |
+| --- | --- | --- |
+| Foot slip | At 6.6 m/s Solara now measures 0.60, 0.67, 0.69, 0.53 and 0.60 m/s from forward to backward in 45° steps. Both chest orientations have regression tests. | Walking at 2.2 m/s measured 0.76–1.00 m/s before the stride changes in §3. |
+| Strike timing | In 74 base casts with a sampled strike marker, 14 reached it on release and 60 one tick before it. All nine original outliers are in the browser test. | A marker measures clip time. Check hand and prop placement by eye when refining each hero. |
+| Cancellation | Cancel at tick 5, then sample 15 ticks later. 0 of 78 still held an attack. Shield Bash interrupted Fireball on tick 15. The shot was gone by tick 16 and never fired. Also verified a completed Fireball and three consecutive Tala shots. Exercised Ram, Kickback and EX Axe Throw. | Check remote interruptions under latency. |
+| Channels | Vigil raises the lantern on each half-second beat. Six ticks, 30 HP restored in the range scenario and no crate sounds. Whirlwind still turns, nine ticks, 63 damage against Krom. | The source GLB lacks wing joints. The client now adds them at load time (§3). |
+| Event routing | All 133 base and 19 EX actions fired and emitted at least one sound request with a target. On alternate aim, 151 fired and one required a target (Tenebra's Effigy). All fired actions had a request. Confirmed Tala and Trill piercing hits, Zari's base and EX needle hits, seam and embroidery. | Some areas and returning projectiles can still hit with alternate aim. Review pure misses individually. A request is not a listening test. |
+| Mixing | Six different champions fired the same sample on tick 25. All six played. A duplicate within one fan was suppressed. Death, ultimate and slam were admitted at 24 voices. The opponent received no switch cue. | 23 new procedural drafts, 122,942 bytes compressed, about 1.58 MiB at 48 kHz mono float. Compare with music and voices before finalizing. |
+
+**Verification.** Typecheck, 2,772 tests in 128 files, the production build and all seven gameplay browser tests passed. The client build still warns about its large main bundle.
+
+**Repeatable checks.** Run `pnpm check` and `pnpm exec playwright test gameplay.spec.mjs` with the project's
+browser test prerequisites. The movement and audio unit tests cover the clock, held gestures, alternate rigs,
+channel counts, file references, stereo and stopped voices. The browser tests load the models for the nine
+timing cases and check an opposing viewer. Roster-wide measurements above are separate, one-off browser probes.
+
+**Listening pass.** Use the existing range with the same kit, distance, camera and master level for both takes.
+First isolate Vigil next to a crate, then listen for thread hits with a target and empty space. Fire Tala's full
+drum twice and check Trill's pitch against the music. In 3v3, call out the side of a shot and the start of a
+dangerous cast without looking at the HUD. Record missed signals, false positives and fatigue for each device.
+Adjust mix levels before commissioning replacements. Render sources are in [polish.py](../tools/sfx/polish.py).
+
+## 2. Establish three reference kits
+
+| Kit | Motion and impact | Sound and test |
+| --- | --- | --- |
+| Krom | Keep the heavy two-handed Maul. Lift the wall, drive the fault forward, raise the ring with both arms. Keep the plant on the move. | Rock fracture, stone weight and a distinct charged hit. Compare a 16-damage Maul with the 20-damage one. |
+| Pyra | Match the palm to Fireball, sweep Firewall sideways, vanish into flame on Blink and signal Wisp. | Fire intake, pressure and release. Make a split through Wisp recognizable without looking at the HUD. |
+| Tala | Hold aim between shots, layer recoil, make the last round distinct. Give Lasso a throwing gesture and Longshot a clear transition. | Six brass accents, empty and reload, winding and a wire snap. Check a full drum, Q at different counts and Kickback. |
+
+### Second pass results
+
+The shipped skeletons supply the poses. [actionClips.ts](../apps/client/src/game/render/actionClips.ts) builds eight
+additional clips once per loaded GLB. They reuse original takes, including the prop animation, with new timing,
+upper and lower body combinations and a model-space arc for Krom's free arm. The original GLBs remain intact.
+
+- [x] **Krom.** Raise Wall scoops up with the palm. Fault Line drives the maul forward with a planted step.
+  Colosseum brings it overhead. The two existing Maul takes still deal 16 and 20 in the range test.
+  Each has one ground cue, including a miss or a strike on multiple targets. A charged strike uses its own sound.
+- [x] **Pyra.** Fireball releases near full reach at 49% of the take. Firewall uses the lateral sweep when the
+  hand crosses the aim line at 60%. Blink compresses then rises. Wisp gets a short hand cue when the arm is free.
+  In a clear lane the Wisp call played at tick 0, Fireball released at 99, the split chimed at 102 and a shard
+  hit at 110 for 12. A wall before the Wisp prevented the split.
+- [x] **Tala.** Short and final shots start aimed. The first five settle back onto the sight line. The sixth
+  lowers the arm. On repeated input 11 ticks apart the hand jumped 0.53 m in a single frame in the initial
+  prototype. Reusing the active pose brought the jump down to 0.09 m. Lasso is an overhead throw with tension
+  on the line and a snap only on a real break. Longshot keeps the separate aim and recoil clips.
+- [x] **Drum.** The six accents are ordered by the count before release, including multiple events in one snapshot.
+  The full drum delivered 3, 4, 5, 6, 7 and 8. Pressing on empty produced one dry cue and the latch sounded
+  72 ticks after round six. Checked Fanfire and Overwind with 1, 3 and 6 rounds, Kickback on partial and full
+  drums, and the local-only top-up. A real Lasso into Kickback produced throw, catch and snap at ticks 15, 18 and 63.
+- [x] **Impacts.** Shield, light, heavy, interruption, knockback, stun, bump and slam have separate torso responses.
+  The reaction is weaker over attacks and disabled with reduced motion. The feet retain their animation tracks.
+  A simultaneous fan or blast chooses one camera direction per batch. Shield absorption counts at 35% for
+  camera motion. Burns cannot kick the camera. Blocking or piercing an obstacle never plays a body confirmation.
+- [x] **Slam comparison.** Against the same Pyra idle pose, the 0.22 rad response vanished quickly at combat
+  scale. The 0.56 rad version swung the staff across too much of the silhouette. Selected 0.37 rad with a
+  50 ms hold on the torso. The simulation, camera clock and input continue. Wood gets a short bump, stone
+  and raised walls a solid contact, spikes and the anchor a metallic tail.
+- [x] **Sound sources.** [reference.py](../tools/sfx/reference.py) renders 37 procedural drafts (224,488 bytes,
+  16.23 s in total). Each includes an immediate attack. Measured the loudest 5 ms RMS window after decoding.
+  Fireball moved from 195 to 15 ms, Longshot from 125 to 5 ms and stone slam from 155 to 25 ms.
+  The old fire and swing wind-ups measured −27.2 and −17.4 dBFS RMS. The new bolt draw and Maul lift
+  both measure −19.2 dBFS before mixing. These figures describe the files, not perceived loudness.
+- [x] **30 fps browser check.** With a 60 Hz simulation, Krom kept locomotion on the legs throughout moving
+  Raise Wall, Fault Line and Colosseum casts. The three strikes, Fireball and Firewall were within one rendered
+  frame of release. Longshot transitioned from aim to kick on tick 54 after release on tick 53.
+- [ ] **Human review.** Compare the three kits with voice and music on, at matched perceived volume.
+  Check the six accents at maximum cadence, EX, Wisp split, guarded hits and the anchor in 3v3.
+  Review the wall accent alongside the camera at different zoom levels. Keep or replace individual takes
+  after listening.
+
+**Verification.** `pnpm check` passed (typecheck, 2,783 tests in 130 files, client build). All nine tests
+in `gameplay.spec.mjs` passed in Chromium using the local Vite fixture. The material test sends contact
+events directly to the renderer. Full online combat and listening tests remain open. Vite still reports its
+main bundle size warning.
+
+## 3. Complete the roster
+
+### 3A. Phalena, Solara, Grakk and Trill
+
+- [x] **Phalena.** Attach two independent wing joints and a lantern pivot to the existing mesh at load time.
+  Vertex positions in the bind pose changed by less than 0.000001 m on each axis. Wingbeat follows the active
+  gust, Vigil follows the channel clock and the lantern trails the hand. Reduced motion skips these secondary
+  movements. Moonpollen sweeps across the aim with a short trail. Lullaby keeps the straight thrust.
+  A full Vigil played six ticks and one sleep cadence. Cancel at tick 33 gave two ticks and no cadence.
+  If the mesh topology changes, recheck the three islands in `mothRig.ts`. The original skin is the fallback.
+- [x] **Solara.** Fit the walk and run separately. Raise both hands above the head before Second Dawn
+  spreads. Solar Bloom now reaches the full gather pose over 0.8 s. The previous pose was full in 0.4 s.
+  A tap heals without a cost cue. A full Bloom plays the low double beat at the caster or the metallic tick
+  at the disc, then the heal cue on actual healing. Keep separate shield, disc landing and return sounds.
+- [x] **Grakk.** Cut the original shield take before its overhead follow-through. Shield Bash used to play
+  Cleave. Shield Wall is fully raised at tick 6, holds through the block and releases on cancel.
+  A stopped shot gives a short recoil. A punished melee blow rings higher. Split the Standard's planting
+  gesture and fabric sound from the impact at its actual destination.
+- [x] **Trill.** Give Tacet a stopped palm and Ritardando a held upbeat. Three plucked attacks share one
+  tuning. A rising interval signals a friend, a falling one signals an enemy. Aria can do both on the same
+  cast. Use actual champion damage for enemy accents so a shot stopped by Shield Wall has no false ending.
+  The Fork resonates on landing and on a real pulse. Sforzando accents takeoff.
+- [ ] Review at match scale with two of each champion, especially the wing span over danger circles, the
+  legibility of the shield at oblique angles, split payment when the disc runs low and simultaneous Aria
+  notes. Listen with music and voice enabled on headphones and speakers in 1v1 and 3v3. Check low-end load time.
+
+**Foot slip.** Mean across five headings at 45° intervals, measured on the shipped GLBs.
+The stride values tune the playback rate only. Smaller slide speeds are better.
+
+| Rig and test speed | Mean before (m/s) | Mean after (m/s) | New range (m/s) |
+| --- | ---: | ---: | ---: |
+| Solara walking at 2.2 m/s | 0.875 | 0.647 | 0.590–0.704 |
+| Solara running at 6.6 m/s | 0.617 | 0.270 | 0.210–0.328 |
+| Grakk running at 6.6 m/s | 0.439 | 0.384 | 0.382–0.385 |
+
+**Sound bank.** `tools/sfx/quartet.py` renders 38 cues in 46 mono files including a replacement for the
+first Note draft. All decoded in Chromium. The bank is 261,561 bytes compressed and 3.41 MiB of float PCM
+at 48 kHz. Maximum absolute sample amplitude was 0.66. This checks decoding and individual peaks only.
+
+**Verification.** Compared event type, ability ID and tick for the first 170 ticks of 152 base and EX
+scenarios with a target. The traces matched the pre-3A runs. The probe uses the actual simulation and
+`GameView.handle` with a sound recorder and stub effects. Browser tests exercise the shipped rigs,
+interruptions, tap and held casts, payment source, ally and enemy hits and blocked shots.
+The game rules, range and kit controls are unchanged. `pnpm check` passed with 2,784 tests in 130 files.
+All 11 gameplay tests passed in Chromium. The build still warns about the 3.10 MB minified entry chunk.
+
+### 3B. Hystrix, Lune, Gochu and Zari
+
+- [x] **Hystrix.** The original toe touched the floor while still swinging forward. A speed sweep alone
+  gave no improvement. Sample the run at 60 intervals, roll the foot up early and align the thigh
+  through contact. Keep the original bone lengths and knee bend. A new arm gesture sends the Hoglet.
+  Mark confirmed fan contacts by salvo. At 4 m five contacts gave one impact, at 6.9 m three gave a
+  softer impact, on a clear line with a stationary target. Group for up to two ticks, then skip later
+  hits of that fan. Use five rising quill cues, plus a separate sound when a wall or crate drives them in.
+  Fix the EN and RU tooltips. A fan adds one quill per target even if all five projectiles land.
+- [x] **Lune.** Keep the casting arm extended. Later shards reuse only the flick and play the second
+  and third pitches on real releases. Cancel after the first and the others stay silent. Give Flight
+  its own bent knee and pointed feet under the attacking upper body. Separate Moonring, the Moon
+  command and Repulse. Mark light at one, three and five stacks. Three makes Ebb strong enough for
+  a wall slam. A refresh at five gives no sixth chime. Repulse warns on release and sounds again at
+  the actual burst, including an empty circle.
+- [x] **Gochu.** Give Pinch Toss its own catch and lift using the unused heavy take. Add a quick
+  sideways step during Scuttle, a short throwing gesture for the jar and a shell click for the claw.
+  Steam plays once at departure. Jar sounds come from its position on landing, toss and entry.
+  A broken jar splashes and Crab Ramen boils on impact. Keep the aim and collision rules intact.
+- [x] **Zari.** Give Cross Stitch a second arm pull. The hand glow and four cloth contacts follow the
+  points of Embroidery. The simulation reports each point, outward and return launches, the second
+  confirmed hit, manual or automatic seam closure and the final pull. No delayed audio timers.
+  With the first press at tick zero, points arrived on ticks 23, 47, 71 and 96, the pull on 125.
+  Cancel on 52 left only the first two. Two real pins with the Shuttle yielded two outbound and two
+  returning sounds. Retain the shared counter signal for Tight Knot.
+- [ ] Listen in a real 3v3, especially overlapping glass cues and the difference between fan strength
+  and stack count. Check the side step against short walls, a hidden jar exit, airborne attacks at
+  low frame rates and thread returns through fog and under latency.
+
+**Ground contact.** Mean of the five heading measurements from `tools/characters/foot_slip.cjs`.
+A measurement is the median horizontal speed of the lower point on each planted foot, averaged
+over the feet. It measures the joints, so the contact of the visible mesh still needs visual review.
+
+| Test | Before (m/s) | After (m/s) |
+| --- | ---: | ---: |
+| Hystrix run at 6.6 m/s | 1.055 | 0.056 |
+| Gochu walk at 2.2 m/s | 0.322 | 0.288 |
+| Gochu run at 6.6 m/s | 0.451 | 0.416 |
+
+**Sound bank and checks.** `tools/sfx/needles.py` renders 44 cues in 50 files, 231,950 compressed bytes.
+Chromium decoded all files at 48 kHz, 2.91 MiB mono float in total and maximum absolute sample 0.662
+or lower. Decoding does not establish perceived quality or headroom in the full mix. The 152 base
+and EX scenarios with a target matched the prior event types, ticks and ability IDs over 452 ticks,
+excluding the new presentation events. The probe records sound requests with stubbed effects.
+No damage, cooldown, targeting or movement rules changed. `pnpm check` passed with 2,785 tests in
+130 files and the production build. Chromium passed all 12 gameplay tests. Vite still warns about
+the size of the main bundle (3.11 MB minified).
+
+### 3C. Rosmar, Senba, Tenebra and Jana
+
+- [x] **Rosmar.** The Gaff hand was still extending at contact. Advance the reach, slow the
+  recovery and hold tension briefly on Harpoon. Give Belly Slide a quicker entry and push up
+  from the ground on an early stop. Remove the shaft from the catch silhouette while both
+  hands are busy. Play a sweep on every attempt, a grip on a confirmed catch, a throw on release.
+  At four metres the grab landed at tick 24 and the throw at 78. A miss produced only the sweep
+  after the ultimate wind-up. The Anchor now clangs on a direct hit or a body slammed into it.
+- [x] **Senba.** Gather the hands before Crease and pause at the narrowest point of Slip.
+  Separate the paper intake from a mouth swallowing a projectile. Track the actual exit vector
+  through Crane and emit scraps along it. Play one separate return cue for an EX batch.
+- [x] **Tenebra.** Reach the clasp during the 0.1 s cast. Previously the lift began after the
+  block became active. Relax the clasp over the last 0.25 s. Give a stopped hit, feeding, ignition,
+  cooling and the candle's endings their own cues. A cleanse or surviving the blast gives a hiss.
+  Snuffing the candle early still deals damage, so it has a short impact. Warn once with 0.6 s
+  left. At 60 Hz the base warning and burst were on ticks 189 and 225, the EX on 98 and 134.
+- [x] **Jana.** Hide the cast bar, gesture, fade and cancellation feedback of Switch and Fake Out
+  from the opposing team, including EX. Position a repeated feather volley between visible shooters,
+  excluding still images. Give a hit and a fading double separate sounds. Restart the trail at a
+  discontinuity. Use distance travelled on screen to avoid shedding a backlog of feathers at first sight.
+
+**Ground contact.** Five headings on the shipped models, measured as in 3B. Senba at 2.2 m/s
+went from 0.362 to 0.291 m/s of slip, and at 6.6 m/s from 0.465 to 0.439. Jana at 2.2 m/s
+went from 0.317 to 0.270. Keep her run speed setting as the alternative reduced slip by under
+0.002 m/s. Exclude the flippers and wax lobes from the planted-foot metric.
+
+**Checks.** Reviewed poses on the shipped rigs and decoded all 50 cues in the 58 files from
+`tools/sfx/illusions.py`. The bank occupies 311,289 compressed bytes, 3.99 MiB mono float at
+48 kHz. Maximum absolute sample 0.650 or lower. Compared 152 runs of 452 ticks to the prior
+version. Event names, ability IDs and ticks match apart from the presentation warning. Repeated
+with aim turned toward the side of the range. All 304 runs fired and requested audio. Side aim
+can hit a crate or an area target. The probe records requests with effects stubbed out.
+`pnpm check` passed with 2,787 tests in 130 files and the production build. The minified entry
+chunk still triggers the Vite size warning at 3.11 MB. All 14 Chromium gameplay tests passed.
+
+**Human review.** Listen for the warning over a simultaneous feed, shield and voice line. Test
+intake and exit from both camera sides and a full Hall in a crowded fight. Check whether the
+last part of Rosmar's lift reads as weight at normal speed. Jana's movement, health numbers and
+collisions can still distinguish her from a copy. The presentation changes do not hide network state.
+
+### 3D. Chanchu, Atrax, Borza and Ferro
+
+- [x] **Chanchu.** Inflate the throat on intake, track the stored shots, open the jaw on release
+  and compress the body on landing. Recover over 0.24 s and skip the squash with reduced motion.
+  Sound the actual swallow once. A shot, a captured champion, a carried ally and a crate have distinct
+  cues. Separate the spray, ejection, drop and cough. A passenger leaving voluntarily stays quiet.
+- [x] **Atrax.** Bring the guard up in 0.10 s, hold until the counter and fit the vault to 0.50 s.
+  Alternate the first two claws starting on the right, give the heavy strike its own accent and crouch
+  at rest during Frenzy. Separate line tension, perch and touchdown. Keep the common counter cues.
+  Changing the run cycle reference from 7.78 to 7.313 m/s reduced mean slip across five directions
+  from 0.857 to 0.629 m/s. Travel speed is unchanged.
+- [x] **Borza.** Spread the draw across 1.20 s. Commands during the draw preserve the pose and the
+  audio stop callback. Cancel stops tension without a shot. Separate tap, full draw, EX, summon,
+  redirect, pounce and bite. Confirm a third hit including a bite, moving bleed damage and a sprung
+  trap from simulation events. A full draw flag and a bleed event carry presentation data only.
+- [x] **Ferro.** Preserve the recall gesture even when the Core returns during deployment. Add two
+  Disc takes. Track lock, collapse and catch per salvo across frames. Two simultaneous fans produced
+  five lock events each and one sound request per phase per owner. Clear this history when the discs
+  disappear or the arena resets. Power down the Core glow and filings on death so they no longer
+  hang in midair as the body falls. Restore them on respawn.
+
+**Checks.** The 56 new MP3s occupy 297,308 bytes. The 48 new cues plus the complete three-take
+Disc set decoded to 3.83 MiB mono at 48 kHz, with a maximum absolute sample below 0.640.
+The browser tests cover a command during draw, cancellation, guard timing, throat inflation,
+landing recovery, a quick recall, two simultaneous fans and the routing of mouth and web cues.
+
+### 3E. Roster verification and human review
+
+- [x] Render all 19 shipped models from the gameplay angle at rest, in a run, in a heavy flinch and
+  at primary release. All had finite transforms. Sample walk and run in five directions and interpret
+  foot slip only for grounded characters with planted feet.
+- [x] **Round end.** Check win, loss and draw from both sides. The draw used to trigger a defeat
+  sting alongside the draw announcement. Keep only the message and the existing announcer cue.
+  Simulate 2 s of falling on flat ground and 0.5 s of recovery on all 19 rigs. All transforms
+  remained finite and all rings returned. Check Ferro's field before, during and after the fall.
+- [x] Exercise all 152 base and EX routes for 452 ticks each, aiming at a target and then to the side.
+  All 304 runs fired and requested sound without handler errors. Targeted event types, ticks, ability
+  IDs and phases matched the pre-3D traces. A side shot can still hit scenery or an area target.
+  These probes substitute effect handlers and record sound requests.
+- [x] Replace the shared primary release banks. Load all 310 effect IDs (360 files) through the
+  Chromium audio engine. Local decode took 692 ms and 27.15 MiB at 44.1 kHz, excluding music
+  and voices. Seven voice packs remain available.
+- [x] **Busy mix.** At 24 simultaneous ordinary attacks the mixer previously dropped all five probes
+  (disc lock, candle warning, prey mark, landing and swallow). Give these cues priority over ordinary
+  fire. All five got channels at loads of 2, 6 and 24 with master at 70% and 100%. In a seeded
+  offline stereo render the first half-second peaked at 0.662 with zero clipped samples.
+  This test covers channel allocation and output level. Masking still needs a listening test.
+- [x] **Regression suite.** `pnpm check` passed with 2,790 tests in 130 files and the production
+  build. The minified entry still triggers Vite's size warning at 3.12 MB. All 19 Chromium gameplay
+  tests passed. The reconnect fixture now implements the camera hooks and fails on page exceptions.
+- [ ] Review secondary motion, victory and defeat in motion, with bloom on and off. Check Chanchu's
+  sideways shuffle and Trill's backward run at combat scale. Inspect the small holes near Chanchu's
+  thumb up close before deciding whether the mesh needs repair.
+- [ ] Listen blind in duels and 3v3 with music and voices, on speakers and headphones. Identify the
+  action and owner, flag repeated takes and check warnings under simultaneous high-priority events.
+  Use the three reference kits from phase 2 and the following sixteen checks.
+
+| Champion | Review focus | What players should recognize |
+| --- | --- | --- |
+| Phalena | Independent wing pulses, lantern follow-through, pollen trail, sleep finale, separate Moonpollen and Lullaby, airy Flit | Healing versus sleep, including an interrupted Vigil |
+| Solara | Fit the walk, readable overhead silhouette, solar disc, separate heal, guard, health cost and return tones | Who pays for Solar Bloom |
+| Grakk | Retime bash, shield stance and block recoil, plant the standard, iron and leather | Cleave versus Shield Bash before contact |
+| Trill | String note, chord, rising Flutter, Allegro, muted Tacet, resonant Fork and slowing Ritardando | Ally and enemy endings, cooldown change |
+| Hystrix | Run fit, dry quills, progressive barbs, one fan impact scaled by hits | One versus five stacks and a wall pin |
+| Lune | One gesture with three releases, hover pose, glass resonance, separate Repulse warning and burst | Light stacks and shove distance |
+| Gochu | Sideways gait, shell, steam at departure, claw throw and boiling jar | Where the throw will land without leaking stealth |
+| Zari | Porcelain, silk tension, four stitches at 0.4 s, travelling needles, closing pull | Recall direction, second hit and final snap |
+| Rosmar | Body inertia, slide, rope tension, anchor, catch, carry and throw | A catch versus a miss and an anchor slam |
+| Senba | Folds and tears, Pleat intake and Crane exit with direction | Absorbed versus redirected shot |
+| Tenebra | Wick, feeds, warning, extinguish, burst and cooling seal | Which timer to answer first |
+| Jana | Acrobatic transitions, feather trails, private swap feedback and double pop | Owner feedback without exposing the original |
+| Chanchu | Inflate throat, squash on landing, inhale and release by contents | Shot versus champion swallowed |
+| Atrax | Line tension, perch landing, backflip and Frenzy stance, chitin | Perch versus pull and the start of Frenzy |
+| Borza | Draw tension, wood and leather, command whistle, redirect, prey and bleed | Third hit, moving bleed and hound response |
+| Ferro | Keep distinct return, catch and lock. Check layered discs and Core states | One accent per phase with two Ferros present |
+
+## 4. Interface, statistics and playtests
+
+- [ ] Show motion in selection, role, difficulty, weakness, two combos and a short R interaction using existing assets.
+  Review portrait-to-model consistency and skill text at small widths.
+- [ ] Prioritize critical statuses, R at the first 25 energy, EX and the heal cap. Reduce permanent hints.
+  Check team contrast on all arenas, including fog, allies, overlaps and 3v3. Check alternate EX input in Firefox.
+- [ ] Fix clipped Russian controls and overlapping range hints at 1366×768. Extend the existing range only if needed
+  for slow motion, frame stepping, event timing, directional movement, audio isolation or an opponent view.
+- [x] Correct Grakk radii and Lune cast plus delay in English and Russian. Update the roster and voice counts.
+- [ ] Reconcile shard rules with runtime and audit the remaining numbers in both languages.
+  Derive numeric text from content where practical.
+- [ ] Add post-round slam, interrupt, counter, heavy accuracy, center, companion, energy and save metrics.
+  Define credit for fans, pierces, assists and overheal before scoring them.
+- [ ] Compare 0, 12.5 and 25 starting energy in human sessions. Record first R, EX versus R spend, first X,
+  orb contests, comeback rate from 0–2 and time to first match. Baseline stationary primary-only test at 2 m
+  against Krom outside center gave 1.88–3.83 s to 25, median 2.77 s. Hystrix dealt 120 in 5 s at 2 m and 72 at 6 m.
+- [ ] Separate duel and team results. Check Grakk control chains, Hystrix wall burst, Jana double pressure,
+  Gochu approaches, Tenebra into dives, Trill readability, Solara health trade, Rosmar access, Zari setup
+  payoff and Phalena healing. The older pre-RMB bot results cannot establish current PvP balance.

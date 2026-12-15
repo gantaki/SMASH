@@ -91,7 +91,8 @@ already empty. Ritardando: the arms raised high and wide, then thrown out ahead,
 strikes are in `characters.ts`.
 
 He has a portrait, a tile and painted icons for Note, Flutter, Allegro and the Fork (Aria, Tacet and Ritardando borrow
-placeholders); no sounds (he borrows other champions') or voice of his own. Palette:
+placeholders). The procedural bank gives Note three takes. A rising interval marks an ally and a falling
+interval marks a champion hit. The Fork rings on landing and on its pulse. He has no voice of his own. Palette
 [`ART_STYLE.md` §3](../ART_STYLE.md).
 
 **Effects.** The owner approved his effect language and palette from the Note's preview (take A, «Восьмая»,

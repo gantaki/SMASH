@@ -207,6 +207,17 @@ export interface AbilitySfx {
   catch?: string;
   /** A deployed companion leaves the field. */
   recall?: string;
+  /** Confirmed champion damage replaces the projectile end or pierce sound for this shot. */
+  championHit?: string;
+  /** Direct or chained contact with an ally. */
+  allyHit?: string;
+  /** One pulse of a continuing channel. */
+  tick?: string;
+  /** A projectile divides at a companion. */
+  split?: string;
+  /** Floor contact, independent of how many targets were inside the circle. */
+  ground?: string;
+  chargedGround?: string;
   cast?: string;
   fire?: string;
   hit?: string;

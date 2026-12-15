@@ -39,7 +39,7 @@ export const gochu: Champion = {
       color: CHILI,
       // In code (vfx/gochu/pinch.ts: two jaws closing, a snap, a sear and steam; the ambush hotter).
       vfx: { code: "gochu_claw" },
-      sfx: { cast: "windup_swing", fire: "cleave", hit: "fire_hit" },
+      sfx: { cast: "windup_swing", fire: "claw", hit: "sizzle" },
     },
     secondary: {
       kind: "projectile",
@@ -65,11 +65,12 @@ export const gochu: Champion = {
       color: CHILI,
       // In code (vfx/gochu/tteokbokki.ts: the glazed cake, a ribbon of heat, a splat of sauce).
       vfx: { code: "gochu_tteok" },
-      sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_explosion" },
+      sfx: { cast: "sizzle", fire: "broth_cast", hit: "brine" },
     },
     mobility: {
       kind: "scurry",
       id: "gochu.scuttle",
+      sfx: { fire: "scuttle" },
       // Immaterial frames (ADR 0047): a scuttle that only gets away: out of reach in the middle of it.
       immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Side Scuttle",
@@ -102,6 +103,7 @@ export const gochu: Champion = {
       {
         kind: "veil",
         id: "gochu.brothSteam",
+        sfx: { fire: "steam" },
         name: "Broth Steam",
         description: "[veil] for {2.2 s}: unseen by enemies farther than {2.5 m}, runs at {125%} speed, and the next pinch is an ambush ([empowered]). Any ability or direct hit ends it.",
         icon: "steam",
@@ -142,7 +144,7 @@ export const gochu: Champion = {
       color: CHILI,
       // In code (vfx/gochu/pinch.ts: both claws heat up, the jaws close, sparks follow the throw).
       vfx: { code: "gochu_toss" },
-      sfx: { cast: "windup_swing", fire: "shield_bash", hit: "heavy_hit" },
+      sfx: { cast: "sizzle", fire: "claw_grab", hit: "claw_catch" },
     },
     companion: {
       kind: "companionCommand",
@@ -155,7 +157,7 @@ export const gochu: Champion = {
       color: CHILI,
       // In code (vfx/gochu/jar.ts, the jar's own effects).
       vfx: { code: "gochu_jar" },
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "jar_lid" },
     },
     ultimate: {
       kind: "groundAoe",
@@ -183,7 +185,7 @@ export const gochu: Champion = {
       color: BROTH,
       // In code (vfx/gochu/crabRamen.ts: a pot of cast iron falls, rings count down, the broth pool).
       vfx: { code: "gochu_ramen" },
-      sfx: { cast: "ult_cast", fire: "meteor_fall", hit: "fire_explosion" },
+      sfx: { cast: "ult_cast", fire: "broth_cast", hit: "boil" },
     },
   },
 };

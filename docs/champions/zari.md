@@ -59,7 +59,7 @@ Walk and run from Jana's build (`retarget_clips.py --plant`); every other clip k
   skirt; a slow breath;
 - **needle** (Needlework): the needle cocked beside the ear and darted overhand at the aim;
 - **unravel** (Unravel, Cross Stitch): the right hand reaches ahead low, pinches the threads and yanks them up past her
-  shoulder as the pins rise;
+  shoulder as the pins rise. The EX uses the double pull in `cross`.
 - **slip** (Slip Stitch): a quick bow, the right hand stabbing a pin into the floor at the blink;
 - **knot** (Tight Knot): both hands before the chest, a thread pulled taut between the pinched fingers, held for the
   stance;
@@ -67,5 +67,7 @@ Walk and run from Jana's build (`retarget_clips.py --plant`); every other clip k
   to her lips;
 - **shuttle** (Shuttle): the gold needle hurled overhand, no wind-up;
 - **embroidery** (Embroidery): the cloth held in the left hand, four stitches with the right over the 1.6 s wind-up, then
-  both hands draw the loop shut overhead as it goes off (fitted past the usual longest clip: `max` in `characters.ts`);
+  the `stitch` cut holds the overhead pull for the closing loop. Each actual point has a porcelain
+  click. An interruption drops the remaining points and the pull. The first and returning flights
+  of Unravel use opposite pitch sweeps.
 - **hit**: thrown back, both arms jerked out, the finger off her lips, and gathered again.

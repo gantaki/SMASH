@@ -53,7 +53,7 @@ export const latch: Champion = {
       empoweredOnHit: { damage: 18, status: [{ id: "slow", duration: 1, amount: 0.4 }], healsCaster: 8 },
       color: SILK,
       vfx: { code: "latch_fang" },
-      sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
+      sfx: { fire: "fang_cut", hit: "fang_hit" },
     },
     secondary: {
       kind: "projectile",
@@ -74,7 +74,7 @@ export const latch: Champion = {
       visual: { core: PALE, glow: SILK, size: 0.12 },
       color: SILK,
       vfx: { code: "latch_dragline" },
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
+      sfx: { cast: "web_draw", fire: "web_fly" },
     },
     mobility: withEx<LeapAbility>(
       {
@@ -99,7 +99,7 @@ export const latch: Champion = {
         ontoTop: { snap: 1, perch: 1.5 },
         color: SILK,
         vfx: { code: "latch_pounce" },
-        sfx: { hit: "ground_slam" },
+        sfx: { fire: "web_vault" },
       },
       {
         id: "latch.pounce.ex",
@@ -146,7 +146,7 @@ export const latch: Champion = {
       onHit: { damage: 8, status: [{ id: "slow", duration: 2, amount: 0.8, fading: true }] },
       color: PALE,
       vfx: { code: "latch_silkspray" },
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
+      sfx: { cast: "web_draw", fire: "web_spray", hit: "fang_hit" },
     },
     companion: {
       kind: "companionCommand",
@@ -157,7 +157,7 @@ export const latch: Champion = {
       cooldown: 12,
       energyCost: 25,
       color: SILK,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "web_fly" },
     },
     ultimate: {
       kind: "buff",
@@ -174,7 +174,7 @@ export const latch: Champion = {
       status: [{ id: "frenzy", duration: 3, amount: 0.2 }],
       color: SILK,
       vfx: { code: "latch_frenzy" },
-      sfx: { fire: "ult_cast" },
+      sfx: { fire: "web_frenzy" },
     },
   },
 };

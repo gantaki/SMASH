@@ -92,7 +92,9 @@ deep bow. The strikes are in `characters.ts`. The code placeholder (`buildFold` 
 while the model loads.
 The view's plain telegraphs stay under her effects: the gates' rings, the frog's circle, the fold's shaded far side.
 A champion under `frog` is drawn as a large green paper frog that hops, slowed, where he goes (`Frog.ts`, through the module's
-`presence`; `statusLooks.ts` lists it as drawn by hand). No sounds or voice of her own (borrowed sounds).
+`presence`; `statusLooks.ts` lists it as drawn by hand). Her paper sounds separate folding, tearing,
+intake, the Crane exit and the EX return. Scraps at the exit travel along the outgoing shot.
+She has no voice pack.
 
 Effects (`apps/client/src/game/render/vfx/fold/`, code, ADR 0022): paper lit as an object (her peach front, a cream
 back), with light only where paper is creased or struck, never her own glow; no diamonds or glints (Jana's), no round

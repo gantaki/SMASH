@@ -30,13 +30,13 @@ export const nagi: Champion = {
       cooldown: 0.3, castTime: 0.3, castMoveMultiplier: 0.2, ...shot,
       needle: { limit: 4, duration: 4, distance: 2, push: 2, radius: 0.32 },
       throughCompanion: { kind: "split", count: 2, spreadDeg: 14, projectile: shot },
-      color: ROSE, sfx: { fire: "wisp_shot", hit: "blade_hit" },
+      color: ROSE, sfx: { fire: "porcelain", hit: "thread_snap" },
     },
     secondary: withEx<GroundAoeAbility>({
       kind: "groundAoe", id: "nagi.baste", vfx: { code: "nagi_silk" }, name: "Unravel", icon: "nagiBaste",
       description: "After {0.25 s}, pins fly up to {8 m} toward the cursor ({10 m}), {0.1 s} apart. Each deals {7 damage}. At {2} hits, apply [weaken] {35%} for {2.5 s}.",
       cooldown: 6, castTime: 0.3, castMoveMultiplier: 0.25, maxRange: 10, radius: 0.42, delay: 0.25,
-      unravel, onHit: { damage: 7 }, color: GOLD, sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "heavy_hit" },
+      unravel, onHit: { damage: 7 }, color: GOLD, sfx: { cast: "silk_wind", fire: "thread_pull", hit: "thread_snap" },
     }, {
       id: "nagi.baste.ex", name: "Cross Stitch",
       description: "As *Unravel*. Adds {2} temporary needles on opposite sides of the cursor, even with no pins.",
@@ -49,7 +49,7 @@ export const nagi: Champion = {
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       needleStep: { range: 8, snap: 1.1, duration: 1.5, radius: 0.4, viaCompanion: true,
         onHit: { damage: 6, status: [{ id: "slow", amount: 0.5, duration: 1 }] } },
-      color: GOLD, sfx: { fire: "blink" },
+      color: GOLD, sfx: { fire: "silk_step" },
     },
     q: {
       kind: "counter", id: "nagi.snare", vfx: { code: "nagi_silk" }, name: "Tight Knot", icon: "nagiSnare",
@@ -65,12 +65,12 @@ export const nagi: Champion = {
       cooldown: 9, castTime: 0.2, castMoveMultiplier: 0.5, maxRange: 9, radius: 0.45, delay: 1.5,
       seam: { bends: 2, viaCompanion: true, silence: 1.2, distance: 3, pullDuration: 0.25 },
       onHit: { damage: 8, status: [{ id: "silence", duration: 0.7 }] },
-      color: GOLD, sfx: { cast: "windup_swing", fire: "wisp_shot", hit: "shield_block" },
+      color: GOLD, sfx: { cast: "silk_wind", fire: "thread_pull", hit: "thread_snap" },
     },
     companion: {
       kind: "companionCommand", id: "nagi.spool", vfx: { code: "nagi_silk" }, name: "Shuttle", icon: "nagiSpool",
       description: "The *Shuttle* ({9 m}, {35 health}, {6 s}) blocks foes and bends *Sealed Lips*. Shoot through it for {2} needles. *Unravel* pins return after {0.5 s} for {4 damage} each.",
-      cooldown: 12, energyCost: 25, color: GOLD, sfx: { fire: "companion_command" },
+      cooldown: 12, energyCost: 25, color: GOLD, sfx: { fire: "pluck" },
     },
     ultimate: {
       kind: "groundAoe", id: "nagi.cut", vfx: { code: "nagi_silk" }, name: "Embroidery", icon: "nagiCut",
@@ -78,7 +78,7 @@ export const nagi: Champion = {
       cooldown: 0, energyCost: 100, castTime: 1.6, castMoveMultiplier: 0,
       maxRange: 10, radius: 0.55, delay: 0.5, embroidery: { count: 4, maxHits: 2 },
       onHit: { damage: 24, pull: { duration: 0.2, stopDistance: 0 } },
-      color: ROSE, sfx: { cast: "windup_swing", fire: "ult_cast", hit: "heavy_hit" },
+      color: ROSE, sfx: { cast: "ult_cast", hit: "thread_snap" },
     },
   },
 };

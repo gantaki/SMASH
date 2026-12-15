@@ -169,10 +169,10 @@ function perchedOn(ctx: Ctx, o: Obstacle, p: Projectile): boolean {
 }
 
 /** The shot went through `id` (a unit, an obstacle; -1 the orb): it is not hit again, and the next thing is hit for less. */
-function passThrough(ctx: Ctx, p: Projectile, id: number): void {
+function passThrough(ctx: Ctx, p: Projectile, id: number, obstacle?: Obstacle["kind"]): void {
   p.passed.push(id);
   p.pierced++;
-  ctx.events.push({ t: "projectilePierce", id: p.id, x: p.x, z: p.z, abilityId: p.abilityId, team: p.team });
+  ctx.events.push({ t: "projectilePierce", id: p.id, ...(obstacle ? { obstacle } : {}), x: p.x, z: p.z, owner: p.owner, abilityId: p.abilityId, team: p.team });
 }
 
 /**
@@ -193,14 +193,15 @@ function burst(ctx: Ctx, p: Projectile, struck: number | null): void {
   }
 }
 
-function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason): void {
+function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason | { well: number }, obstacle?: Obstacle["kind"], quillTarget?: number): void {
   const p = ctx.state.projectiles[index]!;
   if (reason === "expired" || reason === "blocked") {
     const owner = unitById(ctx.state, p.owner);
     if (owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p);
   }
   ctx.state.projectiles.splice(index, 1);
-  ctx.events.push({ t: "projectileEnd", id: p.id, x: p.x, z: p.z, reason, heavy: !!p.visual.heavy, abilityId: p.abilityId, team: p.team });
+  const quillHit = quillTarget === undefined ? {} : { quillHit: { salvo: p.salvo, target: quillTarget } };
+  ctx.events.push({ t: "projectileEnd", id: p.id, ...quillHit, ...(obstacle ? { obstacle } : {}), x: p.x, z: p.z, ...(typeof reason === "string" ? { reason } : { reason: "swallowed" as const, well: reason.well }), heavy: !!p.visual.heavy, owner: p.owner, abilityId: p.abilityId, team: p.team });
 }
 
 /**
@@ -408,13 +409,13 @@ function holdingDisc(ctx: Ctx, p: Projectile): boolean {
     disc.phase = "locked";
     disc.time = disc.spec.warning;
     if (disc.time > 0) {
-      if (p.abilityId) ctx.events.push({ t: "discPhase", phase: "lock", abilityId: p.abilityId, x: p.x, z: p.z });
+      if (p.abilityId) ctx.events.push({ t: "discPhase", ...(p.salvo >= 0 ? { salvo: p.salvo } : {}), phase: "lock", owner: p.owner, abilityId: p.abilityId, x: p.x, z: p.z });
       return true;
     }
   }
   const dx = disc.address!.x - p.x, dz = disc.address!.z - p.z;
   disc.phase = "back";
-  if (p.abilityId) ctx.events.push({ t: "discPhase", phase: "return", abilityId: p.abilityId, x: p.x, z: p.z });
+  if (p.abilityId) ctx.events.push({ t: "discPhase", ...(p.salvo >= 0 ? { salvo: p.salvo } : {}), phase: "return", owner: p.owner, abilityId: p.abilityId, x: p.x, z: p.z });
   p.range = Math.hypot(dx, dz);
   p.vx = p.speed * dx / (p.range || 1);
   p.vz = p.speed * dz / (p.range || 1);
@@ -431,7 +432,7 @@ function catchDisc(ctx: Ctx, p: Projectile): void {
   if (!u || u.kind !== "champion" || !onField(u) || p.disc?.magnet) return;
   const receiver = p.disc?.personal ? u : companionOf(ctx.state, u);
   if (!receiver || !onField(receiver) || Math.hypot(p.x - receiver.x, p.z - receiver.z) > receiver.radius + p.radius) return;
-  if (p.abilityId) ctx.events.push({ t: "discPhase", phase: "catch", abilityId: p.abilityId, x: p.x, z: p.z });
+  if (p.abilityId) ctx.events.push({ t: "discPhase", ...(p.salvo >= 0 ? { salvo: p.salvo } : {}), phase: "catch", owner: p.owner, abilityId: p.abilityId, x: p.x, z: p.z });
   if (receiver !== u) return;
   const q = abilityOf(u, "q");
   const shield = statusOf(u, "shield");
@@ -494,7 +495,7 @@ export function updateProjectiles(ctx: Ctx): void {
       // One that gives back what it swallows keeps the shot as it went in.
       if (well.returns) well.kept.push({ ...p });
       else if (well.throughGate) passThroughGate(ctx, well, p);
-      endProjectile(ctx, i, "swallowed");
+      endProjectile(ctx, i, { well: well.id });
       continue;
     }
     // Stationary discs can still be swallowed by a maw or well. Directional
@@ -621,7 +622,7 @@ export function updateProjectiles(ctx: Ctx): void {
       }
     }
 
-    let blocked = false;
+    let blocked: Obstacle | undefined;
     for (const o of state.obstacles) {
       // A furrow is a crack in the floor: shots fly over it; a hedge's leaves let them through (a line catches in them).
       if (p.passed.includes(o.id) || passesShots(o, !!p.tether)) continue;
@@ -660,10 +661,10 @@ export function updateProjectiles(ctx: Ctx): void {
       if (!p.encore) damageObstacle(ctx, o, damageNow(p), { by: unitById(state, p.credit) ?? null });
       // A piercing shot goes on through a crate or a wood barrier; anything else solid stops it.
       if ((pierces(p) || p.disc) && (o.kind === "crate" || o.kind === "wood")) {
-        passThrough(ctx, p, o.id);
+        passThrough(ctx, p, o.id, o.kind);
         continue;
       }
-      blocked = true;
+      blocked = o;
       // A line sticks to what stopped it.
       if (p.tether) stickLine(ctx, p, { kind: "obstacle", id: o.id });
       break;
@@ -671,7 +672,7 @@ export function updateProjectiles(ctx: Ctx): void {
     if (blocked) {
       if (suspendDisc(p)) { p.x = x0; p.z = z0; continue; }
       burst(ctx, p, null);
-      endProjectile(ctx, i, "blocked");
+      endProjectile(ctx, i, "blocked", blocked.kind);
       continue;
     }
 
@@ -722,6 +723,7 @@ export function updateProjectiles(ctx: Ctx): void {
       continue;
     }
     let hit = false;
+    let quillTarget: number | undefined;
     let struck: number | null = null;
     for (const t of hittables(ctx, p.team)) {
       const key = t === "orb" ? -1 : t.id;
@@ -753,6 +755,7 @@ export function updateProjectiles(ctx: Ctx): void {
       if (repeat !== undefined && p.hits.includes(key)) onHit = { damage: repeat };
       if (p.boost) onHit = { ...onHit, damage: onHit.damage + p.boost.damage, ...(p.boost.status ? { status: [...(onHit.status ?? []), ...p.boost.status] } : {}) };
       const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId } : {}) });
+      if (landed && p.salvo >= 0 && p.volley < 0 && p.onHit.barbs) quillTarget = key;
       if (landed && owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p, pos);
       if (landed && repeat !== undefined && p.salvo >= 0) {
         for (const q of state.projectiles) if (q.salvo === p.salvo && !q.hits.includes(key)) q.hits.push(key);
@@ -789,7 +792,7 @@ export function updateProjectiles(ctx: Ctx): void {
     }
     if (hit) {
       burst(ctx, p, struck);
-      endProjectile(ctx, i, "hit");
+      endProjectile(ctx, i, "hit", undefined, quillTarget);
     } else if (atEnd && !suspendDisc(p)) {
       catchDisc(ctx, p);
       endProjectile(ctx, i, "expired");
@@ -893,7 +896,8 @@ function passThroughGate(ctx: Ctx, w: GravityWell, p: Projectile): void {
   stolenBy(ctx, out, by);
   state.projectiles.push(out);
   ctx.events.push({ t: "projectileSpawn", id: out.id, owner: by.id, abilityId: out.abilityId, x: out.x, z: out.z });
-  ctx.events.push({ t: "wellPass", id: w.id, unit: by.id, x: out.x, z: out.z });
+  const speed = Math.hypot(out.vx, out.vz) || 1;
+  ctx.events.push({ t: "wellPass", id: w.id, unit: by.id, x: out.x, z: out.z, dx: out.vx / speed, dz: out.vz / speed });
 }
 
 /**
@@ -1050,7 +1054,7 @@ export function updateGrounds(ctx: Ctx): void {
     if (g.cloud > 0) spawnCloud(ctx, g, touched);
     damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage, owner ?? null);
     if (g.cratePush && owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);
-    ctx.events.push({ t: "groundBurst", id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
+    ctx.events.push({ t: "groundBurst", owner: g.owner, id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
     if (g.leaveZone) spawnZone(ctx, g.owner, g.team, g.x, g.z, g.leaveZone, g.abilityId);
     state.grounds.splice(i, 1);
   }

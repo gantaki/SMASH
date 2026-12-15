@@ -107,7 +107,18 @@ class Sound:
         save(SFX/f"ferro_{name}.mp3", self.x, .136)
 
 
+def disc_variants():
+    # Match the falling pitch of the outgoing disc. Returns always rise.
+    for i, r in [(2, .955), (3, 1.046)]:
+        s = Sound(.35, 120+i)
+        s.sweep(0, 1120*r, 172*r, .29, .75, .008, .47)
+        s.air(0, 520, 4900, .022, .082, .68, 32*r)
+        s.metal(0, 521*r, .055, .45)
+        s.write(f"disc_{i}")
+
+
 def effects():
+    disc_variants()
     for i, name in enumerate(["disc", "return", "heavy", "fan", "collapse"]):
         s = Sound([.35, .32, .52, .68, .75][i], i)
         inward = name in ("return", "collapse")

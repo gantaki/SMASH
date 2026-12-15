@@ -476,12 +476,13 @@ export function stacksOf(u: Unit, id: StatusId, owner: number): number {
  * `count` more stacks from `source`'s champion, up to `max`, the time started afresh; another champion's are replaced.
  * Returns the stacks now on and whose they are, or null when none could be left (nobody to credit, or the unit cannot take the status).
  */
-export function addStacks(ctx: Ctx, u: Unit, id: StatusId, count: number, max: number, duration: number, source: Unit | null): { owner: number; stacks: number } | null {
+export function addStacks(ctx: Ctx, u: Unit, id: StatusId, count: number, max: number, duration: number, source: Unit | null): { owner: number; stacks: number; refresh?: boolean } | null {
   const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
   if (owner < 0 || count <= 0 || !canReceive(u, id)) return null;
-  const stacks = Math.min(max, stacksOf(u, id, owner) + count);
+  const before = stacksOf(u, id, owner);
+  const stacks = Math.min(max, before + count);
   if (!applyStatus(ctx, u, { id, duration, amount: stacks }, { source })) return null;
-  return { owner, stacks };
+  return before === stacks ? { owner, stacks, refresh: true } : { owner, stacks };
 }
 
 /** Quills `owner` left stuck in the unit (status `quills`): 0 when there are none, or they are another champion's. */
@@ -493,7 +494,7 @@ export function addBarbs(ctx: Ctx, u: Unit, count: number, source: Unit | null):
   const spec = credit ? getChampion(credit.champion).barbs : undefined;
   if (!spec) return;
   const on = addStacks(ctx, u, "quills", count, spec.maxStacks, spec.duration, source);
-  if (on) ctx.events.push({ t: "barbs", unit: u.id, source: on.owner, stacks: on.stacks });
+  if (on) ctx.events.push({ t: "barbs", unit: u.id, source: on.owner, stacks: on.stacks, ...(on.refresh && { refresh: true }) });
 }
 
 // ---------- a doom that is fed and snuffed, a jinx that is spent ----------
@@ -620,7 +621,10 @@ export function runDownStatuses(ctx: Ctx, u: Unit): void {
   for (const id of ON_TIMER) {
     const s = u.status[id];
     if (!s) continue;
+    const before = s.time;
     s.time = dec(s.time, ctx.dt);
+    if (id === "doom" && before > 0.6 && s.time <= 0.6 && s.time > 0 && !u.dead)
+      ctx.events.push({ t: "doomWarning", unit: u.id, source: s.source });
     if (s.time > 0) continue;
     removeStatus(ctx, u, id, "expired");
     // What its time running out does (a doom): after it is off, so a blow that kills finds nothing left to clear.
@@ -675,13 +679,16 @@ export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
     s.time = dec(s.time, ctx.dt);
     // A bleed (StatusDef.walking) ticks faster while its champion walks.
     const pace = STATUSES[id].walking;
-    s.tick -= pace && walking(u) ? ctx.dt * pace : ctx.dt;
+    const accelerated = pace && walking(u);
+    s.tick -= accelerated ? ctx.dt * pace : ctx.dt;
     if (s.tick <= 0) {
       s.tick += interval;
       const source = unitById(ctx.state, s.source) ?? null;
       // What a tick does is the status's own data, so a new damage-over-time or heal-over-time status is only a row.
-      if (STATUSES[id].periodic === "damage") hurt(ctx, u, s.amount * interval, source, { dot: true });
-      else if (STATUSES[id].periodic === "heal") heal(ctx, u, s.amount * interval, source);
+      if (STATUSES[id].periodic === "damage") {
+        const landed = hurt(ctx, u, s.amount * interval, source, { dot: true });
+        if (landed && id === "bleed" && accelerated) ctx.events.push({ t: "bleedStep", unit: u.id });
+      } else if (STATUSES[id].periodic === "heal") heal(ctx, u, s.amount * interval, source);
     }
     if (u.status[id] === s && s.time <= 0) removeStatus(ctx, u, id, "expired");
   }

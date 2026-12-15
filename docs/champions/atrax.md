@@ -95,4 +95,6 @@ goes red-black but for a dim 2 m round him and smoking wall contours within 8.5 
 are; no telegraph is shown (`render/FrenzySight.ts`). Code effects of his own in silk (`render/vfx/latch/`): the
 Fang is the owner's pick from the preview, take A (6 December 2026), except that the heavy strike's X is burnt over each
 enemy it hits, facing the camera and over everything, Frenzy's haze included, instead of cut into the floor; the rest are code placeholders, to be made again
-in BoneGyre. No sounds or voice of his own (borrowed sounds).
+in BoneGyre. Line tension, perch and touchdown have separate sounds. The heavy Fang has a distinct accent.
+Backflip keeps the shared counter cues. The guard comes up in 0.10 s and the vault takes 0.50 s.
+During Frenzy he crouches when stationary. No voice pack yet.

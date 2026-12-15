@@ -508,6 +508,9 @@ describe("Pleat", () => {
     const out = of(ev, "wellPass");
     expect(out).toHaveLength(1);
     expect(dist(out[0]!, gate.a)).toBeLessThan(1e-6);
+    expect(of(ev, "projectileEnd")[0]!.well).toBe(out[0]!.id);
+    expect(out[0]!.dx).toBeCloseTo(-1);
+    expect(out[0]!.dz).toBeCloseTo(0);
     const hits = of(ev, "damage").filter((e) => e.target === s.b.id);
     expect(hits).toHaveLength(1);
     expect(hits[0]!.source).toBe(s.a.id);

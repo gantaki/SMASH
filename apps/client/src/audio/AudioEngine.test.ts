@@ -77,3 +77,65 @@ describe("AudioEngine levels", () => {
     expect(data["smash.audio"]).toBeUndefined();
   });
 });
+
+describe("combat sound allocation", () => {
+  function mixer() {
+    const audio = new AudioEngine(new SettingsStore(null));
+    const sources: { stop: ReturnType<typeof vi.fn>; onended?: () => void }[] = [];
+    const pans: { value: number }[] = [];
+    const ctx = {
+      currentTime: 1, state: "running",
+      createBufferSource() {
+        const source = { playbackRate: { value: 1 }, start() {}, connect() {}, disconnect() {}, stop: vi.fn() };
+        sources.push(source);
+        return source;
+      },
+      createGain: () => ({ gain: { value: 1, setTargetAtTime() {} }, connect() {}, disconnect() {} }),
+      createStereoPanner() {
+        const pan = { value: 0 };
+        pans.push(pan);
+        return { pan, connect() {}, disconnect() {} };
+      },
+    };
+    const buffers = new Map(["wisp_shot", "counter_stance", "ult_cast", "wood_hit", "slam", "ferro_lock", "hex_warn", "hunt_mark", "web_land", "gulp_chomp"].map(id => [id, [{}]]));
+    Object.assign(audio, { ctx, buses: {}, buffers });
+    return { audio, sources, pans, ctx };
+  }
+
+  it("groups a fan while keeping simultaneous shooters separate in stereo", () => {
+    const { audio, pans, ctx } = mixer();
+    for (let emitter = 0; emitter < 6; emitter++) {
+      expect(audio.play("wisp_shot", { emitter, pan: emitter % 2 ? 1 : -1 })).toBeTruthy();
+      expect(audio.play("wisp_shot", { emitter })).toBeNull();
+    }
+    expect(pans.map(p => p.value)).toEqual([-1, 1, -1, 1, -1, 1]);
+    ctx.currentTime += 0.09;
+    expect(audio.play("wisp_shot", { emitter: 0 })).toBeTruthy();
+  });
+
+  it("keeps imminent warnings and confirmed state changes over 24 ordinary shots", () => {
+    const { audio, sources } = mixer();
+    for (let emitter = 0; emitter < 24; emitter++) expect(audio.play("wisp_shot", { emitter })).toBeTruthy();
+    for (const id of ["ferro_lock", "hex_warn", "hunt_mark", "web_land", "gulp_chomp"])
+      expect(audio.play(id), id).toBeTruthy();
+    expect(sources.filter(s => s.stop.mock.calls.length)).toHaveLength(5);
+    expect(audio.play("wisp_shot", { emitter: 25 })).toBeNull();
+  });
+
+  it("steals debris first and never releases a replacement when the stopped tail ends", () => {
+    const { audio, sources } = mixer();
+    for (let i = 0; i < 23; i++) expect(audio.play("counter_stance")).toBeTruthy();
+    expect(audio.play("wood_hit")).toBeTruthy();
+    const stop = audio.play("ult_cast");
+    expect(sources[23]!.stop).toHaveBeenCalledOnce();
+    sources[23]!.onended!();
+    expect(audio.play("counter_stance")).toBeNull();
+    expect(audio.play("slam")).toBeTruthy();
+    expect(audio.play("counter_stance", { focus: "local" })).toBeTruthy();
+    stop!();
+    stop!();
+    expect(sources[24]!.stop).toHaveBeenCalledOnce();
+    expect(audio.play("counter_stance")).toBeTruthy();
+    expect(audio.play("counter_stance")).toBeNull();
+  });
+});

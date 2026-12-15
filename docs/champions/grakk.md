@@ -23,7 +23,7 @@ his until they were split off into Borza ([borza](borza.md)).
 | Q | Shield Wall | Raises his shield toward the cursor and walks behind it. Every hit from in front (±60°) stops on it whole: no damage, no status, no shove or pull; a shot ends on it, even one that passes through bodies. A blow struck on it (not a shot) stuns its dealer. Ground strikes pass under it; he can't attack or cast while it is up | Raised in 0.1 s (move ×0.4), held 1.2 s, move ×0.4, turns 180°/s. Blow on it: stun 0.5 s. cd 9 s |
 | E | Shield Bash | A shield blow straight ahead; his free shove | Wind-up 0.25 s (move ×0.6), 3 m, ±35°, 12 dmg + knockback 3 m (0.25 s); on an enemy under a `slow` also `stun` 0.5 s (`StatusSpec.ifOn`), cd 8 s |
 | R | Standard | His legion's standard, thrown and planted: hard cover (a wall to slam into) with a ring of guard round it for his side | 25 energy, up to 9 m, stands 6 s, 60 HP. Within 4 m: `guard` 20% for him and his allies. cd 12 s |
-| X | Whirlwind | A spin he walks with; *Unstoppable* | 100 energy, 2.4 s, move ×1.15, 7 dmg every 0.3 s within 3.2 m |
+| X | Whirlwind | A spin he walks with; *Unstoppable* | 100 energy, 2.4 s, move ×1.15, 7 dmg every 0.3 s within 3.2 m (9 ticks including both endpoints, 63 total) |
 
 ## How it plays
 
@@ -60,8 +60,9 @@ flat. Spine: the Cleave's slash and hit, the axe's throw and hit, the Leap's lan
 the Whirlwind's loop, tick and end. In code (`render/vfx/grakk/`): a crescent on the floor, a
 streak of air behind the axe and the Hooked Axe's chain, a wall of air
 over Shield Bash, a ward of gold plates while the Shield Wall is up (with the guarded arc on the floor, and its burst
-toward whoever strikes it), and a low wall of wind round the Whirlwind. Owed: the Shield Wall's own icon (it borrows the
-Counter's) and a clip of the shield raised (the model holds its idle).
+toward whoever strikes it), and a low wall of wind round the Whirlwind. Shield Wall raises and holds the shield in `guard`. Shield Bash uses `shove` and the Standard uses
+`plant`. A shot stops with a short metallic sound and a punished melee hit adds a higher ring.
+Shield Wall still borrows the Counter icon.
 
 ## Open
 

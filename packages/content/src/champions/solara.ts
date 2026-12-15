@@ -4,7 +4,6 @@ import { withEx } from "./ex.ts";
 const sun = "#ffcd44";
 const light = "#fff6bc";
 const blue = "#528cff";
-const shot = { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" };
 const strike = { damage: 8, healsCaster: 6, heroesOnlyDrain: true };
 const disc: CompanionDef = {
   id: "sunDisc",
@@ -49,7 +48,7 @@ export const solara: Champion = {
       halfAngleDeg: 50,
       onHit: { damage: 12, healsCaster: 3, heroesOnlyDrain: true },
       color: sun,
-      sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
+      sfx: { cast: "windup_swing", fire: "sun_sweep", hit: "sun_touch" },
     },
     secondary: {
       kind: "groundAoe",
@@ -71,7 +70,7 @@ export const solara: Champion = {
       },
       onHit: { damage: 0 },
       color: blue,
-      sfx: { cast: "windup_fire", fire: "companion_command" },
+      sfx: { cast: "sun_gather", fire: "sun_bloom" },
     },
     mobility: withEx<LeapAbility>(
       {
@@ -88,7 +87,7 @@ export const solara: Champion = {
         landing: { radius: 2.5, onHit: strike },
         cooldown: 7,
         color: sun,
-        sfx: { hit: "heavy_hit" },
+        sfx: { hit: "sun_land" },
       },
       {
         vfx: { code: "solara_sun" },
@@ -120,7 +119,7 @@ export const solara: Champion = {
       redirect: { share: 0.5, reduction: 0, range: 11, duration: 2.5 },
       status: [{ id: "shield", duration: 2, amount: 24 }],
       color: light,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "sun_guard" },
     },
     e: {
       kind: "groundAoe",
@@ -138,7 +137,7 @@ export const solara: Champion = {
       cooldown: 8,
       onHit: { damage: 10, status: [{ id: "blind", duration: 1.5, amount: 2.5 }] },
       color: light,
-      sfx: shot,
+      sfx: { cast: "sun_gather", fire: "sun_flare", hit: "sun_touch" },
     },
     companion: {
       kind: "companionCommand",
@@ -151,7 +150,7 @@ export const solara: Champion = {
       description:
         "Sends the disc up to {8 m} for {7 s}. Within {4 m} it spends its {35 health} on her costs and redirected damage. She pays the rest.",
       color: sun,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "sun_disc", recall: "sun_return" },
     },
     ultimate: {
       kind: "nova",
@@ -171,7 +170,7 @@ export const solara: Champion = {
       onHit: { damage: 24, knockback: { distance: 5, duration: 0.3 } },
       cratePush: 10,
       color: sun,
-      sfx: { cast: "ult_cast", hit: "heavy_hit" },
+      sfx: { cast: "ult_cast", fire: "sun_dawn" },
     },
   },
 };
