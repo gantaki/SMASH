@@ -40,13 +40,10 @@ export type SimEvent =
   | { t: "roundEnd"; winner: 0 | 1 | -1; score: [number, number] }
   | { t: "matchEnd"; winner: 0 | 1; score: [number, number] }
   | { t: "castStart"; unit: number; slot: AbilitySlot; abilityId: string }
-  /**
-   * A press that could not start and is dropped (there is no input buffer: a press on cooldown is not kept for
-   * later). `time`: seconds until the button is ready, where that is a cooldown or a recovering companion, else 0.
-   */
+  /** A rejected press. A queued input expiring while busy is silent. */
   | { t: "pressDenied"; unit: number; slot: AbilitySlot; ex: boolean; reason: Exclude<DenyReason, "busy">; time: number }
-  /** reason "cancelled": the player aborted it; "interrupted": stun, knockback, pull or death. */
-  | { t: "castCancel"; unit: number; slot: AbilitySlot; abilityId: string; reason: "cancelled" | "interrupted"; by?: number }
+  /** Manual cancel, hostile interruption or death, or a higher-priority replacement (quiet handoff). */
+  | { t: "castCancel"; unit: number; slot: AbilitySlot; abilityId: string; reason: "cancelled" | "interrupted" | "replaced"; by?: number }
   | { t: "abilityFire"; unit: number; slot: AbilitySlot; abilityId: string; x: number; z: number; aimX: number; aimZ: number; empowered: boolean; fullDraw?: boolean; ammoBefore?: number }
   /** A real refill, including the quiet top-up after an idle pause. */
   | { t: "magazineFull"; unit: number; idle: boolean }

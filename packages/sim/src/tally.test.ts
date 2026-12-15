@@ -241,7 +241,7 @@ describe("Fanfire: the EX of the basic attack", () => {
     s.inputs[0].holdPrimary = false;
     expect(s.a.ammo).toBe(3);
     s.a.energy = rules.energy.exCost;
-    // A press on cooldown is dropped (no input buffer): the EX waits for the button.
+    // Wait for the shared button before pressing the EX.
     s.run(s.a.cooldowns.primary + TICK_DT);
     s.press(0, "primary", 5, 4.5, true);
     const ev = s.run((fanfire.castTime ?? 0) + 0.3);

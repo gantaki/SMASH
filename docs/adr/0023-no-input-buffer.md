@@ -2,6 +2,8 @@
 
 Status: accepted and built on 1 December 2026; decision 5 added on 2 December 2026. Decision 5's grace raised to 0.1 s and decision 6 added in December 2026 ([ADR 0038](0038-battlerite-cast-rhythm.md)). Replaces the 0.25 s input buffer (`rules.inputBuffer`, `Tuning.inputBuffer`).
 
+[ADR 0065](0065-cast-priority-and-input-queue.md) updates the input queue and cast priority.
+
 ## Context
 
 A press was kept for 0.25 s when its button could not start: on cooldown, under a stun, short of energy. It fired as

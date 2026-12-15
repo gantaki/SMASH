@@ -1,7 +1,7 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
 import { ABILITY_SLOTS, arena, getChampion, rules, type AbilitySlot, type OnHit } from "@smash/content";
-import { abilityOf, chargeOf, dashVector, fire, rewindOf, shoot } from "./abilities.ts";
+import { abilityOf, chargeOf, dashVector, fire, isReady, rewindOf, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion, ringCompanion, ripCompanion } from "./companions.ts";
 import { flingOf, updateYank } from "./fling.ts";
@@ -692,6 +692,14 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
       u.chargeShare = c.charge ? chargeShareOf(c.charge, time) : 1;
       u.cast = null;
       fire(ctx, u, slot);
+      // A valid press in the last quarter-second of a wind-up survives its mandatory recovery.
+      // No extension for another active phase (flight, volley, channel) or an unpaid button.
+      if (u.buffer.length && u.recovery > 0 && !u.burst && !u.channel && !u.leap && !u.dash && !u.scurry && !u.heave) {
+        const readyTick = state.tick + 1 + Math.ceil(u.recovery / dt - 1e-9);
+        for (const b of u.buffer) {
+          if (b.until > state.tick && isReady(u, b.slot, b.ex)) b.until = Math.max(b.until, readyTick);
+        }
+      }
     }
   }
 

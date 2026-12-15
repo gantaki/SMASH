@@ -73,14 +73,40 @@ const HOLD_SLACK = 0.1;
 type AbilityOf<K extends AbilityKind> = Extract<Ability, { kind: K }>;
 type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<K>, slot: AbilitySlot) => void;
 
-/**
- * Free to start a new ability (ignores cooldowns and costs): not busy with another action, not shoved, and no status
- * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
- */
-export function canAct(ctx: Pick<Ctx, "state">, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank) return false;
+/** Without a new press this is the ordinary idle check, also used by bots and held LMB.
+ * Readiness, cost, and slot-specific blocks are separate checks and must pass before switching. */
+export function canAct(ctx: Pick<Ctx, "state">, u: ChampionUnit, fresh?: AbilitySlot): boolean {
+  if (ctx.state.phase !== "fight" || u.dead || u.forced || u.leap || u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
-  return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
+  const active = u.cast ?? u.channel ?? u.burst;
+  if (!active) return u.recovery <= 0;
+  if (!fresh || rules.castPriority[fresh] <= rules.castPriority[active.slot]) return false;
+
+  // The wind-up is unpaid. Once a channel or volley fires, its cost and any hits already out stand.
+  const lock = active.slot === "ultimate" ? rules.ultimateCommit : 0;
+  if (u.cast) return u.cast.total - u.cast.time + 1e-9 >= lock;
+  const a = abilityOf(u, active.slot);
+  if (u.channel && a?.kind === "channel") return u.recovery <= 0 && a.duration - u.channel.time + 1e-9 >= lock;
+  if (u.burst && a?.kind === "projectile" && a.burst) {
+    // Recovery covers the whole volley. Only its normal post-shot part is protected.
+    const elapsed = (a.burst.count - u.burst.left) * a.burst.interval - u.burst.timer;
+    return elapsed + 1e-9 >= Math.max(lock, a.recovery ?? afterCast(u, active.slot, a));
+  }
+  return false;
+}
+
+/** Commit the switch only after the new action has passed all checks, including Jinx.
+ * Manual C has its own cooldown. A switch neither bypasses a status nor consumes that cooldown. */
+function replaceAction(ctx: Ctx, u: ChampionUnit): void {
+  if (u.cast) cancelCast(ctx, u, "replaced");
+  if (u.channel) {
+    u.channel = null;
+    ctx.events.push({ t: "channelEnd", unit: u.id });
+  }
+  if (u.burst) {
+    u.burst = null;
+    u.recovery = 0;
+  }
 }
 
 /** Unit vector from the caster toward its aim point (its facing when the cursor is on top of it). */
@@ -290,27 +316,22 @@ export function effigyVictim(state: MatchState, u: ChampionUnit, a: AbilityOf<"e
 }
 
 /**
- * Why a press of `slot` cannot start now, once tryCast has said no: "busy" while the champion's own action runs (a
- * wind-up, a volley, a recovery, a channel, a dash, a leap, a shove it is under) or the countdown, which the press
- * waits out; otherwise what refuses it, with the seconds until it would be ready where there is such a time (a
- * cooldown, a companion recovering). Null: dropped with nothing to say (nothing on that button, the unit is dead, or
- * the button is the very action running: pressed again during its own wind-up or volley, it is not a second press
- * waiting for its cooldown).
+ * Called after a failed start. Busy actions and cooldowns can be queued within the input window.
+ * Other refusals are immediate. A missing ability or a repeat of the active slot drops silently.
  */
 export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): { reason: DenyReason; time: number } | null {
   const a = kitAbility(u, slot, ex);
   if (!a || u.dead) return null;
   // Inside another unit there is nothing to press but the way out (mouth.ts mouthPress).
   if (u.inside >= 0) return null;
-  // A press in the countdown goes on the first tick of the fight.
+  // A press near the end of the countdown can open the fight.
   if (ctx.state.phase === "countdown") return { reason: "busy", time: 0 };
   if (ctx.state.phase !== "fight") return null;
   if (u.cast?.slot === slot || u.burst?.slot === slot || u.channel?.slot === slot) return null;
-  // Another button pressed during the champion's own action waits it out before anything else is asked of it: a
-  // cooldown that ends meanwhile is no refusal (a command is not held up by an action, and answers for itself below).
-  if ((a.kind !== "companionCommand" || splitSummon(ctx.state, u)) && ownAction(u)) return { reason: "busy", time: 0 };
-  const cd = cooldownLeft(u, slot, a);
-  if (cd > 0) return { reason: "cooldown", time: cd };
+  // A second leap or a seam can be free even with the base button on cooldown.
+  if (recastOpen(u, slot) || u.sewing?.seam?.slot === slot) {
+    return { reason: abilityBlocked(u, slot, a) ? "blocked" : "busy", time: 0 };
+  }
   if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
   if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return { reason: "blocked", time: 0 };
   if (emptyRecall(u, a)) return { reason: "blocked", time: 0 };
@@ -319,12 +340,18 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
   if (abilityBlocked(u, slot, a)) return { reason: "blocked", time: 0 };
   // An effigy with nobody in sight to name: refused, not kept waiting for somebody to walk into view.
   if (a.kind === "effigy" && !effigyVictim(ctx.state, u, a)) return { reason: "blocked", time: 0 };
+  const cd = cooldownLeft(u, slot, a);
+  if (cd > 0) return { reason: "cooldown", time: cd };
   if (a.kind === "companionCommand") {
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn > 0) return { reason: "cooldown", time: pet.respawn };
     if (u.energy < (a.energyCost ?? 0) + reserved(u)) return { reason: "energy", time: 0 };
     if (u.forced || u.brace) return { reason: "busy", time: 0 };
-    return splitSummon(ctx.state, u) && blocked(u, "move") ? { reason: "blocked", time: 0 } : null;
+    if (splitSummon(ctx.state, u)) {
+      if (blocked(u, "move")) return { reason: "blocked", time: 0 };
+      if (ownAction(u)) return { reason: "busy", time: 0 };
+    }
+    return null;
   }
   if (blocked(u, "abilities") && blocked(u, "basic")) return { reason: "blocked", time: 0 };
   return { reason: "busy", time: 0 };
@@ -335,7 +362,8 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
  * where the slot has one (a slot without one plays its ability as ever). An EX that cannot be paid for does not
  * start, and the base version is not played in its place: the player asked for the other one.
  */
-export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): boolean {
+export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false, fresh = false): boolean {
+  const replacement = fresh ? slot : undefined;
   const a = kitAbility(u, slot, ex);
   if (!a) return false;
   // Hidden in its own jar: its key again is the way out, nothing else is pressed (jar.ts).
@@ -363,21 +391,25 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   const hunt = huntPress(ctx, u, slot);
   if (hunt !== null) return hunt;
   if (u.sewing?.seam?.slot === slot && a.kind === "groundAoe" && a.seam) {
-    if (!canAct(ctx, u) || abilityBlocked(u, slot, a)) return false;
+    if (!canAct(ctx, u, replacement) || abilityBlocked(u, slot, a)) return false;
     if (jinxFizzle(ctx, u, slot, a.id)) delete u.sewing.seam;
-    else closeSeam(ctx, u, a);
+    else {
+      replaceAction(ctx, u);
+      closeSeam(ctx, u, a);
+    }
     return true;
   }
   // A second press inside a leap's recast window (LeapAbility.recast): the second leap of the version in play, on
   // the cooldown the first one started and with nothing more to pay.
   const again = recastOpen(u, slot);
   if (again) {
-    if (!canAct(ctx, u) || abilityBlocked(u, slot, again)) return false;
+    if (!canAct(ctx, u, replacement) || abilityBlocked(u, slot, again)) return false;
     // Jinxed: a second leap is a start like any other. It is lost, and its window with it.
     if (jinxFizzle(ctx, u, slot, again.id)) {
       u.recast = null;
       return true;
     }
+    replaceAction(ctx, u);
     leapAgain(ctx, u, slot, again);
     return true;
   }
@@ -390,7 +422,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     fire(ctx, u, slot);
     return true;
   }
-  if (!canAct(ctx, u)) return false;
+  if (!canAct(ctx, u, replacement)) return false;
   if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return false;
   // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
   // that is paid for with the rounds left.
@@ -399,6 +431,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (a.kind === "effigy" && !effigyVictim(ctx.state, u, a)) return false;
   // Jinxed (status `jinx`): the ability it would start now is lost instead, and the press is spent. Not a basic attack.
   if (jinxFizzle(ctx, u, slot, a.id)) return true;
+  replaceAction(ctx, u);
   // Acting again, she is back at once: frames after a way out are for getting away, not for a free blow (ADR 0047).
   u.reappear = null;
   // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
@@ -608,7 +641,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     }
     shoot(ctx, u, a, a.burst?.count === 1 ? a.burst.last : undefined, undefined, slot);
     if (a.burst && a.burst.count > 1) {
-      // The rest of the volley follows on its own clock (units.ts `volley`); nothing else starts until it is out.
+      // The volley keeps its own clock (units.ts `volley`) until it ends or a fresh higher tier stops it.
       u.burst = { slot, left: a.burst.count - 1, timer: a.burst.interval };
       u.recovery = Math.max(u.recovery, (a.burst.count - 1) * a.burst.interval);
     }

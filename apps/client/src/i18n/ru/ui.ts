@@ -511,6 +511,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
     "Совет: удерживайте каменный помост без врагов — каждый из вас на нём получает {{{rate}} энергии} в секунду.",
   "Tip: press F or hold Shift with the marked ability to cast its EX for {{{cost}} energy}.":
     "Совет: нажмите F или Shift вместе с отмеченным умением, чтобы применить EX за {{{cost}} энергии}.",
+  "Tip: press up to {{{time}} s} early. A blue key means the ability is queued.": "Совет: нажмите на {{{time}} с} раньше. Голубая клавиша означает, что умение в очереди.",
+  "Tip: Q or Space can interrupt your own attack wind-up. An ultimate locks them out for {{{time}} s}.": "Совет: Q или пробел прервут вашу атаку. Ульту можно прервать только спустя {{{time}} с}.",
   "Tip: press C to cancel a wind-up. Its cooldown is not spent.": "Совет: нажмите C, чтобы отменить подготовку. Перезарядка не тратится.",
   "Tip: behind a concrete wall the enemy loses sight of you.": "Совет: за бетонной стеной враг вас не видит.",
   "Tip: wood breaks, stone does not. Crates can be pushed and thrown at the enemy.": "Совет: дерево ломается, камень — нет. Ящики можно толкать и бросать во врага.",

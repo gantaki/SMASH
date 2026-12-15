@@ -223,13 +223,13 @@ describe("the Double (the `double` command)", () => {
   it("split: a press during her own wind-up waits it out, and one while she is rooted is refused", () => {
     const s = scene();
     s.press(0, "secondary", 0, 0);
-    s.run(TICK_DT);
+    s.run(PINCER.castTime! - 0.2);
     expect(s.a.cast?.slot).toBe("secondary");
     s.press(0, "companion", 30, 6);
     s.run(TICK_DT);
     expect(s.pet.dead).toBe(true);
     // (The wind-up, then the moment after it.)
-    s.run(PINCER.castTime!);
+    s.run(0.2);
     expect(s.pet.dead).toBe(true);
     s.run(0.4);
     expect(s.pet.dead).toBe(false);

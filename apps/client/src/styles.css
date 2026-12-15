@@ -1311,6 +1311,12 @@ body:has(.training.wide) .hud.spar .team.foe {
     0 0 6px var(--gold),
     0 1px 2px #000;
 }
+.slots .slot.queued kbd {
+  background: var(--ally);
+  color: var(--outline);
+  border-color: var(--outline);
+  text-shadow: none;
+}
 @property --rim-turn {
   syntax: "<angle>";
   inherits: false;

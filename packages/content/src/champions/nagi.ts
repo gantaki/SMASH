@@ -34,7 +34,7 @@ export const nagi: Champion = {
     },
     secondary: withEx<GroundAoeAbility>({
       kind: "groundAoe", id: "nagi.baste", vfx: { code: "nagi_silk" }, name: "Unravel", icon: "nagiBaste",
-      description: "After {0.25 s}, pins fly up to {8 m} toward the cursor ({10 m}), {0.1 s} apart. Each deals {7 damage}. At {2} hits, apply [weaken] {35%} for {2.5 s}.",
+      description: "Cast for {0.3 s}. After another {0.25 s}, pins launch {0.1 s} apart toward the cursor ({10 m}). Each travels up to {8 m} in {0.2 s} for {7 damage}. At {2} hits, apply [weaken] {35%} for {2.5 s}.",
       cooldown: 6, castTime: 0.3, castMoveMultiplier: 0.25, maxRange: 10, radius: 0.42, delay: 0.25,
       unravel, onHit: { damage: 7 }, color: GOLD, sfx: { cast: "silk_wind", fire: "thread_pull", hit: "thread_snap" },
     }, {

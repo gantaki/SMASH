@@ -183,7 +183,7 @@
   "champion:nagi.role": "Seamstress · ranged control",
   "champion:nagi.blurb": "A porcelain seamstress who plants needles behind her foes. She draws them together to weaken her targets, then stitches their lips shut.",
   "ability:nagi.needle": "Shoots a needle ({10 m}, {9 damage}). Pins it {2 m} behind a hit or at flight’s end. Keeps up to {4} for {4 s}. Shots push pins ahead. *Shuttle* splits the shot in two.",
-  "ability:nagi.baste": "After {0.25 s}, pins fly up to {8 m} toward the cursor ({10 m}), {0.1 s} apart. Each deals {7 damage}. At {2} hits, apply [weaken] {35%} for {2.5 s}.",
+  "ability:nagi.baste": "Cast for {0.3 s}. After another {0.25 s}, pins launch {0.1 s} apart toward the cursor ({10 m}). Each travels up to {8 m} in {0.2 s} for {7 damage}. At {2} hits, apply [weaken] {35%} for {2.5 s}.",
   "ability:nagi.baste.ex": "As *Unravel*. Adds {2} temporary needles on opposite sides of the cursor, even with no pins.",
   "ability:nagi.backstitch": "Blinks up to {7 m}, *Immaterial*. Pins both ends. Blink to an existing pin for a thread ({8 m}, {1.5 s}). First foe takes {6 damage} and {50%} [slow] for {1 s}.",
   "ability:nagi.snare": "[counter] for {0.8 s}. On block, gain {40%} [haste] for {1 s} and tie the attacker for {2 s}. Move {2 m} farther apart to plant a pin, deal {8 damage} and [silence] for {1 s}.",

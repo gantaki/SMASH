@@ -4,6 +4,8 @@ Status: accepted, December 2026. Changes [ADR 0020](0020-death-slow-motion.md) (
 [ADR 0023](0023-no-input-buffer.md) (decision 5's grace; decision 6 added). Ends the kill cam of
 [ADR 0003](0003-webrtc-p2p-prototype.md) (the `kcam` channel, the host holding the match).
 
+[ADR 0065](0065-cast-priority-and-input-queue.md) updates the input queue and cast priority.
+
 ## Context
 
 Battlerite's own game data was read in December 2026 (`docs/BATTLERITE_FEEL.md`). Besides the speeds and wind-ups

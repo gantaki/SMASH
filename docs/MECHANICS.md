@@ -79,7 +79,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | Option | What it does | Example |
 |---|---|---|
 | `fan` | Several shots from one press, `spreadDeg` apart, one along the aim: a shotgun, all round a ring. `onePerTarget`: a unit is hit by one shot of the volley, thrown away from where it was fired. One line per shot is drawn. | Quill Spray, Quillburst, Swarm |
-| `burst` | A volley of `count` shots `interval` apart, each at the cursor as it is then. Nothing else starts until it is out; a stun or a shove cuts it short. `last`: what the last shot lands. | Moonshard, Drumfire |
+| `burst` | A volley of `count` shots `interval` apart, each at the cursor as it is then. A higher tier may stop the remaining shots after the initial lock (ADR 0065). Stuns and strong shoves cut it short. `last`: what the last shot lands. | Moonshard, Drumfire |
 | `magazine` | Fired from a drum of `rounds`. The last round puts the champion under `reload`; left alone for `idle` with rounds missing, it is topped up. The rounds left are shown to everyone. `damage`: a number per round, hotter as it empties. `unload` (with a fan): one press fires every round left. | Six-Shooter, Fanfire |
 | `pierce` | Goes through up to `count` units, crates and wood barriers, each taking `damageLoss` off the next hit. Stone, concrete, raised walls and the arena wall stop it. | Longshot |
 | `kindled` | What the shot becomes after crossing its owner's firewall. | Fire Bolt, Fireball |

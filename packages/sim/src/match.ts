@@ -29,6 +29,15 @@ const finite = (v: number): number => (Number.isFinite(v) ? v : 0);
 /** How far past 1 a move's length may be before it is cut back (a numerical tolerance, not balance). */
 const MOVE_LENGTH_SLACK = 1e-9;
 
+/** Time to the next release or the end of a committed action. A wall or a player letting
+ * go can change a move's duration. Recheck it each tick without renewing the deadline. */
+function actionRemaining(state: MatchState, u: ChampionUnit): number {
+  if (state.phase === "countdown") return state.phaseTime;
+  const move = u.dash ?? u.scurry ?? u.roll ?? u.brace ?? u.maw ?? u.melt ?? u.heave ?? u.yank;
+  const flight = u.leap ? u.leap.duration - u.leap.t : 0;
+  return Math.max(u.cast?.time ?? 0, u.channel?.time ?? 0, u.forced?.time ?? 0, move?.time ?? 0, flight, u.recovery);
+}
+
 function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   let mx = finite(input.move.x);
   let mz = finite(input.move.z);
@@ -47,38 +56,63 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
     u.buffer = [];
     return;
   }
-  if (input.cancel) cancelAction(ctx, u);
+  if (input.cancel) {
+    u.buffer = [];
+    cancelAction(ctx, u);
+  }
   if (input.press.length) {
-    // All of this tick's presses, in order, in place of whatever was still waiting.
+    // Fresh edges supersede the previous intent. A stable sort breaks equal tiers by input order.
+    // R runs independently after the winning cast has reserved its energy.
+    const until = ctx.state.tick + Math.round(rules.pressGrace / ctx.dt);
     const buffer: ChampionUnit["buffer"] = [];
     for (const slot of input.press) {
-      if (buffer.some((b) => b.slot === slot)) continue;
+      if (!ABILITY_SLOTS.includes(slot) || buffer.some((b) => b.slot === slot)) continue;
       const ex = input.ex.includes(slot);
-      buffer.push({ slot, ex, grace: rules.pressGrace, ability: kitAbility(u, slot, ex)?.id ?? "" });
+      buffer.push({ slot, ex, until, ability: kitAbility(u, slot, ex)?.id ?? "" });
     }
+    // A command alone leaves the queued cast intact and cannot make it a new press.
+    if (buffer.length === 1 && buffer[0]!.slot === "companion") {
+      const queued = u.buffer.find((b) => b.slot !== "companion");
+      if (queued) buffer.unshift(queued);
+    }
+    if (buffer.length > 1) buffer.sort((a, b) => rules.castPriority[b.slot] - rules.castPriority[a.slot]);
     u.buffer = buffer;
   }
   if (u.buffer.length) {
-    // Each press is tried in the order it was made: the first that can start does (and usually keeps the rest
-    // waiting, busy with its wind-up); one that cannot does not hold back the ones after it. A press waits out the
-    // champion's own action, and a cooldown within its grace (a few ticks); anything else that refuses it (a longer
-    // cooldown, a stun, a short bar) drops it at once, and says so.
-    u.buffer = u.buffer.filter((b) => {
-      // A press is for the ability that was on its button when it was made: one that has become another meanwhile (a
-      // basic attack pressed during the Tongue that filled the mouth, so LMB is Spit Out now) is dropped, unsaid.
-      if (u.dead || (kitAbility(u, b.slot, b.ex)?.id ?? "") !== b.ability) return false;
-      if (tryCast(ctx, u, b.slot, b.ex)) return false;
-      const denial = pressDenial(ctx, u, b.slot, b.ex);
-      if (denial?.reason === "busy") return true;
-      if (denial?.reason === "cooldown" && b.grace > 0 && denial.time <= b.grace) {
-        b.grace -= ctx.dt;
-        return true;
+    let started = false;
+    const waiting: ChampionUnit["buffer"] = [];
+    for (const b of u.buffer) {
+      const command = b.slot === "companion";
+      if (started && !command) continue;
+      // Changing the button (e.g. filling a mouth) cannot turn an old click into another ability.
+      if (u.dead || ctx.state.tick > b.until || kitAbility(u, b.slot, b.ex)?.id !== b.ability) continue;
+      if (tryCast(ctx, u, b.slot, b.ex, input.press.includes(b.slot))) {
+        if (!command) {
+          started = true;
+          waiting.length = 0;
+        }
+        continue;
       }
-      // A click of LMB is also the start of a hold, which fires the basic attack as soon as it can: not refused.
-      if (b.slot === "primary" && input.holdPrimary) return false;
-      if (denial) ctx.events.push({ t: "pressDenied", unit: u.id, slot: b.slot, ex: b.ex, reason: denial.reason, time: denial.time });
-      return false;
-    });
+      const denial = pressDenial(ctx, u, b.slot, b.ex);
+      if (!denial) continue;
+      const left = (b.until - ctx.state.tick) * ctx.dt;
+      if (denial.reason === "busy" || denial.reason === "cooldown") {
+        const action = actionRemaining(ctx.state, u);
+        const remaining = denial.reason === "busy" ? action : denial.time;
+        if (remaining <= left + 1e-9) {
+          // A timer can have a floating-point residue at its exact deadline. Preserve the
+          // edge until that timer clears without shortening any existing combat timings.
+          if (left === 0 && remaining > 0) b.until++;
+          // Keep one next action. Lower tiers can still start now if this one cannot.
+          if (b.until > ctx.state.tick && (command || (!waiting.length && action <= left + 1e-9))) waiting.push(b);
+          continue;
+        }
+        if (denial.reason === "busy") continue;
+      }
+      if (b.slot === "primary" && input.holdPrimary) continue;
+      ctx.events.push({ t: "pressDenied", unit: u.id, slot: b.slot, ex: b.ex, reason: denial.reason, time: denial.time });
+    }
+    u.buffer = waiting;
   } else if (input.holdPrimary && !u.perch) {
     // Held, the basic attack repeats as its base version: an EX is a press of its own.
     // (Not up on a perch, where the button lets go of the wall: that takes a press of its own.)

@@ -130,7 +130,7 @@ export function endMovement(ctx: Ctx, u: ChampionUnit): void {
   u.mvx = u.mvz = 0;
 }
 
-export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted", by?: number): void {
+export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" | "replaced" = "interrupted", by?: number): void {
   if (u.kind !== "champion" || !u.cast) return;
   const a = abilityOf(u, u.cast.slot);
   ctx.events.push({ t: "castCancel", unit: u.id, slot: u.cast.slot, abilityId: a?.id ?? "", reason, ...(by !== undefined ? { by } : {}) });

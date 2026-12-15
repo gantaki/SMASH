@@ -375,3 +375,29 @@ landing recovery, a quick recall, two simultaneous fans and the routing of mouth
 - [ ] Separate duel and team results. Check Grakk control chains, Hystrix wall burst, Jana double pressure,
   Gochu approaches, Tenebra into dives, Trill readability, Solara health trade, Rosmar access, Zari setup
   payoff and Phalena healing. The older pre-RMB bot results cannot establish current PvP balance.
+
+### 4C. Cast priority and the next action
+
+- [x] Replace unlimited waiting during a wind-up and the 0.1 s cooldown grace with a 0.25 s window
+  for both. Carry an eligible press through normal recovery. Pressing C clears it. Show the next key
+  in blue in the local HUD. Check both sides of the boundary at 60 Hz.
+- [x] Give new presses priority in this order, lowest first, LMB → RMB → E or X → Q or Space.
+  Lock the first 0.25 s of X. Keep held LMB, repeats and queued presses from stealing a cast.
+  Preserve the regular release costs, restrictions, EX and companion rules. See
+  [ADR 0065](adr/0065-cast-priority-and-input-queue.md) for the full matrix and timing.
+- [x] Stop the previous pose and wind-up audio without the manual cancel cue or enemy interrupt effect.
+  Check the two attack buttons against Q and Space on each of the 19 playable champions in Chromium
+  (76 transitions). Zari needs a planted pin to begin a base RMB.
+- [x] Check the new snapshot deadline and cancellation reason through the host and guest sessions.
+  A later snapshot must preserve the deadline and each start must arrive once. Ship protocol 15 on both ends.
+- [x] Continue the travel time audit with Zari's Unravel. The first launch is 0.55 s from input.
+  Both languages now distinguish its 0.3 s cast, 0.25 s delay, 0.1 s stagger and 0.2 s flight.
+- [ ] Playtest with humans on the existing range and in a duel. Check whether accidental Q presses
+  cut off too many paid ultimates. Try a deliberately late counter against a heavy, a short tap before
+  release and a held attack across a dodge. Compare 0.20, 0.25 and 0.30 s only if follow-ups feel lost
+  or stale. Record whether the problem was a new press, a buffered tap, a held key or a cooldown.
+
+Verification for 4C. Type checks and production build passed, with the existing entry chunk warning
+at 3.15 MB. All 2,823 tests in 131 files passed. All 24 Chromium gameplay scenarios passed across runs.
+Use a fresh Vite server for the model fixtures to avoid a second character cache after hot reload.
+The selection scenario timed out under concurrent load and passed in 1.1 minutes on its own.

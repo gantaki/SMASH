@@ -448,6 +448,7 @@ export class Hud {
         p = price ? 1 - me.energy / price : 0;
       }
       view.el.style.setProperty("--p", Math.max(0, Math.min(1, p)).toFixed(3));
+      view.el.classList.toggle("queued", me.buffer.some((b) => b.slot === slot));
       view.el.classList.toggle("again", ringed);
       view.el.classList.toggle("closing", ringed && again.left < AGAIN_CLOSING);
       if (ringed) view.el.style.setProperty("--again", (again.window > 0 ? Math.min(1, again.left / again.window) : 0).toFixed(3));
@@ -499,7 +500,7 @@ export class Hud {
         view.el.classList.toggle("command-ready", available);
       }
       const exReady = !!a.ex && !ringed && !me.hide && isReady(me, slot, true) && !abilityBlocked(me, slot, a.ex)
-        && !(a.ex.kind === "projectile" && a.ex.magazine && me.ammo <= 0) && canAct({ state }, me);
+        && !(a.ex.kind === "projectile" && a.ex.magazine && me.ammo <= 0) && canAct({ state }, me, slot);
       view.el.classList.toggle("ex-ready", exReady);
       view.el.classList.toggle("ex-armed", exReady && exHeld);
       view.el.classList.toggle("ex-short", !!a.ex && exHeld && !exReady);

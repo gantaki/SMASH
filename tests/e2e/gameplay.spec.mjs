@@ -882,6 +882,74 @@ test("selection keeps the roster still and opens the actual skill from a combo",
   expect(errors).toEqual([]);
 });
 
+test("all playable kits can switch a valid attack into a ready defense through the input bindings", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const [{ MatchInput }, sim, { playableChampions }] = await Promise.all([
+      import("/src/game/MatchInput.ts"), import("/@id/@smash/sim"), import("/@id/@smash/content"),
+    ]);
+    const failures = [];
+    for (const { id } of playableChampions) {
+      for (const from of ["primary", "secondary"]) {
+        for (const to of ["q", "mobility"]) {
+          const state = sim.createMatch({ mode: "duel", testGround: true, seed: 21,
+            players: [id, "grakk"].map((champion) => ({ champion, controller: "human" })) });
+          state.phase = "fight";
+          // Unravel requires at least one planted pin before the base RMB can start.
+          const me = sim.championOfSlot(state, 0);
+          if (me.sewing) me.sewing.pins.push({ x: 1, z: 4, id: state.nextId++, left: 4 });
+          const input = new MatchInput(id);
+          const tick = () => sim.step(state, [input.read({ x: 0, z: 6 }), sim.emptyInput()]);
+          if (from === "primary") input.pointer(1, true, 0);
+          else input.pointer(2, true, 2);
+          tick();
+          input.keyDown(to === "q" ? "KeyQ" : "Space", false);
+          const events = tick();
+          const old = events.find((event) => event.t === "castCancel");
+          const next = events.find((event) => event.t === "castStart" || event.t === "abilityFire");
+          if (old?.reason !== "replaced" || old.slot !== from || next?.slot !== to) failures.push({ id, from, to, events });
+        }
+      }
+    }
+    return failures;
+  });
+  expect(result).toEqual([]);
+});
+
+test("a fresh RMB takes over from held LMB and a late tap lights its key until the queued cast starts", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const [{ Hud }, { MatchInput }, sim] = await Promise.all([
+      import("/src/game/Hud.ts"), import("/src/game/MatchInput.ts"), import("/@id/@smash/sim"), import("/src/styles.css"),
+    ]);
+    const state = sim.createMatch({ mode: "duel", testGround: true, seed: 22,
+      players: ["pyra", "grakk"].map((champion) => ({ champion, controller: "human" })) });
+    state.phase = "fight";
+    const me = sim.championOfSlot(state, 0);
+    const root = document.querySelector("#hud");
+    const hud = new Hud(root, me, sim.championOfSlot(state, 1), false);
+    const input = new MatchInput(me.champion);
+    const tick = () => sim.step(state, [input.read({ x: 0, z: 6 }), sim.emptyInput()]);
+    input.pointer(1, true, 0);
+    tick();
+    input.pointer(3, true, 2);
+    const cancelled = tick().find((event) => event.t === "castCancel");
+    input.pointer(0, true);
+    for (let i = 0; i < 60 && me.cast?.time > 0.2; i++) tick();
+    input.pointer(1, true, 0);
+    input.pointer(0, true);
+    tick();
+    hud.update(state, me, sim.TICK_DT);
+    const marker = root.querySelector('[data-slot="primary"].queued kbd');
+    const color = marker && getComputedStyle(marker).backgroundColor;
+    const starts = [];
+    for (let i = 0; i < 54; i++) starts.push(...tick().filter((event) => event.t === "castStart").map((event) => event.slot));
+    hud.update(state, me, sim.TICK_DT);
+    const cleared = !root.querySelector(".slot.queued");
+    hud.dispose();
+    return { reason: cancelled?.reason, color, starts, cleared };
+  });
+  expect(result).toEqual({ reason: "replaced", color: "rgb(57, 208, 255)", starts: ["primary"], cleared: true });
+});
+
 test("the combat HUD distinguishes a payable EX, reserved energy, control and a free redirect", async ({ page }) => {
   const result = await page.evaluate(async () => {
     const [{ Hud }, sim] = await Promise.all([import("/src/game/Hud.ts"), import("/@id/@smash/sim")]);

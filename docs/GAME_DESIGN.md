@@ -270,19 +270,16 @@ Open:
 | Enter | Chat to your team; Shift+Enter to everyone; Tab switches the channel, Esc closes. With no team-mate both open the chat to everyone |
 | 1–8 | Training range commands |
 
-**There is no input buffer** ([ADR 0023](adr/0023-no-input-buffer.md)). A press that meets a cooldown, a short energy
-bar, a status that forbids the button (stun, silence, disarm, ground) or an empty drum is dropped at once, and the player
-is told, as in Battlerite: a muted "nope" and the button's icon beside the champion's health bar, with the seconds left
-on its cooldown or `energy` / `reload` (a status says nothing more: its tag over the bar already does).
+**Cast priority and queue** ([ADR 0065](adr/0065-cast-priority-and-input-queue.md)). A new press may replace a
+lower tier during its wind-up. From lowest to highest the tiers are **LMB → RMB → E or X → Q or Space**.
+X protects its first **0.25 s**. An active ultimate channel or volley also protects its first 0.25 s after release.
+Leaving one ends its remaining effects and keeps the cost paid. A switch before release spends nothing on the
+old cast. EX follows its slot. C remains a separate manual cancel. R works independently when possible.
 
-Two waits are left:
-- A press that meets the last **0.1 s** of a cooldown (`rules.pressGrace`, Battlerite's `QueueMinCooldown`) is kept and
-  fires the moment the button is ready. It absorbs the few ticks an online prediction and the server can disagree by,
-  and a press made a frame early.
-- A press made during the champion's own action (its wind-up, volley, recovery, the moment after a cast, a channel, a
-  dash or a leap, or while a shove carries it) fires when that action is over, or is refused then, and wins over a held
-  LMB. A kept press is for the ability its button had when it was made: if the button has become something else
-  meanwhile (a full mouth's Spit Out in place of the basic attack), the press is dropped.
+A tap in the last **0.25 s** of a wind-up or cooldown can queue the next action. A blue key marks it.
+A valid tap just before release survives the normal recovery. A queued press and held LMB never interrupt.
+A new cast request replaces the queued one. A changed button drops its old request. A long cooldown, missing
+energy, a prohibiting status or an empty drum still refuse a press immediately, with the existing feedback.
 
 **The moment after a cast** (`rules.afterCast`, Battlerite's `PostCastTime` and global cooldown;
 [ADR 0038](adr/0038-battlerite-cast-rhythm.md)): when an ability fires, the champion starts no other for **0.2 s**;
@@ -305,7 +302,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 | A knockback leaves at 2.5× its average speed and eases to a stop | The same curve (`rules.shove.launch`): four fifths of the distance in the first half of its time, so a slam lands sooner. A pull and a carry keep one pace |
 | A kill slows the game | The same ("Death slow motion") |
 | `PostCastTime` and a 0.2 s global cooldown | The same ("The moment after a cast", above) |
-| A press is queued within 0.25 s of the end of a cast, 0.1 s of a cooldown | 0.1 s of grace on a cooldown; the champion's own action is waited out whatever its length, so a second button pressed during a long wind-up is not lost ([ADR 0023](adr/0023-no-input-buffer.md)) |
+| A press is queued within 0.25 s of the end of a cast, 0.1 s of a cooldown | 0.25 s for both, with priority for a fresh higher-tier press ([ADR 0065](adr/0065-cast-priority-and-input-queue.md)) |
 | Sudden death at 1:30–2:00, orb at 20 s | Sudden death at 0:30 (rounds are short here), orb at 15 s |
 | Seven abilities and two EX versions | Seven buttons and one EX: fewer buttons, more between them |
 

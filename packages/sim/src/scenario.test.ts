@@ -189,6 +189,196 @@ describe("movement", () => {
   });
 });
 
+describe("cast priority and the input window (ADR 0065)", () => {
+  it.each([
+    ["pyra", "primary", "secondary"],
+    ["pyra", "secondary", "e"],
+    ["pyra", "secondary", "ultimate"],
+    ["latch", "secondary", "q"],
+    ["grakk", "secondary", "mobility"],
+    ["grakk", "e", "q"],
+  ] as const)("%s can switch from %s to %s on the very next tick", (hero, from, to) => {
+    const s = scene(hero);
+    s.a.energy = rules.energy.max;
+    s.press(0, from, 0, 8);
+    s.run(TICK_DT);
+    s.press(0, to, 0, 8);
+    const ev = s.run(TICK_DT);
+    expect(of(ev, "castCancel")).toMatchObject([{ slot: from, reason: "replaced" }]);
+    expect([...of(ev, "castStart"), ...of(ev, "abilityFire")].map((e) => e.slot)).toEqual([to]);
+    expect(s.a.cooldowns[from]).toBe(0);
+    expect(s.a.cancelLock).toBe(0);
+    expect(s.a.buffer).toEqual([]);
+  });
+
+  it("a held charge can be dropped for a leap even after the minimum wind-up", () => {
+    const s = scene("borza");
+    s.inputs[0].held = ["secondary"];
+    s.press(0, "secondary", 0, 8);
+    s.run(0.45);
+    expect(s.a.cast?.charge).toBeDefined();
+    s.press(0, "mobility", 0, 8);
+    const ev = s.run(1);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["mobility"]);
+    expect(s.a.cooldowns.secondary).toBe(0);
+  });
+
+  it.each(["primary", "secondary", "e"] as const)("even after the lock, %s cannot replace X", (slot) => {
+    const s = scene("quill");
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 8);
+    s.run(0.4);
+    s.press(0, slot, 0, 8);
+    const ev = s.run(1.5);
+    expect(of(ev, "castCancel")).toHaveLength(0);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["ultimate"]);
+  });
+
+  it.each(["q", "mobility"] as const)("X accepts only a new %s at or after its commit time", (slot) => {
+    const s = scene("quill");
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 8);
+    s.run(rules.ultimateCommit - TICK_DT);
+    s.press(0, slot, 0, 8);
+    s.run(TICK_DT);
+    expect(s.a.cast?.slot).toBe("ultimate");
+    expect(s.a.buffer).toEqual([]);
+    s.press(0, slot, 0, 8);
+    const ev = s.run(TICK_DT);
+    expect(of(ev, "castCancel")).toMatchObject([{ slot: "ultimate", reason: "replaced" }]);
+    expect(s.a.energy).toBe(rules.energy.max);
+    expect(s.a.cooldowns.ultimate).toBe(0);
+  });
+
+  it("an early defensive press during a short X waits for release and recovery", () => {
+    const s = scene();
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 8);
+    s.run(TICK_DT);
+    s.press(0, "q", 0, 8);
+    const ev = s.run(0.6);
+    expect(of(ev, "castCancel")).toHaveLength(0);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["ultimate", "q"]);
+  });
+
+  it("leaving a paid channel spends the energy and ends the channel exactly once", () => {
+    const s = scene("grakk");
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 8);
+    s.run(rules.ultimateCommit - TICK_DT);
+    s.press(0, "mobility", 0, 8);
+    s.run(TICK_DT);
+    expect(s.a.channel?.slot).toBe("ultimate");
+    s.press(0, "mobility", 0, 8);
+    const ev = s.run(0.3);
+    expect(of(ev, "channelEnd")).toEqual([{ t: "channelEnd", unit: s.a.id }]);
+    expect(s.a.leap?.slot).toBe("mobility");
+    expect(s.a.energy).toBe(0);
+  });
+
+  it("a volley can lose only its remaining shots after the lock", () => {
+    const s = scene("tally");
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 8);
+    s.run(0.5);
+    expect(s.a.burst?.left).toBe(3);
+    s.press(0, "mobility", 0, 8);
+    s.run(0.3);
+    expect(of(s.events, "burstShot")).toHaveLength(1);
+    s.press(0, "mobility", 0, 8);
+    const ev = s.run(1.2);
+    expect(of(ev, "burstShot")).toHaveLength(0);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["mobility"]);
+    expect(s.a.energy).toBe(0);
+  });
+
+  it("a failed defense cannot cost the shot, including a denied EX and a Jinx fizzle", () => {
+    const s = scene();
+    s.press(0, "secondary", 0, 8);
+    s.run(TICK_DT);
+    s.inputs[0].ex = ["mobility"];
+    s.press(0, "mobility", 0, 8);
+    expect(of(s.run(TICK_DT), "pressDenied")[0]?.reason).toBe("energy");
+    s.a.cooldowns.q = 1;
+    s.press(0, "q", 0, 8);
+    expect(of(s.run(TICK_DT), "pressDenied")[0]?.reason).toBe("cooldown");
+    s.inputs[0].ex = [];
+    setStatus(s.a, "jinx", { time: 2 });
+    s.press(0, "mobility", 0, 8);
+    expect(of(s.run(TICK_DT), "fizzle")).toHaveLength(1);
+    expect(of(s.run(1), "abilityFire").map((e) => e.slot)).toEqual(["secondary"]);
+    expect(of(s.events, "castCancel")).toHaveLength(0);
+  });
+
+  it("an affordable EX replaces a lower tier and only pays at release", () => {
+    const s = scene();
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "secondary", 0, 8);
+    s.run(TICK_DT);
+    s.inputs[0].ex = ["mobility"];
+    s.press(0, "mobility", 0, 8);
+    s.run(TICK_DT);
+    expect(s.a.energy).toBe(rules.energy.exCost);
+    expect(of(s.run(0.4), "abilityFire")).toMatchObject([{ abilityId: "pyra.blink.ex" }]);
+    expect(s.a.energy).toBe(0);
+  });
+
+  it("a companion command leaves the next queued action in place without refreshing it", () => {
+    const s = scene("pyra", "grakk", { companions: true });
+    s.a.energy = rules.energy.max;
+    s.press(0, "secondary", 0, 8);
+    s.run(0.6);
+    s.press(0, "primary", 0, 8);
+    s.run(TICK_DT);
+    const deadline = s.a.buffer[0]!.until;
+    s.press(0, "companion", 0, 8);
+    expect(of(s.run(TICK_DT), "abilityFire")).toMatchObject([{ slot: "companion" }]);
+    expect(s.a.buffer).toMatchObject([{ slot: "primary", until: deadline }]);
+    expect(of(s.run(1), "abilityFire").map((e) => e.slot)).toEqual(["secondary", "primary"]);
+  });
+
+  it("equal tiers preserve the current cast and queue only one follow-up", () => {
+    const s = scene();
+    s.press(0, "mobility", 0, 8);
+    s.run(TICK_DT);
+    s.inputs[0].press = ["primary", "secondary", "q"];
+    const ev = s.run(TICK_DT);
+    expect(of(ev, "castCancel")).toHaveLength(0);
+    expect(s.a.buffer).toMatchObject([{ slot: "q" }]);
+    expect(of(s.run(1.5), "abilityFire").map((e) => e.slot)).toEqual(["mobility", "q"]);
+  });
+
+  it("a targetless Effigy cannot replace a shot", () => {
+    const s = scene("wick");
+    place(s.a, -8, 4);
+    place(s.b, 8, 4);
+    s.a.energy = rules.energy.max;
+    s.press(0, "secondary", 8, 4);
+    s.run(TICK_DT);
+    s.press(0, "ultimate", -8, 4);
+    const ev = s.run(1);
+    expect(of(ev, "pressDenied")).toMatchObject([{ slot: "ultimate", reason: "blocked" }]);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary"]);
+  });
+
+  it("a fresh higher tier clears a queued click and C still cancels independently", () => {
+    const s = scene();
+    s.press(0, "secondary", 0, 8);
+    s.run(0.6);
+    s.press(0, "primary", 0, 8);
+    s.run(TICK_DT);
+    expect(s.a.buffer).toMatchObject([{ slot: "primary" }]);
+    s.press(0, "mobility", 0, 8);
+    s.run(TICK_DT);
+    expect(s.a.buffer).toHaveLength(0);
+    s.inputs[0].cancel = true;
+    expect(of(s.run(TICK_DT), "castCancel")).toMatchObject([{ slot: "mobility", reason: "cancelled" }]);
+    s.inputs[0].cancel = false;
+    expect(s.a.cancelLock).toBeGreaterThan(0);
+    expect(of(s.run(1), "abilityFire")).toHaveLength(0);
+  });
+});
+
 describe("casting", () => {
   it("fires after the wind-up, and starts the cooldown only then", () => {
     const s = scene();
@@ -215,21 +405,19 @@ describe("casting", () => {
     expect(s.a.energy).toBeGreaterThanOrEqual(100);
   });
 
-  it("keeps a press made during a long wind-up until the wind-up is over", () => {
-    const s = scene("pyra", "grakk");
-    const bolt = pyra.abilities.primary!;
+  it.each([0, TICK_DT])("queues LMB at the wind-up boundary but drops an earlier tap (extra %s s)", (extra) => {
+    const s = scene();
     const heavy = pyra.abilities.secondary!;
     s.press(0, "secondary", 0, 10);
-    s.run(TICK_DT);
-    expect(s.a.cast?.slot).toBe("secondary");
+    s.run(heavy.castTime! - rules.pressGrace - extra);
     s.press(0, "primary", 0, 10);
-    const ev = s.run((heavy.castTime ?? 0) + (heavy.recovery ?? rules.afterCast.other) + (bolt.castTime ?? 0) + 0.1);
-    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary", "primary"]);
-    // Waiting out its own wind-up is not a refusal.
+    const ev = s.run(1.3);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(extra ? ["secondary"] : ["secondary", "primary"]);
     expect(of(ev, "pressDenied")).toHaveLength(0);
+    expect(of(ev, "castCancel")).toHaveLength(0);
   });
 
-  it("uses every press of one tick, in order (two buttons in one frame)", () => {
+  it("chooses one cast per tick by priority and allows an independent companion command", () => {
     const s = scene("lune", "grakk", { companions: true });
     place(s.a, 0, -4);
     place(s.b, 10, 10);
@@ -238,11 +426,10 @@ describe("casting", () => {
     s.inputs[0].press = ["primary", "companion", "secondary"];
     const first = s.run(TICK_DT);
     // The command does not wait for the wind-up: it goes in the same tick.
-    expect(of(first, "castStart").map((e) => e.slot)).toEqual(["primary"]);
+    expect(of(first, "castStart").map((e) => e.slot)).toEqual(["secondary"]);
     expect(of(first, "abilityFire").map((e) => e.slot)).toEqual(["companion"]);
-    // Ebb waits for the volley.
-    const rest = s.run(2);
-    expect(of(rest, "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
+    expect(of(first, "castCancel")).toHaveLength(0);
+    expect(of(s.run(2), "abilityFire").map((e) => e.slot)).toEqual(["secondary"]);
   });
 
   it("a refused press of one tick does not hold back the next one", () => {
@@ -250,8 +437,7 @@ describe("casting", () => {
     place(s.a, 0, -4);
     place(s.b, 10, 10);
     // More cooldown than the grace (rules.pressGrace): refused at once.
-    s.a.cooldowns.secondary = 0.2;
-    expect(0.2).toBeGreaterThan(rules.pressGrace);
+    s.a.cooldowns.secondary = rules.pressGrace + TICK_DT;
     s.inputs[0].aim = { x: 0, z: 6 };
     s.inputs[0].press = ["secondary", "primary"];
     const ev = s.run(TICK_DT);
@@ -295,32 +481,29 @@ describe("casting", () => {
     expect(rules.afterCast.basicRanged).toBeLessThanOrEqual(bolt.cooldown);
   });
 
-  it("drops a press made on cooldown, and says how long is left: there is no input buffer", () => {
-    expect(0.2).toBeGreaterThan(rules.pressGrace);
+  it("drops a press one tick outside the cooldown window and reports the time left", () => {
     const s = scene();
-    s.a.cooldowns.mobility = 0.2;
+    const wait = rules.pressGrace + TICK_DT;
+    s.a.cooldowns.mobility = wait;
     const before = { x: s.a.x, z: s.a.z };
     s.press(0, "mobility", 5, 10);
     const ev = s.run(TICK_DT);
     const denied = of(ev, "pressDenied");
     expect(denied).toHaveLength(1);
     expect(denied[0]).toMatchObject({ unit: s.a.id, slot: "mobility", reason: "cooldown" });
-    expect(denied[0]!.time).toBeCloseTo(0.2, 3);
-    s.run(0.2 + pyra.abilities.mobility!.castTime! + 0.1);
+    expect(denied[0]!.time).toBeCloseTo(wait, 3);
+    s.run(wait + pyra.abilities.mobility!.castTime! + 0.1);
     expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeLessThan(0.01);
   });
 
-  it("another button pressed during a wind-up waits it out: a cooldown that ends meanwhile is no refusal", () => {
+  it("a queued button coming off cooldown cannot interrupt retroactively", () => {
     const s = scene();
     place(s.a, 0, 4);
     const fireball = pyra.abilities.secondary!;
     s.press(0, "secondary", 0, 10);
-    s.run(TICK_DT);
+    s.run(fireball.castTime! - 0.2);
     expect(s.a.cast?.slot).toBe("secondary");
-    // Ready again long before the Fireball goes, though not within the grace.
-    s.a.cooldowns.mobility = 0.2;
-    expect(0.2).toBeGreaterThan(rules.pressGrace);
-    expect(fireball.castTime!).toBeGreaterThan(0.2 + TICK_DT);
+    s.a.cooldowns.mobility = 0.15;
     s.press(0, "mobility", 5, 10);
     const ev = s.run(fireball.castTime! + (fireball.recovery ?? rules.afterCast.other) + pyra.abilities.mobility!.castTime! + 0.2);
     expect(of(ev, "pressDenied")).toHaveLength(0);
@@ -351,6 +534,14 @@ describe("casting", () => {
     expect(of(ev, "castStart").some((e) => e.slot === "primary")).toBe(true);
   });
 
+  it("a press made early in the countdown cannot open the fight", () => {
+    const state = createMatch({ testGround: true, seed: 7, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
+    step(state, [{ ...emptyInput(), press: ["mobility"] }, emptyInput()]);
+    expect(championOfSlot(state, 0).buffer).toHaveLength(0);
+    while (state.phase === "countdown") step(state, [emptyInput(), emptyInput()]);
+    expect(championOfSlot(state, 0).cast).toBeNull();
+  });
+
   it("a press in the countdown goes on the first tick of the fight", () => {
     const state = createMatch({ testGround: true, seed: 7, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
     while (state.phaseTime > TICK_DT * 3 || state.phase !== "countdown") step(state, [emptyInput(), emptyInput()]);
@@ -364,14 +555,13 @@ describe("casting", () => {
 
   it("keeps a press that meets the last few ticks of a cooldown (rules.pressGrace) and fires it when the button is ready", () => {
     const s = scene();
-    s.a.cooldowns.mobility = rules.pressGrace - TICK_DT;
+    s.a.cooldowns.mobility = rules.pressGrace;
     const before = { x: s.a.x, z: s.a.z };
     s.press(0, "mobility", 5, 10);
     const ev = s.run(rules.pressGrace + pyra.abilities.mobility!.castTime! + 2 * TICK_DT);
     expect(of(ev, "pressDenied")).toHaveLength(0);
     expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeGreaterThan(3);
-    // The grace is a few ticks, not a buffer (Battlerite's queue keeps a press for a cooldown of 0.1 s at most).
-    expect(rules.pressGrace).toBeLessThanOrEqual(0.1);
+    expect(rules.pressGrace).toBe(0.25);
   });
 
   it("says why a press is refused: a short bar, a stun", () => {
@@ -2027,9 +2217,7 @@ describe("Lune", () => {
     return c;
   };
 
-  it("Ebb pressed early in a Moonshard volley with LMB held fires after the volley, before the next one", () => {
-    const shard = lune.abilities.primary;
-    if (shard?.kind !== "projectile" || !shard.burst) throw new Error("unexpected Moonshard");
+  it("Ebb replaces the Moonshard wind-up and held LMB cannot steal it back", () => {
     const s = scene("lune", "grakk");
     place(s.a, 0, -4);
     place(s.b, 10, 10);
@@ -2037,11 +2225,10 @@ describe("Lune", () => {
     s.inputs[0].aim = { x: 0, z: 6 };
     s.run(TICK_DT);
     expect(s.a.cast?.slot).toBe("primary");
-    // The press waits out the wind-up and the volley, however long they are.
-    const busy = (shard.castTime ?? 0) + (shard.burst.count - 1) * shard.burst.interval;
     s.press(0, "secondary", 0, 6);
-    const ev = s.run(busy + (ebb.castTime ?? 0) + 0.1);
-    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
+    const ev = s.run((ebb.castTime ?? 0) + 0.1);
+    expect(of(ev, "castCancel")).toMatchObject([{ slot: "primary", reason: "replaced" }]);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary"]);
     s.inputs[0].holdPrimary = false;
   });
 
@@ -3323,7 +3510,7 @@ describe("Hystrix", () => {
     expect(s.b.hp).toBe(s.b.maxHp - spray.fan!.count * quillDamage);
     expect(statusOf(s.b, "quills")).toMatchObject({ amount: 1, source: s.a.id });
     for (let i = 0; i < barbs.maxStacks + 2; i++) {
-      // A press on cooldown is dropped (no input buffer): each spray waits for the button.
+      // Wait for the button before each spray.
       s.run(s.a.cooldowns.primary + TICK_DT);
       s.press(0, "primary", -6, -2);
       s.run(0.6);
