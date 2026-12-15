@@ -16,6 +16,7 @@ export const COMPANION_LINK_FIELDS = [
   "blowsCompanion",
   "toCompanion",
   "feedsCompanion",
+  "spendsLight",
   "companionPush",
   "companionCarry",
   "kicksCompanion",

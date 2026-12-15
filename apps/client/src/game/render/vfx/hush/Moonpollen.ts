@@ -52,6 +52,21 @@ export class Moonpollen {
     motes(this.kit, p, x, 0.8, z, { n: 26, spd: 2.2, up: 0.5, vy: 0.5, drag: 2.4, life: 1, size: 0.15, jit: r * 0.5, col2: p.fox });
   }
 
+  /** Moonburst sends a sharp front of light and pollen out along the knockback. */
+  explode(x: number, z: number, r: number, p: Pal): void {
+    this.pools.glow.flare(x, 0.6, z, r * 1.6, 0.18, p.hot);
+    wave(this.kit, p, x, z, 0.1, r, 0.22, 0.38, 0.95);
+    wave(this.kit, p, x, z, 0.3, r, 0.36, 0.12, 0.65);
+    for (let i = 0; i < 16; i++) {
+      const a = TAU * i / 16;
+      const dx = Math.sin(a);
+      const dz = Math.cos(a);
+      this.kit.particles.emit(x + dx * 0.3, 0.45, z + dz * 0.3, {
+        n: 4, spd: r * 4, dx, dz, cone: 0.15, col: p.pale, col2: p.fox, life: 0.38, size: 0.22, drag: 3,
+      });
+    }
+  }
+
   /** A tick of the heal: a ring breathed in from the rim; `friends` inside, where each is, gets motes rising. */
   tick(x: number, z: number, r: number, friends: readonly { x: number; z: number }[], p: Pal): void {
     wave(this.kit, p, x, z, r, r * 0.35, 0.4, 0.16, 0.35);
@@ -106,6 +121,7 @@ export class Moonpollen {
   }
 
   warm(p: Pal, d: Dust): void {
+    this.explode(0, 0, 2, p);
     this.burst(0, 0, 2, p, d);
     this.hold(-1, 0, 0, 2, 1, 2, p, 0, 0, 0.1);
     this.tick(0, 0, 2, [{ x: 0.5, z: 0 }], p);

@@ -198,9 +198,6 @@ describe("champion content", () => {
           // He throws himself at the enemy, not the enemy away: his Grapple Stake is a wall for an ally's shove, his Silk
           // Spray slows, and his Pounce off a wall stuns.
           latch: "throws himself, not the enemy",
-          // Her Wingbeat blows enemies off her for a while but slams nobody (a support's defence, not a shove); her
-          // Lullaby and Vigil hold the enemy asleep for her ally's wall.
-          hush: "blows enemies off, slams nobody",
         };
         const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined;
         const cmd = c.companion!.command;
@@ -840,14 +837,13 @@ describe("rules a description names", () => {
   it("Moonshard's description gives light's meters as the rule has it (rules.displacement, not Lune's own numbers)", () => {
     expect(abilityById("lune.moonshard")?.description).toContain(`{${rules.displacement.lightPerStack} m}`);
   });
-  it("Ebb is weak on its own and strong from the third stack of light, as its description says", () => {
+  it("Ebb and Undertow have strong base knockbacks before light", () => {
     const ebb = abilityById("lune.ebb") as ProjectileAbility;
-    const k = ebb.onHit.knockback!.distance;
-    const lit = (stacks: number) => k + stacks * rules.displacement.lightPerStack;
-    expect(k).toBeLessThan(rules.impact.minShove);
-    expect(lit(2)).toBeLessThan(rules.impact.minShove);
-    expect(lit(3)).toBeGreaterThanOrEqual(rules.impact.minShove);
-    expect(ebb.description).toContain("with {3} or more");
+    const ex = ebb.ex as ProjectileAbility;
+    expect(ebb.onHit.knockback!.distance).toBe(2.5);
+    expect(ebb.onHit.knockback!.distance).toBeGreaterThanOrEqual(rules.impact.minShove);
+    expect(ex.onHit.knockback!.distance).toBe(3.5);
+    expect(ex.onHit.light?.stacks).toBe(3);
   });
 });
 

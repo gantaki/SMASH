@@ -6,7 +6,7 @@ const LILAC = "#b9a4ff";
 
 /**
  * Moon priestess, built on pull and push: she decides which way things fall. Her shards make the enemy light (every
- * stack adds 0.5 m to anybody's shove, and three make her short ones strong), her wave throws them, Moonring makes them light where they stand, her Moon draws them in and
+ * stack adds 0.5 m to anybody's shove), her wave throws them, Moonring makes them light where they stand, her Moon draws them in and
  * curves her shots toward itself, and the Collapse pulls everything in and throws it out at once. Weak to whoever gets
  * past Repulse and stays on her: her health and her damage are low.
  */
@@ -40,7 +40,7 @@ export const lune: Champion = {
       // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.38,
       // Little damage on its own (12 a volley): what it is for is the light, which carries every shove further. One volley
-      // that lands whole is three stacks: enough to make her 1 m Ebb strong (rules.displacement).
+      // that lands whole is three stacks: 1.5 m more reach on Ebb (rules.displacement).
       onHit: { damage: 4, light: { maxStacks: 5, duration: 2 } },
       visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.12 },
       cratePush: 1,
@@ -54,19 +54,17 @@ export const lune: Champion = {
         kind: "projectile",
         id: "lune.ebb",
         name: "Ebb",
-        description: "A moon wave ({13 m}): {20 damage} and a {weak} *Knockback* {1 m}. Each stack of [light] on the target adds {0.5 m}; with {3} or more it is a *Wall slam*.",
+        description: "A moon wave ({13 m}) deals {20 damage} with *Knockback* {2.5 m}. Each stack of [light] on the target adds {0.5 m}.",
         icon: "ebb",
-        // The heavy hit (ADR 0062): a status row of the budget, its shove earned by the light already on the target.
+        // The heavy hit (ADR 0062): a strong shove on a 5 s cooldown, extended by light.
         cooldown: 5,
         castTime: 0.75,
         castMoveMultiplier: 0.2,
         speed: 40,
         range: 13,
         radius: 0.5,
-        // On the owner's call: a 1 m nudge on its own, which her light makes a throw. Every stack adds 0.5 m and counts
-        // toward a strong shove (rules.displacement, rules.impact.minShove): two stacks are 2 m and only stop at a wall,
-        // three (one full volley, or a second in her Moonring) are 2.5 m and slam, five are 3.5 m. The light stays on.
-        onHit: { damage: 20, knockback: { distance: 1, duration: 0.2 } },
+        // Strong even on an unlit target. Five stacks extend the throw to 5 m.
+        onHit: { damage: 20, knockback: { distance: 2.5, duration: 0.2 } },
         visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.34, heavy: true },
         // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 13 m.
         cratePush: 14,
@@ -78,14 +76,11 @@ export const lune: Champion = {
       {
         id: "lune.ebb.ex",
         name: "Undertow",
-        description: "As *Ebb*, but a wider wave that leaves {3} stacks of [light] before it lands: always enough for a *Wall slam*.",
-        // The owner's call (it pulled, as Grakk's Hooked Axe does: two EX that were the same change, ADR 0062): the
-        // energy buys the setup her shards or her Moonring would. Three stacks first, so the 1 m nudge is 2.5 m and
-        // strong (rules.displacement); more on top of light already there, up to five. Wider (0.8 m, the wave drawn
-        // bigger with it) and the same damage: a surer hit and a sure throw, not a harder one.
+        description: "A wider *Ebb* with base *Knockback* {3.5 m}. Applies {3} stacks of [light] before the shove. Each stack adds {0.5 m}.",
+        // The three stacks count on this hit, so an unlit champion travels 5 m and one with two stacks travels 6 m.
         radius: 0.8,
         visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.5, heavy: true },
-        onHit: { damage: 20, light: { maxStacks: 5, duration: 2, stacks: 3 }, knockback: { distance: 1, duration: 0.2 } },
+        onHit: { damage: 20, light: { maxStacks: 5, duration: 2, stacks: 3 }, knockback: { distance: 3.5, duration: 0.2 } },
       },
     ),
     mobility: {

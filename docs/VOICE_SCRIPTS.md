@@ -52,7 +52,7 @@ casting: the owner picks the voice by ear, and the row then moves to "The voices
   leap's landing) is not: voicing him first makes a leap's landing name its ability too, with a sim test. A button that deals no damage (Lullaby, Paper Frog) cannot be a signature.
 - **Phalena's signature is her basic attack** (Mothdust): her rule's chance and cooldown keep it to one line in a dozen
   seconds at most, but it is her most frequent line; listen to it in a fight.
-- **Some `slam` lines will be rare**: Phalena and Atrax shove nobody themselves, so theirs come only when an enemy they
+- **Some `slam` lines will be rare**: Atrax can only trigger his when an enemy he
   hit a moment ago is thrown into a wall by someone else.
 - **Numbers stay out of fight lines** (the transcript check can hear "four" as "for" or write a digit).
 
@@ -110,7 +110,7 @@ casting: the owner picks the voice by ear, and the row then moves to "The voices
 
 **Voice brief.** Female, ageless (apparent age forties to fifties), soft mezzo, no marked accent, breathy and velvety with a faint dusty husk, slow; never shouts, power from low, hushed and commanding (keep full whispers to a few lines: the transcript loses them); the one exception is her ultimate, Vigil, a fierce, rising scream that keeps its velvet. "An ageless woman with a soft, breathy, velvety mezzo, slow and hushed like a lullaby at a bedside, gently sly, with a faint husk like dusty wings; dry studio recording". Search: "soft breathy female", "gentle bedtime storyteller", "hushed narrator".
 
-**Signature:** `hush.mothdust` (Mothdust), `hush.mothdust.ex` (Swarm): her dust is her poke, her heal and her lantern's fuel at once, and her only blow that deals damage (Lullaby deals none, so it raises no hit to voice). **Efforts:** `hush.wingbeat`, `hush.mothdust.ex`
+**Signature:** `hush.mothdust` (Mothdust) heals, feeds the lantern and hits an enemy in one shot. **Efforts:** `hush.wingbeat`, `hush.moonpollen.ex` (Moonburst)
 
 | Event | Lines |
 |---|---|

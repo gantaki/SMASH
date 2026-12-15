@@ -78,7 +78,7 @@ What a designer adds to a kind, rather than a kind of its own.
 
 | Option | What it does | Example |
 |---|---|---|
-| `fan` | Several shots from one press, `spreadDeg` apart, one along the aim: a shotgun, all round a ring. `onePerTarget`: a unit is hit by one shot of the volley, thrown away from where it was fired. One line per shot is drawn. | Quill Spray, Quillburst, Swarm |
+| `fan` | Several shots from one press, `spreadDeg` apart, one along the aim: a shotgun, all round a ring. `onePerTarget`: a unit is hit by one shot of the volley, thrown away from where it was fired. One line per shot is drawn. | Quill Spray, Quillburst, Fanfire |
 | `burst` | A volley of `count` shots `interval` apart, each at the cursor as it is then. A higher tier may stop the remaining shots after the initial lock (ADR 0066). Stuns and strong shoves cut it short. `last`: what the last shot lands. | Moonshard, Drumfire |
 | `magazine` | Fired from a drum of `rounds`. The last round puts the champion under `reload`; left alone for `idle` with rounds missing, it is topped up. The rounds left are shown to everyone. `damage`: a number per round, hotter as it empties. `unload` (with a fan): one press fires every round left. | Six-Shooter, Fanfire |
 | `pierce` | Goes through up to `count` units, crates and wood barriers, each taking `damageLoss` off the next hit. Stone, concrete, raised walls and the arena wall stop it. | Longshot |
@@ -109,7 +109,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `cutsCooldown` | Off an enemy champion, the dealer waits less for one of its buttons; `byCompanion`: more within `radius` of its own companion. | Cleave |
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
 | `healsCaster` | Off an enemy champion or the orb, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
-| `wakeDamage` | Replaces base damage on a champion still asleep from the caster's own ability. Resolve one hit before waking them. | Phalena’s Mothdust and Swarm |
+| `wakeDamage` | Replaces base damage on a champion still asleep from the caster's own ability. Resolve one hit before waking them. | Phalena’s Mothdust |
 | `barbs`, `light` | Stacks of `quills` or `light` on the target (`light.stacks` of them at once, before the hit's shove). | Hystrix's hits, Moonshard, Undertow (three) |
 | `pin` | A nail in place of a shove: with something solid within `reach` behind the target along the blow, it is driven into it, a strong impact whatever the distance (a slam with `stun`, a bump into wood); with nothing there, only the damage. The orb with something solid within `reach` behind it is driven at it as a shove sends it (it has no stun). | Long Quill |
 | `feedsDoom`, `fillsDoom`, `snuffsDoom` | Feed the same champion's doom, fill it at once, or set it off now. | Drip, Wax Seal, Melt's rise |
@@ -120,6 +120,7 @@ What a designer adds to a kind, rather than a kind of its own.
 |---|---|---|
 | `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | — |
 | `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside, as that many Mothdust through it would. | Moonpollen |
+| `spendsLight` (`GroundAoeAbility`) | At impact, consume all charges from the caster’s hanging lantern overlapping the circle. Each charge adds this much damage to the blast. The lantern remains at base light. | Moonburst |
 | `cloud` (`GroundAoeAbility`) | It hangs as a cloud for `duration` once it has gone off: whoever comes into it gets what it gave those inside, once each (an allied champion `allies`, an enemy `onHit`, the orb as an enemy), and keeps it when they step out (`MatchState.clouds`, the `cloudTouch` event). | Moonpollen |
 | `target` (`BuffAbility`) | No area: the buff goes at once on the allied champion nearest the cursor within `range`, or on the caster when nobody is nearer (`allyNearCursor` in `state.ts`, the same pick as Rosmar's ride). | Allegro |
 | `takeoff` (`LeapAbility`) | A blow round where the leap starts, before the champion leaves the ground: `radius`, `onHit`, `cratePush`. | Sforzando |
@@ -357,8 +358,8 @@ weak shove is only stopped ([ADR 0029](adr/0029-wood-gives.md), [ADR 0041](adr/0
 
 - **Strong and weak.** A shove of fewer than `rules.impact.minShove` metres (2.25) is weak: what it runs into only
   stops it, takes nothing, and is not sent off. The line is the distance the ability gives (after a `falloff`) with
-  the meters the target's `light` adds, not what adrift or the floor make of it: Lune's 1 m Ebb is weak on its own and
-  strong on three stacks (2.5 m). A description says a weak shove `{weak}`. What carries or throws a body
+  the meters the target's `light` adds, not what adrift or the floor make of it: Lune’s Ebb already clears the threshold at
+  2.5 m and reaches 4 m with three stacks. A description says a weak shove `{weak}`. What carries or throws a body
   is always strong: a charge's carry, a throw over the thrower (`knockback.over`).
 - **Only a strong shove interrupts**: a wind-up, a volley and a channel. A weak one moves the body and all of them go on:
   a wind-up that runs out meanwhile goes off as soon as the shove is over. There are more shoves here than in Battlerite, and a
@@ -392,9 +393,7 @@ Rules that keep it fair:
 
 - **A kit can move an enemy** at least once (a knockback or a pull, its own or its companion's; an EX counts), and
   every kit has an answer: a mobility on Space and a defence on Q. `content.test.ts` checks the first half and names
-  the exceptions with their reason: Atrax (he throws himself, not the enemy), Phalena (her Wingbeat blows enemies off
-  her for a while and slams nobody; her sleeps hold the enemy for her ally's wall). Tenebra's one shove is her EX,
-  Short Wick.
+  Atrax as the exception because he throws himself. Phalena and Tenebra can each shove with their EX only.
 - **Whatever shoves a champion shoves the orb and the crates too**: every ability, EX and companion blow that can throw
   an enemy moves the orb and sends a crate it touches flying (`cratePush`). `packages/sim/src/shoveRule.test.ts` casts
   each at the orb and at a crate and names the exceptions: a blow that only answers being struck (Wax Seal's and Shield Wall's punish, Barbed

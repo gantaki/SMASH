@@ -1,8 +1,7 @@
-// Phalena's Mothdust and its EX, Swarm (code effect `hush_mothdust`). Wind-up: dust drawn into her hand, the lantern warms.
+// Phalena's Mothdust (code effect `hush_mothdust`). Wind-up: dust drawn into her hand, the lantern warms.
 // Flight: a small head of foxfire, a short clean tracer, scale dust left hanging in the air to settle, a light ash haze.
 // Through her ally: scales settle on them, a soft ring at their feet (their regen is drawn in her palette by the
 // module). A hit: a soft flare, dust thrown on along the shot, a grey puff; the fading slow: olive dust running off.
-// The Swarm is five of them, a little smaller.
 
 import * as THREE from "three";
 import { rand } from "../../gfx.ts";
@@ -11,10 +10,9 @@ import { aimStrip, count, gather, glowSprite, motes, strip, wave, type Dust, typ
 
 /** Height of a shot in flight (m): where the view draws every projectile. */
 export const SHOT_Y = 1.15;
-/** One dust's look: the head's glow (m), the tracer's width and longest (m), its hot line. Swarm: these times SWARM. */
+/** One dust's look: the head's glow (m), the tracer's width and longest (m), its hot line. */
 const HEAD = { glow: 0.95, core: 0.36, width: 0.28, length: 1.8, hot: 1.2 };
-const SWARM = 0.8;
-/** Scale dust left behind a flying dust (a second), an ash puff every this many seconds (the Swarm's five: twice that). */
+/** Scale dust left behind a flying dust (a second), an ash puff every this many seconds. */
 const TRAIL = { motes: 70, puff: 0.045 };
 
 interface Flight {
@@ -28,7 +26,6 @@ interface Flight {
   dist: number;
   puff: number;
   frame: number;
-  s: number;
 }
 
 export class Mothdust {
@@ -37,7 +34,7 @@ export class Mothdust {
   constructor(
     private readonly kit: Kit,
     private readonly pools: Pools,
-  ) {}
+ ) {}
 
   /** Winding up at (x, z) aiming (dx, dz), `k` of the wind-up filled: dust drawn into the hand. */
   windUp(hx: number, hy: number, hz: number, k: number, p: Pal, dt: number): void {
@@ -45,23 +42,22 @@ export class Mothdust {
   }
 
   /** The release from the hand. */
-  release(hx: number, hy: number, hz: number, swarm: boolean, p: Pal): void {
-    this.pools.glow.flare(hx, hy, hz, swarm ? 1.6 : 1.1, 0.14, p.hot);
+  release(hx: number, hy: number, hz: number, p: Pal): void {
+    this.pools.glow.flare(hx, hy, hz, 1.1, 0.14, p.hot);
   }
 
   /** A dust in flight, every frame: `heads` when the view draws no core for it (the module draws its head). */
-  fly(id: number, x: number, z: number, dx: number, dz: number, swarm: boolean, heads: boolean, p: Pal, d: Dust, frame: number, time: number, dt: number): void {
+  fly(id: number, x: number, z: number, dx: number, dz: number, heads: boolean, p: Pal, d: Dust, frame: number, time: number, dt: number): void {
     let f = this.flights.get(id);
-    const s = swarm ? SWARM : 1;
     if (!f) {
       const glow = glowSprite(p.main, heads ? 0.75 : 0.45);
       const core = heads ? glowSprite(p.hot, 1) : null;
-      const beam = strip(p, true, HEAD.width * s, 0.5, 1, { hot: HEAD.hot });
-      glow.scale.setScalar(HEAD.glow * s * (heads ? 1 : 0.8));
-      core?.scale.setScalar(HEAD.core * s);
+      const beam = strip(p, true, HEAD.width, 0.5, 1, { hot: HEAD.hot });
+      glow.scale.setScalar(HEAD.glow * (heads ? 1 : 0.8));
+      core?.scale.setScalar(HEAD.core);
       this.kit.group.add(glow, beam);
       if (core) this.kit.group.add(core);
-      this.flights.set(id, (f = { glow, core, beam, x, z, dx, dz, dist: 0, puff: 0, frame, s }));
+      this.flights.set(id, (f = { glow, core, beam, x, z, dx, dz, dist: 0, puff: 0, frame }));
     } else f.dist += Math.hypot(x - f.x, z - f.z);
     f.x = x;
     f.z = z;
@@ -70,13 +66,13 @@ export class Mothdust {
     f.frame = frame;
     f.glow.position.set(x, SHOT_Y, z);
     f.core?.position.set(x, SHOT_Y, z);
-    aimStrip(f.beam, x, SHOT_Y, z, dx, dz, Math.min(f.dist, HEAD.length * s), f.dist, time);
+    aimStrip(f.beam, x, SHOT_Y, z, dx, dz, Math.min(f.dist, HEAD.length), f.dist, time);
     if (dt <= 0) return;
-    for (let i = count(TRAIL.motes * s, dt); i > 0; i--) motes(this.kit, p, x, SHOT_Y, z, { spd: 0.35, vy: rand(-0.15, 0.2), life: 0.9, size: 0.19 * s, jit: 0.2 });
+    for (let i = count(TRAIL.motes, dt); i > 0; i--) motes(this.kit, p, x, SHOT_Y, z, { spd: 0.35, vy: rand(-0.15, 0.2), life: 0.9, size: 0.19, jit: 0.2 });
     f.puff += dt;
-    if (f.puff > TRAIL.puff / s / s) {
+    if (f.puff > TRAIL.puff) {
       f.puff = 0;
-      this.pools.ash.puff(x, SHOT_Y - 0.05, z, rand(-0.2, 0.2), 0.12, rand(-0.2, 0.2), 0.6, 0.3 * s, 0.85 * s, 0.3, d.dust);
+      this.pools.ash.puff(x, SHOT_Y - 0.05, z, rand(-0.2, 0.2), 0.12, rand(-0.2, 0.2), 0.6, 0.3, 0.85, 0.3, d.dust);
     }
   }
 
@@ -104,11 +100,10 @@ export class Mothdust {
   }
 
   /** A dust lands on a body at (x, z), flying along (dx, dz): a soft flare, dust thrown on, a small ash puff. */
-  hit(x: number, z: number, dx: number, dz: number, swarm: boolean, p: Pal, d: Dust): void {
-    const s = swarm ? SWARM : 1;
-    this.pools.glow.flare(x, SHOT_Y, z, 1.5 * s, 0.16, p.hot);
-    this.kit.particles.emit(x, SHOT_Y, z, { n: Math.round(10 * s), spd: 3, dx, dz, cone: 0.9, col: p.pale, col2: p.olive, life: 0.4, size: 0.18, drag: 3 });
-    this.pools.ash.puff(x, SHOT_Y, z, dx * 0.6, 0.3, dz * 0.6, 0.5, 0.35 * s, 0.9 * s, 0.25, d.dust);
+  hit(x: number, z: number, dx: number, dz: number, p: Pal, d: Dust): void {
+    this.pools.glow.flare(x, SHOT_Y, z, 1.5, 0.16, p.hot);
+    this.kit.particles.emit(x, SHOT_Y, z, { n: 10, spd: 3, dx, dz, cone: 0.9, col: p.pale, col2: p.olive, life: 0.4, size: 0.18, drag: 3 });
+    this.pools.ash.puff(x, SHOT_Y, z, dx * 0.6, 0.3, dz * 0.6, 0.5, 0.35, 0.9, 0.25, d.dust);
   }
 
   /** A dust that met nothing (its range ran out) or a wall: it scatters and settles. */
@@ -135,11 +130,11 @@ export class Mothdust {
 
   /** Builds each part once (vfx/warm.ts): a flight with its head and one without, a hit, a pass through a friend. */
   warm(p: Pal, d: Dust): void {
-    this.fly(-1, 0, 0, 0, 1, false, true, p, d, 0, 0, 0);
-    this.fly(-2, 1, 0, 0, 1, true, false, p, d, 0, 0, 0);
-    this.fly(-1, 0, 1, 0, 1, false, true, p, d, 0, 0, 0);
-    this.hit(0, 0, 0, 1, false, p, d);
+    this.fly(-1, 0, 0, 0, 1, true, p, d, 0, 0, 0);
+    this.fly(-2, 1, 0, 0, 1, false, p, d, 0, 0, 0);
+    this.fly(-1, 0, 1, 0, 1, true, p, d, 0, 0, 0);
+    this.hit(0, 0, 0, 1, p, d);
     this.through(0, 0, p);
-    this.release(0, 1, 0, false, p);
+    this.release(0, 1, 0, p);
   }
 }

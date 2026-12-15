@@ -161,8 +161,8 @@ All 11 gameplay tests passed in Chromium. The build still warns about the 3.10 M
 - [x] **Lune.** Keep the casting arm extended. Later shards reuse only the flick and play the second
   and third pitches on real releases. Cancel after the first and the others stay silent. Give Flight
   its own bent knee and pointed feet under the attacking upper body. Separate Moonring, the Moon
-  command and Repulse. Mark light at one, three and five stacks. Three makes Ebb strong enough for
-  a wall slam. A refresh at five gives no sixth chime. Repulse warns on release and sounds again at
+  command and Repulse. Mark light at one, three and five stacks. Three marks a full volley
+  and adds 1.5 m to Ebb. A refresh at five gives no sixth chime. Repulse warns on release and sounds again at
   the actual burst, including an empty circle.
 - [x] **Gochu.** Give Pinch Toss its own catch and lift using the unused heavy take. Add a quick
   sideways step during Scuttle, a short throwing gesture for the jar and a shell click for the claw.

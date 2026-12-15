@@ -1,5 +1,5 @@
 import { lanternMoth } from "../companions.ts";
-import type { Champion, ProjectileAbility } from "../types.ts";
+import type { Champion, GroundAoeAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
 const FOXFIRE = "#d4e35a";
@@ -11,7 +11,7 @@ const ASH = "#b9b6ae";
  * her dust passes through friends and through her Lantern Moth, so one shot can poke the enemy, heal the ally and feed
  * the lantern at once, and where she stands decides which; her pollen is the heal she has to land, on her ally or under
  * her own feet. Every heal of hers is held back by the heal cap (rules.healCap): she buys time, not a second health
- * bar. Weak to whoever kills the lantern, baits her one shove, or pins her against a wall: she is light, and her strongest shot
+ * bar. Weak to whoever kills the lantern, baits her wind, or pins her against a wall: she is light, and her strongest shot
  * needs her own sleep to land first.
  *
  * Her Eyespots (a fear shot on E) waits on the shelf, in packages/sim/src/testKinds.ts.
@@ -28,69 +28,71 @@ export const hush: Champion = {
   companion: lanternMoth,
   bot: { style: "ranged", keepRange: { min: 6, max: 9 } },
   abilities: {
-    primary: withEx<ProjectileAbility>(
+    primary: {
+      kind: "projectile",
+      id: "hush.mothdust",
+      name: "Mothdust",
+      description: "Bolt ({11 m}): {9 damage}, or {20 damage} waking a foe she put to [sleep]. Heals her for {2 health}. Passes through allies ({4 health}) and feeds the *Lantern Moth*.",
+      icon: "mothdust",
+      // Keep the healing cadence. A well-timed shot after Lullaby or Vigil is her heavy hit.
+      cooldown: 0.25,
+      castTime: 0.4,
+      castMoveMultiplier: 0.2,
+      speed: 30,
+      range: 11,
+      // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
+      radius: 0.4,
+      // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
+      onHit: { damage: 9, wakeDamage: 20, healsCaster: 2 },
+      // A heal at once, every dust that passes (a regen did not add up: a stream of dust was 4 a second, no more).
+      allyHeal: 4,
+      throughCompanion: { kind: "feed" },
+      visual: { core: PALE, glow: FOXFIRE, size: 0.13 },
+      cratePush: 1,
+      color: FOXFIRE,
+      sfx: { cast: "moth_draw", fire: "moth_dust", hit: "moth_touch" },
+      vfx: { code: "hush_mothdust" },
+    },
+    secondary: withEx<GroundAoeAbility>(
       {
-        kind: "projectile",
-        id: "hush.mothdust",
-        name: "Mothdust",
-        description: "Bolt ({11 m}): {9 damage}, or {20 damage} waking a foe she put to [sleep]. Heals her for {2 health}. Passes through allies ({4 health}) and feeds the *Lantern Moth*.",
-        icon: "mothdust",
-        // Keep the healing cadence. A well-timed shot after Lullaby or Vigil is her heavy hit.
-        cooldown: 0.25,
-        castTime: 0.4,
-        castMoveMultiplier: 0.2,
-        speed: 30,
-        range: 11,
-        // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
-        radius: 0.4,
-        // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
-        onHit: { damage: 9, wakeDamage: 20, healsCaster: 2 },
-        // A heal at once, every dust that passes (a regen did not add up: a stream of dust was 4 a second, no more).
-        allyHeal: 4,
-        throughCompanion: { kind: "feed" },
-        visual: { core: PALE, glow: FOXFIRE, size: 0.13 },
-        cratePush: 1,
-        color: FOXFIRE,
-        sfx: { cast: "moth_draw", fire: "moth_dust", hit: "moth_touch" },
-        vfx: { code: "hush_mothdust" },
+        kind: "groundAoe",
+        id: "hush.moonpollen",
+        name: "Moonpollen",
+        description: "Cast for {0.45 s}. After {0.2 s}, a cloud (range {10 m}, radius {2.5 m}) lasts {2.5 s}. Allies get {8 health} and [regen] {8} a second for {2 s}. Enemies get [blind] for {1.5 s}.",
+        // A placeholder until Moonpollen has an icon of its own.
+        icon: "well",
+        // Her heal on ADR 0062's support pass: a cloud whoever comes into gets it from, once, and keeps it when they step
+        // out (GroundAoeAbility.cloud), so a friend has only to touch it. 24 health to a friend, 8 at once and 16 over
+        // 2 s, inside the heal cap's 40 (rules.healCap); one cloud every 5.5 s, Battlerite's support heals' rhythm. An
+        // enemy who comes into it is blinded (Ulric's Holy Light answers a diver so): a peel, and no damage, so it wakes no
+        // sleeper. Over her hanging lantern, it feeds it as four Mothdust would: the light at its full.
+        cooldown: 5.5,
+        castTime: 0.45,
+        castMoveMultiplier: 0.6,
+        maxRange: 10,
+        radius: 2.5,
+        // With the wind-up, 0.65 s from the press: a blind is walked out of like any delayed circle (content.test.ts).
+        delay: 0.2,
+        onHit: { damage: 0, status: [{ id: "blind", amount: 4, duration: 1.5 }] },
+        allies: { heal: 8, status: [{ id: "regen", amount: 8, duration: 2 }], feedsCompanion: 4 },
+        cloud: { duration: 2.5 },
+        color: PALE,
+        sfx: { cast: "moth_draw", fire: "pollen" },
+        vfx: { code: "hush_moonpollen" },
       },
       {
-        id: "hush.mothdust.ex",
-        name: "Swarm",
-        description: "As *Mothdust*, but {5} dusts at once, {8°} apart. An ally they pass heals {6 health}, once; each dust through the *Lantern Moth* feeds it.",
-        castTime: 0.35,
-        castMoveMultiplier: 0.2,
-        // One hit or heal per target, even at point-blank range.
-        fan: { count: 5, spreadDeg: 8, onePerTarget: true },
-        allyHeal: 6,
+        id: "hush.moonpollen.ex",
+        name: "Moonburst",
+        description: "After {0.45 s} + {0.2 s}, blast up to {10 m} away. Within {2.5 m}, {16 damage} and *Knockback* {3 m} from centre. Drains the lantern inside for {2 damage} per charge.",
+        onHit: { damage: 16, knockback: { distance: 3, duration: 0.3 } },
+        spendsLight: 2,
+        cratePush: 7,
+        allies: undefined,
+        cloud: undefined,
+        color: FOXFIRE,
+        sfx: { cast: "moth_draw", fire: "wing_snap" },
       },
     ),
-    secondary: {
-      kind: "groundAoe",
-      id: "hush.moonpollen",
-      name: "Moonpollen",
-      description: "Cast for {0.45 s}. After {0.2 s}, a cloud (range {10 m}, radius {2.5 m}) lasts {2.5 s}. Allies get {8 health} and [regen] {8} a second for {2 s}. Enemies get [blind] for {1.5 s}.",
-      // A placeholder until Moonpollen has an icon of its own.
-      icon: "well",
-      // Her heal on ADR 0062's support pass: a cloud whoever comes into gets it from, once, and keeps it when they step
-      // out (GroundAoeAbility.cloud), so a friend has only to touch it. 24 health to a friend, 8 at once and 16 over
-      // 2 s, inside the heal cap's 40 (rules.healCap); one cloud every 5.5 s, Battlerite's support heals' rhythm. An
-      // enemy who comes into it is blinded (Ulric's Holy Light answers a diver so): a peel, and no damage, so it wakes no
-      // sleeper. Over her hanging lantern, it feeds it as four Mothdust would: the light at its full.
-      cooldown: 5.5,
-      castTime: 0.45,
-      castMoveMultiplier: 0.6,
-      maxRange: 10,
-      radius: 2.5,
-      // With the wind-up, 0.65 s from the press: a blind is walked out of like any delayed circle (content.test.ts).
-      delay: 0.2,
-      onHit: { damage: 0, status: [{ id: "blind", amount: 4, duration: 1.5 }] },
-      allies: { heal: 8, status: [{ id: "regen", amount: 8, duration: 2 }], feedsCompanion: 4 },
-      cloud: { duration: 2.5 },
-      color: PALE,
-      sfx: { cast: "moth_draw", fire: "pollen" },
-      vfx: { code: "hush_moonpollen" },
-    },
     mobility: {
       kind: "blink",
       id: "hush.flit",

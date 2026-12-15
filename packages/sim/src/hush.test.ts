@@ -84,15 +84,15 @@ const damageTo = (ev: SimEvent[], u: { id: number }) => of(ev, "damage").filter(
 const healOf = (ev: SimEvent[], u: { id: number }) => of(ev, "heal").filter((e) => e.unit === u.id).reduce((sum, e) => sum + e.amount, 0);
 
 const dust = hush.abilities.primary!;
-const swarm = dust.ex!;
 const pollen = hush.abilities.secondary!;
+const burst = pollen.ex!;
 const lullaby = hush.abilities.e!;
 const flit = hush.abilities.mobility!;
 const wingbeat = hush.abilities.q!;
 const vigil = hush.abilities.ultimate!;
 const lamp = lanternMoth.command;
-if (dust.kind !== "projectile" || swarm.kind !== "projectile" || lullaby.kind !== "groundAoe" || pollen.kind !== "groundAoe" || !pollen.allies || !pollen.cloud || !vigil_finale() || flit.kind !== "blink" || !flit.departure || wingbeat.kind !== "gust" || vigil.kind !== "channel" || lamp.kind !== "lantern") {
-  throw new Error("Phalena's kit changed shape: these tests are written for a shot, a fan, a healing circle on charges, a delayed circle, a blink, a wind round her, a channel that ends in a sleep and a lantern");
+if (dust.kind !== "projectile" || burst.kind !== "groundAoe" || lullaby.kind !== "groundAoe" || pollen.kind !== "groundAoe" || !pollen.allies || !pollen.cloud || !vigil_finale() || flit.kind !== "blink" || !flit.departure || wingbeat.kind !== "gust" || vigil.kind !== "channel" || lamp.kind !== "lantern") {
+  throw new Error("Phalena's kit changed shape: these tests are written for a shot, a blast, a healing circle, a delayed circle, a blink, a wind round her, a channel that ends in a sleep and a lantern");
 }
 function vigil_finale(): boolean {
   return vigil.kind === "channel" && !!vigil.finale?.status?.some((st) => st.id === "sleep");
@@ -112,8 +112,118 @@ function hangLantern(s: Scene, x: number, z: number): void {
 // The classic arena: a concrete wall stands at x = 8 for z in [-3, 3] (its face at x = 7.4); the line z = 4.5 from
 // x = -9 to x = 6 is clear.
 
+describe("Moonburst", () => {
+  it("shares Moonpollen's cooldown and spends energy at release, without healing, blinding or leaving a cloud", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -7, 4.5);
+    place(s.b, 0, 4.5);
+    place(s.ally!, -2, 4.5);
+    hurt(ctxOf(s.state), s.ally!, 30, s.b);
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "secondary", -1, 4.5, true);
+    s.run(0.5);
+    expect(s.a.energy).toBe(0);
+    expect(s.state.grounds[0]?.abilityId).toBe(burst.id);
+    expect(s.a.cooldowns.secondary).toBeCloseTo(pollen.cooldown, 0);
+    s.press(0, "secondary", -1, 4.5);
+    const ev = s.run(1);
+    expect(damageTo(ev, s.b)).toBe(16);
+    expect(s.b.x).toBeCloseTo(3);
+    expect(healOf(ev, s.ally!)).toBe(0);
+    expect(hasStatus(s.b, "blind")).toBe(false);
+    expect(s.state.clouds).toHaveLength(0);
+    expect(dust.ex).toBeUndefined();
+  });
+
+  it("uses the direction from Phalena for an exact centre hit", () => {
+    const s = scene();
+    place(s.a, -8, 4.5);
+    place(s.b, 0, 4.5);
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "secondary", s.b.x, s.b.z, true);
+    expect(damageTo(s.run(1.1), s.b)).toBe(16);
+    expect(s.b.x).toBeCloseTo(3);
+  });
+
+  it("spends the charges on a miss and lets the next Mothdust recharge the lamp", () => {
+    const s = scene();
+    place(s.a, -8, 4.5);
+    place(s.b, 6, -10);
+    hangLantern(s, -4, 4.5);
+    s.pet.light = lamp.light.max;
+    s.press(0, "secondary", -4, 4.5, true);
+    expect(damageTo(s.run(1), s.b)).toBe(0);
+    expect(s.pet.light).toBe(lamp.light.base);
+    s.press(0, "primary", 1, 4.5);
+    s.run(0.8);
+    expect(s.pet.light).toBe(lamp.light.base + lamp.feed.light);
+  });
+
+  it.each([0, 1, 2, 3, 4])("spends %i charges once for both targets and keeps the lamp burning", (charges) => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -8, 4.5);
+    place(s.b, 1.5, 4.5);
+    place(s.ally!, -8, -6);
+    const other = s.state.units.find((u) => u.kind === "champion" && u.slot === 3)!;
+    place(other, -1.5, 4.5);
+    hangLantern(s, 0, 4.5);
+    s.pet.light = lamp.light.base + charges;
+    const left = s.pet.modeTime;
+    s.press(0, "secondary", 0, 4.5, true);
+    const ev = s.run(1.1);
+    expect(damageTo(ev, s.b)).toBe(16 + charges * 2);
+    expect(damageTo(ev, other)).toBe(16 + charges * 2);
+    expect(other.x).toBeCloseTo(-4.5);
+    expect(s.b.x).toBeCloseTo(4.5);
+    expect(s.pet.light).toBe(lamp.light.base);
+    expect(s.pet.hp).toBe(lanternMoth.hp);
+    expect(s.pet.modeTime).toBeCloseTo(left - 1.1);
+    expect(s.pet.mode).toBe("lantern");
+  });
+
+  it("wakes without the Mothdust bonus and slams away from the blast, even across the caster's aim", () => {
+    const s = scene();
+    place(s.a, 5, 7);
+    place(s.b, 5.8, 2);
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "e", s.b.x, s.b.z);
+    s.run(1.2);
+    expect(hasStatus(s.b, "sleep")).toBe(true);
+    s.press(0, "secondary", 4.5, 2, true);
+    const ev = s.run(0.95);
+    expect(hasStatus(s.b, "sleep")).toBe(false);
+    expect(of(ev, "slam")).toHaveLength(1);
+    expect(damageTo(ev, s.b)).toBe(16 + rules.slam.damage);
+    expect(hasStatus(s.b, "stun")).toBe(true);
+  });
+
+  it("checks the lantern at impact and spends nothing outside the blast", () => {
+    const s = scene();
+    place(s.a, -8, 4.5);
+    place(s.b, 1.5, 4.5);
+    hangLantern(s, -4, 4.5);
+    s.pet.light = lamp.light.max;
+    s.press(0, "secondary", 0, 4.5, true);
+    expect(damageTo(s.run(1), s.b)).toBe(16);
+    expect(s.pet.light).toBe(lamp.light.max);
+  });
+
+  it("loses the bonus if the lantern dies during the delay", () => {
+    const s = scene();
+    place(s.a, -8, 4.5);
+    place(s.b, 1.5, 4.5);
+    hangLantern(s, 0, 4.5);
+    s.pet.light = lamp.light.max;
+    s.press(0, "secondary", 0, 4.5, true);
+    s.run(0.5);
+    expect(s.pet.light).toBe(lamp.light.max);
+    hurt(ctxOf(s.state), s.pet, lanternMoth.hp, s.b);
+    expect(damageTo(s.run(0.6), s.b)).toBe(16);
+  });
+});
+
 describe("Mothdust: waking shot", () => {
-  it.each([false, true])("rewards her own Lullaby once, including a point-blank fan (EX %s)", ex => {
+  it("rewards her own Lullaby once", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, -4, 4.5);
@@ -122,7 +232,7 @@ describe("Mothdust: waking shot", () => {
     s.press(0, "e", s.b.x, s.b.z);
     s.run(1.2);
     expect(hasStatus(s.b, "sleep")).toBe(true);
-    s.press(0, "primary", s.b.x, s.b.z, ex);
+    s.press(0, "primary", s.b.x, s.b.z);
     const events = s.run(1);
     expect(damageTo(events, s.b)).toBe(20);
     expect(healOf(events, s.a)).toBe(2);
@@ -215,21 +325,6 @@ describe("Lantern Moth: a light that heals", () => {
     expect(s.pet.hp).toBe(Math.min(lanternMoth.hp, hp + lamp.feed.heal * (feeds + 1)));
     // Every shot went on to the enemy behind it.
     expect(hits).toBe(feeds + 1);
-  });
-
-  it("Swarm: every dust of the fan through the lantern feeds it, and an ally passed by several is healed once", () => {
-    const s = scene("grakk", "pyra");
-    place(s.a, -8, 4.5);
-    place(s.ally!, -2, 4.5);
-    place(s.b, 6, -10);
-    hangLantern(s, -6.5, 4.5);
-    hurt(ctxOf(s.state), s.ally!, 30, s.b);
-    s.a.energy = rules.energy.max;
-    s.press(0, "primary", 4, 4.5, true);
-    const ev = s.run(1.5);
-    expect(of(ev, "companionFeed").length).toBeGreaterThan(1);
-    expect(of(ev, "throughAlly").filter((e) => e.unit === s.ally!.id)).toHaveLength(1);
-    expect(healOf(ev, s.ally!)).toBe(swarm.allyHeal);
   });
 
   it("stunned, it shines no more and its time runs on all the same", () => {
@@ -622,6 +717,23 @@ describe("Vigil: a channel that heals", () => {
 });
 
 describe("Bots and sleep", () => {
+  it("aims Moonburst beside a sleeper for a wall slam, keeping the angle through the wind-up", () => {
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "hush", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+    state.phase = "fight";
+    const bot = championOfTeam(state, 0);
+    const foe = championOfTeam(state, 1);
+    place(bot, 0, 2);
+    place(foe, 5.8, 2);
+    bot.energy = rules.energy.exCost;
+    bot.cooldowns.companion = 10;
+    const ctx = ctxOf(state);
+    applyStatus(ctx, foe, { id: "sleep", duration: 5 }, { source: bot });
+    const events: SimEvent[] = [];
+    for (let i = 0; i < 150; i++) events.push(...step(state, [null, emptyInput()]));
+    expect(of(events, "groundBurst").some(e => e.abilityId === burst.id)).toBe(true);
+    expect(of(events, "slam")).toHaveLength(1);
+  });
+
   it("a bot does not wake a sleeping enemy with its basic attack, until the sleep is about to end", () => {
     const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "human" }] });
     const bot = championOfTeam(state, 0);
