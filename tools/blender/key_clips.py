@@ -111,9 +111,6 @@ SHH = {
 CLIPS = {
     "efua": {
         # The left hand carries the mask. Alternate the right hand's high and low releases.
-        # Index towards the front and palms down at rest. Reverse the finger turns
-        # of the imported rigs so the fan opens and the tips curl towards the palm.
-        "finger_sign": -1,
         "settle": True,
         "clips": {
             "idle": {"base": "rest", "keys": [(0, "watch"), (28, "inhale"), (56, "watch")]},

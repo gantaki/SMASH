@@ -90,7 +90,8 @@ at the loading screen's maximum with the warm-up unfinished, and what compiles a
   extra program.
 - **Bones:** the humanoid skeleton as Meshy gives it; normally no extra bones for cloth or hair. A body rigged in Tripo keeps
   the fingers too, for hand-keyed poses ([ADR 0040](adr/0040-tripo-bodies-hand-keyed-clips.md): Hystrix, 64 joints).
-  Efua uses 18 extra joints for her braids. Six chains of three share one skin and material with the body (10.6 k triangles in all).
+  Efua (made in Tripo, 97 joints, 14.1 k triangles) adds 32 for her braids, eight chains of three links and a tip,
+  and one for the mask in her hand; one skin and one material with the body, 1.2 MB packed.
 - **Clips:** only the ones the game plays (`characters.ts`); no unused clips in the file.
 - **glTF**: `.glb` with textures inside, geometry and clips packed with meshopt by `pnpm models:pack` (ADR 0039; decoded by
   `render/gltf.ts`, held by `tests/assets.test.ts`); the match preloads its champions, companions and weapon props

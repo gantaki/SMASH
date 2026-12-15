@@ -1,49 +1,84 @@
-import { Bone, Vector3 } from "three";
+import { Bone, Quaternion, Vector3 } from "three";
 import { expect, it } from "vitest";
 import { Braids } from "./Braids.ts";
 
-function setup() {
+/** A head with one braid of three links and a tip marker, hanging along `down` (a unit vector) from the head. */
+function setup(down = new Vector3(0, -1, 0)) {
   const head = new Bone();
-  const root = new Bone();
-  root.name = "BraidL0_0";
-  root.rotation.x = Math.PI;
-  const tip = new Bone();
-  tip.name = "BraidL0_1";
-  tip.position.y = 0.4;
-  head.add(root);
-  root.add(tip);
+  const joints = [0, 1, 2, 3].map((j) => {
+    const b = new Bone();
+    b.name = `BraidL0_${j}`;
+    return b;
+  });
+  joints[0]!.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), down);
+  head.add(joints[0]!);
+  for (let j = 1; j < 4; j++) {
+    joints[j]!.position.y = 0.4;
+    joints[j - 1]!.add(joints[j]!);
+  }
   const braids = new Braids(head);
-  const rest = root.quaternion.clone();
+  const rest = joints.map((b) => b.quaternion.clone());
   braids.update(1 / 60);
-  return { braids, head, root, tip, rest };
+  const tip = () => joints[3]!.getWorldPosition(new Vector3()).sub(head.getWorldPosition(new Vector3()));
+  return { braids, head, joints, rest, tip };
 }
 
-it("trails behind the head at different frame rates and settles without accumulating turns", () => {
+const turned = (q: Quaternion, rest: Quaternion) => q.angleTo(rest);
+
+it("leans back on a steady run the same at any frame rate, and settles at rest without accumulating turns", () => {
+  const leans: number[] = [];
   for (const fps of [20, 60, 120]) {
-    const { head, root, tip, rest, braids } = setup();
+    const { head, joints, rest, tip, braids } = setup();
     for (let i = 0; i < fps; i++) {
       head.position.z += 5 / fps;
+      head.updateMatrixWorld();
       braids.update(1 / fps);
     }
-    expect(root.quaternion.angleTo(rest)).toBeCloseTo(0.12, 3);
-    const end = tip.localToWorld(new Vector3(0, 0.4, 0));
-    expect(end.z).toBeLessThan(head.position.z - 0.1);
-    for (let i = 0; i < fps; i++) braids.update(1 / fps);
-    expect(root.quaternion.angleTo(rest)).toBeLessThan(0.001);
-    expect(tip.rotation.x).toBeCloseTo(0, 3);
+    leans.push(turned(joints[0]!.quaternion, rest[0]!));
+    expect(tip().z).toBeLessThan(-0.1);
+    for (let i = 0; i < 2 * fps; i++) braids.update(1 / fps);
+    for (let j = 0; j < 3; j++) expect(turned(joints[j]!.quaternion, rest[j]!)).toBeLessThan(0.001);
   }
+  expect(leans[0]).toBeGreaterThan(0.05);
+  expect(Math.max(...leans) - Math.min(...leans)).toBeLessThan(0.01);
 });
 
-it("clears momentum on a blink or a long frame, without moving another character", () => {
-  const { head, root, rest, braids } = setup();
+it("swings a braid hanging out to the side back too, and turns no link past its limit", () => {
+  const { head, joints, rest, tip, braids } = setup(new Vector3(1, -0.4, 0).normalize());
+  const before = tip();
+  let most = 0;
+  for (let i = 0; i < 30; i++) {
+    // A hard start: faster than any champion runs.
+    head.position.z += 20 / 60;
+    head.updateMatrixWorld();
+    braids.update(1 / 60);
+    most = Math.max(most, ...joints.slice(0, 3).map((b, j) => turned(b.quaternion, rest[j]!)));
+  }
+  expect(tip().z).toBeLessThan(before.z - 0.15);
+  expect(most).toBeLessThanOrEqual(0.26 + 1e-6);
+});
+
+it("starts at rest after a blink or a long frame, without moving another character's", () => {
+  const { head, joints, rest, braids } = setup();
   const other = setup();
   for (const [distance, dt] of [[5, 1 / 60], [0, 1]] as const) {
     head.position.x += 0.12;
+    head.updateMatrixWorld();
     braids.update(1 / 60);
-    expect(root.quaternion.angleTo(rest)).toBeGreaterThan(0.001);
-    expect(other.root.quaternion.equals(other.rest)).toBe(true);
+    expect(turned(joints[0]!.quaternion, rest[0]!)).toBeGreaterThan(0.001);
+    expect(other.joints[0]!.quaternion.equals(other.rest[0]!)).toBe(true);
     head.position.x += distance;
+    head.updateMatrixWorld();
     braids.update(dt);
-    expect(root.quaternion.equals(rest)).toBe(true);
+    for (let j = 0; j < 3; j++) expect(joints[j]!.quaternion.equals(rest[j]!)).toBe(true);
   }
+});
+
+it("finds braids only on a head that has them", () => {
+  const { head } = setup();
+  expect(Braids.of(head)).not.toBeNull();
+  const bare = new Bone();
+  bare.add(new Bone());
+  expect(Braids.of(bare)).toBeNull();
+  expect(Braids.of(undefined)).toBeNull();
 });

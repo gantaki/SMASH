@@ -17,7 +17,7 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 | Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`), or keyed too (Chanchu); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza and Zari | Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza, Zari |
+| Champions | all but Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza, Zari and Efua | Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza, Zari, Efua |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
@@ -103,7 +103,8 @@ grey-blue `#CDD0D8`, 1024×1536 each:
    `*_tripo.glb` through), stripped first of the maps the build never reads:
    `python3 tools/characters/strip_pbr.py <export.glb> art-source/characters/<id>/tripo/<id>_tripo.glb` drops the
    metallic-roughness and normal maps (most of the file: Trill's 26 MB export keeps 7 MB) and copies the mesh, the
-   rig and the colour map byte for byte; an export with the colour map alone (Chanchu's) is saved as it is. Bodies
+   rig and the colour map byte for byte; an export with the colour map alone (Chanchu's) is saved as it is. A colour
+   map that came as a large PNG with no alpha is saved again as a JPEG with `--jpeg` (Efua's 16 MB PNG: 4 MB). Bodies
    are often handed over in a cloud session, which has nowhere else to back them up, and rigged and keyed in another.
    A prop made on its own (Trill's Fork, unrigged) is saved beside it as `<prop>_tripo.glb`.
 
@@ -211,6 +212,16 @@ unless the config names it:
   weights at every vertex, so they keep their shape: the iron traps and the quiver at Borza's belt, which the thigh's
   capsule bent and swung with the leg (a share on the thigh lets them swing a little without bending), and the horn on
   her chest (on `Spine1` alone). Tripo's bone names, before the renaming (`Spine1`, `LeftUpLeg`).
+- `braids` (optional): long locks that hang from the back of the head, each a piece of its own that Tripo put on the
+  Head whole (Efua's eight). A piece whose top is within `top` under the Head joint, which reaches more than `below`
+  under it and lies wholly within `reach` of it is a braid; its long axis, from the end nearer the head, takes a chain
+  of `links` joints (`BraidL0_0`, `BraidL0_1`, ..., a child of `Head` first, sides by where the tip hangs) and a last
+  joint at the tip that deforms nothing, the weights blended over half a link either side of each joint. Clips key
+  them at rest; the client swings them (`render/Braids.ts`, §7).
+- `copies` (optional): a copy of a piece of the body put in a hand, where Tripo left the hand empty (Efua's mask, the
+  Spirit's home, copied from one at her belt). The piece nearest `near` is copied, scaled by `scale`, its face out of
+  the palm and its top toward the fingers, `palm` metres off the knuckles and `along` toward the finger tips, on a
+  bone of its own (`bone`, a child of `parent`) that carries it alone, so the client can hide it (`stow`).
 - `props` (optional): a prop made on its own, saved beside the body (§2 step 5), put in place of a cut piece (`fit`,
   its index): turned onto the piece's long axis through the fist, scaled to its length, its foot where the piece's was,
   on a bone of its own (`bone`, a child of `parent`) that carries it alone. Its colour map goes into a strip under the
@@ -386,6 +397,8 @@ bones in a chain, as Meshy's humanoid skeleton has them; a model without them ru
   into `assets/characters/<id>_<prop>.glb` (it reads `assets/characters/<id>.glb`, which must be the unpacked build:
   copy `art-source/characters/<id>/build/<id>.glb` over it first and put the packed one back after), listed in
   `PROP_OWNERS` and packed like any model.
+- Braids need no entry: a model whose `Head` has joints named `Braid...` (`braids` in `tripo_rig.py`, §4) has them
+  swung by `render/Braids.ts` after its clips, in every view (light springs in the world; presentation only).
 - `abilities`: ability id → clip, or `{ clip, strike }` with `strike` the blow's share of the clip; `hold: true` keeps
   the last pose to the state's end (a stance, a roll, a dash); `charge: "<clip>"` is reached over the wind-up and held
   until the ability goes, when `clip` plays. An EX version plays its base ability's clip unless given its own. A clip is

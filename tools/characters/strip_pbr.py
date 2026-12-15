@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Drop the maps a raw Tripo (or Meshy) export carries that the game never uses (docs/MODELS.md §3).
 
-usage: strip_pbr.py <in.glb> <out.glb>
+usage: strip_pbr.py <in.glb> <out.glb> [--jpeg]
 
 The build keeps a model's colour map, and an emissive map when there is one; Tripo also bakes a metallic-roughness
 map (a large PNG, most of the file) and a normal map. This removes those two from every material, with their
 textures, images and buffer views (the metal and roughness factors are set to plain matte), and writes the rest
 unchanged: meshes, skin, bones, UVs and the colour map are copied byte for byte, so the result is the same export,
 only smaller, for keeping a raw body in git.
+
+With --jpeg, a colour map that came as a PNG with no alpha (Efua's export: a 16 MB PNG at 4096 px) is encoded again as
+a JPEG of quality 95, as Tripo gives most bodies (3-4 MB); the build bakes it down to 1024 px anyway.
 """
+import io
 import json
 import struct
 import sys
@@ -44,7 +48,19 @@ def write_glb(path, gltf, bin_):
         f.write(struct.pack("<II", len(bin_), 0x004E4942) + bin_)
 
 
-def main(src, dst):
+def as_jpeg(data):
+    """The PNG as a JPEG of quality 95, or None if it is not an opaque PNG."""
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(data))
+    if im.format != "PNG" or im.mode not in ("RGB", "L"):
+        return None
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=95)
+    return out.getvalue()
+
+
+def main(src, dst, jpeg=False):
     g, bin_ = read_glb(src)
     assert len(g.get("buffers", [])) == 1, "one embedded buffer expected"
     dropped_tex = set()
@@ -74,6 +90,8 @@ def main(src, dst):
     img_map = {o: n for n, o in enumerate(keep_img)}
     imgs = g.get("images", [])
     dead_views = {imgs[i]["bufferView"] for i in range(len(imgs)) if i not in img_map and "bufferView" in imgs[i]}
+    png_views = {imgs[i]["bufferView"]: imgs[i] for i in keep_img
+                 if jpeg and imgs[i].get("mimeType") == "image/png" and "bufferView" in imgs[i]}
     # Rebuild the buffer from the views that stay, in order, each 4-byte aligned.
     views = g["bufferViews"]
     view_map, out = {}, bytearray()
@@ -83,6 +101,12 @@ def main(src, dst):
         out += b"\0" * (-len(out) % 4)
         start = v.get("byteOffset", 0)
         chunk = bin_[start:start + v["byteLength"]]
+        if i in png_views:
+            encoded = as_jpeg(chunk)
+            if encoded is not None:
+                chunk = encoded
+                v["byteLength"] = len(chunk)
+                png_views[i]["mimeType"] = "image/jpeg"
         v["byteOffset"] = len(out)
         out += chunk
         view_map[i] = len(view_map)
@@ -116,4 +140,4 @@ def main(src, dst):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:3], jpeg="--jpeg" in sys.argv[3:])
