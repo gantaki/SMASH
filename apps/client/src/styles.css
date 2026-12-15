@@ -2088,6 +2088,85 @@ body:has(.training) .hud.spar.kit-open .team.foe {
   font-weight: 600;
   color: var(--ink);
 }
+button.score-who {
+  width: 100%;
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  padding-block: 0;
+  background: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+button.score-who::after {
+  content: "›";
+  font-size: 18px;
+  color: var(--gold);
+}
+.score-table tr:has(button.score-who):hover td {
+  cursor: pointer;
+  background-color: #55341c;
+}
+.player-details {
+  width: min(540px, 96vw);
+  max-height: 94dvh;
+  padding: 0;
+  color: var(--ink);
+  background: var(--plate);
+  border: 3px solid var(--outline);
+  border-radius: 16px;
+  box-shadow: 0 6px 0 var(--outline);
+  font-size: 14px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.player-details::backdrop { background: rgba(11, 7, 5, .78); }
+.player-details article { padding: 20px; }
+.player-details header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.player-details header img {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--c);
+}
+.player-details header button {
+  margin-left: auto;
+  width: 34px;
+  height: 34px;
+  line-height: 1;
+  border: 2px solid var(--outline);
+  background: #482e1d;
+  color: var(--ink);
+  font-size: 22px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.player-details header button:hover { color: var(--gold); }
+.player-details h2, .player-details h3 { margin: 0; font: 400 24px/1.25 "Russo One", sans-serif; }
+.player-details h3 { font-size: 16px; color: var(--gold); margin-bottom: 10px; }
+.player-details dl, .player-details dd { margin: 0; }
+.player-details dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.player-details .player-rate { flex-wrap: wrap; margin-top: 12px; }
+.player-details small, .player-details p { font-size: 12px; line-height: 1.4; color: var(--mut); }
+.player-details p { margin: 12px 0 0; }
+.player-rate b { display: inline-block; min-width: 58px; text-align: right; font-size: 16px; }
+.rate-track { width: 100%; background: var(--bg); border-radius: 4px; overflow: hidden; }
+.rate-track i { display: block; height: 5px; background: var(--gold); }
+.player-rate:last-child .rate-track i { background: var(--ally); }
+.player-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.player-columns section { padding: 12px; background: #1d120b; border-radius: 10px; }
+.player-columns dl > div { line-height: 1.85; }
+.player-columns dt { color: var(--soft); font-size: 13px; }
+.player-columns dd { font-weight: 600; }
+@media (max-width: 500px) {
+  .player-columns { grid-template-columns: 1fr; }
+}
 .score-who i {
   font-style: normal;
   font-weight: 400;

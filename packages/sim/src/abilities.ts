@@ -40,7 +40,7 @@ import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeD
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
 import type { Ctx } from "./context.ts";
-import { recordSpend } from "./stats.ts";
+import { recordRelease, recordSpend } from "./stats.ts";
 import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { startGust } from "./gust.ts";
@@ -525,6 +525,7 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
     const dz = u.aim.z - u.z;
     if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
   }
+  recordRelease(ctx.state, u, slot, a);
   const empowered = a.kind === "cone" && coneOnHit(u, a).empowered;
   // Count at release, before the behavior spends rounds. Several shots can arrive in one snapshot.
   const drum = (a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine);
@@ -565,7 +566,8 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   // (A plain shot: a fan is not repeated.)
   const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
-  const opts = { offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
+  const release = u.burst?.release ?? ctx.state.tick;
+  const opts = { release, offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
   const shot = onHit ? { ...a, onHit } : a;
   const spec = a.magneticReturn && !a.fan
     ? { ...shot, range: Math.min(a.range, Math.max(u.radius, Math.hypot(u.aim.x - u.x, u.aim.z - u.z))) }
@@ -573,7 +575,7 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   for (const c of doubles) {
     const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
     c.face = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
-    spawnProjectile(ctx, c, copy, u.aim.x - c.x, u.aim.z - c.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id, shove });
+    spawnProjectile(ctx, c, copy, u.aim.x - c.x, u.aim.z - c.z, { release, offset: rules.projectile.muzzleOffset, abilityId: a.id, shove });
   }
   if (a.fan) spawnFan(ctx, u, spec, rounds === undefined ? a.fan : { ...a.fan, count: rounds }, u.aim.x - u.x, u.aim.z - u.z, opts);
   else spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, opts);
@@ -581,7 +583,7 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   const pet = a.companionEcho ? companionOf(ctx.state, u) : undefined;
   if (a.companionEcho && pet && liesAsCover(pet)) {
     const echo = a.companionEcho;
-    spawnFan(ctx, pet, echo.projectile, echo.fan, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.companionMuzzleOffset, abilityId: a.id });
+    spawnFan(ctx, pet, echo.projectile, echo.fan, u.aim.x - u.x, u.aim.z - u.z, { release, offset: rules.projectile.companionMuzzleOffset, abilityId: a.id });
     ctx.events.push({ t: "companionAttack", unit: pet.id, target: -1, heavy: true, x: pet.x, z: pet.z });
   }
 }
@@ -642,7 +644,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     shoot(ctx, u, a, a.burst?.count === 1 ? a.burst.last : undefined, undefined, slot);
     if (a.burst && a.burst.count > 1) {
       // The volley keeps its own clock (units.ts `volley`) until it ends or a fresh higher tier stops it.
-      u.burst = { slot, left: a.burst.count - 1, timer: a.burst.interval };
+      u.burst = { slot, release: ctx.state.tick, left: a.burst.count - 1, timer: a.burst.interval };
       u.recovery = Math.max(u.recovery, (a.burst.count - 1) * a.burst.interval);
     }
   },
@@ -673,7 +675,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     if (startThreads(ctx, u, a, slot, p)) return;
     const id = ctx.state.nextId++;
     ctx.state.grounds.push({
-      id,
+      release: ctx.state.tick, id,
       owner: u.id,
       team: u.team,
       x: p.x,
@@ -1503,7 +1505,7 @@ export function advanceDawn(ctx: Ctx, u: ChampionUnit): void {
     w.touched.push(id);
     if (t !== "orb" && t.team === u.team) {
       cleanse(ctx, t);
-      heal(ctx, t, a.wave.heal, u);
+      heal(ctx, t, a.wave.heal, u, "ultimate");
     } else applyOnHit(ctx, t, a.onHit, u, w.x, w.z, { ability: a.id });
   }
   if (w.elapsed >= a.wave.duration) {

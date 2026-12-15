@@ -26,6 +26,7 @@ const DRAG_STOP = 0.3;
 const CLOUD_CLOCK_SLACK = 1e-6;
 
 export interface ProjectileOptions {
+  release?: number;
   /** Distance from the shooter's centre at which the projectile appears. */
   offset: number;
   hook?: boolean;
@@ -69,6 +70,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
   const speed = spec.speed * state.tuning.projectileSpeed;
   const p: Projectile = {
     id: state.nextId++,
+    ...(opts.release !== undefined && { release: opts.release }),
     ...(spec.magneticReturn ? { disc: { phase: "out" as const, time: 0, spec: spec.magneticReturn } } : {}),
     owner: owner.id,
     credit: creditOf(state, owner)?.id ?? -1,
@@ -189,7 +191,7 @@ function burst(ctx: Ctx, p: Projectile, struck: number | null): void {
     if (key === struck || p.passed.includes(key)) continue;
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - p.x, pos.z - p.z) >= p.splash + pos.radius * rules.areaBodyFactor) continue;
-    applyOnHit(ctx, t, onHit, source, p.x, p.z, { ground: true, ...(p.abilityId ? { ability: p.abilityId } : {}) });
+    applyOnHit(ctx, t, onHit, source, p.x, p.z, { ground: true, ...(p.abilityId ? { ability: p.abilityId, release: p.release } : {}) });
   }
 }
 
@@ -581,7 +583,7 @@ export function updateProjectiles(ctx: Ctx): void {
       } else if (inter.kind === "stamp") {
         // Her companion over its circle: the shot ends on it, stamped on every enemy champion the circle holds. One
         // that has drawn no circle (on its way) is flown through.
-        if (pet && !pet.dead && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad && stampCompanion(ctx, owner, p.onHit)) {
+        if (pet && !pet.dead && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad && stampCompanion(ctx, owner, p.onHit, p.abilityId, p.release)) {
           ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
           endProjectile(ctx, i, "hit");
           continue;
@@ -594,7 +596,7 @@ export function updateProjectiles(ctx: Ctx): void {
           endProjectile(ctx, i, "split");
           for (let k = 0; k < inter.count; k++) {
             const a = base + (k - (inter.count - 1) / 2) * inter.spreadDeg * DEG;
-            const shard = spawnProjectile(ctx, owner, inter.projectile, Math.sin(a), Math.cos(a), { offset: cfg.companionMuzzleOffset, from: pet, abilityId });
+            const shard = spawnProjectile(ctx, owner, inter.projectile, Math.sin(a), Math.cos(a), { offset: cfg.companionMuzzleOffset, from: pet, abilityId, release: p.release });
             // A kindled shot splits into kindled shards.
             if (p.kindled && shard.kindle) kindle(ctx, shard, false);
           }
@@ -754,7 +756,7 @@ export function updateProjectiles(ctx: Ctx): void {
       const repeat = p.disc?.spec.repeatDamage;
       if (repeat !== undefined && p.hits.includes(key)) onHit = { damage: repeat };
       if (p.boost) onHit = { ...onHit, damage: onHit.damage + p.boost.damage, ...(p.boost.status ? { status: [...(onHit.status ?? []), ...p.boost.status] } : {}) };
-      const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId } : {}) });
+      const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId, release: p.release } : {}) });
       if (landed && p.salvo >= 0 && p.volley < 0 && p.onHit.barbs) quillTarget = key;
       if (landed && owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p, pos);
       if (landed && repeat !== undefined && p.salvo >= 0) {
@@ -842,7 +844,7 @@ function jumpToEnemy(ctx: Ctx, p: Projectile, from: ChampionUnit, source: Unit |
     }
   }
   if (!to) return;
-  if (applyOnHit(ctx, to, p.onHit, source, from.x, from.z, p.abilityId ? { ability: p.abilityId } : {})) ctx.events.push({ t: "shotJump", from: from.id, to: targetKey(to), ally: false, abilityId: p.abilityId ?? "" });
+  if (applyOnHit(ctx, to, p.onHit, source, from.x, from.z, p.abilityId ? { ability: p.abilityId, release: p.release } : {})) ctx.events.push({ t: "shotJump", from: from.id, to: targetKey(to), ally: false, abilityId: p.abilityId ?? "" });
 }
 
 /**
@@ -855,6 +857,7 @@ export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.disc = undefined;
   p.team = by.team;
   p.owner = by.id;
+  p.release = -1; // A stolen shot belongs to neither player’s original attack.
   p.credit = creditOf(ctx.state, by)?.id ?? by.id;
   p.ox = p.x;
   p.oz = p.z;
@@ -939,7 +942,7 @@ function updateFolds(ctx: Ctx): void {
       const pad = t.radius * rules.areaBodyFactor;
       if (Math.abs(along) >= f.halfLength + pad || beyond <= 0 || beyond >= f.depth + pad) continue;
       // The floor folds under it: a ground strike, from the nearest point of the crease.
-      if (!applyOnHit(ctx, t, f.onHit, owner, t.x - f.nx * beyond, t.z - f.nz * beyond, { ground: true })) continue;
+      if (!applyOnHit(ctx, t, f.onHit, owner, t.x - f.nx * beyond, t.z - f.nz * beyond, { ground: true, metric: f.abilityId })) continue;
       if (t.dead || !movable(t)) continue;
       const from = { x: t.x, z: t.z };
       const mx = t.x - 2 * beyond * f.nx;
@@ -1035,7 +1038,7 @@ export function updateGrounds(ctx: Ctx): void {
     for (const t of hittables(ctx, g.team)) {
       const pos = targetPos(ctx, t);
       if (Math.hypot(pos.x - g.x, pos.z - g.z) >= g.radius + pos.radius * rules.areaBodyFactor) continue;
-      if (applyOnHit(ctx, t, g.onHit, owner, g.x, g.z, { ground: true })) touched.push(targetKey(t));
+      if (applyOnHit(ctx, t, g.onHit, owner, g.x, g.z, { ground: true, metric: g.abilityId, release: g.release })) touched.push(targetKey(t));
     }
     // Its own side inside, its caster too, gets what it carries for them (GroundAoeAbility.allies).
     if (g.allies && state.phase === "fight") {
@@ -1071,6 +1074,7 @@ function spawnCloud(ctx: Ctx, g: GroundEffect, touched: number[]): void {
   const cloud: Cloud = {
     id: ctx.state.nextId++,
     owner: g.owner,
+    release: g.release,
     team: g.team,
     x: g.x,
     z: g.z,
@@ -1111,7 +1115,7 @@ export function updateClouds(ctx: Ctx): void {
       if (c.touched.includes(key)) continue;
       const pos = targetPos(ctx, t);
       if (Math.hypot(pos.x - c.x, pos.z - c.z) >= c.radius + pos.radius * rules.areaBodyFactor) continue;
-      if (!applyOnHit(ctx, t, c.onHit, owner, c.x, c.z, { ground: true })) continue;
+      if (!applyOnHit(ctx, t, c.onHit, owner, c.x, c.z, { ground: true, metric: c.abilityId, release: c.release })) continue;
       c.touched.push(key);
       ctx.events.push({ t: "cloudTouch", id: c.id, unit: key, ally: false, x: c.x, z: c.z, radius: c.radius, abilityId: c.abilityId });
     }
@@ -1190,7 +1194,7 @@ export function updateZones(ctx: Ctx): void {
       if (!best || z.onTick.damage > best.onTick.damage) best = z;
     }
     if (best) {
-      applyOnHit(ctx, u, best.onTick, unitById(state, best.owner) ?? null, best.x, best.z, { dot: true });
+      applyOnHit(ctx, u, best.onTick, unitById(state, best.owner) ?? null, best.x, best.z, { dot: true, metric: best.abilityId });
       u.hazardTick = best.tickInterval;
     }
   }
@@ -1240,7 +1244,7 @@ function tickOrbInZones(ctx: Ctx): void {
     if (!best || z.onTick.damage > best.onTick.damage) best = z;
   }
   if (best) {
-    applyOnHit(ctx, "orb", best.onTick, unitById(state, best.owner) ?? null, best.x, best.z, { dot: true });
+    applyOnHit(ctx, "orb", best.onTick, unitById(state, best.owner) ?? null, best.x, best.z, { dot: true, metric: best.abilityId });
     orb.hazardTick = best.tickInterval;
   }
 }

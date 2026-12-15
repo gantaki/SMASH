@@ -506,7 +506,7 @@ function heave(ctx: Ctx, u: ChampionUnit): void {
   u.face = Math.atan2(dx, dz);
   ctx.events.push({ t: "heaveThrow", unit: u.id, target: t.id, x: u.x, z: u.z, dx, dz, abilityId: a.id });
   // Thrown out of his hands: it leaves from where he stands, and does not push him back as it goes.
-  if (!applyOnHit(ctx, t, a.onHit, u, t.x - dx, t.z - dz, { directed: true })) return;
+  if (!applyOnHit(ctx, t, a.onHit, u, t.x - dx, t.z - dz, { directed: true, metric: a.id })) return;
   const thrown: Forced | null = (t as { forced: Forced | null }).forced;
   if (thrown) thrown.through = u.id;
 }
@@ -714,14 +714,14 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
         c.tick += a.tickInterval;
         for (const t of hittables(ctx, u.team)) {
           const pos = targetPos(ctx, t);
-          if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onTick, u, u.x, u.z);
+          if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onTick, u, u.x, u.z, { metric: a.id });
         }
         damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onTick.damage, u, false);
         // Its own side inside the circle, the caster included: what each tick leaves on allies.
         if (a.allyTick) {
           for (const t of state.units) {
             if (t.kind !== "champion" || t.team !== u.team || t.dead) continue;
-            if (Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor) applyStatuses(ctx, t, a.allyTick, { source: u });
+            if (Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor) applyStatuses(ctx, t, a.allyTick, { source: u, slot: c.slot });
           }
         }
         // Its lantern inside the circle is fed by every tick.
@@ -736,7 +736,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
         if (a.finale) {
           for (const t of hittables(ctx, u.team)) {
             const pos = targetPos(ctx, t);
-            if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.finale, u, u.x, u.z);
+            if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.finale, u, u.x, u.z, { metric: a.id });
           }
           damageStructuresInArea(ctx, u.x, u.z, a.radius, a.finale.damage, u);
           ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });

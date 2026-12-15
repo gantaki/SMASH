@@ -361,12 +361,12 @@ landing recovery, a quick recall, two simultaneous fans and the routing of mouth
 - [x] Compare numbers in all 153 EN/RU ability descriptions across 19 kits, including EX and Spit Out.
   Add checks against the exact wind-up and direct hit fields. The second wind-ups on Maul and Fang match
   the empowered variants. The base cards with positive top-level hit damage all name that damage.
-- [ ] Audit conditional damage, travel time and composite radii against the actual events for each kit.
+- [x] Audit cast timing, standard projectile travel, empowered attacks and area previews across the roster (§4E).
 - [x] Add Combat and Resources views to the match and individual round tables. Count slams, enemy
   interruptions, counters, companion kills, center time, shards and energy spent on R, EX and X.
   Keep scoring and MVP unchanged. Check round totals against the match, a reconnected guest against
   server totals, and the six-player layout in both languages at the five sizes above.
-- [ ] Define heavy accuracy and saves before exposing them. Count a fan or piercing cast once if it hits
+- [x] Define heavy accuracy and saves before exposing them (§4F). Count a fan or piercing cast once if it hits
   at least one enemy champion. Verify cast attribution across delayed impacts and multiple targets first.
   For saves distinguish prevented lethal damage from overheal, self-protection and assistance.
 - [ ] Compare 0, 12.5 and 25 starting energy in human sessions. Record first R, EX versus R spend, first X,
@@ -401,3 +401,56 @@ Verification for 4C. Type checks and production build passed, with the existing 
 at 3.15 MB. All 2,823 tests in 131 files passed. All 24 Chromium gameplay scenarios passed across runs.
 Use a fresh Vite server for the model fixtures to avoid a second character cache after hot reload.
 The selection scenario timed out under concurrent load and passed in 1.1 minutes on its own.
+
+### 4D. Human checks of cast priority
+
+- [ ] Try the 4C sequence in duels and team matches with latency. Record press, release, cancellation
+  and the next ability for disputed exchanges. Leave the 250 ms buffer and current priorities in place
+  until the results justify a change.
+
+### 4E. Ability descriptions and areas
+
+- [x] Correct 18 pairs of English and Russian cards. Separate casting and delay, including Moonpollen
+  (0.45 + 0.2 s), Lullaby (0.25 + 0.8 s) and Sealed Lips (0.2 s to set up, up to 1.5 s until it triggers).
+  Give exact distances and radii, including Fireball's 13 m and Crab Ramen's 3.4 m radius.
+  Keep combat values unchanged. Check damage, reach, circle radii and delayed timings against content.
+- [x] Run 153 release cases with real inputs on the existing test ground. Cover 133 base actions, 19 EX
+  and loaded Spit Out. Check single release, timing within a tick and delayed ground blasts within two.
+  For 33 straight projectile variants check first contact against a stationary target at 6 m. For Maul,
+  Sear Claw and Fang check empowered damage, timing and control. Also verify Longshot damage across two
+  enemies (28 then 21). See releaseAudit.test.ts and stats.test.ts.
+- [x] Draw Gochu's splash at maximum reach and both ends of Phalena's blink. Include takeoff and trap
+  areas, Ferro's blast, and the wider charged or empowered circles on Solara and Krom. Stop presenting
+  Zari's line widths as target circles. Hover previews show possible coverage, not a collision prediction.
+- [ ] On the existing range check returning discs, redirected shots, linked companions and moving targets
+  against the visible effects. The stationary checks do not cover every interaction or terrain layout.
+
+### 4F. Individual match and round details
+
+- [x] Open details with a row click or the champion button and close with Escape, outside click or ×.
+  Keep the three compact tables. Show LMB and RMB hit rates, counter and block success, voluntary
+  cancels, cast switches, enemy interrupts, ally saves and ultimate results. Keep MVP weights unchanged.
+  See GAME_DESIGN.md, Match score, for counting rules.
+- [x] Attribute volleys, fans and overlapping shots by release. Keep outstanding releases in snapshots
+  and clear them between rounds. Verify round differences, a restored snapshot, delayed hits, repeated
+  blocks, direct healing and prevented lethal damage. A separate stationary sweep found that Borza’s
+  hounds credited targets but lost the damage of every bite. Count the bites and test them against HP lost.
+  Deploy client and server together on protocol 16.
+- [x] Check six rows and the details dialog at 800×600, 1024×768, 1280×720, 1366×768 and 1920×1080
+  in both languages. Add a browser test for keyboard entry, match and round percentages, unused buttons
+  and closing the dialog.
+- [ ] Review 3v3 results with players. Track any contested save where several defenses overlapped.
+  This version credits at most one protector per hit and makes no inference from earlier heals.
+
+Verification for 4E and 4F. Type checks, 3,034 tests in 132 files and the production build passed.
+The main bundle still triggers the existing size warning at 3.15 MB. All 25 Chromium gameplay scenarios
+passed. After the Borza fix, reran the full unit suite, build and the two browser scenarios for player
+details and cast switches.
+
+## Follow-up after the four passes
+
+- [ ] **5. Animation and sound review.** Record 1v1 and 3v3 clips at normal speed. Compare wind-ups,
+  interrupted poses, return to movement, overlapping attack sounds and whether enemy warnings survive
+  under voices and music. Prioritize the clips players misread on both speakers and headphones.
+- [ ] **6. Balance.** Use the 4B energy and matchup checks with human players. Separate duels from teams
+  and compare the new details with the replay before adjusting numbers.

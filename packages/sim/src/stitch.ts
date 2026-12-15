@@ -21,6 +21,7 @@ export interface NeedleFlight {
 }
 
 interface Recall {
+  release: number;
   slot: AbilitySlot;
   ex: boolean;
   flights: NeedleFlight[];
@@ -243,7 +244,7 @@ export function startThreads(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, slo
       from, to: reach(ctx.state, from, to, spec.range),
       age: -a.delay - i * spec.interval, temporary: i >= ordinary, returning: false, touched: [],
     }));
-    (s.recalls ??= []).push({ slot, ex: u.ex.includes(slot), flights, hits: {} });
+    (s.recalls ??= []).push({ slot, release: ctx.state.tick, ex: u.ex.includes(slot), flights, hits: {} });
   } else if (a.seam) {
     s.seam = { ...window, anchor: to, bends: [] };
     catchPins(ctx.state, u, a);
@@ -283,7 +284,7 @@ function advanceNeedle(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, recall: R
     if (segmentDistance(p, from, to) > a.radius + p.radius * rules.areaBodyFactor) continue;
     const hits = (recall.hits[id] ?? 0) + 1;
     const hit = !f.returning && hits === spec.hits ? { damage, status: [spec.status] } : { damage };
-    if (!applyOnHit(ctx, t, hit, u, f.from.x, f.from.z, { ground: true, ability: a.id })) continue;
+    if (!applyOnHit(ctx, t, hit, u, f.from.x, f.from.z, { ground: true, ability: a.id, release: recall.release })) continue;
     f.touched.push(id);
     if (!f.returning) {
       recall.hits[id] = hits;

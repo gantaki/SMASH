@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getChampion, playableChampions, score as scoreRules } from "@smash/content";
 import { RANDOM_PICK, type ChampionPick } from "@smash/protocol";
 import { TICK_DT, type SummaryRow } from "@smash/sim";
@@ -140,7 +140,7 @@ export function EndScreen({
             </div>
           </div>
         ) : (
-          <ScoreTable rows={rows} viewerSlot={summary.viewerSlot} viewerTeam={summary.viewerTeam} />
+          <ScoreTable round={round} rows={rows} viewerSlot={summary.viewerSlot} viewerTeam={summary.viewerTeam} />
         )}
 
         {onlineConnected && (
@@ -289,9 +289,13 @@ function columns(view: View): Column[] {
   ];
 }
 
-function ScoreTable({ rows, viewerSlot, viewerTeam }: { rows: readonly SummaryRow[]; viewerSlot: number; viewerTeam: 0 | 1 }) {
+function ScoreTable({ rows, round, viewerSlot, viewerTeam }: { round: number | null; rows: readonly SummaryRow[]; viewerSlot: number; viewerTeam: 0 | 1 }) {
   const [selected, setView] = useState<View>("overview");
+  const [unit, select] = useState<number | null>(null);
   if (!rows.length) return null;
+  const chosen = rows.find(row => row.unit === unit);
+  const canInspect = rows.every(row => Number.isFinite(row.basicCasts));
+  const Who = canInspect ? "button" : "span";
   // During a rolling deployment the previous server has only the score columns.
   const detailed = rows.every(row => Number.isFinite(row.centerTicks));
   const view = detailed ? selected : "overview";
@@ -320,14 +324,15 @@ function ScoreTable({ rows, viewerSlot, viewerTeam }: { rows: readonly SummaryRo
                 const ch = getChampion(r.champion);
                 const tile = TILES[r.champion];
                 return (
-                  <tr key={r.unit} className={r.slot === viewerSlot ? "me" : undefined} style={{ "--c": ch.color } as React.CSSProperties}>
+                  <tr key={r.unit} onClick={canInspect ? () => select(r.unit) : undefined} className={r.slot === viewerSlot ? "me" : undefined} style={{ "--c": ch.color } as React.CSSProperties}>
                     <td>
-                      <span className="score-who">
+                      <Who className="score-who" aria-haspopup={canInspect ? "dialog" : undefined}
+                        title={canInspect ? t("Player details") : undefined}>
                         <span className="score-face">{tile ? <img src={tile} alt="" draggable={false} /> : null}</span>
                         {ch.name}
                         {r.slot === viewerSlot && <i>{t("you")}</i>}
                         {r.mvp && <b className="mvp">{CROWN}MVP</b>}
-                      </span>
+                      </Who>
                     </td>
                     {fields.map((field) => (
                       <td key={field.name} className={field.total ? (r.mvp ? "score-total top" : "score-total") : undefined}>
@@ -341,6 +346,67 @@ function ScoreTable({ rows, viewerSlot, viewerTeam }: { rows: readonly SummaryRo
           ))}
         </table>
       </div>
+      {canInspect && chosen && <PlayerDetails row={chosen} round={round} close={() => select(null)} />}
     </div>
+  );
+}
+
+/** Use the selected round's differences, never an average of percentages across rounds. */
+function PlayerDetails({ row, round, close }: { row: SummaryRow; round: number | null; close(): void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  const hero = getChampion(row.champion);
+  const rate = (name: string, hits: number, casts: number) => (
+    <div className="player-rate">
+      <dt>{name}</dt>
+      <dd>
+        {casts > 0 && <small>{hits}/{casts}</small>}
+        <b>{casts ? Math.round(100 * hits / casts) + "%" : "—"}</b>
+      </dd>
+      <div className="rate-track" aria-hidden="true"><i style={{ width: (casts ? 100 * hits / casts : 0) + "%" }} /></div>
+    </div>
+  );
+  const stat = (label: string, n: number) => <div><dt>{label}</dt><dd>{Math.round(n)}</dd></div>;
+  return (
+    <dialog ref={dialog} className="player-details" aria-labelledby="player-heading" onClose={close}
+      onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
+      <article style={{ "--c": hero.color } as React.CSSProperties}>
+        <header>
+          <img src={TILES[hero.id]} alt="" />
+          <div>
+            <small>{round === null ? t("Match") : t("Round {{n}}", { n: round + 1 })} · {t("Player details")}</small>
+            <h2 id="player-heading">{hero.name}</h2>
+          </div>
+          <button type="button" aria-label={t("Close")} onClick={() => dialog.current?.close()}>×</button>
+        </header>
+        <dl className="player-rates">
+          {rate(t("LMB accuracy"), row.basicHits, row.basicCasts)}
+          {rate(t("RMB accuracy"), row.heavyHits, row.heavyCasts)}
+          {rate(t("Counters and blocks"), row.defensesTriggered, row.defenses)}
+        </dl>
+        <p>{t("One hit per cast against enemy champions. Each counter or block counts once. A dash means no attempts.")}</p>
+        <div className="player-columns">
+          <section>
+            <h3>{t("Combat")}</h3>
+            <dl>
+              {stat(t("Interrupts"), row.interrupts)}
+              {stat(t("Cast switches"), row.replacements)}
+              {stat(t("Cancelled with C"), row.manualCancels)}
+              {stat(t("Allies saved"), row.saves)}
+            </dl>
+          </section>
+          <section>
+            <h3>{hero.abilities.ultimate?.name ?? t("Ultimate casts")}</h3>
+            <dl>
+              {stat(t("Ultimate casts"), row.ultimates)}
+              {stat(t("Enemies hit"), row.ultimateTargets)}
+              {stat(t("Damage"), row.ultimateDamage)}
+              {stat(t("Healing done"), row.ultimateHealing)}
+            </dl>
+          </section>
+        </div>
+        <p>{t("A save prevents a lethal hit on an ally. Ultimate targets count once per cast. Damage and healing are direct effects only.")}</p>
+      </article>
+    </dialog>
   );
 }

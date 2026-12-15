@@ -1,7 +1,8 @@
 // Damage, status effects and forced movement. Every hit in the game goes through hurt(). What a shove ends in when it
 // runs into something solid is impact.ts.
 
-import { getChampion, COOLDOWN_SLOTS, OBSTACLES, STATUSES, arena, rules, type ObstacleKind, type OnHit, type StatusSpec } from "@smash/content";
+import { getChampion, COOLDOWN_SLOTS, OBSTACLES, STATUSES, arena, rules, type AbilitySlot, type ObstacleKind, type OnHit, type StatusSpec } from "@smash/content";
+import { recordContact } from "./stats.ts";
 import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { arenaOf } from "./floor.ts";
@@ -86,6 +87,9 @@ export interface HurtOptions {
   pierces?: boolean;
   /** The ability whose hit it is, reported in the damage event for presentation (voice lines and impact sounds). */
   ability?: string;
+  /** Attribution for a delayed effect without changing its existing presentation or sound. */
+  metric?: string;
+  release?: number;
   /** A shot that went through a gate pair: its pull drags the target back through it (`pull`'s `via`). */
   via?: PullVia;
   /**
@@ -155,7 +159,7 @@ export function addEnergy(u: ChampionUnit, amount: number): void {
  * Restores health, up to the champion's heal cap (rules.healCap): damage takes the cap down with it, so a heal gives
  * back only part of what was lost. Returns how much was actually healed.
  */
-export function heal(ctx: Ctx, u: Unit, amount: number, source: Unit | null): number {
+export function heal(ctx: Ctx, u: Unit, amount: number, source: Unit | null, slot?: AbilitySlot | null): number {
   if (u.dead || amount <= 0 || !fighting(ctx)) return 0;
   // Reduce the healer's output before the cap. Incoming heals from other sources are unaffected.
   if (source) amount *= statFactor(source, "healingDealt");
@@ -165,6 +169,10 @@ export function heal(ctx: Ctx, u: Unit, amount: number, source: Unit | null): nu
   const healer = creditOf(ctx.state, source ?? undefined);
   // Health given back pays the healer's bar as damage does (rules.energy.perHeal).
   if (healer && u.kind === "champion" && healer.team === u.team) addEnergy(healer, healed * rules.energy.perHeal);
+  if (slot === "ultimate" && healer && u.kind === "champion" && healer.team === u.team && ctx.state.config.mode !== "training") {
+    const row = ctx.state.stats.players.find(p => p.unit === healer.id);
+    if (row) row.ultimateHealing += healed;
+  }
   ctx.events.push({ t: "heal", unit: u.id, source: healer?.id ?? -1, amount: healed, x: u.x, z: u.z });
   return healed;
 }
@@ -194,6 +202,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   const creditId = credit?.id ?? -1;
   const dot = !!opts.dot;
   const origin = opts.from ? { fromX: opts.from.x, fromZ: opts.from.z } : {};
+  const metric = opts.metric ?? opts.ability;
   const ability = opts.ability ? { abilityId: opts.ability } : {};
   // A weakened unit's own blows land lighter, on whatever they land. What it has already set going (a burn, a zone,
   // a slam) is not a blow of its own any more.
@@ -218,7 +227,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (target === "orb") return state.orb.alive;
     // (Nor does a ground strike that deals nothing reach a perch: a circle that only puts a status on, a Paper Frog.)
     if (opts.ground && hasStatus(target, "perch")) return false;
-    return !target.dead && !isInvulnerable(target);
+    if (target.dead || isInvulnerable(target)) return false;
+    if (metric && credit && target.kind === "champion") recordContact(state, credit, target, metric, 0, opts.release);
+    return true;
   }
   // The training range's damage multiplier, after that test: at 0% a blow is still a blow (it breaks a veil, wakes a
   // sleeper, can be parried), it only takes no health.
@@ -312,6 +323,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   }
   const bubbleAbsorbed = absorbed;
   const shield = statusOf(target, "shield");
+  const shieldOwner = shield?.source;
   if (shield && shield.amount > 0) {
     const took = Math.min(shield.amount, damage);
     absorbed += took;
@@ -320,6 +332,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (shield.amount <= 0) removeStatus(ctx, target, "shield", "broken");
   }
   // Split only actual damage after barriers. A sacrifice never enters hurt again, even with reciprocal bonds.
+  const beforeCover = damage;
   const guard = coverOwner(ctx, target);
   if (guard && target.cover && damage > 0) {
     const { share, reduction } = target.cover;
@@ -329,6 +342,19 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Energy is paid for the health the blow takes: a killing blow pays for what was left, not for its whole size.
   const taken = Math.min(damage, Math.max(0, target.hp));
   target.hp -= damage;
+  if (credit && metric) recordContact(state, credit, target, metric, taken + absorbed, opts.release);
+  // A save is the final ally barrier that changed this hit from lethal to survivable.
+  // Never infer a save from overhealing, a self shield, enemy bubbles or a later death.
+  if (target.hp > 0 && state.config.mode !== "training") {
+    const blocked = absorbed - bubbleAbsorbed;
+    const giver = beforeCover - damage >= target.hp ? guard?.id
+      : !guard && blocked >= target.hp ? shieldOwner
+      : !guard && !inBristleArc(target, opts) && reduced >= target.hp + (shield?.amount ?? 0) + (bubble?.amount ?? 0) ? statusOf(target, "guard")?.source : undefined;
+    if (giver !== undefined && giver !== target.id && championById(state, giver)?.team === target.team) {
+      const row = state.stats.players.find(p => p.unit === giver);
+      if (row) row.saves++;
+    }
+  }
   // The heal cap follows the health down: what is lost beyond the margin is lost for the round.
   target.healCap = Math.min(target.healCap, Math.max(0, target.hp) + rules.healCap.margin);
   // What a shield took counts as damage taken, as it does for waking a sleeper.

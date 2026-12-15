@@ -431,11 +431,11 @@ function circled(ctx: Ctx, c: CompanionUnit, radius: number): ChampionUnit[] {
  * Its owner's shot hits the companion that has drawn a circle (a shot with `throughCompanion: stamp`): the shot's
  * onHit lands on every enemy champion standing inside the circle, and on the orb. Returns whether there was a circle to stamp through.
  */
-export function stampCompanion(ctx: Ctx, owner: ChampionUnit, onHit: OnHit): boolean {
+export function stampCompanion(ctx: Ctx, owner: ChampionUnit, onHit: OnHit, metric?: string | null, release?: number): boolean {
   const c = companionOf(ctx.state, owner);
   const cmd = c ? companionDef(ctx.state, c).command : undefined;
   if (!c || c.dead || c.mode !== "circle" || cmd?.kind !== "circle") return false;
-  for (const e of circled(ctx, c, cmd.radius)) applyOnHit(ctx, e, onHit, owner, c.tx, c.tz);
+  for (const e of circled(ctx, c, cmd.radius)) applyOnHit(ctx, e, onHit, owner, c.tx, c.tz, { metric: metric ?? undefined, release });
   // The orb lying inside is struck as an enemy would be.
   const orb = ctx.state.orb;
   if (orb.alive && Math.hypot(orb.x - c.tx, orb.z - c.tz) < cmd.radius) applyOnHit(ctx, "orb", onHit, owner, c.tx, c.tz);

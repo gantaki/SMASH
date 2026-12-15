@@ -77,7 +77,7 @@ describe("thread warnings", () => {
     const u = championOfSlot(state, 0);
     const view = new Threads(FOE);
     const f = { from: { x: -4, z: 2 }, to: { x: 4, z: 2 }, age: -0.25, temporary: false, returning: false, touched: [] };
-    u.sewing!.recalls = [{ slot: "secondary", ex: false, flights: [f], hits: {} }];
+    u.sewing!.recalls = [{ slot: "secondary", release: 0, ex: false, flights: [f], hits: {} }];
     function pose(age: number) {
       f.age = age;
       view.sync(state, u, new Set());

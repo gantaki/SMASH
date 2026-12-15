@@ -120,6 +120,24 @@ Two more views explain what happened without adding points or changing the MVP.
   spent separately on R, EX and X. Two allies standing together both count the time, even at full energy.
   A free redirect or a refunded cast adds nothing. These totals are available after the match only.
 
+Selecting a champion in any view opens **Player details** for the selected match or round. These figures
+do not change the score. An unused button displays a dash. Match percentages use the totals across all rounds.
+
+- **LMB and RMB accuracy** count one attempt per released attack, including EX on the same button.
+  The first successful enemy champion contact counts once, even for piercing shots, fans, delayed control
+  or a whole volley. Hitting a companion or the orb alone earns no hit. Walls, healing casts and Spit Out
+  are excluded. An interrupted wind-up never entered the denominator.
+- **Counters and blocks** count a triggered counter, block or fake-out once per activation. A block
+  that catches three projectiles still has one success. The Combat table keeps its narrower counter count.
+- **Interrupts** are enemy casts stopped by the player. Own wind-ups cancelled with C and replaced
+  by a higher priority ability are separate counts.
+- **Allies saved** counts hits where a teammate survived thanks to an allied shield, guard or damage
+  transfer. Self-protection, enemy bubbles and healing before or after the hit earn no save.
+- **Ultimates** count casts, distinct enemy champions reached per cast, direct damage including absorption
+  but excluding overkill, and effective healing. Repeated hits, including bites from Run to Ground, still add damage.
+  Later attacks under a buff,
+  wall impacts and secondary burns do not add to the ultimate's direct totals.
+
 Weights in `packages/content/src/score.ts`; counted by `packages/sim/src/stats.ts` into the match state, so an online
 player gets the server's numbers with the snapshots.
 

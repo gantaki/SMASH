@@ -1041,3 +1041,42 @@ test("the team score leaves room for every base and EX description on Tab", asyn
     expect(clipped).toEqual([]);
   }
 });
+
+test("player details use the selected round and distinguish misses from unused buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.route("https://fonts.googleapis.com/**", route => route.abort());
+  await page.route("**/src/main.tsx*", route => route.fulfill({ contentType: "application/javascript", body: "" }));
+  await page.goto("/?lang=ru");
+  await page.evaluate(async () => {
+    await import("/src/styles.css");
+    const [{ default: React }, { default: dom }, { EndScreen }, sim] = await Promise.all([
+      import("/@id/react"), import("/@id/react-dom/client"), import("/src/ui/EndScreen.tsx"), import("/@id/@smash/sim"),
+    ]);
+    const state = sim.createMatch({ mode: "duel", seed: 34, testGround: true,
+      players: ["hush", "wick", "quill", "solara", "grakk", "gulp"].map(champion => ({ champion, controller: "human" })) });
+    state.winner = 0;
+    for (const p of state.stats.players) Object.assign(p, { basicHits: 19, basicCasts: 34, heavyHits: 7, heavyCasts: 9,
+      defenses: 7, defensesTriggered: 5, ultimateDamage: 233, ultimates: 2, ultimateTargets: 3 });
+    const rows = sim.summarizeMatch(state);
+    const first = rows.map(row => ({ ...row, basicHits: 0, basicCasts: 2, heavyCasts: 0, heavyHits: 0, defenses: 0, defensesTriggered: 0 }));
+    const summary = { rows, rounds: [0, 0], roundRows: [first, rows], viewerSlot: 0, viewerTeam: 0 };
+    const online = { status: "offline", rematchState: { mine: false, theirs: false } };
+    dom.createRoot(document.querySelector("#root")).render(React.createElement(EndScreen, {
+      won: true, score: [2, 0], summary, label: "3v3", champion: "hush", online, onlineRole: null, onlineCoop: false,
+    }));
+  });
+  const player = page.locator("button.score-who").first();
+  const dialog = page.getByRole("dialog");
+  await player.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".player-rate b")).toHaveText(["56%", "78%", "71%"]);
+  expect(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.locator(".end-rounds button").nth(1).click();
+  await player.click();
+  await expect(dialog.locator("header small")).toContainText("1");
+  await expect(dialog.locator(".player-rate b")).toHaveText(["0%", "—", "—"]);
+  await dialog.getByRole("button").click();
+  await expect(dialog).toHaveCount(0);
+});

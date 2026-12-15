@@ -313,7 +313,7 @@ export interface ChampionUnit extends UnitBase {
    */
   retaliate: { pending: boolean; timer: number };
   /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
-  burst: { slot: AbilitySlot; left: number; timer: number } | null;
+  burst: { slot: AbilitySlot; release?: number; left: number; timer: number } | null;
   /**
    * Its line on its own companion (CompanionInteraction `fling`): the slot of the shot that hooked it (`ex`: its EX
    * version), the companion, and the seconds left of `total`: holding it before the swing, then (`spin`) swinging it
@@ -582,6 +582,8 @@ export interface Trap {
 }
 
 export interface Projectile {
+  /** Tick of the original release, shared by every shot of a fan or burst. */
+  release?: number;
   /** The address is fixed once, before the return warning starts. */
   disc?: {
     spec: MagneticReturn;
@@ -696,6 +698,7 @@ export interface Projectile {
 }
 
 export interface GroundEffect {
+  release?: number;
   id: number;
   owner: number;
   team: Team;
@@ -817,6 +820,7 @@ export interface Deflector {
  * too), -1 for the orb.
  */
 export interface Cloud {
+  release?: number;
   id: number;
   owner: number;
   team: Team;

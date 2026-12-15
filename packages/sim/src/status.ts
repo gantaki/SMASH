@@ -686,9 +686,12 @@ export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
       const source = unitById(ctx.state, s.source) ?? null;
       // What a tick does is the status's own data, so a new damage-over-time or heal-over-time status is only a row.
       if (STATUSES[id].periodic === "damage") {
-        const landed = hurt(ctx, u, s.amount * interval, source, { dot: true });
+        // The hound's bites are the damage of Run to Ground itself. Shared burns and bleeds can
+        // be refreshed by unrelated abilities, so they do not inherit the last ultimate's credit.
+        const metric = id === "maul" && source?.kind === "champion" ? abilityOf(source, "ultimate")?.id : undefined;
+        const landed = hurt(ctx, u, s.amount * interval, source, { dot: true, metric });
         if (landed && id === "bleed" && accelerated) ctx.events.push({ t: "bleedStep", unit: u.id });
-      } else if (STATUSES[id].periodic === "heal") heal(ctx, u, s.amount * interval, source);
+      } else if (STATUSES[id].periodic === "heal") heal(ctx, u, s.amount * interval, source, s.slot);
     }
     if (u.status[id] === s && s.time <= 0) removeStatus(ctx, u, id, "expired");
   }
