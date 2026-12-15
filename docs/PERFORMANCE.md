@@ -88,8 +88,9 @@ at the loading screen's maximum with the warm-up unfinished, and what compiles a
   props are decimated (`tris`). `rig_import.py` and `prop_import.py` decimate to a face count.
 - **One material per model where possible** (one texture atlas); every extra material is an extra draw and a possible
   extra program.
-- **Bones:** the humanoid skeleton as Meshy gives it; no extra bones for cloth or hair. A body rigged in Tripo keeps
+- **Bones:** the humanoid skeleton as Meshy gives it; normally no extra bones for cloth or hair. A body rigged in Tripo keeps
   the fingers too, for hand-keyed poses ([ADR 0040](adr/0040-tripo-bodies-hand-keyed-clips.md): Hystrix, 64 joints).
+  Efua uses 18 extra joints for her braids. Six chains of three share one skin and material with the body (10.6 k triangles in all).
 - **Clips:** only the ones the game plays (`characters.ts`); no unused clips in the file.
 - **glTF**: `.glb` with textures inside, geometry and clips packed with meshopt by `pnpm models:pack` (ADR 0039; decoded by
   `render/gltf.ts`, held by `tests/assets.test.ts`); the match preloads its champions, companions and weapon props

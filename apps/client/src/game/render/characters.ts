@@ -567,6 +567,25 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  efua: {
+    swingAxis: "x",
+    anim: {
+      weapon: "RightHand",
+      stow: "SpiritMask",
+      gait: { walk: 1.9, run: 5.38 },
+      // Fractions are the release frames in key_clips.py. R is instant, the hand follows the departing Spirit.
+      abilities: {
+        "efua.cowrie": { clip: "cowrie", alternate: "sling", strike: 7 / 12 },
+        "efua.spiritRush": { clip: "rush", strike: 14 / 24 },
+        "efua.shroud": { clip: "shroud", strike: 5 / 18 },
+        "efua.dread": { clip: "dread", strike: 5 / 14 },
+        "efua.dread.ex": { clip: "terror", strike: 5 / 16 },
+        "efua.maskCircle": { clip: "circle", strike: 7 / 17 },
+        "efua.spirit": "spirit",
+        "efua.masquerade": { clip: "masquerade", strike: 24 / 36, max: 1.5 },
+      },
+    },
+  },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
   // pounce, hit). Drawn unscaled, so its gait is as built: the planted paws' speed the script prints.
   hound: {

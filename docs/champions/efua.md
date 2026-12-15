@@ -1,7 +1,7 @@
 # Efua — Spirit sorceress, controller
 
 > id `efua` · data [`efua.ts`](../../packages/content/src/champions/efua.ts), the Spirit in [`companions.ts`](../../packages/content/src/companions.ts) (`spirit`) · sim [`spirit.ts`](../../packages/sim/src/spirit.ts) · tests [`efua.test.ts`](../../packages/sim/src/efua.test.ts), `crossKit.test.ts` · [ADR 0065](../adr/0065-a-spirit-that-sits-without-being-inside.md) ·
-> status: **first draft: placeholder model, no playtest and no bot batch yet**; the kit was agreed with the owner on
+> status: **first draft with a temporary animated model, no playtest and no bot batch yet**; the kit was agreed with the owner on
 > 2026-12-15, its numbers are starting values · HP 170
 
 A sorceress whose Spirit decides which way a body goes. The Spirit either **hangs** where she sent it, and then
@@ -68,10 +68,30 @@ changed the skin, rejected). Owed in a redraw of B: only the raised hand, more f
 Portrait and tile: `assets/art/portraits/efua.webp`, `assets/art/tiles/efua.webp`, placeholders cut from the concept
 (keyed off its background and cropped) by `art-source/characters/efua/make_portrait.py`, not drawn as portraits.
 
-In the game she and the Spirit are placeholders of primitives (`buildEfua` and the `spirit` companion in
-`apps/client/src/game/render/Units.ts`), her buttons have line icons, and nothing has an effect, a sound or a voice of
-its own: the wind-ups, the two circles of Dread, the Mask Circle and the Rush's lane from the Spirit are the plain
-telegraphs.
+Her temporary animated model is built from the B drawing by `tools/blender/efua_rig.py`. The supplied
+`Shaman_GLB.glb` still needs to be imported. The primitive figure in `buildEfua` remains the loading fallback.
+The Spirit on the field still uses its primitive mask. Her buttons use line icons and the standard telegraphs.
+
+The right hand alternates an overhand throw and an underhand flick. Both hands gather and drive the Rush forward,
+fold across the face for Shroud, spread wide for Dread, reach high for Terror and stamp the Mask Circle down.
+The left hand sends the mask and curls a finger back as the Spirit leaves. The mask stays hidden until the Spirit
+returns. Masquerade takes the full second to bow, cover the face and raise both hands before the outward sweep.
+The release frames in `render/characters.ts` match the poses in `tools/blender/key_clips.py`.
+
+To rebuild the temporary model with Blender 4.3, run from the repository root.
+
+```sh
+build="$PWD/art-source/characters/efua/build/efua.glb"
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/efua_rig.py -- /tmp/efua-rest.glb
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/key_clips.py -- efua /tmp/efua-rest.glb "$build"
+cp "$build" assets/characters/efua.glb
+pnpm models:pack efua
+```
+
+The clips expect the game's humanoid skeleton with finger joints. The `SpiritMask` joint carries only the mask.
+Each pair of braids is weighted along three joints starting with `Braid`, the first a child of `Head`.
+`render/Braids.ts` drives these joints after clip playback. The motion stays local to each view and resets on large
+position jumps. The GLB alone contains the weighted joints and the poses. The springs run in the client.
 
 ## Open
 

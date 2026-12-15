@@ -21,6 +21,7 @@ import { addInk, glowMap, inkMaterial, toon, toonCopy } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
 import type { Particles } from "./Particles.ts";
+import { Braids } from "./Braids.ts";
 import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
 import { Ragdoll, collapse, type DeadBody, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { installShedMask, type ShedMask } from "./quillShed.ts";
@@ -1432,6 +1433,7 @@ export class ChampionView {
   private readonly fieldSocket?: THREE.Vector3;
   /** The bone of the R's thing in hand (`stow` in characters.ts), when the model carries one: Trill's Fork. */
   private readonly stowBone: THREE.Object3D | null;
+  private readonly braids?: Braids;
   /** The R's thing stands on the field, so the one in hand is hidden (set by GameView from the match). */
   stowed = false;
   /** How much of the body is shown (a code effect standing in its place: Fx.presence): 1 all, 0 none. */
@@ -1537,6 +1539,8 @@ export class ChampionView {
     this.root.add(this.candle);
     this.candleFlame = CandleFlames.on([this.candleWick], WICK_FLAME, this.candle);
     this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
+    const head = u.champion === "efua" && this.rig.anim?.root.getObjectByName("Head");
+    if (head) this.braids = new Braids(head);
     if (u.champion === "ferro" && this.rig.anim) this.field = attachField(this.rig.anim.root, true);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
@@ -2013,6 +2017,7 @@ export class ChampionView {
           this.animator.play("recall", moving);
         this.fieldWasOut = this.stowed;
         this.animate(u, moving ? speed : 0, heading, dt);
+        this.braids?.update(dt);
         // After the clips: they key every bone's scale, the thing in hand's included.
         if (this.stowed) {
           this.stowBone?.scale.setScalar(0);

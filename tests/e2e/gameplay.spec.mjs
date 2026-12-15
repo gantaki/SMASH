@@ -176,7 +176,7 @@ test("a reloaded player's score screen shows its server pick and the next match 
       async prepare(progress) { progress(1); }
       aimAt() { return null; }
       still() { return null; }
-      setFeel() {} setTimeSoundRate() {} render() {} snapshot() {} correct() {} denied() {} handle() {} dispose() {}
+      begin() {} setFeel() {} setTimeSoundRate() {} setPan() {} render() {} snapshot() {} correct() {} denied() {} handle() {} dispose() {}
     }`,
   }));
   await page.goto("/r/" + code);
@@ -193,4 +193,55 @@ test("a reloaded player's score screen shows its server pick and the next match 
   await page.locator(".end-actions button.go").click();
   await page.waitForFunction(() => window.__smash?.opts.online?.matchId === 2);
   expect(await page.evaluate(() => window.__smash.opts.online.champions[0])).toBe("pyra");
+});
+
+test("Efua alternates throws on the move and releases each cast on its keyed frame", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const [models, { ChampionView }, sim] = await Promise.all([
+      import("/src/game/render/characters.ts"), import("/src/game/render/Units.ts"), import("/@id/@smash/sim"),
+    ]);
+    await models.loadCharacter("efua");
+    const state = sim.createMatch({ testGround: true, seed: 7, mode: "duel",
+      players: ["efua", "pyra"].map((champion) => ({ champion, controller: "human" })) });
+    state.phase = "fight";
+    const me = sim.championOfSlot(state, 0);
+    const view = new ChampionView(me, true, { emit() {} });
+    const pose = { x: 0, z: 0, face: 0 };
+    let frame = 0;
+    function advance(count) {
+      for (let i = 0; i < count; i++) {
+        pose.x += me.vx / 60;
+        view.update(me, pose, ++frame / 60, 1 / 60);
+      }
+    }
+    const mask = view.root.getObjectByName("SpiritMask");
+    view.attack(sim.abilityOf(me, "companion"));
+    view.stowed = true;
+    advance(1);
+    const spirit = [view.animator.current, mask.scale.x];
+    view.stowed = false;
+    advance(40);
+    spirit.push(mask.scale.x);
+    const releases = [];
+    for (const button of ["primary", "primary", "secondary", "mobility", "q", "e", "ultimate", "exQ"]) {
+      const slot = button === "exQ" ? "q" : button;
+      if (button === "exQ") me.ex = ["q"];
+      const ability = sim.abilityOf(me, slot);
+      const total = ability.castTime;
+      me.vx = slot === "primary" ? 1.32 : 0;
+      me.cast = { slot, total, time: total };
+      advance(Math.round(total * 60));
+      me.cast = null;
+      view.attack(ability);
+      releases.push([view.animator.current, Math.round(view.animator.shot.upper.time * 24), view.animator.full]);
+      advance(slot === "primary" ? 9 : 50);
+    }
+    view.dispose();
+    return { spirit, releases };
+  });
+  expect(result.spirit).toEqual(["spirit", 0, 1]);
+  expect(result.releases).toEqual([
+    ["sling", 7, false], ["cowrie", 7, false], ["rush", 14, true], ["shroud", 5, true],
+    ["dread", 5, true], ["circle", 7, true], ["masquerade", 24, true], ["terror", 5, true],
+  ]);
 });

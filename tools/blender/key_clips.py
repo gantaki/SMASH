@@ -109,6 +109,161 @@ SHH = {
 
 
 CLIPS = {
+    "efua": {
+        # The left hand carries the mask. Alternate the right hand's high and low releases.
+        # Index towards the front and palms down at rest. Reverse the finger turns
+        # of the imported rigs so the fan opens and the tips curl towards the palm.
+        "finger_sign": -1,
+        "settle": True,
+        "clips": {
+            "idle": {"base": "rest", "keys": [(0, "watch"), (28, "inhale"), (56, "watch")]},
+            "walk": {"base": "idle", "gait": {
+                "pose": "stride", "cycle": 24, "duty": .54, "stride": .84, "lift": .14, "drop": .082,
+                "roll": 3, "sway": .035, "yaw": 9, "bob": .027, "lean": 4, "swing": {"F": .36}, "flap": {"O": .08}}},
+            "run": {"base": "idle", "gait": {
+                "pose": "stride", "cycle": 16, "duty": .35, "stride": 1.03, "lift": .33, "drop": .114,
+                "roll": 5, "sway": .045, "yaw": 13, "bob": -.045, "lean": 14, "swing": {"F": .69}, "flap": {"O": .17}}},
+            "hit": {"base": "idle", "keys": [(0, "base"), (3, "recoil"), (8, "gather"), (15, "base")]},
+            "cowrie": {"base": "idle", "keys": [(0, "base"), (4, "pinch"), (7, "cast"), (9, "follow"), (12, "base")]},
+            "sling": {"base": "idle", "keys": [(0, "base"), (4, "scoop"), (7, "flick"), (9, "follow"), (12, "base")]},
+            "rush": {"base": "idle", "keys": [(0, "base"), (6, "open"), (11, "gather"), (14, "push"), (17, "drive"), (24, "base")]},
+            "shroud": {"base": "idle", "keys": [(0, "base"), (2, "open"), (5, "veil"), (6, "veil"), (9, "part"), (13, "unfold"), (18, "base")]},
+            "dread": {"base": "idle", "keys": [(0, "base"), (2, "gather"), (5, "burst"), (8, "open"), (14, "base")]},
+            "terror": {"base": "idle", "keys": [(0, "base"), (2, "veil"), (5, "crown"), (9, "burst"), (16, "base")]},
+            "circle": {"base": "idle", "keys": [(0, "base"), (3, "trace"), (5, "frame"), (7, "seal"), (10, "seal"), (17, "base")]},
+            "spirit": {"base": "idle", "keys": [(0, "base"), (3, "offer"), (6, "send"), (9, "beckon"), (15, "base")]},
+            "masquerade": {"base": "idle", "keys": [
+                (0, "base"), (5, "bow"), (10, "veil"), (15, "trace"), (20, "crown"),
+                (22, "crown"), (24, "burst"), (28, "open"), (36, "base")]},
+        },
+        "poses": {
+            "watch": {
+                "head": [("S", 6)], "lean": [("U", -6)],
+                "R": {"arm": {"O": .72, "U": -.85}, "forearm": {"O": .38, "F": .55, "U": .85},
+                      "hand": ({"U": 1, "O": .34}, {"F": .8, "O": -.6}), "spread": 23, "curl": 12},
+                "L": {"arm": {"O": .33, "U": -1}, "forearm": {"F": 1, "U": .43, "O": .27},
+                      "hand": ({"F": .7, "U": .72}, {"O": -1}), "spread": 12, "curl": 20},
+            },
+            "inhale": {
+                "head": [("S", 1), ("U", 6)], "lean": [("U", -9), ("S", -3)],
+                "R": {"arm": {"O": .84, "U": -.78}, "forearm": {"O": .26, "F": .44, "U": .94},
+                      "hand": ({"U": 1, "O": .12}, {"F": .67, "O": -.8}), "spread": 15, "curl": 24},
+                "L": {"arm": {"O": .38, "U": -1}, "forearm": {"F": 1, "U": .56, "O": .21},
+                      "hand": ({"F": .6, "U": .8}, {"O": -1}), "spread": 12, "curl": 20},
+            },
+            "stride": {"arm": {"O": .47, "U": -1}, "forearm": {"F": 1, "U": .12, "O": .21},
+                       "hand": ({"F": 1, "U": .48}, {"O": -1}), "spread": 12, "curl": 18},
+            "recoil": {
+                "lean": [("S", -18), ("U", 12)], "head": [("S", -12)], "drop": .07,
+                "arm": {"O": .85, "U": -.58, "F": -.45}, "forearm": {"F": .35, "O": 1, "U": -.3},
+                "hand": ({"O": 1, "U": -.44}, {"F": 1}), "spread": 28, "curl": 4,
+            },
+            "pinch": {
+                "lean": [("U", -23), ("S", -6)], "head": [("U", 20)],
+                "R": {"arm": {"O": 1, "F": -.6, "U": .12}, "forearm": {"F": .45, "U": 1, "O": -.4},
+                      "hand": ({"U": 1, "F": -.24}, {"F": 1}), "spread": 4, "curl": 40},
+            },
+            "cast": {
+                "lean": [("U", 25), ("S", 11)], "head": [("U", -19), ("S", -6)],
+                "R": {"arm": {"F": 1, "O": .12, "U": .18}, "forearm": {"F": 1, "O": -.27},
+                      "hand": ({"F": 1, "U": -.32}, {"U": -1}), "spread": 18, "curl": 2},
+            },
+            "scoop": {
+                "drop": .07, "lean": [("U", -26), ("roll", -10)], "head": [("U", 22)],
+                "R": {"arm": {"O": 1, "U": -.64, "F": -.55}, "forearm": {"O": .94, "F": .5, "U": -.4},
+                      "hand": ({"O": .65, "F": .65}, {"U": 1}), "spread": 8, "curl": 32},
+            },
+            "flick": {
+                "lean": [("U", 24), ("S", 7)], "head": [("U", -18)],
+                "R": {"arm": {"F": 1, "O": .23, "U": -.39}, "forearm": {"F": 1, "O": -.47, "U": .57},
+                      "hand": ({"F": 1, "U": .65}, {"U": 1}), "spread": 24, "curl": 0},
+            },
+            "follow": {
+                "lean": [("U", 18), ("S", 9)], "head": [("U", -12)],
+                "R": {"arm": {"F": 1, "U": -.27}, "forearm": {"F": .8, "O": -.66, "U": -.16},
+                      "hand": ({"F": .97, "U": -.3}, {"O": -.72, "F": .69}), "spread": 14, "curl": 14},
+            },
+            "gather": {
+                "drop": .085, "lean": [("S", -9)], "head": [("S", 14)],
+                "arm": {"O": .72, "U": -.72, "F": -.08}, "forearm": {"O": -.84, "F": .6, "U": .55},
+                "hand": ({"U": .67, "F": .72}, {"O": -1}), "spread": 14, "curl": 24,
+            },
+            "push": {
+                "lean": [("S", 18)], "head": [("S", -12)], "shift": {"F": .12}, "drop": .045,
+                "clav": 19, "arm": {"F": 1, "U": .06, "O": .08}, "forearm": {"F": 1, "U": .27, "O": -.27},
+                "hand": ({"U": 1, "F": .45}, {"F": 1}), "spread": 29, "curl": 0,
+            },
+            "drive": {
+                "lean": [("S", 13)], "head": [("S", -9)], "drop": .05,
+                "clav": 14, "arm": {"F": 1, "O": .32}, "forearm": {"F": 1, "U": .19, "O": -.14},
+                "hand": ({"U": .76, "F": .71}, {"F": 1}), "spread": 21, "curl": 4,
+            },
+            "veil": {
+                "lean": [("S", 12)], "head": [("S", 14)], "drop": .11, "clav": 18,
+                "arm": {"F": 1, "O": .18, "U": -.26}, "forearm": {"F": .18, "O": -.85, "U": .63},
+                "hand": ({"U": .8, "O": -.6}, {"F": -1}), "spread": 12, "curl": 10,
+                "R": {"forearm": {"F": .53, "O": -.87, "U": .23}},
+            },
+            "part": {
+                "drop": .075, "lean": [("S", 12)], "head": [("S", 3)],
+                "arm": {"O": .82, "F": .58, "U": -.48}, "forearm": {"F": .88, "O": -.31, "U": .71},
+                "hand": ({"U": .85, "F": .51}, {"O": -1}), "spread": 22, "curl": 9,
+            },
+            "unfold": {
+                "lean": [("S", 9)], "arm": {"O": .88, "F": -.38, "U": -.56}, "forearm": {"O": 1, "U": -.26},
+                "hand": ({"O": .9, "F": .44, "U": -.24}, {"F": 1}), "spread": 25, "curl": 1,
+            },
+            "open": {
+                "lean": [("S", -5)], "arm": {"O": 1, "U": -.24}, "forearm": {"O": .61, "F": .53, "U": .74},
+                "hand": ({"O": .38, "U": 1}, {"F": 1}), "spread": 26, "curl": 10,
+            },
+            "burst": {
+                "lean": [("S", -10)], "head": [("S", -7)],
+                "arm": {"O": 1, "F": -.23, "U": .13}, "forearm": {"O": 1, "F": .2, "U": .05},
+                "hand": ({"O": .87, "U": .69}, {"F": 1}), "spread": 30, "curl": 0,
+            },
+            "crown": {
+                "lean": [("S", -11)], "head": [("S", -15)],
+                "arm": {"O": .92, "U": .88, "F": .27}, "forearm": {"U": 1, "F": .51, "O": .08},
+                "hand": ({"U": 1, "O": -.29}, {"O": -1}), "spread": 28, "curl": 3,
+            },
+            "trace": {
+                "lean": [("U", -16), ("roll", 6)], "head": [("U", 10)],
+                "L": {"arm": {"O": .9, "U": -.54}, "forearm": {"F": 1, "O": -.18, "U": .08}},
+                "R": {"arm": {"O": .7, "U": .71, "F": .4}, "forearm": {"O": -.39, "U": .73, "F": .64},
+                      "hand": ({"U": .72, "F": .8}, {"O": -1}), "spread": 22, "curl": 10},
+            },
+            "frame": {
+                "arm": {"O": .68, "U": .35, "F": .8}, "forearm": {"O": -.74, "F": .63, "U": .3},
+                "hand": ({"F": .67, "O": -.7}, {"U": -1}), "spread": 15, "curl": 8,
+            },
+            "seal": {
+                "drop": .1, "lean": [("S", 21)], "head": [("S", 7)],
+                "arm": {"F": 1, "U": -.41, "O": .33}, "forearm": {"F": 1, "U": .02, "O": -.16},
+                "hand": ({"F": .81, "U": -.69}, {"U": -1}), "spread": 28, "curl": 6,
+            },
+            "offer": {
+                "lean": [("U", -17)], "head": [("U", 14)],
+                "L": {"arm": {"F": 1, "U": -.16}, "forearm": {"F": 1, "U": .48, "O": -.22},
+                      "hand": ({"F": 1, "U": .48}, {"U": .47, "O": -1}), "spread": 26, "curl": 0},
+            },
+            "send": {
+                "lean": [("U", -22)], "head": [("U", 18), ("S", -10)],
+                "L": {"arm": {"F": 1, "U": .57}, "forearm": {"F": 1, "U": 1, "O": .19},
+                      "hand": ({"U": 1, "F": .63}, {"F": .67, "O": -.74}), "spread": 25, "curl": 0},
+            },
+            "beckon": {
+                "lean": [("U", -11)], "head": [("U", 8)],
+                "L": {"arm": {"F": 1, "O": .61, "U": -.05}, "forearm": {"F": .57, "U": 1},
+                      "hand": ({"F": -.12, "U": 1}, {"O": -1}), "spread": 15, "curl": 32, "point": ("Index",)},
+            },
+            "bow": {
+                "drop": .14, "lean": [("S", 18)], "head": [("S", 13)],
+                "arm": {"O": .48, "U": -1}, "forearm": {"F": .84, "O": -.65, "U": -.44},
+                "hand": ({"F": 1, "O": -.55}, {"U": 1}), "spread": 8, "curl": 19,
+            },
+        },
+    },
     "borza": {
         # Senba's clips came over with her walk, run and hit (retarget_clips.py --plant from her build); her ability
         # clips go. The idle and the flinch are keyed again on her own stance. The crossbow rides its own bone in her
@@ -2385,7 +2540,7 @@ FINGERS = ("Index", "Middle", "Ring", "Pinky")
 
 
 def fingers(side, spread, curl, point=()):
-    pn = palm(side)
+    pn = palm(side) * cfg.get("finger_sign", 1)
     for k, f in enumerate(FINGERS):
         # Index out one way, pinky the other: across the palm, from the middle of the hand.
         fan = (k - 1.5) / 1.5 * spread
