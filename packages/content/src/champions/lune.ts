@@ -45,7 +45,7 @@ export const lune: Champion = {
       visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.12 },
       cratePush: 1,
       color: LILAC,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+      sfx: { cast: "moon_draw", fire: "shard_1" },
       // Needles of light, dust left hanging; a spark orbits the target for each stack of light (render/vfx/lune).
       vfx: { code: "lune_moonshard" },
     },
@@ -71,7 +71,7 @@ export const lune: Champion = {
         // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 13 m.
         cratePush: 14,
         color: LILAC,
-        sfx: { cast: "windup_fire", fire: "nova", hit: "hook_throw" },
+        sfx: { cast: "moon_draw", fire: "moon_ebb", hit: "moon_push" },
         // The crest of a moon wave over its curved wake. Undertow breaks in three sprays (render/vfx/lune).
         vfx: { code: "lune_ebb" },
       },
@@ -91,6 +91,7 @@ export const lune: Champion = {
     mobility: {
       kind: "hover",
       id: "lune.flight",
+      sfx: { fire: "flight" },
       vfx: { code: "lune_flight" },
       name: "Flight",
       description: "[hover] for {2 s} at {125%} speed: passes over crates and wooden barriers, and can't be knocked back or pulled. Tall walls still block. She can cast; C lands at once.",
@@ -105,7 +106,7 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.repulse",
       name: "Repulse",
-      description: "After {0.35 s}, moonlight bursts at a point up to {7 m} away, under her own feet too: enemies within {3 m} take {4 damage} and *Knockback* {2.5 m} out from its middle.",
+      description: "Cast for {0.1 s}. After {0.35 s}, a flash up to {7 m} away (even at her feet) deals {4 damage} within {3 m} and applies *Knockback* {2.5 m} outward.",
       icon: "surge",
       cooldown: 9,
       // The tide going out, where she puts it (Battlerite's Lucie throws her Clarity Potion): she decides which way the
@@ -122,7 +123,7 @@ export const lune: Champion = {
       onHit: { damage: 4, knockback: { distance: 2.5, duration: 0.3 } },
       cratePush: 10,
       color: "#8f73ff",
-      sfx: { fire: "nova" },
+      sfx: { fire: "moon_mark", hit: "moon_push" },
       // A wall of tide rushing out from where it bursts (render/vfx/lune).
       vfx: { code: "lune_repulse" },
     },
@@ -130,7 +131,7 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.moonring",
       name: "Moonring",
-      description: "After {0.5 s}, moonlight covers the floor within {3 m} of a point up to {8 m} away, for {3 s}. Enemies in it take {4 damage} and a stack of [light] every {0.5 s} (up to {5}, for {2 s}).",
+      description: "Cast for {0.3 s}. After {0.5 s}, a circle (radius {3 m}, range {8 m}) lights up for {3 s}. Every {0.5 s}, enemies take {4 damage} and gain [light] (up to {5} stacks, {2 s}).",
       // A place that makes the enemy light (the owner's call: it slowed, now every tick leaves a stack of light, so the
       // shove that follows carries further; no wall to throw them into). Not control on its own: the one E that is a
       // setup for her shoves (content.test.ts). An area, not a shot: the circle is drawn for its delay, the pool lies
@@ -148,7 +149,7 @@ export const lune: Champion = {
       // The same light as her shards' (one pool of stacks): a stack a tick, five in two seconds of standing in it.
       leaveZone: { radius: 3, duration: 3, tickInterval: 0.5, onTick: { damage: 4, light: { maxStacks: 5, duration: 2 } }, color: LILAC },
       color: LILAC,
-      sfx: { cast: "windup_fire", fire: "aoe_mark" },
+      sfx: { cast: "moon_draw", fire: "moon_mark", hit: "moon_well" },
       // A small moon in her hand; a pool of moonlight on the floor for as long as it lasts (render/vfx/lune).
       vfx: { code: "lune_moonring" },
     },
@@ -161,13 +162,13 @@ export const lune: Champion = {
       cooldown: 12,
       energyCost: 25,
       color: LILAC,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "moon_mark" },
     },
     ultimate: {
       kind: "groundAoe",
       id: "lune.collapse",
       name: "Collapse",
-      description: "At a point up to {11 m} away, drags enemies within {4 m} to its middle for {0.9 s}, faster than they can walk, then goes off: {30 damage} and *Knockback* {3 m} outward.",
+      description: "Cast for {0.3 s}. Pulls enemies within {4 m} to a point up to {11 m} away for {0.9 s}, faster than walking speed. Then deals {30 damage} and *Knockback* {3 m} outward.",
       icon: "maelstrom",
       cooldown: 0,
       energyCost: 100,
@@ -184,7 +185,7 @@ export const lune: Champion = {
       onHit: { damage: 30, knockback: { distance: 3, duration: 0.25 } },
       cratePush: 10,
       color: "#8f73ff",
-      sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "meteor_impact" },
+      sfx: { cast: "ult_cast", fire: "moon_well", hit: "moon_collapse" },
       // A spiral, a wall of tide closing in, a column of light; thrown out on the collapse (render/vfx/lune).
       vfx: { code: "lune_collapse" },
     },

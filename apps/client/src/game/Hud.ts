@@ -5,7 +5,7 @@
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
-import { abilityBlocker, centerIncome, chargesLeft, championOfTeam, hasStatus, kitAbility, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, hasStatus, kitAbility, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -36,7 +36,7 @@ const LOW_HEALTH = 0.25;
 const BURST_SPARKS = 22;
 const BURST_MS = 900;
 /** The slot's card: how far over the slot it stands, and how close to the screen's edge it may come (px). */
-const TIP_GAP = 14;
+const TIP_GAP = 30; // Clear the cost plates above the tallest slot.
 const TIP_EDGE = 12;
 /**
  * The round card comes in under the round's title once this much game time of the closing delay has run: the death
@@ -69,7 +69,7 @@ interface Frame {
   energy: BlockBar | null;
   num: HTMLElement;
   shown: string;
-  /** A team-mate's status tag under its portrait (team fights; the viewer's own is over its champion). */
+  /** An ally's status, or hard control on the viewer's own portrait. */
   tag: HTMLElement | null;
   tagShown: string;
   /** The match score so far beside the frame, shown while Tab is held: score, damage, protection, control. */
@@ -89,6 +89,7 @@ export class Hud {
   private wasFull = false;
   /** The card over a slot the pointer rests on, and the sheet of the whole kit shown while Tab is held. */
   private readonly tip: HTMLElement;
+  private readonly cancelHelp: HTMLElement;
   private readonly sheet: HTMLElement;
   private tipSlot: AbilitySlot | null = null;
   /** A team fight (more than one champion a side): the round card names the MVP; in a duel, how close it was. */
@@ -131,7 +132,7 @@ export class Hud {
       const face = tile ? `<img src="${tile}" alt="" draggable="false">` : `<svg viewBox="0 0 48 48" aria-hidden="true">${CHAMPION_EMBLEMS[u.champion] ?? ""}</svg>`;
       const name = esc(c.name) + (u.controller === "bot" ? ` · ${t("bot")}` : "");
       return `<div class="frame${u.id === me.id ? " you" : ""}" data-unit="${u.id}">
-        <b>${name}</b><div class="face">${face}</div>${teams && ally && u.id !== me.id ? `<em class="st" hidden></em>` : ""}
+        <b>${name}</b><div class="face">${face}</div>${ally && (teams || u.id === me.id) ? `<em class="st" hidden></em>` : ""}
         <div class="fhp"><div class="blks"></div><span></span></div>${ally ? `<div class="fen"><div class="blks"></div></div>` : ""}${statsHtml}</div>`;
     };
     const team = (mine: boolean): string =>
@@ -152,11 +153,10 @@ export class Hud {
         const a = champ.abilities[s]!;
         const icon = iconOf(s);
         const tier = s === "ultimate" ? " ult" : s === "companion" ? " pet" : "";
-        // A slot with an EX version carries its mark, shown only while the EX modifier is held (.ex-armed, .ex-short);
-        // it is gold when the EX can be paid for.
+        // The small gold EX mark is visible when available. Shift also reveals unavailable EXs.
         const ex = a.ex ? `<b class="exm">EX</b>` : "";
         // What it does is the card over the slot (abilityTipHtml); a screen reader gets the same in words.
-        const exLabel = a.ex ? `. ${EX_KEY_LABEL} + ${keyLabel(s)}: ${a.ex.name}: ${richToPlain(abilityDescription(a.ex))}` : "";
+        const exLabel = a.ex ? `. F / ${EX_KEY_LABEL} + ${keyLabel(s)}: ${a.ex.name}: ${richToPlain(abilityDescription(a.ex))}` : "";
         // What the button costs is drawn over it as plates of the energy bar (one for a command or an EX, four for the ultimate).
         const cost = a.energyCost || a.ex?.energyCost ? `<span class="cost" hidden></span>` : "";
         // A drum shows its rounds in the slot, as over the champion's head.
@@ -176,9 +176,6 @@ export class Hud {
           ${icon}<i class="cdv"></i><i class="agn"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${keyLabel(s)}</kbd></div>`;
       })
       .join("");
-    const hint = online
-      ? `${esc(t("{{ex}} + key EX · Tab kit and score · C cancel wind-up · Esc or P menu · M sound · Enter chat", { ex: EX_KEY_LABEL }))} · <span class="net-ping"></span>`
-      : esc(t("{{ex}} + key EX · Tab kit and score · C cancel wind-up · Esc or P pause · M sound · Enter chat", { ex: EX_KEY_LABEL }));
     root.innerHTML = `
       <div class="hurt"></div>
       <div class="top">
@@ -196,12 +193,13 @@ export class Hud {
       <div class="round-end"><div class="re-title"></div><div class="re-card" hidden></div></div>
       <div class="dock">
         <div class="slots">${slotHtml}</div>
-        <div class="hint">${hint}</div>
+        <div class="hint"><span class="cancel-help" hidden>${esc(t("C cancel wind-up"))}</span>${online ? ' <span class="net-ping"></span>' : ""}</div>
       </div>
       <div class="tip" hidden></div>
-      <div class="kit-sheet" hidden><h4><span>${esc(champ.name)}</span><span>${esc(t("{{ex}}: EX versions", { ex: EX_KEY_LABEL }))}</span></h4>${kit.map((s) => kitRowHtml(champ.abilities[s]!, keyLabel(s), iconOf(s), worksWithNames(champ, s))).join("")}</div>`;
+      <div class="kit-sheet" hidden><h4><span>${esc(champ.name)}</span><span>${esc(t("HP / heal cap"))}</span><span>${esc(t("{{ex}}: EX versions", { ex: EX_KEY_LABEL }))}</span></h4>${kit.map((s) => kitRowHtml(champ.abilities[s]!, keyLabel(s), iconOf(s), worksWithNames(champ, s))).join("")}</div>`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     this.tip = this.q(".tip");
+    this.cancelHelp = this.q(".cancel-help");
     this.sheet = this.q(".kit-sheet");
     for (const el of root.querySelectorAll<HTMLElement>(".frame")) {
       const en = el.querySelector<HTMLElement>(".fen .blks");
@@ -275,9 +273,11 @@ export class Hud {
     const r = slot.getBoundingClientRect();
     const w = tip.offsetWidth;
     const mid = r.left + r.width / 2;
-    const left = Math.max(TIP_EDGE, Math.min(innerWidth - TIP_EDGE - w, mid - w / 2));
+    const panel = this.training ? document.querySelector(".training") : null;
+    const edge = panel?.getBoundingClientRect().left ?? innerWidth;
+    const left = Math.max(TIP_EDGE, Math.min(edge - TIP_EDGE - w, mid - w / 2));
     tip.style.left = `${left}px`;
-    tip.style.bottom = `${innerHeight - r.top + TIP_GAP}px`;
+    tip.style.bottom = `${innerHeight - this.q(".slots").getBoundingClientRect().top + TIP_GAP}px`;
     tip.style.setProperty("--ax", `${mid - left}px`);
   }
 
@@ -336,6 +336,10 @@ export class Hud {
   update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false): void {
     const champ = getChampion(me.champion);
     this.sheet.classList.toggle("ex-on", exHeld);
+    // Avoid flashing help on every basic attack. Only label deliberate, cancellable wind-ups.
+    const casting = !!me.cast && me.cast.slot !== "primary" && (me.cast.total >= 0.45 || !!me.cast.charge)
+      && !me.dead && me.cancelLock <= 0 && this.sheet.hidden;
+    if (this.cancelHelp.hidden === casting) this.cancelHelp.hidden = !casting;
     // The floor shows what the hovered button covers: the one a press would start (its EX version while the modifier
     // is held, a full mouth's spit).
     const pressed = this.hovered ? kitAbility(me, this.hovered, exHeld) : undefined;
@@ -352,7 +356,7 @@ export class Hud {
       if (u?.kind !== "champion") continue;
       // The dead keep the cap their last blow left (0 + the margin): nothing of it can be healed.
       f.health.update(u.hp, statusStrength(u, "shield"), u.maxHp, healthBlocks(u.maxHp), u.dead ? 0 : u.healCap);
-      const shown = u.dead ? "" : String(Math.ceil(u.hp));
+      const shown = u.dead ? "" : this.sheet.hidden ? String(Math.ceil(u.hp)) : `${Math.ceil(u.hp)} / ${Math.ceil(u.healCap)}`;
       if (shown !== f.shown) {
         f.num.textContent = shown;
         f.shown = shown;
@@ -360,7 +364,8 @@ export class Hud {
       f.el.classList.toggle("dead", u.dead);
       if (!this.sheet.hidden) this.frameStats(state, f);
       if (f.tag) {
-        const tag = u.dead ? null : unitTag(u);
+        const tag = u.dead ? null : unitTag(u, u.id === me.id);
+        if (tag && u.id === me.id) f.tag.style.setProperty("--left", tag.left.toFixed(2));
         const key = tag ? `${tag.text}|${tag.color}` : "";
         if (key !== f.tagShown) {
           f.tag.hidden = !tag;
@@ -417,24 +422,27 @@ export class Hud {
       // A button with a charge left is ready, however long the next one has to come back (AbilityCommon.uses).
       const charges = chargesLeft(me, slot);
       const own = slotCooldown(me, slot);
-      const exShown = exHeld && exTimer > own;
+      const ringed = again?.slot === slot && again.open;
+      const shown = !ringed && exHeld && a.ex ? a.ex : a;
+      const price = ringed ? 0 : (shown.energyCost ?? 0);
+      const exShown = !ringed && exHeld && exTimer > own;
       const cd = exShown ? exTimer : own;
       const cdFull = exShown ? a.ex!.exCooldown! : a.cooldown;
-      const paid = !a.energyCost || me.energy >= a.energyCost;
+      const paid = me.energy >= price;
       if (a.kind === "companionCommand" && pet?.kind === "companion" && pet.respawn > 0) {
         // The companion was killed: the slot counts down until it can be summoned again.
         p = pet.respawn / rules.companion.respawn;
         text = String(Math.ceil(pet.respawn));
-      } else if (cd > 0 && !(again?.slot === slot && again.open)) {
+      } else if (cd > 0 && !ringed) {
         // (A button whose second press is open, secondPressOf, shows as ready while it is: the cooldown is behind it.)
         p = cd / (cdFull * state.tuning.cooldown || 1);
         if (cdFull >= 1) text = cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd));
       } else {
         // Off cooldown: an ability that costs energy fills up as the energy comes in.
-        p = a.energyCost ? 1 - me.energy / a.energyCost : 0;
+        p = price ? 1 - me.energy / price : 0;
       }
       view.el.style.setProperty("--p", Math.max(0, Math.min(1, p)).toFixed(3));
-      const ringed = again?.slot === slot && again.open;
+      view.el.classList.toggle("queued", me.buffer.some((b) => b.slot === slot));
       view.el.classList.toggle("again", ringed);
       view.el.classList.toggle("closing", ringed && again.left < AGAIN_CLOSING);
       if (ringed) view.el.style.setProperty("--again", (again.window > 0 ? Math.min(1, again.left / again.window) : 0).toFixed(3));
@@ -448,12 +456,11 @@ export class Hud {
       // so a press that does nothing is explained before it is made.
       // A buff paid for with the drum cannot start on an empty one: struck through like the basic attack beside it.
       const dry = a.kind === "buff" && !!a.spendsMagazine && me.ammo <= 0;
-      const blocker = me.dead ? null : (abilityBlocker(me, slot, a) ?? (dry ? "reload" : null));
+      const blocker = me.dead ? null : (abilityBlocker(me, slot, shown) ?? (dry ? "reload" : null));
       // A full mouth forbids what would fill it again (and everything, full of a Big Gulp, but the button that lets
       // them out): struck through in the ability's own colour, as no status is behind it.
-      const shown = exHeld && a.ex ? a.ex : a;
       const emptyPull = shown.kind === "groundAoe" && !!shown.unravel && !shown.unravel.extras && !me.sewing?.pins.length;
-      const stuffed = !me.dead && !blocker && (emptyPull || (mouthBlocks(me, a) && !(me.mouth?.content.kind === "gulp" && me.mouth.content.slot === slot)));
+      const stuffed = !me.dead && !blocker && (emptyPull || (mouthBlocks(me, shown) && !(me.mouth?.content.kind === "gulp" && me.mouth.content.slot === slot)));
       view.el.classList.toggle("blocked", !!blocker || stuffed);
       if (stuffed) {
         view.el.style.setProperty("--bar", a.color);
@@ -470,7 +477,6 @@ export class Hud {
       // One plate for each part of the energy bar it takes, filling as the energy comes in; the ultimate's four are
       // the whole bar, so they are also where the player reads their energy among the buttons.
       if (view.cost && view.costEl) {
-        const price = (exHeld && a.ex ? a.ex.energyCost : a.energyCost) ?? 0;
         if (price !== view.price) {
           view.costEl.hidden = price <= 0;
           view.costEl.style.setProperty("--n", String(Math.max(1, Math.round(price / rules.energy.commandCost))));
@@ -481,7 +487,14 @@ export class Hud {
           view.costEl.classList.toggle("paid", me.energy >= price);
         }
       }
-      const exReady = !!a.ex && own <= 0 && exTimer <= 0 && me.energy >= (a.ex.energyCost ?? 0);
+      // A fresh R must respect reserved energy, companion recovery and the special split rules.
+      // A free redirect or recall already has its own shrinking ring.
+      if (slot === "companion") {
+        const available = !ringed && own <= 0 && me.inside < 0 && !me.hide && !blocker && !stuffed && canCommand(state, me, price);
+        view.el.classList.toggle("command-ready", available);
+      }
+      const exReady = !!a.ex && !ringed && !me.hide && isReady(me, slot, true) && !abilityBlocked(me, slot, a.ex)
+        && !(a.ex.kind === "projectile" && a.ex.magazine && me.ammo <= 0) && canAct({ state }, me, slot);
       view.el.classList.toggle("ex-ready", exReady);
       view.el.classList.toggle("ex-armed", exReady && exHeld);
       view.el.classList.toggle("ex-short", !!a.ex && exHeld && !exReady);
@@ -625,6 +638,7 @@ export class Hud {
 
   dispose(): void {
     window.removeEventListener("blur", this.endHover);
+    this.root.classList.remove("kit-open", "spar");
     this.root.replaceChildren();
   }
 }

@@ -40,25 +40,25 @@ export type SimEvent =
   | { t: "roundEnd"; winner: 0 | 1 | -1; score: [number, number] }
   | { t: "matchEnd"; winner: 0 | 1; score: [number, number] }
   | { t: "castStart"; unit: number; slot: AbilitySlot; abilityId: string }
-  /**
-   * A press that could not start and is dropped (there is no input buffer: a press on cooldown is not kept for
-   * later). `time`: seconds until the button is ready, where that is a cooldown or a recovering companion, else 0.
-   */
+  /** A rejected press. A queued input expiring while busy is silent. */
   | { t: "pressDenied"; unit: number; slot: AbilitySlot; ex: boolean; reason: Exclude<DenyReason, "busy">; time: number }
-  /** reason "cancelled": the player aborted it; "interrupted": stun, knockback, pull or death. */
-  | { t: "castCancel"; unit: number; slot: AbilitySlot; abilityId: string; reason: "cancelled" | "interrupted" }
-  | { t: "abilityFire"; unit: number; slot: AbilitySlot; abilityId: string; x: number; z: number; aimX: number; aimZ: number; empowered: boolean }
+  /** Manual cancel, hostile interruption or death, or a higher-priority replacement (quiet handoff). */
+  | { t: "castCancel"; unit: number; slot: AbilitySlot; abilityId: string; reason: "cancelled" | "interrupted" | "replaced"; by?: number }
+  | { t: "abilityFire"; unit: number; slot: AbilitySlot; abilityId: string; x: number; z: number; aimX: number; aimZ: number; empowered: boolean; fullDraw?: boolean; ammoBefore?: number }
+  /** A real refill, including the quiet top-up after an idle pause. */
+  | { t: "magazineFull"; unit: number; idle: boolean }
   /** A later shot of a volley (ProjectileAbility.burst); the first one is the abilityFire. */
-  | { t: "burstShot"; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
-  | { t: "discPhase"; phase: "lock" | "return" | "catch"; abilityId: string; x: number; z: number }
+  | { t: "burstShot"; shot?: number; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
+  | { t: "discPhase"; salvo?: number; phase: "lock" | "return" | "catch"; owner?: number; abilityId: string; x: number; z: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   /** A shot was caught in orbit round its owner's companion's well (the `well` command's orbit). */
   | { t: "projectileOrbit"; id: number; unit: number }
-  | { t: "projectileEnd"; id: number; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; abilityId: string | null; team: 0 | 1 }
+  /** A quill fan can land across several ticks. Only confirmed contacts carry the salvo and target. */
+  | { t: "projectileEnd"; id: number; well?: number; quillHit?: { salvo: number; target: number }; obstacle?: ObstacleKind; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; owner?: number; abilityId: string | null; team: 0 | 1 }
   /** A piercing projectile went through something at (x, z) (a unit, a crate, a wood barrier) and flies on. */
-  | { t: "projectilePierce"; id: number; x: number; z: number; abilityId: string | null; team: 0 | 1 }
+  | { t: "projectilePierce"; id: number; obstacle?: ObstacleKind; x: number; z: number; owner?: number; abilityId: string | null; team: 0 | 1 }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
-  | { t: "groundBurst"; id: number; x: number; z: number; radius: number; abilityId: string; falling: boolean }
+  | { t: "groundBurst"; owner?: number; id: number; x: number; z: number; radius: number; abilityId: string; falling: boolean }
   | { t: "zoneSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
   | {
       t: "damage";
@@ -102,14 +102,16 @@ export type SimEvent =
   /** A counter stance (a counter, a fake-out) was broken through by a directed shove: it turned nothing. */
   | { t: "counterBroken"; unit: number; attacker: number }
   /** Quills stuck in the unit (OnHit.barbs): `stacks` of them now. */
-  | { t: "barbs"; unit: number; source: number; stacks: number }
+  | { t: "barbs"; refresh?: boolean; unit: number; source: number; stacks: number }
+  /** Presentation follows the actual pins, including delayed returns and manual seam closure. */
+  | { t: "stitch"; unit: number; phase: "pin" | "out" | "back" | "second" | "close" | "pull"; x: number; z: number; target?: number }
   /** A veiled champion is seen again (it started an ability or took a direct hit). */
   | { t: "unveil"; unit: number }
   /**
    * A body slammed into something hard (BODY_IMPACT "slam"): rules.slam. (x, z): the point of contact; `into`: what it
    * was thrown into; `stacks`: quills of the thrower's (status `quills`) the slam drove in, 0 when there were none.
    */
-  | { t: "slam"; unit: number; into: SolidId; x: number; z: number; stacks: number }
+  | { t: "slam"; unit: number; by?: number; into: SolidId; x: number; z: number; stacks: number }
   /**
    * A body shoved into something soft (BODY_IMPACT "bump"): rules.bump, no stun of its own. (x, z): the point of
    * contact; `into`: what it was thrown into; `stacks`: quills of the thrower's the bump drove in, as a slam does (0 when
@@ -125,7 +127,7 @@ export type SimEvent =
   /** `empowered`: the charged blow (SmashAbility.empoweredOnHit), drawn heavier. */
   | { t: "smash"; unit: number; x: number; z: number; radius: number; abilityId: string; empowered: boolean }
   | { t: "channelTick"; unit: number; x: number; z: number; radius: number; abilityId: string }
-  | { t: "channelEnd"; unit: number }
+  | { t: "channelEnd"; unit: number; by?: number }
   | { t: "death"; unit: number }
   | { t: "respawn"; unit: number }
   | { t: "companionDeath"; unit: number; killer: number }
@@ -197,6 +199,8 @@ export type SimEvent =
   | { t: "companionWhistle"; unit: number; x: number; z: number }
   /** A run of hits on one enemy reached its count (ProjectileAbility.streak): its statuses went on `target`. */
   | { t: "streak"; unit: number; target: number; x: number; z: number }
+  /** A bleed tick accelerated by walking landed. */
+  | { t: "bleedStep"; unit: number }
   /** A trap was set (TrapAbility): in plain sight until it arms. */
   | { t: "trapSet"; id: number; owner: number; x: number; z: number; radius: number; abilityId: string }
   /** A trap is gone: `sprung` on someone (an onHit follows), or worn out, or replaced by a newer one. */
@@ -204,7 +208,7 @@ export type SimEvent =
   /** A fault line's shock (FaultLineAbility): from (x0, z0) to (x1, z1). */
   | { t: "faultLine"; unit: number; x0: number; z0: number; x1: number; z1: number; abilityId: string }
   /** A hit left moonlight on a unit (OnHit.light): `stacks` of `source`'s now on it. */
-  | { t: "lighten"; unit: number; source: number; stacks: number }
+  | { t: "lighten"; refresh?: boolean; unit: number; source: number; stacks: number }
   /** A scurry carried on through its caster's companion's well (ScurryAbility.companionCarry). */
   | { t: "companionCarry"; unit: number; x: number; z: number }
   /** An enemy shot turned away by a nova's deflect (NovaAbility.deflect). */
@@ -261,7 +265,7 @@ export type SimEvent =
   | { t: "orbHit"; target: number; x: number; z: number }
   /** A shard is out again. */
   | { t: "shardSpawn"; id: number; kind: ShardKind; x: number; z: number }
-  /** A champion walked over a shard and took it: `amount` health or energy (what it gives, not what was missing). */
+  /** The health or energy that fit. A gold shard can finish a nearly full bar. */
   | { t: "shardTake"; id: number; kind: ShardKind; unit: number; amount: number; x: number; z: number }
   /** Sudden death's void came to a shard: it is gone, untaken (objectives.ts). */
   | { t: "shardVoid"; id: number; kind: ShardKind; x: number; z: number }
@@ -321,6 +325,8 @@ export type SimEvent =
   | { t: "fizzle"; unit: number; slot: AbilitySlot; abilityId: string }
   /** A doom on `unit` was fed by the champion that put it on (OnHit.feedsDoom): fed `fed` times, it will deal `amount`. */
   | { t: "doomFed"; unit: number; source: number; fed: number; amount: number }
+  /** The candle entered its last 0.6 s. Presentation only. */
+  | { t: "doomWarning"; unit: number; source: number }
   /**
    * A doom went off on `unit` at (x, z): its time ran out, or it was `snuffed` early (OnHit.snuffsDoom), having been fed
    * `fed` times (OnHit.feedsDoom: what the view throws back to her grows with it). `outlived`: its bearer was
@@ -362,7 +368,7 @@ export type SimEvent =
   /** A gravity well closed and gave back the shots it had swallowed (GravityWellAbility.returns): `count` of them. */
   | { t: "wellReturn"; id: number; unit: number; x: number; z: number; count: number }
   /** A gravity well that is a gate (GravityWellAbility.throughGate) let a shot it swallowed out at (x, z), its owner's gate. */
-  | { t: "wellPass"; id: number; unit: number; x: number; z: number }
+  | { t: "wellPass"; dx: number; dz: number; id: number; unit: number; x: number; z: number }
   /** A crease was drawn (FoldOverAbility): through (x, z), along (ux, uz), its far side toward (nx, nz). */
   | { t: "foldSpawn"; id: number; unit: number; x: number; z: number; ux: number; uz: number; nx: number; nz: number; halfLength: number; depth: number; abilityId: string }
   /** The floor beyond a crease folded over. */

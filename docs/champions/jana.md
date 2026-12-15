@@ -69,7 +69,7 @@ seconds her Double is down.
 - Does the Hall lose too many places on a cluttered arena (pushing a copy out beside the crate would be kinder)?
 - Is 1.2 s of `lure` toward a Double she can stand behind a wall too strong with Pincer waiting?
 - What still gives a double away: online, the host sends the truth to the guest (a modified client reads it); a double
-  does not push or get pushed by bodies, and stands still (no strafe, dodge or walk); sound comes from where she stands;
+  does not push or get pushed by bodies, and stands still (no strafe, dodge or walk); a lone cast can still be localized by sound,
   damage numbers and heals appear over the real one only; a surface under only one of the two steps (a conveyor)
   carries that one differently; the round's end lifts the fog.
 - The palette (white and blue-black) and the `lure` tag's colour are placeholders, not approved
@@ -79,7 +79,7 @@ seconds her Double is down.
 
 A harlequin in a cape of magpie feathers with a hand mirror. Animated model `assets/characters/feint.glb`
 ([ADR 0040](../adr/0040-tripo-bodies-hand-keyed-clips.md)), made in Tripo from four drawn views in `art-source/characters/feint/`; her
-doubles play every clip she plays, wind-up included, for the other team. Portrait, tile and drawn ability icons. Code
+doubles share her public gestures and wind-ups for the other team. Portrait, tile and drawn ability icons. Code
 effects in `apps/client/src/game/render/vfx/feint/`: violet light, feathers and panes of mirror light; a double's shot
 and wind-up are drawn exactly as hers. Small feathers whirl in to her hand in a vortex through Pincer's wind-up, swaying and turning over; through Lure's, pink hearts drift in round a pink halo; the diamond of a
 hit or a pop stands upright in front of whoever is there, never on the floor under them. Over them, BoneGyre enhancers (a hybrid, `docs/VFX_GUIDE.md` §10), each where
@@ -87,4 +87,7 @@ the code effect is and to whoever sees it: a quill cut, a thin ring, speed lines
 hit; Pincer's crossed cuts and shove front, and its crescent on the floor where it leaves the hand (hers and every
 double's); Lure's hook and lines pulling back toward her; a slit of mirror light at both ends of a Switch and at every
 figure of her hall; the Double's pane splitting in two at her and at it; glass cracking over every pop; the hall's
-ring landing on its 5 m circle (`assets/vfx/feint_hits_fx/`, `feint_skills_fx/`). Shared sounds, no voice of her own.
+ring landing on its 5 m circle (`assets/vfx/feint_hits_fx/`, `feint_skills_fx/`). Her feather flick, mirror split, pop and fade have separate effects. Opponents
+hear a repeated volley at the centre of the visible shooters. Still images do not contribute.
+Switch, Fake Out and Double Bluff hide their cast bars, model gestures and cancellation feedback
+from enemies. The shared counter sounds remain on Fake Out. She has no voice pack.

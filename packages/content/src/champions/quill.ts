@@ -7,17 +7,17 @@ const BONE = "#f4f0dc";
 
 /**
  * The quills he leaves stuck in an enemy: every hit of his adds one (a whole spray counts once), up to five, and the
- * next time he throws them into something solid (a slam, or a bump into wood) they are all driven in. Five stacks: +15
+ * next time he throws them into something solid (a slam, or a bump into wood) they are all driven in. Five stacks: +10
  * damage, +0.3 s of stun (on a bump, the only stun).
  */
-const BARBS: BarbsSpec = { maxStacks: 5, duration: 4, slamDamage: 3, slamStun: 0.06 };
+const BARBS: BarbsSpec = { maxStacks: 5, duration: 4, slamDamage: 2, slamStun: 0.06 };
 
 /** One short quill: what the Quill Spray fans out, and what a hit in the back is answered with. */
 const SHORT_QUILL: ProjectileSpec = {
   speed: 32,
   range: 7,
   radius: 0.18,
-  onHit: { damage: 4, barbs: 1 },
+  onHit: { damage: 3, barbs: 1 },
   visual: { core: BONE, glow: VENOM, size: 0.065, shape: "quill", length: 0.75 },
   cratePush: 0.5,
 };
@@ -31,7 +31,7 @@ const LONG_QUILL: ProjectileSpec = {
   speed: 40,
   range: 11,
   radius: 0.3,
-  onHit: { damage: 20, pin: { reach: 2.5, duration: 0.15, stun: 0.8 }, barbs: 1 },
+  onHit: { damage: 20, pin: { reach: 2.5, duration: 0.15, stun: 0.9 }, barbs: 1 },
   visual: { core: BONE, glow: VENOM, size: 0.11, heavy: true, shape: "quill", length: 1.5 },
   cratePush: 8,
 };
@@ -73,7 +73,7 @@ export const quill: Champion = {
       kind: "projectile",
       id: "quill.quillSpray",
       name: "Quill Spray",
-      description: "A fan of {5} short quills ({7 m}): {4 damage} each. Up close all five hit, further off three. Each hit sticks a [quills] in.",
+      description: "A fan of {5} short quills ({7 m}): {3 damage} each. Up close all five hit, further off three. The fan adds one [quills] stack per target hit.",
       icon: "spray",
       cooldown: 0.45,
       castTime: 0.3,
@@ -81,14 +81,14 @@ export const quill: Champion = {
       ...SHORT_QUILL,
       fan: SPRAY,
       color: VENOM,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "blade_hit" },
+      sfx: { cast: "spine_draw", fire: "spine_fan" },
       vfx: { code: "quill_spray" },
     },
     secondary: {
       kind: "projectile",
       id: "quill.longQuill",
       name: "Long Quill",
-      description: "A long quill ({11 m}): {20 damage}. With a wall or the *Hoglet* up to {2.5 m} behind the target, it is nailed to it: a *Wall slam*, [stun] {0.8 s}, every stuck [quills] driven in.",
+      description: "A long quill ({11 m}): {20 damage}. With a wall or the *Hoglet* up to {2.5 m} behind the target, it is nailed to it: a *Wall slam*, [stun] {0.9 s}, every stuck [quills] driven in.",
       icon: "needle",
       // The heavy hit (ADR 0062): 20 (was 14), wind-up 0.7 s (was 0.6), 5 s (was 5.5), and a nail in place of a shove.
       cooldown: 5,
@@ -96,7 +96,7 @@ export const quill: Champion = {
       castMoveMultiplier: 0.2,
       ...LONG_QUILL,
       color: VENOM,
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
+      sfx: { cast: "spine_draw", fire: "spine_long", hit: "spine_hit" },
       vfx: { code: "quill_long" },
     },
     mobility: {
@@ -116,7 +116,7 @@ export const quill: Champion = {
       cratePush: 9,
       launchCompanion: true,
       color: VENOM,
-      sfx: { hit: "shield_bash" },
+      sfx: { hit: "spine_hit" },
       vfx: { code: "quill_tumble" },
     },
     q: withEx<BristleAbility>(
@@ -136,13 +136,13 @@ export const quill: Champion = {
         turnRateDeg: 100,
         retaliate: { interval: 0.3, fan: SPRAY, projectile: SHORT_QUILL },
         color: BONE,
-        sfx: { cast: "windup_swing", hit: "counter_trigger" },
+        sfx: { cast: "spine_draw", hit: "spine_fan" },
         vfx: { code: "quill_bristle" },
       },
       {
         id: "quill.bristle.ex",
         name: "Barbed Bristle",
-        description: "As *Bristle*, but hits from behind deal {90%} less and are answered with a *Long Quill*: {14 damage}, once every {0.6 s}; with a wall up to {2.5 m} behind, nailed to it: [stun] {0.8 s}.",
+        description: "As *Bristle*, but hits from behind deal {90%} less and are answered with a *Long Quill*: {14 damage}, once every {0.6 s}; with a wall up to {2.5 m} behind, nailed to it: [stun] {0.9 s}.",
         // Nearly shut (the owner's call): 90%, not all of it, so a reduction stays a reduction and focus still tells.
         reduction: 0.9,
         // An answer that reaches whoever shot him: the spray's seven meters were never enough against a ranged champion.
@@ -154,7 +154,7 @@ export const quill: Champion = {
       kind: "groundAoe",
       id: "quill.quillRain",
       name: "Quill Rain",
-      description: "Fires a sheaf of quills into the air; {0.9 s} later they fall within {2.5 m} of a point up to {10 m} away: {14 damage}, [root] for {1 s} and a [quills].",
+      description: "Cast for {0.35 s}. Quills launch and {0.9 s} later they fall within {2.5 m} of a point up to {10 m} away: {14 damage}, [root] for {1 s} and a [quills].",
       icon: "quillrain",
       // At 9 s, Krom and Grakk won 83–85% against him in a bot batch on both arenas.
       cooldown: 8,
@@ -168,7 +168,7 @@ export const quill: Champion = {
       // Not animated in flight: they leave his back upward, and new ones come down on the circle (the owner's direction).
       falling: "quills",
       color: VENOM,
-      sfx: { cast: "windup_swing", fire: "hook_throw", hit: "blade_hit" },
+      sfx: { cast: "spine_draw", fire: "spine_long", hit: "spine_rain" },
       vfx: { code: "quill_rain" },
     },
     companion: {
@@ -180,7 +180,7 @@ export const quill: Champion = {
       cooldown: 13,
       energyCost: 25,
       color: "#c9b48a",
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "hoglet" },
     },
     ultimate: {
       kind: "projectile",
@@ -201,7 +201,7 @@ export const quill: Champion = {
       visual: { core: BONE, glow: VENOM, size: 0.12, heavy: true, shape: "quill", length: 1.65 },
       cratePush: 10,
       color: VENOM,
-      sfx: { cast: "ult_cast", fire: "hook_throw", hit: "heavy_hit" },
+      sfx: { cast: "ult_cast", fire: "spine_burst", hit: "spine_hit" },
       vfx: { code: "quill_burst" },
     },
   },

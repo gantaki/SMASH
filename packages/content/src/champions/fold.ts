@@ -47,7 +47,7 @@ export const fold: Champion = {
       color: PAPER,
       // A paper dart folded in her hand, a crease of light behind it, paper torn where it strikes (render/vfx/fold/Dart.ts).
       vfx: { code: "fold_dart" },
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "blade_hit" },
+      sfx: { fire: "paper_dart", hit: "paper_cut" },
     },
     secondary: {
       kind: "projectile",
@@ -69,11 +69,12 @@ export const fold: Champion = {
       vfx: { code: "fold_crease" },
       cratePush: 8,
       color: CREASE,
-      sfx: { cast: "windup_bash", fire: "fire_bolt", hit: "heavy_hit" },
+      sfx: { cast: "paper_fold", fire: "paper_crease", hit: "paper_tear" },
     },
     mobility: {
       kind: "blink",
       id: "fold.slip",
+      sfx: { fire: "paper_slip" },
       // Immaterial frames (ADR 0047), the owner's call (8 December 2026): from the press, through the whole wind-up, and
       // 0.3 s after she arrives, while she unfolds again (the paper flight to come is drawn over those); acting again
       // brings her back at once. Longer than the rule's half second: content.test.ts lists it.
@@ -94,6 +95,7 @@ export const fold: Champion = {
       {
         kind: "gravityWell",
         id: "fold.pleat",
+        sfx: { fire: "pleat" },
         name: "Pleat",
         description: "For {2 s}, a fold {2 m} in front of her swallows enemy shots. With the *Crane*'s gates open, they fly on out of the gate under it, as hers. It stops no melee blow.",
         icon: "pleat",
@@ -121,7 +123,7 @@ export const fold: Champion = {
       kind: "groundAoe",
       id: "fold.paperFrog",
       name: "Paper Frog",
-      description: "Marks a circle up to {9 m} away. After {0.9 s}, enemies within {2 m} of it become a [frog] for {2 s}: no abilities, no attack, {30%} slower. It ends once they take {20 damage}.",
+      description: "Cast for {0.3 s}. After {0.9 s}, enemies within {2.2 m} of a point up to {9 m} away become a [frog] for {2 s}. No attacks or abilities, {30%} slower. Ends after {20 damage}.",
       icon: "paperFrog",
       cooldown: 10,
       castTime: 0.3,
@@ -136,7 +138,7 @@ export const fold: Champion = {
       color: "#3fae5a",
       // A paper frog hops to the circle; an enemy it turns is drawn as one, hopping (render/vfx/fold/Frog.ts).
       vfx: { code: "fold_frog" },
-      sfx: { cast: "windup_fire", fire: "aoe_mark" },
+      sfx: { cast: "paper_fold", fire: "paper_hop" },
     },
     companion: {
       kind: "companionCommand",
@@ -147,13 +149,13 @@ export const fold: Champion = {
       cooldown: 13,
       energyCost: 25,
       color: PAPER,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "crane_wing" },
     },
     ultimate: {
       kind: "foldOver",
       id: "fold.foldOver",
       name: "Fold Over",
-      description: "A crease {14 m} long, up to {6 m} away. After {0.8 s}, enemies up to {6 m} beyond it land mirrored across it: {30 damage}, [stun] {1 s}. Landing in a wall: a *Wall slam*.",
+      description: "Cast for {0.4 s}. A crease ({14 m}, range {6 m}) flips enemies up to {6 m} beyond it after {0.8 s}: {30 damage} and [stun] for {1 s}. Hit a wall for a *Wall slam*.",
       icon: "foldOver",
       cooldown: 0,
       energyCost: 100,
@@ -167,7 +169,7 @@ export const fold: Champion = {
       color: CREASE,
       // A pleated page turned over the crease, lit as an ultimate (render/vfx/fold/FoldOver.ts).
       vfx: { code: "fold_over" },
-      sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "ground_slam" },
+      sfx: { cast: "ult_cast", fire: "fold_mark", hit: "fold_crush" },
     },
   },
 };

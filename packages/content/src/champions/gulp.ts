@@ -53,7 +53,7 @@ export const gulp: Champion = {
       ally: { distance: 5, duration: 0.4, status: [{ id: "shield", amount: 15, duration: 2 }] },
       companion: { speed: 16, range: 9, radius: 0.4, visual: { core: "#f2fbff", glow: SPIT, size: 0.3 } },
       color: SPIT,
-      sfx: { cast: "windup_bash", fire: "shield_bash" },
+      sfx: { cast: "gulp_breath" },
       vfx: { code: "gulp_spitout" },
     },
   },
@@ -77,7 +77,7 @@ export const gulp: Champion = {
       visual: { core: "#f2fbff", glow: SPIT, size: 0.14 },
       cratePush: 1,
       color: SPIT,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+      sfx: { fire: "pond_pop", hit: "pond_hit" },
       vfx: { code: "gulp_spit" },
     },
     secondary: {
@@ -100,7 +100,7 @@ export const gulp: Champion = {
       tongue: { allyRadius: 1.2, allyHeal: 15 },
       visual: { core: "#ff9aa8", glow: "#d9506a", size: 0.2 },
       color: "#ff8fa3",
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
+      sfx: { cast: "gulp_breath", fire: "pond_lash", hit: "pond_hit" },
       vfx: { code: "gulp_tongue" },
     },
     mobility: withEx<LeapAbility>(
@@ -110,7 +110,7 @@ export const gulp: Champion = {
         // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
         immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
         name: "Belly Flop",
-        description: "Leaps up to {7 m}, mouth full or not, *Immaterial* in the air. The landing hits every enemy within {2.5 m}: {10 damage} and *Knockback* {3 m} away from where he lands.",
+        description: "Leaps up to {7 m}, mouth full or not, *Immaterial* in the air. The landing hits every enemy within {2.4 m}: {10 damage} and *Knockback* {3 m} away from where he lands.",
         icon: "bellyflop",
         cooldown: 8,
         maxRange: 7,
@@ -118,7 +118,7 @@ export const gulp: Champion = {
         // His one shove and his one escape: spent on a slam, he walks out of the next dive.
         landing: { radius: 2.4, onHit: { damage: 10, knockback: { distance: 3, duration: 0.2 } }, cratePush: 8 },
         color: POND,
-        sfx: { hit: "ground_slam" },
+        sfx: { fire: "pond_spring", hit: "pond_flop" },
         vfx: { code: "gulp_flop" },
       },
       {
@@ -144,14 +144,14 @@ export const gulp: Champion = {
       reach: 2,
       punish: [{ id: "root", duration: 0.8 }],
       color: POND,
-      sfx: { hit: "counter_trigger" },
+      sfx: { fire: "gulp_open", hit: "gulp_chomp" },
       vfx: { code: "gulp_maw" },
     },
     e: {
       kind: "groundAoe",
       id: "gulp.bog",
       name: "Bog",
-      description: "After {0.5 s}, a bog within {3 m} of a point up to {8 m} away, for {3.5 s}: enemies in it get a {30%} [slow] and [ground]. One in it {1 s} on end sinks: [root] for {0.8 s}.",
+      description: "Cast for {0.3 s}. After {0.5 s}, a bog (radius {3 m}, range {8 m}) lasts {3.5 s}. Enemies get a {30%} [slow] and [ground]. Stay for {1 s} and get [root] for {0.8 s}.",
       icon: "bog",
       cooldown: 10,
       castTime: 0.3,
@@ -166,7 +166,7 @@ export const gulp: Champion = {
       // for whoever stood and fought in it, and holds them for the Big Gulp.
       leaveZone: { radius: 3, duration: 3.5, tickInterval: 0.5, onTick: BOGGED, color: MUD, sink: { after: 1, status: [{ id: "root", duration: 0.8 }] } },
       color: MUD,
-      sfx: { cast: "windup_fire", fire: "aoe_mark" },
+      sfx: { fire: "pond_bog", hit: "pond_hit" },
       vfx: { code: "gulp_bog" },
     },
     companion: {
@@ -178,7 +178,7 @@ export const gulp: Champion = {
       cooldown: 13,
       energyCost: 25,
       color: SPIT,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "pond_tadpole" },
     },
     ultimate: {
       kind: "gulp",
@@ -208,7 +208,7 @@ export const gulp: Champion = {
       usable: ["mobility", "e", "companion"],
       cough: 40,
       color: POND,
-      sfx: { cast: "ult_cast", fire: "ground_slam" },
+      sfx: { cast: "ult_cast", fire: "gulp_inhale" },
       vfx: { code: "gulp_gulp" },
     },
   },

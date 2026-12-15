@@ -21,6 +21,7 @@ export interface NeedleFlight {
 }
 
 interface Recall {
+  release: number;
   slot: AbilitySlot;
   ex: boolean;
   flights: NeedleFlight[];
@@ -217,7 +218,10 @@ function strike(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, lines: Line[]) {
 
 export function closeSeam(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility) {
   catchPins(ctx.state, u, a);
-  strike(ctx, u, a, chain(seamPath(ctx.state, u)));
+  const path = seamPath(ctx.state, u);
+  const anchor = u.sewing!.seam!.anchor;
+  ctx.events.push({ t: "stitch", unit: u.id, phase: "close", x: anchor.x, z: anchor.z });
+  strike(ctx, u, a, chain(path));
   delete u.sewing!.seam;
 }
 
@@ -240,7 +244,7 @@ export function startThreads(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, slo
       from, to: reach(ctx.state, from, to, spec.range),
       age: -a.delay - i * spec.interval, temporary: i >= ordinary, returning: false, touched: [],
     }));
-    (s.recalls ??= []).push({ slot, ex: u.ex.includes(slot), flights, hits: {} });
+    (s.recalls ??= []).push({ slot, release: ctx.state.tick, ex: u.ex.includes(slot), flights, hits: {} });
   } else if (a.seam) {
     s.seam = { ...window, anchor: to, bends: [] };
     catchPins(ctx.state, u, a);
@@ -248,6 +252,7 @@ export function startThreads(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, slo
     const points = s.draw ?? [];
     while (points.length < a.embroidery.count) points.push(point(to));
     s.pattern = { ...window, points };
+    ctx.events.push({ t: "stitch", unit: u.id, phase: "pin", x: to.x, z: to.z });
     delete s.draw;
   } else return false;
   return true;
@@ -268,6 +273,7 @@ function advanceNeedle(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, recall: R
   const prev = f.age;
   f.age += ctx.dt;
   if (f.age < -1e-8) return true;
+  if (prev < -1e-8) ctx.events.push({ t: "stitch", unit: u.id, phase: f.returning ? "back" : "out", x: f.from.x, z: f.from.z });
   const from = needlePosition(f, spec.travel, prev);
   const to = needlePosition(f, spec.travel);
   const damage = f.returning ? back!.damage : a.onHit.damage;
@@ -278,9 +284,13 @@ function advanceNeedle(ctx: Ctx, u: ChampionUnit, a: GroundAoeAbility, recall: R
     if (segmentDistance(p, from, to) > a.radius + p.radius * rules.areaBodyFactor) continue;
     const hits = (recall.hits[id] ?? 0) + 1;
     const hit = !f.returning && hits === spec.hits ? { damage, status: [spec.status] } : { damage };
-    if (!applyOnHit(ctx, t, hit, u, f.from.x, f.from.z, { ground: true, ability: a.id })) continue;
+    if (!applyOnHit(ctx, t, hit, u, f.from.x, f.from.z, { ground: true, ability: a.id, release: recall.release })) continue;
     f.touched.push(id);
-    if (!f.returning) recall.hits[id] = hits;
+    if (!f.returning) {
+      recall.hits[id] = hits;
+      if (hits === spec.hits && t !== "orb" && t.kind === "champion")
+        ctx.events.push({ t: "stitch", unit: u.id, phase: "second", target: id, x: p.x, z: p.z });
+    }
   }
   for (const o of ctx.state.obstacles) {
     if (!o.alive || f.touched.includes(o.id) || !segmentHitsObstacle(o, from, to, a.radius)) continue;
@@ -316,8 +326,11 @@ export function updateStitches(ctx: Ctx) {
     if (c && cast?.kind === "groundAoe" && cast.embroidery) {
       const pts = s.draw ??= [];
       const count = cast.embroidery.count;
-      while (pts.length < count - 1 && c.total - c.time + 1e-8 >= c.total * (pts.length + 1) / count)
-        pts.push(reach(state, u, u.aim, cast.maxRange));
+      while (pts.length < count - 1 && c.total - c.time + 1e-8 >= c.total * (pts.length + 1) / count) {
+        const pin = reach(state, u, u.aim, cast.maxRange);
+        pts.push(pin);
+        ctx.events.push({ t: "stitch", unit: u.id, phase: "pin", x: pin.x, z: pin.z });
+      }
     } else delete s.draw;
     const { knot, trip, seam, pattern, recalls } = s;
     if (knot) {
@@ -363,6 +376,8 @@ export function updateStitches(ctx: Ctx) {
     if (pattern && (pattern.left -= dt) <= 1e-8) {
       const a = abilityOf(u, pattern.slot);
       if (a?.kind === "groundAoe") {
+        const last = pattern.points[pattern.points.length - 1]!;
+        ctx.events.push({ t: "stitch", unit: u.id, phase: "pull", x: last.x, z: last.z });
         strike(ctx, u, a, chain(pattern.points, true));
         for (const p of pattern.points) plant(ctx, u, p);
       }

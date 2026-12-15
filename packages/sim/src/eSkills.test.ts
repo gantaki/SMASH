@@ -77,6 +77,25 @@ describe("Pyra's Firewall", () => {
     expect(s.state.firewalls).toHaveLength(0);
   });
 
+  it.each([
+    ["primary", 10, undefined, 2],
+    ["secondary", 18, 4, 6],
+  ] as const)("Firewall changes the burn but keeps the direct damage on %s", (slot, damage, plain, kindled) => {
+    for (const throughWall of [false, true]) {
+      const s = scene("pyra", "grakk");
+      place(s.a, -10, 8);
+      place(s.b, -10, -1);
+      if (throughWall) {
+        s.press(0, "e", -10, 3);
+        s.run(wall.castTime! + 2 * TICK_DT);
+      }
+      s.press(0, slot, -10, -1);
+      const hits = of(s.run(1.3), "damage").filter((e) => e.target === s.b.id && !e.dot);
+      expect(hits.map((e) => e.amount)).toEqual([damage]);
+      expect(statusOf(s.b, "burn")?.amount).toBe(throughWall ? kindled : plain);
+    }
+  });
+
   it("kindles her Fireball: a wider hitbox, and a harder burn", () => {
     const s = scene("pyra", "grakk");
     place(s.a, -10, 8);

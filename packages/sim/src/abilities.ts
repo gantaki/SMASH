@@ -41,6 +41,7 @@ import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
 import { burstOnHit, hangingSpirit, rushSpirit } from "./spirit.ts";
 import type { Ctx } from "./context.ts";
+import { recordRelease, recordSpend } from "./stats.ts";
 import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { startGust } from "./gust.ts";
@@ -73,14 +74,40 @@ const HOLD_SLACK = 0.1;
 type AbilityOf<K extends AbilityKind> = Extract<Ability, { kind: K }>;
 type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<K>, slot: AbilitySlot) => void;
 
-/**
- * Free to start a new ability (ignores cooldowns and costs): not busy with another action, not shoved, and no status
- * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
- */
-export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank) return false;
+/** Without a new press this is the ordinary idle check, also used by bots and held LMB.
+ * Readiness, cost, and slot-specific blocks are separate checks and must pass before switching. */
+export function canAct(ctx: Pick<Ctx, "state">, u: ChampionUnit, fresh?: AbilitySlot): boolean {
+  if (ctx.state.phase !== "fight" || u.dead || u.forced || u.leap || u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
-  return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
+  const active = u.cast ?? u.channel ?? u.burst;
+  if (!active) return u.recovery <= 0;
+  if (!fresh || rules.castPriority[fresh] <= rules.castPriority[active.slot]) return false;
+
+  // The wind-up is unpaid. Once a channel or volley fires, its cost and any hits already out stand.
+  const lock = active.slot === "ultimate" ? rules.ultimateCommit : 0;
+  if (u.cast) return u.cast.total - u.cast.time + 1e-9 >= lock;
+  const a = abilityOf(u, active.slot);
+  if (u.channel && a?.kind === "channel") return u.recovery <= 0 && a.duration - u.channel.time + 1e-9 >= lock;
+  if (u.burst && a?.kind === "projectile" && a.burst) {
+    // Recovery covers the whole volley. Only its normal post-shot part is protected.
+    const elapsed = (a.burst.count - u.burst.left) * a.burst.interval - u.burst.timer;
+    return elapsed + 1e-9 >= Math.max(lock, a.recovery ?? afterCast(u, active.slot, a));
+  }
+  return false;
+}
+
+/** Commit the switch only after the new action has passed all checks, including Jinx.
+ * Manual C has its own cooldown. A switch neither bypasses a status nor consumes that cooldown. */
+function replaceAction(ctx: Ctx, u: ChampionUnit): void {
+  if (u.cast) cancelCast(ctx, u, "replaced");
+  if (u.channel) {
+    u.channel = null;
+    ctx.events.push({ t: "channelEnd", unit: u.id });
+  }
+  if (u.burst) {
+    u.burst = null;
+    u.recovery = 0;
+  }
 }
 
 /** Unit vector from the caster toward its aim point (its facing when the cursor is on top of it). */
@@ -270,6 +297,16 @@ function splitSummon(state: MatchState, u: ChampionUnit): boolean {
 const ownAction = (u: ChampionUnit): boolean =>
   !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.heave || u.yank) || u.recovery > 0;
 
+/** Extra checks for a new command after slot cooldown and status checks. An open whistle is free.
+ * Commands can accompany a cast, but cannot spend the energy it reserves. A split moves its owner too. */
+export function canCommand(state: MatchState, u: ChampionUnit, price: number): boolean {
+  if (state.phase !== "fight" || u.dead || u.forced || u.brace) return false;
+  if (splitSummon(state, u) && (ownAction(u) || blocked(u, "move"))) return false;
+  if (u.energy < price + reserved(u)) return false;
+  const pet = companionOf(state, u);
+  return !!pet && pet.respawn <= 0;
+}
+
 /**
  * Whom an effigy raised now would stand for (EffigyAbility): where it would rise, toward `aim`, the nearest enemy
  * champion within its link that the caster's side sees (effigyTakes). Null with nobody to take: the ability does not
@@ -280,27 +317,22 @@ export function effigyVictim(state: MatchState, u: ChampionUnit, a: AbilityOf<"e
 }
 
 /**
- * Why a press of `slot` cannot start now, once tryCast has said no: "busy" while the champion's own action runs (a
- * wind-up, a volley, a recovery, a channel, a dash, a leap, a shove it is under) or the countdown, which the press
- * waits out; otherwise what refuses it, with the seconds until it would be ready where there is such a time (a
- * cooldown, a companion recovering). Null: dropped with nothing to say (nothing on that button, the unit is dead, or
- * the button is the very action running: pressed again during its own wind-up or volley, it is not a second press
- * waiting for its cooldown).
+ * Called after a failed start. Busy actions and cooldowns can be queued within the input window.
+ * Other refusals are immediate. A missing ability or a repeat of the active slot drops silently.
  */
 export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): { reason: DenyReason; time: number } | null {
   const a = kitAbility(u, slot, ex);
   if (!a || u.dead) return null;
   // Inside another unit there is nothing to press but the way out (mouth.ts mouthPress).
   if (u.inside >= 0) return null;
-  // A press in the countdown goes on the first tick of the fight.
+  // A press near the end of the countdown can open the fight.
   if (ctx.state.phase === "countdown") return { reason: "busy", time: 0 };
   if (ctx.state.phase !== "fight") return null;
   if (u.cast?.slot === slot || u.burst?.slot === slot || u.channel?.slot === slot) return null;
-  // Another button pressed during the champion's own action waits it out before anything else is asked of it: a
-  // cooldown that ends meanwhile is no refusal (a command is not held up by an action, and answers for itself below).
-  if ((a.kind !== "companionCommand" || splitSummon(ctx.state, u)) && ownAction(u)) return { reason: "busy", time: 0 };
-  const cd = cooldownLeft(u, slot, a);
-  if (cd > 0) return { reason: "cooldown", time: cd };
+  // A second leap or a seam can be free even with the base button on cooldown.
+  if (recastOpen(u, slot) || u.sewing?.seam?.slot === slot) {
+    return { reason: abilityBlocked(u, slot, a) ? "blocked" : "busy", time: 0 };
+  }
   if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
   if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return { reason: "blocked", time: 0 };
   if (emptyRecall(u, a)) return { reason: "blocked", time: 0 };
@@ -309,12 +341,18 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
   if (abilityBlocked(u, slot, a)) return { reason: "blocked", time: 0 };
   // An effigy with nobody in sight to name: refused, not kept waiting for somebody to walk into view.
   if (a.kind === "effigy" && !effigyVictim(ctx.state, u, a)) return { reason: "blocked", time: 0 };
+  const cd = cooldownLeft(u, slot, a);
+  if (cd > 0) return { reason: "cooldown", time: cd };
   if (a.kind === "companionCommand") {
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn > 0) return { reason: "cooldown", time: pet.respawn };
     if (u.energy < (a.energyCost ?? 0) + reserved(u)) return { reason: "energy", time: 0 };
     if (u.forced || u.brace) return { reason: "busy", time: 0 };
-    return splitSummon(ctx.state, u) && blocked(u, "move") ? { reason: "blocked", time: 0 } : null;
+    if (splitSummon(ctx.state, u)) {
+      if (blocked(u, "move")) return { reason: "blocked", time: 0 };
+      if (ownAction(u)) return { reason: "busy", time: 0 };
+    }
+    return null;
   }
   if (blocked(u, "abilities") && blocked(u, "basic")) return { reason: "blocked", time: 0 };
   return { reason: "busy", time: 0 };
@@ -325,7 +363,8 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
  * where the slot has one (a slot without one plays its ability as ever). An EX that cannot be paid for does not
  * start, and the base version is not played in its place: the player asked for the other one.
  */
-export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): boolean {
+export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false, fresh = false): boolean {
+  const replacement = fresh ? slot : undefined;
   const a = kitAbility(u, slot, ex);
   if (!a) return false;
   // Hidden in its own jar: its key again is the way out, nothing else is pressed (jar.ts).
@@ -353,42 +392,38 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   const hunt = huntPress(ctx, u, slot);
   if (hunt !== null) return hunt;
   if (u.sewing?.seam?.slot === slot && a.kind === "groundAoe" && a.seam) {
-    if (!canAct(ctx, u) || abilityBlocked(u, slot, a)) return false;
+    if (!canAct(ctx, u, replacement) || abilityBlocked(u, slot, a)) return false;
     if (jinxFizzle(ctx, u, slot, a.id)) delete u.sewing.seam;
-    else closeSeam(ctx, u, a);
+    else {
+      replaceAction(ctx, u);
+      closeSeam(ctx, u, a);
+    }
     return true;
   }
   // A second press inside a leap's recast window (LeapAbility.recast): the second leap of the version in play, on
   // the cooldown the first one started and with nothing more to pay.
   const again = recastOpen(u, slot);
   if (again) {
-    if (!canAct(ctx, u) || abilityBlocked(u, slot, again)) return false;
+    if (!canAct(ctx, u, replacement) || abilityBlocked(u, slot, again)) return false;
     // Jinxed: a second leap is a start like any other. It is lost, and its window with it.
     if (jinxFizzle(ctx, u, slot, again.id)) {
       u.recast = null;
       return true;
     }
+    replaceAction(ctx, u);
     leapAgain(ctx, u, slot, again);
     return true;
   }
   if (!isReady(u, slot, ex)) return false;
   if (abilityBlocked(u, slot, a)) return false;
   if (a.kind === "companionCommand") {
-    // Commands do not interrupt the champion: usable while casting or channelling.
-    if (ctx.state.phase !== "fight" || u.dead || u.forced || u.brace) return false;
-    // A split double moves the champion as well: not in the middle of another action of its own, nor pinned.
-    if (splitSummon(ctx.state, u) && (ownAction(u) || blocked(u, "move"))) return false;
-    // The energy a wind-up in progress is about to take is spoken for.
-    if (u.energy < (a.energyCost ?? 0) + reserved(u)) return false;
-    // A companion that was killed cannot be summoned until it has recovered.
-    const pet = companionOf(ctx.state, u);
-    if (!pet || pet.respawn > 0) return false;
+    if (!canCommand(ctx.state, u, a.energyCost ?? 0)) return false;
     // Jinxed: the command is lost (nothing is paid), and the press is spent.
     if (jinxFizzle(ctx, u, slot, a.id)) return true;
     fire(ctx, u, slot);
     return true;
   }
-  if (!canAct(ctx, u)) return false;
+  if (!canAct(ctx, u, replacement)) return false;
   if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return false;
   // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
   // that is paid for with the rounds left.
@@ -397,6 +432,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (a.kind === "effigy" && !effigyVictim(ctx.state, u, a)) return false;
   // Jinxed (status `jinx`): the ability it would start now is lost instead, and the press is spent. Not a basic attack.
   if (jinxFizzle(ctx, u, slot, a.id)) return true;
+  replaceAction(ctx, u);
   // Acting again, she is back at once: frames after a way out are for getting away, not for a free blow (ADR 0047).
   u.reappear = null;
   // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
@@ -468,7 +504,10 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   if (!a || emptyRecall(u, a)) return;
   if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return;
   unveil(ctx, u, a);
-  if (a.energyCost) u.energy = Math.max(0, u.energy - a.energyCost);
+  if (a.energyCost) {
+    recordSpend(ctx.state, u.id, slot, Math.min(u.energy, a.energyCost));
+    u.energy = Math.max(0, u.energy - a.energyCost);
+  }
   if (chargesLeft(u, slot) !== null) {
     // A charge is spent; the clock toward the next one back starts if none was running (units.ts `recharge`).
     u.spent[slot] += 1;
@@ -487,8 +526,13 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
     const dz = u.aim.z - u.z;
     if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
   }
+  recordRelease(ctx.state, u, slot, a);
   const empowered = a.kind === "cone" && coneOnHit(u, a).empowered;
-  ctx.events.push({ t: "abilityFire", unit: u.id, slot, abilityId: a.id, x: u.x, z: u.z, aimX: u.aim.x, aimZ: u.aim.z, empowered });
+  // Count at release, before the behavior spends rounds. Several shots can arrive in one snapshot.
+  const drum = (a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine);
+  ctx.events.push({ t: "abilityFire", unit: u.id, slot, abilityId: a.id, x: u.x, z: u.z, aimX: u.aim.x, aimZ: u.aim.z, empowered,
+    ...(a.kind === "projectile" && a.charge && u.chargeShare >= 1 - 1e-9 ? { fullDraw: true } : {}),
+    ...(drum ? { ammoBefore: u.ammo } : {}) });
   // Before the behaviour: a shield that comes with a nova is already up if the nova runs into a counter.
   applyStatuses(ctx, u, a.self, { source: u, slot });
   (behaviors[a.kind] as Behavior<AbilityKind>)(ctx, u, a, slot);
@@ -523,7 +567,8 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   // (A plain shot: a fan is not repeated.)
   const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
-  const opts = { offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
+  const release = u.burst?.release ?? ctx.state.tick;
+  const opts = { release, offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
   const shot = onHit ? { ...a, onHit } : a;
   const spec = a.magneticReturn && !a.fan
     ? { ...shot, range: Math.min(a.range, Math.max(u.radius, Math.hypot(u.aim.x - u.x, u.aim.z - u.z))) }
@@ -531,7 +576,7 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   for (const c of doubles) {
     const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
     c.face = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
-    spawnProjectile(ctx, c, copy, u.aim.x - c.x, u.aim.z - c.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id, shove });
+    spawnProjectile(ctx, c, copy, u.aim.x - c.x, u.aim.z - c.z, { release, offset: rules.projectile.muzzleOffset, abilityId: a.id, shove });
   }
   if (a.fan) spawnFan(ctx, u, spec, rounds === undefined ? a.fan : { ...a.fan, count: rounds }, u.aim.x - u.x, u.aim.z - u.z, opts);
   else spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, opts);
@@ -539,7 +584,7 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   const pet = a.companionEcho ? companionOf(ctx.state, u) : undefined;
   if (a.companionEcho && pet && liesAsCover(pet)) {
     const echo = a.companionEcho;
-    spawnFan(ctx, pet, echo.projectile, echo.fan, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.companionMuzzleOffset, abilityId: a.id });
+    spawnFan(ctx, pet, echo.projectile, echo.fan, u.aim.x - u.x, u.aim.z - u.z, { release, offset: rules.projectile.companionMuzzleOffset, abilityId: a.id });
     ctx.events.push({ t: "companionAttack", unit: pet.id, target: -1, heavy: true, x: pet.x, z: pet.z });
   }
 }
@@ -552,7 +597,7 @@ function takeOff(ctx: Ctx, u: ChampionUnit, spec: NonNullable<AbilityOf<"leap">[
   const { radius, onHit, cratePush } = spec;
   for (const t of hittables(ctx, u.team)) {
     const pos = targetPos(ctx, t);
-    if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z);
+    if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { metric: abilityId });
   }
   damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage, u);
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
@@ -601,8 +646,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     }
     shoot(ctx, u, a, a.burst?.count === 1 ? a.burst.last : undefined, undefined, slot);
     if (a.burst && a.burst.count > 1) {
-      // The rest of the volley follows on its own clock (units.ts `volley`); nothing else starts until it is out.
-      u.burst = { slot, left: a.burst.count - 1, timer: a.burst.interval };
+      // The volley keeps its own clock (units.ts `volley`) until it ends or a fresh higher tier stops it.
+      u.burst = { slot, release: ctx.state.tick, left: a.burst.count - 1, timer: a.burst.interval };
       u.recovery = Math.max(u.recovery, (a.burst.count - 1) * a.burst.interval);
     }
   },
@@ -627,13 +672,13 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
           applyStatus(ctx, t, { id: "shield", duration: bloom.duration, amount: overflow }, { source: u });
         }
       }
-      ctx.events.push({ t: "groundBurst", id: ctx.state.nextId++, x: p.x, z: p.z, radius, abilityId: a.id, falling: false });
+      ctx.events.push({ t: "groundBurst", owner: u.id, id: ctx.state.nextId++, x: p.x, z: p.z, radius, abilityId: a.id, falling: false });
       return;
     }
     if (startThreads(ctx, u, a, slot, p)) return;
     const id = ctx.state.nextId++;
     ctx.state.grounds.push({
-      id,
+      release: ctx.state.tick, id,
       owner: u.id,
       team: u.team,
       x: p.x,
@@ -1074,6 +1119,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // The drum is full again: a round in every chamber, whatever the reload still had to run.
     const mag = a.reloads ? magazineOf(u.champion) : undefined;
     if (mag) {
+      if (u.ammo < mag.rounds) ctx.events.push({ t: "magazineFull", unit: u.id, idle: false });
       u.ammo = mag.rounds;
       u.ammoIdle = 0;
       removeStatus(ctx, u, "reload", "consumed");
@@ -1235,11 +1281,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     ctx.events.push({ t: "melt", unit: u.id, x: u.x, z: u.z, duration: a.duration, abilityId: a.id });
   },
 
-  effigy(ctx, u, a) {
+  effigy(ctx, u, a, slot) {
     if (!effigyVictim(ctx.state, u, a)) {
       // Whoever was to be taken is gone (dead, out of sight, out of reach) by the end of the wind-up: nothing rises,
       // and the energy is not spent.
-      if (a.energyCost) u.energy = Math.min(rules.energy.max, u.energy + a.energyCost);
+      if (a.energyCost) {
+        recordSpend(ctx.state, u.id, slot, -a.energyCost);
+        u.energy = Math.min(rules.energy.max, u.energy + a.energyCost);
+      }
       return;
     }
     raiseEffigy(ctx, u, a);
@@ -1475,7 +1524,7 @@ export function advanceDawn(ctx: Ctx, u: ChampionUnit): void {
     w.touched.push(id);
     if (t !== "orb" && t.team === u.team) {
       cleanse(ctx, t);
-      heal(ctx, t, a.wave.heal, u);
+      heal(ctx, t, a.wave.heal, u, "ultimate");
     } else applyOnHit(ctx, t, a.onHit, u, w.x, w.z, { ability: a.id });
   }
   if (w.elapsed >= a.wave.duration) {

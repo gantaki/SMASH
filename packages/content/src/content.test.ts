@@ -798,6 +798,45 @@ describe("what works with R (links.ts)", () => {
 });
 
 describe("rules a description names", () => {
+  it("ties stated wind-ups and direct damage to their own fields, including empowered wind-ups", () => {
+    for (const c of playableChampions) {
+      const buttons = Object.values(c.abilities).flatMap(a => a ? versions(a) : []);
+      if (c.mouth) buttons.push(c.mouth.spit);
+      for (const a of buttons) {
+        const times = Array.from(a.description.matchAll(/\{([\d.]+) s\} wind-up/g), m => Number(m[1]));
+        if (times.length) {
+          expect(times[0], a.id).toBe(a.castTime);
+          if (times.length > 1) expect(times.slice(1), a.id).toEqual(["empoweredCastTime" in a ? a.empoweredCastTime : undefined]);
+        }
+        // EX cards only list the changes. On the base button, another value of the same kit cannot
+        // stand in for the hit's damage (a duration, a range, another ability's damage).
+        if (!exBaseOf(a.id) && "onHit" in a && a.onHit?.damage) {
+          expect(a.description, a.id).toContain(`{${a.onHit.damage} damage}`);
+          if (a.onHit.wakeDamage) expect(a.description, a.id).toContain(`{${a.onHit.wakeDamage} damage}`);
+        }
+      }
+    }
+  });
+
+  it("distinguishes cast from delay, reach from radius and base from conditional hits", () => {
+    for (const c of playableChampions) {
+      for (const a of Object.values(c.abilities)) {
+        if (!a) continue;
+        const quoted = (value: number, unit: string) => expect(a.description, a.id).toContain(`{${value} ${unit}}`);
+        if (a.kind === "projectile" || a.kind === "cone") quoted(a.range, "m");
+        if (a.kind === "projectile" && a.splash) quoted(a.splash.radius, "m");
+        if (a.kind === "leap" && a.landing?.radius) quoted(a.landing.radius, "m");
+        if (a.kind === "groundAoe" && !a.seam && !a.unravel && !a.embroidery) quoted(a.radius, "m");
+        if ((a.kind === "groundAoe" || a.kind === "foldOver") && a.delay) {
+          quoted(a.castTime!, "s");
+          quoted(a.delay, "s");
+        }
+        if ("empoweredOnHit" in a && a.empoweredOnHit?.damage) quoted(a.empoweredOnHit.damage, "damage");
+        if (a.kind === "projectile" && a.burst?.last?.damage) quoted(a.burst.last.damage, "damage");
+      }
+    }
+  });
+
   it("Moonshard's description gives light's meters as the rule has it (rules.displacement, not Lune's own numbers)", () => {
     expect(abilityById("lune.moonshard")?.description).toContain(`{${rules.displacement.lightPerStack} m}`);
   });
@@ -936,8 +975,9 @@ describe("the wall slam is one rule (MECHANICS.md)", () => {
   const setsSlam = (v: unknown): boolean =>
     !!v && typeof v === "object" && ("slamStun" in v || "slamDamage" in v || Object.entries(v).some(([k, x]) => k !== "ex" && setsSlam(x)));
 
-  it("is a 0.6 s stun and 10 damage", () => {
-    expect(rules.slam.stun).toBe(0.6);
+  it("is a 0.7 s stun and 10 damage", () => {
+    expect(rules.slam.stun).toBe(0.7);
+    expect(rules.slam.repeatDelay).toBe(0.2);
     expect(rules.slam.damage).toBe(10);
   });
 

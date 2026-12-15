@@ -71,7 +71,7 @@ export const haul: Champion = {
       // (vfx/haul/Gaff.ts).
       vfx: { code: "haul_gaff" },
       color: ICE,
-      sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
+      sfx: { fire: "gaff_sweep", hit: "gaff_thud" },
     },
     secondary: withEx<ProjectileAbility>(
       {
@@ -107,7 +107,7 @@ export const haul: Champion = {
         // holds and swings it (vfx/haul/HarpoonChain.ts, heavy links of his Anchor's iron).
         vfx: { code: "haul_harpoon" },
         color: ICE,
-        sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
+        sfx: { cast: "rope_draw", fire: "rope_cast", hit: "rope_taut" },
       },
       {
         id: "haul.harpoon.ex",
@@ -122,6 +122,7 @@ export const haul: Champion = {
     mobility: {
       kind: "scurry",
       id: "haul.bellySlide",
+      sfx: { fire: "belly_slide" },
       name: "Belly Slide",
       description: "Slides on his belly while the key is held, {3 m} to {8 m}; aimed at his *Anchor* up to {12 m} away, all the way to it. Enemies on the way get a {weak} *Knockback* {2 m} aside.",
       icon: "bellyslide",
@@ -147,6 +148,7 @@ export const haul: Champion = {
     q: {
       kind: "buff",
       id: "haul.blubber",
+      sfx: { fire: "blubber" },
       name: "Blubber",
       description: "[guard] for {2 s}: every hit deals {50%} less damage to him. [regen] {4} a second for {3 s}. It stops no shove, no pull and no control.",
       icon: "blubber",
@@ -177,7 +179,7 @@ export const haul: Champion = {
       // grounded (vfx/haul/Bola.ts). It draws the head in flight: `visual` stays for the view's own needs.
       vfx: { code: "haul_tangle" },
       color: IRON,
-      sfx: { cast: "windup_fire", fire: "hook_throw", hit: "blade_hit" },
+      sfx: { cast: "rope_draw", fire: "coil_throw", hit: "coil_bind" },
     },
     companion: {
       kind: "companionCommand",
@@ -188,7 +190,7 @@ export const haul: Champion = {
       cooldown: 12,
       energyCost: 25,
       color: ICE,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "anchor_chain" },
     },
     ultimate: {
       kind: "heave",
@@ -210,7 +212,7 @@ export const haul: Champion = {
       // (vfx/haul/Whirlpool.ts).
       vfx: { code: "haul_heave" },
       color: TUSK,
-      sfx: { cast: "ult_cast", fire: "shield_bash", hit: "heavy_hit" },
+      sfx: { cast: "ult_cast", fire: "scoop", hit: "heave_toss" },
     },
   },
 };

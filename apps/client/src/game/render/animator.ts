@@ -29,7 +29,7 @@ const FORE_FROM = Math.PI / 2 - 0.2;
 /** How fast the hips turn to the way the legs go (1/s, smoothing). */
 const TWIST_RATE = 12;
 /**
- * The bones the turn of the legs is put on, in order from the hips up, on Meshy's humanoid skeleton (every champion's):
+ * The bones the turn of the legs is put on, in order from the hips up, on Meshy's humanoid skeleton:
  * the hips take all of it, and the spine gives it back in three parts so the chest faces the aim.
  */
 const TWIST: readonly (readonly [string, number])[] = [
@@ -57,6 +57,13 @@ export interface Gait {
    */
   walkBack?: number;
   runBack?: number;
+}
+
+/** The strike happens at the end of the wind-up, even when the recovery has a different speed. */
+export interface StrikeTiming {
+  fraction: number;
+  seconds: number;
+  elapsed: number;
 }
 
 interface Halves {
@@ -114,6 +121,7 @@ export class Animator {
   private shotFull = false;
   /** A held one-shot (a cast being charged) stays on its last frame until released. */
   private holding = false;
+  private strike: { at: number; before: number; after: number } | null = null;
   /** Running backwards (the way it goes is behind its facing). */
   private backward = false;
   /** How far the hips are turned from the facing toward the way the legs go (rad), smoothed, and where it is going. */
@@ -141,6 +149,9 @@ export class Animator {
       this.clips.set(clip.name, { lower: this.mixer.clipAction(half(clip, true)), upper: this.mixer.clipAction(half(clip, false)) });
     }
     const bones = TWIST.map(([name, share]) => ({ bone: root.getObjectByName(name), share }));
+    // Solara numbers the three spine joints from the hips up. Keep each joint's share
+    // and apply rotations in parent order. Unknown rigs still fall back to facing forward.
+    if (bones[3]?.bone?.parent === bones[0]?.bone) bones.splice(1, 3, ...bones.slice(1).reverse());
     const chained = bones.every((b, i) => b.bone && (i === 0 || b.bone.parent === bones[i - 1]?.bone));
     this.twistBones = chained ? (bones as { bone: THREE.Object3D; share: number }[]) : null;
     // The hips' parents (the armature) are not animated: their turn in the model is taken once.
@@ -187,22 +198,31 @@ export class Animator {
    * Plays a one-shot over locomotion. `moving` gives it the upper body only. `hold` keeps it on its last frame (a
    * cast wind-up) until `release`; `duration`, when given, fits the clip to that length.
    */
-  play(name: string, moving: boolean, opts: { hold?: boolean; duration?: number } = {}): void {
+  play(name: string, moving: boolean, opts: { hold?: boolean; duration?: number; timing?: StrikeTiming } = {}): void {
     const s = this.clips.get(name);
     if (!s) return;
-    if (this.shot && this.shot !== s) this.fadeHalves(this.shot, FADE, this.shotFull);
-    const scale = opts.duration ? s.upper.getClip().duration / opts.duration : 1;
+    const length = s.upper.getClip().duration;
+    const scale = opts.duration ? length / opts.duration : 1;
+    const timing = opts.timing;
+    const at = timing ? length * timing.fraction : 0;
+    this.strike = timing && timing.seconds > 0 && at > 0 ? { at, before: at / timing.seconds, after: scale } : null;
+    const blend = Math.min(FADE * 0.5, timing?.seconds || FADE);
+    if (this.shot && this.shot !== s) this.fadeHalves(this.shot, blend, this.shotFull);
     const parts = moving ? [s.upper] : [s.upper, s.lower];
     for (const a of parts) {
       a.reset();
       a.setLoop(THREE.LoopOnce, 1);
       a.clampWhenFinished = true;
-      a.timeScale = scale;
-      a.fadeIn(FADE * 0.5).play();
+      a.timeScale = this.strike?.before ?? scale;
+      if (timing) a.time = Math.min(at, timing.elapsed * a.timeScale);
+      // Repeated shots start from the aimed pose. Fading the same action in from zero
+      // on each press would expose the bind pose for a frame between rounds.
+      if (this.shot !== s || (a === s.lower && !this.shotFull)) a.fadeIn(blend);
+      a.play();
     }
     if (this.base) {
-      this.base.upper.fadeOut(FADE * 0.5);
-      if (!moving) this.base.lower.fadeOut(FADE * 0.5);
+      if (!this.shot) this.base.upper.fadeOut(blend);
+      if (!moving && !this.shotFull) this.base.lower.fadeOut(blend);
     }
     this.shot = s;
     this.shotName = name;
@@ -222,6 +242,29 @@ export class Animator {
     }
   }
 
+  /** A further projectile in the same gesture reuses the release, without a new wind-up or crossfade. */
+  repeatRelease(name: string, fraction: number): void {
+    if (this.current !== name || !this.shot) return;
+    const at = fraction * this.shot.upper.getClip().duration;
+    this.shot.upper.time = at;
+    if (this.shotFull) this.shot.lower.time = at;
+  }
+
+  /** Revisit the end of a held gesture in phase with a channel, after the initial lift has finished. */
+  pulse(name: string, fraction: number): void {
+    if (!this.holding || !this.shot || this.shotName !== name || !this.shot.upper.paused) return;
+    this.shot.upper.time = fraction * this.shot.upper.getClip().duration;
+    if (this.shotFull) this.shot.lower.time = fraction * this.shot.lower.getClip().duration;
+  }
+
+  /** Freeze a rejected swing before fading, so it cannot strike on the way out. */
+  cancel(): void {
+    if (!this.shot) return;
+    this.shot.upper.paused = true;
+    if (this.shotFull) this.shot.lower.paused = true;
+    this.endShot(0.1);
+  }
+
   /** Lets a held one-shot fade back to locomotion. */
   release(): void {
     if (!this.holding) return;
@@ -239,29 +282,48 @@ export class Animator {
     return this.shot ? this.shotName : null;
   }
 
+  get progress(): number {
+    return this.shot ? this.shot.upper.time / this.shot.upper.getClip().duration : 0;
+  }
+
   /** The one-shot playing drives the whole body (it started standing and the champion has not moved since). */
   get full(): boolean {
     return this.shot !== null && this.shotFull;
   }
 
-  update(dt: number): void {
+  update(dt: number, bendX = 0, bendZ = 0): void {
     // The mixer writes a bone only when its clip's value changed since it last wrote it: the turn put on last time is
     // taken off first, or a pose held still (a stun) would be turned again every frame.
     this.untwist();
+    if (this.shot && this.strike && dt > 0) {
+      // Split a frame straddling the strike without advancing the locomotion mixer twice.
+      const { at, before, after } = this.strike;
+      const left = Math.max(0, (at - this.shot.upper.time) / before);
+      const speed = left >= dt ? before : after + (before - after) * (left / dt);
+      this.shot.upper.timeScale = speed;
+      if (this.shotFull) this.shot.lower.timeScale = speed;
+      if (left === 0) this.strike = null;
+    }
     this.mixer.update(dt);
     this.twist = wrap(this.twist + wrap(this.twistTo - this.twist) * Math.min(1, dt * TWIST_RATE));
-    this.turnLegs();
+    this.turnLegs(bendX, bendZ);
   }
 
   /** Turns the hips by `twist` about the model's up and the spine back by as much, over the pose the clips gave. */
-  private turnLegs(): void {
-    if (!this.twistBones || Math.abs(this.twist) < 1e-4) return;
+  private turnLegs(bendX: number, bendZ: number): void {
+    const bend = Math.hypot(bendX, bendZ);
+    if (!this.twistBones || (Math.abs(this.twist) < 1e-4 && bend < 1e-4)) return;
     // The orientation in the model of the parent of the bone being turned: up is the model's +y taken into it.
     const parent = q1.copy(this.twistBase);
     for (const [i, { bone, share }] of this.twistBones.entries()) {
       this.posed[i]?.copy(bone.quaternion);
       axis.copy(UP).applyQuaternion(q2.copy(parent).invert());
       bone.quaternion.premultiply(q2.setFromAxisAngle(axis, this.twist * share));
+      // Add the hit across the spine after the clip. Never rotate the hips or move the planted feet.
+      if (i > 0 && bend > 1e-4) {
+        axis.set(bendZ / bend, 0, -bendX / bend).applyQuaternion(q2.copy(parent).invert());
+        bone.quaternion.premultiply(q2.setFromAxisAngle(axis, -share * bend));
+      }
       parent.multiply(bone.quaternion);
     }
     this.twisted = true;
@@ -279,12 +341,14 @@ export class Animator {
     if (lower) h.lower.fadeOut(t);
   }
 
-  private endShot(): void {
+  private endShot(fade = FADE): void {
     if (!this.shot) return;
-    this.fadeHalves(this.shot, FADE, this.shotFull);
+    this.holding = false;
+    this.strike = null;
+    this.fadeHalves(this.shot, fade, this.shotFull);
     if (this.base) {
-      this.base.upper.reset().fadeIn(FADE).play();
-      if (this.shotFull) this.base.lower.reset().fadeIn(FADE).play();
+      this.base.upper.reset().fadeIn(fade).play();
+      if (this.shotFull) this.base.lower.reset().fadeIn(fade).play();
     }
     this.shot = null;
     this.shotFull = false;

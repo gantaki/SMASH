@@ -1,21 +1,23 @@
 // The match score (docs/GAME_DESIGN.md §2 "Match score"): damage, protection, control and kills, each credited to the right
 // champion from the sim's own events, and the MVP picked from them.
 import { describe, expect, it } from "vitest";
-import { score } from "@smash/content";
-import { TICK_DT, createMatch, createRng, runBotMatch, scoreOf, step, summarizeLastRound, summarizeMatch, summarizeRounds, type ChampionUnit, type MatchState, type SimEvent } from "./index.ts";
-import { heal, hurt, stun } from "./combat.ts";
+import { rules, score, type AbilitySlot } from "@smash/content";
+import { TICK_DT, createMatch, createRng, emptyInput, runBotMatch, scoreOf, step, summarizeLastRound, summarizeMatch, summarizeRounds, type ChampionUnit, type MatchState, type SimEvent } from "./index.ts";
+import { tryCast } from "./abilities.ts";
+import { shoveImpact } from "./impact.ts";
+import { heal, hurt, knock, stun } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { foldEvents, recordStats } from "./stats.ts";
 import { applyStatus, removeStatus } from "./status.ts";
 import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
 
 /** A 2v2 in the middle of a fight: a and b (team 0) against c and d (team 1). */
-function scene() {
+function scene(hero = "pyra") {
   const state = createMatch({
     testGround: true,
     seed: 1,
     mode: "duel",
-    players: ["pyra", "grakk", "hush", "cairn"].map((champion) => ({ champion, controller: "human" as const })),
+    players: [hero, "grakk", "hush", "cairn"].map((champion) => ({ champion, controller: "human" as const })),
   });
   state.phase = "fight";
   const [a, c, b, d] = state.units.filter((u): u is ChampionUnit => u.kind === "champion");
@@ -33,6 +35,208 @@ function scene() {
   const of = (u: ChampionUnit) => state.stats.players.find((p) => p.unit === u.id)!;
   return { state, a: a!, b: b!, c: c!, d: d!, run, wait, of };
 }
+
+describe("per-player details", () => {
+  function lane(hero: string) {
+    const s = scene(hero);
+    for (const [unit, x, z] of [[s.a, -6, 4.5], [s.b, -6, -5], [s.c, -2, 4.5], [s.d, 2, 4.5]] as const) {
+      Object.assign(unit, { x, z, energy: 100 });
+    }
+    const press = (slot: AbilitySlot, x = 3, z = 4.5, ex = false) =>
+      step(s.state, [{ ...emptyInput(), press: [slot], ex: ex ? [slot] : [], aim: { x, z } }]);
+    const wait = (seconds: number) => {
+      for (let i = Math.round(seconds / TICK_DT); i > 0; i--) step(s.state, [{ ...emptyInput(), aim: s.a.aim }]);
+    };
+    return { ...s, press, wait, row: s.of(s.a) };
+  }
+
+  it.each(["quill", "lune", "tally"])("credits one LMB release for a fan, volley or EX drum on %s", hero => {
+    const s = lane(hero);
+    s.c.x = -4;
+    s.press("primary", 3, 4.5, hero === "tally");
+    s.wait(1);
+    expect(s.c.hp).toBeLessThan(s.c.maxHp);
+    expect(s.row).toMatchObject({ basicCasts: 1, basicHits: 1 });
+  });
+
+  it("counts a piercing RMB once even when two champions take different damage", () => {
+    const s = lane("tally");
+    s.press("secondary");
+    s.wait(1.4);
+    expect(s.c.maxHp - s.c.hp).toBe(28);
+    expect(s.d.maxHp - s.d.hp).toBe(21);
+    expect(s.row).toMatchObject({ heavyCasts: 1, heavyHits: 1 });
+  });
+
+  it("keeps separate release ticks for overlapping shots through a snapshot", () => {
+    const s = lane("tally");
+    s.state.tuning.projectileSpeed = 0.2;
+    s.press("primary");
+    s.wait(0.18);
+    s.press("primary");
+    s.wait(0.08);
+    expect(s.row).toMatchObject({ basicCasts: 2, basicHits: 0 });
+    const snapshot = JSON.parse(JSON.stringify(s.state)) as MatchState;
+    for (let i = 0; i < 55; i++) step(snapshot, []);
+    expect(snapshot.stats.players[0]).toMatchObject({ basicCasts: 2, basicHits: 2 });
+  });
+
+  it("a miss, manual cancellation, switch and refused button have distinct outcomes", () => {
+    const s = lane("pyra");
+    s.press("primary", -6, 10);
+    s.wait(1);
+    s.press("secondary");
+    step(s.state, [{ ...emptyInput(), cancel: true }]);
+    s.press("secondary");
+    s.press("mobility");
+    s.wait(0.5);
+    s.press("mobility");
+    expect(s.row).toMatchObject({ basicCasts: 1, basicHits: 0, heavyCasts: 0, manualCancels: 1, replacements: 1 });
+  });
+
+  it.each(["cairn", "solara"])("excludes utility RMB from %s's accuracy", hero => {
+    const s = lane(hero);
+    s.press("secondary");
+    s.wait(0.6);
+    expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
+    expect(s.row.heavyCasts).toBe(0);
+  });
+
+  it("a control cloud can hit an enemy after its first pulse and does not count a heal", () => {
+    const s = lane("hush");
+    s.b.z = 4.5;
+    s.b.x = -4;
+    s.b.hp -= 15;
+    s.press("secondary", -6);
+    s.wait(0.8);
+    expect(s.row).toMatchObject({ heavyCasts: 1, heavyHits: 0, ultimateHealing: 0 });
+    s.c.x = -5;
+    s.wait(0.1);
+    expect(s.row.heavyHits).toBe(1);
+  });
+
+  it("retains an ultimate's direct damage but counts each enemy only once across ticks", () => {
+    const s = lane("grakk");
+    s.c.x = -4;
+    s.d.x = -8;
+    s.press("ultimate");
+    s.wait(0.8);
+    expect(s.row).toMatchObject({ ultimates: 1, ultimateTargets: 2, ultimateDamage: 42 });
+    expect(s.row.damage).toBe(s.row.ultimateDamage);
+    s.press("mobility");
+    s.wait(0.6);
+    expect(s.row.ultimateDamage).toBe(42);
+  });
+
+  it("credits each Run to Ground bite while the hound stays on the same enemy", () => {
+    const s = lane("borza");
+    s.d.z = -6;
+    s.press("ultimate", s.c.x);
+    s.wait(2.7);
+    expect(s.row.ultimateTargets).toBe(1);
+    expect(s.row.ultimateDamage).toBeGreaterThan(10);
+    expect(s.row.ultimateDamage).toBeCloseTo(s.c.maxHp - s.c.hp);
+  });
+
+  it("counts only effective healing from Vigil, keeps control targets separate from healing", () => {
+    const s = lane("hush");
+    s.b.x = -4;
+    s.b.z = 3;
+    s.b.hp -= 3;
+    s.press("ultimate");
+    s.wait(1.2);
+    expect(s.row).toMatchObject({ ultimateTargets: 1, ultimateHealing: 3, ultimateDamage: 0 });
+  });
+
+  it("counts the first block once even if the stance catches multiple attacks", () => {
+    const s = lane("grakk");
+    s.press("q");
+    s.wait(0.2);
+    s.run(ctx => {
+      for (let i = 0; i < 3; i++) hurt(ctx, s.a, 8, s.c, { from: s.c, shot: true });
+    });
+    expect(s.row).toMatchObject({ defenses: 1, defensesTriggered: 1 });
+  });
+
+  it.each([
+    ["shield", 10, 10, false, 1], ["shield", 10, 9, false, 0], ["shield", 10, 20, false, 0],
+    ["shield", 10, 11, true, 0], ["guard", 0.5, 14, false, 1], ["bubble", 12, 15, false, 0],
+  ] as const)("credits only lethal damage prevented by an ally (%s %s vs %s, self %s)", (id, amount, damage, self, expected) => {
+    const s = lane("trill");
+    s.b.hp = 10;
+    s.run(ctx => {
+      applyStatus(ctx, s.b, { id, amount, duration: 2 }, { source: self ? s.b : s.a });
+      hurt(ctx, s.b, damage, s.c);
+    });
+    expect(s.row.saves).toBe(expected);
+    expect(s.of(s.b).saves).toBe(0);
+  });
+
+  it("credits real cover after a split, once, to the champion who paid", () => {
+    const s = lane("solara");
+    s.b.hp = 10;
+    s.b.z = 2;
+    s.press("q", s.b.x, s.b.z);
+    s.wait(0.2);
+    s.run(ctx => { hurt(ctx, s.b, 14, s.c); });
+    expect(s.b.hp).toBe(3);
+    expect(s.row.saves).toBe(1);
+  });
+});
+
+describe("end-screen details", () => {
+  it("credits the interrupt and the hard impact separately, never a soft bump", () => {
+    const s = scene();
+    for (const body of ["hard", "soft"] as const) {
+      s.run((ctx) => {
+        expect(tryCast(ctx, s.a, "secondary")).toBe(true);
+        knock(ctx, s.a, 1, 0, 4, 0.2, s.c);
+        shoveImpact(ctx, s.a, { nx: -1, nz: 0, depth: 0, solid: { what: "wall" }, body, spiked: false });
+      });
+      s.wait(2);
+    }
+    expect(s.of(s.c)).toMatchObject({ slams: 1, interrupts: 2 });
+    expect(s.of(s.a)).toMatchObject({ slams: 0, interrupts: 0 });
+  });
+
+  it("counts only credited enemy interruptions and triggered counters, without changing score", () => {
+    const s = scene();
+    s.run((ctx) => {
+      expect(tryCast(ctx, s.a, "secondary")).toBe(true);
+      stun(ctx, s.a, 1, s.c);
+    });
+    foldEvents(s.state, [
+      { t: "channelEnd", unit: s.a.id, by: s.c.id },
+      { t: "channelEnd", unit: s.a.id },
+      { t: "channelEnd", unit: s.a.id, by: s.b.id },
+      { t: "castCancel", unit: s.a.id, reason: "cancelled", slot: "secondary", abilityId: "pyra.fireball" },
+      { t: "counter", unit: s.c.id, attacker: s.a.id },
+      { t: "counterBroken", unit: s.c.id, attacker: s.a.id },
+      { t: "companionDeath", unit: s.a.companion, killer: s.c.id },
+      { t: "companionDeath", unit: s.b.companion, killer: s.a.id },
+    ]);
+    expect(s.of(s.c)).toMatchObject({ counters: 1, interrupts: 2, companionsKilled: 1 });
+    expect(s.of(s.a).companionsKilled).toBe(0);
+    expect(s.of(s.b).interrupts).toBe(0);
+    expect(scoreOf(s.of(s.c))).toBe(0);
+  });
+
+  it("records paid R and EX only when they fire and splits them by round", () => {
+    const s = scene();
+    s.a.energy = rules.energy.max;
+    s.run((ctx) => expect(tryCast(ctx, s.a, "companion")).toBe(true));
+    foldEvents(s.state, [{ t: "roundEnd", winner: 0, score: [1, 0] }, { t: "phase", phase: "countdown", round: 2 }]);
+    s.run((ctx) => expect(tryCast(ctx, s.a, "mobility", true)).toBe(true));
+    expect(s.of(s.a).exEnergy).toBe(0);
+    s.wait(0.5);
+    foldEvents(s.state, [{ t: "roundEnd", winner: 0, score: [2, 0] }, { t: "matchEnd", winner: 0, score: [2, 0] }]);
+    expect(s.of(s.a)).toMatchObject({ commandEnergy: rules.energy.commandCost, exEnergy: rules.energy.exCost });
+    expect(summarizeRounds(s.state).map(rows => rows.find(r => r.unit === s.a.id))).toMatchObject([
+      { commandEnergy: rules.energy.commandCost, exEnergy: 0 },
+      { commandEnergy: 0, exEnergy: rules.energy.exCost },
+    ]);
+  });
+});
 
 describe("match score", () => {
   it("credits damage to enemy champions to the one who dealt it", () => {
@@ -230,12 +434,11 @@ describe("match score", () => {
     const rounds = summarizeRounds(state);
     expect(rounds).toHaveLength(state.stats.rounds.length);
     for (const p of state.stats.players) {
-      const of = (k: "damage" | "protection" | "control" | "kills" | "deaths") =>
-        rounds.reduce((n, rows) => n + rows.find((r) => r.unit === p.unit)![k], 0);
-      expect(of("damage")).toBeCloseTo(p.damage, 6);
-      expect(of("control")).toBeCloseTo(p.control, 6);
-      expect(of("kills")).toBe(p.kills);
-      expect(of("deaths")).toBe(p.deaths);
+      for (const k of Object.keys(p) as (keyof typeof p)[]) {
+        if (k === "unit") continue;
+        const sum = rounds.reduce((n, rows) => n + rows.find((r) => r.unit === p.unit)![k], 0);
+        expect(sum, k).toBeCloseTo(p[k], 6);
+      }
     }
     expect(play(false).stats).toEqual(state.stats);
     // Two whole 2v2 bot matches.

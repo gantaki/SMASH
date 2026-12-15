@@ -11,8 +11,8 @@ const ASH = "#b9b6ae";
  * her dust passes through friends and through her Lantern Moth, so one shot can poke the enemy, heal the ally and feed
  * the lantern at once, and where she stands decides which; her pollen is the heal she has to land, on her ally or under
  * her own feet. Every heal of hers is held back by the heal cap (rules.healCap): she buys time, not a second health
- * bar. Weak to whoever kills the lantern, baits her one shove, or pins her against a wall: she is light, and her damage
- * is the lowest in the roster.
+ * bar. Weak to whoever kills the lantern, baits her one shove, or pins her against a wall: she is light, and her strongest shot
+ * needs her own sleep to land first.
  *
  * Her Eyespots (a fear shot on E) waits on the shelf, in packages/sim/src/testKinds.ts.
  */
@@ -33,10 +33,9 @@ export const hush: Champion = {
         kind: "projectile",
         id: "hush.mothdust",
         name: "Mothdust",
-        description: "A dust bolt ({11 m}): {8 damage}, and she heals {2 health}. It passes through her ally, who heals {4 health}, and through the *Lantern Moth*, which it feeds.",
+        description: "Bolt ({11 m}): {9 damage}, or {20 damage} waking a foe she put to [sleep]. Heals her for {2 health}. Passes through allies ({4 health}) and feeds the *Lantern Moth*.",
         icon: "mothdust",
-        // A shot every 0.65 s: about 12 damage a second (a support has to be able to duel, as Battlerite's did, but she
-        // was too strong a support at 0.55 s).
+        // Keep the healing cadence. A well-timed shot after Lullaby or Vigil is her heavy hit.
         cooldown: 0.25,
         castTime: 0.4,
         castMoveMultiplier: 0.2,
@@ -45,14 +44,14 @@ export const hush: Champion = {
         // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
         radius: 0.4,
         // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
-        onHit: { damage: 8, healsCaster: 2 },
+        onHit: { damage: 9, wakeDamage: 20, healsCaster: 2 },
         // A heal at once, every dust that passes (a regen did not add up: a stream of dust was 4 a second, no more).
         allyHeal: 4,
         throughCompanion: { kind: "feed" },
         visual: { core: PALE, glow: FOXFIRE, size: 0.13 },
         cratePush: 1,
         color: FOXFIRE,
-        sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+        sfx: { cast: "moth_draw", fire: "moth_dust", hit: "moth_touch" },
         vfx: { code: "hush_mothdust" },
       },
       {
@@ -61,7 +60,7 @@ export const hush: Champion = {
         description: "As *Mothdust*, but {5} dusts at once, {8°} apart. An ally they pass heals {6 health}, once; each dust through the *Lantern Moth* feeds it.",
         castTime: 0.35,
         castMoveMultiplier: 0.2,
-        // A shotgun: what lands is the damage. One heal an ally, however many dusts pass it (one volley).
+        // One hit or heal per target, even at point-blank range.
         fan: { count: 5, spreadDeg: 8, onePerTarget: true },
         allyHeal: 6,
       },
@@ -70,7 +69,7 @@ export const hush: Champion = {
       kind: "groundAoe",
       id: "hush.moonpollen",
       name: "Moonpollen",
-      description: "A cloud up to {10 m} away settles within {2.5 m} after {0.2 s} and hangs {2.5 s}. An ally who touches it: {8 health} and [regen] {8} a second for {2 s}; an enemy: [blind] {1.5 s}.",
+      description: "Cast for {0.45 s}. After {0.2 s}, a cloud (range {10 m}, radius {2.5 m}) lasts {2.5 s}. Allies get {8 health} and [regen] {8} a second for {2 s}. Enemies get [blind] for {1.5 s}.",
       // A placeholder until Moonpollen has an icon of its own.
       icon: "well",
       // Her heal on ADR 0062's support pass: a cloud whoever comes into gets it from, once, and keeps it when they step
@@ -89,12 +88,13 @@ export const hush: Champion = {
       allies: { heal: 8, status: [{ id: "regen", amount: 8, duration: 2 }], feedsCompanion: 4 },
       cloud: { duration: 2.5 },
       color: PALE,
-      sfx: { cast: "windup_fire", fire: "blink" },
+      sfx: { cast: "moth_draw", fire: "pollen" },
       vfx: { code: "hush_moonpollen" },
     },
     mobility: {
       kind: "blink",
       id: "hush.flit",
+      sfx: { fire: "flit" },
       // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Flit",
@@ -134,14 +134,14 @@ export const hush: Champion = {
       // A support's defence holds something back for herself too (Battlerite's Pestilus 28, Lucie 50 on an ally; Pyra 25).
       self: [{ id: "shield", duration: 2.5, amount: 25 }],
       color: ASH,
-      sfx: { cast: "windup_bash", fire: "shield_bash" },
+      sfx: { cast: "moth_draw", fire: "wing_snap" },
       vfx: { code: "hush_wingbeat" },
     },
     e: {
       kind: "groundAoe",
       id: "hush.lullaby",
       name: "Lullaby",
-      description: "After {0.8 s}, enemies within {2.5 m} of a point up to {10 m} away get [sleep] for {2 s}. Any damage wakes them.",
+      description: "Cast for {0.25 s}. After another {0.8 s}, enemies within {2.4 m} of a point up to {10 m} away get [sleep] for {2 s}. Any damage wakes them.",
       icon: "lullaby",
       cooldown: 8,
       castTime: 0.25,
@@ -152,7 +152,7 @@ export const hush: Champion = {
       delay: 0.8,
       onHit: { damage: 0, status: [{ id: "sleep", duration: 2 }] },
       color: FOXFIRE,
-      sfx: { cast: "windup_fire", fire: "wisp_shot" },
+      sfx: { cast: "moth_draw", fire: "lull" },
       vfx: { code: "hush_lullaby" },
     },
     companion: {
@@ -164,7 +164,7 @@ export const hush: Champion = {
       cooldown: 14,
       energyCost: 25,
       color: FOXFIRE,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "lantern" },
       vfx: { code: "hush_lantern" },
     },
     ultimate: {
@@ -188,7 +188,7 @@ export const hush: Champion = {
       allyTick: [{ id: "regen", amount: 10, duration: 0.75 }],
       feedsCompanion: true,
       color: FOXFIRE,
-      sfx: { cast: "ult_cast" },
+      sfx: { cast: "ult_cast", tick: "vigil_pulse", hit: "vigil_sleep" },
       vfx: { code: "hush_vigil" },
     },
   },

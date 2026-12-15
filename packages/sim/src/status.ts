@@ -2,13 +2,14 @@
 // What each status *is* (category, stacking, what it blocks) is data in packages/content/src/statuses.ts.
 // Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
 
-import { STATUSES, STATUS_IDS, getChampion, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
+import { STATUSES, STATUS_IDS, getChampion, hound, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
 import { breakVeil, burstDoom, cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
+import { blocker, resolveSolid } from "./geometry.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { angleDiff } from "./math.ts";
 import { mouthBlocks } from "./mouth.ts";
-import { abilityOf, companionOf, creditOf, isDouble, isEffigy, kitAbility, onField, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, companionOf, creditOf, isDouble, isEffigy, kitAbility, offGround, onField, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
 
 /** Meters a second under which a champion counts as standing (a numerical tolerance: drift after a stop). */
 const WALK_EPS = 0.3;
@@ -398,6 +399,15 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   }
   // What a spec adds for its one status (a doom that heals, a jinx's price) is kept with the status it put on.
   const on = u.status[id];
+  if (on && id === "maul") {
+    // Emerge beside the quarry, clear of cover. A new ultimate starts a fresh pursuit.
+    const from = opts.source;
+    const side = from ? Math.atan2(u.z - from.z, from.x - u.x) : u.face;
+    const offset = u.radius + hound.radius;
+    const at = resolveSolid(ctx.state, u.x + Math.sin(side) * offset, u.z + Math.cos(side) * offset, hound.radius);
+    on.hound = { ...at, bites: 0 };
+    on.tick = def.tickInterval!;
+  }
   // Whoever put it on last is whom it walks from (as `source` follows the last one, above).
   if (on && def.walks) {
     if (opts.from) on.from = opts.from.id;
@@ -407,7 +417,7 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   if (on && spec.fizzle) on.fizzle = spec.fizzle;
   if (on && spec.snap) on.snap = spec.snap;
   if (on && spec.slow) on.slow = spec.slow;
-  if (def.interrupts) interrupt(ctx, u, id);
+  if (def.interrupts) interrupt(ctx, u, id, source);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration, source });
   return true;
 }
@@ -495,12 +505,13 @@ export function stacksOf(u: Unit, id: StatusId, owner: number): number {
  * `count` more stacks from `source`'s champion, up to `max`, the time started afresh; another champion's are replaced.
  * Returns the stacks now on and whose they are, or null when none could be left (nobody to credit, or the unit cannot take the status).
  */
-export function addStacks(ctx: Ctx, u: Unit, id: StatusId, count: number, max: number, duration: number, source: Unit | null): { owner: number; stacks: number } | null {
+export function addStacks(ctx: Ctx, u: Unit, id: StatusId, count: number, max: number, duration: number, source: Unit | null): { owner: number; stacks: number; refresh?: boolean } | null {
   const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
   if (owner < 0 || count <= 0 || !canReceive(u, id)) return null;
-  const stacks = Math.min(max, stacksOf(u, id, owner) + count);
+  const before = stacksOf(u, id, owner);
+  const stacks = Math.min(max, before + count);
   if (!applyStatus(ctx, u, { id, duration, amount: stacks }, { source })) return null;
-  return { owner, stacks };
+  return before === stacks ? { owner, stacks, refresh: true } : { owner, stacks };
 }
 
 /** Quills `owner` left stuck in the unit (status `quills`): 0 when there are none, or they are another champion's. */
@@ -512,7 +523,7 @@ export function addBarbs(ctx: Ctx, u: Unit, count: number, source: Unit | null):
   const spec = credit ? getChampion(credit.champion).barbs : undefined;
   if (!spec) return;
   const on = addStacks(ctx, u, "quills", count, spec.maxStacks, spec.duration, source);
-  if (on) ctx.events.push({ t: "barbs", unit: u.id, source: on.owner, stacks: on.stacks });
+  if (on) ctx.events.push({ t: "barbs", unit: u.id, source: on.owner, stacks: on.stacks, ...(on.refresh && { refresh: true }) });
 }
 
 // ---------- a doom that is fed and snuffed, a jinx that is spent ----------
@@ -606,7 +617,7 @@ export function clearStatuses(u: Unit): void {
  * basic attack, a disarm spares the rest), a ground dash ends if it blocks moving, and a channel that can be stopped
  * ends if it blocks abilities.
  */
-function interrupt(ctx: Ctx, u: Unit, id: StatusId): void {
+function interrupt(ctx: Ctx, u: Unit, id: StatusId, source: number): void {
   // An unstoppable channel or charge is not stopped by whatever did take hold.
   if (u.kind !== "champion" || unstoppableAction(u)) return;
   const blocks = STATUSES[id].blocks;
@@ -615,10 +626,10 @@ function interrupt(ctx: Ctx, u: Unit, id: StatusId): void {
     u.scurry = null;
     endRoll(ctx, u);
   }
-  if (u.cast && (u.cast.slot === "primary" ? blocks.basic : blocks.abilities)) cancelCast(ctx, u);
+  if (u.cast && (u.cast.slot === "primary" ? blocks.basic : blocks.abilities)) cancelCast(ctx, u, "interrupted", source);
   if (u.channel && blocks.abilities) {
     u.channel = null;
-    ctx.events.push({ t: "channelEnd", unit: u.id });
+    ctx.events.push({ t: "channelEnd", unit: u.id, by: source });
   }
   // A stance kept up by its champion (StatusDef.breaksOnControl) drops when its abilities are shut (an open maw closes
   // by its own rule, mouth.ts). A veil goes as a direct hit takes it: seen again, the ambush it saved lost.
@@ -639,7 +650,10 @@ export function runDownStatuses(ctx: Ctx, u: Unit): void {
   for (const id of ON_TIMER) {
     const s = u.status[id];
     if (!s) continue;
+    const before = s.time;
     s.time = dec(s.time, ctx.dt);
+    if (id === "doom" && before > 0.6 && s.time <= 0.6 && s.time > 0 && !u.dead)
+      ctx.events.push({ t: "doomWarning", unit: u.id, source: s.source });
     if (s.time > 0) continue;
     removeStatus(ctx, u, id, "expired");
     // What its time running out does (a doom): after it is off, so a blow that kills finds nothing left to clear.
@@ -684,6 +698,26 @@ function walking(u: Unit): boolean {
   return Math.hypot(u.mvx, u.mvz) > WALK_EPS;
 }
 
+/** A ground pursuit. Distance lost to a blink or a corner must be made up on foot. */
+function chaseQuarry(ctx: Ctx, u: Unit, dog: NonNullable<StatusState["hound"]>): void {
+  if (!onField(u) || hound.attack.kind !== "melee") return;
+  const dx = u.x - dog.x;
+  const dz = u.z - dog.z;
+  const d = Math.hypot(dx, dz);
+  const gap = d - u.radius - hound.radius / 2;
+  if (gap <= 0) return;
+  const step = Math.min(gap, hound.attack.chaseSpeed * ctx.state.tuning.moveSpeed * ctx.dt) / d;
+  const at = resolveSolid(ctx.state, dog.x + dx * step, dog.z + dz * step, hound.radius);
+  dog.x = at.x;
+  dog.z = at.z;
+}
+
+function canBite(ctx: Ctx, u: Unit, dog: StatusState["hound"]): boolean {
+  return !!dog && onField(u) && !offGround(u) && !isImmaterial(u)
+    && Math.hypot(dog.x - u.x, dog.z - u.z) <= hound.radius + u.radius + rules.companion.bitePad
+    && !blocker(ctx.state, dog, u, 0, true);
+}
+
 /** The statuses that act on a clock (`periodic`: burn, regen) act and run down. Only for a living unit while the round is fought. */
 export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
   if (ctx.state.phase !== "fight") return;
@@ -692,15 +726,24 @@ export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
     const interval = STATUSES[id].tickInterval!;
     if (!s || u.dead) continue;
     s.time = dec(s.time, ctx.dt);
+    if (s.hound) chaseQuarry(ctx, u, s.hound);
     // A bleed (StatusDef.walking) ticks faster while its champion walks.
     const pace = STATUSES[id].walking;
-    s.tick -= pace && walking(u) ? ctx.dt * pace : ctx.dt;
+    const accelerated = pace && walking(u);
+    s.tick -= accelerated ? ctx.dt * pace : ctx.dt;
     if (s.tick <= 0) {
       s.tick += interval;
       const source = unitById(ctx.state, s.source) ?? null;
       // What a tick does is the status's own data, so a new damage-over-time or heal-over-time status is only a row.
-      if (STATUSES[id].periodic === "damage") hurt(ctx, u, s.amount * interval, source, { dot: true });
-      else if (STATUSES[id].periodic === "heal") heal(ctx, u, s.amount * interval, source);
+      if (STATUSES[id].periodic === "damage") {
+        // The hound's bites are the damage of Run to Ground itself. Shared burns and bleeds can
+        // be refreshed by unrelated abilities, so they do not inherit the last ultimate's credit.
+        const metric = id === "maul" && source?.kind === "champion" ? abilityOf(source, "ultimate")?.id : undefined;
+        // Missing a bite spends that beat. Catching up never pays out missed damage.
+        const landed = (id !== "maul" || canBite(ctx, u, s.hound)) && hurt(ctx, u, s.amount * interval, source, { dot: true, metric });
+        if (landed && s.hound) s.hound.bites++;
+        if (landed && id === "bleed" && accelerated) ctx.events.push({ t: "bleedStep", unit: u.id });
+      } else if (STATUSES[id].periodic === "heal") heal(ctx, u, s.amount * interval, source, s.slot);
     }
     if (u.status[id] === s && s.time <= 0) removeStatus(ctx, u, id, "expired");
   }

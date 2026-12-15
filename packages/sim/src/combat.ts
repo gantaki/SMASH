@@ -1,7 +1,8 @@
 // Damage, status effects and forced movement. Every hit in the game goes through hurt(). What a shove ends in when it
 // runs into something solid is impact.ts.
 
-import { getChampion, COOLDOWN_SLOTS, OBSTACLES, STATUSES, arena, rules, type ObstacleKind, type OnHit, type StatusSpec } from "@smash/content";
+import { getChampion, COOLDOWN_SLOTS, OBSTACLES, STATUSES, arena, rules, type AbilitySlot, type ObstacleKind, type OnHit, type StatusSpec } from "@smash/content";
+import { recordContact } from "./stats.ts";
 import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { arenaOf } from "./floor.ts";
@@ -84,8 +85,11 @@ export interface HurtOptions {
   directed?: boolean;
   /** A directed blow that shoves (applyOnHit): a counter or a fake-out it meets is broken, and the blow lands whole. */
   pierces?: boolean;
-  /** The ability whose hit it is, reported in the damage event (for presentation only: a voice line). */
+  /** The ability whose hit it is, reported in the damage event for presentation (voice lines and impact sounds). */
   ability?: string;
+  /** Attribution for a delayed effect without changing its existing presentation or sound. */
+  metric?: string;
+  release?: number;
   /** A shot that went through a gate pair: its pull drags the target back through it (`pull`'s `via`). */
   via?: PullVia;
   /**
@@ -135,10 +139,10 @@ export function endMovement(ctx: Ctx, u: ChampionUnit): void {
   u.mvx = u.mvz = 0;
 }
 
-export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted"): void {
+export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" | "replaced" = "interrupted", by?: number): void {
   if (u.kind !== "champion" || !u.cast) return;
   const a = abilityOf(u, u.cast.slot);
-  ctx.events.push({ t: "castCancel", unit: u.id, slot: u.cast.slot, abilityId: a?.id ?? "", reason });
+  ctx.events.push({ t: "castCancel", unit: u.id, slot: u.cast.slot, abilityId: a?.id ?? "", reason, ...(by !== undefined ? { by } : {}) });
   u.cast = null;
 }
 
@@ -146,10 +150,10 @@ export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted
  * A channel ends, cut short (no finale): what forced movement does to it. One that cannot be stopped never gets here,
  * as its champion cannot be moved (`movable`).
  */
-export function breakChannel(ctx: Ctx, u: Unit): void {
+export function breakChannel(ctx: Ctx, u: Unit, by: number): void {
   if (u.kind !== "champion" || !u.channel) return;
   u.channel = null;
-  ctx.events.push({ t: "channelEnd", unit: u.id });
+  ctx.events.push({ t: "channelEnd", unit: u.id, by });
 }
 
 export function addEnergy(u: ChampionUnit, amount: number): void {
@@ -160,7 +164,7 @@ export function addEnergy(u: ChampionUnit, amount: number): void {
  * Restores health, up to the champion's heal cap (rules.healCap): damage takes the cap down with it, so a heal gives
  * back only part of what was lost. Returns how much was actually healed.
  */
-export function heal(ctx: Ctx, u: Unit, amount: number, source: Unit | null): number {
+export function heal(ctx: Ctx, u: Unit, amount: number, source: Unit | null, slot?: AbilitySlot | null): number {
   if (u.dead || amount <= 0 || !fighting(ctx)) return 0;
   // Reduce the healer's output before the cap. Incoming heals from other sources are unaffected.
   if (source) amount *= statFactor(source, "healingDealt");
@@ -170,6 +174,10 @@ export function heal(ctx: Ctx, u: Unit, amount: number, source: Unit | null): nu
   const healer = creditOf(ctx.state, source ?? undefined);
   // Health given back pays the healer's bar as damage does (rules.energy.perHeal).
   if (healer && u.kind === "champion" && healer.team === u.team) addEnergy(healer, healed * rules.energy.perHeal);
+  if (slot === "ultimate" && healer && u.kind === "champion" && healer.team === u.team && ctx.state.config.mode !== "training") {
+    const row = ctx.state.stats.players.find(p => p.unit === healer.id);
+    if (row) row.ultimateHealing += healed;
+  }
   ctx.events.push({ t: "heal", unit: u.id, source: healer?.id ?? -1, amount: healed, x: u.x, z: u.z });
   return healed;
 }
@@ -199,6 +207,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   const creditId = credit?.id ?? -1;
   const dot = !!opts.dot;
   const origin = opts.from ? { fromX: opts.from.x, fromZ: opts.from.z } : {};
+  const metric = opts.metric ?? opts.ability;
   const ability = opts.ability ? { abilityId: opts.ability } : {};
   // A weakened unit's own blows land lighter, on whatever they land. What it has already set going (a burn, a zone,
   // a slam) is not a blow of its own any more.
@@ -223,7 +232,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (target === "orb") return state.orb.alive;
     // (Nor does a ground strike that deals nothing reach a perch: a circle that only puts a status on, a Paper Frog.)
     if (opts.ground && hasStatus(target, "perch")) return false;
-    return !target.dead && !isInvulnerable(target);
+    if (target.dead || isInvulnerable(target)) return false;
+    if (metric && credit && target.kind === "champion") recordContact(state, credit, target, metric, 0, opts.release);
+    return true;
   }
   // The training range's damage multiplier, after that test: at 0% a blow is still a blow (it breaks a veil, wakes a
   // sleeper, can be parried), it only takes no health.
@@ -234,7 +245,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (!orb.alive) return false;
     orb.hp -= damage;
     orb.lastHitter = creditId;
-    events.push({ t: "damage", target: -1, targetKind: "orb", source: creditId, amount: damage, absorbed: 0, reduced: 0, x: orb.x, z: orb.z, dot, ...origin });
+    events.push({ t: "damage", target: -1, targetKind: "orb", source: creditId, amount: damage, absorbed: 0, reduced: 0, x: orb.x, z: orb.z, dot, ...origin, ...ability });
     if (orb.hp <= 0) breakOrb(ctx);
     return true;
   }
@@ -317,6 +328,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   }
   const bubbleAbsorbed = absorbed;
   const shield = statusOf(target, "shield");
+  const shieldOwner = shield?.source;
   if (shield && shield.amount > 0) {
     const took = Math.min(shield.amount, damage);
     absorbed += took;
@@ -325,6 +337,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (shield.amount <= 0) removeStatus(ctx, target, "shield", "broken");
   }
   // Split only actual damage after barriers. A sacrifice never enters hurt again, even with reciprocal bonds.
+  const beforeCover = damage;
   const guard = coverOwner(ctx, target);
   if (guard && target.cover && damage > 0) {
     const { share, reduction } = target.cover;
@@ -334,6 +347,19 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Energy is paid for the health the blow takes: a killing blow pays for what was left, not for its whole size.
   const taken = Math.min(damage, Math.max(0, target.hp));
   target.hp -= damage;
+  if (credit && metric) recordContact(state, credit, target, metric, taken + absorbed, opts.release);
+  // A save is the final ally barrier that changed this hit from lethal to survivable.
+  // Never infer a save from overhealing, a self shield, enemy bubbles or a later death.
+  if (target.hp > 0 && state.config.mode !== "training") {
+    const blocked = absorbed - bubbleAbsorbed;
+    const giver = beforeCover - damage >= target.hp ? guard?.id
+      : !guard && blocked >= target.hp ? shieldOwner
+      : !guard && !inBristleArc(target, opts) && reduced >= target.hp + (shield?.amount ?? 0) + (bubble?.amount ?? 0) ? statusOf(target, "guard")?.source : undefined;
+    if (giver !== undefined && giver !== target.id && championById(state, giver)?.team === target.team) {
+      const row = state.stats.players.find(p => p.unit === giver);
+      if (row) row.saves++;
+    }
+  }
   // The heal cap follows the health down: what is lost beyond the margin is lost for the round.
   target.healCap = Math.min(target.healCap, Math.max(0, target.hp) + rules.healCap.margin);
   // What a shield took counts as damage taken, as it does for waking a sleeper.
@@ -609,9 +635,9 @@ export function carry(ctx: Ctx, t: Unit, by: ChampionUnit, time: number): boolea
   if (!movable(t)) return false;
   clearGroundDash(ctx, t);
   t.forced = { vx: 0, vz: 0, time, total: time, kind: "carry", source: by.id, slamStun: 0, slamDamage: 0, through: by.id };
-  cancelCast(ctx, t);
+  cancelCast(ctx, t, "interrupted", t.forced.source);
   // A channel that can be stopped ends in his hands (one that cannot is not caught at all).
-  breakChannel(ctx, t);
+  breakChannel(ctx, t, t.forced.source);
   return true;
 }
 
@@ -789,8 +815,8 @@ export function knock(
   // Only a strong shove interrupts, a wind-up and a channel alike: a weak one moves the body, and a wind-up goes on
   // (units.ts holds it back until the shove is over), a channel too.
   if (!t.forced.weak) {
-    cancelCast(ctx, t);
-    breakChannel(ctx, t);
+    cancelCast(ctx, t, "interrupted", t.forced.source);
+    breakChannel(ctx, t, t.forced.source);
   }
 }
 
@@ -829,8 +855,8 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
     t.forced.anchor = anchor;
     t.forced.slamStun = rules.slam.stun;
   }
-  cancelCast(ctx, t);
-  breakChannel(ctx, t);
+  cancelCast(ctx, t, "interrupted", t.forced.source);
+  breakChannel(ctx, t, t.forced.source);
 }
 
 /**
@@ -910,7 +936,11 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   if (target !== "orb" && target.kind === "companion" && isEffigy(target)) return hitEffigy(ctx, target, onHit, source, ox, oz, opts);
   // A directed blow that shoves breaks through a counter stance (HurtOptions.directed).
   const pierces = !!opts.directed && (!!onHit.knockback || !!opts.pierces);
-  if (!hurt(ctx, target, onHit.damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
+  // Read sleep before damage breaks it. A single hit keeps the usual shield, energy and healing rules.
+  const wakes = onHit.wakeDamage !== undefined && target !== "orb" && target.kind === "champion"
+    && source?.kind === "champion" && target.team !== source.team && statusOf(target, "sleep")?.source === source.id;
+  const damage = wakes ? onHit.wakeDamage! : onHit.damage;
+  if (!hurt(ctx, target, damage, source, { ...opts, pierces, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
     // The orb is everyone's enemy (docs/ARENAS.md): what shoves a champion shoves it (a tug tugs it); a hook drags it
     // in; a nail drives it into what stands within reach behind it; a burn burns it; a blow that heals its dealer off an
@@ -952,7 +982,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   // Before the shove: the light this hit leaves already carries it.
   if (onHit.light) {
     const on = addStacks(ctx, target, "light", onHit.light.stacks ?? 1, onHit.light.maxStacks, onHit.light.duration, source);
-    if (on) ctx.events.push({ t: "lighten", unit: target.id, source: on.owner, stacks: on.stacks });
+    if (on) ctx.events.push({ t: "lighten", unit: target.id, source: on.owner, stacks: on.stacks, ...(on.refresh && { refresh: true }) });
   }
   // A doom its own champion put on the target: fed by this hit (or filled), or snuffed (it goes off now).
   if (onHit.feedsDoom) feedDoom(ctx, target, onHit.feedsDoom, source);
@@ -1033,9 +1063,9 @@ export interface ObstacleBlow {
 
 /** What can be broken loses health and breaks; stone and concrete take nothing. A raised wall is taken off the field. */
 export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number, blow?: ObstacleBlow): void {
-  if (!o.alive || !fighting(ctx)) return;
+  if (!o.alive || damage <= 0 || !fighting(ctx)) return;
   // A damaging blow rings the pair. Walking into a bumper and bouncing off it stay passive.
-  if (o.kind === "bumper" && damage > 0 && blow?.by) {
+  if (o.kind === "bumper" && blow?.by) {
     const s = ctx.state;
     if (!s.training.lab && arenaOf(s).echo && (!s.echo || s.roundTime - s.echo.at >= rules.echo.cooldown - 1e-9)) {
       s.echo = { at: s.roundTime, dir: o.x < 0 ? -1 : 1, source: creditOf(s, blow.by)?.id ?? blow.by.id, hit: [], orb: false };

@@ -42,18 +42,18 @@ his Anchor (the bots do not aim it) and Grakk's Leap to the Hound's quarry (no e
 
 ## The last bot batch
 
-**4 December 2026**, commits ef55d80 and 190fef5. Normal bots, 40 matches a pairing, the Stone Arena and the Forge.
-Overall win rates run from 24% to 79%; 99 pairings at 80% or more, both arenas counted. Rounds last 30.9 s and 30.0 s
-on average, and 44% and 39% of them reach sudden death. The Forge it was run on was the 18 m one, before it grew to
-21 m. Strong skews (Stone Arena / Forge):
+**15 December 2026.** Normal bots, all 171 distinct pairings on Stone Arena and Forge. One seed on
+each arena, both starting sides. See [Duel results](DUEL_RESULTS.md) for the full before and after
+tables and limitations. The original and final results each cover 684 matches, with 72 per champion.
 
-- **Grakk** is on top (79% / 78%) and beats Rosmar, Tenebra, Senba and Atrax 95–98%.
-- **Gochu** beats Tenebra, Trill and Senba 95–98%; **Atrax** beats Trill 98%.
-- **The bottom**: Rosmar 24% / 23%, Tenebra 28% / 26%, Chanchu 28% / 35%. The ranged kits without a shield or a heal
-  of their own lose to the divers.
-
-It predates the RMB rework ([ADR 0062](adr/0062-rmb-is-the-heavy-hit.md)): every RMB shot has new numbers since, and
-none of the skews above can be read as standing.
+- Hystrix went from 68 wins to 45. Phalena went from 33 to 44, but 95% of her rounds still reach
+  sudden death. Her wins alone hide how little pressure she can exert early.
+- Pyra won 31/36 on each arena. Borza won 28/36 and 32/36. Each beat every opponent at least once.
+  These results predate the changes to Pyra's shots and Borza's hounds. Check approach routes and
+  punish windows with human players before cutting damage again.
+- Atrax won 2/36 on Stone Arena and 6/36 on Forge. A bot that stays to trade basic attacks misses
+  his intended pattern. Check a fast approach, one or two hits and an escape. Leave Atrax and Grakk
+  alone pending human playtests. Zari's kit is still in development.
 
 ## Open questions
 
@@ -65,7 +65,7 @@ none of the skews above can be read as standing.
   burst race once people dodge, raise health or lower damage across the board rather than adding a mechanic. The RMB
   rework ([ADR 0062](adr/0062-rmb-is-the-heavy-hit.md)) roughly doubled an RMB's damage a second on purpose: the
   playtest decides whether basic attacks give some back.
-- **Is the slam enough of a payoff** (0.6 s stun and 10 damage by default)? It decides nothing alone; it buys the
+- **Is the slam enough of a payoff** (0.7 s stun and 10 damage by default)? It decides nothing alone; it buys the
   follow-up. Levers if it is too little: the stun, the slam's damage, more spiked walls.
 - **Basic attacks do not slow.** Can melee still stay on a ranged foe, and can ranged still keep melee off? Is a 1 s
   cancel cooldown the right price for a feint?
@@ -109,9 +109,8 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
   Portals and gates with a swallowed, carried or perched unit, a Double through a gate, a Da Capo on a carried ally:
   untested. The smoke run finding nothing there is not the same as a test: a bot walks into a gate only by accident.
 - **EX abilities.** Is one a champion enough, and which button should a second one go on? Is Shift, under the little
-  finger next to WASD, comfortable together with Space and Q? **Shift + RMB opens Firefox's own context menu**
-  (Firefox does not let a page cancel it with Shift held): the modifier has to change, become rebindable or get a
-  second key before the game is played in Firefox.
+  finger next to WASD, comfortable together with Space and Q? F now casts the single EX directly, avoiding
+  Firefox's Shift + RMB menu. How should the shortcut work if a kit gets a second EX?
 - **Seven buttons plus Shift**: is it still a game picked up in fifteen seconds? Do two control buttons back to back
   hold an enemy too long?
 - **Readability, to look at with people**: three timers on one enemy (Tenebra), a Double the enemy is meant to mistake
@@ -119,10 +118,9 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
   it (Atrax). The colours of the newer statuses were assigned to be told apart, not approved.
 - **2v2**: a Colosseum or a Maelstrom catches two. Should allies' walls block allies?
 - **More companions per champion**: chosen before the match, or swapped mid-match?
-- **Supports that win a duel** (`GAME_DESIGN.md` §5, "A support heals"): Trill is rebuilt that way, and the last batch
-  predates it (it had him losing 98% to Atrax). Phalena is rebuilt as the healer (Moonpollen's cloud, Vigil that
-  ends in a sleep); Chanchu heals through his Tongue and his Tadpole's leftover bubble, his one shove still his one
-  escape (he was at the bottom of the last batch).
+- **Supports that win a duel** (`GAME_DESIGN.md` §5, "A support heals"). Phalena and Chanchu both won
+  more than half of the sampled matches. Trill won 32 of 72. Check how often a player can time a
+  waking hit during Lullaby without an ally or a burn waking the target first.
   Is Moonpollen (8 health and 16 of regen to each friend who touches the cloud, every 5.5 s, inside the heal cap) enough
   for a support to outlast a diver, and is its 2.5 m blind on whoever walks in too strong (the lever: 2 m)? Aria heals
   only off a hit or with a friend near the enemy: does Trill heal enough when his side spreads out?

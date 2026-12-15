@@ -540,7 +540,7 @@ describe("Pounce: a leap with a second press", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     s.press(0, "mobility", 10, 4.5);
-    s.run(0.1);
+    s.run(pounce.duration - 0.15);
     s.press(0, "mobility", 20, 4.5);
     const ev = s.run(2 * pounce.duration + 0.2);
     expect(fired(ev, pounce.id)).toBe(1);

@@ -29,6 +29,25 @@ describe("what a button covers on the floor (reach.ts)", () => {
     expect(reachOf(ability("latch", "latch.pounce"), getChampion("latch"))?.reach).toBe(6);
   });
 
+  it("distinguishes departures, arrivals, wider charges and line widths", () => {
+    const reach = (id: string, slot: "primary" | "secondary" | "q" | "e" | "mobility", ex = false) => {
+      const c = getChampion(id);
+      const a = c.abilities[slot]!;
+      return reachOf(ex ? a.ex! : a, c);
+    };
+    expect(reach("hush", "mobility")).toEqual({ reach: 7, departure: 2.5, area: { radius: 2.5, at: "edge" } });
+    expect(reach("trill", "mobility", true)?.departure).toBe(3);
+    expect(reach("ferro", "mobility")?.area).toEqual({ at: "self", radius: 3 });
+    expect(reach("ferro", "q")?.area).toEqual({ at: "self", radius: 2.5 });
+    expect(reach("borza", "mobility")?.area).toEqual({ at: "self", radius: 2.5 });
+    expect(reach("borza", "e")?.area).toEqual({ at: "edge", radius: 1.2 });
+    expect(reach("gochu", "secondary")?.area).toEqual({ at: "edge", radius: 2 });
+    expect(reach("solara", "secondary")).toMatchObject({ area: { radius: 2.5 }, outer: 3.5 });
+    expect(reach("cairn", "primary")).toMatchObject({ area: { radius: 1.8 }, outer: 2.2 });
+    expect(reach("nagi", "secondary")).toEqual({ reach: 10 });
+    expect(reach("nagi", "e")).toEqual({ reach: 9 });
+  });
+
   it("draws a companion command's throw and what the thing covers where it lands", () => {
     expect(reachOf(ability("lune", "lune.moon"), getChampion("lune"))).toEqual({ reach: 11, area: { radius: 5, at: "edge" } });
     expect(reachOf(ability("pyra", "pyra.wisp"), getChampion("pyra"))).toEqual({ reach: 11, area: { radius: 6, at: "edge" } });

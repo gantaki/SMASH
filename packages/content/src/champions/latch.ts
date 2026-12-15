@@ -17,7 +17,7 @@ const LANDED: readonly StatusSpec[] = [{ id: "empowered", duration: 3 }];
  * plain strike is weak. A wall, for him, is something tall, and his Grapple Stake, which stands wherever he throws it. His
  * Frenzy is the end of a hunt: every strike heavy, and nothing else to press, so it is for after the enemy has spent
  * their way out (the owner's call).
- * A first draft: no playtest and no bot batch yet (docs/champions/atrax.md).
+ * Duel test notes in docs/champions/atrax.md.
  */
 export const latch: Champion = {
   id: "latch",
@@ -25,7 +25,7 @@ export const latch: Champion = {
   role: "Spider-masked assassin · melee",
   blurb: "Everyone throws you at a wall; he drives his own. Perches on his line, pounces off walls and stakes, and every landing makes his next strike heavy.",
   playable: true,
-  stats: { hp: 190, radius: 0.7 },
+  stats: { hp: 200, radius: 0.7 },
   color: SILK,
   particles: [PALE, BARK],
   companion: stake,
@@ -35,17 +35,17 @@ export const latch: Champion = {
       kind: "cone",
       id: "latch.fang",
       name: "Fang",
-      description: "After a {0.15 s} wind-up, a slash of one hook: {7 damage}. [empowered] after any landing: a {0.3 s} wind-up, both hooks for {18 damage}, a {40%} [slow] for {1 s}, and he heals {8 health}.",
+      description: "After a {0.15 s} wind-up, a {2.9 m} slash for {8 damage}. [empowered] on landing: a {0.3 s} wind-up, {18 damage}, a {40%} [slow] for {1 s} and he heals {8 health}.",
       icon: "fang",
       // The owner asked for 0.15, but a melee strike's moment after the cast (rules.afterCast) is 0.25 s: this is the
       // pace it is played at. Faster than 0.15 would also let a Frenzy past its 100 damage.
       cooldown: 0.25,
       castTime: 0.15,
       castMoveMultiplier: 0.85,
-      range: 2.6,
+      range: 2.9,
       halfAngleDeg: 45,
       // Weak and quick by design, one hook and then the other: the strike that matters is the one after a landing.
-      onHit: { damage: 7 },
+      onHit: { damage: 8 },
       // The strike after a landing feeds him: a diver with no way to win back what a shield took. Both
       // hooks, raised crossed and torn down apart, announced 0.3 s (the owner's call): that wind-up paces
       // a Frenzy, every strike of which is this one, to about 100 damage over its 3 s.
@@ -53,28 +53,28 @@ export const latch: Champion = {
       empoweredOnHit: { damage: 18, status: [{ id: "slow", duration: 1, amount: 0.4 }], healsCaster: 8 },
       color: SILK,
       vfx: { code: "latch_fang" },
-      sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
+      sfx: { fire: "fang_cut", hit: "fang_hit" },
     },
     secondary: {
       kind: "projectile",
       id: "latch.dragline",
       name: "Dragline",
-      description: "A silk line ({10 m}) sticks to what it hits first. A tall wall: he is pulled up to [perch] on it for {1.5 s}. An enemy: {8 damage}; he lands beside it, [empowered] for {3 s}.",
+      description: "A silk line ({10 m}) sticks to what it hits first. A tall wall: he is pulled up to [perch] on it for {1.5 s}. An enemy: {12 damage}; he lands beside it, [empowered] for {3 s}.",
       icon: "dragline",
-      cooldown: 6,
+      cooldown: 5,
       castTime: 0.4,
       castMoveMultiplier: 0.4,
       speed: 40,
       range: 10,
       radius: 0.3,
-      onHit: { damage: 8 },
+      onHit: { damage: 12 },
       // Up to 1.5 s on the wall (only a tall one, a stake included, `perchable` in the sim: not a crate); pulled to an enemy he stops
       // 1.2 m short of it. A stun on the perch knocks him off with no landing.
       tether: { perch: 1.5, stopDistance: 1.2, landed: LANDED },
       visual: { core: PALE, glow: SILK, size: 0.12 },
       color: SILK,
       vfx: { code: "latch_dragline" },
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
+      sfx: { cast: "web_draw", fire: "web_fly" },
     },
     mobility: withEx<LeapAbility>(
       {
@@ -83,7 +83,7 @@ export const latch: Champion = {
         // Immaterial frames (ADR 0047): high in the air, the second leap too: out of reach but for the take-off and the landing.
         immaterial: { phase: "travel", skipStart: 0.08, skipEnd: 0.08 },
         name: "Pounce",
-        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {50%} [slow] within {2 m}. Again in {2 s}: a {5 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
+        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {50%} [slow] within {1.8 m}. Again in {2 s}: a {5 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
         icon: "pounce",
         cooldown: 8,
         maxRange: 6,
@@ -99,7 +99,7 @@ export const latch: Champion = {
         ontoTop: { snap: 1, perch: 1.5 },
         color: SILK,
         vfx: { code: "latch_pounce" },
-        sfx: { hit: "ground_slam" },
+        sfx: { fire: "web_vault" },
       },
       {
         id: "latch.pounce.ex",
@@ -146,7 +146,7 @@ export const latch: Champion = {
       onHit: { damage: 8, status: [{ id: "slow", duration: 2, amount: 0.8, fading: true }] },
       color: PALE,
       vfx: { code: "latch_silkspray" },
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
+      sfx: { cast: "web_draw", fire: "web_spray", hit: "fang_hit" },
     },
     companion: {
       kind: "companionCommand",
@@ -157,7 +157,7 @@ export const latch: Champion = {
       cooldown: 12,
       energyCost: 25,
       color: SILK,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "web_fly" },
     },
     ultimate: {
       kind: "buff",
@@ -174,7 +174,7 @@ export const latch: Champion = {
       status: [{ id: "frenzy", duration: 3, amount: 0.2 }],
       color: SILK,
       vfx: { code: "latch_frenzy" },
-      sfx: { fire: "ult_cast" },
+      sfx: { fire: "web_frenzy" },
     },
   },
 };

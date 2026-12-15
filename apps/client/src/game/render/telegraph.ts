@@ -98,6 +98,11 @@ export function drawsWindUp(champion: Pick<Champion, "abilities">, slot: Ability
   return basic || !isBasicAttack(champion, slot, ability);
 }
 
+/** Neither a cast bar nor a cancelled gesture should announce Jana's private actions. */
+export function privateCast(a: Ability | undefined): boolean {
+  return a?.kind === "fakeOut" || a?.kind === "switch";
+}
+
 /**
  * The kinds whose wind-up lands on an area of the ground, away from the caster or round it: a circle (a meteor, a
  * blow's circle, a dome, a rewind's, a gust's or a wound-up burst's round her), a stripe or a shock along the floor, a ring of walls, a

@@ -48,6 +48,8 @@ function build(reach: Reach, color: THREE.ColorRepresentation): Shapes {
   if (reach.area) {
     const area = new THREE.Group();
     area.add(mesh(flatRing(reach.area.radius, LOOK.line), LOOK.areaLine), mesh(flatDisc(reach.area.radius), LOOK.areaFill));
+    if (reach.outer) area.add(mesh(flatRing(reach.outer, LOOK.line), LOOK.lineOpacity));
+    if (reach.departure) root.add(mesh(flatRing(reach.departure, LOOK.line), LOOK.areaLine), mesh(flatDisc(reach.departure), LOOK.areaFill));
     root.add(area);
     if (reach.area.at === "edge") edge = area;
   }

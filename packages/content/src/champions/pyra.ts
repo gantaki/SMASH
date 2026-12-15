@@ -26,7 +26,7 @@ export const pyra: Champion = {
       kind: "projectile",
       id: "pyra.fireBolt",
       name: "Fire Bolt",
-      description: "After a {0.35 s} wind-up, a bolt ({11 m}): {11 damage}. On an enemy that burns, the [burn] runs {1 s} longer, never past its full length.",
+      description: "After a {0.35 s} wind-up, a bolt ({11 m}): {10 damage}. On an enemy that burns, the [burn] runs {1 s} longer, never past its full length.",
       icon: "bolt",
       cooldown: 0.4,
       castTime: 0.35,
@@ -36,21 +36,21 @@ export const pyra: Champion = {
       // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.44,
       // Keeps a burn going (Battlerite's Ashka): what her Fireball, Firewall and Wisp lit, her bolts keep alight.
-      onHit: { damage: 11, prolongs: KEEP_BURNING },
+      onHit: { damage: 10, prolongs: KEEP_BURNING },
       // Through her Firewall: a small burn on top (burns do not add up: it counts only while no bigger one runs).
-      kindled: { onHit: { damage: 11, prolongs: KEEP_BURNING, status: [KINDLE_BURN] } },
+      kindled: { onHit: { damage: 10, prolongs: KEEP_BURNING, status: [KINDLE_BURN] } },
       visual: { core: "#ffe2a0", glow: FIRE, size: 0.24 },
       cratePush: 3,
       color: FIRE,
       // A hybrid: Spine flashes where she casts and where it lands; in flight a ball of fire and a ribbon in code.
       vfx: { fire: "pyra_cast", hit: "pyra_bolt_hit", code: "pyra_fire_bolt" },
-      sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_hit" },
+      sfx: { cast: "ember_draw", fire: "ember_bolt", hit: "fire_hit" },
     },
     secondary: {
       kind: "projectile",
       id: "pyra.fireball",
       name: "Fireball",
-      description: "After a {0.75 s} wind-up: {20 damage} and [burn] for {3 s} ({4 damage} a second). Through the *Wisp* it splits into {3} of {12 damage}; through the *Firewall* it burns {6} a second.",
+      description: "After a {0.75 s} wind-up, fires {13 m} for {18 damage} and [burn] for {3 s} ({4 damage} a second). *Wisp* splits it into {3} of {12 damage}. *Firewall* raises burn to {6} a second.",
       icon: "orb",
       cooldown: 5,
       castTime: 0.75,
@@ -58,9 +58,9 @@ export const pyra: Champion = {
       speed: 38,
       range: 13,
       radius: 0.62,
-      onHit: { damage: 20, status: [{ id: "burn", duration: 3, amount: 4 }] },
+      onHit: { damage: 18, status: [{ id: "burn", duration: 3, amount: 4 }] },
       // Through her Firewall: easier to land, and it burns harder.
-      kindled: { radius: 0.8, onHit: { damage: 20, status: [{ id: "burn", duration: 3, amount: 6 }] } },
+      kindled: { radius: 0.8, onHit: { damage: 18, status: [{ id: "burn", duration: 3, amount: 6 }] } },
       visual: { core: "#fff0c0", glow: "#ff5a1f", size: 0.44, heavy: true },
       cratePush: 8,
       throughCompanion: {
@@ -80,12 +80,13 @@ export const pyra: Champion = {
       color: "#ff5a1f",
       // A hybrid: the Spine flash of the release; the ball gathered in her hand, its flight and its blast in code.
       vfx: { fire: "pyra_cast_big", code: "pyra_fireball" },
-      sfx: { cast: "fire_charge", fire: "fireball", hit: "fire_explosion" },
+      sfx: { cast: "inferno_draw", fire: "inferno", split: "wisp_split", hit: "fire_explosion" },
     },
     mobility: withEx<BlinkAbility>(
       {
         kind: "blink",
         id: "pyra.blink",
+        sfx: { fire: "ember_step" },
         // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
         immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
         name: "Blink",
@@ -115,7 +116,7 @@ export const pyra: Champion = {
       kind: "nova",
       id: "pyra.flameShield",
       name: "Flame Shield",
-      description: "Enemies within {3.5 m}: {6 damage} and *Knockback* {3 m}; crates are thrown too. She gets a [shield] of {25} for {2.5 s}.",
+      description: "Enemies within {3.4 m}: {6 damage} and *Knockback* {3 m}; crates are thrown too. She gets a [shield] of {25} for {2.5 s}.",
       icon: "shield",
       cooldown: 9.5,
       recovery: 0.2,
@@ -146,7 +147,7 @@ export const pyra: Champion = {
       // Put on again every half second while they stand in it: stepping out ends the slow within a second.
       onTick: { damage: 0, status: [{ id: "burn", duration: 2, amount: 3 }, { id: "slow", duration: 1, amount: 0.5, fading: true }] },
       color: "#ff6a1a",
-      sfx: { cast: "windup_fire", fire: "fireball", hit: "fire_hit" },
+      sfx: { cast: "ember_draw", fire: "flame_front", hit: "fire_hit" },
     },
     companion: {
       kind: "companionCommand",
@@ -157,13 +158,13 @@ export const pyra: Champion = {
       cooldown: 11,
       energyCost: 25,
       color: FIRE,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "wisp_call" },
     },
     ultimate: {
       kind: "groundAoe",
       id: "pyra.meteor",
       name: "Meteor",
-      description: "After {1 s}, a meteor strikes a point up to {13 m} away: {45 damage} and [stun] for {0.8 s} to enemies within {4 m}.",
+      description: "Cast for {0.2 s}. After another {1 s}, a meteor strikes a point up to {13 m} away: {45 damage} and [stun] for {0.8 s} to enemies within {4 m}.",
       icon: "meteor",
       cooldown: 0,
       energyCost: 100,

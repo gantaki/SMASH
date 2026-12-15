@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getChampion, playableChampions, score as scoreRules } from "@smash/content";
 import { RANDOM_PICK, type ChampionPick } from "@smash/protocol";
-import type { SummaryRow } from "@smash/sim";
+import { TICK_DT, type SummaryRow } from "@smash/sim";
 import type { MatchSummary } from "../game/Game.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { championRole } from "../i18n/content.ts";
@@ -140,7 +140,7 @@ export function EndScreen({
             </div>
           </div>
         ) : (
-          <ScoreTable rows={rows} viewerSlot={summary.viewerSlot} viewerTeam={summary.viewerTeam} />
+          <ScoreTable round={round} rows={rows} viewerSlot={summary.viewerSlot} viewerTeam={summary.viewerTeam} />
         )}
 
         {onlineConnected && (
@@ -254,51 +254,159 @@ const CROWN = (
   </svg>
 );
 
-/** The match score (or one round's): one compact row a champion, the viewer's team first, the MVP marked (docs/GAME_DESIGN.md §2 "Match score"). */
-function ScoreTable({ rows, viewerSlot, viewerTeam }: { rows: readonly SummaryRow[]; viewerSlot: number; viewerTeam: 0 | 1 }) {
+const views = { overview: tKey("Overview"), combat: tKey("Combat"), resources: tKey("Resources") };
+type View = keyof typeof views;
+
+interface Column {
+  name: string;
+  hint: string;
+  value: (row: SummaryRow) => string | number;
+  total?: boolean;
+}
+
+/** All views keep the same team order, player column and MVP. Only the overview determines the score. */
+function columns(view: View): Column[] {
+  const seconds = (n: number) => t("{{n}} s", { n: fixed(n, 1) });
+  if (view === "combat") return [
+    { name: t("Slams"), hint: t("Enemy champions slammed into hard surfaces"), value: r => r.slams },
+    { name: t("Interrupts"), hint: t("Enemy wind-ups and channels stopped by your control"), value: r => r.interrupts },
+    { name: t("Counters"), hint: t("Attacks that triggered your counter"), value: r => r.counters },
+    { name: t("Companions"), hint: t("Enemy companions you defeated"), value: r => r.companionsKilled },
+  ];
+  if (view === "resources") return [
+    { name: t("Center"), hint: t("Time on the center with no enemies on it, even at full energy"), value: r => seconds(r.centerTicks * TICK_DT) },
+    { name: t("Shards"), hint: t("Health and energy shards collected"), value: r => r.shards },
+    { name: t("R spent"), hint: t("Energy spent on companion commands"), value: r => r.commandEnergy },
+    { name: t("EX spent"), hint: t("Energy spent on EX abilities"), value: r => r.exEnergy },
+    { name: t("X spent"), hint: t("Energy spent on ultimates"), value: r => r.ultimateEnergy },
+  ];
+  return [
+    { name: t("K/D"), hint: t("Kills / deaths"), value: r => `${r.kills}/${r.deaths}` },
+    { name: t("Damage"), hint: t("Damage dealt to enemy champions"), value: r => Math.round(r.damage) },
+    { name: t("Protection"), hint: t("Healing on yourself and allies, plus damage your shields, guards and stances took off a hit"), value: r => Math.round(r.protection) },
+    { name: t("Control"), hint: t("Seconds of control on enemies; a slow counts for less than a stun"), value: r => seconds(r.control) },
+    { name: t("Score"), hint: scoreFormula(), value: r => r.score, total: true },
+  ];
+}
+
+function ScoreTable({ rows, round, viewerSlot, viewerTeam }: { round: number | null; rows: readonly SummaryRow[]; viewerSlot: number; viewerTeam: 0 | 1 }) {
+  const [selected, setView] = useState<View>("overview");
+  const [unit, select] = useState<number | null>(null);
   if (!rows.length) return null;
+  const chosen = rows.find(row => row.unit === unit);
+  const canInspect = rows.every(row => Number.isFinite(row.basicCasts));
+  const Who = canInspect ? "button" : "span";
+  // During a rolling deployment the previous server has only the score columns.
+  const detailed = rows.every(row => Number.isFinite(row.centerTicks));
+  const view = detailed ? selected : "overview";
+  const fields = columns(view);
   const teams = [rows.filter((r) => r.team === viewerTeam), rows.filter((r) => r.team !== viewerTeam)];
   return (
-    <div className="score-scroll">
-      <table className="score-table">
-        <thead>
-          <tr>
-            <th>{t("Player")}</th>
-            <th title={t("Kills / deaths")}>{t("K/D")}</th>
-            <th title={t("Damage dealt to enemy champions")}>{t("Damage")}</th>
-            <th title={t("Healing on yourself and allies, plus damage your shields, guards and stances took off a hit")}>{t("Protection")}</th>
-            <th title={t("Seconds of control on enemies; a slow counts for less than a stun")}>{t("Control")}</th>
-            <th title={scoreFormula()}>{t("Score")}</th>
-          </tr>
-        </thead>
-        {teams.map((team, side) => (
-          <tbody key={side} className={side === 0 ? "ally" : "enemy"}>
-            {team.map((r) => {
-              const ch = getChampion(r.champion);
-              const tile = TILES[r.champion];
-              return (
-                <tr key={r.unit} className={r.slot === viewerSlot ? "me" : undefined} style={{ "--c": ch.color } as React.CSSProperties}>
-                  <td>
-                    <span className="score-who">
-                      <span className="score-face">{tile ? <img src={tile} alt="" draggable={false} /> : null}</span>
-                      {ch.name}
-                      {r.slot === viewerSlot && <i>{t("you")}</i>}
-                      {r.mvp && <b className="mvp">{CROWN}MVP</b>}
-                    </span>
-                  </td>
-                  <td>
-                    {r.kills}/{r.deaths}
-                  </td>
-                  <td>{Math.round(r.damage)}</td>
-                  <td>{Math.round(r.protection)}</td>
-                  <td>{t("{{n}} s", { n: fixed(r.control, 1) })}</td>
-                  <td className={r.mvp ? "score-total top" : "score-total"}>{r.score}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        ))}
-      </table>
+    <div className="score-panel">
+      {detailed && (
+        <div className="score-views" role="group" aria-label={t("Statistics")}>
+          {(Object.keys(views) as View[]).map((key) => (
+            <button key={key} aria-pressed={view === key} onClick={() => setView(key)}>{t(views[key])}</button>
+          ))}
+        </div>
+      )}
+      <div className="score-scroll">
+        <table className="score-table" aria-label={t(views[view])}>
+          <thead>
+            <tr>
+              <th>{t("Player")}</th>
+              {fields.map((field) => <th key={field.name} scope="col" title={field.hint}>{field.name}</th>)}
+            </tr>
+          </thead>
+          {teams.map((team, side) => (
+            <tbody key={side} className={side === 0 ? "ally" : "enemy"}>
+              {team.map((r) => {
+                const ch = getChampion(r.champion);
+                const tile = TILES[r.champion];
+                return (
+                  <tr key={r.unit} onClick={canInspect ? () => select(r.unit) : undefined} className={r.slot === viewerSlot ? "me" : undefined} style={{ "--c": ch.color } as React.CSSProperties}>
+                    <td>
+                      <Who className="score-who" aria-haspopup={canInspect ? "dialog" : undefined}
+                        title={canInspect ? t("Player details") : undefined}>
+                        <span className="score-face">{tile ? <img src={tile} alt="" draggable={false} /> : null}</span>
+                        {ch.name}
+                        {r.slot === viewerSlot && <i>{t("you")}</i>}
+                        {r.mvp && <b className="mvp">{CROWN}MVP</b>}
+                      </Who>
+                    </td>
+                    {fields.map((field) => (
+                      <td key={field.name} className={field.total ? (r.mvp ? "score-total top" : "score-total") : undefined}>
+                        {field.value(r)}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      {canInspect && chosen && <PlayerDetails row={chosen} round={round} close={() => select(null)} />}
     </div>
+  );
+}
+
+/** Use the selected round's differences, never an average of percentages across rounds. */
+function PlayerDetails({ row, round, close }: { row: SummaryRow; round: number | null; close(): void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  const hero = getChampion(row.champion);
+  const rate = (name: string, hits: number, casts: number) => (
+    <div className="player-rate">
+      <dt>{name}</dt>
+      <dd>
+        {casts > 0 && <small>{hits}/{casts}</small>}
+        <b>{casts ? Math.round(100 * hits / casts) + "%" : "—"}</b>
+      </dd>
+      <div className="rate-track" aria-hidden="true"><i style={{ width: (casts ? 100 * hits / casts : 0) + "%" }} /></div>
+    </div>
+  );
+  const stat = (label: string, n: number) => <div><dt>{label}</dt><dd>{Math.round(n)}</dd></div>;
+  return (
+    <dialog ref={dialog} className="player-details" aria-labelledby="player-heading" onClose={close}
+      onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
+      <article style={{ "--c": hero.color } as React.CSSProperties}>
+        <header>
+          <img src={TILES[hero.id]} alt="" />
+          <div>
+            <small>{round === null ? t("Match") : t("Round {{n}}", { n: round + 1 })} · {t("Player details")}</small>
+            <h2 id="player-heading">{hero.name}</h2>
+          </div>
+          <button type="button" aria-label={t("Close")} onClick={() => dialog.current?.close()}>×</button>
+        </header>
+        <dl className="player-rates">
+          {rate(t("LMB accuracy"), row.basicHits, row.basicCasts)}
+          {rate(t("RMB accuracy"), row.heavyHits, row.heavyCasts)}
+          {rate(t("Counters and blocks"), row.defensesTriggered, row.defenses)}
+        </dl>
+        <p>{t("One hit per cast against enemy champions. Each counter or block counts once. A dash means no attempts.")}</p>
+        <div className="player-columns">
+          <section>
+            <h3>{t("Combat")}</h3>
+            <dl>
+              {stat(t("Interrupts"), row.interrupts)}
+              {stat(t("Cast switches"), row.replacements)}
+              {stat(t("Cancelled with C"), row.manualCancels)}
+              {stat(t("Allies saved"), row.saves)}
+            </dl>
+          </section>
+          <section>
+            <h3>{hero.abilities.ultimate?.name ?? t("Ultimate casts")}</h3>
+            <dl>
+              {stat(t("Ultimate casts"), row.ultimates)}
+              {stat(t("Enemies hit"), row.ultimateTargets)}
+              {stat(t("Damage"), row.ultimateDamage)}
+              {stat(t("Healing done"), row.ultimateHealing)}
+            </dl>
+          </section>
+        </div>
+        <p>{t("A save prevents a lethal hit on an ally. Ultimate targets count once per cast. Damage and healing are direct effects only.")}</p>
+      </article>
+    </dialog>
   );
 }

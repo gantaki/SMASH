@@ -35,6 +35,8 @@ export const COOLDOWN_SLOTS: readonly AbilitySlot[] = ["secondary", "mobility", 
 /** What happens to a target that gets hit. All fields are optional except damage. */
 export interface OnHit {
   damage: number;
+  /** Total damage in place of the base amount when waking an enemy champion the caster put to sleep. */
+  wakeDamage?: number;
   /** Status effects put on the target (statuses.ts), e.g. `[{ id: "stun", duration: 0.5 }]`. Only if the hit lands. */
   status?: readonly StatusSpec[];
   /**
@@ -207,6 +209,17 @@ export interface AbilitySfx {
   catch?: string;
   /** A deployed companion leaves the field. */
   recall?: string;
+  /** Confirmed champion damage replaces the projectile end or pierce sound for this shot. */
+  championHit?: string;
+  /** Direct or chained contact with an ally. */
+  allyHit?: string;
+  /** One pulse of a continuing channel. */
+  tick?: string;
+  /** A projectile divides at a companion. */
+  split?: string;
+  /** Floor contact, independent of how many targets were inside the circle. */
+  ground?: string;
+  chargedGround?: string;
   cast?: string;
   fire?: string;
   hit?: string;
@@ -1482,7 +1495,7 @@ export type CompanionAttack =
   | { kind: "none" }
   | { kind: "ranged"; projectile: ProjectileSpec }
   /** Bites the target it is engaged with. It gives up further than `leash` from its owner. */
-  | { kind: "melee"; interval: number; damage: number; leash: number };
+  | { kind: "melee"; interval: number; damage: number; leash: number; chaseSpeed: number };
 
 /** A companion is not on the field until it is commanded: it appears beside its owner, does this, and leaves. */
 export type CompanionCommand =
@@ -1659,7 +1672,7 @@ export type CompanionCommand =
    * either side of that spot, across its aim, in `time` seconds (the shorter of the two clear steps, so both end
    * together), and which side the owner takes is drawn by lot, so nothing tells which one is real. The aim point only
    * turns the line they split along. The owner's step is a slide (its `scurry`): no other action meanwhile, and a
-   * press of the command waits out the owner's own action, as any button does. Immaterial frames on the command
+   * press of the command follows the same queue window as an ordinary ability. Immaterial frames on the command
    * (CompanionCommandAbility.immaterial) are cut from that step, and the double, stepping, has the same.
    */
   | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number; split?: { distance: number; time: number } }
@@ -2184,16 +2197,16 @@ export interface MatchRules {
   spawnZone: { ahead: number };
   /** Cancelling your own wind-up or channel (C). The cooldown is on the cancel itself. */
   cancelCast: { cooldown: number };
-  /**
-   * Seconds of cooldown a press may still meet and be kept for: it fires the moment the button is ready instead of
-   * being refused. A few ticks, not a buffer (ADR 0023): it absorbs the skew between an online guest's prediction
-   * and the host, and a press made a frame early. More cooldown than this left: refused at once, and shown.
-   */
+  /** Seconds before an action ends or a cooldown clears that a press can be queued (ADR 0066). */
   pressGrace: number;
+  /** Initial protected seconds of an ultimate wind-up, channel or volley. */
+  ultimateCommit: number;
+  /** A fresh press can replace a strictly lower tier. R has its own independent command path. */
+  castPriority: Record<AbilitySlot, number>;
   /**
    * The moment after an ability fires before another can start (walking is free), for one with no `recovery` of its
    * own: Battlerite's post-cast time and its global cooldown (docs/BATTLERITE_FEEL.md §3). No two abilities go off in
-   * the same instant; a press made meanwhile waits it out (ADR 0023). A basic attack's is short, and shorter than its
+   * the same instant; a press made meanwhile can wait it out (ADR 0066). A basic attack's is short, and shorter than its
    * cooldown, so it does not slow the attack down: `basicRanged` for a shot, `basicMelee` for a blow (a cone, a smash).
    * Everything else, an EX of the basic attack included: `other`. A companion command has none.
    */
@@ -2232,8 +2245,8 @@ export interface MatchRules {
   healCap: { margin: number };
   /**
    * Shards (LayoutConfig.shards): small pickups away from the middle. A champion that walks over one takes it:
-   * `health` (not held back by the heal cap) or `energy`. A champion that is missing less than a shard gives leaves it
-   * lying, so a champion that is ahead cannot take it away from one that needs it, and none of it is wasted. A shard first appears
+   * `health` (not held back by the heal cap) or `energy`. A health shard requires room for the whole heal.
+   * An energy shard fills any space left in the bar and loses the excess. A shard first appears
    * `firstAt` seconds into the round and comes back `respawn` seconds after it was taken, each on its own clock.
    */
   shards: { radius: number; firstAt: number; respawn: number; health: number; energy: number };
@@ -2248,7 +2261,7 @@ export interface MatchRules {
    * A shove into something hard (Body "hard": stone, concrete, spikes, a raised wall, a companion lying as
    * cover, the arena wall): a stun and damage. Abilities can add to both (Knockback.slamStun, slamDamage).
    */
-  slam: { stun: number; damage: number };
+  slam: { stun: number; damage: number; repeatDelay: number };
   /**
    * A shove into something soft (Body "soft": wood, crates, barrels): the body stops against it, takes
    * `damage` and `status` (a fading slow), and no stun. One number for every shove: an ability's own slam numbers are
@@ -2303,8 +2316,6 @@ export interface MatchRules {
     /** Extra reach when a pouncing companion touches an enemy, and when it bites. */
     pounceTouchPad: number;
     bitePad: number;
-    /** Move speed factor while chasing its target. */
-    engageSpeedFactor: number;
     /** Enemy champions are preferred over companions by this many meters when picking a target. */
     championPriority: number;
   };

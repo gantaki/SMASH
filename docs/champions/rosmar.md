@@ -63,7 +63,7 @@ that line catches the harpoon first (rule 2) and nobody is dragged through it. R
   on the line.
 - **A step aside** in the half second of flight: the catch is dragged to where he stands when it is hit.
 
-The slam into the Anchor is the default slam (0.6 s stun, 10 dmg; [MECHANICS.md "Knockback and the
+The slam into the Anchor is the default slam (0.7 s stun, 10 dmg; [MECHANICS.md "Knockback and the
 slam"](../MECHANICS.md#knockback-and-the-slam)); it is the one pull in the game that slams. The other reliable slam is
 the EX: Anchor behind him, Keelhaul. Heave-Ho throws into the Anchor as into any wall.
 
@@ -117,4 +117,6 @@ on whom it strikes (a little water off them) and dents the floor where it lies; 
 end in a second (`vfx/haul/AnchorThrow.ts`). Heave-Ho opens a slowly turning whirlpool under him while he spins the
 catch, collapses it into a ring of foam when he throws, and the catch bursts water where it slams
 (`vfx/haul/Whirlpool.ts`). The Anchor is a placeholder model. He has a portrait, a tile and painted ability icons, and a test voiceover (a loud,
-roaring old sea dog, in the voice Fjalar: `audio/voice/packs/haul.ts`); no sounds of his own. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).
+roaring old sea dog, in the voice Fjalar: `audio/voice/packs/haul.ts`). His own effects include three Gaff sweeps, a line under load,
+a coil, the chain and an anchor clang. The two-handed lift stows the harpoon. Only a confirmed catch
+plays the grip, and only the throw plays the release. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).

@@ -62,8 +62,8 @@ Global, from the `Ability` and `AbilityStateSystem` templates:
   (`IgnoreGlobalCooldown`: dashes, panic buttons). Here: `rules.afterCast` (below) covers it; nothing skips it yet.
 - **Cancel cooldown 1 s** (`InterruptCooldown`): our C has the same.
 - **Ability queue** (`EnableAbilityQueue`): a press is kept for 0.25 s while the cast in progress has at most 0.25 s
-  left or the cooldown at most 0.1 s. Here: the cooldown part as it is (`rules.pressGrace` 0.1 s); the champion's own
-  action is waited out whatever its length, more forgiving on purpose (ADR 0023, ADR 0038).
+  left or the cooldown at most 0.1 s. SMASH uses 0.25 s for both. The priority tiers and 0.25 s ultimate
+  lock are local design choices ([ADR 0066](adr/0066-cast-priority-and-input-queue.md)).
 - **Lag compensation up to 0.15 s** (`MaxCompensatedLatency`).
 - Some quick blows hide the cast bar (`HideCastBar`: swipes, rushes). Here: no basic attack has a cast bar.
 
@@ -165,11 +165,10 @@ the floor for anyone. Here (`render/telegraph.ts`):
 ## 8. Taken, and what is left
 
 Taken from Battlerite ([ADR 0038](adr/0038-battlerite-cast-rhythm.md)): the moment after a cast and the global
-cooldown (§3), the queue's cooldown grace (§3), the interrupt flash and the shot line seen by its caster alone (§6), no
+cooldown (§3), the queue's cast window (§3), the interrupt flash and the shot line seen by its caster alone (§6), no
 cast bar on a basic attack (§3), the kill slow motion at Battlerite's strength (§5); the kill cam is gone.
 
 Left, for the owner to decide:
 
 - **`IgnoreGlobalCooldown`**: a dash or a panic button that skips the moment after a cast. None does yet.
-- **The queue's cast-left rule** (a press kept only in the last 0.25 s of a cast): ours waits out the whole action.
 - **Shoves as short as Battlerite's** (§5): ours are longer on purpose.
