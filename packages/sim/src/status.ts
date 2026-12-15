@@ -151,7 +151,8 @@ export const sightRange = (u: Unit): number => Math.min(rules.vision.range, stat
 
 /**
  * Where a status walks its champion, whatever the player wants (StatusDef.walks): a unit vector, or null when no
- * status does. A fear walks away from the champion that put it on; with nobody to run from, it stands. A lure walks
+ * status does. A fear walks away from the champion that put it on (or from the unit it was put on from,
+ * ApplyOptions.from: Efua's hanging Spirit); with nobody to run from, it stands. A lure walks
  * toward it: toward that champion's Double if it is out (the `double` command), and stands once it has got there.
  */
 export function drivenWalk(state: MatchState, u: ChampionUnit): { x: number; z: number } | null {
@@ -159,7 +160,10 @@ export function drivenWalk(state: MatchState, u: ChampionUnit): { x: number; z: 
     const way = STATUSES[id].walks;
     const s = u.status[id] && statusOf(u, id);
     if (!s) continue;
-    const from = unitById(state, s.source);
+    // From a unit of its own (StatusState.from: Efua's hanging Spirit) while that unit is on the field; else from the
+    // champion that put it on.
+    const origin = s.from === undefined ? undefined : unitById(state, s.from);
+    const from = origin && onField(origin) ? origin : unitById(state, s.source);
     if (!from) return { x: 0, z: 0 };
     if (way === "toward") {
       const pet = from.kind === "champion" ? companionOf(state, from) : undefined;
@@ -344,6 +348,11 @@ export interface ApplyOptions {
   source?: Unit | null;
   /** The ability slot a stance belongs to. */
   slot?: AbilitySlot | null;
+  /**
+   * For a status that walks its bearer (StatusDef.walks): the unit it walks from or toward in place of the champion
+   * credited (StatusState.from): a fear that runs from Efua's hanging Spirit, not from her.
+   */
+  from?: Unit | null;
 }
 
 /**
@@ -389,6 +398,11 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   }
   // What a spec adds for its one status (a doom that heals, a jinx's price) is kept with the status it put on.
   const on = u.status[id];
+  // Whoever put it on last is whom it walks from (as `source` follows the last one, above).
+  if (on && def.walks) {
+    if (opts.from) on.from = opts.from.id;
+    else delete on.from;
+  }
   if (on && spec.drain) on.drain = spec.drain;
   if (on && spec.fizzle) on.fizzle = spec.fizzle;
   if (on && spec.snap) on.snap = spec.snap;
@@ -416,6 +430,11 @@ export function cleanse(ctx: Ctx, u: Unit): void {
     const c = STATUSES[id].category;
     if (c === "control" || c === "debuff") removeStatus(ctx, u, id, "cleansed");
   }
+}
+
+/** Throws off control, and only control (a spirit that sits on an ally: the `spirit` command): debuffs stay. */
+export function throwOffControl(ctx: Ctx, u: Unit): void {
+  for (const id of STATUS_IDS) if (STATUSES[id].category === "control") removeStatus(ctx, u, id, "cleansed");
 }
 
 /**

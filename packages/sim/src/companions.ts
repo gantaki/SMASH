@@ -17,6 +17,7 @@ import { applyStatus, blocked, clearStatuses, dragFactor, runDownStatuses, statu
 import { visibleTo } from "./vision.ts";
 import { breakJar, climbOut, inJar } from "./jar.ts";
 import { countStreak, streakOf } from "./streak.ts";
+import { settleSpirit, updateSpirit } from "./spirit.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
 const SLIDE_TIME = 0.6;
@@ -1044,6 +1045,14 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     finish();
     return;
   }
+  // A spirit that hangs, sits or flies for its owner's shot (spirit.ts): nothing moves it or holds it meanwhile.
+  if (c.mode === "hang" || c.mode === "sit" || c.mode === "rush") {
+    const cmd = def.command;
+    if (cmd.kind !== "spirit") return leave(ctx, c);
+    updateSpirit(ctx, c, owner, cmd);
+    finish();
+    return;
+  }
   // Swung round its owner on his line: nothing that takes hold of a unit takes hold of it until the swing ends.
   if (c.mode === "fling") {
     fly(ctx, c, enemiesOf(state, c.team));
@@ -1181,6 +1190,11 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.mode = "engage";
           c.modeTime = cmd.searchEngageTime;
           c.target = t.id;
+        } else if (cmd.kind === "spirit") {
+          // Where it was sent it sits on whoever is there, or hangs (spirit.ts).
+          settleSpirit(ctx, c, owner, cmd);
+          finish();
+          return;
         } else if (cmd.kind === "double") {
           // Where it was sent, it stands, as its owner would.
           c.x = c.tx;

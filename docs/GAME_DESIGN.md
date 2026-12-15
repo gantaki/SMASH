@@ -714,6 +714,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m |
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles, anchors a blink and adds a bend to Sealed Lips |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
+| Spirit (flies) | [Efua](champions/efua.md) | out 6 s: sits on the fighter it lands on or that touches it (an enemy is weakened, an ally steadied and hastened), or hangs; her Dread bursts round it and her Spirit Rush leaves from it |
 
 The **Owl** has no champion: a flying sentry that sees veiled champions within 6 m, kept in
 `packages/content/src/companions.ts` with its model and a test.
@@ -799,7 +800,7 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
 
 ### Roster
 
-Nineteen champions. "Art" is a portrait, a select tile, drawn ability icons and an animated model. A first draft has a
+Twenty champions. "Art" is a portrait, a select tile, drawn ability icons and an animated model. A first draft has a
 portrait, a tile and drawn icons, starting values, and no playtest or bot batch yet.
 
 | Champion | Role | R | Status | Page |
@@ -823,6 +824,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 | Borza | Hunter · ranged | Hound | First draft: portrait and tile, line icons, placeholder model | [borza](champions/borza.md) |
 | Ferro | Magnetic automaton · ranged | Core | First draft with animated model | [ferro](../packages/content/src/champions/ferro.ts) |
 | Solara | Sun paladin · melee support | Second Sun | First draft with animated model | [solara](champions/solara.md) |
+| Efua | Spirit sorceress · controller | Spirit | First draft: placeholder portrait and tile cut from the concept, line icons, placeholder model | [efua](champions/efua.md) |
 
 ---
 

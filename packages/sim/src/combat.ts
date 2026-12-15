@@ -93,6 +93,11 @@ export interface HurtOptions {
    * on to a rider. Anything else finds nobody there.
    */
   inside?: boolean;
+  /**
+   * The unit a status of this hit that walks its bearer (a fear) walks it from, in place of the champion credited
+   * (ApplyOptions.from): a burst round Efua's hanging Spirit.
+   */
+  walksFrom?: Unit;
 }
 
 const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
@@ -932,7 +937,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   // A candle filled by this hit is one that was burning before it (OnHit.fillsDoom), not one it lights.
   // The doom it carries is not put on again over the one it fills (that would start its clock over).
   const filled = onHit.fillsDoom && doomOf(target, creditOf(ctx.state, source ?? undefined)?.id ?? -1) ? onHit.fillsDoom : undefined;
-  applyStatuses(ctx, target, filled ? onHit.status?.filter((st) => st.id !== "doom") : onHit.status, { source });
+  applyStatuses(ctx, target, filled ? onHit.status?.filter((st) => st.id !== "doom") : onHit.status, { source, from: opts.walksFrom });
   // A blow that heals whoever dealt it (OnHit.healsCaster): off an enemy champion (or the orb, above), not a companion.
   if (onHit.healsCaster && target.kind === "champion") {
     const dealer = creditOf(ctx.state, source ?? undefined);
@@ -1179,6 +1184,16 @@ export function removeObstacle(ctx: Ctx, o: Obstacle): void {
 export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
   // A champion in its immaterial frames is not there to be hit (ADR 0047): a shot flies on through it.
   const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || (isEffigy(u) && u.kind === "companion" && u.target >= 0)) && !isImmaterial(u));
+  // A spirit sitting on a champion is on its back (the `spirit` command): of the two, what reaches both in one tick
+  // (a fast shot from behind) meets the spirit. It comes before its host here, where the first one touched is taken.
+  for (let i = 0; i < list.length; i++) {
+    const u = list[i]!;
+    if (u === "orb" || u.kind !== "companion" || u.mode !== "sit") continue;
+    const host = list.findIndex((t) => t !== "orb" && t.id === u.target);
+    if (host < 0 || host > i) continue;
+    list.splice(i, 1);
+    list.splice(host, 0, u);
+  }
   if (ctx.state.orb.alive) list.push("orb");
   return list;
 }

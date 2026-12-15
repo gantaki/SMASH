@@ -531,3 +531,39 @@ export const anchor: CompanionDef = {
   vfx: { code: "haul_anchor" },
   color: "#8fb3c9",
 };
+
+/**
+ * Efua's Spirit: a mask on a flying length of cloth. Sent to a point, it sits on whoever it lands on or whoever touches
+ * it, friend, foe or herself, and otherwise hangs there. Hanging, it is a second place her kit starts from: her Dread
+ * bursts round it too, and her Spirit Rush leaves from it. Sitting, it changes its host: an enemy is weakened and
+ * fears her longer, an ally is steadied and runs faster. 30 health, and it can be struck wherever it is.
+ */
+export const spirit: CompanionDef = {
+  id: "spirit",
+  name: "Spirit",
+  // Her Cowrie on the enemy it sits on keeps it out longer (the command's `feed`); the Rush and Dread say so by their data.
+  links: ["primary"],
+  hp: 30,
+  radius: 0.4,
+  moveSpeed: 7,
+  // Flown to its point in under a second.
+  commandSpeed: 14,
+  flying: true,
+  follow: { angleDeg: 150, distance: 1.2 },
+  attack: { kind: "none" },
+  command: {
+    kind: "spirit",
+    maxRange: 10,
+    duration: 6,
+    // On its host's back: the host's own shots and blows leave from in front of it, so striking it off is for the
+    // host's ally, or for what the host does round its own feet.
+    sit: { radius: 1.2, behind: 0.6 },
+    // Put on again every quarter second, for a little longer than that: once it is off its host, so are they.
+    interval: 0.25,
+    enemy: { status: [{ id: "weaken", amount: 0.25, duration: 0.4 }], fearLonger: 0.5 },
+    ally: { landed: [{ id: "unstoppable", duration: 1.5 }], status: [{ id: "haste", amount: 0.25, duration: 0.4 }] },
+    // Aimed fire holds the hex: half a second a hit, and never out more than 10 s in all.
+    feed: { slot: "primary", seconds: 0.5, cap: 10 },
+  },
+  color: "#19d3da",
+};

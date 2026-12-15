@@ -147,6 +147,11 @@ export interface StatusState {
   fading: boolean;
   /** Champion credited for what it does (a burn's damage), or -1. */
   source: number;
+  /**
+   * A status that walks its bearer (StatusDef.walks): the unit it walks from or toward, when that is not the champion
+   * credited (a fear from Efua's hanging Spirit). That unit gone from the field, the champion is the one again.
+   */
+  from?: number;
   /** For a stance: the ability slot that put it on. */
   slot: AbilitySlot | null;
   /** Seconds to the next tick, for a status that acts on a clock (burn, regen). */
@@ -468,7 +473,13 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * `circle`: a circle drawn on the floor round (`tx`, `tz`) (the `circle` command), `modeTime` the seconds it has left:
  * closing first, then standing; `ringed` the enemy champions inside it when it last looked.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling" | "toss";
+/**
+ * `hang`, `sit`, `rush`: a spirit (the `spirit` command, spirit.ts). Hanging at (`tx`, `tz`); sitting on the champion
+ * `target`, going where it goes (on the field, not inside it); flying straight for its owner's shot
+ * (ProjectileAbility.companionCharge: `rollX`, `rollZ`, `travel`, `kickSpeed`). In all three `modeTime` is the seconds
+ * it has left out and `out` the seconds it has been out.
+ */
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling" | "toss" | "hang" | "sit" | "rush";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -525,6 +536,8 @@ export interface CompanionUnit extends UnitBase {
   ringed: number[];
   /** A fork (the `fork` command): the seconds before it can be rung again (its pulse's `cooldown`). */
   ringLock: number;
+  /** A spirit (the `spirit` command): the seconds since it first hung or sat on this summons (its `feed.cap` holds it). */
+  out: number;
   /** Swung round its owner on his line (mode `fling`, CompanionInteraction `fling`, `modeTime` the cover time it has left), or null. */
   flight: Flight | null;
 }
@@ -1321,6 +1334,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     echo: 0,
     ringed: [],
     ringLock: 0,
+    out: 0,
     flight: null,
   } satisfies Partial<CompanionUnit>);
 }

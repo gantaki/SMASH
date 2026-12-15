@@ -18,6 +18,7 @@ import { haul } from "./champions/haul.ts";
 import { nagi } from "./champions/nagi.ts";
 import { ferro } from "./champions/ferro.ts";
 import { borza } from "./champions/borza.ts";
+import { efua } from "./champions/efua.ts";
 import type { Ability, Champion } from "./types.ts";
 
 export * from "./types.ts";
@@ -33,12 +34,12 @@ export { lab, surfaces } from "./lab.ts";
 export { arenas, ARENA_IDS, isArenaId, type ArenaId } from "./arenas.ts";
 export { testGround } from "./testGround.ts";
 export { wisp, hound, standard, boulder, moon, kimchiJar, owl, hoglet, ticker, lanternMoth, double, tadpole, stake, crane, tuningFork, anchor } from "./companions.ts";
-export { votive } from "./companions.ts";
+export { votive, spirit } from "./companions.ts";
 export { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, latch, fold, trill, haul, borza, ferro, solara, nagi, dummy };
-export { wick };
+export { wick, efua };
 
 /** Register a new champion here; everything else (sim, bots, UI) picks it up from this map. */
-export const champions = { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, wick, latch, fold, trill, haul, borza, ferro, solara, nagi, dummy } satisfies Record<string, Champion>;
+export const champions = { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, wick, latch, fold, trill, haul, borza, ferro, solara, nagi, efua, dummy } satisfies Record<string, Champion>;
 
 export type ChampionId = keyof typeof champions;
 

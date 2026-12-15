@@ -87,6 +87,8 @@ const EX_BRISTLE_RANGE = 4.5;
 const EX_BLINK_GAP = 0.5;
 /** A veil is raised some way off: the enemy counts as in front of a wall with this much to spare on the ambush's shove. */
 const EX_VEIL_SLACK = 1.5;
+/** An EX burst round the bot is pressed with the enemy this far inside its reach: it has a wind-up to walk out in. */
+const EX_NOVA_SLACK = 0.5;
 /** Fog of war: an enemy out of sight for this long gives itself away by sound, and the bot learns where it is now. */
 const HEARING = 2.5;
 /** How hard a bot outside the dais leans toward it (rules.energy.center): enough to drift there while it fights, not to walk off a fight. */
@@ -1425,6 +1427,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         return press(cmdSlot, { x: b.x - nz * ai.strafe * 3, z: b.z + nx * ai.strafe * 3 });
       }
       if (cmd.kind === "sanctuary" && d < 12 && b.energy < rules.energy.max) return press(cmdSlot, { x: b.x, z: b.z });
+      // A spirit is sent onto the enemy (it sits on it and weakens it), where the enemy will be when it gets there.
+      if (cmd.kind === "spirit" && d < cmd.maxRange) return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       if (cmd.kind === "fork" && d < 12) {
         const ally = champions(state).find((t) => t.team === b.team && t !== b && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < FORK_ALLY_RANGE);
         const k = Math.min(cmd.maxRange, Math.max(FORK_MIN, Math.min(d - FORK_SHORT, cmd.aura.radius - FORK_HUM_SLACK)));
@@ -1700,6 +1704,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const side = champions(state).filter((t) => t.team === b.team && !t.dead && (t === b || Math.hypot(t.x - b.x, t.z - b.z) < a.radius));
           const waiting = side.reduce((n, t) => n + COOLDOWN_SLOTS.filter((s) => t.cooldowns[s] > TEMPO_WORTH).length, 0);
           if (waiting >= TEMPO_BUTTONS && rng.next() < dt * 1.5 * D.rate) return press(slot, p, true);
+          break;
+        }
+        case "nova": {
+          // A wider burst that only holds (a fear): below the cap, at an enemy close by that the plain one would not
+          // reach and this one does.
+          const base = kitAbility(b, slot);
+          if (base?.kind !== "nova" || a.onHit.knockback || !a.onHit.status?.length || b.energy >= EX_ENERGY_CAP || sleeper) break;
+          const reach = p.radius * rules.areaBodyFactor;
+          if (d > base.radius + reach && d < a.radius + reach - EX_NOVA_SLACK && rng.next() < dt * 3 * D.rate) return press(slot, p, true);
           break;
         }
         default:
