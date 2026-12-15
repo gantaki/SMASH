@@ -1,4 +1,4 @@
-# ADR 0065. Cast priority and a bounded input queue
+# ADR 0066. Cast priority and a bounded input queue
 
 Accepted. Amends the waiting rules in [ADR 0023](0023-no-input-buffer.md) and
 [ADR 0038](0038-battlerite-cast-rhythm.md). The existing recovery times still apply.

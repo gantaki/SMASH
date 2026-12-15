@@ -30,7 +30,7 @@ describe("architecture", () => {
   it("only the Game patches the kits (the training range's kit table)", () => {
     const callers = sourceFiles(join(root, "apps/client/src"))
       .filter((file) => /applyKitPatch\s*\(/.test(readFileSync(file, "utf8")))
-      .map((file) => relative(root, file));
+      .map((file) => relative(root, file).replaceAll("\\", "/"));
     expect(callers.sort()).toEqual(["apps/client/src/game/Game.ts", "apps/client/src/game/kitTuning.ts"]);
   });
 
@@ -48,7 +48,9 @@ describe("architecture", () => {
         return /\.(tsx?|js|html)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
       });
     });
-    const users = files.filter((file) => LIGHT.test(readFileSync(join(root, file), "utf8")));
+    const users = files
+      .filter((file) => LIGHT.test(readFileSync(join(root, file), "utf8")))
+      .map((file) => file.replaceAll("\\", "/"));
     expect(users.sort()).toEqual(SCENERY);
   });
 

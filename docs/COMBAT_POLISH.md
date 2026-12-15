@@ -384,7 +384,7 @@ landing recovery, a quick recall, two simultaneous fans and the routing of mouth
 - [x] Give new presses priority in this order, lowest first, LMB → RMB → E or X → Q or Space.
   Lock the first 0.25 s of X. Keep held LMB, repeats and queued presses from stealing a cast.
   Preserve the regular release costs, restrictions, EX and companion rules. See
-  [ADR 0065](adr/0065-cast-priority-and-input-queue.md) for the full matrix and timing.
+  [ADR 0066](adr/0066-cast-priority-and-input-queue.md) for the full matrix and timing.
 - [x] Stop the previous pose and wind-up audio without the manual cancel cue or enemy interrupt effect.
   Check the two attack buttons against Q and Space on each of the 19 playable champions in Chromium
   (76 transitions). Zari needs a planted pin to begin a base RMB.
@@ -527,3 +527,15 @@ The roster comparison itself uses 684 matched games per version.
 Verification. Type checks, all 3,049 tests in 132 files, the production build and all 26 Chromium
 gameplay scenarios passed. The new browser check compares the drawn hound position with the
 simulated position throughout an escape. The existing main bundle size warning remains.
+
+### Integration review with Efua
+
+- [x] Add the twentieth selection card in both languages. Verify that its companion tip refers to
+  Cowrie extending the time the Spirit sits on an enemy.
+- [x] Preserve Efua's original opening throw under the revised alternating animation order. Both
+  throws release on frame seven. Keep the same wind-up timing for the other six buttons and EX.
+- [x] Credit Masquerade's hostile area to its cast. Two debuffs on one enemy count as one target,
+  with zero damage. Check that Spirit weakens Fire Bolt using the loaded projectile damage.
+- [x] Keep Efua's rules for the origin of fear alongside Run to Ground's pursuit. The two design
+  decisions now have separate references, ADR 0065 for Spirit and ADR 0066 for input priority.
+- [x] Decode all 269 changed MP3 files. None were silent or unreadable.

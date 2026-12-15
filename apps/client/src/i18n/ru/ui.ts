@@ -4,6 +4,9 @@
 
 export const RU_UI: Readonly<Record<string, string>> = {
   // Champion selection
+  "She stands still for a full second to cast Masquerade.": "Во время подготовки Masquerade целую секунду стоит на месте.",
+  "Root the enemy in the circle, then drive them into a wall.": "Обездвижь врага в круге и отбрось его в стену.",
+  "Hit the enemy carrying the Spirit to keep it there longer.": "Попадай по врагу, на котором сидит дух, чтобы продлить действие духа.",
   "Combos": "Связки",
   "Skills": "Умения",
   "Difficulty": "Сложность",

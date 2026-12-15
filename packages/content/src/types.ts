@@ -538,6 +538,14 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    * who takes `onHit`. No one within it: no jump.
    */
   jump?: { radius: number };
+  /**
+   * With its caster's own spirit out (the `spirit` command; flying to its point, hanging or sitting on anybody), the
+   * shot does not leave the caster's hand: the spirit itself tears off from where it is and flies toward the cursor,
+   * this shot's `range` at its `speed`, over what stands on the floor. The first enemy it touches takes `onHit`,
+   * thrown the way it flies, and the spirit sits on it if it is a champion; touching nobody, it hangs where its flight
+   * ends for the time it had left. With no spirit out it is a plain shot (Efua's Spirit Rush).
+   */
+  companionCharge?: boolean;
 }
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
@@ -720,6 +728,13 @@ export interface NovaAbility extends AbilityCommon {
    * it (thrown outward, still theirs): a push for shots.
    */
   deflect?: { radius: number; duration: number };
+  /**
+   * A second burst round its caster's own spirit while it hangs (the `spirit` command; not flying, not sitting on
+   * anybody): enemies within `radius` of the spirit take the same `onHit`, from the spirit: a status that walks its
+   * bearer (a fear) walks it away from the spirit, not from the caster. An enemy in both bursts takes the one whose
+   * middle is nearer (Efua's Dread).
+   */
+  companionBurst?: { radius: number };
 }
 
 /**
@@ -1707,6 +1722,32 @@ export type CompanionCommand =
   | { kind: "gate"; maxRange: number; duration: number; radius: number }
   | { kind: "sanctuary"; maxRange: number; duration: number; radius: number }
   /**
+   * A spirit that hangs or sits (Efua's Spirit). It flies to the point. Where it arrives it sits on the champion
+   * nearest that point within `sit.radius` of it (friend, foe or its owner), and otherwise hangs there; hanging, it
+   * sits on the first champion that touches it. It is out for `duration` seconds from when it first hangs or sits,
+   * whatever it does meanwhile. Sitting, it goes where its host goes and can still be struck (it is not inside its
+   * host): killed, the ride is over. Its host gone from the field (dead, swallowed), it hangs where the host was.
+   * - On an enemy: every `interval` seconds it puts `enemy.status` on it (each lasting a little longer than the
+   *   interval), and a status that walks its bearer (a fear) put on that enemy by its owner's burst lasts
+   *   `enemy.fearLonger` longer (0.5: half as long again).
+   * - On an ally or its owner: control is thrown off and `ally.landed` goes on at once, and `ally.status` every
+   *   `interval` seconds while it sits.
+   * - `feed`: a hit of its owner's `slot` on the enemy it sits on keeps it out `seconds` longer; it is never out more
+   *   than `cap` seconds in all.
+   * Its owner's buttons work with it by their own fields (ProjectileAbility.companionCharge, NovaAbility.companionBurst).
+   */
+  | {
+      kind: "spirit";
+      maxRange: number;
+      duration: number;
+      /** `behind`: sitting, it is on its host's back, this far behind the host's middle (a shot from in front meets the host first). */
+      sit: { radius: number; behind: number };
+      interval: number;
+      enemy: { status: readonly StatusSpec[]; fearLonger: number };
+      ally: { landed: readonly StatusSpec[]; status: readonly StatusSpec[] };
+      feed: { slot: AbilitySlot; seconds: number; cap: number };
+    }
+  /**
    * A tuning fork. Thrown to the point (it flies there over anything, at the companion's commandSpeed) and stands
    * there for `duration`. `aura`: every `interval` seconds it puts `status` on allied champions within `radius` (its
    * owner included); each status lasts a little longer than the interval, so stepping out ends it soon after.
@@ -2156,7 +2197,7 @@ export interface MatchRules {
   spawnZone: { ahead: number };
   /** Cancelling your own wind-up or channel (C). The cooldown is on the cancel itself. */
   cancelCast: { cooldown: number };
-  /** Seconds before an action ends or a cooldown clears that a press can be queued (ADR 0065). */
+  /** Seconds before an action ends or a cooldown clears that a press can be queued (ADR 0066). */
   pressGrace: number;
   /** Initial protected seconds of an ultimate wind-up, channel or volley. */
   ultimateCommit: number;
@@ -2165,7 +2206,7 @@ export interface MatchRules {
   /**
    * The moment after an ability fires before another can start (walking is free), for one with no `recovery` of its
    * own: Battlerite's post-cast time and its global cooldown (docs/BATTLERITE_FEEL.md §3). No two abilities go off in
-   * the same instant; a press made meanwhile can wait it out (ADR 0065). A basic attack's is short, and shorter than its
+   * the same instant; a press made meanwhile can wait it out (ADR 0066). A basic attack's is short, and shorter than its
    * cooldown, so it does not slow the attack down: `basicRanged` for a shot, `basicMelee` for a blow (a cone, a smash).
    * Everything else, an EX of the basic attack included: `other`. A companion command has none.
    */

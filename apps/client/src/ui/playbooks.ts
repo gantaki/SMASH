@@ -120,6 +120,12 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
     pair: ["mobility", "primary", tKey("Land among enemies and sweep through them to heal twice.")],
     companion: ["secondary", tKey("Stay near the disc as you charge the heal. It pays first.")],
   },
+  efua: {
+    difficulty: 3,
+    weakness: tKey("She stands still for a full second to cast Masquerade."),
+    pair: ["e", "secondary", tKey("Root the enemy in the circle, then drive them into a wall.")],
+    companion: ["primary", tKey("Hit the enemy carrying the Spirit to keep it there longer.")],
+  },
   nagi: {
     difficulty: 3,
     weakness: tKey("Without planted needles her recall has nothing to pull."),

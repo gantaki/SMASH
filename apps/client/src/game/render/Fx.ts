@@ -6,7 +6,7 @@ import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, onField, reach, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -617,6 +617,16 @@ export class Fx {
     return v;
   }
 
+  /** The circle of a burst that is wound up: a rim of `radius` and a fill that grows to it (sync scales `progress`). */
+  private burstCast(u: ChampionUnit, a: Ability, radius: number): CastView {
+    const group = new THREE.Group();
+    const fill = new THREE.Mesh(G.circle, basic(a.color, 0.3, true));
+    fill.position.y = 0.005;
+    group.add(this.rim(radius, this.teamColor(u.team), 0.1), fill);
+    this.group.add(group);
+    return { group, abilityId: a.id, progress: fill, kind: a.kind };
+  }
+
   private buildCast(u: ChampionUnit, a: Ability): CastView | null {
     const team = this.teamColor(u.team);
     const group = new THREE.Group();
@@ -713,6 +723,9 @@ export class Fx {
       fill.position.y = 0.005;
       group.add(this.rim(a.radius, team, 0.06), fill);
       progress = fill;
+    } else if (a.kind === "nova" || (a.kind === "buff" && a.radius > 0)) {
+      // A burst round the caster that has a wind-up (Efua's Dread, her Masquerade): its circle, filling.
+      return this.burstCast(u, a, a.radius);
     } else if (a.kind === "groundAoe" || a.kind === "slowDome" || a.kind === "trap") {
       const fill = new THREE.Mesh(G.circle, basic(a.color, 0.3, true));
       fill.position.y = 0.005;
@@ -1450,13 +1463,19 @@ export class Fx {
             const share = castChargeShare(state, u);
             // Filled, and as long as the shot would go now: it grows with the draw.
             this.setCastLane(v, chargedReach(a, share)!, { full: holdFull(share, a.charge.time) });
+          } else if (a.kind === "projectile" && a.companionCharge && spiritOf(state, u)) {
+            // Her Spirit is what will fly (ProjectileAbility.companionCharge): the lane leaves from it, toward the cursor.
+            const q = pos(spiritOf(state, u)!);
+            v.group.position.set(q.x, 0.04, q.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - q.x, u.aim.z - q.z);
+            v.progress.scale.z = Math.max(0.01, k);
           } else {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "projectile" || a.kind === "encore") v.progress.scale.z = Math.max(0.01, k);
-            else if (a.kind === "rewind" || a.kind === "gust") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
-            else if (a.kind === "cone" || a.kind === "gulp" || a.kind === "heave") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
+            else if (a.kind === "rewind" || a.kind === "gust" || a.kind === "nova" || a.kind === "buff") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
+            else if (a.kind === "cone"|| a.kind === "gulp" || a.kind === "heave") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
             else if (a.kind === "bristle" || a.kind === "block") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
             else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, smashRadius(u, a) * k));
@@ -1477,6 +1496,23 @@ export class Fx {
             }
           }
         }
+      }
+      // Her burst goes off round her hanging Spirit too (NovaAbility.companionBurst): a second circle there, shown to
+      // whoever is shown hers.
+      const burst = u.cast ? abilityOf(u, u.cast.slot) : undefined;
+      const hung = burst?.kind === "nova" && burst.companionBurst ? hangingSpirit(state, u) : undefined;
+      if (u.cast && burst?.kind === "nova" && burst.companionBurst && hung && seesWindUp(burst, u.team, u.id, this.viewerTeam, this.viewer)) {
+        let w = this.casts.get(hung.id);
+        if (w && w.abilityId !== burst.id) {
+          discard(this.group, w.group);
+          this.casts.delete(hung.id);
+          w = undefined;
+        }
+        if (!w) this.casts.set(hung.id, (w = this.voiced(this.burstCast(u, burst, burst.companionBurst.radius), u.team, u.id)));
+        seen.add(hung.id);
+        const q = pos(hung);
+        w.group.position.set(q.x, 0.04, q.z);
+        w.progress.scale.setScalar(Math.max(0.01, burst.companionBurst.radius * castProgress(state, u)));
       }
       // Her doubles throw what she throws (the `double` command): the same line from each of them to her cursor, for
       // as long as he winds the shot up. Drawn to whoever sees her own (telegraph.ts seesWindUp: her alone).

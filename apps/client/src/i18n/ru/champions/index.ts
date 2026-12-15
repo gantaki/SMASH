@@ -4,6 +4,7 @@ import type { ChampionId } from "@smash/content";
 import { nagi } from "./nagi.ts";
 import { ferro } from "./ferro.ts";
 import { borza } from "./borza.ts";
+import { efua } from "./efua.ts";
 import { cairn } from "./cairn.ts";
 import { feint } from "./feint.ts";
 import { fold } from "./fold.ts";
@@ -43,4 +44,5 @@ export const RU_CHAMPIONS: Readonly<Partial<Record<ChampionId, ChampionText>>> =
   borza,
   ferro,
   nagi,
+  efua,
 };

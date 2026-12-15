@@ -4,7 +4,7 @@
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { feint, fold, grakk, gulp, haul, hush, latch, lune, rules, tally, trill, wick, type AbilitySlot } from "@smash/content";
-import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, gateOf, hasStatus, isReady, seenBy, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, gateOf, hasStatus, isReady, seenBy, spiritHost, step, veiledFrom, visibleTo, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hurt, pull } from "./combat.ts";
@@ -1040,5 +1040,99 @@ describe("Zari against a support", () => {
     s.run(1);
     expect(nagi.maxHp - nagi.hp).toBeCloseTo(14 * 0.65);
     expect(fiddler.hp - before).toBeCloseTo(12 * 0.65);
+  });
+});
+
+// Efua's Spirit sits on a champion without being inside it (spirit.ts): it follows its host by position, so what takes
+// the host off the field leaves the Spirit behind, hanging.
+describe("Efua's Spirit on a host another kit takes hold of", () => {
+  /** Efua (slot 0) sends her Spirit to (x, z); it has settled when this returns. */
+  const sendSpirit = (s: Scene, x: number, z: number) => {
+    const efua = s.c[0]!;
+    efua.energy = rules.energy.max;
+    s.press(0, "companion", x, z);
+    s.run(1.2);
+    return companionOf(s.state, efua)!;
+  };
+
+  it("an enemy host swallowed by its own Chanchu's Tongue: the Spirit hangs where the host stood, and can sit again", () => {
+    const s = scene("efua", "gulp", "pyra", "grakk");
+    const [efua, chanchu, ally, host] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(efua, -6, 4.5);
+    place(ally, -7, -4);
+    place(host, 1, 4.5);
+    place(chanchu, 4.5, 2.5);
+    const spirit = sendSpirit(s, host.x, host.z);
+    expect(spiritHost(s.state, spirit)).toBe(host);
+    expect(hasStatus(host, "weaken")).toBe(true);
+    const at = { x: spirit.x, z: spirit.z };
+    s.press(1, "secondary", host.x, host.z);
+    s.run(tongue.castTime! + 0.5);
+    expect(host.inside).toBe(chanchu.id);
+    // Not carried into the mouth with its host: on the field, hanging where it was, its clock running on.
+    expect(spirit.dead).toBe(false);
+    expect(spirit.inside).toBe(-1);
+    expect(spirit.mode).toBe("hang");
+    expect(Math.hypot(spirit.x - at.x, spirit.z - at.z)).toBeLessThan(0.5);
+    // Whoever walks into it now is sat on: the Chanchu, with its ally still in its mouth.
+    place(chanchu, spirit.x + 0.5, spirit.z);
+    s.run(TICK_DT * 2);
+    expect(spiritHost(s.state, spirit)).toBe(chanchu);
+    expect(hasStatus(chanchu, "weaken")).toBe(true);
+  });
+
+  it("she is swallowed by her ally Chanchu with the Spirit on her: it hangs, and does not ride on in the mouth", () => {
+    const s = scene("efua", "pyra", "gulp", "grakk");
+    const [efua, , chanchu] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(s.c[1]!, 9, -6);
+    place(s.c[3]!, 10, -6);
+    place(efua, 1, 4.5);
+    place(chanchu, -2.5, 4.5);
+    const spirit = sendSpirit(s, efua.x, efua.z);
+    expect(spiritHost(s.state, spirit)).toBe(efua);
+    s.press(2, "secondary", efua.x, efua.z);
+    s.run(tongue.castTime! + 0.5);
+    expect(efua.inside).toBe(chanchu.id);
+    expect(spirit.dead).toBe(false);
+    expect(spirit.mode).toBe("hang");
+    expect(spirit.inside).toBe(-1);
+  });
+
+  it("with Chanchu's Tadpole on the same ally: both ride; a shot from in front bursts on the bubble, one from behind meets the Spirit", () => {
+    const s = scene("efua", "pyra", "gulp", "grakk");
+    const [efua, pyra, chanchu] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(s.c[3]!, 10, -6);
+    place(efua, -6, 4.5);
+    // (Clear of the wood and the crates 3 m round him, whichever way he faces.)
+    place(chanchu, 0, 2);
+    place(pyra, 6, 4.5);
+    // The Tadpole on Chanchu himself, then the Spirit on him too.
+    chanchu.energy = rules.energy.max;
+    s.press(2, "companion", chanchu.x, chanchu.z);
+    s.run(0.65);
+    const tadpole = companionOf(s.state, chanchu)!;
+    expect(tadpole.inside).toBe(chanchu.id);
+    const spirit = sendSpirit(s, chanchu.x, chanchu.z);
+    expect(spiritHost(s.state, spirit)).toBe(chanchu);
+    expect(tadpole.inside).toBe(chanchu.id);
+    expect(tadpole.dead).toBe(false);
+    expect(hasStatus(chanchu, "haste")).toBe(true);
+    // From in front (the Spirit is on his back): the shot is the host's, and the bubble takes it.
+    const front = { x: chanchu.x + (chanchu.x - spirit.x) * 5, z: chanchu.z + (chanchu.z - spirit.z) * 5 };
+    place(pyra, front.x, front.z);
+    const hp = tadpole.hp;
+    s.press(1, "primary", chanchu.x, chanchu.z);
+    s.run(0.7);
+    expect(tadpole.hp).toBeLessThan(hp);
+    expect(chanchu.hp).toBe(chanchu.maxHp);
+    expect(spirit.hp).toBe(spirit.maxHp);
+    // From behind: the Spirit is what the shot meets first.
+    place(pyra, chanchu.x - (chanchu.x - spirit.x) * 5, chanchu.z - (chanchu.z - spirit.z) * 5);
+    const left = tadpole.hp;
+    s.press(1, "primary", spirit.x, spirit.z);
+    s.run(0.7);
+    expect(spirit.hp).toBeLessThan(spirit.maxHp);
+    expect(tadpole.hp).toBe(left);
+    expect(chanchu.hp).toBe(chanchu.maxHp);
   });
 });

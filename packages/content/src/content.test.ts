@@ -155,7 +155,10 @@ describe("champion content", () => {
         // A buff that guards (a share off every hit for a moment) defends too, as long as it is only that: it stops no
         // shove and no control, so the answer to it is to move him (Rosmar's Blubber).
         const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard" || s.id === "shield");
-        expect(q!.kind === "fakeOut" || guards || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || q!.kind === "block" || peel || purge || gust || maw || melt, q!.id).toBe(true);
+        // A burst round her that sends whoever is on her running from her defends as a shove does, without the slam
+        // (Efua's Dread).
+        const dread = q!.kind === "nova" && !!q!.onHit.status?.some((s) => s.id === "fear");
+        expect(q!.kind === "fakeOut" || guards || repulse || dread || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || q!.kind === "block" || peel || purge || gust || maw || melt, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
@@ -581,6 +584,34 @@ describe("champion content", () => {
           const ringers = ABILITY_SLOTS.flatMap((s) => versions(c.abilities[s]!)).filter((a) => a.kind === "projectile" && a.throughCompanion?.kind === "ring");
           expect(ringers.length, c.companion!.id).toBeGreaterThan(0);
           for (const a of ringers) expect(a.castTime ?? 0, a.id).toBeGreaterThanOrEqual(REACTION_TO_SHOVE);
+        }
+        // A spirit that hangs or sits: what it gives its host is put on again before it runs out; an enemy gets what
+        // holds it back, its own side what helps; it is never out longer than its cap, and the button that feeds it
+        // is a shot of the kit. A shot that it flies for, and a burst that goes off round it, need a spirit.
+        if (cmd.kind === "spirit") {
+          for (const st of cmd.enemy.status) {
+            validStatus(st, c.companion!.id);
+            expect(STATUSES[st.id].category, c.companion!.id).not.toBe("buff");
+            expect(st.duration, c.companion!.id).toBeGreaterThan(cmd.interval);
+          }
+          for (const st of [...cmd.ally.status, ...cmd.ally.landed]) {
+            validStatus(st, c.companion!.id);
+            expect(STATUSES[st.id].category, c.companion!.id).toBe("buff");
+          }
+          for (const st of cmd.ally.status) expect(st.duration, c.companion!.id).toBeGreaterThan(cmd.interval);
+          expect(cmd.enemy.fearLonger, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.sit.radius, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.sit.behind, c.companion!.id).toBeLessThanOrEqual(c.stats.radius);
+          expect(cmd.feed.cap, c.companion!.id).toBeGreaterThan(cmd.duration);
+          expect(cmd.feed.seconds, c.companion!.id).toBeGreaterThan(0);
+          expect(c.abilities[cmd.feed.slot]!.kind, c.companion!.id).toBe("projectile");
+          expect(c.companion!.flying, c.companion!.id).toBe(true);
+        }
+        for (const a of ABILITY_SLOTS.flatMap((s) => versions(c.abilities[s]!))) {
+          if ((a.kind === "projectile" && a.companionCharge) || (a.kind === "nova" && a.companionBurst)) expect(cmd.kind, a.id).toBe("spirit");
+          if (a.kind === "nova" && a.companionBurst) expect(a.companionBurst.radius, a.id).toBeGreaterThan(0);
+          // The spirit's flight is the shot's own warning: it is wound up, as any shove is.
+          if (a.kind === "projectile" && a.companionCharge) expect(a.castTime ?? 0, a.id).toBeGreaterThanOrEqual(REACTION_TO_SHOVE);
         }
         // A resting companion knocked on shoves without curling up first: the blow that sends it is the warning.
         for (const slot of ABILITY_SLOTS) {

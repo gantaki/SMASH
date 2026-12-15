@@ -39,6 +39,7 @@ import {
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
+import { burstOnHit, hangingSpirit, rushSpirit } from "./spirit.ts";
 import type { Ctx } from "./context.ts";
 import { recordRelease, recordSpend } from "./stats.ts";
 import type { DenyReason } from "./events.ts";
@@ -596,7 +597,7 @@ function takeOff(ctx: Ctx, u: ChampionUnit, spec: NonNullable<AbilityOf<"leap">[
   const { radius, onHit, cratePush } = spec;
   for (const t of hittables(ctx, u.team)) {
     const pos = targetPos(ctx, t);
-    if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z);
+    if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { metric: abilityId });
   }
   damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage, u);
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
@@ -619,6 +620,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   projectile(ctx, u, a, slot) {
     // A tongue is thrown by its own rule (it ends at the aim point and swallows what it reaches).
     if (a.tongue) return lash(ctx, u, a);
+    // Its own spirit, if one is out, flies in the shot's place from where it is (ProjectileAbility.companionCharge).
+    if (a.companionCharge && rushSpirit(ctx, u, a)) return;
     // Drawn back by holding its key (ShotCharge): as far and as hard as the share held; a full draw lands its own blow.
     if (a.charge) {
       const share = u.chargeShare;
@@ -842,13 +845,29 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       return;
     }
     if (a.deflect) ctx.state.deflectors.push({ id: ctx.state.nextId++, owner: u.id, team: u.team, radius: a.deflect.radius, time: a.deflect.duration });
+    // A second burst round its own hanging spirit (NovaAbility.companionBurst): whoever is in both takes the nearer.
+    const second = a.companionBurst ? hangingSpirit(ctx.state, u) : undefined;
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
-      if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
+      const own = Math.hypot(pos.x - u.x, pos.z - u.z);
+      const far = second ? Math.hypot(pos.x - second.x, pos.z - second.z) : Infinity;
+      const reach = pos.radius * rules.areaBodyFactor;
+      const inOwn = own < a.radius + reach;
+      const inSecond = !!second && far < a.companionBurst!.radius + reach;
+      if (!inOwn && !inSecond) continue;
+      // (What her burst lands on the enemy her spirit sits on: spirit.ts.)
+      const onHit = a.companionBurst ? burstOnHit(ctx.state, u, t, a.onHit) : a.onHit;
+      // From the spirit: what it carries that walks its bearer (a fear) walks it away from the spirit, not from her.
+      if (second && inSecond && (!inOwn || far < own)) applyOnHit(ctx, t, onHit, u, second.x, second.z, { walksFrom: second });
+      else applyOnHit(ctx, t, onHit, u, u.x, u.z);
     }
     damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage, u);
     if (a.cratePush) pushCrates(ctx, u.x, u.z, a.radius, a.cratePush, u);
     ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
+    if (second && a.companionBurst) {
+      damageStructuresInArea(ctx, second.x, second.z, a.companionBurst.radius, a.onHit.damage, u);
+      ctx.events.push({ t: "nova", unit: second.id, x: second.x, z: second.z, radius: a.companionBurst.radius, abilityId: a.id });
+    }
   },
 
   counter(ctx, u, a, slot) {

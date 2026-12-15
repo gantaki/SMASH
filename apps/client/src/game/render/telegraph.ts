@@ -105,11 +105,11 @@ export function privateCast(a: Ability | undefined): boolean {
 
 /**
  * The kinds whose wind-up lands on an area of the ground, away from the caster or round it: a circle (a meteor, a
- * blow's circle, a dome, a rewind's or a gust's round her), a stripe or a shock along the floor, a ring of walls, a
+ * blow's circle, a dome, a rewind's, a gust's or a wound-up burst's round her), a stripe or a shock along the floor, a ring of walls, a
  * wall's footprint, a hall, an effigy's spot, a fold. The only telegraphs the other side is shown.
  */
 const GROUND_AREA_KINDS: ReadonlySet<Ability["kind"]> = new Set<Ability["kind"]>([
-  "groundAoe", "trap", "slowDome", "smash", "rewind", "gust", "ring", "firewall", "faultLine", "wall", "mirrors", "effigy", "foldOver",
+  "groundAoe", "trap", "slowDome", "smash", "rewind", "gust", "nova", "buff", "ring", "firewall", "faultLine", "wall", "mirrors", "effigy", "foldOver",
 ]);
 
 /**

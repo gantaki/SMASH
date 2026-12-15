@@ -23,6 +23,7 @@ import { addInk, glowMap, inkMaterial, toon, toonCopy } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
 import type { Particles } from "./Particles.ts";
+import { Braids } from "./Braids.ts";
 import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
 import { Ragdoll, collapse, type DeadBody, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { installShedMask, type ShedMask } from "./quillShed.ts";
@@ -182,6 +183,9 @@ export function sameAction(prev: ActionMark | null, next: ActionMark | null): bo
 const TADPOLE_HEIGHT = 1.25;
 const TADPOLE_BUBBLE = 0.5;
 const TADPOLE_RIDE_BUBBLE = 1.5;
+/** Efua's Spirit: how high it hangs, and how high it sits on its host's back. */
+const SPIRIT_HANG_HEIGHT = 1.8;
+const SPIRIT_SIT_HEIGHT = 1.45;
 /** Where a champion's head is, for what circles it (the signs of its statuses, statusMarks.ts). */
 const HEAD_HEIGHT = 2.1;
 /** The same for a companion: one that walks, and one that flies (its body hangs at 1.8 m). */
@@ -1191,6 +1195,56 @@ function buildZari(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, focus, swingAxis: "x" };
 }
 
+/**
+ * Efua (a placeholder, docs/champions/efua.md "Look"): very tall and gaunt, near-black skin, a long turquoise skirt
+ * with a sunflower-yellow pattern, a cowrie breastplate, a top-knot, and behind her head a ring and sunburst of ebony
+ * stakes. In her hand the carved mask her Spirit lives in.
+ */
+function buildEfua(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  const skin = M(0x17131c), ebony = M(0x0e0b12), cloth = M(0x19d3da), sun = M(0xf2c230), cowrie = M(0xf6efe0);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // The wrapped skirt to the floor, its toothed hem and two bands of the pattern.
+  add(new THREE.CylinderGeometry(0.17, 0.4, 1.2, 14), cloth, 0, 0.62, 0);
+  add(new THREE.CylinderGeometry(0.41, 0.43, 0.07, 14), sun, 0, 0.06, 0);
+  add(new THREE.CylinderGeometry(0.3, 0.325, 0.08, 14), sun, 0, 0.5, 0);
+  add(new THREE.CylinderGeometry(0.215, 0.235, 0.07, 14), sun, 0, 0.9, 0);
+  // A narrow waist, the cowrie breastplate, a long neck.
+  add(new THREE.CylinderGeometry(0.15, 0.17, 0.36, 10), skin, 0, 1.38, 0);
+  add(new THREE.CylinderGeometry(0.2, 0.16, 0.26, 10), cowrie, 0, 1.62, 0);
+  add(G.sphere, skin, 0, 1.76, 0, [0.31, 0.09, 0.17]);
+  add(new THREE.CylinderGeometry(0.055, 0.065, 0.3, 8), skin, 0, 1.92, 0);
+  add(G.sphere, skin, 0, 2.16, 0.02, [0.19, 0.23, 0.2]);
+  // Chalk-white lids: two small marks, no other face.
+  for (const sx of [-1, 1]) add(G.sphere, cowrie, sx * 0.075, 2.19, 0.19, [0.05, 0.02, 0.02]);
+  // Braids gathered in a top-knot, two falling behind.
+  add(G.sphere, ebony, 0, 2.23, -0.06, [0.21, 0.2, 0.2]);
+  add(G.sphere, ebony, 0, 2.47, -0.04, [0.11, 0.13, 0.11]);
+  for (const sx of [-1, 1]) limb(body, ebony, V(sx * 0.14, 2.2, -0.14), V(sx * 0.2, 1.45, -0.2), 0.045, 0.02);
+  // The ring and sunburst of stakes behind her head.
+  const burst = new THREE.Group();
+  burst.position.set(0, 2.2, -0.2);
+  body.add(burst);
+  add(new THREE.TorusGeometry(0.34, 0.025, 6, 20), ebony, 0, 0, 0, undefined, burst);
+  for (let i = 0; i < 11; i++) {
+    const a = Math.PI * (-0.1 + (1.2 * i) / 10);
+    const stake = add(G.box, ebony, Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0, [0.035, 0.38, 0.035], burst);
+    stake.rotation.z = a - Math.PI / 2;
+  }
+  // The off hand at her side; the weapon arm holds the mask out.
+  limb(body, skin, V(-0.3, 1.74, 0), V(-0.4, 1.3, 0.05), 0.06, 0.045);
+  limb(body, skin, V(-0.4, 1.3, 0.05), V(-0.36, 0.95, 0.16), 0.045, 0.035);
+  const arm = new THREE.Group();
+  arm.position.set(0.3, 1.74, 0);
+  body.add(arm);
+  limb(arm, skin, V(0, 0, 0), V(0.12, -0.36, 0.1), 0.06, 0.045);
+  limb(arm, skin, V(0.12, -0.36, 0.1), V(0.1, -0.3, 0.46), 0.045, 0.035);
+  const focus = V(0.1, -0.24, 0.56);
+  add(G.sphere, ebony, focus.x, focus.y, focus.z, [0.12, 0.17, 0.05], arm);
+  for (const sx of [-1, 1]) add(G.box, cloth, focus.x + sx * 0.045, focus.y + 0.03, focus.z + 0.045, [0.05, 0.016, 0.02], arm);
+  return { arm, focus, swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -1328,7 +1382,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul, nagi: buildZari };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul, nagi: buildZari, efua: buildEfua };
 
 /**
  * How see-through a champion is drawn for this viewer. Veiled: `ghost` for its own side, `shimmer` for an enemy close
@@ -1382,6 +1436,7 @@ export class ChampionView {
   private readonly fieldSocket?: THREE.Vector3;
   /** The bone of the R's thing in hand (`stow` in characters.ts), when the model carries one: Trill's Fork. */
   private readonly stowBone: THREE.Object3D | null;
+  private readonly braids?: Braids;
   /** The R's thing stands on the field, so the one in hand is hidden (set by GameView from the match). */
   stowed = false;
   /** Time left on Wingbeat. The wind outlasts the hand motion and can overlap another cast. */
@@ -1494,6 +1549,8 @@ export class ChampionView {
     this.root.add(this.candle);
     this.candleFlame = CandleFlames.on([this.candleWick], WICK_FLAME, this.candle);
     this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
+    const head = u.champion === "efua" && this.rig.anim?.root.getObjectByName("Head");
+    if (head) this.braids = new Braids(head);
     if (u.champion === "ferro" && this.rig.anim) this.field = attachField(this.rig.anim.root, true);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     if (u.champion === "hush" && this.rig.anim && !reducedMotion) this.moth = mothMotion(this.rig.anim.root);
@@ -2034,6 +2091,7 @@ export class ChampionView {
           this.animator.play("recall", moving);
         this.fieldWasOut = this.stowed;
         this.animate(u, moving ? speed : 0, heading, dt);
+        this.braids?.update(dt);
         // After the clips: they key every bone's scale, the thing in hand's included.
         if (this.stowed) {
           this.stowBone?.scale.setScalar(0);
@@ -2736,6 +2794,28 @@ export class CompanionView {
         this.wings.push(wing);
       }
       body.position.y = 1.8;
+    } else if (kind === "spirit") {
+      // Efua's Spirit (a placeholder): a dark oval mask on a flying strip of her cloth. A thing: two slits, no face.
+      const { M, add } = builder(body, this.mats);
+      const ebony = M(0x0e0b12);
+      const cloth = M(0x19d3da);
+      const sun = M(0xf2c230);
+      add(G.sphere, ebony, 0, 0, 0, [0.21, 0.3, 0.09]);
+      for (const sx of [-1, 1]) {
+        const slit = new THREE.Mesh(G.box, basic(0x8ff2f5));
+        slit.position.set(sx * 0.08, 0.06, 0.085);
+        slit.scale.set(0.09, 0.022, 0.02);
+        body.add(slit);
+      }
+      // The cloth hangs from under the mask and sways (update).
+      const tail = new THREE.Group();
+      tail.position.set(0, -0.26, -0.02);
+      body.add(tail);
+      add(G.box, cloth, 0, -0.42, 0, [0.26, 0.84, 0.025], tail);
+      add(G.box, sun, 0, -0.3, 0.004, [0.26, 0.07, 0.025], tail);
+      add(G.box, sun, 0, -0.62, 0.004, [0.26, 0.07, 0.025], tail);
+      this.wings.push(tail);
+      body.position.y = 1.8;
     } else if (flying && codeBody) {
       this.wisp = new WispBody(codeBody);
       body.add(this.wisp.group);
@@ -3314,6 +3394,21 @@ export class CompanionView {
       this.body.position.y = STAKE_MIDDLE + 4 * high * p * (1 - p);
       if (total > 0.05) this.body.rotation.y = Math.atan2(c.tx - from.x, c.tz - from.z);
       this.spinner.rotation.x = (1 - p) * Math.PI * 2;
+      return;
+    }
+    if (this.kind === "spirit") {
+      // Hanging, it sways high on the spot; sitting, it is lower, on its host's back (the sim puts it there); flying
+      // for a shot, its cloth streams out behind it.
+      const sitting = c.mode === "sit";
+      const rushing = c.mode === "rush" || c.mode === "go";
+      this.body.position.y = (sitting ? SPIRIT_SIT_HEIGHT : SPIRIT_HANG_HEIGHT) + Math.sin(time * 3 + this.seed) * (sitting ? 0.03 : 0.1);
+      const tail = this.wings[0];
+      if (tail) tail.rotation.x = rushing ? 1.15 : Math.sin(time * 2.4 + this.seed) * 0.2 + (sitting ? 0.25 : 0);
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
       return;
     }
     if (this.kind === "crane") {

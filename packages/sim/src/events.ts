@@ -164,6 +164,11 @@ export type SimEvent =
   /** A companion opened a gravity well. */
   | { t: "companionWell"; unit: number; x: number; z: number; radius: number; duration: number }
   | { t: "companionCommand"; unit: number; x: number; z: number }
+  /**
+   * A spirit (the `spirit` command) settled at (x, z): on the champion `host`, or hanging there (`host` -1). `rush`:
+   * it tore off for its owner's shot (ProjectileAbility.companionCharge) and flies along (dx, dz).
+   */
+  | { t: "companionSpirit"; unit: number; host: number; x: number; z: number; rush?: { dx: number; dz: number } }
   /** A companion struck `target` (-1: the orb, everyone's enemy) at (x, z); `heavy`: a pounce or a fling, not a bite. */
   | { t: "companionAttack"; unit: number; target: number; heavy: boolean; x: number; z: number }
   | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill" | "stamp" | "ring" | "fling"; unit: number; x: number; z: number }

@@ -189,7 +189,7 @@ describe("movement", () => {
   });
 });
 
-describe("cast priority and the input window (ADR 0065)", () => {
+describe("cast priority and the input window (ADR 0066)", () => {
   it.each([
     ["pyra", "primary", "secondary"],
     ["pyra", "secondary", "e"],

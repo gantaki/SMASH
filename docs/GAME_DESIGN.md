@@ -288,7 +288,7 @@ Open:
 | Enter | Chat to your team; Shift+Enter to everyone; Tab switches the channel, Esc closes. With no team-mate both open the chat to everyone |
 | 1–8 | Training range commands |
 
-**Cast priority and queue** ([ADR 0065](adr/0065-cast-priority-and-input-queue.md)). A new press may replace a
+**Cast priority and queue** ([ADR 0066](adr/0066-cast-priority-and-input-queue.md)). A new press may replace a
 lower tier during its wind-up. From lowest to highest the tiers are **LMB → RMB → E or X → Q or Space**.
 X protects its first **0.25 s**. An active ultimate channel or volley also protects its first 0.25 s after release.
 Leaving one ends its remaining effects and keeps the cost paid. A switch before release spends nothing on the
@@ -320,7 +320,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 | A knockback leaves at 2.5× its average speed and eases to a stop | The same curve (`rules.shove.launch`): four fifths of the distance in the first half of its time, so a slam lands sooner. A pull and a carry keep one pace |
 | A kill slows the game | The same ("Death slow motion") |
 | `PostCastTime` and a 0.2 s global cooldown | The same ("The moment after a cast", above) |
-| A press is queued within 0.25 s of the end of a cast, 0.1 s of a cooldown | 0.25 s for both, with priority for a fresh higher-tier press ([ADR 0065](adr/0065-cast-priority-and-input-queue.md)) |
+| A press is queued within 0.25 s of the end of a cast, 0.1 s of a cooldown | 0.25 s for both, with priority for a fresh higher-tier press ([ADR 0066](adr/0066-cast-priority-and-input-queue.md)) |
 | Sudden death at 1:30–2:00, orb at 20 s | Sudden death at 0:30 (rounds are short here), orb at 15 s |
 | Seven abilities and two EX versions | Seven buttons and one EX: fewer buttons, more between them |
 
@@ -745,6 +745,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m |
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles, anchors a blink and adds a bend to Sealed Lips |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
+| Spirit (flies) | [Efua](champions/efua.md) | out 6 s: sits on the fighter it lands on or that touches it (an enemy is weakened, an ally steadied and hastened), or hangs; her Dread bursts round it and her Spirit Rush leaves from it |
 
 The **Owl** has no champion: a flying sentry that sees veiled champions within 6 m, kept in
 `packages/content/src/companions.ts` with its model and a test.
@@ -830,7 +831,7 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
 
 ### Roster
 
-Nineteen champions. "Art" is a portrait, a select tile, drawn ability icons and an animated model. A first draft has a
+Twenty champions. "Art" is a portrait, a select tile, drawn ability icons and an animated model. A first draft has a
 portrait, a tile and drawn icons, starting values, and no playtest or bot batch yet.
 
 | Champion | Role | R | Status | Page |
@@ -854,6 +855,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 | Borza | Hunter · ranged | Hound | First draft: portrait and tile, line icons, placeholder model | [borza](champions/borza.md) |
 | Ferro | Magnetic automaton · ranged | Core | First draft with animated model | [ferro](../packages/content/src/champions/ferro.ts) |
 | Solara | Sun paladin · melee support | Second Sun | First draft with animated model | [solara](champions/solara.md) |
+| Efua | Spirit sorceress · controller | Spirit | First draft: placeholder portrait and tile cut from the concept, line icons, temporary animated model | [efua](champions/efua.md) |
 
 ---
 

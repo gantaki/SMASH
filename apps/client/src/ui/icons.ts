@@ -1,6 +1,21 @@
 // Ability and champion icons as inline SVG path markup (24×24 and 48×48 viewBox). Keyed by the ids used in content.
 
 export const ABILITY_ICONS: Record<string, string> = {
+  // Efua (line icons of a first draft)
+  // A cowrie shell: an oval with its toothed slit.
+  cowrie: '<ellipse cx="12" cy="12" rx="6" ry="9"/><path d="M12 5v14M10 8h4M10 11h4M10 14h4M10 17h4"/>',
+  // The mask flying, its cloth streaming behind it.
+  spiritRush: '<ellipse cx="16" cy="12" rx="4" ry="6"/><path d="M14 11h1.500M17 11h1.500"/><path d="M12 9H3M12 12H1M12 15H4"/>',
+  // A cloth gathering at a new place: a dashed way and a folded drape.
+  shroud: '<path d="M2 18h7" stroke-dasharray="2 2"/><path d="M12 20c0-8 2-14 5-16 3 2 5 8 5 16-2-1-3-1-5 0-2-1-3-1-5 0z"/>',
+  // A mask in the middle, a ring bursting out from it.
+  dread: '<ellipse cx="12" cy="12" rx="3" ry="4.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  // A circle on the floor, three masks rising out of it.
+  maskCircle: '<ellipse cx="12" cy="18" rx="10" ry="4"/><ellipse cx="7" cy="11" rx="2" ry="3"/><ellipse cx="12" cy="8" rx="2" ry="3"/><ellipse cx="17" cy="11" rx="2" ry="3"/>',
+  // The Spirit: an oval mask with two slits on a strip of cloth.
+  spirit: '<ellipse cx="12" cy="8" rx="5" ry="6.500"/><path d="M9 7h2M13 7h2"/><path d="M9 14v8l3-2 3 2v-8"/>',
+  // Two masks side by side: every enemy gets one.
+  masquerade: '<ellipse cx="8" cy="11" rx="4.500" ry="6"/><ellipse cx="17" cy="13" rx="4" ry="5.500"/><path d="M6 10h1.500M9 10h1.500M15.500 12h1M18 12h1"/><path d="M4 20h17"/>',
   nagiNeedle: '<path d="M2 22 16 4q5-5 6-1t-2 5ZM18 6l2-2M3 14C0 4 13 12 19 5"/>',
   nagiBaste: '<path d="M12 22 2 9l2-2 8 15L10 3h4l-2 19L20 7l2 2Z"/>',
   nagiBackstitch: '<path d="M4 18a8 8 0 0 1 8-12h9m-5-4 5 4-5 4M4 18l6 2"/>',
@@ -219,6 +234,8 @@ export const ABILITY_ICONS: Record<string, string> = {
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
+  // An oval mask with two slits under a sunburst of stakes (a first draft).
+  efua: '<ellipse cx="24" cy="29" rx="10" ry="14"/><path d="M18 27h4M26 27h4"/><path d="M24 11V3M16 13l-4-7M32 13l4-7M10 19l-7-4M38 19l7-4"/>',
   nagi: '<path d="M24 4C9 4 4 16 8 26q4 10 16 18 12-8 16-18C44 16 39 4 24 4ZM12 16l9 9q-8 0-9-9Zm24 0-9 9q8 0 9-9ZM16 30l4 4m0-4-4 4m6-4 4 4m0-4-4 4m6-4 4 4m0-4-4 4"/>',
   ferro: '<path d="M24 4 41 19 24 44 7 19ZM8 18l16 10 16-10"/><circle cx="24" cy="16" r="5"/>',
   // A candle burning on the crown of a wide hat.

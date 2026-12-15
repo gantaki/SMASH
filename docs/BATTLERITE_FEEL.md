@@ -63,7 +63,7 @@ Global, from the `Ability` and `AbilityStateSystem` templates:
 - **Cancel cooldown 1 s** (`InterruptCooldown`): our C has the same.
 - **Ability queue** (`EnableAbilityQueue`): a press is kept for 0.25 s while the cast in progress has at most 0.25 s
   left or the cooldown at most 0.1 s. SMASH uses 0.25 s for both. The priority tiers and 0.25 s ultimate
-  lock are local design choices ([ADR 0065](adr/0065-cast-priority-and-input-queue.md)).
+  lock are local design choices ([ADR 0066](adr/0066-cast-priority-and-input-queue.md)).
 - **Lag compensation up to 0.15 s** (`MaxCompensatedLatency`).
 - Some quick blows hide the cast bar (`HideCastBar`: swipes, rushes). Here: no basic attack has a cast bar.
 

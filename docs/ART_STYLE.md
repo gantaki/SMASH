@@ -47,6 +47,7 @@ accents) all come from it.
 | Borza | dark spruce green, russet fox-red, cream white; antler-ivory and bone | blackened silver | dark russet brown `#43200f` | `#f5913e` |
 | Solara | ivory enamel, royal blue cloth, saffron mantle | yellow gold | dark navy `#102451` | `#ffcd44` |
 | Zari | ivory porcelain, black lacquer and raspberry satin | gold joints and stitches | aubergine `#300e26` | `#f23877` |
+| Efua (concept) | bright turquoise cloth, sunflower-yellow pattern | none: black ebony and white cowrie | dark teal `#0b2f33` | `#19d3da` |
 
 Rules for a new palette:
 
