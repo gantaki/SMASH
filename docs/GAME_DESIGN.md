@@ -73,6 +73,10 @@ and surfaces ([`ARENAS.md`](ARENAS.md)), fog of war and the **slam**: a strong s
 | Match | **First to 3 round wins** (best of 5; `rules.roundsToWin`). |
 | Match end | The **match score** ("Match score"), then rematch or menu. |
 
+- **Champion selection** keeps the chosen champion in the demo fight. One to three diamonds indicate
+  how demanding the kit is to play. Combos shows a weakness, a pair of moves and an interaction with
+  the companion command. Pick either icon to read that skill. The suggestions describe opportunities
+  an opponent can answer. Players can switch champions while comparing combos.
 - **Random** is the last tile of every champion picker (the menu's, the rematch's): the champion is drawn when the match
   starts, one nobody else in it picked while there are enough, and until then nobody knows which, the player included.
   The room, the quick match's splash and the picker's tile show a question mark in the title font (the portrait's

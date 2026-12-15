@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ABILITY_SLOTS, getChampion, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, getChampion, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type Champion, type ChampionId } from "@smash/content";
 import { RANDOM_PICK } from "@smash/protocol";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
@@ -15,6 +15,7 @@ import type { MenuPrefs } from "./menuPrefs.ts";
 import { BackButton, Practice } from "./Practice.tsx";
 import { RichText } from "./RichText.tsx";
 import { RoomLobby } from "./RoomLobby.tsx";
+import { playbooks } from "./playbooks.ts";
 import { Rooms } from "./Rooms.tsx";
 import { SettingsButton, SettingsPanel } from "./Settings.tsx";
 import { SoundToggle } from "./SoundToggle.tsx";
@@ -93,6 +94,8 @@ function usePrevious<T extends string>(id: T): T | null {
  * left, the portrait on the right, the play controls at the bottom centre.
  */
 export function Menu(p: Props) {
+  const [combos, setCombos] = useState(false);
+  const kit = useRef<HTMLDivElement>(null);
   const [slot, setSlot] = useState<AbilitySlot>("primary");
   // As in a fight: with Shift held, a button that has an EX version shows that version.
   const shift = useShiftHeld();
@@ -101,12 +104,27 @@ export function Menu(p: Props) {
   // A sheet over the stage: the portrait steps aside for it.
   const sheet = p.view === "rooms";
   const c = getChampion(p.champion);
+  const book = p.champion === "dummy" ? undefined : playbooks[p.champion];
+  const showCombos = !!book && combos;
+  // Opening a move from a pair transfers keyboard focus to the same tile in the full kit.
+  const inspect = useRef(false);
+  useLayoutEffect(() => {
+    if (!inspect.current) return;
+    inspect.current = false;
+    kit.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  }, [showCombos]);
   const showing = p.random ? RANDOM_PICK : c.id;
   const prev = usePrevious(showing);
   const base = c.abilities[slot] ?? c.abilities.primary;
   const shown = shift && base?.ex ? base.ex : base;
   const portrait = p.random ? undefined : PORTRAITS[c.id];
   const leaving = prev && prev !== RANDOM_PICK ? PORTRAITS[prev] : undefined;
+
+  function inspectMove(s: AbilitySlot) {
+    inspect.current = true;
+    setSlot(s);
+    setCombos(false);
+  }
 
   return (
     <div className="menu" style={{ "--c": p.random ? "var(--gold)" : c.color } as React.CSSProperties}>
@@ -154,65 +172,86 @@ export function Menu(p: Props) {
             </div>
           ) : (
             <div className="hero-info" key={c.id}>
-              <div>
+              <div className="hero-head">
                 <div className="eyebrow">{championRole(c)}</div>
                 <h1 className="hero-name">{c.name}</h1>
-              </div>
-
-              <p className="hero-blurb">{championBlurb(c)}</p>
-
-              <div className="kit">
-                <div className="kit-row">
-                  {ABILITY_SLOTS.map((s) => {
-                    const a = c.abilities[s];
-                    if (!a) return null;
-                    // The version on the button right now: its EX with Shift held.
-                    const v = shift && a.ex ? a.ex : a;
-                    const state = a.ex ? (shift ? " has-ex ex-on" : " has-ex") : "";
-                    return (
-                      <div className={`kit-slot ${s}${state}`} key={s}>
-                        <button
-                          className="tile"
-                          aria-pressed={v === shown}
-                          aria-label={`${v.name}, ${a.ex && shift ? `${EX_KEY_LABEL} + ` : ""}${keyLabel(s)}`}
-                          style={{ "--c": v.color } as React.CSSProperties}
-                          onPointerEnter={() => setSlot(s)}
-                          onFocus={() => setSlot(s)}
-                          onClick={() => setSlot(s)}
-                        >
-                          <AbilityIcon icon={v.icon} />
-                        </button>
-                        <kbd>{keyLabel(s)}</kbd>
-                      </div>
-                    );
-                  })}
-                </div>
-                {/* A fixed four lines high, whatever the ability: the panel above does not jump as the pointer moves along the row. */}
-                {shown && (
-                  <p className="kit-info">
-                    <b>{shown.name}</b>
-                    {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={abilityDescription(shown)} tips />
-                  </p>
+                {book && (
+                  <>
+                    <span className="hero-difficulty" role="img" aria-label={t("Difficulty {{level}} of 3", { level: book.difficulty })}>
+                      {t("Difficulty")}
+                      {[1, 2, 3].map(n => <i key={n} className={n <= book.difficulty ? "filled" : ""} />)}
+                    </span>
+                    <button className="combo-toggle" aria-expanded={showCombos} aria-controls="hero-combos" onClick={() => setCombos(!combos)}>
+                      {showCombos ? t("Skills") : t("Combos")} <span aria-hidden="true">{showCombos ? "←" : "→"}</span>
+                    </button>
+                  </>
                 )}
-                {/* Two quiet lines under it, kept even when they are empty (the panel must not jump): a button's plain
-                    version says that it has another one, and a button says what it works with (R and the buttons that
-                    do something with what it puts on the field: content's links.ts). */}
-                <p className="kit-alt">
-                  <span>
-                    {shown && shown === base && base.ex && (
-                      <>
-                        {t("Hold {{key}} for its EX version:", { key: EX_KEY_LABEL })} <b>{base.ex.name}</b>.
-                      </>
+              </div>
+              <div className="hero-details">
+                <div className="hero-skills" inert={showCombos} aria-hidden={showCombos}>
+                  <p className="hero-blurb">{championBlurb(c)}</p>
+
+                  <div className="kit" ref={kit}>
+                    <div className="kit-row">
+                      {ABILITY_SLOTS.map((s) => {
+                        const a = c.abilities[s];
+                        if (!a) return null;
+                        // The version on the button right now: its EX with Shift held.
+                        const v = shift && a.ex ? a.ex : a;
+                        const state = a.ex ? (shift ? " has-ex ex-on" : " has-ex") : "";
+                        return (
+                          <div className={`kit-slot ${s}${state}`} key={s}>
+                            <button
+                              className="tile"
+                              aria-pressed={v === shown}
+                              aria-label={`${v.name}, ${a.ex && shift ? `${EX_KEY_LABEL} + ` : ""}${keyLabel(s)}`}
+                              style={{ "--c": v.color } as React.CSSProperties}
+                              onPointerEnter={() => setSlot(s)}
+                              onFocus={() => setSlot(s)}
+                              onClick={() => setSlot(s)}
+                            >
+                              <AbilityIcon icon={v.icon} />
+                            </button>
+                            <kbd>{keyLabel(s)}</kbd>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {/* Reserve four lines for the description. Narrow screens can wrap to more. */}
+                    {shown && (
+                      <p className="kit-info">
+                        <b>{shown.name}</b>
+                        {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={abilityDescription(shown)} tips />
+                      </p>
                     )}
-                  </span>
-                  <span>
-                    {worksWithNames(c, slot).length > 0 && (
-                      <>
-                        {t("Works with:")} <b>{worksWithNames(c, slot).join(", ")}</b>
-                      </>
-                    )}
-                  </span>
-                </p>
+                    {/* Two quiet lines under it, kept even when they are empty (the panel must not jump): a button's plain
+                        version says that it has another one, and a button says what it works with (R and the buttons that
+                        do something with what it puts on the field: content's links.ts). */}
+                    <p className="kit-alt">
+                      <span>
+                        {shown && shown === base && base.ex && (
+                          <>
+                            {t("Hold {{key}} for its EX version:", { key: EX_KEY_LABEL })} <b>{base.ex.name}</b>.
+                          </>
+                        )}
+                      </span>
+                      <span>
+                        {worksWithNames(c, slot).length > 0 && (
+                          <>
+                            {t("Works with:")} <b>{worksWithNames(c, slot).join(", ")}</b>
+                          </>
+                        )}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                {book && (
+                  <div id="hero-combos" className="hero-combos" inert={!showCombos} aria-hidden={!showCombos}>
+                    <p className="combo-limit"><b>{t("Weakness")}</b> {t(book.weakness)}</p>
+                    <Combo champion={c} onInspect={inspectMove} first={book.pair[0]} second={book.pair[1]} text={book.pair[2]} />
+                    <Combo champion={c} onInspect={inspectMove} first="companion" second={book.companion[0]} text={book.companion[1]} />
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -222,6 +261,33 @@ export function Menu(p: Props) {
       </main>
 
       {settingsOpen && <SettingsPanel online={p.online} onClose={() => setSettingsOpen(false)} />}
+    </div>
+  );
+}
+
+function Combo({ champion, first, second, text, onInspect }: {
+  champion: Champion;
+  first: AbilitySlot;
+  second: AbilitySlot;
+  text: string;
+  onInspect(slot: AbilitySlot): void;
+}) {
+  function move(slot: AbilitySlot) {
+    const skill = champion.abilities[slot]!;
+    const key = keyLabel(slot);
+    return (
+      <button className="combo-move" aria-label={t("View {{skill}} ({{key}})", { skill: skill.name, key })} title={skill.name} onClick={() => onInspect(slot)}>
+        <span className="tile"><AbilityIcon icon={skill.icon} /></span>
+        <kbd>{key}</kbd>
+      </button>
+    );
+  }
+  return (
+    <div className="combo-row">
+      {move(first)}
+      <span className="combo-arrow" aria-hidden="true">→</span>
+      {move(second)}
+      <span className="combo-copy">{t(text)}</span>
     </div>
   );
 }

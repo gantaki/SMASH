@@ -315,8 +315,27 @@ landing recovery, a quick recall, two simultaneous fans and the routing of mouth
 
 ## 4. Interface, statistics and playtests
 
-- [ ] Show motion in selection, role, difficulty, weakness, two combos and a short R interaction using existing assets.
-  Review portrait-to-model consistency and skill text at small widths.
+### 4A. Champion selection
+
+- [x] Keep the existing animated demo fight, portrait, role and ability row. Show one to three
+  difficulty diamonds for all 19 playable champions. This editorial rating estimates how demanding
+  the kit is to aim, time and coordinate. Revisit it with playtesters.
+- [x] Add a switch between Skills and Combos. Each champion has a weakness and two situational
+  plays in English and Russian. The second always pairs R with a move linked to it in the content.
+  Check all 19 pairs against `worksWith` and open the real ability description from either icon.
+  Keep focus on the chosen skill for keyboard users. Random hides both views and the rating.
+- [x] **Text fit.** With the fallback font at 1366×768 the Russian blurbs for Pyra, Trill and
+  Solara lost the final line. On narrow screens some skill descriptions also lost lines. Edit the
+  three blurbs, shorten Senba's role and let extra lines expand the panel. In Chromium, inspect
+  all 19 kits with and without Shift, plus both views, in English and Russian at 1280×720,
+  1366×768, 1920×1080 and 390×844. No clipped text in this sweep. Both views share one height
+  on desktop. Narrow menus can scroll vertically. Test the full menu with keyboard selection,
+  switching to Ferro and choosing Random. The offline sweep used fallback fonts.
+- [ ] Compare each portrait with the model in motion. Repeat the text check with the hosted
+  fonts. In human sessions check whether both players can anticipate the R interaction.
+
+### 4B. Combat interface and statistics
+
 - [ ] Prioritize critical statuses, R at the first 25 energy, EX and the heal cap. Reduce permanent hints.
   Check team contrast on all arenas, including fog, allies, overlaps and 3v3. Check alternate EX input in Firefox.
 - [ ] Fix clipped Russian controls and overlapping range hints at 1366×768. Extend the existing range only if needed

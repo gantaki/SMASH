@@ -168,7 +168,11 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 ### Screens
 
 - **Main menu**: logo, the champion tiles, the champion's role, name (title face), blurb, the kit row (no stats for
-  now); the cutout portrait on the right over the arena; the player's name as the first plate of the top bar. At the
+  now). Three small diamonds beside the role show difficulty in the champion's colour. The Combos
+  button beside the name swaps the blurb and kit for the weakness and two inked plates. Each pairs
+  two existing ability icons with a gold arrow and their keys. Both views share the same space so
+  the tiles stay still. Random has neither the switch nor the rating. Keep the cutout portrait on
+  the right over the arena; the player's name as the first plate of the top bar. At the
   bottom the play area (540 px): a status line in small Russo One capitals (a green dot, players online; searching
   and rooms on the right), then one plate holding the format as a segmented switch (gold pill for the picked one),
   the arena chip (a strip of the accepted arenas' stills and their count) and the **Quick match** button, fire,

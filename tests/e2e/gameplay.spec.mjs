@@ -835,3 +835,31 @@ test("all fighters recover after a fall and Ferro's field goes dark until respaw
   expect(result.failures).toEqual([]);
   expect(result.field).toEqual([true, false, true]);
 });
+
+test("selection keeps the roster still and opens the actual skill from a combo", async ({ page }) => {
+  test.setTimeout(135_000);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/?lang=ru", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => !document.querySelector(".loading") || document.querySelector(".loading.gate"), null, { timeout: 90_000 });
+  if (await page.locator(".loading.gate").count()) await page.locator(".loading.gate").click();
+  await expect(page.locator(".loading")).toHaveCount(0);
+  const toggle = page.locator(".combo-toggle");
+  const roster = page.locator(".champs");
+  const before = await roster.boundingBox();
+  await toggle.click();
+  await expect(page.locator(".combo-row")).toHaveCount(2);
+  await expect(page.locator(".combo-move kbd")).toHaveText(["E", "ПКМ", "R", "ПКМ"]);
+  expect(await roster.boundingBox()).toEqual(before);
+  await page.locator(".combo-move").nth(2).press("Enter");
+  await expect(page.locator(".kit-info b").first()).toHaveText("Wisp");
+  await expect(page.locator(".kit-slot.companion button")).toBeFocused();
+  await toggle.click();
+  await roster.getByRole("button", { name: "Ferro", exact: true }).click();
+  await expect(page.locator(".combo-move kbd")).toHaveText(["E", "ПКМ", "R", "ЛКМ"]);
+  await page.locator(".champ-random").click();
+  await expect(toggle).toHaveCount(0);
+  await expect(page.locator(".hero-combos")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

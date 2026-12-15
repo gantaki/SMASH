@@ -2425,15 +2425,167 @@ a,
 .hero-name {
   margin-top: 6px;
   padding-bottom: 0.1em;
-  font-size: clamp(48px, 6vw, 84px);
+  font-size: clamp(48px, 6vw, 68px);
   line-height: 1;
 }
-/* Three lines high for every champion (BLURB_MAX_LENGTH), like .kit-info: switching champions does not move the panel. */
+.hero-head {
+  display: grid;
+  grid-template-columns: 1fr 112px;
+  align-items: center;
+  column-gap: 8px;
+}
+.hero-head .hero-name {
+  grid-area: 2 / 1;
+  overflow-wrap: anywhere;
+}
+.hero-head .eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.hero-difficulty {
+  padding-right: 3px;
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 4px;
+  color: var(--soft);
+  font: 500 12px Rubik, sans-serif;
+}
+.hero-difficulty i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--mut);
+  transform: rotate(45deg);
+}
+.hero-difficulty i:first-child {
+  margin-left: 5px;
+}
+.hero-difficulty .filled {
+  border-color: var(--c);
+  background: var(--c);
+}
+.combo-toggle {
+  grid-area: 2 / 2;
+  justify-self: end;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 2.5px solid var(--outline);
+  border-radius: 12px;
+  background: var(--plate);
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--outline);
+  font: 400 13px "Russo One", sans-serif;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.combo-toggle span {
+  color: var(--gold);
+  padding-left: 5px;
+}
+.combo-toggle:hover, .combo-move:hover {
+  filter: brightness(1.2);
+}
+.combo-toggle:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--outline);
+}
+/* Both views size the same grid cell. Switching views keeps the roster and play controls still. */
+.hero-details {
+  display: grid;
+}
+.hero-skills, .hero-combos {
+  grid-area: 1 / 1;
+  display: grid;
+  gap: 12px;
+}
+.hero-skills {
+  align-content: start;
+}
+.hero-details > [aria-hidden="true"] {
+  visibility: hidden;
+}
+.hero-combos {
+  grid-template-rows: auto 1fr 1fr;
+}
+.combo-limit {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--c);
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.combo-limit b {
+  display: block;
+  font: 400 12px "Russo One", sans-serif;
+  letter-spacing: 0.07em;
+  color: var(--ink);
+  text-transform: uppercase;
+}
+.combo-row {
+  display: grid;
+  grid-template-columns: 52px auto 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 2.5px solid var(--outline);
+  border-radius: 15px;
+  background: var(--plate);
+  box-shadow: 0 4px 0 var(--outline);
+}
+.combo-move {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.combo-move .tile {
+  width: 46px;
+  height: 46px;
+}
+.combo-move kbd {
+  background: none;
+  color: var(--ink);
+  border: none;
+  padding: 0;
+  font: 500 13px/1.1 Rubik, sans-serif;
+}
+.combo-arrow {
+  align-self: center;
+  margin-bottom: 20px;
+  font: 700 19px/1 sans-serif;
+  color: var(--gold);
+}
+.combo-copy {
+  margin-left: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+@media (max-width: 520px) {
+  .hero-head .hero-name {
+    font-size: clamp(30px, 10vw, 44px);
+  }
+  .hero-difficulty {
+    font-size: 11px;
+  }
+  .combo-row {
+    grid-template-columns: 48px auto 48px 1fr;
+    padding: 8px 5px;
+    gap: 3px;
+  }
+  .combo-copy {
+    font-size: 14px;
+  }
+}
+/* Reserve three lines on desktop. Let narrow layouts grow so the final words remain visible. */
 .hero-blurb {
   margin: 0;
-  max-width: 420px;
-  height: calc(3 * 1.45em);
-  overflow: hidden;
+  max-width: 452px;
+  min-height: calc(3 * 1.45em);
   font-size: 16px;
   line-height: 1.45;
   color: var(--soft);
@@ -2631,8 +2783,7 @@ a,
   --lh: 1.5em;
   margin: 0;
   max-width: 440px;
-  height: calc(4 * var(--lh));
-  overflow: hidden;
+  min-height: calc(4 * var(--lh));
   font-size: 14px;
   line-height: var(--lh);
   color: var(--mut);
@@ -2641,12 +2792,11 @@ a,
   font-weight: 600;
   color: var(--ink);
 }
-/* Under the description, two lines high whether they say anything or not: that this button has an EX version, and
+/* Under the description, at least two lines high whether they say anything or not: that this button has an EX version, and
    what it works with. Quieter than the description. */
 .kit-alt {
   margin: -4px 0 0;
-  height: 3em;
-  overflow: hidden;
+  min-height: 3em;
   font-size: 12.5px;
   line-height: 1.5em;
   color: var(--mut);
@@ -2657,10 +2807,7 @@ a,
 }
 .kit-alt span {
   display: block;
-  height: 1.5em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-height: 1.5em;
 }
 /* Under a description in the fight's card and kit sheet: what the button works with (ui/abilityText.ts). */
 .ab-links {
@@ -3606,6 +3753,8 @@ input.tp-value {
   }
   .hero,
   .hero-info,
+  .hero-skills,
+  .hero-combos,
   .kit {
     gap: 8px;
   }
