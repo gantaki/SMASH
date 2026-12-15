@@ -76,7 +76,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * Free to start a new ability (ignores cooldowns and costs): not busy with another action, not shoved, and no status
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
-export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
+export function canAct(ctx: Pick<Ctx, "state">, u: ChampionUnit): boolean {
   if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
@@ -269,6 +269,16 @@ function splitSummon(state: MatchState, u: ChampionUnit): boolean {
 const ownAction = (u: ChampionUnit): boolean =>
   !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.heave || u.yank) || u.recovery > 0;
 
+/** Extra checks for a new command after slot cooldown and status checks. An open whistle is free.
+ * Commands can accompany a cast, but cannot spend the energy it reserves. A split moves its owner too. */
+export function canCommand(state: MatchState, u: ChampionUnit, price: number): boolean {
+  if (state.phase !== "fight" || u.dead || u.forced || u.brace) return false;
+  if (splitSummon(state, u) && (ownAction(u) || blocked(u, "move"))) return false;
+  if (u.energy < price + reserved(u)) return false;
+  const pet = companionOf(state, u);
+  return !!pet && pet.respawn <= 0;
+}
+
 /**
  * Whom an effigy raised now would stand for (EffigyAbility): where it would rise, toward `aim`, the nearest enemy
  * champion within its link that the caster's side sees (effigyTakes). Null with nobody to take: the ability does not
@@ -373,15 +383,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (!isReady(u, slot, ex)) return false;
   if (abilityBlocked(u, slot, a)) return false;
   if (a.kind === "companionCommand") {
-    // Commands do not interrupt the champion: usable while casting or channelling.
-    if (ctx.state.phase !== "fight" || u.dead || u.forced || u.brace) return false;
-    // A split double moves the champion as well: not in the middle of another action of its own, nor pinned.
-    if (splitSummon(ctx.state, u) && (ownAction(u) || blocked(u, "move"))) return false;
-    // The energy a wind-up in progress is about to take is spoken for.
-    if (u.energy < (a.energyCost ?? 0) + reserved(u)) return false;
-    // A companion that was killed cannot be summoned until it has recovered.
-    const pet = companionOf(ctx.state, u);
-    if (!pet || pet.respawn > 0) return false;
+    if (!canCommand(ctx.state, u, a.energyCost ?? 0)) return false;
     // Jinxed: the command is lost (nothing is paid), and the press is spent.
     if (jinxFizzle(ctx, u, slot, a.id)) return true;
     fire(ctx, u, slot);

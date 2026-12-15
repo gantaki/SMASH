@@ -44,8 +44,8 @@ shoves *and* for other ideas, with one EX a champion to start with.
   `BristleAbility.retaliate.fan` became optional. `isUnstoppable` now covers an unstoppable charge from its wind-up on.
 - **Shift + right click opens Firefox's context menu.** Firefox shows its menu on a right click with Shift held whatever
   the page does (`contextmenu` is not sent to it), and two of the six EX abilities are on RMB (Felling Axe, Undertow).
-  Not solved: it needs another modifier, a rebindable one, or a second key for the same thing (`OPEN_QUESTIONS.md`).
-  Chromium is unaffected.
+  **Follow-up (combat polish 4B).** F now sends the same slot and EX flag directly. The Shift chord remains available.
+  Revisit the shortcut if champions gain more than one EX.
 - Pyra's Blink got a 0.2 s wind-up in both versions (the owner's call: a beat to aim). It can now be interrupted.
 - Events carry the EX ability's own id, so effects, sounds and clips can differ; until they do, an EX uses its base
   ability's (the clip through `exBaseOf`).

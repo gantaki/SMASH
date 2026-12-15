@@ -62,7 +62,7 @@ const costHtml = (a: Ability): string => {
  */
 export function abilityTipHtml(a: Ability, key: string, links: readonly string[] = []): string {
   const ex = a.ex
-    ? `<div class="tip-ex"><div class="tip-head"><b class="exm">EX</b><b class="ab-name">${esc(a.ex.name)}</b><kbd>${EX_KEY_LABEL} + ${key}</kbd>${costHtml(a.ex)}</div>` +
+    ? `<div class="tip-ex"><div class="tip-head"><b class="exm">EX</b><b class="ab-name">${esc(a.ex.name)}</b><kbd>F / ${EX_KEY_LABEL} + ${key}</kbd>${costHtml(a.ex)}</div>` +
       `<p>${richHtml(abilityDescription(a.ex))}</p></div>`
     : "";
   return `<div class="tip-head"><b class="ab-name">${esc(a.name)}</b><kbd>${key}</kbd>${costHtml(a)}</div><p>${richHtml(abilityDescription(a))}</p>${worksWithHtml(links)}${ex}`;
@@ -77,7 +77,7 @@ export function kitRowHtml(a: Ability, key: string, icon: string, links: readonl
     const c = abilityCost(v);
     return c ? ` <span class="ab-cost">· ${c}</span>` : "";
   };
-  const exNote = a.ex ? ` <span class="ab-cost">· EX: ${EX_KEY_LABEL} + ${key}</span>` : "";
+  const exNote = a.ex ? ` <span class="ab-cost">· EX: F / ${EX_KEY_LABEL} + ${key}</span>` : "";
   const plain = `<div class="ks-base"><b class="ab-name">${esc(a.name)}</b>${cost(a)}${exNote}<p>${richHtml(abilityDescription(a))}</p>${worksWithHtml(links)}</div>`;
   const ex = a.ex
     ? `<div class="ks-ex"><b class="exm">EX</b> <b class="ab-name">${esc(a.ex.name)}</b>${cost(a.ex)}<p>${richHtml(abilityDescription(a.ex))}</p></div>`

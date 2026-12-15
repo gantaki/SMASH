@@ -863,3 +863,95 @@ test("selection keeps the roster still and opens the actual skill from a combo",
   await expect(page.locator(".hero-combos")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("the combat HUD distinguishes a payable EX, reserved energy, control and a free redirect", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const [{ Hud }, sim] = await Promise.all([import("/src/game/Hud.ts"), import("/@id/@smash/sim")]);
+    const root = document.querySelector("#hud");
+    const setup = (champion) => {
+      const state = sim.createMatch({ mode: "duel", testGround: true, seed: 22,
+        players: [champion, "grakk"].map((champion) => ({ champion, controller: "human" })) });
+      state.phase = "fight";
+      const me = sim.championOfSlot(state, 0);
+      const hud = new Hud(root, me, sim.championOfSlot(state, 1), false);
+      const ready = (energy) => {
+        me.energy = energy;
+        hud.update(state, me, 1 / 60);
+        return [!!root.querySelector(".command-ready"), !!root.querySelector(".ex-ready")];
+      };
+      return { me, state, hud, ready };
+    };
+    const { me, state, hud, ready } = setup("pyra");
+    me.hp = 70;
+    me.healCap = 108;
+    hud.showKit(true);
+    const low = ready(24.9);
+    const full = ready(25);
+    const hp = root.querySelector(".you .fhp span").textContent;
+    const pet = sim.companionOf(state, me);
+    pet.respawn = 1;
+    const waiting = ready(25);
+    pet.respawn = 0;
+    sim.step(state, [{ ...sim.emptyInput(), press: ["mobility"], ex: ["mobility"] }, sim.emptyInput()]);
+    const reserved = ready(25);
+    const spare = ready(50);
+    hud.dispose();
+    const closed = !root.classList.contains("kit-open");
+    const controlled = setup("pyra");
+    sim.setStatus(controlled.me, "stun", { time: 0.5, total: 1 });
+    const stunned = controlled.ready(25);
+    const timer = root.querySelector(".you .st:not([hidden])")?.style.getPropertyValue("--left");
+    controlled.me.dead = true;
+    controlled.ready(25);
+    const hidden = root.querySelector(".you .st").hidden;
+    controlled.hud.dispose();
+    const redirect = setup("ferro");
+    redirect.me.energy = 25;
+    sim.step(redirect.state, [{ ...sim.emptyInput(), press: ["companion"] }, sim.emptyInput()]);
+    redirect.ready(0);
+    const free = root.querySelector(".pet.again:not(.broke) .cost")?.hidden;
+    redirect.hud.dispose();
+    return { low, full, hp, waiting, reserved, spare, stunned, timer, hidden, free, closed };
+  });
+  expect(result).toEqual({
+    low: [false, false], full: [true, true], hp: "70 / 108", waiting: [false, true],
+    reserved: [false, false], spare: [true, false], stunned: [false, false], timer: "0.50", hidden: true, free: true, closed: true,
+  });
+});
+
+test("the team score leaves room for every base and EX description on Tab", async ({ page }) => {
+  await page.addStyleTag({ url: "/src/styles.css?direct" });
+  for (const [width, height] of [[1366, 768], [1024, 768]]) {
+    await page.setViewportSize({ width, height });
+    const clipped = await page.evaluate(async () => {
+      const [{ Hud }, sim, content] = await Promise.all([
+        import("/src/game/Hud.ts"), import("/@id/@smash/sim"), import("/@id/@smash/content"),
+      ]);
+      const root = document.querySelector("#hud");
+      root.className = "hud";
+      const failures = [];
+      for (const hero of content.playableChampions) {
+        const state = sim.createMatch({ mode: "duel", testGround: true, seed: 22,
+          players: [hero.id, "grakk", "tally", "ferro", "trill", "hush"].map((champion) => ({ champion, controller: "human" })) });
+        state.phase = "fight";
+        const me = sim.championOfSlot(state, 0);
+        const hud = new Hud(root, me, sim.championOfSlot(state, 1), false, true, sim.champions(state));
+        hud.showKit(true);
+        for (const shift of [false, true]) {
+          hud.update(state, me, 1 / 60, shift);
+          const sheet = root.querySelector(".kit-sheet");
+          const bounds = sheet.getBoundingClientRect();
+          if (sheet.scrollHeight > sheet.clientHeight + 1 || sheet.scrollWidth > sheet.clientWidth + 1 ||
+              root.querySelector(".team.me .fst").getBoundingClientRect().right > bounds.left ||
+              root.querySelector(".team.foe .fst").getBoundingClientRect().left < bounds.right) {
+            failures.push([hero.id, shift]);
+          }
+        }
+        hud.showKit(false);
+        hud.dispose();
+      }
+      return failures;
+    });
+    expect(clipped).toEqual([]);
+  }
+});

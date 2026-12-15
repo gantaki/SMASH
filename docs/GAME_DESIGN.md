@@ -251,9 +251,10 @@ Open:
 | E | **Control**: holds, moves or shuts down the enemy ([ADR 0021](adr/0021-e-is-control.md)) |
 | R / middle mouse | Puts the kit's own thing on the field at the cursor ("R"); 25 energy |
 | X | Ultimate (100 energy) |
+| F | Cast the champion’s EX directly (25 energy). Hold for charged abilities |
 | Shift + a button | That button's **EX version**, where it has one (25 energy; "EX abilities") |
 | C | Cancel your own wind-up or channel; drops a bristle stance |
-| Tab (held) | The whole kit over the slots; with Shift, the EX versions. Beside each champion's frame, the match score so far: score, damage, protection, control (the numbers of the end-of-match table). Resting the pointer on a slot shows that button's card |
+| Tab (held) | The whole kit over the slots; with Shift, the EX versions. The frames show HP / heal cap and the match score so far: score, damage, protection, control (the numbers of the end-of-match table). Resting the pointer on a slot shows that button's card |
 | Mouse wheel | Brings the camera in toward your champion, in a fight too; never further out than the gameplay camera while you stand, so the wide view is the same for everyone. Outside the fight a deep close-up hides the bars and the reach on the floor; in a fight they stay |
 | While down | The camera is yours (free look): WASD or a left-button drag moves it round the arena, and the wheel also takes it out past the gameplay camera, to watch the rest of the round. It is your champion's camera again when the champion is up |
 | Esc / P | Pause (local) / menu |
@@ -446,12 +447,15 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   slot that cannot be paid for, draws R's slot round and the ultimate's bigger and framed.
 
 - **The heal cap is drawn**: on every champion's health bar the stretch from the health up to the cap is the health's
-  colour, faint; past it the bar is plain empty, lost for the round.
+  colour, faint. The HUD stripes this stretch and shows both numbers on Tab. Past the cap the bar is empty.
+- **Hard control** also appears on the local portrait with its time remaining. The overhead tag keeps its usual priority.
+- **R** gets a gold cue for a new command when the champion has enough unreserved energy and the command is available.
+  A free repeat has its own ring and hides the cost plate.
 
 ### EX abilities
 
 As in Battlerite, a button can have an **EX version**: an enhanced or changed version of the same ability, played with
-**Shift** held and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25;
+**Shift** held or directly with **F** and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25;
 [ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
 
 - **One EX per champion for now**, on any of the five cooldown buttons (LMB to E), never on R or the ultimate, which
@@ -463,7 +467,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 - **An EX that cannot be paid for does not start**, and the base version is not played in its place: the player asked
   for the other one. A button without an EX plays as ever with Shift held. A held LMB repeats the base version.
 - **Energy a wind-up is about to take (an EX's, the ultimate's) is spoken for**: a command of R cannot spend it meanwhile.
-- **In the interface** a slot with an EX carries an EX mark, dim until it can be paid for; with Shift held the slot, in a
+- **In the interface** a gold EX mark signals availability in combat. With Shift held the slot, in a
   fight or in the menu, shows the EX version. An EX has no icon of its own: its button's icon lit up.
 - **In data** an EX is a whole ability under its base one (`ability.ex`, built with `withEx`), with its own id, name and
   description and whatever it changes. Recipe: [`ADDING_CONTENT.md`](ADDING_CONTENT.md).

@@ -81,15 +81,13 @@ export const RU_UI: Readonly<Record<string, string>> = {
 
   // game/Game.ts
   "Round {{n}}": "Раунд {{n}}",
-  "Training: 1–6 are the range commands; 6 switches between the mechanics lab and the arena":
-    "Полигон: 1–6 — команды полигона; 6 переключает между лабораторией механик и ареной",
 
   // game/Hud.ts
   bot: "бот",
-  "{{ex}} + key EX · Tab kit and score · C cancel wind-up · Esc or P menu · M sound · Enter chat":
-    "{{ex}} + клавиша — EX · Tab — способности и счёт · C — отмена подготовки · Esc или P — меню · M — звук · Enter — чат",
-  "{{ex}} + key EX · Tab kit and score · C cancel wind-up · Esc or P pause · M sound · Enter chat":
-    "{{ex}} + клавиша — EX · Tab — способности и счёт · C — отмена подготовки · Esc или P — пауза · M — звук · Enter — чат",
+  "F EX · Tab kit and score · Esc menu · Enter chat": "F — EX · Tab — умения и счёт · Esc — меню · Enter — чат",
+  "F EX · Tab kit and score · Esc pause": "F — EX · Tab — умения и счёт · Esc — пауза",
+  "C cancel wind-up": "C — отменить подготовку",
+  "HP / heal cap": "Здоровье / предел лечения",
   "You are down: WASD or a drag looks round the arena, the wheel zooms": "Вы выбыли: WASD или перетаскивание — обзор арены, колесо — масштаб",
   "{{ex}}: EX versions": "{{ex}} — EX-версии",
   "{{ms}} ms": "{{ms}} мс",
@@ -239,14 +237,15 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "basic attack (can be held) and the signature skill": "базовая атака (можно зажать) и фирменный приём",
   "mobility and defence": "мобильность и защита",
   "control: holds, moves or shuts down the enemy": "контроль: держит, двигает или выключает врага",
-  "put your champion's own thing on the field at the cursor (a companion, a spirit, a totem): {{cost}} energy, a quarter of the bar":
-    "выставить на поле у курсора то, что есть только у вашего чемпиона (компаньон, дух, тотем): {{cost}} энергии, четверть шкалы",
+  "summon a companion, spirit or totem at the cursor for {{cost}} energy":
+    "призвать у курсора компаньона, духа или тотем за {{cost}} энергии",
   "ultimate: the whole bar, {{max}} energy": "ультимейт: вся шкала, {{max}} энергии",
-  "held with a button that has an EX mark: its EX version, for {{cost}} energy":
-    "вместе с кнопкой со значком EX: её EX-версия за {{cost}} энергии",
+  "cast the EX directly, for {{cost}} energy": "применить EX за {{cost}} энергии",
+  "hold with a marked ability to cast its EX for {{cost}} energy":
+    "зажать вместе с отмеченным умением для EX за {{cost}} энергии",
   "cancel a wind-up; the cooldown is not spent": "отменить подготовку; перезарядка не тратится",
-  "held: what every button does (with Shift: the EX versions); or rest the pointer on a button":
-    "удерживать: что делает каждая кнопка (с Shift — EX-версии); или наведите курсор на кнопку",
+  "hold for abilities, score and heal caps. Add Shift for EX versions":
+    "удерживать для просмотра умений, счёта и предела лечения. С Shift — EX-версии",
   pause: "пауза",
   "chat to your team; Shift+Enter: to everyone, Tab switches the channel (a duel has only the chat to everyone)":
     "чат команды; Shift+Enter — чат для всех, Tab меняет канал (в дуэли есть только чат для всех)",
@@ -489,8 +488,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Tip: every attack shows its wind-up on the ground. Step out of it.": "Совет: подготовка каждой атаки видна на земле. Выйдите из неё.",
   "Tip: hold the stone dais alone and each of you on it charges {{{rate}} energy} a second.":
     "Совет: удерживайте каменный помост без врагов — каждый из вас на нём получает {{{rate}} энергии} в секунду.",
-  "Tip: hold Shift with a button that has an EX mark to play its EX version for {{{cost}} energy}.":
-    "Совет: зажмите Shift с кнопкой со значком EX, чтобы применить EX-версию за {{{cost}} энергии}.",
+  "Tip: press F or hold Shift with the marked ability to cast its EX for {{{cost}} energy}.":
+    "Совет: нажмите F или Shift вместе с отмеченным умением, чтобы применить EX за {{{cost}} энергии}.",
   "Tip: press C to cancel a wind-up. Its cooldown is not spent.": "Совет: нажмите C, чтобы отменить подготовку. Перезарядка не тратится.",
   "Tip: behind a concrete wall the enemy loses sight of you.": "Совет: за бетонной стеной враг вас не видит.",
   "Tip: wood breaks, stone does not. Crates can be pushed and thrown at the enemy.": "Совет: дерево ломается, камень — нет. Ящики можно толкать и бросать во врага.",

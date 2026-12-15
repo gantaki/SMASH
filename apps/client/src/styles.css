@@ -158,7 +158,8 @@ body,
 /* What a heal could still bring back (the heal cap, blockBar.ts): the health's colour, faint. Past it, plain empty. */
 .hb .blk .r,
 .frame .fhp .r {
-  background: color-mix(in srgb, var(--hc) 32%, transparent);
+  background: repeating-linear-gradient(120deg, transparent 0 3px, rgba(255, 255, 255, 0.28) 3px 5px),
+    color-mix(in srgb, var(--hc) 43%, transparent);
 }
 .hb.pet {
   width: 44px;
@@ -625,6 +626,22 @@ body:has(.training.wide) .hud.spar .team.foe {
   width: 100%;
   height: 6px;
 }
+/* The local portrait repeats hard control when an overhead tag is obscured. */
+.frame.you .st {
+  top: 61px;
+  padding: 3px 7px 5px;
+  background: var(--outline);
+  font-size: 12px;
+}
+.frame.you .st::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: currentColor;
+  transform: scaleX(var(--left));
+  transform-origin: left;
+}
 /* An ally's ultimate is ready: a gold ring round the portrait. */
 .frame.full:not(.dead) .face {
   border-color: var(--gold);
@@ -1057,6 +1074,15 @@ body:has(.training.wide) .hud.spar .team.foe {
 .slot.pet {
   border-radius: 50%;
 }
+/* First affordable command and every subsequent one. The second press keeps its own timed ring. */
+.slot.pet.command-ready {
+  box-shadow: 0 0 0 2px var(--gold), 0 0 0 4px var(--outline);
+}
+.slot.pet.command-ready kbd {
+  background: var(--gold);
+  color: var(--outline);
+  border-color: var(--outline);
+}
 .slot.ult {
   width: 72px;
   height: 72px;
@@ -1186,9 +1212,8 @@ body:has(.training.wide) .hud.spar .team.foe {
   background: #21150e;
   box-shadow: 0 0 0 1.5px var(--line);
 }
-/* The EX mark is shown only while the modifier is held: gold over a button whose EX can be paid for, dim over one
-   that cannot. */
-.slot.ex-armed .exm,
+/* Ready EXs are discoverable without Shift. Holding Shift reveals an unavailable one too. */
+.slot.ex-ready .exm,
 .slot.ex-short .exm {
   display: block;
 }
@@ -1433,9 +1458,21 @@ body:has(.training.wide) .hud.spar .team.foe {
   }
 }
 .hint {
-  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--soft);
+  font: 500 12px/1.35 Rubik, sans-serif;
+  white-space: nowrap;
+}
+.hint .net-ping:not(:empty) {
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
   color: var(--mut);
-  text-shadow: 0 1px 2px #000;
+}
+.cancel-help {
+  color: var(--gold);
 }
 
 /* ---------- what a button does: the card over a slot, the kit sheet on Tab (Hud.ts, ui/abilityText.ts) ---------- */
@@ -1548,11 +1585,12 @@ body:has(.training.wide) .hud.spar .team.foe {
 .kit-sheet {
   left: 50%;
   /* Clear of the slots and the cost plates over the ultimate's. */
-  bottom: 128px;
+  bottom: 142px;
   transform: translateX(-50%);
   width: min(640px, calc(100vw - 32px));
-  max-height: calc(100vh - 230px);
-  overflow: hidden;
+  max-height: calc(100dvh - 214px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px 12px;
   border-radius: 14px;
   background: rgba(16, 10, 7, 0.93);
@@ -1631,7 +1669,45 @@ body:has(.training.wide) .hud.spar .team.foe {
   display: block;
 }
 /* A short screen: the name runs into its text, as in the menu's panel, so a whole kit still fits over the slots. */
-@media (max-height: 760px) {
+/* While Tab is held, give the sheet and the scoreboard the full arena width. */
+body:has(.hud.kit-open) .training {
+  visibility: hidden;
+}
+body:has(.training) .hud.spar.kit-open .team.foe {
+  right: 16px;
+}
+@media (max-width: 1160px) {
+  .hud.kit-open .frame {
+    width: 118px;
+  }
+  .hud.kit-open .frame .face {
+    display: none;
+  }
+  .hud.kit-open .frame .fst {
+    position: static;
+    width: 100%;
+    padding: 4px 6px;
+    margin-top: 3px;
+  }
+  .hud.kit-open .frame .st {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+  }
+  .kit-sheet {
+    width: min(640px, calc(100vw - 298px));
+  }
+}
+@media (max-width: 640px) {
+  .hud.kit-open .team {
+    visibility: hidden;
+  }
+  .kit-sheet {
+    width: calc(100vw - 32px);
+  }
+}
+@media (max-height: 820px), (max-width: 1160px) {
   .kit-sheet {
     font-size: 11.5px;
     line-height: 1.32;
@@ -1644,6 +1720,29 @@ body:has(.training.wide) .hud.spar .team.foe {
   }
   .ks-row p::before {
     content: " — ";
+  }
+}
+/* Keep the pointer on the arena unless a small window may need the scrollable sheet. */
+@media (max-height: 599px), (max-width: 799px) {
+  .kit-sheet {
+    pointer-events: auto;
+  }
+}
+@media (max-height: 665px) {
+  .kit-sheet {
+    line-height: 1.23;
+    padding: 6px 8px;
+    bottom: 138px;
+    max-height: calc(100dvh - 204px);
+  }
+  .ks-row {
+    padding: 2px;
+    gap: 8px;
+    grid-template-columns: 30px 1fr;
+  }
+  .ks-icon {
+    width: 30px;
+    height: 30px;
   }
 }
 .hud .top,
@@ -3370,7 +3469,10 @@ a,
   top: 12px;
   right: 12px;
   width: 316px;
+  max-width: calc(100vw - 24px);
   max-height: calc(100% - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3381,6 +3483,11 @@ a,
   font-size: 12px;
   -webkit-user-select: none;
   user-select: none;
+}
+@media (max-width: 1280px) {
+  .training {
+    max-height: calc(100dvh - 152px);
+  }
 }
 .training.wide {
   width: 380px;
@@ -3398,9 +3505,13 @@ a,
   opacity: 0.4;
 }
 .tp-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
+}
+.tp-fold {
+  grid-area: 1 / 2;
 }
 .tp-head h3 {
   margin: 0;
@@ -3408,18 +3519,24 @@ a,
   color: var(--gold);
 }
 .tp-stats {
-  flex: 1;
-  display: flex;
-  align-items: baseline;
-  gap: 3px;
-  white-space: nowrap;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  text-align: center;
+  background: rgba(0,0,0,.24);
+  padding: 4px 0;
+  border-radius: 6px;
+}
+.training.folded .tp-stats {
+  min-width: min(254px, 70vw);
 }
 .tp-stats b {
   font: 400 13px "Russo One", sans-serif;
   font-variant-numeric: tabular-nums;
 }
 .tp-stats span {
-  margin-right: 6px;
   font-size: 10px;
   color: var(--mut);
 }
@@ -3433,21 +3550,19 @@ a,
 }
 .tp-cmds {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
 }
 .tp-cmds button {
   display: flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
+  min-height: 26px;
   padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: 7px;
   background: rgba(255, 240, 220, 0.05);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: left;
 }
 .tp-cmds button:hover,
 .tp-foot button:not(:disabled):hover,
@@ -3474,7 +3589,7 @@ a,
 /* The range's opponent: the dummy or a sparring bot, and the bot's skill. */
 .tp-foe {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: 84px minmax(0, 1fr);
   align-items: center;
   gap: 4px 6px;
 }
@@ -3491,7 +3606,8 @@ a,
   color: #ff9d8f;
 }
 .tp-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
   padding: 2px;
   border-radius: 8px;
@@ -3499,8 +3615,8 @@ a,
 }
 .tp-tabs button {
   position: relative;
-  flex: 1;
-  height: 24px;
+  min-height: 24px;
+  padding: 2px 3px;
   border: 0;
   border-radius: 6px;
   background: none;
@@ -3526,6 +3642,8 @@ a,
 }
 .tp-rows {
   display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: 1px;
 }
 .tp-rows h4 {
@@ -3543,12 +3661,11 @@ a,
   grid-template-columns: 100px minmax(0, 1fr) 62px 18px;
   align-items: center;
   gap: 6px;
-  height: 24px;
+  min-height: 24px;
 }
 .tp-label {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
   color: var(--mut);
 }
 .tp-row.changed .tp-label {
@@ -3630,7 +3747,7 @@ input.tp-value {
 }
 .tp-seg button {
   flex: 1;
-  height: 20px;
+  min-height: 22px;
   border: 1px solid var(--line);
   border-radius: 5px;
   background: none;
@@ -3692,7 +3809,7 @@ input.tp-value {
 }
 .tp-foot button {
   flex: 1;
-  height: 24px;
+  min-height: 30px;
   border: 1px solid var(--line);
   border-radius: 7px;
   background: rgba(255, 240, 220, 0.05);
@@ -3828,7 +3945,7 @@ input.tp-value {
 
 /* ---------- settings ---------- */
 .panel.settings {
-  width: min(520px, 100%);
+  width: min(660px, 100%);
   /* Taller than a laptop's window with the audio levels: it scrolls inside, the close button with it. */
   max-height: calc(100vh - 24px);
   max-height: calc(100dvh - 24px);
@@ -3863,7 +3980,7 @@ input.tp-value {
 }
 /* One height for every tab, so the panel does not jump when another is opened; a longer tab (Controls) scrolls in it. */
 .settings-page {
-  height: 400px;
+  height: 466px;
   max-height: calc(100dvh - 260px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -3871,11 +3988,18 @@ input.tp-value {
   padding: 2px 6px 2px 2px;
   margin: -2px -6px -2px -2px;
 }
+.settings-page .controls {
+  gap: 5px;
+}
 .settings-page .controls div {
-  grid-template-columns: 132px minmax(0, 1fr);
+  grid-template-columns: min(108px, 36%) minmax(0, 1fr);
+}
+.settings-page .controls kbd {
+  white-space: nowrap;
 }
 .settings-page .controls dd {
   font-size: 13px;
+  line-height: 1.3;
 }
 .settings-rows {
   display: grid;

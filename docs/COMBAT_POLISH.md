@@ -336,10 +336,21 @@ landing recovery, a quick recall, two simultaneous fans and the routing of mouth
 
 ### 4B. Combat interface and statistics
 
-- [ ] Prioritize critical statuses, R at the first 25 energy, EX and the heal cap. Reduce permanent hints.
-  Check team contrast on all arenas, including fog, allies, overlaps and 3v3. Check alternate EX input in Firefox.
-- [ ] Fix clipped Russian controls and overlapping range hints at 1366×768. Extend the existing range only if needed
-  for slow motion, frame stepping, event timing, directional movement, audio isolation or an opponent view.
+- [x] Repeat hard control and remaining time on the local portrait. Stripe recoverable health in the HUD
+  and show current HP / heal cap on Tab. Limit the cancel hint to longer wind-ups and charges.
+- [x] Signal EX and R at the first 25 usable energy. Account for control, cooldowns, companion respawn
+  and energy reserved for a cast. Drop the cost plate on a free redirect. Cover these transitions in Playwright.
+- [x] Add F alongside Shift + the marked button. Keep the existing input packet, including holds for charges.
+  In headless Firefox ESR 153.8.0, keyboard input through the game bindings and simulation fired the expected
+  EX for all 19 champions without a context menu. This checked input and events only, outside the WebGL scene.
+- [x] Remove the obsolete 1–6 range message. Check all six existing panel tabs at 1366×768 in Russian.
+  Let multiline camera labels size their rows and keep the full controls list visible at 1280×720 and above.
+- [x] Keep Tab descriptions clear of the score columns and the training panel. In Chromium with fallback fonts
+  and again with local Rubik and Russo One from Fontsource, measured all 19 kits in EN and RU, base and Shift, with six frames at 800×600, 1024×768, 1280×720,
+  1366×768 and 1920×1080. No overflow or score overlap. Shorter windows can scroll.
+- [ ] Check team contrast on all arenas with fog, allies and overlapping effects in live 3v3.
+  Consider slow motion, frame stepping, event timing,
+  directional movement, audio isolation or an opponent view only if testing needs them in the existing range.
 - [x] Correct Grakk radii and Lune cast plus delay in English and Russian. Update the roster and voice counts.
 - [ ] Reconcile shard rules with runtime and audit the remaining numbers in both languages.
   Derive numeric text from content where practical.
