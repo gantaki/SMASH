@@ -79,7 +79,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | Option | What it does | Example |
 |---|---|---|
 | `fan` | Several shots from one press, `spreadDeg` apart, one along the aim: a shotgun, all round a ring. `onePerTarget`: a unit is hit by one shot of the volley, thrown away from where it was fired. One line per shot is drawn. | Quill Spray, Quillburst, Swarm |
-| `burst` | A volley of `count` shots `interval` apart, each at the cursor as it is then. Nothing else starts until it is out; a stun or a shove cuts it short. `last`: what the last shot lands. | Moonshard, Drumfire |
+| `burst` | A volley of `count` shots `interval` apart, each at the cursor as it is then. A higher tier may stop the remaining shots after the initial lock (ADR 0066). Stuns and strong shoves cut it short. `last`: what the last shot lands. | Moonshard, Drumfire |
 | `magazine` | Fired from a drum of `rounds`. The last round puts the champion under `reload`; left alone for `idle` with rounds missing, it is topped up. The rounds left are shown to everyone. `damage`: a number per round, hotter as it empties. `unload` (with a fan): one press fires every round left. | Six-Shooter, Fanfire |
 | `pierce` | Goes through up to `count` units, crates and wood barriers, each taking `damageLoss` off the next hit. Stone, concrete, raised walls and the arena wall stop it. | Longshot |
 | `kindled` | What the shot becomes after crossing its owner's firewall. | Fire Bolt, Fireball |
@@ -109,6 +109,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `cutsCooldown` | Off an enemy champion, the dealer waits less for one of its buttons; `byCompanion`: more within `radius` of its own companion. | Cleave |
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
 | `healsCaster` | Off an enemy champion or the orb, heals the dealer (the heal cap holds it). | Mothdust, Tongue, Fang |
+| `wakeDamage` | Replaces base damage on a champion still asleep from the caster's own ability. Resolve one hit before waking them. | Phalena’s Mothdust and Swarm |
 | `barbs`, `light` | Stacks of `quills` or `light` on the target (`light.stacks` of them at once, before the hit's shove). | Hystrix's hits, Moonshard, Undertow (three) |
 | `pin` | A nail in place of a shove: with something solid within `reach` behind the target along the blow, it is driven into it, a strong impact whatever the distance (a slam with `stun`, a bump into wood); with nothing there, only the damage. The orb with something solid within `reach` behind it is driven at it as a shove sends it (it has no stun). | Long Quill |
 | `feedsDoom`, `fillsDoom`, `snuffsDoom` | Feed the same champion's doom, fill it at once, or set it off now. | Drip, Wax Seal, Melt's rise |
@@ -207,7 +208,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `frog` | FROG (3) | control | replace | A polymorph: no abilities and no basic attack; it walks, slower by the spec's own `slow` (a steady fraction, gone with the frog). Interrupts. Ends once its bearer has taken `amount` damage, or with its time. Champions only | Paper Frog |
 | `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, zones, rifts, a bump |
 | `burn` | BURN (1) | debuff | most | `amount` damage a second in 0.5 s ticks; does not give a veil away. Champions only | Pyra's shots, Firewall and Wisp; Gochu's Tteokbokki, trail, Crab Ramen and Kimchi Jar; hot stone |
-| `maul` | MAUL (1) | debuff | longest | `amount` damage a second in 0.5 s ticks; a hound drawn at its side, biting | Run to Ground |
+| `maul` | MAUL (1) | debuff | longest | A hound pursues the bearer. Each 0.5 s tick deals half of `amount` in bite range with a clear path. Escaping or leaving the ground avoids the tick | Run to Ground |
 | `bleed` | BLEED (1) | debuff | most | `amount` damage a second in 0.5 s ticks; the ticks come twice as often (`walking`) while its champion walks, under its own legs or driven (a fear), not in a leap, a dash, a blink or a shove, nor rooted. Champions only | Barbed Bolt, Snare |
 | `revealed` | REVEAL (2) | debuff | longest | Seen through the fog and through a veil | unused (the Hound's old scent) |
 | `magnet` | MAGNET (2) | debuff | longest | Blocks nothing. A disc of the champion who put it on that turns back while it is on flies at the nearest magnetised enemy instead of at its Core or at him, to where that enemy stood as it turned (a fixed point, as every return), and nobody catches it there. A ring at the feet. Champions only | Disassemble, Flux, Flux Gate, a disc through Flux Gate |
@@ -369,7 +370,7 @@ weak shove is only stopped ([ADR 0029](adr/0029-wood-gives.md), [ADR 0041](adr/0
 
 | A strong shove into… | Result |
 |---|---|
-| Something hard: stone, concrete, a hedge's planter, a raised wall, a stake, a furrow, the arena wall | **Slam**: 0.6 s stun + 10 damage (`rules.slam`), unless the shove names its own (`slamStun`, `slamDamage`; a charge's `carry`) |
+| Something hard: stone, concrete, a hedge's planter, a raised wall, a stake, a furrow, the arena wall | **Slam**: 0.7 s stun + 10 damage (`rules.slam`), unless the shove names its own (`slamStun`, `slamDamage`; a charge's `carry`) |
 | A spiked wall | A slam, +15 damage (`rules.spikes`) |
 | A companion lying as cover (Boulder, Kimchi Jar, Hoglet, Anchor) or an effigy | A slam: all are hard. The Hoglet is spiked, less than a wall: +10 (its own `spikeDamage`) |
 | Something soft: a wood barrier, a crate | **Bump**: no stun, a fading 60% slow over 0.6 s + 5 damage (`rules.bump`). A crate flies on |
@@ -378,6 +379,11 @@ weak shove is only stopped ([ADR 0029](adr/0029-wood-gives.md), [ADR 0041](adr/0
 | An erupting rift ([ARENAS.md "Arenas"](ARENAS.md#arenas)) | 8 damage every 0.3 s while they stand on it; a slam into the pillar behind holds them there |
 | Outside the sudden-death zone ([ARENAS.md "Sudden death"](ARENAS.md#sudden-death)) | 5 damage every 0.5 s until they walk back; past the void, 25 |
 | A delayed area, theirs or yours | They take the blast they were dodging |
+
+For 0.2 s after a slam the same body cannot trigger another slam, even from a different attacker
+or hard surface. A second throw still stops there. It produces no extra stun, impact damage, quill
+consumption or slam event. Direct ability damage, bumps and bounces keep their usual rules.
+The first eligible tick is 12 ticks after contact at 60 Hz. Fold Over and the Press share this window.
 
 Slam or bump, what the body hits takes 20 damage if it can break, and a crate is sent off the way the body was going,
 credited to the shover (`rules.impact`). Hystrix's quills are driven in by either.

@@ -5,7 +5,19 @@ Short one-shots, served at `/sfx/<id>.mp3`. Mix settings (volume, pitch variance
 
 ## Where they come from
 
-Ferro's `ferro_*.mp3` effects are original procedural sounds. Run `python tools/ferro/sound.py sfx` from the repository root to render them. The script uses filtered noise, swept oscillators and damped plate modes. The piercing hits, return lock and collapse each have a throttle so a volley produces one accent per phase.
+Run `python tools/sfx/hunt.py` for Chanchu, Atrax and Borza. The 48 cues use 54 files, with three takes each for `pond_pop`, `fang_cut` and `hunt_bolt`. Keep the swallow, perch, prey mark and moving bleed tied to confirmed events. The draw ends on release or cancellation, including when a Hound command came between them.
+
+Run `python tools/sfx/reference.py` from the repository root to render the 37 original files for Krom, Pyra, Tala and body impacts. The banks use `tools/sfx/synthesis.py` with the dependencies below. Three takes alternate on Maul and Fire Bolt. The six brass accents are sequential. The last one includes the latch, so only an attempted press during reload plays the separate empty cue.
+
+Run `python tools/sfx/illusions.py` for Rosmar, Senba, Tenebra and Jana. The bank contains 50 cues in 58 files. Gaff, Paper Dart, Drip and Quick Feather each have three takes. Keep the ignition and warning tied to the candle status. A shot hitting scenery must never announce a candle. The shared counter pair stays on Fake Out.
+
+Run `python tools/sfx/needles.py` for Hystrix, Lune, Gochu and Zari. The 50 files include three takes each of `spine_fan`, `claw` and `porcelain`. Moonshard uses three ordered pitches. Light and quill accents use confirmed stack changes. The shared counter sounds stay on Tight Knot.
+
+Run `python tools/sfx/quartet.py` for the 46 files used by Phalena, Solara, Grakk and Trill. Each primary has three takes. This script owns `trill_note` and its variants. Zari's `pluck` stays in `polish.py`. Keep pitched accents at zero pitch variance, including Trill's ally and enemy endings.
+
+The other short ability cues, including `vigil_pulse` and `thread_snap`, are original procedural drafts. Run `python tools/sfx/polish.py` from the repository root with NumPy, SciPy and ffmpeg (libmp3lame) to render them. They use seeded filtered noise, inharmonic modes and pitch sweeps. Tuning and levels still need listening tests in combat.
+
+Ferro's `ferro_*.mp3` effects are original procedural sounds. Run `python tools/ferro/sound.py sfx` from the repository root to render them. The script uses filtered noise, swept oscillators and damped plate modes. Two seeded variants accompany the original Disc take. Piercing hits use a throttle. The renderer groups lock, collapse and catch by salvo so each fan can sound once per phase across multiple frames.
 
 The first set was AI-generated with the **ElevenLabs sound effects** API (`/v1/sound-generation`), one generation per id. The first set
 was prompted as "punchy stylized fantasy arena-brawler SFX, dry, no reverb tail, no music, no voice"; those are

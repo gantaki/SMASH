@@ -23,7 +23,7 @@ arm's length: one shove, no blast around her, 185 health.
 | Shift+Q | Return to Sender (EX) | The same, and when it closes the shots it swallowed fly back out the way they came, as hers, with a fresh range from where each went in. A fan comes back as single shots | 25 energy |
 | E | Paper Frog | Delayed ground area: long control that breaks, out of a circle to walk out of (rules 2 and 3 of the control budget, "E is control" in [GAME_DESIGN.md](../GAME_DESIGN.md)). No damage. `frog`: no abilities, no attack, 30% slower (steady, gone with the frog); champions only; what a shield absorbs counts toward the damage that breaks it | Wind-up 0.3 s (move ×0.6), up to 9 m, r 2.2 m, delay 0.9 s; `frog` 2 s, slow 0.3, broken by 20 dmg; cd 10 s |
 | R | Crane | Companion, flies (30 HP). Flies to the cursor and hangs there: a gate opens under it and a second where Senba stood when she sent it. Killed or gone, both close. No attack | 25 energy, cd 13 s; up to 11 m at 14 m/s; hangs 5 s; rings r 1.1 m |
-| X | Fold Over | A crease across her aim, then its far side shaded. Every enemy champion within reach beyond the line is put at its mirror image across it. A mirror place inside something hard: the nearest free place and a slam on top (+10 dmg, +0.6 s stun); inside wood: a bump (+5 dmg, the fading slow, no stun). Allies, companions and the orb are not moved | 100 energy, wind-up 0.4 s (move ×0); through a point up to 6 m away, 14 m long, 6 m deep; delay 0.8 s; 30 dmg + `stun` 1 s |
+| X | Fold Over | A crease across her aim, then its far side shaded. Every enemy champion within reach beyond the line is put at its mirror image across it. A mirror place inside something hard: the nearest free place and a slam on top (+10 dmg, +0.7 s stun); inside wood: a bump (+5 dmg, the fading slow, no stun). Allies, companions and the orb are not moved | 100 energy, wind-up 0.4 s (move ×0); through a point up to 6 m away, 14 m long, 6 m deep; delay 0.8 s; 30 dmg + `stun` 1 s |
 
 ## How it plays
 
@@ -92,7 +92,9 @@ deep bow. The strikes are in `characters.ts`. The code placeholder (`buildFold` 
 while the model loads.
 The view's plain telegraphs stay under her effects: the gates' rings, the frog's circle, the fold's shaded far side.
 A champion under `frog` is drawn as a large green paper frog that hops, slowed, where he goes (`Frog.ts`, through the module's
-`presence`; `statusLooks.ts` lists it as drawn by hand). No sounds or voice of her own (borrowed sounds).
+`presence`; `statusLooks.ts` lists it as drawn by hand). Her paper sounds separate folding, tearing,
+intake, the Crane exit and the EX return. Scraps at the exit travel along the outgoing shot.
+She has no voice pack.
 
 Effects (`apps/client/src/game/render/vfx/fold/`, code, ADR 0022): paper lit as an object (her peach front, a cream
 back), with light only where paper is creased or struck, never her own glow; no diamonds or glints (Jana's), no round

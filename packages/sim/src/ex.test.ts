@@ -407,7 +407,8 @@ describe("bots and EX abilities", () => {
   it.each(playableChampions.map((c) => c.id))("%s's bot plays its EX version", (id) => {
     let seen = false;
     for (let seed = 1; seed <= 6 && !seen; seed++) {
-      for (const foe of ["pyra", "cairn"]) {
+      // Senba needs incoming shots while she has energy for Return to Sender. Include a volley attacker.
+      for (const foe of ["pyra", "cairn", "quill"]) {
         const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: id, controller: "bot" }, { champion: foe, controller: "bot" }] });
         const me = championOfTeam(state, 0);
         for (let t = 0; t < 90 / TICK_DT && state.phase !== "matchEnd" && !seen; t++) {

@@ -3,7 +3,7 @@
 // its flight, a blink, a fear burst that goes off round the hanging Spirit too, a delayed circle that roots, and a
 // circle round her that weakens and silences the enemies in it and steadies her side.
 import { describe, expect, it } from "vitest";
-import { efua, rules, spirit, type AbilitySlot } from "@smash/content";
+import { efua, pyra, rules, spirit, type AbilitySlot } from "@smash/content";
 import { TICK_DT, companionOf, createMatch, emptyInput, hasStatus, isImmaterial, isReady, spiritHost, spiritOn, statusOf, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { hurt } from "./combat.ts";
@@ -180,12 +180,12 @@ describe("Efua: Spirit", () => {
     s.run(3);
     expect(statusOf(b, "weaken")?.amount).toBe(weakenOf);
     // Its blows land lighter meanwhile.
-    const bolt = s.c[1]!;
+    const bolt = pyra.abilities.primary;
+    if (bolt?.kind !== "projectile") throw new Error("expected Fire Bolt");
     const hp = a.hp;
     s.press(1, "primary", a.x, a.z);
     s.run(0.8);
-    expect(hp - a.hp).toBeCloseTo(11 * (1 - weakenOf), 5);
-    expect(bolt).toBe(b);
+    expect(hp - a.hp).toBeCloseTo(bolt.onHit.damage * (1 - weakenOf), 5);
     // Its time up (6 s from when it sat), the weakness goes with it.
     s.run(cmd.duration - 3.8 + 0.5);
     expect(s.pet.dead).toBe(true);
@@ -645,6 +645,10 @@ describe("Efua: Masquerade", () => {
     expect(statusOf(b, "silence")?.total).toBe(2);
     expect(hasStatus(b2, "weaken")).toBe(false);
     expect(hasStatus(b2, "silence")).toBe(false);
+    // Two debuffs on one enemy still count as one target. Allied buffs add no hits.
+    expect(s.state.stats.players.find(p => p.unit === a.id)).toMatchObject({
+      ultimates: 1, ultimateTargets: 1, ultimateDamage: 0,
+    });
     for (const u of [a, ally]) {
       expect(statusOf(u, "unstoppable")?.total).toBe(2);
       expect(statusOf(u, "haste")?.amount).toBe(0.25);

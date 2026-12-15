@@ -54,7 +54,7 @@ export const trill: Champion = {
       vfx: { code: "trill_note" },
       cratePush: 1,
       color: VIOLET,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+      sfx: { cast: "bow", fire: "trill_note", championHit: "tempo_down", allyHit: "tempo_up" },
     },
     secondary: {
       kind: "projectile",
@@ -81,12 +81,13 @@ export const trill: Champion = {
       visual: { core: ROSIN, glow: VIOLET, size: 0.22 },
       vfx: { code: "trill_note" },
       color: ROSIN,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+      sfx: { cast: "bow", fire: "aria", championHit: "tempo_down", allyHit: "tempo_up" },
     },
     mobility: withEx<LeapAbility>(
       {
         kind: "leap",
         id: "trill.flutter",
+        sfx: { fire: "flutter" },
         // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
         immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
         name: "Flutter",
@@ -111,12 +112,13 @@ export const trill: Champion = {
         castTime: 0.1,
         castMoveMultiplier: 0.7,
         takeoff: { radius: 3, onHit: { damage: 8, knockback: { distance: 4, duration: 0.2 } }, cratePush: 7 },
-        sfx: { cast: "windup_bash", hit: "heavy_hit" },
+        sfx: { cast: "bow", fire: "sforzando" },
       },
     ),
     q: {
       kind: "buff",
       id: "trill.allegro",
+      sfx: { fire: "allegro" },
       name: "Allegro",
       description: "On the ally nearest the cursor within {8 m}, or on him: removes control and debuffs, then [haste] {25%} for {1.5 s} and a [shield] of {20} for {2 s}.",
       icon: "allegro",
@@ -155,7 +157,7 @@ export const trill: Champion = {
       // A rest in flight; the sound shut off round the enemy, notes hanging still (render/vfx/trill/Tacet.ts).
       vfx: { code: "trill_tacet" },
       color: "#5c7a99",
-      sfx: { cast: "windup_fire", fire: "wisp_shot" },
+      sfx: { cast: "bow", fire: "tacet", championHit: "tempo_down" },
     },
     companion: {
       kind: "companionCommand",
@@ -166,7 +168,7 @@ export const trill: Champion = {
       cooldown: 13,
       energyCost: 25,
       color: LILAC,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "fork_cast" },
     },
     ultimate: {
       kind: "projectile",
@@ -197,7 +199,7 @@ export const trill: Champion = {
       // The conductor and the score written ahead; a wave with a river of notes (render/vfx/trill/Ritardando.ts).
       vfx: { code: "trill_ritardando" },
       color: ROSIN,
-      sfx: { cast: "ult_cast", hit: "heavy_hit" },
+      sfx: { cast: "ult_cast", fire: "ritardando", championHit: "tempo_down" },
     },
   },
 };

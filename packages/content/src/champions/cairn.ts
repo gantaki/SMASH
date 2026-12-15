@@ -48,7 +48,7 @@ export const cairn: Champion = {
       color: MOSS,
       // In code (vfx/Maul.ts): the ground splits in cracks of his light, shards heave up round the edge.
       vfx: { code: "cairn_maul" },
-      sfx: { cast: "windup_swing", fire: "cleave", hit: "heavy_hit" },
+      sfx: { cast: "maul_lift", ground: "maul", chargedGround: "maul_charged" },
     },
     secondary: {
       kind: "wall",
@@ -68,7 +68,7 @@ export const cairn: Champion = {
       color: MOSS,
       // In code (vfx/RaiseWall.ts): a seam of light, the foot's cracks, dust; the wall is his stone texture (World.ts).
       vfx: { code: "cairn_wall" },
-      sfx: { cast: "windup_bash", fire: "ground_slam" },
+      sfx: { cast: "windup_bash", fire: "rock_wall" },
     },
     mobility: withEx<DashAbility>(
       {
@@ -122,7 +122,7 @@ export const cairn: Champion = {
       color: MOSS,
       // In code (vfx/Stoneskin.ts): slabs stand round him, runes count the second, the burst throws them.
       vfx: { code: "cairn_stoneskin" },
-      sfx: { hit: "nova" },
+      sfx: { fire: "stone_guard", hit: "nova" },
     },
     e: {
       kind: "faultLine",
@@ -142,7 +142,7 @@ export const cairn: Champion = {
       color: MOSS,
       // In code (vfx/FaultLine.ts): a crack of light, slabs heaving; the furrow drawn as a trench with light on its floor.
       vfx: { code: "cairn_fault" },
-      sfx: { cast: "windup_bash", fire: "ground_slam", hit: "stone_break" },
+      sfx: { cast: "windup_bash", fire: "fault", hit: "stone_break" },
     },
     companion: {
       kind: "companionCommand",
@@ -176,7 +176,7 @@ export const cairn: Champion = {
       color: "#b6e07f",
       // In code (vfx/Colosseum.ts): rings and dust as the walls rise, runes inside; the walls are his stone texture.
       vfx: { code: "cairn_colosseum" },
-      sfx: { cast: "ult_cast", fire: "ground_slam" },
+      sfx: { cast: "ult_cast", fire: "colosseum" },
     },
   },
 };

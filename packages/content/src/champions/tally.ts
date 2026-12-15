@@ -71,7 +71,7 @@ export const tally: Champion = {
         magazine: DRUM,
         throughCompanion: NUDGE,
         color: BRASS,
-        sfx: { fire: "wisp_shot", hit: "blade_hit" },
+        sfx: { fire: "brass_1", hit: "brass_hit" },
         vfx: { fire: "tally_six_fire", hit: "tally_six_hit", code: "tally_six" },
       },
       {
@@ -89,7 +89,7 @@ export const tally: Champion = {
         unload: true,
         // Hardest at the muzzle: point-blank it throws further than anything of hers, at the end of its reach it nudges.
         onHit: { damage: 8, knockback: { distance: 4.5, duration: 0.25, falloff: { from: 2, to: 8.5, min: 1.5 } } },
-        sfx: { cast: "windup_fire", fire: "hook_throw", hit: "blade_hit" },
+        sfx: { cast: "overwind", fire: "fan_report", hit: "brass_hit" },
         vfx: { fire: "tally_fanfire", hit: "tally_six_hit", code: "tally_six" },
       },
     ),
@@ -116,7 +116,7 @@ export const tally: Champion = {
       visual: { core: POWDER, glow: PATINA, size: 0.12, heavy: true, shape: "bullet", length: 3.6 },
       cratePush: 6,
       color: PATINA,
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
+      sfx: { cast: "long_draw", fire: "long_report", hit: "heavy_hit" },
       vfx: { cast: "tally_rifle_aim", fire: "tally_longshot_fire", loop: "tally_longshot_loop", hit: "tally_longshot_hit", code: "tally_longshot" },
     },
     mobility: {
@@ -141,12 +141,13 @@ export const tally: Champion = {
       reloads: true,
       kicksCompanion: true,
       color: BRASS,
-      sfx: { cast: "windup_bash", hit: "heavy_hit" },
+      sfx: { cast: "windup_bash", fire: "kickback", hit: "heavy_hit" },
       vfx: { fire: "tally_kickback", code: "tally_kickback" },
     },
     q: {
       kind: "buff",
       id: "tally.overwind",
+      sfx: { fire: "overwind" },
       name: "Overwind",
       description: "Removes control and debuffs from her, then spends the rounds left in the drum: [haste] {35%} for {0.4 s} per round ({2.4 s} on a full drum). The drum then reloads.",
       icon: "overwind",
@@ -178,7 +179,7 @@ export const tally: Champion = {
       visual: { core: "#e8e2c8", glow: BRASS, size: 0.3 },
       cratePush: 2,
       color: BRASS,
-      sfx: { cast: "windup_fire", fire: "hook_throw", hit: "blade_hit" },
+      sfx: { fire: "cable_throw", hit: "cable_catch" },
       // Drawn in code: the coiled loop in flight, the wire to her while it holds, and its snap.
       vfx: { code: "tally_lasso" },
     },
@@ -215,7 +216,7 @@ export const tally: Champion = {
       // A slug sends her mine further than a bullet does.
       throughCompanion: { kind: "nudge", distance: 2.5, speed: 16 },
       color: BRASS,
-      sfx: { cast: "ult_cast", fire: "hook_throw", hit: "heavy_hit" },
+      sfx: { cast: "ult_cast", fire: "long_report", hit: "heavy_hit" },
       vfx: { cast: "tally_rifle_aim", fire: "tally_drumfire_fire", loop: "tally_drumfire_loop", hit: "tally_drumfire_hit", lastHit: "tally_drumfire_last_hit", code: "tally_drumfire" },
     },
   },

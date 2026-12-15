@@ -16,7 +16,7 @@ export const gochu: Champion = {
   role: "Crab infiltrator · melee",
   blurb: "A rebel crab who escaped the boiling pot: vanishes in broth steam, strikes from ambush and scuttles off sideways on a spicy trail.",
   playable: true,
-  stats: { hp: 180, radius: 0.7 },
+  stats: { hp: 195, radius: 0.7 },
   color: CHILI,
   particles: ["#ff8fb3", "#b8144a"],
   companion: kimchiJar,
@@ -26,20 +26,20 @@ export const gochu: Champion = {
       kind: "cone",
       id: "gochu.searClaw",
       name: "Sear Claw",
-      description: "A quick pinch: {10 damage}. The first pinch out of *Broth Steam* is an ambush: {20 damage} and a {45%} [slow] for {1 s}.",
+      description: "A quick pinch within {3 m}: {11 damage}. The first pinch out of *Broth Steam* is an ambush: {20 damage} and a {45%} [slow] for {1 s}.",
       icon: "claw",
       cooldown: 0.3,
       castTime: 0.25,
       castMoveMultiplier: 0.85,
-      range: 2.75,
+      range: 3,
       halfAngleDeg: 55,
-      onHit: { damage: 10 },
+      onHit: { damage: 11 },
       empoweredOnHit: { damage: 20, status: [{ id: "slow", duration: 1.0, amount: 0.45 }] },
       cratePush: 5,
       color: CHILI,
       // In code (vfx/gochu/pinch.ts: two jaws closing, a snap, a sear and steam; the ambush hotter).
       vfx: { code: "gochu_claw" },
-      sfx: { cast: "windup_swing", fire: "cleave", hit: "fire_hit" },
+      sfx: { cast: "windup_swing", fire: "claw", hit: "sizzle" },
     },
     secondary: {
       kind: "projectile",
@@ -65,17 +65,18 @@ export const gochu: Champion = {
       color: CHILI,
       // In code (vfx/gochu/tteokbokki.ts: the glazed cake, a ribbon of heat, a splat of sauce).
       vfx: { code: "gochu_tteok" },
-      sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_explosion" },
+      sfx: { cast: "sizzle", fire: "broth_cast", hit: "brine" },
     },
     mobility: {
       kind: "scurry",
       id: "gochu.scuttle",
+      sfx: { fire: "scuttle" },
       // Immaterial frames (ADR 0047): a scuttle that only gets away: out of reach in the middle of it.
       immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Side Scuttle",
       description: "Dashes {3 m} to {7 m}, slipping past fighters, *Immaterial* on the way. Leaves a chili trail for {3 s}: [slow] and [burn] every {0.5 s}.",
       icon: "scuttle",
-      cooldown: 7,
+      cooldown: 6,
       recovery: 0.1,
       // Into his standing jar, he goes in (the jar's `hide`).
       hidesInCompanion: true,
@@ -102,6 +103,7 @@ export const gochu: Champion = {
       {
         kind: "veil",
         id: "gochu.brothSteam",
+        sfx: { fire: "steam" },
         name: "Broth Steam",
         description: "[veil] for {2.2 s}: unseen by enemies farther than {2.5 m}, runs at {125%} speed, and the next pinch is an ambush ([empowered]). Any ability or direct hit ends it.",
         icon: "steam",
@@ -127,7 +129,7 @@ export const gochu: Champion = {
       kind: "cone",
       id: "gochu.pinchToss",
       name: "Pinch Toss",
-      description: "Grabs an enemy ahead ({3 m}): {14 damage}, and throws them over himself, {3 m} behind him. The *Kimchi Jar* he throws {7 m}: {12 damage} and [stun] for {0.6 s} to the first enemy hit.",
+      description: "Grabs an enemy ahead ({2.8 m}): {14 damage}, and throws them over himself, {3 m} behind him. The *Kimchi Jar* he throws {7 m}: {12 damage} and [stun] for {0.6 s} to the first enemy hit.",
       icon: "spicycrab",
       // At 12 damage on 8 s he lost to almost everyone in a bot batch.
       cooldown: 7,
@@ -142,7 +144,7 @@ export const gochu: Champion = {
       color: CHILI,
       // In code (vfx/gochu/pinch.ts: both claws heat up, the jaws close, sparks follow the throw).
       vfx: { code: "gochu_toss" },
-      sfx: { cast: "windup_swing", fire: "shield_bash", hit: "heavy_hit" },
+      sfx: { cast: "sizzle", fire: "claw_grab", hit: "claw_catch" },
     },
     companion: {
       kind: "companionCommand",
@@ -155,13 +157,13 @@ export const gochu: Champion = {
       color: CHILI,
       // In code (vfx/gochu/jar.ts, the jar's own effects).
       vfx: { code: "gochu_jar" },
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "jar_lid" },
     },
     ultimate: {
       kind: "groundAoe",
       id: "gochu.crabRamen",
       name: "Crab Ramen",
-      description: "After {0.8 s}, a boiling pot lands up to {11 m} away: {28 damage} and [burn] within {3.5 m}. The broth pool stays {3.5 s}: {6 damage} every {0.5 s}, [slow] and [burn].",
+      description: "Cast for {0.3 s}. After {0.8 s}, a pot lands up to {11 m} away for {28 damage} and [burn] within {3.4 m}. Broth lasts {3.5 s}: {6 damage} every {0.5 s}, [slow] and [burn].",
       icon: "ramen",
       cooldown: 0,
       energyCost: 100,
@@ -183,7 +185,7 @@ export const gochu: Champion = {
       color: BROTH,
       // In code (vfx/gochu/crabRamen.ts: a pot of cast iron falls, rings count down, the broth pool).
       vfx: { code: "gochu_ramen" },
-      sfx: { cast: "ult_cast", fire: "meteor_fall", hit: "fire_explosion" },
+      sfx: { cast: "ult_cast", fire: "broth_cast", hit: "boil" },
     },
   },
 };

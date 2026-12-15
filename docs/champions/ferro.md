@@ -60,6 +60,9 @@ Ferro hovers with one hand raised. He alternates hands for Disc and stacks three
 during Disassemble, then lock back together. Plating brings the rings in front of him. Flux spreads them sideways and
 Flux Gate raises them into a wider arch. The magnetic threads stay connected at the empty socket while the Core is out.
 Singularity opens two extra rings into a five-disc fan. A hit briefly knocks the plates out of alignment.
+Disc alternates three sound takes. Each Singularity fan plays one lock, one collapse and one catch
+when those phases occur, even if its discs arrive on different frames. A quick Core recall can
+interrupt the deployment gesture. The Core glow and filings switch off as he falls and return on respawn.
 See the [rig and clip guide](../../tools/ferro/README.md) for contact frames and viewer controls.
 
 [Champion data](../../packages/content/src/champions/ferro.ts) · [Simulation scenarios](../../packages/sim/src/ferro.test.ts)

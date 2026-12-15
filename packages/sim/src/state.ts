@@ -138,6 +138,8 @@ export interface Forced {
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
 export interface StatusState {
+  /** Run to Ground. Each quarry has its own pursuer, independent of the companion slot. */
+  hound?: Vec2 & { bites: number };
   catches?: number;
   /** Seconds left, and the full length it was put on for (fading strength, progress in the interface). */
   time: number;
@@ -186,6 +188,8 @@ interface UnitBase {
   dead: boolean;
   status: Statuses;
   forced: Forced | null;
+  /** First simulation tick when this body can take another hard impact. */
+  nextSlamTick?: number;
   /** Seconds until this unit can take another HazardZone tick (prevents overlapping zone damage stacking). */
   hazardTick: number;
   /** Seconds until this unit can take another firewall tick: a firewall burns on its own clock, beside any zone. */
@@ -278,16 +282,9 @@ export interface ChampionUnit extends UnitBase {
   /** Movement velocity (what acceleration works on); excludes forced movement. */
   mvx: number;
   mvz: number;
-  /**
-   * Presses made during the champion's own action (a wind-up, a volley, a recovery, a dash...), in the order they were
-   * made, one per slot: each is tried once that action is over, and dropped if it cannot start then. Not an input
-   * buffer: a press that meets a cooldown, a stun or a short bar is dropped at once (pressDenied), unless the cooldown
-   * has no more than `grace` seconds left (rules.pressGrace, run down while it waits for one). The presses of one tick
-   * are all kept (two buttons can land in one frame, or in one host tick online); a later press replaces the lot.
-   * `ex`: made with the EX modifier held. `ability`: the id of what was on the button then (kitAbility); a press whose
-   * button holds another ability by the time it is tried is dropped.
-   */
-  buffer: { slot: AbilitySlot; ex: boolean; grace: number; ability: string }[];
+  /** Pending edges, with inclusive simulation tick deadlines. Only new presses can replace a running action.
+   * A changed slot (e.g. LMB becoming Spit Out) invalidates its old edge. See ADR 0066. */
+  buffer: { slot: AbilitySlot; ex: boolean; until: number; ability: string }[];
   cast: CastState | null;
   /** Seconds before another ability can start. */
   recovery: number;
@@ -325,7 +322,7 @@ export interface ChampionUnit extends UnitBase {
    */
   retaliate: { pending: boolean; timer: number };
   /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
-  burst: { slot: AbilitySlot; left: number; timer: number } | null;
+  burst: { slot: AbilitySlot; release?: number; left: number; timer: number } | null;
   /**
    * Its line on its own companion (CompanionInteraction `fling`): the slot of the shot that hooked it (`ex`: its EX
    * version), the companion, and the seconds left of `total`: holding it before the swing, then (`spin`) swinging it
@@ -602,6 +599,8 @@ export interface Trap {
 }
 
 export interface Projectile {
+  /** Tick of the original release, shared by every shot of a fan or burst. */
+  release?: number;
   /** The address is fixed once, before the return warning starts. */
   disc?: {
     spec: MagneticReturn;
@@ -716,6 +715,7 @@ export interface Projectile {
 }
 
 export interface GroundEffect {
+  release?: number;
   id: number;
   owner: number;
   team: Team;
@@ -837,6 +837,7 @@ export interface Deflector {
  * too), -1 for the orb.
  */
 export interface Cloud {
+  release?: number;
   id: number;
   owner: number;
   team: Team;

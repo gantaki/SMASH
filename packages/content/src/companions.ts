@@ -53,18 +53,18 @@ export const hound: CompanionDef = {
   links: ["primary"],
   hp: 35,
   radius: 0.5,
-  moveSpeed: 6.5,
-  commandSpeed: 11,
+  moveSpeed: 5.5,
+  commandSpeed: 10,
   flying: false,
   follow: { angleDeg: 137, distance: 1.7 },
-  attack: { kind: "melee", interval: 1, damage: 5, leash: 14 },
+  attack: { kind: "melee", interval: 1, damage: 4, leash: 14, chaseSpeed: 6.15 },
   command: {
     kind: "pounce",
     maxRange: 12,
     // A dog that comes out of nowhere: whoever it lands on runs for a moment, from the huntress (a fear is its champion's).
-    onHit: { damage: 6, status: [{ id: "fear", duration: 0.8 }] },
-    // The run-up: 1 more for every meter it ran, to 16 in all. Sent from afar it hits hard; set on someone at her feet, little.
-    runUp: { perMeter: 1, max: 16 },
+    onHit: { damage: 4, status: [{ id: "fear", duration: 0.8 }] },
+    // The run-up: 1 more for every meter it ran, to 14 in all. Sent from afar it hits hard; set on someone at her feet, little.
+    runUp: { perMeter: 1, max: 14 },
     // Her whistle: R again while it is out, within 5 s of the command, and it breaks off and runs to the new point.
     whistle: { window: 5 },
     // 4 s: a summon on a long cooldown has to stay a while to be worth the bar.

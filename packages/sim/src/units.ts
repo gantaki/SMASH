@@ -1,7 +1,7 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
 import { ABILITY_SLOTS, arena, getChampion, rules, type AbilitySlot, type OnHit } from "@smash/content";
-import { abilityOf, chargeOf, dashVector, fire, rewindOf, shoot } from "./abilities.ts";
+import { abilityOf, chargeOf, dashVector, fire, isReady, rewindOf, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion, ringCompanion, ripCompanion } from "./companions.ts";
 import { flingOf, updateYank } from "./fling.ts";
@@ -506,7 +506,7 @@ function heave(ctx: Ctx, u: ChampionUnit): void {
   u.face = Math.atan2(dx, dz);
   ctx.events.push({ t: "heaveThrow", unit: u.id, target: t.id, x: u.x, z: u.z, dx, dz, abilityId: a.id });
   // Thrown out of his hands: it leaves from where he stands, and does not push him back as it goes.
-  if (!applyOnHit(ctx, t, a.onHit, u, t.x - dx, t.z - dz, { directed: true })) return;
+  if (!applyOnHit(ctx, t, a.onHit, u, t.x - dx, t.z - dz, { directed: true, metric: a.id })) return;
   const thrown: Forced | null = (t as { forced: Forced | null }).forced;
   if (thrown) thrown.through = u.id;
 }
@@ -529,7 +529,7 @@ function volley(ctx: Ctx, u: ChampionUnit): void {
     if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
     // The last one out may land a blow of its own (three to pin, the fourth throws).
     shoot(ctx, u, a, b.left === 1 ? a.burst.last : undefined);
-    ctx.events.push({ t: "burstShot", unit: u.id, slot: b.slot, abilityId: a.id, aimX: u.aim.x, aimZ: u.aim.z });
+    ctx.events.push({ t: "burstShot", shot: a.burst.count - b.left + 1, unit: u.id, slot: b.slot, abilityId: a.id, aimX: u.aim.x, aimZ: u.aim.z });
     b.left--;
     b.timer += a.burst.interval;
   }
@@ -544,13 +544,19 @@ function magazine(ctx: Ctx, u: ChampionUnit): void {
   const mag = magazineOf(u.champion);
   if (!mag || u.ammo >= mag.rounds) return;
   if (u.ammo <= 0) {
-    if (!hasStatus(u, "reload")) u.ammo = mag.rounds;
+    if (!hasStatus(u, "reload")) {
+      u.ammo = mag.rounds;
+      ctx.events.push({ t: "magazineFull", unit: u.id, idle: false });
+    }
     return;
   }
   // A wind-up of the basic attack is a shot on its way, not a pause.
   if (u.cast?.slot === "primary") return;
   u.ammoIdle += ctx.dt;
-  if (u.ammoIdle >= mag.idle) u.ammo = mag.rounds;
+  if (u.ammoIdle >= mag.idle) {
+    u.ammo = mag.rounds;
+    ctx.events.push({ t: "magazineFull", unit: u.id, idle: true });
+  }
 }
 
 /**
@@ -686,6 +692,14 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
       u.chargeShare = c.charge ? chargeShareOf(c.charge, time) : 1;
       u.cast = null;
       fire(ctx, u, slot);
+      // A valid press in the last quarter-second of a wind-up survives its mandatory recovery.
+      // No extension for another active phase (flight, volley, channel) or an unpaid button.
+      if (u.buffer.length && u.recovery > 0 && !u.burst && !u.channel && !u.leap && !u.dash && !u.scurry && !u.heave) {
+        const readyTick = state.tick + 1 + Math.ceil(u.recovery / dt - 1e-9);
+        for (const b of u.buffer) {
+          if (b.until > state.tick && isReady(u, b.slot, b.ex)) b.until = Math.max(b.until, readyTick);
+        }
+      }
     }
   }
 
@@ -700,14 +714,14 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
         c.tick += a.tickInterval;
         for (const t of hittables(ctx, u.team)) {
           const pos = targetPos(ctx, t);
-          if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onTick, u, u.x, u.z);
+          if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onTick, u, u.x, u.z, { metric: a.id });
         }
         damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onTick.damage, u, false);
         // Its own side inside the circle, the caster included: what each tick leaves on allies.
         if (a.allyTick) {
           for (const t of state.units) {
             if (t.kind !== "champion" || t.team !== u.team || t.dead) continue;
-            if (Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor) applyStatuses(ctx, t, a.allyTick, { source: u });
+            if (Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor) applyStatuses(ctx, t, a.allyTick, { source: u, slot: c.slot });
           }
         }
         // Its lantern inside the circle is fed by every tick.
@@ -722,7 +736,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
         if (a.finale) {
           for (const t of hittables(ctx, u.team)) {
             const pos = targetPos(ctx, t);
-            if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.finale, u, u.x, u.z);
+            if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.finale, u, u.x, u.z, { metric: a.id });
           }
           damageStructuresInArea(ctx, u.x, u.z, a.radius, a.finale.damage, u);
           ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });

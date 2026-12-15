@@ -94,5 +94,9 @@ her feet through Flight (`Flight.ts`). A wall of tide rushes out from the point 
 with tide flowing inward over the floor (`Moon.ts`); a spiral, a wall of tide closing in and a column of light for the
 Collapse (`Collapse.ts`).
 
+The `volley` gesture repeats only the release for the second and third shards. The `float` loop keeps
+the legs in a hovering pose while the upper body casts. Glass tones mark one, three and five stacks
+of light. Repulse has a quiet warning on release and a low push at detonation.
+
 Voiceover: a sonorous tide priestess, slow and grand with a dry irony, who cries out only her Collapse; in the voice
 Elariel X (`audio/voice/packs/lune.ts`; [`assets/voice/README.md`](../../assets/voice/README.md)).

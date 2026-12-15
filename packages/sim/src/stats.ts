@@ -3,13 +3,24 @@
 // in MatchState so it is deterministic and reaches an online guest with the host's snapshots. The weights are content
 // (`score` in packages/content/src/score.ts).
 
-import { STATUSES, score as rulesOf, type StatusId } from "@smash/content";
+import { STATUSES, score as rulesOf, type Ability, type AbilitySlot, type StatusId } from "@smash/content";
 import type { SimEvent } from "./events.ts";
-import type { MatchState, Team } from "./state.ts";
+import type { ChampionUnit, MatchState, Team } from "./state.ts";
 import { statusOf, statusStrength } from "./status.ts";
 import { TICK_DT } from "./tick.ts";
 
-export interface PlayerStats {
+// Additional totals are informational. They never enter the score or break an MVP tie.
+const detailDefaults = {
+  basicCasts: 0, basicHits: 0, heavyCasts: 0, heavyHits: 0,
+  defenses: 0, defensesTriggered: 0, saves: 0, manualCancels: 0, replacements: 0,
+  ultimates: 0, ultimateTargets: 0, ultimateDamage: 0, ultimateHealing: 0,
+  slams: 0, interrupts: 0, counters: 0, companionsKilled: 0,
+  centerTicks: 0, shards: 0, commandEnergy: 0, exEnergy: 0, ultimateEnergy: 0,
+};
+type Details = typeof detailDefaults;
+const detailKeys = Object.keys(detailDefaults) as (keyof Details)[];
+
+export interface PlayerStats extends Details {
   /** The champion's unit id. */
   unit: number;
   /** Damage dealt to enemy champions: what got through plus what a shield took. */
@@ -23,6 +34,7 @@ export interface PlayerStats {
 }
 
 export interface MatchStats {
+  releases: Release[];
   players: PlayerStats[];
   /** Who won each round so far, in order: a team, or -1 for a round both teams lost at once (replayed). */
   rounds: (Team | -1)[];
@@ -40,8 +52,78 @@ export interface MatchStats {
 export function createStats(state: Pick<MatchState, "units">): MatchStats {
   const players = state.units
     .filter((u) => u.kind === "champion")
-    .map((u) => ({ unit: u.id, damage: 0, protection: 0, control: 0, kills: 0, deaths: 0 }));
-  return { players, rounds: [], roundTotals: [], lastHit: {}, shield: {} };
+    .map((u) => ({ unit: u.id, damage: 0, protection: 0, control: 0, kills: 0, deaths: 0, ...detailDefaults }));
+  return { players, releases: [], rounds: [], roundTotals: [], lastHit: {}, shield: {} };
+}
+
+/** The release tick distinguishes two shots in flight from the same button. Targets are
+ * retained only for X. Accuracy needs just the first successful enemy contact. */
+interface Release {
+  unit: number;
+  slot: AbilitySlot;
+  ability: string;
+  tick: number;
+  targets?: number[];
+}
+
+function inFlight(state: MatchState, u: ChampionUnit, r: Release): boolean {
+  return state.projectiles.some(p => p.credit === u.id && p.release === r.tick)
+    || state.grounds.some(g => g.owner === u.id && g.release === r.tick)
+    || state.clouds.some(c => c.owner === u.id && c.release === r.tick)
+    || !!u.sewing?.recalls?.some(c => c.release === r.tick);
+}
+
+/** Charge the denominator at fire, after validation and independent of the number of projectiles. */
+export function recordRelease(state: MatchState, u: ChampionUnit, slot: AbilitySlot, a: Ability): void {
+  if (state.config.mode === "training") return;
+  const stats = state.stats;
+  const p = stats.players.find(row => row.unit === u.id);
+  if (!p) return;
+  if (a.kind === "counter" || a.kind === "fakeOut" || a.kind === "block") p.defenses++;
+  else if (slot === "ultimate") p.ultimates++;
+  else if (slot === "primary" || slot === "secondary") {
+    // Utility and healing buttons have no enemy hit to aim for.
+    if (a.kind === "spit" || a.kind === "wall" || (a.kind === "groundAoe" && a.allies?.bloom)) return;
+    p[slot === "primary" ? "basicCasts" : "heavyCasts"]++;
+  } else return;
+  // Keep the latest release for delayed effects, and older shots only while they can still land.
+  for (let i = stats.releases.length - 1; i >= 0; i--) {
+    const prev = stats.releases[i]!;
+    if (prev.unit === u.id && prev.slot === slot && !inFlight(state, u, prev)) stats.releases.splice(i, 1);
+  }
+  stats.releases.push({ unit: u.id, slot, ability: a.id, tick: state.tick, ...(slot === "ultimate" && { targets: [] }) });
+}
+
+/** Called only after a hit passed all defenses. Pets and the orb never count as enemy champions. */
+export function recordContact(state: MatchState, source: ChampionUnit, target: ChampionUnit, ability: string,
+  amount: number, release?: number): void {
+  if (source.team === target.team || state.config.mode === "training") return;
+  const stats = state.stats;
+  let i = stats.releases.length - 1;
+  for (; i >= 0; i--) {
+    const cast = stats.releases[i]!;
+    if (cast.unit === source.id && cast.ability === ability && (release === undefined || cast.tick === release)) break;
+  }
+  if (i < 0) return;
+  const r = stats.releases[i]!;
+  const p = stats.players.find(row => row.unit === source.id)!;
+  if (r.targets) {
+    p.ultimateDamage += amount;
+    if (!r.targets.includes(target.id)) {
+      r.targets.push(target.id);
+      p.ultimateTargets++;
+    }
+  } else if (r.slot === "primary" || r.slot === "secondary") {
+    p[r.slot === "primary" ? "basicHits" : "heavyHits"]++;
+    stats.releases.splice(i, 1);
+  }
+}
+
+/** At the payment site, so a free recast adds nothing. A refunded effigy returns its cost here too. */
+export function recordSpend(state: MatchState, unit: number, slot: AbilitySlot, amount: number): void {
+  if (state.config.mode === "training") return;
+  const p = state.stats.players.find((row) => row.unit === unit);
+  if (p) p[slot === "companion" ? "commandEnergy" : slot === "ultimate" ? "ultimateEnergy" : "exEnergy"] += amount;
 }
 
 const teamOf = (state: MatchState, id: number): Team | null => {
@@ -85,6 +167,47 @@ export function foldEvents(state: MatchState, events: readonly SimEvent[]): void
   const ended: number[] = [];
   for (const e of events) {
     switch (e.t) {
+      case "slam":
+      case "castCancel":
+      case "channelEnd": {
+        if (e.t === "castCancel" && e.reason !== "interrupted") {
+          const caster = player(e.unit);
+          if (caster) caster[e.reason === "replaced" ? "replacements" : "manualCancels"]++;
+          break;
+        }
+        // A closing channel, a voluntary cancel and a death have no interrupter.
+        if (e.by === undefined) break;
+        const src = player(e.by);
+        if (!src || !player(e.unit) || teamOf(state, e.unit) === teamOf(state, src.unit)) break;
+        if (e.t === "slam") src.slams++;
+        else src.interrupts++;
+        break;
+      }
+      case "fakeOut":
+      case "shieldBlock":
+      case "counter": {
+        const src = player(e.unit);
+        if (!src) break;
+        if (e.t === "counter") src.counters++;
+        // A held block can stop several hits. It still succeeded once.
+        const i = stats.releases.findIndex(r => r.unit === e.unit && r.slot === "q");
+        if (i >= 0) {
+          src.defensesTriggered++;
+          stats.releases.splice(i, 1);
+        }
+        break;
+      }
+      case "companionDeath": {
+        const src = player(e.killer);
+        const pet = state.units.find((u) => u.id === e.unit);
+        if (src && pet?.kind === "companion" && pet.team !== teamOf(state, src.unit)) src.companionsKilled++;
+        break;
+      }
+      case "shardTake": {
+        const src = player(e.unit);
+        if (src) src.shards++;
+        break;
+      }
       case "damage": {
         if (e.targetKind !== "champion") break;
         const team = teamOf(state, e.target);
@@ -139,6 +262,7 @@ export function foldEvents(state: MatchState, events: readonly SimEvent[]): void
       }
       case "roundEnd":
         stats.rounds.push(e.winner);
+        stats.releases = [];
         stats.lastHit = {};
         stats.shield = {};
         break;
@@ -203,7 +327,10 @@ function between(totals: readonly PlayerStats[], before: readonly PlayerStats[] 
   return totals.map((p) => {
     const b = before?.find((q) => q.unit === p.unit);
     if (!b) return { ...p };
+    const details = { ...detailDefaults };
+    for (const key of detailKeys) details[key] = p[key] - b[key];
     return {
+      ...details,
       unit: p.unit,
       damage: p.damage - b.damage,
       protection: p.protection - b.protection,

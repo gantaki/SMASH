@@ -10,7 +10,9 @@ import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
 import { EMBER_A, EMBER_B, StatusMarks } from "./statusMarks.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type ModelAnim } from "./characters.ts";
-import { Animator } from "./animator.ts";
+import { ImpactMotion, type Contact } from "./impactMotion.ts";
+import { mothMotion } from "./mothRig.ts";
+import { Animator, type StrikeTiming } from "./animator.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { CounterAura } from "./counterAura.ts";
 import { CounterShell } from "./counterShell.ts";
@@ -1418,6 +1420,7 @@ export class ChampionView {
   /** Clip playback for an animated model, or null for pivots driven in code. */
   private readonly field?: ReturnType<typeof attachField>;
   private readonly animator: Animator | null;
+  private readonly moth?: ReturnType<typeof mothMotion>;
   /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
   private readonly weaponGlow: WeaponGlow | null;
   /** The flames on the model's candles (render/candleFlames.ts), when it has any. */
@@ -1436,12 +1439,15 @@ export class ChampionView {
   private readonly braids?: Braids;
   /** The R's thing stands on the field, so the one in hand is hidden (set by GameView from the match). */
   stowed = false;
+  /** Time left on Wingbeat. The wind outlasts the hand motion and can overlap another cast. */
+  gustTime = 0;
   /** How much of the body is shown (a code effect standing in its place: Fx.presence): 1 all, 0 none. */
   presence = 1;
   /** A slide clip playing (`slide` in characters.ts): its name and the share of it where he gets up. */
   private slideClip: { clip: string; at: number } | null = null;
   /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
   private clipFor: string | null = null;
+  private winding: { id: string; clip: string } | null = null;
   /** A channel, dash or brace was on last frame, to let its held pose go when it ends. */
   private lastHeld = false;
   /** A cast was on last frame: a charged shot's held wind-up goes when its charge ends. */
@@ -1491,6 +1497,8 @@ export class ChampionView {
   private swollen = 1;
   /** How much a full mouth has swollen a model's throat pouch, eased: 1 when it is empty. */
   private throatPuff = 1;
+  private inFlop = false;
+  private flopTime = 0;
   /** How far a model's jaw is open, eased: 0 shut, 1 open. */
   private jawOpen = 0;
   /** A doom burning down over the head: a candle that shortens as the time runs out, its flame bigger for every feed. */
@@ -1524,7 +1532,9 @@ export class ChampionView {
   /** A guard its own code effect draws (Blubber's water) gets no bubble either. */
   private readonly guardDrawn: boolean;
 
-  constructor(u: ChampionUnit, ally: boolean, private readonly particles: Particles) {
+  private readonly impact = new ImpactMotion();
+
+  constructor(u: ChampionUnit, ally: boolean, private readonly particles: Particles, private readonly reducedMotion = false) {
     this.shieldDrawn = Object.values(getChampion(u.champion).abilities).some((a) => codeOn(a.vfx?.code, "shield"));
     this.guardDrawn = Object.values(getChampion(u.champion).abilities).some((a) => codeOn(a.vfx?.code, "guard"));
     this.champion = getChampion(u.champion);
@@ -1543,6 +1553,7 @@ export class ChampionView {
     if (head) this.braids = new Braids(head);
     if (u.champion === "ferro" && this.rig.anim) this.field = attachField(this.rig.anim.root, true);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
+    if (u.champion === "hush" && this.rig.anim && !reducedMotion) this.moth = mothMotion(this.rig.anim.root);
     this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
 
     const ring = new THREE.Mesh(G.ring, basic(team, HERO_MARK.ring));
@@ -1631,8 +1642,13 @@ export class ChampionView {
 
   flash(): void {
     this.flashT = FLASH_TIME;
-    // A flinch, unless an attack is playing: the blow being dealt matters more than the one taken.
-    if (this.animator && !this.animator.busy) this.animator.play(this.field ? "flinch" : "hit", true);
+  }
+
+  react(kind: Contact, dx = 0, dz = 0): void {
+    if (this.reducedMotion) return;
+    this.impact.hit(kind, dx, dz);
+    // Preserve authored reactions at rest. Keep an ongoing attack or guard visible under the additive layer.
+    if (kind === "heavy" && this.animator && !this.animator.busy) this.animator.play(this.field ? "flinch" : "hit", true);
   }
 
   /** The veil look its materials have now. */
@@ -1671,17 +1687,35 @@ export class ChampionView {
     }
   }
 
+  /** Match the wind-up by id. A companion command or a later action may already own the pose. */
+  cancelCast(id: string): void {
+    if (this.winding?.id !== id) return;
+    if (this.animator?.current === this.winding.clip) this.animator.cancel();
+    this.winding = null;
+    if (this.clipFor === id) this.clipFor = null;
+    if (this.stanceClip === id) this.stanceClip = null;
+  }
+
+  burstShot(a: Ability): void {
+    const entry = abilityClip(this.rig.anim?.setup, a.id);
+    if (a.id === "lune.moonshard" && entry?.strike) this.animator?.repeatRelease(entry.clip, entry.strike);
+    else this.attack(a);
+  }
+
   /** An ability fired: play the attack motion. */
   attack(a: Ability): void {
     this.swing = SWING_TIME;
     if (this.crown && shedsQuills(a)) this.shedT = 0;
     if (a.kind === "cone" && a.onHit.knockback) this.bash = 0.2;
+    if (this.winding?.id === a.id) this.winding = null;
     if (this.clipFor === a.id) {
       this.clipFor = null;
       return;
     }
     // A held clip belongs to the channel, dash or brace the ability starts: animate() plays it for as long as that lasts.
     if (abilityClip(this.rig.anim?.setup, a.id)?.hold) return;
+    // A companion may be commanded mid-cast. Preserve the current gesture.
+    if (a.kind === "companionCommand" && this.animator?.busy) return;
     this.playClip(a);
   }
 
@@ -1707,10 +1741,11 @@ export class ChampionView {
    * Plays an ability's clip (animated models), fitted to last `duration`; `hold` keeps its last pose until released.
    * `clip` names another of its clips to play (a charged shot's wind-up).
    */
-  private playClip(a: Ability, duration = CLIP_INSTANT, hold = false, clip?: string): void {
+  private playClip(a: Ability, duration = CLIP_INSTANT, hold = false, clip?: string, timing?: StrikeTiming): void {
     const entry = abilityClip(this.rig.anim?.setup, a.id);
     if (!this.animator || !entry) return;
-    this.animator.play(clip ?? entry.clip, this.moving, { duration: Math.min(entry.max ?? CLIP_MAX, Math.max(entry.min ?? CLIP_MIN, duration)), hold });
+    const fitted = Math.min(entry.max ?? CLIP_MAX, Math.max(entry.min ?? CLIP_MIN, duration));
+    this.animator.play(clip ?? entry.clip, this.moving, { duration: fitted, hold, timing });
   }
 
   /**
@@ -1854,13 +1889,18 @@ export class ChampionView {
       // A strike pressed empowered (the charged Maul) swings its own clip, fitted to its own wind-up: the sim holds the
       // buff through the wind-up, so it is still on here.
       let entry = plain?.empowered && u.cast && hasStatus(u, "empowered") ? { ...plain, ...plain.empowered } : plain;
+      if (entry?.lastRound && u.cast && u.ammo === 1) entry = { ...entry, clip: entry.lastRound };
       // A strike that alternates (one hook and then the other) swings its other clip every other press.
       if (entry === plain && plain?.alternate && u.cast) {
-        this.alternated = !this.alternated;
         if (this.alternated) entry = { ...plain, clip: plain.alternate };
+        this.alternated = !this.alternated;
       }
       if (a && entry) {
-        // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
+        const raiseStance = a.kind === "bristle" || a.kind === "block" || a.kind === "counter";
+        if (u.cast && (!entry.hold || raiseStance || entry.charge)) {
+          this.winding = { id: a.id, clip: entry.charge ?? entry.clip };
+        }
+        // A cast's blow lands as the wind-up ends. Only the follow-through uses the clamped speed.
         // A held clip is kept on its last pose until the state ends: a channel's is reached quickly, a dash's or a
         // brace's is fitted to the state's length. It plays with its state only, not in the wind-up before it.
         // An ability with a `charge` clip reaches it over its whole wind-up and holds it; its own clip plays when it
@@ -1869,10 +1909,13 @@ export class ChampionView {
         if (action === u.leap && entry.leap) {
           this.playClip(a, u.leap.duration, false, entry.leap);
           this.clipFor = a.id;
-        } else if (u.cast && entry.charge) this.playClip(a, u.cast.total, true, entry.charge);
-        else if (entry.hold) {
-          // A bristle stance's pose goes up with its wind-up and stays for the stance: the stance does not restart it.
-          if (u.cast && a.kind === "bristle") {
+        } else if (u.cast && entry.charge) {
+          const bloom = a.kind === "groundAoe" && a.allies?.bloom;
+          const draw = a.kind === "projectile" ? a.charge?.time : undefined;
+          this.playClip(a, draw ?? (bloom ? bloom.time : u.cast.total), true, entry.charge);
+        } else if (entry.hold) {
+          // A shield or bristle pose goes up with its wind-up and stays for the stance: the stance does not restart it.
+          if (u.cast && raiseStance) {
             this.playClip(a, u.cast.total, true);
             this.stanceClip = a.id;
           } else if (action === held && this.stanceClip !== a.id) this.playClip(a, timed && action === timed ? timed.time : CLIP_MIN, true);
@@ -1883,7 +1926,11 @@ export class ChampionView {
           const slide = action === u.scurry && entry.slide ? u.scurry.total / entry.slide : 0;
           this.slideClip = slide ? { clip: entry.clip, at: entry.slide! } : null;
           const duration = u.cast ? windUp / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : slide || ("duration" in a ? a.duration : CLIP_INSTANT);
-          this.playClip(a, duration, false, entry.clip);
+          this.playClip(a, duration, false, entry.clip, u.cast ? {
+            fraction: entry.strike ?? CLIP_STRIKE,
+            seconds: windUp,
+            elapsed: Math.max(0, u.cast.total - u.cast.time - dt),
+          } : undefined);
           this.clipFor = a.id;
         }
       }
@@ -1921,9 +1968,29 @@ export class ChampionView {
     this.lastAction = mark;
     // Up on a perch, a model that has a crouch for it stands in it instead of the idle.
     const perch = this.rig.anim?.setup.perch;
-    animator.locomote(speed, this.field && this.stowed ? "suspend" : perch && hasStatus(u, "perch") ? perch : "idle", heading);
+    if (u.champion === "lune" && hasStatus(u, "hover")) animator.locomote(0, "float");
+    else if (u.champion === "latch" && hasStatus(u, "frenzy") && !hasStatus(u, "perch")) animator.locomote(speed, "prowl", heading);
+    else if (u.champion === "gochu" && u.scurry) animator.locomote(0, "sidestep");
+    else animator.locomote(speed, this.field && this.stowed ? "suspend" : perch && hasStatus(u, "perch") ? perch : "idle", heading);
+    // Relax the clasp over the final quarter second. It stays closed until the seal is gone.
+    const seal = u.champion === "wick" && statusOf(u, "block");
+    if (seal && seal.time < 0.25) animator.pulse("seal", 0.75 + seal.time);
+    let pulse = 0;
+    // Ease the raised lantern down between pulses, back up on the tick. Use the channel clock
+    // so a late snapshot or a slower frame never shifts the beat against the sound.
+    if (u.channel) {
+      const a = abilityOf(u, u.channel.slot);
+      const entry = a && abilityClip(this.rig.anim?.setup, a.id);
+      if (a?.kind === "channel" && entry?.pulse) {
+        const phase = u.channel.tick / a.tickInterval;
+        pulse = Math.cos(Math.PI * phase) ** 2;
+        animator.pulse(entry.clip, 1 - entry.pulse * (1 - pulse));
+      }
+    }
     // A stun or a sleep all but stops it (statusMarks.ts).
-    animator.update(dt * this.marks.animRate);
+    if (!this.reducedMotion) this.impact.update(dt, this.body.rotation.y, animator.busy, u.forced, hasStatus(u, "stun"));
+    animator.update(dt * this.marks.animRate, this.impact.x, this.impact.z);
+    this.moth?.(dt * this.marks.animRate, speed > 0, animator.current, animator.progress, pulse, this.gustTime);
   }
 
   update(u: ChampionUnit, pose: Pose, time: number, dt: number): void {
@@ -1939,6 +2006,8 @@ export class ChampionView {
       this.marks.hide();
       this.charge.visible = this.empower.visible = false;
       if (this.held) this.held.visible = false;
+      // The free motes were last positioned around a standing rig. Power down with the Core.
+      this.field?.update(time, 0);
       // Its candles go out as it falls.
       this.flames?.update(time, dt, false, VEIL_OPACITY[this.veilLook]);
       if (this.flashT > 0 || this.flashOn) {
@@ -1985,9 +2054,12 @@ export class ChampionView {
       // facing her aim, so neither stands out.
       const splitting = !!u.scurry && abilityOf(u, u.scurry.slot)?.kind === "companionCommand";
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
-      body.rotation.z = u.scurry && !jumping && !splitting ? 0.32 : 0;
-      const spinning = !!u.channel;
-      this.spin = spinning ? this.spin + dt * 16 : 0;
+      const scuttle = u.scurry && u.scurry.total > 0 && u.champion === "gochu" && !this.reducedMotion
+        ? Math.sin(Math.PI * u.scurry.time / u.scurry.total) : 0;
+      body.rotation.z = u.champion === "gochu" ? -0.22 * scuttle : u.scurry && !jumping && !splitting ? 0.32 : 0;
+      const channel = u.channel && abilityOf(u, u.channel.slot);
+      const spinning = channel && abilityClip(this.rig.anim?.setup, channel.id)?.spin;
+      this.spin = spinning ? this.spin + dt * spinning : 0;
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
       const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
       const turning = casting?.kind === "bristle" && u.cast ? 1 - u.cast.time / u.cast.total : 0;
@@ -2005,15 +2077,17 @@ export class ChampionView {
       // A slide on the body faces the way it goes, wherever the cursor is.
       const sliding = this.slidingScurry(u);
       const face = sliding && !splitting && u.scurry ? Math.atan2(u.scurry.vx, u.scurry.vz) : pose.face;
-      body.rotation.y = face + this.spin + this.about + this.curlSpin;
+      // Lead with the claw during the short side step. Keep the aim and targeting state unchanged.
+      body.rotation.y = face + this.spin + this.about + this.curlSpin - scuttle * 1.26;
       const speed = Math.hypot(u.vx, u.vz);
       const moving = speed > 0.6 && !u.leap && !charge && !jumping && !u.roll;
-      this.moving = moving;
+      this.moving = moving || (u.champion === "lune" && hasStatus(u, "hover"));
       if (this.animator) {
         // The way it goes, from the way the model faces: its legs turn to it (not while it spins on the spot).
         const heading = moving && !spinning ? Math.atan2(u.vx, u.vz) - body.rotation.y : 0;
         // Recall also happens on timeout. Never interrupt an attack to catch the Core.
-        if (this.field && this.fieldWasOut && !this.stowed && !u.cast && !this.animator.busy)
+        if (this.field && this.fieldWasOut && !this.stowed && !u.cast && !u.dead &&
+          (!this.animator.busy || this.animator.current === "deploy"))
           this.animator.play("recall", moving);
         this.fieldWasOut = this.stowed;
         this.animate(u, moving ? speed : 0, heading, dt);
@@ -2083,12 +2157,17 @@ export class ChampionView {
         // A mouth: open while its stance lasts or something is on its way in or out, cheeks puffed while it is full,
         // the whole body swollen while it is full of champions (a Big Gulp: the sim's own radius says by how much).
         const full = u.mouth?.content.kind;
-        const open = !!u.maw || casting?.kind === "gulp" || casting?.kind === "spit" || (casting?.kind === "projectile" && !!casting.tongue);
+        const pop = casting?.id === "gulp.spitball" && u.cast && u.cast.total > 0 ? 1 - u.cast.time / u.cast.total : 0;
+        const open = pop > 0.76 || !!u.maw || casting?.kind === "gulp" || casting?.kind === "spit" || (casting?.kind === "projectile" && !!casting.tongue);
         if (rig.jaw) rig.jaw.rotation.x += ((open ? JAW_OPEN : 0) - rig.jaw.rotation.x) * Math.min(1, dt * 20);
         const puffed = CHEEK_SIZE * (full && full !== "gulp" ? CHEEK_PUFF : 1);
         for (const cheek of rig.cheeks ?? []) cheek.scale.setScalar(cheek.scale.x + (puffed - cheek.scale.x) * Math.min(1, dt * 14));
         // A model's throat pouch, set after its clips (which key it at rest every frame), eased on its own clock.
-        this.throatPuff += ((full && full !== "gulp" ? THROAT_PUFF : 1) - this.throatPuff) * Math.min(1, dt * 14);
+        // A stored volley grows the pouch in steps. A breath without a catch is smaller.
+        const shots = u.mouth?.content.kind === "shots" ? u.mouth.content.shots.length : 0;
+        const puff = shots ? 1.24 + 0.11 * Math.min(3, shots)
+          : full && full !== "gulp" ? THROAT_PUFF : u.maw ? 1.14 : 1 + 0.22 * Math.sin(Math.PI * pop);
+        this.throatPuff += (puff - this.throatPuff) * (1 - Math.exp(-dt * 17));
         rig.throat?.scale.setScalar(this.throatPuff);
         // A model's jaw, the same: turned down from where its clips keep it.
         this.jawOpen += ((open ? 1 : 0) - this.jawOpen) * Math.min(1, dt * 20);
@@ -2106,6 +2185,8 @@ export class ChampionView {
         }
         const swell = full === "gulp" ? u.radius / this.champion.stats.radius : 1;
         this.swollen += (swell - this.swollen) * Math.min(1, dt * 12);
+        if (this.inFlop && !u.leap && !u.dead && !this.reducedMotion) this.flopTime = 0.24;
+        this.inFlop = !!u.leap && u.champion === "gulp" && u.leap.slot === "mobility";
       }
       if (rig.legs) {
         // Legs stride in turn (alternate phases); a scurry is a fast sideways patter.
@@ -2126,7 +2207,15 @@ export class ChampionView {
     // body shrinks away down to the floor, narrowing a little, and is gone.
     const shown = this.presence;
     const narrow = 0.75 + 0.25 * shown;
-    body.scale.set(wide * narrow, size * (1 - MELT_FLAT * this.sunk) * Math.max(0.001, shown), wide * narrow);
+    // A brief, volume-preserving compression after Belly Flop. Keep the ground ring and hit radius unchanged.
+    let squash = 1;
+    if (this.flopTime > 0) {
+      this.flopTime = u.dead || this.reducedMotion ? 0 : Math.max(0, this.flopTime - dt);
+      const t = 1 - this.flopTime / 0.24;
+      squash -= 0.26 * Math.sin(2 * Math.PI * t) * (1 - t) ** 2;
+    }
+    const width = wide * narrow / Math.sqrt(squash);
+    body.scale.set(width, size * squash * (1 - MELT_FLAT * this.sunk) * Math.max(0.001, shown), width);
     body.visible = shown > 0.03;
     // A doom is a candle over the head for all to see: it burns down with the doom's time, and what it was fed shows in its flame.
     const doom = u.dead ? undefined : statusOf(u, "doom");
@@ -2183,7 +2272,7 @@ export class ChampionView {
     if (this.animator) {
       // Clips move the weapon arm of an animated model.
     } else if (rig.swingAxis === "x") rig.arm.rotation.x = u.cast ? 0.75 : this.swing > 0 ? 0.9 * sw : 0;
-    else rig.arm.rotation.y = u.channel ? 1.57 : u.cast ? 1.5 : this.swing > 0 ? 1.3 - 2.5 * (1 - sw) : 0.35;
+    else rig.arm.rotation.y = u.channel && this.champion.id === "grakk" ? 1.57 : u.cast ? 1.5 : this.swing > 0 ? 1.3 - 2.5 * (1 - sw) : 0.35;
     // Holding a catch overhead: the weapon arm is up under it, and comes down when it is thrown.
     if (!this.animator && rig.swingAxis === "y" && (u.heave || this.holding)) {
       rig.arm.rotation.x = u.heave ? -1.3 : 0;
@@ -2198,11 +2287,18 @@ export class ChampionView {
     if (cast) {
       const a = abilityOf(u, cast.slot);
       // (A wind-up charged by a held key runs on past its time: the glow stays full.)
-      const k = cast.total > 0 ? Math.min(1, 1 - cast.time / cast.total) : 1;
+      const bloom = a?.kind === "groundAoe" && a.allies?.bloom;
+      const k = bloom && cast.charge ? Math.min(1, cast.charge.held / bloom.time)
+        : cast.total > 0 ? Math.min(1, 1 - cast.time / cast.total) : 1;
       this.charge.material.color.set(a?.color ?? this.champion.color);
-      this.charge.scale.setScalar(0.12 + 0.34 * k + Math.sin(time * 40) * 0.02);
+      const stitch = a?.kind === "groundAoe" && a.embroidery && !this.reducedMotion
+        ? 0.12 * Math.max(0, Math.cos(TAU * k * a.embroidery.count)) ** 6 : 0;
+      this.charge.scale.setScalar(0.12 + 0.34 * k + Math.sin(time * 40) * 0.02 + stitch * Math.min(1, 8 * k));
       this.charge.getWorldPosition(this.tmp);
-      if (Math.random() < dt * 60) {
+      if (a?.id === "hush.moonpollen" && !this.reducedMotion) {
+        if (Math.random() < dt * 45) particles.emit(this.tmp.x, this.tmp.y, this.tmp.z, { n: 2, spd: 0.54, vy: -0.35, grav: 1.5,
+          col: rgb("#fff4ae"), col2: rgb("#8fffea"), life: 0.35, size: 0.16, size1: 0.03, jit: 0.26 });
+      } else if (Math.random() < dt * 60) {
         // Sparks streaming into the focus point.
         const ang = Math.random() * TAU;
         const r = 0.9;

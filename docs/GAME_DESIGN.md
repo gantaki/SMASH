@@ -73,6 +73,10 @@ and surfaces ([`ARENAS.md`](ARENAS.md)), fog of war and the **slam**: a strong s
 | Match | **First to 3 round wins** (best of 5; `rules.roundsToWin`). |
 | Match end | The **match score** ("Match score"), then rematch or menu. |
 
+- **Champion selection** keeps the chosen champion in the demo fight. One to three diamonds indicate
+  how demanding the kit is to play. Combos shows a weakness, a pair of moves and an interaction with
+  the companion command. Pick either icon to read that skill. The suggestions describe opportunities
+  an opponent can answer. Players can switch champions while comparing combos.
 - **Random** is the last tile of every champion picker (the menu's, the rematch's): the champion is drawn when the match
   starts, one nobody else in it picked while there are enough, and until then nobody knows which, the player included.
   The room, the quick match's splash and the picker's tile show a question mark in the title font (the portrait's
@@ -92,8 +96,7 @@ and surfaces ([`ARENAS.md`](ARENAS.md)), fog of war and the **slam**: a strong s
 
 ### Match score
 
-A short summary on the end screen, to name the MVP and to compare who played well; not a statistics sheet. One row a
-champion, the viewer's team first:
+The end screen opens on **Overview** with one row per champion and the viewer's team first.
 
 - **K/D.** A kill goes to the last enemy champion that hurt the one who died.
 - **Damage**: dealt to enemy champions, including what a shield took.
@@ -107,7 +110,33 @@ champion, the viewer's team first:
 
 The screen opens on the whole match. The chips under it (**Match**, then one a round, coloured won, lost or replayed)
 switch the table to that round alone; its MVP is the best score on the team that won the round. A blow during a round's
-closing delay still counts for that round.
+closing delay still counts for that round. The selected view stays open when switching rounds.
+Two more views explain what happened without adding points or changing the MVP.
+
+- **Combat** counts enemy champions slammed into hard surfaces, enemy wind-ups and channels interrupted by direct
+  control, successful counters and enemy companions defeated. A bump against wood is excluded from slams.
+  Interruptions exclude voluntary cancels and deaths. Only a triggered counter earns credit.
+- **Resources** shows the time each champion held the center with no enemy present, shards taken, and energy
+  spent separately on R, EX and X. Two allies standing together both count the time, even at full energy.
+  A free redirect or a refunded cast adds nothing. These totals are available after the match only.
+
+Selecting a champion in any view opens **Player details** for the selected match or round. These figures
+do not change the score. An unused button displays a dash. Match percentages use the totals across all rounds.
+
+- **LMB and RMB accuracy** count one attempt per released attack, including EX on the same button.
+  The first successful enemy champion contact counts once, even for piercing shots, fans, delayed control
+  or a whole volley. Hitting a companion or the orb alone earns no hit. Walls, healing casts and Spit Out
+  are excluded. An interrupted wind-up never entered the denominator.
+- **Counters and blocks** count a triggered counter, block or fake-out once per activation. A block
+  that catches three projectiles still has one success. The Combat table keeps its narrower counter count.
+- **Interrupts** are enemy casts stopped by the player. Own wind-ups cancelled with C and replaced
+  by a higher priority ability are separate counts.
+- **Allies saved** counts hits where a teammate survived thanks to an allied shield, guard or damage
+  transfer. Self-protection, enemy bubbles and healing before or after the hit earn no save.
+- **Ultimates** count casts, distinct enemy champions reached per cast, direct damage including absorption
+  but excluding overkill, and effective healing. Repeated hits, including bites from Run to Ground, still add damage.
+  Later attacks under a buff,
+  wall impacts and secondary burns do not add to the ultimate's direct totals.
 
 Weights in `packages/content/src/score.ts`; counted by `packages/sim/src/stats.ts` into the match state, so an online
 player gets the server's numbers with the snapshots.
@@ -181,7 +210,7 @@ A round is fought over three things, and they pull in opposite directions.
 |---|---|---|---|
 | **The dais** | The middle, all round long | **2 energy a second** (`rules.energy.center`) | Each champion of the team that stands on it **alone**, the whole rate each, not shared. With champions of both teams on it, nobody |
 | **The orb** | The middle, from 15 s; back 20 s after it is broken. 40 health in a duel, 50 in 2v2, 60 in 3v3 (`arena.orb`: more hands break it faster) | +20 health, +25 energy | Whoever lands the last hit |
-| **Shards** | Out by the rim, from 10 s; each back 20 s after it is taken | +10 health (green) or +10 energy (amber) (`rules.shards`) | Whoever walks over it: a green one only if they can use all of it, an amber one unless their bar is full |
+| **Shards** | Out by the rim, from 10 s; each back 20 s after it is taken | +10 health (green) or up to 10 energy (amber) (`rules.shards`) | Whoever walks over it: a green one only if they can use all of it, an amber one unless their bar is full |
 | **Essence** | Where a champion fell, while a team-mate of theirs still stands; lies there for the rest of the round | +20 health and the fallen's energy, rounded up to 25 (0, 25, 50, 75 or 100) (`rules.essence`) | A team-mate of the fallen who walks over it, while they can use any of it; never an enemy |
 
 - **Energy does not come with time.** Time gives energy only on the dais. Everywhere else it comes from hits, healing,
@@ -196,9 +225,9 @@ A round is fought over three things, and they pull in opposite directions.
   bar is lit.
 - **Shards are the rim's answer to the middle.** They lie against the back of a wall, on the side away from the middle,
   two of each kind, point-symmetric (where on each arena: [`ARENAS.md`](ARENAS.md)). To get one from the dais a champion
-  has to go round the wall, out of the middle's sight. A champion on the ground takes one by walking over it **only if
-  it can use the whole of it**: one missing less than 10 health (or 10 energy) leaves it lying. So the side that is
-  ahead cannot walk a health shard away from the side that needs it, and none of a shard is wasted.
+  has to go round the wall, out of the middle's sight. A grounded champion must be missing at least 10 health to take
+  a green shard. An amber shard fills up to 10 energy whenever the bar has room. At 99 energy it gives 1,
+  the rest is lost and the shard starts its usual 20 s respawn.
 - **How a shard looks**: a small ball of light hovering over its spot, green for health, amber for energy, with a ring
   on the floor where it is taken. While it is away only the ring stays, so the spots are learned once.
 - **The essence of the fallen** (Battlerite's death orb): a champion who falls while a team-mate still stands leaves
@@ -247,9 +276,10 @@ Open:
 | E | **Control**: holds, moves or shuts down the enemy ([ADR 0021](adr/0021-e-is-control.md)) |
 | R / middle mouse | Puts the kit's own thing on the field at the cursor ("R"); 25 energy |
 | X | Ultimate (100 energy) |
+| F | Cast the champion’s EX directly (25 energy). Hold for charged abilities |
 | Shift + a button | That button's **EX version**, where it has one (25 energy; "EX abilities") |
 | C | Cancel your own wind-up or channel; drops a bristle stance |
-| Tab (held) | The whole kit over the slots; with Shift, the EX versions. Beside each champion's frame, the match score so far: score, damage, protection, control (the numbers of the end-of-match table). Resting the pointer on a slot shows that button's card |
+| Tab (held) | The whole kit over the slots; with Shift, the EX versions. The frames show HP / heal cap and the match score so far: score, damage, protection, control (the numbers of the end-of-match table). Resting the pointer on a slot shows that button's card |
 | Mouse wheel | Brings the camera in toward your champion, in a fight too; never further out than the gameplay camera while you stand, so the wide view is the same for everyone. Outside the fight a deep close-up hides the bars and the reach on the floor; in a fight they stay |
 | While down | The camera is yours (free look): WASD or a left-button drag moves it round the arena, and the wheel also takes it out past the gameplay camera, to watch the rest of the round. It is your champion's camera again when the champion is up |
 | Esc / P | Pause (local) / menu |
@@ -258,19 +288,16 @@ Open:
 | Enter | Chat to your team; Shift+Enter to everyone; Tab switches the channel, Esc closes. With no team-mate both open the chat to everyone |
 | 1–8 | Training range commands |
 
-**There is no input buffer** ([ADR 0023](adr/0023-no-input-buffer.md)). A press that meets a cooldown, a short energy
-bar, a status that forbids the button (stun, silence, disarm, ground) or an empty drum is dropped at once, and the player
-is told, as in Battlerite: a muted "nope" and the button's icon beside the champion's health bar, with the seconds left
-on its cooldown or `energy` / `reload` (a status says nothing more: its tag over the bar already does).
+**Cast priority and queue** ([ADR 0066](adr/0066-cast-priority-and-input-queue.md)). A new press may replace a
+lower tier during its wind-up. From lowest to highest the tiers are **LMB → RMB → E or X → Q or Space**.
+X protects its first **0.25 s**. An active ultimate channel or volley also protects its first 0.25 s after release.
+Leaving one ends its remaining effects and keeps the cost paid. A switch before release spends nothing on the
+old cast. EX follows its slot. C remains a separate manual cancel. R works independently when possible.
 
-Two waits are left:
-- A press that meets the last **0.1 s** of a cooldown (`rules.pressGrace`, Battlerite's `QueueMinCooldown`) is kept and
-  fires the moment the button is ready. It absorbs the few ticks an online prediction and the server can disagree by,
-  and a press made a frame early.
-- A press made during the champion's own action (its wind-up, volley, recovery, the moment after a cast, a channel, a
-  dash or a leap, or while a shove carries it) fires when that action is over, or is refused then, and wins over a held
-  LMB. A kept press is for the ability its button had when it was made: if the button has become something else
-  meanwhile (a full mouth's Spit Out in place of the basic attack), the press is dropped.
+A tap in the last **0.25 s** of a wind-up or cooldown can queue the next action. A blue key marks it.
+A valid tap just before release survives the normal recovery. A queued press and held LMB never interrupt.
+A new cast request replaces the queued one. A changed button drops its old request. A long cooldown, missing
+energy, a prohibiting status or an empty drum still refuse a press immediately, with the existing feedback.
 
 **The moment after a cast** (`rules.afterCast`, Battlerite's `PostCastTime` and global cooldown;
 [ADR 0038](adr/0038-battlerite-cast-rhythm.md)): when an ability fires, the champion starts no other for **0.2 s**;
@@ -293,7 +320,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 | A knockback leaves at 2.5× its average speed and eases to a stop | The same curve (`rules.shove.launch`): four fifths of the distance in the first half of its time, so a slam lands sooner. A pull and a carry keep one pace |
 | A kill slows the game | The same ("Death slow motion") |
 | `PostCastTime` and a 0.2 s global cooldown | The same ("The moment after a cast", above) |
-| A press is queued within 0.25 s of the end of a cast, 0.1 s of a cooldown | 0.1 s of grace on a cooldown; the champion's own action is waited out whatever its length, so a second button pressed during a long wind-up is not lost ([ADR 0023](adr/0023-no-input-buffer.md)) |
+| A press is queued within 0.25 s of the end of a cast, 0.1 s of a cooldown | 0.25 s for both, with priority for a fresh higher-tier press ([ADR 0066](adr/0066-cast-priority-and-input-queue.md)) |
 | Sudden death at 1:30–2:00, orb at 20 s | Sudden death at 0:30 (rounds are short here), orb at 15 s |
 | Seven abilities and two EX versions | Seven buttons and one EX: fewer buttons, more between them |
 
@@ -386,7 +413,8 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 - **Every gameplay event has a sound**, panned and attenuated by position; round-flow cues duck the rest of the mix.
 - **Health and energy are read on the champion**, not at the bottom of the screen (as in Battlerite). Over every
   champion: its name or status tag, its health in blocks, the cast bar; over the viewer's team also the energy in four
-  plates. The dock is only the buttons.
+  plates. In team fights a small ivory pointer stays under the viewer's bar, even during control.
+  The viewer's bar draws in front of overlapping bars. The dock is only the buttons.
 - **The teams' frames**: the viewer's team down the left edge, the enemies down the right; a portrait, the name, the
   health in blocks, and for an ally the energy and a gold ring when its ultimate is ready. An enemy's frame shows its
   health even in the fog: it says how the round stands, not where anyone is. The scoreboard at the top is the round wins
@@ -442,12 +470,15 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   slot that cannot be paid for, draws R's slot round and the ultimate's bigger and framed.
 
 - **The heal cap is drawn**: on every champion's health bar the stretch from the health up to the cap is the health's
-  colour, faint; past it the bar is plain empty, lost for the round.
+  colour, faint. The HUD stripes this stretch and shows both numbers on Tab. Past the cap the bar is empty.
+- **Hard control** also appears on the local portrait with its time remaining. The overhead tag keeps its usual priority.
+- **R** gets a gold cue for a new command when the champion has enough unreserved energy and the command is available.
+  A free repeat has its own ring and hides the cost plate.
 
 ### EX abilities
 
 As in Battlerite, a button can have an **EX version**: an enhanced or changed version of the same ability, played with
-**Shift** held and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25;
+**Shift** held or directly with **F** and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25;
 [ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
 
 - **One EX per champion for now**, on any of the five cooldown buttons (LMB to E), never on R or the ultimate, which
@@ -459,7 +490,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 - **An EX that cannot be paid for does not start**, and the base version is not played in its place: the player asked
   for the other one. A button without an EX plays as ever with Shift held. A held LMB repeats the base version.
 - **Energy a wind-up is about to take (an EX's, the ultimate's) is spoken for**: a command of R cannot spend it meanwhile.
-- **In the interface** a slot with an EX carries an EX mark, dim until it can be paid for; with Shift held the slot, in a
+- **In the interface** a gold EX mark signals availability in combat. With Shift held the slot, in a
   fight or in the menu, shows the EX version. An EX has no icon of its own: its button's icon lit up.
 - **In data** an EX is a whole ability under its base one (`ability.ex`, built with `withEx`), with its own id, name and
   description and whatever it changes. Recipe: [`ADDING_CONTENT.md`](ADDING_CONTENT.md).
@@ -474,7 +505,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
 | Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back loses 90% of its damage and is answered with a Long Quill (14 damage, nailing to a wall within 2.5 m), at most once per 0.6 s |
 | Tala | Shift + LMB | **Fanfire** | The whole drum at once, 6° apart, as one blast: 8 damage, knockback 4.5 m point-blank down to 1.5 m at 8.5 m |
-| Phalena | Shift + LMB | **Swarm** | Five dusts at once, 8° apart; an ally they pass heals 6, once |
+| Phalena | Shift + LMB | **Swarm** | Five dusts at once, 8° apart. One hit per enemy, 9 damage or 20 when waking her own sleeper. An ally they pass heals 6 once |
 | Jana | Shift + Q | **Double Bluff** | The Fake Out's hit also leaves a cloud that blinds enemies within 3 m for 2 s |
 | Chanchu | Shift + Space | **Hitchhiker** | Belly Flop 1 m further; allies within 2 m ride along in his mouth and land beside him, and he and they get a 20 shield for 2 s |
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
@@ -654,7 +685,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
 | Tala | Lasso | a shot: `tied` 2 s by 8 m of wire; going further snaps it into `root` 0.75 s |
-| Phalena | Lullaby | a delayed area: `sleep` 2 s, broken by any damage |
+| Phalena | Lullaby | a delayed area with 2 s of `sleep`. Any damage breaks it. Her own Mothdust or Swarm can wake a champion for 20 damage |
 | Jana | Lure | a shot: `lure` 1.2 s, toward her Double |
 | Chanchu | Bog | a delayed area: `slow` and `ground`; a second in it on end sinks into `root` 0.8 s |
 | Tenebra | Jinx | a shot: `jinx`, ending in a `silence` if they press |

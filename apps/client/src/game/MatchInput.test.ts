@@ -1,3 +1,4 @@
+import { ABILITY_SLOTS, playableChampions } from "@smash/content";
 import { expect, it } from "vitest";
 import { emptyInput } from "@smash/sim";
 import { MatchInput } from "./MatchInput.ts";
@@ -60,4 +61,33 @@ it("drops the presses made during a pause for a lost connection, and keeps walki
   expect(after).toMatchObject({ press: [], ex: [], cancel: false, move: { x: 1, z: 0 } });
   // What is still held stays held (a charge, the primary's hold).
   expect(after.held).toEqual(expect.arrayContaining(["q", "e", "secondary"]));
+});
+
+it("F presses the champion's EX once, holds a charge, and respects pause and release", () => {
+  for (const c of playableChampions) {
+    const slots = ABILITY_SLOTS.filter(slot => c.abilities[slot]?.ex);
+    expect(slots, c.id).toHaveLength(1);
+    const input = new MatchInput(c.id);
+    input.keyDown("KeyF", false);
+    expect(input.read(aim)).toMatchObject({ press: slots, ex: slots, held: slots, holdPrimary: false });
+    input.keyDown("KeyF", true);
+    expect(input.read(aim)).toMatchObject({ press: [], ex: [], held: slots });
+    input.keyUp("KeyF");
+    expect(input.read(aim)).toEqual({ ...emptyInput(), aim });
+    input.setMenuOpen(true);
+    input.keyDown("KeyF", false);
+    input.setMenuOpen(false);
+    expect(input.read(aim)).toEqual({ ...emptyInput(), aim });
+  }
+});
+
+it("releasing F does not drop Krom's charge if Space is also held", () => {
+  const input = new MatchInput("cairn");
+  input.keyDown("KeyF", false);
+  input.keyDown("Space", false);
+  expect(input.read(aim).held).toEqual(["mobility"]);
+  input.keyUp("KeyF");
+  expect(input.read(aim).held).toEqual(["mobility"]);
+  input.clear();
+  expect(input.read(aim).held).toEqual([]);
 });

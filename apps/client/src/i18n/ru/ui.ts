@@ -3,6 +3,74 @@
 // Names stay English: champions, abilities, companions and status tags.
 
 export const RU_UI: Readonly<Record<string, string>> = {
+  // Champion selection
+  "She stands still for a full second to cast Masquerade.": "Во время подготовки Masquerade целую секунду стоит на месте.",
+  "Root the enemy in the circle, then drive them into a wall.": "Обездвижь врага в круге и отбрось его в стену.",
+  "Hit the enemy carrying the Spirit to keep it there longer.": "Попадай по врагу, на котором сидит дух, чтобы продлить действие духа.",
+  "Combos": "Связки",
+  "Skills": "Умения",
+  "Difficulty": "Сложность",
+  "Weakness": "Слабое место",
+  "Difficulty {{level}} of 3": "Сложность {{level}} из 3",
+  "View {{skill}} ({{key}})": "Посмотреть {{skill}} ({{key}})",
+  "Little health once Blink is spent.": "Мало здоровья. Без Blink трудно уйти от погони.",
+  "Fire through the wall to make the burn stronger.": "Пусти шар сквозь стену огня, чтобы усилить горение.",
+  "Fire through the Wisp to split the ball in three.": "Пусти шар сквозь огонька, чтобы получить три огненных шара.",
+  "His shield leaves his back exposed.": "Щит не защищает спину.",
+  "Slow with the axe, then stun with the shield up close.": "Замедли топором и оглуши щитом вблизи.",
+  "Plant the Standard and aim the leap at it for extra reach.": "Поставь знамя и прыгни к нему с большей дистанции.",
+  "A missed charge leaves him far from his target.": "Промахнувшись рывком, оказывается далеко от цели.",
+  "Raise a wall behind the enemy and ram them into it.": "Подними стену за врагом и впечатай его в неё рывком.",
+  "Once the Boulder stops, hit it to send it rolling again.": "Дождись остановки валуна и ударь по нему, чтобы он покатился дальше.",
+  "Low health makes it risky to trade hits.": "Мало здоровья. Размен ударами опасен.",
+  "Land the shards first. Each stack makes the wave push farther.": "Попади осколками. Каждый заряд усилит толчок волны.",
+  "Send shards into the Moon’s pull to keep them in orbit.": "Пусти осколки в поле Луны, чтобы они кружили вокруг неё.",
+  "A direct hit breaks his cover in the steam.": "Прямое попадание снимает невидимость.",
+  "Hide in the steam and open with a stronger pinch.": "Скройся в пару и атакуй клешнёй из засады.",
+  "Grab the jar up close and throw it to stun a foe.": "Подойди к банке и брось её во врага, чтобы оглушить.",
+  "His fan loses damage as the target moves away.": "Чем дальше цель, тем меньше игл попадёт в неё.",
+  "Stick quills in a foe, then pin them against a nearby wall.": "Оставь иглы во враге и прибей его к стене длинной иглой.",
+  "Roll into the curled Hoglet to launch it forward.": "Врежься в свернувшегося ежонка, чтобы запустить его вперёд.",
+  "An empty drum leaves her without a quick shot.": "С пустым барабаном не может быстро выстрелить.",
+  "Catch a foe with the lasso. Jump back to pull the wire tight.": "Накинь лассо и отскочи назад, чтобы натянуть трос.",
+  "Fire through the mine to detonate it at range.": "Прострели мину, чтобы взорвать её на расстоянии.",
+  "Any damage wakes a sleeping enemy.": "Любой урон разбудит усыплённого врага.",
+  "Put a foe to sleep, then cover them in blinding pollen.": "Усыпи врага и накрой его ослепляющей пыльцой.",
+  "Shoot through the Lantern Moth to boost its healing.": "Стреляй сквозь мотылька, чтобы усилить его лечение.",
+  "Her copy stands still and can be caught in area attacks.": "Двойник стоит на месте и уязвим для атак по площади.",
+  "Lure a foe toward you, then push them back toward a wall.": "Примани врага, затем отбрось его к стене тяжёлым пером.",
+  "Split to either side and fire from both positions.": "Разделись с двойником и атакуй с двух сторон.",
+  "With his mouth full he has to spit before shooting again.": "С полным ртом не может стрелять, пока не выплюнет добычу.",
+  "Slow a foe in the bog and pull them in with the tongue.": "Замедли врага в болоте и притяни языком.",
+  "Catch the Tadpole with the tongue to prepare a bubble shot.": "Схвати головастика языком, чтобы затем выплюнуть его во врага.",
+  "The candle takes time to burst. A cleanse can spoil it.": "Свеча взрывается с задержкой. Враг может снять проклятие.",
+  "Light a candle and feed it with wax for a bigger burst.": "Зажги свечу и усиливай взрыв попаданиями воска.",
+  "Hit a foe inside the closed ring to curse everyone in it.": "Попади свечой по врагу в замкнутом круге, чтобы проклясть всех внутри.",
+  "His second leap deals no damage and gives no heavy strike.": "Второй прыжок не наносит урона и не усиливает удар.",
+  "Land beside a foe and follow with the heavy Fang.": "Приземлись рядом с врагом и нанеси усиленный удар.",
+  "Plant the stake and grapple to its top for a perch.": "Поставь кол и зацепись за него нитью, чтобы взобраться наверх.",
+  "Her fold catches shots but leaves her open to melee hits.": "Складка ловит снаряды, но пропускает удары вблизи.",
+  "Turn a foe into a frog and drive them into a wall with the wave.": "Преврати врага в лягушку и прижми волной к стене.",
+  "Open the gates. Shots caught in the fold fly out by the Crane.": "Открой врата. Пойманные складкой снаряды вылетят у журавля.",
+  "An ally in the way takes the note meant for an enemy.": "Нота попадёт в союзника, если он стоит на линии огня.",
+  "Slow enemy cooldowns, then add time with a note.": "Замедли перезарядку врага и продли её нотой.",
+  "Shoot through the Fork to push enemies away from it.": "Пусти ноту сквозь камертон и отбрось врагов от него.",
+  "If the harpoon misses, his gaff has very little reach.": "После промаха гарпуном до врага трудно достать багром.",
+  "Stop escapes with the rope, then pull the foe in.": "Лиши врага рывков верёвкой и притяни гарпуном.",
+  "Harpoon the planted Anchor and aim the swing at a foe.": "Зацепи лежащий якорь гарпуном и направь удар во врага.",
+  "Switching targets breaks her hit streak.": "При смене цели теряет серию попаданий.",
+  "Mark prey with repeated hits. Use the speed boost nearby to extend it.": "Пометь цель серией попаданий. Рядом с ней ускорение длится дольше.",
+  "Focus on the Hound’s target. Bites count toward the mark.": "Стреляй в цель гончей. Укусы тоже идут в зачёт метки.",
+  "A target can step off the heavy disc’s marked return path.": "Враг видит путь тяжёлого диска и может уйти до его возврата.",
+  "Magnetise a foe in the field to draw the heavy disc back to them.": "Заманивай врага в поле. На обратном пути диск потянется к нему.",
+  "Set the Core to one side so returning discs cross the fight.": "Поставь ядро сбоку, чтобы диски на обратном пути задели врага.",
+  "A charged heal costs health if her disc cannot pay.": "Усиленное лечение тратит её здоровье, если диску не хватает сил.",
+  "Land among enemies and sweep through them to heal twice.": "Прыгни в группу врагов и ударь по дуге, чтобы дважды вылечиться.",
+  "Stay near the disc as you charge the heal. It pays first.": "Заряди лечение рядом с диском. Сначала тратится его здоровье.",
+  "Without planted needles her recall has nothing to pull.": "Без оставленных игл ей нечего притягивать.",
+  "Plant a needle behind the foe and pull it back through them.": "Оставь иглу за врагом и протяни её обратно сквозь него.",
+  "Fire through the Shuttle to split one needle into two.": "Выстрели сквозь челнок, чтобы получить две иглы вместо одной.",
+
   // App.tsx
   Arena: "Арена",
   "Training range": "Полигон",
@@ -16,15 +84,11 @@ export const RU_UI: Readonly<Record<string, string>> = {
 
   // game/Game.ts
   "Round {{n}}": "Раунд {{n}}",
-  "Training: 1–6 are the range commands; 6 switches between the mechanics lab and the arena":
-    "Полигон: 1–6 — команды полигона; 6 переключает между лабораторией механик и ареной",
 
   // game/Hud.ts
   bot: "бот",
-  "{{ex}} + key EX · Tab kit and score · C cancel wind-up · Esc or P menu · M sound · Enter chat":
-    "{{ex}} + клавиша — EX · Tab — способности и счёт · C — отмена подготовки · Esc или P — меню · M — звук · Enter — чат",
-  "{{ex}} + key EX · Tab kit and score · C cancel wind-up · Esc or P pause · M sound · Enter chat":
-    "{{ex}} + клавиша — EX · Tab — способности и счёт · C — отмена подготовки · Esc или P — пауза · M — звук · Enter — чат",
+  "C cancel wind-up": "C — отменить подготовку",
+  "HP / heal cap": "Здоровье / предел лечения",
   "You are down: WASD or a drag looks round the arena, the wheel zooms": "Вы выбыли: WASD или перетаскивание — обзор арены, колесо — масштаб",
   "{{ex}}: EX versions": "{{ex}} — EX-версии",
   "{{ms}} ms": "{{ms}} мс",
@@ -142,6 +206,20 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Waiting for the opponent to confirm…": "Ждём подтверждения соперника…",
   "Score of the match or of one round": "Счёт матча или одного раунда",
   Match: "Матч",
+  "Player details": "Статистика игрока",
+  "LMB accuracy": "Точность ЛКМ",
+  "RMB accuracy": "Точность ПКМ",
+  "Counters and blocks": "Контратаки и блоки",
+  "Cast switches": "Смены умения",
+  "Cancelled with C": "Отмены через C",
+  "Allies saved": "Спасения союзников",
+  "Ultimate casts": "Применения ульты",
+  "Enemies hit": "Враги под ударом",
+  "Healing done": "Лечение",
+  "One hit per cast against enemy champions. Each counter or block counts once. A dash means no attempts.":
+    "Одно применение даёт максимум одно попадание по вражеским героям. Блок и контратаку тоже считаем один раз. Прочерк означает, что попыток не было.",
+  "A save prevents a lethal hit on an ally. Ultimate targets count once per cast. Damage and healing are direct effects only.":
+    "Спасение засчитывается, если союзник пережил смертельный удар благодаря защите. Каждого врага считаем один раз за ульту. Учитываем её прямой урон и лечение.",
   "R{{n}} won": "Р{{n}} победа",
   "R{{n}} lost": "Р{{n}} поражение",
   "R{{n}} draw": "Р{{n}} ничья",
@@ -150,6 +228,27 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "{{n}} a second of control": "{{n}} за секунду контроля",
   "{{n}} a kill": "{{n}} за убийство",
   Player: "Игрок",
+  "Overview": "Итоги",
+  "Resources": "Ресурсы",
+  "Statistics": "Статистика",
+  "Slams": "Удары о стены",
+  "Enemy champions slammed into hard surfaces": "Сколько раз вы вбили врага в стену или другое твёрдое препятствие",
+  "Interrupts": "Прерывания",
+  "Enemy wind-ups and channels stopped by your control": "Сколько раз ваш контроль прервал подготовку или поддержание вражеского умения",
+  "Counters": "Контратаки",
+  "Attacks that triggered your counter": "Атаки, на которых сработала ваша контратака",
+  "Companions": "Компаньоны",
+  "Enemy companions you defeated": "Сколько вражеских компаньонов вы победили",
+  "Center": "Центр",
+  "Time on the center with no enemies on it, even at full energy": "Время в центре без противников, включая время с полной энергией",
+  "Shards": "Осколки",
+  "Health and energy shards collected": "Собранные осколки здоровья и энергии",
+  "R spent": "Расход R",
+  "Energy spent on companion commands": "Энергия, потраченная на команды компаньону",
+  "EX spent": "Расход EX",
+  "Energy spent on EX abilities": "Энергия, потраченная на EX",
+  "X spent": "Расход X",
+  "Energy spent on ultimates": "Энергия, потраченная на ультимейты",
   "Kills / deaths": "Убийства / смерти",
   "K/D": "У/С",
   "Damage dealt to enemy champions": "Урон по вражеским чемпионам",
@@ -174,14 +273,15 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "basic attack (can be held) and the signature skill": "базовая атака (можно зажать) и фирменный приём",
   "mobility and defence": "мобильность и защита",
   "control: holds, moves or shuts down the enemy": "контроль: держит, двигает или выключает врага",
-  "put your champion's own thing on the field at the cursor (a companion, a spirit, a totem): {{cost}} energy, a quarter of the bar":
-    "выставить на поле у курсора то, что есть только у вашего чемпиона (компаньон, дух, тотем): {{cost}} энергии, четверть шкалы",
+  "summon a companion, spirit or totem at the cursor for {{cost}} energy":
+    "призвать у курсора компаньона, духа или тотем за {{cost}} энергии",
   "ultimate: the whole bar, {{max}} energy": "ультимейт: вся шкала, {{max}} энергии",
-  "held with a button that has an EX mark: its EX version, for {{cost}} energy":
-    "вместе с кнопкой со значком EX: её EX-версия за {{cost}} энергии",
+  "cast the EX directly, for {{cost}} energy": "применить EX за {{cost}} энергии",
+  "hold with a marked ability to cast its EX for {{cost}} energy":
+    "зажать вместе с отмеченным умением для EX за {{cost}} энергии",
   "cancel a wind-up; the cooldown is not spent": "отменить подготовку; перезарядка не тратится",
-  "held: what every button does (with Shift: the EX versions); or rest the pointer on a button":
-    "удерживать: что делает каждая кнопка (с Shift — EX-версии); или наведите курсор на кнопку",
+  "hold for abilities, score and heal caps. Add Shift for EX versions":
+    "удерживать для просмотра умений, счёта и предела лечения. С Shift — EX-версии",
   pause: "пауза",
   "chat to your team; Shift+Enter: to everyone, Tab switches the channel (a duel has only the chat to everyone)":
     "чат команды; Shift+Enter — чат для всех, Tab меняет канал (в дуэли есть только чат для всех)",
@@ -424,8 +524,10 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Tip: every attack shows its wind-up on the ground. Step out of it.": "Совет: подготовка каждой атаки видна на земле. Выйдите из неё.",
   "Tip: hold the stone dais alone and each of you on it charges {{{rate}} energy} a second.":
     "Совет: удерживайте каменный помост без врагов — каждый из вас на нём получает {{{rate}} энергии} в секунду.",
-  "Tip: hold Shift with a button that has an EX mark to play its EX version for {{{cost}} energy}.":
-    "Совет: зажмите Shift с кнопкой со значком EX, чтобы применить EX-версию за {{{cost}} энергии}.",
+  "Tip: press F or hold Shift with the marked ability to cast its EX for {{{cost}} energy}.":
+    "Совет: нажмите F или Shift вместе с отмеченным умением, чтобы применить EX за {{{cost}} энергии}.",
+  "Tip: press up to {{{time}} s} early. A blue key means the ability is queued.": "Совет: нажмите на {{{time}} с} раньше. Голубая клавиша означает, что умение в очереди.",
+  "Tip: Q or Space can interrupt your own attack wind-up. An ultimate locks them out for {{{time}} s}.": "Совет: Q или пробел прервут вашу атаку. Ульту можно прервать только спустя {{{time}} с}.",
   "Tip: press C to cancel a wind-up. Its cooldown is not spent.": "Совет: нажмите C, чтобы отменить подготовку. Перезарядка не тратится.",
   "Tip: behind a concrete wall the enemy loses sight of you.": "Совет: за бетонной стеной враг вас не видит.",
   "Tip: wood breaks, stone does not. Crates can be pushed and thrown at the enemy.": "Совет: дерево ломается, камень — нет. Ящики можно толкать и бросать во врага.",
@@ -435,8 +537,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Tip: the first to win {{{rounds}} rounds} takes the match.": "Совет: матч берёт тот, кто первым выиграет {{{rounds}} раунда}.",
   "Tip: a round starts with no energy. Land hits or hold the dais to earn your first R.":
     "Совет: раунд начинается без энергии. Попадайте или держите помост, чтобы заработать первый R.",
-  "Tip: shards lie away from the middle: green for {{{health}} health}, gold for {{{energy}} energy}.":
-    "Совет: вдали от центра лежат осколки: зелёный даёт {{{health}} здоровья}, золотой — {{{energy}} энергии}.",
+  "Tip: green shards need room for {{{health}} health}. Gold shards give up to {{{energy}} energy}.":
+    "Совет: зелёный осколок можно взять, когда не хватает хотя бы {{{health}} здоровья}. Золотой даёт до {{{energy}} энергии}.",
   "Tip: a heal brings health back only to {{{margin}} health} above the lowest it has been this round.":
     "Совет: лечение возвращает здоровье не выше чем на {{{margin}} здоровья} над минимумом за раунд.",
   "Tip: from {{{at}} s} sudden death shrinks the safe zone. Outside it you take damage.":

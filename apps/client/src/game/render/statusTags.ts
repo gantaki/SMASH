@@ -49,12 +49,14 @@ function actionClock(u: ChampionUnit, id: StatusId): Clock | null {
 const share = (c: Clock): number => (c.total > 0 ? Math.max(0, Math.min(1, c.time / c.total)) : 1);
 
 /** The tag over a living unit right now, or null when its name stays. */
-export function unitTag(u: Unit): Tag | null {
+export function unitTag(u: Unit, controlOnly = false): Tag | null {
   let best: Tag | null = null;
   let bestTime = 0;
   for (const id of STATUS_IDS) {
     const def = STATUSES[id];
     if (def.rank === 0) continue;
+    // The player's fixed portrait calls out hard control even when a shorter buff wins overhead.
+    if (controlOnly && (def.category !== "control" || def.rank < 3)) continue;
     const s = statusOf(u, id);
     const action = u.kind === "champion" ? actionClock(u, id) : null;
     if (!s && !action) continue;

@@ -10,8 +10,16 @@ import { spillCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import type { SolidId } from "./events.ts";
 import type { Contact, Solid } from "./solids.ts";
-import { championById, companionOf, unitById, type Forced, type Unit } from "./state.ts";
+import { championById, companionOf, creditOf, unitById, type Forced, type Unit } from "./state.ts";
 import { applyStatuses, barbStacks, removeStatus, statusTime } from "./status.ts";
+
+// All ways of hitting a hard surface share one window on the victim. The displacement
+// still ends at the surface. Do not consume quills, damage cover or emit another event.
+function acceptSlam(ctx: Ctx, target: Unit): boolean {
+  if (ctx.state.tick < (target.nextSlamTick ?? 0)) return false;
+  target.nextSlamTick = ctx.state.tick + Math.ceil(rules.slam.repeatDelay * rules.tickRate);
+  return true;
+}
 
 /** A solid thing as an event names it. */
 export const solidId = (s: Solid): SolidId =>
@@ -39,6 +47,7 @@ export function shoveImpact(ctx: Ctx, t: Unit, c: Contact): void {
     ctx.events.push({ t: "bumper", id: c.solid.what === "obstacle" ? c.solid.obstacle.id : -1, unit: t.id, x, z });
     return;
   }
+  if (impact === "slam" && !acceptSlam(ctx, t)) return;
   // The thrower's quills stuck in the body are driven in, by wood as by stone: a harder blow, a longer stun.
   const barbs = barbsDriven(ctx, t, f.source);
   strike(ctx, c, f, source);
@@ -52,7 +61,7 @@ export function shoveImpact(ctx: Ctx, t: Unit, c: Contact): void {
     hurt(ctx, t, rules.bump.damage + barbs.damage, source, { dot: true, blow: true });
     return;
   }
-  ctx.events.push({ t: "slam", unit: t.id, into: solidId(c.solid), x, z, stacks: barbs.stacks });
+  ctx.events.push({ t: "slam", unit: t.id, by: f.source, into: solidId(c.solid), x, z, stacks: barbs.stacks });
   stun(ctx, t, (f.slamStun + barbs.stun) * ctx.state.tuning.slamStun, source);
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
@@ -70,8 +79,8 @@ export function shoveImpact(ctx: Ctx, t: Unit, c: Contact): void {
  */
 export function setDownImpact(ctx: Ctx, t: Unit, c: Contact, source: Unit | null): "slam" | "bump" | null {
   const impact = BODY_IMPACT[c.body];
-  if (impact === "bounce") return null;
-  ctx.events.push({ t: impact, unit: t.id, into: solidId(c.solid), x: t.x, z: t.z, stacks: 0 });
+  if (impact === "bounce" || (impact === "slam" && !acceptSlam(ctx, t))) return null;
+  ctx.events.push({ t: impact, unit: t.id, ...(impact === "slam" ? { by: creditOf(ctx.state, source ?? undefined)?.id ?? -1 } : {}), into: solidId(c.solid), x: t.x, z: t.z, stacks: 0 });
   if (impact === "slam") {
     stun(ctx, t, statusTime(t, "stun") + rules.slam.stun * ctx.state.tuning.slamStun, source);
     hurt(ctx, t, rules.slam.damage, source, { dot: true, blow: true });
@@ -89,6 +98,7 @@ export function setDownImpact(ctx: Ctx, t: Unit, c: Contact, source: Unit | null
  */
 export function pressStrike(ctx: Ctx, t: Unit, c: Contact): void {
   t.forced = null;
+  if (!acceptSlam(ctx, t)) return;
   ctx.events.push({ t: "slam", unit: t.id, into: solidId(c.solid), x: t.x - c.nx * t.radius, z: t.z - c.nz * t.radius, stacks: 0 });
   stun(ctx, t, rules.slam.stun * ctx.state.tuning.slamStun, null);
   hurt(ctx, t, rules.slam.damage + spikesOf(c), null, { dot: true, blow: true });

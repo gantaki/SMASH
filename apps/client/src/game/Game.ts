@@ -33,7 +33,6 @@ import { GameView } from "./render/GameView.ts";
 import { DEFAULT_FEEL, DeathSlowMo, type ViewFeel } from "./render/feel.ts";
 import { applyKitPatch, type KitPatch } from "./kitTuning.ts";
 import { LOADED_RESEND_S, MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, PEER_LOAD_WAIT_S, offlinePlayers } from "./matchLoading.ts";
-import { t } from "../i18n/t.ts";
 
 /** "bots": the player against bots, with bot team-mates in a 2v2 or a 3v3 (`teamSize`). */
 export type GameMode = "bots" | "training" | "demo" | "online";
@@ -140,7 +139,7 @@ export class Game {
   private readonly view: GameView;
   private readonly hud: Hud | null;
   private readonly clock: MatchClock;
-  private readonly controls = new MatchInput();
+  private readonly controls: MatchInput;
   /** Shift as the last keyboard or pointer event reported it (for the HUD: the slots that would play their EX version). */
   private exHeld = false;
   private readonly mouse = { x: innerWidth / 2, y: innerHeight / 2 };
@@ -209,6 +208,7 @@ export class Game {
     this.deathSlow.reset(this.state);
     const me = championOfSlot(this.state, this.viewerSlot);
     const enemy = champions(this.state).find((u) => u.team !== this.viewerTeam)!;
+    this.controls = new MatchInput(me.champion);
     this.hud = mode === "demo" ? null : new Hud(opts.hud, me, enemy, mode === "training", mode === "online", champions(this.state));
     if (this.hud) this.hud.onEnergyFull = () => opts.audio.play("energy_full");
     // The demo behind the menu is silent: no sounds, no voices.
@@ -290,7 +290,6 @@ export class Game {
     this.begun = true;
     const { mode } = this.opts;
     this.view.begin();
-    if (mode === "training") this.hud?.message(t("Training: 1–6 are the range commands; 6 switches between the mechanics lab and the arena"), 2.5);
     this.opts.onBegin?.();
     // The player looked away while it loaded: an offline match starts paused, as it would have on the blur.
     if (mode !== "online" && !document.hasFocus()) this.setPaused(true);
@@ -362,6 +361,7 @@ export class Game {
         if (k === "KeyN") return this.opts.audio.toggleMusic();
       }
       if (this.controls.menuOpen) return;
+      if (k === "KeyF" && (e.ctrlKey || e.metaKey || e.altKey)) return;
       if (k === "Space" || k.startsWith("Arrow")) e.preventDefault();
       // Tab held: the whole kit over the slots (Hud.showKit), not the browser's focus going round the page.
       if (k === "Tab") {

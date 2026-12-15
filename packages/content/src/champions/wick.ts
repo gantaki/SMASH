@@ -57,7 +57,7 @@ export const wick: Champion = {
       vfx: { code: "wick_drip" },
       cratePush: 1,
       color: WAX,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+      sfx: { fire: "wax_drop", hit: "wax_spat" },
     },
     secondary: withEx<ProjectileAbility>(
       {
@@ -83,7 +83,7 @@ export const wick: Champion = {
         // Shot at her Votives, it is stamped on everyone their circle holds.
         throughCompanion: { kind: "stamp" },
         color: FLAME,
-        sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_hit" },
+        sfx: { cast: "wick_light", fire: "hex_cast", hit: "wax_spat" },
       },
       {
         id: "wick.hexCandle.ex",
@@ -99,6 +99,7 @@ export const wick: Champion = {
     mobility: {
       kind: "melt",
       id: "wick.melt",
+      sfx: { fire: "melt" },
       name: "Melt",
       description: "Sinks into wax for {1.2 s}: [invulnerable], runs under the floor; slows and roots come off. Rising: {10 damage} and [root] {1 s} within {2.5 m}; her *Hex Candle* on them bursts.",
       icon: "melt",
@@ -137,7 +138,7 @@ export const wick: Champion = {
       punish: { damage: 0, status: [CANDLE], fillsDoom: FEED },
       punishShots: true,
       color: WAX,
-      sfx: { hit: "counter_trigger" },
+      sfx: { fire: "wax_seal", hit: "seal_stop" },
     },
     e: {
       kind: "projectile",
@@ -157,7 +158,7 @@ export const wick: Champion = {
       visual: { core: "#f4ffd0", glow: HEX, size: 0.2 },
       cratePush: 1,
       color: HEX,
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "hook_hit" },
+      sfx: { cast: "wick_light", fire: "jinx_chime", hit: "wax_spat" },
     },
     companion: {
       kind: "companionCommand",
@@ -168,7 +169,7 @@ export const wick: Champion = {
       cooldown: 12,
       energyCost: 25,
       color: WAX,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "votives" },
     },
     ultimate: {
       kind: "effigy",
@@ -191,7 +192,7 @@ export const wick: Champion = {
       // Wax, but it stands like a wall: a body thrown into it is slammed (the owner's call).
       cover: { body: "hard" },
       color: WAX,
-      sfx: { cast: "ult_cast", fire: "counter_trigger" },
+      sfx: { cast: "ult_cast", fire: "wax_rise" },
     },
   },
 };

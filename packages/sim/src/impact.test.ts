@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { BODY_IMPACT, OBSTACLES, quill, rules, tally, type ObstacleKind } from "@smash/content";
 import { TICK_DT, championOfTeam, createMatch, createRng, emptyInput, shoveOutcome, step, type ChampionUnit, type MatchState, type Obstacle, type SimEvent } from "./index.ts";
+import { pressStrike, setDownImpact, shoveImpact } from "./impact.ts";
 import { wallBehind } from "./bot.ts";
 import { applyOnHit, knock, shoveDistance, shoveProgress } from "./combat.ts";
 import type { Ctx } from "./context.ts";
@@ -46,6 +47,44 @@ function scene(champ = "grakk"): Scene {
   expect(state.phase).toBe("fight");
   return s;
 }
+
+describe("repeat wall slams", () => {
+  const wall = { nx: -1, nz: 0, depth: 0, solid: { what: "wall" }, body: "hard", spiked: false } as const;
+
+  it("ends another throw without a second slam, damage, stun, or spending the new quills", () => {
+    const { ctx, state, a, b } = scene("quill");
+    knock(ctx, b, 1, 0, 4, 0.25, a);
+    shoveImpact(ctx, b, wall);
+    expect(statusOf(b, "stun")?.time).toBeCloseTo(0.7);
+    addBarbs(ctx, b, 2, a);
+    pressStrike(ctx, b, wall);
+    expect(setDownImpact(ctx, b, wall, a)).toBeNull();
+    const ticks = Math.round(rules.slam.repeatDelay / TICK_DT);
+    state.tick += ticks - 1;
+    knock(ctx, b, 1, 0, 4, 0.25, a);
+    shoveImpact(ctx, b, wall);
+    expect(b.forced).toBeNull();
+    expect(b.hp).toBe(b.maxHp - rules.slam.damage);
+    expect(barbStacks(b, a.id)).toBe(2);
+    expect(statusOf(b, "stun")?.time).toBeCloseTo(0.7);
+    expect(ctx.events.filter(e => e.t === "slam")).toHaveLength(1);
+    state.tick++;
+    knock(ctx, b, 1, 0, 4, 0.25, a);
+    shoveImpact(ctx, b, wall);
+    expect(barbStacks(b, a.id)).toBe(0);
+    expect(ctx.events.filter(e => e.t === "slam")).toHaveLength(2);
+  });
+
+  it("shares the window across hard surfaces only and keeps each target independent", () => {
+    const { ctx, a, b } = scene();
+    pressStrike(ctx, b, wall);
+    expect(setDownImpact(ctx, a, wall, b)).toBe("slam");
+    pressStrike(ctx, a, wall);
+    expect(setDownImpact(ctx, b, wall, a)).toBeNull();
+    expect(setDownImpact(ctx, b, { ...wall, body: "soft" }, a)).toBe("bump");
+    expect(ctx.events.filter(e => e.t === "slam").map(e => e.unit)).toEqual([b.id, a.id]);
+  });
+});
 
 const place = (u: ChampionUnit, x: number, z: number) => {
   u.x = x;

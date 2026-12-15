@@ -71,7 +71,9 @@ export const rules: MatchRules = {
   cancelCast: { cooldown: 1 },
   // Every counter (docs/MECHANICS.md "Counters and stances"): one tenth of a second to raise, up 0.8 to 1.2 s, rooted.
   counter: { castTime: 0.1, minDuration: 0.8, maxDuration: 1.2 },
-  pressGrace: 0.1,
+  pressGrace: 0.25,
+  ultimateCommit: 0.25,
+  castPriority: { companion: 0, primary: 1, secondary: 2, e: 3, ultimate: 3, q: 4, mobility: 4 },
   // Battlerite's PostCastTime medians (ranged M1 0.1, melee M1 0.25, other buttons 0.2) and its 0.2 s global cooldown.
   afterCast: { basicRanged: 0.1, basicMelee: 0.25, other: 0.2 },
   movement: {
@@ -89,7 +91,7 @@ export const rules: MatchRules = {
   // Battlerite's death orb: the fallen's energy rounded up to 25s, and 24 health of its 12 + 12 true healing, here 20, as
   // the orb's: what the arena gives is never held back by the heal cap. 0.5 m round empty, 1.1 m with a full bar.
   essence: { step: 25, health: 20, radius: 0.5, radiusPerStep: 0.15 },
-  slam: { stun: 0.6, damage: 10 },
+  slam: { stun: 0.7, damage: 10, repeatDelay: 0.2 },
   bump: BUMP,
   // minShove: the top of `weak` in a description (rich.ts). Every shove a kit has today is 2.5 m or more but Rosmar's
   // Belly Slide (2 m), Cairn's Fault Line (2 m), Lune's Ebb (1 m); what is weak is those, a bumper's kick and the far
@@ -109,7 +111,7 @@ export const rules: MatchRules = {
     pullCasterDuration: 0.24,
     hookCrateStop: 0.4,
   },
-  companion: { respawn: 15, killEnergy: 20, arriveDistance: 0.5, pounceTouchPad: 0.4, bitePad: 0.35, engageSpeedFactor: 1.1, championPriority: 3 },
+  companion: { respawn: 15, killEnergy: 20, arriveDistance: 0.5, pounceTouchPad: 0.4, bitePad: 0.35, championPriority: 3 },
   // 19 m: the arena across from a spawn is out of sight until someone walks toward it, and a long shot from the
   // dark is seen coming (projectiles are never hidden) but not who made it.
   vision: { range: 19, revealTime: 1, raisedWallsBlock: true },

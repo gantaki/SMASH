@@ -334,6 +334,38 @@ describe("netcode reconciliation", () => {
     expect(guest.state.score).toEqual(host.state.score);
   });
 
+  it("carries a replacement and one queued tap across snapshots without replaying either edge", () => {
+    const host = new HostSession(CFG);
+    const guest = new GuestSession(CFG, 1);
+    for (let i = 0; i < rules.tickRate * rules.countdown; i++) {
+      host.pushInput(1, guest.stepLocal(emptyInput()));
+      const { snapshot } = host.stepTick(emptyInput());
+      if (snapshot) guest.applySnapshot(snapshot);
+    }
+    const starts: string[] = [];
+    const cancels: string[] = [];
+    let queued = false;
+    // The guest plays Grakk. Replace the first swing with Axe Throw, then queue a tap 0.15 s before release.
+    for (let t = 0; t < rules.tickRate * 2; t++) {
+      const input = emptyInput();
+      input.press = t === 0 || t === 33 ? ["primary"] : t === 3 ? ["secondary"] : [];
+      host.pushInput(1, guest.stepLocal(input));
+      const { snapshot } = host.stepTick(emptyInput());
+      if (!snapshot) continue;
+      const result = guest.applySnapshot(JSON.parse(JSON.stringify(snapshot)) as GameSnapshot)!;
+      for (const event of result.events) {
+        if (event.t === "castStart") starts.push(event.slot);
+        if (event.t === "castCancel") cancels.push(event.reason);
+      }
+      const authoritative = championOfSlot(host.state, 1);
+      queued ||= authoritative.buffer.length > 0;
+      expect(championOfSlot(guest.state, 1).buffer).toEqual(authoritative.buffer);
+    }
+    expect(queued).toBe(true);
+    expect(cancels).toEqual(["replaced"]);
+    expect(starts).toEqual(["primary", "secondary", "primary"]);
+  });
+
   it("preserves press and cancel edges when trimming a burst guest input queue", () => {
     const host = new HostSession(CFG);
     // Advance past countdown

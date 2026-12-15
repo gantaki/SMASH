@@ -34,23 +34,23 @@ export const borza: Champion = {
       id: "borza.bolt",
       vfx: { code: "borza_bolt" },
       name: "Bolt",
-      description: "After a {0.35 s} wind-up, a bolt ({10 m}): {14 damage}. Every third hit in a row on one enemy, each within {3 s} of the last, *Hound* bites too: [prey] for {3 s}.",
+      description: "After a {0.35 s} wind-up, a bolt ({10 m}): {12 damage}. Every third hit in a row on one enemy, each within {3 s} of the last, *Hound* bites too: [prey] for {3 s}.",
       icon: "crossbolt",
       cooldown: 0.5,
-      // A crossbow: slower to loose than a bow, and heavier; at 14 damage she stands to shoot (content.test.ts).
+      // Keep the planted shot. Landing the streak and timing the hound still amplify follow-ups.
       castTime: 0.35,
       castMoveMultiplier: 0,
       speed: 34,
       range: 10,
       radius: 0.36,
-      onHit: { damage: 14 },
+      onHit: { damage: 12 },
       // Every third in a row on the same enemy, each within 3 s of the one before, marks it (again): kept up, the run
       // keeps the mark on (her own bolts and the Hound's bites count; anybody else, or a longer gap, starts it again).
       streak: { hits: 3, within: 3, status: [PREY] },
       visual: { core: "#f2e4c4", glow: FOX, size: 0.14, shape: "bullet", length: 0.9 },
       cratePush: 3,
       color: FOX,
-      sfx: { cast: "hook_windup", fire: "wisp_shot", hit: "hook_hit" },
+      sfx: { cast: "hunt_draw", fire: "hunt_bolt", hit: "hunt_hit" },
     },
     secondary: withEx<ProjectileAbility>(
       {
@@ -81,7 +81,7 @@ export const borza: Champion = {
         visual: { core: "#fff0d2", glow: RUSSET, size: 0.2, shape: "bullet", length: 1.6 },
         cratePush: 8,
         color: RUSSET,
-        sfx: { cast: "fire_charge", fire: "hook_throw", hit: "heavy_hit" },
+        sfx: { cast: "hunt_tension", fire: "hunt_loose", hit: "hunt_hit" },
       },
       {
         id: "borza.windlass.ex",
@@ -96,6 +96,7 @@ export const borza: Champion = {
         speed: 52,
         radius: 0.4,
         charge: undefined,
+        sfx: { cast: "hunt_draw", fire: "hunt_barb", hit: "hunt_hit" },
         // Barbs in the wound: 12 more standing still over its 3 s, up to 24 for one who runs (8 + 12..24 in all).
         onHit: { damage: 8, status: [bleed(4)] },
         visual: { core: "#f4d8c8", glow: "#b0142c", size: 0.18, shape: "bullet", length: 1.4 },
@@ -118,7 +119,7 @@ export const borza: Champion = {
       // Whoever follows her steps into them.
       takeoffZone: { radius: 2.5, duration: 3, tickInterval: 0.5, onTick: { damage: 2, status: [{ id: "slow", duration: 0.6, amount: 0.35 }] }, color: "#8a7a5a" },
       color: FOX,
-      sfx: { fire: "leap" },
+      sfx: { fire: "hunt_bound" },
     },
     q: {
       kind: "buff",
@@ -136,7 +137,7 @@ export const borza: Champion = {
       // A quarry marked near: the chase is on, and runs longer.
       longerNear: { on: "prey", range: 10, duration: 2.5 },
       color: FOX,
-      sfx: { fire: "blink" },
+      sfx: { fire: "hunt_chase" },
     },
     e: {
       kind: "trap",
@@ -158,25 +159,25 @@ export const borza: Champion = {
       // the root lets go and it runs (6 + 3 rooted + up to 12 after: 21 at most).
       onHit: { damage: 6, status: [{ id: "root", duration: 1 }, bleed(3)] },
       color: "#b8a27a",
-      sfx: { fire: "aoe_mark", hit: "hook_hit" },
+      sfx: { fire: "hunt_set", hit: "hunt_snap" },
     },
     companion: {
       kind: "companionCommand",
       id: "borza.hound",
       name: "Hound",
-      description: "Runs to the point ({12 m}), pounces on the nearest enemy: {6 damage}, {1 damage} more a metre run, up to {16 damage}, and [fear] {0.8 s}. R again within {5 s}: a new point.",
+      description: "Pounces up to {12 m} for {4 damage} plus {1 damage} per metre run (up to {14 damage}) and [fear] for {0.8 s}. Bites for {4 damage} each second. R again within {5 s} redirects it.",
       icon: "paw",
       cooldown: 11,
       energyCost: 25,
       color: RUSSET,
-      sfx: { fire: "companion_command" },
+      sfx: { fire: "hunt_whistle" },
     },
     ultimate: {
       kind: "groundAoe",
       id: "borza.runToGround",
       vfx: { code: "borza_pack" },
       name: "Run to Ground",
-      description: "After a {0.4 s} wind-up, a circle up to {9 m} away goes off in {0.6 s}. Enemies within {4 m}: [fear] {1.5 s}, [prey] and [maul] for {3 s}. A hound bites for {5 damage} every {0.5 s}.",
+      description: "Mark a point ({9 m}) in {0.4 s}. After {0.6 s}, foes within {4 m} get [fear] for {1.5 s}, [prey] and [maul] for {3 s}. Hounds chase and bite for {4 damage} every {0.5 s} up close.",
       icon: "pack",
       cooldown: 0,
       energyCost: 100,
@@ -185,11 +186,10 @@ export const borza: Champion = {
       maxRange: 9,
       radius: 4,
       delay: 0.6,
-      // The hounds burst up from the ground: whoever is inside runs from her, marked, with a hound at its side biting
-      // wherever it runs (the [maul] is drawn as the hound, render/Fx.ts).
-      onHit: { damage: 0, status: [{ id: "fear", duration: 1.5 }, PREY, { id: "maul", duration: 3, amount: 10 }] },
+      // Each quarry gets its own pursuer. A bite lands only if the hound is still in reach.
+      onHit: { damage: 0, status: [{ id: "fear", duration: 1.5 }, PREY, { id: "maul", duration: 3, amount: 8 }] },
       color: RUSSET,
-      sfx: { cast: "ult_cast", fire: "companion_command", hit: "blade_hit" },
+      sfx: { cast: "ult_cast", fire: "hunt_horn", hit: "hunt_pack" },
     },
   },
 };

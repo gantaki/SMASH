@@ -1,4 +1,4 @@
-import type { AbilitySlot } from "@smash/content";
+import { ABILITY_SLOTS, getChampion, type AbilitySlot } from "@smash/content";
 import type { PlayerInput } from "@smash/sim";
 
 const KEY_SLOTS: Record<string, AbilitySlot> = { Space: "mobility", KeyQ: "q", KeyE: "e", KeyR: "companion", KeyX: "ultimate" };
@@ -7,6 +7,20 @@ const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown
 const BUTTONS: readonly [number, AbilitySlot][] = [[1, "primary"], [4, "companion"], [2, "secondary"]];
 
 export class MatchInput {
+  // F sends the same slot and EX bit as Shift + its button. This avoids Firefox's Shift + RMB menu.
+  private readonly exSlot?: AbilitySlot;
+
+  constructor(champion?: string) {
+    if (champion) {
+      const kit = getChampion(champion).abilities;
+      this.exSlot = ABILITY_SLOTS.find(slot => kit[slot]?.ex);
+    }
+  }
+
+  private slotFor(code: string): AbilitySlot | undefined {
+    return code === "KeyF" ? this.exSlot : KEY_SLOTS[code];
+  }
+
   private readonly keys = new Set<string>();
   private readonly presses: { slot: AbilitySlot; ex: boolean }[] = [];
   // Keep physical button state across focus changes. Only presses made on the canvas may count as held.
@@ -43,10 +57,10 @@ export class MatchInput {
     if (MOVE_KEYS.has(code)) this.keys.add(code);
     if (repeat) return;
     if (code === "KeyC") this.cancel = true;
-    const slot = KEY_SLOTS[code];
+    const slot = this.slotFor(code);
     if (slot) {
       this.keys.add(code);
-      this.presses.push({ slot, ex: shift });
+      this.presses.push({ slot, ex: shift || code === "KeyF" });
     }
   }
 
@@ -82,7 +96,11 @@ export class MatchInput {
     const made = this.presses.splice(0);
     const cancel = this.cancel;
     this.cancel = false;
-    const held = [...k].map((code) => KEY_SLOTS[code]).filter((slot): slot is AbilitySlot => slot !== undefined);
+    const held: AbilitySlot[] = [];
+    for (const code of k) {
+      const slot = this.slotFor(code);
+      if (slot && !held.includes(slot)) held.push(slot);
+    }
     for (const [bit, slot] of BUTTONS) if (this.activeButtons & bit && !held.includes(slot)) held.push(slot);
     return {
       move: this.moveDir(turned),

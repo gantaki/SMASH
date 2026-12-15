@@ -98,3 +98,15 @@ describe("the status tag over a unit", () => {
     expect(unitTag(u)?.key).toBe("burn");
   });
 });
+
+it("keeps control visible on the viewer's portrait even when an expiring guard wins overhead", () => {
+  const u = champion("grakk");
+  setStatus(u, "guard", { time: 0.1 });
+  setStatus(u, "slow", { time: 0.5 });
+  expect(unitTag(u, true)).toBeNull();
+  setStatus(u, "root", { time: 0.8, total: 1.6 });
+  expect(unitTag(u)?.key).toBe("guard");
+  expect(unitTag(u, true)).toMatchObject({ key: "root", left: 0.5 });
+  setStatus(u, "stun", { time: 1 });
+  expect(unitTag(u, true)?.key).toBe("stun");
+});

@@ -4,9 +4,9 @@
 import { trapGeometry } from "./trap.ts";
 import { Threads } from "./Threads.ts";
 import * as THREE from "three";
-import { STATUSES, abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
+import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -153,23 +153,13 @@ interface StripView {
   fill: THREE.Mesh;
 }
 
-/**
- * A hound hung on a unit in [maul] (Borza's Run to Ground): the Hound's model at its side, behind the way it runs,
- * turned to it, running with it and biting every half second.
- */
+/** Run to Ground follows the simulated hound, including missed bites and blocked pursuit. */
 interface MaulView {
   group: THREE.Group;
   runner?: Animator;
-  /** Seconds to the next bite. */
-  bite: number;
-  /** The side it hangs on: the angle from the unit to the hound (the facing convention), turned to behind its run. */
-  side: number;
-  last: { x: number; z: number };
+  bites: number;
+  tick: number;
 }
-
-/** How far out from a body's edge a hound hangs on (m), and how fast it swings round to behind its run (1/s). */
-const MAUL_HOLD = 0.35;
-const MAUL_SWING = 6;
 
 interface AreaView {
   group: THREE.Group;
@@ -332,7 +322,7 @@ export class Fx {
   private readonly folds = new Map<number, AreaView>();
   /** A catch held overhead (a grab): the path it will be thrown along. */
   private readonly heaves = new Map<number, StripView>();
-  /** A hound hung on whoever is in [maul] (MaulView). */
+  /** One pursuing hound per quarry. */
   private readonly mauls = new Map<number, MaulView>();
   /** A companion held on its owner's line before he rips it out (Rosmar's Anchor): the line, and the way it will fly. */
   private readonly yanks = new Map<number, YankView>();
@@ -1634,10 +1624,11 @@ export class Fx {
     }
     this.prune(this.heaves, seen);
 
-    // A hound hung on whoever is in [maul] (Borza's Run to Ground): at its side, biting wherever it runs.
+    // Run to Ground. The sim moves the hound and confirms each bite.
     seen.clear();
     for (const u of state.units) {
-      if (!onField(u) || !hasStatus(u, "maul")) continue;
+      const dog = statusOf(u, "maul")?.hound;
+      if (!dog || !onField(u)) continue;
       const p = pos(u);
       let v = this.mauls.get(u.id);
       if (!v) {
@@ -1647,37 +1638,22 @@ export class Fx {
         const gait = modelAnim("hound")?.gait;
         const runner = creature.clips.length && gait ? new Animator(creature.model, creature.clips, gait) : undefined;
         this.group.add(group);
-        // It comes up on the side away from Borza (the champion that set it on), or behind the unit with none to find.
-        const by = statusOf(u, "maul")?.source;
-        const from = by !== undefined && by >= 0 ? state.units.find((o) => o.id === by) : undefined;
-        const side = from ? Math.atan2(p.x - from.x, p.z - from.z) : u.face + Math.PI;
-        this.mauls.set(u.id, (v = { group, runner, bite: 0, side, last: { x: p.x, z: p.z } }));
+        group.position.set(dog.x, 0, dog.z);
+        this.mauls.set(u.id, (v = { group, runner, bites: dog.bites, tick: state.tick }));
       }
       seen.add(u.id);
-      const vx = dt > 0 ? (p.x - v.last.x) / dt : 0;
-      const vz = dt > 0 ? (p.z - v.last.z) / dt : 0;
-      v.last = { x: p.x, z: p.z };
-      const speed = Math.hypot(vx, vz);
-      if (speed > 0.5 && dt > 0) {
-        // Swung round to behind the way it runs: dragged along.
-        const behind = Math.atan2(-vx, -vz);
-        const turn = Math.atan2(Math.sin(behind - v.side), Math.cos(behind - v.side));
-        v.side += turn * Math.min(1, MAUL_SWING * dt);
-      }
-      const off = u.radius + MAUL_HOLD;
-      v.group.position.set(p.x + Math.sin(v.side) * off, 0, p.z + Math.cos(v.side) * off);
-      // Hidden with the one it hangs on (the fog of war, a veil).
       v.group.visible = !this.hidden.has(u.id);
-      v.group.rotation.y = v.side + Math.PI;
-      if (v.runner) {
-        v.runner.locomote(speed);
-        v.bite -= dt;
-        if (v.bite <= 0) {
-          v.runner.play("bite", speed > 0.5);
-          v.bite = STATUSES.maul.tickInterval ?? 0.5;
-        }
-        v.runner.update(dt);
+      v.group.rotation.y = Math.atan2(p.x - dog.x, p.z - dog.z);
+      if (state.tick > v.tick) {
+        const distance = Math.hypot(dog.x - v.group.position.x, dog.z - v.group.position.z);
+        const speed = distance / ((state.tick - v.tick) * TICK_DT);
+        v.runner?.locomote(speed);
+        if (dog.bites > v.bites) v.runner?.play("bite", speed > 0.5);
       }
+      v.tick = state.tick;
+      v.bites = dog.bites;
+      v.group.position.set(dog.x, 0, dog.z);
+      v.runner?.update(dt);
     }
     this.prune(this.mauls, seen);
 

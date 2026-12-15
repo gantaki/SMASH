@@ -124,10 +124,10 @@ function takeIn(ctx: Ctx, holder: ChampionUnit, t: ChampionUnit): void {
   // A swallower that is swallowed lets go of what it held.
   if (t.mouth) letGo(ctx, t, "cough");
   t.maw = null;
-  cancelCast(ctx, t);
+  cancelCast(ctx, t, "interrupted", holder.id);
   if (t.channel) {
     t.channel = null;
-    ctx.events.push({ t: "channelEnd", unit: t.id });
+    ctx.events.push({ t: "channelEnd", unit: t.id, by: holder.id });
   }
   // What it was in the middle of, the other kits' actions included, is over: nothing runs on while it is inside.
   endMovement(ctx, t);
@@ -193,7 +193,7 @@ export function lash(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">): voi
   const offset = rules.projectile.muzzleOffset;
   const length = Math.max(TONGUE_MIN, Math.hypot(tip.x - u.x, tip.z - u.z) - offset);
   // (`hook`: drawn with a line back to its mouth, as a hook is; what a hook does to a crate, the tongue does first.)
-  const p = spawnProjectile(ctx, u, { ...a, range: length }, tip.x - u.x, tip.z - u.z, { offset, hook: true, abilityId: a.id });
+  const p = spawnProjectile(ctx, u, { ...a, range: length }, tip.x - u.x, tip.z - u.z, { offset, hook: true, abilityId: a.id, release: ctx.state.tick });
   p.tongue = { allyRadius: a.tongue.allyRadius, allyHeal: a.tongue.allyHeal };
 }
 
@@ -442,8 +442,8 @@ export function updateMouth(ctx: Ctx, u: ChampionUnit): void {
       c.tick += a.tickInterval;
       for (const id of c.units) {
         const t = championById(state, id)!;
-        if (t.team === u.team) applyStatuses(ctx, t, a.allyTick, { source: u });
-        else hurt(ctx, t, a.enemyTick, u, { dot: true, inside: true });
+        if (t.team === u.team) applyStatuses(ctx, t, a.allyTick, { source: u, slot: "ultimate" });
+        else hurt(ctx, t, a.enemyTick, u, { dot: true, inside: true, metric: a.id });
       }
       // (One of them may have died of it: it lies where its holder stands, and is no longer held.)
     }
@@ -619,7 +619,7 @@ function spitGulp(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"gulp">, out: Champion
       t.inside = -1;
       t.x = u.x + w.x * (u.radius + t.radius);
       t.z = u.z + w.z * (u.radius + t.radius);
-      applyOnHit(ctx, t, a.release, u, t.x - w.x, t.z - w.z, { dot: true, blow: true });
+      applyOnHit(ctx, t, a.release, u, t.x - w.x, t.z - w.z, { dot: true, blow: true, metric: a.id });
     } else {
       // Thrown through the air to a point of the cone, set on its feet there: a landing without a blow (as Spit Out's).
       const to = spot();

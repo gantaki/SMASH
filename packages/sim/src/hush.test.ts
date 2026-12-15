@@ -112,6 +112,36 @@ function hangLantern(s: Scene, x: number, z: number): void {
 // The classic arena: a concrete wall stands at x = 8 for z in [-3, 3] (its face at x = 7.4); the line z = 4.5 from
 // x = -9 to x = 6 is clear.
 
+describe("Mothdust: waking shot", () => {
+  it.each([false, true])("rewards her own Lullaby once, including a point-blank fan (EX %s)", ex => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, -4, 4.5);
+    hurt(ctxOf(s.state), s.a, 10, s.b);
+    s.a.energy = rules.energy.max;
+    s.press(0, "e", s.b.x, s.b.z);
+    s.run(1.2);
+    expect(hasStatus(s.b, "sleep")).toBe(true);
+    s.press(0, "primary", s.b.x, s.b.z, ex);
+    const events = s.run(1);
+    expect(damageTo(events, s.b)).toBe(20);
+    expect(healOf(events, s.a)).toBe(2);
+    expect(hasStatus(s.b, "sleep")).toBe(false);
+    s.press(0, "primary", s.b.x, s.b.z);
+    expect(damageTo(s.run(1), s.b)).toBe(9);
+  });
+
+  it("does not claim another player's sleep", () => {
+    const s = scene("grakk", "hush");
+    place(s.a, -6, 4.5);
+    place(s.b, -2, 4.5);
+    place(s.ally!, -8, 4.5);
+    applyStatus(ctxOf(s.state), s.b, { id: "sleep", duration: 2 }, { source: s.ally! });
+    s.press(0, "primary", s.b.x, s.b.z);
+    expect(damageTo(s.run(1), s.b)).toBe(9);
+  });
+});
+
 describe("Mothdust: through friends", () => {
   it("passes through her ally, healing them at once, and hits the enemy behind", () => {
     const s = scene("grakk", "pyra");
