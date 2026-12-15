@@ -144,7 +144,7 @@ export const boulder: CompanionDef = {
 export const moon: CompanionDef = {
   id: "moon",
   name: "Moon",
-  // Her shots inside its pull curve toward it, and Undertow drags into it.
+  // Her shots inside its pull curve toward it, including Ebb and Undertow.
   links: ["primary", "secondary"],
   hp: 45,
   radius: 0.5,

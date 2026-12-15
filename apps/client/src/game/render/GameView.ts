@@ -1999,7 +1999,7 @@ export class GameView {
           if (e.refresh) break;
           const target = unit(e.unit);
           if (!target || this.unseen(state, target)) break;
-          // Third light is the wall-slam threshold for Ebb. Avoid a chime on every pool tick.
+          // Chime on the first stack, a full volley and the cap, skipping intermediate pool ticks.
           if (e.t === "lighten" && e.stacks !== 1 && e.stacks !== 3 && e.stacks !== 5) break;
           const cue = e.t === "barbs" ? `barb_${e.stacks}` : `moonlight_${(e.stacks + 1) / 2}`;
           this.sound(cue, target.x, target.z, 0.7 + 0.06 * e.stacks, e.source, focus(e.source));

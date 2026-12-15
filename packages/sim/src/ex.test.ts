@@ -262,29 +262,27 @@ describe("the EX abilities", () => {
     expect(of(plain, "slam")).toHaveLength(0);
   });
 
-  it("Lune, Undertow: leaves three stacks of light before it lands, so its nudge is a strong throw at the same damage", () => {
+  it("Lune, Undertow: adds three stacks before the shove and caps at five stacks", () => {
     const ex = lune.abilities.secondary!.ex!;
     if (ex.kind !== "projectile") throw new Error("expected a projectile");
-    const per = rules.displacement.lightPerStack;
     const thrown = (stacks: number) => {
       const s = scene("lune", "grakk");
-      place(s.a, -4, 2);
-      place(s.b, 3, 2);
+      place(s.a, -7, 2);
+      place(s.b, 0, 2);
       if (stacks) applyStatus(ctxOf(s.state), s.b, { id: "light", duration: 2, amount: stacks }, { source: s.a });
       s.a.energy = cost;
-      s.press(0, "secondary", 3, 2, true);
+      s.press(0, "secondary", 0, 2, true);
       s.run(1.2);
       return s;
     };
     const plain = thrown(0);
     expect(plain.b.hp).toBe(plain.b.maxHp - ex.onHit.damage);
     expect(statusOf(plain.b, "light")?.amount).toBe(3);
-    expect(plain.b.x - 3).toBeCloseTo(ex.onHit.knockback!.distance + 3 * per, 1);
-    expect(ex.onHit.knockback!.distance + 3 * per).toBeGreaterThanOrEqual(rules.impact.minShove);
+    expect(plain.b.x).toBeCloseTo(5, 1);
     // On light already there, three on top, up to five.
     const lit = thrown(3);
     expect(statusOf(lit.b, "light")?.amount).toBe(5);
-    expect(lit.b.x - 3).toBeCloseTo(ex.onHit.knockback!.distance + 5 * per, 1);
+    expect(lit.b.x).toBeCloseTo(6, 1);
   });
 
   it("Lune, Undertow: an enemy a step from a wall is slammed into it, unlit", () => {

@@ -837,14 +837,13 @@ describe("rules a description names", () => {
   it("Moonshard's description gives light's meters as the rule has it (rules.displacement, not Lune's own numbers)", () => {
     expect(abilityById("lune.moonshard")?.description).toContain(`{${rules.displacement.lightPerStack} m}`);
   });
-  it("Ebb is weak on its own and strong from the third stack of light, as its description says", () => {
+  it("Ebb and Undertow have strong base knockbacks before light", () => {
     const ebb = abilityById("lune.ebb") as ProjectileAbility;
-    const k = ebb.onHit.knockback!.distance;
-    const lit = (stacks: number) => k + stacks * rules.displacement.lightPerStack;
-    expect(k).toBeLessThan(rules.impact.minShove);
-    expect(lit(2)).toBeLessThan(rules.impact.minShove);
-    expect(lit(3)).toBeGreaterThanOrEqual(rules.impact.minShove);
-    expect(ebb.description).toContain("with {3} or more");
+    const ex = ebb.ex as ProjectileAbility;
+    expect(ebb.onHit.knockback!.distance).toBe(2.5);
+    expect(ebb.onHit.knockback!.distance).toBeGreaterThanOrEqual(rules.impact.minShove);
+    expect(ex.onHit.knockback!.distance).toBe(3.5);
+    expect(ex.onHit.light?.stacks).toBe(3);
   });
 });
 

@@ -358,8 +358,8 @@ weak shove is only stopped ([ADR 0029](adr/0029-wood-gives.md), [ADR 0041](adr/0
 
 - **Strong and weak.** A shove of fewer than `rules.impact.minShove` metres (2.25) is weak: what it runs into only
   stops it, takes nothing, and is not sent off. The line is the distance the ability gives (after a `falloff`) with
-  the meters the target's `light` adds, not what adrift or the floor make of it: Lune's 1 m Ebb is weak on its own and
-  strong on three stacks (2.5 m). A description says a weak shove `{weak}`. What carries or throws a body
+  the meters the target's `light` adds, not what adrift or the floor make of it: Lune’s Ebb already clears the threshold at
+  2.5 m and reaches 4 m with three stacks. A description says a weak shove `{weak}`. What carries or throws a body
   is always strong: a charge's carry, a throw over the thrower (`knockback.over`).
 - **Only a strong shove interrupts**: a wind-up, a volley and a channel. A weak one moves the body and all of them go on:
   a wind-up that runs out meanwhile goes off as soon as the shove is over. There are more shoves here than in Battlerite, and a
