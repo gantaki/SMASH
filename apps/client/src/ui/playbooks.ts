@@ -57,7 +57,7 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
   hush: {
     difficulty: 2,
     weakness: tKey("Any damage wakes a sleeping enemy."),
-    pair: ["e", "secondary", tKey("Put a foe to sleep, then cover them in blinding pollen.")],
+    pair: ["e", "secondary", tKey("Sleep a foe. Hold Shift and aim the blast to throw them into a wall.")],
     companion: ["primary", tKey("Shoot through the Lantern Moth to boost its healing.")],
   },
   feint: {

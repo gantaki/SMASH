@@ -5,11 +5,11 @@
 import type { CodeHook } from "../codeEffects.ts";
 
 export const HUSH_CODES = {
-  /** A head of foxfire, a short tracer and hanging scale dust; scales and a ring on the ally it passes; the Swarm's five (Mothdust.ts). */
+  /** A head of foxfire, a short tracer and hanging scale dust; scales and a ring on the ally it passes (Mothdust.ts). */
   hush_mothdust: { on: ["kit"], module: "hush/Mothdust.ts" },
   /** A circle filling with lantern light as it sings, rings closing in, pollen; a quiet flare; lights over a sleeper (Lullaby.ts). */
   hush_lullaby: { on: ["kit"], module: "hush/Lullaby.ts" },
-  /** Settles in a flare and a puff of pollen, then hangs as a low cloud of pollen over a pool of light while it heals (Moonpollen.ts). */
+  /** Moonburst throws pollen outwards. Moonpollen settles in a flare and a puff of pollen, then hangs as a low cloud of pollen over a pool of light while it heals (Moonpollen.ts). */
   hush_moonpollen: { on: ["kit"], module: "hush/Moonpollen.ts" },
   /** A cloud of grey dust with lantern light deep in it where she left and where she lands, a string of scales (Flit.ts). */
   hush_flit: { on: ["kit"], module: "hush/Flit.ts" },

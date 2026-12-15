@@ -573,6 +573,8 @@ export interface GroundAoeAbility extends AbilityCommon {
   /** Seconds between the marker appearing and the explosion (after the cast time, if any). */
   delay: number;
   onHit: OnHit;
+  /** Damage added per charge consumed from the caster’s hanging lantern inside the blast. */
+  spendsLight?: number;
   /** While the marker is on the ground, enemies inside it are dragged toward its centre at this speed (m/s). */
   drag?: number;
   /** Speed given to crates inside the blast. */

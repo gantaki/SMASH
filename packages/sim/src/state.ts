@@ -15,6 +15,7 @@ import {
   arenas,
   type ArenaId,
   type BotDifficulty,
+  type CompanionDef,
   type CompanionInteraction,
   type GroundAoeAbility,
   type MagazineSpec,
@@ -1611,6 +1612,13 @@ export const companionOf = (state: MatchState, owner: ChampionUnit): CompanionUn
   const u = owner.companion >= 0 ? unitById(state, owner.companion) : undefined;
   return u && u.kind === "companion" ? u : undefined;
 };
+
+/** Spendable levels, shared by ground hits, bot aim and the orbiting moths. */
+export function lanternCharges(pet: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "lantern" }>, area?: { x: number; z: number; radius: number }): number {
+  if (!onField(pet) || pet.mode !== "lantern" || cmd.feed.light <= 0) return 0;
+  if (area && Math.hypot(pet.x - area.x, pet.z - area.z) >= area.radius + pet.radius) return 0;
+  return Math.max(0, Math.round((pet.light - cmd.light.base) / cmd.feed.light));
+}
 
 /** A double of its owner's (the `double` companion command): the Double itself, a still image, a copy of a hall of mirrors. */
 export function isDouble(state: MatchState, u: Unit | undefined): boolean {

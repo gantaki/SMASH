@@ -384,7 +384,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.49, run: 8.2 },
       abilities: {
-        // Measured with clip_review.py. Mothdust (and the Swarm): the lantern hand flicked out ahead at frame 12 of
+        // Measured with clip_review.py. Mothdust: the lantern hand flicked out ahead at frame 12 of
         // 32. Lullaby: the lantern thrust toward the circle, ahead by frame 9 of 34, then held. Flit: the feet leave
         // the floor at frame 13.5 of 40, where she blinks; she lands in a crouch where she arrives. Wingbeat: both
         // hands meet ahead at frame 11 of 24.

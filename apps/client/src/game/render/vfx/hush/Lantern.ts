@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { TAU, rand } from "../../gfx.ts";
 import type { Kit } from "../kit.ts";
-import { count, glowSprite, lightCone, lightPool, mats, motes, setU, wave, type FloorMesh, type Pal, type Pools } from "./parts.ts";
+import { count, glowSprite, lightCone, lightPool, mats, motes, setU, wave, wingSprite, type FloorMesh, type Pal, type Pools } from "./parts.ts";
 
 /**
  * Where its bulb hangs (m up): the companion view hangs the moth at 1.8 m with its bulb a little under it. The cone's
@@ -23,10 +23,52 @@ const POOL = { base: 0.25, fed: 0.2, rim: 0.2, under: 0.7 };
 const HALO = { size: [0.9, 2.3] as const, opacity: [0.35, 0.3] as const };
 const POLLEN = { beam: 42, sent: 40 };
 
+// A soft shadow keeps the little wings legible against the bright healing pool.
+let chargeMap: THREE.CanvasTexture | undefined;
+function chargeTexture(): THREE.CanvasTexture {
+  if (chargeMap) return chargeMap;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 96;
+  const g = canvas.getContext("2d")!;
+  g.translate(48, 48);
+  g.shadowColor = "#191b10";
+  g.shadowBlur = 8;
+  const light = g.createLinearGradient(0, -31, 0, 28);
+  light.addColorStop(0, "#d4e35a");
+  light.addColorStop(0.52, "#ffffed");
+  light.addColorStop(1, "#d4e35a");
+  for (const side of [-1, 1]) {
+    g.save();
+    g.scale(side, 1);
+    g.beginPath();
+    g.moveTo(0, 4);
+    g.bezierCurveTo(5, -13, 24, -29, 43, -31);
+    g.quadraticCurveTo(44, -6, 24, 5);
+    g.bezierCurveTo(35, 26, 15, 34, 0, 12);
+    g.closePath();
+    g.fillStyle = light;
+    g.fill();
+    g.shadowBlur = 0;
+    g.beginPath();
+    g.arc(15, 12, 5, 0, TAU);
+    g.fillStyle = "#788527";
+    g.fill();
+    g.restore();
+  }
+  g.fillStyle = "#5a6120";
+  g.beginPath();
+  g.ellipse(0, 5, 4, 15, 0, 0, TAU);
+  g.fill();
+  chargeMap = new THREE.CanvasTexture(canvas);
+  chargeMap.colorSpace = THREE.SRGBColorSpace;
+  return chargeMap;
+}
+
 interface View {
   pool: FloorMesh;
   cone: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   halo: THREE.Sprite;
+  charges: THREE.Sprite[];
   life: number;
   /** Seconds since it was last fed (Infinity: not yet). */
   fed: number;
@@ -52,7 +94,7 @@ export class Lantern {
       cone.scale.set(radius * CONE_FOOT, BULB_Y, radius * CONE_FOOT);
       const halo = glowSprite(p.main, 0);
       this.kit.group.add(pool, cone, halo);
-      this.views.set(unit, (v = { pool, cone, halo, life: 0, fed: Infinity, frame, hanging: true, p }));
+      this.views.set(unit, (v = { pool, cone, halo, charges: [], life: 0, fed: Infinity, frame, hanging: true, p }));
     }
     return v;
   }
@@ -94,6 +136,33 @@ export class Lantern {
     }
   }
 
+  /** A moth for every stored level. As the blast marker fills, they dive toward its centre. */
+  chargeMoths(unit: number, count: number, time: number, blast?: { x: number; z: number; t: number; delay: number }): void {
+    const v = this.views.get(unit);
+    if (!v) return;
+    const origin = v.halo.position;
+    const dive = blast ? Math.min(1, blast.t / blast.delay) ** 2 : 0;
+    while (v.charges.length < count) {
+      const moth = wingSprite(chargeTexture(), false);
+      moth.name = "Lantern charge";
+      this.kit.group.add(moth);
+      v.charges.push(moth);
+    }
+    for (let i = 0; i < v.charges.length; i++) {
+      const moth = v.charges[i]!;
+      moth.visible = i < count && v.hanging;
+      if (!moth.visible) continue;
+      const a = time * 1.55 + i * TAU / count;
+      const x = origin.x + 1.42 * Math.cos(a);
+      const z = origin.z + 1.42 * Math.sin(a);
+      const y = BULB_Y + 0.2 + 0.16 * Math.sin(2 * time + i);
+      moth.position.set(x + ((blast?.x ?? x) - x) * dive, y + (0.45 - y) * dive, z + ((blast?.z ?? z) - z) * dive);
+      moth.scale.set(0.7 + 0.13 * Math.sin(19 * time + i), 0.7, 1);
+      moth.material.rotation = 0.4 * Math.cos(a);
+      moth.material.opacity = Math.min(1, v.life * 3);
+    }
+  }
+
   /** It began to hang its light at (x, z) out to `radius`. */
   lit(x: number, z: number, radius: number, p: Pal): void {
     wave(this.kit, p, x, z, 0.4, radius, 0.5, 0.25, 0.55);
@@ -120,7 +189,8 @@ export class Lantern {
   }
 
   private drop(id: number, v: View): void {
-    this.kit.group.remove(v.pool, v.cone, v.halo);
+    this.kit.group.remove(v.pool, v.cone, v.halo, ...v.charges);
+    for (const moth of v.charges) moth.material.dispose();
     for (const m of [...mats(v.pool), v.cone.material, v.halo.material]) m.dispose();
     this.views.delete(id);
   }
@@ -131,6 +201,7 @@ export class Lantern {
 
   warm(p: Pal): void {
     this.hold(-1, 0, 0, true, false, 0.5, 3.5, p, 0, 0, 0.1);
+    this.chargeMoths(-1, 1, 0);
     this.lit(0, 0, 3.5, p);
     this.feed(-1, 0, 0, 3.5, p);
     this.puff(0, 0, true, p);

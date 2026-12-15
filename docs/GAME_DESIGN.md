@@ -505,7 +505,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
 | Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back loses 90% of its damage and is answered with a Long Quill (14 damage, nailing to a wall within 2.5 m), at most once per 0.6 s |
 | Tala | Shift + LMB | **Fanfire** | The whole drum at once, 6° apart, as one blast: 8 damage, knockback 4.5 m point-blank down to 1.5 m at 8.5 m |
-| Phalena | Shift + LMB | **Swarm** | Five dusts at once, 8° apart. One hit per enemy, 9 damage or 20 when waking her own sleeper. An ally they pass heals 6 once |
+| Phalena | Shift + RMB | **Moonburst** | Trades the healing cloud for a blast with 16 damage and a 3 m knockback away from the centre. Spends the lantern’s charges inside for 2 more damage each |
 | Jana | Shift + Q | **Double Bluff** | The Fake Out's hit also leaves a cloud that blinds enemies within 3 m for 2 s |
 | Chanchu | Shift + Space | **Hitchhiker** | Belly Flop 1 m further; allies within 2 m ride along in his mouth and land beside him, and he and they get a 20 shield for 2 s |
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
@@ -685,7 +685,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
 | Tala | Lasso | a shot: `tied` 2 s by 8 m of wire; going further snaps it into `root` 0.75 s |
-| Phalena | Lullaby | a delayed area with 2 s of `sleep`. Any damage breaks it. Her own Mothdust or Swarm can wake a champion for 20 damage |
+| Phalena | Lullaby | a delayed area with 2 s of `sleep`. Any damage breaks it. Her own Mothdust can wake a champion for 20 damage |
 | Jana | Lure | a shot: `lure` 1.2 s, toward her Double |
 | Chanchu | Bog | a delayed area: `slow` and `ground`; a second in it on end sinks into `root` 0.8 s |
 | Tenebra | Jinx | a shot: `jinx`, ending in a `silence` if they press |
@@ -735,7 +735,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (12 damage, stun); broken, it spills brine |
 | Hoglet | [Hystrix](champions/hystrix.md) | curls up at a point 5 s as spiked cover |
 | Ticker | [Tala](champions/tala.md) | a thrown mine: lies 0.5 s, then runs at the nearest enemy and blows up |
-| Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; its light gives regen, fed by her dust |
+| Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; her dust feeds its healing light, Moonburst spends its charges |
 | Double | [Jana](champions/jana.md) | she splits in two where she stands; the copy stands 5 s |
 | Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 4 s in a bubble that takes their damage; half of what is left of it heals them |
 | Votives (flies) | [Tenebra](champions/tenebra.md) | candles set down in a glyph circle 3 s: the first enemy to cross its line is stunned |

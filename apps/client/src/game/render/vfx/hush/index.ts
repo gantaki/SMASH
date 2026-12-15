@@ -1,13 +1,13 @@
 // Phalena's code effects (docs/VFX_GUIDE.md §9, "A champion's module"): dust and lantern light, in her palette only
 // (parts.ts). Each effect is a file of its own; this module hands them the sim's events and state:
-//   Mothdust and Swarm (Mothdust.ts), Moonpollen (Moonpollen.ts), Lullaby (Lullaby.ts), Flit and its puffs (Flit.ts),
+//   Mothdust (Mothdust.ts), Moonpollen and Moonburst (Moonpollen.ts), Lullaby (Lullaby.ts), Flit and its puffs (Flit.ts),
 //   Wingbeat's wind (Wingbeat.ts),
 //   Eyespots (Eyespots.ts), the Lantern Moth's light (Lantern.ts), Vigil (Vigil.ts).
 // The statuses she puts on are drawn on whoever carries them, from the sim's state: sleep, blind, weaken, fear, her
 // slows, and regen on her friends in her own colours (not the team's). What is drawn on a unit hides with it in the fog.
 
 import { abilityById, championList, getChampion, type Ability, type Champion, type CompanionDef } from "@smash/content";
-import { statusOf, type ChampionUnit, type CompanionUnit, type MatchState, type SimEvent, type Unit } from "@smash/sim";
+import { lanternCharges, statusOf, type ChampionUnit, type CompanionUnit, type MatchState, type SimEvent, type Unit } from "@smash/sim";
 import { rgb } from "../../gfx.ts";
 import type { Kit } from "../kit.ts";
 import type { ChampionFx, ChampionFxFactory, FxCtx } from "../kits.ts";
@@ -151,7 +151,7 @@ class HushFx implements ChampionFx {
         const dz = Math.cos(face);
         const seen = !c.hidden.has(e.unit);
         const h = hand(e.x, e.z, dx, dz, HAND_Y);
-        if (code === "hush_mothdust" && seen) this.mothdust.release(h.x, h.y, h.z, a.kind === "projectile" && !!a.fan, l.p);
+        if (code === "hush_mothdust" && seen) this.mothdust.release(h.x, h.y, h.z, l.p);
         else if (code === "hush_eyespots" && seen) this.eyespots.release(h.x, h.y, h.z, l.p);
         else if (code === "hush_lullaby" && seen) this.pools.glow.flare(h.x, 1.3, h.z, 1, 0.14, l.p.hot);
         else if (code === "hush_vigil" && a.kind === "channel" && seen) this.vigil.open(e.x, e.z, a.radius, h.x, LANTERN_UP, h.z, l.p);
@@ -165,13 +165,12 @@ class HushFx implements ChampionFx {
       }
       case "projectileEnd": {
         const code = codeOf(e.abilityId);
-        const a = e.abilityId ? abilityById(e.abilityId) : undefined;
         const owner = state.units.find((u) => u.kind === "champion" && u.team === e.team && KITS.has(u.champion));
         const l = owner?.kind === "champion" ? this.look(owner.champion) : undefined;
         if (!code || !l) break;
         if (code === "hush_mothdust") {
           const f = this.mothdust.last(e.id);
-          if (e.reason === "hit") this.mothdust.hit(e.x, e.z, f?.dx ?? 0, f?.dz ?? 1, a?.kind === "projectile" && !!a.fan, l.p, l.d);
+          if (e.reason === "hit") this.mothdust.hit(e.x, e.z, f?.dx ?? 0, f?.dz ?? 1, l.p, l.d);
           else this.mothdust.fizzle(e.x, e.z, l.p);
         } else if (code === "hush_eyespots") {
           if (e.reason === "hit") this.eyespots.hit(e.x, e.z, l.p, l.d);
@@ -193,9 +192,10 @@ class HushFx implements ChampionFx {
       }
       case "groundBurst": {
         if (codeOf(e.abilityId) === "hush_moonpollen") {
-          const owner = state.units.find((u) => u.kind === "champion" && kitOf(u)?.get("hush_moonpollen")?.id === e.abilityId);
-          const l = owner?.kind === "champion" ? this.look(owner.champion) : undefined;
-          if (l) this.moonpollen.burst(e.x, e.z, e.radius, l.p, l.d);
+          const l = e.owner !== undefined ? this.lookOfUnit(state, e.owner) : undefined;
+          const ability = abilityById(e.abilityId);
+          if (l && ability?.kind === "groundAoe" && ability.spendsLight) this.moonpollen.explode(e.x, e.z, e.radius, l.p);
+          else if (l) this.moonpollen.burst(e.x, e.z, e.radius, l.p, l.d);
           break;
         }
         if (codeOf(e.abilityId) !== "hush_lullaby") break;
@@ -305,10 +305,9 @@ class HushFx implements ChampionFx {
     if (code !== "hush_mothdust" && code !== "hush_eyespots") return false;
     const l = this.lookOfUnit(c.state, p.credit);
     if (!l) return false;
-    const a = p.abilityId ? abilityById(p.abilityId) : undefined;
     // With `flight` among its hooks the view would draw no core: the module draws the head then.
     const heads = (HUSH_CODES[code].on as readonly string[]).includes("flight");
-    if (code === "hush_mothdust") this.mothdust.fly(p.id, x, z, dx, dz, a?.kind === "projectile" && !!a.fan, heads, l.p, l.d, this.frameNo, c.time, dt);
+    if (code === "hush_mothdust") this.mothdust.fly(p.id, x, z, dx, dz, heads, l.p, l.d, this.frameNo, c.time, dt);
     else this.eyespots.fly(p.id, x, z, dx, dz, heads, l.p, l.d, this.frameNo, c.time, dt);
     return true;
   }
@@ -367,7 +366,15 @@ class HushFx implements ChampionFx {
       if (cmd.kind !== "lantern") continue;
       const q = c.pos(u);
       const k = Math.max(0, Math.min(1, (u.light - cmd.light.base) / Math.max(1e-6, cmd.light.max - cmd.light.base)));
-      this.lantern.hold(u.id, q.x, q.z, !u.dead && u.mode === "lantern", !u.dead && u.mode === "go", k, cmd.radius, this.look(ld.owner.champion).p, frame, time, dt);
+      const look = this.look(ld.owner.champion);
+      this.lantern.hold(u.id, q.x, q.z, !u.dead && u.mode === "lantern", !u.dead && u.mode === "go", k, cmd.radius, look.p, frame, time, dt);
+      const charges = lanternCharges(u, cmd);
+      const blast = charges > 0 ? state.grounds.find((g) => {
+        if (g.owner !== ld.owner.id || !lanternCharges(u, cmd, g)) return false;
+        const ability = abilityById(g.abilityId);
+        return ability?.kind === "groundAoe" && ability.spendsLight;
+      }) : undefined;
+      this.lantern.chargeMoths(u.id, charges, time, blast);
     }
     // Her statuses, on whoever carries them.
     this.blind.clear();

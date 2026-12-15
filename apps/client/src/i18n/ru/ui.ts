@@ -35,7 +35,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Catch a foe with the lasso. Jump back to pull the wire tight.": "Накинь лассо и отскочи назад, чтобы натянуть трос.",
   "Fire through the mine to detonate it at range.": "Прострели мину, чтобы взорвать её на расстоянии.",
   "Any damage wakes a sleeping enemy.": "Любой урон разбудит усыплённого врага.",
-  "Put a foe to sleep, then cover them in blinding pollen.": "Усыпи врага и накрой его ослепляющей пыльцой.",
+  "Sleep a foe. Hold Shift and aim the blast to throw them into a wall.": "Усыпи врага. Зажми Shift и взрывом отбрось его в стену.",
   "Shoot through the Lantern Moth to boost its healing.": "Стреляй сквозь мотылька, чтобы усилить его лечение.",
   "Her copy stands still and can be caught in area attacks.": "Двойник стоит на месте и уязвим для атак по площади.",
   "Lure a foe toward you, then push them back toward a wall.": "Примани врага, затем отбрось его к стене тяжёлым пером.",

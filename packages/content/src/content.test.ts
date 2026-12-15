@@ -198,9 +198,6 @@ describe("champion content", () => {
           // He throws himself at the enemy, not the enemy away: his Grapple Stake is a wall for an ally's shove, his Silk
           // Spray slows, and his Pounce off a wall stuns.
           latch: "throws himself, not the enemy",
-          // Her Wingbeat blows enemies off her for a while but slams nobody (a support's defence, not a shove); her
-          // Lullaby and Vigil hold the enemy asleep for her ally's wall.
-          hush: "blows enemies off, slams nobody",
         };
         const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined;
         const cmd = c.companion!.command;

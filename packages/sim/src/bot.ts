@@ -34,7 +34,7 @@ import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
 import { seenBy, visibleTo } from "./vision.ts";
 import { leapReach, perchable } from "./perch.ts";
 import { pressTarget } from "./press.ts";
-import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Unit } from "./state.ts";
+import { champions, companionOf, lanternCharges, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Unit } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
 /** Room a bot keeps from where the Press's walls are about to come (press.ts), past the wall's own margin. */
@@ -1229,6 +1229,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // While winding up, keep tracking the target with the right lead for that ability.
   if (b.cast) {
     const a = abilityOf(b, b.cast.slot);
+    if (a?.kind === "groundAoe" && a.spendsLight) {
+      // Tracking back onto the target's centre would lose the intended wall angle.
+      input.aim = { ...b.castAt };
+      return input;
+    }
     if (a?.kind === "groundAoe" && a.embroidery) {
       // Cross the predicted escape route twice with a bow tie.
       const to = leadAim(b, ai, D, tgt, castTimeLeft(b) + a.delay);
@@ -1555,6 +1560,33 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const a = exOf(slot);
       if (!a) continue;
       switch (a.kind) {
+        case "groundAoe": {
+          const kb = a.onHit.knockback;
+          if (!a.spendsLight || !kb || d > a.maxRange + a.radius / 2 || rng.next() >= dt * 6 * D.rate) break;
+          // Spend the shared healing cooldown on a wall angle or a finishing blow. Prefer a charged
+          // lantern in the circle when several directions work. Keep the heal on open ground otherwise.
+          const pet = companionOf(state, b);
+          const cmd = getChampion(b.champion).companion?.command;
+          let best: Vec2 | undefined;
+          let score = -1;
+          for (let k = 0; k < THROW_AIMS; k++) {
+            const angle = k * TAU / THROW_AIMS;
+            const dx = Math.sin(angle);
+            const dz = Math.cos(angle);
+            const aim = { x: p.x - dx * a.radius / 2, z: p.z - dz * a.radius / 2 };
+            if (Math.hypot(aim.x - b.x, aim.z - b.z) > a.maxRange) continue;
+            const charges = pet && cmd?.kind === "lantern" ? lanternCharges(pet, cmd, { ...aim, radius: a.radius }) : 0;
+            const slam = shoveOutcome(state, p, dx, dz, kb.distance).slam;
+            const damage = a.onHit.damage + charges * a.spendsLight + (slam ? rules.slam.damage : 0);
+            if (!slam && (sleeper || p.hp > damage)) continue;
+            if (damage > score) {
+              best = aim;
+              score = damage;
+            }
+          }
+          if (best) return press(slot, best, true);
+          break;
+        }
         case "projectile": {
           if (a.onHit.status?.some((st) => st.id === "bleed")) {
             // A shot that bleeds (Borza's Barbed Bolt): below the cap, at an enemy not bleeding yet; eagerly at one on

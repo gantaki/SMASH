@@ -499,11 +499,11 @@ describe("Open Wide", () => {
   });
 
   it("swallows the whole of a volley, and spits it back at once as a fan as it shuts", () => {
-    const s = scene("hush");
+    // Hystrix's Quill Spray sends five shots together.
+    const s = scene("quill");
     place(s.b, 4, 4.5);
-    s.b.energy = rules.energy.max;
-    s.press(1, "primary", s.a.x, s.a.z, true);
-    s.run(0.2);
+    s.press(1, "primary", s.a.x, s.a.z);
+    s.run(0.1);
     s.press(0, "q", s.b.x, s.b.z);
     const ev = s.run(openWide.duration - TICK_DT * 2);
     expect(damageTo(ev, s.a)).toBe(0);

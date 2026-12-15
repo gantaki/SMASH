@@ -1,6 +1,6 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { BODY_IMPACT, COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
+import { abilityById, BODY_IMPACT, COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
 import { applyOnHit, damageObstacle, damageStructuresInArea, dragOrb, heal, hittables, movable, nudgeBarrel, pull, pushCrates, shoveOrb, targetPos, type Target } from "./combat.ts";
 import { setDownImpact } from "./impact.ts";
 import { contactAt } from "./solids.ts";
@@ -17,7 +17,7 @@ import { reelToTarget, stickLine } from "./perch.ts";
 import { countStreak, streakOfAbility } from "./streak.ts";
 import { feedSpirit } from "./spirit.ts";
 import { applyStatuses, dragFactor, hasStatus, inBlockArc, statusOf } from "./status.ts";
-import { abilityOf, champions, companionOf, creditOf, enemiesOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { abilityOf, champions, companionOf, lanternCharges, creditOf, enemiesOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -1036,12 +1036,29 @@ export function updateGrounds(ctx: Ctx): void {
       continue;
     }
     const owner = unitById(state, g.owner) ?? null;
+    // Snapshot the bonus once, at detonation. Even a miss spends the light, never the lamp's health or duration.
+    const ability = abilityById(g.abilityId);
+    const spendsLight = ability?.kind === "groundAoe" ? ability.spendsLight : undefined;
+    let hit = g.onHit;
+    if (spendsLight && owner?.kind === "champion" && state.phase === "fight") {
+      const pet = companionOf(state, owner);
+      const cmd = getChampion(owner.champion).companion?.command;
+      if (pet && cmd?.kind === "lantern") {
+        const charges = lanternCharges(pet, cmd, g);
+        if (charges > 0) {
+          hit = { ...hit, damage: hit.damage + charges * spendsLight };
+          pet.light = cmd.light.base;
+        }
+      }
+    }
     // Those it gave something to: a cloud it leaves gives the rest of them only (GroundAoeAbility.cloud).
     const touched: number[] = [];
     for (const t of hittables(ctx, g.team)) {
       const pos = targetPos(ctx, t);
       if (Math.hypot(pos.x - g.x, pos.z - g.z) >= g.radius + pos.radius * rules.areaBodyFactor) continue;
-      if (applyOnHit(ctx, t, g.onHit, owner, g.x, g.z, { ground: true, metric: g.abilityId, release: g.release })) touched.push(targetKey(t));
+      // Exactly on the epicentre there is no radial vector. Throw along the cast instead.
+      const origin = spendsLight && owner && pos.x === g.x && pos.z === g.z ? owner : g;
+      if (applyOnHit(ctx, t, hit, owner, origin.x, origin.z, { ground: true, metric: g.abilityId, release: g.release })) touched.push(targetKey(t));
     }
     // Its own side inside, its caster too, gets what it carries for them (GroundAoeAbility.allies).
     if (g.allies && state.phase === "fight") {
@@ -1058,7 +1075,7 @@ export function updateGrounds(ctx: Ctx): void {
       }
     }
     if (g.cloud > 0) spawnCloud(ctx, g, touched);
-    damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage, owner ?? null);
+    damageStructuresInArea(ctx, g.x, g.z, g.radius, hit.damage, owner);
     if (g.cratePush && owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);
     ctx.events.push({ t: "groundBurst", owner: g.owner, id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
     if (g.leaveZone) spawnZone(ctx, g.owner, g.team, g.x, g.z, g.leaveZone, g.abilityId);
