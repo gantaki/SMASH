@@ -943,8 +943,24 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     expect(doll.x).toBeCloseTo(-6 + effigy.distance, 1);
     expect(doll.z).toBeCloseTo(4.5, 1);
     expect(s.a.energy).toBe(0);
+    expect(s.state.stats.players[0]!.ultimateEnergy).toBe(rules.energy.max);
     // Solid, like a companion lying as cover.
     expect(hitsSolid(s.state, doll.x, doll.z, 0.2)).toBe(true);
+  });
+
+  it("refunds the ultimate in the table too when the target leaves during the wind-up", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, near, 4.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", s.b.x, s.b.z);
+    s.run(TICK_DT);
+    expect(s.a.cast?.slot).toBe("ultimate");
+    place(s.b, far, 4.5);
+    s.run(effigy.castTime! + 0.1);
+    expect(s.doll.dead).toBe(true);
+    expect(s.a.energy).toBe(rules.energy.max);
+    expect(s.state.stats.players[0]!.ultimateEnergy).toBe(0);
   });
 
   it("does not start with nobody in reach of where it would rise: the press is refused and the bar is kept", () => {

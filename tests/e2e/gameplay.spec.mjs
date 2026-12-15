@@ -114,6 +114,9 @@ test("fog remembers the last visible position and draws every eye in a 3v3", asy
       const render = () => view.render(state, 1, 1 / 60, 0, me.aim);
       render();
       const unseenMarks = view.fog.ghosts.length;
+      const local = document.querySelectorAll("#overlay .hb.viewer");
+      const marked = local.length === 1 && local[0] === view.overlay.bars.get(me.id).el;
+      const noEnemyEnergy = !document.querySelector("#overlay .hb.foe .en");
       foe.z = -6;
       render();
       const seen = view.champs.get(foe.id).root.visible;
@@ -130,12 +133,12 @@ test("fog remembers the last visible position and draws every eye in a 3v3", asy
         if (events.some((e) => e.t === "mirrors")) break;
       }
       render();
-      return { unseenMarks, seen, hidden, marks, watchers: sim.watchers(state, 0).length, uniform: view.fog.maskMat.uniforms.uEyeCount.value };
+      return { marked, noEnemyEnergy, unseenMarks, seen, hidden, marks, watchers: sim.watchers(state, 0).length, uniform: view.fog.maskMat.uniforms.uEyeCount.value };
     } finally {
       view.dispose();
     }
   });
-  expect(result).toMatchObject({ unseenMarks: 0, seen: true, hidden: true, marks: [-6] });
+  expect(result).toMatchObject({ marked: true, noEnemyEnergy: true, unseenMarks: 0, seen: true, hidden: true, marks: [-6] });
   expect(result.watchers).toBeGreaterThan(6);
   expect(result.uniform).toBe(result.watchers);
 });
@@ -186,10 +189,25 @@ test("a reloaded player's score screen shows its server pick and the next match 
   await page.waitForFunction(() => window.__smash?.opts.online?.matchId === 1);
   const match = [...server.matches.values()][0];
   await expect.poll(() => match.isHeld, { timeout: 45_000 }).toBe(false);
+  // Two totals recorded on the server. The guest must get the delta for the selected round.
+  const stats = match.state.stats;
+  stats.rounds = [0, 0];
+  Object.assign(stats.players[0], { slams: 1, exEnergy: 25 });
+  stats.roundTotals = [stats.players.map(p => ({ ...p }))];
+  Object.assign(stats.players[0], { slams: 3, interrupts: 2, exEnergy: 75, commandEnergy: 25 });
   Object.assign(match.state, { phase: "roundEnd", phaseTime: 0, score: [3, 1] });
   server.advance(1 / 60);
   server.advance(3);
   await expect(page.getByRole("heading", { name: "Victory" })).toBeVisible();
+  const cells = page.locator(".score-table .me td:not(:first-child)");
+  await page.getByRole("button", { name: "Combat", exact: true }).click();
+  await expect(cells).toHaveText(["3", "2", "0", "0"]);
+  await page.locator(".end-rounds button").last().click();
+  await expect(cells).toHaveText(["2", "2", "0", "0"]);
+  await page.getByRole("button", { name: "Resources", exact: true }).click();
+  await expect(cells).toHaveText(["0.0 s", "0", "25", "50", "0"]);
+  await page.locator(".end-rounds .match").click();
+  await expect(cells).toHaveText(["0.0 s", "0", "25", "75", "0"]);
   await page.locator(".end-actions").getByRole("button", { name: /champion/i }).click();
   await expect(page.locator(".end-pick [aria-pressed=true]")).toContainText("Grakk");
   await page.locator(".end-pick").getByRole("button", { name: "Pyra", exact: true }).click();

@@ -2202,8 +2202,8 @@ export interface MatchRules {
   healCap: { margin: number };
   /**
    * Shards (LayoutConfig.shards): small pickups away from the middle. A champion that walks over one takes it:
-   * `health` (not held back by the heal cap) or `energy`. A champion that is missing less than a shard gives leaves it
-   * lying, so a champion that is ahead cannot take it away from one that needs it, and none of it is wasted. A shard first appears
+   * `health` (not held back by the heal cap) or `energy`. A health shard requires room for the whole heal.
+   * An energy shard fills any space left in the bar and loses the excess. A shard first appears
    * `firstAt` seconds into the round and comes back `respawn` seconds after it was taken, each on its own clock.
    */
   shards: { radius: number; firstAt: number; respawn: number; health: number; energy: number };

@@ -3,13 +3,21 @@
 // in MatchState so it is deterministic and reaches an online guest with the host's snapshots. The weights are content
 // (`score` in packages/content/src/score.ts).
 
-import { STATUSES, score as rulesOf, type StatusId } from "@smash/content";
+import { STATUSES, score as rulesOf, type AbilitySlot, type StatusId } from "@smash/content";
 import type { SimEvent } from "./events.ts";
 import type { MatchState, Team } from "./state.ts";
 import { statusOf, statusStrength } from "./status.ts";
 import { TICK_DT } from "./tick.ts";
 
-export interface PlayerStats {
+// Additional totals are informational. They never enter the score or break an MVP tie.
+const detailDefaults = {
+  slams: 0, interrupts: 0, counters: 0, companionsKilled: 0,
+  centerTicks: 0, shards: 0, commandEnergy: 0, exEnergy: 0, ultimateEnergy: 0,
+};
+type Details = typeof detailDefaults;
+const detailKeys = Object.keys(detailDefaults) as (keyof Details)[];
+
+export interface PlayerStats extends Details {
   /** The champion's unit id. */
   unit: number;
   /** Damage dealt to enemy champions: what got through plus what a shield took. */
@@ -40,8 +48,15 @@ export interface MatchStats {
 export function createStats(state: Pick<MatchState, "units">): MatchStats {
   const players = state.units
     .filter((u) => u.kind === "champion")
-    .map((u) => ({ unit: u.id, damage: 0, protection: 0, control: 0, kills: 0, deaths: 0 }));
+    .map((u) => ({ unit: u.id, damage: 0, protection: 0, control: 0, kills: 0, deaths: 0, ...detailDefaults }));
   return { players, rounds: [], roundTotals: [], lastHit: {}, shield: {} };
+}
+
+/** At the payment site, so a free recast adds nothing. A refunded effigy returns its cost here too. */
+export function recordSpend(state: MatchState, unit: number, slot: AbilitySlot, amount: number): void {
+  if (state.config.mode === "training") return;
+  const p = state.stats.players.find((row) => row.unit === unit);
+  if (p) p[slot === "companion" ? "commandEnergy" : slot === "ultimate" ? "ultimateEnergy" : "exEnergy"] += amount;
 }
 
 const teamOf = (state: MatchState, id: number): Team | null => {
@@ -85,6 +100,33 @@ export function foldEvents(state: MatchState, events: readonly SimEvent[]): void
   const ended: number[] = [];
   for (const e of events) {
     switch (e.t) {
+      case "slam":
+      case "castCancel":
+      case "channelEnd": {
+        // A closing channel, a voluntary cancel and a death have no interrupter.
+        if (e.by === undefined || (e.t === "castCancel" && e.reason !== "interrupted")) break;
+        const src = player(e.by);
+        if (!src || !player(e.unit) || teamOf(state, e.unit) === teamOf(state, src.unit)) break;
+        if (e.t === "slam") src.slams++;
+        else src.interrupts++;
+        break;
+      }
+      case "counter": {
+        const src = player(e.unit);
+        if (src) src.counters++;
+        break;
+      }
+      case "companionDeath": {
+        const src = player(e.killer);
+        const pet = state.units.find((u) => u.id === e.unit);
+        if (src && pet?.kind === "companion" && pet.team !== teamOf(state, src.unit)) src.companionsKilled++;
+        break;
+      }
+      case "shardTake": {
+        const src = player(e.unit);
+        if (src) src.shards++;
+        break;
+      }
       case "damage": {
         if (e.targetKind !== "champion") break;
         const team = teamOf(state, e.target);
@@ -203,7 +245,10 @@ function between(totals: readonly PlayerStats[], before: readonly PlayerStats[] 
   return totals.map((p) => {
     const b = before?.find((q) => q.unit === p.unit);
     if (!b) return { ...p };
+    const details = { ...detailDefaults };
+    for (const key of detailKeys) details[key] = p[key] - b[key];
     return {
+      ...details,
       unit: p.unit,
       damage: p.damage - b.damage,
       protection: p.protection - b.protection,

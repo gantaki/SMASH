@@ -107,7 +107,7 @@ export function loadingTips(): string[] {
     t("Tip: E is control: it holds, moves or shuts down your foe."),
     t("Tip: the first to win {{{rounds}} rounds} takes the match.", { rounds: rules.roundsToWin }),
     t("Tip: a round starts with no energy. Land hits or hold the dais to earn your first R."),
-    t("Tip: shards lie away from the middle: green for {{{health}} health}, gold for {{{energy}} energy}.", { health: rules.shards.health, energy: rules.shards.energy }),
+    t("Tip: green shards need room for {{{health}} health}. Gold shards give up to {{{energy}} energy}.", { health: rules.shards.health, energy: rules.shards.energy }),
     t("Tip: a heal brings health back only to {{{margin}} health} above the lowest it has been this round.", { margin: rules.healCap.margin }),
     t("Tip: from {{{at}} s} sudden death shrinks the safe zone. Outside it you take damage.", { at: arena.suddenDeath.startAt }),
     t("Tip: on the Forge a trough of fire throws sparks for {{{warn}} s}, then erupts. Shove your foe across it.", { warn: rules.rifts.cycle.warn }),

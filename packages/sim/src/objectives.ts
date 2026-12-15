@@ -43,7 +43,14 @@ export function centerIncome(state: MatchState, u: ChampionUnit): number {
 
 export function updateCenter(ctx: Ctx): void {
   const each = rules.energy.center.perSecond * ctx.dt;
-  for (const u of centerHold(ctx.state).holders) addEnergy(u, each);
+  for (const u of centerHold(ctx.state).holders) {
+    addEnergy(u, each);
+    // Count the exact ticks paid out, even at full energy. The training lab has no dais.
+    if (ctx.state.config.mode !== "training") {
+      const p = ctx.state.stats.players.find((row) => row.unit === u.id);
+      if (p) p.centerTicks++;
+    }
+  }
 }
 
 /**
@@ -87,9 +94,9 @@ export function updateShards(ctx: Ctx): void {
     if (!taker) continue;
     s.alive = false;
     s.nextAt = state.roundTime + cfg.respawn;
-    if (s.kind === "health") restore(taker, cfg.health);
-    else addEnergy(taker, cfg.energy);
-    events.push({ t: "shardTake", id: s.id, kind: s.kind, unit: taker.id, amount: s.kind === "health" ? cfg.health : cfg.energy, x: s.x, z: s.z });
+    const amount = s.kind === "health" ? restore(taker, cfg.health) : Math.min(cfg.energy, rules.energy.max - taker.energy);
+    if (s.kind === "energy") addEnergy(taker, cfg.energy);
+    events.push({ t: "shardTake", id: s.id, kind: s.kind, unit: taker.id, amount, x: s.x, z: s.z });
   }
 }
 

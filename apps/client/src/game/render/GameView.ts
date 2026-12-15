@@ -75,7 +75,7 @@ import { FREE_CAM, ZOOM_CAM, keptLookPoint, panLookPoint, wheelZoom, zoomFloor, 
 import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 import { denialIcon, denialText } from "./denial.ts";
 import { keyLabel } from "../../i18n/content.ts";
-import { t } from "../../i18n/t.ts";
+import { fixed, t } from "../../i18n/t.ts";
 import { StatusScreen } from "./StatusScreen.ts";
 import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./screenLooks.ts";
 import { HEDGE_HEIGHT } from "./Hedge.ts";
@@ -378,7 +378,9 @@ export class GameView {
     const warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state), this.alive);
     this.warm = warm.root;
     this.compiling.push(warm.compiled);
-    this.overlay = new Overlay(overlayRoot, canvas, this.camera);
+    const me = championOfSlot(state, viewerSlot);
+    const teamFight = champions(state).some(u => u.team === viewerTeam && u.id !== me.id && u.controller !== "dummy");
+    this.overlay = new Overlay(overlayRoot, canvas, this.camera, teamFight);
     this.overlay.floatShown = (x, z) => this.frenzy.shows(x, z);
 
     for (const u of state.units) {
@@ -389,7 +391,7 @@ export class GameView {
       if (u.kind === "champion") {
         this.addUnitView(u);
         const bot = u.controller === "bot" ? ` · ${t("bot")}` : "";
-        this.overlay.addChampion(u, getChampion(u.champion).name + bot, ally, u.id === championOfSlot(state, viewerSlot).id);
+        this.overlay.addChampion(u, getChampion(u.champion).name + bot, ally, u.id === me.id);
       } else if (isDouble(state, u)) {
         // A double has the bar of the champion it passes for, for the other team; its own team sees a ghost, no bar.
         const view = this.addUnitView(u) as ChampionView;
@@ -435,7 +437,6 @@ export class GameView {
     this.resizeObserver.observe(canvas);
     this.resize();
     this.snapshot(state);
-    const me = championOfSlot(state, viewerSlot);
     this.reachPreview = new ReachPreview(me.champion);
     scene.add(this.reachPreview.root);
     this.camTarget.x = me.x;
@@ -2847,7 +2848,10 @@ export class GameView {
           const u = unit(e.unit);
           if (u && !this.hidden.has(u.id)) {
             if (e.kind === "health") overlay.floatHeal(u.x, 2.9, u.z, e.amount, "#7dffa0");
-            else overlay.floatText(u.x, 2.9, u.z, `+${e.amount}`, "#ffd35a", u.id === me.id);
+            else {
+              const gain = e.amount < 0.1 ? `<${fixed(0.1, 1)}` : fixed(e.amount, Number.isInteger(e.amount) ? 0 : 1);
+              overlay.floatText(u.x, 2.9, u.z, `+${gain}`, "#ffd35a", u.id === me.id);
+            }
           }
           break;
         }

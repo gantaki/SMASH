@@ -108,9 +108,31 @@ body,
 .hb b {
   display: block;
   font: 400 13.5px/1.2 "Russo One", sans-serif;
-  text-shadow: 0 1px 3px #000;
+  -webkit-text-stroke: 2.5px var(--outline);
+  paint-order: stroke fill;
+  text-shadow: 0 1px 2px #000;
   margin-bottom: 2px;
   white-space: nowrap;
+}
+/* The local bar stays in front in a scrum. A bone point stays visible when a tag replaces the name. */
+.hb.viewer {
+  z-index: 1;
+}
+.hb.viewer::before,
+.hb.viewer::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  border: solid transparent;
+  border-width: 11px 10px 0;
+  border-top-color: var(--outline);
+}
+.hb.viewer::after {
+  top: calc(100% + 3px);
+  border-width: 6px 6px 0;
+  border-top-color: var(--ink);
 }
 .hb.me {
   --hc: var(--ally);
@@ -1841,7 +1863,7 @@ body:has(.training) .hud.spar.kit-open .team.foe {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  justify-content: center;
+  justify-content: safe center;
   padding: 24px clamp(16px, 4vw, 64px);
   background: rgba(16, 10, 7, 0.88);
 }
@@ -1909,11 +1931,11 @@ body:has(.training) .hud.spar.kit-open .team.foe {
   list-style: none;
 }
 .end-rounds button {
-  padding: 7px 14px;
+  padding: 7px 9px;
   border: 2.5px solid var(--outline);
   border-radius: 10px;
   box-shadow: 0 3px 0 var(--outline);
-  font: 400 14px/1 "Russo One", sans-serif;
+  font: 400 13px/1 "Russo One", sans-serif;
   text-transform: uppercase;
   color: var(--bg);
   cursor: pointer;
@@ -1971,6 +1993,29 @@ body:has(.training) .hud.spar.kit-open .team.foe {
 
 /* The match score: one inked panel, the header a darker band across its top, each team a block under a heavier rule
    with its colour down the left edge. A narrow screen scrolls it sideways instead of cutting its last column. */
+.score-views {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.score-views button {
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--mut);
+  padding: 6px clamp(8px, 1.4vw, 18px);
+  font: 600 13px Rubik, sans-serif;
+  cursor: pointer;
+}
+.score-views button:hover {
+  color: var(--ink);
+}
+.score-views button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: var(--outline);
+}
 .score-scroll {
   overflow-x: auto;
   background: rgba(43, 26, 17, 0.94);
@@ -2080,6 +2125,41 @@ body:has(.training) .hud.spar.kit-open .team.foe {
 }
 .score-table td.score-total.top {
   color: var(--gold);
+}
+@media (max-height: 820px) {
+  .end-screen {
+    padding-block: 14px;
+  }
+  .end-title {
+    font-size: 56px;
+  }
+  .end-score {
+    font-size: 40px;
+  }
+  .end-rounds, .end-actions {
+    margin-top: 12px;
+  }
+  .end-sub {
+    margin: 8px 0;
+  }
+  .score-table td {
+    padding-block: 5px;
+  }
+}
+@media (max-height: 660px) {
+  .end-title, .end-score {
+    display: inline-flex;
+    vertical-align: middle;
+    font-size: 40px;
+    margin: 0 8px;
+  }
+  .end-sub {
+    margin: 4px 0;
+  }
+  .end-actions .go {
+    min-height: 44px;
+    font-size: 22px;
+  }
 }
 @media (max-width: 1100px) {
   .end-portrait {

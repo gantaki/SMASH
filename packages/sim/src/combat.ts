@@ -130,10 +130,10 @@ export function endMovement(ctx: Ctx, u: ChampionUnit): void {
   u.mvx = u.mvz = 0;
 }
 
-export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted"): void {
+export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted", by?: number): void {
   if (u.kind !== "champion" || !u.cast) return;
   const a = abilityOf(u, u.cast.slot);
-  ctx.events.push({ t: "castCancel", unit: u.id, slot: u.cast.slot, abilityId: a?.id ?? "", reason });
+  ctx.events.push({ t: "castCancel", unit: u.id, slot: u.cast.slot, abilityId: a?.id ?? "", reason, ...(by !== undefined ? { by } : {}) });
   u.cast = null;
 }
 
@@ -141,10 +141,10 @@ export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted
  * A channel ends, cut short (no finale): what forced movement does to it. One that cannot be stopped never gets here,
  * as its champion cannot be moved (`movable`).
  */
-export function breakChannel(ctx: Ctx, u: Unit): void {
+export function breakChannel(ctx: Ctx, u: Unit, by: number): void {
   if (u.kind !== "champion" || !u.channel) return;
   u.channel = null;
-  ctx.events.push({ t: "channelEnd", unit: u.id });
+  ctx.events.push({ t: "channelEnd", unit: u.id, by });
 }
 
 export function addEnergy(u: ChampionUnit, amount: number): void {
@@ -604,9 +604,9 @@ export function carry(ctx: Ctx, t: Unit, by: ChampionUnit, time: number): boolea
   if (!movable(t)) return false;
   clearGroundDash(ctx, t);
   t.forced = { vx: 0, vz: 0, time, total: time, kind: "carry", source: by.id, slamStun: 0, slamDamage: 0, through: by.id };
-  cancelCast(ctx, t);
+  cancelCast(ctx, t, "interrupted", t.forced.source);
   // A channel that can be stopped ends in his hands (one that cannot is not caught at all).
-  breakChannel(ctx, t);
+  breakChannel(ctx, t, t.forced.source);
   return true;
 }
 
@@ -784,8 +784,8 @@ export function knock(
   // Only a strong shove interrupts, a wind-up and a channel alike: a weak one moves the body, and a wind-up goes on
   // (units.ts holds it back until the shove is over), a channel too.
   if (!t.forced.weak) {
-    cancelCast(ctx, t);
-    breakChannel(ctx, t);
+    cancelCast(ctx, t, "interrupted", t.forced.source);
+    breakChannel(ctx, t, t.forced.source);
   }
 }
 
@@ -824,8 +824,8 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
     t.forced.anchor = anchor;
     t.forced.slamStun = rules.slam.stun;
   }
-  cancelCast(ctx, t);
-  breakChannel(ctx, t);
+  cancelCast(ctx, t, "interrupted", t.forced.source);
+  breakChannel(ctx, t, t.forced.source);
 }
 
 /**

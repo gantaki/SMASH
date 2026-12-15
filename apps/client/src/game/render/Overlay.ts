@@ -113,6 +113,7 @@ export class Overlay {
     private readonly root: HTMLElement,
     private readonly canvas: HTMLCanvasElement,
     private readonly camera: THREE.Camera,
+    private readonly teamFight = false,
   ) {
     root.replaceChildren();
     this.orbBar = this.makeBar("hb orb", "Orb", false, false);
@@ -146,6 +147,8 @@ export class Overlay {
   /** `viewer`: the viewer's own champion, whose second press also names its key. */
   addChampion(u: ChampionUnit, name: string, ally: boolean, viewer = false): void {
     const bar = this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true, ally);
+    // An enemy double always shares the enemy treatment. Only the viewer gets the team-fight marker.
+    if (viewer && this.teamFight) bar.el.classList.add("viewer");
     bar.ally = ally;
     this.bars.set(u.id, bar);
     const again = document.createElement("div");

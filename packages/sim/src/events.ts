@@ -46,7 +46,7 @@ export type SimEvent =
    */
   | { t: "pressDenied"; unit: number; slot: AbilitySlot; ex: boolean; reason: Exclude<DenyReason, "busy">; time: number }
   /** reason "cancelled": the player aborted it; "interrupted": stun, knockback, pull or death. */
-  | { t: "castCancel"; unit: number; slot: AbilitySlot; abilityId: string; reason: "cancelled" | "interrupted" }
+  | { t: "castCancel"; unit: number; slot: AbilitySlot; abilityId: string; reason: "cancelled" | "interrupted"; by?: number }
   | { t: "abilityFire"; unit: number; slot: AbilitySlot; abilityId: string; x: number; z: number; aimX: number; aimZ: number; empowered: boolean; fullDraw?: boolean; ammoBefore?: number }
   /** A real refill, including the quiet top-up after an idle pause. */
   | { t: "magazineFull"; unit: number; idle: boolean }
@@ -114,7 +114,7 @@ export type SimEvent =
    * A body slammed into something hard (BODY_IMPACT "slam"): rules.slam. (x, z): the point of contact; `into`: what it
    * was thrown into; `stacks`: quills of the thrower's (status `quills`) the slam drove in, 0 when there were none.
    */
-  | { t: "slam"; unit: number; into: SolidId; x: number; z: number; stacks: number }
+  | { t: "slam"; unit: number; by?: number; into: SolidId; x: number; z: number; stacks: number }
   /**
    * A body shoved into something soft (BODY_IMPACT "bump"): rules.bump, no stun of its own. (x, z): the point of
    * contact; `into`: what it was thrown into; `stacks`: quills of the thrower's the bump drove in, as a slam does (0 when
@@ -130,7 +130,7 @@ export type SimEvent =
   /** `empowered`: the charged blow (SmashAbility.empoweredOnHit), drawn heavier. */
   | { t: "smash"; unit: number; x: number; z: number; radius: number; abilityId: string; empowered: boolean }
   | { t: "channelTick"; unit: number; x: number; z: number; radius: number; abilityId: string }
-  | { t: "channelEnd"; unit: number }
+  | { t: "channelEnd"; unit: number; by?: number }
   | { t: "death"; unit: number }
   | { t: "respawn"; unit: number }
   | { t: "companionDeath"; unit: number; killer: number }
@@ -263,7 +263,7 @@ export type SimEvent =
   | { t: "orbHit"; target: number; x: number; z: number }
   /** A shard is out again. */
   | { t: "shardSpawn"; id: number; kind: ShardKind; x: number; z: number }
-  /** A champion walked over a shard and took it: `amount` health or energy (what it gives, not what was missing). */
+  /** The health or energy that fit. A gold shard can finish a nearly full bar. */
   | { t: "shardTake"; id: number; kind: ShardKind; unit: number; amount: number; x: number; z: number }
   /** Sudden death's void came to a shard: it is gone, untaken (objectives.ts). */
   | { t: "shardVoid"; id: number; kind: ShardKind; x: number; z: number }

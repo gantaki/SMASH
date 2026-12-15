@@ -124,10 +124,10 @@ function takeIn(ctx: Ctx, holder: ChampionUnit, t: ChampionUnit): void {
   // A swallower that is swallowed lets go of what it held.
   if (t.mouth) letGo(ctx, t, "cough");
   t.maw = null;
-  cancelCast(ctx, t);
+  cancelCast(ctx, t, "interrupted", holder.id);
   if (t.channel) {
     t.channel = null;
-    ctx.events.push({ t: "channelEnd", unit: t.id });
+    ctx.events.push({ t: "channelEnd", unit: t.id, by: holder.id });
   }
   // What it was in the middle of, the other kits' actions included, is over: nothing runs on while it is inside.
   endMovement(ctx, t);

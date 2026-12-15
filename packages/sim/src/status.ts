@@ -393,7 +393,7 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   if (on && spec.fizzle) on.fizzle = spec.fizzle;
   if (on && spec.snap) on.snap = spec.snap;
   if (on && spec.slow) on.slow = spec.slow;
-  if (def.interrupts) interrupt(ctx, u, id);
+  if (def.interrupts) interrupt(ctx, u, id, source);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration, source });
   return true;
 }
@@ -588,7 +588,7 @@ export function clearStatuses(u: Unit): void {
  * basic attack, a disarm spares the rest), a ground dash ends if it blocks moving, and a channel that can be stopped
  * ends if it blocks abilities.
  */
-function interrupt(ctx: Ctx, u: Unit, id: StatusId): void {
+function interrupt(ctx: Ctx, u: Unit, id: StatusId, source: number): void {
   // An unstoppable channel or charge is not stopped by whatever did take hold.
   if (u.kind !== "champion" || unstoppableAction(u)) return;
   const blocks = STATUSES[id].blocks;
@@ -597,10 +597,10 @@ function interrupt(ctx: Ctx, u: Unit, id: StatusId): void {
     u.scurry = null;
     endRoll(ctx, u);
   }
-  if (u.cast && (u.cast.slot === "primary" ? blocks.basic : blocks.abilities)) cancelCast(ctx, u);
+  if (u.cast && (u.cast.slot === "primary" ? blocks.basic : blocks.abilities)) cancelCast(ctx, u, "interrupted", source);
   if (u.channel && blocks.abilities) {
     u.channel = null;
-    ctx.events.push({ t: "channelEnd", unit: u.id });
+    ctx.events.push({ t: "channelEnd", unit: u.id, by: source });
   }
   // A stance kept up by its champion (StatusDef.breaksOnControl) drops when its abilities are shut (an open maw closes
   // by its own rule, mouth.ts). A veil goes as a direct hit takes it: seen again, the ambush it saved lost.

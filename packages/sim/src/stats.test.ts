@@ -1,9 +1,11 @@
 // The match score (docs/GAME_DESIGN.md §2 "Match score"): damage, protection, control and kills, each credited to the right
 // champion from the sim's own events, and the MVP picked from them.
 import { describe, expect, it } from "vitest";
-import { score } from "@smash/content";
+import { rules, score } from "@smash/content";
 import { TICK_DT, createMatch, createRng, runBotMatch, scoreOf, step, summarizeLastRound, summarizeMatch, summarizeRounds, type ChampionUnit, type MatchState, type SimEvent } from "./index.ts";
-import { heal, hurt, stun } from "./combat.ts";
+import { tryCast } from "./abilities.ts";
+import { shoveImpact } from "./impact.ts";
+import { heal, hurt, knock, stun } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { foldEvents, recordStats } from "./stats.ts";
 import { applyStatus, removeStatus } from "./status.ts";
@@ -33,6 +35,60 @@ function scene() {
   const of = (u: ChampionUnit) => state.stats.players.find((p) => p.unit === u.id)!;
   return { state, a: a!, b: b!, c: c!, d: d!, run, wait, of };
 }
+
+describe("end-screen details", () => {
+  it("credits the interrupt and the hard impact separately, never a soft bump", () => {
+    const s = scene();
+    for (const body of ["hard", "soft"] as const) {
+      s.run((ctx) => {
+        expect(tryCast(ctx, s.a, "secondary")).toBe(true);
+        knock(ctx, s.a, 1, 0, 4, 0.2, s.c);
+        shoveImpact(ctx, s.a, { nx: -1, nz: 0, depth: 0, solid: { what: "wall" }, body, spiked: false });
+      });
+      s.wait(2);
+    }
+    expect(s.of(s.c)).toMatchObject({ slams: 1, interrupts: 2 });
+    expect(s.of(s.a)).toMatchObject({ slams: 0, interrupts: 0 });
+  });
+
+  it("counts only credited enemy interruptions and triggered counters, without changing score", () => {
+    const s = scene();
+    s.run((ctx) => {
+      expect(tryCast(ctx, s.a, "secondary")).toBe(true);
+      stun(ctx, s.a, 1, s.c);
+    });
+    foldEvents(s.state, [
+      { t: "channelEnd", unit: s.a.id, by: s.c.id },
+      { t: "channelEnd", unit: s.a.id },
+      { t: "channelEnd", unit: s.a.id, by: s.b.id },
+      { t: "castCancel", unit: s.a.id, reason: "cancelled", slot: "secondary", abilityId: "pyra.fireball" },
+      { t: "counter", unit: s.c.id, attacker: s.a.id },
+      { t: "counterBroken", unit: s.c.id, attacker: s.a.id },
+      { t: "companionDeath", unit: s.a.companion, killer: s.c.id },
+      { t: "companionDeath", unit: s.b.companion, killer: s.a.id },
+    ]);
+    expect(s.of(s.c)).toMatchObject({ counters: 1, interrupts: 2, companionsKilled: 1 });
+    expect(s.of(s.a).companionsKilled).toBe(0);
+    expect(s.of(s.b).interrupts).toBe(0);
+    expect(scoreOf(s.of(s.c))).toBe(0);
+  });
+
+  it("records paid R and EX only when they fire and splits them by round", () => {
+    const s = scene();
+    s.a.energy = rules.energy.max;
+    s.run((ctx) => expect(tryCast(ctx, s.a, "companion")).toBe(true));
+    foldEvents(s.state, [{ t: "roundEnd", winner: 0, score: [1, 0] }, { t: "phase", phase: "countdown", round: 2 }]);
+    s.run((ctx) => expect(tryCast(ctx, s.a, "mobility", true)).toBe(true));
+    expect(s.of(s.a).exEnergy).toBe(0);
+    s.wait(0.5);
+    foldEvents(s.state, [{ t: "roundEnd", winner: 0, score: [2, 0] }, { t: "matchEnd", winner: 0, score: [2, 0] }]);
+    expect(s.of(s.a)).toMatchObject({ commandEnergy: rules.energy.commandCost, exEnergy: rules.energy.exCost });
+    expect(summarizeRounds(s.state).map(rows => rows.find(r => r.unit === s.a.id))).toMatchObject([
+      { commandEnergy: rules.energy.commandCost, exEnergy: 0 },
+      { commandEnergy: 0, exEnergy: rules.energy.exCost },
+    ]);
+  });
+});
 
 describe("match score", () => {
   it("credits damage to enemy champions to the one who dealt it", () => {
@@ -230,12 +286,11 @@ describe("match score", () => {
     const rounds = summarizeRounds(state);
     expect(rounds).toHaveLength(state.stats.rounds.length);
     for (const p of state.stats.players) {
-      const of = (k: "damage" | "protection" | "control" | "kills" | "deaths") =>
-        rounds.reduce((n, rows) => n + rows.find((r) => r.unit === p.unit)![k], 0);
-      expect(of("damage")).toBeCloseTo(p.damage, 6);
-      expect(of("control")).toBeCloseTo(p.control, 6);
-      expect(of("kills")).toBe(p.kills);
-      expect(of("deaths")).toBe(p.deaths);
+      for (const k of Object.keys(p) as (keyof typeof p)[]) {
+        if (k === "unit") continue;
+        const sum = rounds.reduce((n, rows) => n + rows.find((r) => r.unit === p.unit)![k], 0);
+        expect(sum, k).toBeCloseTo(p[k], 6);
+      }
     }
     expect(play(false).stats).toEqual(state.stats);
     // Two whole 2v2 bot matches.

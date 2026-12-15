@@ -98,6 +98,8 @@ describe("energy", () => {
       s.run(4);
       expect(a.energy, id).toBeCloseTo(rules.energy.start + rate * 4, 5);
       expect(b.energy, id).toBe(rules.energy.start);
+      expect(s.state.stats.players[0]!.centerTicks * TICK_DT).toBeCloseTo(4);
+      expect(s.state.stats.players[1]!.centerTicks).toBe(0);
       // The holder is driven off: now it is the other's.
       place(a, k * (r + 0.2), k * (r + 0.2));
       s.run(2);
@@ -251,8 +253,9 @@ describe("shards", () => {
     expect(energy.alive).toBe(true);
     // A little short of full is enough for energy: the last points before the ultimate, and the rest is lost.
     a.energy = rules.energy.max - 1;
-    expect(of(s.run(0.1), "shardTake").map((e) => e.kind)).toEqual(["energy"]);
+    expect(of(s.run(0.1), "shardTake")).toEqual([expect.objectContaining({ kind: "energy", amount: 1 })]);
     expect(a.energy).toBe(rules.energy.max);
+    expect(s.state.stats.players[0]!.shards).toBe(1);
     // Health a little short of full is not: one scratch does not let whoever is ahead walk a shard away.
     place(a, health.x, health.z);
     hurt(s.ctx, a, cfg.health - 1, null);

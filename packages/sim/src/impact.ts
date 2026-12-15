@@ -10,7 +10,7 @@ import { spillCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import type { SolidId } from "./events.ts";
 import type { Contact, Solid } from "./solids.ts";
-import { championById, companionOf, unitById, type Forced, type Unit } from "./state.ts";
+import { championById, companionOf, creditOf, unitById, type Forced, type Unit } from "./state.ts";
 import { applyStatuses, barbStacks, removeStatus, statusTime } from "./status.ts";
 
 /** A solid thing as an event names it. */
@@ -52,7 +52,7 @@ export function shoveImpact(ctx: Ctx, t: Unit, c: Contact): void {
     hurt(ctx, t, rules.bump.damage + barbs.damage, source, { dot: true, blow: true });
     return;
   }
-  ctx.events.push({ t: "slam", unit: t.id, into: solidId(c.solid), x, z, stacks: barbs.stacks });
+  ctx.events.push({ t: "slam", unit: t.id, by: f.source, into: solidId(c.solid), x, z, stacks: barbs.stacks });
   stun(ctx, t, (f.slamStun + barbs.stun) * ctx.state.tuning.slamStun, source);
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
@@ -71,7 +71,7 @@ export function shoveImpact(ctx: Ctx, t: Unit, c: Contact): void {
 export function setDownImpact(ctx: Ctx, t: Unit, c: Contact, source: Unit | null): "slam" | "bump" | null {
   const impact = BODY_IMPACT[c.body];
   if (impact === "bounce") return null;
-  ctx.events.push({ t: impact, unit: t.id, into: solidId(c.solid), x: t.x, z: t.z, stacks: 0 });
+  ctx.events.push({ t: impact, unit: t.id, ...(impact === "slam" ? { by: creditOf(ctx.state, source ?? undefined)?.id ?? -1 } : {}), into: solidId(c.solid), x: t.x, z: t.z, stacks: 0 });
   if (impact === "slam") {
     stun(ctx, t, statusTime(t, "stun") + rules.slam.stun * ctx.state.tuning.slamStun, source);
     hurt(ctx, t, rules.slam.damage, source, { dot: true, blow: true });

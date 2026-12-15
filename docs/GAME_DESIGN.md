@@ -96,8 +96,7 @@ and surfaces ([`ARENAS.md`](ARENAS.md)), fog of war and the **slam**: a strong s
 
 ### Match score
 
-A short summary on the end screen, to name the MVP and to compare who played well; not a statistics sheet. One row a
-champion, the viewer's team first:
+The end screen opens on **Overview** with one row per champion and the viewer's team first.
 
 - **K/D.** A kill goes to the last enemy champion that hurt the one who died.
 - **Damage**: dealt to enemy champions, including what a shield took.
@@ -111,7 +110,15 @@ champion, the viewer's team first:
 
 The screen opens on the whole match. The chips under it (**Match**, then one a round, coloured won, lost or replayed)
 switch the table to that round alone; its MVP is the best score on the team that won the round. A blow during a round's
-closing delay still counts for that round.
+closing delay still counts for that round. The selected view stays open when switching rounds.
+Two more views explain what happened without adding points or changing the MVP.
+
+- **Combat** counts enemy champions slammed into hard surfaces, enemy wind-ups and channels interrupted by direct
+  control, successful counters and enemy companions defeated. A bump against wood is excluded from slams.
+  Interruptions exclude voluntary cancels and deaths. Only a triggered counter earns credit.
+- **Resources** shows the time each champion held the center with no enemy present, shards taken, and energy
+  spent separately on R, EX and X. Two allies standing together both count the time, even at full energy.
+  A free redirect or a refunded cast adds nothing. These totals are available after the match only.
 
 Weights in `packages/content/src/score.ts`; counted by `packages/sim/src/stats.ts` into the match state, so an online
 player gets the server's numbers with the snapshots.
@@ -185,7 +192,7 @@ A round is fought over three things, and they pull in opposite directions.
 |---|---|---|---|
 | **The dais** | The middle, all round long | **2 energy a second** (`rules.energy.center`) | Each champion of the team that stands on it **alone**, the whole rate each, not shared. With champions of both teams on it, nobody |
 | **The orb** | The middle, from 15 s; back 20 s after it is broken. 40 health in a duel, 50 in 2v2, 60 in 3v3 (`arena.orb`: more hands break it faster) | +20 health, +25 energy | Whoever lands the last hit |
-| **Shards** | Out by the rim, from 10 s; each back 20 s after it is taken | +10 health (green) or +10 energy (amber) (`rules.shards`) | Whoever walks over it: a green one only if they can use all of it, an amber one unless their bar is full |
+| **Shards** | Out by the rim, from 10 s; each back 20 s after it is taken | +10 health (green) or up to 10 energy (amber) (`rules.shards`) | Whoever walks over it: a green one only if they can use all of it, an amber one unless their bar is full |
 | **Essence** | Where a champion fell, while a team-mate of theirs still stands; lies there for the rest of the round | +20 health and the fallen's energy, rounded up to 25 (0, 25, 50, 75 or 100) (`rules.essence`) | A team-mate of the fallen who walks over it, while they can use any of it; never an enemy |
 
 - **Energy does not come with time.** Time gives energy only on the dais. Everywhere else it comes from hits, healing,
@@ -200,9 +207,9 @@ A round is fought over three things, and they pull in opposite directions.
   bar is lit.
 - **Shards are the rim's answer to the middle.** They lie against the back of a wall, on the side away from the middle,
   two of each kind, point-symmetric (where on each arena: [`ARENAS.md`](ARENAS.md)). To get one from the dais a champion
-  has to go round the wall, out of the middle's sight. A champion on the ground takes one by walking over it **only if
-  it can use the whole of it**: one missing less than 10 health (or 10 energy) leaves it lying. So the side that is
-  ahead cannot walk a health shard away from the side that needs it, and none of a shard is wasted.
+  has to go round the wall, out of the middle's sight. A grounded champion must be missing at least 10 health to take
+  a green shard. An amber shard fills up to 10 energy whenever the bar has room. At 99 energy it gives 1,
+  the rest is lost and the shard starts its usual 20 s respawn.
 - **How a shard looks**: a small ball of light hovering over its spot, green for health, amber for energy, with a ring
   on the floor where it is taken. While it is away only the ring stays, so the spots are learned once.
 - **The essence of the fallen** (Battlerite's death orb): a champion who falls while a team-mate still stands leaves
@@ -391,7 +398,8 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 - **Every gameplay event has a sound**, panned and attenuated by position; round-flow cues duck the rest of the mix.
 - **Health and energy are read on the champion**, not at the bottom of the screen (as in Battlerite). Over every
   champion: its name or status tag, its health in blocks, the cast bar; over the viewer's team also the energy in four
-  plates. The dock is only the buttons.
+  plates. In team fights a small ivory pointer stays under the viewer's bar, even during control.
+  The viewer's bar draws in front of overlapping bars. The dock is only the buttons.
 - **The teams' frames**: the viewer's team down the left edge, the enemies down the right; a portrait, the name, the
   health in blocks, and for an ally the energy and a gold ring when its ultimate is ready. An enemy's frame shows its
   health even in the fog: it says how the round stands, not where anyone is. The scoreboard at the top is the round wins

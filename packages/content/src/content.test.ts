@@ -767,6 +767,25 @@ describe("what works with R (links.ts)", () => {
 });
 
 describe("rules a description names", () => {
+  it("ties stated wind-ups and direct damage to their own fields, including empowered wind-ups", () => {
+    for (const c of playableChampions) {
+      const buttons = Object.values(c.abilities).flatMap(a => a ? versions(a) : []);
+      if (c.mouth) buttons.push(c.mouth.spit);
+      for (const a of buttons) {
+        const times = Array.from(a.description.matchAll(/\{([\d.]+) s\} wind-up/g), m => Number(m[1]));
+        if (times.length) {
+          expect(times[0], a.id).toBe(a.castTime);
+          if (times.length > 1) expect(times.slice(1), a.id).toEqual(["empoweredCastTime" in a ? a.empoweredCastTime : undefined]);
+        }
+        // EX cards only list the changes. On the base button, another value of the same kit cannot
+        // stand in for the hit's damage (a duration, a range, another ability's damage).
+        if (!exBaseOf(a.id) && "onHit" in a && a.onHit?.damage) {
+          expect(a.description, a.id).toContain(`{${a.onHit.damage} damage}`);
+        }
+      }
+    }
+  });
+
   it("Moonshard's description gives light's meters as the rule has it (rules.displacement, not Lune's own numbers)", () => {
     expect(abilityById("lune.moonshard")?.description).toContain(`{${rules.displacement.lightPerStack} m}`);
   });

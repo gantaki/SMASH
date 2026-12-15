@@ -40,6 +40,7 @@ import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeD
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
 import type { Ctx } from "./context.ts";
+import { recordSpend } from "./stats.ts";
 import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { startGust } from "./gust.ts";
@@ -469,7 +470,10 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   if (!a || emptyRecall(u, a)) return;
   if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return;
   unveil(ctx, u, a);
-  if (a.energyCost) u.energy = Math.max(0, u.energy - a.energyCost);
+  if (a.energyCost) {
+    recordSpend(ctx.state, u.id, slot, Math.min(u.energy, a.energyCost));
+    u.energy = Math.max(0, u.energy - a.energyCost);
+  }
   if (chargesLeft(u, slot) !== null) {
     // A charge is spent; the clock toward the next one back starts if none was running (units.ts `recharge`).
     u.spent[slot] += 1;
@@ -1223,11 +1227,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     ctx.events.push({ t: "melt", unit: u.id, x: u.x, z: u.z, duration: a.duration, abilityId: a.id });
   },
 
-  effigy(ctx, u, a) {
+  effigy(ctx, u, a, slot) {
     if (!effigyVictim(ctx.state, u, a)) {
       // Whoever was to be taken is gone (dead, out of sight, out of reach) by the end of the wind-up: nothing rises,
       // and the energy is not spent.
-      if (a.energyCost) u.energy = Math.min(rules.energy.max, u.energy + a.energyCost);
+      if (a.energyCost) {
+        recordSpend(ctx.state, u.id, slot, -a.energyCost);
+        u.energy = Math.min(rules.energy.max, u.energy + a.energyCost);
+      }
       return;
     }
     raiseEffigy(ctx, u, a);

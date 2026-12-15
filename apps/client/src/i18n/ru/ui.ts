@@ -213,6 +213,27 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "{{n}} a second of control": "{{n}} за секунду контроля",
   "{{n}} a kill": "{{n}} за убийство",
   Player: "Игрок",
+  "Overview": "Итоги",
+  "Resources": "Ресурсы",
+  "Statistics": "Статистика",
+  "Slams": "Удары о стены",
+  "Enemy champions slammed into hard surfaces": "Сколько раз вы вбили врага в стену или другое твёрдое препятствие",
+  "Interrupts": "Прерывания",
+  "Enemy wind-ups and channels stopped by your control": "Сколько раз ваш контроль прервал подготовку или поддержание вражеского умения",
+  "Counters": "Контратаки",
+  "Attacks that triggered your counter": "Атаки, на которых сработала ваша контратака",
+  "Companions": "Компаньоны",
+  "Enemy companions you defeated": "Сколько вражеских компаньонов вы победили",
+  "Center": "Центр",
+  "Time on the center with no enemies on it, even at full energy": "Время в центре без противников, включая время с полной энергией",
+  "Shards": "Осколки",
+  "Health and energy shards collected": "Собранные осколки здоровья и энергии",
+  "R spent": "Расход R",
+  "Energy spent on companion commands": "Энергия, потраченная на команды компаньону",
+  "EX spent": "Расход EX",
+  "Energy spent on EX abilities": "Энергия, потраченная на EX",
+  "X spent": "Расход X",
+  "Energy spent on ultimates": "Энергия, потраченная на ультимейты",
   "Kills / deaths": "Убийства / смерти",
   "K/D": "У/С",
   "Damage dealt to enemy champions": "Урон по вражеским чемпионам",
@@ -499,8 +520,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Tip: the first to win {{{rounds}} rounds} takes the match.": "Совет: матч берёт тот, кто первым выиграет {{{rounds}} раунда}.",
   "Tip: a round starts with no energy. Land hits or hold the dais to earn your first R.":
     "Совет: раунд начинается без энергии. Попадайте или держите помост, чтобы заработать первый R.",
-  "Tip: shards lie away from the middle: green for {{{health}} health}, gold for {{{energy}} energy}.":
-    "Совет: вдали от центра лежат осколки: зелёный даёт {{{health}} здоровья}, золотой — {{{energy}} энергии}.",
+  "Tip: green shards need room for {{{health}} health}. Gold shards give up to {{{energy}} energy}.":
+    "Совет: зелёный осколок можно взять, когда не хватает хотя бы {{{health}} здоровья}. Золотой даёт до {{{energy}} энергии}.",
   "Tip: a heal brings health back only to {{{margin}} health} above the lowest it has been this round.":
     "Совет: лечение возвращает здоровье не выше чем на {{{margin}} здоровья} над минимумом за раунд.",
   "Tip: from {{{at}} s} sudden death shrinks the safe zone. Outside it you take damage.":

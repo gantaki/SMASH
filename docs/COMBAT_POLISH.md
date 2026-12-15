@@ -346,16 +346,29 @@ landing recovery, a quick recall, two simultaneous fans and the routing of mouth
 - [x] Remove the obsolete 1–6 range message. Check all six existing panel tabs at 1366×768 in Russian.
   Let multiline camera labels size their rows and keep the full controls list visible at 1280×720 and above.
 - [x] Keep Tab descriptions clear of the score columns and the training panel. In Chromium with fallback fonts
-  and again with local Rubik and Russo One from Fontsource, measured all 19 kits in EN and RU, base and Shift, with six frames at 800×600, 1024×768, 1280×720,
-  1366×768 and 1920×1080. No overflow or score overlap. Shorter windows can scroll.
-- [ ] Check team contrast on all arenas with fog, allies and overlapping effects in live 3v3.
+  and again with local Rubik and Russo One from Fontsource, measured all 19 kits in EN and RU, base and Shift,
+  with six frames at 800×600, 1024×768, 1280×720, 1366×768 and 1920×1080. No overflow or score overlap. Shorter windows can scroll.
+- [x] Outline overhead names and put a small ivory pointer under the local bar in team fights. Keep it
+  above other bars when they overlap. Check staged 3v3 views on Classic, Forge, Frost, Quay, Press and
+  Thunder with the local champion stunned. Alternate sides. Verify that only one bar carries the pointer,
+  no enemy bar has energy and the tag stays visible. Check fog and hidden casts separately in Playwright.
+- [ ] Repeat in a live 3v3 with overlapping effects. Watch for other bars obscuring each other during dives.
   Consider slow motion, frame stepping, event timing,
   directional movement, audio isolation or an opponent view only if testing needs them in the existing range.
 - [x] Correct Grakk radii and Lune cast plus delay in English and Russian. Update the roster and voice counts.
-- [ ] Reconcile shard rules with runtime and audit the remaining numbers in both languages.
-  Derive numeric text from content where practical.
-- [ ] Add post-round slam, interrupt, counter, heavy accuracy, center, companion, energy and save metrics.
-  Define credit for fans, pierces, assists and overheal before scoring them.
+- [x] Reconcile the shard tip, rule text and pickup number. A green shard needs space for the full heal.
+  A gold shard can top up 99 to 100, now with a +1 popup. Pickup conditions and amounts are unchanged.
+- [x] Compare numbers in all 153 EN/RU ability descriptions across 19 kits, including EX and Spit Out.
+  Add checks against the exact wind-up and direct hit fields. The second wind-ups on Maul and Fang match
+  the empowered variants. The base cards with positive top-level hit damage all name that damage.
+- [ ] Audit conditional damage, travel time and composite radii against the actual events for each kit.
+- [x] Add Combat and Resources views to the match and individual round tables. Count slams, enemy
+  interruptions, counters, companion kills, center time, shards and energy spent on R, EX and X.
+  Keep scoring and MVP unchanged. Check round totals against the match, a reconnected guest against
+  server totals, and the six-player layout in both languages at the five sizes above.
+- [ ] Define heavy accuracy and saves before exposing them. Count a fan or piercing cast once if it hits
+  at least one enemy champion. Verify cast attribution across delayed impacts and multiple targets first.
+  For saves distinguish prevented lethal damage from overheal, self-protection and assistance.
 - [ ] Compare 0, 12.5 and 25 starting energy in human sessions. Record first R, EX versus R spend, first X,
   orb contests, comeback rate from 0–2 and time to first match. Baseline stationary primary-only test at 2 m
   against Krom outside center gave 1.88–3.83 s to 25, median 2.77 s. Hystrix dealt 120 in 5 s at 2 m and 72 at 6 m.
