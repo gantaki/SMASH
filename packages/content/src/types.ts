@@ -566,6 +566,8 @@ export interface ZoneSpec {
 }
 
 export interface GroundAoeAbility extends AbilityCommon {
+  /** One needle at the centre or several equally spaced around the rim at impact. */
+  plantPins?: number;
   /** Line effects use radius as half-width and delay as their warning or second press window. */
   unravel?: { range: number; interval: number; travel: number; hits: number; status: StatusSpec; extras?: number; distance: number; returnCompanion?: { delay: number; damage: number } };
   seam?: { bends: number; viaCompanion?: boolean; silence: number; distance: number; pullDuration: number };
@@ -1136,6 +1138,7 @@ export interface BlockAbility extends AbilityCommon {
  * control and debuffs from all of them. A haste sprint, a team shield, a purge: all data, no new sim code.
  */
 export interface BuffAbility extends AbilityCommon {
+  plantPin?: boolean;
   reinforce?: { amount: number; limit: number };
   /**
    * A blow round the caster as the buff goes on: every enemy within `radius` takes `onHit`, thrown away from the caster

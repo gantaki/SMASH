@@ -1,7 +1,7 @@
 // Ability pipeline: tryCast → (wind-up) → fire → behaviour for the ability's kind.
 // To add a mechanic: add a kind to packages/content/src/types.ts and one entry to `behaviors` below.
 
-import { closeSeam, startThreads, stepTarget, pinBlink } from "./stitch.ts";
+import { closeSeam, startThreads, stepTarget, pinBlink, plantPins } from "./stitch.ts";
 import {
   ABILITY_SLOTS,
   COOLDOWN_SLOTS,
@@ -967,6 +967,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       u.ammoIdle = 0;
       applyStatus(ctx, u, { id: "reload", duration: mag.reload }, { source: u, slot: "primary" });
     }
+    if (a.plantPin) plantPins(ctx, u, u, 0, 1);
     if (a.blast) takeOff(ctx, u, a.blast, a.id);
     ctx.events.push({ t: "buff", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id, ...(a.target ? { target: on[0]!.id } : {}) });
   },

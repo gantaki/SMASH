@@ -32,7 +32,7 @@ export const nagiFx: ChampionFxFactory = (kit) => {
       if ((a.vfx?.code !== "nagi_needle" && a.vfx?.code !== "nagi_silk") || c.hidden.has(unit)) return;
       begin(c.time);
       const shift = a.kind === "blink" ? 0 : .56;
-      const size = a.kind === "blink" ? 3.6 : a.kind === "groundAoe" && a.embroidery ? 2.6 : 2;
+      const size = a.kind === "blink" ? 3.6 : a.kind === "groundAoe" && (a.plantPins ?? 0) > 1 ? 2.6 : 2;
       silk.mark("wind", { x: x + dx * shift, z: z + dz * shift }, 1.34, size, k, .55 + .45 * k);
     },
 
@@ -40,15 +40,18 @@ export const nagiFx: ChampionFxFactory = (kit) => {
       if (e.t === "projectileSpawn" && code(e.abilityId) === "nagi_needle" && c.seen(e.owner,e.x,e.z)) {
         flashes.push({ x:e.x, z:e.z, y:1.32, age:0, size:.72, kind:"light" });
       }
-      if (e.t === "companionCover" || e.t === "counter") {
+      if (e.t === "companionCover" || e.t === "buff") {
         const unit = c.state.units.find(u => u.id === e.unit);
         if (unit && c.seen(unit.id,unit.x,unit.z)) {
           if (e.t === "companionCover" && unit.kind === "companion" && unit.def === "shuttle") {
             flashes.push({ x:e.x, z:e.z, y:.18, age:0, size:1.13, kind:"light" });
-          } else if (e.t === "counter" && unit.kind === "champion" && unit.sewing) {
+          } else if (e.t === "buff" && code(e.abilityId) === "nagi_silk") {
             flashes.push({ x:unit.x, z:unit.z, y:1.25, age:0, size:1.05, kind:"light" });
           }
         }
+      }
+      if (e.t === "groundBurst" && e.owner !== undefined && code(e.abilityId) === "nagi_silk" && c.seen(e.owner,e.x,e.z)) {
+        flashes.push({ x:e.x, z:e.z, age:0, size:e.radius * 2, kind:"wind", y:.25 });
       }
       if (e.t === "blink" && code(e.abilityId) === "nagi_silk") {
         for (const [x,z] of [[e.fromX,e.fromZ],[e.toX,e.toZ]] as const) {
@@ -60,7 +63,7 @@ export const nagiFx: ChampionFxFactory = (kit) => {
       }
       if (e.t === "damage" && code(e.abilityId) === "nagi_silk" && !c.hidden.has(e.target)) {
         const a = abilityById(e.abilityId!);
-        const size = a?.kind === "groundAoe" && a.embroidery ? 3.12 : 2.1;
+        const size = a?.kind === "groundAoe" && (a.plantPins ?? 0) > 1 ? 3.12 : 2.1;
         flashes.push({ x: e.x, z: e.z, age: 0, size, kind: "hit", y:1.42 });
       }
     },
@@ -72,7 +75,7 @@ export const nagiFx: ChampionFxFactory = (kit) => {
         if (u.kind === "companion" && u.def === "shuttle" && u.mode === "cover") {
           silk.mark("spool", c.pos(u), .09, 2.53, 0);
         }
-        if (u.kind === "champion" && u.sewing && statusOf(u, "counter")) {
+        if (u.kind === "champion" && u.sewing && statusOf(u, "haste") && statusOf(u, "shield")) {
           silk.mark("knot", c.pos(u), 1.15, 3.52, 0);
         }
       }

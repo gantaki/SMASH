@@ -44,6 +44,18 @@ function post(state: MatchState, u: ChampionUnit) {
   return pet && liesAsCover(pet) ? pet : undefined;
 }
 
+export function plantPins(ctx: Ctx, u: ChampionUnit, centre: Vec2, radius: number, count: number) {
+  if (count === 1) {
+    plant(ctx, u, centre);
+    return;
+  }
+  for (let i = 0; i < count; i++) {
+    const angle = i * 2 * Math.PI / count;
+    const aim = add(centre, scale({ x: Math.cos(angle), z: Math.sin(angle) }, radius));
+    plant(ctx, u, reach(ctx.state, centre, aim, radius));
+  }
+}
+
 function plant(ctx: Ctx, u: ChampionUnit, p: Vec2) {
   const a = kitAbility(u, "primary");
   if (!u.sewing || a?.kind !== "projectile" || !a.needle || u.dead) return;

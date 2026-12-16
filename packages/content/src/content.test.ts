@@ -407,12 +407,14 @@ describe("champion content", () => {
             expect(a.tether.perch, a.id).toBeGreaterThan(0);
             expect(a.tether.stopDistance, a.id).toBeGreaterThanOrEqual(0);
           }
-          if ((a.kind === "groundAoe" && (a.seam || a.unravel || a.embroidery)) ||
+          if ((a.kind === "groundAoe" && (a.seam || a.unravel || a.embroidery || a.plantPins)) ||
+              (a.kind === "buff" && a.plantPin) ||
               (a.kind === "counter" && a.knot) || (a.kind === "blink" && a.needleStep)) {
             const primary = c.abilities.primary;
             const pins = primary?.kind === "projectile" ? primary.needle : undefined;
             expect(pins?.limit, a.id).toBeGreaterThan(0);
             expect(pins?.duration, a.id).toBeGreaterThan(0);
+            if (a.kind === "groundAoe" && a.plantPins) expect(a.plantPins, a.id).toBeLessThanOrEqual(pins!.limit);
             if (a.kind === "groundAoe" && a.unravel) {
               validStatus(a.unravel.status, a.id);
               expect(a.unravel.range, a.id).toBeGreaterThan(0);

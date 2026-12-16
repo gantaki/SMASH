@@ -318,7 +318,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "nagi.baste": { clip: "unravel", strike: 0.4 },
         "nagi.baste.ex": { clip: "cross", strike: 0.4 },
         "nagi.backstitch": { clip: "slip", strike: 0.28 },
-        "nagi.snare": { clip: "knot", hold: true },
+        "nagi.snare": { clip: "knot" },
         "nagi.seam": { clip: "seal", strike: 0.35 },
         "nagi.spool": "shuttle",
         "nagi.cut": { clip: "stitch", strike: 0.7, max: 2.5 },

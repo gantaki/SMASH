@@ -694,7 +694,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Senba | Paper Frog | a delayed area: `frog` 2 s, broken by 20 damage |
 | Trill | Tacet | a shot: a 40% `slow` 2 s and `lento` 50% 3 s |
 | Solara | Solar Flare | a delayed flash that limits sight to 2.5 m for 1.5 s |
-| Zari | Sealed Lips | bend a thread around pins and press again for 0.7 s of silence. Spend WEAK for 1.2 s and a pull toward the pin |
+| Zari | Sealed Lips | a delayed circle plants one needle and silences enemies for 1 s |
 | Rosmar | Tangle | a shot: `ground` 2.5 s and a fading slow |
 
 ### R
@@ -745,7 +745,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Crane (flies) | [Senba](champions/senba.md) | hangs 5 s; a gate under it and a gate where she stood |
 | Fork | [Trill](champions/trill.md) | stands 6 s; its hum gives tempo, a Note through it rings a pulse |
 | Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m |
-| Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles, anchors a blink and adds a bend to Sealed Lips |
+| Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
 | Spirit (flies) | [Efua](champions/efua.md) | out 6 s: sits on the fighter it lands on or that touches it (an enemy is weakened, an ally steadied and hastened), or hangs; her Dread bursts round it and her Spirit Rush leaves from it |
 

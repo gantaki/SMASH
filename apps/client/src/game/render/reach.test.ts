@@ -30,7 +30,7 @@ describe("what a button covers on the floor (reach.ts)", () => {
   });
 
   it("distinguishes departures, arrivals, wider charges and line widths", () => {
-    const reach = (id: string, slot: "primary" | "secondary" | "q" | "e" | "mobility", ex = false) => {
+    const reach = (id: string, slot: "primary" | "secondary" | "q" | "e" | "mobility" | "ultimate", ex = false) => {
       const c = getChampion(id);
       const a = c.abilities[slot]!;
       return reachOf(ex ? a.ex! : a, c);
@@ -47,7 +47,8 @@ describe("what a button covers on the floor (reach.ts)", () => {
     expect(reach("solara", "secondary")).toMatchObject({ area: { radius: 2.5 }, outer: 3.5 });
     expect(reach("cairn", "primary")).toMatchObject({ area: { radius: 1.8 }, outer: 2.2 });
     expect(reach("nagi", "secondary")).toEqual({ reach: 10 });
-    expect(reach("nagi", "e")).toEqual({ reach: 9 });
+    expect(reach("nagi", "e")).toEqual({ reach: 9, area: { at: "edge", radius: 2 } });
+    expect(reach("nagi", "ultimate")).toEqual({ reach: 10, area: { at: "edge", radius: 3.5 } });
   });
 
   it("draws a companion command's throw and what the thing covers where it lands", () => {

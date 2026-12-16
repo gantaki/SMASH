@@ -7,7 +7,7 @@ import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
-import { pinShot, pushPins } from "./stitch.ts";
+import { pinShot, pushPins, plantPins } from "./stitch.ts";
 import { segmentDistance } from "./math.ts";
 import { gateOf, portalProjectile, rollCrateTo } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
@@ -1051,6 +1051,10 @@ export function updateGrounds(ctx: Ctx): void {
     const owner = unitById(state, g.owner) ?? null;
     // Snapshot the bonus once, at detonation. Even a miss spends the light, never the lamp's health or duration.
     const ability = abilityById(g.abilityId);
+    if (ability?.kind === "groundAoe" && ability.plantPins && owner?.kind === "champion") {
+      plantPins(ctx, owner, g, g.radius, ability.plantPins);
+      ctx.events.push({ t: "stitch", unit: owner.id, phase: "pin", x: g.x, z: g.z });
+    }
     const spendsLight = ability?.kind === "groundAoe" ? ability.spendsLight : undefined;
     let hit = g.onHit;
     if (spendsLight && owner?.kind === "champion" && state.phase === "fight") {
