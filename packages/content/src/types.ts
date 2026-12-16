@@ -155,8 +155,8 @@ export interface ProjectileVisual {
 }
 
 export interface MagneticReturn {
-  /** Mirror two outward arcs. Both must hit the same target to apply the status. */
-  cross?: { width: number; widthRatio: number; status: StatusSpec };
+  /** Mirror two outward arcs that meet at full range. */
+  cross?: { width: number; widthRatio: number };
   pause: number;
   warning: number;
   onHit: OnHit;
@@ -647,6 +647,8 @@ export interface BlinkAbility extends AbilityCommon {
   /** Immaterial frames (ADR 0047). */
   immaterial?: ImmaterialSpec;
   maxRange: number;
+  /** A blast centred on the caster before the blink. */
+  takeoff?: BlinkAbility["arrival"];
   /** A blast where the caster arrives: everyone within `radius` of that point takes onHit, thrown away from it. */
   arrival?: { radius: number; onHit: OnHit; cratePush?: number };
   /**
@@ -781,7 +783,7 @@ export interface FirewallAbility extends AbilityCommon {
   allies?: readonly StatusSpec[];
   /**
    * Its owner's shots that cross it are boosted from then on, on every hit they land (a disc's way back too): `damage`
-   * more, and `status` put on as well (Ferro's Flux Gate). Not the `kindled` of a shot, which any of its owner's
+   * more, and `status` put on as well. Not the `kindled` of a shot, which any of its owner's
    * firewalls lights and which replaces what the shot lands.
    */
   shotBoost?: ShotBoost;

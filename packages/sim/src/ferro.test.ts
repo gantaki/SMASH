@@ -45,7 +45,7 @@ describe("Ferro", () => {
     expect(hero.x - start).toBeCloseTo(8);
   });
 
-  it("Crosscut splits around the centre line, meets 13 m ahead and marks on the second hit", () => {
+  it("Crosscut splits around the centre line, meets 13 m ahead without applying Magnet", () => {
     const { hero, foe, state, run } = arena();
     const hp = foe.hp;
     foe.x = 9;
@@ -62,10 +62,13 @@ describe("Ferro", () => {
       expect(p.z).toBeCloseTo(4.5);
     }
     expect(hp - foe.hp).toBe(20);
-    expect(statusOf(foe, "magnet")?.total).toBe(3);
+    expect(hasStatus(foe, "magnet")).toBe(false);
     expect(hasStatus(foe, "stun")).toBe(false);
     run(.65);
     expect(hp - foe.hp).toBe(28);
+    expect(state.projectiles.every(p => p.disc?.personal)).toBe(true);
+    run(.3);
+    expect(hasStatus(foe, "magnet")).toBe(false);
     expect(state.projectiles).toHaveLength(0);
   });
 
@@ -217,35 +220,28 @@ describe("Ferro", () => {
     expect(hasStatus(far.foe, "magnet")).toBe(false);
   });
 
-  it("Flux Gate is a wider field that grounds and magnetises enemies and shields him as he walks through", () => {
-    const { hero, foe, run, state } = arena();
-    run(.68, "e", 1, 4.5, true);
+  it.each([[-6, -8.5], [2, -.5]])("Remanence marks and repels a target at x=%s", (x, end) => {
+    const { hero, foe, run } = arena();
+    foe.x = x;
+    const hp = foe.hp;
+    run(.65, "mobility", 4, 4.5, true);
+    expect(hero.x).toBeCloseTo(4);
     expect(hero.energy).toBe(rules.energy.max - rules.energy.exCost);
-    expect(state.firewalls[0]?.halfLength).toBe(4);
-    expect(hasStatus(foe, "ground")).toBe(true);
-    expect(hasStatus(foe, "magnet")).toBe(true);
-    expect(statusOf(foe, "shield")).toBeUndefined();
-    expect(hasStatus(hero, "shield")).toBe(false);
-    hero.x = 1;
-    hero.z = 2;
-    run(.05);
-    expect(statusOf(hero, "shield")?.amount).toBe(10);
+    expect(statusOf(foe, "magnet")?.total).toBe(2.5);
+    expect(foe.x).toBeCloseTo(end, 1);
+    expect(foe.hp).toBe(hp);
   });
 
-  it("boosts his discs that fly through Flux Gate: more damage, and a magnet on whoever they hit, both ways", () => {
-    const { foe, run, state } = arena();
-    foe.x = 4;
-    run(.68, "e", 1, 4.5, true);
-    expect(hasStatus(foe, "magnet")).toBe(false);
+  it.each([true, false])("Remanence can slam into concrete at either end (departure %s)", (departure) => {
+    const { hero, foe, run } = arena();
+    hero.z = foe.z = 1.8;
+    hero.x = departure ? 4 : -4;
+    foe.x = 6;
     const hp = foe.hp;
-    run(.6, "primary");
-    expect(state.projectiles[0]?.boost?.damage).toBe(3);
-    expect(hp - foe.hp).toBe(8 + 3);
+    run(.65, "mobility", departure ? -4 : 4, 1.8, true);
     expect(hasStatus(foe, "magnet")).toBe(true);
-    // Magnetised by its own hit, the disc comes back into the enemy, still boosted.
-    run(.8);
-    expect(hp - foe.hp).toBe(8 + 3 + 6 + 3);
-    expect(state.projectiles).toHaveLength(0);
+    expect(hasStatus(foe, "stun")).toBe(true);
+    expect(hp - foe.hp).toBe(rules.slam.damage);
   });
 
   it("does not boost a disc through the plain Flux", () => {

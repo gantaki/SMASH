@@ -791,6 +791,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   blink(ctx, u, a, slot) {
     const p = blinkTarget(ctx.state, u, a);
     if (a.needleStep) pinBlink(ctx, u, p, slot, a.needleStep.duration);
+    if (a.takeoff) takeOff(ctx, u, a.takeoff, a.id);
     if (a.departure) blinkPuff(ctx, u, a, a.departure);
     ctx.events.push({ t: "blink", abilityId: a.id, unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
     u.x = p.x;

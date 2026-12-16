@@ -67,7 +67,7 @@ export type StatusId =
   | "maul"
   // a wound that bleeds faster the more it walks (Borza's Barbed Bolt and Snare)
   | "bleed"
-  // a pull on its bearer for its enemy's returning discs (Ferro's Disassemble, Flux and Flux Gate)
+  // a pull on its bearer for its enemy's returning discs (Ferro's Disassemble, Remanence and Flux)
   | "magnet";
 
 /**
@@ -405,7 +405,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    */
   bleed: { category: "debuff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", walking: 2, mote: "body", description: "Takes damage every half second while it lasts, twice as often while it walks.", label: "bleed", color: "#b0142c", rank: 1 },
   /**
-   * Magnetised (Ferro's Disassemble, Flux and Flux Gate): his discs that turn back while it is on fly at it instead
+   * Magnetised (Ferro's Disassemble, Remanence and Flux): his discs that turn back while it is on fly at it instead
    * of at him or his Core, the nearest such enemy to each disc (packages/sim/src/projectiles.ts). It stops nothing the
    * bearer does. Champions only.
    */

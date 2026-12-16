@@ -385,7 +385,7 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   ground** (a circle, a dome, a stripe or a shock along the floor, a wall's footprint, a blink's landing blast): that is
   where not to stand. What goes from the caster along the aim (a skill-shot, a fan, a cone, a charge's path, a throw, a
   blink's spot) is the caster's aim and is drawn for the caster alone, as in Battlerite: the other side reads the
-  champion, its cast bar and its sound, and dodges. So is what a shot shows in flight (Ferro's discs' way back). An
+  champion, its cast bar and its sound, and dodges. An
   ally's area is drawn at half the strength of the viewer's own and the other team's: nobody steps out of an ally's blow. A delayed area's clock is its
   closing ring alone; its edge holds still. Numbers and reasons: [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
 - **An area that lies on the ground** (a burning trail, a puddle) says where it landed at full strength, then within
@@ -482,7 +482,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 [ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
 
 - **One EX per champion, two for Ferro**, on any of the five cooldown buttons (LMB to E), never on R or the ultimate, which
-  are paid with energy already. F casts Crosscut for Ferro. Flux Gate uses Shift + E. An EX on E is still control, as its button is (Ferro's Flux Gate).
+  are paid with energy already. F casts Crosscut for Ferro. Remanence uses Shift + Space.
 - **Same button, same cooldown.** Whichever version is played, the button goes on its cooldown. The energy is paid when
   the ability fires (a cancelled or interrupted wind-up costs nothing). Where the button's cooldown is too short to hold
   the EX back (a basic attack's), the EX has a timer of its own (`exCooldown`): Fanfire's 6 s. With Shift held its slot
@@ -514,8 +514,8 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
 | Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 16 shield for nearby allies and herself |
-| Ferro | Shift + RMB | **Crosscut** | Two discs meet 13 m ahead for 10 damage each. Hit the same enemy with both on the way out for 3 s of `magnet`. Each returns for 4 damage |
-| Ferro | Shift + E | **Flux Gate** | Flux 8 m across instead of 6, with a 1.2 s `ground` too; each ally who crosses it, Ferro included, gets a 10 shield for 2 s; his discs that fly through it deal 3 more on every hit and put on `magnet` |
+| Ferro | Shift + RMB | **Crosscut** | Two discs meet 13 m ahead for 10 damage each. Each returns for 4 damage |
+| Ferro | Shift + Space | **Remanence** | Both ends of the blink apply `magnet` for 2.5 s and knock enemies within 3 m back 2.5 m. Both can cause a wall slam. |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---

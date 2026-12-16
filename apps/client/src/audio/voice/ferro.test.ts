@@ -35,7 +35,7 @@ it("plays the matching release line, the gate's as the field's", () => {
       expect(out).toContainEqual({ unit, champion: "ferro", event });
     }
   }
-  expect(ferroVoice.calls!["ferro.flux.ex"]).toBe(ferroVoice.calls!["ferro.flux"]);
+  expect(ferroVoice.calls!["ferro.disassemble.ex"]).toBe(ferroVoice.calls!["ferro.disassemble"]);
 });
 
 it("announces Singularity once even if the audio cooldown expires during its wind-up", () => {

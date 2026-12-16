@@ -140,7 +140,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "ferro.disassemble": { clip: "disassemble", strike: 10 / 23 },
         "ferro.plating": "plating",
         "ferro.flux": { clip: "flux", strike: 15 / 27 },
-        "ferro.flux.ex": { clip: "fluxGate", strike: 15 / 27 },
+        "ferro.disassemble.ex": { clip: "disassemble", strike: 10 / 23 },
         "ferro.core": "deploy",
         "ferro.singularity": { clip: "scatter", strike: 17 / 39 },
       },

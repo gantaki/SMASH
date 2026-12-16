@@ -1,12 +1,15 @@
 import type { StatusSpec } from "../statuses.ts";
-import type { Champion, CompanionDef, FirewallAbility, ProjectileAbility } from "../types.ts";
+import type { Champion, CompanionDef, BlinkAbility, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
 const FIELD = "#18efd8";
 const COPPER = "#ff9657";
 const MAGNET = "#ff2e9a";
-/** Pulls his returning discs onto whoever wears it (STATUSES.magnet): Crosscut, Disassemble, Flux and Flux Gate put it on. */
+/** Pulls his returning discs onto whoever wears it (STATUSES.magnet): Disassemble, Remanence and Flux put it on. */
 const magnet: StatusSpec = { id: "magnet", duration: 2.5 };
+const pulse: NonNullable<BlinkAbility["arrival"]> = {
+  radius: 3, onHit: { damage: 0, status: [magnet], knockback: { distance: 2.5, duration: 0.2 } }, cratePush: 6,
+};
 const core: CompanionDef = {
   id: "lodestone", name: "Core", hp: 30, radius: 0.56, moveSpeed: 12, commandSpeed: 28, flying: true,
   follow: { angleDeg: 0, distance: 0 }, attack: { kind: "none" },
@@ -32,7 +35,7 @@ export const ferro: Champion = {
     },
     secondary: withEx<ProjectileAbility>({
       kind: "projectile", id: "ferro.polarity", name: "Polarity", icon: "polarity",
-      description: "A disc flies {13 m} through enemies for {8 damage}. After {0.45 s} it marks its return path for {0.3 s}, then deals {12 damage} with *Knockback* {3.5 m}.",
+      description: "A disc flies {13 m} through enemies for {8 damage}. After {0.45 s} it locks onto its target for {0.3 s}, then deals {12 damage} with *Knockback* {3.5 m}.",
       cooldown: 6.5, castTime: 0.7, castMoveMultiplier: 0.25,
       speed: 40, range: 13, radius: 0.5, onHit: { damage: 8 },
       magneticReturn: { pause: 0.45, warning: 0.3, onHit: { damage: 12, knockback: { distance: 3.5, duration: 0.2 } } },
@@ -40,19 +43,23 @@ export const ferro: Champion = {
       sfx: { cast: "ferro_wind", fire: "ferro_heavy", hit: "ferro_slam", lock: "ferro_lock", return: "ferro_return", catch: "ferro_catch" },
     }, {
       id: "ferro.polarity.ex", name: "Crosscut",
-      description: "Two discs deal {10 damage} each and meet {13 m} ahead. Hit with both on the way out: [magnet] for {3 s}. After {0.45 s} they return for {4 damage} each.",
+      description: "Two discs deal {10 damage} each and meet {13 m} ahead. After {0.45 s} they return for {4 damage} each.",
       onHit: { damage: 10 },
-      magneticReturn: { cross: { width: 2, widthRatio: 1 / 6, status: { id: "magnet", duration: 3 } }, pause: 0.45, warning: 0, onHit: { damage: 4 } },
-      color: MAGNET,
+      magneticReturn: { cross: { width: 2, widthRatio: 1 / 6 }, pause: 0.45, warning: 0, onHit: { damage: 4 } },
+      visual: { core: "#bd75ff", glow: "#bd75ff", size: 0.48, heavy: true }, color: "#bd75ff",
     }),
-    mobility: {
+    mobility: withEx<BlinkAbility>({
       kind: "blink", id: "ferro.disassemble", name: "Disassemble", icon: "disassemble",
       description: "Blinks up to {8 m}. *Immaterial* during the {0.35 s} wind-up. Enemies within {3 m} of where he left get [magnet] for {2.5 s}.",
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       cooldown: 7, castTime: 0.35, castMoveMultiplier: 0, maxRange: 8,
       departure: { radius: 3, status: [magnet] }, color: FIELD,
       sfx: { cast: "ferro_split", fire: "ferro_blink" },
-    },
+    }, {
+      id: "ferro.disassemble.ex", name: "Remanence", shiftOnly: true,
+      description: "As *Disassemble*. Both at departure and arrival, enemies within {3 m} get [magnet] for {2.5 s} and *Knockback* {2.5 m}. Can cause a *Wall slam*.",
+      departure: undefined, takeoff: pulse, arrival: pulse, color: MAGNET,
+    }),
     q: {
       kind: "buff", id: "ferro.plating", name: "Plating", icon: "plating",
       description: "Gains a [shield] of {12} for {3 s}. Enemies within {2.5 m} get a {weak} *Knockback* {1.5 m}. Each disc he catches adds {3} to the shield, up to {3} times.",
@@ -60,22 +67,14 @@ export const ferro: Champion = {
       blast: { radius: 2.5, onHit: { damage: 0, knockback: { distance: 1.5, duration: 0.15 } }, cratePush: 4 },
       reinforce: { amount: 3, limit: 3 }, color: COPPER, sfx: { fire: "ferro_armor" },
     },
-    e: withEx<FirewallAbility>({
+    e: {
       kind: "firewall", id: "ferro.flux", name: "Flux", icon: "ferroFlux",
       description: "A field {6 m} across, up to {8 m} away, lasts {3 s}. On first contact each enemy gets a {50%} [slow] for {1 s} and [magnet] for {2.5 s}.",
       cooldown: 9, castTime: 0.5, castMoveMultiplier: 0.2, maxRange: 8,
       halfLength: 3, halfWidth: 0.4, duration: 3, tickInterval: 0.5, once: true,
       onTick: { damage: 0, status: [{ id: "slow", amount: 0.5, duration: 1 }, magnet] },
       color: FIELD, sfx: { fire: "ferro_flux" },
-    }, {
-      id: "ferro.flux.ex", shiftOnly: true, name: "Flux Gate",
-      description: "As *Flux*, {8 m} across, plus [ground] for {1.2 s}. Allies crossing it, him too, get a [shield] of {10} for {2 s}. His discs through it deal {3} more and put on [magnet].",
-      halfLength: 4, halfWidth: 0.6,
-      onTick: { damage: 0, status: [{ id: "ground", duration: 1.2 }, { id: "slow", amount: 0.5, duration: 1 }, magnet] },
-      allies: [{ id: "shield", amount: 10, duration: 2 }],
-      shotBoost: { damage: 3, status: [magnet] },
-      color: MAGNET, sfx: { fire: "ferro_echo" },
-    }),
+    },
     companion: {
       kind: "companionCommand", id: "ferro.core", name: "Core", icon: "lodestone",
       description: "His *Core* ({10 m}, {5 s}) draws discs. Within {4 m}: [slow] from {30%} to {60%} near the centre. On return (or R again): {3} [shield] per catch for {3 s}.",

@@ -39,6 +39,7 @@ describe("what a button covers on the floor (reach.ts)", () => {
     expect(reach("hush", "mobility")).toEqual({ reach: 7, departure: 2.5, area: { radius: 2.5, at: "edge" } });
     expect(reach("trill", "mobility", true)?.departure).toBe(3);
     expect(reach("ferro", "mobility")?.area).toEqual({ at: "self", radius: 3 });
+    expect(reach("ferro", "mobility", true)).toEqual({ reach: 8, departure: 3, area: { radius: 3, at: "edge" } });
     expect(reach("ferro", "q")?.area).toEqual({ at: "self", radius: 2.5 });
     expect(reach("borza", "mobility")?.area).toEqual({ at: "self", radius: 2.5 });
     expect(reach("borza", "e")?.area).toEqual({ at: "edge", radius: 1.2 });

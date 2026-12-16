@@ -767,15 +767,13 @@ export function updateProjectiles(ctx: Ctx): void {
       }
       // A hook that throws over its caster hauls the orb past his side (as it does a crate): only a body is thrown.
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
-      const cross = p.disc?.phase === "out" && p.disc.spec.cross;
-      if (cross && p.hits.includes(key)) onHit = { ...onHit, status: [cross.status] };
       const repeat = p.disc?.spec.repeatDamage;
       if (repeat !== undefined && p.hits.includes(key)) onHit = { damage: repeat };
       if (p.boost) onHit = { ...onHit, damage: onHit.damage + p.boost.damage, ...(p.boost.status ? { status: [...(onHit.status ?? []), ...p.boost.status] } : {}) };
       const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId, release: p.release } : {}) });
       if (landed && p.salvo >= 0 && p.volley < 0 && p.onHit.barbs) quillTarget = key;
       if (landed && owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p, pos);
-      if (landed && (repeat !== undefined || cross) && p.salvo >= 0) {
+      if (landed && repeat !== undefined && p.salvo >= 0) {
         for (const q of state.projectiles) if (q.salvo === p.salvo && !q.hits.includes(key)) q.hits.push(key);
       }
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);

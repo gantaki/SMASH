@@ -7,7 +7,6 @@ import { asset } from "../asset.ts";
 const ABILITY_ICON_IDS = [
   ...["crossbolt", "windlass", "netbolt", "bound", "chase", "snare", "paw", "pack"],
   ...["nagiNeedle", "nagiBaste", "nagiBackstitch", "nagiSnare", "nagiSeam", "nagiSpool", "nagiCut"],
-  // Ferro: `remanence` was drawn for his old EX on Space (the EX is Flux Gate now, on E, under Flux's icon) and is unused.
   ...["ferroDisc", "polarity", "disassemble", "plating", "ferroFlux", "lodestone", "singularity", "remanence"],
   ...["bolt", "orb", "blink", "shield", "wisp", "meteor"],
   ...["cleave", "axethrow", "leap", "counter", "standard", "whirl"],

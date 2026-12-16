@@ -1723,7 +1723,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         case "firewall": {
-          // A field that also gives its own side something (a gate's shield, Ferro's Flux Gate): below the cap, across
+          // A field that also gives its own side something: below the cap, across
           // where the enemy stands, as the base field is laid.
           if (!a.allies || b.energy >= EX_ENERGY_CAP || d < 2.5 || d > a.maxRange + a.halfLength) break;
           if (rng.next() < dt * 1.5 * D.rate) return press(slot, { x: b.x + nx * Math.min(d * 0.55, a.maxRange), z: b.z + nz * Math.min(d * 0.55, a.maxRange) }, true);

@@ -7,7 +7,7 @@ export const ferroVoice: VoicePack = {
   calls: {
     "ferro.disc": "primary", "ferro.polarity": "secondary", "ferro.polarity.ex": "secondary",
     "ferro.disassemble": "mobility",
-    "ferro.plating": "guard", "ferro.flux": "control", "ferro.flux.ex": "control",
+    "ferro.plating": "guard", "ferro.flux": "control", "ferro.disassemble.ex": "mobility",
   },
   lines: {
     select: ["I am the core. The rest is iron.", "All pieces accounted for.", "Field stable. Release the clamps."],

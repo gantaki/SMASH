@@ -177,7 +177,7 @@ describe("champion content", () => {
           "lune.moonring": "a setup for her shoves: it leaves light",
         };
         expect(shots || onHits(e).some(controls), e.id).toBe(!(e.id in NOT_CONTROL));
-        // An EX on E is control too, as its button is (Ferro's Flux Gate).
+        // An EX on E is control too, as its button is.
         if (e.ex && !(e.id in NOT_CONTROL)) expect(onHits(e.ex).some(controls), e.ex.id).toBe(true);
         // On a cooldown, never on energy, and announced: a wind-up the enemy can see.
         expect(e.energyCost, e.id).toBeUndefined();

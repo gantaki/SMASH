@@ -92,7 +92,7 @@ it("releasing F does not drop Krom's charge if Space is also held", () => {
   expect(input.read(aim).held).toEqual([]);
 });
 
-it("Ferro casts Crosscut on F or Shift + RMB and Flux Gate on Shift + E", () => {
+it("Ferro casts Crosscut on F or Shift + RMB and Remanence on Shift + Space", () => {
   const input = new MatchInput("ferro");
   input.keyDown("KeyF", false);
   expect(input.read(aim).ex).toEqual(["secondary"]);
@@ -100,6 +100,6 @@ it("Ferro casts Crosscut on F or Shift + RMB and Flux Gate on Shift + E", () => 
   input.pointer(2, true, 2, true);
   expect(input.read(aim).ex).toEqual(["secondary"]);
   input.clear();
-  input.keyDown("KeyE", false, true);
-  expect(input.read(aim).ex).toEqual(["e"]);
+  input.keyDown("Space", false, true);
+  expect(input.read(aim).ex).toEqual(["mobility"]);
 });

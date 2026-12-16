@@ -7,8 +7,6 @@ import { flatMat, shader, tex } from "../kit.ts";
 import { coreMaterial } from "./field.ts";
 
 const ion = 0x19ffe1, copper = 0xff8835, danger = 0xff4358;
-// Flux Gate (Flux's EX): the colour of the magnet it puts on enemies (STATUSES.magnet), for both sides.
-const gate = 0xff2e9a;
 const plane = new T.PlaneGeometry();
 const hoop = new T.TorusGeometry(1, .055, 5, 40);
 const ball = new T.SphereGeometry(.44, 32, 20);
@@ -30,15 +28,6 @@ const wheel = /* glsl */`
   gl_FragColor=vec4(mix(tint*1.6,rgb,mask),max(mask,.87*tail+.25*exp(-4.*r))*fade);
 `;
 
-// The floor chevrons point to the frozen address, even if the caster moves away.
-const rail = /* glsl */`
-  float u=vUv.x, v=abs(vUv.y*2.-1.);
-  float arrow=fract(u*span*.76-time*2.8+v*.24);
-  float edge=smoothstep(.72,.81,v)*(1.-smoothstep(.81,.88,v));
-  float line=exp(-25.*v)+edge*.76;
-  float dart=step(arrow,.18)*(1.-smoothstep(.48,.67,v));
-  gl_FragColor=vec4(tint*(1.+line)+vec3(.45*dart),(.19+.62*line+.48*dart)*fade);
-`;
 const streak = /* glsl */`
   float u=vUv.x, v=vUv.y*2.-1.;
   float s=v+.07*sin(27.*u+time*22.)*(1.-u);
@@ -58,10 +47,10 @@ const flux = /* glsl */`
   gl_FragColor=vec4(tint+vec3(energy*.7),min(1.,.23+energy+.68*edge)*fade);
 `;
 function sheet(code:string, additive=false) {
-  const uniforms={time:{value:0},tint:{value:new T.Color(ion)},span:{value:1},fade:{value:1}};
+  const uniforms={time:{value:0},tint:{value:new T.Color(ion)},fade:{value:1}};
   const mat=shader(`
     varying vec2 vUv;
-    uniform float time,span,fade;
+    uniform float time,fade;
     uniform vec3 tint;
     void main(){
       ${code}
@@ -69,7 +58,7 @@ function sheet(code:string, additive=false) {
     }`,uniforms,{additive,transparent:true,side:T.DoubleSide});
   const mesh=new T.Mesh(plane,mat);
   mesh.rotation.x=-Math.PI/2;
-  function set(t:number,col:number,alpha=1){
+  function set(t:number,col:T.ColorRepresentation,alpha=1){
     uniforms.time.value=t;
     uniforms.tint.value.set(col);
     uniforms.fade.value=alpha;
@@ -82,7 +71,6 @@ function strip(s:ReturnType<typeof sheet>,x:number,z:number,tx:number,tz:number,
   s.mesh.position.set((tx+x)/2,y,(tz+z)/2);
   s.mesh.rotation.set(-Math.PI/2,-Math.atan2(tz-z,tx-x),0,"YXZ");
   s.mesh.scale.set(length,width,1);
-  s.uniforms.span.value=length;
 }
 function halo(size:number){
   const sprite=new T.Sprite(new T.SpriteMaterial({map:tex().glow,color:ion,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.6}));
@@ -90,9 +78,9 @@ function halo(size:number){
   return sprite;
 }
 function disc(){
-  const group=new T.Group(), rim=sheet(wheel), wake=sheet(streak,true), path=sheet(rail), glow=halo(2);
-  group.add(rim.mesh,wake.mesh,path.mesh,glow);
-  return {group,rim,wake,path,glow};
+  const group=new T.Group(), rim=sheet(wheel), wake=sheet(streak,true), glow=halo(2);
+  group.add(rim.mesh,wake.mesh,glow);
+  return {group,rim,wake,glow};
 }
 // Inward ripples follow the slow gradient. The bright edge marks its exact range.
 const induction = /* glsl */`
@@ -194,8 +182,7 @@ export const ferroFx: ChampionFxFactory = kit=>{
       const d=p.disc;
       if(!d && !p.abilityId?.startsWith("ferro."))return false;
       const t=c.time, back=d?.phase==="back", locked=d?.phase==="locked", still=locked||d?.phase==="pause";
-      // A disc boosted by his Flux Gate (FirewallAbility.shotBoost) wears the gate's colour for the rest of its flight.
-      const fx=keep("d"+p.id,disc), col=p.boost?gate:back||locked?ion:copper;
+      const fx=keep("d"+p.id,disc), col=p.abilityId==="ferro.polarity.ex"?p.visual.glow:back||locked?ion:copper;
       const size=p.radius*3.45, y=1.03+(still?.11*Math.sin(t*11):0);
       fx.rim.mesh.position.set(x,y,z);
       fx.rim.mesh.scale.setScalar(size);
@@ -209,14 +196,6 @@ export const ferroFx: ChampionFxFactory = kit=>{
       const len=Math.min(p.dist,back?4:3);
       strip(fx.wake,x-dx*len,z-dz*len,x,z,y,size*.78);
       fx.wake.set(t,col);
-      // The way back, shown to his own side alone: a disc is a skill-shot, and the other side gets no telegraph of one
-      // (telegraph.ts seenByOthers); it reads the disc stopping and turning.
-      const path=locked && !!d.address && c.viewerTeam===p.team;
-      fx.path.mesh.visible=path;
-      if(path){
-        strip(fx.path,x,z,d.address!.x,d.address!.z,.09,p.radius*2);
-        fx.path.set(t,ion,.72+.28*Math.cos(d.time*22));
-      }
       return true;
     },
     frame(c){
@@ -245,9 +224,9 @@ export const ferroFx: ChampionFxFactory = kit=>{
         }
       }
       for(const w of c.state.firewalls){
-        if(w.abilityId!=="ferro.flux"&&w.abilityId!=="ferro.flux.ex")continue;
+        if(w.abilityId!=="ferro.flux")continue;
         const fx=keep("e"+w.id,fence), own=w.team===c.viewerTeam;
-        const col=w.abilityId==="ferro.flux.ex"?gate:own?ion:danger;
+        const col=own?ion:danger;
         fx.group.position.set(w.x,0,w.z);
         fx.group.rotation.y=-Math.atan2(w.uz,w.ux);
         const alpha=Math.min(1,w.time*4,(w.duration-w.time+.02)*8);

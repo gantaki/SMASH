@@ -54,7 +54,7 @@ export function reachOf(a: Ability, champ: Champion): Reach | null {
       : a.kind === "leap" ? a.landing.radius
       : a.kind === "blink" ? a.arrival?.radius ?? (a.departure?.atArrival ? a.departure.radius : undefined)
       : a.kind === "projectile" ? a.splash?.radius : undefined;
-    const here = a.kind === "blink" ? a.departure?.radius
+    const here = a.kind === "blink" ? a.takeoff?.radius ?? a.departure?.radius
       : a.kind === "leap" ? a.takeoff?.radius ?? a.takeoffZone?.radius
       : a.kind === "buff" || a.kind === "gravityWell" ? a.blast?.radius : undefined;
     const outer = a.kind === "groundAoe" ? a.allies?.bloom?.radius : a.kind === "smash" ? a.empoweredRadius : undefined;
