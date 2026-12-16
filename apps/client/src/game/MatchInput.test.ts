@@ -65,7 +65,7 @@ it("drops the presses made during a pause for a lost connection, and keeps walki
 
 it("F presses the champion's EX once, holds a charge, and respects pause and release", () => {
   for (const c of playableChampions) {
-    const slots = ABILITY_SLOTS.filter(slot => c.abilities[slot]?.ex);
+    const slots = ABILITY_SLOTS.filter(slot => c.abilities[slot]?.ex && !c.abilities[slot]?.ex?.shiftOnly);
     expect(slots, c.id).toHaveLength(1);
     const input = new MatchInput(c.id);
     input.keyDown("KeyF", false);
@@ -90,4 +90,16 @@ it("releasing F does not drop Krom's charge if Space is also held", () => {
   expect(input.read(aim).held).toEqual(["mobility"]);
   input.clear();
   expect(input.read(aim).held).toEqual([]);
+});
+
+it("Ferro casts Crosscut on F or Shift + RMB and Remanence on Shift + Space", () => {
+  const input = new MatchInput("ferro");
+  input.keyDown("KeyF", false);
+  expect(input.read(aim).ex).toEqual(["secondary"]);
+  input.clear();
+  input.pointer(2, true, 2, true);
+  expect(input.read(aim).ex).toEqual(["secondary"]);
+  input.clear();
+  input.keyDown("Space", false, true);
+  expect(input.read(aim).ex).toEqual(["mobility"]);
 });

@@ -19,14 +19,14 @@
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Fang | Melee cone: quick slashes, one hook and then the other. Empowered by a landing: a wind-up of its own (`empoweredCastTime`), both hooks, a slow, and he heals | Wind-up 0.15 s (move ×0.85), 2.9 m, ±45°, 8 dmg, cd 0.25 s. Empowered: wind-up 0.3 s, 18 dmg + `slow` 40% 1 s, heals 8 |
+| LMB | Fang | Melee cone: quick slashes, one hook and then the other. Empowered by a landing: a wind-up of its own (`empoweredCastTime`), both hooks and a heal | Wind-up 0.15 s (move ×0.85), 2.9 m, ±45°, 8 dmg, cd 0.25 s. Empowered: wind-up 0.3 s, 16 dmg, heals 8 |
 | RMB | Dragline | Line that reels him in (`tether`); sticks to the first thing it meets. Something tall: he is pulled to it and **perches**. An enemy: he is pulled to them, a landing. Something low: it takes no hold | Wind-up 0.4 s (move ×0.4), 40 m/s, 10 m, r 0.3 m; pull 0.24 s; perch up to 1.5 s; on an enemy 12 dmg, stops 1.2 m short, cd 5 s |
 | Space | Pounce | Leap with a second press, *Immaterial* in the air. The second leap lands on nobody and does not arm the Fang. **Off a wall** (from a perch, or beside something tall and aimed away from it): further, and the landing stuns. **Onto a stake**: a landing point near it comes down on its top and perches there | Up to 6 m in 0.4 s; landing r 1.8 m: 10 dmg + fading `slow` 50% 0.8 s. Second press within 2 s: up to 5 m. Off a wall: +3 m, `stun` 0.7 s (wall within 1.2 m). Onto a stake within 1 m: perch 1.5 s. cd 8 s from the first leap |
-| Shift+Space | Wallrunner (EX) | Both leaps count as off a wall wherever he is: each reaches further and lands with the blow. Only the first arms the Fang | 25 energy; 9 m then 8 m; each 10 dmg + slow + `stun` 0.7 s |
+| Shift+Space | Wallrunner (EX) | Both leaps count as off a wall wherever he is: each reaches further and lands with the blow. Only the first arms the Fang | 25 energy; 9 m then 8 m; each 10 dmg + steady 50% `slow` for 1 s, no stun even off a wall |
 | Q | Backflip | `counter` stance. The next direct hit is negated and he vaults over the attacker to land behind it: a landing. Nothing is done to the attacker. Ground strikes are not turned | Raised in 0.1 s, then 0.8 s, rooted (every counter); lands 2 m behind, 0.5 s in the air; attacker past 13 m: a 3 m hop toward his aim; cd 11 s |
 | E | Silk Spray | Cone. Control by the slow alone, telegraphed by its cone ("E is control" in [GAME_DESIGN.md](../GAME_DESIGN.md)) | Wind-up 0.3 s (move ×0.5), 8 m, ±25°, 8 dmg + fading `slow` 80% 2 s, cd 9 s |
 | R | Grapple Stake | Companion command (a thing, not a creature). An iron stake thrown in an arc over anything, a ring on the floor where it lands, then driven into the floor: a post 0.8 m across, about 2 m tall. One at a time; a second throw pulls the first out. An ordinary row of `OBSTACLES` (`stake`: hard, breaks, tall, top; [ADR 0049](../adr/0049-a-grapple-stake.md)) | 25 energy, cd 12 s; up to 9 m at 18 m/s; 30 HP in flight; the post 5 s, 50 HP |
-| X | Frenzy | Buff that prices itself (status `frenzy`). He runs faster and every Fang is empowered, but **no other button of his works**, the stake included. He sees every enemy champion (and double) wherever it is, through fog, grass or a veil; he alone, not his side. Control still lands on him | 100 energy, no wind-up, 3 s, +20% speed; at most 5 heavy strikes, 90 dmg (`latch.test.ts` holds it to 80–100) |
+| X | Frenzy | Buff that prices itself (status `frenzy`). He runs faster and every Fang is empowered, but **no other button of his works**, the stake included. He sees every enemy champion (and double) wherever it is, through fog, grass or a veil; he alone, not his side. Control still lands on him | 100 energy, no wind-up, 3 s, +20% speed; 5 heavy strikes for 80 dmg if uninterrupted |
 
 ## How it plays
 
@@ -70,7 +70,7 @@ telegraph under his feet.
 
 - Can a perch of 1.5 s be read and answered (a tag, the model on the wall's top and a ring on the floor for now)?
 - Seeing and being seen over the walls from a perch is not in the Dragline's text, which is at its length limit.
-- Is Wallrunner (a 9 m leap with a stun for a quarter of the bar) too much reach for an assassin?
+- Is Wallrunner (two long leaps with a slow for a quarter of the bar) too much reach for an assassin?
 - Does a 0.7 s stun on a Space with no wind-up break "hard control on telegraphed buttons" (it is earned by a wall,
   and the perch announces it)?
 - Is a Frenzy that stops nothing (a stun still lands) worth 100 energy against a kite, or does it want a little damage

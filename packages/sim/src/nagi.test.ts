@@ -98,12 +98,14 @@ describe("Needlework", () => {
     const d = duel();
     for (let i = 0; i < 3; i++) pin(d, -3);
     d.press("secondary", d.b);
-    d.run(0.55);
+    d.run(0.25 + TICK_DT);
+    expect(d.a.cooldowns.secondary).toBeCloseTo(5.5, 1);
+    d.run(0.27 - TICK_DT);
     const flights = d.a.sewing!.recalls![0]!.flights;
-    expect(flights[0]!.age).toBeCloseTo(0); // 0.3 s cast + 0.25 s lift
+    expect(flights[0]!.age).toBeCloseTo(0); // 0.25 s cast + 0.27 s lift
     expect(flights[0]!.age - flights[1]!.age).toBeCloseTo(0.1);
     expect(d.b.hp).toBe(d.b.maxHp);
-    d.run(0.18);
+    d.run(0.22);
     expect(d.b.maxHp - d.b.hp).toBe(7);
     expect(hasStatus(d.b, "weaken")).toBe(false);
     d.run(0.1);
@@ -132,7 +134,7 @@ describe("Needlework", () => {
     d.press("secondary", { x: 6, z: 4.5 });
     d.run(0.5);
     const flights = d.a.sewing!.recalls![0]!.flights;
-    expect(flights.map(f => f.to.x)).toEqual([-2, 2]);
+    expect(flights.map(f => f.to.x)).toEqual([-1, 3]);
     d.run(0.2);
     expect(d.b.hp).toBe(d.b.maxHp);
     d.run(0.3);
@@ -144,7 +146,7 @@ describe("Needlework", () => {
     const d = duel();
     for (let i = 0; i < n; i++) pin(d, 3, i);
     d.press("secondary", d.b, true);
-    d.run(0.55);
+    d.run(0.52);
     expect(d.a.sewing!.recalls![0]!.flights[0]!.age).toBeCloseTo(0);
     d.run(0.95);
     expect(d.b.maxHp - d.b.hp).toBe(7 * (n + 2));
@@ -215,95 +217,64 @@ describe("Threads", () => {
     expect(d.a.sewing!.trip).toBeUndefined();
   });
 
-  it("a missed counter gives no haste", () => {
+  it("Silk Mantle protects immediately and plants a pin without an incoming attack", () => {
     const d = duel();
     d.press("q");
-    d.run(0.2);
-    expect(hasStatus(d.a, "counter")).toBe(true);
-    expect(hasStatus(d.a, "haste")).toBe(false);
-    d.run(0.8);
+    d.run(TICK_DT);
     expect(hasStatus(d.a, "counter")).toBe(false);
+    expect(statusStrength(d.a, "shield")).toBe(16);
+    expect(statusStrength(d.a, "haste")).toBeCloseTo(0.35);
+    expect(d.a.sewing!.pins).toMatchObject([{ x: -4, z: 4.5 }]);
+    d.run(1.6);
     expect(hasStatus(d.a, "haste")).toBe(false);
-    expect(d.a.sewing!.knot).toBeUndefined();
+    expect(hasStatus(d.a, "shield")).toBe(true);
+    d.run(0.5);
+    expect(hasStatus(d.a, "shield")).toBe(false);
   });
 
-  it("a successful counter lets Zari outrun a pursuing Grakk and snap the knot without blinking", () => {
-    const d = duel("grakk");
-    d.a.x = 7;
-    d.b.x = 8.5;
-    d.press("q");
-    d.press("primary", d.a, false, 1);
-    d.run(0.35);
-    expect(d.a.hp).toBe(d.a.maxHp);
-    expect(statusStrength(d.a, "haste")).toBeCloseTo(0.4);
-    expect(statusTime(d.a, "haste")).toBeCloseTo(0.95, 1);
-    expect(d.a.sewing!.knot?.target).toBe(d.b.id);
-    expect(d.b.hp).toBe(d.b.maxHp);
-    d.input.move.x = d.opponentInput.move.x = -1;
-    d.run(0.85);
-    expect(d.a.sewing!.knot).toBeUndefined();
-    expect(hasStatus(d.b, "silence")).toBe(true);
-    expect(d.b.maxHp - d.b.hp).toBe(8);
-    expect(d.a.sewing!.pins).toHaveLength(1);
-    expect(d.a.cooldowns.mobility).toBe(0);
-    d.run(0.2);
-    expect(hasStatus(d.a, "haste")).toBe(false);
-  });
-
-  for (const snap of [false, true]) it("a counter ties the attacker until expiry or a blink away, snap=" + snap, () => {
-    const d = duel();
-    d.press("q");
-    d.press("primary", d.a, false, 1);
-    d.run(0.7);
-    expect(d.a.hp).toBe(d.a.maxHp);
-    expect(d.a.sewing!.knot?.target).toBe(d.b.id);
-    if (snap) d.press("mobility", { x: -8, z: 4.5 });
-    d.run(snap ? 0.4 : 2.2);
-    expect(d.a.sewing!.knot).toBeUndefined();
-    expect(hasStatus(d.b, "silence")).toBe(snap);
-    expect(d.b.maxHp - d.b.hp).toBe(snap ? 8 : 0);
-    expect(d.a.sewing!.pins).toHaveLength(snap ? 3 : 0);
-    if (snap) expect(d.a.sewing!.pins.some(p => p.x === d.b.x && p.z === d.b.z)).toBe(true);
-  });
-
-  it("bends around two needles, moves with the caster, and resolves only once on second press", () => {
-    const d = duel();
-    const pins = [pin(d, 2), pin(d, 0), pin(d, -1)];
-    d.press("e", { x: 4, z: 4.5 });
-    d.run(0.4);
-    expect(secondPressOf(d.a)?.slot).toBe("e");
-    expect(d.a.sewing!.seam?.bends).toEqual(pins.slice(0, 2).map(p => p.id));
-    d.a.z += 3;
-    d.press("e");
-    d.run(0.1);
-    expect(d.b.maxHp - d.b.hp).toBe(8);
-    expect(statusTime(d.b, "silence")).toBeCloseTo(0.6, 1);
-    expect(secondPressOf(d.a)).toBeNull();
-    d.run(2);
-    expect(d.b.maxHp - d.b.hp).toBe(8);
-  });
-
-  it("keeps weaken on an unstoppable enemy", () => {
+  it("Sealed Lips silences in one cast and preserves weaken", () => {
     const d = duel();
     setStatus(d.b, "weaken", { time: 3, amount: 0.35 });
-    setStatus(d.b, "unstoppable", { time: 3 });
-    d.press("e", { x: 5, z: 4.5 });
-    d.run(1.9);
+    d.press("e");
+    d.run(0.5);
+    expect(secondPressOf(d.a)).toBeNull();
+    expect(d.b.hp).toBe(d.b.maxHp);
+    d.run(0.2);
+    expect(d.b.maxHp - d.b.hp).toBe(8);
+    expect(statusTime(d.b, "silence")).toBeGreaterThan(0.9);
     expect(hasStatus(d.b, "weaken")).toBe(true);
-    expect(hasStatus(d.b, "silence")).toBe(false);
-    expect(d.b.x).toBeCloseTo(1);
+    expect(d.a.sewing!.pins).toMatchObject([{ x: 1, z: 4.5 }]);
   });
 
-  it("on timeout spends weaken to pull toward the anchor and silence for longer", () => {
+  it.each([0, 1, 2])("pushes away from the pin at x=%s, using the cast direction on centre", (x) => {
     const d = duel();
-    d.press("secondary", d.b, true);
-    d.run(0.8);
-    d.press("e", { x: 5, z: 4.5 });
-    d.run(1.8);
-    expect(statusTime(d.b, "silence")).toBeGreaterThan(1);
-    expect(hasStatus(d.b, "weaken")).toBe(false);
-    d.run(0.4);
-    expect(d.b.x).toBeCloseTo(4, 1);
+    d.press("e", { x, z: d.b.z });
+    d.run(1);
+    expect(d.b.x).toBeCloseTo(x > 1 ? -1.5 : 3.5, 1);
+    expect(d.a.sewing!.pins[0]!.x).toBeCloseTo(x);
+    expect(hasStatus(d.b, "stun")).toBe(false);
+  });
+
+  it("Sealed Lips can slam an enemy into concrete", () => {
+    const d = duel();
+    d.a.z = d.b.z = 1.8;
+    d.a.x = 3;
+    d.b.x = 6;
+    d.press("e", { x: 5, z: 1.8 });
+    d.run(1);
+    expect(d.b.maxHp - d.b.hp).toBe(8 + rules.slam.damage);
+    expect(hasStatus(d.b, "stun")).toBe(true);
+  });
+
+  it("leaves the needle behind if the target walks out", () => {
+    const d = duel();
+    d.press("e");
+    d.run(0.3);
+    d.b.x += 3;
+    d.run(0.5);
+    expect(d.b.hp).toBe(d.b.maxHp);
+    expect(hasStatus(d.b, "silence")).toBe(false);
+    expect(d.a.sewing!.pins).toMatchObject([{ x: 1, z: 4.5 }]);
   });
 });
 
@@ -337,7 +308,7 @@ describe("Shuttle", () => {
     pin(d, -10);
     d.press("secondary", { x: 6, z: 4.5 });
     d.run(1);
-    expect(d.a.sewing!.recalls![0]!.flights[0]).toMatchObject({ returning: true, from: { x: -2 }, to: { x: -10 } });
+    expect(d.a.sewing!.recalls![0]!.flights[0]).toMatchObject({ returning: true, from: { x: -1 }, to: { x: -10 } });
     d.run(0.7);
     expect(d.b.hp).toBe(d.b.maxHp);
     expect(d.a.sewing!.pins).toMatchObject([{ x: -10, z: 4.5 }]);
@@ -365,13 +336,8 @@ describe("Shuttle", () => {
     expect(p.z).toBeCloseTo(d.a.z);
   });
 
-  it("serves as an extra bend and a blink destination", () => {
+  it("serves as a blink destination", () => {
     const d = setup();
-    pin(d, 3);
-    pin(d, 0);
-    d.press("e", { x: 5, z: 4.5 });
-    d.run(0.5);
-    expect(d.a.sewing!.seam?.bends).toHaveLength(3);
     d.press("mobility", d.shuttle);
     d.run(0.4);
     expect(d.a.x).toBeCloseTo(d.shuttle.x - d.shuttle.radius - d.a.radius);
@@ -394,25 +360,37 @@ describe("Shuttle", () => {
   });
 });
 
-describe("Embroidery", () => {
-  it("samples the cursor through the wind-up, closes the last edge, then leaves four usable pins", () => {
+describe("Needlefall", () => {
+  it("replaces old pins with a ring and allows all four to be recalled", () => {
     const d = duel();
-    const points = [{ x: 1, z: 2 }, { x: 4, z: 2 }, { x: 4, z: 7 }, { x: 1, z: 7 }];
-    d.press("ultimate", points[0]);
-    for (const p of points) { d.input.aim = p; d.run(0.4); }
-    d.run(0.15);
-    expect(d.a.sewing!.pattern?.points).toEqual(points);
-    expect(d.b.hp).toBe(d.b.maxHp);
-    d.run(0.5);
-    expect(d.b.maxHp - d.b.hp).toBe(24);
-    expect(d.a.sewing!.pins).toMatchObject(points);
+    pin(d, -5);
+    d.press("ultimate");
+    d.run(0.6);
+    d.input.aim.x = -5;
+    expect(d.a.sewing!.pins).toHaveLength(1);
+    d.run(0.45);
+    expect(d.b.maxHp - d.b.hp).toBe(26);
+    expect(statusTime(d.b, "root")).toBeGreaterThan(0.7);
+    expect(d.a.sewing!.pins).toHaveLength(4);
+    for (const p of d.a.sewing!.pins) expect(Math.hypot(p.x - d.b.x, p.z - d.b.z)).toBeCloseTo(3.5);
+    d.press("secondary");
+    d.run(1.2);
+    expect(d.b.maxHp - d.b.hp).toBe(26 + 4 * 7);
+    expect(hasStatus(d.b, "weaken")).toBe(true);
   });
 
-  it("cancelling an unfinished drawing leaves no damage, pins or energy charge", () => {
+  it("draws enemies toward the centre of the ring", () => {
+    const d = duel();
+    d.press("ultimate", { x: -1, z: 4.5 });
+    d.run(1.4);
+    expect(d.b.x).toBeCloseTo(-1);
+    expect(hasStatus(d.b, "root")).toBe(true);
+  });
+
+  it("cancelling the cast leaves no damage, pins or energy charge", () => {
     const d = duel();
     d.press("ultimate");
-    d.run(0.9);
-    expect(d.a.sewing!.draw).toHaveLength(2);
+    d.run(0.2);
     d.input.cancel = true;
     d.run(TICK_DT);
     d.input.cancel = false;
@@ -420,12 +398,5 @@ describe("Embroidery", () => {
     expect(d.a.sewing).toEqual({ pins: [] });
     expect(d.a.energy).toBe(rules.energy.max);
     expect(d.b.hp).toBe(d.b.maxHp);
-  });
-
-  it("caps overlapping lines at two hits", () => {
-    const d = duel();
-    d.press("ultimate");
-    d.run(2.3);
-    expect(d.b.maxHp - d.b.hp).toBe(48);
   });
 });

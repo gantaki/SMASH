@@ -35,10 +35,10 @@ export const latch: Champion = {
       kind: "cone",
       id: "latch.fang",
       name: "Fang",
-      description: "After a {0.15 s} wind-up, a {2.9 m} slash for {8 damage}. [empowered] on landing: a {0.3 s} wind-up, {18 damage}, a {40%} [slow] for {1 s} and he heals {8 health}.",
+      description: "After a {0.15 s} wind-up, a {2.9 m} slash for {8 damage}. [empowered] on landing: a {0.3 s} wind-up, {16 damage} and he heals {8 health}.",
       icon: "fang",
       // The owner asked for 0.15, but a melee strike's moment after the cast (rules.afterCast) is 0.25 s: this is the
-      // pace it is played at. Faster than 0.15 would also let a Frenzy past its 100 damage.
+      // pace it is played at. Frenzy uses the empowered wind-up below.
       cooldown: 0.25,
       castTime: 0.15,
       castMoveMultiplier: 0.85,
@@ -48,9 +48,9 @@ export const latch: Champion = {
       onHit: { damage: 8 },
       // The strike after a landing feeds him: a diver with no way to win back what a shield took. Both
       // hooks, raised crossed and torn down apart, announced 0.3 s (the owner's call): that wind-up paces
-      // a Frenzy, every strike of which is this one, to about 100 damage over its 3 s.
+      // a Frenzy, every strike of which is this one, to 80 damage over its 3 s.
       empoweredCastTime: 0.3,
-      empoweredOnHit: { damage: 18, status: [{ id: "slow", duration: 1, amount: 0.4 }], healsCaster: 8 },
+      empoweredOnHit: { damage: 16, healsCaster: 8 },
       color: SILK,
       vfx: { code: "latch_fang" },
       sfx: { fire: "fang_cut", hit: "fang_hit" },
@@ -104,9 +104,10 @@ export const latch: Champion = {
       {
         id: "latch.pounce.ex",
         name: "Wallrunner",
-        description: "As *Pounce*, but both leaps count as off a wall wherever he is: each reaches {3 m} further and lands with {10 damage}, the [slow] and [stun] for {0.7 s}.",
+        description: "As *Pounce*, but both leaps count as off a wall wherever he is: each reaches {3 m} further and lands with {10 damage}, a {50%} [slow] for {1 s}.",
         recast: { window: 2, maxRange: 5, blow: true },
-        offWall: { within: 1.2, reach: 3, status: [{ id: "stun", duration: 0.7 }], always: true },
+        landing: { radius: 1.8, onHit: { damage: 10, status: [{ id: "slow", duration: 1, amount: 0.5 }] }, cratePush: 6 },
+        offWall: { within: 1.2, reach: 3, status: [], always: true },
       },
     ),
     q: {

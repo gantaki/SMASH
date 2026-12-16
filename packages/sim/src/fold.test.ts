@@ -250,8 +250,10 @@ describe("the Crane's gate pair", () => {
       const ally = s.ally!;
       place(s.b, 0, -10);
       const gate = openGates(s, -4, 4.5, 3, 4.5, { x: -3, z: 10 });
-      place(ally, -7, 4.5);
-      place(s.b, 6, 4.5);
+      // For Crosscut, place the gate near launch and the enemy on the lower arc beyond the exit.
+      const cross = a.magneticReturn?.cross;
+      place(ally, cross ? -5.8 : -7, 4.5);
+      place(s.b, 6, cross ? 2.7 : 4.5);
       ally.energy = rules.energy.max;
       const ex = a !== c.abilities[slot];
       const hp = { senba: s.a.hp, ally: ally.hp, enemy: s.b.hp };
@@ -436,15 +438,15 @@ describe("Slip", () => {
 });
 
 describe("Pleat", () => {
-  it.each([[1.1, "pause"], [1.4, "locked"]] as const)("swallows a stationary disc at %ss (%s)", (time, phase) => {
+  it.each([[1.1, "pause"], [1.6, "locked"]] as const)("swallows a stationary disc at %ss (%s)", (time, phase) => {
     const s = scene("ferro");
-    place(s.a, -3, 9);
-    place(s.b, 5, 9);
+    place(s.a, -9, 4.5);
+    place(s.b, 6, 4.5);
     s.a.face = Math.PI / 2;
-    s.press(1, "secondary", -1, 9);
+    s.press(1, "secondary", -7, 4.5);
     s.run(time);
     expect(s.state.projectiles[0]?.disc?.phase).toBe(phase);
-    s.press(0, "q", -1, 9);
+    s.press(0, "q", -7, 4.5);
     const ev = s.run(0.05);
     expect(of(ev, "projectileEnd").map(e => e.reason)).toEqual(["swallowed"]);
     expect(s.state.projectiles).toHaveLength(0);
@@ -532,19 +534,19 @@ describe("Pleat", () => {
     expect(s.state.wells[0]!.kept).toHaveLength(1);
   });
 
-  it("does nothing to a melee blow, and gives her no shield: the blade lands in full", () => {
-    const s = scene("grakk");
-    place(s.a, -3, 9);
-    place(s.b, -1, 9);
-    s.press(0, "q", 3, 9);
-    s.press(1, "primary", -3, 9);
-    const ev = s.run(1);
-    expect(of(ev, "abilityFire").filter((e) => e.unit === s.a.id && e.abilityId === pleat.id)).toHaveLength(1);
+  it.each([false, true])("pushes a diver behind Senba only on opening, without damage or a shield (EX %s)", (ex) => {
+    const s = scene();
+    place(s.a, -3, 4.5);
+    place(s.b, -5, 4.5);
+    const hp = s.b.hp;
+    s.press(0, "q", 3, 4.5, ex);
+    s.run(0.4);
+    expect(s.b.x).toBeCloseTo(-6.5, 1);
+    expect(s.b.hp).toBe(hp);
     expect(hasStatus(s.a, "shield")).toBe(false);
-    const blows = of(ev, "damage").filter((e) => e.target === s.a.id);
-    expect(blows.length).toBeGreaterThan(0);
-    expect(blows.reduce((sum, e) => sum + e.amount, 0)).toBeGreaterThan(0);
-    expect(blows.reduce((sum, e) => sum + e.absorbed, 0)).toBe(0);
+    place(s.b, -5, 4.5);
+    s.run(0.4);
+    expect(s.b.x).toBeCloseTo(-5, 1);
   });
 });
 

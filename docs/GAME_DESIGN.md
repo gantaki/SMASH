@@ -50,7 +50,7 @@ on the field (a companion, a spirit, a totem).**
 
 ### Direction
 
-Keep Battlerite's skill-shot core, with fewer buttons: seven a champion and one EX, not seven and three (the seventh is
+Keep Battlerite's skill-shot core, with fewer buttons: seven a champion and one or two EX versions (the seventh is
 control on E: "E is control"). Build the identity on what Battlerite does not have: **what R puts on the field** (each
 champion is two: a fighter and the thing its kit plays off, "R"). Around it sit several mechanics, none of which is the
 centre of the game on its own: the fight for the middle and the rim ("Objectives"), EX abilities, the arena's obstacles
@@ -322,7 +322,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 | `PostCastTime` and a 0.2 s global cooldown | The same ("The moment after a cast", above) |
 | A press is queued within 0.25 s of the end of a cast, 0.1 s of a cooldown | 0.25 s for both, with priority for a fresh higher-tier press ([ADR 0066](adr/0066-cast-priority-and-input-queue.md)) |
 | Sudden death at 1:30–2:00, orb at 20 s | Sudden death at 0:30 (rounds are short here), orb at 15 s |
-| Seven abilities and two EX versions | Seven buttons and one EX: fewer buttons, more between them |
+| Seven abilities and two EX versions | Seven buttons and usually one EX. Ferro has two |
 
 Rules that follow from this:
 
@@ -385,7 +385,7 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   ground** (a circle, a dome, a stripe or a shock along the floor, a wall's footprint, a blink's landing blast): that is
   where not to stand. What goes from the caster along the aim (a skill-shot, a fan, a cone, a charge's path, a throw, a
   blink's spot) is the caster's aim and is drawn for the caster alone, as in Battlerite: the other side reads the
-  champion, its cast bar and its sound, and dodges. So is what a shot shows in flight (Ferro's discs' way back). An
+  champion, its cast bar and its sound, and dodges. An
   ally's area is drawn at half the strength of the viewer's own and the other team's: nobody steps out of an ally's blow. A delayed area's clock is its
   closing ring alone; its edge holds still. Numbers and reasons: [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
 - **An area that lies on the ground** (a burning trail, a puddle) says where it landed at full strength, then within
@@ -451,7 +451,7 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   off whole, a beating cannot: a healer buys time, not a second health bar, and a long round still ends.
   - **What the arena gives is not held back**: the orb's 20 health and a shard's 10 raise the cap by as much as they heal
     (Battlerite's true healing), which is what makes them worth walking for.
-  - Champions only. A companion has no heals, except the Lantern Moth, which gets health back when Phalena's dust feeds
+  - Champions only. A companion has no heals, except the Lantern Moth, which gets health back when Moonpollen or Vigil feeds
     it, up to its own maximum.
 - **Energy, 0–100.** Every round starts at **0** (`rules.energy.start`): nobody has R, an EX or anything else that costs
   energy until it is earned. The opening is a race for the middle: alone on the dais, the first quarter comes in 12.5 s,
@@ -481,8 +481,8 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 **Shift** held or directly with **F** and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25;
 [ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
 
-- **One EX per champion for now**, on any of the five cooldown buttons (LMB to E), never on R or the ultimate, which
-  are paid with energy already. An EX on E is still control, as its button is (Ferro's Flux Gate).
+- **One EX per champion, two for Ferro**, on any of the five cooldown buttons (LMB to E), never on R or the ultimate, which
+  are paid with energy already. F casts Crosscut for Ferro. Remanence uses Shift + Space.
 - **Same button, same cooldown.** Whichever version is played, the button goes on its cooldown. The energy is paid when
   the ability fires (a cancelled or interrupted wind-up costs nothing). Where the button's cooldown is too short to hold
   the EX back (a basic attack's), the EX has a timer of its own (`exCooldown`): Fanfire's 6 s. With Shift held its slot
@@ -509,12 +509,13 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Jana | Shift + Q | **Double Bluff** | The Fake Out's hit also leaves a cloud that blinds enemies within 3 m for 2 s |
 | Chanchu | Shift + Space | **Hitchhiker** | Belly Flop 1 m further; allies within 2 m ride along in his mouth and land beside him, and he and they get a 20 shield for 2 s |
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
-| Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage, the slow and a 0.7 s stun |
+| Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage and a steady 50% slow for 1 s, without a stun |
 | Senba | Shift + Q | **Return to Sender** | The Pleat keeps what it swallows, gates or not; when it closes, the shots fly back out as hers |
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
 | Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 16 shield for nearby allies and herself |
-| Ferro | Shift + E | **Flux Gate** | Flux 8 m across instead of 6, with a 1.2 s `ground` too; each ally who crosses it, Ferro included, gets a 10 shield for 2 s; his discs that fly through it deal 3 more on every hit and put on `magnet` |
+| Ferro | Shift + RMB | **Crosscut** | Two discs meet 13 m ahead for 10 damage each. Each returns for 4 damage |
+| Ferro | Shift + Space | **Remanence** | Both ends of the blink apply `magnet` for 2.5 s and knock enemies within 3 m back 2.5 m. Both can cause a wall slam. |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---
@@ -693,7 +694,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Senba | Paper Frog | a delayed area: `frog` 2 s, broken by 20 damage |
 | Trill | Tacet | a shot: a 40% `slow` 2 s and `lento` 50% 3 s |
 | Solara | Solar Flare | a delayed flash that limits sight to 2.5 m for 1.5 s |
-| Zari | Sealed Lips | bend a thread around pins and press again for 0.7 s of silence. Spend WEAK for 1.2 s and a pull toward the pin |
+| Zari | Sealed Lips | a delayed circle plants one needle, pushes enemies 2.5 m away from it and silences them for 1 s |
 | Rosmar | Tangle | a shot: `ground` 2.5 s and a fading slow |
 
 ### R
@@ -735,6 +736,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (12 damage, stun); broken, it spills brine |
 | Hoglet | [Hystrix](champions/hystrix.md) | curls up at a point 5 s as spiked cover |
 | Ticker | [Tala](champions/tala.md) | a thrown mine: lies 0.5 s, then runs at the nearest enemy and blows up |
+| Core (flies) | [Ferro](champions/ferro.md) | slows enemies within 4 m, catches returning discs and grants 3 shield per catch for 3 s when recalled or expired |
 | Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; her dust feeds its healing light, Moonburst spends its charges |
 | Double | [Jana](champions/jana.md) | she splits in two where she stands; the copy stands 5 s |
 | Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 4 s in a bubble that takes their damage; half of what is left of it heals them |
@@ -743,7 +745,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Crane (flies) | [Senba](champions/senba.md) | hangs 5 s; a gate under it and a gate where she stood |
 | Fork | [Trill](champions/trill.md) | stands 6 s; its hum gives tempo, a Note through it rings a pulse |
 | Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m |
-| Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles, anchors a blink and adds a bend to Sealed Lips |
+| Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
 | Spirit (flies) | [Efua](champions/efua.md) | out 6 s: sits on the fighter it lands on or that touches it (an enemy is weakened, an ally steadied and hastened), or hangs; her Dread bursts round it and her Spirit Rush leaves from it |
 

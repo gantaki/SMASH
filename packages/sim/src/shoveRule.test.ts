@@ -130,7 +130,6 @@ describe("whatever shoves a champion shoves the orb and the crates", () => {
 /** Abilities whose data holds damage that cannot be aimed at the orb, and why. */
 const HURT_EXEMPT: Record<string, string> = {
   // A counter or a shield answers a blow (or a shot), and the orb never strikes.
-  "nagi.snare": "ties the attacker",
   "wick.waxSeal": "answers a blow",
   "quill.bristle": "answers a blow",
   "quill.bristle.ex": "answers a blow",
@@ -139,8 +138,6 @@ const HURT_EXEMPT: Record<string, string> = {
   // A companion that attacks on its own picks an enemy champion: the sentry's sparks, the hound's pounce.
   "pyra.wisp": "picks a champion",
   "borza.hound": "picks a champion",
-  // A field that deals nothing itself: its damage is what it adds to his discs that fly through it (shotBoost).
-  "ferro.flux.ex": "boosts his discs, hurts nobody itself",
   // A trap springs on an enemy who walks onto it; the orb does not walk.
   "borza.snare": "springs on one who walks onto it",
   // It swallows champions only (see EXEMPT).

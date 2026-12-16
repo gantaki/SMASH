@@ -155,6 +155,8 @@ export interface ProjectileVisual {
 }
 
 export interface MagneticReturn {
+  /** Mirror two outward arcs that meet at full range. */
+  cross?: { width: number; widthRatio: number };
   pause: number;
   warning: number;
   onHit: OnHit;
@@ -337,9 +339,11 @@ interface AbilityCommon {
    * ability with its own id, name and description, usually the base one with a few fields changed (`...base`), and
    * may be of another kind. It runs on the slot's cooldown: whichever version is played, the button is on cooldown;
    * an EX with an `exCooldown` also waits that out before it can be played again.
-   * One EX per champion for now; an EX has no EX of its own (content.test.ts).
+   * An EX has no EX of its own (content.test.ts).
    */
   ex?: Ability;
+  /** Additional EX without the direct F shortcut. */
+  shiftOnly?: boolean;
 }
 
 /** What a projectile does when it touches the caster's own companion. */
@@ -359,8 +363,7 @@ export type CompanionInteraction =
   /** A mine goes off at once, wherever it is and whether it is awake or not, and the shot flies on. */
   | { kind: "detonate" }
   /**
-   * A lantern (the `lantern` command) is fed: its light grows by the command's `feed.light` (up to `light.max`) and it
-   * gets `feed.heal` health back. The shot flies on. Each shot of a fan feeds it on its own.
+   * A lantern (the `lantern` command) is fed: its light grows by the command's `feed.light` (up to `light.max`). The shot flies on. Each shot of a fan feeds it on its own.
    */
   | { kind: "feed" }
   /**
@@ -563,6 +566,8 @@ export interface ZoneSpec {
 }
 
 export interface GroundAoeAbility extends AbilityCommon {
+  /** One needle at the centre or several equally spaced around the rim at impact. */
+  plantPins?: number;
   /** Line effects use radius as half-width and delay as their warning or second press window. */
   unravel?: { range: number; interval: number; travel: number; hits: number; status: StatusSpec; extras?: number; distance: number; returnCompanion?: { delay: number; damage: number } };
   seam?: { bends: number; viaCompanion?: boolean; silence: number; distance: number; pullDuration: number };
@@ -644,6 +649,8 @@ export interface BlinkAbility extends AbilityCommon {
   /** Immaterial frames (ADR 0047). */
   immaterial?: ImmaterialSpec;
   maxRange: number;
+  /** A blast centred on the caster before the blink. */
+  takeoff?: BlinkAbility["arrival"];
   /** A blast where the caster arrives: everyone within `radius` of that point takes onHit, thrown away from it. */
   arrival?: { radius: number; onHit: OnHit; cratePush?: number };
   /**
@@ -778,7 +785,7 @@ export interface FirewallAbility extends AbilityCommon {
   allies?: readonly StatusSpec[];
   /**
    * Its owner's shots that cross it are boosted from then on, on every hit they land (a disc's way back too): `damage`
-   * more, and `status` put on as well (Ferro's Flux Gate). Not the `kindled` of a shot, which any of its owner's
+   * more, and `status` put on as well. Not the `kindled` of a shot, which any of its owner's
    * firewalls lights and which replaces what the shot lands.
    */
   shotBoost?: ShotBoost;
@@ -964,6 +971,8 @@ export interface HoverAbility extends AbilityCommon {
  * that fly into it are swallowed. It does not move units.
  */
 export interface GravityWellAbility extends AbilityCommon {
+  /** One pulse around the caster when the well opens. */
+  blast?: BuffAbility["blast"];
   kind: "gravityWell";
   distance: number;
   radius: number;
@@ -1129,6 +1138,7 @@ export interface BlockAbility extends AbilityCommon {
  * control and debuffs from all of them. A haste sprint, a team shield, a purge: all data, no new sim code.
  */
 export interface BuffAbility extends AbilityCommon {
+  plantPin?: boolean;
   reinforce?: { amount: number; limit: number };
   /**
    * A blow round the caster as the buff goes on: every enemy within `radius` takes `onHit`, thrown away from the caster
@@ -1501,7 +1511,11 @@ export type CompanionAttack =
 
 /** A companion is not on the field until it is commanded: it appears beside its owner, does this, and leaves. */
 export type CompanionCommand =
-  | { kind: "magnet"; maxRange: number; duration: number }
+  | {
+      kind: "magnet"; maxRange: number; duration: number;
+      radius: number; innerRadius: number; innerSlow: number; edgeSlow: number; interval: number;
+      shieldPerDisc: number; shieldDuration: number;
+    }
   /** Flies to the point and holds it for `duration`, shooting at enemies in range. */
   | { kind: "sentry"; maxRange: number; duration: number; interval: number; range: number }
   /** Sprints to the point; the first enemy champion touched takes onHit, then the companion fights for engageTime. */
@@ -1648,7 +1662,7 @@ export type CompanionCommand =
    * A lantern. Flies to the point and hangs there for `duration`; every `interval` seconds it puts `regen` at its
    * light's strength on allied champions within `radius` (its owner included), for `linger` seconds, so that stepping
    * out of the light ends it soon after. The light starts at `light.base` health a second when it is summoned; each
-   * feed (CompanionInteraction `feed`, a channel's `feedsCompanion`) adds `feed.light`, up to `light.max`, and gives it
+   * feed (CompanionInteraction `feed`, a channel's `feedsCompanion`) adds `feed.light`, up to `light.max`. Non-projectile feeds give it
    * `feed.heal` health back. Blown on by its owner (ConeAbility.blowsCompanion), it flies to the new point and hangs
    * there for the time it had left.
    */

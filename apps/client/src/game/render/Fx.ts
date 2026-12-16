@@ -679,6 +679,16 @@ export class Fx {
       // A drawn shot: its lane grows with the draw (chargedReach), the head at the end of it.
       const strip = this.makeStrip(u.team, a.color, Math.max(a.radius * 2, 0.5), { head: true });
       return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, head: strip.head };
+    } else if (a.kind === "smash" || (a.kind === "projectile" && a.magneticReturn?.cross)) {
+      // Crosscut shows only the spot where the two arcs meet. The group turns with the aim.
+      const radius = a.kind === "smash" ? smashRadius(u, a) : a.radius;
+      const distance = a.kind === "smash" ? a.distance : a.range;
+      const edge = this.rim(radius, team, 0.14);
+      const fill = new THREE.Mesh(G.circle, basic(a.color, 0.45, true));
+      fill.position.y = 0.005;
+      for (const m of [edge, fill]) m.position.z = distance;
+      group.add(edge, fill);
+      progress = fill;
     } else if (a.kind === "projectile" || a.kind === "encore") {
       // A skill-shot's lane, as wide as its hitbox, to its range, with a head at the end.
       const strip = this.makeStrip(u.team, a.color, Math.max(a.radius * 2, 0.5), { head: true });
@@ -706,16 +716,6 @@ export class Fx {
       rest.scale.setScalar(u.radius);
       rest.position.set(0, 0.008, -a.distance);
       group.add(base, fill, back, rest);
-      progress = fill;
-    } else if (a.kind === "smash") {
-      // The circle the blow lands on, ahead of the caster along the aim (the group turns with it).
-      // (A charged blow's own circle, when it is charged: SmashAbility.empoweredRadius.)
-      const radius = smashRadius(u, a);
-      const edge = this.rim(radius, team, 0.14);
-      const fill = new THREE.Mesh(G.circle, basic(a.color, 0.45, true));
-      fill.position.y = 0.005;
-      for (const m of [edge, fill]) m.position.z = a.distance;
-      group.add(edge, fill);
       progress = fill;
     } else if (a.kind === "rewind" || a.kind === "gust") {
       // Who is inside this circle when it fills goes back with her; the wind that will blow round her.
@@ -1472,7 +1472,8 @@ export class Fx {
           } else {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
-            if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
+            if (a.kind === "projectile" && a.magneticReturn?.cross) v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
+            else if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "projectile" || a.kind === "encore") v.progress.scale.z = Math.max(0.01, k);
             else if (a.kind === "rewind" || a.kind === "gust" || a.kind === "nova" || a.kind === "buff") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
             else if (a.kind === "cone"|| a.kind === "gulp" || a.kind === "heave") v.progress.scale.setScalar(Math.max(0.01, a.range * k));

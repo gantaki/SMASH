@@ -557,7 +557,7 @@ test("a fan hits once, Moonshard stays extended, steam stays behind and stitches
       fan: run("quill", "primary"), far: run("quill", "primary", { distance: 6.9 }), hidden: run("quill", "primary", { hidden: true }),
       volley: run("lune", "primary"), stop: run("lune", "primary", { cancel: 16 }), flight: run("lune", "mobility"),
       ring: run("lune", "e"), repulse: run("lune", "q"), steam: run("gochu", "q"), toss: run("gochu", "e"), scurry: run("gochu", "mobility"),
-      stitch: run("nagi", "ultimate"), cut: run("nagi", "ultimate", { cancel: 52 }), recall: run("nagi", "secondary", { spool: true }),
+      stitch: run("nagi", "ultimate"), cut: run("nagi", "ultimate", { cancel: 12 }), recall: run("nagi", "secondary", { spool: true }),
     };
   });
   const matching = (result, key) => result.calls.filter(c => c.key === key);
@@ -584,9 +584,9 @@ test("a fan hits once, Moonshard stays extended, steam stays behind and stitches
   expect(out.scurry.frames[3][1]).toBe("sidestep.lower");
   expect(out.scurry.frames[19][1]).not.toBe("sidestep.lower");
   expect(out.flight.frames[20][0]).toBe("volley");
-  expect(times(out.stitch, "silk_pin")).toEqual([23, 47, 71, 96]);
-  expect(times(out.stitch, "silk_pull")).toEqual([125]);
-  expect(times(out.cut, "silk_pin")).toEqual([23, 47]);
+  expect(times(out.stitch, "silk_pin")).toHaveLength(1);
+  expect(times(out.stitch, "silk_pull")).toEqual([]);
+  expect(times(out.cut, "silk_pin")).toEqual([]);
   expect(times(out.cut, "silk_pull")).toEqual([]);
   expect(times(out.recall, "silk_out")).toHaveLength(2);
   expect(times(out.recall, "silk_back")).toHaveLength(2);

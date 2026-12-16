@@ -8,7 +8,7 @@ const shot = {
   visual: { core: ROSE, glow: "#fff4dc", size: 0.085, shape: "quill" as const, length: 1.3 },
 };
 const unravel = {
-  range: 8, interval: 0.1, travel: 0.2, hits: 2, status: { id: "weaken", amount: 0.35, duration: 2.5 },
+  range: 9, interval: 0.1, travel: 0.25, hits: 2, status: { id: "weaken", amount: 0.35, duration: 2.5 },
   distance: 4, returnCompanion: { delay: 0.5, damage: 4 },
 } as const;
 
@@ -34,8 +34,8 @@ export const nagi: Champion = {
     },
     secondary: withEx<GroundAoeAbility>({
       kind: "groundAoe", id: "nagi.baste", vfx: { code: "nagi_silk" }, name: "Unravel", icon: "nagiBaste",
-      description: "Cast for {0.3 s}. After another {0.25 s}, pins launch {0.1 s} apart toward the cursor ({10 m}). Each travels up to {8 m} in {0.2 s} for {7 damage}. At {2} hits, apply [weaken] {35%} for {2.5 s}.",
-      cooldown: 6, castTime: 0.3, castMoveMultiplier: 0.25, maxRange: 10, radius: 0.42, delay: 0.25,
+      description: "Cast for {0.25 s}. After {0.27 s}, pins launch {0.1 s} apart toward the cursor ({10 m}). Each travels up to {9 m} in {0.25 s} for {7 damage}. At {2} hits, apply [weaken] {35%} for {2.5 s}.",
+      cooldown: 5.5, castTime: 0.25, castMoveMultiplier: 0.25, maxRange: 10, radius: 0.42, delay: 0.27,
       unravel, onHit: { damage: 7 }, color: GOLD, sfx: { cast: "silk_wind", fire: "thread_pull", hit: "thread_snap" },
     }, {
       id: "nagi.baste.ex", name: "Cross Stitch",
@@ -52,32 +52,31 @@ export const nagi: Champion = {
       color: GOLD, sfx: { fire: "silk_step" },
     },
     q: {
-      kind: "counter", id: "nagi.snare", vfx: { code: "nagi_silk" }, name: "Tight Knot", icon: "nagiSnare",
-      description: "[counter] for {0.8 s}. On block, gain {40%} [haste] for {1 s} and tie the attacker for {2 s}. Move {2 m} farther apart to plant a pin, deal {8 damage} and [silence] for {1 s}.",
-      cooldown: 10, castTime: 0.1, castMoveMultiplier: 0, duration: 0.8, moveMultiplier: 0,
-      answered: [{ id: "haste", amount: 0.4, duration: 1 }],
-      knot: { duration: 2, distance: 2 }, punishRange: 0, punish: { damage: 8, status: [{ id: "silence", duration: 1 }] },
-      empowerDuration: 0, color: GOLD, sfx: { fire: "counter_stance", hit: "counter_trigger" },
+      kind: "buff", id: "nagi.snare", vfx: { code: "nagi_silk" }, name: "Silk Mantle", icon: "nagiSnare",
+      description: "Plant a needle at your feet. Gain a [shield] of {16} for {2 s} and {35%} [haste] for {1.5 s}.",
+      cooldown: 10, radius: 0, plantPin: true,
+      status: [{ id: "shield", amount: 16, duration: 2 }, { id: "haste", amount: 0.35, duration: 1.5 }],
+      color: GOLD, sfx: { fire: "silk_step" },
     },
     e: {
       kind: "groundAoe", id: "nagi.seam", vfx: { code: "nagi_silk" }, name: "Sealed Lips", icon: "nagiSeam",
-      description: "Cast for {0.2 s}. Bend a thread ({9 m}) around {2} pins. Recast or wait {1.5 s} for {8 damage} and [silence] for {0.7 s}. Spend [weaken] for {1.2 s} of silence and a {3 m} pull.",
-      cooldown: 9, castTime: 0.2, castMoveMultiplier: 0.5, maxRange: 9, radius: 0.45, delay: 1.5,
-      seam: { bends: 2, viaCompanion: true, silence: 1.2, distance: 3, pullDuration: 0.25 },
-      onHit: { damage: 8, status: [{ id: "silence", duration: 0.7 }] },
+      description: "Aim within {9 m}. Cast for {0.2 s}. After {0.45 s}, plant a needle. Within {2 m}, deal {8 damage}, push foes {2.5 m} away from the needle and [silence] for {1 s}.",
+      cooldown: 9, castTime: 0.2, castMoveMultiplier: 0.5, maxRange: 9, radius: 2, delay: 0.45, plantPins: 1,
+      cratePush: 5,
+      onHit: { damage: 8, knockback: { distance: 2.5, duration: 0.2 }, status: [{ id: "silence", duration: 1 }] },
       color: GOLD, sfx: { cast: "silk_wind", fire: "thread_pull", hit: "thread_snap" },
     },
     companion: {
       kind: "companionCommand", id: "nagi.spool", vfx: { code: "nagi_silk" }, name: "Shuttle", icon: "nagiSpool",
-      description: "The *Shuttle* ({9 m}, {35 health}, {6 s}) blocks foes and bends *Sealed Lips*. Shoot through it for {2} needles. *Unravel* pins return after {0.5 s} for {4 damage} each.",
+      description: "The *Shuttle* ({9 m}, {35 health}, {6 s}) blocks foes. Shoot through it for {2} needles. *Unravel* pins return after {0.5 s} for {4 damage} each.",
       cooldown: 12, energyCost: 25, color: GOLD, sfx: { fire: "pluck" },
     },
     ultimate: {
-      kind: "groundAoe", id: "nagi.cut", vfx: { code: "nagi_silk" }, name: "Embroidery", icon: "nagiCut",
-      description: "Draw a closed loop with {4} pins at the cursor ({10 m}) over {1.6 s}. After {0.5 s} each line pulls and deals {24 damage}, up to {2} hits per foe. The pins stay.",
-      cooldown: 0, energyCost: 100, castTime: 1.6, castMoveMultiplier: 0,
-      maxRange: 10, radius: 0.55, delay: 0.5, embroidery: { count: 4, maxHits: 2 },
-      onHit: { damage: 24, pull: { duration: 0.2, stopDistance: 0 } },
+      kind: "groundAoe", id: "nagi.cut", vfx: { code: "nagi_silk" }, name: "Needlefall", icon: "nagiCut",
+      description: "Aim within {10 m}. Cast for {0.45 s}. After {0.55 s}, pull foes to centre ({3.5 m}), deal {26 damage} and [root] for {0.8 s}. Plant {4} needles on the rim.",
+      cooldown: 0, energyCost: 100, castTime: 0.45, castMoveMultiplier: 0,
+      maxRange: 10, radius: 3.5, delay: 0.55, plantPins: 4,
+      onHit: { damage: 26, pull: { duration: 0.25, stopDistance: 0 }, status: [{ id: "root", duration: 0.8 }] },
       color: ROSE, sfx: { cast: "ult_cast", hit: "thread_snap" },
     },
   },

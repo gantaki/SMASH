@@ -110,7 +110,7 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
   },
   ferro: {
     difficulty: 3,
-    weakness: tKey("A target can step off the heavy disc’s marked return path."),
+    weakness: tKey("Enemies can dodge the heavy disc by moving as it turns."),
     pair: ["e", "secondary", tKey("Magnetise a foe in the field to draw the heavy disc back to them.")],
     companion: ["primary", tKey("Set the Core to one side so returning discs cross the fight.")],
   },

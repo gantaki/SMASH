@@ -8,7 +8,7 @@ const ASH = "#b9b6ae";
 
 /**
  * A giant night moth who keeps a lantern: the roster's healer, with sleep for control. The kit is played on the light:
- * her dust passes through friends and through her Lantern Moth, so one shot can poke the enemy, heal the ally and feed
+ * her dust passes through friends and through her Lantern Moth, so one shot can poke the enemy and feed
  * the lantern at once, and where she stands decides which; her pollen is the heal she has to land, on her ally or under
  * her own feet. Every heal of hers is held back by the heal cap (rules.healCap): she buys time, not a second health
  * bar. Weak to whoever kills the lantern, baits her wind, or pins her against a wall: she is light, and her strongest shot
@@ -20,7 +20,7 @@ export const hush: Champion = {
   id: "hush",
   name: "Phalena",
   role: "Moth of the lantern · support",
-  blurb: "The healer: her dust heals the friends it passes, her pollen heals where it lands, her lantern heals in its light. Sings foes to sleep. 175 health.",
+  blurb: "The healer: her dust fuels the lantern, her pollen heals where it lands, her lantern heals in its light. Sings foes to sleep. 175 health.",
   playable: true,
   stats: { hp: 175, radius: 0.7 },
   color: FOXFIRE,
@@ -32,7 +32,7 @@ export const hush: Champion = {
       kind: "projectile",
       id: "hush.mothdust",
       name: "Mothdust",
-      description: "Bolt ({11 m}): {9 damage}, or {20 damage} waking a foe she put to [sleep]. Heals her for {2 health}. Passes through allies ({4 health}) and feeds the *Lantern Moth*.",
+      description: "Bolt ({11 m}): {9 damage}, or {20 damage} waking a foe she put to [sleep]. Passes through allies and charges the *Lantern Moth*.",
       icon: "mothdust",
       // Keep the healing cadence. A well-timed shot after Lullaby or Vigil is her heavy hit.
       cooldown: 0.25,
@@ -42,10 +42,7 @@ export const hush: Champion = {
       range: 11,
       // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.4,
-      // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
-      onHit: { damage: 9, wakeDamage: 20, healsCaster: 2 },
-      // A heal at once, every dust that passes (a regen did not add up: a stream of dust was 4 a second, no more).
-      allyHeal: 4,
+      onHit: { damage: 9, wakeDamage: 20 },
       throughCompanion: { kind: "feed" },
       visual: { core: PALE, glow: FOXFIRE, size: 0.13 },
       cratePush: 1,
@@ -58,11 +55,11 @@ export const hush: Champion = {
         kind: "groundAoe",
         id: "hush.moonpollen",
         name: "Moonpollen",
-        description: "Cast for {0.45 s}. After {0.2 s}, a cloud (range {10 m}, radius {2.5 m}) lasts {2.5 s}. Allies get {8 health} and [regen] {8} a second for {2 s}. Enemies get [blind] for {1.5 s}.",
+        description: "Cast for {0.45 s}. After {0.2 s}, a cloud (range {10 m}, radius {2.5 m}) lasts {2.5 s}. Allies get {8 health} and [regen] {6} a second for {2 s}. Enemies get [blind] for {1.5 s}.",
         // A placeholder until Moonpollen has an icon of its own.
         icon: "well",
         // Her heal on ADR 0062's support pass: a cloud whoever comes into gets it from, once, and keeps it when they step
-        // out (GroundAoeAbility.cloud), so a friend has only to touch it. 24 health to a friend, 8 at once and 16 over
+        // out (GroundAoeAbility.cloud), so a friend has only to touch it. 20 health to a friend, 8 at once and 12 over
         // 2 s, inside the heal cap's 40 (rules.healCap); one cloud every 5.5 s, Battlerite's support heals' rhythm. An
         // enemy who comes into it is blinded (Ulric's Holy Light answers a diver so): a peel, and no damage, so it wakes no
         // sleeper. Over her hanging lantern, it feeds it as four Mothdust would: the light at its full.
@@ -74,7 +71,7 @@ export const hush: Champion = {
         // With the wind-up, 0.65 s from the press: a blind is walked out of like any delayed circle (content.test.ts).
         delay: 0.2,
         onHit: { damage: 0, status: [{ id: "blind", amount: 4, duration: 1.5 }] },
-        allies: { heal: 8, status: [{ id: "regen", amount: 8, duration: 2 }], feedsCompanion: 4 },
+        allies: { heal: 8, status: [{ id: "regen", amount: 6, duration: 2 }], feedsCompanion: 4 },
         cloud: { duration: 2.5 },
         color: PALE,
         sfx: { cast: "moth_draw", fire: "pollen" },

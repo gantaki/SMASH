@@ -1,4 +1,4 @@
-// Phalena, the moth of the lantern (docs/champions/phalena.md): dust that heals the friends it passes and feeds her
+// Phalena, the moth of the lantern (docs/champions/phalena.md): dust that passes through friends and feeds her
 // lantern, pollen that heals where it lands, a lantern that heals whoever stands in its light, a lullaby any damage
 // breaks, a blink that blinds, a wind that blows enemies off her, and a vigil that heals and puts to sleep whoever stays. Every heal
 // is held back by the heal cap.
@@ -235,7 +235,7 @@ describe("Mothdust: waking shot", () => {
     s.press(0, "primary", s.b.x, s.b.z);
     const events = s.run(1);
     expect(damageTo(events, s.b)).toBe(20);
-    expect(healOf(events, s.a)).toBe(2);
+    expect(healOf(events, s.a)).toBe(0);
     expect(hasStatus(s.b, "sleep")).toBe(false);
     s.press(0, "primary", s.b.x, s.b.z);
     expect(damageTo(s.run(1), s.b)).toBe(9);
@@ -253,7 +253,7 @@ describe("Mothdust: waking shot", () => {
 });
 
 describe("Mothdust: through friends", () => {
-  it("passes through her ally, healing them at once, and hits the enemy behind", () => {
+  it("passes through her ally, without healing them, and hits the enemy behind", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
     place(s.ally!, -3, 4.5);
@@ -262,9 +262,9 @@ describe("Mothdust: through friends", () => {
     const before = s.ally!.hp;
     s.press(0, "primary", 2, 4.5);
     const ev = s.run(2.5);
-    expect(of(ev, "throughAlly").map((e) => e.unit)).toEqual([s.ally!.id]);
+    expect(of(ev, "throughAlly")).toEqual([]);
     expect(damageTo(ev, s.ally!)).toBe(0);
-    expect(s.ally!.hp - before).toBe(dust.allyHeal);
+    expect(s.ally!.hp - before).toBe(0);
     expect(damageTo(ev, s.b)).toBeGreaterThan(0);
   });
 
@@ -308,7 +308,7 @@ describe("Lantern Moth: a light that heals", () => {
     expect(healOf(ev, s.a)).toBe(0);
   });
 
-  it("is fed by every Mothdust that passes through it: the light grows to its most, it gets health back, and the dust flies on", () => {
+  it("is fed by every Mothdust that passes through it: the light grows to its most, its health stays the same, and the dust flies on", () => {
     const s = scene();
     place(s.a, -8, 4.5);
     place(s.b, 2, 4.5);
@@ -322,7 +322,7 @@ describe("Lantern Moth: a light that heals", () => {
       hits += damageTo(s.run(0.9), s.b) > 0 ? 1 : 0;
     }
     expect(s.pet.light).toBe(lamp.light.max);
-    expect(s.pet.hp).toBe(Math.min(lanternMoth.hp, hp + lamp.feed.heal * (feeds + 1)));
+    expect(s.pet.hp).toBe(hp);
     // Every shot went on to the enemy behind it.
     expect(hits).toBe(feeds + 1);
   });
@@ -433,6 +433,7 @@ describe("Moonpollen: a cloud whoever touches gets it from", () => {
     const out = s.run(pollen.cloud!.duration / 2);
     place(s.ally!, -5, 4.5);
     const back = s.run(pollen.cloud!.duration);
+    expect(whole).toBe(20);
     expect(healOf([...first, ...out, ...back], s.ally!)).toBe(whole);
     expect(of(back, "cloudTouch")).toHaveLength(0);
   });

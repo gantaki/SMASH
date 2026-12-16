@@ -624,7 +624,8 @@ describe("Pounce: a leap with a second press", () => {
     first.push(...s.run(wallrunner.duration + 0.1));
     expect(s.a.x).toBeCloseTo(-6 + reach, 1);
     expect(damageTo(first, s.b)).toBe(wallrunner.landing.onHit.damage);
-    expect(hasStatus(s.b, "stun")).toBe(true);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    expect(statusOf(s.b, "slow")?.amount).toBe(0.5);
     // The second press needs no Shift and no energy: it is the second leap of the version in play.
     const again = wallrunner.recast!.maxRange + wallrunner.offWall!.reach;
     place(s.b, s.a.x + again, 6.1);
@@ -633,6 +634,8 @@ describe("Pounce: a leap with a second press", () => {
     expect(s.a.x).toBeCloseTo(-6 + reach + again, 1);
     expect(of(second, "leapLand")).toHaveLength(1);
     expect(damageTo(second, s.b)).toBe(wallrunner.landing.onHit.damage);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    expect(statusOf(s.b, "slow")?.amount).toBe(0.5);
   });
 });
 
@@ -857,11 +860,12 @@ describe("Frenzy: every bite heavy, nothing else", () => {
     for (let k = 0; k < 3; k++) {
       s.press(0, "primary", s.b.x, s.b.z);
       const ev = s.run(0.8);
-      expect(damageTo(ev, s.b), `bite ${k + 1}`).toBe(fang.empoweredOnHit!.damage);
+      expect(damageTo(ev, s.b), `bite ${k + 1}`).toBe(16);
+      expect(hasStatus(s.b, "slow")).toBe(false);
     }
   });
 
-  it("struck back to back for the whole of it, the bites deal at most 100: the heavy bite's longer wind-up paces it", () => {
+  it("struck back to back for the whole of it, the bites deal 80 damage: the heavy bite's longer wind-up paces it", () => {
     const s = frenzied();
     let dealt = 0;
     let bites = 0;
@@ -875,8 +879,7 @@ describe("Frenzy: every bite heavy, nothing else", () => {
     }
     expect(fang.empoweredCastTime).toBe(0.3);
     expect(bites).toBeGreaterThan(4);
-    expect(dealt).toBeLessThanOrEqual(100);
-    expect(dealt).toBeGreaterThanOrEqual(80);
+    expect(dealt).toBe(80);
   });
 
   it("no other button works while it lasts, the command included; after it they do, and the bite is plain again", () => {

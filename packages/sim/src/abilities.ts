@@ -1,7 +1,7 @@
 // Ability pipeline: tryCast → (wind-up) → fire → behaviour for the ability's kind.
 // To add a mechanic: add a kind to packages/content/src/types.ts and one entry to `behaviors` below.
 
-import { closeSeam, startThreads, stepTarget, pinBlink } from "./stitch.ts";
+import { closeSeam, startThreads, stepTarget, pinBlink, plantPins } from "./stitch.ts";
 import {
   ABILITY_SLOTS,
   COOLDOWN_SLOTS,
@@ -569,16 +569,19 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
   const release = u.burst?.release ?? ctx.state.tick;
   const opts = { release, offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
-  const shot = onHit ? { ...a, onHit } : a;
-  const spec = a.magneticReturn && !a.fan
-    ? { ...shot, range: Math.min(a.range, Math.max(u.radius, Math.hypot(u.aim.x - u.x, u.aim.z - u.z))) }
-    : shot;
+  const spec = onHit ? { ...a, onHit } : a;
   for (const c of doubles) {
     const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
     c.face = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
     spawnProjectile(ctx, c, copy, u.aim.x - c.x, u.aim.z - c.z, { release, offset: rules.projectile.muzzleOffset, abilityId: a.id, shove });
   }
-  if (a.fan) spawnFan(ctx, u, spec, rounds === undefined ? a.fan : { ...a.fan, count: rounds }, u.aim.x - u.x, u.aim.z - u.z, opts);
+  if (a.magneticReturn?.cross) {
+    const salvo = ctx.state.nextId++;
+    for (const side of [-1, 1]) {
+      const disc = spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, { ...opts, salvo });
+      disc.disc!.arcSide = side;
+    }
+  } else if (a.fan) spawnFan(ctx, u, spec, rounds === undefined ? a.fan : { ...a.fan, count: rounds }, u.aim.x - u.x, u.aim.z - u.z, opts);
   else spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, opts);
   // His companion curled up somewhere answers with a volley of its own, from where it lies.
   const pet = a.companionEcho ? companionOf(ctx.state, u) : undefined;
@@ -788,6 +791,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   blink(ctx, u, a, slot) {
     const p = blinkTarget(ctx.state, u, a);
     if (a.needleStep) pinBlink(ctx, u, p, slot, a.needleStep.duration);
+    if (a.takeoff) takeOff(ctx, u, a.takeoff, a.id);
     if (a.departure) blinkPuff(ctx, u, a, a.departure);
     ctx.events.push({ t: "blink", abilityId: a.id, unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
     u.x = p.x;
@@ -963,6 +967,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       u.ammoIdle = 0;
       applyStatus(ctx, u, { id: "reload", duration: mag.reload }, { source: u, slot: "primary" });
     }
+    if (a.plantPin) plantPins(ctx, u, u, 0, 1);
     if (a.blast) takeOff(ctx, u, a.blast, a.id);
     ctx.events.push({ t: "buff", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id, ...(a.target ? { target: on[0]!.id } : {}) });
   },
@@ -1042,6 +1047,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   gravityWell(ctx, u, a) {
+    if (a.blast) takeOff(ctx, u, a.blast, a.id);
     // Always `distance` away, in the direction of the aim (her facing when the cursor is on her).
     const dx = u.aim.x - u.x;
     const dz = u.aim.z - u.z;

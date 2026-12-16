@@ -177,7 +177,7 @@ describe("champion content", () => {
           "lune.moonring": "a setup for her shoves: it leaves light",
         };
         expect(shots || onHits(e).some(controls), e.id).toBe(!(e.id in NOT_CONTROL));
-        // An EX on E is control too, as its button is (Ferro's Flux Gate).
+        // An EX on E is control too, as its button is.
         if (e.ex && !(e.id in NOT_CONTROL)) expect(onHits(e.ex).some(controls), e.ex.id).toBe(true);
         // On a cooldown, never on energy, and announced: a wind-up the enemy can see.
         expect(e.energyCost, e.id).toBeUndefined();
@@ -228,12 +228,12 @@ describe("champion content", () => {
         }
       });
 
-      it("has one EX ability: a version of one of its buttons for a quarter of the bar, on that button's cooldown (docs/GAME_DESIGN.md §4, EX abilities)", () => {
+      it("has the expected EX abilities: a version of one of its buttons for a quarter of the bar, on that button's cooldown (docs/GAME_DESIGN.md §4, EX abilities)", () => {
         const withEx = ABILITY_SLOTS.filter((slot) => c.abilities[slot]!.ex);
         // An EX's own timer belongs to the EX.
         for (const slot of ABILITY_SLOTS) expect(c.abilities[slot]!.exCooldown, c.abilities[slot]!.id).toBeUndefined();
-        // One per champion for now.
-        expect(withEx, c.id).toHaveLength(1);
+        expect(withEx, c.id).toHaveLength(c.id === "ferro" ? 2 : 1);
+        expect(withEx.filter(slot => !c.abilities[slot]!.ex!.shiftOnly)).toHaveLength(1);
         for (const slot of withEx) {
           const base = c.abilities[slot]!;
           const ex = base.ex!;
@@ -407,12 +407,14 @@ describe("champion content", () => {
             expect(a.tether.perch, a.id).toBeGreaterThan(0);
             expect(a.tether.stopDistance, a.id).toBeGreaterThanOrEqual(0);
           }
-          if ((a.kind === "groundAoe" && (a.seam || a.unravel || a.embroidery)) ||
+          if ((a.kind === "groundAoe" && (a.seam || a.unravel || a.embroidery || a.plantPins)) ||
+              (a.kind === "buff" && a.plantPin) ||
               (a.kind === "counter" && a.knot) || (a.kind === "blink" && a.needleStep)) {
             const primary = c.abilities.primary;
             const pins = primary?.kind === "projectile" ? primary.needle : undefined;
             expect(pins?.limit, a.id).toBeGreaterThan(0);
             expect(pins?.duration, a.id).toBeGreaterThan(0);
+            if (a.kind === "groundAoe" && a.plantPins) expect(a.plantPins, a.id).toBeLessThanOrEqual(pins!.limit);
             if (a.kind === "groundAoe" && a.unravel) {
               validStatus(a.unravel.status, a.id);
               expect(a.unravel.range, a.id).toBeGreaterThan(0);

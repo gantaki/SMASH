@@ -34,7 +34,6 @@ export interface CounterLook {
 /** Each counter champion's look, from its palette (docs/ART_STYLE.md); any other one gets its colour, plain. */
 export const COUNTER_LOOKS: Readonly<Record<string, CounterLook>> = {
   latch: { accent: "#e3c07e", hot: "#fff6e2", pattern: "threads", fill: 0.07 },
-  nagi: { accent: "#f23877", hot: "#ffdb75", pattern: "threads" },
   feint: { accent: "#9a7cff", hot: "#f76cff", pattern: "shards" },
 };
 

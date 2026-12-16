@@ -7,7 +7,7 @@ import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
-import { pinShot, pushPins } from "./stitch.ts";
+import { pinShot, pushPins, plantPins } from "./stitch.ts";
 import { segmentDistance } from "./math.ts";
 import { gateOf, portalProjectile, rollCrateTo } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
@@ -436,7 +436,10 @@ function catchDisc(ctx: Ctx, p: Projectile): void {
   const receiver = p.disc?.personal ? u : companionOf(ctx.state, u);
   if (!receiver || !onField(receiver) || Math.hypot(p.x - receiver.x, p.z - receiver.z) > receiver.radius + p.radius) return;
   if (p.abilityId) ctx.events.push({ t: "discPhase", ...(p.salvo >= 0 ? { salvo: p.salvo } : {}), phase: "catch", owner: p.owner, abilityId: p.abilityId, x: p.x, z: p.z });
-  if (receiver !== u) return;
+  if (receiver.kind === "companion") {
+    receiver.caughtDiscs = (receiver.caughtDiscs ?? 0) + 1;
+    return;
+  }
   const q = abilityOf(u, "q");
   const shield = statusOf(u, "shield");
   if (!shield || shield.source !== u.id || q?.kind !== "buff" || !q.reinforce || (shield.catches ?? 0) >= q.reinforce.limit) return;
@@ -461,6 +464,16 @@ export function updateProjectiles(ctx: Ctx): void {
       : domePace(state, p);
     // Circling its owner's Moon it goes round it, its range held; otherwise straight on.
     if (!suspended && !orbitStep(ctx, p, pace)) {
+      // Advance by the difference of offsets so a portal or a slow field never resets the arc.
+      const cross = p.disc?.phase === "out" && p.disc.spec.cross;
+      if (cross && p.disc?.arcSide) {
+        const progress = p.dist / p.range;
+        const next = Math.min(1, progress + p.speed * dt * pace / p.range);
+        const width = Math.min(cross.width, p.range * cross.widthRatio);
+        const offset = p.disc.arcSide * width * (Math.sin(Math.PI * next) - Math.sin(Math.PI * progress));
+        p.x -= offset * p.vz / p.speed;
+        p.z += offset * p.vx / p.speed;
+      }
       p.x += p.vx * dt * pace;
       p.z += p.vz * dt * pace;
       p.dist += p.speed * dt * pace;
@@ -565,7 +578,7 @@ export function updateProjectiles(ctx: Ctx): void {
       const flyOn = inter.kind === "nudge" || inter.kind === "detonate" || inter.kind === "feed" || inter.kind === "spill" || inter.kind === "ring";
       if (pet && !pet.dead && inter.kind === "feed" && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         // Her lantern: every shot that passes through feeds it, each shot of a fan on its own, and flies on.
-        feedCompanion(ctx, owner);
+        feedCompanion(ctx, owner, false);
         p.hits.push(pet.id);
       } else if (pet && !pet.dead && flyOn && inter.kind !== "feed" && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         // Her own mine: knocked on along the shot, or set off; either way the shot flies on, and it (with the rest of
@@ -1038,6 +1051,11 @@ export function updateGrounds(ctx: Ctx): void {
     const owner = unitById(state, g.owner) ?? null;
     // Snapshot the bonus once, at detonation. Even a miss spends the light, never the lamp's health or duration.
     const ability = abilityById(g.abilityId);
+    const pinCount = ability?.kind === "groundAoe" ? ability.plantPins : undefined;
+    if (pinCount && owner?.kind === "champion") {
+      plantPins(ctx, owner, g, g.radius, pinCount);
+      ctx.events.push({ t: "stitch", unit: owner.id, phase: "pin", x: g.x, z: g.z });
+    }
     const spendsLight = ability?.kind === "groundAoe" ? ability.spendsLight : undefined;
     let hit = g.onHit;
     if (spendsLight && owner?.kind === "champion" && state.phase === "fight") {
@@ -1057,7 +1075,7 @@ export function updateGrounds(ctx: Ctx): void {
       const pos = targetPos(ctx, t);
       if (Math.hypot(pos.x - g.x, pos.z - g.z) >= g.radius + pos.radius * rules.areaBodyFactor) continue;
       // Exactly on the epicentre there is no radial vector. Throw along the cast instead.
-      const origin = spendsLight && owner && pos.x === g.x && pos.z === g.z ? owner : g;
+      const origin = (spendsLight || (pinCount && hit.knockback)) && owner && pos.x === g.x && pos.z === g.z ? owner : g;
       if (applyOnHit(ctx, t, hit, owner, origin.x, origin.z, { ground: true, metric: g.abilityId, release: g.release })) touched.push(targetKey(t));
     }
     // Its own side inside, its caster too, gets what it carries for them (GroundAoeAbility.allies).

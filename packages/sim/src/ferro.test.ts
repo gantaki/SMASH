@@ -30,6 +30,57 @@ function arena() {
 }
 
 describe("Ferro", () => {
+  it.each([["primary", 10.5, .7], ["secondary", 13, 1.1]] as const)("flies the full %s range even with a close cursor", (slot, range, time) => {
+    const { hero, state, run } = arena();
+    run(time, slot, hero.x + .5);
+    const p = state.projectiles[0]!;
+    expect(p.disc?.phase).toBe("pause");
+    expect(p.x - hero.x).toBeCloseTo(range);
+  });
+
+  it("blinks up to 8 m", () => {
+    const { hero, run } = arena();
+    const start = hero.x;
+    run(.6, "mobility", 12);
+    expect(hero.x - start).toBeCloseTo(8);
+  });
+
+  it("Crosscut splits around the centre line, meets 13 m ahead without applying Magnet", () => {
+    const { hero, foe, state, run } = arena();
+    const hp = foe.hp;
+    foe.x = 9;
+    run(.83, "secondary", -3, 4.5, true);
+    expect(hero.cooldowns.secondary).toBeGreaterThan(6);
+    expect(hero.energy).toBe(rules.energy.max - rules.energy.exCost);
+    expect(state.projectiles).toHaveLength(2);
+    const [a, b] = state.projectiles;
+    expect(Math.abs(a!.z - b!.z)).toBeGreaterThan(3);
+    expect(a!.z + b!.z).toBeCloseTo(9);
+    run(.22);
+    for (const p of state.projectiles) {
+      expect(p.x).toBeCloseTo(9);
+      expect(p.z).toBeCloseTo(4.5);
+    }
+    expect(hp - foe.hp).toBe(20);
+    expect(hasStatus(foe, "magnet")).toBe(false);
+    expect(hasStatus(foe, "stun")).toBe(false);
+    run(.65);
+    expect(hp - foe.hp).toBe(28);
+    expect(state.projectiles.every(p => p.disc?.personal)).toBe(true);
+    run(.3);
+    expect(hasStatus(foe, "magnet")).toBe(false);
+    expect(state.projectiles).toHaveLength(0);
+  });
+
+  it("a single arc deals damage without Magnet", () => {
+    const { foe, run } = arena();
+    foe.z = 2.8; // Inside the lower arc, clear of the wooden wall at z = 6.5.
+    const hp = foe.hp;
+    run(1.1, "secondary", 6, 4.5, true);
+    expect(hp - foe.hp).toBe(10);
+    expect(hasStatus(foe, "magnet")).toBe(false);
+  });
+
   it("signals the warning, reversal and catch in order, without a warning on a basic disc", () => {
     const { run, phases } = arena();
     run(1.4, "primary");
@@ -47,7 +98,7 @@ describe("Ferro", () => {
     expect(state.projectiles[0]?.disc?.phase).toBe("pause");
     run(.58);
     expect(hp - foe.hp).toBe(14);
-    expect(statusOf(hero, "shield")?.amount).toBe(16);
+    expect(statusOf(hero, "shield")?.amount).toBe(15);
     expect(state.projectiles).toHaveLength(0);
   });
 
@@ -63,6 +114,42 @@ describe("Ferro", () => {
     expect(hp - foe.hp).toBe(20);
     expect(foe.x).toBeLessThan(-2);
     expect(phases).toEqual(["lock", "return"]);
+  });
+
+  it("slows enemies more near the Core, stops outside 4 m and clears on recall", () => {
+    const { hero, foe, core, run } = arena();
+    run(.5, "companion", 0, 4.5);
+    expect(hasStatus(hero, "slow")).toBe(false);
+    for (const [distance, amount] of [[1, .6], [2.5, .45], [4, .3]] as const) {
+      foe.x = core.x + distance;
+      foe.z = core.z;
+      run(.3);
+      expect(statusOf(foe, "slow")?.amount).toBeCloseTo(amount);
+    }
+    foe.x = core.x + 4.1;
+    run(.3);
+    expect(hasStatus(foe, "slow")).toBe(false);
+    foe.x = core.x + 2;
+    run(.3);
+    expect(hasStatus(foe, "slow")).toBe(true);
+    run(.3, "companion");
+    expect(hasStatus(foe, "slow")).toBe(false);
+    expect(hasStatus(hero, "shield")).toBe(false);
+  });
+
+  it.each([true, false])("converts every Core catch into a three-second shield (manual recall %s)", (manual) => {
+    const { hero, core, run } = arena();
+    run(.4, "companion", -2, 4.5);
+    for (let i = 0; i < 4; i++) run(.95, "primary", 0, 4.5);
+    run(.4);
+    expect(core.caughtDiscs).toBe(4);
+    expect(hasStatus(hero, "shield")).toBe(false);
+    if (manual) run(.1, "companion");
+    else run(1.3);
+    expect(onField(core)).toBe(false);
+    expect(statusOf(hero, "shield")).toMatchObject({ amount: 12, total: 3 });
+    run(3);
+    expect(hasStatus(hero, "shield")).toBe(false);
   });
 
   it("deploys the Core, attracts discs, then recalls it on the second press", () => {
@@ -133,35 +220,28 @@ describe("Ferro", () => {
     expect(hasStatus(far.foe, "magnet")).toBe(false);
   });
 
-  it("Flux Gate is a wider field that grounds and magnetises enemies and shields him as he walks through", () => {
-    const { hero, foe, run, state } = arena();
-    run(.68, "e", 1, 4.5, true);
+  it.each([[-6, -8.5], [2, -.5]])("Remanence marks and repels a target at x=%s", (x, end) => {
+    const { hero, foe, run } = arena();
+    foe.x = x;
+    const hp = foe.hp;
+    run(.65, "mobility", 4, 4.5, true);
+    expect(hero.x).toBeCloseTo(4);
     expect(hero.energy).toBe(rules.energy.max - rules.energy.exCost);
-    expect(state.firewalls[0]?.halfLength).toBe(4);
-    expect(hasStatus(foe, "ground")).toBe(true);
-    expect(hasStatus(foe, "magnet")).toBe(true);
-    expect(statusOf(foe, "shield")).toBeUndefined();
-    expect(hasStatus(hero, "shield")).toBe(false);
-    hero.x = 1;
-    hero.z = 2;
-    run(.05);
-    expect(statusOf(hero, "shield")?.amount).toBe(10);
+    expect(statusOf(foe, "magnet")?.total).toBe(2.5);
+    expect(foe.x).toBeCloseTo(end, 1);
+    expect(foe.hp).toBe(hp);
   });
 
-  it("boosts his discs that fly through Flux Gate: more damage, and a magnet on whoever they hit, both ways", () => {
-    const { foe, run, state } = arena();
-    foe.x = 4;
-    run(.68, "e", 1, 4.5, true);
-    expect(hasStatus(foe, "magnet")).toBe(false);
+  it.each([true, false])("Remanence can slam into concrete at either end (departure %s)", (departure) => {
+    const { hero, foe, run } = arena();
+    hero.z = foe.z = 1.8;
+    hero.x = departure ? 4 : -4;
+    foe.x = 6;
     const hp = foe.hp;
-    run(.6, "primary");
-    expect(state.projectiles[0]?.boost?.damage).toBe(3);
-    expect(hp - foe.hp).toBe(8 + 3);
+    run(.65, "mobility", departure ? -4 : 4, 1.8, true);
     expect(hasStatus(foe, "magnet")).toBe(true);
-    // Magnetised by its own hit, the disc comes back into the enemy, still boosted.
-    run(.8);
-    expect(hp - foe.hp).toBe(8 + 3 + 6 + 3);
-    expect(state.projectiles).toHaveLength(0);
+    expect(hasStatus(foe, "stun")).toBe(true);
+    expect(hp - foe.hp).toBe(rules.slam.damage);
   });
 
   it("does not boost a disc through the plain Flux", () => {

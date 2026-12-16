@@ -46,6 +46,19 @@ export const companionDef = (state: Ctx["state"], c: CompanionUnit): CompanionDe
   return getChampion(owner.champion).companion!;
 };
 
+/** Only a recall or natural expiry pays out. Losing the Core loses its catches. */
+export function returnCore(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit): void {
+  const cmd = companionDef(ctx.state, c).command;
+  if (cmd.kind !== "magnet" || c.dead) return;
+  const discs = c.caughtDiscs ?? 0;
+  c.caughtDiscs = undefined;
+  owner.whistle = null;
+  if (discs && !owner.dead) {
+    applyStatus(ctx, owner, { id: "shield", amount: discs * cmd.shieldPerDisc, duration: cmd.shieldDuration }, { source: owner, slot: "companion" });
+  }
+  leave(ctx, c);
+}
+
 /** The command is over (or the owner is dead): the companion leaves the field unharmed. */
 export function leave(ctx: Ctx, c: CompanionUnit): void {
   c.dead = true;
@@ -343,14 +356,14 @@ export function detonateCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
 
 /**
  * Its owner feeds its lantern (a shot with `throughCompanion: feed`, a channel that `feedsCompanion`): the light grows,
- * up to its most, and the lantern gets some health back. Returns whether there was a lantern to feed.
+ * up to its most, and only non-projectile feeds restore lantern health. Returns whether there was a lantern to feed.
  */
-export function feedCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
+export function feedCompanion(ctx: Ctx, owner: ChampionUnit, restoreHealth = true): boolean {
   const c = companionOf(ctx.state, owner);
   const cmd = c ? companionDef(ctx.state, c).command : undefined;
   if (!c || c.dead || cmd?.kind !== "lantern" || (c.mode !== "lantern" && c.mode !== "go")) return false;
   c.light = Math.min(cmd.light.max, c.light + cmd.feed.light);
-  heal(ctx, c, cmd.feed.heal, owner);
+  if (restoreHealth) heal(ctx, c, cmd.feed.heal, owner);
   ctx.events.push({ t: "companionFeed", unit: c.id, x: c.x, z: c.z, light: c.light });
   return true;
 }
@@ -1380,7 +1393,17 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       const cmd = def.command;
       if (cmd.kind === "magnet") {
         c.modeTime -= dt;
-        if (c.modeTime <= 0) return leave(ctx, c);
+        if (c.modeTime <= 0) return returnCore(ctx, c, owner);
+        if (fight && c.attackTimer <= 0 && !blocked(c, "basic")) {
+          c.attackTimer = cmd.interval;
+          for (const enemy of enemies) {
+            const distance = Math.hypot(enemy.x - c.x, enemy.z - c.z);
+            if (distance > cmd.radius || isImmaterial(enemy)) continue;
+            const falloff = Math.max(0, distance - cmd.innerRadius) / (cmd.radius - cmd.innerRadius);
+            const amount = cmd.innerSlow + (cmd.edgeSlow - cmd.innerSlow) * falloff;
+            applyStatus(ctx, enemy, { id: "slow", amount, duration: cmd.interval + dt }, { source: owner, slot: "companion" });
+          }
+        }
         gx = c.tx;
         gz = c.tz;
         speed = def.commandSpeed;

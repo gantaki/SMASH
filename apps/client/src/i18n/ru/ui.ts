@@ -61,7 +61,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Switching targets breaks her hit streak.": "При смене цели теряет серию попаданий.",
   "Mark prey with repeated hits. Use the speed boost nearby to extend it.": "Пометь цель серией попаданий. Рядом с ней ускорение длится дольше.",
   "Focus on the Hound’s target. Bites count toward the mark.": "Стреляй в цель гончей. Укусы тоже идут в зачёт метки.",
-  "A target can step off the heavy disc’s marked return path.": "Враг видит путь тяжёлого диска и может уйти до его возврата.",
+  "Enemies can dodge the heavy disc by moving as it turns.": "Враг может уклониться, если сдвинется в момент разворота тяжёлого диска.",
   "Magnetise a foe in the field to draw the heavy disc back to them.": "Заманивай врага в поле. На обратном пути диск потянется к нему.",
   "Set the Core to one side so returning discs cross the fight.": "Поставь ядро сбоку, чтобы диски на обратном пути задели врага.",
   "A charged heal costs health if her disc cannot pay.": "Усиленное лечение тратит её здоровье, если диску не хватает сил.",

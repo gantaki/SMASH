@@ -167,7 +167,7 @@ export const borza: Champion = {
       name: "Hound",
       description: "Pounces up to {12 m} for {4 damage} plus {1 damage} per metre run (up to {14 damage}) and [fear] for {0.8 s}. Bites for {4 damage} each second. R again within {5 s} redirects it.",
       icon: "paw",
-      cooldown: 11,
+      cooldown: 12,
       energyCost: 25,
       color: RUSSET,
       sfx: { fire: "hunt_whistle" },
