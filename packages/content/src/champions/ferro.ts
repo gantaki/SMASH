@@ -35,17 +35,17 @@ export const ferro: Champion = {
     },
     secondary: withEx<ProjectileAbility>({
       kind: "projectile", id: "ferro.polarity", name: "Polarity", icon: "polarity",
-      description: "Throw to the cursor (up to {13 m}) for {8 damage}. After {0.45 s} it locks onto its target for {0.3 s}, then deals {12 damage} with *Knockback* {3.5 m}.",
+      description: "A disc flies {13 m} through enemies for {8 damage}. After {0.45 s} it locks onto its target for {0.3 s}, then deals {12 damage} with *Knockback* {3.5 m}.",
       cooldown: 6.5, castTime: 0.7, castMoveMultiplier: 0.25,
       speed: 40, range: 13, radius: 0.5, onHit: { damage: 8 },
-      magneticReturn: { toCursor: true, pause: 0.45, warning: 0.3, onHit: { damage: 12, knockback: { distance: 3.5, duration: 0.2 } } },
+      magneticReturn: { pause: 0.45, warning: 0.3, onHit: { damage: 12, knockback: { distance: 3.5, duration: 0.2 } } },
       visual: { core: COPPER, glow: FIELD, size: 0.48, heavy: true }, color: COPPER,
       sfx: { cast: "ferro_wind", fire: "ferro_heavy", hit: "ferro_slam", lock: "ferro_lock", return: "ferro_return", catch: "ferro_catch" },
     }, {
       id: "ferro.polarity.ex", name: "Crosscut",
-      description: "Two discs deal {10 damage} each and meet {13 m} ahead. After {0.45 s} they return for {4 damage} each.",
+      description: "Two discs deal {10 damage} each and meet at the cursor (up to {13 m}). After {0.45 s} they return for {4 damage} each.",
       onHit: { damage: 10 },
-      magneticReturn: { cross: { width: 2, widthRatio: 1 / 6 }, pause: 0.45, warning: 0, onHit: { damage: 4 } },
+      magneticReturn: { toCursor: true, cross: { width: 2, widthRatio: 1 / 6 }, pause: 0.45, warning: 0, onHit: { damage: 4 } },
       visual: { core: "#bd75ff", glow: "#bd75ff", size: 0.48, heavy: true }, color: "#bd75ff",
     }),
     mobility: withEx<BlinkAbility>({

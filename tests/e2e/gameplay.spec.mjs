@@ -1195,7 +1195,7 @@ test("Efua alternates throws on the move and releases each cast on its keyed fra
   ]);
 });
 
-test("Polarity follows the cursor during wind-up and Crosscut stays at full range", async ({ page }) => {
+test("Crosscut follows the cursor during wind-up and Polarity stays at full range", async ({ page }) => {
   const result = await page.evaluate(async () => {
     const [{ Fx }, { Particles }, sim] = await Promise.all([
       import("/src/game/render/Fx.ts"), import("/src/game/render/Particles.ts"), import("/@id/@smash/sim"),
@@ -1221,5 +1221,5 @@ test("Polarity follows the cursor during wind-up and Crosscut stays at full rang
       });
     });
   });
-  expect(result).toEqual([[3, 13, 6], [13, 13, 13]]);
+  expect(result).toEqual([[13, 13, 13], [3, 13, 6]]);
 });

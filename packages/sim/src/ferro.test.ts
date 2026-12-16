@@ -30,22 +30,25 @@ function arena() {
 }
 
 describe("Ferro", () => {
-  it("flies the full primary range even with a close cursor", () => {
+  it.each([["primary", 10.5, .7], ["secondary", 13, 1.1]] as const)("flies the full %s range even with a close cursor", (slot, range, time) => {
     const { hero, state, run } = arena();
-    run(.7, "primary", hero.x + .5);
+    run(time, slot, hero.x + .5);
     const p = state.projectiles[0]!;
     expect(p.disc?.phase).toBe("pause");
-    expect(p.x - hero.x).toBeCloseTo(10.5);
+    expect(p.x - hero.x).toBeCloseTo(range);
   });
 
-  it.each([0.1, 3.2, 7, 17])("turns Polarity at the cursor chosen at release, aim %s m", (distance) => {
+  it.each([0.1, 3.2, 7, 17])("converges both Crosscut discs at the cursor chosen at release, aim %s m", (distance) => {
     const { hero, state, run } = arena();
-    run(.5, "secondary", hero.x + 12);
+    run(.5, "secondary", hero.x + 12, hero.z, true);
     run(.25, undefined, hero.x + distance);
     run(.35, undefined, hero.x + 1);
-    const p = state.projectiles[0]!;
-    expect(p.disc?.phase).toBe("pause");
-    expect(p.x - hero.x).toBeCloseTo(Math.min(13, Math.max(hero.radius, distance)));
+    expect(state.projectiles).toHaveLength(2);
+    for (const p of state.projectiles) {
+      expect(p.disc?.phase).toBe("pause");
+      expect(p.x - hero.x).toBeCloseTo(Math.min(13, Math.max(hero.radius, distance)));
+      expect(p.z).toBeCloseTo(hero.z);
+    }
   });
 
   it("blinks up to 8 m", () => {
@@ -59,7 +62,7 @@ describe("Ferro", () => {
     const { hero, foe, state, run } = arena();
     const hp = foe.hp;
     foe.x = 9;
-    run(.83, "secondary", -3, 4.5, true);
+    run(.83, "secondary", 9, 4.5, true);
     expect(hero.cooldowns.secondary).toBeGreaterThan(6);
     expect(hero.energy).toBe(rules.energy.max - rules.energy.exCost);
     expect(state.projectiles).toHaveLength(2);

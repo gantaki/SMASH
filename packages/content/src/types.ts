@@ -157,7 +157,7 @@ export interface ProjectileVisual {
 export interface MagneticReturn {
   /** Turn at the cursor if it is closer than the maximum range. */
   toCursor?: boolean;
-  /** Mirror two outward arcs that meet at full range. */
+  /** Mirror two outward arcs that meet at the turnaround point. */
   cross?: { width: number; widthRatio: number };
   pause: number;
   warning: number;

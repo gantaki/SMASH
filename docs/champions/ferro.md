@@ -11,8 +11,8 @@ Core when it is out, or to an enemy he has magnetised.
 | Key | Ability | Effect | Cooldown |
 | --- | --- | --- | --- |
 | LMB | Disc | 0.3 s wind-up. A disc flies 10.5 m through enemies for 8 damage, waits 0.25 s and returns for 6 damage. | 0.4 s |
-| RMB | Polarity | 0.7 s wind-up. A heavy disc flies to the cursor up to 13 m for 8 damage, waits 0.45 s, locks its return target for 0.3 s, then returns for 12 damage and a 3.5 m knockback. | 6.5 s |
-| Shift + RMB or F | Crosscut | 25 energy. Two discs fly on arcs and meet at a small circle 13 m ahead. Each deals 10 on the way out. These violet discs do not apply MAGNET. After 0.45 s they return for 4 each, without a shove. | Shared with Polarity |
+| RMB | Polarity | 0.7 s wind-up. A heavy disc flies 13 m for 8 damage, waits 0.45 s, locks its return target for 0.3 s, then returns for 12 damage and a 3.5 m knockback. | 6.5 s |
+| Shift + RMB or F | Crosscut | 25 energy. Two discs fly on arcs and meet at the cursor up to 13 m away. Each deals 10 on the way out. These violet discs do not apply MAGNET. After 0.45 s they return for 4 each, without a shove. | Shared with Polarity |
 | Space | Disassemble | Blink up to 8 m, immaterial for most of the 0.35 s wind-up. Enemies within 3 m of where he left get MAGNET for 2.5 s. | 7 s |
 | Shift + Space | Remanence | 25 energy. Same blink. At both ends, enemies within 3 m get MAGNET for 2.5 s and a 2.5 m knockback that can slam them into walls. | Shared with Disassemble |
 | Q | Plating | A 12 shield for 3 s. Enemies within 2.5 m are pushed back a weak 1.5 m. Each disc he catches himself adds 3 to the shield, up to 3 times. | 9 s |
@@ -20,7 +20,7 @@ Core when it is out, or to an enemy he has magnetised.
 | R | Core | 25 energy. Sends the Core (30 health) up to 10 m away for 5 s. Once deployed, slows enemies within 4 m by 30% at the edge up to 60% within 1 m. Press again to recall. On recall or expiry, each disc caught grants 3 shield for 3 s, uncapped. | 12 s |
 | X | Singularity | 100 energy, 0.55 s wind-up. Five discs 20° apart fly 12 m and return after 1 s. The first to hit an enemy deals 28 damage and ROOT for 0.6 s, the rest 6 each. | Energy |
 
-**Aim.** Aim Polarity just beyond the target to shorten the return. The arrow follows the cursor during the wind-up. Release fixes the distance, from the edge of Ferro’s body to 13 m. Disc and Crosscut still fly their full range unless blocked.
+**Aim.** Crosscut’s small circle follows the cursor during the wind-up. Release fixes the distance, from the edge of Ferro’s body to 13 m. Disc and Polarity still fly their full range unless blocked.
 
 **Where a disc returns.** When a disc turns back it picks, in this order: the magnetised enemy nearest to it, his Core
 if it is out, Ferro. The point is fixed at that moment, as every return is: whoever it flies at can step out of the way.
