@@ -1051,8 +1051,9 @@ export function updateGrounds(ctx: Ctx): void {
     const owner = unitById(state, g.owner) ?? null;
     // Snapshot the bonus once, at detonation. Even a miss spends the light, never the lamp's health or duration.
     const ability = abilityById(g.abilityId);
-    if (ability?.kind === "groundAoe" && ability.plantPins && owner?.kind === "champion") {
-      plantPins(ctx, owner, g, g.radius, ability.plantPins);
+    const pinCount = ability?.kind === "groundAoe" ? ability.plantPins : undefined;
+    if (pinCount && owner?.kind === "champion") {
+      plantPins(ctx, owner, g, g.radius, pinCount);
       ctx.events.push({ t: "stitch", unit: owner.id, phase: "pin", x: g.x, z: g.z });
     }
     const spendsLight = ability?.kind === "groundAoe" ? ability.spendsLight : undefined;
@@ -1074,7 +1075,7 @@ export function updateGrounds(ctx: Ctx): void {
       const pos = targetPos(ctx, t);
       if (Math.hypot(pos.x - g.x, pos.z - g.z) >= g.radius + pos.radius * rules.areaBodyFactor) continue;
       // Exactly on the epicentre there is no radial vector. Throw along the cast instead.
-      const origin = spendsLight && owner && pos.x === g.x && pos.z === g.z ? owner : g;
+      const origin = (spendsLight || (pinCount && hit.knockback)) && owner && pos.x === g.x && pos.z === g.z ? owner : g;
       if (applyOnHit(ctx, t, hit, owner, origin.x, origin.z, { ground: true, metric: g.abilityId, release: g.release })) touched.push(targetKey(t));
     }
     // Its own side inside, its caster too, gets what it carries for them (GroundAoeAbility.allies).

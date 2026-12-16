@@ -98,7 +98,9 @@ describe("Needlework", () => {
     const d = duel();
     for (let i = 0; i < 3; i++) pin(d, -3);
     d.press("secondary", d.b);
-    d.run(0.52);
+    d.run(0.25 + TICK_DT);
+    expect(d.a.cooldowns.secondary).toBeCloseTo(5.5, 1);
+    d.run(0.27 - TICK_DT);
     const flights = d.a.sewing!.recalls![0]!.flights;
     expect(flights[0]!.age).toBeCloseTo(0); // 0.25 s cast + 0.27 s lift
     expect(flights[0]!.age - flights[1]!.age).toBeCloseTo(0.1);
@@ -244,6 +246,26 @@ describe("Threads", () => {
     expect(d.a.sewing!.pins).toMatchObject([{ x: 1, z: 4.5 }]);
   });
 
+  it.each([0, 1, 2])("pushes away from the pin at x=%s, using the cast direction on centre", (x) => {
+    const d = duel();
+    d.press("e", { x, z: d.b.z });
+    d.run(1);
+    expect(d.b.x).toBeCloseTo(x > 1 ? -1.5 : 3.5, 1);
+    expect(d.a.sewing!.pins[0]!.x).toBeCloseTo(x);
+    expect(hasStatus(d.b, "stun")).toBe(false);
+  });
+
+  it("Sealed Lips can slam an enemy into concrete", () => {
+    const d = duel();
+    d.a.z = d.b.z = 1.8;
+    d.a.x = 3;
+    d.b.x = 6;
+    d.press("e", { x: 5, z: 1.8 });
+    d.run(1);
+    expect(d.b.maxHp - d.b.hp).toBe(8 + rules.slam.damage);
+    expect(hasStatus(d.b, "stun")).toBe(true);
+  });
+
   it("leaves the needle behind if the target walks out", () => {
     const d = duel();
     d.press("e");
@@ -347,13 +369,13 @@ describe("Needlefall", () => {
     d.input.aim.x = -5;
     expect(d.a.sewing!.pins).toHaveLength(1);
     d.run(0.45);
-    expect(d.b.maxHp - d.b.hp).toBe(32);
+    expect(d.b.maxHp - d.b.hp).toBe(26);
     expect(statusTime(d.b, "root")).toBeGreaterThan(0.7);
     expect(d.a.sewing!.pins).toHaveLength(4);
     for (const p of d.a.sewing!.pins) expect(Math.hypot(p.x - d.b.x, p.z - d.b.z)).toBeCloseTo(3.5);
     d.press("secondary");
     d.run(1.2);
-    expect(d.b.maxHp - d.b.hp).toBe(32 + 4 * 7);
+    expect(d.b.maxHp - d.b.hp).toBe(26 + 4 * 7);
     expect(hasStatus(d.b, "weaken")).toBe(true);
   });
 

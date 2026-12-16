@@ -694,7 +694,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Senba | Paper Frog | a delayed area: `frog` 2 s, broken by 20 damage |
 | Trill | Tacet | a shot: a 40% `slow` 2 s and `lento` 50% 3 s |
 | Solara | Solar Flare | a delayed flash that limits sight to 2.5 m for 1.5 s |
-| Zari | Sealed Lips | a delayed circle plants one needle and silences enemies for 1 s |
+| Zari | Sealed Lips | a delayed circle plants one needle, pushes enemies 2.5 m away from it and silences them for 1 s |
 | Rosmar | Tangle | a shot: `ground` 2.5 s and a fading slow |
 
 ### R

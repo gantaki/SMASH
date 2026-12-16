@@ -35,7 +35,7 @@ export const nagi: Champion = {
     secondary: withEx<GroundAoeAbility>({
       kind: "groundAoe", id: "nagi.baste", vfx: { code: "nagi_silk" }, name: "Unravel", icon: "nagiBaste",
       description: "Cast for {0.25 s}. After {0.27 s}, pins launch {0.1 s} apart toward the cursor ({10 m}). Each travels up to {9 m} in {0.25 s} for {7 damage}. At {2} hits, apply [weaken] {35%} for {2.5 s}.",
-      cooldown: 6, castTime: 0.25, castMoveMultiplier: 0.25, maxRange: 10, radius: 0.42, delay: 0.27,
+      cooldown: 5.5, castTime: 0.25, castMoveMultiplier: 0.25, maxRange: 10, radius: 0.42, delay: 0.27,
       unravel, onHit: { damage: 7 }, color: GOLD, sfx: { cast: "silk_wind", fire: "thread_pull", hit: "thread_snap" },
     }, {
       id: "nagi.baste.ex", name: "Cross Stitch",
@@ -60,9 +60,10 @@ export const nagi: Champion = {
     },
     e: {
       kind: "groundAoe", id: "nagi.seam", vfx: { code: "nagi_silk" }, name: "Sealed Lips", icon: "nagiSeam",
-      description: "Aim within {9 m}. Cast for {0.2 s}. After {0.45 s}, plant a needle and deal {8 damage} in a {2 m} radius. Apply [silence] for {1 s}.",
+      description: "Aim within {9 m}. Cast for {0.2 s}. After {0.45 s}, plant a needle. Within {2 m}, deal {8 damage}, push foes {2.5 m} away from the needle and [silence] for {1 s}.",
       cooldown: 9, castTime: 0.2, castMoveMultiplier: 0.5, maxRange: 9, radius: 2, delay: 0.45, plantPins: 1,
-      onHit: { damage: 8, status: [{ id: "silence", duration: 1 }] },
+      cratePush: 5,
+      onHit: { damage: 8, knockback: { distance: 2.5, duration: 0.2 }, status: [{ id: "silence", duration: 1 }] },
       color: GOLD, sfx: { cast: "silk_wind", fire: "thread_pull", hit: "thread_snap" },
     },
     companion: {
@@ -72,10 +73,10 @@ export const nagi: Champion = {
     },
     ultimate: {
       kind: "groundAoe", id: "nagi.cut", vfx: { code: "nagi_silk" }, name: "Needlefall", icon: "nagiCut",
-      description: "Aim within {10 m}. Cast for {0.45 s}. After {0.55 s}, pull foes to centre ({3.5 m}), deal {32 damage} and [root] for {0.8 s}. Plant {4} needles on the rim.",
+      description: "Aim within {10 m}. Cast for {0.45 s}. After {0.55 s}, pull foes to centre ({3.5 m}), deal {26 damage} and [root] for {0.8 s}. Plant {4} needles on the rim.",
       cooldown: 0, energyCost: 100, castTime: 0.45, castMoveMultiplier: 0,
       maxRange: 10, radius: 3.5, delay: 0.55, plantPins: 4,
-      onHit: { damage: 32, pull: { duration: 0.25, stopDistance: 0 }, status: [{ id: "root", duration: 0.8 }] },
+      onHit: { damage: 26, pull: { duration: 0.25, stopDistance: 0 }, status: [{ id: "root", duration: 0.8 }] },
       color: ROSE, sfx: { cast: "ult_cast", hit: "thread_snap" },
     },
   },

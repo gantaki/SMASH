@@ -9,13 +9,13 @@ Zari is a porcelain seamstress with 175 health. She wears raspberry satin and go
 | Key | Ability | Effect | Cooldown |
 | --- | --- | --- | --- |
 | LMB | Needlework | 0.3 s wind-up. Shoot 10 m for 9 damage. Plant a needle 2 m past the first target, at the wall or at the end of the flight. A shot that crosses a planted needle pushes it 2 m forward once. | 0.3 s |
-| RMB | Unravel | 0.25 s wind-up. Aim within 10 m. Needles rise and fly in planting order, starting after 0.27 s at 0.1 s intervals. Each travels up to 9 m from its own position in 0.25 s and deals 7 damage once to each target it passes. The second hit on a target applies WEAK 35% for 2.5 s. | 6 s |
+| RMB | Unravel | 0.25 s wind-up. Aim within 10 m. Needles rise and fly in planting order, starting after 0.27 s at 0.1 s intervals. Each travels up to 9 m from its own position in 0.25 s and deals 7 damage once to each target it passes. The second hit on a target applies WEAK 35% for 2.5 s. | 5.5 s |
 | Shift + RMB | Cross Stitch | Spend 25 energy for two extra needles 4 m to either side of the cursor. Usable on an empty field. The temporary pair never returns. | Shared with Unravel |
 | Space | Slip Stitch | Blink up to 7 m, immaterial during the last 0.15 s of the 0.2 s wind-up. Plant a needle at both ends. Aim within 1.1 m of a planted needle in range to refresh it and stretch a thread between the two pins for 1.5 s. Losing either pin or stretching the thread beyond 8 m breaks it. The first foe touching it takes 6 damage and SLOW 50% for 1 s. | 8 s |
 | Q | Silk Mantle | Instantly plant a needle at your feet, gain 16 shield for 2 s and move 35% faster for 1.5 s. | 10 s |
-| E | Sealed Lips | Aim within 9 m. After a 0.2 s cast and 0.45 s warning, plant one needle in the centre. Deal 8 damage and silence enemies within 2 m for 1 s. | 9 s |
+| E | Sealed Lips | Aim within 9 m. After a 0.2 s cast and 0.45 s warning, plant one needle in the centre. Within 2 m, deal 8 damage, silence for 1 s and shove enemies 2.5 m away from the needle. A direct centre hit pushes away from Zari. | 9 s |
 | R | Shuttle | Spend 25 energy. Throw a gold needle up to 9 m. Hard cover with 35 health for 6 s. Each basic attack through it splits into two needles. | 12 s |
-| X | Needlefall | Spend 100 energy. Aim within 10 m and stand still for 0.45 s. After a 0.55 s warning, pull enemies within 3.5 m to the centre, deal 32 damage and root for 0.8 s. Leave four needles on the rim. | Energy |
+| X | Needlefall | Spend 100 energy. Aim within 10 m and stand still for 0.45 s. After a 0.55 s warning, pull enemies within 3.5 m to the centre, deal 26 damage and root for 0.8 s. Leave four needles on the rim. | Energy |
 
 The four pips on the health bar and LMB count the needles on the ground. Each lasts 4 s. Adding a fifth removes the oldest.
 Only Unravel and its EX version apply WEAK. It cuts the affected unit's direct damage and the healing it gives, including self-healing.
@@ -27,7 +27,7 @@ A healer can still receive full healing from a teammate. Sealed Lips preserves W
   Each ordinary needle that finishes its flight while Shuttle stands waits 0.5 s and retraces its own path in 0.25 s for 4 damage, then plants again. The return cannot weaken. Destroying Shuttle cancels any pending or ongoing returns.
 - Blink to the near side of the Shuttle within 7 m. This leaves Shuttle in place and plants two needles without arming a trip thread.
 - Use Silk Mantle when a diver closes the gap. Run away and recall the dropped pin through the pursuer.
-- Aim Sealed Lips where a dash ends. The needle stays even if the target dodges.
+- Place Sealed Lips between a diver and Zari to slam them into the wall behind them, or just beyond them to push them back toward Zari. The needle stays even if the target dodges.
 - Save Unravel for Needlefall. Recall the four needles toward the centre as soon as they land.
 
 ## Playtest
