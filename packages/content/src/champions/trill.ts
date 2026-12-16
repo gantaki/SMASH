@@ -33,9 +33,9 @@ export const trill: Champion = {
       kind: "projectile",
       id: "trill.note",
       name: "Note",
-      description: "A note ({11 m}): {10 damage}, and the enemy's running cooldowns are {0.25 s} longer. It stops on an ally and takes {0.25 s} off theirs. Through the *Fork*, it rings it.",
+      description: "A note ({11 m}): {11 damage}, and the enemy's running cooldowns are {0.25 s} longer. It stops on an ally and takes {0.25 s} off theirs. Through the *Fork*, it rings it.",
       icon: "note",
-      // A shot every 0.7 s: 14.3 damage a second, about Phalena's dust (14.5).
+      // A shot every 0.7 s: 15.7 damage a second if every shot lands.
       cooldown: 0.3,
       castTime: 0.4,
       castMoveMultiplier: 0.1,
@@ -44,7 +44,7 @@ export const trill: Champion = {
       // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.4,
       // The tempo both ways: time on the enemy's buttons, time off a friend's (the owner's call: a quarter second each).
-      onHit: { damage: 10, delaysCooldowns: 0.25 },
+      onHit: { damage: 11, delaysCooldowns: 0.25 },
       allyCooldown: 0.25,
       // It hits the friend, it does not pass through: a note for a friend is a note not fired at the enemy.
       stopsOnAlly: true,

@@ -402,6 +402,7 @@ describe("Borza: the Hound's whistle", () => {
     };
     s.run(0.3);
     expect(s.pet.mode).toBe("go");
+    expect(s.a.cooldowns.companion).toBeCloseTo(12 - 0.3, 1);
     expect(speed()).toBeCloseTo(10);
     const hits = of(s.run(0.8), "damage").filter((e) => e.target === s.b.id);
     expect(s.pet.mode).toBe("engage");

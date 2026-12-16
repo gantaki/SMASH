@@ -50,12 +50,13 @@ export function reachOf(a: Ability, champ: Champion): Reach | null {
     // Stitch widths describe paths, not circles centered on the endpoint.
     if (a.kind === "groundAoe" && (a.unravel || a.seam || a.embroidery)) return out;
     const r = num(a, "radius");
-    const there = a.kind === "leap" ? a.landing.radius
+    const there = a.kind === "gravityWell" ? a.radius
+      : a.kind === "leap" ? a.landing.radius
       : a.kind === "blink" ? a.arrival?.radius ?? (a.departure?.atArrival ? a.departure.radius : undefined)
       : a.kind === "projectile" ? a.splash?.radius : undefined;
     const here = a.kind === "blink" ? a.departure?.radius
       : a.kind === "leap" ? a.takeoff?.radius ?? a.takeoffZone?.radius
-      : a.kind === "buff" ? a.blast?.radius : undefined;
+      : a.kind === "buff" || a.kind === "gravityWell" ? a.blast?.radius : undefined;
     const outer = a.kind === "groundAoe" ? a.allies?.bloom?.radius : a.kind === "smash" ? a.empoweredRadius : undefined;
     if (outer && r && outer > r) out.outer = outer;
     if (there && out.reach) {

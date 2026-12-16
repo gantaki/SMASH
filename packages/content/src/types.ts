@@ -155,6 +155,8 @@ export interface ProjectileVisual {
 }
 
 export interface MagneticReturn {
+  /** Mirror two outward arcs. Both must hit the same target to apply the status. */
+  cross?: { width: number; widthRatio: number; status: StatusSpec };
   pause: number;
   warning: number;
   onHit: OnHit;
@@ -337,9 +339,11 @@ interface AbilityCommon {
    * ability with its own id, name and description, usually the base one with a few fields changed (`...base`), and
    * may be of another kind. It runs on the slot's cooldown: whichever version is played, the button is on cooldown;
    * an EX with an `exCooldown` also waits that out before it can be played again.
-   * One EX per champion for now; an EX has no EX of its own (content.test.ts).
+   * An EX has no EX of its own (content.test.ts).
    */
   ex?: Ability;
+  /** Additional EX without the direct F shortcut. */
+  shiftOnly?: boolean;
 }
 
 /** What a projectile does when it touches the caster's own companion. */
@@ -359,8 +363,7 @@ export type CompanionInteraction =
   /** A mine goes off at once, wherever it is and whether it is awake or not, and the shot flies on. */
   | { kind: "detonate" }
   /**
-   * A lantern (the `lantern` command) is fed: its light grows by the command's `feed.light` (up to `light.max`) and it
-   * gets `feed.heal` health back. The shot flies on. Each shot of a fan feeds it on its own.
+   * A lantern (the `lantern` command) is fed: its light grows by the command's `feed.light` (up to `light.max`). The shot flies on. Each shot of a fan feeds it on its own.
    */
   | { kind: "feed" }
   /**
@@ -964,6 +967,8 @@ export interface HoverAbility extends AbilityCommon {
  * that fly into it are swallowed. It does not move units.
  */
 export interface GravityWellAbility extends AbilityCommon {
+  /** One pulse around the caster when the well opens. */
+  blast?: BuffAbility["blast"];
   kind: "gravityWell";
   distance: number;
   radius: number;
@@ -1501,7 +1506,11 @@ export type CompanionAttack =
 
 /** A companion is not on the field until it is commanded: it appears beside its owner, does this, and leaves. */
 export type CompanionCommand =
-  | { kind: "magnet"; maxRange: number; duration: number }
+  | {
+      kind: "magnet"; maxRange: number; duration: number;
+      radius: number; innerRadius: number; innerSlow: number; edgeSlow: number; interval: number;
+      shieldPerDisc: number; shieldDuration: number;
+    }
   /** Flies to the point and holds it for `duration`, shooting at enemies in range. */
   | { kind: "sentry"; maxRange: number; duration: number; interval: number; range: number }
   /** Sprints to the point; the first enemy champion touched takes onHit, then the companion fights for engageTime. */
@@ -1648,7 +1657,7 @@ export type CompanionCommand =
    * A lantern. Flies to the point and hangs there for `duration`; every `interval` seconds it puts `regen` at its
    * light's strength on allied champions within `radius` (its owner included), for `linger` seconds, so that stepping
    * out of the light ends it soon after. The light starts at `light.base` health a second when it is summoned; each
-   * feed (CompanionInteraction `feed`, a channel's `feedsCompanion`) adds `feed.light`, up to `light.max`, and gives it
+   * feed (CompanionInteraction `feed`, a channel's `feedsCompanion`) adds `feed.light`, up to `light.max`. Non-projectile feeds give it
    * `feed.heal` health back. Blown on by its owner (ConeAbility.blowsCompanion), it flies to the new point and hangs
    * there for the time it had left.
    */

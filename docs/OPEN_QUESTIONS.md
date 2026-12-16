@@ -109,7 +109,7 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
   Portals and gates with a swallowed, carried or perched unit, a Double through a gate, a Da Capo on a carried ally:
   untested. The smoke run finding nothing there is not the same as a test: a bot walks into a gate only by accident.
 - **EX abilities.** Is one a champion enough, and which button should a second one go on? Is Shift, under the little
-  finger next to WASD, comfortable together with Space and Q? F now casts the single EX directly, avoiding
+  finger next to WASD, comfortable together with Space and Q? F casts one EX directly (Crosscut for Ferro), avoiding
   Firefox's Shift + RMB menu. How should the shortcut work if a kit gets a second EX?
 - **Seven buttons plus Shift**: is it still a game picked up in fifteen seconds? Do two control buttons back to back
   hold an enemy too long?

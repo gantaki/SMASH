@@ -10,7 +10,7 @@ The kit is played on her **fold**: the pair of gates her Crane opens, two-way, f
 ground and for every shot. It is the lab's portal pair ("Mechanics lab" in [ARENAS.md](../ARENAS.md)) made something a
 champion owns for a time, held in match state ([ADR 0035](../adr/0035-gate-pairs-in-match-state.md)) and run through
 the same rules. She is weak to whoever kills the Crane, walks through her gates before she does, or stands on her at
-arm's length: one shove, no blast around her, 185 health.
+arm's length after Pleat has opened. She has 185 health.
 
 ## Kit
 
@@ -19,7 +19,7 @@ arm's length: one shove, no blast around her, 185 health.
 | LMB | Paper Dart | Projectile. Through a gate it flies on from the other ring; its range keeps counting | Wind-up 0.25 s (move ×0.1), 30 m/s, 11 m, r 0.4 m, 10 dmg, cd 0.4 s |
 | RMB | Crease | A wide wave that shoves along its flight (a wall slam as any shove). Through a gate both the wave and whoever it threw pass and fly on | Wind-up 0.7 s (move ×0.3), 40 m/s, 13 m, r 0.6 m, 18 dmg + knockback 3.5 m, cd 6.5 s |
 | Space | Slip | Blink, *Immaterial* from the press, through the wind-up, and 0.3 s after she arrives (starting another ability ends that at once). With the Crane out within 14 m she folds to it instead, landing beside its gate on the cursor's side | Wind-up 0.3 s (move ×0.8), up to 7 m, cd 7.5 s; frames 0.3 s + 0.3 s |
-| Q | Pleat | Gravity well: a fold in the air in front of her swallows enemy shots that enter it. With the Crane's gates open it is a gate of hers (`throughGate`): each shot goes on out of the gate under the Crane at once, flying the way it flew, as hers, with the range it had left. It stops no melee blow, and gives her nothing against one (no shield) | Instant, 2 m ahead, r 2 m, 2 s; cd 9.5 s |
+| Q | Pleat | Gravity well: a fold in the air in front of her swallows enemy shots that enter it. With the Crane's gates open it is a gate of hers (`throughGate`): each shot goes on out of the gate under the Crane at once, flying the way it flew, as hers, with the range it had left. As it opens, a single weak shove around Senba pushes enemies within 2.5 m away 1.5 m. No damage, shield or ongoing melee protection | Instant, 2 m ahead, r 2 m, 2 s; cd 9.5 s |
 | Shift+Q | Return to Sender (EX) | The same, and when it closes the shots it swallowed fly back out the way they came, as hers, with a fresh range from where each went in. A fan comes back as single shots | 25 energy |
 | E | Paper Frog | Delayed ground area: long control that breaks, out of a circle to walk out of (rules 2 and 3 of the control budget, "E is control" in [GAME_DESIGN.md](../GAME_DESIGN.md)). No damage. `frog`: no abilities, no attack, 30% slower (steady, gone with the frog); champions only; what a shield absorbs counts toward the damage that breaks it | Wind-up 0.3 s (move ×0.6), up to 9 m, r 2.2 m, delay 0.9 s; `frog` 2 s, slow 0.3, broken by 20 dmg; cd 10 s |
 | R | Crane | Companion, flies (30 HP). Flies to the cursor and hangs there: a gate opens under it and a second where Senba stood when she sent it. Killed or gone, both close. No attack | 25 energy, cd 13 s; up to 11 m at 14 m/s; hangs 5 s; rings r 1.1 m |

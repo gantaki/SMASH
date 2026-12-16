@@ -2,7 +2,7 @@
 // her command key again is read in (secondPress.ts).
 
 import { getChampion, type AbilitySlot } from "@smash/content";
-import { commandCompanion, leave } from "./companions.ts";
+import { commandCompanion, returnCore } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { companionOf, onField, type ChampionUnit } from "./state.ts";
 
@@ -26,7 +26,7 @@ export function huntPress(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean
     u.whistle = null;
     if (!pet || !onField(pet) || ctx.state.phase !== "fight") return true;
     if (getChampion(u.champion).companion?.command.kind === "magnet") {
-      leave(ctx, pet);
+      returnCore(ctx, pet, u);
       return true;
     }
     // Off at once to the new point, to pounce there as on a command (nothing paid, nothing waited for).

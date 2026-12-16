@@ -1,4 +1,5 @@
 // The simulation owns the turn, lock and destination. Interpolation only moves the art.
+import { ferro } from "@smash/content";
 import * as T from "three";
 import { companionOf, onField, statusOf } from "@smash/sim";
 import type { ChampionFxFactory } from "../kits.ts";
@@ -93,13 +94,24 @@ function disc(){
   group.add(rim.mesh,wake.mesh,path.mesh,glow);
   return {group,rim,wake,path,glow};
 }
+// Inward ripples follow the slow gradient. The bright edge marks its exact range.
+const induction = /* glsl */`
+  float r=length(vUv*2.-1.);
+  float rim=1.-smoothstep(.978,1.,r);
+  float wave=pow(.5+.5*cos(19.*r+time*3.),8.);
+  float edge=smoothstep(.968,.989,r);
+  gl_FragColor=vec4(tint,(.06+.18*(1.-r)+.11*wave+.75*edge)*rim*fade);
+`;
 function magnet(){
   const group=new T.Group(), orb=new T.Mesh(ball,coreMaterial());
   const rings=[copper,ion].map(col=>new T.Mesh(hoop,flatMat(col)));
   rings[0]!.scale.setScalar(.65);
   rings[1]!.scale.setScalar(.79);
-  group.add(orb,...rings,halo(2.65));
-  return {group,orb,rings};
+  const field=sheet(induction);
+  const cmd=ferro.companion!.command;
+  if(cmd.kind==="magnet") field.mesh.scale.setScalar(2*cmd.radius);
+  group.add(orb,...rings,halo(2.65),field.mesh);
+  return {group,orb,rings,field};
 }
 function fence(){
   const group=new T.Group(), field=sheet(flux), arcs=sheet(flux,true);
@@ -215,6 +227,9 @@ export const ferroFx: ChampionFxFactory = kit=>{
         if(pet && onField(pet) && !c.hidden.has(pet.id)){
           const m=keep("r"+pet.id,magnet), p=c.pos(pet);
           m.group.position.set(p.x,1.12+.095*Math.sin(t*5),p.z);
+          m.field.mesh.visible=pet.mode==="stand";
+          m.field.mesh.position.y=.065-m.group.position.y;
+          m.field.set(t,u.team===c.viewerTeam?ion:danger);
           m.orb.material.uniforms.source!.value.copy(m.group.position);
           m.orb.material.uniforms.time!.value=t;
           m.rings[0]!.rotation.set(.76,t*3,0);

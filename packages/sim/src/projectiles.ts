@@ -436,7 +436,10 @@ function catchDisc(ctx: Ctx, p: Projectile): void {
   const receiver = p.disc?.personal ? u : companionOf(ctx.state, u);
   if (!receiver || !onField(receiver) || Math.hypot(p.x - receiver.x, p.z - receiver.z) > receiver.radius + p.radius) return;
   if (p.abilityId) ctx.events.push({ t: "discPhase", ...(p.salvo >= 0 ? { salvo: p.salvo } : {}), phase: "catch", owner: p.owner, abilityId: p.abilityId, x: p.x, z: p.z });
-  if (receiver !== u) return;
+  if (receiver.kind === "companion") {
+    receiver.caughtDiscs = (receiver.caughtDiscs ?? 0) + 1;
+    return;
+  }
   const q = abilityOf(u, "q");
   const shield = statusOf(u, "shield");
   if (!shield || shield.source !== u.id || q?.kind !== "buff" || !q.reinforce || (shield.catches ?? 0) >= q.reinforce.limit) return;
@@ -461,6 +464,16 @@ export function updateProjectiles(ctx: Ctx): void {
       : domePace(state, p);
     // Circling its owner's Moon it goes round it, its range held; otherwise straight on.
     if (!suspended && !orbitStep(ctx, p, pace)) {
+      // Advance by the difference of offsets so a portal or a slow field never resets the arc.
+      const cross = p.disc?.phase === "out" && p.disc.spec.cross;
+      if (cross && p.disc?.arcSide) {
+        const progress = p.dist / p.range;
+        const next = Math.min(1, progress + p.speed * dt * pace / p.range);
+        const width = Math.min(cross.width, p.range * cross.widthRatio);
+        const offset = p.disc.arcSide * width * (Math.sin(Math.PI * next) - Math.sin(Math.PI * progress));
+        p.x -= offset * p.vz / p.speed;
+        p.z += offset * p.vx / p.speed;
+      }
       p.x += p.vx * dt * pace;
       p.z += p.vz * dt * pace;
       p.dist += p.speed * dt * pace;
@@ -565,7 +578,7 @@ export function updateProjectiles(ctx: Ctx): void {
       const flyOn = inter.kind === "nudge" || inter.kind === "detonate" || inter.kind === "feed" || inter.kind === "spill" || inter.kind === "ring";
       if (pet && !pet.dead && inter.kind === "feed" && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         // Her lantern: every shot that passes through feeds it, each shot of a fan on its own, and flies on.
-        feedCompanion(ctx, owner);
+        feedCompanion(ctx, owner, false);
         p.hits.push(pet.id);
       } else if (pet && !pet.dead && flyOn && inter.kind !== "feed" && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         // Her own mine: knocked on along the shot, or set off; either way the shot flies on, and it (with the rest of
@@ -754,13 +767,15 @@ export function updateProjectiles(ctx: Ctx): void {
       }
       // A hook that throws over its caster hauls the orb past his side (as it does a crate): only a body is thrown.
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
+      const cross = p.disc?.phase === "out" && p.disc.spec.cross;
+      if (cross && p.hits.includes(key)) onHit = { ...onHit, status: [cross.status] };
       const repeat = p.disc?.spec.repeatDamage;
       if (repeat !== undefined && p.hits.includes(key)) onHit = { damage: repeat };
       if (p.boost) onHit = { ...onHit, damage: onHit.damage + p.boost.damage, ...(p.boost.status ? { status: [...(onHit.status ?? []), ...p.boost.status] } : {}) };
       const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, owner ?? credit ?? null, origin.x, origin.z, { noBarbs, shot: true, directed: true, via, ...(p.abilityId ? { ability: p.abilityId, release: p.release } : {}) });
       if (landed && p.salvo >= 0 && p.volley < 0 && p.onHit.barbs) quillTarget = key;
       if (landed && owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p, pos);
-      if (landed && repeat !== undefined && p.salvo >= 0) {
+      if (landed && (repeat !== undefined || cross) && p.salvo >= 0) {
         for (const q of state.projectiles) if (q.salvo === p.salvo && !q.hits.includes(key)) q.hits.push(key);
       }
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);

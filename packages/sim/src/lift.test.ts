@@ -64,7 +64,7 @@ const shieldOf = (list: readonly { id: string; amount?: number }[] | undefined) 
 // The classic arena: the line z = 4.5 from x = -9 to x = 6 is clear.
 
 describe("a blow that heals whoever dealt it", () => {
-  it("Phalena's Mothdust heals her when it lands on an enemy champion, up to her heal cap", () => {
+  it("Phalena's Mothdust damages a champion without healing her", () => {
     const s = scene(["hush", "grakk"]);
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
     place(a, -6, 4.5);
@@ -73,7 +73,7 @@ describe("a blow that heals whoever dealt it", () => {
     s.press(0, "primary", 0, 4.5);
     const ev = s.run(0.8);
     expect(of(ev, "damage").some((e) => e.target === b.id && e.source === a.id)).toBe(true);
-    expect(healOf(ev, a)).toBe(dust.onHit.healsCaster);
+    expect(healOf(ev, a)).toBe(0);
   });
 
   it("nothing off a companion: the dust that hits an enemy's Fork heals nobody", () => {

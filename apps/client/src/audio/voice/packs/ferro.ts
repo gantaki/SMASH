@@ -5,7 +5,7 @@ export const ferroVoice: VoicePack = {
   champion: "ferro",
   tts: { voice: "Ferro · induction", voiceId: "cmu_us_rms", model: "flite-induction-v1", local: true },
   calls: {
-    "ferro.disc": "primary", "ferro.polarity": "secondary",
+    "ferro.disc": "primary", "ferro.polarity": "secondary", "ferro.polarity.ex": "secondary",
     "ferro.disassemble": "mobility",
     "ferro.plating": "guard", "ferro.flux": "control", "ferro.flux.ex": "control",
   },

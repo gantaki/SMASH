@@ -35,6 +35,7 @@ describe("what a button covers on the floor (reach.ts)", () => {
       const a = c.abilities[slot]!;
       return reachOf(ex ? a.ex! : a, c);
     };
+    for (const ex of [false, true]) expect(reach("fold", "q", ex)).toEqual({ reach: 2, departure: 2.5, area: { radius: 2, at: "edge" } });
     expect(reach("hush", "mobility")).toEqual({ reach: 7, departure: 2.5, area: { radius: 2.5, at: "edge" } });
     expect(reach("trill", "mobility", true)?.departure).toBe(3);
     expect(reach("ferro", "mobility")?.area).toEqual({ at: "self", radius: 3 });

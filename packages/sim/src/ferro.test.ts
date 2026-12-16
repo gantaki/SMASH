@@ -30,6 +30,35 @@ function arena() {
 }
 
 describe("Ferro", () => {
+  it("Crosscut splits around the centre line, meets at the cursor and marks on the second hit", () => {
+    const { hero, foe, state, run } = arena();
+    const hp = foe.hp;
+    foe.x = 6;
+    run(.83, "secondary", 6, 4.5, true);
+    expect(hero.cooldowns.secondary).toBeGreaterThan(6);
+    expect(hero.energy).toBe(rules.energy.max - rules.energy.exCost);
+    expect(state.projectiles).toHaveLength(2);
+    const [a, b] = state.projectiles;
+    expect(Math.abs(a!.z - b!.z)).toBeGreaterThan(3);
+    expect(a!.z + b!.z).toBeCloseTo(9);
+    run(.22);
+    expect(hp - foe.hp).toBe(20);
+    expect(statusOf(foe, "magnet")?.total).toBe(3);
+    expect(hasStatus(foe, "stun")).toBe(false);
+    run(.65);
+    expect(hp - foe.hp).toBe(28);
+    expect(state.projectiles).toHaveLength(0);
+  });
+
+  it("a single arc deals damage without Magnet", () => {
+    const { foe, run } = arena();
+    foe.z = 2.8; // Inside the lower arc, clear of the wooden wall at z = 6.5.
+    const hp = foe.hp;
+    run(1.1, "secondary", 6, 4.5, true);
+    expect(hp - foe.hp).toBe(10);
+    expect(hasStatus(foe, "magnet")).toBe(false);
+  });
+
   it("signals the warning, reversal and catch in order, without a warning on a basic disc", () => {
     const { run, phases } = arena();
     run(1.4, "primary");
@@ -63,6 +92,41 @@ describe("Ferro", () => {
     expect(hp - foe.hp).toBe(20);
     expect(foe.x).toBeLessThan(-2);
     expect(phases).toEqual(["lock", "return"]);
+  });
+
+  it("slows enemies more near the Core, stops outside 4 m and clears on recall", () => {
+    const { hero, foe, core, run } = arena();
+    run(.5, "companion", 0, 4.5);
+    expect(hasStatus(hero, "slow")).toBe(false);
+    for (const [distance, amount] of [[1, .6], [2.5, .45], [4, .3]] as const) {
+      foe.x = core.x + distance;
+      foe.z = core.z;
+      run(.3);
+      expect(statusOf(foe, "slow")?.amount).toBeCloseTo(amount);
+    }
+    foe.x = core.x + 4.1;
+    run(.3);
+    expect(hasStatus(foe, "slow")).toBe(false);
+    foe.x = core.x + 2;
+    run(.3);
+    expect(hasStatus(foe, "slow")).toBe(true);
+    run(.3, "companion");
+    expect(hasStatus(foe, "slow")).toBe(false);
+    expect(hasStatus(hero, "shield")).toBe(false);
+  });
+
+  it.each([true, false])("converts every Core catch into a three-second shield (manual recall %s)", (manual) => {
+    const { hero, core, run } = arena();
+    run(.4, "companion", -2, 4.5);
+    for (let i = 0; i < 4; i++) run(.95, "primary", 0, 4.5);
+    expect(core.caughtDiscs).toBe(4);
+    expect(hasStatus(hero, "shield")).toBe(false);
+    if (manual) run(.1, "companion");
+    else run(1.3);
+    expect(onField(core)).toBe(false);
+    expect(statusOf(hero, "shield")).toMatchObject({ amount: 16, total: 3 });
+    run(3);
+    expect(hasStatus(hero, "shield")).toBe(false);
   });
 
   it("deploys the Core, attracts discs, then recalls it on the second press", () => {

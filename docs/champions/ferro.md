@@ -12,11 +12,12 @@ Core when it is out, or to an enemy he has magnetised.
 | --- | --- | --- | --- |
 | LMB | Disc | 0.3 s wind-up. A disc flies 10.5 m through enemies for 8 damage, waits 0.25 s and returns for 6 damage. | 0.4 s |
 | RMB | Polarity | 0.7 s wind-up. A heavy disc flies 13 m for 8 damage, waits 0.45 s, shows its way back for 0.3 s, then returns for 12 damage and a 3.5 m knockback. | 6.5 s |
+| Shift + RMB or F | Crosscut | 25 energy. Two discs arc to the cursor up to 13 m away. Each deals 10 on the way out. Both hitting the same enemy on that leg apply MAGNET for 3 s. After 0.45 s they return for 4 each, without a shove. | Shared with Polarity |
 | Space | Disassemble | Blink up to 6 m, immaterial for most of the 0.35 s wind-up. Enemies within 3 m of where he left get MAGNET for 2.5 s. | 7 s |
 | Q | Plating | A 12 shield for 3 s. Enemies within 2.5 m are pushed back a weak 1.5 m. Each disc he catches himself adds 4 to the shield, up to 3 times. | 9 s |
 | E | Flux | 0.5 s wind-up. A field 6 m across, up to 8 m away, for 3 s. On first contact each enemy gets a 50% SLOW for 1 s and MAGNET for 2.5 s. | 9 s |
 | Shift + E | Flux Gate | 25 energy. Flux 8 m across, thicker, magenta, and GROUND for 1.2 s as well. Each ally who crosses it, Ferro included, gets a 10 shield for 2 s. His discs that fly through it turn magenta: 3 more damage on every hit, both ways, and MAGNET on whoever they hit. | Shared with Flux |
-| R | Core | 25 energy. Sends the Core (30 health) up to 10 m away for 5 s. Press again to recall it. | 12 s |
+| R | Core | 25 energy. Sends the Core (30 health) up to 10 m away for 5 s. Once deployed, slows enemies within 4 m by 30% at the edge up to 60% within 1 m. Press again to recall. On recall or expiry, each disc caught grants 4 shield for 3 s, uncapped. | 12 s |
 | X | Singularity | 100 energy, 0.55 s wind-up. Five discs 20° apart fly 12 m and return after 1 s. The first to hit an enemy deals 28 damage and ROOT for 0.6 s, the rest 6 each. | Energy |
 
 **Where a disc returns.** When a disc turns back it picks, in this order: the magnetised enemy nearest to it, his Core
@@ -24,12 +25,16 @@ if it is out, Ferro. The point is fixed at that moment, as every return is: whoe
 A disc drawn by an enemy is not caught by anyone, so it adds nothing to Plating.
 
 **MAGNET** is Ferro's own status (a ring at the feet, magenta). It stops nothing its bearer does; it only draws his
-returning discs. Disassemble, Flux, Flux Gate and a disc through Flux Gate put it on. Plating does not: the shield is
+returning discs. Crosscut, Disassemble, Flux, Flux Gate and a disc through Flux Gate put it on. Plating does not: the shield is
 fed by discs he catches, and a magnet takes them away from him.
 
 **What the other side sees.** A disc is a skill-shot: the enemy gets no telegraph of it, nor of the way back the heavy
 disc and Singularity mark before they return (that line is his own side's). They read the disc stopping and turning,
 and the sound of the lock. Flux and Flux Gate are areas on the ground and are drawn for everyone.
+
+**Core catches.** Each disc must reach the Core. A fan can give five catches. A disc headed for a marked enemy
+cannot be caught, even if it overlaps the Core. The field stops on recall. A destroyed Core loses its stored catches.
+A return without catches leaves existing shields alone. With catches the shield follows the usual replacement rule.
 
 ## Playing the field
 
@@ -43,9 +48,12 @@ and the sound of the lock. Flux and Flux Gate are areas on the ground and are dr
 - Flux Gate laid between him and the enemy shields whoever retreats through it, grounds whoever chases, and every
   disc he throws through it comes back into whoever it hit.
 
+- Place the Core on a retreat path to slow pursuit. Recall early to cash in catches before the enemy destroys it,
+  or leave it out to cover the retreat and collect more discs.
+
 ## Open
 
-- MAGNET lasts 2.5 s wherever it comes from; whether that is too long with a 0.4 s disc is for playtests.
+- MAGNET lasts 2.5 s or 3 s from Crosscut; whether that is too long with a 0.4 s disc is for playtests.
 - A disc drawn to a magnetised enemy hidden in the fog flies toward where they are, which tells Ferro's side where that is.
 - Shields replace each other: Flux Gate's 10 replaces a bigger Plating shield on Ferro if he walks through his own gate.
   Discs he catches add to the gate's shield too (it is his).

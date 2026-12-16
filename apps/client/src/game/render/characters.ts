@@ -136,6 +136,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // field 15/27 and five-shot fan 17/39.
         "ferro.disc": { clip: "castRight", alternate: "castLeft", strike: 9 / 18 },
         "ferro.polarity": { clip: "polarity", strike: 21 / 37 },
+        "ferro.polarity.ex": { clip: "polarity", strike: 21 / 37 },
         "ferro.disassemble": { clip: "disassemble", strike: 10 / 23 },
         "ferro.plating": "plating",
         "ferro.flux": { clip: "flux", strike: 15 / 27 },

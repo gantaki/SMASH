@@ -578,7 +578,13 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
     c.face = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
     spawnProjectile(ctx, c, copy, u.aim.x - c.x, u.aim.z - c.z, { release, offset: rules.projectile.muzzleOffset, abilityId: a.id, shove });
   }
-  if (a.fan) spawnFan(ctx, u, spec, rounds === undefined ? a.fan : { ...a.fan, count: rounds }, u.aim.x - u.x, u.aim.z - u.z, opts);
+  if (a.magneticReturn?.cross) {
+    const salvo = ctx.state.nextId++;
+    for (const side of [-1, 1]) {
+      const disc = spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, { ...opts, salvo });
+      disc.disc!.arcSide = side;
+    }
+  } else if (a.fan) spawnFan(ctx, u, spec, rounds === undefined ? a.fan : { ...a.fan, count: rounds }, u.aim.x - u.x, u.aim.z - u.z, opts);
   else spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, opts);
   // His companion curled up somewhere answers with a volley of its own, from where it lies.
   const pet = a.companionEcho ? companionOf(ctx.state, u) : undefined;
@@ -1042,6 +1048,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   gravityWell(ctx, u, a) {
+    if (a.blast) takeOff(ctx, u, a.blast, a.id);
     // Always `distance` away, in the direction of the aim (her facing when the cursor is on her).
     const dx = u.aim.x - u.x;
     const dz = u.aim.z - u.z;

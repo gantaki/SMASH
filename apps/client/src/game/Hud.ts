@@ -156,7 +156,7 @@ export class Hud {
         // The small gold EX mark is visible when available. Shift also reveals unavailable EXs.
         const ex = a.ex ? `<b class="exm">EX</b>` : "";
         // What it does is the card over the slot (abilityTipHtml); a screen reader gets the same in words.
-        const exLabel = a.ex ? `. F / ${EX_KEY_LABEL} + ${keyLabel(s)}: ${a.ex.name}: ${richToPlain(abilityDescription(a.ex))}` : "";
+        const exLabel = a.ex ? `. ${a.ex.shiftOnly ? "" : "F / "}${EX_KEY_LABEL} + ${keyLabel(s)}: ${a.ex.name}: ${richToPlain(abilityDescription(a.ex))}` : "";
         // What the button costs is drawn over it as plates of the energy bar (one for a command or an EX, four for the ultimate).
         const cost = a.energyCost || a.ex?.energyCost ? `<span class="cost" hidden></span>` : "";
         // A drum shows its rounds in the slot, as over the champion's head.

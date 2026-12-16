@@ -1,16 +1,18 @@
 import type { StatusSpec } from "../statuses.ts";
-import type { Champion, CompanionDef, FirewallAbility } from "../types.ts";
+import type { Champion, CompanionDef, FirewallAbility, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
 const FIELD = "#18efd8";
 const COPPER = "#ff9657";
 const MAGNET = "#ff2e9a";
-/** Pulls his returning discs onto whoever wears it (STATUSES.magnet): Disassemble, Flux and Flux Gate put it on. */
+/** Pulls his returning discs onto whoever wears it (STATUSES.magnet): Crosscut, Disassemble, Flux and Flux Gate put it on. */
 const magnet: StatusSpec = { id: "magnet", duration: 2.5 };
 const core: CompanionDef = {
   id: "lodestone", name: "Core", hp: 30, radius: 0.56, moveSpeed: 12, commandSpeed: 28, flying: true,
   follow: { angleDeg: 0, distance: 0 }, attack: { kind: "none" },
-  command: { kind: "magnet", maxRange: 10, duration: 5 }, color: FIELD,
+  command: { kind: "magnet", maxRange: 10, duration: 5,
+    radius: 4, innerRadius: 1, innerSlow: 0.6, edgeSlow: 0.3, interval: 0.1,
+    shieldPerDisc: 4, shieldDuration: 3 }, color: FIELD,
 };
 
 export const ferro: Champion = {
@@ -28,7 +30,7 @@ export const ferro: Champion = {
       visual: { core: COPPER, glow: FIELD, size: 0.33 }, color: FIELD,
       sfx: { fire: "ferro_disc", hit: "ferro_hit", return: "ferro_return", catch: "ferro_catch" },
     },
-    secondary: {
+    secondary: withEx<ProjectileAbility>({
       kind: "projectile", id: "ferro.polarity", name: "Polarity", icon: "polarity",
       description: "A disc flies through enemies up to {13 m} for {8 damage}. After {0.45 s} it marks its return path for {0.3 s}, then deals {12 damage} with *Knockback* {3.5 m}.",
       cooldown: 6.5, castTime: 0.7, castMoveMultiplier: 0.25,
@@ -36,7 +38,13 @@ export const ferro: Champion = {
       magneticReturn: { pause: 0.45, warning: 0.3, onHit: { damage: 12, knockback: { distance: 3.5, duration: 0.2 } } },
       visual: { core: COPPER, glow: FIELD, size: 0.48, heavy: true }, color: COPPER,
       sfx: { cast: "ferro_wind", fire: "ferro_heavy", hit: "ferro_slam", lock: "ferro_lock", return: "ferro_return", catch: "ferro_catch" },
-    },
+    }, {
+      id: "ferro.polarity.ex", name: "Crosscut",
+      description: "Two discs arc up to {13 m} for {10 damage} each. Hit with both on the way out: [magnet] for {3 s}. After {0.45 s} they return for {4 damage} each.",
+      onHit: { damage: 10 },
+      magneticReturn: { cross: { width: 2, widthRatio: 1 / 6, status: { id: "magnet", duration: 3 } }, pause: 0.45, warning: 0, onHit: { damage: 4 } },
+      color: MAGNET,
+    }),
     mobility: {
       kind: "blink", id: "ferro.disassemble", name: "Disassemble", icon: "disassemble",
       description: "Blinks up to {6 m}. *Immaterial* during the {0.35 s} wind-up. Enemies within {3 m} of where he left get [magnet] for {2.5 s}.",
@@ -60,7 +68,7 @@ export const ferro: Champion = {
       onTick: { damage: 0, status: [{ id: "slow", amount: 0.5, duration: 1 }, magnet] },
       color: FIELD, sfx: { fire: "ferro_flux" },
     }, {
-      id: "ferro.flux.ex", name: "Flux Gate",
+      id: "ferro.flux.ex", shiftOnly: true, name: "Flux Gate",
       description: "As *Flux*, {8 m} across, plus [ground] for {1.2 s}. Allies crossing it, him too, get a [shield] of {10} for {2 s}. His discs through it deal {3} more and put on [magnet].",
       halfLength: 4, halfWidth: 0.6,
       onTick: { damage: 0, status: [{ id: "ground", duration: 1.2 }, { id: "slow", amount: 0.5, duration: 1 }, magnet] },
@@ -70,7 +78,7 @@ export const ferro: Champion = {
     }),
     companion: {
       kind: "companionCommand", id: "ferro.core", name: "Core", icon: "lodestone",
-      description: "Sends his *Core* up to {10 m} away for {5 s}. Discs turn toward it. Press R again to recall it.",
+      description: "His *Core* ({10 m}, {5 s}) draws discs. Within {4 m}: [slow] from {30%} to {60%} near the centre. On return (or R again): {4} [shield] per catch for {3 s}.",
       cooldown: 12, energyCost: 25, color: FIELD, sfx: { fire: "ferro_core", recall: "ferro_recall" },
     },
     ultimate: {

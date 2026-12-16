@@ -131,7 +131,7 @@ describe("Note: time on the enemy's cooldowns, time off a friend's", () => {
     Object.assign(s.b.cooldowns, { q: 5, companion: 8 });
     s.press(0, "primary", 0, 4.5);
     const ev = s.run(1);
-    expect(damageTo(ev, s.b)).toBe(note.onHit.damage);
+    expect(damageTo(ev, s.b)).toBe(11);
     expect(s.b.cooldowns.q).toBeCloseTo(5 - 1 + note.onHit.delaysCooldowns!, 5);
     // The command is not one of the buttons it reaches; a ready button is not put back on a cooldown.
     expect(s.b.cooldowns.companion).toBeCloseTo(8 - 1, 5);

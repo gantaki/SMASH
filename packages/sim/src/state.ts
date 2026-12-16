@@ -517,6 +517,8 @@ export interface CompanionUnit extends UnitBase {
   armLeft: number;
   /** A lantern (the `lantern` command): the light's strength, health a second it heals with (0 for any other companion). */
   light: number;
+  /** Discs caught during the current Core deployment. */
+  caughtDiscs?: number;
   /** Charged by its owner's firewall for the rest of its time out (CompanionDef.charged). */
   charged: boolean;
   /** A hunter (the `pounce` command) has pinned somebody this command: sent at a target again, it bites without holding. */
@@ -605,6 +607,7 @@ export interface Projectile {
   /** The address is fixed once, before the return warning starts. */
   disc?: {
     spec: MagneticReturn;
+    arcSide?: number;
     phase: "out" | "pause" | "locked" | "back";
     time: number;
     address?: Vec2;
@@ -1329,6 +1332,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     kickSpeed: 0,
     armLeft: 0,
     light: 0,
+    caughtDiscs: undefined,
     charged: false,
     pinned: false,
     run: 0,

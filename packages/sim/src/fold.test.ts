@@ -532,19 +532,19 @@ describe("Pleat", () => {
     expect(s.state.wells[0]!.kept).toHaveLength(1);
   });
 
-  it("does nothing to a melee blow, and gives her no shield: the blade lands in full", () => {
-    const s = scene("grakk");
-    place(s.a, -3, 9);
-    place(s.b, -1, 9);
-    s.press(0, "q", 3, 9);
-    s.press(1, "primary", -3, 9);
-    const ev = s.run(1);
-    expect(of(ev, "abilityFire").filter((e) => e.unit === s.a.id && e.abilityId === pleat.id)).toHaveLength(1);
+  it.each([false, true])("pushes a diver behind Senba only on opening, without damage or a shield (EX %s)", (ex) => {
+    const s = scene();
+    place(s.a, -3, 4.5);
+    place(s.b, -5, 4.5);
+    const hp = s.b.hp;
+    s.press(0, "q", 3, 4.5, ex);
+    s.run(0.4);
+    expect(s.b.x).toBeCloseTo(-6.5, 1);
+    expect(s.b.hp).toBe(hp);
     expect(hasStatus(s.a, "shield")).toBe(false);
-    const blows = of(ev, "damage").filter((e) => e.target === s.a.id);
-    expect(blows.length).toBeGreaterThan(0);
-    expect(blows.reduce((sum, e) => sum + e.amount, 0)).toBeGreaterThan(0);
-    expect(blows.reduce((sum, e) => sum + e.absorbed, 0)).toBe(0);
+    place(s.b, -5, 4.5);
+    s.run(0.4);
+    expect(s.b.x).toBeCloseTo(-5, 1);
   });
 });
 

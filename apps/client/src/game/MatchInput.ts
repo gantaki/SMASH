@@ -13,7 +13,7 @@ export class MatchInput {
   constructor(champion?: string) {
     if (champion) {
       const kit = getChampion(champion).abilities;
-      this.exSlot = ABILITY_SLOTS.find(slot => kit[slot]?.ex);
+      this.exSlot = ABILITY_SLOTS.find(slot => kit[slot]?.ex && !kit[slot]?.ex?.shiftOnly);
     }
   }
 

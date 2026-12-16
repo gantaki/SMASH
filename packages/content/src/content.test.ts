@@ -228,12 +228,12 @@ describe("champion content", () => {
         }
       });
 
-      it("has one EX ability: a version of one of its buttons for a quarter of the bar, on that button's cooldown (docs/GAME_DESIGN.md §4, EX abilities)", () => {
+      it("has the expected EX abilities: a version of one of its buttons for a quarter of the bar, on that button's cooldown (docs/GAME_DESIGN.md §4, EX abilities)", () => {
         const withEx = ABILITY_SLOTS.filter((slot) => c.abilities[slot]!.ex);
         // An EX's own timer belongs to the EX.
         for (const slot of ABILITY_SLOTS) expect(c.abilities[slot]!.exCooldown, c.abilities[slot]!.id).toBeUndefined();
-        // One per champion for now.
-        expect(withEx, c.id).toHaveLength(1);
+        expect(withEx, c.id).toHaveLength(c.id === "ferro" ? 2 : 1);
+        expect(withEx.filter(slot => !c.abilities[slot]!.ex!.shiftOnly)).toHaveLength(1);
         for (const slot of withEx) {
           const base = c.abilities[slot]!;
           const ex = base.ex!;
