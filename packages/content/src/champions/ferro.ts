@@ -43,9 +43,9 @@ export const ferro: Champion = {
       sfx: { cast: "ferro_wind", fire: "ferro_heavy", hit: "ferro_slam", lock: "ferro_lock", return: "ferro_return", catch: "ferro_catch" },
     }, {
       id: "ferro.polarity.ex", name: "Crosscut",
-      description: "Two discs deal {10 damage} each and meet {13 m} ahead. After {0.45 s} they return for {4 damage} each.",
+      description: "Two discs deal {10 damage} each and meet at the cursor (up to {13 m}). After {0.45 s} they return for {4 damage} each.",
       onHit: { damage: 10 },
-      magneticReturn: { cross: { width: 2, widthRatio: 1 / 6 }, pause: 0.45, warning: 0, onHit: { damage: 4 } },
+      magneticReturn: { toCursor: true, cross: { width: 2, widthRatio: 1 / 6 }, pause: 0.45, warning: 0, onHit: { damage: 4 } },
       visual: { core: "#bd75ff", glow: "#bd75ff", size: 0.48, heavy: true }, color: "#bd75ff",
     }),
     mobility: withEx<BlinkAbility>({

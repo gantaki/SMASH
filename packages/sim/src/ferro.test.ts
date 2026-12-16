@@ -38,6 +38,19 @@ describe("Ferro", () => {
     expect(p.x - hero.x).toBeCloseTo(range);
   });
 
+  it.each([0.1, 3.2, 7, 17])("converges both Crosscut discs at the cursor chosen at release, aim %s m", (distance) => {
+    const { hero, state, run } = arena();
+    run(.5, "secondary", hero.x + 12, hero.z, true);
+    run(.25, undefined, hero.x + distance);
+    run(.35, undefined, hero.x + 1);
+    expect(state.projectiles).toHaveLength(2);
+    for (const p of state.projectiles) {
+      expect(p.disc?.phase).toBe("pause");
+      expect(p.x - hero.x).toBeCloseTo(Math.min(13, Math.max(hero.radius, distance)));
+      expect(p.z).toBeCloseTo(hero.z);
+    }
+  });
+
   it("blinks up to 8 m", () => {
     const { hero, run } = arena();
     const start = hero.x;
@@ -49,7 +62,7 @@ describe("Ferro", () => {
     const { hero, foe, state, run } = arena();
     const hp = foe.hp;
     foe.x = 9;
-    run(.83, "secondary", -3, 4.5, true);
+    run(.83, "secondary", 9, 4.5, true);
     expect(hero.cooldowns.secondary).toBeGreaterThan(6);
     expect(hero.energy).toBe(rules.energy.max - rules.energy.exCost);
     expect(state.projectiles).toHaveLength(2);

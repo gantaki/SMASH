@@ -1194,3 +1194,32 @@ test("Efua alternates throws on the move and releases each cast on its keyed fra
     ["dread", 5, true], ["circle", 7, true], ["masquerade", 24, true], ["terror", 5, true],
   ]);
 });
+
+test("Crosscut follows the cursor during wind-up and Polarity stays at full range", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const [{ Fx }, { Particles }, sim] = await Promise.all([
+      import("/src/game/render/Fx.ts"), import("/src/game/render/Particles.ts"), import("/@id/@smash/sim"),
+    ]);
+    return [false, true].map(ex => {
+      const fx = new Fx(new Particles(), 0);
+      const state = sim.createMatch({ mode: "duel", seed: 21, testGround: true,
+        players: ["ferro", "pyra"].map(champion => ({ champion, controller: "human" })) });
+      state.phase = "fight";
+      const u = sim.championOfSlot(state, 0);
+      Object.assign(u, { x: -4, z: 4.5, energy: 100 });
+      return [3, 16, 6].map((distance, i) => {
+        const input = sim.emptyInput();
+        input.aim = { x: u.x + distance, z: u.z };
+        if (!i) {
+          input.press = ["secondary"];
+          if (ex) input.ex = ["secondary"];
+        }
+        sim.step(state, [input, sim.emptyInput()]);
+        fx.sync(state, i * sim.TICK_DT, sim.TICK_DT, unit => unit);
+        const v = fx.casts.get(u.id);
+        return v.head ? v.head.root.position.z + v.head.long * v.head.root.scale.z : v.progress.position.z;
+      });
+    });
+  });
+  expect(result).toEqual([[13, 13, 13], [3, 13, 6]]);
+});

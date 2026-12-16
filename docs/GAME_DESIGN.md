@@ -514,7 +514,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
 | Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 16 shield for nearby allies and herself |
-| Ferro | Shift + RMB | **Crosscut** | Two discs meet 13 m ahead for 10 damage each. Each returns for 4 damage |
+| Ferro | Shift + RMB | **Crosscut** | Two discs meet at the cursor up to 13 m away for 10 damage each. Each returns for 4 damage |
 | Ferro | Shift + Space | **Remanence** | Both ends of the blink apply `magnet` for 2.5 s and knock enemies within 3 m back 2.5 m. Both can cause a wall slam. |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 

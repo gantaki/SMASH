@@ -555,6 +555,11 @@ export function playFree(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   (behaviors[a.kind] as Behavior<AbilityKind>)(ctx, u, a, slot);
 }
 
+/** Outbound distance at release, also used by the wind-up indicator. */
+export function discRange(u: ChampionUnit, a: AbilityOf<"projectile">): number {
+  return a.magneticReturn?.toCursor ? Math.min(a.range, Math.max(u.radius, Math.hypot(u.aim.x - u.x, u.aim.z - u.z))) : a.range;
+}
+
 /**
  * One shot of a projectile ability, at the cursor as it is now. `onHit`: what this shot lands in place of the
  * ability's own (the last of a volley, ProjectileAbility.burst.last). `rounds`: how many projectiles its fan is this
@@ -569,7 +574,8 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
   const release = u.burst?.release ?? ctx.state.tick;
   const opts = { release, offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
-  const spec = onHit ? { ...a, onHit } : a;
+  const shot = onHit ? { ...a, onHit } : a;
+  const spec = a.magneticReturn?.toCursor ? { ...shot, range: discRange(u, a) } : shot;
   for (const c of doubles) {
     const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
     c.face = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
