@@ -6,7 +6,7 @@ import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -1474,7 +1474,10 @@ export class Fx {
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (a.kind === "projectile" && a.magneticReturn?.cross) v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
             else if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
-            else if (a.kind === "projectile" || a.kind === "encore") v.progress.scale.z = Math.max(0.01, k);
+            else if (a.kind === "projectile" || a.kind === "encore") {
+              if (a.kind === "projectile" && a.magneticReturn?.toCursor) this.setCastLane(v, discRange(u, a));
+              v.progress.scale.z = Math.max(0.01, k);
+            }
             else if (a.kind === "rewind" || a.kind === "gust" || a.kind === "nova" || a.kind === "buff") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
             else if (a.kind === "cone"|| a.kind === "gulp" || a.kind === "heave") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));

@@ -163,7 +163,7 @@
   "champion:ferro.role": "Magnetic automaton · ranged",
   "champion:ferro.blurb": "Sends discs through enemies that fly back to him or his Core. An enemy he magnetises pulls them in instead. The heavy disc shoves on its return.",
   "ability:ferro.disc": "A disc flies {10.5 m} through enemies for {8 damage}. After {0.25 s} it returns to him, his *Core* or a [magnet] enemy for {6 damage}.",
-  "ability:ferro.polarity": "A disc flies {13 m} through enemies for {8 damage}. After {0.45 s} it locks onto its target for {0.3 s}, then deals {12 damage} with *Knockback* {3.5 m}.",
+  "ability:ferro.polarity": "Throw to the cursor (up to {13 m}) for {8 damage}. After {0.45 s} it locks onto its target for {0.3 s}, then deals {12 damage} with *Knockback* {3.5 m}.",
   "ability:ferro.polarity.ex": "Two discs deal {10 damage} each and meet {13 m} ahead. After {0.45 s} they return for {4 damage} each.",
   "ability:ferro.disassemble": "Blinks up to {8 m}. *Immaterial* during the {0.35 s} wind-up. Enemies within {3 m} of where he left get [magnet] for {2.5 s}.",
   "ability:ferro.disassemble.ex": "As *Disassemble*. Both at departure and arrival, enemies within {3 m} get [magnet] for {2.5 s} and *Knockback* {2.5 m}. Can cause a *Wall slam*.",

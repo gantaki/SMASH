@@ -30,12 +30,22 @@ function arena() {
 }
 
 describe("Ferro", () => {
-  it.each([["primary", 10.5, .7], ["secondary", 13, 1.1]] as const)("flies the full %s range even with a close cursor", (slot, range, time) => {
+  it("flies the full primary range even with a close cursor", () => {
     const { hero, state, run } = arena();
-    run(time, slot, hero.x + .5);
+    run(.7, "primary", hero.x + .5);
     const p = state.projectiles[0]!;
     expect(p.disc?.phase).toBe("pause");
-    expect(p.x - hero.x).toBeCloseTo(range);
+    expect(p.x - hero.x).toBeCloseTo(10.5);
+  });
+
+  it.each([0.1, 3.2, 7, 17])("turns Polarity at the cursor chosen at release, aim %s m", (distance) => {
+    const { hero, state, run } = arena();
+    run(.5, "secondary", hero.x + 12);
+    run(.25, undefined, hero.x + distance);
+    run(.35, undefined, hero.x + 1);
+    const p = state.projectiles[0]!;
+    expect(p.disc?.phase).toBe("pause");
+    expect(p.x - hero.x).toBeCloseTo(Math.min(13, Math.max(hero.radius, distance)));
   });
 
   it("blinks up to 8 m", () => {
