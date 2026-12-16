@@ -250,10 +250,10 @@ describe("the Crane's gate pair", () => {
       const ally = s.ally!;
       place(s.b, 0, -10);
       const gate = openGates(s, -4, 4.5, 3, 4.5, { x: -3, z: 10 });
-      // For Crosscut, place the gate near launch and the enemy on the lower arc beyond the exit.
+      // Crosscut now converges at the aimed point, translated by the portal offset.
       const cross = a.magneticReturn?.cross;
       place(ally, cross ? -5.8 : -7, 4.5);
-      place(s.b, 6, cross ? 2.7 : 4.5);
+      place(s.b, 6, 4.5);
       ally.energy = rules.energy.max;
       const ex = a !== c.abilities[slot];
       const hp = { senba: s.a.hp, ally: ally.hp, enemy: s.b.hp };
@@ -269,6 +269,21 @@ describe("the Crane's gate pair", () => {
       expect(ally.hp, label).toBe(hp.ally);
       for (const u of s.state.units) expect(Number.isFinite(u.x) && Number.isFinite(u.z), label).toBe(true);
     }
+  });
+
+  it("carries a full-length Crosscut arc through the gate before convergence", () => {
+    const s = scene("grakk", "ferro");
+    const ally = s.ally!;
+    place(s.b, 0, -10);
+    openGates(s, -4, 4.5, 3, 4.5, { x: -3, z: 10 });
+    place(ally, -5.8, 4.5);
+    place(s.b, 6, 2.7);
+    ally.energy = rules.energy.max;
+    const hp = s.b.hp;
+    s.press(2, "secondary", ally.x + 13, 4.5, true);
+    const ev = s.run(1.5);
+    expect(of(ev, "portal").some(e => e.unit === -1)).toBe(true);
+    expect(s.b.hp).toBeLessThan(hp);
   });
 
   it("is passed over by a leap, and the Crane itself flies over its own ring", () => {
