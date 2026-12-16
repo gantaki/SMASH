@@ -250,8 +250,10 @@ describe("the Crane's gate pair", () => {
       const ally = s.ally!;
       place(s.b, 0, -10);
       const gate = openGates(s, -4, 4.5, 3, 4.5, { x: -3, z: 10 });
-      place(ally, -7, 4.5);
-      place(s.b, 6, 4.5);
+      // For Crosscut, place the gate near launch and the enemy on the lower arc beyond the exit.
+      const cross = a.magneticReturn?.cross;
+      place(ally, cross ? -5.8 : -7, 4.5);
+      place(s.b, 6, cross ? 2.7 : 4.5);
       ally.energy = rules.energy.max;
       const ex = a !== c.abilities[slot];
       const hp = { senba: s.a.hp, ally: ally.hp, enemy: s.b.hp };
@@ -436,15 +438,15 @@ describe("Slip", () => {
 });
 
 describe("Pleat", () => {
-  it.each([[1.1, "pause"], [1.4, "locked"]] as const)("swallows a stationary disc at %ss (%s)", (time, phase) => {
+  it.each([[1.1, "pause"], [1.6, "locked"]] as const)("swallows a stationary disc at %ss (%s)", (time, phase) => {
     const s = scene("ferro");
-    place(s.a, -3, 9);
-    place(s.b, 5, 9);
+    place(s.a, -9, 4.5);
+    place(s.b, 6, 4.5);
     s.a.face = Math.PI / 2;
-    s.press(1, "secondary", -1, 9);
+    s.press(1, "secondary", -7, 4.5);
     s.run(time);
     expect(s.state.projectiles[0]?.disc?.phase).toBe(phase);
-    s.press(0, "q", -1, 9);
+    s.press(0, "q", -7, 4.5);
     const ev = s.run(0.05);
     expect(of(ev, "projectileEnd").map(e => e.reason)).toEqual(["swallowed"]);
     expect(s.state.projectiles).toHaveLength(0);

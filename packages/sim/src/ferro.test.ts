@@ -30,11 +30,26 @@ function arena() {
 }
 
 describe("Ferro", () => {
-  it("Crosscut splits around the centre line, meets at the cursor and marks on the second hit", () => {
+  it.each([["primary", 10.5, .7], ["secondary", 13, 1.1]] as const)("flies the full %s range even with a close cursor", (slot, range, time) => {
+    const { hero, state, run } = arena();
+    run(time, slot, hero.x + .5);
+    const p = state.projectiles[0]!;
+    expect(p.disc?.phase).toBe("pause");
+    expect(p.x - hero.x).toBeCloseTo(range);
+  });
+
+  it("blinks up to 8 m", () => {
+    const { hero, run } = arena();
+    const start = hero.x;
+    run(.6, "mobility", 12);
+    expect(hero.x - start).toBeCloseTo(8);
+  });
+
+  it("Crosscut splits around the centre line, meets 13 m ahead and marks on the second hit", () => {
     const { hero, foe, state, run } = arena();
     const hp = foe.hp;
-    foe.x = 6;
-    run(.83, "secondary", 6, 4.5, true);
+    foe.x = 9;
+    run(.83, "secondary", -3, 4.5, true);
     expect(hero.cooldowns.secondary).toBeGreaterThan(6);
     expect(hero.energy).toBe(rules.energy.max - rules.energy.exCost);
     expect(state.projectiles).toHaveLength(2);
@@ -42,6 +57,10 @@ describe("Ferro", () => {
     expect(Math.abs(a!.z - b!.z)).toBeGreaterThan(3);
     expect(a!.z + b!.z).toBeCloseTo(9);
     run(.22);
+    for (const p of state.projectiles) {
+      expect(p.x).toBeCloseTo(9);
+      expect(p.z).toBeCloseTo(4.5);
+    }
     expect(hp - foe.hp).toBe(20);
     expect(statusOf(foe, "magnet")?.total).toBe(3);
     expect(hasStatus(foe, "stun")).toBe(false);
@@ -76,7 +95,7 @@ describe("Ferro", () => {
     expect(state.projectiles[0]?.disc?.phase).toBe("pause");
     run(.58);
     expect(hp - foe.hp).toBe(14);
-    expect(statusOf(hero, "shield")?.amount).toBe(16);
+    expect(statusOf(hero, "shield")?.amount).toBe(15);
     expect(state.projectiles).toHaveLength(0);
   });
 
@@ -119,12 +138,13 @@ describe("Ferro", () => {
     const { hero, core, run } = arena();
     run(.4, "companion", -2, 4.5);
     for (let i = 0; i < 4; i++) run(.95, "primary", 0, 4.5);
+    run(.4);
     expect(core.caughtDiscs).toBe(4);
     expect(hasStatus(hero, "shield")).toBe(false);
     if (manual) run(.1, "companion");
     else run(1.3);
     expect(onField(core)).toBe(false);
-    expect(statusOf(hero, "shield")).toMatchObject({ amount: 16, total: 3 });
+    expect(statusOf(hero, "shield")).toMatchObject({ amount: 12, total: 3 });
     run(3);
     expect(hasStatus(hero, "shield")).toBe(false);
   });

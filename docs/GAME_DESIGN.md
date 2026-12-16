@@ -514,7 +514,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
 | Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 16 shield for nearby allies and herself |
-| Ferro | Shift + RMB | **Crosscut** | Two discs arc to the cursor for 10 damage each. Hit the same enemy with both on the way out for 3 s of `magnet`. Each returns for 4 damage |
+| Ferro | Shift + RMB | **Crosscut** | Two discs meet 13 m ahead for 10 damage each. Hit the same enemy with both on the way out for 3 s of `magnet`. Each returns for 4 damage |
 | Ferro | Shift + E | **Flux Gate** | Flux 8 m across instead of 6, with a 1.2 s `ground` too; each ally who crosses it, Ferro included, gets a 10 shield for 2 s; his discs that fly through it deal 3 more on every hit and put on `magnet` |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
@@ -736,7 +736,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (12 damage, stun); broken, it spills brine |
 | Hoglet | [Hystrix](champions/hystrix.md) | curls up at a point 5 s as spiked cover |
 | Ticker | [Tala](champions/tala.md) | a thrown mine: lies 0.5 s, then runs at the nearest enemy and blows up |
-| Core (flies) | [Ferro](champions/ferro.md) | slows enemies within 4 m, catches returning discs and grants 4 shield per catch for 3 s when recalled or expired |
+| Core (flies) | [Ferro](champions/ferro.md) | slows enemies within 4 m, catches returning discs and grants 3 shield per catch for 3 s when recalled or expired |
 | Lantern Moth (flies) | [Phalena](champions/phalena.md) | hangs 6 s; her dust feeds its healing light, Moonburst spends its charges |
 | Double | [Jana](champions/jana.md) | she splits in two where she stands; the copy stands 5 s |
 | Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 4 s in a bubble that takes their damage; half of what is left of it heals them |
