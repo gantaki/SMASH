@@ -1,14 +1,13 @@
 # Music
 
-Energetic rock tracks, one picked at random per match, and the main menu's own track (`MUSIC` and `MENU_MUSIC` in
-`apps/client/src/audio/manifest.ts`). Three battle tracks are CC0 (public domain) from OpenGameArt; no attribution
-required. The menu track and the battle tracks `main_theme_battle` and `natural_and_coherent` were made for SMASH by the project's author (Suno).
+Each match picks one battle track at random. The main menu has its own track (see `MUSIC` and `MENU_MUSIC` in
+`apps/client/src/audio/manifest.ts`). All tracks were made by gantaki with Suno.
 
 | Id | Source | Kind |
 |---|---|---|
-| `rock_theme_3` | [Rock Theme 3](https://opengameart.org/content/rock-theme-3) (loop version) | seamless loop |
-| `metal_energetic` | [Metal Song - Energetic](https://opengameart.org/content/metal-song-energetic) | song, faded end |
-| `megasong` | [Megasong](https://opengameart.org/content/megasong) | song, faded end |
+| `breakneck_reel` | Breakneck Reel (`Fiddle Runs.mp3`) | song, faded end |
+| `riot_in_the_rafters` | Riot in the Rafters (`Fiddle Runs (1).mp3`) | song, faded end |
+| `last_dance_at_dawn` | Last Dance at Dawn (`Fiddle Runs (2).mp3`) | song, faded end |
 | `main_theme_battle` | made for SMASH (Suno), a battle track | song, faded end |
 | `natural_and_coherent` | made for SMASH (Suno), a battle track ("Natural and Coherent") | song, faded end |
 | `main_menu` | made for SMASH (Suno), the main menu's track (the short cut, `main_menu_short.mp3`) | song, 2 s fade-in, faded end |

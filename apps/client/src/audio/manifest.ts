@@ -393,9 +393,9 @@ const m = (id: string, volume: number): MusicDef => ({ file: asset(`/music/${id}
 
 /** Files are loudness-matched to -16 LUFS by tools/sfx/import-music.mjs, so one volume fits all. */
 export const MUSIC: Record<string, MusicDef> = {
-  rock_theme_3: m("rock_theme_3", 0.35),
-  metal_energetic: m("metal_energetic", 0.35),
-  megasong: m("megasong", 0.35),
+  breakneck_reel: m("breakneck_reel", 0.35),
+  riot_in_the_rafters: m("riot_in_the_rafters", 0.35),
+  last_dance_at_dawn: m("last_dance_at_dawn", 0.35),
   main_theme_battle: m("main_theme_battle", 0.35),
   natural_and_coherent: m("natural_and_coherent", 0.35),
   main_menu: m("main_menu", 0.35),
