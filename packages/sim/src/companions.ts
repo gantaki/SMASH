@@ -998,12 +998,22 @@ function well(ctx: Ctx, c: CompanionUnit, def: CompanionDef, owner: ChampionUnit
     e.x += (dx / d) * move;
     e.z += (dz / d) * move;
   }
+  const orb = ctx.state.orb;
   for (const o of ctx.state.obstacles) {
-    if (o.kind !== "crate" || !o.alive) continue;
+    if (o.kind !== "crate" || !o.alive || c.letGo.includes(o.id)) continue;
     const dx = c.x - o.x;
     const dz = c.z - o.z;
     const d = Math.hypot(dx, dz);
     if (d >= cmd.radius || d <= WELL_STOP) continue;
+    // A crate that has reached a body is let go for the rest of this well: drawn in again every tick, it would strike
+    // whoever stands at the middle tick after tick.
+    const touching =
+      enemies.some((e) => !offGround(e) && Math.hypot(e.x - o.x, e.z - o.z) < o.radius + e.radius) ||
+      (orb.alive && Math.hypot(orb.x - o.x, orb.z - o.z) < o.radius + orb.radius);
+    if (touching) {
+      c.letGo.push(o.id);
+      continue;
+    }
     o.vx = (dx / d) * cmd.cratePull;
     o.vz = (dz / d) * cmd.cratePull;
     o.pusher = owner.id;
@@ -1151,6 +1161,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
         } else if (cmd.kind === "well") {
           c.mode = "well";
           c.modeTime = cmd.duration;
+          c.letGo = [];
           ctx.events.push({ t: "companionWell", unit: c.id, x: c.x, z: c.z, radius: cmd.radius, duration: cmd.duration });
         } else if (cmd.kind === "lantern") {
           // Where it was sent, it hangs and shines, at once and then every interval.

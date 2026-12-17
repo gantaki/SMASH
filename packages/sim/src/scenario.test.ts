@@ -2729,18 +2729,35 @@ describe("Lune", () => {
     const s = scene("lune", "grakk", { companions: true });
     const pet = companionOf(s.state, s.a)!;
     place(s.a, -4.5, 13);
-    place(s.b, -4.5, 3);
-    const crate = crateAt(s, -4.5, 1.2);
+    place(s.b, -4.5, 3.8);
+    const crate = crateAt(s, -4.5, 2.2);
     s.a.energy = rules.energy.max;
     s.press(0, "companion", -4.5, 6);
     if (moon.command.kind !== "well") throw new Error("expected well");
     const ev = s.run(1.2 + moon.command.duration);
     expect(of(ev, "companionWell")).toHaveLength(1);
     // Dragged toward the well against no resistance (the enemy stands still).
-    expect(s.b.z).toBeGreaterThan(3.5);
+    expect(s.b.z).toBeGreaterThan(4.3);
     expect(of(ev, "crateHit").some((e) => e.id === crate.id && e.target === s.b.id)).toBe(true);
     expect(of(ev, "companionLeave")).toHaveLength(1);
     expect(pet.dead).toBe(true);
+  });
+
+  it("a crate in the Moon's pull strikes whoever stands at its middle once, not tick after tick", () => {
+    if (moon.command.kind !== "well") throw new Error("expected well");
+    const s = scene("lune", "grakk", { companions: true });
+    const pet = companionOf(s.state, s.a)!;
+    place(s.a, -4.5, 13);
+    place(s.b, -4.5, 6);
+    const crate = crateAt(s, -4.5, 3);
+    pet.dead = false;
+    pet.respawn = 0;
+    pet.mode = "well";
+    pet.modeTime = moon.command.duration;
+    pet.letGo = [];
+    place(pet, -4.5, 6);
+    const ev = s.run(moon.command.duration);
+    expect(of(ev, "crateHit").filter((e) => e.id === crate.id && e.target === s.b.id)).toHaveLength(1);
   });
 
   it("her shots inside the Moon's pull curve toward it", () => {
