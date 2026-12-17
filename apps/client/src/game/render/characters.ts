@@ -205,18 +205,16 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "x",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.28, run: 7.9 },
+      gait: { walk: 1.6313, run: 5.5046 },
       abilities: {
-        // Measured with clip_review.py: the right hand reaches ahead (shard), both hands meet ahead in the lunge
-        // (push), both hands hit the floor (maelstrom). Repulse goes off at once: its thrust comes early.
-        "lune.moonshard": { clip: "volley", strike: 0.4 },
+        // Release frame / last frame in tools/blender/lune_clips.py.
+        "lune.moonshard": { clip: "volley", strike: 8 / 20 },
         "lune.moon": "orbit",
-        // Ebb is a shove at range: a two-handed push. Moonring is a shot of moonlight: the reaching hand.
-        "lune.ebb": { clip: "push", strike: 0.52 },
-        "lune.moonring": { clip: "halo", strike: 0.5 },
-        "lune.repulse": { clip: "well", strike: 0.25 },
-        // The Collapse is drawn as the Maelstrom was: both hands on the floor.
-        "lune.collapse": { clip: "maelstrom", strike: 0.52 },
+        "lune.moonbeam": { clip: "beam", strike: 19 / 22 },
+        "lune.ebb": { clip: "push", strike: 16 / 30 },
+        "lune.moonring": { clip: "halo", strike: 11 / 23 },
+        "lune.repulse": { clip: "well", strike: 7 / 20 },
+        "lune.collapse": { clip: "maelstrom", strike: 14 / 28 },
       },
     },
   },

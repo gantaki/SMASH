@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { arena, boulder, testGround, pyra, grakk, hound, hush, moon, cairn, rules, lune, feint, gochu, kimchiJar, hoglet, owl, quill, training, wisp, dummy, type Ability, type AbilitySlot } from "@smash/content";
 import {
-  TICK_DT,
+  spotlightOpacity, TICK_DT,
   buildObstacles,
   championOfSlot,
   championOfTeam,
@@ -29,6 +29,7 @@ import {
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
+import { spawnProjectile } from "./projectiles.ts";
 import { wallBehind } from "./bot.ts";
 import { applyOnHit, hurt, knock, pull } from "./combat.ts";
 import { obstaclePenetration } from "./geometry.ts";
@@ -38,7 +39,7 @@ import type { Ctx } from "./context.ts";
 import { powerReady, applyStatus, statusSpeedFactor } from "./status.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
-import { drift, gravityWell, grakkCounter, lend, novaRepulse } from "./testKinds.ts";
+import { flight, drift, gravityWell, grakkCounter, lend, novaRepulse } from "./testKinds.ts";
 import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
 
 interface Scene {
@@ -2262,8 +2263,6 @@ describe("Krom", () => {
 describe("Lune", () => {
   const ebb = lune.abilities.secondary!;
   const repulse = lune.abilities.q!;
-  const fly = lune.abilities.mobility!;
-  if (fly.kind !== "hover") throw new Error("expected Lune's Flight");
   const ring = lune.abilities.e!;
   const collapse = lune.abilities.ultimate!;
   if (ebb.kind !== "projectile" || repulse.kind !== "groundAoe" || ring.kind !== "groundAoe" || collapse.kind !== "groundAoe") throw new Error("unexpected Lune kit");
@@ -2343,7 +2342,7 @@ describe("Lune", () => {
     expect(crate.z).toBeLessThan(8);
   });
 
-  // Drift is no champion's now (Lune flies again): its glide and the Moon's carry are tested on a lent spec.
+  // Drift is retired: its glide and the Moon's carry are tested on a lent spec.
   it("Drift glides, and nothing shoves her on the way", () => {
     onTestFinished(lend("lune", "mobility", drift));
     const s = scene("lune", "quill");
@@ -2544,8 +2543,77 @@ describe("Lune", () => {
     expect(6 - c.b.z).toBeCloseTo((1 + 3 * rules.displacement.lightPerStack) * rules.displacement.cap, 1);
   });
 
+  it("Moonbeam disappears, tracks late aim within ten metres and locks actions through the return", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, -4.5, 12);
+    place(s.b, 10, -10);
+    s.press(0, "mobility", 0, 12);
+    s.inputs[0].move = { x: 1, z: 0 };
+    s.run(0.05);
+    expect(spotlightOpacity(s.a)).toBeCloseTo(0.5);
+    expect(isImmaterial(s.a)).toBe(false);
+    s.run(0.05);
+    expect(spotlightOpacity(s.a)).toBe(0);
+    expect(isImmaterial(s.a)).toBe(true);
+    expect(s.state.zones).toHaveLength(1);
+    hurt(ctxOf(s.state), s.a, 10, s.b);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    s.press(0, "primary", -4.5, -5);
+    s.run(0.6 - TICK_DT);
+    expect(s.a.z).toBeCloseTo(12);
+    expect(s.a.x).toBeCloseTo(-4.5);
+    s.run(TICK_DT);
+    expect(s.a.z).toBeCloseTo(2);
+    expect(s.a.cooldowns.mobility).toBeCloseTo(8.5);
+    expect(s.state.zones).toHaveLength(2);
+    s.press(0, "q", 0, 0);
+    s.run(0.05);
+    expect(s.a.cast).toBeNull();
+    expect(spotlightOpacity(s.a)).toBeCloseTo(0.5);
+    expect(isImmaterial(s.a)).toBe(true);
+    s.run(0.05);
+    expect(isImmaterial(s.a)).toBe(false);
+    expect(spotlightOpacity(s.a)).toBe(1);
+  });
+
+  it("a stun during the fade prevents both the disappearance and the beams", () => {
+    const s = scene("lune", "grakk");
+    s.press(0, "mobility", 0, 0);
+    s.run(0.05);
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 1 }, { source: s.b });
+    s.run(1.5);
+    expect(spotlightOpacity(s.a)).toBe(1);
+    expect(of(s.events, "blink")).toHaveLength(0);
+    expect(of(s.events, "zoneSpawn")).toHaveLength(0);
+  });
+
+  it("each beam gives two independent stacks without damage, even over a hazard", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 10.2);
+    s.b.hazardTick = 2;
+    s.press(0, "mobility", -4.5, 6);
+    const stacks = () => statusOf(s.b, "light")?.amount;
+    s.run(0.1);
+    expect(stacks()).toBe(1);
+    s.run(0.5 - TICK_DT);
+    expect(stacks()).toBe(1);
+    s.run(TICK_DT);
+    expect(stacks()).toBe(2);
+    s.run(0.2);
+    place(s.b, -4.5, 8);
+    s.run(TICK_DT);
+    expect(stacks()).toBe(3);
+    s.run(0.5);
+    expect(stacks()).toBe(4);
+    s.run(0.3);
+    expect(stacks()).toBe(4);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(s.state.zones).toHaveLength(0);
+  });
+
   it("flies: cannot be shoved, is not burned by a rift under her, and casts as ever", () => {
-    // Her own Flight, on Space.
+    onTestFinished(lend("lune", "mobility", flight));
     // Jana's Pincer would throw her 3 m.
     const s = scene("lune", "feint");
     place(s.a, -4.5, 8);
@@ -2573,12 +2641,13 @@ describe("Lune", () => {
     h.state.rifts.push({ id: 900, points: [{ x: -6, z: 8 }, { x: -3, z: 8 }], phase: "erupt", time: 5, total: 5 });
     // (The same rift does burn someone standing on it.)
     place(h.b, -5.5, 8);
-    h.run(fly.duration - 0.2);
+    h.run(flight.duration - 0.2);
     expect(h.a.hp).toBe(h.a.maxHp);
     expect(h.b.hp).toBeLessThan(h.b.maxHp);
   });
 
   it("lands at once on her cancel (C), and comes down off a crate she was over", () => {
+    onTestFinished(lend("lune", "mobility", flight));
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 8);
     place(s.b, 10, -10);
@@ -2601,7 +2670,7 @@ describe("Lune", () => {
   });
 
   it("flies over crates and wood barriers, but not over a concrete wall", () => {
-    // Her own Flight, on Space.
+    onTestFinished(lend("lune", "mobility", flight));
     // Over the wood barrier in front of the spawn, from one side to the other.
     const s = scene("lune", "grakk");
     const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
@@ -2612,7 +2681,7 @@ describe("Lune", () => {
     // On foot the barrier stops her...
     expect(s.a.z).toBeGreaterThan(wood.z + wood.halfDepth);
     s.press(0, "mobility", wood.x, 0);
-    s.run(fly.duration - 0.2);
+    s.run(flight.duration - 0.2);
     // ...in flight it does not.
     expect(s.a.z).toBeLessThan(wood.z - wood.halfDepth - s.a.radius);
 
@@ -2623,7 +2692,7 @@ describe("Lune", () => {
     place(c.b, -13, 5);
     c.inputs[0].move = { x: 1, z: 0 };
     c.press(0, "mobility", wall.x, 0);
-    c.run(fly.duration - 0.2);
+    c.run(flight.duration - 0.2);
     expect(c.a.x).toBeLessThan(wall.x - wall.halfDepth);
   });
 
@@ -2714,6 +2783,68 @@ describe("Lune", () => {
       return { s, pet };
     };
     const circling = (s: Scene) => s.state.projectiles.filter((p) => p.abilityId === shard.id && p.orbit);
+
+    it("keeps enemy shots dangerous on entry and reserves the shard slots for Lune", () => {
+      const { s, pet } = withMoon(2);
+      const ctx = ctxOf(s.state);
+      const edge = pet.z + well.radius;
+      place(s.a, pet.x, edge - 0.5);
+      const shot = spawnProjectile(ctx, s.b, shard, 0, -1, {
+        offset: 0, from: { x: pet.x, z: edge + shard.speed * TICK_DT / 2 },
+      });
+      s.run(TICK_DT);
+      expect(shot.orbit?.around).toBe(pet.id);
+      expect(s.a.hp).toBe(s.a.maxHp - shard.onHit.damage);
+      for (let i = 0; i < orbit.maxShots; i++) {
+        spawnProjectile(ctx, s.b, shard, 0, 1, { offset: 0, from: pet });
+      }
+      const friendly = spawnProjectile(ctx, s.a, shard, 0, -1, { offset: 0, abilityId: shard.id });
+      s.run(TICK_DT);
+      expect(friendly.orbit?.around).toBe(pet.id);
+    });
+
+    it("an enemy shot hits Lune on the orbit and cannot fly off again after hitting", () => {
+      const { s, pet } = withMoon(2);
+      const shot = spawnProjectile(ctxOf(s.state), s.b, shard, 0, 1, {
+        offset: 0, from: { x: pet.x + orbit.radius, z: pet.z },
+      });
+      s.run(0.4);
+      expect(shot.orbit?.around).toBe(pet.id);
+      // Stand opposite the shot and wait for it to circle around.
+      place(s.a, 2 * pet.x - shot.x, 2 * pet.z - shot.z);
+      s.run(0.5);
+      expect(pet.mode).toBe("well");
+      expect(s.a.hp).toBe(s.a.maxHp - shard.onHit.damage);
+      expect(hasStatus(s.a, "light")).toBe(true);
+      expect(s.state.projectiles).not.toContain(shot);
+      s.run(1.5);
+      expect(s.a.hp).toBe(s.a.maxHp - shard.onHit.damage);
+    });
+
+    it("traps incoming and outgoing enemy shots beyond the shard cap, then releases them still hostile", () => {
+      const { s, pet } = withMoon(2);
+      const ctx = ctxOf(s.state);
+      const shots = Array.from({ length: orbit.maxShots + 1 }, (_, i) =>
+        spawnProjectile(ctx, s.b, shard, 0, i ? 1 : -1, {
+          offset: 0, from: { x: pet.x, z: pet.z + (i ? 2 : well.radius + 1) },
+        }));
+      s.run(0.5);
+      const distances = shots.map(p => p.dist);
+      s.run(1);
+      for (const [i, p] of shots.entries()) {
+        expect(s.state.projectiles).toContain(p);
+        expect(p.orbit?.around).toBe(pet.id);
+        expect(Math.hypot(p.x - pet.x, p.z - pet.z)).toBeCloseTo(orbit.radius, 1);
+        expect(p.dist).toBe(distances[i]);
+      }
+      s.run(0.55);
+      for (const [i, p] of shots.entries()) {
+        expect(p.orbit).toBeUndefined();
+        expect(p.team).toBe(s.b.team);
+        expect(p.credit).toBe(s.b.id);
+        expect(p.dist).toBeGreaterThan(distances[i]!);
+      }
+    });
 
     it("go round it at the orbit's radius, long past their range, and fly off when the well closes", () => {
       const { s, pet } = withMoon(3);

@@ -739,7 +739,7 @@ export class Fx {
       progress = fill;
     } else if (a.kind === "blink") {
       // Where the caster will arrive: a spot its own size, or the reach of the blast it arrives in.
-      const r = a.arrival?.radius ?? u.radius;
+      const r = a.spotlight?.radius ?? a.arrival?.radius ?? u.radius;
       const fill = new THREE.Mesh(G.circle, basic(a.color, a.arrival ? 0.4 : 0.25, true));
       fill.position.y = 0.005;
       group.add(this.rim(r, team, a.arrival ? 0.12 : 0.08), fill);
@@ -1389,7 +1389,7 @@ export class Fx {
             // Draw the same legal landing the cast will use, including a blink to the caster's companion.
             const t = blinkTarget(state, u, a);
             v.group.position.set(t.x, 0.04, t.z);
-            v.progress.scale.setScalar(Math.max(0.01, (a.arrival?.radius ?? u.radius) * k));
+            v.progress.scale.setScalar(Math.max(0.01, (a.spotlight?.radius ?? a.arrival?.radius ?? u.radius) * k));
           } else if (a.kind === "wall" || a.kind === "firewall") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);

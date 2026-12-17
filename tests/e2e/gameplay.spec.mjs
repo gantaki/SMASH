@@ -555,7 +555,7 @@ test("a fan hits once, Moonshard stays extended, steam stays behind and stitches
     }
     return {
       fan: run("quill", "primary"), far: run("quill", "primary", { distance: 6.9 }), hidden: run("quill", "primary", { hidden: true }),
-      volley: run("lune", "primary"), stop: run("lune", "primary", { cancel: 16 }), flight: run("lune", "mobility"),
+      volley: run("lune", "primary"), stop: run("lune", "primary", { cancel: 16 }), beam: run("lune", "mobility"),
       ring: run("lune", "e"), repulse: run("lune", "q"), steam: run("gochu", "q"), toss: run("gochu", "e"), scurry: run("gochu", "mobility"),
       stitch: run("nagi", "ultimate"), cut: run("nagi", "ultimate", { cancel: 12 }), recall: run("nagi", "secondary", { spool: true }),
     };
@@ -573,8 +573,8 @@ test("a fan hits once, Moonshard stays extended, steam stays behind and stitches
   for (const phase of out.volley.releases) expect(phase).toBeGreaterThanOrEqual(0.39);
   expect(out.volley.calls.filter(c => c.key.startsWith("shard_")).map(c => c.key)).toEqual(["shard_1", "shard_2", "shard_3"]);
   expect(out.stop.releases).toHaveLength(1);
-  expect(out.flight.frames[20][1]).toBe("float.lower");
-  expect(out.flight.frames[125][1]).toBe("idle.lower");
+  expect(out.beam.frames[20][0]).toBe("beam");
+  expect(out.beam.frames[125][1]).toBe("idle.lower");
   expect(times(out.ring, "moonlight_3")).toHaveLength(1);
   expect(times(out.repulse, "moon_push")[0] - times(out.repulse, "moon_mark")[0]).toBeGreaterThanOrEqual(20);
   expect(times(out.steam, "steam")).toEqual([0]);
@@ -583,7 +583,7 @@ test("a fan hits once, Moonshard stays extended, steam stays behind and stitches
   expect(out.toss.frames[6][0]).toBe("toss");
   expect(out.scurry.frames[3][1]).toBe("sidestep.lower");
   expect(out.scurry.frames[19][1]).not.toBe("sidestep.lower");
-  expect(out.flight.frames[20][0]).toBe("volley");
+  expect(out.beam.releases).toHaveLength(1);
   expect(times(out.stitch, "silk_pin")).toHaveLength(1);
   expect(times(out.stitch, "silk_pull")).toEqual([]);
   expect(times(out.cut, "silk_pin")).toEqual([]);
@@ -1250,4 +1250,58 @@ test("Krom shows Fault Line on RMB and tracks both wall charges on E", async ({ 
     return { charges, line: icon("secondary") === ABILITY_ART.shatter, wall: icon("e") === ABILITY_ART.wall };
   });
   expect(result).toEqual({ charges: [2, 1, 0], line: true, wall: true });
+});
+
+test("Lune clears her thighs and keeps each support foot planted when strafing", async ({ page }) => {
+  const samples = await page.evaluate(async () => {
+    const ch = await import("/src/game/render/characters.ts");
+    const { Animator } = await import("/src/game/render/animator.ts");
+    await ch.loadCharacter("lune");
+    const results = [];
+    // Contact intervals in lune_clips.py, sampled between the baked keys too.
+    for (const [speed, cycle, contact] of [[6.6, 16, 5], [2.2, 24, 14]]) {
+      for (const heading of [0, Math.PI / 2, Math.PI]) {
+        const { model, clips } = ch.characterModel("lune");
+        model.scale.setScalar(1.22);
+        const anim = new Animator(model, clips, ch.modelAnim("lune").gait);
+        const dt = 1 / 120;
+        const legs = ["Left", "Right"].map(side => ({
+          toe: model.getObjectByName(side + "ToeBase"),
+          thigh: model.getObjectByName(side + "UpLeg"),
+          hand: model.getObjectByName(side + "Hand"),
+        }));
+        const point = () => model.position.clone();
+        let slide = 0, gap = Infinity, plants = 0;
+        for (let tick = 0; tick < 360; tick++) {
+          model.position.x += Math.sin(heading) * speed * dt;
+          model.position.z += Math.cos(heading) * speed * dt;
+          anim.locomote(speed, "idle", heading);
+          anim.update(dt);
+          if (tick < 120) continue;
+          const frame = anim.base.lower.time * 24;
+          legs.forEach((leg, i) => {
+            const phase = ((heading === Math.PI ? cycle - frame : frame) + i * cycle / 2) % cycle;
+            gap = Math.min(gap, leg.hand.getWorldPosition(point()).distanceTo(leg.thigh.getWorldPosition(point())));
+            if (phase > contact) {
+              leg.start = null;
+              return;
+            }
+            const toe = leg.toe.getWorldPosition(point());
+            if (!leg.start) {
+              leg.start = toe;
+              plants++;
+            }
+            slide = Math.max(slide, Math.hypot(toe.x - leg.start.x, toe.z - leg.start.z));
+          });
+        }
+        results.push({ speed, heading, slide, gap, plants });
+      }
+    }
+    return results;
+  });
+  for (const sample of samples) {
+    expect(sample.plants).toBeGreaterThan(3);
+    expect(sample.slide, JSON.stringify(sample)).toBeLessThan(0.01);
+    expect(sample.gap, JSON.stringify(sample)).toBeGreaterThan(0.17);
+  }
 });

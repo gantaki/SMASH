@@ -86,31 +86,6 @@ function plantRun(root: THREE.Object3D, run: THREE.AnimationClip, stride: number
   mixer.uncacheRoot(root);
 }
 
-/** Give the airborne legs a resting pose with one knee forward and both toes pointed.
- * Samples are in model space, so this works on either side of the mirrored skeleton. */
-function floatLegs(root: THREE.Object3D, clip: THREE.AnimationClip): void {
-  const mixer = new THREE.AnimationMixer(root);
-  const action = mixer.clipAction(clip.clone()).play();
-  const pitch = new THREE.Vector3(1, 0, 0), parent = new THREE.Quaternion(), turn = new THREE.Quaternion();
-  const keys = clip.tracks.filter(t => /^(Left|Right)(UpLeg|Leg|Foot)\.quaternion$/.test(t.name));
-  for (const key of keys) {
-    const joint = root.getObjectByName(key.name.split(".")[0]!);
-    if (!joint?.parent) continue;
-    const front = joint.name.startsWith("Left");
-    for (const [i, at] of key.times.entries()) {
-      mixer.setTime(at);
-      const wave = Math.sin(2 * Math.PI * at);
-      const angle = joint.name.endsWith("UpLeg") ? (front ? -0.49 : 0.08) + wave * 0.05
-        : joint.name.endsWith("Foot") ? 0.32 : (front ? 0.81 : 0.35) - wave * 0.07;
-      joint.parent.getWorldQuaternion(parent).invert();
-      turn.setFromAxisAngle(pitch, angle).premultiply(parent).multiply(parent.invert());
-      turn.multiply(joint.quaternion).toArray(key.values, i * 4);
-    }
-  }
-  action.stop();
-  mixer.uncacheRoot(root);
-}
-
 /** The view moves the whole rig vertically. Bend the spine and trail the legs behind the hips. */
 function faultLeap(clip: THREE.AnimationClip): void {
   const bend: Phrase = [[0, 0], [0.13, 0], [0.28, 0.7], [0.4, 1], [0.52, 1], [0.6, 0.68], [0.69, 0], [1, 0]];
@@ -384,15 +359,6 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
     }
     // Brace the shoulder before dispatching the Hoglet.
     cut("send", "rain", [[0, 0.12], [0.19, 0.25], [0.33, 0.42], [0.62, 0.46], [1, 0.93]]);
-  }
-  if (id === "lune") {
-    // Repeat just the wrist flick on later releases. The torso stays extended until the volley ends.
-    cut("volley", "shard", [[0, 0], [0.26, 0.34], [0.4, 0.56], [0.5, 0.445], [0.64, 0.64], [0.8, 0.74], [1, 1]]);
-    cut("halo", "maelstrom", [[0, 0], [0.32, 0.24], [0.5, 0.4], [0.66, 0.38], [1, 0]]);
-    cut("orbit", "push", [[0, 0.11], [0.35, 0.5], [0.67, 0.62], [1, 1]]);
-    const drift: Phrase = [[0, 0.28], [0.5, 0.34], [1, 0.28]];
-    const hover = cut("float", "maelstrom", drift, ["idle", [[0, 0], [1, 0]]]);
-    if (hover) floatLegs(root, hover);
   }
   if (id === "gochu") {
     // Reach, catch, then lift the claw behind the head instead of repeating the primary slash.

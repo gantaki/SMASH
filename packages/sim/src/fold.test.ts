@@ -1,7 +1,8 @@
 // Senba, the origami sorceress (docs/champions/senba.md): a gate pair her Crane holds open (the lab's portal rules, owned by a
 // champion and timed), a blink that goes to the Crane, a fold in the air that swallows shots and gives them back, a
 // polymorph that a set amount of damage breaks, and a crease that puts enemies at their mirror image.
-import { describe, expect, it } from "vitest";
+import { flight, lend } from "./testKinds.ts";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { ABILITY_SLOTS, crane, fold, playableChampions, pyra, rules, type Ability, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, gateOf, hasStatus, immaterialPhase, isImmaterial, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { botInput } from "./bot.ts";
@@ -300,6 +301,7 @@ describe("the Crane's gate pair", () => {
   });
 
   it("is passed over by a champion that floats, and takes a ground dash like a walk", () => {
+    onTestFinished(lend("lune", "mobility", flight));
     // Lune, in her Flight, crosses the Crane's ring and is not taken.
     const s = scene("lune");
     const gate = openGates(s, -6, 4.5, 2, 4.5);

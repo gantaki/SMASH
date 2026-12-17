@@ -11,7 +11,7 @@ import {
   veiledFrom,
   seenBy,
   hasStatus,
-  immaterialPhase,
+  immaterialPhase, spotlightOpacity, spotlightBlink,
   championOfSlot,
   onField,
   companionOf,
@@ -932,7 +932,7 @@ export class GameView {
       const view = this.upgradePlaceholder(u, current);
       // Inside another unit (a champion swallowed by a mouth): not drawn at all, for either side, and no bar over it.
       // (A rider on its host is drawn: its bubble round the host is its whole look.)
-      if (u.kind === "champion" && u.inside >= 0 && !u.dead) {
+      if (u.kind === "champion" && (u.inside >= 0 || spotlightOpacity(u) === 0) && !u.dead) {
         this.hidden.add(u.id);
         this.lastVisible.delete(u.id);
         view.root.visible = false;
@@ -956,7 +956,7 @@ export class GameView {
         // Dead in sudden death's void (or lying where it has come since): the body melts into it.
         if (u.dead && Math.hypot(u.x, u.z) > this.hazards.voidDrawn - VOID_DEATH_PAD) champ.meltIntoVoid();
         const visible = this.presentedChampion(u);
-        champ.setVeil(this.veilLook(visible));
+        champ.setVeil(spotlightBlink(u) ? "none" : this.veilLook(visible), spotlightOpacity(u));
         const thrown = companionOf(state, u);
         champ.stowed = !!thrown && onField(thrown);
         if (u.champion === "hush") champ.gustTime = state.gusts.find(g => g.owner === u.id)?.time ?? 0;
@@ -2157,6 +2157,7 @@ export class GameView {
           const col = this.palette(u, state);
           const hex = u?.kind === "champion" ? getChampion(u.champion).color : 0xff7a2b;
           const a = u?.kind === "champion" ? Object.values(getChampion(u.champion).abilities).find((x) => x.kind === "blink") : undefined;
+          if (a?.kind === "blink" && a.spotlight) break; // Both ends are drawn by their zones.
           const jx = e.toX - e.fromX;
           const jz = e.toZ - e.fromZ;
           const jd = Math.hypot(jx, jz) || 1;

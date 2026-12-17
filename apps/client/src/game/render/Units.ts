@@ -1412,6 +1412,7 @@ export class ChampionView {
   perchTop: number | null = null;
   /** A leap coming down on a top (a stake: the sim's `leap.onto`): how high it is, rising to it over the leap. Set by GameView. */
   leapTop: number | null = null;
+  private fadeOpacity = 1;
   private veilLook: VeilLook = "none";
   /** Where the off-hand prop rests; it pushes forward from there on a bash or a counter. */
   private readonly shieldZ: number;
@@ -1554,7 +1555,7 @@ export class ChampionView {
     this.root.add(this.candle);
     this.candleFlame = CandleFlames.on([this.candleWick], WICK_FLAME, this.candle);
     this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
-    this.braids = Braids.of(this.rig.anim?.root.getObjectByName("Head"));
+    this.braids = Braids.of(this.rig.anim?.root);
     if (u.champion === "ferro" && this.rig.anim) this.field = attachField(this.rig.anim.root, true);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     if (u.champion === "hush" && this.rig.anim && !reducedMotion) this.moth = mothMotion(this.rig.anim.root);
@@ -1664,8 +1665,9 @@ export class ChampionView {
   }
 
   /** Applies the veil look to every material of the model (kept as it was when it is `none`). */
-  setVeil(look: VeilLook): void {
-    if (look === this.veilLook) return;
+  setVeil(look: VeilLook, fade = 1): void {
+    if (look === this.veilLook && fade === this.fadeOpacity) return;
+    this.fadeOpacity = fade;
     this.veilLook = look;
     this.applyOpacity();
   }
@@ -1677,8 +1679,8 @@ export class ChampionView {
    */
   private applyOpacity(): void {
     const holo = this.counterShell?.level ?? 0;
-    const k = VEIL_OPACITY[this.veilLook] * (1 - (1 - HOLO_OPACITY) * holo);
-    const see = this.veilLook !== "none" || holo > 0;
+    const k = this.fadeOpacity * VEIL_OPACITY[this.veilLook] * (1 - (1 - HOLO_OPACITY) * holo);
+    const see = this.fadeOpacity < 1 || this.veilLook !== "none" || holo > 0;
     if (Math.abs(k - this.shownK) < 1e-3 && see === this.shownSeeThrough) return;
     const flip = see !== this.shownSeeThrough;
     this.field?.setOpacity(k);
@@ -1974,8 +1976,7 @@ export class ChampionView {
     this.lastAction = mark;
     // Up on a perch, a model that has a crouch for it stands in it instead of the idle.
     const perch = this.rig.anim?.setup.perch;
-    if (u.champion === "lune" && hasStatus(u, "hover")) animator.locomote(0, "float");
-    else if (u.champion === "latch" && hasStatus(u, "frenzy") && !hasStatus(u, "perch")) animator.locomote(speed, "prowl", heading);
+    if (u.champion === "latch" && hasStatus(u, "frenzy") && !hasStatus(u, "perch")) animator.locomote(speed, "prowl", heading);
     else if (u.champion === "gochu" && u.scurry) animator.locomote(0, "sidestep");
     else animator.locomote(speed, this.field && this.stowed ? "suspend" : perch && hasStatus(u, "perch") ? perch : "idle", heading);
     // Relax the clasp over the final quarter second. It stays closed until the seal is gone.
@@ -2098,7 +2099,7 @@ export class ChampionView {
       body.rotation.y = face + this.spin + this.about + this.curlSpin - scuttle * 1.26;
       const speed = Math.hypot(u.vx, u.vz);
       const moving = speed > 0.6 && !gathering && !u.leap && !charge && !jumping && !u.roll;
-      this.moving = moving || (u.champion === "lune" && hasStatus(u, "hover"));
+      this.moving = moving;
       if (this.animator) {
         // The way it goes, from the way the model faces: its legs turn to it (not while it spins on the spot).
         const heading = moving && !spinning ? Math.atan2(u.vx, u.vz) - body.rotation.y : 0;

@@ -1,4 +1,5 @@
 // Arenas (docs/ARENAS.md "Arenas"): their layouts, and the orb that every arena's shoves can move.
+import { flight, lend } from "./testKinds.ts";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { ARENA_IDS, arena, arenas, getChampion, rules, surfaces, type ArenaId } from "@smash/content";
 import {
@@ -1110,6 +1111,7 @@ describe("Thunder Court", () => {
   });
 
   it("lets Lune fly over an answering wave", () => {
+    onTestFinished(lend("lune", "mobility", flight));
     const s = scene("lune", "thunder");
     place(s.a, 0, 0);
     ring(s);

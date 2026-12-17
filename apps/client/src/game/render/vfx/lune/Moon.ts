@@ -159,7 +159,7 @@ export class Moon implements Part {
     if (cmd?.kind !== "well") return;
     let pl = this.pulls.get(u.id);
     if (!pl) {
-      const disc = under(pullDisc(cmd.radius), PULL.under);
+      const disc = under(pullDisc(cmd.radius, 3), PULL.under);
       kit.group.add(disc);
       this.pulls.set(u.id, (pl = { disc, x, z, r: cmd.radius, rings: 0, seen: true }));
     }
@@ -211,7 +211,7 @@ export class Moon implements Part {
   warm(): void {
     const kit = this.kit;
     this.body(-1);
-    kit.group.add(under(pullDisc(5), PULL.under));
+    kit.group.add(under(pullDisc(5, 3), PULL.under));
     wave(kit, 0, 0, 5, 0.8, 1, 0.22, 0.3);
     earthDust(kit, 0, 0.25, 0, new THREE.Vector3(), 0.9, 0.6, 1.2, 0.3);
   }

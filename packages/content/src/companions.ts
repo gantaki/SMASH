@@ -157,7 +157,7 @@ export const moon: CompanionDef = {
   // in orbit (the owner's call): a ring of shards round it, 1.8 m out so that it reaches whoever the pull
   // holds at its middle (0.8 m off it), that she feeds by shooting into it.
   // 4 s: a summon on a long cooldown has to stay a while to be worth the bar.
-  command: { kind: "well", maxRange: 11, duration: 4, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90, orbit: { slot: "primary", radius: 1.8, speed: 16, maxShots: 8 } },
+  command: { kind: "well", maxRange: 11, duration: 4, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90, orbit: { slot: "primary", radius: 1.8, speed: 16, maxShots: 8, trapEnemies: true } },
   color: "#b9a4ff",
   // A half-lit moon over its body; its pull drawn as tide flowing inward on the floor (render/vfx/lune/Moon.ts).
   vfx: { code: "lune_moon" },

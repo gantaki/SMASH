@@ -17,7 +17,7 @@ import { reelToTarget, stickLine } from "./perch.ts";
 import { countStreak, streakOfAbility } from "./streak.ts";
 import { feedSpirit } from "./spirit.ts";
 import { applyStatuses, dragFactor, hasStatus, inBlockArc, statusOf } from "./status.ts";
-import { abilityOf, champions, companionOf, lanternCharges, creditOf, enemiesOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { abilityOf, champions, companionOf, lanternCharges, creditOf, enemiesOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -315,45 +315,61 @@ export function updateDomes(ctx: Ctx): void {
   }
 }
 
-/**
- * A shot of the button its owner's companion's well holds in orbit (the `well` command's orbit): caught when it comes
- * inside the pull, it closes in to the orbit's radius and goes round the companion the way it was heading, at the
- * orbit's speed, its range held. When the well closes (or the shot is taken out of the pull, by a portal) it is let go
- * along its circle, with the range it had left. An enemy dome slows it as it slows any shot (`pace`). Returns whether
- * it moved the shot this tick.
- */
-function orbitStep(ctx: Ctx, p: Projectile, pace: number): boolean {
+/** Keep the first captor in overlapping fields. */
+function enemyOrbit(state: MatchState, p: Projectile) {
+  let first: CompanionUnit | undefined;
+  for (const pet of state.units) {
+    if (pet.kind !== "companion" || pet.dead || pet.mode !== "well" || pet.team === p.team) continue;
+    const owner = unitById(state, pet.owner);
+    const cmd = owner?.kind === "champion" && petCommand(owner);
+    if (!cmd || cmd.kind !== "well" || !cmd.orbit?.trapEnemies) continue;
+    if (Math.hypot(p.x - pet.x, p.z - pet.z) > cmd.radius) continue;
+    if (pet.id === p.orbit?.around) return pet;
+    first ??= pet;
+  }
+  return first;
+}
+
+function captureOrbit(ctx: Ctx, p: Projectile, pet: CompanionUnit) {
+  if (p.orbit?.around !== pet.id) {
+    const tangent = p.vx * (p.z - pet.z) - p.vz * (p.x - pet.x);
+    p.orbit = { around: pet.id, dir: tangent >= 0 ? 1 : -1 };
+    ctx.events.push({ t: "projectileOrbit", id: p.id, unit: pet.id });
+  }
+  return p.orbit;
+}
+
+/** Hold range while circling. Release at the shot's own speed along its last heading. */
+function orbitStep(ctx: Ctx, p: Projectile, pace: number): "trapped" | "circling" | undefined {
   const { state, dt } = ctx;
-  const credit = unitById(state, p.credit);
-  if (credit?.kind !== "champion") return false;
-  const pet = companionOf(state, credit);
-  const cmd = pet && !pet.dead && pet.mode === "well" ? petCommand(credit) : undefined;
+  const trap = enemyOrbit(state, p);
+  const credit = unitById(state, trap?.owner ?? p.credit);
+  const pet = trap ?? (credit?.kind === "champion" ? companionOf(state, credit) : undefined);
+  const cmd = pet && !pet.dead && pet.mode === "well" && credit?.kind === "champion" ? petCommand(credit) : undefined;
   const orbit = cmd?.kind === "well" ? cmd.orbit : undefined;
-  if (!pet || cmd?.kind !== "well" || !orbit) {
+  if (!pet || credit?.kind !== "champion" || cmd?.kind !== "well" || !orbit) {
     p.orbit = undefined;
-    return false;
+    return;
   }
   const rx = p.x - pet.x;
   const rz = p.z - pet.z;
   const r = Math.hypot(rx, rz);
   if (p.orbit && (p.orbit.around !== pet.id || r >= cmd.radius + p.radius)) p.orbit = undefined;
-  if (!p.orbit) {
+  if (!p.orbit && !trap) {
     // Caught: one of the button's own shots, fired by its owner (not one turned to her side), inside the pull and
     // heading in (one she fires out of it from inside goes out), room left.
-    if (p.owner !== credit.id || p.abilityId == null || r >= cmd.radius || r < 1e-6 || p.vx * rx + p.vz * rz >= 0) return false;
+    if (p.owner !== credit.id || p.abilityId == null || r >= cmd.radius || r < 1e-6 || p.vx * rx + p.vz * rz >= 0) return;
     const button = getChampion(credit.champion).abilities[orbit.slot];
-    if (!button || (p.abilityId !== button.id && p.abilityId !== button.ex?.id)) return false;
+    if (!button || (p.abilityId !== button.id && p.abilityId !== button.ex?.id)) return;
     let held = 0;
-    for (const q of state.projectiles) if (q.orbit?.around === pet.id) held++;
-    if (held >= orbit.maxShots) return false;
-    // The way round it was heading: the sign of its velocity along the circle's tangent.
-    p.orbit = { around: pet.id, dir: p.vx * rz - p.vz * rx >= 0 ? 1 : -1 };
-    ctx.events.push({ t: "projectileOrbit", id: p.id, unit: pet.id });
+    for (const q of state.projectiles) if (q.orbit?.around === pet.id && q.team === pet.team) held++;
+    if (held >= orbit.maxShots) return;
   }
+  const heldOrbit = captureOrbit(ctx, p, pet);
   // In (or out) to the orbit's radius at up to its speed, and round at its speed.
   const step = orbit.speed * dt * pace;
   const r1 = r + Math.max(-step, Math.min(step, orbit.radius - r));
-  const a = Math.atan2(rx, rz) + (p.orbit.dir * step) / Math.max(r1, orbit.radius);
+  const a = Math.atan2(rx, rz) + (heldOrbit.dir * step) / Math.max(r1, orbit.radius);
   const nx = pet.x + Math.sin(a) * r1;
   const nz = pet.z + Math.cos(a) * r1;
   const mx = nx - p.x;
@@ -366,7 +382,7 @@ function orbitStep(ctx: Ctx, p: Projectile, pace: number): boolean {
   }
   p.x = nx;
   p.z = nz;
-  return true;
+  return trap ? "trapped" : "circling";
 }
 
 /** Stop at the first wall or the chosen distance. The outward pass and the
@@ -462,8 +478,9 @@ export function updateProjectiles(ctx: Ctx): void {
     const pace = p.disc
       ? Math.min(domePace(state, p), Math.max(0, p.range - p.dist) / (dt * p.speed))
       : domePace(state, p);
-    // Circling its owner's Moon it goes round it, its range held; otherwise straight on.
-    if (!suspended && !orbitStep(ctx, p, pace)) {
+    const orbit = suspended ? undefined : orbitStep(ctx, p, pace);
+    let trapped = orbit === "trapped";
+    if (!suspended && !orbit) {
       // Advance by the difference of offsets so a portal or a slow field never resets the arc.
       const cross = p.disc?.phase === "out" && p.disc.spec.cross;
       if (cross && p.disc?.arcSide) {
@@ -478,9 +495,18 @@ export function updateProjectiles(ctx: Ctx): void {
       p.z += p.vz * dt * pace;
       p.dist += p.speed * dt * pace;
     }
+    // Catch on the entry tick, before a hit or portal at the inner edge of the field.
+    if (!suspended && !trapped && p.dist < p.range) {
+      const trap = enemyOrbit(state, p);
+      if (trap) {
+        captureOrbit(ctx, p, trap);
+        trapped = true;
+      }
+    }
     const xm = p.x;
     const zm = p.z;
-    if (!suspended) portalProjectile(ctx, p);
+    // Trapped shots cannot escape through portals, but still resolve normal hits.
+    if (!suspended && !trapped) portalProjectile(ctx, p);
     // A portal that took it elsewhere this tick: no line was crossed on the way.
     const jumped = Math.hypot(p.x - xm, p.z - zm) > 1e-6;
     // A mouth (mouth.ts): a tongue swallows what it has reached, a rider lands on a friend, an enemy's open maw
@@ -1182,6 +1208,7 @@ export function spawnZone(ctx: Ctx, ownerId: number, team: 0 | 1, x: number, z: 
     onTick: spec.onTick,
     color: spec.color,
     abilityId,
+    ...(spec.independent ? { nextContact: {} } : {}),
     sink: spec.sink ?? null,
     inside: [],
     sunk: [],
@@ -1223,13 +1250,17 @@ export function updateZones(ctx: Ctx): void {
       }
     }
     u.hazardTick = Math.max(0, u.hazardTick - dt);
-    if (u.hazardTick > 0) continue;
+
     // The worst zone the unit stands in ticks.
     let best: (typeof state.zones)[number] | null = null;
     for (const z of state.zones) {
       if (z.team === u.team) continue;
       if (Math.hypot(u.x - z.x, u.z - z.z) >= z.radius + u.radius * rules.areaBodyFactor) continue;
-      if (!best || z.onTick.damage > best.onTick.damage) best = z;
+      if (z.nextContact) {
+        if (u.kind === "champion" && z.time <= (z.nextContact[u.id] ?? z.duration) + 1e-9 &&
+            applyOnHit(ctx, u, z.onTick, unitById(state, z.owner) ?? null, z.x, z.z, { ground: true, ability: z.abilityId }))
+          z.nextContact[u.id] = z.time - z.tickInterval;
+      } else if (u.hazardTick <= 0 && (!best || z.onTick.damage > best.onTick.damage)) best = z;
     }
     if (best) {
       applyOnHit(ctx, u, best.onTick, unitById(state, best.owner) ?? null, best.x, best.z, { dot: true, metric: best.abilityId });
@@ -1278,7 +1309,7 @@ function tickOrbInZones(ctx: Ctx): void {
   if (orb.hazardTick > 0 || !orb.alive) return;
   let best: (typeof state.zones)[number] | null = null;
   for (const z of state.zones) {
-    if (Math.hypot(orb.x - z.x, orb.z - z.z) >= z.radius + pad) continue;
+    if (z.nextContact || Math.hypot(orb.x - z.x, orb.z - z.z) >= z.radius + pad) continue;
     if (!best || z.onTick.damage > best.onTick.damage) best = z;
   }
   if (best) {

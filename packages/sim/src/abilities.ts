@@ -51,7 +51,7 @@ import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { huntPress, openWhistle } from "./hunt.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, companionLanding, recastOpen, topLanding } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, airborneCast, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
+import { abilityOf, spotlightBlink, airborneCast, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, jinxFizzle, removeStatus, statFactor, statusOf } from "./status.ts";
 import { seenBy, visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
@@ -361,6 +361,7 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
  * start, and the base version is not played in its place: the player asked for the other one.
  */
 export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false, fresh = false): boolean {
+  if (spotlightBlink(u)) return false;
   const replacement = fresh ? slot : undefined;
   const a = kitAbility(u, slot, ex);
   if (!a) return false;
@@ -435,7 +436,9 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
   u.ex = u.ex.filter((s) => s !== slot);
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
-  const castTime = windUpOf(u, a) * ctx.state.tuning.castTime;
+  // Only the fade scales with practice wind-up settings. The time spent absent stays fixed.
+  const absent = a.kind === "blink" ? a.spotlight?.hidden ?? 0 : 0;
+  const castTime = Math.max(0, windUpOf(u, a) - absent) * ctx.state.tuning.castTime + absent;
   // Where the cursor is at the press: what fixes its place now and goes off later reads it (a hall of mirrors).
   u.castAt = { x: u.aim.x, z: u.aim.z };
   unveil(ctx, u, a);
@@ -456,6 +459,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
  * cut short comes down where it is, its cooldown spent.
  */
 export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
+  if (spotlightBlink(u)) return false;
   const bristling = hasStatus(u, "bristle") || hasStatus(u, "block");
   const flying = hasStatus(u, "hover");
   if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel && !u.burst && !bristling && !flying)) return false;
@@ -805,6 +809,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // Beside her companion's gate: should she come down in a ring after all, she steps out of it before it takes her.
     if (p.folded) u.inPortal = true;
     // The same puff where she lands (BlinkAbility.departure.atArrival).
+    if (a.spotlight) spawnZone(ctx, u.id, u.team, u.x, u.z, a.spotlight, a.id);
     if (a.departure?.atArrival) blinkPuff(ctx, u, a, a.departure, true);
     if (a.arrival) {
       // She arrives in a blast: everyone around the point is thrown away from it.

@@ -14,7 +14,7 @@ import { aimDir, codeOf, count, hand, kitHas, unitOf, type Kit, type Part } from
 const CODE = "lune_moonshard";
 const SLOT: AbilitySlot = "primary";
 /** The needle: width, taper, gain, white-hot core; its longest (m) behind the head; the head's glow (m). */
-const NEEDLE = { width: 0.2, taper: 0.5, gain: 0.6, hot: 0.6, len: 1.5, head: 0.6 };
+const NEEDLE = { width: 0.32, taper: 0.5, gain: 0.8, hot: 0.6, len: 1.5, head: 0.6 };
 // One surface for all the sparks. Fold the polar angle into the sector of the nearest
 // stack so the work stays constant even at five stacks. Each spark leads a short silver arc.
 const ORB = { y: 1.45, spin: 1.9 };

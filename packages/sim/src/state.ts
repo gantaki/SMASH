@@ -714,7 +714,7 @@ export interface Projectile {
    */
   encore: { slot: AbilitySlot; emptyCooldown: number; enemyCooldown?: number } | null;
   /**
-   * Caught in orbit round its owner's companion's well (the `well` command's orbit): the companion's id and the way
+   * Caught in orbit round a companion's well (the `well` command's orbit): the companion's id and the way
    * round it goes (1: the way its angle grows, -1 the other). Absent: it flies straight.
    */
   orbit?: { around: number; dir: 1 | -1 };
@@ -745,6 +745,8 @@ export interface GroundEffect {
 
 /** Lingering hazard zone on the ground (boiling broth, chili sauce trail). */
 export interface HazardZone {
+  /** Remaining zone lifetime at which each enemy can next be affected. */
+  nextContact?: Record<number, number>;
   id: number;
   owner: number;
   team: Team;
@@ -1604,12 +1606,34 @@ export function airborneCast(u: Unit): boolean {
   return a?.kind === "faultLine" && u.cast.time <= u.cast.total * (1 - a.takeoffShare);
 }
 
+export function spotlightBlink(u: ChampionUnit) {
+  const slot = u.cast?.slot ?? u.reappear?.slot;
+  const a = slot && abilityOf(u, slot);
+  return a?.kind === "blink" && a.spotlight ? a : undefined;
+}
+
+/** Opacity during a spotlight blink. Zero means the body and its overhead UI are absent. */
+export function spotlightOpacity(u: ChampionUnit): number {
+  const a = spotlightBlink(u);
+  if (!a || u.dead) return 1;
+  if (u.cast) {
+    const fade = u.cast.total - a.spotlight!.hidden;
+    return u.cast.total - u.cast.time >= fade - 1e-9 ? 0 : 1 - (u.cast.total - u.cast.time) / fade;
+  }
+  return Math.max(0, 1 - u.reappear!.time / a.immaterial!.after!);
+}
+
+function absentInSpotlight(u: ChampionUnit): boolean {
+  const beam = spotlightBlink(u)?.spotlight;
+  return !!beam && (!u.cast || u.cast.time <= beam.hidden + 1e-9);
+}
+
 /**
  * Off the ground: in the arc of a leap, floating, or up on a perch; or inside another unit (UnitBase.inside), which
  * stands on nothing. Rifts and sliding crates pass under such a unit, and it takes no shard.
  */
 export const offGround = (u: Unit): boolean =>
-  u.inside >= 0 || (u.kind === "champion" && (!!u.leap || airborneCast(u) || (u.status.hover?.time ?? 0) > 0 || (u.status.perch?.time ?? 0) > 0));
+  u.inside >= 0 || (u.kind === "champion" && (!!u.leap || airborneCast(u) || absentInSpotlight(u) || (u.status.hover?.time ?? 0) > 0 || (u.status.perch?.time ?? 0) > 0));
 
 /** Units that ground hazards and rifts ignore right now: leaping/floating champions or flying companions. */
 export function isAirborne(state: MatchState, u: Unit): boolean {

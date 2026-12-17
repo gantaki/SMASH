@@ -23,24 +23,20 @@ export interface Pal {
   core: string;
 }
 
-/** Her lilac: moon-white heart, lilac body, deep indigo where the light dies. */
-export const LUNE: Pal = { hot: "#f0eeff", main: "#b9a4ff", deep: "#4b3bb3", dark: "#1a1730", yel: "#cfc8ff", core: "#f6f5ff" };
-/** The ability glow (#8f73ff), Repulse's and Collapse's own colour, for flashes and rings. */
-export const GLOW: Pal = { hot: "#efeaff", main: "#8f73ff", deep: "#4a2fa0", dark: "#1a1730", yel: "#c8b9ff", core: "#f8f6ff" };
-/** Trails and floor light: the lilac with a lower, bluer top, so it stays lilac on the warm floor instead of going white or pink. */
-export const SAT: Pal = { hot: "#e2e0ff", main: "#958fff", deep: "#3b34a6", dark: "#1a1730", yel: "#b9b4ff", core: "#d8d6ff" };
-/** The ability glow in volumes (ring walls, the spiral): a lower top, so stacked light stays violet. */
-export const GLOWS: Pal = { hot: "#dedcff", main: "#7d78ff", deep: "#3b34a6", dark: "#1a1730", yel: "#9d98ff", core: "#c6c3ff" };
+/** Ice-blue cores with a turquoise band. Keep the additive layers darker at the edges. */
+export const LUNE: Pal = { hot: "#ecfbff", main: "#77caff", deep: "#4353bf", dark: "#151d42", yel: "#89fff5", core: "#f1fcff" };
+export const GLOW: Pal = { hot: "#dcfaff", main: "#5abaff", deep: "#394bb6", dark: "#151d42", yel: "#96fffc", core: "#f8ffff" };
+export const SAT: Pal = { hot: "#d7faff", main: "#3ca6ff", deep: "#293ba7", dark: "#121d42", yel: "#59f4ee", core: "#ccf4ff" };
+export const GLOWS: Pal = { hot: "#d4faff", main: "#429bff", deep: "#293ba7", dark: "#121d42", yel: "#61eae8", core: "#b2edff" };
 
-/** Particle colours: moon-white, lilac, indigo, silver. */
 export const WHITE: RGB = rgb(LUNE.hot);
 export const P0: RGB = rgb(LUNE.main);
 export const P1: RGB = rgb(LUNE.deep);
 export const SILVER: RGB = [0.86, 0.88, 0.97];
 /** The ability glow as a particle colour. */
 export const PG: RGB = rgb(GLOW.main);
-/** Her mist (Collapse): a pale lilac, normal blend. */
-export const MIST = 0xd9d0ff;
+/** Her mist (Collapse): pale blue, normal blend. */
+export const MIST = 0xc7eaff;
 
 export function palU(p: Pal): Record<string, THREE.IUniform> {
   return {
@@ -227,7 +223,9 @@ void main(){ float s = vL.z; float x = vL.x; float zm = vL.z * uL;
   float n = fbm(vec3(x * 2.4 + uSeed, (zm - uOff) * 0.5, uSeed * 0.7));
   float streak = smoothstep(0.42, 0.8, n);
   float soft = exp(-x * x * 2.8);
-  float v = soft * (0.25 + 0.85 * streak) * reveal * uA;
+  float lane = 0.46 + 0.17*sin(2.8*zm - uOff);
+  float silk = exp(-abs(abs(x)-lane)*22.0);
+  float v = (soft*(0.25+0.85*streak) + silk*1.32) * reveal * uA;
   gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * 1.3) * smoothstep(0.0, 0.5, v), 1.0);
   ${END}`;
 
@@ -257,19 +255,25 @@ export function traceTide(m: Fm, x: number, z: number, dx: number, dz: number, d
 }
 
 /** A pull on the floor (unit square scaled to uR): radial streaks of noise flowing inward as uOff grows, brighter toward the middle, a faint rim. */
-const PULL_FRAG = /* glsl */ `uniform float uA, uR, uOff, uSeed; ${HEAD} varying vec3 vL;
+const PULL_FRAG = /* glsl */ `uniform float uA, uR, uOff, uSeed, uLobes; ${HEAD} varying vec3 vL;
 void main(){ vec2 p = vL.xz * uR; float r = length(p); vec2 d = p / max(r, 0.001); float rr = r / uR;
   float a = atan(d.y, d.x) + r * 0.3; vec2 q = vec2(cos(a), sin(a));
   float n = fbm(vec3(q * 2.6 + uSeed, (r + uOff) * 0.5));
   float streak = smoothstep(0.38, 0.78, n);
-  float body = smoothstep(1.0, 0.8, rr) * smoothstep(0.04, 0.2, rr);
-  float rim = exp(-pow((rr - 0.96) * 24.0, 2.0)) * 0.4;
+  float body = (1.0 - smoothstep(0.8, 1.0, rr)) * smoothstep(0.04, 0.2, rr);
+  // Moonring opens outward, gravity draws three hooks inward.
+  float phase = uLobes*a + uOff*2.1;
+  float lane = 0.805 + 0.085*sin(phase);
+  float arc = 0.5 + 0.5*cos(phase);
+  float rim = exp(-abs(rr-0.96)*64.0)*0.8;
+  rim += exp(-abs(rr-lane)*58.0)*(0.38+2.25*arc);
+  rim += exp(-abs(rr-lane+0.045)*20.0)*arc*0.6;
   float v = (streak * (0.35 + 0.4 * (1.0 - rr)) + 0.06) * body * uA + rim * 0.5 * uA;
   gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * 1.3) * smoothstep(0.0, 0.5, v), 1.0);
   ${END}`;
 
-export function pullDisc(r: number): Fm {
-  const m = floorMesh(PULL_FRAG, { uA: { value: 0 }, uR: { value: r }, uOff: { value: 0 } }, { pal: SAT });
+export function pullDisc(r: number, lobes: 2 | 3 = 2): Fm {
+  const m = floorMesh(PULL_FRAG, { uLobes: { value: lobes }, uA: { value: 0 }, uR: { value: r }, uOff: { value: 0 } }, { pal: SAT });
   m.scale.setScalar(r);
   return m;
 }
@@ -295,8 +299,9 @@ void main(){ vec2 p = vL.xz; float r = length(p); float a = atan(p.y, p.x);
   float s = a * uArms + log(max(r, 0.02)) * uTwist;
   float arm = 0.5 + 0.5 * sin(s); arm = arm * arm;
   float n = fbm(vec3(cos(s / uArms) * 2.0, r * 3.0, uSeed));
-  float rim = smoothstep(1.0, 0.75, r) * smoothstep(uEye * 0.6, uEye + 0.12, r);
-  float v = (arm * 0.8 + n * 0.4) * rim * uA;
+  float rim = (1.0 - smoothstep(0.75, 1.0, r)) * smoothstep(uEye * 0.6, uEye + 0.12, r);
+  float filament = exp(-abs(sin(0.5*s + 0.35*sin(9.0*r)))*10.0);
+  float v = (arm*0.8 + n*0.4 + 1.05*filament) * rim * uA;
   v += exp(-pow((r - uEye) * 14.0, 2.0)) * uA * 0.6;
   gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * 1.1) * smoothstep(0.03, 0.3, v), 1.0);
   ${END}`;
@@ -314,11 +319,12 @@ void main(){ vUv = uv; float u = 1.0 - uv.y; vec3 c = uHead - uDir * u * uLen; v
   c += side * sin(u * uLen * uWaveF) * uWave * u;
   float w = uW * pow(max(1.0 - u, 0.0), uTaper) + 0.01; gl_Position = projectionMatrix * viewMatrix * vec4(c + side * (uv.x - 0.5) * w, 1.0); }`;
 
-/** A clean tracer: a hot line with a soft glow, fading toward the tail. No noise at all. */
-const BEAM_FRAG = /* glsl */ `uniform float uGain, uFade, uHot; ${HEAD} varying vec2 vUv;
+/** A straight tracer with a narrow helix around its bright core. */
+const BEAM_FRAG = /* glsl */ `uniform float uGain, uFade, uHot, uTime; ${HEAD} varying vec2 vUv;
 void main(){ float u = 1.0 - vUv.y; float a = abs(vUv.x - 0.5) * 2.0;
   float core = exp(-a * a * 18.0), glow = exp(-a * a * 3.0) * 0.45; float along = pow(1.0 - u, 1.4);
-  float v = (core * uHot + glow) * along;
+  float ribbon = exp(-abs(a - 0.62*abs(sin(u*8.0-uTime*9.0)))*13.0);
+  float v = (core*uHot + glow + 0.72*ribbon) * along;
   gl_FragColor = vec4(palCol(v * 1.35) * v * uGain * uFade, 1.0);
   ${END}`;
 
@@ -440,7 +446,9 @@ void main(){ float rim = 1.0 - abs(dot(normalize(vN), normalize(vV)));
   float a = atan(vW.z, vW.x); float h = vUv.y;
   float n = fbm(vec3(cos(a) * 1.5 + uSeed, sin(a) * 1.5, h * 3.0 - uTime * uRise));
   float v = (pow(rim, 1.6) * 0.7 + 0.25) * (0.55 + 0.8 * n) * pow(1.0 - h, 1.6) * uA;
-  v += exp(-h * h * 60.0) * 0.5 * uA;
+  float bend = a + 0.48*sin(4.0*h + uTime) - uTime*0.85;
+  float curtain = pow(0.5+0.5*cos(9.0*bend), 8.0);
+  v += (exp(-h*h*60.0)*0.5 + curtain*(1.0-h)*0.9) * uA;
   gl_FragColor = vec4(palCol(v * 1.2) * v, 1.0);
   ${END}`;
 

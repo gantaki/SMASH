@@ -2436,6 +2436,11 @@ CLIPS = {
 }
 argv = sys.argv[sys.argv.index("--") + 1 :]
 champion, src, out = argv[0], argv[1], argv[2]
+if champion == "lune":
+    from pathlib import Path
+    from runpy import run_path
+
+    CLIPS[champion] = run_path(str(Path(__file__).with_name("lune_clips.py")))["LUNE"]
 cfg = CLIPS[champion]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -2581,7 +2586,8 @@ def plant(side, feet, off=None):
     line = T - H
     d = min(max(line.length, 1e-4), (a + b) * 0.999)
     u = line.normalized()
-    hint = feet[side]["knee"] - u * feet[side]["knee"].dot(u)
+    pole = F if cfg.get("knees_forward") else feet[side]["knee"]
+    hint = pole - u * pole.dot(u)
     if hint.length < 1e-6:
         hint = F - u * F.dot(u)
     hint.normalize()
@@ -2807,7 +2813,10 @@ def apply(basis, pose):
                 P[side + "Foot"].matrix = MWi @ m
                 bpy.context.view_layer.update()
         elif any(k in pose for k in ("hips", "drop", "shift", "feet")):
-            plant(side, feet, pose.get("feet", {}).get(side[0]))
+            offset = pose.get("feet", {}).get(side[0])
+            plant(side, feet, offset)
+            if offset and offset.get("pitch"):
+                turn(side + "Foot", rot("S", offset["pitch"]))
     for axis, deg in pose.get("lean", []):
         for b in ("Spine02", "Spine01", "Spine"):
             turn(b, rot(axis, deg / 3))

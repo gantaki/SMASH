@@ -1,12 +1,9 @@
 import * as THREE from "three";
 
-// Light physics for braids (Efua's), after the clips (presentation only: each view swings its own, nothing reaches the
-// sim). Each braid hangs off the Head on a chain of joints named Braid<L|R><k>_<j> (tools/blender/tripo_rig.py
-// `braids`); every joint but the last is a link, the last only marks the tip. The clips leave the links at rest; here
-// each link's end is a point on a spring pulled toward where the link at rest would put it, in the world: a turn, a
-// stop or a start leaves it behind, and the link is turned toward it, root first, so the lower links swing on the
-// swung upper ones. The spring is damped against the target's own motion, so a steady run only leans the braids back
-// by the air's drag, and every link turns at most its own angle off rest.
+// Local secondary motion for Efua's braids and Lune's hair and dress. Each chain from
+// tripo_rig.py ends in a tip marker. Spring the end of each link toward its rest
+// position in world space, root first, so lower links inherit the upper swing.
+// Damping is relative to the moving target. Air drag adds lean on a steady run.
 
 /** Per link from the root: the spring's angular frequency (rad/s) and the most it turns off rest (rad). */
 const LINKS = [
@@ -51,24 +48,27 @@ interface Link {
   last: THREE.Vector3;
 }
 
-const isBraid = (o: THREE.Object3D) => o.name.startsWith("Braid");
+const isLink = (o: THREE.Object3D) => /^(Braid|Hair|Panel|Hem).*_\d+$/.test(o.name);
+const isRoot = (o: THREE.Object3D) => o.name.endsWith("_0") && isLink(o);
 
 class Plait {
   private readonly links: Link[] = [];
   private ready = false;
 
-  constructor(root: THREE.Object3D) {
+  constructor(private readonly root: THREE.Object3D) {
+    // Stiffer at the sewn edge. Long panels get more travel than the short locks.
+    const stiffness = root.name.startsWith("Hem") ? 2.1 : root.name.startsWith("Hair") ? 1.45 : 1;
     let joint: THREE.Object3D = root;
     for (;;) {
-      const child = joint.children.find(isBraid);
+      const child = joint.children.find(isLink);
       if (!child) break;
       const spec = LINKS[Math.min(this.links.length, LINKS.length - 1)]!;
       this.links.push({
         joint,
         child,
         rest: joint.quaternion.clone(),
-        omega: spec.omega,
-        limit: spec.limit,
+        omega: spec.omega * stiffness,
+        limit: spec.limit / stiffness,
         end: new THREE.Vector3(),
         vel: new THREE.Vector3(),
         last: new THREE.Vector3(),
@@ -78,6 +78,7 @@ class Plait {
   }
 
   update(dt: number) {
+    this.root.parent!.updateWorldMatrix(true, false);
     // A jump (a blink) shows first at the root, which every link follows: the whole braid starts again at rest.
     let reset = !this.ready || dt > RESET_DT;
     this.ready = true;
@@ -102,7 +103,7 @@ class Plait {
       const k = link.omega * link.omega;
       const c = 2 * DAMPING * link.omega;
       for (let i = 0; i < steps; i++) {
-        accel.copy(last).addScaledVector(targetVel, (i + 1) * h).sub(end).multiplyScalar(k);
+        accel.copy(last).addScaledVector(targetVel, i * h).sub(end).multiplyScalar(k);
         accel.addScaledVector(tmp.subVectors(vel, targetVel), -c);
         accel.addScaledVector(vel, -DRAG);
         vel.addScaledVector(accel, h);
@@ -134,19 +135,22 @@ class Plait {
 export class Braids {
   private readonly plaits: Plait[];
 
-  /** The braids under a model's Head, or null when it has none. */
-  static of(head: THREE.Object3D | undefined): Braids | null {
-    return head?.children.some(isBraid) ? new Braids(head) : null;
+  static of(model: THREE.Object3D | undefined): Braids | null {
+    if (!model) return null;
+    const dynamics = new Braids(model);
+    return dynamics.plaits.length ? dynamics : null;
   }
 
-  constructor(private readonly head: THREE.Object3D) {
-    this.plaits = head.children.filter(isBraid).map((root) => new Plait(root));
+  constructor(model: THREE.Object3D) {
+    this.plaits = [];
+    model.traverse((joint) => {
+      if (isRoot(joint)) this.plaits.push(new Plait(joint));
+    });
   }
 
-  /** After the clips have posed the head for this frame. */
+  /** After the clips have posed the anchors for this frame. */
   update(dt: number) {
     if (dt <= 0) return;
-    this.head.updateWorldMatrix(true, false);
     for (const p of this.plaits) p.update(dt);
   }
 }
