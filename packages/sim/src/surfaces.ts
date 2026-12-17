@@ -11,7 +11,7 @@ import type { Ctx } from "./context.ts";
 import { floorTiles, groundIdOf, tileAt, wallPenetration } from "./floor.ts";
 import { obstaclePenetration, placeCircle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
-import { championById, companionOf, isAirborne, type ChampionUnit, type Gate, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { championById, spotlightBlink, companionOf, isAirborne, type ChampionUnit, type Gate, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
 /** Bumpers kick a unit that comes this close to touching (numerical: the push-out keeps bodies exactly touching). */
@@ -352,7 +352,7 @@ export function updatePortalsAndPads(ctx: Ctx): void {
   if (state.phase !== "fight") return;
   for (const pad of padsOf(state)) {
     for (const u of state.units) {
-      if (u.kind !== "champion" || u.dead || u.leap || u.forced || u.dash || u.scurry || u.brace || hasStatus(u, "hover")) continue;
+      if (u.kind !== "champion" || u.dead || u.leap || u.forced || u.dash || u.scurry || u.brace || spotlightBlink(u) || hasStatus(u, "hover")) continue;
       if (Math.hypot(u.x - pad.x, u.z - pad.z) >= pad.radius) continue;
       // Thrown off its feet: a wind-up is interrupted, a channel ends, as with any forced movement.
       cancelCast(ctx, u);

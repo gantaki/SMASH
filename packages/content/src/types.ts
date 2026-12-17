@@ -555,6 +555,8 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
 export interface ZoneSpec {
+  /** Apply once on contact per enemy, independently of periodic floor damage. */
+  once?: boolean;
   radius: number;
   duration: number;
   tickInterval: number;
@@ -646,6 +648,8 @@ export interface ConeAbility extends AbilityCommon {
 }
 
 export interface BlinkAbility extends AbilityCommon {
+  /** A committed blink. Leave a beam when the body disappears and another on arrival. */
+  spotlight?: ZoneSpec & { hidden: number };
   needleStep?: { range: number; snap: number; duration: number; radius: number; onHit: OnHit; viaCompanion?: boolean };
   kind: "blink";
   /** Immaterial frames (ADR 0047). */
@@ -966,7 +970,7 @@ export interface RingAbility extends AbilityCommon {
 /**
  * Flies above the ground for `duration`: knockbacks and pulls do nothing, and crates and low barriers (wood)
  * are passed over. Tall walls (whatever blocks sight: concrete, pillars, raised walls), the orb and the arena wall
- * still stop it. Nothing can be cast meanwhile, and where it ends is where the champion comes down.
+ * still stop it. Casting remains available, and where it ends is where the champion comes down.
  */
 export interface HoverAbility extends AbilityCommon {
   kind: "hover";
@@ -1597,7 +1601,7 @@ export type CompanionCommand =
        * what they meet, their range held while they circle; at most `maxShots` at once (the rest fly on, bent). When
        * the well closes they fly off along their circle with the range they had left.
        */
-      orbit?: { slot: AbilitySlot; radius: number; speed: number; maxShots: number };
+      orbit?: { slot: AbilitySlot; radius: number; speed: number; maxShots: number; trapEnemies?: boolean };
     }
   /**
    * Runs to the point and curls up there as solid cover for `coverTime` (it blocks movement and enemy shots, and a body

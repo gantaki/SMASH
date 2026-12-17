@@ -9,7 +9,7 @@ import type { FxCtx } from "./kits.ts";
 import type { Layer } from "./layer.ts";
 import { Ebb } from "./lune/Ebb.ts";
 import { Moonshard } from "./lune/Moonshard.ts";
-import { Flight } from "./lune/Flight.ts";
+import { Moonbeam } from "./lune/Moonbeam.ts";
 import { nagiFx } from "./nagi/index.ts";
 
 function range(champion: string) {
@@ -108,14 +108,14 @@ describe("champion shader lifetimes", () => {
     expect(kit.group.children).toHaveLength(0);
   });
 
-  it("follows Flight's hover and clears the crescents when landing early", () => {
-    const { c, kit, u, press } = range("lune");
-    const flight = new Flight(kit);
+  it("draws both Moonbeam zones and releases the spotlights when they expire", () => {
+    const { c, kit, press } = range("lune");
+    const beam = new Moonbeam(kit);
     press("mobility");
-    flight.frame(c, 0);
-    expect(kit.group.children).toHaveLength(1);
-    u.status.hover!.time = 0;
-    flight.frame(c, 0);
+    beam.frame(c, 0);
+    expect(kit.group.children).toHaveLength(4);
+    c.state.zones.length = 0;
+    beam.frame(c, 0);
     expect(kit.group.children).toHaveLength(0);
   });
 

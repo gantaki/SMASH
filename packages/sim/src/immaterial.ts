@@ -46,6 +46,7 @@ export function immaterialPhase(u: Unit): ImmaterialPhase | null {
   if (u.kind !== "champion") return null;
   const framed = (slot: Parameters<typeof abilityOf>[1], phase: ImmaterialSpec["phase"], elapsed: number, total: number): boolean => {
     const a = abilityOf(u, slot);
+    if (phase === "windup" && a?.kind === "blink" && a.spotlight) return total - elapsed <= a.spotlight.hidden + 1e-9;
     const spec = a ? immaterialOf(a) : undefined;
     return !!spec && spec.phase === phase && inImmaterialFrames(spec, elapsed, total);
   };

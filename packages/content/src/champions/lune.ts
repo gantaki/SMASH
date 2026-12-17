@@ -2,6 +2,8 @@ import { moon } from "../companions.ts";
 import type { Champion, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
+const FADE = 0.2;
+const HIDDEN = 1.2;
 const LILAC = "#b9a4ff";
 
 /**
@@ -26,7 +28,7 @@ export const lune: Champion = {
       kind: "projectile",
       id: "lune.moonshard",
       name: "Moonshard",
-      description: "A volley of {3} shards ({9 m}), {4 damage} each; every hit leaves a stack of [light] (up to {5}, for {2 s}): each stack carries anybody's shove {0.5 m} further.",
+      description: "A volley of {3} shards ({9 m}), {5 damage} each; every hit leaves a stack of [light] (up to {5}, for {2.5 s}): each stack carries anybody's shove {0.5 m} further.",
       icon: "shard",
       // Cooldown runs from the first shot: wind-up 0.2 + cooldown 0.7 = a volley every 0.9 s.
       cooldown: 0.7,
@@ -39,9 +41,9 @@ export const lune: Champion = {
       range: 9,
       // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.38,
-      // Little damage on its own (12 a volley): what it is for is the light, which carries every shove further. One volley
+      // Little damage on its own (15 a volley): what it is for is the light, which carries every shove further. One volley
       // that lands whole is three stacks: 1.5 m more reach on Ebb (rules.displacement).
-      onHit: { damage: 4, light: { maxStacks: 5, duration: 2 } },
+      onHit: { damage: 5, light: { maxStacks: 5, duration: 2.5 } },
       visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.12 },
       cratePush: 1,
       color: LILAC,
@@ -54,7 +56,7 @@ export const lune: Champion = {
         kind: "projectile",
         id: "lune.ebb",
         name: "Ebb",
-        description: "A moon wave ({13 m}) deals {20 damage} with *Knockback* {2.5 m}. Each stack of [light] on the target adds {0.5 m}.",
+        description: "A moon wave ({13 m}) deals {18 damage} with *Knockback* {2.5 m}. Each stack of [light] on the target adds {0.5 m}.",
         icon: "ebb",
         // The heavy hit (ADR 0062): a strong shove on a 5 s cooldown, extended by light.
         cooldown: 5,
@@ -64,7 +66,7 @@ export const lune: Champion = {
         range: 13,
         radius: 0.5,
         // Strong even on an unlit target. Five stacks extend the throw to 5 m.
-        onHit: { damage: 20, knockback: { distance: 2.5, duration: 0.2 } },
+        onHit: { damage: 18, knockback: { distance: 2.5, duration: 0.35 } },
         visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.34, heavy: true },
         // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 13 m.
         cratePush: 14,
@@ -76,46 +78,50 @@ export const lune: Champion = {
       {
         id: "lune.ebb.ex",
         name: "Undertow",
-        description: "A wider *Ebb* with base *Knockback* {3.5 m}. Applies {3} stacks of [light] before the shove. Each stack adds {0.5 m}.",
+        description: "A wider *Ebb* with {20 damage} and base *Knockback* {3.5 m}. Applies {3} stacks of [light] before the shove. Each stack adds {0.5 m}.",
         // The three stacks count on this hit, so an unlit champion travels 5 m and one with two stacks travels 6 m.
-        radius: 0.8,
+        radius: 0.7,
         visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.5, heavy: true },
         onHit: { damage: 20, light: { maxStacks: 5, duration: 2, stacks: 3 }, knockback: { distance: 3.5, duration: 0.2 } },
       },
     ),
     mobility: {
-      kind: "hover",
-      id: "lune.flight",
-      sfx: { fire: "flight" },
-      vfx: { code: "lune_flight" },
-      name: "Flight",
-      description: "[hover] for {2 s} at {125%} speed: passes over crates and wooden barriers, and can't be knocked back or pulled. Tall walls still block. She can cast; C lands at once.",
+      kind: "blink",
+      id: "lune.moonbeam",
+      name: "Moonbeam",
+      description: "Fades in {0.2 s}, *Immaterial* for {1.2 s}, then returns at the cursor within {8 m} over {0.2 s}. Both beams last {1.5 s} and give [light] once per enemy.",
       icon: "float",
-      cooldown: 7,
-      // Her escape, on the owner's request.
-      duration: 2,
-      moveMultiplier: 1.25,
+      cooldown: 8.5,
+      castTime: FADE + HIDDEN,
+      castMoveMultiplier: 0,
+      maxRange: 8,
+      immaterial: { phase: "windup", skipStart: FADE, skipEnd: 0, after: FADE },
+      spotlight: {
+        hidden: HIDDEN, radius: 2, duration: 1.5, tickInterval: 1.5, once: true,
+        onTick: { damage: 0, light: { maxStacks: 5, duration: 2.5 } }, color: LILAC,
+      },
+      recovery: FADE,
+      sfx: { cast: "moon_draw", fire: "flight" },
+      vfx: { code: "lune_moonbeam" },
       color: LILAC,
     },
     q: {
       kind: "groundAoe",
       id: "lune.repulse",
       name: "Repulse",
-      description: "Cast for {0.1 s}. After {0.35 s}, a flash up to {7 m} away (even at her feet) deals {4 damage} within {3 m} and applies *Knockback* {2.5 m} outward.",
+      description: "Cast for {0.2 s}. After {0.45 s}, a flash up to {7 m} away (even at her feet) deals {10 damage} within {3.5 m} and applies *Knockback* {3 m} outward.",
       icon: "surge",
       cooldown: 9,
       // The tide going out, where she puts it (Battlerite's Lucie throws her Clarity Potion): she decides which way the
       // diver falls, and an ally can be peeled too. On her own feet it is the old answer, a breath later. No shield and
       // no turned shots any more: the nova and its shield were Pyra's Flame Shield, the turned shots a third way of
       // catching shots after Chanchu's mouth and Senba's Pleat (the Space and Q pass, December 2026).
-      castTime: 0.1,
+      castTime: 0.2,
       castMoveMultiplier: 0.6,
       maxRange: 7,
-      radius: 3,
-      // Short, as a defence must be: the circle closes in 0.35 s (a strong shove is announced, BATTLERITE_FEEL §7).
-      delay: 0.35,
-      // 2.5 m, strong on its own; her light adds 0.5 m a stack (5 m on five).
-      onHit: { damage: 4, knockback: { distance: 2.5, duration: 0.3 } },
+      radius: 3.5,
+      delay: 0.45,
+      onHit: { damage: 10, knockback: { distance: 3, duration: 0.3 } },
       cratePush: 10,
       color: "#8f73ff",
       sfx: { fire: "moon_mark", hit: "moon_push" },
@@ -126,7 +132,7 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.moonring",
       name: "Moonring",
-      description: "Cast for {0.3 s}. After {0.5 s}, a circle (radius {3 m}, range {8 m}) lights up for {3 s}. Every {0.5 s}, enemies take {4 damage} and gain [light] (up to {5} stacks, {2 s}).",
+      description: "Cast for {0.3 s}. After {0.5 s}, a circle (radius {3 m}, range {9 m}) lights up for {3 s}. Every {0.5 s}, enemies take {4 damage} and gain [light] (up to {5} stacks, {2 s}).",
       // A place that makes the enemy light (the owner's call: it slowed, now every tick leaves a stack of light, so the
       // shove that follows carries further; no wall to throw them into). Not control on its own: the one E that is a
       // setup for her shoves (content.test.ts). An area, not a shot: the circle is drawn for its delay, the pool lies
@@ -135,7 +141,7 @@ export const lune: Champion = {
       cooldown: 9,
       castTime: 0.3,
       castMoveMultiplier: 0.3,
-      maxRange: 8,
+      maxRange: 9,
       radius: 3,
       delay: 0.5,
       // Nothing of its own when it goes off: the pool's first tick lands on the same tick (updateZones runs after the
@@ -152,7 +158,7 @@ export const lune: Champion = {
       kind: "companionCommand",
       id: "lune.moon",
       name: "Moon",
-      description: "Flies up to {11 m} away and for {4 s} pulls all within {5 m} in, enemies slowly, crates fast. Her shards in its pull circle it, up to {8}; her other shots curve to it.",
+      description: "Flies up to {11 m}. Pulls enemies and crates within {5 m} for {4 s}. Enemy shots stay dangerous in orbit until released. Up to {8} shards orbit. Other shots bend inward.",
       icon: "moon",
       cooldown: 12,
       energyCost: 25,
@@ -163,7 +169,7 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.collapse",
       name: "Collapse",
-      description: "Cast for {0.3 s}. Pulls enemies within {4 m} to a point up to {11 m} away for {0.9 s}, faster than walking speed. Then deals {30 damage} and *Knockback* {3 m} outward.",
+      description: "Cast for {0.3 s}. Pulls enemies within {4 m} to a point up to {11 m} away for {1.1 s}, faster than walking speed. Then deals {30 damage} and *Knockback* {4.5 m} outward.",
       icon: "maelstrom",
       cooldown: 0,
       energyCost: 100,
@@ -173,11 +179,10 @@ export const lune: Champion = {
       // The drag outruns a walk (7 m/s against 6.6): at a walk or less, people walked out of it. It was 8, cut with
       // the damage (34) on the owner's call: it hauled too hard for what it then dealt.
       radius: 4,
-      delay: 0.9,
+      delay: 1.1,
       drag: 7,
       // In, then out: the tide pulls them together and throws them all ways at once, into whatever stands around.
-      // 3 m (it was 4): her light adds 0.5 m a stack, and a Moonring under it is five, so 5.5 m out of a lit pool.
-      onHit: { damage: 30, knockback: { distance: 3, duration: 0.25 } },
+      onHit: { damage: 30, knockback: { distance: 4.5, duration: 0.4 } },
       cratePush: 10,
       color: "#8f73ff",
       sfx: { cast: "ult_cast", fire: "moon_well", hit: "moon_collapse" },

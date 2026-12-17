@@ -51,7 +51,7 @@ export type SimEvent =
   | { t: "burstShot"; shot?: number; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
   | { t: "discPhase"; salvo?: number; phase: "lock" | "return" | "catch"; owner?: number; abilityId: string; x: number; z: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
-  /** A shot was caught in orbit round its owner's companion's well (the `well` command's orbit). */
+  /** A shot was caught in orbit round a companion's well (the `well` command's orbit). */
   | { t: "projectileOrbit"; id: number; unit: number }
   /** A quill fan can land across several ticks. Only confirmed contacts carry the salvo and target. */
   | { t: "projectileEnd"; id: number; well?: number; quillHit?: { salvo: number; target: number }; obstacle?: ObstacleKind; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; owner?: number; abilityId: string | null; team: 0 | 1 }

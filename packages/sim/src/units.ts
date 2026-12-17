@@ -17,7 +17,7 @@ import { landOnTop, touchDown, updatePerch } from "./perch.ts";
 import { runHuntWindows } from "./hunt.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { chargeShareOf, companionOf, enemiesOf, holdCharge, kitAbility, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
+import { chargeShareOf, spotlightBlink, companionOf, enemiesOf, holdCharge, kitAbility, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
 import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -659,6 +659,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   } else if (u.roll) {
     u.mvx = u.mvz = 0;
     roll(ctx, u);
+  } else if (spotlightBlink(u)) {
+    u.mvx = u.mvz = 0;
   } else if (!blocked(u, "move") && fight && !u.brace) {
     walk(ctx, u);
   } else if (state.phase === "countdown") {
@@ -684,7 +686,15 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
 
   if (u.cast) {
     const c = u.cast;
+    const blink = spotlightBlink(u);
+    const elapsed = c.total - c.time;
     c.time -= dt;
+    if (blink?.spotlight) {
+      const fade = c.total - blink.spotlight.hidden;
+      if ((elapsed === 0 || elapsed < fade - 1e-9) && elapsed + dt >= fade - 1e-9)
+        spawnZone(ctx, u.id, u.team, u.x, u.z, blink.spotlight, blink.id);
+      if (c.time < 1e-9) c.time = 0;
+    }
     // Held to charge (ChargeSpec): the hold grows while the key is down; the wind-up goes on while it does, to the
     // full charge, and it is over once both are.
     const spec = c.charge ? chargeOf(abilityOf(u, c.slot)!) : undefined;
@@ -791,7 +801,7 @@ export function pushOut(ctx: Ctx, t: Unit): void {
 /** Champions push each other apart and everybody is kept out of solid things. Airborne champions are skipped. */
 export function collide(ctx: Ctx): void {
   // (Nor one up on a perch, which stays where its line took it.)
-  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && u.inside < 0 && !u.leap && !u.perch);
+  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && u.inside < 0 && !u.leap && !u.perch && !spotlightBlink(u));
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i]!;

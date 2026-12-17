@@ -9,8 +9,8 @@ export const LUNE_CODES = {
   lune_moonshard: { on: ["kit"], module: "lune/Moonshard.ts" },
   /** The crest of a moon wave over a tide strip; the wake follows the bend and Undertow breaks in three sprays (lune/Ebb.ts). */
   lune_ebb: { on: ["kit"], module: "lune/Ebb.ts" },
-  /** Twin crescents and silver motes through Flight, with a tide at lift and landing. */
-  lune_flight: { on: ["kit"], module: "lune/Flight.ts" },
+  /** Twin shafts of moonlight at departure and arrival. */
+  lune_moonbeam: { on: ["kit"], module: "lune/Moonbeam.ts" },
   /** A low smooth wall of tide rushing out from where the burst goes off (lune/Repulse.ts). */
   lune_repulse: { on: ["kit"], module: "lune/Repulse.ts" },
   /** A small moon in her hand; a pool of moonlight on the floor where the circle closed, for as long as its zone lasts (lune/Moonring.ts). */

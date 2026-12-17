@@ -1412,6 +1412,7 @@ export class ChampionView {
   perchTop: number | null = null;
   /** A leap coming down on a top (a stake: the sim's `leap.onto`): how high it is, rising to it over the leap. Set by GameView. */
   leapTop: number | null = null;
+  private fadeOpacity = 1;
   private veilLook: VeilLook = "none";
   /** Where the off-hand prop rests; it pushes forward from there on a bash or a counter. */
   private readonly shieldZ: number;
@@ -1664,8 +1665,9 @@ export class ChampionView {
   }
 
   /** Applies the veil look to every material of the model (kept as it was when it is `none`). */
-  setVeil(look: VeilLook): void {
-    if (look === this.veilLook) return;
+  setVeil(look: VeilLook, fade = 1): void {
+    if (look === this.veilLook && fade === this.fadeOpacity) return;
+    this.fadeOpacity = fade;
     this.veilLook = look;
     this.applyOpacity();
   }
@@ -1677,8 +1679,8 @@ export class ChampionView {
    */
   private applyOpacity(): void {
     const holo = this.counterShell?.level ?? 0;
-    const k = VEIL_OPACITY[this.veilLook] * (1 - (1 - HOLO_OPACITY) * holo);
-    const see = this.veilLook !== "none" || holo > 0;
+    const k = this.fadeOpacity * VEIL_OPACITY[this.veilLook] * (1 - (1 - HOLO_OPACITY) * holo);
+    const see = this.fadeOpacity < 1 || this.veilLook !== "none" || holo > 0;
     if (Math.abs(k - this.shownK) < 1e-3 && see === this.shownSeeThrough) return;
     const flip = see !== this.shownSeeThrough;
     this.field?.setOpacity(k);

@@ -715,8 +715,9 @@ describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
   /**
    * The owner's calls past the rule (ADR 0047, "Consequences"): frames from the press itself and longer than half a
    * second. Senba's Slip (8 December 2026): through its whole wind-up and 0.3 s after she arrives, 0.6 s in all.
+   * Moonbeam hides Lune for 1.2 s and protects the 0.2 s return. She cannot attack throughout.
    */
-  const OWNER_FRAMES: Record<string, number> = { "fold.slip": 0.6 };
+  const OWNER_FRAMES: Record<string, number> = { "fold.slip": 0.6, "lune.moonbeam": 1.4 };
 
   it("are cut from the phase the kind has: a blink's or a switch's wind-up, a leap's, a dash's or a slide's way", () => {
     for (const { a } of framed) {
