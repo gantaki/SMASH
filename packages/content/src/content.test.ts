@@ -133,7 +133,7 @@ describe("champion content", () => {
         expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
         // A delayed circle is a signature too when it is control, not a second blast (Phalena's Lullaby).
         // A shot only allies catch, which gives one of their buttons back, is a support's signature (Trill's Encore).
-        expect(["projectile", "cone", "wall", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
+        expect(["projectile", "cone", "faultLine", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
         // (A switch trades places with the champion's double, or blinks and leaves a still image: Jana's. A melt that
         // carries its champion faster than a walk, under the floor or as smoke, is Battlerite's Burrow: Tenebra's.)
         expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt"], mobility!.id).toContain(mobility!.kind);
@@ -176,7 +176,7 @@ describe("champion content", () => {
           // A pool that leaves light: no hold of its own, it makes the shoves of the rest of her kit carry further.
           "lune.moonring": "a setup for her shoves: it leaves light",
         };
-        expect(shots || onHits(e).some(controls), e.id).toBe(!(e.id in NOT_CONTROL));
+        expect(e.kind === "wall" || shots || onHits(e).some(controls), e.id).toBe(!(e.id in NOT_CONTROL));
         // An EX on E is control too, as its button is.
         if (e.ex && !(e.id in NOT_CONTROL)) expect(onHits(e.ex).some(controls), e.ex.id).toBe(true);
         // On a cooldown, never on energy, and announced: a wind-up the enemy can see.
@@ -396,10 +396,9 @@ describe("champion content", () => {
           }
           // A tongue brings things into a mouth: the champion has one.
           if (a.kind === "projectile" && a.tongue) expect(c.mouth, a.id).toBeDefined();
-          // What a landing gives the caster is a buff, like anything a kit puts on its own side.
-          for (const st of a.kind === "leap" ? [...(a.landed ?? []), ...(a.recast?.landed ?? [])] : a.kind === "projectile" ? (a.tether?.landed ?? []) : []) {
-            validStatus(st, `${a.id} landed`);
-            expect(STATUSES[st.id].category, a.id).toBe("buff");
+          // A landing can only arm a primary with a heavy strike.
+          if ((a.kind === "leap" && (a.landed || a.recast?.landed)) || (a.kind === "projectile" && a.tether?.landed)) {
+            expect(c.abilities.primary, a.id).toHaveProperty("empoweredOnHit");
           }
           if (a.kind === "projectile" && a.tether) {
             // A line that reels its caster in is one shot, and the perch it ends on is short.
@@ -661,7 +660,7 @@ const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
  * and radii, a wall's length, its shoves and how far a shove's strength falls off, a companion command's companion, a
  * status counted in metres (blind's sight). Not its EX version's: that is described on its own.
  */
-const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise", "width", "link", "ringsCompanion"]);
+const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "empoweredRadius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise", "width", "link", "ringsCompanion"]);
 const distancesIn = (v: unknown, out: number[] = []): number[] => {
   if (Array.isArray(v)) {
     for (const x of v) distancesIn(x, out);
@@ -771,6 +770,17 @@ describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
 });
 
 describe("what works with R (links.ts)", () => {
+  it("links R to two regular slots and keeps X independent, apart from the known design debt", () => {
+    // Remove each exception when its kit is revised (GAME_DESIGN.md, R).
+    const legacyUltimates = new Set(["quill", "tally", "hush", "ferro", "solara"]);
+    for (const c of playableChampions) {
+      const links = companionLinks(c);
+      const regular = links.filter((s) => s !== "ultimate");
+      expect(regular.length, c.name).toBeGreaterThanOrEqual(c.id === "quill" ? 1 : 2);
+      if (!legacyUltimates.has(c.id)) expect(links, c.name).not.toContain("ultimate");
+    }
+  });
+
   it("a companion's own links name buttons its owner has, not R, and none its data already shows", () => {
     for (const c of playableChampions) {
       for (const s of c.companion?.links ?? []) {

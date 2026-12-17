@@ -191,15 +191,12 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.34, run: 8.9 },
       abilities: {
-        // Measured with clip_review.py: the maul's head lands flat on the floor ahead at frame 10 of 23 (keyed by hand,
-        // key_clips.py: lifted ahead, back over his shoulder, over the top); the charged blow's, two-handed from behind
-        // his shoulders into a crouch, at 18 of 34. The stomping foot lands at 10 of 20. The Ram's charge and the
-        // Stoneskin guard last as long as the dash and the brace.
-        "cairn.maul": { clip: "attack", strike: 0.435, empowered: { clip: "slam", strike: 0.53 } },
-        "cairn.ram": { clip: "ram", hold: true },
+        // Both cuts land on the first ground contact of the packed two-handed slam.
+        "cairn.maul": { clip: "overhead", strike: 0.6, empowered: { clip: "powerMaul", strike: 32 / 60 } },
+        "cairn.ram": { clip: "ram", charge: "kneel", hold: true },
         "cairn.raiseWall": { clip: "raise", strike: 0.5 },
-        "cairn.faultLine": { clip: "drive", strike: 0.5 },
-        "cairn.stoneskin": { clip: "brace", hold: true },
+        "cairn.faultLine": { clip: "drive", strike: 0.7 },
+        "cairn.stoneskin": { clip: "planted", hold: true },
         "cairn.colosseum": { clip: "arena", strike: 0.5 },
       },
     },

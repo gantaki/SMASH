@@ -4,7 +4,7 @@
 // effects: these replace the view's placeholders for his line, perch and landings (plain rings and dust).
 
 import { abilityById, getChampion, type Ability } from "@smash/content";
-import { abilityOf, hasStatus, type MatchState, type Unit } from "@smash/sim";
+import { powerReady, abilityOf, type MatchState, type Unit } from "@smash/sim";
 import * as THREE from "three";
 import type { RGB } from "../../gfx.ts";
 import type { ChampionFxFactory } from "../kits.ts";
@@ -170,7 +170,7 @@ export const latchFx: ChampionFxFactory = (kit) => {
       else if (is(a, "latch_fang")) {
         // The heavy strike's wind-up (the sim holds the charge through it): both hooks raised and crossed, red.
         const u = unitOf(c.state, unit);
-        if (u?.kind === "champion" && hasStatus(u, "empowered")) fang.windUp(x, z, dx, dz, k, dt);
+        if (u?.kind === "champion" && powerReady(u)) fang.windUp(x, z, dx, dz, k, dt);
       }
     },
 
@@ -180,7 +180,7 @@ export const latchFx: ChampionFxFactory = (kit) => {
         const hidden = c.hidden.has(u.id);
         const p = c.pos(u);
         // Armed (any landing, a Frenzy): a steady red glow on his hooks, until the heavy strike's wind-up takes over.
-        if (!hidden && hasStatus(u, "empowered") && !(u.cast && is(abilityOf(u, u.cast.slot), "latch_fang")) && kitHas(u.champion, "latch_fang")) fang.armed(u.id, p.x, p.z, u.face);
+        if (!hidden && powerReady(u) && !(u.cast && is(abilityOf(u, u.cast.slot), "latch_fang")) && kitHas(u.champion, "latch_fang")) fang.armed(u.id, p.x, p.z, u.face);
         // Reeled in along his line: the thread held taut from his hand to where it stuck.
         const at = stuck.get(u.id);
         if (u.reel && at && is(abilityOf(u, u.reel.slot), "latch_dragline")) {

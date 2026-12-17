@@ -43,7 +43,6 @@ const SEES_ENEMIES = idsWhere((d) => d.seesEnemies === true);
 const OVER_WALLS = idsWhere((d) => d.overWalls === true);
 const WALKING = idsWhere((d) => d.walks);
 const TETHERS = idsWhere((d) => d.tether);
-const KEEPING = idsWhere((d) => d.keeps);
 const PERIODIC = idsWhere((d) => d.tickInterval);
 const ON_TIMER = idsWhere((d) => !d.tickInterval);
 const MODIFYING = new Map<StatusStat, readonly StatusId[]>();
@@ -72,6 +71,9 @@ export const statusOf = (u: Unit, id: StatusId): StatusState | undefined => {
 };
 
 export const hasStatus = (u: Unit, id: StatusId): boolean => !!statusOf(u, id);
+/** Stored on the weapon until release. Frenzy only powers strikes begun during the buff. */
+export const powerReady = (u: Unit): boolean => u.kind === "champion" && (!!u.weapon.power || !!u.cast?.heavy || hasStatus(u, "frenzy"));
+
 /** Under a status that sees every enemy champion (`seesEnemies`: Atrax's Frenzy). */
 export const seesEnemies = (u: Unit): boolean => SEES_ENEMIES.some((id) => !!statusOf(u, id));
 /** Under a status that puts it up above the walls (`overWalls`: Atrax up on a perch): no wall cuts a line of sight from it or to it. */
@@ -273,7 +275,12 @@ export function endRoll(ctx: Ctx, u: Unit): void {
  * Takes no damage right now: invulnerable, braced, or in its immaterial frames (immaterial.ts, ADR 0047; what can be
  * hit leaves those out as well, `hittables`, so a shot flies through instead of being spent).
  */
-export const isInvulnerable = (u: Unit): boolean => hasStatus(u, "invulnerable") || (u.kind === "champion" && !!u.brace) || isImmaterial(u);
+export function isInvulnerable(u: Unit): boolean {
+  if (hasStatus(u, "invulnerable") || isImmaterial(u)) return true;
+  if (u.kind !== "champion" || !u.brace) return false;
+  const a = abilityOf(u, u.brace.slot);
+  return a?.kind === "brace" && !a.empowerOnBreak;
+}
 
 /** Ignores control right now: unstoppable, invulnerable, braced, immaterial, or in an unstoppable channel or charge. */
 export const isUnstoppable = (u: Unit): boolean =>
@@ -636,7 +643,7 @@ function interrupt(ctx: Ctx, u: Unit, id: StatusId, source: number): void {
   if (blocks.abilities) {
     for (const s of STATUS_IDS) {
       if (!STATUSES[s].breaksOnControl || !u.status[s]) continue;
-      if (s === "veil") breakVeil(ctx, u, true);
+      if (s === "veil") breakVeil(ctx, u);
       else removeStatus(ctx, u, s, "broken");
     }
   }
@@ -659,14 +666,7 @@ export function runDownStatuses(ctx: Ctx, u: Unit): void {
     // What its time running out does (a doom): after it is off, so a blow that kills finds nothing left to clear.
     if (STATUSES[id].onExpire === "damage") burstDoom(ctx, u, s, false);
   }
-  // What a status keeps on (a frenzy, an empowered strike): put back once spent, for the time the keeper has left.
-  if (u.dead) return;
-  holdTethers(ctx, u);
-  for (const id of KEEPING) {
-    const kept = STATUSES[id].keeps!;
-    const s = u.status[id];
-    if (s && !u.status[kept]) applyStatus(ctx, u, { id: kept, duration: s.time }, { source: unitById(ctx.state, s.source) ?? null });
-  }
+  if (!u.dead) holdTethers(ctx, u);
 }
 
 /**

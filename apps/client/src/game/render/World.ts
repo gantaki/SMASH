@@ -28,6 +28,7 @@ import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
 import { isZoned } from "./zone.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
+import { BLOCK_WIDTH, INLAY, SEGMENT, TEETH, WALL_HEIGHT, WALL_HEIGHTS, jadeSurface } from "./vfx/jade.ts";
 import { stoneBox, stoneMaterial } from "./vfx/earth.ts";
 import { asset } from "../../asset.ts";
 
@@ -72,7 +73,6 @@ const WALL_FRESH = new THREE.Color(0xeef2e4);
 const WALL_WORN = new THREE.Color(0x6a6a58);
 /** The glow in a raised wall's cracks while it stands, the flare as it comes up, and how fast that flare dies (1/s). */
 const WALL_GLOW = { rest: 0.22, flare: 1.5, decay: 5 };
-const WALL_HEIGHT = 1.7;
 /** The spiked beam: riveted iron (iron-plate), lifted toward the grey it was drawn flat in, so it reads on a dark floor. */
 const SPIKES_FRESH = underDrawing(0x6a6d72, IRON_PLATE_MEAN);
 const CONCRETE_FRESH = new THREE.Color(0x8c8780);
@@ -405,12 +405,24 @@ export class World {
     } else if (o.kind === "wall") {
       // A slab of rough stone pushed up out of the floor: three blocks of uneven height. The roughness is in the
       // texture, not the geometry: plain boxes with UVs in metres (vfx/earth.ts).
-      const mat = stoneMaterial(WALL_FRESH, abilityById(o.source)?.color ?? 0x8fc46b, WALL_GLOW.rest + WALL_GLOW.flare);
-      const n = 3;
-      for (let i = 0; i < n; i++) {
-        const h = WALL_HEIGHT * (i === 1 ? 1 : 0.86);
-        const block = part(stoneBox((o.halfWidth * 2) / n + 0.02, h, o.halfDepth * 2 + (i === 1 ? 0.1 : 0)), mat, 0);
-        block.position.x = (i - (n - 1) / 2) * ((o.halfWidth * 2) / n);
+      const source = abilityById(o.source);
+      const mat = stoneMaterial(WALL_FRESH, source?.color ?? 0x8fc46b, WALL_GLOW.rest + WALL_GLOW.flare);
+      if (source?.kind === "ring" && source.spiked) {
+        const teeth = part(TEETH, jadeSurface(), 0);
+        teeth.scale.set(o.halfWidth / SEGMENT.halfWidth, 1, o.halfDepth / SEGMENT.depth);
+        teeth.userData.noInk = true;
+      }
+      const heights = WALL_HEIGHTS;
+      const width = (o.halfWidth * 2) / heights.length;
+      heights.forEach((h, i) => {
+        const block = part(stoneBox(width + 0.02, h, o.halfDepth * 2 + (i === 1 ? 0.1 : 0)), mat, 0);
+        block.position.x = (i - 1) * width;
+      });
+      if (source?.id === "cairn.raiseWall") {
+        const inlay = part(INLAY, jadeSurface(), 0);
+        inlay.scale.x = width / BLOCK_WIDTH;
+        inlay.userData.noInk = true;
+        inlay.castShadow = false;
       }
       g.rotation.y = -o.rot;
       view.mat = mat;

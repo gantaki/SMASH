@@ -6,7 +6,8 @@
 import * as THREE from "three";
 import { rand, type RGB } from "../gfx.ts";
 import type { Kit } from "./kit.ts";
-import { ROCK, crackLine, dust, dustRing, earthPalette, earthRing, fling, heave, mats, motes, plowMesh, shardMaterial, stoneBox, stoneMaterial, trackMesh, type FloorMesh, type FlingItem, type HeaveItem } from "./earth.ts";
+import { FANG, JADE_MAT, JADE_LIGHT, JADE_GLOW } from "./jade.ts";
+import { crackLine, dust, dustRing, earthPalette, earthRing, fling, heave, mats, motes, plowMesh, stoneBox, stoneMaterial, trackMesh, type FloorMesh, type FlingItem, type HeaveItem } from "./earth.ts";
 
 /** Longest path drawn (m): longer than any charge, the scrape and crack are revealed along it. */
 const PATH = 12;
@@ -15,7 +16,7 @@ const LINGER = { track: 0.9, crack: 1.2, plow: 0.18 };
 /** Landslide's ram: how many slabs, how far in front (m), their spread (radians apart). */
 const RAM = { n: 5, out: 0.85, spread: 0.42 };
 /** Landslide: a pair of shards heaves up every this many metres of the path. */
-const HEAVE_STEP = 0.75;
+const HEAVE_STEP = 0.5;
 const SLAB = stoneBox(0.62, 1.5, 0.24);
 
 interface Hold {
@@ -54,7 +55,7 @@ export class Ram {
     const kit = this.kit;
     let h = this.holds.get(id);
     if (!h) {
-      const pal = earthPalette(col, hex);
+      const pal = earthPalette(JADE_LIGHT, JADE_GLOW);
       const yaw = Math.atan2(dx, dz);
       const plow = plowMesh(pal, ex ? 1.25 : 1);
       const track = trackMesh(pal, PATH, ex ? 0.7 : 0.55);
@@ -88,7 +89,7 @@ export class Ram {
     if (h.crack) h.crack.material.uniforms.uK!.value = h.run / PATH;
     if (dt > 0) {
       for (let i = 0; i < (ex ? 2 : 1); i++) dust(kit, x - h.dx * 0.7 + rand(-0.6, 0.6), 0.3, z - h.dz * 0.7 + rand(-0.6, 0.6), new THREE.Vector3(rand(-1.2, 1.2) - h.dx * 1.5, rand(0.5, 1.1), rand(-1.2, 1.2) - h.dz * 1.5), 0.8, 0.5, ex ? 1.8 : 1.4, 0.32);
-      for (const s of [-1, 1]) kit.particles.emit(x - h.dz * s * 0.8, 0.25, z + h.dx * s * 0.8, { spd: 3, dx: -h.dz * s, dz: h.dx * s, cone: 0.4, up: 0.3, col: col[0], col2: col[1], life: 0.3, size: 0.18, drag: 3 });
+      for (const s of [-1, 1]) kit.particles.emit(x - h.dz * s * 0.8, 0.25, z + h.dx * s * 0.8, { spd: 3, dx: -h.dz * s, dz: h.dx * s, cone: 0.4, up: 0.3, col: JADE_LIGHT[0], col2: JADE_LIGHT[1], life: 0.3, size: 0.18, drag: 3 });
     }
     if (h.plates) {
       for (let i = 0; i < RAM.n; i++) {
@@ -105,11 +106,11 @@ export class Ram {
         h.heaved++;
         const d = h.heaved * HEAVE_STEP;
         for (const s of [-1, 1]) {
-          const side = rand(0.9, 1.25) * s;
-          items.push({ x: h.x0 + h.dx * d - h.dz * side, z: h.z0 + h.dz * d + h.dx * side, h: rand(0.45, 0.75), w: rand(0.22, 0.32), yaw: yaw + (s * Math.PI) / 2, tilt: rand(0.35, 0.6), t0: 0.03 });
+          const side = rand(0.76, 0.91) * s;
+          items.push({ x: h.x0 + h.dx * d - h.dz * side, z: h.z0 + h.dz * d + h.dx * side, h: rand(0.52, 0.8), w: rand(0.14, 0.21), yaw, tilt: rand(-0.88, -0.62), t0: 0.01 });
         }
       }
-      heave(kit, items, ROCK, shardMaterial(hex, 0.9), { rise: 0.07, hold: 0.25, sink: 0.4 });
+      heave(kit, items, FANG, JADE_MAT, { rise: 0.05, hold: 0.16, sink: 0.32 });
     }
   }
 

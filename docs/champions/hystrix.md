@@ -30,7 +30,7 @@ that is the only stun: 5 + 10 dmg and 0.3 s. Only his own quills count; his firs
 | Q | Bristle | Stance, his back to the cursor, turning at 100°/s. Direct hits into the 150° arc of his back: **−75%**, each answered with a Quill Spray. Ground strikes pass. No attacks; C drops it | Wind-up 0.3 s (move ×0.6), 1.5 s at move ×0.6, an answer at most every 0.3 s, cd 9.5 s |
 | Shift+Q | Barbed Bristle (EX) | The same stance, but a direct hit into his back loses **90%** (a shove and a status land whole); each answer is one Long Quill, which reaches a ranged attacker | 25 energy, an answer at most every 0.6 s; 14 dmg, the same nail (2.5 m) |
 | E | Quill Rain | Delayed falling AoE: quills rise off his back and come down on a circle: 14 dmg + **root 1 s** + a quill | Wind-up 0.35 s (move ×0.4), up to 10 m, r 2.5 m, delay 0.9 s, cd 8 s |
-| R | Hoglet | 40 HP. Runs to a point and curls up there as **spiked cover**: blocks movement and enemy projectiles; a slam into it deals 10 more (a spiked wall: 15) | Up to 9 m, 5 s, cd 13 s, 25 energy |
+| R | Hoglet | 40 HP. Runs to a point and curls up there as **spiked cover**: blocks movement and enemy projectiles; a slam into it deals 10 more | Up to 9 m, 5 s, cd 13 s, 25 energy |
 | X | Quillburst | Ring of 16 long quills, 22.5° apart: 28 dmg + knockback 4.5 m, one quill a target. The curled Hoglet fires a ring too | 100 energy, wind-up 1 s standing still, 36 m/s, 10 m |
 
 A slam is the shared rule (stun 0.7 s, 10 dmg; [`MECHANICS.md`](../MECHANICS.md) "Knockback and the slam"); the Long
@@ -79,8 +79,8 @@ Combos the kit is built around:
 ## Open
 
 - **The Hoglet**: the most a quarter of the bar buys in the roster (spiked cover, a launched ball, a second ring for
-  the ultimate). Its first lever is pulled: the spiked slam bonus is its own 10 (`cover.spikeDamage`; spiked walls keep
-  15) and the ball hits for 10 (was 14). If it is still too much, the next is the ball's knockback (3.5 → 3 m).
+  the ultimate). Its first lever is pulled: the spiked slam bonus is its own 10 (`cover.spikeDamage`; spiked walls also deal
+  10) and the ball hits for 10 (was 14). If it is still too much, the next is the ball's knockback (3.5 → 3 m).
 - Is the Barbed Bristle too much: his back nearly shut (−90%) for 1.5 s, and up to three Long Quills a stance against a
   ranged kit? The answer to it is a shove, a status, a ground strike or his front; the first lever is the reduction.
 - The Long Quill nails instead of shoving (ADR 0062: three RMBs were the same shove shot): 20 dmg, and a stun only with

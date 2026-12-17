@@ -1,10 +1,11 @@
 // Champion and companion models: the glTF model where characters.ts lists one, a placeholder of primitives otherwise.
 // Views read sim state and animate; they never write to it.
 
+import { BOULDER_SPIKES, jadeSurface } from "./vfx/jade.ts";
 import { attachField } from "./vfx/ferro/field.ts";
 import * as THREE from "three";
 import { getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
-import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
+import { powerReady, abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
@@ -13,6 +14,8 @@ import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type
 import { ImpactMotion, type Contact } from "./impactMotion.ts";
 import { mothMotion } from "./mothRig.ts";
 import { Animator, type StrikeTiming } from "./animator.ts";
+import { stoneSkin } from "./vfx/Stoneskin.ts";
+import { faultCharge, faultHeight } from "./vfx/FaultCharge.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { CounterAura } from "./counterAura.ts";
 import { CounterShell } from "./counterShell.ts";
@@ -1423,6 +1426,8 @@ export class ChampionView {
   private readonly moth?: ReturnType<typeof mothMotion>;
   /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
   private readonly weaponGlow: WeaponGlow | null;
+  private readonly jadeGuard: ReturnType<typeof stoneSkin> | null;
+  private readonly faultLight: ReturnType<typeof faultCharge>;
   /** The flames on the model's candles (render/candleFlames.ts), when it has any. */
   private readonly flames: CandleFlames | null;
   /** The shell drawn over the model while it stands in a counter (render/counterShell.ts), when its kit has one. */
@@ -1619,6 +1624,9 @@ export class ChampionView {
     const counters = Object.values(this.champion.abilities).some((a) => a.kind === "counter" || a.kind === "fakeOut" || a.ex?.kind === "counter" || a.ex?.kind === "fakeOut");
     const look = CounterShell.lookOf(this.champion.id, this.champion.color);
     this.counterShell = counters ? new CounterShell(this.body, look) : null;
+    this.jadeGuard = this.rig.anim && this.champion.id === "cairn" ? stoneSkin(this.rig.anim.root) : null;
+    this.faultLight = this.rig.anim && this.champion.abilities.secondary?.kind === "faultLine"
+      ? faultCharge(this.rig.anim.root, [...this.pcol], this.champion.color, reducedMotion) : null;
     this.counterAura = counters ? new CounterAura(this.root, look) : null;
   }
 
@@ -1744,7 +1752,7 @@ export class ChampionView {
     const entry = abilityClip(this.rig.anim?.setup, a.id);
     if (!this.animator || !entry) return;
     const fitted = Math.min(entry.max ?? CLIP_MAX, Math.max(entry.min ?? CLIP_MIN, duration));
-    this.animator.play(clip ?? entry.clip, this.moving, { duration: fitted, hold, timing });
+    this.animator.play(clip ?? entry.clip, this.moving && a.kind !== "faultLine" && a.id !== "cairn.maul", { duration: fitted, hold, timing });
   }
 
   /**
@@ -1885,9 +1893,8 @@ export class ChampionView {
     if (action && !sameAction(this.lastAction, mark) && !carriesOn) {
       const a = action.slot ? abilityOf(u, action.slot) : undefined;
       const plain = a && abilityClip(this.rig.anim?.setup, a.id);
-      // A strike pressed empowered (the charged Maul) swings its own clip, fitted to its own wind-up: the sim holds the
-      // buff through the wind-up, so it is still on here.
-      let entry = plain?.empowered && u.cast && hasStatus(u, "empowered") ? { ...plain, ...plain.empowered } : plain;
+      // A strike pressed empowered (the charged Maul) swings its own clip, fitted to its own wind-up: the weapon stays armed until release.
+      let entry = plain?.empowered && u.cast && powerReady(u) ? { ...plain, ...plain.empowered } : plain;
       if (entry?.lastRound && u.cast && u.ammo === 1) entry = { ...entry, clip: entry.lastRound };
       // A strike that alternates (one hook and then the other) swings its other clip every other press.
       if (entry === plain && plain?.alternate && u.cast) {
@@ -1996,6 +2003,17 @@ export class ChampionView {
     const { root, body, rig, particles } = this;
     // Alive again (next round, training respawn): put the model back together.
     if (this.ragdoll && !u.dead) this.endRagdoll();
+    const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
+    const gathering = casting?.kind === "dash" && casting.vfx?.code === "cairn_ram";
+    const elapsed = u.cast && !u.dead ? u.cast.total - u.cast.time : 0;
+    const power = casting?.kind === "smash" && powerReady(u);
+    const duration = gathering ? casting.charge?.time : power || casting?.kind === "faultLine" ? u.cast?.total : 0;
+    const windUp = duration ? Math.min(1, elapsed / duration) : 0;
+    this.faultLight?.(windUp, power, gathering);
+    const brace = this.jadeGuard && !u.dead && u.brace ? abilityOf(u, u.brace.slot) : undefined;
+    const guarding = brace?.kind === "brace";
+    const guardLeft = u.brace?.time ?? 0;
+    this.jadeGuard?.(guarding ? Math.max(0, Math.min(1, guardLeft * 9, (brace.duration - guardLeft) * 10)) : 0);
     if (this.ragdoll) {
       this.ragdoll.update(dt);
       if (this.voidMelt >= 0) {
@@ -2034,6 +2052,7 @@ export class ChampionView {
     // Coming down on a stake: the arc ends on its top, and the perch that follows starts there.
     if (u.leap && this.leapTop !== null) this.lift = k * this.leapTop;
     this.height = u.leap ? Math.sin(k * Math.PI) * 2 + (this.leapTop !== null ? this.lift : 0) : this.lift + CARRY_HEIGHT * this.carry;
+    if (casting?.kind === "faultLine") this.height += faultHeight((windUp - casting.takeoffShare) / (1 - casting.takeoffShare));
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
     this.ring.position.y = 0.03 - (u.leap ? 0 : this.height);
@@ -2060,7 +2079,6 @@ export class ChampionView {
       const spinning = channel && abilityClip(this.rig.anim?.setup, channel.id)?.spin;
       this.spin = spinning ? this.spin + dt * spinning : 0;
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
-      const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
       const turning = casting?.kind === "bristle" && u.cast ? 1 - u.cast.time / u.cast.total : 0;
       const about = hasStatus(u, "bristle") ? Math.PI : turning * Math.PI;
       this.about += (about - this.about) * Math.min(1, dt * ABOUT_TURN_RATE);
@@ -2079,7 +2097,7 @@ export class ChampionView {
       // Lead with the claw during the short side step. Keep the aim and targeting state unchanged.
       body.rotation.y = face + this.spin + this.about + this.curlSpin - scuttle * 1.26;
       const speed = Math.hypot(u.vx, u.vz);
-      const moving = speed > 0.6 && !u.leap && !charge && !jumping && !u.roll;
+      const moving = speed > 0.6 && !gathering && !u.leap && !charge && !jumping && !u.roll;
       this.moving = moving || (u.champion === "lune" && hasStatus(u, "hover"));
       if (this.animator) {
         // The way it goes, from the way the model faces: its legs turn to it (not while it spins on the spot).
@@ -2252,11 +2270,11 @@ export class ChampionView {
       lift: u.leap ? 0 : this.height,
       opacity: VEIL_OPACITY[this.veilLook],
       shellOk: (id) =>
-        !(id === "shield" && ((this.shieldDrawn && ownStatus(id)) || this.shellDrawn)) &&
+        !(id === "shield" && ((this.shieldDrawn && ownStatus(id)) || this.shellDrawn || (guarding && ownStatus(id) && statusOf(u, id)?.slot === u.brace?.slot))) &&
         !(id === "guard" && this.guardDrawn && ownStatus(id)) &&
         !(id === "invulnerable" && u.melt) &&
         !(id === "counter" && this.counterShell),
-      shellExtra: u.brace && !u.melt ? "invulnerable" : u.fakeOut && !this.counterShell ? "counter" : undefined,
+      shellExtra: u.brace && !u.melt && !guarding ? "invulnerable" : u.fakeOut && !this.counterShell ? "counter" : undefined,
       off: u.dead,
     });
 
@@ -2287,7 +2305,8 @@ export class ChampionView {
       const a = abilityOf(u, cast.slot);
       // (A wind-up charged by a held key runs on past its time: the glow stays full.)
       const bloom = a?.kind === "groundAoe" && a.allies?.bloom;
-      const k = bloom && cast.charge ? Math.min(1, cast.charge.held / bloom.time)
+      const charge = a?.kind === "dash" ? a.charge : bloom;
+      const k = charge && cast.charge ? Math.min(1, cast.charge.held / charge.time)
         : cast.total > 0 ? Math.min(1, 1 - cast.time / cast.total) : 1;
       this.charge.material.color.set(a?.color ?? this.champion.color);
       const stitch = a?.kind === "groundAoe" && a.embroidery && !this.reducedMotion
@@ -2313,7 +2332,7 @@ export class ChampionView {
         });
       }
     }
-    this.empower.visible = hasStatus(u, "empowered") && !u.dead;
+    this.empower.visible = powerReady(u) && !u.dead;
     if (this.empower.visible) this.empower.scale.setScalar(0.5 + Math.sin(time * 14) * 0.08);
     if (this.weaponGlow) this.glowWeapon(u, this.weaponGlow, dt);
     // Snuffed under the floor and in death; lit again as she rises. They fade with the veil (a see-through look).
@@ -2736,16 +2755,11 @@ export class CompanionView {
       body.scale.setScalar(ANCHOR_SCALE);
       body.rotation.order = "YXZ";
     } else if (kind === "boulder") {
-      // A rock that walks: plates on a round back, curled up when it rolls. Built about its middle, which it turns on.
       const ball = this.addBall(kind);
-      const y = -ball.position.y;
       const { M, add } = builder(ball, this.mats);
-      const rock = M(0x8d9482);
-      const moss = M(0x5f8a45);
-      add(G.sphere, rock, 0, 0.7 + y, 0, [0.72, 0.66, 0.78]);
-      add(G.sphere, moss, 0, 0.98 + y, -0.12, [0.5, 0.36, 0.5]);
-      add(G.box, rock, 0, 0.62 + y, 0.62, [0.34, 0.3, 0.3]);
-      for (const sx of [-1, 1]) add(G.box, M(0x5c6152), sx * 0.42, 0.22 + y, 0.2, [0.24, 0.4, 0.3]);
+      const shell = M(0x806d56);
+      add(new THREE.DodecahedronGeometry(0.71, 0), shell, 0, 0, 0);
+      add(BOULDER_SPIKES, jadeSurface(), 0, 0, 0).userData.noInk = true;
     } else if (kind === "kimchiJar") {
       // Korean clay onggi jar with a tied chili-coral cloth lid. Built about its middle, which it tumbles on.
       const ball = this.addBall(kind);

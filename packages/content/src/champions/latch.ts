@@ -1,5 +1,4 @@
 import { stake } from "../companions.ts";
-import type { StatusSpec } from "../statuses.ts";
 import type { Champion, LeapAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
@@ -8,7 +7,7 @@ const PALE = "#f0dcae";
 const BARK = "#6b4f2a";
 
 /** What any landing of his gives him: the next Fang is the heavy one. */
-const LANDED: readonly StatusSpec[] = [{ id: "empowered", duration: 3 }];
+const LANDED = true;
 
 /**
  * A wiry man in the mask and fur of a jumping spider, hooks on his forearms (his fangs). Everyone throws the enemy at a
@@ -59,7 +58,7 @@ export const latch: Champion = {
       kind: "projectile",
       id: "latch.dragline",
       name: "Dragline",
-      description: "A silk line ({10 m}) sticks to what it hits first. A tall wall: he is pulled up to [perch] on it for {1.5 s}. An enemy: {12 damage}; he lands beside it, [empowered] for {3 s}.",
+      description: "A silk line ({10 m}) sticks to what it hits first. A tall wall: he is pulled up to [perch] on it for {1.5 s}. An enemy: {12 damage}; he lands beside it, [empowered] until used.",
       icon: "dragline",
       cooldown: 5,
       castTime: 0.4,
@@ -114,7 +113,7 @@ export const latch: Champion = {
       kind: "counter",
       id: "latch.backflip",
       name: "Backflip",
-      description: "A [counter] stance for {0.8 s}. The next direct hit is blocked: he vaults over the attacker to land behind it, [empowered] for {3 s}. If it is past {13 m}, he hops toward his aim.",
+      description: "A [counter] stance for {0.8 s}. The next direct hit is blocked: he vaults over the attacker to land behind it, [empowered] until used. If it is past {13 m}, he hops toward his aim.",
       icon: "backflip",
       cooldown: 11,
       // Every counter: a tenth of a second to raise, rooted through it and the stance (rules.counter).
@@ -125,7 +124,6 @@ export const latch: Champion = {
       // The vault is the whole answer: the attacker is neither hurt nor stunned.
       punishRange: 0,
       punish: { damage: 0 },
-      empowerDuration: 3,
       vault: { behind: 2, reach: 13, fallback: 3, duration: 0.5 },
       color: PALE,
       vfx: { code: "latch_backflip" },

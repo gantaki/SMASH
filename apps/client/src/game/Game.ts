@@ -210,6 +210,7 @@ export class Game {
     const enemy = champions(this.state).find((u) => u.team !== this.viewerTeam)!;
     this.controls = new MatchInput(me.champion);
     this.hud = mode === "demo" ? null : new Hud(opts.hud, me, enemy, mode === "training", mode === "online", champions(this.state));
+    if (this.hud) this.hud.onPowerReady = () => opts.audio.play("power_ready");
     if (this.hud) this.hud.onEnergyFull = () => opts.audio.play("energy_full");
     // The demo behind the menu is silent: no sounds, no voices.
     this.view = new GameView(

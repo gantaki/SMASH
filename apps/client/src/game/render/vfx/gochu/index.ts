@@ -5,7 +5,7 @@
 // projectile, a falling pot, a zone) never are, and neither is the cloud where his veil began.
 
 import { abilityById, getChampion, type Ability, type CompanionCommand } from "@smash/content";
-import { abilityOf, hasStatus, statusOf, type ChampionUnit, type CompanionUnit, type MatchState, type SimEvent, type Unit } from "@smash/sim";
+import { powerReady, abilityOf, hasStatus, statusOf, type ChampionUnit, type CompanionUnit, type MatchState, type SimEvent, type Unit } from "@smash/sim";
 import { rgb, type RGB } from "../../gfx.ts";
 import type { Kit } from "../kit.ts";
 import type { ChampionFx, ChampionFxFactory, FxCtx } from "../kits.ts";
@@ -250,7 +250,7 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
           }
         }
         if (!hidden && hasStatus(u, "veil") && codeOf(veilOf(u)) === "gochu_steam") veil.wake(q.x, q.z, pepperVeil(u), p, dt);
-        if (!hidden && hasStatus(u, "empowered") && codeOf(veilOf(u)) === "gochu_steam") hotClaw(kit, q.x, q.z, u.face, p, dt);
+        if (!hidden && powerReady(u) && codeOf(veilOf(u)) === "gochu_steam") hotClaw(kit, q.x, q.z, u.face, p, dt);
       }
       if (hidden) continue;
       // What his kit leaves on a body: a burn licking up it, the blind's haze, a throw over him.

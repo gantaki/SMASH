@@ -1,3 +1,4 @@
+import { powerReady } from "./status.ts";
 // Gochu's Kimchi Jar (the `jar` command, ADR 0059): thrown to stand as cover, a place to hide in (in by Side Scuttle,
 // out by Space again into Broth Steam), broken into brine by anybody, and thrown over him by Pinch Toss.
 
@@ -181,8 +182,7 @@ describe("the Kimchi Jar", () => {
     expect(of(ev, "jarOut")).toMatchObject([{ how: "out" }]);
     expect(of(ev, "companionSpill")).toHaveLength(0);
     expect(hasStatus(s.a, "veil")).toBe(true);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
-    expect(statusTime(s.a, "empowered")).toBeGreaterThan(steam.empowerDuration - 0.1);
+    expect(powerReady(s.a)).toBe(true);
     // Q's own cooldown is left as it was.
     expect(s.a.cooldowns.q).toBeGreaterThan(4.9);
     expect(Math.hypot(s.a.x - 4, s.a.z - 8)).toBeLessThan(0.5);

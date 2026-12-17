@@ -98,10 +98,10 @@ export const standard: CompanionDef = {
   command: {
     kind: "post",
     maxRange: 9,
-    coverTime: 6,
+    coverTime: 5,
     thrown: true,
     // Put on again every half second, for a little longer than that: step out of the ring and it is soon over.
-    aura: { radius: 4, interval: 0.5, status: [{ id: "guard", amount: 0.2, duration: 0.75 }] },
+    aura: { radius: 4, interval: 0.5, status: [{ id: "guard", amount: 0.25, duration: 0.75 }] },
   },
   // Iron-shod oak driven into the floor: a body thrown into it is slammed.
   cover: { body: "hard" },
@@ -123,12 +123,12 @@ export const boulder: CompanionDef = {
     kind: "roll",
     windup: 0.2,
     minRange: 4,
-    maxRange: 12,
-    // R held for 0.8 s from the press: the full 12 m; a tap rolls 4 m.
+    maxRange: 11,
+    // R held for 0.8 s from the press: the full 11 m; a tap rolls 4 m.
     charge: { time: 0.8 },
     bounces: 2,
-    bounceExtra: 4,
-    onHit: { damage: 14, knockback: { distance: 4, duration: 0.2 } },
+    bounceExtra: 3,
+    onHit: { damage: 12, knockback: { distance: 4, duration: 0.2 } },
     cratePush: 9,
     // 5 s: time to knock it on more than once.
     coverTime: 5,
@@ -258,7 +258,7 @@ export const hoglet: CompanionDef = {
     coverTime: 5,
     launch: { distance: 8, speed: 24, onHit: { damage: 10, knockback: { distance: 3.5, duration: 0.25 }, barbs: 1 }, cratePush: 9 },
   },
-  // Spiked, but less than a spiked wall: a slam into it deals 10 on top, not rules.spikes.slamDamage.
+  // The companion has its own spike bonus, independent of wall tuning.
   cover: { body: "hard", spiked: true, spikeDamage: 10 },
   color: "#c9b48a",
   // Its light (the dust it runs in, the ring it lies on as cover, its echo) is drawn by Hystrix's module.

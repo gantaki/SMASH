@@ -6,7 +6,7 @@ import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -1346,7 +1346,6 @@ export class Fx {
     seen.clear();
     const leaping = new Set<number>();
     const channelling = new Set<number>();
-    const charging = new Set<number>();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead) continue;
       const champ = getChampion(u.champion);
@@ -1373,15 +1372,6 @@ export class Fx {
           if (ad > 0) for (const m of this.kits) m.cast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k, this.ctx, dt);
           // The ball in her hand is on her, hidden by the fog with her; the wind-up's telegraph is not (a danger).
           if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
-          // A charged blow's wind-up: runes round its wider circle, pebbles lifting, sparks drawn to the maul (on him,
-          // hidden by the fog with him; the circle's telegraph is not).
-          if (ad > 0 && a.kind === "smash" && a.empoweredOnHit && hasStatus(u, "empowered") && codeOn(a.vfx?.code, "smash") && !this.hidden.has(u.id)) {
-            const pal = this.paletteOf(state, u.id, a.color);
-            const dx = ax / ad;
-            const dz = az / ad;
-            this.maul.windUp(u.id, p.x, p.z, dx, dz, p.x + dx * a.distance, p.z + dz * a.distance, smashRadius(u, a), k, pal.col, pal.hex, dt);
-            charging.add(u.id);
-          }
         }
         if (v && a) {
           seen.add(u.id);
@@ -1454,8 +1444,10 @@ export class Fx {
             // Charged, the path grows with the key held, filled; otherwise it reaches for the cursor and fills with the wind-up.
             const t = reach(state, u, u.aim, a.maxRange);
             const share = castChargeShare(state, u);
-            const length = chargedReach(a, share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
-            this.setCastLane(v, length, a.charge ? { full: holdFull(share, a.charge.time) } : undefined);
+            // The full charge fires on the next tick. Show the full length on its last visible frame.
+            const full = !!a.charge && !u.cast.charge?.released && holdFull(share, a.charge.time);
+            const length = chargedReach(a, full ? 1 : share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
+            this.setCastLane(v, length, a.charge ? { full } : undefined);
             if (!a.charge) v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "projectile" && a.charge) {
             v.group.position.set(p.x, 0.04, p.z);
@@ -1571,30 +1563,35 @@ export class Fx {
       }
     }
     this.prune(this.casts, seen);
-    this.maul.retain(charging);
     this.prune(this.leaps, leaping);
     this.prune(this.channels, channelling);
 
-    // Bracing: the area that will be thrown back, filling up as the moment comes.
+    // The area can remain visible in fog, but the armour belongs to the visible champion.
+    const armoured = new Set<number>();
     seen.clear();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || !u.brace) continue;
       const a = abilityOf(u, u.brace.slot);
       if (a?.kind !== "brace") continue;
       seen.add(u.id);
-      let v = this.braces.get(u.id);
-      if (!v) this.braces.set(u.id, (v = this.voiced(this.makeArea(a.radius, u.team, a.color, true), u.team, u.id)));
       const p = pos(u);
-      v.group.position.set(p.x, 0.035, p.z);
-      v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.brace.time / a.duration)));
-      // The slabs and runes are on him, hidden by the fog with him; the area the burst will hit is not (a danger).
+      if (a.radius > 0) {
+        let v = this.braces.get(u.id);
+        if (!v) this.braces.set(u.id, (v = this.voiced(this.makeArea(a.radius, u.team, a.color, true), u.team, u.id)));
+        v.group.position.set(p.x, 0.035, p.z);
+        v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.brace.time / a.duration)));
+      }
+      // The slabs and seals are on him, hidden by the fog with him; the area the burst will hit is not (a danger).
       if (codeOn(a.vfx?.code, "brace") && !this.hidden.has(u.id)) {
         const pal = this.paletteOf(state, u.id, a.color);
-        this.stoneskin.hold(u.id, p.x, p.z, u.brace.time, a.duration, pal.col, pal.hex, dt);
+        armoured.add(u.id);
+        const shield = statusOf(u, "shield");
+        const shielded = shield?.source === u.id && shield.slot === u.brace.slot && shield.amount > 0;
+        this.stoneskin.hold(u.id, p.x, p.z, u.brace.time, a.duration, pal.col, pal.hex, dt, shielded, u.face);
       }
     }
     this.prune(this.braces, seen);
-    this.stoneskin.retain(seen);
+    this.stoneskin.retain(armoured);
 
     // Melted: the area the rise will touch, filling up as it comes (a puddle is seen, and so is what it is about to do).
     seen.clear();
@@ -1714,22 +1711,22 @@ export class Fx {
     }
     this.ram.retain(seen);
 
-    // Walls raised and furrows cut by an ability that draws them in code (Krom's): the cracks at a wall's foot, the furrow.
-    this.faultLine.update(dt);
     seen.clear();
-    const furrows = new Set<number>();
     for (const o of state.obstacles) {
-      if (!o.alive || (o.kind !== "wall" && o.kind !== "furrow")) continue;
-      const a = abilityById(o.source);
-      if (o.kind === "wall" && codeOn(a?.vfx?.code, "wall")) seen.add(o.id);
-      else if (o.kind === "furrow" && a && codeOn(a.vfx?.code, "fault")) {
-        furrows.add(o.id);
-        const pal = this.paletteOf(state, o.owner, a.color);
-        this.faultLine.hold(o, pal.col, pal.hex, dt);
-      }
+      if (o.alive && o.kind === "wall" && codeOn(abilityById(o.source)?.vfx?.code, "wall")) seen.add(o.id);
     }
     this.raiseWall.retain(seen, dt);
-    this.faultLine.retain(furrows);
+
+    seen.clear();
+    for (const o of state.obstacles) {
+      if (o.kind !== "furrow" || (!o.alive && !o.opens)) continue;
+      const a = abilityById(o.source);
+      if (!a || !codeOn(a.vfx?.code, "fault")) continue;
+      const pal = this.paletteOf(state, o.owner, a.color);
+      this.faultLine.hold(o, pal.col, pal.hex, dt);
+      seen.add(o.id);
+    }
+    this.faultLine.retain(seen);
 
     // A companion's roll drawn in code (the Boulder's): the scrape it presses, dust and motes.
     seen.clear();
@@ -2106,7 +2103,7 @@ export class Fx {
     this.prune(this.grounds, none);
     this.prune(this.threads, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.maul, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
+    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.traps, none);
     this.prune(this.casts, none);

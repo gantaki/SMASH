@@ -206,7 +206,7 @@ describe("mechanics lab", () => {
     const ev = s.run(0.4);
     expect(of(ev, "slam")).toHaveLength(1);
     const hit = of(ev, "damage").find((e) => e.target === s.b.id)!;
-    expect(hit.amount).toBe(rules.slam.damage + rules.spikes.slamDamage);
+    expect(hit.amount).toBe(20);
   });
 
   it("a powder barrel shot down to half catches, burns down, then blows up and throws everyone near", () => {

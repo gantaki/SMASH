@@ -27,7 +27,7 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
   cairn: {
     difficulty: 2,
     weakness: tKey("A missed charge leaves him far from his target."),
-    pair: ["secondary", "mobility", tKey("Raise a wall behind the enemy and ram them into it.")],
+    pair: ["e", "mobility", tKey("Raise a wall behind the enemy and ram them into it.")],
     companion: ["primary", tKey("Once the Boulder stops, hit it to send it rolling again.")],
   },
   lune: {

@@ -17,7 +17,7 @@ import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { contactAt, coverContact, shoveImpacts } from "./solids.ts";
-import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, airborneCast, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -215,6 +215,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Inside another unit (swallowed, a rider on its host): out of the fight for everything that does not reach in.
   if (target !== "orb" && target.inside >= 0 && !opts.inside) return false;
 
+  // Ground hits, including control without damage, pass under a perch or a jump during wind-up.
+  if (opts.ground && target !== "orb" && (hasStatus(target, "perch") || airborneCast(target))) return false;
   // A raised shield (BlockAbility) stops a direct hit from in front whole, before anything else is asked: no damage,
   // nothing it carries (a status, a shove, a pull), a touch that deals nothing included. A blow is punished.
   if (source && target !== "orb" && target.kind === "champion" && source.team !== target.team && !target.dead && inBlockArc(target, opts)) {
@@ -230,8 +232,6 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   }
   if (damage <= 0) {
     if (target === "orb") return state.orb.alive;
-    // (Nor does a ground strike that deals nothing reach a perch: a circle that only puts a status on, a Paper Frog.)
-    if (opts.ground && hasStatus(target, "perch")) return false;
     if (target.dead || isInvulnerable(target)) return false;
     if (metric && credit && target.kind === "champion") recordContact(state, credit, target, metric, 0, opts.release);
     return true;
@@ -251,8 +251,6 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   }
 
   if (target.dead) return false;
-  // Up on a perch, what strikes the ground does not reach (status `perch`).
-  if (opts.ground && hasStatus(target, "perch")) return false;
 
   // Fog of war: a hit gives away both ends of it for a moment. A countered or braced hit still shows the attacker.
   const until = state.roundTime + rules.vision.revealTime;
@@ -306,7 +304,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   if (source && source.team !== target.team && inBristleArc(target, opts)) target.retaliate.pending = true;
 
   // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
-  if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target, true);
+  if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target);
 
   // A rider on it (the `ride` command) takes the damage in its host's place: the blow has landed (what it carries
   // still reaches the host), the health it takes is the rider's.
@@ -334,7 +332,14 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     absorbed += took;
     shield.amount -= took;
     damage -= took;
-    if (shield.amount <= 0) removeStatus(ctx, target, "shield", "broken");
+    if (shield.amount <= 0) {
+      const giver = shield.slot && shieldOwner === target.id ? abilityOf(target, shield.slot) : undefined;
+      removeStatus(ctx, target, "shield", "broken");
+      if (giver?.kind === "brace" && giver.empowerOnBreak) {
+        target.weapon.power = "primary";
+        target.weapon.charge = 0;
+      }
+    }
   }
   // Split only actual damage after barriers. A sacrifice never enters hurt again, even with reciprocal bonds.
   const beforeCover = damage;
@@ -375,14 +380,10 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   return true;
 }
 
-/**
- * A veiled champion is seen again (VeilAbility). `loseAmbush`: the empowered strike the veil was saving goes too
- * (it is kept only when the champion opens with that very strike).
- */
-export function breakVeil(ctx: Ctx, u: ChampionUnit, loseAmbush: boolean): void {
+/** Revealing a champion leaves the weapon charged. */
+export function breakVeil(ctx: Ctx, u: ChampionUnit): void {
   if (!hasStatus(u, "veil")) return;
   removeStatus(ctx, u, "veil", "broken");
-  if (loseAmbush) removeStatus(ctx, u, "empowered", "broken");
   ctx.events.push({ t: "unveil", unit: u.id });
 }
 
@@ -408,8 +409,6 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
     t.sewing.knot = { slot, target: source.id, limit, left: a.knot.duration };
     return;
   }
-  // (A counter with nothing to empower, Wax Seal, has an empowerDuration of 0.)
-  if (a.empowerDuration > 0) applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
   if (!source.dead && Math.hypot(source.x - t.x, source.z - t.z) < a.punishRange) {
     applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
   }

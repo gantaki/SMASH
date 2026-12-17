@@ -4,7 +4,7 @@
 // by a slide looking for what stops it. What each thing is made of is content's to say (Body: OBSTACLES, ARENA_WALL,
 // CompanionDef.cover, EffigyAbility.cover); nothing here, or anywhere in the sim, names an obstacle kind to ask it.
 
-import { ARENA_WALL, OBSTACLES, arena, getChampion, rules, type Body, type SolidTraits } from "@smash/content";
+import { abilityById, ARENA_WALL, OBSTACLES, arena, getChampion, rules, type Body, type SolidTraits } from "@smash/content";
 import { spikedWall, wallPenetration } from "./floor.ts";
 import { obstaclePenetration, type Penetration } from "./geometry.ts";
 import { championById, effigyAbilityOf, isEffigy, liesAsCover, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
@@ -90,7 +90,9 @@ export function contactAt(state: MatchState, x: number, z: number, radius: numbe
     if (q.skipMovable && traits.movable) continue;
     const pen = obstaclePenetration(o, x, z, radius);
     if (!pen) continue;
-    const c: Contact = { ...pen, solid: { what: "obstacle", obstacle: o }, body: traits.body, spiked: !!traits.spiked, spikeDamage: traits.spikeDamage };
+    const source = o.source ? abilityById(o.source) : undefined;
+    const spiked = !!traits.spiked || (source?.kind === "ring" && !!source.spiked);
+    const c: Contact = { ...pen, solid: { what: "obstacle", obstacle: o }, body: traits.body, spiked, spikeDamage: traits.spikeDamage };
     if (better(c, best, pick)) best = c;
   }
   for (const u of state.units) {

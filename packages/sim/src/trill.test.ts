@@ -1146,7 +1146,7 @@ describe("Trill's bot", () => {
     const seen = new Set<string>();
     const wanted = ["companionStand", "companionPulse", aria.id, tacet.id, ritardando.id];
     for (const foe of ["pyra", "cairn"]) {
-      for (const seed of [1, 2, 3, 4]) {
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
         const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: "trill", controller: "bot" }, { champion: foe, controller: "bot" }] });
         // (Until everything has been seen: whole bot matches are slow on a loaded machine.)
         for (let t = 0; t < 70 / TICK_DT && state.phase !== "matchEnd" && seen.size < wanted.length; t++) {

@@ -1854,7 +1854,7 @@ export class GameView {
         case "faultLine": {
           // The ground splits along the line: dust and stone chips all the way, and a jolt.
           const a = abilityById(e.abilityId);
-          if (codeOn(a?.vfx?.code, "fault")) fx.faultLine.play(e.x0, e.z0, e.x1, e.z1, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, a?.color ?? 0x8fc46b));
+          if (codeOn(a?.vfx?.code, "fault")) fx.faultLine.play(e.x0, e.z0, e.x1, e.z1, this.palette(unit(e.unit), state));
           else {
             const len = Math.hypot(e.x1 - e.x0, e.z1 - e.z0);
             const steps = Math.max(1, Math.round(len / 0.8));
@@ -2231,7 +2231,7 @@ export class GameView {
             const caster = unit(e.unit);
             const root = e.empowered && a?.kind === "smash" ? a.empoweredOnHit?.status?.find((s) => s.id === "root") : undefined;
             const rooted = root && caster ? state.units.filter((o) => o.team !== caster.team && onField(o) && hasStatus(o, "root") && Math.hypot(o.x - e.x, o.z - e.z) <= e.radius + o.radius) : [];
-            fx.maul.play(e.unit, e.x, e.z, e.radius, this.palette(caster, state), this.hexOf(caster, state, a?.color ?? 0x8fc46b), e.empowered, rooted, root?.duration ?? 0);
+            fx.maul.play(e.x, e.z, e.radius, this.palette(caster, state), this.hexOf(caster, state, a?.color ?? 0x8fc46b), e.empowered, rooted, root?.duration ?? 0, state);
           }
           else {
             fx.disc(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.26, 0.5);

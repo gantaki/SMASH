@@ -2,13 +2,13 @@
 // (status `perch`), what counts as a wall to leap off (LeapAbility.offWall), a leap's second press (LeapAbility.recast),
 // the vault out of a struck counter (CounterAbility.vault), and the landing all of them end in.
 
-import { ABILITY_SLOTS, OBSTACLES, arena, getChampion, rules, type Ability, type AbilitySlot, type StatusSpec, type TetherSpec } from "@smash/content";
+import { ABILITY_SLOTS, OBSTACLES, arena, getChampion, rules, type Ability, type AbilitySlot, type TetherSpec } from "@smash/content";
 import { cancelCast, movableOffPerch, pull, type Target } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallDistance, arenaShape } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid, tall } from "./geometry.ts";
 import { abilityOf, champions, companionOf, onField, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PerchOn, type Projectile, type Unit } from "./state.ts";
-import { applyStatus, applyStatuses, blocked, hasStatus, removeStatus } from "./status.ts";
+import { applyStatus, blocked, hasStatus, removeStatus } from "./status.ts";
 
 type LeapAbility = Extract<Ability, { kind: "leap" }>;
 type CounterAbility = Extract<Ability, { kind: "counter" }>;
@@ -75,11 +75,11 @@ function stands(state: MatchState, on: PerchOn): boolean {
 }
 
 /**
- * The champion comes down: the statuses its landing gives it (`landed` on a leap, a line; the strike a
+ * The champion comes down: the charge its landing gives it (`landed` on a leap, a line; the strike a
  * vault empowers), and the event presentation draws a landing from.
  */
-export function touchDown(ctx: Ctx, u: ChampionUnit, statuses: readonly StatusSpec[] | undefined, abilityId: string): void {
-  applyStatuses(ctx, u, statuses, { source: u });
+export function touchDown(ctx: Ctx, u: ChampionUnit, arm: boolean | undefined, abilityId: string): void {
+  if (arm) u.weapon.power = "primary";
   ctx.events.push({ t: "touchDown", unit: u.id, x: u.x, z: u.z, abilityId });
 }
 

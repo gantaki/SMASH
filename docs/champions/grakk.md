@@ -22,7 +22,7 @@ his until they were split off into Borza ([borza](borza.md)).
 | Space | Leap | An arc jump with its landing marker shown; *Immaterial* in the air but for take-off and landing. Aimed at his Standard, it reaches further and lands beside it. The landing hits around him | Up to 8 m in 0.55 s; to his Standard within 11 m when the cursor is within 2 m of it, beside it. Landing r 2.4 m: 12 dmg, nothing held. cd 8 s |
 | Q | Shield Wall | Raises his shield toward the cursor and walks behind it. Every hit from in front (±60°) stops on it whole: no damage, no status, no shove or pull; a shot ends on it, even one that passes through bodies. A blow struck on it (not a shot) stuns its dealer. Ground strikes pass under it; he can't attack or cast while it is up | Raised in 0.1 s (move ×0.4), held 1.2 s, move ×0.4, turns 180°/s. Blow on it: stun 0.5 s. cd 9 s |
 | E | Shield Bash | A shield blow straight ahead; his free shove | Wind-up 0.25 s (move ×0.6), 3 m, ±35°, 12 dmg + knockback 3 m (0.25 s); on an enemy under a `slow` also `stun` 0.5 s (`StatusSpec.ifOn`), cd 8 s |
-| R | Standard | His legion's standard, thrown and planted: hard cover (a wall to slam into) with a ring of guard round it for his side | 25 energy, up to 9 m, stands 6 s, 60 HP. Within 4 m: `guard` 20% for him and his allies. cd 12 s |
+| R | Standard | His legion's standard, thrown and planted: hard cover (a wall to slam into) with a ring of guard round it for his side | 25 energy, up to 9 m, stands 5 s, 60 HP. Within 4 m: `guard` 25% for him and his allies. cd 12 s |
 | X | Whirlwind | A spin he walks with; *Unstoppable* | 100 energy, 2.4 s, move ×1.15, 7 dmg every 0.3 s within 3.2 m (9 ticks including both endpoints, 63 total) |
 
 ## How it plays
@@ -38,7 +38,7 @@ his until they were split off into Borza ([borza](borza.md)).
   a plain shove; into a wall, or into his Standard, it still ends in the slam
   ([MECHANICS.md "Knockback and the slam"](../MECHANICS.md#knockback-and-the-slam)).
 - **The Standard is where he fights.** Planted up to 9 m away, it is a wall of his own choosing (a Bash into it
-  slams), a 20% guard for his side within 4 m, a faster axe for his Cleave within its ring, and a place to leap to from
+  slams), a 25% guard for his side within 4 m, a faster axe for his Cleave within its ring, and a place to leap to from
   11 m. Thrown ahead it is a line to hold; thrown behind, a way back.
 - **Shield Wall is a frontal block, not a counter** (Battlerite's Bulwark and Shield of Faith, not a parry): it lasts
   its 1.2 s whatever hits it, he walks behind it, and it answers only a blow struck on it, with a short stun. It is
@@ -68,7 +68,7 @@ Shield Wall still borrows the Counter icon.
 
 - Shield Wall's numbers (1.2 s, ±60°, a 0.5 s stun) are first guesses, not playtested; whether a 0.5 s stun is enough
   of a threat to make melee walk round, or whether a cheap damage reflect fits him better, is open.
-- The Standard's numbers (9 m, 6 s, 20% guard in 4 m, 60 HP) are first guesses. Whether the guard ring is enough of a
+- The Standard's numbers (9 m, 5 s, 25% guard in 4 m, 60 HP) are first guesses. Whether the guard ring is enough of a
   reason to fight where it stands, or it needs a second property, is the question to playtest.
 - The Leap to the Standard is a way out as much as a way in; whether 11 m is too sure an escape is open.
 - His voice lines still speak to a dog ("Good dog", "Hold them, boy"): they want rewriting for the Standard.

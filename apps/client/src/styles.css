@@ -1166,12 +1166,6 @@ body:has(.training.wide) .hud.spar .team.foe {
   font-size: 10px;
   background: #21150e;
 }
-/* The basic attack's next blow is the empowered one (Hud.ts): a ring in the status's own gold. */
-.slot.primed {
-  box-shadow:
-    0 0 0 2px #ffe066,
-    0 0 12px #ffe066;
-}
 .slot.casting {
   box-shadow:
     0 0 0 2px #fff,
@@ -1278,6 +1272,44 @@ body:has(.training.wide) .hud.spar .team.foe {
   .slot.primed {
     animation: none;
   }
+}
+/* POWER uses the primary's palette. Keep the cooldown veil and key readable above the glow. */
+.power-field {
+  display: none;
+  position: absolute;
+  inset: -3px;
+  z-index: var(--z-light);
+  pointer-events: none;
+  border-radius: 15px;
+  border: 2px solid color-mix(in srgb, var(--c), white 48%);
+  box-shadow: inset 0 0 14px var(--c), 0 0 5px var(--c), 0 0 18px var(--c);
+}
+.powered .power-field {
+  display: block;
+  animation: power-pulse 1.35s ease-in-out infinite alternate;
+}
+.power-field i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 3px;
+  height: 5px;
+  background: white;
+  box-shadow: 0 0 3px 1px var(--c), 0 0 7px var(--c);
+  animation: power-ember 1.2s ease-out var(--delay) infinite;
+}
+@keyframes power-pulse {
+  from { opacity: 0.76; }
+  to { opacity: 1; filter: brightness(1.2); }
+}
+@keyframes power-ember {
+  0% { opacity: 0; transform: translateY(5px) rotate(35deg) scale(0.4); }
+  24% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), -27px) rotate(95deg) scale(0.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .powered .power-field { animation: none; }
+  .power-field i { display: none; }
 }
 .slot.ex-short img,
 .slot.ex-short svg {

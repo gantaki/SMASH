@@ -233,6 +233,8 @@ export interface Mouth {
 }
 
 export interface CastState {
+  /** A Frenzy swing stays heavy through its release, even if Frenzy ends. */
+  heavy?: boolean;
   slot: AbilitySlot;
   /** Seconds left. */
   time: number;
@@ -342,9 +344,9 @@ export interface ChampionUnit extends UnitBase {
   /**
    * The basic attack's own rhythm beside its cooldown: `chain`, the swings in a row of a combo (ConeAbility.combo) and
    * `idle`, the seconds since the last; `charge`, the seconds toward the next charge of a strike that charges by
-   * itself (SmashAbility.charges).
+   * itself (SmashAbility.charges). `power` stores the source slot until release, including a veil with an EX ambush.
    */
-  weapon: { chain: number; idle: number; charge: number };
+  weapon: { chain: number; idle: number; charge: number; power: AbilitySlot | null };
   zoneTick: number;
   riftTick: number;
   /**
@@ -1269,7 +1271,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     heave: null,
     ammo: magazineOf(u.champion)?.rounds ?? 0,
     ammoIdle: 0,
-    weapon: { chain: 0, idle: 0, charge: 0 },
+    weapon: { chain: 0, idle: 0, charge: 0, power: null },
     zoneTick: 0,
     riftTick: 0,
     fakeOut: null,
@@ -1595,12 +1597,19 @@ export function allyNearCursor(state: MatchState, caster: ChampionUnit, aim: Vec
 export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
 
+/** A stationary jump during a cast. Interrupting the cast immediately returns the caster to the floor. */
+export function airborneCast(u: Unit): boolean {
+  if (u.kind !== "champion" || !u.cast || u.cast.total <= 0 || u.cast.time <= 0) return false;
+  const a = abilityOf(u, u.cast.slot);
+  return a?.kind === "faultLine" && u.cast.time <= u.cast.total * (1 - a.takeoffShare);
+}
+
 /**
  * Off the ground: in the arc of a leap, floating, or up on a perch; or inside another unit (UnitBase.inside), which
  * stands on nothing. Rifts and sliding crates pass under such a unit, and it takes no shard.
  */
 export const offGround = (u: Unit): boolean =>
-  u.inside >= 0 || (u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0 || (u.status.perch?.time ?? 0) > 0));
+  u.inside >= 0 || (u.kind === "champion" && (!!u.leap || airborneCast(u) || (u.status.hover?.time ?? 0) > 0 || (u.status.perch?.time ?? 0) > 0));
 
 /** Units that ground hazards and rifts ignore right now: leaping/floating champions or flying companions. */
 export function isAirborne(state: MatchState, u: Unit): boolean {
@@ -1658,8 +1667,11 @@ export const chargeShareOf = (hold: ChargeHold, time: number): number => (time >
  */
 export function holdCharge(hold: ChargeHold, keyDown: boolean, time: number, dt: number): boolean {
   if (!hold.released) {
-    if (keyDown) hold.held = Math.min(time, hold.held + dt);
-    else hold.released = true;
+    if (keyDown) {
+      // Avoid an extra tick when a whole number of steps adds up just below the duration.
+      hold.held += dt;
+      if (hold.held >= time - 1e-9) hold.held = time;
+    } else hold.released = true;
   }
   return !hold.released && hold.held < time;
 }

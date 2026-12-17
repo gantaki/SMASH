@@ -426,6 +426,7 @@ describe("Moonpollen: a cloud whoever touches gets it from", () => {
     place(s.ally!, -5, 4.5);
     place(s.b, 6, -10);
     hurt(ctxOf(s.state), s.ally!, 35, s.b);
+    hurt(ctxOf(s.state), s.a, 35, s.b);
     s.press(0, "secondary", -5, 4.5);
     const first = s.run(settle + TICK_DT);
     // Out of it at once (well past its edge), and back in while it still hangs: nothing more.
@@ -433,7 +434,8 @@ describe("Moonpollen: a cloud whoever touches gets it from", () => {
     const out = s.run(pollen.cloud!.duration / 2);
     place(s.ally!, -5, 4.5);
     const back = s.run(pollen.cloud!.duration);
-    expect(whole).toBe(20);
+    expect(whole).toBe(18);
+    expect(healOf([...first, ...out, ...back], s.a)).toBe(whole);
     expect(healOf([...first, ...out, ...back], s.ally!)).toBe(whole);
     expect(of(back, "cloudTouch")).toHaveLength(0);
   });

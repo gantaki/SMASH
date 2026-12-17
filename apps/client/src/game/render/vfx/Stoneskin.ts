@@ -1,25 +1,26 @@
 // Krom's Stoneskin (a brace): while he braces, seven slabs of his stone stand up round him and lean in, their cracks
-// filling with his light (brighter as the second runs), and a ring of runes at his feet fades in. The burst
+// filling with his light (brighter as the second runs). The burst
 // (the brace's `nova`): the slabs fly outward, two rings go out, the ground at his feet cracks, dust is thrown out.
 
 import * as THREE from "three";
 import { TAU, rand, type RGB } from "../gfx.ts";
 import type { Kit } from "./kit.ts";
-import { dustRing, earthPalette, earthRing, fling, mats, runeRing, split, stoneBox, stoneMaterial, type FloorMesh, type FlingItem } from "./earth.ts";
+import { dustRing, earthPalette, earthRing, fling, split, stoneBox, stoneMaterial, type FlingItem } from "./earth.ts";
 
 const SLABS = 7;
+// The gem sits just outside the slab face and follows the slab's rise and tilt.
+const SEAL = new THREE.OctahedronGeometry(0.19).scale(0.8, 1.65, 0.63).translate(0, 1.03, 0.14);
+const GEM = new THREE.MeshBasicMaterial({ color: 0x8bffb1 });
 /** The slabs stand this far out from his middle (m) and come up over this many seconds. */
 const SLAB_R = 1.15;
 const SLAB_RISE = 0.15;
 const SLAB = stoneBox(0.62, 1.5, 0.24);
-/** The runes' radius (m), how many, and the seconds they take to fade in. */
-const RUNES = { r: 1.35, n: 9, fade: 0.2 };
 /** The glow in the slabs' cracks: at rest, how much it gains as the second runs. */
 const GLOW = { base: 0.2, gain: 0.45 };
 
 interface Hold {
   slabs: THREE.InstancedMesh;
-  runes: FloorMesh;
+  seals: THREE.InstancedMesh;
   ang: number[];
   mat: THREE.MeshToonMaterial;
   t: number;
@@ -41,16 +42,18 @@ export class Stoneskin {
   }
 
   /** Unit `id` braces at (x, z) with `left` of `duration` seconds to go. Call every frame of the brace. */
-  hold(id: number, x: number, z: number, left: number, duration: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, dt: number): void {
+  hold(id: number, x: number, z: number, left: number, duration: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, dt: number, shielded: boolean, face: number): void {
     let h = this.holds.get(id);
     if (!h) {
       const mat = this.slabMat(hex);
       const slabs = new THREE.InstancedMesh(SLAB, mat, SLABS);
       slabs.frustumCulled = false;
-      const runes = runeRing(earthPalette(col, hex), RUNES.r, RUNES.n);
-      this.kit.group.add(slabs, runes);
-      const ang = Array.from({ length: SLABS }, (_, i) => (i / SLABS) * TAU + rand(-0.15, 0.15));
-      this.holds.set(id, (h = { slabs, runes, ang, mat, t: 0 }));
+      const seals = new THREE.InstancedMesh(SEAL, GEM, SLABS);
+      seals.frustumCulled = false;
+      this.kit.group.add(slabs, seals);
+      // Leave the planted hammer visible between the front two slabs.
+      const ang = Array.from({ length: SLABS }, (_, i) => Math.PI / 2 - face + (i + 1) * TAU / (SLABS + 1));
+      this.holds.set(id, (h = { slabs, seals, ang, mat, t: 0 }));
     }
     h.t += dt;
     const k = Math.min(1, h.t / SLAB_RISE);
@@ -59,18 +62,16 @@ export class Stoneskin {
       const r = SLAB_R - 0.12 * k;
       O.position.set(x + Math.cos(a) * r, -1.5 * (1 - up), z + Math.sin(a) * r);
       O.rotation.set(-0.3 * k, Math.atan2(Math.cos(a), Math.sin(a)), 0, "YXZ");
-      O.scale.set(1, 0.95 + 0.1 * (i % 2), 1);
+      O.scale.set(1, 0.56 + 0.08 * (i % 2), 1);
       O.updateMatrix();
       h.slabs.setMatrixAt(i, O.matrix);
+      h.seals.setMatrixAt(i, O.matrix);
     });
     h.slabs.instanceMatrix.needsUpdate = true;
+    h.seals.visible = shielded;
+    h.seals.instanceMatrix.needsUpdate = true;
     const done = duration > 0 ? 1 - left / duration : 1;
     h.mat.emissiveIntensity = GLOW.base + GLOW.gain * done;
-    h.runes.position.set(x, 0.05, z);
-    const u = h.runes.material.uniforms;
-    u.uOn!.value = Math.min(1, h.t / RUNES.fade);
-    u.uA!.value = 0.75;
-    u.uRot!.value = 0.3;
     if (dt > 0 && Math.random() < 0.35) {
       const a = rand(0, TAU);
       this.kit.particles.emit(x + Math.cos(a) * 0.85, rand(0.3, 1.2), z + Math.sin(a) * 0.85, { spd: 0, vy: 1.1, col: col[0], col2: col[1], life: 0.6, size: 0.16 });
@@ -103,12 +104,69 @@ export class Stoneskin {
   private drop(id: number, h: Hold): void {
     h.slabs.removeFromParent();
     h.slabs.dispose();
-    h.runes.removeFromParent();
-    for (const m of mats(h.runes)) m.dispose();
+    h.seals.removeFromParent();
+    h.seals.dispose();
     this.holds.delete(id);
   }
 
   clear(): void {
     for (const [id, h] of this.holds) this.drop(id, h);
   }
+}
+
+// Work in bind space so the jade seams stay attached as the guard comes up.
+// Patch each view's toon material before the existing arena/visibility pass.
+export function stoneSkin(model: THREE.Object3D) {
+  const strength = { value: 0 };
+  const materials = new Set<THREE.MeshToonMaterial>();
+  model.traverse(obj => {
+    const mesh = obj as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (mat instanceof THREE.MeshToonMaterial) materials.add(mat);
+    }
+  });
+  for (const mat of materials) {
+    const compile = mat.onBeforeCompile;
+    const key = mat.customProgramCacheKey.bind(mat);
+    mat.customProgramCacheKey = () => key() + "-jade-guard";
+    mat.onBeforeCompile = (shader, renderer) => {
+      shader.uniforms.uJadeGuard = strength;
+      shader.vertexShader = "varying vec3 vStone;\n" + shader.vertexShader.replace("#include <begin_vertex>", `
+        #include <begin_vertex>
+        vStone = position / 16383.0;
+      `);
+      shader.fragmentShader = /* glsl */ `
+        uniform float uJadeGuard;
+        varying vec3 vStone;
+        float jadeVein(vec2 p) {
+          vec2 cell = floor(p), f = fract(p);
+          float first = 8.0, second = 8.0;
+          for(int i = -1; i <= 1; ++i) for(int j = -1; j <= 1; ++j) {
+            vec2 o = vec2(float(i),float(j));
+            vec2 h = fract(sin(vec2(dot(cell+o,vec2(43.7,18.9)),dot(cell+o,vec2(23.2,91.7))))*4375.5);
+            vec2 v = o + 0.14 + h*0.72 - f;
+            float d = dot(v,v);
+            second = min(second,max(first,d));
+            first = min(first,d);
+          }
+          return second-first;
+        }
+      ` + shader.fragmentShader.replace("#include <opaque_fragment>", /* glsl */ `
+        if (uJadeGuard > 0.0) {
+          vec2 p = (vStone.xy + vStone.z * vec2(0.64,-0.42)) * 7.5;
+          float d = jadeVein(p);
+          float core = 1.0 - smoothstep(0.008,0.047,d);
+          float halo = exp(-d*8.0);
+          float rim = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),2.0);
+          vec3 stone = outgoingLight * vec3(0.32,0.66,0.51) + vec3(0.01,0.04,0.026);
+          stone += vec3(0.06,0.54,0.24)*(halo+0.85*rim) + vec3(0.48,1.0,0.56)*core;
+          outgoingLight = mix(outgoingLight,stone,uJadeGuard);
+        }
+        #include <opaque_fragment>
+      `);
+      compile.call(mat, shader, renderer);
+    };
+  }
+  return (amount: number) => { strength.value = amount; };
 }

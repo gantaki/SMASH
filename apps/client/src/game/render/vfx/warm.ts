@@ -12,13 +12,12 @@
 // effect (or a new variant: another step count, blend, map) is warmed by adding its call below.
 
 import * as THREE from "three";
-import type { Obstacle } from "@smash/sim";
 import type { Particles } from "../Particles.ts";
 import { G, basic, type RGB } from "../gfx.ts";
 import { BlinkTrail } from "./BlinkTrail.ts";
 import { Boulder } from "./Boulder.ts";
 import { Colosseum } from "./Colosseum.ts";
-import { FaultLine } from "./FaultLine.ts";
+import { BANKS, FaultLine } from "./FaultLine.ts";
 import { FireShots } from "./FireShots.ts";
 import { Firewall } from "./Firewall.ts";
 import { EnergyPillar } from "./EnergyPillar.ts";
@@ -33,6 +32,7 @@ import { compileInSlices, type SliceOptions } from "../programs.ts";
 import { Kit, flatMat, tex } from "./kit.ts";
 import { flameNova, flareAt, ringWave, scorch, smokeTexture } from "./light.ts";
 import { Maelstrom } from "./Maelstrom.ts";
+import { BOULDER_SPIKES, INLAY, TEETH, jadeSurface } from "./jade.ts";
 import { Maul } from "./Maul.ts";
 import { Meteor } from "./Meteor.ts";
 import { projectileCore } from "./projectileCore.ts";
@@ -119,13 +119,16 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
     r.land(2, 0, 0, 3.4, COL, HEX);
     r.simmer(3, 0, 0, 3.4, DT, COL);
   });
-  // Krom's.
+  // Krom's body and hammer shaders are part of the loaded rig (warmHidden).
+  // POWER, Fault Line and both Ram casts share a single program via uniforms.
+  // These meshes only appear when World or a companion builds the obstacle.
+  quiet(() => {
+    for (const geometry of [TEETH, INLAY, BOULDER_SPIKES]) extra.push(new THREE.Mesh(geometry, jadeSurface()));
+  });
   quiet(() => {
     const m = new Maul(kit);
-    m.play(1, 0, 0, 1.6, COL, HEX);
-    // A charged wind-up held (its runes and pebbles), and a charged blow of another unit with a rooted foe.
-    m.windUp(2, 0, 0, 0, 1, 0, 2, 2.2, 0.8, COL, HEX, DT);
-    m.play(3, 0, 2, 2.2, COL, HEX, true, [{ x: 0, z: 2 }], 0.6);
+    m.play(0, 0, 1.6, COL, HEX);
+    m.play(0, 2, 2.2, COL, HEX, true, [{ x: 0, z: 2 }], 0.6);
   });
   quiet(() => {
     const w = new RaiseWall(kit);
@@ -143,15 +146,15 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
   });
   quiet(() => {
     const s = new Stoneskin(kit);
-    s.hold(1, 0, 0, 0.5, 1, COL, HEX, DT);
-    // A burst of another unit: one of the held brace's would dispose its runes, and the warm-up keeps everything.
+    s.hold(1, 0, 0, 0.5, 1, COL, HEX, DT, true, 0);
+    // A burst of another unit: one of the held brace's would dispose its slabs, and the warm-up keeps everything.
     s.burst(2, 0, 0, 3, COL, HEX);
   });
   quiet(() => {
     const f = new FaultLine(kit);
-    f.play(0, 0, 8, 0, COL, HEX);
-    f.hold({ id: 1, x: 4, z: 0, rot: 0, halfWidth: 4, halfDepth: 0.4 } as Obstacle, COL, HEX, DT);
-    f.retain(new Set());
+    f.play(0, 0, 8, 0, COL);
+    f.hold({ id: 1, x: 5.5, z: 0, rot: 0, halfWidth: 5.5, temp: 3 }, COL, HEX, DT);
+    for (const bank of BANKS) if (bank.length !== 11) extra.push(new THREE.Mesh(bank.geometry, jadeSurface()));
   });
   quiet(() => {
     const b = new Boulder(kit);

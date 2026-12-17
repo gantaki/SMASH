@@ -10,7 +10,7 @@ import { botInput } from "./bot.ts";
 import { damageObstacle, hurt, knock } from "./combat.ts";
 import { blocker } from "./geometry.ts";
 import { spawnZone } from "./projectiles.ts";
-import { applyStatus, removeStatus, statFactor, statusOf, statusTime } from "./status.ts";
+import { powerReady, applyStatus, statFactor, statusOf, statusTime } from "./status.ts";
 import { secondPressOf } from "./secondPress.ts";
 
 interface Scene {
@@ -101,7 +101,6 @@ const recast = pounce.recast;
 const offWall = pounce.offWall;
 const vaultSpec = backflip.vault;
 const frenzySpec = frenzy.status.find((st) => st.id === "frenzy")!;
-const empowered = pounce.landed!.find((st) => st.id === "empowered")!;
 const stun = offWall.status.find((st) => st.id === "stun")!;
 
 // The classic arena: a concrete wall stands at x = 8 for z in [-3, 3], its face toward the middle at x = 7.65. The
@@ -148,10 +147,12 @@ describe("Fang: weak, heavy after a landing", () => {
     expect(damageTo(land, s.b)).toBe(pounce.landing.onHit.damage);
     // In open ground it is no leap off a wall: nobody is stunned.
     expect(hasStatus(s.b, "stun")).toBe(false);
-    expect(statusTime(s.a, "empowered")).toBeGreaterThan(empowered.duration - 0.2);
+    s.run(4);
+    expect(s.a.status.empowered).toBeUndefined();
+    expect(powerReady(s.a)).toBe(true);
     s.press(0, "primary", s.b.x, s.b.z);
     expect(damageTo(s.run(fang.castTime! + fang.cooldown + 0.1), s.b)).toBe(fang.empoweredOnHit!.damage);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     s.press(0, "primary", s.b.x, s.b.z);
     expect(damageTo(s.run(0.4), s.b)).toBe(fang.onHit.damage);
   });
@@ -175,7 +176,7 @@ describe("Dragline: a line that reels him in", () => {
     expect(s.a.z).toBeCloseTo(2, 1);
     expect(s.a.perch?.x).toBeCloseTo(AT_WALL, 1);
     // Being reeled in is not yet a landing: the perch is where it ends.
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     expect(s.a.cooldowns.secondary).toBeGreaterThan(dragline.cooldown - 1);
   });
 
@@ -288,7 +289,7 @@ describe("Dragline: a line that reels him in", () => {
     expect(hasStatus(s.a, "perch")).toBe(false);
     expect(of(ev, "touchDown")).toHaveLength(1);
     expect(fired(ev, fang.id)).toBe(0);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
     expect(s.a.x).toBeCloseTo(AT_WALL, 1);
   });
 
@@ -322,7 +323,7 @@ describe("Dragline: a line that reels him in", () => {
     const ev = s.run(tether.perch + 0.1);
     expect(s.a.perch).toBeNull();
     expect(of(ev, "touchDown")).toHaveLength(1);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
   });
 
   it("from a perch he sees and is seen over every wall within reach, not past it; his side sees what he sees; down, the walls cut it again", () => {
@@ -386,7 +387,7 @@ describe("Dragline: a line that reels him in", () => {
     expect(of(ev, "tether").map((e) => e.perch)).toEqual([false]);
     expect(s.a.perch).toBeNull();
     expect(of(ev, "touchDown")).toHaveLength(1);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
     // Beside them: no further than two bodies and a little, no nearer than the line stops him.
     const gap = Math.hypot(s.a.x - s.b.x, s.a.z - s.b.z);
     expect(gap).toBeLessThan(s.a.radius + s.b.radius + 0.1);
@@ -426,7 +427,7 @@ describe("Dragline: a line that reels him in", () => {
     expect(of(ev, "touchDown")).toEqual([]);
     expect(s.a.perch).toBeNull();
     expect(s.a.x).toBeCloseTo(0, 1);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
   });
 
   it("an enemy companion lying as cover is low: no perch on it, no leap off it; the line pulls him to it as to any enemy", () => {
@@ -456,7 +457,7 @@ describe("Dragline: a line that reels him in", () => {
     const ev = s.run(TICK_DT * 2);
     expect(s.a.perch).toBeNull();
     expect(hasStatus(s.a, "perch")).toBe(false);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     // Down beside the wall, where he hung.
     expect(s.a.x).toBeCloseTo(AT_WALL, 0);
     expect(of(ev, "touchDown")).toHaveLength(1);
@@ -500,25 +501,25 @@ describe("Pounce: a leap with a second press", () => {
     place(s.a, -6, 4.5);
     s.press(0, "mobility", 10, 4.5);
     s.run(pounce.duration + 0.2);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
     // The first landing's strike spent (or let go): the second leap does not arm another.
-    removeStatus(ctxOf(s.state), s.a, "empowered", "consumed");
+    s.a.weapon.power = null;
     s.press(0, "mobility", 20, 4.5);
     const ev = s.run(pounce.duration + 0.2);
     expect(of(ev, "touchDown")).toHaveLength(1);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     // Nor Wallrunner's, which lands with a blow.
     const t = scene();
     place(t.a, -6, 4.5);
     t.a.energy = rules.energy.exCost;
     t.press(0, "mobility", 20, 4.5, true);
     t.run(wallrunner.duration + 0.2);
-    expect(hasStatus(t.a, "empowered")).toBe(true);
-    removeStatus(ctxOf(t.state), t.a, "empowered", "consumed");
+    expect(powerReady(t.a)).toBe(true);
+    t.a.weapon.power = null;
     t.press(0, "mobility", 20, 4.5);
     const second = t.run(wallrunner.duration + 0.2);
     expect(of(second, "leapLand")).toHaveLength(1);
-    expect(hasStatus(t.a, "empowered")).toBe(false);
+    expect(powerReady(t.a)).toBe(false);
   });
 
   it("the window of the second press is read as a second press of Space, counting down from its start", () => {
@@ -609,7 +610,7 @@ describe("Pounce: a leap with a second press", () => {
     s.run(pounce.duration);
     expect(s.a.x).toBeCloseTo(from - reach, 1);
     expect(hasStatus(s.b, "stun")).toBe(true);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
   });
 
   it("Wallrunner (EX): both leaps are off a wall wherever he is, and the second lands with a blow as well", () => {
@@ -653,7 +654,7 @@ describe("Backflip: a counter that vaults", () => {
     expect(hasStatus(s.b, "stun")).toBe(false);
     expect(s.a.x).toBeCloseTo(-1.5 + vaultSpec.behind, 1);
     expect(s.a.z).toBeCloseTo(4.5, 1);
-    expect(statusOf(s.a, "empowered")?.time ?? 0).toBeGreaterThan(backflip.empowerDuration - 0.5);
+    expect(powerReady(s.a)).toBe(true);
   });
 
   it("is empowered when it lands, not when the hit is blocked", () => {
@@ -663,9 +664,9 @@ describe("Backflip: a counter that vaults", () => {
     s.press(0, "q", -1.5, 4.5);
     s.press(1, "primary", -4, 4.5);
     s.until("vault");
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     s.until("touchDown");
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
   });
 
   it("an attacker out of the vault's reach: a short vault toward his aim", () => {
@@ -680,7 +681,7 @@ describe("Backflip: a counter that vaults", () => {
     expect(of(ev, "counter")).toHaveLength(1);
     expect(s.a.x).toBeCloseTo(-6, 1);
     expect(s.a.z).toBeCloseTo(4.5 - vaultSpec.fallback, 1);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
   });
 
   it("a ground strike is not turned: it lands, and the stance stays up", () => {
@@ -783,7 +784,7 @@ describe("Grapple Stake: a wall he throws", () => {
     const ev = s.run(0.1);
     expect(s.a.perch).toBeNull();
     expect(of(ev, "touchDown")).toHaveLength(1);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
   });
 
   it("a Pounce from beside it, aimed away, is off a wall", () => {
@@ -806,7 +807,7 @@ describe("Grapple Stake: a wall he throws", () => {
     expect(hasStatus(s.a, "perch")).toBe(true);
     expect(of(ev, "leapLand")).toEqual([]);
     expect(damageTo(ev, s.b)).toBe(0);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     // On its top, over the spot beside it on the side he came from, where he comes down.
     expect(s.a.x).toBeCloseTo(w.x, 5);
     expect(s.a.z).toBeCloseTo(w.z, 5);
@@ -815,7 +816,7 @@ describe("Grapple Stake: a wall he throws", () => {
     expect(s.a.perch).toBeNull();
     expect(s.a.x).toBeLessThan(STAKE_X);
     expect(of(down, "touchDown")).toHaveLength(1);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
   });
 
   it("the second press finds it too, and an aim further off is a plain leap", () => {
@@ -892,7 +893,7 @@ describe("Frenzy: every bite heavy, nothing else", () => {
     s.run(frenzySpec.duration);
     expect(hasStatus(s.a, "frenzy")).toBe(false);
     // What it kept on ends with it.
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     s.press(0, "primary", s.b.x, s.b.z);
     expect(damageTo(s.run(0.8), s.b)).toBe(fang.onHit.damage);
     s.press(0, "e", s.b.x, s.b.z);

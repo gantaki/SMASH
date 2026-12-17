@@ -1,5 +1,5 @@
 // Building blocks for earth effects drawn as light (docs/VFX_GUIDE.md §0), the counterpart of light.ts for Krom's kit:
-// the ground splitting in cracks of his light (from a point or along a line), rings with a dark partner, carved runes,
+// the ground splitting in cracks of his light (from a point or along a line), rings with a dark partner,
 // a furrow, a charge's bow wave and scrape, his stone as a texture (strata, cracks, moss) on plain boxes, and stone
 // pieces that heave out of the ground or fly, each set one InstancedMesh.
 // Earth and stone are objects lit by the scene; his magic is light that lives in their seams (additive). Every floor
@@ -14,6 +14,13 @@ import { NOISE, color, rockGeometry, type Kit } from "./kit.ts";
 import { smokeTexture } from "./light.ts";
 
 /** The earth palette as uniforms: a near-white tinted with the champion, its light particle colour, its signature, its dark particle colour, and the dark tone of the dark passes. */
+export function jadePalette(col: [RGB, RGB], hex: THREE.ColorRepresentation): Record<string, THREE.IUniform> {
+  const pal = earthPalette(col, hex);
+  pal.uMid!.value.lerp(new THREE.Color("#69ef87"), 0.8);
+  pal.uDark!.value.set("#101516");
+  return pal;
+}
+
 export function earthPalette(col: [RGB, RGB], hex: THREE.ColorRepresentation): Record<string, THREE.IUniform> {
   const light = color(col[0]);
   const deep = color(col[1]);
@@ -93,10 +100,13 @@ const setU = (m: FloorMesh, name: string, v: number): void => {
 
 /**
  * Radial cracks of light out to uK (a share of uR), with a bright front, cooling to dark (uCool); the dark pass keeps
- * them as dark lines once the light has gone. Seven cracks, each with one branch; their angle wanders piecewise with
+ * them as dark lines once the light has gone. Seven cracks, or a finer ten-spoke network for Maul; their angle wanders piecewise with
  * the distance, so they run straight and kink sharply, like stone breaking. uWid scales their width.
  */
 const SPLIT_FRAG = /* glsl */ `
+#ifndef SPOKES
+#define SPOKES 7
+#endif
 uniform float uR, uS, uK, uCool, uA, uSeed, uTime, uWid;
 varying vec3 vL;
 ${HEAD}
@@ -110,20 +120,44 @@ void main() {
   float a = atan(p.y, p.x);
   float mpp = max(fwidth(l), 1e-4);
   float crack = 0.0, edge = 0.0;
-  for (int i = 0; i < 7; i++) {
+  for (int i = 0; i < SPOKES; i++) {
     float fi = float(i);
-    float th = (fi + 0.3 + 0.4 * hsh(fi, 91.0)) * 6.2831853 / 7.0, len = uR * (0.72 + 0.28 * hsh(fi, 17.0));
+    float th = (fi + 0.3 + 0.4 * hsh(fi, 91.0)) * 6.2831853 / float(SPOKES), len = uR * (0.72 + 0.28 * hsh(fi, 17.0));
     float dm = abs(wrapA(a - th - jag(fi, l) * 0.5)) * l, in1 = step(l, len);
+    #ifdef JADE
+    // Ease the origin into the impact and round the thicker ends of the fissures.
+    in1 = 1.0 - smoothstep(len - 0.07, len + 0.035, l);
+    float join = uR * (0.29 + 0.4 * hsh(fi, 50.0));
+    float delta = wrapA(a - th);
+    float link = abs(l * cos(delta) - join - jag(fi + 79.0, delta * uR) * 0.32);
+    float span = 1.0 - smoothstep(0.18, 0.4, abs(delta));
+    crack = max(crack, (1.0 - smoothstep(0.0, 0.008 + mpp, link)) * span * 0.68);
+    edge = max(edge, (1.0 - smoothstep(0.01, 0.04 + mpp, link)) * span);
+    #endif
     float w = uWid * mix(0.033, 0.007, clamp(l / len, 0.0, 1.0));
-    crack = max(crack, (1.0 - smoothstep(w - mpp, w + mpp, dm)) * in1);
-    edge = max(edge, (1.0 - smoothstep(w, w * 3.0 + mpp, dm)) * in1);
+    #ifdef JADE
+    w += 0.007 * smoothstep(0.57, 0.96, l / len);
+    float feather = mpp + 0.012;
+    #else
+    float feather = mpp;
+    #endif
+    crack = max(crack, (1.0 - smoothstep(w - feather, w + feather, dm)) * in1);
+    edge = max(edge, (1.0 - smoothstep(w, w * 3.0 + feather * 1.8, dm)) * in1);
     float b = uR * (0.28 + 0.25 * hsh(fi, 33.0)), sg = hsh(fi, 47.0) > 0.5 ? 1.0 : -1.0, bl = uR * (0.18 + 0.2 * hsh(fi, 59.0));
     float db = abs(wrapA(a - th - jag(fi, b) * 0.5 - sg * 0.85 * (l - b) / max(l, 0.01) - jag(fi + 20.0, l) * 0.3)) * l;
     float on = step(b, l) * step(l, b + bl), wb = uWid * 0.013 * (1.0 - clamp((l - b) / bl, 0.0, 1.0));
-    crack = max(crack, (1.0 - smoothstep(wb - mpp, wb + mpp, db)) * on * 0.8);
+    #ifdef JADE
+    on = smoothstep(b - 0.045, b + 0.045, l) * (1.0 - smoothstep(b + bl - 0.05, b + bl + 0.025, l));
+    wb += 0.006;
+    #endif
+    crack = max(crack, (1.0 - smoothstep(wb - feather, wb + feather, db)) * on * 0.8);
     edge = max(edge, (1.0 - smoothstep(wb, wb * 3.0 + mpp, db)) * on * 0.8);
   }
+  #ifdef JADE
+  float mask = smoothstep(0.0, 0.14, r);
+  #else
   float mask = smoothstep(0.03, 0.18, r);
+  #endif
   crack *= mask; edge *= mask;
   float rev = 1.0 - smoothstep(uK - 0.07, uK + 0.02, r);
   float gap = (r - uK) * uR * 2.6;
@@ -132,8 +166,13 @@ void main() {
   if (uUnder > 0.0) {
     gl_FragColor = vec4(uDark, clamp((edge * rev + heart * 0.3) * uA, 0.0, 1.0) * uUnder);
   } else {
+    #ifdef JADE
+    float v = (crack * rev * (1.0 - 0.55 * uCool) * 0.94 + edge * rev * 0.21 + crack * front * 0.32 + 0.22 * exp(-r*r*80.0) * rev) * uA;
+    gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
+    #else
     float v = (crack * rev * (1.0 - 0.85 * uCool) * 0.7 + crack * front * 0.45 + heart * 0.2 * (1.0 - uCool)) * uA;
     gl_FragColor = vec4(palCol(v), smoothstep(0.02, 0.22, v) * (0.76 + 0.24 * front));
+    #endif
   }
   #include <colorspace_fragment>
 }`;
@@ -156,12 +195,15 @@ export function setSplit(m: FloorMesh, open: number, cool: number, a: number, ti
 }
 
 /** A one-shot split: opens in `open` s, cools over `cool` s; the dark cracks fade in the last 30 % of `dur`. */
-export function split(kit: Kit, x: number, z: number, r: number, pal: Record<string, THREE.IUniform>, o: { dur?: number; open?: number; cool?: number; a?: number; darkPass?: number } = {}): void {
+export function split(kit: Kit, x: number, z: number, r: number, pal: Record<string, THREE.IUniform>, o: { dur?: number; open?: number; cool?: number; a?: number; darkPass?: number; jade?: boolean } = {}): void {
   const dur = o.dur ?? 0.9;
   const open = o.open ?? 0.08;
   const cool = o.cool ?? 0.45;
   const a = o.a ?? 1;
-  const m = splitMesh(pal, r, o.darkPass ?? 0.6);
+  const m = splitMesh(pal, r, o.darkPass ?? 0.6, o.jade ? 0.65 : 1);
+  if (o.jade) {
+    for (const layer of mats(m)) (layer as THREE.ShaderMaterial).defines = { JADE: 1, SPOKES: 10 };
+  }
   m.position.set(x, 0.045, z);
   m.rotation.y = rand(0, TAU);
   kit.fade(m, mats(m), dur, (k) => {
@@ -184,18 +226,19 @@ float hsh(float a, float b) { return hash(vec3(a * 1.17 + 0.31, b * 0.73 + 1.91,
 float jagl(float i, float z, float s) { float k = floor(z / s), f = fract(z / s); return mix(hsh(i, k), hsh(i, k + 1.0), f) - 0.5; }
 void main() {
   float z = vL.z * uL, x = vL.x * uHalf, s = vL.z;
-  float mpp = max(fwidth(z), 1e-4);
+  float mpp = max(fwidth(z), 1e-4) + 0.018;
   float d0 = abs(x - jagl(0.0, z, 0.7) * 0.5), d1 = abs(x - jagl(1.0, z, 0.45) * 0.9);
   float on1 = step(0.5, hsh(2.0, floor(z / 1.3)));
   float w0 = 0.036 * uW * (0.7 + 0.3 * hsh(3.0, floor(z / 0.7))), w1 = 0.015 * uW;
-  float tip = smoothstep(0.0, 0.03, s) * smoothstep(1.0, 0.95, s);
+  w0 *= 1.0 + 0.2 * smoothstep(0.76, 0.95, s);
+  float tip = smoothstep(0.0, 0.07, s) * (1.0 - smoothstep(0.95, 1.0, s));
   float crack = max(1.0 - smoothstep(w0 - mpp, w0 + mpp, d0), (1.0 - smoothstep(w1 - mpp, w1 + mpp, d1)) * on1 * 0.7) * tip;
   float edge = max(1.0 - smoothstep(w0, w0 * 3.0 + mpp, d0), (1.0 - smoothstep(w1, w1 * 3.0 + mpp, d1)) * on1 * 0.7) * tip;
   float rev = smoothstep(uK + 0.01, uK - 0.03, s);
   float front = exp(-pow((s - uK) * uL * 1.2, 2.0)) * (1.0 - uCool) * exp(-x * x * 40.0) * smoothstep(1.0, 0.9, s);
   if (uUnder > 0.0) gl_FragColor = vec4(uDark, clamp(edge * rev * 0.85 * uA + front * 0.3 * uA, 0.0, 1.0) * uUnder);
   else {
-    float v = (crack * rev * (1.0 - 0.8 * uCool) * 0.75 + front * 0.25) * uA;
+    float v = ((crack * 0.84 + edge * 0.16) * rev * (1.0 - 0.8 * uCool) + front * 0.25 * tip) * uA;
     gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
   }
   #include <colorspace_fragment>
@@ -211,7 +254,7 @@ export function crackLine(pal: Record<string, THREE.IUniform>, len: number, wid 
   return under(m, darkPass);
 }
 
-// ---------- rings, runes, a furrow, a charge ----------
+// ---------- rings, a furrow, a charge ----------
 
 /** A ring growing on the floor, with a dark partner so it stays coloured on the pale floor (on a unit square). */
 const RING_FRAG = /* glsl */ `
@@ -244,48 +287,6 @@ export function earthRing(kit: Kit, x: number, z: number, r0: number, r1: number
 }
 
 /**
- * A ring of carved runes at uR0 m (the mesh is scaled to uR0 + 0.45): three strokes a cell, turned by uRot; the dark
- * pass engraves them. uOn (0 to 1) fades the whole ring in and out at once: it is never drawn round rune by rune.
- */
-const RUNES_FRAG = /* glsl */ `
-uniform float uA, uN, uOn, uRot, uR0, uS, uSeed, uTime;
-varying vec3 vL;
-${HEAD}
-float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
-void main() {
-  vec2 p = vL.xz * uS;
-  float r = length(p);
-  float q = fract((atan(p.y, p.x) + uRot) / 6.2831853) * uN;
-  float cell = floor(q);
-  float cw = 6.2831853 * uR0 / uN;
-  vec2 c = vec2((fract(q) - 0.5) * cw, r - uR0);
-  float d = 1e3;
-  for (int k = 0; k < 3; k++) {
-    float fk = float(k) + 1.13, cc = cell + 0.37;
-    vec2 A = (vec2(hash(vec3(cc, fk, uSeed + 2.1)), hash(vec3(cc, fk + 7.0, uSeed + 2.1))) - 0.5) * vec2(cw * 0.5, 0.34);
-    vec2 B = (vec2(hash(vec3(cc, fk + 3.0, uSeed + 2.1)), hash(vec3(cc, fk + 11.0, uSeed + 2.1))) - 0.5) * vec2(cw * 0.5, 0.34);
-    d = min(d, seg(c, A, B));
-  }
-  float glyph = 1.0 - smoothstep(0.022, 0.05, d);
-  float rims = exp(-pow((r - uR0 - 0.3) * 36.0, 2.0)) + exp(-pow((r - uR0 + 0.3) * 36.0, 2.0));
-  float lit = uOn;
-  float v = (glyph * 0.7 + rims * 0.22) * lit * uA;
-  if (uUnder > 0.0) gl_FragColor = vec4(uDark, clamp(v * 1.3, 0.0, 1.0) * uUnder);
-  else gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
-  #include <colorspace_fragment>
-}`;
-
-/** A ring of `n` runes at radius `r0` (m): set uOn, uRot, uA. */
-export function runeRing(pal: Record<string, THREE.IUniform>, r0: number, n: number, darkPass = 0.75): FloorMesh {
-  const s = r0 + 0.45;
-  const m = new THREE.Mesh(SQUARE, floorMat(RUNES_FRAG, { ...pal, uA: { value: 1 }, uN: { value: n }, uOn: { value: 1 }, uRot: { value: 0 }, uR0: { value: r0 }, uS: { value: s } }));
-  m.scale.setScalar(s);
-  m.renderOrder = 2;
-  m.position.y = 0.05;
-  return under(m, darkPass);
-}
-
-/**
  * A furrow along the strip (+z, uL m), uW m half wide: a dark trench (the dark pass) whose ragged edges hold, with a
  * thin line of his light flowing slowly along its floor and a faint light on its lips; opens to uK (a share), fades with uA.
  */
@@ -297,18 +298,18 @@ void main() {
   float s = vL.z, zm = vL.z * uL;
   float x = vL.x * uHalf / uW;
   float ax = abs(x);
-  float tip = smoothstep(0.0, 0.07, s) * smoothstep(1.0, 0.93, s);
-  float w = (1.0 + (noise(vec3(zm * 1.6, uSeed, 0.0)) - 0.5) * 0.45) * mix(0.25, 1.0, tip) * uA;
-  float rev = smoothstep(uK + 0.02, uK - 0.03, s);
+  float tip = smoothstep(0.0, 0.075, s) * (1.0 - smoothstep(0.94, 1.0, s));
+  float w = (1.0 + (noise(vec3(zm * 1.6, uSeed, 0.0)) - 0.5) * 0.45) * mix(0.35, 1.0, tip) * uA;
+  float rev = (1.0 - smoothstep(uK - 0.03, uK + 0.02, s)) * tip;
   float inside = smoothstep(w + 0.06, w - 0.14, ax) * rev;
   if (uUnder > 0.0) {
     float depth = inside * (0.55 + 0.45 * smoothstep(w, 0.0, ax));
     gl_FragColor = vec4(uDark * 0.6, clamp(depth * 1.15, 0.0, 1.0) * uUnder);
   } else {
     float flow = 0.55 + 0.45 * fbm(vec3(zm * 0.9 - uTime * 0.3, uSeed, uTime * 0.12));
-    float bed = exp(-x * x * 60.0) * inside * flow;
-    float lips = exp(-pow((ax - w) * 7.0, 2.0)) * rev * (0.6 + 0.4 * noise(vec3(zm * 1.3, uSeed + 5.0, 0.0)));
-    float v = (bed * 0.22 + lips * 0.16) * uA;
+    float bed = exp(-x * x * 2.8) * inside * flow;
+    float lips = exp(-pow(abs(ax - w) * 7.0, 2.0)) * rev * (0.6 + 0.4 * noise(vec3(zm * 1.3, uSeed + 5.0, 0.0)));
+    float v = (bed * 0.54 + lips * 0.26) * uA;
     gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
   }
   #include <colorspace_fragment>
@@ -559,6 +560,7 @@ export function heave(kit: Kit, items: HeaveItem[], geo: THREE.BufferGeometry, m
 }
 
 export interface FlingItem {
+  collide?: (p: THREE.Vector3, v: THREE.Vector3, radius: number) => void;
   p: THREE.Vector3;
   v: THREE.Vector3;
   /** Size: a number for a chip (scaled the same every way), a vector for a slab. */
@@ -588,7 +590,11 @@ export function fling(kit: Kit, items: FlingItem[], geo: THREE.BufferGeometry, m
       const kk = now / it.life;
       if (dt > 0 && kk < 1) {
         it.v.y -= 20 * dt;
-        it.p.addScaledVector(it.v, dt);
+        const steps = it.collide ? Math.max(1, Math.ceil(dt * 90)) : 1;
+        for (let step = 0; step < steps; step++) {
+          it.p.addScaledVector(it.v, dt / steps);
+          it.collide?.(it.p, it.v, s.floor);
+        }
         if (it.p.y < s.floor && it.v.y < 0) {
           it.p.y = s.floor;
           it.v.set(it.v.x * 0.45, -it.v.y * 0.25, it.v.z * 0.45);

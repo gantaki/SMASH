@@ -30,12 +30,12 @@ import {
   type SimEvent,
 } from "./index.ts";
 import { wallBehind } from "./bot.ts";
-import { applyOnHit, knock, pull } from "./combat.ts";
+import { applyOnHit, hurt, knock, pull } from "./combat.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { stopSuddenDeath } from "./hazards.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import type { Ctx } from "./context.ts";
-import { applyStatus, statusSpeedFactor } from "./status.ts";
+import { powerReady, applyStatus, statusSpeedFactor } from "./status.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
 import { drift, gravityWell, grakkCounter, lend, novaRepulse } from "./testKinds.ts";
@@ -1745,14 +1745,13 @@ describe("Krom", () => {
   it("charges the maul by itself: the charged blow lands its own hit on a wider circle, and the clock starts again", () => {
     const s = scene("cairn", "pyra");
     const charges = maul.charges!;
-    const strong = maul.empoweredOnHit!;
     place(s.a, -4.5, 12);
     // Beyond the plain circle, inside the wider one.
-    place(s.b, -4.5, 12 - maul.distance - maul.radius - s.b.radius * rules.areaBodyFactor - 0.2);
+    place(s.b, -4.5, 12 - maul.distance - maul.empoweredRadius!);
     s.run(charges.every - 0.2);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     s.run(0.3);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
     // Charged, the clock stands: it waits for the blow.
     s.run(3);
     expect(s.a.weapon.charge).toBe(0);
@@ -1760,9 +1759,9 @@ describe("Krom", () => {
     const ev = s.run(maul.empoweredCastTime! + 0.1);
     expect(of(ev, "smash")[0]?.radius).toBe(maul.empoweredRadius);
     expect(of(ev, "smash")[0]?.empowered).toBe(true);
-    expect(s.b.hp).toBe(s.b.maxHp - strong.damage);
+    expect(s.b.hp).toBe(s.b.maxHp - maul.empoweredEdgeDamage!);
     expect(hasStatus(s.b, "root")).toBe(true);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     // The next one is plain, and does not reach that far.
     s.run(1);
     const hp = s.b.hp;
@@ -1781,25 +1780,26 @@ describe("Krom", () => {
     expect(s.b.hp).toBe(s.b.maxHp - maul.onHit.damage);
     expect(hasStatus(s.b, "root")).toBe(false);
     // The clock stood through the wind-up, and goes on after it.
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     s.run(0.3);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
   });
 
-  it("a blow pressed charged lands charged, even when the charge would run out during the wind-up", () => {
+  it("a blow pressed charged lands charged, even after waiting longer than the former timeout", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4.5, 12);
     // Beyond the plain circle, inside the charged one its telegraph shows.
-    place(s.b, -4.5, 12 - maul.distance - maul.radius - s.b.radius * rules.areaBodyFactor - 0.2);
+    place(s.b, -4.5, 12 - maul.distance - maul.empoweredRadius!);
     s.run(maul.charges!.every + 0.1);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
-    s.a.status.empowered!.time = maul.castTime! / 4;
+    expect(powerReady(s.a)).toBe(true);
+    s.run(32);
+    expect(s.a.status.empowered).toBeUndefined();
     s.press(0, "primary", -4.5, 9);
     const ev = s.run(maul.empoweredCastTime! + 0.1);
     expect(of(ev, "smash")[0]?.radius).toBe(maul.empoweredRadius);
-    expect(s.b.hp).toBe(s.b.maxHp - maul.empoweredOnHit!.damage);
+    expect(s.b.hp).toBe(s.b.maxHp - maul.empoweredEdgeDamage!);
     expect(hasStatus(s.b, "root")).toBe(true);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
   });
 
   it("the charged blow winds up longer than the plain one, and lands at the end of its own wind-up", () => {
@@ -1825,15 +1825,62 @@ describe("Krom", () => {
     expect(of(ev, "smash")[0]?.empowered).toBe(false);
   });
 
-  it("Stoneskin charges the maul at once", () => {
+  it("charges Maul only when damage breaks Stoneskin, allowing excess damage through", () => {
     const s = scene("cairn", "pyra");
     s.press(0, "q", s.b.x, s.b.z);
     s.run(0.1);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
-    expect(s.a.weapon.charge).toBeLessThan(0.2);
+    const ctx = ctxOf(s.state);
+    expect(statusOf(s.a, "shield")?.amount).toBe(30);
+    hurt(ctx, s.a, 29, s.b);
+    expect(powerReady(s.a)).toBe(false);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    hurt(ctx, s.a, 3, s.b);
+    expect(s.a.hp).toBe(s.a.maxHp - 2);
+    expect(powerReady(s.a)).toBe(true);
+    expect(s.a.weapon.charge).toBe(0);
+    expect(applyStatus(ctx, s.a, { id: "stun", duration: 0.5 }, { source: s.b })).toBe(false);
+    s.run(1);
+    expect(applyStatus(ctx, s.a, { id: "stun", duration: 0.5 }, { source: s.b })).toBe(true);
   });
 
-  const wallA = cairn.abilities.secondary!;
+  it("keeps POWER when interrupted and spends it on a released miss", () => {
+    const s = scene("cairn", "pyra");
+    place(s.a, -4.5, 12);
+    place(s.b, 5, -10);
+    s.run(maul.charges!.every + 0.1);
+    s.press(0, "primary", -4.5, 9);
+    s.run(0.2);
+    expect(s.a.cast?.total).toBe(0.9);
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 }, { source: s.b });
+    expect(of(s.run(1.1), "smash")).toHaveLength(0);
+    expect(powerReady(s.a)).toBe(true);
+    s.press(0, "primary", -4.5, 9);
+    expect(of(s.run(1), "smash")[0]?.empowered).toBe(true);
+    expect(powerReady(s.a)).toBe(false);
+  });
+
+  it("deals half of the damage difference halfway to the edge", () => {
+    const s = scene("cairn", "pyra");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 12 - maul.distance - maul.empoweredRadius! / 2);
+    s.a.weapon.power = "primary";
+    s.press(0, "primary", -4.5, 9);
+    s.run(1.2);
+    expect(s.b.maxHp - s.b.hp).toBeCloseTo(19);
+  });
+
+  it.each([false, true])("concrete stops Maul, charged=%s", (power) => {
+    const s = scene("cairn", "pyra");
+    place(s.a, 6.5, 1.8);
+    place(s.b, 9.5, 1.8);
+    if (power) s.a.weapon.power = "primary";
+    s.press(0, "primary", 10, 1.8);
+    expect(of(s.run(1.2), "smash")).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(hasStatus(s.b, "root")).toBe(false);
+  });
+
+  const wallA = cairn.abilities.e!;
   const ram = cairn.abilities.mobility!;
   const skin = cairn.abilities.q!;
   const colosseum = cairn.abilities.ultimate!;
@@ -1844,7 +1891,7 @@ describe("Krom", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 2);
-    s.press(0, "secondary", -4.5, 8);
+    s.press(0, "e", -4.5, 8);
     s.run(wallA.castTime! + 0.1);
     expect(walls(s)).toHaveLength(1);
     const w = walls(s)[0]!;
@@ -1857,8 +1904,8 @@ describe("Krom", () => {
     expect(w.hp).toBeLessThan(wallA.hp);
 
     for (const z of [6, 5]) {
-      s.a.cooldowns.secondary = 0;
-      s.press(0, "secondary", -4.5, z);
+      s.a.cooldowns.e = 0;
+      s.press(0, "e", -4.5, z);
       s.run(wallA.castTime! + rules.afterCast.other + 0.1);
     }
     expect(walls(s)).toHaveLength(wallA.maxActive);
@@ -1872,7 +1919,7 @@ describe("Krom", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 9.5);
-    s.press(0, "secondary", -4.5, 6.5);
+    s.press(0, "e", -4.5, 6.5);
     s.run(wallA.castTime! + rules.afterCast.other + 0.1);
     s.press(0, "mobility", -4.5, 4);
     const ev = s.run(0.8);
@@ -1904,22 +1951,32 @@ describe("Krom", () => {
     expect(s.a.cooldowns.mobility).toBeGreaterThan(0);
   });
 
-  it("is untouchable while braced, then throws everyone around back", () => {
+  it("Stoneskin expires without a nova, shove or free POWER", () => {
     const s = scene("cairn", "grakk");
     place(s.a, -4.5, 8);
     place(s.b, -4.5, 6);
     s.press(0, "q", -4.5, 6);
-    s.run(0.05);
-    s.press(1, "secondary", -4.5, 8);
-    s.inputs[0].move = { x: 1, z: 0 };
-    const during = s.run(skin.duration - 0.1);
-    expect(s.a.hp).toBe(s.a.maxHp);
-    expect(s.a.x).toBe(-4.5);
-    expect(of(during, "nova")).toHaveLength(0);
-    const end = s.run(0.4);
-    expect(of(end, "nova")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - skin.onHit.damage);
-    expect(s.b.z).toBeLessThan(6 - 1.5);
+    const ev = s.run(skin.duration + 0.1);
+    expect(of(ev, "nova")).toHaveLength(0);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(s.b.z).toBeCloseTo(6);
+    expect(hasStatus(s.a, "shield")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
+  });
+
+  it("spends both wall charges and recovers one every nine seconds", () => {
+    const s = scene("cairn", "pyra");
+    place(s.a, -4.5, 12);
+    for (const z of [10, 8, 6]) {
+      s.press(0, "e", -4.5, z);
+      s.run(.8);
+    }
+    expect(walls(s)).toHaveLength(2);
+    expect(s.a.spent.e).toBe(2);
+    s.run(7.2);
+    expect(s.a.spent.e).toBe(1);
+    s.run(9);
+    expect(s.a.spent.e).toBe(0);
   });
 
   it("holds his ground while braced: walking into him pushes the walker back, not him", () => {
@@ -2095,7 +2152,7 @@ describe("Krom", () => {
     expect(of(s.run(maul.castTime! + 0.05), "companionPush")).toHaveLength(0);
     expect(companionPushOf(s.state, s.a, maul)).toBeNull();
     s.run(maul.charges!.every + 0.1);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
     expect(companionPushOf(s.state, s.a, maul)?.unit).toBe(pet);
     s.press(0, "primary", -4.5, 9);
     const ev = s.run(maul.empoweredCastTime! + 0.05);
@@ -2183,7 +2240,7 @@ describe("Krom", () => {
     s.press(0, "mobility", -4.5, 3);
     const hit = s.run(0.8);
     expect(of(hit, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - rules.slam.damage * multiplier);
+    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - 20 * multiplier);
     s.run(colosseum.duration);
     expect(s.state.obstacles.some((o) => o.kind === "wall")).toBe(false);
     expect(s.state.arenas).toHaveLength(0);
@@ -3176,7 +3233,7 @@ describe("Gochu", () => {
     expect(veiledFrom(s.state, s.b.team, s.a)).toBe(true);
     // Its own side always sees it.
     expect(veiledFrom(s.state, s.a.team, s.a)).toBe(false);
-    expect(statusTime(s.a, "empowered")).toBeGreaterThan(0);
+    expect(powerReady(s.a)).toBe(true);
 
     // Faster while veiled.
     s.inputs[0].move = { x: 0, z: -1 };
@@ -3237,23 +3294,23 @@ describe("Gochu", () => {
     const ev = s.run(0.4);
     expect(of(ev, "unveil")).toHaveLength(1);
     expect(statusTime(s.a, "veil")).toBe(0);
-    expect(statusTime(s.a, "empowered")).toBe(0);
+    expect(powerReady(s.a)).toBe(true);
   });
 
-  it("the ambush goes with the veil: a hit or another ability throws it away, only Sear Claw spends it", () => {
-    // Hit out of the steam: no ambush left.
+  it("only Sear Claw spends the ambush, even after a hit or another ability breaks the veil", () => {
+    // Hit out of the steam: ambush kept.
     const s = scene("gochu", "pyra");
     place(s.a, 4, 8);
     place(s.b, 4, 2);
     s.press(0, "q", 4, 2);
     s.run(0.05);
-    expect(statusTime(s.a, "empowered")).toBeGreaterThan(0);
+    expect(powerReady(s.a)).toBe(true);
     s.press(1, "primary", 4, 8);
     s.run(0.8);
     expect(statusTime(s.a, "veil")).toBe(0);
-    expect(statusTime(s.a, "empowered")).toBe(0);
+    expect(powerReady(s.a)).toBe(true);
 
-    // Another ability out of the steam: no ambush left either.
+    // Another ability out of the steam: ambush kept.
     const t = scene("gochu", "grakk");
     place(t.a, 4, 10);
     place(t.b, 12, -12);
@@ -3263,7 +3320,7 @@ describe("Gochu", () => {
     t.press(0, "secondary", 4, 2);
     t.run(0.05);
     expect(statusTime(t.a, "veil")).toBe(0);
-    expect(statusTime(t.a, "empowered")).toBe(0);
+    expect(powerReady(t.a)).toBe(true);
   });
 
   it("a bot chases a veiled enemy where it last saw it, not where it is", () => {
@@ -3818,9 +3875,9 @@ describe("Hystrix", () => {
     s.press(0, "secondary", -6, 0);
     const hit = s.run(0.9);
     expect(of(hit, "slam").some((e) => e.unit === s.b.id)).toBe(true);
-    // Its spikes are its own (CompanionDef.cover.spikeDamage), less than a spiked wall's.
+    // Its spikes are its own (CompanionDef.cover.spikeDamage), independent of wall tuning.
     const spikes = hoglet.cover!.spikeDamage!;
-    expect(spikes).toBeLessThan(rules.spikes.slamDamage);
+    expect(spikes).toBe(10);
     expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage - rules.slam.damage - spikes - barbs.slamDamage);
     expect(wallBehind(s.state, s.a, { ...s.b, x: -6, z: 0 }, 3)).toBe(true);
     // Its time up, it leaves.
@@ -3967,12 +4024,12 @@ describe("fog of war", () => {
 
   it("a wall raised by Krom hides what is behind it while it stands", () => {
     const s = scene("cairn", "pyra");
-    const wall = cairn.abilities.secondary!;
+    const wall = cairn.abilities.e!;
     if (wall.kind !== "wall") throw new Error("expected a wall");
     place(s.a, -4.5, 13);
     place(s.b, -4.5, 7);
     expect(visibleTo(s.state, 0, s.b)).toBe(true);
-    s.press(0, "secondary", -4.5, 9);
+    s.press(0, "e", -4.5, 9);
     s.run(wall.castTime! + 0.1);
     expect(s.state.obstacles.some((o) => o.kind === "wall")).toBe(true);
     expect(visibleTo(s.state, 0, s.b)).toBe(false);

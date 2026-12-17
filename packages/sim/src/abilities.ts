@@ -4,6 +4,7 @@
 import { closeSeam, startThreads, stepTarget, pinBlink, plantPins } from "./stitch.ts";
 import {
   ABILITY_SLOTS,
+  OBSTACLES,
   COOLDOWN_SLOTS,
   arena,
   botDifficulty,
@@ -45,13 +46,13 @@ import { recordRelease, recordSpend } from "./stats.ts";
 import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { startGust } from "./gust.ts";
-import { hitsSolid, obstacleDistance, placeCircle, reach, resolveSolid } from "./geometry.ts";
+import { hitsSolid, segmentHitsObstacle, obstacleDistance, placeCircle, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { huntPress, openWhistle } from "./hunt.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, companionLanding, recastOpen, topLanding } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
-import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statFactor, statusOf, statusSlot } from "./status.ts";
+import { abilityOf, airborneCast, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
+import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, jinxFizzle, removeStatus, statFactor, statusOf } from "./status.ts";
 import { seenBy, visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
 
@@ -230,8 +231,8 @@ const reserved = (u: ChampionUnit): number => (u.cast ? (abilityOf(u, u.cast.slo
  * ambush of the veil that empowered it, if that veil brings its own (VeilAbility.ambush).
  */
 export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit; empowered: boolean } {
-  if (!a.empoweredOnHit || !hasStatus(u, "empowered")) return { onHit: a.onHit, empowered: false };
-  const slot = statusSlot(u, "empowered");
+  if (!a.empoweredOnHit || !powerReady(u)) return { onHit: a.onHit, empowered: false };
+  const slot = u.weapon.power;
   const giver = slot ? abilityOf(u, slot) : undefined;
   return { onHit: (giver?.kind === "veil" ? giver.ambush : undefined) ?? a.empoweredOnHit, empowered: true };
 }
@@ -241,7 +242,7 @@ export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit
  * (SmashAbility.empoweredCastTime, ConeAbility.empoweredCastTime).
  */
 export function windUpOf(u: ChampionUnit, a: Ability): number {
-  if ((a.kind === "smash" || a.kind === "cone") && a.empoweredOnHit && a.empoweredCastTime !== undefined && hasStatus(u, "empowered")) return a.empoweredCastTime;
+  if ((a.kind === "smash" || a.kind === "cone") && a.empoweredOnHit && a.empoweredCastTime !== undefined && powerReady(u)) return a.empoweredCastTime;
   return a.castTime ?? 0;
 }
 
@@ -250,7 +251,7 @@ export function windUpOf(u: ChampionUnit, a: Ability): number {
  * telegraph reads the same, and the charge cannot come or go during the wind-up (its clock stands while one runs).
  */
 export function smashRadius(u: ChampionUnit, a: AbilityOf<"smash">): number {
-  return a.empoweredOnHit && a.empoweredRadius && hasStatus(u, "empowered") ? a.empoweredRadius : a.radius;
+  return a.empoweredOnHit && a.empoweredRadius && powerReady(u) ? a.empoweredRadius : a.radius;
 }
 
 /**
@@ -274,13 +275,9 @@ function comboSwing(u: ChampionUnit, combo: NonNullable<AbilityOf<"cone">["combo
   return w.chain === 0;
 }
 
-/**
- * Starting anything but the veil itself gives a veiled champion away (a wind-up shows a telegraph). The ambush the
- * veil was saving is spent on the empowered strike only: anything else throws it away.
- */
 function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
   if (a.kind === "veil") return;
-  breakVeil(ctx, u, !(a.kind === "cone" && a.empoweredOnHit));
+  breakVeil(ctx, u);
 }
 
 /**
@@ -444,11 +441,8 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   unveil(ctx, u, a);
   // Held to charge: the wind-up also lasts as long as the key is held (to its full charge), however short it is.
   const charged = chargeOf(a) !== undefined;
-  // A strike pressed while it is empowered lands empowered: the charge outlasts the wind-up, so the blow is the one
-  // its telegraph shows (a charged Maul's wider circle) and the press bought, not the plain one if it ran out meanwhile.
-  if ((a.kind === "cone" || a.kind === "smash") && a.empoweredOnHit && castTime > 0) holdStatus(u, "empowered", castTime + ctx.dt);
   if (castTime > 0 || charged) {
-    u.cast = { slot, time: castTime, total: castTime, ...(charged ? { charge: { held: 0, released: false } } : {}) };
+    u.cast = { slot, ...(slot === "primary" && hasStatus(u, "frenzy") ? { heavy: true } : {}), time: castTime, total: castTime, ...(charged ? { charge: { held: 0, released: false } } : {}) };
     ctx.events.push({ t: "castStart", unit: u.id, slot, abilityId: a.id });
   } else {
     fire(ctx, u, slot);
@@ -710,7 +704,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   cone(ctx, u, a) {
     // Read before the buff is spent: which blow this is.
     const strike = coneOnHit(u, a);
-    if (a.empoweredOnHit) removeStatus(ctx, u, "empowered", "consumed");
+    if (a.empoweredOnHit) u.weapon.power = null;
     // A chain counts every swing, hit or miss; its last lands the chain's own blow (an empowered strike is not one).
     const finisher = !!a.combo && !strike.empowered && comboSwing(u, a.combo);
     const onHit = finisher ? a.combo!.onHit : strike.onHit;
@@ -769,17 +763,22 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const cx = u.x + aim.x * a.distance;
     const cz = u.z + aim.z * a.distance;
     // The charged blow, when it is ready: its own hit, on its own circle, and the buff is spent.
-    const empowered = !!a.empoweredOnHit && hasStatus(u, "empowered");
+    const empowered = !!a.empoweredOnHit && powerReady(u);
     const radius = smashRadius(u, a);
     // Read before anything moves (the companion is knocked on from where it lay) and before the charge is spent (a
     // charged blow reaches it on the wider circle too).
     const push = companionPushOf(ctx.state, u, a);
-    if (empowered) removeStatus(ctx, u, "empowered", "consumed");
+    if (empowered) u.weapon.power = null;
     const onHit = empowered ? a.empoweredOnHit! : a.onHit;
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
-      if (Math.hypot(pos.x - cx, pos.z - cz) >= radius + pos.radius * rules.areaBodyFactor) continue;
-      if (applyOnHit(ctx, t, onHit, u, u.x, u.z, { directed: true, ability: a.id }) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
+      if (t !== "orb" && airborneCast(t)) continue;
+      const distance = Math.hypot(pos.x - cx, pos.z - cz);
+      if (distance >= radius + pos.radius * rules.areaBodyFactor) continue;
+      if (ctx.state.obstacles.some(o => o.alive && OBSTACLES[o.kind].tall && OBSTACLES[o.kind].body === "hard" && segmentHitsObstacle(o, u, pos, 0))) continue;
+      const edge = empowered ? a.empoweredEdgeDamage : undefined;
+      const hit = edge === undefined ? onHit : { ...onHit, damage: onHit.damage + (edge - onHit.damage) * Math.min(1, distance / radius) };
+      if (applyOnHit(ctx, t, hit, u, u.x, u.z, { directed: true, ability: a.id }) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
     }
     damageStructuresInArea(ctx, cx, cz, radius, onHit.damage, u);
     if (a.cratePush) {
@@ -935,7 +934,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   veil(ctx, u, a, slot) {
     applyStatus(ctx, u, { id: "veil", duration: a.duration }, { slot });
     // The slot is kept with the buff: the strike it empowers asks this veil what its ambush is (coneOnHit).
-    applyStatus(ctx, u, { id: "empowered", duration: a.empowerDuration }, { slot });
+    u.weapon.power = slot;
   },
 
   hover(ctx, u, a, slot) {
@@ -1025,6 +1024,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     };
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
+      if (t !== "orb" && airborneCast(t)) continue;
       const c = across(pos.x, pos.z);
       if (c.end >= a.hitHalfWidth + pos.radius * rules.areaBodyFactor) continue;
       // Thrown straight away from the line: the blow comes from the nearest point on it (a hair to the other side for

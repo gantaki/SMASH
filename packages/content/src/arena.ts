@@ -136,7 +136,7 @@ export const rules: MatchRules = {
   // A shove pops and settles (Battlerite's knockback curve: slope 2.5 at the start, 0 at the end) rather than sliding
   // at one speed.
   shove: { launch: 2.5 },
-  spikes: { slamDamage: 15 },
+  spikes: { slamDamage: 10 },
   // The Press's walls (ArenaLayout.press): a warning as long as a rift's, then 5 m/s, slower than a run: a step of
   // 2.5 m takes half a second, and only whoever cannot walk (stunned, rooted, in a wind-up) is caught.
   press: { warn: 1.5, speed: 5 },

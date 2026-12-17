@@ -8,6 +8,7 @@ import { ABILITY_SLOTS, type Ability, type AbilitySlot, type Champion } from "./
 
 /** The fields of an ability (anywhere in it: its on-hit, a burst's last shot) that read its caster's own companion. */
 export const COMPANION_LINK_FIELDS = [
+  "companion", // Borza also grants her Hound haste.
   "magneticReturn",
   "throughCompanion",
   "companionEcho",

@@ -789,7 +789,7 @@ describe("Fold Over", () => {
     expect(of(air, "foldBurst")).toHaveLength(1);
     expect(of(air, "foldMove")).toHaveLength(0);
     expect(damageTo(air, t.b)).toBe(0);
-    // Krom, braced, takes nothing and stays.
+    // Stoneskin blocks the displacement even though it no longer grants damage immunity.
     const c = scene("cairn");
     place(c.a, -6, 4.5);
     place(c.b, 0, 4.5);

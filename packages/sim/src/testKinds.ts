@@ -63,7 +63,6 @@ export const grakkCounter = {
   moveMultiplier: 0,
   punishRange: 8,
   punish: { damage: 12, status: [{ id: "stun", duration: 0.75 }] },
-  empowerDuration: 0,
   color: "#e0a030",
 } satisfies Ability;
 
