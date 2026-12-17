@@ -1,7 +1,7 @@
 // Champion and companion models: the glTF model where characters.ts lists one, a placeholder of primitives otherwise.
 // Views read sim state and animate; they never write to it.
 
-import { geodeShell } from "./vfx/jade.ts";
+import { spikedBoulder } from "./vfx/jade.ts";
 import { attachField } from "./vfx/ferro/field.ts";
 import * as THREE from "three";
 import { getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
@@ -1749,7 +1749,7 @@ export class ChampionView {
     const entry = abilityClip(this.rig.anim?.setup, a.id);
     if (!this.animator || !entry) return;
     const fitted = Math.min(entry.max ?? CLIP_MAX, Math.max(entry.min ?? CLIP_MIN, duration));
-    this.animator.play(clip ?? entry.clip, this.moving && a.kind !== "faultLine", { duration: fitted, hold, timing });
+    this.animator.play(clip ?? entry.clip, this.moving && a.kind !== "faultLine" && a.id !== "cairn.maul", { duration: fitted, hold, timing });
   }
 
   /**
@@ -2746,11 +2746,10 @@ export class CompanionView {
     } else if (kind === "boulder") {
       const ball = this.addBall(kind);
       const { M, add } = builder(ball, this.mats);
-      const shell = M(0xffffff);
-      shell.vertexColors = true;
-      add(geodeShell(), shell, 0, 0, 0);
-      const core = new THREE.MeshBasicMaterial({ color: 0x81ffad });
-      add(new THREE.IcosahedronGeometry(0.63, 2), core, 0, 0, 0).userData.noInk = true;
+      const shell = M(0x806d56);
+      add(new THREE.DodecahedronGeometry(0.71, 0), shell, 0, 0, 0);
+      const teeth = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      add(spikedBoulder(), teeth, 0, 0, 0).userData.noInk = true;
     } else if (kind === "kimchiJar") {
       // Korean clay onggi jar with a tied chili-coral cloth lid. Built about its middle, which it tumbles on.
       const ball = this.addBall(kind);

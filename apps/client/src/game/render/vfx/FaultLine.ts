@@ -1,11 +1,12 @@
-// Fault Line is a single hit. The jade spikes settle into the floor to leave a walkable scar.
+// The impact event throws debris. The simulation obstacle owns the ridge, including its final half-second.
+import type { Obstacle } from "@smash/sim";
 import * as THREE from "three";
 import { JADE } from "./jade.ts";
 import { rand, type RGB } from "../gfx.ts";
 import type { Kit } from "./kit.ts";
 import { crackLine, dustLine, earthPalette, fling, furrowMesh, mats, motes, type FlingItem } from "./earth.ts";
 
-const LIFE = 3;
+const FADE = 0.5;
 const CHIP = new THREE.DodecahedronGeometry(1);
 const STONE = new THREE.MeshStandardMaterial({ color: 0x775744, flatShading: true });
 const SHALE = ["#463837", "#5c4539", "#3b342e", "#755f48", "#7b6953"];
@@ -72,15 +73,19 @@ function ridge(len: number): THREE.BufferGeometry {
 }
 
 export class FaultLine {
+  private readonly ridges = new Map<number, { group: THREE.Group; update: (left: number, dt: number) => void; dispose: () => void }>();
+
   constructor(private readonly kit: Kit) {}
 
-  play(x0: number, z0: number, x1: number, z1: number, col: [RGB, RGB], hex: THREE.ColorRepresentation): void {
-    const dx = x1 - x0, dz = z1 - z0;
-    const len = Math.hypot(dx, dz);
-    if (len < 0.01) return;
+  hold(o: Pick<Obstacle, "id" | "x" | "z" | "rot" | "halfWidth" | "temp">, col: [RGB, RGB], hex: THREE.ColorRepresentation, dt: number): void {
+    const existing = this.ridges.get(o.id);
+    if (existing) return existing.update(o.temp, dt);
+    const len = o.halfWidth * 2;
+    const x0 = o.x - Math.cos(o.rot) * o.halfWidth;
+    const z0 = o.z - Math.sin(o.rot) * o.halfWidth;
     const group = new THREE.Group();
     group.position.set(x0, 0, z0);
-    group.rotation.y = Math.atan2(dx, dz);
+    group.rotation.y = Math.PI / 2 - o.rot;
     const pal = earthPalette(col, hex);
     pal.uMid!.value.lerp(new THREE.Color("#69ef87"), 0.8);
     pal.uDark!.value.set("#101516");
@@ -89,13 +94,15 @@ export class FaultLine {
     const bank = new THREE.Mesh(ridge(len), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     bank.castShadow = true;
     group.add(bed, seam, bank);
-    this.kit.fade(group, mats(group), LIFE, k => {
-      const t = k * LIFE;
-      const open = Math.min(1, t / 0.05);
-      const fade = Math.min(1, (LIFE - t) / 0.48);
-      const settle = THREE.MathUtils.smoothstep(t, 0.16, 1.25);
-      bank.scale.y = Math.max(0.001, open * (1.42 - 1.42 * settle));
-      bank.visible = settle < 1;
+    this.kit.group.add(group);
+    let age = 0;
+    const update = (left: number, step: number) => {
+      age += step;
+      const open = Math.min(1, age / 0.05);
+      const fade = THREE.MathUtils.smoothstep(left, 0, FADE);
+      const settle = THREE.MathUtils.smoothstep(age, 0.16, 0.4);
+      bank.scale.y = Math.max(0.001, open * (1.42 - 0.42 * settle) * fade);
+      bank.position.y = -0.15 * (1 - fade);
       for (const layer of [bed, seam]) {
         const u = layer.material.uniforms;
         u.uK!.value = open;
@@ -103,8 +110,31 @@ export class FaultLine {
         u.uTime!.value = this.kit.time;
       }
       seam.material.uniforms.uCool!.value = 0.55 * settle;
-    }, [bank.geometry]);
+    };
+    this.ridges.set(o.id, { group, update, dispose: () => {
+      group.removeFromParent();
+      bank.geometry.dispose();
+      for (const m of mats(group)) m.dispose();
+    } });
+    update(o.temp, dt);
+  }
 
+  retain(ids: Set<number>): void {
+    for (const [id, ridge] of this.ridges) {
+      if (ids.has(id)) continue;
+      ridge.dispose();
+      this.ridges.delete(id);
+    }
+  }
+
+  clear(): void {
+    this.retain(new Set());
+  }
+
+  play(x0: number, z0: number, x1: number, z1: number, col: [RGB, RGB]): void {
+    const dx = x1 - x0, dz = z1 - z0;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.01) return;
     const debris: FlingItem[] = [];
     for (let i = 0; i < len * 4; i++) {
       const f = Math.random(), speed = rand(-5, 5);

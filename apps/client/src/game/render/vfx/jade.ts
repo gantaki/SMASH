@@ -53,23 +53,25 @@ export function jadeTeeth(halfWidth: number, depth: number, height: number): THR
   return facets.geometry();
 }
 
-// Inset each face of the rolling shell, exposing the jade core along the seams.
-export function geodeShell(): THREE.BufferGeometry {
-  const seed = new THREE.IcosahedronGeometry(1, 0);
-  const pos = seed.getAttribute("position");
+// Each pentagonal face of the rolling stone carries one short jade tooth.
+export function spikedBoulder(): THREE.BufferGeometry {
+  const seed = new THREE.DodecahedronGeometry(1, 0);
+  const normals = seed.getAttribute("normal");
   const facets = new Facets();
-  for (let i = 0; i < pos.count; i += 3) {
-    const corners = [0, 1, 2].map(j => new THREE.Vector3().fromBufferAttribute(pos, i + j));
-    const center = new THREE.Vector3().add(corners[0]!).add(corners[1]!).add(corners[2]!).normalize();
-    const ring = (t: number, r: number) => corners.map(p => p.clone().lerp(center, t).normalize().multiplyScalar(r));
-    const rim = ring(0.09, 0.715), cap = ring(0.33, 0.735);
-    const crown = center.multiplyScalar(0.75);
-    const stone = [0x927758, 0x655444, 0x766550, 0xa98b62, 0x655b4f][i % 5]!;
-    for (let j = 0; j < 3; j++) {
-      const k = (j + 1) % 3;
-      facets.point(rim[j]!, 0x172e23); facets.point(rim[k]!, 0x172e23); facets.point(cap[j]!, stone);
-      facets.point(cap[j]!, stone); facets.point(rim[k]!, 0x172e23); facets.point(cap[k]!, stone);
-      facets.point(cap[j]!, stone); facets.point(cap[k]!, stone); facets.point(crown, 0xbfa37b);
+  // Three triangles per pentagon. Use one normal for each face.
+  for (let i = 0; i < normals.count; i += 9) {
+    const axis = new THREE.Vector3().fromBufferAttribute(normals, i).normalize();
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
+    const at = (j: number, y: number, r: number) =>
+      new THREE.Vector3(Math.cos(j * Math.PI * 0.4) * r, y, Math.sin(j * Math.PI * 0.4) * r).applyQuaternion(turn);
+    const tip = at(0, 0.79, 0);
+    for (let j = 0; j < 5; j++) {
+      const a = at(j, 0.53, 0.16), b = at(j + 1, 0.53, 0.16);
+      const c = at(j, 0.62, 0.15), d = at(j + 1, 0.62, 0.15);
+      const mid = JADE[j]!;
+      facets.point(a, "#133328"); facets.point(b, "#133328"); facets.point(c, mid);
+      facets.point(b, "#133328"); facets.point(d, mid); facets.point(c, mid);
+      facets.point(c, mid); facets.point(d, mid); facets.point(tip, "#d7ffbb");
     }
   }
   seed.dispose();

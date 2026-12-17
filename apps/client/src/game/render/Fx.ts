@@ -1373,7 +1373,7 @@ export class Fx {
           if (ad > 0) for (const m of this.kits) m.cast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k, this.ctx, dt);
           // The ball in her hand is on her, hidden by the fog with her; the wind-up's telegraph is not (a danger).
           if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
-          // A charged blow's wind-up: runes round its wider circle, pebbles lifting, sparks drawn to the maul (on him,
+          // A charged blow's wind-up: pebbles lifting, sparks drawn to the maul (on him,
           // hidden by the fog with him; the circle's telegraph is not).
           if (ad > 0 && a.kind === "smash" && a.empoweredOnHit && powerReady(u) && codeOn(a.vfx?.code, "smash") && !this.hidden.has(u.id)) {
             const pal = this.paletteOf(state, u.id, a.color);
@@ -1592,7 +1592,7 @@ export class Fx {
         v.group.position.set(p.x, 0.035, p.z);
         v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.brace.time / a.duration)));
       }
-      // The slabs and runes are on him, hidden by the fog with him; the area the burst will hit is not (a danger).
+      // The slabs and seals are on him, hidden by the fog with him; the area the burst will hit is not (a danger).
       if (codeOn(a.vfx?.code, "brace") && !this.hidden.has(u.id)) {
         const pal = this.paletteOf(state, u.id, a.color);
         armoured.add(u.id);
@@ -1727,6 +1727,17 @@ export class Fx {
       if (o.alive && o.kind === "wall" && codeOn(abilityById(o.source)?.vfx?.code, "wall")) seen.add(o.id);
     }
     this.raiseWall.retain(seen, dt);
+
+    seen.clear();
+    for (const o of state.obstacles) {
+      if (o.kind !== "furrow" || (!o.alive && !o.opens)) continue;
+      const a = abilityById(o.source);
+      if (!a || !codeOn(a.vfx?.code, "fault")) continue;
+      const pal = this.paletteOf(state, o.owner, a.color);
+      this.faultLine.hold(o, pal.col, pal.hex, dt);
+      seen.add(o.id);
+    }
+    this.faultLine.retain(seen);
 
     // A companion's roll drawn in code (the Boulder's): the scrape it presses, dust and motes.
     seen.clear();
@@ -2103,7 +2114,7 @@ export class Fx {
     this.prune(this.grounds, none);
     this.prune(this.threads, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.maul, this.raiseWall, this.ram, this.stoneskin, this.boulder, ...this.kits]) e.clear();
+    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.maul, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.traps, none);
     this.prune(this.casts, none);

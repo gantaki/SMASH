@@ -1854,7 +1854,7 @@ export class GameView {
         case "faultLine": {
           // The ground splits along the line: dust and stone chips all the way, and a jolt.
           const a = abilityById(e.abilityId);
-          if (codeOn(a?.vfx?.code, "fault")) fx.faultLine.play(e.x0, e.z0, e.x1, e.z1, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, a?.color ?? 0x8fc46b));
+          if (codeOn(a?.vfx?.code, "fault")) fx.faultLine.play(e.x0, e.z0, e.x1, e.z1, this.palette(unit(e.unit), state));
           else {
             const len = Math.hypot(e.x1 - e.x0, e.z1 - e.z0);
             const steps = Math.max(1, Math.round(len / 0.8));

@@ -68,7 +68,7 @@ export const CODE_VFX = {
   pyra_wisp: { on: ["companion", "flight"], module: "Wisp.ts" },
   /**
    * The ground splits in thin cracks of moss light, shards heave up round the edge, dust and grit; a charged blow's
-   * wind-up shows runes, lifting pebbles and gathering sparks (drawn by Fx while it winds up) and it lands harder, with
+   * wind-up shows lifting pebbles and gathering sparks (drawn by Fx while it winds up) and it lands harder, with
    * stone round a rooted foe's feet (Maul.ts, earth.ts).
    */
   cairn_maul: { on: ["smash"], module: "Maul.ts" },
@@ -76,13 +76,13 @@ export const CODE_VFX = {
   cairn_wall: { on: ["wall"], module: "RaiseWall.ts" },
   /** A bow wave of light under the charge, a scrape and dust behind; Landslide's ram of slabs, crack and shards (Ram.ts). */
   cairn_ram: { on: ["dash"], module: "Ram.ts" },
-  /** Slabs stand round him, a ring of runes fades in; the burst throws the slabs out (Stoneskin.ts). */
+  /** Slabs stand round him, jade seals mark the shield; the burst throws the slabs out (Stoneskin.ts). */
   cairn_stoneskin: { on: ["brace"], module: "Stoneskin.ts" },
   /** A luminous crack with jade crystals on both sides (FaultLine.ts). */
   cairn_fault: { on: ["fault"], module: "FaultLine.ts" },
   /** Rings and dust round the Boulder: a scrape as it rolls, grit on a bounce, a thud as it curls up (Boulder.ts). */
   cairn_boulder: { on: ["roll"], module: "Boulder.ts" },
-  /** Rings and dust as the walls rise, a ring of runes fading in and out, a slam's double ring (Colosseum.ts). */
+  /** Rings and dust as the walls rise, a slam's double ring (Colosseum.ts). */
   cairn_colosseum: { on: ["ring"], module: "Colosseum.ts" },
 } as const satisfies Record<string, { on: readonly CodeHook[]; module: string }>;
 

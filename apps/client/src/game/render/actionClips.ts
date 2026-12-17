@@ -129,6 +129,32 @@ function faultLeap(clip: THREE.AnimationClip): void {
   }
 }
 
+// Contact key for cairn.glb. Baked two-bone IK, in local joint space. Pitch the torso
+// forward to reach the floor without stretching the arms. The leading wrist is
+// 0.398 m high, the hammer's short striking face is at y=0 about 2 m ahead.
+function maulContact(clip: THREE.AnimationClip, strike: number): void {
+  const pose: Record<string, number[]> = {
+    Spine02: [ 0.657154, 0.092624, -0.189095, 0.723749 ],
+    RightArm: [ 0.15223, 0.127285, 0.65819, 0.72623 ],
+    RightForeArm: [ 0.397442, -0.169385, 0.140196, 0.890896 ],
+    RightHand: [ 0.179833, 0.800968, -0.059707, 0.56793 ],
+    LeftArm: [ -0.127947, 0.250579, 0.838382, -0.466859 ],
+    LeftForeArm: [ 0.13694, 0.164033, -0.143583, 0.966294 ],
+    LeftHand: [ 0.42502, 0.193885, 0.12065, 0.875905 ],
+  };
+  for (const track of clip.tracks) {
+    if (!track.name.endsWith(".quaternion")) continue;
+    const key = pose[track.name.split(".")[0]!];
+    if (!key) continue;
+    const target = new THREE.Quaternion().fromArray(key).normalize();
+    const q = new THREE.Quaternion();
+    for (const [i, t] of track.times.entries()) {
+      const weight = THREE.MathUtils.smoothstep(t, strike - 0.09, strike) * (1 - THREE.MathUtils.smoothstep(t, strike + 0.05, strike + 0.22));
+      if (weight > 0) q.fromArray(track.values, i * 4).slerp(target, weight).toArray(track.values, i * 4);
+    }
+  }
+}
+
 export function actionClips(id: string, root: THREE.Object3D, clips: THREE.AnimationClip[]): THREE.AnimationClip[] {
   const result = clips.slice();
   function cut(name: string, source: string, phrase: Phrase, legs?: [string, Phrase]): THREE.AnimationClip | undefined {
@@ -158,6 +184,30 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
   }
 
   if (id === "cairn") {
+    // Join the lift to the overhead guard, skipping the long backswing of POWER.
+    // The short guard and the downstroke use the same two-handed poses in reverse.
+    const overhead = cut("overhead", "slam", [
+      [0, 0], [0.1, 0.137], [0.2, 0.2], [0.3, 0.47], [0.4, 0.452],
+      [0.45, 0.45], [0.5, 0.46], [0.55, 0.487], [0.6, 0.5284],
+      [0.65, 0.5284], [0.78, 0.714], [1, 1],
+    ]);
+    if (overhead) {
+      // Bridge the two takes in joint space. Keep the hands and hammer together.
+      for (const track of overhead.tracks) {
+        const stride = track.getValueSize();
+        const first = track.values.slice(12 * stride, 13 * stride);
+        const last = track.values.slice(18 * stride, 19 * stride);
+        for (let i = 13; i < 18; i++) {
+          const t = (i - 12) / 6;
+          if (stride === 4) new THREE.Quaternion().fromArray(first).slerp(new THREE.Quaternion().fromArray(last), t).toArray(track.values, i * 4);
+          else for (let j = 0; j < stride; j++) track.values[i * stride + j] = THREE.MathUtils.lerp(first[j]!, last[j]!, t);
+        }
+      }
+      maulContact(overhead, 0.6);
+    }
+    // Retain the longer POWER anticipation. Plant the same face on frame 32 of 60.
+    const power = cut("powerMaul", "slam", [[0, 0], [0.45, 0.45], [32 / 60, 0.5284], [35 / 60, 0.5284], [1, 1]]);
+    if (power) maulContact(power, 32 / 60);
     // Keep the wall cast planted.
     const step: Phrase = [[0, 0], [0.34, 0.35], [0.5, 0.5], [0.64, 0.58], [1, 1]];
     const wall = cut("raise", "stomp", step);

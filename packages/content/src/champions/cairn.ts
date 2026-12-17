@@ -54,7 +54,7 @@ export const cairn: Champion = {
       takeoffShare: 0.2,
       id: "cairn.faultLine",
       name: "Fault Line",
-      description: "Leap over ground attacks. At {0.8 s} split the floor ({11 m}): {16 damage}, [stun] {0.6 s}, {weak} sideways *Knockback* {2 m}. The crack can be crossed.",
+      description: "Leap over ground attacks. At {0.8 s} split the floor ({11 m}): {16 damage}, [stun] {0.6 s}, {weak} sideways *Knockback* {2 m}. Blocks movement for {3 s}.",
       icon: "shatter",
       cooldown: 9,
       castTime: 0.8,
@@ -62,9 +62,11 @@ export const cairn: Champion = {
       range: 11,
       hitHalfWidth: 1.2,
       onHit: { damage: 16, status: [{ id: "stun", duration: 0.6 }], knockback: { distance: 2, duration: 0.2 } },
+      // It opens once the shove (0.2 s) has carried them out of its line: nobody stands inside a furrow.
+      furrow: { halfWidth: 0.4, duration: 3, opensAfter: 0.25 },
       cratePush: 6,
       color: MOSS,
-      // In code (vfx/FaultLine.ts): a flash of jade and a fading crack.
+      // In code (vfx/FaultLine.ts): a jade ridge that sinks during the final half-second.
       vfx: { code: "cairn_fault" },
       sfx: { cast: "windup_bash", fire: "fault", hit: "stone_break" },
     },
@@ -171,7 +173,7 @@ export const cairn: Champion = {
       spiked: true,
       slamMultiplier: 1,
       color: "#b6e07f",
-      // In code (vfx/Colosseum.ts): rings and dust as the walls rise, runes inside; the walls are his stone texture.
+      // In code (vfx/Colosseum.ts): dust as the walls rise and jade teeth on both faces.
       vfx: { code: "cairn_colosseum" },
       sfx: { cast: "ult_cast", fire: "colosseum" },
     },

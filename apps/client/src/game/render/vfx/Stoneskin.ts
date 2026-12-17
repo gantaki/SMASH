@@ -1,12 +1,11 @@
 // Krom's Stoneskin (a brace): while he braces, seven slabs of his stone stand up round him and lean in, their cracks
-// filling with his light (brighter as the second runs), and a ring of runes at his feet fades in. The burst
+// filling with his light (brighter as the second runs). The burst
 // (the brace's `nova`): the slabs fly outward, two rings go out, the ground at his feet cracks, dust is thrown out.
 
 import * as THREE from "three";
 import { TAU, rand, type RGB } from "../gfx.ts";
-import { JADE_LIGHT, JADE_GLOW } from "./jade.ts";
 import type { Kit } from "./kit.ts";
-import { dustRing, earthPalette, earthRing, fling, mats, runeRing, split, stoneBox, stoneMaterial, type FloorMesh, type FlingItem } from "./earth.ts";
+import { dustRing, earthPalette, earthRing, fling, split, stoneBox, stoneMaterial, type FlingItem } from "./earth.ts";
 
 const SLABS = 7;
 // The gem sits just outside the slab face and follows the slab's rise and tilt.
@@ -16,15 +15,12 @@ const GEM = new THREE.MeshBasicMaterial({ color: 0x8bffb1 });
 const SLAB_R = 1.15;
 const SLAB_RISE = 0.15;
 const SLAB = stoneBox(0.62, 1.5, 0.24);
-/** The runes' radius (m), how many, and the seconds they take to fade in. */
-const RUNES = { r: 1.35, n: 9, fade: 0.2 };
 /** The glow in the slabs' cracks: at rest, how much it gains as the second runs. */
 const GLOW = { base: 0.2, gain: 0.45 };
 
 interface Hold {
   slabs: THREE.InstancedMesh;
   seals: THREE.InstancedMesh;
-  runes: FloorMesh;
   ang: number[];
   mat: THREE.MeshToonMaterial;
   t: number;
@@ -54,10 +50,9 @@ export class Stoneskin {
       slabs.frustumCulled = false;
       const seals = new THREE.InstancedMesh(SEAL, GEM, SLABS);
       seals.frustumCulled = false;
-      const runes = runeRing(earthPalette(JADE_LIGHT, JADE_GLOW), RUNES.r, RUNES.n);
-      this.kit.group.add(slabs, seals, runes);
+      this.kit.group.add(slabs, seals);
       const ang = Array.from({ length: SLABS }, (_, i) => (i / SLABS) * TAU + rand(-0.15, 0.15));
-      this.holds.set(id, (h = { slabs, seals, runes, ang, mat, t: 0 }));
+      this.holds.set(id, (h = { slabs, seals, ang, mat, t: 0 }));
     }
     h.t += dt;
     const k = Math.min(1, h.t / SLAB_RISE);
@@ -76,11 +71,6 @@ export class Stoneskin {
     h.seals.instanceMatrix.needsUpdate = true;
     const done = duration > 0 ? 1 - left / duration : 1;
     h.mat.emissiveIntensity = GLOW.base + GLOW.gain * done;
-    h.runes.position.set(x, 0.05, z);
-    const u = h.runes.material.uniforms;
-    u.uOn!.value = Math.min(1, h.t / RUNES.fade);
-    u.uA!.value = 0.75;
-    u.uRot!.value = 0.3;
     if (dt > 0 && Math.random() < 0.35) {
       const a = rand(0, TAU);
       this.kit.particles.emit(x + Math.cos(a) * 0.85, rand(0.3, 1.2), z + Math.sin(a) * 0.85, { spd: 0, vy: 1.1, col: col[0], col2: col[1], life: 0.6, size: 0.16 });
@@ -115,8 +105,6 @@ export class Stoneskin {
     h.slabs.dispose();
     h.seals.removeFromParent();
     h.seals.dispose();
-    h.runes.removeFromParent();
-    for (const m of mats(h.runes)) m.dispose();
     this.holds.delete(id);
   }
 

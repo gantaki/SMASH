@@ -122,7 +122,7 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
   quiet(() => {
     const m = new Maul(kit);
     m.play(1, 0, 0, 1.6, COL, HEX);
-    // A charged wind-up held (its runes and pebbles), and a charged blow of another unit with a rooted foe.
+    // A charged wind-up held (its pebbles), and a charged blow of another unit with a rooted foe.
     m.windUp(2, 0, 0, 0, 1, 0, 2, 2.2, 0.8, COL, HEX, DT);
     m.play(3, 0, 2, 2.2, COL, HEX, true, [{ x: 0, z: 2 }], 0.6);
   });
@@ -143,12 +143,13 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
   quiet(() => {
     const s = new Stoneskin(kit);
     s.hold(1, 0, 0, 0.5, 1, COL, HEX, DT);
-    // A burst of another unit: one of the held brace's would dispose its runes, and the warm-up keeps everything.
+    // A burst of another unit: one of the held brace's would dispose its slabs, and the warm-up keeps everything.
     s.burst(2, 0, 0, 3, COL, HEX);
   });
   quiet(() => {
     const f = new FaultLine(kit);
-    f.play(0, 0, 8, 0, COL, HEX);
+    f.play(0, 0, 8, 0, COL);
+    f.hold({ id: 1, x: 4, z: 0, rot: 0, halfWidth: 4, temp: 3 }, COL, HEX, DT);
   });
   quiet(() => {
     const b = new Boulder(kit);

@@ -802,7 +802,10 @@ export interface FirewallAbility extends AbilityCommon {
 
 /**
  * A shock along the ground from in front of the caster, `range` long along the aim. Everyone within `hitHalfWidth` of
- * its line takes onHit, thrown straight away from the line to the side they stand on. The jade trail is purely visual.
+ * its line takes onHit, thrown straight away from the line to the side they stand on. `opensAfter` seconds later (the
+ * shove has carried them out) a furrow opens along the line, `furrow.halfWidth` wide, for `furrow.duration`: bodies
+ * cannot cross it (it is solid to walking, dashing, rolling, and a slam), shots and sight pass over it, and what flies
+ * or leaps passes over it too. It cannot be broken.
  */
 export interface FaultLineAbility extends AbilityCommon {
   /** Fraction of the wind-up spent on the floor before leaping until release. */
@@ -811,6 +814,7 @@ export interface FaultLineAbility extends AbilityCommon {
   range: number;
   hitHalfWidth: number;
   onHit: OnHit;
+  furrow: { halfWidth: number; duration: number; opensAfter: number };
   cratePush?: number;
 }
 

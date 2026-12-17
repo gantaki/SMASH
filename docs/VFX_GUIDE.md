@@ -399,7 +399,7 @@ attacker, so the body does not hide it), 0.08 m for something that belongs to th
 | What | Where |
 |---|---|
 | One module per effect, a class built on the shared `Kit` | `apps/client/src/game/render/vfx/<Effect>.ts` |
-| Earth parts (Krom's): `split` and `crackLine` (cracks from a point or along a line), `earthRing`, `runeRing`, `furrowMesh`, `trackMesh`, `plowMesh`, his stone (`stoneTextures`, `stoneMaterial`, `stoneBox`), `heave` and `fling` (stone pieces, one InstancedMesh a set), `chips`, `dust`; every floor layer with its dark pass (`under`) | `render/vfx/earth.ts` |
+| Earth parts (Krom's): `split` and `crackLine` (cracks from a point or along a line), `earthRing`, `furrowMesh`, `trackMesh`, `plowMesh`, his stone (`stoneTextures`, `stoneMaterial`, `stoneBox`), `heave` and `fling` (stone pieces, one InstancedMesh a set), `chips`, `dust`; every floor layer with its dark pass (`under`) | `render/vfx/earth.ts` |
 | Parts drawn as light: `fireBall` (ray-marched ball of fire with a tail), `ribbon` + `aimRibbon` + `helixRibbon` (a ribbon of flame, straight or wound), `ringWave` (a ring on the floor), `cracks` and `scorch` (cracks of fire and char), `smokeTexture` (soft smoke for `Kit.puff`), `lavaRockMaterial`, `flareAt`, and `marched` + `marchMain` + `FIRE_HEAD` for a volume of your own | `render/vfx/light.ts` |
 | Noise, fades, puffs, debris | `render/vfx/kit.ts` |
 | The id an ability names through `vfx.code`, with its event | `render/vfx/codeEffects.ts` (`CODE_VFX`) |
@@ -663,7 +663,7 @@ Code hooks (`CodeHook` in `codeEffects.ts`) and where they are drawn:
 | `wall` | a raised wall coming up, every frame it stands, its crumbling | `GameView`, `wallRaise`; `Fx` over the obstacles |
 | `dash` | every frame of a charge, and its catch | `Fx` over the champions; `GameView`, `dashHit` |
 | `brace` | every frame of a brace, and its burst | `Fx`, the braces; `GameView`, `nova` of a brace |
-| `fault` | a shock with a fading jade ridge | `GameView`, `faultLine` |
+| `fault` | a shock and a jade ridge tied to the ground obstacle | `GameView`, `Fx`, `faultLine` |
 | `ring` | a ring of walls rising, the ground inside while it stands, a slam inside | `GameView`, `ringRaise` and `slam`; `Fx`, the arenas |
 | `roll` | a companion's roll command: called out, rolling, a bounce, curling up | `GameView`, the companion's events; `Fx` over the companions |
 

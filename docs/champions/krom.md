@@ -13,7 +13,7 @@ changes its geometry (walls, a ring of walls, a rolling Boulder). Fault Line stu
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Maul | Strike a circle centred 2 m ahead. Tall hard walls block the strike. Bats crates away and sends the resting Boulder 6 m toward the cursor. | Wind-up 0.6 s at 65% movement, radius 1.8 m, 16 damage, cooldown 0.5 s. POWER every 5 s or when Stoneskin breaks. POWER lasts until release. It winds up for 0.9 s at 40% movement, roots for 0.6 s and deals 26 damage at the centre falling linearly to 12 at 2.8 m. |
-| RMB | Fault Line | Leap in place after 0.16 s. Ground effects pass underneath until impact. Shots can still hit. On landing, stun enemies and shove them sideways. | Wind-up 0.8 s, length 11 m, hit half-width 1.2 m, 16 damage, 0.6 s stun, 2 m weak shove. Cooldown 9 s. |
+| RMB | Fault Line | Leap in place after 0.16 s. Ground effects pass underneath until impact. Shots can still hit. On landing, stun enemies and shove them sideways. | Wind-up 0.8 s, length 11 m, hit half-width 1.2 m, 16 damage, 0.6 s stun, 2 m weak shove, 3 s barrier. Cooldown 9 s. |
 | Space | Ram | Hold to charge. Carry the first enemy hit to the end and 1.5 m further. Hitting the resting Boulder sends it rolling 8 m and ends the dash. | Minimum wind-up 0.3 s at 20% movement. Reach 2 m on tap or 8 m after holding 0.4 s from the press. Full dash lasts 0.4 s. 10 damage, cooldown 8 s. |
 | Shift + Space | Landslide (EX) | Longer Ram with control immunity through wind-up and dash. | 25 energy, range 2–11 m, 0.5 s at full length. |
 | Q | Stoneskin | Brace in place with a 30 HP shield and control immunity. Damage that breaks the shield grants POWER. Excess damage hits health. | Shield and immunity last 1 s. Control immunity continues if the shield breaks early. Cooldown 10 s. |
@@ -21,7 +21,7 @@ changes its geometry (walls, a ring of walls, a rolling Boulder). Fault Line stu
 | R | Boulder | Hold to roll a 55 HP boulder. After rolling it lies as solid cover for 5 s. | 25 energy. Curls for at least 0.2 s. Range 4 m on tap, 11 m after 0.8 s. Two bounces add 3 m each. 12 damage and 4 m knockback. Cooldown 12 s. |
 | X | Colosseum | Raise a ring of spiked stone walls. The arena boundary closes gaps near the edge. | 100 energy, stationary wind-up 0.4 s, range 3 m, radius 4.5 m, ten segments of 40 HP, duration 4.5 s. |
 
-The jade ridge is visual only. Everyone can cross it, including during knockback.
+After the sideways shove (0.25 s), the ridge blocks ground movement for 3 s. A knockback into it causes a slam. Shots, sight and leaps pass over it. The crystals sink and the crack fades over the last 0.5 s.
 
 ## How it plays
 
@@ -39,14 +39,13 @@ The jade ridge is visual only. Everyone can cross it, including during knockback
 
 ## Look
 
-Model `assets/characters/cairn.glb`; his two Maul clips (the plain swing and the two-handed charged blow) are keyed by
-hand so that the maul's head lands flat in the middle of the circle. The jade details share a palette and geometry in `render/vfx/jade.ts`.
+Model `assets/characters/cairn.glb`; both Maul swings use the two-handed slam. The short overhead cut and POWER reach ground contact on release. The jade details share a palette and geometry in `render/vfx/jade.ts`.
 
-- Maul cracks the ground. POWER adds jade fangs at the edge (`Maul.ts`). Fault Line leaves a passable jade ridge (`FaultLine.ts`).
+- Maul cracks the ground. POWER adds jade fangs at the edge (`Maul.ts`). Fault Line leaves a raised jade ridge (`FaultLine.ts`).
 - Ram trails light. Landslide adds two rows of short crystals and a central fissure (`Ram.ts`).
-- Stoneskin's glowing seals disappear when its shield breaks. The slabs and runes stay until control immunity ends (`Stoneskin.ts`).
+- Stoneskin's glowing seals disappear when its shield breaks. The slabs stay until control immunity ends (`Stoneskin.ts`).
 - Raise Wall has a flat jade inlay. Colosseum has long jade teeth on both faces of each segment (`World.ts`).
-- The Boulder rolls with a luminous core visible between stone plates (`Units.ts`). Jade sparks and dust trace its path (`Boulder.ts`).
+- The Boulder rolls with short jade spikes (`Units.ts`). Jade sparks and dust trace its path (`Boulder.ts`).
 
 Voiceover: slow and unhurried, every line drawn out with pauses, never loud except the Colosseum, which he roars; in the
 voice Mossbeard (`audio/voice/packs/cairn.ts`; [`assets/voice/README.md`](../../assets/voice/README.md)).

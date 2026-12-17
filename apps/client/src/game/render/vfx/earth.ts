@@ -1,5 +1,5 @@
 // Building blocks for earth effects drawn as light (docs/VFX_GUIDE.md §0), the counterpart of light.ts for Krom's kit:
-// the ground splitting in cracks of his light (from a point or along a line), rings with a dark partner, carved runes,
+// the ground splitting in cracks of his light (from a point or along a line), rings with a dark partner,
 // a furrow, a charge's bow wave and scrape, his stone as a texture (strata, cracks, moss) on plain boxes, and stone
 // pieces that heave out of the ground or fly, each set one InstancedMesh.
 // Earth and stone are objects lit by the scene; his magic is light that lives in their seams (additive). Every floor
@@ -211,7 +211,7 @@ export function crackLine(pal: Record<string, THREE.IUniform>, len: number, wid 
   return under(m, darkPass);
 }
 
-// ---------- rings, runes, a furrow, a charge ----------
+// ---------- rings, a furrow, a charge ----------
 
 /** A ring growing on the floor, with a dark partner so it stays coloured on the pale floor (on a unit square). */
 const RING_FRAG = /* glsl */ `
@@ -241,48 +241,6 @@ export function earthRing(kit: Kit, x: number, z: number, r0: number, r1: number
     setU(m, "uWid", wid / s);
     setU(m, "uA", a * (1 - k));
   });
-}
-
-/**
- * A ring of carved runes at uR0 m (the mesh is scaled to uR0 + 0.45): three strokes a cell, turned by uRot; the dark
- * pass engraves them. uOn (0 to 1) fades the whole ring in and out at once: it is never drawn round rune by rune.
- */
-const RUNES_FRAG = /* glsl */ `
-uniform float uA, uN, uOn, uRot, uR0, uS, uSeed, uTime;
-varying vec3 vL;
-${HEAD}
-float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
-void main() {
-  vec2 p = vL.xz * uS;
-  float r = length(p);
-  float q = fract((atan(p.y, p.x) + uRot) / 6.2831853) * uN;
-  float cell = floor(q);
-  float cw = 6.2831853 * uR0 / uN;
-  vec2 c = vec2((fract(q) - 0.5) * cw, r - uR0);
-  float d = 1e3;
-  for (int k = 0; k < 3; k++) {
-    float fk = float(k) + 1.13, cc = cell + 0.37;
-    vec2 A = (vec2(hash(vec3(cc, fk, uSeed + 2.1)), hash(vec3(cc, fk + 7.0, uSeed + 2.1))) - 0.5) * vec2(cw * 0.5, 0.34);
-    vec2 B = (vec2(hash(vec3(cc, fk + 3.0, uSeed + 2.1)), hash(vec3(cc, fk + 11.0, uSeed + 2.1))) - 0.5) * vec2(cw * 0.5, 0.34);
-    d = min(d, seg(c, A, B));
-  }
-  float glyph = 1.0 - smoothstep(0.022, 0.05, d);
-  float rims = exp(-pow((r - uR0 - 0.3) * 36.0, 2.0)) + exp(-pow((r - uR0 + 0.3) * 36.0, 2.0));
-  float lit = uOn;
-  float v = (glyph * 0.7 + rims * 0.22) * lit * uA;
-  if (uUnder > 0.0) gl_FragColor = vec4(uDark, clamp(v * 1.3, 0.0, 1.0) * uUnder);
-  else gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
-  #include <colorspace_fragment>
-}`;
-
-/** A ring of `n` runes at radius `r0` (m): set uOn, uRot, uA. */
-export function runeRing(pal: Record<string, THREE.IUniform>, r0: number, n: number, darkPass = 0.75): FloorMesh {
-  const s = r0 + 0.45;
-  const m = new THREE.Mesh(SQUARE, floorMat(RUNES_FRAG, { ...pal, uA: { value: 1 }, uN: { value: n }, uOn: { value: 1 }, uRot: { value: 0 }, uR0: { value: r0 }, uS: { value: s } }));
-  m.scale.setScalar(s);
-  m.renderOrder = 2;
-  m.position.y = 0.05;
-  return under(m, darkPass);
 }
 
 /**

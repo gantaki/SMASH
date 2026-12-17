@@ -2,7 +2,7 @@
 // from the middle out, which cool and stay as dark lines for a moment; shards of stone heave up round the edge and sink
 // back; a ring, a ring of sandstone dust, a little grit thrown up, motes of his light.
 // The charged blow (approved from the preview's `cairn.maulCharged`) is announced through its longer
-// wind-up: a ring of runes fades in round the edge of its wider circle, pebbles in the circle lift off the ground and
+// wind-up: pebbles in the circle lift off the ground and
 // tremble, sparks of his light are drawn in to the maul overhead. It lands harder: wider, brighter cracks that cool
 // longer, a double ring, tall fangs round the edge and small ones inside, a column of dust, twice the grit, and stone
 // fangs closing round the feet of each foe it roots, for as long as the root holds.
@@ -12,7 +12,7 @@ import { FANG, JADE_MAT } from "./jade.ts";
 import { TAU, rand, type RGB } from "../gfx.ts";
 import type { Kit } from "./kit.ts";
 import { tex } from "./kit.ts";
-import { ROCK, chipMaterial, chips, dust, dustRing, earthPalette, earthRing, heave, mats, motes, runeRing, shardMaterial, split, type FloorMesh, type HeaveItem } from "./earth.ts";
+import { ROCK, chipMaterial, chips, dust, dustRing, earthPalette, earthRing, heave, motes, shardMaterial, split, type HeaveItem } from "./earth.ts";
 import { flareAt } from "./light.ts";
 
 /** The cracks reach a little past the circle the blow hit (radius share). */
@@ -22,8 +22,6 @@ const SPLIT = { dur: 0.95, open: 0.08, cool: 0.5 };
 /** Shards heaving up round the edge: how many, how tall (m). */
 const SHARDS = { n: 8, h: [0.32, 0.5] as const };
 
-/** The charged blow's wind-up: the runes (radius share of its circle, how many, seconds to fade in and to go after the blow). */
-const RUNES = { r: 0.93, n: 12, fade: 0.15, out: 0.45 };
 /** Pebbles lifting in the circle on the wind-up: how many, how high (m). */
 const PEBBLES = { n: 12, up: [0.3, 0.6] as const };
 /** Where the sparks gather: the maul's head, raised behind his shoulders (m back along the aim, m up). */
@@ -35,10 +33,8 @@ const INNER = { n: 5, h: [0.25, 0.4] as const };
 const CUFFS = { n: 4, r: 0.42, h: 0.42 };
 
 interface WindUp {
-  runes: FloorMesh;
   pebbles: THREE.InstancedMesh;
   pp: { a: number; r: number; s: number; ph: number; up: number }[];
-  t: number;
   flared: number;
 }
 
@@ -57,19 +53,12 @@ export class Maul {
     const kit = this.kit;
     let w = this.winds.get(id);
     if (!w) {
-      const runes = runeRing(earthPalette(col, hex), r * RUNES.r, RUNES.n, 0.7);
       const pebbles = new THREE.InstancedMesh(ROCK, chipMaterial(), PEBBLES.n);
       pebbles.frustumCulled = false;
-      kit.group.add(runes, pebbles);
+      kit.group.add(pebbles);
       const pp = Array.from({ length: PEBBLES.n }, () => ({ a: rand(0, TAU), r: Math.sqrt(rand(0.05, 1)) * r * 0.86, s: rand(0.08, 0.15), ph: rand(0, TAU), up: rand(...PEBBLES.up) }));
-      this.winds.set(id, (w = { runes, pebbles, pp, t: 0, flared: 0 }));
+      this.winds.set(id, (w = { pebbles, pp, flared: 0 }));
     }
-    w.t += dt;
-    const u = w.runes.material.uniforms;
-    w.runes.position.set(cx, 0.05, cz);
-    u.uOn!.value = Math.min(1, w.t / RUNES.fade);
-    u.uRot!.value = 0.25 * w.t;
-    u.uA!.value = 0.55 + 0.45 * k * k;
     // Pebbles lift and tremble, harder as the blow comes.
     const time = kit.time;
     w.pp.forEach((q, i) => {
@@ -104,9 +93,9 @@ export class Maul {
     }
   }
 
-  /** The charged wind-ups still running (by unit id); the others are dropped (a blow fades its runes out, see play). */
+  /** The charged wind-ups still running (by unit id); the others are dropped. */
   retain(alive: Set<number>): void {
-    for (const [id, w] of this.winds) if (!alive.has(id)) this.drop(id, w, false);
+    for (const [id, w] of this.winds) if (!alive.has(id)) this.drop(id, w);
   }
 
   /**
@@ -115,7 +104,7 @@ export class Maul {
    */
   play(id: number, x: number, z: number, r: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, charged = false, rooted: readonly { x: number; z: number }[] = [], rootFor = 0): void {
     const w = this.winds.get(id);
-    if (w) this.drop(id, w, true);
+    if (w) this.drop(id, w);
     if (charged) return this.playCharged(x, z, r, col, hex, rooted, rootFor);
     const kit = this.kit;
     const pal = earthPalette(col, hex);
@@ -174,23 +163,13 @@ export class Maul {
     motes(kit, x, 0.25, z, 30, col, { spd: 6.5, up: 0.3, life: 0.45, jit: r * 0.5 });
   }
 
-  /** Drops a wind-up: its pebbles at once; its runes fade out over a moment after a blow, or at once. */
-  private drop(id: number, w: WindUp, fadeOut: boolean): void {
+  private drop(id: number, w: WindUp): void {
     w.pebbles.removeFromParent();
     w.pebbles.dispose();
     this.winds.delete(id);
-    if (fadeOut) {
-      const u = w.runes.material.uniforms;
-      const a0 = u.uA!.value as number;
-      w.runes.removeFromParent();
-      this.kit.fade(w.runes, mats(w.runes), RUNES.out, (k) => (u.uA!.value = a0 * (1 - k)));
-    } else {
-      w.runes.removeFromParent();
-      for (const m of mats(w.runes)) m.dispose();
-    }
   }
 
   clear(): void {
-    for (const [id, w] of this.winds) this.drop(id, w, false);
+    for (const [id, w] of this.winds) this.drop(id, w);
   }
 }
