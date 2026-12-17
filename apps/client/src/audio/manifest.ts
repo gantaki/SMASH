@@ -399,6 +399,7 @@ export const MUSIC: Record<string, MusicDef> = {
   last_dance_at_dawn: m("last_dance_at_dawn", 0.35),
   main_theme_battle: m("main_theme_battle", 0.35),
   natural_and_coherent: m("natural_and_coherent", 0.35),
+  half_time_pulse: m("half_time_pulse", 0.35),
   main_menu: m("main_menu", 0.35),
 };
 
