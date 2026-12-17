@@ -436,9 +436,9 @@ still lands. It is not a status: it is read off the action in progress.
   wind-up less its first moment, over which the champion fades out (a stun in that first moment still stops a blink).
   A wind-up's way can also run on for a moment after the arrival (`after`), while the champion comes back: starting
   another ability ends that at once except during Moonbeam, which locks actions through its return.
-- **Moonbeam** fades for 0.2 s, then hides the model for 1.2 s before blinking to the latest legal aim and
-  fading back in for 0.2 s. The last two phases are immaterial. Each endpoint creates a spotlight with one
-  contact per enemy independent of periodic hazard damage.
+- **Moonbeam** fades for 0.1 s, then hides the model for 0.6 s before blinking to the latest legal aim and
+  fading back in for 0.1 s. The last two phases are immaterial. Each endpoint creates a spotlight lasting 0.8 s with
+  light on entry and every 0.5 s per enemy, independent of periodic hazard damage.
 - **Now** (seconds immaterial, from the data): Grakk's Leap 0.35, Chanchu's Belly Flop 0.35, Atrax's Pounce 0.24 (each
   of its two leaps), Trill's Flutter 0.3; Pyra's Blink and Phalena's Flit 0.15 of their 0.2 s wind-up; Senba's Slip
   0.6, the owner's exception (8 December 2026): its whole 0.3 s wind-up from the press and 0.3 s after she arrives;

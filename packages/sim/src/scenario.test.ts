@@ -2543,35 +2543,35 @@ describe("Lune", () => {
     expect(6 - c.b.z).toBeCloseTo((1 + 3 * rules.displacement.lightPerStack) * rules.displacement.cap, 1);
   });
 
-  it("Moonbeam disappears, tracks late aim within eight metres and locks actions through the return", () => {
+  it("Moonbeam disappears, tracks late aim within ten metres and locks actions through the return", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 12);
     place(s.b, 10, -10);
     s.press(0, "mobility", 0, 12);
     s.inputs[0].move = { x: 1, z: 0 };
-    s.run(0.1);
+    s.run(0.05);
     expect(spotlightOpacity(s.a)).toBeCloseTo(0.5);
     expect(isImmaterial(s.a)).toBe(false);
-    s.run(0.1);
+    s.run(0.05);
     expect(spotlightOpacity(s.a)).toBe(0);
     expect(isImmaterial(s.a)).toBe(true);
     expect(s.state.zones).toHaveLength(1);
     hurt(ctxOf(s.state), s.a, 10, s.b);
     expect(s.a.hp).toBe(s.a.maxHp);
     s.press(0, "primary", -4.5, -5);
-    s.run(1.2 - TICK_DT);
+    s.run(0.6 - TICK_DT);
     expect(s.a.z).toBeCloseTo(12);
     expect(s.a.x).toBeCloseTo(-4.5);
     s.run(TICK_DT);
-    expect(s.a.z).toBeCloseTo(4);
+    expect(s.a.z).toBeCloseTo(2);
     expect(s.a.cooldowns.mobility).toBeCloseTo(8.5);
     expect(s.state.zones).toHaveLength(2);
     s.press(0, "q", 0, 0);
-    s.run(0.1);
+    s.run(0.05);
     expect(s.a.cast).toBeNull();
     expect(spotlightOpacity(s.a)).toBeCloseTo(0.5);
     expect(isImmaterial(s.a)).toBe(true);
-    s.run(0.1);
+    s.run(0.05);
     expect(isImmaterial(s.a)).toBe(false);
     expect(spotlightOpacity(s.a)).toBe(1);
   });
@@ -2579,7 +2579,7 @@ describe("Lune", () => {
   it("a stun during the fade prevents both the disappearance and the beams", () => {
     const s = scene("lune", "grakk");
     s.press(0, "mobility", 0, 0);
-    s.run(0.1);
+    s.run(0.05);
     applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 1 }, { source: s.b });
     s.run(1.5);
     expect(spotlightOpacity(s.a)).toBe(1);
@@ -2587,19 +2587,27 @@ describe("Lune", () => {
     expect(of(s.events, "zoneSpawn")).toHaveLength(0);
   });
 
-  it("each beam lights late entrants once without damage", () => {
+  it("each beam gives two independent stacks without damage, even over a hazard", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 12);
-    place(s.b, 10, -10);
+    place(s.b, -4.5, 10.2);
+    s.b.hazardTick = 2;
     s.press(0, "mobility", -4.5, 6);
-    s.run(0.4);
-    place(s.b, -4.5, 12);
-    s.run(0.8);
-    expect(statusOf(s.b, "light")?.amount).toBe(1);
-    s.run(0.3);
+    const stacks = () => statusOf(s.b, "light")?.amount;
+    s.run(0.1);
+    expect(stacks()).toBe(1);
+    s.run(0.5 - TICK_DT);
+    expect(stacks()).toBe(1);
+    s.run(TICK_DT);
+    expect(stacks()).toBe(2);
+    s.run(0.2);
     place(s.b, -4.5, 8);
-    s.run(1.5);
-    expect(statusOf(s.b, "light")?.amount).toBe(2);
+    s.run(TICK_DT);
+    expect(stacks()).toBe(3);
+    s.run(0.5);
+    expect(stacks()).toBe(4);
+    s.run(0.3);
+    expect(stacks()).toBe(4);
     expect(s.b.hp).toBe(s.b.maxHp);
     expect(s.state.zones).toHaveLength(0);
   });

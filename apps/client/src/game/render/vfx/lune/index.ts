@@ -1,3 +1,4 @@
+import { CastingLight } from "./Moonlight.ts";
 // Lune's code effects (docs/VFX_GUIDE.md §9, "A champion's module"), ported from the approved preview
 // (tools/vfx-preview/kits/lune.js): moonlight and tide, one file per effect, her parts in parts.ts.
 
@@ -12,7 +13,7 @@ import type { Part } from "./own.ts";
 import { Repulse } from "./Repulse.ts";
 
 export const luneFx: ChampionFxFactory = (kit) => {
-  const parts: Part[] = [new Moonshard(kit), new Ebb(kit), new Moonbeam(kit), new Repulse(kit), new Moonring(kit), new Moon(kit), new Collapse(kit)];
+  const parts: Part[] = [new CastingLight(kit), new Moonshard(kit), new Ebb(kit), new Moonbeam(kit), new Repulse(kit), new Moonring(kit), new Moon(kit), new Collapse(kit)];
   const fx: ChampionFx = {
     claims: (e, c) => parts.some((p) => p.claims?.(e, c) ?? false),
     event(e, c) {

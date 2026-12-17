@@ -1208,7 +1208,7 @@ export function spawnZone(ctx: Ctx, ownerId: number, team: 0 | 1, x: number, z: 
     onTick: spec.onTick,
     color: spec.color,
     abilityId,
-    ...(spec.once ? { touched: [] } : {}),
+    ...(spec.independent ? { nextContact: {} } : {}),
     sink: spec.sink ?? null,
     inside: [],
     sunk: [],
@@ -1256,10 +1256,10 @@ export function updateZones(ctx: Ctx): void {
     for (const z of state.zones) {
       if (z.team === u.team) continue;
       if (Math.hypot(u.x - z.x, u.z - z.z) >= z.radius + u.radius * rules.areaBodyFactor) continue;
-      if (z.touched) {
-        if (u.kind === "champion" && !z.touched.includes(u.id) &&
+      if (z.nextContact) {
+        if (u.kind === "champion" && z.time <= (z.nextContact[u.id] ?? z.duration) + 1e-9 &&
             applyOnHit(ctx, u, z.onTick, unitById(state, z.owner) ?? null, z.x, z.z, { ground: true, ability: z.abilityId }))
-          z.touched.push(u.id);
+          z.nextContact[u.id] = z.time - z.tickInterval;
       } else if (u.hazardTick <= 0 && (!best || z.onTick.damage > best.onTick.damage)) best = z;
     }
     if (best) {
@@ -1309,7 +1309,7 @@ function tickOrbInZones(ctx: Ctx): void {
   if (orb.hazardTick > 0 || !orb.alive) return;
   let best: (typeof state.zones)[number] | null = null;
   for (const z of state.zones) {
-    if (z.touched || Math.hypot(orb.x - z.x, orb.z - z.z) >= z.radius + pad) continue;
+    if (z.nextContact || Math.hypot(orb.x - z.x, orb.z - z.z) >= z.radius + pad) continue;
     if (!best || z.onTick.damage > best.onTick.damage) best = z;
   }
   if (best) {

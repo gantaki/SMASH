@@ -19,9 +19,9 @@ needs a wall, the Moon or the Collapse to land in. Ebb can slam on its own. Ligh
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Moonshard | A volley of shards, each aimed at the cursor as it is then. Each hit leaves a stack of `light`. A stun, a shove or her own cancel cuts the volley short | Wind-up 0.2 s (move ×0.2, also while the volley is out). 3 shards 0.12 s apart, 30 m/s, 9 m, hitbox 0.38 m, 5 dmg + 1 stack of light (up to 5, 2.5 s). cd 0.7 s from the first shot: a volley every 0.9 s |
-| RMB | Ebb | A wave that can slam an unlit target. Light adds 0.5 m per stack and stays on the target. The wave launches crates. | Wind-up 0.75 s (move ×0.2), 40 m/s, 13 m, hitbox 0.5 m, 18 dmg, 2.5 m knockback over 0.35 s (5 m on five stacks), cd 5 s |
+| RMB | Ebb | A wave that can slam an unlit target. Light adds 0.5 m per stack and stays on the target. The wave launches crates. | Wind-up 0.7 s (move ×0.2), 40 m/s, 13 m, hitbox 0.5 m, 18 dmg, 2.5 m knockback over 0.35 s (5 m on five stacks), cd 5 s |
 | Shift+RMB | Undertow (EX) | A wider wave. Applies three stacks of light before the shove, up to five total. | 25 energy, 20 dmg, hitbox 0.7 m, 3.5 m base knockback (5 m against an unlit champion, 6 m at five stacks) |
-| Space | Moonbeam | Fade out, disappear, then materialize at the latest cursor position. Both spots leave a shaft of moonlight that applies one stack of light per enemy, including late entrants. | 0.2 s vulnerable fade, 1.2 s absent, 0.2 s protected return. Range 8 m, cd 8.5 s on arrival. Each beam lasts 1.5 s, r 2 m, 0 damage, light for 2.5 s (max 5) |
+| Space | Moonbeam | Fade out, disappear, then materialize at the latest cursor position. Both spots leave a shaft of moonlight that applies light on entry and every 0.5 s per enemy. | 0.1 s vulnerable fade, 0.6 s absent, 0.1 s protected return. Range 10 m, cd 8.5 s on arrival. Each beam lasts 0.8 s, r 2 m, 0 damage, light for 2.5 s (max 5) |
 | Q | Repulse | A burst of moonlight at a point she picks, under her own feet too, after a short delay drawn on the floor: everything inside is thrown out from its middle | Cast 0.2 s (move ×0.6), up to 7 m, after 0.45 s, r 3.5 m: 10 dmg + knockback 3 m (0.3 s, 5.5 m on five stacks). cd 9 s |
 | E | Moonring | A circle at a point, drawn for its delay; then a pool of moonlight lies there: every tick, enemies in it are hurt and made lighter. No wall and no slow: it holds nobody in | Wind-up 0.3 s (move ×0.3), up to 9 m, r 3 m, 0.5 s delay. Pool 3 s: every 0.5 s 4 dmg + 1 stack of light (the shards' own: up to 5, 2 s; five after 2 s in it, up to 24 dmg for one who stays). cd 9 s |
 | R | Moon | Flying companion, 45 HP. Flies to a point and is a gravity well: enemies drift in, crates are flung in and hit who is in the way. Traps enemy shots, catches her shards in orbit and curves her other shots | 25 energy, up to 11 m, 4 s, r 5 m. Enemies pulled at 2.6 m/s, crates at 10 m/s. Up to 8 shards circling 1.8 m out at 16 m/s; other shots turn 90°/s. cd 12 s |
@@ -60,10 +60,10 @@ Moon's pull, the Collapse's drag): each stack makes it 10% faster. `adrift` mult
 - **Undertow reaches farther.** Its wider wave adds three stacks before applying the 3.5 m base shove.
   An unlit champion travels 5 m, one with a single stack travels 5.5 m and one with two or more travels 6 m.
   Undertow deals 20 damage and Ebb deals 18. They share the 5 s cooldown.
-- **Moonbeam buys time to choose a landing.** Interrupt the first 0.2 s to stop it. Once the model disappears,
+- **Moonbeam buys time to choose a landing.** Interrupt the first 0.1 s to stop it. Once the model disappears,
   only the caster sees the landing marker. Aim until the second beam lights up. The closest legal spot within
-  8 m is used. Lune cannot move, attack, command the Moon or cancel during the blink. Enemies can prepare a
-  hit at the second beam for the end of the 0.2 s return. The beams can each mark the same enemy once.
+  10 m is used. Lune cannot move, attack, command the Moon or cancel during the blink. Enemies can prepare a
+  hit at the second beam for the end of the 0.1 s return. Each beam can give two stacks to the same enemy.
 - **The Collapse drags faster than a walk** (7 against 6.6 m/s). While Lune is immaterial no drag
   takes hold. In, then out: slams all round, further on light targets (4.5 m, 7 m out of a Moonring). It was 8 m/s and 34 damage, cut on the owner's
   call: it hauled too hard for what it then dealt. On a target lit by Moonring the drag carries further.
@@ -76,7 +76,7 @@ Moon's pull, the Collapse's drag): each stack makes it 10% faster. `adrift` mult
   lever is the delay (0.45 s), then its radius; the shield is not to come back on this button.
 - Is the bend toward the Moon easy to read from the wake of Ebb?
 - Check Ebb’s 5 s cooldown against opponents near hard walls, especially when Undertow can reach a second wall angle.
-- Can opponents read the 0.2 s return in time to punish it? Check the overlap between Moonbeam and Moonring.
+- Can opponents read the 0.1 s return in time to punish it? Check the overlap between Moonbeam and Moonring.
 - Moonring lost its wall (ADR 0056), then its slow: her shoves need the map again, and nothing of hers holds a body
   still. Does she still slam enough, and does she get peeled off by a diver she can no longer slow?
 - The volley went from 4 shards at 10 m to 3 at 9 m, quicker to start: a full volley deals 15 damage.
@@ -86,7 +86,7 @@ Moon's pull, the Collapse's drag): each stack makes it 10% faster. `adrift` mult
 Model `assets/characters/lune.glb`. Every effect is in code (`render/vfx/lune/`): needles of light with dust left
 hanging, and a spark circling the target for each stack of light (`Moonshard.ts`); the crest of a moon wave over a tide
 strip following the curve of the shot, wider on Undertow (`Ebb.ts`), and a descending silver cone at each
-end of Moonbeam (`Moonbeam.ts`). A wall of tide rushes out from the point of the burst
+end of Moonbeam (`Moonbeam.ts`). Paired crescents rise during casts. A six-pointed wave expands on Repulse (`Moonlight.ts`). A wall of tide rushes out from the point of the burst
 (`Repulse.ts`); a small moon in her hand and a pool of moonlight, its streaks drifting outward, where the circle closes (`Moonring.ts`); a half-lit moon
 with tide flowing inward over the floor (`Moon.ts`); a spiral, a wall of tide closing in and a column of light for the
 Collapse (`Collapse.ts`).

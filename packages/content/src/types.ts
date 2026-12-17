@@ -555,8 +555,8 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
 export interface ZoneSpec {
-  /** Apply once on contact per enemy, independently of periodic floor damage. */
-  once?: boolean;
+  /** Tick per enemy from first contact, independently of periodic floor damage. */
+  independent?: boolean;
   radius: number;
   duration: number;
   tickInterval: number;

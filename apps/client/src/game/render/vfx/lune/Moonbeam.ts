@@ -1,13 +1,12 @@
 // A silver cone descending onto a pool of light. The zones persist independently of the hidden caster.
-import * as THREE from "three";
+import { moonlight } from "./Moonlight.ts";
 import { spotlightBlink, spotlightOpacity } from "@smash/sim";
 import type { SimEvent } from "@smash/sim";
 import type { FxCtx } from "../kits.ts";
 import { codeOf, count, type Kit, type Part } from "./own.ts";
-import { drop, dust, pillar, pullDisc, SILVER, under, type Fm } from "./parts.ts";
+import { drop, dust, SILVER, type Fm } from "./parts.ts";
 import { TAU, rand } from "../../gfx.ts";
 
-const CONE = new THREE.CylinderGeometry(0.22, 1, 1, 48, 1, true).translate(0, 0.5, 0);
 const CODE = "lune_moonbeam";
 
 export class Moonbeam implements Part {
@@ -18,12 +17,12 @@ export class Moonbeam implements Part {
     return (e.t === "zoneSpawn" || e.t === "abilityFire") && codeOf(e.abilityId) === CODE;
   }
 
-  private draw(id: number, x: number, z: number, radius: number, alpha: number, time: number, dt: number): void {
+  private draw(id: number, x: number, z: number, radius: number, alpha: number, time: number, dt: number, pulse = 0): void {
     let beam = this.beams.get(id);
     if (!beam) {
-      const cone = pillar(-0.6);
-      cone.geometry = CONE;
-      const floor = under(pullDisc(radius), 0.6);
+      const cone = moonlight("beam");
+      const floor = moonlight("pool");
+      floor.scale.setScalar(radius);
       this.kit.group.add(cone, floor);
       beam = { cone, floor, seen: true };
       this.beams.set(id, beam);
@@ -33,10 +32,11 @@ export class Moonbeam implements Part {
     cone.position.set(x, 0, z);
     cone.scale.set(radius, 7, radius);
     cone.material.uniforms.uTime!.value = time;
-    cone.material.uniforms.uA!.value = 0.55 * alpha;
+    cone.material.uniforms.uA!.value = alpha;
+    floor.material.uniforms.uPhase!.value = pulse;
     floor.position.set(x, 0.04, z);
-    floor.material.uniforms.uA!.value = 0.48 * alpha;
-    floor.material.uniforms.uOff!.value = time * 0.35;
+    floor.material.uniforms.uA!.value = alpha;
+    floor.material.uniforms.uTime!.value = time;
     for (let i = count(25 * alpha, dt); i > 0; i--) {
       const a = rand(0, TAU);
       const r = rand(0.1, 0.7) * radius;
@@ -54,8 +54,9 @@ export class Moonbeam implements Part {
     }
     for (const z of c.state.zones) {
       if (codeOf(z.abilityId) !== CODE) continue;
-      const alpha = Math.min(1, z.time / 0.4) * (0.58 + 0.42 * Math.exp(-5 * (z.duration - z.time)));
-      this.draw(z.id, z.x, z.z, z.radius, alpha, c.time, dt);
+      const age = (z.duration - z.time) % z.tickInterval;
+      const alpha = Math.min(1, z.time / 0.18) * (0.74 + 0.26 * Math.exp(-8 * age));
+      this.draw(z.id, z.x, z.z, z.radius, alpha, c.time, dt, age / z.tickInterval);
     }
     for (const [id, beam] of this.beams) {
       if (beam.seen) beam.seen = false;

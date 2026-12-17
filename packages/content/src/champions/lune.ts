@@ -2,8 +2,8 @@ import { moon } from "../companions.ts";
 import type { Champion, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
-const FADE = 0.2;
-const HIDDEN = 1.2;
+const FADE = 0.1;
+const HIDDEN = 0.6;
 const LILAC = "#b9a4ff";
 
 /**
@@ -60,7 +60,7 @@ export const lune: Champion = {
         icon: "ebb",
         // The heavy hit (ADR 0062): a strong shove on a 5 s cooldown, extended by light.
         cooldown: 5,
-        castTime: 0.75,
+        castTime: 0.7,
         castMoveMultiplier: 0.2,
         speed: 40,
         range: 13,
@@ -89,15 +89,15 @@ export const lune: Champion = {
       kind: "blink",
       id: "lune.moonbeam",
       name: "Moonbeam",
-      description: "Fades in {0.2 s}, *Immaterial* for {1.2 s}, then returns at the cursor within {8 m} over {0.2 s}. Both beams last {1.5 s} and give [light] once per enemy.",
+      description: "Fades in {0.1 s}, stays *Immaterial* for {0.6 s}, returns at the cursor within {10 m} over {0.1 s}. Each beam lasts {0.8 s}, adding [light] on entry and every {0.5 s}.",
       icon: "float",
       cooldown: 8.5,
       castTime: FADE + HIDDEN,
       castMoveMultiplier: 0,
-      maxRange: 8,
+      maxRange: 10,
       immaterial: { phase: "windup", skipStart: FADE, skipEnd: 0, after: FADE },
       spotlight: {
-        hidden: HIDDEN, radius: 2, duration: 1.5, tickInterval: 1.5, once: true,
+        hidden: HIDDEN, radius: 2, duration: 0.8, tickInterval: 0.5, independent: true,
         onTick: { damage: 0, light: { maxStacks: 5, duration: 2.5 } }, color: LILAC,
       },
       recovery: FADE,

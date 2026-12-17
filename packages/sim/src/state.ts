@@ -745,7 +745,8 @@ export interface GroundEffect {
 
 /** Lingering hazard zone on the ground (boiling broth, chili sauce trail). */
 export interface HazardZone {
-  touched?: number[];
+  /** Remaining zone lifetime at which each enemy can next be affected. */
+  nextContact?: Record<number, number>;
   id: number;
   owner: number;
   team: Team;
