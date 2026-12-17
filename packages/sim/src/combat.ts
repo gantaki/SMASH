@@ -17,7 +17,7 @@ import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { contactAt, coverContact, shoveImpacts } from "./solids.ts";
-import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, airborneCast, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -215,6 +215,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Inside another unit (swallowed, a rider on its host): out of the fight for everything that does not reach in.
   if (target !== "orb" && target.inside >= 0 && !opts.inside) return false;
 
+  // Ground hits, including control without damage, pass under a perch or a jump during wind-up.
+  if (opts.ground && target !== "orb" && (hasStatus(target, "perch") || airborneCast(target))) return false;
   // A raised shield (BlockAbility) stops a direct hit from in front whole, before anything else is asked: no damage,
   // nothing it carries (a status, a shove, a pull), a touch that deals nothing included. A blow is punished.
   if (source && target !== "orb" && target.kind === "champion" && source.team !== target.team && !target.dead && inBlockArc(target, opts)) {
@@ -230,8 +232,6 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   }
   if (damage <= 0) {
     if (target === "orb") return state.orb.alive;
-    // (Nor does a ground strike that deals nothing reach a perch: a circle that only puts a status on, a Paper Frog.)
-    if (opts.ground && hasStatus(target, "perch")) return false;
     if (target.dead || isInvulnerable(target)) return false;
     if (metric && credit && target.kind === "champion") recordContact(state, credit, target, metric, 0, opts.release);
     return true;
@@ -251,8 +251,6 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   }
 
   if (target.dead) return false;
-  // Up on a perch, what strikes the ground does not reach (status `perch`).
-  if (opts.ground && hasStatus(target, "perch")) return false;
 
   // Fog of war: a hit gives away both ends of it for a moment. A countered or braced hit still shows the attacker.
   const until = state.roundTime + rules.vision.revealTime;

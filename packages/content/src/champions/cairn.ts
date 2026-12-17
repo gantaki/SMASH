@@ -51,9 +51,10 @@ export const cairn: Champion = {
     },
     secondary: {
       kind: "faultLine",
+      takeoffShare: 0.2,
       id: "cairn.faultLine",
       name: "Fault Line",
-      description: "Stand still for {0.8 s}. Split the ground for {11 m}, deal {16 damage}, [stun] for {0.6 s} and push sideways ({weak} *Knockback* {2 m}). Blocks movement for {3 s}.",
+      description: "Leap over ground attacks. At {0.8 s} split the floor ({11 m}): {16 damage}, [stun] {0.6 s}, {weak} sideways *Knockback* {2 m}. Blocks movement for {3 s}.",
       icon: "shatter",
       cooldown: 9,
       castTime: 0.8,

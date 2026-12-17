@@ -51,7 +51,7 @@ import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { huntPress, openWhistle } from "./hunt.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, companionLanding, recastOpen, topLanding } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
+import { abilityOf, airborneCast, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, jinxFizzle, removeStatus, statFactor, statusOf } from "./status.ts";
 import { seenBy, visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
@@ -772,6 +772,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const onHit = empowered ? a.empoweredOnHit! : a.onHit;
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
+      if (t !== "orb" && airborneCast(t)) continue;
       const distance = Math.hypot(pos.x - cx, pos.z - cz);
       if (distance >= radius + pos.radius * rules.areaBodyFactor) continue;
       if (ctx.state.obstacles.some(o => o.alive && OBSTACLES[o.kind].tall && OBSTACLES[o.kind].body === "hard" && segmentHitsObstacle(o, u, pos, 0))) continue;
@@ -1023,6 +1024,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     };
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
+      if (t !== "orb" && airborneCast(t)) continue;
       const c = across(pos.x, pos.z);
       if (c.end >= a.hitHalfWidth + pos.radius * rules.areaBodyFactor) continue;
       // Thrown straight away from the line: the blow comes from the nearest point on it (a hair to the other side for

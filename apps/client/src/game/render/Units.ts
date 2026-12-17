@@ -13,6 +13,7 @@ import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type
 import { ImpactMotion, type Contact } from "./impactMotion.ts";
 import { mothMotion } from "./mothRig.ts";
 import { Animator, type StrikeTiming } from "./animator.ts";
+import { faultCharge, faultHeight } from "./vfx/FaultCharge.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { CounterAura } from "./counterAura.ts";
 import { CounterShell } from "./counterShell.ts";
@@ -1423,6 +1424,7 @@ export class ChampionView {
   private readonly moth?: ReturnType<typeof mothMotion>;
   /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
   private readonly weaponGlow: WeaponGlow | null;
+  private readonly faultLight: ReturnType<typeof faultCharge>;
   /** The flames on the model's candles (render/candleFlames.ts), when it has any. */
   private readonly flames: CandleFlames | null;
   /** The shell drawn over the model while it stands in a counter (render/counterShell.ts), when its kit has one. */
@@ -1619,6 +1621,8 @@ export class ChampionView {
     const counters = Object.values(this.champion.abilities).some((a) => a.kind === "counter" || a.kind === "fakeOut" || a.ex?.kind === "counter" || a.ex?.kind === "fakeOut");
     const look = CounterShell.lookOf(this.champion.id, this.champion.color);
     this.counterShell = counters ? new CounterShell(this.body, look) : null;
+    this.faultLight = this.rig.anim && this.champion.abilities.secondary?.kind === "faultLine"
+      ? faultCharge(this.rig.anim.root, [...this.pcol], this.champion.color, reducedMotion) : null;
     this.counterAura = counters ? new CounterAura(this.root, look) : null;
   }
 
@@ -1995,6 +1999,9 @@ export class ChampionView {
     const { root, body, rig, particles } = this;
     // Alive again (next round, training respawn): put the model back together.
     if (this.ragdoll && !u.dead) this.endRagdoll();
+    const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
+    const windUp = !u.dead && u.cast && u.cast.total > 0 && casting?.kind === "faultLine" ? 1 - u.cast.time / u.cast.total : 0;
+    this.faultLight?.(windUp);
     if (this.ragdoll) {
       this.ragdoll.update(dt);
       if (this.voidMelt >= 0) {
@@ -2033,6 +2040,7 @@ export class ChampionView {
     // Coming down on a stake: the arc ends on its top, and the perch that follows starts there.
     if (u.leap && this.leapTop !== null) this.lift = k * this.leapTop;
     this.height = u.leap ? Math.sin(k * Math.PI) * 2 + (this.leapTop !== null ? this.lift : 0) : this.lift + CARRY_HEIGHT * this.carry;
+    if (casting?.kind === "faultLine") this.height += faultHeight((windUp - casting.takeoffShare) / (1 - casting.takeoffShare));
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
     this.ring.position.y = 0.03 - (u.leap ? 0 : this.height);
@@ -2059,7 +2067,6 @@ export class ChampionView {
       const spinning = channel && abilityClip(this.rig.anim?.setup, channel.id)?.spin;
       this.spin = spinning ? this.spin + dt * spinning : 0;
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
-      const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
       const turning = casting?.kind === "bristle" && u.cast ? 1 - u.cast.time / u.cast.total : 0;
       const about = hasStatus(u, "bristle") ? Math.PI : turning * Math.PI;
       this.about += (about - this.about) * Math.min(1, dt * ABOUT_TURN_RATE);

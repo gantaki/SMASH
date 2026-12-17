@@ -1,8 +1,10 @@
 // The control skills on E (ADR 0021) and the companion links that came with them: one scripted scenario each.
 import { describe, expect, it } from "vitest";
 import { cairn, gochu, grakk, pyra, quill, standard, tally, wisp, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, setStatus, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, createRng, offGround, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, setStatus, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { rules } from "@smash/content";
+import { applyOnHit, hurt } from "./combat.ts";
+import { spawnZone } from "./projectiles.ts";
 import { startRound } from "./state.ts";
 import { eyespots, lend } from "./testKinds.ts";
 
@@ -178,6 +180,45 @@ describe("Krom's Fault Line", () => {
   const line = cairn.abilities.secondary!;
   if (line.kind !== "faultLine") throw new Error("expected a fault line");
   // Open ground at x = -4 from z = 13 down to z = 3.
+
+  it("leaves the ground only after takeoff, avoiding ground damage and control but remaining hittable by shots", () => {
+    const s = scene("cairn", "pyra");
+    const ctx = { state: s.state, events: [], rng: createRng(1), dt: TICK_DT };
+    place(s.a, -4, 13);
+    place(s.b, -4, 9);
+    s.press(0, "secondary", -4, 3);
+    s.run(0.1);
+    expect(offGround(s.a)).toBe(false);
+    expect(hurt(ctx, s.a, 4, s.b, { ground: true })).toBe(true);
+    s.run(0.12);
+    expect(offGround(s.a)).toBe(true);
+    expect(hurt(ctx, s.a, 4, s.b, { ground: true })).toBe(false);
+    expect(applyOnHit(ctx, s.a, { damage: 0, status: [{ id: "stun", duration: 1 }] }, s.b, -4, 13, { ground: true })).toBe(false);
+    const hp = s.a.hp;
+    s.press(1, "primary", -4, 13);
+    s.run(0.5);
+    expect(offGround(s.a)).toBe(true);
+    expect(s.a.hp).toBe(hp - 10);
+    const ev = s.run(0.11);
+    expect(of(ev, "faultLine")).toHaveLength(1);
+    expect(offGround(s.a)).toBe(false);
+    expect(hurt(ctx, s.a, 4, s.b, { ground: true })).toBe(true);
+  });
+
+  it("clears a ground zone until landing, then takes its next tick", () => {
+    const s = scene("cairn", "gochu");
+    const scuttle = gochu.abilities.mobility!;
+    if (scuttle.kind !== "scurry" || !scuttle.trail) throw new Error("expected a trail");
+    place(s.a, -4, 13);
+    place(s.b, 5, 8);
+    s.press(0, "secondary", -4, 3);
+    s.run(0.21);
+    spawnZone({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b.id, s.b.team, s.a.x, s.a.z, scuttle.trail.zone, scuttle.id);
+    s.run(0.55);
+    expect(hasStatus(s.a, "burn")).toBe(false);
+    s.run(0.6);
+    expect(hasStatus(s.a, "burn")).toBe(true);
+  });
 
   it("throws an enemy out to the side it stands on, then opens a furrow nobody walks across", () => {
     for (const side of [1, -1]) {

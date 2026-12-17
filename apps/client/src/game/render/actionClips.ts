@@ -111,10 +111,8 @@ function floatLegs(root: THREE.Object3D, clip: THREE.AnimationClip): void {
   mixer.uncacheRoot(root);
 }
 
-/** A visual leap in place. Animate the hips in rig units and rotate the legs about their joints. */
-function faultLeap(root: THREE.Object3D, clip: THREE.AnimationClip): void {
-  const hips = root.getObjectByName("Hips");
-  const scale = hips?.parent?.scale.y || 1;
+/** The view moves the whole rig vertically. Bend the spine and trail the legs behind the hips. */
+function faultLeap(clip: THREE.AnimationClip): void {
   const bend: Phrase = [[0, 0], [0.13, 0], [0.28, 0.7], [0.4, 1], [0.52, 1], [0.6, 0.68], [0.69, 0], [1, 0]];
   const pitch: Record<string, number> = {
     Spine02: -0.095, LeftUpLeg: -0.18, RightUpLeg: 0.13,
@@ -122,15 +120,6 @@ function faultLeap(root: THREE.Object3D, clip: THREE.AnimationClip): void {
   };
   const rotation = new THREE.Quaternion(), turn = new THREE.Quaternion(), x = new THREE.Vector3(1, 0, 0);
   for (const track of clip.tracks) {
-    if (track.name === "Hips.position") {
-      for (const [i, t] of track.times.entries()) {
-        // Accelerate into the floor after a short hang. No vertical offset at impact.
-        const ascent = Math.max(0, (0.39 - t) / 0.25);
-        const descent = Math.max(0, (t - 0.49) / 0.21);
-        const lift = 0.92 * Math.max(0, 1 - ascent ** 2 - descent ** 2);
-        track.values[3 * i + 1] = track.values[3 * i + 1]! + lift / scale;
-      }
-    }
     const angle = pitch[track.name.split(".")[0]!];
     if (!angle || !track.name.endsWith(".quaternion")) continue;
     for (const [i, t] of track.times.entries()) {
@@ -181,7 +170,7 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
       [0.53, 0.395], [0.57, 0.425], [0.625, 0.461], [0.675, 0.505],
       [0.7, 0.5284], [0.76, 0.562], [0.83, 0.69], [1, 1],
     ]);
-    if (drive) faultLeap(root, drive);
+    if (drive) faultLeap(drive);
     cut("arena", "slam", [[0, 0], [0.23, 0.15], [0.34, 0.18], [0.5, 0.267], [0.62, 0.276], [0.72, 0.263], [0.9, 0.15], [1, 0]]);
   }
   if (id === "pyra") {

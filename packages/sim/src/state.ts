@@ -1597,12 +1597,19 @@ export function allyNearCursor(state: MatchState, caster: ChampionUnit, aim: Vec
 export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
 
+/** A stationary jump during a cast. Interrupting the cast immediately returns the caster to the floor. */
+export function airborneCast(u: Unit): boolean {
+  if (u.kind !== "champion" || !u.cast || u.cast.total <= 0 || u.cast.time <= 0) return false;
+  const a = abilityOf(u, u.cast.slot);
+  return a?.kind === "faultLine" && u.cast.time <= u.cast.total * (1 - a.takeoffShare);
+}
+
 /**
  * Off the ground: in the arc of a leap, floating, or up on a perch; or inside another unit (UnitBase.inside), which
  * stands on nothing. Rifts and sliding crates pass under such a unit, and it takes no shard.
  */
 export const offGround = (u: Unit): boolean =>
-  u.inside >= 0 || (u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0 || (u.status.perch?.time ?? 0) > 0));
+  u.inside >= 0 || (u.kind === "champion" && (!!u.leap || airborneCast(u) || (u.status.hover?.time ?? 0) > 0 || (u.status.perch?.time ?? 0) > 0));
 
 /** Units that ground hazards and rifts ignore right now: leaping/floating champions or flying companions. */
 export function isAirborne(state: MatchState, u: Unit): boolean {

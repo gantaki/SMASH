@@ -808,6 +808,8 @@ export interface FirewallAbility extends AbilityCommon {
  * or leaps passes over it too. It cannot be broken.
  */
 export interface FaultLineAbility extends AbilityCommon {
+  /** Fraction of the wind-up spent on the floor before leaping until release. */
+  takeoffShare: number;
   kind: "faultLine";
   range: number;
   hitHalfWidth: number;
