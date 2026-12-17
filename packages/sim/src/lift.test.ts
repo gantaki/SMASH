@@ -243,7 +243,7 @@ describe("the divers' answer to a shield", () => {
     expect(healOf(ev, a)).toBe(fang.empoweredOnHit.healsCaster);
   });
 
-  it("Krom's Stoneskin leaves him a shield after the stance", () => {
+  it("Krom's Stoneskin shields him during the stance", () => {
     const skin = cairn.abilities.q!;
     if (skin.kind !== "brace") throw new Error("Stoneskin is a brace");
     const s = scene(["cairn", "pyra"]);
@@ -251,7 +251,7 @@ describe("the divers' answer to a shield", () => {
     place(a, -6, 4.5);
     place(b, 8, -8);
     s.press(0, "q", 0, 4.5);
-    s.run(skin.duration + 0.3);
+    s.run(skin.duration - 0.3);
     const amount = shieldOf(skin.self);
     expect(statusOf(a, "shield")?.amount).toBe(amount);
     const hp = a.hp;

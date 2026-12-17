@@ -411,7 +411,7 @@ describe("Moonpollen: a cloud whoever touches gets it from", () => {
     const enemyHp = s.b.hp;
     s.press(0, "secondary", -5.5, 5);
     const ev = s.run(settle + TICK_DT);
-    expect(healOf(ev, s.a)).toBe(allies.heal);
+    expect(healOf(ev, s.a)).toBe(allies.selfHeal);
     expect(healOf(ev, s.ally!)).toBe(allies.heal);
     expect(hasStatus(s.a, "regen")).toBe(true);
     expect(hasStatus(s.ally!, "regen")).toBe(true);

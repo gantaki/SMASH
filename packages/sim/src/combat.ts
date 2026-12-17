@@ -334,7 +334,14 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     absorbed += took;
     shield.amount -= took;
     damage -= took;
-    if (shield.amount <= 0) removeStatus(ctx, target, "shield", "broken");
+    if (shield.amount <= 0) {
+      const giver = shield.slot && shieldOwner === target.id ? abilityOf(target, shield.slot) : undefined;
+      removeStatus(ctx, target, "shield", "broken");
+      if (giver?.kind === "brace" && giver.empowerOnBreak) {
+        applyStatus(ctx, target, { id: "empowered", duration: giver.empowerOnBreak }, { source: target, slot: "primary" });
+        target.weapon.charge = 0;
+      }
+    }
   }
   // Split only actual damage after barriers. A sacrifice never enters hurt again, even with reciprocal bonds.
   const beforeCover = damage;

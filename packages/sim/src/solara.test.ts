@@ -49,7 +49,7 @@ describe("Solara", () => {
       if (!orb) foe.z = 2.5;
       if (orb) Object.assign(ctx.state.orb, { alive: true, hp: 100, maxHp: 100, x: 0, z: 3 });
       cast("primary", foe, 0.65);
-      expect(a.hp).toBe(orb ? 175 : 178);
+      expect(a.hp).toBe(orb ? 175 : 177);
       expect(foe.hp).toBe(foe.maxHp - (orb ? 0 : 12));
       if (orb) expect(ctx.state.orb.hp).toBe(88);
     }
@@ -67,7 +67,7 @@ describe("Solara", () => {
     expect(events.filter((e) => e.t === "meleeHit")).toHaveLength(2);
     expect(foe.hp).toBe(foe.maxHp - 12);
     expect(other.hp).toBe(other.maxHp - 12);
-    expect(a.hp).toBe(181);
+    expect(a.hp).toBe(179);
     expect(ally.hp).toBe(ally.maxHp);
   });
 
@@ -129,7 +129,7 @@ describe("Solara", () => {
     const { a, cast, run } = scene();
     cast("q", a, 0.3);
     cast("secondary", a, 0.4);
-    expect(statusOf(a, "shield")?.amount).toBe(24);
+    expect(statusOf(a, "shield")?.amount).toBe(20);
     run(5);
     const burst = cast("secondary", { x: 16, z: 5 }, 0.4).find(e => e.t === "groundBurst");
     expect(burst?.x).toBeCloseTo(9);
@@ -176,7 +176,7 @@ describe("Solara", () => {
   it("shields herself and blinds only when the marker bursts", () => {
     const { a, foe, cast, run } = scene();
     cast("q", a, 0.3);
-    expect(statusOf(a, "shield")?.amount).toBe(24);
+    expect(statusOf(a, "shield")?.amount).toBe(20);
     cast("e", foe, 0.7);
     expect(statusOf(foe, "blind")).toBeUndefined();
     run(0.3);

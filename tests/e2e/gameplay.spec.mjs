@@ -365,7 +365,7 @@ test("reference kits keep their poses, drum order and impact cues on the shipped
     game.handle([
       { ...common, t: "projectileEnd", id: 42, reason: "split", abilityId: "pyra.fireball", team: 0 },
       { ...common, t: "smash", abilityId: "cairn.maul", empowered: false, radius: 1.8 },
-      { ...common, t: "smash", abilityId: "cairn.maul", empowered: true, radius: 2.2 },
+      { ...common, t: "smash", abilityId: "cairn.maul", empowered: true, radius: 2.8 },
       { ...common, t: "statusEnd", status: "tied", reason: "expired" },
       { ...common, t: "statusEnd", status: "tied", reason: "snapped" },
       { ...common, t: "projectileEnd", id: 43, reason: "blocked", abilityId: "tally.lasso", team: 0 },
@@ -1222,4 +1222,32 @@ test("Crosscut follows the cursor during wind-up and Polarity stays at full rang
     });
   });
   expect(result).toEqual([[13, 13, 13], [3, 13, 6]]);
+});
+
+test("Krom shows Fault Line on RMB and tracks both wall charges on E", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const [{ Hud }, sim, { ABILITY_ART }] = await Promise.all([
+      import("/src/game/Hud.ts"), import("/@id/@smash/sim"), import("/src/ui/art.ts"),
+    ]);
+    const state = sim.createMatch({ testGround: true, seed: 7, mode: "duel",
+      players: ["cairn", "solara"].map(champion => ({ champion, controller: "human" })) });
+    state.phase = "fight";
+    const me = sim.championOfSlot(state, 0);
+    Object.assign(me, { x: -4.5, z: 12 });
+    const hud = new Hud(document.querySelector("#hud"), me, sim.championOfSlot(state, 1), false);
+    const icon = slot => document.querySelector('[data-slot="' + slot + '"] img').getAttribute("src");
+    const read = () => {
+      hud.update(state, me, sim.TICK_DT, false);
+      return document.querySelectorAll('[data-slot="e"] .ammo .on').length;
+    };
+    const charges = [read()];
+    for (const z of [9, 6]) {
+      for (let i = 0; i < 50; i++) {
+        sim.step(state, [{ ...sim.emptyInput(), press: i ? [] : ["e"], aim: { x: me.x, z } }, sim.emptyInput()]);
+      }
+      charges.push(read());
+    }
+    return { charges, line: icon("secondary") === ABILITY_ART.shatter, wall: icon("e") === ABILITY_ART.wall };
+  });
+  expect(result).toEqual({ charges: [2, 1, 0], line: true, wall: true });
 });

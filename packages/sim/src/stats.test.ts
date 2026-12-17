@@ -94,7 +94,14 @@ describe("per-player details", () => {
     expect(s.row).toMatchObject({ basicCasts: 1, basicHits: 0, heavyCasts: 0, manualCancels: 1, replacements: 1 });
   });
 
-  it.each(["cairn", "solara"])("excludes utility RMB from %s's accuracy", hero => {
+  it("counts Fault Line as a heavy attack", () => {
+    const s = lane("cairn");
+    s.press("secondary");
+    s.wait(1.2);
+    expect(s.row).toMatchObject({ heavyCasts: 1, heavyHits: 1 });
+  });
+
+  it.each(["solara"])("excludes utility RMB from %s's accuracy", hero => {
     const s = lane(hero);
     s.press("secondary");
     s.wait(0.6);

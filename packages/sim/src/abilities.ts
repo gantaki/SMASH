@@ -4,6 +4,7 @@
 import { closeSeam, startThreads, stepTarget, pinBlink, plantPins } from "./stitch.ts";
 import {
   ABILITY_SLOTS,
+  OBSTACLES,
   COOLDOWN_SLOTS,
   arena,
   botDifficulty,
@@ -45,7 +46,7 @@ import { recordRelease, recordSpend } from "./stats.ts";
 import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { startGust } from "./gust.ts";
-import { hitsSolid, obstacleDistance, placeCircle, reach, resolveSolid } from "./geometry.ts";
+import { hitsSolid, segmentHitsObstacle, obstacleDistance, placeCircle, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { huntPress, openWhistle } from "./hunt.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, companionLanding, recastOpen, topLanding } from "./perch.ts";
@@ -778,8 +779,12 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const onHit = empowered ? a.empoweredOnHit! : a.onHit;
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
-      if (Math.hypot(pos.x - cx, pos.z - cz) >= radius + pos.radius * rules.areaBodyFactor) continue;
-      if (applyOnHit(ctx, t, onHit, u, u.x, u.z, { directed: true, ability: a.id }) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
+      const distance = Math.hypot(pos.x - cx, pos.z - cz);
+      if (distance >= radius + pos.radius * rules.areaBodyFactor) continue;
+      if (ctx.state.obstacles.some(o => o.alive && OBSTACLES[o.kind].tall && OBSTACLES[o.kind].body === "hard" && segmentHitsObstacle(o, u, pos, 0))) continue;
+      const edge = empowered ? a.empoweredEdgeDamage : undefined;
+      const hit = edge === undefined ? onHit : { ...onHit, damage: onHit.damage + (edge - onHit.damage) * Math.min(1, distance / radius) };
+      if (applyOnHit(ctx, t, hit, u, u.x, u.z, { directed: true, ability: a.id }) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
     }
     damageStructuresInArea(ctx, cx, cz, radius, onHit.damage, u);
     if (a.cratePush) {

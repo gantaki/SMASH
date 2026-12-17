@@ -80,6 +80,19 @@ describe("a charge held to go further (Krom's Ram)", () => {
     expect(full.firedAt).toBeCloseTo(Math.max(ram.castTime!, ramCharge), 1);
   });
 
+  it("waits past the 0.3 s wind-up and releases an eight-metre Ram at 0.4 s", () => {
+    const s = lane();
+    s.inputs[0] = { ...emptyInput(), press: ["mobility"], aim: { x: -10, z: -6 }, held: ["mobility"] };
+    s.run(0.4 - TICK_DT);
+    const start = s.me.z;
+    expect(s.me.cast?.slot).toBe("mobility");
+    expect(s.me.dash).toBeNull();
+    s.run(TICK_DT);
+    expect(s.me.dash).not.toBeNull();
+    s.run(0.6);
+    expect(start - s.me.z).toBeCloseTo(8, 1);
+  });
+
   it("its hit names the Ram in the damage event (a voice line is chosen by it)", () => {
     const s = lane();
     s.foe.x = -10;

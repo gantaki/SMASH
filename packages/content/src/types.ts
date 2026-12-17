@@ -598,6 +598,7 @@ export interface GroundAoeAbility extends AbilityCommon {
     /** Instant ally-only bloom. A full hold spends health for the larger circle. */
     bloom?: ChargeSpec & { cost: number; heal: number; radius: number; shield: number; duration: number };
     heal: number;
+    selfHeal?: number;
     status?: readonly StatusSpec[];
     /**
      * It also feeds the caster's lantern if the lantern hangs inside when it goes off: as this many Mothdust through it
@@ -920,6 +921,8 @@ export interface SmashAbility extends AbilityCommon {
   /** Used instead of onHit while the caster is empowered (consumes the buff), on a circle of `empoweredRadius` if given. */
   empoweredOnHit?: OnHit;
   empoweredRadius?: number;
+  empoweredMoveMultiplier?: number;
+  empoweredEdgeDamage?: number;
   /**
    * The empowered blow's wind-up, in place of `castTime` (longer: a heavier blow is announced longer). The cast is
    * fixed at the press: a blow pressed empowered winds up this long and lands empowered.
@@ -935,9 +938,11 @@ export interface SmashAbility extends AbilityCommon {
   companionPush?: number;
 }
 
-/** Stands still and takes no damage and no crowd control for `duration`; then everything around is hit with onHit. */
+/** Stands still for `duration`. A shield stance grants POWER on break. Other braces grant immunity and end in a burst. */
 export interface BraceAbility extends AbilityCommon {
   kind: "brace";
+  /** Shield stance instead of immunity and a burst. A broken shield grants POWER for this long. */
+  empowerOnBreak?: number;
   duration: number;
   radius: number;
   onHit: OnHit;
@@ -947,6 +952,7 @@ export interface BraceAbility extends AbilityCommon {
 /** A ring of walls around the aim point. Inside it, slam damage is multiplied (for everyone, the caster included). */
 export interface RingAbility extends AbilityCommon {
   kind: "ring";
+  spiked?: boolean;
   maxRange: number;
   radius: number;
   /** Number of wall pieces the ring is made of. */

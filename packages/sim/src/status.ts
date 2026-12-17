@@ -273,7 +273,12 @@ export function endRoll(ctx: Ctx, u: Unit): void {
  * Takes no damage right now: invulnerable, braced, or in its immaterial frames (immaterial.ts, ADR 0047; what can be
  * hit leaves those out as well, `hittables`, so a shot flies through instead of being spent).
  */
-export const isInvulnerable = (u: Unit): boolean => hasStatus(u, "invulnerable") || (u.kind === "champion" && !!u.brace) || isImmaterial(u);
+export function isInvulnerable(u: Unit): boolean {
+  if (hasStatus(u, "invulnerable") || isImmaterial(u)) return true;
+  if (u.kind !== "champion" || !u.brace) return false;
+  const a = abilityOf(u, u.brace.slot);
+  return a?.kind === "brace" && !a.empowerOnBreak;
+}
 
 /** Ignores control right now: unstoppable, invulnerable, braced, immaterial, or in an unstoppable channel or charge. */
 export const isUnstoppable = (u: Unit): boolean =>

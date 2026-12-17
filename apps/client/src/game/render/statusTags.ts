@@ -37,6 +37,7 @@ function actionClock(u: ChampionUnit, id: StatusId): Clock | null {
   const abilities = getChampion(u.champion).abilities;
   if (id === "invulnerable" && u.brace) {
     const a = abilities[u.brace.slot];
+    if (a?.kind === "brace" && a.empowerOnBreak) return null;
     return { time: u.brace.time, total: a?.kind === "brace" ? a.duration : u.brace.time };
   }
   if (id === "unstoppable" && u.channel) {

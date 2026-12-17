@@ -405,7 +405,17 @@ export class World {
     } else if (o.kind === "wall") {
       // A slab of rough stone pushed up out of the floor: three blocks of uneven height. The roughness is in the
       // texture, not the geometry: plain boxes with UVs in metres (vfx/earth.ts).
-      const mat = stoneMaterial(WALL_FRESH, abilityById(o.source)?.color ?? 0x8fc46b, WALL_GLOW.rest + WALL_GLOW.flare);
+      const source = abilityById(o.source);
+      const mat = stoneMaterial(WALL_FRESH, source?.color ?? 0x8fc46b, WALL_GLOW.rest + WALL_GLOW.flare);
+      if (source?.kind === "ring" && source.spiked) {
+        const cone = new THREE.ConeGeometry(0.16, 0.55, 6);
+        const metal = toon(0xd6d9de);
+        for (const side of [-1, 1]) for (const x of [-0.65, 0, 0.65]) {
+          const tooth = part(cone, metal, 0);
+          tooth.position.set(x * o.halfWidth, WALL_HEIGHT * 0.65, side * (o.halfDepth + 0.19));
+          tooth.rotation.x = side * Math.PI / 2;
+        }
+      }
       const n = 3;
       for (let i = 0; i < n; i++) {
         const h = WALL_HEIGHT * (i === 1 ? 1 : 0.86);

@@ -2024,6 +2024,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         break;
       }
       case "brace": {
+        // Reserve a shield stance for an incoming attack, handled by the defensive decisions above.
+        if (a.empowerOnBreak) break;
         // "Get off me": worth it when the shove at the end has somewhere to send them.
         if (!targetIsEnemy || d > a.radius - 0.4) break;
         const shove = a.onHit.knockback ? a.onHit.knockback.distance : 0;

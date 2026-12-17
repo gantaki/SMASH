@@ -1103,7 +1103,8 @@ export function updateGrounds(ctx: Ctx): void {
 
 /** What a ground effect gives an allied champion (GroundAoeAbility.allies): its heal (the heal cap holds it) and its statuses. */
 function giveAllies(ctx: Ctx, t: ChampionUnit, allies: NonNullable<GroundEffect["allies"]>, owner: Unit | null): void {
-  if (allies.heal > 0) heal(ctx, t, allies.heal, owner);
+  const amount = t === owner ? allies.selfHeal ?? allies.heal : allies.heal;
+  if (amount > 0) heal(ctx, t, amount, owner);
   applyStatuses(ctx, t, allies.status, { source: owner });
 }
 

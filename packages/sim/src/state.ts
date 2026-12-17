@@ -1658,8 +1658,11 @@ export const chargeShareOf = (hold: ChargeHold, time: number): number => (time >
  */
 export function holdCharge(hold: ChargeHold, keyDown: boolean, time: number, dt: number): boolean {
   if (!hold.released) {
-    if (keyDown) hold.held = Math.min(time, hold.held + dt);
-    else hold.released = true;
+    if (keyDown) {
+      // Avoid an extra tick when a whole number of steps adds up just below the duration.
+      hold.held += dt;
+      if (hold.held >= time - 1e-9) hold.held = time;
+    } else hold.released = true;
   }
   return !hold.released && hold.held < time;
 }

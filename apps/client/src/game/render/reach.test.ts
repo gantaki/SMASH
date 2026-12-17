@@ -15,7 +15,7 @@ describe("what a button covers on the floor (reach.ts)", () => {
     expect(reachOf(ability("pyra", "pyra.fireBolt"), getChampion("pyra"))).toEqual({ reach: 11 });
     expect(reachOf(ability("pyra", "pyra.meteor"), getChampion("pyra"))).toEqual({ reach: 13, area: { radius: 4, at: "edge" } });
     expect(reachOf(ability("pyra", "pyra.flameShield"), getChampion("pyra"))).toEqual({ area: { radius: 3.4, at: "self" } });
-    expect(reachOf(ability("cairn", "cairn.ram"), getChampion("cairn"))).toEqual({ reach: 7 });
+    expect(reachOf(ability("cairn", "cairn.ram"), getChampion("cairn"))).toEqual({ reach: 8 });
     // A buff the cursor puts on a friend reaches as far as it can pick one.
     expect(reachOf(ability("trill", "trill.allegro"), getChampion("trill"))).toEqual({ reach: 8 });
   });
@@ -45,7 +45,7 @@ describe("what a button covers on the floor (reach.ts)", () => {
     expect(reach("borza", "e")?.area).toEqual({ at: "edge", radius: 1.2 });
     expect(reach("gochu", "secondary")?.area).toEqual({ at: "edge", radius: 2 });
     expect(reach("solara", "secondary")).toMatchObject({ area: { radius: 2.5 }, outer: 3.5 });
-    expect(reach("cairn", "primary")).toMatchObject({ area: { radius: 1.8 }, outer: 2.2 });
+    expect(reach("cairn", "primary")).toMatchObject({ area: { radius: 1.8 }, outer: 2.8 });
     expect(reach("nagi", "secondary")).toEqual({ reach: 10 });
     expect(reach("nagi", "e")).toEqual({ reach: 9, area: { at: "edge", radius: 2 } });
     expect(reach("nagi", "ultimate")).toEqual({ reach: 10, area: { at: "edge", radius: 3.5 } });

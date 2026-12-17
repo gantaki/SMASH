@@ -175,7 +175,7 @@ describe("Pyra's Firewall", () => {
 });
 
 describe("Krom's Fault Line", () => {
-  const line = cairn.abilities.e!;
+  const line = cairn.abilities.secondary!;
   if (line.kind !== "faultLine") throw new Error("expected a fault line");
   // Open ground at x = -4 from z = 13 down to z = 3.
 
@@ -184,9 +184,10 @@ describe("Krom's Fault Line", () => {
       const s = scene("cairn", "grakk");
       place(s.a, -4, 13);
       place(s.b, -4 + side * 0.6, 8);
-      s.press(0, "e", -4, 3);
+      s.press(0, "secondary", -4, 3);
       const ev = s.run(line.castTime! + 0.5);
       expect(of(ev, "faultLine")).toHaveLength(1);
+      expect(hasStatus(s.b, "stun")).toBe(true);
       expect(of(ev, "slam")).toHaveLength(0);
       // Out to its own side, about the shove's distance.
       expect((s.b.x + 4) * side).toBeGreaterThan(line.hitHalfWidth);
@@ -208,7 +209,7 @@ describe("Krom's Fault Line", () => {
     const s = scene("cairn", "grakk");
     place(s.a, -4, 13);
     place(s.b, -3.4, 13 - 9.3);
-    s.press(0, "e", -4, 3);
+    s.press(0, "secondary", -4, 3);
     s.run(line.castTime! + 0.5);
     expect(s.b.hp).toBe(s.b.maxHp - line.onHit.damage);
     const furrow = s.state.obstacles.find((o) => o.kind === "furrow");
@@ -219,7 +220,7 @@ describe("Krom's Fault Line", () => {
   it("leaves no furrow, open or not yet, into the next round", () => {
     const s = scene("cairn", "grakk");
     place(s.a, -4, 13);
-    s.press(0, "e", -4, 3);
+    s.press(0, "secondary", -4, 3);
     s.run(line.castTime! + 0.1);
     expect(s.state.obstacles.some((o) => o.kind === "furrow")).toBe(true);
     startRound(s.state);
@@ -230,7 +231,7 @@ describe("Krom's Fault Line", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4, 13);
     place(s.b, -9, 13);
-    s.press(0, "e", -4, 3);
+    s.press(0, "secondary", -4, 3);
     s.run(line.castTime! + 0.5);
     expect(s.state.obstacles.some((o) => o.kind === "furrow" && o.alive)).toBe(true);
     // Pyra on one side shoots Krom on the other across it.
@@ -245,7 +246,7 @@ describe("Krom's Fault Line", () => {
     const s = scene("cairn", "grakk");
     place(s.a, -4, 13);
     place(s.b, -8, 8);
-    s.press(0, "e", -4, 3);
+    s.press(0, "secondary", -4, 3);
     s.run(line.castTime! + 0.5);
     place(s.b, -6, 8);
     s.b.forced = { vx: 15, vz: 0, time: 0.2, total: 0.2, kind: "knock", source: s.a.id, slamStun: rules.slam.stun, slamDamage: 0 };

@@ -1454,8 +1454,10 @@ export class Fx {
             // Charged, the path grows with the key held, filled; otherwise it reaches for the cursor and fills with the wind-up.
             const t = reach(state, u, u.aim, a.maxRange);
             const share = castChargeShare(state, u);
-            const length = chargedReach(a, share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
-            this.setCastLane(v, length, a.charge ? { full: holdFull(share, a.charge.time) } : undefined);
+            // The full charge fires on the next tick. Show the full length on its last visible frame.
+            const full = !!a.charge && !u.cast.charge?.released && holdFull(share, a.charge.time);
+            const length = chargedReach(a, full ? 1 : share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
+            this.setCastLane(v, length, a.charge ? { full } : undefined);
             if (!a.charge) v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "projectile" && a.charge) {
             v.group.position.set(p.x, 0.04, p.z);
@@ -1582,11 +1584,13 @@ export class Fx {
       const a = abilityOf(u, u.brace.slot);
       if (a?.kind !== "brace") continue;
       seen.add(u.id);
-      let v = this.braces.get(u.id);
-      if (!v) this.braces.set(u.id, (v = this.voiced(this.makeArea(a.radius, u.team, a.color, true), u.team, u.id)));
       const p = pos(u);
-      v.group.position.set(p.x, 0.035, p.z);
-      v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.brace.time / a.duration)));
+      if (a.radius > 0) {
+        let v = this.braces.get(u.id);
+        if (!v) this.braces.set(u.id, (v = this.voiced(this.makeArea(a.radius, u.team, a.color, true), u.team, u.id)));
+        v.group.position.set(p.x, 0.035, p.z);
+        v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.brace.time / a.duration)));
+      }
       // The slabs and runes are on him, hidden by the fog with him; the area the burst will hit is not (a danger).
       if (codeOn(a.vfx?.code, "brace") && !this.hidden.has(u.id)) {
         const pal = this.paletteOf(state, u.id, a.color);

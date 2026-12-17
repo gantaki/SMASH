@@ -2287,7 +2287,8 @@ export class ChampionView {
       const a = abilityOf(u, cast.slot);
       // (A wind-up charged by a held key runs on past its time: the glow stays full.)
       const bloom = a?.kind === "groundAoe" && a.allies?.bloom;
-      const k = bloom && cast.charge ? Math.min(1, cast.charge.held / bloom.time)
+      const charge = a?.kind === "dash" ? a.charge : bloom;
+      const k = charge && cast.charge ? Math.min(1, cast.charge.held / charge.time)
         : cast.total > 0 ? Math.min(1, 1 - cast.time / cast.total) : 1;
       this.charge.material.color.set(a?.color ?? this.champion.color);
       const stitch = a?.kind === "groundAoe" && a.embroidery && !this.reducedMotion

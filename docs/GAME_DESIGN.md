@@ -500,7 +500,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Pyra | Shift + Space | **Flash Fire** | The Blink lands in a blast: 6 damage and a 3 m knockback within 2.5 m |
 | Grakk | Shift + RMB | **Hooked Axe** | The axe also drags whoever it hits 3 m toward him |
 | Borza | Shift + RMB | **Barbed Bolt** | A fast bolt, never drawn, in place of the draw: 8 damage and a `bleed` that ticks twice as often while the enemy walks |
-| Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 7, and no control stops it from wind-up to end |
+| Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 8, and no control stops it from wind-up to end |
 | Lune | Shift + RMB | **Undertow** | A wider Ebb with 3.5 m base knockback. Applies three stacks of light before the shove for a total of 5–6 m on champions |
 | Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
 | Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back loses 90% of its damage and is answered with a Long Quill (14 damage, nailing to a wall within 2.5 m), at most once per 0.6 s |
@@ -583,7 +583,7 @@ than a kit where two buttons do the same job; and the game is meant to be picked
 
 **Where the knockback sits** is a choice, and every kit can move an enemy ([`MECHANICS.md`](MECHANICS.md) "Knockback and
 the slam"; `content.test.ts` lists the exceptions with their reason): on RMB (Pincer, Crease, Ebb; the Long Quill nails instead), on the defensive Q as a
-"get off me" (Flame Shield, Stoneskin) or placed at a point, which way it throws chosen by where it is laid (Repulse), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
+"get off me" (Flame Shield) or placed at a point, which way it throws chosen by where it is laid (Repulse), on Space (Ram, Tumble, Kickback), on E (Shield Bash, Pinch Toss, Fault Line), on
 R (Boulder, Ticker, Anchor) or on the EX (Flash Fire, Fanfire).
 
 ### RMB is the heavy hit
@@ -609,12 +609,12 @@ thing on R, a status) stays and is paid for out of its damage and its cooldown. 
 - **No two RMBs share a shape.** A strong shove stays on an RMB where the kit is built on it (Senba's gates, Lune's light,
   Jana's Double); elsewhere it is earned, by a status already on the target or a wall behind it (Battlerite's Storm Mace), or
   sits on another button. Two EX versions are not the same change ("the same shot, pulling").
-- **Outside the budget**: an RMB that is not a shot (Krom's wall, Atrax's Dragline) and a support's heal, which keep
+- **Outside the budget**: an RMB that is not a shot (Krom's Fault Line, Atrax's Dragline) and a support's heal, which keep
   4–8 s and are judged on their own.
 
 Every RMB shot is on it (December 2026), each page giving its numbers and where it leaves the table and why
 (Gochu's Tteokbokki deals less because it splashes every enemy within 2 m; Hystrix's Long Quill is short, a nail for
-his close range; Tala's Longshot reaches 17 m from a standing wind-up). Lune keeps Ebb on a 5 s cooldown to follow up her light with a strong shove. Krom's wall, Atrax's Dragline and the two supports' heals stay outside it.
+his close range; Tala's Longshot reaches 17 m from a standing wind-up). Lune keeps Ebb on a 5 s cooldown to follow up her light with a strong shove. Krom's Fault Line, Atrax's Dragline and the two supports' heals stay outside it.
 
 ### Descriptions
 
@@ -681,7 +681,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Pyra | Firewall | a stripe that burns and slows whoever crosses it; kindles her shots and her Wisp |
 | Grakk | Shield Bash | knockback 3 m; on an enemy under a `slow` (his axe's) also `stun` 0.5 s |
 | Borza | Snare | a jaw trap, hidden once armed: `root` 1 s and `bleed` on whoever steps on it |
-| Krom | Fault Line | a light knockback (2 m, no slam) out to both sides, and a furrow no body crosses |
+| Krom | Raise Wall | two charges of solid cover that blocks movement and shots for 3 s |
 | Lune | Moonring | none of its own (the owner's call): a pool for 3 s that hurts and adds a stack of `light` every 0.5 s, so her shoves carry further |
 | Gochu | Pinch Toss | a throw over himself, 2.8 m behind him |
 | Hystrix | Quill Rain | a delayed area: `root` 1 s |
@@ -730,7 +730,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 |---|---|---|
 | Wisp (flies) | [Pyra](champions/pyra.md) | holds a point 6 s as a sentry, shooting sparks |
 | Hound | [Borza](champions/borza.md) | sprints to a point and pounces, the harder the longer its run, with a `fear`; R again sends it to a new point; then fights 4 s |
-| Standard | [Grakk](champions/grakk.md) | thrown up to 9 m, stands 6 s as hard cover; a guard for his side within 4 m |
+| Standard | [Grakk](champions/grakk.md) | thrown up to 9 m, stands 7 s as hard cover and grants 25% guard to his side within 4 m |
 | Boulder | [Krom](champions/krom.md) | curls up while R is held, then rolls, bouncing off walls; lies as cover 5 s |
 | Moon (flies) | [Lune](champions/lune.md) | a gravity well 4 s: pulls enemies and crates, bends and orbits her shots |
 | Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (12 damage, stun); broken, it spills brine |

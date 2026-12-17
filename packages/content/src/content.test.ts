@@ -133,7 +133,7 @@ describe("champion content", () => {
         expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
         // A delayed circle is a signature too when it is control, not a second blast (Phalena's Lullaby).
         // A shot only allies catch, which gives one of their buttons back, is a support's signature (Trill's Encore).
-        expect(["projectile", "cone", "wall", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
+        expect(["projectile", "cone", "faultLine", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
         // (A switch trades places with the champion's double, or blinks and leaves a still image: Jana's. A melt that
         // carries its champion faster than a walk, under the floor or as smoke, is Battlerite's Burrow: Tenebra's.)
         expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt"], mobility!.id).toContain(mobility!.kind);
@@ -176,7 +176,7 @@ describe("champion content", () => {
           // A pool that leaves light: no hold of its own, it makes the shoves of the rest of her kit carry further.
           "lune.moonring": "a setup for her shoves: it leaves light",
         };
-        expect(shots || onHits(e).some(controls), e.id).toBe(!(e.id in NOT_CONTROL));
+        expect(e.kind === "wall" || shots || onHits(e).some(controls), e.id).toBe(!(e.id in NOT_CONTROL));
         // An EX on E is control too, as its button is.
         if (e.ex && !(e.id in NOT_CONTROL)) expect(onHits(e.ex).some(controls), e.ex.id).toBe(true);
         // On a cooldown, never on energy, and announced: a wind-up the enemy can see.
@@ -661,7 +661,7 @@ const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
  * and radii, a wall's length, its shoves and how far a shove's strength falls off, a companion command's companion, a
  * status counted in metres (blind's sight). Not its EX version's: that is described on its own.
  */
-const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise", "width", "link", "ringsCompanion"]);
+const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "empoweredRadius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise", "width", "link", "ringsCompanion"]);
 const distancesIn = (v: unknown, out: number[] = []): number[] => {
   if (Array.isArray(v)) {
     for (const x of v) distancesIn(x, out);

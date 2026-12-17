@@ -79,7 +79,8 @@ describe("the status tag over a unit", () => {
     const brace = getChampion("cairn").abilities.q;
     if (cairn.kind !== "champion" || brace?.kind !== "brace") throw new Error("Krom's Q is a brace");
     cairn.brace = { slot: "q", time: brace.duration / 2 };
-    expect(unitTag(cairn)).toMatchObject({ key: "invulnerable", text: STATUSES.invulnerable.label });
+    setStatus(cairn, "unstoppable", { time: 0.5, total: 1 });
+    expect(unitTag(cairn)).toMatchObject({ key: "unstoppable", text: STATUSES.unstoppable.label });
     expect(unitTag(cairn)!.left).toBeCloseTo(0.5);
 
     const grakk = champion("grakk");

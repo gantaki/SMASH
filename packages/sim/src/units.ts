@@ -35,8 +35,11 @@ const dec = (v: number, dt: number): number => (v > dt ? v - dt : 0);
 /** Everything that changes how fast a champion walks: its wind-up, slow and haste, its stance, its channel. */
 function speedMultiplier(u: ChampionUnit): number {
   let m = 1;
-  if (u.cast) m *= abilityOf(u, u.cast.slot)?.castMoveMultiplier ?? 1;
-  else if (u.burst) m *= abilityOf(u, u.burst.slot)?.castMoveMultiplier ?? 1;
+  if (u.cast) {
+    const a = abilityOf(u, u.cast.slot);
+    const power = a?.kind === "smash" && hasStatus(u, "empowered") ? a.empoweredMoveMultiplier : undefined;
+    m *= power ?? a?.castMoveMultiplier ?? 1;
+  } else if (u.burst) m *= abilityOf(u, u.burst.slot)?.castMoveMultiplier ?? 1;
   m *= statusSpeedFactor(u);
   m *= stanceAbility(u, "counter")?.moveMultiplier ?? 1;
   if (u.channel) {
@@ -441,6 +444,7 @@ function brace(ctx: Ctx, u: ChampionUnit): void {
   if (a?.kind !== "brace") u.brace = null;
   if (b.time > 0 || a?.kind !== "brace") return;
   u.brace = null;
+  if (a.empowerOnBreak) return;
   for (const t of hittables(ctx, u.team)) {
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);

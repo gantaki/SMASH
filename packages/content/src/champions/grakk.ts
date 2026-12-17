@@ -141,7 +141,7 @@ export const grakk: Champion = {
       kind: "companionCommand",
       id: "grakk.standard",
       name: "Standard",
-      description: "Plants his legion's standard up to {9 m} away for {6 s}: solid, a wall to slam into. He and his allies within {4 m} of it have a {20%} [guard].",
+      description: "Plants his legion's standard up to {9 m} away for {7 s}: solid, a wall to slam into. He and his allies within {4 m} of it have a {25%} [guard].",
       icon: "standard",
       cooldown: 12,
       energyCost: 25,
