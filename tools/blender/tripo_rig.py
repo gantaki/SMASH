@@ -42,6 +42,23 @@ from mathutils import Matrix, Vector
 from mathutils.geometry import intersect_point_line
 
 CONFIGS = {
+    "lune": {
+        "claim": ["ForeArm", "Hand"],
+        "height": 2.32,
+        "texture": 1024,
+        "tris": 14000,
+        "keep_face": {"ahead": 0.06, "factor": 1.0},
+        "limbs": {
+            "clavicle": (0.07, 0.11),
+            "upper_arm": (0.075, 0.105),
+            "forearm": (0.07, 0.10),
+            "hand": (0.10, 0.14),
+            "thigh": (0.13, 0.40),
+            "shin": (0.08, 0.12),
+            "foot": (0.08, 0.12),
+        },
+        "head": {"up": 0.10, "ahead": 0.02, "radii": (0.15, 0.17, 0.19), "blend": 0.05},
+    },
     "efua": {
         # Her halo of ebony stakes stands 0.23 over the top-knot: the knot at 2.32, as tall as the tallest of the roster.
         "height": 2.55,
@@ -972,6 +989,131 @@ if cfg.get("braids"):
                         group(names[b_]).add([vi], x, "REPLACE")
             print(f"[tripo] braid {names[0][:-2]}: {len(piece)} vertices, {length:.2f} m from {tuple(round(c, 2) for c in root)}")
     print(f"[tripo] braids: {len(found)} plaits, {n_links} links each")
+
+# Lune's loose panels share space with arms and calves. Identify their welded
+# islands by reach, so even vertices touching a limb stay on the same panel.
+if champion == "lune":
+    verts = body.data.vertices
+
+    def chain(prefix, parent, points):
+        names = [f"{prefix}_{i}" for i in range(len(points))]
+        for i, point in enumerate(points):
+            tail = points[i + 1] if i + 1 < len(points) else point + (point - points[i - 1]) * 0.5
+            BRAID_BONES.append((names[i], point, tail, names[i - 1] if i else parent, i + 1 < len(points)))
+        return names[:-1]
+
+    def paint(i, weights):
+        for g in list(verts[i].groups):
+            body.vertex_groups[g.group].remove([i])
+        strongest = sorted(weights.items(), key=lambda pair: -pair[1])[:4]
+        total = sum(w for _, w in strongest)
+        for name, w in strongest:
+            if w > 0:
+                group(name).add([i], w / total, "REPLACE")
+
+    def blend(weights, names, u, amount):
+        u = min(len(names) - 1, max(0, u))
+        for j, name in enumerate(names):
+            weights[name] = amount * max(0, 1 - abs(j - u))
+
+    locks, hems = {}, {}
+    for side, sign in (("Left", 1), ("Right", -1)):
+        locks[sign] = chain("Hair" + side, "Head", [
+            Vector((sign * x, y, z)) for x, y, z in
+            [(0.11, 0.08, 1.91), (0.15, 0.14, 1.80), (0.19, 0.20, 1.69), (0.21, 0.24, 1.58)]
+        ])
+        # The short skirt is welded to the thighs. Retain the stride under a small spring offset.
+        hems[sign] = chain("Hem" + side, side + "UpLeg", [
+            Vector((sign * 0.12, -0.03, z)) for z in (1.19, 1.025)
+        ])[0]
+
+    panels = 0
+    for piece in connected_pieces():
+        low = min(verts[i].co.z for i in piece)
+        high = max(verts[i].co.z for i in piece)
+        if 0.25 < low < 0.5 and high > 1.6:
+            panels += 1
+            # Follow the curve at four horizontal sections, including the upturned ends.
+            points = []
+            for j in range(4):
+                z = high + (low - high) * j / 3
+                near = sorted(piece, key=lambda i: abs(verts[i].co.z - z))[:5]
+                points.append(sum((verts[i].co for i in near), Vector()) / len(near))
+            names = chain(f"Panel{panels}", "Spine2", points)
+            for i in piece:
+                t = (high - verts[i].co.z) / (high - low)
+                amount = smooth(t * 6)
+                weights = {"Spine2": 1 - amount}
+                blend(weights, names, t * 3 - 0.5, amount)
+                paint(i, weights)
+        elif low > 1.55 and high > 1.9:
+            for i in piece:
+                p = verts[i].co
+                amount = smooth((1.91 - p.z) / 0.13)
+                left = smooth(0.5 + p.x / 0.24)
+                weights = {"Head": 1 - amount}
+                for sign, share in ((1, left), (-1, 1 - left)):
+                    blend(weights, locks[sign], (1.91 - p.z) / 0.11 - 0.5, share * amount)
+                paint(i, weights)
+        elif low < 0.05 and high > 2:
+            # Below the shoulders the cape is separate from both arms.
+            # Flood from its back edge, then blend across the full width.
+            neighbours = {}
+            for edge in body.data.edges:
+                a, b = edge.vertices
+                if max(verts[a].co.z, verts[b].co.z) < 1.59:
+                    neighbours.setdefault(a, []).append(b)
+                    neighbours.setdefault(b, []).append(a)
+            stack = [i for i in piece if 1.4 < verts[i].co.z < 1.59 and verts[i].co.y > 0.14]
+            cape = set(stack)
+            while stack:
+                for i in neighbours.get(stack.pop(), []):
+                    if i not in cape:
+                        stack.append(i)
+                        cape.add(i)
+            assert cape and min(verts[i].co.z for i in cape) > 1.35
+            for i in piece:
+                p = verts[i].co
+                side = "Left" if p.x > 0 else "Right"
+                if i in cape:
+                    sleeve = smooth((abs(p.x) - 0.065) / 0.205)
+                    paint(i, {"Spine2": 1 - sleeve, side + "Arm": sleeve})
+                # One temple curl is fused to the shoulder at its inner edge.
+                if p.x > 0.18 and p.z > 1.61:
+                    amount = smooth((p.x - 0.18) / 0.08) * smooth((p.z - 1.61) / 0.04)
+                    weights = {groups[g.group]: g.weight * (1 - amount) for g in verts[i].groups}
+                    blend(weights, locks[1], (1.91 - p.z) / 0.11 - 0.5, amount)
+                    paint(i, weights)
+                if abs(p.x) > 0.24 or not 1.02 < p.z < 1.19:
+                    continue
+                edge = math.hypot(p.x / 0.21, (p.y + 0.025) / 0.13)
+                amount = 0.55 * smooth((edge - 0.73) / 0.25) * smooth((1.19 - p.z) / 0.14)
+                weights = {groups[g.group]: g.weight * (1 - amount) for g in verts[i].groups}
+                left = smooth(0.5 + p.x / 0.16)
+                weights[hems[1]], weights[hems[-1]] = amount * left, amount * (1 - left)
+                paint(i, weights)
+            # Smooth across shoulder seams along mesh edges only, never across
+            # the gap to a nearby lock, wrist or the hanging panels.
+            shoulders = {i: [] for i in piece if 1.51 < verts[i].co.z < 1.73 and 0.08 < abs(verts[i].co.x) < 0.25}
+            for edge in body.data.edges:
+                a, b = edge.vertices
+                if a in shoulders:
+                    shoulders[a].append(b)
+                if b in shoulders:
+                    shoulders[b].append(a)
+            for _ in range(3):
+                updates = {}
+                for i, adjacent in shoulders.items():
+                    weights = {}
+                    for j in [i, *adjacent]:
+                        factor = 1 if i == j else 1 / len(adjacent)
+                        for g in verts[j].groups:
+                            name = groups[g.group]
+                            weights[name] = weights.get(name, 0) + factor * g.weight
+                    updates[i] = weights
+                for i, weights in updates.items():
+                    paint(i, weights)
+    assert panels == 4, "Unexpected Lune dress topology"
 
 # ---------- copies ----------
 # `copies`: a piece of the mesh copied into a hand, on a bone of its own that carries it alone (Efua's mask in her

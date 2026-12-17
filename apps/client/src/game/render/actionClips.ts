@@ -390,6 +390,8 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
     cut("volley", "shard", [[0, 0], [0.26, 0.34], [0.4, 0.56], [0.5, 0.445], [0.64, 0.64], [0.8, 0.74], [1, 1]]);
     cut("halo", "maelstrom", [[0, 0], [0.32, 0.24], [0.5, 0.4], [0.66, 0.38], [1, 0]]);
     cut("orbit", "push", [[0, 0.11], [0.35, 0.5], [0.67, 0.62], [1, 1]]);
+    // Gather at the chest in the first tenth, open the arms as the spotlight returns.
+    cut("beam", "push", [[0, 0.08], [0.125, 0.31], [0.75, 0.32], [0.875, 0.48], [1, 0.95]]);
     const drift: Phrase = [[0, 0.28], [0.5, 0.34], [1, 0.28]];
     const hover = cut("float", "maelstrom", drift, ["idle", [[0, 0], [1, 0]]]);
     if (hover) floatLegs(root, hover);

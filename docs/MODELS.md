@@ -423,6 +423,11 @@ blender -b --factory-startup --python tools/blender/tripo_rig.py -- <id> art-sou
 blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>_old.glb art-source/characters/<id>/tripo/rig.glb $S/<id>_rt.glb [--plant]
 ```
 
+Lune uses the previous unpacked Lune build as donor with `--plant --abduct 4`. The Tripo pass separates four
+dress panels, the skirt edge and the locks. Keep the non-deforming tip joints for the client springs. Her
+measured walk and run are 2.02 and 6.83 m/s. The unpacked build contains the eight source clips. Moonbeam
+and the other cuts are made on load in `actionClips.ts`.
+
 (Jana: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`. Senba: Jana's committed build,
 `art-source/characters/feint/build/feint.glb`, with `--plant`; her idle and flinch are keyed again on her own stance,
 the legs set with `thigh`, `shin` and `level`, so a donor's stance is not carried into every clip. Trill and Zari: the same build of Jana's, with `--plant`; Zari's idle and flinch keyed again. Borza: Senba's committed build,

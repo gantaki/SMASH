@@ -1,4 +1,4 @@
-// All three patterns use the same silver core and indigo penumbra. Normal blending
+// All three patterns use the same aurora palette. Normal blending
 // keeps the blue shadows on pale sandstone instead of clipping the whole spell to white.
 import * as THREE from "three";
 import type { Ability } from "@smash/content";
@@ -10,7 +10,7 @@ import type { Kit, Part } from "./own.ts";
 const DISC = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 const CONE = new THREE.CylinderGeometry(0.19, 1, 1, 48, 1, true).translate(0, 0.5, 0);
 const LIGHT = /* glsl */ `
-varying vec3 vP, vN, vV;
+varying vec3 vP;
 uniform float uTime, uA, uPhase, uStyle;
 float glow(float d, float w) { return exp(-abs(d) / w); }
 float star(vec2 p) {
@@ -26,26 +26,17 @@ void main() {
   if (uStyle > 2.5) {
     // Streaming, tapering curtains under a stationary overhead source.
     float h = vP.y;
-    float b = a + 0.14*sin(4.0*h + t) + 0.22*t;
-    float rays = pow(0.5 + 0.5*cos(21.0*b + sin(7.0*b)), 10.0);
+    float b = a + 0.55*sin(4.0*h + t) + 0.22*t;
+    float rays = pow(0.5 + 0.5*cos(10.0*b + sin(7.0*b)), 10.0);
     float bands = 0.5 + 0.5*cos(7.0*b - 2.0*h);
-    float depth = smoothstep(0.0,0.6,abs(dot(normalize(vN), normalize(vV))));
-    float endFade = (1.0-smoothstep(0.15,0.98,h)) * depth;
-    float stream = 0.5 + 0.5*cos(3.0*a + h*5.0 + t*1.7);
-    float fall = fract(2.5*h + t*0.46 + sin(9.0*a)) - 0.5;
-    float spark = star(vec2(0.38*sin(9.0*a), fall));
-    float edgeLight = glow(h,0.055);
-    float haze = 0.12 + 0.16*bands + 0.18*stream + 0.10*rays;
-    float strength = (haze + 0.36*edgeLight + spark) * endFade;
-    vec3 light = mix(vec3(0.32,0.14,0.98),vec3(0.24,0.73,1.0),stream);
-    light = mix(light,vec3(0.93,0.98,1.0),min(1.0,0.23+0.7*bands*stream+spark+edgeLight));
-    gl_FragColor = vec4(light, min(1.0,strength)*uA);
-    #include <colorspace_fragment>
-    return;
+    float endFade = 1.0-smoothstep(0.25,1.0,h);
+    core = endFade*(rays*(0.48+0.6*bands) + 0.75*glow(h,0.045));
+    veil = endFade*(0.08+0.2*bands+0.24*rays);
+    tint = 0.35 + 0.35*bands + rays*0.3;
   } else {
     float spin = a - t * (uStyle < 0.5 ? 2.2 : 0.42);
     float arc = 0.5+0.5*cos(2.0*spin);
-    float lane = 0.79 + 0.07*sin(2.0*spin);
+    float lane = 0.79 + 0.14*sin(2.0*spin);
     vec2 tip = vec2(abs(cos(spin))*r-0.79, sin(spin)*r);
     if (uStyle < 0.5) {
       // Two opposing crescent blades curl around the caster.
@@ -59,7 +50,7 @@ void main() {
       float spokes = pow(0.5+0.5*cos(12.0*spin),6.0);
       float fine = pow(0.5+0.5*cos(48.0*spin),10.0);
       float ray = pow(0.5+0.5*cos(24.0*spin+1.7*sin(8.0*spin)),4.0);
-      float petal = 0.68+0.18*cos(6.0*spin);
+      float petal = 0.68+0.18*cos(4.0*spin);
       float edge = uStyle > 1.5 ? uPhase : 0.93;
       float d = r-edge;
       float ring = glow(d,0.013);
@@ -80,8 +71,8 @@ void main() {
     core *= mask;
     veil *= mask;
   }
-  vec3 deep = vec3(0.075,0.015,0.37);
-  vec3 mid = mix(vec3(0.53,0.09,1.0),vec3(0.09,0.74,1.0),tint);
+  vec3 deep = vec3(0.015,0.07,0.34);
+  vec3 mid = mix(vec3(0.01,0.48,1.0),vec3(0.12,1.0,0.65),tint);
   vec3 col = mix(deep,mid,smoothstep(0.12,0.75,core+0.17*veil));
   col = mix(col,vec3(0.94,0.98,1.0),smoothstep(0.53,1.02,core));
   float opacity = clamp(0.68*veil+1.5*core,0.0,1.0)*uA;

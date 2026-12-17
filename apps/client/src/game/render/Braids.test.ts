@@ -82,3 +82,30 @@ it("finds braids only on a head that has them", () => {
   expect(Braids.of(bare)).toBeNull();
   expect(Braids.of(undefined)).toBeNull();
 });
+
+it("swings hair, panels and the sewn hem from independent anchors and resets on a blink", () => {
+  const model = new Bone();
+  const links = ["Panel1", "HairLeft", "HemRight"].map((name) => {
+    const anchor = new Bone(), joint = new Bone(), tip = new Bone();
+    joint.name = name + "_0";
+    tip.name = name + "_1";
+    tip.position.y = -0.2;
+    model.add(anchor);
+    anchor.add(joint);
+    joint.add(tip);
+    return joint;
+  });
+  const dynamics = Braids.of(model)!;
+  dynamics.update(1 / 60);
+  for (let frame = 0; frame < 180; frame++) {
+    for (const link of links) link.parent!.position.z += 0.08;
+    dynamics.update(1 / 60);
+  }
+  const swings = links.map((link) => turned(link.quaternion, new Quaternion()));
+  expect(swings[0]!).toBeGreaterThan(swings[1]!);
+  expect(swings[1]!).toBeGreaterThan(swings[2]!);
+  expect(swings[2]!).toBeGreaterThan(0);
+  model.position.x += 10;
+  dynamics.update(1 / 60);
+  for (const link of links) expect(turned(link.quaternion, new Quaternion())).toBeLessThan(0.001);
+});
