@@ -598,7 +598,6 @@ export interface GroundAoeAbility extends AbilityCommon {
     /** Instant ally-only bloom. A full hold spends health for the larger circle. */
     bloom?: ChargeSpec & { cost: number; heal: number; radius: number; shield: number; duration: number };
     heal: number;
-    selfHeal?: number;
     status?: readonly StatusSpec[];
     /**
      * It also feeds the caster's lantern if the lantern hangs inside when it goes off: as this many Mothdust through it

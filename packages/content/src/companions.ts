@@ -98,7 +98,7 @@ export const standard: CompanionDef = {
   command: {
     kind: "post",
     maxRange: 9,
-    coverTime: 7,
+    coverTime: 5,
     thrown: true,
     // Put on again every half second, for a little longer than that: step out of the ring and it is soon over.
     aura: { radius: 4, interval: 0.5, status: [{ id: "guard", amount: 0.25, duration: 0.75 }] },

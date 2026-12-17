@@ -719,9 +719,12 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 - **It is vulnerable while out**: it has health and can be killed. Then it cannot be summoned for **15 s**, and the killer
   gains **20 energy**. Enemy companions are valid targets for every ability, and they block enemy shots, so a summon is
   also a shield.
-- **At least two of the champion's other buttons do something with it**, counted by what the data makes them do (a
+- **At least two distinct slots among LMB, RMB, Space, Q and E interact with R**, counted by what the data makes them do (a
   split, a push, a launch, a feed, a hook), not by a combo any root or any wall would give. The interface shows these
-  links as "Works with" ("Descriptions").
+  links as "Works with" ("Descriptions"). Base and EX count as one slot.
+- **Keep R and the ultimate independent.** R costs 25 energy and X spends the full 100. Players rarely have enough
+  energy to use both while R is active. Neither ability should grant the other a special effect or bonus. Ordinary
+  arena rules still apply, including collisions with solid cover.
 - **Budget**: what R puts on the field deals at most about 20–25% of a champion's total damage.
 - **If it lies there as something solid, it says what it is made of** (`CompanionDef.cover`;
   [ADR 0041](adr/0041-solid-bodies-and-strong-shoves.md)): hard (a slam), soft (a bump), springy; spiked or not.
@@ -730,7 +733,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 |---|---|---|
 | Wisp (flies) | [Pyra](champions/pyra.md) | holds a point 6 s as a sentry, shooting sparks |
 | Hound | [Borza](champions/borza.md) | sprints to a point and pounces, the harder the longer its run, with a `fear`; R again sends it to a new point; then fights 4 s |
-| Standard | [Grakk](champions/grakk.md) | thrown up to 9 m, stands 7 s as hard cover and grants 25% guard to his side within 4 m |
+| Standard | [Grakk](champions/grakk.md) | thrown up to 9 m, stands 5 s as hard cover and grants 25% guard to his side within 4 m |
 | Boulder | [Krom](champions/krom.md) | curls up while R is held, then rolls, bouncing off walls; lies as cover 5 s |
 | Moon (flies) | [Lune](champions/lune.md) | a gravity well 4 s: pulls enemies and crates, bends and orbits her shots |
 | Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (12 damage, stun); broken, it spills brine |
@@ -753,6 +756,10 @@ The **Owl** has no champion: a flying sentry that sees veiled champions within 6
 `packages/content/src/companions.ts` with its model and a test.
 
 Open:
+- Existing R–X interactions to remove in future kit passes (tracked in `content.test.ts`):
+  Hystrix's Hoglet fires another ring, Tala's Drumfire moves her mine, Phalena's Vigil feeds her lantern,
+  Ferro's core catches Singularity discs and Solara's disc can pay for Second Dawn. Hystrix also needs a second
+  regular interaction alongside Tumble before the redesign is complete.
 - The Hoglet buys the most a quarter of the bar buys in the roster (spiked cover, a launched ball, a second ring for the
   ultimate). Its first lever is pulled: the spike bonus of a slam into it is 10 (a spiked wall's is 15) and the
   ball hits for 10; if it is still too much, the next is the ball's knockback (3.5 m → 3 m).
@@ -811,6 +818,8 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
   beast that hunts, a spirit that hangs where it is sent, a thing that stands (a fork, an anchor, a jar), a mark on the
   floor with its keeper. It extends the kit and never covers the kit's weakness for free. A thing stays a thing: no face,
   voice or will to make it a pet, on its icon or its model.
+- **Name two regular buttons that interact with R.** For example, Grakk's Standard doubles the cooldown refund from Cleave and extends Leap
+  toward it. Keep X independent of R. The two compete for the same energy bar (see "R" above).
 - **If it lies there as something solid, say what it is made of**
   ([ADR 0041](adr/0041-solid-bodies-and-strong-shoves.md)): hard (stone, iron, a jar: a wall the kit brings, and a slam
   for both sides), soft (wood, straw, cloth: a bump), and on a hard one, spiked or not. A hard thing gives the owner's

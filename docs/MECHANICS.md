@@ -119,7 +119,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | Option | What it does | Example |
 |---|---|---|
 | `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | — |
-| `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included (using `selfHeal` if specified), and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside, as that many Mothdust through it would. | Moonpollen |
+| `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside, as that many Mothdust through it would. | Moonpollen |
 | `spendsLight` (`GroundAoeAbility`) | At impact, consume all charges from the caster’s hanging lantern overlapping the circle. Each charge adds this much damage to the blast. The lantern remains at base light. | Moonburst |
 | `cloud` (`GroundAoeAbility`) | It hangs as a cloud for `duration` once it has gone off: whoever comes into it gets what it gave those inside, once each (an allied champion `allies`, an enemy `onHit`, the orb as an enemy), and keeps it when they step out (`MatchState.clouds`, the `cloudTouch` event). | Moonpollen |
 | `target` (`BuffAbility`) | No area: the buff goes at once on the allied champion nearest the cursor within `range`, or on the caster when nobody is nearer (`allyNearCursor` in `state.ts`, the same pick as Rosmar's ride). | Allegro |

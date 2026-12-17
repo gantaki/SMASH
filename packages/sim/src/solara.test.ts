@@ -42,14 +42,14 @@ function scene() {
 }
 
 describe("Solara", () => {
-  it("heals off a champion but not the orb", () => {
+  it("does not heal off champions or the orb", () => {
     for (const orb of [false, true]) {
       const { a, foe, ctx, cast } = scene();
       a.hp -= 15;
       if (!orb) foe.z = 2.5;
       if (orb) Object.assign(ctx.state.orb, { alive: true, hp: 100, maxHp: 100, x: 0, z: 3 });
       cast("primary", foe, 0.65);
-      expect(a.hp).toBe(orb ? 175 : 177);
+      expect(a.hp).toBe(175);
       expect(foe.hp).toBe(foe.maxHp - (orb ? 0 : 12));
       if (orb) expect(ctx.state.orb.hp).toBe(88);
     }
@@ -67,7 +67,7 @@ describe("Solara", () => {
     expect(events.filter((e) => e.t === "meleeHit")).toHaveLength(2);
     expect(foe.hp).toBe(foe.maxHp - 12);
     expect(other.hp).toBe(other.maxHp - 12);
-    expect(a.hp).toBe(179);
+    expect(a.hp).toBe(175);
     expect(ally.hp).toBe(ally.maxHp);
   });
 

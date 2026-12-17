@@ -55,11 +55,11 @@ export const hush: Champion = {
         kind: "groundAoe",
         id: "hush.moonpollen",
         name: "Moonpollen",
-        description: "Cast {0.45 s}, delay {0.2 s}. Cloud ({10 m}, radius {2.5 m}, lasts {2.5 s}). Heal allies {8}, self {6}. Both get [regen] {6}/s for {2 s}. Enemies get [blind] for {1.5 s}.",
+        description: "Cast {0.45 s}, delay {0.2 s}. Cloud ({10 m}, radius {2.5 m}, lasts {2.5 s}). Heal self and allies {6}, then grant [regen] {6}/s for {2 s}. Enemies get [blind] for {1.5 s}.",
         // A placeholder until Moonpollen has an icon of its own.
         icon: "well",
         // Her heal on ADR 0062's support pass: a cloud whoever comes into gets it from, once, and keeps it when they step
-        // out (GroundAoeAbility.cloud), so a friend has only to touch it. 20 health to a friend, 8 at once and 12 over
+        // out (GroundAoeAbility.cloud), so a friend has only to touch it. 18 health to each, 6 at once and 12 over
         // 2 s, inside the heal cap's 40 (rules.healCap); one cloud every 5.5 s, Battlerite's support heals' rhythm. An
         // enemy who comes into it is blinded (Ulric's Holy Light answers a diver so): a peel, and no damage, so it wakes no
         // sleeper. Over her hanging lantern, it feeds it as four Mothdust would: the light at its full.
@@ -71,7 +71,7 @@ export const hush: Champion = {
         // With the wind-up, 0.65 s from the press: a blind is walked out of like any delayed circle (content.test.ts).
         delay: 0.2,
         onHit: { damage: 0, status: [{ id: "blind", amount: 4, duration: 1.5 }] },
-        allies: { heal: 8, selfHeal: 6, status: [{ id: "regen", amount: 6, duration: 2 }], feedsCompanion: 4 },
+        allies: { heal: 6, status: [{ id: "regen", amount: 6, duration: 2 }], feedsCompanion: 4 },
         cloud: { duration: 2.5 },
         color: PALE,
         sfx: { cast: "moth_draw", fire: "pollen" },

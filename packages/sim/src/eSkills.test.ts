@@ -359,6 +359,7 @@ describe("Grakk: Shield Bash and his Standard", () => {
   it("the Standard holds a [guard] over him within its ring, and none beyond it", () => {
     const cmd = standard.command;
     if (cmd.kind !== "post" || !cmd.aura) throw new Error("expected a Standard with an aura");
+    expect(cmd.coverTime).toBe(5);
     const s = scene("grakk", "pyra", true);
     place(s.a, -10, 4);
     place(s.b, 10, 10);

@@ -771,6 +771,17 @@ describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
 });
 
 describe("what works with R (links.ts)", () => {
+  it("links R to two regular slots and keeps X independent, apart from the known design debt", () => {
+    // Remove each exception when its kit is revised (GAME_DESIGN.md, R).
+    const legacyUltimates = new Set(["quill", "tally", "hush", "ferro", "solara"]);
+    for (const c of playableChampions) {
+      const links = companionLinks(c);
+      const regular = links.filter((s) => s !== "ultimate");
+      expect(regular.length, c.name).toBeGreaterThanOrEqual(c.id === "quill" ? 1 : 2);
+      if (!legacyUltimates.has(c.id)) expect(links, c.name).not.toContain("ultimate");
+    }
+  });
+
   it("a companion's own links name buttons its owner has, not R, and none its data already shows", () => {
     for (const c of playableChampions) {
       for (const s of c.companion?.links ?? []) {

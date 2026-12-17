@@ -1,10 +1,10 @@
 # Solara · Sun paladin
 
-Solara is a melee support with 190 health. She can stand between a friend and a lethal blow, then win health back by hitting enemy champions. Her position relative to the disc determines who pays.
+Solara is a melee support with 190 health. She can stand between a friend and a lethal blow, then win health back by landing Sunrise on enemy champions. Her position relative to the disc determines who pays.
 
 | Key | Ability | Effect |
 |---|---|---|
-| LMB | Sun Sweep | A 100° sweep reaches 2.8 m ahead after 0.3 s. Each enemy champion struck takes 12 damage and restores 2 health to Solara. The orb and companions never heal her. |
+| LMB | Sun Sweep | A 100° sweep reaches 2.8 m ahead after 0.3 s. Each enemy champion struck takes 12 damage. |
 | RMB | Solar Bloom | Target a circle up to 9 m away. After 0.25 s heal herself and allies within 2.5 m for 12. Hold for 0.8 s to spend 10 health on release and heal for 24 within 3.5 m. Excess healing grants up to 8 shield for 2 s. Cooldown 5 s. |
 | Space | Sunrise | Leap up to 7 m. Deal 8 damage within 2.5 m on landing and recover 6 per enemy champion hit. |
 | Shift + Space | Solar Wind | Spend 25 energy. The landing reaches 3.5 m, knocks enemies back 3.5 m and shields Solara and nearby allies for 16 for 2 s. Shares the base cooldown. |
@@ -15,7 +15,7 @@ Solara is a melee support with 190 health. She can stand between a friend and a 
 
 ## Playing the front line
 
-Place Solar Bloom between Solara and a wounded ally to heal both. A quick cast is free. The charged bloom spends health even on a miss. Landing on two champions with Sunrise and hitting both with one sweep restores up to 16 health. That covers the cost of a charged Bloom with 6 to spare. Solar Wind gives the team a shield, but its knockback can push the targets out of reach for the sweep. Use the normal leap when you need to stay close.
+Place Solar Bloom between Solara and a wounded ally to heal both. A quick cast is free. The charged bloom spends health even on a miss. Landing on two champions with Sunrise restores up to 12 health, enough to cover the 10 health a charged Bloom costs. Solar Wind gives the team a shield, but its knockback can push the targets out of reach for the sweep. Use the normal leap when you need to stay close.
 
 ## Payment order
 
