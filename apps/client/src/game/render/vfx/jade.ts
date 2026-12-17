@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { rgb, type RGB } from "../gfx.ts";
+import { share, rgb, type RGB } from "../gfx.ts";
 
 export const JADE_LIGHT: [RGB, RGB] = [rgb("#adffcf"), rgb("#267456")];
 export const JADE_GLOW = 0x56e59a;
@@ -22,13 +22,13 @@ class Facets {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(this.positions, 3));
     geo.setAttribute("color", new THREE.Float32BufferAttribute(this.colors, 3));
-    geo.computeVertexNormals();
+    // Unlit vertex colours, no ink. No normal buffer needed.
     return geo;
   }
 }
 
 // Rooted in both faces of the ring, angled up so even the far teeth read from above.
-export function jadeTeeth(halfWidth: number, depth: number, height: number): THREE.BufferGeometry {
+function jadeTeeth(halfWidth: number, depth: number, height: number): THREE.BufferGeometry {
   const facets = new Facets();
   for (const side of [-1, 1]) {
     for (const lane of [-1, 0, 1]) {
@@ -54,7 +54,7 @@ export function jadeTeeth(halfWidth: number, depth: number, height: number): THR
 }
 
 // Each pentagonal face of the rolling stone carries one short jade tooth.
-export function spikedBoulder(): THREE.BufferGeometry {
+function spikedBoulder(): THREE.BufferGeometry {
   const seed = new THREE.DodecahedronGeometry(1, 0);
   const normals = seed.getAttribute("normal");
   const facets = new Facets();
@@ -94,11 +94,11 @@ function jadeFang(): THREE.BufferGeometry {
 }
 
 // Shared by the charged strike and the two rows along Landslide.
-export const FANG = jadeFang();
+export const FANG = share(jadeFang());
 export const JADE_MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
 
 // One flat inlay per block. The blocks have different heights, so keep the ends separate.
-export function wallInlay(width: number, heights: number[]): THREE.BufferGeometry {
+function wallInlay(width: number, heights: number[]): THREE.BufferGeometry {
   const facets = new Facets();
   heights.forEach((height, i) => {
     const x = (i - (heights.length - 1) / 2) * width;
@@ -115,3 +115,14 @@ export function wallInlay(width: number, heights: number[]): THREE.BufferGeometr
   });
   return facets.geometry();
 }
+
+// One set per session. Scale the reference meshes for custom dimensions instead
+// of creating a cache entry for every possible width in the tuning panel.
+export const WALL_HEIGHT = 1.7;
+export const WALL_HEIGHTS = [WALL_HEIGHT * 0.86, WALL_HEIGHT, WALL_HEIGHT * 0.86];
+export const SEGMENT = { halfWidth: 1.86, depth: 0.4 };
+export const BLOCK_WIDTH = 4 / 3;
+export const TEETH = share(jadeTeeth(SEGMENT.halfWidth, SEGMENT.depth, WALL_HEIGHT));
+export const INLAY = share(wallInlay(BLOCK_WIDTH, WALL_HEIGHTS));
+export const BOULDER_SPIKES = share(spikedBoulder());
+export const jadeSurface = () => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });

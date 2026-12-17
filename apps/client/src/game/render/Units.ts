@@ -1,7 +1,7 @@
 // Champion and companion models: the glTF model where characters.ts lists one, a placeholder of primitives otherwise.
 // Views read sim state and animate; they never write to it.
 
-import { spikedBoulder } from "./vfx/jade.ts";
+import { BOULDER_SPIKES, jadeSurface } from "./vfx/jade.ts";
 import { attachField } from "./vfx/ferro/field.ts";
 import * as THREE from "three";
 import { getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
@@ -2759,8 +2759,7 @@ export class CompanionView {
       const { M, add } = builder(ball, this.mats);
       const shell = M(0x806d56);
       add(new THREE.DodecahedronGeometry(0.71, 0), shell, 0, 0, 0);
-      const teeth = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-      add(spikedBoulder(), teeth, 0, 0, 0).userData.noInk = true;
+      add(BOULDER_SPIKES, jadeSurface(), 0, 0, 0).userData.noInk = true;
     } else if (kind === "kimchiJar") {
       // Korean clay onggi jar with a tied chili-coral cloth lid. Built about its middle, which it tumbles on.
       const ball = this.addBall(kind);

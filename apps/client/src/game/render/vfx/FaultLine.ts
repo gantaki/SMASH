@@ -1,8 +1,8 @@
 // The impact event throws debris. The simulation obstacle owns the ridge, including its final half-second.
 import type { Obstacle } from "@smash/sim";
 import * as THREE from "three";
-import { JADE } from "./jade.ts";
-import { rand, type RGB } from "../gfx.ts";
+import { JADE, jadeSurface } from "./jade.ts";
+import { share, rand, type RGB } from "../gfx.ts";
 import type { Kit } from "./kit.ts";
 import { crackLine, dustLine, jadePalette, fling, furrowMesh, mats, motes, type FlingItem } from "./earth.ts";
 
@@ -72,6 +72,10 @@ function ridge(len: number): THREE.BufferGeometry {
   return geo;
 }
 
+// Bounded set of banks, also used by the warm-up. Clip to the simulation
+// length by scaling along the strike, including when it hits the arena rim.
+export const BANKS = [1, 3, 6, 11].map(length => ({ length, geometry: share(ridge(length)) }));
+
 export class FaultLine {
   private readonly ridges = new Map<number, { group: THREE.Group; update: (left: number, dt: number) => void; dispose: () => void }>();
 
@@ -89,10 +93,13 @@ export class FaultLine {
     const pal = jadePalette(col, hex);
     const bed = furrowMesh(pal, len, 0.53);
     const seam = crackLine(pal, len, 2.2);
-    const bank = new THREE.Mesh(ridge(len), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const shape = BANKS.reduce((a, b) => Math.abs(a.length - len) < Math.abs(b.length - len) ? a : b);
+    const bank = new THREE.Mesh(shape.geometry, jadeSurface());
+    bank.scale.z = len / shape.length;
     bank.castShadow = true;
     group.add(bed, seam, bank);
     this.kit.group.add(group);
+    const layers = [bed, seam];
     let age = 0;
     const update = (left: number, step: number) => {
       age += step;
@@ -101,7 +108,7 @@ export class FaultLine {
       const settle = THREE.MathUtils.smoothstep(age, 0.16, 0.4);
       bank.scale.y = Math.max(0.001, open * (1.42 - 0.42 * settle) * fade);
       bank.position.y = -0.15 * (1 - fade);
-      for (const layer of [bed, seam]) {
+      for (const layer of layers) {
         const u = layer.material.uniforms;
         u.uK!.value = open;
         u.uA!.value = fade;
@@ -111,7 +118,6 @@ export class FaultLine {
     };
     this.ridges.set(o.id, { group, update, dispose: () => {
       group.removeFromParent();
-      bank.geometry.dispose();
       for (const m of mats(group)) m.dispose();
     } });
     update(o.temp, dt);
