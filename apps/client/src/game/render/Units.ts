@@ -5,7 +5,7 @@ import { BOULDER_SPIKES, jadeSurface } from "./vfx/jade.ts";
 import { attachField } from "./vfx/ferro/field.ts";
 import * as THREE from "three";
 import { getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
-import { powerReady, abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
+import { comboLast, powerReady, abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
@@ -1388,8 +1388,8 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
 const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul, nagi: buildZari, efua: buildEfua };
 
 /**
- * How see-through a champion is drawn for this viewer. Veiled: `ghost` for its own side, `shimmer` for an enemy close
- * enough to make it out (when nobody on the viewer's side is that close, the fog hides it: sim `visibleTo`). In its
+ * How see-through a champion is drawn for this viewer. Veiled: `ghost` for its own side, `shimmer` for an enemy whose
+ * side makes it out all the same (an Owl, a `revealed` status; otherwise the fog hides it: sim `visibleTo`). In its
  * immaterial frames (ADR 0047), for both sides: `gone` as it fades out over a blink's wind-up, `ghost` on a dash that
  * gets away (a leap needs nothing: it is up in the air). `none` otherwise. Every look but `none` is one program, warmed
  * with the model (GameView.addUnitView): a look changes an opacity, never compiles.
@@ -1897,6 +1897,8 @@ export class ChampionView {
       const plain = a && abilityClip(this.rig.anim?.setup, a.id);
       // A strike pressed empowered (the charged Maul) swings its own clip, fitted to its own wind-up: the weapon stays armed until release.
       let entry = plain?.empowered && u.cast && powerReady(u) ? { ...plain, ...plain.empowered } : plain;
+      // A chain's last swing (ConeAbility.combo) swings its own clip, fitted to its own wind-up.
+      if (entry === plain && plain?.last && u.cast && a?.kind === "cone" && a.combo && comboLast(u, a.combo) && !(a.empoweredOnHit && powerReady(u))) entry = { ...plain, ...plain.last };
       if (entry?.lastRound && u.cast && u.ammo === 1) entry = { ...entry, clip: entry.lastRound };
       // A strike that alternates (one hook and then the other) swings its other clip every other press.
       if (entry === plain && plain?.alternate && u.cast) {

@@ -14,7 +14,7 @@ interface Scene {
   b: ChampionUnit;
   inputs: [PlayerInput, PlayerInput];
   run(seconds: number): SimEvent[];
-  press(who: 0 | 1, slot: AbilitySlot, x: number, z: number): void;
+  press(who: 0 | 1, slot: AbilitySlot, x: number, z: number, ex?: boolean): void;
 }
 
 /** Two human-controlled champions, the countdown skipped, the companions away unless asked for. */
@@ -32,11 +32,14 @@ function scene(a: string, b: string, companions = false): Scene {
         out.push(...step(state, inputs));
         inputs[0].press = [];
         inputs[1].press = [];
+        inputs[0].ex = [];
+        inputs[1].ex = [];
       }
       return out;
     },
-    press(who, slot, x, z) {
+    press(who, slot, x, z, ex = false) {
       inputs[who].press = [slot];
+      inputs[who].ex = ex ? [slot] : [];
       inputs[who].aim = { x, z };
     },
   };
@@ -332,6 +335,116 @@ describe("Gochu's Pinch Toss", () => {
     const hits = ev.filter((e) => e.t === "damage" && e.target === s.b.id && e.source === s.a.id);
     expect(hits.length).toBeGreaterThan(0);
     expect(hits[0]).toMatchObject({ abilityId: "gochu.pinchToss" });
+  });
+});
+
+describe("Gochu's Pinch Toss on what is not a champion, and its EX", () => {
+  const toss = gochu.abilities.e!;
+  const slide = toss.ex!;
+  if (toss.kind !== "cone" || toss.onHit.knockback?.over === undefined || slide.kind !== "dash" || slide.onHit.knockback?.over === undefined) {
+    throw new Error("expected a throw and a slide that throws");
+  }
+  const ORB_HP = 100;
+  const orbAt = (s: Scene, x: number, z: number) => Object.assign(s.state.orb, { alive: true, x, z, vx: 0, vz: 0, hp: ORB_HP, maxHp: ORB_HP, nextAt: 1e9 });
+
+  it("throws the orb over him as it throws an enemy", () => {
+    const s = scene("gochu", "grakk");
+    place(s.a, -10, 2);
+    place(s.b, 10, -12);
+    orbAt(s, -10, 0.4);
+    s.press(0, "e", -10, 0.4);
+    s.run(toss.castTime! + 1.5);
+    expect(s.state.orb.hp).toBeLessThan(ORB_HP);
+    // He faced -z: it comes to rest on his +z side, about as far behind him as an enemy would land.
+    expect(s.state.orb.z - s.a.z).toBeGreaterThan(toss.onHit.knockback!.over! - 0.5);
+    expect(s.a.z).toBeCloseTo(2, 1);
+  });
+
+  it("throws an enemy's companion lying as cover over him, and he stays where he stood", () => {
+    const s = scene("gochu", "haul", true);
+    place(s.b, -10, -5);
+    s.b.energy = 100;
+    s.press(1, "companion", -10, 0.6);
+    s.run(1.2);
+    const anchor = companionOf(s.state, s.b)!;
+    expect(anchor.mode).toBe("cover");
+    place(s.b, 10, -12);
+    place(s.a, anchor.x, anchor.z + 1.8);
+    const z = s.a.z;
+    s.press(0, "e", anchor.x, anchor.z);
+    s.run(toss.castTime! + 0.6);
+    expect(anchor.z - s.a.z).toBeCloseTo(toss.onHit.knockback!.over!, 1);
+    expect(s.a.z).toBeCloseTo(z, 1);
+  });
+
+  it("Crab Slide: slides ahead, stops at the first enemy in his way and throws them over him, further than the toss", () => {
+    const s = scene("gochu", "grakk");
+    place(s.a, -10, 6);
+    // Beyond the grab's reach, within the slide's.
+    place(s.b, -10, 6 - toss.range - 1.5);
+    s.a.energy = 100;
+    s.press(0, "e", -10, 6 - slide.maxRange, true);
+    const ev = s.run(slide.castTime! + slide.duration + 0.6);
+    expect(of(ev, "dashHit").filter((e) => e.target === s.b.id)).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp - slide.onHit.damage);
+    // He slid up to them and stopped there; they land behind him, the slide's own throw.
+    expect(s.a.z).toBeLessThan(6 - 1);
+    expect(s.b.z - s.a.z).toBeCloseTo(slide.onHit.knockback!.over!, 1);
+    expect(slide.onHit.knockback!.over! - toss.onHit.knockback!.over!).toBeCloseTo(1.5, 5);
+  });
+
+  it("Crab Slide with nobody in the way slides its whole length and throws nothing", () => {
+    const s = scene("gochu", "grakk");
+    place(s.a, -10, 6);
+    place(s.b, 10, -12);
+    s.a.energy = 100;
+    s.press(0, "e", -10, 6 - slide.maxRange, true);
+    s.run(slide.castTime! + slide.duration + 0.3);
+    expect(s.a.z).toBeCloseTo(6 - slide.maxRange, 1);
+    expect(s.b.hp).toBe(s.b.maxHp);
+  });
+
+  it("Crab Slide catches the orb in its way and throws it over him", () => {
+    const s = scene("gochu", "grakk");
+    // (Clear of the slanting wall at (-9.5, 9.5) the orb would bounce off.)
+    place(s.a, -10, 2);
+    place(s.b, 10, -12);
+    orbAt(s, -10, -1);
+    s.a.energy = 100;
+    s.press(0, "e", -10, 2 - slide.maxRange, true);
+    s.run(slide.castTime! + slide.duration + 1.5);
+    expect(s.state.orb.hp).toBe(ORB_HP - slide.onHit.damage);
+    expect(s.state.orb.z).toBeGreaterThan(s.a.z + slide.onHit.knockback!.over! - 0.5);
+  });
+});
+
+describe("Gochu's Sear Claw", () => {
+  const claw = gochu.abilities.primary!;
+  if (claw.kind !== "cone" || !claw.combo?.castTime) throw new Error("expected a chain with a heavy last swing");
+
+  it("two quick pinches and a heavy blow: the third lands the chain's damage after its own, longer wind-up", () => {
+    const s = scene("gochu", "grakk");
+    place(s.a, -10, 2);
+    place(s.b, -10, 0.4);
+    const taken: number[] = [];
+    const winds: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      s.press(0, "primary", -10, 0.4);
+      s.run(TICK_DT);
+      winds.push(s.a.cast?.total ?? 0);
+      const hp = s.b.hp;
+      s.run(1);
+      taken.push(hp - s.b.hp);
+    }
+    // (Each a second apart: within the chain's window.)
+    expect(taken).toEqual([claw.onHit.damage, claw.onHit.damage, claw.combo!.onHit.damage]);
+    expect(winds[0]).toBeCloseTo(claw.castTime!, 5);
+    expect(winds[1]).toBeCloseTo(claw.castTime!, 5);
+    expect(winds[2]).toBeCloseTo(claw.combo!.castTime!, 5);
+    // And it starts over.
+    s.press(0, "primary", -10, 0.4);
+    s.run(TICK_DT);
+    expect(s.a.cast?.total).toBeCloseTo(claw.castTime!, 5);
   });
 });
 

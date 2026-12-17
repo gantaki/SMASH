@@ -1006,6 +1006,8 @@ export interface Orb {
   /** Champion credited for what the sliding orb rams, and its team (-1: nobody). */
   pusher: number;
   pusherTeam: number;
+  /** Thrown over this champion (OnHit.knockback.over): it slides through them as a thrown body does, until it stops; -1 none. */
+  through: number;
   /**
    * Seconds until a firewall's stripe and a burning zone tick on it again, as on a unit (Unit.fireTick, hazardTick):
    * the orb takes what an enemy would, from either side's zones.
@@ -1034,7 +1036,7 @@ export const orbHeld = (state: MatchState): boolean => champions(state).some((u)
 export function resetOrbMotion(orb: Orb): void {
   orb.x = orb.z = 0;
   orb.vx = orb.vz = 0;
-  orb.pusher = orb.pusherTeam = -1;
+  orb.pusher = orb.pusherTeam = orb.through = -1;
   orb.fireTick = orb.hazardTick = 0;
   orb.burn = null;
 }
@@ -1458,7 +1460,7 @@ export function createMatch(config: MatchConfig): MatchState {
     traps: [],
     zones: [],
     obstacles,
-    orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: orbHp(config.players.length), nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1, fireTick: 0, hazardTick: 0, burn: null },
+    orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: orbHp(config.players.length), nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1, through: -1, fireTick: 0, hazardTick: 0, burn: null },
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, voidRadius: arena.radius },
     press: null,
     echo: null,

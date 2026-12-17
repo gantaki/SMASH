@@ -51,14 +51,17 @@ export function trapVisibleTo(state: MatchState, team: Team, t: Trap): boolean {
 }
 
 /**
- * A veiled champion (VeilAbility) is out of sight of every eye further than the veil's reveal range, line of sight or
- * not. Its own team always sees it. A `revealed` status cuts through the veil.
+ * A veiled champion (VeilAbility) is out of sight of every enemy eye, however close, line of sight or not: standing
+ * next to it does not give it away. Only an eye that misses nothing (a companion's CompanionDef.revealRange) sees it
+ * within its reach. Its own team always sees it. A `revealed` status cuts through the veil.
  */
 export function veiledFrom(state: MatchState, team: Team, u: Unit): boolean {
   if (u.team === team || u.dead || hasStatus(u, "revealed")) return false;
-  const a = veilOf(u);
-  if (!a) return false;
-  return !closeEye(state, team, u, a.revealRange);
+  if (!veilOf(u)) return false;
+  return !watchers(state, team).some((w) => {
+    const keen = revealReach(state, w, 0);
+    return keen > 0 && Math.hypot(w.x - u.x, w.z - u.z) <= keen;
+  });
 }
 
 /**

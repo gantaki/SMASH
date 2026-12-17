@@ -3389,9 +3389,8 @@ describe("Gochu", () => {
     expect(Math.abs(s.a.vz)).toBeCloseTo(rules.movement.speed * steam.moveMultiplier, 1);
     s.inputs[0].move = { x: 0, z: 0 };
 
-    // No reveal range: even side by side, the enemy does not make it out.
-    expect(steam.revealRange).toBe(0);
-    place(s.a, 4, 2 + s.a.radius + s.b.radius);
+    // Even right beside him, the enemy does not make him out.
+    place(s.a, 4, 2 + s.a.radius + s.b.radius + 0.1);
     expect(veiledFrom(s.state, s.b.team, s.a)).toBe(true);
 
     // The first pinch out of the steam is the ambush: empowered damage, and the veil is gone.

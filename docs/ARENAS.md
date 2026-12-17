@@ -108,8 +108,10 @@ look ([ADR 0006](adr/0006-fog-of-war.md)).
 - **The unseen floor is darkened lightly**, with a soft edge about 2 m wide; where distance ends sight, it darkens over
   the last 4.5 m of the reach, and an enemy is seen to the end of it (`render/Fog.ts`). The fog is lifted between
   rounds, and a team with nobody left standing sees everything.
-- **Tall grass** hides a unit in it from enemies further than 3 m (a surface: "Mechanics lab"). A companion with a
-  `revealRange` (the Owl, 6 m) sees veiled champions from further than a champion does.
+- **Tall grass** hides a unit in it from enemies further than 3 m (a surface: "Mechanics lab").
+- **A veil** (Broth Steam, Fake Out's step) hides a champion from every enemy eye however close it stands: walking up
+  to it does not give it away. A direct hit, another ability or a `revealed` status does; so does a companion with a
+  `revealRange` (the Owl, 6 m), the one eye that makes out a veiled champion within its reach.
 - Bots play by the same rule: they do not aim at what they do not see, and go to where the enemy was last seen or
   heard.
 

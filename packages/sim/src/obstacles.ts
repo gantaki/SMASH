@@ -24,6 +24,7 @@ export function updateOrbMotion(ctx: Ctx): void {
   const speed = Math.hypot(orb.vx, orb.vz);
   if (speed <= CRATE_REST_SPEED) {
     orb.vx = orb.vz = 0;
+    orb.through = -1;
     return;
   }
   const next = Math.max(0, speed - cfg.friction * dt);

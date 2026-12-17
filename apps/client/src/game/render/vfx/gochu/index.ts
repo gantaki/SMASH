@@ -13,7 +13,7 @@ import { GOCHU_CODES } from "./codes.ts";
 import { CrabRamen } from "./crabRamen.ts";
 import { KimchiJar } from "./jar.ts";
 import { brothPal, bubble, flare, gochuPal, rgbOf, sear, steam, wave, type Pal } from "./parts.ts";
-import { BlindHaze, Toss, bite, bothClaws, hotClaw, pepper, pinch } from "./pinch.ts";
+import { Toss, bite, bothClaws, hotClaw, pinch } from "./pinch.ts";
 import { BRINE, BROTH, Pools } from "./pools.ts";
 import { Scuttle } from "./scuttle.ts";
 import { BrothSteam } from "./steam.ts";
@@ -35,16 +35,12 @@ const champ = (s: MatchState, id: number): ChampionUnit | undefined => {
 };
 /** A champion whose kit is drawn by this module. */
 const ours = (u: Unit | undefined): u is ChampionUnit => u?.kind === "champion" && Object.values(getChampion(u.champion).abilities).some((a) => codeOf(a) !== undefined);
-/** His veil's slot in the kit, and the version in play there (Pepper Ambush when it was started with EX). */
+/** His veil's slot in the kit, and the version in play there. */
 function veilOf(u: ChampionUnit): Ability | undefined {
   const abilities = getChampion(u.champion).abilities;
   const slot = (Object.keys(abilities) as (keyof typeof abilities)[]).find((k) => abilities[k]?.kind === "veil");
   return slot ? abilityOf(u, slot) : undefined;
 }
-const pepperVeil = (u: ChampionUnit): boolean => {
-  const v = veilOf(u);
-  return v?.kind === "veil" && !!v.ambush;
-};
 /** A companion drawn by this module (the jar). */
 function jarOf(s: MatchState, id: number): CompanionUnit | undefined {
   const c = unitOf(s, id);
@@ -64,7 +60,6 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
   const tteok = new Tteokbokki(kit);
   const scuttle = new Scuttle(kit);
   const veil = new BrothSteam(kit);
-  const haze = new BlindHaze(kit);
   const toss = new Toss(kit);
   const jar = new KimchiJar(kit);
   const pools = new Pools(kit);
@@ -97,6 +92,8 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
         return codeById(e.abilityId) !== undefined;
       case "projectileEnd":
         return codeById(e.abilityId) === "gochu_tteok";
+      case "dashHit":
+        return codeById(e.abilityId) === "gochu_toss";
       case "groundSpawn":
       case "groundBurst":
         return codeById(e.abilityId) === "gochu_ramen";
@@ -133,8 +130,11 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
         const face = Math.atan2(dx, dz);
         const u = champ(s, e.unit);
         if (code === "gochu_claw" && a.kind === "cone") {
-          const ex = e.empowered && !!u && pepperVeil(u);
-          pinch(kit, e.x, e.z, face, a.range, a.halfAngleDeg * DEG, p, { strong: e.empowered && !ex, a: ex ? 1.1 : 1 });
+          // (The chain's last blow, of both claws, is `empowered` in the event too: drawn as the ambush is.)
+          pinch(kit, e.x, e.z, face, a.range, a.halfAngleDeg * DEG, p, { strong: e.empowered });
+        } else if (code === "gochu_toss" && a.kind === "dash") {
+          // Crab Slide: he pushes off in dust, claws first.
+          scuttle.launch(e.unit, e.x, e.z, dx / d, dz / d, p, !c.hidden.has(e.unit));
         } else if (code === "gochu_toss" && a.kind === "cone") {
           pinch(kit, e.x, e.z, face, a.range, a.halfAngleDeg * DEG, p, { a: 1.1, sear: false });
         } else if (code === "gochu_tteok") {
@@ -155,7 +155,18 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
         const p = palOf(c, e.source);
         const toss = code === "gochu_toss";
         bite(kit, t.x, t.z, src.x, src.z, p, e.empowered || toss);
-        if (code === "gochu_claw" && e.empowered && src.kind === "champion" && pepperVeil(src)) pepper(kit, t.x, t.z, src.x, src.z, p);
+        return;
+      }
+      case "dashHit": {
+        // Crab Slide catching the first body in his way: the jaws close on it as the toss's do, and it is thrown.
+        const a = abilityById(e.abilityId);
+        if (codeOf(a) !== "gochu_toss") return;
+        const src = unitOf(s, e.unit);
+        const t = unitOf(s, e.target);
+        if (!src || !t) return;
+        const p = palOf(c, e.unit);
+        pinch(kit, src.x, src.z, Math.atan2(t.x - src.x, t.z - src.z), Math.hypot(t.x - src.x, t.z - src.z) + 0.5, 0.6, p, { a: 1.1, sear: false });
+        bite(kit, t.x, t.z, src.x, src.z, p, true);
         return;
       }
       case "projectileEnd": {
@@ -179,7 +190,7 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
         if (e.status !== "veil") return;
         const u = champ(s, e.unit);
         if (!u || codeOf(veilOf(u)) !== "gochu_steam") return;
-        veil.start(u.x, u.z, pepperVeil(u), palOf(c, u.id));
+        veil.start(u.x, u.z, false, palOf(c, u.id));
         return;
       }
       case "unveil": {
@@ -249,17 +260,14 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
             scuttle.dash(u.id, q.x, q.z, u.scurry.vx, u.scurry.vz, u.scurry.total, zone.radius, zone.duration, p, dt);
           }
         }
-        if (!hidden && hasStatus(u, "veil") && codeOf(veilOf(u)) === "gochu_steam") veil.wake(q.x, q.z, pepperVeil(u), p, dt);
+        if (!hidden && hasStatus(u, "veil") && codeOf(veilOf(u)) === "gochu_steam") veil.wake(q.x, q.z, false, p, dt);
         if (!hidden && powerReady(u) && codeOf(veilOf(u)) === "gochu_steam") hotClaw(kit, q.x, q.z, u.face, p, dt);
       }
       if (hidden) continue;
-      // What his kit leaves on a body: a burn licking up it, the blind's haze, a throw over him.
+      // What his kit leaves on a body: a burn licking up it, a throw over him.
       const burn = statusOf(u, "burn");
       const burner = burn ? unitOf(s, burn.source) : undefined;
       if (burn && ours(burner)) burnLick(q.x, q.z, palOf(c, burner.id), dt);
-      const blind = statusOf(u, "blind");
-      const blinder = blind ? unitOf(s, blind.source) : undefined;
-      if (blind && ours(blinder)) haze.hold(u.id, q.x, q.z, blind.time, blind.total, c.time, palOf(c, blinder.id), dt);
       const f = u.forced;
       if (f && f.through !== undefined && ours(unitOf(s, f.source))) toss.fly(u.id, q.x, q.z, palOf(c, f.source), dt);
     }
@@ -278,7 +286,6 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
     scuttle.update(dashing, c.time, dt);
     ramen.update(dt);
     tteok.retain();
-    haze.retain();
     toss.retain(c.hidden);
     jar.retain();
     pools.retain();
@@ -313,7 +320,7 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
       else if (code === "gochu_ramen") ramen.cast(x, z, dx, dz, k, p, dt);
     },
     clear() {
-      for (const e of [tteok, scuttle, haze, toss, jar, pools, ramen]) e.clear();
+      for (const e of [tteok, scuttle, toss, jar, pools, ramen]) e.clear();
     },
     warm(wk) {
       // Every effect once, with made-up input, on the warm-up's kit (never drawn): its shaders compile before the fight.
@@ -336,7 +343,6 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
       sc.launch(1, 0, 0, 1, 0, p, true);
       sc.dash(1, 1, 0, 20, 0, 0.3, 1.5, 3, p, 0.3);
       new BrothSteam(wk).start(0, 0, true, p);
-      new BlindHaze(wk).hold(1, 0, 0, 1, 2, 0, p, 0.3);
       const kj = new KimchiJar(wk);
       kj.fly(1, 0, 0, p, 0.3);
       kj.hit(0, 0, 1, 0, p);

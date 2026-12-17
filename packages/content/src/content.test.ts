@@ -52,10 +52,10 @@ const onHits = (a: Ability): OnHit[] => {
     case "scurry":
       return a.trail ? [a.trail.zone.onTick] : [];
     case "dash":
-      // Carrying the target along is a knockback in everything but name.
-      return [{ ...a.onHit, knockback: { distance: a.carry.beyond, duration: a.duration } }];
+      // Carrying the target along is a knockback in everything but name; a charge that throws has its own.
+      return a.carry ? [{ ...a.onHit, knockback: { distance: a.carry.beyond, duration: a.duration } }] : [a.onHit];
     case "cone":
-      return a.empoweredOnHit ? [a.onHit, a.empoweredOnHit] : [a.onHit];
+      return [a.onHit, ...(a.empoweredOnHit ? [a.empoweredOnHit] : []), ...(a.combo ? [a.combo.onHit] : [])];
     case "leap":
       return [a.landing.onHit];
     case "counter":

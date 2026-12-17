@@ -151,34 +151,20 @@ describe("the EX abilities", () => {
     expect(o.b.hp).toBeCloseTo(o.b.maxHp - (axe.kind === "projectile" ? axe.onHit.damage : 0));
   });
 
-  it("Gochu, Pepper Ambush: the pinch out of the EX veil blinds; out of the plain veil it is the heavy pinch", () => {
-    const veil = gochu.abilities.q!;
-    const ambush = veil.ex!.kind === "veil" ? veil.ex!.ambush! : null;
-    expect(ambush?.status?.some((x) => x.id === "blind")).toBe(true);
+  it("Gochu, Crab Slide: Shift+E slides at the enemy instead of grabbing on the spot, for the EX price, on E's cooldown", () => {
+    const toss = gochu.abilities.e!;
+    const slide = toss.ex!;
+    if (slide.kind !== "dash") throw new Error("expected a slide");
     const s = scene("gochu");
-    place(s.a, 4.3, 2);
-    place(s.b, 6, 2);
+    place(s.a, 4, 6);
+    place(s.b, 4, 2.5);
     s.a.energy = cost;
-    s.press(0, "q", 6, 2, true);
-    s.run(2 * TICK_DT);
-    expect(hasStatus(s.a, "veil")).toBe(true);
-    s.press(0, "primary", 6, 2);
-    const ev = s.run(1);
-    expect(of(ev, "meleeHit")[0]).toMatchObject({ target: s.b.id, empowered: true });
-    expect(hasStatus(s.b, "blind")).toBe(true);
-    expect(of(ev, "slam")).toHaveLength(0);
-    expect(s.b.hp).toBeCloseTo(s.b.maxHp - ambush!.damage);
-
-    const o = scene("gochu");
-    place(o.a, 4.3, 2);
-    place(o.b, 6, 2);
-    o.press(0, "q", 6, 2);
-    o.run(2 * TICK_DT);
-    o.press(0, "primary", 6, 2);
-    o.run(1);
-    expect(hasStatus(o.b, "blind")).toBe(false);
-    const claw = gochu.abilities.primary!;
-    expect(o.b.hp).toBeCloseTo(o.b.maxHp - (claw.kind === "cone" ? claw.empoweredOnHit!.damage : 0));
+    s.press(0, "e", 4, 2.5, true);
+    const ev = s.run(slide.castTime! + slide.duration + 0.4);
+    expect(fired(ev, s.a)).toEqual([slide.id]);
+    expect(s.a.energy).toBeLessThan(cost);
+    expect(s.a.cooldowns.e).toBeGreaterThan(toss.cooldown - 1);
+    expect(s.b.z).toBeGreaterThan(s.a.z);
   });
 
   it("Pyra, Flash Fire: the Blink has a short wind-up, and its EX arrives in a blast that throws away from her", () => {
