@@ -2240,7 +2240,7 @@ describe("Krom", () => {
     s.press(0, "mobility", -4.5, 3);
     const hit = s.run(0.8);
     expect(of(hit, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - (rules.slam.damage + rules.spikes.slamDamage) * multiplier);
+    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - 20 * multiplier);
     s.run(colosseum.duration);
     expect(s.state.obstacles.some((o) => o.kind === "wall")).toBe(false);
     expect(s.state.arenas).toHaveLength(0);
@@ -3875,9 +3875,9 @@ describe("Hystrix", () => {
     s.press(0, "secondary", -6, 0);
     const hit = s.run(0.9);
     expect(of(hit, "slam").some((e) => e.unit === s.b.id)).toBe(true);
-    // Its spikes are its own (CompanionDef.cover.spikeDamage), less than a spiked wall's.
+    // Its spikes are its own (CompanionDef.cover.spikeDamage), independent of wall tuning.
     const spikes = hoglet.cover!.spikeDamage!;
-    expect(spikes).toBeLessThan(rules.spikes.slamDamage);
+    expect(spikes).toBe(10);
     expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage - rules.slam.damage - spikes - barbs.slamDamage);
     expect(wallBehind(s.state, s.a, { ...s.b, x: -6, z: 0 }, 3)).toBe(true);
     // Its time up, it leaves.

@@ -14,6 +14,7 @@ import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type
 import { ImpactMotion, type Contact } from "./impactMotion.ts";
 import { mothMotion } from "./mothRig.ts";
 import { Animator, type StrikeTiming } from "./animator.ts";
+import { stoneSkin } from "./vfx/Stoneskin.ts";
 import { faultCharge, faultHeight } from "./vfx/FaultCharge.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { CounterAura } from "./counterAura.ts";
@@ -1425,6 +1426,7 @@ export class ChampionView {
   private readonly moth?: ReturnType<typeof mothMotion>;
   /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
   private readonly weaponGlow: WeaponGlow | null;
+  private readonly jadeGuard: ReturnType<typeof stoneSkin> | null;
   private readonly faultLight: ReturnType<typeof faultCharge>;
   /** The flames on the model's candles (render/candleFlames.ts), when it has any. */
   private readonly flames: CandleFlames | null;
@@ -1622,6 +1624,7 @@ export class ChampionView {
     const counters = Object.values(this.champion.abilities).some((a) => a.kind === "counter" || a.kind === "fakeOut" || a.ex?.kind === "counter" || a.ex?.kind === "fakeOut");
     const look = CounterShell.lookOf(this.champion.id, this.champion.color);
     this.counterShell = counters ? new CounterShell(this.body, look) : null;
+    this.jadeGuard = this.rig.anim && this.champion.id === "cairn" ? stoneSkin(this.rig.anim.root) : null;
     this.faultLight = this.rig.anim && this.champion.abilities.secondary?.kind === "faultLine"
       ? faultCharge(this.rig.anim.root, [...this.pcol], this.champion.color, reducedMotion) : null;
     this.counterAura = counters ? new CounterAura(this.root, look) : null;
@@ -2002,7 +2005,13 @@ export class ChampionView {
     if (this.ragdoll && !u.dead) this.endRagdoll();
     const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
     const windUp = !u.dead && u.cast && u.cast.total > 0 && casting?.kind === "faultLine" ? 1 - u.cast.time / u.cast.total : 0;
-    this.faultLight?.(windUp);
+    const power = casting?.kind === "smash" && powerReady(u);
+    const charge = power && u.cast && !u.dead ? 1 - u.cast.time / u.cast.total : windUp;
+    this.faultLight?.(charge, power);
+    const brace = this.jadeGuard && !u.dead && u.brace ? abilityOf(u, u.brace.slot) : undefined;
+    const guarding = brace?.kind === "brace";
+    const guardLeft = u.brace?.time ?? 0;
+    this.jadeGuard?.(guarding ? Math.max(0, Math.min(1, guardLeft * 9, (brace.duration - guardLeft) * 10)) : 0);
     if (this.ragdoll) {
       this.ragdoll.update(dt);
       if (this.voidMelt >= 0) {
@@ -2259,11 +2268,11 @@ export class ChampionView {
       lift: u.leap ? 0 : this.height,
       opacity: VEIL_OPACITY[this.veilLook],
       shellOk: (id) =>
-        !(id === "shield" && ((this.shieldDrawn && ownStatus(id)) || this.shellDrawn)) &&
+        !(id === "shield" && ((this.shieldDrawn && ownStatus(id)) || this.shellDrawn || (guarding && ownStatus(id) && statusOf(u, id)?.slot === u.brace?.slot))) &&
         !(id === "guard" && this.guardDrawn && ownStatus(id)) &&
         !(id === "invulnerable" && u.melt) &&
         !(id === "counter" && this.counterShell),
-      shellExtra: u.brace && !u.melt ? "invulnerable" : u.fakeOut && !this.counterShell ? "counter" : undefined,
+      shellExtra: u.brace && !u.melt && !guarding ? "invulnerable" : u.fakeOut && !this.counterShell ? "counter" : undefined,
       off: u.dead,
     });
 

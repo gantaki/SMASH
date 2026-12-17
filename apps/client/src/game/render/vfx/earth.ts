@@ -125,6 +125,8 @@ void main() {
     float th = (fi + 0.3 + 0.4 * hsh(fi, 91.0)) * 6.2831853 / float(SPOKES), len = uR * (0.72 + 0.28 * hsh(fi, 17.0));
     float dm = abs(wrapA(a - th - jag(fi, l) * 0.5)) * l, in1 = step(l, len);
     #ifdef JADE
+    // Ease the origin into the impact and round the thicker ends of the fissures.
+    in1 = 1.0 - smoothstep(len - 0.07, len + 0.035, l);
     float join = uR * (0.29 + 0.4 * hsh(fi, 50.0));
     float delta = wrapA(a - th);
     float link = abs(l * cos(delta) - join - jag(fi + 79.0, delta * uR) * 0.32);
@@ -133,15 +135,29 @@ void main() {
     edge = max(edge, (1.0 - smoothstep(0.01, 0.04 + mpp, link)) * span);
     #endif
     float w = uWid * mix(0.033, 0.007, clamp(l / len, 0.0, 1.0));
-    crack = max(crack, (1.0 - smoothstep(w - mpp, w + mpp, dm)) * in1);
-    edge = max(edge, (1.0 - smoothstep(w, w * 3.0 + mpp, dm)) * in1);
+    #ifdef JADE
+    w += 0.007 * smoothstep(0.57, 0.96, l / len);
+    float feather = mpp + 0.012;
+    #else
+    float feather = mpp;
+    #endif
+    crack = max(crack, (1.0 - smoothstep(w - feather, w + feather, dm)) * in1);
+    edge = max(edge, (1.0 - smoothstep(w, w * 3.0 + feather * 1.8, dm)) * in1);
     float b = uR * (0.28 + 0.25 * hsh(fi, 33.0)), sg = hsh(fi, 47.0) > 0.5 ? 1.0 : -1.0, bl = uR * (0.18 + 0.2 * hsh(fi, 59.0));
     float db = abs(wrapA(a - th - jag(fi, b) * 0.5 - sg * 0.85 * (l - b) / max(l, 0.01) - jag(fi + 20.0, l) * 0.3)) * l;
     float on = step(b, l) * step(l, b + bl), wb = uWid * 0.013 * (1.0 - clamp((l - b) / bl, 0.0, 1.0));
-    crack = max(crack, (1.0 - smoothstep(wb - mpp, wb + mpp, db)) * on * 0.8);
+    #ifdef JADE
+    on = smoothstep(b - 0.045, b + 0.045, l) * (1.0 - smoothstep(b + bl - 0.05, b + bl + 0.025, l));
+    wb += 0.006;
+    #endif
+    crack = max(crack, (1.0 - smoothstep(wb - feather, wb + feather, db)) * on * 0.8);
     edge = max(edge, (1.0 - smoothstep(wb, wb * 3.0 + mpp, db)) * on * 0.8);
   }
+  #ifdef JADE
+  float mask = smoothstep(0.0, 0.14, r);
+  #else
   float mask = smoothstep(0.03, 0.18, r);
+  #endif
   crack *= mask; edge *= mask;
   float rev = 1.0 - smoothstep(uK - 0.07, uK + 0.02, r);
   float gap = (r - uK) * uR * 2.6;
@@ -151,7 +167,7 @@ void main() {
     gl_FragColor = vec4(uDark, clamp((edge * rev + heart * 0.3) * uA, 0.0, 1.0) * uUnder);
   } else {
     #ifdef JADE
-    float v = (crack * rev * (1.0 - 0.55 * uCool) * 0.88 + edge * rev * 0.12 + crack * front * 0.32) * uA;
+    float v = (crack * rev * (1.0 - 0.55 * uCool) * 0.94 + edge * rev * 0.21 + crack * front * 0.32 + 0.22 * exp(-r*r*80.0) * rev) * uA;
     gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
     #else
     float v = (crack * rev * (1.0 - 0.85 * uCool) * 0.7 + crack * front * 0.45 + heart * 0.2 * (1.0 - uCool)) * uA;
@@ -210,18 +226,19 @@ float hsh(float a, float b) { return hash(vec3(a * 1.17 + 0.31, b * 0.73 + 1.91,
 float jagl(float i, float z, float s) { float k = floor(z / s), f = fract(z / s); return mix(hsh(i, k), hsh(i, k + 1.0), f) - 0.5; }
 void main() {
   float z = vL.z * uL, x = vL.x * uHalf, s = vL.z;
-  float mpp = max(fwidth(z), 1e-4);
+  float mpp = max(fwidth(z), 1e-4) + 0.018;
   float d0 = abs(x - jagl(0.0, z, 0.7) * 0.5), d1 = abs(x - jagl(1.0, z, 0.45) * 0.9);
   float on1 = step(0.5, hsh(2.0, floor(z / 1.3)));
   float w0 = 0.036 * uW * (0.7 + 0.3 * hsh(3.0, floor(z / 0.7))), w1 = 0.015 * uW;
-  float tip = smoothstep(0.0, 0.03, s) * smoothstep(1.0, 0.95, s);
+  w0 *= 1.0 + 0.2 * smoothstep(0.76, 0.95, s);
+  float tip = smoothstep(0.0, 0.07, s) * (1.0 - smoothstep(0.95, 1.0, s));
   float crack = max(1.0 - smoothstep(w0 - mpp, w0 + mpp, d0), (1.0 - smoothstep(w1 - mpp, w1 + mpp, d1)) * on1 * 0.7) * tip;
   float edge = max(1.0 - smoothstep(w0, w0 * 3.0 + mpp, d0), (1.0 - smoothstep(w1, w1 * 3.0 + mpp, d1)) * on1 * 0.7) * tip;
   float rev = smoothstep(uK + 0.01, uK - 0.03, s);
   float front = exp(-pow((s - uK) * uL * 1.2, 2.0)) * (1.0 - uCool) * exp(-x * x * 40.0) * smoothstep(1.0, 0.9, s);
   if (uUnder > 0.0) gl_FragColor = vec4(uDark, clamp(edge * rev * 0.85 * uA + front * 0.3 * uA, 0.0, 1.0) * uUnder);
   else {
-    float v = (crack * rev * (1.0 - 0.8 * uCool) * 0.75 + front * 0.25) * uA;
+    float v = ((crack * 0.84 + edge * 0.16) * rev * (1.0 - 0.8 * uCool) + front * 0.25 * tip) * uA;
     gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
   }
   #include <colorspace_fragment>
@@ -281,9 +298,9 @@ void main() {
   float s = vL.z, zm = vL.z * uL;
   float x = vL.x * uHalf / uW;
   float ax = abs(x);
-  float tip = smoothstep(0.0, 0.07, s) * smoothstep(1.0, 0.93, s);
-  float w = (1.0 + (noise(vec3(zm * 1.6, uSeed, 0.0)) - 0.5) * 0.45) * mix(0.25, 1.0, tip) * uA;
-  float rev = smoothstep(uK + 0.02, uK - 0.03, s);
+  float tip = smoothstep(0.0, 0.075, s) * (1.0 - smoothstep(0.94, 1.0, s));
+  float w = (1.0 + (noise(vec3(zm * 1.6, uSeed, 0.0)) - 0.5) * 0.45) * mix(0.35, 1.0, tip) * uA;
+  float rev = (1.0 - smoothstep(uK - 0.03, uK + 0.02, s)) * tip;
   float inside = smoothstep(w + 0.06, w - 0.14, ax) * rev;
   if (uUnder > 0.0) {
     float depth = inside * (0.55 + 0.45 * smoothstep(w, 0.0, ax));
@@ -292,7 +309,7 @@ void main() {
     float flow = 0.55 + 0.45 * fbm(vec3(zm * 0.9 - uTime * 0.3, uSeed, uTime * 0.12));
     float bed = exp(-x * x * 2.8) * inside * flow;
     float lips = exp(-pow(abs(ax - w) * 7.0, 2.0)) * rev * (0.6 + 0.4 * noise(vec3(zm * 1.3, uSeed + 5.0, 0.0)));
-    float v = (bed * 0.48 + lips * 0.23) * uA;
+    float v = (bed * 0.54 + lips * 0.26) * uA;
     gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
   }
   #include <colorspace_fragment>

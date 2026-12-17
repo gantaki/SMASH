@@ -761,7 +761,7 @@ Open:
   Ferro's core catches Singularity discs and Solara's disc can pay for Second Dawn. Hystrix also needs a second
   regular interaction alongside Tumble before the redesign is complete.
 - The Hoglet buys the most a quarter of the bar buys in the roster (spiked cover, a launched ball, a second ring for the
-  ultimate). Its first lever is pulled: the spike bonus of a slam into it is 10 (a spiked wall's is 15) and the
+  ultimate). Its first lever is pulled: the spike bonus of a slam into it is 10 and the
   ball hits for 10; if it is still too much, the next is the ball's knockback (3.5 m → 3 m).
 
 ### Character design guide

@@ -15,9 +15,10 @@ export function faultHeight(flight: number): number {
 export function faultCharge(model: THREE.Object3D, palette: [RGB, RGB], color: string, reducedMotion: boolean) {
   const hand = model.getObjectByName("RightHand");
   if (!hand) return null;
+  const power = { value: 0 };
   const progress = { value: 0 };
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...earthPalette(palette, color), progress, motion: { value: reducedMotion ? 0 : 1 } },
+    uniforms: { ...earthPalette(palette, color), progress, power, motion: { value: reducedMotion ? 0 : 1 } },
     transparent: true, depthWrite: false, toneMapped: false,
     vertexShader: /* glsl */ `
       varying vec2 p;
@@ -30,7 +31,7 @@ export function faultCharge(model: THREE.Object3D, palette: [RGB, RGB], color: s
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 p;
-      uniform float progress, motion;
+      uniform float progress, motion, power;
       uniform vec3 uMid, uCore, uYel, uEdge;
       void main() {
         float r = length(p);
@@ -61,6 +62,12 @@ export function faultCharge(model: THREE.Object3D, palette: [RGB, RGB], color: s
         // Leave the steel visible through the centre until the flash on the downswing.
         float alpha = smoothstep(0.01,0.28,progress)*min(1.0,light*(0.45+0.44*k));
         alpha *= 1.0 - 0.54*(1.0-finish)*(1.0-smoothstep(0.1,0.23,r));
+        if (power > 0.0) {
+          float heat = smoothstep(0.0,0.85,progress);
+          tint = mix(tint,vec3(0.26,1.0,0.43),0.48);
+          tint += vec3(0.65,1.0,0.56)*(0.44+0.68*heat)*core;
+          alpha = min(1.0,alpha*1.22 + glow*heat*0.32);
+        }
         gl_FragColor = vec4(tint,alpha);
         #include <colorspace_fragment>
       }`,
@@ -72,7 +79,8 @@ export function faultCharge(model: THREE.Object3D, palette: [RGB, RGB], color: s
   mesh.renderOrder = 3;
   mesh.visible = false;
   hand.add(mesh);
-  return (share: number) => {
+  return (share: number, empowered = false) => {
+    power.value = empowered ? 1 : 0;
     progress.value = share;
     mesh.visible = share > 0;
   };

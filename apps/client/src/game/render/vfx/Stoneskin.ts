@@ -42,7 +42,7 @@ export class Stoneskin {
   }
 
   /** Unit `id` braces at (x, z) with `left` of `duration` seconds to go. Call every frame of the brace. */
-  hold(id: number, x: number, z: number, left: number, duration: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, dt: number, shielded = true): void {
+  hold(id: number, x: number, z: number, left: number, duration: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, dt: number, shielded: boolean, face: number): void {
     let h = this.holds.get(id);
     if (!h) {
       const mat = this.slabMat(hex);
@@ -51,7 +51,8 @@ export class Stoneskin {
       const seals = new THREE.InstancedMesh(SEAL, GEM, SLABS);
       seals.frustumCulled = false;
       this.kit.group.add(slabs, seals);
-      const ang = Array.from({ length: SLABS }, (_, i) => (i / SLABS) * TAU + rand(-0.15, 0.15));
+      // Leave the planted hammer visible between the front two slabs.
+      const ang = Array.from({ length: SLABS }, (_, i) => Math.PI / 2 - face + (i + 1) * TAU / (SLABS + 1));
       this.holds.set(id, (h = { slabs, seals, ang, mat, t: 0 }));
     }
     h.t += dt;
@@ -61,7 +62,7 @@ export class Stoneskin {
       const r = SLAB_R - 0.12 * k;
       O.position.set(x + Math.cos(a) * r, -1.5 * (1 - up), z + Math.sin(a) * r);
       O.rotation.set(-0.3 * k, Math.atan2(Math.cos(a), Math.sin(a)), 0, "YXZ");
-      O.scale.set(1, 0.95 + 0.1 * (i % 2), 1);
+      O.scale.set(1, 0.56 + 0.08 * (i % 2), 1);
       O.updateMatrix();
       h.slabs.setMatrixAt(i, O.matrix);
       h.seals.setMatrixAt(i, O.matrix);
@@ -111,4 +112,61 @@ export class Stoneskin {
   clear(): void {
     for (const [id, h] of this.holds) this.drop(id, h);
   }
+}
+
+// Work in bind space so the jade seams stay attached as the guard comes up.
+// Patch each view's toon material before the existing arena/visibility pass.
+export function stoneSkin(model: THREE.Object3D) {
+  const strength = { value: 0 };
+  const materials = new Set<THREE.MeshToonMaterial>();
+  model.traverse(obj => {
+    const mesh = obj as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (mat instanceof THREE.MeshToonMaterial) materials.add(mat);
+    }
+  });
+  for (const mat of materials) {
+    const compile = mat.onBeforeCompile;
+    const key = mat.customProgramCacheKey.bind(mat);
+    mat.customProgramCacheKey = () => key() + "-jade-guard";
+    mat.onBeforeCompile = (shader, renderer) => {
+      shader.uniforms.uJadeGuard = strength;
+      shader.vertexShader = "varying vec3 vStone;\n" + shader.vertexShader.replace("#include <begin_vertex>", `
+        #include <begin_vertex>
+        vStone = position / 16383.0;
+      `);
+      shader.fragmentShader = /* glsl */ `
+        uniform float uJadeGuard;
+        varying vec3 vStone;
+        float jadeVein(vec2 p) {
+          vec2 cell = floor(p), f = fract(p);
+          float first = 8.0, second = 8.0;
+          for(int i = -1; i <= 1; ++i) for(int j = -1; j <= 1; ++j) {
+            vec2 o = vec2(float(i),float(j));
+            vec2 h = fract(sin(vec2(dot(cell+o,vec2(43.7,18.9)),dot(cell+o,vec2(23.2,91.7))))*4375.5);
+            vec2 v = o + 0.14 + h*0.72 - f;
+            float d = dot(v,v);
+            second = min(second,max(first,d));
+            first = min(first,d);
+          }
+          return second-first;
+        }
+      ` + shader.fragmentShader.replace("#include <opaque_fragment>", /* glsl */ `
+        if (uJadeGuard > 0.0) {
+          vec2 p = (vStone.xy + vStone.z * vec2(0.64,-0.42)) * 7.5;
+          float d = jadeVein(p);
+          float core = 1.0 - smoothstep(0.008,0.047,d);
+          float halo = exp(-d*8.0);
+          float rim = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),2.0);
+          vec3 stone = outgoingLight * vec3(0.32,0.66,0.51) + vec3(0.01,0.04,0.026);
+          stone += vec3(0.06,0.54,0.24)*(halo+0.85*rim) + vec3(0.48,1.0,0.56)*core;
+          outgoingLight = mix(outgoingLight,stone,uJadeGuard);
+        }
+        #include <opaque_fragment>
+      `);
+      compile.call(mat, shader, renderer);
+    };
+  }
+  return (amount: number) => { strength.value = amount; };
 }

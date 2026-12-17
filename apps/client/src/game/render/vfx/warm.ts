@@ -121,10 +121,8 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
   // Krom's.
   quiet(() => {
     const m = new Maul(kit);
-    m.play(1, 0, 0, 1.6, COL, HEX);
-    // A charged wind-up glow, and a charged blow of another unit with a rooted foe.
-    m.windUp(2, 0, 0, 0, 1, 0.8, COL, HEX, DT);
-    m.play(3, 0, 2, 2.2, COL, HEX, true, [{ x: 0, z: 2 }], 0.6);
+    m.play(0, 0, 1.6, COL, HEX);
+    m.play(0, 2, 2.2, COL, HEX, true, [{ x: 0, z: 2 }], 0.6);
   });
   quiet(() => {
     const w = new RaiseWall(kit);
@@ -142,7 +140,7 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
   });
   quiet(() => {
     const s = new Stoneskin(kit);
-    s.hold(1, 0, 0, 0.5, 1, COL, HEX, DT);
+    s.hold(1, 0, 0, 0.5, 1, COL, HEX, DT, true, 0);
     // A burst of another unit: one of the held brace's would dispose its slabs, and the warm-up keeps everything.
     s.burst(2, 0, 0, 3, COL, HEX);
   });

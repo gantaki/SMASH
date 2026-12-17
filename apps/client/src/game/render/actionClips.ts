@@ -273,6 +273,25 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
     // Retain the longer POWER anticipation. Plant the same face on frame 32 of 60.
     const power = cut("powerMaul", "slam", [[0, 0], [0.45, 0.45], [32 / 60, 0.5284], [35 / 60, 0.5284], [1, 1]]);
     if (power) maulContact(power, 32 / 60);
+    // Two-bone IK baked against the first brace frame. The hammer's forward
+    // axis points down, putting the head on the floor and the left grip above the right.
+    const planted = cut("planted", "brace", [[0, 0], [1, 0]]);
+    if (planted) {
+      const grip: Record<string, number[]> = {
+        RightArm: [-0.26224, -0.104163, 0.691871, 0.664601],
+        RightForeArm: [0.269306, -0.374513, 0.262875, 0.847414],
+        RightHand: [-0.837057, 0.053596, -0.182248, 0.513077],
+        LeftArm: [0.202972, -0.055412, 0.594783, -0.775864],
+        LeftForeArm: [0.525405, 0.443369, -0.405153, 0.602681],
+        LeftHand: [-0.220099, -0.730266, 0.646669, 0.009316],
+      };
+      for (const track of planted.tracks) {
+        const key = grip[track.name.split(".")[0]!];
+        if (!key || !track.name.endsWith(".quaternion")) continue;
+        for (let i = 0; i < track.values.length; i += 4) track.values.set(key, i);
+      }
+      planted.optimize();
+    }
     // Keep the wall cast planted.
     const step: Phrase = [[0, 0], [0.34, 0.35], [0.5, 0.5], [0.64, 0.58], [1, 1]];
     const wall = cut("raise", "stomp", step);

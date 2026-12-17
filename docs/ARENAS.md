@@ -59,7 +59,7 @@ One rule: **stone, concrete and the hedges do not break; wood does, and so does 
 | **Stone** pillars and columns (round) | hard | As concrete. On the Stone Arena's flanks, the Forge, the Mill Quay (its guardians) and the Press. |
 | **Hedges** (3 m long, in a waist-high stone planter) | hard | Block movement and **sight**, and a body shoved into one is **slammed** against its stone; but **shots go through** its leaves (`shotsPass`): a hedge hides who is behind it, never protects him. They do not break. On the Stone Arena and the Mill Quay. |
 | **Wood** barriers (low, **60 HP**) | soft | Block movement and projectiles, **not sight**. Everything that hits one damages it (a projectile it stops, a blow or blast that reaches it, a body thrown into it: 20). At 0 it is **gone for the round**. It darkens as it wears. |
-| **Spiked** walls (low) | hard, spiked | An iron-bound beam: low like a barrier, but it does not break, and a slam into it deals **+15**. On the Forge (in its flank pockets and before its spawns) and the lab. A layout can make the whole arena wall spiked (`spikedWall`: the Frost Gates, the Press). |
+| **Spiked** walls (low) | hard, spiked | An iron-bound beam: low like a barrier, but it does not break, and a slam into it deals **+10**. On the Forge (in its flank pockets and before its spawns) and the lab. A layout can make the whole arena wall spiked (`spikedWall`: the Frost Gates, the Press). |
 | **Bumpers** | springy | Touching one kicks you **2.2 m** away (a weak shove, so a wall beside it stuns nobody); a body shoved into one bounces **4.5 m** instead of slamming. On the lab and Thunder Court. |
 | **Crates** (**40 HP**) | soft | Pushed by a shove, pulled by a hook. Faster than 3.5 m/s, a crate bumps the enemy it hits as wood does a body thrown into it: **5 damage and a fading 60% slow over 0.6 s** (`rules.bump`), no knockback; the orb takes the 5 damage. Everything that hits one damages it; a broken crate is **gone for the round**: ammunition that runs out. |
 | **Powder barrels** (**40 HP**, no health bar) | soft | A crate that blows up. Hurt down to **20** it **catches** and burns the rest away in **2 s** (10 a second); whatever hurts it meanwhile burns it down sooner, and at 0 it explodes, **at once** if all 40 go in one go (a heavy blow, two blows in a tick). Burning, it can still be pushed, thrown, lifted. The blast, **3.5 m**: **15 damage and a 4 m knockback** to everyone, both teams, and the orb, and 20 to crates, raised walls and other barrels (a whole barrel in it catches; one already burning low goes off with it). Credited to whoever last moved or struck it, so shooting one beside an enemy is your blast. It is **lighter than a crate**: every blow that hurts it rolls it at least **3.4 m/s** away (about half a metre; a nudge rams nobody), and it rolls on 90% of a crate's friction. It is drawn as a red powder keg (a model, shoulder high, as wide as its body), its fuse bent off to one side. What it shows instead of a bar: only whether it burns. Burning, the tip of its fuse flames, a white-hot core with a halo, larger as it burns down; the barrel flashes faster, and its blast is drawn on the floor, filling toward the edge. **Four on every arena**, two mirrored pairs, each laid where its blast throws a body into something (a wall, the fire, a gate, the water, the spikes), never by a spawn or on the dais. |
@@ -294,7 +294,7 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
   middle: a body shoved into a corner does not slam, it comes out of the opposite corner sliding at the thrower's
   ally. A ring ends short of where a body's centre stops against the wall, so a body thrown into a corner goes through
   the gate before it reaches the wall. Shots fly through too.
-- **The whole outer wall is spiked** (`spikedWall`): a slam into it anywhere deals +15 more (`rules.spikes`). The gates
+- **The whole outer wall is spiked** (`spikedWall`): a slam into it anywhere deals +10 more (`rules.spikes`). The gates
   are the only stretch of the edge that does not hurt.
 - **Two ice walls** (concrete, x = ±8.5) beside the middle cut sight between the flanks; **low wood barriers** before
   the spawns; **two crates**, which slide far on the ice.
@@ -387,13 +387,13 @@ and no sounds of its own (a rift's warning, a stone breaking).
 ```
 
 - **A hall**: a rectangle 28 m across and 36 m long, the teams 13 m out toward its two ends. The whole wall is
-  **spiked** (+15 on a slam, as on the Frost Gates). The dais is 3.5 m.
+  **spiked** (+10 on a slam, as on the Frost Gates). The dais is 3.5 m.
 - **Until sudden death it is a hall with spikes on its flanks.** At sudden death, **instead of a void, its two side
   walls close in**, a step every 10 s: to 11.5, 9, 7, 5 and 3.5 m from the centre, the last leaving a corridor 7 m
   wide. Each step is **warned for 1.5 s** (the floor it will cover turns red; the sound of a rift about to go), then the
   walls move at **5 m/s**, slower than a run (`rules.press`, `ArenaLayout.press`). Whoever is free to walk gets out of
   the way.
-- **Whoever stays in a wall's way is struck once a step**: a slam into the wall, the rule's own (10 damage, +15 for the
+- **Whoever stays in a wall's way is struck once a step**: a slam into the wall, the rule's own (10 damage, +10 for the
   spikes, a 0.6 s stun), credited to nobody. So the play is to hold an enemy in the band as the wall comes: a stun, a
   root, a wind-up. One up on the wall on a perch is brought down and struck; one in the air is passed over and lands
   inside.
