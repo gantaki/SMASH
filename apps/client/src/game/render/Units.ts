@@ -1976,8 +1976,7 @@ export class ChampionView {
     this.lastAction = mark;
     // Up on a perch, a model that has a crouch for it stands in it instead of the idle.
     const perch = this.rig.anim?.setup.perch;
-    if (u.champion === "lune" && hasStatus(u, "hover")) animator.locomote(0, "float");
-    else if (u.champion === "latch" && hasStatus(u, "frenzy") && !hasStatus(u, "perch")) animator.locomote(speed, "prowl", heading);
+    if (u.champion === "latch" && hasStatus(u, "frenzy") && !hasStatus(u, "perch")) animator.locomote(speed, "prowl", heading);
     else if (u.champion === "gochu" && u.scurry) animator.locomote(0, "sidestep");
     else animator.locomote(speed, this.field && this.stowed ? "suspend" : perch && hasStatus(u, "perch") ? perch : "idle", heading);
     // Relax the clasp over the final quarter second. It stays closed until the seal is gone.
@@ -2100,7 +2099,7 @@ export class ChampionView {
       body.rotation.y = face + this.spin + this.about + this.curlSpin - scuttle * 1.26;
       const speed = Math.hypot(u.vx, u.vz);
       const moving = speed > 0.6 && !gathering && !u.leap && !charge && !jumping && !u.roll;
-      this.moving = moving || (u.champion === "lune" && hasStatus(u, "hover"));
+      this.moving = moving;
       if (this.animator) {
         // The way it goes, from the way the model faces: its legs turn to it (not while it spins on the spot).
         const heading = moving && !spinning ? Math.atan2(u.vx, u.vz) - body.rotation.y : 0;

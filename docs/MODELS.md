@@ -423,10 +423,16 @@ blender -b --factory-startup --python tools/blender/tripo_rig.py -- <id> art-sou
 blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>_old.glb art-source/characters/<id>/tripo/rig.glb $S/<id>_rt.glb [--plant]
 ```
 
-Lune uses the previous unpacked Lune build as donor with `--plant --abduct 4`. The Tripo pass separates four
-dress panels, the skirt edge and the locks. Keep the non-deforming tip joints for the client springs. Her
-measured walk and run are 2.02 and 6.83 m/s. The unpacked build contains the eight source clips. Moonbeam
-and the other cuts are made on load in `actionClips.ts`.
+Lune skips retargeting. The Tripo pass separates four dress panels, the skirt edge and the locks. Keep
+the non-deforming tip joints for the client springs. All eleven actions start from the rest rig and are
+keyed in `tools/blender/lune_clips.py`. The measured walk and run are 1.65 and 5.55 m/s. Release markers
+in `characters.ts` are the contact frame divided by the last frame of each action.
+
+```bash
+blender -b --factory-startup --python tools/blender/key_clips.py -- lune art-source/characters/lune/tripo/rig.glb art-source/characters/lune/build/lune.glb
+cp art-source/characters/lune/build/lune.glb assets/characters/lune.glb
+pnpm models:pack lune
+```
 
 (Jana: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`. Senba: Jana's committed build,
 `art-source/characters/feint/build/feint.glb`, with `--plant`; her idle and flinch are keyed again on her own stance,

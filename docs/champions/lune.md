@@ -83,13 +83,13 @@ Moon's pull, the Collapse's drag): each stack makes it 10% faster. `adrift` mult
 
 ## Look
 
-Model `assets/characters/lune.glb`. Every effect is in code (`render/vfx/lune/`): needles of light with dust left
-hanging, and a spark circling the target for each stack of light (`Moonshard.ts`); the crest of a moon wave over a tide
-strip following the curve of the shot, wider on Undertow (`Ebb.ts`), and a twisting curtain of blue and mint light at each
-end of Moonbeam (`Moonbeam.ts`). Paired crescents rise during casts. A four-lobed wave expands on Repulse (`Moonlight.ts`). A wall of tide rushes out from the point of the burst
-(`Repulse.ts`); a small moon in her hand and a pool of moonlight, its streaks drifting outward, where the circle closes (`Moonring.ts`); a half-lit moon
-with tide flowing inward over the floor (`Moon.ts`); a spiral, a wall of tide closing in and a column of light for the
-Collapse (`Collapse.ts`).
+Model `assets/characters/lune.glb` includes idle, walk, run, hit and seven independent cast gestures.
+The effects in `render/vfx/lune/` share an ice-blue aurora with a narrow turquoise highlight.
+
+- Moonshard carries a helix around a straight core. Twin ribbons follow Ebb along its curved wake.
+- Paired crescents rise during casts. A twisting curtain marks each end of Moonbeam. A four-lobed wave expands on Repulse.
+- Moonring has two arcs moving outward. Moon draws three arcs inward around the orbiting projectiles.
+- Collapse winds fine filaments into a spiral under a twisting column of light.
 
 Hair, the skirt edge and four long panels follow separate damped springs in `Braids.ts`. The `beam` gesture times its release to materialization.
 The `volley` gesture repeats only the release for the second and third shards. Glass tones mark one, three and five stacks

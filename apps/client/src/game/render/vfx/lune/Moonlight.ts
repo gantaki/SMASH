@@ -71,10 +71,10 @@ void main() {
     core *= mask;
     veil *= mask;
   }
-  vec3 deep = vec3(0.015,0.07,0.34);
-  vec3 mid = mix(vec3(0.01,0.48,1.0),vec3(0.12,1.0,0.65),tint);
+  vec3 deep = vec3(0.025,0.13,0.48);
+  vec3 mid = mix(vec3(0.055,0.56,1.0),vec3(0.24,0.97,0.94),tint);
   vec3 col = mix(deep,mid,smoothstep(0.12,0.75,core+0.17*veil));
-  col = mix(col,vec3(0.94,0.98,1.0),smoothstep(0.53,1.02,core));
+  col = mix(col,vec3(0.89,0.98,1.0),smoothstep(0.53,1.02,core));
   float opacity = clamp(0.68*veil+1.5*core,0.0,1.0)*uA;
   gl_FragColor = vec4(col,opacity);
   #include <colorspace_fragment>
