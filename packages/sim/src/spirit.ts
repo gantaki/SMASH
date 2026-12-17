@@ -46,15 +46,35 @@ export function spiritHost(state: MatchState, c: CompanionUnit): ChampionUnit | 
   return c.mode === "sit" && !c.dead ? championById(state, c.target) : undefined;
 }
 
+/** The enemy champion on the field that `owner`'s spirit currently sits on (not yet yanking), if any. */
+export function spiritEnemyHost(state: MatchState, owner: ChampionUnit): ChampionUnit | undefined {
+  const c = spiritOf(state, owner);
+  const host = c ? spiritHost(state, c) : undefined;
+  return host && host.team !== owner.team && onField(host) ? host : undefined;
+}
+
 /** The spirit sitting on this champion, if one does (anybody's). */
 export const spiritOn = (state: MatchState, host: ChampionUnit): CompanionUnit | undefined =>
   state.units.find((u): u is CompanionUnit => u.kind === "companion" && !u.dead && u.mode === "sit" && u.target === host.id);
 
 /** Its clock starts the first time it hangs or sits on a summons: `duration` seconds out from then, whatever it does. */
 function startClock(c: CompanionUnit, cmd: SpiritCommand): void {
-  if (c.mode === "hang" || c.mode === "sit" || c.mode === "rush") return;
+  if (c.mode === "hang" || c.mode === "sit" || c.mode === "rush" || c.mode === "yank") return;
   c.modeTime = cmd.duration;
   c.out = 0;
+}
+
+/** Direction to yank `host`: toward `owner`'s cursor if aimed off the host (>= 0.7 m), else away from `owner`. */
+function yankDir(owner: ChampionUnit, host: ChampionUnit): { x: number; z: number } {
+  const dx = owner.aim.x - host.x;
+  const dz = owner.aim.z - host.z;
+  const d = Math.hypot(dx, dz);
+  if (d >= 0.7) return { x: dx / d, z: dz / d };
+  const fx = host.x - owner.x;
+  const fz = host.z - owner.z;
+  const fd = Math.hypot(fx, fz);
+  if (fd > AIM_EPS) return { x: fx / fd, z: fz / fd };
+  return { x: Math.sin(owner.face), z: Math.cos(owner.face) };
 }
 
 /** It hangs at (x, z) for the time it has left. */
@@ -63,8 +83,11 @@ function hang(ctx: Ctx, c: CompanionUnit, cmd: SpiritCommand, x: number, z: numb
   c.mode = "hang";
   c.target = -1;
   c.forced = null;
+  c.rolledOver = [];
   c.x = c.tx = x;
   c.z = c.tz = z;
+  const owner = championById(ctx.state, c.owner);
+  if (owner) owner.whistle = null;
   ctx.events.push({ t: "companionSpirit", unit: c.id, host: -1, x, z });
 }
 
@@ -87,7 +110,12 @@ function sit(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: SpiritCommand
   c.attackTimer = 0;
   ride(c, host, cmd);
   ctx.events.push({ t: "companionSpirit", unit: c.id, host: host.id, x: c.x, z: c.z });
-  if (host.team !== c.team || ctx.state.phase !== "fight") return;
+  if (host.team !== c.team) {
+    if (ctx.state.phase === "fight") owner.whistle = { time: c.modeTime };
+    return;
+  }
+  owner.whistle = null;
+  if (ctx.state.phase !== "fight") return;
   throwOffControl(ctx, host);
   applyStatuses(ctx, host, cmd.ally.landed, { source: owner });
 }
@@ -141,13 +169,55 @@ export function updateSpirit(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cm
     if (host) sit(ctx, c, owner, cmd, host);
     return;
   }
+  if (c.mode === "yank") {
+    const host = championById(state, c.target);
+    if (!host || !onField(host)) return hang(ctx, c, cmd, c.x, c.z);
+    ride(c, host, cmd);
+    const dir = yankDir(owner, host);
+    c.rollX = dir.x;
+    c.rollZ = dir.z;
+    c.face = Math.atan2(dir.x, dir.z);
+    c.travel -= ctx.dt;
+    if (c.travel > 0) return;
+    const hx = host.x;
+    const hz = host.z;
+    if (state.phase === "fight" && !host.leap && !isImmaterial(host)) {
+      applyOnHit(ctx, host, cmd.yank.onHit, c, hx - c.rollX, hz - c.rollZ, { directed: true, ability: kitAbility(owner, "companion")?.id });
+      ctx.events.push({ t: "companionAttack", unit: c.id, target: host.id, heavy: true, x: hx, z: hz });
+    }
+    leave(ctx, c);
+    return;
+  }
   const host = spiritHost(state, c);
   // Its host gone from the field (dead, swallowed, hidden in a jar): it hangs where the host was.
   if (!host || !onField(host)) return hang(ctx, c, cmd, c.x, c.z);
   ride(c, host, cmd);
+  if (host.team !== c.team && state.phase === "fight") owner.whistle = { time: c.modeTime };
   if (state.phase !== "fight" || c.attackTimer > 0) return;
   c.attackTimer = cmd.interval;
   applyStatuses(ctx, host, host.team === c.team ? cmd.ally.status : cmd.enemy.status, { source: owner });
+}
+
+/**
+ * Second press of R while the Spirit sits on an enemy: starts a short telegraphed wind-up, then yanks the host
+ * toward the cursor and dismisses the Spirit.
+ */
+export function yankSpirit(ctx: Ctx, owner: ChampionUnit): boolean {
+  const c = spiritOf(ctx.state, owner);
+  const cmd = spiritCommand(owner);
+  const host = c ? spiritHost(ctx.state, c) : undefined;
+  if (!c || !cmd || c.mode !== "sit" || !host || host.team === c.team || !onField(host)) return false;
+  const dir = yankDir(owner, host);
+  c.mode = "yank";
+  c.travel = cmd.yank.windup;
+  c.modeTime = Math.max(c.modeTime, cmd.yank.windup + ctx.dt);
+  c.rollX = dir.x;
+  c.rollZ = dir.z;
+  c.face = Math.atan2(dir.x, dir.z);
+  owner.whistle = null;
+  const far = cmd.yank.onHit.knockback?.distance ?? 3.5;
+  ctx.events.push({ t: "companionWhistle", unit: c.id, x: host.x + dir.x * far, z: host.z + dir.z * far });
+  return true;
 }
 
 /** The shot of its owner's kit a spirit flies for (ProjectileAbility.companionCharge), if the kit has one. */
@@ -164,12 +234,14 @@ function rushOf(owner: ChampionUnit): RushAbility | undefined {
 export function rushSpirit(ctx: Ctx, owner: ChampionUnit, a: RushAbility): boolean {
   const c = spiritOf(ctx.state, owner);
   const cmd = spiritCommand(owner);
-  if (!c || !cmd) return false;
+  if (!c || !cmd || c.mode === "yank") return false;
+  const left = spiritHost(ctx.state, c);
+  // Sitting on an enemy: Efua shoots from her own hand into the weakened enemy while the Spirit stays sitting.
+  if (left && left.team !== c.team) return false;
   const dx = owner.aim.x - c.x;
   const dz = owner.aim.z - c.z;
   const d = Math.hypot(dx, dz);
   // The host it tears off is not what it flies at: it passes it, and can come back to it only on another press.
-  const left = spiritHost(ctx.state, c);
   startClock(c, cmd);
   c.mode = "rush";
   c.target = -1;
@@ -250,4 +322,7 @@ export function feedSpirit(state: MatchState, owner: ChampionUnit, target: Unit,
   const fed = kitAbility(owner, cmd.feed.slot);
   if (fed?.id !== abilityId && fed?.ex?.id !== abilityId) return;
   c.modeTime = Math.max(c.modeTime, Math.min(c.modeTime + cmd.feed.seconds, cmd.feed.cap - c.out));
+  if (cmd.feed.cutCooldown) {
+    owner.cooldowns[cmd.feed.cutCooldown.slot] = Math.max(0, owner.cooldowns[cmd.feed.cutCooldown.slot] - cmd.feed.cutCooldown.seconds);
+  }
 }

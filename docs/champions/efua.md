@@ -1,26 +1,27 @@
 # Efua — Spirit sorceress, controller
 
 > id `efua` · data [`efua.ts`](../../packages/content/src/champions/efua.ts), the Spirit in [`companions.ts`](../../packages/content/src/companions.ts) (`spirit`) · sim [`spirit.ts`](../../packages/sim/src/spirit.ts) · tests [`efua.test.ts`](../../packages/sim/src/efua.test.ts), `crossKit.test.ts` · [ADR 0065](../adr/0065-a-spirit-that-sits-without-being-inside.md) ·
-> status: **first draft with its animated model, no playtest and no bot batch yet**; the kit was agreed with the owner on
-> 2026-12-15, its numbers are starting values · HP 170
+> status: **Hexer-controller rework**; HP 175
 
 A sorceress whose Spirit decides which way a body goes. The Spirit either **hangs** where she sent it, and then
 everything she does drives the enemy away from it, or **sits** on a fighter, and then it changes the fighter: a
-weakened enemy, a steadied friend. Her sentence: *she decides where another's body goes.* Nobody else in the roster
-possesses; Battlerite's Poloma is the nearest reference for a spirit sent out of the hand.
+weakened enemy she can yank with R again, or a steadied friend. Her sentence: *she decides where another's body goes.*
+Nobody else in the roster possesses; Battlerite's Poloma is the nearest reference for a spirit sent out of the hand.
 
 ## Kit
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Cowrie | A shell thrown after a short wind-up. A hit on the enemy the Spirit sits on keeps the Spirit out longer | 9 m, 8 dmg, wind-up 0.3 s (a fifth of the walk), 30 m/s, every 0.45 s. +0.5 s a hit; the Spirit is never out more than 10 s in all |
-| RMB | Spirit Rush | The Spirit tears off from where it is (on its way, hanging, or sitting on anyone) and flies toward the cursor, over what stands on the floor: the first enemy on its way is shoved along its flight and the Spirit sits on it. The fighter it tears off is passed, not struck. Striking nobody, it hangs where the flight ends. With no Spirit out, the same shot leaves her hand and nothing sits | Wind-up 0.6 s (stands), 9 m at 32 m/s, 12 dmg, knockback 3 m (strong: a slam into what is hard). cd 6 s |
-| Space | Shroud | A blink to the cursor, *Immaterial* as she fades out. Nothing to do with the Spirit | 5 m, wind-up 0.2 s (0.15 s immaterial). cd 9 s |
-| Q | Dread | A burst round her: enemies in it flee her. If the Spirit hangs, a second burst goes off round it, and enemies there flee the Spirit. An enemy in both flees the nearer one. No damage, no shove | Wind-up 0.2 s, both circles shown on the floor to everyone. r 3 m round her, 3.5 m round the Spirit. `fear` 0.8 s (1.2 s on the enemy the Spirit sits on). cd 10 s |
-| Shift+Q | Terror (EX) | A wider burst and a longer fear | 25 energy. r 4.5 m round her, 5 m round the Spirit, `fear` 1.3 s (1.95 s on the Spirit's host) |
-| E | Mask Circle | A circle at the cursor goes off after a visible delay: damage and a root | Up to 9 m, r 2.5 m, wind-up 0.3 s (half the walk), delay 0.9 s. 14 dmg, `root` 1 s. cd 8 s |
-| R | Spirit | A mask spirit sent to a point, 30 HP. It sits on the fighter nearest that point within 1.2 m of it, or on the first to touch it while it hangs: an ally, an enemy or herself; otherwise it hangs there. On an enemy: `weaken` 25% while it sits, and her fear holds half as long again. On an ally or herself: control thrown off and `unstoppable` 1.5 s at once, `haste` 25% while it sits. It rides on its host's back and can be struck there; killed, the ride is over. Its host gone (dead, swallowed), it hangs where the host was | 25 energy, up to 10 m at 14 m/s. Out 6 s from when it first hangs or sits. cd 12 s |
+| LMB | Cowrie | A shell thrown after a short wind-up. A hit on the enemy the Spirit sits on keeps the Spirit out longer and cuts *Spirit Rush*'s cooldown | 11 m, 9 dmg, wind-up 0.25 s (tenth of the walk), 34 m/s, every 0.35 s. +0.5 s out (10 s max), −0.5 s RMB cooldown |
+| RMB | Spirit Rush | Hanging or on an ally: the Spirit flies toward the cursor, nudging and sitting on the first enemy. Faster wind-up (`0.35 s`) while Spirit sits on Efua herself. Sitting on an enemy or with no Spirit out: she shoots it from her hand | Wind-up 0.5 s (0.35 s on her), 12 m at 38 m/s, 16 dmg, weak knockback 1.8 m (no wall slam). cd 5.5 s |
+| Space | Shroud | A blink to the cursor, *Immaterial* as she fades out, gaining haste and slowing enemies left behind. Aiming at a hanging Spirit within 11 m swaps places with it | 7.5 m (or 11 m swap), wind-up 0.2 s (0.15 s immaterial), `haste` 25% 1.5 s, departure r 2.8 m (`slow` 40% 1.2 s). cd 7 s |
+| Q | Dread | Shields her and bursts round her: enemies in it take damage and flee her. If the Spirit hangs, a second burst goes off round it, and enemies there flee the Spirit. On the possessed host caught by her burst, `fear` lasts 30% longer | Wind-up 0.15 s, `shield` 25 2.5 s, r 3.5 m round her, 3.5 m round the hanging Spirit. 6 dmg, `fear` 0.8 s (1.04 s on enemy host). cd 8.5 s |
+| Shift+Q | Terror (EX) | A wider burst and a longer fear | 25 energy. r 4.5 m round her, 5 m round the hanging Spirit, 6 dmg, `fear` 1.2 s (1.56 s on enemy host) |
+| E | Mask Circle | A circle at the cursor goes off after a visible delay: damage, slow and slower cooldowns (hex). Hitting the enemy carrying her Spirit cuts Shroud & Dread cooldowns by 1.5 s and grants +10 energy | Up to 11 m, r 2.8 m, wind-up 0.3 s, delay 0.65 s. 16 dmg, `slow` 40% 1.5 s, `lento` 40% 2.5 s. cd 7.5 s |
+| R | Spirit | A mask spirit sent to a point, 40 HP, revealing veiled enemies within 5 m. Sits on the fighter nearest that point within 1.5 m, or on the first to touch it while hanging; otherwise it hangs there. Enemy: `weaken` 30%, longer fear, and pressing R again winds up 0.5 s to yank them 3.5 m toward the cursor (or away from Efua if aimed on them) and leave. Ally/self: control off, `unstoppable` 1.5 s, `haste` 25% | 25 energy, up to 11 m at 20 m/s, yank 14 dmg. Out 6 s. cd 10 s |
 | X | Masquerade | After a wind-up standing still, a circle round her: every enemy in it is weakened and silenced, she and her allies in it are steadied | 100 energy, wind-up 1 s, r 6 m. Enemies: `weaken` 25% 4 s, `silence` the first 2 s. Her side: `unstoppable` 2 s, `haste` 25% 3 s |
+
+Bespoke code effects live in [`apps/client/src/game/render/vfx/efua/index.ts`](../../apps/client/src/game/render/vfx/efua/index.ts) (`efuaFx`): puppeteer tether from Efua to her Spirit (gold on yank), host aura rings, rotating carved-mask telegraph on Mask Circle, Dread shield ward, and swap shimmer.
 
 No new status: `fear`, `root`, `weaken`, `silence`, `unstoppable` and `haste` are all in the table.
 

@@ -58,7 +58,7 @@ export type SimEvent =
   /** A piercing projectile went through something at (x, z) (a unit, a crate, a wood barrier) and flies on. */
   | { t: "projectilePierce"; id: number; obstacle?: ObstacleKind; x: number; z: number; owner?: number; abilityId: string | null; team: 0 | 1 }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
-  | { t: "groundBurst"; owner?: number; id: number; x: number; z: number; radius: number; abilityId: string; falling: boolean }
+  | { t: "groundBurst"; owner?: number; id: number; x: number; z: number; radius: number; abilityId: string; falling: boolean; resonant?: boolean }
   | { t: "zoneSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
   | {
       t: "damage";
@@ -118,7 +118,7 @@ export type SimEvent =
    * none).
    */
   | { t: "bump"; unit: number; into: SolidId; x: number; z: number; stacks: number }
-  | { t: "blink"; abilityId?: string; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
+  | { t: "blink"; abilityId?: string; unit: number; fromX: number; fromZ: number; toX: number; toZ: number; swapped?: boolean }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }
   /** A wind rose round a champion, to blow for `duration` (GustAbility; MatchState.gusts while it lasts). */

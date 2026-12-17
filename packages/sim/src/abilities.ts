@@ -40,7 +40,7 @@ import {
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
-import { burstOnHit, hangingSpirit, rushSpirit } from "./spirit.ts";
+import { burstOnHit, hangingSpirit, rushSpirit, spiritHost, spiritOf } from "./spirit.ts";
 import type { Ctx } from "./context.ts";
 import { recordRelease, recordSpend } from "./stats.ts";
 import type { DenyReason } from "./events.ts";
@@ -158,10 +158,20 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
  * within that range, beside the companion (`folded`): clear of its gate's ring, on the side of it the cursor is on
  * (the caster's own side when the cursor is on the companion). The wind-up's telegraph is drawn from this too.
  */
-export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"blink">): { x: number; z: number; folded: boolean; pin?: number } {
+export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"blink">): { x: number; z: number; folded: boolean; pin?: number; swapped?: boolean } {
   if (a.needleStep) {
     const target = stepTarget(state, u, a);
     if (target) return target;
+  }
+  const hung = a.swapCompanion ? hangingSpirit(state, u) : undefined;
+  if (
+    a.swapCompanion &&
+    hung &&
+    Math.hypot(hung.x - u.x, hung.z - u.z) <= a.swapCompanion.range &&
+    Math.hypot(u.aim.x - hung.x, u.aim.z - hung.z) <= a.swapCompanion.snap
+  ) {
+    const p = placeCircle(state, { x: hung.x, z: hung.z }, u.radius);
+    if (p) return { x: p.x, z: p.z, folded: false, swapped: true };
   }
   const pet = a.toCompanion ? companionOf(state, u) : undefined;
   if (a.toCompanion && pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) <= a.toCompanion.range) {
@@ -241,10 +251,14 @@ export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit
  * The wind-up a press of `a` would start now: an empowered smash or cone strike has its own, longer one
  * (SmashAbility.empoweredCastTime, ConeAbility.empoweredCastTime).
  */
-export function windUpOf(u: ChampionUnit, a: Ability): number {
+export function windUpOf(u: ChampionUnit, a: Ability, state?: MatchState): number {
   if ((a.kind === "smash" || a.kind === "cone") && a.empoweredOnHit && a.empoweredCastTime !== undefined && powerReady(u)) return a.empoweredCastTime;
   // A chain's last swing has its own wind-up (ConeAbility.combo.castTime); an empowered strike is not part of the chain.
   if (a.kind === "cone" && a.combo?.castTime !== undefined && comboLast(u, a.combo) && !(a.empoweredOnHit && powerReady(u))) return a.combo.castTime;
+  if (a.kind === "projectile" && a.selfSpiritCastTime !== undefined && state) {
+    const pet = spiritOf(state, u);
+    if (pet && spiritHost(state, pet) === u) return a.selfSpiritCastTime;
+  }
   return a.castTime ?? 0;
 }
 
@@ -443,7 +457,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
   // Only the fade scales with practice wind-up settings. The time spent absent stays fixed.
   const absent = a.kind === "blink" ? a.spotlight?.hidden ?? 0 : 0;
-  const castTime = Math.max(0, windUpOf(u, a) - absent) * ctx.state.tuning.castTime + absent;
+  const castTime = Math.max(0, windUpOf(u, a, ctx.state) - absent) * ctx.state.tuning.castTime + absent;
   // Where the cursor is at the press: what fixes its place now and goes off later reads it (a hall of mirrors).
   u.castAt = { x: u.aim.x, z: u.aim.z };
   unveil(ctx, u, a);
@@ -804,13 +818,23 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   blink(ctx, u, a, slot) {
     const p = blinkTarget(ctx.state, u, a);
+    const fromX = u.x;
+    const fromZ = u.z;
     if (a.needleStep) pinBlink(ctx, u, p, slot, a.needleStep.duration);
     if (a.takeoff) takeOff(ctx, u, a.takeoff, a.id);
     if (a.departure) blinkPuff(ctx, u, a, a.departure);
-    ctx.events.push({ t: "blink", abilityId: a.id, unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
+    ctx.events.push({ t: "blink", abilityId: a.id, unit: u.id, fromX, fromZ, toX: p.x, toZ: p.z, ...(p.swapped ? { swapped: true } : {}) });
     u.x = p.x;
     u.z = p.z;
     u.mvx = u.mvz = 0;
+    if (p.swapped) {
+      const hung = hangingSpirit(ctx.state, u);
+      if (hung) {
+        hung.x = hung.tx = fromX;
+        hung.z = hung.tz = fromZ;
+        ctx.events.push({ t: "companionSpirit", unit: hung.id, host: -1, x: fromX, z: fromZ });
+      }
+    }
     // Beside her companion's gate: should she come down in a ring after all, she steps out of it before it takes her.
     if (p.folded) u.inPortal = true;
     // The same puff where she lands (BlinkAbility.departure.atArrival).

@@ -6,7 +6,7 @@ import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, championById, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -1455,8 +1455,8 @@ export class Fx {
             const share = castChargeShare(state, u);
             // Filled, and as long as the shot would go now: it grows with the draw.
             this.setCastLane(v, chargedReach(a, share)!, { full: holdFull(share, a.charge.time) });
-          } else if (a.kind === "projectile" && a.companionCharge && spiritOf(state, u)) {
-            // Her Spirit is what will fly (ProjectileAbility.companionCharge): the lane leaves from it, toward the cursor.
+          } else if (a.kind === "projectile" && a.companionCharge && spiritOf(state, u) && spiritOf(state, u)!.mode !== "yank" && !spiritEnemyHost(state, u)) {
+            // Her Spirit is what will fly (hanging or on an ally): the lane leaves from it, toward the cursor.
             const q = pos(spiritOf(state, u)!);
             v.group.position.set(q.x, 0.04, q.z);
             v.group.rotation.y = Math.atan2(u.aim.x - q.x, u.aim.z - q.z);
@@ -1561,6 +1561,34 @@ export class Fx {
           for (const m of this.kits) m.channel?.(u.id, p.x, p.z, a, this.ctx, dt);
         }
       }
+    }
+    // Efua's Spirit yanking an enemy host (R again): a public directional arrow from the host so everyone sees the throw.
+    for (const c of state.units) {
+      if (c.kind !== "companion" || c.dead || c.mode !== "yank") continue;
+      const owner = championById(state, c.owner);
+      const host = championById(state, c.target);
+      const cmd = owner ? spiritCommand(owner) : undefined;
+      if (!owner || !host || !onField(host) || !cmd) continue;
+      const compAbility = getChampion(owner.champion).abilities.companion;
+      const yankId = compAbility?.id ? `${compAbility.id}.yank` : "spirit.yank";
+      let v = this.casts.get(c.id);
+      if (v && v.abilityId !== yankId) {
+        discard(this.group, v.group);
+        this.casts.delete(c.id);
+        v = undefined;
+      }
+      if (!v) {
+        const strip = this.makeStrip(c.team, compAbility?.color ?? "#19d3da", 0.9, { head: true });
+        const created: CastView = { group: strip.group, abilityId: yankId, progress: strip.fill, kind: "companionCommand", stretch: strip.stretch, head: strip.head };
+        v = this.voiced(created, c.team, owner.id);
+        this.casts.set(c.id, v);
+      }
+      seen.add(c.id);
+      const q = pos(host);
+      v.group.position.set(q.x, 0.04, q.z);
+      v.group.rotation.y = Math.atan2(c.rollX, c.rollZ);
+      this.setCastLane(v, cmd.yank.onHit.knockback?.distance ?? 3.5);
+      v.progress.scale.z = Math.max(0.01, 1 - c.travel / Math.max(cmd.yank.windup, 1e-4));
     }
     this.prune(this.casts, seen);
     this.prune(this.leaps, leaping);

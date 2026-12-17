@@ -541,29 +541,33 @@ export const anchor: CompanionDef = {
 export const spirit: CompanionDef = {
   id: "spirit",
   name: "Spirit",
-  // Her Cowrie on the enemy it sits on keeps it out longer (the command's `feed`); the Rush and Dread say so by their data.
+  // Her Cowrie on the enemy it sits on keeps it out longer (the command's `feed`); Rush, Shroud, Q and E say so by their data.
   links: ["primary"],
-  hp: 30,
+  hp: 40,
   radius: 0.4,
   moveSpeed: 7,
-  // Flown to its point in under a second.
-  commandSpeed: 14,
+  // Flown to its point quickly, but still dodgeable on reaction.
+  commandSpeed: 20,
   flying: true,
+  revealRange: 5,
   follow: { angleDeg: 150, distance: 1.2 },
   attack: { kind: "none" },
   command: {
     kind: "spirit",
-    maxRange: 10,
+    maxRange: 11,
     duration: 6,
     // On its host's back: the host's own shots and blows leave from in front of it, so striking it off is for the
     // host's ally, or for what the host does round its own feet.
-    sit: { radius: 1.2, behind: 0.6 },
+    sit: { radius: 1.5, behind: 0.6 },
     // Put on again every quarter second, for a little longer than that: once it is off its host, so are they.
     interval: 0.25,
-    enemy: { status: [{ id: "weaken", amount: 0.25, duration: 0.4 }], fearLonger: 0.5 },
+    enemy: { status: [{ id: "weaken", amount: 0.3, duration: 0.4 }], fearLonger: 0.3 },
     ally: { landed: [{ id: "unstoppable", duration: 1.5 }], status: [{ id: "haste", amount: 0.25, duration: 0.4 }] },
-    // Aimed fire holds the hex: half a second a hit, and never out more than 10 s in all.
-    feed: { slot: "primary", seconds: 0.5, cap: 10 },
+    // Aimed fire holds the hex: half a second a hit (10 s max) and cuts Spirit Rush's cooldown.
+    feed: { slot: "primary", seconds: 0.5, cap: 10, cutCooldown: { slot: "secondary", seconds: 0.5 } },
+    // Second press of R while sitting on an enemy: telegraphed wind-up, then yanks the host toward the cursor and leaves.
+    yank: { windup: 0.5, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.22 } } },
   },
+  vfx: { code: "efua_spirit" },
   color: "#19d3da",
 };

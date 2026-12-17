@@ -603,6 +603,12 @@ describe("champion content", () => {
           expect(cmd.feed.cap, c.companion!.id).toBeGreaterThan(cmd.duration);
           expect(cmd.feed.seconds, c.companion!.id).toBeGreaterThan(0);
           expect(c.abilities[cmd.feed.slot]!.kind, c.companion!.id).toBe("projectile");
+          if (cmd.feed.cutCooldown) {
+            expect(cmd.feed.cutCooldown.seconds, c.companion!.id).toBeGreaterThan(0);
+            expect(c.abilities[cmd.feed.cutCooldown.slot], c.companion!.id).toBeDefined();
+          }
+          validOnHit(cmd.yank.onHit, c.companion!.id);
+          expect(cmd.yank.windup, c.companion!.id).toBeGreaterThanOrEqual(REACTION_TO_SHOVE);
           expect(c.companion!.flying, c.companion!.id).toBe(true);
         }
         for (const a of ABILITY_SLOTS.flatMap((s) => versions(c.abilities[s]!))) {

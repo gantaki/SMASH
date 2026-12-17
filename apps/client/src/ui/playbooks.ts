@@ -123,7 +123,7 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
   efua: {
     difficulty: 3,
     weakness: tKey("She stands still for a full second to cast Masquerade."),
-    pair: ["e", "secondary", tKey("Root the enemy in the circle, then drive them into a wall.")],
+    pair: ["e", "secondary", tKey("Slow the enemy in the circle, then follow up with Spirit Rush.")],
     companion: ["primary", tKey("Hit the enemy carrying the Spirit to keep it there longer.")],
   },
   nagi: {

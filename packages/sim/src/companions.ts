@@ -1068,8 +1068,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     finish();
     return;
   }
-  // A spirit that hangs, sits or flies for its owner's shot (spirit.ts): nothing moves it or holds it meanwhile.
-  if (c.mode === "hang" || c.mode === "sit" || c.mode === "rush") {
+  // A spirit that hangs, sits, flies for its owner's shot or winds up a yank (spirit.ts): nothing moves or holds it meanwhile.
+  if (c.mode === "hang" || c.mode === "sit" || c.mode === "rush" || c.mode === "yank") {
     const cmd = def.command;
     if (cmd.kind !== "spirit") return leave(ctx, c);
     updateSpirit(ctx, c, owner, cmd);

@@ -4,6 +4,7 @@
 import { getChampion, type AbilitySlot } from "@smash/content";
 import { commandCompanion, returnCore } from "./companions.ts";
 import type { Ctx } from "./context.ts";
+import { spiritEnemyHost, yankSpirit } from "./spirit.ts";
 import { companionOf, onField, type ChampionUnit } from "./state.ts";
 
 /** Counts the champion's own windows down (a whistle) and closes them when they are over. */
@@ -11,6 +12,12 @@ export function runHuntWindows(ctx: Ctx, u: ChampionUnit): void {
   if (u.whistle) {
     u.whistle.time -= ctx.dt;
     const pet = companionOf(ctx.state, u);
+    if (getChampion(u.champion).companion?.command.kind === "spirit") {
+      const host = spiritEnemyHost(ctx.state, u);
+      if (!host || !pet) u.whistle = null;
+      else u.whistle.time = pet.modeTime;
+      return;
+    }
     // Gone from the field: nothing to whistle on.
     if (u.whistle.time <= 0 || !pet || !onField(pet)) u.whistle = null;
   }
@@ -25,8 +32,13 @@ export function huntPress(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean
     const pet = companionOf(ctx.state, u);
     u.whistle = null;
     if (!pet || !onField(pet) || ctx.state.phase !== "fight") return true;
-    if (getChampion(u.champion).companion?.command.kind === "magnet") {
+    const kind = getChampion(u.champion).companion?.command.kind;
+    if (kind === "magnet") {
       returnCore(ctx, pet, u);
+      return true;
+    }
+    if (kind === "spirit") {
+      yankSpirit(ctx, u);
       return true;
     }
     // Off at once to the new point, to pounce there as on a command (nothing paid, nothing waited for).

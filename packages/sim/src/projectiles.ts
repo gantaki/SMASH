@@ -15,7 +15,7 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { countStreak, streakOfAbility } from "./streak.ts";
-import { feedSpirit } from "./spirit.ts";
+import { feedSpirit, spiritEnemyHost } from "./spirit.ts";
 import { applyStatuses, dragFactor, hasStatus, inBlockArc, statusOf } from "./status.ts";
 import { abilityOf, champions, companionOf, lanternCharges, creditOf, enemiesOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
@@ -1104,6 +1104,19 @@ export function updateGrounds(ctx: Ctx): void {
       const origin = (spendsLight || (pinCount && hit.knockback)) && owner && pos.x === g.x && pos.z === g.z ? owner : g;
       if (applyOnHit(ctx, t, hit, owner, origin.x, origin.z, { ground: true, metric: g.abilityId, release: g.release })) touched.push(targetKey(t));
     }
+    let resonant = false;
+    if (ability?.kind === "groundAoe" && ability.spiritResonance && owner?.kind === "champion" && state.phase === "fight") {
+      const host = spiritEnemyHost(state, owner);
+      if (host && touched.includes(host.id)) {
+        resonant = true;
+        for (const slot of ability.spiritResonance.slots) {
+          owner.cooldowns[slot] = Math.max(0, owner.cooldowns[slot] - ability.spiritResonance.cutCooldown);
+        }
+        if (ability.spiritResonance.energy) {
+          owner.energy = Math.min(rules.energy.max, owner.energy + ability.spiritResonance.energy);
+        }
+      }
+    }
     // Its own side inside, its caster too, gets what it carries for them (GroundAoeAbility.allies).
     if (g.allies && state.phase === "fight") {
       for (const t of champions(state)) {
@@ -1121,7 +1134,7 @@ export function updateGrounds(ctx: Ctx): void {
     if (g.cloud > 0) spawnCloud(ctx, g, touched);
     damageStructuresInArea(ctx, g.x, g.z, g.radius, hit.damage, owner);
     if (g.cratePush && owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);
-    ctx.events.push({ t: "groundBurst", owner: g.owner, id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
+    ctx.events.push({ t: "groundBurst", owner: g.owner, id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling, ...(resonant ? { resonant: true } : {}) });
     if (g.leaveZone) spawnZone(ctx, g.owner, g.team, g.x, g.z, g.leaveZone, g.abilityId);
     state.grounds.splice(i, 1);
   }

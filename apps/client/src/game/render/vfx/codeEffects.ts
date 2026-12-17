@@ -5,6 +5,7 @@
 import { getChampion } from "@smash/content";
 import { statusOf, statusStrength, type MatchState, type Unit } from "@smash/sim";
 import { BORZA_CODES } from "./borza/codes.ts";
+import { EFUA_CODES } from "./efua/codes.ts";
 import { FEINT_CODES } from "./feint/codes.ts";
 import { FOLD_CODES } from "./fold/codes.ts";
 import { GOCHU_CODES } from "./gochu/codes.ts";
@@ -56,6 +57,7 @@ export const CODE_VFX = {
   ...WICK_CODES,
   ...FOLD_CODES,
   ...GULP_CODES,
+  ...EFUA_CODES,
   /** Three ribbons of fire braided along the jump; Flash Fire's blast is a ring of flames (BlinkTrail.ts, light.ts). */
   pyra_blink: { on: ["blink", "nova"], module: "BlinkTrail.ts" },
   /** A small ball of fire with a ribbon of flame behind it (FireShots.ts). */

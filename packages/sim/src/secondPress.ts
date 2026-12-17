@@ -48,6 +48,7 @@ export function secondPressOf(u: ChampionUnit): SecondPress | null {
   if (u.whistle) {
     const cmd = getChampion(u.champion).companion?.command;
     if (cmd?.kind === "magnet") return { slot: "companion", left: u.whistle.time, window: cmd.duration, open: true };
+    if (cmd?.kind === "spirit") return { slot: "companion", left: u.whistle.time, window: cmd.duration, open: true };
     if (cmd?.kind === "pounce" && cmd.whistle) return { slot: "companion", left: u.whistle.time, window: cmd.whistle.window, open: true };
   }
   return null;

@@ -2453,6 +2453,8 @@ export class CompanionView {
   private thread?: THREE.Mesh;
   /** An effigy's link drawn on the floor round it: brighter while it holds somebody. */
   private linkRing?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** Efua's Spirit eye-slit material: shifts sunflower gold while winding up a yank. */
+  private spiritEyes?: THREE.MeshBasicMaterial;
   /** A stake in flight: what turns it end over end, and where it was thrown from (seen first), for its arc. */
   private readonly sunRays: Mats = [];
   private spinner?: THREE.Group;
@@ -2811,25 +2813,32 @@ export class CompanionView {
       }
       body.position.y = 1.8;
     } else if (kind === "spirit") {
-      // Efua's Spirit (a placeholder): a dark oval mask on a flying strip of her cloth. A thing: two slits, no face.
+      // Efua's Spirit: a carved dark ebony mask with turquoise eye slits, forehead brow diamond, and twin swaying cloth strips.
       const { M, add } = builder(body, this.mats);
       const ebony = M(0x0e0b12);
       const cloth = M(0x19d3da);
       const sun = M(0xf2c230);
-      add(G.sphere, ebony, 0, 0, 0, [0.21, 0.3, 0.09]);
+      add(G.sphere, ebony, 0, 0, 0, [0.22, 0.32, 0.095]);
+      // Carved crown & chin taper.
+      add(G.sphere, ebony, 0, 0.27, 0.01, [0.11, 0.14, 0.075]);
+      add(G.sphere, sun, 0, 0.18, 0.092, [0.04, 0.06, 0.02]);
+      const eyeMat = basic(0x8ff2f5);
+      this.spiritEyes = eyeMat;
       for (const sx of [-1, 1]) {
-        const slit = new THREE.Mesh(G.box, basic(0x8ff2f5));
-        slit.position.set(sx * 0.08, 0.06, 0.085);
-        slit.scale.set(0.09, 0.022, 0.02);
+        const slit = new THREE.Mesh(G.box, eyeMat);
+        slit.position.set(sx * 0.085, 0.06, 0.088);
+        slit.scale.set(0.095, 0.024, 0.022);
+        slit.rotation.z = sx * -0.14;
         body.add(slit);
       }
-      // The cloth hangs from under the mask and sways (update).
+      // Twin cloth ribbons hanging from under the mask and swaying (update).
       const tail = new THREE.Group();
       tail.position.set(0, -0.26, -0.02);
       body.add(tail);
       add(G.box, cloth, 0, -0.42, 0, [0.26, 0.84, 0.025], tail);
-      add(G.box, sun, 0, -0.3, 0.004, [0.26, 0.07, 0.025], tail);
-      add(G.box, sun, 0, -0.62, 0.004, [0.26, 0.07, 0.025], tail);
+      add(G.box, cloth, -0.08, -0.52, -0.02, [0.1, 0.68, 0.02], tail);
+      add(G.box, sun, 0, -0.3, 0.005, [0.26, 0.07, 0.025], tail);
+      add(G.box, sun, 0, -0.62, 0.005, [0.26, 0.07, 0.025], tail);
       this.wings.push(tail);
       body.position.y = 1.8;
     } else if (flying && codeBody) {
@@ -3414,10 +3423,13 @@ export class CompanionView {
     }
     if (this.kind === "spirit") {
       // Hanging, it sways high on the spot; sitting, it is lower, on its host's back (the sim puts it there); flying
-      // for a shot, its cloth streams out behind it.
-      const sitting = c.mode === "sit";
+      // for a shot, its cloth streams out behind it. During R -> R yank, eye slits blaze sunflower gold and mask scales up.
+      const sitting = c.mode === "sit" || c.mode === "yank";
+      const yanking = c.mode === "yank";
       const rushing = c.mode === "rush" || c.mode === "go";
-      this.body.position.y = (sitting ? SPIRIT_SIT_HEIGHT : SPIRIT_HANG_HEIGHT) + Math.sin(time * 3 + this.seed) * (sitting ? 0.03 : 0.1);
+      this.body.position.y = (sitting ? SPIRIT_SIT_HEIGHT : SPIRIT_HANG_HEIGHT) + Math.sin(time * (yanking ? 18 : 3) + this.seed) * (yanking ? 0.05 : sitting ? 0.03 : 0.1);
+      this.body.scale.setScalar(yanking ? 1.18 : 1);
+      if (this.spiritEyes) this.spiritEyes.color.setHex(yanking ? 0xf2c230 : 0x8ff2f5);
       const tail = this.wings[0];
       if (tail) tail.rotation.x = rushing ? 1.15 : Math.sin(time * 2.4 + this.seed) * 0.2 + (sitting ? 0.25 : 0);
       if (this.flashT > 0 || this.flashOn) {

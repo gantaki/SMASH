@@ -3,6 +3,7 @@ import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, setStatu
 import { describe, expect, it } from "vitest";
 import { Particles } from "../Particles.ts";
 import { borzaFx } from "./borza/index.ts";
+import { efuaFx } from "./efua/index.ts";
 import { Standard, isStandard } from "./grakk/Standard.ts";
 import { Kit } from "./kit.ts";
 import type { FxCtx } from "./kits.ts";
@@ -199,5 +200,29 @@ describe("Zari's moving double stitch", () => {
     expect(trail.visible).toBe(false);
     fx.clear();
     expect(trail.parent).toBeNull();
+  });
+});
+
+describe("Efua's Spirit tether and Mask Circle layers", () => {
+  it("draws tether, sight/host rings, and Mask Circle while visible, and disposes them cleanly", () => {
+    const { c, kit, u, hidden, press } = range("efua");
+    const fx = efuaFx(kit);
+    press("e");
+    fx.frame!(c, TICK_DT);
+    expect(kit.group.children.length).toBe(1);
+    const pet = companionOf(c.state, u)!;
+    pet.dead = false;
+    pet.mode = "hang";
+    pet.x = pet.tx = 1;
+    pet.z = pet.tz = 4;
+    fx.frame!(c, TICK_DT);
+    // Mask Circle + tether + hanging halo + viewerTeam sight ring.
+    expect(kit.group.children.length).toBe(4);
+    hidden.add(pet.id);
+    c.state.grounds.length = 0;
+    fx.frame!(c, TICK_DT);
+    expect(kit.group.children).toHaveLength(0);
+    fx.clear();
+    expect(kit.group.children).toHaveLength(0);
   });
 });

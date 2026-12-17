@@ -16,6 +16,8 @@ const EXEMPT: Record<string, string> = {
   "trill.fork": "shoves when rung",
   // Its own catch is a drag; the shove is the Anchor's, when the line rips it out (haul.test.ts, "Harpoon, rule 2").
   "haul.harpoon": "shoves with the Anchor it rips out",
+  // The yank only grabs the enemy champion the Spirit sits on (not the orb or a crate).
+  "efua.spirit": "yanks the enemy champion it sits on",
 };
 
 /** Whether `a` (not its EX version) can shove: a knockback anywhere in its data, or a charge that carries. A command shoves when its companion's does. */
@@ -150,6 +152,8 @@ const HURT_EXEMPT: Record<string, string> = {
   "trill.fork": "hurts when rung",
   // Standing, it hurts nobody: its brine spills when it breaks, and its toss is Pinch Toss's.
   "gochu.kimchiJar": "hurts when broken",
+  // Only yanks an enemy champion it sits on (not the orb).
+  "efua.spirit": "yanks the enemy champion it sits on",
 };
 
 /** Whether `a` (not its EX version) hurts: damage or a damage-over-time status anywhere in its data; a command, its companion's. */

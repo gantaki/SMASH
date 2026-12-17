@@ -474,12 +474,13 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * closing first, then standing; `ringed` the enemy champions inside it when it last looked.
  */
 /**
- * `hang`, `sit`, `rush`: a spirit (the `spirit` command, spirit.ts). Hanging at (`tx`, `tz`); sitting on the champion
- * `target`, going where it goes (on the field, not inside it); flying straight for its owner's shot
- * (ProjectileAbility.companionCharge: `rollX`, `rollZ`, `travel`, `kickSpeed`). In all three `modeTime` is the seconds
- * it has left out and `out` the seconds it has been out.
+ * `hang`, `sit`, `rush`, `yank`: a spirit (the `spirit` command, spirit.ts). Hanging at (`tx`, `tz`); sitting on the
+ * champion `target`, going where it goes (on the field, not inside it); flying straight for its owner's shot
+ * (ProjectileAbility.companionCharge: `rollX`, `rollZ`, `travel`, `kickSpeed`); or winding up a yank on its enemy host
+ * (`travel` wind-up left, `rollX`/`rollZ` direction). `modeTime` is the seconds it has left out and `out` the seconds
+ * it has been out.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling" | "toss" | "hang" | "sit" | "rush";
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling" | "toss" | "hang" | "sit" | "rush" | "yank";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned

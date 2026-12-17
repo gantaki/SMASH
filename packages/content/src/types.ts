@@ -551,6 +551,8 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    * ends for the time it had left. With no spirit out it is a plain shot (Efua's Spirit Rush).
    */
   companionCharge?: boolean;
+  /** Wind-up in seconds while the caster's Spirit sits on the caster herself. */
+  selfSpiritCastTime?: number;
 }
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
@@ -613,6 +615,8 @@ export interface GroundAoeAbility extends AbilityCommon {
    * an enemy `onHit`. What they got stays with them when they step out.
    */
   cloud?: { duration: number };
+  /** Bonus when the blast hits the enemy carrying the caster's Spirit: cuts `slots` cooldowns and grants energy. */
+  spiritResonance?: { slots: readonly AbilitySlot[]; cutCooldown: number; energy?: number };
 }
 
 export interface ConeAbility extends AbilityCommon {
@@ -672,6 +676,8 @@ export interface BlinkAbility extends AbilityCommon {
    * lands beside it (beside its gate, for a `gate` command; never on the ring), on the side the cursor is on.
    */
   toCompanion?: { range: number };
+  /** Aimed within `snap` meters of a hanging Spirit within `range` meters: swaps places with it. */
+  swapCompanion?: { range: number; snap: number };
 }
 
 export interface LeapAbility extends AbilityCommon {
@@ -1767,7 +1773,9 @@ export type CompanionCommand =
    * - On an ally or its owner: control is thrown off and `ally.landed` goes on at once, and `ally.status` every
    *   `interval` seconds while it sits.
    * - `feed`: a hit of its owner's `slot` on the enemy it sits on keeps it out `seconds` longer; it is never out more
-   *   than `cap` seconds in all.
+   *   than `cap` seconds in all. Optional `cutCooldown` reduces a button's cooldown on that hit.
+   * - `yank`: pressing R again while the spirit sits on an enemy winds up `windup` seconds and throws that host along
+   *   the cursor (`onHit`), leaving the spirit hanging where they stood.
    * Its owner's buttons work with it by their own fields (ProjectileAbility.companionCharge, NovaAbility.companionBurst).
    */
   | {
@@ -1779,7 +1787,8 @@ export type CompanionCommand =
       interval: number;
       enemy: { status: readonly StatusSpec[]; fearLonger: number };
       ally: { landed: readonly StatusSpec[]; status: readonly StatusSpec[] };
-      feed: { slot: AbilitySlot; seconds: number; cap: number };
+      feed: { slot: AbilitySlot; seconds: number; cap: number; cutCooldown?: { slot: AbilitySlot; seconds: number } };
+      yank: { windup: number; onHit: OnHit };
     }
   /**
    * A tuning fork. Thrown to the point (it flies there over anything, at the companion's commandSpeed) and stands
