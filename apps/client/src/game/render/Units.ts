@@ -2004,10 +2004,12 @@ export class ChampionView {
     // Alive again (next round, training respawn): put the model back together.
     if (this.ragdoll && !u.dead) this.endRagdoll();
     const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
-    const windUp = !u.dead && u.cast && u.cast.total > 0 && casting?.kind === "faultLine" ? 1 - u.cast.time / u.cast.total : 0;
+    const gathering = casting?.kind === "dash" && casting.vfx?.code === "cairn_ram";
+    const elapsed = u.cast && !u.dead ? u.cast.total - u.cast.time : 0;
     const power = casting?.kind === "smash" && powerReady(u);
-    const charge = power && u.cast && !u.dead ? 1 - u.cast.time / u.cast.total : windUp;
-    this.faultLight?.(charge, power);
+    const duration = gathering ? casting.charge?.time : power || casting?.kind === "faultLine" ? u.cast?.total : 0;
+    const windUp = duration ? Math.min(1, elapsed / duration) : 0;
+    this.faultLight?.(windUp, power, gathering);
     const brace = this.jadeGuard && !u.dead && u.brace ? abilityOf(u, u.brace.slot) : undefined;
     const guarding = brace?.kind === "brace";
     const guardLeft = u.brace?.time ?? 0;
@@ -2095,7 +2097,7 @@ export class ChampionView {
       // Lead with the claw during the short side step. Keep the aim and targeting state unchanged.
       body.rotation.y = face + this.spin + this.about + this.curlSpin - scuttle * 1.26;
       const speed = Math.hypot(u.vx, u.vz);
-      const moving = speed > 0.6 && !u.leap && !charge && !jumping && !u.roll;
+      const moving = speed > 0.6 && !gathering && !u.leap && !charge && !jumping && !u.roll;
       this.moving = moving || (u.champion === "lune" && hasStatus(u, "hover"));
       if (this.animator) {
         // The way it goes, from the way the model faces: its legs turn to it (not while it spins on the spot).

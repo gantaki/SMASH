@@ -292,6 +292,34 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
       }
       planted.optimize();
     }
+    // Baked from brace at frame zero. Left knee down, right sole forward,
+    // hammer beside the right foot. The animator blends into this full-body hold.
+    const kneel = cut("kneel", "brace", [[0, 0], [1, 0]]);
+    if (kneel) {
+      const pose: Record<string, number[]> = {
+        "Hips.position": [-0.359375, 58.152344, 0.332031],
+        "LeftUpLeg.quaternion": [0.988893, 0.141921, -0.023934, -0.037106],
+        "LeftLeg.quaternion": [0.852389, 0.005304, -0.013288, 0.522712],
+        "LeftFoot.quaternion": [0.746084, -0.092477, 0.200571, -0.628154],
+        "RightUpLeg.quaternion": [0.751409, -0.08114, -0.104476, 0.646441],
+        "RightLeg.quaternion": [0.778401, 0.066316, -0.096313, 0.61678],
+        "RightFoot.quaternion": [-0.378647, 0.008111, 0.255433, 0.889559],
+        "Spine02.quaternion": [0.368004, 0.036441, 0.012888, 0.92902],
+        "neck.quaternion": [-0.200894, 0.059795, -0.05222, 0.976391],
+        "RightArm.quaternion": [-0.035919, -0.212186, 0.016628, 0.976427],
+        "RightForeArm.quaternion": [0.797582, 0.132049, 0.147592, 0.569778],
+        "RightHand.quaternion": [-0.816216, -0.091458, 0.46878, 0.32507],
+        "LeftArm.quaternion": [0.30333, -0.167137, 0.438592, -0.829273],
+        "LeftForeArm.quaternion": [0.384241, 0.50369, -0.394229, 0.665762],
+        "LeftHand.quaternion": [0.068224, -0.924468, 0.324917, 0.187437],
+      };
+      for (const track of kneel.tracks) {
+        const key = pose[track.name];
+        if (!key) continue;
+        for (let i = 0; i < track.values.length; i += key.length) track.values.set(key, i);
+      }
+      kneel.optimize();
+    }
     // Keep the wall cast planted.
     const step: Phrase = [[0, 0], [0.34, 0.35], [0.5, 0.5], [0.64, 0.58], [1, 1]];
     const wall = cut("raise", "stomp", step);

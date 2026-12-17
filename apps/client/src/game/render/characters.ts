@@ -193,7 +193,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // Both cuts land on the first ground contact of the packed two-handed slam.
         "cairn.maul": { clip: "overhead", strike: 0.6, empowered: { clip: "powerMaul", strike: 32 / 60 } },
-        "cairn.ram": { clip: "ram", hold: true },
+        "cairn.ram": { clip: "ram", charge: "kneel", hold: true },
         "cairn.raiseWall": { clip: "raise", strike: 0.5 },
         "cairn.faultLine": { clip: "drive", strike: 0.7 },
         "cairn.stoneskin": { clip: "planted", hold: true },

@@ -15,10 +15,11 @@ export function faultHeight(flight: number): number {
 export function faultCharge(model: THREE.Object3D, palette: [RGB, RGB], color: string, reducedMotion: boolean) {
   const hand = model.getObjectByName("RightHand");
   if (!hand) return null;
+  const gather = { value: 0 };
   const power = { value: 0 };
   const progress = { value: 0 };
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...earthPalette(palette, color), progress, power, motion: { value: reducedMotion ? 0 : 1 } },
+    uniforms: { ...earthPalette(palette, color), progress, power, gather, motion: { value: reducedMotion ? 0 : 1 } },
     transparent: true, depthWrite: false, toneMapped: false,
     vertexShader: /* glsl */ `
       varying vec2 p;
@@ -31,7 +32,7 @@ export function faultCharge(model: THREE.Object3D, palette: [RGB, RGB], color: s
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 p;
-      uniform float progress, motion, power;
+      uniform float progress, motion, power, gather;
       uniform vec3 uMid, uCore, uYel, uEdge;
       void main() {
         float r = length(p);
@@ -68,6 +69,18 @@ export function faultCharge(model: THREE.Object3D, palette: [RGB, RGB], color: s
           tint += vec3(0.65,1.0,0.56)*(0.44+0.68*heat)*core;
           alpha = min(1.0,alpha*1.22 + glow*heat*0.32);
         }
+        // Ram draws successive streaks into the planted head, even on a short tap.
+        if (gather > 0.0) {
+          float lane = (a/6.2831853+0.5)*28.0;
+          float phase = fract(2.6*t + fract(sin(floor(lane)*34.81)*371.3));
+          float dist = abs(r - mix(0.97,0.065,phase*phase));
+          float side = abs(fract(lane)-0.5)*r;
+          float streak = 1.0-smoothstep(0.15,1.0,dist/(0.055+0.11*phase)+side/0.055);
+          streak *= sin(3.14159*phase)*motion;
+          float energy = exp(-r*r*10.0)*(0.28+0.65*k);
+          tint = mix(vec3(0.1,0.92,0.42),vec3(0.85,1.0,0.73),streak+core*k);
+          alpha = smoothstep(0.0,0.22,progress)*min(1.0,energy+streak+0.6*shards);
+        }
         gl_FragColor = vec4(tint,alpha);
         #include <colorspace_fragment>
       }`,
@@ -79,7 +92,8 @@ export function faultCharge(model: THREE.Object3D, palette: [RGB, RGB], color: s
   mesh.renderOrder = 3;
   mesh.visible = false;
   hand.add(mesh);
-  return (share: number, empowered = false) => {
+  return (share: number, empowered = false, gathering = false) => {
+    gather.value = gathering ? 1 : 0;
     power.value = empowered ? 1 : 0;
     progress.value = share;
     mesh.visible = share > 0;

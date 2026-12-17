@@ -42,7 +42,7 @@ After the sideways shove (0.25 s), the ridge blocks ground movement for 3 s. A k
 Model `assets/characters/cairn.glb`; both Maul swings use the two-handed slam. The short overhead cut and POWER reach ground contact on release. The jade details share a palette and geometry in `render/vfx/jade.ts`.
 
 - Maul spreads fine jade cracks. POWER adds jade fangs and throws debris that bounces off the ground and walls for 0.9 s (`Maul.ts`). Fault Line leaves a raised jade ridge (`FaultLine.ts`).
-- Ram trails light. Landslide adds two rows of short crystals and a central fissure (`Ram.ts`).
+- Ram and Landslide wind up on the left knee with the right foot forward. Jade streaks gather at the grounded hammer head (`FaultCharge.ts`). Ram trails light. Landslide adds two rows of short crystals and a central fissure (`Ram.ts`).
 - During Stoneskin, Krom plants the hammer head on the ground with both hands on the handle. Jade fissures light up his armour. The glowing seals disappear when its shield breaks. The slabs stay until control immunity ends (`Stoneskin.ts`).
 - Raise Wall has a flat jade inlay. Colosseum has long jade teeth on both faces of each segment (`World.ts`).
 - The Boulder rolls with short jade spikes (`Units.ts`). Jade sparks and dust trace its path (`Boulder.ts`).
