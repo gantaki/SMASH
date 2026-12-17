@@ -35,7 +35,7 @@ import { obstaclePenetration } from "./geometry.ts";
 import { stopSuddenDeath } from "./hazards.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import type { Ctx } from "./context.ts";
-import { applyStatus, statusSpeedFactor } from "./status.ts";
+import { powerReady, applyStatus, statusSpeedFactor } from "./status.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
 import { drift, gravityWell, grakkCounter, lend, novaRepulse } from "./testKinds.ts";
@@ -1749,9 +1749,9 @@ describe("Krom", () => {
     // Beyond the plain circle, inside the wider one.
     place(s.b, -4.5, 12 - maul.distance - maul.empoweredRadius!);
     s.run(charges.every - 0.2);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     s.run(0.3);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
     // Charged, the clock stands: it waits for the blow.
     s.run(3);
     expect(s.a.weapon.charge).toBe(0);
@@ -1761,7 +1761,7 @@ describe("Krom", () => {
     expect(of(ev, "smash")[0]?.empowered).toBe(true);
     expect(s.b.hp).toBe(s.b.maxHp - maul.empoweredEdgeDamage!);
     expect(hasStatus(s.b, "root")).toBe(true);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     // The next one is plain, and does not reach that far.
     s.run(1);
     const hp = s.b.hp;
@@ -1780,25 +1780,26 @@ describe("Krom", () => {
     expect(s.b.hp).toBe(s.b.maxHp - maul.onHit.damage);
     expect(hasStatus(s.b, "root")).toBe(false);
     // The clock stood through the wind-up, and goes on after it.
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     s.run(0.3);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
   });
 
-  it("a blow pressed charged lands charged, even when the charge would run out during the wind-up", () => {
+  it("a blow pressed charged lands charged, even after waiting longer than the former timeout", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4.5, 12);
     // Beyond the plain circle, inside the charged one its telegraph shows.
     place(s.b, -4.5, 12 - maul.distance - maul.empoweredRadius!);
     s.run(maul.charges!.every + 0.1);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
-    s.a.status.empowered!.time = maul.castTime! / 4;
+    expect(powerReady(s.a)).toBe(true);
+    s.run(32);
+    expect(s.a.status.empowered).toBeUndefined();
     s.press(0, "primary", -4.5, 9);
     const ev = s.run(maul.empoweredCastTime! + 0.1);
     expect(of(ev, "smash")[0]?.radius).toBe(maul.empoweredRadius);
     expect(s.b.hp).toBe(s.b.maxHp - maul.empoweredEdgeDamage!);
     expect(hasStatus(s.b, "root")).toBe(true);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
   });
 
   it("the charged blow winds up longer than the plain one, and lands at the end of its own wind-up", () => {
@@ -1831,32 +1832,48 @@ describe("Krom", () => {
     const ctx = ctxOf(s.state);
     expect(statusOf(s.a, "shield")?.amount).toBe(30);
     hurt(ctx, s.a, 29, s.b);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
     expect(s.a.hp).toBe(s.a.maxHp);
     hurt(ctx, s.a, 3, s.b);
     expect(s.a.hp).toBe(s.a.maxHp - 2);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
     expect(s.a.weapon.charge).toBe(0);
     expect(applyStatus(ctx, s.a, { id: "stun", duration: 0.5 }, { source: s.b })).toBe(false);
     s.run(1);
     expect(applyStatus(ctx, s.a, { id: "stun", duration: 0.5 }, { source: s.b })).toBe(true);
   });
 
+  it("keeps POWER when interrupted and spends it on a released miss", () => {
+    const s = scene("cairn", "pyra");
+    place(s.a, -4.5, 12);
+    place(s.b, 5, -10);
+    s.run(maul.charges!.every + 0.1);
+    s.press(0, "primary", -4.5, 9);
+    s.run(0.2);
+    expect(s.a.cast?.total).toBe(0.9);
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 }, { source: s.b });
+    expect(of(s.run(1.1), "smash")).toHaveLength(0);
+    expect(powerReady(s.a)).toBe(true);
+    s.press(0, "primary", -4.5, 9);
+    expect(of(s.run(1), "smash")[0]?.empowered).toBe(true);
+    expect(powerReady(s.a)).toBe(false);
+  });
+
   it("deals half of the damage difference halfway to the edge", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 12 - maul.distance - maul.empoweredRadius! / 2);
-    setStatus(s.a, "empowered", { time: 5 });
+    s.a.weapon.power = "primary";
     s.press(0, "primary", -4.5, 9);
     s.run(1.2);
-    expect(s.b.maxHp - s.b.hp).toBeCloseTo(18);
+    expect(s.b.maxHp - s.b.hp).toBeCloseTo(19);
   });
 
   it.each([false, true])("concrete stops Maul, charged=%s", (power) => {
     const s = scene("cairn", "pyra");
     place(s.a, 6.5, 1.8);
     place(s.b, 9.5, 1.8);
-    if (power) setStatus(s.a, "empowered", { time: 5 });
+    if (power) s.a.weapon.power = "primary";
     s.press(0, "primary", 10, 1.8);
     expect(of(s.run(1.2), "smash")).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp);
@@ -1944,7 +1961,7 @@ describe("Krom", () => {
     expect(s.b.hp).toBe(s.b.maxHp);
     expect(s.b.z).toBeCloseTo(6);
     expect(hasStatus(s.a, "shield")).toBe(false);
-    expect(hasStatus(s.a, "empowered")).toBe(false);
+    expect(powerReady(s.a)).toBe(false);
   });
 
   it("spends both wall charges and recovers one every nine seconds", () => {
@@ -2135,7 +2152,7 @@ describe("Krom", () => {
     expect(of(s.run(maul.castTime! + 0.05), "companionPush")).toHaveLength(0);
     expect(companionPushOf(s.state, s.a, maul)).toBeNull();
     s.run(maul.charges!.every + 0.1);
-    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(powerReady(s.a)).toBe(true);
     expect(companionPushOf(s.state, s.a, maul)?.unit).toBe(pet);
     s.press(0, "primary", -4.5, 9);
     const ev = s.run(maul.empoweredCastTime! + 0.05);
@@ -3216,7 +3233,7 @@ describe("Gochu", () => {
     expect(veiledFrom(s.state, s.b.team, s.a)).toBe(true);
     // Its own side always sees it.
     expect(veiledFrom(s.state, s.a.team, s.a)).toBe(false);
-    expect(statusTime(s.a, "empowered")).toBeGreaterThan(0);
+    expect(powerReady(s.a)).toBe(true);
 
     // Faster while veiled.
     s.inputs[0].move = { x: 0, z: -1 };
@@ -3277,23 +3294,23 @@ describe("Gochu", () => {
     const ev = s.run(0.4);
     expect(of(ev, "unveil")).toHaveLength(1);
     expect(statusTime(s.a, "veil")).toBe(0);
-    expect(statusTime(s.a, "empowered")).toBe(0);
+    expect(powerReady(s.a)).toBe(true);
   });
 
-  it("the ambush goes with the veil: a hit or another ability throws it away, only Sear Claw spends it", () => {
-    // Hit out of the steam: no ambush left.
+  it("only Sear Claw spends the ambush, even after a hit or another ability breaks the veil", () => {
+    // Hit out of the steam: ambush kept.
     const s = scene("gochu", "pyra");
     place(s.a, 4, 8);
     place(s.b, 4, 2);
     s.press(0, "q", 4, 2);
     s.run(0.05);
-    expect(statusTime(s.a, "empowered")).toBeGreaterThan(0);
+    expect(powerReady(s.a)).toBe(true);
     s.press(1, "primary", 4, 8);
     s.run(0.8);
     expect(statusTime(s.a, "veil")).toBe(0);
-    expect(statusTime(s.a, "empowered")).toBe(0);
+    expect(powerReady(s.a)).toBe(true);
 
-    // Another ability out of the steam: no ambush left either.
+    // Another ability out of the steam: ambush kept.
     const t = scene("gochu", "grakk");
     place(t.a, 4, 10);
     place(t.b, 12, -12);
@@ -3303,7 +3320,7 @@ describe("Gochu", () => {
     t.press(0, "secondary", 4, 2);
     t.run(0.05);
     expect(statusTime(t.a, "veil")).toBe(0);
-    expect(statusTime(t.a, "empowered")).toBe(0);
+    expect(powerReady(t.a)).toBe(true);
   });
 
   it("a bot chases a veiled enemy where it last saw it, not where it is", () => {

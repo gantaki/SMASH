@@ -235,7 +235,7 @@ describe("the divers' answer to a shield", () => {
     place(a, 0, 0);
     place(b, 0, 1.8);
     a.hp -= 40;
-    setStatus(a, "empowered", { time: 3 });
+    a.weapon.power = "primary";
     const ev = s.run(0);
     s.press(0, "primary", 0, 5);
     ev.push(...s.run(0.4));

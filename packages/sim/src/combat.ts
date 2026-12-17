@@ -306,7 +306,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   if (source && source.team !== target.team && inBristleArc(target, opts)) target.retaliate.pending = true;
 
   // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
-  if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target, true);
+  if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target);
 
   // A rider on it (the `ride` command) takes the damage in its host's place: the blow has landed (what it carries
   // still reaches the host), the health it takes is the rider's.
@@ -338,7 +338,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
       const giver = shield.slot && shieldOwner === target.id ? abilityOf(target, shield.slot) : undefined;
       removeStatus(ctx, target, "shield", "broken");
       if (giver?.kind === "brace" && giver.empowerOnBreak) {
-        applyStatus(ctx, target, { id: "empowered", duration: giver.empowerOnBreak }, { source: target, slot: "primary" });
+        target.weapon.power = "primary";
         target.weapon.charge = 0;
       }
     }
@@ -382,14 +382,10 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   return true;
 }
 
-/**
- * A veiled champion is seen again (VeilAbility). `loseAmbush`: the empowered strike the veil was saving goes too
- * (it is kept only when the champion opens with that very strike).
- */
-export function breakVeil(ctx: Ctx, u: ChampionUnit, loseAmbush: boolean): void {
+/** Revealing a champion leaves the weapon charged. */
+export function breakVeil(ctx: Ctx, u: ChampionUnit): void {
   if (!hasStatus(u, "veil")) return;
   removeStatus(ctx, u, "veil", "broken");
-  if (loseAmbush) removeStatus(ctx, u, "empowered", "broken");
   ctx.events.push({ t: "unveil", unit: u.id });
 }
 
@@ -415,8 +411,6 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
     t.sewing.knot = { slot, target: source.id, limit, left: a.knot.duration };
     return;
   }
-  // (A counter with nothing to empower, Wax Seal, has an empowerDuration of 0.)
-  if (a.empowerDuration > 0) applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
   if (!source.dead && Math.hypot(source.x - t.x, source.z - t.z) < a.punishRange) {
     applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
   }

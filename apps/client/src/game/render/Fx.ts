@@ -6,7 +6,7 @@ import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, hasStatus, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { powerReady, TICK_DT, abilityOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -1375,7 +1375,7 @@ export class Fx {
           if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
           // A charged blow's wind-up: runes round its wider circle, pebbles lifting, sparks drawn to the maul (on him,
           // hidden by the fog with him; the circle's telegraph is not).
-          if (ad > 0 && a.kind === "smash" && a.empoweredOnHit && hasStatus(u, "empowered") && codeOn(a.vfx?.code, "smash") && !this.hidden.has(u.id)) {
+          if (ad > 0 && a.kind === "smash" && a.empoweredOnHit && powerReady(u) && codeOn(a.vfx?.code, "smash") && !this.hidden.has(u.id)) {
             const pal = this.paletteOf(state, u.id, a.color);
             const dx = ax / ad;
             const dz = az / ad;

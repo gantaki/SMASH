@@ -4,7 +4,7 @@
 import { attachField } from "./vfx/ferro/field.ts";
 import * as THREE from "three";
 import { getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
-import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
+import { powerReady, abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
@@ -1744,7 +1744,7 @@ export class ChampionView {
     const entry = abilityClip(this.rig.anim?.setup, a.id);
     if (!this.animator || !entry) return;
     const fitted = Math.min(entry.max ?? CLIP_MAX, Math.max(entry.min ?? CLIP_MIN, duration));
-    this.animator.play(clip ?? entry.clip, this.moving, { duration: fitted, hold, timing });
+    this.animator.play(clip ?? entry.clip, this.moving && a.kind !== "faultLine", { duration: fitted, hold, timing });
   }
 
   /**
@@ -1885,9 +1885,8 @@ export class ChampionView {
     if (action && !sameAction(this.lastAction, mark) && !carriesOn) {
       const a = action.slot ? abilityOf(u, action.slot) : undefined;
       const plain = a && abilityClip(this.rig.anim?.setup, a.id);
-      // A strike pressed empowered (the charged Maul) swings its own clip, fitted to its own wind-up: the sim holds the
-      // buff through the wind-up, so it is still on here.
-      let entry = plain?.empowered && u.cast && hasStatus(u, "empowered") ? { ...plain, ...plain.empowered } : plain;
+      // A strike pressed empowered (the charged Maul) swings its own clip, fitted to its own wind-up: the weapon stays armed until release.
+      let entry = plain?.empowered && u.cast && powerReady(u) ? { ...plain, ...plain.empowered } : plain;
       if (entry?.lastRound && u.cast && u.ammo === 1) entry = { ...entry, clip: entry.lastRound };
       // A strike that alternates (one hook and then the other) swings its other clip every other press.
       if (entry === plain && plain?.alternate && u.cast) {
@@ -2314,7 +2313,7 @@ export class ChampionView {
         });
       }
     }
-    this.empower.visible = hasStatus(u, "empowered") && !u.dead;
+    this.empower.visible = powerReady(u) && !u.dead;
     if (this.empower.visible) this.empower.scale.setScalar(0.5 + Math.sin(time * 14) * 0.08);
     if (this.weaponGlow) this.glowWeapon(u, this.weaponGlow, dt);
     // Snuffed under the floor and in death; lit again as she rises. They fade with the veil (a see-through look).

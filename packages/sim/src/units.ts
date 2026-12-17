@@ -18,7 +18,7 @@ import { runHuntWindows } from "./hunt.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, companionOf, enemiesOf, holdCharge, kitAbility, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
-import { abilityBlocked, applyStatus, applyStatuses, blocked, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
+import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
 
 const DEG = Math.PI / 180;
 
@@ -37,7 +37,7 @@ function speedMultiplier(u: ChampionUnit): number {
   let m = 1;
   if (u.cast) {
     const a = abilityOf(u, u.cast.slot);
-    const power = a?.kind === "smash" && hasStatus(u, "empowered") ? a.empoweredMoveMultiplier : undefined;
+    const power = a?.kind === "smash" && powerReady(u) ? a.empoweredMoveMultiplier : undefined;
     m *= power ?? a?.castMoveMultiplier ?? 1;
   } else if (u.burst) m *= abilityOf(u, u.burst.slot)?.castMoveMultiplier ?? 1;
   m *= statusSpeedFactor(u);
@@ -140,7 +140,7 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   }
   const a = abilityOf(u, leap.slot);
   // A vault out of a struck counter (CounterAbility.vault) comes down without a blow, its strike empowered.
-  if (a?.kind === "counter" && a.vault) return touchDown(ctx, u, [{ id: "empowered", duration: a.empowerDuration }], a.id);
+  if (a?.kind === "counter" && a.vault) return touchDown(ctx, u, true, a.id);
   if (a?.kind !== "leap") return;
   // Down on a stake's top (LeapAbility.ontoTop): he perches there, no blow; the landing is when he comes off it.
   if (landOnTop(ctx, u, leap, a)) return;
@@ -573,9 +573,12 @@ function weapon(ctx: Ctx, u: ChampionUnit): void {
   // (Not during a swing's own wind-up: a swing started inside the window lands the chain's blow, as its weapon showed.)
   if (a?.kind === "cone" && a.combo && w.chain > 0 && u.cast?.slot !== "primary" && (w.idle += ctx.dt) > a.combo.window) w.chain = 0;
   // (Not during its own wind-up: a blow started plain lands plain, and what its telegraph showed.)
-  if (a?.kind !== "smash" || !a.charges || hasStatus(u, "empowered") || u.cast?.slot === "primary") return;
+  if (a?.kind !== "smash" || !a.charges || powerReady(u) || u.cast?.slot === "primary") return;
   w.charge = Math.min(a.charges.every, w.charge + ctx.dt);
-  if (w.charge >= a.charges.every - 1e-9 && applyStatus(ctx, u, { id: "empowered", duration: a.charges.hold }, { slot: "primary" })) w.charge = 0;
+  if (w.charge >= a.charges.every - 1e-9) {
+    w.power = "primary";
+    w.charge = 0;
+  }
 }
 
 /**
@@ -694,6 +697,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     if (c.time <= 0 && !charging && !u.forced) {
       const slot = c.slot;
       u.chargeShare = c.charge ? chargeShareOf(c.charge, time) : 1;
+      if (c.heavy) u.weapon.power = "primary";
       u.cast = null;
       fire(ctx, u, slot);
       // A valid press in the last quarter-second of a wind-up survives its mandatory recovery.

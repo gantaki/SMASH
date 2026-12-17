@@ -292,6 +292,17 @@ const SOUNDS = {
     return b;
   },
 
+  // A low latch followed by a rising, tuned metallic fifth. Shorter than the energy fanfare.
+  power_ready() {
+    const b = new Buf(0.48);
+    b.add(mul(tone(125, 0.11, SOFT, { glide: 2.4, glideTime: 0.035 }), env(0.11, { attack: 0.001, decay: 0.028 })), 0, 0.85);
+    for (const [hz, start, length] of [[440, 0, 0.16], [660, 0.066, 0.39]]) {
+      const strike = tone(hz, length, BELL, { glide: 0.86, glideTime: 0.024 });
+      b.add(mul(strike, env(length, { attack: 0.003, decay: length / 4 })), start, 0.58);
+    }
+    return b;
+  },
+
   /**
    * The energy bar is full: a level-up chime, and a quick one (the fight does not stop for it). An E major arpeggio
    * run up in bells, the top note ringing, a breath of air rising under it. E, like the band's chords.

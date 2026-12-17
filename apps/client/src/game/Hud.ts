@@ -5,7 +5,7 @@
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
-import { abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, hasStatus, kitAbility, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -100,6 +100,7 @@ export class Hud {
   private roundTitleShown = "";
   /** Fired once each time the energy bar fills up. */
   onEnergyFull: (() => void) | null = null;
+  onPowerReady: (() => void) | null = null;
   /** Fired when the pointer comes to rest on a slot or leaves it: what its button covers is drawn on the floor (ReachPreview). */
   onPreview: ((abilityId: string | null) => void) | null = null;
   /** The slot under the pointer, and the preview last asked for (render/reach.ts: previewKey; "" for none). */
@@ -173,6 +174,9 @@ export class Hud {
               ? `<span class="ammo">${Array.from({ length: a.uses }, () => "<i></i>").join("")}</span>`
               : "";
         return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" aria-label="${esc(`${keyLabel(s)}: ${a.name}: ${richToPlain(abilityDescription(a))}${exLabel}`)}">
+          ${s === "primary" && (a.kind === "smash" || a.kind === "cone") && a.empoweredOnHit
+            ? `<span class="power-field" aria-hidden="true">${MOTES.map(([x, y, dx, , , delay]) =>
+              `<i style="--x:${x}%;--y:${y}%;--dx:${dx}px;--delay:-${delay}s"></i>`).join("")}</span>` : ""}
           ${icon}<i class="cdv"></i><i class="agn"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${keyLabel(s)}</kbd></div>`;
       })
       .join("");
@@ -451,7 +455,11 @@ export class Hud {
       view.el.classList.toggle("casting", me.cast?.slot === slot);
       // The next blow is the empowered one (after a counter, a landing, a veil, a charge): the slot glows for it.
       const strong = (a.kind === "cone" || a.kind === "smash") && !!a.empoweredOnHit;
-      const empowered = strong && !me.dead && hasStatus(me, "empowered");
+      const empowered = strong && !me.dead && powerReady(me);
+      if (strong) {
+        if (empowered && !view.el.classList.contains("powered") && state.phase === "fight") this.onPowerReady?.();
+        view.el.classList.toggle("powered", empowered);
+      }
       // A status forbids the button (a silence, a disarm, a ground, a stance): struck through in that status's colour,
       // so a press that does nothing is explained before it is made.
       // A buff paid for with the drum cannot start on an empty one: struck through like the basic attack beside it.

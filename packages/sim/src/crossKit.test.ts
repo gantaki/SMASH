@@ -8,7 +8,7 @@ import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, 
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hurt, pull } from "./combat.ts";
-import { applyStatuses } from "./status.ts";
+import { powerReady, applyStatuses } from "./status.ts";
 import { placeDouble, rideOn } from "./companions.ts";
 import { daCapo, fermata, grakkCounter, lend } from "./testKinds.ts";
 
@@ -125,7 +125,7 @@ describe("directed attacks and defensive stances across kits", () => {
     expect(b.hp).toBe(b.maxHp);
   });
 
-  it("a Tadpole takes the shot but its host still loses Veil and its ambush", () => {
+  it("a Tadpole takes the shot but its host loses Veil and keeps its ambush", () => {
     const s = scene("gulp", "pyra", "gochu", "grakk");
     const [gulp, pyra, gochu, grakk] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
     place(gulp, -2, 4.5);
@@ -143,7 +143,7 @@ describe("directed attacks and defensive stances across kits", () => {
     expect(events).toContainEqual(expect.objectContaining({ t: "damage", target: pet.id, source: pyra.id }));
     expect(events).toContainEqual({ t: "unveil", unit: gochu.id });
     expect(gochu.hp).toBe(gochu.maxHp);
-    expect(hasStatus(gochu, "empowered")).toBe(false);
+    expect(powerReady(gochu)).toBe(true);
   });
 
   it("Jinx locks Aria through the end of silence without spending a charge", () => {

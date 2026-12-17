@@ -20,6 +20,7 @@ export {
   currentSlow,
   damageDealt,
   hasStatus,
+  powerReady,
   seesEnemies,
   overWalls,
   isInvulnerable,

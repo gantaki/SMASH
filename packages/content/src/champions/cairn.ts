@@ -2,9 +2,6 @@ import { boulder } from "../companions.ts";
 import type { Champion, DashAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
-/** How long a charged Maul waits to be used before the charge is lost (and starts again). */
-const CHARGE_HOLD = 30;
-
 const MOSS = "#8fc46b";
 
 /** Mason, melee. Rebuilds the arena to suit him (walls, a ring of walls, a rolling boulder) and drives the enemy into it. */
@@ -24,25 +21,25 @@ export const cairn: Champion = {
       kind: "smash",
       id: "cairn.maul",
       name: "Maul",
-      description: "Wind-up {0.6 s}, {16 damage} within {1.8 m}. Every {5 s}, [empowered] winds up for {1.1 s}: {24 damage} at centre down to {12} at {2.8 m}, [root] for {0.6 s}. Bats the *Boulder*.",
+      description: "Wind-up {0.6 s}, {16 damage} within {1.8 m}. Every {5 s}, [empowered] winds up for {0.9 s}: {26 damage} at centre down to {12} at {2.8 m}, [root] for {0.6 s}. Bats the *Boulder*.",
       icon: "maul",
       cooldown: 0.5,
       castTime: 0.6,
-      castMoveMultiplier: 0.6,
+      castMoveMultiplier: 0.65,
       // The circle starts under his feet and reaches 3.8 m.
       distance: 2,
       radius: 1.8,
       onHit: { damage: 16 },
       // A charged blow (Battlerite's Ulric): a root that holds a foe where Ram or the Boulder can find it. With no slow
       // on a basic attack, it is also what keeps a foe in his reach, every few seconds and not every swing.
-      empoweredOnHit: { damage: 24, status: [{ id: "root", duration: 0.6 }] },
+      empoweredOnHit: { damage: 26, status: [{ id: "root", duration: 0.6 }] },
       empoweredRadius: 2.8,
       empoweredEdgeDamage: 12,
-      empoweredMoveMultiplier: 0.2,
+      empoweredMoveMultiplier: 0.4,
       // The charged blow is swung from further back (both hands, the maul behind his shoulders): a longer wind-up that
       // shows it coming, as a heavy blow should.
-      empoweredCastTime: 1.1,
-      charges: { every: 5, hold: CHARGE_HOLD },
+      empoweredCastTime: 0.9,
+      charges: { every: 5 },
       // A crate under the blow is batted away: enough to hurt whoever it reaches.
       cratePush: 10,
       // The Boulder lying there is knocked on, like a ball off a cue.
@@ -56,10 +53,10 @@ export const cairn: Champion = {
       kind: "faultLine",
       id: "cairn.faultLine",
       name: "Fault Line",
-      description: "Stand still for {1 s}. Split the ground for {11 m}, deal {16 damage}, [stun] for {0.6 s} and push sideways ({weak} *Knockback* {2 m}). Blocks movement for {3 s}.",
+      description: "Stand still for {0.8 s}. Split the ground for {11 m}, deal {16 damage}, [stun] for {0.6 s} and push sideways ({weak} *Knockback* {2 m}). Blocks movement for {3 s}.",
       icon: "shatter",
       cooldown: 9,
-      castTime: 1,
+      castTime: 0.8,
       castMoveMultiplier: 0,
       range: 11,
       hitHalfWidth: 1.2,
@@ -77,7 +74,7 @@ export const cairn: Champion = {
         kind: "dash",
         id: "cairn.ram",
         name: "Ram",
-        description: "Wind up for {0.3 s}. Dash {2 m} on a tap or up to {8 m} after holding for {0.4 s}. Carry the first enemy hit ({12 damage}) into whatever stands behind it.",
+        description: "Wind up for {0.3 s}. Dash {2 m} on a tap or up to {8 m} after holding for {0.4 s}. Carry the first enemy hit ({10 damage}) into whatever stands behind it.",
         icon: "ram",
         cooldown: 8,
         // A charge carries whoever it catches into a wall: it is announced like any other dangerous attack.
@@ -88,7 +85,7 @@ export const cairn: Champion = {
         // Space held for 0.4 s from the press: the full 8 m (Landslide's 11). A tap goes 2 m once the wind-up is over.
         charge: { time: 0.4 },
         duration: 0.4,
-        onHit: { damage: 12 },
+        onHit: { damage: 10 },
         carry: { beyond: 1.5 },
         cratePush: 10,
         // A charge hits harder than the maul: the Boulder goes further.
@@ -118,7 +115,7 @@ export const cairn: Champion = {
       duration: 1,
       radius: 0,
       self: [{ id: "shield", duration: 1, amount: 30 }, { id: "unstoppable", duration: 1 }],
-      empowerOnBreak: CHARGE_HOLD,
+      empowerOnBreak: true,
       onHit: { damage: 0 },
       color: MOSS,
       vfx: { code: "cairn_stoneskin" },

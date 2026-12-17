@@ -21,7 +21,7 @@ import { abilityOf, canAct, castChargeShare, castTimeLeft, chargeOf, chargedLeng
 import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
 import { shoveImpacts } from "./solids.ts";
-import { abilityBlocked, blocked, doomOf, hasStatus, inBlockArc, isMobility, litDistance, statusTime } from "./status.ts";
+import { powerReady, abilityBlocked, blocked, doomOf, hasStatus, inBlockArc, isMobility, litDistance, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { inJar } from "./jar.ts";
 import { casterIsThere } from "./projectiles.ts";
@@ -1364,7 +1364,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (bite?.kind === "cone" && d < bite.range + 0.5) return press("primary", p);
     return input;
   }
-  if (b.recast && acting && !blocked(b, "mobility") && b.hp < p.hp && (!hasStatus(b, "empowered") || b.recast.time < RECAST_LAST)) {
+  if (b.recast && acting && !blocked(b, "mobility") && b.hp < p.hp && (!powerReady(b) || b.recast.time < RECAST_LAST)) {
     // The second leap is the way out: taken when the bot is the one losing, once the bite its landing gave is spent
     // (or the window is about to close).
     if (rng.next() < dt * 8) return press(b.recast.slot, { x: b.x - nx * 6, z: b.z - nz * 6 });

@@ -396,10 +396,9 @@ describe("champion content", () => {
           }
           // A tongue brings things into a mouth: the champion has one.
           if (a.kind === "projectile" && a.tongue) expect(c.mouth, a.id).toBeDefined();
-          // What a landing gives the caster is a buff, like anything a kit puts on its own side.
-          for (const st of a.kind === "leap" ? [...(a.landed ?? []), ...(a.recast?.landed ?? [])] : a.kind === "projectile" ? (a.tether?.landed ?? []) : []) {
-            validStatus(st, `${a.id} landed`);
-            expect(STATUSES[st.id].category, a.id).toBe("buff");
+          // A landing can only arm a primary with a heavy strike.
+          if ((a.kind === "leap" && (a.landed || a.recast?.landed)) || (a.kind === "projectile" && a.tether?.landed)) {
+            expect(c.abilities.primary, a.id).toHaveProperty("empoweredOnHit");
           }
           if (a.kind === "projectile" && a.tether) {
             // A line that reels its caster in is one shot, and the perch it ends on is short.

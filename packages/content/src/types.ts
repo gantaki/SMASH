@@ -439,12 +439,12 @@ export interface MagazineSpec {
  * for up to `perch` seconds (status `perch`): off the ground, it cannot walk, and no shove, pull or drag takes hold.
  * The basic attack's button lets go (it drops beside the wall), a leap leaves from it, and so does the time running
  * out. An enemy unit: it takes the shot's onHit and the caster is pulled to it, stopping `stopDistance` short.
- * `landed`: statuses the caster puts on itself whenever this brings it down (out of the pull, or off the perch).
+ * `landed`: arms the next basic attack when this brings the caster down (out of the pull, or off the perch).
  */
 export interface TetherSpec {
   perch: number;
   stopDistance: number;
-  landed?: readonly StatusSpec[];
+  landed?: boolean;
 }
 
 /**
@@ -618,7 +618,7 @@ export interface ConeAbility extends AbilityCommon {
   range: number;
   halfAngleDeg: number;
   onHit: OnHit;
-  /** Used instead of onHit while the caster is empowered (consumes the buff). */
+  /** Used instead of onHit when the weapon is charged (consumes the charge). */
   empoweredOnHit?: OnHit;
   /**
    * The empowered strike's wind-up, in place of `castTime` (longer: a heavy blow is announced longer, and paces a run of
@@ -697,17 +697,17 @@ export interface LeapAbility extends AbilityCommon {
   /** Coming down within this many meters of the caster's own standing fork (the `fork` command) rings it, as a shot that rings it does. */
   ringsCompanion?: number;
   /**
-   * Statuses the caster puts on itself whenever it comes down from this leap. The second leap of a `recast` gives
+   * Arm the next basic attack when the caster lands. The second leap of a `recast` gives
    * `recast.landed` instead (nothing when that is left out); it is a landing all the same (`touchDown`).
    */
-  landed?: readonly StatusSpec[];
+  landed?: boolean;
   /**
    * A second press within `window` seconds of the first leap's start: a second leap of up to `maxRange`, on the
    * cooldown the first one started. It lands without a blow (a way out) unless `blow`: then with the landing's own.
    * `landed`: what its landing gives the caster (none when left out: a way out does not arm the next strike). The
    * window is shown over the champion's head and on its button (`secondPressOf` in the sim, docs/ADDING_CONTENT.md).
    */
-  recast?: { window: number; maxRange: number; blow?: boolean; landed?: readonly StatusSpec[] };
+  recast?: { window: number; maxRange: number; blow?: boolean; landed?: boolean };
   /**
    * Off a wall: a leap started from a perch (status `perch`), or from within `within` meters of something tall (a tall
    * obstacle, a stake included, or the arena wall) and aimed away from it, reaches `reach` meters further, and its landing also puts `status` on whoever it hits. Only the first leap of
@@ -824,13 +824,12 @@ export interface CounterAbility extends AbilityCommon {
   moveMultiplier: number;
   punishRange: number;
   punish: OnHit;
-  empowerDuration: number;
   /** Statuses the caster puts on itself when the stance is struck, whoever struck it from wherever (Zari's haste). */
   answered?: readonly StatusSpec[];
   /**
    * A counter that is struck vaults instead of punishing: the caster leaps (`duration` seconds in the air) over the
    * attacker to land `behind` meters behind it; an attacker further than `reach` away is not vaulted over: the leap
-   * goes `fallback` meters toward the aim. The strike is empowered when it lands (`empowerDuration`), not when the
+   * goes `fallback` meters toward the aim. The strike is empowered when it lands, not when the
    * hit is blocked, and the attacker takes nothing (`punish` is not dealt).
    */
   vault?: { behind: number; reach: number; fallback: number; duration: number };
@@ -917,7 +916,7 @@ export interface SmashAbility extends AbilityCommon {
   distance: number;
   radius: number;
   onHit: OnHit;
-  /** Used instead of onHit while the caster is empowered (consumes the buff), on a circle of `empoweredRadius` if given. */
+  /** Used instead of onHit when the weapon is charged (consumes the charge), on a circle of `empoweredRadius` if given. */
   empoweredOnHit?: OnHit;
   empoweredRadius?: number;
   empoweredMoveMultiplier?: number;
@@ -929,10 +928,10 @@ export interface SmashAbility extends AbilityCommon {
   empoweredCastTime?: number;
   /**
    * A strike that charges by itself (Battlerite's Ulric, Ruh Kaan, Sirius): every `every` seconds without the buff, the
-   * caster is `empowered` for `hold` seconds, so the next blow is the empowered one. The clock is the champion's
+   * weapon charges and stays ready until the next strike. The clock is the champion's
    * (ChampionUnit.weapon.charge) and stands while the buff is on.
    */
-  charges?: { every: number; hold: number };
+  charges?: { every: number };
   cratePush?: number;
   companionPush?: number;
 }
@@ -940,8 +939,8 @@ export interface SmashAbility extends AbilityCommon {
 /** Stands still for `duration`. A shield stance grants POWER on break. Other braces grant immunity and end in a burst. */
 export interface BraceAbility extends AbilityCommon {
   kind: "brace";
-  /** Shield stance instead of immunity and a burst. A broken shield grants POWER for this long. */
-  empowerOnBreak?: number;
+  /** Shield stance instead of immunity and a burst. A broken shield grants POWER. */
+  empowerOnBreak?: boolean;
   duration: number;
   radius: number;
   onHit: OnHit;
@@ -1059,15 +1058,14 @@ export interface RecoilAbility extends AbilityCommon {
 
 /**
  * Vanishes in a cloud: unseen by enemies for `duration` unless one of them is within `revealRange` (then they see a
- * shimmer). Moves faster meanwhile, and the next empowered strike is ready for `empowerDuration`. Starting any other
- * ability or taking a direct hit ends it. The cloud where it began stays visible: the enemy knows where it started.
+ * shimmer). Moves faster meanwhile, and the next empowered strike is ready until used. Starting any other
+ * ability or taking a direct hit ends only the veil. The cloud where it began stays visible: the enemy knows where it started.
  */
 export interface VeilAbility extends AbilityCommon {
   kind: "veil";
   duration: number;
   moveMultiplier: number;
   revealRange: number;
-  empowerDuration: number;
   /**
    * What the empowered strike out of this veil lands, in place of the strike's own `empoweredOnHit`: an ambush of
    * another kind (a shove instead of a heavy pinch).

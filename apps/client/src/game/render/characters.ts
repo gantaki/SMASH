@@ -198,7 +198,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "cairn.maul": { clip: "attack", strike: 0.435, empowered: { clip: "slam", strike: 0.53 } },
         "cairn.ram": { clip: "ram", hold: true },
         "cairn.raiseWall": { clip: "raise", strike: 0.5 },
-        "cairn.faultLine": { clip: "drive", strike: 0.5 },
+        "cairn.faultLine": { clip: "drive", strike: 0.7 },
         "cairn.stoneskin": { clip: "brace", hold: true },
         "cairn.colosseum": { clip: "arena", strike: 0.5 },
       },

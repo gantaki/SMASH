@@ -111,6 +111,35 @@ function floatLegs(root: THREE.Object3D, clip: THREE.AnimationClip): void {
   mixer.uncacheRoot(root);
 }
 
+/** A visual leap in place. Animate the hips in rig units and rotate the legs about their joints. */
+function faultLeap(root: THREE.Object3D, clip: THREE.AnimationClip): void {
+  const hips = root.getObjectByName("Hips");
+  const scale = hips?.parent?.scale.y || 1;
+  const bend: Phrase = [[0, 0], [0.13, 0], [0.28, 0.7], [0.4, 1], [0.52, 1], [0.6, 0.68], [0.69, 0], [1, 0]];
+  const pitch: Record<string, number> = {
+    Spine02: -0.095, LeftUpLeg: -0.18, RightUpLeg: 0.13,
+    LeftLeg: 0.52, RightLeg: 0.63, LeftFoot: 0.28, RightFoot: 0.34,
+  };
+  const rotation = new THREE.Quaternion(), turn = new THREE.Quaternion(), x = new THREE.Vector3(1, 0, 0);
+  for (const track of clip.tracks) {
+    if (track.name === "Hips.position") {
+      for (const [i, t] of track.times.entries()) {
+        // Accelerate into the floor after a short hang. No vertical offset at impact.
+        const ascent = Math.max(0, (0.39 - t) / 0.25);
+        const descent = Math.max(0, (t - 0.49) / 0.21);
+        const lift = 0.92 * Math.max(0, 1 - ascent ** 2 - descent ** 2);
+        track.values[3 * i + 1] = track.values[3 * i + 1]! + lift / scale;
+      }
+    }
+    const angle = pitch[track.name.split(".")[0]!];
+    if (!angle || !track.name.endsWith(".quaternion")) continue;
+    for (const [i, t] of track.times.entries()) {
+      rotation.fromArray(track.values, i * 4);
+      turn.setFromAxisAngle(x, angle * sample(bend, t)).multiply(rotation).normalize().toArray(track.values, i * 4);
+    }
+  }
+}
+
 export function actionClips(id: string, root: THREE.Object3D, clips: THREE.AnimationClip[]): THREE.AnimationClip[] {
   const result = clips.slice();
   function cut(name: string, source: string, phrase: Phrase, legs?: [string, Phrase]): THREE.AnimationClip | undefined {
@@ -140,14 +169,19 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
   }
 
   if (id === "cairn") {
-    // The wall and the fault share a planted step. Keep a wide base on the ring.
+    // Keep the wall cast planted.
     const step: Phrase = [[0, 0], [0.34, 0.35], [0.5, 0.5], [0.64, 0.58], [1, 1]];
     const wall = cut("raise", "stomp", step);
     const lift: Phrase = [[0, 0], [0.22, 0.04], [0.32, 0.15], [0.5, 0.8], [0.6, 1], [0.68, 0.94], [0.86, 0.17], [1, 0]];
     if (wall) raisePalm(root, wall, "Left", lift);
-    // Stop at the forward extension, before the two-handed blow would hit the ground.
-    cut("drive", "slam", [[0, 0], [0.18, 0.14], [0.28, 0.18], [0.38, 0.21], [0.5, 0.135], [0.57, 0.12], [0.7, 0.122], [0.9, 0.07], [1, 0]],
-      ["stomp", step]);
+    // Fault Line. The packed hammer first touches y=0 at 0.5284 of the two-handed slam.
+    // Keep both hands on that take. The legs trail the hips until the downswing.
+    const drive = cut("drive", "slam", [
+      [0, 0], [0.12, 0.165], [0.22, 0.225], [0.37, 0.31], [0.45, 0.35],
+      [0.53, 0.395], [0.57, 0.425], [0.625, 0.461], [0.675, 0.505],
+      [0.7, 0.5284], [0.76, 0.562], [0.83, 0.69], [1, 1],
+    ]);
+    if (drive) faultLeap(root, drive);
     cut("arena", "slam", [[0, 0], [0.23, 0.15], [0.34, 0.18], [0.5, 0.267], [0.62, 0.276], [0.72, 0.263], [0.9, 0.15], [1, 0]]);
   }
   if (id === "pyra") {

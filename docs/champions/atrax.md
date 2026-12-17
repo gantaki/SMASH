@@ -5,7 +5,7 @@
 
 **Everyone throws the enemy at a wall; he drives his own.** The kit is played on walls and on landings.
 
-1. **Any landing of his makes his next strike the heavy one** (`empowered`, 3 s): from a Pounce, off a perch, out of
+1. **Any landing of his makes his next strike the heavy one** (POWER until used): from a Pounce, off a perch, out of
    the pull of his line to an enemy, out of a Backflip. A plain strike is weak. The one landing that does not is the
    Pounce's second leap: it is the way out, and an escape that left him armed would pay him for running.
 2. **A wall, for him, is something tall**: what `OBSTACLES` marks `tall` (stone, concrete, a pillar, a raised wall, a

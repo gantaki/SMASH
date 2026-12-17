@@ -95,7 +95,7 @@ const empowered = cases.filter(({ ability: a }) => "empoweredOnHit" in a && a.em
 it.each(empowered)("checks empowered timing, damage and control for $ability.id", ({ hero, slot, ability: a }) => {
   if (!("empoweredOnHit" in a) || !a.empoweredOnHit) throw new Error(a.id);
   const { u, foe, advance } = lane(hero, a.kind === "smash" ? a.distance : 1.7);
-  setStatus(u, "empowered", { time: 3, source: u.id });
+  u.weapon.power = "primary";
   const cast = ("empoweredCastTime" in a && a.empoweredCastTime) || a.castTime || 0;
   const events: SimEvent[] = [];
   for (let i = 0; i < Math.ceil(cast / TICK_DT) + 3; i++) {
