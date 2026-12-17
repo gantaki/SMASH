@@ -536,6 +536,11 @@ export interface CompanionUnit extends UnitBase {
   echo: number;
   /** A circle (the `circle` command): the ids of the enemy champions that were inside it at the last tick. */
   ringed: number[];
+  /**
+   * A gravity well (the `well` command): the crates it has let go this time, one each that reached an enemy (or the
+   * orb) in its pull. It pulls them no more, so a crate strikes once and does not hammer whoever stands at the middle.
+   */
+  letGo: number[];
   /** A fork (the `fork` command): the seconds before it can be rung again (its pulse's `cooldown`). */
   ringLock: number;
   /** A spirit (the `spirit` command): the seconds since it first hung or sat on this summons (its `feed.cap` holds it). */
@@ -1343,6 +1348,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     chargeHold: null,
     echo: 0,
     ringed: [],
+    letGo: [],
     ringLock: 0,
     out: 0,
     flight: null,

@@ -146,18 +146,18 @@ export const moon: CompanionDef = {
   name: "Moon",
   // Her shots inside its pull curve toward it, including Ebb and Undertow.
   links: ["primary", "secondary"],
-  hp: 45,
+  hp: 35,
   radius: 0.5,
-  moveSpeed: 7,
+  moveSpeed: 14,
   commandSpeed: 14,
   flying: true,
   follow: { angleDeg: 137, distance: 1.7 },
   attack: { kind: "none" },
-  // Her shots inside its pull curve toward it (90° a second): round cover, at what it holds. Her Moonshards are caught
+  // Her shots inside its pull curve toward it (340° a second): round cover, at what it holds. Her Moonshards are caught
   // in orbit (the owner's call): a ring of shards round it, 1.8 m out so that it reaches whoever the pull
   // holds at its middle (0.8 m off it), that she feeds by shooting into it.
-  // 4 s: a summon on a long cooldown has to stay a while to be worth the bar.
-  command: { kind: "well", maxRange: 11, duration: 4, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90, orbit: { slot: "primary", radius: 1.8, speed: 16, maxShots: 8, trapEnemies: true } },
+  // 3.5 s: a summon on a long cooldown has to stay a while to be worth the bar.
+  command: { kind: "well", maxRange: 10, duration: 3.5, radius: 4, unitPull: 1.5, cratePull: 7, bendDeg: 340, orbit: { slot: "primary", radius: 1.8, speed: 16, maxShots: 9, trapEnemies: true } },
   color: "#b9a4ff",
   // A half-lit moon over its body; its pull drawn as tide flowing inward on the floor (render/vfx/lune/Moon.ts).
   vfx: { code: "lune_moon" },

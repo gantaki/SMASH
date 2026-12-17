@@ -56,7 +56,7 @@ export const lune: Champion = {
         kind: "projectile",
         id: "lune.ebb",
         name: "Ebb",
-        description: "A moon wave ({13 m}) deals {18 damage} with *Knockback* {2.5 m}. Each stack of [light] on the target adds {0.5 m}.",
+        description: "A moon wave ({13 m}) deals {16 damage} with *Knockback* {2.5 m}. Each stack of [light] on the target adds {0.5 m}.",
         icon: "ebb",
         // The heavy hit (ADR 0062): a strong shove on a 5 s cooldown, extended by light.
         cooldown: 5,
@@ -66,7 +66,7 @@ export const lune: Champion = {
         range: 13,
         radius: 0.5,
         // Strong even on an unlit target. Five stacks extend the throw to 5 m.
-        onHit: { damage: 18, knockback: { distance: 2.5, duration: 0.35 } },
+        onHit: { damage: 16, knockback: { distance: 2.5, duration: 0.35 } },
         visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.34, heavy: true },
         // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 13 m.
         cratePush: 14,
@@ -78,11 +78,13 @@ export const lune: Champion = {
       {
         id: "lune.ebb.ex",
         name: "Undertow",
-        description: "A wider *Ebb* with {20 damage} and base *Knockback* {3.5 m}. Applies {3} stacks of [light] before the shove. Each stack adds {0.5 m}.",
+        description: "A wider, quicker *Ebb*: cast for {0.3 s}, base *Knockback* {3.5 m}. Applies {3} stacks of [light] before the shove. Each stack adds {0.5 m}.",
         // The three stacks count on this hit, so an unlit champion travels 5 m and one with two stacks travels 6 m.
+        // Quicker to cast than Ebb (0.3 s, not 0.7): the same damage, a wider wave and a stronger shove, sooner.
+        castTime: 0.3,
         radius: 0.7,
         visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.5, heavy: true },
-        onHit: { damage: 20, light: { maxStacks: 5, duration: 2, stacks: 3 }, knockback: { distance: 3.5, duration: 0.2 } },
+        onHit: { damage: 16, light: { maxStacks: 5, duration: 2, stacks: 3 }, knockback: { distance: 3.5, duration: 0.2 } },
       },
     ),
     mobility: {
@@ -158,9 +160,9 @@ export const lune: Champion = {
       kind: "companionCommand",
       id: "lune.moon",
       name: "Moon",
-      description: "Flies up to {11 m}. Pulls enemies and crates within {5 m} for {4 s}. Enemy shots stay dangerous in orbit until released. Up to {8} shards orbit. Other shots bend inward.",
+      description: "Flies up to {10 m}. Pulls enemies and crates within {4 m} for {3.5 s}. Enemy shots stay dangerous in orbit until released. Up to {9} shards orbit. Other shots bend inward.",
       icon: "moon",
-      cooldown: 12,
+      cooldown: 13,
       energyCost: 25,
       color: LILAC,
       sfx: { fire: "moon_mark" },

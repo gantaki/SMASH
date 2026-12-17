@@ -19,12 +19,12 @@ needs a wall, the Moon or the Collapse to land in. Ebb can slam on its own. Ligh
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Moonshard | A volley of shards, each aimed at the cursor as it is then. Each hit leaves a stack of `light`. A stun, a shove or her own cancel cuts the volley short | Wind-up 0.2 s (move ×0.2, also while the volley is out). 3 shards 0.12 s apart, 30 m/s, 9 m, hitbox 0.38 m, 5 dmg + 1 stack of light (up to 5, 2.5 s). cd 0.7 s from the first shot: a volley every 0.9 s |
-| RMB | Ebb | A wave that can slam an unlit target. Light adds 0.5 m per stack and stays on the target. The wave launches crates. | Wind-up 0.7 s (move ×0.2), 40 m/s, 13 m, hitbox 0.5 m, 18 dmg, 2.5 m knockback over 0.35 s (5 m on five stacks), cd 5 s |
-| Shift+RMB | Undertow (EX) | A wider wave. Applies three stacks of light before the shove, up to five total. | 25 energy, 20 dmg, hitbox 0.7 m, 3.5 m base knockback (5 m against an unlit champion, 6 m at five stacks) |
+| RMB | Ebb | A wave that can slam an unlit target. Light adds 0.5 m per stack and stays on the target. The wave launches crates. | Wind-up 0.7 s (move ×0.2), 40 m/s, 13 m, hitbox 0.5 m, 16 dmg, 2.5 m knockback over 0.35 s (5 m on five stacks), cd 5 s |
+| Shift+RMB | Undertow (EX) | A wider, quicker wave with the same damage and a stronger shove. Applies three stacks of light before the shove, up to five total. | 25 energy, wind-up 0.3 s, 16 dmg, hitbox 0.7 m, 3.5 m base knockback (5 m against an unlit champion, 6 m at five stacks) |
 | Space | Moonbeam | Fade out, disappear, then materialize at the latest cursor position. Both spots leave a shaft of moonlight that applies light on entry and every 0.5 s per enemy. | 0.1 s vulnerable fade, 0.6 s absent, 0.1 s protected return. Range 10 m, cd 8.5 s on arrival. Each beam lasts 0.8 s, r 2 m, 0 damage, light for 2.5 s (max 5) |
 | Q | Repulse | A burst of moonlight at a point she picks, under her own feet too, after a short delay drawn on the floor: everything inside is thrown out from its middle | Cast 0.2 s (move ×0.6), up to 7 m, after 0.45 s, r 3.5 m: 10 dmg + knockback 3 m (0.3 s, 5.5 m on five stacks). cd 9 s |
 | E | Moonring | A circle at a point, drawn for its delay; then a pool of moonlight lies there: every tick, enemies in it are hurt and made lighter. No wall and no slow: it holds nobody in | Wind-up 0.3 s (move ×0.3), up to 9 m, r 3 m, 0.5 s delay. Pool 3 s: every 0.5 s 4 dmg + 1 stack of light (the shards' own: up to 5, 2 s; five after 2 s in it, up to 24 dmg for one who stays). cd 9 s |
-| R | Moon | Flying companion, 45 HP. Flies to a point and is a gravity well: enemies drift in, crates are flung in and hit who is in the way. Traps enemy shots, catches her shards in orbit and curves her other shots | 25 energy, up to 11 m, 4 s, r 5 m. Enemies pulled at 2.6 m/s, crates at 10 m/s. Up to 8 shards circling 1.8 m out at 16 m/s; other shots turn 90°/s. cd 12 s |
+| R | Moon | Flying companion, 35 HP. Flies to a point and is a gravity well: enemies drift in, crates are flung in and hit who is in the way (each crate strikes once a Moon, then is let go). Traps enemy shots, catches her shards in orbit and curves her other shots | 25 energy, up to 10 m, 3.5 s, r 4 m. Enemies pulled at 1.5 m/s, crates at 7 m/s. Up to 9 shards circling 1.8 m out at 16 m/s; other shots turn 340°/s. Follows her at 14 m/s. cd 13 s |
 | X | Collapse | A delayed area that drags enemies to its middle, faster than a walk, then throws them all out | 100 energy, wind-up 0.3 s (move ×0), up to 11 m, r 4 m. 1.1 s of drag at 7 m/s (a walk is 6.6), then 30 dmg + knockback 4.5 m outward over 0.4 s (7 m on five stacks) |
 
 **Light** ([MECHANICS.md "Status effects"](../MECHANICS.md#status-effects)): each stack adds **0.5 m** to **anybody's**
@@ -46,9 +46,9 @@ Moon's pull, the Collapse's drag): each stack makes it 10% faster. `adrift` mult
   closes, the shards fly off along their circle with the range they had left. A shard she fires out of the pull from
   inside it goes out.
 - **The Moon traps enemy shots** entering the field or fired inside it, even outward. They can hit Lune and her allies
-  while circling, without spending range or using any of the eight shard slots. When the field ends or the Moon dies,
+  while circling, without spending range or using any of the nine shard slots. When the field ends or the Moon dies,
   surviving shots resume along their last heading with their original speed, team and remaining range. Watch the release.
-- **Her other shots curve toward the Moon** inside its pull (90° a second): round cover, at what it holds.
+- **Her other shots curve toward the Moon** inside its pull (340° a second): round cover, at what it holds.
 - **Repulse decides which way things fall, at a point.** Laid between her and a diver it throws him off her; laid past
   an enemy it throws him toward her, into a wall behind him or into the Moon's pull; laid under a crate it sends the
   crate. Its 0.45 s is drawn on the floor, so it can be stepped out of; that pays for a shove placed where she wants it
@@ -59,7 +59,7 @@ Moon's pull, the Collapse's drag): each stack makes it 10% faster. `adrift` mult
   volley first to reach a wall 4 m away. The light remains for the next shove by Lune or an ally.
 - **Undertow reaches farther.** Its wider wave adds three stacks before applying the 3.5 m base shove.
   An unlit champion travels 5 m, one with a single stack travels 5.5 m and one with two or more travels 6 m.
-  Undertow deals 20 damage and Ebb deals 18. They share the 5 s cooldown.
+  Undertow and Ebb both deal 16 damage; Undertow winds up in 0.3 s, Ebb in 0.7 s. They share the 5 s cooldown.
 - **Moonbeam buys time to choose a landing.** Interrupt the first 0.1 s to stop it. Once the model disappears,
   only the caster sees the landing marker. Aim until the second beam lights up. The closest legal spot within
   10 m is used. Lune cannot move, attack, command the Moon or cancel during the blink. Enemies can prepare a
@@ -68,7 +68,7 @@ Moon's pull, the Collapse's drag): each stack makes it 10% faster. `adrift` mult
   takes hold. In, then out: slams all round, further on light targets (4.5 m, 7 m out of a Moonring). It was 8 m/s and 34 damage, cut on the owner's
   call: it hauled too hard for what it then dealt. On a target lit by Moonring the drag carries further.
 - **Against her**: watch the floor for Repulse's circle and step out of it, then stay on her: she has no shield; step out of the Moonring's 0.5 s
-  circle, or out of the pool; kill the Moon (45 HP, +20 energy for the killer).
+  circle, or out of the pool; kill the Moon (35 HP, +20 energy for the killer).
 
 ## Open
 

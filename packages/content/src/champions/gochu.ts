@@ -29,7 +29,7 @@ export const gochu: Champion = {
       description: "A quick pinch within {3 m}: {11 damage}. The first pinch out of *Broth Steam* is an ambush: {20 damage} and a {45%} [slow] for {1 s}.",
       icon: "claw",
       cooldown: 0.3,
-      castTime: 0.25,
+      castTime: 0.3,
       castMoveMultiplier: 0.85,
       range: 3,
       halfAngleDeg: 55,
@@ -74,7 +74,7 @@ export const gochu: Champion = {
       // Immaterial frames (ADR 0047): a scuttle that only gets away: out of reach in the middle of it.
       immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Side Scuttle",
-      description: "Dashes {3 m} to {7 m}, slipping past fighters, *Immaterial* on the way. Leaves a chili trail for {3 s}: [slow] and [burn] every {0.5 s}.",
+      description: "Dashes {3 m} to {8 m}, slipping past fighters, *Immaterial* on the way. Leaves a chili trail for {3 s}: [slow] and [burn] every {0.5 s}.",
       icon: "scuttle",
       cooldown: 6,
       recovery: 0.1,
@@ -82,12 +82,12 @@ export const gochu: Champion = {
       hidesInCompanion: true,
       // No shield of its own (wave C of the Space pass): what he dives in with is his jar and his trail.
       minRange: 3,
-      maxRange: 7,
+      maxRange: 8,
       duration: 0.28,
       trail: {
         count: 3,
         zone: {
-          radius: 1.5,
+          radius: 1.3,
           duration: 3.0,
           tickInterval: 0.5,
           // No damage of its own: a floor to keep off, its slow and burn are what it does.
@@ -105,12 +105,13 @@ export const gochu: Champion = {
         id: "gochu.brothSteam",
         sfx: { fire: "steam" },
         name: "Broth Steam",
-        description: "[veil] for {2.2 s}: unseen by enemies farther than {2.5 m}, runs at {125%} speed, and the next pinch is an ambush ([empowered]). Any ability or direct hit ends the veil.",
+        description: "[veil] for {2.5 s}: unseen by enemies however close, runs at {120%} speed, and the next pinch is an ambush ([empowered]). Any ability or direct hit ends the veil.",
         icon: "steam",
         cooldown: 9,
-        duration: 2.2,
-        moveMultiplier: 1.25,
-        revealRange: 2.5,
+        duration: 2.5,
+        // 0: no enemy sees him in it, however close (the owner's call; it was 2.5 m).
+        moveMultiplier: 1.2,
+        revealRange: 0,
         color: "#ffe3ec",
         // In code (vfx/gochu/steam.ts): a cloud where he vanished, a wake of steam; Pepper Ambush's chili and haze.
         vfx: { code: "gochu_steam" },
