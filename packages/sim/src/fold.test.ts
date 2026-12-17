@@ -316,7 +316,8 @@ describe("the Crane's gate pair", () => {
     const t = scene("gochu");
     const pair = openGates(t, -6, 4.5, 2, 4.5);
     place(t.b, pair.a.x + gateCmd.radius + 1.5, 4.5);
-    t.press(1, "mobility", pair.a.x - 6, 4.5);
+    // (7 m, its old reach: the run out of the other ring stays clear of the wall.)
+    t.press(1, "mobility", t.b.x - 7, 4.5);
     const dash = t.run(0.5);
     expect(of(dash, "portal").filter((e) => e.unit === t.b.id)).toHaveLength(1);
     expect(t.b.x).toBeLessThan(pair.b.x);

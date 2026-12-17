@@ -685,9 +685,10 @@ export function tickOrbBurn(ctx: Ctx): void {
 }
 
 /** Sends the orb sliding along (nx, nz) for about `distance` (it bounces off whatever is in the way). */
-export function shoveOrb(ctx: Ctx, nx: number, nz: number, distance: number, source: Unit | null): void {
+export function shoveOrb(ctx: Ctx, nx: number, nz: number, distance: number, source: Unit | null, through = -1): void {
   const orb = ctx.state.orb;
   if (!orb.alive) return;
+  orb.through = through;
   // Like a body, the orb goes further on ice (the floor where the shove starts).
   const v = orbLaunchSpeed(distance * surfaceAt(ctx.state, orb.x, orb.z).knockback);
   orb.vx = nx * v;
@@ -950,7 +951,13 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const dz = orb.z - oz;
     const d = Math.hypot(dx, dz);
     if (onHit.pull) pullOrb(ctx, ox, oz, onHit.pull.stopDistance, source);
-    else if (onHit.knockback) {
+    else if (onHit.knockback?.over !== undefined && source) {
+      // A throw over the source: toward it, past it, to come to rest `over` behind it, wherever the blow came from.
+      const sx = source.x - orb.x;
+      const sz = source.z - orb.z;
+      const sd = Math.hypot(sx, sz);
+      if (sd > 1e-6) shoveOrb(ctx, sx / sd, sz / sd, sd + onHit.knockback.over, source, source.id);
+    } else if (onHit.knockback) {
       const way = onHit.knockback.toward ? -1 : 1;
       if (d > 1e-6) shoveOrb(ctx, (way * dx) / d, (way * dz) / d, shoveDistance(onHit.knockback, d) * rules.orbPush.distanceFactor, source);
     }

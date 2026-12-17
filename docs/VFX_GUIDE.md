@@ -487,8 +487,8 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   ray-marched wall of wind beside its Spine loop.
 - **Lune** (`lune/`, moonlight and tide, blue-violet so it does not go pink on the warm floor): Moonshard's needles,
   Ebb's crest, Repulse's tide wall, Moonring, the Moon's half-lit body and the tide it pulls in, Collapse's spiral.
-- **Gochu** (`gochu/`, chili, broth and cast iron): Sear Claw's jaws, Pepper Ambush's cloud, Side Scuttle's sauce,
-  Broth Steam, Pinch Toss, the Kimchi Jar's brine, Crab Ramen's falling pot and pool.
+- **Gochu** (`gochu/`, chili, broth and cast iron): Sear Claw's jaws, Side Scuttle's sauce,
+  Broth Steam, Pinch Toss and Crab Slide, the Kimchi Jar's brine, Crab Ramen's falling pot and pool.
 - **Hystrix** (`quill/`, venom): one instanced set draws every quill (tracers, stuck quills, Quill Rain); Spray's
   floor fan, the Long Quill nailed into a wall, Tumble, Bristle's guarded arc, the Hoglet's cover ring, Quillburst.
 - **Tala** (`tally/`, patina and brass): halos along the bullets' real paths, the drum that counts a reload, Longshot's

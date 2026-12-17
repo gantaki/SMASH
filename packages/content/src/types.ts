@@ -631,9 +631,11 @@ export interface ConeAbility extends AbilityCommon {
    * A chain (Battlerite's Freya, Thorn): every `every`-th swing in a row, hit or miss, lands `onHit` in place of the
    * cone's own and starts the chain over; more than `window` seconds without a swing started (a wind-up does not count)
    * starts it over too. An empowered
-   * strike is not part of it. A basic attack's only (the chain is the champion's: ChampionUnit.weapon).
+   * strike is not part of it. A basic attack's only (the chain is the champion's: ChampionUnit.weapon). `castTime`: the
+   * last swing's own wind-up, in place of the cone's (a heavier blow announced longer: Battlerite's Jamila), fixed at the
+   * press.
    */
-  combo?: { every: number; window: number; onHit: OnHit };
+  combo?: { every: number; window: number; castTime?: number; onHit: OnHit };
   cratePush?: number;
   /**
    * The caster's own companion hanging in the cone (a `lantern`) is blown this many meters on along the aim, and hangs
@@ -902,8 +904,13 @@ export interface DashAbility extends AbilityCommon {
   charge?: ChargeSpec;
   /** Seconds the full distance takes. */
   duration: number;
+  /**
+   * With `knockback.over` (a throw over the caster), the first body caught is not carried: the charge stops there and
+   * throws it over the caster (Gochu's Crab Slide). The orb is thrown so too.
+   */
   onHit: OnHit;
-  carry: { beyond: number; slamStun?: number; slamDamage?: number };
+  /** Whoever the charge catches is carried to its end and `beyond` meters further. Left out for a charge that throws. */
+  carry?: { beyond: number; slamStun?: number; slamDamage?: number };
   /** From the start of the wind-up to the end of the charge no control stops the caster (no stun, no shove, no root). */
   unstoppable?: boolean;
   cratePush?: number;
@@ -1063,15 +1070,15 @@ export interface RecoilAbility extends AbilityCommon {
 }
 
 /**
- * Vanishes in a cloud: unseen by enemies for `duration` unless one of them is within `revealRange` (then they see a
- * shimmer). Moves faster meanwhile, and the next empowered strike is ready until used. Starting any other
- * ability or taking a direct hit ends only the veil. The cloud where it began stays visible: the enemy knows where it started.
+ * Vanishes in a cloud: unseen by enemies for `duration`, however close they stand (only an eye that misses nothing,
+ * CompanionDef.revealRange, or the `revealed` status sees through it). Moves faster meanwhile, and the next empowered
+ * strike is ready until used. Starting any other ability or taking a direct hit ends only the veil. The cloud where it
+ * began stays visible: the enemy knows where it started.
  */
 export interface VeilAbility extends AbilityCommon {
   kind: "veil";
   duration: number;
   moveMultiplier: number;
-  revealRange: number;
   /**
    * What the empowered strike out of this veil lands, in place of the strike's own `empoweredOnHit`: an ambush of
    * another kind (a shove instead of a heavy pinch).
@@ -1212,7 +1219,7 @@ export interface FakeOutAbility extends AbilityCommon {
   duration: number;
   moveMultiplier: number;
   step: number;
-  veil: { duration: number; revealRange: number; moveMultiplier: number };
+  veil: { duration: number; moveMultiplier: number };
   cloud?: { radius: number; status: readonly StatusSpec[] };
 }
 

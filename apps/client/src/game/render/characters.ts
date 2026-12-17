@@ -82,6 +82,8 @@ export interface AbilityClip {
   rise?: string;
   /** The clip of the empowered blow (a strike pressed while `empowered`: the charged Maul), with its own strike. */
   empowered?: { clip: string; strike: number };
+  /** The clip of a chain's last swing (ConeAbility.combo), with its own strike: Gochu's blow of both claws. */
+  last?: { clip: string; strike: number };
   /** Played instead of `clip` every other time the ability is pressed (one hook and then the other), with the same strike. */
   alternate?: string;
   /** Same contact time, longer recovery as the last round leaves the drum. */
@@ -119,7 +121,9 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Strike points measured with clip_review.py: the claw-arm's slash crosses straight ahead at frame 10.5 of
         // 22, the throw lets go at 12.5 of 25 and the two-handed slam that calls the pot down hits the bottom at
         // 11.5 of 20.
-        "gochu.searClaw": { clip: "attack", strike: 0.48 },
+        // The chain's third blow, of both claws, is the whole heavy gesture (the toss is cut from it: it lets go at
+        // 0.47 of it).
+        "gochu.searClaw": { clip: "attack", strike: 0.48, last: { clip: "heavy", strike: 0.47 } },
         "gochu.tteokbokki": { clip: "throw", strike: 0.5 },
         "gochu.pinchToss": { clip: "toss", strike: 0.45 },
         "gochu.kimchiJar": "pot",

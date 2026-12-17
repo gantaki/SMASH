@@ -1,9 +1,57 @@
 import { kimchiJar } from "../companions.ts";
-import type { Champion, VeilAbility } from "../types.ts";
-import { withEx } from "./ex.ts";
+import type { Champion, ConeAbility, DashAbility } from "../types.ts";
+import { rules } from "../arena.ts";
 
 const CHILI = "#ff5c8a";
 const BROTH = "#ff3d73";
+
+const pinchToss: ConeAbility = {
+  kind: "cone",
+  id: "gochu.pinchToss",
+  name: "Pinch Toss",
+  description: "Grabs an enemy ahead ({2.8 m}): {14 damage}, and throws them over himself, {3 m} behind him. The *Kimchi Jar* he throws {7 m}: {12 damage} and [stun] for {0.6 s} to the first enemy hit.",
+  icon: "spicycrab",
+  // At 12 damage on 8 s he lost to almost everyone in a bot batch.
+  cooldown: 7,
+  castTime: 0.2,
+  castMoveMultiplier: 0.6,
+  range: 2.8,
+  halfAngleDeg: 40,
+  // A throw: the orb is thrown over him too, and whatever a shove moves of the other side (a companion that can be
+  // shoved), as the enemy is.
+  onHit: { damage: 14, knockback: { distance: 0, duration: 0.25, over: 2.8 } },
+  // His jar in the cone is thrown over him too (the jar's `toss`).
+  tossesCompanion: true,
+  cratePush: 9,
+  color: CHILI,
+  // In code (vfx/gochu/pinch.ts: both claws heat up, the jaws close, sparks follow the throw).
+  vfx: { code: "gochu_toss" },
+  sfx: { cast: "sizzle", fire: "claw_grab", hit: "claw_catch" },
+};
+
+/**
+ * Pinch Toss's EX, of another kind: a slide forward that catches the first body in its way and throws it over him,
+ * 1.5 m further than the plain toss (a charge whose hit throws over: DashAbility, OnHit.knockback.over).
+ */
+const crabSlide: DashAbility = {
+  kind: "dash",
+  id: "gochu.pinchToss.ex",
+  name: "Crab Slide",
+  description: "Slides up to {4 m} ahead. The first enemy in his way: {14 damage}, and thrown over him, {4.5 m} behind him.",
+  icon: pinchToss.icon,
+  cooldown: pinchToss.cooldown,
+  energyCost: rules.energy.exCost,
+  castTime: pinchToss.castTime,
+  castMoveMultiplier: pinchToss.castMoveMultiplier,
+  minRange: 1.5,
+  maxRange: 4,
+  duration: 0.25,
+  onHit: { damage: 14, knockback: { distance: 0, duration: 0.3, over: 4.3 } },
+  cratePush: 9,
+  color: CHILI,
+  vfx: pinchToss.vfx,
+  sfx: pinchToss.sfx,
+};
 
 /**
  * Agile, elusive chili-crab skirmisher who escaped the boiling pot. Plays by ambush: burns from range, vanishes in
@@ -26,14 +74,20 @@ export const gochu: Champion = {
       kind: "cone",
       id: "gochu.searClaw",
       name: "Sear Claw",
-      description: "A quick pinch within {3 m}: {11 damage}. The first pinch out of *Broth Steam* is an ambush: {20 damage} and a {45%} [slow] for {1 s}.",
+      description: "Two quick pinches within {3 m}, {7 damage} each, then a blow of both claws: {14 damage}. The first pinch out of *Broth Steam* is an ambush: {20 damage} and a {45%} [slow] for {1 s}.",
       icon: "claw",
-      cooldown: 0.3,
-      castTime: 0.25,
+      // A run of three after Battlerite's Jamila: right claw, left claw, then both at once on a longer wind-up (the
+      // pause before it is the read). 28 a run of three in about 1.5 s, the old single pinch's rate. Every number is in
+      // the training range's Kit table, to set the timings by hand.
+      cooldown: 0.25,
+      castTime: 0.15,
+      // The melee basic attack's moment after it (rules.afterCast), written out to be set in the Kit table.
+      recovery: 0.25,
       castMoveMultiplier: 0.85,
       range: 3,
       halfAngleDeg: 55,
-      onHit: { damage: 11 },
+      onHit: { damage: 7 },
+      combo: { every: 3, window: 1.2, castTime: 0.45, onHit: { damage: 14 } },
       empoweredOnHit: { damage: 20, status: [{ id: "slow", duration: 1.0, amount: 0.45 }] },
       cratePush: 5,
       color: CHILI,
@@ -74,7 +128,7 @@ export const gochu: Champion = {
       // Immaterial frames (ADR 0047): a scuttle that only gets away: out of reach in the middle of it.
       immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Side Scuttle",
-      description: "Dashes {3 m} to {7 m}, slipping past fighters, *Immaterial* on the way. Leaves a chili trail for {3 s}: [slow] and [burn] every {0.5 s}.",
+      description: "Dashes {3 m} to {8 m}, slipping past fighters, *Immaterial* on the way. Leaves a chili trail for {3 s}: [slow] and [burn] every {0.5 s}.",
       icon: "scuttle",
       cooldown: 6,
       recovery: 0.1,
@@ -82,12 +136,12 @@ export const gochu: Champion = {
       hidesInCompanion: true,
       // No shield of its own (wave C of the Space pass): what he dives in with is his jar and his trail.
       minRange: 3,
-      maxRange: 7,
+      maxRange: 8,
       duration: 0.28,
       trail: {
         count: 3,
         zone: {
-          radius: 1.5,
+          radius: 1.3,
           duration: 3.0,
           tickInterval: 0.5,
           // No damage of its own: a floor to keep off, its slow and burn are what it does.
@@ -99,52 +153,21 @@ export const gochu: Champion = {
       // In code (vfx/gochu/scuttle.ts: a glossy strip of chili sauce laid down behind him).
       vfx: { code: "gochu_scuttle" },
     },
-    q: withEx<VeilAbility>(
-      {
-        kind: "veil",
-        id: "gochu.brothSteam",
-        sfx: { fire: "steam" },
-        name: "Broth Steam",
-        description: "[veil] for {2.2 s}: unseen by enemies farther than {2.5 m}, runs at {125%} speed, and the next pinch is an ambush ([empowered]). Any ability or direct hit ends the veil.",
-        icon: "steam",
-        cooldown: 9,
-        duration: 2.2,
-        moveMultiplier: 1.25,
-        revealRange: 2.5,
-        color: "#ffe3ec",
-        // In code (vfx/gochu/steam.ts): a cloud where he vanished, a wake of steam; Pepper Ambush's chili and haze.
-        vfx: { code: "gochu_steam" },
-      },
-      {
-        id: "gochu.brothSteam.ex",
-        name: "Pepper Ambush",
-        description: "As *Broth Steam*, but its ambush pinch deals {18 damage} and [blind] for {2.5 s} instead: they see only {4 m}.",
-        // Was the Crab Ambush, a lunge that shoved: with Pinch Toss on E it would be his second shove (ADR 0021). Less
-        // damage than the ambush pinch, and a blind: for a second veil, or for a jar they do not see coming.
-        ambush: { damage: 18, status: [{ id: "blind", duration: 2.5, amount: 4 }] },
-      },
-    ),
-    e: {
-      kind: "cone",
-      id: "gochu.pinchToss",
-      name: "Pinch Toss",
-      description: "Grabs an enemy ahead ({2.8 m}): {14 damage}, and throws them over himself, {3 m} behind him. The *Kimchi Jar* he throws {7 m}: {12 damage} and [stun] for {0.6 s} to the first enemy hit.",
-      icon: "spicycrab",
-      // At 12 damage on 8 s he lost to almost everyone in a bot batch.
-      cooldown: 7,
-      castTime: 0.2,
-      castMoveMultiplier: 0.6,
-      range: 2.8,
-      halfAngleDeg: 40,
-      onHit: { damage: 14, knockback: { distance: 0, duration: 0.25, over: 2.8 } },
-      // His jar in the cone is thrown over him too (the jar's `toss`).
-      tossesCompanion: true,
-      cratePush: 9,
-      color: CHILI,
-      // In code (vfx/gochu/pinch.ts: both claws heat up, the jaws close, sparks follow the throw).
-      vfx: { code: "gochu_toss" },
-      sfx: { cast: "sizzle", fire: "claw_grab", hit: "claw_catch" },
+    q: {
+      kind: "veil",
+      id: "gochu.brothSteam",
+      sfx: { fire: "steam" },
+      name: "Broth Steam",
+      description: "[veil] for {2.5 s}: unseen by enemies however close, runs at {120%} speed, and the next pinch is an ambush ([empowered]). Any ability or direct hit ends the veil.",
+      icon: "steam",
+      cooldown: 9,
+      duration: 2.5,
+      moveMultiplier: 1.2,
+      color: "#ffe3ec",
+      // In code (vfx/gochu/steam.ts): a cloud where he vanished, a wake of steam.
+      vfx: { code: "gochu_steam" },
     },
+    e: { ...pinchToss, ex: crabSlide },
     companion: {
       kind: "companionCommand",
       id: "gochu.kimchiJar",

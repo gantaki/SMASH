@@ -1265,7 +1265,7 @@ export class GameView {
 
   /**
    * How see-through a champion that is drawn at all is (the fog hides it when it is out of sight): veiled, see-through
-   * for its own side and a shimmer for an enemy close by; in its immaterial frames (ADR 0047), faded out over a blink's
+   * for its own side and a shimmer for an enemy that makes it out all the same (an Owl); in its immaterial frames (ADR 0047), faded out over a blink's
    * wind-up, see-through on a dash and as it comes back after a blink with frames after it, for both sides. A leap shows
    * its frames by being up in the air.
    */

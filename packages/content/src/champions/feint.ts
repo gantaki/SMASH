@@ -111,8 +111,8 @@ export const feint: Champion = {
         duration: 1.2,
         moveMultiplier: 0,
         step: 3,
-        // Hidden as Gochu's steam hides: unseen unless an enemy eye is within 2 m.
-        veil: { duration: 2, revealRange: 2, moveMultiplier: 1 },
+        // Hidden as Gochu's steam hides: unseen by enemies however close.
+        veil: { duration: 2, moveMultiplier: 1 },
         color: WHITE,
         // Shards round the chest through the stance, the shared pop, Double Bluff's cloud (render/vfx/feint/Tricks.ts).
         vfx: { code: "feint_fake_out" },

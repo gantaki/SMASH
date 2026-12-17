@@ -243,6 +243,8 @@ export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit
  */
 export function windUpOf(u: ChampionUnit, a: Ability): number {
   if ((a.kind === "smash" || a.kind === "cone") && a.empoweredOnHit && a.empoweredCastTime !== undefined && powerReady(u)) return a.empoweredCastTime;
+  // A chain's last swing has its own wind-up (ConeAbility.combo.castTime); an empowered strike is not part of the chain.
+  if (a.kind === "cone" && a.combo?.castTime !== undefined && comboLast(u, a.combo) && !(a.empoweredOnHit && powerReady(u))) return a.combo.castTime;
   return a.castTime ?? 0;
 }
 
@@ -266,6 +268,9 @@ function cutCooldown(ctx: Ctx, u: ChampionUnit, onHit: OnHit, hitChampion: boole
   const near = !!pet && !!byCompanion && liesAsCover(pet) && Math.hypot(pet.x - u.x, pet.z - u.z) < byCompanion.radius + u.radius * rules.areaBodyFactor;
   u.cooldowns[slot] = Math.max(0, u.cooldowns[slot] - (near ? byCompanion!.seconds : seconds));
 }
+
+/** The next swing of a chain is its last (ConeAbility.combo): the one that lands the chain's own blow. */
+export const comboLast = (u: ChampionUnit, combo: NonNullable<AbilityOf<"cone">["combo"]>): boolean => u.weapon.chain + 1 >= combo.every;
 
 /** One swing of a chain (ConeAbility.combo): counted, and true when it is the one that ends it. */
 function comboSwing(u: ChampionUnit, combo: NonNullable<AbilityOf<"cone">["combo"]>): boolean {

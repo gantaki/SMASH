@@ -208,9 +208,20 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
       if ((t !== "orb" && t.kind === "champion" && t.leap) || Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
+      // A charge that throws (DashAbility.onHit, `knockback.over`): it stops at the first body it meets, the orb
+      // included, and the blow throws it over the charger.
+      if (a.onHit.knockback?.over !== undefined) {
+        D.hit = true;
+        if (applyOnHit(ctx, t, a.onHit, u, u.x, u.z, { directed: true, pierces: true, ability: a.id }) && t !== "orb") {
+          ctx.events.push({ t: "dashHit", unit: u.id, target: t.id, abilityId: a.id });
+        }
+        u.dash = null;
+        return;
+      }
       // Carried at the charge's own speed to where it ends, and a little further.
       const left = Math.max(0, D.time);
-      const carry = speed * left + a.carry.beyond;
+      const beyond = a.carry?.beyond ?? 0;
+      const carry = speed * left + beyond;
       if (t === "orb") {
         // The orb is sent sliding as far, once; it is no catch: the charge goes on for the first body in its way.
         if (!D.orb && applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz, { directed: true })) shoveOrb(ctx, dx, dz, carry * rules.orbPush.distanceFactor, u);
@@ -219,7 +230,7 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
       }
       D.hit = true;
       if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz, { directed: true, pierces: true, ability: a.id })) {
-        knock(ctx, t, dx, dz, carry, left + a.carry.beyond / speed, u, a.carry.slamStun, a.carry.slamDamage, true);
+        knock(ctx, t, dx, dz, carry, left + beyond / speed, u, a.carry?.slamStun, a.carry?.slamDamage, true);
         ctx.events.push({ t: "dashHit", unit: u.id, target: t.id, abilityId: a.id });
       }
       break;
