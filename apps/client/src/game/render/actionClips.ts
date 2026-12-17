@@ -131,27 +131,103 @@ function faultLeap(clip: THREE.AnimationClip): void {
 
 // Contact key for cairn.glb. Baked two-bone IK, in local joint space. Pitch the torso
 // forward to reach the floor without stretching the arms. The leading wrist is
-// 0.398 m high, the hammer's short striking face is at y=0 about 2 m ahead.
+// 0.336 m high, the hammer's short striking face is at y=0 about 2 m ahead.
 function maulContact(clip: THREE.AnimationClip, strike: number): void {
   const pose: Record<string, number[]> = {
-    Spine02: [ 0.657154, 0.092624, -0.189095, 0.723749 ],
-    RightArm: [ 0.15223, 0.127285, 0.65819, 0.72623 ],
-    RightForeArm: [ 0.397442, -0.169385, 0.140196, 0.890896 ],
-    RightHand: [ 0.179833, 0.800968, -0.059707, 0.56793 ],
-    LeftArm: [ -0.127947, 0.250579, 0.838382, -0.466859 ],
-    LeftForeArm: [ 0.13694, 0.164033, -0.143583, 0.966294 ],
-    LeftHand: [ 0.42502, 0.193885, 0.12065, 0.875905 ],
+    Spine02: [ 0.704247, 0.089201, -0.203753, 0.674214 ],
+    RightArm: [ 0.25967, 0.262841, 0.627607, 0.68527 ],
+    RightForeArm: [ 0.270166, -0.20112, 0.112498, 0.93483 ],
+    RightHand: [ 0.145737, 0.712093, -0.217237, 0.65153 ],
+    LeftArm: [ -0.148741, 0.305611, 0.801337, -0.49228 ],
+    LeftForeArm: [ 0.160254, 0.162722, -0.173462, 0.957993 ],
+    LeftHand: [ 0.533446, 0.048668, -0.020971, 0.844173 ],
   };
+  const contact = Math.round(strike * 60);
+  const release = contact + 3;
   for (const track of clip.tracks) {
-    if (!track.name.endsWith(".quaternion")) continue;
-    const key = pose[track.name.split(".")[0]!];
-    if (!key) continue;
-    const target = new THREE.Quaternion().fromArray(key).normalize();
-    const q = new THREE.Quaternion();
-    for (const [i, t] of track.times.entries()) {
-      const weight = THREE.MathUtils.smoothstep(t, strike - 0.09, strike) * (1 - THREE.MathUtils.smoothstep(t, strike + 0.05, strike + 0.22));
-      if (weight > 0) q.fromArray(track.values, i * 4).slerp(target, weight).toArray(track.values, i * 4);
+    const rotation = track.name.endsWith(".quaternion");
+    const key = rotation && pose[track.name.split(".")[0]!];
+    if (key) {
+      const target = new THREE.Quaternion().fromArray(key).normalize();
+      const q = new THREE.Quaternion();
+      for (let i = contact - 5; i <= release; i++) {
+        const weight = THREE.MathUtils.smoothstep(i, contact - 5.4, contact);
+        q.fromArray(track.values, i * 4).slerp(target, weight).toArray(track.values, i * 4);
+      }
     }
+    // Recover through a low guard instead of snapping back to the old, tilted
+    // follow-through, which would drive the hammer through the floor.
+    const stride = track.getValueSize();
+    const value = (i: number) => track.values.slice(i * stride, (i + 1) * stride);
+    const planted = value(release), guard = value(contact - 3), rest = value(0);
+    const q = new THREE.Quaternion(), target = new THREE.Quaternion();
+    for (let i = release + 1; i <= 60; i++) {
+      const t = (i - release) / (60 - release);
+      const up = THREE.MathUtils.smoothstep(t, 0, 0.65);
+      const back = THREE.MathUtils.smoothstep(t, 0.25, 1);
+      if (rotation) {
+        q.fromArray(planted).slerp(target.fromArray(guard), up).slerp(target.fromArray(rest), back).toArray(track.values, i * stride);
+      } else {
+        for (let j = 0; j < stride; j++) {
+          const lifted = THREE.MathUtils.lerp(planted[j]!, guard[j]!, up);
+          track.values[i * stride + j] = THREE.MathUtils.lerp(lifted, rest[j]!, back);
+        }
+      }
+    }
+  }
+}
+
+// Interpolate joint rotations on the same quaternion hemisphere, then project
+// onto the unit sphere. Bake once, keeping the exact contact and recovery keys.
+function smoothLift(root: THREE.Object3D, clip: THREE.AnimationClip): void {
+  const keys = [0, 12, 25, 30, 33, 36, 39];
+  for (const track of clip.tracks) {
+    const width = track.getValueSize();
+    const rotation = track.name.endsWith(".quaternion");
+    const values = new Float32Array(keys.length * width);
+    const q = new THREE.Quaternion();
+    keys.forEach((key, i) => {
+      const start = key * width;
+      values.set(track.values.subarray(start, start + width), i * width);
+      if (rotation && i && q.fromArray(values, i * 4).dot(new THREE.Quaternion().fromArray(values, i * 4 - 4)) < 0) {
+        for (let j = 0; j < 4; j++) values[i * 4 + j] = -values[i * 4 + j]!;
+      }
+    });
+    const curve = new THREE.CubicInterpolant(new Float32Array(keys), values, width);
+    for (let i = 0; i < 36; i++) {
+      const v = curve.evaluate(i);
+      if (rotation) q.fromArray(v).normalize().toArray(track.values, i * 4);
+      else track.values.set(v, i * width);
+    }
+  }
+  // Ease once over the actual distance travelled by the hammer head. Equal
+  // angular steps on the two arms would still give two separate speed peaks.
+  const hand = root.getObjectByName("RightHand");
+  if (!hand) return;
+  const mixer = new THREE.AnimationMixer(root);
+  mixer.clipAction(clip).play();
+  const lengths = [0];
+  const last = new THREE.Vector3();
+  for (let i = 0; i <= 25; i++) {
+    mixer.setTime(i / 60);
+    const head = hand.localToWorld(new THREE.Vector3(-39.1, 67.36, 43.35));
+    if (i) lengths.push(lengths[i - 1]! + head.distanceTo(last));
+    last.copy(head);
+  }
+  mixer.stopAllAction();
+  mixer.uncacheRoot(root);
+  if (!lengths[25]) return;
+  const times: number[] = [];
+  let j = 1;
+  for (let i = 1; i < 25; i++) {
+    const distance = lengths[25] * THREE.MathUtils.smoothstep(i, 0, 25);
+    while (j < 25 && lengths[j]! < distance) j++;
+    const fraction = (distance - lengths[j - 1]!) / Math.max(1e-6, lengths[j]! - lengths[j - 1]!);
+    times.push((j - 1 + fraction) / 60);
+  }
+  for (const track of clip.tracks) {
+    const interp = track.clone().InterpolantFactoryMethodLinear();
+    for (let i = 1; i < 25; i++) track.values.set(interp.evaluate(times[i - 1]!), i * track.getValueSize());
   }
 }
 
@@ -184,26 +260,15 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
   }
 
   if (id === "cairn") {
-    // Join the lift to the overhead guard, skipping the long backswing of POWER.
-    // The short guard and the downstroke use the same two-handed poses in reverse.
+    // Sample just the guard, crest, descent and landing from the two-handed take.
+    // A continuous spline avoids the stops at the old lift / reverse / strike joins.
     const overhead = cut("overhead", "slam", [
-      [0, 0], [0.1, 0.137], [0.2, 0.2], [0.3, 0.47], [0.4, 0.452],
-      [0.45, 0.45], [0.5, 0.46], [0.55, 0.487], [0.6, 0.5284],
-      [0.65, 0.5284], [0.78, 0.714], [1, 1],
+      [0, 0], [12 / 60, 0.485], [25 / 60, 0.45], [0.5, 0.464],
+      [0.55, 0.49], [0.6, 0.5284], [0.65, 0.5284], [0.78, 0.714], [1, 1],
     ]);
     if (overhead) {
-      // Bridge the two takes in joint space. Keep the hands and hammer together.
-      for (const track of overhead.tracks) {
-        const stride = track.getValueSize();
-        const first = track.values.slice(12 * stride, 13 * stride);
-        const last = track.values.slice(18 * stride, 19 * stride);
-        for (let i = 13; i < 18; i++) {
-          const t = (i - 12) / 6;
-          if (stride === 4) new THREE.Quaternion().fromArray(first).slerp(new THREE.Quaternion().fromArray(last), t).toArray(track.values, i * 4);
-          else for (let j = 0; j < stride; j++) track.values[i * stride + j] = THREE.MathUtils.lerp(first[j]!, last[j]!, t);
-        }
-      }
       maulContact(overhead, 0.6);
+      smoothLift(root, overhead);
     }
     // Retain the longer POWER anticipation. Plant the same face on frame 32 of 60.
     const power = cut("powerMaul", "slam", [[0, 0], [0.45, 0.45], [32 / 60, 0.5284], [35 / 60, 0.5284], [1, 1]]);
@@ -218,9 +283,12 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
     const drive = cut("drive", "slam", [
       [0, 0], [0.12, 0.165], [0.22, 0.225], [0.37, 0.31], [0.45, 0.35],
       [0.53, 0.395], [0.57, 0.425], [0.625, 0.461], [0.675, 0.505],
-      [0.7, 0.5284], [0.76, 0.562], [0.83, 0.69], [1, 1],
+      [0.7, 0.5284], [0.75, 0.5284], [0.79, 0.59], [0.83, 0.69], [1, 1],
     ]);
-    if (drive) faultLeap(drive);
+    if (drive) {
+      faultLeap(drive);
+      maulContact(drive, 0.7);
+    }
     cut("arena", "slam", [[0, 0], [0.23, 0.15], [0.34, 0.18], [0.5, 0.267], [0.62, 0.276], [0.72, 0.263], [0.9, 0.15], [1, 0]]);
   }
   if (id === "pyra") {

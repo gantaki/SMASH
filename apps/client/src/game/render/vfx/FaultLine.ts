@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { JADE } from "./jade.ts";
 import { rand, type RGB } from "../gfx.ts";
 import type { Kit } from "./kit.ts";
-import { crackLine, dustLine, earthPalette, fling, furrowMesh, mats, motes, type FlingItem } from "./earth.ts";
+import { crackLine, dustLine, jadePalette, fling, furrowMesh, mats, motes, type FlingItem } from "./earth.ts";
 
 const FADE = 0.5;
 const CHIP = new THREE.DodecahedronGeometry(1);
@@ -86,9 +86,7 @@ export class FaultLine {
     const group = new THREE.Group();
     group.position.set(x0, 0, z0);
     group.rotation.y = Math.PI / 2 - o.rot;
-    const pal = earthPalette(col, hex);
-    pal.uMid!.value.lerp(new THREE.Color("#69ef87"), 0.8);
-    pal.uDark!.value.set("#101516");
+    const pal = jadePalette(col, hex);
     const bed = furrowMesh(pal, len, 0.53);
     const seam = crackLine(pal, len, 2.2);
     const bank = new THREE.Mesh(ridge(len), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));

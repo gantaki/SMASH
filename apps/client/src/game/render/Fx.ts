@@ -1373,13 +1373,13 @@ export class Fx {
           if (ad > 0) for (const m of this.kits) m.cast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k, this.ctx, dt);
           // The ball in her hand is on her, hidden by the fog with her; the wind-up's telegraph is not (a danger).
           if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
-          // A charged blow's wind-up: pebbles lifting, sparks drawn to the maul (on him,
+          // A charged blow's wind-up: sparks drawn to the maul (on him,
           // hidden by the fog with him; the circle's telegraph is not).
           if (ad > 0 && a.kind === "smash" && a.empoweredOnHit && powerReady(u) && codeOn(a.vfx?.code, "smash") && !this.hidden.has(u.id)) {
             const pal = this.paletteOf(state, u.id, a.color);
             const dx = ax / ad;
             const dz = az / ad;
-            this.maul.windUp(u.id, p.x, p.z, dx, dz, p.x + dx * a.distance, p.z + dz * a.distance, smashRadius(u, a), k, pal.col, pal.hex, dt);
+            this.maul.windUp(u.id, p.x, p.z, dx, dz, k, pal.col, pal.hex, dt);
             charging.add(u.id);
           }
         }

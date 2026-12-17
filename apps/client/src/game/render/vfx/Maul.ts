@@ -1,18 +1,15 @@
 // Krom's Maul: a blow into the ground (the `smash` event). The ground in its circle splits in thin cracks of his light
 // from the middle out, which cool and stay as dark lines for a moment; shards of stone heave up round the edge and sink
 // back; a ring, a ring of sandstone dust, a little grit thrown up, motes of his light.
-// The charged blow (approved from the preview's `cairn.maulCharged`) is announced through its longer
-// wind-up: pebbles in the circle lift off the ground and
-// tremble, sparks of his light are drawn in to the maul overhead. It lands harder: wider, brighter cracks that cool
-// longer, a double ring, tall fangs round the edge and small ones inside, a column of dust, twice the grit, and stone
-// fangs closing round the feet of each foe it roots, for as long as the root holds.
+// POWER draws sparks to the hammer. The stone burst starts only on contact.
 
+import { arenaShape, obstaclePenetration, tall, wallDistance, type MatchState } from "@smash/sim";
 import * as THREE from "three";
 import { FANG, JADE_MAT } from "./jade.ts";
 import { TAU, rand, type RGB } from "../gfx.ts";
 import type { Kit } from "./kit.ts";
 import { tex } from "./kit.ts";
-import { ROCK, chipMaterial, chips, dust, dustRing, earthPalette, earthRing, heave, motes, shardMaterial, split, type HeaveItem } from "./earth.ts";
+import { ROCK, chipMaterial, chips, dust, dustRing, jadePalette, earthRing, fling, heave, motes, shardMaterial, split, type FlingItem, type HeaveItem } from "./earth.ts";
 import { flareAt } from "./light.ts";
 
 /** The cracks reach a little past the circle the blow hit (radius share). */
@@ -22,54 +19,59 @@ const SPLIT = { dur: 0.95, open: 0.08, cool: 0.5 };
 /** Shards heaving up round the edge: how many, how tall (m). */
 const SHARDS = { n: 8, h: [0.32, 0.5] as const };
 
-/** Pebbles lifting in the circle on the wind-up: how many, how high (m). */
-const PEBBLES = { n: 12, up: [0.3, 0.6] as const };
 /** Where the sparks gather: the maul's head, raised behind his shoulders (m back along the aim, m up). */
 const OVERHEAD = { back: 0.35, up: 2.5 };
-/** The charged blow's cracks, and its fangs: round the edge, inside, and round a rooted foe's feet. */
 const CHARGED_SPLIT = { size: 1.15, dur: 1.3, open: 0.06, cool: 0.75 };
 const FANGS = { n: 12, h: [0.55, 0.85] as const };
 const INNER = { n: 5, h: [0.25, 0.4] as const };
 const CUFFS = { n: 4, r: 0.42, h: 0.42 };
 
-interface WindUp {
-  pebbles: THREE.InstancedMesh;
-  pp: { a: number; r: number; s: number; ph: number; up: number }[];
-  flared: number;
+// Cosmetic debris only. Reflect velocity against the arena and nearby obstacles.
+// The shared fling integrator handles gravity, ground impacts and the final shrink.
+function scatter(kit: Kit, x: number, z: number, state?: MatchState): void {
+  const arena = state && arenaShape(state);
+  const obstacles = state?.obstacles.filter(o => o.alive && o.kind !== "furrow" && Math.hypot(o.x - x, o.z - z) < o.radius + 4) ?? [];
+  const collide = (p: THREE.Vector3, v: THREE.Vector3, radius: number) => {
+    const bounce = (nx: number, nz: number, depth: number) => {
+      p.x += nx * depth;
+      p.z += nz * depth;
+      const speed = v.x * nx + v.z * nz;
+      if (speed >= 0) return;
+      v.x -= 1.48 * speed * nx;
+      v.z -= 1.48 * speed * nz;
+    };
+    if (arena) {
+      const wall = wallDistance(arena, p.x, p.z);
+      if (wall.distance < radius) bounce(wall.nx, wall.nz, radius - wall.distance);
+    }
+    for (const o of obstacles) {
+      if (p.y > 1 + radius && !tall(o)) continue;
+      const hit = obstaclePenetration(o, p.x, p.z, radius);
+      if (hit) bounce(hit.nx, hit.nz, hit.depth);
+    }
+  };
+  const items: FlingItem[] = [];
+  for (let i = 0; i < 24; i++) {
+    const angle = (i + Math.random()) * TAU / 24;
+    const dx = Math.cos(angle), dz = Math.sin(angle), speed = rand(2.6, 6.4);
+    const s = rand(0.07, 0.17);
+    items.push({
+      p: new THREE.Vector3(x + dx * 0.22, s + 0.02, z + dz * 0.22),
+      v: new THREE.Vector3(dx * speed, rand(2.1, 4.1), dz * speed),
+      s, floor: s, life: 0.5, collide,
+    });
+  }
+  fling(kit, items, ROCK, chipMaterial());
 }
 
-const O = new THREE.Object3D();
-
 export class Maul {
-  private readonly winds = new Map<number, WindUp>();
+  private readonly winds = new Map<number, number>();
 
   constructor(private readonly kit: Kit) {}
 
-  /**
-   * Unit `id` winds up a charged blow on the circle of radius `r` around (cx, cz), standing at (x, z) and aiming along
-   * (dx, dz); `k` is how far the wind-up has come (0 to 1). Call every frame of the wind-up.
-   */
-  windUp(id: number, x: number, z: number, dx: number, dz: number, cx: number, cz: number, r: number, k: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, dt: number): void {
+  windUp(id: number, x: number, z: number, dx: number, dz: number, k: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, dt: number): void {
     const kit = this.kit;
-    let w = this.winds.get(id);
-    if (!w) {
-      const pebbles = new THREE.InstancedMesh(ROCK, chipMaterial(), PEBBLES.n);
-      pebbles.frustumCulled = false;
-      kit.group.add(pebbles);
-      const pp = Array.from({ length: PEBBLES.n }, () => ({ a: rand(0, TAU), r: Math.sqrt(rand(0.05, 1)) * r * 0.86, s: rand(0.08, 0.15), ph: rand(0, TAU), up: rand(...PEBBLES.up) }));
-      this.winds.set(id, (w = { pebbles, pp, flared: 0 }));
-    }
-    // Pebbles lift and tremble, harder as the blow comes.
-    const time = kit.time;
-    w.pp.forEach((q, i) => {
-      const tremble = 0.04 * k * Math.sin(time * 23 + q.ph);
-      O.position.set(cx + Math.cos(q.a) * q.r + tremble, 0.06 + q.up * (1 - (1 - Math.min(1, k * 1.2)) ** 2) + 0.03 * Math.sin(time * 5 + q.ph), cz + Math.sin(q.a) * q.r);
-      O.rotation.set(q.ph + time * 1.2, q.ph, 0);
-      O.scale.setScalar(q.s * Math.min(1, k * 4));
-      O.updateMatrix();
-      w.pebbles.setMatrixAt(i, O.matrix);
-    });
-    w.pebbles.instanceMatrix.needsUpdate = true;
+    const flared = this.winds.get(id) ?? 0;
     // Sparks drawn in to the maul overhead, more and nearer as it gathers; a glow gathers there.
     const tx = x - dx * OVERHEAD.back;
     const tz = z - dz * OVERHEAD.back;
@@ -83,32 +85,34 @@ export class Maul {
       const l = Math.hypot(tx - px, tz - pz) || 1;
       kit.particles.emit(px, py, pz, { spd: l * 3.2, dx: (tx - px) / l, dz: (tz - pz) / l, cone: 0, vy: (ty - py) * 3.2, col: col[0], col2: col[1], life: 0.28, size: 0.14 + 0.1 * k });
     }
-    if (w.flared === 0 && k >= 0.33) {
-      w.flared = 1;
+    if (flared === 0 && k >= 0.33) {
+      this.winds.set(id, 1);
       flareAt(kit, tex().glow, tx, ty, tz, 0.5, 0.4, hex);
     }
-    if (w.flared === 1 && k >= 0.73) {
-      w.flared = 2;
+    if (flared === 1 && k >= 0.73) {
+      this.winds.set(id, 2);
       flareAt(kit, tex().glow, tx, ty, tz, 0.8, 0.2, new THREE.Color(...col[0]));
     }
   }
 
   /** The charged wind-ups still running (by unit id); the others are dropped. */
   retain(alive: Set<number>): void {
-    for (const [id, w] of this.winds) if (!alive.has(id)) this.drop(id, w);
+    for (const id of this.winds.keys()) if (!alive.has(id)) this.winds.delete(id);
   }
 
   /**
    * The blow of unit `id` landed on the circle of radius `r` around (x, z). A charged one (`charged`) lands harder and
    * closes stone round the feet of each foe in `rooted` for `rootFor` seconds.
    */
-  play(id: number, x: number, z: number, r: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, charged = false, rooted: readonly { x: number; z: number }[] = [], rootFor = 0): void {
-    const w = this.winds.get(id);
-    if (w) this.drop(id, w);
-    if (charged) return this.playCharged(x, z, r, col, hex, rooted, rootFor);
+  play(id: number, x: number, z: number, r: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, charged = false, rooted: readonly { x: number; z: number }[] = [], rootFor = 0, state?: MatchState): void {
+    this.winds.delete(id);
+    if (charged) {
+      scatter(this.kit, x, z, state);
+      return this.playCharged(x, z, r, col, hex, rooted, rootFor);
+    }
     const kit = this.kit;
-    const pal = earthPalette(col, hex);
-    split(kit, x, z, r * SPLIT_SIZE, pal, { ...SPLIT, darkPass: 0.55 });
+    const pal = jadePalette(col, hex);
+    split(kit, x, z, r * SPLIT_SIZE, pal, { ...SPLIT, jade: true, darkPass: 0.86 });
     earthRing(kit, x, z, r * 0.3, r * 1.25, 0.3, pal, 0.22, 0.55);
     const items: HeaveItem[] = [];
     for (let i = 0; i < SHARDS.n; i++) {
@@ -124,9 +128,9 @@ export class Maul {
 
   private playCharged(x: number, z: number, r: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, rooted: readonly { x: number; z: number }[], rootFor: number): void {
     const kit = this.kit;
-    const pal = earthPalette(col, hex);
+    const pal = jadePalette(col, hex);
     const shard = shardMaterial(hex, 0.9);
-    split(kit, x, z, r * CHARGED_SPLIT.size, pal, { ...CHARGED_SPLIT, darkPass: 0.6 });
+    split(kit, x, z, r * CHARGED_SPLIT.size, pal, { ...CHARGED_SPLIT, jade: true, darkPass: 0.9 });
     earthRing(kit, x, z, 0.3, r * 1.2, 0.25, pal, 0.3, 0.9, 0.6);
     earthRing(kit, x, z, 0.6, r * 1.55, 0.5, pal, 0.45, 0.6, 0.5);
     const outer: HeaveItem[] = [];
@@ -157,19 +161,12 @@ export class Maul {
     dustRing(kit, x, z, r * 0.73, 16, { speed: 3.6, life: 1.0, size: [0.9, 2.2], opacity: 0.4 });
     // A column of dust thrown straight up from the middle.
     for (let i = 0; i < 6; i++) dust(kit, x + rand(-0.3, 0.3), 0.3, z + rand(-0.3, 0.3), new THREE.Vector3(rand(-0.3, 0.3), rand(2.5, 4.5), rand(-0.3, 0.3)), 0.6, 0.6, 1.4, 0.4);
-    chips(kit, x, 0.2, z, 18, chipMaterial(), { r: r * 0.27, speed: [2, 4.5], up: [5, 9], size: [0.07, 0.16], life: [0.7, 1.0] });
     flareAt(kit, tex().glow, x, 0.35, z, 2.0, 0.16, hex);
     flareAt(kit, tex().glow, x, 0.3, z, 1.1, 0.1, new THREE.Color(...col[0]));
     motes(kit, x, 0.25, z, 30, col, { spd: 6.5, up: 0.3, life: 0.45, jit: r * 0.5 });
   }
 
-  private drop(id: number, w: WindUp): void {
-    w.pebbles.removeFromParent();
-    w.pebbles.dispose();
-    this.winds.delete(id);
-  }
-
   clear(): void {
-    for (const [id, w] of this.winds) this.drop(id, w);
+    this.winds.clear();
   }
 }

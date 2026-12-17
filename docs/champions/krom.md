@@ -41,7 +41,7 @@ After the sideways shove (0.25 s), the ridge blocks ground movement for 3 s. A k
 
 Model `assets/characters/cairn.glb`; both Maul swings use the two-handed slam. The short overhead cut and POWER reach ground contact on release. The jade details share a palette and geometry in `render/vfx/jade.ts`.
 
-- Maul cracks the ground. POWER adds jade fangs at the edge (`Maul.ts`). Fault Line leaves a raised jade ridge (`FaultLine.ts`).
+- Maul spreads fine jade cracks. POWER adds jade fangs and throws debris that bounces off the ground and walls for 0.5 s (`Maul.ts`). Fault Line leaves a raised jade ridge (`FaultLine.ts`).
 - Ram trails light. Landslide adds two rows of short crystals and a central fissure (`Ram.ts`).
 - Stoneskin's glowing seals disappear when its shield breaks. The slabs stay until control immunity ends (`Stoneskin.ts`).
 - Raise Wall has a flat jade inlay. Colosseum has long jade teeth on both faces of each segment (`World.ts`).

@@ -68,7 +68,7 @@ export const CODE_VFX = {
   pyra_wisp: { on: ["companion", "flight"], module: "Wisp.ts" },
   /**
    * The ground splits in thin cracks of moss light, shards heave up round the edge, dust and grit; a charged blow's
-   * wind-up shows lifting pebbles and gathering sparks (drawn by Fx while it winds up) and it lands harder, with
+   * wind-up shows gathering sparks (drawn by Fx while it winds up) and it lands harder, with
    * stone round a rooted foe's feet (Maul.ts, earth.ts).
    */
   cairn_maul: { on: ["smash"], module: "Maul.ts" },
