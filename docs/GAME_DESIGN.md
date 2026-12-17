@@ -502,7 +502,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Borza | Shift + RMB | **Barbed Bolt** | A fast bolt, never drawn, in place of the draw: 8 damage and a `bleed` that ticks twice as often while the enemy walks |
 | Krom | Shift + Space | **Landslide** | The Ram reaches 11 m instead of 8, and no control stops it from wind-up to end |
 | Lune | Shift + RMB | **Undertow** | A wider Ebb with 3.5 m base knockback. Applies three stacks of light before the shove for a total of 5–6 m on champions |
-| Gochu | Shift + Q | **Pepper Ambush** | The ambush pinch deals 18 damage and blinds for 2.5 s instead of slowing |
+| Gochu | Shift + E | **Crab Slide** | Slides up to 4 m first; the first enemy in his way is thrown over him, 1.5 m further than the Pinch Toss |
 | Hystrix | Shift + Q | **Barbed Bristle** | A hit in the back loses 90% of its damage and is answered with a Long Quill (14 damage, nailing to a wall within 2.5 m), at most once per 0.6 s |
 | Tala | Shift + LMB | **Fanfire** | The whole drum at once, 6° apart, as one blast: 8 damage, knockback 4.5 m point-blank down to 1.5 m at 8.5 m |
 | Phalena | Shift + RMB | **Moonburst** | Trades the healing cloud for a blast with 16 damage and a 3 m knockback away from the centre. Spends the lantern’s charges inside for 2 more damage each |

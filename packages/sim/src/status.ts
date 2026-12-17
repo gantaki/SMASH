@@ -197,7 +197,7 @@ export function stanceAbility<K extends "counter" | "veil" | "hover" | "bristle"
  * What hides a veiled champion and how fast it walks meanwhile: its veil ability's numbers, or those of the fake-out
  * that put the veil on (FakeOutAbility.veil).
  */
-export function veilOf(u: Unit): { revealRange: number; moveMultiplier: number } | undefined {
+export function veilOf(u: Unit): { moveMultiplier: number } | undefined {
   const slot = statusSlot(u, "veil");
   if (u.kind !== "champion" || !slot) return undefined;
   const a = abilityOf(u, slot);

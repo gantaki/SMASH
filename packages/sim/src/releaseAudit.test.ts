@@ -111,7 +111,7 @@ it.each(empowered)("checks empowered timing, damage and control for $ability.id"
 
 describe("duel ranges and recovery", () => {
   it.each([
-    ["gochu", 3, 11, "mobility", 6],
+    ["gochu", 3, 7, "mobility", 6],
     ["latch", 2.9, 8, "secondary", 5],
   ] as const)("%s can connect at the new edge and regains its approach on time", (id, reach, damage, slot, cooldown) => {
     for (const margin of [-0.05, 0.05]) {

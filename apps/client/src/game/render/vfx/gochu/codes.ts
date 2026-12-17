@@ -9,9 +9,9 @@ export const GOCHU_CODES = {
   gochu_tteok: { on: ["kit", "flight"], module: "gochu/tteokbokki.ts" },
   /** Side Scuttle: dust where he pushes off, a glossy strip of chili sauce laid down behind him (gochu/scuttle.ts). */
   gochu_scuttle: { on: ["kit"], module: "gochu/scuttle.ts" },
-  /** Broth Steam and Pepper Ambush: a cloud where he vanished, a wake of steam, the chili in the face, the blind's haze (gochu/steam.ts, gochu/pinch.ts). */
+  /** Broth Steam: a cloud where he vanished, a wake of steam (gochu/steam.ts). */
   gochu_steam: { on: ["kit"], module: "gochu/steam.ts" },
-  /** Pinch Toss: both claws fill with heat, the jaws close, sparks follow the body over him, dust where it lands (gochu/pinch.ts). */
+  /** Pinch Toss: both claws fill with heat, the jaws close, sparks follow the body over him, dust where it lands; Crab Slide (its EX) pushes off in dust and closes the jaws on what it catches (gochu/pinch.ts). */
   gochu_toss: { on: ["kit"], module: "gochu/pinch.ts" },
   /** The Kimchi Jar: brine off it in flight, a flare on a hit, a clack as he goes in, fizz (steam with him in it), shards and brine when it breaks (gochu/jar.ts). */
   gochu_jar: { on: ["kit"], module: "gochu/jar.ts" },

@@ -204,6 +204,8 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
   if (orb.alive && !opts?.skipOrb && Math.hypot(x - orb.x, z - orb.z) < orb.radius + radius) return true;
   for (const u of state.units) {
     if (!liesAsCover(u) || u.id === opts?.skipUnitId) continue;
+    // A cover thrown over the body (OnHit.knockback.over: Pinch Toss throwing an Anchor) passes it, as a thrown body does.
+    if (opts?.skipUnitId !== undefined && u.forced?.through === opts.skipUnitId) continue;
     if (Math.hypot(x - u.x, z - u.z) < u.radius + radius) return true;
   }
   return false;
@@ -258,7 +260,8 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
     }
   }
   const orb = state.orb;
-  if (orb.alive && !opts?.shoving && !opts?.skipOrb) {
+  // (Not the one it is thrown over: it slides through them, Orb.through.)
+  if (orb.alive && !opts?.shoving && !opts?.skipOrb && !(opts?.skipUnitId !== undefined && orb.through === opts.skipUnitId)) {
     const dx = x - orb.x;
     const dz = z - orb.z;
     const d = Math.hypot(dx, dz);
@@ -270,6 +273,8 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
   }
   for (const u of state.units) {
     if (!liesAsCover(u) || u.id === opts?.skipUnitId) continue;
+    // A cover thrown over the body (OnHit.knockback.over: Pinch Toss throwing an Anchor) passes it, as a thrown body does.
+    if (opts?.skipUnitId !== undefined && u.forced?.through === opts.skipUnitId) continue;
     const dx = x - u.x;
     const dz = z - u.z;
     const d = Math.hypot(dx, dz);

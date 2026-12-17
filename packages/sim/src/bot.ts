@@ -1658,10 +1658,19 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         case "dash": {
-          // The longer charge, from where the base one does not reach.
           const base = kitAbility(b, slot);
+          // A slide that throws, the EX of a grab (Gochu's Crab Slide): at an enemy past the grab's reach and within
+          // the slide's, eagerly when something solid stands behind the bot to throw them into.
+          const over = a.onHit.knockback?.over;
+          if (over !== undefined) {
+            if (base?.kind !== "cone" || blocked(b, "mobility") || d <= base.range || d > a.maxRange + b.radius + p.radius) break;
+            const slam = shoveOutcome(state, b, -nx, -nz, over, true).slam;
+            if (rng.next() < (slam ? dt * 4 : b.energy < EX_ENERGY_CAP ? dt * 1.2 * D.rate : 0)) return press(slot, p, true);
+            break;
+          }
+          // The longer charge, from where the base one does not reach.
           if (base?.kind !== "dash" || blocked(b, "mobility") || d <= base.maxRange || d > a.maxRange - 0.5) break;
-          const carried = a.maxRange - d + a.carry.beyond;
+          const carried = a.maxRange - d + (a.carry?.beyond ?? 0);
           const slam = shoveOutcome(state, p, nx, nz, carried, true).slam;
           const lands = controlled || hasStatus(p, "slow");
           const chance = slam && lands ? dt * 6 : b.energy < EX_ENERGY_CAP && (slam || (lands && !sleeper)) ? dt * 1.5 * D.rate : 0;
@@ -2014,7 +2023,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (!targetIsEnemy || blocked(b, "mobility") || d > a.maxRange || d < 1.6) break;
         // The whole way: the charger stops where the charge ends, what it carries goes a little further.
         const run = a.maxRange;
-        const carried = run - d + a.carry.beyond;
+        const carried = run - d + (a.carry?.beyond ?? 0);
         // A charge is wound up in plain sight: from far away the enemy just steps aside. It is worth starting only
         // from close, or at someone who cannot step aside.
         const lands = d < 4.2 || controlled || hasStatus(p, "slow");

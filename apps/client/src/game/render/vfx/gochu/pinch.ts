@@ -1,9 +1,8 @@
-// Gochu's pinches: Sear Claw (his basic attack), its ambush out of Broth Steam, Pepper Ambush (the EX veil's pinch)
-// and Pinch Toss. A pinch is always two jaws closing from both edges of the cone onto its middle, never one crescent;
+// Gochu's pinches: Sear Claw (his basic attack: two quick pinches and a blow of both claws), its ambush out of Broth
+// Steam, and Pinch Toss with its EX, Crab Slide. A pinch is always two jaws closing from both edges of the cone onto its middle, never one crescent;
 // where they meet, a snap of light, a fan of chili sparks, a sear on the floor and a puff of steam off the seared spot.
 // The ambush is wider and hotter (a flash, a ring, cracks in the sear); before it, his claw drips heat and steams.
-// Pepper Ambush throws ground chili in the face, and the blind it leaves is a dark plum haze over the eyes with pink
-// pepper motes. Pinch Toss: both claws fill with heat in the wind-up, the grab flashes on the foe, sparks follow the
+// Pinch Toss: both claws fill with heat in the wind-up, the grab flashes on the foe, sparks follow the
 // body over his head, and it lands in dust.
 
 import * as THREE from "three";
@@ -18,8 +17,6 @@ const JAW = { dur: 0.22, strong: 0.32, meet: 0.55 };
 const TIP = { out: 0.68, y: 1.0 };
 /** The claw: how far out to the side and in front of his middle, and how high (m). */
 const HAND = { side: 0.35, out: 0.5, y: 1.1 };
-/** The blind's haze: sprites, how high over the ground (m), how far round the head they turn, how fast (rad/s). */
-const HAZE = { n: 5, y: 1.74, r: 0.3, turn: 0.9, op: 0.9 };
 
 /** Runs `fn` once, `sec` seconds from now on the kit's clock (it slows with it). */
 export function after(kit: Kit, sec: number, fn: () => void): void {
@@ -93,81 +90,6 @@ export function bite(kit: Kit, x: number, z: number, fx: number, fz: number, p: 
   const d = Math.hypot(dx, dz) || 1;
   chiliSparks(kit, x, 1.1, z, big ? 14 : 6, dx / d, dz / d, p, big ? 6 : 4.5, 1);
   if (big) flare(kit, x, 1.1, z, 1.8, 0.14, p.core);
-}
-
-/** Pepper Ambush: ground chili thrown in the face of the foe at (x, z), from (fx, fz). */
-export function pepper(kit: Kit, x: number, z: number, fx: number, fz: number, p: Pal): void {
-  const dx = x - fx;
-  const dz = z - fz;
-  const d = Math.hypot(dx, dz) || 1;
-  kit.particles.emit(fx + (dx / d) * 0.9, 1.5, fz + (dz / d) * 0.9, { n: 40, spd: 6, dx: dx / d, dz: dz / d, cone: 0.6, up: 0.2, vy: 0.8, col: rgbOf(p.yel), col2: rgbOf(p.edge), life: 0.6, size: 0.14, drag: 3, grav: 2 });
-  for (let i = 0; i < 6; i++) {
-    const v = new THREE.Vector3((dx / d) * 1.2 + rand(-0.4, 0.4), 0.3, (dz / d) * 1.2 + rand(-0.4, 0.4));
-    steam(kit, x + rand(-0.4, 0.4), 1.6 + rand(-0.2, 0.3), z + rand(-0.4, 0.4), 0.6, 1.9, { life: 1.1, op: 0.5, tint: p.mid, v, lift: 0.1 });
-  }
-  flare(kit, x, 1.7, z, 1.6, 0.14, p.core);
-}
-
-interface Haze {
-  sprites: THREE.Sprite[];
-  mats: THREE.SpriteMaterial[];
-  seen: number;
-}
-
-/** The blind left by Pepper Ambush: a dark plum haze turning slowly over the eyes, pink pepper motes falling from it. */
-export class BlindHaze {
-  private readonly hazes = new Map<number, Haze>();
-  private frame = 0;
-
-  constructor(private readonly kit: Kit) {}
-
-  /** Unit `id` is blind, drawn at (x, z), with `left` of `total` seconds. Every frame. */
-  hold(id: number, x: number, z: number, left: number, total: number, time: number, p: Pal, dt: number): void {
-    let h = this.hazes.get(id);
-    if (!h) {
-      const mats: THREE.SpriteMaterial[] = [];
-      const sprites: THREE.Sprite[] = [];
-      for (let i = 0; i < HAZE.n; i++) {
-        const m = new THREE.SpriteMaterial({ map: smokeTexture(), color: p.dark, transparent: true, depthWrite: false, opacity: 0 });
-        const s = new THREE.Sprite(m);
-        s.renderOrder = 6;
-        s.scale.set(1.05, 0.55, 1);
-        this.kit.group.add(s);
-        mats.push(m);
-        sprites.push(s);
-      }
-      this.hazes.set(id, (h = { sprites, mats, seen: 0 }));
-    }
-    h.seen = this.frame;
-    const fadeIn = Math.min(1, (total - left) / 0.15);
-    const fadeOut = Math.min(1, left / 0.5);
-    h.sprites.forEach((s, i) => {
-      const a = time * HAZE.turn + (i / HAZE.n) * TAU;
-      s.position.set(x + Math.cos(a) * HAZE.r, HAZE.y + 0.04 * Math.sin(a * 2), z + Math.sin(a) * HAZE.r);
-      h.mats[i]!.rotation = 0.2 * Math.sin(a);
-      h.mats[i]!.opacity = HAZE.op * fadeIn * fadeOut;
-    });
-    for (let i = per(dt, 0.35); i-- > 0; ) {
-      const a = rand(0, TAU);
-      this.kit.particles.emit(x + Math.cos(a) * 0.45, HAZE.y, z + Math.sin(a) * 0.45, { spd: 0.2, vy: -0.2, col: rgbOf(p.yel), col2: rgbOf(p.edge), life: 0.5, size: 0.13 });
-    }
-  }
-
-  /** Drops the hazes not held since the last call. Once a frame, after the holds. */
-  retain(): void {
-    for (const [id, h] of this.hazes) if (h.seen !== this.frame) this.drop(id, h);
-    this.frame++;
-  }
-
-  private drop(id: number, h: Haze): void {
-    for (const s of h.sprites) s.removeFromParent();
-    for (const m of h.mats) m.dispose();
-    this.hazes.delete(id);
-  }
-
-  clear(): void {
-    for (const [id, h] of this.hazes) this.drop(id, h);
-  }
 }
 
 /** Pinch Toss: sparks along the thrown body's flight; dust, a ring and sparks where it lands. */

@@ -439,10 +439,10 @@ describe("Fake Out", () => {
     expect(s.a.z).toBeCloseTo(6, 5);
     expect(statusOf(s.a, "veil")?.time).toBeCloseTo(FAKE.veil.duration, 5);
     expect(of(ctx.events, "fakeOut")).toMatchObject([{ unit: s.a.id, double: -1, x: 0, z: 6 }]);
-    // Unseen from further than the veil's reveal range, seen from within it; and it runs out.
+    // Unseen from afar and from right beside her alike; and it runs out.
     expect(visibleTo(s.state, s.b.team, s.a)).toBe(false);
-    place(s.b, s.a.x + FAKE.veil.revealRange - 0.5, s.a.z);
-    expect(visibleTo(s.state, s.b.team, s.a)).toBe(true);
+    place(s.b, s.a.x + 1, s.a.z);
+    expect(visibleTo(s.state, s.b.team, s.a)).toBe(false);
     place(s.b, 0, 0);
     s.run(FAKE.veil.duration + 0.1);
     expect(hasStatus(s.a, "veil")).toBe(false);

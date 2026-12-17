@@ -3354,7 +3354,7 @@ describe("Gochu", () => {
     expect(s.a.z).toBeGreaterThan(5);
   });
 
-  it("Broth Steam hides Gochu from enemies beyond the reveal range, speeds him up and empowers the next pinch", () => {
+  it("Broth Steam hides Gochu from enemies however close, speeds him up and empowers the next pinch", () => {
     const s = scene("gochu", "grakk");
     place(s.a, 4, 10);
     place(s.b, 4, 2);
@@ -3372,10 +3372,8 @@ describe("Gochu", () => {
     expect(Math.abs(s.a.vz)).toBeCloseTo(rules.movement.speed * steam.moveMultiplier, 1);
     s.inputs[0].move = { x: 0, z: 0 };
 
-    // Close enough, the enemy makes it out.
-    place(s.a, 4, 2 + steam.revealRange - 0.2);
-    expect(veiledFrom(s.state, s.b.team, s.a)).toBe(false);
-    place(s.a, 4, 2 + steam.revealRange + 0.5);
+    // Even right beside him, the enemy does not make him out.
+    place(s.a, 4, 2 + s.a.radius + s.b.radius + 0.1);
     expect(veiledFrom(s.state, s.b.team, s.a)).toBe(true);
 
     // The first pinch out of the steam is the ambush: empowered damage, and the veil is gone.
