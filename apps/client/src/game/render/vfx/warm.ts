@@ -12,7 +12,6 @@
 // effect (or a new variant: another step count, blend, map) is warmed by adding its call below.
 
 import * as THREE from "three";
-import type { Obstacle } from "@smash/sim";
 import type { Particles } from "../Particles.ts";
 import { G, basic, type RGB } from "../gfx.ts";
 import { BlinkTrail } from "./BlinkTrail.ts";
@@ -150,8 +149,6 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
   quiet(() => {
     const f = new FaultLine(kit);
     f.play(0, 0, 8, 0, COL, HEX);
-    f.hold({ id: 1, x: 4, z: 0, rot: 0, halfWidth: 4, halfDepth: 0.4 } as Obstacle, COL, HEX, DT);
-    f.retain(new Set());
   });
   quiet(() => {
     const b = new Boulder(kit);

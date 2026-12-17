@@ -54,7 +54,7 @@ export const cairn: Champion = {
       takeoffShare: 0.2,
       id: "cairn.faultLine",
       name: "Fault Line",
-      description: "Leap over ground attacks. At {0.8 s} split the floor ({11 m}): {16 damage}, [stun] {0.6 s}, {weak} sideways *Knockback* {2 m}. Blocks movement for {3 s}.",
+      description: "Leap over ground attacks. At {0.8 s} split the floor ({11 m}): {16 damage}, [stun] {0.6 s}, {weak} sideways *Knockback* {2 m}. The crack can be crossed.",
       icon: "shatter",
       cooldown: 9,
       castTime: 0.8,
@@ -62,11 +62,9 @@ export const cairn: Champion = {
       range: 11,
       hitHalfWidth: 1.2,
       onHit: { damage: 16, status: [{ id: "stun", duration: 0.6 }], knockback: { distance: 2, duration: 0.2 } },
-      // It opens once the shove (0.2 s) has carried them out of its line: nobody stands inside a furrow.
-      furrow: { halfWidth: 0.4, duration: 3, opensAfter: 0.25 },
       cratePush: 6,
       color: MOSS,
-      // In code (vfx/FaultLine.ts): a crack of light, slabs heaving; the furrow drawn as a trench with light on its floor.
+      // In code (vfx/FaultLine.ts): a flash of jade and a fading crack.
       vfx: { code: "cairn_fault" },
       sfx: { cast: "windup_bash", fire: "fault", hit: "stone_break" },
     },

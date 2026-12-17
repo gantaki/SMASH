@@ -1577,7 +1577,8 @@ export class Fx {
     this.prune(this.leaps, leaping);
     this.prune(this.channels, channelling);
 
-    // Bracing: the area that will be thrown back, filling up as the moment comes.
+    // The area can remain visible in fog, but the armour belongs to the visible champion.
+    const armoured = new Set<number>();
     seen.clear();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || !u.brace) continue;
@@ -1594,11 +1595,14 @@ export class Fx {
       // The slabs and runes are on him, hidden by the fog with him; the area the burst will hit is not (a danger).
       if (codeOn(a.vfx?.code, "brace") && !this.hidden.has(u.id)) {
         const pal = this.paletteOf(state, u.id, a.color);
-        this.stoneskin.hold(u.id, p.x, p.z, u.brace.time, a.duration, pal.col, pal.hex, dt);
+        armoured.add(u.id);
+        const shield = statusOf(u, "shield");
+        const shielded = shield?.source === u.id && shield.slot === u.brace.slot && shield.amount > 0;
+        this.stoneskin.hold(u.id, p.x, p.z, u.brace.time, a.duration, pal.col, pal.hex, dt, shielded);
       }
     }
     this.prune(this.braces, seen);
-    this.stoneskin.retain(seen);
+    this.stoneskin.retain(armoured);
 
     // Melted: the area the rise will touch, filling up as it comes (a puddle is seen, and so is what it is about to do).
     seen.clear();
@@ -1718,22 +1722,11 @@ export class Fx {
     }
     this.ram.retain(seen);
 
-    // Walls raised and furrows cut by an ability that draws them in code (Krom's): the cracks at a wall's foot, the furrow.
-    this.faultLine.update(dt);
     seen.clear();
-    const furrows = new Set<number>();
     for (const o of state.obstacles) {
-      if (!o.alive || (o.kind !== "wall" && o.kind !== "furrow")) continue;
-      const a = abilityById(o.source);
-      if (o.kind === "wall" && codeOn(a?.vfx?.code, "wall")) seen.add(o.id);
-      else if (o.kind === "furrow" && a && codeOn(a.vfx?.code, "fault")) {
-        furrows.add(o.id);
-        const pal = this.paletteOf(state, o.owner, a.color);
-        this.faultLine.hold(o, pal.col, pal.hex, dt);
-      }
+      if (o.alive && o.kind === "wall" && codeOn(abilityById(o.source)?.vfx?.code, "wall")) seen.add(o.id);
     }
     this.raiseWall.retain(seen, dt);
-    this.faultLine.retain(furrows);
 
     // A companion's roll drawn in code (the Boulder's): the scrape it presses, dust and motes.
     seen.clear();
@@ -2110,7 +2103,7 @@ export class Fx {
     this.prune(this.grounds, none);
     this.prune(this.threads, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.maul, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
+    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.maul, this.raiseWall, this.ram, this.stoneskin, this.boulder, ...this.kits]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.traps, none);
     this.prune(this.casts, none);

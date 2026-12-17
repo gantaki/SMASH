@@ -30,7 +30,7 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 | Pyra's Blink | Both | Spine flashes where she leaves and lands; three ribbons of fire braided along the jump in code |
 | Pyra's Fire Bolt, Fireball | Both | Spine flashes at the release (and where a bolt lands); in code the flight, the ball gathered in her hand, the Fireball's blast |
 | Pyra's Flame Shield, the Wisp | Code | A ring of flames rushing out and a shell of heat that lasts the shield; a companion's body that is a living flame |
-| Krom's kit | Code (`earth.ts`) | Cracks that open from a point or run along a line, slabs that heave out of the ground, a furrow and walls of any length: all sized and timed by the sim |
+| Krom's kit | Code (`earth.ts`) | Cracks that open from a point or run along a line, slabs that heave out of the ground, a fading jade ridge and walls of any length |
 | Most projectiles | Both | A code core (`projectileCore.ts`) with the ability's Spine `vfx.loop` held on it (a shot whose `vfx.code` draws its flight has no core) |
 
 ### Rules for every effect, whichever way it is made
@@ -663,7 +663,7 @@ Code hooks (`CodeHook` in `codeEffects.ts`) and where they are drawn:
 | `wall` | a raised wall coming up, every frame it stands, its crumbling | `GameView`, `wallRaise`; `Fx` over the obstacles |
 | `dash` | every frame of a charge, and its catch | `Fx` over the champions; `GameView`, `dashHit` |
 | `brace` | every frame of a brace, and its burst | `Fx`, the braces; `GameView`, `nova` of a brace |
-| `fault` | a fault line's shock, and its furrow in place of the furrow's model | `GameView`, `faultLine`; `Fx` over the obstacles; `World` skips the model |
+| `fault` | a shock with a fading jade ridge | `GameView`, `faultLine` |
 | `ring` | a ring of walls rising, the ground inside while it stands, a slam inside | `GameView`, `ringRaise` and `slam`; `Fx`, the arenas |
 | `roll` | a companion's roll command: called out, rolling, a bounce, curling up | `GameView`, the companion's events; `Fx` over the companions |
 

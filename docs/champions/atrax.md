@@ -11,7 +11,7 @@
 2. **A wall, for him, is something tall**: what `OBSTACLES` marks `tall` (stone, concrete, a pillar, a raised wall, a
    hedge, his stake) and the arena wall. That is what his line perches him on (shots go through a hedge, his line
    catches in it) and what he leaps off. What is low is no wall to him: a crate, a wood barrier, a bumper, a spiked
-   wall, a furrow, a companion lying as cover.
+   wall, a companion lying as cover.
 3. **He moves nobody** (`NO_SHOVE` in `content.test.ts`): his stake is the wall others throw into, and he throws
    himself.
 

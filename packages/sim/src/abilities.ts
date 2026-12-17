@@ -1043,13 +1043,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       if (o.kind === "crate" && o.alive && a.cratePush) sendCrate(ctx, o, sx * side, sz * side, a.cratePush, u);
     }
     ctx.events.push({ t: "faultLine", unit: u.id, x0, z0, x1: end.x, z1: end.z, abilityId: a.id });
-    if (len < LINE_EPS) return;
-    // The furrow opens behind the shock, once the shove has carried the bodies out of its line.
-    const f = raiseWall(ctx, u, a.id, (x0 + end.x) / 2, (z0 + end.z) / 2, 0, len / 2, a.furrow.halfWidth, 0, a.furrow.duration, "furrow");
-    // Its long side along the aim: the box's long axis is (cos rot, sin rot).
-    f.rot = Math.atan2(aim.z, aim.x);
-    f.alive = false;
-    f.opens = a.furrow.opensAfter;
   },
 
   gravityWell(ctx, u, a) {

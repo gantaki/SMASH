@@ -9,6 +9,7 @@ import { chipMaterial, chips, dust, dustRing, earthPalette, earthRing, mats, mot
 
 /** The scrape is drawn along this long a strip and revealed as it rolls (m); it fades over this many seconds after. */
 const PATH = 16;
+const CORE: RGB = [0.22, 1, 0.42];
 const TRACK_FADE = 0.9;
 /** A new scrape starts when the roll turns more than this (radians). */
 const TURN = 0.3;
@@ -61,7 +62,7 @@ export class Boulder {
       const dx = vx / sp;
       const dz = vz / sp;
       if (Math.random() < 0.8) dust(this.kit, x - dx * 0.7, 0.3, z - dz * 0.7, new THREE.Vector3(rand(-0.7, 0.7), rand(0.4, 0.9), rand(-0.7, 0.7)), 0.7, 0.5, 1.4, 0.3);
-      this.kit.particles.emit(x, 0.9, z, { n: 2, spd: 1.2, vy: 1, col: col[0], col2: col[1], life: 0.3, size: 0.16, jit: 0.9 });
+      this.kit.particles.emit(x, 0.9, z, { n: 2, spd: 1.2, vy: 1, col: CORE, col2: col[1], life: 0.3, size: 0.16, jit: 0.9 });
     }
   }
 

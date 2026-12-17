@@ -1,6 +1,7 @@
 // Champion and companion models: the glTF model where characters.ts lists one, a placeholder of primitives otherwise.
 // Views read sim state and animate; they never write to it.
 
+import { geodeShell } from "./vfx/jade.ts";
 import { attachField } from "./vfx/ferro/field.ts";
 import * as THREE from "three";
 import { getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
@@ -2743,16 +2744,13 @@ export class CompanionView {
       body.scale.setScalar(ANCHOR_SCALE);
       body.rotation.order = "YXZ";
     } else if (kind === "boulder") {
-      // A rock that walks: plates on a round back, curled up when it rolls. Built about its middle, which it turns on.
       const ball = this.addBall(kind);
-      const y = -ball.position.y;
       const { M, add } = builder(ball, this.mats);
-      const rock = M(0x8d9482);
-      const moss = M(0x5f8a45);
-      add(G.sphere, rock, 0, 0.7 + y, 0, [0.72, 0.66, 0.78]);
-      add(G.sphere, moss, 0, 0.98 + y, -0.12, [0.5, 0.36, 0.5]);
-      add(G.box, rock, 0, 0.62 + y, 0.62, [0.34, 0.3, 0.3]);
-      for (const sx of [-1, 1]) add(G.box, M(0x5c6152), sx * 0.42, 0.22 + y, 0.2, [0.24, 0.4, 0.3]);
+      const shell = M(0xffffff);
+      shell.vertexColors = true;
+      add(geodeShell(), shell, 0, 0, 0);
+      const core = new THREE.MeshBasicMaterial({ color: 0x81ffad });
+      add(new THREE.IcosahedronGeometry(0.63, 2), core, 0, 0, 0).userData.noInk = true;
     } else if (kind === "kimchiJar") {
       // Korean clay onggi jar with a tied chili-coral cloth lid. Built about its middle, which it tumbles on.
       const ball = this.addBall(kind);

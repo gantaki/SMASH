@@ -5,7 +5,6 @@ import { TICK_DT, createRng, offGround, championOfTeam, companionOf, createMatch
 import { rules } from "@smash/content";
 import { applyOnHit, hurt } from "./combat.ts";
 import { spawnZone } from "./projectiles.ts";
-import { startRound } from "./state.ts";
 import { eyespots, lend } from "./testKinds.ts";
 
 interface Scene {
@@ -220,7 +219,7 @@ describe("Krom's Fault Line", () => {
     expect(hasStatus(s.a, "burn")).toBe(true);
   });
 
-  it("throws an enemy out to the side it stands on, then opens a furrow nobody walks across", () => {
+  it("throws an enemy out to the side it stands on, and lets it walk back across the crack", () => {
     for (const side of [1, -1]) {
       const s = scene("cairn", "grakk");
       place(s.a, -4, 13);
@@ -233,39 +232,22 @@ describe("Krom's Fault Line", () => {
       // Out to its own side, about the shove's distance.
       expect((s.b.x + 4) * side).toBeGreaterThan(line.hitHalfWidth);
       expect(s.b.hp).toBe(s.b.maxHp - line.onHit.damage);
-      const furrow = s.state.obstacles.find((o) => o.kind === "furrow");
-      expect(furrow?.alive).toBe(true);
-      // Walking at it, it stays on its side.
+      expect(s.state.obstacles.some((o) => o.source === line.id)).toBe(false);
       s.inputs[1].move = { x: -side, z: 0 };
       s.run(1.2);
-      expect((s.b.x + 4) * side).toBeGreaterThan(0);
-      s.inputs[1].move = { x: 0, z: 0 };
-      // Gone after its time.
-      s.run(line.furrow.duration);
-      expect(s.state.obstacles.some((o) => o.kind === "furrow")).toBe(false);
+      expect((s.b.x + 4) * side).toBeLessThan(0);
     }
   });
 
-  it("reaches its whole range: an enemy past the old 8 m is hit, and the furrow runs the length of the line", () => {
+  it("reaches its whole range: an enemy past the old 8 m is hit, and the visual spans the hit line", () => {
     const s = scene("cairn", "grakk");
     place(s.a, -4, 13);
     place(s.b, -3.4, 13 - 9.3);
     s.press(0, "secondary", -4, 3);
-    s.run(line.castTime! + 0.5);
+    const ev = s.run(line.castTime! + 0.5);
     expect(s.b.hp).toBe(s.b.maxHp - line.onHit.damage);
-    const furrow = s.state.obstacles.find((o) => o.kind === "furrow");
-    expect(furrow).toBeDefined();
-    expect(furrow!.halfWidth * 2).toBeCloseTo(line.range, 0);
-  });
-
-  it("leaves no furrow, open or not yet, into the next round", () => {
-    const s = scene("cairn", "grakk");
-    place(s.a, -4, 13);
-    s.press(0, "secondary", -4, 3);
-    s.run(line.castTime! + 0.1);
-    expect(s.state.obstacles.some((o) => o.kind === "furrow")).toBe(true);
-    startRound(s.state);
-    expect(s.state.obstacles.some((o) => o.kind === "furrow")).toBe(false);
+    const [shock] = of(ev, "faultLine");
+    expect(Math.hypot(shock!.x1 - shock!.x0, shock!.z1 - shock!.z0)).toBeCloseTo(line.range, 0);
   });
 
   it("lets shots fly over the furrow", () => {
@@ -274,7 +256,6 @@ describe("Krom's Fault Line", () => {
     place(s.b, -9, 13);
     s.press(0, "secondary", -4, 3);
     s.run(line.castTime! + 0.5);
-    expect(s.state.obstacles.some((o) => o.kind === "furrow" && o.alive)).toBe(true);
     // Pyra on one side shoots Krom on the other across it.
     place(s.b, -7, 8);
     place(s.a, -1, 8);
@@ -283,7 +264,7 @@ describe("Krom's Fault Line", () => {
     expect(s.a.hp).toBeLessThan(s.a.maxHp);
   });
 
-  it("is solid to a shove: a body thrown into the furrow is slammed", () => {
+  it("lets a shove cross the crack without a slam", () => {
     const s = scene("cairn", "grakk");
     place(s.a, -4, 13);
     place(s.b, -8, 8);
@@ -292,8 +273,8 @@ describe("Krom's Fault Line", () => {
     place(s.b, -6, 8);
     s.b.forced = { vx: 15, vz: 0, time: 0.2, total: 0.2, kind: "knock", source: s.a.id, slamStun: rules.slam.stun, slamDamage: 0 };
     const ev = s.run(0.3);
-    expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
-    expect(s.b.x).toBeLessThan(-4);
+    expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(0);
+    expect(s.b.x).toBeGreaterThan(-4);
   });
 });
 

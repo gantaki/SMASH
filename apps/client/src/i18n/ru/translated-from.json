@@ -22,7 +22,7 @@
   "champion:cairn.role": "Mason · melee",
   "champion:cairn.blurb": "Rebuilds the arena to suit himself: raises walls, opens furrows and rolls a boulder, then rams his foe into the stone he set. The toughest.",
   "ability:cairn.maul": "Wind-up {0.6 s}, {16 damage} within {1.8 m}. Every {5 s}, [empowered] winds up for {0.9 s}: {26 damage} at centre down to {12} at {2.8 m}, [root] for {0.6 s}. Bats the *Boulder*.",
-  "ability:cairn.faultLine": "Leap over ground attacks. At {0.8 s} split the floor ({11 m}): {16 damage}, [stun] {0.6 s}, {weak} sideways *Knockback* {2 m}. Blocks movement for {3 s}.",
+  "ability:cairn.faultLine": "Leap over ground attacks. At {0.8 s} split the floor ({11 m}): {16 damage}, [stun] {0.6 s}, {weak} sideways *Knockback* {2 m}. The crack can be crossed.",
   "ability:cairn.ram": "Wind up for {0.3 s}. Dash {2 m} on a tap or up to {8 m} after holding for {0.4 s}. Carry the first enemy hit ({10 damage}) into whatever stands behind it.",
   "ability:cairn.ram.ex": "As *Ram*, but up to {11 m}, and *Unstoppable* from the wind-up to the end.",
   "ability:cairn.stoneskin": "Stand still for {1 s} with [unstoppable] and a [shield] of {30}. If damage breaks it, charge *Maul*.",

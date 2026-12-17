@@ -8,6 +8,7 @@
 // fangs closing round the feet of each foe it roots, for as long as the root holds.
 
 import * as THREE from "three";
+import { FANG, JADE_MAT } from "./jade.ts";
 import { TAU, rand, type RGB } from "../gfx.ts";
 import type { Kit } from "./kit.ts";
 import { tex } from "./kit.ts";
@@ -151,7 +152,7 @@ export class Maul {
       const d = r * rand(0.2, 0.41);
       inner.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, h: rand(...INNER.h), w: rand(0.14, 0.2), yaw: Math.atan2(Math.cos(a), Math.sin(a)), tilt: rand(0.2, 0.4), t0: 0 });
     }
-    heave(kit, outer, ROCK, shard, { rise: 0.07, hold: 0.22, sink: 0.38 });
+    heave(kit, outer, FANG, JADE_MAT, { rise: 0.07, hold: 0.22, sink: 0.38 });
     heave(kit, inner, ROCK, shard, { rise: 0.05, hold: 0.12, sink: 0.3 });
     // The root: stone fangs close round each held foe's feet and go back into the ground as it ends.
     if (rooted.length && rootFor > 0) {

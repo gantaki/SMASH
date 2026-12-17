@@ -306,9 +306,9 @@ void main() {
     gl_FragColor = vec4(uDark * 0.6, clamp(depth * 1.15, 0.0, 1.0) * uUnder);
   } else {
     float flow = 0.55 + 0.45 * fbm(vec3(zm * 0.9 - uTime * 0.3, uSeed, uTime * 0.12));
-    float bed = exp(-x * x * 60.0) * inside * flow;
-    float lips = exp(-pow((ax - w) * 7.0, 2.0)) * rev * (0.6 + 0.4 * noise(vec3(zm * 1.3, uSeed + 5.0, 0.0)));
-    float v = (bed * 0.22 + lips * 0.16) * uA;
+    float bed = exp(-x * x * 2.8) * inside * flow;
+    float lips = exp(-pow(abs(ax - w) * 7.0, 2.0)) * rev * (0.6 + 0.4 * noise(vec3(zm * 1.3, uSeed + 5.0, 0.0)));
+    float v = (bed * 0.48 + lips * 0.23) * uA;
     gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
   }
   #include <colorspace_fragment>

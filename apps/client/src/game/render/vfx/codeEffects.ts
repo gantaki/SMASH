@@ -26,7 +26,7 @@ import { WICK_CODES } from "./wick/codes.ts";
  * (drawn by its module, `kit`). `companion`: the companion's own body.
  * Krom's kinds: `smash`: a blow into the ground. `wall`: a raised wall, as it comes up, while it stands and when it
  * goes. `dash`: every frame of a charge and its catch. `brace`: every frame of a brace and its burst. `fault`: a fault
- * line's shock and the furrow it leaves (in place of the furrow's model). `ring`: a ring of walls rising, the ground
+ * line's shock and fading jade ridge. `ring`: a ring of walls rising, the ground
  * inside while it stands, a slam inside. `roll`: a companion's roll command (called out, rolling, a bounce, curling up).
  * `kit`: drawn by its champion's module (kits.ts): every event and frame of the ability, the events it claims in place
  * of the view's plain particles. List `flight` beside it for a projectile whose head the module draws (no core).
@@ -78,7 +78,7 @@ export const CODE_VFX = {
   cairn_ram: { on: ["dash"], module: "Ram.ts" },
   /** Slabs stand round him, a ring of runes fades in; the burst throws the slabs out (Stoneskin.ts). */
   cairn_stoneskin: { on: ["brace"], module: "Stoneskin.ts" },
-  /** A crack of light along the line, slabs heaving on both sides; the furrow's dark trench with light on its floor (FaultLine.ts). */
+  /** A luminous crack with jade crystals on both sides (FaultLine.ts). */
   cairn_fault: { on: ["fault"], module: "FaultLine.ts" },
   /** Rings and dust round the Boulder: a scrape as it rolls, grit on a bounce, a thud as it curls up (Boulder.ts). */
   cairn_boulder: { on: ["roll"], module: "Boulder.ts" },

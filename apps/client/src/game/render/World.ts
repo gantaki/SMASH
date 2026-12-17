@@ -28,6 +28,7 @@ import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
 import { isZoned } from "./zone.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
+import { jadeTeeth, wallInlay } from "./vfx/jade.ts";
 import { stoneBox, stoneMaterial } from "./vfx/earth.ts";
 import { asset } from "../../asset.ts";
 
@@ -408,19 +409,19 @@ export class World {
       const source = abilityById(o.source);
       const mat = stoneMaterial(WALL_FRESH, source?.color ?? 0x8fc46b, WALL_GLOW.rest + WALL_GLOW.flare);
       if (source?.kind === "ring" && source.spiked) {
-        const cone = new THREE.ConeGeometry(0.16, 0.55, 6);
-        const metal = toon(0xd6d9de);
-        for (const side of [-1, 1]) for (const x of [-0.65, 0, 0.65]) {
-          const tooth = part(cone, metal, 0);
-          tooth.position.set(x * o.halfWidth, WALL_HEIGHT * 0.65, side * (o.halfDepth + 0.19));
-          tooth.rotation.x = side * Math.PI / 2;
-        }
+        const jade = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+        part(jadeTeeth(o.halfWidth, o.halfDepth, WALL_HEIGHT), jade, 0).userData.noInk = true;
       }
-      const n = 3;
-      for (let i = 0; i < n; i++) {
-        const h = WALL_HEIGHT * (i === 1 ? 1 : 0.86);
-        const block = part(stoneBox((o.halfWidth * 2) / n + 0.02, h, o.halfDepth * 2 + (i === 1 ? 0.1 : 0)), mat, 0);
-        block.position.x = (i - (n - 1) / 2) * ((o.halfWidth * 2) / n);
+      const heights = [WALL_HEIGHT * 0.86, WALL_HEIGHT, WALL_HEIGHT * 0.86];
+      const width = (o.halfWidth * 2) / heights.length;
+      heights.forEach((h, i) => {
+        const block = part(stoneBox(width + 0.02, h, o.halfDepth * 2 + (i === 1 ? 0.1 : 0)), mat, 0);
+        block.position.x = (i - 1) * width;
+      });
+      if (source?.id === "cairn.raiseWall") {
+        const inlay = part(wallInlay(width, heights), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0);
+        inlay.userData.noInk = true;
+        inlay.castShadow = false;
       }
       g.rotation.y = -o.rot;
       view.mat = mat;
