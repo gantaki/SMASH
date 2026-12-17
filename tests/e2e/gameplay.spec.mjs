@@ -1251,3 +1251,57 @@ test("Krom shows Fault Line on RMB and tracks both wall charges on E", async ({ 
   });
   expect(result).toEqual({ charges: [2, 1, 0], line: true, wall: true });
 });
+
+test("Lune clears her thighs and keeps each support foot planted when strafing", async ({ page }) => {
+  const samples = await page.evaluate(async () => {
+    const ch = await import("/src/game/render/characters.ts");
+    const { Animator } = await import("/src/game/render/animator.ts");
+    await ch.loadCharacter("lune");
+    const results = [];
+    // Contact intervals in lune_clips.py, sampled between the baked keys too.
+    for (const [speed, cycle, contact] of [[6.6, 16, 5], [2.2, 24, 14]]) {
+      for (const heading of [0, Math.PI / 2, Math.PI]) {
+        const { model, clips } = ch.characterModel("lune");
+        model.scale.setScalar(1.22);
+        const anim = new Animator(model, clips, ch.modelAnim("lune").gait);
+        const dt = 1 / 120;
+        const legs = ["Left", "Right"].map(side => ({
+          toe: model.getObjectByName(side + "ToeBase"),
+          thigh: model.getObjectByName(side + "UpLeg"),
+          hand: model.getObjectByName(side + "Hand"),
+        }));
+        const point = () => model.position.clone();
+        let slide = 0, gap = Infinity, plants = 0;
+        for (let tick = 0; tick < 360; tick++) {
+          model.position.x += Math.sin(heading) * speed * dt;
+          model.position.z += Math.cos(heading) * speed * dt;
+          anim.locomote(speed, "idle", heading);
+          anim.update(dt);
+          if (tick < 120) continue;
+          const frame = anim.base.lower.time * 24;
+          legs.forEach((leg, i) => {
+            const phase = ((heading === Math.PI ? cycle - frame : frame) + i * cycle / 2) % cycle;
+            gap = Math.min(gap, leg.hand.getWorldPosition(point()).distanceTo(leg.thigh.getWorldPosition(point())));
+            if (phase > contact) {
+              leg.start = null;
+              return;
+            }
+            const toe = leg.toe.getWorldPosition(point());
+            if (!leg.start) {
+              leg.start = toe;
+              plants++;
+            }
+            slide = Math.max(slide, Math.hypot(toe.x - leg.start.x, toe.z - leg.start.z));
+          });
+        }
+        results.push({ speed, heading, slide, gap, plants });
+      }
+    }
+    return results;
+  });
+  for (const sample of samples) {
+    expect(sample.plants).toBeGreaterThan(3);
+    expect(sample.slide, JSON.stringify(sample)).toBeLessThan(0.01);
+    expect(sample.gap, JSON.stringify(sample)).toBeGreaterThan(0.17);
+  }
+});

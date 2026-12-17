@@ -41,13 +41,15 @@ def stride(run):
     # then the knee leads and the toe levels out ahead of touchdown.
     cycle, contact, travel = (16, 5, .94) if run else (24, 14, .78)
     keys = []
+    # The client rotates leg bones for strafing but leaves hip translation
+    # in facing space. Shift the weight by rolling the pelvis, without lateral travel.
     for frame in range(cycle + 1):
         f = frame % cycle
         angle = 2 * pi * (f - contact / 2) / cycle
         sway, yaw = cos(angle), sin(angle)
         p = {"drop": .154 if run else .083, "feet": {},
-             "shift": {"S": (.024 if run else .043) * sway, "U": (-.03 if run else .023) * cos(2 * angle)},
-             "hips": [("U", yaw * 10), ("roll", sway * 2)],
+             "shift": {"U": (-.03 if run else .023) * cos(2 * angle)},
+             "hips": [("U", yaw * 10), ("roll", sway * 2.5)],
              "lean": [("U", -yaw * 19), ("S", 14 if run else 4), ("roll", -sway * 4)],
              "head": [("U", yaw * 8), ("S", -11 if run else -3), ("roll", sway)]}
         for side, offset in (("L", 0), ("R", cycle // 2)):
@@ -62,9 +64,15 @@ def stride(run):
                         "pitch": (53 if run else 21) * wave * (1.33 - t)}
             p["feet"][side] = foot
             swing = sin(angle - .14) * (1 if side == "L" else -1)
-            lift = (.89 if run else .46) * swing
-            p[side] = arm((lift - .21, .32, -.92), (.86 + lift * .28, -.16, lift - (.05 if run else .73)),
-                          (.91, -.14, lift - (.21 if run else .91)), (0, -1, -.2), 14 if run else 9)
+            # Keep the elbow bent and outside the trailing panels. The forearm
+            # only crosses inward when the hand is already in front of the chest.
+            if run:
+                p[side] = arm((.60*swing - .16, .59 - .12*swing, -.92),
+                              (1, .05 - .27*swing, .36 + .67*swing),
+                              (1, -.24*swing, .28 + .65*swing), (0, -1, -.2), 17, 6)
+            else:
+                p[side] = arm((.38*swing - .08, .62 - .09*swing, -1), (.84 + .21*swing, .18 - .11*swing, -.51 + .36*swing),
+                              (.66 + .25*swing, .02, -.7 + .4*swing), (0, -1, -.2), 9)
         keys.append((frame, p))
     return keys
 

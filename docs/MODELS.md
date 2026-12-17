@@ -425,7 +425,7 @@ blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>
 
 Lune skips retargeting. The Tripo pass separates four dress panels, the skirt edge and the locks. Keep
 the non-deforming tip joints for the client springs. All eleven actions start from the rest rig and are
-keyed in `tools/blender/lune_clips.py`. The measured walk and run are 1.65 and 5.55 m/s. Release markers
+keyed in `tools/blender/lune_clips.py`. The planted foot travels 0.78 m in 14 frames walking and 0.94 m in 5 frames running. Multiply by 24 fps and the 1.22 body scale to get 1.6313 and 5.5046 m/s. Release markers
 in `characters.ts` are the contact frame divided by the last frame of each action.
 
 ```bash

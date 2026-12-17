@@ -205,7 +205,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "x",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 1.65, run: 5.55 },
+      gait: { walk: 1.6313, run: 5.5046 },
       abilities: {
         // Release frame / last frame in tools/blender/lune_clips.py.
         "lune.moonshard": { clip: "volley", strike: 8 / 20 },
