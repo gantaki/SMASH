@@ -81,13 +81,9 @@ export const NARRATIVE_WORDS: readonly RegExp[] = [
 /** An ability's description fits four lines of the menu's ability panel with its name and cost in front (measured: 166 characters take at most four): plain text, at most this long. */
 export const DESCRIPTION_MAX_LENGTH = 170;
 
-/**
- * A champion's blurb is three lines in the menu, every champion's: no fewer (the panel would look half empty next to
- * another champion's) and no more (the third line is the last one shown). Measured in the menu's 420 px column:
- * English prose of 120 to 150 characters makes three lines (the shortest two-line blurbs were 77 to 80).
- */
-export const BLURB_MIN_LENGTH = 120;
-export const BLURB_MAX_LENGTH = 150;
+/** Two lines in the menu. Keep the fighting style here and the numbers on the ability cards. */
+export const BLURB_MIN_LENGTH = 40;
+export const BLURB_MAX_LENGTH = 95;
 
 const TOKEN = /\{([^{}]+)\}|\[([a-z]+)\]|\*([^*]+)\*/g;
 

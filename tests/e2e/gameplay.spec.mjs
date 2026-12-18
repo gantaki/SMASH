@@ -211,6 +211,7 @@ test("a reloaded player's score screen shows its server pick and the next match 
   await page.locator(".end-actions").getByRole("button", { name: /champion/i }).click();
   await expect(page.locator(".end-pick [aria-pressed=true]")).toContainText("Grakk");
   await page.locator(".end-pick").getByRole("button", { name: "Pyra", exact: true }).click();
+  await expect(page.locator(".rematch-face img")).toHaveAttribute("src", /tiles\/pyra/);
   await page.locator(".end-actions button.go").click();
   await page.waitForFunction(() => window.__smash?.opts.online?.matchId === 2);
   expect(await page.evaluate(() => window.__smash.opts.online.champions[0])).toBe("pyra");
@@ -887,6 +888,13 @@ test("selection keeps the roster still and opens the actual skill from a combo",
   const toggle = page.locator(".combo-toggle");
   const roster = page.locator(".champs");
   const before = await roster.boundingBox();
+  const positions = () => roster.locator("button").evaluateAll(buttons => buttons.map(b => [b.offsetLeft, b.offsetTop]));
+  const original = await positions();
+  await page.locator(".role-filters").getByText("Поддержка").click();
+  await expect(roster.getByText("Pyra")).toHaveAttribute("data-muted", "true");
+  await expect(roster.getByText("Solara")).toHaveAttribute("data-muted", "false");
+  expect(await positions()).toEqual(original);
+  await page.locator(".role-filters").getByText("Все").click();
   await toggle.click();
   await expect(page.locator(".combo-row")).toHaveCount(2);
   await expect(page.locator(".combo-move kbd")).toHaveText(["E", "ПКМ", "R", "ПКМ"]);
@@ -902,6 +910,17 @@ test("selection keeps the roster still and opens the actual skill from a combo",
   await page.locator(".champ-random").click();
   await expect(toggle).toHaveCount(0);
   await expect(page.locator(".hero-combos")).toHaveCount(0);
+  await expect(page.locator(".try-hero")).toHaveCount(0);
+  await roster.getByText("Grakk").click();
+  await page.locator(".try-hero").click();
+  await page.waitForFunction(() => window.__smash?.opts.mode === "training");
+  expect(await page.evaluate(() => window.__smash.opts.champion)).toBe("grakk");
+  await expect(page.locator("aside.training")).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press("Escape");
+  await page.locator(".pause-actions button").last().click();
+  await expect(page.locator(".hero-name")).toHaveText("Grakk");
+  await page.locator(".door").last().click();
+  await expect(page.locator('.practice [aria-selected="true"]')).toHaveText("Против ботов");
   expect(errors).toEqual([]);
 });
 
@@ -1068,7 +1087,7 @@ test("the team score leaves room for every base and EX description on Tab", asyn
   }
 });
 
-test("player details use the selected round and distinguish misses from unused buttons", async ({ page }) => {
+test("inline comparisons keep highlights across rounds and distinguish misses from unused buttons", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.route("https://fonts.googleapis.com/**", route => route.abort());
   await page.route("**/src/main.tsx*", route => route.fulfill({ contentType: "application/javascript", body: "" }));
@@ -1085,26 +1104,47 @@ test("player details use the selected round and distinguish misses from unused b
       defenses: 7, defensesTriggered: 5, ultimateDamage: 233, ultimates: 2, ultimateTargets: 3 });
     const rows = sim.summarizeMatch(state);
     const first = rows.map(row => ({ ...row, basicHits: 0, basicCasts: 2, heavyCasts: 0, heavyHits: 0, defenses: 0, defensesTriggered: 0 }));
-    const summary = { rows, rounds: [0, 0], roundRows: [first, rows], viewerSlot: 0, viewerTeam: 0 };
+    rows[0].damage = 120;
+    rows[1].damage = 60;
+    const summary = { rows, rounds: [0, 0], roundRows: [first, rows], viewerSlot: 0, viewerTeam: 0,
+      playerNames: ["Ada", "Max", null, null, null, null] };
     const online = { status: "offline", rematchState: { mine: false, theirs: false } };
     dom.createRoot(document.querySelector("#root")).render(React.createElement(EndScreen, {
       won: true, score: [2, 0], summary, label: "3v3", champion: "hush", online, onlineRole: null, onlineCoop: false,
     }));
   });
-  const player = page.locator("button.score-who").first();
-  const dialog = page.getByRole("dialog");
-  await player.press("Enter");
-  await expect(dialog).toBeVisible();
-  await expect(dialog.locator(".player-rate b")).toHaveText(["56%", "78%", "71%"]);
-  expect(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight)).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
+  const players = page.locator("button.score-who");
+  await expect(page.locator(".score-table .me")).toContainText("Ada");
+  await expect(page.locator(".score-table .enemy")).toContainText("Max");
+  await expect(page.locator('.score-table td:nth-child(3)[data-leader="true"]')).toHaveCount(1);
+  await expect(page.locator('.score-table td:nth-child(3)').filter({ hasText: /^60$/ })).toHaveCSS("--share", "50%");
+  await players.first().press("Enter");
+  await players.last().click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const tab = name => page.getByRole("button", { name, exact: true });
+  await tab("Точность").click();
+  const rates = page.locator(".score-table .me .score-rate");
+  await expect(page.locator(".score-table tbody tr")).toHaveCount(6);
+  await expect(rates.locator("b")).toHaveText(["56%", "78%", "71%"]);
+  await expect(rates.locator("small")).toHaveText(["19/34", "7/9", "5/7"]);
   await page.locator(".end-rounds button").nth(1).click();
-  await player.click();
-  await expect(dialog.locator("header small")).toContainText("1");
-  await expect(dialog.locator(".player-rate b")).toHaveText(["0%", "—", "—"]);
-  await dialog.getByRole("button").click();
-  await expect(dialog).toHaveCount(0);
+  await expect(rates.locator("small")).toHaveText("0/2");
+  await expect(rates.locator("b")).toHaveText("0%");
+  await expect(page.locator(".score-table .me td:nth-last-child(-n+2)")).toHaveText(["—", "—"]);
+  await expect(page.locator('.score-who[aria-pressed="true"]')).toHaveCount(2);
+  await tab("Сменить героя").click();
+  await expect(page.locator(".score-table")).toBeHidden();
+  await tab("К счёту").click();
+  await expect(tab("Точность")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('.score-who[aria-pressed="true"]')).toHaveCount(2);
+  await expect(rates.locator("small")).toHaveText("0/2");
+  await tab("Ульта").click();
+  await expect(page.locator(".score-table .me td:not(:first-child)")).toHaveText(["2", "3", "233", "0"]);
+  await tab("Действия").click();
+  await expect(page.locator(".score-table .me td:not(:first-child)")).toHaveText(["0", "0", "0"]);
+  await expect(page.locator(".end-actions button.go")).toHaveText("Реванш");
+  await expect(page.locator(".end-actions .end-exit")).toHaveCount(0);
+  await expect(page.locator(".end-exit")).toBeVisible();
 });
 
 test("Run to Ground shows the simulated pursuit and stops biting when the quarry escapes", async ({ page }) => {

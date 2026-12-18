@@ -26,7 +26,7 @@ export const solara: Champion = {
   name: "Solara",
   role: "Sun paladin · melee support",
   blurb:
-    "Spends her health to heal and protect allies. In the light of her disc, the disc pays for her. Heals on landing a leap on enemies. 190 health.",
+    "Spends health to heal and protect allies. Her disc pays the cost while she’s in its light.",
   playable: true,
   stats: { hp: 190, radius: 0.7 },
   color: sun,
@@ -40,7 +40,7 @@ export const solara: Champion = {
       id: "solara.spark",
       name: "Sun Sweep",
       icon: "solarSpark",
-      description: "Sweeps a {100°} arc ahead ({2.8 m}) for {12 damage}.",
+      description: "Sweeps a {100°} arc ({2.8 m}) for {12 damage}.",
       cooldown: 0.35,
       castTime: 0.3,
       castMoveMultiplier: 0.8,
@@ -128,7 +128,7 @@ export const solara: Champion = {
       name: "Solar Flare",
       icon: "solarFlare",
       description:
-        "Cast for {0.25 s}. After another {0.5 s}, a flash up to {9 m} away. Within {2.5 m}, {10 damage} and [blind] for {1.5 s}, limiting sight to {2.5 m}.",
+        "Cast for {0.25 s}. After {0.5 s}, a flash up to {9 m} away deals {10 damage} within {2.5 m} and [blind] for {1.5 s} (sight {2.5 m}).",
       maxRange: 9,
       radius: 2.5,
       castTime: 0.25,
@@ -148,7 +148,7 @@ export const solara: Champion = {
       cooldown: 13,
       energyCost: 25,
       description:
-        "Sends the disc up to {8 m} for {7 s}. Within {4 m} it spends its {35 health} on her costs and redirected damage. She pays the rest.",
+        "Sends her disc up to {8 m} for {7 s}. Within {4 m}, its {35 health} pays her costs and redirected damage first.",
       color: sun,
       sfx: { fire: "sun_disc", recall: "sun_return" },
     },

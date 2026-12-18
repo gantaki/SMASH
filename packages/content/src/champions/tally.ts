@@ -48,7 +48,7 @@ export const tally: Champion = {
   id: "tally",
   name: "Tala",
   role: "Clockwork sheriff · ranged",
-  blurb: "Six bullets, then a beat to reload. Blasts a foe into the wall and is thrown back a rifle shot away; her guns herd a wind-up mine.",
+  blurb: "Fires six shots before reloading. Blasts foes into walls and shoots her mine to move it.",
   playable: true,
   stats: { hp: 180, radius: 0.7 },
   color: PATINA,
@@ -61,7 +61,7 @@ export const tally: Champion = {
         kind: "projectile",
         id: "tally.sixShooter",
         name: "Six-Shooter",
-        description: "A drum of {6} bullets ({8.5 m}), each harder than the last: {3 damage} up to {8 damage}. Empty: [reload] {1.2 s}. Not firing for {1.2 s} refills it too, back to {3 damage}.",
+        description: "Each of {6} shots ({8.5 m}) hits harder, from {3 damage} to {8 damage}. Empty drum starts [reload] for {1.2 s}. A {1.2 s} pause also reloads and resets to {3 damage}.",
         icon: "bullet",
         // A shot every 0.14 s: the drum is out in under a second.
         cooldown: 0.1,
@@ -97,7 +97,7 @@ export const tally: Champion = {
       kind: "projectile",
       id: "tally.longshot",
       name: "Longshot",
-      description: "After a {0.9 s} wind-up, one rifle shot ({17 m}): {28 damage}. Passes through up to {2} enemies, crates or wood, {7 damage} less each time. Sets off her *Ticker* in its path.",
+      description: "A {0.9 s} wind-up, then a shot ({17 m}, {28 damage}). Pierces up to {2} enemies, crates or wood, losing {7 damage} per hit. Detonates her *Ticker*.",
       icon: "longshot",
       // The heavy hit with nothing else on it (ADR 0062): 28 and a pierce on 6 s (was 7). Its 17 m is past the budget's
       // 12–14 on purpose: a rifle, paid for with the longest wind-up, standing still.
@@ -125,7 +125,7 @@ export const tally: Champion = {
       // Immaterial frames (ADR 0047): thrown back out of reach in the middle of the jump (the blast ahead is before it).
       immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Kickback",
-      description: "After a {0.2 s} wind-up, both barrels ahead ({3.5 m}): {8 damage}, *Knockback* {3 m}. She jumps {7 m} back over walls, *Immaterial* in flight, and reloads; a *Ticker* hit flies ahead.",
+      description: "A {0.2 s} wind-up, then a blast ({3.5 m}, {8 damage}, *Knockback* {3 m}). Jumps {7 m} back over walls, *Immaterial* in flight, and reloads. Pushes *Ticker* forward on hit.",
       icon: "kickback",
       cooldown: 8,
       // A beat to read: the cone and her way back are drawn on the ground, and it can be interrupted.
@@ -198,7 +198,7 @@ export const tally: Champion = {
       kind: "projectile",
       id: "tally.drumfire",
       name: "Drumfire",
-      description: "After a {0.4 s} wind-up, {4} slugs ({14 m}) {0.35 s} apart, each aimed anew: {14 damage} and a fading {50%} [slow]. The last: {20 damage} and *Knockback* {4 m}.",
+      description: "A {0.4 s} wind-up. Re-aim each of {4} shots ({14 m}, {0.35 s} apart) for {14 damage} and fading {50%} [slow]. Last shot: {20 damage} and *Knockback* {4 m}.",
       icon: "drumfire",
       cooldown: 0,
       energyCost: 100,

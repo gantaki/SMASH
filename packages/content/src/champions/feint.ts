@@ -20,7 +20,7 @@ export const feint: Champion = {
   id: "feint",
   name: "Jana",
   role: "Magpie harlequin · skirmisher",
-  blurb: "There are two of her, and you learn which is real when one hits you. Her Double throws what she throws, and she trades places with it at will.",
+  blurb: "Trades places with her Double, which copies her throws.",
   playable: true,
   stats: { hp: 190, radius: 0.7 },
   color: WHITE,
@@ -32,7 +32,7 @@ export const feint: Champion = {
       kind: "projectile",
       id: "feint.quickFeather",
       name: "Quick Feather",
-      description: "A fast feather ({9 m}): {12 damage}. Her *Double* throws the same one from where it stands, for {50%} of the damage.",
+      description: "Throws a feather ({9 m}, {12 damage}). Her *Double* repeats the throw for {50%} damage.",
       icon: "quickFeather",
       // A shot every 0.55 s: about 22 damage a second alone, 33 with the Double's copy landing too.
       cooldown: 0.2,

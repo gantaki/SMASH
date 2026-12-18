@@ -20,13 +20,13 @@ const core: CompanionDef = {
 
 export const ferro: Champion = {
   id: "ferro", name: "Ferro", role: "Magnetic automaton · ranged",
-  blurb: "Sends discs through enemies that fly back to him or his Core. An enemy he magnetises pulls them in instead. The heavy disc shoves on its return.",
+  blurb: "Throws discs that return to him or his Core. Magnetised foes draw them in instead.",
   playable: true, stats: { hp: 190, radius: 0.7 }, color: FIELD, particles: [FIELD, COPPER],
   companion: core, bot: { style: "ranged", keepRange: { min: 5, max: 9 } },
   abilities: {
     primary: {
       kind: "projectile", id: "ferro.disc", name: "Disc", icon: "ferroDisc",
-      description: "A disc flies {10.5 m} through enemies for {8 damage}. After {0.25 s} it returns to him, his *Core* or a [magnet] enemy for {6 damage}.",
+      description: "Pierces enemies ({10.5 m}, {8 damage}). After {0.25 s}, returns to him, his *Core* or a foe with [magnet] for {6 damage}.",
       cooldown: 0.4, castTime: 0.3, castMoveMultiplier: 0.1,
       speed: 32, range: 10.5, radius: 0.36, onHit: { damage: 8 },
       magneticReturn: { pause: 0.25, warning: 0, onHit: { damage: 6 } },
@@ -69,7 +69,7 @@ export const ferro: Champion = {
     },
     e: {
       kind: "firewall", id: "ferro.flux", name: "Flux", icon: "ferroFlux",
-      description: "A field {6 m} across, up to {8 m} away, lasts {3 s}. On first contact each enemy gets a {50%} [slow] for {1 s} and [magnet] for {2.5 s}.",
+      description: "Creates a {6 m} field up to {8 m} away for {3 s}. First contact per enemy applies {50%} [slow] for {1 s} and [magnet] for {2.5 s}.",
       cooldown: 9, castTime: 0.5, castMoveMultiplier: 0.2, maxRange: 8,
       halfLength: 3, halfWidth: 0.4, duration: 3, tickInterval: 0.5, once: true,
       onTick: { damage: 0, status: [{ id: "slow", amount: 0.5, duration: 1 }, magnet] },

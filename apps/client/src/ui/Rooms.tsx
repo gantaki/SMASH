@@ -41,10 +41,11 @@ export function Rooms({ lobby, error, waiting, onClose }: RoomsProps) {
         <div className="row">
           <BackButton onClick={onClose} />
           <h2>{t("Rooms")}</h2>
-          <span className="chip">
-            <i className={lobby.up ? "dot on" : "dot"} />
-            {lobby.up ? t("{{count}} open", { count: lobby.rooms.length }) : t("Server offline")}
-          </span>
+          {(!none || !lobby.up) && (
+            <span className="chip">
+              {lobby.up ? t("{{count}} open", { count: lobby.rooms.length }) : t("Server offline")}
+            </span>
+          )}
         </div>
         <div className="row">
           <form
@@ -55,13 +56,15 @@ export function Rooms({ lobby, error, waiting, onClose }: RoomsProps) {
             }}
           >
             <input className="field-input code" value={code} maxLength={4} placeholder={t("Code")} aria-label={t("Room code")} onChange={(e) => setCode(e.target.value.toUpperCase())} />
-            <button className="ghost" disabled={waiting || code.trim().length === 0}>
-              {t("Join by code")}
+            <button className="ghost" aria-label={t("Join by code")} disabled={waiting || code.trim().length === 0}>
+              {t("Join")}
             </button>
           </form>
-          <button className="go" disabled={waiting} onClick={() => setCreating(true)}>
-            {t("Create room")}
-          </button>
+          {!none && (
+            <button className="go" disabled={waiting} onClick={() => setCreating(true)}>
+              {t("Create room")}
+            </button>
+          )}
         </div>
       </div>
 
@@ -99,8 +102,7 @@ export function Rooms({ lobby, error, waiting, onClose }: RoomsProps) {
         {none ? (
           <div className="rooms-empty">
             <img src={MODE_ART.rooms} alt="" draggable={false} />
-            <b>{t("No open rooms yet")}</b>
-            <p>{t("Make the first one, or join a friend's room by its code.")}</p>
+            <b>{t("No open rooms")}</b>
             <button className="go" disabled={waiting} onClick={() => setCreating(true)}>
               {t("Create room")}
             </button>

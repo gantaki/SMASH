@@ -15,7 +15,7 @@ export function NameField({ online }: { online: OnlineRoomHandle }) {
     else setDraft(name);
   };
   return (
-    <label className="name-field" title={t("Your name, as other players see it")}>
+    <label className="name-field" title={t("In-game name")}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="8" r="4" />
         <path d="M4 21c1-4.5 4.4-7 8-7s7 2.5 8 7" />

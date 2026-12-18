@@ -15,6 +15,8 @@ export interface OnlineMatchConfig {
   seed: number;
   /** Simulation slot order. Even slots play team 0 and odd slots play team 1. */
   champions: readonly ChampionId[];
+  /** Display names frozen at match start in slot order. Bots have no name. */
+  playerNames?: readonly (string | null)[];
   arena?: ArenaId;
   /** The P2P rooms' mode: in co-op the odd slots are bots. The server's rooms say `bots` instead. */
   mode?: OnlineMode;

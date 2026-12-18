@@ -93,7 +93,7 @@ export function poolLabel(pool: readonly ArenaId[]): string {
 /** The quick match's arenas, as a chip that opens their picker. */
 export function ArenaChip(p: { pool: readonly ArenaId[]; disabled?: boolean; onClick(): void }) {
   return (
-    <button className="minichip" disabled={p.disabled} onClick={p.onClick} title={t("Arenas you accept")}>
+    <button className="minichip" disabled={p.disabled} onClick={p.onClick} title={t("Choose arenas")}>
       <ArenaMosaic pool={p.pool} />
       <span>{poolLabel(p.pool)}</span>
       <Caret />
@@ -151,10 +151,10 @@ export function ArenaChooser(p: { many: boolean; selected: readonly ArenaId[]; o
   };
   return (
     <div className="screen arena-chooser" onPointerDown={(e) => e.target === e.currentTarget && p.onClose()}>
-      <div className="panel" role="dialog" aria-modal="true" aria-label={p.many ? t("Arenas you accept") : t("Arena")}>
+      <div className="panel" role="dialog" aria-modal="true" aria-label={p.many ? t("Choose arenas") : t("Arena")}>
         <div className="panel-head">
-          <h2>{p.many ? t("Arenas you accept") : t("Arena")}</h2>
-          {p.many && <p className="sub">{t("The match is played on one of them. None picked: any arena.")}</p>}
+          <h2>{p.many ? t("Choose arenas") : t("Arena")}</h2>
+          {p.many && <p className="sub">{t("No selection means any arena.")}</p>}
         </div>
         <div className="arena-grid">
           {ARENA_IDS.map((id) => {

@@ -169,13 +169,12 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 ### Screens
 
 - **Main menu**: logo, the champion tiles, the champion's role, name (title face), blurb, the kit row (no stats for
-  now). Three small diamonds beside the role show difficulty in the champion's colour. The Combos
-  button beside the name swaps the blurb and kit for the weakness and two inked plates. Each pairs
+  now). Three small diamonds beside the role show difficulty in the champion's colour. Role filters above the roster dim other portraits in place.
+  **Try** opens the training range. The Combos button beside the name swaps the blurb and kit for the weakness and two inked plates. Each pairs
   two existing ability icons with a gold arrow and their keys. Both views share the same space so
   the tiles stay still. Random has neither the switch nor the rating. Keep the cutout portrait on
   the right over the arena; the player's name as the first plate of the top bar. At the
-  bottom the play area (540 px): a status line in small Russo One capitals (a green dot, players online; searching
-  and rooms on the right), then one plate holding the format as a segmented switch (gold pill for the picked one),
+  bottom the play area (540 px): a status line in small Russo One capitals (a green dot, players online, queue for the selected format on the right), then one plate holding the format as a segmented switch (gold pill for the picked one),
   the arena chip (a strip of the accepted arenas' stills and their count) and the **Quick match** button, fire,
   full width, 72 px, its label in the title face, no subtitle. While it searches the plate turns to the clock: a
   spinning ring, "Searching · 2v2" in fire, the time in Russo One, Cancel. Under the plate two doors, **Rooms** and
@@ -235,14 +234,15 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
   three numbers under small uppercase labels (damage, protection, control). Over the countdown's digits the round's number in Russo One
   capitals and, at a match point, the title face in the colour of the side it belongs to (fire for the final round).
 - **End of the match** (`ui/EndScreen.tsx`): the arena all but dark behind it; the viewer's cutout portrait standing
-  at the left edge, the logo above it; on the right the result (title face, gold for a victory, enemy red for a defeat),
+  at the left edge, a small back-to-menu button above it; on the right the result (title face, gold for a victory, enemy red for a defeat),
   the series score lettered like the title, no plate (each side's digit in its colour, inked strokes), one chip a round
   after a gold **Match** chip (won cyan, lost red, a replayed draw umber; the picked one lifted and ringed in gold, the
-  table shows that round or the whole match). Three tabs above the table select Overview, Combat or Resources.
+  table shows that round or the whole match). Six tabs select Overview, Combat, Resources, Accuracy, Actions or Ultimate. Pressing a row highlights it across tabs and rounds.
   The selected tab has a thin gold edge. The table is one inked panel with a darker header band
   across its top, each team a block under a heavier rule with its colour down the left edge, the viewer's row a shade
-  lighter. Under it **Menu**, **Change champion** (opens the champion picker in the table's place)
-  and **Rematch**. Below 860 px the portrait and logo go and the column centres; the table scrolls sideways rather than
+  lighter. Under it **Change champion** (opens the champion picker in the table's place)
+  and a wide fire **Rematch** showing the next pick (a question mark for Random), then online readiness.
+  Bars behind the numbers show relative values, or absolute percentages for accuracy. Gold numbers mark column leaders. Below 860 px the portrait goes and the column centres; the table scrolls sideways rather than
   cut a column.
 - **Not used**: banners, ribbons and laurels behind titles, parchment or stone textures, slanted panels. They were in
   the other directions; a title is its lettering and the ink below it.

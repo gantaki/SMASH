@@ -1913,12 +1913,27 @@ body:has(.training) .hud.spar.kit-open .team.foe {
   padding: 24px clamp(16px, 4vw, 64px);
   background: rgba(16, 10, 7, 0.88);
 }
-.end-logo {
-  position: fixed;
-  top: 22px;
-  left: 28px;
-  height: 52px;
+.end-exit {
+  position: absolute;
+  top: 16px;
+  left: clamp(12px, 3vw, 48px);
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--soft);
+  cursor: pointer;
+  font: 500 15px Rubik, sans-serif;
+}
+.end-exit span { font-size: 22px; }
+.end-exit:hover { color: var(--gold); }
+@media (max-width: 660px) {
+  .screen.end-screen { padding-top: 72px; }
 }
 /* The viewer's champion, standing at the left edge (the cutout's empty margin is part of the picture). */
 .end-portrait {
@@ -2029,7 +2044,7 @@ body:has(.training) .hud.spar.kit-open .team.foe {
   margin-top: 18px;
 }
 .end-actions .go {
-  flex: 1 1 220px;
+  flex: 1 1 260px;
   min-height: 56px;
   font: 400 28px/1 var(--title);
 }
@@ -2040,6 +2055,7 @@ body:has(.training) .hud.spar.kit-open .team.foe {
 /* The match score: one inked panel, the header a darker band across its top, each team a block under a heavier rule
    with its colour down the left edge. A narrow screen scrolls it sideways instead of cutting its last column. */
 .score-views {
+  flex-wrap: wrap;
   display: flex;
   justify-content: center;
   gap: 4px;
@@ -2138,75 +2154,24 @@ button.score-who {
   border-radius: 6px;
   cursor: pointer;
 }
-button.score-who::after {
-  content: "›";
-  font-size: 18px;
-  color: var(--gold);
-}
-.score-table tr:has(button.score-who):hover td {
+.score-table tbody tr:hover td {
   cursor: pointer;
   background-color: #55341c;
 }
-.player-details {
-  width: min(540px, 96vw);
-  max-height: 94dvh;
-  padding: 0;
+.score-table tr[data-marked="true"] td {
+  background-color: #51311e;
   color: var(--ink);
-  background: var(--plate);
-  border: 3px solid var(--outline);
-  border-radius: 16px;
-  box-shadow: 0 6px 0 var(--outline);
-  font-size: 14px;
-  text-align: left;
-  font-variant-numeric: tabular-nums;
 }
-.player-details::backdrop { background: rgba(11, 7, 5, .78); }
-.player-details article { padding: 20px; }
-.player-details header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
+.score-who[aria-pressed="true"] .score-face { outline: 2px solid var(--gold); }
+.score-who small { color: var(--mut); font-weight: 400; }
+.score-rate {
+  display: inline-flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 94px;
 }
-.player-details header img {
-  width: 56px;
-  height: 56px;
-  border-radius: 10px;
-  box-shadow: 0 0 0 2px var(--c);
-}
-.player-details header button {
-  margin-left: auto;
-  width: 34px;
-  height: 34px;
-  line-height: 1;
-  border: 2px solid var(--outline);
-  background: #482e1d;
-  color: var(--ink);
-  font-size: 22px;
-  border-radius: 9px;
-  cursor: pointer;
-}
-.player-details header button:hover { color: var(--gold); }
-.player-details h2, .player-details h3 { margin: 0; font: 400 24px/1.25 "Russo One", sans-serif; }
-.player-details h3 { font-size: 16px; color: var(--gold); margin-bottom: 10px; }
-.player-details dl, .player-details dd { margin: 0; }
-.player-details dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.player-details .player-rate { flex-wrap: wrap; margin-top: 12px; }
-.player-details small, .player-details p { font-size: 12px; line-height: 1.4; color: var(--mut); }
-.player-details p { margin: 12px 0 0; }
-.player-rate b { display: inline-block; min-width: 58px; text-align: right; font-size: 16px; }
-.rate-track { width: 100%; background: var(--bg); border-radius: 4px; overflow: hidden; }
-.rate-track i { display: block; height: 5px; background: var(--gold); }
-.player-rate:last-child .rate-track i { background: var(--ally); }
-.player-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
-.player-columns section { padding: 12px; background: #1d120b; border-radius: 10px; }
-.player-columns dl > div { line-height: 1.85; }
-.player-columns dt { color: var(--soft); font-size: 13px; }
-.player-columns dd { font-weight: 600; }
-@media (max-width: 500px) {
-  .player-columns { grid-template-columns: 1fr; }
-}
+.score-rate small { color: var(--soft); font-weight: 400; }
 .score-who i {
   font-style: normal;
   font-weight: 400;
@@ -2248,9 +2213,48 @@ button.score-who::after {
 .score-total {
   font-weight: 700;
 }
-.score-table td.score-total.top {
-  color: var(--gold);
+.score-table tbody td:not(:first-child) {
+  background-image: linear-gradient(to left, rgba(255, 225, 182, .10) var(--share), transparent var(--share));
+  background-size: calc(100% - 10px) 70%;
+  background-position: center;
+  background-repeat: no-repeat;
 }
+.score-table tbody td[data-leader="true"] {
+  color: var(--gold);
+  font-weight: 700;
+  background-image: linear-gradient(to left, rgba(255, 185, 50, .21) var(--share), transparent var(--share));
+}
+.score-identity {
+  display: grid;
+  text-align: left;
+  line-height: 1.2;
+}
+.score-identity > * {
+  max-width: 144px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.score-identity span + span { color: var(--soft); font-size: 12px; }
+.end-actions .go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 5px 14px;
+}
+.rematch-face {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 2px solid var(--outline);
+  background: var(--plate);
+}
+.rematch-face img { width: 100%; }
+.rematch-face .qmark { font-size: 26px; color: var(--gold); }
 @media (max-height: 820px) {
   .end-screen {
     padding-block: 14px;
@@ -2295,8 +2299,7 @@ button.score-who::after {
   .end-screen {
     align-items: center;
   }
-  .end-portrait,
-  .end-logo {
+  .end-portrait {
     display: none;
   }
 }
@@ -2329,8 +2332,9 @@ button.score-who::after {
     font-size: 44px;
   }
 }
-.end-players {
-  margin: 0 0 16px;
+.players.end-players {
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  margin: 14px 0 0;
   text-align: left;
 }
 .end-pick {
@@ -2614,7 +2618,42 @@ a,
     transform: translateY(10px);
   }
 }
-/* Nineteen champions plus Random fit in four rows, or three on a short screen. */
+/* Role filters dim portraits without moving targets or changing the pick. */
+.role-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 2px solid var(--outline);
+}
+.role-filters button {
+  flex: 1 0 auto;
+  border: 0;
+  border-radius: 9px;
+  padding: 6px 7px;
+  font: 600 13px Rubik, sans-serif;
+  background: transparent;
+  color: var(--soft);
+  cursor: pointer;
+}
+.role-filters button:hover { background: var(--plate); }
+.role-filters button[aria-pressed="true"] {
+  color: var(--outline);
+  background: linear-gradient(#ffdf87 48%, var(--gold) 48%);
+}
+.hero .champ[data-muted="true"]:not(:hover, :focus-visible) .champ-face img {
+  filter: grayscale(1) brightness(.36);
+}
+.hero .champ[data-muted="true"]:not(:hover, :focus-visible, [aria-pressed="true"]) { color: #a89680; }
+.hero .champs { --face: 56px; }
+@media (min-width: 1780px) and (min-height: 940px) {
+  .hero { width: 536px; }
+  .hero .champs { --face: 68px; }
+  .hero .hero-info { max-width: 452px; }
+}
+
 .champs {
   --face: 80px;
   display: flex;
@@ -2743,10 +2782,13 @@ a,
   overflow-wrap: anywhere;
 }
 .hero-head .eyebrow {
+  grid-area: 1 / 1;
+  padding-right: 54px;
   font-size: 12px;
   letter-spacing: 0.04em;
 }
 .hero-difficulty {
+  grid-area: 1 / 1;
   padding-right: 3px;
   display: flex;
   align-items: center;
@@ -2768,11 +2810,14 @@ a,
   border-color: var(--c);
   background: var(--c);
 }
-.combo-toggle {
-  grid-area: 2 / 2;
-  justify-self: end;
-  min-height: 36px;
-  padding: 0 12px;
+.hero-actions {
+  grid-area: 1 / 2 / 3 / 3;
+  display: grid;
+  gap: 7px;
+}
+.combo-toggle, .try-hero {
+  min-height: 33px;
+  padding: 0 5px;
   border: 2.5px solid var(--outline);
   border-radius: 12px;
   background: var(--plate);
@@ -2782,6 +2827,13 @@ a,
   text-transform: uppercase;
   cursor: pointer;
 }
+.try-hero {
+  color: var(--gold);
+  font-size: 12px;
+  background: linear-gradient(#553421 48%, #472916 48%);
+}
+.try-hero:hover { filter: brightness(1.2); }
+.try-hero:active { transform: translateY(2px); }
 .combo-toggle span {
   color: var(--gold);
   padding-left: 5px;
@@ -2885,11 +2937,11 @@ a,
     font-size: 14px;
   }
 }
-/* Reserve three lines on desktop. Let narrow layouts grow so the final words remain visible. */
+/* Reserve two lines in both languages and let narrow layouts grow. */
 .hero-blurb {
   margin: 0;
   max-width: 452px;
-  min-height: calc(3 * 1.45em);
+  min-height: calc(2 * 1.45em);
   font-size: 16px;
   line-height: 1.45;
   color: var(--soft);
@@ -4063,7 +4115,7 @@ input.tp-value {
   }
 }
 @media (max-height: 800px) {
-  .champs {
+  .hero .champs, .champs {
     --face: 52px;
     row-gap: 6px;
   }
@@ -4085,6 +4137,12 @@ input.tp-value {
   }
 }
 /* A short window: the kit's rows close up, so the line under the description costs the menu no height. */
+@media (max-height: 750px) {
+  .menu { padding-block: 8px; gap: 6px; }
+  .hero .champ { gap: 5px; }
+  .hero .champs { --face: 50px; }
+  .hero .hero-info, .hero { gap: 6px; }
+}
 @media (max-height: 660px) {
   .kit {
     gap: 6px;
@@ -4653,10 +4711,12 @@ input.tp-value {
   background: #7dffa0;
 }
 .status-line {
+  background: var(--panel);
+  border-radius: 10px;
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 8px;
+  padding: 6px 10px;
   font: 400 11px/1 "Russo One", sans-serif;
   letter-spacing: 0.08em;
   text-transform: uppercase;

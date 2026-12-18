@@ -92,7 +92,7 @@ const classicPad = (s: number): JumpPadDef => ({
  */
 const classic: ArenaLayout = {
   name: "Stone Arena",
-  description: "Sandstone, walls that cut sight, and on each flank a column between hedges that hide but let shots through. A jump pad flies over them; the orb appears in the open middle.",
+  description: "Hedges hide fighters but let shots through. Jump pads clear the hedges. The orb spawns in the open centre.",
   shape: { kind: "circle", radius: CLASSIC_RADIUS },
   spawns: [
     { x: 0, z: CLASSIC_SPAWN },
@@ -213,7 +213,7 @@ const pillar = (deg: number, flip: boolean): ObstacleDef => {
  */
 const forge: ArenaLayout = {
   name: "The Forge",
-  description: "A six-sided foundry. Troughs of fire run out from the orb like spokes and erupt in turn; an anvil wall stands along each one, spikes wait on the flanks and before each spawn.",
+  description: "Fire erupts along each channel in turn. Watch for spikes on the flanks and near both spawns.",
   shape: { kind: "polygon", sides: 6, apothem: FORGE_APOTHEM },
   spawns: [
     { x: 0, z: FORGE_SPAWN },
@@ -289,7 +289,7 @@ const FROST_SHARD = 8.5;
  */
 const frost: ArenaLayout = {
   name: "Frost Gates",
-  description: "Ice underfoot, a spiked wall all round, and a gate in each corner: what goes into one comes out of the opposite one, still sliding.",
+  description: "Slide on ice between spiked walls. Each corner gate sends you to the opposite corner at speed.",
   shape: { kind: "polygon", sides: 8, apothem: FROST_APOTHEM },
   spikedWall: true,
   spawns: [
@@ -443,7 +443,7 @@ const crates = (x: number, z: number): ObstacleDef[] => [
  */
 const quay: ArenaLayout = {
   name: "Mill Quay",
-  description: "A street between two canals that run opposite ways. The water is knee-deep and carries whoever is in it. Past each canal lies a narrow bank: shards, and a jump pad that throws onto the orb.",
+  description: "The canals flow in opposite directions. Collect shards on the banks and jump to the orb from a pad.",
   shape: { kind: "rect", halfWidth: QUAY_HALF.length, halfDepth: QUAY_HALF.width },
   spawns: [
     { x: -QUAY_SPAWN, z: 0 },
@@ -512,7 +512,7 @@ const PRESS_PILLAR = { x: 6.5, z: 4, radius: 0.7 } as const;
  */
 const press: ArenaLayout = {
   name: "The Press",
-  description: "A long hall between two spiked walls. When sudden death comes they close in, step by step, and crush whatever stands in their way.",
+  description: "In sudden death, spiked walls close in from both sides and crush fighters in their path.",
   shape: { kind: "rect", halfWidth: PRESS_HALF.width, halfDepth: PRESS_HALF.depth },
   spikedWall: true,
   spawns: [
@@ -563,7 +563,7 @@ const press: ArenaLayout = {
 const DRUM = { x: 10, radius: 1.35 };
 const thunder: ArenaLayout = {
   name: "Thunder Court",
-  description: "Strike one drum and the other pulses gold, then sends a wave back across the orb. Dodge to the side or ride the wave into a bounce.",
+  description: "Hit a drum to send a wave from the other drum across the orb. Dodge sideways or ride it for a bounce.",
   shape: { kind: "polygon", sides: 8, apothem: 18.5 },
   spawns: [{ x: 0, z: 12.5 }, { x: 0, z: -12.5 }],
   orbDais: 5.6,
