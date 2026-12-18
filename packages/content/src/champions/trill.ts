@@ -21,7 +21,7 @@ export const trill: Champion = {
   id: "trill",
   name: "Trill",
   role: "Cricket fiddler · tempo support",
-  blurb: "Hurries his side along: haste, tempo, a shield the cursor puts on a friend, a heal he must land. Puts time on the enemy's cooldowns. 175 health.",
+  blurb: "Speeds up allies, shields them and heals with a chord. Delays enemy cooldowns.",
   playable: true,
   stats: { hp: 175, radius: 0.7 },
   color: VIOLET,
@@ -33,7 +33,7 @@ export const trill: Champion = {
       kind: "projectile",
       id: "trill.note",
       name: "Note",
-      description: "A note ({11 m}): {11 damage}, and the enemy's running cooldowns are {0.25 s} longer. It stops on an ally and takes {0.25 s} off theirs. Through the *Fork*, it rings it.",
+      description: "A note ({11 m}, {11 damage}) adds {0.25 s} to active enemy cooldowns. Stops on allies and cuts theirs by {0.25 s}. Rings the *Fork* on contact.",
       icon: "note",
       // A shot every 0.7 s: 15.7 damage a second if every shot lands.
       cooldown: 0.3,
@@ -106,7 +106,7 @@ export const trill: Champion = {
       {
         id: "trill.flutter.ex",
         name: "Sforzando",
-        description: "After a {0.1 s} wind-up, as *Flutter*, but enemies within {3 m} of where he takes off take {8 damage} and *Knockback* {4 m}.",
+        description: "A {0.1 s} wind-up. As *Flutter*, plus {8 damage} and *Knockback* {4 m} within {3 m} of takeoff.",
         // The shove comes as he leaves: the diver on him is thrown off and he is somewhere else. The wind-up is the
         // leap's own warning (content.test.ts), so it can be short.
         castTime: 0.1,
@@ -174,7 +174,7 @@ export const trill: Champion = {
       kind: "projectile",
       id: "trill.ritardando",
       name: "Ritardando",
-      description: "After a {0.6 s} wind-up, a broad wave ({13 m}) passes through enemies: {20 damage}, [lento] {100%} for {3 s}, so their cooldowns stop, and a fading {60%} [slow] for {2 s}.",
+      description: "A {0.6 s} wind-up, then a piercing wave ({13 m}, {20 damage}). Applies {100%} [lento] for {3 s}, pausing cooldowns, and a fading {60%} [slow] for {2 s}.",
       // A placeholder until Ritardando has an icon of its own.
       icon: "daCapo",
       cooldown: 0,

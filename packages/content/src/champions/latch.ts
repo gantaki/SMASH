@@ -22,7 +22,7 @@ export const latch: Champion = {
   id: "latch",
   name: "Atrax",
   role: "Spider-masked assassin · melee",
-  blurb: "Everyone throws you at a wall; he drives his own. Perches on his line, pounces off walls and stakes, and every landing makes his next strike heavy.",
+  blurb: "Leaps from walls and stakes. Each landing powers up his next strike.",
   playable: true,
   stats: { hp: 200, radius: 0.7 },
   color: SILK,
@@ -34,7 +34,7 @@ export const latch: Champion = {
       kind: "cone",
       id: "latch.fang",
       name: "Fang",
-      description: "After a {0.15 s} wind-up, a {2.9 m} slash for {8 damage}. [empowered] on landing: a {0.3 s} wind-up, {16 damage} and he heals {8 health}.",
+      description: "Slash ({2.9 m}, {0.15 s} wind-up, {8 damage}). On landing, [empowered] gives a {0.3 s} wind-up, {16 damage} and heals {8 health}.",
       icon: "fang",
       // The owner asked for 0.15, but a melee strike's moment after the cast (rules.afterCast) is 0.25 s: this is the
       // pace it is played at. Frenzy uses the empowered wind-up below.
@@ -133,7 +133,7 @@ export const latch: Champion = {
       kind: "cone",
       id: "latch.silkspray",
       name: "Silk Spray",
-      description: "After a {0.3 s} wind-up, sprays silk in a cone ({8 m}) ahead: {8 damage} and a fading {80%} [slow] for {2 s}.",
+      description: "A {0.3 s} wind-up, then a silk cone ({8 m}) for {8 damage} and a fading {80%} [slow] for {2 s}.",
       icon: "silkspray",
       cooldown: 9,
       castTime: 0.3,

@@ -10,9 +10,9 @@ import { ArenaCard, ArenaChooser, DifficultyPips, SizeSeg } from "./menuParts.ts
 import type { PracticeKind } from "./menuPrefs.ts";
 
 const NOTES: Record<TeamSize, string> = {
-  1: tKey("You against a bot"),
-  2: tKey("You and a bot ally against two bots"),
-  3: tKey("You and two bot allies against three bots"),
+  1: tKey("You vs a bot"),
+  2: tKey("You + a bot vs 2 bots"),
+  3: tKey("You + 2 bots vs 3 bots"),
 };
 
 export interface PracticeProps {
@@ -63,7 +63,7 @@ export function Practice(p: PracticeProps) {
       )}
       <div className="field">
         <span>{t("Arena")}</span>
-        <ArenaCard arena={p.arena} note={bots ? t(NOTES[p.size]) : t("Opens on the mechanics lab: 6 switches to the arena")} onClick={() => setChoosing(true)} />
+        <ArenaCard arena={p.arena} note={bots ? t(NOTES[p.size]) : t("Start in the lab. Press 6 for the arena.")} onClick={() => setChoosing(true)} />
       </div>
       <button className="go big" onClick={p.onStart}>
         {bots ? t("Fight") : t("To the range")}

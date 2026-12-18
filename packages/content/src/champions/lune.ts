@@ -16,7 +16,7 @@ export const lune: Champion = {
   id: "lune",
   name: "Lune",
   role: "Moon priestess · controller",
-  blurb: "Decides which way things fall: makes her foe light with shards and moonlight, throws them with her wave, draws them to her Moon. The most fragile.",
+  blurb: "Makes enemies lighter so her wave pushes them farther. Her Moon pulls them in.",
   playable: true,
   stats: { hp: 170, radius: 0.7 },
   color: LILAC,
@@ -28,7 +28,7 @@ export const lune: Champion = {
       kind: "projectile",
       id: "lune.moonshard",
       name: "Moonshard",
-      description: "A volley of {3} shards ({9 m}), {5 damage} each; every hit leaves a stack of [light] (up to {5}, for {2.5 s}): each stack carries anybody's shove {0.5 m} further.",
+      description: "Fires {3} shards ({9 m}, {5 damage} each). Each hit adds a [light] stack (max {5}, lasts {2.5 s}). Each stack extends shoves by {0.5 m}.",
       icon: "shard",
       // Cooldown runs from the first shot: wind-up 0.2 + cooldown 0.7 = a volley every 0.9 s.
       cooldown: 0.7,
@@ -111,7 +111,7 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.repulse",
       name: "Repulse",
-      description: "Cast for {0.2 s}. After {0.45 s}, a flash up to {7 m} away (even at her feet) deals {10 damage} within {3.5 m} and applies *Knockback* {3 m} outward.",
+      description: "Cast for {0.2 s}. After {0.45 s}, a flash up to {7 m} away deals {10 damage} within {3.5 m} and applies *Knockback* {3 m} outward.",
       icon: "surge",
       cooldown: 9,
       // The tide going out, where she puts it (Battlerite's Lucie throws her Clarity Potion): she decides which way the

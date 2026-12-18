@@ -14,7 +14,7 @@ const unravel = {
 
 export const nagi: Champion = {
   id: "nagi", name: "Zari", role: "Seamstress · ranged control",
-  blurb: "A porcelain seamstress who plants needles behind her foes. She draws them together to weaken her targets, then stitches their lips shut.",
+  blurb: "Plants needles behind enemies, then draws them together to weaken and silence foes.",
   playable: true, stats: { hp: 175, radius: 0.7 }, color: ROSE, particles: [ROSE, GOLD],
   companion: {
     id: "shuttle", name: "Shuttle", hp: 35, radius: 0.5, moveSpeed: 0, commandSpeed: 22, flying: false,
@@ -26,7 +26,7 @@ export const nagi: Champion = {
   abilities: {
     primary: {
       kind: "projectile", id: "nagi.needle", vfx: { code: "nagi_needle" }, name: "Needlework", icon: "nagiNeedle",
-      description: "Shoots a needle ({10 m}, {9 damage}). Pins it {2 m} behind a hit or at flight’s end. Keeps up to {4} for {4 s}. Shots push pins ahead. *Shuttle* splits the shot in two.",
+      description: "Fires a needle ({10 m}, {9 damage}) that sticks {2 m} past its target or at max range. Up to {4} last {4 s}. Shots push pins ahead. *Shuttle* splits shots in two.",
       cooldown: 0.3, castTime: 0.3, castMoveMultiplier: 0.2, ...shot,
       needle: { limit: 4, duration: 4, distance: 2, push: 2, radius: 0.32 },
       throughCompanion: { kind: "split", count: 2, spreadDeg: 14, projectile: shot },

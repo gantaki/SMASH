@@ -136,7 +136,11 @@ export function useOnlineRoom(initialChampion: ChampionPick, arena: ArenaId = "c
     const nextOpp = { ...opp, ready: false };
     setOpponent(nextOpp);
     setRematchState(EMPTY_REMATCH);
-    setActiveMatch({ ...match, role: "host", localSlot: 0, peerIds: match.champions.map((_, i) => i === guestSlotOf(match) ? opp.id : null), room });
+    setActiveMatch({
+      ...match, role: "host", localSlot: 0, room,
+      playerNames: match.champions.map((_, i) => i === 0 ? nextMe.name : i === guestSlotOf(match) ? opp.name : null),
+      peerIds: match.champions.map((_, i) => i === guestSlotOf(match) ? opp.id : null),
+    });
   }, [setActiveMatch]);
 
   const clearPing = useCallback(() => {
@@ -293,6 +297,7 @@ export function useOnlineRoom(initialChampion: ChampionPick, arena: ArenaId = "c
               role: "guest",
               mode, difficulty: isBotDifficulty(msg.difficulty) ? msg.difficulty : "normal",
               localSlot: guestSlotOf({ mode }),
+              playerNames: msg.champions.map((_, i) => i === 0 ? nextOpp?.name ?? null : i === guestSlotOf({ mode }) ? nextMe.name : null),
               peerIds: msg.champions.map((_, i) => i === 0 ? fromId : null),
               room,
             });

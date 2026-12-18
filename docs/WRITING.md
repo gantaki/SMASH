@@ -25,7 +25,7 @@ how long and to whom. Write it as a referee would:
 - **A status is its tag** (`[stun]`), not an adjective next to it ("stunned"). A mechanic, another button or a companion
   is a `*term*`.
 
-The blurb (three lines in the menu) may have a voice: it says who the champion is. The rest of this guide still
+The blurb (two lines in the menu) may have a voice: it says who the champion is. The rest of this guide still
 applies to it: its terms (§5), no English word but a name in a translation (§7).
 
 ## 2. Order
@@ -83,7 +83,7 @@ or its companion (`*Double*`). Name a button exactly as its card is headed. Do n
 ## 6. Length
 
 A description fits the menu's four-line panel: `DESCRIPTION_MAX_LENGTH` (170) characters of plain text in English, 20
-more in Russian (`fit` in `apps/client/src/i18n/languages.ts`). A blurb is 120–150 characters (110–145 in Russian).
+more in Russian (`fit` in `apps/client/src/i18n/languages.ts`). A blurb is 40–95 characters in either language. Aim for two lines about how the champion fights.
 Too long: cut a condition the player meets rarely before you shorten the words of the main one.
 
 ## 7. Russian

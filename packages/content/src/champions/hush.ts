@@ -20,7 +20,7 @@ export const hush: Champion = {
   id: "hush",
   name: "Phalena",
   role: "Moth of the lantern · support",
-  blurb: "The healer: her dust fuels the lantern, her pollen heals where it lands, her lantern heals in its light. Sings foes to sleep. 175 health.",
+  blurb: "Heals allies with pollen and lantern light. Sings enemies to sleep.",
   playable: true,
   stats: { hp: 175, radius: 0.7 },
   color: FOXFIRE,
@@ -32,7 +32,7 @@ export const hush: Champion = {
       kind: "projectile",
       id: "hush.mothdust",
       name: "Mothdust",
-      description: "Bolt ({11 m}): {9 damage}, or {20 damage} waking a foe she put to [sleep]. Passes through allies and charges the *Lantern Moth*.",
+      description: "Bolt ({11 m}, {9 damage}) deals {20 damage} if it wakes a foe from her [sleep]. Crosses allies and charges the *Lantern Moth*.",
       icon: "mothdust",
       // Keep the healing cadence. A well-timed shot after Lullaby or Vigil is her heavy hit.
       cooldown: 0.25,
@@ -97,7 +97,7 @@ export const hush: Champion = {
       // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Flit",
-      description: "After a {0.2 s} wind-up, blinks up to {7 m}, *Immaterial*. A puff of dust where she was and where she lands: enemies within {2.5 m} get [blind] for {2 s} and see only {4 m}.",
+      description: "A {0.2 s} wind-up, then an *Immaterial* blink up to {7 m}. Dust at both ends applies [blind] for {2 s} within {2.5 m}, limiting sight to {4 m}.",
       icon: "flit",
       cooldown: 7,
       castTime: 0.2,
@@ -113,7 +113,7 @@ export const hush: Champion = {
       kind: "gust",
       id: "hush.wingbeat",
       name: "Wingbeat",
-      description: "For {1.5 s} a wind round her ({3 m}) blows enemies away; each one it first catches gets [weaken] {35%} for {2.5 s}. She gets a [shield] of {20}.",
+      description: "Gains a [shield] of {20}. Wind pushes enemies within {3 m} away for {1.5 s}. First contact applies {35%} [weaken] for {2.5 s} per foe.",
       icon: "wingbeat",
       cooldown: 9,
       // A beat to read, short enough to answer a dive with.

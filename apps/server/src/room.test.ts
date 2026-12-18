@@ -81,6 +81,7 @@ describe("rooms", () => {
     expect(plan.config.champions[0]).toBe("pyra");
     expect(plan.config.champions[2]).toBe("grakk");
     expect(plan.config.bots).toEqual([1, 3]);
+    expect(plan.config.playerNames).toEqual(["A", null, "B", null]);
     expect(plan.config.champions.filter((c) => c === "pyra" || c === "grakk")).toHaveLength(2);
     expect(plan.slots.get("b")).toBe(2);
     // Against bots nobody sits on team 1.
@@ -141,6 +142,7 @@ describe("rooms", () => {
     expect([...plan.slots]).toEqual([["a", 0], ["c", 2], ["b", 1], ["d", 3]]);
     expect(plan.config.bots).toEqual([]);
     expect(plan.config.champions).toEqual(["pyra", "grakk", "lune", "cairn"]);
+    expect(plan.config.playerNames).toEqual(["A", "B", "C", "D"]);
   });
 
   it("take back everyone's ready when a seat is taken or given up, not when a spectator comes or goes", () => {

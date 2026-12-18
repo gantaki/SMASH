@@ -28,7 +28,7 @@ export const wick: Champion = {
   id: "wick",
   name: "Tenebra",
   role: "Candle witch · hexer",
-  blurb: "Puts a clock on you: a candle that burns your health into hers, a circle you must not cross, a jinx on your next button. Then she waits.",
+  blurb: "Drains health with a candle and jinxes the enemy’s next ability.",
   playable: true,
   stats: { hp: 175, radius: 0.7 },
   color: WAX,
@@ -40,7 +40,7 @@ export const wick: Champion = {
       kind: "projectile",
       id: "wick.drip",
       name: "Drip",
-      description: "A drop of hot wax ({10.5 m}): {10 damage}. On an enemy under her *Hex Candle*, adds {4 damage} to the candle's burst, up to {3} times.",
+      description: "Fires wax ({10.5 m}, {10 damage}). Hitting a foe under her *Hex Candle* adds {4 damage} to its burst, up to {3} times.",
       icon: "drip",
       // A shot every 0.7 s: 14.3 damage a second; what it is for is the candle it feeds.
       cooldown: 0.4,

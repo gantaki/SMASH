@@ -264,10 +264,12 @@ export class Room {
     const total = 2 * this.format.size;
     const champions: (ChampionPick | null)[] = Array.from({ length: total }, () => null);
     const slots = new Map<PlayerId, number>();
+    const playerNames = Array<string | null>(total).fill(null);
     for (const team of [0, 1] as const) {
       this.onTeam(team).forEach((p, i) => {
         const slot = slotOfSeat(team, i);
         champions[slot] = p.champion;
+        playerNames[slot] = p.name;
         slots.set(p.id, slot);
       });
     }
@@ -281,7 +283,7 @@ export class Room {
     this.lastSeats = new Set(slots.keys());
     for (const p of this.players) p.ready = p.rematch = false;
     return {
-      config: { matchId: this.matchId, seed, champions: champions as ChampionId[], bots, difficulty: this.difficulty, arena: this.arena },
+      config: { matchId: this.matchId, seed, champions: champions as ChampionId[], playerNames, bots, difficulty: this.difficulty, arena: this.arena },
       slots,
     };
   }
