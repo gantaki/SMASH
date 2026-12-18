@@ -57,9 +57,8 @@ export const TRANSLATIONS: Readonly<Record<Exclude<Lang, "en">, Translation>> = 
     keys: RU_KEYS,
     decimal: ",",
     plural: ruPlural,
-    // Russian runs longer: `.kit-info` was measured to hold 20 characters more than the English limit; three lines of the 420 px `.hero-blurb`
-    // hold 145 (143 fit, 150 did not).
-    fit: { descriptionMaxLength: DESCRIPTION_MAX_LENGTH + 20, blurbLength: [110, 145] },
+    // Short Russian hero summaries leave the mechanics to the kit.
+    fit: { descriptionMaxLength: DESCRIPTION_MAX_LENGTH + 20, blurbLength: [40, 95] },
   },
 };
 

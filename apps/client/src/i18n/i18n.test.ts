@@ -178,7 +178,7 @@ describe.each(LANGUAGES)("%s", (id, tr) => {
         // The English terms the language says in its own words: never left in English.
         const translatedTerms = new Set(Object.values(glossary));
 
-        it("has a role and a three-line blurb", () => {
+        it("has a role and a blurb that fits the menu", () => {
           expect(text?.role.trim()).toBeTruthy();
           expect(text!.blurb.length).toBeGreaterThanOrEqual(tr.fit.blurbLength[0]);
           expect(text!.blurb.length).toBeLessThanOrEqual(tr.fit.blurbLength[1]);

@@ -11,7 +11,7 @@ export const grakk: Champion = {
   id: "grakk",
   name: "Grakk",
   role: "Warrior · melee",
-  blurb: "A legion veteran: plants his standard and fights round it, slows a runner with a thrown axe and leaps after it, stops the answer with his shield.",
+  blurb: "Fights near his Standard. Slows foes with his axe, leaps after them and blocks with his shield.",
   playable: true,
   stats: { hp: 205, radius: 0.7 },
   color: GOLD,
@@ -23,7 +23,7 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.cleave",
       name: "Cleave",
-      description: "After a {0.3 s} wind-up, an axe chop up to {3 m} ahead: {12 damage}, and *Axe Throw* is back {0.5 s} sooner; {1 s} sooner within {4 m} of his *Standard*.",
+      description: "A {0.3 s} wind-up, then a chop ahead ({3 m}, {12 damage}). Cuts *Axe Throw* cooldown by {0.5 s}, or {1 s} within {4 m} of his *Standard*.",
       icon: "cleave",
       // A chop every 0.7 s: wind-up 0.3 + cooldown 0.4.
       cooldown: 0.4,
@@ -67,7 +67,7 @@ export const grakk: Champion = {
       {
         id: "grakk.axeThrow.ex",
         name: "Hooked Axe",
-        description: "As *Axe Throw*; the axe also pulls whoever it hits {3 m} toward him.",
+        description: "As *Axe Throw*, but also pulls the target {3 m} closer.",
         // "Catches up and doesn't let go": the shove came back on Shield Bash, so the EX pulls instead (ADR 0021).
         onHit: { damage: 22, status: [{ id: "slow", duration: 1.5, amount: 0.6, fading: true }], knockback: { distance: 3, duration: 0.22, toward: true } },
       },
@@ -78,7 +78,7 @@ export const grakk: Champion = {
       // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
       immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Leap",
-      description: "Leaps up to {8 m}, *Immaterial* in the air. Aimed at his *Standard*, up to {11 m}: he lands beside it. The landing: {12 damage} to every enemy within {2.4 m}.",
+      description: "Leaps up to {8 m}, *Immaterial* in flight. Can leap {11 m} to land beside his *Standard*. Deals {12 damage} within {2.4 m} on landing.",
       icon: "leap",
       cooldown: 8,
       maxRange: 8,
@@ -121,7 +121,7 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.shieldBash",
       name: "Shield Bash",
-      description: "After a {0.25 s} wind-up, a shield blow straight ahead: {12 damage} and *Knockback* {3 m}. An enemy under a [slow] is also [stun] for {0.5 s}.",
+      description: "A {0.25 s} wind-up, then a bash ahead for {12 damage} and *Knockback* {3 m}. Targets with [slow] also get [stun] for {0.5 s}.",
       icon: "bash",
       cooldown: 8,
       castTime: 0.25,
@@ -152,7 +152,7 @@ export const grakk: Champion = {
       kind: "channel",
       id: "grakk.whirlwind",
       name: "Whirlwind",
-      description: "Spins for {2.4 s} at {115%} speed: {7 damage} every {0.3 s} to every enemy within {3.2 m}. *Unstoppable*: no control can stop him.",
+      description: "Spins for {2.4 s} at {115%} speed, dealing {7 damage} every {0.3 s} within {3.2 m}. *Unstoppable*.",
       icon: "whirl",
       cooldown: 0,
       energyCost: 100,

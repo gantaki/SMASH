@@ -62,7 +62,7 @@ export const gochu: Champion = {
   id: "gochu",
   name: "Gochu",
   role: "Crab infiltrator · melee",
-  blurb: "A rebel crab who escaped the boiling pot: vanishes in broth steam, strikes from ambush and scuttles off sideways on a spicy trail.",
+  blurb: "Hides in steam, strikes from ambush and leaves a burning trail as he escapes.",
   playable: true,
   stats: { hp: 195, radius: 0.7 },
   color: CHILI,
@@ -74,7 +74,7 @@ export const gochu: Champion = {
       kind: "cone",
       id: "gochu.searClaw",
       name: "Sear Claw",
-      description: "Two quick pinches within {3 m}, {7 damage} each, then a blow of both claws: {14 damage}. The first pinch out of *Broth Steam* is an ambush: {20 damage} and a {45%} [slow] for {1 s}.",
+      description: "Pinches twice within {3 m} for {7 damage} each, then hits for {14 damage}. First pinch from *Broth Steam* ambushes for {20 damage} and {45%} [slow] for {1 s}.",
       icon: "claw",
       // A run of three after Battlerite's Jamila: right claw, left claw, then both at once on a longer wind-up (the
       // pause before it is the read). 28 a run of three in about 1.5 s, the old single pinch's rate. Every number is in

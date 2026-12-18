@@ -1184,7 +1184,7 @@ describe("interface text", () => {
     for (const t of texts) expect(t).not.toMatch(/[\u0400-\u04ff]/);
   });
 
-  it("gives every champion a blurb of three lines in the menu: long enough to fill them, short enough to fit", () => {
+  it("keeps each champion summary within the menu text budget", () => {
     for (const c of playableChampions) {
       expect(c.blurb.length, c.name).toBeGreaterThanOrEqual(BLURB_MIN_LENGTH);
       expect(c.blurb.length, c.name).toBeLessThanOrEqual(BLURB_MAX_LENGTH);

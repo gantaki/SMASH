@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ABILITY_SLOTS, getChampion, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type Champion, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, getChampion, isChampionId, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type Champion, type ChampionId } from "@smash/content";
 import { RANDOM_PICK } from "@smash/protocol";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
@@ -15,7 +15,7 @@ import type { MenuPrefs } from "./menuPrefs.ts";
 import { BackButton, Practice } from "./Practice.tsx";
 import { RichText } from "./RichText.tsx";
 import { RoomLobby } from "./RoomLobby.tsx";
-import { playbooks } from "./playbooks.ts";
+import { playbooks, type HeroRole } from "./playbooks.ts";
 import { Rooms } from "./Rooms.tsx";
 import { SettingsButton, SettingsPanel } from "./Settings.tsx";
 import { SoundToggle } from "./SoundToggle.tsx";
@@ -47,6 +47,7 @@ interface Props {
   onArena(id: ArenaId): void;
   onRoomChat(text: string): void;
   onStart(): void;
+  onTry(): void;
 }
 
 /** Shift is down: the EX modifier, in the menu as in a fight. Let go of when the window loses focus. */
@@ -94,6 +95,9 @@ function usePrevious<T extends string>(id: T): T | null {
  * left, the portrait on the right, the play controls at the bottom centre.
  */
 export function Menu(p: Props) {
+  const [role, setRole] = useState<HeroRole | "all">("all");
+  const filters = { all: t("All"), melee: t("Melee"), ranged: t("Ranged"), support: t("Support"), control: t("Control") };
+  const canTry = p.view === "home" && !p.online.lobby?.queue && !p.online.lobby?.room && !p.online.code && !p.online.activeMatch;
   const [combos, setCombos] = useState(false);
   const kit = useRef<HTMLDivElement>(null);
   const [slot, setSlot] = useState<AbilitySlot>("primary");
@@ -142,11 +146,17 @@ export function Menu(p: Props) {
 
       <main className="menu-main" inert={modal}>
         <section className="hero" aria-label={t("Champion")}>
+          <div className="role-filters" role="group" aria-label={t("Champion roles")}>
+            {(Object.keys(filters) as (keyof typeof filters)[]).map(key => (
+              <button key={key} aria-pressed={role === key} onClick={() => setRole(key)}>{filters[key]}</button>
+            ))}
+          </div>
           <div className="champs">
             {playableChampions.map((ch) => {
               const tile = TILES[ch.id];
+              const muted = role !== "all" && isChampionId(ch.id) && ch.id !== "dummy" && !playbooks[ch.id].roles.includes(role);
               return (
-                <button key={ch.id} className="champ" aria-pressed={!p.random && ch.id === p.champion} style={{ "--c": ch.color } as React.CSSProperties} onClick={() => p.onChampion(ch.id)}>
+                <button key={ch.id} className="champ" data-muted={muted} aria-pressed={!p.random && ch.id === p.champion} style={{ "--c": ch.color } as React.CSSProperties} onClick={() => p.onChampion(ch.id)}>
                   <span className="champ-face">
                     {tile ? (
                       <img src={tile} alt="" draggable={false} />
@@ -168,7 +178,7 @@ export function Menu(p: Props) {
                 <div className="eyebrow">{t("Random pick")}</div>
                 <h1 className="hero-name">{t("Random")}</h1>
               </div>
-              <p className="hero-blurb">{t("A champion is drawn when the match starts. Until then nobody knows who it is, you included.")}</p>
+              <p className="hero-blurb">{t("Drawn at match start.")}</p>
             </div>
           ) : (
             <div className="hero-info" key={c.id}>
@@ -177,13 +187,15 @@ export function Menu(p: Props) {
                 <h1 className="hero-name">{c.name}</h1>
                 {book && (
                   <>
-                    <span className="hero-difficulty" role="img" aria-label={t("Difficulty {{level}} of 3", { level: book.difficulty })}>
-                      {t("Difficulty")}
+                    <span className="hero-difficulty" title={t("Difficulty")} role="img" aria-label={t("Difficulty {{level}} of 3", { level: book.difficulty })}>
                       {[1, 2, 3].map(n => <i key={n} className={n <= book.difficulty ? "filled" : ""} />)}
                     </span>
-                    <button className="combo-toggle" aria-expanded={showCombos} aria-controls="hero-combos" onClick={() => setCombos(!combos)}>
-                      {showCombos ? t("Skills") : t("Combos")} <span aria-hidden="true">{showCombos ? "←" : "→"}</span>
-                    </button>
+                    <div className="hero-actions">
+                      {canTry && <button className="try-hero" onClick={p.onTry} title={t("Try in training range")}>{t("Try")}</button>}
+                      <button className="combo-toggle" aria-expanded={showCombos} aria-controls="hero-combos" onClick={() => setCombos(!combos)}>
+                        {showCombos ? t("Skills") : t("Combos")} <span aria-hidden="true">{showCombos ? "←" : "→"}</span>
+                      </button>
+                    </div>
                   </>
                 )}
               </div>
@@ -231,7 +243,7 @@ export function Menu(p: Props) {
                       <span>
                         {shown && shown === base && base.ex && (
                           <>
-                            {t("Hold {{key}} for its EX version:", { key: EX_KEY_LABEL })} <b>{base.ex.name}</b>.
+                            {t("Hold {{key}} for EX:", { key: EX_KEY_LABEL })} <b>{base.ex.name}</b>.
                           </>
                         )}
                       </span>
@@ -383,7 +395,7 @@ function PlayArea(p: Props) {
   }
 
   const stats = lobby?.stats ?? null;
-  const searchingCount = stats ? stats.searching[1] + stats.searching[2] + stats.searching[3] : 0;
+  const searchingCount = stats?.searching[searching?.size ?? p.prefs.quickSize] ?? 0;
 
   return (
     <section className="playbar" aria-label={t("Game mode")}>
@@ -421,9 +433,7 @@ function PlayArea(p: Props) {
                   <i className="dot on" />
                   {t("{{count}} online", { count: stats.online })}
                 </span>
-                <span>
-                  {t("{{count}} searching", { count: searchingCount })} · {t("{{count}} rooms", { count: stats.rooms })}
-                </span>
+                {!searching && <span>{sizeLabel(p.prefs.quickSize)} · {t("{{count}} searching", { count: searchingCount })}</span>}
               </>
             ) : (
               <span>
@@ -443,7 +453,7 @@ function PlayArea(p: Props) {
                   </span>
                   <span className="search-time">{clock(now - searching.since)}</span>
                 </div>
-                <p className="search-note">{stats ? t("{{count}} searching {{format}}", { count: stats.searching[searching.size], format: sizeLabel(searching.size) }) : ""}</p>
+                <p className="search-note">{searchingCount > 1 ? t("{{count}} searching", { count: searchingCount }) : t("Waiting for players…")}</p>
                 <button className="ghost" onClick={() => lobby?.cancelSearch()}>
                   {t("Cancel")}
                 </button>
@@ -476,7 +486,7 @@ function PlayArea(p: Props) {
             <img src={MODE_ART.rooms} alt="" draggable={false} />
             <span>
               <b>{t("Rooms")}</b>
-              <small>{lobby?.up && stats ? t("{{count}} open · create or join", { count: stats.rooms }) : t("Create or join")}</small>
+              <small>{lobby?.up && stats?.rooms ? t("{{count}} open", { count: stats.rooms }) : t("Create or join")}</small>
             </span>
             <Chevron />
           </button>
@@ -484,7 +494,7 @@ function PlayArea(p: Props) {
             <img src={MODE_ART.practice} alt="" draggable={false} />
             <span>
               <b>{t("Practice")}</b>
-              <small>{t("Vs bots · training range")}</small>
+              <small>{t("Bots · Range")}</small>
             </span>
             <Chevron />
           </button>

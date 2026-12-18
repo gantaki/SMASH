@@ -62,6 +62,7 @@ export type RangeCommand = TrainingCommand | { t: "toggleBasicTelegraphs" };
 
 /** The match score as the end screen shows it (docs/GAME_DESIGN.md §2 "Match score"). */
 export interface MatchSummary {
+  playerNames?: readonly (string | null)[];
   rows: SummaryRow[];
   /** Who won each round, in order (a team, or -1 for a replayed round). */
   rounds: (0 | 1 | -1)[];
@@ -488,7 +489,7 @@ export class Game {
     if (auth.phase === "matchEnd" && this.opts.mode !== "demo" && !this.resultShown) {
       this.resultShown = true;
       this.opts.audio.stopMusic(this);
-      this.opts.onMatchEnd?.(auth.winner === this.viewerTeam, [...auth.score], { rows: summarizeMatch(auth), rounds: [...auth.stats.rounds], roundRows: summarizeRounds(auth), viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
+      this.opts.onMatchEnd?.(auth.winner === this.viewerTeam, [...auth.score], { playerNames: this.opts.online?.playerNames, rows: summarizeMatch(auth), rounds: [...auth.stats.rounds], roundRows: summarizeRounds(auth), viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
     }
     if (this.opts.mode !== "training") return;
     const dummy = championOfSlot(this.state, 1);

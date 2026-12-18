@@ -346,7 +346,9 @@ export function App() {
 
   const isOnlineMatch = screen !== "menu" && online.activeMatch !== null;
   const opponentLeft = isOnlineMatch && online.status === "disconnected";
-  const gameMode: GameMode = screen === "menu" ? "demo" : isOnlineMatch ? "online" : prefs.practiceKind === "training" ? "training" : "bots";
+  // A one-off visit to the range must not change the saved Practice tab.
+  const [localMode, setLocalMode] = useState<"training" | "bots">("bots");
+  const gameMode: GameMode = screen === "menu" ? "demo" : isOnlineMatch ? "online" : localMode;
   const teamSize: TeamSize = prefs.practiceSize;
 
   useEffect(() => {
@@ -645,7 +647,14 @@ export function App() {
           onPrefs={setPrefs}
           onDifficulty={setDifficulty}
           onRoomChat={sendRoomChat}
-          onStart={start}
+          onStart={() => {
+            setLocalMode(prefs.practiceKind);
+            start();
+          }}
+          onTry={() => {
+            setLocalMode("training");
+            start();
+          }}
         />
       )}
 

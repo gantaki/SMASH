@@ -97,6 +97,10 @@ and surfaces ([`ARENAS.md`](ARENAS.md)), fog of war and the **slam**: a strong s
 ### Match score
 
 The end screen opens on **Overview** with one row per champion and the viewer's team first.
+Online names follow the match's original slots, even after changes to room seats or rematch picks.
+Each column compares both teams for the selected round or match. Gold marks a positive maximum including ties.
+K/D ranks kills first and breaks ties by fewer deaths. Accuracy uses the actual fraction of successful attempts.
+Energy use and cancels describe volume. Leading a column gives no score bonus.
 
 - **K/D.** A kill goes to the last enemy champion that hurt the one who died.
 - **Damage**: dealt to enemy champions, including what a shield took.
@@ -111,7 +115,7 @@ The end screen opens on **Overview** with one row per champion and the viewer's 
 The screen opens on the whole match. The chips under it (**Match**, then one a round, coloured won, lost or replayed)
 switch the table to that round alone; its MVP is the best score on the team that won the round. A blow during a round's
 closing delay still counts for that round. The selected view stays open when switching rounds.
-Two more views explain what happened without adding points or changing the MVP.
+Five more views explain what happened without adding points or changing the MVP.
 
 - **Combat** counts enemy champions slammed into hard surfaces, enemy wind-ups and channels interrupted by direct
   control, successful counters and enemy companions defeated. A bump against wood is excluded from slams.
@@ -120,7 +124,7 @@ Two more views explain what happened without adding points or changing the MVP.
   spent separately on R, EX and X. Two allies standing together both count the time, even at full energy.
   A free redirect or a refunded cast adds nothing. These totals are available after the match only.
 
-Selecting a champion in any view opens **Player details** for the selected match or round. These figures
+**Accuracy**, **Actions** and **Ultimate** compare all participants in the same table. Select rows to highlight players across views and rounds. These figures
 do not change the score. An unused button displays a dash. Match percentages use the totals across all rounds.
 
 - **LMB and RMB accuracy** count one attempt per released attack, including EX on the same button.
@@ -160,7 +164,7 @@ goes on while anyone of a team stands. The menu offers them in three ways ([ADR 
 - **Practice**, offline: against bots in any format (bot allies in the player's team), and the **training range**
   (below).
 
-The menu's play area, under the champion's kit: a status line (players online, searching, open rooms), the quick
+The menu's play area, under the champion's kit: a status line (players online and searching in the selected format), the quick
 match plate (the format, the arenas the player accepts, the **Quick match** button; while it searches, the clock and
 Cancel in its place), and two doors under it, **Rooms** and **Practice**, each opening a sheet over the menu (an
 arrow in the sheet's head leads back; Practice takes the bar's place, doors and all). The rooms' sheet is the list of
@@ -174,7 +178,13 @@ Bots come in three difficulties and play a champion drawn from the rest of the r
 authoritative server ([ADR 0051](adr/0051-authoritative-server.md); [`ARCHITECTURE.md`](ARCHITECTURE.md) "Netcode",
 "Server").
 
+**Role filters** (All, Melee, Ranged, Support, Control) highlight matching champions in place. Roles may overlap.
+A filter never changes a pick or limits the random draw. Any portrait remains selectable.
+
 ### Training range
+
+**Try** on a specific champion opens the range from the home screen. It is unavailable during matchmaking or
+in a room. Leaving returns to the home screen with the last champion played, preserving the saved Practice tab.
 
 No countdown and no round end. Both sides heal to full 3 s after their last hit (`training.dummy.regenDelay`), and a
 fallen champion stands up 2.5 s later where it fell (`training.respawn`).

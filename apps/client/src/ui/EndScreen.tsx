@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState, type ReactNode } from "react";
 import { getChampion, playableChampions, score as scoreRules } from "@smash/content";
 import { RANDOM_PICK, type ChampionPick } from "@smash/protocol";
 import { TICK_DT, type SummaryRow } from "@smash/sim";
@@ -6,10 +6,10 @@ import type { MatchSummary } from "../game/Game.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { championRole } from "../i18n/content.ts";
 import { fixed, t, tKey } from "../i18n/t.ts";
-import { LOGO, PORTRAITS, TILES } from "./art.ts";
+import { PORTRAITS, TILES } from "./art.ts";
 import { CHAMPION_EMBLEMS } from "./icons.ts";
 import { pickedChampion } from "../net/championPick.ts";
-import { RandomChampTile, pickName } from "./menuParts.tsx";
+import { PickFace, RandomChampTile, pickName } from "./menuParts.tsx";
 
 export interface EndScreenProps {
   won: boolean;
@@ -33,7 +33,7 @@ export interface EndScreenProps {
 
 /**
  * Post-match screen (ART_STYLE §7): the viewer's champion beside the result, the rounds, the match score, and
- * Menu / Change champion / Rematch. The champion picker for the rematch opens from its button.
+ * Change champion / Rematch. Exit stays separate at the top left. The champion picker for the rematch opens from its button.
  */
 export function EndScreen({
   won,
@@ -54,6 +54,11 @@ export function EndScreen({
   const [round, setRound] = useState<number | null>(null);
   const rows = round === null ? summary.rows : (summary.roundRows[round] ?? summary.rows);
   const picked = pickedChampion(champion);
+  const rematchFace = (
+    <span className="rematch-face" title={pickName(champion)} aria-label={pickName(champion)} role="img">
+      <PickFace pick={champion} />
+    </span>
+  );
   const onlineConnected = onlineRole !== null && online.status === "connected";
   const canPick = !onlineRole || onlineConnected;
   // The champion the viewer fought with, not the one picked for the rematch.
@@ -69,7 +74,9 @@ export function EndScreen({
 
   return (
     <div className="screen end-screen" style={{ "--c": played ? getChampion(played).color : "var(--gold)" } as React.CSSProperties}>
-      <img className="end-logo" src={LOGO} alt="SMASH" draggable={false} />
+      <button className="end-exit" onClick={onMenu}>
+        <span aria-hidden="true">←</span> {t("Back to menu")}
+      </button>
       {portrait && <img className="end-portrait" src={portrait} alt="" draggable={false} />}
 
       <div className="end-body">
@@ -91,15 +98,15 @@ export function EndScreen({
 
         {onlineRole && online.status !== "connected" && <p className="keys warn">{onlineCoop ? t("The team-mate left the room.") : t("The opponent left the room.")}</p>}
 
-        {picking && canPick ? (
+        {picking && canPick && (
           <div className="end-pick">
             <div className="end-pick-head">
-              <span>{t("Champion for the rematch")}</span>
+              <span>{t("Rematch champion")}</span>
               <b>
                 {picked ? `${picked.name} · ${championRole(picked)}` : t("Random")}
               </b>
             </div>
-            <div className="champs end-champs" role="group" aria-label={t("Champion for the rematch")}>
+            <div className="champs end-champs" role="group" aria-label={t("Rematch champion")}>
               {playableChampions.map((ch) => {
                 const tile = TILES[ch.id];
                 return (
@@ -139,8 +146,44 @@ export function EndScreen({
               />
             </div>
           </div>
-        ) : (
-          <ScoreTable round={round} rows={rows} viewerSlot={summary.viewerSlot} viewerTeam={summary.viewerTeam} />
+        )}
+        {/* Keep the comparison tab and highlighted slots while choosing a rematch champion. */}
+        <div hidden={picking && canPick}>
+          <ScoreTable playerNames={summary.playerNames} rows={rows} viewerSlot={summary.viewerSlot} viewerTeam={summary.viewerTeam} />
+        </div>
+
+        <div className="end-actions">
+          {canPick && (
+            <button className="ghost" aria-pressed={picking} onClick={() => setPicking((v) => !v)}>
+              {picking ? t("Results") : t("Change champion")}
+            </button>
+          )}
+          {onlineRole ? (
+            onlineConnected && (
+              // Held while the connection is being taken back: the server would not hear it.
+              <button className="go" aria-pressed={online.rematchState.mine} disabled={online.reconnecting} onClick={onToggleOnlineRematch}>
+                {!online.rematchState.mine && rematchFace}
+                {online.rematchState.mine
+                  ? t("Cancel") + counted
+                  : online.rematchState.theirs
+                    ? others.length > 1
+                      ? t("Rematch · All ready")
+                      : onlineCoop
+                        ? t("Rematch · Teammate ready")
+                        : t("Rematch · Opponent ready")
+                    : t("Rematch") + counted}
+              </button>
+            )
+          ) : (
+            <button className="go" onClick={onRematch}>
+              {rematchFace}
+              {t("Rematch")}
+            </button>
+          )}
+        </div>
+
+        {onlineConnected && online.rematchState.mine && (
+          <p className="play-note end-note">{others.length > 1 ? t("Waiting for players to confirm…") : onlineCoop ? t("Waiting for teammate…") : t("Waiting for opponent…")}</p>
         )}
 
         {onlineConnected && (
@@ -149,7 +192,7 @@ export function EndScreen({
               <span>
                 {online.me.name} · {pickName(champion)}
               </span>
-              <i className={online.rematchState.mine ? "ready" : ""}>{online.rematchState.mine ? t("ready for a rematch") : t("picking")}</i>
+              <i className={online.rematchState.mine ? "ready" : ""}>{online.rematchState.mine ? t("Ready for rematch") : t("picking")}</i>
             </li>
             {room
               ? others.map((p) => (
@@ -157,7 +200,7 @@ export function EndScreen({
                     <span>
                       {p.name} · {pickName(p.champion)}
                     </span>
-                    <i className={p.rematch ? "ready" : ""}>{p.rematch ? t("ready for a rematch") : t("picking")}</i>
+                    <i className={p.rematch ? "ready" : ""}>{p.rematch ? t("Ready for rematch") : t("picking")}</i>
                   </li>
                 ))
               : online.opponent && (
@@ -165,45 +208,10 @@ export function EndScreen({
                     <span>
                       {online.opponent.name} · {pickName(online.opponent.champion)}
                     </span>
-                    <i className={online.rematchState.theirs ? "ready" : ""}>{online.rematchState.theirs ? t("ready for a rematch") : t("picking")}</i>
+                    <i className={online.rematchState.theirs ? "ready" : ""}>{online.rematchState.theirs ? t("Ready for rematch") : t("picking")}</i>
                   </li>
                 )}
           </ul>
-        )}
-
-        <div className="end-actions">
-          <button className="ghost" onClick={onMenu}>
-            {t("Menu")}
-          </button>
-          {canPick && (
-            <button className="ghost" aria-pressed={picking} onClick={() => setPicking((v) => !v)}>
-              {picking ? t("Back to score") : t("Change champion")}
-            </button>
-          )}
-          {onlineRole ? (
-            onlineConnected && (
-              // Held while the connection is being taken back: the server would not hear it.
-              <button className="go" aria-pressed={online.rematchState.mine} disabled={online.reconnecting} onClick={onToggleOnlineRematch}>
-                {online.rematchState.mine
-                  ? t("Cancel") + counted
-                  : online.rematchState.theirs
-                    ? others.length > 1
-                      ? t("Everyone is waiting: Rematch!")
-                      : onlineCoop
-                        ? t("Team-mate is waiting: Rematch!")
-                        : t("Opponent is waiting: Rematch!")
-                    : t("Rematch") + counted}
-              </button>
-            )
-          ) : (
-            <button className="go" onClick={onRematch}>
-              {t("Rematch")}
-            </button>
-          )}
-        </div>
-
-        {onlineConnected && online.rematchState.mine && (
-          <p className="play-note end-note">{others.length > 1 ? t("Waiting for the others to confirm…") : onlineCoop ? t("Waiting for the team-mate to confirm…") : t("Waiting for the opponent to confirm…")}</p>
         )}
       </div>
     </div>
@@ -254,19 +262,56 @@ const CROWN = (
   </svg>
 );
 
-const views = { overview: tKey("Overview"), combat: tKey("Combat"), resources: tKey("Resources") };
+const views = { overview: tKey("Overview"), combat: tKey("Combat"), resources: tKey("Resources"), accuracy: tKey("Accuracy"), actions: tKey("Actions"), ultimate: tKey("Ultimate") };
 type View = keyof typeof views;
 
 interface Column {
   name: string;
   hint: string;
-  value: (row: SummaryRow) => string | number;
+  value: (row: SummaryRow) => number;
+  display?: (row: SummaryRow) => ReactNode;
+  /** For equal kills, fewer deaths lead. */
+  deaths?: boolean;
   total?: boolean;
+}
+
+/** A missed cast counts as an attempt. A dash means the player never cast. */
+function rate(hits: number, casts: number) {
+  if (!casts) return "—";
+  const percent = Math.round(100 * hits / casts);
+  return (
+    <span className="score-rate">
+      <small>{hits}/{casts}</small>
+      <b>{percent}%</b>
+    </span>
+  );
 }
 
 /** All views keep the same team order, player column and MVP. Only the overview determines the score. */
 function columns(view: View): Column[] {
   const seconds = (n: number) => t("{{n}} s", { n: fixed(n, 1) });
+  if (view === "accuracy") {
+    const hint = t("One enemy hit, counter or block per cast. A dash means no attempts.");
+    return [
+      { name: t("LMB"), hint, value: r => r.basicCasts ? r.basicHits / r.basicCasts : 0, display: r => rate(r.basicHits, r.basicCasts) },
+      { name: t("RMB"), hint, value: r => r.heavyCasts ? r.heavyHits / r.heavyCasts : 0, display: r => rate(r.heavyHits, r.heavyCasts) },
+      { name: t("Counters and blocks"), hint, value: r => r.defenses ? r.defensesTriggered / r.defenses : 0, display: r => rate(r.defensesTriggered, r.defenses) },
+    ];
+  }
+  if (view === "actions") return [
+    { name: t("Cast switches"), hint: t("Cast switches"), value: r => r.replacements },
+    { name: t("Cancelled with C"), hint: t("Cancelled with C"), value: r => r.manualCancels },
+    { name: t("Allies saved"), hint: t("A save prevents a lethal hit on an ally."), value: r => r.saves },
+  ];
+  if (view === "ultimate") {
+    const hint = t("Each target counts once per cast. Direct damage and healing only.");
+    return [
+      { name: t("Ultimate casts"), hint, value: r => r.ultimates },
+      { name: t("Enemies hit"), hint, value: r => r.ultimateTargets },
+      { name: t("Damage"), hint, value: r => Math.round(r.ultimateDamage) },
+      { name: t("Healing done"), hint, value: r => Math.round(r.ultimateHealing) },
+    ];
+  }
   if (view === "combat") return [
     { name: t("Slams"), hint: t("Enemy champions slammed into hard surfaces"), value: r => r.slams },
     { name: t("Interrupts"), hint: t("Enemy wind-ups and channels stopped by your control"), value: r => r.interrupts },
@@ -274,38 +319,45 @@ function columns(view: View): Column[] {
     { name: t("Companions"), hint: t("Enemy companions you defeated"), value: r => r.companionsKilled },
   ];
   if (view === "resources") return [
-    { name: t("Center"), hint: t("Time on the center with no enemies on it, even at full energy"), value: r => seconds(r.centerTicks * TICK_DT) },
+    { name: t("Center"), hint: t("Time in the uncontested centre, even at full energy"), value: r => Math.round(10 * r.centerTicks * TICK_DT), display: r => seconds(r.centerTicks * TICK_DT) },
     { name: t("Shards"), hint: t("Health and energy shards collected"), value: r => r.shards },
     { name: t("R spent"), hint: t("Energy spent on companion commands"), value: r => r.commandEnergy },
     { name: t("EX spent"), hint: t("Energy spent on EX abilities"), value: r => r.exEnergy },
     { name: t("X spent"), hint: t("Energy spent on ultimates"), value: r => r.ultimateEnergy },
   ];
   return [
-    { name: t("K/D"), hint: t("Kills / deaths"), value: r => `${r.kills}/${r.deaths}` },
+    { name: t("K/D"), hint: t("Kills / deaths"), value: r => r.kills, deaths: true, display: r => `${r.kills}/${r.deaths}` },
     { name: t("Damage"), hint: t("Damage dealt to enemy champions"), value: r => Math.round(r.damage) },
-    { name: t("Protection"), hint: t("Healing on yourself and allies, plus damage your shields, guards and stances took off a hit"), value: r => Math.round(r.protection) },
-    { name: t("Control"), hint: t("Seconds of control on enemies; a slow counts for less than a stun"), value: r => seconds(r.control) },
+    { name: t("Protection"), hint: t("Healing on yourself and allies plus damage prevented by shields, guards and stances"), value: r => Math.round(r.protection) },
+    { name: t("Control"), hint: t("Seconds of control on enemies; a slow counts for less than a stun"), value: r => Math.round(10 * r.control), display: r => seconds(r.control) },
     { name: t("Score"), hint: scoreFormula(), value: r => r.score, total: true },
   ];
 }
 
-function ScoreTable({ rows, round, viewerSlot, viewerTeam }: { round: number | null; rows: readonly SummaryRow[]; viewerSlot: number; viewerTeam: 0 | 1 }) {
+function ScoreTable({ rows, viewerSlot, viewerTeam, playerNames }: Pick<MatchSummary, "viewerSlot" | "viewerTeam" | "playerNames"> & { rows: readonly SummaryRow[] }) {
   const [selected, setView] = useState<View>("overview");
-  const [unit, select] = useState<number | null>(null);
+  const [marked, setMarked] = useState<number[]>([]);
   if (!rows.length) return null;
-  const chosen = rows.find(row => row.unit === unit);
-  const canInspect = rows.every(row => Number.isFinite(row.basicCasts));
-  const Who = canInspect ? "button" : "span";
-  // During a rolling deployment the previous server has only the score columns.
-  const detailed = rows.every(row => Number.isFinite(row.centerTicks));
-  const view = detailed ? selected : "overview";
-  const fields = columns(view);
+  // Older servers may supply only the overview or only the first three views.
+  const available: View[] = ["overview"];
+  if (rows.every(r => Number.isFinite(r.centerTicks))) available.push("combat", "resources");
+  if (rows.every(r => Number.isFinite(r.basicCasts))) available.push("accuracy", "actions", "ultimate");
+  const view = available.includes(selected) ? selected : "overview";
+  function toggle(slot: number) {
+    setMarked(prev => prev.includes(slot) ? prev.filter(s => s !== slot) : [...prev, slot]);
+  }
+  // Compare the current round across both teams. A column of zeros has no leader.
+  const fields = columns(view).map(field => {
+    const max = Math.max(0, ...rows.map(field.value));
+    const fewestDeaths = field.deaths ? Math.min(...rows.filter(r => r.kills === max).map(r => r.deaths)) : 0;
+    return { ...field, max, fewestDeaths };
+  });
   const teams = [rows.filter((r) => r.team === viewerTeam), rows.filter((r) => r.team !== viewerTeam)];
   return (
     <div className="score-panel">
-      {detailed && (
+      {available.length > 1 && (
         <div className="score-views" role="group" aria-label={t("Statistics")}>
-          {(Object.keys(views) as View[]).map((key) => (
+          {available.map((key) => (
             <button key={key} aria-pressed={view === key} onClick={() => setView(key)}>{t(views[key])}</button>
           ))}
         </div>
@@ -323,22 +375,33 @@ function ScoreTable({ rows, round, viewerSlot, viewerTeam }: { round: number | n
               {team.map((r) => {
                 const ch = getChampion(r.champion);
                 const tile = TILES[r.champion];
+                const name = playerNames?.[r.slot];
                 return (
-                  <tr key={r.unit} onClick={canInspect ? () => select(r.unit) : undefined} className={r.slot === viewerSlot ? "me" : undefined} style={{ "--c": ch.color } as React.CSSProperties}>
+                  <tr key={r.unit} onClick={() => toggle(r.slot)} data-marked={marked.includes(r.slot)} className={r.slot === viewerSlot ? "me" : undefined} style={{ "--c": ch.color } as React.CSSProperties}>
                     <td>
-                      <Who className="score-who" aria-haspopup={canInspect ? "dialog" : undefined}
-                        title={canInspect ? t("Player details") : undefined}>
+                      <button className="score-who" aria-pressed={marked.includes(r.slot)} title={t("Highlight player")}>
                         <span className="score-face">{tile ? <img src={tile} alt="" draggable={false} /> : null}</span>
-                        {ch.name}
+                        <span className="score-identity">
+                          {name && <span title={name} dir="auto">{name}</span>}
+                          <span>{ch.name}</span>
+                          {view === "ultimate" && <small>{ch.abilities.ultimate?.name}</small>}
+                        </span>
                         {r.slot === viewerSlot && <i>{t("you")}</i>}
                         {r.mvp && <b className="mvp">{CROWN}MVP</b>}
-                      </Who>
+                      </button>
                     </td>
-                    {fields.map((field) => (
-                      <td key={field.name} className={field.total ? (r.mvp ? "score-total top" : "score-total") : undefined}>
-                        {field.value(r)}
-                      </td>
-                    ))}
+                    {fields.map(field => {
+                      const n = field.value(r);
+                      const leader = n > 0 && n === field.max && (!field.deaths || r.deaths === field.fewestDeaths);
+                      const share = view === "accuracy" ? n : field.max ? n / field.max : 0;
+                      return (
+                        <td key={field.name} className={field.total ? "score-total" : undefined}
+                          data-leader={leader} title={leader ? t("Highest in column") : undefined}
+                          style={{ "--share": share * 100 + "%" } as React.CSSProperties}>
+                          {field.display ? field.display(r) : n}
+                        </td>
+                      );
+                    })}
                   </tr>
                 );
               })}
@@ -346,67 +409,6 @@ function ScoreTable({ rows, round, viewerSlot, viewerTeam }: { round: number | n
           ))}
         </table>
       </div>
-      {canInspect && chosen && <PlayerDetails row={chosen} round={round} close={() => select(null)} />}
     </div>
-  );
-}
-
-/** Use the selected round's differences, never an average of percentages across rounds. */
-function PlayerDetails({ row, round, close }: { row: SummaryRow; round: number | null; close(): void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
-  const hero = getChampion(row.champion);
-  const rate = (name: string, hits: number, casts: number) => (
-    <div className="player-rate">
-      <dt>{name}</dt>
-      <dd>
-        {casts > 0 && <small>{hits}/{casts}</small>}
-        <b>{casts ? Math.round(100 * hits / casts) + "%" : "—"}</b>
-      </dd>
-      <div className="rate-track" aria-hidden="true"><i style={{ width: (casts ? 100 * hits / casts : 0) + "%" }} /></div>
-    </div>
-  );
-  const stat = (label: string, n: number) => <div><dt>{label}</dt><dd>{Math.round(n)}</dd></div>;
-  return (
-    <dialog ref={dialog} className="player-details" aria-labelledby="player-heading" onClose={close}
-      onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
-      <article style={{ "--c": hero.color } as React.CSSProperties}>
-        <header>
-          <img src={TILES[hero.id]} alt="" />
-          <div>
-            <small>{round === null ? t("Match") : t("Round {{n}}", { n: round + 1 })} · {t("Player details")}</small>
-            <h2 id="player-heading">{hero.name}</h2>
-          </div>
-          <button type="button" aria-label={t("Close")} onClick={() => dialog.current?.close()}>×</button>
-        </header>
-        <dl className="player-rates">
-          {rate(t("LMB accuracy"), row.basicHits, row.basicCasts)}
-          {rate(t("RMB accuracy"), row.heavyHits, row.heavyCasts)}
-          {rate(t("Counters and blocks"), row.defensesTriggered, row.defenses)}
-        </dl>
-        <p>{t("One hit per cast against enemy champions. Each counter or block counts once. A dash means no attempts.")}</p>
-        <div className="player-columns">
-          <section>
-            <h3>{t("Combat")}</h3>
-            <dl>
-              {stat(t("Interrupts"), row.interrupts)}
-              {stat(t("Cast switches"), row.replacements)}
-              {stat(t("Cancelled with C"), row.manualCancels)}
-              {stat(t("Allies saved"), row.saves)}
-            </dl>
-          </section>
-          <section>
-            <h3>{hero.abilities.ultimate?.name ?? t("Ultimate casts")}</h3>
-            <dl>
-              {stat(t("Ultimate casts"), row.ultimates)}
-              {stat(t("Enemies hit"), row.ultimateTargets)}
-              {stat(t("Damage"), row.ultimateDamage)}
-              {stat(t("Healing done"), row.ultimateHealing)}
-            </dl>
-          </section>
-        </div>
-        <p>{t("A save prevents a lethal hit on an ally. Ultimate targets count once per cast. Damage and healing are direct effects only.")}</p>
-      </article>
-    </dialog>
   );
 }

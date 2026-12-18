@@ -28,7 +28,7 @@ export const gulp: Champion = {
   id: "gulp",
   name: "Chanchu",
   role: "Toad swallower · support",
-  blurb: "Swallows what comes at his friend, a shot, a crate or the friend himself, and decides where it comes out. A slow hitter with average health.",
+  blurb: "Swallows shots, crates or allies, then spits them out where he aims.",
   playable: true,
   stats: { hp: 205, radius: 0.75 },
   color: POND,
@@ -62,7 +62,7 @@ export const gulp: Champion = {
       kind: "projectile",
       id: "gulp.spitball",
       name: "Spitball",
-      description: "A spitball ({10 m}): {10 damage} and a fading {40%} [slow] for {0.3 s}. With his mouth full this button is *Spit Out*: what he holds flies out along the aim.",
+      description: "Spits up to {10 m} for {10 damage} and a fading {40%} [slow] for {0.3 s}. With a full mouth, uses *Spit Out* where aimed.",
       icon: "spitball",
       // A shot every 0.65 s: 15.4 damage a second (9 was 13.8, the low end of the roster).
       cooldown: 0.35,

@@ -107,7 +107,7 @@ export function RoomLobby({ lobby, room, error, chat, onSend, onReady, onLeave }
                     {bots && <span className="chip">{difficultyLabels()[room.difficulty]}</span>}
                     {arenaName(room.arena)}
                   </b>
-                  <small>{t("{{name}} is the host and sets the room up", { name: hostName })}</small>
+                  <small>{t("{{name}} sets the room rules", { name: hostName })}</small>
                 </span>
               </div>
             )}
@@ -233,7 +233,7 @@ function BotColumn({ size, difficulty }: { size: number; difficulty: BotDifficul
 
 function LobbyAction(p: { room: RoomState; me: RoomPlayer | undefined; host: boolean; hostName: string; free: 0 | 1 | null; onReady(ready: boolean): void; onStart(): void; onSit(team: 0 | 1): void }) {
   const { room, me } = p;
-  if (room.playing) return <p className="lobby-note">{t("A match is being played: the room waits for it to end.")}</p>;
+  if (room.playing) return <p className="lobby-note">{t("Match in progress")}</p>;
   if (!me) return null;
   const seated = room.players.filter((q) => q.team !== null);
   const start = (
@@ -281,7 +281,7 @@ function RoomChat({ lines, onSend }: { lines: readonly ChatLine[]; onSend(text: 
     <div className="room-chat">
       <span className="field-label">{t("Room chat")}</span>
       <div className="room-chat-log" ref={log}>
-        {lines.length === 0 && <i className="none">{t("Say hello: everyone in the room reads it.")}</i>}
+        {lines.length === 0 && <i className="none">{t("Message everyone in the room")}</i>}
         {lines.map((line) => (
           <div key={line.id}>
             <b className={line.side}>{line.from}:</b> {line.text}
