@@ -30,7 +30,7 @@ export const gulp: Champion = {
   role: "Toad swallower · support",
   blurb: "Swallows shots, crates or allies, then spits them out where he aims.",
   playable: true,
-  stats: { hp: 215, radius: 0.75 },
+  stats: { hp: 205, radius: 0.75 },
   color: POND,
   particles: ["#9ab8ff", "#1f3a99"],
   companion: tadpole,

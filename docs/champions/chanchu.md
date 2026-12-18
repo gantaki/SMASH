@@ -2,7 +2,7 @@
 
 > id `gulp` · data [`packages/content/src/champions/gulp.ts`](../../packages/content/src/champions/gulp.ts),
 > [`companions.ts`](../../packages/content/src/companions.ts) (`tadpole`) · tests `packages/sim/src/gulp.test.ts`
-> · status: first draft: no playtest and no bot batch yet · HP 215
+> · status: first draft: no playtest and no bot batch yet · HP 205
 
 **Swallows what comes at his friend (a shot, a crate, the friend himself) and decides where it comes out.** A
 protector: his damage is low, his one shove and his one escape are the same button, and everything he saves somebody

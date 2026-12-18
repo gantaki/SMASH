@@ -1,7 +1,7 @@
 # Atrax — Spider-masked assassin (melee)
 
 > id `latch` · data [`packages/content/src/champions/latch.ts`](../../packages/content/src/champions/latch.ts)
-> · tests `packages/sim/src/latch.test.ts` · status: simulated duels, human review pending, HP 200
+> · tests `packages/sim/src/latch.test.ts` · status: simulated duels, human review pending, HP 190
 
 **Everyone throws the enemy at a wall; he drives his own.** The kit is played on walls and on landings.
 
@@ -26,7 +26,7 @@
 | Q | Backflip | `counter` stance. The next direct hit is negated and he vaults over the attacker to land behind it: a landing. Nothing is done to the attacker. Ground strikes are not turned | Raised in 0.1 s, then 0.8 s, rooted (every counter); lands 2 m behind, 0.5 s in the air; attacker past 13 m: a 3 m hop toward his aim; cd 11 s |
 | E | Silk Spray | Cone. Control by the slow alone, telegraphed by its cone ("E is control" in [GAME_DESIGN.md](../GAME_DESIGN.md)) | Wind-up 0.3 s (move ×0.5), 8 m, ±25°, 8 dmg + fading `slow` 80% 2 s, cd 9 s |
 | R | Grapple Stake | Companion command (a thing, not a creature). An iron stake thrown in an arc over anything, a ring on the floor where it lands, then driven into the floor: a post 0.8 m across, about 2 m tall. One at a time; a second throw pulls the first out. An ordinary row of `OBSTACLES` (`stake`: hard, breaks, tall, top; [ADR 0049](../adr/0049-a-grapple-stake.md)) | 25 energy, cd 12 s; up to 9 m at 18 m/s; 30 HP in flight; the post 5 s, 50 HP |
-| X | Frenzy | Buff that prices itself (status `frenzy`). He runs faster and every Fang is empowered, but **no other button of his works**, the stake included. He sees every enemy champion (and double) wherever it is, through fog, grass or a veil; he alone, not his side. Control still lands on him | 100 energy, no wind-up, 3 s, +20% speed; 5 heavy strikes for 80 dmg if uninterrupted |
+| X | Frenzy | Buff that prices itself (status `frenzy`). He runs faster and every Fang is empowered, but **no other button of his works**, the stake included. He sees every enemy champion (and double) wherever it is, through fog, grass or a veil; he alone, not his side. Control still lands on him | 100 energy, no wind-up, 3 s, +20% speed; 0.35 s wind-up per Fang, 5 heavy strikes for 80 dmg if uninterrupted |
 
 ## How it plays
 

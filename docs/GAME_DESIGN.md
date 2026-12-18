@@ -455,7 +455,7 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 
 ### Resources
 
-- **Health**: per champion, 170–240 ("Stats").
+- **Health**: per champion, 170–230 ("Stats").
 - **The heal cap** (Battlerite's recovery health; `rules.healCap`). A heal restores health only up to **the lowest health
   the champion has had this round plus 40**; the rest of the bar is gone until the next round. So a scratch can be healed
   off whole, a beating cannot: a healer buys time, not a second health bar, and a long round still ends.
@@ -523,7 +523,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Senba | Shift + Q | **Return to Sender** | The Pleat keeps what it swallows, gates or not; when it closes, the shots fly back out as hers |
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
-| Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 16 shield for nearby allies and herself |
+| Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 14 shield for nearby allies and herself |
 | Ferro | Shift + RMB | **Crosscut** | Two discs meet at the cursor up to 13 m away for 10 damage each. Each returns for 4 damage |
 | Ferro | Shift + Space | **Remanence** | Both ends of the blink apply `magnet` for 2.5 s and knock enemies within 3 m back 2.5 m. Both can cause a wall slam. |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
@@ -539,7 +539,7 @@ champion has a page in [`champions/`](champions/).
 
 | Stat | Meaning | Range |
 |---|---|---|
-| `hp` | Health pool | 170–240: 170 the frailest (Pyra, Lune), about 190 average, 220–240 the toughest (Rosmar, Krom) |
+| `hp` | Health pool | 170–230: 170 the frailest (Pyra, Lune), about 190 average, 220–230 the toughest (Rosmar, Krom) |
 | `radius` | Collision and hit radius | 0.7 m (Chanchu 0.75) |
 
 Every champion runs at `rules.movement.speed` (**6.6 m/s**; the stone arena is 36 m across) and is shoved the distance on
@@ -603,7 +603,7 @@ alone, at least two basic hits' worth, whatever else it does. What makes it the 
 thing on R, a status) stays and is paid for out of its damage and its cooldown. Battlerite's RMBs are read in
 [`BATTLERITE_REFERENCE.md`](BATTLERITE_REFERENCE.md) §8; its timings in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §3.
 
-**The budget**, by what the shot carries besides its damage (health is 170–240):
+**The budget**, by what the shot carries besides its damage (health is 170–230):
 
 | It carries | Damage | Wind-up | Move while winding up | Cooldown |
 |---|---|---|---|---|
@@ -701,7 +701,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Chanchu | Bog | a delayed area: `slow` and `ground`; a second in it on end sinks into `root` 0.8 s |
 | Tenebra | Jinx | a shot: `jinx`, ending in a `silence` if they press |
 | Atrax | Silk Spray | a cone: a fading 80% `slow` |
-| Senba | Paper Frog | a delayed area: `frog` 2 s, broken by 20 damage |
+| Senba | Paper Frog | a delayed area: `frog` 2 s, takes 25% more damage and breaks at 20 damage |
 | Trill | Tacet | a shot: a 40% `slow` 2 s and `lento` 50% 3 s |
 | Solara | Solar Flare | a delayed flash that limits sight to 2.5 m for 1.5 s |
 | Zari | Sealed Lips | a delayed circle plants one needle, pushes enemies 2.5 m away from it and silences them for 1 s |
@@ -755,7 +755,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Tadpole (flies) | [Chanchu](champions/chanchu.md) | rides an ally 4 s in a bubble that takes their damage; half of what is left of it heals them |
 | Votives (flies) | [Tenebra](champions/tenebra.md) | candles set down in a glyph circle 3 s: the first enemy to cross its line is stunned |
 | Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
-| Crane (flies) | [Senba](champions/senba.md) | hangs 5 s; a gate under it and a gate where she stood |
+| Crane (flies) | [Senba](champions/senba.md) | instantly takes Senba to the far gate and holds both gates open for 5 s |
 | Fork | [Trill](champions/trill.md) | stands 6 s; its hum gives tempo, a Note through it rings a pulse |
 | Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m |
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |

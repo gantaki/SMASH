@@ -367,7 +367,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * A polymorph (Senba's Paper Frog): no abilities and no basic attack; it still walks, slower by its StatusSpec.slow. It ends once its bearer has
    * taken `amount` damage since it was put on, or when its time is up. Champions only.
    */
-  frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "head", description: "Turned into a frog: walks slower, can't attack or cast. Ends after enough damage.", label: "frog", color: "#3fae5a", rank: 3 },
+  frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "head", description: "Walks slower, can't attack or cast. Takes extra damage until the spell breaks.", label: "frog", color: "#3fae5a", rank: 3 },
 
   /** Every cooldown of the champion runs `amount` (a fraction) faster. Champions only: a companion has no cooldowns. */
   tempo: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "more" }, blocks: {}, mote: "head", description: "Every cooldown runs faster.", label: "tempo", color: "#b06bff", rank: 1 },
@@ -445,4 +445,6 @@ export interface StatusSpec {
    * frog's body, not a `slow` status, and only cleansing the frog ends it.
    */
   slow?: number;
+  /** Extra damage taken as a fraction, independent of the remaining break threshold. */
+  damageTakenBonus?: number;
 }

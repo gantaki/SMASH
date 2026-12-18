@@ -209,7 +209,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `disarm` | DISARM (3) | control | longest | No basic attack (a companion cannot bite or shoot); interrupts a basic attack's wind-up | unused |
 | `ground` | GROUND (3) | control | longest | No mobility; walks, attacks and casts. Does not interrupt. Champions only | Bog, Tangle |
 | `adrift` | ADRIFT (3) | control | longest | No walking and no mobility; every shove, tug and drag carries it `amount` further | unused |
-| `frog` | FROG (3) | control | replace | A polymorph: no abilities and no basic attack; it walks, slower by the spec's own `slow` (a steady fraction, gone with the frog). Interrupts. Ends once its bearer has taken `amount` damage, or with its time. Champions only | Paper Frog |
+| `frog` | FROG (3) | control | replace | A polymorph: no abilities and no basic attack; it walks, slower by the spec's own `slow` (a steady fraction, gone with the frog). Interrupts. Paper Frog increases damage taken by 25%, including the breaking hit. Ends once its bearer has taken `amount` damage, or with its time. Champions only | Paper Frog |
 | `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, zones, rifts, a bump |
 | `burn` | BURN (1) | debuff | most | `amount` damage a second in 0.5 s ticks; does not give a veil away. Champions only | Pyra's shots, Firewall and Wisp; Gochu's Tteokbokki, trail, Crab Ramen and Kimchi Jar; hot stone |
 | `maul` | MAUL (1) | debuff | longest | A hound pursues the bearer. Each 0.5 s tick deals half of `amount` in bite range with a clear path. Escaping or leaving the ground avoids the tick | Run to Ground |

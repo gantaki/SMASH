@@ -27,7 +27,7 @@ const NUDGE: CompanionInteraction = { kind: "nudge", distance: 1.5, speed: 14 };
  */
 const BULLET: ProjectileSpec = {
   speed: 36,
-  range: 8.5,
+  range: 9,
   // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
   radius: 0.3,
   // The first round of the drum; the rest are in DRUM.damage.
@@ -61,7 +61,7 @@ export const tally: Champion = {
         kind: "projectile",
         id: "tally.sixShooter",
         name: "Six-Shooter",
-        description: "Each of {6} shots ({8.5 m}) hits harder, from {3 damage} to {8 damage}. Empty drum starts [reload] for {1.2 s}. A {1.2 s} pause also reloads and resets to {3 damage}.",
+        description: "Each of {6} shots ({9 m}) hits harder, from {3 damage} to {8 damage}. Empty drum starts [reload] for {1.2 s}. A {1.2 s} pause also reloads and resets to {3 damage}.",
         icon: "bullet",
         // A shot every 0.14 s: the drum is out in under a second.
         cooldown: 0.1,
@@ -77,6 +77,7 @@ export const tally: Champion = {
       {
         id: "tally.sixShooter.ex",
         name: "Fanfire",
+        range: 8.5,
         description: "As *Six-Shooter*, but all bullets left fire at once, {6°} apart; one hits an enemy: {8 damage}, *Knockback* {4.5 m} point-blank, down to a {weak} {1.5 m} at {8.5 m}. Empties the drum.",
         // A beat longer than a single shot: the whole drum is a blow worth seeing coming.
         castTime: 0.25,
@@ -169,7 +170,7 @@ export const tally: Champion = {
       cooldown: 9,
       castTime: 0.25,
       castMoveMultiplier: 0.1,
-      // The sheriff ropes the runner: for two seconds the catch stays inside her revolver's 8.5 m, or is pulled up short
+      // The sheriff ropes the runner: for two seconds the catch stays inside her revolver's 9 m, or is pulled up short
       // (a root earned by the enemy's own move, the control budget's rule 4). Her own Kickback away snaps it too: lasso,
       // then jump back, and the catch is held where it stood. It was a net, a plain 1 s root.
       speed: 34,

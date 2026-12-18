@@ -1,0 +1,162 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SMASH · Сила героев</title>
+<style>
+*{box-sizing:border-box}body{background:#10161d;color:#ecf1f4;font:15px/1.5 system-ui;margin:0}main{max-width:1350px;margin:auto;padding:3vw}small,p,summary{color:#afc0cb}h1{font-size:clamp(28px,4vw,52px);margin:6px 0;letter-spacing:-.04em}h2{margin:0 0 10px}b,h2,summary{color:#70e4c0}button,select,input{font:inherit;accent-color:#70e4c0}button,select{border:1px solid #425361;border-radius:7px;background:#1b2531;color:inherit;padding:7px 12px;cursor:pointer}button:hover,tr:hover,.active{background:#24413f}nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:22px 0}details,aside,.wrap{background:#17212b;border:1px solid #30404e;border-radius:12px;overflow:auto}aside,details{padding:18px}details{margin:14px 0}summary,tr{cursor:pointer}section{display:grid;grid-template-columns:1.65fr 1fr;gap:16px;align-items:start}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{padding:7px 10px;border-bottom:1px solid #2a3843}td:first-child,th:first-child{text-align:left}th{font-size:13px;color:#afc0cb}th button{padding:0;border:none;background:none}td.pick{color:#70e4c0;font-weight:bold;background:linear-gradient(90deg,#28645675 var(--p),transparent 0)}aside table{font-size:13px}aside td{padding:4px}label{display:flex;align-items:center;gap:8px}aside label{justify-content:space-between}input[type=number]{width:58px;background:#10161d;border:1px solid #425361;color:white;padding:4px}footer{display:flex;flex-wrap:wrap;gap:12px}aside input{width:42%}strong{color:#ffca80} @media(max-width:980px){section{grid-template-columns:1fr}.wrap{max-height:55vh}th{position:sticky;top:0;background:#17212b}}
+
+#board{max-height:72vh}#board th{position:sticky;top:0;background:#17212b;z-index:2;vertical-align:bottom}
+#board th span{writing-mode:vertical-rl;transform:rotate(180deg);display:block;margin:auto}
+#board td,#board th{padding:4px;text-align:center}
+#board td:first-child,#board th:first-child{position:sticky;left:0;background:#17212b;text-align:left;padding-left:10px;z-index:1}
+#board th:first-child{z-index:3}#board button{padding:4px;min-width:35px;border-radius:4px;border:1px solid transparent;font-size:14px}
+#board button:hover,#board .focus{border-color:white}#board tr:hover td:first-child{color:#70e4c0}
+#pair{margin:14px 0}#pair section{grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr))}
+#pair td{padding:3px 6px}#pair table{white-space:normal}#pair h2{margin:0}
+</style>
+<main>
+<b>SMASH　 /　 БАЛАНС　 ·　 03</b>
+<h1>Матрица дуэлей</h1>
+<p>Индекс от 0 до 100 для равных по опыту игроков. Это гипотеза о силе набора способностей. Разницу в 1–3 балла пока считайте ничьей.</p>
+<nav><select id="mode" aria-label="Формат"><option>1×1</option><option>2×2</option><option>3×3</option></select>
+<select id="skill" aria-label="Освоение"><option value="4">Новичок</option><option value="2" selected>Освоил героя</option><option value="0">Потенциал без штрафа</option></select>
+<select id="arena" aria-label="Арена"></select>
+<select id="plan" aria-label="Энергия"><option value="all">Энергия · оба плана</option><option value="cycle">Тратить на R и EX</option><option value="ult">Копить на X</option><option value="off">Без энергии</option></select>
+<label>Базовая точность <input id="accuracy" type="range" min="45" max="90" value="69"><output id="pc"></output></label>
+<label>Эффект стен Krom <input id="wall" type="range" min="0" max="100" value="53"><output id="wc"></output></label>
+<button id="pairs">CSV · 190 пар</button>
+<button id="reset">Сбросить правки</button><button id="csv">Скачать CSV</button></nav>
+<p>Строка играет против столбца. <b>Выше 50 — преимущество строки</b>, <strong>ниже 50 — преимущество столбца</strong>. Слева среднее по 19 соперникам. Выберите ячейку для разбора.</p>
+<div id="board" class="wrap"></div><aside id="pair"></aside>
+<details><summary>Как устроена дуэль и где модель может ошибаться</summary>
+<p>Для каждой пары берём шесть арен поровну. На каждой оба героя либо тратят энергию на R и EX, либо копят на X. Усредняем 12 вариантов. Это расчёт ожидаемого обмена уроном с шагом 0,5 с, без ИИ. Отсчёт идёт до первой смерти или до 30 с. Балл строки равен 50 плюс половина разницы оставшегося здоровья в процентах от личного максимума. Например, 40% против 0% дают 70 баллов. Одновременная смерть даёт 50. Разброс показывает крайние сценарии, не доверительный интервал.</p>
+<p>Из игры взяты HP, ДПС ЛКМ на манекене, дальность и скорость основных снарядов, касты, откаты, лимит лечения и правила энергии. Точность снижается с ростом времени каста и полёта, мобильности цели и сложности исполнения. Для ближнего удара есть бонус точности, но время в радиусе зависит от рывков, контроля, притягивания и укрытий. Контроль сокращает доступное время атаки и повышает долю попаданий, если удар успевает до выхода цели из контроля. Это оценка возможности комбинации, без проверки траектории каждого удара.</p>
+<p>Укрытия оцениваются по числу твёрдых препятствий и размеру карты. Шипы усиливают столкновения. Эффект стен Krom задаёт долю полезного времени E под обстрелом с учётом обхода и разрушения. Учитываются два стартовых заряда лишь приближённо. Точные маршруты, лёд, телепорты, ловушки арены, сферы, центр и сужение не разыгрываются.</p>
+<p>Ценность отдельных эффектов, срывы лечения, бонусы преследования и сила контроля заданы вручную в scripts/matchups.mjs. Q приближён конечным запасом защиты на время действия. ПКМ, Space и E впервые применяются на 1, 3 и 2 секунде, далее по откату. Урон и лечение дают энергию. R, EX и X представлены прибавкой к урону или защите с расходом энергии. EX учитывает один вариант на героя, без точного воспроизведения общей перезарядки с базовым умением. Поведение людей и выбор момента для комбо ещё предстоит проверить.</p></details>
+<h2>Рейтинг героев</h2><section><div class="wrap"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><aside id="card"></aside></section>
+<details><summary>Выживаемость в дуэли · условия эксперимента</summary>
+<p>Три теста в игровом симуляторе. Grakk непрерывно атакует с 2 м, Pyra стреляет с 7 м непрерывно либо раз в 1,5 с. У обоих только ЛКМ. Позиции принудительно восстанавливаются каждый тик. Тест заканчивается при смерти или через 45 секунд. Знак ≥ отмечает выживших. «Без» — время без нажатия защитных кнопок. Хил — фактически восстановленные HP с учётом лимита лечения. Щит — только поглощение, без блоков, снижения урона и попаданий в стены.</p>
+<p>Скрипт применяет Q по готовности. Krom против стрелка сначала ставит E между собой и Pyra и не перекрывает стену щитом намеренно. При потере 12 HP Phalena и Solara используют быструю ПКМ на себя, Chanchu, Trill, Tenebra и Atrax направляют ПКМ во врага. Вблизи Solara ещё прыгает на месте, Atrax использует усиленную ЛКМ. Нет R, EX, ульты, подбора сфер, обхода стен, ручного уклонения или оптимизации таймингов. Этот тест особенно выгоден стационарным укрытиям и недооценивает мобильность и условное лечение.</p>
+<p>Столбец «Жив.» показывает средний процент от ориентиров 20, 30 и 45 секунд с ограничением до 100 в каждом тесте. Это отдельная диагностика. В рейтинг 1×1 входят только результаты матрицы.</p></details>
+<details id="team"><summary>Как получается оценка · веса выбранного формата</summary>
+<p>Индекс равен средневзвешенному баллу минус штраф за сложность. Меняйте веса по форматам и оценки в карточке. Изменения действуют до перезагрузки. Нажмите на заголовок для сортировки.</p>
+<footer id="weights"></footer><p id="formula"></p>
+</details>
+<details><summary>Замеры ЛКМ и методика для 2×2 и 3×3</summary>
+<p>В @smash/sim герой 30 секунд держит ЛКМ против неподвижной Pyra с увеличенным запасом здоровья на пустой площадке. Расстояние между центрами фиксировано. Учитывается нанесённый урон, включая серии, перезарядку и возврат дисков. Ноль на 7 м означает, что цель вне досягаемости. ДПС полной ротации и точность людей не измерялись.</p>
+<p>Баллы ЛКМ = 5 × (0,8 × ДПС на 2 м + 0,2 × ДПС на 7 м). Это допущение о доступе к цели. Запас здоровья = HP / 2,5. Темп = среднее для ПКМ, Space, Q и E от 100 × 5 / (базовый откат + каст). Баллы ограничены сотней. ЛКМ уже включает время атак. R и X требуют энергии и в темп не входят. Заряды, удержание, задержки после каста и сокращения откатов в темпе не учтены.</p>
+<p>Остальные оценки выставлены вручную по текущим умениям. 0 — эффекта нет, 1 — эпизодический, 3 — регулярно полезен, 5 — определяет игру героя. Каждая ступень даёт 20 баллов по оси. Взрывной урон оценивает короткую комбинацию, контроль — срыв действий и перемещение врага, зона — влияние на пространство и несколько целей. Защита учитывает щиты и блоки, помощь — защиту и усиление союзников без прямого лечения. Хил оценивает возможности восстановления, а не фактический HPS. В дуэли вклад союзных эффектов равен нулю.</p>
+<p>Сложность от 1 до 5 отражает требования к прицелу, позиции, таймингу и подготовке комбинации. Штраф линейный и пока не подтверждён матчами. 100 означает максимум по всем значимым осям. 50 не означает баланс или вероятность победы 50%. В 3×3 на помощь и лечение союзников отведено 22 балла из 100. Это даёт преимущество универсалам, особенно при взаимоисключающих способностях. Для проверки уменьшите оба веса и сравните порядок героев. Арены, составы, конкретные контрпики и оптимальный расход энергии на EX отдельно не моделируются.</p>
+</details>
+<details><summary>Как проверить на людях</summary><p>Сначала выберите одну спорную пару и один формат. На одной арене поменяйте игроков героями, затем сторонами. В командах сохраните остальных героев и повторите с другим составом. Записывайте по раундам опыт игроков, результат, время в бою, попадания, урон, полезное лечение без излишков, поглощение и время контроля. Отдельно отметьте событие из карточки героя.</p><p>Сначала проверяйте допущение, которое меняет вывод, например долю попаданий обратным диском. Исправляйте оценку по повторяемому эффекту. Веса проверяйте на следующих матчах с другими игроками. Несколько побед одной группы не доказывают дисбаланс.</p></details>
+<small>Обновить данные из корня SMASH — node scripts/hero-power.mjs · После изменения механик пересмотрите ручные оценки в скрипте.</small>
+</main>
+<script>
+/*MODEL*/
+const config=/*OPTIONS*/{};
+let result,duo=['Krom','Solara'];
+const original=/*ROSTER*/[];
+const axes=['Взрывной урон','Контроль','Самолечение','Хил союзников','Защита','Мобильность','Помощь союзникам','Зона','Сложность'];
+const labels=['ЛКМ','HP','Темп',...axes.slice(0,8),'Выживаемость 1×1'];
+const defaults=[
+ [19,0,6,13,13,0,0,0,9,0,5,35],
+ [18,7,7,13,14,4,7,7,7,9,7,0],
+ [13,6,6,11,14,3,10,6,6,12,13,0]
+];
+const el=id=>document.getElementById(id);
+let heroes,weights,selected,sort=1,dir=-1;
+const mode=()=>el('mode').selectedIndex;
+const cap=x=>Math.min(100,Math.max(0,x));
+function survival(h){
+ const i=-1;
+ const scores=h.trials.map((t,j)=>cap(100*t.seconds/[20,30,45][j]));
+ return i<0?scores.reduce((a,b)=>a+b,0)/3:scores[i];
+}
+function metrics(h){
+ const tempo=h.skills.slice(1,5).reduce((s,[,cast,cd])=>s+cap(500/(cast+cd))/4,0);
+ return [cap(4*h.near+h.far),h.hp/2.5,tempo,...h.grades.slice(0,8).map(x=>20*x),survival(h)];
+}
+function score(h,m){
+ if(!m)return +result.ranking.find(x=>x.name===h.name).score.toFixed(2);
+ const w=weights[m],sum=w.reduce((a,b)=>a+b,0);
+ if(!sum)return null;
+ return Math.round(cap(metrics(h).reduce((s,x,i)=>s+x*w[i],0)/sum-(h.grades[8]-1)*Number(el('skill').value)));
+}
+const columns=['Герой','1×1','2×2','3×3','Жив.','ДПС 2 м','7 м','HP','Сложн.'];
+const values=h=>[h.name,...weights.map((_,i)=>score(h,i)),Math.round(survival(h)),h.near,h.far,h.hp,h.grades[8]];
+el('arena').innerHTML='<option value="all">Все 6 арен</option>'+config.maps.map(m=>'<option value="'+m.id+'">'+m.name+'</option>').join('');
+const settings=()=>['arena','plan','accuracy','wall','skill'].map(id=>el(id).value).join(' / ');
+const fixed=n=>n.toFixed(1);
+function updateBoard(){
+ const maps=config.maps.filter(m=>el('arena').value==='all'||el('arena').value===m.id);
+ const plan=el('plan').value;
+ el('pc').value=el('accuracy').value+'%';
+ el('wc').value=el('wall').value+'%';
+ result=matrix(heroes,{...config,maps,plans:plan==='all'?config.plans:[plan],
+   penalty:+el('skill').value,accuracy:el('accuracy').value/100,wall:el('wall').value/100});
+ const names=result.ranking.map(x=>x.name);
+ el('board').innerHTML='<table><thead><tr><th>Герой</th><th>1×1</th>'+names.map(n=>'<th><span>'+n+'</span></th>').join('')+'</tr></thead><tbody>'+
+ result.ranking.map(({name:a,score:s},i)=>'<tr><td>'+ (i+1)+'. '+a+'</td><td><b>'+fixed(s)+'</b></td>'+names.map(b=>{
+   if(a===b)return '<td>·</td>';
+   const v=result.grid[a][b].score;
+   const tint=v>=50?'46,173,141':'203,109,49';
+   const key=a+' '+b;
+   return '<td><button data-key="'+key+'" title="'+a+' vs '+b+' · '+fixed(v)+'" style="background:rgba('+tint+','+Math.min(.86,.05+Math.abs(v-50)/40)+')">'+Math.round(v)+'</button></td>';
+ }).join('')+'</tr>').join('')+'</tbody></table>';
+ focusPair();
+}
+function focusPair(){
+ const [a,b]=duo,m=result.grid[a][b];
+ el('board').querySelector('.focus')?.classList.remove('focus');
+ el('board').querySelector('[data-key="'+duo.join(' ')+'"]').classList.add('focus');
+ const fields=['Цель в зоне ЛКМ, %','Точность ЛКМ, %','С учётом контроля, %','Контроль цели, % времени','Окно без Q, с','ДПС после защиты','Лечение, HP','Потери хила от срыва, HP','Поглощено, HP','Получено энергии','R за бой','EX за бой','X за бой','Осталось HP'];
+ const line=(name,x,y)=>'<tr><td>'+name+'</td><td>'+fixed(x)+'</td><td>'+fixed(y)+'</td></tr>';
+ const ordered=Object.entries(result.grid[a]).sort((x,y)=>y[1].score-x[1].score);
+ const links=items=>items.map(([n,v])=>n+' '+fixed(v.score)).join(' · ');
+ el('pair').innerHTML='<section><div><h2>'+a+' против '+b+'</h2><h1>'+fixed(m.score)+' / '+fixed(100-m.score)+'</h1><p>Диапазон для '+a+' от '+fixed(m.low)+' до '+fixed(m.high)+' · Средняя длительность '+fixed(m.time)+' с</p><b>Удобные соперники для '+a+'</b><p>'+links(ordered.slice(0,3))+'</p><strong>Трудные соперники</strong><p>'+links(ordered.slice(-3).reverse())+'</p><small>Показатели усреднены по выбранным сценариям. Клик по обратной ячейке меняет стороны.</small></div><table><tr><th>За дуэль</th><th>'+a+'</th><th>'+b+'</th></tr>'+fields.map((f,i)=>line(f,m.left[i],m.right[i])).join('')+'</table></section>';
+}
+el('board').onclick=e=>{
+ const key=e.target.dataset.key;
+ if(!key)return;
+ duo=key.split(' ');
+ focusPair();
+ el('pair').scrollIntoView({block:'nearest'});
+};
+el('pairs').onclick=()=>{
+ const rows=[['Герой','Соперник','Индекс','Мин','Макс','Арена / план / точность / стены / сложность'],...result.pairs.map(([a,b,...v])=>[a,b,...v.map(x=>x.toFixed(3)),settings()])];
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.join(',')).join('\n')],{type:'text/csv;charset=utf-8'}));
+ a.download='duel-pairs.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+
+function list(){
+ updateBoard();
+ el('team').hidden=!mode();
+ el('head').innerHTML='<tr>'+columns.map((x,i)=>'<th><button data-i="'+i+'">'+x+(i===sort?(dir<0?' ↓':' ↑'):'')+'</button></th>').join('')+'</tr>';
+ const data=heroes.map(values).sort((a,b)=>dir*(sort?a[sort]-b[sort]:a[0].localeCompare(b[0])));
+ el('rows').innerHTML=data.map(row=>'<tr tabindex="0" data-name="'+row[0]+'" class="'+(selected.name===row[0]?'active':'')+'">'+row.map((v,i)=>'<td '+(i===mode()+1?'class="pick" style="--p:'+v+'%"':'')+'>'+(v??'—')+'</td>').join('')+'</tr>').join('');
+ const s=score(selected,mode());
+ el('formula').textContent=selected.name+' · '+(s===null?'Задайте хотя бы один вес':labels.map((k,i)=>k+' '+Math.round(metrics(selected)[i])+' × '+weights[mode()][i]).filter((_,i)=>weights[mode()][i]).join(' + ')+' → делим сумму на '+weights[mode()].reduce((a,b)=>a+b,0)+', вычитаем '+(selected.grades[8]-1)*el('skill').value+' за сложность. Итог '+s+'. Показатели здесь округлены.');
+ el('result').textContent=s??'—';
+}
+function render(){
+ const h=selected;
+ el('card').innerHTML='<h2>'+h.name+' · <span id="result"></span> / 100</h2><p>'+h.note+'</p><b>Сколько прожил · секунды</b><table><tr><th>Противник</th><th>Без</th><th>С защитой</th><th>Хил</th><th>Щит</th></tr>'+h.trials.map((t,i)=>'<tr><td>'+['Grakk','Pyra','Pyra / 1,5 с'][i]+'</td><td>'+t.bare+'</td><td><b>'+(t.capped?'≥':'')+t.seconds+'</b></td><td>'+Math.round(t.healed)+'</td><td>'+Math.round(t.shield)+'</td></tr>').join('')+'</table><p><small>≥45 — дожил до конца теста.'+h.trials.map((t,i)=>t.capped?' Осталось '+t.hp+' HP ('+['Grakk','Pyra','Pyra / 1,5 с'][i]+').':'').join('')+' Хил и щит в HP. Оценки лечения и помощи ниже действуют только в командных форматах. Условия под таблицей рейтинга.</small></p><b>Ручные оценки · до 5</b>'+axes.map((x,i)=>'<label>'+x+'<input type="range" min="'+(i===8?1:0)+'" max="5" data-i="'+i+'" value="'+h.grades[i]+'"><output>'+h.grades[i]+'</output></label>').join('')+
+ '<hr><table><tr><th>Кнопка</th><th>Каст, с</th><th>КД, с</th><th>Энергия</th></tr>'+h.skills.map(([name,t,cd,en],i)=>'<tr><td title="'+name+'">'+['ЛКМ','ПКМ','Space','Q','E','R','X'][i]+'</td><td>'+t+'</td><td>'+(cd||'—')+'</td><td>'+en+'</td></tr>').join('')+'</table><small>Базовые значения без удержания и задержки эффекта.</small>';
+ el('weights').innerHTML=labels.map((k,i)=>'<label>'+k+'<input type="number" min="0" max="100" data-i="'+i+'" value="'+weights[mode()][i]+'" '+((!mode()&&[6,9].includes(i))||(mode()&&i===11)?'disabled':'')+'></label>').join('');
+ list();
+}
+el('card').oninput=({target:t})=>{selected.grades[t.dataset.i]=+t.value;t.nextElementSibling.value=t.value;list()};
+el('weights').oninput=({target:t})=>{if(t.value!=="")t.value=cap(+t.value);weights[mode()][t.dataset.i]=+t.value;list()};
+el('weights').onchange=({target:t})=>{if(!t.value)t.value=0};
+el('head').onclick=({target:t})=>{if(t.dataset.i===undefined)return;const i=+t.dataset.i;dir=i===sort?-dir:i?-1:1;sort=i;list()};
+el('rows').onclick=({target:t})=>{selected=heroes.find(h=>h.name===t.closest('tr').dataset.name);render()};
+el('rows').onkeydown=e=>{if(e.key==='Enter')e.target.click()};
+el('mode').onchange=()=>{sort=mode()+1;dir=-1;render()};
+for(const id of ['arena','plan','wall','accuracy'])el(id).oninput=list;
+el('skill').onchange=list;
+el('reset').onclick=()=>{heroes=structuredClone(original);weights=structuredClone(defaults);selected=heroes.find(h=>h.name===selected?.name)??heroes[0];el('arena').selectedIndex=0;el('plan').selectedIndex=0;el('accuracy').value=69;el('wall').value=53;el('skill').value=2;render()};
+el('csv').onclick=()=>{
+ const data=[[...columns,'Сценарий',...['Grakk','Pyra','Pyra 1.5'].flatMap(k=>['сек','лимит','остаток HP','без защиты','хил','щит'].map(x=>k+' '+x)),...axes.slice(0,8),'Штраф за ступень',...weights.slice(1).flatMap((_,m)=>labels.map(k=>columns[m+2]+' вес '+k))],...heroes.map(h=>[...values(h),settings(),...h.trials.flatMap(t=>[t.seconds,t.capped,t.hp,t.bare,t.healed,t.shield]),...h.grades.slice(0,8),el('skill').value,...weights.slice(1).flat()])];
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\ufeff'+data.map(r=>r.join(',')).join('\n')],{type:'text/csv;charset=utf-8'}));link.download='smash-power.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+el('reset').click();
+</script></html>

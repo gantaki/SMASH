@@ -631,6 +631,8 @@ export interface ConeAbility extends AbilityCommon {
    * them). Fixed at the press, as a smash's (SmashAbility.empoweredCastTime).
    */
   empoweredCastTime?: number;
+  /** Wind-up for a heavy strike started during Frenzy only. */
+  frenzyCastTime?: number;
   /**
    * A chain (Battlerite's Freya, Thorn): every `every`-th swing in a row, hit or miss, lands `onHit` in place of the
    * cone's own and starts the chain over; more than `window` seconds without a swing started (a wind-up does not count)
@@ -1752,11 +1754,11 @@ export type CompanionCommand =
    */
   | { kind: "stake"; maxRange: number; duration: number; radius: number; hp: number; maxActive: number }
   /**
-   * A gate pair. Flies to the point and hangs there for `duration`: a gate (a ring of `radius`) opens under it and a
+   * A gate pair. Arrives with the owner instantly and hangs there for `duration`: a gate (a ring of `radius`) opens under it and a
    * second where its owner stood when it was sent. The pair is a two-way portal for as long as it hangs (the rules of
    * PortalDef, packages/sim/src/surfaces.ts): whatever is on the ground or flies as a shot and enters one ring comes
    * out of the other with the same offset and velocity; what leaps or floats passes over. A ring is never laid inside
-   * something solid (the nearest free place). Killed or gone, both gates close. Commanded again while out, it flies
+   * something solid (the nearest free place). Killed or gone, both gates close. Commanded again while out, it moves with the owner
    * to the new point and its own gate opens there; its owner's gate stays where it is.
    */
   | { kind: "gate"; maxRange: number; duration: number; radius: number }

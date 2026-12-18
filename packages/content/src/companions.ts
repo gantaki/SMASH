@@ -439,7 +439,7 @@ export const stake: CompanionDef = {
 };
 
 /**
- * Senba's Crane: a paper crane that flies where it is sent and hangs there, a gate under it and a second where she
+ * Senba's Crane: a paper crane that arrives with Senba and hangs there, a gate under it and a second where she
  * stood when she sent it. It has no blow of its own and is the weak point of her kit: 30 health, and killed, both
  * gates close.
  */
@@ -451,7 +451,6 @@ export const crane: CompanionDef = {
   hp: 30,
   radius: 0.4,
   moveSpeed: 7,
-  // Flown to its point in under a second: the flight is the warning that a gate is about to open there.
   commandSpeed: 14,
   flying: true,
   follow: { angleDeg: 160, distance: 1.2 },
