@@ -31,13 +31,13 @@ describe("channel feedback in the training range", () => {
     expect(ticks).toEqual([0, 30, 60, 90, 120, 150]);
     expect(impacts).toEqual([]);
     expect(me.hp).toBe(160);
-    expect(foe.hp).toBe(240);
+    expect(foe.hp).toBe(foe.maxHp);
   });
 
   it("Whirlwind still damages both the target and the crate", () => {
     const { ticks, impacts, foe } = channel("grakk");
     expect(ticks).toEqual([0, 18, 36, 54, 72, 90, 108, 126, 144]);
     expect(impacts.length).toBeGreaterThan(0);
-    expect(foe.hp).toBe(177);
+    expect(foe.hp).toBe(foe.maxHp - 63);
   });
 });

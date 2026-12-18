@@ -252,6 +252,7 @@ export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit
  * (SmashAbility.empoweredCastTime, ConeAbility.empoweredCastTime).
  */
 export function windUpOf(u: ChampionUnit, a: Ability, state?: MatchState): number {
+  if (a.kind === "cone" && a.frenzyCastTime !== undefined && hasStatus(u, "frenzy")) return a.frenzyCastTime;
   if ((a.kind === "smash" || a.kind === "cone") && a.empoweredOnHit && a.empoweredCastTime !== undefined && powerReady(u)) return a.empoweredCastTime;
   // A chain's last swing has its own wind-up (ConeAbility.combo.castTime); an empowered strike is not part of the chain.
   if (a.kind === "cone" && a.combo?.castTime !== undefined && comboLast(u, a.combo) && !(a.empoweredOnHit && powerReady(u))) return a.combo.castTime;

@@ -120,27 +120,25 @@ function openGates(s: Scene, bx: number, bz: number, ax: number, az: number, asi
 // barrier at (0, 6.5); the line z = 4.5 from x = -9 to x = 6 is clear.
 
 describe("the Crane's gate pair", () => {
-  it("opens when the Crane hangs: one ring under it, one where she stood; she is not taken by the ring she stands in", () => {
+  it("opens when the Crane hangs: one ring under it, one where she stood; she travels exactly once at cast", () => {
     const s = scene();
     place(s.b, 0, -10);
     place(s.a, -6, 4.5);
     s.a.energy = QUARTER;
-    s.press(0, "companion", 2, 4.5);
-    const flying = s.run(0.2);
-    // On its way the rings are laid but take nothing.
-    expect(gateOf(s.state, s.a.id)?.open).toBe(false);
-    expect(of(flying, "gateOpen")).toHaveLength(0);
-    const ev = s.run(1);
+    s.press(0, "companion", 5, 4.5);
+    const ev = s.run(TICK_DT);
+    expect(of(ev, "gateOpen")).toHaveLength(1);
     const gate = gateOf(s.state, s.a.id)!;
     expect(gate.open).toBe(true);
     expect(gate.radius).toBe(gateCmd.radius);
-    expect(dist(gate.a, { x: 2, z: 4.5 })).toBeLessThan(1e-6);
+    expect(dist(gate.a, { x: 5, z: 4.5 })).toBeLessThan(1e-6);
     expect(dist(gate.b, { x: -6, z: 4.5 })).toBeLessThan(1e-6);
     expect(dist(s.pet, gate.a)).toBeLessThan(rules.companion.arriveDistance);
     expect(s.a.energy).toBe(QUARTER - fold.abilities.companion!.energyCost!);
-    // She stood in her ring as it opened: she has to step out before a gate takes her.
-    expect(of(ev, "portal")).toHaveLength(0);
-    expect(dist(s.a, gate.b)).toBeLessThan(0.1);
+    expect(of(ev, "portal")).toMatchObject([{ unit: s.a.id, fromX: -6, toX: 5 }]);
+    expect(dist(s.a, gate.a)).toBeLessThan(0.1);
+    expect(of(s.run(1), "portal")).toHaveLength(0);
+    expect(dist(s.a, gate.a)).toBeLessThan(0.1);
     // Its time up, the Crane leaves and the pair is gone.
     const later = s.run(gateCmd.duration);
     expect(s.pet.dead).toBe(true);
@@ -338,7 +336,7 @@ describe("the Crane's gate pair", () => {
     expect(dist(s.b, gate.a)).toBeLessThan(0.1);
   });
 
-  it("commanded again while out, the Crane's ring moves and hers stays; the pair is shut on the way", () => {
+  it("commanded again while out, the Crane's ring moves and hers stays and she arrives immediately", () => {
     const s = scene();
     place(s.b, 0, -10);
     const gate = openGates(s, -6, 4.5, 2, 4.5);
@@ -347,10 +345,10 @@ describe("the Crane's gate pair", () => {
     s.a.cooldowns.companion = 0;
     s.a.energy = rules.energy.max;
     s.press(0, "companion", 2, 10);
-    const flying = s.run(0.2);
-    expect(of(flying, "gateClose")).toHaveLength(1);
-    expect(gateOf(s.state, s.a.id)!.open).toBe(false);
-    s.run(1);
+    const ev = s.run(0.2);
+    expect(of(ev, "gateClose")).toHaveLength(1);
+    expect(of(ev, "gateOpen")).toHaveLength(1);
+    expect(dist(s.a, gate.a)).toBeLessThan(0.1);
     const moved = gateOf(s.state, s.a.id)!;
     expect(s.state.gates).toHaveLength(1);
     expect(moved.id).toBe(gate.id);
@@ -634,20 +632,21 @@ describe("Paper Frog", () => {
     expect((s.b.x - x) / walked).toBeCloseTo(1 - frog.slow!, 1);
   });
 
-  it("ends once its bearer has taken 20 damage since it was put on: not at 12, and a touch of 0 does not count", () => {
+  it("amplifies damage by 25% through the breaking hit, then stops", () => {
     const s = frogged();
     const ctx = ctxOf(s.state);
     expect(statusOf(s.b, "frog")!.amount).toBe(frog.amount);
     // A touch that deals nothing (another circle, a slowing tick).
     applyOnHit(ctx, s.b, { damage: 0, status: [{ id: "slow", amount: 0.3, duration: 1 }] }, s.a, s.a.x, s.a.z);
     expect(statusOf(s.b, "frog")!.amount).toBe(frog.amount);
-    // A Crease's 12: still a frog, with 8 left to take.
-    hurt(ctx, s.b, crease.onHit.damage, s.a);
-    expect(hasStatus(s.b, "frog")).toBe(true);
-    expect(statusOf(s.b, "frog")!.amount).toBeCloseTo(frog.amount! - crease.onHit.damage);
-    // A dart's 9 on top: 21 taken, and it is over.
+    const hp = s.b.hp;
     hurt(ctx, s.b, dart.onHit.damage, s.a);
+    expect(statusOf(s.b, "frog")!.amount).toBeCloseTo(frog.amount! - 12.5);
+    hurt(ctx, s.b, crease.onHit.damage, s.a);
+    expect(s.b.hp).toBeCloseTo(hp - 12.5 - 22.5);
     expect(hasStatus(s.b, "frog")).toBe(false);
+    hurt(ctx, s.b, dart.onHit.damage, s.a);
+    expect(s.b.hp).toBeCloseTo(hp - 35 - 10);
     expect(of(ctx.events, "statusEnd").filter((e) => e.status === "frog").map((e) => e.reason)).toEqual(["broken"]);
   });
 

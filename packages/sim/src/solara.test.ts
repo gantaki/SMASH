@@ -94,8 +94,8 @@ describe("Solara", () => {
     expect(events.find(e => e.t === "groundBurst")).toMatchObject({ radius: 2.5 });
     expect(events.some(e => e.t === "projectileSpawn")).toBe(false);
     expect(foe.hp).toBe(foe.maxHp);
-    expect(a.hp).toBe(182);
-    expect(ally.hp).toBe(ally.maxHp - 5);
+    expect(a.hp).toBe(181);
+    expect(ally.hp).toBe(ally.maxHp - 6);
     expect(a.cooldowns.secondary).toBeGreaterThan(4.7);
   });
   it.each([false, true])("only a full hold expands the bloom and charges its cost (%s)", full => {
@@ -108,7 +108,7 @@ describe("Solara", () => {
     if (!full) s.held = [];
     const burst = run(0.5).find(e => e.t === "groundBurst");
     expect(burst?.radius).toBe(full ? 3.5 : 2.5);
-    expect(ally.hp).toBe(ally.maxHp - (full ? 11 : 35));
+    expect(ally.hp).toBe(ally.maxHp - (full ? 13 : 35));
     expect(a.hp).toBe(full ? 180 : 190);
   });
   it("pays from the disc and converts only excess healing into a temporary shield", () => {
@@ -120,8 +120,8 @@ describe("Solara", () => {
     cast("secondary", a, 1);
     expect(pet.hp).toBe(25);
     expect(a.hp).toBe(190);
-    expect(statusOf(a, "shield")?.amount).toBe(8);
-    expect(statusOf(ally, "shield")?.amount).toBe(3);
+    expect(statusOf(a, "shield")?.amount).toBe(7);
+    expect(statusOf(ally, "shield")?.amount).toBe(1);
     run(2);
     expect(statusOf(ally, "shield")).toBeUndefined();
   });
@@ -129,7 +129,7 @@ describe("Solara", () => {
     const { a, cast, run } = scene();
     cast("q", a, 0.3);
     cast("secondary", a, 0.4);
-    expect(statusOf(a, "shield")?.amount).toBe(20);
+    expect(statusOf(a, "shield")?.amount).toBe(18);
     run(5);
     const burst = cast("secondary", { x: 16, z: 5 }, 0.4).find(e => e.t === "groundBurst");
     expect(burst?.x).toBeCloseTo(9);
@@ -176,7 +176,7 @@ describe("Solara", () => {
   it("shields herself and blinds only when the marker bursts", () => {
     const { a, foe, cast, run } = scene();
     cast("q", a, 0.3);
-    expect(statusOf(a, "shield")?.amount).toBe(20);
+    expect(statusOf(a, "shield")?.amount).toBe(18);
     cast("e", foe, 0.7);
     expect(statusOf(foe, "blind")).toBeUndefined();
     run(0.3);
@@ -190,8 +190,8 @@ describe("Solara", () => {
     ally.z = 1;
     cast("mobility", { x: 0, z: 2 }, 0.8, ex);
     expect(foe.hp).toBe(foe.maxHp - 8);
-    expect(a.hp).toBe(176);
-    expect(statusOf(ally, "shield")?.amount).toBe(ex ? 16 : undefined);
+    expect(a.hp).toBe(175);
+    expect(statusOf(ally, "shield")?.amount).toBe(ex ? 14 : undefined);
     expect(a.cooldowns.mobility).toBeGreaterThan(6);
     if (ex) expect(foe.z).toBeLessThan(0);
   });
@@ -204,12 +204,12 @@ describe("Solara", () => {
     expect(a.dawn).toBeUndefined();
     run(0.1);
     expect(a.hp).toBe(160);
-    expect(statusOf(a, "shield")?.amount).toBe(25);
+    expect(statusOf(a, "shield")?.amount).toBe(23);
     expect(foe.hp).toBe(foe.maxHp);
     a.x = 8;
     run(0.38);
     expect(foe.hp).toBe(foe.maxHp - 24);
-    expect(ally.hp).toBe(ally.maxHp - 60 + 35);
+    expect(ally.hp).toBe(ally.maxHp - 60 + 32);
     expect(a.dawn).toBeUndefined();
   });
   it("can release Dawn at one health inside the disc, spending only the disc", () => {
@@ -243,6 +243,6 @@ describe("Solara", () => {
     s.held = ["secondary"];
     cast("secondary", ally, 1.3);
     expect(a.hp).toBe(10);
-    expect(ally.hp).toBe(ally.maxHp - 23);
+    expect(ally.hp).toBe(ally.maxHp - 24);
   });
 });

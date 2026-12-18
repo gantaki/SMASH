@@ -3,7 +3,7 @@
 > id `cairn` · data [`packages/content/src/champions/cairn.ts`](../../packages/content/src/champions/cairn.ts),
 > the Boulder in [`packages/content/src/companions.ts`](../../packages/content/src/companions.ts) · tests
 > `packages/sim/src/scenario.test.ts` ("Krom"), `packages/sim/src/charge.test.ts` (Ram, Boulder),
-> `packages/sim/src/eSkills.test.ts` ("Krom's Fault Line") · status: art and playtested, HP 240
+> `packages/sim/src/eSkills.test.ts` ("Krom's Fault Line") · status: art and playtested, HP 230
 
 He rebuilds the arena to suit him and drives the enemy into it: with every wall of the arena fixed, he is the one who
 changes its geometry (walls, a ring of walls, a rolling Boulder). Fault Line stuns on impact. He can use the opening to set up a wall slam.

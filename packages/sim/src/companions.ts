@@ -116,7 +116,15 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   // A new command may pin again; its run-up starts from here.
   c.pinned = false;
   c.run = 0;
-  if (cmd.kind === "roll") {
+  if (cmd.kind === "gate") {
+    // aimGate has already found a clear landing and saved the origin. Never re-enter on arrival.
+    c.mode = "gate";
+    c.modeTime = cmd.duration;
+    ctx.events.push({ t: "portal", unit: owner.id, fromX: owner.x, fromZ: owner.z, toX: t.x, toZ: t.z });
+    owner.x = c.x = t.x;
+    owner.z = c.z = t.z;
+    owner.inPortal = true;
+  } else if (cmd.kind === "roll") {
     // A straight line from where it is, whatever lies on it.
     const dx = t.x - c.x;
     const dz = t.z - c.z;
@@ -147,7 +155,7 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     if (cmd.kind === "stake") t = resolveSolid(state, t.x, t.z, cmd.radius);
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
-    if (def.flying && cmd.kind !== "gate") {
+    if (def.flying) {
       for (const o of state.obstacles) {
         const pen = obstaclePenetration(o, t.x, t.z, c.radius + SIGHT_PAD);
         if (pen) t = { x: t.x + pen.nx * pen.depth, z: t.z + pen.nz * pen.depth };
@@ -1179,10 +1187,6 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           // Where it was thrown, the stake is driven in, and the thrown one is gone: what stands is the post.
           driveStake(ctx, c, owner, cmd);
           return leave(ctx, c);
-        } else if (cmd.kind === "gate") {
-          // Where it was sent, it hangs: the pair opens under it (surfaces.ts, which follows this mode).
-          c.mode = "gate";
-          c.modeTime = cmd.duration;
         } else if (cmd.kind === "chase") {
           // Down where it was thrown: it lies there in plain sight until it wakes.
           c.mode = "arm";

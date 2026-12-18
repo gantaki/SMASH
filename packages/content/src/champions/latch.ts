@@ -24,7 +24,7 @@ export const latch: Champion = {
   role: "Spider-masked assassin · melee",
   blurb: "Everyone throws you at a wall; he drives his own. Perches on his line, pounces off walls and stakes, and every landing makes his next strike heavy.",
   playable: true,
-  stats: { hp: 200, radius: 0.7 },
+  stats: { hp: 190, radius: 0.7 },
   color: SILK,
   particles: [PALE, BARK],
   companion: stake,
@@ -49,6 +49,7 @@ export const latch: Champion = {
       // hooks, raised crossed and torn down apart, announced 0.3 s (the owner's call): that wind-up paces
       // a Frenzy, every strike of which is this one, to 80 damage over its 3 s.
       empoweredCastTime: 0.3,
+      frenzyCastTime: 0.35,
       empoweredOnHit: { damage: 16, healsCaster: 8 },
       color: SILK,
       vfx: { code: "latch_fang" },
@@ -162,7 +163,7 @@ export const latch: Champion = {
       kind: "buff",
       id: "latch.frenzy",
       name: "Frenzy",
-      description: "For {3 s} he runs {20%} faster and every *Fang* is [empowered], but no other button of his works. He sees every enemy champion, even hidden, and little else.",
+      description: "For {3 s} he runs {20%} faster and every *Fang* is [empowered] and takes {0.35 s} to wind up, but all other abilities lock. He sees every enemy champion, even hidden, and little else.",
       icon: "frenzy",
       cooldown: 0,
       energyCost: 100,

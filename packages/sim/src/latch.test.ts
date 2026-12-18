@@ -866,6 +866,14 @@ describe("Frenzy: every bite heavy, nothing else", () => {
     }
   });
 
+  it("adds 50 ms only to the empowered wind-up during Frenzy", () => {
+    const s = frenzied();
+    s.run(0.2); // Let the ultimate recovery finish before pressing Fang.
+    s.press(0, "primary", s.b.x, s.b.z);
+    s.run(0.1);
+    expect(s.a.cast?.total).toBeCloseTo(0.35);
+  });
+
   it("struck back to back for the whole of it, the bites deal 80 damage: the heavy bite's longer wind-up paces it", () => {
     const s = frenzied();
     let dealt = 0;
@@ -879,6 +887,7 @@ describe("Frenzy: every bite heavy, nothing else", () => {
       bites += fired(ev, fang.id);
     }
     expect(fang.empoweredCastTime).toBe(0.3);
+    expect(fang.frenzyCastTime).toBe(0.35);
     expect(bites).toBeGreaterThan(4);
     expect(dealt).toBe(80);
   });

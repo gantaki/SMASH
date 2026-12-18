@@ -11,7 +11,7 @@ export const cairn: Champion = {
   role: "Mason · melee",
   blurb: "Rebuilds the arena to suit himself: raises walls, opens furrows and rolls a boulder, then rams his foe into the stone he set. The toughest.",
   playable: true,
-  stats: { hp: 240, radius: 0.7 },
+  stats: { hp: 230, radius: 0.7 },
   color: MOSS,
   particles: ["#cfe8a8", "#4f6b3a"],
   companion: boulder,

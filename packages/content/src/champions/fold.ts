@@ -11,8 +11,7 @@ const CREASE = "#c9655a";
  * An origami sorceress who controls space: the shortest way is the one she folds. The kit is played on her fold, a
  * pair of gates the Crane opens (one under it, one where she stood): two-way, for everyone and everything on the
  * ground and for every shot. Her dart comes out behind the enemy, the wall they were thrown at is suddenly close, and
- * she is beside the Crane in one Slip. Weak to whoever kills the Crane (30 health), walks through her gates before
- * she does, or stands on her at arm's length: she has 185 health and a short defensive shove on Pleat.
+ * she is beside the Crane in one Slip. Weak to whoever kills the Crane (30 health), follows her through the gates, or stands on her at arm's length: she has 185 health and a short defensive shove on Pleat.
  * A first draft: no playtest and no bot batch yet.
  */
 export const fold: Champion = {
@@ -123,7 +122,7 @@ export const fold: Champion = {
       kind: "groundAoe",
       id: "fold.paperFrog",
       name: "Paper Frog",
-      description: "Cast for {0.3 s}. After {0.9 s}, enemies within {2.2 m} of a point up to {9 m} away become a [frog] for {2 s}. No attacks or abilities, {30%} slower. Ends after {20 damage}.",
+      description: "Cast {0.3 s}, delay {0.9 s}. Enemies in a {2.2 m} radius up to {9 m} away become a [frog] for {2 s}. No attacks or abilities, {30%} slower, take {25%} more damage. Ends after {20 damage}.",
       icon: "paperFrog",
       cooldown: 10,
       castTime: 0.3,
@@ -134,7 +133,7 @@ export const fold: Champion = {
       delay: 0.9,
       // A touch: it deals nothing. `amount` is the damage that breaks the frog; `slow` how much slower it hops (the
       // owner's call, 9 December 2026: steady, about 30%).
-      onHit: { damage: 0, status: [{ id: "frog", duration: 2, amount: 20, slow: 0.3 }] },
+      onHit: { damage: 0, status: [{ id: "frog", duration: 2, amount: 20, slow: 0.3, damageTakenBonus: 0.25 }] },
       color: "#3fae5a",
       // A paper frog hops to the circle; an enemy it turns is drawn as one, hopping (render/vfx/fold/Frog.ts).
       vfx: { code: "fold_frog" },
@@ -144,7 +143,7 @@ export const fold: Champion = {
       kind: "companionCommand",
       id: "fold.crane",
       name: "Crane",
-      description: "Flies up to {11 m} away and hangs for {5 s}: a gate opens under it and one where she stood. What walks, is thrown or flies into one comes out of the other.",
+      description: "Opens two gates for {5 s}. Senba instantly travels from her gate to the Crane’s gate up to {11 m} away. What walks, is thrown or flies into one comes out of the other.",
       icon: "crane",
       cooldown: 13,
       energyCost: 25,

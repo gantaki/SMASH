@@ -74,6 +74,11 @@ const drumfire = tally.abilities.ultimate!;
 if (shot.kind !== "projectile" || !shot.magazine || fanfire.kind !== "projectile" || kickback.kind !== "recoil" || overwind.kind !== "buff" || !overwind.spendsMagazine || drumfire.kind !== "projectile" || ticker.command.kind !== "chase") {
   throw new Error("Tala's kit changed shape: these tests are written for a drum, a recoil, a buff paid with the drum, a volley and a mine");
 }
+it("extends the regular revolver only", () => {
+  expect(shot.range).toBe(9);
+  expect(fanfire.range).toBe(8.5);
+});
+
 const drum = shot.magazine;
 /** Seconds of the Overwind a round in the drum buys. */
 const perRound = overwind.spendsMagazine.perRound;

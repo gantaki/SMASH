@@ -1018,7 +1018,7 @@ describe("Zari against a support", () => {
       const before = recipient.hp;
       s.press(1, "secondary", recipient.x, recipient.z);
       s.run(0.8);
-      expect(recipient.hp - before).toBeCloseTo(12 * 0.65);
+      expect(recipient.hp - before).toBeCloseTo(11 * 0.65);
     }
   });
 

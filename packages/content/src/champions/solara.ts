@@ -4,7 +4,7 @@ import { withEx } from "./ex.ts";
 const sun = "#ffcd44";
 const light = "#fff6bc";
 const blue = "#528cff";
-const strike = { damage: 8, healsCaster: 6, heroesOnlyDrain: true };
+const strike = { damage: 8, healsCaster: 5, heroesOnlyDrain: true };
 const disc: CompanionDef = {
   id: "sunDisc",
   name: "Second Sun",
@@ -57,7 +57,7 @@ export const solara: Champion = {
       name: "Solar Bloom",
       icon: "giftOfLife",
       description:
-        "Heals her and allies for {12} in a {2.5 m} radius up to {9 m} away. Hold {0.8 s}: spend {10 health} to heal {24} in {3.5 m}. Excess gives up to {8} [shield] for {2 s}.",
+        "Heals her and allies for {11} in a {2.5 m} radius up to {9 m} away. Hold {0.8 s}: spend {10 health} to heal {22} in {3.5 m}. Excess gives up to {7} [shield] for {2 s}.",
       cooldown: 5,
       castTime: 0.25,
       castMoveMultiplier: 0.45,
@@ -65,8 +65,8 @@ export const solara: Champion = {
       radius: 2.5,
       delay: 0,
       allies: {
-        heal: 12,
-        bloom: { time: 0.8, cost: 10, heal: 24, radius: 3.5, shield: 8, duration: 2 },
+        heal: 11,
+        bloom: { time: 0.8, cost: 10, heal: 22, radius: 3.5, shield: 7, duration: 2 },
       },
       onHit: { damage: 0 },
       color: blue,
@@ -80,7 +80,7 @@ export const solara: Champion = {
         name: "Sunrise",
         icon: "sunrise",
         description:
-          "Leaps up to {7 m}, *Immaterial* in the air. Landing deals {8 damage} within {2.5 m} and restores {6 health} per enemy champion hit.",
+          "Leaps up to {7 m}, *Immaterial* in the air. Landing deals {8 damage} within {2.5 m} and restores {5 health} per enemy champion hit.",
         immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
         maxRange: 7,
         duration: 0.5,
@@ -94,14 +94,14 @@ export const solara: Champion = {
         id: "solara.rise.ex",
         name: "Solar Wind",
         description:
-          "As *Sunrise*, but within {3.5 m}. Adds *Knockback* {3.5 m} and gives her and allies a [shield] of {16} for {2 s}.",
+          "As *Sunrise*, but within {3.5 m}. Adds *Knockback* {3.5 m} and gives her and allies a [shield] of {14} for {2 s}.",
         castTime: 0.1,
         castMoveMultiplier: 0.7,
         landing: {
           radius: 3.5,
           onHit: { ...strike, knockback: { distance: 3.5, duration: 0.2 } },
           cratePush: 7,
-          allies: [{ id: "shield", duration: 2, amount: 16 }],
+          allies: [{ id: "shield", duration: 2, amount: 14 }],
         },
       },
     ),
@@ -113,11 +113,11 @@ export const solara: Champion = {
       icon: "solarCover",
       cooldown: 10,
       description:
-        "Shares {50%} of an ally's damage for {2.5 s}. Her disc pays first if nearby. Range {8 m}, breaks beyond {11 m}. On herself, a [shield] of {20} for {2 s}.",
+        "Shares {50%} of an ally's damage for {2.5 s}. Her disc pays first if nearby. Range {8 m}, breaks beyond {11 m}. On herself, a [shield] of {18} for {2 s}.",
       radius: 0,
       target: { range: 8 },
       redirect: { share: 0.5, reduction: 0, range: 11, duration: 2.5 },
-      status: [{ id: "shield", duration: 2, amount: 20 }],
+      status: [{ id: "shield", duration: 2, amount: 18 }],
       color: light,
       sfx: { fire: "sun_guard" },
     },
@@ -161,12 +161,12 @@ export const solara: Champion = {
       cooldown: 0,
       energyCost: 100,
       description:
-        "After {0.75 s}, spends {30 health}. A wave ({7 m}) cleanses allies and her, heals allies for {35}, gives her a [shield] of {25} for {3 s}. Enemies take {24 damage} and *Knockback* {5 m}.",
+        "After {0.75 s}, spends {30 health}. A wave ({7 m}) cleanses allies and her, heals allies for {32}, gives her a [shield] of {23} for {3 s}. Enemies take {24 damage} and *Knockback* {5 m}.",
       castTime: 0.75,
       castMoveMultiplier: 0,
       radius: 7,
-      wave: { duration: 0.4, cost: 30, heal: 35 },
-      self: [{ id: "shield", amount: 25, duration: 3 }],
+      wave: { duration: 0.4, cost: 30, heal: 32 },
+      self: [{ id: "shield", amount: 23, duration: 3 }],
       onHit: { damage: 24, knockback: { distance: 5, duration: 0.3 } },
       cratePush: 10,
       color: sun,

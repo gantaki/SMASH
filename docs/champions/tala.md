@@ -11,8 +11,8 @@ six: from afar she has the rifle, up close she blasts the enemy into the wall be
 a rifle shot's length from a stunned target.** The references are Battlerite's Jade and the gunslingers of other
 games (a dash that reloads, a drum emptied at once).
 
-She is the roster's third ranged champion, built so as not to be its third kiter. Her revolver is the shortest ranged
-basic attack (8.5 m), **her bullets do not slow**, and after six shots she cannot shoot for 1.2 s, which everyone can
+She is the roster's third ranged champion, built so as not to be its third kiter. Her revolver is a short ranged
+basic attack (9 m), **her bullets do not slow**, and after six shots she cannot shoot for 1.2 s, which everyone can
 see. Her defence has a stated hole: it frees her and makes her fast, and it stops nothing that reaches her. No stun of
 her own, no shield, no damage reduction.
 
@@ -25,7 +25,7 @@ Overwind lasts longer the more rounds it is fed; the Kickback gives all six back
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Six-Shooter | A drum of 6, each round harder: **3, 4, 5, 6, 7, 8 dmg** (33 a drum). The sixth shot puts her under `reload` (no basic attack); 1.2 s without a shot refills it too. A full drum starts cold | Wind-up 0.04 s (move ×0.2), 36 m/s, 8.5 m, r 0.3 m, cd 0.1 s (a shot every 0.14 s), reload 1.2 s |
+| LMB | Six-Shooter | A drum of 6, each round harder: **3, 4, 5, 6, 7, 8 dmg** (33 a drum). The sixth shot puts her under `reload` (no basic attack); 1.2 s without a shot refills it too. A full drum starts cold | Wind-up 0.04 s (move ×0.2), 36 m/s, 9 m, r 0.3 m, cd 0.1 s (a shot every 0.14 s), reload 1.2 s |
 | Shift+LMB | Fanfire (EX) | Every round left at once, 6° apart; one hit a target: 8 dmg + knockback 4.5 m within 2 m, falling to 1.5 m at 8.5 m. Empties the drum | 25 energy, wind-up 0.25 s (move ×0), its own cooldown 6 s (`exCooldown`) |
 | RMB | Longshot | Rifle shot, 28 dmg. **Pierces up to 2** enemies, crates or wood, 7 dmg less each; stone, concrete and raised walls stop it. Sets her Ticker off | Wind-up **0.9 s standing still** (move ×0), 48 m/s, 17 m, r 0.35 m, cd 6 s |
 | Space | Kickback | Recoil: cone ahead, 8 dmg + knockback 3 m; she **jumps back in an arc, over anything, a tall wall included**, *Immaterial* in the middle. **The drum is full again** | Wind-up 0.2 s (move ×0.6), cone 3.5 m ±35°, 7 m back through the air in 0.4 s, cd 8 s |
@@ -60,7 +60,7 @@ Decisions behind the numbers:
 - **The mine hurts enemies only**, or it would stun her against her own wall every time she used it as a way out.
 - **The Overwind is paid in rounds.** A free cleanse and sprint would be the best Q in the roster; hers is worth the
   most when the drum is worth the least (full and cold).
-- **The Lasso** holds nobody still; it keeps them in her revolver's reach (8.5 m) or makes leaving it cost a root.
+- **The Lasso** holds nobody still; it keeps them in her revolver's reach (9 m) or makes leaving it cost a root.
   It replaced a 1 s root: a trap would have repeated her Ticker, and a plain root was the same E as Quill Rain's. Its
   root is earned twice over: by the enemy walking out, or by her own Kickback throwing her 9 m from a tied target.
 
@@ -86,7 +86,7 @@ root keeps her from recoiling, a silence from overwinding.
 - **Wall, then rifle**: the slam's 0.7 s stun is shorter than the Longshot's 0.9 s wind-up. Does the combo still work?
 - Do people read the pips? Is 3 dmg on the first round too little to fire, 8 on the last too much to give up?
 - Is the Overwind (a cleanse and a sprint, cd 8.9 s) the strongest Q in the roster, or is the drum a real price?
-- Do an 8.5 m revolver, bullets that do not slow and a 1.2 s reload make her reachable enough for melee kits?
+- Do a 9 m revolver, bullets that do not slow and a 1.2 s reload make her reachable enough for melee kits?
 - A 7 m jump over any wall on an 8 s cooldown: is she too hard to pin down?
 - The Lasso against melee: a tied melee champion walks *toward* her and never snaps it. Does she miss the old 1 s
   root, or does the Kickback (which snaps it) make up for it?
