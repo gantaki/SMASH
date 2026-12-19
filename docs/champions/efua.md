@@ -66,8 +66,8 @@ Concept drawings: `art-source/characters/efua/concepts/`, a `prompt.md` beside e
 rejected), `round2/` (menacing; **variant B is the design**, with the owner's make-up reference), `round3/` (a redraw that
 changed the skin, rejected). Owed in a redraw of B: only the raised hand, more feminine (no claws).
 
-Portrait and tile: `assets/art/portraits/efua.webp`, `assets/art/tiles/efua.webp`, placeholders cut from the concept
-(keyed off its background and cropped) by `art-source/characters/efua/make_portrait.py`, not drawn as portraits.
+The portrait and select tile are based on variant B. Their PNG sources are in `art-source/characters/efua/`.
+The old `make_portrait.py` recreates the original placeholders and overwrites the current WebP files.
 
 Her model is the owner's Tripo body (`Shaman_GLB.glb`, rigged in Tripo with the Mixamo preset), kept stripped as
 `art-source/characters/efua/tripo/efua_tripo.glb` (its 4096 px PNG colour map saved again as a JPEG, `strip_pbr.py
@@ -135,6 +135,6 @@ pnpm models:pack efua
 - `weaken`'s strength (25%), the haste (25%), Masquerade's 2 s and 3 s, the Rush's 12 damage and 6 s: starting values.
 - **The bot** sends the Spirit onto the enemy and plays the rest by kind; it does not set up the hanging Spirit for a
   Dread or a Rush. No bot batch and no smoke run yet.
-- The model: the Spirit on the field is still a primitive mask, not the one in her hand (a copy of a belt mask), and
-  her portrait and tile are still cut from the concept. The braids' springs (`render/Braids.ts`) are a first setting:
+- The model: the Spirit on the field is still a primitive mask, not the one in her hand (a copy of a belt mask).
+  The braids' springs (`render/Braids.ts`) are a first setting:
   a sharp start swings their tips about half a metre; whether they should swing more is to look at in play.
