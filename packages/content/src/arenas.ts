@@ -32,7 +32,7 @@ const CLASSIC_FLANK = { x: 11, column: 1.2, tuck: 0.1 } as const;
  * on its team's side. It throws whoever steps on it over that hedge onto the dais, to `land`: beside where the orb
  * stands, so its landing's blow reaches the orb (rules.jumpPad).
  */
-const CLASSIC_PAD = { x: 18.5, z: 3.5, radius: 1, land: { x: 1.8, z: 0.5 }, airTime: 0.85 } as const;
+const CLASSIC_PAD = { x: 18.5, z: 3.5, radius: 1.55, land: { x: 1.8, z: 0.5 }, airTime: 0.85 } as const;
 
 /**
  * A pair of powder barrels (an explosive crate: hurt to half, it burns, then it blows up, rules.barrel), one at (x, z)
@@ -259,16 +259,16 @@ const forge: ArenaLayout = {
   ],
 };
 
-/** The Frost Gates: a regular octagon, this far from the centre to each side (38 m across: 18% more floor than the stone arena). */
-const FROST_APOTHEM = 19;
+/** The Frost Gates: a regular octagon, this far from the centre to each side (34 m across). */
+const FROST_APOTHEM = 17;
 /** The spawns stand further out than on the round arenas: the octagon is wider. */
 const FROST_SPAWN = 13;
 /**
- * A gate's centre lies this far out on each diagonal (16.4 m from the centre, the side is 19 m out): its ring ends
+ * A gate's centre lies this far out on each diagonal (14.4 m from the centre, the side is 17 m out): its ring ends
  * short of where a body's centre stops against the wall, so a body thrown into the corner goes through the gate
  * before it can reach the wall.
  */
-const FROST_GATE = 11.6;
+const FROST_GATE = 10.2;
 const FROST_GATE_RADIUS = 1.5;
 /** Shards lie on the diagonals in front of the gates: a step from a throw across the arena. */
 const FROST_SHARD = 8.5;
@@ -280,7 +280,7 @@ const FROST_SHARD = 8.5;
  * across the ice toward the middle. The ice is where a shove carries furthest and ends in a slide, so a fight drifts
  * into the corners, and the gates send it back. The rest of the wall is spiked: a slam anywhere on it hurts more.
  *
- *   - Octagon, 19 m to each side (ADR 0018); ice everywhere but the dais (4.5 m) and the two spawn pads.
+ *   - Octagon, 17 m to each side (ADR 0018); ice everywhere but the dais (4.5 m) and the two spawn pads.
  *   - Two portal pairs: NE ↔ SW and NW ↔ SE, 1.5 m rings in the corners.
  *   - The whole outer wall is spiked (rules.spikes.slamDamage on a slam into it).
  *   - Two ice walls (concrete) beside the middle cut sight between the flanks; low wood barriers before the spawns;
@@ -370,7 +370,7 @@ const QUAY_SHARD = { health: 16, energy: 12 } as const;
  * A jump pad on each far bank, `x` m along it on the side of its health shard: it throws whoever steps on it over
  * the canal onto the dais, to `land`, beside where the orb stands, so its landing's blow reaches the orb.
  */
-const QUAY_PAD = { x: 7, radius: 1, land: { x: 0.5, z: 1.8 }, airTime: 0.8 } as const;
+const QUAY_PAD = { x: 7, radius: 1.45, land: { x: 0.5, z: 1.8 }, airTime: 0.8 } as const;
 
 const canal = (z: number, flowDeg: number): ArenaLayout["surfaces"][number] => {
   const halfDepth = QUAY_CANAL / 2;
@@ -404,7 +404,7 @@ const stalls = (x: number, z: number, halfWidth: number): ObstacleDef[] => [
 /** The jump pad on the far (`s` -1) or the near (`s` 1) bank, and where it lands: each is the other's image across the centre. */
 const quayPad = (s: number): JumpPadDef => ({
   x: s * QUAY_PAD.x,
-  z: s * QUAY_BANK,
+  z: s * (QUAY_STREET + QUAY_CANAL + QUAY_HALF.width) / 2,
   radius: QUAY_PAD.radius,
   to: { x: s * QUAY_PAD.land.x, z: s * QUAY_PAD.land.z },
   airTime: QUAY_PAD.airTime,
@@ -571,7 +571,7 @@ const thunder: ArenaLayout = {
   obstacles: [
     ...[-1, 1].map((s): ObstacleDef => ({ kind: "bumper", x: s * DRUM.x, z: 0, radius: DRUM.radius })),
     ...[-1, 1].flatMap((x) => [-1, 1].map((z): ObstacleDef => ({
-      kind: "concrete", x: x * 4.75, z: z * 6.2, halfWidth: 2.6, halfDepth: 0.55, rotDeg: -38 * x * z,
+      kind: "concrete", x: x * 5.25, z: z * 6.7, halfWidth: 2.6, halfDepth: 0.35, rotDeg: -38 * x * z,
     }))),
     ...barrels(13.5, 8.7),
     ...barrels(13.5, -8.7),

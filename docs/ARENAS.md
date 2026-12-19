@@ -152,12 +152,14 @@ paints them on the floor's tiles (a patch paints every tile whose centre it cove
   over; sight does not go through. Drawn as an oval standing over the ring (Омут: a dark well under a slow spiral of
   the pair's light), as wide as the ring is across, its face to the camera and its top leaned back 25°; the ring
   itself is not drawn. A passage flashes both ovals for half a second and bends them where it crossed.
-- **Jump pad**: a champion that steps on it is thrown to a fixed spot (the arrow on the plate points there; nothing
-  marks the floor where it lands), as a leap. It comes down with a **blow**: enemies and the orb within **2.5 m** take
+- **Jump pad**. A champion, ground companion, crate, barrel or orb touching the plate starts a **1 s** timer.
+  The plate sinks and an amber ring fills. The piston then lifts everyone still touching it, including late arrivals,
+  toward the spot indicated by the arrow. Stepping off leaves the timer running. Each champion lands with a blow.
+  Nearby enemies and the orb within **2.5 m** take
   **10 damage** and are thrown **3 m** away from it (a strong shove: one stopped by something hard is a slam, by
   something soft a bump), crates and barrels there are sent off (`rules.jumpPad`); the floor cracks under it (held
-  1.5 s, gone over 1.5 s). Drawn as a round plate of dressed stone in a bronze rim, a bronze arrow on its sunk face.
-  On the lab and the Stone Arena.
+  1.5 s, gone over 1.5 s). Drawn as a round plate of dressed stone in a bronze rim, two chevrons on its sunk face.
+  Each pad is 3.1 m across in the lab and the Stone Arena, 2.9 m on the Quay.
 - **Rift**: a crack in the floor on a clock for the whole round: **dormant 4 s → sparks 1.5 s → eruption 0.9 s**. While
   it erupts, whoever stands on it takes **8 damage every 0.3 s** and a 30% slow for 0.6 s; leaping or flying over it
   is safe. Rifts hit both teams and companions, and nobody is credited (`rules.rifts`). The Forge is built on them.
@@ -214,7 +216,7 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
   8.4 m long with no gap. Its hedges hide what is behind them and slam like the column, but shots go through them:
   the line cuts sight and the walk, never the fire.
 - **A jump pad on each flank**, 18.5 m out and 3.5 m along it, by the wall beside the hedge on its team's side: it
-  throws whoever steps on it over that hedge onto the dais, beside the orb (1.9 m from the middle), in 0.85 s, and
+  launches its occupants after 1 s over that hedge onto the dais, beside the orb (1.9 m from the middle), in 0.85 s, and
   the landing's blow (10 damage, a 3 m shove, 2.5 m round) reaches the orb where it stands: a way to the orb from
   the flank, over a line that can only be walked round.
 - **A wall across each diagonal** (16.8 m out), a shard a step behind it: on the health diagonal a whole wall of 7 m,
@@ -287,10 +289,10 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
                ╲_________________╱
 ```
 
-- **An octagon**, 19 m from the centre to each side (38 m across, 20.6 m to a corner). Spawns at `z = ±13`.
+- **An octagon**, 17 m from the centre to each side (34 m across, 18.4 m to a corner). Spawns at `z = ±13`.
 - **Ice from wall to wall**, but for packed snow on stone: the dais (4.5 m) and a pad round each spawn. On ice a shove
   carries 75% further and ends in a slide, so a fight drifts toward the wall and the corners.
-- **Four gates**, one in each diagonal side (rings of 1.5 m, 16.4 m out on the diagonals): opposite gates are a portal
+- **Four gates**, one in each diagonal side (rings of 1.5 m, 14.4 m out on the diagonals): opposite gates are a portal
   pair (north-east ↔ south-west, north-west ↔ south-east; each pair drawn in its own colour). Whatever goes into one
   comes out of the other at the same offset and still moving the same way, which is back across the ice toward the
   middle: a body shoved into a corner does not slam, it comes out of the opposite corner sliding at the thrower's
@@ -334,10 +336,10 @@ where a player learns what a wall, a column, a hedge, a barrier and a crate are.
 - **The shards lie on the far banks**, 1.2 m from the water: on the far bank health 16 m toward the west end and
   energy 12 m toward the east one, on the near bank the other way round. Each team has one of each on its own half,
   each across a canal: the health one across the canal that carries it forward.
-- **A jump pad on each far bank**, 7 m along it on the side of its health shard: it throws whoever steps on it over
+- **A jump pad on each far bank**, 7 m along it on the side of its health shard: after 1 s it launches its occupants over
   the canal onto the dais, beside the orb (1.9 m from the middle), in 0.8 s, and the landing's blow reaches the orb
-  where it stands ("Mechanics lab", the jump pad). The pad is nearly as wide as the ledge it lies on: to walk past it
-  is to hug the wall.
+  where it stands ("Mechanics lab", the jump pad). The pad spans nearly the whole ledge. A fighter passing it
+  can step off before it fires.
 - **A round mill yard** (11 m) widens the quay in the middle, with the dais (4 m) on it; it leaves 3.5 m of water past
   it on each side.
 - **Two guardians** (stone statues, 1.5 m in radius) stand on the street's line at the yard's edge (x = ±10), each
@@ -411,17 +413,17 @@ and no sounds of its own (a rift's warning, a stone breaking).
 ### Thunder Court
 
 A mountain temple with a clear path to the orb and open flanks. A regular octagon measures 37 m across
-the flats. The teams start 12.5 m from the centre. Four short stone screens hide the approaches to the drums.
+the flats. The teams start 12.5 m from the centre. Four stone screens 0.7 m thick hide the approaches to the drums.
 Both left and right exits behind each drum stay open. A pair of powder barrels sits along each outer route.
 
-**Echo.** A damaging strike on either drum starts the pair's shared 12 s cooldown. The opposite drum lights up
+**Echo.** A damaging strike on either drum starts the pair's shared 5 s cooldown. The opposite drum lights up
 gold and hums for 0.8 s. A wave 5 m wide then sweeps back to the struck drum in 0.7 s.
 Watch the drum for the warning and sidestep or go airborne to dodge the wave.
 
 - The wave shoves both teams and their ground companions 3.6 m. The orb slides 5.4 m. The strike earns
   credit for the shove. The wave itself deals no damage. Each body can be swept once per wave.
 - Both drums keep their usual 2.2 m kick on contact and 4.5 m bounce on impact throughout the cooldown.
-  Contact alone never rings the pair. The bands dim until the drums are ready again.
+  Contact alone never rings the pair. The bands dim and a dark arc on each drum shrinks until both are ready again.
 - The layout supplies the reach. Timing and displacement come from `rules.echo`. The simulation tracks the
   strike and its contacts in `MatchState.echo` and clears it when the void takes the drums or the round resets.
   The lab keeps its ordinary bumpers even when it shares this court.

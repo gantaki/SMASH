@@ -113,7 +113,6 @@ export class PressWalls {
       mark.renderOrder = FLOOR_MARK_ORDER;
       this.group.add(mark);
       this.sides.push({ sign, face, block, mark });
-      block.scale.set(MIN_THICK, BLOCK_HEIGHT, along * 2);
     }
     this.place(out, out, 0);
   }

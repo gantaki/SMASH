@@ -109,8 +109,8 @@ export const lab: LabConfig = {
   ],
   portals: [{ a: { x: -4.5, z: 7 }, b: { x: 9.5, z: -6.5 }, radius: 1.1 }],
   pads: [
-    { x: 4, z: 14, radius: 1, to: { x: 13, z: -1.5 }, airTime: 0.8 },
-    { x: 1, z: -15, radius: 1, to: { x: -1.5, z: 8.5 }, airTime: 0.8 },
+    { x: 4, z: 14, radius: 1.55, to: { x: 13, z: -1.5 }, airTime: 0.8 },
+    { x: 1, z: -15, radius: 1.55, to: { x: -1.5, z: 8.5 }, airTime: 0.8 },
   ],
   // East: a rift to try (it erupts on its clock from the start).
   rifts: [{ points: [{ x: 9.5, z: 0.5 }, { x: 11, z: 3 }, { x: 12.5, z: 5.5 }], delay: 1 }],

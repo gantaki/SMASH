@@ -10,6 +10,7 @@ import { cylinderInMetres, drawnPaint } from "../kit/drawn.ts";
 import { ENV_INK, inkMaterial, toon } from "../toon.ts";
 import { rand, rgb } from "../gfx.ts";
 import type { Particles } from "../Particles.ts";
+import { FixtureGauge } from "../FixtureGauge.ts";
 import { ZONE } from "../zone.ts";
 
 const GOLD = 0xe6a349;
@@ -176,12 +177,21 @@ export class ThunderCourt {
   private readonly phase = { value: 0 };
   private readonly wave: THREE.Mesh;
   private readonly reach: number;
+  private readonly gauges: FixtureGauge[] = [];
 
   constructor(state: MatchState, private readonly reducedMotion: boolean) {
     const shape = arenaOutline(state);
     if (shape.kind !== "polygon") throw new Error("Thunder Court needs a polygon");
     this.group = lanterns(shape.apothem, shape.sides);
     this.reach = arenaOf(state).echo!.reach;
+    for (const drum of arenaOf(state).obstacles) {
+      if (drum.kind !== "bumper") continue;
+      const r = drum.radius!;
+      const gauge = new FixtureGauge(r * .63, r * .75, 0xff2363);
+      gauge.position.set(drum.x, 1.225, drum.z);
+      this.group.add(gauge);
+      this.gauges.push(gauge);
+    }
     const edge = rules.echo.halfWidth;
     const mat = new THREE.ShaderMaterial({
       uniforms: { phase: this.phase, edge: { value: edge } },
@@ -215,6 +225,11 @@ export class ThunderCourt {
   update(state: MatchState, dt: number, particles: Particles, economy: boolean): void {
     const echo = state.echo;
     const cfg = rules.echo;
+    for (const gauge of this.gauges) {
+      gauge.visible = !state.training.lab;
+      gauge.material.color.setHex(echo ? 0x66314a : 0xff2363);
+      gauge.fill(echo ? 1 - (state.roundTime - echo.at) / cfg.cooldown : 1);
+    }
     const phase = echo ? (state.roundTime - echo.at - cfg.warn) / cfg.travel : -1;
     this.wave.visible = phase >= 0 && phase < 1.16;
     if (!echo || !this.wave.visible) return;

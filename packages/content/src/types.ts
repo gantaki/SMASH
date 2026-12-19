@@ -2046,7 +2046,7 @@ export interface PortalDef {
   radius: number;
 }
 
-/** Jump pad: a champion that steps on it is thrown to `to` through the air. */
+/** After rules.jumpPad.delay the plate launches its occupants toward `to`. */
 export interface JumpPadDef {
   x: number;
   z: number;
@@ -2399,7 +2399,7 @@ export interface MatchRules {
    * `radius` of where it lands take `onHit`, thrown away from it (a strong shove, so one into something hard is a
    * slam and into something soft a bump), and crates and barrels there are sent off at `cratePush` m/s.
    */
-  jumpPad: { radius: number; onHit: OnHit; cratePush: number };
+  jumpPad: { delay: number; radius: number; onHit: OnHit; cratePush: number };
   /**
    * The pace of a shove (a knockback; not a pull or a carry). It covers its distance in its duration, but not at one
    * speed: it leaves at `launch` times its average speed and slows to a stop, along a cubic ease-out (a Hermite curve

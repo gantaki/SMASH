@@ -1,12 +1,13 @@
 // A layout's fixtures: portal pairs and jump pads (an arrow on the plate, no mark where it lands), the mechanics lab's (docs/ARENAS.md "Mechanics lab")
 // or an arena's own (the Frost Gates' corner gates, docs/ARENAS.md). Drawn from content, one set per layout the match can show,
-// and only the set of the layout that is on is visible; they never move, so only the glow animates. A portal is drawn by
+// and only the set of the layout that is on is visible; each plate follows its own timer. A portal is drawn by
 // vfx/Portal.ts (an oval standing over the sim's ring, its face to the camera).
 
 import * as THREE from "three";
-import { arenas, lab, type LayoutConfig } from "@smash/content";
+import { arenas, lab, rules, type LayoutConfig } from "@smash/content";
 import { layoutIdOf, type LayoutId, type MatchState } from "@smash/sim";
 import { arenaTexture } from "./arenaLook.ts";
+import { FixtureGauge } from "./FixtureGauge.ts";
 import { G, basic } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { STEEL_MEAN, STONE_BLOCK_MEAN, cylinderInMetres, underDrawing } from "./kit/drawn.ts";
@@ -29,7 +30,7 @@ export class LabView {
   readonly group = new THREE.Group();
   private readonly sets = new Map<LayoutId, THREE.Group>();
   private readonly pairs = new Map<LayoutId, Pair[]>();
-  private readonly pulses: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly pads = new Map<LayoutId, ((state: MatchState) => void)[]>();
   /** The portals' faces turn to where the camera stands: +z, or −z for a view turned for team 1 (turnedView.ts). */
   private readonly yaw: number;
 
@@ -59,14 +60,18 @@ export class LabView {
       for (const e of ends) set.add(e.group);
       pairs.push({ a: p.a, b: p.b, ends });
     });
-    for (const pad of layout.pads) {
+    const pads: ((state: MatchState) => void)[] = [];
+    this.pads.set(id, pads);
+    layout.pads.forEach((pad, i) => {
       const g = new THREE.Group();
       g.position.set(pad.x, 0, pad.z);
       const r = pad.radius;
-      // A round plate of dressed stone, as quiet as the paving it is set in, in a bronze rim; a darker sunk face
-      // with a bronze arrow carved toward where it throws. No glow of its own but a faint warm line round the face.
-      const rim = new THREE.Mesh(cylinderInMetres(new THREE.CylinderGeometry(r * 1.08, r * 1.14, 0.12, 32), PAD_TILE), toon(underDrawing(PAD.rim, STEEL_MEAN), arenaTexture("steel", THREE.RepeatWrapping)));
-      rim.position.y = 0.06;
+      // The fixed collar surrounds a sliding piston and the plate it lifts.
+      const bronze = toon(underDrawing(PAD.rim, STEEL_MEAN), arenaTexture("steel", THREE.RepeatWrapping));
+      const rim = new THREE.Mesh(cylinderInMetres(new THREE.CylinderGeometry(r, r, 0.1, 48), PAD_TILE), bronze);
+      rim.position.y = 0.05;
+      const piston = new THREE.Mesh(new THREE.CylinderGeometry(r * .56, r * .62, 1, 24), bronze);
+      const deck = new THREE.Group();
       // A dressed stone plate: the drawing of one block laid over its top, round the dark face.
       const plate = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 0.16, 32), toon(underDrawing(PAD.stone, STONE_BLOCK_MEAN), arenaTexture("stone-block")));
       plate.position.y = 0.08;
@@ -76,16 +81,45 @@ export class LabView {
       const line = new THREE.Mesh(G.ring, basic(PAD.line, 0.4));
       line.scale.setScalar(r * 0.78);
       line.position.y = 0.168;
-      const arrowMat = basic(PAD.rim, 1);
+      const arrowMat = basic(PAD.line, 1);
       arrowMat.side = THREE.DoubleSide;
-      const arrow = new THREE.Mesh(G.arrow, arrowMat);
-      arrow.scale.setScalar(r * 0.55);
+      // Two broad chevrons stay legible at match zoom.
+      const chevrons = [-.22, .22].map((y) => {
+        const shape = new THREE.Shape();
+        shape.moveTo(-.46, y + .26);
+        shape.lineTo(0, y - .1);
+        shape.lineTo(.46, y + .26);
+        shape.lineTo(.46, y);
+        shape.lineTo(0, y - .36);
+        shape.lineTo(-.46, y);
+        shape.closePath();
+        return shape;
+      });
+      const arrow = new THREE.Mesh(new THREE.ShapeGeometry(chevrons).rotateX(-Math.PI / 2), arrowMat);
+      arrow.scale.setScalar(r);
       arrow.position.y = 0.17;
       arrow.rotation.y = Math.atan2(pad.to.x - pad.x, pad.to.z - pad.z);
-      g.add(rim, plate, face, line, arrow);
-      this.pulses.push(line);
+      const gauge = new FixtureGauge(.78 * r, .91 * r, 0xff9e24);
+      gauge.position.y = .174;
+      deck.add(plate, face, line, arrow, gauge);
+      g.add(rim, piston, deck);
+      pads.push((state) => {
+        const timer = state.padTimers[i];
+        const age = timer ? state.roundTime - timer.fireAt : Infinity;
+        const charging = timer && !timer.fired;
+        const charge = charging ? THREE.MathUtils.clamp(1 + age / rules.jumpPad.delay, 0, 1) : 0;
+        // Sink into the collar, drive up in 80 ms, then settle over a quarter second.
+        const stroke = age < 0 ? 0 : age < .08 ? age / .08 : Math.max(0, 1 - (age - .08) / .25);
+        deck.position.y = .1 - .12 * charge + .78 * stroke;
+        piston.scale.y = deck.position.y + .08;
+        piston.position.y = piston.scale.y / 2;
+        gauge.fill(stroke > 0 ? 1 : charge);
+        arrowMat.color.setHex(charging || stroke > 0 ? 0xffed80 : PAD.line);
+        face.material.color.setHex(charging || stroke > 0 ? 0x963815 : PAD.face);
+        line.material.opacity = charging ? .9 : .4;
+      });
       set.add(g);
-    }
+    });
   }
 
   update(state: MatchState, time: number, dt: number): void {
@@ -97,8 +131,7 @@ export class LabView {
     }
     if (!any) return;
     for (const pair of this.pairs.get(on) ?? []) for (const e of pair.ends) e.update(time, dt, this.particles);
-    // A slow breath, never a flicker (VFX_GUIDE §0).
-    this.pulses.forEach((m, i) => (m.material.opacity = 0.3 + 0.15 * Math.sin(time * 1.6 + i)));
+    for (const update of this.pads.get(on) ?? []) update(state);
   }
 
   /**

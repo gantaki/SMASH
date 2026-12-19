@@ -387,7 +387,7 @@ describe("mechanics lab", () => {
     const s = labScene("grakk");
     const pad = lab.pads[0]!;
     place(s.a, pad.x, pad.z);
-    const ev = s.run(pad.airTime + 0.2);
+    const ev = s.run(rules.jumpPad.delay + pad.airTime + 0.2);
     expect(of(ev, "pad")).toHaveLength(1);
     expect(of(ev, "leapLand")).toHaveLength(0);
     expect(of(ev, "padLand")).toHaveLength(1);
@@ -479,6 +479,8 @@ describe("mechanics lab", () => {
     it("a jump pad interrupts a wind-up with a castCancel event", () => {
       const s = labScene();
       const pad = lab.pads[0]!;
+      place(s.a, pad.x, pad.z);
+      s.run(rules.jumpPad.delay - TICK_DT * 2);
       place(s.a, pad.x, pad.z + pad.radius + 1);
       s.input.aim = { x: pad.x, z: pad.z - 5 };
       s.input.press = ["secondary"];
