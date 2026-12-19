@@ -22,6 +22,16 @@
 import bpy, sys, os, json, struct, tempfile, mathutils
 
 CONFIG = {
+    "solara": {
+        # The Tripo albedo already carries the facial lines and gold trim.
+        "size": 1024,
+        "crease": (0.009, 0.38),
+        "contact": (0.045, 0.22),
+        "back": 0.06,
+        "under": 0.13,
+        "floor": (0.05, 0.14),
+        "samples": 32,
+    },
     "haul": {
         "size": 2048,
         "crease": (0.012, 0.55),
@@ -44,6 +54,9 @@ if os.environ.get("PAINT_PREVIEW"):  # a quick, noisy bake to tune the config by
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+if cid == "solara":
+    # The glTF importer can create an unskinned custom bone shape.
+    meshes = [o for o in meshes if o.find_armature()]
 assert len(meshes) == 1, f"one mesh expected, found {len(meshes)}"
 ob = meshes[0]
 mat = ob.active_material
@@ -202,6 +215,9 @@ target.select = True
 nt.nodes.active = target
 
 sc = bpy.context.scene
+if cid == "solara":
+    sc.view_settings.view_transform = "Standard"  # Preserve the source albedo through save_render.
+    sc.render.image_settings.file_format = "JPEG"
 sc.render.engine = "CYCLES"
 sc.cycles.device = "CPU"
 sc.cycles.samples = cfg["samples"]
