@@ -84,7 +84,7 @@ import { STAKE_TOP } from "./StakeModel.ts";
 import { FrenzySight } from "./FrenzySight.ts";
 import { CombatLight, combatLook } from "./vfx/CombatLight.ts";
 import { cameraWeight, directContact, strongestKick } from "./impactMotion.ts";
-import { impactSurface, slamBurst, wake } from "./vfx/impacts.ts";
+import { bumpBurst, impactSurface, slamBurst, wake } from "./vfx/impacts.ts";
 import { groundCrack } from "./vfx/groundCrack.ts";
 
 const DEG = Math.PI / 180;
@@ -238,7 +238,7 @@ export class GameView {
   private readonly resizeObserver: ResizeObserver;
   private readonly reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   private shake = 0;
-  private lastSlamFlash = -Infinity;
+  private lastImpactFlash = -Infinity;
   private readonly wakeAt = new Map<number, number>();
   /** How the camera answers the fight (feel.ts); the training range's panel changes it live. */
   private feel: ViewFeel = { ...DEFAULT_FEEL };
@@ -1328,7 +1328,7 @@ export class GameView {
   reset(state: MatchState): void {
     this.fx.clear();
     this.particles.clear();
-    this.lastSlamFlash = -Infinity;
+    this.lastImpactFlash = -Infinity;
     this.combatLight.clear();
     this.wakeAt.clear();
     this.wading.clear();
@@ -1460,6 +1460,22 @@ export class GameView {
     if (amount <= 0) return;
     const a = amount * -this.feel.kickDirection;
     this.kick.hit(blow.dx, blow.dz, a, this.feel.kickMax);
+  }
+
+  /** The wave opens back into the arena. Keep simultaneous impacts from stacking flashes. */
+  private beginImpact(x: number, z: number, dx: number, dz: number, hard: boolean): boolean {
+    const kit = this.fx.kit;
+    const d = Math.hypot(dx, dz);
+    if (this.reducedMotion || kit.time - this.lastImpactFlash < 0.09) {
+      kit.wave(x, z, 0.4, hard ? 2.1 : 1.35, hard ? 0.32 : 0.22, hard ? 0xffd28a : 0xffad57,
+        0.75, true, 0.08, d > 0.01 ? Math.atan2(dx, dz) : undefined);
+      return false;
+    }
+    this.lastImpactFlash = kit.time;
+    const distance = Math.hypot(x - this.camTarget.x, z - this.camTarget.z);
+    const amount = (hard ? 0.24 : 0.09) * this.feel.shake * clamp(1 - distance / 20, 0, 1);
+    if (d > 0.01) this.kick.hit(-dx / d, -dz / d, amount, this.feel.kickMax);
+    return true;
   }
 
   private shakeAt(x: number, z: number, amount: number): void {
@@ -2128,11 +2144,11 @@ export class GameView {
           const anchor = cover?.kind === "companion" && cover.def === "anchor";
           const iron = kind === "spikes" || kind === "stake";
           if (!claimed && victim && (!this.fogOn(state) || seenBy(state, me, victim))) {
-            const flash = !this.reducedMotion && fx.kit.time - this.lastSlamFlash >= 0.09;
-            if (flash) this.lastSlamFlash = fx.kit.time;
+            const flash = this.beginImpact(e.x, e.z, victim.x - e.x, victim.z - e.z, true);
             slamBurst(fx.kit, e.x, e.z, victim.x - e.x, victim.z - e.z, impactSurface(lookOf(state), kind), flash);
+          } else if (claimed) {
+            fx.wave(e.x, e.z, 1.7, 0xffd28a, 0.3, true);
           }
-          fx.wave(e.x, e.z, 1.7, 0xffd28a, 0.3, true);
           this.shakeAt(e.x, e.z, 0.5 + 0.08 * e.stacks);
           overlay.floatText(e.x, 3, e.z, t("Wall slam!"), "#ffd28a", true);
           this.sound(anchor ? "anchor_clang" : iron ? "iron_contact" : "wall_contact", e.x, e.z, 1, e.unit, focus(e.unit));
@@ -2151,12 +2167,10 @@ export class GameView {
         case "bump": {
           const victim = unit(e.unit);
           if (victim) this.champs.get(e.unit)?.react("wood", victim.x - e.x, victim.z - e.z);
-          // What is soft gives (rules.bump; wood, today): a smaller blow than a slam, no stun and no "Wall slam!". An
-          // obstacle's own splinters and knock come with its obstacleHit; the SLOW tag over the health bar says the
-          // rest. Drawn as wood whatever was hit: something soft that is not wood (`e.into` says what it was: an
-          // obstacle, a unit lying as cover) would want its own colours here.
-          p.emit(e.x, 0.9, e.z, { n: 16, spd: 3, up: 0.7, col: WOOD[0], col2: WOOD[1], life: 0.45, size: 0.4, drag: 3, grav: 5, jit: 0.4 });
-          fx.wave(e.x, e.z, 1.1, 0xc89050, 0.22, true);
+          if (victim && (!this.fogOn(state) || seenBy(state, me, victim))) {
+            const flash = this.beginImpact(e.x, e.z, victim.x - e.x, victim.z - e.z, false);
+            bumpBurst(fx.kit, e.x, e.z, victim.x - e.x, victim.z - e.z, flash);
+          }
           this.shakeAt(e.x, e.z, 0.18);
           this.sound("wood_contact", e.x, e.z, 1, e.unit, focus(e.unit));
           // Hystrix's quills are driven in by wood too.

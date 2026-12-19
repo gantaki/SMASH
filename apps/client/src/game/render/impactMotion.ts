@@ -31,8 +31,8 @@ const curves = {
   light: [0.115, 0.035, 0, 0.15],
   heavy: [0.255, 0.045, 0.018, 0.235],
   interrupt: [0.29, 0.048, 0.028, 0.24],
-  wood: [0.19, 0.035, 0.012, 0.18],
-  wall: [0.37, 0.032, 0.05, 0.29],
+  wood: [0.23, 0.025, 0.025, 0.18],
+  wall: [0.41, 0.032, 0.07, 0.29],
 } as const;
 
 export function directContact(hit: { amount: number; absorbed: number; reduced: number; dot: boolean }): Contact | null {
@@ -45,6 +45,8 @@ export function directContact(hit: { amount: number; absorbed: number; reduced: 
 export class ImpactMotion {
   x = 0;
   z = 0;
+  squash = 1;
+  heldTime = 0;
   private age = Infinity;
   private dx = 0;
   private dz = 0;
@@ -62,10 +64,21 @@ export class ImpactMotion {
   }
 
   update(dt: number, face: number, attacking: boolean, forced: Forced | null, stunned: boolean): void {
+    const before = this.age;
     this.age += dt;
     const [peak, attack, hold, settle] = this.curve;
     const release = Math.max(0, (this.age - attack - hold) / settle);
     const strength = release >= 1 ? 0 : peak * Math.sin(Math.min(1, this.age / attack) * Math.PI / 2) * (1 - release) ** 2;
+    // Only hold the victim's idle clip. Account for frames that cross either end of the hold.
+    const wall = this.curve === curves.wall;
+    const collision = wall || this.curve === curves.wood;
+    this.heldTime = collision && !attacking
+      ? Math.max(0, Math.min(this.age, attack + hold) - Math.max(before, attack)) : 0;
+    this.squash = 1;
+    if (collision && release < 1) {
+      const spring = Math.cos(release * Math.PI * 1.65) * (1 - release) ** 2;
+      this.squash -= (wall ? 0.17 : 0.1) * Math.min(1, this.age / attack) * spring;
+    }
     const c = Math.cos(face), s = Math.sin(face);
     let x = this.dx * strength;
     let z = this.dz * strength;

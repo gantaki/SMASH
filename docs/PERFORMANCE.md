@@ -113,8 +113,11 @@ at the loading screen's maximum with the warm-up unfinished, and what compiles a
   one short-lived draw. Healing uses the shared particle cloud. Hit and shield cues each have a 105 ms
   cooldown per target, healing has 240 ms. Check that rapid volleys coalesce and that reduced motion or
   a crowded particle pool skips the flash mesh. Death uses at most 57 points plus the existing wave.
-- **Impact and debris** use `vfx/impacts.ts` and the instanced `fling` in `vfx/earth.ts`. A wall slam can add
-  two brief sprites, with a cooldown on overlapping flashes. Meteor keeps twelve rocks in one draw and
+- **Impact and debris** use `vfx/impacts.ts` and the instanced `fling` in `vfx/earth.ts`. Both contacts
+  use one glow and one prewarmed shader draw for the leading rim and trailing arc. The wall slam
+  (260 ms) adds a crack decal. The bump (190 ms) adds seven instanced splinters.
+  During the shared 90 ms cooldown and with reduced motion, only the simpler wave and particle fan play.
+  Meteor keeps twelve rocks in one draw and
   uses 28 volume samples on both descent and impact.
 
 - **Programs:** the count does not change when you cast (§1).

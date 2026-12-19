@@ -381,9 +381,11 @@ export class Kit {
   }
 
   /** An expanding ring on the ground. */
-  wave(x: number, z: number, r0: number, r1: number, dur: number, c: THREE.ColorRepresentation | RGB, opacity = 0.9, thick = true, y = 0.08): void {
-    const mat = front(c, thick ? 0.22 : 0.1);
-    const m = new THREE.Mesh(thick ? G.band : G.ring, mat);
+  wave(x: number, z: number, r0: number, r1: number, dur: number, c: THREE.ColorRepresentation | RGB, opacity = 0.9, thick = true, y = 0.08, face?: number): void {
+    const half = face === undefined ? 0 : Math.PI / 2;
+    const mat = front(c, thick ? 0.22 : 0.1, half);
+    const m = new THREE.Mesh(half ? sector(half) : thick ? G.band : G.ring, mat);
+    m.rotation.y = face ?? 0;
     m.position.set(x, y, z);
     this.fade(m, [mat], dur, (k) => {
       m.scale.setScalar(r0 + (r1 - r0) * (1 - (1 - k) ** 2));
