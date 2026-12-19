@@ -890,23 +890,38 @@ test("selection keeps the roster still and opens the actual skill from a combo",
   const before = await roster.boundingBox();
   const positions = () => roster.locator("button").evaluateAll(buttons => buttons.map(b => [b.offsetLeft, b.offsetTop]));
   const original = await positions();
-  await page.locator(".role-filters").getByText("Поддержка").click();
-  await expect(roster.getByText("Pyra")).toHaveAttribute("data-muted", "true");
-  await expect(roster.getByText("Solara")).toHaveAttribute("data-muted", "false");
-  expect(await positions()).toEqual(original);
-  await page.locator(".role-filters").getByText("Все").click();
+  await expect(roster.locator(".roster-group h2")).toHaveCount(3);
+  for (const group of ["melee", "ranged", "support"]) {
+    const rows = await roster.locator(`.${group} button`).evaluateAll(buttons => {
+      const counts = new Map();
+      for (const button of buttons) counts.set(button.offsetTop, (counts.get(button.offsetTop) ?? 0) + 1);
+      return [...counts.values()];
+    });
+    expect(rows).toHaveLength(group === "ranged" ? 2 : 1);
+    expect(Math.max(...rows)).toBeLessThanOrEqual(6);
+  }
+  await expect(page.locator(".kit-slot.companion .blk")).toHaveCount(1);
+  await expect(page.locator(".kit-slot.ultimate .blk")).toHaveCount(4);
+  await page.keyboard.down("Shift");
+  await expect(page.locator(".kit-slot.mobility .blk")).toHaveCount(1);
+  await page.keyboard.up("Shift");
+  await expect(page.locator(".kit-slot.mobility .blk")).toHaveCount(0);
+  await expect(roster.locator(".support").getByText("Solara")).toBeVisible();
+  await expect(roster.locator(".ranged").getByText("Pyra")).toBeVisible();
+  await expect(roster.locator(".melee").getByText("Grakk")).toBeVisible();
   await toggle.click();
   await expect(page.locator(".combo-row")).toHaveCount(2);
-  await expect(page.locator(".combo-move kbd")).toHaveText(["E", "ПКМ", "R", "ПКМ"]);
+  await expect(page.locator(".combo-move kbd")).toHaveText(["E", "ПКМ", "R", "E", "ПКМ"]);
   expect(await roster.boundingBox()).toEqual(before);
+  expect(await positions()).toEqual(original);
   await page.locator(".combo-move").nth(2).press("Enter");
   await expect(page.locator(".kit-info b").first()).toHaveText("Wisp");
   await expect(page.locator(".kit-slot.companion button")).toBeFocused();
   await toggle.click();
   await roster.getByRole("button", { name: "Ferro", exact: true }).click();
-  await expect(page.locator(".combo-move kbd")).toHaveText(["E", "ПКМ", "R", "ЛКМ"]);
+  await expect(page.locator(".combo-move kbd")).toHaveText(["E", "ПКМ", "R", "E", "ЛКМ"]);
   await roster.getByRole("button", { name: "Efua", exact: true }).click();
-  await expect(page.locator(".combo-move kbd")).toHaveText(["E", "ПКМ", "R", "ЛКМ"]);
+  await expect(page.locator(".combo-move kbd")).toHaveText(["E", "ПКМ", "R", "ЛКМ", "Q"]);
   await page.locator(".champ-random").click();
   await expect(toggle).toHaveCount(0);
   await expect(page.locator(".hero-combos")).toHaveCount(0);
@@ -919,6 +934,7 @@ test("selection keeps the roster still and opens the actual skill from a combo",
   await page.keyboard.press("Escape");
   await page.locator(".pause-actions button").last().click();
   await expect(page.locator(".hero-name")).toHaveText("Grakk");
+  await expect(page.locator(".hero-head .eyebrow")).toHaveText("Последний легион");
   await page.locator(".door").last().click();
   await expect(page.locator('.practice [aria-selected="true"]')).toHaveText("Против ботов");
   expect(errors).toEqual([]);

@@ -317,13 +317,10 @@ landing recovery, a quick recall, two simultaneous fans and the routing of mouth
 
 ### 4A. Champion selection
 
-- [x] Keep the existing animated demo fight, portrait, role and ability row. Show one to three
-  difficulty diamonds for all 19 playable champions. This editorial rating estimates how demanding
-  the kit is to aim, time and coordinate. Revisit it with playtesters.
-- [x] Add a switch between Skills and Combos. Each champion has a weakness and two situational
-  plays in English and Russian. The second always pairs R with a move linked to it in the content.
-  Check all 19 pairs against `worksWith` and open the real ability description from either icon.
-  Keep focus on the chosen skill for keyboard users. Random hides both views and the rating.
+- [x] Keep the demo fight, portrait and ability row. Group champions under three static headings.
+- [x] Switch between Skills and Combos. Each champion has a weakness, a two-step play and a
+  three-step play starting with R. Check a companion interaction against `worksWith` for every kit.
+  Selecting any step opens the real ability and focuses its key. Random hides both views.
 - [x] **Text fit.** With the fallback font at 1366×768 the Russian blurbs for Pyra, Trill and
   Solara lost the final line. On narrow screens some skill descriptions also lost lines. Edit the
   three blurbs, shorten Senba's role and let extra lines expand the panel. In Chromium, inspect

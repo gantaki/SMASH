@@ -83,7 +83,7 @@ export const latch: Champion = {
         // Immaterial frames (ADR 0047): high in the air, the second leap too: out of reach but for the take-off and the landing.
         immaterial: { phase: "travel", skipStart: 0.08, skipEnd: 0.08 },
         name: "Pounce",
-        description: "Leaps up to {6 m}, *Immaterial* in the air: {10 damage} and a fading {50%} [slow] within {1.8 m}. Again in {2 s}: a {5 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
+        description: "Leaps up to {6 m}, *Immaterial* midway: {10 damage} and a fading {50%} [slow] within {1.8 m}. Again in {2 s}: a {5 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
         icon: "pounce",
         cooldown: 8,
         maxRange: 6,
@@ -104,7 +104,7 @@ export const latch: Champion = {
       {
         id: "latch.pounce.ex",
         name: "Wallrunner",
-        description: "As *Pounce*, but both leaps count as off a wall wherever he is: each reaches {3 m} further and lands with {10 damage}, a {50%} [slow] for {1 s}.",
+        description: "Unlike *Pounce*, both leaps reach {3 m} farther even on open ground. Each deals {10 damage} and applies a {50%} [slow] for {1 s}. No wall stun.",
         recast: { window: 2, maxRange: 5, blow: true },
         landing: { radius: 1.8, onHit: { damage: 10, status: [{ id: "slow", duration: 1, amount: 0.5 }] }, cratePush: 6 },
         offWall: { within: 1.2, reach: 3, status: [], always: true },

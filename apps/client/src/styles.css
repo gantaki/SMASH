@@ -1188,9 +1188,9 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 /* The mark of a slot that has an EX version: dim until the EX can be paid for, bright while Shift is held. */
 /* What a press costs: one plate of the energy bar for a command or an EX, four for the ultimate, filling as the energy comes in. */
-.slot .cost {
+.slot .cost { z-index: var(--z-label); }
+.slot .cost, .kit-slot .cost {
   position: absolute;
-  z-index: var(--z-label);
   top: -12px;
   left: 50%;
   transform: translateX(-50%);
@@ -1199,18 +1199,18 @@ body:has(.training.wide) .hud.spar .team.foe {
   width: calc(var(--n, 1) * 16px - 2px);
   height: 6px;
 }
-.slot.ult .cost {
+.slot.ult .cost, .kit-slot.ultimate .cost {
   top: -16px;
 }
-.slot .cost .blk {
+:is(.slot, .kit-slot) .cost .blk {
   border-radius: 2px;
   background: rgba(0, 0, 0, 0.78);
   box-shadow: 0 0 0 1px rgba(255, 222, 176, 0.32);
 }
-.slot .cost .f {
+:is(.slot, .kit-slot) .cost .f {
   background: linear-gradient(#ffe08a, #e9a514);
 }
-.slot .cost.paid .blk {
+:is(.slot, .kit-slot) .cost.paid .blk {
   box-shadow:
     0 0 0 1px var(--gold),
     0 0 6px rgba(255, 201, 60, 0.7);
@@ -2558,7 +2558,7 @@ a,
   z-index: 1;
   margin-top: auto;
   display: grid;
-  grid-template-columns: minmax(452px, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr);
   align-items: end;
   gap: 32px;
 }
@@ -2590,12 +2590,14 @@ a,
 }
 .hero {
   grid-column: 1;
-  width: min(452px, 100%);
+  width: max-content;
+  max-width: 92vw;
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 .hero-info {
+  width: min(452px, 92vw);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -2618,40 +2620,49 @@ a,
     transform: translateY(10px);
   }
 }
-/* Role filters dim portraits without moving targets or changing the pick. */
-.role-filters {
+/* Six faces and five gutters. Narrow viewports wrap inside each group. */
+.menu { --menu-face: 80px; }
+.hero .champs {
+  --face: var(--menu-face);
+  display: grid;
+  width: min(92vw, calc(6 * var(--face) + 40px));
+  row-gap: clamp(20px, 2.4vh, 31px);
+}
+.roster-group {
   display: flex;
   flex-wrap: wrap;
+  position: relative;
+  padding-top: 38px;
+  gap: 6px 8px;
+}
+.roster-group h2 {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  font: 400 23px/24px var(--title);
+  text-transform: uppercase;
+  letter-spacing: .025em;
+  color: var(--ink);
+  text-shadow: 0 2px 0 #170b03, 0 1px 6px #160900;
+  transform: rotate(-2deg);
+  transform-origin: left;
+}
+.roster-group.support, .hero .champs > .champ-random { grid-area: 3 / 1; }
+.roster-group.support { justify-self: start; }
+.hero .champs > .champ-random { place-self: end; }
+.skill-time {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
-  padding: 3px;
-  border-radius: 14px;
-  background: var(--panel);
-  border: 2px solid var(--outline);
+  margin-left: 8px;
+  font-weight: 600;
+  color: #a7dcff;
+  vertical-align: middle;
+  cursor: help;
 }
-.role-filters button {
-  flex: 1 0 auto;
-  border: 0;
-  border-radius: 9px;
-  padding: 6px 7px;
-  font: 600 13px Rubik, sans-serif;
-  background: transparent;
-  color: var(--soft);
-  cursor: pointer;
-}
-.role-filters button:hover { background: var(--plate); }
-.role-filters button[aria-pressed="true"] {
-  color: var(--outline);
-  background: linear-gradient(#ffdf87 48%, var(--gold) 48%);
-}
-.hero .champ[data-muted="true"]:not(:hover, :focus-visible) .champ-face img {
-  filter: grayscale(1) brightness(.36);
-}
-.hero .champ[data-muted="true"]:not(:hover, :focus-visible, [aria-pressed="true"]) { color: #a89680; }
-.hero .champs { --face: 56px; }
-@media (min-width: 1780px) and (min-height: 940px) {
-  .hero { width: 536px; }
-  .hero .champs { --face: 68px; }
-  .hero .hero-info { max-width: 452px; }
+@media (max-width: 600px) {
+  .hero .champs > .champ-random { grid-area: auto; place-self: start; }
 }
 
 .champs {
@@ -2783,40 +2794,19 @@ a,
 }
 .hero-head .eyebrow {
   grid-area: 1 / 1;
-  padding-right: 54px;
   font-size: 12px;
   letter-spacing: 0.04em;
 }
-.hero-difficulty {
-  grid-area: 1 / 1;
-  padding-right: 3px;
-  display: flex;
-  align-items: center;
-  justify-self: end;
-  gap: 4px;
-  color: var(--soft);
-  font: 500 12px Rubik, sans-serif;
-}
-.hero-difficulty i {
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--mut);
-  transform: rotate(45deg);
-}
-.hero-difficulty i:first-child {
-  margin-left: 5px;
-}
-.hero-difficulty .filled {
-  border-color: var(--c);
-  background: var(--c);
-}
 .hero-actions {
-  grid-area: 1 / 2 / 3 / 3;
+  grid-area: 2 / 2;
+  align-self: stretch;
+  grid-auto-rows: 1fr;
+  margin-block: 6px 3px;
   display: grid;
   gap: 7px;
 }
 .combo-toggle, .try-hero {
-  min-height: 33px;
+  min-height: 24px;
   padding: 0 5px;
   border: 2.5px solid var(--outline);
   border-radius: 12px;
@@ -2889,6 +2879,7 @@ a,
   background: var(--plate);
   box-shadow: 0 4px 0 var(--outline);
 }
+.combo-row.triple { grid-template-columns: repeat(2, 46px auto) 46px 1fr; }
 .combo-move {
   display: grid;
   justify-items: center;
@@ -2925,9 +2916,7 @@ a,
   .hero-head .hero-name {
     font-size: clamp(30px, 10vw, 44px);
   }
-  .hero-difficulty {
-    font-size: 11px;
-  }
+  .combo-row.triple .combo-copy { grid-column: 1 / -1; }
   .combo-row {
     grid-template-columns: 48px auto 48px 1fr;
     padding: 8px 5px;
@@ -2955,8 +2944,11 @@ a,
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px;
+  padding-top: 14px;
 }
+.kit-slot .cost .f { width: 100%; }
 .kit-slot {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3171,10 +3163,6 @@ a,
   font-size: 0.92em;
   opacity: 0.85;
 }
-.kit-info .cost {
-  color: var(--gold);
-  white-space: nowrap;
-}
 /* Rich text of a description (RichText.tsx). */
 .rt-value {
   font-weight: 600;
@@ -3199,11 +3187,11 @@ a,
   color: var(--sc);
 }
 .rt-term {
-  color: var(--soft);
+  color: var(--sc, var(--soft));
   font-weight: 500;
 }
 /* A status that says what it does when pointed at (the menu): a dotted rule under its tag, and its popup (RichText.tsx). */
-.rt-status.has-tip {
+:is(.rt-status, .rt-term).has-tip {
   border-radius: 3px;
   text-decoration: underline dotted color-mix(in srgb, var(--sc) 70%, transparent);
   text-decoration-thickness: 1.5px;
@@ -3211,8 +3199,8 @@ a,
   cursor: help;
   outline: none;
 }
-.rt-status.has-tip:hover,
-.rt-status.has-tip:focus-visible {
+:is(.rt-status, .rt-term).has-tip:hover,
+:is(.rt-status, .rt-term).has-tip:focus-visible {
   text-decoration-style: solid;
   text-decoration-color: var(--sc);
 }
@@ -4077,6 +4065,12 @@ input.tp-value {
     display: none;
   }
 }
+@media (min-width: 981px) and (max-width: 1260px) {
+  .menu-main { grid-template-columns: minmax(452px, 1fr) auto; gap: 16px; }
+  /* The long ranged row can extend above the dock. Keep that space when Random hides the kit. */
+  .menu-main .hero-info { min-height: 360px; }
+  .menu-main .playbar { width: min(540px, calc(92vw - 468px)); }
+}
 @media (max-width: 980px) {
   .menu {
     background: linear-gradient(0deg, rgba(14, 8, 5, 0.93) 0%, rgba(14, 8, 5, 0.8) 60%, rgba(14, 8, 5, 0.45) 100%);
@@ -4089,7 +4083,7 @@ input.tp-value {
     width: min(520px, 100%);
   }
 }
-@media (max-height: 1120px) {
+@media (max-height: 1150px) {
   .menu {
     gap: 12px;
     padding-top: 16px;
@@ -4114,39 +4108,60 @@ input.tp-value {
     border-radius: 12px;
   }
 }
-@media (max-height: 800px) {
-  .hero .champs, .champs {
-    --face: 52px;
-    row-gap: 6px;
+/* On short screens the logo shares the top of the screen with the selector. */
+@media (min-width: 981px) and (max-height: 1140px) {
+  .menu-top {
+    position: absolute;
+    top: 14px;
+    left: max(50%, calc(6 * var(--menu-face) + 160px));
+    right: 3.4vw;
   }
-  .champs .qmark {
-    font-size: 36px;
-  }
-  .logo {
-    height: 48px;
-  }
-  .hero,
-  .hero-info,
-  .hero-skills,
-  .hero-combos,
-  .kit {
-    gap: 8px;
-  }
-  .hero-name {
-    font-size: 48px;
-  }
+  .menu-top .logo { height: 54px; transform: translateX(-50%); }
 }
-/* A short window: the kit's rows close up, so the line under the description costs the menu no height. */
-@media (max-height: 750px) {
-  .menu { padding-block: 8px; gap: 6px; }
+/* Keep the title separate from the last row of portrait captions. */
+.menu-main .hero { gap: 28px; }
+@media (max-height: 1045px) {
+  .menu-main .hero { gap: 20px; }
+  .menu { --menu-face: 72px; }
   .hero .champ { gap: 5px; }
-  .hero .champs { --face: 50px; }
-  .hero .hero-info, .hero { gap: 6px; }
+  .menu { padding-block: 8px; gap: 6px; }
 }
-@media (max-height: 660px) {
-  .kit {
-    gap: 6px;
-  }
+@media (max-height: 975px) {
+  .hero .champs { row-gap: 18px; }
+  .roster-group { padding-top: 31px; }
+  .roster-group h2 { font-size: 20px; line-height: 19px; }
+  .menu { --menu-face: 68px; }
+  .hero, .hero-info, .hero-skills, .hero-combos, .kit { gap: 8px; }
+}
+@media (max-height: 912px) {
+  .menu-main .hero { gap: 16px; }
+  .menu { --menu-face: 62px; }
+  .hero .champ { gap: 3px; }
+  .hero-info, .hero, .hero-skills, .hero-combos, .hero .kit { gap: 6px; }
+  .hero .hero-name { font-size: 48px; }
+  .champs .qmark { font-size: 36px; }
+  .hero .hero-blurb { font-size: 14px; line-height: 1.3; min-height: 2.6em; }
+  .kit-info { --lh: 1.35em; }
+  .kit-alt { display: flex; flex-wrap: wrap; column-gap: 12px; min-height: 1.5em; }
+  .kit-alt span:empty { display: none; }
+  .combo-row { padding-block: 5px; }
+  .menu-main .hero-info { min-height: 0; }
+}
+@media (max-height: 814px) {
+  .hero .champs { row-gap: 14px; }
+  .roster-group { padding-top: 27px; }
+}
+@media (max-height: 794px) {
+  .menu { --menu-face: clamp(52px, calc(20vh - 92px), 60px); }
+  .hero .champ { gap: 2px; font-size: 11px; }
+  .hero .hero-blurb { line-height: 1.2; min-height: 2.4em; }
+  .menu { padding-block: 5px; }
+  .hero .kit-info { --lh: 1.25em; }
+  .hero .kit, .hero .hero-info, .hero .hero-skills { gap: 4px; }
+  .hero .hero-name { margin-top: 2px; }
+  .hero-actions { margin-top: 2px; }
+  .hero .combo-row { padding-block: 3px; }
+  .hero .combo-copy { font-size: 14px; }
 }
 @media (max-width: 720px) {
   .row .go {
@@ -4711,8 +4726,6 @@ input.tp-value {
   background: #7dffa0;
 }
 .status-line {
-  background: var(--panel);
-  border-radius: 10px;
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -4722,8 +4735,11 @@ input.tp-value {
   text-transform: uppercase;
   color: var(--soft);
   text-shadow:
-    0 1px 0 var(--outline),
-    0 0 4px var(--outline);
+    0 1px 1px var(--outline),
+    0 0 3px var(--outline),
+    0 0 6px var(--outline);
+  -webkit-text-stroke: 2px #180e09cc;
+  paint-order: stroke fill;
 }
 .qplate {
   display: grid;

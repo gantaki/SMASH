@@ -126,7 +126,7 @@ export const cairn: Champion = {
       kind: "wall",
       id: "cairn.raiseWall",
       name: "Raise Wall",
-      description: "After {0.35 s}, raise a wall up to {7 m} away for {3 s} ({40} health). Blocks shots and takes slams. Holds {2} charges, restores one every {9 s}.",
+      description: "After {0.35 s}, raise a wall up to {7 m} away for {3 s} ({40 health}). Blocks shots and takes slams. Holds {2} charges, restores one every {9 s}.",
       icon: "wall",
       cooldown: 9,
       uses: 2,

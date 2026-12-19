@@ -50,7 +50,7 @@ export const pyra: Champion = {
       kind: "projectile",
       id: "pyra.fireball",
       name: "Fireball",
-      description: "A {0.75 s} wind-up. Shot ({13 m}, {18 damage}) applies [burn] for {3 s} at {4 damage}/s. *Wisp* splits it into {3} shots of {12 damage}. *Firewall* raises burn to {6}/s.",
+      description: "Cast {0.75 s}. Ball ({13 m}): {18 damage}, [burn] {3 s} at {4 damage}/s. *Wisp*: {3} shards of {12 damage}, burn {2 s} at {3}/s. *Firewall*: ball burns for {6}/s, shards for {4}/s.",
       icon: "orb",
       cooldown: 5,
       castTime: 0.75,

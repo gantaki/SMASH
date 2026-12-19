@@ -4,6 +4,8 @@
 import { STATUSES, exBaseOf, parseRich, rules, worksWith, type Ability, type AbilitySlot, type Champion } from "@smash/content";
 import { EX_KEY_LABEL } from "./icons.ts";
 import { abilityDescription } from "../i18n/content.ts";
+import { translationOf } from "../i18n/languages.ts";
+import { lang } from "../i18n/locale.ts";
 import { t } from "../i18n/t.ts";
 
 /** What a press costs, in words ("25 energy, 10 s cooldown"), or null for a button that costs nothing worth saying. */
@@ -19,6 +21,21 @@ export function abilityCost(a: Ability): string | null {
   return parts.length ? parts.join(", ") : null;
 }
 
+/** Mechanics use the same palette in the menu, the HUD and the kit sheet. Leave ability names neutral. */
+export function mechanicTerm(text: string) {
+  const name = translationOf(lang.get())?.terms[text.toLowerCase()] ?? text;
+  switch (name) {
+    case "Knockback":
+      return { color: "#ffbf69", description: t("Pushes the target away. Strong pushes interrupt casts and can cause a wall slam.") };
+    case "Wall slam":
+      return { color: "#ff807b", description: t("A strong push into a hard wall briefly stuns the target. Wood gives way instead.") };
+    case "Immaterial":
+      return { color: "#c7abff", description: t("Hits, damage and control miss you. Shots pass through you.") };
+    case "Unstoppable":
+      return { color: STATUSES.unstoppable.color, status: "unstoppable" as const };
+  }
+}
+
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** A description in the markup of packages/content/src/rich.ts, as HTML: the same classes as RichText.tsx. */
@@ -32,8 +49,11 @@ export function richHtml(src: string): string {
           return `<span class="rt-value ${s.tone}">${esc(s.text)}</span>`;
         case "status":
           return `<span class="rt-status" style="--sc:${STATUSES[s.status].color}">${esc(s.text)}</span>`;
-        case "term":
-          return `<span class="rt-term">${esc(s.text)}</span>`;
+        case "term": {
+          const term = mechanicTerm(s.text);
+          const style = term ? ` style="--sc:${term.color}"` : "";
+          return `<span class="rt-term"${style}>${esc(s.text)}</span>`;
+        }
       }
     })
     .join("");

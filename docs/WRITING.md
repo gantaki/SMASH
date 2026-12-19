@@ -42,7 +42,9 @@ cloud of feathers within {3 m}: …`. It is read just under its button's text, n
 ## 3. Numbers
 
 Every number goes in a `{value}` with its unit; the unit gives it its colour (damage, time, healing). Each one is one
-of the champion's own numbers (`content.test.ts`): change the data, change the description.
+of the champion's own numbers. In `description.test.ts`, list the exact field and unit for each numeric
+claim in English reading order. Keep claims of the same unit in the same order in Russian. When changing
+a mechanic, check the conditions and both descriptions against the simulation.
 
 | English | Russian | |
 |---|---|---|

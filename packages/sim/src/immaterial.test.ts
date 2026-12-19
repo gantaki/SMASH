@@ -2,7 +2,7 @@
 // champion is not there to be hit. A shot flies through it, a blast and a ground strike miss it, nothing hurts it (a
 // doom going off included), and no debuff, control or shove takes hold; the take-off and the landing can be hit.
 import { describe, expect, it } from "vitest";
-import { cairn, gochu, grakk, pyra, rules, tally, wick, type AbilitySlot } from "@smash/content";
+import { getChampion, parseRich, cairn, gochu, grakk, pyra, rules, tally, wick, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, createMatch, emptyInput, hasStatus, immaterialPhase, isImmaterial, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -310,4 +310,21 @@ describe("immaterial frames (ADR 0047)", () => {
       expect(of(ev, "crateHit").some((e) => e.target === p!.id), `framed: ${framed}`).toBe(!framed);
     }
   });
+});
+
+// Measure actual protected ticks, including a blink's reappearance. The first time
+// in each of these descriptions is not necessarily the protection duration.
+it.each(["ferro", "lune"])("%s: the stated Immaterial window matches the fight", (id) => {
+  const s = scene(id, "cairn");
+  const u = s.units[0]!;
+  place(u, 0, 0);
+  place(s.units[1]!, 6, 6);
+  const a = getChampion(id).abilities.mobility!;
+  const times = parseRich(a.description).flatMap(v => v.kind === "value" && v.tone === "time" ? [v.number!] : []);
+  const quoted = times[id === "ferro" ? 0 : 1]!;
+  s.press(0, "mobility", 0, 7);
+  let ticks = 0;
+  s.run(1.2, () => { if (isImmaterial(u)) ticks++; });
+  expect(Math.abs(ticks * TICK_DT - quoted)).toBeLessThanOrEqual(TICK_DT + 1e-9);
+  expect(isImmaterial(u)).toBe(false);
 });

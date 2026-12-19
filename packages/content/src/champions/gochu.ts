@@ -9,7 +9,7 @@ const pinchToss: ConeAbility = {
   kind: "cone",
   id: "gochu.pinchToss",
   name: "Pinch Toss",
-  description: "Grabs an enemy ahead ({2.8 m}): {14 damage}, and throws them over himself, {3 m} behind him. The *Kimchi Jar* he throws {7 m}: {12 damage} and [stun] for {0.6 s} to the first enemy hit.",
+  description: "Grabs a foe ahead ({2.8 m}): {14 damage}, and throws them over himself, {2.8 m} behind him. The *Kimchi Jar* he throws {7 m}: {12 damage} and [stun] for {0.6 s} to the first enemy hit.",
   icon: "spicycrab",
   // At 12 damage on 8 s he lost to almost everyone in a bot batch.
   cooldown: 7,
@@ -37,7 +37,7 @@ const crabSlide: DashAbility = {
   kind: "dash",
   id: "gochu.pinchToss.ex",
   name: "Crab Slide",
-  description: "Slides up to {4 m} ahead. The first enemy in his way: {14 damage}, and thrown over him, {4.5 m} behind him.",
+  description: "Slides up to {4 m} ahead. The first enemy in his way: {14 damage}, and thrown over him, {4.3 m} behind him.",
   icon: pinchToss.icon,
   cooldown: pinchToss.cooldown,
   energyCost: rules.energy.exCost,
@@ -128,7 +128,7 @@ export const gochu: Champion = {
       // Immaterial frames (ADR 0047): a scuttle that only gets away: out of reach in the middle of it.
       immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Side Scuttle",
-      description: "Dashes {3 m} to {8 m}, slipping past fighters, *Immaterial* on the way. Leaves a chili trail for {3 s}: [slow] and [burn] every {0.5 s}.",
+      description: "Dashes {3 m} to {8 m}, slipping past fighters, *Immaterial* midway. Leaves a chili trail for {3 s}: [slow] and [burn] every {0.5 s}.",
       icon: "scuttle",
       cooldown: 6,
       recovery: 0.1,

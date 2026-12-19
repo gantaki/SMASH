@@ -168,13 +168,17 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 
 ### Screens
 
-- **Main menu**: logo, the champion tiles, the champion's role, name (title face), blurb, the kit row (no stats for
-  now). Three small diamonds beside the role show difficulty in the champion's colour. Role filters above the roster dim other portraits in place.
-  **Try** opens the training range. The Combos button beside the name swaps the blurb and kit for the weakness and two inked plates. Each pairs
-  two existing ability icons with a gold arrow and their keys. Both views share the same space so
-  the tiles stay still. Random has neither the switch nor the rating. Keep the cutout portrait on
+- **Main menu**: logo, the champion tiles, the champion's localized epithet, name (title face), blurb, the kit row (no stats for
+  now). Melee, Ranged and Support have small headings without dividers. Use at most six portraits per row,
+  wrapping within each group. Match the colours of mechanics in ability text, tooltips and the kit sheet.
+  All tiles stay selectable. Show cooldown with a clock beside the skill name. Use the arena's gold
+  energy plates above the buttons, including the EX price while Shift is held.
+  **Try** and **Combos** stack beside the name and share its height. Try opens the training range.
+  Combos swaps the blurb and kit for the weakness and two inked plates. Show two ability icons
+  for the first play and three for the second, with gold arrows and keys. Both views share the same
+  space so the tiles stay still. Random hides the actions. Keep the cutout portrait on
   the right over the arena; the player's name as the first plate of the top bar. At the
-  bottom the play area (540 px): a status line in small Russo One capitals (a green dot, players online, queue for the selected format on the right), then one plate holding the format as a segmented switch (gold pill for the picked one),
+  bottom the play area (540 px): an unboxed status line in small Russo One capitals (a green dot, players online, queue for the selected format on the right), then one plate holding the format as a segmented switch (gold pill for the picked one),
   the arena chip (a strip of the accepted arenas' stills and their count) and the **Quick match** button, fire,
   full width, 72 px, its label in the title face, no subtitle. While it searches the plate turns to the clock: a
   spinning ring, "Searching · 2v2" in fire, the time in Russo One, Cancel. Under the plate two doors, **Rooms** and

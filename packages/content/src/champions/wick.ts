@@ -164,7 +164,7 @@ export const wick: Champion = {
       kind: "companionCommand",
       id: "wick.votives",
       name: "Votives",
-      description: "Her *Votives* fly {10 m} and draw a {3 m} circle, closed in {0.6 s}, for {3 s}. First enemy across: [stun] {1 s}; her *Hex Candle* on them bursts. *Hex Candle* at them hits all inside.",
+      description: "Send *Votives* up to {10 m}. Ring (radius {2.8 m}) closes in {0.6 s} for {3 s}. First foe across: [stun] {1 s}, *Hex Candle* bursts. Hit one inside with *Hex Candle* to curse all inside.",
       icon: "votives",
       cooldown: 12,
       energyCost: 25,

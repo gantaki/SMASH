@@ -112,7 +112,7 @@ export const haul: Champion = {
       {
         id: "haul.harpoon.ex",
         name: "Keelhaul",
-        description: "As *Harpoon*, but the enemy is thrown over him and lands behind him: anything hard on the way is a *Wall slam*. His *Anchor* swings a full circle round him.",
+        description: "The *Harpoon* deals {16 damage} and throws the foe {4 m} behind you without slowing them. Hard obstacles cause a *Wall slam*. Your *Anchor* swings in a full circle.",
         // Thrown over him, as Gochu's Pinch Toss lands: no pull, the throw is the whole of it.
         onHit: { damage: 16, knockback: { distance: 0, duration: 0.4, over: 4 } },
         // Into his Anchor: the whole way round him, the cursor's side choosing the way.
