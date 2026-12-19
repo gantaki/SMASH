@@ -126,7 +126,7 @@ export const tally: Champion = {
       // Immaterial frames (ADR 0047): thrown back out of reach in the middle of the jump (the blast ahead is before it).
       immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Kickback",
-      description: "A {0.2 s} wind-up, then a blast ({3.5 m}, {8 damage}, *Knockback* {3 m}). Jumps {7 m} back over walls, *Immaterial* in flight, and reloads. Pushes *Ticker* forward on hit.",
+      description: "A {0.2 s} wind-up, then a blast ({3.5 m}, {8 damage}, *Knockback* {3 m}). Jumps {7 m} back over walls, *Immaterial* midway, and reloads. Pushes *Ticker* forward on hit.",
       icon: "kickback",
       cooldown: 8,
       // A beat to read: the cone and her way back are drawn on the ground, and it can be interrupted.
@@ -188,7 +188,7 @@ export const tally: Champion = {
       kind: "companionCommand",
       id: "tally.ticker",
       name: "Ticker",
-      description: "Thrown up to {9 m}, the *Ticker* waits {0.5 s}, then chases an enemy within {3 m}; blows up on touch or in {3 s}: {16 damage} within {2 m}, *Knockback* {3 m}. Bullets push it.",
+      description: "Thrown up to {9 m}, the *Ticker* waits {0.5 s}, then chases an enemy within {3 m}; blows up on touch or in {3 s}: {16 damage} within {2.2 m}, *Knockback* {3 m}. Bullets push it.",
       icon: "ticker",
       cooldown: 10,
       energyCost: 25,

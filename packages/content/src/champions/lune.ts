@@ -91,7 +91,7 @@ export const lune: Champion = {
       kind: "blink",
       id: "lune.moonbeam",
       name: "Moonbeam",
-      description: "Fades in {0.1 s}, stays *Immaterial* for {0.6 s}, returns at the cursor within {10 m} over {0.1 s}. Each beam lasts {0.8 s}, adding [light] on entry and every {0.5 s}.",
+      description: "Fades in {0.1 s}, then *Immaterial* for {0.7 s}, including the {0.1 s} return up to {10 m} away. Both beams last {0.8 s}, adding [light] on entry and every {0.5 s}.",
       icon: "float",
       cooldown: 8.5,
       castTime: FADE + HIDDEN,

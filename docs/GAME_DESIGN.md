@@ -178,8 +178,8 @@ Bots come in three difficulties and play a champion drawn from the rest of the r
 authoritative server ([ADR 0051](adr/0051-authoritative-server.md); [`ARCHITECTURE.md`](ARCHITECTURE.md) "Netcode",
 "Server").
 
-**Role filters** (All, Melee, Ranged, Support, Control) highlight matching champions in place. Roles may overlap.
-A filter never changes a pick or limits the random draw. Any portrait remains selectable.
+**Champion groups** keep every portrait visible. Each champion has one home in Melee, Ranged or Support.
+Support takes priority for hybrid kits. Control is a trait shared across groups. Random draws from the whole roster.
 
 ### Training range
 

@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ABILITY_SLOTS, getChampion, isChampionId, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type Champion, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, rules, getChampion, isChampionId, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type Champion, type ChampionId } from "@smash/content";
 import { RANDOM_PICK } from "@smash/protocol";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { abilityDescription, championBlurb, championRole, keyLabel } from "../i18n/content.ts";
 import { t } from "../i18n/t.ts";
-import { abilityCost, worksWithNames } from "./abilityText.ts";
+import { worksWithNames } from "./abilityText.ts";
 import { ABILITY_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 import type { ChatLine } from "./chatLog.ts";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
@@ -95,8 +95,7 @@ function usePrevious<T extends string>(id: T): T | null {
  * left, the portrait on the right, the play controls at the bottom centre.
  */
 export function Menu(p: Props) {
-  const [role, setRole] = useState<HeroRole | "all">("all");
-  const filters = { all: t("All"), melee: t("Melee"), ranged: t("Ranged"), support: t("Support"), control: t("Control") };
+  const labels: Record<HeroRole, string> = { melee: t("Melee"), ranged: t("Ranged"), support: t("Support") };
   const canTry = p.view === "home" && !p.online.lobby?.queue && !p.online.lobby?.room && !p.online.code && !p.online.activeMatch;
   const [combos, setCombos] = useState(false);
   const kit = useRef<HTMLDivElement>(null);
@@ -121,6 +120,7 @@ export function Menu(p: Props) {
   const prev = usePrevious(showing);
   const base = c.abilities[slot] ?? c.abilities.primary;
   const shown = shift && base?.ex ? base.ex : base;
+  const cooldown = shown?.exCooldown ?? shown?.cooldown ?? 0;
   const portrait = p.random ? undefined : PORTRAITS[c.id];
   const leaving = prev && prev !== RANDOM_PICK ? PORTRAITS[prev] : undefined;
 
@@ -146,28 +146,28 @@ export function Menu(p: Props) {
 
       <main className="menu-main" inert={modal}>
         <section className="hero" aria-label={t("Champion")}>
-          <div className="role-filters" role="group" aria-label={t("Champion roles")}>
-            {(Object.keys(filters) as (keyof typeof filters)[]).map(key => (
-              <button key={key} aria-pressed={role === key} onClick={() => setRole(key)}>{filters[key]}</button>
+          <div className="champs" role="group" aria-label={t("Champion roles")}>
+            {(["melee", "ranged", "support"] as const).map(group => (
+              <div className={`roster-group ${group}`} key={group} role="group" aria-label={labels[group]}>
+                <h2>{labels[group]}</h2>
+                {playableChampions.map(ch => {
+                  if (!isChampionId(ch.id) || ch.id === "dummy" || playbooks[ch.id].group !== group) return null;
+                  const tile = TILES[ch.id];
+                  return (
+                    <button key={ch.id} className="champ" aria-pressed={!p.random && ch.id === p.champion} style={{ "--c": ch.color } as React.CSSProperties} onClick={() => p.onChampion(ch.id)}>
+                      <span className="champ-face">
+                        {tile ? (
+                          <img src={tile} alt="" draggable={false} />
+                        ) : (
+                          <svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CHAMPION_EMBLEMS[ch.id] ?? "" }} />
+                        )}
+                      </span>
+                      {ch.name}
+                    </button>
+                  );
+                })}
+              </div>
             ))}
-          </div>
-          <div className="champs">
-            {playableChampions.map((ch) => {
-              const tile = TILES[ch.id];
-              const muted = role !== "all" && isChampionId(ch.id) && ch.id !== "dummy" && !playbooks[ch.id].roles.includes(role);
-              return (
-                <button key={ch.id} className="champ" data-muted={muted} aria-pressed={!p.random && ch.id === p.champion} style={{ "--c": ch.color } as React.CSSProperties} onClick={() => p.onChampion(ch.id)}>
-                  <span className="champ-face">
-                    {tile ? (
-                      <img src={tile} alt="" draggable={false} />
-                    ) : (
-                      <svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CHAMPION_EMBLEMS[ch.id] ?? "" }} />
-                    )}
-                  </span>
-                  {ch.name}
-                </button>
-              );
-            })}
             <RandomChampTile pressed={p.random} onPick={() => p.onChampion(RANDOM_PICK)} />
           </div>
 
@@ -183,20 +183,15 @@ export function Menu(p: Props) {
           ) : (
             <div className="hero-info" key={c.id}>
               <div className="hero-head">
-                <div className="eyebrow">{championRole(c)}</div>
+                <div className="eyebrow">{book ? t(book.epithet) : championRole(c)}</div>
                 <h1 className="hero-name">{c.name}</h1>
                 {book && (
-                  <>
-                    <span className="hero-difficulty" title={t("Difficulty")} role="img" aria-label={t("Difficulty {{level}} of 3", { level: book.difficulty })}>
-                      {[1, 2, 3].map(n => <i key={n} className={n <= book.difficulty ? "filled" : ""} />)}
-                    </span>
-                    <div className="hero-actions">
-                      {canTry && <button className="try-hero" onClick={p.onTry} title={t("Try in training range")}>{t("Try")}</button>}
-                      <button className="combo-toggle" aria-expanded={showCombos} aria-controls="hero-combos" onClick={() => setCombos(!combos)}>
-                        {showCombos ? t("Skills") : t("Combos")} <span aria-hidden="true">{showCombos ? "←" : "→"}</span>
-                      </button>
-                    </div>
-                  </>
+                  <div className="hero-actions">
+                    {canTry && <button className="try-hero" onClick={p.onTry} title={t("Try in training range")}>{t("Try")}</button>}
+                    <button className="combo-toggle" aria-expanded={showCombos} aria-controls="hero-combos" onClick={() => setCombos(!combos)}>
+                      {showCombos ? t("Skills") : t("Combos")} <span aria-hidden="true">{showCombos ? "←" : "→"}</span>
+                    </button>
+                  </div>
                 )}
               </div>
               <div className="hero-details">
@@ -210,10 +205,15 @@ export function Menu(p: Props) {
                         if (!a) return null;
                         // The version on the button right now: its EX with Shift held.
                         const v = shift && a.ex ? a.ex : a;
+                        const price = v.energyCost ?? 0;
+                        const cost = price ? t("{{n}} energy", { n: price }) : undefined;
                         const state = a.ex ? (shift ? " has-ex ex-on" : " has-ex") : "";
                         return (
                           <div className={`kit-slot ${s}${state}`} key={s}>
+                            {price > 0 && <EnergyCost price={price} />}
                             <button
+                              title={cost}
+                              aria-description={cost}
                               className="tile"
                               aria-pressed={v === shown}
                               aria-label={`${v.name}, ${a.ex && shift ? `${EX_KEY_LABEL} + ` : ""}${keyLabel(s)}`}
@@ -233,7 +233,11 @@ export function Menu(p: Props) {
                     {shown && (
                       <p className="kit-info">
                         <b>{shown.name}</b>
-                        {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={abilityDescription(shown)} tips />
+                        {cooldown >= 1 && <span className="skill-time" title={t("{{n}} s cooldown", { n: cooldown })} role="img" aria-label={t("{{n}} s cooldown", { n: cooldown })}>
+                          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><path d="M8 3.5V8l3 2" /></svg>
+                          {t("{{n}} s", { n: cooldown })}
+                        </span>}
+                        {" — "}<RichText text={abilityDescription(shown)} tips />
                       </p>
                     )}
                     {/* Two quiet lines under it, kept even when they are empty (the panel must not jump): a button's plain
@@ -261,7 +265,7 @@ export function Menu(p: Props) {
                   <div id="hero-combos" className="hero-combos" inert={!showCombos} aria-hidden={!showCombos}>
                     <p className="combo-limit"><b>{t("Weakness")}</b> {t(book.weakness)}</p>
                     <Combo champion={c} onInspect={inspectMove} first={book.pair[0]} second={book.pair[1]} text={book.pair[2]} />
-                    <Combo champion={c} onInspect={inspectMove} first="companion" second={book.companion[0]} text={book.companion[1]} />
+                    <Combo champion={c} onInspect={inspectMove} first="companion" second={book.advanced[0]} third={book.advanced[1]} text={book.advanced[2]} />
                   </div>
                 )}
               </div>
@@ -277,10 +281,21 @@ export function Menu(p: Props) {
   );
 }
 
-function Combo({ champion, first, second, text, onInspect }: {
+/** The arena's cost plates, always filled here because the menu has no live energy pool. */
+function EnergyCost({ price }: { price: number }) {
+  const count = Math.max(1, Math.round(price / rules.energy.commandCost));
+  return (
+    <span className="cost paid" aria-hidden="true" style={{ "--n": count } as React.CSSProperties}>
+      {Array.from({ length: count }, (_, i) => <span key={i} className="blk"><i className="f" /></span>)}
+    </span>
+  );
+}
+
+function Combo({ champion, first, second, third, text, onInspect }: {
   champion: Champion;
   first: AbilitySlot;
   second: AbilitySlot;
+  third?: AbilitySlot;
   text: string;
   onInspect(slot: AbilitySlot): void;
 }) {
@@ -295,10 +310,11 @@ function Combo({ champion, first, second, text, onInspect }: {
     );
   }
   return (
-    <div className="combo-row">
+    <div className={third ? "combo-row triple" : "combo-row"}>
       {move(first)}
       <span className="combo-arrow" aria-hidden="true">→</span>
       {move(second)}
+      {third && <><span className="combo-arrow" aria-hidden="true">→</span>{move(third)}</>}
       <span className="combo-copy">{t(text)}</span>
     </div>
   );

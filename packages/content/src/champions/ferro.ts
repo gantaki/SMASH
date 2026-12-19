@@ -50,7 +50,7 @@ export const ferro: Champion = {
     }),
     mobility: withEx<BlinkAbility>({
       kind: "blink", id: "ferro.disassemble", name: "Disassemble", icon: "disassemble",
-      description: "Blinks up to {8 m}. *Immaterial* during the {0.35 s} wind-up. Enemies within {3 m} of where he left get [magnet] for {2.5 s}.",
+      description: "Blinks up to {8 m}. *Immaterial* for the last {0.3 s} of the {0.35 s} wind-up. Foes within {3 m} of the starting point get [magnet] for {2.5 s}.",
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       cooldown: 7, castTime: 0.35, castMoveMultiplier: 0, maxRange: 8,
       departure: { radius: 3, status: [magnet] }, color: FIELD,

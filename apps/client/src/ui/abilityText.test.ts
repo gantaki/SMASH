@@ -11,8 +11,15 @@ describe("ability text for the fight (abilityText.ts)", () => {
     expect(html).toContain('<span class="rt-value time">0.3 s</span>');
     expect(html).toContain('<span class="rt-value damage">11 damage</span>');
     expect(html).toContain(`<span class="rt-status" style="--sc:${STATUSES.slow.color}">${STATUSES.slow.label}</span>`);
-    expect(html).toContain('<span class="rt-term">Knockback</span>');
+    expect(html).toMatch(/class="rt-term" style="--sc:#[a-f0-9]{6}">Knockback<\/span>/);
     expect(stripTags(html)).toBe(richToPlain(src));
+  });
+
+  it("distinguishes mechanics while leaving named abilities neutral", () => {
+    const html = richHtml("*Knockback* *Wall slam* *Immaterial* *Unstoppable* *Maul*");
+    expect(new Set(html.match(/--sc:#[a-f0-9]{6}/g)).size).toBe(4);
+    expect(html).toContain(`--sc:${STATUSES.unstoppable.color}">Unstoppable`);
+    expect(html).toContain('<span class="rt-term">Maul</span>');
   });
 
   it("escapes what is not markup", () => {

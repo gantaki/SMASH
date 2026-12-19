@@ -55,7 +55,7 @@ export const hush: Champion = {
         kind: "groundAoe",
         id: "hush.moonpollen",
         name: "Moonpollen",
-        description: "Cast {0.45 s}, delay {0.2 s}. Cloud ({10 m}, radius {2.5 m}, lasts {2.5 s}). Heal self and allies {6}, then grant [regen] {6}/s for {2 s}. Enemies get [blind] for {1.5 s}.",
+        description: "Cast {0.45 s}, delay {0.2 s}. Cloud ({10 m}, radius {2.5 m}, lasts {2.5 s}). Heal self and allies {6 health}, then grant [regen] {6}/s for {2 s}. Enemies get [blind] for {1.5 s}.",
         // A placeholder until Moonpollen has an icon of its own.
         icon: "well",
         // Her heal on ADR 0062's support pass: a cloud whoever comes into gets it from, once, and keeps it when they step

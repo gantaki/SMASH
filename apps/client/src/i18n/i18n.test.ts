@@ -73,6 +73,18 @@ const latinWords = (text: string): string[] =>
     .filter((m) => !/^[A-Z]$/.test(m[0]) || CYRILLIC.test(text[m.index - 1] ?? "") || CYRILLIC.test(text[m.index + 1] ?? ""))
     .map((m) => m[0]);
 
+// Translation may move the cast time ahead of the range. Keep the order within each
+// unit, so swapping e.g. the radius and reach or the two hits cannot pass as the same set.
+function claimsByUnit(src: string) {
+  const groups: Record<string, number[]> = {};
+  for (const s of parseRich(src)) {
+    if (s.kind !== "value" || s.number === null) continue;
+    const unit = s.metres !== undefined ? "m" : s.text.endsWith("%") ? "%" : s.text.endsWith("°") ? "°" : s.tone;
+    (groups[unit] ??= []).push(s.number);
+  }
+  return groups;
+}
+
 /** The numbers of a plain text (an arena's or a surface's description), a decimal comma read as a point. */
 const numbersOf = (text: string): number[] => [...text.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(",", "."))).sort((a, b) => a - b);
 
@@ -209,6 +221,7 @@ describe.each(LANGUAGES)("%s", (id, tr) => {
             expect(d, "missing").toBeTruthy();
             // The same numbers, metres, statuses and terms: a translation cannot drift from the data.
             expect(substance(d!, read)).toEqual(substance(a.description, ENGLISH));
+            if (id === "ru") expect(claimsByUnit(d!)).toEqual(claimsByUnit(a.description));
             const segments = parseRich(d!);
             for (const s of segments) {
               // A value with words in it is written in the language (its unit, a light shove's word), not left in English.
