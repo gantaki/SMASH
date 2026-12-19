@@ -25,9 +25,9 @@ A sacrifice always leaves at least one health. Q redirects only the affordable p
 
 ## Model and effects
 
-Run `blender -b -t 4 -P tools/blender/solara.py` from the root. It uses the front reference in `art-source/characters/solara` and writes the editable scene and unpacked GLB to its build directory. Copy that GLB to `assets/characters/solara.glb` and run `pnpm models:pack solara` for the client.
+See [the build instructions](../../art-source/characters/solara/README.md) for the Tripo import, clip authoring and web export.
 
-The body uses one material and one skinned mesh. The pauldrons, mantle and hem have their own joints. Idle, walk, run and hit accompany nine ability clips, including gather and gift for the two phases of RMB. The game supplies movement, the leap arc and ragdoll. The independent disc in `Units.ts` dims one of its eight rays per eighth of health spent.
+The body and mantle share one rig. Five chains of four bones animate the mantle. The clips contain baked motion and the client adds spring drag during changes of speed and direction. Five locomotion loops and a hit reaction accompany nine ability clips, including gather and gift for the two phases of RMB. The game supplies movement, the leap arc and ragdoll. The independent disc in `Units.ts` dims one of its eight rays per eighth of health spent.
 
 The `spark` animation and the `solara.spark` ability ID both refer to Sun Sweep. The crescent tracks her facing until the strike, then finishes along the direction recorded at release. Gold marks the strike, the expanding wave and the point that pays a health cost. Blue marks healing and shields. The disc and the flare use their actual gameplay radii. Solar Bloom opens eight blue petals. A gold ring marks the charged bloom. Solar Wind adds a blue shockwave to the landing.
 

@@ -226,3 +226,30 @@ describe("animator", () => {
     });
   });
 });
+
+describe("Solara mantle", () => {
+  it("lags behind a strafe, reverses and settles without accumulating a held pose", () => {
+    const root = new THREE.Group();
+    for (const name of ["Hips", "Spine", "Cape0_0", "Cape0_3"]) {
+      const bone = new THREE.Bone();
+      bone.name = name;
+      root.add(bone);
+    }
+    const animator = new Animator(root, ["idle", "walk", "run"].map(clip), { walk: 2, run: 7 });
+    const shoulder = root.getObjectByName("Cape0_0")!;
+    const hem = root.getObjectByName("Cape0_3")!;
+    animator.locomote(7, "idle", Math.PI / 2);
+    animator.update(0.04);
+    expect(hem.quaternion.z).toBeLessThan(0);
+    expect(hem.quaternion.z).toBeGreaterThan(shoulder.quaternion.z);
+    const held = hem.quaternion.clone();
+    animator.update(0);
+    expect(hem.quaternion.equals(held)).toBe(true);
+    animator.locomote(7, "idle", -Math.PI / 2);
+    for (let i = 0; i < 60; i++) animator.update(1 / 60);
+    expect(hem.quaternion.z).toBeGreaterThan(0);
+    animator.locomote(0);
+    for (let i = 0; i < 120; i++) animator.update(1 / 60);
+    expect(hem.quaternion.z).toBeCloseTo(0, 5);
+  });
+});

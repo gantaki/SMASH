@@ -9,6 +9,7 @@
 // can each own their bones. Presentation only: it reads unit state, never writes it.
 
 import * as THREE from "three";
+import { CapeMotion } from "./CapeMotion.ts";
 
 /** Cross-fade between locomotion states and in and out of one-shots, in seconds. */
 const FADE = 0.16;
@@ -112,6 +113,7 @@ function half(clip: THREE.AnimationClip, lower: boolean): THREE.AnimationClip {
 }
 
 export class Animator {
+  private readonly cape?: CapeMotion;
   private readonly mixer: THREE.AnimationMixer;
   private readonly clips = new Map<string, Halves>();
   private base: Halves | null = null;
@@ -140,6 +142,7 @@ export class Animator {
     private readonly gait: Gait,
   ) {
     this.mixer = new THREE.AnimationMixer(root);
+    if (root.getObjectByName("Cape0_0")) this.cape = new CapeMotion(root);
     const all = [...clips];
     for (const [fore, back] of Object.entries(BACK)) {
       const clip = clips.find((c) => c.name === fore);
@@ -173,6 +176,7 @@ export class Animator {
    * model facing +z): the legs are turned to it, and run backwards when it is behind.
    */
   locomote(speed: number, still = "idle", heading = 0): void {
+    this.cape?.travel(speed, heading);
     if (speed < STILL) {
       this.twistTo = 0;
       return this.setBase(still, 1);
@@ -304,9 +308,11 @@ export class Animator {
       if (this.shotFull) this.shot.lower.timeScale = speed;
       if (left === 0) this.strike = null;
     }
+    this.cape?.restore();
     this.mixer.update(dt);
     this.twist = wrap(this.twist + wrap(this.twistTo - this.twist) * Math.min(1, dt * TWIST_RATE));
     this.turnLegs(bendX, bendZ);
+    this.cape?.update(dt);
   }
 
   /** Turns the hips by `twist` about the model's up and the spine back by as much, over the pose the clips gave. */

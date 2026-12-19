@@ -42,6 +42,17 @@ from mathutils import Matrix, Vector
 from mathutils.geometry import intersect_point_line
 
 CONFIGS = {
+    "solara": {
+        "height": 2.2, "texture": 1024, "tris": 18000,
+        "keep_face": {"ahead": 0.07, "factor": 1.0},
+        "claim": ["ForeArm", "Hand"],
+        "limbs": {
+            "clavicle": (0.09, 0.14), "upper_arm": (0.13, 0.175),
+            "forearm": (0.135, 0.17), "hand": (0.13, 0.18),
+            "thigh": (0.145, 0.34), "shin": (0.115, 0.17), "foot": (0.12, 0.18),
+        },
+        "head": {"up": 0.085, "ahead": 0.025, "radii": (0.16, 0.17, 0.17), "blend": 0.035},
+    },
     "lune": {
         "claim": ["ForeArm", "Hand"],
         "height": 2.32,

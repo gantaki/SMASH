@@ -334,7 +334,7 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
     cut("guard", "bash", [[0, 0.32], [0.72, 0.41], [1, 0.416]]);
     cut("plant", "bash", [[0, 0.39], [0.22, 0.4], [0.42, 0.2], [0.52, 0.16], [0.64, 0.18], [1, 0.35]]);
   }
-  if (id === "solara") {
+  if (id === "solara" && !clips.some(c => c.name === "sunburst")) {
     // Gather above the head, then open out along the advancing wave.
     const nova = cut("sunburst", "dawn", [[0, 0], [0.35, 0.38], [0.5, 0.5], [0.66, 0.72], [1, 1]]);
     const arc: Phrase = [[0, 0], [0.18, 0], [0.37, 0.87], [0.43, 1], [0.5, 0.95], [0.63, 0.06], [0.75, 0], [1, 0]];

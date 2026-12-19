@@ -1,4 +1,4 @@
-"""Rebuild the skinned sun paladin. Run from repo root with blender -b -t 4 -P tools/blender/solara.py."""
+"""Legacy procedural Solara, retained for comparison. For the Tripo build see solara_motion.py."""
 import bpy, math, os
 from math import sin, cos, pi, radians
 from mathutils import Vector as V, Euler
@@ -297,7 +297,7 @@ scene.frame_end=64
 scene.frame_set(0)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.file.pack_all()
-bpy.ops.wm.save_as_mainfile(filepath=root+'/build/solara.blend')
-bpy.ops.export_scene.gltf(filepath=root+'/build/solara.glb',export_format='GLB',export_animation_mode='ACTIONS',
+bpy.ops.wm.save_as_mainfile(filepath=root+'/build/solara_legacy.blend')
+bpy.ops.export_scene.gltf(filepath=root+'/build/solara_legacy.glb',export_format='GLB',export_animation_mode='ACTIONS',
     export_animations=True,export_force_sampling=True,export_optimize_animation_size=False)
 print('SOLARA',len(mesh.vertices),'vertices',sum(len(poly.vertices)-2 for poly in mesh.polygons),'triangles')
