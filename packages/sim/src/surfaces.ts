@@ -4,14 +4,14 @@
 // tiles (a query is O(1)), or, with `exactSurfaces`, its patches are their own shapes (a query walks its few patches).
 
 import { arenas, lab, rules, surfaces, testGround, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type RiftDef, type ShardDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
-import { cancelCast, knock, movable } from "./combat.ts";
+import { cancelCast, endMovement, knock, movable } from "./combat.ts";
 import { applyStatus, hasStatus, removeStatus } from "./status.ts";
 import { letGo } from "./fling.ts";
 import type { Ctx } from "./context.ts";
 import { floorTiles, groundIdOf, tileAt, wallPenetration } from "./floor.ts";
 import { obstaclePenetration, placeCircle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
-import { championById, spotlightBlink, companionOf, isAirborne, type ChampionUnit, type Gate, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { championById, type CompanionUnit, type Orb, companionOf, isAirborne, type ChampionUnit, type Gate, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
 /** Bumpers kick a unit that comes this close to touching (numerical: the push-out keeps bodies exactly touching). */
@@ -158,7 +158,7 @@ export function updateSurfaces(ctx: Ctx): void {
     }
   }
   for (const o of state.obstacles) {
-    if (o.kind !== "crate" || !o.alive) continue;
+    if (o.kind !== "crate" || !o.alive || o.padFlight) continue;
     const at = locate(layout, o.x, o.z);
     const s = surfaces[at.kind];
     if (!s.flow) continue;
@@ -322,7 +322,7 @@ function foldOn(u: Unit): void {
   f.time = f.total = time;
 }
 
-/** Portals take units and crates through; jump pads throw champions. Runs after collisions. */
+/** Portals take units and crates through; jump pads launch their occupants. Runs after collisions. */
 export function updatePortalsAndPads(ctx: Ctx): void {
   const { state } = ctx;
   if (state.gates.length > 0) updateGates(ctx);
@@ -339,7 +339,7 @@ export function updatePortalsAndPads(ctx: Ctx): void {
     if (u.kind === "champion") letGo(ctx, u);
   }
   for (const o of state.obstacles) {
-    if (o.kind !== "crate" || !o.alive) continue;
+    if (o.kind !== "crate" || !o.alive || o.padFlight) continue;
     const moved = travel(state, o, true);
     if (!moved) continue;
     ctx.events.push({ t: "portal", unit: -1, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
@@ -350,21 +350,77 @@ export function updatePortalsAndPads(ctx: Ctx): void {
     o.hookFold = undefined;
   }
   if (state.phase !== "fight") return;
-  for (const pad of padsOf(state)) {
-    for (const u of state.units) {
-      if (u.kind !== "champion" || u.dead || u.leap || u.forced || u.dash || u.scurry || u.brace || spotlightBlink(u) || hasStatus(u, "hover")) continue;
-      if (Math.hypot(u.x - pad.x, u.z - pad.z) >= pad.radius) continue;
-      // Thrown off its feet: a wind-up is interrupted, a channel ends, as with any forced movement.
+  updatePads(ctx);
+}
+
+function updatePads(ctx: Ctx): void {
+  const { state } = ctx;
+  const pads = padsOf(state);
+  if (!pads.length) return;
+  const { orb } = state;
+  // Champions already have leap physics. Other bodies fly over cover on the same clock.
+  const advance = (body: CompanionUnit | Obstacle | Orb, alive: boolean) => {
+    const flight = body.padFlight;
+    if (!flight) return;
+    const pad = pads[flight.pad]!;
+    flight.progress += ctx.dt / pad.airTime;
+    const t = flight.progress;
+    body.vx = body.vz = 0;
+    if (!alive || t >= 1 - 1e-9) {
+      if (alive) Object.assign(body, placeCircle(state, pad.to, body.radius) ?? pad.to);
+      delete body.padFlight;
+      return;
+    }
+    body.x = flight.x + (pad.to.x - flight.x) * t;
+    body.z = flight.z + (pad.to.z - flight.z) * t;
+  };
+  advance(orb, orb.alive);
+  for (const o of state.obstacles) if (o.padFlight) advance(o, o.alive);
+  for (const u of state.units) if (u.kind === "companion" && u.padFlight) advance(u, !u.dead);
+
+  pads.forEach((pad, i) => {
+    const touches = (b: Vec2 & { radius: number }) => Math.hypot(b.x - pad.x, b.z - pad.z) <= pad.radius + b.radius;
+    const aboard = (u: Unit) => !u.dead && !isAirborne(state, u) && touches(u)
+      && (u.kind === "champion" || (u.mode !== "fling" && movable(u)));
+    const cargo = (o: Obstacle) => o.kind === "crate" && o.alive && !o.padFlight && touches(o);
+    const hasOrb = orb.alive && !orb.padFlight && touches(orb);
+    const timer = state.padTimers[i];
+    if (!timer || timer.fired) {
+      if (hasOrb || state.units.some(aboard) || state.obstacles.some(cargo)) {
+        state.padTimers[i] = { fireAt: state.roundTime + rules.jumpPad.delay, fired: false };
+      }
+      return;
+    }
+    if (state.roundTime < timer.fireAt - 1e-9) return;
+    // Check contact again at release. Leaving never cancels or restarts the timer.
+    timer.fired = true;
+    const launch = (body: CompanionUnit | Obstacle | Orb) => {
+      body.padFlight = { x: body.x, z: body.z, pad: i, progress: 0 };
+      body.vx = body.vz = 0;
+    };
+    if (hasOrb) launch(orb);
+    for (const o of state.obstacles) if (cargo(o)) launch(o);
+    const riders = state.units.filter(aboard);
+    for (const u of riders) {
+      if (u.kind === "companion") {
+        u.forced = null;
+        launch(u);
+        continue;
+      }
+      endMovement(ctx, u);
+      u.brace = null;
       cancelCast(ctx, u);
       if (u.channel) {
         u.channel = null;
         ctx.events.push({ t: "channelEnd", unit: u.id });
       }
-      u.mvx = u.mvz = 0;
-      u.leap = { slot: "mobility", x0: u.x, z0: u.z, x1: pad.to.x, z1: pad.to.z, t: 0, duration: pad.airTime, pad: true, jumpPad: true };
-      ctx.events.push({ t: "pad", unit: u.id, x: pad.x, z: pad.z, toX: pad.to.x, toZ: pad.to.z });
+      // Keep a group spread around the landing point instead of stacking their centres.
+      const x1 = pad.to.x + (riders.length > 1 ? u.x - pad.x : 0);
+      const z1 = pad.to.z + (riders.length > 1 ? u.z - pad.z : 0);
+      u.leap = { slot: "mobility", x0: u.x, z0: u.z, x1, z1, t: 0, duration: pad.airTime, pad: true, jumpPad: true };
+      ctx.events.push({ t: "pad", unit: u.id, x: pad.x, z: pad.z, toX: x1, toZ: z1 });
     }
-  }
+  });
 }
 
 /**

@@ -19,7 +19,7 @@ const BURNT = 1e-6;
 export function updateOrbMotion(ctx: Ctx): void {
   const { state, dt } = ctx;
   const orb = state.orb;
-  if (!orb.alive) return;
+  if (!orb.alive || orb.padFlight) return;
   const cfg = rules.orbPush;
   const speed = Math.hypot(orb.vx, orb.vz);
   if (speed <= CRATE_REST_SPEED) {
@@ -156,7 +156,7 @@ export function updateObstacles(ctx: Ctx): void {
         continue;
       }
     }
-    if (!o.alive) continue;
+    if (!o.alive || o.padFlight) continue;
     const speed = Math.hypot(o.vx, o.vz);
     if (speed <= CRATE_REST_SPEED) {
       o.vx = o.vz = 0;
@@ -210,7 +210,7 @@ export function updateObstacles(ctx: Ctx): void {
       const keep = Math.min(cfg.crateKeepAfterHit, cfg.crateHitSpeed / speed);
       // The orb, everyone's enemy, is struck as a body is.
       const orb = state.orb;
-      if (orb.alive && Math.hypot(orb.x - o.x, orb.z - o.z) < o.radius + orb.radius) {
+      if (orb.alive && !orb.padFlight && Math.hypot(orb.x - o.x, orb.z - o.z) < o.radius + orb.radius) {
         applyOnHit(ctx, "orb", cfg.crateHit, pusher, orb.x - o.vx / speed, orb.z - o.vz / speed, { dot: true, blow: true });
         ctx.events.push({ t: "crateHit", id: o.id, target: -1, x: orb.x, z: orb.z });
         o.vx *= keep;

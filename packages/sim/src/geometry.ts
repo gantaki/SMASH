@@ -28,7 +28,7 @@ const boxRadius = (halfWidth: number, halfDepth: number): number => Math.sqrt(ha
 const BROAD_SLACK = 1e-6;
 
 export function obstaclePenetration(o: Obstacle, x: number, z: number, r: number): Penetration | null {
-  if (!o.alive) return null;
+  if (!o.alive || o.padFlight) return null;
   if (o.shape === "circle") {
     const dx = x - o.x;
     const dz = z - o.z;
@@ -201,7 +201,7 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
     if (obstaclePenetration(o, x, z, radius)) return true;
   }
   const orb = state.orb;
-  if (orb.alive && !opts?.skipOrb && Math.hypot(x - orb.x, z - orb.z) < orb.radius + radius) return true;
+  if (orb.alive && !orb.padFlight && !opts?.skipOrb && Math.hypot(x - orb.x, z - orb.z) < orb.radius + radius) return true;
   for (const u of state.units) {
     if (!liesAsCover(u) || u.id === opts?.skipUnitId) continue;
     // A cover thrown over the body (OnHit.knockback.over: Pinch Toss throwing an Anchor) passes it, as a thrown body does.
@@ -261,7 +261,7 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
   }
   const orb = state.orb;
   // (Not the one it is thrown over: it slides through them, Orb.through.)
-  if (orb.alive && !opts?.shoving && !opts?.skipOrb && !(opts?.skipUnitId !== undefined && orb.through === opts.skipUnitId)) {
+  if (orb.alive && !orb.padFlight && !opts?.shoving && !opts?.skipOrb && !(opts?.skipUnitId !== undefined && orb.through === opts.skipUnitId)) {
     const dx = x - orb.x;
     const dz = z - orb.z;
     const d = Math.hypot(dx, dz);

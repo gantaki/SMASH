@@ -1054,7 +1054,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   if (owner.dead) return leave(ctx, c);
   runDownStatuses(ctx, c);
   tickPeriodicStatuses(ctx, c);
-  if (c.dead) return;
+  if (c.dead || c.padFlight) return;
   c.attackTimer -= dt;
   c.ringLock = Math.max(0, c.ringLock - dt);
   const ox = c.x;

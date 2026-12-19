@@ -1,5 +1,6 @@
 // The arena floor, surroundings, obstacles and moving orb.
 
+import { padHeight } from "./FixtureGauge.ts";
 import * as THREE from "three";
 import { gltfLoader } from "./gltf.ts";
 import { abilityById, arena, rules } from "@smash/content";
@@ -721,7 +722,7 @@ export class World {
         const p = pos(o);
         // In a canal it floats, low in the water.
         const depth = surfaceAt(state, p.x, p.z).depth ?? 0;
-        v.group.position.set(p.x, (depth > 0 ? waterLevel(depth) - CRATE_DRAFT : 0) - this.regrowth(v, o, dt), p.z);
+        v.group.position.set(p.x, (o.padFlight ? padHeight(o.padFlight) : depth > 0 ? waterLevel(depth) - CRATE_DRAFT : 0) - this.regrowth(v, o, dt), p.z);
         v.group.rotation.y = o.spin;
         if (o.explosive) {
           const cfg = rules.barrel;
@@ -797,7 +798,7 @@ export class World {
       this.orbLight.position.x = this.orb.position.x;
       this.orbLight.position.z = this.orb.position.z;
       this.orb.rotation.y += dt * (1.3 + speed * 0.8);
-      this.orb.position.y = ORB_HOVER + Math.sin(time * 2) * 0.15;
+      this.orb.position.y = padHeight(orb.padFlight) + ORB_HOVER + Math.sin(time * 2) * 0.15;
       for (const m of this.orbMats) m.emissiveIntensity = ORB_GLOW + flash * ORB_FLARE;
       if (Math.random() < dt * 10) {
         this.particles.emit(this.orb.position.x + rand(-0.6, 0.6), rand(0.8, 2.2), this.orb.position.z + rand(-0.6, 0.6), { spd: 0.3, vy: 0.8, ...ORB_SPARK, life: 0.6, size: [0.11, 0.22] });

@@ -517,11 +517,59 @@ describe("the Stone Arena's jump pads", () => {
   const pad = arenas.classic.pads.find((p) => p.x > 0)!;
   const { onHit, radius } = rules.jumpPad;
 
+  it("a ground companion can arm a pad on its own and land after a snapshot", () => {
+    const s = scene("grakk");
+    const pet = companionOf(s.state, s.a)!;
+    Object.assign(pet, { dead: false, mode: "cover", modeTime: 5, x: pad.x, z: pad.z });
+    s.run(1.2);
+    expect(pet.padFlight).toBeDefined();
+    const copy = JSON.parse(JSON.stringify(s.state)) as MatchState;
+    s.run(0.8);
+    for (let i = 0; i < Math.round(0.8 / TICK_DT); i++) step(copy, [emptyInput(), null]);
+    expect(pet.padFlight).toBeUndefined();
+    expect(pet.x).toBeCloseTo(pad.to.x);
+    expect(companionOf(copy, s.a)).toEqual(pet);
+  });
+
+  it("fires one second after a crate touches the edge and takes both late arrivals", () => {
+    const s = scene("grakk");
+    const crate = s.state.obstacles.find((o) => o.kind === "crate" && !o.explosive)!;
+    crate.x = pad.x + pad.radius + crate.radius - 0.05;
+    crate.z = pad.z;
+    s.run(0.5);
+    place(s.a, pad.x, pad.z - 0.9);
+    place(s.b, pad.x, pad.z + 0.9);
+    expect(of(s.run(0.5), "pad")).toHaveLength(0);
+    expect(crate.padFlight).toBeUndefined();
+    expect(of(s.run(TICK_DT), "pad").map((e) => e.unit)).toEqual([s.a.id, s.b.id]);
+    expect(crate.padFlight?.progress).toBe(0);
+    s.run(0.4);
+    expect(crate.padFlight?.progress).toBeGreaterThan(0.4);
+    s.run(0.5);
+    expect(crate.padFlight).toBeUndefined();
+    expect(Math.hypot(crate.x - pad.to.x, crate.z - pad.to.z)).toBeLessThan(3);
+  });
+
+  it("leaves a departing hero behind and fires for the orb that replaced them", () => {
+    const s = scene("grakk");
+    place(s.a, pad.x, pad.z);
+    s.run(0.25);
+    place(s.a, 0, 10);
+    s.run(0.5);
+    Object.assign(s.state.orb, { alive: true, hp: 30, x: pad.x, z: pad.z });
+    expect(of(s.run(0.3), "pad")).toHaveLength(0);
+    expect(s.state.orb.padFlight).toBeDefined();
+    s.run(pad.airTime);
+    expect(s.state.orb.padFlight).toBeUndefined();
+    expect(s.state.orb.x).toBeCloseTo(pad.to.x);
+  });
+
+
   it("throws whoever steps on it over the flank's hedge onto the dais", () => {
     const s = scene("grakk");
     place(s.b, -15, -12);
     place(s.a, pad.x, pad.z);
-    const ev = s.run(pad.airTime + 0.2);
+    const ev = s.run(rules.jumpPad.delay + pad.airTime + 0.2);
     expect(of(ev, "pad")).toHaveLength(1);
     expect(of(ev, "padLand")).toHaveLength(1);
     expect(Math.hypot(s.a.x - pad.to.x, s.a.z - pad.to.z)).toBeLessThan(0.5);
@@ -540,7 +588,7 @@ describe("the Stone Arena's jump pads", () => {
     const hp = s.b.hp;
     const from = { x: s.b.x, z: s.b.z };
     place(s.a, pad.x, pad.z);
-    let ev = s.run(pad.airTime - 0.05);
+    let ev = s.run(rules.jumpPad.delay + pad.airTime - 0.05);
     expect(of(ev, "padLand")).toHaveLength(0);
     ev = s.run(0.5);
     expect(of(ev, "padLand")).toHaveLength(1);
@@ -561,7 +609,7 @@ describe("the Stone Arena's jump pads", () => {
     const at = { x: s.b.x, z: s.b.z };
     const hp = s.b.hp;
     place(s.a, pad.x, pad.z);
-    const ev = s.run(pad.airTime + 0.3);
+    const ev = s.run(rules.jumpPad.delay + pad.airTime + 0.3);
     expect(of(ev, "padLand")).toHaveLength(1);
     expect(s.b.forced).toBeFalsy();
     expect(s.b.hp).toBe(hp);
@@ -572,7 +620,7 @@ describe("the Stone Arena's jump pads", () => {
 describe("the Frost Gates", () => {
   it("Rosmar's Harpoon brings a barrel back through the gate that the shot crossed", () => {
     const s = scene("haul", "frost");
-    place(s.a, 9.4, -9.4);
+    place(s.a, 8, -8);
     const barrel = s.state.obstacles.find((o) => o.x === -7.1 && o.z === 7.1)!;
     s.input.aim = { x: 12, z: -12 };
     s.input.press = ["secondary"];
@@ -585,7 +633,7 @@ describe("the Frost Gates", () => {
   const gate = frost.portals[0]!;
   const shape = frost.shape!;
 
-  it("is an octagon wider than the round arenas: a body stands further out than 18 m, and the wall holds it on every side", () => {
+  it("is an octagon with walls 17 m from the centre on every side", () => {
     expect(shape.kind).toBe("polygon");
     const s = scene("grakk", "frost");
     expect(arenaShape(s.state)).toEqual(shape);
@@ -595,7 +643,7 @@ describe("the Frost Gates", () => {
     s.input.move = { x: 1, z: 0 };
     s.run(3);
     const side = shape.kind === "polygon" ? shape.apothem : 0;
-    expect(s.a.x).toBeGreaterThan(arena.radius - arena.wallMargin + 0.5);
+    expect(side).toBe(17);
     expect(s.a.x).toBeCloseTo(side - arena.wallMargin, 2);
     // Straight at the north side, and at the north-west corner side well clear of its gate: held there too.
     const k = Math.SQRT1_2;
@@ -937,7 +985,7 @@ describe("the Mill Quay", () => {
       place(s.b, pad.to.x + Math.sign(pad.x) * 1.4, pad.to.z + Math.sign(pad.z) * 0.6);
       const hp = s.b.hp;
       place(s.a, pad.x, pad.z);
-      const ev = s.run(pad.airTime + 0.5);
+      const ev = s.run(rules.jumpPad.delay + pad.airTime + 0.5);
       expect(of(ev, "pad")).toHaveLength(1);
       expect(of(ev, "padLand")).toHaveLength(1);
       expect(Math.hypot(s.a.x - pad.to.x, s.a.z - pad.to.z)).toBeLessThan(0.5);
@@ -1062,6 +1110,7 @@ describe("Thunder Court", () => {
   });
 
   it("warns, then sweeps both teams in order, with a shared cooldown and no direct damage", () => {
+    expect(rules.echo.cooldown).toBe(5);
     const s = scene("pyra", "thunder");
     place(s.a, -3, -1);
     place(s.b, 3, 1);

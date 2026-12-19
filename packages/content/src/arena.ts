@@ -132,7 +132,7 @@ export const rules: MatchRules = {
   bumper: { kick: 2.2, bounce: 4.5, duration: 0.22 },
   // A jump pad's landing is a blow: 2.5 m round, 10 damage and a strong shove, so a body knocked into something hard
   // is slammed. The Stone Arena's pads come down beside the orb: the blow hurts it and sends it off.
-  jumpPad: { radius: 2.5, onHit: { damage: 10, knockback: { distance: 3, duration: 0.22 } }, cratePush: 7 },
+  jumpPad: { delay: 1, radius: 2.5, onHit: { damage: 10, knockback: { distance: 3, duration: 0.22 } }, cratePush: 7 },
   // A shove pops and settles (Battlerite's knockback curve: slope 2.5 at the start, 0 at the end) rather than sliding
   // at one speed.
   shove: { launch: 2.5 },
@@ -140,7 +140,7 @@ export const rules: MatchRules = {
   // The Press's walls (ArenaLayout.press): a warning as long as a rift's, then 5 m/s, slower than a run: a step of
   // 2.5 m takes half a second, and only whoever cannot walk (stunned, rooted, in a wind-up) is caught.
   press: { warn: 1.5, speed: 5 },
-  echo: { warn: 0.8, travel: 0.7, halfWidth: 2.5, distance: 3.6, duration: 0.3, cooldown: 12 },
+  echo: { warn: 0.8, travel: 0.7, halfWidth: 2.5, distance: 3.6, duration: 0.3, cooldown: 5 },
   // A powder barrel has no health bar: whole, battered (darker), burning (a ring of its blast on the floor). Down to
   // `lightAt` it catches and burns `burnRate` a second, so the last 20 go in 2 s; what it takes meanwhile burns the
   // rest off sooner, and at 0 it goes off, at once if all of it is taken in one go. Its blast lights another barrel

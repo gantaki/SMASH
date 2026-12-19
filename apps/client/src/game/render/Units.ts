@@ -1,6 +1,7 @@
 // Champion and companion models: the glTF model where characters.ts lists one, a placeholder of primitives otherwise.
 // Views read sim state and animate; they never write to it.
 
+import { padHeight } from "./FixtureGauge.ts";
 import { BOULDER_SPIKES, jadeSurface } from "./vfx/jade.ts";
 import { attachField } from "./vfx/ferro/field.ts";
 import * as THREE from "three";
@@ -2055,6 +2056,7 @@ export class ChampionView {
     // Coming down on a stake: the arc ends on its top, and the perch that follows starts there.
     if (u.leap && this.leapTop !== null) this.lift = k * this.leapTop;
     this.height = u.leap ? Math.sin(k * Math.PI) * 2 + (this.leapTop !== null ? this.lift : 0) : this.lift + CARRY_HEIGHT * this.carry;
+    if (u.leap?.jumpPad) this.height = padHeight({ progress: k });
     if (casting?.kind === "faultLine") this.height += faultHeight((windUp - casting.takeoffShare) / (1 - casting.takeoffShare));
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
@@ -3084,7 +3086,7 @@ export class CompanionView {
     }
     this.flashT = Math.max(0, this.flashT - dt);
     this.bite = Math.max(0, this.bite - dt);
-    this.root.position.set(pose.x, 0, pose.z);
+    this.root.position.set(pose.x, padHeight(c.padFlight), pose.z);
     this.body.rotation.y = pose.face;
     // A companion has no drawing of its own for any status: all it can be under show as motes (a stun and a slow too).
     emitStatusMotes(this.particles, c, pose.x, pose.z, this.flying ? COMPANION_HEAD_FLYING : COMPANION_HEAD, time, dt);

@@ -483,11 +483,19 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  */
 export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling" | "toss" | "hang" | "sit" | "rush" | "yank";
 
+export interface PadFlight {
+  x: number;
+  z: number;
+  pad: number;
+  progress: number;
+}
+
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
  * yet, sent away when the command was over, or killed, in which case `respawn` counts down until it can be summoned again.
  */
 export interface CompanionUnit extends UnitBase {
+  padFlight?: PadFlight;
   kind: "companion";
   def: string;
   owner: number;
@@ -590,7 +598,7 @@ export type Unit = ChampionUnit | CompanionUnit;
  * to bodies and to shots. What it is to a body thrown into it is its own to say (solids.ts: coverTraits). The one
  * place that says when a unit is solid: nothing else reads `mode` to ask it.
  */
-export const liesAsCover = (u: Unit): boolean => u.kind === "companion" && !u.dead && u.mode === "cover";
+export const liesAsCover = (u: Unit): boolean => u.kind === "companion" && !u.dead && !u.padFlight && u.mode === "cover";
 
 /** A trap set by an ability (TrapAbility): armed after `armTime`, then hidden from the enemy until stepped on. */
 export interface Trap {
@@ -775,6 +783,7 @@ export interface HazardZone {
 }
 
 export interface Obstacle {
+  padFlight?: PadFlight;
   id: number;
   /** "wall": raised by an ability, stands for `temp` seconds; "furrow": cut by a fault line, the same. "bumper" and "spikes": the mechanics lab. */
   kind: ObstacleKind;
@@ -994,6 +1003,7 @@ export interface FoldLine {
 }
 
 export interface Orb {
+  padFlight?: PadFlight;
   alive: boolean;
   x: number;
   z: number;
@@ -1036,6 +1046,7 @@ export const orbHeld = (state: MatchState): boolean => champions(state).some((u)
 
 /** The orb back at the centre, at rest. */
 export function resetOrbMotion(orb: Orb): void {
+  delete orb.padFlight;
   orb.x = orb.z = 0;
   orb.vx = orb.vz = 0;
   orb.pusher = orb.pusherTeam = orb.through = -1;
@@ -1154,6 +1165,8 @@ export interface MatchState {
   zones: HazardZone[];
   obstacles: Obstacle[];
   orb: Orb;
+  /** Round-clock deadline per pad. Keep the last firing time for the piston stroke. */
+  padTimers: Record<number, { fireAt: number; fired: boolean }>;
   /**
    * Sudden death: the safe zone's radius, and the void's (`zoneRadius` + the content's gap: beyond it the arena is gone).
    * Both are the wall's reach while it has not started.
@@ -1307,6 +1320,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
 
 /** Puts a companion beside its owner with full health, ready for a command. `away`: not on the field (see CompanionUnit). */
 export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = false): void {
+  delete c.padFlight;
   const def = getChampion(owner.champion).companion!;
   const p = followPoint(owner);
   Object.assign(c, {
@@ -1465,6 +1479,7 @@ export function createMatch(config: MatchConfig): MatchState {
     orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: orbHp(config.players.length), nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1, through: -1, fireTick: 0, hazardTick: 0, burn: null },
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, voidRadius: arena.radius },
     press: null,
+    padTimers: {},
     echo: null,
     rifts: [],
     shards: [],
@@ -1541,6 +1556,7 @@ export function startRound(state: MatchState): void {
   state.folds = [];
   state.domes = [];
   for (const o of state.obstacles) {
+    delete o.padFlight;
     o.alive = true;
     o.voided = false;
     o.hp = o.maxHp;
@@ -1559,6 +1575,7 @@ export function startRound(state: MatchState): void {
   state.orb.nextAt = arena.orb.spawnAt;
   state.orb.lastHitter = -1;
   resetOrbMotion(state.orb);
+  state.padTimers = {};
   state.echo = null;
   state.press = restingPress(arenaOf(state));
   const reach = wallReach(arenaOutline(state));
@@ -1648,6 +1665,7 @@ export const offGround = (u: Unit): boolean =>
 /** Units that ground hazards and rifts ignore right now: leaping/floating champions or flying companions. */
 export function isAirborne(state: MatchState, u: Unit): boolean {
   if (u.kind === "champion" || u.inside >= 0) return offGround(u);
+  if (u.padFlight) return true;
   const owner = championById(state, u.owner);
   return !!owner && !!getChampion(owner.champion).companion?.flying;
 }
