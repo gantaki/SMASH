@@ -36,13 +36,13 @@ describe("combat reactions", () => {
     expect(motion.x).toBe(0);
   });
 
-  it("holds the wall accent for 50 ms and eases out of stun without moving the simulation", () => {
+  it("holds the wall accent for 70 ms and eases out of stun without moving the simulation", () => {
     const motion = new ImpactMotion();
     motion.hit("wall", 1, 0);
     motion.update(0.032, 0, false, null, false);
     const peak = motion.x;
     motion.hit("light", 0, -1);
-    motion.update(0.05, 0, false, null, false);
+    motion.update(0.07, 0, false, null, false);
     expect(motion.x).toBeCloseTo(peak);
     motion.update(0.32, 0, false, null, true);
     expect(motion.x).toBe(0);
@@ -50,6 +50,25 @@ describe("combat reactions", () => {
     motion.update(1, 0, false, null, false);
     expect(motion.z).toBeCloseTo(0);
   });
+
+  it.each([["wall", 0.07, 0.83], ["wood", 0.025, 0.9]] as const)(
+    "%s compresses, rebounds and holds only the overlapping part of each frame",
+    (kind, hold, compressed) => {
+      const motion = new ImpactMotion();
+      motion.hit(kind, 0, 1);
+      motion.update(0.04, 0, false, null, false);
+      expect(motion.squash).toBeCloseTo(compressed);
+      const first = motion.heldTime;
+      motion.update(0.16, 0, false, null, false);
+      expect(first + motion.heldTime).toBeCloseTo(hold);
+      expect(motion.squash).toBeGreaterThan(1);
+      motion.update(0.4, 0, false, null, false);
+      expect(motion.squash).toBe(1);
+      motion.hit(kind, 0, 1);
+      motion.update(0.1, 0, true, null, false);
+      expect(motion.heldTime).toBe(0);
+    },
+  );
 
   it("trails a strong knock, leaving weak displacement alone", () => {
     const motion = new ImpactMotion();

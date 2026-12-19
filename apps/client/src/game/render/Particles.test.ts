@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { Particles } from "./Particles.ts";
 import { Kit } from "./vfx/kit.ts";
 import { ARENA_LOOKS } from "./arenaLook.ts";
-import { impactSurface, slamBurst } from "./vfx/impacts.ts";
+import { bumpBurst, impactSurface, shockwave, slamBurst } from "./vfx/impacts.ts";
 
 const white: [number, number, number] = [1, 1, 1];
 
@@ -69,6 +69,40 @@ describe("particle pool", () => {
     p.update(0);
     expect(geo.drawRange.count).toBe(1);
     expect(geo.getAttribute("position").getX(0)).toBe(3);
+    p.dispose();
+  });
+
+  it.each([[true, 0.26], [false, 0.19]] as const)(
+    "expands a single shockwave towards the victim and clears it on time (hard=%s)",
+    (hard, duration) => {
+      const p = new Particles();
+      const kit = new Kit(p);
+      shockwave(kit, 3, -1, -0.5, 0, 0xffae52, hard);
+      const wave = kit.group.children[0]!;
+      expect(kit.group.children).toHaveLength(1);
+      expect(wave.rotation.y).toBeCloseTo(-Math.PI / 2);
+      const start = wave.scale.x;
+      const height = wave.position.y;
+      kit.update(duration / 2, duration / 2);
+      const middle = wave.scale.x;
+      expect(wave.position.y).toBeLessThan(height);
+      kit.update(duration / 2, duration);
+      expect(middle - start).toBeGreaterThan(wave.scale.x - middle);
+      expect(wave.scale.x).toBeGreaterThan(middle);
+      expect(kit.group.children).toHaveLength(0);
+      p.dispose();
+    },
+  );
+
+  it("sends the bump back from the wood even with flashes suppressed", () => {
+    const p = new Particles();
+    const kit = new Kit(p);
+    bumpBurst(kit, 0, 0, 0, 1, false);
+    p.update(0.15);
+    expect(kit.group.children).toHaveLength(0);
+    expect(p.points.geometry.drawRange.count).toBe(16);
+    const pos = p.points.geometry.getAttribute("position");
+    for (let i = 0; i < 16; i++) expect(pos.getZ(i)).toBeGreaterThan(0);
     p.dispose();
   });
 

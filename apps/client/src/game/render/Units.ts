@@ -1999,7 +1999,7 @@ export class ChampionView {
     }
     // A stun or a sleep all but stops it (statusMarks.ts).
     if (!this.reducedMotion) this.impact.update(dt, this.body.rotation.y, animator.busy, u.forced, hasStatus(u, "stun"));
-    animator.update(dt * this.marks.animRate, this.impact.x, this.impact.z);
+    animator.update((dt - this.impact.heldTime) * this.marks.animRate, this.impact.x, this.impact.z);
     this.moth?.(dt * this.marks.animRate, speed > 0, animator.current, animator.progress, pulse, this.gustTime);
   }
 
@@ -2230,7 +2230,7 @@ export class ChampionView {
     const shown = this.presence;
     const narrow = 0.75 + 0.25 * shown;
     // A brief, volume-preserving compression after Belly Flop. Keep the ground ring and hit radius unchanged.
-    let squash = 1;
+    let squash = u.dead ? 1 : this.impact.squash;
     if (this.flopTime > 0) {
       this.flopTime = u.dead || this.reducedMotion ? 0 : Math.max(0, this.flopTime - dt);
       const t = 1 - this.flopTime / 0.24;
