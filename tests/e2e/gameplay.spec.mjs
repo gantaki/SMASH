@@ -934,7 +934,7 @@ test("selection keeps the roster still and opens the actual skill from a combo",
   await page.keyboard.press("Escape");
   await page.locator(".pause-actions button").last().click();
   await expect(page.locator(".hero-name")).toHaveText("Grakk");
-  await expect(page.locator(".hero-head .eyebrow")).toHaveText("Последний легион");
+  await expect(page.locator(".hero-head .eyebrow")).toHaveText("Щит павших");
   await page.locator(".door").last().click();
   await expect(page.locator('.practice [aria-selected="true"]')).toHaveText("Против ботов");
   expect(errors).toEqual([]);
