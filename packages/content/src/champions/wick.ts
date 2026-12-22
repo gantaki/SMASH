@@ -192,7 +192,7 @@ export const wick: Champion = {
       // Wax, but it stands like a wall: a body thrown into it is slammed (the owner's call).
       cover: { body: "hard" },
       color: WAX,
-      sfx: { cast: "ult_cast", fire: "wax_rise" },
+      sfx: { cast: "ult_cast", fire: "effigy" },
     },
   },
 };

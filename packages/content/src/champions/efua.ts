@@ -163,7 +163,7 @@ export const efua: Champion = {
       blast: { radius: 6, onHit: { damage: 0, status: [{ id: "weaken", duration: 4, amount: 0.25 }, { id: "silence", duration: 2 }] } },
       color: TURQUOISE,
       vfx: { code: "efua_masquerade" },
-      sfx: { cast: "ult_cast", fire: "mirror_hall" },
+      sfx: { cast: "ult_cast", fire: "masquerade" },
     },
   },
 };

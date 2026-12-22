@@ -174,7 +174,7 @@ export const latch: Champion = {
       status: [{ id: "frenzy", duration: 3, amount: 0.2 }],
       color: SILK,
       vfx: { code: "latch_frenzy" },
-      sfx: { fire: "web_frenzy" },
+      sfx: { fire: "frenzy" },
     },
   },
 };

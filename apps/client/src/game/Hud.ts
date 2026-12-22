@@ -3,6 +3,7 @@
 // held, with the match score so far beside each champion's frame. A champion's own health and energy are read over its head (Overlay.ts), as in Battlerite: there is
 // no bar at the bottom of the screen. Plain DOM, updated every frame.
 
+import { LOW_HEALTH } from "./render/feel.ts";
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
 import { powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
@@ -30,8 +31,6 @@ const MOTES: readonly [x: number, y: number, dx: number, size: number, time: num
   [38, 4, -4, 5, 2.6, 1.9],
   [64, 4, 4, 5, 2.4, 1.1],
 ];
-/** The edge of the screen goes red while the viewer's champion is at or below this share of its health: there is no health bar at the bottom to catch the eye. */
-const LOW_HEALTH = 0.25;
 /** Sparks thrown out of the slot the moment the bar fills, and how long they live (ms; `spark` in styles.css). */
 const BURST_SPARKS = 22;
 const BURST_MS = 900;

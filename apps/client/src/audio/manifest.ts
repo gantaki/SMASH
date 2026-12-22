@@ -25,6 +25,8 @@ export interface SoundDef {
   bus: SoundBus;
   /** While this sound rings, the "sfx" bus drops to this gain (0..1). */
   duck?: number;
+  /** How much of it rings on in the arena (0..1, the share sent to the engine's one reverb): what is big sounds big. Dry when left out. */
+  room?: number;
 }
 
 const files = (id: string, variants: number): string[] =>
@@ -38,17 +40,36 @@ const s = (id: string, volume: number, variance?: number, throttleMs?: number, v
   ...(throttleMs !== undefined ? { throttleMs } : {}),
 });
 
+/** A sound with the arena round it: an ultimate, a body into a wall. */
+const big = (id: string, volume: number, room: number, variance?: number, throttleMs?: number): SoundDef => ({ ...s(id, volume, variance, throttleMs), room });
+
 /** A round-flow stinger: no pitch variance, own bus, ducks the world under it. */
 const cue = (id: string, volume: number, duck: number): SoundDef => ({ files: files(id, 1), volume, bus: "cue", duck });
 
 export const SOUNDS: Record<string, SoundDef> = {
+  // tools/sfx/signature.py: an ultimate's own voice, and the weight laid under heavy blows.
+  needlefall: big("needlefall", 0.85, 0.3, 0.02),
+  masquerade: big("masquerade", 0.8, 0.35, 0.02),
+  drumfire: big("drumfire", 0.72, 0.25, 0.04, 40),
+  second_dawn: big("second_dawn", 0.85, 0.4, 0.02),
+  frenzy: big("frenzy", 0.7, 0.2, 0.03),
+  effigy: big("effigy", 0.75, 0.25, 0.03),
+  quillburst: big("quillburst", 0.8, 0.25, 0.03),
+  ramen_boil: big("ramen_boil", 0.8, 0.25, 0.03),
+  wolf_pack: big("wolf_pack", 0.72, 0.2, 0.03),
+  /** Under a blow of 18 damage and more, the heavier the louder (GameView `weigh`). */
+  blow_low: { ...s("blow_low", 0.7, 0.05, 70, 3), room: 0.15 },
+  /** The viewer's own blow that takes an enemy down, over the knockout everyone hears. */
+  killing_blow: { ...cue("killing_blow", 0.75, 0.55), room: 0.3 },
+  /** The viewer's own heart at a quarter of health and under (GameView `beatHeart`). */
+  heartbeat: s("heartbeat", 0.55),
   // Impact, cast and material layers from tools/sfx/reference.py.
   maul: s("maul", 0.67, 0.035, 75, 3),
-  maul_charged: s("maul_charged", 0.83, 0.02, 85),
+  maul_charged: { ...s("maul_charged", 0.83, 0.02, 85), room: 0.25 },
   maul_lift: s("maul_lift", 0.46, 0.02),
   rock_wall: s("rock_wall", 0.63, 0.04),
   fault: s("fault", 0.65, 0.025),
-  colosseum: s("colosseum", 0.81, 0.02),
+  colosseum: { ...s("colosseum", 0.81, 0.02), room: 0.4 },
   stone_guard: s("stone_guard", 0.51, 0.04),
   ember_draw: s("ember_draw", 0.32, 0.03),
   ember_bolt: s("ember_bolt", 0.5, 0.035, 55, 3),
@@ -73,9 +94,9 @@ export const SOUNDS: Record<string, SoundDef> = {
   cable_throw: s("cable_throw", 0.54, 0.035),
   cable_catch: s("cable_catch", 0.45, 0.02, 65),
   cable_snap: s("cable_snap", 0.6, 0.035, 70),
-  wall_contact: s("wall_contact", 0.83, 0.03, 80),
+  wall_contact: { ...s("wall_contact", 0.83, 0.03, 80), room: 0.3 },
   wood_contact: s("wood_contact", 0.57, 0.04, 85),
-  iron_contact: s("iron_contact", 0.78, 0.03, 80),
+  iron_contact: { ...s("iron_contact", 0.78, 0.03, 80), room: 0.3 },
 
   // Short procedural one-shots. Keep the pitched notes in tune.
   // tools/sfx/hunt.py
@@ -105,7 +126,6 @@ export const SOUNDS: Record<string, SoundDef> = {
   web_taut: s("web_taut", 0.39, 0.035, 55),
   fang_heavy: s("fang_heavy", 0.51, 0.025, 84),
   web_plant: s("web_plant", 0.51, 0.025, 84),
-  web_frenzy: s("web_frenzy", 0.51, 0.025, 84),
   web_hang: s("web_hang", 0.43, 0.03, 88),
   web_land: s("web_land", 0.43, 0.03, 88),
   web_vault: s("web_vault", 0.43, 0.03, 88),
@@ -121,7 +141,6 @@ export const SOUNDS: Record<string, SoundDef> = {
   hunt_snap: s("hunt_snap", 0.4, 0.038, 57),
   hunt_full: s("hunt_full", 0.52, 0.024, 85),
   hunt_pounce: s("hunt_pounce", 0.52, 0.024, 85),
-  hunt_pack: s("hunt_pack", 0.52, 0.024, 85),
   hunt_horn: s("hunt_horn", 0.52, 0.024, 85),
   hunt_whistle: s("hunt_whistle", 0.36, 0, 80),
   hunt_redirect: s("hunt_redirect", 0.36, 0, 80),
@@ -157,7 +176,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   pleat_out: s("pleat_out", 0.39, 0.02, 85),
   pleat_return: s("pleat_return", 0.51, 0.015, 110),
   fold_mark: s("fold_mark", 0.51, 0.015, 110),
-  fold_crush: s("fold_crush", 0.62, 0.018, 125),
+  fold_crush: { ...s("fold_crush", 0.62, 0.018, 125), room: 0.35 },
   wax_spat: s("wax_spat", 0.39, 0.03, 75),
   hex_cast: s("hex_cast", 0.39, 0.03, 75),
   wax_crack: s("wax_crack", 0.39, 0.03, 75),
@@ -178,7 +197,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   mirror_split: s("mirror_split", 0.4, 0.032, 70),
   mirror_pop: s("mirror_pop", 0.47, 0.038, 78),
   mirror_fade: s("mirror_fade", 0.26, 0.035, 155),
-  mirror_hall: s("mirror_hall", 0.56, 0.013, 130),
+  mirror_hall: { ...s("mirror_hall", 0.56, 0.013, 130), room: 0.35 },
 
   // tools/sfx/needles.py
   spine_fan: s("spine_fan", 0.4, 0.035, 55, 3),
@@ -190,7 +209,6 @@ export const SOUNDS: Record<string, SoundDef> = {
   spine_rain: s("spine_rain", 0.5, 0.025, 100),
   spine_long: s("spine_long", 0.5, 0.025, 100),
   spine_roll: s("spine_roll", 0.5, 0.025, 100),
-  spine_burst: s("spine_burst", 0.62, 0.025, 100),
   hoglet: s("hoglet", 0.4, 0.04, 110),
   barb_1: s("barb_1", 0.31, 0, 85),
   barb_2: s("barb_2", 0.31, 0, 85),
@@ -208,7 +226,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   moon_push: s("moon_push", 0.51, 0, 85),
   moon_ebb: s("moon_ebb", 0.51, 0, 85),
   moon_well: s("moon_well", 0.51, 0, 85),
-  moon_collapse: s("moon_collapse", 0.62, 0, 120),
+  moon_collapse: { ...s("moon_collapse", 0.62, 0, 120), room: 0.45 },
   claw_catch: s("claw_catch", 0.48, 0.033, 75),
   claw_grab: s("claw_grab", 0.48, 0.033, 75),
   broth_cast: s("broth_cast", 0.48, 0.033, 75),
@@ -216,7 +234,6 @@ export const SOUNDS: Record<string, SoundDef> = {
   brine: s("brine", 0.48, 0.033, 75),
   jar_lid: s("jar_lid", 0.4, 0.04, 80),
   sizzle: s("sizzle", 0.4, 0.04, 80),
-  boil: s("boil", 0.59, 0.02, 150),
   silk_wind: s("silk_wind", 0.32, 0.03, 65),
   silk_out: s("silk_out", 0.32, 0.03, 65),
   silk_back: s("silk_back", 0.32, 0.03, 65),
@@ -249,20 +266,19 @@ export const SOUNDS: Record<string, SoundDef> = {
   disc_cost: s("disc_cost", 0.5, 0, 95),
   life_cost: s("life_cost", 0.5, 0, 95),
   sun_land: s("sun_land", 0.57, 0, 90),
-  sun_dawn: s("sun_dawn", 0.57, 0, 90),
   axe_cut: s("axe_cut", 0.47, 0.035, 60, 3),
   axe_bite: s("axe_bite", 0.51, 0.04, 80),
   shield_drive: s("shield_drive", 0.51, 0.04, 80),
   shield_stop: s("shield_stop", 0.51, 0.04, 80),
   shield_punish: s("shield_punish", 0.61, 0.023, 95),
-  standard_plant: s("standard_plant", 0.61, 0.023, 95),
+  standard_plant: { ...s("standard_plant", 0.61, 0.023, 95), room: 0.25 },
   standard_unfurl: s("standard_unfurl", 0.37, 0.045, 100),
   tempo_up: s("tempo_up", 0.39, 0, 85),
   tempo_down: s("tempo_down", 0.39, 0, 85),
   tacet: s("tacet", 0.47, 0, 75),
   fork_cast: s("fork_cast", 0.47, 0, 75),
-  ritardando: s("ritardando", 0.56, 0, 95),
-  fork_ring: s("fork_ring", 0.56, 0, 95),
+  ritardando: { ...s("ritardando", 0.56, 0, 95), room: 0.35 },
+  fork_ring: { ...s("fork_ring", 0.56, 0, 95), room: 0.3 },
   sforzando: s("sforzando", 0.56, 0, 95),
   vigil_pulse: s("vigil_pulse", 0.46, 0, 55),
   flit: s("flit", 0.52, 0.045, 55),
@@ -303,7 +319,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   ferro_recall: s("ferro_recall", 0.51, 0.04, 90),
   ferro_charge: s("ferro_charge", 0.53, 0.01, 90),
   ferro_fan: s("ferro_fan", 0.72, 0.03, 100),
-  ferro_collapse: s("ferro_collapse", 0.83, 0.02, 160),
+  ferro_collapse: { ...s("ferro_collapse", 0.83, 0.02, 160), room: 0.35 },
   ferro_lock: s("ferro_lock", 0.47, 0, 150),
   ferro_catch: s("ferro_catch", 0.38, 0.05, 110),
   ferro_return: s("ferro_return", 0.5, 0.035, 100),
@@ -317,13 +333,13 @@ export const SOUNDS: Record<string, SoundDef> = {
   fire_hit: s("fire_hit", 0.45, 0.1, 50),
   fire_charge: s("fire_charge", 0.55, 0.04),
   fireball: s("fireball", 0.7, 0.04),
-  fire_explosion: s("fire_explosion", 0.8, 0.06, 60),
+  fire_explosion: { ...s("fire_explosion", 0.8, 0.06, 60), room: 0.25 },
   blink: s("blink", 0.7, 0.04),
   aoe_mark: s("aoe_mark", 0.55, 0.04),
   nova: s("nova", 0.8, 0.04),
   meteor_fall: s("meteor_fall", 0.85),
-  meteor_impact: s("meteor_impact", 1),
-  ult_cast: s("ult_cast", 0.9),
+  meteor_impact: { ...s("meteor_impact", 1), room: 0.45 },
+  ult_cast: { ...s("ult_cast", 0.9), room: 0.3 },
   // Grakk
   cleave: s("cleave", 0.4, 0.08, 60),
   blade_hit: s("blade_hit", 0.45, 0.1, 50),
@@ -332,13 +348,13 @@ export const SOUNDS: Record<string, SoundDef> = {
   hook_hit: s("hook_hit", 0.75, 0.04),
   leap: s("leap", 0.6, 0.04),
   drum_charge: s("drum_charge", 0.57),
-  ground_slam: s("ground_slam", 0.85, 0.04),
+  ground_slam: { ...s("ground_slam", 0.85, 0.04), room: 0.3 },
   shield_bash: s("shield_bash", 0.75, 0.04),
   heavy_hit: s("heavy_hit", 0.7, 0.05, 60, 5),
   // Every counter's signal, the same for all (docs/MECHANICS.md "Counters and stances"): held while it is up (cut when
   // it ends), answered, broken through.
   counter_stance: s("counter_stance", 0.6),
-  counter_trigger: s("counter_trigger", 0.9),
+  counter_trigger: { ...s("counter_trigger", 0.9), room: 0.2 },
   counter_break: s("counter_break", 1),
   whirlwind: s("whirlwind", 0.8),
   // Companions
@@ -349,7 +365,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   // Combat / system
   hurt: s("hurt", 0.45, 0.06, 70, 5),
   death: { ...s("death", 0.7, 0.03), bus: "cue", duck: 0.6 },
-  slam: s("slam", 0.85, 0.05),
+  slam: { ...s("slam", 0.85, 0.05), room: 0.3 },
   stun: s("stun", 0.55, 0.05, 120),
   /** The stun a slam puts on: replaces `stun` when the unit hit a wall in the same batch; `slam` still plays with it. */
   stun_wall: s("stun_wall", 0.7, 0.04, 120),
@@ -359,16 +375,16 @@ export const SOUNDS: Record<string, SoundDef> = {
   crate_bump: s("crate_bump", 0.45, 0.1, 120),
   // Raised walls and the orb taking hits
   stone_hit: s("stone_hit", 0.45, 0.1, 60),
-  stone_break: s("stone_break", 0.85, 0.05, 80),
+  stone_break: { ...s("stone_break", 0.85, 0.05, 80), room: 0.25 },
   orb_spawn: s("orb_spawn", 0.7),
-  orb_break: s("orb_break", 0.85),
+  orb_break: { ...s("orb_break", 0.85), room: 0.4 },
   countdown_tick: cue("countdown_tick", 0.35, 0.8),
   round_start: cue("round_start", 0.6, 0.5),
   round_win: cue("round_win", 0.55, 0.4),
   round_lose: cue("round_lose", 0.55, 0.4),
   sudden_death: cue("sudden_death", 0.85, 0.5),
   rift_warn: s("rift_warn", 0.5, 0.06, 150),
-  rift_erupt: s("rift_erupt", 0.8, 0.06, 100),
+  rift_erupt: { ...s("rift_erupt", 0.8, 0.06, 100), room: 0.25 },
   /** The level-up chime of a full energy bar (tools/sfx/synth.mjs): a tone, so no pitch variance. */
   power_ready: s("power_ready", 0.52, 0, 180),
   energy_full: s("energy_full", 0.6),

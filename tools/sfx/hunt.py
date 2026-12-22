@@ -57,7 +57,6 @@ shell("web_vault", 430).air(.005, 190, 1190, .089).air(.087, 980, 3710, .057, .5
 shell("web_spray", 690, 4, .027).air(0, 1120, 3980, .093).save()
 shell("web_plant", 312, 3, .016).tone(0, 184, 64, .102).air(.023, 122, 830, .078).save()
 shell("web_retract", 710, 3, .042).tone(.012, 203, 676, .071, .55).save()
-shell("web_frenzy", 214, 8, .044, .64).air(0, 135, 580, .137).tone(0, 106, 163, .157).tone(.146, 210, 76, .145, .78).save()
 
 # Borza. Wood body, dry leather transients, a rising call followed by a shorter redirect.
 def wood(s, pitch=310):
@@ -86,4 +85,3 @@ Sound("hunt_redirect", .36).tone(0, 1397, 1110, .063, .74, .008).tone(.104, 1175
 wood(Sound("hunt_pounce", .37), 176).air(.007, 136, 790, .1).tone(.018, 216, 81, .087).save()
 Sound("hunt_mark", .39).bell(0, 523, .094, .54).bell(.068, 784, .084, .54).air(.002, 360, 1470, .065).save()
 Sound("hunt_horn", .59).bell(0, 261, .168, .73).tone(0, 247, 263, .159, .6).air(0, 220, 1090, .094, .57).save()
-wood(Sound("hunt_pack", .51), 191).tone(0, 225, 65, .111).air(0, 180, 1250, .113).bell(.064, 392, .131, .48).save()

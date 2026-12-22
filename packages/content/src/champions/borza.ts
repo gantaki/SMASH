@@ -189,7 +189,7 @@ export const borza: Champion = {
       // Each quarry gets its own pursuer. A bite lands only if the hound is still in reach.
       onHit: { damage: 0, status: [{ id: "fear", duration: 1.5 }, PREY, { id: "maul", duration: 3, amount: 8 }] },
       color: RUSSET,
-      sfx: { cast: "ult_cast", fire: "hunt_horn", hit: "hunt_pack" },
+      sfx: { cast: "ult_cast", fire: "hunt_horn", hit: "wolf_pack" },
     },
   },
 };

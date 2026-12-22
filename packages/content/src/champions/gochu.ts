@@ -207,7 +207,7 @@ export const gochu: Champion = {
       color: BROTH,
       // In code (vfx/gochu/crabRamen.ts: a pot of cast iron falls, rings count down, the broth pool).
       vfx: { code: "gochu_ramen" },
-      sfx: { cast: "ult_cast", fire: "broth_cast", hit: "boil" },
+      sfx: { cast: "ult_cast", fire: "broth_cast", hit: "ramen_boil" },
     },
   },
 };

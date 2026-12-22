@@ -170,7 +170,7 @@ export const solara: Champion = {
       onHit: { damage: 24, knockback: { distance: 5, duration: 0.3 } },
       cratePush: 10,
       color: sun,
-      sfx: { cast: "ult_cast", fire: "sun_dawn" },
+      sfx: { cast: "ult_cast", fire: "second_dawn" },
     },
   },
 };
