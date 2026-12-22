@@ -2488,8 +2488,13 @@ export interface BotDifficultyConfig {
   tracking: number;
   /** Multiplier on how often abilities are used. */
   rate: number;
-  /** Extra seconds added to the basic attack cooldown. */
-  primaryDelay: number;
+  /** How much longer the basic attack's cycle (wind-up and cooldown) is than a player's: 0.15 is 15% slower. */
+  primarySlack: number;
+  /**
+   * How well it reads a fight (0..1): backs off to wait for its buttons, runs round a wall and not into it, goes for the
+   * wounded, picks its moment for a dive, feints.
+   */
+  wit: number;
 }
 
 export interface TrainingConfig {

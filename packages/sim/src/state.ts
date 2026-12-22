@@ -1126,6 +1126,24 @@ export interface BotState {
    */
   parrySeen: boolean;
   parryHold: boolean;
+  /** The enemy it goes for (a unit id, -1: none yet): in a team fight it does not change its mind over half a metre (botMind.ts `pickFoe`). */
+  foe: number;
+  /** Trading, going for the kill, or backing off for a moment (botMind.ts `takeStance`): for how long still, and how long before it may back off again. */
+  stance: "trade" | "finish" | "backOff";
+  stanceTime: number;
+  stanceRest: number;
+  /** The way it runs from an enemy on top of it, and the seconds before it looks for another (botMind.ts `kiteWay`). */
+  kiteX: number;
+  kiteZ: number;
+  kiteTime: number;
+  /** Seconds it has watched the enemy's wind-up: it answers one only after its reaction time. */
+  castFor: number;
+  /** This wind-up of its own is a feint (called off to draw the enemy's answer); seconds before it feints again. */
+  feint: boolean;
+  feintRest: number;
+  /** Something on the arena is worth a shot (botMind.ts `trickShot`): the bot has noticed, and whether it takes it (rolled once a chance). */
+  trickSeen: boolean;
+  trick: boolean;
 }
 
 /**
@@ -1230,6 +1248,18 @@ export const newBotState = (): BotState => ({
   jinxHold: false,
   parrySeen: false,
   parryHold: false,
+  foe: -1,
+  stance: "trade",
+  stanceTime: 0,
+  stanceRest: 0,
+  kiteX: 0,
+  kiteZ: 0,
+  kiteTime: 0,
+  castFor: 0,
+  feint: false,
+  feintRest: 0,
+  trickSeen: false,
+  trick: false,
 });
 
 const zeroCooldowns = (): Record<AbilitySlot, number> =>

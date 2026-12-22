@@ -532,7 +532,8 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
     if (u.cooldowns[slot] <= 0) u.cooldowns[slot] = a.cooldown * ctx.state.tuning.cooldown;
   } else if (a.cooldown > 0) {
     const setup = ctx.state.config.players[u.slot]!;
-    const botDelay = u.controller === "bot" && slot === "primary" ? botDifficulty[setup.difficulty ?? "normal"].primaryDelay : 0;
+    // A share of the whole cycle, not flat seconds: a flat delay halved a fast basic attack and barely touched a slow one.
+    const botDelay = u.controller === "bot" && slot === "primary" ? botDifficulty[setup.difficulty ?? "normal"].primarySlack * ((a.castTime ?? 0) + a.cooldown) : 0;
     u.cooldowns[slot] = a.cooldown * ctx.state.tuning.cooldown + botDelay;
   }
   // The order the cooldown buttons were used in, the latest first: what an Encore gives back (EncoreAbility).
