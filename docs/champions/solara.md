@@ -11,7 +11,7 @@ Solara is a melee support with 190 health. She can stand between a friend and a 
 | Q | I've Got You | Link to one ally in 8 m for 2.5 s. The link breaks beyond 11 m or if either leaves play. Self-cast grants 18 shield for 2 s instead. |
 | E | Solar Flare | A 0.25 s cast places a marker that bursts 0.5 s later. Enemies in 2.5 m take 10 damage and see only 2.5 m for 1.5 s. |
 | R | Second Sun | Spend 25 energy. The targetable disc stands for 7 s. When Solara is within 4 m, the disc pays her costs with its 35 health. |
-| X | Second Dawn | Spend 100 energy and 30 health after a 0.75 s wind-up. Cleanse Solara and shield her for 23 for 3 s. A wave expands to 7 m in 0.4 s from the release point. It cleanses and heals other allies for 32 before the arena healing cap. Enemies take 24 damage and 5 m knockback over 0.3 s. |
+| X | Second Dawn | Spend 100 energy and 30 health after a 0.75 s wind-up. Cleanse Solara and shield her for 23 for 3 s. A wave expands to 7 m in 0.4 s from the release point. It cleanses and heals other allies for 32 before the arena healing cap. Enemies take 30 damage and 5 m knockback over 0.3 s. |
 
 ## Playing the front line
 

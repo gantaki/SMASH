@@ -95,7 +95,9 @@ export const efua: Champion = {
         name: "Dread",
         description: "After {0.15 s}, gets a [shield] of {25} ({2.5 s}); enemies in {3.5 m} take {6 damage} and [fear] {0.8 s}. Hanging *Spirit* bursts too ({3.5 m}); host fears {30%} longer.",
         icon: "dread",
-        cooldown: 8.5,
+        // The slot's own range (9 to 10 s), as Pyra's Flame Shield, the same shield with a shove: at 8.5 it was the shortest Q
+        // in the roster, on a kit whose circle takes 1.5 s off it besides.
+        cooldown: 9.5,
         // A fast defensive burst round her and round the hanging Spirit.
         castTime: 0.15,
         castMoveMultiplier: 0.8,

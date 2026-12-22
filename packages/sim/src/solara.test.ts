@@ -208,7 +208,7 @@ describe("Solara", () => {
     expect(foe.hp).toBe(foe.maxHp);
     a.x = 8;
     run(0.38);
-    expect(foe.hp).toBe(foe.maxHp - 24);
+    expect(foe.hp).toBe(foe.maxHp - 30);
     expect(ally.hp).toBe(ally.maxHp - 60 + 32);
     expect(a.dawn).toBeUndefined();
   });

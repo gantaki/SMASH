@@ -13,7 +13,7 @@ a double is held in the sim, and who knows which is real: [ADR 0034](../adr/0034
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Quick Feather | Fast feather. The Double throws the same one from where it stands, at her cursor | Wind-up 0.35 s (move ×0.1), 32 m/s, 9 m, r 0.35. 12 dmg (Double 6). cd 0.2 s (a shot every 0.55 s: ~22 dmg/s alone, ~33 with the Double) |
+| LMB | Quick Feather | Fast feather. The Double throws the same one from where it stands, at her cursor | Wind-up 0.35 s (move ×0.1), 32 m/s, 9 m, r 0.35. 10 dmg (Double 5). cd 0.2 s (a shot every 0.55 s: 17 dmg/s on a dummy alone, ~25 with the Double) |
 | RMB | Pincer | Weighted feather that shoves along its flight. The Double's copy shoves along its own flight, so a Double behind the enemy throws them toward her. One shove a target a press | Wind-up 0.65 s (move ×0.3), 38 m/s, 12 m, r 0.4. 16 dmg (Double 8), knockback 3 m. cd 6.5 s |
 | Space | Switch | Fades out, *Immaterial*, then trades places with her Double. With none out: a blink that leaves a still image of her (pops on any hit, does not shoot) | Wind-up 0.15 s (move ×0.8). Blink 6 m, image 1 s. cd 6.5 s |
 | Q | Fake Out | A stance the other team is not shown. The next direct hit pops "her": no damage, no status, no shove. Double out: she was the Double, stands where it stood, and it pops where the hit was. None out: she steps aside under `veil` | Raised in 0.1 s, then 1.2 s, rooted (every counter). Step 3 m; `veil` 2 s (seen only by an enemy eye within 2 m). cd 10 s |
@@ -60,7 +60,7 @@ seconds her Double is down.
 
 ## Open
 
-- Is a second line of fire at 50% (LMB ~22 → ~33 dmg/s while both land) too much for a quarter of the bar, or the right
+- Is a second line of fire at 50% (LMB ~17 → ~25 dmg/s while both land) too much for a quarter of the bar, or the right
   price for a body that pops on a touch?
 - Should a double be solid to enemy bodies, so walking into it does not test it?
 - The Switch lost its 20 shield (the Space pass: a shield as an extra on a Space made eight buttons alike). It was

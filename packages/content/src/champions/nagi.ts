@@ -53,9 +53,9 @@ export const nagi: Champion = {
     },
     q: {
       kind: "buff", id: "nagi.snare", vfx: { code: "nagi_silk" }, name: "Silk Mantle", icon: "nagiSnare",
-      description: "Plant a needle at your feet. Gain a [shield] of {16} for {2 s} and {35%} [haste] for {1.5 s}.",
+      description: "Plant a needle at your feet. Gain a [shield] of {20} for {2 s} and {35%} [haste] for {1.5 s}.",
       cooldown: 10, radius: 0, plantPin: true,
-      status: [{ id: "shield", amount: 16, duration: 2 }, { id: "haste", amount: 0.35, duration: 1.5 }],
+      status: [{ id: "shield", amount: 20, duration: 2 }, { id: "haste", amount: 0.35, duration: 1.5 }],
       color: GOLD, sfx: { fire: "silk_step" },
     },
     e: {
