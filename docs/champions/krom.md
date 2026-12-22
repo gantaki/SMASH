@@ -45,7 +45,7 @@ Model `assets/characters/cairn.glb`; both Maul swings use the two-handed slam. T
 - Ram and Landslide wind up on the left knee with the right foot forward. Jade streaks gather at the grounded hammer head (`FaultCharge.ts`). Ram trails light. Landslide adds two rows of short crystals and a central fissure (`Ram.ts`).
 - During Stoneskin, Krom plants the hammer head on the ground with both hands on the handle. Jade fissures light up his armour. The glowing seals disappear when its shield breaks. The slabs stay until control immunity ends (`Stoneskin.ts`).
 - Raise Wall has a flat jade inlay. Colosseum has long jade teeth on both faces of each segment (`World.ts`).
-- The Boulder rolls with short jade spikes (`Units.ts`). Jade sparks and dust trace its path (`Boulder.ts`).
+- He calls the Boulder with a stamp and an open hand that draws it up out of the floor (the `call` clip, `actionClips.ts`). It rolls with short jade spikes (`Units.ts`). Jade sparks and dust trace its path (`Boulder.ts`).
 
 Voiceover: slow and unhurried, every line drawn out with pauses, never loud except the Colosseum, which he roars; in the
 voice Mossbeard (`audio/voice/packs/cairn.ts`; [`assets/voice/README.md`](../../assets/voice/README.md)).

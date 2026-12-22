@@ -421,6 +421,9 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 - **Area hits** flash the exact area that was hit; ultimates announce themselves with a ring and a sound (no text over the
   head: the button's effect is read off the field).
 - **Every gameplay event has a sound**, panned and attenuated by position; round-flow cues duck the rest of the mix.
+  A blow of 18 damage and more carries a low thud that grows with the damage, so a heavy hit is heard as one whoever's it
+  is. No two ultimates share a release. The viewer's own kill has a sound of its own over the knockout, and at a quarter
+  of health the viewer hears its own heart, faster the less is left. What is big rings on in the arena; the rest is dry.
 - **Health and energy are read on the champion**, not at the bottom of the screen (as in Battlerite). Over every
   champion: its name or status tag, its health in blocks, the cast bar; over the viewer's team also the energy in four
   plates. In team fights a small ivory pointer stays under the viewer's bar, even during control.

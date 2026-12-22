@@ -300,6 +300,9 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
     const wall = cut("raise", "stomp", step);
     const lift: Phrase = [[0, 0], [0.22, 0.04], [0.32, 0.15], [0.5, 0.8], [0.6, 1], [0.68, 0.94], [0.86, 0.17], [1, 0]];
     if (wall) raisePalm(root, wall, "Left", lift);
+    // Calling the Boulder: a stamp at once (the command has no wind-up), and the free hand draws it up out of the floor.
+    const call = cut("call", "stomp", [[0, 0.37], [0.2, 0.5], [0.34, 0.52], [0.62, 0.66], [1, 1]]);
+    if (call) raisePalm(root, call, "Left", [[0, 0], [0.16, 0.05], [0.42, 0.82], [0.62, 0.86], [0.84, 0.2], [1, 0]]);
     // Fault Line. The packed hammer first touches y=0 at 0.5284 of the two-handed slam.
     // Keep both hands on that take. The legs trail the hips until the downswing.
     const drive = cut("drive", "slam", [
@@ -364,6 +367,8 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
     // Reach, catch, then lift the claw behind the head instead of repeating the primary slash.
     cut("toss", "heavy", [[0, 0], [0.26, 0.18], [0.45, 0.47], [0.53, 0.53], [0.72, 0.77], [1, 1]]);
     cut("pot", "throw", [[0, 0.25], [0.3, 0.51], [0.6, 0.67], [1, 1]]);
+    // Down into the steam as it bursts out from under him, and up again behind it.
+    cut("duck", "cast", [[0, 0.38], [0.18, 0.55], [0.46, 0.575], [0.72, 0.78], [1, 1]]);
     const sideways = cut("sidestep", "heavy", [[0, 0.15], [0.5, 0.22], [1, 0.15]], ["walk", [[0, 0], [1, 1]]]);
     if (sideways) {
       sideways.duration = 0.18;

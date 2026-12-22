@@ -5,11 +5,21 @@ import type { ChampionFxFactory } from "../kits.ts";
 import { Silk } from "./silk.ts";
 
 const code = (id?: string | null) => id ? abilityById(id)?.vfx?.code : undefined;
+/** Needlefall: the needles that come down with it, from how high, over the last share of its delay; how long they stand and what is drawn tight stays. */
+const FALL = { needles: 14, height: 13, share: 0.62, stand: 0.75, pull: 0.42 };
+/** Where the i-th needle comes down, from the middle: every other one on the rim, the rest inside, none beside its neighbour. */
+const fallSpot = (i: number, radius: number) => {
+  const a = i * 2.399963;
+  const r = radius * (i % 2 ? 0.94 : 0.24 + 0.46 * ((i * 0.618) % 1));
+  return { x: Math.sin(a) * r, z: Math.cos(a) * r };
+};
+type Fall = { x: number; z: number; radius: number; age: number };
 type Flash = { x: number; z: number; age: number; size: number; kind: "wind" | "hit" | "light"; y: number };
 
 export const nagiFx: ChampionFxFactory = (kit) => {
   const silk = new Silk(kit.group);
   const flashes: Flash[] = [];
+  const falls: Fall[] = [];
   // Projectile and cast hooks run before frame. Keep all three in the same pool.
   let started = false;
   function begin(time: number) {
@@ -52,6 +62,8 @@ export const nagiFx: ChampionFxFactory = (kit) => {
       }
       if (e.t === "groundBurst" && e.owner !== undefined && code(e.abilityId) === "nagi_silk" && c.seen(e.owner,e.x,e.z)) {
         flashes.push({ x:e.x, z:e.z, age:0, size:e.radius * 2, kind:"wind", y:.25 });
+        const a = abilityById(e.abilityId!);
+        if (a?.kind === "groundAoe" && (a.plantPins ?? 0) > 1) falls.push({ x: e.x, z: e.z, radius: e.radius, age: 0 });
       }
       if (e.t === "blink" && code(e.abilityId) === "nagi_silk") {
         for (const [x,z] of [[e.fromX,e.fromZ],[e.toX,e.toZ]] as const) {
@@ -79,6 +91,38 @@ export const nagiFx: ChampionFxFactory = (kit) => {
           silk.mark("knot", c.pos(u), 1.15, 3.52, 0);
         }
       }
+      // Needlefall on its way: a seal of thread turns on the floor and the needles come down on it, one after another.
+      for (const g of c.state.grounds) {
+        const a = abilityById(g.abilityId);
+        if (a?.kind !== "groundAoe" || a.vfx?.code !== "nagi_silk" || (a.plantPins ?? 0) < 2) continue;
+        const k = Math.min(1, g.t / g.delay);
+        silk.mark("spool", g, .1, g.radius * (2.9 - .55 * k), 0, .25 + .75 * k);
+        for (let i = 0; i < FALL.needles; i++) {
+          const from = (1 - FALL.share) * (i / FALL.needles);
+          const t = Math.max(0, Math.min(1, (k - from) / (1 - from)));
+          if (t <= 0) continue;
+          const at = fallSpot(i, g.radius);
+          silk.needle({ x: g.x + at.x, z: g.z + at.z }, Silk.base + FALL.height * (1 - t * t), 1, 0, 0, Math.PI / 2, Math.min(1, t * 3));
+        }
+      }
+      // Landed: every needle strikes its own sparks, and the threads between them are drawn in to the middle with the enemy.
+      for (let i = falls.length - 1; i >= 0; i--) {
+        const f = falls[i]!;
+        if (f.age >= FALL.stand) { falls.splice(i, 1); continue; }
+        const left = Math.min(1, (FALL.stand - f.age) * 5);
+        const k = Math.min(1, f.age / FALL.pull);
+        silk.burst(f, .4, f.age, 3.1 * f.radius / 3.5);
+        silk.burst(f, 1.3, f.age - .07, 1.9);
+        silk.mark("spool", f, .1, f.radius * (2.35 - 1.5 * k), k, (1 - k * k) * left);
+        for (let n = 0; n < FALL.needles; n++) {
+          const spot = fallSpot(n, f.radius);
+          const at = { x: f.x + spot.x, z: f.z + spot.z };
+          silk.needle(at, Silk.base, 1, 0, 0, Math.PI / 2, left);
+          silk.burst(at, .12, f.age - .012 * (n % 5), .95);
+          if (n % 2 && k < 1) silk.thread(at, { x: f.x + spot.x * .12, z: f.z + spot.z * .12 }, .8 - .45 * k, k, (1 - k) * 1.4, 1, Silk.eye, 1.1);
+        }
+        f.age += dt;
+      }
       for (let i = flashes.length - 1; i >= 0; i--) {
         const f = flashes[i]!;
         if (f.age >= .45) { flashes.splice(i, 1); continue; }
@@ -99,6 +143,7 @@ export const nagiFx: ChampionFxFactory = (kit) => {
       silk.clear();
       started = false;
       flashes.length = 0;
+      falls.length = 0;
     },
 
     warm() {

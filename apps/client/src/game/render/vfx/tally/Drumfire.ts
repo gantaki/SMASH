@@ -10,7 +10,7 @@ import { TAU, rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
 import type { Kit } from "../kit.ts";
 import type { FloorMesh } from "../earth.ts";
-import { drum, muzzle, puff, setU, tonesOf, type BrassPool, type Tones } from "./parts.ts";
+import { drum, flare, muzzle, puff, ring, setU, tonesOf, type BrassPool, type Tones } from "./parts.ts";
 import type { Shots } from "./shots.ts";
 
 /** The rifle's muzzle (m along the aim). */
@@ -18,7 +18,9 @@ const MUZZLE = 1.1;
 /** The drum: opacity, seconds to show, to turn a quarter, to hold after the last slug and to fade. */
 const DRUM = { a: 0.8, show: 0.15, turn: 0.1, hold: 0.2, fade: 0.4, flash: 0.15 };
 /** A slug's halo: width (the last one, which throws, wider), gain. Its smoke thread. */
-const HALO = { width: 0.27, last: 0.34, gain: 1.1 };
+const HALO = { width: 0.42, last: 0.66, gain: 1.7 };
+/** Each slug's muzzle flash and strike, larger from the first to the last (m), and how long they burn (s). */
+const BLAST = { muzzle: [2.2, 3.8], strike: [2, 4.2], time: 0.13, ring: [1.5, 3.2] } as const;
 const SMOKE = { op: 0.22, w0: 0.1, w1: 0.6, rise: 0.5, life: 1.4 };
 
 interface Volley {
@@ -86,12 +88,30 @@ export class Drumfire {
     const dx = (aimX - p.x) / d;
     const dz = (aimZ - p.z) / d;
     const m = muzzle(p.x, p.z, dx, dz, MUZZLE);
+    // Louder with every chamber: the flash at the muzzle, and the floor lit under her by the recoil.
+    const k = v.count > 1 ? (v.shots - 1) / (v.count - 1) : 1;
+    const flash = BLAST.muzzle[0] + (BLAST.muzzle[1] - BLAST.muzzle[0]) * k;
+    flare(this.kit, m.x, m.y, m.z, flash, BLAST.time, v.tones.brass);
+    flare(this.kit, m.x, m.y, m.z, flash * 0.45, BLAST.time * 0.7, v.tones.hot);
+    ring(this.kit, v.tones, "brass", p.x, p.z, 0.5, 1.3 + 0.9 * k, 0.24, 0.3, 0.7);
+    this.kit.particles.emit(m.x, m.y, m.z, { n: 10 + Math.round(8 * k), spd: 13, dx, dz, cone: 0.3, up: 0.1, col: v.tones.rgb.hot, col2: v.tones.rgb.brass, life: 0.22, size: 0.3, drag: 4 });
     for (let j = 0; j < 2; j++) puff(this.kit, v.tones, m.x, m.y, m.z, dx, dz, 0.28, 1.8, 0.4, 1.6);
     // A hot casing out of her hand, to her right.
     const hand = muzzle(p.x, p.z, dx, dz, 0.5);
     hand.y = 1.05;
     const sp = rand(0.8, 1.8);
     this.casings.add(hand, new THREE.Vector3(dz * sp, rand(1.5, 3), -dx * sp), 1.25, rand(1, 1.3), v.tones);
+  }
+
+  /** A slug struck: a burst of brass light where it did, the last the largest (it is the one that throws). */
+  strike(u: ChampionUnit, x: number, z: number, dx: number, dz: number): void {
+    const v = this.volley(u);
+    const k = v.count > 1 ? Math.max(0, v.shots - 1) / (v.count - 1) : 1;
+    const size = BLAST.strike[0] + (BLAST.strike[1] - BLAST.strike[0]) * k;
+    flare(this.kit, x, 1.15, z, size, BLAST.time * 1.3, v.tones.brass);
+    flare(this.kit, x, 1.15, z, size * 0.5, BLAST.time, v.tones.hot);
+    ring(this.kit, v.tones, "brass", x, z, 0.3, BLAST.ring[0] + (BLAST.ring[1] - BLAST.ring[0]) * k, 0.26, 0.34, 0.85);
+    this.kit.particles.emit(x, 1.1, z, { n: 14 + Math.round(14 * k), spd: 9, dx, dz, cone: 0.9, up: 0.5, col: v.tones.rgb.hot, col2: v.tones.rgb.brass, life: 0.34, size: 0.32, drag: 3, grav: 8 });
   }
 
   fly(p: Projectile, x: number, z: number, dx: number, dz: number, owner: ChampionUnit): void {

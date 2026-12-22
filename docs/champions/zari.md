@@ -66,5 +66,5 @@ Walk and run from Jana's build (`retarget_clips.py --plant`); every other clip k
 - **seal** (Sealed Lips): the left forefinger draws the thread from her lips and points it at the place, then goes back
   to her lips;
 - **shuttle** (Shuttle): the gold needle hurled overhand, no wind-up;
-- **stitch** (Needlefall) uses the overhead pull from the embroidery clip. One click marks the simultaneous landing of all four needles.
+- **stitch** (Needlefall) uses the overhead pull from the embroidery clip. In the effect fourteen needles come down one after another on a turning seal of thread, and on landing the threads are drawn in to the middle with whoever is caught (`vfx/nagi/index.ts`). Four of them are the pins that stay.
 - **hit**: thrown back, both arms jerked out, the finger off her lips, and gathered again.

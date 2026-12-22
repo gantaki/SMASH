@@ -4,7 +4,8 @@
 
 import * as THREE from "three";
 import { G, TAU, rand, type RGB } from "../gfx.ts";
-import { NOISE, burnMat, celMat, color, inkMat, inked, shader, type Kit } from "./kit.ts";
+import { NOISE, burnMat, celMat, color, inkMat, inked, shader, tex, type Kit } from "./kit.ts";
+import { flareAt } from "./light.ts";
 
 /** Where the pot comes from, relative to the impact point: like the Meteor, in frame and toward the camera. */
 const FROM = new THREE.Vector3(2.5, 13, 4);
@@ -146,11 +147,14 @@ export class Ramen {
     crown.position.set(x, 0, z);
     kit.fade(crown, [crownMat], 0.5, (k) => {
       const grow = 1 - (1 - Math.min(1, k * 2.4)) ** 3;
-      const w = r * (0.35 + 0.55 * grow);
-      crown.scale.set(w, 1.5 * grow * (1 - 0.5 * k), w);
+      const w = r * (0.4 + 0.72 * grow);
+      crown.scale.set(w, 2.5 * grow * (1 - 0.55 * k), w);
       crownMat.uniforms.uAge!.value = k;
     });
-    kit.wave(x, z, r * 0.4, r * 1.4, 0.35, main, 0.9);
+    // The iron meets the stone: a white-hot moment before the broth goes up, as big as the blow.
+    flareAt(kit, tex().glow, x, 1.3, z, r * 2.5, 0.16, CREAM);
+    flareAt(kit, tex().glow, x, 0.5, z, r * 3.4, 0.34, main);
+    kit.wave(x, z, r * 0.4, r * 1.4, 0.35, main, 1);
     kit.wave(x, z, r * 0.6, r * 2, 0.55, CREAM, 0.6, false);
 
     // Noodles and broth flung out.
@@ -160,7 +164,7 @@ export class Ramen {
       kit.chunk(obj, x, 1, z, new THREE.Vector3(Math.cos(a) * rand(3, 6), rand(7, 10), Math.sin(a) * rand(3, 6)), rand(0.8, 1.1), rand(0.9, 1.2), null, 0.12);
     }
     const p = kit.particles;
-    p.emit(x, 0.8, z, { n: 70, spd: 8, up: 1.4, vy: 4, col: col[0], col2: col[1], life: 0.9, size: 0.45, grav: 13, drag: 0.8, jit: 0.8 });
+    p.emit(x, 0.8, z, { n: 110, spd: 10, up: 1.6, vy: 5.5, col: col[0], col2: col[1], life: 0.9, size: 0.45, grav: 13, drag: 0.8, jit: 0.8 });
     // Steam bursts up.
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * TAU;

@@ -6,6 +6,8 @@ import { onField, spiritHost, statusOf, statusStrength, unitById, type ChampionU
 import * as THREE from "three";
 import { rgb, share, type RGB } from "../../gfx.ts";
 import type { ChampionFxFactory, FxCtx } from "../kits.ts";
+import { tex } from "../kit.ts";
+import { flareAt } from "../light.ts";
 import { HeldLayers, layer, pose, type Layer, type Palette } from "../layer.ts";
 
 const TURQUOISE_PAL: Palette = ["#e8ffff", "#19d3da", "#0a4c54"];
@@ -228,9 +230,15 @@ export const efuaFx: ChampionFxFactory = (kit) => {
         case "groundBurst": {
           if (e.abilityId !== "efua.maskCircle") break;
           pulseWave(e.x, e.z, e.radius, 0.45, e.resonant ? GOLD_PAL : TURQUOISE_PAL);
+          // The circle itself goes off, over the whole of what it hits: its masks flare, spread and are gone.
+          const seal = layer(MASK_CIRCLE_FRAG, e.resonant ? GOLD_PAL : TURQUOISE_PAL);
+          seal.renderOrder = 4;
+          kit.fade(seal, [seal.material], 0.38, (k) => pose(seal, e.x, 0.09, e.z, e.radius * (1 + 0.12 * k), 1, kit.time, 1.6 * (1 - k) ** 1.5));
+          flareAt(kit, tex().glow, e.x, 0.9, e.z, e.radius * 2.3, 0.2, e.resonant ? GOLD_PAL[1] : TURQUOISE_PAL[1]);
+          flareAt(kit, tex().glow, e.x, 1.1, e.z, e.radius * 1.1, 0.12, "#f4ffff");
           kit.particles.emit(e.x, 0.8, e.z, {
-            n: e.resonant ? 34 : 22,
-            spd: e.resonant ? 5.2 : 3.8,
+            n: e.resonant ? 54 : 40,
+            spd: e.resonant ? 7.5 : 6.2,
             up: 1.0,
             col: e.resonant ? C_GOLD : C_TURQ,
             col2: C_EBONY,
