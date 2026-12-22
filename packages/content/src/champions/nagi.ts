@@ -77,7 +77,7 @@ export const nagi: Champion = {
       cooldown: 0, energyCost: 100, castTime: 0.45, castMoveMultiplier: 0,
       maxRange: 10, radius: 3.5, delay: 0.55, plantPins: 4,
       onHit: { damage: 26, pull: { duration: 0.25, stopDistance: 0 }, status: [{ id: "root", duration: 0.8 }] },
-      color: ROSE, sfx: { cast: "ult_cast", fire: "silk_pull", hit: "needlefall" },
+      color: ROSE, sfx: { cast: "ult_cast", hit: "needlefall" },
     },
   },
 };

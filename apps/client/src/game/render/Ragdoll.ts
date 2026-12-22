@@ -132,6 +132,8 @@ export interface Blow {
   dz: number;
   amount: number;
   at: number;
+  /** The unit whose blow it was: whose the kill is, if it was the last. */
+  from?: number;
 }
 
 /**

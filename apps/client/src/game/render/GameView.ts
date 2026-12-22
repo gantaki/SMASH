@@ -271,8 +271,6 @@ export class GameView {
   private readonly counterSounds = new Map<number, () => void>();
   /** The last direct hit each champion took: where it came from and how hard. Launches the ragdoll on death. */
   private readonly lastHit = new Map<number, Blow>();
-  /** Who hurt a champion last, by unit id: whose the kill is. */
-  private readonly lastFrom = new Map<number, number>();
   /** Seconds to the next beat of the viewer's heart (`beatHeart`). */
   private heart = 0;
   /**
@@ -1428,7 +1426,7 @@ export class GameView {
 
   /** The low thud under a heavy blow, louder the more it took: a 45 is heard as more than an 18 whatever its own sound is. */
   private weigh(x: number, z: number, damage: number, own: boolean, source: number): void {
-    if (damage < this.feel.bigHit) return;
+    if (!(damage >= this.feel.bigHit)) return;
     const k = Math.min(1, 0.55 + (damage - this.feel.bigHit) * 0.018);
     this.sound("blow_low", x, z, k * (own ? 1 : 0.6), source, own ? "local" : undefined, 1.06 - 0.12 * k);
   }
@@ -1989,8 +1987,7 @@ export class GameView {
           // Remember the blow by where it physically came from (a companion's bite comes from the companion,
           // not from its owner, who only gets the credit).
           const blow = blowOf(e, state.tick / rules.tickRate);
-          if (blow) this.lastHit.set(e.target, blow);
-          if (e.source !== e.target) this.lastFrom.set(e.target, e.source);
+          if (blow) this.lastHit.set(e.target, { ...blow, from: e.source });
           // A burn ticking on a veiled champion must not show where it is.
           const hurtUnit = unit(e.target);
           if (hurtUnit && this.unseen(state, hurtUnit)) break;
@@ -2321,8 +2318,7 @@ export class GameView {
           }
           this.sound("death", u.x, u.z);
           // The viewer's own kill has a sound of its own: in a team fight, who did it is worth hearing.
-          if (u.kind === "champion" && this.lastFrom.get(u.id) === me.id) this.sound("killing_blow", u.x, u.z);
-          this.lastFrom.delete(u.id);
+          if (u.kind === "champion" && this.lastHit.get(u.id)?.from === me.id) this.sound("killing_blow", u.x, u.z);
           this.shakeAt(u.x, u.z, 0.3);
           // The blow that just landed throws the body. Without one (burn, zone, rift, or a hit from a while ago
           // followed by damage over time) it crumples.
