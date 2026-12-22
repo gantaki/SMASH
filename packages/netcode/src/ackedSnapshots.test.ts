@@ -88,7 +88,7 @@ function playLossy(ticks: number, snapLoss: number, inputLoss: number) {
 
 describe("snapshots that may be lost or come out of order (ADR 0063)", () => {
   it("delivers every event exactly once and in order, with a fifth of the snapshots lost and the rest reordered", () => {
-    const { host, guest, hostEvents, guestEvents, sent, applied, auth } = playLossy(2400, 0.2, 0.1);
+    const { host, guest, hostEvents, guestEvents, sent, applied, auth } = playLossy(3600, 0.2, 0.1);
     expect(hostEvents.some((e) => e.t === "death")).toBe(true);
     expect(applied).toBeLessThan(sent * 0.85);
     expect(guestEvents).toEqual(JSON.parse(snapshotJson(hostEvents)));

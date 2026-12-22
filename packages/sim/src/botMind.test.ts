@@ -42,7 +42,7 @@ describe("A bot's stance", () => {
   });
 
   it("backs off when it is losing and its buttons are on their way back, once in a while", () => {
-    const { state, b, p, ai } = scene("pyra", ["grakk"]);
+    const { state, b, p, ai } = scene("pyra", ["pyra"]);
     b.hp = b.maxHp * 0.3;
     Object.assign(b.cooldowns, { secondary: 3, mobility: 3 });
     takeStance(state, b, p, true, ai, D, steady, createRng(1));
@@ -53,9 +53,17 @@ describe("A bot's stance", () => {
     expect(ai.stance).toBe("trade");
   });
 
+  it("does not run from a melee enemy, who runs as fast and strikes it in the back", () => {
+    const { state, b, p, ai } = scene("pyra", ["grakk"]);
+    b.hp = b.maxHp * 0.3;
+    Object.assign(b.cooldowns, { secondary: 3, mobility: 3 });
+    takeStance(state, b, p, true, ai, D, steady, createRng(1));
+    expect(ai.stance).toBe("trade");
+  });
+
   it("does not back off with nothing to wait for, ahead on health, or in sudden death", () => {
     for (const change of [(b: ChampionUnit) => void Object.assign(b.cooldowns, { secondary: 0, mobility: 0 }), (_: ChampionUnit, p: ChampionUnit) => void (p.hp = 45), (_: ChampionUnit, __: ChampionUnit, s: MatchState) => void (s.suddenDeath.active = true)]) {
-      const { state, b, p, ai } = scene("cairn", ["grakk"]);
+      const { state, b, p, ai } = scene("cairn", ["pyra"]);
       b.hp = 50;
       Object.assign(b.cooldowns, { secondary: 3, mobility: 3, q: 9, e: 9 });
       change(b, p, state);

@@ -255,6 +255,10 @@ const DIVE_WAIT: readonly [number, number] = [1, 0.35];
 const DIVE_NOW = 4;
 /** A chasing bot cuts the corner: it walks to where the enemy will be in at most this many seconds. */
 const CUT_OFF = 0.6;
+/** A basic swing wound up in at most this long (seconds) is quick. */
+const QUICK_SWING = 0.4;
+/** Up close the bot is waiting for the blow: the share of its reaction time it needs to answer one. */
+const EXPECTED = 0.2;
 /** Feints: wind-ups at least this long, from at least this far, called off with this share of it left; how often, and the rest after one (seconds). */
 const FEINT = { castTime: 0.45, range: 4, left: 0.35, chance: 0.35, rest: 7 } as const;
 /** In the countdown and after a round a bot shifts about as a player does with nothing to do: seconds between changes of mind. */
@@ -1143,11 +1147,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // ---------- react to the enemy winding up ----------
   // A wind-up is answered only after the bot's reaction time, the quicker for a blow it has been waiting for up close.
   ai.castFor = p.cast ? ai.castFor + dt : 0;
-  if (p.cast && ai.castFor >= D.reaction * (d < 4 ? 0.4 : 0.7)) {
+  if (p.cast && ai.castFor >= D.reaction * (d < 4 ? EXPECTED : 0.7)) {
     const first = !ai.castSeen;
     if (!ai.castSeen) {
       ai.castSeen = true;
-      if (rng.next() < D.dodge * 0.8) {
+      // (A quick melee fighter trades basic swings with another: a sidestep off every one of them only loses it its own. A
+      // slow one, with time between its blows, steps off them.)
+      const trading = !ranged && isMelee(p) && p.cast.slot === "primary" && d < 4 && (kitAbility(b, "primary")?.castTime ?? 0) <= QUICK_SWING;
+      if (!trading && rng.next() < D.dodge * 0.8) {
         const s = rng.next() < 0.5 ? 1 : -1;
         ai.dodgeX = -nz * s;
         ai.dodgeZ = nx * s;
@@ -1303,7 +1310,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   if (ai.dodgeTime > 0) {
     ai.dodgeTime -= dt;
     // A melee bot on its way in steps aside and on at once: a plain sidestep gives back the ground it has won.
-    const on = !ranged && !backingOff && d > 3.5 ? 0.35 + 0.65 * D.wit : 0.35;
+    const on = !ranged && !isMelee(p) && !backingOff && d > 3.5 ? 0.35 + 0.65 * D.wit : 0.35;
     fx = fx * on + ai.dodgeX * 2.2 * (1.2 - on * 0.6);
     fz = fz * on + ai.dodgeZ * 2.2 * (1.2 - on * 0.6);
   }

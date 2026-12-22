@@ -102,7 +102,8 @@ export function pickFoe(state: MatchState, b: ChampionUnit, foes: readonly Champ
 
 /**
  * Whether the bot trades, goes for the kill, or backs off until its buttons are up again; weighed when it thinks.
- * Backing off is for a bot that is losing the exchange and has something to wait for, and never in sudden death.
+ * Backing off is for a bot that is losing the exchange and has something to wait for, never in sudden death, and never
+ * from a melee enemy: they run as fast, and strike it in the back.
  */
 export function takeStance(state: MatchState, b: ChampionUnit, p: ChampionUnit, sees: boolean, ai: BotState, D: BotDifficultyConfig, temper: BotTemper, rng: Rng): void {
   if (sees && p.hp <= burstOf(b) * LANDS * D.wit) {
@@ -112,7 +113,7 @@ export function takeStance(state: MatchState, b: ChampionUnit, p: ChampionUnit, 
   }
   if (ai.stance !== "trade" && ai.stanceTime > 0) return;
   ai.stance = "trade";
-  if (ai.stanceRest > 0 || state.suddenDeath.active || !sees) return;
+  if (ai.stanceRest > 0 || state.suddenDeath.active || !sees || isMelee(p)) return;
   const low = BACK_OFF[1] + (BACK_OFF[0] - BACK_OFF[1]) * temper.nerve;
   if (b.hp > b.maxHp * low || b.hp >= p.hp) return;
   const waiting = (["secondary", "mobility", "q", "e"] as const).filter((s) => b.cooldowns[s] > WAIT_MIN && b.cooldowns[s] < WAIT_MAX).length;
