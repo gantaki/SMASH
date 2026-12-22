@@ -381,7 +381,7 @@ and no sounds of its own (a rift's warning, a stone breaking).
          │▲         [===wood===]         ▲│      ═  wood barrier (low), 9.5 m out
          │▲  c                       c   ▲│      ■  stone pillar (6.5, 4)
   moves →│▲      ■               ■       ▲│← moves   ▌  concrete wall on the flank, x = ±9.5
-         │▲   ▌        (orb)        ▌    ▲│      c  crate;  h e  shards, inside what the press leaves
+         │▲   ▌        (orb)        ▌    ▲│      c  crate;  a shard a step behind each pillar
          │▲      ■               ■       ▲│
          │▲  c                       c   ▲│
          │▲         [===wood===]         ▲│
@@ -403,8 +403,11 @@ and no sounds of its own (a rift's warning, a stone breaking).
   inside.
 - **What stands where the walls pass is crushed** and gone for the round: the crates by the side walls and the
   concrete on the flanks at the second step, the pillars at the third. Its four **powder barrels**, in the flank lanes
-  past the ends of the concrete walls, by the spiked side walls, are crushed by the first step (crushed, not set off). The barriers before the spawns, the shards and
-  the dais are inside what the press leaves.
+  past the ends of the concrete walls, by the spiked side walls, are crushed by the first step (crushed, not set off). The shards go with the second step. The barriers
+  before the spawns and the dais are inside what the press leaves.
+- **A shard a step behind each pillar** (±8.4, ±5.3), toward the spiked wall: health on one diagonal, energy on the
+  other. They lay before each team's own barrier, 9 m from its spawn and 24 m from the enemy's, where nobody had to
+  give anything up for them.
 - **The zone still closes**, from the corners, and still hurts outside it, but **no void follows it**: with the sides
   closed in, it eats the corridor from its two ends and ends the round.
 - Bots step out of a warned band, as off a rift about to erupt; they do not yet hold an enemy in it on purpose.
@@ -415,6 +418,7 @@ and no sounds of its own (a rift's warning, a stone breaking).
 A mountain temple with a clear path to the orb and open flanks. A regular octagon measures 37 m across
 the flats. The teams start 12.5 m from the centre. Four stone screens 0.7 m thick hide the approaches to the drums.
 Both left and right exits behind each drum stay open. A pair of powder barrels sits along each outer route.
+Four crates give the flanks something to throw: one beside each spawn, one between each drum and the wall.
 
 **Echo.** A damaging strike on either drum starts the pair's shared 5 s cooldown. The opposite drum lights up
 gold and hums for 0.8 s. A wave 5 m wide then sweeps back to the struck drum in 0.7 s.

@@ -493,6 +493,8 @@ const PRESS_HALF = { width: 14, depth: 18 } as const;
 const PRESS_SPAWN = 13;
 /** The pillars stand this far out on each flank, either side of the middle. */
 const PRESS_PILLAR = { x: 6.5, z: 4, radius: 0.7 } as const;
+/** The shards, one behind each pillar on the side away from the middle. */
+const PRESS_SHARD = { x: 8.4, z: 5.3 } as const;
 
 /**
  * The Press. One signature mechanic: **the walls close in.** A long hall, its two side walls spiked plates on
@@ -550,11 +552,14 @@ const press: ArenaLayout = {
   portals: [],
   pads: [],
   rifts: [],
+  // A step behind each pillar, toward the spiked wall: out of the middle's sight and half as far from one team as from
+  // the other. (They lay before each team's own barrier, 9 m from its spawn and 24 from the enemy's: a present, not a
+  // reason to give the middle up.) The second step of the press passes over them.
   shards: [
-    { kind: "health", x: 1.8, z: 7.5 },
-    { kind: "health", x: -1.8, z: -7.5 },
-    { kind: "energy", x: -1.8, z: 7.5 },
-    { kind: "energy", x: 1.8, z: -7.5 },
+    { kind: "health", x: PRESS_SHARD.x, z: PRESS_SHARD.z },
+    { kind: "health", x: -PRESS_SHARD.x, z: -PRESS_SHARD.z },
+    { kind: "energy", x: -PRESS_SHARD.x, z: PRESS_SHARD.z },
+    { kind: "energy", x: PRESS_SHARD.x, z: -PRESS_SHARD.z },
   ],
 };
 
@@ -575,6 +580,9 @@ const thunder: ArenaLayout = {
     }))),
     ...barrels(13.5, 8.7),
     ...barrels(13.5, -8.7),
+    // Something loose to send down the open flanks: a crate beside each spawn, and one between each drum and the wall.
+    ...crates(6.8, 12.6),
+    ...crates(15.4, -3.4),
   ],
   shards: [
     { kind: "health", x: 9.5, z: 8.8 },

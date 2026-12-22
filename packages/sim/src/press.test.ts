@@ -89,7 +89,7 @@ const place = (u: ChampionUnit, x: number, z: number) => {
 };
 
 describe("the Press", () => {
-  it("is laid out so the press never reaches the spawns, the dais or the shards, and its steps close in", () => {
+  it("is laid out so the press never reaches the spawns or the dais, and its steps close in", () => {
     let last = outline.halfWidth;
     let after = -Infinity;
     for (const st of steps) {
@@ -101,8 +101,22 @@ describe("the Press", () => {
     }
     const narrowest = steps[steps.length - 1]!.half - arena.wallMargin;
     for (const sp of layout.spawns!) expect(Math.abs(sp.x)).toBeLessThan(narrowest);
-    for (const sh of layout.shards) expect(Math.abs(sh.x) + rules.shards.radius).toBeLessThan(narrowest);
+    // The shards are the flanks': out before the first step has closed, and nearer the enemy's spawn than twice as far as one's own.
+    for (const sh of layout.shards) {
+      expect(Math.abs(sh.x) + rules.shards.radius).toBeLessThan(steps[0]!.half);
+      const [near, far] = layout.spawns!.map((sp) => Math.hypot(sp.x - sh.x, sp.z - sh.z)).sort((a, b) => a - b) as [number, number];
+      expect(far / near).toBeLessThan(2.1);
+    }
     expect(layout.orbDais!).toBeLessThanOrEqual(steps[steps.length - 1]!.half);
+  });
+
+  it("takes the shards its walls pass over, and none comes back there", () => {
+    const s = scene();
+    s.run(arena.suddenDeath.startAt - 1 - s.state.roundTime);
+    expect(s.state.shards.every((sh) => sh.alive)).toBe(true);
+    const ev = s.run(steps[1]!.after + rules.press.warn + 2 + rules.shards.respawn);
+    expect(of(ev, "shardVoid")).toHaveLength(4);
+    expect(s.state.shards.some((sh) => sh.alive)).toBe(false);
   });
 
   it("stands until sudden death: the walls are where the arena is built", () => {

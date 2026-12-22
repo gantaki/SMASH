@@ -6,7 +6,7 @@ import { rules } from "@smash/content";
 import { addEnergy, restore } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { champions, offGround, onField, unitById, type ChampionUnit, type Essence, type MatchState, type Shard, type Team } from "./state.ts";
-import { arenaShape, wallDistance } from "./floor.ts";
+import { arenaOf, arenaShape, wallDistance } from "./floor.ts";
 import { daisRadius } from "./surfaces.ts";
 
 /** Who stands on the dais. `team`: the one team that has champions on it, or -1 (nobody there, or both: contested). */
@@ -65,8 +65,10 @@ export function updateShards(ctx: Ctx): void {
   const { state, events } = ctx;
   const cfg = rules.shards;
   for (const s of state.shards) {
-    // Sudden death's void has come to it: gone, and none comes back there while the void lasts (hazards.ts).
-    const voided = state.suddenDeath.active && Math.hypot(s.x, s.z) + cfg.radius > state.suddenDeath.voidRadius;
+    // Sudden death's void has come to it, or one of the Press's walls: gone, and none comes back there (hazards.ts, press.ts).
+    const press = arenaOf(state).press;
+    const crushed = !!press && !!state.press && Math.abs(press.axis === "x" ? s.x : s.z) + cfg.radius > state.press.half;
+    const voided = crushed || (state.suddenDeath.active && Math.hypot(s.x, s.z) + cfg.radius > state.suddenDeath.voidRadius);
     if (voided) {
       if (s.alive) {
         s.alive = false;
