@@ -186,6 +186,11 @@ whatever it does.
   over what stands on the floor, the shot's range at its speed; the first enemy it touches takes the shot's on-hit,
   thrown the way it flies (the orb too; a crate is sent on and does not stop it), and it sits on a champion it struck.
   The fighter it tore off is passed, not struck. Touching nobody, it hangs where the flight ends.
+- **The link** (`leash`): hanging, sitting or flying for her shot, a Spirit further than `range` (13 m) from her is gone at
+  once (`companionLeave` with `snapped`), and what it gave its host with it. The shot it flies for ends where the link
+  does: it hangs there. From `strain` (9 m) on the link is drawn redder, thinner and trembling.
+- **Her blink goes to it** (`BlinkAbility.swapCompanion`), the cursor within `snap` of it: hanging, the two swap places;
+  sitting on another fighter, she lands beside its host. On herself, it is a plain blink.
 - **Her burst goes off round it too** while it hangs (`NovaAbility.companionBurst`): a status of that hit that walks
   its bearer (a fear) walks it from the Spirit; whoever stands in both bursts takes the one whose middle is nearer.
 

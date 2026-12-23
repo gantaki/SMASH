@@ -187,9 +187,6 @@ export function sameAction(prev: ActionMark | null, next: ActionMark | null): bo
 const TADPOLE_HEIGHT = 1.25;
 const TADPOLE_BUBBLE = 0.5;
 const TADPOLE_RIDE_BUBBLE = 1.5;
-/** Efua's Spirit: how high it hangs, and how high it sits on its host's back. */
-const SPIRIT_HANG_HEIGHT = 1.8;
-const SPIRIT_SIT_HEIGHT = 1.45;
 /** Where a champion's head is, for what circles it (the signs of its statuses, statusMarks.ts). */
 const HEAD_HEIGHT = 2.1;
 /** The same for a companion: one that walks, and one that flies (its body hangs at 1.8 m). */
@@ -2455,8 +2452,6 @@ export class CompanionView {
   private thread?: THREE.Mesh;
   /** An effigy's link drawn on the floor round it: brighter while it holds somebody. */
   private linkRing?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  /** Efua's Spirit eye-slit material: shifts sunflower gold while winding up a yank. */
-  private spiritEyes?: THREE.MeshBasicMaterial;
   /** A stake in flight: what turns it end over end, and where it was thrown from (seen first), for its arc. */
   private readonly sunRays: Mats = [];
   private spinner?: THREE.Group;
@@ -2815,33 +2810,7 @@ export class CompanionView {
       }
       body.position.y = 1.8;
     } else if (kind === "spirit") {
-      // Efua's Spirit: a carved dark ebony mask with turquoise eye slits, forehead brow diamond, and twin swaying cloth strips.
-      const { M, add } = builder(body, this.mats);
-      const ebony = M(0x0e0b12);
-      const cloth = M(0x19d3da);
-      const sun = M(0xf2c230);
-      add(G.sphere, ebony, 0, 0, 0, [0.22, 0.32, 0.095]);
-      // Carved crown & chin taper.
-      add(G.sphere, ebony, 0, 0.27, 0.01, [0.11, 0.14, 0.075]);
-      add(G.sphere, sun, 0, 0.18, 0.092, [0.04, 0.06, 0.02]);
-      const eyeMat = basic(0x8ff2f5);
-      this.spiritEyes = eyeMat;
-      for (const sx of [-1, 1]) {
-        const slit = new THREE.Mesh(G.box, eyeMat);
-        slit.position.set(sx * 0.085, 0.06, 0.088);
-        slit.scale.set(0.095, 0.024, 0.022);
-        slit.rotation.z = sx * -0.14;
-        body.add(slit);
-      }
-      // Twin cloth ribbons hanging from under the mask and swaying (update).
-      const tail = new THREE.Group();
-      tail.position.set(0, -0.26, -0.02);
-      body.add(tail);
-      add(G.box, cloth, 0, -0.42, 0, [0.26, 0.84, 0.025], tail);
-      add(G.box, cloth, -0.08, -0.52, -0.02, [0.1, 0.68, 0.02], tail);
-      add(G.box, sun, 0, -0.3, 0.005, [0.26, 0.07, 0.025], tail);
-      add(G.box, sun, 0, -0.62, 0.005, [0.26, 0.07, 0.025], tail);
-      this.wings.push(tail);
+      // Efua's Spirit is drawn by her module (vfx/efua/): this view has only what lies round it, no body of its own.
       body.position.y = 1.8;
     } else if (flying && codeBody) {
       this.wisp = new WispBody(codeBody);
@@ -3423,24 +3392,7 @@ export class CompanionView {
       this.spinner.rotation.x = (1 - p) * Math.PI * 2;
       return;
     }
-    if (this.kind === "spirit") {
-      // Hanging, it sways high on the spot; sitting, it is lower, on its host's back (the sim puts it there); flying
-      // for a shot, its cloth streams out behind it. During R -> R yank, eye slits blaze sunflower gold and mask scales up.
-      const sitting = c.mode === "sit" || c.mode === "yank";
-      const yanking = c.mode === "yank";
-      const rushing = c.mode === "rush" || c.mode === "go";
-      this.body.position.y = (sitting ? SPIRIT_SIT_HEIGHT : SPIRIT_HANG_HEIGHT) + Math.sin(time * (yanking ? 18 : 3) + this.seed) * (yanking ? 0.05 : sitting ? 0.03 : 0.1);
-      this.body.scale.setScalar(yanking ? 1.18 : 1);
-      if (this.spiritEyes) this.spiritEyes.color.setHex(yanking ? 0xf2c230 : 0x8ff2f5);
-      const tail = this.wings[0];
-      if (tail) tail.rotation.x = rushing ? 1.15 : Math.sin(time * 2.4 + this.seed) * 0.2 + (sitting ? 0.25 : 0);
-      if (this.flashT > 0 || this.flashOn) {
-        const f = (this.flashT / FLASH_TIME) * 0.9;
-        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
-        this.flashOn = this.flashT > 0;
-      }
-      return;
-    }
+    if (this.kind === "spirit") return;
     if (this.kind === "crane") {
       // Gliding on slow beats on its way; hanging over its gate, it turns slowly on the spot.
       const hanging = c.mode === "gate";

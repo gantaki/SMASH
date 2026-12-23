@@ -1,4 +1,4 @@
-import { abilityById, rules, type AbilitySlot } from "@smash/content";
+import { abilityById, getChampion, rules, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, setStatus, step } from "@smash/sim";
 import { describe, expect, it } from "vitest";
 import { Particles } from "../Particles.ts";
@@ -203,26 +203,66 @@ describe("Zari's moving double stitch", () => {
   });
 });
 
-describe("Efua's Spirit tether and Mask Circle layers", () => {
-  it("draws tether, sight/host rings, and Mask Circle while visible, and disposes them cleanly", () => {
+describe("Efua's masks, mist and smoke", () => {
+  /** How many of her parts are drawn this frame (each is one draw, whatever it holds). */
+  const drawn = (kit: Kit) => kit.group.children.filter((m) => m.visible).length;
+
+  it("draws the Spirit and the Mask Circle while they are seen, with no more meshes than it started with", () => {
     const { c, kit, u, hidden, press } = range("efua");
     const fx = efuaFx(kit);
+    const parts = kit.group.children.length;
+    fx.frame!(c, TICK_DT);
+    expect(drawn(kit)).toBe(0);
     press("e");
     fx.frame!(c, TICK_DT);
-    expect(kit.group.children.length).toBe(1);
+    expect(drawn(kit)).toBeGreaterThan(0);
+    c.state.grounds.length = 0;
+    fx.frame!(c, TICK_DT);
+    expect(drawn(kit)).toBe(0);
     const pet = companionOf(c.state, u)!;
     pet.dead = false;
     pet.mode = "hang";
     pet.x = pet.tx = 1;
     pet.z = pet.tz = 4;
     fx.frame!(c, TICK_DT);
-    // Mask Circle + tether + hanging halo + viewerTeam sight ring.
-    expect(kit.group.children.length).toBe(4);
+    expect(drawn(kit)).toBeGreaterThan(0);
+    // Fog takes the Spirit and all that is on it, at once.
     hidden.add(pet.id);
-    c.state.grounds.length = 0;
     fx.frame!(c, TICK_DT);
-    expect(kit.group.children).toHaveLength(0);
+    expect(drawn(kit)).toBe(0);
+    expect(kit.group.children).toHaveLength(parts);
+  });
+
+  it("calls the Spirit back to her hand when it is dismissed, and drops everything on clear", () => {
+    const { c, kit, u } = range("efua");
+    const fx = efuaFx(kit);
+    const pet = companionOf(c.state, u)!;
+    pet.dead = false;
+    pet.hp = 40;
+    pet.mode = "hang";
+    fx.frame!(c, TICK_DT);
+    pet.dead = true;
+    fx.frame!(c, TICK_DT);
+    fx.frame!(c, TICK_DT);
+    expect(drawn(kit)).toBeGreaterThan(0);
+    for (let t = 0; t < 1; t += TICK_DT) fx.frame!(c, TICK_DT);
+    expect(drawn(kit)).toBe(0);
+    pet.dead = false;
+    fx.frame!(c, TICK_DT);
     fx.clear();
-    expect(kit.group.children).toHaveLength(0);
+    expect(drawn(kit)).toBe(0);
+  });
+
+  it("shows a wind-up on her for every button but the Cowrie, and none of it once the cast is gone", () => {
+    const { c, kit, u } = range("efua");
+    const fx = efuaFx(kit);
+    for (const [slot, shows] of [["primary", false], ["secondary", true], ["mobility", true], ["q", true], ["e", true], ["ultimate", true]] as const) {
+      const a = getChampion("efua").abilities[slot]!;
+      fx.cast!(u.id, u.x, u.z, 1, 0, a, 0.5, c, TICK_DT);
+      fx.frame!(c, TICK_DT);
+      expect([slot, drawn(kit) > 0]).toEqual([slot, shows]);
+      fx.frame!(c, TICK_DT);
+      expect(drawn(kit)).toBe(0);
+    }
   });
 });

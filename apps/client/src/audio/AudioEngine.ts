@@ -1,5 +1,6 @@
 // Small Web Audio sample player. Presentation only: the game loop calls play() and never waits on it.
 // Routing: source → per-play gain (→ optional stereo panner) → bus gain ("sfx", "cue" or "voice") → level gain
+// (a sound with `room` is also sent, by that share, to one reverb shared by all, back into its bus's level)
 // ("sfx" and "cue" the "Effects volume", "voice" the "Voice volume") → master gain (the "Master volume", and silent
 // while the "Sound" setting is off) → compressor (gentle limiter) → destination. A cue with `duck` lowers the "sfx" bus while it rings.
 // The sounds of manifest.ts load as soon as the context exists (`prime` on the loading screen, or the first gesture);
@@ -35,7 +36,7 @@ interface ActiveVoice {
   stop: () => void;
 }
 
-const CONTROL = new Set(["wall_contact", "iron_contact", "drum_ready", "cable_snap", "slam", "stun_wall", "stun", "counter_trigger", "counter_break", "hurt", "shield_block", "energy_full",
+const CONTROL = new Set(["wall_contact", "iron_contact", "drum_ready", "cable_snap", "slam", "stun_wall", "stun", "counter_trigger", "counter_break", "hurt", "shield_block", "energy_full", "heartbeat",
   "hex_warn", "ferro_lock", "ferro_collapse", "hunt_mark", "hunt_snap", "pleat_out", "pleat_return"]);
 // Confirmed changes of state beat ordinary releases when every source is occupied.
 const STATE_CUES = new Set(["web_hang", "web_land", "gulp_chomp", "gulp_shot", "gulp_eject", "heave_grip", "anchor_clang", "seal_stop"]);
@@ -47,6 +48,27 @@ function voiceRank(id: string, def: SoundDef, opts: PlayOptions): number {
   if (def.bus === "voice" || STATE_CUES.has(id)) return 3;
   if (AMBIENT.has(id)) return 0;
   return (opts.volume ?? 1) < 0.55 ? 1 : 2;
+}
+
+/** The arena's reverb: an open stone court, short and dark, so that it gives size without washing over the next blow. */
+const ROOM = { seconds: 1.1, decay: 0.26, predelay: 0.018, dark: 0.32 } as const;
+
+/** The reverb's impulse: noise that dies away and loses its highs on the way, another in each ear. */
+export function roomImpulse(ctx: Pick<BaseAudioContext, "createBuffer" | "sampleRate">): AudioBuffer {
+  const n = Math.round(ROOM.seconds * ctx.sampleRate);
+  const wait = Math.round(ROOM.predelay * ctx.sampleRate);
+  const buffer = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const data = buffer.getChannelData(c);
+    let low = 0;
+    for (let i = wait; i < n; i++) {
+      const t = (i - wait) / ctx.sampleRate;
+      // The tail darkens: the filter closes as it dies. (Presentation only, never the sim's randomness.)
+      low += (Math.random() * 2 - 1 - low) * (ROOM.dark / (1 + t * 3));
+      data[i] = low * Math.exp(-t / ROOM.decay);
+    }
+  }
+  return buffer;
 }
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
@@ -64,6 +86,8 @@ export class AudioEngine {
   private master: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private buses: Record<SoundBus, GainNode> | null = null;
+  /** The arena's reverb (SoundDef.room): one for every sound, null where the browser has none. */
+  private room: ConvolverNode | null = null;
   /** The levels of the settings, under the master: effects (the "sfx" and "cue" buses), voices, music. */
   private levels: { effects: GainNode; voice: GainNode; music: GainNode } | null = null;
   private music: { el: HTMLAudioElement; fade: GainNode; dim: GainNode; duck: GainNode; id: string } | null = null;
@@ -215,6 +239,12 @@ export class AudioEngine {
     sfx.connect(effects);
     cue.connect(effects);
     voice.connect(voiceLevel);
+    if (typeof ctx.createConvolver === "function") {
+      const room = ctx.createConvolver();
+      room.buffer = roomImpulse(ctx);
+      room.connect(effects);
+      this.room = room;
+    }
     this.buses = { sfx, cue, voice };
     this.levels = { effects, voice: voiceLevel, music: musicLevel };
     this.ctx = ctx;
@@ -295,6 +325,13 @@ export class AudioEngine {
         tail = panner;
       }
       tail.connect(buses[def.bus]);
+      let send: GainNode | null = null;
+      if (def.room && this.room) {
+        send = ctx.createGain();
+        send.gain.value = def.room;
+        tail.connect(send);
+        send.connect(this.room);
+      }
       if (def.duck !== undefined) {
         const seconds = buffer.duration / source.playbackRate.value;
         this.duck(ctx, buses.sfx, def.duck, seconds);
@@ -319,6 +356,7 @@ export class AudioEngine {
         source.disconnect();
         gain.disconnect();
         if (tail !== gain) tail.disconnect();
+        send?.disconnect();
         opts.onEnded?.();
       };
       source.start();

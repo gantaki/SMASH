@@ -41,6 +41,29 @@ to `art-source/sfx/kenney/` (git-ignored) and are unzipped to `extracted/` next 
 Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set so the mean level is about −17 dB
 (peak capped at −1 dB), 3 ms fade-in and up to 50 ms fade-out, encoded mono 44.1 kHz MP3 at 96 kbps.
 
+### The ultimates' own voices, and the weight under a blow
+
+`python tools/sfx/signature.py` (numpy, scipy, ffmpeg) makes 14 files. Nine are an ultimate's release or landing: an
+ElevenLabs take, cut to its first sound, over a low body the script makes, saturated so that a laptop plays it too.
+The takes are in `art-source/sfx/signature/` (git-ignored); every prompt ended in "close-miked foley recording, natural
+acoustic sound, no music, no voice", prompt influence 0.5:
+
+| Id | Prompt |
+|---|---|
+| `needlefall` (Zari) | Dozens of long steel needles slam down together into a wooden floor, one heavy crunching metallic impact with deep thud and short ringing steel tail |
+| `masquerade` (Efua) | Several carved wooden masks clatter together as one big goat-skin ceremonial drum is struck hard once…; over it, "A string of dry carved wooden masks and cowrie shells rattles and clacks sharply…" (0.6) |
+| `drumfire` (Tala) | One heavy large-calibre revolver shot, thick punchy crack with deep body and brass mechanism clank, short tail |
+| `second_dawn` (Solara) | Huge bronze temple gong struck hard with a big mallet, instant bright attack, warm deep bloom and a strong gust of hot air bursting outward |
+| `frenzy` (Atrax) | Giant spider hiss with fast chitin legs rattling on stone and a low guttural beast growl, aggressive sudden start |
+| `effigy` (Tenebra) | Thick hot wax pours and hardens fast around a wooden frame, wet heavy glug, then a creaking wood crack and dull heavy thump as a statue is planted on the ground |
+| `quillburst` (Hystrix) | Dozens of dry wooden arrows released at once in every direction, one explosive burst of snapping wood and sharp whooshes |
+| `ramen_boil` (Gochu) | Huge iron cauldron of boiling broth slammed down and spilled, heavy metal clang, big splash and violent sizzling steam |
+| `wolf_pack` (Borza) | Pack of large hunting dogs charging, aggressive barks and snarls overlapping, heavy paws pounding on dirt |
+
+`blow_low` (three takes) is the thud under every blow of 18 damage and more, louder the more it took; `killing_blow` is
+the viewer's own kill; `heartbeat` is the viewer's own heart at a quarter of health. All three are made in code alone.
+What is big rings on in one shared reverb (`SoundDef.room`, `roomImpulse` in `AudioEngine.ts`); the files stay dry.
+
 ### Layered sounds
 
 `counter_stance` is two ElevenLabs takes laid together, each cut and levelled as above (mono): "Wet finger circling the

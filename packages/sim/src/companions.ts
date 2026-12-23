@@ -60,13 +60,13 @@ export function returnCore(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit): voi
 }
 
 /** The command is over (or the owner is dead): the companion leaves the field unharmed. */
-export function leave(ctx: Ctx, c: CompanionUnit): void {
+export function leave(ctx: Ctx, c: CompanionUnit, snapped = false): void {
   c.dead = true;
   c.inside = -1;
   c.forced = null;
   c.target = -1;
   c.vx = c.vz = 0;
-  ctx.events.push({ t: "companionLeave", unit: c.id, x: c.x, z: c.z });
+  ctx.events.push({ t: "companionLeave", unit: c.id, x: c.x, z: c.z, ...(snapped ? { snapped } : {}) });
 }
 
 /**

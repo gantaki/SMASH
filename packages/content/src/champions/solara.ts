@@ -161,16 +161,17 @@ export const solara: Champion = {
       cooldown: 0,
       energyCost: 100,
       description:
-        "After {0.75 s}, spends {30 health}. A wave ({7 m}) cleanses allies and her, heals allies for {32}, gives her a [shield] of {23} for {3 s}. Enemies take {24 damage} and *Knockback* {5 m}.",
+        "After {0.75 s}, spends {30 health}. A wave ({7 m}) cleanses allies and her, heals allies for {32}, gives her a [shield] of {23} for {3 s}. Enemies take {30 damage} and *Knockback* {5 m}.",
       castTime: 0.75,
       castMoveMultiplier: 0,
       radius: 7,
       wave: { duration: 0.4, cost: 30, heal: 32 },
       self: [{ id: "shield", amount: 23, duration: 3 }],
-      onHit: { damage: 24, knockback: { distance: 5, duration: 0.3 } },
+      // 30 (was 24, less than some heavy hits): it takes the whole bar and 30 of her own health.
+      onHit: { damage: 30, knockback: { distance: 5, duration: 0.3 } },
       cratePush: 10,
       color: sun,
-      sfx: { cast: "ult_cast", fire: "sun_dawn" },
+      sfx: { cast: "ult_cast", fire: "second_dawn" },
     },
   },
 };

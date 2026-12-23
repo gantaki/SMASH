@@ -45,6 +45,9 @@ export interface ViewFeel extends DeathPacing {
   distance: number;
 }
 
+/** At or below this share of its health the viewer's champion is nearly dead: the edge of the screen goes red (Hud.ts) and its heart is heard (GameView). */
+export const LOW_HEALTH = 0.25;
+
 export const DEFAULT_FEEL: Readonly<ViewFeel> = {
   kick: 0.05,
   kickPerDamage: 0,

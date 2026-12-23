@@ -73,7 +73,7 @@ import { WADE_KNEE } from "./Water.ts";
 import { World } from "./World.ts";
 import { turnedView } from "./turnedView.ts";
 import { FREE_CAM, ZOOM_CAM, keptLookPoint, panLookPoint, wheelZoom, zoomFloor, zoomHidesOverlay, zoomPose } from "./zoomCam.ts";
-import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
+import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, LOW_HEALTH, type ViewFeel } from "./feel.ts";
 import { denialIcon, denialText } from "./denial.ts";
 import { keyLabel } from "../../i18n/content.ts";
 import { fixed, t } from "../../i18n/t.ts";
@@ -271,6 +271,8 @@ export class GameView {
   private readonly counterSounds = new Map<number, () => void>();
   /** The last direct hit each champion took: where it came from and how hard. Launches the ragdoll on death. */
   private readonly lastHit = new Map<number, Blow>();
+  /** Seconds to the next beat of the viewer's heart (`beatHeart`). */
+  private heart = 0;
   /**
    * Each living champion's speed as of the last tick seen: a body keeps some of it when it dies. Taken here, before a
    * tick, because the state a death is handled with may be ticks later (a guest's snapshot, several ticks in one frame), when
@@ -1000,6 +1002,7 @@ export class GameView {
 
     // A status on the viewer's own champion, laid over the picture: in the fight, while the champion stands.
     const fighting = !this.orbit && (state.phase === "fight" || state.phase === "countdown");
+    this.beatHeart(me, !this.orbit && state.phase === "fight", dt);
     const scr = this.statusScreen ? this.statusScreen.update(fighting && !me.dead ? me.status : null, dt, this.reducedMotion) : NO_FRAME;
     if (this.statusScreen) {
       // Standing outside sudden death's zone, said the same way.
@@ -1419,6 +1422,27 @@ export class GameView {
       }
       if (!flying) this.quillContacts.delete(salvo);
     }
+  }
+
+  /** The low thud under a heavy blow, louder the more it took: a 45 is heard as more than an 18 whatever its own sound is. */
+  private weigh(x: number, z: number, damage: number, own: boolean, source: number): void {
+    if (!(damage >= this.feel.bigHit)) return;
+    const k = Math.min(1, 0.55 + (damage - this.feel.bigHit) * 0.018);
+    this.sound("blow_low", x, z, k * (own ? 1 : 0.6), source, own ? "local" : undefined, 1.06 - 0.12 * k);
+  }
+
+  /** The viewer's own heart while it is nearly dead (`LOW_HEALTH`): faster and louder the less is left. Nobody else hears it. */
+  private beatHeart(me: ChampionUnit, fighting: boolean, dt: number): void {
+    const left = me.hp / me.maxHp;
+    if (!fighting || me.dead || left > LOW_HEALTH) {
+      this.heart = 0;
+      return;
+    }
+    this.heart -= dt;
+    if (this.heart > 0) return;
+    const k = 1 - left / LOW_HEALTH;
+    this.heart = 1 - 0.38 * k;
+    this.sound("heartbeat", undefined, undefined, 0.6 + 0.4 * k, me.id);
   }
 
   private sound(id: string | undefined, x?: number, z?: number, volume = 1, emitter?: number, focus?: "local" | "ultimate", rate = 1): (() => void) | null {
@@ -1963,7 +1987,7 @@ export class GameView {
           // Remember the blow by where it physically came from (a companion's bite comes from the companion,
           // not from its owner, who only gets the credit).
           const blow = blowOf(e, state.tick / rules.tickRate);
-          if (blow) this.lastHit.set(e.target, blow);
+          if (blow) this.lastHit.set(e.target, { ...blow, from: e.source });
           // A burn ticking on a veiled champion must not show where it is.
           const hurtUnit = unit(e.target);
           if (hurtUnit && this.unseen(state, hurtUnit)) break;
@@ -1997,6 +2021,7 @@ export class GameView {
             const color = mine ? "#ff7b6b" : byMe ? "#fff4d6" : "#ffcf9e";
             if (numbered) overlay.floatDamage(tally, e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, color);
             if (mine && !e.dot) this.sound("hurt");
+            if (!e.dot) this.weigh(e.x, e.z, cameraWeight(e), mine || byMe, e.source);
           }
           // Only a big blow shakes the view, the viewer's own or one the viewer takes: a basic attack does not.
           if ((mine || byMe) && !e.dot) this.shake = Math.max(this.shake, bigHitShake(this.feel, cameraWeight(e)));
@@ -2292,6 +2317,8 @@ export class GameView {
             fx.wave(u.x, u.z, 2.35, look?.tint ?? teamHex(u.team), 0.42, true);
           }
           this.sound("death", u.x, u.z);
+          // The viewer's own kill has a sound of its own: in a team fight, who did it is worth hearing.
+          if (u.kind === "champion" && this.lastHit.get(u.id)?.from === me.id) this.sound("killing_blow", u.x, u.z);
           this.shakeAt(u.x, u.z, 0.3);
           // The blow that just landed throws the body. Without one (burn, zone, rift, or a hit from a while ago
           // followed by damage over time) it crumples.
@@ -2333,7 +2360,9 @@ export class GameView {
           if (!c) break;
           const owner = c.kind === "companion" ? unit(c.owner) : undefined;
           if (owner?.kind === "champion" && !this.hidden.has(c.id)) {
-            this.sound(getChampion(owner.champion).abilities.companion?.sfx?.recall, e.x, e.z, 1, owner.id, focus(owner.id));
+            // (A link that snapped is heard, whatever the kit plays when its companion is called back.)
+            if (e.snapped) this.sound("thread_snap", e.x, e.z, 1, owner.id, focus(owner.id));
+            else this.sound(getChampion(owner.champion).abilities.companion?.sfx?.recall, e.x, e.z, 1, owner.id, focus(owner.id));
           }
           if (this.doubles.has(c.id)) {
             // A double whose time is up comes apart like one that was hit, quietly.

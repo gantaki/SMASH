@@ -32,9 +32,10 @@ export const feint: Champion = {
       kind: "projectile",
       id: "feint.quickFeather",
       name: "Quick Feather",
-      description: "Throws a feather ({9 m}, {12 damage}). Her *Double* repeats the throw for {50%} damage.",
+      description: "Throws a feather ({9 m}, {10 damage}). Her *Double* repeats the throw for {50%} damage.",
       icon: "quickFeather",
-      // A shot every 0.55 s: about 22 damage a second alone, 33 with the Double's copy landing too.
+      // A shot every 0.55 s. 10 (was 12): on a dummy it dealt 20.4 a second where the other ranged basic attacks deal
+      // 13 to 17 and the melee ones 14 to 19, before the Double throws its half on top.
       cooldown: 0.2,
       castTime: 0.35,
       // A tenth of the run from 10 damage (the wind-up rule, content.test.ts); a fifth while it was 9.
@@ -43,7 +44,7 @@ export const feint: Champion = {
       range: 9,
       // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
       radius: 0.35,
-      onHit: { damage: 12 },
+      onHit: { damage: 10 },
       visual: { core: WHITE, glow: INK, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 2,
       color: WHITE,

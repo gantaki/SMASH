@@ -31,12 +31,14 @@ import { WICK_CODES } from "./wick/codes.ts";
  * inside while it stands, a slam inside. `roll`: a companion's roll command (called out, rolling, a bounce, curling up).
  * `kit`: drawn by its champion's module (kits.ts): every event and frame of the ability, the events it claims in place
  * of the view's plain particles. List `flight` beside it for a projectile whose head the module draws (no core).
+ * `clock`: the module draws the ring that closes as a delayed area on the ground runs out, in place of the view's (an
+ * area has one clock).
  * `chain`: the module draws the line of a hook (to the shot, the catch, a companion held on it) in place of the view's
  * plain thread. `shell`: the shield a buff puts on someone (Allegro's), or every shield a champion gives (Chanchu's:
  * his Big Gulp's code lists it), drawn by the giver's module on whoever holds it in place of the plain bubble
  * (`shellOn`).
  */
-export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "guard" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll" | "kit" | "chain" | "shell";
+export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "guard" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll" | "kit" | "chain" | "clock" | "shell";
 
 export const CODE_VFX = {
   // The champions with a module of their own (kits.ts) list theirs beside it.

@@ -483,7 +483,7 @@ describe("Efua: Spirit Rush", () => {
   it("striking nobody, it hangs where its flight ends, for the time it had left", () => {
     const s = scene();
     const [a, b] = s.c as [ChampionUnit, ChampionUnit];
-    place(a, -5, 4);
+    place(a, 0, 4);
     place(b, 5, 5);
     send(s, -4, -3);
     const left = s.pet.modeTime;
@@ -745,13 +745,96 @@ describe("Efua: Masquerade", () => {
   });
 });
 
+describe("Efua: the link to the Spirit", () => {
+  it("snaps past 13 m: the Spirit is gone, and what it gave its host goes with it", () => {
+    const s = scene();
+    const [a, b] = s.c as [ChampionUnit, ChampionUnit];
+    place(a, -4, 3);
+    place(b, 6, 3);
+    send(s, b.x, b.z);
+    expect(spiritHost(s.state, s.pet)).toBe(b);
+    // Its back is what counts: just inside the link it holds.
+    place(a, s.pet.x - cmd.leash.range + 0.1, 3);
+    s.run(0.3);
+    expect(s.pet.dead).toBe(false);
+    place(a, s.pet.x - cmd.leash.range - 0.1, 3);
+    const ev = s.run(TICK_DT * 2);
+    expect(s.pet.dead).toBe(true);
+    expect(of(ev, "companionLeave")).toMatchObject([{ unit: s.pet.id, snapped: true }]);
+    s.run(0.5);
+    expect(hasStatus(b, "weaken")).toBe(false);
+  });
+
+  it("snaps from a hanging Spirit too; one whose time is up leaves without snapping", () => {
+    const s = scene();
+    const a = s.a;
+    place(a, -5, 3);
+    place(s.c[1]!, 5, -5);
+    send(s, 0, 3);
+    expect(s.pet.mode).toBe("hang");
+    expect(of(s.run(cmd.duration + 0.5), "companionLeave")[0]?.snapped).toBeUndefined();
+    a.cooldowns.companion = 0;
+    a.energy = 100;
+    send(s, 0, 3);
+    place(a, -cmd.leash.range - 0.5, 3);
+    expect(of(s.run(TICK_DT * 2), "companionLeave")[0]?.snapped).toBe(true);
+  });
+
+  it("Spirit Rush ends where the link does, and the Spirit hangs there", () => {
+    const s = scene();
+    const [a, b] = s.c as [ChampionUnit, ChampionUnit];
+    place(a, -7, 0);
+    place(b, 5, 6);
+    send(s, 1, -4);
+    s.press(0, "secondary", 9, -4);
+    s.run(rush.castTime! + 0.5);
+    expect(s.pet.mode).toBe("hang");
+    const far = Math.hypot(s.pet.x - a.x, s.pet.z - a.z);
+    expect(far).toBeLessThanOrEqual(cmd.leash.range);
+    expect(far).toBeGreaterThan(cmd.leash.range - rush.speed * TICK_DT - 0.01);
+  });
+
+  it("Shroud aimed at a Spirit that sits lands her beside its host, on her side; the Spirit stays on", () => {
+    const s = scene();
+    const [a, b] = s.c as [ChampionUnit, ChampionUnit];
+    place(a, -6, 3);
+    place(b, 4, 3);
+    send(s, b.x, b.z);
+    expect(spiritHost(s.state, s.pet)).toBe(b);
+    s.press(0, "mobility", s.pet.x, s.pet.z);
+    const ev = s.run(shroud.castTime! + TICK_DT * 3);
+    // 10 m away, past the blink's own 7.5 m.
+    expect(of(ev, "blink")[0]?.swapped).toBeUndefined();
+    expect(a.x).toBeCloseTo(b.x - a.radius - b.radius - 0.2, 1);
+    expect(a.z).toBeCloseTo(3, 1);
+    expect(spiritHost(s.state, s.pet)).toBe(b);
+    // Aimed elsewhere, it is a plain blink.
+    s.run(0.3);
+    a.cooldowns.mobility = 0;
+    s.press(0, "mobility", -6, 3);
+    s.run(shroud.castTime! + TICK_DT * 3);
+    expect(a.x).toBeCloseTo(b.x - a.radius - b.radius - 0.2 - shroud.maxRange, 1);
+  });
+
+  it("Shroud with the Spirit on herself is a plain blink", () => {
+    const s = scene();
+    place(s.a, -4, 3);
+    place(s.c[1]!, 5, -5);
+    send(s, -4, 3);
+    expect(spiritHost(s.state, s.pet)).toBe(s.a);
+    s.press(0, "mobility", -2.5, 3);
+    s.run(shroud.castTime! + TICK_DT * 3);
+    expect(s.a.x).toBeCloseTo(-2.5, 1);
+  });
+});
+
 describe("Efua: Spirit synergies", () => {
-  it("Shroud aimed at a hanging Spirit within 11 m swaps places with it and leaves the Spirit in the slow puff", () => {
+  it("Shroud aimed at a hanging Spirit swaps places with it and leaves the Spirit in the slow puff", () => {
     const s = scene();
     const [a, b] = s.c as [ChampionUnit, ChampionUnit];
     place(a, -5, 3);
     place(b, -3.5, 3);
-    // Hanging Spirit 9.5 m away (past Shroud's 7.5 m maxRange, within 11 m swap reach).
+    // Hanging Spirit 9.5 m away (past Shroud's 7.5 m maxRange, inside the link's 13 m).
     send(s, 4.5, 3);
     expect(s.pet.mode).toBe("hang");
     s.press(0, "mobility", 4.5, 3);

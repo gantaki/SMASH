@@ -222,7 +222,7 @@ describe("Threads", () => {
     d.press("q");
     d.run(TICK_DT);
     expect(hasStatus(d.a, "counter")).toBe(false);
-    expect(statusStrength(d.a, "shield")).toBe(16);
+    expect(statusStrength(d.a, "shield")).toBe(20);
     expect(statusStrength(d.a, "haste")).toBeCloseTo(0.35);
     expect(d.a.sewing!.pins).toMatchObject([{ x: -4, z: 4.5 }]);
     d.run(1.6);

@@ -14,14 +14,14 @@ Nobody else in the roster possesses; Battlerite's Poloma is the nearest referenc
 |---|---|---|---|
 | LMB | Cowrie | A shell thrown after a short wind-up. A hit on the enemy the Spirit sits on keeps the Spirit out longer and cuts *Spirit Rush*'s cooldown | 11 m, 9 dmg, wind-up 0.25 s (tenth of the walk), 34 m/s, every 0.35 s. +0.5 s out (10 s max), −0.5 s RMB cooldown |
 | RMB | Spirit Rush | Hanging or on an ally: the Spirit flies toward the cursor, nudging and sitting on the first enemy. Faster wind-up (`0.35 s`) while Spirit sits on Efua herself. Sitting on an enemy or with no Spirit out: she shoots it from her hand | Wind-up 0.5 s (0.35 s on her), 12 m at 38 m/s, 16 dmg, weak knockback 1.8 m (no wall slam). cd 5.5 s |
-| Space | Shroud | A blink to the cursor, *Immaterial* as she fades out, gaining haste and slowing enemies left behind. Aiming at a hanging Spirit within 11 m swaps places with it | 7.5 m (or 11 m swap), wind-up 0.2 s (0.15 s immaterial), `haste` 25% 1.5 s, departure r 2.8 m (`slow` 40% 1.2 s). cd 7 s |
-| Q | Dread | Shields her and bursts round her: enemies in it take damage and flee her. If the Spirit hangs, a second burst goes off round it, and enemies there flee the Spirit. On the possessed host caught by her burst, `fear` lasts 30% longer | Wind-up 0.15 s, `shield` 25 2.5 s, r 3.5 m round her, 3.5 m round the hanging Spirit. 6 dmg, `fear` 0.8 s (1.04 s on enemy host). cd 8.5 s |
-| Shift+Q | Terror (EX) | A wider burst and a longer fear | 25 energy. r 4.5 m round her, 5 m round the hanging Spirit, 6 dmg, `fear` 1.2 s (1.56 s on enemy host) |
+| Space | Shroud | A blink to the cursor, *Immaterial* as she fades out, gaining haste and slowing enemies left behind. Aimed at her Spirit (the cursor within 2.2 m of it) she blinks to it as far as the link reaches: hanging, they swap places; on another fighter, she lands beside its host, on the side she came from, and the Spirit stays on | 7.5 m (13 m to the Spirit), wind-up 0.2 s (0.15 s immaterial), `haste` 25% 1.5 s, departure r 2.8 m (`slow` 40% 1.2 s). cd 7 s |
+| Q | Dread | Shields her and bursts round her: enemies in it take damage and flee her. If the Spirit hangs, a second burst goes off round it, and enemies there flee the Spirit. On the possessed host caught by her burst, `fear` lasts 30% longer | Wind-up 0.15 s, `shield` 25 2.5 s, r 3.5 m round her, 3.5 m round the hanging Spirit. 6 dmg, `fear` 0.7 s (0.91 s on enemy host). cd 9.5 s |
+| Shift+Q | Terror (EX) | A wider burst and a longer fear | 25 energy. r 4.5 m round her, 5 m round the hanging Spirit, 6 dmg, `fear` 1 s (1.3 s on enemy host) |
 | E | Mask Circle | A circle at the cursor goes off after a visible delay: damage, slow and slower cooldowns (hex). Hitting the enemy carrying her Spirit cuts Shroud & Dread cooldowns by 1.5 s and grants +10 energy | Up to 11 m, r 2.8 m, wind-up 0.3 s, delay 0.65 s. 16 dmg, `slow` 40% 1.5 s, `lento` 40% 2.5 s. cd 7.5 s |
-| R | Spirit | A mask spirit sent to a point, 40 HP, revealing veiled enemies within 5 m. Sits on the fighter nearest that point within 1.5 m, or on the first to touch it while hanging; otherwise it hangs there. Enemy: `weaken` 30%, longer fear, and pressing R again winds up 0.5 s to yank them 3.5 m toward the cursor (or away from Efua if aimed on them) and leave. Ally/self: control off, `unstoppable` 1.5 s, `haste` 25% | 25 energy, up to 11 m at 20 m/s, yank 14 dmg. Out 6 s. cd 10 s |
+| R | Spirit | A mask spirit sent to a point, 40 HP, revealing veiled enemies within 5 m. Sits on the fighter nearest that point within 1.5 m, or on the first to touch it while hanging; otherwise it hangs there. Enemy: `weaken` 30%, longer fear, and pressing R again winds up 0.5 s to yank them 3.5 m toward the cursor (or away from Efua if aimed on them) and leave. Ally/self: control off, `unstoppable` 1.5 s, `haste` 25%. It is bound to her by a link: stretched past its length the link snaps and the Spirit is gone | 25 energy, up to 11 m at 20 m/s, yank 14 dmg. Out 6 s, link 13 m. cd 10 s |
 | X | Masquerade | After a wind-up standing still, a circle round her: every enemy in it is weakened and silenced, she and her allies in it are steadied | 100 energy, wind-up 1 s, r 6 m. Enemies: `weaken` 25% 4 s, `silence` the first 2 s. Her side: `unstoppable` 2 s, `haste` 25% 3 s |
 
-Bespoke code effects live in [`apps/client/src/game/render/vfx/efua/index.ts`](../../apps/client/src/game/render/vfx/efua/index.ts) (`efuaFx`): puppeteer tether from Efua to her Spirit (gold on yank), host aura rings, rotating carved-mask telegraph on Mask Circle, Dread shield ward, and swap shimmer.
+Her effects: "Effects" below.
 
 No new status: `fear`, `root`, `weaken`, `silence`, `unstoppable` and `haste` are all in the table.
 
@@ -32,9 +32,9 @@ No new status: `fear`, `root`, `weaken`, `silence`, `unstoppable` and `haste` ar
   the second.
 - **One geometry for the whole kit.** The fear and the charge both drive the enemy *away from the Spirit*: put the
   Spirit so the enemy stands between it and a wall, a spiked wall, a rift or her circle.
-- **Circle, then fear (E → Q) is the combo.** The circle goes off 1.2 s after E is pressed; the burst pressed right
-  after it lands at 0.6 s and still holds at 1.2 s, the enemy having run about 4 m (6.6 m/s). The circle is 5 m
-  across, so the placing forgives. Fear first and the circle after does not hold: the fear ends 0.4 s before the
+- **Circle, then fear (E → Q) is the combo.** The circle goes off 0.95 s after E is pressed; the burst pressed right
+  after its wind-up lands at 0.45 s and holds to 1.15 s, the enemy having run about 3.3 m (6.6 m/s) by the blow. The
+  circle is 5.6 m across, so the placing forgives. Fear first and the circle after does not hold: the fear ends 0.4 s before the
   circle goes off.
 - **Root, then the charge (E → RMB)** lands inside the root's second only with the Spirit hanging near: 0.2 s between
   buttons, 0.6 s of wind-up and the flight. Then a slam and the Spirit on the enemy.
@@ -56,7 +56,7 @@ and sunburst of long black ebony stakes. Graphic make-up: chalk-white lids and s
 breastplate of cowrie rows, a long wrapped skirt with a ragged toothed hem, barefoot; from her belt hang small ebony
 masks, the spirits she keeps. Slender feminine hands with long pointed black nails, no claws. No weapon: in her hand a
 carved mask of black ebony, the Spirit's home; while the Spirit is out, the hand is empty. The Spirit is the same
-mask on a flying length of the same cloth, no body and no face but the mask's slits; no mask has a mouth.
+mask in a collar of turquoise fire ("Effects"), no body and no face but the mask's slits; no mask has a mouth.
 Not hers: skulls, bones, dolls with pins (the cliché, and bone is Atrax's and Borza's).
 
 Palette (nobody else's): bright turquoise cloth with a large sunflower-yellow pattern; black ebony and white cowrie in
@@ -75,8 +75,7 @@ Her model is the owner's Tripo body (`Shaman_GLB.glb`, rigged in Tripo with the 
 The cowrie belt and the masks hanging from it ride the hips whole (`rigid`), so a stride does not bend them. The body
 came with no mask in her hand, which the Spirit needs: `copies` lays a copy of one belt mask, a little larger, on the
 left palm, on a joint of its own (`SpiritMask`), which the client scales to nothing while the Spirit is out (`stow`).
-The primitive figure in `buildEfua` remains the loading fallback. The Spirit on the field still uses its primitive
-mask. Her buttons use line icons and the standard telegraphs.
+The primitive figure in `buildEfua` remains the loading fallback. The Spirit on the field is drawn by her effects.
 
 The right hand alternates an overhand throw and an underhand flick. Both hands gather and drive the Rush forward,
 fold across the face for Shroud, spread wide for Dread, reach high for Terror and stamp the Mask Circle down.
@@ -106,6 +105,33 @@ cp art-source/characters/efua/build/efua.glb assets/characters/efua.glb
 pnpm models:pack efua
 ```
 
+## Effects
+
+Her language, picked by the owner out of four (cloth, spirits, a black sun, cloth with masks) and approved in
+`tools/vfx-preview/kits/efua.js`: **her magic is the masks she keeps**, seen through, in turquoise fire. Not masks in
+general but hers: the Spirit is the face on R's icon (orange wood, a cross of cowrie, slanted eyes), the small ones
+hang on her belt in the portrait. They are bodies with depth, not drawn sheets, and more than half of what is behind
+the wood shows through. Turquoise is hers and a blow; sunflower a friend or a gain. In code:
+`apps/client/src/game/render/vfx/efua/` (`faces.ts` the masks, `parts.ts` smoke, mist, walls and rings, `engine.ts` what
+the buttons share, `index.ts` which event draws what).
+
+**Every wind-up says the same thing**: a ring of fire closes on what is charging and touches it at the blow, smoke is
+drawn in to it, eyes and wood catch light. The Cowrie has none (the owner: a basic attack would blink all fight long).
+
+- Cowrie: the shell on a wisp of smoke; a face looks out for a moment where it strikes. On the Spirit's host, sunflower.
+- Spirit Rush: the mask turns once, grows and draws back, then flies as a streak. From her hand while the Spirit sits
+  on an enemy it is a small one that flies.
+- Shroud: she goes into her mask, which shuts its eyes; mist stays on the slowed floor, and she comes out of it again.
+- Dread, Terror: eight (twelve, larger) let loose to the edge; three stay round her while the shield holds.
+- Mask Circle: a zigzag from her skirt inside a bright edge, a low wall of fire, six masks up out of the mist whose
+  eyes open toward the blow; they close on the middle and fly up. Through the Spirit's host, sunflower light runs to her.
+- Spirit: out of her hand on a leash of smoke. From 9 m on the leash reddens, trembles and thins; at 13 m it snaps, both
+  halves whipping back, and the mask is gone; mist under its host, turquoise under an enemy, sunflower under a friend.
+  The yank pulls the leash tight and burns a circle under the host. Dismissed, it flies back into her hand.
+- Masquerade: a wall of fire on the edge and twelve masks walking round it, their eyes lit one after another, the last
+  at the blow; then all of them rush in to her. No great mask over it (the owner). A small one stays at the shoulder of each
+  enemy caught.
+
 ## Open
 
 - **The names** (Cowrie, Spirit Rush, Shroud, Dread, Terror, Mask Circle) are a first draft's: the owner's to change.
@@ -122,8 +148,10 @@ pnpm models:pack efua
 - **The Rush flies its whole 9 m** toward the cursor, as a shot does, and over what stands on the floor (the Spirit
   flies); the shot from her hand is stopped by walls like any shot. Whether it should stop at the cursor instead
   (a way to place the Spirit) is to play.
-- **Her fear on the host lasts 1.2 s (1.95 s with Terror)**: long hard control for one button; the half more is the
+- **Her fear on the host lasts 0.91 s (1.3 s with Terror)**: long hard control for one button; the 30% more is the
   agreed rule, the number is to play.
+- **The link** (13 m, straining from 9 m) is the counterplay to a Spirit on an enemy: he runs out of it, or blinks. Spirit
+  Rush ends where it does. An enemy struck near its end is shoved past it, and the Spirit goes with the link: to play.
 - **The clock.** The Spirit is out 6 s from when it first hangs or sits; sitting, tearing off and hanging again all
   run on the same clock, and the Cowrie's half seconds add to it up to 10 s out in all.
 - **Jana's doubles are not sat on** (only champions are): a hanging Spirit that somebody walks into tells which Jana
@@ -135,6 +163,5 @@ pnpm models:pack efua
 - `weaken`'s strength (25%), the haste (25%), Masquerade's 2 s and 3 s, the Rush's 12 damage and 6 s: starting values.
 - **The bot** sends the Spirit onto the enemy and plays the rest by kind; it does not set up the hanging Spirit for a
   Dread or a Rush. No bot batch and no smoke run yet.
-- The model: the Spirit on the field is still a primitive mask, not the one in her hand (a copy of a belt mask).
-  The braids' springs (`render/Braids.ts`) are a first setting:
+- The model: the braids' springs (`render/Braids.ts`) are a first setting:
   a sharp start swings their tips about half a metre; whether they should swing more is to look at in play.

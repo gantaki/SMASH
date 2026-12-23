@@ -113,6 +113,11 @@ export const tallyFx: ChampionFxFactory = (kit) => {
         }
         case "projectileEnd": {
           shots.end(e.id, e.x, e.z);
+          if (is(codeOf(e.abilityId), "tally_drumfire")) {
+            const u = e.owner === undefined ? undefined : champion(s, e.owner);
+            const d = u && Math.hypot(e.x - u.x, e.z - u.z);
+            if (u && d && (e.reason === "hit" || e.reason === "blocked")) drumfire.strike(u, e.x, e.z, (e.x - u.x) / d, (e.z - u.z) / d);
+          }
           if (is(codeOf(e.abilityId), "tally_lasso")) {
             const ch = champOfAbility(e.abilityId);
             if (ch) net.end(e.id, e.x, e.z, e.reason === "hit", tonesOf(ch));

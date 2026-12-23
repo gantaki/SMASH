@@ -133,8 +133,8 @@ export type SimEvent =
   | { t: "companionDeath"; unit: number; killer: number }
   /** A companion appears beside its owner to carry out a command. */
   | { t: "companionSummon"; unit: number; x: number; z: number }
-  /** The command is over and the companion leaves the field (unharmed). */
-  | { t: "companionLeave"; unit: number; x: number; z: number }
+  /** The command is over and the companion leaves the field (unharmed). `snapped`: its link to its owner broke (a spirit's leash). */
+  | { t: "companionLeave"; unit: number; x: number; z: number; snapped?: boolean }
   /** A rolling companion bounced off something. */
   | { t: "companionBounce"; unit: number; x: number; z: number }
   /** A companion curled up as cover where it was sent (the `post` command). */

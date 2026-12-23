@@ -201,7 +201,7 @@ export const quill: Champion = {
       visual: { core: BONE, glow: VENOM, size: 0.12, heavy: true, shape: "quill", length: 1.65 },
       cratePush: 10,
       color: VENOM,
-      sfx: { cast: "ult_cast", fire: "spine_burst", hit: "spine_hit" },
+      sfx: { cast: "ult_cast", fire: "quillburst", hit: "spine_hit" },
       vfx: { code: "quill_burst" },
     },
   },

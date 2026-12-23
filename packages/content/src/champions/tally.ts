@@ -217,7 +217,7 @@ export const tally: Champion = {
       // A slug sends her mine further than a bullet does.
       throughCompanion: { kind: "nudge", distance: 2.5, speed: 16 },
       color: BRASS,
-      sfx: { cast: "ult_cast", fire: "long_report", hit: "heavy_hit" },
+      sfx: { cast: "ult_cast", fire: "drumfire", hit: "heavy_hit" },
       vfx: { cast: "tally_rifle_aim", fire: "tally_drumfire_fire", loop: "tally_drumfire_loop", hit: "tally_drumfire_hit", lastHit: "tally_drumfire_last_hit", code: "tally_drumfire" },
     },
   },

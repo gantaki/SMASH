@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsStore } from "../settings/settings.ts";
-import { AudioEngine } from "./AudioEngine.ts";
+import { AudioEngine, roomImpulse } from "./AudioEngine.ts";
 
 describe("AudioEngine mute", () => {
   it("tells subscribers when muting changes, once per change, until they unsubscribe", () => {
@@ -137,5 +137,23 @@ describe("combat sound allocation", () => {
     expect(sources[24]!.stop).toHaveBeenCalledOnce();
     expect(audio.play("counter_stance")).toBeTruthy();
     expect(audio.play("counter_stance")).toBeNull();
+  });
+});
+
+describe("The arena's reverb", () => {
+  it("is a short tail that dies away, another in each ear, after a moment of nothing", () => {
+    const made = Array.from({ length: 2 }, () => new Float32Array(0));
+    const rate = 8000;
+    roomImpulse({
+      sampleRate: rate,
+      createBuffer: (_: number, n: number) => {
+        for (const c of [0, 1]) made[c] = new Float32Array(n);
+        return { getChannelData: (c: number) => made[c]! } as unknown as AudioBuffer;
+      },
+    });
+    const power = (c: number, from: number, to: number) => made[c]!.slice(from * rate, to * rate).reduce((sum, v) => sum + v * v, 0);
+    expect(power(0, 0, 0.017)).toBe(0);
+    expect(power(0, 0.02, 0.2)).toBeGreaterThan(20 * power(0, 0.8, 0.98));
+    expect(made[0]).not.toEqual(made[1]);
   });
 });

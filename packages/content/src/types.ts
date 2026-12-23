@@ -678,7 +678,10 @@ export interface BlinkAbility extends AbilityCommon {
    * lands beside it (beside its gate, for a `gate` command; never on the ring), on the side the cursor is on.
    */
   toCompanion?: { range: number };
-  /** Aimed within `snap` meters of a hanging Spirit within `range` meters: swaps places with it. */
+  /**
+   * Aimed within `snap` meters of the caster's Spirit within `range` meters, the blink goes to it: hanging, the two swap
+   * places; sitting on another fighter, the caster lands beside its host, on the side it came from.
+   */
   swapCompanion?: { range: number; snap: number };
 }
 
@@ -1778,6 +1781,9 @@ export type CompanionCommand =
    *   than `cap` seconds in all. Optional `cutCooldown` reduces a button's cooldown on that hit.
    * - `yank`: pressing R again while the spirit sits on an enemy winds up `windup` seconds and throws that host along
    *   the cursor (`onHit`), leaving the spirit hanging where they stood.
+   * `leash`: the link to its owner. Once it hangs, sits or flies for a shot and is further than `range` meters from
+   *   them, the link snaps and the spirit leaves; a shot it flies for ends where the link does. From `strain` meters
+   *   on the link is seen to strain (presentation).
    * Its owner's buttons work with it by their own fields (ProjectileAbility.companionCharge, NovaAbility.companionBurst).
    */
   | {
@@ -1791,6 +1797,7 @@ export type CompanionCommand =
       ally: { landed: readonly StatusSpec[]; status: readonly StatusSpec[] };
       feed: { slot: AbilitySlot; seconds: number; cap: number; cutCooldown?: { slot: AbilitySlot; seconds: number } };
       yank: { windup: number; onHit: OnHit };
+      leash: { range: number; strain: number };
     }
   /**
    * A tuning fork. Thrown to the point (it flies there over anything, at the companion's commandSpeed) and stands
@@ -2488,8 +2495,13 @@ export interface BotDifficultyConfig {
   tracking: number;
   /** Multiplier on how often abilities are used. */
   rate: number;
-  /** Extra seconds added to the basic attack cooldown. */
-  primaryDelay: number;
+  /** How much longer the basic attack's cycle (wind-up and cooldown) is than a player's: 0.15 is 15% slower. */
+  primarySlack: number;
+  /**
+   * How well it reads a fight (0..1): backs off to wait for its buttons, runs round a wall and not into it, goes for the
+   * wounded, picks its moment for a dive, feints.
+   */
+  wit: number;
 }
 
 export interface TrainingConfig {

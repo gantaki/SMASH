@@ -56,7 +56,6 @@ for t, f in [(0, 117), (.115, 91)]:
 s.save()
 sun("sun_land", .48, 147).tone(0, 176, 60, .143, 1.28).air(.01, 110, 750, .12, 1.7).save()
 sun("sun_flare", .39, 587).air(0, 1100, 7700, .094, 1.7).save()
-sun("sun_dawn", .75, 196).tone(0, 74, 98, .23, 1.1).bell(.074, 392, .23).bell(.126, 587.33, .19).save()
 
 # Grakk. Leather creaks in the wind-up, short iron modes sit above the blunt contact.
 def iron(name, pitch, tail):

@@ -202,12 +202,29 @@ How a bot moves comes from the champion's `BotProfile` (`style`, `keepRange`). W
 ability kind**, not per champion, so a champion built from existing kinds gets a working bot with no new code; a new
 kind gets its rule in `packages/sim/src/bot.ts`. A bot keeps its range, strafes, dodges, contests the orb and the
 dais, picks up shards and a fallen team-mate's essence, avoids sudden death and rifts, commands its companion, and
-looks for slams by asking `shoveOutcome` whether a shove would end in something solid. In 2v2 it fights the nearest enemy still standing.
+looks for slams by asking `shoveOutcome` whether a shove would end in something solid (a burning rift and sudden death's
+zone count as much).
+
+What a bot decides past the next button is in `packages/sim/src/botMind.ts`:
+
+- **A temper** (`temperOf`: nerve, guile, patience), drawn off the match's seed and the slot: one opponent for the whole
+  match, another in the next.
+- **A stance** (`takeStance`): it trades; goes for the kill when what it has ready would finish the enemy; or, losing
+  and with buttons on their way back, backs off from a ranged enemy for a couple of seconds, behind cover if there is any.
+- **Whom it goes for** in a team fight (`pickFoe`): the near, the wounded, the one its team-mates are on, the one on a
+  hurt friend, and it does not change its mind over half a metre.
+- **Where it runs** (`kiteWay`, `escapeSpot`): round the arena, not straight back into its wall. A ranged bot answers a
+  diver with its E at once.
+- **When it dives**: at an enemy who is slowed, held, winding up or out of escapes; before that a patient bot waits.
+- **What the arena offers** (`trickShot`): a powder barrel the enemy stands by, Thunder Court's drum; with a shove ready
+  it circles until a wall is behind the enemy (`slamSide`).
+- **Feints**: now and then a heavy shot is wound up and called off, for the enemy to spend their dodge on. A wind-up of
+  the enemy's is answered only after the bot's reaction time.
 
 Difficulty (`packages/content/src/bots.ts`: easy, normal, hard) scales reaction time, aim error, target leading,
-how late the bot makes out a turn in the enemy's walk (`tracking`: it leads by the velocity it has seen, not the one
-the enemy has this tick, so a juke throws it off), dodge chance, thinking interval, ability use rate and the delay
-before a basic attack. Aim error is for enemies: a heal thrown at a friend goes where the friend will be. The
+how well it reads a fight (`wit`: all of the above), how late the bot makes out a turn in the enemy's walk (`tracking`: it leads by the velocity it has seen, not the one
+the enemy has this tick, so a juke throws it off), dodge chance, thinking interval, ability use rate and how much
+slower than a player's its basic attack comes (`primarySlack`, a share of the attack's own cycle). Aim error is for enemies: a heal thrown at a friend goes where the friend will be. The
 heuristics are not balance (architecture rule 3).
 
 Bot batches and the smoke run are run only on the user's request (CLAUDE.md rule 6); how to read them:

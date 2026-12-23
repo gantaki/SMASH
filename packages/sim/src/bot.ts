@@ -24,6 +24,7 @@ import { shoveImpacts } from "./solids.ts";
 import { powerReady, abilityBlocked, blocked, doomOf, hasStatus, inBlockArc, isMobility, litDistance, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { inJar } from "./jar.ts";
+import { outsideZone, riftDanger } from "./hazards.ts";
 import { casterIsThere } from "./projectiles.ts";
 import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
 import { seamPath } from "./stitch.ts";
@@ -34,6 +35,7 @@ import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
 import { seenBy, visibleTo } from "./vision.ts";
 import { leapReach, perchable } from "./perch.ts";
 import { pressTarget } from "./press.ts";
+import { burstOf, coverSpot, escapeSpot, isMelee, isOpen, kiteWay, pickFoe, readyShove, slamSide, takeStance, temperOf, trickShot } from "./botMind.ts";
 import { champions, companionOf, lanternCharges, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Unit } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
@@ -75,6 +77,22 @@ export function wallBehind(state: MatchState, from: Vec2, target: Unit, dist: nu
   const reach = carried ? dist : litDistance(target, dist);
   return shoveImpacts(reach, carried) && shoveOutcome(state, target, dx / d, dz / d, reach + WALL_BEHIND_SLACK, true).slam;
 }
+
+/** A shove is worth as much into fire or out of the zone as into a wall: this far round a rift counts, and one about to erupt within this many seconds. */
+const FIRE_PAD = 0.3;
+const FIRE_SOON = 0.4;
+
+/** True if a shove of `target` straight away from `from` ends badly for it: a slam (`wallBehind`), a burning rift, or outside sudden death's zone. */
+function badLanding(state: MatchState, from: Vec2, target: Unit, dist: number, carried = false): boolean {
+  if (wallBehind(state, from, target, dist, carried)) return true;
+  if (!state.rifts.length && !state.suddenDeath.active) return false;
+  const dx = target.x - from.x;
+  const dz = target.z - from.z;
+  const d = Math.hypot(dx, dz) || 1;
+  const end = shoveOutcome(state, target, dx / d, dz / d, dist, carried);
+  if (outsideZone(state, end.x, end.z) && !outsideZone(state, target.x, target.z)) return true;
+  return !!riftDanger(state, end.x, end.z, FIRE_PAD, FIRE_SOON);
+}
 const PUSH_ALIGN = 0.94;
 const CANCEL_RATE = 12;
 /** Energy above which a bot stops paying for companion commands and saves for the ultimate. */
@@ -102,6 +120,8 @@ const CENTER_PULL = 0.4;
  */
 const SHARD_REACH = 8;
 const SHARD_SAFE = 5;
+/** ...and a melee bot on its way to an enemy it sees only from this close. */
+const SHARD_NEAR = 3.5;
 const SHARD_DISENGAGED = 1.5;
 const SHARD_HURT = 0.4;
 const SHARD_PULL = 2;
@@ -225,6 +245,24 @@ const TEMPO_BUTTONS = 2;
 const GRAB_SLACK = 0.5;
 /** A catch held overhead is aimed along the best of this many directions. */
 const THROW_AIMS = 16;
+/** A melee enemy this close to a ranged bot, on its way in, is answered with whatever holds or moves them. */
+const PEEL_RANGE = 6;
+/** How much readier a bot is to press its buttons: going for the kill, at an enemy with nothing left to answer with, and backing off. */
+const URGE = { finish: 2.2, open: 1.5, backOff: 0.6 } as const;
+/** A dive at an enemy who still has a way out waits for it to be spent: how eager it is meanwhile (the least and the most patient bot). */
+const DIVE_WAIT: readonly [number, number] = [1, 0.35];
+/** ...and how eager at one who cannot get away: slowed, held, in a wind-up, or out of escapes. */
+const DIVE_NOW = 4;
+/** A chasing bot cuts the corner: it walks to where the enemy will be in at most this many seconds. */
+const CUT_OFF = 0.6;
+/** A basic swing wound up in at most this long (seconds) is quick. */
+const QUICK_SWING = 0.4;
+/** Up close the bot is waiting for the blow: the share of its reaction time it needs to answer one. */
+const EXPECTED = 0.2;
+/** Feints: wind-ups at least this long, from at least this far, called off with this share of it left; how often, and the rest after one (seconds). */
+const FEINT = { castTime: 0.45, range: 4, left: 0.35, chance: 0.35, rest: 7 } as const;
+/** In the countdown and after a round a bot shifts about as a player does with nothing to do: seconds between changes of mind. */
+const IDLE_SHIFT: readonly [number, number] = [0.25, 1.1];
 /** Slots tried for offence, most valuable first. */
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "e", "q", "secondary", "mobility", "primary"];
 
@@ -462,6 +500,7 @@ function choose(ctx: Ctx, b: ChampionUnit): PlayerInput {
   holdUnderJinx(ctx, b, input);
   holdAgainstParry(ctx, b, input);
   holdCharges(ctx.state, b, input);
+  planFeint(ctx, b, input);
   // In a fake-out stance with no double to have been, it would step toward its aim when struck: it looks away from
   // what it was aiming at (the enemy) and holds its blows until the stance is over.
   if (b.fakeOut && !b.cast && doublesOf(ctx.state, b).every((c) => c.echo <= 0)) {
@@ -469,6 +508,42 @@ function choose(ctx: Ctx, b: ChampionUnit): PlayerInput {
     input.ex = [];
     input.aim = { x: 2 * b.x - input.aim.x, z: 2 * b.z - input.aim.z };
   }
+  return input;
+}
+
+/**
+ * A heavy blow about to be wound up is now and then only for show: called off before it goes, against an enemy who
+ * still has something to spend on it (a dodge, a parry). It costs the bot the wind-up and nothing else.
+ */
+function planFeint(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
+  const ai = ctx.state.bots[b.slot];
+  const slot = input.press[0];
+  if (!ai || !slot || b.cast) return;
+  ai.feint = false;
+  const a = kitAbility(b, slot, input.ex.includes(slot));
+  if (slot === "primary" || slot === "ultimate" || !a || a.kind !== "projectile" || a.charge || (a.castTime ?? 0) < FEINT.castTime) return;
+  const foe = unitById(ctx.state, ai.foe);
+  if (foe?.kind !== "champion" || ai.feintRest > 0 || b.cancelLock > 0 || ai.stance === "finish" || isOpen(foe)) return;
+  if (Math.hypot(foe.x - b.x, foe.z - b.z) < FEINT.range || !botSees(ctx.state, b, foe)) return;
+  const D = botDifficulty[ctx.state.config.players[b.slot]!.difficulty ?? "normal"];
+  if (ctx.rng.next() >= FEINT.chance * D.wit * temperOf(ctx.state, b.slot).guile) return;
+  ai.feint = true;
+  ai.feintRest = FEINT.rest;
+}
+
+/** Nothing to fight yet, or no longer: shifting about on the spot, as a player waiting for the count does. */
+function idle(ctx: Ctx, b: ChampionUnit, ai: BotState, input: PlayerInput): PlayerInput {
+  if (ctx.state.phase === "matchEnd") return input;
+  ai.strafeTime -= ctx.dt;
+  if (ai.strafeTime <= 0) {
+    ai.strafeTime = ctx.rng.range(...IDLE_SHIFT);
+    const angle = ctx.rng.range(0, TAU);
+    // Standing still half of the time.
+    const goes = ctx.rng.next() < 0.5 ? 1 : 0;
+    ai.kiteX = Math.sin(angle) * goes;
+    ai.kiteZ = Math.cos(angle) * goes;
+  }
+  input.move = { x: ai.kiteX, z: ai.kiteZ };
   return input;
 }
 
@@ -688,19 +763,23 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   input.aim = { ...b.aim };
   const gulping = carryGulp(ctx, b, input);
   if (gulping) return gulping;
-  // The enemy this bot fights: the nearest one still standing.
+  // The enemy this bot fights: the nearest one still standing, in a team fight weighed with who is nearly down and whom
+  // its team-mates are on (pickFoe).
   // Fog of war: one it can see, if there is one.
   // (Not one inside another unit: swallowed, it is not on the field.)
   const standing = champions(state).filter((c) => c.team !== b.team && onField(c));
   const inSight = standing.filter((c) => botSees(state, b, c));
   const foes = inSight.length ? inSight : standing;
-  const foe = foes.reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
-  if (state.phase !== "fight" || b.dead) return input;
+  const ai = state.bots[b.slot]!;
+  const D = botDifficulty[state.config.players[b.slot]!.difficulty ?? "normal"];
+  if (b.dead) return input;
+  if (state.phase !== "fight") return idle(ctx, b, ai, input);
+  const foe = pickFoe(state, b, foes, ai, D);
+  ai.foe = foe?.id ?? -1;
   if (!foe) {
     const jar = state.units.find((u): u is CompanionUnit => u.kind === "companion" && u.team !== b.team && onField(u) && !!inJar(state, u) && botSees(state, b, u));
     return outOfSight(ctx, b, input, jar);
   }
-  const ai = state.bots[b.slot]!;
   // An enemy with doubles out (the `double` command): the bot cannot tell which of them is the champion. Of those it
   // sees it takes one for it, by lot, and draws again whenever a double appears or is gone. A harder bot is no wiser.
   const looks = doublesOf(state, foe).filter((c) => botSees(state, b, c));
@@ -726,7 +805,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       ? foe
       : { ...foe, x: ai.lastX, z: ai.lastZ, vx: 0, vz: 0, mvx: 0, mvz: 0, cast: null, leap: null, forced: null, status: {} };
 
-  const D = botDifficulty[state.config.players[b.slot]!.difficulty ?? "normal"];
   trackEnemy(ai, D, p, dt);
   const profile = getChampion(b.champion).bot;
   const ranged = profile.style === "ranged";
@@ -774,11 +852,25 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     return stay && rng.next() < dt * 6 ? press(b.hide.slot, p) : input;
   }
 
+  const temper = temperOf(state, b.slot);
   ai.think -= dt;
+  ai.stanceTime -= dt;
+  ai.stanceRest -= dt;
+  ai.feintRest -= dt;
   if (ai.think <= 0) {
     ai.think = D.think * rng.range(0.7, 1.3);
     ai.aimError = rng.range(-1, 1) * D.aimError;
+    takeStance(state, b, p, sees, ai, D, temper, rng);
   }
+  const backingOff = ai.stance === "backOff";
+  // The enemy has nothing to answer with (held, or its way out and its defence are both spent): the moment to go in.
+  const open = isOpen(p);
+  const urge = ai.stance === "finish" ? URGE.finish : backingOff ? URGE.backOff : open ? 1 + (URGE.open - 1) * D.wit : 1;
+  const rate = D.rate * urge;
+  /** How eager a way in is: at once at an enemy who cannot get away, held back while they still can. */
+  const dive = backingOff ? 0 : ai.stance === "finish" || open || hasStatus(p, "slow") || !!p.cast ? 1 + (DIVE_NOW - 1) * D.wit : escapeReady(p) ? DIVE_WAIT[0] + (DIVE_WAIT[1] - DIVE_WAIT[0]) * temper.patience * D.wit : 1;
+  /** A melee enemy on its way to a ranged bot, or on it. */
+  const pressed = ranged && sees && isMelee(p) && d < PEEL_RANGE;
   // A wall stands between them (or hides the enemy): keep going round it the same way.
   const solid = blocker(state, b, p);
   // Only a bot whose basic attack is a shot can open what breaks (a crate, a wooden barrier, a raised wall): any
@@ -788,7 +880,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   if (!walled) ai.strafeTime -= dt;
   if (ai.strafeTime <= 0) {
     ai.strafe = ai.strafe === 1 ? -1 : 1;
-    ai.strafeTime = rng.range(0.5, 1.5);
+    // Uneven, and now and then a quick double step: a steady strafe is led without a thought.
+    ai.strafeTime = rng.next() < temper.guile * D.wit * 0.4 ? rng.range(0.15, 0.3) : rng.range(0.4, 1.4);
   }
 
   // ---------- movement ----------
@@ -799,11 +892,19 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (d > profile.keepRange.max + 1.5) {
       fx += nx;
       fz += nz;
-    } else if (d < profile.keepRange.min + 1) {
-      fx -= nx * 1.3;
-      fz -= nz * 1.3;
+    } else if (d < profile.keepRange.min + 1 && ai.stance !== "finish") {
+      if (pressed) {
+        // Off a diver, round the arena and not into its wall.
+        const way = kiteWay(state, b, inSight.filter((c) => Math.hypot(c.x - b.x, c.z - b.z) < 9), ai, dt);
+        const k = 1.3 + D.wit;
+        fx += way.x * k;
+        fz += way.z * k;
+      } else {
+        fx -= nx * 1.3;
+        fz -= nz * 1.3;
+      }
     }
-    const s = los ? 1 : 2.2;
+    const s = los ? (pressed ? 1 - 0.7 * D.wit : 1) : 2.2;
     fx += -nz * ai.strafe * s;
     fz += nx * ai.strafe * s;
     if (!sees && d > profile.keepRange.min + 1) {
@@ -812,12 +913,36 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
   } else {
     if (d > profile.keepRange.max) {
-      fx += nx;
-      fz += nz;
+      // At where they are going, not at where they are: an enemy who runs round is met, not followed.
+      const ahead = sees ? Math.min(CUT_OFF, d / (2 * rules.movement.speed)) * D.wit : 0;
+      const ax = dx + ai.trackVx * ahead;
+      const az = dz + ai.trackVz * ahead;
+      const al = Math.hypot(ax, az) || 1;
+      fx += ax / al;
+      fz += az / al;
     }
     const s = walled ? 1.4 : d > 4 ? 0.45 : 0.9;
     fx += -nz * ai.strafe * s;
     fz += nx * ai.strafe * s;
+  }
+  // With a shove ready, round the enemy until something hard is behind them.
+  const shoveReach = sees && d < 6 && !backingOff && rng.next() < D.wit ? readyShove(b) : 0;
+  if (shoveReach > 0) {
+    const side = slamSide(state, b, p, shoveReach);
+    if (side) {
+      ai.strafe = side;
+      fx += -nz * side * 0.5;
+      fz += nx * side * 0.5;
+    }
+  }
+  // Backing off: behind something tall if there is any near, or simply away, until its buttons are up again.
+  if (backingOff) {
+    const cover = isMelee(p) ? null : coverSpot(state, b, p);
+    const to = cover ? wayTo(state, b, cover) : null;
+    const tl = to ? Math.hypot(to.x - b.x, to.z - b.z) : 0;
+    const way = to && tl > 0.2 ? { x: (to.x - b.x) / tl, z: (to.z - b.z) / tl } : to ? { x: 0, z: 0 } : kiteWay(state, b, [p], ai, dt);
+    fx = fx * 0.2 + way.x * 2;
+    fz = fz * 0.2 + way.z * 2;
   }
   // Stay away from the wall / the closing zone.
   const bc = Math.hypot(b.x, b.z) || 0.001;
@@ -841,6 +966,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (Math.hypot(s.x, s.z) >= zone) continue;
     const hurt = s.health && b.hp < b.maxHp * SHARD_HURT;
     if (!(d > SHARD_SAFE && (hurt || !sees || d > profile.keepRange.max + SHARD_DISENGAGED))) continue;
+    // (A melee bot is always that far while it chases: it bends its way for one close by, it does not turn round for one.)
+    if (!ranged && !hurt && sees && Math.hypot(s.x - b.x, s.z - b.z) > SHARD_NEAR) continue;
     if (!shard || Math.hypot(s.x - b.x, s.z - b.z) < Math.hypot(shard.x - b.x, shard.z - b.z)) shard = s;
   }
   if (shard && Math.hypot(shard.x - b.x, shard.z - b.z) < SHARD_REACH) {
@@ -928,6 +1055,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
 
   const acting = canAct(ctx, b);
+  /** Where its way out takes the bot furthest from whoever is on it. */
+  const wayOut = (): Vec2 => {
+    const a = mobilitySlot ? kitAbility(b, mobilitySlot) : undefined;
+    const near = inSight.filter((c) => Math.hypot(c.x - b.x, c.z - b.z) < 9);
+    return escapeSpot(state, b, near.length ? near : [p], a && "maxRange" in a ? a.maxRange : 6);
+  };
   // The guard a bot raises against a hit it sees coming: a counter stance, bracing, or a fake-out.
   const counterSlot = findSlot(b, (a) => a.kind === "counter" || a.kind === "brace" || a.kind === "fakeOut");
   /**
@@ -1012,11 +1145,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
 
   // ---------- react to the enemy winding up ----------
-  if (p.cast) {
+  // A wind-up is answered only after the bot's reaction time, the quicker for a blow it has been waiting for up close.
+  ai.castFor = p.cast ? ai.castFor + dt : 0;
+  if (p.cast && ai.castFor >= D.reaction * (d < 4 ? EXPECTED : 0.7)) {
     const first = !ai.castSeen;
     if (!ai.castSeen) {
       ai.castSeen = true;
-      if (rng.next() < D.dodge * 0.8) {
+      // (A quick melee fighter trades basic swings with another: a sidestep off every one of them only loses it its own. A
+      // slow one, with time between its blows, steps off them.)
+      const trading = !ranged && isMelee(p) && p.cast.slot === "primary" && d < 4 && (kitAbility(b, "primary")?.castTime ?? 0) <= QUICK_SWING;
+      if (!trading && rng.next() < D.dodge * 0.8) {
         const s = rng.next() < 0.5 ? 1 : -1;
         ai.dodgeX = -nz * s;
         ai.dodgeZ = nx * s;
@@ -1057,7 +1195,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             ? d < enemyAbility.cone.range + 0.8
             : enemyAbility?.kind === "dash" && d < enemyAbility.maxRange;
     if (meltSlot && acting && swing && p.cast.slot !== "primary" && castTimeLeft(p) < 0.2 && rng.next() < D.dodge) return press(meltSlot, p);
-  } else ai.castSeen = false;
+  } else if (!p.cast) ai.castSeen = false;
   // A dive reaches the bot (a charge or a roll on its way, a leap coming down on it): sink under it.
   if (meltSlot && acting && sees) {
     const lands = !!p.leap && !p.leap.pad && Math.hypot(p.leap.x1 - b.x, p.leap.z1 - b.z) < MELT_REACH && p.leap.duration - p.leap.t < 0.3;
@@ -1150,7 +1288,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const gust = gustSlot ? kitAbility(b, gustSlot) : undefined;
     if (shoveSlot && cone?.kind === "cone" && d < cone.range) {
       // A sleeper next to the bot is no threat: it is only shoved off into something solid.
-      const slams = !!cone.onHit.knockback && wallBehind(state, b, p, cone.onHit.knockback.distance);
+      const slams = !!cone.onHit.knockback && badLanding(state, b, p, cone.onHit.knockback.distance);
       if ((slams || !sleeper) && rng.next() < D.dodge * dt * 10) return press(shoveSlot, p);
     } else if (gustSlot && gust?.kind === "gust" && d < gust.radius + p.radius) {
       // A wind round it blows the enemy off it for a while: a sleeper is no threat, and blowing it away gains nothing.
@@ -1158,22 +1296,23 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     } else if (novaSlot) {
       const a = kitAbility(b, novaSlot)!;
       const reachK = a.kind === "nova" && a.onHit.knockback ? a.onHit.knockback.distance : 0;
-      const slams = reachK > 0 && wallBehind(state, b, p, reachK);
+      const slams = reachK > 0 && badLanding(state, b, p, reachK);
       const rate = slams ? 16 : 8;
       if ((slams || !sleeper) && rng.next() < D.dodge * dt * rate) return press(novaSlot, p);
-    } else if (mobilitySlot && rng.next() < D.dodge * dt * 4) {
-      const tx = b.x - nx * 7;
-      const tz = b.z - nz * 7;
-      const inside = wallDistance(arenaShape(state), tx, tz).distance > 2;
-      const away = jump(mobilitySlot, inside ? { x: tx, z: tz } : { x: b.x - nz * 7 * ai.strafe, z: b.z + nx * 7 * ai.strafe });
+    }
+    if (mobilitySlot && rng.next() < D.dodge * dt * 4 * (1 + D.wit)) {
+      // Where there is room, and a wall in between if there is one: straight back is as often a corner.
+      const away = jump(mobilitySlot, wayOut());
       if (away) return away;
     }
   }
 
   if (ai.dodgeTime > 0) {
     ai.dodgeTime -= dt;
-    fx = fx * 0.35 + ai.dodgeX * 2.2;
-    fz = fz * 0.35 + ai.dodgeZ * 2.2;
+    // A melee bot on its way in steps aside and on at once: a plain sidestep gives back the ground it has won.
+    const on = !ranged && !isMelee(p) && !backingOff && d > 3.5 ? 0.35 + 0.65 * D.wit : 0.35;
+    fx = fx * on + ai.dodgeX * 2.2 * (1.2 - on * 0.6);
+    fz = fz * on + ai.dodgeZ * 2.2 * (1.2 - on * 0.6);
   }
   // The answering drum can be heard through fog. Sidestep only if the front is still coming.
   const wave = state.echo;
@@ -1217,6 +1356,19 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (e.team === b.team && e.kind === "companion" && e.target < 0) continue;
     if (e.team !== b.team ? visibleTo(state, b.team, e) : !sees || !!solid || d > reach) {
       tgt = e;
+      targetIsEnemy = false;
+    }
+  }
+  // Something better to shoot than the enemy: the powder barrel they stand by, the drum whose wave would take them. Not
+  // every bot thinks of it, and none under a diver.
+  if (shoots && sees && targetIsEnemy && !sleeper && !pressed && basic?.kind === "projectile" && ai.stance !== "finish") {
+    const trick = trickShot(state, b, p, basic.range - 0.5);
+    if (trick && !ai.trickSeen) {
+      ai.trickSeen = true;
+      ai.trick = rng.next() < D.wit;
+    } else if (!trick) ai.trickSeen = ai.trick = false;
+    if (trick && ai.trick) {
+      tgt = { ...trick, vx: 0, vz: 0 };
       targetIsEnemy = false;
     }
   }
@@ -1299,6 +1451,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       (a?.kind === "smash" && td > a.distance + a.radius + tgt.radius + CANCEL_SLACK) ||
       (a?.kind === "projectile" && walledOff(blocker(state, b, tgt)));
     if (wasted && b.cancelLock <= 0 && rng.next() < D.dodge * dt * CANCEL_RATE) input.cancel = true;
+    // A feint: a heavy blow wound up in plain sight and called off, for the enemy to spend their dodge on.
+    if (ai.feint && b.cancelLock <= 0 && castTimeLeft(b) < b.cast.total * FEINT.left) {
+      ai.feint = false;
+      input.cancel = true;
+    }
     return input;
   }
   // A catch held overhead goes where the bot aims when the hold ends: at the nearest solid thing within the throw.
@@ -1380,7 +1537,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const free = pet.dead && pet.respawn <= 0;
     // A command that bites or blows up would wake a sleeper.
     const wakes = (petDef.command.kind === "pounce" || petDef.command.kind === "roll" || petDef.command.kind === "chase") && hasStatus(p, "sleep");
-    if (cmdSlot && free && !wakes && isReady(b, cmdSlot) && b.energy < COMMAND_ENERGY_CAP && rng.next() < dt * 0.9 * D.rate) {
+    if (cmdSlot && free && !wakes && isReady(b, cmdSlot) && b.energy < COMMAND_ENERGY_CAP && rng.next() < dt * 0.9 * rate) {
       const cmd = petDef.command;
       if (cmd.kind === "sentry" && d < 12) return press(cmdSlot, { x: p.x - nz * 3 * ai.strafe, z: p.z + nx * 3 * ai.strafe });
       if (cmd.kind === "pounce" && d > 3 && d < cmd.maxRange) return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
@@ -1445,7 +1602,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (hideSlot && acting && liesAsCover(pet) && isReady(b, hideSlot) && !blocked(b, "mobility") && b.hp < b.maxHp * JAR_HURT) {
       const jd = Math.hypot(pet.x - b.x, pet.z - b.z);
       const slide = kitAbility(b, hideSlot);
-      if (slide?.kind === "scurry" && jd < slide.maxRange && rng.next() < dt * 3 * D.rate) return press(hideSlot, { x: pet.x, z: pet.z });
+      if (slide?.kind === "scurry" && jd < slide.maxRange && rng.next() < dt * 3 * rate) return press(hideSlot, { x: pet.x, z: pet.z });
     }
     // Hook to the companion while it holds the enemy.
     const hookSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "pullCaster");
@@ -1465,7 +1622,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const lo = Math.max(minR, Math.min(flung.range, pd - flung.bendIn));
       const hi = Math.max(minR, Math.min(flung.range, pd + flung.bendOut));
       const reach = d > lo - FLING_SLACK && d < hi + FLING_SLACK;
-      if (reach && pd > flung.stopDistance + 1 && pd < flingA.range - 0.5 && clearLine(state, b, pet) && rng.next() < dt * 3 * D.rate) return press(flingSlot, { x: pet.x, z: pet.z });
+      if (reach && pd > flung.stopDistance + 1 && pd < flingA.range - 0.5 && clearLine(state, b, pet) && rng.next() < dt * 3 * rate) return press(flingSlot, { x: pet.x, z: pet.z });
     }
     // Its companion over a circle with the enemy inside: the shot that is stamped through it is fired at the companion.
     const stampSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "stamp");
@@ -1473,14 +1630,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (stampSlot && ring.kind === "circle" && acting && sees && !pet.dead && pet.mode === "circle" && !hasStatus(p, "doom")) {
       const held = Math.hypot(p.x - pet.tx, p.z - pet.tz) < ring.radius - 0.4;
       const far = Math.hypot(pet.x - b.x, pet.z - b.z) > rules.projectile.companionArmDistance + 0.5;
-      if (held && far && clearLine(state, b, pet) && rng.next() < dt * 5 * D.rate) return press(stampSlot, { x: pet.x, z: pet.z });
+      if (held && far && clearLine(state, b, pet) && rng.next() < dt * 5 * rate) return press(stampSlot, { x: pet.x, z: pet.z });
     }
     // Its own mine with the enemy inside its blast: set off with the shot that does that, if there is a line to it.
     const fuseSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "detonate");
     const mineCmd = petDef.command;
     if (fuseSlot && mineCmd.kind === "chase" && acting && sees && !pet.dead && (pet.mode === "arm" || pet.mode === "chase" || pet.mode === "kicked")) {
       const near = Math.hypot(p.x - pet.x, p.z - pet.z) < mineCmd.radius;
-      if (near && clearLine(state, b, pet) && rng.next() < dt * 4 * D.rate) return press(fuseSlot, { x: pet.x, z: pet.z });
+      if (near && clearLine(state, b, pet) && rng.next() < dt * 4 * rate) return press(fuseSlot, { x: pet.x, z: pet.z });
     }
     // Its own fork with the enemy inside its pulse, and ready to be rung: rung with the shot that does that.
     const ringSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "ring");
@@ -1491,7 +1648,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       // A sleeper is rung awake only into something solid.
       const kb = forkCmd.pulse.onHit.knockback;
       const slam = !!kb && wallBehind(state, pet, p, kb.distance);
-      if (near && (slam || !sleeper) && pd > rules.projectile.companionArmDistance + 0.3 && clearLine(state, b, pet) && rng.next() < dt * 6 * D.rate) return press(ringSlot, { x: pet.x, z: pet.z });
+      if (near && (slam || !sleeper) && pd > rules.projectile.companionArmDistance + 0.3 && clearLine(state, b, pet) && rng.next() < dt * 6 * rate) return press(ringSlot, { x: pet.x, z: pet.z });
     }
     // Its companion lying between the bot and the enemy: knocked on at them with the blow that does that, when it is
     // in reach and the enemy is further along the same line, within the roll.
@@ -1536,7 +1693,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   if (!acting) return input;
 
   // ---------- offence, by ability kind ----------
-  const block = blocker(state, b, tgt);
+  const inWay = blocker(state, b, tgt);
+  // (What it means to shoot, a drum say, does not stand in its own way: trickShot has seen to the line.)
+  const block = inWay && inWay.x === tgt.x && inWay.z === tgt.z ? null : inWay;
   const clear = !block;
   // Something that can be shot down stands in the way (a crate, a raised wall): shoot it.
   const shootable = !!block && breakable(block) && td < 12;
@@ -1550,7 +1709,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const line = lineSlot ? kitAbility(b, lineSlot) : undefined;
   if (lineSlot && line?.kind === "projectile" && kitLeap?.kind === "leap" && sees && targetIsEnemy && !asleep && d > LINE_MIN && !abilityBlocked(b, lineSlot, line)) {
     const spot = lineSpot(state, b, p, line.range, leapReach(kitLeap, true) - 1);
-    if (spot && rng.next() < dt * 3 * D.rate) return press(lineSlot, spot);
+    if (spot && rng.next() < dt * 3 * rate) return press(lineSlot, spot);
   }
   // ---------- EX versions ----------
   // A quarter of the bar: spent when it buys a slam, or (below the cap, where the bar is not being kept for the
@@ -1562,7 +1721,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       switch (a.kind) {
         case "groundAoe": {
           const kb = a.onHit.knockback;
-          if (!a.spendsLight || !kb || d > a.maxRange + a.radius / 2 || rng.next() >= dt * 6 * D.rate) break;
+          if (!a.spendsLight || !kb || d > a.maxRange + a.radius / 2 || rng.next() >= dt * 6 * rate) break;
           // Spend the shared healing cooldown on a wall angle or a finishing blow. Prefer a charged
           // lantern in the circle when several directions work. Keep the heal on open ground otherwise.
           const pet = companionOf(state, b);
@@ -1593,14 +1752,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             // the run, whose wound bleeds the faster for it.
             if (block || d > a.range - 1 || hasStatus(p, "bleed") || sleeper || b.energy >= EX_ENERGY_CAP) break;
             const running = Math.hypot(p.mvx, p.mvz) > 1 && !blocked(p, "move");
-            if (rng.next() < dt * (running ? 2 : 0.6) * D.rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+            if (rng.next() < dt * (running ? 2 : 0.6) * rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
           if (a.onHit.status?.some((st) => st.id === "net" || st.id === "root")) {
             // A shot that holds (a net, a root): at an enemy coming in close, or now and then below
             // the cap; never at one held already.
             if (block || d > a.range - 1 || hasStatus(p, "net") || hasStatus(p, "root") || hasStatus(p, "stun") || sleeper) break;
-            const chance = d < NET_RANGE ? dt * 3 * D.rate : b.energy < EX_ENERGY_CAP ? dt * 0.8 * D.rate : 0;
+            const chance = d < NET_RANGE ? dt * 3 * rate : b.energy < EX_ENERGY_CAP ? dt * 0.8 * rate : 0;
             if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
@@ -1610,7 +1769,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             const blast = a.onHit.knockback;
             if (!blast || block || d > a.range - 1 || b.ammo < UNLOAD_ROUNDS) break;
             const slam = shoveOutcome(state, p, nx, nz, shoveDistance(blast, d)).slam;
-            const chance = slam ? dt * 8 : d < UNLOAD_RANGE && b.energy < EX_ENERGY_CAP && !sleeper ? dt * 2 * D.rate : 0;
+            const chance = slam ? dt * 8 : d < UNLOAD_RANGE && b.energy < EX_ENERGY_CAP && !sleeper ? dt * 2 * rate : 0;
             if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
@@ -1618,7 +1777,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             // A shotgun that does not shove: up close, where most of it lands, while the bar is not kept for the ultimate.
             if (asleep || block || d > SHOTGUN_RANGE || b.energy >= EX_ENERGY_CAP) break;
             // Weighed once a basic attack is ready again (every half second or so): about one shot in six goes as the fan.
-            if (rng.next() < dt * 10 * D.rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+            if (rng.next() < dt * 10 * rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
           // A doom on a shorter fuse: below the cap, from close (where there is little time to find a cleanse), or
@@ -1626,7 +1785,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (a.onHit.status?.some((st) => st.id === "doom")) {
             if (block || d > a.range - 1 || hasStatus(p, "doom") || sleeper) break;
             const hurt = b.hp < b.maxHp * CANDLE_HURT;
-            const chance = hurt ? dt * 3 * D.rate : b.energy < EX_ENERGY_CAP && d < SHORT_FUSE_RANGE ? dt * 0.8 * D.rate : 0;
+            const chance = hurt ? dt * 3 * rate : b.energy < EX_ENERGY_CAP && d < SHORT_FUSE_RANGE ? dt * 0.8 * rate : 0;
             if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
@@ -1635,16 +1794,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (!kb || block || d > a.range - 1) break;
           if (kb.over !== undefined) {
             // A hook that throws the catch over the bot: when what is solid is behind the bot, within the throw.
-            if (wallBehind(state, p, b, kb.over, true) && rng.next() < dt * 6 * D.rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+            if (wallBehind(state, p, b, kb.over, true) && rng.next() < dt * 6 * rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
           const dir = kb.toward ? -1 : 1;
           const limit = kb.toward ? Math.max(0, d - b.radius - p.radius) : Infinity;
-          if (shoveOutcome(state, p, nx * dir, nz * dir, kb.distance, false, limit).slam && rng.next() < dt * 6 * D.rate) {
+          if (shoveOutcome(state, p, nx * dir, nz * dir, kb.distance, false, limit).slam && rng.next() < dt * 6 * rate) {
             return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
           }
           // A melee kit's hook: drag an enemy that keeps out of reach back into it (below the cap).
-          if (kb.toward && !ranged && d > profile.keepRange.max + kb.distance && b.energy < EX_ENERGY_CAP && !sleeper && rng.next() < dt * 2 * D.rate) {
+          if (kb.toward && !ranged && d > profile.keepRange.max + kb.distance && b.energy < EX_ENERGY_CAP && !sleeper && rng.next() < dt * 2 * rate) {
             return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
           }
           break;
@@ -1654,7 +1813,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const kb = a.arrival?.onHit.knockback;
           const gap = b.radius + p.radius + EX_BLINK_GAP;
           if (!kb || blocked(b, "mobility") || d < gap + 1 || d - gap > a.maxRange) break;
-          if (shoveOutcome(state, p, nx, nz, kb.distance).slam && rng.next() < dt * 4 * D.rate) return press(slot, { x: p.x - nx * gap, z: p.z - nz * gap }, true);
+          if (shoveOutcome(state, p, nx, nz, kb.distance).slam && rng.next() < dt * 4 * rate) return press(slot, { x: p.x - nx * gap, z: p.z - nz * gap }, true);
           break;
         }
         case "dash": {
@@ -1665,7 +1824,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (over !== undefined) {
             if (base?.kind !== "cone" || blocked(b, "mobility") || d <= base.range || d > a.maxRange + b.radius + p.radius) break;
             const slam = shoveOutcome(state, b, -nx, -nz, over, true).slam;
-            if (rng.next() < (slam ? dt * 4 : b.energy < EX_ENERGY_CAP ? dt * 1.2 * D.rate : 0)) return press(slot, p, true);
+            if (rng.next() < (slam ? dt * 4 : b.energy < EX_ENERGY_CAP ? dt * 1.2 * rate : 0)) return press(slot, p, true);
             break;
           }
           // The longer charge, from where the base one does not reach.
@@ -1673,7 +1832,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const carried = a.maxRange - d + (a.carry?.beyond ?? 0);
           const slam = shoveOutcome(state, p, nx, nz, carried, true).slam;
           const lands = controlled || hasStatus(p, "slow");
-          const chance = slam && lands ? dt * 6 : b.energy < EX_ENERGY_CAP && (slam || (lands && !sleeper)) ? dt * 1.5 * D.rate : 0;
+          const chance = slam && lands ? dt * 6 : b.energy < EX_ENERGY_CAP && (slam || (lands && !sleeper)) ? dt * 1.5 * rate : 0;
           if (rng.next() < chance) return press(slot, { x: b.x + nx * a.maxRange, z: b.z + nz * a.maxRange }, true);
           break;
         }
@@ -1683,15 +1842,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (a.landing.onHit.knockback && a.landing.allies && !blocked(b, "mobility") && d < a.maxRange && !sleeper) {
             const friend = champions(state).find(t => t.team === b.team && t !== b && onField(t)
               && Math.hypot(t.x - b.x, t.z - b.z) <= a.maxRange && Math.hypot(t.x - p.x, t.z - p.z) < a.landing.radius);
-            if (friend || (b.energy < EX_ENERGY_CAP && rng.next() < dt * 2 * D.rate))
+            if (friend || (b.energy < EX_ENERGY_CAP && rng.next() < dt * 2 * rate))
               return press(slot, friend ? { x: friend.x, z: friend.z } : leadAim(b, ai, D, p, a.duration), true);
             break;
           }
           if (a.takeoff) {
             if (blocked(b, "mobility") || d > a.takeoff.radius + p.radius * rules.areaBodyFactor - 0.2) break;
             const kb = a.takeoff.onHit.knockback;
-            const slam = !!kb && wallBehind(state, b, p, kb.distance);
-            if (rng.next() < (slam ? dt * 8 : dt * 3 * D.rate)) return press(slot, { x: b.x - nx * a.maxRange, z: b.z - nz * a.maxRange }, true);
+            const slam = !!kb && badLanding(state, b, p, kb.distance);
+            if (rng.next() < (slam ? dt * 8 : dt * 3 * rate)) return press(slot, { x: b.x - nx * a.maxRange, z: b.z - nz * a.maxRange }, true);
             break;
           }
           // A leap that takes its allies along (Hitchhiker): a dive for two, when a friend stands close enough to ride
@@ -1700,14 +1859,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (a.hitch) {
             if (blocked(b, "mobility") || b.energy >= EX_ENERGY_CAP) break;
             const friend = champions(state).some((t) => t !== b && t.team === b.team && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) <= a.hitch!.radius + t.radius);
-            if (friend && !b.mouth && !sleeper && d <= a.maxRange && rng.next() < dt * 2 * D.rate) return press(slot, leadAim(b, ai, D, p, a.duration), true);
-            if (b.hp < b.maxHp * HITCH_ESCAPE_HEALTH && d < HITCH_ESCAPE_RANGE && rng.next() < dt * 3 * D.rate) return press(slot, { x: b.x - nx * a.maxRange, z: b.z - nz * a.maxRange }, true);
+            if (friend && !b.mouth && !sleeper && d <= a.maxRange && rng.next() < dt * 2 * rate) return press(slot, leadAim(b, ai, D, p, a.duration), true);
+            if (b.hp < b.maxHp * HITCH_ESCAPE_HEALTH && d < HITCH_ESCAPE_RANGE && rng.next() < dt * 3 * rate) return press(slot, { x: b.x - nx * a.maxRange, z: b.z - nz * a.maxRange }, true);
             break;
           }
           // A leap that is off a wall wherever it starts: from where the plain one does not reach, below the cap.
           const base = kitAbility(b, slot);
           if (base?.kind !== "leap" || !a.offWall?.always || ranged || blocked(b, "mobility") || sleeper) break;
-          if (d > base.maxRange + 0.5 && d < leapReach(a, true) - 0.5 && b.energy < EX_ENERGY_CAP && rng.next() < dt * 1.5 * D.rate) {
+          if (d > base.maxRange + 0.5 && d < leapReach(a, true) - 0.5 && b.energy < EX_ENERGY_CAP && rng.next() < dt * 1.5 * rate) {
             return press(slot, leadAim(b, ai, D, p, a.duration), true);
           }
           break;
@@ -1715,27 +1874,27 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         case "veil": {
           // The ambush that throws, when the enemy stands in front of something to be thrown into.
           const kb = a.ambush?.knockback;
-          if (kb && d >= 3.5 && d <= 10 && shoveOutcome(state, p, nx, nz, kb.distance + EX_VEIL_SLACK).slam && rng.next() < dt * 1.2 * D.rate) return press(slot, p, true);
+          if (kb && d >= 3.5 && d <= 10 && shoveOutcome(state, p, nx, nz, kb.distance + EX_VEIL_SLACK).slam && rng.next() < dt * 1.2 * rate) return press(slot, p, true);
           // An ambush that only puts a status on (a blind): below the cap, from a few steps off, at an enemy without it.
           const st = a.ambush?.status?.[0];
-          if (!kb && st && d >= 3 && d <= 8 && !hasStatus(p, st.id) && b.energy < EX_ENERGY_CAP && rng.next() < dt * 1.2 * D.rate) return press(slot, p, true);
+          if (!kb && st && d >= 3 && d <= 8 && !hasStatus(p, st.id) && b.energy < EX_ENERGY_CAP && rng.next() < dt * 1.2 * rate) return press(slot, p, true);
           break;
         }
         case "fakeOut": {
           // The bluff that blinds: against an enemy winding up a blow it turns, from inside the cloud it would leave.
           const blow = p.cast ? abilityOf(p, p.cast.slot) : undefined;
           const turned = !!blow && blow.kind !== "groundAoe" && blow.kind !== "leap";
-          if (a.cloud && turned && d < a.cloud.radius + p.radius && rng.next() < dt * 8 * D.rate) return press(slot, p, true);
+          if (a.cloud && turned && d < a.cloud.radius + p.radius && rng.next() < dt * 8 * rate) return press(slot, p, true);
           // ...or one that simply stands on top of the bot: its next blow is not far off, and a ranged kit this
           // close has nothing better to buy with the quarter.
-          if (a.cloud && !blow && d < a.cloud.radius + p.radius && rng.next() < dt * 3 * D.rate) return press(slot, p, true);
+          if (a.cloud && !blow && d < a.cloud.radius + p.radius && rng.next() < dt * 3 * rate) return press(slot, p, true);
           break;
         }
         case "firewall": {
           // A field that also gives its own side something: below the cap, across
           // where the enemy stands, as the base field is laid.
           if (!a.allies || b.energy >= EX_ENERGY_CAP || d < 2.5 || d > a.maxRange + a.halfLength) break;
-          if (rng.next() < dt * 1.5 * D.rate) return press(slot, { x: b.x + nx * Math.min(d * 0.55, a.maxRange), z: b.z + nz * Math.min(d * 0.55, a.maxRange) }, true);
+          if (rng.next() < dt * 1.5 * rate) return press(slot, { x: b.x + nx * Math.min(d * 0.55, a.maxRange), z: b.z + nz * Math.min(d * 0.55, a.maxRange) }, true);
           break;
         }
         case "buff": {
@@ -1744,7 +1903,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (!a.status.some((st) => STATUSES[st.id].modifies?.cooldownRate === "more") || b.energy >= EX_ENERGY_CAP) break;
           const side = champions(state).filter((t) => t.team === b.team && !t.dead && (t === b || Math.hypot(t.x - b.x, t.z - b.z) < a.radius));
           const waiting = side.reduce((n, t) => n + COOLDOWN_SLOTS.filter((s) => t.cooldowns[s] > TEMPO_WORTH).length, 0);
-          if (waiting >= TEMPO_BUTTONS && rng.next() < dt * 1.5 * D.rate) return press(slot, p, true);
+          if (waiting >= TEMPO_BUTTONS && rng.next() < dt * 1.5 * rate) return press(slot, p, true);
           break;
         }
         case "nova": {
@@ -1753,7 +1912,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const base = kitAbility(b, slot);
           if (base?.kind !== "nova" || a.onHit.knockback || !a.onHit.status?.length || b.energy >= EX_ENERGY_CAP || sleeper) break;
           const reach = p.radius * rules.areaBodyFactor;
-          if (d > base.radius + reach && d < a.radius + reach - EX_NOVA_SLACK && rng.next() < dt * 3 * D.rate) return press(slot, p, true);
+          if (d > base.radius + reach && d < a.radius + reach - EX_NOVA_SLACK && rng.next() < dt * 3 * rate) return press(slot, p, true);
           break;
         }
         default:
@@ -1785,10 +1944,19 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const via = throughGate(state, b, p, myGate, a.range - 1);
       if (!via) continue;
       const kb = a.onHit.knockback;
-      const worth = slot === "primary" ? !clear || d > a.range : !!kb && shoveOutcome(state, p, via.dx, via.dz, kb.distance).slam && rng.next() < dt * 6 * D.rate;
+      const worth = slot === "primary" ? !clear || d > a.range : !!kb && shoveOutcome(state, p, via.dx, via.dz, kb.distance).slam && rng.next() < dt * 6 * rate;
       if (!worth) continue;
       // Led as any shot is, the image moving as the enemy does.
       return press(slot, leadAim(b, ai, D, { id: p.id, x: via.aim.x, z: via.aim.z, vx: p.vx, vz: p.vz, radius: p.radius }, timeToHit(a, via.length, castScale, speedScale)));
+    }
+  }
+
+  // A diver is on it: whatever holds or moves them goes off now, not when it comes up.
+  if (pressed && !asleep && clear && targetIsEnemy) {
+    const slot = "e" as const;
+    const a = kitAbility(b, slot);
+    if (a && isReady(b, slot) && !abilityBlocked(b, slot, a) && !blocked(p, "move") && (a.kind === "projectile" || (a.kind === "groundAoe" && !a.allies && d < a.maxRange)) && rng.next() < dt * 5 * D.wit) {
+      return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)));
     }
   }
 
@@ -1806,7 +1974,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       // A sleeper is left asleep: only a shove that throws it into something solid is worth waking it for. A heal
       // channel does not touch it.
       const kb = "onHit" in a ? a.onHit.knockback : undefined;
-      const slams = !!kb && (a.kind === "cone" || a.kind === "projectile") && wallBehind(state, b, p, kb.distance);
+      const slams = !!kb && (a.kind === "cone" || a.kind === "projectile") && badLanding(state, b, p, kb.distance);
       // Nor does a heal circle that deals nothing (Moonpollen: its blind is a touch, no damage).
       const gentle = a.kind === "groundAoe" && !!a.allies && a.onHit.damage <= 0;
       if (!slams && !gentle && !(a.kind === "channel" && a.allyTick)) continue;
@@ -1830,7 +1998,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const frogs = !!a.onHit.status?.some((st) => st.id === "frog");
         if (frogs && hasStatus(p, "frog")) break;
         const denies = frogs && (isReady(p, "mobility") || isReady(p, "q"));
-        const chance = slot === "ultimate" ? dt * 0.7 : dt * (denies ? 1.5 : 0.5) * D.rate;
+        const chance = slot === "ultimate" ? dt * 0.7 * urge : dt * (denies ? 1.5 : 0.5) * rate;
         if (controlled || (slot !== "ultimate" && hasStatus(p, "slow")) || rng.next() < chance) return press(slot, lead(d));
         break;
       }
@@ -1846,7 +2014,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const escape = d < JINX_RANGE && p.cooldowns.mobility <= 0 && !hasStatus(p, "jinx");
           // Now and then at anyone in its reach too: whatever they press while it lasts fizzles.
           const poke = !a.onHit.snuffsDoom && !hasStatus(p, "jinx");
-          if (rng.next() < (lined ? dt * 10 : escape ? dt * 1.5 * D.rate : poke ? dt * JINX_POKE * D.rate : 0)) return press(slot, lead(d));
+          if (rng.next() < (lined ? dt * 10 : escape ? dt * 1.5 * rate : poke ? dt * JINX_POKE * rate : 0)) return press(slot, lead(d));
         } else if (a.fan && a.fan.count * a.fan.spreadDeg >= 360) {
           // A ring of shots all round: only from where no gap between two of them is wide enough to stand in, and
           // at an enemy who will still be there when the wind-up is over.
@@ -1854,7 +2022,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (!targetIsEnemy || td > sure) break;
           const shove = a.onHit.knockback ? a.onHit.knockback.distance : 0;
           const held = controlled || hasStatus(p, "slow") || td < 2.5;
-          const chance = !held ? dt * 0.3 : shove && wallBehind(state, b, p, shove) ? dt * 8 : dt * 2.5;
+          // (Rounds are short: a full bar carried out of one is a bar wasted, so with the enemy in the ring it does not wait long.)
+          const chance = !held ? dt * 0.8 * urge : shove && badLanding(state, b, p, shove) ? dt * 8 : dt * 5 * urge;
           if (rng.next() < chance) return press(slot, lead(td));
         } else if (a.jump) {
           // A chord that jumps to the other side (Aria): at the enemy when a friend who has health to take back (the bot
@@ -1864,12 +2033,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const owed = (t: ChampionUnit) => t.healCap - t.hp >= (a.allyHeal ?? 0) * LANDED_HEAL_SHARE;
           const friends = champions(state).filter((t) => t.team === b.team && onField(t) && owed(t));
           const foes = champions(state).filter((t) => t.team !== b.team && onField(t));
-          if (targetIsEnemy && clear && td < a.range - 0.5 && friends.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < jump) && rng.next() < dt * 4 * D.rate) return press(slot, lead(td));
+          if (targetIsEnemy && clear && td < a.range - 0.5 && friends.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < jump) && rng.next() < dt * 4 * rate) return press(slot, lead(td));
           const friend = friends
             .filter((t) => t !== b && Math.hypot(t.x - b.x, t.z - b.z) < a.range - 0.5 && foes.some((e) => Math.hypot(e.x - t.x, e.z - t.z) < jump) && clearLine(state, b, t))
             .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
-          if (friend && rng.next() < dt * 4 * D.rate) return press(slot, leadPoint(D, friend, timeToHit(a, Math.hypot(friend.x - b.x, friend.z - b.z), castScale, speedScale)));
-          if (targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * 0.6 * D.rate) return press(slot, lead(td));
+          if (friend && rng.next() < dt * 4 * rate) return press(slot, leadPoint(D, friend, timeToHit(a, Math.hypot(friend.x - b.x, friend.z - b.z), castScale, speedScale)));
+          if (targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * 0.6 * rate) return press(slot, lead(td));
         } else if (a.onHit.pull) {
           // A hook that would run into the bot's own companion on the way drags the bot there instead: not thrown then,
           // unless the bot stands at it already. Then the hook flies on over it and the catch is dragged into it: thrown
@@ -1878,40 +2047,40 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const inLine = !!own && !own.dead && segmentDistance(own, b, p) < a.radius + own.radius + rules.projectile.companionTouchPad;
           const over = inLine && casterIsThere(b, own!, a.throughCompanion!);
           if (inLine && !over) break;
-          if (over && liesAsCover(own!) && targetIsEnemy && clear && d < a.range - 0.5 && rng.next() < dt * 6 * D.rate) return press(slot, lead(d));
+          if (over && liesAsCover(own!) && targetIsEnemy && clear && d < a.range - 0.5 && rng.next() < dt * 6 * rate) return press(slot, lead(d));
           // The shot that grounds goes first against an enemy whose way out is ready, while it is in that shot's reach.
           const tangle = groundShot(b);
           if (tangle && escapeReady(p) && !hasStatus(p, "ground") && d < tangle.range - 0.5) break;
           // A pull is a gap closer. One that slams into the bot's companion is the kit's catch: thrown from nearer, and more readily.
           const catcher = !!a.onHit.pull.slamsIntoCompanion;
-          if (targetIsEnemy && clear && d > (catcher ? 3 : 3.5) && d < a.range - 0.5 && rng.next() < dt * (catcher ? 2 : 1.1) * D.rate) return press(slot, lead(d));
+          if (targetIsEnemy && clear && d > (catcher ? 3 : 3.5) && d < a.range - 0.5 && rng.next() < dt * (catcher ? 2 : 1.1) * rate) return press(slot, lead(d));
         } else if (a.onHit.pin && targetIsEnemy && clear && td < a.range - 1) {
           // A nail (Long Quill): eagerly at an enemy with something hard within its reach behind them, now and then for
           // its damage alone.
-          const eager = wallBehind(state, b, p, a.onHit.pin.reach, true);
-          if (rng.next() < dt * (eager ? 6 : 1.2) * D.rate) return press(slot, lead(td));
+          const eager = badLanding(state, b, p, a.onHit.pin.reach, true);
+          if (rng.next() < dt * (eager ? 6 : 1.2) * rate) return press(slot, lead(td));
         } else if (a.charge && targetIsEnemy && clear && td < a.range - 1) {
           // A shot drawn by holding its key (Windlass): drawn in full at an enemy with a wall behind them (its full draw
           // shoves), now and then for its damage alone (held as long as the distance asks: holdCharges).
           const full = a.charge.full.knockback;
-          const eager = !!full && wallBehind(state, b, p, full.distance);
-          if (rng.next() < dt * (eager ? 4 : 1) * D.rate) return press(slot, lead(td));
+          const eager = !!full && badLanding(state, b, p, full.distance);
+          if (rng.next() < dt * (eager ? 4 : 1) * rate) return press(slot, lead(td));
         } else if (a.onHit.knockback && targetIsEnemy && clear && td < a.range - 1) {
           // A shove shot: eagerly at an enemy on top of the bot, or with a wall behind them.
           const shove = a.onHit.knockback.distance;
           // (With a gate pair open, the thrown body may pass it: the forecast that follows the pair is asked too.)
-          const eager = td < 4 || wallBehind(state, b, p, shove) || (state.gates.length > 0 && shoveOutcome(state, p, nx, nz, shove).slam);
-          if (rng.next() < dt * (eager ? 6 : 1.2) * D.rate) return press(slot, lead(td));
+          const eager = td < 4 || badLanding(state, b, p, shove) || (state.gates.length > 0 && shoveOutcome(state, p, nx, nz, shove).slam);
+          if (rng.next() < dt * (eager ? 6 : 1.2) * rate) return press(slot, lead(td));
         } else if (a.onHit.status?.some((st) => st.id === "ground")) {
           // A shot that grounds: eagerly at an enemy whose blink, leap or dash is ready (it takes it off the table before
           // the hook), now and then at one whose is not, never at one already grounded.
           if (!targetIsEnemy || !clear || td > a.range - 0.5 || hasStatus(p, "ground")) break;
-          if (rng.next() < dt * (escapeReady(p) ? 4 : 0.6) * D.rate) return press(slot, lead(td));
+          if (rng.next() < dt * (escapeReady(p) ? 4 : 0.6) * rate) return press(slot, lead(td));
         } else if ((clear || (!!a.pierce && !!block && (block.kind === "crate" || block.kind === "wood"))) && td < a.range - 1) {
           // (A shot that pierces goes through a crate or a wood barrier in its way.)
           // A shot that is slow to line up, or a volley that ends in a shove, is for an enemy who cannot step aside.
           const heavy = (a.castTime ?? 0) >= SLOW_SHOT || !!a.burst?.last?.knockback;
-          const chance = heavy && targetIsEnemy && controlled ? dt * 10 : dt * 1.2 * D.rate;
+          const chance = heavy && targetIsEnemy && controlled ? dt * 10 : dt * 1.2 * rate;
           if (rng.next() < chance) return press(slot, lead(td));
         }
         break;
@@ -1923,8 +2092,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const kb = a.onHit.knockback;
         // A throw over the bot lands behind it: what is solid there is what matters.
         const shove = kb ? (kb.over !== undefined ? kb.over : kb.distance) : 0;
-        const slamChance = kb && (kb.over !== undefined ? wallBehind(state, p, b, shove, true) : wallBehind(state, b, p, shove)) && rng.next() < dt * 6;
-        if (p.cast || slamChance || rng.next() < dt * 1.2 * D.rate) return press(slot, { x: p.x, z: p.z });
+        const slamChance = kb && (kb.over !== undefined ? wallBehind(state, p, b, shove, true) : badLanding(state, b, p, shove)) && rng.next() < dt * 6;
+        if (p.cast || slamChance || rng.next() < dt * 1.2 * rate) return press(slot, { x: p.x, z: p.z });
         break;
       }
       case "firewall": {
@@ -1935,7 +2104,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const across = shot?.kind === "projectile" ? shot.range - 1 : 0;
         if (!targetIsEnemy || d > Math.max(a.maxRange + a.halfLength, across) || d < 2.5) break;
         const coming = p.kind === "champion" && getChampion(p.champion).bot.style !== "ranged" && d < 8;
-        if (rng.next() < dt * (coming ? 3 : 0.8) * D.rate) return press(slot, { x: b.x + nx * Math.min(d * 0.55, a.maxRange), z: b.z + nz * Math.min(d * 0.55, a.maxRange) });
+        if (rng.next() < dt * (coming ? 3 : 0.8) * rate) return press(slot, { x: b.x + nx * Math.min(d * 0.55, a.maxRange), z: b.z + nz * Math.min(d * 0.55, a.maxRange) });
         break;
       }
       case "faultLine": {
@@ -1943,13 +2112,13 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (!targetIsEnemy || d > a.range - 0.5) break;
         const side = a.onHit.knockback ? a.onHit.knockback.distance : 0;
         const slams = side > 0 && (wallBehind(state, { x: p.x + nz, z: p.z - nx }, p, side) || wallBehind(state, { x: p.x - nz, z: p.z + nx }, p, side));
-        if (controlled || rng.next() < dt * (slams ? 5 : 0.9) * D.rate) return press(slot, lead(d));
+        if (controlled || rng.next() < dt * (slams ? 5 : 0.9) * rate) return press(slot, lead(d));
         break;
       }
       case "smash": {
         // The circle reaches distance + radius; a little inside it, since the target moves during the wind-up.
         if (td > a.distance + a.radius - (slot === "primary" ? 0.3 : 0.6)) break;
-        if (slot === "primary" || (targetIsEnemy && rng.next() < dt * 1.2 * D.rate)) return press(slot, { x: tgt.x, z: tgt.z });
+        if (slot === "primary" || (targetIsEnemy && rng.next() < dt * 1.2 * rate)) return press(slot, { x: tgt.x, z: tgt.z });
         break;
       }
       case "leap": {
@@ -1960,7 +2129,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const kb = a.landing.onHit.knockback;
         if (kb && d > 1.5 && d < a.maxRange) {
           const shove = kb.distance;
-          if (wallBehind(state, b, p, shove) && rng.next() < dt * 6 * D.rate) {
+          if (badLanding(state, b, p, shove) && rng.next() < dt * 6 * rate) {
             const onto = jump(slot, { x: p.x - nx, z: p.z - nz });
             if (onto) return onto;
           }
@@ -1969,11 +2138,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         // reaches further, and comes down beside it.
         const pet = a.toCompanion ? companionOf(state, b) : undefined;
         const besidePet = !!pet && onField(pet) && Math.hypot(pet.x - p.x, pet.z - p.z) < 3 && Math.hypot(pet.x - b.x, pet.z - b.z) < a.toCompanion!.reach - 0.5;
-        if (besidePet && d > 4.5 && rng.next() < dt * 3 * D.rate) {
+        if (besidePet && d > 4.5 && rng.next() < dt * 3 * rate) {
           const onto = jump(slot, { x: pet!.x, z: pet!.z });
           if (onto) return onto;
         }
-        if (d > 4.5 && d < a.maxRange + 0.5 && rng.next() < dt * 1.5 * D.rate) {
+        if (d > 4 && d < a.maxRange + 0.5 && rng.next() < dt * 1.5 * dive * D.rate) {
           const onto = jump(slot, lead(d));
           if (onto) return onto;
         }
@@ -1981,7 +2150,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
       case "scurry": {
         if (ranged || !targetIsEnemy || blocked(b, "mobility")) break;
-        if (d > 4 && d < a.maxRange + 1.5 && rng.next() < dt * 1.4 * D.rate) {
+        if (d > 4 && d < a.maxRange + 1.5 && rng.next() < dt * 1.4 * dive * D.rate) {
           const onto = jump(slot, { x: p.x - nz * 1.5 * ai.strafe, z: p.z + nx * 1.5 * ai.strafe });
           if (onto) return onto;
         }
@@ -1993,22 +2162,22 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (!targetIsEnemy || blocked(b, "mobility") || !clear || d < 1.8 || d > a.maxRange + 1) break;
         const shove = a.onHit.knockback ? a.onHit.knockback.distance : 0;
         const lands = controlled || hasStatus(p, "slow");
-        const chance = lands && wallBehind(state, b, p, shove) ? dt * 6 : lands ? dt * 1.5 * D.rate : d > 4.5 ? dt * 1.2 * D.rate : 0;
+        const chance = lands && badLanding(state, b, p, shove) ? dt * 6 : lands ? dt * 1.5 * dive * D.rate : d > 4.5 ? dt * 1.2 * dive * D.rate : 0;
         if (rng.next() < chance) return press(slot, { x: p.x, z: p.z });
         break;
       }
       case "veil": {
         // Vanish on the way in, so that the first strike lands from the steam.
-        if (!targetIsEnemy || d < 3.5 || d > 10 || rng.next() > dt * 1.2 * D.rate) break;
+        if (!targetIsEnemy || d < 3.5 || d > 10 || rng.next() > dt * 1.2 * rate) break;
         return press(slot, p);
       }
       case "channel": {
         if (a.allyTick) {
           // A channel that heals: when someone of its side inside it has health a heal would still bring back.
           const worth = champions(state).some((t) => t.team === b.team && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < a.radius && t.healCap - t.hp >= VIGIL_WORTH);
-          if (worth && rng.next() < dt * 3 * D.rate) return press(slot, p);
+          if (worth && rng.next() < dt * 3 * rate) return press(slot, p);
           // One that ends in a sleep (ChannelAbility.finale): with the enemy well inside, so it cannot walk out in time.
-          if (a.finale && targetIsEnemy && d < a.radius - VIGIL_DEEP && rng.next() < dt * 1.5 * D.rate) return press(slot, p);
+          if (a.finale && targetIsEnemy && d < a.radius - VIGIL_DEEP && rng.next() < dt * 1.5 * rate) return press(slot, p);
           break;
         }
         if (targetIsEnemy && d < a.radius + 0.3) return press(slot, p);
@@ -2016,7 +2185,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
       case "wall": {
         // Behind the enemy, so that the next shove has something to drive them into.
-        if (!targetIsEnemy || d > a.maxRange - 2.5 || rng.next() > dt * 0.6 * D.rate) break;
+        if (!targetIsEnemy || d > a.maxRange - 2.5 || rng.next() > dt * 0.6 * rate) break;
         return press(slot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
       }
       case "dash": {
@@ -2028,7 +2197,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         // from close, or at someone who cannot step aside.
         const lands = d < 4.2 || controlled || hasStatus(p, "slow");
         if (!lands) break;
-        const chance = wallBehind(state, b, p, carried, true) ? dt * 6 : dt * 0.9 * D.rate;
+        const chance = badLanding(state, b, p, carried, true) ? dt * 6 : dt * 0.9 * rate;
         if (rng.next() < chance) return press(slot, { x: b.x + nx * run, z: b.z + nz * run });
         break;
       }
@@ -2038,7 +2207,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         // "Get off me": worth it when the shove at the end has somewhere to send them.
         if (!targetIsEnemy || d > a.radius - 0.4) break;
         const shove = a.onHit.knockback ? a.onHit.knockback.distance : 0;
-        const chance = wallBehind(state, b, p, shove) ? dt * 5 : dt * 0.7 * D.rate;
+        const chance = badLanding(state, b, p, shove) ? dt * 5 : dt * 0.7 * rate;
         if (rng.next() < chance) return press(slot, p);
         break;
       }
@@ -2047,7 +2216,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (!targetIsEnemy || d > a.maxRange + 2 || p.leap) break;
         const coming = d < 5;
         const at = d <= a.maxRange ? { x: p.x, z: p.z } : { x: b.x + nx * a.maxRange, z: b.z + nz * a.maxRange };
-        if (rng.next() < dt * (coming ? 2.5 : 0.5) * D.rate) return press(slot, at);
+        if (rng.next() < dt * (coming ? 2.5 : 0.5) * rate) return press(slot, at);
         break;
       }
       case "ring": {
@@ -2077,7 +2246,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         // A frenzy shuts every other button: started on top of an enemy whose way out is spent (or who is held), never
         // on the way in.
         if (a.status.some((st) => STATUSES[st.id].blocks.abilities)) {
-          if (targetIsEnemy && d < FRENZY_REACH && (controlled || !escapeReady(p)) && rng.next() < dt * 4 * D.rate) return press(slot, p);
+          if (targetIsEnemy && d < FRENZY_REACH && (controlled || !escapeReady(p)) && rng.next() < dt * 4 * rate) return press(slot, p);
           break;
         }
         // A purge as soon as something holds the bot; any other buff on the way into a fight.
@@ -2090,7 +2259,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const pressed = (t: ChampionUnit) => t.hp < t.maxHp * SHIELD_HURT && champions(state).some((e) => e.team !== b.team && onField(e) && Math.hypot(e.x - t.x, e.z - t.z) < SHIELD_THREAT);
           const held = a.cleanse ? friends.find(afflicted) : undefined;
           const on = held ?? friends.find(pressed);
-          if (on && (held || rng.next() < dt * 3 * D.rate)) return press(slot, { x: on.x, z: on.z });
+          if (on && (held || rng.next() < dt * 3 * rate)) return press(slot, { x: on.x, z: on.z });
           break;
         }
         // (One that reaches its allies purges them too: an ally in its reach that is held counts.)
@@ -2102,18 +2271,26 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // An empty drum buys nothing (and the press would not start): the bot goes on to what it can do.
           if (b.ammo <= 0) break;
           const crowded = ranged && sees && d < 3.5 && b.ammo >= UNLOAD_ROUNDS + 1;
-          if (held || (crowded && rng.next() < dt * 3 * D.rate)) return press(slot, p);
+          if (held || (crowded && rng.next() < dt * 3 * rate)) return press(slot, p);
+          break;
+        }
+        // A burst of speed is for getting off a diver, or onto one's prey: not for strolling into range.
+        if (slot !== "ultimate" && !a.cleanse && !a.frees && a.status.some((st) => st.id === "haste")) {
+          const chase = !ranged && sees && d > 3.5 && d < 9;
+          if ((pressed && d < 4.5) || chase || (targetIsEnemy && d < 9 && rng.next() < dt * 0.3 * rate)) {
+            if (rng.next() < dt * 5 * D.rate) return press(slot, p);
+          }
           break;
         }
         // A purge that costs no drum is kept for what holds its side: it is not spent on the way in.
-        if (held || (!a.cleanse && !a.frees && targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
+        if (held || (!a.cleanse && !a.frees && targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * rate)) return press(slot, p);
         // A sprint that throws off what holds a walk (BuffAbility.frees): the moment the bot is rooted or slowed, or to
         // run down a quarry its buff runs longer for (BuffAbility.longerNear) as it gets away.
         if (a.frees) {
           const stuck = hasStatus(b, "root") || hasStatus(b, "slow") || hasStatus(b, "ground");
           const near = a.longerNear;
           const quarry = !!near && targetIsEnemy && hasStatus(p, near.on) && d < near.range && d > 6;
-          if (stuck || (quarry && rng.next() < dt * 1.5 * D.rate)) return press(slot, p);
+          if (stuck || (quarry && rng.next() < dt * 1.5 * rate)) return press(slot, p);
         }
         break;
       }
@@ -2125,9 +2302,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const ally = champions(state).find((t) => t.team === b.team && t !== b && !t.dead && waits(t) && inReach(t));
         const own = !ally && pet && !pet.dead && petDef?.command.kind === "fork" && waits(b, slot) && inReach(pet) ? pet : null;
         const to = ally ?? own;
-        if (to && rng.next() < dt * 4 * D.rate) return press(slot, { x: to.x, z: to.z });
+        if (to && rng.next() < dt * 4 * rate) return press(slot, { x: to.x, z: to.z });
         // With nobody to give to, one that hits enemies too is a shot at the enemy (EncoreAbility.onEnemy).
-        if (!to && a.onEnemy && targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * 1.2 * D.rate) return press(slot, lead(td));
+        if (!to && a.onEnemy && targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * 1.2 * rate) return press(slot, lead(td));
         break;
       }
       case "slowDome": {
@@ -2136,7 +2313,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (!targetIsEnemy || d > a.maxRange + a.radius) break;
         const shooter = getChampion(p.champion).bot.style === "ranged";
         const reachTo = Math.min(a.maxRange, shooter ? d / 2 : d);
-        if (rng.next() < dt * (shooter ? 1.5 : 0.6) * D.rate) return press(slot, { x: b.x + nx * reachTo, z: b.z + nz * reachTo });
+        if (rng.next() < dt * (shooter ? 1.5 : 0.6) * rate) return press(slot, { x: b.x + nx * reachTo, z: b.z + nz * reachTo });
         break;
       }
       case "rewind": {
@@ -2169,7 +2346,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (!targetIsEnemy || !sees || effigyVictim(state, b, a, { x: p.x, z: p.z })?.id !== p.id) break;
         const basic = kitAbility(b, "primary");
         const out = !clear || (basic?.kind === "projectile" && d > basic.range);
-        if (rng.next() < dt * (out ? 3 : 0.3) * D.rate) return press(slot, { x: p.x, z: p.z });
+        if (rng.next() < dt * (out ? 3 : 0.3) * rate) return press(slot, { x: p.x, z: p.z });
         break;
       }
       default:

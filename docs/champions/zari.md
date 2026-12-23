@@ -12,7 +12,7 @@ Zari is a porcelain seamstress with 175 health. She wears raspberry satin and go
 | RMB | Unravel | 0.25 s wind-up. Aim within 10 m. Needles rise and fly in planting order, starting after 0.27 s at 0.1 s intervals. Each travels up to 9 m from its own position in 0.25 s and deals 7 damage once to each target it passes. The second hit on a target applies WEAK 35% for 2.5 s. | 5.5 s |
 | Shift + RMB | Cross Stitch | Spend 25 energy for two extra needles 4 m to either side of the cursor. Usable on an empty field. The temporary pair never returns. | Shared with Unravel |
 | Space | Slip Stitch | Blink up to 7 m, immaterial during the last 0.15 s of the 0.2 s wind-up. Plant a needle at both ends. Aim within 1.1 m of a planted needle in range to refresh it and stretch a thread between the two pins for 1.5 s. Losing either pin or stretching the thread beyond 8 m breaks it. The first foe touching it takes 6 damage and SLOW 50% for 1 s. | 8 s |
-| Q | Silk Mantle | Instantly plant a needle at your feet, gain 16 shield for 2 s and move 35% faster for 1.5 s. | 10 s |
+| Q | Silk Mantle | Instantly plant a needle at your feet, gain 20 shield for 2 s and move 35% faster for 1.5 s. | 10 s |
 | E | Sealed Lips | Aim within 9 m. After a 0.2 s cast and 0.45 s warning, plant one needle in the centre. Within 2 m, deal 8 damage, silence for 1 s and shove enemies 2.5 m away from the needle. A direct centre hit pushes away from Zari. | 9 s |
 | R | Shuttle | Spend 25 energy. Throw a gold needle up to 9 m. Hard cover with 35 health for 6 s. Each basic attack through it splits into two needles. | 12 s |
 | X | Needlefall | Spend 100 energy. Aim within 10 m and stand still for 0.45 s. After a 0.55 s warning, pull enemies within 3.5 m to the centre, deal 26 damage and root for 0.8 s. Leave four needles on the rim. | Energy |
@@ -66,5 +66,5 @@ Walk and run from Jana's build (`retarget_clips.py --plant`); every other clip k
 - **seal** (Sealed Lips): the left forefinger draws the thread from her lips and points it at the place, then goes back
   to her lips;
 - **shuttle** (Shuttle): the gold needle hurled overhand, no wind-up;
-- **stitch** (Needlefall) uses the overhead pull from the embroidery clip. One click marks the simultaneous landing of all four needles.
+- **stitch** (Needlefall) uses the overhead pull from the embroidery clip. In the effect fourteen needles come down one after another on a turning seal of thread, and on landing the threads are drawn in to the middle with whoever is caught (`vfx/nagi/index.ts`). Four of them are the pins that stay.
 - **hit**: thrown back, both arms jerked out, the finger off her lips, and gathered again.

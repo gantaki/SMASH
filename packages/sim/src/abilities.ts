@@ -163,15 +163,26 @@ export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"bl
     const target = stepTarget(state, u, a);
     if (target) return target;
   }
-  const hung = a.swapCompanion ? hangingSpirit(state, u) : undefined;
+  const spirit = a.swapCompanion ? spiritOf(state, u) : undefined;
   if (
     a.swapCompanion &&
-    hung &&
-    Math.hypot(hung.x - u.x, hung.z - u.z) <= a.swapCompanion.range &&
-    Math.hypot(u.aim.x - hung.x, u.aim.z - hung.z) <= a.swapCompanion.snap
+    spirit &&
+    Math.hypot(spirit.x - u.x, spirit.z - u.z) <= a.swapCompanion.range &&
+    Math.hypot(u.aim.x - spirit.x, u.aim.z - spirit.z) <= a.swapCompanion.snap
   ) {
-    const p = placeCircle(state, { x: hung.x, z: hung.z }, u.radius);
-    if (p) return { x: p.x, z: p.z, folded: false, swapped: true };
+    const host = spiritHost(state, spirit);
+    if (spirit.mode === "hang") {
+      const p = placeCircle(state, { x: spirit.x, z: spirit.z }, u.radius);
+      if (p) return { x: p.x, z: p.z, folded: false, swapped: true };
+    } else if (host && host !== u && onField(host)) {
+      // Beside whoever it sits on, on the side she comes from.
+      const d = Math.hypot(u.x - host.x, u.z - host.z);
+      const off = host.radius + u.radius + BESIDE_GAP;
+      const nx = d > 0.05 ? (u.x - host.x) / d : Math.sin(host.face);
+      const nz = d > 0.05 ? (u.z - host.z) / d : Math.cos(host.face);
+      const p = placeCircle(state, { x: host.x + nx * off, z: host.z + nz * off }, u.radius);
+      if (p) return { x: p.x, z: p.z, folded: false };
+    }
   }
   const pet = a.toCompanion ? companionOf(state, u) : undefined;
   if (a.toCompanion && pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) <= a.toCompanion.range) {
@@ -532,7 +543,8 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
     if (u.cooldowns[slot] <= 0) u.cooldowns[slot] = a.cooldown * ctx.state.tuning.cooldown;
   } else if (a.cooldown > 0) {
     const setup = ctx.state.config.players[u.slot]!;
-    const botDelay = u.controller === "bot" && slot === "primary" ? botDifficulty[setup.difficulty ?? "normal"].primaryDelay : 0;
+    // A share of the whole cycle, not flat seconds: a flat delay halved a fast basic attack and barely touched a slow one.
+    const botDelay = u.controller === "bot" && slot === "primary" ? botDifficulty[setup.difficulty ?? "normal"].primarySlack * ((a.castTime ?? 0) + a.cooldown) : 0;
     u.cooldowns[slot] = a.cooldown * ctx.state.tuning.cooldown + botDelay;
   }
   // The order the cooldown buttons were used in, the latest first: what an Encore gives back (EncoreAbility).

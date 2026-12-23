@@ -537,6 +537,10 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   nothing lies where he lands. The Bog, his jelly over pale mud with an irregular edge, a foe stuck in it by strings to
   the floor. Big Gulp, a huge tongue lashing out writhing, a coil round everyone in the cone, reeled in; a thick shell
   round him while he holds them. Every shield he gives is a round marbled shell of his jelly (the `shell` hook).
+- **Efua** (`efua/`, the masks she keeps, see-through bodies in turquoise fire, «Духи» in
+  `tools/vfx-preview/kits/efua.js`): every button, and the Spirit's own body. One ring closing on what charges is the
+  wind-up of all of them but the Cowrie. Every part is one instanced draw a frame (`Batch` in `parts.ts`; smoke is one
+  ribbon mesh written afresh), so a Terror's two dozen masks cost what one does. `champions/efua.md` "Effects".
 - **Atrax**: no effects of his own yet; the view's plain rings, discs and particles.
 - **The arenas' portal pairs** (`Portal.ts`, built by `Lab.ts` with its layout's set): Омут, standing, the take
   approved in `tools/vfx-preview/kits/portal.js`. An oval over the sim's ring facing the camera (turned with the view

@@ -78,3 +78,17 @@ it("ships all mouth, landing, hunt and magnetic accents including primary varian
     for (const file of SOUNDS[id]!.files) expect(existsSync(ASSETS + file), file).toBe(true);
   }
 });
+
+it("gives no two champions' ultimates the same release", () => {
+  const seen = new Map<string, string>();
+  for (const { name, abilities } of playableChampions) {
+    const cue = abilities.ultimate?.sfx?.fire;
+    if (!cue) continue;
+    expect(seen.get(cue), `${name} / ${cue}`).toBeUndefined();
+    seen.set(cue, name);
+  }
+});
+
+it("ships the feedback of heavy blows, the viewer's kill and its heart", () => {
+  for (const id of ["blow_low", "killing_blow", "heartbeat"]) for (const file of SOUNDS[id]!.files) expect(existsSync(ASSETS + file), file).toBe(true);
+});

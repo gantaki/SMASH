@@ -6,8 +6,8 @@ the smoke run are run only when the user asks for one (CLAUDE.md rule 6).
 ## How to read a bot batch
 
 A batch (`pnpm sim:batch`) is a smoke test for strong skews, not a measurement of balance. People play nothing like
-the bots: a bot aims almost perfectly, kites without a mistake, never baits, does not play walls the way a person
-does and repeats one plan. So a small edge becomes a lopsided win rate, and a hard counter between bots may not exist
+the bots: a bot aims almost perfectly, never loses its head, feints without knowing whom it feints at, does not play
+walls the way a person does and has a handful of plans. So a small edge becomes a lopsided win rate, and a hard counter between bots may not exist
 between people.
 
 - **Only strong skews mean anything**: a pairing at about 80% or more (20% or less) that shows on every arena run; a
@@ -41,6 +41,11 @@ says nothing about them: `encore`, `domeSpawn`, `rewind`, `webSpin`, `stick`. No
 his Anchor (the bots do not aim it) and Grakk's Leap to the Hound's quarry (no event of its own).
 
 ## The last bot batch
+
+**It predates the bots as they are now** (`packages/sim/src/botMind.ts`: stances, kiting, timed dives, focus, tricks), the
+changes to Jana, Efua, Zari and Solara and the Press's shards: read it as history until a new one is run. The melee kits
+stood at its bottom while the paper model (`hero-power.html`) had them at the top, which said more about how a bot
+played melee than about the kits: none of them was buffed for it.
 
 **15 December 2026.** Normal bots, all 171 distinct pairings on Stone Arena and Forge. One seed on
 each arena, both starting sides. See [Duel results](DUEL_RESULTS.md) for the full before and after
@@ -140,7 +145,7 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
 - **Crates are ammunition that runs out** (40 HP, no respawn, four to six an arena): more crates, or a crate drop
   during the round?
 - **The Forge.** Rifts rest 4 s, warn for 1.5 s, erupt for 0.9 s, 8 damage every 0.3 s: pressure or noise? Are the
-  pillars beside them too strong an anvil? Bots step off a rift but do not shove an enemy onto one.
+  pillars beside them too strong an anvil? Bots step off a rift, and count a burning one as a wall to shove an enemy into.
 - **The larger Forge** (21 m, troughs 7 m long). Is a trough now a wall of fire that keeps the four parts of the
   floor apart for too long, and is the spiked barrier before each spawn a hazard a team is shoved into in the first
   seconds of a round, where the wood chevron only gave way?
