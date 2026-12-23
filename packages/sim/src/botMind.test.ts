@@ -137,6 +137,24 @@ describe("What a bot makes of the arena", () => {
     expect(Math.hypot(input.aim.x - barrel.x, input.aim.z - barrel.z)).toBeLessThan(0.3);
   });
 
+  it("beats the drum whose wave would take the enemy, though the drum is solid", () => {
+    const state = createMatch({ arena: "thunder", seed: 5, mode: "duel", players: [{ champion: "pyra", controller: "bot", difficulty: "hard" }, { champion: "pyra", controller: "human" }] });
+    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, emptyInput()]);
+    const [b, p] = state.units.filter((u): u is ChampionUnit => u.kind === "champion") as [ChampionUnit, ChampionUnit];
+    const ai = state.bots[0]!;
+    place(b, 8, 4);
+    place(p, 5, 0);
+    const drum = trickShot(state, b, p, 10);
+    expect(drum).not.toBeNull();
+    ai.trickSeen = ai.trick = true;
+    ai.aimError = 0;
+    ai.think = 1;
+    for (const s of ["secondary", "e", "q", "companion"] as const) b.cooldowns[s] = 99;
+    const input = botInput(ctxOf(state), b);
+    expect(input.press).toEqual(["primary"]);
+    expect(Math.hypot(input.aim.x - drum!.x, input.aim.z - drum!.z)).toBeLessThan(0.3);
+  });
+
   it("leaves a barrel alone when the blast would take the bot or its side too", () => {
     const { state, b, p, units } = scene("pyra", ["pyra", "grakk", "grakk"]);
     place(b, -4, 3);

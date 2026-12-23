@@ -1693,7 +1693,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   if (!acting) return input;
 
   // ---------- offence, by ability kind ----------
-  const block = blocker(state, b, tgt);
+  const inWay = blocker(state, b, tgt);
+  // (What it means to shoot, a drum say, does not stand in its own way: trickShot has seen to the line.)
+  const block = inWay && inWay.x === tgt.x && inWay.z === tgt.z ? null : inWay;
   const clear = !block;
   // Something that can be shot down stands in the way (a crate, a raised wall): shoot it.
   const shootable = !!block && breakable(block) && td < 12;
