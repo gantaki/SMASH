@@ -1260,6 +1260,7 @@ export class Fx {
       v.closing.scale.set(cs, 1, cs);
       // The closing ring is the one clock: the edge holds still (it pulsed faster and faster, and three of them at once
       // were the loudest thing on the floor).
+      v.closing.visible = !codeOn(abilityById(g.abilityId)?.vfx?.code, "clock");
       v.closing.material.opacity = (0.25 + 0.65 * k) * TELEGRAPH.alpha * v.voice;
       if (g.drag > 0 && dt > 0 && v.look !== "pool" && !this.kitCode(g.abilityId)) {
         // A whirl: streaks run from the rim to the middle, the way everything inside is being dragged.

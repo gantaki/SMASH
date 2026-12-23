@@ -2360,7 +2360,9 @@ export class GameView {
           if (!c) break;
           const owner = c.kind === "companion" ? unit(c.owner) : undefined;
           if (owner?.kind === "champion" && !this.hidden.has(c.id)) {
-            this.sound(getChampion(owner.champion).abilities.companion?.sfx?.recall, e.x, e.z, 1, owner.id, focus(owner.id));
+            // (A link that snapped is heard, whatever the kit plays when its companion is called back.)
+            if (e.snapped) this.sound("thread_snap", e.x, e.z, 1, owner.id, focus(owner.id));
+            else this.sound(getChampion(owner.champion).abilities.companion?.sfx?.recall, e.x, e.z, 1, owner.id, focus(owner.id));
           }
           if (this.doubles.has(c.id)) {
             // A double whose time is up comes apart like one that was hit, quietly.

@@ -8,7 +8,7 @@
 import { abilityById, getChampion, type Ability } from "@smash/content";
 import { championById, hangingSpirit, onField, reach, spiritCommand, spiritHost, spiritOf, statusOf, statusStrength, unitById, type ChampionUnit, type CompanionUnit, type Projectile, type SimEvent } from "@smash/sim";
 import * as THREE from "three";
-import { TAU } from "../../gfx.ts";
+import { TAU, rgb } from "../../gfx.ts";
 import type { ChampionFxFactory, FxCtx } from "../kits.ts";
 import { Engine, SIZE } from "./engine.ts";
 import { FLOOR, V, clamp01, easeOut, mix, smooth, ss } from "./parts.ts";
@@ -28,6 +28,9 @@ const GROW = 0.3;
 const RECALL = 0.35;
 /** How long a mark of Masquerade's is let last if its `weaken` is renewed by something else of hers (s). */
 const MARK = 4;
+
+const SNAP = rgb("#ff6a4d");
+const SNAP_DARK = rgb("#7a1410");
 
 /** Two streams of smoke behind the Spirit: chains of points dragged by its head. */
 class Tail {
@@ -98,6 +101,8 @@ export const efuaFx: ChampionFxFactory = (kit) => {
   const shots = new Map<number, { x: number; z: number; seen: boolean }>();
   /** Champions Masquerade caught: whose, and since when. */
   const marks = new Map<number, { source: number; at: number }>();
+  /** Spirits whose leash broke: they are gone, not called back. */
+  const snapped = new Set<number>();
   /** Efuas winding up a Rush that their Spirit will fly for, this frame: how far, and where they aim. */
   const rushing = new Map<number, { k: number; dx: number; dz: number }>();
 
@@ -114,23 +119,53 @@ export const efuaFx: ChampionFxFactory = (kit) => {
   };
   const shown = (u: ChampionUnit | undefined, c: FxCtx): u is ChampionUnit => !!u && onField(u) && !c.hidden.has(u.id);
 
-  /** Smoke from her hand to the Spirit: it sags and waves, and swells as it is pulled tight. */
-  function leash(a: THREE.Vector3, to: THREE.Vector3, tight: number, seed: number): void {
+  /**
+   * Smoke from her hand to the Spirit: it sags and waves, and swells as it is pulled tight. `strain` (0 to 1, how near
+   * it is to snapping): it straightens, reddens, thins and trembles.
+   */
+  function leash(a: THREE.Vector3, to: THREE.Vector3, tight: number, strain: number, seed: number): void {
     const dx = to.x - a.x;
     const dz = to.z - a.z;
     const l = Math.hypot(dx, dz);
     if (l < 0.3) return;
     const { time } = e;
+    const slack = 1 - Math.max(tight, ss(0, 0.6, strain));
     e.smoke.add(
-      32,
+      40,
       (u, out) => {
-        const w = (1 - tight) * Math.sin(Math.PI * u);
-        const s = (Math.sin(u * 9 - time * 5) * 0.26 * w) / l;
+        const middle = Math.sin(Math.PI * u);
+        const w = slack * middle;
+        // A plucked string: standing waves, quicker and wider as it gives out.
+        const shake = strain * 0.13 * Math.sin(Math.PI * 5 * u) * Math.sin(time * (38 + 24 * strain)) + strain * strain * 0.07 * Math.sin(Math.PI * 11 * u) * Math.sin(time * 71);
+        const s = (Math.sin(u * 9 - time * 5) * 0.26 * w + shake) / l;
         out.set(a.x + dx * u - dz * s, a.y + (to.y - a.y) * u - 0.45 * w + Math.sin(u * 7 - time * 4) * 0.16 * w, a.z + dz * u + dx * s);
       },
-      (u) => mix(0.2, 0.5, tight) * (1 + 0.5 * tight * Math.sin(u * 16 + time * 22)),
-      { a: 0.6 + 0.4 * tight, gain: 0.8, seed },
+      (u) => mix(mix(0.2, 0.5, tight) * (1 + 0.5 * tight * Math.sin(u * 16 + time * 22)), 0.12, strain),
+      { a: 0.6 + 0.4 * Math.max(tight, strain), gain: 0.8 - 0.35 * strain, gold: -ss(0, 0.45, strain), seed },
     );
+  }
+
+  /** It snaps: both halves whip back to their ends, red, and a spark where it gave. */
+  function snap(a: THREE.Vector3, to: THREE.Vector3): void {
+    const seed = e.seed();
+    e.kit.particles.emit((a.x + to.x) / 2, (a.y + to.y) / 2, (a.z + to.z) / 2, { n: 18, spd: 4, up: 0.6, col: SNAP, col2: SNAP_DARK, life: 0.4, size: 0.24, drag: 2.5 });
+    e.act(0.32, (k) => {
+      for (const [p, q] of [[a, to], [to, a]] as const) {
+        const left = 0.5 * (1 - easeOut(k * 1.2));
+        const l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+        e.smoke.add(
+          14,
+          (u, out) => {
+            const w = (Math.sin(u * 9 + k * 14) * 0.7 * u * k) / l;
+            out.lerpVectors(p, q, u * left);
+            out.x -= (q.z - p.z) * w;
+            out.z += (q.x - p.x) * w;
+          },
+          (u) => 0.2 * (1 - 0.6 * u) * (1 - k),
+          { a: 1 - k * k, gain: 0.6, gold: -1, seed: seed + left },
+        );
+      }
+    });
   }
 
   function drawSpirit(u: CompanionUnit, c: FxCtx, dt: number): void {
@@ -167,7 +202,11 @@ export const efuaFx: ChampionFxFactory = (kit) => {
     });
     if (flying) streak(s.x, y, s.z, u.rollX, u.rollZ, Math.min(4, Math.hypot(p.x - s.from.x, p.z - s.from.z)), 0.9, seed);
 
-    if (shown(owner, c)) leash(hand(owner, c), V(s.x, y - 0.15, s.z), Math.max(yank, flying ? 0.5 : 0), seed);
+    if (shown(owner, c)) {
+      const q = c.pos(owner);
+      const strain = cmd ? clamp01((Math.hypot(p.x - q.x, p.z - q.z) - cmd.leash.strain) / (cmd.leash.range - cmd.leash.strain)) : 0;
+      leash(hand(owner, c), V(s.x, y - 0.15, s.z), Math.max(yank, flying ? 0.5 : 0), strain, seed);
+    }
 
     if (u.mode === "hang") {
       e.floors.add(FLOOR.mist, p.x, p.z, u.radius + 0.5, 0.4, 0.45, seed);
@@ -190,7 +229,9 @@ export const efuaFx: ChampionFxFactory = (kit) => {
     const u = unitById(c.state, id);
     if (c.hidden.has(id)) return;
     const owner = championById(c.state, s.owner);
-    if (!shown(owner, c) || (u?.kind === "companion" && u.hp <= 0)) {
+    const broke = snapped.delete(id);
+    if (broke && shown(owner, c)) snap(hand(owner, c), V(s.x, s.y - 0.15, s.z));
+    if (broke || !shown(owner, c) || (u?.kind === "companion" && u.hp <= 0)) {
       e.spill(s.x, s.y, s.z, 20, 3.5);
       e.act(0.35, (k) => e.faces.add("spirit", s.x, s.y + 0.6 * k, s.z, s.size * (1 + 0.2 * k), { a: (1 - k) ** 1.5, eyes: 1 - k, yaw: 2 * k, seed: id }));
       return;
@@ -339,6 +380,9 @@ export const efuaFx: ChampionFxFactory = (kit) => {
           e.flare(ev.x, 1.5, ev.z, 2.8, 0.16);
           e.spill(ev.x, 1.1, ev.z, 26, 6);
           break;
+        case "companionLeave":
+          if (ev.snapped && spirits.has(ev.unit)) snapped.add(ev.unit);
+          break;
         case "companionSpirit": {
           if (ev.host < 0 || ev.rush || !isSpirit(c, ev.unit) || c.hidden.has(ev.host)) break;
           const gold = unitById(c.state, ev.host)?.team === unitById(c.state, ev.unit)?.team;
@@ -421,7 +465,8 @@ export const efuaFx: ChampionFxFactory = (kit) => {
         const p = c.pos(u);
         const k = easeOut(t / 0.25);
         const a = k * (1 - ss(MARK - 0.3, MARK, t));
-        e.faces.add("small", p.x, mix(2.9, 2.35, k) + 0.05 * Math.sin(time * 3 + id), p.z, mix(1, SIZE.mark, k), { a, tilt: Math.sin(time * 2 + id) * 0.1, yaw: Math.sin(time * 1.6 + id) * 0.6, seed: id });
+        // At the shoulder and a little toward the camera: over the head it is lost behind the head and the health bar.
+        e.faces.add("small", p.x + 0.85, mix(2.9, 1.9, k) + 0.05 * Math.sin(time * 3 + id), p.z + 0.25, mix(1.3, SIZE.mark, k), { a, eyes: 1.4, heat: 0.45, tilt: Math.sin(time * 2 + id) * 0.1, yaw: -0.35 + Math.sin(time * 1.6 + id) * 0.4, seed: id });
         e.floors.add(FLOOR.mist, p.x, p.z, u.radius + 0.35, 0.4, 0.5 * a, id);
       }
       for (const [id, s] of shots) {
@@ -436,6 +481,7 @@ export const efuaFx: ChampionFxFactory = (kit) => {
       spirits.clear();
       shots.clear();
       marks.clear();
+      snapped.clear();
       rushing.clear();
       e.clear();
     },

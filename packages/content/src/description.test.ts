@@ -164,7 +164,7 @@ const claims: Record<string, string> = {
   "efua.dread": "castTime:s self.0.amount self.0.duration:s radius:m onHit.damage:damage onHit.status.0.duration:s companionBurst.radius:m hero.companion.command.enemy.fearLonger:%",
   "efua.dread.ex": "radius:m companionBurst.radius:m onHit.status.0.duration:s",
   "efua.maskCircle": "castTime:s maxRange:m delay:s radius:m onHit.damage:damage onHit.status.0.amount:% onHit.status.0.duration:s onHit.status.1.amount:% onHit.status.1.duration:s spiritResonance.energy spiritResonance.cutCooldown:s",
-  "efua.spirit": "hero.companion.command.maxRange:m hero.companion.command.duration:s hero.companion.command.sit.radius:m hero.companion.revealRange:m hero.companion.command.ally.landed.0.duration:s hero.companion.command.ally.status.0.amount:% hero.companion.command.enemy.status.0.amount:% hero.companion.command.yank.windup:s hero.companion.command.yank.onHit.damage:damage hero.companion.command.yank.onHit.knockback.distance:m",
+  "efua.spirit": "hero.companion.command.maxRange:m hero.companion.command.duration:s hero.companion.command.leash.range:m hero.companion.command.ally.landed.0.duration:s hero.companion.command.ally.status.0.amount:% hero.companion.command.enemy.status.0.amount:% hero.companion.command.yank.windup:s hero.companion.command.yank.onHit.damage:damage hero.companion.command.yank.onHit.knockback.distance:m",
   "efua.masquerade": "castTime:s radius:m blast.onHit.status.0.amount:% blast.onHit.status.0.duration:s blast.onHit.status.1.duration:s status.0.duration:s status.1.amount:% status.1.duration:s",
   "gulp.spitOut": "ally.distance:m ally.status.0.amount",
 };

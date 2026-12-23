@@ -22,7 +22,7 @@ export const TO_CAMERA = V(0, 26, 12.5).normalize();
 /** Turquoise is hers and a blow; sunflower (`gold` 1) a friend, a gain. White only at the very middle of a light. */
 export const HEAD = /* glsl */ `
 uniform float uTime;
-uniform vec3 uTeal, uSun, uInk, uIvory, uHot, uDeep, uUmber;
+uniform vec3 uTeal, uSun, uInk, uIvory, uHot, uDeep, uUmber, uRed;
 ${NOISE}
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 float ss(float a, float b, float x) { return smoothstep(a, b, x); }
@@ -40,7 +40,7 @@ export function material(vert: string, frag: string, depthWrite = false): THREE.
   return new THREE.ShaderMaterial({
     vertexShader: vert,
     fragmentShader: HEAD + frag,
-    uniforms: { uTime: { value: 0 }, uTeal: c("#14b8bd"), uSun: c("#f7bd1e"), uInk: c("#14121c"), uIvory: c("#f6efe0"), uHot: c("#effffc"), uDeep: c("#0b6f78"), uUmber: c("#8a5a08") },
+    uniforms: { uTime: { value: 0 }, uTeal: c("#14b8bd"), uSun: c("#f7bd1e"), uInk: c("#14121c"), uIvory: c("#f6efe0"), uHot: c("#effffc"), uDeep: c("#0b6f78"), uUmber: c("#8a5a08"), uRed: c("#ff3524") },
     transparent: true,
     premultipliedAlpha: true,
     depthWrite,
@@ -250,7 +250,8 @@ varying vec2 vUv; varying vec4 vS; varying float vG;
 void main() {
   float a = abs(vUv.x - 0.5) * 2.0, u = vS.x, n = fbm(vec3(vUv.x * 3.0, vUv.y * 2.2 - uTime * 2.4, vS.w)), w = fbm(vec3(vUv.x * 6.0 + 7.0, vUv.y * 4.0 - uTime * 3.0, vS.w));
   float v = (1.0 - a * a) * (1.05 - u) + (n - 0.55) * 1.3, op = ss(0.05, 0.75, v) * ss(0.0, 0.06, u), core = exp(-a * a * 14.0) * (1.0 - u) * (0.55 + 0.6 * w);
-  vec3 c = mix(mix(uDeep, uUmber, vG), mix(uTeal, uSun, vG), ss(0.1, 0.8, v)); c = mix(c, uHot, core);
+  float gold = max(vG, 0.0), red = max(-vG, 0.0); vec3 deep = mix(mix(uDeep, uUmber, gold), uRed * 0.35, red), body = mix(mix(uTeal, uSun, gold), uRed, red);
+  vec3 c = mix(deep, body, ss(0.1, 0.8, v)); c = mix(c, mix(uHot, uRed, red), core);
   paint(c, op * 0.72, (core * 0.9 + op * 0.22) * vS.z, vS.y);
 }`;
 
@@ -264,6 +265,7 @@ const _s = V();
 export interface SmokeOpts {
   a?: number;
   gain?: number;
+  /** 1 sunflower, 0 turquoise, down to -1 red (the leash about to snap). */
   gold?: number;
   seed?: number;
 }

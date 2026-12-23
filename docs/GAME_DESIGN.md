@@ -763,7 +763,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m |
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
-| Spirit (flies) | [Efua](champions/efua.md) | out 6 s: sits on the fighter it lands on or that touches it (an enemy is weakened, an ally steadied and hastened), or hangs; her Dread bursts round it and her Spirit Rush leaves from it |
+| Spirit (flies) | [Efua](champions/efua.md) | out 6 s: sits on the fighter it lands on or that touches it (an enemy is weakened, an ally steadied and hastened), or hangs; her Dread bursts round it, her Spirit Rush leaves from it and her Shroud goes to it; further than 13 m from her the link snaps and it is gone |
 
 The **Owl** has no champion: a flying sentry that sees veiled champions within 6 m, kept in
 `packages/content/src/companions.ts` with its model and a test.

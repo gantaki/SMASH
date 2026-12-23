@@ -20,7 +20,7 @@ const SUN: RGB = rgb("#f7bd1e");
 const FLARE = "#5fe9e6";
 
 /** How tall a face is, metres (a champion stands about 1.9). */
-export const SIZE = { spirit: 0.88, hand: 0.45, ring: 0.78, dread: 0.78, terror: 0.9, ward: 0.52, blink: 1.05, crowd: 0.95, mark: 0.6 } as const;
+export const SIZE = { spirit: 0.88, hand: 0.45, ring: 0.78, dread: 0.78, terror: 0.9, ward: 0.52, blink: 1.05, crowd: 0.95, mark: 0.85 } as const;
 
 interface Act {
   t: number;

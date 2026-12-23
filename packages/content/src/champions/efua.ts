@@ -1,4 +1,4 @@
-import { spirit } from "../companions.ts";
+import { SPIRIT_LEASH, spirit } from "../companions.ts";
 import type { Champion, NovaAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
@@ -74,14 +74,15 @@ export const efua: Champion = {
       // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Shroud",
-      description: "After {0.2 s}, blinks {7.5 m}, *Immaterial*, gaining {25%} [haste] ({1.5 s}) and leaving {40%} [slow] ({1.2 s}) in {2.8 m}. Aim at a hanging *Spirit* ({11 m}) to swap.",
+      description: "After {0.2 s}, blinks {7.5 m}, *Immaterial*: {25%} [haste] ({1.5 s}), leaves {40%} [slow] ({1.2 s}) in {2.8 m}. Aim at the *Spirit* to blink to it ({13 m}); if it hangs, they swap.",
       icon: "shroud",
       cooldown: 7,
       castTime: 0.2,
       castMoveMultiplier: 0.8,
       recovery: 0.15,
       maxRange: 7.5,
-      swapCompanion: { range: 11, snap: 2.2 },
+      // Wherever it is, while the link holds.
+      swapCompanion: { range: SPIRIT_LEASH.range, snap: 2.2 },
       self: [{ id: "haste", amount: 0.25, duration: 1.5 }],
       departure: { radius: 2.8, status: [{ id: "slow", amount: 0.4, duration: 1.2 }] },
       color: SUNFLOWER,
@@ -93,7 +94,7 @@ export const efua: Champion = {
         kind: "nova",
         id: "efua.dread",
         name: "Dread",
-        description: "After {0.15 s}, gets a [shield] of {25} ({2.5 s}); enemies in {3.5 m} take {6 damage} and [fear] {0.8 s}. Hanging *Spirit* bursts too ({3.5 m}); host fears {30%} longer.",
+        description: "After {0.15 s}, gets a [shield] of {25} ({2.5 s}); enemies in {3.5 m} take {6 damage} and [fear] {0.7 s}. Hanging *Spirit* bursts too ({3.5 m}); host fears {30%} longer.",
         icon: "dread",
         // The slot's own range (9 to 10 s), as Pyra's Flame Shield, the same shield with a shove: at 8.5 it was the shortest Q
         // in the roster, on a kit whose circle takes 1.5 s off it besides.
@@ -103,7 +104,7 @@ export const efua: Champion = {
         castMoveMultiplier: 0.8,
         radius: 3.5,
         self: [{ id: "shield", amount: 25, duration: 2.5 }],
-        onHit: { damage: 6, status: [{ id: "fear", duration: 0.8 }] },
+        onHit: { damage: 6, status: [{ id: "fear", duration: 0.7 }] },
         companionBurst: { radius: 3.5 },
         color: COWRIE,
         vfx: { code: "efua_dread" },
@@ -112,9 +113,9 @@ export const efua: Champion = {
       {
         id: "efua.dread.ex",
         name: "Terror",
-        description: "As *Dread*, but within {4.5 m} of her and {5 m} of the hanging *Spirit*, and the [fear] lasts {1.2 s}.",
+        description: "As *Dread*, but within {4.5 m} of her and {5 m} of the hanging *Spirit*, and the [fear] lasts {1 s}.",
         radius: 4.5,
-        onHit: { damage: 6, status: [{ id: "fear", duration: 1.2 }] },
+        onHit: { damage: 6, status: [{ id: "fear", duration: 1 }] },
         companionBurst: { radius: 5 },
       },
     ),
@@ -141,7 +142,7 @@ export const efua: Champion = {
       kind: "companionCommand",
       id: "efua.spirit",
       name: "Spirit",
-      description: "Sends *Spirit* ({11 m}, {6 s}, sits {1.5 m}, sees {5 m}). Ally: [unstoppable] {1.5 s}, {25%} [haste]. Foe: {30%} [weaken]; R again ({0.5 s}): {14 damage}, *Knockback* {3.5 m}, leaves.",
+      description: "Sends *Spirit* ({11 m}, {6 s}); past {13 m} from her it is gone. Ally: [unstoppable] {1.5 s}, {25%} [haste]. Foe: {30%} [weaken]; R again ({0.5 s}): {14 damage}, *Knockback* {3.5 m}.",
       icon: "spirit",
       cooldown: 10,
       energyCost: 25,

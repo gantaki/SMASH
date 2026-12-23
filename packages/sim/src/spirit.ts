@@ -152,6 +152,16 @@ function runClock(ctx: Ctx, c: CompanionUnit): boolean {
   return true;
 }
 
+/** How far it is from its owner: the length of the link between them. */
+const linkLength = (c: CompanionUnit, owner: ChampionUnit): number => Math.hypot(c.x - owner.x, c.z - owner.z);
+
+/** The link to its owner is stretched past its length: it snaps, and the spirit is gone. Returns whether it did. */
+function snap(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: SpiritCommand): boolean {
+  if (linkLength(c, owner) <= cmd.leash.range) return false;
+  leave(ctx, c, true);
+  return true;
+}
+
 /**
  * One tick of a spirit that hangs, sits or flies for a shot. Nothing moves it and nothing holds it meanwhile (a shove,
  * a stun): it is where it hangs or where its host is. It can be struck all the same.
@@ -159,7 +169,7 @@ function runClock(ctx: Ctx, c: CompanionUnit): boolean {
 export function updateSpirit(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: SpiritCommand): void {
   const { state } = ctx;
   c.forced = null;
-  if (runClock(ctx, c)) return;
+  if (runClock(ctx, c) || snap(ctx, c, owner, cmd)) return;
   if (c.mode === "rush") return rush(ctx, c, owner, cmd);
   if (c.mode === "hang") {
     c.x = c.tx;
@@ -259,14 +269,15 @@ export function rushSpirit(ctx: Ctx, owner: ChampionUnit, a: RushAbility): boole
 /**
  * One tick of a spirit flying for its owner's shot: straight on, over what stands on the floor. The first enemy it
  * touches takes the shot's onHit, thrown the way it flies (the orb too, and a crate is sent on without stopping it);
- * if that is a champion it sits on it, otherwise it hangs where it struck. At the end of its range, or against the
- * arena wall, it hangs there.
+ * if that is a champion it sits on it, otherwise it hangs where it struck. At the end of its range or of the link to
+ * its owner, or against the arena wall, it hangs there.
  */
 function rush(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: SpiritCommand): void {
   const { state } = ctx;
   const a = rushOf(owner);
   if (!a) return hang(ctx, c, cmd, c.x, c.z);
   const step = Math.min(c.travel, c.kickSpeed * ctx.dt);
+  const from = { x: c.x, z: c.z };
   c.x += c.rollX * step;
   c.z += c.rollZ * step;
   c.travel -= step;
@@ -297,6 +308,7 @@ function rush(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: SpiritComman
   // The arena wall stops it; it hangs just inside.
   const wall = wallPenetration(state, c.x, c.z, arena.wallMargin);
   if (wall) return hang(ctx, c, cmd, c.x + wall.nx * wall.depth, c.z + wall.nz * wall.depth);
+  if (linkLength(c, owner) > cmd.leash.range) return hang(ctx, c, cmd, from.x, from.z);
   if (c.travel <= 0) hang(ctx, c, cmd, c.x, c.z);
 }
 

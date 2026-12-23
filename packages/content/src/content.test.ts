@@ -608,6 +608,9 @@ describe("champion content", () => {
             expect(c.abilities[cmd.feed.cutCooldown.slot], c.companion!.id).toBeDefined();
           }
           validOnHit(cmd.yank.onHit, c.companion!.id);
+          // The link holds as far as the spirit is sent, with room to walk, and is seen to strain before it snaps.
+          expect(cmd.leash.range, c.companion!.id).toBeGreaterThan(cmd.maxRange);
+          expect(cmd.leash.strain, c.companion!.id).toBeLessThan(cmd.leash.range);
           expect(cmd.yank.windup, c.companion!.id).toBeGreaterThanOrEqual(REACTION_TO_SHOVE);
           expect(c.companion!.flying, c.companion!.id).toBe(true);
         }
