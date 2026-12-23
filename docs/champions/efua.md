@@ -21,7 +21,7 @@ Nobody else in the roster possesses; Battlerite's Poloma is the nearest referenc
 | R | Spirit | A mask spirit sent to a point, 40 HP, revealing veiled enemies within 5 m. Sits on the fighter nearest that point within 1.5 m, or on the first to touch it while hanging; otherwise it hangs there. Enemy: `weaken` 30%, longer fear, and pressing R again winds up 0.5 s to yank them 3.5 m toward the cursor (or away from Efua if aimed on them) and leave. Ally/self: control off, `unstoppable` 1.5 s, `haste` 25% | 25 energy, up to 11 m at 20 m/s, yank 14 dmg. Out 6 s. cd 10 s |
 | X | Masquerade | After a wind-up standing still, a circle round her: every enemy in it is weakened and silenced, she and her allies in it are steadied | 100 energy, wind-up 1 s, r 6 m. Enemies: `weaken` 25% 4 s, `silence` the first 2 s. Her side: `unstoppable` 2 s, `haste` 25% 3 s |
 
-Bespoke code effects live in [`apps/client/src/game/render/vfx/efua/index.ts`](../../apps/client/src/game/render/vfx/efua/index.ts) (`efuaFx`): puppeteer tether from Efua to her Spirit (gold on yank), host aura rings, rotating carved-mask telegraph on Mask Circle, Dread shield ward, and swap shimmer.
+Her effects: "Effects" below.
 
 No new status: `fear`, `root`, `weaken`, `silence`, `unstoppable` and `haste` are all in the table.
 
@@ -56,7 +56,7 @@ and sunburst of long black ebony stakes. Graphic make-up: chalk-white lids and s
 breastplate of cowrie rows, a long wrapped skirt with a ragged toothed hem, barefoot; from her belt hang small ebony
 masks, the spirits she keeps. Slender feminine hands with long pointed black nails, no claws. No weapon: in her hand a
 carved mask of black ebony, the Spirit's home; while the Spirit is out, the hand is empty. The Spirit is the same
-mask on a flying length of the same cloth, no body and no face but the mask's slits; no mask has a mouth.
+mask in a collar of turquoise fire ("Effects"), no body and no face but the mask's slits; no mask has a mouth.
 Not hers: skulls, bones, dolls with pins (the cliché, and bone is Atrax's and Borza's).
 
 Palette (nobody else's): bright turquoise cloth with a large sunflower-yellow pattern; black ebony and white cowrie in
@@ -75,8 +75,7 @@ Her model is the owner's Tripo body (`Shaman_GLB.glb`, rigged in Tripo with the 
 The cowrie belt and the masks hanging from it ride the hips whole (`rigid`), so a stride does not bend them. The body
 came with no mask in her hand, which the Spirit needs: `copies` lays a copy of one belt mask, a little larger, on the
 left palm, on a joint of its own (`SpiritMask`), which the client scales to nothing while the Spirit is out (`stow`).
-The primitive figure in `buildEfua` remains the loading fallback. The Spirit on the field still uses its primitive
-mask. Her buttons use line icons and the standard telegraphs.
+The primitive figure in `buildEfua` remains the loading fallback. The Spirit on the field is drawn by her effects.
 
 The right hand alternates an overhand throw and an underhand flick. Both hands gather and drive the Rush forward,
 fold across the face for Shroud, spread wide for Dread, reach high for Terror and stamp the Mask Circle down.
@@ -105,6 +104,32 @@ blender -b --factory-startup --python-exit-code 1 -P tools/blender/key_clips.py 
 cp art-source/characters/efua/build/efua.glb assets/characters/efua.glb
 pnpm models:pack efua
 ```
+
+## Effects
+
+Her language, picked by the owner out of four (cloth, spirits, a black sun, cloth with masks) and approved in
+`tools/vfx-preview/kits/efua.js`: **her magic is the masks she keeps**, seen through, in turquoise fire. Not masks in
+general but hers: the Spirit is the face on R's icon (orange wood, a cross of cowrie, slanted eyes), the small ones
+hang on her belt in the portrait. They are bodies with depth, not drawn sheets, and more than half of what is behind
+the wood shows through. Turquoise is hers and a blow; sunflower a friend or a gain. In code:
+`apps/client/src/game/render/vfx/efua/` (`faces.ts` the masks, `parts.ts` smoke, mist, walls and rings, `engine.ts` what
+the buttons share, `index.ts` which event draws what).
+
+**Every wind-up says the same thing**: a ring of fire closes on what is charging and touches it at the blow, smoke is
+drawn in to it, eyes and wood catch light. The Cowrie has none (the owner: a basic attack would blink all fight long).
+
+- Cowrie: the shell on a wisp of smoke; a face looks out for a moment where it strikes. On the Spirit's host, sunflower.
+- Spirit Rush: the mask turns once, grows and draws back, then flies as a streak. From her hand while the Spirit sits
+  on an enemy it is a small one that flies.
+- Shroud: she goes into her mask, which shuts its eyes; mist stays on the slowed floor, and she comes out of it again.
+- Dread, Terror: eight (twelve, larger) let loose to the edge; three stay round her while the shield holds.
+- Mask Circle: a zigzag from her skirt inside a bright edge, a low wall of fire, six masks up out of the mist whose
+  eyes open toward the blow; they close on the middle and fly up. Through the Spirit's host, sunflower light runs to her.
+- Spirit: out of her hand on a leash of smoke; mist under its host, turquoise under an enemy, sunflower under a friend.
+  The yank pulls the leash tight and burns a circle under the host. Dismissed, it flies back into her hand.
+- Masquerade: a wall of fire on the edge and twelve masks walking round it, their eyes lit one after another, the last
+  at the blow; then all of them rush in to her. No great mask over it (the owner). A small one stays over each enemy
+  caught.
 
 ## Open
 
@@ -135,6 +160,5 @@ pnpm models:pack efua
 - `weaken`'s strength (25%), the haste (25%), Masquerade's 2 s and 3 s, the Rush's 12 damage and 6 s: starting values.
 - **The bot** sends the Spirit onto the enemy and plays the rest by kind; it does not set up the hanging Spirit for a
   Dread or a Rush. No bot batch and no smoke run yet.
-- The model: the Spirit on the field is still a primitive mask, not the one in her hand (a copy of a belt mask).
-  The braids' springs (`render/Braids.ts`) are a first setting:
+- The model: the braids' springs (`render/Braids.ts`) are a first setting:
   a sharp start swings their tips about half a metre; whether they should swing more is to look at in play.

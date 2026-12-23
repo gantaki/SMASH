@@ -2,7 +2,8 @@
 // cloth with masks: this file's first version in git): her magic is the masks she keeps, seen through, in turquoise fire.
 // The masks are hers, not masks in general: the Spirit is the R icon's face, the small ones hang on her belt in the
 // portrait. The owner's notes: smaller, see-through, like her mask (round 1); masks with real depth, no great mask over
-// the ultimate, wind-ups that are brighter and telegraph (round 2).
+// the ultimate, wind-ups that are brighter and telegraph (round 2); no ring
+// on the Cowrie, a basic attack (round 3). In the game: apps/client/src/game/render/vfx/efua/.
 (() => {
 const { THREE, V, rand, TAU, clamp01, easeOut, easeOut3 } = K;
 const { LOCAL_VERT } = K.GLSL;
@@ -245,8 +246,8 @@ const wallUp = (x, z, r, h, dur) => { const w = wall(r, h); w.position.set(x, 0.
 
 // Cowrie: the shell, a wisp of spirit behind it; a face looks out for a moment where it strikes.
 class Shell {
-  constructor() { this.c = new Charge(3); this.m = K.hold(cowrie(1.2)); this.t = new Tail(10, 1.2); this.s = smoke(10, 1.2); K.hold(this.s.mesh); }
-  set(on, p, dt, held = 0) { this.c.set(p, held, 0.62); this.m.visible = on || held > 0; this.m.position.copy(p); this.m.rotation.set(0, K.time * 14, K.time * 9); this.s.mesh.visible = on; if (on) this.s.set(this.t.step(p, dt, { grav: 0, wind: 0.4 }), (u) => 0.36 * (1 - 0.6 * u)); else this.t.fresh = true; }
+  constructor() { this.m = K.hold(cowrie(1.2)); this.t = new Tail(10, 1.2); this.s = smoke(10, 1.2); K.hold(this.s.mesh); }
+  set(on, p, dt, held = 0) { this.m.visible = on || held > 0; this.m.position.copy(p); this.m.rotation.set(0, K.time * 14, K.time * 9); this.s.mesh.visible = on; if (on) this.s.set(this.t.step(p, dt, { grav: 0, wind: 0.4 }), (u) => 0.36 * (1 - 0.6 * u)); else this.t.fresh = true; }
 }
 function shellHit(p, fed) { const m = mask(0, 0.6); m.position.copy(p).add(V(0, 0.12, 0.25)); K.fade(m, 0.3, (k) => { m.size(0.4 + 0.3 * easeOut(k)); U(m).uA.value = 1 - k * k; }); spill(p, 14, 4.5); if (fed) { K.wave(p.x, p.z, 0.4, 1.5, 0.35, 0.22, 0.8, { pal: { ...PAL, main: SUN, deep: "#a8650a", yel: "#ffe08a" } }); burst(p, 12, 3, SUNP, TEALP, { vy: 2 }); } }
 // Mask Circle: a pool of mist walled in fire; six of the small spirits come up out of it, turn once, catch light, close in.
