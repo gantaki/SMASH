@@ -32,16 +32,19 @@ test("an online tick samples a new pointer position and the pause menu receives 
       hostSession: { stepTick(input) { packet = input; return { events: [], snapshot: null }; } },
     });
     game.bindInput();
-    sim.setStatus(me, "empowered", { time: 3, source: me.id });
+    let readyCues = 0;
+    hud.onPowerReady = () => readyCues++;
+    me.weapon.power = "primary";
+    hud.update(state, me, 1 / 60);
     hud.update(state, me, 1 / 60);
     canvas.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 2, buttons: 2, clientX: 90, clientY: 40 }));
     game.pump(performance.now());
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "Digit5" }));
     game.setPaused(true);
     document.querySelector("#resume").focus();
-    return { aim: packet.aim, press: packet.press, resets, primed: document.querySelector('[data-slot="primary"]').classList.contains("primed") };
+    return { aim: packet.aim, press: packet.press, resets, readyCues, primed: document.querySelector('[data-slot="primary"]').classList.contains("primed") };
   });
-  expect(result).toEqual({ aim: { x: 9, z: 4 }, press: ["secondary"], resets: 0, primed: true });
+  expect(result).toEqual({ aim: { x: 9, z: 4 }, press: ["secondary"], resets: 0, readyCues: 1, primed: true });
   await page.keyboard.press("Tab");
   await expect(page.locator("#settings")).toBeFocused();
 });
@@ -393,7 +396,8 @@ test("body contacts distinguish wood, stone, raised walls, spikes and an anchor"
     const calls = [], reactions = [];
     const game = Object.assign(Object.create(GameView.prototype), {
       viewerSlot: 0, viewerTeam: 0, champs: new Map([[victim.id, { react(kind) { reactions.push(kind); } }]]),
-      fx: { claims: () => true, kitEvent() {}, wave() {}, colosseum: { slam() {} } },
+      fx: { claims: () => true, kitEvent() {}, wave() {}, colosseum: { slam() {} }, kit: { particles: { emit() {} } } },
+      beginImpact: () => false,
       shakeAt() {}, overlay: { floatText() {} }, sound(id) { calls.push(id); },
     });
     const common = { unit: victim.id, x: victim.x - 0.7, z: victim.z, stacks: 0 };
@@ -1198,6 +1202,39 @@ test("Run to Ground shows the simulated pursuit and stops biting when the quarry
   });
   expect(result.gap).toBeGreaterThan(2);
   expect(result).toMatchObject({ error: 0, hits: 3, bites: 3, left: 0 });
+});
+
+test("Efua's Spirit distinguishes a host, a yank and a resonant circle", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const [{ GameView }, { SOUNDS }, sim] = await Promise.all([
+      import("/src/game/render/GameView.ts"), import("/src/audio/manifest.ts"), import("/@id/@smash/sim"),
+    ]);
+    const state = sim.createMatch({ testGround: true, seed: 7, mode: "duel",
+      players: ["efua", "pyra"].map(champion => ({ champion, controller: "human" })) });
+    state.phase = "fight";
+    const me = sim.championOfSlot(state, 0);
+    const enemy = sim.championOfSlot(state, 1);
+    const spirit = sim.companionOf(state, me);
+    const calls = [];
+    const game = Object.assign(Object.create(GameView.prototype), {
+      viewerSlot: 0, viewerTeam: 0, pets: new Map(), unseen: () => false, fogOn: () => false,
+      fx: { claims: () => false, kitEvent() {}, kitCode: () => true }, spine: { play: () => true },
+      palette: () => [[], []], sound(id) { calls.push(id); },
+    });
+    const host = { t: "companionSpirit", unit: spirit.id, x: 0, z: 0 };
+    const burst = { t: "groundBurst", owner: me.id, id: 1, abilityId: "efua.maskCircle", x: 0, z: 0, radius: 2.8 };
+    game.handle([
+      { ...host, host: -1 }, { ...host, host: me.id }, { ...host, host: enemy.id },
+      { t: "companionWhistle", unit: spirit.id, x: 1, z: 0 },
+      { t: "companionAttack", unit: spirit.id, target: enemy.id, x: 1, z: 0, heavy: true },
+      burst, { ...burst, resonant: true },
+    ], state);
+    return { calls, registered: calls.every(id => !!SOUNDS[id]), shellTakes: SOUNDS.mask_shell.files.length };
+  });
+  expect(result).toEqual({
+    calls: ["mask_ally", "mask_foe", "mask_pull", "mask_strike", "mask_crush", "mask_crush", "mask_resonate"],
+    registered: true, shellTakes: 3,
+  });
 });
 
 test("Efua alternates throws on the move and releases each cast on its keyed frame", async ({ page }) => {

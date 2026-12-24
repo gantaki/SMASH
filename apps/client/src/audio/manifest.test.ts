@@ -1,5 +1,5 @@
 import { playableChampions } from "@smash/content";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { MENU_MUSIC, MUSIC, MUSIC_IDS, SOUNDS } from "./manifest.ts";
@@ -18,15 +18,19 @@ describe("music", () => {
   });
 });
 
-it("ships every sound referenced by a base or EX ability", () => {
+it("ships exactly one file for each registered take, including event-only sounds", () => {
+  const files = Object.values(SOUNDS).flatMap(def => def.files);
+  const shipped = readdirSync(ASSETS + "/sfx").filter(name => name.endsWith(".mp3"));
+  expect(files.sort()).toEqual(shipped.map(name => "/sfx/" + name).sort());
+});
+
+it("registers every sound referenced by a base, EX or spit ability", () => {
   for (const champion of playableChampions) {
-    for (const base of Object.values(champion.abilities)) {
-      for (const ability of [base, base.ex]) {
-        if (!ability?.sfx) continue;
-        for (const id of Object.values(ability.sfx)) {
-          expect(SOUNDS[id], ability.id + " / " + id).toBeDefined();
-          for (const file of SOUNDS[id]!.files) expect(existsSync(ASSETS + file), file).toBe(true);
-        }
+    const abilities = Object.values(champion.abilities).flatMap(base => [base, base.ex]);
+    for (const ability of [...abilities, champion.mouth?.spit]) {
+      if (!ability?.sfx) continue;
+      for (const id of Object.values(ability.sfx)) {
+        expect(SOUNDS[id], ability.id + " / " + id).toBeDefined();
       }
     }
   }
